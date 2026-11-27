@@ -190,14 +190,15 @@ function mel_cgi_editor_def($view, $lp)
 }
 
 // The profiles of the settings $s for the script (#init.profiles, "profiles" of the answers): list - {id, name, line,
-// main (mel_profile_main), ready (mel_profile_ready; not: "конфига нет")} each in order; max - MEL_PROFILES_MAX.
+// main, ready (not: "конфига нет")} each in order, the main one and ready of mel_sources_state (the one state of the
+// sources, of the settings screen of the Dune too); max - MEL_PROFILES_MAX.
 function mel_cgi_profiles_data($s)
 {
-    $m = mel_profile_main($s);
+    $st = mel_sources_state($s);
     $list = array();
-    foreach ($s['profiles'] as $i => $p)
-        $list[] = array('id' => $p['id'], 'name' => $p['name'], 'line' => mel_cgi_profile_line($p), 'main' => $i === $m,
-            'ready' => (bool) mel_profile_ready($p));
+    foreach ($st['list'] as $i => $it)
+        $list[] = array('id' => $it['id'], 'name' => $it['name'], 'line' => mel_cgi_profile_line($s['profiles'][$i]),
+            'main' => $it['main'], 'ready' => $it['ready']);
     return array('list' => $list, 'max' => MEL_PROFILES_MAX);
 }
 

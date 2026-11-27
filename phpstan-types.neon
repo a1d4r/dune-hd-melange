@@ -97,6 +97,8 @@ parameters:
         MelJacred: 'array{base: string, host: string, key: string, key_url: string, builtin?: bool}'
         # A source profile (mel_profile_ok, source_profiles.php; v2): a config of Melange (Debrid, Торренты) with its keys, an own config, each with its JacRed, or Lampac.
         MelProfile: 'array{id: string, name: string, base: string, mode: string, tpl: string, jacred: string, jacred_own_url: string, jacred_own_key: string, conf: MelConf|null, rd_key: string, tb_key: string}|array{id: string, name: string, url: string, jacred: string, jacred_own_url: string, jacred_own_key: string}|array{id: string, name: string, lampac_url: string, lampac_token: string, lampac_as_lampa: bool, lampac_sources: list<MelLpChoice>}'
+        # The sources with their state (mel_sources_state, source_profiles.php).
+        MelSourcesState: "array{list: list<array{id: string, name: string, kind: string, main: bool, st: 'ok'|'key'|'conf', ready: bool}>, order: list<int>, main: int, ready: bool, now: int}"
         # settings.json as read (mel_settings_read, common.php).
         MelSettings: '''
             array{

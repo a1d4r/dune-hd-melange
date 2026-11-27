@@ -46,6 +46,18 @@ function mel_src_in_menu($lp_only = false)
     return count(mel_src_ready($lp_only)) >= 2;
 }
 
+// The icon of the kit of a source of kind $kind (mel_profile_kind): the one table of the submenu "Источник" and of the
+// settings screen.
+/**
+ * @param string $kind
+ * @return string
+ */
+function mel_src_icon($kind)
+{
+    $icons = array('debrid' => 'k_icon_zap', 'p2p' => 'k_icon_magnet', 'own' => 'k_icon_layers', 'lampac' => 'k_icon_tv');
+    return isset($icons[$kind]) ? $icons[$kind] : 'k_icon_layers';
+}
+
 // The submenu "Источник" of a side panel (mel_src_item), as mel_src_popup of a popup menu: the ready profiles in their
 // order ($lp_only: those of Lampac, mel_src_ready), each by its name with the icon of its kind (mel_profile_kind), to
 // $control of $params with p (its id) and n (its name for the dialog); the one of id $now picked ('' none); under the
@@ -62,11 +74,10 @@ function mel_src_panel($lang, $control, $params, $now = '', $lp_only = false)
 {
     if (!mel_src_in_menu($lp_only))
         return null;
-    $icons = array('debrid' => 'k_icon_zap', 'p2p' => 'k_icon_magnet', 'own' => 'k_icon_layers', 'lampac' => 'k_icon_tv');
     $items = array();
     foreach (mel_src_ready($lp_only) as $p)
         $items[] = array('id' => 'src_' . $p['id'], 'label' => $p['name'],
-            'icon' => isset($icons[$p['kind']]) ? $icons[$p['kind']] : 'k_icon_layers', 'picked' => $p['id'] === $now,
+            'icon' => mel_src_icon($p['kind']), 'picked' => $p['id'] === $now,
             'act' => mel_input($control, array_merge($params, array('p' => $p['id'], 'n' => $p['name']))));
     return array('title' => mel_tr($lang, 'src_list'), 'groups' => array($items), 'note' => mel_tr($lang, 'src_note'));
 }
