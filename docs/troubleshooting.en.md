@@ -36,7 +36,7 @@ On the Dune:
 
 ## The settings page does not open
 
-- **The bookmark stopped opening.** Most likely the Dune's address on your home network changed. Open the Melange settings on the Dune, scan the QR code again ("Set up from a phone") and update the bookmark.
+- **The bookmark stopped opening.** Most likely the Dune's address on your home network changed. Open the Melange settings on the Dune, scan the QR code on the screen again and update the bookmark.
 - **It does not open at all.** The phone must be on the same home network as the Dune: the page does not open over mobile internet.
 - **After "Change the link"** old bookmarks do not work: scan the new QR code.
 - **After "Load from a file"** the page opens by the link from the file: on the same Dune the old bookmark works again, on another one add the bookmark again ([Backup](backup.en.md)).

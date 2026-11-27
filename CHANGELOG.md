@@ -3,6 +3,7 @@
 **English version**
 
 ## Unreleased
+- **New settings screen on the Dune.** The "Apps → Melange" screen (also the gear in the catalog and "Melange settings" in "Actions") now shows the QR code of the settings page on the right as soon as it opens, with the page address under it. The "Set up from a phone" button and its window are gone. On the left is the status ("Ready to watch", "A Debrid key is needed", "Config not created" or "Not set up") and the "Sources" list with the main source first. The buttons are "Open the catalog" and "Change the link". While there is nothing to watch through yet, the only button is "Quick setup: torrents". After you save the settings on your phone, the screen updates by itself, and on the first setup the catalog opens. "Change the link" asks you to confirm and then changes the code and the address on the same screen. If the Dune has no network address, the screen shows the reason in place of the code, and the code appears when the network is back.
 - **Russian without the "?".** When the Melange server knows the audio languages of a release from the file itself, the release list shows them as confirmed: the flags have no "?", and the card on the left says "Languages: RU, EN" without the question mark. With Russian confirmed, such a release loses the Russian subtitles tag, like every other release with a Russian voice-over.
 
 ## 0.71.0 — 27.11.2026
@@ -374,6 +375,7 @@ First public release. What it does:
 **Russian version**
 
 ## Не выпущено
+- **Новый экран настроек на Дюне.** Экран «Приложения → Melange» (он же шестерёнка в каталоге и «Настройки Melange» в «Действиях») теперь сразу показывает QR-код страницы настроек: он справа, под ним адрес страницы. Кнопки «Настроить с телефона» и окна с кодом больше нет. Слева статус («Готово к просмотру», «Нужен ключ Debrid», «Конфиг не создан» или «Не настроено») и список «Источники», основной источник в нём первый. Кнопки: «Открыть каталог» и «Сменить ссылку», а пока смотреть не через что — «Быстрая настройка: торренты». После сохранения настроек на телефоне экран обновляется сам, а при первой настройке открывается каталог. «Сменить ссылку» просит подтвердить и меняет код и адрес на том же экране. Если у Дюны нет адреса в сети, на месте кода написана причина, а код появится, когда сеть вернётся.
 - **Русский без «?».** Когда сервер Melange знает языки звука раздачи из самого файла, список раздач показывает их подтверждёнными: флаги без «?», в карточке слева «Языки: RU, EN» без вопросительного знака. Если русский подтверждён, метки русских субтитров у такой раздачи больше нет, как и у остальных раздач с русской озвучкой.
 
 ## 0.71.0 — 27.11.2026
