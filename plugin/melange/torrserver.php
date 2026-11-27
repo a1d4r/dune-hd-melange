@@ -889,6 +889,21 @@ function mel_ts_auth_err()
     return Mel::$settings['ts_auth'] === '' ? 'ts_err_auth' : 'ts_err_auth_bad';
 }
 
+// "add" of link $link (a magnet) to TorrServer with title $title and poster $poster ('' none), saved as the setting says
+// -> its reply (5 s).
+/**
+ * @param string $link
+ * @param string $title
+ * @param string $poster
+ * @return MelTsReply
+ */
+function mel_ts_add($link, $title, $poster)
+{
+    $req = json_encode(array('action' => 'add', 'link' => $link, 'title' => $title, 'poster' => $poster,
+        'save_to_db' => Mel::$settings['ts_save']));
+    return mel_ts_call(Mel::$settings['ts'] . '/torrents', $req, 5, Mel::$settings['ts_auth']);
+}
+
 // Row $i of list $st through TorrServer from position $pos (s); $from: rid of
 // the list screen under the player, '' for play_action; $lazy: a lazy
 // episode of the player (mel_next): no file of it -> mel_next_missing.
@@ -951,10 +966,8 @@ function mel_ts_open($st, $i, $pos, $from, $scr = null, $lazy = false, $alive = 
     list($mg, $n, $src) = mel_magnet($r);
     // An address only: a path of a picture on the Dune (of its Favorites, mel_ml_url) means nothing to TorrServer.
     $poster = preg_match('~^https?://~', $st['movie']['poster']) ? $st['movie']['poster'] : '';
-    $req = json_encode(array('action' => 'add', 'link' => $mg, 'title' => mel_ep_name($st['movie'], $st['s'], $st['e']),
-        'poster' => $poster, 'save_to_db' => Mel::$settings['ts_save']));
     $t = microtime(true);
-    $ra = mel_ts_call("$base/torrents", $req, 5, Mel::$settings['ts_auth']);
+    $ra = mel_ts_add($mg, mel_ep_name($st['movie'], $st['s'], $st['e']), $poster);
     $err = $ra['err'];
     $code = $ra['code'];
     $j = $err === '' && $code === 200 ? mel_ts_decode($ra['body']) : null;
@@ -1453,7 +1466,8 @@ function mel_ts_file($st, $i, $files)
 
 // The file of the row among $files (mel_ts_file) -> vod_play (the files of its map as ready
 // URLs, mel_ts_map_start), or the dialog "no video" ($lazy: "not in this release"
-// of a lazy episode; $miss_list: the list, as mel_ts_open). A state of
+// of a lazy episode; $miss_list: the list, as mel_ts_open); no file of an episode in a pack of two video files and
+// more: the screen of its files (view_ts_files.php), of a lazy episode a button of the dialog to it. A state of
 // mel_ts_pack_state: the file and the playlist of its map, the map stays; else
 // a new map.
 /**
@@ -1473,11 +1487,16 @@ function mel_ts_play($st, $i, $files, $pos, $from, $lazy = false, $miss_list = f
     if ($k < 0)
     {
         mel_log("ts: {$by}, " . count($files) . ' files');
+        // An episode, two video files and more: the screen of the files of the pack (mel_tsf_card_open) in place of
+        // the message, a button of it in the dialog of a lazy episode.
+        $pack = !$miss_list && $st['e'] > 0 && count(mel_tsl_videos_of($files)) >= 2;
+        if ($pack)
+            mel_tsf_card_keep($st, $i, $files);
         if ($lazy)
-            return mel_next_missing($st, $r['hash'], mel_no_errors());
+            return mel_next_missing($st, $r['hash'], mel_no_errors(), $pack);
         if ($miss_list)
             return mel_open_list(mel_list_cursor($st, $r['hash']));
-        return mel_ts_fail($st['lang'], $st['e'] > 0 ? 'ts_err_no_ep' : 'ts_err_no_video');
+        return $pack ? mel_tsf_card_open() : mel_ts_fail($st['lang'], $st['e'] > 0 ? 'ts_err_no_ep' : 'ts_err_no_video');
     }
     if ($map === null)
         $map = mel_ts_map_start($st, $r, $files, $k);

@@ -28,6 +28,7 @@ next_no_episode = Episode {ep} is not in this release
 next_sources_failed = Episode {ep}: addon errors, release not found
 next_failed = Episode {ep} failed to load
 next_pick = Choose a release
+next_files = Release files
 next_stop = Stop
 info_title = Release details
 info_melange = Melange

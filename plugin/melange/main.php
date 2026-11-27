@@ -2764,6 +2764,8 @@ function mel_handle_user_input($in)
         return mel_next($in);
     if ($control === 'next_pick')
         return mel_next_pick($in);
+    if ($control === 'next_files')
+        return mel_next_files($in);
     if ($control === 'lazy_reply')
         return mel_lazy_replied($in);
     if ($control === 'lib_next')

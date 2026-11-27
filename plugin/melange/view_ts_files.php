@@ -11,7 +11,11 @@
 // (mel_tsl_start: the waiting dialog and the error dialog over the screen), the playlist from it on.
 // Back from the player (the shell does not ask for the screen anew): the screen replaced, the marks read anew. The screen
 // opens on the file started last from it (memory) when no file after it is marked viewed, else on the one after the last
-// marked (mel_tsl_next_file), its group open. Needs ts_list.php, view_ts.php, view_ts_play.php, view_gcomps.php,
+// marked (mel_tsl_next_file), its group open. The same screen for a pack of a list of releases of a card where the
+// file of the episode was not found (mel_tsf_card_keep, mel_tsf_card_open; from mel_ts_play, torrserver.php, and "Release
+// files" of the dialog of a lazy episode, mel_next_files): an entry of its own, the folder of the season asked open, the
+// "add" again before a start; the file plays as one of the section - no card, no mark of an episode.
+// Needs ts_list.php, view_ts.php, view_ts_play.php, view_gcomps.php,
 // kit.php, egg.php, main.php. PHP 5.3.6, firmware API only.
 
 define('MEL_TSF_URL', 'tsf:');
@@ -42,6 +46,11 @@ class MelTsf
     // The file started last from a screen of files, hash => file id.
     /** @var array<string, int> */
     public static $last = array();
+    // The pack of a list of releases of a card with no file of the episode asked (mel_tsf_card_keep), null none or a
+    // screen of the section opened since: hash, e (its entry made of what the list has, not one of the list of
+    // TorrServer), link (its magnet: the "add" before a start), s, ep (the episode asked), dune (the card of the Dune).
+    /** @var MelTsfCard|null */
+    public static $card = null;
     // The n of the address of a screen replaced ("tsf:<hash>:<n>"): a new address, nothing of the old one reused.
     /** @var int */
     public static $gen = 0;
@@ -58,18 +67,90 @@ function mel_tsf_open($hash, $files)
 {
     mel_tsl_files_keep($hash, $files);
     MelTsf::$s = null;
+    MelTsf::$card = null;
     mel_log("ts section: files of $hash: the screen of files");
     return mel_catv_open_act(MEL_TSF_URL . $hash, mel_tsf_caption($hash));
 }
 
-// The caption of the screen of files of torrent $hash: the title of its entry in memory (the section), else of the copy
-// of the row (a tile of the row opened it: mel_tsr_tile, no list read), else the name of the section.
+// The pack of row $i of list $st of a card, its files $files with no file of the episode of the list, kept for its
+// screen of files (MelTsf::$card): an entry of what is at hand - the hash, the title and the poster TorrServer got with
+// the "add" (mel_ts_open), the files and their size; never put in the list of the section (MelTsl::$list: the list
+// read last).
+/**
+ * @param MelState $st
+ * @param int $i
+ * @param list<MelTsFile> $files
+ * @return void
+ */
+function mel_tsf_card_keep($st, $i, $files)
+{
+    $r = $st['rows'][$i];
+    list($link) = mel_magnet($r);
+    $e = mel_tsl_bare($r['hash']);
+    $e['title'] = mel_ep_name($st['movie'], $st['s'], $st['e']);
+    $e['raw_title'] = $e['title'];
+    $e['poster'] = preg_match('~^https?://~', $st['movie']['poster']) ? $st['movie']['poster'] : '';
+    $e['files'] = $files;
+    foreach ($files as $f)
+        $e['size'] += $f['size'];
+    MelTsf::$card = array('hash' => $r['hash'], 'e' => $e, 'link' => $link, 's' => $st['s'], 'ep' => $st['e'],
+        'dune' => $st['movie']['dune_id']);
+}
+
+// The screen of files of the pack kept (mel_tsf_card_keep) -> plugin_open_folder of "tsf:<hash>" over the screen the
+// start came from (after its wait: closed first); it opens anew, on the folder of the season asked (mel_tsf_new).
+/**
+ * @return MelAction
+ */
+function mel_tsf_card_open()
+{
+    $c = MelTsf::$card;
+    if ($c === null)
+        return mel_error('err_list_expired');
+    MelTsf::$s = null;
+    mel_log(sprintf('ts section: files of %s: the screen of files, S%02dE%02d of a card not found', $c['hash'], $c['s'], $c['ep']));
+    return mel_catv_open_act(MEL_TSF_URL . $c['hash'], $c['e']['title']);
+}
+
+// The pack kept of a card (MelTsf::$card) when it is torrent $hash, else null.
+/**
+ * @param string $hash
+ * @return MelTsfCard|null
+ */
+function mel_tsf_card_of($hash)
+{
+    return MelTsf::$card !== null && MelTsf::$card['hash'] === $hash ? MelTsf::$card : null;
+}
+
+// The "add" of the pack kept of a card $c again before a start of a file of it, by the same link: not saved, TorrServer
+// drops a torrent with no reader in ~30 s, and the "get" of the start would find none. Its reply in the log alone: the
+// "get" after it says what is wrong. «Без торрентов»: nothing sent.
+/**
+ * @param MelTsfCard $c
+ * @return void
+ */
+function mel_tsf_card_add($c)
+{
+    if (Mel::$settings['no_torrents'])
+        return;
+    $t = microtime(true);
+    $r = mel_ts_add($c['link'], $c['e']['title'], $c['e']['poster']);
+    mel_log(sprintf('ts section: files screen of %s: add again: %s, %.2f s', $c['hash'],
+        $r['err'] !== '' ? $r['err'] : "HTTP {$r['code']}", microtime(true) - $t));
+}
+
+// The caption of the screen of files of torrent $hash: the title of the pack kept of a card, else of its entry in memory
+// (the section), else of the copy of the row (a tile of the row opened it: mel_tsr_tile, no list read), else the name of
+// the section.
 /**
  * @param string $hash
  * @return string
  */
 function mel_tsf_caption($hash)
 {
+    $c = mel_tsf_card_of($hash);
+    if ($c !== null)
+        return $c['e']['title'];
     if (isset(MelTsl::$list[$hash]))
         return MelTsl::$list[$hash]['title'];
     $tile = mel_tsr_tile($hash);
@@ -79,15 +160,26 @@ function mel_tsf_caption($hash)
 // A new state of the screen of files of torrent $hash (MelTsf::$s): its entry (mel_tsl_find), its video files
 // (mel_tsl_files_of), the marks read (mel_tsl_viewed), the line of the file it opens on - started last from it when no
 // file after it is marked, else mel_tsl_next_file - its group open; null: the entry or its files not known (a restart of
-// php_server), no video file.
+// php_server), no video file. The pack kept of a card (mel_tsf_card_of): its entry and files, ask - the season and the
+// episode asked there (null: a screen of the section) -, and it opens on the first file of the first group whose last
+// folder names that season (mel_ts_one_season); no such group - as above.
 /**
  * @param string $hash
  * @return MelTsfScreen|null
  */
 function mel_tsf_new($hash)
 {
-    list($e) = mel_tsl_find($hash);
-    $files = mel_tsl_files_of($hash);
+    $c = mel_tsf_card_of($hash);
+    if ($c !== null)
+    {
+        $e = $c['e'];
+        $files = $e['files'];
+    }
+    else
+    {
+        list($e) = mel_tsl_find($hash);
+        $files = mel_tsl_files_of($hash);
+    }
     if ($e === null || $files === null)
         return null;
     $v = mel_tsl_videos_of($files);
@@ -106,6 +198,14 @@ function mel_tsf_new($hash)
     if ($at < 0 || $after)
         $at = mel_tsl_next_file($v, $seen);
     list($runs, $flat) = mel_tsl_runs($v);
+    foreach ($c !== null ? $runs : array() as $r)
+    {
+        if (mel_ts_one_season(mel_ts_basename($r['dir'])) === $c['s'])
+        {
+            $at = $r['from'];
+            break;
+        }
+    }
     $open = array(mel_tsl_run_of($runs, $at) => true);
     $lines = mel_tsl_lines($runs, $flat, $open);
     $sel = 0;
@@ -116,7 +216,7 @@ function mel_tsf_new($hash)
     }
     return array('hash' => $hash, 'e' => $e, 'rid' => mel_rid(), 'url' => '', 'v' => $v, 'runs' => $runs, 'flat' => $flat,
         'open' => $open, 'lines' => $lines, 'seen' => $seen, 'marked' => mel_tsf_marked($v, $seen), 'sel' => $sel,
-        'top' => mel_tsf_top($sel, count($lines)), 'new' => false);
+        'top' => mel_tsf_top($sel, count($lines)), 'new' => false, 'ask' => $c !== null ? array($c['s'], $c['ep']) : null);
 }
 
 // The first line on the screen when line $sel of $n opens in focus: the top, or the focus on the third line when the list
@@ -421,7 +521,8 @@ function mel_tsf_marked($v, $seen)
 // A key of a screen not kept (a restart of php_server, another screen made since): the screen of files of its hash built
 // anew in its place. A move: change_gcomps (none at an edge) - the plate of the focus, the window of lines that follows
 // the top (mel_gc_cursor_changes), the two lines, the card, the counter. ENTER on a group: open or close it, the screen
-// replaced; on a file: its start (mel_tsl_start), the file kept as started last. Back from
+// replaced; on a file: its start (mel_tsl_start; of the pack kept of a card the "add" again first, mel_tsf_card_add),
+// the file kept as started last. Back from
 // the player: mel_tsf_finish.
 /**
  * @param stdClass $in
@@ -490,6 +591,9 @@ function mel_tsf_pick($s, $sel, $top)
         MelTsf::$last[$s['hash']] = $f['id'];
         MelTsf::$s = $s;
         mel_log("ts section: files screen of {$s['hash']}: file {$f['id']}, line $sel");
+        $c = mel_tsf_card_of($s['hash']);
+        if ($c !== null)
+            mel_tsf_card_add($c);
         return mel_tsl_start($s['e'], $f['id'], 0, '');
     }
     if (isset($s['open'][$i]))
