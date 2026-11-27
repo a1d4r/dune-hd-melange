@@ -28,7 +28,7 @@ parameters:
         # A listing on the screen, tiles by their id (mel_catv_list, view_catalog.php); restored: of a copy, not in memory before (mel_catv_list_restore).
         MelCatList: 'array{st: MelCatState, tiles: array<int|string, MelCatTile>, stale: bool, restored?: bool}'
         # A server of "Download to server" (mel_server_conf, common.php).
-        MelServer: 'array{name: string, url: string, user: string, pass: string, category: string, tags: string, cache: string, type: string}'
+        MelServer: 'array{name: string, url: string, user: string, pass: string, category: string, tags: string, cache: string, type: string, no_verify: bool}'
         # A reply of TorrServer (mel_ts_call, net.php).
         MelTsReply: 'array{code: int, body: string, err: string, errno: int}'
         # A reply of the Transmission RPC (mel_trm_call, net.php).

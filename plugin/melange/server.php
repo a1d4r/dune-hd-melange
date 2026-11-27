@@ -78,6 +78,19 @@ function mel_srv_text($body)
     return mel_cut(mel_one_line($body), 60);
 }
 
+// The key of the transport error $err ("curl N: ..."): curl 60, 51 - its
+// certificate is not taken (srv_err_cert), else srv_err_net.
+function mel_srv_net_key($err)
+{
+    return preg_match('/^curl (60|51):/', $err) ? 'srv_err_cert' : 'srv_err_net';
+}
+
+// The outcomes whose line says what to do: their detail is for the log only.
+function mel_srv_told($key)
+{
+    return in_array($key, array('srv_err_cert', 'srv_err_https_port', 'srv_err_https_port_syn'), true);
+}
+
 // The magnet to server $srv -> array(status, key, detail): 'added'; 'failed'
 // (an error key); 'maybe' (srv_err_timeout: it may be there).
 function mel_qbt_add($srv, $magnet)
@@ -89,11 +102,14 @@ function mel_qbt_add($srv, $magnet)
     {
         $t = microtime(true);
         list($code, $body, $cookie) = mel_http_post($srv['url'] . '/api/v2/auth/login',
-            array('username' => $srv['user'], 'password' => $srv['pass']), '', $err, MEL_SRV_CONNECT, MEL_SRV_TOTAL);
+            array('username' => $srv['user'], 'password' => $srv['pass']), '', $err, MEL_SRV_CONNECT, MEL_SRV_TOTAL,
+            $srv['no_verify']);
         mel_log(sprintf('server: login: %s, %s, %.2f s', $err !== '' ? $err : "HTTP $code",
             $cookie !== '' ? 'cookie' : 'no cookie', microtime(true) - $t));
         if ($err !== '')
-            return array('failed', 'srv_err_net', $err);
+            return array('failed', mel_srv_net_key($err), $err);
+        if (mel_net_https_port($code, $body))
+            return array('failed', 'srv_err_https_port', trim("HTTP $code " . mel_srv_text($body)));
         // qBittorrent bans the IP for a while after failed logins.
         if ($code === 403)
             return array('failed', 'srv_err_banned', 'HTTP 403');
@@ -113,7 +129,7 @@ function mel_qbt_add($srv, $magnet)
         $f['tags'] = $srv['tags'];
     $t = microtime(true);
     list($code, $body) = mel_http_post($srv['url'] . '/api/v2/torrents/add', $f, $cookie, $err, MEL_SRV_CONNECT,
-        MEL_SRV_TOTAL);
+        MEL_SRV_TOTAL, $srv['no_verify']);
     $text = mel_srv_text($body);
     mel_log(sprintf('server: add: %s, "%s", %.2f s', $err !== '' ? $err : "HTTP $code", $text,
         microtime(true) - $t));
@@ -121,7 +137,9 @@ function mel_qbt_add($srv, $magnet)
     if (strpos($err, 'curl 28:') === 0)
         return array('maybe', 'srv_err_timeout', $err);
     if ($err !== '')
-        return array('failed', 'srv_err_net', $err);
+        return array('failed', mel_srv_net_key($err), $err);
+    if (mel_net_https_port($code, $body))
+        return array('failed', 'srv_err_https_port', trim("HTTP $code $text"));
     if ($code === 401 || $code === 403)
         return array('failed', 'srv_err_login', "HTTP $code");
     // qBittorrent 5.x: 409 when nothing was added (the torrent is there
@@ -172,8 +190,10 @@ function mel_trm_add($srv, $magnet)
     if (strpos($err, 'curl 28:') === 0 && $rep['sid'])
         return array('maybe', 'srv_err_timeout', $err);
     if ($err !== '')
-        return array('failed', 'srv_err_net', $err);
+        return array('failed', mel_srv_net_key($err), $err);
     $text = mel_srv_text($body);
+    if (mel_net_https_port($code, $body))
+        return array('failed', 'srv_err_https_port', trim("HTTP $code $text"));
     if ($code === 401)
         return array('failed', 'srv_err_login', '');
     // Not in its rpc-whitelist.
@@ -214,11 +234,15 @@ function mel_syn_log($what, $r, $t)
 }
 
 // A reply (mel_syn_req) that is not ok as array('failed', key, detail): no
-// connection; else key $key for an error code of the API; else not its
-// reply. The detail: mel_syn_text.
+// connection (mel_srv_net_key); else key $key for an error code of the API;
+// else http to its https port, else not its reply. The detail: mel_syn_text.
 function mel_syn_fail($r, $key)
 {
-    return array('failed', $r['err'] !== '' ? 'srv_err_net' : ($r['api_err'] ? $key : 'srv_err_reply'), mel_syn_text($r));
+    if ($r['err'] !== '')
+        $key = mel_srv_net_key($r['err']);
+    else if (!$r['api_err'])
+        $key = mel_net_https_port($r['http'], $r['body']) ? 'srv_err_https_port_syn' : 'srv_err_reply';
+    return array('failed', $key, mel_syn_text($r));
 }
 
 // The reply $r of a create (DS2 or v1) -> array(status, key, detail).
@@ -362,7 +386,8 @@ function mel_srv_push($in)
     // Not its address: the log is for others to read. No tags of a Synology: they are not sent.
     $tag = mel_ep_tag($st) . ", row $i, hash {$row['hash']}, server $k" . ($srv['type'] === 'tr' ? ' (Transmission)' : ($srv['type'] === 'syn' ? ' (Synology)' : '')) .
         ($srv['category'] !== '' ? ", category {$srv['category']}" : '') .
-        ($srv['tags'] !== '' && $srv['type'] !== 'syn' ? ", tags {$srv['tags']}" : '');
+        ($srv['tags'] !== '' && $srv['type'] !== 'syn' ? ", tags {$srv['tags']}" : '') .
+        ($srv['no_verify'] ? ', certificate not verified' : '');
     list($mg, $n, $src) = mel_magnet($row);
     mel_log("server: $tag, $n trackers ($src)");
     if ($srv['type'] === 'tr')
@@ -383,7 +408,7 @@ function mel_srv_push($in)
     {
         mel_log("server: not added: $key" . ($detail !== '' ? " ($detail)" : ''));
         return mel_msg(str_replace('{srv}', $srv['name'], mel_tr($lang, $status === 'maybe' ? 'srv_maybe' : 'srv_failed')),
-            array(mel_tr($lang, $key), $detail), $status === 'maybe' ? 'warn' : null);
+            array(mel_tr($lang, $key), mel_srv_told($key) ? '' : $detail), $status === 'maybe' ? 'warn' : null);
     }
     mel_log('server: added');
     return mel_ask(str_replace('{srv}', $srv['name'], mel_tr($lang, 'srv_added')), array(), 'k_icon_circle-check', 'ok', $ok);
