@@ -808,7 +808,7 @@ function mel_qr_png_side($png)
     return $wh['w'] === $wh['h'] && $wh['w'] > 0 && $wh['w'] <= 2000 ? $wh['w'] : 0;
 }
 
-// The QR picture of $text (MelQrPng::make with $scale, $max_side, $mask) in
+// The QR picture of $text (MelQrPng::make with $scale, $max_side, $mask, the quiet zone $quiet modules) in
 // tmp_dir, "<$group><$list><md5 of $text>.png": the shell caches pictures by
 // path, so another text gets another name. Made once, then taken from there.
 // The other <$group>*.png go, but those of the same $list ('' keeps none).
@@ -822,9 +822,10 @@ function mel_qr_png_side($png)
  * @param int $max_side
  * @param int $mask
  * @param string $tag
+ * @param int $quiet
  * @return array{string, int}|null
  */
-function mel_qr_file($group, $list, $text, $scale, $max_side, $mask, $tag)
+function mel_qr_file($group, $list, $text, $scale, $max_side, $mask, $tag, $quiet = 4)
 {
     $tmp = isset(DuneSystem::$properties['tmp_dir_path']) ? rtrim(strval(DuneSystem::$properties['tmp_dir_path']), '/') : '';
     if ($tmp === '' || !function_exists(Mel::$zlib) || (!is_dir($tmp) && !mkdir($tmp, 0755, true)))
@@ -843,7 +844,7 @@ function mel_qr_file($group, $list, $text, $scale, $max_side, $mask, $tag)
     }
     require_once dirname(__FILE__) . '/qrpng.php';
     $t = microtime(true);
-    $qr = MelQrPng::make($text, $scale, 4, $max_side, $mask);
+    $qr = MelQrPng::make($text, $scale, $quiet, $max_side, $mask);
     if (!mel_write_file($png, $qr['png']))
     {
         mel_log("$tag: QR not written to tmp_dir");

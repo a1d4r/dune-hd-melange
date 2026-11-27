@@ -1,8 +1,8 @@
 <?php
-// Settings screen (media_url "setup", controls) and "Set up from a phone":
-// a QR with the address of the settings page (cgi/settings.php). The page
-// writes data_dir/settings.json, the plugin reads it; the QR dialog polls the
-// file by its timer. The one write of the plugin: "Quick setup: torrents"
+// Settings screen (media_url "setup", GComps by MelKit::setup_screen: the state of the
+// sources and a QR with the address of the settings page, cgi/settings.php) and the
+// dialog "Set up from a phone" of the same QR. The page writes data_dir/settings.json,
+// the plugin reads it; the QR dialog polls the file by its timer. The one write of the plugin: "Quick setup: torrents"
 // (0.51.0, mel_setup_quick), as the page saves "Торренты". The token of the
 // page is permanent (a bookmark keeps working): data_dir/web_token, written
 // here (new on "Change the link") and by the import of a backup on the page
@@ -13,6 +13,8 @@
 // mel_user_req of main.php): shared with the settings page. Plain PHP, no firmware API.
 require_once dirname(__FILE__) . '/cgi/aio_conf.php';
 
+// The prefix of the ids of the screen: its panels MEL_SET . '_col' and MEL_SET . '_phone' change in place.
+define('MEL_SET', 'set');
 define('MEL_SETUP_TICK_MS', 1500);
 // Seconds the QR dialog waits after a save for the config the page makes
 // next (a=aio_sync: up to 2 requests of 20 s); a failed one writes nothing.
@@ -88,68 +90,161 @@ function mel_no_address($lang)
         mel_tr($lang, 'setup_close') => mel_close_and(null)));
 }
 
-// Host of an address of the settings, '' for none.
-function mel_setup_host($url)
+// The description of the settings screen $url for MelKit::setup_screen, in the language of the Dune, of one read of
+// the state of the sources (mel_sources_state): the words, icons and marks by its codes are here, the kit knows none.
+// The status by the main source: ready - «Готово к просмотру»; not - what it lacks (a key of Debrid, a config), and
+// the source titles are watched by meanwhile, when there is one; no source at all - «Не настроено». The sources: three
+// at most, the main one first, then «и ещё N»; under them the note of the first one shown, not the main one, that
+// lacks a key. The buttons, each with its action 'act': a ready source - «Открыть каталог» (in focus; over a catalog
+// it leaves for it, as RETURN does) and «Сменить ссылку»; none ready - «Быстрая настройка: торренты» alone.
+/**
+ * @param string $url
+ * @return array<string, mixed>
+ */
+function mel_setup_desc($url)
 {
-    $h = $url !== '' ? parse_url($url, PHP_URL_HOST) : null;
-    return is_string($h) ? $h : '';
+    $lang = mel_catv_lang();
+    $p = mel_setup_params($url);
+    $state = mel_sources_state(mel_settings_read_logged());
+    $list = $state['list'];
+    $main = $state['order'] ? $list[$state['order'][0]] : null;
+    $v = array('id' => MEL_SET, 'sub' => str_replace('{v}', MEL_VERSION, mel_tr($lang, 'setup_version')),
+        'icon' => 'k_icon_triangle-alert', 'tone' => 'warn');
+    if (!$main)
+    {
+        $v['title'] = mel_tr($lang, 'setup_none');
+        $v['lines'] = array(mel_tr($lang, 'setup_none_hint'));
+    }
+    else if ($main['ready'])
+    {
+        $v['icon'] = 'k_icon_circle-check';
+        $v['tone'] = 'ok';
+        $v['title'] = mel_tr($lang, 'setup_ready');
+    }
+    else
+    {
+        $key = $main['st'] === 'key' ? 'setup_need_key' : 'setup_no_conf';
+        $v['title'] = mel_tr($lang, $key);
+        $v['lines'] = array(mel_tr($lang, "{$key}_hint"));
+        if ($state['now'] >= 0)
+            $v['lines'][] = str_replace('{name}', $list[$state['now']]['name'], mel_tr($lang, 'setup_via'));
+    }
+    $marks = array('key' => 'setup_chip_key', 'conf' => 'setup_chip_conf');
+    $v['sources'] = array();
+    foreach (array_slice($state['order'], 0, 3) as $i)
+    {
+        $src = $list[$i];
+        $chips = $src['main'] ? array(array(mel_tr($lang, 'setup_chip_main'), 'ok')) : array();
+        if (isset($marks[$src['st']]))
+            $chips[] = array(mel_tr($lang, $marks[$src['st']]), 'warn');
+        $v['sources'][] = array('icon' => mel_src_icon($src['kind']), 'name' => $src['name'], 'chips' => $chips);
+        if (!isset($v['note']) && !$src['main'] && $src['st'] === 'key')
+            $v['note'] = str_replace('{name}', $src['name'], mel_tr($lang, 'setup_key_note'));
+    }
+    $v['sources_title'] = mel_tr($lang, 'setup_sources');
+    $more = count($state['order']) - 3;
+    if ($more > 0)
+        $v['more'] = str_replace('{n}', (string) $more, mel_tr($lang, 'setup_more'));
+    if ($state['ready'])
+    {
+        // Over a catalog: back to it; the icon, a card or "TV" have none under the screen.
+        $open = isset($p['from']) && !isset($p['first']) ? array(GuiAction::handler_string_id => CLOSE_AND_RUN_ACTION_ID,
+            GuiAction::data => array(CloseAndRunActionData::post_action => null)) :
+            mel_catv_open_act('catalog', '%tr%plugin_caption');
+        $v['buttons'] = array(
+            array('label' => mel_tr($lang, 'ks_open_catalog'), 'icon' => 'k_icon_film', 'state' => 'focus', 'act' => $open),
+            array('label' => mel_tr($lang, 'setup_relink'), 'icon' => 'k_icon_refresh-cw', 'state' => '',
+                'act' => mel_input('setup_relink', $p)));
+    }
+    else
+        $v['buttons'] = array(array('label' => mel_tr($lang, 'setup_quick'), 'icon' => 'k_icon_zap', 'state' => 'focus',
+            'caption' => mel_tr($lang, 'setup_quick_hint'), 'act' => mel_input('setup_quick', $p, 0)));
+    $v['phone'] = mel_setup_phone($lang);
+    mel_log('setup: screen, ' . count($list) . ' sources' . ($main ? ', the main one ' . $main['st'] : '') .
+        ($state['ready'] ? ', ready' : ', none ready') . (isset($v['phone']['qr']) ? ', the code' : ', no code'));
+    return $v;
 }
 
-// The chosen JacRed: a built-in id or the host of the own one ('' for none).
-function mel_setup_jacred($s)
+// The scale of the code of an address of $len bytes on the plate of the kit (MEL_K_SETUP_QR): the picture has no
+// quiet zone, the plate is one, 4 modules a side at least. The address is 82-96 bytes: version 5 (37 modules, up to
+// 84 bytes at level M), 6 (41, up to 106) or 7 (45, up to 122).
+/**
+ * @param int $len
+ * @return int
+ */
+function mel_setup_qr_scale($len)
 {
-    $l = mel_jacred_list($s);
-    return $l ? $l[0]['host'] : '';
+    $n = $len <= 84 ? 37 : ($len <= 106 ? 41 : 45);
+    return (int) floor(MEL_K_SETUP_QR / ($n + 8));
 }
 
-function mel_setup_label($title, $caption)
+// The block of the phone of the screen (MelKit::setup_screen 'phone') in $lang: the code of the address of the page
+// (mel_setup_url, the token made when there is none) and the address; no code - the reason in its place (no data_dir,
+// no IP, a file not written), no window of an error. One picture per address in tmp_dir, of its own group: the
+// pictures of 0.71.0 ("qr_", a quiet zone in them) are not taken.
+/**
+ * @param string $lang
+ * @return array<string, mixed>
+ */
+function mel_setup_phone($lang)
 {
-    return mel_ctl('', GUI_CONTROL_LABEL, array(GuiLabelDef::caption => $caption), $title);
-}
-
-function mel_setup_button($name, $caption, $action)
-{
-    return mel_ctl($name, GUI_CONTROL_BUTTON, array(
-        GuiButtonDef::caption => $caption, GuiButtonDef::width => 600, GuiButtonDef::push_action => $action));
-}
-
-function mel_setup_defs($p)
-{
+    $ph = array('title' => mel_tr($lang, 'setup_ph_title'));
     $dir = mel_data_dir();
-    $s = mel_settings_read_logged();
-    $defs = array();
-    $h = mel_setup_host(mel_settings_manifest($s));
-    // "AIOStreams - own config" / "AIOStreams - Melange config": the host of
-    // its server (another server too: on the TV, never in the log).
-    $defs[] = mel_setup_label($s['source'] === 'own' ? '%tr%setup_aio_own' : '%tr%setup_aio_made',
-        $h !== '' ? $h : '%tr%setup_not_set');
-    $jr = mel_setup_jacred($s);
-    $defs[] = mel_setup_label('JacRed', $jr !== '' ? $jr : '%tr%setup_not_set');
+    $url = '';
+    $qr = null;
     if ($dir === '' || !is_dir($dir))
-        $defs[] = mel_setup_label(null, '%tr%err_setup_dir');
-    // No AIOStreams yet: the quick setup first; no link of the page to change.
-    $none = mel_manifest_base(mel_settings_manifest($s)) === '';
-    if ($none)
-        $defs[] = mel_setup_button('quick', '%tr%setup_quick', mel_input('setup_quick', $p, 0));
-    $defs[] = mel_setup_button('phone', '%tr%setup_phone', mel_input('setup_qr', $p));
-    if (!$none)
-        $defs[] = mel_setup_button('relink', '%tr%setup_relink', mel_input('setup_relink', $p));
-    return $defs;
+        $why = 'err_setup_dir';
+    else if (($ip = mel_setup_ip()) === '')
+        $why = 'setup_no_ip';
+    else if (($tok = mel_setup_token(false)) === '')
+        $why = 'err_setup_write';
+    else
+    {
+        $url = mel_setup_url($ip, $tok);
+        $qr = mel_qr_file('sqr_', '', $url, mel_setup_qr_scale(strlen($url)), 0, -1, 'setup screen', 0);
+        $why = $qr ? '' : 'err_setup_write';
+    }
+    if (!$qr)
+    {
+        mel_log("setup: screen: no code, $why");
+        return $ph + array('reason' => mel_tr($lang, $why));
+    }
+    return $ph + array('sub' => mel_tr($lang, 'setup_ph_sub'), 'qr' => 'file://' . $qr[0], 'side' => $qr[1], 'url' => $url,
+        'mark' => mel_tr($lang, 'setup_bookmark'));
 }
 
-// $url: "setup", "setup:<n>", "setup:<n>:<catalog>", or the catalog itself without AIOStreams.
+// $url: "setup", "setup:<n>", "setup:<n>:<catalog>", or the catalog itself with no ready source. ENTER: the button in
+// focus (the first one).
+/**
+ * @param string $url
+ * @return array<string, mixed>
+ */
 function mel_setup_folder_view($url)
 {
-    $s = mel_settings_read_logged();
-    mel_log('setup: screen, AIOStreams ' . ($s['source'] === 'own' ? 'own config' : ($s['aio_server'] === 'own' ?
-        'made on another server' : 'made on a public one')) . (mel_settings_manifest($s) !== '' ? ', set' : ', not set') .
-        ', JacRed ' . ($s['jacred'] === 'own' ? 'own' : $s['jacred']));
+    $v = mel_setup_desc($url);
+    $k = MelKit::setup_screen($v);
     return array(
-        PluginFolderView::view_kind => PLUGIN_FOLDER_VIEW_CONTROLS,
         PluginFolderView::multiple_views_supported => false,
+        PluginFolderView::archive => null,
+        PluginFolderView::folder_type => null,
+        PluginFolderView::view_kind => PLUGIN_FOLDER_VIEW_GCOMPS,
         PluginFolderView::data => array(
-            PluginControlsFolderView::defs => mel_setup_defs(mel_setup_params($url)),
-            PluginControlsFolderView::initial_sel_ndx => -1));
+            PluginGCompsFolderView::window_def => array(
+                GCompWindowDef::background_color => 'rgb(0,0,0)',
+                GCompWindowDef::background_url => null,
+                GCompWindowDef::async_loading_background => true,
+                GCompWindowDef::comp_defs => $k['defs'],
+                GCompWindowDef::ui_state => null,
+                GCompWindowDef::not_loaded_background_url => null,
+                GCompWindowDef::playback_bg_alpha => -1,
+                GCompWindowDef::background_fit_def => array(
+                    ImageFitDef::base_halign_ratio => 0.5,
+                    ImageFitDef::base_valign_ratio => 0.5),
+                GCompWindowDef::small_state_text => null,
+                GCompWindowDef::opaque_background => false),
+            PluginGCompsFolderView::sel_state => null,
+            PluginGCompsFolderView::actions => array(GUI_EVENT_KEY_ENTER => $v['buttons'][0]['act']),
+            PluginGCompsFolderView::timer => null));
 }
 
 // 32 hex of openssl or urandom; '' without them.

@@ -1449,6 +1449,29 @@ function mel_catv_folder_view($media_url, $sel_state)
     return mel_catv_main_view($media_url, $sel_state);
 }
 
+// A label and a button of a screen of controls of the shell (mel_catv_message_view).
+/**
+ * @param string|null $title
+ * @param string $caption
+ * @return array<string, mixed>
+ */
+function mel_setup_label($title, $caption)
+{
+    return mel_ctl('', GUI_CONTROL_LABEL, array(GuiLabelDef::caption => $caption), $title);
+}
+
+/**
+ * @param string $name
+ * @param string $caption
+ * @param array<string, mixed> $action
+ * @return array<string, mixed>
+ */
+function mel_setup_button($name, $caption, $action)
+{
+    return mel_ctl($name, GUI_CONTROL_BUTTON, array(
+        GuiButtonDef::caption => $caption, GuiButtonDef::width => 600, GuiButtonDef::push_action => $action));
+}
+
 // A message instead of an empty screen $from, and a way to try again.
 /**
  * @param string $key
