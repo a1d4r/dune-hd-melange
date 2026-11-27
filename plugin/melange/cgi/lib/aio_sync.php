@@ -47,8 +47,8 @@ function mel_cgi_aio_why($r, $host, $own = false)
     list($e, $code, $j) = $r;
     // Not UTF-8 (a lone surrogate of JSON): no message, the HTTP code instead.
     list($ec, $msg) = mel_conf_err($j);
-    // curl 60, 51: the certificate is not taken.
-    if ($own && ($e === 60 || $e === 51))
+    // The certificate is not taken (curl 60, 51).
+    if ($own && mel_net_cert_errno($e))
         return array("$host: " . mel_cgi_l('сертификат сервера не принят (самоподписанный?) — попробуйте http://',
             'the server certificate is not accepted (self-signed?): try http://'), '');
     if ($e)

@@ -31,8 +31,8 @@ function mel_trm_rpc($url)
 // The curl options of the certificate check of a request to a server of
 // "Download to server": against MEL_CA_BUNDLE, with its host name; $no_verify
 // (no_verify of mel_server_conf: a self-signed certificate) - neither is
-// checked. Of mel_trm_call, mel_syn_call and mel_http_post only: no other
-// request of the plugin goes unchecked.
+// checked. Only a request to a server of "Download to server", with the
+// no_verify of that server: no other request of the plugin goes unchecked.
 /**
  * @param bool $no_verify
  * @return array<int, mixed>
@@ -41,6 +41,17 @@ function mel_net_tls($no_verify)
 {
     return array(CURLOPT_CAINFO => MEL_CA_BUNDLE, CURLOPT_SSL_VERIFYPEER => !$no_verify,
         CURLOPT_SSL_VERIFYHOST => $no_verify ? 0 : 2);
+}
+
+// curl errno $errno says the certificate of the server is not taken: 60 (not
+// trusted: a self-signed one), 51 (not of this host name).
+/**
+ * @param int $errno
+ * @return bool
+ */
+function mel_net_cert_errno($errno)
+{
+    return $errno === 60 || $errno === 51;
 }
 
 // nginx (DSM too) to plain http on its https port: HTTP 400 with this page.

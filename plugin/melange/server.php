@@ -78,15 +78,16 @@ function mel_srv_text($body)
     return mel_cut(mel_one_line($body), 60);
 }
 
-// The key of the transport error $err ("curl N: ..."): curl 60, 51 - its
-// certificate is not taken (srv_err_cert), else srv_err_net.
+// The key of the transport error $err ("curl N: ..."): its certificate is
+// not taken (mel_net_cert_errno of N) - srv_err_cert, else srv_err_net.
 function mel_srv_net_key($err)
 {
-    return preg_match('/^curl (60|51):/', $err) ? 'srv_err_cert' : 'srv_err_net';
+    return preg_match('/^curl (\d+):/', $err, $m) && mel_net_cert_errno(intval($m[1])) ? 'srv_err_cert' : 'srv_err_net';
 }
 
-// The outcomes whose line says what to do: their detail is for the log only.
-function mel_srv_told($key)
+// The outcomes whose line says what to do: their raw reason (the detail)
+// goes to the log only, not to the screen.
+function mel_srv_detail_log_only($key)
 {
     return in_array($key, array('srv_err_cert', 'srv_err_https_port', 'srv_err_https_port_syn'), true);
 }
@@ -408,7 +409,7 @@ function mel_srv_push($in)
     {
         mel_log("server: not added: $key" . ($detail !== '' ? " ($detail)" : ''));
         return mel_msg(str_replace('{srv}', $srv['name'], mel_tr($lang, $status === 'maybe' ? 'srv_maybe' : 'srv_failed')),
-            array(mel_tr($lang, $key), mel_srv_told($key) ? '' : $detail), $status === 'maybe' ? 'warn' : null);
+            array(mel_tr($lang, $key), mel_srv_detail_log_only($key) ? '' : $detail), $status === 'maybe' ? 'warn' : null);
     }
     mel_log('server: added');
     return mel_ask(str_replace('{srv}', $srv['name'], mel_tr($lang, 'srv_added')), array(), 'k_icon_circle-check', 'ok', $ok);
