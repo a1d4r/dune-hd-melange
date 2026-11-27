@@ -351,8 +351,9 @@ function mel_source_code($kind, $has_key, $has_conf)
 
 // The sources of the settings $s with the state of each, for the settings screen of the Dune and the list of the
 // page (mel_cgi_profiles_data): codes only, no words. list - the profiles in the order of the page, each array(id,
-// name, kind (mel_profile_kind), main (mel_profile_main), st (mel_source_code: 'ok', 'key', 'conf'), ready (can be
-// watched by: mel_profile_ready; one of Debrid with its config and no key now: st 'key', ready)); order - the indices of
+// name, kind (mel_profile_kind), main (mel_profile_main), ready (can be watched by: mel_profile_ready), st (what keeps
+// it from that: 'ok' - nothing, a ready one always, one of Debrid with its config and its key erased since too; else
+// 'key' or 'conf' of mel_source_code; ready only with 'ok')); order - the indices of
 // list as the screen shows them: the main one first, then the others in the order of the page (none: no sources);
 // ready - one of them is ready; now - the index of the one titles are watched by: the
 // main one when it is ready, else the one that stands in for it (of mel_profile_pair: the first ready one of
@@ -372,7 +373,8 @@ function mel_sources_state($s)
         $kind = mel_profile_kind($p);
         $r = (bool) mel_profile_ready($p);
         $list[] = array('id' => $p['id'], 'name' => $p['name'], 'kind' => $kind, 'main' => $i === $m,
-            'st' => mel_source_code($kind, isset($p['base']) && $p['rd_key'] . $p['tb_key'] !== '', $r), 'ready' => $r);
+            'st' => $r ? 'ok' : mel_source_code($kind, isset($p['base']) && $p['rd_key'] . $p['tb_key'] !== '', false),
+            'ready' => $r);
         $ready = $ready || $r;
         if ($i !== $m)
             $order[] = $i;
