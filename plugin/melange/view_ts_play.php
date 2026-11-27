@@ -91,10 +91,12 @@ function mel_tsl_wait_acts($d, $t)
         'label' => $d['e']['title'])));
 }
 
-// tsl_tick, the timer of the waiting dialog of a start: the run of its params (the entry in memory, else bare - made
-// anew of each "get", the title of the window kept till a "get" answers: a restart of php_server, a torrent not in the
-// list), one step of it (mel_tsl_advance) -> the wait: the timer again, the lines redrawn (mel_ts_wait_again); else the
-// dialog closed and the end of it (mel_tsl_done). Bad params: the dialog closed.
+// tsl_tick, the timer of the waiting dialog of a start: the run of its params (the entry of the pack kept of a card,
+// mel_tsf_card_of - its title and poster for the player and "Последнее", not those of an entry of the section of the
+// same hash; else the entry in memory, else bare - made anew of each "get", the title of the window kept till a "get"
+// answers: a restart of php_server, a torrent not in the list), one step of it (mel_tsl_advance) -> the wait: the timer
+// again, the lines redrawn (mel_ts_wait_again); else the dialog closed and the end of it (mel_tsl_done). Bad params: the
+// dialog closed.
 /**
  * @param stdClass $in
  * @return MelAction
@@ -113,8 +115,9 @@ function mel_tsl_tick($in)
         $p[$k] = $in->$k;
     }
     $h = $p['h'];
-    $d = mel_tsl_run(isset(MelTsl::$list[$h]) ? MelTsl::$list[$h] : mel_tsl_bare($h), intval($p['f']), intval($p['pos']),
-        mel_catv_lang());
+    $c = mel_tsf_card_of($h);
+    $e = $c !== null ? $c['e'] : (isset(MelTsl::$list[$h]) ? MelTsl::$list[$h] : mel_tsl_bare($h));
+    $d = mel_tsl_run($e, intval($p['f']), intval($p['pos']), mel_catv_lang());
     if ($d['g'] && isset($in->label) && is_string($in->label))
         $d['e']['title'] = $in->label;
     $d['n'] = intval($p['n']);
@@ -204,7 +207,8 @@ function mel_tsl_find($hash)
 // saved) or the list not to read (not 200, not a list: tsl_err_bad): the start by its hash (mel_tsl_bare);
 // TorrServer has it no more - "get" says it (404, tsl_err_gone). TorrServer down, its login, TorrServe Silo there
 // (ts_err_silo of the list or of "get": no start by the hash), «Без торрентов»: the error dialog of a start
-// (mel_ts_fail, mel_torrents_off).
+// (mel_ts_fail, mel_torrents_off). A file of the pack kept of a card (mel_tsf_card_of; none after a restart of
+// php_server): as a start from its screen of files - the "add" again first (mel_tsf_card_add), its entry, no list read.
 /**
  * @param stdClass $in
  * @return MelAction|null
@@ -223,6 +227,12 @@ function mel_tsl_recent($in)
     $p = isset($in->wh_pos) ? $in->wh_pos : null;
     $pos = (is_string($p) && preg_match('/^[0-9]{1,7}$/D', $p)) || (is_int($p) && $p >= 0) ? intval($p) : 0;
     mel_log("ts section: recent $h file $f, wh_pos $pos");
+    $c = mel_tsf_card_of($h);
+    if ($c !== null)
+    {
+        mel_tsf_card_add($c);
+        return mel_tsl_start($c['e'], $f, $pos, '');
+    }
     list($e, $key, $detail) = mel_tsl_find($h);
     $bare = $key === 'tsl_err_bad';
     if ($key !== '' && !$bare)

@@ -425,7 +425,7 @@ function mel_ts_pack_map($files, $all, $played, $s)
  * @param list<MelTsFile> $files
  * @param int $s
  * @param int $e
- * @return array{list<int>, int}
+ * @return array{list<int>, 0|1|2}
  */
 function mel_ts_ep_files($files, $s, $e)
 {
@@ -548,16 +548,16 @@ function mel_ts_pick($files, $r, $s, $e, $one_season = false, $n = 0)
     $bh = mel_arr($raw, 'behaviorHints');
     $name = mel_str($bh, 'filename') !== '' ? mel_str($bh, 'filename') : mel_str($sd, 'filename');
     $size = mel_str($bh, 'videoSize') !== '' ? mel_num(mel_str($bh, 'videoSize')) : $r['size'];
-    // The files of the episode, $named: how the season is in their names (mel_ts_ep_files).
-    list($eps, $named) = $e > 0 ? mel_ts_ep_files($files, $s, $e) : array(array(), 0);
+    // The files of the episode, $level: how the season is in their names (mel_ts_ep_files).
+    list($eps, $level) = $e > 0 ? mel_ts_ep_files($files, $s, $e) : array(array(), 0);
     $q = $s;
     if ($n > 0 && $e > 0)
     {
-        if (!$named)
+        if (!$level)
             $eps = mel_ts_ep_sure($files, $eps, $s);
         if (!$eps)
         {
-            list($eps, $named) = mel_ts_ep_files($files, 1, $n);
+            list($eps, $level) = mel_ts_ep_files($files, 1, $n);
             $q = 1;
         }
     }
@@ -565,24 +565,24 @@ function mel_ts_pick($files, $r, $s, $e, $one_season = false, $n = 0)
     foreach ($files as $k => $f)
     {
         if ($name !== '' && mel_ts_video($f['path']) && strcasecmp(mel_ts_basename($f['path']), $name) == 0 &&
-            ($n < 1 || ($named && in_array($k, $eps, true)) || mel_ts_name_ok($f['path'], $s, $e, $n)))
+            ($n < 1 || ($level && in_array($k, $eps, true)) || mel_ts_name_ok($f['path'], $s, $e, $n)))
             $by_name[] = $k;
     }
     // Numbered on: the file named with $n leading its name stays over a season read in
     // such numbers ("219.mkv" of "Season 2/210.mkv ... 240.mkv", the 219th is S2E10).
     $abs = array();
-    foreach ($named === 1 && $n > 0 ? $by_name : array() as $k)
+    foreach ($level === 1 && $n > 0 ? $by_name : array() as $k)
     {
         if (($ep = mel_ts_ep_lead($files[$k]['path'])) && $ep[1] === $n)
             $abs[] = $k;
     }
     if ($abs)
-        list($by_name, $named) = array($abs, 0);
+        list($by_name, $level) = array($abs, 0);
     // An episode: the file named by AIOStreams is left out for a file of this
     // episode with its season in the name, or in a folder when its own last
     // folder names another season and is not above that file. The rest stay:
     // absolute numbering ("- 13" for S02E01), a range of seasons in the root.
-    if ($named)
+    if ($level)
         $by_name = array_values(array_intersect($by_name, $eps));
     else if ($eps && mel_ts_dir_season($files[$eps[0]]['path'], $q))
     {
@@ -1489,7 +1489,7 @@ function mel_ts_play($st, $i, $files, $pos, $from, $lazy = false, $miss_list = f
         mel_log("ts: {$by}, " . count($files) . ' files');
         // An episode, two video files and more: the screen of the files of the pack (mel_tsf_card_open) in place of
         // the message, a button of it in the dialog of a lazy episode.
-        $pack = !$miss_list && $st['e'] > 0 && count(mel_tsl_videos_of($files)) >= 2;
+        $pack = !$miss_list && $st['e'] > 0 && mel_tsl_kind(mel_tsl_videos_of($files)) === 'pack';
         if ($pack)
             mel_tsf_card_keep($st, $i, $files);
         if ($lazy)

@@ -205,11 +205,12 @@ parameters:
         # The screen of files of a pack shown last (MelTsf::$s, view_ts_files.php): the torrent, its entry, the owner of its keys
         # and overlay, its address, the video files in order, the groups (flat: none on the screen), the groups open, the
         # lines, the ids marked viewed, one of them a video file, the line in focus, the first on the screen, its next view by
-        # sel and top, the season and the episode asked of the card it is opened for (null: of the section).
-        MelTsfScreen: 'array{hash: string, e: MelTsEntry, rid: string, url: string, v: list<MelTsFile>, runs: list<MelTslRunDir>, flat: bool, open: array<int, bool>, lines: list<array{string, int}>, seen: array<int, bool>, marked: bool, sel: int, top: int, new: bool, ask: array{int, int}|null}'
+        # sel and top, the pack of the card it is opened for (null: of the section).
+        MelTsfScreen: 'array{hash: string, e: MelTsEntry, rid: string, url: string, v: list<MelTsFile>, runs: list<MelTslRunDir>, flat: bool, open: array<int, bool>, lines: list<array{string, int}>, seen: array<int, bool>, marked: bool, sel: int, top: int, new: bool, card: MelTsfCard|null}'
         # The pack of a card the screen of files is opened for (MelTsf::$card, view_ts_files.php): the torrent, its entry made
-        # of the list of releases, its magnet, the season and the episode asked, the card of the Dune.
-        MelTsfCard: 'array{hash: string, e: MelTsEntry, link: string, s: int, ep: int, dune: string}'
+        # of the list of releases, the name of the release in that list, its magnet, the season and the episode asked, the
+        # card of the Dune.
+        MelTsfCard: 'array{hash: string, e: MelTsEntry, name: string, link: string, s: int, ep: int, dune: string}'
         # An add-on that found the release (mel_addons, parse.php).
         MelAddon: 'array{addon: string, cached: bool}'
         # A copy of a row on one Debrid service (mel_row_copy_of, parse.php).

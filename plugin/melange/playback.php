@@ -2111,7 +2111,7 @@ function mel_next_missing($st, $hash, $errors, $files = false)
     return mel_dialog($title, mel_errors_labels($lang, $errors), $buttons);
 }
 
-// "Release files" of mel_next_missing: the screen of files of the pack kept (MelTsf::$card of hash h; gone - a restart
+// "Release files" of mel_next_missing: the screen of files of the pack kept (mel_tsf_card_of hash h; gone - a restart
 // of php_server - the error of a list gone); the player stopped first, back from it as mel_next_pick.
 /**
  * @param stdClass $in
@@ -2119,8 +2119,8 @@ function mel_next_missing($st, $hash, $errors, $files = false)
  */
 function mel_next_files($in)
 {
-    $c = MelTsf::$card;
-    if ($c === null || !isset($in->h) || $in->h !== $c['hash'])
+    $c = isset($in->h) && is_string($in->h) ? mel_tsf_card_of($in->h) : null;
+    if ($c === null)
     {
         mel_log('next: files of a pack not kept');
         return mel_stop_and(mel_oc_after_stop(mel_error('err_list_expired'), ''));
