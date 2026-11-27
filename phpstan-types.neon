@@ -249,7 +249,7 @@ parameters:
                 size: float,
                 age: float|null,
                 langs: list<string>,
-                probed?: list<string>,
+                probed_langs: list<string>,
                 trackers: list<string>,
                 addon: string,
                 addons: list<MelAddon>,

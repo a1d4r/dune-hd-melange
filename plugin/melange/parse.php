@@ -595,9 +595,10 @@ function mel_service_name($id)
 //   size         bytes, float: PHP on Dune is 32-bit, sizes over 2 GB do not fit an int
 //   langs        language codes of the audio tracks, else of parsedFile.languages
 //                (mel_track_langs); JacRed replaces them with its tracks
-//   probed       language codes of parsedFile.probedAudioLanguages: of the audio the server read of
-//                the file itself, at most 30; mel_row_langs confirms them in a row without the
-//                languages of tracks. None on a server without the field, no key in a row made before it
+//   probed_langs language codes of parsedFile.probedAudioLanguages: of the audio the server read of
+//                the file itself, at most 30 of a stream (a row of copies: those of each copy,
+//                mel_row_merge); mel_row_langs confirms them in a row without the languages of
+//                tracks. None on a server without the field
 //   trackers     indexers, each the last segment of an "A|B|Tracker" chain; a repeat
 //                in another case dropped, the first spelling kept
 //   addon        streamData.addon: the name of the AIOStreams add-on ("DMM Cast"), at most 60
@@ -769,7 +770,7 @@ function mel_row($st, $series)
         'quality' => mel_cut(mel_str($pf, 'quality'), MEL_TEXT_MAX),
         'size' => mel_num($size),
         'langs' => mel_track_langs($tracks, array_values($langs)),
-        'probed' => array_values($probed),
+        'probed_langs' => array_values($probed),
         'trackers' => $trackers,
         'addon' => mel_cut(mel_str($sd, 'addon'), 60),
         'addons' => mel_addons(mel_arr($sd, 'sources'), mel_str($svc, 'id'), mel_str($sd, 'addon')),
@@ -1213,10 +1214,8 @@ function mel_row_merge(&$rows, &$mx, $r)
         if (!isset($row['copies']))
             $row['copies'] = array(mel_row_copy_of($row));
         $row['copies'][] = mel_row_copy_of($r);
-        // The languages read of the file ('probed') of either copy: the file is one.
-        if (!empty($r['probed']))
-            $row['probed'] = array_values(array_unique(array_merge(isset($row['probed']) ? $row['probed'] : array(),
-                $r['probed'])));
+        // The languages read of the file ('probed_langs') of either copy: the file is one.
+        $row['probed_langs'] = array_values(array_unique(array_merge($row['probed_langs'], $r['probed_langs'])));
         if ($row['hash'] === '' && $k['hash'] !== '')
         {
             $row['hash'] = $k['hash'];
