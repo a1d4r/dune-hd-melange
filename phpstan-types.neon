@@ -351,6 +351,9 @@ parameters:
                 lp_prof: string
             }
         '''
+        # The settings screen as drawn last (MelSetup::$shown, view_setup.php): its media_url, description, the signature of
+        # settings.json, the wait for a config, the reason of no code, the token of the link of the code.
+        MelSetupShown: 'array{url: string, v: array<string, mixed>, sig: string, wait: int, why: string, tok: string}'
         # The record of a GComps screen under an overlay (kit_ovl.php): its owner, action map, timer and sel_state.
         MelOvlScreen: 'array{owner: string, map: array<string, MelAction>, timer: array<string, int>|null, sel: string|null}'
         # The overlay of a screen, by owner (MelOvl::$st in hand, MelOvl::$rest, kit_ovl.php): the record of the screen, shown or

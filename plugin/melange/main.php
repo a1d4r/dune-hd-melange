@@ -702,7 +702,7 @@ function mel_settings_sig()
 }
 
 // mel_settings_read of data_dir; why settings.json was not read goes to the
-// log when it or the file changes (the QR dialog reads it every 1.5 s).
+// log when it or the file changes (it is read at every operation of the plugin, mel_settings_load).
 /**
  * @return MelSettings
  */
@@ -1970,6 +1970,8 @@ function mel_folder_view($media_url, $sel_state)
     // none: the main screen under it keeps its own, its ticks wait for those of that screen (mel_pg_tick).
     mel_pg_view_asked($media_url);
     mel_mlv_view_asked($media_url);
+    // The settings screen shown is under this one from now: no ticks of it (mel_setup_view_asked).
+    mel_setup_view_asked($media_url);
     // The settings screen by its address (mel_setup_params); a first run: the settings in place of the catalog until
     // a source is ready (v2: Lampac alone too).
     $setup = mel_setup_params($media_url);

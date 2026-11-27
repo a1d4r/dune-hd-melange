@@ -18,7 +18,10 @@
 // signature of settings.json) changes the status, the sources and the buttons in place (mel_setup_redraw: only the
 // blocks that differ from the description shown last, MelSetup::$shown), the catalog under it is read again; on a
 // first run a ready source puts the catalog in place of the screen. Nothing new: the tick only arms the timer again -
-// one stat, no file read, nothing logged.
+// of the screen it reads the signature of settings.json alone (one stat; with the code on the screen web_token too:
+// its link may be dead) and logs nothing; settings.json itself is read at every operation of the plugin all the same
+// (mel_settings_load). Under another screen (MelSetup::$under) the screen does not tick; a key of it sets the timer
+// again.
 
 // The config of AIOStreams the quick setup makes (mel_conf_create; its request:
 // mel_user_req of main.php): shared with the settings page. Plain PHP, no firmware API.
@@ -47,11 +50,19 @@ class MelSetup
     // tick of the screen read no file for it; sig, the signature of settings.json (mel_settings_sig) taken before the
     // settings of v were read; wait, time() of a save after which the page makes the config (the screen not touched
     // till then, mel_setup_tick), 0: not waiting; why, the key of the reason its block of the phone has no code
-    // (mel_setup_phone), '': it has one. null: none drawn (a php_server restart). One at a time: a key or a tick of
-    // another settings screen (the shell shows one from under another from its memory, with no get_folder_view) draws
-    // that one anew and takes the record. Memory of php_server only.
-    /** @var array{url: string, v: array<string, mixed>, sig: string, wait: int, why: string}|null */
+    // (mel_setup_phone), '': it has one; tok, the token of the link of that code, '': no code. null: none drawn (a
+    // php_server restart). One at a time: a key of another settings screen (the shell shows one from under another
+    // from its memory, with no get_folder_view), or its tick after a restart, draws that one anew and takes the
+    // record. Memory of php_server only.
+    /** @var MelSetupShown|null */
     public static $shown = null;
+    // The settings screens another screen was asked over (mel_setup_view_asked), by media_url; the value: its tick
+    // since is logged. Such a screen does not tick (whether the shell sends the ticks of a folder under another, and
+    // to which folder it applies the reply, is not known): its tick gets no reply, so its timer, one-shot, is off. A
+    // key of it (the screen is on top again: Back asks no view) or its view takes it out; the key sets the timer
+    // again (mel_setup_input).
+    /** @var array<string, bool> */
+    public static $under = array();
     // The media_url of the settings screen replaced last by the catalog (mel_setup_apply), '' none: the shell shows
     // the catalog there now, a key or a tick of that screen sent before is not done (mel_setup_input). Its view asked
     // again (the same address, the settings in place of the catalog anew): '' again.
@@ -223,17 +234,19 @@ function mel_setup_log($state, $v, $how = '')
 
 // The description (mel_setup_desc) of the settings screen as it is now, in the language of the Dune: one read of the
 // state of the sources (mel_sources_state of settings.json), the block of the phone made (mel_setup_phone; $why: the
-// reason it has no code), logged.
+// reason it has no code; $tok: the token of its link), logged.
 /**
  * @param string|null $why
+ * @param string|null $tok
  * @param-out string $why
+ * @param-out string $tok
  * @return array<string, mixed>
  */
-function mel_setup_read(&$why = null)
+function mel_setup_read(&$why = null, &$tok = null)
 {
     $lang = mel_catv_lang();
     $state = mel_sources_state(mel_settings_read_logged());
-    $v = mel_setup_desc($state, mel_setup_phone($lang, $why), $lang);
+    $v = mel_setup_desc($state, mel_setup_phone($lang, $why, null, $tok), $lang);
     mel_setup_log($state, $v);
     return $v;
 }
@@ -253,7 +266,8 @@ function mel_setup_qr_scale($len)
 
 // The block of the phone of the screen (MelKit::setup_screen 'phone') in $lang: the code of the address of the page
 // (mel_setup_url, the token made when there is none) and the address; no code - the reason in its place (no data_dir,
-// no IP, a file not written), no window of an error; $why: the key of that reason, '' with the code. $ip: the address
+// no IP, a file not written), no window of an error; $why: the key of that reason, '' with the code; $tok: the token of the link of the code, ''
+// without one. $ip: the address
 // of the Dune when the caller has asked it (null: asked here, an exec of ifconfig). One picture per address in
 // tmp_dir, of its own group: the pictures of 0.71.0 ("qr_", a quiet zone in them) are not taken. Not for a tick or a
 // key of a screen with the code on it (ifconfig, the files of tmp_dir): they take the block of the description shown.
@@ -261,15 +275,18 @@ function mel_setup_qr_scale($len)
  * @param string $lang
  * @param string|null $why
  * @param string|null $ip
+ * @param string|null $tok
  * @param-out string $why
+ * @param-out string $tok
  * @return array<string, mixed>
  */
-function mel_setup_phone($lang, &$why = null, $ip = null)
+function mel_setup_phone($lang, &$why = null, $ip = null, &$tok = null)
 {
     $ph = array('title' => mel_tr($lang, 'setup_ph_title'));
     $dir = mel_data_dir();
     $url = '';
     $qr = null;
+    $tok = '';
     if ($dir === '' || !is_dir($dir))
         $why = 'err_setup_dir';
     else if (($ip = $ip !== null ? $ip : mel_setup_ip()) === '')
@@ -284,6 +301,7 @@ function mel_setup_phone($lang, &$why = null, $ip = null)
     }
     if (!$qr)
     {
+        $tok = '';
         mel_log("setup: screen: no code, $why");
         return $ph + array('reason' => mel_tr($lang, $why));
     }
@@ -384,11 +402,12 @@ function mel_setup_folder_view($url, $sel_state = null)
 {
     // Before the read: a save in between is seen by the first tick.
     $sig = mel_settings_sig();
-    $v = mel_setup_read($why);
+    $v = mel_setup_read($why, $tok);
     $i = max(0, mel_setup_cur($v, mel_setup_sel_in($sel_state)));
-    MelSetup::$shown = array('url' => $url, 'v' => $v, 'sig' => $sig, 'wait' => 0, 'why' => $why);
+    MelSetup::$shown = array('url' => $url, 'v' => $v, 'sig' => $sig, 'wait' => 0, 'why' => $why, 'tok' => $tok);
     if (MelSetup::$gone === $url)
         MelSetup::$gone = '';
+    unset(MelSetup::$under[$url]);
     mel_ovl_drop($url);
     $scr = mel_setup_scr($url, $v, $i);
     $defs = mel_setup_defs($v, $i);
@@ -420,7 +439,7 @@ function mel_setup_own()
 // (php_server restarted, another settings screen drawn since).
 /**
  * @param string $url
- * @return array{url: string, v: array<string, mixed>, sig: string, wait: int, why: string}|null
+ * @return MelSetupShown|null
  */
 function mel_setup_shown($url)
 {
@@ -447,8 +466,8 @@ function mel_setup_scr_in($in, $control)
         $in->parent_sel_state : null))));
 }
 
-// The one way the settings screen $url changes in place: drawn as record $rec (its description v and sig, wait, why:
-// MelSetup::$shown without url), kept as the one shown from now. $raw: the sel_state of the shell, the button in
+// The one way the settings screen $url changes in place: drawn as record $rec (MelSetup::$shown: its description v
+// and sig, wait, why, tok), kept as the one shown from now. $raw: the sel_state of the shell, the button in
 // focus on the screen; $to: the key of the button to focus (null: the one in focus; a button the description has not:
 // the first one). Only what differs from the description kept as shown goes to the shell (mel_dlg_diff of the column
 // and of the block of the phone: a block by its children); none kept of this screen, or its focus not known (no
@@ -458,7 +477,7 @@ function mel_setup_scr_in($in, $control)
 // one-shot); nothing to change and no $arm: null.
 /**
  * @param string $url
- * @param array{v: array<string, mixed>, sig: string, wait: int, why: string} $rec
+ * @param MelSetupShown $rec
  * @param mixed $raw
  * @param string|null $to
  * @param bool $arm
@@ -475,7 +494,8 @@ function mel_setup_redraw($url, $rec, $raw, $to = null, $arm = false)
     $was = $kept && $i >= 0 ? mel_setup_defs($kept['v'], $i) : array();
     $now = mel_setup_defs($v, $j);
     $ch = array_merge(mel_dlg_diff($was, $now, MEL_SET . '_col'), mel_dlg_diff($was, $now, MEL_SET . '_phone'));
-    MelSetup::$shown = array('url' => $url, 'v' => $v, 'sig' => $rec['sig'], 'wait' => $rec['wait'], 'why' => $rec['why']);
+    $rec['url'] = $url;
+    MelSetup::$shown = $rec;
     $scr = mel_setup_scr($url, $v, $j);
     $post = $ch ? mel_ovl_change($ch, $scr['sel']) : null;
     if ($arm || !$old || $old['map'] !== $scr['map'])
@@ -520,10 +540,12 @@ function mel_setup_apply($url, $raw, $sig, $state, $arm = false)
     $kept = mel_setup_shown($url);
     $lang = mel_catv_lang();
     $why = $kept ? $kept['why'] : '';
-    $v = mel_setup_desc($state, $kept ? $kept['v']['phone'] : mel_setup_phone($lang, $why), $lang);
+    $tok = $kept ? $kept['tok'] : '';
+    $v = mel_setup_desc($state, $kept ? $kept['v']['phone'] : mel_setup_phone($lang, $why, null, $tok), $lang);
     if (!$kept || $kept['v'] !== $v)
         mel_setup_log($state, $v, ' in place');
-    $a = mel_setup_redraw($url, array('v' => $v, 'sig' => $sig, 'wait' => 0, 'why' => $why), $raw, null, $arm);
+    $a = mel_setup_redraw($url, array('url' => $url, 'v' => $v, 'sig' => $sig, 'wait' => 0, 'why' => $why, 'tok' => $tok),
+        $raw, null, $arm);
     if ($from === '' || $first)
         return $a;
     return array(
@@ -548,18 +570,40 @@ function mel_setup_now($url, $raw, $arm = false)
     return mel_setup_apply($url, $raw, $sig, mel_sources_state(mel_settings_read_logged()), $arm);
 }
 
-// The timer of the settings screen $url of record $kept (MelSetup::$shown) again, nothing else: its map and its timer
-// (the timer of the shell is one-shot), by the sel_state $raw of the shell.
+// The timer of the settings screen $url of record $kept (MelSetup::$shown) again, then $post (null: nothing else): its
+// map and its timer (the timer of the shell is one-shot), by the sel_state $raw of the shell.
 /**
  * @param string $url
- * @param array{url: string, v: array<string, mixed>, sig: string, wait: int, why: string} $kept
+ * @param MelSetupShown $kept
  * @param mixed $raw
+ * @param MelAction|null $post
  * @return MelAction
  */
-function mel_setup_arm($url, $kept, $raw)
+function mel_setup_arm($url, $kept, $raw, $post = null)
 {
     $scr = mel_setup_scr($url, $kept['v'], max(0, mel_setup_cur($kept['v'], mel_setup_sel_in($raw))));
-    return mel_ovl_behaviour($scr['map'], $scr['timer'], null);
+    return mel_ovl_behaviour($scr['map'], $scr['timer'], $post);
+}
+
+// A screen of Melange $url is asked of get_folder_view (mel_folder_view): the settings screen shown is under it from
+// now (MelSetup::$under) - unless it is that screen itself, or the catalog under it (its from: read again by its own
+// tick, mel_setup_apply, the settings still on top).
+/**
+ * @param string $url
+ * @return void
+ */
+function mel_setup_view_asked($url)
+{
+    $kept = MelSetup::$shown;
+    if (!$kept || $kept['url'] === $url || isset(MelSetup::$under[$kept['url']]))
+        return;
+    $p = mel_setup_params($kept['url']);
+    if (isset($p['from']) && $p['from'] === $url)
+        return;
+    // The addresses of the screens left under: a few, the oldest out.
+    if (count(MelSetup::$under) >= 8)
+        array_shift(MelSetup::$under);
+    MelSetup::$under[$kept['url']] = false;
 }
 
 // The tick of the timer of the settings screen $url ($raw: the sel_state of the shell), every MEL_SETUP_TICK_MS:
@@ -568,10 +612,11 @@ function mel_setup_arm($url, $kept, $raw)
 //   - settings.json as it was (its signature) and no wait over: the timer again, nothing written or logged. A
 //     screen with no code for want of an address of the Dune asks ifconfig (only that one) - the network there: the
 //     block of the phone with the code in place; one with the code reads web_token - not the token of its link
-//     ("Change the link" of another settings screen over this one, an import of a backup on the page: the link
-//     shown is dead): the block of the phone anew;
+//     (tok of the record; "Change the link" of another settings screen over this one, an import of a backup on the
+//     page: the link shown is dead): the block of the phone anew;
 //   - a save, and the main source waits for its config (st conf: the page makes it by a second write, a=aio_sync):
-//     the screen not touched, the wait starts anew;
+//     the screen not touched, the wait starts anew. Not on a first run with a source ready (not the main one): the
+//     catalog comes in place of the screen whatever the config, at once;
 //   - a save else, or no config MEL_SETUP_WAIT_S after the last such save (the clock gone back: over too, never an
 //     endless wait): the screen brought to that state (mel_setup_apply).
 /**
@@ -592,19 +637,19 @@ function mel_setup_tick($url, $raw)
     if ($sig === $kept['sig'] && !$late)
     {
         $ip = $kept['why'] === 'setup_no_ip' ? mel_setup_ip() : null;
-        $link = isset($kept['v']['phone']['url']) ? $kept['v']['phone']['url'] : null;
         if ($ip !== null && $ip !== '')
             mel_log('setup: the Dune has an address in the network, the code');
-        else if ($link !== null && substr($link, -32) !== mel_token_read())
+        else if ($kept['tok'] !== '' && $kept['tok'] !== mel_token_read())
             mel_log('setup: the link on the screen is not that of web_token, the code anew');
         else
             return mel_setup_arm($url, $kept, $raw);
-        $kept['v']['phone'] = mel_setup_phone(mel_catv_lang(), $kept['why'], $ip);
+        $kept['v']['phone'] = mel_setup_phone(mel_catv_lang(), $kept['why'], $ip, $kept['tok']);
         return mel_setup_redraw($url, $kept, $raw, null, true);
     }
     $state = mel_sources_state(mel_settings_read_logged());
     $main = $state['order'] ? $state['list'][$state['order'][0]] : null;
-    if ($sig !== $kept['sig'] && $main && $main['st'] === 'conf')
+    $p = mel_setup_params($url);
+    if ($sig !== $kept['sig'] && $main && $main['st'] === 'conf' && !(isset($p['first']) && $state['ready']))
     {
         mel_log('setup: settings.json changed, waiting for the config');
         $kept['sig'] = $sig;
@@ -864,7 +909,9 @@ function mel_quick_put($s, $conf)
 // mel_conf_create with the settings of mel_quick_settings). settings.json is
 // written only after it, read again just before (as the page), the profile in
 // it (mel_quick_put); a failure, a file not read too, writes nothing. Then
-// mel_quick_done.
+// mel_quick_done. On the settings screen a source ready in the settings read again (saved on the page while the
+// server answered) - nothing written, the screen brought to them, as before the request (mel_setup_press); the
+// window of a card adds its profile all the same.
 /**
  * @param array<string, string> $p
  * @param mixed $raw
@@ -915,6 +962,12 @@ function mel_setup_quick($p, $raw = null)
     {
         mel_log("setup: quick: settings.json $why, not written");
         return mel_error('err_quick_read');
+    }
+    $state = mel_sources_state($s);
+    if (!isset($p['card']) && $state['ready'])
+    {
+        mel_log('setup: quick: a source is ready by now, nothing written');
+        return mel_setup_now(isset($p['u']) ? $p['u'] : '', $raw);
     }
     list($s, $err) = mel_quick_put($s, $conf);
     if (!$s)
@@ -1008,7 +1061,7 @@ function mel_setup_relink_do($url, $raw)
     $kept = mel_setup_shown($url);
     if (!$kept)
         return mel_setup_now($url, $raw);
-    $kept['v']['phone'] = mel_setup_phone(mel_catv_lang(), $kept['why'], $ip);
+    $kept['v']['phone'] = mel_setup_phone(mel_catv_lang(), $kept['why'], $ip, $kept['tok']);
     return mel_setup_redraw($url, $kept, $raw);
 }
 
@@ -1036,14 +1089,31 @@ function mel_setup_input($in, $control)
             return null;
         }
         $raw = isset($in->parent_sel_state) ? $in->parent_sel_state : null;
+        $under = isset(MelSetup::$under[$u]);
         if ($control === 'setup_tick')
-            return mel_setup_tick($u, $raw);
+        {
+            if (!$under)
+                return mel_setup_tick($u, $raw);
+            // No reply: the timer of the shell, one-shot, is off till a key of the screen.
+            if (!MelSetup::$under[$u])
+                mel_log('setup: a tick of a screen under another, none till a key of it');
+            MelSetup::$under[$u] = true;
+            return null;
+        }
         if ($control === 'setup_relink_do')
             return mel_setup_relink_do($u, $raw);
         // The OK of the window of the quick setup done, after its close.
         if ($control === 'setup_refresh')
             return mel_setup_now($u, $raw);
-        return mel_setup_key($u, $control, $raw, mel_catv_in($in, 'd'));
+        // A key: the screen is on top (Back to it asks no view of it).
+        unset(MelSetup::$under[$u]);
+        $a = mel_setup_key($u, $control, $raw, mel_catv_in($in, 'd'));
+        $kept = mel_setup_shown($u);
+        // It was under another screen, its timer off: on again before the reply. Not for the screen replaced by the
+        // catalog, nor for a window (Mel::$dlg: the dialog of ours over the screen, its close puts the timer back).
+        if (!$under || !$kept || (Mel::$dlg && $a === Mel::$dlg['shell']))
+            return $a;
+        return mel_setup_arm($u, $kept, $raw, $a);
     }
     // The quick setup from the window of a card: that, and its language.
     if ($control === 'setup_quick' && mel_catv_in($in, 'card') === '1')
