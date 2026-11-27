@@ -222,51 +222,48 @@ function mel_ts_eps_prefix($files)
     return $any_season ? $season : ($twice ? array() : $other);
 }
 
-// The season and the episode in the number leading the name, "101 Pilot.mkv" of
-// folder "S01": 3-4 digits, the last two the episode, the rest the season, both
-// from 1; not a year nor "1080p" (MEL_TS_EP_N), no separate number right after
-// it ("101.5"). Only by folder: its name is of that season (mel_ts_dir_season)
-// and every video of it with a leading number (mel_ts_ep_lead) has such a one of
-// that season, no episode twice. So not "Season 1/001.mkv ... 150.mkv", nor a
-// pack with no folders of seasons.
+// The season and the episode in the number leading the name (mel_ts_ep_lead),
+// "101 Pilot.mkv" of folder "S01": the last two digits the episode, the rest the
+// season, both from 1; no separate number right after it ("101.5"). Only by
+// folder: its name is of that season (mel_ts_dir_season) and every video of it
+// with a leading number has one of that season, no episode twice. So not
+// "Season 1/001.mkv ... 150.mkv", nor a pack with no folders of seasons.
 // -> array(key of $files => array(season, episode)).
 /**
  * @param list<MelTsFile> $files
  * @return array<int, array{int, int}>
  */
-function mel_ts_eps_see($files)
+function mel_ts_eps_lead_season($files)
 {
     $dirs = array();
     foreach ($files as $k => $f)
     {
-        if (mel_ts_video($f['path']) && mel_ts_ep_lead($f['path']))
-            $dirs[mel_ts_dirname($f['path'])][$k] = mel_ts_basename($f['path']);
+        if (mel_ts_video($f['path']) && ($ep = mel_ts_ep_lead($f['path'])))
+            $dirs[mel_ts_dirname($f['path'])][$k] = $ep[1];
     }
     $out = array();
-    foreach ($dirs as $dir => $names)
+    foreach ($dirs as $dir => $nums)
     {
+        $s = intval(reset($nums) / 100);
+        if ($s < 1 || !mel_ts_dir_season(mel_ts_basename("$dir") . '/', $s))
+            continue;
         $eps = array();
-        $seen = array();
-        $season = 0;
-        foreach ($names as $k => $n)
+        foreach ($nums as $k => $n)
         {
-            if (!preg_match('/^(?=[0-9]{3})(' . MEL_TS_EP_N . ')(?=[ ._\-])(?![ ._\-][0-9]{1,2}(?![0-9a-z]))/i', $n, $m))
+            $e = $n % 100;
+            if (intval($n / 100) !== $s || $e < 1 || isset($eps[$e]) ||
+                preg_match('/^[0-9]+[ ._\-][0-9]{1,2}(?![0-9a-z])/i', mel_ts_basename($files[$k]['path'])))
                 continue 2;
-            $s = intval(intval($m[1]) / 100);
-            $e = intval($m[1]) % 100;
-            if ($s < 1 || $e < 1 || isset($seen[$e]) || ($season && $s !== $season) || !mel_ts_dir_season(mel_ts_basename("$dir") . '/', $s))
-                continue 2;
-            $season = $s;
-            $seen[$e] = true;
-            $eps[$k] = array($s, $e);
+            $eps[$e] = $k;
         }
-        $out += $eps;
+        foreach ($eps as $e => $k)
+            $out[$k] = array($s, $e);
     }
     return $out;
 }
 
 // Episodes of the videos of $files by mel_ts_ep; only when it knows none of
-// them, by mel_ts_ep_lead, with the season where mel_ts_eps_see reads it in that
+// them, by mel_ts_ep_lead, with the season where mel_ts_eps_lead_season reads it in that
 // number; only when that knows none, by mel_ts_eps_prefix.
 // -> array(key of $files => its episode, by one of the last two).
 /**
@@ -283,11 +280,11 @@ function mel_ts_eps($files)
     }
     if ($out)
         return array($out, false);
-    $see = mel_ts_eps_see($files);
+    $seasons = mel_ts_eps_lead_season($files);
     foreach ($files as $k => $f)
     {
         if (mel_ts_video($f['path']) && ($ep = mel_ts_ep_lead($f['path'])))
-            $out[$k] = isset($see[$k]) ? $see[$k] : $ep;
+            $out[$k] = isset($seasons[$k]) ? $seasons[$k] : $ep;
     }
     return array($out ? $out : mel_ts_eps_prefix($files), true);
 }
@@ -422,12 +419,13 @@ function mel_ts_pack_map($files, $all, $played, $s)
 // a folder of another season, and only from one folder; of several with the
 // season in the path ("S1-3/Season 1"), the one whose last folder names it,
 // none if the last folder of any names no season ("S01/Extras").
-// -> array(keys of $files, they have the season in the name: mel_ts_ep or mel_ts_eps_see).
+// -> array(keys of $files, the season in their names: 2 by a mark (mel_ts_ep), 1 in the
+// leading number (mel_ts_eps_lead_season), 0 none).
 /**
  * @param list<MelTsFile> $files
  * @param int $s
  * @param int $e
- * @return array{list<int>, bool}
+ * @return array{list<int>, int}
  */
 function mel_ts_ep_files($files, $s, $e)
 {
@@ -458,33 +456,32 @@ function mel_ts_ep_files($files, $s, $e)
         }
     }
     if ($named)
-        return array($named, true);
+        return array($named, $weak ? 1 : 2);
     if ($dir)
     {
         if (!$weak || count($season_dirs) < 2)
-            return array($dir, false);
+            return array($dir, 0);
         $last = array();
         $last_dirs = array();
         foreach ($dir as $k)
         {
             $d = mel_ts_dirname($files[$k]['path']);
             if (!mel_ts_dir_season(mel_ts_basename($d) . '/', null))
-                return array(array(), false);
+                return array(array(), 0);
             if (mel_ts_dir_season(mel_ts_basename($d) . '/', $s))
             {
                 $last[] = $k;
                 $last_dirs[$d] = true;
             }
         }
-        return array(count($last_dirs) === 1 ? $last : array(), false);
+        return array(count($last_dirs) === 1 ? $last : array(), 0);
     }
-    return array(count($dirs) > 1 ? array() : $any, false);
+    return array(count($dirs) > 1 ? array() : $any, 0);
 }
 
-// Files $keys of $files (mel_ts_ep_files; not for the ones with the season in the
-// number leading the name, mel_ts_eps_see) of season $s for sure: the season in the
-// name, else as the one season of its own folder (mel_ts_one_season: "Season
-// 21/032.mkv", not "S01-S21/032.mkv" nor "1-21 сезон/032.mkv").
+// Files $keys of $files (mel_ts_ep_files, no season in their names) of season $s
+// for sure: it is the one season of the folder of the file (mel_ts_one_season:
+// "Season 21/032.mkv", not "S01-S21/032.mkv" nor "1-21 сезон/032.mkv").
 /**
  * @param list<MelTsFile> $files
  * @param list<int> $keys
@@ -496,9 +493,7 @@ function mel_ts_ep_sure($files, $keys, $s)
     $out = array();
     foreach ($keys as $k)
     {
-        $p = $files[$k]['path'];
-        $ep = mel_ts_ep($p);
-        if (($ep && $ep[0] !== null ? $ep[0] : mel_ts_one_season(mel_ts_basename(mel_ts_dirname($p)))) === $s)
+        if (mel_ts_one_season(mel_ts_basename(mel_ts_dirname($files[$k]['path']))) === $s)
             $out[] = $k;
     }
     return $out;
@@ -508,7 +503,8 @@ function mel_ts_ep_sure($files, $keys, $s)
 // numbered on (its number of the meta $n), names no other episode: no episode in
 // it (mel_ts_ep, mel_ts_ep_lead), S$s E$e, or $n with no season or season 1. Not
 // "One Piece - 032.mkv" for S21E32, the 923rd. A season in the number leading the
-// name (mel_ts_eps_see) is not read here: mel_ts_pick keeps such a file itself.
+// name (mel_ts_eps_lead_season) is not read here: mel_ts_pick does not ask this of
+// the files it found for the episode by a season in the name, only of the rest.
 /**
  * @param string $path
  * @param int $s
@@ -552,8 +548,8 @@ function mel_ts_pick($files, $r, $s, $e, $one_season = false, $n = 0)
     $bh = mel_arr($raw, 'behaviorHints');
     $name = mel_str($bh, 'filename') !== '' ? mel_str($bh, 'filename') : mel_str($sd, 'filename');
     $size = mel_str($bh, 'videoSize') !== '' ? mel_num(mel_str($bh, 'videoSize')) : $r['size'];
-    // The files of the episode, $named: with the season in the name (mel_ts_ep_files).
-    list($eps, $named) = $e > 0 ? mel_ts_ep_files($files, $s, $e) : array(array(), false);
+    // The files of the episode, $named: how the season is in their names (mel_ts_ep_files).
+    list($eps, $named) = $e > 0 ? mel_ts_ep_files($files, $s, $e) : array(array(), 0);
     $q = $s;
     if ($n > 0 && $e > 0)
     {
@@ -572,6 +568,16 @@ function mel_ts_pick($files, $r, $s, $e, $one_season = false, $n = 0)
             ($n < 1 || ($named && in_array($k, $eps, true)) || mel_ts_name_ok($f['path'], $s, $e, $n)))
             $by_name[] = $k;
     }
+    // Numbered on: the file named with $n leading its name stays over a season read in
+    // such numbers ("219.mkv" of "Season 2/210.mkv ... 240.mkv", the 219th is S2E10).
+    $abs = array();
+    foreach ($named === 1 && $n > 0 ? $by_name : array() as $k)
+    {
+        if (($ep = mel_ts_ep_lead($files[$k]['path'])) && $ep[1] === $n)
+            $abs[] = $k;
+    }
+    if ($abs)
+        list($by_name, $named) = array($abs, 0);
     // An episode: the file named by AIOStreams is left out for a file of this
     // episode with its season in the name, or in a folder when its own last
     // folder names another season and is not above that file. The rest stay:
