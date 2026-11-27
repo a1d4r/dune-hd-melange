@@ -2141,10 +2141,11 @@ class MelKit
     // The screen of an error, of «no releases» or of a wait (r6 E1-E3, N1-N3, W1; owner 19.11: the whole screen, a
     // column on the left as the settings and the card), two components:
     //   {id}_bg   the background: of a title (bg, its card/v1 with the logo baked in; nl while it loads and when it
-    //             fails) under the mask k_mask_page; none (bg '') cat_card0 under the shade MEL_K_C_SCRIM. With no
-    //             logo (bg '' or logo false) the head of Melange: its logo MEL_K_PAGE_LOGO at (MEL_K_PAGE_X,
-    //             MEL_K_PAGE_LOGO_Y) -m- «Melange» (MEL_K_PX_PAGE_TITLE, text 1, the top of its capitals at
-    //             MEL_K_PAGE_NAME_Y) -s- sub (MEL_K_PX_CAPTION, text 3: «Каталог», the name of the title; '' none);
+    //             fails) under the mask k_mask_page; none (bg '') the picture MEL_K_PIC_PAGE_BG under the shade
+    //             MEL_K_C_SCRIM. With no logo (bg '' or logo false) the head of Melange: its logo MEL_K_PAGE_LOGO
+    //             at (MEL_K_PAGE_X, MEL_K_PAGE_LOGO_Y) -m- «Melange» (MEL_K_PX_PAGE_TITLE, text 1, the top of its
+    //             capitals at MEL_K_PAGE_NAME_Y) -s- sub (MEL_K_PX_CAPTION, text 3: «Каталог», the name of the title;
+    //             '' none);
     //   {id}_col  the column, from the top down by stack: the bottom of the logo of card/v1 (MEL_K_PAGE_LOGO_BOTTOM) -l-
     //             (no logo: from MEL_K_PAGE_TOP) the head {id}_head, the icon (MEL_K_ICON_PAGE, its box at
     //             MEL_K_PAGE_X -MEL_K_ICON_GAP_PAGE- the title, on the centre of its capitals; the rhythm goes by the
@@ -2253,7 +2254,7 @@ class MelKit
     //               the title (MEL_K_PX_STATUS_TITLE, text 1);
     //               -s- its lines {id}_l0, {id}_l1 (MEL_K_PX_SECONDARY, text 2; two at most);
     //               -l- the sources {id}_src (sources: the caption sources_title, the lines MEL_K_SETUP_SOURCES_W wide,
-    //               more), none with no source;
+    //               more; the caption and more cut with «…» at that width too), none with no source;
     //               -s- the note under the list {id}_note (MEL_K_PX_CAPTION, text 3: «Ключ для «TorBox» — на телефоне…»);
     //               -l- the buttons one under another, {id}_b0 -s- {id}_b1 … (button, from MEL_K_PAGE_X), under a button
     //               -s- its caption {id}_c<n> (MEL_K_PX_CAPTION, text 3, from MEL_K_PAGE_X).
@@ -2272,11 +2273,12 @@ class MelKit
     //   title    of the status; lines, the texts under it (more than two: logged once, the first two);
     //   sources  the lines of sources (icon, name, chips: the words, the kinds and the states are the screen's);
     //            sources_title, more, note ('' or none: not there);
-    //   buttons  list of array('label', 'icon' (k_icon_*, '' none), 'caption' ('' or none: no caption)); focus, the
-    //            index of the one in focus (none: no focus);
+    //   buttons  list of array('label', 'icon' (k_icon_*, '' none), 'state' ('' or focus, off: see button; as dialog),
+    //            'caption' ('' or none: no caption, else one line cut with «…» at the width of the column));
     //   phone    array('title', 'sub', 'qr', the url of the picture of the code with no quiet zone (the plate is one:
     //            41 modules by 9 px leave 4 modules a side), 'side', its side in px (more than the plate: the plate),
-    //            'url', the address, 'mark'); 'qr' '' or none: 'reason' instead.
+    //            'url', the address, 'mark'); 'qr' '' or none: 'reason' instead. A picture with no side ('side' none,
+    //            not a number or less than 1): logged once, the block with no code (the reason, when there is one).
     // Every block of a column is a group of its id: the texts as wide as their column, a button and the code by their
     // plates, so a key or a tick changes a block by its children - mel_dlg_diff of {id}_col and of {id}_phone, as the
     // screen of kit_scr.php; one geometry in every state of the buttons (the focus moves by two groups {id}_b<n>).
@@ -2314,8 +2316,12 @@ class MelKit
         $items = isset($v['sources']) && is_array($v['sources']) ? $v['sources'] : array();
         if ($items)
         {
-            $blocks[] = self::wide("{$p}_src", self::sources($items, MEL_K_SETUP_SOURCES_W, array('x' => $tx,
-                'title' => $str['sources_title'], 'more' => $str['more'])), $tx, $tx + MEL_K_SETUP_SOURCES_W);
+            // sources cuts its lines, not its caption and «и ещё N»: here, at the width of a line.
+            $sw = MEL_K_SETUP_SOURCES_W;
+            $blocks[] = self::wide("{$p}_src", self::sources($items, $sw, array('x' => $tx,
+                'title' => self::cut(mel_clean($str['sources_title']), MEL_K_PX_CAPTION, MEL_K_FACE_REGULAR, $sw),
+                'more' => self::cut(mel_clean($str['more']), MEL_K_PX_SECONDARY, MEL_K_FACE_REGULAR, $sw -
+                MEL_K_ICON_SETUP_SOURCE - MEL_K_ICON_GAP_SETUP_SOURCE))), $tx, $tx + $sw);
             $gaps[] = 'l';
         }
         if ($str['note'] !== '')
@@ -2324,12 +2330,11 @@ class MelKit
                 array('w' => $tw)), $tx, $x1);
             $gaps[] = 's';
         }
-        $focus = isset($v['focus']) ? (int) $v['focus'] : -1;
         $bs = isset($v['buttons']) && is_array($v['buttons']) ? array_values($v['buttons']) : array();
         foreach ($bs as $i => $b)
         {
             $blocks[] = self::group("{$p}_b$i", self::button((string) $b['label'], isset($b['icon']) ? (string) $b['icon']
-                : '', $i === $focus ? 'focus' : '', $x));
+                : '', isset($b['state']) ? (string) $b['state'] : '', $x));
             $gaps[] = $i ? 's' : 'l';
             $cap = isset($b['caption']) ? (string) $b['caption'] : '';
             if ($cap !== '')
@@ -2366,6 +2371,13 @@ class MelKit
         $blocks = array(self::wide("{$p}_ph_title", self::text($str['title'], MEL_K_PX_STATUS_TITLE, MEL_K_C_TEXT1, $x, 0,
             array('w' => $w)), $x, $x + $w));
         $gaps = array();
+        $qs = isset($ph['side']) && is_numeric($ph['side']) ? (int) $ph['side'] : 0;
+        if ($str['qr'] !== '' && $qs < 1)
+        {
+            // A picture of no side is not drawn, and a white plate alone says nothing: the block with no code.
+            self::once('setup qr side', 'kit: setup screen: the code has no side, the block with no code');
+            $str['qr'] = '';
+        }
         if ($str['qr'] === '')
         {
             if ($str['reason'] !== '')
@@ -2383,7 +2395,7 @@ class MelKit
             $gaps[] = 's';
         }
         // The picture in the middle of the plate: its white quiet zone is the plate, whose corners are round.
-        $qs = min($side, max(0, isset($ph['side']) ? (int) $ph['side'] : 0));
+        $qs = min($side, $qs);
         $in = intval(($side - $qs) / 2);
         $plate = self::plate('qr', $x, 0, $side, $side);
         $blocks[] = self::group("{$p}_qr", self::box(array_merge($plate['defs'], array(mel_gc_image(mel_gc_at($qs, $qs,
@@ -2407,7 +2419,7 @@ class MelKit
 
     // The components of the background of error_screen (see there) and of setup_screen: of a title $bg ($nl while it
     // loads and when it fails) under the mask, with $logo baked into it or the head of Melange with $sub; none ($bg '')
-    // the picture MEL_K_PIC_PAGE_BG (cat_card0) under the shade and the head.
+    // the picture MEL_K_PIC_PAGE_BG under the shade and the head.
     /**
      * @param string $bg
      * @param string|null $nl

@@ -209,8 +209,8 @@ function mel_tsf_window($s)
     $n = count($s['lines']);
     $sel = $s['sel'];
     $top = $s['top'];
-    // The background of a screen of Melange with no picture of its own (as the kit error screen): cat_card0 shaded.
-    $bg = MelKit::pic('cat_card0');
+    // The background of a screen of Melange with no picture of its own (as the kit error screen): its token, shaded.
+    $bg = MelKit::pic(MEL_K_PIC_PAGE_BG);
     $d = array_merge(array(mel_gc_image(mel_gc_at(1920, 1080, 0, 0), $bg['url']),
         mel_gc_rect(mel_gc_at(1920, 1080, 0, 0), MEL_K_C_SCRIM)), mel_tsf_side($s, $lang));
     $d[] = mel_gc_panel('card', mel_gc_at(1920, 1080, 0, 0), mel_tsf_card($s, $sel, $lang));
