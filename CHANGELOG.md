@@ -2,6 +2,9 @@
 
 **English version**
 
+## Unreleased
+- **Russian without the "?".** When the Melange server knows the audio languages of a release from the file itself, the release list shows them as confirmed: the flags have no "?", and the card on the left says "Languages: RU, EN" without the question mark.
+
 ## 0.71.0 — 27.11.2026
 - **"Actions" as a side panel.** **MENU** in the release list, in the Lampac list and in the Melange card now opens the "Actions" side panel instead of a menu window. The items are in groups. In the release list the first group is about the release under the cursor ("Watch via TorrServer", "Open in an app", "Download to server"), the second is about the whole list, and "Melange settings" stands apart. "Sort", "Source", "Download to server", "Voice", "Balancers", "Addon errors" and "Balancer errors" open as submenus in the same panel.
 - **New item names in "Actions".** "Get films from…" is now "Source", "Refresh" is "Refresh list", and "Settings" is "Melange settings". "Main Debrid → …" is replaced by "Change main Debrid": it opens the list of services with a check mark on the current one. "Sort" opens the list of sort orders. Choose the current one again to reverse the order.
@@ -369,6 +372,9 @@ First public release. What it does:
 ---
 
 **Russian version**
+
+## Не выпущено
+- **Русский без «?».** Когда сервер Melange знает языки звука раздачи из самого файла, список раздач показывает их подтверждёнными: флаги без «?», в карточке слева «Языки: RU, EN» без вопросительного знака.
 
 ## 0.71.0 — 27.11.2026
 - **«Действия» боковой панелью.** **MENU** в списке раздач, в списке Lampac и в карточке Melange теперь открывает боковую панель «Действия» вместо окна меню. Пункты разделены на группы. В списке раздач первая группа относится к раздаче под курсором («Смотреть через TorrServer», «Открыть в приложении», «Скачать на сервер»), вторая — ко всему списку, отдельно стоят «Настройки Melange». «Сортировка», «Источник», «Скачать на сервер», «Озвучка», «Балансеры», «Ошибки аддонов» и «Ошибки балансеров» открываются как подменю в той же панели.
