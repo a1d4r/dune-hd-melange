@@ -2354,6 +2354,24 @@ class MelKit
         return $out;
     }
 
+    // Text $tpl of setup_screen with the name $name of a source in place of its {name} - a line of the status ($what
+    // 'line') or the note under the sources ('note'): the name cut with «…» so that the text whole fits its one line
+    // (MEL_K_PAGE_TEXT_W at its size). setup_screen cuts a line at its end: after a long name the words that follow
+    // it and the closing quote would go.
+    /**
+     * @param string $tpl
+     * @param string $name
+     * @param string $what
+     * @return string
+     */
+    public static function setup_named($tpl, $name, $what)
+    {
+        $px = $what === 'note' ? MEL_K_PX_CAPTION : MEL_K_PX_SECONDARY;
+        $rest = self::w(mel_clean(self::utf8(str_replace('{name}', '', $tpl))), $px, MEL_K_FACE_REGULAR);
+        return str_replace('{name}', self::cut(mel_clean(self::utf8($name)), $px, MEL_K_FACE_REGULAR,
+            MEL_K_PAGE_TEXT_W - $rest), $tpl);
+    }
+
     // The block of the phone of setup_screen (see there) of the ids {$p}_…: $ph its 'phone'.
     /**
      * @param string $p

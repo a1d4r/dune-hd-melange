@@ -1384,7 +1384,7 @@ function mel_catv_tab($media_url)
 }
 
 // The address of the main screen of the tab $tab. No $n: "cat_tab:<type>", a switch of the tab,
-// the focus on it (mel_catv_main_view). $n, a new id of a screen (cat_retry, mel_setup_refresh):
+// the focus on it (mel_catv_main_view). $n, a new id of a screen (cat_retry, mel_setup_apply):
 // "catalog:<n>" of the movies, "cat_tab:series:<n>", the focus where the shell puts it.
 /**
  * @param string $tab

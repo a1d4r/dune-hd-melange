@@ -722,6 +722,20 @@ function mel_settings_read_logged()
     return $s;
 }
 
+// The token in web_token, the file only read: '' when there is none, it is a symlink, not readable or not valid.
+/**
+ * @return string
+ */
+function mel_token_read()
+{
+    $f = mel_data_dir() . '/' . MEL_TOKEN_FILE;
+    clearstatcache();
+    if (mel_data_dir() === '' || is_link($f) || !is_file($f) || !is_readable($f))
+        return '';
+    $t = trim((string) file_get_contents($f, false, null, 0, 64));
+    return mel_token_ok($t) ? $t : '';
+}
+
 // The token in web_token, the file written anew with it: a new file is of
 // php_server, and the page gives settings.json to the owner of web_token (a
 // restored backup - chown -R, chmod -R 777 - may have given the old one to
@@ -736,11 +750,8 @@ function mel_token_rewrite(&$ok = null)
 {
     $ok = false;
     $f = mel_data_dir() . '/' . MEL_TOKEN_FILE;
-    clearstatcache();
-    if (mel_data_dir() === '' || is_link($f) || !is_file($f) || !is_readable($f))
-        return '';
-    $t = trim((string) file_get_contents($f, false, null, 0, 64));
-    if (!mel_token_ok($t))
+    $t = mel_token_read();
+    if ($t === '')
         return '';
     $ok = mel_write_file($f, $t);
     if (!$ok)
@@ -1959,10 +1970,10 @@ function mel_folder_view($media_url, $sel_state)
     // none: the main screen under it keeps its own, its ticks wait for those of that screen (mel_pg_tick).
     mel_pg_view_asked($media_url);
     mel_mlv_view_asked($media_url);
-    // "setup:<n>": the same screen redrawn by mel_setup_refresh; a first run: the
-    // settings in place of the catalog until a source is ready (v2: Lampac alone too).
-    if ($media_url === 'setup' || strpos($media_url, 'setup:') === 0 ||
-        (!Mel::$settings['ready'] && mel_catv_is_main($media_url)))
+    // The settings screen by its address (mel_setup_params); a first run: the settings in place of the catalog until
+    // a source is ready (v2: Lampac alone too).
+    $setup = mel_setup_params($media_url);
+    if ($setup !== null && (!isset($setup['first']) || !Mel::$settings['ready']))
         return mel_setup_folder_view($media_url, $sel_state);
     if (strpos($media_url, 'info:') === 0)
         return mel_info_folder_view($media_url, $sel_state);
