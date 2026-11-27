@@ -1455,7 +1455,7 @@ function mel_catv_folder_view($media_url, $sel_state)
  * @param string $caption
  * @return array<string, mixed>
  */
-function mel_setup_label($title, $caption)
+function mel_catv_msg_label($title, $caption)
 {
     return mel_ctl('', GUI_CONTROL_LABEL, array(GuiLabelDef::caption => $caption), $title);
 }
@@ -1466,7 +1466,7 @@ function mel_setup_label($title, $caption)
  * @param array<string, mixed> $action
  * @return array<string, mixed>
  */
-function mel_setup_button($name, $caption, $action)
+function mel_catv_msg_button($name, $caption, $action)
 {
     return mel_ctl($name, GUI_CONTROL_BUTTON, array(
         GuiButtonDef::caption => $caption, GuiButtonDef::width => 600, GuiButtonDef::push_action => $action));
@@ -1487,8 +1487,8 @@ function mel_catv_message_view($key, $lang, $from)
         PluginFolderView::multiple_views_supported => false,
         PluginFolderView::data => array(
             PluginControlsFolderView::defs => array(
-                mel_setup_label(null, mel_tr($lang, $key)),
-                mel_setup_button('retry', mel_tr($lang, 'cat_retry'), mel_input('cat_retry', array('from' => $from)))),
+                mel_catv_msg_label(null, mel_tr($lang, $key)),
+                mel_catv_msg_button('retry', mel_tr($lang, 'cat_retry'), mel_input('cat_retry', array('from' => $from)))),
             PluginControlsFolderView::initial_sel_ndx => -1));
 }
 

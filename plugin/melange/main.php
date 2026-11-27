@@ -1963,7 +1963,7 @@ function mel_folder_view($media_url, $sel_state)
     // settings in place of the catalog until a source is ready (v2: Lampac alone too).
     if ($media_url === 'setup' || strpos($media_url, 'setup:') === 0 ||
         (!Mel::$settings['ready'] && mel_catv_is_main($media_url)))
-        return mel_setup_folder_view($media_url);
+        return mel_setup_folder_view($media_url, $sel_state);
     if (strpos($media_url, 'info:') === 0)
         return mel_info_folder_view($media_url, $sel_state);
     if (mel_catv_is_screen($media_url))
@@ -2622,7 +2622,8 @@ function mel_ctl($name, $kind, $def, $title = null)
 // --- The windows of the shell as dialogs of our own over our screens (UI kit; kit_dlg.php).
 
 // The record (MelOvlScreen, kit_ovl.php) of the screen with an overlay whose own input $in of control $control is, its
-// reply shown over it: the list of releases or the online list (mel_gc_scr_in), the own card (mel_oc_scr_in). null: of
+// reply shown over it: the list of releases or the online list (mel_gc_scr_in), the own card (mel_oc_scr_in), the
+// settings screen (mel_setup_scr_in). null: of
 // none of them (the rows, the card of the Dune, the player, a window of the shell, a screen with no overlay: a person,
 // the files of TorrServer), or its overlay is open (nothing of the screen comes under it).
 /**
@@ -2634,7 +2635,10 @@ function mel_scr_of($in, $control)
 {
     if (!is_string($control))
         return null;
-    $scr = strpos($control, 'card_') === 0 ? mel_oc_scr_in($in, $control) : mel_gc_scr_in($in, $control);
+    if (strpos($control, 'card_') === 0)
+        $scr = mel_oc_scr_in($in, $control);
+    else
+        $scr = strpos($control, 'setup_') === 0 ? mel_setup_scr_in($in, $control) : mel_gc_scr_in($in, $control);
     return $scr && !mel_ovl_open_on($scr['owner']) ? $scr : null;
 }
 
