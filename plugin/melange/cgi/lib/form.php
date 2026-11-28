@@ -100,7 +100,7 @@ function mel_cgi_fields()
 
 // The fields of a server on the form (s<n>_<field>), as mel_server_conf()
 // takes them: field => id suffix (s<n><id>), maxlength (the limit of
-// mel_server_conf()), type as in mel_cgi_fields(); check - a checkbox, '1' on
+// mel_server_conf()), type as in mel_cgi_fields(); tick - a checkbox, '1' on
 // and '0' off (mel_cgi_srv_tick).
 function mel_cgi_server_fields()
 {
@@ -108,7 +108,7 @@ function mel_cgi_server_fields()
         'type' => array('id' => 't', 'max' => 0, 'type' => 'select'),
         'name' => array('id' => 'n', 'max' => 40, 'type' => 'plain'),
         'url' => array('id' => 'u', 'max' => 300, 'type' => 'plain'),
-        'no_verify' => array('id' => 'v', 'max' => 0, 'type' => 'check'),
+        'no_verify' => array('id' => 'v', 'max' => 0, 'type' => 'tick'),
         'user' => array('id' => 'l', 'max' => 100, 'type' => 'plain'),
         'pass' => array('id' => 'p', 'max' => 200, 'type' => 'sec'),
         'category' => array('id' => 'c', 'max' => 100, 'type' => 'plain'),

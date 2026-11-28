@@ -512,7 +512,7 @@ function mel_cgi_lp_check_post($dir)
 // for the page: its certificate is not taken (mel_net_cert_errno) - the
 // checkbox of its block, as srv_err_cert on the Dune; else mel_cgi_srv_net.
 // Not for AIOStreams (mel_cgi_aio_why): no such checkbox there.
-function mel_cgi_srv_down($errno)
+function mel_cgi_srv_net_line($errno)
 {
     return mel_net_cert_errno($errno) ? mel_cgi_l('Сертификат сервера не принят: включите «Не проверять сертификат» в ' .
         'настройках сервера', 'The server certificate is not accepted: turn on "Do not verify the certificate" in the ' .
@@ -547,7 +547,7 @@ function mel_cgi_qbt_check($srv)
         $cookie = $r['cookies'];
         mel_cgi_log("server check: login: " . ($e ? "curl $e" : "HTTP $code") . ($cookie !== '' ? ', cookie' : ''));
         if ($e)
-            return array(false, array(mel_cgi_srv_down($e)));
+            return array(false, array(mel_cgi_srv_net_line($e)));
         if (mel_net_https_port($code, $body))
             return array(false, array(mel_cgi_srv_https_port()));
         if ($code === 403)
@@ -575,7 +575,7 @@ function mel_cgi_qbt_check($srv)
     {
         // No login: the version is the only proof of a qBittorrent WebAPI.
         if ($e)
-            return array(false, array(mel_cgi_srv_down($e)));
+            return array(false, array(mel_cgi_srv_net_line($e)));
         if (mel_net_https_port($code, $r['body']))
             return array(false, array(mel_cgi_srv_https_port()));
         if ($code === 401 || $code === 403)
@@ -642,7 +642,7 @@ function mel_cgi_trm_check($srv)
     $e = $r['errno'];
     mel_cgi_log('server check: rpc' . ($r['sid'] ? ' with session id' : '') . ': ' . ($e ? "curl $e" : "HTTP $code"));
     if ($e)
-        return array(false, array(mel_cgi_srv_down($e)));
+        return array(false, array(mel_cgi_srv_net_line($e)));
     if (mel_net_https_port($code, $r['body']))
         return array(false, array(mel_cgi_srv_https_port()));
     if ($code === 401)
@@ -686,7 +686,7 @@ function mel_cgi_syn_log($what, $r)
 function mel_cgi_syn_fail($r)
 {
     if ($r['err'] !== '')
-        return array(false, array(mel_cgi_srv_down($r['errno'])));
+        return array(false, array(mel_cgi_srv_net_line($r['errno'])));
     if (mel_net_https_port($r['http'], $r['body']))
         return array(false, array(mel_cgi_srv_https_port(true)));
     // Not mel_syn_text: the error in the language of the page; a success that is not of Download Station by its HTTP code.

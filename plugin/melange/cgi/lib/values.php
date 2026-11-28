@@ -270,20 +270,28 @@ function mel_cgi_check_values($v)
     $off = mel_no_torrents($d);
     // An empty block is none.
     $d['servers'] = array();
+    $same = array();
     foreach ($v['servers'] as $i => $s)
     {
         if (trim($s['name'] . $s['url'] . $s['user'] . $s['category'] . $s['tags'], MEL_TRIM) . $s['pass'] === '')
             continue;
-        $nv = $s['no_verify'];
-        $s['no_verify'] = $nv === '1';
+        $posted = $s['no_verify'];
+        $s['no_verify'] = $posted === '1';
         $c = mel_server_conf($s);
-        // No checkbox posted (a form of a version before): the stored one of the server of that address.
-        if ($c && $nv === '')
+        // No checkbox posted (a form of a version before): the stored one of the server of that address and
+        // client - of the n-th such stored for the n-th such block (fewer stored: of the last of them).
+        if ($c && $posted === '')
         {
+            $k = $c['type'] . ' ' . $c['url'];
+            $n = isset($same[$k]) ? $same[$k] : 0;
+            $same[$k] = $n + 1;
             foreach ($v['cur']['servers'] as $x)
             {
-                if ($x['url'] === $c['url'] && $x['type'] === $c['type'])
-                    $c['no_verify'] = $x['no_verify'];
+                if ($x['url'] !== $c['url'] || $x['type'] !== $c['type'])
+                    continue;
+                $c['no_verify'] = $x['no_verify'];
+                if ($n-- === 0)
+                    break;
             }
         }
         if ($c)
