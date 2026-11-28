@@ -1357,7 +1357,9 @@ function mel_row_voices($r)
 // file of its own); without tracks Russian of "RUS(int)", "RUS(ext)", the
 // language of a studio of the dictionary or the tracker (mel_voices_lang;
 // "... (UA)": Ukrainian), and $orig, the original language of the title (a
-// code of mel_lang_code, '' unknown), only when 'langs' has it. A type of a
+// code of mel_lang_code, '' unknown), only when 'langs' has it; and the
+// languages of 'probed_langs' (the server read them of the file itself), also not
+// among 'langs'. A type of a
 // Russian voice ("Дубляж", "ДБ", "MVO", "ПМ") confirms Russian, also next to
 // "Ukr". A Russian studio of the names, but not of their voices (no type, not
 // in "[...]" nor the part of voices at the end: "The.Simpsons...FOX",
@@ -1410,6 +1412,12 @@ function mel_row_langs($r, $orig)
             if (!($l === 'RU' && $lo))
                 $ok[$l] = true;
         }
+    }
+    // The languages the server read of the file itself; one it did not name is not denied.
+    if (!$tracks)
+    {
+        foreach ($r['probed_langs'] as $c)
+            $ok[$c] = true;
     }
     if (!$tracks && $orig !== '' && in_array($orig, $r['langs'], true))
         $ok[$orig] = true;
