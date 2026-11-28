@@ -17,7 +17,7 @@
 // tpl_new, tpl_p2p_new -
 // aio_tpl, aio_tpl_p2p of the settings (for a new config);
 // mode_cur - aio_mode of the settings (one for all servers); servers -
-// lists of strings by mel_cgi_server_fields(); confs - aio_confs of the
+// lists of strings by mel_cgi_server_fields() (no_verify: '1' or '0', as posted - none: ''); confs - aio_confs of the
 // settings (never posted).
 function mel_cgi_values($s)
 {
@@ -45,7 +45,9 @@ function mel_cgi_values($s)
     $v['prof'] = mel_cgi_profiles_data($s);
     $v['cat_rows'] = mel_cgi_cat_rows_of($s['cat_rows']);
     $v['cat_rows_was'] = $v['cat_rows'];
-    $v['servers'] = $s['servers'];
+    $v['servers'] = array();
+    foreach ($s['servers'] as $x)
+        $v['servers'][] = array('no_verify' => $x['no_verify'] ? '1' : '0') + $x;
     $v['confs'] = $s['aio_confs'];
     // Not of settings.json: the form takes them from data_dir/debrid_main (settings.php).
     $v['debrid_main'] = '';
@@ -272,7 +274,18 @@ function mel_cgi_check_values($v)
     {
         if (trim($s['name'] . $s['url'] . $s['user'] . $s['category'] . $s['tags'], MEL_TRIM) . $s['pass'] === '')
             continue;
+        $nv = $s['no_verify'];
+        $s['no_verify'] = $nv === '1';
         $c = mel_server_conf($s);
+        // No checkbox posted (a form of a version before): the stored one of the server of that address.
+        if ($c && $nv === '')
+        {
+            foreach ($v['cur']['servers'] as $x)
+            {
+                if ($x['url'] === $c['url'] && $x['type'] === $c['type'])
+                    $c['no_verify'] = $x['no_verify'];
+            }
+        }
         if ($c)
             $d['servers'][] = $c;
         elseif ($off)

@@ -54,7 +54,7 @@
 //                      -> /version?type=build, then the search of a film to its
 //                      end (lampac.php) in that Lampac, with that token and as
 //                      Lampa or not, JSON {ok, msg, level}, nothing written;
-//   POST ?t=<token>&a=srv_check (type, url, user, pass, category, tags) ->
+//   POST ?t=<token>&a=srv_check (type, url, no_verify, user, pass, category, tags) ->
 //                      login, app/version, categories, tags of that
 //                      qBittorrent; type tr (0.47.0): session-get of that
 //                      Transmission; type syn: query, login, getinfo, getconfig,

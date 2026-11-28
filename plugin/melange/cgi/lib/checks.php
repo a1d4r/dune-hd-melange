@@ -508,24 +508,48 @@ function mel_cgi_lp_check_post($dir)
 
 // --- The check of a server of "Download to server" ("Проверить" of a block).
 
+// No connection to a server of "Download to server" (curl $errno) -> the line
+// for the page: its certificate is not taken (mel_net_cert_errno) - the
+// checkbox of its block, as srv_err_cert on the Dune; else mel_cgi_srv_net.
+// Not for AIOStreams (mel_cgi_aio_why): no such checkbox there.
+function mel_cgi_srv_down($errno)
+{
+    return mel_net_cert_errno($errno) ? mel_cgi_l('Сертификат сервера не принят: включите «Не проверять сертификат» в ' .
+        'настройках сервера', 'The server certificate is not accepted: turn on "Do not verify the certificate" in the ' .
+        'server settings') : mel_cgi_srv_net($errno);
+}
+
+// Plain http to the https port of a server (mel_net_https_port) -> the line
+// for the page, as srv_err_https_port(_syn) on the Dune; $syn: Synology.
+function mel_cgi_srv_https_port($syn = false)
+{
+    return $syn ? mel_cgi_l('Это порт для https: впишите в адрес порт для http (у Synology обычно 5000)',
+        'This is the https port: put the http port in the address (5000 on Synology by default)') :
+        mel_cgi_l('Это порт для https: впишите в адрес порт для http', 'This is the https port: put the http port in the address');
+}
+
 // A server of mel_server_conf() -> array(ok, lines for the page): login,
-// app/version, the category and the tags. Never the password or the cookie
-// in the lines or the log.
+// app/version, the category and the tags; its requests by its no_verify.
+// Never the password or the cookie in the lines or the log.
 function mel_cgi_qbt_check($srv)
 {
     $api = $srv['url'] . '/api/v2';
+    $nv = $srv['no_verify'];
     $cookie = '';
     $parts = array();
     if ($srv['user'] !== '')
     {
-        $r = mel_cgi_srv_req("$api/auth/login", array('username' => $srv['user'], 'password' => $srv['pass']), '');
+        $r = mel_cgi_srv_req("$api/auth/login", array('username' => $srv['user'], 'password' => $srv['pass']), '', null,
+            MEL_CGI_MAX_BODY, $nv);
         $e = $r['errno'];
         $code = $r['code'];
         $body = $r['body'];
         $cookie = $r['cookies'];
         mel_cgi_log("server check: login: " . ($e ? "curl $e" : "HTTP $code") . ($cookie !== '' ? ', cookie' : ''));
         if ($e)
-            return array(false, array(mel_cgi_srv_net($e)));
+            return array(false, array(mel_cgi_srv_down($e)));
+        if (mel_net_https_port($code, $body))
+            return array(false, array(mel_cgi_srv_https_port()));
         if ($code === 403)
             return array(false, array(mel_cgi_l('qBittorrent временно заблокировал Дюну после неудачных входов — подождите ' .
                 '(по умолчанию до часа)', 'qBittorrent has banned the Dune for a while after failed logins: wait ' .
@@ -541,7 +565,7 @@ function mel_cgi_qbt_check($srv)
         if (trim($body) === 'Ok.' || $code === 204)
             $parts[] = mel_cgi_l('вход принят', 'logged in');
     }
-    $r = mel_cgi_srv_req("$api/app/version", null, $cookie);
+    $r = mel_cgi_srv_req("$api/app/version", null, $cookie, null, MEL_CGI_MAX_BODY, $nv);
     $e = $r['errno'];
     $code = $r['code'];
     mel_cgi_log("server check: version: " . ($e ? "curl $e" : "HTTP $code"));
@@ -551,7 +575,9 @@ function mel_cgi_qbt_check($srv)
     {
         // No login: the version is the only proof of a qBittorrent WebAPI.
         if ($e)
-            return array(false, array(mel_cgi_srv_net($e)));
+            return array(false, array(mel_cgi_srv_down($e)));
+        if (mel_net_https_port($code, $r['body']))
+            return array(false, array(mel_cgi_srv_https_port()));
         if ($code === 401 || $code === 403)
             return array(false, array(mel_cgi_l('Сервер требует вход: укажите логин и пароль', 'The server requires a login: fill in the login and password')));
         if ($v === '')
@@ -567,7 +593,7 @@ function mel_cgi_qbt_check($srv)
     if ($srv['category'] !== '')
     {
         $c = $srv['category'];
-        $r = mel_cgi_srv_req("$api/torrents/categories", null, $cookie);
+        $r = mel_cgi_srv_req("$api/torrents/categories", null, $cookie, null, MEL_CGI_MAX_BODY, $nv);
         $e = $r['errno'];
         $code = $r['code'];
         $j = !$e && $code === 200 ? json_decode($r['body'], true) : null;
@@ -582,7 +608,7 @@ function mel_cgi_qbt_check($srv)
     }
     if ($srv['tags'] !== '')
     {
-        $r = mel_cgi_srv_req("$api/torrents/tags", null, $cookie);
+        $r = mel_cgi_srv_req("$api/torrents/tags", null, $cookie, null, MEL_CGI_MAX_BODY, $nv);
         $e = $r['errno'];
         $code = $r['code'];
         $j = !$e && $code === 200 ? json_decode($r['body'], true) : null;
@@ -616,7 +642,9 @@ function mel_cgi_trm_check($srv)
     $e = $r['errno'];
     mel_cgi_log('server check: rpc' . ($r['sid'] ? ' with session id' : '') . ': ' . ($e ? "curl $e" : "HTTP $code"));
     if ($e)
-        return array(false, array(mel_cgi_srv_net($e)));
+        return array(false, array(mel_cgi_srv_down($e)));
+    if (mel_net_https_port($code, $r['body']))
+        return array(false, array(mel_cgi_srv_https_port()));
     if ($code === 401)
         return array(false, array($srv['user'] === '' ? mel_cgi_l('Сервер требует вход: укажите логин и пароль',
             'The server requires a login: fill in the login and password') : mel_cgi_l('Неверный логин или пароль',
@@ -653,11 +681,14 @@ function mel_cgi_syn_log($what, $r)
 }
 
 // A reply (mel_syn_req) that is not ok -> array(false, lines): no connection
-// (as of the other clients), else not a reply of Download Station.
+// or http to its https port (as of the other clients), else not a reply of
+// Download Station.
 function mel_cgi_syn_fail($r)
 {
     if ($r['err'] !== '')
-        return array(false, array(mel_cgi_srv_net($r['errno'])));
+        return array(false, array(mel_cgi_srv_down($r['errno'])));
+    if (mel_net_https_port($r['http'], $r['body']))
+        return array(false, array(mel_cgi_srv_https_port(true)));
     // Not mel_syn_text: the error in the language of the page; a success that is not of Download Station by its HTTP code.
     return array(false, array(sprintf(mel_cgi_l('Ответ не похож на Synology Download Station (%s) — проверьте адрес',
         'The reply does not look like Synology Download Station (%s): check the address'), $r['api_err'] ?
@@ -729,12 +760,14 @@ function mel_cgi_syn_check($srv)
     return array(true, $lines);
 }
 
-// a=srv_check: the server of the posted block, nothing written.
+// a=srv_check: the server of the posted block (its checkbox no_verify as it
+// is on the form: '1' - on), nothing written.
 function mel_cgi_srv_check_post()
 {
     $v = array();
     foreach (array('type', 'url', 'user', 'pass', 'category', 'tags') as $k)
         $v[$k] = mel_cgi_param($_POST, $k);
+    $v['no_verify'] = mel_cgi_param($_POST, 'no_verify') === '1';
     $srv = mel_server_conf($v);
     if ($srv && $srv['type'] === 'syn')
         list($ok, $lines) = mel_cgi_syn_check($srv);

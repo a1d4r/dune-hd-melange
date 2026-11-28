@@ -23,9 +23,10 @@ async function save(page: Page): Promise<void> {
 function servers(first: [string, string][]): [string, string][] {
   const out: [string, string][] = [];
   for (let n = 1; n <= 5; n++)
-    for (const key of ["type", "name", "url", "user", "pass", "category", "tags", "cache"]) {
+    // no_verify: the hidden "0" of the checkbox, off (on: a "1" after it).
+    for (const key of ["type", "name", "url", "no_verify", "user", "pass", "category", "tags", "cache"]) {
       const given = n === 1 ? first.find(([k]) => k === key) : undefined;
-      out.push(["s" + n + "_" + key, given ? given[1] : key === "type" ? "qbt" : ""]);
+      out.push(["s" + n + "_" + key, given ? given[1] : key === "type" ? "qbt" : key === "no_verify" ? "0" : ""]);
     }
   return out;
 }
