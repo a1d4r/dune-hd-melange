@@ -2255,17 +2255,18 @@ class MelKit
     //               -s- its lines {id}_l0, {id}_l1 (MEL_K_PX_SECONDARY, text 2; two at most);
     //               -l- the sources {id}_src (sources: the caption sources_title, the lines MEL_K_SETUP_SOURCES_W wide,
     //               more; the caption and more cut with «…» at that width too), none with no source;
-    //               -s- the note under the list {id}_note (MEL_K_PX_CAPTION, text 3: «Ключ для «TorBox» — на телефоне…»);
+    //               -s- the note under the list {id}_note (MEL_K_PX_CAPTION, text 2, cut with «…» at
+    //               MEL_K_SETUP_NOTE_W: «Ключ для «TorBox» — на телефоне…»);
     //               -l- the buttons one under another, {id}_b0 -s- {id}_b1 … (button, from MEL_K_PAGE_X), under a button
-    //               -s- its caption {id}_c<n> (MEL_K_PX_CAPTION, text 3, from MEL_K_PAGE_X).
-    //               The status, its lines and the note start where the title does and are one line each, cut with «…»
-    //               at MEL_K_PAGE_TEXT_W;
+    //               -s- its caption {id}_c<n> (MEL_K_PX_CAPTION, text 2, from MEL_K_PAGE_X).
+    //               The status, its lines and the note start where the title does and are one line each, the status
+    //               and its lines cut with «…» at MEL_K_PAGE_TEXT_W;
     //   {id}_phone  the block of the phone, from MEL_K_PAGE_TOP down by stack, from MEL_K_SETUP_PHONE_X: the title
     //               {id}_ph_title (MEL_K_PX_STATUS_TITLE, text 1) -s- the caption {id}_ph_sub (MEL_K_PX_CAPTION, text 2)
     //               -m- the code {id}_qr: the white plate qr MEL_K_SETUP_QR a side and the picture in its middle -m- the
     //               address {id}_url whole (MEL_K_PX_CAPTION, text 1, as wide as the plate: fill, a label a line, the
     //               step MEL_K_STEP_SETUP_URL) -m- the mark {id}_ph_mark (MEL_K_PX_CAPTION, text 3). With no picture:
-    //               the title -s- the reason {id}_ph_reason (MEL_K_PX_SECONDARY, text 2, 3 lines a step
+    //               the title -s- the reason {id}_ph_reason (MEL_K_PX_SECONDARY, text 1, 3 lines a step
     //               MEL_K_STEP_SETUP_REASON, MEL_K_SETUP_PHONE_W wide), no caption, code, address or mark.
     // $v:
     //   id       the prefix of the ids (default set); sub;
@@ -2326,8 +2327,8 @@ class MelKit
         }
         if ($str['note'] !== '')
         {
-            $blocks[] = self::wide("{$p}_note", self::text($str['note'], MEL_K_PX_CAPTION, MEL_K_C_TEXT3, $tx, 0,
-                array('w' => $tw)), $tx, $x1);
+            $blocks[] = self::wide("{$p}_note", self::text($str['note'], MEL_K_PX_CAPTION, MEL_K_C_TEXT2, $tx, 0,
+                array('w' => MEL_K_SETUP_NOTE_W)), $tx, $x1);
             $gaps[] = 's';
         }
         $bs = isset($v['buttons']) && is_array($v['buttons']) ? array_values($v['buttons']) : array();
@@ -2339,7 +2340,7 @@ class MelKit
             $cap = isset($b['caption']) ? (string) $b['caption'] : '';
             if ($cap !== '')
             {
-                $blocks[] = self::wide("{$p}_c$i", self::text($cap, MEL_K_PX_CAPTION, MEL_K_C_TEXT3, $x, 0,
+                $blocks[] = self::wide("{$p}_c$i", self::text($cap, MEL_K_PX_CAPTION, MEL_K_C_TEXT2, $x, 0,
                     array('w' => $x1 - $x)), $x, $x1);
                 $gaps[] = 's';
             }
@@ -2356,8 +2357,8 @@ class MelKit
 
     // Text $tpl of setup_screen with the name $name of a source in place of its {name} - a line of the status ($what
     // 'line') or the note under the sources ('note'): the name cut with «…» so that the text whole fits its one line
-    // (MEL_K_PAGE_TEXT_W at its size). setup_screen cuts a line at its end: after a long name the words that follow
-    // it and the closing quote would go.
+    // (a line MEL_K_PAGE_TEXT_W, the note MEL_K_SETUP_NOTE_W, at its size). setup_screen cuts a line at its end: after
+    // a long name the words that follow it and the closing quote would go.
     /**
      * @param string $tpl
      * @param string $name
@@ -2367,9 +2368,10 @@ class MelKit
     public static function setup_named($tpl, $name, $what)
     {
         $px = $what === 'note' ? MEL_K_PX_CAPTION : MEL_K_PX_SECONDARY;
+        $w = $what === 'note' ? MEL_K_SETUP_NOTE_W : MEL_K_PAGE_TEXT_W;
         $rest = self::w(mel_clean(self::utf8(str_replace('{name}', '', $tpl))), $px, MEL_K_FACE_REGULAR);
         return str_replace('{name}', self::cut(mel_clean(self::utf8($name)), $px, MEL_K_FACE_REGULAR,
-            MEL_K_PAGE_TEXT_W - $rest), $tpl);
+            $w - $rest), $tpl);
     }
 
     // The block of the phone of setup_screen (see there) of the ids {$p}_…: $ph its 'phone'.
@@ -2400,7 +2402,7 @@ class MelKit
         {
             if ($str['reason'] !== '')
             {
-                $blocks[] = self::wide("{$p}_ph_reason", self::text($str['reason'], MEL_K_PX_SECONDARY, MEL_K_C_TEXT2, $x, 0,
+                $blocks[] = self::wide("{$p}_ph_reason", self::text($str['reason'], MEL_K_PX_SECONDARY, MEL_K_C_TEXT1, $x, 0,
                     array('w' => $w, 'lines' => 3, 'ls' => MEL_K_STEP_SETUP_REASON - MEL_K_PX_SECONDARY)), $x, $x + $w);
                 $gaps[] = 's';
             }

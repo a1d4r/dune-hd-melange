@@ -158,6 +158,7 @@ define('MEL_K_PAGE_MASK_Y', 200);
 
 // The settings screen on the TV (MelKit::setup_screen).
 define('MEL_K_SETUP_SOURCES_W', 640);
+define('MEL_K_SETUP_NOTE_W', 700);
 define('MEL_K_SETUP_PHONE_X', 1230);
 define('MEL_K_SETUP_PHONE_W', 560);
 define('MEL_K_SETUP_QR', 441);
