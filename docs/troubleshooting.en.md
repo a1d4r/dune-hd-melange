@@ -153,7 +153,8 @@ Answers of the **"Check"** button of a server on the settings page ([Your own to
 | "Labels are kept since Transmission 4.0: this server will skip them" | on Transmission older than 4.0 tags are not kept, everything else works |
 | "The server certificate is not accepted: turn on "Do not verify the certificate" in the server settings" | the address starts with `https://`, and the server has a self-signed or factory certificate, like a Synology. Turn on "Do not verify the certificate" under "Address" in the server block |
 | "This is the https port: put the http port in the address", on a Synology with "(5000 on Synology by default)" added | the address starts with `http://`, but its port is the https one. Enter the http port (`http://NAS:5000` on a Synology) or start the address with `https://` (`https://NAS:5001` on a Synology) |
-| "No connection: the server did not answer in time" | check that the server is on and the address is right. On a Synology you also get this with `https://NAS:5000`: with `https://` the port is 5001 |
+| "No connection (curl 35)" | the address starts with `https://`, but its port is the http one. On a Synology the port is 5001 with `https://` and 5000 with `http://` |
+| "No connection: the server did not answer in time" | check that the server is on and the address is right |
 | "The reply does not look like qBittorrent", "The reply does not look like Transmission (HTTP …): check the address", "Login: HTTP …: not a qBittorrent?" | wrong address or the wrong client is selected |
 | "The reply does not look like Synology Download Station (…): check the address" | wrong address, the wrong client is selected, or Download Station is not installed on the NAS |
 | "The user has no access to Download Station: allow it in DSM (Control Panel → Application Privileges)" | in DSM open Control Panel → Application Privileges and allow Download Station for this user |

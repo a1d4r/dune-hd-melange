@@ -31,7 +31,7 @@ If you have several servers, choose in "For the cache of" which one to use for r
 - "Check" shows a red line: see [Troubleshooting](troubleshooting.en.md).
 - A download was added to Download Station but stays waiting: set the default folder for that user in Download Station ([Troubleshooting](troubleshooting.en.md)).
 - The address starts with `https://` and "Check" says "The server certificate is not accepted…": turn on "Do not verify the certificate" under "Address".
-- On a Synology the port is 5000 with `http://` and 5001 with `https://`. If you mix them up, "Check" tells you about the port or gets no answer ([Troubleshooting](troubleshooting.en.md)).
+- On a Synology the port is 5000 with `http://` and 5001 with `https://`. If you mix them up, "Check" tells you about the port or says "No connection (curl 35)" ([Troubleshooting](troubleshooting.en.md)).
 - The "Actions" panel has no "Download to server": not every release has it, only those where the source sent a torrent. With "No torrents" it is not there at all ([Advanced](advanced-options.en.md)).
 
 Next: [Appearance](appearance.en.md) · [Contents](README.en.md)
