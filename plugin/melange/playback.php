@@ -2085,13 +2085,15 @@ function mel_next($in)
 // episode of list state $st: "Choose a release" (its list; a state of one row,
 // mel_ts_pack_state, is no list: mel_next_pick asks for it) and "Stop".
 // $errors: of the reply without the release (else none), the text says so.
+// $files: the pack is kept for its screen of files (mel_tsf_card_keep) - "Release files" between the two (next_files).
 /**
  * @param MelState $st
  * @param string $hash
  * @param MelErrors $errors
+ * @param bool $files
  * @return MelAction
  */
-function mel_next_missing($st, $hash, $errors)
+function mel_next_missing($st, $hash, $errors, $files = false)
 {
     Mel::$next = isset($st['pack_only']) ? null : $st;
     $ep = sprintf('S%02dE%02d', $st['s'], $st['e']);
@@ -2100,10 +2102,31 @@ function mel_next_missing($st, $hash, $errors)
     $lang = $st['lang'];
     $se = mel_se($st['s'], $st['e']);
     $title = $errors['lines'] ? mel_tr($lang, 'next_sources_failed', $se) : mel_tr($lang, 'next_no_episode', $se);
-    return mel_dialog($title, mel_errors_labels($lang, $errors), array(
+    $buttons = array(
         mel_tr($lang, 'next_pick') => mel_input('next_pick', array('k' => $st['movie']['dune_id'], 's' => strval($st['s']),
-            'e' => strval($st['e']), 'h' => $hash, 'rid' => $st['rid'], 'p' => Mel::$settings['prof'])),
-        mel_tr($lang, 'next_stop') => mel_input('next_stop')));
+            'e' => strval($st['e']), 'h' => $hash, 'rid' => $st['rid'], 'p' => Mel::$settings['prof'])));
+    if ($files)
+        $buttons[mel_tr($lang, 'next_files')] = mel_input('next_files', array('h' => $hash));
+    $buttons[mel_tr($lang, 'next_stop')] = mel_input('next_stop');
+    return mel_dialog($title, mel_errors_labels($lang, $errors), $buttons);
+}
+
+// "Release files" of mel_next_missing: the screen of files of the pack kept (mel_tsf_card_of hash h; gone - a restart
+// of php_server - the error of a list gone); the player stopped first, back from it as mel_next_pick.
+/**
+ * @param stdClass $in
+ * @return MelAction
+ */
+function mel_next_files($in)
+{
+    $c = isset($in->h) && is_string($in->h) ? mel_tsf_card_of($in->h) : null;
+    if ($c === null)
+    {
+        mel_log('next: files of a pack not kept');
+        return mel_stop_and(mel_oc_after_stop(mel_error('err_list_expired'), ''));
+    }
+    mel_log(sprintf('next: -> files of the pack of S%02dE%02d', $c['s'], $c['ep']));
+    return mel_stop_and(mel_oc_after_stop(mel_tsf_card_open(), $c['dune']));
 }
 
 // "Choose a release": the list of the episode (fetched again after a
