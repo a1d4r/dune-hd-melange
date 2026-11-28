@@ -134,6 +134,7 @@ setup_need_key = A Debrid key is needed
 setup_need_key_hint = Enter it on your phone: "Where to get films"
 setup_no_conf = Config not created
 setup_no_conf_hint = Open the page on your phone and press "Save"
+setup_no_conf_quick = Press "Quick setup" below
 setup_via = Watching through "{name}" for now
 setup_sources = Sources
 setup_chip_main = main

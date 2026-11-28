@@ -134,6 +134,7 @@ setup_need_key = Нужен ключ Debrid
 setup_need_key_hint = Введите его на телефоне: «Откуда брать фильмы»
 setup_no_conf = Конфиг не создан
 setup_no_conf_hint = Откройте страницу на телефоне и нажмите «Сохранить»
+setup_no_conf_quick = Нажмите «Быстрая настройка» ниже
 setup_via = Пока смотрим через «{name}»
 setup_sources = Источники
 setup_chip_main = основной

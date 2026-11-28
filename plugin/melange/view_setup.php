@@ -150,8 +150,10 @@ function mel_setup_st_keys($st)
 // $state (mel_sources_state) and the block of the phone $phone (mel_setup_phone): the words, icons and marks by the
 // codes are here, the kit knows none. Nothing read, written or logged (mel_setup_read does that).
 // The status by the main source: ready - «Готово к просмотру»; not - what it lacks (mel_setup_st_keys: a key of
-// Debrid, a config; a code with no words: «Не настроено» alone), and the source titles are watched by meanwhile, when
-// there is one; no source at all - «Не настроено». The sources: three at most, the main one first, then «и ещё N»;
+// Debrid, a config; a code with no words: «Не настроено» alone; Торренты (p2p) with no config while no source is
+// ready: the quick setup below turns torrents on, so its line names that button, not the phone), and the source
+// titles are watched by meanwhile, when there is one; no source at all - «Не настроено». The sources: three at most,
+// the main one first, then «и ещё N»;
 // under them, when the main one is ready (else the status says what is to do, one message), the note of the first one
 // shown that lacks a key. The name of a source in a line of the status and in the note is cut to leave the rest of
 // the text whole (MelKit::setup_named). The buttons, each with its key
@@ -186,6 +188,8 @@ function mel_setup_desc($state, $phone, $lang)
         $w = mel_setup_st_keys($main['st']);
         $v['title'] = mel_tr($lang, $w ? $w['title'] : 'setup_none');
         $v['lines'] = $w ? array(mel_tr($lang, $w['hint'])) : array();
+        if ($main['st'] === 'conf' && $main['kind'] === 'p2p' && !$state['ready'])
+            $v['lines'] = array(mel_tr($lang, 'setup_no_conf_quick'));
         if ($state['now'] >= 0)
             $v['lines'][] = MelKit::setup_named(mel_tr($lang, 'setup_via'), $list[$state['now']]['name'], 'line');
     }
