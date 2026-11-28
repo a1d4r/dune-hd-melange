@@ -20,8 +20,8 @@
 // first run a ready source puts the catalog in place of the screen. Nothing new: the tick only arms the timer again -
 // of the screen it reads the signature of settings.json alone (one stat; with the code on the screen web_token too:
 // its link may be dead) and logs nothing; settings.json itself is read at every operation of the plugin all the same
-// (mel_settings_load). Under another screen (MelSetup::$under) the screen does not tick; a key of it sets the timer
-// again.
+// (mel_settings_load). Under another screen (MelSetup::$under) the shell sends the screen no tick; back on top, its
+// tick or a key of it goes on.
 
 // The config of AIOStreams the quick setup makes (mel_conf_create; its request:
 // mel_user_req of main.php): shared with the settings page. Plain PHP, no firmware API.
@@ -56,11 +56,10 @@ class MelSetup
     // record. Memory of php_server only.
     /** @var MelSetupShown|null */
     public static $shown = null;
-    // The settings screens another screen was asked over (mel_setup_view_asked), by media_url; the value: its tick
-    // since is logged. Such a screen does not tick (whether the shell sends the ticks of a folder under another, and
-    // to which folder it applies the reply, is not known): its tick gets no reply, so its timer, one-shot, is off. A
-    // key of it (the screen is on top again: Back asks no view) or its view takes it out; the key sets the timer
-    // again (mel_setup_input).
+    // The settings screens another screen was asked over (mel_setup_view_asked), by media_url. The shell sends no
+    // tick to a folder under another; it keeps the timer and sends one tick when the folder is on top again. That
+    // tick, a key of the screen (Back asks no view) or its view takes it out; the key sets the timer again
+    // (mel_setup_input).
     /** @var array<string, bool> */
     public static $under = array();
     // The media_url of the settings screen replaced last by the catalog (mel_setup_apply), '' none: the shell shows
@@ -603,7 +602,7 @@ function mel_setup_view_asked($url)
     // The addresses of the screens left under: a few, the oldest out.
     if (count(MelSetup::$under) >= 8)
         array_shift(MelSetup::$under);
-    MelSetup::$under[$kept['url']] = false;
+    MelSetup::$under[$kept['url']] = true;
 }
 
 // The tick of the timer of the settings screen $url ($raw: the sel_state of the shell), every MEL_SETUP_TICK_MS:
@@ -1092,13 +1091,9 @@ function mel_setup_input($in, $control)
         $under = isset(MelSetup::$under[$u]);
         if ($control === 'setup_tick')
         {
-            if (!$under)
-                return mel_setup_tick($u, $raw);
-            // No reply: the timer of the shell, one-shot, is off till a key of the screen.
-            if (!MelSetup::$under[$u])
-                mel_log('setup: a tick of a screen under another, none till a key of it');
-            MelSetup::$under[$u] = true;
-            return null;
+            // A tick: the screen is on top (the shell sends none to a folder under another).
+            unset(MelSetup::$under[$u]);
+            return mel_setup_tick($u, $raw);
         }
         if ($control === 'setup_relink_do')
             return mel_setup_relink_do($u, $raw);
@@ -1109,8 +1104,9 @@ function mel_setup_input($in, $control)
         unset(MelSetup::$under[$u]);
         $a = mel_setup_key($u, $control, $raw, mel_catv_in($in, 'd'));
         $kept = mel_setup_shown($u);
-        // It was under another screen, its timer off: on again before the reply. Not for the screen replaced by the
-        // catalog, nor for a window (Mel::$dlg: the dialog of ours over the screen, its close puts the timer back).
+        // It was under another screen and has not ticked since: its timer again before the reply. Not for the screen
+        // replaced by the catalog, nor for a window (Mel::$dlg: the dialog of ours over the screen, its close puts the
+        // timer back).
         if (!$under || !$kept || (Mel::$dlg && $a === Mel::$dlg['shell']))
             return $a;
         return mel_setup_arm($u, $kept, $raw, $a);
