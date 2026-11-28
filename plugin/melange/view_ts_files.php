@@ -52,7 +52,7 @@ class MelTsf
     /** @var array<string, int> */
     public static $last = array();
     // The pack of a list of releases of a card with no file of the episode asked (mel_tsf_card_keep), null none or a
-    // screen of the section opened since: hash, e (its entry made of what the list has, not one of the list of
+    // screen of the section opened, a line of it of the same hash started (mel_tsl_enter) since: hash, e (its entry made of what the list has, not one of the list of
     // TorrServer), name (of the release, as its row of the list shows it), link (its magnet: the "add" before a start),
     // head (the title of the card with no episode: the caption of the screen), s, ep (the episode asked), dune (the card
     // of the Dune). Handed to the screen when it is built (mel_tsf_new: its
@@ -391,7 +391,8 @@ function mel_tsf_note($c, $lang)
     $i = MelKit::icon('k_icon_search-x', MEL_K_ICON_PANEL, MEL_K_C_TEXT2, $x + MEL_K_ICON_PANEL / 2, $mid);
     $t = MelKit::text(MelKit::cut(mel_tr($lang, 'tsf_card_note', mel_se($c['s'], $c['ep'])), MEL_K_PX_ROW, '',
         MEL_GC_LW - 2 * MEL_GC_PAD - MEL_TSF_INDENT), MEL_K_PX_ROW, MEL_K_C_TEXT1, $x + MEL_TSF_INDENT, $mid);
-    return array_merge($i['defs'], $t['defs']);
+    $line = MelKit::line(array($i, $t), $mid, 'tsf_note');
+    return $line['defs'];
 }
 
 // The side of screen $s, of no line: the poster (none http(s): the plate, mel_tsf_plate, of the pack of a card with its
@@ -406,9 +407,10 @@ function mel_tsf_note($c, $lang)
 function mel_tsf_side($s, $lang)
 {
     $e = $s['e'];
+    $c = $s['card'];
     $poster = mel_img($e['poster']);
     $d = $poster !== '' ? array(mel_gc_image(mel_gc_at(MEL_GC_PW, MEL_GC_PH, MEL_GC_CX, MEL_GC_CY), $poster, true)) :
-        mel_tsf_plate($s['card'] !== null ? $s['card']['head'] : $e['title']);
+        mel_tsf_plate($c !== null ? $c['head'] : $e['title']);
     $size = $e['size'];
     if ($size <= 0)
     {
@@ -418,7 +420,6 @@ function mel_tsf_side($s, $lang)
     }
     $n = count($s['v']);
     $w = MEL_GC_LX - MEL_K_GAP_XS - MEL_TSF_SIDE_X;
-    $c = $s['card'];
     $items = array(
         MelKit::text(MelKit::cut(mel_size_str($size, $lang), MEL_K_PX_LIST_LEAD, '', $w), MEL_K_PX_LIST_LEAD,
             MEL_K_C_TEXT1, MEL_TSF_SIDE_X, 77),

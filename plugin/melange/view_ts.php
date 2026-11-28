@@ -420,6 +420,9 @@ function mel_tsl_enter($id, $from)
         return mel_ts_fail(mel_catv_lang(), 'ts_err_no_video');
     if ($kind === 'pack' && $files !== null)
         return mel_tsf_open($hash, $files);
+    // The entry of the section: the pack kept of a card of the same hash would give the run its own (mel_tsl_tick).
+    if (mel_tsf_card_of($hash) !== null)
+        MelTsf::$card = null;
     return mel_tsl_start($e, $kind === 'movie' && $v ? $v[0]['id'] : 0, 0, $from);
 }
 
