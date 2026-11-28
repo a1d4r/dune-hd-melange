@@ -14,13 +14,18 @@ export interface Servers {
   reveal(blockNo: number): HTMLDetailsElement;
 }
 
-// The fields s<n>_<key> of a block by <key>, and its <n>.
+// What a field holds: of a checkbox "1" (on) or "0", as PHP posts it (mel_cgi_srv_tick).
+function valueOf(field: Field): string {
+  return field.type === "checkbox" ? ((field as HTMLInputElement).checked ? "1" : "0") : field.value;
+}
+
+// The fields s<n>_<key> of a block by <key>, and its <n>; not the hidden one before a checkbox (its "0" when off).
 function serverFields(block: Element): { blockNo: string; byKey: Record<string, Field> } {
   const found: { blockNo: string; byKey: Record<string, Field> } = { blockNo: "", byKey: {} };
   const fields = block.querySelectorAll<Field>("input,select");
   for (let i = 0; i < fields.length; i++) {
     const match = SERVER_FIELD.exec(fields[i]!.name);
-    if (match) {
+    if (match && fields[i]!.type !== "hidden") {
       found.byKey[match[2]!] = fields[i]!;
       found.blockNo = match[1]!;
     }
@@ -28,11 +33,12 @@ function serverFields(block: Element): { blockNo: string; byKey: Record<string, 
   return found;
 }
 
-// Every field typed into is empty (the choice of the cache is not typed: it has a value always). By name, not by
-// type: a secret field may be type=password (secrets.maskSecrets).
+// Every field typed into is empty (the choice of the cache and a checkbox are not typed: they have a value always).
+// By name, not by type: a secret field may be type=password (secrets.maskSecrets).
 function isBlank(block: Element): boolean {
   const byKey = serverFields(block).byKey;
-  for (const key in byKey) if (byKey[key]!.tagName === "INPUT" && byKey[key]!.value !== "") return false;
+  for (const key in byKey)
+    if (byKey[key]!.tagName === "INPUT" && byKey[key]!.type !== "checkbox" && byKey[key]!.value !== "") return false;
   return true;
 }
 
@@ -82,7 +88,12 @@ export function setupServers(page: Page): Servers {
     const from = serverFields(block),
       to = serverFields(target),
       suffix = texts.copySuffix;
-    for (const key in from.byKey) if (to.byKey[key]) to.byKey[key].value = from.byKey[key]!.value;
+    for (const key in from.byKey) {
+      const field = to.byKey[key];
+      if (!field) continue;
+      if (field.type === "checkbox") (field as HTMLInputElement).checked = (from.byKey[key] as HTMLInputElement).checked;
+      else field.value = from.byKey[key]!.value;
+    }
     const name = from.byKey.name!.value;
     let copyName = (name !== "" ? name : texts.server + " " + from.blockNo).slice(0, 40 - suffix.length);
     if (/[\ud800-\udbff]$/.test(copyName)) copyName = copyName.slice(0, -1);
@@ -129,7 +140,7 @@ export function setupServers(page: Page): Servers {
   };
 }
 
-// "Check" of a block: posts its type, url, user, pass, category, tags.
+// "Check" of a block: posts its type, url, no_verify, user, pass, category, tags as they are on the form.
 export function setupServerChecks(page: Page, api: Api, lock: Lock): void {
   const blocks = page.form.querySelectorAll(SERVER_BLOCK);
   for (let i = 0; i < blocks.length; i++) {
@@ -140,7 +151,7 @@ export function setupServerChecks(page: Page, api: Api, lock: Lock): void {
       const inputs = block.querySelectorAll<Field>("input,select");
       for (let k = 0; k < inputs.length; k++) {
         const match = SERVER_CHECK_FIELD.exec(inputs[k]!.name);
-        if (match) pairs.push(match[1] + "=" + encodeURIComponent(inputs[k]!.value));
+        if (match && inputs[k]!.type !== "hidden") pairs.push(match[1] + "=" + encodeURIComponent(valueOf(inputs[k]!)));
       }
       return pairs.join("&");
     };

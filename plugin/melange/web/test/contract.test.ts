@@ -235,14 +235,24 @@ describe.each([...FIXTURES])("%s", (name) => {
       const keys: string[] = [];
       block.querySelectorAll<HTMLInputElement>("input,select").forEach((field) => {
         const match = SERVER_FIELD.exec(field.name);
-        if (match) {
+        // The hidden "0" of a checkbox (below) is not a field of its own.
+        if (match && field.type !== "hidden") {
           expect(match[1]).toBe(String(i + 1));
           keys.push(match[2]!);
         }
       });
-      expect(keys.sort()).toEqual(["cache", "category", "name", "pass", "tags", "type", "url", "user"]);
+      expect(keys.sort()).toEqual(["cache", "category", "name", "no_verify", "pass", "tags", "type", "url", "user"]);
       const checked = keys.filter((key) => SERVER_CHECK_FIELD.test("s" + (i + 1) + "_" + key));
-      expect(checked.sort()).toEqual(["category", "pass", "tags", "type", "url", "user"]);
+      expect(checked.sort()).toEqual(["category", "no_verify", "pass", "tags", "type", "url", "user"]);
+      // "Do not verify the certificate": right under the address, a checkbox posting "1" in a label with its text,
+      // the hidden "0" of its name before it (off is posted too: none is a form of a version before).
+      const address = block.querySelector<HTMLInputElement>('[name="s' + (i + 1) + '_url"]')!;
+      const off = address.parentElement!.nextElementSibling as HTMLInputElement;
+      const label = off.nextElementSibling!;
+      const box = label.querySelector<HTMLInputElement>("input")!;
+      expect([off.tagName, off.type, off.name, off.value]).toEqual(["INPUT", "hidden", "s" + (i + 1) + "_no_verify", "0"]);
+      expect([label.tagName, label.className, box.type, box.name, box.value]).toEqual(["LABEL", "cr", "checkbox", off.name, "1"]);
+      expect(label.textContent).not.toBe("");
       expect(block.querySelectorAll("button." + CLS.serverCheck).length).toBe(1);
       expect(block.querySelectorAll("." + CLS.serverResult).length).toBe(1);
       expect(block.querySelector("input[type=text]")!.getAttribute("name")).toBe("s" + (i + 1) + "_name");

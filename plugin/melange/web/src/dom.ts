@@ -260,9 +260,9 @@ export const RADIO_GROUP = ".choice";
 // A block of a server (qBittorrent WebAPI, Transmission or Synology Download Station).
 export const SERVER_BLOCK = "details." + CLS.serverBlock;
 // s<n>_<key>: a field of server block n.
-export const SERVER_FIELD = /^s([1-9])_([a-z]+)$/;
+export const SERVER_FIELD = /^s([1-9])_([a-z_]+)$/;
 // The fields of a block posted by its "Check".
-export const SERVER_CHECK_FIELD = /^s[1-9]_(type|url|user|pass|category|tags)$/;
+export const SERVER_CHECK_FIELD = /^s[1-9]_(type|url|no_verify|user|pass|category|tags)$/;
 
 // The page of the script: its document, the form and the texts.
 export interface Page {

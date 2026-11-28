@@ -108,7 +108,9 @@ function mel_cgi_location($base, $loc)
 // ('GET' by default; POST, PUT), body (of a POST or PUT), headers (the request
 // headers), connect, total (timeouts, s; 3 and 8 by default), max (the body
 // read at most, MEL_CGI_MAX_BODY by default), ua (User-Agent,
-// Melange-Dune/<version> by default), gzip (any Content-Encoding) ->
+// Melange-Dune/<version> by default), gzip (any Content-Encoding), no_verify
+// (false by default; true: the certificate is not checked, mel_net_tls - only
+// of a server of "Download to server" with its no_verify) ->
 // array(errno: curl errno, 0 also when cut, -1 its options refused; code:
 // HTTP code; body; cut: over max (curl 23), the start is there; location:
 // Location of the reply; cookies: its Set-Cookie as "a=b; c=d"; error: the
@@ -116,7 +118,7 @@ function mel_cgi_location($base, $loc)
 function mel_cgi_curl($url, $o)
 {
     $o += array('method' => 'GET', 'body' => null, 'headers' => array(), 'connect' => 3, 'total' => 8,
-        'max' => MEL_CGI_MAX_BODY, 'ua' => 'Melange-Dune/' . MEL_VERSION, 'gzip' => false);
+        'max' => MEL_CGI_MAX_BODY, 'ua' => 'Melange-Dune/' . MEL_VERSION, 'gzip' => false, 'no_verify' => false);
     $max = $o['max'];
     $body = '';
     $loc = '';
@@ -142,12 +144,9 @@ function mel_cgi_curl($url, $o)
         CURLOPT_PROTOCOLS => CURLPROTO_HTTP | CURLPROTO_HTTPS,
         CURLOPT_CONNECTTIMEOUT => $o['connect'],
         CURLOPT_TIMEOUT => $o['total'],
-        // HTTPS works only with the firmware CA bundle.
-        CURLOPT_CAINFO => MEL_CA_BUNDLE,
-        CURLOPT_SSL_VERIFYPEER => true,
-        CURLOPT_SSL_VERIFYHOST => 2,
         CURLOPT_USERAGENT => $o['ua'],
-        CURLOPT_HTTPHEADER => $o['headers']);
+        // HTTPS works only with the firmware CA bundle; checked unless no_verify.
+        CURLOPT_HTTPHEADER => $o['headers']) + mel_net_tls($o['no_verify'] === true);
     if ($o['gzip'])
         $opt[CURLOPT_ENCODING] = '';
     if ($o['method'] === 'POST')
@@ -178,8 +177,9 @@ function mel_cgi_curl($url, $o)
 // One request of the checks of a server, a key, JacRed: POST of $fields
 // (null: GET) with the cookies $cookie (or the request headers $headers
 // instead), the body up to $max -> the reply of mel_cgi_curl. 3 s to connect,
-// 8 s in all.
-function mel_cgi_srv_req($url, $fields, $cookie, $headers = null, $max = MEL_CGI_MAX_BODY)
+// 8 s in all. $no_verify: no_verify of mel_cgi_curl - of the check of
+// qBittorrent alone (mel_cgi_qbt_check), a key or JacRed never.
+function mel_cgi_srv_req($url, $fields, $cookie, $headers = null, $max = MEL_CGI_MAX_BODY, $no_verify = false)
 {
     // As mel_http_post of the plugin: no Referer or Origin, no Expect.
     return mel_cgi_curl($url, array(
@@ -189,7 +189,8 @@ function mel_cgi_srv_req($url, $fields, $cookie, $headers = null, $max = MEL_CGI
         'connect' => 3,
         'total' => 8,
         'max' => $max,
-        'ua' => 'Melange-Dune/' . MEL_VERSION));
+        'ua' => 'Melange-Dune/' . MEL_VERSION,
+        'no_verify' => $no_verify));
 }
 
 // $what: the service at the address for "connection refused", '' for a client.

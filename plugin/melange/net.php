@@ -28,6 +28,43 @@ function mel_trm_rpc($url)
     return $url;
 }
 
+// The curl options of the certificate check of a request to a server of
+// "Download to server": against MEL_CA_BUNDLE, with its host name; $no_verify
+// (no_verify of mel_server_conf: a self-signed certificate) - neither is
+// checked. Only a request to a server of "Download to server", with the
+// no_verify of that server: no other request of the plugin goes unchecked.
+/**
+ * @param bool $no_verify
+ * @return array<int, mixed>
+ */
+function mel_net_tls($no_verify)
+{
+    return array(CURLOPT_CAINFO => MEL_CA_BUNDLE, CURLOPT_SSL_VERIFYPEER => !$no_verify,
+        CURLOPT_SSL_VERIFYHOST => $no_verify ? 0 : 2);
+}
+
+// curl errno $errno says the certificate of the server is not taken: 60 (not
+// trusted: a self-signed one), 51 (not of this host name).
+/**
+ * @param int $errno
+ * @return bool
+ */
+function mel_net_cert_errno($errno)
+{
+    return $errno === 60 || $errno === 51;
+}
+
+// nginx (DSM too) to plain http on its https port: HTTP 400 with this page.
+/**
+ * @param int $code
+ * @param string $body
+ * @return bool
+ */
+function mel_net_https_port($code, $body)
+{
+    return $code === 400 && stripos($body, 'plain HTTP request was sent to HTTPS port') !== false;
+}
+
 // Tests define their own mel_trm_call().
 if (!function_exists('mel_trm_call'))
 {
@@ -39,7 +76,8 @@ if (!function_exists('mel_trm_call'))
     // session id). Its CSRF: the first request goes without
     // X-Transmission-Session-Id, a 409 handing one -> once more with it; a
     // second 409 (or one without an id) is returned as is. http and https, no
-    // redirects, no "Expect: 100-continue". No log here: never the password,
+    // redirects, no "Expect: 100-continue"; the certificate by mel_net_tls of
+    // its no_verify. No log here: never the password,
     // the Authorization or the session id there. The plugin and the check of
     // the settings page.
     /**
@@ -66,9 +104,6 @@ if (!function_exists('mel_trm_call'))
                 CURLOPT_PROTOCOLS => CURLPROTO_HTTP | CURLPROTO_HTTPS,
                 CURLOPT_CONNECTTIMEOUT => $connect,
                 CURLOPT_TIMEOUT => $total,
-                CURLOPT_CAINFO => MEL_CA_BUNDLE,
-                CURLOPT_SSL_VERIFYPEER => true,
-                CURLOPT_SSL_VERIFYHOST => 2,
                 CURLOPT_USERAGENT => 'Melange-Dune/' . MEL_VERSION,
                 CURLOPT_HTTPHEADER => $h,
                 CURLOPT_HEADERFUNCTION => function ($ch, $line) use (&$got)
@@ -82,7 +117,7 @@ if (!function_exists('mel_trm_call'))
                     if (strlen($body) < 65536)
                         $body .= substr($chunk, 0, 65536 - strlen($body));
                     return strlen($chunk);
-                });
+                }) + mel_net_tls($srv['no_verify']);
             if ($srv['user'] !== '')
             {
                 $opts[CURLOPT_HTTPAUTH] = CURLAUTH_BASIC;
@@ -119,16 +154,18 @@ if (!function_exists('mel_syn_call'))
     // MEL_SYN_MAX_BYTES ('' on a transport error), err: the transport error
     // ('' none), errno: curl errno (0 none, -1 its options refused)). The
     // form by rawurlencode: its v1 API reads "+" as a plus. http and https,
-    // no redirects, no "Expect: 100-continue". No log here: the form carries
-    // the password or the sid. The plugin and the settings page.
+    // no redirects, no "Expect: 100-continue"; $no_verify: mel_net_tls (the
+    // no_verify of its server). No log here: the form carries the password or
+    // the sid. The plugin and the settings page.
     /**
      * @param string $url
      * @param array<string, string>|null $post
      * @param int $connect
      * @param int $total
+     * @param bool $no_verify
      * @return MelSynCall
      */
-    function mel_syn_call($url, $post, $connect, $total)
+    function mel_syn_call($url, $post, $connect, $total, $no_verify = false)
     {
         $body = '';
         $opts = array(
@@ -136,9 +173,6 @@ if (!function_exists('mel_syn_call'))
             CURLOPT_PROTOCOLS => CURLPROTO_HTTP | CURLPROTO_HTTPS,
             CURLOPT_CONNECTTIMEOUT => $connect,
             CURLOPT_TIMEOUT => $total,
-            CURLOPT_CAINFO => MEL_CA_BUNDLE,
-            CURLOPT_SSL_VERIFYPEER => true,
-            CURLOPT_SSL_VERIFYHOST => 2,
             CURLOPT_USERAGENT => 'Melange-Dune/' . MEL_VERSION,
             CURLOPT_HTTPHEADER => array('Expect:'),
             CURLOPT_WRITEFUNCTION => function ($ch, $chunk) use (&$body)
@@ -146,7 +180,7 @@ if (!function_exists('mel_syn_call'))
                 if (strlen($body) < MEL_SYN_MAX_BYTES)
                     $body .= substr($chunk, 0, MEL_SYN_MAX_BYTES - strlen($body));
                 return strlen($chunk);
-            });
+            }) + mel_net_tls($no_verify);
         if (!is_null($post))
         {
             $f = array();
@@ -175,17 +209,18 @@ if (!function_exists('mel_syn_call'))
 // array(ok: success, data: its data (array() none), api_err: its error code
 // (0 none), err: the transport error ('' none), errno: of curl (0 none), http:
 // HTTP code, body). Neither ok, api_err nor err: not a reply of the Web API (a
-// wrong address).
+// wrong address). $no_verify: as of mel_syn_call.
 /**
  * @param string $url
  * @param array<string, string>|null $post
  * @param int $connect
  * @param int $total
+ * @param bool $no_verify
  * @return MelSynReply
  */
-function mel_syn_req($url, $post, $connect, $total)
+function mel_syn_req($url, $post, $connect, $total, $no_verify = false)
 {
-    $r = mel_syn_call($url, $post, $connect, $total);
+    $r = mel_syn_call($url, $post, $connect, $total, $no_verify);
     $out = array('ok' => false, 'data' => array(), 'api_err' => 0, 'err' => $r['err'], 'errno' => $r['errno'], 'http' => $r['code'],
         'body' => $r['body']);
     $j = $r['err'] === '' && $r['code'] === 200 ? json_decode($r['body'], true) : null;
@@ -232,7 +267,8 @@ function mel_syn_text($r)
 function mel_syn_query($srv, $connect, $total)
 {
     $r = mel_syn_req($srv['url'] . '/webapi/query.cgi?api=SYNO.API.Info&version=1&method=query&query=' .
-        'SYNO.API.Auth,SYNO.DownloadStation.Task,SYNO.DownloadStation2.Task,SYNO.DownloadStation.Info', null, $connect, $total);
+        'SYNO.API.Auth,SYNO.DownloadStation.Task,SYNO.DownloadStation2.Task,SYNO.DownloadStation.Info', null, $connect, $total,
+        $srv['no_verify']);
     $apis = array();
     foreach ($r['data'] as $k => $a)
     {
@@ -268,7 +304,7 @@ function mel_syn_api($srv, $apis, $api, $version, $method, $args, $sid, $connect
     $f = array('api' => $api, 'version' => strval($version), 'method' => $method) + $args;
     if ($sid !== '')
         $f['_sid'] = $sid;
-    return mel_syn_req("{$srv['url']}/webapi/{$apis[$api]['path']}", $f, $connect, $total);
+    return mel_syn_req("{$srv['url']}/webapi/{$apis[$api]['path']}", $f, $connect, $total, $srv['no_verify']);
 }
 
 // The version of SYNO.API.Auth to log in and out with (as Sonarr).

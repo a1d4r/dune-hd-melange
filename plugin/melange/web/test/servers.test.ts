@@ -10,6 +10,14 @@ const blocks = (page: Page) => Array.from(page.doc.querySelectorAll<HTMLDetailsE
 const dup = (page: Page, blockNo: number) => blocks(page)[blockNo - 1]!.querySelector<HTMLButtonElement>("." + CLS.serverDup)!;
 const result = (page: Page, blockNo: number) => blocks(page)[blockNo - 1]!.querySelector<HTMLElement>("." + CLS.serverResult)!;
 const value = (page: Page, name: string) => page.field<HTMLInputElement>(name).value;
+// "Do not verify the certificate" of a block: its checkbox (not the hidden "0" before it).
+const noVerify = (page: Page, blockNo: number) =>
+  page.doc.querySelector<HTMLInputElement>('input[type=checkbox][name="s' + blockNo + '_no_verify"]')!;
+const tick = (page: Page, blockNo: number, on: boolean) => {
+  noVerify(page, blockNo).checked = on;
+  noVerify(page, blockNo).dispatchEvent(new page.doc.defaultView!.Event("change", { bubbles: true }));
+};
+const dirty = (page: Page) => (page.el(ID.bar).hidden ? null : page.el(ID.dirty).textContent);
 
 describe("Add server", () => {
   test("the first hidden block shown, opened, its first field focused; Add gone with the last hidden one", async () => {
@@ -52,6 +60,18 @@ describe("Duplicate", () => {
     // No event of a field: the line of the main screen and the bar follow anyway.
     expect(page.el("vdl").textContent).toBe("qBittorrent, qBittorrent" + page.init.i18n.copySuffix);
     expect(page.el(ID.bar).hidden).toBe(false);
+  });
+
+  test("\"Do not verify the certificate\" copied as it is on the form: on, and off over a block left on", () => {
+    const page = open("filled");
+    tick(page, 1, true);
+    dup(page, 1).click();
+    expect([noVerify(page, 1).checked, noVerify(page, 2).checked]).toEqual([true, true]);
+    tick(page, 1, false);
+    // The third hidden block was on (a browser restored it).
+    noVerify(page, 3).checked = true;
+    dup(page, 1).click();
+    expect([noVerify(page, 1).checked, noVerify(page, 3).checked]).toEqual([false, false]);
   });
 
   test("into the first hidden block, not the one after", () => {
@@ -205,7 +225,7 @@ describe("Client of a block", () => {
     blocks(page)[0]!.querySelector<HTMLButtonElement>("." + CLS.serverCheck)!.click();
     await flush();
     expect(page.calls[0]!.body).toBe(
-      "type=syn&url=http%3A%2F%2F192.168.1.10%3A8080&user=admin&pass=test-pass&category=movies&tags=",
+      "type=syn&url=http%3A%2F%2F192.168.1.10%3A8080&no_verify=0&user=admin&pass=test-pass&category=movies&tags=",
     );
     expect(lines(result(page, 1))).toEqual(answer.map((line) => ["ok", line]));
   });
@@ -217,14 +237,61 @@ describe("Client of a block", () => {
     blocks(page)[0]!.querySelector<HTMLButtonElement>("." + CLS.serverCheck)!.click();
     await flush();
     expect(page.calls[0]!.body).toBe(
-      "type=tr&url=http%3A%2F%2F192.168.1.10%3A8080&user=admin&pass=test-pass&category=movies&tags=",
+      "type=tr&url=http%3A%2F%2F192.168.1.10%3A8080&no_verify=0&user=admin&pass=test-pass&category=movies&tags=",
     );
     expect(lines(result(page, 1))).toEqual([["ok", "OK: вход принят · версия 4.1.3"]]);
   });
 });
 
+describe("\"Do not verify the certificate\"", () => {
+  test("off by default, on as stored (ownconf.html, the fifth); a blank block with it is still hidden", () => {
+    const filled = open("filled");
+    expect([1, 2, 3, 4, 5].map((blockNo) => noVerify(filled, blockNo).checked)).toEqual([false, false, false, false, false]);
+    cleanup();
+    const page = open("ownconf");
+    expect([1, 2, 3, 4, 5].map((blockNo) => noVerify(page, blockNo).checked)).toEqual([false, false, false, false, true]);
+    cleanup();
+    const restored = open("filled", { before: (doc) => (doc.querySelector<HTMLInputElement>('input[type=checkbox][name="s2_no_verify"]')!.checked = true) });
+    expect(blocks(restored).map(shown)).toEqual([true, false, false, false, false]);
+  });
+
+  test("a change the bar counts, back - none; saved as the browser posts it: 0 then 1 when on, 0 alone when off", async () => {
+    const page = open("filled");
+    expect(dirty(page)).toBeNull();
+    tick(page, 1, true);
+    expect(dirty(page)).toBe("1 изменение");
+    tick(page, 1, false);
+    expect(dirty(page)).toBeNull();
+    tick(page, 1, true);
+    page.replies.push(json({ ok: true, next: "", notes: [{ level: "ok", msg: "note" }], aio: null, rows: false }));
+    page.form.dispatchEvent(new page.doc.defaultView!.Event("submit", { bubbles: true, cancelable: true }));
+    await flush();
+    const body = page.calls[0]!.body!;
+    expect(body).toContain("&s1_no_verify=0&s1_no_verify=1&");
+    expect(body).toContain("&s2_no_verify=0&s2_user=");
+    // Saved: no change any more.
+    expect(dirty(page)).toBe("");
+  });
+
+  test("Check posts it as it is on the form, not as stored: 1 on, 0 off, of the three clients", async () => {
+    const page = open("filled");
+    const check = blocks(page)[0]!.querySelector<HTMLButtonElement>("." + CLS.serverCheck)!;
+    const bodies: string[] = [];
+    for (const [client, on] of [["qbt", true], ["tr", true], ["syn", true], ["syn", false]] as const) {
+      page.type("s1_type", client);
+      tick(page, 1, on);
+      page.replies.push(json({ ok: true, msg: "ok", lines: ["ok"] }));
+      check.click();
+      await flush();
+      bodies.push(page.calls[page.calls.length - 1]!.body!.replace(/&user=.*/, ""));
+    }
+    const url = "&url=http%3A%2F%2F192.168.1.10%3A8080&no_verify=";
+    expect(bodies).toEqual(["type=qbt" + url + "1", "type=tr" + url + "1", "type=syn" + url + "1", "type=syn" + url + "0"]);
+  });
+});
+
 describe("Check of a block", () => {
-  test("POST srv_check with type, url, user, pass, category, tags of its block; disabled and Checking… while it goes", async () => {
+  test("POST srv_check with type, url, no_verify, user, pass, category, tags of its block; disabled and Checking… while it goes", async () => {
     const page = open("filled");
     const button = blocks(page)[0]!.querySelector<HTMLButtonElement>("." + CLS.serverCheck)!;
     const answer = later();
@@ -236,7 +303,7 @@ describe("Check of a block", () => {
       {
         method: "POST",
         url: TOKEN + "&a=srv_check&ajax=1",
-        body: "type=qbt&url=http%3A%2F%2F192.168.1.10%3A8080&user=admin&pass=test-pass&category=movies&tags=x%20y%26z",
+        body: "type=qbt&url=http%3A%2F%2F192.168.1.10%3A8080&no_verify=0&user=admin&pass=test-pass&category=movies&tags=x%20y%26z",
         contentType: "application/x-www-form-urlencoded",
       },
     ]);

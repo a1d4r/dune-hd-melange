@@ -100,13 +100,15 @@ function mel_cgi_fields()
 
 // The fields of a server on the form (s<n>_<field>), as mel_server_conf()
 // takes them: field => id suffix (s<n><id>), maxlength (the limit of
-// mel_server_conf()), type as in mel_cgi_fields().
+// mel_server_conf()), type as in mel_cgi_fields(); tick - a checkbox, '1' on
+// and '0' off (mel_cgi_srv_tick).
 function mel_cgi_server_fields()
 {
     return array(
         'type' => array('id' => 't', 'max' => 0, 'type' => 'select'),
         'name' => array('id' => 'n', 'max' => 40, 'type' => 'plain'),
         'url' => array('id' => 'u', 'max' => 300, 'type' => 'plain'),
+        'no_verify' => array('id' => 'v', 'max' => 0, 'type' => 'tick'),
         'user' => array('id' => 'l', 'max' => 100, 'type' => 'plain'),
         'pass' => array('id' => 'p', 'max' => 200, 'type' => 'sec'),
         'category' => array('id' => 'c', 'max' => 100, 'type' => 'plain'),
@@ -254,6 +256,15 @@ function mel_cgi_srv_plain($f, $label, $value, $ph, $type)
         is_array($ph) ? mel_cgi_srv_alt($ph) : '');
 }
 
+// A checkbox of a server block ($f: mel_cgi_srv_field), posted '1'; the hidden
+// field before it posts '0' when it is off, so a form without the checkbox (of
+// a version before) is told from one with it off (mel_cgi_check_values).
+function mel_cgi_srv_tick($f, $label, $on)
+{
+    return '<input type="hidden" name="' . $f['name'] . '" value="0"><label class="cr"><input type="checkbox" id="' . $f['id'] .
+        '" name="' . $f['name'] . '" value="1"' . ($on ? ' checked' : '') . '><span>' . $label . '</span></label>';
+}
+
 // The servers of "Download to server": MEL_SERVERS_MAX blocks s<n>_<field>,
 // open when filled. "Дублировать" of a block is made by the script. $servers: lists of strings by mel_cgi_server_fields().
 function mel_cgi_servers($servers)
@@ -283,6 +294,8 @@ function mel_cgi_servers($servers)
             mel_cgi_input($f['name'], mel_cgi_l('Название', 'Name'), $v['name'], 'qBittorrent') .
             mel_cgi_srv_plain($f['url'], mel_cgi_l('Адрес', 'Address'), $v['url'], array('qbt' => 'http://192.168.1.10:8080',
                 'tr' => 'http://192.168.1.10:9091', 'syn' => 'http://192.168.1.10:5000'), $type) .
+            mel_cgi_srv_tick($f['no_verify'], mel_cgi_l('Не проверять сертификат', 'Do not verify the certificate'),
+                $v['no_verify'] === '1') .
             mel_cgi_input($f['user'], mel_cgi_l('Логин', 'Login'), $v['user'], '') .
             mel_cgi_input($f['pass'], mel_cgi_l('Пароль', 'Password'), $v['pass'], '') .
             mel_cgi_srv_plain($f['category'], array('qbt' => mel_cgi_l('Категория (необязательно)', 'Category (optional)'),

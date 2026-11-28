@@ -28,7 +28,7 @@ parameters:
         # A listing on the screen, tiles by their id (mel_catv_list, view_catalog.php); restored: of a copy, not in memory before (mel_catv_list_restore).
         MelCatList: 'array{st: MelCatState, tiles: array<int|string, MelCatTile>, stale: bool, restored?: bool}'
         # A server of "Download to server" (mel_server_conf, common.php).
-        MelServer: 'array{name: string, url: string, user: string, pass: string, category: string, tags: string, cache: string, type: string}'
+        MelServer: 'array{name: string, url: string, user: string, pass: string, category: string, tags: string, cache: string, type: string, no_verify: bool}'
         # A reply of TorrServer (mel_ts_call, net.php).
         MelTsReply: 'array{code: int, body: string, err: string, errno: int}'
         # A reply of the Transmission RPC (mel_trm_call, net.php).
@@ -207,8 +207,12 @@ parameters:
         # The screen of files of a pack shown last (MelTsf::$s, view_ts_files.php): the torrent, its entry, the owner of its keys
         # and overlay, its address, the video files in order, the groups (flat: none on the screen), the groups open, the
         # lines, the ids marked viewed, one of them a video file, the line in focus, the first on the screen, its next view by
-        # sel and top.
-        MelTsfScreen: 'array{hash: string, e: MelTsEntry, rid: string, url: string, v: list<MelTsFile>, runs: list<MelTslRunDir>, flat: bool, open: array<int, bool>, lines: list<array{string, int}>, seen: array<int, bool>, marked: bool, sel: int, top: int, new: bool}'
+        # sel and top, the pack of the card it is opened for (null: of the section).
+        MelTsfScreen: 'array{hash: string, e: MelTsEntry, rid: string, url: string, v: list<MelTsFile>, runs: list<MelTslRunDir>, flat: bool, open: array<int, bool>, lines: list<array{string, int}>, seen: array<int, bool>, marked: bool, sel: int, top: int, new: bool, card: MelTsfCard|null}'
+        # The pack of a card the screen of files is opened for (MelTsf::$card, view_ts_files.php): the torrent, its entry made
+        # of the list of releases, the name of the release in that list, its magnet, head - the title of the card with no episode
+        # (the caption of the screen), the season and the episode asked, the card of the Dune.
+        MelTsfCard: 'array{hash: string, e: MelTsEntry, name: string, link: string, head: string, s: int, ep: int, dune: string}'
         # An add-on that found the release (mel_addons, parse.php).
         MelAddon: 'array{addon: string, cached: bool}'
         # A copy of a row on one Debrid service (mel_row_copy_of, parse.php).

@@ -1300,8 +1300,9 @@ if (!function_exists('mel_http_post'))
     // array(HTTP code, body (its first 64 KB), cookies of the reply as
     // "name=value; ..."). $err is set on a transport error. No redirects, no
     // Referer or Origin (qBittorrent checks them against its host), no
-    // "Expect: 100-continue" (a long magnet).
-    function mel_http_post($url, $fields, $cookie, &$err, $connect = 3, $total = 15)
+    // "Expect: 100-continue" (a long magnet). $no_verify: mel_net_tls (the
+    // no_verify of the server).
+    function mel_http_post($url, $fields, $cookie, &$err, $connect = 3, $total = 15, $no_verify = false)
     {
         $body = '';
         $cookies = array();
@@ -1313,9 +1314,6 @@ if (!function_exists('mel_http_post'))
             CURLOPT_PROTOCOLS => CURLPROTO_HTTP | CURLPROTO_HTTPS,
             CURLOPT_CONNECTTIMEOUT => $connect,
             CURLOPT_TIMEOUT => $total,
-            CURLOPT_CAINFO => MEL_CA_BUNDLE,
-            CURLOPT_SSL_VERIFYPEER => true,
-            CURLOPT_SSL_VERIFYHOST => 2,
             CURLOPT_USERAGENT => 'Melange-Dune/' . MEL_VERSION,
             CURLOPT_HTTPHEADER => $cookie !== '' ? array('Expect:', "Cookie: $cookie") : array('Expect:'),
             CURLOPT_HEADERFUNCTION => function ($ch, $line) use (&$cookies)
@@ -1329,7 +1327,7 @@ if (!function_exists('mel_http_post'))
                 if (strlen($body) < 65536)
                     $body .= substr($chunk, 0, 65536 - strlen($body));
                 return strlen($chunk);
-            }));
+            }) + mel_net_tls($no_verify));
         if (!$set)
         {
             curl_close($ch);
@@ -2782,6 +2780,8 @@ function mel_handle_user_input($in)
         return mel_next($in);
     if ($control === 'next_pick')
         return mel_next_pick($in);
+    if ($control === 'next_files')
+        return mel_next_files($in);
     if ($control === 'lazy_reply')
         return mel_lazy_replied($in);
     if ($control === 'lib_next')

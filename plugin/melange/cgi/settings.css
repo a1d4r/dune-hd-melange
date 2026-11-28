@@ -109,6 +109,7 @@ form{display:flex;flex-direction:column;min-height:calc(100vh - 16px)}
 .cro .chk,.crh .chk{display:flex;flex:none;align-items:center;justify-content:center;width:44px;height:44px;margin:0;padding:0;border:0;background:none}
 .cr{display:flex;flex:1;align-items:center;gap:10px;min-width:0;margin:0;padding:12px 8px 12px 16px;font-size:15px;color:var(--ink)}
 .cr input{flex:none;width:20px;height:20px;margin:0}
+.srv .cr{padding:12px 4px}
 .cr span{flex:1;min-width:0;overflow-wrap:anywhere}
 details.crg{margin:8px 0 0;padding:4px 0;background:var(--surf);border:1px solid var(--line);border-radius:12px}
 details.crg>summary{padding:8px 16px;cursor:pointer}

@@ -153,14 +153,15 @@ function mel_server_types()
 }
 
 // A server as typed or stored: array of strings name, url, user, pass,
-// category, tags, cache, type -> the same keys checked, or null when the address does not
+// category, tags, cache, type, and the bool no_verify -> the same keys checked, or null when the address does not
 // fit. url: http(s)://host[:port][/path], port 1-65535, stored without a
 // trailing slash, scheme and host in lower case; name: up to 40 characters,
 // the host[:port] when empty; user, category, tags: up
 // to 100 printable characters, pass: up to 200; tags: comma-separated,
 // stored without spaces around each tag, empty ones and repeats; cache: a key of
 // mel_server_caches() or ''; type: a key of mel_server_types() (0.47.0), else
-// 'qbt' (qBittorrent WebAPI: qBittorrent, rdt-client). No control bytes, UTF-8 only.
+// 'qbt' (qBittorrent WebAPI: qBittorrent, rdt-client); no_verify: true - the certificate of its https is not
+// checked (a self-signed one; mel_net_tls), none or anything else - false. No control bytes, UTF-8 only.
 /**
  * @param mixed $a
  * @return MelServer|null
@@ -202,6 +203,7 @@ function mel_server_conf($a)
     // None (stored before 0.47.0) or unknown: qBittorrent, as it was.
     $types = mel_server_types();
     $v['type'] = isset($a['type']) && is_string($a['type']) && isset($types[$a['type']]) ? $a['type'] : 'qbt';
+    $v['no_verify'] = isset($a['no_verify']) && $a['no_verify'] === true;
     return $v;
 }
 
