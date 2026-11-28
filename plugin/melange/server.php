@@ -85,11 +85,23 @@ function mel_srv_net_key($err)
     return preg_match('/^curl (\d+):/', $err, $m) && mel_net_cert_errno(intval($m[1])) ? 'srv_err_cert' : 'srv_err_net';
 }
 
+// The key $key of an outcome of server $srv with the detail $detail:
+// srv_err_net of https to its http port (mel_net_http_port of the "curl N:
+// ..." of the detail) - srv_err_http_port, of a Synology srv_err_http_port_syn.
+function mel_srv_http_port_key($srv, $key, $detail)
+{
+    if ($key !== 'srv_err_net' || !preg_match('/^curl (\d+): ./', $detail, $m) ||
+        !mel_net_http_port($srv['url'], intval($m[1]), $detail))
+        return $key;
+    return $srv['type'] === 'syn' ? 'srv_err_http_port_syn' : 'srv_err_http_port';
+}
+
 // The outcomes whose line says what to do: their raw reason (the detail)
 // goes to the log only, not to the screen.
 function mel_srv_detail_log_only($key)
 {
-    return in_array($key, array('srv_err_cert', 'srv_err_https_port', 'srv_err_https_port_syn'), true);
+    return in_array($key, array('srv_err_cert', 'srv_err_https_port', 'srv_err_https_port_syn', 'srv_err_http_port',
+        'srv_err_http_port_syn'), true);
 }
 
 // The magnet to server $srv -> array(status, key, detail): 'added'; 'failed'
@@ -397,6 +409,7 @@ function mel_srv_push($in)
         list($status, $key, $detail) = mel_syn_add($srv, $mg, $row['hash']);
     else
         list($status, $key, $detail) = mel_qbt_add($srv, $mg);
+    $key = mel_srv_http_port_key($srv, $key, $detail);
     // The dialog of ours by the outcome (owner 27.11.2026): added - the check in a circle in green, there already - the
     // same in grey, maybe added - the mark of a warning and the reason, not added - an error.
     $ok = array(mel_btn_ok());
