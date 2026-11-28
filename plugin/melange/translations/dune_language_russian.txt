@@ -549,6 +549,7 @@ tsl_off_text = В настройках Melange выбрано «Без торр�
 tsl_addr = Адрес: {url}
 tsl_err_gone = Этой раздачи уже нет на TorrServer
 tsl_files_root = Без папки
+tsf_card_note = Серия {ep} не найдена по именам файлов. Выберите файл
 tsl_rem = Удалить с TorrServer
 tsl_rem_ask = Удалить «{t}» с TorrServer?
 tsl_rem_yes = Удалить

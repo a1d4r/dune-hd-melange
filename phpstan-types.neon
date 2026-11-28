@@ -210,7 +210,7 @@ parameters:
         # The pack of a card the screen of files is opened for (MelTsf::$card, view_ts_files.php): the torrent, its entry made
         # of the list of releases, the name of the release in that list, its magnet, the season and the episode asked, the
         # card of the Dune.
-        MelTsfCard: 'array{hash: string, e: MelTsEntry, name: string, link: string, s: int, ep: int, dune: string}'
+        MelTsfCard: 'array{hash: string, e: MelTsEntry, name: string, link: string, head: string, s: int, ep: int, dune: string}'
         # An add-on that found the release (mel_addons, parse.php).
         MelAddon: 'array{addon: string, cached: bool}'
         # A copy of a row on one Debrid service (mel_row_copy_of, parse.php).
