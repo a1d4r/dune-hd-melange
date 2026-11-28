@@ -394,8 +394,9 @@ function mel_tsf_note($c, $lang)
     return array_merge($i['defs'], $t['defs']);
 }
 
-// The side of screen $s, of no line: the poster (none http(s): the plate, mel_tsf_plate), beside it the size of the
-// torrent (none: of its files), its video files, the day it was added (UTC, as the section), under it its name. Of the
+// The side of screen $s, of no line: the poster (none http(s): the plate, mel_tsf_plate, of the pack of a card with its
+// title alone, as the caption), beside it the size of the torrent (none: of its files), its video files, the day it was
+// added (UTC, as the section), under it its name. Of the
 // pack of a card: no day (added a second ago, if saved at all), under the poster the name of the release of its list.
 /**
  * @param MelTsfScreen $s
@@ -407,7 +408,7 @@ function mel_tsf_side($s, $lang)
     $e = $s['e'];
     $poster = mel_img($e['poster']);
     $d = $poster !== '' ? array(mel_gc_image(mel_gc_at(MEL_GC_PW, MEL_GC_PH, MEL_GC_CX, MEL_GC_CY), $poster, true)) :
-        mel_tsf_plate($e['title']);
+        mel_tsf_plate($s['card'] !== null ? $s['card']['head'] : $e['title']);
     $size = $e['size'];
     if ($size <= 0)
     {

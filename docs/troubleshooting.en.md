@@ -113,7 +113,7 @@ Messages on the Dune when starting playback:
 | "TorrServer is not responding", and below it "Start the TorrServe app on the Dune or check the address in the Melange settings: …" | start TorrServe |
 | "TorrServer asks for a login and password…", "TorrServer did not accept the login or password…" | set or check them in the Melange settings → TorrServer |
 | "No file list within a minute: the release has few seeders", "No file list, TorrServer closed the release: few seeders" | choose a release with more seeders |
-| "The release has no file for this episode", "The release has no video" | choose another release |
+| "The release has no video" | choose another release |
 | "TorrServer did not accept the release", "The reply is not from TorrServer MatriX" | check TorrServer with the "Check" button |
 | "TorrServe Silo is not supported: install TorrServe MatriX" (the "On TorrServer" section says the same) | install TorrServe MatriX ([Quick start](start.en.md#manually)) |
 | "Torrents are disabled in the settings" | the "No torrents" setting is on ([Advanced](advanced-options.en.md)) |

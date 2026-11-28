@@ -1466,8 +1466,8 @@ function mel_ts_file($st, $i, $files)
 
 // The file of the row among $files (mel_ts_file) -> vod_play (the files of its map as ready
 // URLs, mel_ts_map_start), or the dialog "no video" ($lazy: "not in this release"
-// of a lazy episode; $miss_list: the list, as mel_ts_open); no file of an episode in a pack of two video files and
-// more: the screen of its files (view_ts_files.php), of a lazy episode a button of the dialog to it. A state of
+// of a lazy episode; $miss_list: the list, as mel_ts_open); no file of an episode in a release with a video file:
+// the screen of its files (view_ts_files.php), of a lazy episode a button of the dialog to it. A state of
 // mel_ts_pack_state: the file and the playlist of its map, the map stays; else
 // a new map.
 /**
@@ -1487,16 +1487,16 @@ function mel_ts_play($st, $i, $files, $pos, $from, $lazy = false, $miss_list = f
     if ($k < 0)
     {
         mel_log("ts: {$by}, " . count($files) . ' files');
-        // An episode, two video files and more: the screen of the files of the pack (mel_tsf_card_open) in place of
-        // the message, a button of it in the dialog of a lazy episode.
-        $pack = !$miss_list && $st['e'] > 0 && mel_tsl_kind(mel_tsl_videos_of($files)) === 'pack';
+        // An episode, a video file or more (one too: the user may know it is the episode): the screen of the files of
+        // the release (mel_tsf_card_open) in place of the message, a button of it in the dialog of a lazy episode.
+        $pack = !$miss_list && $st['e'] > 0 && count(mel_tsl_videos_of($files)) > 0;
         if ($pack)
             mel_tsf_card_keep($st, $i, $files);
         if ($lazy)
             return mel_next_missing($st, $r['hash'], mel_no_errors(), $pack);
         if ($miss_list)
             return mel_open_list(mel_list_cursor($st, $r['hash']));
-        return $pack ? mel_tsf_card_open() : mel_ts_fail($st['lang'], $st['e'] > 0 ? 'ts_err_no_ep' : 'ts_err_no_video');
+        return $pack ? mel_tsf_card_open() : mel_ts_fail($st['lang'], 'ts_err_no_video');
     }
     if ($map === null)
         $map = mel_ts_map_start($st, $r, $files, $k);
