@@ -151,6 +151,9 @@ Answers of the **"Check"** button of a server on the settings page ([Your own to
 | "The server does not let the Dune in: add its address to the Transmission whitelist (rpc-whitelist)" | add the Dune's address to `rpc-whitelist` in the Transmission settings |
 | "Transmission does not accept the server name of the address: use an IP or add the name to rpc-host-whitelist" | use the IP address or add the name to `rpc-host-whitelist` |
 | "Labels are kept since Transmission 4.0: this server will skip them" | on Transmission older than 4.0 tags are not kept, everything else works |
+| "The server certificate is not accepted: turn on "Do not verify the certificate" in the server settings" | the address starts with `https://`, and the server has a self-signed or factory certificate, like a Synology. Turn on "Do not verify the certificate" under "Address" in the server block |
+| "This is the https port: put the http port in the address", on a Synology with "(5000 on Synology by default)" added | the address starts with `http://`, but its port is the https one. Enter the http port (`http://NAS:5000` on a Synology) or start the address with `https://` (`https://NAS:5001` on a Synology) |
+| "No connection: the server did not answer in time" | check that the server is on and the address is right. On a Synology you also get this with `https://NAS:5000`: with `https://` the port is 5001 |
 | "The reply does not look like qBittorrent", "The reply does not look like Transmission (HTTP …): check the address", "Login: HTTP …: not a qBittorrent?" | wrong address or the wrong client is selected |
 | "The reply does not look like Synology Download Station (…): check the address" | wrong address, the wrong client is selected, or Download Station is not installed on the NAS |
 | "The user has no access to Download Station: allow it in DSM (Control Panel → Application Privileges)" | in DSM open Control Panel → Application Privileges and allow Download Station for this user |
@@ -165,7 +168,7 @@ Messages on the Dune after POP UP → "Download to server":
 - "The server did not answer in time — check the client": the release may have been added, look in the client.
 - "No download folder set: set it in the server settings or in Download Station": enter a folder in the server block on the settings page or set the default folder in Download Station.
 - "No such folder on the Synology: enter "shared folder/subfolder"": the folder must already exist on the NAS. Enter it as "shared folder/subfolder", for example `video/Torrents`.
-- The messages about access to Download Station, 2-step verification and the blocked address are the same as for "Check", see the table above.
+- The messages about the certificate, the https port, access to Download Station, 2-step verification and the blocked address are the same as for "Check", see the table above.
 
 ## Sources
 
