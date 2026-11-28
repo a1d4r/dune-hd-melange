@@ -2141,8 +2141,8 @@ class MelKit
     // The screen of an error, of «no releases» or of a wait (r6 E1-E3, N1-N3, W1; owner 19.11: the whole screen, a
     // column on the left as the settings and the card), two components:
     //   {id}_bg   the background: of a title (bg, its card/v1 with the logo baked in; nl while it loads and when it
-    //             fails) under the mask k_mask_page; none (bg '') the picture MEL_K_PIC_PAGE_BG under the shade
-    //             MEL_K_C_SCRIM. With no logo (bg '' or logo false) the head of Melange: its logo MEL_K_PAGE_LOGO
+    //             fails) under the mask k_mask_page; none (bg '') the background of the screens with no
+    //             title (page_back). With no logo (bg '' or logo false) the head of Melange: its logo MEL_K_PAGE_LOGO
     //             at (MEL_K_PAGE_X, MEL_K_PAGE_LOGO_Y) -m- «Melange» (MEL_K_PX_PAGE_TITLE, text 1, the top of its
     //             capitals at MEL_K_PAGE_NAME_Y) -s- sub (MEL_K_PX_CAPTION, text 3: «Каталог», the name of the title;
     //             '' none);
@@ -2435,17 +2435,36 @@ class MelKit
         return self::stack($blocks, $gaps, MEL_K_PAGE_TOP, 'setup phone');
     }
 
+    // The background of a screen with no title, of the whole screen: the picture $pic of mel_k_pic() (its role:
+    // [pic.role] page_bg of the tokens) and over it the shade $shade (#AARRGGBB), its own token, not the one under the
+    // windows; with the alpha 00 there is no shade, the picture is dark as it is.
+    /**
+     * @param string $pic
+     * @param string $shade
+     * @return list<MelGcComp>
+     */
+    public static function page_back($pic = MEL_K_PIC_PAGE_BG, $shade = MEL_K_C_PAGE_SHADE)
+    {
+        $full = mel_gc_at(1920, 1080, 0, 0);
+        $c = self::pic($pic);
+        $d = array(mel_gc_image($full, $c['url']));
+        if (substr($shade, 1, 2) !== '00')
+            $d[] = mel_gc_rect($full, $shade);
+        return $d;
+    }
+
     // The components of the background of error_screen (see there) and of setup_screen: of a title $bg ($nl while it
     // loads and when it fails) under the mask, with $logo baked into it or the head of Melange with $sub; none ($bg '')
-    // the picture MEL_K_PIC_PAGE_BG under the shade and the head.
+    // the picture $pic (page_back) and the head.
     /**
      * @param string $bg
      * @param string|null $nl
      * @param bool $logo
      * @param string $sub
+     * @param string $pic
      * @return list<MelGcComp>
      */
-    private static function page_bg($bg, $nl, $logo, $sub)
+    private static function page_bg($bg, $nl, $logo, $sub, $pic = MEL_K_PIC_PAGE_BG)
     {
         $full = mel_gc_at(1920, 1080, 0, 0);
         if ($bg !== '')
@@ -2459,11 +2478,7 @@ class MelKit
                 $d[] = mel_gc_image(mel_gc_at($m['w'], $m['h'], MEL_K_PAGE_MASK_X, MEL_K_PAGE_MASK_Y), $m['url']);
         }
         else
-        {
-            // The background of the screens with no title: one token, [pic.role] page_bg of the tokens.
-            $c = self::pic(MEL_K_PIC_PAGE_BG);
-            $d = array(mel_gc_image($full, $c['url']), mel_gc_rect($full, MEL_K_C_SCRIM));
-        }
+            $d = self::page_back($pic);
         $back = self::box($d, 0, 0, 1920, 1080);
         if ($logo)
             return $back['defs'];

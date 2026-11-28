@@ -17,6 +17,7 @@ define('MEL_K_C_PANEL', '#FF1C1C1E');
 define('MEL_K_C_LINE', '#24FFFFFF');
 define('MEL_K_C_KEY', '#34FFFFFF');
 define('MEL_K_C_SCRIM', '#C8000000');
+define('MEL_K_C_PAGE_SHADE', '#00000000');
 define('MEL_K_C_DIM', '#80000000');
 define('MEL_K_C_DIM_STRONG', '#99000000');
 define('MEL_K_C_BASE', '#FF000000');
@@ -208,7 +209,7 @@ define('MEL_K_ICON_GAP_DIALOG', 18);
 define('MEL_K_ICON_GAP_PAGE', 18);
 
 // Pictures by role: a name of mel_k_pic().
-define('MEL_K_PIC_PAGE_BG', 'cat_card0');
+define('MEL_K_PIC_PAGE_BG', 'k_page_bg');
 
 /**
  * The height of the capitals by font size, the same for regular, light and condensed
@@ -461,7 +462,8 @@ function mel_k_pic()
         'k_lang_dub' => array('url' => 'plugin_file://img/k_lang_dub.c60b1d43.png', 'w' => 56, 'h' => 36, 'mid' => null, 'ink' => null),
         'k_lang_orig' => array('url' => 'plugin_file://img/k_lang_orig.21a500cb.png', 'w' => 63, 'h' => 36, 'mid' => null, 'ink' => null),
         'k_key_info' => array('url' => 'plugin_file://img/k_key_info.4abf6008.png', 'w' => 96, 'h' => 96, 'mid' => array(48.0, 48.0), 'ink' => array(43, 16, 53, 80)),
-        'k_mask_page' => array('url' => 'plugin_file://img/k_mask_page.bc9369ac.png', 'w' => 900, 'h' => 880, 'mid' => null, 'ink' => null)
+        'k_mask_page' => array('url' => 'plugin_file://img/k_mask_page.bc9369ac.png', 'w' => 900, 'h' => 880, 'mid' => null, 'ink' => null),
+        'k_page_bg' => array('url' => 'plugin_file://img/k_page_bg.b36956f6.jpg', 'w' => 1920, 'h' => 1080, 'mid' => null, 'ink' => null)
     );
     return $t;
 }
