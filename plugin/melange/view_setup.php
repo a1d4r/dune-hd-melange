@@ -887,7 +887,8 @@ function mel_setup_fail($url, $kept, $r)
         ($r['log'] !== '' ? mel_mask_reply($r['log']) : '(no reason)'));
     $lang = mel_catv_lang();
     $title = mel_tr($lang, 'err_setup_no_conf');
-    $tip = $r['tip'] === '' ? '' : mel_tr($lang, $r['tip'] === 'later' ? 'err_setup_silent_tip' : 'err_setup_refused_tip');
+    // The tip is one of mel_setup_fail_read (template, later): its key.
+    $tip = $r['tip'] === '' ? '' : mel_tr($lang, 'err_setup_tip_' . $r['tip']);
     list($lines) = mel_msg_parts(array($r['msg'], $tip));
     $after = mel_input('setup_refresh', array('u' => $url));
     // The dialog of ours: the reason and its tip, two paragraphs (MelKit::dialog).
