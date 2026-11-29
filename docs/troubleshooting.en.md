@@ -29,6 +29,7 @@ On the Dune:
 | "The Melange server does not answer: check the Dune's internet" | check the internet and try again |
 | "The Melange server is busy: try again in a minute" | try again in a minute |
 | "The Melange server did not create the config" | try again in a minute; if that fails, set up from a phone ([Settings page on a phone](phone-page.en.md)) |
+| The "The server did not create the config" window after you save from a phone | the reason is in the window. Try again later; if the window has the server's reply, you can choose another template on the settings page |
 | "The config was created but not saved on the Dune", "The Melange settings file cannot be read: set up from a phone" | set up from a phone; if it happens again, send the [log](#log) |
 | "TorrServer does not answer. The catalog and search work; to watch, install and start the TorrServe app on the Dune" | Melange is set up, but torrents will not play until TorrServe is running ([Torrents and TorrServer](torrserver.en.md)) |
 | "TorrServe Silo is not supported: install TorrServe MatriX" | Melange is set up, but torrents will not play with TorrServe Silo: install TorrServe MatriX ([Quick start](start.en.md#manually)) |
@@ -54,6 +55,7 @@ The error shows above the save button and next to the field.
 | "Real-Debrid: the key is not accepted (HTTP …)", "TorBox: the key is not accepted …" | the key was not copied in full or is out of date. Get it again on the service's site |
 | "… the key is valid, but no premium" | without a subscription Debrid gives no releases: renew it |
 | "server … request limit reached, try again in a minute" | the settings are saved, but the config on the AIOStreams server was not updated. Save again in a minute |
+| "…, the key stays as it was" | the AIOStreams server did not update the config, and the new Debrid key is not saved: the Dune uses the old one. The reason is at the start of the message. Press "Save" again later |
 | "… answered: …" with text about a password, with your own AIOStreams server | your server asks for a password to create configs, and Melange does not send it. Allow creating configs without a password on the server, or create the config yourself and choose "Own config" ([AIOStreams and your own config](aiostreams.en.md)) |
 | "… the server certificate is not accepted (self-signed?): try http://" | your own AIOStreams server has a self-signed certificate: use an address with `http://` |
 | "Server … does not recognize the config (deleted there or password changed?): Melange has forgotten it; …" | press the button named in the message, and Melange creates a new config |
