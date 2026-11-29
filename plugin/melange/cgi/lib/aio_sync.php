@@ -417,9 +417,11 @@ function mel_cgi_aio_sync($dir, $reset = false, $prof = '', $over = array())
             list($why, $ec, $win, $tip) = mel_cgi_aio_why($r, $host, $choice === 'own');
             if ($ec !== '')
                 mel_cgi_log("aio sync: $ec");
+            // The reply goes to the log of the page whichever source this is.
+            $log = mel_cgi_aio_reply_log('aio sync', $r, $all, array_values($keys));
             // For the settings screen of the Dune.
             if (mel_cgi_aio_main_now($dir, $prof))
-                mel_cgi_aio_fail($dir, $win, $tip, $ec, mel_cgi_aio_reply_log('aio sync', $r, $all, array_values($keys)));
+                mel_cgi_aio_fail($dir, $win, $tip, $ec, $log);
             return array_merge($res, array('msg' => $fail . $why));
         }
         if (mel_cgi_aio_main_now($dir, $prof))
