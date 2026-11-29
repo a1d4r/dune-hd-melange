@@ -515,6 +515,42 @@ describe("a Debrid key held until the server took the config (hold=1, held)", ()
     expect([dirty(page), value(page, "tb_key"), noKeyInUrl(page)]).toEqual(["", TB2, true]);
   });
 
+  // The value of the page is not always the one stored (a new source by a copy, the key changed in another tab).
+  test("held a key not typed, refused: a change, Save there after Hide; taken by the next save: none", async () => {
+    const page = open("filled");
+    page.replies.push(saved(page, ["tb_key"]), synced(page, false, REFUSED, ["tb_key"]));
+    await save(page);
+    await page.click(ID.hideResult);
+    expect([dirty(page), button(page).disabled, page.calls[1]!.body]).toEqual(["1 изменение", false, "prof=4a65481c&tb_key=tbtest-0000000000000000001"]);
+    page.replies.push(saved(page, ["tb_key"]), synced(page, true, "Updated", null));
+    await save(page);
+    await page.click(ID.hideResult);
+    expect([dirty(page), noKeyInUrl(page)]).toEqual([null, true]);
+  });
+
+  test("held a key not typed, the next save holds none: no change", async () => {
+    const page = open("filled");
+    page.replies.push(saved(page, ["tb_key"]), synced(page, false, REFUSED, ["tb_key"]));
+    await save(page);
+    page.replies.push(saved(page, null), synced(page, true, "Updated", null));
+    await save(page);
+    expect(dirty(page)).toBe("");
+  });
+
+  test.each([["the source of the editor", PROF, "prof=4a65481c&"], ["no source", null, ""]] as const)(
+    "held with aio \"\" (none PHP sends), %s: aio_sync goes with the key, no leaving before its answer", async (_case, prof, head) => {
+      const page = open("filled");
+      page.type("tb_key", TB2);
+      const sync = later();
+      page.replies.push(json({ ok: true, next: NEXT, aio: "", notes: [], held: ["tb_key"], prof: prof, profiles: page.init.profiles }), sync.reply);
+      await save(page);
+      expect([page.calls[1], page.replaced, dirty(page)]).toEqual([{ ...SYNC, body: head + "tb_key=" + TB2 }, [], "1 изменение"]);
+      sync.resolve(synced(page, true, "Updated", null));
+      await flush();
+      expect([dirty(page), page.replaced]).toEqual(["", []]);
+    },
+  );
+
   test("ok with held (the server took it, not written on the Dune): a change still, no line of the script's own", async () => {
     const page = open("filled");
     page.type("tb_key", TB2);

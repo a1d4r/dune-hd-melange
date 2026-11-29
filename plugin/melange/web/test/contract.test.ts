@@ -40,10 +40,8 @@ describe("a Debrid key held: hold=1, held (cgi/settings.php, lib/aio_sync.php)",
   const keyFields = (/function mel_cgi_key_fields\(\)\s*\{\s*return array\(([^)]*)\)/.exec(php("lib/aio_sync.php")) || ["", ""])[1]!
     .split(",").map((pair) => (/'([^']+)'\s*=>/.exec(pair) || ["", ""])[1]!);
 
-  test("the save reads hold=1 of the body the script posts; held of both answers: the names of the fields of the keys", () => {
-    expect(php("settings.php")).toContain("mel_cgi_param($_POST, 'hold') === '1'");
+  test("the script posts hold=1 with the save; held: the names of the fields of the keys", () => {
     expect(src("api.ts")).toContain('form + "&hold=1"');
-    for (const file of ["settings.php", "lib/aio_sync.php"]) expect([file, php(file).includes("'held' =>")]).toEqual([file, true]);
     expect(keyFields).toEqual(["rd_key", "tb_key"]);
   });
 

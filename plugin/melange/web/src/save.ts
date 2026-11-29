@@ -98,17 +98,18 @@ export function setupSave(page: Page, api: Api, lock: Lock, aio: Aio, marks: Mar
   // posted: the values of the form as the save posted them.
   function saved(answer: Extract<Save, { ok: true }>, posted: Values): void {
     aio.rememberTemplate();
-    if (!answer.notes.length && !answer.aio && !answer.prof) {
+    // The keys of Debrid held (not written until the server takes the config), as posted.
+    const heldKeys: Values = {};
+    for (const name of answer.held) if (typeof posted[name] === "string") heldKeys[name] = posted[name];
+    const held = Object.keys(heldKeys);
+    if (!answer.notes.length && !answer.aio && !answer.prof && !held.length) {
       location.replace(answer.next);
       return;
     }
     results().textContent = "";
     home.saved();
-    // The keys of Debrid held (not written until the server takes the config), as posted.
-    const heldKeys: Values = {};
-    for (const name of answer.held) if (typeof posted[name] === "string") heldKeys[name] = posted[name];
     // Staying on the page: what is saved is not a change any more; typed while it went still is, the keys held too.
-    bar.rebase(moveTsUserinfo(posted), answer.held);
+    bar.rebase(moveTsUserinfo(posted), held);
     // The rows posted are now those the page came with: posted back unchanged, the next save keeps the stored ones.
     byId<HTMLInputElement>(doc, ID.rowsWas).value = posted.cat_rows ?? "";
     const savedLine = addLine(results(), "ok", texts.saved);
@@ -116,7 +117,8 @@ export function setupSave(page: Page, api: Api, lock: Lock, aio: Aio, marks: Mar
     for (const note of answer.notes) addLine(results(), note.level === "ok" ? "ok" : "warn", note.msg);
     // The source of the editor saved: the page stays of it (a new one has its id now).
     if (answer.prof && profiles) profiles.saved(answer.prof, answer.profiles);
-    if (answer.aio) syncConf(answer.aio, savedLine, answer.prof ? answer.prof.id : null, heldKeys);
+    // A key held with no aio (none PHP sends): aio_sync goes all the same, or the key is never written.
+    if (answer.aio || held.length) syncConf(answer.aio || "update", savedLine, answer.prof ? answer.prof.id : null, heldKeys);
   }
   function save(reset: boolean): void {
     const pairs = encodedOr(results(), texts.badChars, () => serialize(form));
