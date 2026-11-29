@@ -10,7 +10,9 @@
 //                      write settings.json v 2 (aio_confs and the other sources kept;
 //                      the source of the page - prof, lib/profiles.php - and the shared fields) -> the
 //                      config of AIOStreams as a=aio_sync -> 303 to GET
-//                      ?t=<token>&p=<id>&saved=1 (a reload does not post again);
+//                      ?t=<token>&p=<id>&saved=1 (a reload does not post again); the config
+//                      not made or changed there -> the page of that source by the file,
+//                      the reason in #msg (only without JS);
 //                      errors -> the form back (only without JS);
 //   POST ?t=<token>&ajax=1 -> the same save without the config, JSON {ok,
 //                      next, aio[, rows][, notes], prof, profiles | errors: [{msg, field}]}
@@ -112,6 +114,25 @@ function mel_cgi_failed($ajax, $code, $errors, $form)
     if ($ajax)
         mel_cgi_json($code, array('ok' => false, 'errors' => $errors));
     mel_cgi_send($code, $code === 200 ? 'text/html' : 'text/plain', $form);
+}
+
+// The page of the source $p (lib/profiles.php; new: a new one, the copy of $from) by the file: the answer to a
+// GET, or to a save without the script whose config was not made or changed ($errors: its line, $saved 2).
+function mel_cgi_page($dir, $t, $p, $from, $errors, $saved, $imported, $rows)
+{
+    $s = mel_settings_read($dir, $why);
+    if ($why !== '')
+        mel_cgi_log("form: settings.json $why");
+    if ($s['mig_lost'])
+        mel_cgi_log('form: settings.json of before v2, ' . MEL_PROFILES_MAX . ' profiles already: no profile of ' .
+            implode(', ', $s['mig_lost']));
+    $ed = mel_cgi_editor($s, $p, $from);
+    $v = mel_cgi_editor_values(mel_cgi_values($ed['view']), $ed, $s);
+    $v['debrid_main'] = mel_debrid_main_read($dir);
+    $v['debrid_main_was'] = $v['debrid_main'];
+    $v['first'] = !$s['saved_once'];
+    $v['hidden'] = mel_cgi_ht_data($dir);
+    mel_cgi_send(200, 'text/html', mel_cgi_form($t, $v, $errors, $saved, $imported, $rows));
 }
 
 // Format first (no request out); then each key given is checked with its
@@ -270,9 +291,15 @@ function mel_cgi_save($dir, $t)
             $rows ? array('rows' => true) : array(), $notes ? array('notes' => $notes) : array(),
             array('prof' => array('id' => $prof['id'], 'name' => $prof['name'], 'main' => $prof['id'] === $data['src_main']),
             'profiles' => mel_cgi_profiles_data($data))));
-    // Without the script: the config right here; its result is seen on the page (made or not).
+    // Without the script: the config right here. Not made or changed: the page of the source saved, as the file has
+    // it now (a new one is not posted again), with the line the script would show; no redirect.
     if (!$lp)
-        mel_cgi_aio_sync($dir, $reset, $prof['id']);
+    {
+        $r = mel_cgi_aio_sync($dir, $reset, $prof['id']);
+        if (!$r['ok'])
+            mel_cgi_page($dir, $t, $prof['id'], '', array(mel_cgi_err($r['msg'], isset($r['field']) ? $r['field'] : null)),
+                2, 0, $rows);
+    }
     // Post/Redirect/Get. Relative to this page; only the checked token, no
     // value of the request (and not the Host header).
     header('HTTP/1.0 303 See Other');
@@ -335,21 +362,9 @@ if ($method === 'GET' && mel_cgi_param($_GET, 'a') === 'export')
     mel_cgi_export($dir, $t);
 if ($method === 'GET')
 {
-    $s = mel_settings_read($dir, $why);
-    if ($why !== '')
-        mel_cgi_log("form: settings.json $why");
-    if ($s['mig_lost'])
-        mel_cgi_log('form: settings.json of before v2, ' . MEL_PROFILES_MAX . ' profiles already: no profile of ' .
-            implode(', ', $s['mig_lost']));
-    // The page of the source p (lib/profiles.php; p=new: a new one, the copy of from).
-    $ed = mel_cgi_editor($s, mel_cgi_param($_GET, 'p'), mel_cgi_param($_GET, 'from'));
-    $v = mel_cgi_editor_values(mel_cgi_values($ed['view']), $ed, $s);
-    $v['debrid_main'] = mel_debrid_main_read($dir);
-    $v['debrid_main_was'] = $v['debrid_main'];
-    $v['first'] = !$s['saved_once'];
-    $v['hidden'] = mel_cgi_ht_data($dir);
     $imp = mel_cgi_param($_GET, 'imported');
-    mel_cgi_send(200, 'text/html', mel_cgi_form($t, $v, array(), mel_cgi_param($_GET, 'saved') === '1',
-        in_array($imp, array('1', '2'), true) ? intval($imp) : 0, mel_cgi_param($_GET, 'rows') === '1'));
+    mel_cgi_page($dir, $t, mel_cgi_param($_GET, 'p'), mel_cgi_param($_GET, 'from'), array(),
+        mel_cgi_param($_GET, 'saved') === '1', in_array($imp, array('1', '2'), true) ? intval($imp) : 0,
+        mel_cgi_param($_GET, 'rows') === '1');
 }
 mel_cgi_send(405, 'text/plain', "405 Method Not Allowed\n");
