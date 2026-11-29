@@ -28,9 +28,9 @@ Series rows are set up the same way, on the "Series" tab.
 
 ## From a phone
 
-1. In the catalog, open the plugin settings (the gear on the bar at the top) and choose "Set up from a phone". Scan the QR code with your phone.
+1. In the catalog, open the plugin settings (the gear on the bar at the top) and point your phone's camera at the code on the settings screen.
 
-   <img src="../screenshots/setup-qr.jpg" alt="Set up from a phone window with a QR code" width="100%">
+   <img src="../screenshots/setup-qr.jpg" alt="Melange settings screen on the Dune, the QR code on the right" width="100%">
 
 2. On the page, open "Catalog rows". Continue Watching, Favorites and On TorrServer are in the "Melange rows" group, the first one in "All rows".
 

@@ -332,6 +332,62 @@ function mel_profile_ready($p)
     return isset($p['base']) ? !empty($p['conf']) : true;
 }
 
+// The code of what a source of kind $kind (mel_profile_kind) lacks: 'key' - one of Debrid with no key of Debrid ($has_key
+// false), 'conf' - one of Debrid or Торренты with its key and no config made ($has_conf false), 'ok' - nothing. The one
+// rule of the settings screen (mel_sources_state) and of the page (mel_cgi_state, of the fields of its form). A code:
+// the words, icons and marks are of the screen and of the page.
+/**
+ * @param string $kind
+ * @param bool $has_key
+ * @param bool $has_conf
+ * @return 'ok'|'key'|'conf'
+ */
+function mel_source_code($kind, $has_key, $has_conf)
+{
+    if ($kind === 'debrid' && !$has_key)
+        return 'key';
+    return ($kind === 'debrid' || $kind === 'p2p') && !$has_conf ? 'conf' : 'ok';
+}
+
+// The sources of the settings $s with the state of each, for the settings screen of the Dune and the list of the
+// page (mel_cgi_profiles_data): codes only, no words. list - the profiles in the order of the page, each array(id,
+// name, kind (mel_profile_kind), main (mel_profile_main), ready (can be watched by: mel_profile_ready), st (what keeps
+// it from that: 'ok' - nothing, a ready one always, one of Debrid with its config and its key erased since too; else
+// 'key' or 'conf' of mel_source_code; ready only with 'ok')); order - the indices of
+// list as the screen shows them: the main one first, then the others in the order of the page (none: no sources);
+// ready - one of them is ready; now - the index of the one titles are watched by: the
+// main one when it is ready, else the one that stands in for it (of mel_profile_pair: the first ready one of
+// releases, none - the first Lampac), -1 - none is ready.
+/**
+ * @param MelSettings $s
+ * @return MelSourcesState
+ */
+function mel_sources_state($s)
+{
+    $m = mel_profile_main($s);
+    $list = array();
+    $order = $m >= 0 ? array($m) : array();
+    $ready = false;
+    foreach ($s['profiles'] as $i => $p)
+    {
+        $kind = mel_profile_kind($p);
+        $r = (bool) mel_profile_ready($p);
+        $list[] = array('id' => $p['id'], 'name' => $p['name'], 'kind' => $kind, 'main' => $i === $m,
+            'st' => $r ? 'ok' : mel_source_code($kind, isset($p['base']) && $p['rd_key'] . $p['tb_key'] !== '', false),
+            'ready' => $r);
+        $ready = $ready || $r;
+        if ($i !== $m)
+            $order[] = $i;
+    }
+    $now = -1;
+    if ($ready)
+    {
+        list($rel, $lp) = mel_profile_pair($s);
+        $now = $list[$m]['ready'] ? $m : ($rel >= 0 ? $rel : $lp);
+    }
+    return array('list' => $list, 'order' => $order, 'ready' => $ready, 'now' => $now);
+}
+
 // The index of the profile named $name in the settings $s, -1 for none.
 /**
  * @param MelSettings $s

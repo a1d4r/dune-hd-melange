@@ -6,9 +6,9 @@ You need: a Real-Debrid or TorBox subscription and a phone on the same network a
 
 No subscription yet? Get one through the author's link to support Melange: [Real-Debrid](https://real-debrid.com/?id=20188550), [TorBox](https://torbox.app/subscription?referral=2339fa70-a03e-41f0-a414-9c96f0791bb1).
 
-1. In the Melange catalog, open the plugin settings (the gear on the bar at the top) and choose "Set up from a phone". Scan the QR code with your phone. On the first Melange launch, press "Set up from a phone" on the settings screen (not "Quick setup: torrents").
+1. In the Melange catalog, open the plugin settings (the gear on the bar at the top) and point your phone's camera at the code on the settings screen. On the first Melange launch this screen opens by itself: do not press "Quick setup: torrents".
 
-   <img src="../screenshots/setup-qr.jpg" alt="Set up from a phone window with a QR code" width="100%">
+   <img src="../screenshots/setup-qr.jpg" alt="Melange settings screen on the Dune, the QR code on the right" width="100%">
 
 2. On the page, choose "Debrid" and press "Start".
 
@@ -32,7 +32,7 @@ No subscription yet? Get one through the author's link to support Melange: [Real
 
    <img src="../screenshots/debrid-where.jpg" alt="Where to look for releases: Everywhere is selected, a Save and create the config button at the bottom" width="300">
 
-   "All set to watch" appears, the QR code window on the Dune closes by itself, and the Melange catalog opens.
+   "All set to watch" appears, the settings screen on the Dune updates by itself, and on the first setup the Melange catalog opens.
 
    <img src="../screenshots/debrid-ready.jpg" alt="Home screen of the page: green line All set to watch" width="300">
 

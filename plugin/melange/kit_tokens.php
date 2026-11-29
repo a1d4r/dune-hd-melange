@@ -17,6 +17,7 @@ define('MEL_K_C_PANEL', '#FF1C1C1E');
 define('MEL_K_C_LINE', '#24FFFFFF');
 define('MEL_K_C_KEY', '#34FFFFFF');
 define('MEL_K_C_SCRIM', '#C8000000');
+define('MEL_K_C_PAGE_SHADE', '#00000000');
 define('MEL_K_C_DIM', '#80000000');
 define('MEL_K_C_DIM_STRONG', '#99000000');
 define('MEL_K_C_BASE', '#FF000000');
@@ -42,6 +43,7 @@ define('MEL_K_C_BAR_INFO', '#FFE0E0FF');
 define('MEL_K_C_BAR_WAIT', '#38FFFFFF');
 define('MEL_K_C_SCROLL_TRACK', '#30FFFFFF');
 define('MEL_K_C_SCROLL_THUMB', '#C0FFFFFF');
+define('MEL_K_C_QR', '#FFFFFFFF');
 define('MEL_K_C_NO_PHOTO', '#FF262626');
 define('MEL_K_C_NONE', '#00000000');
 
@@ -65,21 +67,30 @@ define('MEL_K_PX_BADGE', 18);
 define('MEL_K_PX_RATING', 30);
 define('MEL_K_PX_PAGE_TITLE', 48);
 
-// Rhythm: the gap between visible edges (cap top, baseline, plate edge, icon stroke).
+// Lines of a text in shares of its font size, one number each for the kit: desc, the descender - the bottom
+// of a text is its baseline + round(desc * size); mid, the line of a text - mid * size above its baseline,
+// between the centre of its capitals and that of its small letters: an icon beside a text and the plate round
+// a text are centred on it.
+define('MEL_K_LINE_DESC', 0.24);
+define('MEL_K_LINE_MID', 0.312);
+
+// Rhythm: the gap between visible edges (cap top, the descenders of a text, plate edge, icon stroke).
 define('MEL_K_GAP_XS', 8);
-define('MEL_K_GAP_S', 14);
+define('MEL_K_GAP_S', 16);
 define('MEL_K_GAP_M', 24);
 define('MEL_K_GAP_L', 32);
 
 // Line steps: cap centre to cap centre.
 define('MEL_K_STEP_PANEL', 64);
-define('MEL_K_STEP_SETUP', 48);
+define('MEL_K_STEP_SETUP', 50);
 define('MEL_K_STEP_CARD_DESC', 42);
 define('MEL_K_STEP_INFO_DESC', 35);
 define('MEL_K_STEP_PANEL_NOTE', 31);
 define('MEL_K_STEP_PANEL_TEXT', 32);
 define('MEL_K_STEP_DIALOG_TITLE', 48);
 define('MEL_K_STEP_DIALOG_TEXT', 42);
+define('MEL_K_STEP_SETUP_URL', 32);
+define('MEL_K_STEP_SETUP_REASON', 31);
 
 // line_spacing of the multiline labels of the shell (step = size + line_spacing).
 define('MEL_K_LS_INFO_DESC', 5);
@@ -120,9 +131,9 @@ define('MEL_K_RATING_AGE_GAP', 16);
 define('MEL_K_CAST_GAP', 10);
 define('MEL_K_KEY_H', 40);
 define('MEL_K_KEY_W', 44);
-define('MEL_K_KEY_PAD', 14);
+define('MEL_K_KEY_PAD', 16);
 define('MEL_K_KEY_GAP', 10);
-define('MEL_K_KEY_LABEL', 14);
+define('MEL_K_KEY_LABEL', 16);
 define('MEL_K_HINT_GAP', 48);
 define('MEL_K_TAB_H', 52);
 define('MEL_K_TAB_PAD', 14);
@@ -140,17 +151,24 @@ define('MEL_K_PANEL_VIS', 10);
 define('MEL_K_PANEL_SCROLL_W', 4);
 define('MEL_K_PANEL_TEXT_H', 900);
 
-// The screen of an error or a wait of the whole screen (MelKit::error_screen).
-define('MEL_K_PAGE_X', 130);
-define('MEL_K_PAGE_TEXT_W', 760);
-define('MEL_K_PAGE_LOGO_BOTTOM', 256);
-define('MEL_K_PAGE_TOP', 336);
+// The grid of a page, the only positions of the screen (MelKit::grid, span, page): the margin, left and right, and
+// the gutter of its columns by the kind of the page - wide (the settings, an error, a wait, the card) and dense (the
+// lists); the lines top, content (only of a wide page, under its head) and bottom; cols columns col wide.
+define('MEL_K_GRID_MARGIN_WIDE', 130);
+define('MEL_K_GRID_MARGIN_DENSE', 75);
+define('MEL_K_GRID_TOP', 60);
+define('MEL_K_GRID_CONTENT', 288);
+define('MEL_K_GRID_BOTTOM', 1020);
+define('MEL_K_GRID_COLS', 12);
+define('MEL_K_GRID_COL', 120);
+define('MEL_K_GRID_GUTTER_WIDE', 20);
+define('MEL_K_GRID_GUTTER_DENSE', 30);
+
+// The head of a page (MelKit::page_bg).
 define('MEL_K_PAGE_LOGO', 96);
-define('MEL_K_PAGE_LOGO_Y', 86);
-define('MEL_K_PAGE_NAME_Y', 111);
-define('MEL_K_PAGE_BAR_W', 600);
-define('MEL_K_PAGE_MASK_X', 600);
-define('MEL_K_PAGE_MASK_Y', 200);
+
+// The settings screen on the TV (mel_setup_screen, view_setup.php).
+define('MEL_K_SETUP_QR', 441);
 
 // Radii.
 define('MEL_K_R_BTN', 12);
@@ -167,9 +185,10 @@ define('MEL_K_R_MARK', 21);
 define('MEL_K_R_KEY_DOT', 7);
 define('MEL_K_R_RING', 16);
 define('MEL_K_R_DIALOG', 20);
+define('MEL_K_R_QR', 16);
 define('MEL_K_R_BAR', 4);
 
-// Icon size by role: one PNG 96 per icon, the size is the image box.
+// Icon size by role: one PNG 96 per icon, the size is the image box and the place of the icon in a row.
 define('MEL_K_ICON_BUTTON', 30);
 define('MEL_K_ICON_PANEL', 32);
 define('MEL_K_ICON_PANEL_CHEVRON', 24);
@@ -189,13 +208,17 @@ define('MEL_K_ICON_INFO', 28);
 define('MEL_K_ICON_MORE_BELOW', 36);
 define('MEL_K_ICON_POPUP', 48);
 
-// Icon -> text: from the right end of the strokes to the text.
-define('MEL_K_ICON_GAP_BUTTON', 14);
+// Icon -> text: from the right of the place of the icon (its size) to the text.
+define('MEL_K_ICON_GAP_BUTTON', 16);
 define('MEL_K_ICON_GAP_PANEL', 24);
 define('MEL_K_ICON_GAP_SORT', 6);
 define('MEL_K_ICON_GAP_SETUP_SOURCE', 16);
-define('MEL_K_ICON_GAP_DIALOG', 18);
-define('MEL_K_ICON_GAP_PAGE', 18);
+define('MEL_K_ICON_GAP_DIALOG', 16);
+define('MEL_K_ICON_GAP_PAGE', 16);
+
+// Pictures by role: a name of mel_k_pic().
+define('MEL_K_PIC_LOGO', 'k_logo');
+define('MEL_K_PIC_PAGE_BG', 'k_page_bg');
 
 /**
  * The height of the capitals by font size, the same for regular, light and condensed
@@ -220,8 +243,8 @@ function mel_k_cap()
 /**
  * The pictures of the kit by name: url, w and h of the picture; mid, the centre of the
  * strokes of an icon (x, y in px of the picture), and ink, their box (x0, y0, x1, y1, x1 and y1 past it);
- * null for the rest.
- * @return array<string, array{url: string, w: int, h: int, mid: array{float, float}|null, ink: array{int, int, int, int}|null}>
+ * null for the rest; at, only of the box of a picture of the whole screen (a mask): its top left there.
+ * @return array<string, array{url: string, w: int, h: int, mid: array{float, float}|null, ink: array{int, int, int, int}|null, at?: array{int, int}}>
  */
 function mel_k_pic()
 {
@@ -309,6 +332,10 @@ function mel_k_pic()
         'k_corner_r12_surface_on_tr' => array('url' => 'plugin_file://img/k_corner_r12_surface_on_tr.90f30309.png', 'w' => 12, 'h' => 12, 'mid' => null, 'ink' => null),
         'k_corner_r12_surface_on_bl' => array('url' => 'plugin_file://img/k_corner_r12_surface_on_bl.996d95bd.png', 'w' => 12, 'h' => 12, 'mid' => null, 'ink' => null),
         'k_corner_r12_surface_on_br' => array('url' => 'plugin_file://img/k_corner_r12_surface_on_br.d9325307.png', 'w' => 12, 'h' => 12, 'mid' => null, 'ink' => null),
+        'k_corner_r16_qr_tl' => array('url' => 'plugin_file://img/k_corner_r16_qr_tl.e2255a7a.png', 'w' => 16, 'h' => 16, 'mid' => null, 'ink' => null),
+        'k_corner_r16_qr_tr' => array('url' => 'plugin_file://img/k_corner_r16_qr_tr.5bb52f30.png', 'w' => 16, 'h' => 16, 'mid' => null, 'ink' => null),
+        'k_corner_r16_qr_bl' => array('url' => 'plugin_file://img/k_corner_r16_qr_bl.688235b8.png', 'w' => 16, 'h' => 16, 'mid' => null, 'ink' => null),
+        'k_corner_r16_qr_br' => array('url' => 'plugin_file://img/k_corner_r16_qr_br.15eddce4.png', 'w' => 16, 'h' => 16, 'mid' => null, 'ink' => null),
         'k_corner_r16w6_accent_tl' => array('url' => 'plugin_file://img/k_corner_r16w6_accent_tl.24e820aa.png', 'w' => 16, 'h' => 16, 'mid' => null, 'ink' => null),
         'k_corner_r16w6_accent_tr' => array('url' => 'plugin_file://img/k_corner_r16w6_accent_tr.c9ebabf7.png', 'w' => 16, 'h' => 16, 'mid' => null, 'ink' => null),
         'k_corner_r16w6_accent_bl' => array('url' => 'plugin_file://img/k_corner_r16w6_accent_bl.f1a55008.png', 'w' => 16, 'h' => 16, 'mid' => null, 'ink' => null),
@@ -444,7 +471,9 @@ function mel_k_pic()
         'k_lang_dub' => array('url' => 'plugin_file://img/k_lang_dub.c60b1d43.png', 'w' => 56, 'h' => 36, 'mid' => null, 'ink' => null),
         'k_lang_orig' => array('url' => 'plugin_file://img/k_lang_orig.21a500cb.png', 'w' => 63, 'h' => 36, 'mid' => null, 'ink' => null),
         'k_key_info' => array('url' => 'plugin_file://img/k_key_info.4abf6008.png', 'w' => 96, 'h' => 96, 'mid' => array(48.0, 48.0), 'ink' => array(43, 16, 53, 80)),
-        'k_mask_page' => array('url' => 'plugin_file://img/k_mask_page.bc9369ac.png', 'w' => 900, 'h' => 880, 'mid' => null, 'ink' => null)
+        'k_mask_page' => array('url' => 'plugin_file://img/k_mask_page.bc9369ac.png', 'w' => 900, 'h' => 880, 'mid' => null, 'ink' => null, 'at' => array(600, 200)),
+        'k_page_bg' => array('url' => 'plugin_file://img/k_page_bg.b36956f6.jpg', 'w' => 1920, 'h' => 1080, 'mid' => null, 'ink' => null),
+        'k_logo' => array('url' => 'plugin_file://icons/logo.png', 'w' => 200, 'h' => 200, 'mid' => array(100.0, 100.0), 'ink' => array(10, 10, 190, 190))
     );
     return $t;
 }
@@ -481,7 +510,8 @@ function mel_k_corner()
         'dialog' => array('r' => 20, 'ring' => 0, 'color' => '#FF1C1C1E', 'tl' => 'k_corner_r20_panel_tl', 'tr' => 'k_corner_r20_panel_tr', 'bl' => 'k_corner_r20_panel_bl', 'br' => 'k_corner_r20_panel_br', 'o' => '', 'el' => '', 'er' => ''),
         'dialog_line' => array('r' => 20, 'ring' => 2, 'color' => '#24FFFFFF', 'tl' => 'k_corner_r20w2_line_tl', 'tr' => 'k_corner_r20w2_line_tr', 'bl' => 'k_corner_r20w2_line_bl', 'br' => 'k_corner_r20w2_line_br', 'o' => '', 'el' => '', 'er' => ''),
         'bar_wait' => array('r' => 4, 'ring' => 0, 'color' => '#38FFFFFF', 'tl' => 'k_corner_r4_bar_wait_tl', 'tr' => 'k_corner_r4_bar_wait_tr', 'bl' => 'k_corner_r4_bar_wait_bl', 'br' => 'k_corner_r4_bar_wait_br', 'o' => '', 'el' => '', 'er' => ''),
-        'bar_wait_on' => array('r' => 4, 'ring' => 0, 'color' => '#FFFFFFE0', 'tl' => 'k_corner_r4_text1_tl', 'tr' => 'k_corner_r4_text1_tr', 'bl' => 'k_corner_r4_text1_bl', 'br' => 'k_corner_r4_text1_br', 'o' => '', 'el' => '', 'er' => '')
+        'bar_wait_on' => array('r' => 4, 'ring' => 0, 'color' => '#FFFFFFE0', 'tl' => 'k_corner_r4_text1_tl', 'tr' => 'k_corner_r4_text1_tr', 'bl' => 'k_corner_r4_text1_bl', 'br' => 'k_corner_r4_text1_br', 'o' => '', 'el' => '', 'er' => ''),
+        'qr' => array('r' => 16, 'ring' => 0, 'color' => '#FFFFFFFF', 'tl' => 'k_corner_r16_qr_tl', 'tr' => 'k_corner_r16_qr_tr', 'bl' => 'k_corner_r16_qr_bl', 'br' => 'k_corner_r16_qr_br', 'o' => '', 'el' => '', 'er' => '')
     );
     return $t;
 }

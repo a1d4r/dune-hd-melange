@@ -97,6 +97,8 @@ parameters:
         MelJacred: 'array{base: string, host: string, key: string, key_url: string, builtin?: bool}'
         # A source profile (mel_profile_ok, source_profiles.php; v2): a config of Melange (Debrid, Торренты) with its keys, an own config, each with its JacRed, or Lampac.
         MelProfile: 'array{id: string, name: string, base: string, mode: string, tpl: string, jacred: string, jacred_own_url: string, jacred_own_key: string, conf: MelConf|null, rd_key: string, tb_key: string}|array{id: string, name: string, url: string, jacred: string, jacred_own_url: string, jacred_own_key: string}|array{id: string, name: string, lampac_url: string, lampac_token: string, lampac_as_lampa: bool, lampac_sources: list<MelLpChoice>}'
+        # The sources with their state (mel_sources_state, source_profiles.php).
+        MelSourcesState: "array{list: list<array{id: string, name: string, kind: string, main: bool, st: 'ok'|'key'|'conf', ready: bool}>, order: list<int>, ready: bool, now: int}"
         # settings.json as read (mel_settings_read, common.php).
         MelSettings: '''
             array{
@@ -351,6 +353,9 @@ parameters:
                 lp_prof: string
             }
         '''
+        # The settings screen as drawn last (MelSetup::$shown, view_setup.php): its media_url, description, the signature of
+        # settings.json, the wait for a config, the reason of no code, the token of the link of the code.
+        MelSetupShown: 'array{url: string, v: array<string, mixed>, sig: string, wait: int, why: string, tok: string, fail: string}'
         # The record of a GComps screen under an overlay (kit_ovl.php): its owner, action map, timer and sel_state.
         MelOvlScreen: 'array{owner: string, map: array<string, MelAction>, timer: array<string, int>|null, sel: string|null}'
         # The overlay of a screen, by owner (MelOvl::$st in hand, MelOvl::$rest, kit_ovl.php): the record of the screen, shown or
@@ -388,7 +393,7 @@ parameters:
         MelWait: 'array{icon: string, tone: string, title: string, facts: string, stage: string, count: string, share: float|null, foot: bool, foot_l: string, foot_r: string, foot_tone: string, elapsed: string, buttons: list<MelDlgButton>, cur: int, cancel: MelAction|null, tick: string, data: mixed, t0: int, sec: int, ms: int, late: array<string, mixed>|null, late_at: int, late_text: string|null}'
         # What a wait closed by a button left to its screen (mel_wt_done): the id of the button, the data of the wait.
         MelWaitDone: 'array{id: string, data: mixed}'
-        # The look of an error or a wait screen (kit_scr.php, MelKit::error_screen): the card background of the title or ''
+        # The look of an error or a wait screen (kit_scr.php, mel_ks_screen): the card background of the title or ''
         # (that of Melange), the one while it loads, the logo baked into it, the line under «Melange» of the head.
         MelKsLook: 'array{bg: string, nl: string|null, logo: bool, sub: string}'
         # An error or a wait screen kept (MelKs::$scr): its look, the detail line of an error, the error (as the own dialog)
@@ -530,8 +535,10 @@ parameters:
                 specific_def: array<string, mixed>
             }
         '''
-        # An item of the kit (kit.php): its components and its visible edges;
-        # a text also its width, size, face, lines, baseline and step.
+        # An item of the kit (kit_layout.php): its components and its visible edges;
+        # a text also its width, size, face, lines, baseline and step; last, the baseline of the last line of what
+        # ends with a text; block, set by MelKit::block(); ix0, ix1, what is seen of a picture inside its place; label_base, the
+        # baseline of the label of a button.
         MelKitItem: '''
             array{
                 kind: string,
@@ -544,12 +551,17 @@ parameters:
                 cy: int|float,
                 caps: bool,
                 ids: list<string>,
+                ix0?: int,
+                ix1?: int,
                 w?: int,
                 px?: int,
                 face?: string,
                 lines?: list<string>,
                 base?: int,
-                step?: int
+                step?: int,
+                last?: int,
+                block?: bool,
+                label_base?: int
             }
         '''
         # A line of the side panel (MelKit::panel_row): its group id (in MelKit::panel), label, state and the rest.

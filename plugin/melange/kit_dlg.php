@@ -218,10 +218,33 @@ function mel_wait_defs($s)
     return $k['defs'];
 }
 
-// The changes from the window $win (the id of a panel: of dialog / wait_box, the column of error_screen) of components
+// Whether the geometry $b differs from $a: by its values, whatever the order of its keys (and of those of its
+// align_def).
+/**
+ * @param mixed $a
+ * @param mixed $b
+ * @return bool
+ */
+function mel_dlg_moved($a, $b)
+{
+    if ($a === $b)
+        return false;
+    if (!is_array($a) || !is_array($b) || count($a) !== count($b))
+        return true;
+    foreach ($a as $k => $v)
+    {
+        if (!array_key_exists($k, $b) || mel_dlg_moved($v, $b[$k]))
+            return true;
+    }
+    return false;
+}
+
+// The changes from the window $win (the id of a panel: of dialog / wait_box, the column of mel_ks_screen) of components
 // $was to that of $now, only of what differs: a group of the window (a block, a button) by its children and, when it
 // moved, its geometry; the window whole (its geometry and children) when its geometry or the list of its components
-// changed (a line more, a button more), or a component of it with no id (its plates). No window in $now: none.
+// changed (a line more, a button more), or a component of it with no id (its plates). No window in $now: none. A
+// geometry is compared by its values (mel_dlg_moved): the same place written with its keys in another order (the head
+// of a window with an icon and with none) is no move.
 /**
  * @param list<MelGcComp> $was
  * @param list<MelGcComp> $now
@@ -246,7 +269,8 @@ function mel_dlg_diff($was, $now, $win)
         return array();
     $ka = $a !== null ? $a[GComponentDef::specific_def][GCompPanelDef::children] : array();
     $kb = $b[GComponentDef::specific_def][GCompPanelDef::children];
-    $whole = $a === null || $a[GComponentDef::geom_def] !== $b[GComponentDef::geom_def] || count($ka) !== count($kb);
+    $whole = $a === null || mel_dlg_moved($a[GComponentDef::geom_def], $b[GComponentDef::geom_def]) ||
+        count($ka) !== count($kb);
     $ch = array();
     foreach ($kb as $i => $c)
     {
@@ -260,7 +284,8 @@ function mel_dlg_diff($was, $now, $win)
         {
             $g = $c[GComponentDef::geom_def];
             $kids = $c[GComponentDef::specific_def][GCompPanelDef::children];
-            $ch[] = mel_gc_change((string) $id, $g !== $ka[$i][GComponentDef::geom_def] ? $g : null, GCOMP_TRANSITION_NONE,
+            $ch[] = mel_gc_change((string) $id, mel_dlg_moved($ka[$i][GComponentDef::geom_def], $g) ? $g : null,
+                GCOMP_TRANSITION_NONE,
                 $kids !== $ka[$i][GComponentDef::specific_def][GCompPanelDef::children] ? $kids : null);
         }
     }

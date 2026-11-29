@@ -191,7 +191,7 @@ function mel_oc_lib_plates($ids, $alpha, $gap)
     $items = array();
     foreach ($ids as $id)
         $items[] = MelKit::b2($id, 0, MEL_K_PLATE_H / 2);
-    $row = MelKit::row($items, $gap, 0, MEL_K_PLATE_H / 2, 'lib');
+    $row = MelKit::row_at($items, $gap, 0, MEL_K_PLATE_H / 2, 'lib');
     $plates = $row['defs'];
     foreach ($alpha < 255 ? $plates : array() as $i => $def)
     {

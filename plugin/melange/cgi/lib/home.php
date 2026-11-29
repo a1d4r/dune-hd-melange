@@ -60,7 +60,8 @@ function mel_cgi_err_screen($field)
 
 // The state of the main screen by the values (no request): key - Debrid
 // without a key, conf - Debrid or Торренты without a config on the chosen
-// server in that mode, man - the own config without its link, lp - Lampac without its address (v2), ok.
+// server in that mode (both of mel_source_code, the rule of the settings screen of the Dune too), man - the own
+// config without its link, lp - Lampac without its address (v2), ok.
 function mel_cgi_state($v)
 {
     $w = mel_cgi_watch($v);
@@ -68,9 +69,7 @@ function mel_cgi_state($v)
         return $v['lampac'] === '' ? 'lp' : 'ok';
     if ($w === 'own')
         return $v['manifest'] === '' ? 'man' : 'ok';
-    if ($w === MEL_MODE_DEBRID && $v['rd'] . $v['tb'] === '')
-        return 'key';
-    return mel_cgi_aio_sel($v) ? 'ok' : 'conf';
+    return mel_source_code($w === MEL_MODE_DEBRID ? 'debrid' : 'p2p', $v['rd'] . $v['tb'] !== '', (bool) mel_cgi_aio_sel($v));
 }
 
 // The lines of the main screen: id of the screen => array(dot: ok, warn,

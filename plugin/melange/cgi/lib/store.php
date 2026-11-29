@@ -97,9 +97,10 @@ function mel_cgi_rand_hex($n)
 // another mode of the old one: mel_token_fix), a fresh randomly
 // named temp file opened with 'x', lchown/lchgrp to the owner of web_token
 // (l*: never through a symlink), rename over (replaces a symlink itself).
-// web_token is made by php_server, the reader of settings.json (anew at each
-// QR, and when it cannot read settings.json or, with posix, web_token is of
-// another uid: mel_token_fix): the owner of the dir may be another uid (a
+// web_token is made by php_server, the reader of settings.json (when there is
+// none and on "Change the link" of the settings screen; written anew when it
+// cannot read settings.json or, with posix, web_token is of another uid:
+// mel_token_fix): the owner of the dir may be another uid (a
 // restored backup, hypothesis). fopen 'x' follows a *dangling* symlink and creates its
 // target (PHP 5.3.6 and 5.6), so the temp path is lstat-checked before and
 // after fopen, before any data goes in. -> '' or the reason (for the log).

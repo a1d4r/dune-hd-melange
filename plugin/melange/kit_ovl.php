@@ -6,7 +6,7 @@
 //
 // The screen gives the record of itself (MelOvlScreen) to the open and gets it back whole at the close:
 //   owner  whose screen: the rid of a list of releases, the key of an own card (MelOc::$cards), the key of an online
-//          list. Every key of the overlay carries it (o); a key of an owner with no state (a php_server restart, a
+//          list, the media_url of a settings screen. Every key of the overlay carries it (o); a key of an owner with no state (a php_server restart, a
 //          screen put anew, a record pushed out) is of a stale screen;
 //   map    the action map of the screen whole, with the keys Fav (mel_mlv_key_acts), without RETURN (the shell leaves
 //          the screen by it) [device, gcomps_overlay_probe P3]; the open puts the map of the overlay in its place

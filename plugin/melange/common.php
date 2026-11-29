@@ -5,7 +5,7 @@
 // PHP 5.3: no firmware API, no logging here.
 // Types in the PHPDoc (MelSettings and others): phpstan-types.neon of the repository.
 
-define('MEL_VERSION', '0.71.0');
+define('MEL_VERSION', '0.72.0');
 // HTTPS works only with the firmware CA bundle (curl of the plugin and the page).
 define('MEL_CA_BUNDLE', '/firmware/certs/ca-bundle.crt');
 // In data_dir: written by the settings page and by the plugin (the quick setup, the rows of
@@ -27,8 +27,8 @@ define('MEL_LP_SORT_FILE', 'lampac_sort');
 // In data_dir: the main Debrid service (mel_debrid_main_read, 0.56.0); written by the
 // plugin (MENU of a list) and by the settings page, not in settings.json.
 define('MEL_DEBRID_MAIN_FILE', 'debrid_main');
-// In data_dir: a config of Melange the page could not make (mel_cgi_aio_fail of cgi/lib/aio_sync.php), for the QR
-// dialog of the Dune (mel_setup_tick of view_setup.php); written by the page, removed by it and by the plugin.
+// In data_dir: a config of Melange the page could not make (mel_cgi_aio_fail of cgi/lib/aio_sync.php), for the
+// settings screen of the Dune (mel_setup_tick of view_setup.php); written by the page, removed by it and by the plugin.
 define('MEL_AIO_FAIL_FILE', 'aio_fail');
 // In data_dir also aio_conf_mig: the schema of each config of Melange (MEL_CONF_MIG_FILE
 // of cgi/aio_conf.php, 0.60.0); written by the plugin and by the settings page.

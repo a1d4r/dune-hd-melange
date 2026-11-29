@@ -340,10 +340,9 @@ function mel_tsf_window($s)
     $n = count($s['lines']);
     $sel = $s['sel'];
     $top = $s['top'];
-    // The background of a screen of Melange with no picture of its own (as the kit error screen): cat_card0 shaded.
-    $bg = MelKit::pic('cat_card0');
-    $d = array_merge(array(mel_gc_image(mel_gc_at(1920, 1080, 0, 0), $bg['url']),
-        mel_gc_rect(mel_gc_at(1920, 1080, 0, 0), MEL_K_C_SCRIM)), mel_tsf_side($s, $lang));
+    // The background: the dark picture cat_card0 under the shade of the windows, not the picture of the screens with no
+    // title (the settings on the TV, the kit error screen).
+    $d = array_merge(MelKit::page_back('cat_card0', MEL_K_C_SCRIM), mel_tsf_side($s, $lang));
     $d[] = mel_gc_panel('card', mel_gc_at(1920, 1080, 0, 0), mel_tsf_card($s, $sel, $lang));
     $vis = mel_tsf_vis($s['card']);
     $ly = mel_tsf_ly($vis);
@@ -354,7 +353,7 @@ function mel_tsf_window($s)
     }
     else
         list($head) = mel_tsl_split($s['e']['title']);
-    $t = MelKit::text(MelKit::cut($head, MEL_K_PX_LIST_LEAD, '', MEL_GC_LW - MEL_GC_PAD), MEL_K_PX_LIST_LEAD,
+    $t = MelKit::text_at(MelKit::cut($head, MEL_K_PX_LIST_LEAD, '', MEL_GC_LW - MEL_GC_PAD), MEL_K_PX_LIST_LEAD,
         MEL_K_C_TEXT1, MEL_GC_LX + 4, MEL_GC_TITLE_MID);
     $d = array_merge($d, $t['defs']);
     $in = array(mel_gc_sel($sel));
@@ -388,10 +387,10 @@ function mel_tsf_note($c, $lang)
 {
     $mid = MEL_TSF_LY + MEL_GC_ROW_H / 2;
     $x = MEL_GC_LX + MEL_GC_PAD;
-    $i = MelKit::icon('k_icon_search-x', MEL_K_ICON_PANEL, MEL_K_C_TEXT2, $x + MEL_K_ICON_PANEL / 2, $mid);
-    $t = MelKit::text(MelKit::cut(mel_tr($lang, 'tsf_card_note', mel_se($c['s'], $c['ep'])), MEL_K_PX_ROW, '',
+    $i = MelKit::icon_at('k_icon_search-x', MEL_K_ICON_PANEL, MEL_K_C_TEXT2, $x + MEL_K_ICON_PANEL / 2, $mid);
+    $t = MelKit::text_at(MelKit::cut(mel_tr($lang, 'tsf_card_note', mel_se($c['s'], $c['ep'])), MEL_K_PX_ROW, '',
         MEL_GC_LW - 2 * MEL_GC_PAD - MEL_TSF_INDENT), MEL_K_PX_ROW, MEL_K_C_TEXT1, $x + MEL_TSF_INDENT, $mid);
-    $line = MelKit::line(array($i, $t), $mid, 'tsf_note');
+    $line = MelKit::line_at(array($i, $t), $mid, 'tsf_note');
     return $line['defs'];
 }
 
@@ -421,13 +420,13 @@ function mel_tsf_side($s, $lang)
     $n = count($s['v']);
     $w = MEL_GC_LX - MEL_K_GAP_XS - MEL_TSF_SIDE_X;
     $items = array(
-        MelKit::text(MelKit::cut(mel_size_str($size, $lang), MEL_K_PX_LIST_LEAD, '', $w), MEL_K_PX_LIST_LEAD,
+        MelKit::text_at(MelKit::cut(mel_size_str($size, $lang), MEL_K_PX_LIST_LEAD, '', $w), MEL_K_PX_LIST_LEAD,
             MEL_K_C_TEXT1, MEL_TSF_SIDE_X, 77),
-        MelKit::text($n . ' ' . mel_gc_plural($lang, $n, 'tsl_files'), MEL_K_PX_SECONDARY, MEL_K_C_TEXT2, MEL_TSF_SIDE_X, 118));
+        MelKit::text_at($n . ' ' . mel_gc_plural($lang, $n, 'tsl_files'), MEL_K_PX_SECONDARY, MEL_K_C_TEXT2, MEL_TSF_SIDE_X, 118));
     if ($c === null)
-        $items[] = MelKit::text(MelKit::wrap(mel_tsl_added($e, $lang, 'tsl_added_lc'), MEL_K_PX_SECONDARY, '', $w, 2),
+        $items[] = MelKit::text_at(MelKit::wrap(mel_tsl_added($e, $lang, 'tsl_added_lc'), MEL_K_PX_SECONDARY, '', $w, 2),
             MEL_K_PX_SECONDARY, MEL_K_C_TEXT2, MEL_TSF_SIDE_X, 150, array('ls' => MEL_TSF_FIELD_LH - MEL_K_PX_SECONDARY));
-    $items[] = MelKit::text(MelKit::wrap($c !== null ? $c['name'] : $e['title'], MEL_K_PX_SECONDARY, '', MEL_GC_CW, 3),
+    $items[] = MelKit::text_at(MelKit::wrap($c !== null ? $c['name'] : $e['title'], MEL_K_PX_SECONDARY, '', MEL_GC_CW, 3),
         MEL_K_PX_SECONDARY, MEL_K_C_TEXT2, MEL_GC_CX, MEL_TSF_NAME_MID, array('ls' => MEL_TSF_FIELD_LH - MEL_K_PX_SECONDARY));
     foreach ($items as $it)
         $d = array_merge($d, $it['defs']);
@@ -445,7 +444,7 @@ function mel_tsf_plate($title)
     $d = array(mel_gc_rect(mel_gc_at(MEL_GC_PW, MEL_GC_PH, MEL_GC_CX, MEL_GC_CY), MEL_K_C_NO_PHOTO),
         mel_gc_image(mel_gc_at(82, 82, MEL_GC_CX + 11, MEL_GC_CY + 11), MEL_TSL_ICON));
     $lines = MelKit::wrap($title, MEL_K_PX_ROW, '', MEL_GC_PW - 40, 8);
-    $t = MelKit::text($lines ? $lines : array(''), MEL_K_PX_ROW, MEL_K_C_TEXT1, MEL_GC_CX + 20, MEL_GC_CY + 125,
+    $t = MelKit::text_at($lines ? $lines : array(''), MEL_K_PX_ROW, MEL_K_C_TEXT1, MEL_GC_CX + 20, MEL_GC_CY + 125,
         array('ls' => 10));
     return array_merge($d, $t['defs']);
 }
@@ -476,11 +475,13 @@ function mel_tsf_card($s, $j, $lang)
     $y = MEL_TSF_FIELDS_MID;
     foreach ($fields as $f)
     {
-        $l = MelKit::text(mel_tr($lang, $f[0]), MEL_K_PX_CAPTION, MEL_K_C_TEXT3, MEL_GC_CX + 2, $y,
+        $l = MelKit::text_at(mel_tr($lang, $f[0]), MEL_K_PX_CAPTION, MEL_K_C_TEXT3, MEL_GC_CX + 2, 0,
             array('w' => MEL_TSF_VX - MEL_GC_CX - MEL_K_GAP_XS));
-        $v = MelKit::text($f[1], MEL_K_PX_SECONDARY, MEL_K_C_TEXT1, MEL_TSF_VX, $y,
+        $v = MelKit::text_at($f[1], MEL_K_PX_SECONDARY, MEL_K_C_TEXT1, MEL_TSF_VX, 0,
             array('w' => $vw, 'ls' => MEL_TSF_FIELD_LH - MEL_K_PX_SECONDARY));
-        $d = array_merge($d, $l['defs'], $v['defs']);
+        // One line: the value on the baseline of its label.
+        $row = MelKit::line_at(array($l, $v), $y, 'tsf field');
+        $d = array_merge($d, $row['defs']);
         $y += MEL_TSF_FIELD_LH * count($f[1]) + 10;
     }
     return $d;
@@ -547,14 +548,14 @@ function mel_tsf_line_items($s, $j, $on, $lang)
     $d = array();
     if (isset($s['seen'][$f['id']]))
     {
-        $c = MelKit::icon('k_icon_check', MEL_K_ICON_BUTTON, $c2, $x + MEL_K_ICON_BUTTON / 2, $mid);
+        $c = MelKit::icon_at('k_icon_check', MEL_K_ICON_BUTTON, $c2, $x + MEL_K_ICON_BUTTON / 2, $mid);
         $d = $c['defs'];
     }
     if ($s['marked'])
         $x += MEL_TSF_CHECK_W;
-    $name = MelKit::text(MelKit::cut(mel_ts_basename($f['path']), MEL_K_PX_ROW, '', $sx - MEL_TSF_SIZE_GAP - $x), MEL_K_PX_ROW,
+    $name = MelKit::text_at(MelKit::cut(mel_ts_basename($f['path']), MEL_K_PX_ROW, '', $sx - MEL_TSF_SIZE_GAP - $x), MEL_K_PX_ROW,
         $on ? MEL_K_C_ON_ACCENT : MEL_K_C_TEXT1, $x, $mid);
-    $sz = MelKit::text($size, MEL_K_PX_ROW, $c2, $sx, $mid);
+    $sz = MelKit::text_at($size, MEL_K_PX_ROW, $c2, $sx, $mid);
     $d = array_merge($d, $name['defs'], $sz['defs']);
     $next = isset($s['lines'][$j + 1]) ? $s['lines'][$j + 1] : null;
     if (!$s['flat'] && $next !== null && $next[0] === 'g')

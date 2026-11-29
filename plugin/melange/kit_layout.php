@@ -1,0 +1,1479 @@
+<?php
+// The core of the UI kit: text, icon, row, stack over the primitives of
+// gcomps.php, by the tokens of kit_tokens.php. A component takes its font size
+// once: one call measures and draws, by the width model of the shell
+// (kit_font.php: the sum of floor(advance * size / upem), no kerning). Every
+// builder returns an item, its components and its edges; row and stack lay
+// items out by those edges, not by the boxes of the components: down - the
+// top of the capitals, the bottom of the descenders, the strokes of an icon,
+// the edge of a box; across - the advances of a text, the plate, the size of
+// an icon (its place, whatever is drawn in it). The grid of a page (grid,
+// span, grid_line): the arithmetic of its tokens, no component.
+// The base of the classes of the kit (MelKitComp of kit_comp.php, MelKit of
+// kit.php), which the callers name as MelKit::; it calls no component and no
+// builder of a screen. Required by kit_comp.php; calls mel_log (main.php), mel_clean
+// and mel_utf8 (parse.php), mel_gc_word_end (gcomps.php, bytes only: the
+// width is the kit's own, never mel_gc_w and its kin). PHP 5.3.6, firmware
+// API only.
+// Types in the PHPDoc (MelKitItem): phpstan-types.neon of the repository.
+//
+// An item (MelKitItem), coordinates of the parent:
+//   kind      text, icon, image, box, row, stack, group, or the component (plate,
+//             button, chip, badges, b2, badge_text, key, tab, tabs, bar, rating,
+//             facts, sources);
+//   defs      its components;
+//   x0, x1    the left and right of its place, what the gaps of a row and the
+//             pads of a plate go by (a text: its advances by the model; a
+//             component on a plate: the plate; a picture: its size, as a
+//             letter has its advance, whatever is drawn in it);
+//   ix0, ix1  only of a picture and of what has one at an edge, when they are
+//             not x0, x1: the left and right of what is seen of it (the
+//             strokes of the picture) - for the trace, nothing is laid out by
+//             them but slot();
+//   top, bottom  the visible top and bottom: of a text the top of its
+//             capitals and the bottom of the descenders of its (last) line,
+//             its baseline + round(MEL_K_LINE_DESC * px) whatever its letters
+//             (a line of capitals keeps the room of a "g"); of an icon its
+//             strokes;
+//   mid       the line a row aligns it by: of a text its line, between the
+//             centre of its capitals and that of its small letters -
+//             MEL_K_LINE_MID * px above the baseline of its first line, one
+//             number for the kit; of an icon the centre of its strokes, of a
+//             plate round a text the line of that text (the plate is centred
+//             on it), of a row its line, of a stack that of its first block;
+//   cy        the point it was asked to be centred at (a text: its line);
+//   base      only of a text and of what stands as one (a stack that starts
+//             with a text, a row whose reference is a text, a group of them;
+//             not a plate with a text): the baseline of its first line. The
+//             texts of a row stand on the baseline of its reference, its
+//             icons and plates on its line;
+//   last      only of what has a text at its end: the baseline of the last
+//             line - of a text, of the last block of a stack, of the
+//             reference of a row;
+//   caps      it is or starts with a text (a row aligns to the first such:
+//             its reference);
+//   block     set by block(): a row sets it by the middle of its text, from
+//             the top of the capitals to the last baseline;
+//   label_base  only of a button: the baseline of its label, for what
+//             stands on it beside the button (a row sets a button by its
+//             line, as a plate: it has no base);
+//   ids       the ids of its components: those given as $o['id'] (at work
+//             too); in a test also the mk<n> the others get for the trace.
+// A text also has w, px, face, lines, step. The spring of a row (spring) is
+// an item of kind spring with no components: only row reads it.
+// A builder takes no coordinate: text, icon, blank, image, row, stack, line
+// (and plate, bar, button of kit_comp.php) make an item at 0, and row, stack
+// and the page set it. Their forms with a coordinate are <name>_at (and box,
+// move): of the kit and of the screens not yet on the grid, counted down by
+// the test of the kitchen (melange_kitban_test.php), none in a screen that is.
+
+require_once dirname(__FILE__) . '/gcomps.php';
+
+class MelKitLayout
+{
+    // The trace of a test: null at work. A test sets array() (reset): the
+    // builders give their components without an id one (mk<n>) and row and
+    // stack add array('kind', 'name', 'token', 'els'): token, the gap as
+    // given (a name of the rhythm xs, s, m, l or px; or a list of one per
+    // pair); els, of each element its ids and its edges after the layout
+    // (x0, x1, top, bottom, mid; base, null of what has none; ix0, ix1 of what
+    // has them: what the raster shows of it; last and block
+    // true of a block of block()), what check_align holds to the token. A
+    // stack that sets the x of its blocks also has align and x0, x1 of its
+    // column; a row with a spring x0, x1, its edges, and spring, how many
+    // of its items stand before the spring. The root of a page (MelKit::page)
+    // adds an entry of kind page: grid, the kind of the page, and places.
+    /** @var list<array{kind: string, name: string, token: int|string|list<int|string>, els: list<array<string, mixed>>, align?: string, x0?: int, x1?: int, spring?: int, grid?: string, places?: list<array<string, mixed>>}>|null */
+    public static $trace = null;
+    /** @var array{wide: string, faces: array<string, array{upem: int, avg: int, w: array<string, int>}>}|null */
+    private static $font = null;
+    /** @var int */
+    private static $n = 0;
+    /** @var array<string, bool> */
+    private static $missed = array();
+
+    // A test trace afresh (a test, a sheet of the showcase): $trace array(),
+    // the ids from mk1 again, whatever ran before.
+    /**
+     * @return void
+     */
+    public static function reset()
+    {
+        self::$n = 0;
+        self::$trace = array();
+    }
+
+    // --- The tables of kit_tokens.php.
+
+    // A row of mel_k_pic(); an unknown name: a line in the log (once) and an
+    // empty picture 0 x 0.
+    /**
+     * @param string $name
+     * @return array{url: string, w: int, h: int, mid: array{float, float}|null, ink: array{int, int, int, int}|null, at?: array{int, int}}
+     */
+    public static function pic($name)
+    {
+        $t = mel_k_pic();
+        if (isset($t[$name]))
+            return $t[$name];
+        self::miss('picture', $name);
+        return array('url' => '', 'w' => 0, 'h' => 0, 'mid' => null, 'ink' => null);
+    }
+
+    // A row of mel_k_corner(); an unknown component: a line in the log
+    // (once), r 0 and no corners.
+    /**
+     * @param string $key
+     * @return array{r: int, ring: int, color: string, tl: string, tr: string, bl: string, br: string, o: string, el: string, er: string}
+     */
+    public static function corner($key)
+    {
+        $t = mel_k_corner();
+        if (isset($t[$key]))
+            return $t[$key];
+        self::miss('corner', $key);
+        return array('r' => 0, 'ring' => 0, 'color' => MEL_K_C_NONE, 'tl' => '', 'tr' => '', 'bl' => '', 'br' => '',
+            'o' => '', 'el' => '', 'er' => '');
+    }
+
+    /**
+     * @param string $what
+     * @param string $name
+     * @return void
+     */
+    protected static function miss($what, $name)
+    {
+        self::once("$what $name", "kit: no $what '$name'");
+    }
+
+    // $msg in the log, once for $key (of a builder of a screen too: a bad input of its own).
+    /**
+     * @param string $key
+     * @param string $msg
+     * @return void
+     */
+    public static function once($key, $msg)
+    {
+        if (isset(self::$missed[$key]))
+            return;
+        self::$missed[$key] = true;
+        mel_log($msg);
+    }
+
+    // --- Width: the model of the shell.
+
+    /**
+     * @param string $face
+     * @return array{upem: int, avg: int, w: array<string, int>}
+     */
+    private static function face($face)
+    {
+        // The table (36 KB) is read on the first measure, not with the plugin.
+        if (self::$font === null)
+        {
+            require_once dirname(__FILE__) . '/kit_font.php';
+            self::$font = mel_kit_font();
+        }
+        $f = self::$font['faces'];
+        return isset($f[$face]) ? $f[$face] : $f['regular'];
+    }
+
+    // $s as valid UTF-8: invalid bytes dropped (mel_utf8). PHP 5.3.6 splits
+    // an invalid string by //u into one piece, the whole of it.
+    /**
+     * @param string $s
+     * @return string
+     */
+    protected static function utf8($s)
+    {
+        return preg_match('//u', $s) ? $s : mel_utf8($s);
+    }
+
+    // The characters of $s, valid UTF-8 (see utf8).
+    /**
+     * @param string $s
+     * @return list<string>
+     */
+    private static function chars($s)
+    {
+        $c = preg_split('//u', self::utf8($s), -1, PREG_SPLIT_NO_EMPTY);
+        return $c === false ? array() : $c;
+    }
+
+    // The advance of each character of $s at $px, px.
+    /**
+     * @param list<string> $chars
+     * @param int $px
+     * @param string $face
+     * @return list<int>
+     */
+    private static function advances($chars, $px, $face)
+    {
+        $f = self::face($face);
+        $out = array();
+        foreach ($chars as $c)
+        {
+            if (isset($f['w'][$c]))
+                $u = $f['w'][$c];
+            else
+                $u = preg_match(self::$font['wide'], $c) ? $f['upem'] : $f['avg'];
+            $out[] = (int) floor($u * $px / $f['upem']);
+        }
+        return $out;
+    }
+
+    // Width of $s at $px in $face (MEL_K_FACE_*), px, as the shell sets it.
+    /**
+     * @param string $s
+     * @param int $px
+     * @param string $face
+     * @return int
+     */
+    public static function w($s, $px, $face = '')
+    {
+        return array_sum(self::advances(self::chars($s), $px, $face));
+    }
+
+    // $s (valid UTF-8, see utf8) if it fits $w, else its longest start that
+    // fits with "…" (spaces and , . ; : · before it dropped).
+    /**
+     * @param string $s
+     * @param int $px
+     * @param string $face
+     * @param int $w
+     * @return string
+     */
+    public static function cut($s, $px, $face, $w)
+    {
+        $s = self::utf8($s);
+        if (self::w($s, $px, $face) <= $w)
+            return $s;
+        return self::ell($s, $px, $face, $w);
+    }
+
+    // The longest start of $s that fits $w with "…" after it, spaces and , . ; : · before it dropped: "…" even
+    // when $s fits (the last line of a text cut by lines).
+    /**
+     * @param string $s
+     * @param int $px
+     * @param string $face
+     * @param int $w
+     * @return string
+     */
+    public static function ell($s, $px, $face, $w)
+    {
+        $c = self::chars($s);
+        $a = self::advances($c, $px, $face);
+        $ell = "\xE2\x80\xA6";
+        $room = $w - self::w($ell, $px, $face);
+        $n = 0;
+        for ($sum = 0; $n < count($c) && $sum + $a[$n] <= $room; $n++)
+            $sum += $a[$n];
+        return preg_replace('/[\s.,;:\x{00B7}]+$/u', '', implode('', array_slice($c, 0, $n))) . $ell;
+    }
+
+    // $s (valid UTF-8, its runs of spaces one) in lines of $w at most, broken
+    // after spaces and after the separators of mel_gc_word_end (_ - / , ) ] .,
+    // a dot not before a digit: "5.1" stays whole), so the name of a torrent
+    // "Show.S01.2160p.WEB-DL" wraps at its dots and dashes; a word wider than
+    // a line by characters. A line has no spaces at its ends. More than $n
+    // lines: the last ends with "…".
+    /**
+     * @param string $s
+     * @param int $px
+     * @param string $face
+     * @param int $w
+     * @param int $n
+     * @return list<string>
+     */
+    public static function wrap($s, $px, $face, $w, $n)
+    {
+        // Lines and what joins each to the next: ' ' after a space, '' after
+        // a separator or inside a word.
+        $lines = array();
+        $join = array();
+        if ($n < 1)
+            return $lines;
+        $s = trim(preg_replace('/\s+/u', ' ', self::utf8($s)));
+        $len = strlen($s);
+        // The line so far as is; cw its width without its trailing spaces, ct
+        // the width of them.
+        $cur = '';
+        $cw = 0;
+        $ct = 0;
+        for ($p = 0, $e = 0; $p < $len; $p = $e)
+        {
+            // Past $n + 1 lines the rest is not read: the last is cut anyway.
+            if (count($lines) > $n)
+                break;
+            $e = mel_gc_word_end($s, $p, ' _-/,)].', $len);
+            $word = (string) substr($s, $p, $e - $p);
+            if ($cur === '')
+                $word = ltrim($word, ' ');
+            $vis = rtrim($word, ' ');
+            $vw = self::w($vis, $px, $face);
+            $tw = self::w((string) substr($word, strlen($vis)), $px, $face);
+            if ($cur !== '' && ($vis === '' || $cw + $ct + $vw <= $w))
+            {
+                $cur .= $word;
+                if ($vis !== '')
+                {
+                    $cw += $ct + $vw;
+                    $ct = 0;
+                }
+                $ct += $tw;
+                continue;
+            }
+            if ($cur !== '')
+            {
+                $lines[] = rtrim($cur, ' ');
+                $join[] = $ct > 0 ? ' ' : '';
+                $cur = '';
+            }
+            while ($vw > $w && count($lines) <= $n)
+            {
+                $c = self::chars($vis);
+                $a = self::advances($c, $px, $face);
+                for ($k = 0, $sum = 0; $k < count($c) && $sum + $a[$k] <= $w; $k++)
+                    $sum += $a[$k];
+                $k = max(1, $k);
+                $lines[] = implode('', array_slice($c, 0, $k));
+                $join[] = '';
+                $vis = implode('', array_slice($c, $k));
+                $vw = self::w($vis, $px, $face);
+            }
+            $cur = $vis !== '' ? $vis . substr($word, strlen(rtrim($word, ' '))) : '';
+            $cw = $vw;
+            $ct = $vis !== '' ? $tw : 0;
+        }
+        if ($cur !== '')
+        {
+            $lines[] = rtrim($cur, ' ');
+            $join[] = ' ';
+        }
+        if (count($lines) <= $n)
+            return $lines;
+        // The last line with the start of the next: cut, it ends with "…".
+        $last = $lines[$n - 1] . $join[$n - 1] . $lines[$n];
+        $lines = array_slice($lines, 0, $n - 1);
+        $lines[] = self::cut($last, $px, $face, $w);
+        return $lines;
+    }
+
+    // $s (valid UTF-8, see utf8) in lines of $w at most, filled character by character: a line ends where the next
+    // character does not fit, whatever it is (an address under its QR: one plain text, no break by its parts; owner
+    // 27.11.2026). Every character of $s is in the lines, in order; a character wider than $w is a line of its own.
+    /**
+     * @param string $s
+     * @param int $px
+     * @param string $face
+     * @param int $w
+     * @return list<string>
+     */
+    public static function fill($s, $px, $face, $w)
+    {
+        $c = self::chars($s);
+        $a = self::advances($c, $px, $face);
+        $lines = array();
+        $cur = '';
+        $cw = 0;
+        foreach ($c as $i => $ch)
+        {
+            if ($cur !== '' && $cw + $a[$i] > $w)
+            {
+                $lines[] = $cur;
+                $cur = '';
+                $cw = 0;
+            }
+            $cur .= $ch;
+            $cw += $a[$i];
+        }
+        if ($cur !== '')
+            $lines[] = $cur;
+        return $lines;
+    }
+
+    // $s, items joined by " · " (the video, the audio of a release: "2160p · DV · HDR10"), in lines of $w at most:
+    // an item goes to the next line whole and no line ends with the separator; an item wider than a line is
+    // wrapped by itself (wrap). More than $n lines: the last ends with "…".
+    /**
+     * @param string $s
+     * @param int $px
+     * @param string $face
+     * @param int $w
+     * @param int $n
+     * @return list<string>
+     */
+    public static function wrap_items($s, $px, $face, $w, $n)
+    {
+        $lines = array();
+        if ($n < 1)
+            return $lines;
+        $cur = '';
+        foreach (explode(" \xC2\xB7 ", self::utf8($s)) as $item)
+        {
+            if (trim($item) === '')
+                continue;
+            $try = $cur === '' ? $item : "$cur \xC2\xB7 $item";
+            if (self::w($try, $px, $face) <= $w)
+            {
+                $cur = $try;
+                continue;
+            }
+            if ($cur !== '')
+                $lines[] = $cur;
+            $sub = self::wrap($item, $px, $face, $w, $n + 1);
+            $cur = (string) array_pop($sub);
+            $lines = array_merge($lines, $sub);
+            if (count($lines) > $n)
+                break;
+        }
+        if ($cur !== '' && count($lines) <= $n)
+            $lines[] = $cur;
+        if (count($lines) <= $n)
+            return $lines;
+        $lines = array_slice($lines, 0, $n);
+        $lines[] = self::ell((string) array_pop($lines), $px, $face, $w);
+        return $lines;
+    }
+
+    // $s, groups joined by " · " of units joined by ", " (the voices of a release: "Дубляж: Red Head Sound,
+    // LostFilm · оригинал"), in lines of $w at most: broken after " · " or ", " (the comma stays), never inside a
+    // unit; a group that fits a line but not the rest of this one starts the next; $alone: the first group has
+    // lines of its own. More than $n lines: the last ends with "…"; a unit wider than a line is cut.
+    /**
+     * @param string $s
+     * @param int $px
+     * @param string $face
+     * @param int $w
+     * @param int $n
+     * @param bool $alone
+     * @return list<string>
+     */
+    public static function wrap_groups($s, $px, $face, $w, $n, $alone = false)
+    {
+        $lines = array();
+        if ($n < 1)
+            return $lines;
+        $cur = '';
+        foreach (explode(" \xC2\xB7 ", self::utf8($s)) as $i => $item)
+        {
+            if ($i === 1 && $alone && $cur !== '')
+            {
+                $lines[] = $cur;
+                $cur = '';
+            }
+            if ($cur !== '' && self::w("$cur \xC2\xB7 $item", $px, $face) > $w && self::w($item, $px, $face) <= $w)
+            {
+                $lines[] = $cur;
+                $cur = '';
+                if (count($lines) > $n)
+                    break;
+            }
+            $units = explode(', ', $item);
+            foreach ($units as $j => $u)
+            {
+                $sep = $cur === '' ? '' : ($j > 0 ? ', ' : " \xC2\xB7 ");
+                // Room for the comma a break after it would leave.
+                if (self::w($cur . $sep . $u . ($j < count($units) - 1 ? ',' : ''), $px, $face) <= $w)
+                {
+                    $cur .= $sep . $u;
+                    continue;
+                }
+                if ($cur !== '')
+                    $lines[] = $cur . ($j > 0 ? ',' : '');
+                $cur = $u;
+                if (count($lines) > $n)
+                    break 2;
+            }
+        }
+        if ($cur !== '')
+            $lines[] = $cur;
+        if (count($lines) > $n)
+        {
+            $lines = array_slice($lines, 0, $n);
+            $lines[] = self::ell((string) array_pop($lines), $px, $face, $w);
+        }
+        $out = array();
+        foreach ($lines as $l)
+            $out[] = self::cut($l, $px, $face, $w);
+        return $out;
+    }
+
+    // --- Components.
+
+    // The id of a component: $o['id'] (with $sfx), else one of its own only
+    // in a test.
+    /**
+     * @param array<string, mixed> $o
+     * @param string $sfx
+     * @return string|null
+     */
+    private static function id($o, $sfx = '')
+    {
+        if (isset($o['id']))
+            return $o['id'] . $sfx;
+        return self::$trace === null ? null : 'mk' . ++self::$n . $sfx;
+    }
+
+    // The lines of a text $s of text(): one, cut to $o['w'], or wrapped in $n.
+    /**
+     * @param string $s
+     * @param int $px
+     * @param string $face
+     * @param int $n
+     * @param array<string, mixed> $o
+     * @return list<string>
+     */
+    private static function lines($s, $px, $face, $n, $o)
+    {
+        if (isset($o['lines']) && !isset($o['w']))
+            mel_log("kit: text '" . mb_substr($s, 0, 40, 'UTF-8') . "': lines without w, one line");
+        if (!isset($o['w']))
+            return array($s);
+        if ($n > 1)
+            return self::wrap($s, $px, $face, (int) $o['w'], $n);
+        return array(self::cut($s, $px, $face, (int) $o['w']));
+    }
+
+    // A text (valid UTF-8, see utf8) with its line (mid: MEL_K_LINE_MID * $px
+    // above its baseline, a little under the centre of its capitals) at $y,
+    // to a pixel of the baseline, starting at $x. $o: face (MEL_K_FACE_*, default regular); w, the width
+    // it may take (cut with "…"; with lines, wrapped); lines, the most lines
+    // (default 1: a label each, the step $px + ls; without w logged, one
+    // line); ls, line_spacing (default 0); id (of a line: id_<n> when
+    // lines > 1). $s a list: its lines as given (wrapped by the caller's
+    // rule: wrap_items, wrap_groups), each cut to w if given; lines unused.
+    /**
+     * @param string|list<string> $s
+     * @param int $px
+     * @param string $color
+     * @param int $x
+     * @param int|float $y
+     * @param array<string, mixed> $o
+     * @return MelKitItem
+     */
+    public static function text_at($s, $px, $color, $x = 0, $y = 0, $o = array())
+    {
+        $face = isset($o['face']) ? (string) $o['face'] : MEL_K_FACE_REGULAR;
+        $n = isset($o['lines']) ? max(1, (int) $o['lines']) : 1;
+        $ls = isset($o['ls']) ? (int) $o['ls'] : 0;
+        if (is_array($s))
+        {
+            $lines = array();
+            foreach ($s as $l)
+            {
+                $l = mel_clean(self::utf8($l));
+                $lines[] = isset($o['w']) ? self::cut($l, $px, $face, (int) $o['w']) : $l;
+            }
+        }
+        else
+            $lines = self::lines(mel_clean(self::utf8($s)), $px, $face, $n, $o);
+        if (!$lines)
+            $lines = array('');
+        // The box: h - px even, so the capitals are centred in it to a pixel.
+        $h = $px + 2 * (int) ceil($px / 4);
+        $caps = mel_k_cap();
+        $cap = isset($caps[$px]) ? $caps[$px] : 0.7135 * $px;
+        $line = MEL_K_LINE_MID * $px;
+        $base = (int) round($y + $line);
+        // The box of that baseline, LAYOUT_FIX [device, the probe of the metric]: base = top + (h - px) / 2 +
+        // round((px + cap) / 2).
+        $top = $base - intval(($h - $px) / 2) - (int) round(($px + $cap) / 2);
+        $step = $px + $ls;
+        $more = $face !== '' ? array(GCompTtfLabelDef::font_face => $face) : array();
+        $defs = array();
+        $ids = array();
+        $w = 0;
+        foreach ($lines as $i => $l)
+        {
+            $lw = self::w($l, $px, $face);
+            $w = max($w, $lw);
+            $id = self::id($o, count($lines) > 1 ? "_$i" : '');
+            // Room past the width: the text is cut here, not by the shell.
+            $defs[] = mel_gc_ttf($id, mel_gc_at($lw + $px, $h, $x, $top + $i * $step), $l, $px, $color, $more);
+            if ($id !== null)
+                $ids[] = $id;
+        }
+        return array('kind' => 'text', 'defs' => $defs, 'x0' => $x, 'x1' => $x + $w,
+            'top' => $base - (int) round($cap),
+            'bottom' => $base + (count($lines) - 1) * $step + (int) round(MEL_K_LINE_DESC * $px),
+            'mid' => $base - $line, 'cy' => $base - $line, 'caps' => true, 'ids' => $ids,
+            'w' => $w, 'px' => $px, 'face' => $face, 'lines' => $lines, 'base' => $base, 'step' => $step,
+            'last' => $base + (count($lines) - 1) * $step);
+    }
+
+    // The text of text_at() where nothing has set it yet: it starts at 0, its
+    // line at 0. What a screen builds its texts with - row, stack and the
+    // page (MelKit::page) set them; a coordinate is of text_at alone.
+    /**
+     * @param string|list<string> $s
+     * @param int $px
+     * @param string $color
+     * @param array<string, mixed> $o
+     * @return MelKitItem
+     */
+    public static function text($s, $px, $color, $o = array())
+    {
+        return self::text_at($s, $px, $color, 0, 0, $o);
+    }
+
+    // A picture of the table (an icon k_icon_*, a key k_key_*, the logo) $size
+    // px wide, the centre of its strokes (mid) at ($cx, $cy), in $color
+    // (mix_color; '': as it is painted). An icon stands by its strokes
+    // ($o['tight']: its place across, x0 .. x1, is what is drawn of it); a
+    // place as wide as its size is only of the left edge of a column (slot,
+    // icon_slot), so that the texts after the icons start on one line - the
+    // icon with no tight has that place, what is drawn in it at ix0 .. ix1.
+    // ix0, ix1 are always there (tight: x0, x1); its top and bottom are its
+    // strokes. An unknown name: no component. $o: id; tight.
+    /**
+     * @param string $name
+     * @param int $size
+     * @param string $color
+     * @param int|float $cx
+     * @param int|float $cy
+     * @param array<string, mixed> $o
+     * @return MelKitItem
+     */
+    public static function icon_at($name, $size, $color, $cx = 0, $cy = 0, $o = array())
+    {
+        $p = self::pic($name);
+        if ($p['url'] === '')
+        {
+            $x = (int) round($cx);
+            $y = (int) round($cy);
+            return array('kind' => 'icon', 'defs' => array(), 'x0' => $x, 'x1' => $x, 'top' => $y, 'bottom' => $y,
+                'mid' => $y, 'cy' => $y, 'caps' => false, 'ids' => array());
+        }
+        $k = $size / $p['w'];
+        $mid = $p['mid'] !== null ? $p['mid'] : array($p['w'] / 2, $p['h'] / 2);
+        $ink = $p['ink'] !== null ? $p['ink'] : array(0, 0, $p['w'], $p['h']);
+        $ix = (int) round($cx - $mid[0] * $k);
+        $iy = (int) round($cy - $mid[1] * $k);
+        $img = mel_gc_image(mel_gc_at($size, (int) round($p['h'] * $k), $ix, $iy), $p['url']);
+        if ($color !== '')
+        {
+            $img[GComponentDef::specific_def][GCompImageDef::mix_color] = $color;
+            $img[GComponentDef::specific_def][GCompImageDef::mix_alpha] = 255;
+        }
+        $ids = array();
+        $id = self::id($o);
+        if ($id !== null)
+        {
+            $img[GComponentDef::id] = $id;
+            $ids[] = $id;
+        }
+        $l = $ix + (int) round($ink[0] * $k);
+        $r = $ix + (int) round($ink[2] * $k);
+        $tight = !empty($o['tight']);
+        return array('kind' => 'icon', 'defs' => array($img), 'x0' => $tight ? $l : $ix, 'x1' => $tight ? $r : $ix + $size,
+            'top' => $iy + (int) round($ink[1] * $k), 'bottom' => $iy + (int) round($ink[3] * $k),
+            'mid' => $iy + $mid[1] * $k, 'cy' => $iy + $mid[1] * $k, 'caps' => false, 'ids' => $ids, 'ix0' => $l,
+            'ix1' => $r);
+    }
+
+    // How wide the strokes of the icon $name are at $size: the place of that
+    // icon set by its strokes (tight), with no component built. An unknown
+    // name: 0.
+    /**
+     * @param string $name
+     * @param int $size
+     * @return int
+     */
+    public static function icon_w($name, $size)
+    {
+        $p = self::pic($name);
+        if ($p['url'] === '')
+            return 0;
+        $k = $size / $p['w'];
+        $ink = $p['ink'] !== null ? $p['ink'] : array(0, 0, $p['w'], $p['h']);
+        return (int) round($ink[2] * $k) - (int) round($ink[0] * $k);
+    }
+
+    // The picture of icon_at() where nothing has set it yet: the centre of
+    // its strokes at (0, 0).
+    /**
+     * @param string $name
+     * @param int $size
+     * @param string $color
+     * @param array<string, mixed> $o
+     * @return MelKitItem
+     */
+    public static function icon($name, $size, $color, $o = array())
+    {
+        return self::icon_at($name, $size, $color, 0, 0, $o);
+    }
+
+    // The place of an icon of $size with nothing drawn in it, $size x $size
+    // from (0, 0), its line through its middle and no component: a line of a
+    // screen in the state that has no icon - its text starts where it starts
+    // after an icon (a row whose rhythm must not change with the icon goes by
+    // its text: $by_text).
+    /**
+     * @param int $size
+     * @return MelKitItem
+     */
+    public static function blank($size)
+    {
+        $size = max(0, (int) $size);
+        return array('kind' => 'icon', 'defs' => array(), 'x0' => 0, 'x1' => $size, 'top' => 0, 'bottom' => $size,
+            'mid' => $size / 2, 'cy' => $size / 2, 'caps' => false, 'ids' => array());
+    }
+
+    // A picture that is not of the table (the code of the settings page, a
+    // poster) $url, $w x $h from (0, 0): its edges the box, its line through
+    // its middle. $o: id. No url ('', null, false) or no size: no component,
+    // the edges kept.
+    /**
+     * @param string $url
+     * @param int $w
+     * @param int $h
+     * @param array<string, mixed> $o
+     * @return MelKitItem
+     */
+    public static function image($url, $w, $h, $o = array())
+    {
+        $url = (string) $url;
+        $w = max(0, (int) $w);
+        $h = max(0, (int) $h);
+        $defs = array();
+        $ids = array();
+        if ($url !== '' && $w && $h)
+        {
+            $img = mel_gc_image(mel_gc_at($w, $h, 0, 0), $url);
+            $id = self::id($o);
+            if ($id !== null)
+            {
+                $img[GComponentDef::id] = $id;
+                $ids[] = $id;
+            }
+            $defs[] = $img;
+        }
+        return array('kind' => 'image', 'defs' => $defs, 'x0' => 0, 'x1' => $w, 'top' => 0, 'bottom' => $h,
+            'mid' => $h / 2, 'cy' => $h / 2, 'caps' => false, 'ids' => $ids);
+    }
+
+    // The picture $it at the left edge of a column: what is seen of it from
+    // the left of its place (the drawing moves left by its empty margin), the
+    // place as it was, as wide as its size - the logo, the icon of a head or
+    // of a line of a list stand on the line of the column by their strokes,
+    // and the texts after the icons of the lines start on one line.
+    /**
+     * @param MelKitItem $it
+     * @return MelKitItem
+     */
+    public static function slot($it)
+    {
+        $d = isset($it['ix0']) ? $it['ix0'] - $it['x0'] : 0;
+        if (!$d)
+            return $it;
+        $out = self::move($it, -$d, 0);
+        $out['x0'] = $it['x0'];
+        $out['x1'] = $it['x1'];
+        return $out;
+    }
+
+    // The place of the icon $name of $size at the left of a column, in every
+    // state of a screen: slot() of the icon; with no icon ('') and with a name
+    // that is not of the table (logged once, by icon) blank() of that size -
+    // the text after it starts on one line whatever the icon.
+    /**
+     * @param string $name
+     * @param int $size
+     * @param string $color
+     * @return MelKitItem
+     */
+    public static function icon_slot($name, $size, $color)
+    {
+        $it = $name !== '' ? self::icon($name, $size, $color) : null;
+        return $it !== null && $it['defs'] ? self::slot($it) : self::blank($size);
+    }
+
+    // Components of the caller as an item: their visible box ($x, $y, $w, $h
+    // in the parent; mid its centre unless $mid). In a test the components
+    // without an id get one.
+    /**
+     * @param list<MelGcComp> $defs
+     * @param int $x
+     * @param int $y
+     * @param int $w
+     * @param int $h
+     * @param int|float|null $mid
+     * @return MelKitItem
+     */
+    public static function box($defs, $x, $y, $w, $h, $mid = null)
+    {
+        $ids = array();
+        foreach ($defs as $i => $d)
+        {
+            if (!isset($d[GComponentDef::id]) && self::$trace !== null)
+                $defs[$i][GComponentDef::id] = $d[GComponentDef::id] = self::id(array());
+            if (isset($d[GComponentDef::id]))
+                $ids[] = (string) $d[GComponentDef::id];
+        }
+        $m = $mid === null ? $y + $h / 2 : $mid;
+        return array('kind' => 'box', 'defs' => $defs, 'x0' => $x, 'x1' => $x + $w, 'top' => $y, 'bottom' => $y + $h,
+            'mid' => $m, 'cy' => $m, 'caps' => false, 'ids' => $ids);
+    }
+
+    // The item moved by ($dx, $dy): its components but those placed by a
+    // sibling (base_id, base_to_prev), which move with it.
+    /**
+     * @param MelKitItem $it
+     * @param int $dx
+     * @param int $dy
+     * @return MelKitItem
+     */
+    public static function move($it, $dx, $dy)
+    {
+        if (!$dx && !$dy)
+            return $it;
+        foreach ($it['defs'] as $i => $d)
+        {
+            $g = $d[GComponentDef::geom_def];
+            $a = isset($g[GCompGeometryDef::align_def]) ? $g[GCompGeometryDef::align_def] : array();
+            if (!empty($a[GCompAlignDef::base_id]) || !empty($a[GCompAlignDef::base_to_prev]))
+                continue;
+            foreach (array(GCompAlignDef::x => $dx, GCompAlignDef::y => $dy) as $k => $v)
+            {
+                $v += isset($a[$k]) ? (int) $a[$k] : 0;
+                if ($v)
+                    $a[$k] = $v;
+                else
+                    unset($a[$k]);
+            }
+            // At (0, 0) no align_def at all, as mel_gc_geom.
+            if ($a)
+                $g[GCompGeometryDef::align_def] = $a;
+            else
+                unset($g[GCompGeometryDef::align_def]);
+            $it['defs'][$i][GComponentDef::geom_def] = $g;
+        }
+        foreach (array('x0' => $dx, 'x1' => $dx, 'ix0' => $dx, 'ix1' => $dx, 'top' => $dy, 'bottom' => $dy, 'mid' => $dy,
+            'cy' => $dy, 'base' => $dy, 'last' => $dy, 'label_base' => $dy) as $k => $v)
+        {
+            if (isset($it[$k]))
+                $it[$k] += $v;
+        }
+        return $it;
+    }
+
+    // --- Layout.
+
+    // The gap after element $i of the $kind $name, px: $gap, or its $i-th; a
+    // name of the rhythm (xs, s, m, l) its MEL_K_GAP_*. No $i-th or an
+    // unknown name: 0, logged once.
+    /**
+     * @param int|string|list<int|string> $gap
+     * @param int $i
+     * @param string $kind
+     * @param string $name
+     * @return int
+     */
+    protected static function gap($gap, $i, $kind, $name)
+    {
+        if (is_array($gap))
+        {
+            if (!isset($gap[$i]))
+            {
+                self::once("gap $kind $name $i", "kit: $kind '$name': no gap after element $i, " . count($gap) . ' given; 0');
+                return 0;
+            }
+            $gap = $gap[$i];
+        }
+        if (!is_string($gap))
+            return (int) $gap;
+        $t = array('xs' => MEL_K_GAP_XS, 's' => MEL_K_GAP_S, 'm' => MEL_K_GAP_M, 'l' => MEL_K_GAP_L);
+        if (isset($t[$gap]))
+            return $t[$gap];
+        self::miss('gap', $gap);
+        return 0;
+    }
+
+    // The gap under the block $prev of a column whose step there is $step, a
+    // name of the rhythm: under a block that ends with a text a step less -
+    // l: m, m: s, s: xs - for the bottom of a text has the descenders of its
+    // last line, and what the eye takes for it is its baseline. A block ends
+    // with a text when it has last, the baseline of its last line: a text, a
+    // row by its texts, a stack whose last block does, a group of one (a row
+    // whose plate goes lower than its text is to say so itself: sources).
+    // Under any other block (a plate, a bar, a picture) and with none (null),
+    // and of xs or a px: $step as it is. A builder names the step of the
+    // place, the rule is here alone.
+    /**
+     * @param MelKitItem|null $prev
+     * @param int|string $step
+     * @return int|string
+     */
+    public static function under($prev, $step)
+    {
+        $less = array('l' => 'm', 'm' => 's', 's' => 'xs');
+        return is_array($prev) && isset($prev['last']) && is_string($step) && isset($less[$step]) ? $less[$step] : $step;
+    }
+
+    // Whether $defs draw anything: a component that is no panel, or a panel with one.
+    /**
+     * @param list<MelGcComp> $defs
+     * @return bool
+     */
+    private static function drawn($defs)
+    {
+        foreach ($defs as $d)
+        {
+            if ($d[GComponentDef::kind] !== GCOMPONENT_PANEL
+                || self::drawn($d[GComponentDef::specific_def][GCompPanelDef::children]))
+                return true;
+        }
+        return false;
+    }
+
+    // $more: what the entry has besides (align, x0, x1, spring; grid and places of a page; text, w, h and at of a
+    // window). An element that draws
+    // nothing (blank, image with no url, a group of one; an empty box) has blank: its edges are of the trace alone,
+    // the raster has none of it (check_align: a place with no ink).
+    /**
+     * @param string $kind
+     * @param list<MelKitItem> $items
+     * @param int|string|list<int|string> $gap
+     * @param string $name
+     * @param array{align?: string, x0?: int, x1?: int, spring?: int, grid?: string, places?: list<array<string, mixed>>, text?: int, w?: int, h?: int, at?: array{int, int}} $more
+     * @return void
+     */
+    protected static function trace($kind, $items, $gap, $name, $more = array())
+    {
+        $els = array();
+        foreach ($items as $it)
+        {
+            $el = array('ids' => $it['ids'], 'x0' => $it['x0'], 'x1' => $it['x1'], 'top' => $it['top'],
+                'bottom' => $it['bottom'], 'mid' => $it['mid'], 'base' => isset($it['base']) ? $it['base'] : null);
+            if (isset($it['ix0'], $it['ix1']))
+                $el += array('ix0' => $it['ix0'], 'ix1' => $it['ix1']);
+            if (!empty($it['block']))
+                $el += array('block' => true, 'last' => isset($it['last']) ? $it['last'] : $it['bottom']);
+            if (!self::drawn($it['defs']))
+                $el['blank'] = true;
+            $els[] = $el;
+        }
+        self::$trace[] = array('kind' => $kind, 'name' => $name, 'token' => $gap, 'els' => $els) + $more;
+    }
+
+    // The spring of a row of a width (row: $o['w'], from its left): it takes
+    // the room the items of the row and their gaps leave of that width, so
+    // what stands after it ends at the right of the row - a text at the left,
+    // another at the right edge. One a row. It is not an item of the row: the
+    // gaps go by its items, as with no spring (the gap of the pair it stands
+    // in is the least gap of that pair).
+    /**
+     * @return MelKitItem
+     */
+    public static function spring()
+    {
+        return array('kind' => 'spring', 'defs' => array(), 'x0' => 0, 'x1' => 0, 'top' => 0, 'bottom' => 0, 'mid' => 0,
+            'cy' => 0, 'caps' => false, 'ids' => array());
+    }
+
+    // $it on the line of $by as an item of a row with it is set (row: a text
+    // on its baseline, an icon or a plate by its mid), across where it is:
+    // what stands on the line of a text and is no item of its row - the time
+    // by the title of a window, a block of its own over that of the title.
+    // $by stays and is not in what comes back. In the trace a row $name of
+    // the two, $by first.
+    /**
+     * @param MelKitItem $it
+     * @param MelKitItem $by
+     * @param string $name
+     * @return MelKitItem
+     */
+    protected static function beside($it, $by, $name)
+    {
+        return self::lay(array($it), 0, null, null, $name, false, $by);
+    }
+
+    // $it (a stack of texts, a text of some lines) as one block of a row:
+    // its line (mid) the middle from its top - the top of the capitals of
+    // its first line - to the baseline of its last line (with no text at its
+    // end: to its bottom), and no baseline of its own. A row sets it as it
+    // sets a plate, that middle on its line: the name and the version beside
+    // a logo stand by the centre of its drawing, row(logo, block(stack(name,
+    // version))). The descenders of the last line do not count: the block is
+    // what the eye takes for it.
+    /**
+     * @param MelKitItem $it
+     * @return MelKitItem
+     */
+    public static function block($it)
+    {
+        $it['mid'] = ($it['top'] + (isset($it['last']) ? $it['last'] : $it['bottom'])) / 2;
+        $it['cy'] = $it['mid'];
+        $it['caps'] = false;
+        $it['block'] = true;
+        unset($it['base']);
+        return $it;
+    }
+
+    // The items one after another, $gap (a token: px or a name of the rhythm
+    // xs, s, m, l; or a list of one per pair)
+    // between the right of one and the left of the next (x1, x0: of an icon
+    // its place, so a gap does not change with the picture). One rule of
+    // the vertical for every row: its reference is its first text (what has
+    // caps; else its first item) and its line the line of that; its texts
+    // (what has a base) stand on the baseline of the reference, its icons
+    // and plates have their mid on the line, to a pixel. So a small text
+    // beside a large one shares its baseline, and a plate with a text is
+    // centred as an icon is. To a row it stands in, a row is what its
+    // reference is: its line, its baseline (none when the reference has
+    // none: a button), its last baseline. $x: the
+    // left of the first (default: where it is); $y: where the line of the
+    // first text is set (default: where it is). $by_text: its
+    // top and bottom those of its texts (the top of the capitals of the first,
+    // the bottom of the last), not of all its items: a row with a text in a
+    // stack, its icon or a smaller text on its line, the rhythm by the text
+    // (as check_align takes the edge of such a block). A spring among the
+    // items (spring): the row is $o['w'] wide, from its left, and what stands
+    // after the spring ends at its right; with no width of the row the
+    // spring is logged once and not there. A width with no spring is not
+    // used: the row is as wide as its items.
+    /**
+     * @param list<MelKitItem> $items
+     * @param int|string|list<int|string> $gap
+     * @param int|null $x
+     * @param int|float|null $y
+     * @param string $name
+     * @param bool $by_text
+     * @param array{w?: int} $o
+     * @return MelKitItem
+     */
+    public static function row_at($items, $gap, $x = null, $y = null, $name = '', $by_text = false, $o = array())
+    {
+        return self::lay($items, $gap, $x, $y, $name, $by_text, null, $o);
+    }
+
+    // The row of row_at() where its first item and the line of its reference
+    // are (no $x, no $y): what a screen builds its rows with.
+    /**
+     * @param list<MelKitItem> $items
+     * @param int|string|list<int|string> $gap
+     * @param string $name
+     * @param bool $by_text
+     * @param array{w?: int} $o
+     * @return MelKitItem
+     */
+    public static function row($items, $gap, $name = '', $by_text = false, $o = array())
+    {
+        return self::lay($items, $gap, null, null, $name, $by_text, null, $o);
+    }
+
+    // The row of row(). $lead: its line and its baseline are those of $lead, an item that is not of the row (line()
+    // with a size, beside()) - every item is set by them, $y unused; the edges, the baseline and caps of the row are
+    // of its items all the same; a $lead with components is the first element of its entry of the trace.
+    /**
+     * @param list<MelKitItem> $items
+     * @param int|string|list<int|string> $gap
+     * @param int|null $x
+     * @param int|float|null $y
+     * @param string $name
+     * @param bool $by_text
+     * @param MelKitItem|null $lead
+     * @param array{w?: int} $o
+     * @return MelKitItem
+     */
+    private static function lay($items, $gap, $x, $y, $name, $by_text, $lead, $o = array())
+    {
+        // The spring: before which item it stands; the width of the row.
+        $spring = null;
+        $wide = isset($o['w']) ? max(0, (int) $o['w']) : null;
+        $real = array();
+        foreach ($items as $it)
+        {
+            if ($it['kind'] !== 'spring')
+                $real[] = $it;
+            elseif ($wide === null)
+                self::once("spring w $name", "kit: row '$name': a spring and no width of the row, not there");
+            elseif ($spring === null)
+                $spring = count($real);
+            else
+                self::once("spring $name", "kit: row '$name': a second spring, not there");
+        }
+        $items = $real;
+        $n = count($items);
+        $ref = 0;
+        foreach ($items as $i => $it)
+        {
+            if ($it['caps'])
+            {
+                $ref = $i;
+                break;
+            }
+        }
+        if ($lead === null && $y !== null && $items)
+            $items[$ref] = self::move($items[$ref], 0, (int) round($y - $items[$ref]['cy']));
+        $from = $lead !== null ? $lead : ($items ? $items[$ref] : null);
+        $line = $from !== null ? $from['mid'] : 0;
+        // The baseline of the row: of its reference.
+        $base = $from !== null && isset($from['base']) ? $from['base'] : null;
+        $gaps = array();
+        $room = (int) $wide;
+        foreach ($items as $i => $it)
+        {
+            $gaps[$i] = $i + 1 < $n ? self::gap($gap, $i, 'row', $name) : 0;
+            $room -= $it['x1'] - $it['x0'] + $gaps[$i];
+        }
+        $left = $x !== null ? $x : ($items ? $items[0]['x0'] : 0);
+        $at = $left;
+        foreach ($items as $i => $it)
+        {
+            if ($i === $spring)
+                $at += max(0, $room);
+            if ($lead === null && $i === $ref)
+                $dy = 0;
+            elseif ($base !== null && isset($it['base']))
+                $dy = $base - $it['base'];
+            else
+                $dy = (int) round($line - $it['mid']);
+            $items[$i] = self::move($it, $at - $it['x0'], $dy);
+            $at = $items[$i]['x1'] + $gaps[$i];
+        }
+        $out = self::join('row', $items);
+        $out['mid'] = $line;
+        if ($items)
+        {
+            if (isset($items[$ref]['base']))
+                $out['base'] = $items[$ref]['base'];
+            $out['cy'] = $items[$ref]['cy'];
+            $out['caps'] = $items[$ref]['caps'];
+            if (isset($items[$ref]['last']))
+                $out['last'] = $items[$ref]['last'];
+        }
+        $more = array();
+        if ($spring !== null)
+        {
+            $out['x0'] = $left;
+            $out['x1'] = max($out['x1'], $left + (int) $wide);
+            $more = array('x0' => $out['x0'], 'x1' => $out['x1'], 'spring' => $spring);
+        }
+        $texts = array();
+        foreach ($by_text ? $items : array() as $it)
+        {
+            if ($it['caps'])
+                $texts[] = $it;
+        }
+        if ($texts)
+        {
+            $out['top'] = $texts[0]['top'];
+            $out['bottom'] = $texts[count($texts) - 1]['bottom'];
+        }
+        if (self::$trace !== null)
+            self::trace('row', $lead !== null && $lead['ids'] ? array_merge(array($lead), $items) : $items, $gap, $name,
+                $more);
+        return $out;
+    }
+
+    // The blocks from the top down, $gap (a token, by its name of the rhythm
+    // xs, s, m, l for check_align, or px; or a list of one per pair) between
+    // the visible bottom of one and the top of the next (the descenders of a
+    // text to the top of the capitals, the strokes of an icon, the edge of a
+    // box). $y: the top of the first (default: where it is). $o['align']:
+    // where the blocks stand across, in the column of the stack - left,
+    // their lefts on its left; right; center; fill, as left and each
+    // as wide as the column (its edges those of the column). The column: from
+    // $o['x'] (default: the leftmost of the blocks as they are) $o['w'] wide
+    // (default: as the widest of the blocks). A group (group: a panel with
+    // an id, its children replaced at work) is always set as fill, its panel
+    // as wide as the column, whatever the align (right, center: logged) - its
+    // geometry is that of the column, not of its text; so a column with a
+    // group takes $o['w'] (none: logged, the widest block). No align
+    // (default): their x stay. A spring among the blocks: logged, not there,
+    // and of a list of gaps the one after it neither.
+    /**
+     * @param list<MelKitItem> $blocks
+     * @param int|string|list<int|string> $gap
+     * @param int|null $y
+     * @param string $name
+     * @param array{align?: string, x?: int, w?: int} $o
+     * @return MelKitItem
+     */
+    public static function stack_at($blocks, $gap, $y = null, $name = '', $o = array())
+    {
+        $align = isset($o['align']) ? $o['align'] : '';
+        if (!in_array($align, array('', 'left', 'right', 'center', 'fill'), true))
+        {
+            self::once("stack align $align", "kit: stack '$name': no align '$align', none");
+            $align = '';
+        }
+        $real = array();
+        $group = false;
+        foreach ($blocks as $b)
+        {
+            if ($b['kind'] === 'spring')
+            {
+                self::once("stack spring $name", "kit: stack '$name': a spring, not there");
+                // With it goes its gap, the one after it: the gap before it is now that of its neighbours.
+                if (is_array($gap))
+                    array_splice($gap, count($real), 1);
+                continue;
+            }
+            $real[] = $b;
+            $group = $group || $b['kind'] === 'group';
+        }
+        $blocks = $real;
+        if ($align !== '' && $group)
+        {
+            if ($align === 'right' || $align === 'center')
+                self::once("stack group $name", "kit: stack '$name': a group in a column $align, set as fill");
+            if (!isset($o['w']))
+                self::once("stack group w $name", "kit: stack '$name': a group in a column with no width, the widest block");
+        }
+        // The column: from the leftmost of the blocks, as wide as the widest, unless given.
+        $x0 = $x1 = 0;
+        if ($align !== '' && $blocks)
+        {
+            $x0 = $blocks[0]['x0'];
+            $w = 0;
+            foreach ($blocks as $b)
+            {
+                $x0 = min($x0, $b['x0']);
+                $w = max($w, $b['x1'] - $b['x0']);
+            }
+            if (isset($o['x']))
+                $x0 = (int) $o['x'];
+            $x1 = $x0 + (isset($o['w']) ? (int) $o['w'] : $w);
+        }
+        $at = $y;
+        foreach ($blocks as $i => $b)
+        {
+            $blocks[$i] = self::across($b, $align, $x0, $x1, $at !== null ? $at - $b['top'] : 0);
+            $at = $blocks[$i]['bottom'] + ($i + 1 < count($blocks) ? self::gap($gap, $i, 'stack', $name) : 0);
+        }
+        $out = self::join('stack', $blocks);
+        if ($blocks)
+        {
+            $out['mid'] = $blocks[0]['mid'];
+            $out['cy'] = $blocks[0]['cy'];
+            $out['caps'] = $blocks[0]['caps'];
+            if (isset($blocks[0]['base']))
+                $out['base'] = $blocks[0]['base'];
+            $end = $blocks[count($blocks) - 1];
+            if (isset($end['last']))
+                $out['last'] = $end['last'];
+        }
+        if (self::$trace !== null)
+            self::trace('stack', $blocks, $gap, $name, $align !== '' && $blocks ? array('align' => $align, 'x0' => $x0,
+                'x1' => $x1) : array());
+        return $out;
+    }
+
+    // $b in the column $x0..$x1 by $align (of stack_at: left, right, center,
+    // fill; '' its x stays), $dy down: what stack_at does to a block, and a
+    // root that has more than one column (the window: MelKit::framed) to each
+    // of its blocks. A group is set as fill, its panel as wide as the column.
+    /**
+     * @param MelKitItem $b
+     * @param string $align
+     * @param int $x0
+     * @param int $x1
+     * @param int $dy
+     * @return MelKitItem
+     */
+    protected static function across($b, $align, $x0, $x1, $dy = 0)
+    {
+        $dx = 0;
+        $fill = $align === 'fill' || ($align !== '' && $b['kind'] === 'group');
+        if ($align === 'left' || $fill)
+            $dx = $x0 - $b['x0'];
+        elseif ($align === 'right')
+            $dx = $x1 - $b['x1'];
+        elseif ($align === 'center')
+            $dx = (int) round(($x0 + $x1 - $b['x0'] - $b['x1']) / 2);
+        $b = self::move($b, $dx, $dy);
+        if (!$fill)
+            return $b;
+        $b['x1'] = $x1;
+        // The panel of a group: as wide as the column (its children are set from its left).
+        if ($b['kind'] === 'group' && count($b['defs']) === 1)
+        {
+            $p = $b['defs'][0];
+            $g = $p[GComponentDef::geom_def];
+            $g[GCompGeometryDef::w] = max(0, $x1 - $x0);
+            $p[GComponentDef::geom_def] = $g;
+            $b['defs'] = array($p);
+            // What is seen of it is its panel, not what its children were.
+            unset($b['ix0'], $b['ix1']);
+        }
+        return $b;
+    }
+
+    // The stack of stack_at() from the top of its first block as it is (no
+    // $y), its column where its blocks are: $o align and w; an x of the
+    // column ($o['x']) is a coordinate, of stack_at and of the page alone -
+    // logged once, not taken.
+    /**
+     * @param list<MelKitItem> $blocks
+     * @param int|string|list<int|string> $gap
+     * @param string $name
+     * @param array{align?: string, x?: int, w?: int} $o
+     * @return MelKitItem
+     */
+    public static function stack($blocks, $gap, $name = '', $o = array())
+    {
+        if (isset($o['x']))
+        {
+            self::once("stack x $name", "kit: stack '$name': an x of the column, not taken (stack_at)");
+            unset($o['x']);
+        }
+        return self::stack_at($blocks, $gap, null, $name, $o);
+    }
+
+    // The items set by their own x as one row (see row): the gaps between
+    // them as they are, the line of the first text at $y - a line of a list
+    // whose items stand in columns. $px: the reference of the row is a text
+    // of $px with its line at $y, whatever the first text - the lines of a
+    // list on one baseline and one line, their first texts of any size. That
+    // text is not of the row: its edges, its baseline and caps are those of
+    // its items (a row of one small icon: its strokes, no baseline).
+    /**
+     * @param list<MelKitItem> $items
+     * @param int|float $y
+     * @param string $name
+     * @param int $px
+     * @return MelKitItem
+     */
+    public static function line_at($items, $y, $name, $px = 0)
+    {
+        $gaps = array();
+        for ($i = 1; $i < count($items); $i++)
+            $gaps[] = $items[$i]['x0'] - $items[$i - 1]['x1'];
+        if (!$px || !$items)
+            return self::row_at($items, $gaps, $items ? $items[0]['x0'] : 0, $y, $name);
+        // The reference: a text with no component and not of the row - only its line and its baseline.
+        $base = (int) round($y + MEL_K_LINE_MID * $px);
+        $x = $items[0]['x0'];
+        $ref = array('kind' => 'text', 'defs' => array(), 'x0' => $x, 'x1' => $x, 'top' => $base, 'bottom' => $base,
+            'mid' => $base - MEL_K_LINE_MID * $px, 'cy' => $base - MEL_K_LINE_MID * $px, 'caps' => true, 'ids' => array(),
+            'base' => $base, 'last' => $base);
+        return self::lay($items, $gaps, $x, null, $name, false, $ref);
+    }
+
+    // The line of line_at() with its line at 0: a stack or the page sets it.
+    /**
+     * @param list<MelKitItem> $items
+     * @param string $name
+     * @param int $px
+     * @return MelKitItem
+     */
+    public static function line($items, $name, $px = 0)
+    {
+        return self::line_at($items, 0, $name, $px);
+    }
+
+    // $it as one panel $id (no clip) at its edges, its components the
+    // children in the coordinates of the panel: a part of a screen whose
+    // children change_gcomps replaces under the same id (the focus of a line,
+    // of a button). Its edges and its line those of $it; ids: $id and those
+    // of its components (for the trace).
+    /**
+     * @param string $id
+     * @param MelKitItem $it
+     * @return MelKitItem
+     */
+    public static function group($id, $it)
+    {
+        $in = self::move($it, -$it['x0'], -$it['top']);
+        $it['defs'] = array(mel_gc_panel($id, mel_gc_at($it['x1'] - $it['x0'], $it['bottom'] - $it['top'], $it['x0'],
+            $it['top']), $in['defs']));
+        $it['ids'] = array_merge(array($id), $it['ids']);
+        $it['kind'] = 'group';
+        return $it;
+    }
+
+    // The items as one: their components in order, the box of their edges.
+    /**
+     * @param string $kind
+     * @param list<MelKitItem> $items
+     * @return MelKitItem
+     */
+    protected static function join($kind, $items)
+    {
+        $out = array('kind' => $kind, 'defs' => array(), 'x0' => 0, 'x1' => 0, 'top' => 0, 'bottom' => 0,
+            'mid' => 0, 'cy' => 0, 'caps' => false, 'ids' => array());
+        $seen = array(0, 0);
+        foreach ($items as $i => $it)
+        {
+            $out['defs'] = array_merge($out['defs'], $it['defs']);
+            $out['ids'] = array_merge($out['ids'], $it['ids']);
+            foreach (array('x0' => 'min', 'x1' => 'max', 'top' => 'min', 'bottom' => 'max') as $k => $f)
+                $out[$k] = $i ? $f($out[$k], $it[$k]) : $it[$k];
+            // What is seen of them: the strokes of a picture at an edge.
+            $l = isset($it['ix0']) ? $it['ix0'] : $it['x0'];
+            $r = isset($it['ix1']) ? $it['ix1'] : $it['x1'];
+            $seen = $i ? array(min($seen[0], $l), max($seen[1], $r)) : array($l, $r);
+        }
+        if ($items && ($seen[0] !== $out['x0'] || $seen[1] !== $out['x1']))
+            $out += array('ix0' => $seen[0], 'ix1' => $seen[1]);
+        return $out;
+    }
+
+    // --- The grid of a page (MEL_K_GRID_*): arithmetic of the tokens. The root that sets blocks by it is
+    // MelKit::page(), the only place a coordinate of the screen comes from.
+
+    // The grid of a page of $kind, one word of the screen: wide (the settings, an error, a wait, the card) or dense
+    // (the lists). x0, x1: its left and right margins as x of the screen (the right one: where its last column ends); cols
+    // columns col wide, gutter apart, from x0 to x1 - a dictionary of widths, no block has to keep to them; lines:
+    // its lines down by name, y - top, bottom and, only of a wide page, content (the top of what stands under its
+    // head; a dense page has its title on top). Another kind: logged once, wide.
+    /**
+     * @param string $kind
+     * @return array{kind: string, x0: int, x1: int, cols: int, col: int, gutter: int, lines: array<string, int>}
+     */
+    public static function grid($kind)
+    {
+        $lines = array('top' => MEL_K_GRID_TOP, 'bottom' => MEL_K_GRID_BOTTOM);
+        $dense = $kind === 'dense';
+        if (!$dense && $kind !== 'wide')
+            self::miss('kind of a page', (string) $kind);
+        $g = array('kind' => $dense ? 'dense' : 'wide', 'x0' => $dense ? MEL_K_GRID_MARGIN_DENSE : MEL_K_GRID_MARGIN_WIDE,
+            'x1' => 0, 'cols' => MEL_K_GRID_COLS, 'col' => MEL_K_GRID_COL,
+            'gutter' => $dense ? MEL_K_GRID_GUTTER_DENSE : MEL_K_GRID_GUTTER_WIDE,
+            'lines' => $dense ? $lines : $lines + array('content' => MEL_K_GRID_CONTENT));
+        $g['x1'] = $g['x0'] + $g['cols'] * $g['col'] + ($g['cols'] - 1) * $g['gutter'];
+        return $g;
+    }
+
+    // The place of $n columns from column $i (1 .. cols) of the grid of $kind: array(x, w) - its left and its width,
+    // the gutters between its columns in it. Both go to a stack ($o['x'], $o['w']) and to the width of a text. Out
+    // of 1 .. cols: logged once, the columns of it that are there (none: the nearest one).
+    /**
+     * @param string $kind
+     * @param int $i
+     * @param int $n
+     * @return array{int, int}
+     */
+    public static function span($kind, $i, $n = 1)
+    {
+        $g = self::grid($kind);
+        $i = (int) $i;
+        $n = (int) $n;
+        $a = max(1, min($g['cols'], $i));
+        $b = max($a, min($g['cols'], $i + max(1, $n) - 1));
+        if ($a !== $i || $n < 1 || $b !== $i + $n - 1)
+            self::once("span $kind $i $n", "kit: grid '$kind': no $n columns from $i, of 1.." . $g['cols'] . ": $a..$b");
+        $step = $g['col'] + $g['gutter'];
+        return array($g['x0'] + ($a - 1) * $step, ($b - $a + 1) * $step - $g['gutter']);
+    }
+
+    // The line $name (top, content, bottom) of the grid of $kind, y. A page with no such line (content of a dense
+    // one, another name): logged once, its top.
+    /**
+     * @param string $kind
+     * @param string $name
+     * @return int
+     */
+    public static function grid_line($kind, $name)
+    {
+        $g = self::grid($kind);
+        if (isset($g['lines'][$name]))
+            return $g['lines'][$name];
+        self::once("line $kind $name", "kit: grid '" . $g['kind'] . "': no line '$name', its top");
+        return $g['lines']['top'];
+    }
+}

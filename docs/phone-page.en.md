@@ -4,9 +4,9 @@ Open the Melange settings on a phone and save them. [← Contents](README.en.md)
 
 You need: a phone on the same home network as the Dune.
 
-1. In the Melange catalog, open the plugin settings (the gear on the bar at the top) and choose "Set up from a phone". Scan the QR code with your phone. The same screen is in the Dune settings: "Settings → Applications → Melange".
+1. In the Melange catalog, open the plugin settings (the gear on the bar at the top) and point your phone's camera at the code on the settings screen. The same screen is in the Dune settings: "Settings → Applications → Melange".
 
-   <img src="../screenshots/setup-qr.jpg" alt="Set up from a phone window with a QR code" width="100%">
+   <img src="../screenshots/setup-qr.jpg" alt="Melange settings screen on the Dune, the QR code on the right" width="100%">
 
 2. The home screen of the page opens on the phone. The top shows whether Melange is ready to watch; the settings sections are below.
 

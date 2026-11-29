@@ -37,7 +37,7 @@ On the Dune:
 
 ## The settings page does not open
 
-- **The bookmark stopped opening.** Most likely the Dune's address on your home network changed. Open the Melange settings on the Dune, scan the QR code again ("Set up from a phone") and update the bookmark.
+- **The bookmark stopped opening.** Most likely the Dune's address on your home network changed. Open the Melange settings on the Dune, scan the QR code on the screen again and update the bookmark.
 - **It does not open at all.** The phone must be on the same home network as the Dune: the page does not open over mobile internet.
 - **After "Change the link"** old bookmarks do not work: scan the new QR code.
 - **After "Load from a file"** the page opens by the link from the file: on the same Dune the old bookmark works again, on another one add the bookmark again ([Backup](backup.en.md)).
@@ -134,7 +134,7 @@ On the Dune, when starting a release:
 |---|---|
 | "Debrid has not downloaded the release yet, try again later" | the release is downloading in Debrid: try again later |
 | "Debrid gave an archive, not a video — pick another release" | the release is a RAR or ZIP archive, and the Dune does not play it: choose another one |
-| "Debrid blocked the release: copyright", "Debrid found no matching file in the release — pick another", "Debrid didn't return the video — pick another release" | choose another release |
+| "Debrid blocked the release: copyright", "Debrid found no matching file in the release — pick another", "Comet didn't return the video — pick another release" (the message may name another addon, AIOStreams or Debrid, instead of Comet) | choose another release |
 | "Debrid limit reached" | the account limit is used up: wait or choose another release |
 | "Debrid is temporarily unavailable — try again later" | the failure is on the Debrid side: try again in a few minutes or choose another release |
 | "Debrid rejected the key — check it and the subscription" | check the Debrid key in the Melange settings ([Debrid](debrid.en.md)) and whether the subscription is still active; with your own config, the key is set in AIOStreams |

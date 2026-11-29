@@ -1384,7 +1384,7 @@ function mel_catv_tab($media_url)
 }
 
 // The address of the main screen of the tab $tab. No $n: "cat_tab:<type>", a switch of the tab,
-// the focus on it (mel_catv_main_view). $n, a new id of a screen (cat_retry, mel_setup_refresh):
+// the focus on it (mel_catv_main_view). $n, a new id of a screen (cat_retry, mel_setup_apply):
 // "catalog:<n>" of the movies, "cat_tab:series:<n>", the focus where the shell puts it.
 /**
  * @param string $tab
@@ -1449,6 +1449,29 @@ function mel_catv_folder_view($media_url, $sel_state)
     return mel_catv_main_view($media_url, $sel_state);
 }
 
+// A label and a button of a screen of controls of the shell (mel_catv_message_view).
+/**
+ * @param string|null $title
+ * @param string $caption
+ * @return array<string, mixed>
+ */
+function mel_catv_msg_label($title, $caption)
+{
+    return mel_ctl('', GUI_CONTROL_LABEL, array(GuiLabelDef::caption => $caption), $title);
+}
+
+/**
+ * @param string $name
+ * @param string $caption
+ * @param array<string, mixed> $action
+ * @return array<string, mixed>
+ */
+function mel_catv_msg_button($name, $caption, $action)
+{
+    return mel_ctl($name, GUI_CONTROL_BUTTON, array(
+        GuiButtonDef::caption => $caption, GuiButtonDef::width => 600, GuiButtonDef::push_action => $action));
+}
+
 // A message instead of an empty screen $from, and a way to try again.
 /**
  * @param string $key
@@ -1464,8 +1487,8 @@ function mel_catv_message_view($key, $lang, $from)
         PluginFolderView::multiple_views_supported => false,
         PluginFolderView::data => array(
             PluginControlsFolderView::defs => array(
-                mel_setup_label(null, mel_tr($lang, $key)),
-                mel_setup_button('retry', mel_tr($lang, 'cat_retry'), mel_input('cat_retry', array('from' => $from)))),
+                mel_catv_msg_label(null, mel_tr($lang, $key)),
+                mel_catv_msg_button('retry', mel_tr($lang, 'cat_retry'), mel_input('cat_retry', array('from' => $from)))),
             PluginControlsFolderView::initial_sel_ndx => -1));
 }
 

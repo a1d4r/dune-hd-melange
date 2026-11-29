@@ -81,7 +81,10 @@ define('MEL_DELAY_INPUT', 10000);
 require_once dirname(__FILE__) . '/voices.php';
 require_once dirname(__FILE__) . '/voices_parse.php';
 require_once dirname(__FILE__) . '/view_gcomps.php';
-// The components of the UI kit (row, stack, text, icon) over gcomps.php.
+// The UI kit over gcomps.php, one class MelKit in three files: its layout core (text, icon, row, stack), its components
+// and the builders of the screens.
+require_once dirname(__FILE__) . '/kit_layout.php';
+require_once dirname(__FILE__) . '/kit_comp.php';
 require_once dirname(__FILE__) . '/kit.php';
 // The overlay of a GComps screen (the side panel, a dialog, a wait of our own): its open, close and state.
 require_once dirname(__FILE__) . '/kit_ovl.php';
@@ -716,7 +719,7 @@ function mel_settings_sig()
 }
 
 // mel_settings_read of data_dir; why settings.json was not read goes to the
-// log when it or the file changes (the QR dialog reads it every 1.5 s).
+// log when it or the file changes (it is read at every operation of the plugin, mel_settings_load).
 /**
  * @return MelSettings
  */
@@ -736,6 +739,20 @@ function mel_settings_read_logged()
     return $s;
 }
 
+// The token in web_token, the file only read: '' when there is none, it is a symlink, not readable or not valid.
+/**
+ * @return string
+ */
+function mel_token_read()
+{
+    $f = mel_data_dir() . '/' . MEL_TOKEN_FILE;
+    clearstatcache();
+    if (mel_data_dir() === '' || is_link($f) || !is_file($f) || !is_readable($f))
+        return '';
+    $t = trim((string) file_get_contents($f, false, null, 0, 64));
+    return mel_token_ok($t) ? $t : '';
+}
+
 // The token in web_token, the file written anew with it: a new file is of
 // php_server, and the page gives settings.json to the owner of web_token (a
 // restored backup - chown -R, chmod -R 777 - may have given the old one to
@@ -750,11 +767,8 @@ function mel_token_rewrite(&$ok = null)
 {
     $ok = false;
     $f = mel_data_dir() . '/' . MEL_TOKEN_FILE;
-    clearstatcache();
-    if (mel_data_dir() === '' || is_link($f) || !is_file($f) || !is_readable($f))
-        return '';
-    $t = trim((string) file_get_contents($f, false, null, 0, 64));
-    if (!mel_token_ok($t))
+    $t = mel_token_read();
+    if ($t === '')
         return '';
     $ok = mel_write_file($f, $t);
     if (!$ok)
@@ -822,7 +836,7 @@ function mel_qr_png_side($png)
     return $wh['w'] === $wh['h'] && $wh['w'] > 0 && $wh['w'] <= 2000 ? $wh['w'] : 0;
 }
 
-// The QR picture of $text (MelQrPng::make with $scale, $max_side, $mask) in
+// The QR picture of $text (MelQrPng::make with $scale, $max_side, $mask, the quiet zone $quiet modules) in
 // tmp_dir, "<$group><$list><md5 of $text>.png": the shell caches pictures by
 // path, so another text gets another name. Made once, then taken from there.
 // The other <$group>*.png go, but those of the same $list ('' keeps none).
@@ -836,9 +850,10 @@ function mel_qr_png_side($png)
  * @param int $max_side
  * @param int $mask
  * @param string $tag
+ * @param int $quiet
  * @return array{string, int}|null
  */
-function mel_qr_file($group, $list, $text, $scale, $max_side, $mask, $tag)
+function mel_qr_file($group, $list, $text, $scale, $max_side, $mask, $tag, $quiet = 4)
 {
     $tmp = isset(DuneSystem::$properties['tmp_dir_path']) ? rtrim(strval(DuneSystem::$properties['tmp_dir_path']), '/') : '';
     if ($tmp === '' || !function_exists(Mel::$zlib) || (!is_dir($tmp) && !mkdir($tmp, 0755, true)))
@@ -857,7 +872,7 @@ function mel_qr_file($group, $list, $text, $scale, $max_side, $mask, $tag)
     }
     require_once dirname(__FILE__) . '/qrpng.php';
     $t = microtime(true);
-    $qr = MelQrPng::make($text, $scale, 4, $max_side, $mask);
+    $qr = MelQrPng::make($text, $scale, $quiet, $max_side, $mask);
     if (!mel_write_file($png, $qr['png']))
     {
         mel_log("$tag: QR not written to tmp_dir");
@@ -1969,11 +1984,13 @@ function mel_folder_view($media_url, $sel_state)
     // none: the main screen under it keeps its own, its ticks wait for those of that screen (mel_pg_tick).
     mel_pg_view_asked($media_url);
     mel_mlv_view_asked($media_url);
-    // "setup:<n>": the same screen redrawn by mel_setup_refresh; a first run: the
-    // settings in place of the catalog until a source is ready (v2: Lampac alone too).
-    if ($media_url === 'setup' || strpos($media_url, 'setup:') === 0 ||
-        (!Mel::$settings['ready'] && mel_catv_is_main($media_url)))
-        return mel_setup_folder_view($media_url);
+    // The settings screen shown is under this one from now: no ticks of it (mel_setup_view_asked).
+    mel_setup_view_asked($media_url);
+    // The settings screen by its address (mel_setup_params); a first run: the settings in place of the catalog until
+    // a source is ready (v2: Lampac alone too).
+    $setup = mel_setup_params($media_url);
+    if ($setup !== null && (!isset($setup['first']) || !Mel::$settings['ready']))
+        return mel_setup_folder_view($media_url, $sel_state);
     if (strpos($media_url, 'info:') === 0)
         return mel_info_folder_view($media_url, $sel_state);
     if (mel_catv_is_screen($media_url))
@@ -2632,7 +2649,8 @@ function mel_ctl($name, $kind, $def, $title = null)
 // --- The windows of the shell as dialogs of our own over our screens (UI kit; kit_dlg.php).
 
 // The record (MelOvlScreen, kit_ovl.php) of the screen with an overlay whose own input $in of control $control is, its
-// reply shown over it: the list of releases or the online list (mel_gc_scr_in), the own card (mel_oc_scr_in). null: of
+// reply shown over it: the list of releases or the online list (mel_gc_scr_in), the own card (mel_oc_scr_in), the
+// settings screen (mel_setup_scr_in). null: of
 // none of them (the rows, the card of the Dune, the player, a window of the shell, a screen with no overlay: a person,
 // the files of TorrServer), or its overlay is open (nothing of the screen comes under it).
 /**
@@ -2644,7 +2662,10 @@ function mel_scr_of($in, $control)
 {
     if (!is_string($control))
         return null;
-    $scr = strpos($control, 'card_') === 0 ? mel_oc_scr_in($in, $control) : mel_gc_scr_in($in, $control);
+    if (strpos($control, 'card_') === 0)
+        $scr = mel_oc_scr_in($in, $control);
+    else
+        $scr = strpos($control, 'setup_') === 0 ? mel_setup_scr_in($in, $control) : mel_gc_scr_in($in, $control);
     return $scr && !mel_ovl_open_on($scr['owner']) ? $scr : null;
 }
 
