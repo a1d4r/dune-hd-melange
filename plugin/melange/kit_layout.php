@@ -7,7 +7,8 @@
 // items out by those edges, not by the boxes of the components: down - the
 // top of the capitals, the bottom of the descenders, the strokes of an icon,
 // the edge of a box; across - the advances of a text, the plate, the size of
-// an icon (its place, whatever is drawn in it).
+// an icon (its place, whatever is drawn in it). The grid of a page (grid,
+// span, grid_line): the arithmetic of its tokens, no component.
 // The base of the classes of the kit (MelKitComp of kit_comp.php, MelKit of
 // kit.php), which the callers name as MelKit::; it calls no component and no
 // builder of a screen. Required by kit_comp.php; calls mel_log (main.php), mel_clean
@@ -72,8 +73,9 @@ class MelKitLayout
     // true of a block of block()), what check_align holds to the token. A
     // stack that sets the x of its blocks also has align and x0, x1 of its
     // column; a row with a spring x0, x1, its edges, and spring, how many
-    // of its items stand before the spring.
-    /** @var list<array{kind: string, name: string, token: int|string|list<int|string>, els: list<array<string, mixed>>, align?: string, x0?: int, x1?: int, spring?: int}>|null */
+    // of its items stand before the spring. The root of a page (MelKit::page)
+    // adds an entry of kind page: grid, the kind of the page, and places.
+    /** @var list<array{kind: string, name: string, token: int|string|list<int|string>, els: list<array<string, mixed>>, align?: string, x0?: int, x1?: int, spring?: int, grid?: string, places?: list<array<string, mixed>>}>|null */
     public static $trace = null;
     /** @var array{wide: string, faces: array<string, array{upem: int, avg: int, w: array<string, int>}>}|null */
     private static $font = null;
@@ -771,13 +773,13 @@ class MelKitLayout
         return 0;
     }
 
-    // $more: what the entry has besides (align, x0, x1, spring).
+    // $more: what the entry has besides (align, x0, x1, spring; grid and places of a page).
     /**
      * @param string $kind
      * @param list<MelKitItem> $items
      * @param int|string|list<int|string> $gap
      * @param string $name
-     * @param array{align?: string, x0?: int, x1?: int, spring?: int} $more
+     * @param array{align?: string, x0?: int, x1?: int, spring?: int, grid?: string, places?: list<array<string, mixed>>} $more
      * @return void
      */
     protected static function trace($kind, $items, $gap, $name, $more = array())
@@ -1145,5 +1147,66 @@ class MelKitLayout
         if ($items && ($seen[0] !== $out['x0'] || $seen[1] !== $out['x1']))
             $out += array('ix0' => $seen[0], 'ix1' => $seen[1]);
         return $out;
+    }
+
+    // --- The grid of a page (MEL_K_GRID_*): arithmetic of the tokens. The root that sets blocks by it is
+    // MelKit::page(), the only place a coordinate of the screen comes from.
+
+    // The grid of a page of $kind, one word of the screen: wide (the settings, an error, a wait, the card) or dense
+    // (the lists). x0, x1: its left and right margins as x of the screen (the right one: 1920 less the margin); cols
+    // columns col wide, gutter apart, from x0 to x1 - a dictionary of widths, no block has to keep to them; lines:
+    // its lines down by name, y - top, bottom and, only of a wide page, content (the top of what stands under its
+    // head; a dense page has its title on top). Another kind: logged once, wide.
+    /**
+     * @param string $kind
+     * @return array{kind: string, x0: int, x1: int, cols: int, col: int, gutter: int, lines: array<string, int>}
+     */
+    public static function grid($kind)
+    {
+        $lines = array('top' => MEL_K_GRID_TOP, 'bottom' => MEL_K_GRID_BOTTOM);
+        if ($kind === 'dense')
+            return array('kind' => 'dense', 'x0' => MEL_K_GRID_MARGIN_DENSE, 'x1' => 1920 - MEL_K_GRID_MARGIN_DENSE,
+                'cols' => MEL_K_GRID_COLS, 'col' => MEL_K_GRID_COL, 'gutter' => MEL_K_GRID_GUTTER_DENSE, 'lines' => $lines);
+        if ($kind !== 'wide')
+            self::miss('kind of a page', (string) $kind);
+        return array('kind' => 'wide', 'x0' => MEL_K_GRID_MARGIN_WIDE, 'x1' => 1920 - MEL_K_GRID_MARGIN_WIDE,
+            'cols' => MEL_K_GRID_COLS, 'col' => MEL_K_GRID_COL, 'gutter' => MEL_K_GRID_GUTTER_WIDE,
+            'lines' => $lines + array('content' => MEL_K_GRID_CONTENT));
+    }
+
+    // The place of $n columns from column $i (1 .. cols) of the grid of $kind: array(x, w) - its left and its width,
+    // the gutters between its columns in it. Both go to a stack ($o['x'], $o['w']) and to the width of a text. Out
+    // of 1 .. cols: logged once, the columns of it that are there (none: the nearest one).
+    /**
+     * @param string $kind
+     * @param int $i
+     * @param int $n
+     * @return array{int, int}
+     */
+    public static function span($kind, $i, $n = 1)
+    {
+        $g = self::grid($kind);
+        $a = max(1, min($g['cols'], (int) $i));
+        $b = max($a, min($g['cols'], (int) $i + max(1, (int) $n) - 1));
+        if ($a !== $i || $n < 1 || $b !== $i + $n - 1)
+            self::once("span $kind $i $n", "kit: grid '$kind': no $n columns from $i, of 1.." . $g['cols'] . ": $a..$b");
+        $step = $g['col'] + $g['gutter'];
+        return array($g['x0'] + ($a - 1) * $step, ($b - $a + 1) * $step - $g['gutter']);
+    }
+
+    // The line $name (top, content, bottom) of the grid of $kind, y. A page with no such line (content of a dense
+    // one, another name): logged once, its top.
+    /**
+     * @param string $kind
+     * @param string $name
+     * @return int
+     */
+    public static function grid_line($kind, $name)
+    {
+        $g = self::grid($kind);
+        if (isset($g['lines'][$name]))
+            return $g['lines'][$name];
+        self::once("line $kind $name", "kit: grid '" . $g['kind'] . "': no line '$name', its top");
+        return $g['lines']['top'];
     }
 }
