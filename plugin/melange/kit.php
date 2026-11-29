@@ -314,7 +314,7 @@ class MelKit extends MelKitComp
     // The line «Готово» of a check list as the group $id: the button $label (k_icon_check; $state '' or focus, see
     // button) and, on the baseline of its label, $count (MEL_K_PX_CAPTION, text 3: «Выбрано: 2 из 9»; '' none) - a
     // row as wide as the column done of the panel, a spring between the two: the count ends at the right edge of the
-    // content. Edges: those of the button and the count.
+    // content, cut with "…" to what the button and -m- leave of the column. Edges: those of the button and the count.
     /**
      * @param string $id
      * @param string $label
@@ -324,13 +324,15 @@ class MelKit extends MelKitComp
      */
     public static function panel_done($id, $label, $count, $state = '')
     {
+        $w = self::panel_w('done');
         $items = array(self::button($label, 'k_icon_check', $state));
         if ($count !== '')
         {
             $items[] = self::spring();
-            $items[] = self::text($count, MEL_K_PX_CAPTION, MEL_K_C_TEXT3);
+            $items[] = self::text($count, MEL_K_PX_CAPTION, MEL_K_C_TEXT3,
+                array('w' => max(0, $w - ($items[0]['x1'] - $items[0]['x0']) - MEL_K_GAP_M)));
         }
-        return self::group($id, self::row($items, 'm', 'panel done', false, array('w' => self::panel_w('done'))));
+        return self::group($id, self::row($items, 'm', 'panel done', false, array('w' => $w)));
     }
 
     // The side panel V2 over a screen (r5 panel, r6 sub_panel) from the top down by stack: the head (panel_head)
