@@ -275,7 +275,8 @@ class MelKitLayout
     // $s (valid UTF-8, its runs of spaces one) in lines of $w at most, broken
     // after spaces and after the separators of mel_gc_word_end (_ - / , ) ] .,
     // a dot not before a digit: "5.1" stays whole), so the name of a torrent
-    // "Show.S01.2160p.WEB-DL" wraps at its dots and dashes; a word wider than
+    // "Show.S01.2160p.WEB-DL" wraps at its dots and dashes; an address cut to
+    // its host (mel_url_short: "(https://host/…):") is not broken; a word wider than
     // a line by characters. A line has no spaces at its ends. More than $n
     // lines: the last ends with "…".
     /**
@@ -307,6 +308,9 @@ class MelKitLayout
             if (count($lines) > $n)
                 break;
             $e = mel_gc_word_end($s, $p, ' _-/,)].', $len);
+            // An address cut to its host is one word, with its bracket and what stands after it up to the space.
+            if (preg_match('~\G\(?[a-z]+://[^\s/]+/\xE2\x80\xA6\S* ?~', $s, $m, 0, $p))
+                $e = $p + strlen($m[0]);
             $word = (string) substr($s, $p, $e - $p);
             if ($cur === '')
                 $word = ltrim($word, ' ');
