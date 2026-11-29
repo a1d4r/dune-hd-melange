@@ -11,9 +11,6 @@ require_once dirname(__FILE__) . '/kit_comp.php';
 
 class MelKit extends MelKitComp
 {
-    // The logo of Melange (the icon of the plugin) in the head of a screen with no logo of a title (error_screen).
-    const LOGO = 'plugin_file://icons/logo.png';
-
     // --- The side panel on the right (stage 6a): the builders. The keys, the state of an open panel and its changes:
     // kit_panel.php. Coordinates of the panel (its left 0, the top of the screen 0).
 
@@ -25,7 +22,8 @@ class MelKit extends MelKitComp
     //             MEL_K_ICON_PANEL_MOVE);
     //   label     MEL_K_PX_ROW, MEL_K_PANEL_INSET + MEL_K_PANEL_INNER from the left, after the icon or the square:
     //   icon      k_icon_* ('' or none: no icon), or check (true or false: k_icon_square-check, k_icon_square; an
-    //             unchecked square text 3 off focus), MEL_K_ICON_PANEL by its box -MEL_K_ICON_GAP_PANEL- the label;
+    //             unchecked square text 3 off focus), MEL_K_ICON_PANEL (its strokes from the left, in a column that
+    //             wide) -MEL_K_ICON_GAP_PANEL- the label;
     //   detail    after the label « · detail» in text 2 («Debrid · Real-Debrid»), cut first;
     // on the right, as far from the right edge, one of: value (text 2) -xs- the chevron › MEL_K_ICON_PANEL_CHEVRON
     // when chevron (a submenu); count (MEL_K_PX_CAPTION, text 3: «6» balancers of a voice); picked, the chosen one
@@ -55,15 +53,15 @@ class MelKit extends MelKitComp
         $right = array();
         $rgap = array();
         if ($state === 'move')
-            $right[] = self::icon('k_icon_arrow-up-down', MEL_K_ICON_PANEL_MOVE, $fg2, 0, 0, array('box' => true));
+            $right[] = self::icon('k_icon_arrow-up-down', MEL_K_ICON_PANEL_MOVE, $fg2);
         elseif (!empty($r['picked']))
         {
             if (isset($r['way']) && $r['way'] !== '')
             {
-                $right[] = self::icon($r['way'], MEL_K_ICON_SORT, $fg2, 0, 0, array('box' => true));
+                $right[] = self::icon($r['way'], MEL_K_ICON_SORT, $fg2);
                 $rgap[] = MEL_K_GAP_S;
             }
-            $right[] = self::icon('k_icon_check', MEL_K_ICON_PANEL, $fg, 0, 0, array('box' => true));
+            $right[] = self::icon('k_icon_check', MEL_K_ICON_PANEL, $fg);
         }
         elseif (isset($r['count']) && $r['count'] !== '')
             $right[] = self::text($r['count'], MEL_K_PX_CAPTION, $fg3);
@@ -75,7 +73,7 @@ class MelKit extends MelKitComp
                 $rgap[] = MEL_K_GAP_XS;
             }
             if (!empty($r['chevron']))
-                $right[] = self::icon('k_icon_chevron-right', MEL_K_ICON_PANEL_CHEVRON, $fg2, 0, 0, array('box' => true));
+                $right[] = self::icon('k_icon_chevron-right', MEL_K_ICON_PANEL_CHEVRON, $fg2);
             else
                 $rgap = array();
         }
@@ -91,10 +89,10 @@ class MelKit extends MelKitComp
         }
         $left = array();
         if (isset($r['check']))
-            $left[] = self::icon($r['check'] ? 'k_icon_square-check' : 'k_icon_square', MEL_K_ICON_PANEL,
-                $r['check'] ? $fg : $fg3, 0, 0, array('box' => true));
+            $left[] = self::slot(self::icon($r['check'] ? 'k_icon_square-check' : 'k_icon_square', MEL_K_ICON_PANEL,
+                $r['check'] ? $fg : $fg3), MEL_K_ICON_PANEL);
         elseif (isset($r['icon']) && $r['icon'] !== '')
-            $left[] = self::icon($r['icon'], MEL_K_ICON_PANEL, $fg, 0, 0, array('box' => true));
+            $left[] = self::slot(self::icon($r['icon'], MEL_K_ICON_PANEL, $fg), MEL_K_ICON_PANEL);
         $gaps = $left ? array(MEL_K_ICON_GAP_PANEL) : array();
         $lx = $cx0 + ($left ? MEL_K_ICON_PANEL + MEL_K_ICON_GAP_PANEL : 0);
         $room = max(0, $edge - $lx);
@@ -384,7 +382,8 @@ class MelKit extends MelKitComp
     // (MEL_K_C_SCRIM, one for all the screens) over the screen and the window {id}_win, MEL_K_DIALOG_W wide, centred on
     // the screen: the plate dialog and over it its outline dialog_line. In it from the top down by stack, -l- from its
     // top: the head {id}_head, the title (MEL_K_PX_STATUS_TITLE, text 1, 2 lines a step MEL_K_STEP_DIALOG_TITLE) after
-    // the icon (MEL_K_ICON_DIALOG, its box at MEL_K_DIALOG_PAD -MEL_K_ICON_GAP_DIALOG- the title, on the centre of the
+    // the icon (MEL_K_ICON_DIALOG, in a column that wide, its strokes from MEL_K_DIALOG_PAD -MEL_K_ICON_GAP_DIALOG- the
+    // title, on the centre of the
     // capitals of its first line; the rhythm goes by the title, the icon stands over it, as r6) -s- the text {id}_text
     // (MEL_K_PX_DESCRIPTION, text 2, 3 lines a step MEL_K_STEP_DIALOG_TEXT) -m- the buttons {id}_b0, {id}_b1, …
     // (button, MEL_K_DIALOG_BTN_GAP apart, from MEL_K_DIALOG_PAD) -l- the bottom of the window (no buttons: -m-). The text and what
@@ -485,11 +484,13 @@ class MelKit extends MelKitComp
     //   {id}_bg   the background: of a title (bg, its card/v1 with the logo baked in; nl while it loads and when it
     //             fails) under the mask k_mask_page; none (bg '') the background of the screens with no
     //             title (page_back). With no logo (bg '' or logo false) the head of Melange: its logo MEL_K_PAGE_LOGO
-    //             at (MEL_K_PAGE_X, MEL_K_PAGE_LOGO_Y) -m- «Melange» (MEL_K_PX_PAGE_TITLE, text 1, the top of its
+    //             (the icon of the plugin; what is seen of it from MEL_K_PAGE_X, its box from MEL_K_PAGE_LOGO_Y)
+    //             -m- «Melange» (MEL_K_PX_PAGE_TITLE, text 1, the top of its
     //             capitals at MEL_K_PAGE_NAME_Y) -xs- sub (MEL_K_PX_CAPTION, text 3: «Каталог», the name of the title;
     //             '' none);
     //   {id}_col  the column, from the top down by stack: the bottom of the logo of card/v1 (MEL_K_PAGE_LOGO_BOTTOM) -l-
-    //             (no logo: from MEL_K_PAGE_TOP) the head {id}_head, the icon (MEL_K_ICON_PAGE, its box at
+    //             (no logo: from MEL_K_PAGE_TOP) the head {id}_head, the icon (MEL_K_ICON_PAGE, in a column that
+    //             wide, its strokes from
     //             MEL_K_PAGE_X -MEL_K_ICON_GAP_PAGE- the title, on its line; the rhythm goes by the
     //             title) and the title (MEL_K_PX_PAGE_TITLE, text 1, one line cut with «…» at MEL_K_PAGE_TEXT_W) -xs- the
     //             text {id}_text (MEL_K_PX_DESCRIPTION, text 2, 3 lines a step MEL_K_STEP_DIALOG_TEXT) -s- the bar
@@ -514,6 +515,10 @@ class MelKit extends MelKitComp
         $bg = isset($v['bg']) ? (string) $v['bg'] : '';
         $logo = $bg !== '' && !empty($v['logo']);
         $x = MEL_K_PAGE_X;
+        $icon = isset($v['icon']) ? (string) $v['icon'] : '';
+        // The texts start on one line whatever the icon (and with none): after its column, not after its strokes.
+        $ic = $icon !== '' ? self::slot(self::icon($icon, MEL_K_ICON_PAGE, self::tone_color('page tone',
+            isset($v['tone']) ? (string) $v['tone'] : '')), MEL_K_ICON_PAGE) : null;
         $tx = $x + MEL_K_ICON_PAGE + MEL_K_ICON_GAP_PAGE;
         $x1 = $tx + MEL_K_PAGE_TEXT_W;
         $back = self::page_bg($bg, isset($v['nl']) && is_string($v['nl']) ? $v['nl'] : null, $logo,
@@ -528,15 +533,8 @@ class MelKit extends MelKitComp
         }
         $t = self::text(isset($v['title']) ? (string) $v['title'] : '', MEL_K_PX_PAGE_TITLE, MEL_K_C_TEXT1, $tx, 0,
             array('w' => MEL_K_PAGE_TEXT_W));
-        $head = $t;
-        $icon = isset($v['icon']) ? (string) $v['icon'] : '';
-        if ($icon !== '')
-        {
-            $fg = self::tone_color('page tone', isset($v['tone']) ? (string) $v['tone'] : '');
-            // The row sets the title where it is (the first text), the icon on its line; the rhythm goes by the title.
-            $head = self::row(array(self::icon($icon, MEL_K_ICON_PAGE, $fg, 0, 0, array('box' => true)), $t),
-                MEL_K_ICON_GAP_PAGE, $x, null, 'page head', true);
-        }
+        // The row sets the title where it is (the first text), the icon on its line; the rhythm goes by the title.
+        $head = $ic !== null ? self::row(array($ic, $t), MEL_K_ICON_GAP_PAGE, $x, null, 'page head', true) : $t;
         $blocks[] = self::wide("{$p}_head", $head, $x, $x1);
         // The last block ends with a text: the gap under it a step less (its bottom has the descenders).
         $txt = true;
@@ -598,7 +596,8 @@ class MelKit extends MelKitComp
     //   {id}_bg     the background of a screen with no title and the head of Melange with sub («версия 0.71.0»), as
     //               error_screen;
     //   {id}_col    the left column, from MEL_K_PAGE_TOP down by stack:
-    //               the status {id}_status, the icon (MEL_K_ICON_SETUP_STATUS, its box at MEL_K_PAGE_X
+    //               the status {id}_status, the icon (MEL_K_ICON_SETUP_STATUS, its strokes from MEL_K_PAGE_X in a
+    //               column that wide
     //               -MEL_K_ICON_GAP_PAGE- the title, on its line; the rhythm goes by the title) and
     //               the title (MEL_K_PX_STATUS_TITLE, text 1);
     //               -xs- its lines {id}_l0, {id}_l1 (MEL_K_PX_SECONDARY, text 2; two at most);
@@ -644,17 +643,19 @@ class MelKit extends MelKitComp
     {
         $p = isset($v['id']) ? (string) $v['id'] : 'set';
         $x = MEL_K_PAGE_X;
-        $tx = $x + MEL_K_ICON_SETUP_STATUS + MEL_K_ICON_GAP_PAGE;
         $tw = MEL_K_PAGE_TEXT_W;
-        $x1 = $tx + $tw;
         $str = array();
         foreach (array('sub', 'icon', 'tone', 'title', 'sources_title', 'more', 'note') as $k)
             $str[$k] = isset($v[$k]) ? (string) $v[$k] : '';
+        // The texts start on one line whatever the icon (and with none): after its column, not after its strokes.
+        $ic = $str['icon'] !== '' ? self::slot(self::icon($str['icon'], MEL_K_ICON_SETUP_STATUS,
+            self::tone_color('setup tone', $str['tone'])), MEL_K_ICON_SETUP_STATUS) : null;
+        $tx = $x + MEL_K_ICON_SETUP_STATUS + MEL_K_ICON_GAP_PAGE;
+        $x1 = $tx + $tw;
         $head = self::text($str['title'], MEL_K_PX_STATUS_TITLE, MEL_K_C_TEXT1, $tx, 0, array('w' => $tw));
-        if ($str['icon'] !== '')
+        if ($ic !== null)
             // The row sets the title where it is (the first text), the icon on its line; the rhythm goes by the title.
-            $head = self::row(array(self::icon($str['icon'], MEL_K_ICON_SETUP_STATUS, self::tone_color('setup tone',
-                $str['tone']), 0, 0, array('box' => true)), $head), MEL_K_ICON_GAP_PAGE, $x, null, 'setup status', true);
+            $head = self::row(array($ic, $head), MEL_K_ICON_GAP_PAGE, $x, null, 'setup status', true);
         $blocks = array(self::wide("{$p}_status", $head, $x, $x1));
         $gaps = array();
         $lines = isset($v['lines']) && is_array($v['lines']) ? array_values($v['lines']) : array();
@@ -848,8 +849,9 @@ class MelKit extends MelKitComp
         if ($logo)
             return $back['defs'];
         $lx = MEL_K_PAGE_X + MEL_K_PAGE_LOGO;
-        $mark = self::box(array(mel_gc_image(mel_gc_at(MEL_K_PAGE_LOGO, MEL_K_PAGE_LOGO, MEL_K_PAGE_X, MEL_K_PAGE_LOGO_Y),
-            self::LOGO)), MEL_K_PAGE_X, MEL_K_PAGE_LOGO_Y, MEL_K_PAGE_LOGO, MEL_K_PAGE_LOGO);
+        // The logo as it is painted, what is seen of it from MEL_K_PAGE_X (as an icon and a button of the column).
+        $mark = self::icon(MEL_K_PIC_LOGO, MEL_K_PAGE_LOGO, '', 0, MEL_K_PAGE_LOGO_Y + MEL_K_PAGE_LOGO / 2);
+        $mark = self::move($mark, MEL_K_PAGE_X - $mark['x0'], 0);
         $name = array(self::text('Melange', MEL_K_PX_PAGE_TITLE, MEL_K_C_TEXT1, $lx + MEL_K_GAP_M));
         if ($sub !== '')
             $name[] = self::text($sub, MEL_K_PX_CAPTION, MEL_K_C_TEXT3, $lx + MEL_K_GAP_M, 0,
@@ -921,20 +923,17 @@ class MelKit extends MelKitComp
         }
         $W = max(MEL_K_DIALOG_W, min(MEL_K_DIALOG_W_MAX, $need + 2 * $pad));
         $icon = isset($v['icon']) ? (string) $v['icon'] : '';
-        $tx = $pad + ($icon !== '' ? MEL_K_ICON_DIALOG + MEL_K_ICON_GAP_DIALOG : 0);
+        // The title and the blocks start on one line whatever the icon: after its column, not after its strokes.
+        $ic = $icon !== '' ? self::slot(self::icon($icon, MEL_K_ICON_DIALOG, self::tone_color('dialog tone',
+            isset($v['tone']) ? (string) $v['tone'] : '')), MEL_K_ICON_DIALOG) : null;
+        $tx = $pad + ($ic !== null ? MEL_K_ICON_DIALOG + MEL_K_ICON_GAP_DIALOG : 0);
         $tw = $W - $pad - $tx;
         $time = $side !== '' ? self::text($side, MEL_K_PX_SECONDARY, MEL_K_C_TEXT3, 0, 0, array('w' => $tw)) : null;
         $t = self::text(isset($v['title']) ? (string) $v['title'] : '', MEL_K_PX_STATUS_TITLE, MEL_K_C_TEXT1, $tx, 0,
             array('w' => max(0, $tw - ($time !== null ? $time['x1'] - $time['x0'] + MEL_K_GAP_M : 0)), 'lines' => $lines,
                 'ls' => MEL_K_STEP_DIALOG_TITLE - MEL_K_PX_STATUS_TITLE));
-        $head = $t;
-        if ($icon !== '')
-        {
-            $fg = self::tone_color('dialog tone', isset($v['tone']) ? (string) $v['tone'] : '');
-            // The row sets the title where it is (the first text), the icon on its line; the rhythm goes by the title.
-            $head = self::row(array(self::icon($icon, MEL_K_ICON_DIALOG, $fg, 0, 0, array('box' => true)), $t),
-                MEL_K_ICON_GAP_DIALOG, $pad, null, 'dialog head', true);
-        }
+        // The row sets the title where it is (the first text), the icon on its line; the rhythm goes by the title.
+        $head = $ic !== null ? self::row(array($ic, $t), MEL_K_ICON_GAP_DIALOG, $pad, null, 'dialog head', true) : $t;
         $rows = array(array());
         $at = $pad;
         foreach ($items as $it)
@@ -969,8 +968,8 @@ class MelKit extends MelKitComp
 
     // Two texts of one line at the edges $x0 and $x1, $px: $l from the left in $cl, $r to the right in $cr; $r whole
     // (wider than the line: cut with «…»), $l cut MEL_K_GAP_M before it, not there when $r leaves it no room; '' no
-    // text ($r alone stands at $x1 all the same), both '' an empty line of its height. A row $name, its edges those of
-    // the text.
+    // text ($r alone stands at $x1 all the same), both '' an empty line of its height. A row $name as wide as the line,
+    // a spring between the two; its top and bottom those of the text.
     /**
      * @param string $l
      * @param string $r
@@ -986,14 +985,14 @@ class MelKit extends MelKitComp
     {
         $room = $x1 - $x0;
         $rt = $r !== '' ? self::text($r, $px, $cr, 0, 0, array('w' => $room)) : null;
-        if ($rt === null)
-            return self::row(array(self::text($l, $px, $cl, 0, 0, array('w' => $room))), 0, $x0, null, $name, true);
-        $rw = $rt['x1'] - $rt['x0'];
-        $room = max(0, $room - $rw - MEL_K_GAP_M);
-        if ($l === '' || !$room)
-            return self::row(array($rt), 0, $x1 - $rw, null, $name, true);
-        $lt = self::text($l, $px, $cl, 0, 0, array('w' => $room));
-        return self::row(array($lt, $rt), $x1 - $x0 - ($lt['x1'] - $lt['x0']) - $rw, $x0, null, $name, true);
+        $left = $rt === null ? $room : max(0, $room - ($rt['x1'] - $rt['x0']) - MEL_K_GAP_M);
+        $items = array();
+        if ($rt === null || ($l !== '' && $left))
+            $items[] = self::text($l, $px, $cl, 0, 0, array('w' => $left));
+        $items[] = self::spring($room);
+        if ($rt !== null)
+            $items[] = $rt;
+        return self::row($items, 0, $x0, null, $name, true);
     }
 
     // The window of frame $f with the middle $blocks, from the top down by stack: -l- from its top the head, the

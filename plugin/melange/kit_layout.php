@@ -34,14 +34,22 @@
 //             plate round a text the line of that text (the plate is centred
 //             on it), of a row its line, of a stack that of its first block;
 //   cy        the point it was asked to be centred at (a text: its line);
-//   base      only of a text and of what starts with one bare (a row, a
-//             stack, a group of it; not a plate with a text): the baseline of
-//             its first line. The texts of a row stand on one baseline, its
-//             icons and plates on the line of its first text;
-//   caps      it is or starts with a text (a row aligns to the first such);
+//   base      only of a text and of what stands as one (a stack that starts
+//             with a text, a row whose reference is a text, a group of them;
+//             not a plate with a text): the baseline of its first line. The
+//             texts of a row stand on the baseline of its reference, its
+//             icons and plates on its line;
+//   last      only of what has a text at its end: the baseline of the last
+//             line - of a text, of the last block of a stack, of the
+//             reference of a row;
+//   caps      it is or starts with a text (a row aligns to the first such:
+//             its reference);
+//   block     set by block(): a row sets it by the middle of its text, from
+//             the top of the capitals to the last baseline;
 //   ids       the ids of its components: those given as $o['id'] (at work
 //             too); in a test also the mk<n> the others get for the trace.
-// A text also has w, px, face, lines, step.
+// A text also has w, px, face, lines, step. The spring of a row (spring) is
+// an item of kind spring with no components: only row reads it.
 
 require_once dirname(__FILE__) . '/gcomps.php';
 
@@ -52,9 +60,12 @@ class MelKitLayout
     // stack add array('kind', 'name', 'token', 'els'): token, the gap as
     // given (a name of the rhythm xs, s, m, l or px; or a list of one per
     // pair); els, of each element its ids and its edges after the layout
-    // (x0, x1, top, bottom, mid; base, null of what has none), what
-    // check_align holds to the token.
-    /** @var list<array{kind: string, name: string, token: int|string|list<int|string>, els: list<array{ids: list<string>, x0: int, x1: int, top: int, bottom: int, mid: int|float, base: int|null}>}>|null */
+    // (x0, x1, top, bottom, mid; base, null of what has none; last and block
+    // true of a block of block()), what check_align holds to the token. A
+    // stack that sets the x of its blocks also has align and x0, x1 of its
+    // column; a row with a spring x0, x1, its edges, and spring, how many
+    // of its items stand before the spring.
+    /** @var list<array{kind: string, name: string, token: int|string|list<int|string>, els: list<array<string, mixed>>, align?: string, x0?: int, x1?: int, spring?: int}>|null */
     public static $trace = null;
     /** @var array{wide: string, faces: array<string, array{upem: int, avg: int, w: array<string, int>}>}|null */
     private static $font = null;
@@ -570,14 +581,15 @@ class MelKitLayout
             'top' => $base - (int) round($cap),
             'bottom' => $base + (count($lines) - 1) * $step + (int) round(MEL_K_LINE_DESC * $px),
             'mid' => $base - $line, 'cy' => $base - $line, 'caps' => true, 'ids' => $ids,
-            'w' => $w, 'px' => $px, 'face' => $face, 'lines' => $lines, 'base' => $base, 'step' => $step);
+            'w' => $w, 'px' => $px, 'face' => $face, 'lines' => $lines, 'base' => $base, 'step' => $step,
+            'last' => $base + (count($lines) - 1) * $step);
     }
 
-    // A picture of the table (an icon k_icon_*, a key k_key_*) $size px wide,
-    // the centre of its strokes (mid) at ($cx, $cy), in $color (mix_color).
-    // Its edges: the box of its strokes (ink). An unknown name: no component.
-    // $o: id; box, its left and right those of its box, not of its strokes
-    // (a button: the gap and the pad from the box of the icon, as in r5).
+    // A picture of the table (an icon k_icon_*, a key k_key_*, the logo) $size
+    // px wide, the centre of its strokes (mid) at ($cx, $cy), in $color
+    // (mix_color; '': as it is painted). Its edges: the box of its strokes
+    // (ink), on every side - a picture stands by what is seen of it, not by
+    // its box. An unknown name: no component. $o: id.
     /**
      * @param string $name
      * @param int $size
@@ -603,8 +615,11 @@ class MelKitLayout
         $ix = (int) round($cx - $mid[0] * $k);
         $iy = (int) round($cy - $mid[1] * $k);
         $img = mel_gc_image(mel_gc_at($size, (int) round($p['h'] * $k), $ix, $iy), $p['url']);
-        $img[GComponentDef::specific_def][GCompImageDef::mix_color] = $color;
-        $img[GComponentDef::specific_def][GCompImageDef::mix_alpha] = 255;
+        if ($color !== '')
+        {
+            $img[GComponentDef::specific_def][GCompImageDef::mix_color] = $color;
+            $img[GComponentDef::specific_def][GCompImageDef::mix_alpha] = 255;
+        }
         $ids = array();
         $id = self::id($o);
         if ($id !== null)
@@ -612,12 +627,24 @@ class MelKitLayout
             $img[GComponentDef::id] = $id;
             $ids[] = $id;
         }
-        $box = !empty($o['box']);
         return array('kind' => 'icon', 'defs' => array($img),
-            'x0' => $box ? $ix : $ix + (int) round($ink[0] * $k),
-            'x1' => $box ? $ix + $size : $ix + (int) round($ink[2] * $k),
+            'x0' => $ix + (int) round($ink[0] * $k), 'x1' => $ix + (int) round($ink[2] * $k),
             'top' => $iy + (int) round($ink[1] * $k), 'bottom' => $iy + (int) round($ink[3] * $k),
             'mid' => $iy + $mid[1] * $k, 'cy' => $iy + $mid[1] * $k, 'caps' => false, 'ids' => $ids);
+    }
+
+    // $it in a column $w wide from its visible left: its right $w from its
+    // left, whatever it shows - the icon of a line of a list, so the texts
+    // after the icons of the lines start on one line.
+    /**
+     * @param MelKitItem $it
+     * @param int $w
+     * @return MelKitItem
+     */
+    protected static function slot($it, $w)
+    {
+        $it['x1'] = $it['x0'] + $w;
+        return $it;
     }
 
     // Components of the caller as an item: their visible box ($x, $y, $w, $h
@@ -682,7 +709,7 @@ class MelKitLayout
         }
         $it['x0'] += $dx;
         $it['x1'] += $dx;
-        foreach (array('top', 'bottom', 'mid', 'cy', 'base') as $k)
+        foreach (array('top', 'bottom', 'mid', 'cy', 'base', 'last') as $k)
         {
             if (isset($it[$k]))
                 $it[$k] += $dy;
@@ -722,36 +749,86 @@ class MelKitLayout
         return 0;
     }
 
+    // $more: what the entry has besides (align, x0, x1, spring).
     /**
      * @param string $kind
      * @param list<MelKitItem> $items
      * @param int|string|list<int|string> $gap
      * @param string $name
+     * @param array{align?: string, x0?: int, x1?: int, spring?: int} $more
      * @return void
      */
-    protected static function trace($kind, $items, $gap, $name)
+    protected static function trace($kind, $items, $gap, $name, $more = array())
     {
         $els = array();
         foreach ($items as $it)
-            $els[] = array('ids' => $it['ids'], 'x0' => $it['x0'], 'x1' => $it['x1'], 'top' => $it['top'],
+        {
+            $el = array('ids' => $it['ids'], 'x0' => $it['x0'], 'x1' => $it['x1'], 'top' => $it['top'],
                 'bottom' => $it['bottom'], 'mid' => $it['mid'], 'base' => isset($it['base']) ? $it['base'] : null);
-        self::$trace[] = array('kind' => $kind, 'name' => $name, 'token' => $gap, 'els' => $els);
+            if (!empty($it['block']))
+                $el += array('block' => true, 'last' => isset($it['last']) ? $it['last'] : $it['bottom']);
+            $els[] = $el;
+        }
+        self::$trace[] = array('kind' => $kind, 'name' => $name, 'token' => $gap, 'els' => $els) + $more;
+    }
+
+    // The spring of a row $w wide (from its left): it takes the room the
+    // items of the row and their gaps leave of $w, so what stands after it
+    // ends at the right of the row - a text at the left, another at the right
+    // edge. One a row. It is not an item of the row: the gaps go by its
+    // items, as with no spring (the gap of the pair it stands in is the
+    // least gap of that pair).
+    /**
+     * @param int $w
+     * @return MelKitItem
+     */
+    public static function spring($w)
+    {
+        return array('kind' => 'spring', 'defs' => array(), 'x0' => 0, 'x1' => max(0, (int) $w), 'top' => 0,
+            'bottom' => 0, 'mid' => 0, 'cy' => 0, 'caps' => false, 'ids' => array());
+    }
+
+    // $it (a stack of texts, a text of some lines) as one block of a row:
+    // its line (mid) the middle from its top - the top of the capitals of
+    // its first line - to the baseline of its last line (with no text at its
+    // end: to its bottom), and no baseline of its own. A row sets it as it
+    // sets a plate, that middle on its line: the name and the version beside
+    // a logo stand by the centre of its drawing, row(logo, block(stack(name,
+    // version))). The descenders of the last line do not count: the block is
+    // what the eye takes for it.
+    /**
+     * @param MelKitItem $it
+     * @return MelKitItem
+     */
+    public static function block($it)
+    {
+        $it['mid'] = ($it['top'] + (isset($it['last']) ? $it['last'] : $it['bottom'])) / 2;
+        $it['cy'] = $it['mid'];
+        $it['caps'] = false;
+        $it['block'] = true;
+        unset($it['base']);
+        return $it;
     }
 
     // The items one after another, $gap (a token: px or a name of the rhythm
     // xs, s, m, l; or a list of one per pair)
     // between the visible right of one and the left of the next. One rule of
-    // the vertical for every row: its line is that of its first text (else of
-    // its first item); its texts (what has a base) stand on one baseline, the
-    // first of them on the line; its icons and plates have their mid on the
-    // line, to a pixel. So a small text beside a large one shares its
-    // baseline, and a plate with a text is centred as an icon is. $x: the
+    // the vertical for every row: its reference is its first text (what has
+    // caps; else its first item) and its line the line of that; its texts
+    // (what has a base) stand on the baseline of the reference, its icons
+    // and plates have their mid on the line, to a pixel. So a small text
+    // beside a large one shares its baseline, and a plate with a text is
+    // centred as an icon is. To a row it stands in, a row is what its
+    // reference is: its line, its baseline (none when the reference has
+    // none: a button), its last baseline. $x: the
     // left of the first (default: where it is); $y: where the line of the
     // first text is set (default: where it is). $by_text: its
     // top and bottom those of its texts (the top of the capitals of the first,
     // the bottom of the last), not of all its items: a row with a text in a
     // stack, its icon or a smaller text on its line, the rhythm by the text
-    // (as check_align takes the edge of such a block).
+    // (as check_align takes the edge of such a block). A spring among the
+    // items (spring): the row is as wide as the spring says, from its left,
+    // and what stands after the spring ends at its right.
     /**
      * @param list<MelKitItem> $items
      * @param int|string|list<int|string> $gap
@@ -763,6 +840,24 @@ class MelKitLayout
      */
     public static function row($items, $gap, $x = null, $y = null, $name = '', $by_text = false)
     {
+        // The spring: before which item it stands and the width of the row.
+        $spring = null;
+        $wide = 0;
+        $real = array();
+        foreach ($items as $it)
+        {
+            if ($it['kind'] !== 'spring')
+                $real[] = $it;
+            elseif ($spring === null)
+            {
+                $spring = count($real);
+                $wide = $it['x1'] - $it['x0'];
+            }
+            else
+                self::once("spring $name", "kit: row '$name': a second spring, not there");
+        }
+        $items = $real;
+        $n = count($items);
         $ref = 0;
         foreach ($items as $i => $it)
         {
@@ -775,11 +870,21 @@ class MelKitLayout
         if ($y !== null && $items)
             $items[$ref] = self::move($items[$ref], 0, (int) round($y - $items[$ref]['cy']));
         $line = $items ? $items[$ref]['mid'] : 0;
-        // The baseline of the row: of its first text, set by the line.
-        $base = null;
-        $at = $x !== null ? $x : ($items ? $items[0]['x0'] : 0);
+        // The baseline of the row: of its reference.
+        $base = $items && isset($items[$ref]['base']) ? $items[$ref]['base'] : null;
+        $gaps = array();
+        $room = $wide;
         foreach ($items as $i => $it)
         {
+            $gaps[$i] = $i + 1 < $n ? self::gap($gap, $i, 'row', $name) : 0;
+            $room -= $it['x1'] - $it['x0'] + $gaps[$i];
+        }
+        $left = $x !== null ? $x : ($items ? $items[0]['x0'] : 0);
+        $at = $left;
+        foreach ($items as $i => $it)
+        {
+            if ($i === $spring)
+                $at += max(0, $room);
             if ($i === $ref)
                 $dy = 0;
             elseif ($base !== null && isset($it['base']))
@@ -787,9 +892,7 @@ class MelKitLayout
             else
                 $dy = (int) round($line - $it['mid']);
             $items[$i] = self::move($it, $at - $it['x0'], $dy);
-            if ($base === null && isset($items[$i]['base']))
-                $base = $items[$i]['base'];
-            $at = $items[$i]['x1'] + ($i + 1 < count($items) ? self::gap($gap, $i, 'row', $name) : 0);
+            $at = $items[$i]['x1'] + $gaps[$i];
         }
         $out = self::join('row', $items);
         $out['mid'] = $line;
@@ -799,6 +902,15 @@ class MelKitLayout
         {
             $out['cy'] = $items[$ref]['cy'];
             $out['caps'] = $items[$ref]['caps'];
+            if (isset($items[$ref]['last']))
+                $out['last'] = $items[$ref]['last'];
+        }
+        $more = array();
+        if ($spring !== null)
+        {
+            $out['x0'] = $left;
+            $out['x1'] = max($out['x1'], $left + $wide);
+            $more = array('x0' => $out['x0'], 'x1' => $out['x1'], 'spring' => $spring);
         }
         $texts = array();
         foreach ($by_text ? $items : array() as $it)
@@ -812,7 +924,7 @@ class MelKitLayout
             $out['bottom'] = $texts[count($texts) - 1]['bottom'];
         }
         if (self::$trace !== null)
-            self::trace('row', $items, $gap, $name);
+            self::trace('row', $items, $gap, $name, $more);
         return $out;
     }
 
@@ -820,23 +932,58 @@ class MelKitLayout
     // xs, s, m, l for check_align, or px; or a list of one per pair) between
     // the visible bottom of one and the top of the next (the descenders of a
     // text to the top of the capitals, the strokes of an icon, the edge of a
-    // box). Under a text the gap is a step of the rhythm less than under a
-    // plate for the same look: its bottom has the room of the descenders.
-    // $y: the top of the first (default: where it is). Their x stay.
+    // box). $y: the top of the first (default: where it is). $o['align']:
+    // where the blocks stand across, in the column of the stack - left,
+    // their visible lefts on its left; right; center; fill, as left and each
+    // as wide as the column (its edges those of the column: a group of it
+    // keeps its geometry whatever its text). The column: from $o['x']
+    // (default: the leftmost of the blocks as they are) $o['w'] wide
+    // (default: as the widest of the blocks). No align (default): their x
+    // stay.
     /**
      * @param list<MelKitItem> $blocks
      * @param int|string|list<int|string> $gap
      * @param int|null $y
      * @param string $name
+     * @param array{align?: string, x?: int, w?: int} $o
      * @return MelKitItem
      */
-    public static function stack($blocks, $gap, $y = null, $name = '')
+    public static function stack($blocks, $gap, $y = null, $name = '', $o = array())
     {
+        $align = isset($o['align']) ? $o['align'] : '';
+        if (!in_array($align, array('', 'left', 'right', 'center', 'fill'), true))
+        {
+            self::once("stack align $align", "kit: stack '$name': no align '$align', none");
+            $align = '';
+        }
+        // The column: from the leftmost of the blocks, as wide as the widest, unless given.
+        $x0 = $x1 = 0;
+        if ($align !== '' && $blocks)
+        {
+            $x0 = $blocks[0]['x0'];
+            $w = 0;
+            foreach ($blocks as $b)
+            {
+                $x0 = min($x0, $b['x0']);
+                $w = max($w, $b['x1'] - $b['x0']);
+            }
+            if (isset($o['x']))
+                $x0 = (int) $o['x'];
+            $x1 = $x0 + (isset($o['w']) ? (int) $o['w'] : $w);
+        }
         $at = $y;
         foreach ($blocks as $i => $b)
         {
-            if ($at !== null)
-                $blocks[$i] = self::move($b, 0, $at - $b['top']);
+            $dx = 0;
+            if ($align === 'left' || $align === 'fill')
+                $dx = $x0 - $b['x0'];
+            elseif ($align === 'right')
+                $dx = $x1 - $b['x1'];
+            elseif ($align === 'center')
+                $dx = (int) round(($x0 + $x1 - $b['x0'] - $b['x1']) / 2);
+            $blocks[$i] = self::move($b, $dx, $at !== null ? $at - $b['top'] : 0);
+            if ($align === 'fill')
+                $blocks[$i]['x1'] = $x1;
             $at = $blocks[$i]['bottom'] + ($i + 1 < count($blocks) ? self::gap($gap, $i, 'stack', $name) : 0);
         }
         $out = self::join('stack', $blocks);
@@ -847,9 +994,13 @@ class MelKitLayout
             $out['caps'] = $blocks[0]['caps'];
             if (isset($blocks[0]['base']))
                 $out['base'] = $blocks[0]['base'];
+            $end = $blocks[count($blocks) - 1];
+            if (isset($end['last']))
+                $out['last'] = $end['last'];
         }
         if (self::$trace !== null)
-            self::trace('stack', $blocks, $gap, $name);
+            self::trace('stack', $blocks, $gap, $name, $align !== '' && $blocks ? array('align' => $align, 'x0' => $x0,
+                'x1' => $x1) : array());
         return $out;
     }
 

@@ -188,7 +188,7 @@ define('MEL_K_R_DIALOG', 20);
 define('MEL_K_R_QR', 16);
 define('MEL_K_R_BAR', 4);
 
-// Icon size by role: one PNG 96 per icon, the size is the image box.
+// Icon size by role: one PNG 96 per icon, the size is that of the image; its edges are its strokes.
 define('MEL_K_ICON_BUTTON', 30);
 define('MEL_K_ICON_PANEL', 32);
 define('MEL_K_ICON_PANEL_CHEVRON', 24);
@@ -213,10 +213,11 @@ define('MEL_K_ICON_GAP_BUTTON', 16);
 define('MEL_K_ICON_GAP_PANEL', 24);
 define('MEL_K_ICON_GAP_SORT', 6);
 define('MEL_K_ICON_GAP_SETUP_SOURCE', 16);
-define('MEL_K_ICON_GAP_DIALOG', 18);
-define('MEL_K_ICON_GAP_PAGE', 18);
+define('MEL_K_ICON_GAP_DIALOG', 16);
+define('MEL_K_ICON_GAP_PAGE', 16);
 
 // Pictures by role: a name of mel_k_pic().
+define('MEL_K_PIC_LOGO', 'k_logo');
 define('MEL_K_PIC_PAGE_BG', 'k_page_bg');
 
 /**
@@ -471,7 +472,8 @@ function mel_k_pic()
         'k_lang_orig' => array('url' => 'plugin_file://img/k_lang_orig.21a500cb.png', 'w' => 63, 'h' => 36, 'mid' => null, 'ink' => null),
         'k_key_info' => array('url' => 'plugin_file://img/k_key_info.4abf6008.png', 'w' => 96, 'h' => 96, 'mid' => array(48.0, 48.0), 'ink' => array(43, 16, 53, 80)),
         'k_mask_page' => array('url' => 'plugin_file://img/k_mask_page.bc9369ac.png', 'w' => 900, 'h' => 880, 'mid' => null, 'ink' => null),
-        'k_page_bg' => array('url' => 'plugin_file://img/k_page_bg.b36956f6.jpg', 'w' => 1920, 'h' => 1080, 'mid' => null, 'ink' => null)
+        'k_page_bg' => array('url' => 'plugin_file://img/k_page_bg.b36956f6.jpg', 'w' => 1920, 'h' => 1080, 'mid' => null, 'ink' => null),
+        'k_logo' => array('url' => 'plugin_file://icons/logo.png', 'w' => 200, 'h' => 200, 'mid' => array(100.0, 100.0), 'ink' => array(10, 10, 190, 190))
     );
     return $t;
 }

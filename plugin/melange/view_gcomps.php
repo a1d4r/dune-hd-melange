@@ -1371,7 +1371,7 @@ function mel_gc_card($st, $sel)
     // before the kit.
     list($status, $color) = mel_gc_card_status($r, $tt);
     list($icon, $icolor) = mel_gc_status_icon($r);
-    $i = is_null($r['cached']) ? null : MelKit::icon($icon, MEL_K_ICON_CACHED, $icolor, 0, 0, array('box' => true));
+    $i = is_null($r['cached']) ? null : MelKit::icon($icon, MEL_K_ICON_CACHED, $icolor);
     $tw = $sw - ($i ? $i['x1'] - $i['x0'] + MEL_K_GAP_XS : 0);
     $sl = mel_gc_status_k($status, MEL_K_PX_ROW, $tw, 3);
     if ($side)
@@ -1403,7 +1403,7 @@ function mel_gc_card($st, $sel)
     {
         $a = MelKit::stack(array(MelKit::text($tt['addon'], MEL_K_PX_CAPTION, MEL_K_C_TEXT3, $sx, 0),
             MelKit::text($addon, MEL_K_PX_ROW, MEL_K_C_TEXT2, $sx, 0, array('w' => $sw))), 'xs', 0, 'addon');
-        $a = MelKit::move($a, 0, MEL_GC_PH + (int) round(MEL_K_LINE_DESC * MEL_K_PX_ROW) - $a['bottom']);
+        $a = MelKit::move($a, 0, MEL_GC_PH - (isset($a['last']) ? $a['last'] : $a['bottom']));
         $addon_side = $side['bottom'] + MEL_K_GAP_S <= $a['top'];
         if ($addon_side)
             $d = array_merge($d, $a['defs']);
@@ -1783,7 +1783,7 @@ function mel_gc_tabs_from($st, $left, $right)
     $room = min(300, $right - $left);
     if ($from === '' || $room < 80)
         return array();
-    $i = MelKit::icon('k_icon_layers', MEL_K_ICON_SORT, MEL_K_C_TEXT3, 0, 0, array('box' => true));
+    $i = MelKit::icon('k_icon_layers', MEL_K_ICON_SORT, MEL_K_C_TEXT3);
     $t = MelKit::text($from, MEL_K_PX_ROW, MEL_K_C_TEXT2, 0, 0,
         array('w' => $room - ($i['x1'] - $i['x0']) - MEL_K_KEY_DOT_GAP));
     $row = MelKit::row(array($i, $t), MEL_K_KEY_DOT_GAP, 0, MEL_GC_TABS_MID, 'from');
