@@ -812,6 +812,105 @@ class MelKit extends MelKitComp
         return self::stack($blocks, $gaps, MEL_K_PAGE_TOP, 'setup phone');
     }
 
+    // --- The root of a page: the grid (grid, span, grid_line of kit_layout.php) to the coordinates of the screen.
+
+    // A page of $kind (one word: wide or dense, see grid) - blocks in the places of its grid, the only builder that
+    // sets a coordinate of the screen: what it takes is laid out by row and stack and stands nowhere yet.
+    // $id: the prefix of the ids of its panels. $back: the components of its background (page_back; array() none).
+    // $places, each a column of blocks set by stack from a line of the page:
+    //   blocks  the items, from the top down; gap, between them (as of stack: a name of the rhythm, or one a pair;
+    //           needed for two blocks and more);
+    //   cols    array(i, n): n columns from column i (span) - the column of the stack, its x and its width; or
+    //   side    'left' / 'right': a column at the left / right margin of the page; w, how wide (px, a size of the
+    //           kit: the plate of the code, the column ends at the right margin), default as its widest block;
+    //   align   of its blocks in the column, as of stack: left (default; of side right with no w: right), right,
+    //           center, fill. A group among the blocks is as wide as the column (stack), so a place with groups
+    //           takes cols or w;
+    //   line    the line of the page its first block has its top on: top (default), content; bottom - its last
+    //           block has its bottom on it. No such line of this page: logged, top (grid_line);
+    //   id      its blocks are the children of the panel {$id}_{id}, of the whole screen (its geometry is of no text,
+    //           focus or tick: change_gcomps replaces its children, mel_dlg_diff); none - they are of the panel of
+    //           the background {$id}_bg, over $back and under the panels of the places (the head of a page).
+    // A place with no blocks is not there; one with neither cols nor side: logged once, side left. In a test the
+    // trace gets the entry of the page: kind page, name $id, grid (the kind), els the places and places, of each
+    // x0, x1 (its column; x1 null of a side left with no w), align, line and y, by (cols, left, right: what it
+    // stands by) - check_align holds its blocks to the lines of the grid, the showcase draws the grid over the frame.
+    // Edges: the screen.
+    /**
+     * @param string $kind
+     * @param string $id
+     * @param list<MelGcComp> $back
+     * @param list<array<string, mixed>> $places
+     * @return MelKitItem
+     */
+    public static function page($kind, $id, $back, $places)
+    {
+        $g = self::grid($kind);
+        $full = mel_gc_at(1920, 1080, 0, 0);
+        $panels = array();
+        $items = array();
+        $at = array();
+        foreach ($places as $n => $pl)
+        {
+            $blocks = isset($pl['blocks']) && is_array($pl['blocks']) ? array_values($pl['blocks']) : array();
+            if (!$blocks)
+                continue;
+            $name = isset($pl['id']) ? "{$id}_" . $pl['id'] : "$id $n";
+            $w = isset($pl['w']) ? max(0, (int) $pl['w']) : null;
+            $side = isset($pl['side']) ? (string) $pl['side'] : '';
+            $by = $side === 'right' ? 'right' : 'left';
+            $align = 'left';
+            if (isset($pl['cols']) && is_array($pl['cols']) && isset($pl['cols'][0]))
+            {
+                list($x, $w) = self::span($g['kind'], (int) $pl['cols'][0], isset($pl['cols'][1]) ? (int) $pl['cols'][1] : 1);
+                $by = 'cols';
+            }
+            elseif ($side === 'right')
+            {
+                // With no width the blocks end at the margin; in a column of w they start at its left, as in columns.
+                $align = $w === null ? 'right' : 'left';
+                foreach ($w === null ? $blocks : array() as $b)
+                    $w = (int) max((int) $w, $b['x1'] - $b['x0']);
+                $x = $g['x1'] - (int) $w;
+            }
+            else
+            {
+                if ($side !== 'left')
+                    self::once("page place $name", "kit: page '$id': the place '$name' has neither cols nor side, side left");
+                $x = $g['x0'];
+            }
+            $o = array('align' => isset($pl['align']) ? (string) $pl['align'] : $align, 'x' => $x);
+            if ($w !== null)
+                $o['w'] = $w;
+            $line = isset($pl['line']) ? (string) $pl['line'] : 'top';
+            $y = self::grid_line($g['kind'], $line);
+            if (!isset($g['lines'][$line]))
+                $line = 'top';
+            $gap = isset($pl['gap']) ? $pl['gap'] : array();
+            if ($line === 'bottom')
+            {
+                $st = self::stack($blocks, $gap, null, $name, $o);
+                $st = self::move($st, 0, $y - $st['bottom']);
+            }
+            else
+                $st = self::stack($blocks, $gap, $y, $name, $o);
+            if (isset($pl['id']))
+                $panels[] = mel_gc_panel($name, $full, $st['defs']);
+            else
+                $back = array_merge($back, $st['defs']);
+            $items[] = $st;
+            $at[] = array('x0' => $x, 'x1' => $w !== null ? $x + $w : null, 'align' => $o['align'], 'line' => $line,
+                'y' => $y, 'by' => $by);
+        }
+        if ($back)
+            array_unshift($panels, mel_gc_panel("{$id}_bg", $full, $back));
+        if (self::$trace !== null)
+            self::trace('page', $items, array(), $id, array('grid' => $g['kind'], 'places' => $at));
+        $out = self::box($panels, 0, 0, 1920, 1080);
+        $out['kind'] = 'page';
+        return $out;
+    }
+
     // The background of a screen with no title, of the whole screen: the picture $pic of mel_k_pic() (its role:
     // [pic.role] page_bg of the tokens) and over it the shade $shade (#AARRGGBB), its own token, not the one under the
     // windows; with the alpha 00 there is no shade, the picture is dark as it is.
