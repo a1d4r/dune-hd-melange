@@ -508,12 +508,19 @@ function mel_cgi_lp_check_post($dir)
 
 // --- The check of a server of "Download to server" ("Проверить" of a block).
 
-// No connection to a server of "Download to server" (curl $errno) -> the line
-// for the page: its certificate is not taken (mel_net_cert_errno) - the
-// checkbox of its block, as srv_err_cert on the Dune; else mel_cgi_srv_net.
+// No connection to the server $srv of "Download to server" (curl $errno, its
+// text $error) -> the line for the page: https to its http port
+// (mel_net_http_port) - as srv_err_http_port(_syn) on the Dune; its
+// certificate is not taken (mel_net_cert_errno) - the checkbox of its block,
+// as srv_err_cert on the Dune; else mel_cgi_srv_net.
 // Not for AIOStreams (mel_cgi_aio_why): no such checkbox there.
-function mel_cgi_srv_net_line($errno)
+function mel_cgi_srv_net_line($errno, $srv, $error)
 {
+    if (mel_net_http_port($srv['url'], $errno, $error))
+        return $srv['type'] === 'syn' ? mel_cgi_l('Это порт для http: впишите порт для https (у Synology обычно 5001) или ' .
+            'начните адрес с http://', 'This is the http port: put the https port in the address (5001 on Synology by ' .
+            'default) or start it with http://') : mel_cgi_l('Это порт для http: впишите порт для https или начните адрес с ' .
+            'http://', 'This is the http port: put the https port in the address or start it with http://');
     return mel_net_cert_errno($errno) ? mel_cgi_l('Сертификат сервера не принят: включите «Не проверять сертификат» в ' .
         'настройках сервера', 'The server certificate is not accepted: turn on "Do not verify the certificate" in the ' .
         'server settings') : mel_cgi_srv_net($errno);
@@ -547,7 +554,7 @@ function mel_cgi_qbt_check($srv)
         $cookie = $r['cookies'];
         mel_cgi_log("server check: login: " . ($e ? "curl $e" : "HTTP $code") . ($cookie !== '' ? ', cookie' : ''));
         if ($e)
-            return array(false, array(mel_cgi_srv_net_line($e)));
+            return array(false, array(mel_cgi_srv_net_line($e, $srv, $r['error'])));
         if (mel_net_https_port($code, $body))
             return array(false, array(mel_cgi_srv_https_port()));
         if ($code === 403)
@@ -575,7 +582,7 @@ function mel_cgi_qbt_check($srv)
     {
         // No login: the version is the only proof of a qBittorrent WebAPI.
         if ($e)
-            return array(false, array(mel_cgi_srv_net_line($e)));
+            return array(false, array(mel_cgi_srv_net_line($e, $srv, $r['error'])));
         if (mel_net_https_port($code, $r['body']))
             return array(false, array(mel_cgi_srv_https_port()));
         if ($code === 401 || $code === 403)
@@ -642,7 +649,7 @@ function mel_cgi_trm_check($srv)
     $e = $r['errno'];
     mel_cgi_log('server check: rpc' . ($r['sid'] ? ' with session id' : '') . ': ' . ($e ? "curl $e" : "HTTP $code"));
     if ($e)
-        return array(false, array(mel_cgi_srv_net_line($e)));
+        return array(false, array(mel_cgi_srv_net_line($e, $srv, $r['err'])));
     if (mel_net_https_port($code, $r['body']))
         return array(false, array(mel_cgi_srv_https_port()));
     if ($code === 401)
@@ -680,13 +687,13 @@ function mel_cgi_syn_log($what, $r)
     mel_cgi_log("server check: syn $what: " . ($r['err'] !== '' ? "curl {$r['errno']}" : mel_syn_text($r)));
 }
 
-// A reply (mel_syn_req) that is not ok -> array(false, lines): no connection
-// or http to its https port (as of the other clients), else not a reply of
-// Download Station.
-function mel_cgi_syn_fail($r)
+// A reply (mel_syn_req) of the Synology $srv that is not ok -> array(false,
+// lines): no connection or http to its https port (as of the other clients),
+// else not a reply of Download Station.
+function mel_cgi_syn_fail($r, $srv)
 {
     if ($r['err'] !== '')
-        return array(false, array(mel_cgi_srv_net_line($r['errno'])));
+        return array(false, array(mel_cgi_srv_net_line($r['errno'], $srv, $r['err'])));
     if (mel_net_https_port($r['http'], $r['body']))
         return array(false, array(mel_cgi_srv_https_port(true)));
     // Not mel_syn_text: the error in the language of the page; a success that is not of Download Station by its HTTP code.
@@ -711,7 +718,7 @@ function mel_cgi_syn_check($srv)
     {
         if ($r['ok'])
             mel_cgi_log('server check: syn query: ' . (isset($apis['SYNO.API.Auth']) ? 'no Download Station API' : 'no SYNO.API.Auth'));
-        return mel_cgi_syn_fail($r);
+        return mel_cgi_syn_fail($r, $srv);
     }
     list($r, $sid) = mel_syn_login($srv, $apis, 3, 8);
     mel_cgi_syn_log('login', $r);
@@ -734,7 +741,7 @@ function mel_cgi_syn_check($srv)
     {
         if ($r['ok'])
             mel_cgi_log('server check: syn login: no sid');
-        return mel_cgi_syn_fail($r);
+        return mel_cgi_syn_fail($r, $srv);
     }
     $info = mel_syn_api($srv, $apis, 'SYNO.DownloadStation.Info', 1, 'getinfo', array(), $sid, 3, 5);
     mel_cgi_syn_log('getinfo', $info);
@@ -744,9 +751,9 @@ function mel_cgi_syn_check($srv)
     $v = isset($info['data']['version_string']) && is_string($info['data']['version_string']) &&
         preg_match('/^[0-9][0-9A-Za-z.+\-]{0,19}\z/', $info['data']['version_string']) ? $info['data']['version_string'] : '';
     if ($info['err'] !== '')
-        return mel_cgi_syn_fail($info);
+        return mel_cgi_syn_fail($info, $srv);
     if ($conf['err'] !== '')
-        return mel_cgi_syn_fail($conf);
+        return mel_cgi_syn_fail($conf, $srv);
     // The login is taken: an error of getinfo or a version not as expected only drops the version of the line.
     if ($v === '' && $info['ok'])
         mel_cgi_log('server check: syn getinfo: no version');

@@ -65,6 +65,22 @@ function mel_net_https_port($code, $body)
     return $code === 400 && stripos($body, 'plain HTTP request was sent to HTTPS port') !== false;
 }
 
+// https to the plain http port of a server: curl 35 for the address $url of
+// https, and by its text $error (of curl_error, "curl N: " before it or not)
+// the reply was no TLS: OpenSSL 1.0 "unknown protocol", 1.1 and later "wrong
+// version number". Another 35, one with no text too, is a failed handshake.
+/**
+ * @param string $url
+ * @param int $errno
+ * @param string $error
+ * @return bool
+ */
+function mel_net_http_port($url, $errno, $error)
+{
+    return $errno === 35 && stripos($url, 'https://') === 0 &&
+        preg_match('/unknown protocol|wrong version number/i', $error) === 1;
+}
+
 // Tests define their own mel_trm_call().
 if (!function_exists('mel_trm_call'))
 {
