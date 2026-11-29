@@ -430,6 +430,43 @@ function mel_pre_twin_key($key)
     return in_array($key, array('err_pre_no_file', 'err_pre_placeholder', 'err_pre_infringing', 'err_pre_archive'), true);
 }
 
+// Characters of the name of an add-on in the text of mel_pre_named at most: a name that long or shorter stays whole,
+// a longer one is cut to them, its "..." among them. For the title of a window of the shell, which does not wrap a
+// long one; a dialog of ours wraps the text itself (mel_dialog_lines).
+define('MEL_PRE_ADDON', 19);
+
+// The text of placeholder key $key with add-on $addon of the row refused named in it (its streamData.addon, the name
+// "Details" shows): of the general placeholder only - the add-on gave it, the Debrid may be fine. JacRed, the add-on
+// built into AIOStreams: AIOStreams gives its links itself, named instead. The name is the add-on's own: made one
+// line of valid UTF-8 (mel_one_line), nothing invisible at its ends (mel_addon_name), no leading "%" (not a %tr% key
+// of the shell), cut to MEL_PRE_ADDON. Null - another key or no name left: the
+// text of the key as it is.
+/**
+ * @param string $lang
+ * @param string $key
+ * @param string $addon
+ * @return string|null
+ */
+function mel_pre_named($lang, $key, $addon)
+{
+    if ($key !== 'err_pre_placeholder')
+        return null;
+    $name = mel_one_line($addon);
+    do
+    {
+        $was = $name;
+        $name = ltrim(mel_addon_name($name), '% ');
+    }
+    while ($name !== $was);
+    if ($name === '')
+        return null;
+    if (strcasecmp($name, 'JacRed') === 0)
+        $name = 'AIOStreams';
+    if (mb_strlen($name, 'UTF-8') > MEL_PRE_ADDON)
+        $name = rtrim(mb_substr($name, 0, MEL_PRE_ADDON - 3, 'UTF-8')) . '...';
+    return str_replace('{addon}', $name, mel_tr($lang, 'err_pre_placeholder_addon'));
+}
+
 // Row $r of $rows refused: the first row of $rows of another release of its file - the same
 // file name and size in bytes (streamData, else behaviorHints; the merge of copies of one file,
 // mel_merge_key, takes the same), cached, a URL of Debrid, an infoHash of none of $r and
@@ -488,6 +525,8 @@ function mel_pre_failed($st, $r, $pos, $lazy, $pre, $from)
     $ep = mel_se($st['s'], $st['e']);
     $key = $pre['key'];
     $detail = $pre['detail'];
+    // The reason as a text where it names the add-on of the row; the key stays the reason (the log, the buttons).
+    $named = mel_pre_named($lang, $key, $r['addon']);
     $i = -1;
     foreach ($st['rows'] as $n => $x)
     {
@@ -516,7 +555,8 @@ function mel_pre_failed($st, $r, $pos, $lazy, $pre, $from)
     Mel::$alt = $via || $twin >= 0 ? array('st' => $st, 'i' => $i, 'pos' => $pos, 'lazy' => $lazy,
         'from' => $from, 'tried' => $tried, 'rows' => $failed, 'twin' => $twin) : null;
     if (!$copies && $twin < 0)
-        return $lazy ? mel_next_failed($lang, $ep, $key, $detail) : mel_error($key, $detail);
+        return $lazy ? mel_next_failed($lang, $ep, $key, $detail, array(), $named) :
+            mel_error($key, $detail, false, true, $named);
     $offer = array();
     if ($via)
         $offer[] = "via {$via['svc']}";
@@ -539,7 +579,7 @@ function mel_pre_failed($st, $r, $pos, $lazy, $pre, $from)
             mel_gc_act($own ? 'gc_twin' : 'pre_twin', $st['rid'], array('i' => strval($i), 'j' => strval($twin))));
     // The title and the paragraphs under it. Several copies: the service that refused, its reason, the detail; one
     // copy: the title of its error (mel_error), its detail.
-    $title = mel_tr($lang, $key);
+    $title = $named !== null ? $named : mel_tr($lang, $key);
     $parts = array($detail);
     if ($copies)
     {
@@ -1795,20 +1835,22 @@ function mel_lazy_hold($a)
     return $a;
 }
 
-// "Episode SxEy did not load": the error, $labels (mel_errors_labels) and "Stop" only.
+// "Episode SxEy did not load": the error, $labels (mel_errors_labels) and "Stop" only. $text: the text of the error
+// instead of that of key $key (mel_pre_named).
 /**
  * @param string $lang
  * @param string $ep
  * @param string $key
  * @param string $detail
  * @param list<string> $labels
+ * @param string|null $text
  * @return MelAction
  */
-function mel_next_failed($lang, $ep, $key, $detail = '', $labels = array())
+function mel_next_failed($lang, $ep, $key, $detail = '', $labels = array(), $text = null)
 {
     mel_log("next: -> dialog: $key" . ($detail !== '' ? " ($detail)" : ''));
     return mel_dialog(mel_tr($lang, 'next_failed', $ep),
-        array_merge(mel_dialog_lines(mel_tr($lang, $key)), mel_dialog_lines($detail), $labels),
+        array_merge(mel_dialog_lines($text !== null ? $text : mel_tr($lang, $key)), mel_dialog_lines($detail), $labels),
         array(mel_tr($lang, 'next_stop') => mel_input('next_stop')));
 }
 
