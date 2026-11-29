@@ -4,7 +4,8 @@
 // (history.php has the rules); the pairs card -> IMDb / TMDB of the tiles: links.php. Needs history.php,
 // links.php (mel_pg_tile_cards), main.php (mel_log, mel_tr, mel_write_file, MEL_SUP_ID, MEL_DUNE_ID), common.php (mel_fw_r), gcomps.php
 // (mel_gc_sum, mel_gc_w, mel_gc_cut_w, mel_gc_rect, mel_gc_at, mel_gc_image, mel_gc_geom, mel_gc_next_right), view_catalog.php
-// (mel_catv_info_label, MEL_CATV_RATE_PX, MEL_CATV_TEXT_COLOR, MEL_CATV_TEXT_W).
+// (mel_catv_info_label, MEL_CATV_RATE_PX, MEL_CATV_TEXT_COLOR, MEL_CATV_TEXT_W), view_card.php (mel_oc_day), kit_tokens.php
+// (mel_k_pic).
 
 // The state is checked against the files once a second at most: r25 asks ~28 rows a screen.
 define('MEL_PG_SIG_S', 1.0);
@@ -31,6 +32,10 @@ define('MEL_PG_TICK_OLD', 'plugin_file://%shell_ext%/icons/watched_small.png');
 define('MEL_PG_EP_DARK', '#E6000000');
 define('MEL_PG_EP_H', 32);
 define('MEL_PG_EP_PAD', 8);
+// The clock of a series waiting for its next episode (variant B of the designer, decision of the owner 29.11.2026): on
+// a plate as that of "S1 E3", as high, in the bottom right corner, where the tick of a watched one is.
+define('MEL_PG_SOON', 'plugin_file://img/rate1_soon.png');
+define('MEL_PG_SOON_W', 36);
 // The line of the info panel (do_get_info_children of movie_helper.php r25): 40 high, the bar
 // 324x6, the text 40 px right of it, the tick 20 px right of the text; the bar gives way to the words
 // down to BAR_MIN, then the words go down to MIN_PX. Its middle GAP px under the middle of the last
@@ -46,6 +51,10 @@ define('MEL_PG_INFO_GAP', 47);
 define('MEL_PG_INFO_TICK', 'plugin_file://%shell_ext%/icons/watched_small.png');
 // The tick: 40 wide, 20 px right of the text.
 define('MEL_PG_INFO_TICK_W', 60);
+// The clock of the line of a series waiting for its next episode, in place of the bar: this wide and high, the text GAP
+// px right of it.
+define('MEL_PG_INFO_SOON_WH', 26);
+define('MEL_PG_INFO_SOON_GAP', 12);
 
 class MelPg
 {
@@ -255,7 +264,8 @@ function mel_pg_mark_kind($mid, $type)
     if ($type === 'series')
     {
         $b = mel_pg_badge($ent, true, $mid);
-        if (!$b || !$b['all'])
+        // One waiting for its next episode (soon): as one watched whole.
+        if (!$b || !($b['all'] || isset($b['soon'])))
             return 'on';
         return $ent['movie_mark'] || mel_wh_marked_of($mid) ? 'off' : '';
     }
@@ -500,7 +510,8 @@ function mel_pg_begun($pos, $len)
 // (mel_pg_mark_over: a season out after the mark, "all out watched", decision of the owner; the mark is the way only
 // with no list of them).
 // -> pos, len (s, 0: none), watched (the movie or the episode), s and e (-1: none), all (a series watched whole: all its
-// episodes out or marked whole), next (s, e: the episode after the watched one); null: none.
+// episodes out or marked whole), next (s, e: the episode after the watched one), soon (only of a next one not out yet:
+// its date, mel_pg_badge_next; the mark of the card in watched_movies.txt stays over it); null: none.
 /**
  * @param MelPgEntry $ent
  * @param bool $series
@@ -529,7 +540,7 @@ function mel_pg_badge($ent, $series = false, $mid = '')
             $b = array('pos' => max(0.0, $pos), 'len' => $len, 'watched' => $ent['seen'], 's' => -1, 'e' => -1, 'all' => false, 'next' => false);
     }
     $nb = $b && $mid !== '' && $st && $b['e'] >= 0 && $b['watched'] ? mel_pg_badge_next($b, $st, $mid) : $b;
-    if ($ent['movie_mark'] && !($nb && $nb['next'] && mel_pg_mark_over($nb, $st, $mid)))
+    if ($ent['movie_mark'] && !($nb && $nb['next'] && !isset($nb['soon']) && mel_pg_mark_over($nb, $st, $mid)))
         return array('pos' => 0.0, 'len' => 0.0, 'watched' => true, 's' => -1, 'e' => -1, 'all' => $series || $st || $ep,
             'next' => false);
     return $nb;
@@ -537,8 +548,10 @@ function mel_pg_badge($ent, $series = false, $mid = '')
 
 // The badge $b of a watched episode of the series of card $mid of state $st (MelWhSeries) by the episodes of its pair
 // out today (mel_pg_eps): the episode the own card offers after it (mel_wh_pick, as the row "Continue" and the button
-// "Продолжить S1 E2"), next, not begun; none of them left - the series watched (all, as a movie); no episodes in the
-// pair, the season of the record not in them: $b as it is.
+// "Продолжить S1 E2"), next, not begun; none of them left - the next one of the season announced with a date
+// (mel_pg_soon), next with soon its date: the series goes on, in the row "Continue" and not watched (decision of the
+// owner 29.11.2026), else the series watched (all, as a movie); no episodes in the pair, the season of the record not
+// in them: $b as it is.
 /**
  * @param MelPgBadge $b
  * @param MelWhSeries $st
@@ -548,10 +561,15 @@ function mel_pg_badge($ent, $series = false, $mid = '')
 function mel_pg_badge_next($b, $st, $mid)
 {
     $links = mel_pg_links();
-    $eps = mel_pg_eps(isset($links[$mid]) ? $links[$mid] : null, $b['s'], $b['e']);
+    $l = isset($links[$mid]) ? $links[$mid] : null;
+    $eps = mel_pg_eps($l, $b['s'], $b['e']);
     if (!$eps)
         return $b;
     $p = mel_wh_pick($st, $mid, $eps);
+    $soon = $p['kind'] === 'first' ? mel_pg_soon($l, $eps, $b['s'], $b['e']) : null;
+    if ($soon)
+        return array('pos' => 0.0, 'len' => 0.0, 'watched' => false, 's' => $soon[0], 'e' => $soon[1], 'all' => false, 'next' => true,
+            'soon' => $soon[2]);
     if ($p['kind'] === 'first')
         return array('pos' => 0.0, 'len' => 0.0, 'watched' => true, 's' => -1, 'e' => -1, 'all' => true, 'next' => false);
     if ($p['kind'] !== 'next' && $p['kind'] !== 'record')
@@ -640,7 +658,8 @@ function mel_pg_r($x, $y, $w, $h)
 // a tab of the bar (P-B): from the left edge, its bottom on the line of the bar, on the bottom edge with no bar; the tick
 // of a watched movie or a series watched whole, the bar (full when watched) with the black line over it. A watched
 // episode (no list of the episodes to tell the next one) and the next one have no bar and no tick: "S1 E10" stays true
-// when a new season comes out (decisions of the owner).
+// when a new season comes out (decisions of the owner). A next one not out yet (soon): the clock in the bottom right
+// corner too.
 /**
  * @param MelPgBadge $b
  * @return list<array<string, mixed>>
@@ -667,6 +686,9 @@ function mel_pg_stickers($b)
         $out[] = array(PluginRegularSticker::r => mel_pg_r(MEL_PG_W - 53, $bar - 36, 41, 31),
             PluginRegularSticker::icon_url => $r > 0 && $r < 25 ? MEL_PG_TICK_OLD : MEL_PG_TICK);
     }
+    if ($ep && isset($b['soon']))
+        $out[] = array(PluginRegularSticker::r => mel_pg_r(MEL_PG_W - MEL_PG_SOON_W, MEL_PG_H - MEL_PG_EP_H, MEL_PG_SOON_W, MEL_PG_EP_H),
+            PluginRegularSticker::icon_url => MEL_PG_SOON);
     if ($ep && ($b['watched'] || $b['next']))
         return $out;
     $x1 = $b['watched'] || $b['all'] ? MEL_PG_W : intval((MEL_PG_W * min($b['pos'], $b['len']) + $b['len'] / 2) / $b['len']);
@@ -680,8 +702,8 @@ function mel_pg_stickers($b)
 }
 
 // The text of the line of the panel of badge $b: "Просмотрено" (a movie, a series watched whole), "S1 E10
-// просмотрена" (an episode), "Следующая: S1 E2" (the next one), or "Осталось H:MM" (the minutes up) with ", S1 E3" of
-// an episode.
+// просмотрена" (an episode), "Следующая: S1 E2" (the next one), "S1 E2 выйдет 4 декабря" (the next one not out yet;
+// with the year when it is not this one), or "Осталось H:MM" (the minutes up) with ", S1 E3" of an episode.
 /**
  * @param MelPgBadge $b
  * @param string $lang
@@ -692,6 +714,9 @@ function mel_pg_info_text($b, $lang)
     $ep = "S{$b['s']} E{$b['e']}";
     if ($b['all'] || ($b['watched'] && $b['e'] < 0))
         return mel_tr($lang, 'cp_watched');
+    if (isset($b['soon']))
+        return str_replace('{d}', mel_oc_day($b['soon'], $lang, false, substr($b['soon'], 0, 4) !== gmdate('Y')),
+            mel_tr($lang, 'cp_soon', $ep));
     if ($b['next'])
         return sprintf(mel_tr($lang, 'cp_next'), $ep);
     if ($b['watched'])
@@ -731,7 +756,8 @@ function mel_pg_info_words($text, $y)
 // The line of the panel of badge $b at $y, 40 high: the bar (full when watched, none of it of the next episode), the
 // text, the tick of a watched movie or a series watched whole (not of a watched episode, as on its tile: "S2 E7
 // просмотрена ✓" reads as the series watched when its next episode is not known), then $tail (" · В моём списке", a
-// title of "Мой список"; '' none). Too wide for the column (MEL_CATV_TEXT_W): the bar shorter, down to
+// title of "Мой список"; '' none). A next episode not out yet (soon): the clock in place of the bar, the text right of
+// it. Too wide for the column (MEL_CATV_TEXT_W): the bar shorter, down to
 // MEL_PG_INFO_BAR_MIN, then the words smaller, as the lines over it (mel_catv_fit), down to MEL_PG_INFO_MIN_PX, the tail
 // cut with "…" to what is left.
 /**
@@ -746,8 +772,11 @@ function mel_pg_info_line($b, $y, $lang, $tail = '')
     $text = mel_pg_info_text($b, $lang);
     $tk = $b['all'] || ($b['watched'] && $b['e'] < 0) ? MEL_PG_INFO_TICK_W : 0;
     $px = MEL_PG_INFO_PX;
-    $w = max(MEL_PG_INFO_BAR_MIN, min(MEL_PG_INFO_BAR_W, MEL_CATV_TEXT_W - 40 - $tk - mel_pg_info_w($text, $tail, $px)));
-    $room = MEL_CATV_TEXT_W - $w - 40 - $tk;
+    $soon = isset($b['soon']);
+    $w = $soon ? 0 : max(MEL_PG_INFO_BAR_MIN, min(MEL_PG_INFO_BAR_W, MEL_CATV_TEXT_W - 40 - $tk - mel_pg_info_w($text, $tail, $px)));
+    // The left edge of the text.
+    $tx = $soon ? MEL_PG_INFO_SOON_WH + MEL_PG_INFO_SOON_GAP : $w + 40;
+    $room = MEL_CATV_TEXT_W - $tx - $tk;
     while ($px > MEL_PG_INFO_MIN_PX && mel_pg_info_w($text, $tail, $px) > $room)
         $px--;
     $text = mel_gc_cut_w($text, $px, $room);
@@ -759,9 +788,18 @@ function mel_pg_info_line($b, $y, $lang, $tail = '')
         $out[] = mel_gc_rect(mel_gc_at($x1, MEL_PG_INFO_BAR_H, 0, $by), MEL_PG_INFO_ON);
     if ($x1 < $w)
         $out[] = mel_gc_rect(mel_gc_at($w - $x1, MEL_PG_INFO_BAR_H, $x1, $by), MEL_PG_BAR_OFF);
+    if ($soon)
+    {
+        $pic = mel_k_pic();
+        $img = mel_gc_image(mel_gc_at(MEL_PG_INFO_SOON_WH, MEL_PG_INFO_SOON_WH, 0, $y + intval((MEL_PG_INFO_H - MEL_PG_INFO_SOON_WH) / 2)),
+            $pic['k_icon_clock']['url']);
+        $img[GComponentDef::specific_def][GCompImageDef::mix_color] = MEL_CATV_TEXT_COLOR;
+        $img[GComponentDef::specific_def][GCompImageDef::mix_alpha] = 255;
+        $out[] = $img;
+    }
     $spec = array(GCompTtfLabelDef::valign => VALIGN_CENTER);
     $l = mel_catv_info_label($tk ? $text : $text . $tail, $px, MEL_CATV_TEXT_COLOR, -1, MEL_PG_INFO_H, $y - 3, $spec);
-    $l[GComponentDef::geom_def][GCompGeometryDef::align_def][GCompAlignDef::x] = $w + 40;
+    $l[GComponentDef::geom_def][GCompGeometryDef::align_def][GCompAlignDef::x] = $tx;
     $out[] = $l;
     if (!$tk)
         return $out;

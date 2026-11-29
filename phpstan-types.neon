@@ -306,7 +306,7 @@ parameters:
         # The state of a card of the history (mel_pg_index, progress.php).
         MelPgEntry: 'array{w: stdClass|null, end: int, seen: bool, movie_mark: bool, series: MelWhSeries|null, ep: array{w: stdClass, seen: bool}|null}'
         # What the badges show of it (mel_pg_badge, progress.php).
-        MelPgBadge: 'array{pos: float, len: float, watched: bool, s: int, e: int, all: bool, next: bool}'
+        MelPgBadge: 'array{pos: float, len: float, watched: bool, s: int, e: int, all: bool, next: bool, soon?: string}'
         # A pair of a card of the Dune (mel_pg_links, links.php): its ids, or none / fail with a time.
         MelPgLink: 'array{imdb?: string, tmdb?: string, tmdbtv?: string, type?: string, seasons?: array<int, int>, soon?: array<string, string>, src?: string, on?: int, sq?: int, none?: int, fail?: int}'
         # The meta of a tile of the row "Continue" kept (mel_cpm_read, cp_meta.php): when written, its tile (null: a failure).
