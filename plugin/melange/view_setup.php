@@ -924,11 +924,12 @@ function mel_setup_tick($url, $raw)
         return mel_setup_now($url, $raw, true);
     }
     $sig = mel_settings_sig();
-    $late = $kept['wait'] > 0 && (time() - $kept['wait'] >= MEL_SETUP_WAIT_S || time() < $kept['wait']);
+    $waits = $kept['wait'] > 0;
+    $late = $waits && (time() - $kept['wait'] >= MEL_SETUP_WAIT_S || time() < $kept['wait']);
     $same = $sig === $kept['sig'];
     if ($same && !$late)
     {
-        $fail = $kept['wait'] > 0 ? mel_setup_fail_new($kept) : null;
+        $fail = $waits ? mel_setup_fail_new($kept) : null;
         if ($fail)
             return mel_setup_fail($url, $kept, $fail);
         $ip = $kept['why'] === 'setup_no_ip' ? mel_setup_ip() : null;
