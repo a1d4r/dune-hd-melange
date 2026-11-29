@@ -266,8 +266,8 @@ function mel_lpv_link($base, $r, $deadline, $s = 0, $e = 0)
 // Lampac of the start (v2). A linked episode plays in a playlist of the episodes $f['have'] of its voice in
 // the season (mel_lp_episode, up to MEL_EPISODES_MAX), the others lazy -
 // "lampac_next:<dune id>:<s>:<e>:<key>:<id of the profile>" (mel_lpv_lazy: the same voice, the key has it,
-// the same Lampac); P+/P- and the autoplay go through them. On r24
-// through pf_check (mel_pf_check of call_plugin).
+// the same Lampac); P+/P- and the autoplay go through them. Through pf_check
+// where the shell needs it (mel_pf_check of call_plugin).
 /**
  * @param MelMovie $mv
  * @param string $lang

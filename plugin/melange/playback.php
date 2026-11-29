@@ -231,7 +231,7 @@ function mel_play_plan($seasons, $s, $others)
 // dialog there. $pre: mel_precheck() of the row's URL already done. $from: rid
 // of the screen under the player the caller notes (mel_playing; '' none: "Continue"),
 // for the start by "Via <service>" of that dialog (mel_pre_failed).
-// To the shell only as a reply of handle_user_input: up to r24 mel_pf_check wraps it (main.php call_plugin).
+// To the shell only as a reply of handle_user_input: mel_pf_check wraps it in pf_check where the shell needs it (main.php call_plugin).
 /**
  * @param MelState $st
  * @param MelRow $r

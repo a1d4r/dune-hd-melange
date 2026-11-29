@@ -121,7 +121,7 @@ function mel_ct_vod($c, $url)
 
 // vod_play of $url full screen: vod id $id, the title $name, $sub under it, the poster $poster ('' none) and one
 // stream URL from the start; no field that links it to a card (no history, marks, markers, actions). Also egg.php.
-// To the shell only as a reply of handle_user_input: up to r24 mel_pf_check wraps it (main.php call_plugin).
+// To the shell only as a reply of handle_user_input: mel_pf_check wraps it in pf_check where the shell needs it (main.php call_plugin).
 /**
  * @param string $id
  * @param string $name
