@@ -39,9 +39,12 @@ function mel_cgi_aio_req($base, $method, $json, $auth, $what = 'user')
 }
 
 // A refused or failed request -> array(the reason for the page, the error
-// code of AIOStreams or ''). The message of the server is shown as it is
-// (at most 300 characters, no control bytes); logged only by
-// mel_cgi_aio_reply_log. $own: another server (its certificate may be self-signed).
+// code of AIOStreams or '', the message of the server alone for the QR dialog
+// of the Dune - '' when it gave no reason: no answer, its request limit, a
+// code without a message; mel_cgi_aio_fail tells refused from silent by it).
+// The message of the server is shown as it is (at most 300 characters, no
+// control bytes); logged only by mel_cgi_aio_reply_log. $own: another server
+// (its certificate may be self-signed).
 function mel_cgi_aio_why($r, $host, $own = false)
 {
     list($e, $code, $j) = $r;
@@ -50,32 +53,32 @@ function mel_cgi_aio_why($r, $host, $own = false)
     // The certificate is not taken (curl 60, 51).
     if ($own && mel_net_cert_errno($e))
         return array("$host: " . mel_cgi_l('сертификат сервера не принят (самоподписанный?) — попробуйте http://',
-            'the server certificate is not accepted (self-signed?): try http://'), '');
+            'the server certificate is not accepted (self-signed?): try http://'), '', '');
     if ($e)
-        return array("$host: " . mel_cgi_srv_net($e, 'AIOStreams'), '');
+        return array("$host: " . mel_cgi_srv_net($e, 'AIOStreams'), '', '');
     if ($code === 429)
         return array(sprintf(mel_cgi_l('лимит запросов сервера %s, повторите через минуту',
-            'server %s request limit reached, try again in a minute'), $host), $ec);
+            'server %s request limit reached, try again in a minute'), $host), $ec, '');
     if ($msg !== '')
     {
         preg_match('/^.{0,300}/su', $msg, $m);
-        return array(sprintf(mel_cgi_l('%s ответил: %s', '%s answered: %s'), $host, $m[0]), $ec);
+        return array(sprintf(mel_cgi_l('%s ответил: %s', '%s answered: %s'), $host, $m[0]), $ec, $m[0]);
     }
     return array($code >= 200 && $code < 300 ? sprintf(mel_cgi_l('%s: неожиданный ответ сервера',
         '%s: unexpected reply from the server'), $host) : sprintf(mel_cgi_l('%s ответил HTTP %d', '%s answered HTTP %d'),
-        $host, $code), $ec);
+        $host, $code), $ec, '');
 }
 
 // The message of the server in the reply $r (mel_conf_err; none: nothing) for
 // the log of the page - "$what: reply: <text>": through mel_mask_reply, then the
 // mask of the secrets of the settings $s (mel_settings_read of this request,
 // whole), then cut to 300 characters - a cut secret would not match the mask.
-// -> that text as logged ('' none): the one way it goes on to another log (mel_cgi_aio_fail).
+// -> that text as logged (none: mel_cgi_aio_code_log): the one way it goes on to another log (mel_cgi_aio_fail).
 function mel_cgi_aio_reply_log($what, $r, $s)
 {
     list(, $msg) = mel_conf_err($r[2]);
     if ($msg === '')
-        return '';
+        return mel_cgi_aio_code_log($r);
     $m = mel_cgi_log_mask($s);
     $t = mel_mask_secrets(mel_mask_reply($msg), $m['base'], $m['jrs'], $m['pw'], $m['aio'], $m['hosts']);
     $t = preg_match('/^.{0,300}/su', (string) $t, $x) ? $x[0] : '(reply hidden)';
@@ -100,14 +103,16 @@ function mel_cgi_aio_fail_clear($dir)
 
 // The config was not made: data_dir/aio_fail (written as settings.json) for the QR dialog of the Dune, which
 // shows it in place of its silent close (mel_setup_tick, mel_setup_fail of view_setup.php). JSON: id - new each
-// time (the Dune tells a new failure by it, not by the clock); kind - refused (the server answered so) or silent
-// (no answer: the network, its request limit, /status of the own server); msg - the reason for the screen, at
-// most 300 characters; code - of AIOStreams or ''; log - the line for melange.log, masked and cut already
-// (mel_cgi_aio_reply_log; none: mel_cgi_aio_code_log). A failure only logged: the dialog closes by time then.
-function mel_cgi_aio_fail($dir, $kind, $msg, $code, $log)
+// time (the Dune tells a new failure by it, not by the clock); kind, decided here alone - refused: the server gave
+// its reason $said (the 3rd of mel_cgi_aio_why), silent: none ('': no answer, its request limit, a code without a
+// message; /status of the own server always - no template was sent yet, another one would not help); msg - the
+// reason for the screen, at most 300 characters: $said, silent - $why, the words of the page; code - of AIOStreams
+// or '' (for the log of the Dune); log - the line for melange.log, masked and cut already (mel_cgi_aio_reply_log).
+// A failure only logged: the dialog closes by time then.
+function mel_cgi_aio_fail($dir, $said, $why, $code, $log)
 {
-    $j = json_encode(array('id' => mel_cgi_rand_hex(4), 'kind' => $kind,
-        'msg' => preg_match('/^.{0,300}/su', $msg, $m) ? $m[0] : '', 'code' => $code, 'log' => $log));
+    $j = json_encode(array('id' => mel_cgi_rand_hex(4), 'kind' => $said !== '' ? 'refused' : 'silent',
+        'msg' => preg_match('/^.{0,300}/su', $said !== '' ? $said : $why, $m) ? $m[0] : '', 'code' => $code, 'log' => $log));
     $w = is_string($j) ? mel_cgi_write($dir, $j, MEL_AIO_FAIL_FILE) : 'json_encode failed';
     if ($w !== '')
         mel_cgi_log("aio sync: aio_fail: $w");
@@ -126,14 +131,14 @@ function mel_cgi_aio_status($base, $s)
         $d->version : '';
     $t = $d && isset($d->settings->metadata->tmdb) && is_object($d->settings->metadata->tmdb) ? $d->settings->metadata->tmdb :
         null;
-    mel_cgi_log('aio status: ' . ($r[0] ? "curl $r[0]" : "HTTP $r[1]") . ($v !== '' ? ', AIOStreams' : ''));
+    mel_cgi_log('aio status: ' . mel_cgi_aio_code_log($r) . ($v !== '' ? ', AIOStreams' : ''));
     if ($v === '')
     {
         if ($r[0] || !mel_conf_ok($r))
         {
             $log = mel_cgi_aio_reply_log('aio status', $r, $s);
             list($why) = mel_cgi_aio_why($r, (string) parse_url($base, PHP_URL_HOST), true);
-            return array(false, $why, false, !$r[0] && $r[1] === 429, $log !== '' ? $log : mel_cgi_aio_code_log($r));
+            return array(false, $why, false, !$r[0] && $r[1] === 429, $log);
         }
         return array(false, mel_cgi_l('Ответ не похож на AIOStreams', 'The reply does not look like AIOStreams'), false,
             false, 'not AIOStreams');
@@ -287,7 +292,7 @@ function mel_cgi_aio_sync($dir, $reset = false, $prof = '')
         list($ok, $why, $tmdbs, $busy, $log) = mel_cgi_aio_status($base, $all);
         // No config yet: the QR dialog of the Dune waits for it, the reason in the words of the page.
         if (!$ok && !$conf)
-            mel_cgi_aio_fail($dir, 'silent', $why, '', $log);
+            mel_cgi_aio_fail($dir, '', $why, '', $log);
         if ($busy)
             return array_merge($res, array('msg' => $fail . $why . $again, 'conf' => mel_cgi_aio_show($conf)));
         if (!$ok)
@@ -298,19 +303,14 @@ function mel_cgi_aio_sync($dir, $reset = false, $prof = '')
     {
         // The template is there (checked above): a request always.
         list($new, $r) = mel_conf_create($s, $tmdbs, mel_cgi_rand_hex(12), 'mel_cgi_aio_req');
-        mel_cgi_log('aio sync: create: ' . ($r[0] ? "curl $r[0]" : "HTTP $r[1]") . ($new ? ', made' : ''));
+        mel_cgi_log('aio sync: create: ' . mel_cgi_aio_code_log($r) . ($new ? ', made' : ''));
         if (!$new)
         {
-            list($why, $ec) = mel_cgi_aio_why($r, $host, $choice === 'own');
+            list($why, $ec, $said) = mel_cgi_aio_why($r, $host, $choice === 'own');
             if ($ec !== '')
                 mel_cgi_log("aio sync: $ec");
-            $log = mel_cgi_aio_reply_log('aio sync', $r, $all);
-            // For the QR dialog of the Dune. The server refused (an answer, not its request limit): its message
-            // alone, no host (none: its HTTP code); it did not answer: the reason in the words of the page.
-            list(, $msg) = mel_conf_err($r[2]);
-            $said = !$r[0] && $r[1] !== 429 && ($msg !== '' || $r[1] < 200 || $r[1] >= 300);
-            mel_cgi_aio_fail($dir, $said ? 'refused' : 'silent', !$said ? $why : ($msg !== '' ? $msg : "HTTP $r[1]"), $ec,
-                $log !== '' ? $log : mel_cgi_aio_code_log($r));
+            // For the QR dialog of the Dune.
+            mel_cgi_aio_fail($dir, $said, $why, $ec, mel_cgi_aio_reply_log('aio sync', $r, $all));
             return array_merge($res, array('msg' => $fail . $why));
         }
         mel_cgi_aio_fail_clear($dir);
@@ -331,13 +331,13 @@ function mel_cgi_aio_sync($dir, $reset = false, $prof = '')
         $u = mel_conf_template($id, $base);
         list($tmdb, $set) = mel_conf_patch($u, $tpl, mel_conf_params($s, null, $tmdbs));
         $r = mel_cgi_aio_req($base, 'PUT', mel_conf_encode((object) array('config' => $u)), $auth);
-        mel_cgi_log("aio sync: reset ($id): put: " . ($r[0] ? "curl $r[0]" : "HTTP $r[1]"));
+        mel_cgi_log("aio sync: reset ($id): put: " . mel_cgi_aio_code_log($r));
     }
     else
     {
         $r = mel_cgi_aio_req($base, 'GET', null, $auth);
         $u = mel_conf_user_data($r);
-        mel_cgi_log('aio sync: get: ' . ($r[0] ? "curl $r[0]" : "HTTP $r[1]") . ($u ? ', config' : ''));
+        mel_cgi_log('aio sync: get: ' . mel_cgi_aio_code_log($r) . ($u ? ', config' : ''));
     }
     if ($u && !$reset)
     {
@@ -373,7 +373,7 @@ function mel_cgi_aio_sync($dir, $reset = false, $prof = '')
                 'at least one Debrid key is needed'), 'conf' => mel_cgi_aio_show($conf), 'field' => $f['rd']['name']));
         }
         $r = mel_cgi_aio_req($base, 'PUT', mel_conf_encode((object) array('config' => $u)), $auth);
-        mel_cgi_log('aio sync: put: ' . ($r[0] ? "curl $r[0]" : "HTTP $r[1]"));
+        mel_cgi_log('aio sync: put: ' . mel_cgi_aio_code_log($r));
     }
     if (!$u || !mel_conf_ok($r))
     {

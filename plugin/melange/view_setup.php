@@ -39,8 +39,6 @@ class MelSetup
     public static $wait = 0;
     // The id of aio_fail already there when the QR dialog opened ('' none): an old failure, not shown.
     public static $fail = '';
-    // ino:mtime:size of aio_fail as last read: read again only when it changes.
-    public static $fail_sig = '';
 }
 
 // The settings screen; $from: the screen of the catalog it is opened over,
@@ -308,11 +306,11 @@ function mel_setup_config_due()
     return $p && isset($p['base']) && !$p['conf'] && ($p['mode'] === MEL_MODE_P2P || $p['rd_key'] !== '' || $p['tb_key'] !== '');
 }
 
-// data_dir/aio_fail (the page: mel_cgi_aio_fail) -> array(id: 8 hex, kind: refused or silent, msg: the reason
-// for the screen ('' none), log: the line for the log), null: none or not that. Read as a hostile input: its size,
-// the types, the length, control bytes.
+// data_dir/aio_fail (the page: mel_cgi_aio_fail) -> array(id: 8 hex, kind: refused or silent, code: of AIOStreams
+// ('' none), msg: the reason for the screen ('' none), log: the line for the log), null: none or not that. Read as a
+// hostile input: its size, the types, the length, control bytes.
 /**
- * @return array{id: string, kind: string, msg: string, log: string}|null
+ * @return array{id: string, kind: string, code: string, msg: string, log: string}|null
  */
 function mel_setup_fail_read()
 {
@@ -322,7 +320,8 @@ function mel_setup_fail_read()
         json_decode((string) file_get_contents($f, false, null, 0, MEL_SETUP_FAIL_MAX), true) : null;
     if (!is_array($j) || !isset($j['id']) || !is_string($j['id']) || !preg_match('/^[0-9a-f]{8}\z/', $j['id']))
         return null;
-    $r = array('id' => $j['id'], 'kind' => isset($j['kind']) && $j['kind'] === 'silent' ? 'silent' : 'refused');
+    $r = array('id' => $j['id'], 'kind' => isset($j['kind']) && $j['kind'] === 'silent' ? 'silent' : 'refused',
+        'code' => isset($j['code']) && is_string($j['code']) && preg_match('/^[A-Z0-9_]{1,40}\z/', $j['code']) ? $j['code'] : '');
     foreach (array('msg', 'log') as $k)
     {
         $v = isset($j[$k]) && is_string($j[$k]) ? trim((string) preg_replace('/[\x00-\x1F\x7F]+/', ' ', mel_utf8($j[$k]))) : '';
@@ -337,19 +336,14 @@ function mel_setup_fail_mark()
 {
     $r = mel_setup_fail_read();
     MelSetup::$fail = $r ? $r['id'] : '';
-    MelSetup::$fail_sig = mel_file_sig(MEL_AIO_FAIL_FILE);
 }
 
-// A failure the page wrote since the QR dialog opened: one stat a tick, the file read only when it changed.
+// A failure the page wrote since the QR dialog opened: its id is not the one remembered.
 /**
  * @return bool
  */
 function mel_setup_fail_new()
 {
-    $sig = mel_file_sig(MEL_AIO_FAIL_FILE);
-    if ($sig === MelSetup::$fail_sig)
-        return false;
-    MelSetup::$fail_sig = $sig;
     $r = mel_setup_fail_read();
     return $r && $r['id'] !== MelSetup::$fail;
 }
@@ -369,13 +363,15 @@ function mel_setup_fail($p)
         unlink($f);
     if (!$r)
     {
-        mel_log('setup: the config refused, its reason not read, dialog closed');
+        mel_log('setup: no config, its reason not read, dialog closed');
         return mel_setup_refresh($p);
     }
-    // Masked and cut by the page (mel_cgi_aio_reply_log); mel_log hides the secrets of the settings again.
-    mel_log('setup: the config refused: ' . ($r['log'] !== '' ? $r['log'] : '(no reason)') . ', dialog closed');
+    // Masked and cut by the page (mel_cgi_aio_reply_log), and here again - the file may not be of the page:
+    // mel_mask_reply, then mel_log hides the secrets of the settings.
+    mel_log("setup: no config ($r[kind]" . ($r['code'] !== '' ? ", $r[code]" : '') . '): ' .
+        ($r['log'] !== '' ? mel_mask_reply($r['log']) : '(no reason)') . ', dialog closed');
     $lang = mel_catv_lang();
-    $title = mel_tr($lang, 'err_setup_refused');
+    $title = mel_tr($lang, 'err_setup_no_conf');
     // A server that did not answer: another template would not help, only "later".
     $tip = $r['kind'] === 'silent' ? 'err_setup_silent_tip' : 'err_setup_refused_tip';
     list($lines, $text) = mel_msg_parts(array($r['msg'], mel_tr($lang, $tip)));
@@ -408,7 +404,8 @@ function mel_setup_tick($p)
         MelSetup::$wait = time();
         mel_log('setup: settings.json changed, waiting for the config');
     }
-    else if ($sig !== MelSetup::$sig || $late)
+    // A failure written in the tick the wait ends is not lost: its window (below), not the close by time.
+    else if ($sig !== MelSetup::$sig || ($late && !mel_setup_fail_new()))
     {
         mel_log('setup: ' . ($sig !== MelSetup::$sig ? 'settings.json changed' : 'no config in ' . MEL_SETUP_WAIT_S . ' s') .
             ', dialog closed');
