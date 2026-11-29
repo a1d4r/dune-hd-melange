@@ -748,7 +748,7 @@ class MelKitLayout
 
     // The gap after element $i of the $kind $name, px: $gap, or its $i-th; a
     // name of the rhythm (xs, s, m, l) its MEL_K_GAP_*. No $i-th or an
-    // unknown name: 0, logged.
+    // unknown name: 0, logged once.
     /**
      * @param int|string|list<int|string> $gap
      * @param int $i
@@ -762,7 +762,7 @@ class MelKitLayout
         {
             if (!isset($gap[$i]))
             {
-                mel_log("kit: $kind '$name': no gap after element $i, " . count($gap) . ' given; 0');
+                self::once("gap $kind $name $i", "kit: $kind '$name': no gap after element $i, " . count($gap) . ' given; 0');
                 return 0;
             }
             $gap = $gap[$i];
@@ -1175,7 +1175,7 @@ class MelKitLayout
     // MelKit::page(), the only place a coordinate of the screen comes from.
 
     // The grid of a page of $kind, one word of the screen: wide (the settings, an error, a wait, the card) or dense
-    // (the lists). x0, x1: its left and right margins as x of the screen (the right one: 1920 less the margin); cols
+    // (the lists). x0, x1: its left and right margins as x of the screen (the right one: where its last column ends); cols
     // columns col wide, gutter apart, from x0 to x1 - a dictionary of widths, no block has to keep to them; lines:
     // its lines down by name, y - top, bottom and, only of a wide page, content (the top of what stands under its
     // head; a dense page has its title on top). Another kind: logged once, wide.
@@ -1186,14 +1186,15 @@ class MelKitLayout
     public static function grid($kind)
     {
         $lines = array('top' => MEL_K_GRID_TOP, 'bottom' => MEL_K_GRID_BOTTOM);
-        if ($kind === 'dense')
-            return array('kind' => 'dense', 'x0' => MEL_K_GRID_MARGIN_DENSE, 'x1' => 1920 - MEL_K_GRID_MARGIN_DENSE,
-                'cols' => MEL_K_GRID_COLS, 'col' => MEL_K_GRID_COL, 'gutter' => MEL_K_GRID_GUTTER_DENSE, 'lines' => $lines);
-        if ($kind !== 'wide')
+        $dense = $kind === 'dense';
+        if (!$dense && $kind !== 'wide')
             self::miss('kind of a page', (string) $kind);
-        return array('kind' => 'wide', 'x0' => MEL_K_GRID_MARGIN_WIDE, 'x1' => 1920 - MEL_K_GRID_MARGIN_WIDE,
-            'cols' => MEL_K_GRID_COLS, 'col' => MEL_K_GRID_COL, 'gutter' => MEL_K_GRID_GUTTER_WIDE,
-            'lines' => $lines + array('content' => MEL_K_GRID_CONTENT));
+        $g = array('kind' => $dense ? 'dense' : 'wide', 'x0' => $dense ? MEL_K_GRID_MARGIN_DENSE : MEL_K_GRID_MARGIN_WIDE,
+            'x1' => 0, 'cols' => MEL_K_GRID_COLS, 'col' => MEL_K_GRID_COL,
+            'gutter' => $dense ? MEL_K_GRID_GUTTER_DENSE : MEL_K_GRID_GUTTER_WIDE,
+            'lines' => $dense ? $lines : $lines + array('content' => MEL_K_GRID_CONTENT));
+        $g['x1'] = $g['x0'] + $g['cols'] * $g['col'] + ($g['cols'] - 1) * $g['gutter'];
+        return $g;
     }
 
     // The place of $n columns from column $i (1 .. cols) of the grid of $kind: array(x, w) - its left and its width,
@@ -1208,8 +1209,10 @@ class MelKitLayout
     public static function span($kind, $i, $n = 1)
     {
         $g = self::grid($kind);
-        $a = max(1, min($g['cols'], (int) $i));
-        $b = max($a, min($g['cols'], (int) $i + max(1, (int) $n) - 1));
+        $i = (int) $i;
+        $n = (int) $n;
+        $a = max(1, min($g['cols'], $i));
+        $b = max($a, min($g['cols'], $i + max(1, $n) - 1));
         if ($a !== $i || $n < 1 || $b !== $i + $n - 1)
             self::once("span $kind $i $n", "kit: grid '$kind': no $n columns from $i, of 1.." . $g['cols'] . ": $a..$b");
         $step = $g['col'] + $g['gutter'];
