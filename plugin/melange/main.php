@@ -270,6 +270,21 @@ function mel_log($msg)
     hd_print('melange: ' . gmdate('H:i:s') . ' ' . mel_mask($msg));
 }
 
+// The line of a start of the PHP server (main.php loaded): the version of Melange and the box by versions.txt of the
+// shell, read as it is (no r kept: mel_fw_r reads it itself) - "start: Melange 0.71.0, fw 240619_0210_r22 (r22),
+// tv175u, FS_PREFIX empty"; no file yet: "fw unknown". A log without it: the PHP of the plugin was not started.
+/**
+ * @return string
+ */
+function mel_start_line()
+{
+    $t = mel_versions_text();
+    $fw = mel_versions_field($t, 'firmware_version');
+    $product = mel_versions_field($t, 'product');
+    return 'start: Melange ' . MEL_VERSION . ', fw ' . ($fw !== '' ? $fw . ' (r' . mel_fw_r_of($fw) . ')' : 'unknown') .
+        ($product !== '' ? ", $product" : '') . ', FS_PREFIX ' . ((string) getenv('FS_PREFIX') !== '' ? 'set' : 'empty');
+}
+
 // The window of an error of the shell (plugin_show_error): its title - key $key of translations/ in the language of
 // the shell ("%tr%"), or text $title - and its detail. $stop: also stops the player (a lazy episode; proven on the
 // device). Only the action: nothing logged, nothing said of it to the dispatcher (to compare a reply with).
@@ -2838,6 +2853,12 @@ class MelFw extends DunePluginFw
         $error_action = null;
         $in = is_object($ctx) && isset($ctx->input_data) && is_object($ctx->input_data) ?
             $ctx->input_data : null;
+        // An opening of a screen (the entry of the plugin: "catalog" of the manifest), its first line, before anything
+        // that may fail: "open: catalog, r22". No such line after a press: the shell did not ask the PHP. Only
+        // get_folder_view: a screen opened or invalidated, not every key or tick (handle_user_input).
+        if (is_object($ctx) && isset($ctx->op_type_code) && $ctx->op_type_code === PLUGIN_OP_GET_FOLDER_VIEW)
+            mel_log('open: ' . ($in && isset($in->media_url) && is_string($in->media_url) ? substr($in->media_url, 0, 120) : '-') .
+                ', r' . mel_fw_r());
         if ($in && isset($ctx->op_type_code))
         {
             Mel::$t0 = microtime(true);
@@ -2926,5 +2947,8 @@ class MelFw extends DunePluginFw
         return json_encode($out);
     }
 }
+
+// Once per PHP server: main.php is loaded as it starts.
+mel_log(mel_start_line());
 
 DunePluginFw::$instance = new MelFw();
