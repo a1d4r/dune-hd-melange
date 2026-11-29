@@ -416,7 +416,7 @@ function mel_cgi_profile_post($dir, $a)
         $s['src_main'] = $p['id'];
     }
     // Another main source: the failure of the one before is not of it (the settings screen of the Dune shows a new one).
-    if ($a !== 'profile_del' || $main)
+    if ($main || $a === 'profile_main')
         mel_cgi_aio_fail_clear($dir);
     $why = mel_cgi_store($dir, $s);
     if ($why !== '')
