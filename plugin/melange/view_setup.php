@@ -374,7 +374,8 @@ function mel_setup_fail($p)
     $title = mel_tr($lang, 'err_setup_no_conf');
     // A server that did not answer: another template would not help, only "later".
     $tip = $r['kind'] === 'silent' ? 'err_setup_silent_tip' : 'err_setup_refused_tip';
-    list($lines, $text) = mel_msg_parts(array($r['msg'], mel_tr($lang, $tip)));
+    // Its URLs to their hosts: the reason after a long one stays in the 3 lines.
+    list($lines, $text) = mel_msg_parts(array(mel_short_urls($r['msg']), mel_tr($lang, $tip)));
     $after = mel_input('setup_refresh', $p);
     // OK or Back: the screen replaced after the dialog (as that of the quick setup).
     $a = mel_dialog($title, $lines, array('OK' => mel_close_and($after)));
@@ -452,8 +453,9 @@ function mel_setup_refresh($p)
 }
 
 // The quick setup failed by the reply $r of mel_conf_create (null: no
-// template in the plugin) -> its error; the message of the server is shown,
-// logged only through mel_mask_reply (masked before the cut).
+// template in the plugin) -> its error; the message of the server is shown
+// (its URLs to their hosts: mel_short_urls), logged only through
+// mel_mask_reply (masked before the cut).
 /**
  * @param array{int, int, mixed}|null $r
  * @return array<string, mixed>
@@ -473,7 +475,7 @@ function mel_quick_fail($r)
     if ($msg === '')
         return mel_error('err_quick_server', "HTTP $code");
     mel_log('error: err_quick_server (' . mel_cut(mel_mask(mel_mask_reply($msg)), 300) . ')');
-    return mel_error('err_quick_server', $msg, false, false);
+    return mel_error('err_quick_server', mel_short_urls($msg), false, false);
 }
 
 // The mode "Торренты" on the server of Melange, as the page saves it (the

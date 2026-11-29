@@ -1310,10 +1310,23 @@ function mel_mask_secrets($s, $base, $jrs, $pw = array(), $aio = '', $hosts = ar
     return $s;
 }
 
-// A network URL of mel_mask_net_steps: scheme://host[:port], the user
-// dropped, the path and query -> "/…"; a LAN name as host (no dot, or .lan,
-// .local, .home, .localdomain, .internal, .home.arpa) -> "<host>". IPs and
-// the tags of mel_mask_secrets ("<aio>", "<ts>"...) are left to their rules.
+// A network URL of mel_mask_net_steps cut: scheme://host[:port], the user
+// dropped, the path and query -> "/…"; the punctuation that ends them (")",
+// "]", ">", ",", ".", ";", ":") is of the text around the URL and stays.
+/**
+ * @param array<int, string> $m
+ * @return string
+ */
+function mel_url_short($m)
+{
+    $p = isset($m[4]) ? $m[4] : '';
+    return $m[1] . '://' . $m[2] . (isset($m[3]) ? $m[3] : '') .
+        ($p !== '' ? '/…' . substr($p, strlen(rtrim($p, ')]>,.;:'))) : '');
+}
+
+// mel_url_short for a log: a LAN name as host (no dot, or .lan, .local,
+// .home, .localdomain, .internal, .home.arpa) -> "<host>". IPs and the tags
+// of mel_mask_secrets ("<aio>", "<ts>"...) are left to their rules.
 /**
  * @param array<int, string> $m
  * @return string
@@ -1323,8 +1336,8 @@ function mel_mask_url($m)
     $h = $m[2];
     if ($h !== '' && $h[0] !== '<' && $h[0] !== '[' && !preg_match('~^[0-9.]+$~', $h) && strtolower($h) !== 'localhost' &&
         (strpos($h, '.') === false || preg_match('~\.(?:lan|local|home|localdomain|internal|home\.arpa)\.?$~i', $h)))
-        $h = '<host>';
-    return $m[1] . '://' . $h . (isset($m[3]) ? $m[3] : '') . (isset($m[4]) && $m[4] !== '' ? '/…' : '');
+        $m[2] = '<host>';
+    return mel_url_short($m);
 }
 
 // The rules of the network addresses of a text, each array(regex, replacement or
@@ -1371,6 +1384,21 @@ function mel_mask_reply($msg)
             return '(reply hidden)';
     }
     return $msg;
+}
+
+// The message $msg of a server for a window of the Dune: its URLs cut to
+// scheme://host[:port]/… (mel_url_short; the manifest of an addon is ~250
+// characters and hides the reason after it), nothing else of it masked. A
+// regex that fails -> as it came.
+/**
+ * @param string $msg
+ * @return string
+ */
+function mel_short_urls($msg)
+{
+    $st = mel_mask_net_steps();
+    $r = preg_replace_callback($st[0][0], 'mel_url_short', $msg);
+    return is_string($r) ? $r : $msg;
 }
 
 // --- The firmware of the box. Its version only for what the API has no sign of; else
