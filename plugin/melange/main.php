@@ -2856,8 +2856,9 @@ class MelFw extends DunePluginFw
         // An opening of a screen (the entry of the plugin: "catalog" of the manifest), its first line, before anything
         // that may fail: "open: catalog, r22". No such line after a press: the shell did not ask the PHP. Only
         // get_folder_view: a screen opened or invalidated, not every key or tick (handle_user_input).
+        // Masked before the cut: a secret cut in two at 120 bytes is not masked by mel_log any more.
         if (is_object($ctx) && isset($ctx->op_type_code) && $ctx->op_type_code === PLUGIN_OP_GET_FOLDER_VIEW)
-            mel_log('open: ' . ($in && isset($in->media_url) && is_string($in->media_url) ? substr($in->media_url, 0, 120) : '-') .
+            mel_log('open: ' . ($in && isset($in->media_url) && is_string($in->media_url) ? substr(mel_mask($in->media_url), 0, 120) : '-') .
                 ', r' . mel_fw_r());
         if ($in && isset($ctx->op_type_code))
         {
