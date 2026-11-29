@@ -1197,7 +1197,7 @@ class MelKitLayout
      * @param list<MelKitItem> $blocks
      * @param int|string|list<int|string> $gap
      * @param string $name
-     * @param array{align?: string, w?: int} $o
+     * @param array{align?: string, x?: int, w?: int} $o
      * @return MelKitItem
      */
     public static function stack($blocks, $gap, $name = '', $o = array())
