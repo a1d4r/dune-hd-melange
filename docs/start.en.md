@@ -68,7 +68,7 @@ Next: [first setup](#first-setup).
 
    <img src="../screenshots/setup-dune.jpg" alt="Melange settings screen, focus on Quick setup: torrents" width="100%">
 
-   "Not set up" at the top is expected.
+   "Not set up" above the button is expected.
 
 4. The Melange catalog opens: you can pick a movie.
 
