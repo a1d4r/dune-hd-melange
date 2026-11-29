@@ -38,8 +38,9 @@
 //                      config -> GET ?raw=true, our fields, PUT (none if it has
 //                      no Debrid at all, mode Debrid); reset=1 -> PUT of the template with
 //                      our fields, no GET. aio_confs written; JSON {ok, msg,
-//                      skip, base, mode, conf[, held][, field], profiles} (field: as of a save error;
-//                      held: the fields of the keys posted and not written - the config not changed;
+//                      skip, base, mode, conf[, field][, held], profiles} (field: as of a save error;
+//                      held: the fields of the keys posted that the source does not have in the file after it,
+//                      whatever ok and skip are - not taken or not written;
 //                      profiles: those of the file after it);
 //   GET  ?t=<token>&a=log -> <FS_PREFIX>/tmp/run/melange.log masked, an attachment;
 //   GET  ?t=<token>&a=export -> settings.json as read, with web_token (0.51.0), an
@@ -260,16 +261,19 @@ function mel_cgi_save($dir, $t)
     $reset = !$lp && mel_cgi_resets($src, $src['aio_confs'], $v);
     // A key of Debrid changed while the config of the source is there: not written here, the old one stays in the
     // file until its server takes the new one (mel_cgi_aio_sync with it - of the script that posts hold=1, a=aio_sync
-    // with the fields of "held"; without the script right below). A script of before posts no hold: written here.
+    // with the fields of "held"; without the script right below). A script of before posts no hold: written here;
+    // so is the key of a source that had none in the file (mel_cgi_key_waits).
     $held = array();
     $wk = mel_profile_index($cur, $prof['id']);
-    foreach (!$lp && ($hold || !$ajax) && mel_cgi_key_waits($src) ? mel_cgi_key_fields() : array() as $k => $what)
+    $was = array();
+    foreach (mel_cgi_key_fields() as $k => $what)
+        $was[$k] = $wk >= 0 && isset($cur['profiles'][$wk][$k]) ? $cur['profiles'][$wk][$k] : '';
+    foreach (!$lp && ($hold || !$ajax) && mel_cgi_key_waits($src, $was) ? $was : array() as $k => $x)
     {
-        $was = $wk >= 0 && isset($cur['profiles'][$wk][$k]) ? $cur['profiles'][$wk][$k] : '';
-        if ($prof[$k] === $was)
+        if ($prof[$k] === $x)
             continue;
         $held[$k] = $prof[$k];
-        $data['profiles'][$pk][$k] = $was;
+        $data['profiles'][$pk][$k] = $x;
     }
     mel_cgi_log('save: source ' . mel_profile_tag($pk, $prof) . ($prof['id'] === $data['src_main'] ? ', the main one' : '') .
         ($ed['old'] ? '' : ', new'));

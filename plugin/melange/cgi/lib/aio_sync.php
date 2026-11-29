@@ -41,7 +41,8 @@ function mel_cgi_aio_req($base, $method, $json, $auth, $what = 'user')
 // A refused or failed request -> array(the reason for the page, the error
 // code of AIOStreams or '', the message of the server alone for the QR dialog
 // of the Dune - '' when it gave no reason: no answer, its request limit, a
-// code without a message; mel_cgi_aio_fail tells refused from silent by it).
+// code without a message; mel_cgi_aio_fail tells refused from silent by it
+// and cuts it itself: whole here).
 // The message of the server is shown as it is (at most 300 characters, no
 // control bytes); logged only by mel_cgi_aio_reply_log. $own: another server
 // (its certificate may be self-signed).
@@ -62,7 +63,7 @@ function mel_cgi_aio_why($r, $host, $own = false)
     if ($msg !== '')
     {
         preg_match('/^.{0,300}/su', $msg, $m);
-        return array(sprintf(mel_cgi_l('%s ответил: %s', '%s answered: %s'), $host, $m[0]), $ec, $m[0]);
+        return array(sprintf(mel_cgi_l('%s ответил: %s', '%s answered: %s'), $host, $m[0]), $ec, $msg);
     }
     return array($code >= 200 && $code < 300 ? sprintf(mel_cgi_l('%s: неожиданный ответ сервера',
         '%s: unexpected reply from the server'), $host) : sprintf(mel_cgi_l('%s ответил HTTP %d', '%s answered HTTP %d'),
@@ -108,13 +109,14 @@ function mel_cgi_aio_fail_clear($dir)
 // time (the Dune tells a new failure by it, not by the clock); kind, decided here alone - refused: the server gave
 // its reason $said (the 3rd of mel_cgi_aio_why), silent: none ('': no answer, its request limit, a code without a
 // message; /status of the own server always - no template was sent yet, another one would not help); msg - the
-// reason for the screen, at most 300 characters: $said, silent - $why, the words of the page; code - of AIOStreams
+// reason for the screen, at most 300 characters: $said with its URLs cut to the host first (mel_short_urls: a long
+// address would push the reason out of them), silent - $why, the words of the page; code - of AIOStreams
 // or '' (for the log of the Dune); log - the line for melange.log, masked and cut already (mel_cgi_aio_reply_log).
 // A failure only logged: the dialog closes by time then.
 function mel_cgi_aio_fail($dir, $said, $why, $code, $log)
 {
     $j = json_encode(array('id' => mel_cgi_rand_hex(4), 'kind' => $said !== '' ? 'refused' : 'silent',
-        'msg' => preg_match('/^.{0,300}/su', $said !== '' ? $said : $why, $m) ? $m[0] : '', 'code' => $code, 'log' => $log));
+        'msg' => preg_match('/^.{0,300}/su', $said !== '' ? mel_short_urls($said) : $why, $m) ? $m[0] : '', 'code' => $code, 'log' => $log));
     $w = is_string($j) ? mel_cgi_write($dir, $j, MEL_AIO_FAIL_FILE) : 'json_encode failed';
     if ($w !== '')
         mel_cgi_log("aio sync: aio_fail: $w");
@@ -212,28 +214,57 @@ function mel_cgi_key_fields()
 }
 
 // The keys of Debrid of the source of the settings $s (mel_profile_view of one of releases) wait for its server: it
-// has a config of Melange there, of the mode Debrid (the keys are in it). The one rule of the save, which does not
-// write a changed one then, and of mel_cgi_aio_sync, which takes it in $over and writes it when the server did.
-function mel_cgi_key_waits($s)
+// has a config of Melange there, of the mode Debrid (the keys are in it), and a key in the file - $was: its keys
+// stored (field => value). None stored yet (a new source that took the config of its cell): nothing to stay "as it
+// was", written by the save as for a config not made. An own config: never (a=aio_sync skips it - no key held
+// without a request to follow; its view has no config of Melange anyway, mel_profile_view). The one rule of the save,
+// which does not write a changed one then, and of mel_cgi_aio_sync, which takes it in $over and writes it when the
+// server did.
+function mel_cgi_key_waits($s, $was)
 {
-    return $s['aio_mode'] !== MEL_MODE_P2P && (bool) mel_settings_conf($s);
+    return $s['source'] !== 'own' && $s['aio_mode'] !== MEL_MODE_P2P && mel_settings_conf($s) &&
+        implode('', array_intersect_key($was, mel_cgi_key_fields())) !== '';
+}
+
+// A key of Debrid posted to a=aio_sync ($what: its service) as it is stored: trimmed, '' - the key removed; null -
+// not a string or not of the format (mel_key_ok).
+function mel_cgi_key_posted($what, $v)
+{
+    $x = mel_key_ok($what, $v);
+    return is_string($v) && ($x !== '' || trim($v, MEL_TRIM) === '') ? $x : null;
 }
 
 // $over of mel_cgi_aio_sync (anything posted) -> the keys of it to take over those of the source of $s (as above):
-// only while they wait for the server, a string each, empty (the key removed) or of the format (mel_key_ok),
-// another one than the stored.
+// only while they wait for the server, each as mel_cgi_key_posted has it, another one than the stored.
 function mel_cgi_aio_over($s, $over)
 {
     $keys = array();
-    foreach (is_array($over) && mel_cgi_key_waits($s) ? mel_cgi_key_fields() : array() as $k => $what)
+    foreach (is_array($over) && mel_cgi_key_waits($s, $s) ? mel_cgi_key_fields() : array() as $k => $what)
     {
-        if (!isset($over[$k]) || !is_string($over[$k]))
-            continue;
-        $x = mel_key_ok($what, $over[$k]);
-        if (($x !== '' || trim($over[$k], MEL_TRIM) === '') && $x !== $s[$k])
+        $x = isset($over[$k]) ? mel_cgi_key_posted($what, $over[$k]) : null;
+        if ($x !== null && $x !== $s[$k])
             $keys[$k] = $x;
     }
     return $keys;
+}
+
+// "held" of a=aio_sync: the fields of the keys of Debrid posted ($over) whose value the source of id $prof ('' - the
+// main one) does not have in the settings $s (the file after the sync) - not taken (no such source, no key waits
+// there, not of the format) or not written (the config not changed, the write failed). The one place that says so:
+// the script keeps such a field changed, any other one posted is written.
+function mel_cgi_aio_held($s, $prof, $over)
+{
+    $k = $prof !== '' ? mel_profile_index($s, $prof) : mel_profile_main($s);
+    $held = array();
+    foreach (mel_cgi_key_fields() as $f => $what)
+    {
+        if (!isset($over[$f]))
+            continue;
+        $x = mel_cgi_key_posted($what, $over[$f]);
+        if ($x === null || $k < 0 || $x !== (isset($s['profiles'][$k][$f]) ? $s['profiles'][$k][$f] : ''))
+            $held[] = $f;
+    }
+    return $held;
 }
 
 // The answer of a=aio_sync before its outcome (mel_cgi_aio_sync, the
@@ -258,10 +289,11 @@ function mel_cgi_aio_res($base, $mode)
 // Debrid key, or a reset without one -> no request.
 // $over: the keys of Debrid the save held (rd_key, tb_key => the new value; mel_cgi_aio_over), sent in place of
 // the stored ones and written to the source only when the server took the config (or lost it: forgotten, the next
-// save makes one with them); any failure: not written, their fields in "held", the line says the key stays.
+// save makes one with them); any failure: not written, the line says the key stays ("held" of the answer is not of
+// here: mel_cgi_aio_held, by the file after it).
 // -> the JSON of a=aio_sync: array(ok, msg - the line for the page, skip,
 // base - the choice (aio_server), mode, conf - mel_cgi_aio_show() of its
-// config now[, held - the fields of the keys of $over not written][, field - the name= of the field a failure is
+// config now[, field - the name= of the field a failure is
 // about: no Debrid key, the own server not taken (not its 429: the address is right, wait)]).
 function mel_cgi_aio_sync($dir, $reset = false, $prof = '', $over = array())
 {
@@ -291,7 +323,7 @@ function mel_cgi_aio_sync($dir, $reset = false, $prof = '', $over = array())
     $host = (string) parse_url($base, PHP_URL_HOST);
     $mode = $s['aio_mode'];
     // The answer; each return sets ok, msg, conf, field over it.
-    $res = array_merge(mel_cgi_aio_res($choice, $mode), $keys ? array('held' => array_keys($keys)) : array());
+    $res = mel_cgi_aio_res($choice, $mode);
     $conf = mel_settings_conf($s);
     // No config: made by the template.
     $reset = $reset && $conf;
@@ -307,7 +339,7 @@ function mel_cgi_aio_sync($dir, $reset = false, $prof = '', $over = array())
     // again only updates.
     $kept = count($keys) > 1 ? mel_cgi_l(', ключи остались прежними', ', the keys stay as they were') :
         mel_cgi_l(', ключ остался прежним', ', the key stays as it was');
-    $again = ($keys ? $kept : '') .
+    $tail = ($keys ? $kept : '') .
         ($reset ? sprintf(mel_cgi_l('; повторить — «%s»', '; to retry: "%s"'), mel_cgi_resetb()) : '');
     // A config there may have a service of its own (set by hand): GET decides.
     if ($debrid && !$conf && $s['rd_key'] === '' && $s['tb_key'] === '')
@@ -321,14 +353,14 @@ function mel_cgi_aio_sync($dir, $reset = false, $prof = '', $over = array())
     {
         mel_cgi_log("aio sync: reset ($id): no Debrid key, not changed");
         return array_merge($res, array('msg' => $fail . mel_cgi_l('нужен ключ Debrid в Melange',
-            'a Debrid key is needed in Melange') . $again, 'conf' => mel_cgi_aio_show($conf), 'field' => $f['rd']['name']));
+            'a Debrid key is needed in Melange') . $tail, 'conf' => mel_cgi_aio_show($conf), 'field' => $f['rd']['name']));
     }
     $tpl = mel_conf_template($id, $base);
     if (!$tpl)
     {
         mel_cgi_log('aio sync: no template');
         return array_merge($res, array('msg' => $fail . mel_cgi_l('нет шаблона в плагине', 'no template in the plugin') .
-            $again, 'conf' => mel_cgi_aio_show($conf)));
+            $tail, 'conf' => mel_cgi_aio_show($conf)));
     }
     $tmdbs = null;
     if ($choice === 'own')
@@ -338,9 +370,9 @@ function mel_cgi_aio_sync($dir, $reset = false, $prof = '', $over = array())
         if (!$ok && !$conf)
             mel_cgi_aio_fail($dir, '', $why, '', $log);
         if ($busy)
-            return array_merge($res, array('msg' => $fail . $why . $again, 'conf' => mel_cgi_aio_show($conf)));
+            return array_merge($res, array('msg' => $fail . $why . $tail, 'conf' => mel_cgi_aio_show($conf)));
         if (!$ok)
-            return array_merge($res, array('msg' => $fail . $why . $again, 'conf' => mel_cgi_aio_show($conf),
+            return array_merge($res, array('msg' => $fail . $why . $tail, 'conf' => mel_cgi_aio_show($conf),
                 'field' => $f['aio_own']['name']));
     }
     if (!$conf)
@@ -354,7 +386,7 @@ function mel_cgi_aio_sync($dir, $reset = false, $prof = '', $over = array())
             if ($ec !== '')
                 mel_cgi_log("aio sync: $ec");
             // For the QR dialog of the Dune.
-            mel_cgi_aio_fail($dir, $said, $why, $ec, mel_cgi_aio_reply_log('aio sync', $r, $all));
+            mel_cgi_aio_fail($dir, $said, $why, $ec, mel_cgi_aio_reply_log('aio sync', $r, $all, array_values($keys)));
             return array_merge($res, array('msg' => $fail . $why));
         }
         mel_cgi_aio_fail_clear($dir);
@@ -414,7 +446,7 @@ function mel_cgi_aio_sync($dir, $reset = false, $prof = '', $over = array())
         {
             mel_cgi_log('aio sync: no Debrid key, not changed');
             return array_merge($res, array('msg' => $fail . mel_cgi_l('нужен хотя бы один ключ Debrid',
-                'at least one Debrid key is needed') . $again, 'conf' => mel_cgi_aio_show($conf),
+                'at least one Debrid key is needed') . $tail, 'conf' => mel_cgi_aio_show($conf),
                 'field' => $f['rd']['name']));
         }
         $r = mel_cgi_aio_req($base, 'PUT', mel_conf_encode((object) array('config' => $u)), $auth);
@@ -434,15 +466,13 @@ function mel_cgi_aio_sync($dir, $reset = false, $prof = '', $over = array())
             $w = mel_cgi_aio_keep($dir, $base, $mode, null, $prof, $keys);
             if ($w !== '')
                 mel_cgi_log("aio sync: $w");
-            else
-                unset($res['held']);
             return array_merge($res, array('msg' => sprintf(mel_cgi_l(
                 'Сервер %s не узнал конфиг (удалён на сервере или сменён пароль?) — Melange его забыл; «%s» создаст новый',
                 'Server %s does not recognize the config (deleted there or password changed?): ' .
                 'Melange has forgotten it; "%s" will create a new one'), $host, mel_cgi_savec()),
                 'conf' => $w === '' ? null : mel_cgi_aio_show($conf)));
         }
-        return array_merge($res, array('msg' => $fail . $why . $again, 'conf' => mel_cgi_aio_show($conf)));
+        return array_merge($res, array('msg' => $fail . $why . $tail, 'conf' => mel_cgi_aio_show($conf)));
     }
     $conf['tmdb'] = $tmdb;
     $conf['set'] = $set;
@@ -451,8 +481,6 @@ function mel_cgi_aio_sync($dir, $reset = false, $prof = '', $over = array())
     $w = mel_cgi_aio_keep($dir, $base, $mode, $conf, $prof, $keys);
     if ($w !== '')
         mel_cgi_log("aio sync: $w");
-    else
-        unset($res['held']);
     // The template (a reset) or the migrations (above): at the schema now.
     mel_cgi_mig_mark($dir, $conf['uuid']);
     return array_merge($res, array('ok' => true, 'msg' => $reset ? sprintf(mel_cgi_l(
@@ -464,14 +492,20 @@ function mel_cgi_aio_sync($dir, $reset = false, $prof = '', $over = array())
 
 // a=aio_sync (reset=1: to the template; prof: of that source, its id; none - the main one; rd_key, tb_key: the keys
 // the save held, as $over): JSON {ok, msg, skip, base, mode (aio_mode: the config is of it), conf: {cfg, login, pass,
-// tpl} | null[, held][, field], profiles} (profiles: those of the file after it - a config made or forgotten: ready;
-// mel_cgi_profiles_data).
+// tpl} | null[, field][, held], profiles} (held: the fields of the keys posted and not in the file after it, whatever
+// ok and skip are, of every answer here - mel_cgi_aio_held; profiles: those of the file after it - a config made or
+// forgotten: ready; mel_cgi_profiles_data; none without the folder).
 function mel_cgi_aio_sync_post($dir)
 {
-    if (!mel_cgi_dir_ok($dir))
-        mel_cgi_json(200, array_merge(mel_cgi_aio_res('', ''), array('msg' => mel_cgi_l('Нет папки плагина на Дюне',
-            'The plugin data folder is missing on the Dune'))));
-    $r = mel_cgi_aio_sync($dir, mel_cgi_param($_POST, 'reset') === '1', mel_cgi_param($_POST, 'prof'),
-        array_intersect_key($_POST, mel_cgi_key_fields()));
-    mel_cgi_json(200, $r + array('profiles' => mel_cgi_profiles_data(mel_settings_read($dir))));
+    $prof = mel_cgi_param($_POST, 'prof');
+    $over = array_intersect_key($_POST, mel_cgi_key_fields());
+    $ok = mel_cgi_dir_ok($dir);
+    $r = $ok ? mel_cgi_aio_sync($dir, mel_cgi_param($_POST, 'reset') === '1', $prof, $over) :
+        array_merge(mel_cgi_aio_res('', ''), array('msg' => mel_cgi_l('Нет папки плагина на Дюне',
+        'The plugin data folder is missing on the Dune')));
+    // No folder: no file - each key posted is held, no profiles.
+    $s = mel_settings_read($ok ? $dir : '');
+    $held = mel_cgi_aio_held($s, $prof, $over);
+    mel_cgi_json(200, $r + ($held ? array('held' => $held) : array()) +
+        ($ok ? array('profiles' => mel_cgi_profiles_data($s)) : array()));
 }
