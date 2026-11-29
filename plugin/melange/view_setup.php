@@ -475,8 +475,7 @@ function mel_setup_screen($v)
         $txt = true;
     }
     // The texts start on one line whatever the icon (and with none): after its place, not after its strokes.
-    $icon = $str['icon'] !== '' ? MelKit::slot(MelKit::icon($str['icon'], MEL_K_ICON_SETUP_STATUS,
-        MelKit::tone_color('setup tone', $str['tone']))) : MelKit::blank(MEL_K_ICON_SETUP_STATUS);
+    $icon = MelKit::icon_slot($str['icon'], MEL_K_ICON_SETUP_STATUS, MelKit::tone_color('setup tone', $str['tone']));
     // The row goes by its texts: its line is that of the title, its top and bottom those of the stack.
     $col = array(MelKit::row(array(MelKit::group("{$p}_icon", $icon),
         MelKit::stack($texts, $tg, 'setup', array('align' => 'fill', 'w' => $tw))), MEL_K_ICON_GAP_PAGE, 'setup status',

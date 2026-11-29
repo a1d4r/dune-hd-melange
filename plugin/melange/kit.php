@@ -628,6 +628,26 @@ class MelKit extends MelKitComp
         return $d;
     }
 
+    // The mask $name (k_mask_*) over a picture of the whole screen: the box of such a picture, where it stands is of
+    // its row of the table (at) - the kit has no number for it. A row with no at (an unknown name, a picture that is no
+    // mask): logged once, no mask - the text is then on the picture as it is.
+    /**
+     * @param string $name
+     * @return list<MelGcComp>
+     */
+    public static function mask($name)
+    {
+        $m = self::pic($name);
+        if ($m['url'] === '')
+            return array();
+        if (!isset($m['at']))
+        {
+            self::miss('place of the mask', $name);
+            return array();
+        }
+        return array(mel_gc_image(mel_gc_at($m['w'], $m['h'], $m['at'][0], $m['at'][1]), $m['url']));
+    }
+
     // The components of the background of a page - of the screen of an error or a wait (mel_ks_screen, kit_scr.php)
     // and of the settings screen (mel_setup_screen, view_setup.php), the $back of page(): of a title $bg, its card/v1
     // ($nl while it loads and when it fails) under the mask k_mask_page, with $logo baked into it (its bottom l above
@@ -649,11 +669,7 @@ class MelKit extends MelKitComp
             $img = mel_gc_image($full, $bg);
             $img[GComponentDef::specific_def][GCompImageDef::not_loaded_url] = $nl;
             $img[GComponentDef::specific_def][GCompImageDef::load_failed_url] = $nl;
-            $m = self::pic('k_mask_page');
-            $d = array($img);
-            // The mask is the box of a picture of the whole screen: where it stands is of its row of the table.
-            if ($m['url'] !== '' && isset($m['at']))
-                $d[] = mel_gc_image(mel_gc_at($m['w'], $m['h'], $m['at'][0], $m['at'][1]), $m['url']);
+            $d = array_merge(array($img), self::mask('k_mask_page'));
         }
         else
             $d = self::page_back($pic);

@@ -758,6 +758,22 @@ class MelKitLayout
         return $out;
     }
 
+    // The place of the icon $name of $size at the left of a column, in every
+    // state of a screen: slot() of the icon; with no icon ('') and with a name
+    // that is not of the table (logged once, by icon) blank() of that size -
+    // the text after it starts on one line whatever the icon.
+    /**
+     * @param string $name
+     * @param int $size
+     * @param string $color
+     * @return MelKitItem
+     */
+    public static function icon_slot($name, $size, $color)
+    {
+        $it = $name !== '' ? self::icon($name, $size, $color) : null;
+        return $it !== null && $it['defs'] ? self::slot($it) : self::blank($size);
+    }
+
     // Components of the caller as an item: their visible box ($x, $y, $w, $h
     // in the parent; mid its centre unless $mid). In a test the components
     // without an id get one.

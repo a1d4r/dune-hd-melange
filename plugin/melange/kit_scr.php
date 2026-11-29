@@ -288,8 +288,7 @@ function mel_ks_screen($v)
         $txt = true;
     }
     // The texts start on one line whatever the icon (and with none): after its place, not after its strokes.
-    $icon = $str['icon'] !== '' ? MelKit::slot(MelKit::icon($str['icon'], MEL_K_ICON_PAGE,
-        MelKit::tone_color('page tone', $str['tone']))) : MelKit::blank(MEL_K_ICON_PAGE);
+    $icon = MelKit::icon_slot($str['icon'], MEL_K_ICON_PAGE, MelKit::tone_color('page tone', $str['tone']));
     // The row goes by its texts: its line is that of the title, its top and bottom those of the stack.
     $col = array(MelKit::row(array(MelKit::group("{$p}_icon", $icon),
         MelKit::stack($texts, $tg, 'ks texts', array('align' => 'fill', 'w' => $tw))), MEL_K_ICON_GAP_PAGE, 'ks head',
