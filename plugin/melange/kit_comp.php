@@ -137,7 +137,7 @@ class MelKitComp extends MelKitLayout
     // the children of a panel of the same id (group). $o['w']: its least
     // width, the content centred in it (a button whose label changes keeps
     // its width). The label is never cut: wider than $o['w'], logged and set
-    // whole.
+    // whole. label_base: the baseline of its label.
     /**
      * @param string $label
      * @param string $icon
@@ -165,7 +165,11 @@ class MelKitComp extends MelKitLayout
         $w = max($w, $min);
         $c = self::move($c, $x + intval(($w - $cw) / 2) - $c['x0'], 0);
         $p = self::plate($state === 'focus' ? 'btn_on' : 'btn', $x, $y - intval(MEL_K_BTN_H / 2), $w, MEL_K_BTN_H);
-        return self::on('button', $p, $c);
+        $out = self::on('button', $p, $c);
+        // Not base: a row sets a button by its line, as every plate.
+        if (isset($c['base']))
+            $out['label_base'] = $c['base'];
+        return $out;
     }
 
     // A chip MEL_K_CHIP_H high: $text (MEL_K_PX_CAPTION) in the colour of

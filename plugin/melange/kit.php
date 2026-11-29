@@ -180,10 +180,10 @@ class MelKit extends MelKitComp
         $parts = array($b);
         if ($count !== '')
         {
-            // On the baseline of the label of the button (MEL_K_PX_ROW, its line at $cy), not on its line.
-            $c = self::text($count, MEL_K_PX_CAPTION, MEL_K_C_TEXT3, 0, (int) round($cy) + MEL_K_LINE_MID *
-                (MEL_K_PX_ROW - MEL_K_PX_CAPTION));
-            $parts[] = self::move($c, MEL_K_PANEL_W - $cx0 - $c['x1'], 0);
+            // On the baseline of the label of the button, not on its line.
+            $c = self::text($count, MEL_K_PX_CAPTION, MEL_K_C_TEXT3);
+            $parts[] = self::move($c, MEL_K_PANEL_W - $cx0 - $c['x1'], isset($b['label_base']) ? $b['label_base'] -
+                $c['base'] : 0);
         }
         $it = self::join('panel_done', $parts);
         $it['mid'] = $b['mid'];
@@ -1079,8 +1079,8 @@ class MelKit extends MelKitComp
     }
 
     // Two texts of one line at the edges $x0 and $x1, $px: $l from the left in $cl, $r to the right in $cr; $r whole
-    // (wider than the line: cut with «…»), $l cut MEL_K_GAP_M before it, not there when $r leaves it no room; '' no
-    // text ($r alone stands at $x1 all the same), both '' an empty line of its height. A row $name as wide as the line,
+    // (wider than the line: cut with «…»), $l cut MEL_K_GAP_M before it, not there when $r leaves it no room for «…»;
+    // '' no text ($r alone stands at $x1 all the same), both '' an empty line of its height. A row $name as wide as the line,
     // a spring between the two; its top and bottom those of the text.
     /**
      * @param string $l
@@ -1099,8 +1099,10 @@ class MelKit extends MelKitComp
         $rt = $r !== '' ? self::text($r, $px, $cr, 0, 0, array('w' => $room)) : null;
         $left = $rt === null ? $room : max(0, $room - ($rt['x1'] - $rt['x0']) - MEL_K_GAP_M);
         $items = array();
-        if ($rt === null || ($l !== '' && $left))
-            $items[] = self::text($l, $px, $cl, 0, 0, array('w' => $left));
+        $lt = $rt === null || ($l !== '' && $left) ? self::text($l, $px, $cl, 0, 0, array('w' => $left)) : null;
+        // Room for less than «…»: the cut text would be wider than its room and push $r past $x1.
+        if ($lt !== null && ($rt === null || $lt['x1'] - $lt['x0'] <= $left))
+            $items[] = $lt;
         $items[] = self::spring($room);
         if ($rt !== null)
             $items[] = $rt;

@@ -54,6 +54,9 @@
 //             its reference);
 //   block     set by block(): a row sets it by the middle of its text, from
 //             the top of the capitals to the last baseline;
+//   label_base  only of a button: the baseline of its label, for what
+//             stands on it beside the button (a row sets a button by its
+//             line, as a plate: it has no base);
 //   ids       the ids of its components: those given as $o['id'] (at work
 //             too); in a test also the mk<n> the others get for the trace.
 // A text also has w, px, face, lines, step. The spring of a row (spring) is
@@ -733,7 +736,7 @@ class MelKitLayout
             $it['defs'][$i][GComponentDef::geom_def] = $g;
         }
         foreach (array('x0' => $dx, 'x1' => $dx, 'ix0' => $dx, 'ix1' => $dx, 'top' => $dy, 'bottom' => $dy, 'mid' => $dy,
-            'cy' => $dy, 'base' => $dy, 'last' => $dy) as $k => $v)
+            'cy' => $dy, 'base' => $dy, 'last' => $dy, 'label_base' => $dy) as $k => $v)
         {
             if (isset($it[$k]))
                 $it[$k] += $v;
@@ -867,6 +870,24 @@ class MelKitLayout
      */
     public static function row($items, $gap, $x = null, $y = null, $name = '', $by_text = false)
     {
+        return self::lay($items, $gap, $x, $y, $name, $by_text, null);
+    }
+
+    // The row of row(). $lead: its line and its baseline are those of $lead, an item that is not of the row (line()
+    // with a size) - every item is set by them, $y unused; the edges, the baseline and caps of the row are of its
+    // items all the same.
+    /**
+     * @param list<MelKitItem> $items
+     * @param int|string|list<int|string> $gap
+     * @param int|null $x
+     * @param int|float|null $y
+     * @param string $name
+     * @param bool $by_text
+     * @param MelKitItem|null $lead
+     * @return MelKitItem
+     */
+    private static function lay($items, $gap, $x, $y, $name, $by_text, $lead)
+    {
         // The spring: before which item it stands and the width of the row.
         $spring = null;
         $wide = 0;
@@ -894,11 +915,12 @@ class MelKitLayout
                 break;
             }
         }
-        if ($y !== null && $items)
+        if ($lead === null && $y !== null && $items)
             $items[$ref] = self::move($items[$ref], 0, (int) round($y - $items[$ref]['cy']));
-        $line = $items ? $items[$ref]['mid'] : 0;
+        $from = $lead !== null ? $lead : ($items ? $items[$ref] : null);
+        $line = $from !== null ? $from['mid'] : 0;
         // The baseline of the row: of its reference.
-        $base = $items && isset($items[$ref]['base']) ? $items[$ref]['base'] : null;
+        $base = $from !== null && isset($from['base']) ? $from['base'] : null;
         $gaps = array();
         $room = $wide;
         foreach ($items as $i => $it)
@@ -912,7 +934,7 @@ class MelKitLayout
         {
             if ($i === $spring)
                 $at += max(0, $room);
-            if ($i === $ref)
+            if ($lead === null && $i === $ref)
                 $dy = 0;
             elseif ($base !== null && isset($it['base']))
                 $dy = $base - $it['base'];
@@ -923,10 +945,10 @@ class MelKitLayout
         }
         $out = self::join('row', $items);
         $out['mid'] = $line;
-        if ($base !== null)
-            $out['base'] = $base;
         if ($items)
         {
+            if (isset($items[$ref]['base']))
+                $out['base'] = $items[$ref]['base'];
             $out['cy'] = $items[$ref]['cy'];
             $out['caps'] = $items[$ref]['caps'];
             if (isset($items[$ref]['last']))
@@ -969,7 +991,8 @@ class MelKitLayout
     // as wide as the column, whatever the align (right, center: logged) - its
     // geometry is that of the column, not of its text; so a column with a
     // group takes $o['w'] (none: logged, the widest block). No align
-    // (default): their x stay. A spring among the blocks: logged, not there.
+    // (default): their x stay. A spring among the blocks: logged, not there,
+    // and of a list of gaps the one after it neither.
     /**
      * @param list<MelKitItem> $blocks
      * @param int|string|list<int|string> $gap
@@ -993,6 +1016,9 @@ class MelKitLayout
             if ($b['kind'] === 'spring')
             {
                 self::once("stack spring $name", "kit: stack '$name': a spring, not there");
+                // With it goes its gap, the one after it: the gap before it is now that of its neighbours.
+                if (is_array($gap))
+                    array_splice($gap, count($real), 1);
                 continue;
             }
             $real[] = $b;
@@ -1044,6 +1070,8 @@ class MelKitLayout
                     $g[GCompGeometryDef::w] = max(0, $x1 - $x0);
                     $p[GComponentDef::geom_def] = $g;
                     $blocks[$i]['defs'] = array($p);
+                    // What is seen of it is its panel, not what its children were.
+                    unset($blocks[$i]['ix0'], $blocks[$i]['ix1']);
                 }
             }
             $at = $blocks[$i]['bottom'] + ($i + 1 < count($blocks) ? self::gap($gap, $i, 'stack', $name) : 0);
@@ -1070,7 +1098,9 @@ class MelKitLayout
     // them as they are, the line of the first text at $y - a line of a list
     // whose items stand in columns. $px: the reference of the row is a text
     // of $px with its line at $y, whatever the first text - the lines of a
-    // list on one baseline and one line, their first texts of any size.
+    // list on one baseline and one line, their first texts of any size. That
+    // text is not of the row: its edges, its baseline and caps are those of
+    // its items (a row of one small icon: its strokes, no baseline).
     /**
      * @param list<MelKitItem> $items
      * @param int|float $y
@@ -1085,21 +1115,13 @@ class MelKitLayout
             $gaps[] = $items[$i]['x0'] - $items[$i - 1]['x1'];
         if (!$px || !$items)
             return self::row($items, $gaps, $items ? $items[0]['x0'] : 0, $y, $name);
-        // The reference: a text with no component, the first of the row; not an element of its trace.
+        // The reference: a text with no component and not of the row - only its line and its baseline.
         $base = (int) round($y + MEL_K_LINE_MID * $px);
         $x = $items[0]['x0'];
         $ref = array('kind' => 'text', 'defs' => array(), 'x0' => $x, 'x1' => $x, 'top' => $base, 'bottom' => $base,
             'mid' => $base - MEL_K_LINE_MID * $px, 'cy' => $base - MEL_K_LINE_MID * $px, 'caps' => true, 'ids' => array(),
             'base' => $base, 'last' => $base);
-        $out = self::row(array_merge(array($ref), $items), array_merge(array(0), $gaps), $x, null, $name);
-        $last = self::$trace !== null ? array_pop(self::$trace) : null;
-        if ($last !== null)
-        {
-            array_shift($last['els']);
-            $last['token'] = $gaps;
-            self::$trace[] = $last;
-        }
-        return $out;
+        return self::lay($items, $gaps, $x, null, $name, false, $ref);
     }
 
     // $it as one panel $id (no clip) at its edges, its components the
