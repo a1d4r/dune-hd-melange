@@ -1319,9 +1319,10 @@ define('MEL_FW_VOD_R_R', 25);
 define('MEL_FW_TIMER_R', 25);
 // The shell of r24 checks Dune Extra as a plugin starts its player and quits if the built-in pf_check
 // has not run in its session yet (the card of the Dune runs it before a supplier): Melange runs it
-// first there (mel_pf_check). r25 has no such check; r22 not looked at. Only this r (===), not a
-// threshold as the other MEL_FW_*_R.
-define('MEL_FW_PF_CHECK_R', 24);
+// first there (mel_pf_check). Up to this r, r24 with it: r22 by the code of its card of the Dune
+// (movie_screen.php of shell_ext r22 runs the same pf_check), not seen on the device. r25 has no such
+// check; an unknown firmware (0) as r25.
+define('MEL_FW_PF_CHECK_MAX_R', 24);
 // From r25 a lazy episode answers get_vod_stream_url (or _info) with its URL (mel_lazy_action): a new vod_play under the
 // player of r25 drops the record of the episode that began after the end of the file of the one before. The shell
 // of r25 waits for the URL over 65 s (seen on the device); r24 not seen (10 s by the SDK) and may not lose the
