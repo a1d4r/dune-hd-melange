@@ -10,10 +10,11 @@ export interface Bar {
   render(): void;
   // The values of the form now: what a save posts.
   snapshot(): Values;
-  // After a save: the values posted (snapshot) are the ones saved.
-  rebase(saved: Values): void;
-  // A field set by the script (the template found by aio_sync): its value now is no change.
-  rebaseField(name: string): void;
+  // After a save: the values posted (snapshot) are the ones saved, but those of the fields held (not written yet).
+  rebase(saved: Values, held?: string[]): void;
+  // A field set by the script (the template found by aio_sync): its value now is no change. value: the one saved
+  // (a key held, written by aio_sync), not the one in the field now.
+  rebaseField(name: string, value?: string): void;
   // Something to save: a change, or a save wanted with none.
   pending(): boolean;
 }
@@ -70,12 +71,14 @@ export function setupBar(page: Page, wanted: () => boolean, saving: () => boolea
   return {
     render: render,
     snapshot: () => values(form),
-    rebase(saved: Values): void {
-      base = saved;
+    rebase(saved: Values, held: string[] = []): void {
+      const was = base;
+      base = { ...saved };
+      for (const name of held) base[name] = was[name]!;
       render();
     },
-    rebaseField(name: string): void {
-      base[name] = values(form)[name]!;
+    rebaseField(name: string, value?: string): void {
+      base[name] = value !== undefined ? value : values(form)[name]!;
       render();
     },
     pending: () => changes() > 0 || wanted(),
