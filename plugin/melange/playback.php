@@ -231,7 +231,7 @@ function mel_play_plan($seasons, $s, $others)
 // dialog there. $pre: mel_precheck() of the row's URL already done. $from: rid
 // of the screen under the player the caller notes (mel_playing; '' none: "Continue"),
 // for the start by "Via <service>" of that dialog (mel_pre_failed).
-// To the shell only as a reply of handle_user_input: on r24 mel_pf_check wraps it (main.php call_plugin).
+// To the shell only as a reply of handle_user_input: mel_pf_check wraps it in pf_check where the shell needs it (main.php call_plugin).
 /**
  * @param MelState $st
  * @param MelRow $r
@@ -358,18 +358,21 @@ function mel_play($st, $r, $pos, $ts = null, $lazy = false, $pre = null, $from =
         GuiAction::data => array(PluginVodPlayActionData::vod_info => $info));
 }
 
-// Reply $a of handle_user_input as it goes to the shell: on r24 (MEL_FW_PF_CHECK_R) every
-// plugin_vod_play in it (at the top, the post_action of close_dialog_and_run, a button of a dialog)
-// runs after the built-in pf_check, as the card of the Dune does before a supplier (movie_screen.php
-// of shell_ext r24): plugin_name ours, no error_action. Else $a as it is. Here and not in
-// mel_play/mel_ct_clip: their callers look at the vod_play itself.
+// Reply $a of handle_user_input as it goes to the shell: on a known firmware up to r24
+// (MEL_FW_PF_CHECK_MAX_R; r22 too) every plugin_vod_play in it (at the top, the post_action of
+// close_dialog_and_run, a button of a dialog) runs after the built-in pf_check, as the card of the
+// Dune does before a supplier (movie_screen.php of shell_ext r22 and r24): plugin_name ours, no
+// error_action. Else (r25 and on, an unknown firmware, an API without run_builtin) $a as it is.
+// Here and not in mel_play/mel_ct_clip: their callers look at the vod_play itself.
 /**
  * @param mixed $a
  * @return mixed
  */
 function mel_pf_check($a)
 {
-    return is_array($a) && mel_fw_r() === MEL_FW_PF_CHECK_R ? mel_pf_wrap($a) : $a;
+    $r = mel_fw_r();
+    return is_array($a) && $r > 0 && $r <= MEL_FW_PF_CHECK_MAX_R && class_exists('RunBuiltinActionData') ?
+        mel_pf_wrap($a) : $a;
 }
 
 /**
@@ -380,7 +383,7 @@ function mel_pf_wrap($a)
 {
     if (isset($a[GuiAction::handler_string_id]) && $a[GuiAction::handler_string_id] === PLUGIN_VOD_PLAY_ACTION_ID)
     {
-        mel_log('play: pf_check (r24)');
+        mel_log('play: pf_check (r' . mel_fw_r() . ')');
         return array(
             GuiAction::handler_string_id => RUN_BUILTIN_ACTION_ID,
             GuiAction::data => array(
