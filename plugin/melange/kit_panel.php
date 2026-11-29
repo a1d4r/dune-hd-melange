@@ -282,14 +282,14 @@ function mel_kp_state($f, $k)
     return $k === $f['cur'] ? ($f['move'] ? 'move' : 'focus') : '';
 }
 
-// The view of frame $f for MelKit::panel, the panel at $x.
+// The view of frame $f for MelKit::panel; $out: the panel off the screen at its right, to slide in.
 /**
  * @param MelKpFrame $f
  * @param bool $back
- * @param int $x
+ * @param bool $out
  * @return MelKitPanel
  */
-function mel_kp_view($f, $back, $x)
+function mel_kp_view($f, $back, $out = false)
 {
     $d = $f['desc'];
     $done = null;
@@ -303,7 +303,7 @@ function mel_kp_view($f, $back, $x)
             $groups[$l[2]][] = mel_kp_row($f, $l, mel_kp_state($f, $k), $all);
     }
     $v = array('id' => MEL_KP, 'title' => isset($d['title']) ? (string) $d['title'] : '', 'back' => $back,
-        'sub' => isset($d['sub']) ? (string) $d['sub'] : '', 'dim' => mel_kp_dim($f), 'x' => $x,
+        'sub' => isset($d['sub']) ? (string) $d['sub'] : '', 'dim' => mel_kp_dim($f), 'out' => $out,
         'groups' => array_values($groups), 'top' => $f['top'], 'done' => $done,
         'hint' => mel_kp_kind($f) === 'check' && isset($d['move']) ? (string) $d['move'] : '',
         'note' => isset($d['note']) ? (string) $d['note'] : '');
@@ -322,16 +322,17 @@ function mel_kp_dim($f)
     return isset($f['desc']['dim']) ? (string) $f['desc']['dim'] : 'dim';
 }
 
-// The components of state $kp, its panel on screen (the last of the stack) at $x: the shade kp_dim and the panel kp_pnl.
+// The components of state $kp, its panel on screen (the last of the stack; $out: off the screen at its right, to slide
+// in): the shade kp_dim and the panel kp_pnl.
 /**
  * @param MelKp $kp
- * @param int|null $x
+ * @param bool $out
  * @return list<MelGcComp>
  */
-function mel_kp_defs($kp, $x = null)
+function mel_kp_defs($kp, $out = false)
 {
     $f = $kp['stack'][count($kp['stack']) - 1];
-    $p = MelKit::panel(mel_kp_view($f, count($kp['stack']) > 1, $x === null ? 1920 - MEL_K_PANEL_W : $x));
+    $p = MelKit::panel(mel_kp_view($f, count($kp['stack']) > 1, $out));
     return $p['defs'];
 }
 
@@ -404,8 +405,7 @@ function mel_kp_redraw($was, $f)
             $n++;
         if (!isset($a[$id]))
             continue;
-        $geom = $x['j'] >= 0 && $x['j'] !== $a[$id]['j'] ? mel_gc_at(MEL_K_PANEL_W, MEL_K_STEP_PANEL, 0,
-            $x['j'] * MEL_K_STEP_PANEL) : null;
+        $geom = $x['j'] >= 0 && $x['j'] !== $a[$id]['j'] ? MelKit::panel_place('row', $x['j']) : null;
         $kids = null;
         $it = null;
         if ($x['d'] !== null && $x['d'] !== $a[$id]['d'])
@@ -455,9 +455,9 @@ function mel_kp_open($scr, $d)
     $kp = array('stack' => array(mel_kp_frame($d)));
     $owner = isset($scr['owner']) && is_string($scr['owner']) ? $scr['owner'] : '';
     $sel = isset($scr['sel']) && is_string($scr['sel']) ? $scr['sel'] : null;
-    $slide = mel_ovl_change(array(mel_gc_change(MEL_KP . '_pnl', mel_gc_at(MEL_K_PANEL_W, 1080, 1920 - MEL_K_PANEL_W, 0),
-        GCOMP_TRANSITION_DEFAULT)), $sel);
-    $a = mel_ovl_open($scr, array('kp' => $kp), mel_kp_map($owner), mel_kp_defs($kp, 1920), $slide);
+    $slide = mel_ovl_change(array(mel_gc_change(MEL_KP . '_pnl', MelKit::panel_place('pnl'), GCOMP_TRANSITION_DEFAULT)),
+        $sel);
+    $a = mel_ovl_open($scr, array('kp' => $kp), mel_kp_map($owner), mel_kp_defs($kp, true), $slide);
     if ($a)
         mel_log('kit panel: open «' . (isset($d['title']) ? $d['title'] : '') . '»');
     return $a;
