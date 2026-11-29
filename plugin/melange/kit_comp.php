@@ -780,6 +780,32 @@ class MelKitComp extends MelKitLayout
         return $line;
     }
 
+    // The code of the settings page (r5 qr_block; MEL_K_SETUP_QR): the white plate qr that wide and high and the
+    // picture $url of the code with no quiet zone, $side px a side (more than the plate: the plate), in its middle -
+    // the plate is its quiet zone, its corners round. Its edges and its width: the plate, whatever the picture (the
+    // block of the phone is as wide: a place of MelKit::page by 'right'). No url, or no side (not above 0; logged
+    // once): no component and no size - a white plate alone says nothing.
+    /**
+     * @param string $url
+     * @param int $side
+     * @return MelKitItem
+     */
+    public static function code($url, $side)
+    {
+        $w = MEL_K_SETUP_QR;
+        $side = min($w, (int) $side);
+        if ($url !== '' && $side < 1)
+            self::once('code side', 'kit: code: a picture with no side, not there');
+        if ($url === '' || $side < 1)
+            return self::box(array(), 0, 0, 0, 0);
+        $in = intval(($w - $side) / 2);
+        $plate = self::plate('qr', $w, $w);
+        $out = self::box(array_merge($plate['defs'], array(mel_gc_image(mel_gc_at($side, $side, $in, $in), $url))), 0, 0,
+            $w, $w);
+        $out['kind'] = 'code';
+        return $out;
+    }
+
     // The list of sources of the settings on the TV (r5 sources_list), by stack: the caption $o['title']
     // (MEL_K_PX_CAPTION, text 3; '' or none: no caption) -xs- the lines of $items one under another, MEL_K_STEP_SETUP
     // apart (a chip MEL_K_CHIP_H and the gap s), the last one $o['more'] («и ещё 2»; '' or none: none) with the

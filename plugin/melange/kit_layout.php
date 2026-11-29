@@ -146,13 +146,13 @@ class MelKitLayout
         self::once("$what $name", "kit: no $what '$name'");
     }
 
-    // $msg in the log, once for $key.
+    // $msg in the log, once for $key (of a builder of a screen too: a bad input of its own).
     /**
      * @param string $key
      * @param string $msg
      * @return void
      */
-    protected static function once($key, $msg)
+    public static function once($key, $msg)
     {
         if (isset(self::$missed[$key]))
             return;
@@ -707,7 +707,8 @@ class MelKitLayout
 
     // A picture that is not of the table (the code of the settings page, a
     // poster) $url, $w x $h from (0, 0): its edges the box, its line through
-    // its middle. $o: id. No url or no size: no component, the edges kept.
+    // its middle. $o: id. No url ('', null, false) or no size: no component,
+    // the edges kept.
     /**
      * @param string $url
      * @param int $w
@@ -717,6 +718,7 @@ class MelKitLayout
      */
     public static function image($url, $w, $h, $o = array())
     {
+        $url = (string) $url;
         $w = max(0, (int) $w);
         $h = max(0, (int) $h);
         $defs = array();
@@ -857,7 +859,25 @@ class MelKitLayout
         return 0;
     }
 
-    // $more: what the entry has besides (align, x0, x1, spring; grid and places of a page).
+    // Whether $defs draw anything: a component that is no panel, or a panel with one.
+    /**
+     * @param list<MelGcComp> $defs
+     * @return bool
+     */
+    private static function drawn($defs)
+    {
+        foreach ($defs as $d)
+        {
+            if ($d[GComponentDef::kind] !== GCOMPONENT_PANEL
+                || self::drawn($d[GComponentDef::specific_def][GCompPanelDef::children]))
+                return true;
+        }
+        return false;
+    }
+
+    // $more: what the entry has besides (align, x0, x1, spring; grid and places of a page). An element that draws
+    // nothing (blank, image with no url, a group of one; an empty box) has blank: its edges are of the trace alone,
+    // the raster has none of it (check_align: a place with no ink).
     /**
      * @param string $kind
      * @param list<MelKitItem> $items
@@ -877,6 +897,8 @@ class MelKitLayout
                 $el += array('ix0' => $it['ix0'], 'ix1' => $it['ix1']);
             if (!empty($it['block']))
                 $el += array('block' => true, 'last' => isset($it['last']) ? $it['last'] : $it['bottom']);
+            if (!self::drawn($it['defs']))
+                $el['blank'] = true;
             $els[] = $el;
         }
         self::$trace[] = array('kind' => $kind, 'name' => $name, 'token' => $gap, 'els' => $els) + $more;

@@ -1,6 +1,6 @@
 <?php
 // Settings screen (media_url "setup", over a catalog "setup::<catalog>", on a first run the catalog itself; GComps by
-// MelKit::setup_screen: the state of the sources, its buttons one under another and a QR with the address of the
+// mel_setup_screen on the grid of a wide page: the state of the sources, its buttons one under another and a QR with the address of the
 // settings page, cgi/settings.php). The page writes data_dir/settings.json, the plugin reads it. The one write of the
 // plugin: "Quick setup: torrents" (0.51.0, mel_setup_quick), as the page saves "Торренты". The token of the page is
 // permanent (a bookmark keeps working): data_dir/web_token, made here when there is none, new on "Change the link",
@@ -146,7 +146,7 @@ function mel_setup_st_keys($st)
     return isset($t[$st]) ? $t[$st] : null;
 }
 
-// The description of the settings screen for MelKit::setup_screen in language $lang, of the state of the sources
+// The description of the settings screen for mel_setup_screen in language $lang, of the state of the sources
 // $state (mel_sources_state) and the block of the phone $phone (mel_setup_phone): the words, icons and marks by the
 // codes are here, the kit knows none. Nothing read, written or logged (mel_setup_read does that).
 // The status by the main source: ready - «Готово к просмотру»; not - what it lacks (mel_setup_st_keys: a key of
@@ -156,7 +156,7 @@ function mel_setup_st_keys($st)
 // the main one first, then «и ещё N»;
 // under them, when the main one is ready (else the status says what is to do, one message), the note of the first one
 // shown that lacks a key. The name of a source in a line of the status and in the note is cut to leave the rest of
-// the text whole (MelKit::setup_named). The buttons, each with its key
+// the text whole (mel_setup_named). The buttons, each with its key
 // 'key' (what ENTER on it does: mel_setup_press) and no state (the focus: mel_setup_cur, mel_setup_defs): a ready
 // source - open, «Открыть каталог», and relink, «Сменить ссылку»; none ready - quick, «Быстрая настройка: торренты»,
 // alone.
@@ -191,7 +191,7 @@ function mel_setup_desc($state, $phone, $lang)
         if ($main['st'] === 'conf' && $main['kind'] === 'p2p' && !$state['ready'])
             $v['lines'] = array(mel_tr($lang, 'setup_no_conf_quick'));
         if ($state['now'] >= 0)
-            $v['lines'][] = MelKit::setup_named(mel_tr($lang, 'setup_via'), $list[$state['now']]['name'], 'line');
+            $v['lines'][] = mel_setup_named(mel_tr($lang, 'setup_via'), $list[$state['now']]['name'], 'line');
     }
     $v['sources'] = array();
     foreach (array_slice($state['order'], 0, 3) as $i)
@@ -203,7 +203,7 @@ function mel_setup_desc($state, $phone, $lang)
             $chips[] = array(mel_tr($lang, $w['chip']), 'warn');
         $v['sources'][] = array('icon' => mel_src_icon($src['kind']), 'name' => $src['name'], 'chips' => $chips);
         if (!isset($v['note']) && $main['ready'] && $src['st'] === 'key')
-            $v['note'] = MelKit::setup_named(mel_tr($lang, 'setup_key_note'), $src['name'], 'note');
+            $v['note'] = mel_setup_named(mel_tr($lang, 'setup_key_note'), $src['name'], 'note');
     }
     $v['sources_title'] = mel_tr($lang, 'setup_sources');
     $more = count($state['order']) - 3;
@@ -267,7 +267,7 @@ function mel_setup_qr_scale($len)
     return (int) floor(MEL_K_SETUP_QR / ($n + 8));
 }
 
-// The block of the phone of the screen (MelKit::setup_screen 'phone') in $lang: the code of the address of the page
+// The block of the phone of the screen (mel_setup_screen 'phone') in $lang: the code of the address of the page
 // (mel_setup_url, the token made when there is none) and the address; no code - the reason in its place (no data_dir,
 // no IP, a file not written), no window of an error; $why: the key of that reason, '' with the code; $tok: the token of the link of the code, ''
 // without one. $ip: the address
@@ -350,7 +350,216 @@ function mel_setup_sel_in($raw)
     return is_string($raw) && preg_match('/^[a-z]+\z/', $raw) ? $raw : '';
 }
 
-// The components of the screen of description $v with the focus on button $i (MelKit::setup_screen: the panels
+// --- The view of the screen: its builder, on the grid of a wide page (MelKit::page) and the builders of the kit with
+// no coordinate - the only numbers of a place here are columns of the grid and sizes of components.
+
+// A width of the left column of the screen, px, of the grid of the wide page: col, the column itself - six columns
+// (the buttons and their captions start at its left); text, of the texts after the place of the icon of the status
+// (the title, its lines); note, of the note under the sources and of a line of their list - five columns (owner
+// 28.11.2026, С10: left of the light band of the background).
+/**
+ * @param string $what
+ * @return int
+ */
+function mel_setup_w($what)
+{
+    list(, $w) = MelKit::span('wide', 1, $what === 'note' ? 5 : 6);
+    return $what === 'text' ? $w - MEL_K_ICON_SETUP_STATUS - MEL_K_ICON_GAP_PAGE : $w;
+}
+
+// Text $tpl of the screen with the name $name of a source in place of its {name} - a line of the status ($what
+// 'line') or the note under the sources ('note'): the name cut with «…» so that the text whole fits its one line
+// (mel_setup_w: a line text, the note note, at its size). The screen cuts a line at its end: after a long name the
+// words that follow it and the closing quote would go.
+/**
+ * @param string $tpl
+ * @param string $name
+ * @param string $what
+ * @return string
+ */
+function mel_setup_named($tpl, $name, $what)
+{
+    $px = $what === 'note' ? MEL_K_PX_CAPTION : MEL_K_PX_SECONDARY;
+    $w = mel_setup_w($what === 'note' ? 'note' : 'text');
+    $rest = MelKit::w(mel_clean(mel_utf8(str_replace('{name}', '', $tpl))), $px, MEL_K_FACE_REGULAR);
+    return str_replace('{name}', MelKit::cut(mel_clean(mel_utf8($name)), $px, MEL_K_FACE_REGULAR, $w - $rest), $tpl);
+}
+
+// The settings of Melange on the TV (frames of the owner 27.11.2026: the left part r5 A_settings_* without the detail
+// of a source, the block of the phone P_p441_*; on the grid: spec ui-kit-layout Р3, Р4, Р11), a wide page
+// (MelKit::page) - three panels, each of the whole screen:
+//   {id}_bg     the background of a screen with no title and the head of Melange with sub («версия 0.71.0»):
+//               MelKit::page_bg;
+//   {id}_col    the left column, the columns 1-6 from the line content down:
+//               the place of the icon of the status {id}_icon (MEL_K_ICON_SETUP_STATUS; its strokes from the left of
+//               the column; no icon: empty) -MEL_K_ICON_GAP_PAGE- the texts, a stack on the line of the text (the
+//               rhythm goes by it, the icon on the line of the title):
+//                 the title of the status {id}_status (MEL_K_PX_STATUS_TITLE, text 1);
+//                 -xs- its lines {id}_l0, {id}_l1 (MEL_K_PX_SECONDARY, text 2; two at most);
+//                 -m- the sources {id}_src (MelKit::sources: the caption sources_title, the lines mel_setup_w note
+//                 wide, more; the caption and more cut with «…» at that width too), none with no source;
+//                 -s- the note under the list {id}_note (MEL_K_PX_CAPTION, text 2, cut with «…» at mel_setup_w
+//                 note: «Ключ для «TorBox» — на телефоне…»; -xs- when the last line of the list has no chip: it
+//                 ends with a text);
+//               -m- (under a list that ends with a chip -l-) the buttons one under another from the left of the
+//               column, {id}_b0 -s- {id}_b1 … (button), under a button -s- its caption {id}_c<n> (MEL_K_PX_CAPTION,
+//               text 2, from the left of the column), under a caption the next button -xs-: under a text a gap is a
+//               step less than under a plate, its bottom has the descenders.
+//               The title, its lines and the note are one line each, cut with «…» at their width;
+//   {id}_phone  the block of the phone, as wide as the code (MEL_K_SETUP_QR), its right on the right margin, from the
+//               line content down: the title {id}_ph_title (MEL_K_PX_STATUS_TITLE, text 1) -xs- the caption
+//               {id}_ph_sub (MEL_K_PX_CAPTION, text 2) -s- the code {id}_qr (MelKit::code) -m- the address {id}_url
+//               whole (MEL_K_PX_CAPTION, text 1, as wide as the plate: fill, a label a line, the step
+//               MEL_K_STEP_SETUP_URL) -s- the mark {id}_ph_mark (MEL_K_PX_CAPTION, text 3, two lines at most, the
+//               same step). With no picture: the title -xs- the reason {id}_ph_reason (MEL_K_PX_SECONDARY, text 1,
+//               3 lines a step MEL_K_STEP_SETUP_REASON), no caption, code, address or mark.
+// $v:
+//   id       the prefix of the ids (default MEL_SET); sub;
+//   icon     of the status, k_icon_* ('' or none: no icon); tone, its colour: ok, warn, err, '' text 2 (as dialog);
+//   title    of the status; lines, the texts under it (more than two: logged once, the first two);
+//   sources  the lines of sources (icon, name, chips: the words, the kinds and the states are the screen's);
+//            sources_title, more, note ('' or none: not there);
+//   buttons  list of array('label', 'icon' (k_icon_*, '' none), 'state' ('' or focus, off: see button; as dialog),
+//            'caption' ('' or none: no caption, else one line cut with «…» at the width of the column));
+//   phone    array('title', 'sub', 'qr', the url of the picture of the code with no quiet zone, 'side', its side in
+//            px (MelKit::code), 'url', the address, 'mark'); 'qr' '' or none, or a picture with no side: 'reason'
+//            instead (when there is one).
+// Every block is a group of its id as wide as its column (the texts cut within it, a button and the code from its
+// left), so its geometry is of no text, focus or tick: a key or a tick changes a block by its children - mel_dlg_diff
+// of {id}_col and of {id}_phone, as the screen of kit_scr.php (the focus moves by two groups {id}_b<n>); the place of
+// the icon alone goes by the strokes of its icon.
+/**
+ * @param array<string, mixed> $v
+ * @return MelKitItem
+ */
+function mel_setup_screen($v)
+{
+    $p = isset($v['id']) ? (string) $v['id'] : MEL_SET;
+    $str = array();
+    foreach (array('sub', 'icon', 'tone', 'title', 'sources_title', 'more', 'note') as $k)
+        $str[$k] = isset($v[$k]) ? (string) $v[$k] : '';
+    $tw = mel_setup_w('text');
+    $nw = mel_setup_w('note');
+    $texts = array(MelKit::group("{$p}_status", MelKit::text($str['title'], MEL_K_PX_STATUS_TITLE, MEL_K_C_TEXT1,
+        array('w' => $tw))));
+    $tg = array();
+    $lines = isset($v['lines']) && is_array($v['lines']) ? array_values($v['lines']) : array();
+    if (count($lines) > 2)
+        MelKit::once('setup lines', 'setup: screen: ' . count($lines) . ' lines of the status, the first 2');
+    foreach (array_slice($lines, 0, 2) as $i => $l)
+    {
+        $texts[] = MelKit::group("{$p}_l$i", MelKit::text((string) $l, MEL_K_PX_SECONDARY, MEL_K_C_TEXT2,
+            array('w' => $tw)));
+        $tg[] = 'xs';
+    }
+    // The last block ends with a text: the gap under it a step less (its bottom has the descenders).
+    $txt = true;
+    $items = isset($v['sources']) && is_array($v['sources']) ? $v['sources'] : array();
+    if ($items)
+    {
+        // sources cuts its lines, not its caption and «и ещё N»: here, at the width of a line.
+        $texts[] = MelKit::group("{$p}_src", MelKit::sources($items, $nw, array(
+            'title' => MelKit::cut(mel_clean($str['sources_title']), MEL_K_PX_CAPTION, MEL_K_FACE_REGULAR, $nw),
+            'more' => MelKit::cut(mel_clean($str['more']), MEL_K_PX_SECONDARY, MEL_K_FACE_REGULAR, $nw -
+            MEL_K_ICON_SETUP_SOURCE - MEL_K_ICON_GAP_SETUP_SOURCE))));
+        $tg[] = 'm';
+        // The list ends with a plate when its last line has a chip, else with the text of that line.
+        $last = end($items);
+        $txt = $str['more'] !== '' || empty($last['chips']);
+    }
+    if ($str['note'] !== '')
+    {
+        $texts[] = MelKit::group("{$p}_note", MelKit::text($str['note'], MEL_K_PX_CAPTION, MEL_K_C_TEXT2,
+            array('w' => $nw)));
+        $tg[] = $txt ? 'xs' : 's';
+        $txt = true;
+    }
+    // The texts start on one line whatever the icon (and with none): after its place, not after its strokes.
+    $icon = $str['icon'] !== '' ? MelKit::slot(MelKit::icon($str['icon'], MEL_K_ICON_SETUP_STATUS,
+        MelKit::tone_color('setup tone', $str['tone']))) : MelKit::blank(MEL_K_ICON_SETUP_STATUS);
+    // The row goes by its texts: its line is that of the title, its top and bottom those of the stack.
+    $col = array(MelKit::row(array(MelKit::group("{$p}_icon", $icon),
+        MelKit::stack($texts, $tg, 'setup', array('align' => 'fill', 'w' => $tw))), MEL_K_ICON_GAP_PAGE, 'setup status',
+        true));
+    $cg = array();
+    $bs = isset($v['buttons']) && is_array($v['buttons']) ? array_values($v['buttons']) : array();
+    foreach ($bs as $i => $b)
+    {
+        $col[] = MelKit::group("{$p}_b$i", MelKit::button((string) $b['label'], isset($b['icon']) ? (string) $b['icon']
+            : '', isset($b['state']) ? (string) $b['state'] : ''));
+        if ($i)
+            $cg[] = $txt ? 'xs' : 's';
+        else
+            $cg[] = $txt ? 'm' : 'l';
+        $txt = false;
+        $cap = isset($b['caption']) ? (string) $b['caption'] : '';
+        if ($cap !== '')
+        {
+            $col[] = MelKit::group("{$p}_c$i", MelKit::text($cap, MEL_K_PX_CAPTION, MEL_K_C_TEXT2,
+                array('w' => mel_setup_w('col'))));
+            $cg[] = 's';
+            $txt = true;
+        }
+    }
+    list($phone, $pg) = mel_setup_screen_phone($p, isset($v['phone']) && is_array($v['phone']) ? $v['phone'] : array());
+    return MelKit::page('wide', $p, MelKit::page_bg('', null, false, $str['sub']), array(
+        array('id' => 'col', 'cols' => array(1, 6), 'line' => 'content', 'blocks' => $col, 'gap' => $cg),
+        array('id' => 'phone', 'right' => MEL_K_SETUP_QR, 'align' => 'fill', 'line' => 'content', 'blocks' => $phone,
+            'gap' => $pg)));
+}
+
+// The block of the phone of mel_setup_screen (see there) of the ids {$p}_…, $ph its 'phone': array(its blocks from
+// the top down, the gaps between them).
+/**
+ * @param string $p
+ * @param array<string, mixed> $ph
+ * @return array{list<MelKitItem>, list<string>}
+ */
+function mel_setup_screen_phone($p, $ph)
+{
+    $w = MEL_K_SETUP_QR;
+    $str = array();
+    foreach (array('title', 'sub', 'qr', 'url', 'mark', 'reason') as $k)
+        $str[$k] = isset($ph[$k]) ? (string) $ph[$k] : '';
+    $blocks = array(MelKit::group("{$p}_ph_title", MelKit::text($str['title'], MEL_K_PX_STATUS_TITLE, MEL_K_C_TEXT1,
+        array('w' => $w))));
+    $gaps = array();
+    $code = MelKit::code($str['qr'], isset($ph['side']) && is_numeric($ph['side']) ? (int) $ph['side'] : 0);
+    if (!$code['defs'])
+    {
+        if ($str['reason'] !== '')
+        {
+            $blocks[] = MelKit::group("{$p}_ph_reason", MelKit::text($str['reason'], MEL_K_PX_SECONDARY, MEL_K_C_TEXT1,
+                array('w' => $w, 'lines' => 3, 'ls' => MEL_K_STEP_SETUP_REASON - MEL_K_PX_SECONDARY)));
+            $gaps[] = 'xs';
+        }
+        return array($blocks, $gaps);
+    }
+    if ($str['sub'] !== '')
+    {
+        $blocks[] = MelKit::group("{$p}_ph_sub", MelKit::text($str['sub'], MEL_K_PX_CAPTION, MEL_K_C_TEXT2,
+            array('w' => $w)));
+        $gaps[] = 'xs';
+    }
+    $blocks[] = MelKit::group("{$p}_qr", $code);
+    $gaps[] = 's';
+    $ls = MEL_K_STEP_SETUP_URL - MEL_K_PX_CAPTION;
+    if ($str['url'] !== '')
+    {
+        $blocks[] = MelKit::group("{$p}_url", MelKit::text(MelKit::fill($str['url'], MEL_K_PX_CAPTION,
+            MEL_K_FACE_REGULAR, $w), MEL_K_PX_CAPTION, MEL_K_C_TEXT1, array('ls' => $ls)));
+        $gaps[] = 'm';
+    }
+    if ($str['mark'] !== '')
+    {
+        $blocks[] = MelKit::group("{$p}_ph_mark", MelKit::text($str['mark'], MEL_K_PX_CAPTION, MEL_K_C_TEXT3,
+            array('w' => $w, 'lines' => 2, 'ls' => $ls)));
+        $gaps[] = $str['url'] !== '' ? 's' : 'm';
+    }
+    return array($blocks, $gaps);
+}
+
+// The components of the screen of description $v with the focus on button $i (mel_setup_screen: the panels
 // MEL_SET _bg, _col, _phone).
 /**
  * @param array<string, mixed> $v
@@ -361,7 +570,7 @@ function mel_setup_defs($v, $i)
 {
     foreach ($v['buttons'] as $j => $b)
         $v['buttons'][$j]['state'] = $j === $i ? 'focus' : '';
-    $k = MelKit::setup_screen($v);
+    $k = mel_setup_screen($v);
     return $k['defs'];
 }
 
