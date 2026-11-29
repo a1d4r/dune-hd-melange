@@ -470,9 +470,9 @@ class MelKit extends MelKitComp
                 array('w' => $f['tw'])), $x0, $x1);
             $gaps[] = 's';
         }
-        $blocks[] = self::wide("{$p}_stage", self::sides(isset($v['stage']) ? (string) $v['stage'] : '',
-            isset($v['count']) ? (string) $v['count'] : '', MEL_K_PX_DESCRIPTION, MEL_K_C_TEXT2, MEL_K_C_TEXT2, $x0, $x1,
-            'wait stage'), $x0, $x1);
+        $blocks[] = self::wide("{$p}_stage", self::ends(isset($v['stage']) ? (string) $v['stage'] : '',
+            isset($v['count']) ? (string) $v['count'] : '', MEL_K_PX_DESCRIPTION, MEL_K_C_TEXT2, MEL_K_C_TEXT2,
+            $f['tw'], 'wait stage'), $x0, $x1);
         $gaps[] = $facts !== '' ? 'm' : 's';
         $blocks[] = self::group("{$p}_bar", self::bar_at('wait', $x0, 0, $f['tw'], MEL_K_DIALOG_BAR_H,
             isset($v['share']) ? (float) $v['share'] : 0));
@@ -482,9 +482,9 @@ class MelKit extends MelKitComp
         $foot = isset($v['foot']) ? (bool) $v['foot'] : $fl !== '' || $fr !== '';
         if ($foot)
         {
-            $blocks[] = self::wide("{$p}_foot", self::sides($fl, $fr, MEL_K_PX_SECONDARY, self::tone_color(
+            $blocks[] = self::wide("{$p}_foot", self::ends($fl, $fr, MEL_K_PX_SECONDARY, self::tone_color(
                 'wait foot tone', isset($v['foot_tone']) ? (string) $v['foot_tone'] : '', MEL_K_C_TEXT3), MEL_K_C_TEXT3,
-                $x0, $x1, 'wait foot'), $x0, $x1);
+                $f['tw'], 'wait foot'), $x0, $x1);
             $gaps[] = 'm';
         }
         return self::framed($f, $blocks, $gaps, $foot ? 'm' : 'l');
@@ -692,7 +692,8 @@ class MelKit extends MelKitComp
         return array_merge($back['defs'], $head['defs']);
     }
 
-    // $it as the group $id from $x0 to $x1 (the width of the content: a text that changes keeps its geometry).
+    // $it, set from $x0, as the group $id from $x0 to $x1 (the width of the content: a text that changes keeps its
+    // geometry).
     /**
      * @param string $id
      * @param MelKitItem $it
@@ -702,7 +703,7 @@ class MelKit extends MelKitComp
      */
     private static function wide($id, $it, $x0, $x1)
     {
-        $it['x0'] = $x0;
+        $it = self::move($it, $x0 - $it['x0'], 0);
         $it['x1'] = $x1;
         return self::group($id, $it);
     }
@@ -762,8 +763,13 @@ class MelKit extends MelKitComp
         $tw = $W - $pad - $tx;
         $time = $side !== '' ? self::text($side, MEL_K_PX_SECONDARY, MEL_K_C_TEXT3, array('w' => $tw)) : null;
         $t = self::text_at(isset($v['title']) ? (string) $v['title'] : '', MEL_K_PX_STATUS_TITLE, MEL_K_C_TEXT1, $tx, 0,
-            array('w' => max(0, $tw - ($time !== null ? $time['x1'] - $time['x0'] + MEL_K_GAP_M : 0)), 'lines' => $lines,
+            array('w' => self::rest($tw, $time), 'lines' => $lines,
                 'ls' => MEL_K_STEP_DIALOG_TITLE - MEL_K_PX_STATUS_TITLE));
+        // The time: on the line of the title as a text of its row is, at the right of a row of its own as wide as the
+        // blocks of the middle - the block of the title keeps its edges (the gap under the head is from the title).
+        if ($time !== null)
+            $time = self::row(array(self::spring(), self::beside($time, $t, 'dialog head side')), 0, 'dialog time',
+                false, array('w' => $tw));
         // The row sets the title where it is (the first text), the icon on its line; the rhythm goes by the title.
         $head = $ic !== null ? self::row_at(array($ic, $t), MEL_K_ICON_GAP_DIALOG, $pad, null, 'dialog head', true) : $t;
         $rows = array(array());
@@ -783,50 +789,53 @@ class MelKit extends MelKitComp
         $lined = array();
         foreach ($items ? $rows : array() as $j => $r)
             $lined[] = self::row_at($r, MEL_K_DIALOG_BTN_GAP, $pad, null, $j ? 'dialog buttons ' . ($j + 1) : 'dialog buttons');
-        $head = self::move($head, 0, MEL_K_GAP_L - $head['top']);
+        // The head and the time by one move: the time stays on the line of the title.
+        $dy = MEL_K_GAP_L - $head['top'];
+        $head = self::move($head, 0, $dy);
         if ($time !== null)
-        {
-            // By hand, not by row: the block of the title keeps its edges (the gap under the head is from the title).
-            // On the baseline of the title, as two texts of a row.
-            $time = self::move($time, $W - $pad - $time['x1'], isset($head['base'], $time['base']) ? $head['base'] -
-                $time['base'] : 0);
-            if (self::$trace !== null)
-                self::trace('row', array(array_merge($head, array('ids' => $t['ids'])), $time), 0, 'dialog head side');
-            $time = self::wide("{$p}_time", $time, $tx, $W - $pad);
-        }
+            $time = self::wide("{$p}_time", self::move($time, 0, $dy), $tx, $W - $pad);
         return array('p' => $p, 'W' => $W, 'tx' => $tx, 'tw' => $tw, 'head' => self::wide("{$p}_head", $head, $pad,
             $W - $pad), 'side' => $time, 'rows' => $lined);
     }
 
-    // Two texts of one line at the edges $x0 and $x1, $px: $l from the left in $cl, $r to the right in $cr; $r whole
-    // (wider than the line: cut with «…»), $l cut MEL_K_GAP_M before it, not there when $r leaves it no room for «…»;
-    // '' no text ($r alone stands at $x1 all the same), both '' an empty line of its height. A row $name as wide as the line,
-    // a spring between the two; its top and bottom those of the text.
+    // The room of the left text of a line $w wide whose right text is $rt (null: none): MEL_K_GAP_M before it.
+    /**
+     * @param int $w
+     * @param MelKitItem|null $rt
+     * @return int
+     */
+    private static function rest($w, $rt)
+    {
+        return $rt === null ? $w : max(0, $w - ($rt['x1'] - $rt['x0']) - MEL_K_GAP_M);
+    }
+
+    // Two texts of one line $w wide at its ends, $px: $l from the left in $cl, $r to the right in $cr; $r whole (wider
+    // than the line: cut with «…»), $l cut MEL_K_GAP_M before it (rest), not there when $r leaves it no room for «…»;
+    // '' no text ($r alone ends at the right all the same), both '' an empty line of its height. A row $name as wide as
+    // the line, a spring between the two; its top and bottom those of the text.
     /**
      * @param string $l
      * @param string $r
      * @param int $px
      * @param string $cl
      * @param string $cr
-     * @param int $x0
-     * @param int $x1
+     * @param int $w
      * @param string $name
      * @return MelKitItem
      */
-    private static function sides($l, $r, $px, $cl, $cr, $x0, $x1, $name)
+    private static function ends($l, $r, $px, $cl, $cr, $w, $name)
     {
-        $room = $x1 - $x0;
-        $rt = $r !== '' ? self::text($r, $px, $cr, array('w' => $room)) : null;
-        $left = $rt === null ? $room : max(0, $room - ($rt['x1'] - $rt['x0']) - MEL_K_GAP_M);
+        $rt = $r !== '' ? self::text($r, $px, $cr, array('w' => $w)) : null;
+        $left = self::rest($w, $rt);
         $items = array();
         $lt = $rt === null || ($l !== '' && $left) ? self::text($l, $px, $cl, array('w' => $left)) : null;
-        // Room for less than «…»: the cut text would be wider than its room and push $r past $x1.
+        // Room for less than «…»: the cut text would be wider than its room and push $r past the end.
         if ($lt !== null && ($rt === null || $lt['x1'] - $lt['x0'] <= $left))
             $items[] = $lt;
-        $items[] = self::spring($room);
+        $items[] = self::spring();
         if ($rt !== null)
             $items[] = $rt;
-        return self::row_at($items, MEL_K_GAP_M, $x0, null, $name, true);
+        return self::row($items, 'm', $name, true, array('w' => $w));
     }
 
     // The window of frame $f with the middle $blocks, from the top down by stack: -l- from its top the head, the

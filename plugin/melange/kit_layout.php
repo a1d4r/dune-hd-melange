@@ -922,20 +922,36 @@ class MelKitLayout
         self::$trace[] = array('kind' => $kind, 'name' => $name, 'token' => $gap, 'els' => $els) + $more;
     }
 
-    // The spring of a row $w wide (from its left): it takes the room the
-    // items of the row and their gaps leave of $w, so what stands after it
-    // ends at the right of the row - a text at the left, another at the right
-    // edge. One a row. It is not an item of the row: the gaps go by its
-    // items, as with no spring (the gap of the pair it stands in is the
-    // least gap of that pair).
+    // The spring of a row of a width (row: $o['w'], from its left): it takes
+    // the room the items of the row and their gaps leave of that width, so
+    // what stands after it ends at the right of the row - a text at the left,
+    // another at the right edge. One a row. It is not an item of the row: the
+    // gaps go by its items, as with no spring (the gap of the pair it stands
+    // in is the least gap of that pair).
     /**
-     * @param int $w
      * @return MelKitItem
      */
-    public static function spring($w)
+    public static function spring()
     {
-        return array('kind' => 'spring', 'defs' => array(), 'x0' => 0, 'x1' => max(0, (int) $w), 'top' => 0,
-            'bottom' => 0, 'mid' => 0, 'cy' => 0, 'caps' => false, 'ids' => array());
+        return array('kind' => 'spring', 'defs' => array(), 'x0' => 0, 'x1' => 0, 'top' => 0, 'bottom' => 0, 'mid' => 0,
+            'cy' => 0, 'caps' => false, 'ids' => array());
+    }
+
+    // $it on the line of $by as an item of a row with it is set (row: a text
+    // on its baseline, an icon or a plate by its mid), across where it is:
+    // what stands on the line of a text and is no item of its row - the time
+    // by the title of a window, a block of its own over that of the title.
+    // $by stays and is not in what comes back. In the trace a row $name of
+    // the two, $by first.
+    /**
+     * @param MelKitItem $it
+     * @param MelKitItem $by
+     * @param string $name
+     * @return MelKitItem
+     */
+    public static function beside($it, $by, $name)
+    {
+        return self::lay(array($it), 0, null, null, $name, false, $by);
     }
 
     // $it (a stack of texts, a text of some lines) as one block of a row:
@@ -978,8 +994,9 @@ class MelKitLayout
     // the bottom of the last), not of all its items: a row with a text in a
     // stack, its icon or a smaller text on its line, the rhythm by the text
     // (as check_align takes the edge of such a block). A spring among the
-    // items (spring): the row is as wide as the spring says, from its left,
-    // and what stands after the spring ends at its right.
+    // items (spring): the row is $o['w'] wide, from its left, and what stands
+    // after the spring ends at its right; with no width of the row the
+    // spring is logged once and not there.
     /**
      * @param list<MelKitItem> $items
      * @param int|string|list<int|string> $gap
@@ -987,11 +1004,12 @@ class MelKitLayout
      * @param int|float|null $y
      * @param string $name
      * @param bool $by_text
+     * @param array{w?: int} $o
      * @return MelKitItem
      */
-    public static function row_at($items, $gap, $x = null, $y = null, $name = '', $by_text = false)
+    public static function row_at($items, $gap, $x = null, $y = null, $name = '', $by_text = false, $o = array())
     {
-        return self::lay($items, $gap, $x, $y, $name, $by_text, null);
+        return self::lay($items, $gap, $x, $y, $name, $by_text, null, $o);
     }
 
     // The row of row_at() where its first item and the line of its reference
@@ -1001,16 +1019,17 @@ class MelKitLayout
      * @param int|string|list<int|string> $gap
      * @param string $name
      * @param bool $by_text
+     * @param array{w?: int} $o
      * @return MelKitItem
      */
-    public static function row($items, $gap, $name = '', $by_text = false)
+    public static function row($items, $gap, $name = '', $by_text = false, $o = array())
     {
-        return self::lay($items, $gap, null, null, $name, $by_text, null);
+        return self::lay($items, $gap, null, null, $name, $by_text, null, $o);
     }
 
     // The row of row(). $lead: its line and its baseline are those of $lead, an item that is not of the row (line()
-    // with a size) - every item is set by them, $y unused; the edges, the baseline and caps of the row are of its
-    // items all the same.
+    // with a size, beside()) - every item is set by them, $y unused; the edges, the baseline and caps of the row are
+    // of its items all the same; a $lead with components is the first element of its entry of the trace.
     /**
      * @param list<MelKitItem> $items
      * @param int|string|list<int|string> $gap
@@ -1019,23 +1038,23 @@ class MelKitLayout
      * @param string $name
      * @param bool $by_text
      * @param MelKitItem|null $lead
+     * @param array{w?: int} $o
      * @return MelKitItem
      */
-    private static function lay($items, $gap, $x, $y, $name, $by_text, $lead)
+    private static function lay($items, $gap, $x, $y, $name, $by_text, $lead, $o = array())
     {
-        // The spring: before which item it stands and the width of the row.
+        // The spring: before which item it stands; the width of the row.
         $spring = null;
-        $wide = 0;
+        $wide = isset($o['w']) ? max(0, (int) $o['w']) : null;
         $real = array();
         foreach ($items as $it)
         {
             if ($it['kind'] !== 'spring')
                 $real[] = $it;
+            elseif ($wide === null)
+                self::once("spring w $name", "kit: row '$name': a spring and no width of the row, not there");
             elseif ($spring === null)
-            {
                 $spring = count($real);
-                $wide = $it['x1'] - $it['x0'];
-            }
             else
                 self::once("spring $name", "kit: row '$name': a second spring, not there");
         }
@@ -1057,7 +1076,7 @@ class MelKitLayout
         // The baseline of the row: of its reference.
         $base = $from !== null && isset($from['base']) ? $from['base'] : null;
         $gaps = array();
-        $room = $wide;
+        $room = (int) $wide;
         foreach ($items as $i => $it)
         {
             $gaps[$i] = $i + 1 < $n ? self::gap($gap, $i, 'row', $name) : 0;
@@ -1093,7 +1112,7 @@ class MelKitLayout
         if ($spring !== null)
         {
             $out['x0'] = $left;
-            $out['x1'] = max($out['x1'], $left + $wide);
+            $out['x1'] = max($out['x1'], $left + (int) $wide);
             $more = array('x0' => $out['x0'], 'x1' => $out['x1'], 'spring' => $spring);
         }
         $texts = array();
@@ -1108,7 +1127,8 @@ class MelKitLayout
             $out['bottom'] = $texts[count($texts) - 1]['bottom'];
         }
         if (self::$trace !== null)
-            self::trace('row', $items, $gap, $name, $more);
+            self::trace('row', $lead !== null && $lead['ids'] ? array_merge(array($lead), $items) : $items, $gap, $name,
+                $more);
         return $out;
     }
 
