@@ -2441,7 +2441,7 @@ function mel_dialog($title, $lines, $buttons)
 // its detail; '' none) and OK - the dialog of the shell of their lines (mel_dialog_lines of each: cut for its width).
 // It says what it is (Mel::$dlg): over a screen of ours the dialog of ours in tone $tone (err, warn; null: err with a
 // text, warn without), its text the paragraphs whole, MEL_MSG_SEP between them (MelKit::dialog has one text of 3
-// lines and no line break in it; it wraps and cuts its own). Another icon, more buttons: mel_ask.
+// lines, it wraps and cuts its own; a line break in it is for a reason with its tip: mel_setup_fail). Another icon, more buttons: mel_ask.
 /**
  * @param string $title
  * @param list<string> $parts

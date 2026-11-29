@@ -814,8 +814,9 @@ function mel_setup_view_asked($url)
     MelSetup::$under[$kept['url']] = true;
 }
 
-// data_dir/aio_fail (the page: mel_cgi_aio_fail) -> array(id: 8 hex, kind: refused or silent, code: of AIOStreams
-// ('' none), msg: the reason for the screen ('' none), log: the line for the log), null: none or not that. Read as a
+// data_dir/aio_fail (the page: mel_cgi_aio_fail) -> array(id: 8 hex, tip: template, later or '' (none; not known
+// too), code: of AIOStreams ('' none), msg: the reason for the screen ('' none), log: the line for the log), null:
+// none or not that. Read as a
 // hostile input: its size, the types, the length, control bytes.
 /**
  * @return MelSetupFail|null
@@ -828,7 +829,7 @@ function mel_setup_fail_read()
         json_decode((string) file_get_contents($f, false, null, 0, MEL_SETUP_FAIL_MAX), true) : null;
     if (!is_array($j) || !isset($j['id']) || !is_string($j['id']) || !preg_match('/^[0-9a-f]{8}\z/', $j['id']))
         return null;
-    $r = array('id' => $j['id'], 'kind' => isset($j['kind']) && $j['kind'] === 'silent' ? 'silent' : 'refused',
+    $r = array('id' => $j['id'], 'tip' => isset($j['tip']) && in_array($j['tip'], array('template', 'later'), true) ? $j['tip'] : '',
         'code' => isset($j['code']) && is_string($j['code']) && preg_match('/^[A-Z0-9_]{1,40}\z/', $j['code']) ? $j['code'] : '');
     foreach (array('msg', 'log') as $k)
     {
@@ -862,8 +863,9 @@ function mel_setup_fail_new($kept)
 }
 
 // The page could not make the config the settings screen $url of record $kept waits for: the wait over, the failure
-// $r (mel_setup_fail_new) removed and remembered as shown, its line logged, the window with its reason and the tip of
-// its kind - as the other messages of the screen (mel_quick_done): the dialog of ours over it (mel_dlg_of), its OK
+// $r (mel_setup_fail_new) removed and remembered as shown, its line logged, the window with its reason and under it,
+// a paragraph of its own, the tip the page chose (none: the reason alone) - as the other messages of the screen
+// (mel_quick_done): the dialog of ours over it (mel_dlg_of), its OK
 // or RETURN brings the screen to the settings as they are (setup_refresh); the screen under it not touched till then.
 /**
  * @param string $url
@@ -881,14 +883,14 @@ function mel_setup_fail($url, $kept, $r)
     MelSetup::$shown = $kept;
     // Masked and cut by the page (mel_cgi_aio_reply_log), and here again - the file may not be of the page:
     // mel_mask_reply, then mel_log hides the secrets of the settings.
-    mel_log("setup: no config ($r[kind]" . ($r['code'] !== '' ? ", $r[code]" : '') . '): ' .
+    mel_log('setup: no config (' . ($r['tip'] !== '' ? "tip $r[tip]" : 'no tip') . ($r['code'] !== '' ? ", $r[code]" : '') . '): ' .
         ($r['log'] !== '' ? mel_mask_reply($r['log']) : '(no reason)'));
     $lang = mel_catv_lang();
     $title = mel_tr($lang, 'err_setup_no_conf');
-    // A server that did not answer: another template would not help, only "later".
-    $tip = $r['kind'] === 'silent' ? 'err_setup_silent_tip' : 'err_setup_refused_tip';
-    // Its URLs to their hosts: the reason after a long one stays in the lines of the window.
-    list($lines, $text) = mel_msg_parts(array(mel_short_urls($r['msg']), mel_tr($lang, $tip)));
+    $tip = $r['tip'] === '' ? '' : mel_tr($lang, $r['tip'] === 'later' ? 'err_setup_silent_tip' : 'err_setup_refused_tip');
+    list($lines) = mel_msg_parts(array($r['msg'], $tip));
+    // The dialog of ours: two paragraphs (MelKit::dialog), the reason and the tip.
+    $text = "$r[msg]\n$tip";
     $after = mel_input('setup_refresh', array('u' => $url));
     return mel_msg_say(mel_dialog($title, $lines, array('OK' => mel_close_and($after))), $title, $text, 'OK', 'err',
         $after);
