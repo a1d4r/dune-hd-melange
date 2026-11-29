@@ -687,6 +687,7 @@ class MelKit extends MelKitComp
             {
                 if (is_array($b) && isset($b['defs'], $b['kind']))
                 {
+                    /** @var MelKitItem $b */
                     $blocks[] = $b;
                     continue;
                 }
