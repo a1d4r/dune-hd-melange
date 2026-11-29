@@ -1340,6 +1340,18 @@ function mel_mask_url($m)
     return mel_url_short($m);
 }
 
+// The regex of a network URL in a text (also JSON-escaped, ":\/\/"): the groups - the scheme, the host, the port, the
+// rest (mel_mask_url, mel_url_short).
+/**
+ * @return string
+ */
+function mel_url_re()
+{
+    return '~(?<![A-Za-z0-9+.\-])(https?|stremio|smb|nfs|s?ftps?|rtsps?|rtmp[a-z]*|rtp|udp|mms[a-z]*|(?:web)?davs?|wss?)' .
+        ':(?:\\\\?/){2}(?:[^\s/\\\\?#@\'"]*+@)?(\[[0-9A-Fa-f:.]*\]|<[a-z]+>|[A-Za-z0-9.\-_\~%]*)(:[0-9]*)?' .
+        '((?:\\\\?/|[?#])[^\s\'"]*)?~i';
+}
+
 // The rules of the network addresses of a text, each array(regex, replacement or
 // 'mel_mask_url' - a callback): network URLs, IPv6 but ::1, IPv4 but 127.0.0.1.
 // One copy for the reply of a server (mel_mask_reply) and the shell logs of the
@@ -1351,10 +1363,7 @@ function mel_mask_net_steps()
 {
     $h = '[0-9A-Fa-f]{1,4}';
     return array(
-        // Also JSON-escaped (":\/\/").
-        array('~(?<![A-Za-z0-9+.\-])(https?|stremio|smb|nfs|s?ftps?|rtsps?|rtmp[a-z]*|rtp|udp|mms[a-z]*|(?:web)?davs?|wss?)' .
-            ':(?:\\\\?/){2}(?:[^\s/\\\\?#@\'"]*+@)?(\[[0-9A-Fa-f:.]*\]|<[a-z]+>|[A-Za-z0-9.\-_\~%]*)(:[0-9]*)?' .
-            '((?:\\\\?/|[?#])[^\s\'"]*)?~i', 'mel_mask_url'),
+        array(mel_url_re(), 'mel_mask_url'),
         // IPs. Not a time ("16:04:43"): 8 groups or "::"; IPv4-mapped too. A digit in
         // it: not a C++ name of hex letters ("DB::add", "Face::Bad"). At most 7
         // groups by "::": an unbounded group repeat overflows the PCRE stack.
@@ -1396,8 +1405,7 @@ function mel_mask_reply($msg)
  */
 function mel_short_urls($msg)
 {
-    $st = mel_mask_net_steps();
-    $r = preg_replace_callback($st[0][0], 'mel_url_short', $msg);
+    $r = preg_replace_callback(mel_url_re(), 'mel_url_short', $msg);
     return is_string($r) ? $r : $msg;
 }
 

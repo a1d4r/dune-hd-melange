@@ -818,7 +818,7 @@ function mel_setup_view_asked($url)
 // ('' none), msg: the reason for the screen ('' none), log: the line for the log), null: none or not that. Read as a
 // hostile input: its size, the types, the length, control bytes.
 /**
- * @return array{id: string, kind: string, code: string, msg: string, log: string}|null
+ * @return MelSetupFail|null
  */
 function mel_setup_fail_read()
 {
@@ -853,7 +853,7 @@ function mel_setup_fail_id()
 // by the clock). null: none. Asked only while the screen waits for the config (mel_setup_tick).
 /**
  * @param MelSetupShown $kept
- * @return array{id: string, kind: string, code: string, msg: string, log: string}|null
+ * @return MelSetupFail|null
  */
 function mel_setup_fail_new($kept)
 {
@@ -868,7 +868,7 @@ function mel_setup_fail_new($kept)
 /**
  * @param string $url
  * @param MelSetupShown $kept
- * @param array{id: string, kind: string, code: string, msg: string, log: string} $r
+ * @param MelSetupFail $r
  * @return MelAction
  */
 function mel_setup_fail($url, $kept, $r)
