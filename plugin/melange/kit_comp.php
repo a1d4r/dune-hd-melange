@@ -823,7 +823,7 @@ class MelKitComp extends MelKitLayout
     // cut with "…" first, then the name with no detail. $o: x, the left of the caption and of the icons (default
     // 0); y, the top of the block (default 0); title, more. The edges: the top of the capitals of the caption
     // (else the visible top of the first line: of the main one its chip, as r5), the visible bottom of the last
-    // line.
+    // line. It ends with a text (last, see under) when its last line has no chip - the line of more has none.
     /**
      * @param array<int, array{icon: string, name: string, detail?: string, chips?: list<array{string, string}>}> $items
      * @param int $w
@@ -841,6 +841,7 @@ class MelKitComp extends MelKitLayout
         if (isset($o['title']) && $o['title'] !== '')
             $blocks[] = self::text_at((string) $o['title'], MEL_K_PX_CAPTION, MEL_K_C_TEXT3, $x);
         $lines = array();
+        $chips = array();
         // The step goes by the place in the list, not by the key (holes after array_filter).
         foreach (array_values($items) as $i => $s)
         {
@@ -884,6 +885,10 @@ class MelKitComp extends MelKitLayout
         $out = $blocks ? self::stack_at($blocks, 'xs', isset($o['y']) ? (int) $o['y'] : 0, 'sources')
             : self::box(array(), $x, isset($o['y']) ? (int) $o['y'] : 0, 0, 0);
         $out['kind'] = 'sources';
+        // The last line: the plate of a chip goes lower than its text.
+        $end = $lines ? $lines[count($lines) - 1] : null;
+        if ($end !== null && isset($end['last']) && ($more !== '' || !$chips))
+            $out['last'] = $end['last'];
         return $out;
     }
 }

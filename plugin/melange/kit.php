@@ -428,9 +428,9 @@ class MelKit extends MelKitComp
         {
             $blocks[] = self::group("{$f['p']}_text", self::text($text, MEL_K_PX_DESCRIPTION, MEL_K_C_TEXT2,
                 array('w' => $f['tw'], 'lines' => 3, 'ls' => MEL_K_STEP_DIALOG_TEXT - MEL_K_PX_DESCRIPTION)));
-            $gaps[] = 's';
+            $gaps[] = self::under($f['head'], 'm');
         }
-        return self::framed($f, $blocks, $gaps, 'm');
+        return self::framed($f, $blocks, $gaps);
     }
 
     // The wait window over a screen (owner 19.11: the wait of a screen of ours is a window over it; owner 27.11.2026,
@@ -467,26 +467,27 @@ class MelKit extends MelKitComp
         {
             $blocks[] = self::group("{$p}_facts", self::text($facts, MEL_K_PX_SECONDARY, MEL_K_C_TEXT3,
                 array('w' => $f['tw'])));
-            $gaps[] = 's';
+            $gaps[] = self::under($f['head'], 'm');
         }
+        // The stage is a part of its own after the facts of the title: a step more than after the head.
+        $gaps[] = self::under($blocks ? $blocks[0] : $f['head'], $facts !== '' ? 'l' : 'm');
         $blocks[] = self::group("{$p}_stage", self::ends(isset($v['stage']) ? (string) $v['stage'] : '',
             isset($v['count']) ? (string) $v['count'] : '', MEL_K_PX_DESCRIPTION, MEL_K_C_TEXT2, MEL_K_C_TEXT2,
             $f['tw'], 'wait stage'));
-        $gaps[] = $facts !== '' ? 'm' : 's';
+        $gaps[] = self::under($blocks[count($blocks) - 1], 's');
         $blocks[] = self::group("{$p}_bar", self::bar('wait', $f['tw'], MEL_K_DIALOG_BAR_H,
             isset($v['share']) ? (float) $v['share'] : 0));
-        $gaps[] = 'xs';
         $fl = isset($v['foot_l']) ? (string) $v['foot_l'] : '';
         $fr = isset($v['foot_r']) ? (string) $v['foot_r'] : '';
         $foot = isset($v['foot']) ? (bool) $v['foot'] : $fl !== '' || $fr !== '';
         if ($foot)
         {
+            $gaps[] = self::under($blocks[count($blocks) - 1], 'm');
             $blocks[] = self::group("{$p}_foot", self::ends($fl, $fr, MEL_K_PX_SECONDARY, self::tone_color(
                 'wait foot tone', isset($v['foot_tone']) ? (string) $v['foot_tone'] : '', MEL_K_C_TEXT3), MEL_K_C_TEXT3,
                 $f['tw'], 'wait foot'));
-            $gaps[] = 'm';
         }
-        return self::framed($f, $blocks, $gaps, $foot ? 'm' : 'l');
+        return self::framed($f, $blocks, $gaps);
     }
 
     // --- The root of a page: the grid (grid, span, grid_line of kit_layout.php) to the coordinates of the screen.
@@ -826,17 +827,17 @@ class MelKit extends MelKitComp
     // MEL_K_DIALOG_PAD from its edges - the head and the lines of the buttons from it - and the line of the text
     // $f['in'] after the pad, the blocks of the middle from it; every block ends at the right pad (a group: its panel
     // that wide, stack fill - its geometry is of no text, focus or tick). From the top down by stack: -l- the head,
-    // the middle ($gaps: the gap before each of its blocks), -$under- the lines of the buttons (-s- between two), -l-
-    // the bottom (no buttons: -$under-); $under: m under a text, l under a bar. The side of the head (see frame)
-    // moves as the head does, after the rest; the plate dialog and its outline dialog_line under them.
+    // the middle ($gaps: the gap before each of its blocks), -l- the lines of the buttons (-s- between two), -l- the
+    // bottom; the l before the buttons and the l of the bottom are steps of under: m under a block that ends with a
+    // text. The side of the head (see frame) moves as the head does, after the rest; the plate dialog and its outline
+    // dialog_line under them.
     /**
      * @param array{p: string, W: int, in: int, tw: int, head: MelKitItem, side: MelKitItem|null, rows: list<MelKitItem>} $f
      * @param list<MelKitItem> $blocks
-     * @param list<string> $gaps
-     * @param string $under
+     * @param list<int|string> $gaps
      * @return MelKitItem
      */
-    private static function framed($f, $blocks, $gaps, $under)
+    private static function framed($f, $blocks, $gaps)
     {
         $p = $f['p'];
         $W = $f['W'];
@@ -848,12 +849,13 @@ class MelKit extends MelKitComp
         array_unshift($blocks, self::across($f['head'], 'fill', $x0, $x1));
         foreach ($f['rows'] as $j => $r)
         {
+            $gaps[] = self::under($blocks[count($blocks) - 1], $j ? 's' : 'l');
             $blocks[] = self::across($r, 'left', $x0, $x1);
-            $gaps[] = $j ? 's' : $under;
         }
-        $body = self::stack_at($blocks, $gaps, MEL_K_GAP_L, 'dialog');
-        $side = $f['side'] !== null ? self::across($f['side'], 'fill', $tx, $x1, MEL_K_GAP_L - $f['head']['top']) : null;
-        $h = $body['bottom'] + ($f['rows'] || $under === 'l' ? MEL_K_GAP_L : MEL_K_GAP_M);
+        $top = MEL_K_GAP_L;
+        $body = self::stack_at($blocks, $gaps, $top, 'dialog');
+        $side = $f['side'] !== null ? self::across($f['side'], 'fill', $tx, $x1, $top - $f['head']['top']) : null;
+        $h = $body['bottom'] + self::gap(self::under($body, 'l'), 0, 'stack', 'dialog');
         $bg = self::plate('dialog', $W, $h);
         $line = self::plate('dialog_line', $W, $h);
         $win = mel_gc_panel("{$p}_win", mel_gc_at($W, $h, intval((1920 - $W) / 2), (int) round(540 - $h / 2)),

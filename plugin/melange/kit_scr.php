@@ -265,27 +265,24 @@ function mel_ks_screen($v)
     $texts = array(MelKit::group("{$p}_head", MelKit::text($str['title'], MEL_K_PX_PAGE_TITLE, MEL_K_C_TEXT1,
         array('w' => $tw))));
     $tg = array();
-    // The last block ends with a text: the gap under it a step less (its bottom has the descenders).
-    $txt = true;
+    // The gaps: the step of the place, a step less under a block that ends with a text (MelKit::under).
     if ($str['text'] !== '')
     {
+        $tg[] = MelKit::under(end($texts), 's');
         $texts[] = MelKit::group("{$p}_text", MelKit::text($str['text'], MEL_K_PX_DESCRIPTION, MEL_K_C_TEXT2,
             array('w' => $tw, 'lines' => 3, 'ls' => MEL_K_STEP_DIALOG_TEXT - MEL_K_PX_DESCRIPTION)));
-        $tg[] = 'xs';
     }
     if (isset($v['share']))
     {
+        $tg[] = MelKit::under(end($texts), 'm');
         $texts[] = MelKit::group("{$p}_bar", MelKit::bar('wait', mel_ks_w('bar'), MEL_K_DIALOG_BAR_H,
             (float) $v['share']));
-        $tg[] = 's';
-        $txt = false;
     }
     if ($str['live'] !== '')
     {
+        $tg[] = MelKit::under(end($texts), 's');
         $texts[] = MelKit::group("{$p}_live", MelKit::text($str['live'], MEL_K_PX_SECONDARY, MEL_K_C_TEXT3,
             array('w' => $tw)));
-        $tg[] = $txt ? 'xs' : 's';
-        $txt = true;
     }
     // The texts start on one line whatever the icon (and with none): after its place, not after its strokes.
     $icon = MelKit::icon_slot($str['icon'], MEL_K_ICON_PAGE, MelKit::tone_color('page tone', $str['tone']));
@@ -303,15 +300,14 @@ function mel_ks_screen($v)
             : '', isset($b['state']) ? (string) $b['state'] : ''));
     if ($items)
     {
+        $cg[] = MelKit::under(end($col), 'l');
         $col[] = MelKit::row($items, MEL_K_DIALOG_BTN_GAP, 'ks buttons');
-        $cg[] = $txt ? 'm' : 'l';
-        $txt = false;
     }
     if ($str['detail'] !== '')
     {
+        $cg[] = MelKit::under(end($col), 'l');
         $col[] = MelKit::group("{$p}_detail", MelKit::text($str['detail'], MEL_K_PX_CAPTION, MEL_K_C_TEXT3,
             array('w' => mel_ks_w('col'))));
-        $cg[] = $txt ? 'm' : 'l';
     }
     return MelKit::page('wide', $p, MelKit::page_bg($str['bg'], isset($v['nl']) && is_string($v['nl']) ? $v['nl'] : null,
         $str['bg'] !== '' && !empty($v['logo']), $str['sub']), array(

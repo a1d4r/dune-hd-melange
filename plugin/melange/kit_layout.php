@@ -871,7 +871,7 @@ class MelKitLayout
      * @param string $name
      * @return int
      */
-    private static function gap($gap, $i, $kind, $name)
+    protected static function gap($gap, $i, $kind, $name)
     {
         if (is_array($gap))
         {
@@ -889,6 +889,27 @@ class MelKitLayout
             return $t[$gap];
         self::miss('gap', $gap);
         return 0;
+    }
+
+    // The gap under the block $prev of a column whose step there is $step, a
+    // name of the rhythm: under a block that ends with a text a step less -
+    // l: m, m: s, s: xs - for the bottom of a text has the descenders of its
+    // last line, and what the eye takes for it is its baseline. A block ends
+    // with a text when it has last, the baseline of its last line: a text, a
+    // row by its texts, a stack whose last block does, a group of one (a row
+    // whose plate goes lower than its text is to say so itself: sources).
+    // Under any other block (a plate, a bar, a picture) and with none (null),
+    // and of xs or a px: $step as it is. A builder names the step of the
+    // place, the rule is here alone.
+    /**
+     * @param MelKitItem|null $prev
+     * @param int|string $step
+     * @return int|string
+     */
+    public static function under($prev, $step)
+    {
+        $less = array('l' => 'm', 'm' => 's', 's' => 'xs');
+        return is_array($prev) && isset($prev['last']) && is_string($step) && isset($less[$step]) ? $less[$step] : $step;
     }
 
     // Whether $defs draw anything: a component that is no panel, or a panel with one.
@@ -963,7 +984,7 @@ class MelKitLayout
      * @param string $name
      * @return MelKitItem
      */
-    public static function beside($it, $by, $name)
+    protected static function beside($it, $by, $name)
     {
         return self::lay(array($it), 0, null, null, $name, false, $by);
     }

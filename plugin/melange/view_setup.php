@@ -446,33 +446,28 @@ function mel_setup_screen($v)
     $lines = isset($v['lines']) && is_array($v['lines']) ? array_values($v['lines']) : array();
     if (count($lines) > 2)
         MelKit::once('setup lines', 'setup: screen: ' . count($lines) . ' lines of the status, the first 2');
+    // The gaps: the step of the place, a step less under a block that ends with a text (MelKit::under).
     foreach (array_slice($lines, 0, 2) as $i => $l)
     {
+        $tg[] = MelKit::under(end($texts), 's');
         $texts[] = MelKit::group("{$p}_l$i", MelKit::text((string) $l, MEL_K_PX_SECONDARY, MEL_K_C_TEXT2,
             array('w' => $tw)));
-        $tg[] = 'xs';
     }
-    // The last block ends with a text: the gap under it a step less (its bottom has the descenders).
-    $txt = true;
     $items = isset($v['sources']) && is_array($v['sources']) ? $v['sources'] : array();
     if ($items)
     {
+        $tg[] = MelKit::under(end($texts), 'l');
         // sources cuts its lines, not its caption and «и ещё N»: here, at the width of a line.
         $texts[] = MelKit::group("{$p}_src", MelKit::sources($items, $nw, array(
             'title' => MelKit::cut(mel_clean($str['sources_title']), MEL_K_PX_CAPTION, MEL_K_FACE_REGULAR, $nw),
             'more' => MelKit::cut(mel_clean($str['more']), MEL_K_PX_SECONDARY, MEL_K_FACE_REGULAR, $nw -
             MEL_K_ICON_SETUP_SOURCE - MEL_K_ICON_GAP_SETUP_SOURCE))));
-        $tg[] = 'm';
-        // The list ends with a plate when its last line has a chip, else with the text of that line.
-        $last = end($items);
-        $txt = $str['more'] !== '' || empty($last['chips']);
     }
     if ($str['note'] !== '')
     {
+        $tg[] = MelKit::under(end($texts), 's');
         $texts[] = MelKit::group("{$p}_note", MelKit::text($str['note'], MEL_K_PX_CAPTION, MEL_K_C_TEXT2,
             array('w' => $nw)));
-        $tg[] = $txt ? 'xs' : 's';
-        $txt = true;
     }
     // The texts start on one line whatever the icon (and with none): after its place, not after its strokes.
     $icon = MelKit::icon_slot($str['icon'], MEL_K_ICON_SETUP_STATUS, MelKit::tone_color('setup tone', $str['tone']));
@@ -484,20 +479,15 @@ function mel_setup_screen($v)
     $bs = isset($v['buttons']) && is_array($v['buttons']) ? array_values($v['buttons']) : array();
     foreach ($bs as $i => $b)
     {
+        $cg[] = MelKit::under(end($col), $i ? 's' : 'l');
         $col[] = MelKit::group("{$p}_b$i", MelKit::button((string) $b['label'], isset($b['icon']) ? (string) $b['icon']
             : '', isset($b['state']) ? (string) $b['state'] : ''));
-        if ($i)
-            $cg[] = $txt ? 'xs' : 's';
-        else
-            $cg[] = $txt ? 'm' : 'l';
-        $txt = false;
         $cap = isset($b['caption']) ? (string) $b['caption'] : '';
         if ($cap !== '')
         {
+            $cg[] = MelKit::under(end($col), 's');
             $col[] = MelKit::group("{$p}_c$i", MelKit::text($cap, MEL_K_PX_CAPTION, MEL_K_C_TEXT2,
                 array('w' => mel_setup_w('col'))));
-            $cg[] = 's';
-            $txt = true;
         }
     }
     list($phone, $pg) = mel_setup_screen_phone($p, isset($v['phone']) && is_array($v['phone']) ? $v['phone'] : array());
@@ -528,32 +518,32 @@ function mel_setup_screen_phone($p, $ph)
     {
         if ($str['reason'] !== '')
         {
+            $gaps[] = MelKit::under(end($blocks), 's');
             $blocks[] = MelKit::group("{$p}_ph_reason", MelKit::text($str['reason'], MEL_K_PX_SECONDARY, MEL_K_C_TEXT1,
                 array('w' => $w, 'lines' => 3, 'ls' => MEL_K_STEP_SETUP_REASON - MEL_K_PX_SECONDARY)));
-            $gaps[] = 'xs';
         }
         return array($blocks, $gaps);
     }
     if ($str['sub'] !== '')
     {
+        $gaps[] = MelKit::under(end($blocks), 's');
         $blocks[] = MelKit::group("{$p}_ph_sub", MelKit::text($str['sub'], MEL_K_PX_CAPTION, MEL_K_C_TEXT2,
             array('w' => $w)));
-        $gaps[] = 'xs';
     }
+    $gaps[] = MelKit::under(end($blocks), 'm');
     $blocks[] = MelKit::group("{$p}_qr", $code);
-    $gaps[] = 's';
     $ls = MEL_K_STEP_SETUP_URL - MEL_K_PX_CAPTION;
     if ($str['url'] !== '')
     {
+        $gaps[] = MelKit::under(end($blocks), 'm');
         $blocks[] = MelKit::group("{$p}_url", MelKit::text(MelKit::fill($str['url'], MEL_K_PX_CAPTION,
             MEL_K_FACE_REGULAR, $w), MEL_K_PX_CAPTION, MEL_K_C_TEXT1, array('ls' => $ls)));
-        $gaps[] = 'm';
     }
     if ($str['mark'] !== '')
     {
+        $gaps[] = MelKit::under(end($blocks), 'm');
         $blocks[] = MelKit::group("{$p}_ph_mark", MelKit::text($str['mark'], MEL_K_PX_CAPTION, MEL_K_C_TEXT3,
             array('w' => $w, 'lines' => 2, 'ls' => $ls)));
-        $gaps[] = $str['url'] !== '' ? 's' : 'm';
     }
     return array($blocks, $gaps);
 }
