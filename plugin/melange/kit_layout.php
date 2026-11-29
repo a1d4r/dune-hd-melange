@@ -1030,11 +1030,12 @@ class MelKitLayout
             'mid' => $base - MEL_K_LINE_MID * $px, 'cy' => $base - MEL_K_LINE_MID * $px, 'caps' => true, 'ids' => array(),
             'base' => $base, 'last' => $base);
         $out = self::row(array_merge(array($ref), $items), array_merge(array(0), $gaps), $x, null, $name);
-        if (self::$trace !== null)
+        $last = self::$trace !== null ? array_pop(self::$trace) : null;
+        if ($last !== null)
         {
-            $k = count(self::$trace) - 1;
-            array_shift(self::$trace[$k]['els']);
-            self::$trace[$k]['token'] = $gaps;
+            array_shift($last['els']);
+            $last['token'] = $gaps;
+            self::$trace[] = $last;
         }
         return $out;
     }

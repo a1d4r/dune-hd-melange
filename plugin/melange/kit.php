@@ -111,7 +111,7 @@ class MelKit extends MelKitComp
         {
             // A text on the right (the count, smaller) on the baseline of the label, as two texts of a row; two rows,
             // not one: the icons of the right part stay on the centre of the line.
-            $text = isset($right[0]['base']);
+            $text = isset($right[0]['base'], $lrow['base']);
             $rrow = self::row($right, $rgap, $cx1 - $rw, $text ? $right[0]['cy'] + $lrow['base'] - $right[0]['base'] : $cy,
                 'panel row right');
             if ($text && self::$trace !== null)
