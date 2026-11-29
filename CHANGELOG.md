@@ -2,7 +2,7 @@
 
 **English version**
 
-## Unreleased
+## 0.72.0 — 29.11.2026
 - **New settings screen on the Dune.** The "Apps → Melange" screen (also the gear in the catalog and "Melange settings" in "Actions") now shows the QR code of the settings page as soon as it opens, so the "Set up from a phone" button and its window are gone. The screen has the status and the list of sources. The buttons are "Open the catalog" and "Change the link"; while there is nothing to watch through yet, the only button is "Quick setup: torrents". After you save the settings on your phone, the screen updates by itself, and "Change the link" changes the code on the same screen. If the Dune has no network address, the screen shows the reason in place of the code.
 - **The files of a release when the episode is not found.** If Melange can't find the file of the episode in a TorrServer release, it now opens the list of files of this release instead of the "The release has no file for this episode" window. The list looks like the one in the "On TorrServer" section. The cursor is on the first file in the folder of the season you need, and a line at the top says "S1 E1 not found by file names. Pick a file". The file you choose plays, and the other files of the release follow in order. What you watch this way doesn't get into Continue Watching or the watched marks of the card.
 - **"Release files" in the player.** When the release has no next episode, the "Episode S1 E2 is not in this release" window has a third button, "Release files". It opens the same list of files.
@@ -381,7 +381,7 @@ First public release. What it does:
 
 **Russian version**
 
-## Не выпущено
+## 0.72.0 — 29.11.2026
 - **Новый экран настроек на Дюне.** Экран «Приложения → Melange» (он же шестерёнка в каталоге и «Настройки Melange» в «Действиях») теперь сразу показывает QR-код страницы настроек: кнопки «Настроить с телефона» и окна с кодом больше нет. На экране есть статус и список источников. Кнопки: «Открыть каталог» и «Сменить ссылку»; пока смотреть не через что, вместо них «Быстрая настройка: торренты». После сохранения настроек на телефоне экран обновляется сам, а «Сменить ссылку» меняет код на том же экране. Если у Дюны нет адреса в сети, вместо кода написана причина.
 - **Файлы раздачи, если серия не нашлась.** Если Melange не нашёл файл серии в раздаче через TorrServer, вместо окна «В раздаче нет файла этой серии» он открывает список файлов этой раздачи, как в разделе «На TorrServer». Курсор стоит на первом файле папки нужного сезона, сверху строка «Серия S1 E1 не найдена по именам файлов. Выберите файл». Выбранный файл включается, за ним по порядку идут остальные файлы раздачи. В «Продолжить» и в отметки серий карточки такой просмотр не попадает.
 - **«Файлы раздачи» в плеере.** В окне «Серии S1 E2 нет в этой раздаче», когда в раздаче нет следующей серии, появилась третья кнопка «Файлы раздачи». Она открывает тот же список файлов.
