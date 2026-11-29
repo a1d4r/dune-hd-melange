@@ -21,6 +21,7 @@ err_pre_limit = Лимит Debrid
 err_pre_down = Debrid временно недоступен — попробуйте позже
 err_pre_account = Debrid не принял ключ — проверьте ключ и подписку
 err_pre_placeholder = Debrid не отдал видео — выберите другую раздачу
+err_pre_placeholder_addon = {addon} не отдал видео — выберите другую раздачу
 pre_svc_failed = {svc} не запустил раздачу
 pre_via = Через {svc}
 pre_twin = Из другой раздачи
