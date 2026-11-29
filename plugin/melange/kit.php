@@ -494,11 +494,11 @@ class MelKit extends MelKitComp
     // column on the left as the settings and the card), two components:
     //   {id}_bg   the background: of a title (bg, its card/v1 with the logo baked in; nl while it loads and when it
     //             fails) under the mask k_mask_page; none (bg '') the background of the screens with no
-    //             title (page_back). With no logo (bg '' or logo false) the head of Melange: its logo MEL_K_PAGE_LOGO
-    //             (the icon of the plugin; what is seen of it from MEL_K_PAGE_X, its box from MEL_K_PAGE_LOGO_Y)
-    //             -m- «Melange» (MEL_K_PX_PAGE_TITLE, text 1, the top of its
-    //             capitals at MEL_K_PAGE_NAME_Y) -xs- sub (MEL_K_PX_CAPTION, text 3: «Каталог», the name of the title;
-    //             '' none);
+    //             title (page_back). With no logo (bg '' or logo false) the head of Melange (page_bg): its logo
+    //             MEL_K_PAGE_LOGO (the icon of the plugin) by what is painted of it from the left margin of the wide
+    //             page, its top l under the line top, -m- the block of «Melange» (MEL_K_PX_PAGE_TITLE, text 1) -xs-
+    //             sub (MEL_K_PX_CAPTION, text 3: «Каталог», the name of the title; '' none) on the centre of that
+    //             drawing;
     //   {id}_col  the column, from the top down by stack: the bottom of the logo of card/v1 (MEL_K_PAGE_LOGO_BOTTOM) -l-
     //             (no logo: from MEL_K_PAGE_TOP) the head {id}_head, the icon (MEL_K_ICON_PAGE, in a column that
     //             wide, its strokes from
@@ -966,18 +966,18 @@ class MelKit extends MelKitComp
         $back = self::box($d, 0, 0, 1920, 1080);
         if ($logo)
             return $back['defs'];
-        // The logo as it is painted, what is seen of it from MEL_K_PAGE_X (as an icon and a button of the column).
-        $mark = self::icon_at(MEL_K_PIC_LOGO, MEL_K_PAGE_LOGO, '', 0, MEL_K_PAGE_LOGO_Y + MEL_K_PAGE_LOGO / 2);
-        $mark = self::move($mark, MEL_K_PAGE_X - $mark['x0'], 0);
-        // The name moves left with it: -m- from the right of the picture as it is painted, not of its place.
-        $lx = $mark['x1'] - (isset($mark['ix0']) ? $mark['ix0'] - $mark['x0'] : 0);
-        $mark = self::slot($mark);
-        $name = array(self::text_at('Melange', MEL_K_PX_PAGE_TITLE, MEL_K_C_TEXT1, $lx + MEL_K_GAP_M));
+        // The head, of the page and not of a place of the screen: the logo by what is painted of it (tight) from the
+        // left margin, its top l under the line top; the name and $sub one block on the centre of that drawing
+        // (block: the top of the capitals of the name to the baseline of $sub), within the six columns of the left.
+        list($x, $w) = self::span('wide', 1, 6);
+        $mark = self::icon(MEL_K_PIC_LOGO, MEL_K_PAGE_LOGO, '', array('tight' => true));
+        $name = array(self::text('Melange', MEL_K_PX_PAGE_TITLE, MEL_K_C_TEXT1));
         if ($sub !== '')
-            $name[] = self::text_at($sub, MEL_K_PX_CAPTION, MEL_K_C_TEXT3, $lx + MEL_K_GAP_M, 0,
-                array('w' => MEL_K_PAGE_TEXT_W));
-        $name = self::stack_at($name, 'xs', MEL_K_PAGE_NAME_Y, 'page brand');
-        return array_merge($back['defs'], $mark['defs'], $name['defs']);
+            $name[] = self::text($sub, MEL_K_PX_CAPTION, MEL_K_C_TEXT3,
+                array('w' => $w - ($mark['x1'] - $mark['x0']) - MEL_K_GAP_M));
+        $head = self::row_at(array($mark, self::block(self::stack($name, 'xs', 'page brand'))), 'm', $x,
+            self::grid_line('wide', 'top') + MEL_K_GAP_L + $mark['mid'] - $mark['top'], 'page logo');
+        return array_merge($back['defs'], $head['defs']);
     }
 
     // $it as the group $id from $x0 to $x1 (the width of the content: a text that changes keeps its geometry).
