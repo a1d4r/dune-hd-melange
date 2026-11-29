@@ -566,7 +566,7 @@ function mel_pg_badge_next($b, $st, $mid)
     if (!$eps)
         return $b;
     $p = mel_wh_pick($st, $mid, $eps);
-    $soon = $p['kind'] === 'first' ? mel_pg_soon($l, $b['s'], $b['e']) : null;
+    $soon = $p['kind'] === 'first' ? mel_pg_soon($l, $eps, $b['s'], $b['e']) : null;
     if ($soon)
         return array('pos' => 0.0, 'len' => 0.0, 'watched' => false, 's' => $soon[0], 'e' => $soon[1], 'all' => false, 'next' => true,
             'soon' => $soon[2]);
