@@ -889,11 +889,10 @@ function mel_setup_fail($url, $kept, $r)
     $title = mel_tr($lang, 'err_setup_no_conf');
     $tip = $r['tip'] === '' ? '' : mel_tr($lang, $r['tip'] === 'later' ? 'err_setup_silent_tip' : 'err_setup_refused_tip');
     list($lines) = mel_msg_parts(array($r['msg'], $tip));
-    // The dialog of ours: two paragraphs (MelKit::dialog), the reason and the tip.
-    $text = "$r[msg]\n$tip";
     $after = mel_input('setup_refresh', array('u' => $url));
-    return mel_msg_say(mel_dialog($title, $lines, array('OK' => mel_close_and($after))), $title, $text, 'OK', 'err',
-        $after);
+    // The dialog of ours: the reason and its tip, two paragraphs (MelKit::dialog).
+    return mel_msg_say(mel_dialog($title, $lines, array('OK' => mel_close_and($after))), $title, $r['msg'], 'OK', 'err',
+        $after, $tip);
 }
 
 // The tick of the timer of the settings screen $url ($raw: the sel_state of the shell), every MEL_SETUP_TICK_MS:

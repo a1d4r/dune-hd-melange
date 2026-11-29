@@ -406,13 +406,14 @@ class MelKit extends MelKitComp
     // follows it start where the title does. A line of buttons wider than the window: the window wider, up to
     // MEL_K_DIALOG_W_MAX (the title and the text with it); wider still, the buttons that do not fit on a second line,
     // from the left too, -s- under the first (lead 19.11, in «the buttons in a line on the left» of the owner).
-    // A text with a line break is two paragraphs (owner 30.11.2026, frames B): the reason before it in 2 lines at
-    // most, the tip after it ('' none) on a line of its own, whole - the window wider for it, up to MEL_K_DIALOG_W_MAX
-    // (cut there). $v:
+    // $v:
     //   id       the prefix of the ids (default dlg);
     //   icon     k_icon_* ('' or none: no icon, the title from MEL_K_DIALOG_PAD); tone: its colour, '' text 2, warn,
     //            err, ok (another: logged once, '');
     //   title, text  the text '' or none: no block;
+    //   tip      set ('' too): the text and its tip, two paragraphs (owner 30.11.2026, frames B) - the text a reason in 2
+    //            lines at most, the tip ('' none) on a line of its own, whole: the window wider for it, up to
+    //            MEL_K_DIALOG_W_MAX (cut there); none: the text alone, 3 lines;
     //   buttons  list of array('label', 'icon' (k_icon_*, '' none), 'state' ('' or focus, see button)); 3 at most
     //            (more: logged once, the first 3); none: no line of buttons.
     // Every block is a group of its id, the head and the text as wide as the content: a key or a tick changes a block
@@ -425,15 +426,14 @@ class MelKit extends MelKitComp
     {
         $px = MEL_K_PX_DESCRIPTION;
         $text = isset($v['text']) ? (string) $v['text'] : '';
-        $ps = explode("\n", $text, 2);
-        $tip = isset($ps[1]) ? mel_clean(self::utf8($ps[1])) : '';
-        $f = self::frame($v, 2, '', $tip !== '' ? self::w($tip, $px, MEL_K_FACE_REGULAR) : 0);
+        $tip = isset($v['tip']) ? mel_clean(self::utf8((string) $v['tip'])) : null;
+        $f = self::frame($v, 2, '', $tip !== null && $tip !== '' ? self::w($tip, $px, MEL_K_FACE_REGULAR) : 0);
         $blocks = array();
         $gaps = array();
         $o = array('w' => $f['tw'], 'ls' => MEL_K_STEP_DIALOG_TEXT - $px);
-        if (isset($ps[1]))
+        if ($tip !== null)
         {
-            $text = self::wrap(mel_clean(self::utf8($ps[0])), $px, MEL_K_FACE_REGULAR, $f['tw'], 2);
+            $text = self::wrap(mel_clean(self::utf8($text)), $px, MEL_K_FACE_REGULAR, $f['tw'], 2);
             if ($tip !== '')
                 $text[] = $tip;
         }
