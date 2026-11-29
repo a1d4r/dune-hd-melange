@@ -566,9 +566,9 @@ function mel_conf_mig_json($m, $uuid, $n, $s)
 }
 
 // A reply of the API (as mel_conf_ok takes it) for the log: "HTTP 200" or
-// "curl 28", the error code of AIOStreams after it, then its message in quotes:
-// through mel_mask_reply, then $mask (the mask of the secrets of the caller, a
-// function name; null: none), then cut to 300 characters - masked before the cut.
+// "curl 28", the error code of AIOStreams after it, then its message in quotes
+// (mel_reply_for_log; $mask: the mask of the secrets of the caller, a function
+// name; null: none).
 /**
  * @param array{int, int, mixed} $r
  * @param string|null $mask
@@ -578,11 +578,7 @@ function mel_conf_mig_res($r, $mask)
 {
     list($ec, $msg) = mel_conf_err($r[2]);
     if ($msg !== '')
-    {
-        $msg = mel_mask_reply($msg);
-        $msg = $mask !== null ? (string) call_user_func($mask, $msg) : $msg;
-        $msg = ' "' . (preg_match('/^.{0,300}/su', $msg, $m) ? $m[0] : '(reply hidden)') . '"';
-    }
+        $msg = ' "' . mel_reply_for_log($msg, $mask) . '"';
     return ($r[0] ? "curl $r[0]" : "HTTP $r[1]") . ($ec !== '' ? " $ec" : '') . $msg;
 }
 

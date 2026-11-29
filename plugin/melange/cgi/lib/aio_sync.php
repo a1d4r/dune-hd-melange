@@ -88,10 +88,9 @@ function mel_cgi_aio_why($r, $host, $own = false)
 }
 
 // The message of the server in the reply $r (mel_conf_err; none: nothing) for
-// the log of the page - "$what: reply: <text>": through mel_mask_reply, then the
-// mask of the secrets of the settings $s (mel_settings_read of this request,
-// whole) and of $more (secrets not in the file yet: the keys held, mel_cgi_aio_sync), then cut to 300 characters -
-// a cut secret would not match the mask.
+// the log of the page - "$what: reply: <text>" (mel_reply_for_log): the mask of
+// the secrets of the settings $s (mel_settings_read of this request, whole), of
+// $more (secrets not in the file yet: the keys held, mel_cgi_aio_sync).
 // -> that text as logged (none: mel_cgi_aio_code_log): the one way it goes on to another log (mel_cgi_aio_fail).
 function mel_cgi_aio_reply_log($what, $r, $s, $more = array())
 {
@@ -99,9 +98,10 @@ function mel_cgi_aio_reply_log($what, $r, $s, $more = array())
     if ($msg === '')
         return mel_cgi_aio_code_log($r);
     $m = mel_cgi_log_mask($s);
-    $t = mel_mask_secrets(mel_mask_reply($msg), $m['base'], $m['jrs'], array_merge($m['pw'], $more), $m['aio'],
-        $m['hosts']);
-    $t = preg_match('/^.{0,300}/su', (string) $t, $x) ? $x[0] : '(reply hidden)';
+    $m['pw'] = array_merge($m['pw'], $more);
+    $t = mel_reply_for_log($msg, function ($t) use ($m) {
+        return mel_mask_secrets($t, $m['base'], $m['jrs'], $m['pw'], $m['aio'], $m['hosts']);
+    });
     mel_cgi_log("$what: reply: $t");
     return $t;
 }

@@ -1395,6 +1395,25 @@ function mel_mask_reply($msg)
     return $msg;
 }
 
+// The message $msg of a server (mel_conf_err) for a log, the one rule of every caller: mel_mask_reply, then $mask (the
+// secrets of the caller; null: none), then cut to 300 characters, $dots after a cut one. Masked before the cut: a cut
+// secret would not match the mask. By preg (no mbstring on the page); a regex that fails -> "(reply hidden)".
+/**
+ * @param string $msg
+ * @param callable|null $mask
+ * @param string $dots
+ * @return string
+ */
+function mel_reply_for_log($msg, $mask, $dots = '')
+{
+    $t = mel_mask_reply($msg);
+    if ($mask !== null)
+        $t = (string) call_user_func($mask, $t);
+    if (!preg_match('/^.{0,300}/su', $t, $m))
+        return '(reply hidden)';
+    return $m[0] . (strlen($m[0]) < strlen($t) ? $dots : '');
+}
+
 // The message $msg of a server for a window of the Dune: its URLs cut to
 // scheme://host[:port]/… (mel_url_short; the manifest of an addon is ~250
 // characters and hides the reason after it), nothing else of it masked. A
