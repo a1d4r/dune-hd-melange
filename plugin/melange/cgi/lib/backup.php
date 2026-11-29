@@ -323,6 +323,8 @@ function mel_cgi_import_post($dir, $t)
         $ht_old = mel_cgi_import_put($dir, MEL_HT_FILE, $ht, 'hidden', $wfail, array(array(MEL_ML_FILE, $old, 'my list')));
         mel_cgi_log('import: hidden, ' . count($hidden) . ' titles' . ($hdropped ? ", $hdropped not good dropped" : ''));
     }
+    // The failure there is of the settings before the backup.
+    mel_cgi_aio_fail_clear($dir);
     $why = mel_cgi_store($dir, $s);
     if ($why !== '')
     {

@@ -95,7 +95,7 @@ function mel_cgi_aio_code_log($r)
     return $r[0] ? "curl $r[0]" : "HTTP $r[1]";
 }
 
-// data_dir/aio_fail gone: a new save, or the config made.
+// data_dir/aio_fail gone: a new save, the config made, another main source, a backup loaded.
 function mel_cgi_aio_fail_clear($dir)
 {
     $f = "$dir/" . MEL_AIO_FAIL_FILE;
@@ -112,7 +112,8 @@ function mel_cgi_aio_fail_clear($dir)
 // reason for the screen, at most 300 characters: $said with its URLs cut to the host first (mel_short_urls: a long
 // address would push the reason out of them), silent - $why, the words of the page; code - of AIOStreams
 // or '' (for the log of the Dune); log - the line for melange.log, masked and cut already (mel_cgi_aio_reply_log).
-// A failure only logged: the wait of the screen ends by time then.
+// Called for the main source only (the screen waits for no other). A failure only logged: the wait of the screen ends
+// by time then.
 function mel_cgi_aio_fail($dir, $said, $why, $code, $log)
 {
     $j = json_encode(array('id' => mel_cgi_rand_hex(4), 'kind' => $said !== '' ? 'refused' : 'silent',
@@ -313,6 +314,8 @@ function mel_cgi_aio_sync($dir, $reset = false, $prof = '', $over = array())
         return array_merge(mel_cgi_aio_res('', ''), array('ok' => true, 'skip' => true));
     }
     $prof = $s['profiles'][$k]['id'];
+    // The settings screen of the Dune waits for the config of the main source only: aio_fail is of that one alone.
+    $main = $k === mel_profile_main($s);
     // Whole: for the mask of the log (mel_cgi_aio_reply_log).
     $all = $s;
     $s = mel_profile_view($s, $s['profiles'][$k]);
@@ -367,7 +370,7 @@ function mel_cgi_aio_sync($dir, $reset = false, $prof = '', $over = array())
     {
         list($ok, $why, $tmdbs, $busy, $log) = mel_cgi_aio_status($base, $all, array_values($keys));
         // No config yet: the settings screen of the Dune waits for it, the reason in the words of the page.
-        if (!$ok && !$conf)
+        if (!$ok && !$conf && $main)
             mel_cgi_aio_fail($dir, '', $why, '', $log);
         if ($busy)
             return array_merge($res, array('msg' => $fail . $why . $tail, 'conf' => mel_cgi_aio_show($conf)));
@@ -386,10 +389,12 @@ function mel_cgi_aio_sync($dir, $reset = false, $prof = '', $over = array())
             if ($ec !== '')
                 mel_cgi_log("aio sync: $ec");
             // For the settings screen of the Dune.
-            mel_cgi_aio_fail($dir, $said, $why, $ec, mel_cgi_aio_reply_log('aio sync', $r, $all, array_values($keys)));
+            if ($main)
+                mel_cgi_aio_fail($dir, $said, $why, $ec, mel_cgi_aio_reply_log('aio sync', $r, $all, array_values($keys)));
             return array_merge($res, array('msg' => $fail . $why));
         }
-        mel_cgi_aio_fail_clear($dir);
+        if ($main)
+            mel_cgi_aio_fail_clear($dir);
         $w = mel_cgi_aio_keep($dir, $base, $mode, $new, $prof);
         if ($w !== '')
         {
