@@ -361,7 +361,7 @@ function mel_setup_refresh($p)
 
 // The quick setup failed by the reply $r of mel_conf_create (null: no
 // template in the plugin) -> its error; the message of the server is shown,
-// never logged.
+// logged only through mel_mask_reply (masked before the cut).
 /**
  * @param array{int, int, mixed}|null $r
  * @return array<string, mixed>
@@ -380,7 +380,7 @@ function mel_quick_fail($r)
         return mel_error('err_quick_limit');
     if ($msg === '')
         return mel_error('err_quick_server', "HTTP $code");
-    mel_log('error: err_quick_server (its message)');
+    mel_log('error: err_quick_server (' . mel_cut(mel_mask(mel_mask_reply($msg)), 300) . ')');
     return mel_error('err_quick_server', $msg, false, false);
 }
 

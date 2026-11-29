@@ -40,8 +40,8 @@ function mel_cgi_aio_req($base, $method, $json, $auth, $what = 'user')
 
 // A refused or failed request -> array(the reason for the page, the error
 // code of AIOStreams or ''). The message of the server is shown as it is
-// (at most 300 characters, no control bytes); never logged. $own: another
-// server (its certificate may be self-signed).
+// (at most 300 characters, no control bytes); logged only by
+// mel_cgi_aio_reply_log. $own: another server (its certificate may be self-signed).
 function mel_cgi_aio_why($r, $host, $own = false)
 {
     list($e, $code, $j) = $r;
@@ -66,10 +66,25 @@ function mel_cgi_aio_why($r, $host, $own = false)
         $host, $code), $ec);
 }
 
+// The message of the server in the reply $r (mel_conf_err; none: nothing) for
+// the log of the page - "$what: reply: <text>": through mel_mask_reply, then the
+// mask of the secrets of the settings $s (mel_settings_read of this request,
+// whole), then cut to 300 characters - a cut secret would not match the mask.
+function mel_cgi_aio_reply_log($what, $r, $s)
+{
+    list(, $msg) = mel_conf_err($r[2]);
+    if ($msg === '')
+        return;
+    $m = mel_cgi_log_mask($s);
+    $t = mel_mask_secrets(mel_mask_reply($msg), $m['base'], $m['jrs'], $m['pw'], $m['aio'], $m['hosts']);
+    mel_cgi_log("$what: reply: " . (preg_match('/^.{0,300}/su', (string) $t, $x) ? $x[0] : '(reply hidden)'));
+}
+
 // GET /api/v1/status of the server $base (no limit of /user there) ->
 // array(ok, version or the reason (mel_cgi_aio_why), it has TMDB of its own,
-// refused by its request limit (429)).
-function mel_cgi_aio_status($base)
+// refused by its request limit (429)). $s: the settings (mel_settings_read,
+// whole) for the mask of its message in the log (mel_cgi_aio_reply_log).
+function mel_cgi_aio_status($base, $s)
 {
     $r = mel_cgi_aio_req($base, 'GET', null, null, 'status');
     $d = mel_conf_ok($r) && isset($r[2]->data) && is_object($r[2]->data) ? $r[2]->data : null;
@@ -82,6 +97,7 @@ function mel_cgi_aio_status($base)
     {
         if ($r[0] || !mel_conf_ok($r))
         {
+            mel_cgi_aio_reply_log('aio status', $r, $s);
             list($why) = mel_cgi_aio_why($r, (string) parse_url($base, PHP_URL_HOST), true);
             return array(false, $why, false, !$r[0] && $r[1] === 429);
         }
@@ -93,13 +109,13 @@ function mel_cgi_aio_status($base)
 }
 
 // a=aio_status: the own server of the posted field (url), nothing written. -> JSON {ok, level, msg}.
-function mel_cgi_aio_status_post()
+function mel_cgi_aio_status_post($dir)
 {
     $base = mel_aio_own(mel_cgi_param($_POST, 'url'));
     if ($base === '')
         mel_cgi_json(200, array('ok' => false, 'level' => 'err', 'msg' => mel_cgi_l(
             'Нужен адрес вида http(s)://хост[:порт] без пути', 'An address like http(s)://host[:port] without a path is needed')));
-    $r = mel_cgi_aio_status($base);
+    $r = mel_cgi_aio_status($base, mel_settings_read($dir));
     if (!$r[0])
         mel_cgi_json(200, array('ok' => false, 'level' => 'err', 'msg' => $r[1]));
     mel_cgi_json(200, array('ok' => true, 'level' => $r[2] ? 'ok' : 'warn', 'msg' => "AIOStreams $r[1] · " . ($r[2] ?
@@ -188,6 +204,8 @@ function mel_cgi_aio_sync($dir, $reset = false, $prof = '')
         return array_merge(mel_cgi_aio_res('', ''), array('ok' => true, 'skip' => true));
     }
     $prof = $s['profiles'][$k]['id'];
+    // Whole: for the mask of the log (mel_cgi_aio_reply_log).
+    $all = $s;
     $s = mel_profile_view($s, $s['profiles'][$k]);
     $choice = $s['aio_server'];
     $base = mel_settings_base($s);
@@ -232,7 +250,7 @@ function mel_cgi_aio_sync($dir, $reset = false, $prof = '')
     $tmdbs = null;
     if ($choice === 'own')
     {
-        list($ok, $why, $tmdbs, $busy) = mel_cgi_aio_status($base);
+        list($ok, $why, $tmdbs, $busy) = mel_cgi_aio_status($base, $all);
         if ($busy)
             return array_merge($res, array('msg' => $fail . $why . $again, 'conf' => mel_cgi_aio_show($conf)));
         if (!$ok)
@@ -249,6 +267,7 @@ function mel_cgi_aio_sync($dir, $reset = false, $prof = '')
             list($why, $ec) = mel_cgi_aio_why($r, $host, $choice === 'own');
             if ($ec !== '')
                 mel_cgi_log("aio sync: $ec");
+            mel_cgi_aio_reply_log('aio sync', $r, $all);
             return array_merge($res, array('msg' => $fail . $why));
         }
         $w = mel_cgi_aio_keep($dir, $base, $mode, $new, $prof);
@@ -317,6 +336,7 @@ function mel_cgi_aio_sync($dir, $reset = false, $prof = '')
         list($why, $ec) = mel_cgi_aio_why($r, $host, $choice === 'own');
         if ($ec !== '')
             mel_cgi_log("aio sync: $ec");
+        mel_cgi_aio_reply_log('aio sync', $r, $all);
         // The login and password are not taken any more: the config is
         // gone there (or the server lost its key). Forgotten here: the next
         // save makes a new one.

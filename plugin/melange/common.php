@@ -1307,6 +1307,68 @@ function mel_mask_secrets($s, $base, $jrs, $pw = array(), $aio = '', $hosts = ar
     return $s;
 }
 
+// A network URL of mel_mask_net_steps: scheme://host[:port], the user
+// dropped, the path and query -> "/…"; a LAN name as host (no dot, or .lan,
+// .local, .home, .localdomain, .internal, .home.arpa) -> "<host>". IPs and
+// the tags of mel_mask_secrets ("<aio>", "<ts>"...) are left to their rules.
+/**
+ * @param array<int, string> $m
+ * @return string
+ */
+function mel_mask_url($m)
+{
+    $h = $m[2];
+    if ($h !== '' && $h[0] !== '<' && $h[0] !== '[' && !preg_match('~^[0-9.]+$~', $h) && strtolower($h) !== 'localhost' &&
+        (strpos($h, '.') === false || preg_match('~\.(?:lan|local|home|localdomain|internal|home\.arpa)\.?$~i', $h)))
+        $h = '<host>';
+    return $m[1] . '://' . $h . (isset($m[3]) ? $m[3] : '') . (isset($m[4]) && $m[4] !== '' ? '/…' : '');
+}
+
+// The rules of the network addresses of a text, each array(regex, replacement or
+// 'mel_mask_url' - a callback): network URLs, IPv6 but ::1, IPv4 but 127.0.0.1.
+// One copy for the reply of a server (mel_mask_reply) and the shell logs of the
+// log download (mel_cgi_mask_shell).
+/**
+ * @return list<array{string, string}>
+ */
+function mel_mask_net_steps()
+{
+    $h = '[0-9A-Fa-f]{1,4}';
+    return array(
+        // Also JSON-escaped (":\/\/").
+        array('~(?<![A-Za-z0-9+.\-])(https?|smb|nfs|s?ftps?|rtsps?|rtmp[a-z]*|rtp|udp|mms[a-z]*|(?:web)?davs?|wss?)' .
+            ':(?:\\\\?/){2}(?:[^\s/\\\\?#@\'"]*+@)?(\[[0-9A-Fa-f:.]*\]|<[a-z]+>|[A-Za-z0-9.\-_\~%]*)(:[0-9]*)?' .
+            '((?:\\\\?/|[?#])[^\s\'"]*)?~i', 'mel_mask_url'),
+        // IPs. Not a time ("16:04:43"): 8 groups or "::"; IPv4-mapped too. A digit in
+        // it: not a C++ name of hex letters ("DB::add", "Face::Bad"). At most 7
+        // groups by "::": an unbounded group repeat overflows the PCRE stack.
+        array("~(?<![0-9A-Za-z:.])(?!::1(?![0-9A-Za-z:]))(?=[A-Fa-f:]*+[0-9])(?:(?:$h:){7}$h|$h(?::$h){0,6}::(?:$h(?::$h){0,6})?|::$h(?::$h){0,6})" .
+            '(?::(?:[0-9]{1,3}\.){3}[0-9]{1,3})?(?![0-9A-Za-z:]|\.[0-9])~', '<ip>'),
+        array('~(?<![0-9.])(?!127\.0\.0\.1(?![0-9]|\.[0-9]))(?:[0-9]{1,3}\.){3}[0-9]{1,3}(?![0-9]|\.[0-9])~', '<ip>'),
+    );
+}
+
+// The message $msg of a server (mel_conf_err) for a log: its URLs cut to
+// scheme://host[:port]/… (the manifest of an addon has its key in the path), LAN
+// names -> "<host>", IPs -> "<ip>". The caller then hides the secrets of the
+// settings (mel_mask_secrets; mel_log does) and only then cuts it to 300
+// characters: a cut secret would not match the mask. The only way the text of a
+// server gets to a log. A regex that fails -> "(reply hidden)".
+/**
+ * @param string $msg
+ * @return string
+ */
+function mel_mask_reply($msg)
+{
+    foreach (mel_mask_net_steps() as $st)
+    {
+        $msg = $st[1] === 'mel_mask_url' ? preg_replace_callback($st[0], $st[1], $msg) : preg_replace($st[0], $st[1], $msg);
+        if (!is_string($msg))
+            return '(reply hidden)';
+    }
+    return $msg;
+}
+
 // --- The firmware of the box. Its version only for what the API has no sign of; else
 // defined() / class_exists() of the API (PLUGIN_OP_GET_FOLDER_ROWS of MelFw, mel_catv_loading_flag,
 // mel_catv_all_ok, mel_markers).

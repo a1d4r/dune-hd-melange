@@ -1,9 +1,13 @@
 <?php
 // The settings page (cgi/settings.php): the request and the reply - the
-// parameters, the language, the log line, the headers and the body of a
-// reply; curl - the one request of the page (mel_cgi_curl), redirects.
+// parameters, the language, the log line (stderr and the log of the page),
+// the headers and the body of a reply; curl - the one request of the page
+// (mel_cgi_curl), redirects.
 
 define('MEL_CGI_MAX_BODY', 262144);
+// The log of the page (mel_cgi_log) in the run dir, next to melange.log: started over above its limit.
+define('MEL_CGI_PAGE_LOG', 'melange_page.log');
+define('MEL_CGI_PAGE_LOG_MAX', 262144);
 
 // The language of the page: 'ru' or 'en', by mel_cgi_lang() on the first
 // text (null: not yet).
@@ -54,10 +58,36 @@ function mel_cgi_param($arr, $key)
     return get_magic_quotes_gpc() ? stripslashes($arr[$key]) : $arr[$key];
 }
 
-// A reason for the CGI log; never a value of the form.
+// A file of the shell's run dir; with an empty FS_PREFIX (older models) /tmp/run.
+function mel_cgi_run_path($file)
+{
+    return getenv('FS_PREFIX') . '/tmp/run/' . $file;
+}
+
+// A line of the log of the page appended: not through a symlink (this runs as root), 0600, the file started
+// over above MEL_CGI_PAGE_LOG_MAX. A failed write is silent.
+function mel_cgi_page_log($msg)
+{
+    static $tz = false;
+    // php-cgi has no date.timezone.
+    if (!$tz)
+        $tz = date_default_timezone_set('UTC');
+    $f = mel_cgi_run_path(MEL_CGI_PAGE_LOG);
+    clearstatcache();
+    if (is_link($f) || !is_dir(dirname($f)) || (file_exists($f) && !is_file($f)))
+        return;
+    $um = umask(077);
+    @file_put_contents($f, MEL_CGI_NAME . ' settings: ' . gmdate('H:i:s') . " $msg\n",
+        is_file($f) && filesize($f) <= MEL_CGI_PAGE_LOG_MAX ? FILE_APPEND : 0);
+    umask($um);
+}
+
+// A reason for the CGI log and the log of the page (melange_page.log of the
+// log download); never a value of the form.
 function mel_cgi_log($msg)
 {
     file_put_contents('php://stderr', MEL_CGI_NAME . " settings: $msg\n");
+    mel_cgi_page_log($msg);
 }
 
 function mel_cgi_headers($code, $type)

@@ -1798,7 +1798,7 @@ function mel_mig_run()
     if ($x[2] === true || $x[0] >= MEL_MIG_TRIES || ($x[0] > 0 && abs(time() - $x[1]) < MEL_MIG_WAIT))
         return;
     $t = microtime(true);
-    list($class, $line) = mel_conf_migrate($m['base'], $m['mode'], $m['conf'], $from, 'mel_mig_req');
+    list($class, $line) = mel_conf_migrate($m['base'], $m['mode'], $m['conf'], $from, 'mel_mig_req', 'mel_mask');
     if ($class === 'done')
     {
         // The settings as they are now: the marks of configs gone from them are dropped.

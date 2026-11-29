@@ -80,8 +80,8 @@
 //                      now, JSON {ok, msg[, items]}.
 // Input only goes through the rules of common.php; it never reaches exec,
 // a path or eval. stderr (dune_apk_cgi_err.log) gets reasons, never values.
-// PHP 5.3 syntax; php-cgi has no date.timezone: dates only in the log
-// download, after date_default_timezone_set('UTC').
+// PHP 5.3 syntax; php-cgi has no date.timezone: dates only in the log of the
+// page and the downloads, after date_default_timezone_set('UTC').
 
 require dirname(dirname(__FILE__)) . '/common.php';
 require dirname(dirname(__FILE__)) . '/net.php';
@@ -303,7 +303,7 @@ if ($method === 'POST' && mel_cgi_param($_GET, 'ajax') === '1')
     if ($a === 'aio_sync')
         mel_cgi_aio_sync_post($dir);
     if ($a === 'aio_status')
-        mel_cgi_aio_status_post();
+        mel_cgi_aio_status_post($dir);
     if ($a === 'import')
         mel_cgi_import_post($dir, $t);
     if ($a === 'cat_rows')

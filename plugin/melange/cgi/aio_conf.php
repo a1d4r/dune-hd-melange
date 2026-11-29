@@ -566,15 +566,24 @@ function mel_conf_mig_json($m, $uuid, $n, $s)
 }
 
 // A reply of the API (as mel_conf_ok takes it) for the log: "HTTP 200" or
-// "curl 28", the error code of AIOStreams after it; never its message.
+// "curl 28", the error code of AIOStreams after it, then its message in quotes:
+// through mel_mask_reply, then $mask (the mask of the secrets of the caller, a
+// function name; null: none), then cut to 300 characters - masked before the cut.
 /**
  * @param array{int, int, mixed} $r
+ * @param string|null $mask
  * @return string
  */
-function mel_conf_mig_res($r)
+function mel_conf_mig_res($r, $mask = null)
 {
-    list($ec) = mel_conf_err($r[2]);
-    return ($r[0] ? "curl $r[0]" : "HTTP $r[1]") . ($ec !== '' ? " $ec" : '');
+    list($ec, $msg) = mel_conf_err($r[2]);
+    if ($msg !== '')
+    {
+        $msg = mel_mask_reply($msg);
+        $msg = $mask !== null ? (string) call_user_func($mask, $msg) : $msg;
+        $msg = ' "' . (preg_match('/^.{0,300}/su', $msg, $m) ? $m[0] : '(reply hidden)') . '"';
+    }
+    return ($r[0] ? "curl $r[0]" : "HTTP $r[1]") . ($ec !== '' ? " $ec" : '') . $msg;
 }
 
 // A failed request of the migrations -> 'stop' (not until a reboot): a 4xx but
@@ -596,22 +605,24 @@ function mel_conf_mig_class($r)
 // one of them changed the config (none of our other fields: the keys and
 // JacRed go by "Сохранить"). A config of Debrid with no Debrid service there:
 // no PUT (the server refuses it). -> array('done' (at MEL_CONF_SCHEMA now) |
-// 'retry' | 'stop' (mel_conf_mig_class), the line for the log: no login,
-// password or message of the server).
+// 'retry' | 'stop' (mel_conf_mig_class), the line for the log: no login or
+// password; the message of the server only through mel_mask_reply and $mask
+// (mel_conf_mig_res)).
 /**
  * @param string $base
  * @param string $mode
  * @param MelConf $conf
  * @param int $from
  * @param string $req
+ * @param string|null $mask
  * @return array{string, string}
  */
-function mel_conf_migrate($base, $mode, $conf, $from, $req)
+function mel_conf_migrate($base, $mode, $conf, $from, $req, $mask = null)
 {
     $auth = array($conf['uuid'], $conf['pass']);
     $r = call_user_func($req, $base, 'GET', null, $auth);
     $u = mel_conf_user_data($r);
-    $line = 'get ' . mel_conf_mig_res($r);
+    $line = 'get ' . mel_conf_mig_res($r, $mask);
     if (!$u)
         return array(mel_conf_mig_class($r), $line);
     $done = mel_conf_migrate_apply($u, $from, $base);
@@ -621,7 +632,7 @@ function mel_conf_migrate($base, $mode, $conf, $from, $req)
     if ($mode !== MEL_MODE_P2P && !mel_conf_has_debrid($u))
         return array('stop', "$line, no Debrid service there, not put");
     $r = call_user_func($req, $base, 'PUT', mel_conf_encode((object) array('config' => $u)), $auth);
-    return array(mel_conf_ok($r) ? 'done' : mel_conf_mig_class($r), "$line, put " . mel_conf_mig_res($r));
+    return array(mel_conf_ok($r) ? 'done' : mel_conf_mig_class($r), "$line, put " . mel_conf_mig_res($r, $mask));
 }
 
 // The fields of mel_conf_patch from the settings $s (mel_settings_read of
@@ -644,8 +655,8 @@ function mel_conf_params($s, $conf, $tmdbs = null)
 
 // The error of a refused request of the API (the reply by mel_conf_decode) ->
 // array(its code of AIOStreams or '', its message: control bytes gone,
-// trimmed; '' when none or not UTF-8 - a lone surrogate of JSON). Never
-// logged.
+// trimmed; '' when none or not UTF-8 - a lone surrogate of JSON). Logged
+// only through mel_mask_reply.
 function mel_conf_err($j)
 {
     $e = is_object($j) && isset($j->error) && is_object($j->error) ? $j->error : null;
