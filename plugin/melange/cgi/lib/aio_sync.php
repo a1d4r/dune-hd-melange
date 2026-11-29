@@ -90,15 +90,18 @@ function mel_cgi_aio_why($r, $host, $own = false)
 // The message of the server in the reply $r (mel_conf_err; none: nothing) for
 // the log of the page - "$what: reply: <text>" (mel_reply_for_log): the mask of
 // the secrets of the settings $s (mel_settings_read of this request, whole), of
-// $more (secrets not in the file yet: the keys held, mel_cgi_aio_sync).
+// $more (secrets not in the file yet: the keys held, mel_cgi_aio_sync) and of
+// $own (an own server maybe not saved yet, mel_cgi_aio_status: "<aio>").
 // -> that text as logged (none: mel_cgi_aio_code_log): the one way it goes on to another log (mel_cgi_aio_fail).
-function mel_cgi_aio_reply_log($what, $r, $s, $more = array())
+function mel_cgi_aio_reply_log($what, $r, $s, $more = array(), $own = '')
 {
     list(, $msg) = mel_conf_err($r[2]);
     if ($msg === '')
         return mel_cgi_aio_code_log($r);
     $m = mel_cgi_log_mask($s);
     $m['pw'] = array_merge($m['pw'], $more);
+    if ($own !== '')
+        $m['hosts'][$own] = '<aio>';
     $t = mel_reply_for_log($msg, function ($t) use ($m) {
         return mel_mask_secrets($t, $m['base'], $m['jrs'], $m['pw'], $m['aio'], $m['hosts']);
     });
@@ -156,7 +159,8 @@ function mel_cgi_aio_fail($dir, $msg, $tip, $code, $log)
 // logged, else its code; the reason and the tip for the window of the Dune (mel_cgi_aio_fail) - a message of the
 // server with the host, as the page has it, and only "later": no template was sent yet, another one would not
 // help). $s: the settings (mel_settings_read,
-// whole) and $more (secrets not in them) for the mask of its message in the log (mel_cgi_aio_reply_log).
+// whole), $more (secrets not in them) and $base itself (maybe not saved yet) for the mask of its message in the log
+// (mel_cgi_aio_reply_log).
 function mel_cgi_aio_status($base, $s, $more = array())
 {
     $r = mel_cgi_aio_req($base, 'GET', null, null, 'status');
@@ -170,7 +174,7 @@ function mel_cgi_aio_status($base, $s, $more = array())
     {
         if ($r[0] || !mel_conf_ok($r))
         {
-            $log = mel_cgi_aio_reply_log('aio status', $r, $s, $more);
+            $log = mel_cgi_aio_reply_log('aio status', $r, $s, $more, $base);
             list($why, , $win, $tip) = mel_cgi_aio_why($r, (string) parse_url($base, PHP_URL_HOST), true);
             if ($tip === 'template')
                 list($win, $tip) = array($why, 'later');
