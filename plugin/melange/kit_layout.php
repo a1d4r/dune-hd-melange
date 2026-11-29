@@ -928,7 +928,8 @@ class MelKitLayout
         return false;
     }
 
-    // $more: what the entry has besides (align, x0, x1, spring; grid and places of a page). An element that draws
+    // $more: what the entry has besides (align, x0, x1, spring; grid and places of a page; text, w, h and at of a
+    // window). An element that draws
     // nothing (blank, image with no url, a group of one; an empty box) has blank: its edges are of the trace alone,
     // the raster has none of it (check_align: a place with no ink).
     /**
@@ -936,7 +937,7 @@ class MelKitLayout
      * @param list<MelKitItem> $items
      * @param int|string|list<int|string> $gap
      * @param string $name
-     * @param array{align?: string, x0?: int, x1?: int, spring?: int, grid?: string, places?: list<array<string, mixed>>} $more
+     * @param array{align?: string, x0?: int, x1?: int, spring?: int, grid?: string, places?: list<array<string, mixed>>, text?: int, w?: int, h?: int, at?: array{int, int}} $more
      * @return void
      */
     protected static function trace($kind, $items, $gap, $name, $more = array())
