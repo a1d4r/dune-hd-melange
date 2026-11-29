@@ -948,7 +948,7 @@ function mel_lpv_row_items($v, $L, $j, $c, $on, $top, $lang)
     if ($l['k'] === 'more')
     {
         $t = mel_lpv_tr($lang, 'lp_more', array('n' => $v['left'], 'sources' => mel_gc_plural($lang, $v['left'], 'lp_sources')));
-        $t = MelKit::text($t, MEL_K_PX_ROW, $fg3, MEL_GC_PAD, $y, array('w' => $w));
+        $t = MelKit::text_at($t, MEL_K_PX_ROW, $fg3, MEL_GC_PAD, $y, array('w' => $w));
         return $t['defs'];
     }
     $r = $v['rows'][$l['i']];
@@ -967,7 +967,7 @@ function mel_lpv_row_items($v, $L, $j, $c, $on, $top, $lang)
     {
         $t = mel_lpv_tr($lang, 'lp_side_q', array('q' => $l['q']));
         $qx -= MelKit::w($t, MEL_K_PX_ROW);
-        $qt = MelKit::text($t, MEL_K_PX_ROW, $fg, $qx, $y);
+        $qt = MelKit::text_at($t, MEL_K_PX_ROW, $fg, $qx, $y);
         $qx -= MEL_K_GAP_M;
     }
     if ($l['k'] === 'head' || $l['k'] === 'shut')
@@ -977,19 +977,19 @@ function mel_lpv_row_items($v, $L, $j, $c, $on, $top, $lang)
     {
         $vx = $l['k'] === 'one' ? $c[1] : $c[0] + MEL_LPV_INDENT;
         if ($l['k'] === 'one' || $j === $top)
-            $it[] = MelKit::text($r['src'], MEL_K_PX_ROW, $l['k'] === 'one' ? $fg : $fg3, $c[0], $y, array('w' => MEL_LPV_SRC_W));
+            $it[] = MelKit::text_at($r['src'], MEL_K_PX_ROW, $l['k'] === 'one' ? $fg : $fg3, $c[0], $y, array('w' => MEL_LPV_SRC_W));
         if ($l['k'] === 'row' && $j === $top)
             $vx = max($vx, $c[0] + min(MEL_LPV_SRC_W, MelKit::w($r['src'], MEL_K_PX_ROW)) + MEL_K_GAP_L);
-        $it[] = MelKit::text(mel_lpv_voice_text($v, $r, $lang), MEL_K_PX_ROW, $fg, $vx, $y, array('w' => max(40, $qx - $vx)));
+        $it[] = MelKit::text_at(mel_lpv_voice_text($v, $r, $lang), MEL_K_PX_ROW, $fg, $vx, $y, array('w' => max(40, $qx - $vx)));
     }
     if ($qt)
         $it[] = $qt;
-    $line = MelKit::line($it, $y, 'row');
+    $line = MelKit::line_at($it, $y, 'row');
     $d = array_merge($d, $line['defs']);
     $share = ($l['k'] === 'row' || $l['k'] === 'one') && isset($v['gc_prog'][$r['key']]) ? $v['gc_prog'][$r['key']] : 0;
     if ($share > 0)
     {
-        $bar = MelKit::bar('progress', MEL_GC_PAD, MEL_GC_BAR_Y, $w, MEL_GC_BAR_H, $share);
+        $bar = MelKit::bar_at('progress', MEL_GC_PAD, MEL_GC_BAR_Y, $w, MEL_GC_BAR_H, $share);
         $d = array_merge($d, $bar['defs']);
     }
     return $d;
@@ -1030,10 +1030,10 @@ function mel_lpv_card($st, $v, $i, $q = null)
     $lang = mel_gc_lang($st);
     $sx = mel_img($st['movie']['poster']) !== '' ? MEL_GC_PW + MEL_GC_SIDE_GAP : 0;
     $so = array('w' => MEL_GC_CW - $sx);
-    $side = array(MelKit::text($r['src'], MEL_K_PX_LIST_LEAD, MEL_K_C_TEXT1, $sx, 0, $so));
+    $side = array(MelKit::text_at($r['src'], MEL_K_PX_LIST_LEAD, MEL_K_C_TEXT1, $sx, 0, $so));
     if ($q !== '')
-        $side[] = MelKit::text(mel_lpv_tr($lang, 'lp_side_q', array('q' => $q)), MEL_K_PX_ROW, MEL_K_C_TEXT2, $sx, 0, $so);
-    $side = MelKit::stack($side, 's', 0, 'side');
+        $side[] = MelKit::text_at(mel_lpv_tr($lang, 'lp_side_q', array('q' => $q)), MEL_K_PX_ROW, MEL_K_C_TEXT2, $sx, 0, $so);
+    $side = MelKit::stack_at($side, 's', 0, 'side');
     $fields = $bal ? array() : array(array('lp_card_voice', mel_lpv_voice_text($v, $r, $lang)));
     $fields[] = array('lp_card_quality', $q !== '' ? mel_lpv_tr($lang, 'lp_side_q', array('q' => $q)) :
         mel_tr($lang, 'lp_card_q_none'));
@@ -1046,7 +1046,7 @@ function mel_lpv_card($st, $v, $i, $q = null)
         $blocks[] = mel_gc_field(mel_tr($lang, $f[0]), MelKit::wrap($f[1], MEL_K_PX_SECONDARY, '', MEL_GC_CW - MEL_GC_VX, 2),
             MEL_GC_LH);
     // Under the poster's place even without a poster.
-    $under = MelKit::stack($blocks, 's', MEL_GC_PH + MEL_K_GAP_M, 'card');
+    $under = MelKit::stack_at($blocks, 's', MEL_GC_PH + MEL_K_GAP_M, 'card');
     return array_merge($side['defs'], $under['defs']);
 }
 

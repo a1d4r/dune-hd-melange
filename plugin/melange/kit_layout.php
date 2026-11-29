@@ -18,7 +18,7 @@
 // Types in the PHPDoc (MelKitItem): phpstan-types.neon of the repository.
 //
 // An item (MelKitItem), coordinates of the parent:
-//   kind      text, icon, box, row, stack, group, or the component (plate,
+//   kind      text, icon, image, box, row, stack, group, or the component (plate,
 //             button, chip, badges, b2, badge_text, key, tab, tabs, bar, rating,
 //             facts, sources);
 //   defs      its components;
@@ -61,6 +61,11 @@
 //             too); in a test also the mk<n> the others get for the trace.
 // A text also has w, px, face, lines, step. The spring of a row (spring) is
 // an item of kind spring with no components: only row reads it.
+// A builder takes no coordinate: text, icon, blank, image, row, stack, line
+// (and plate, bar, button of kit_comp.php) make an item at 0, and row, stack
+// and the page set it. Their forms with a coordinate are <name>_at (and box,
+// move): of the kit and of the screens not yet on the grid, counted down by
+// the test of the kitchen (melange_kitban_test.php), none in a screen that is.
 
 require_once dirname(__FILE__) . '/gcomps.php';
 
@@ -548,7 +553,7 @@ class MelKitLayout
      * @param array<string, mixed> $o
      * @return MelKitItem
      */
-    public static function text($s, $px, $color, $x = 0, $y = 0, $o = array())
+    public static function text_at($s, $px, $color, $x = 0, $y = 0, $o = array())
     {
         $face = isset($o['face']) ? (string) $o['face'] : MEL_K_FACE_REGULAR;
         $n = isset($o['lines']) ? max(1, (int) $o['lines']) : 1;
@@ -598,6 +603,21 @@ class MelKitLayout
             'last' => $base + (count($lines) - 1) * $step);
     }
 
+    // The text of text_at() where nothing has set it yet: it starts at 0, its
+    // line at 0. What a screen builds its texts with - row, stack and the
+    // page (MelKit::page) set them; a coordinate is of text_at alone.
+    /**
+     * @param string|list<string> $s
+     * @param int $px
+     * @param string $color
+     * @param array<string, mixed> $o
+     * @return MelKitItem
+     */
+    public static function text($s, $px, $color, $o = array())
+    {
+        return self::text_at($s, $px, $color, 0, 0, $o);
+    }
+
     // A picture of the table (an icon k_icon_*, a key k_key_*, the logo) $size
     // px wide, the centre of its strokes (mid) at ($cx, $cy), in $color
     // (mix_color; '': as it is painted). An icon is a sign of the text: its
@@ -616,7 +636,7 @@ class MelKitLayout
      * @param array<string, mixed> $o
      * @return MelKitItem
      */
-    public static function icon($name, $size, $color, $cx = 0, $cy = 0, $o = array())
+    public static function icon_at($name, $size, $color, $cx = 0, $cy = 0, $o = array())
     {
         $p = self::pic($name);
         if ($p['url'] === '')
@@ -653,6 +673,67 @@ class MelKitLayout
         if (!$tight)
             $out += array('ix0' => $l, 'ix1' => $r);
         return $out;
+    }
+
+    // The picture of icon_at() where nothing has set it yet: the centre of
+    // its strokes at (0, 0).
+    /**
+     * @param string $name
+     * @param int $size
+     * @param string $color
+     * @param array<string, mixed> $o
+     * @return MelKitItem
+     */
+    public static function icon($name, $size, $color, $o = array())
+    {
+        return self::icon_at($name, $size, $color, 0, 0, $o);
+    }
+
+    // The place of an icon of $size with nothing drawn in it, $size x $size
+    // from (0, 0), its line through its middle and no component: a line of a
+    // screen in the state that has no icon - its text starts where it starts
+    // after an icon (a row whose rhythm must not change with the icon goes by
+    // its text: $by_text).
+    /**
+     * @param int $size
+     * @return MelKitItem
+     */
+    public static function blank($size)
+    {
+        $size = max(0, (int) $size);
+        return array('kind' => 'icon', 'defs' => array(), 'x0' => 0, 'x1' => $size, 'top' => 0, 'bottom' => $size,
+            'mid' => $size / 2, 'cy' => $size / 2, 'caps' => false, 'ids' => array());
+    }
+
+    // A picture that is not of the table (the code of the settings page, a
+    // poster) $url, $w x $h from (0, 0): its edges the box, its line through
+    // its middle. $o: id. No url or no size: no component, the edges kept.
+    /**
+     * @param string $url
+     * @param int $w
+     * @param int $h
+     * @param array<string, mixed> $o
+     * @return MelKitItem
+     */
+    public static function image($url, $w, $h, $o = array())
+    {
+        $w = max(0, (int) $w);
+        $h = max(0, (int) $h);
+        $defs = array();
+        $ids = array();
+        if ($url !== '' && $w && $h)
+        {
+            $img = mel_gc_image(mel_gc_at($w, $h, 0, 0), $url);
+            $id = self::id($o);
+            if ($id !== null)
+            {
+                $img[GComponentDef::id] = $id;
+                $ids[] = $id;
+            }
+            $defs[] = $img;
+        }
+        return array('kind' => 'image', 'defs' => $defs, 'x0' => 0, 'x1' => $w, 'top' => 0, 'bottom' => $h,
+            'mid' => $h / 2, 'cy' => $h / 2, 'caps' => false, 'ids' => $ids);
     }
 
     // The picture $it at the left edge of a column: what is seen of it from
@@ -868,9 +949,23 @@ class MelKitLayout
      * @param bool $by_text
      * @return MelKitItem
      */
-    public static function row($items, $gap, $x = null, $y = null, $name = '', $by_text = false)
+    public static function row_at($items, $gap, $x = null, $y = null, $name = '', $by_text = false)
     {
         return self::lay($items, $gap, $x, $y, $name, $by_text, null);
+    }
+
+    // The row of row_at() where its first item and the line of its reference
+    // are (no $x, no $y): what a screen builds its rows with.
+    /**
+     * @param list<MelKitItem> $items
+     * @param int|string|list<int|string> $gap
+     * @param string $name
+     * @param bool $by_text
+     * @return MelKitItem
+     */
+    public static function row($items, $gap, $name = '', $by_text = false)
+    {
+        return self::lay($items, $gap, null, null, $name, $by_text, null);
     }
 
     // The row of row(). $lead: its line and its baseline are those of $lead, an item that is not of the row (line()
@@ -1001,7 +1096,7 @@ class MelKitLayout
      * @param array{align?: string, x?: int, w?: int} $o
      * @return MelKitItem
      */
-    public static function stack($blocks, $gap, $y = null, $name = '', $o = array())
+    public static function stack_at($blocks, $gap, $y = null, $name = '', $o = array())
     {
         $align = isset($o['align']) ? $o['align'] : '';
         if (!in_array($align, array('', 'left', 'right', 'center', 'fill'), true))
@@ -1094,6 +1189,27 @@ class MelKitLayout
         return $out;
     }
 
+    // The stack of stack_at() from the top of its first block as it is (no
+    // $y), its column where its blocks are: $o align and w; an x of the
+    // column ($o['x']) is a coordinate, of stack_at and of the page alone -
+    // logged once, not taken.
+    /**
+     * @param list<MelKitItem> $blocks
+     * @param int|string|list<int|string> $gap
+     * @param string $name
+     * @param array{align?: string, w?: int} $o
+     * @return MelKitItem
+     */
+    public static function stack($blocks, $gap, $name = '', $o = array())
+    {
+        if (isset($o['x']))
+        {
+            self::once("stack x $name", "kit: stack '$name': an x of the column, not taken (stack_at)");
+            unset($o['x']);
+        }
+        return self::stack_at($blocks, $gap, null, $name, $o);
+    }
+
     // The items set by their own x as one row (see row): the gaps between
     // them as they are, the line of the first text at $y - a line of a list
     // whose items stand in columns. $px: the reference of the row is a text
@@ -1108,13 +1224,13 @@ class MelKitLayout
      * @param int $px
      * @return MelKitItem
      */
-    public static function line($items, $y, $name, $px = 0)
+    public static function line_at($items, $y, $name, $px = 0)
     {
         $gaps = array();
         for ($i = 1; $i < count($items); $i++)
             $gaps[] = $items[$i]['x0'] - $items[$i - 1]['x1'];
         if (!$px || !$items)
-            return self::row($items, $gaps, $items ? $items[0]['x0'] : 0, $y, $name);
+            return self::row_at($items, $gaps, $items ? $items[0]['x0'] : 0, $y, $name);
         // The reference: a text with no component and not of the row - only its line and its baseline.
         $base = (int) round($y + MEL_K_LINE_MID * $px);
         $x = $items[0]['x0'];
@@ -1122,6 +1238,18 @@ class MelKitLayout
             'mid' => $base - MEL_K_LINE_MID * $px, 'cy' => $base - MEL_K_LINE_MID * $px, 'caps' => true, 'ids' => array(),
             'base' => $base, 'last' => $base);
         return self::lay($items, $gaps, $x, null, $name, false, $ref);
+    }
+
+    // The line of line_at() with its line at 0: a stack or the page sets it.
+    /**
+     * @param list<MelKitItem> $items
+     * @param string $name
+     * @param int $px
+     * @return MelKitItem
+     */
+    public static function line($items, $name, $px = 0)
+    {
+        return self::line_at($items, 0, $name, $px);
     }
 
     // $it as one panel $id (no clip) at its edges, its components the

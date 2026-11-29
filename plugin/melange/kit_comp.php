@@ -26,7 +26,7 @@ class MelKitComp extends MelKitLayout
      * @param int $h
      * @return MelKitItem
      */
-    public static function plate($key, $x, $y, $w, $h)
+    public static function plate_at($key, $x, $y, $w, $h)
     {
         $c = self::corner($key);
         $r = $c['r'];
@@ -93,6 +93,18 @@ class MelKitComp extends MelKitLayout
         return $out;
     }
 
+    // The plate of plate_at() with its top left at (0, 0).
+    /**
+     * @param string $key
+     * @param int $w
+     * @param int $h
+     * @return MelKitItem
+     */
+    public static function plate($key, $w, $h)
+    {
+        return self::plate_at($key, 0, 0, $w, $h);
+    }
+
     // $content on $plate: the edges of the plate, the line of the content
     // (mid, caps); cy the centre of the plate.
     /**
@@ -147,15 +159,15 @@ class MelKitComp extends MelKitLayout
      * @param array<string, mixed> $o
      * @return MelKitItem
      */
-    public static function button($label, $icon, $state = '', $x = 0, $y = 0, $o = array())
+    public static function button_at($label, $icon, $state = '', $x = 0, $y = 0, $o = array())
     {
         // Rounded once here: text and row would each round a half pixel again.
         $y = (int) round($y);
         $state = self::state('button', $state, array('focus', 'off'));
         $fg = $state === 'off' ? MEL_K_C_TEXT3 : ($state === 'focus' ? MEL_K_C_ON_ACCENT : MEL_K_C_TEXT1);
-        $c = self::text($label, MEL_K_PX_ROW, $fg, 0, $y);
+        $c = self::text_at($label, MEL_K_PX_ROW, $fg, 0, $y);
         if ($icon !== '')
-            $c = self::row(array(self::icon($icon, MEL_K_ICON_BUTTON, $fg), $c),
+            $c = self::row_at(array(self::icon($icon, MEL_K_ICON_BUTTON, $fg), $c),
                 MEL_K_ICON_GAP_BUTTON, 0, $y, 'button');
         $cw = $c['x1'] - $c['x0'];
         $w = $cw + 2 * MEL_K_BTN_PAD;
@@ -164,12 +176,26 @@ class MelKitComp extends MelKitLayout
             mel_log("kit: button '$label' is $w px wide, more than $min");
         $w = max($w, $min);
         $c = self::move($c, $x + intval(($w - $cw) / 2) - $c['x0'], 0);
-        $p = self::plate($state === 'focus' ? 'btn_on' : 'btn', $x, $y - intval(MEL_K_BTN_H / 2), $w, MEL_K_BTN_H);
+        $p = self::plate_at($state === 'focus' ? 'btn_on' : 'btn', $x, $y - intval(MEL_K_BTN_H / 2), $w, MEL_K_BTN_H);
         $out = self::on('button', $p, $c);
         // Not base: a row sets a button by its line, as every plate.
         if (isset($c['base']))
             $out['label_base'] = $c['base'];
         return $out;
+    }
+
+    // The button of button_at() where nothing has set it yet: the left of
+    // its plate at 0, its centre and the line of its label at 0.
+    /**
+     * @param string $label
+     * @param string $icon
+     * @param string $state
+     * @param array<string, mixed> $o
+     * @return MelKitItem
+     */
+    public static function button($label, $icon, $state = '', $o = array())
+    {
+        return self::button_at($label, $icon, $state, 0, 0, $o);
     }
 
     // A chip MEL_K_CHIP_H high: $text (MEL_K_PX_CAPTION) in the colour of
@@ -191,10 +217,10 @@ class MelKitComp extends MelKitLayout
         if (!$known)
             self::once("chip $kind", "kit: chip: no kind '$kind', the text without a plate");
         $fg = $kind === 'warn' ? MEL_K_C_WARN : ($kind === 'ok' ? MEL_K_C_OK : MEL_K_C_TEXT2);
-        $t = self::text($text, MEL_K_PX_CAPTION, $fg, $x + MEL_K_CHIP_PAD, $y);
+        $t = self::text_at($text, MEL_K_PX_CAPTION, $fg, $x + MEL_K_CHIP_PAD, $y);
         $top = $y - intval(MEL_K_CHIP_H / 2);
         $w = $t['x1'] - $t['x0'] + 2 * MEL_K_CHIP_PAD;
-        $p = $known ? self::plate("chip_$kind", $x, $top, $w, MEL_K_CHIP_H) : self::box(array(), $x, $top, $w, MEL_K_CHIP_H);
+        $p = $known ? self::plate_at("chip_$kind", $x, $top, $w, MEL_K_CHIP_H) : self::box(array(), $x, $top, $w, MEL_K_CHIP_H);
         return self::on('chip', $p, $t);
     }
 
@@ -219,7 +245,7 @@ class MelKitComp extends MelKitLayout
             if ($p['url'] !== '')
                 $items[] = self::box(array(mel_gc_image(mel_gc_at($p['w'], $p['h'], 0, 0), $p['url'])), 0, 0, $p['w'], $p['h']);
         }
-        $out = $items ? self::row($items, MEL_K_PLATE_GAP, $x, $y, $name) : self::box(array(), $x, $y, 0, 0);
+        $out = $items ? self::row_at($items, MEL_K_PLATE_GAP, $x, $y, $name) : self::box(array(), $x, $y, 0, 0);
         $out['kind'] = 'badges';
         return $out;
     }
@@ -268,7 +294,7 @@ class MelKitComp extends MelKitLayout
         $top = $y - intval(MEL_K_PLATE_H / 2);
         $gx = $x + intval(($w - $g['w']) / 2);
         $gy = $y - intval($g['h'] / 2);
-        $out = self::join('b2', array(self::plate('badge', $x, $top, $w, MEL_K_PLATE_H),
+        $out = self::join('b2', array(self::plate_at('badge', $x, $top, $w, MEL_K_PLATE_H),
             self::box(array(mel_gc_image(mel_gc_at($g['w'], $g['h'], $gx, $gy), $g['url'])), $gx, $gy, $g['w'], $g['h'])));
         $out['mid'] = $out['cy'] = $y;
         return $out;
@@ -301,9 +327,9 @@ class MelKitComp extends MelKitLayout
     public static function badge_text($text, $x = 0, $y = 0)
     {
         $y = (int) round($y);
-        $t = self::text($text, MEL_K_PX_BADGE, MEL_K_C_TEXT1, $x + MEL_K_PLATE_PAD, $y,
+        $t = self::text_at($text, MEL_K_PX_BADGE, MEL_K_C_TEXT1, $x + MEL_K_PLATE_PAD, $y,
             array('face' => MEL_K_FACE_CONDENSED));
-        $p = self::plate('badge', $x, $y - intval(MEL_K_PLATE_H / 2), $t['x1'] - $t['x0'] + 2 * MEL_K_PLATE_PAD,
+        $p = self::plate_at('badge', $x, $y - intval(MEL_K_PLATE_H / 2), $t['x1'] - $t['x0'] + 2 * MEL_K_PLATE_PAD,
             MEL_K_PLATE_H);
         return self::on('badge_text', $p, $t);
     }
@@ -324,9 +350,9 @@ class MelKitComp extends MelKitLayout
     public static function group_line($label, $count, $open, $on, $x = 0, $y = 0)
     {
         $c2 = $on ? MEL_K_C_ON_ACCENT2 : MEL_K_C_TEXT2;
-        return self::row(array(self::text($label, MEL_K_PX_ROW, $on ? MEL_K_C_ON_ACCENT : MEL_K_C_TEXT1),
+        return self::row_at(array(self::text($label, MEL_K_PX_ROW, $on ? MEL_K_C_ON_ACCENT : MEL_K_C_TEXT1),
             self::text($count, MEL_K_PX_SECONDARY, $c2),
-            self::icon($open ? 'k_icon_chevron-up' : 'k_icon_chevron-down', MEL_K_ICON_GROUP, $c2, 0, 0,
+            self::icon($open ? 'k_icon_chevron-up' : 'k_icon_chevron-down', MEL_K_ICON_GROUP, $c2,
                 array('tight' => true))), 's', $x,
             (int) round($y), 'group');
     }
@@ -349,14 +375,14 @@ class MelKitComp extends MelKitLayout
         $top = $y - intval(MEL_K_KEY_H / 2);
         if ($key === 'pp')
         {
-            $c = self::row(array(self::text('P+', MEL_K_PX_KEY, MEL_K_C_TEXT1),
+            $c = self::row_at(array(self::text('P+', MEL_K_PX_KEY, MEL_K_C_TEXT1),
                 self::text("P\xE2\x88\x92", MEL_K_PX_KEY, MEL_K_C_TEXT1)), MEL_K_KEY_GAP, $x + MEL_K_KEY_PAD, $y, 'key');
             $w = $c['x1'] - $c['x0'] + 2 * MEL_K_KEY_PAD;
         }
         elseif ($key === 'lr')
         {
-            $c = self::row(array(self::icon('k_icon_chevron-left', MEL_K_ICON_PANEL_CHEVRON, MEL_K_C_TEXT1, 0, 0,
-                array('tight' => true)), self::icon('k_icon_chevron-right', MEL_K_ICON_PANEL_CHEVRON, MEL_K_C_TEXT1, 0, 0,
+            $c = self::row_at(array(self::icon('k_icon_chevron-left', MEL_K_ICON_PANEL_CHEVRON, MEL_K_C_TEXT1,
+                array('tight' => true)), self::icon('k_icon_chevron-right', MEL_K_ICON_PANEL_CHEVRON, MEL_K_C_TEXT1,
                 array('tight' => true))), MEL_K_KEY_GAP,
                 $x + MEL_K_KEY_PAD, $y, 'key');
             $w = $c['x1'] - $c['x0'] + 2 * MEL_K_KEY_PAD;
@@ -364,10 +390,10 @@ class MelKitComp extends MelKitLayout
         else
         {
             $size = $key === 'k_key_info' ? MEL_K_ICON_INFO : MEL_K_ICON_MENU;
-            $c = self::icon($key, $size, MEL_K_C_TEXT1, $x + MEL_K_KEY_W / 2, $top + MEL_K_KEY_H / 2);
+            $c = self::icon_at($key, $size, MEL_K_C_TEXT1, $x + MEL_K_KEY_W / 2, $top + MEL_K_KEY_H / 2);
             $w = MEL_K_KEY_W;
         }
-        return self::on('key', self::plate('key', $x, $top, $w, MEL_K_KEY_H), $c);
+        return self::on('key', self::plate_at('key', $x, $top, $w, MEL_K_KEY_H), $c);
     }
 
     // The hint line: for each array(key, label) of $items the key (see key)
@@ -393,7 +419,7 @@ class MelKitComp extends MelKitLayout
             $gaps[] = MEL_K_KEY_LABEL;
             $gaps[] = MEL_K_HINT_GAP;
         }
-        return self::row($parts, $gaps, $x, $y, $name);
+        return self::row_at($parts, $gaps, $x, $y, $name);
     }
 
     // The sort tabs (the colour keys of the remote), MEL_K_TAB_GAP from plate
@@ -424,7 +450,7 @@ class MelKitComp extends MelKitLayout
         $items = array();
         foreach ($tabs as $t)
             $items[] = self::tab($t);
-        $out = $items ? self::row($items, MEL_K_TAB_GAP, $x, $y, $name)
+        $out = $items ? self::row_at($items, MEL_K_TAB_GAP, $x, $y, $name)
             : self::box(array(), $x !== null ? $x : 0, $y !== null ? $y : 0, 0, 0);
         $out['kind'] = 'tabs';
         return $out;
@@ -443,7 +469,7 @@ class MelKitComp extends MelKitLayout
         $gaps = array();
         if ($t['key'] !== '' && in_array($t['key'], array('red', 'green', 'yellow', 'blue'), true))
         {
-            $parts[] = self::plate("key_{$t['key']}", 0, -intval(MEL_K_KEY_DOT / 2), MEL_K_KEY_DOT, MEL_K_KEY_DOT);
+            $parts[] = self::plate_at("key_{$t['key']}", 0, -intval(MEL_K_KEY_DOT / 2), MEL_K_KEY_DOT, MEL_K_KEY_DOT);
             $gaps[] = MEL_K_KEY_DOT_GAP;
         }
         elseif ($t['key'] !== '')
@@ -456,12 +482,12 @@ class MelKitComp extends MelKitLayout
             $icon = (string) $t['icon'];
         if ($icon !== '')
             $parts[] = self::icon($icon, MEL_K_ICON_SORT, $fg);
-        $c = self::row($parts, $gaps, MEL_K_TAB_PAD, 0, 'tab');
+        $c = self::row_at($parts, $gaps, MEL_K_TAB_PAD, 0, 'tab');
         $top = -intval(MEL_K_TAB_H / 2);
         // No arrow: its room stays, the tabs do not move.
         $w = $c['x1'] + ($state !== '' || $own ? 0 : MEL_K_ICON_GAP_SORT + MEL_K_ICON_SORT) + MEL_K_TAB_PAD;
         $p = $state === '' ? self::box(array(), 0, $top, $w, MEL_K_TAB_H)
-            : self::plate($state === 'focus' ? 'tab_on' : 'sort', 0, $top, $w, MEL_K_TAB_H);
+            : self::plate_at($state === 'focus' ? 'tab_on' : 'sort', 0, $top, $w, MEL_K_TAB_H);
         return self::on('tab', $p, $c);
     }
 
@@ -490,7 +516,7 @@ class MelKitComp extends MelKitLayout
      * @param array<string, mixed> $o
      * @return MelKitItem
      */
-    public static function bar($role, $x, $y, $w, $h, $share = 0, $o = array())
+    public static function bar_at($role, $x, $y, $w, $h, $share = 0, $o = array())
     {
         $roles = array('progress' => MEL_K_C_BAR_DONE, 'info' => MEL_K_C_BAR_INFO, 'scroll' => '', 'ring' => '',
             'wait' => '');
@@ -500,7 +526,7 @@ class MelKitComp extends MelKitLayout
             return self::box(array(), $x, $y, 0, 0);
         if ($role === 'ring')
         {
-            $out = self::plate('ring', $x - MEL_K_RING_W, $y - MEL_K_RING_W, $w + 2 * MEL_K_RING_W, $h + 2 * MEL_K_RING_W);
+            $out = self::plate_at('ring', $x - MEL_K_RING_W, $y - MEL_K_RING_W, $w + 2 * MEL_K_RING_W, $h + 2 * MEL_K_RING_W);
             $out['kind'] = 'bar';
             return $out;
         }
@@ -508,9 +534,9 @@ class MelKitComp extends MelKitLayout
         $s = max(0, min(1, (float) $share));
         if ($role === 'wait')
         {
-            $parts = array(self::plate('bar_wait', $x, $y, $w, $h));
+            $parts = array(self::plate_at('bar_wait', $x, $y, $w, $h));
             if ($s > 0)
-                $parts[] = self::plate('bar_wait_on', $x, $y, (int) round($w * $s), $h);
+                $parts[] = self::plate_at('bar_wait_on', $x, $y, (int) round($w * $s), $h);
             $out = self::join('bar', $parts);
             $out['mid'] = $out['cy'] = $y + $h / 2;
             return $out;
@@ -540,6 +566,20 @@ class MelKitComp extends MelKitLayout
         $out = self::box($d, $x, $top, $w, $y + $h - $top);
         $out['kind'] = 'bar';
         return $out;
+    }
+
+    // The bar of bar_at() with its top left at (0, 0).
+    /**
+     * @param string $role
+     * @param int $w
+     * @param int $h
+     * @param int|float $share
+     * @param array<string, mixed> $o
+     * @return MelKitItem
+     */
+    public static function bar($role, $w, $h, $share = 0, $o = array())
+    {
+        return self::bar_at($role, 0, 0, $w, $h, $share, $o);
     }
 
     // --- Blocks of a screen: the data ready (the screen takes them from the tile, the card, the settings), the
@@ -588,7 +628,7 @@ class MelKitComp extends MelKitLayout
         $line = self::facts_line(self::strings($d, 'facts'), self::strings($d, 'genres'), self::strings($d, 'countries'),
             $w);
         if ($line !== '')
-            $blocks[] = self::text($line, $px, MEL_K_C_TEXT2, $x, 0, array('w' => $w));
+            $blocks[] = self::text_at($line, $px, MEL_K_C_TEXT2, $x, 0, array('w' => $w));
         $names = self::strings($d, 'people');
         if ($names)
         {
@@ -597,7 +637,7 @@ class MelKitComp extends MelKitLayout
             $label = isset($d['people_label']) ? mel_clean(self::utf8((string) $d['people_label'])) : '';
             if ($label !== '')
             {
-                $parts[] = self::text($label, $px, MEL_K_C_TEXT3, $x);
+                $parts[] = self::text_at($label, $px, MEL_K_C_TEXT3, $x);
                 $room -= $parts[0]['x1'] - $parts[0]['x0'] + MEL_K_CAST_GAP;
             }
             // The names that fit whole, one at least (the widths add up: no kerning).
@@ -611,9 +651,9 @@ class MelKitComp extends MelKitLayout
                     break;
                 $keep = $k + 1;
             }
-            $parts[] = self::text(implode(', ', array_slice($names, 0, $keep)), $px, MEL_K_C_TEXT2, 0, 0,
+            $parts[] = self::text(implode(', ', array_slice($names, 0, $keep)), $px, MEL_K_C_TEXT2,
                 array('w' => max(0, $room)));
-            $blocks[] = self::row($parts, MEL_K_CAST_GAP, $x, null, 'people');
+            $blocks[] = self::row_at($parts, MEL_K_CAST_GAP, $x, null, 'people');
         }
         foreach ($blocks as $i => $b)
         {
@@ -625,13 +665,13 @@ class MelKitComp extends MelKitLayout
         if ($desc !== '' && $n > 0)
         {
             $step = isset($o['desc_step']) ? (int) $o['desc_step'] : MEL_K_STEP_INFO_DESC;
-            $blocks[] = self::text($desc, MEL_K_PX_DESCRIPTION, MEL_K_C_TEXT1, $x, 0, array('lines' => $n,
+            $blocks[] = self::text_at($desc, MEL_K_PX_DESCRIPTION, MEL_K_C_TEXT1, $x, 0, array('lines' => $n,
                 'w' => isset($o['desc_w']) ? (int) $o['desc_w'] : $w, 'ls' => $step - MEL_K_PX_DESCRIPTION));
             if (count($blocks) > 1)
                 $gaps[] = count($blocks) === 2 && $plates !== null ? 'm' : 's';
         }
         $y = isset($o['y']) ? (int) $o['y'] : 0;
-        $out = $blocks ? self::stack($blocks, $gaps, $y, 'facts') : self::box(array(), $x, $y, 0, 0);
+        $out = $blocks ? self::stack_at($blocks, $gaps, $y, 'facts') : self::box(array(), $x, $y, 0, 0);
         $out['kind'] = 'facts';
         return $out;
     }
@@ -682,7 +722,7 @@ class MelKitComp extends MelKitLayout
         }
         if (!$items)
             return null;
-        return self::row($items, $gaps, $x, null, 'ratings');
+        return self::row_at($items, $gaps, $x, null, 'ratings');
     }
 
     // A plate of a rating MEL_K_RATING_H high (the ring rating), at x 0 centred at 0, at least $min wide: $name
@@ -714,7 +754,7 @@ class MelKitComp extends MelKitLayout
         $t = self::join('rating', $c);
         $t['mid'] = $n['mid'];
         $t['caps'] = true;
-        return self::on('rating', self::plate('rating', 0, -intval(MEL_K_RATING_H / 2), $w, MEL_K_RATING_H), $t);
+        return self::on('rating', self::plate_at('rating', 0, -intval(MEL_K_RATING_H / 2), $w, MEL_K_RATING_H), $t);
     }
 
     // The line of facts of facts: $parts, the genres and the countries, " · " between, fitted to $w by what goes
@@ -769,7 +809,7 @@ class MelKitComp extends MelKitLayout
         $ic = MEL_K_ICON_SETUP_SOURCE + MEL_K_ICON_GAP_SETUP_SOURCE;
         $blocks = array();
         if (isset($o['title']) && $o['title'] !== '')
-            $blocks[] = self::text((string) $o['title'], MEL_K_PX_CAPTION, MEL_K_C_TEXT3, $x);
+            $blocks[] = self::text_at((string) $o['title'], MEL_K_PX_CAPTION, MEL_K_C_TEXT3, $x);
         $lines = array();
         // The step goes by the place in the list, not by the key (holes after array_filter).
         foreach (array_values($items) as $i => $s)
@@ -784,7 +824,7 @@ class MelKitComp extends MelKitLayout
             }
             // The room of the name and the detail: the line but the icon and the chips.
             $room = $w - $ic - $cw;
-            $name = self::text($s['name'], $px, MEL_K_C_TEXT1, 0, 0, $w > 0 ? array('w' => max(0, $room)) : array());
+            $name = self::text($s['name'], $px, MEL_K_C_TEXT1, $w > 0 ? array('w' => max(0, $room)) : array());
             $parts = array(self::slot(self::icon($s['icon'], MEL_K_ICON_SETUP_SOURCE, MEL_K_C_TEXT2)), $name);
             $gaps = array(MEL_K_ICON_GAP_SETUP_SOURCE);
             // « · » before the detail: a space as the gap (a label loses its spaces at the ends, mel_clean).
@@ -803,15 +843,15 @@ class MelKitComp extends MelKitLayout
                 $parts[] = $c;
                 $gaps[] = $k ? MEL_K_CHIP_GAP : MEL_K_CHIP_BEFORE;
             }
-            $lines[] = self::row($parts, $gaps, $x, $i * MEL_K_STEP_SETUP, "source $i");
+            $lines[] = self::row_at($parts, $gaps, $x, $i * MEL_K_STEP_SETUP, "source $i");
         }
         if ($more !== '')
-            $lines[] = self::row(array(self::slot(self::icon('k_icon_ellipsis', MEL_K_ICON_SETUP_SOURCE, MEL_K_C_TEXT3)),
+            $lines[] = self::row_at(array(self::slot(self::icon('k_icon_ellipsis', MEL_K_ICON_SETUP_SOURCE, MEL_K_C_TEXT3)),
                 self::text($more, $px, MEL_K_C_TEXT2)), MEL_K_ICON_GAP_SETUP_SOURCE, $x,
                 count($lines) * MEL_K_STEP_SETUP, 'more');
         if ($lines)
             $blocks[] = self::join('lines', $lines);
-        $out = $blocks ? self::stack($blocks, 'xs', isset($o['y']) ? (int) $o['y'] : 0, 'sources')
+        $out = $blocks ? self::stack_at($blocks, 'xs', isset($o['y']) ? (int) $o['y'] : 0, 'sources')
             : self::box(array(), $x, isset($o['y']) ? (int) $o['y'] : 0, 0, 0);
         $out['kind'] = 'sources';
         return $out;

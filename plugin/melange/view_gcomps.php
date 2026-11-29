@@ -634,7 +634,7 @@ function mel_gc_head($st, $note)
     if ($ep !== '')
     {
         $ew = MelKit::w($ep, MEL_K_PX_STATUS_TITLE);
-        $e = MelKit::text($ep, MEL_K_PX_STATUS_TITLE, MEL_K_C_TEXT2, $right - $ew);
+        $e = MelKit::text_at($ep, MEL_K_PX_STATUS_TITLE, MEL_K_C_TEXT2, $right - $ew);
         $d[] = $e;
         $nr -= $ew + MEL_K_GAP_L;
     }
@@ -644,13 +644,13 @@ function mel_gc_head($st, $note)
         $room = max(300, $nr - MEL_GC_LX - MelKit::w($title, MEL_K_PX_PAGE_TITLE) - MEL_K_GAP_L);
         $nt = MelKit::cut($note, MEL_K_PX_SECONDARY, '', $room);
         $nw = MelKit::w($nt, MEL_K_PX_SECONDARY);
-        $n = MelKit::text($nt, MEL_K_PX_SECONDARY, MEL_K_C_WARN, $nr - $nw);
+        $n = MelKit::text_at($nt, MEL_K_PX_SECONDARY, MEL_K_C_WARN, $nr - $nw);
         array_unshift($d, $n);
     }
-    $t = MelKit::text($title, MEL_K_PX_PAGE_TITLE, MEL_K_C_TEXT1, MEL_GC_LX, 0,
+    $t = MelKit::text_at($title, MEL_K_PX_PAGE_TITLE, MEL_K_C_TEXT1, MEL_GC_LX, 0,
         array('w' => $nr - MEL_GC_LX - ($nw > 0 ? $nw + MEL_K_GAP_L : 0)));
     // One line: the smaller texts on the baseline of the title.
-    $row = MelKit::line(array_merge(array($t), $d), MEL_GC_TITLE_MID, 'title');
+    $row = MelKit::line_at(array_merge(array($t), $d), MEL_GC_TITLE_MID, 'title');
     return $row['defs'];
 }
 
@@ -983,7 +983,7 @@ function mel_gc_row_items($r, $tt, $c, $on, $share = 0)
     if (!is_null($n))
     {
         $s = mel_gc_seeds_str($n);
-        $it[] = MelKit::text($s, MEL_K_PX_SECONDARY, $on ? MEL_K_C_ON_ACCENT : mel_gc_seed_color($n, false),
+        $it[] = MelKit::text_at($s, MEL_K_PX_SECONDARY, $on ? MEL_K_C_ON_ACCENT : mel_gc_seed_color($n, false),
             $cx - intval(MelKit::w($s, MEL_K_PX_SECONDARY) / 2), $y);
     }
     elseif ($r['cached'] === true)
@@ -999,7 +999,7 @@ function mel_gc_row_items($r, $tt, $c, $on, $share = 0)
     else
     {
         list($icon) = mel_gc_status_icon($r);
-        $it[] = MelKit::icon($icon, MEL_K_ICON_LIST_DOWNLOAD, $fg3, $cx, $y);
+        $it[] = MelKit::icon_at($icon, MEL_K_ICON_LIST_DOWNLOAD, $fg3, $cx, $y);
     }
     $b = mel_gc_row_badges($r['badges']);
     foreach (array('res', 'src', 'vis', 'audio') as $k)
@@ -1010,7 +1010,7 @@ function mel_gc_row_items($r, $tt, $c, $on, $share = 0)
     if ($r['size'] > 0 && isset($c['size']))
     {
         $s = MelKit::cut(mel_size_str($r['size'], $tt['lang']), MEL_K_PX_ROW, '', $c['size'][1]);
-        $it[] = MelKit::text($s, MEL_K_PX_ROW, $fg, $c['size'][0] + $c['size'][1] - MelKit::w($s, MEL_K_PX_ROW), $y);
+        $it[] = MelKit::text_at($s, MEL_K_PX_ROW, $fg, $c['size'][0] + $c['size'][1] - MelKit::w($s, MEL_K_PX_ROW), $y);
     }
     if (isset($c['langs']))
     {
@@ -1036,7 +1036,7 @@ function mel_gc_row_items($r, $tt, $c, $on, $share = 0)
             elseif ($l[0] === 'subs')
                 $it[] = MelKit::badges(array($l[1]), $x, $y, 'badges subs');
             else
-                $it[] = MelKit::text($l[1], MEL_K_PX_CAPTION, $fg2, $x, $y);
+                $it[] = MelKit::text_at($l[1], MEL_K_PX_CAPTION, $fg2, $x, $y);
             $x += $l[2];
         }
     }
@@ -1053,14 +1053,14 @@ function mel_gc_row_items($r, $tt, $c, $on, $share = 0)
             $txt = mel_gc_tracker($r, $cw);
         else
             $txt = MelKit::cut(mel_clean($r['addon']), $px, '', $cw);
-        $it[] = MelKit::text($txt, $px, $r['expr'] !== '' || $r['trackers'] ? $fg2 : $fg3, $c['tracker'][0], $y);
+        $it[] = MelKit::text_at($txt, $px, $r['expr'] !== '' || $r['trackers'] ? $fg2 : $fg3, $c['tracker'][0], $y);
     }
     // One line and one baseline for every row, whatever its first text (the seeders, the size).
-    $line = MelKit::line($it, $y, 'row', MEL_K_PX_ROW);
+    $line = MelKit::line_at($it, $y, 'row', MEL_K_PX_ROW);
     $d = $line['defs'];
     if ($share > 0)
     {
-        $bar = MelKit::bar('progress', MEL_GC_PAD, MEL_GC_BAR_Y, MEL_GC_LW - 2 * MEL_GC_PAD, MEL_GC_BAR_H, $share);
+        $bar = MelKit::bar_at('progress', MEL_GC_PAD, MEL_GC_BAR_Y, MEL_GC_LW - 2 * MEL_GC_PAD, MEL_GC_BAR_H, $share);
         $d = array_merge($d, $bar['defs']);
     }
     return $d;
@@ -1172,7 +1172,7 @@ function mel_gc_share($prog, $r, $st)
  */
 function mel_gc_sel($sel)
 {
-    $p = MelKit::plate('row_on', 0, intval((MEL_GC_ROW_H - MEL_K_ROW_ON_H) / 2), MEL_GC_LW, MEL_K_ROW_ON_H);
+    $p = MelKit::plate_at('row_on', 0, intval((MEL_GC_ROW_H - MEL_K_ROW_ON_H) / 2), MEL_GC_LW, MEL_K_ROW_ON_H);
     return mel_gc_panel('sel', mel_gc_row_geom($sel), $p['defs']);
 }
 
@@ -1188,12 +1188,12 @@ function mel_gc_sel($sel)
 function mel_gc_field($label, $lines, $lh, $color = MEL_K_C_TEXT1)
 {
     $vw = MEL_GC_CW - MEL_GC_VX;
-    $l = MelKit::text($label, MEL_K_PX_CAPTION, MEL_K_C_TEXT3, 0, 0, array('w' => MEL_GC_VX - MEL_K_GAP_XS));
-    $v = MelKit::text($lines, MEL_K_PX_SECONDARY, $color, 0, 0,
+    $l = MelKit::text($label, MEL_K_PX_CAPTION, MEL_K_C_TEXT3, array('w' => MEL_GC_VX - MEL_K_GAP_XS));
+    $v = MelKit::text($lines, MEL_K_PX_SECONDARY, $color,
         array('w' => $vw, 'ls' => $lh - MEL_K_PX_SECONDARY));
     // The rhythm of the card by the text of the row: the top of the capitals of its first (the label), the bottom
     // of its last.
-    return MelKit::row(array($l, $v), MEL_GC_VX - $l['x1'], 0, null, 'field', true);
+    return MelKit::row_at(array($l, $v), MEL_GC_VX - $l['x1'], 0, null, 'field', true);
 }
 
 // The lines of field $k of the card with value $v, $n at most: video and audio by items of " · ", the voices by
@@ -1358,7 +1358,7 @@ function mel_gc_card($st, $sel)
     $side = array();
     $gaps = array();
     if ($r['size'] > 0)
-        $side[] = MelKit::text(mel_size_str($r['size'], $tt['lang']), MEL_K_PX_LIST_LEAD, MEL_K_C_TEXT1, $sx, 0,
+        $side[] = MelKit::text_at(mel_size_str($r['size'], $tt['lang']), MEL_K_PX_LIST_LEAD, MEL_K_C_TEXT1, $sx, 0,
             array('w' => $sw));
     foreach (array($r['rate'] > 0 ? mel_gc_rate($r['rate'], $r['rate_approx'], $tt['lang']) : '',
         $r['pack'] > 0 ? $tt['pack'] . ' ' . mel_size_str($r['pack'], $tt['lang']) : '') as $s)
@@ -1367,7 +1367,7 @@ function mel_gc_card($st, $sel)
             continue;
         if ($side)
             $gaps[] = 'xs';
-        $side[] = MelKit::text($s, MEL_K_PX_SECONDARY, MEL_K_C_TEXT2, $sx, 0, array('w' => $sw));
+        $side[] = MelKit::text_at($s, MEL_K_PX_SECONDARY, MEL_K_C_TEXT2, $sx, 0, array('w' => $sw));
     }
     // The status (and the release group) in 4 lines together, so that the worst case holds beside the poster: a
     // file cached on several takes up to 3 ("В кэше" / "Real-Debrid" / "и TorBox"), then the release 1; else 2 each.
@@ -1380,24 +1380,24 @@ function mel_gc_card($st, $sel)
     $sl = mel_gc_status_k($status, MEL_K_PX_ROW, $tw, 3);
     if ($side)
         $gaps[] = 's';
-    $t = MelKit::text($sl, MEL_K_PX_ROW, $color, $sx, 0, array('ls' => $vls));
+    $t = MelKit::text_at($sl, MEL_K_PX_ROW, $color, $sx, 0, array('ls' => $vls));
     // The rhythm by the text, the icon on its line.
-    $side[] = $i ? MelKit::row(array($i, $t), MEL_K_GAP_XS, $sx, null, 'status', true) : $t;
+    $side[] = $i ? MelKit::row_at(array($i, $t), MEL_K_GAP_XS, $sx, null, 'status', true) : $t;
     if ($r['group'] !== '')
     {
-        $side[] = MelKit::text($tt['group'], MEL_K_PX_CAPTION, MEL_K_C_TEXT3, $sx, 0);
-        $side[] = MelKit::text(mel_clean($r['group']), MEL_K_PX_ROW, MEL_K_C_TEXT2, $sx, 0,
+        $side[] = MelKit::text_at($tt['group'], MEL_K_PX_CAPTION, MEL_K_C_TEXT3, $sx, 0);
+        $side[] = MelKit::text_at(mel_clean($r['group']), MEL_K_PX_ROW, MEL_K_C_TEXT2, $sx, 0,
             array('w' => $sw, 'lines' => min(2, 4 - count($sl)), 'ls' => $vls));
         array_push($gaps, 's', 'xs');
     }
     // The platform of a WEB-DL: one line, so that it fits beside the poster in the worst case.
     if ($r['network'] !== '')
     {
-        $side[] = MelKit::text($tt['source'], MEL_K_PX_CAPTION, MEL_K_C_TEXT3, $sx, 0);
-        $side[] = MelKit::text(mel_clean($r['network']), MEL_K_PX_ROW, MEL_K_C_TEXT2, $sx, 0, array('w' => $sw));
+        $side[] = MelKit::text_at($tt['source'], MEL_K_PX_CAPTION, MEL_K_C_TEXT3, $sx, 0);
+        $side[] = MelKit::text_at(mel_clean($r['network']), MEL_K_PX_ROW, MEL_K_C_TEXT2, $sx, 0, array('w' => $sw));
         array_push($gaps, 's', 'xs');
     }
-    $side = MelKit::stack($side, $gaps, 0, 'side');
+    $side = MelKit::stack_at($side, $gaps, 0, 'side');
     $d = $side['defs'];
     // The add-on at the poster's bottom (its baseline on it), when it fits under the fields above; else under the
     // poster without trackers.
@@ -1405,8 +1405,8 @@ function mel_gc_card($st, $sel)
     $addon_side = false;
     if ($addon !== '')
     {
-        $a = MelKit::stack(array(MelKit::text($tt['addon'], MEL_K_PX_CAPTION, MEL_K_C_TEXT3, $sx, 0),
-            MelKit::text($addon, MEL_K_PX_ROW, MEL_K_C_TEXT2, $sx, 0, array('w' => $sw))), 'xs', 0, 'addon');
+        $a = MelKit::stack_at(array(MelKit::text_at($tt['addon'], MEL_K_PX_CAPTION, MEL_K_C_TEXT3, $sx, 0),
+            MelKit::text_at($addon, MEL_K_PX_ROW, MEL_K_C_TEXT2, $sx, 0, array('w' => $sw))), 'xs', 0, 'addon');
         $a = MelKit::move($a, 0, MEL_GC_PH - (isset($a['last']) ? $a['last'] : $a['bottom']));
         $addon_side = $side['bottom'] + MEL_K_GAP_S <= $a['top'];
         if ($addon_side)
@@ -1417,14 +1417,14 @@ function mel_gc_card($st, $sel)
     $name = mel_clean($r['label']);
     if (mb_strlen($name, 'UTF-8') > MEL_GC_NAME_MAX)
         $name = rtrim(mb_substr($name, 0, MEL_GC_NAME_MAX, 'UTF-8')) . "\xE2\x80\xA6";
-    $blocks = array(MelKit::text($name, MEL_K_PX_SECONDARY, MEL_K_C_TEXT1, 0, 0,
+    $blocks = array(MelKit::text($name, MEL_K_PX_SECONDARY, MEL_K_C_TEXT1,
         array('w' => $w, 'lines' => MEL_GC_NAME_LINES, 'ls' => MEL_GC_NAME_LH - MEL_K_PX_SECONDARY)));
     $top = MEL_GC_PH + MEL_K_GAP_M;
     $check = !empty($r['tier']) && is_array($r['tier_why']) ?
         mel_tier_text($r['tier_why'], (bool) $st['movie']['series'], $tt['lang']) : '';
     $blocks = array_merge($blocks, mel_gc_fields($r, $tt, $addon_side, $top + $blocks[0]['bottom'] - $blocks[0]['top'] +
         MEL_K_GAP_S, MEL_GC_CARD_BOTTOM - MEL_GC_CY - MEL_K_GAP_XS, $check));
-    $under = MelKit::stack($blocks, 's', $top, 'card');
+    $under = MelKit::stack_at($blocks, 's', $top, 'card');
     return array_merge($d, $under['defs']);
 }
 
@@ -1454,12 +1454,12 @@ function mel_gc_group_card($st, $lv)
     $tt = mel_gc_text(mel_gc_lang($st));
     $sx = mel_img($st['movie']['poster']) !== '' ? MEL_GC_PW + MEL_GC_SIDE_GAP : 0;
     $o = array('w' => MEL_GC_CW - $sx);
-    $b = array(MelKit::text(mel_gc_tier_count($tt, $lv['t']), MEL_K_PX_LIST_LEAD, MEL_K_C_TEXT1, $sx, 0, $o),
-        MelKit::text($tt['tier_card'], MEL_K_PX_ROW, MEL_K_C_TEXT2, $sx, 0, $o));
+    $b = array(MelKit::text_at(mel_gc_tier_count($tt, $lv['t']), MEL_K_PX_LIST_LEAD, MEL_K_C_TEXT1, $sx, 0, $o),
+        MelKit::text_at($tt['tier_card'], MEL_K_PX_ROW, MEL_K_C_TEXT2, $sx, 0, $o));
     if ($lv['t'] < $lv['n'])
-        $b[] = MelKit::text($lv['o'] ? $tt['tier_hide'] : $tt['tier_show'], MEL_K_PX_SECONDARY, MEL_K_C_TEXT2, $sx, 0,
+        $b[] = MelKit::text_at($lv['o'] ? $tt['tier_hide'] : $tt['tier_show'], MEL_K_PX_SECONDARY, MEL_K_C_TEXT2, $sx, 0,
             $o);
-    $s = MelKit::stack($b, 's', 0, 'side');
+    $s = MelKit::stack_at($b, 's', 0, 'side');
     return $s['defs'];
 }
 
@@ -1500,7 +1500,7 @@ function mel_gc_rate($bps, $approx, $lang)
 function mel_gc_count($sel, $n)
 {
     $s = min($sel + 1, $n) . " / $n";
-    $t = MelKit::text($s, MEL_K_PX_HINT, MEL_K_C_TEXT2, MEL_GC_COUNT_W - MelKit::w($s, MEL_K_PX_HINT),
+    $t = MelKit::text_at($s, MEL_K_PX_HINT, MEL_K_C_TEXT2, MEL_GC_COUNT_W - MelKit::w($s, MEL_K_PX_HINT),
         MEL_K_KEY_H / 2);
     return $t['defs'];
 }
@@ -1768,7 +1768,7 @@ function mel_gc_tabs_errors($st, $tt, $right)
         return array(array(), $right);
     $text = str_replace('{n}', strval(mel_errors_total($st['errors'])), $tt['errors']);
     $w = MelKit::w($text, MEL_K_PX_SECONDARY);
-    $e = MelKit::text($text, MEL_K_PX_SECONDARY, MEL_K_C_WARN, $right - $w, MEL_GC_TABS_MID);
+    $e = MelKit::text_at($text, MEL_K_PX_SECONDARY, MEL_K_C_WARN, $right - $w, MEL_GC_TABS_MID);
     return array($e['defs'], $right - $w - MEL_K_HINT_GAP);
 }
 
@@ -1788,9 +1788,9 @@ function mel_gc_tabs_from($st, $left, $right)
     if ($from === '' || $room < 80)
         return array();
     $i = MelKit::icon('k_icon_layers', MEL_K_ICON_SORT, MEL_K_C_TEXT3);
-    $t = MelKit::text($from, MEL_K_PX_ROW, MEL_K_C_TEXT2, 0, 0,
+    $t = MelKit::text($from, MEL_K_PX_ROW, MEL_K_C_TEXT2,
         array('w' => $room - ($i['x1'] - $i['x0']) - MEL_K_KEY_DOT_GAP));
-    $row = MelKit::row(array($i, $t), MEL_K_KEY_DOT_GAP, 0, MEL_GC_TABS_MID, 'from');
+    $row = MelKit::row_at(array($i, $t), MEL_K_KEY_DOT_GAP, 0, MEL_GC_TABS_MID, 'from');
     $row = MelKit::move($row, $right - $row['x1'], 0);
     return $row['defs'];
 }
@@ -1831,7 +1831,7 @@ function mel_gc_window($st, $sel, $top)
     // of the error in place of the rows.
     if ($n === 0)
     {
-        $e = MelKit::text(mel_tr($tt['lang'], 'err_no_streams'), MEL_K_PX_STATUS_TITLE, MEL_K_C_TEXT2,
+        $e = MelKit::text_at(mel_tr($tt['lang'], 'err_no_streams'), MEL_K_PX_STATUS_TITLE, MEL_K_C_TEXT2,
             MEL_GC_LX + MEL_GC_PAD, MEL_GC_LY + MEL_GC_ROW_H / 2, array('w' => MEL_GC_LW - 2 * MEL_GC_PAD));
         $d = array_merge($d, $e['defs']);
     }

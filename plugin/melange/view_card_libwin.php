@@ -323,12 +323,12 @@ function mel_lib_win_defs($lw, $foot, $lang)
     $rows = array();
     for ($i = 0; $i < $n; $i++)
         $rows[] = mel_lib_win_row($lw, $i, $paths, $lang);
-    $bg = MelKit::plate('dialog', 0, 0, $W, $h);
-    $line = MelKit::plate('dialog_line', 0, 0, $W, $h);
-    $title = MelKit::text(mel_tr($lang, 'lib_win_title'), MEL_K_PX_STATUS_TITLE, MEL_K_C_TEXT1, MEL_LIB_WIN_PAD,
+    $bg = MelKit::plate('dialog', $W, $h);
+    $line = MelKit::plate('dialog_line', $W, $h);
+    $title = MelKit::text_at(mel_tr($lang, 'lib_win_title'), MEL_K_PX_STATUS_TITLE, MEL_K_C_TEXT1, MEL_LIB_WIN_PAD,
         MEL_LIB_WIN_TITLE_BASE - MEL_K_LINE_MID * MEL_K_PX_STATUS_TITLE, array('w' => $W - 2 * MEL_LIB_WIN_PAD));
     $fy = MEL_LIB_WIN_HEAD + $vis * MEL_LIB_WIN_ROW + MEL_LIB_WIN_FOOT_BASE - MEL_K_LINE_MID * MEL_K_PX_CAPTION;
-    $hint = MelKit::text($foot, MEL_K_PX_CAPTION, MEL_K_C_TEXT3, MEL_LIB_WIN_PAD, $fy,
+    $hint = MelKit::text_at($foot, MEL_K_PX_CAPTION, MEL_K_C_TEXT3, MEL_LIB_WIN_PAD, $fy,
         array('w' => $W - 2 * MEL_LIB_WIN_PAD));
     // Options 0: the panel clips its children (the lines out of the window).
     $list = mel_gc_panel("{$p}_list", mel_gc_at($W, $vis * MEL_LIB_WIN_ROW, 0, MEL_LIB_WIN_HEAD), array(
@@ -369,13 +369,13 @@ function mel_lib_win_row($lw, $i, $paths, $lang)
     $d = array();
     if ($on)
     {
-        $pl = MelKit::plate('row_on', MEL_LIB_WIN_ON_X, 0, $W - 2 * MEL_LIB_WIN_ON_X, MEL_LIB_WIN_ROW - MEL_LIB_WIN_ON_GAP);
+        $pl = MelKit::plate_at('row_on', MEL_LIB_WIN_ON_X, 0, $W - 2 * MEL_LIB_WIN_ON_X, MEL_LIB_WIN_ROW - MEL_LIB_WIN_ON_GAP);
         $d = $pl['defs'];
     }
     $parts = mel_lib_copy_parts($cp, $lang);
     $x = MEL_LIB_WIN_PAD;
     $ids = mel_lib_plate_ids($parts);
-    $probe = MelKit::text('', MEL_K_PX_ROW, $fg2, 0, MEL_LIB_WIN_LINE_Y);
+    $probe = MelKit::text_at('', MEL_K_PX_ROW, $fg2, 0, MEL_LIB_WIN_LINE_Y);
     if ($ids)
     {
         // The plates at the pixel under the line of the texts (MelKit::text) of the line (as mel_oc_lib_parts).
@@ -386,22 +386,22 @@ function mel_lib_win_row($lw, $i, $paths, $lang)
     }
     if ($now)
     {
-        $t = MelKit::text(($ids ? "\xC2\xB7 " : '') . mel_tr($lang, 'lib_win_now'), MEL_K_PX_ROW, $fg2, $x,
+        $t = MelKit::text_at(($ids ? "\xC2\xB7 " : '') . mel_tr($lang, 'lib_win_now'), MEL_K_PX_ROW, $fg2, $x,
             MEL_LIB_WIN_LINE_Y);
         $d = array_merge($d, $t['defs']);
     }
     if ($parts['size'] !== '')
     {
-        $t = MelKit::text($parts['size'], MEL_K_PX_ROW, $fg2, 0, MEL_LIB_WIN_LINE_Y);
+        $t = MelKit::text_at($parts['size'], MEL_K_PX_ROW, $fg2, 0, MEL_LIB_WIN_LINE_Y);
         $t = MelKit::move($t, $W - MEL_LIB_WIN_PAD - $t['x1'], 0);
         $d = array_merge($d, $t['defs']);
     }
-    $t = MelKit::text(isset($paths[$cp['cid']]) ? $paths[$cp['cid']] : '', MEL_LIB_WIN_PATH_PX,
+    $t = MelKit::text_at(isset($paths[$cp['cid']]) ? $paths[$cp['cid']] : '', MEL_LIB_WIN_PATH_PX,
         $on ? MEL_K_C_ON_ACCENT : MEL_K_C_TEXT3, MEL_LIB_WIN_PAD, MEL_LIB_WIN_PATH_BASE - MEL_K_LINE_MID * MEL_LIB_WIN_PATH_PX);
     $d = array_merge($d, $t['defs']);
     if ($now && $lw['share'] > 0)
     {
-        $b = MelKit::bar('progress', MEL_LIB_WIN_BAR_X, MEL_LIB_WIN_BAR_Y, $W - 2 * MEL_LIB_WIN_BAR_X, MEL_LIB_WIN_BAR_H,
+        $b = MelKit::bar_at('progress', MEL_LIB_WIN_BAR_X, MEL_LIB_WIN_BAR_Y, $W - 2 * MEL_LIB_WIN_BAR_X, MEL_LIB_WIN_BAR_H,
             $lw['share']);
         $d = array_merge($d, $b['defs']);
     }
