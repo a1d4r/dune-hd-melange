@@ -65,6 +65,7 @@ function mel_cgi_aio_why($r, $host, $own = false)
         $why = "$host: " . mel_cgi_srv_net($e, 'AIOStreams');
         return array($why, '', $why, $e === 6 || $e === -1 ? '' : 'later');
     }
+    // A pair: the line of the page, then the reason of the window with its capital - change both.
     if ($code === 429)
         return array(sprintf(mel_cgi_l('лимит запросов сервера %s, повторите через минуту',
             'server %s request limit reached, try again in a minute'), $host), $ec,
@@ -74,8 +75,10 @@ function mel_cgi_aio_why($r, $host, $own = false)
     {
         $msg = mel_short_urls($msg);
         preg_match('/^.{0,300}/su', $msg, $m);
-        // A capital of ASCII alone (no mbstring on the page); a URL that starts the message stays.
-        $win = preg_match('~^[a-z](?![a-z0-9+.\-]*://)~', $msg) ? ucfirst($msg) : $msg;
+        // A capital of ASCII alone (no mbstring on the page); a URL or a host name that starts the message stays.
+        $win = preg_match('~^[a-z]~', $msg) &&
+            !preg_match('~^(?:[a-z0-9+.\-]*://|[a-z0-9\-]+(?:\.[a-z0-9\-]+)*\.[a-z]{2,}(?![a-z0-9\-]|\.[a-z0-9]))~i', $msg) ?
+            ucfirst($msg) : $msg;
         return array(sprintf(mel_cgi_l('%s ответил: %s', '%s answered: %s'), $host, $m[0]), $ec, $win, 'template');
     }
     $why = $code >= 200 && $code < 300 ? sprintf(mel_cgi_l('%s: неожиданный ответ сервера',
