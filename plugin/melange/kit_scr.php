@@ -1,6 +1,6 @@
 <?php
 // The screen of an error and the wait screen of our own (UI kit, stage 6b-2): a GComps folder of the whole screen,
-// MelKit::error_screen on the card background of the title or on that of Melange. Where an error has no screen of ours
+// mel_ks_screen on the card background of the title or on that of Melange. Where an error has no screen of ours
 // under it (over the rows of the catalog, after the player, «no releases» in place of an empty list) and where a wait
 // starts from the rows or the card of the Dune (owner 19.11; over a screen of ours: the window of kit_dlg.php).
 // Required by main.php after kit_dlg.php. PHP 5.3.6, firmware API only; types (MelKsLook, MelKsScreen):
@@ -8,7 +8,7 @@
 //
 // A screen is opened by plugin_open_folder of "kscr:<id>" (mel_ks_error, mel_ks_wait), its description kept by id in
 // MelKs::$scr (memory of php_server; the last MEL_KS_KEEP), so get_folder_view draws it again. The look of both
-// (MelKsLook): bg, nl, logo, sub as MelKit::error_screen takes them (mel_ks_look_of: of a tile of the catalog).
+// (MelKsLook): bg, nl, logo, sub as mel_ks_screen takes them (mel_ks_look_of: of a tile of the catalog).
 // - An error, mel_ks_error($d): its description, those of the own dialog (MelDlgDesc, kit_dlg.php: icon, tone, title,
 //   text, buttons 1 to 3 with act, focus, cancel: RETURN) and detail, the small line under the buttons. The keys are
 //   those of the dialog (mel_dlg_press): LEFT and RIGHT move the focus (no wrap); ENTER leaves the screen for the act
@@ -29,7 +29,7 @@
 // comes after (sent before) gets no reply, its get_folder_view is «outdated», the data of its wait is dropped (a run
 // of the search, stage 3). A key of an id not kept (a php_server restart): close_and_run, logged.
 
-// The prefix of the ids of the components (MelKit::error_screen) and of the media_url of a screen.
+// The prefix of the ids of the components (mel_ks_screen) and of the media_url of a screen.
 define('MEL_KS', 'ks');
 define('MEL_KS_URL', 'kscr:');
 // The ticks of a wait screen, ms: the first at once, the next as soon as the work of one is done (lead 19.11).
@@ -210,7 +210,116 @@ function mel_ks_line($parts)
     return implode(" \xC2\xB7 ", $out);
 }
 
-// The components of screen $s: MelKit::error_screen of its look and of its error or wait. A wait, from the fields of
+// --- The view of a screen: its builder, on the grid of a wide page (MelKit::page) and the builders of the kit with no
+// coordinate - the only numbers of a place here are columns of the grid and sizes of components.
+
+// A width of the column of a screen, px, of the grid of the wide page: col, the column itself - six columns (the
+// buttons and the detail start at its left); text, of the texts after the place of the icon (the title, the text, the
+// live line); bar, of the bar of a wait after that place - to the right of the fifth column.
+/**
+ * @param string $what
+ * @return int
+ */
+function mel_ks_w($what)
+{
+    list(, $w) = MelKit::span('wide', 1, $what === 'bar' ? 5 : 6);
+    return $what === 'col' ? $w : $w - MEL_K_ICON_PAGE - MEL_K_ICON_GAP_PAGE;
+}
+
+// The screen of an error, of «no releases» or of a wait (r6 E1-E3, N1-N3, W1; owner 19.11: the whole screen, a
+// column on the left as the settings and the card; on the grid: spec ui-kit-layout Р4), a wide page (MelKit::page) -
+// two panels, each of the whole screen:
+//   {id}_bg   the background (MelKit::page_bg): of a title (bg, its card/v1 with the logo baked in; nl while it loads
+//             and when it fails) under the mask k_mask_page; none (bg '') that of the screens with no title. With no
+//             logo (bg '' or logo false) the head of Melange with sub («Каталог», the name of the title; '' none);
+//   {id}_col  the column, the columns 1-6 from the line content down (under the logo of card/v1 and under the head
+//             of Melange alike):
+//             the place of the icon {id}_icon (MEL_K_ICON_PAGE; its strokes from the left of the column; no icon:
+//             empty) -MEL_K_ICON_GAP_PAGE- the texts, a stack on the line of the text (the rhythm goes by it, the
+//             icon on the line of the title):
+//               the title {id}_head (MEL_K_PX_PAGE_TITLE, text 1, one line cut with «…» at its width);
+//               -xs- the text {id}_text (MEL_K_PX_DESCRIPTION, text 2, 3 lines a step MEL_K_STEP_DIALOG_TEXT);
+//               -s- the bar {id}_bar (bar wait MEL_K_DIALOG_BAR_H high, mel_ks_w bar wide, done share of it);
+//               -s- the live line {id}_live (MEL_K_PX_SECONDARY, text 3: «прошло 25 с»);
+//             -m- the buttons {id}_b0, {id}_b1, … (button, MEL_K_DIALOG_BTN_GAP apart, from the left of the column)
+//             -l- the detail {id}_detail (MEL_K_PX_CAPTION, text 3, from the left of the column: «Код ошибки
+//             плеера: 99»). The gaps as named are those of a full column: under a text a gap is a step less than
+//             under the bar or the buttons (the live line under a text -xs-, the buttons under the bar -l-, the detail
+//             under a text -m-). A block '' or none (share null) is not there.
+// $v: id (default MEL_KS); bg, nl (null none), logo (bool), sub; icon (k_icon_*, '' none), tone (as dialog: '' text 2,
+// warn, err, ok); title, text, live, share, detail; buttons (as dialog, 3 at most). Every block is a group of its id
+// as wide as its column (the texts cut within it, a button from its left), so its geometry is of no text, focus or
+// tick: a key or a tick changes a block by its children (mel_dlg_diff of {id}_col); the place of the icon alone goes
+// by the strokes of its icon.
+/**
+ * @param array<string, mixed> $v
+ * @return MelKitItem
+ */
+function mel_ks_screen($v)
+{
+    $p = isset($v['id']) ? (string) $v['id'] : MEL_KS;
+    $str = array();
+    foreach (array('bg', 'sub', 'icon', 'tone', 'title', 'text', 'live', 'detail') as $k)
+        $str[$k] = isset($v[$k]) ? (string) $v[$k] : '';
+    $tw = mel_ks_w('text');
+    $texts = array(MelKit::group("{$p}_head", MelKit::text($str['title'], MEL_K_PX_PAGE_TITLE, MEL_K_C_TEXT1,
+        array('w' => $tw))));
+    $tg = array();
+    // The last block ends with a text: the gap under it a step less (its bottom has the descenders).
+    $txt = true;
+    if ($str['text'] !== '')
+    {
+        $texts[] = MelKit::group("{$p}_text", MelKit::text($str['text'], MEL_K_PX_DESCRIPTION, MEL_K_C_TEXT2,
+            array('w' => $tw, 'lines' => 3, 'ls' => MEL_K_STEP_DIALOG_TEXT - MEL_K_PX_DESCRIPTION)));
+        $tg[] = 'xs';
+    }
+    if (isset($v['share']))
+    {
+        $texts[] = MelKit::group("{$p}_bar", MelKit::bar('wait', mel_ks_w('bar'), MEL_K_DIALOG_BAR_H,
+            (float) $v['share']));
+        $tg[] = 's';
+        $txt = false;
+    }
+    if ($str['live'] !== '')
+    {
+        $texts[] = MelKit::group("{$p}_live", MelKit::text($str['live'], MEL_K_PX_SECONDARY, MEL_K_C_TEXT3,
+            array('w' => $tw)));
+        $tg[] = $txt ? 'xs' : 's';
+        $txt = true;
+    }
+    // The texts start on one line whatever the icon (and with none): after its place, not after its strokes.
+    $icon = $str['icon'] !== '' ? MelKit::slot(MelKit::icon($str['icon'], MEL_K_ICON_PAGE,
+        MelKit::tone_color('page tone', $str['tone']))) : MelKit::blank(MEL_K_ICON_PAGE);
+    // The row goes by its texts: its line is that of the title, its top and bottom those of the stack.
+    $col = array(MelKit::row(array(MelKit::group("{$p}_icon", $icon),
+        MelKit::stack($texts, $tg, 'ks texts', array('align' => 'fill', 'w' => $tw))), MEL_K_ICON_GAP_PAGE, 'ks head',
+        true));
+    $cg = array();
+    $bs = isset($v['buttons']) && is_array($v['buttons']) ? array_values($v['buttons']) : array();
+    if (count($bs) > 3)
+        MelKit::once('page buttons', 'kit: error screen: ' . count($bs) . ' buttons, the first 3');
+    $items = array();
+    foreach (array_slice($bs, 0, 3) as $i => $b)
+        $items[] = MelKit::group("{$p}_b$i", MelKit::button((string) $b['label'], isset($b['icon']) ? (string) $b['icon']
+            : '', isset($b['state']) ? (string) $b['state'] : ''));
+    if ($items)
+    {
+        $col[] = MelKit::row($items, MEL_K_DIALOG_BTN_GAP, 'ks buttons');
+        $cg[] = $txt ? 'm' : 'l';
+        $txt = false;
+    }
+    if ($str['detail'] !== '')
+    {
+        $col[] = MelKit::group("{$p}_detail", MelKit::text($str['detail'], MEL_K_PX_CAPTION, MEL_K_C_TEXT3,
+            array('w' => mel_ks_w('col'))));
+        $cg[] = $txt ? 'm' : 'l';
+    }
+    return MelKit::page('wide', $p, MelKit::page_bg($str['bg'], isset($v['nl']) && is_string($v['nl']) ? $v['nl'] : null,
+        $str['bg'] !== '' && !empty($v['logo']), $str['sub']), array(
+        array('id' => 'col', 'cols' => array(1, 6), 'line' => 'content', 'blocks' => $col, 'gap' => $cg)));
+}
+
+// The components of screen $s: mel_ks_screen of its look and of its error or wait. A wait, from the fields of
 // the wait window (MelWait): its text the stage and the count (past the late time the text of late), its live line the
 // time and the two facts of the foot; the bar when share is not null; the facts of the title are not shown (the look
 // of the screen names it).
@@ -234,7 +343,7 @@ function mel_ks_defs($s)
         $v = $e === null ? array() : array('icon' => $e['icon'], 'tone' => $e['tone'], 'title' => $e['title'],
             'text' => $e['text'], 'detail' => $s['detail'], 'buttons' => mel_dlg_btn_views($e));
     }
-    $k = MelKit::error_screen(array_merge($s['look'], $v, array('id' => MEL_KS)));
+    $k = mel_ks_screen(array_merge($s['look'], $v, array('id' => MEL_KS)));
     return $k['defs'];
 }
 

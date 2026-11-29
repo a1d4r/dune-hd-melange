@@ -1,6 +1,7 @@
 <?php
-// The UI kit, the class its callers name (MelKit::): the builders of whole screens and overlays - the side panel, the
-// own dialog and the wait window, the screen of an error or a wait, the settings screen - over the components
+// The UI kit, the class its callers name (MelKit::): the builders of overlays and the root of a page - the side panel,
+// the own dialog and the wait window, the page on its grid and its background (the screens on it build themselves:
+// mel_ks_screen of kit_scr.php, mel_setup_screen of view_setup.php) - over the components
 // (kit_comp.php, MelKitComp) and the layout core (kit_layout.php, MelKitLayout: the item and its edges, text, icon,
 // box, row, stack) it inherits: MelKit <- MelKitComp <- MelKitLayout, one static state, that of the core. The core
 // calls no component and no builder, a component no builder.
@@ -487,118 +488,6 @@ class MelKit extends MelKitComp
         return self::framed($f, $blocks, $gaps, $foot ? 'm' : 'l');
     }
 
-    // --- The screen of an error or a wait of the whole screen (stage 6b-2): the builder. Its folder, keys and ticks:
-    // kit_scr.php. Coordinates of the screen.
-
-    // The screen of an error, of «no releases» or of a wait (r6 E1-E3, N1-N3, W1; owner 19.11: the whole screen, a
-    // column on the left as the settings and the card), two components:
-    //   {id}_bg   the background: of a title (bg, its card/v1 with the logo baked in; nl while it loads and when it
-    //             fails) under the mask k_mask_page; none (bg '') the background of the screens with no
-    //             title (page_back). With no logo (bg '' or logo false) the head of Melange (page_bg): its logo
-    //             MEL_K_PAGE_LOGO (the icon of the plugin) by what is painted of it from the left margin of the wide
-    //             page, its top l under the line top, -m- the block of «Melange» (MEL_K_PX_PAGE_TITLE, text 1) -xs-
-    //             sub (MEL_K_PX_CAPTION, text 3: «Каталог», the name of the title; '' none) on the centre of that
-    //             drawing;
-    //   {id}_col  the column, from the top down by stack: the bottom of the logo of card/v1 (MEL_K_PAGE_LOGO_BOTTOM) -l-
-    //             (no logo: from MEL_K_PAGE_TOP) the head {id}_head, the icon (MEL_K_ICON_PAGE, in a column that
-    //             wide, its strokes from
-    //             MEL_K_PAGE_X -MEL_K_ICON_GAP_PAGE- the title, on its line; the rhythm goes by the
-    //             title) and the title (MEL_K_PX_PAGE_TITLE, text 1, one line cut with «…» at MEL_K_PAGE_TEXT_W) -xs- the
-    //             text {id}_text (MEL_K_PX_DESCRIPTION, text 2, 3 lines a step MEL_K_STEP_DIALOG_TEXT) -s- the bar
-    //             {id}_bar (bar wait MEL_K_DIALOG_BAR_H high, MEL_K_PAGE_BAR_W wide, done share of it) -s- the live
-    //             line {id}_live (MEL_K_PX_SECONDARY, text 3: «прошло 25 с») -m- the buttons {id}_b0, {id}_b1, …
-    //             (button, MEL_K_DIALOG_BTN_GAP apart, from MEL_K_PAGE_X) -l- the detail {id}_detail
-    //             (MEL_K_PX_CAPTION, text 3, from MEL_K_PAGE_X: «Код ошибки плеера: 99»). The gaps as named are
-    //             those of a full column: under a text a gap is a step less than under the bar or the buttons (the
-    //             live line under a text -xs-, the buttons under the bar -l-, the detail under a text -m-). The text,
-    //             the bar and the live line start where the title does; a block '' or none (share null) is not there.
-    // $v: id (default err); bg, nl (null none), logo (bool), sub; icon (k_icon_*, '' none), tone (as dialog: '' text 2,
-    // warn, err, ok); title, text, live, share, detail; buttons (as dialog, 3 at most). Every block of the column is a group of
-    // its id, the head, the text and the live line as wide as the column: a key or a tick changes a block by its
-    // children (mel_dlg_diff of the two components). Edges: the screen.
-    /**
-     * @param array<string, mixed> $v
-     * @return MelKitItem
-     */
-    public static function error_screen($v)
-    {
-        $p = isset($v['id']) ? (string) $v['id'] : 'err';
-        $bg = isset($v['bg']) ? (string) $v['bg'] : '';
-        $logo = $bg !== '' && !empty($v['logo']);
-        $x = MEL_K_PAGE_X;
-        $icon = isset($v['icon']) ? (string) $v['icon'] : '';
-        // The texts start on one line whatever the icon (and with none): after its column, not after its strokes.
-        $ic = $icon !== '' ? self::slot(self::icon($icon, MEL_K_ICON_PAGE, self::tone_color('page tone',
-            isset($v['tone']) ? (string) $v['tone'] : ''))) : null;
-        $tx = $x + MEL_K_ICON_PAGE + MEL_K_ICON_GAP_PAGE;
-        $x1 = $tx + MEL_K_PAGE_TEXT_W;
-        $back = self::page_bg($bg, isset($v['nl']) && is_string($v['nl']) ? $v['nl'] : null, $logo,
-            isset($v['sub']) ? (string) $v['sub'] : '');
-        $blocks = array();
-        $gaps = array();
-        if ($logo)
-        {
-            // The logo is of the picture: only its bottom, for the rhythm.
-            $blocks[] = self::box(array(), $x, MEL_K_PAGE_LOGO_BOTTOM, 0, 0);
-            $gaps[] = 'l';
-        }
-        $t = self::text_at(isset($v['title']) ? (string) $v['title'] : '', MEL_K_PX_PAGE_TITLE, MEL_K_C_TEXT1, $tx, 0,
-            array('w' => MEL_K_PAGE_TEXT_W));
-        // The row sets the title where it is (the first text), the icon on its line; the rhythm goes by the title.
-        $head = $ic !== null ? self::row_at(array($ic, $t), MEL_K_ICON_GAP_PAGE, $x, null, 'page head', true) : $t;
-        $blocks[] = self::wide("{$p}_head", $head, $x, $x1);
-        // The last block ends with a text: the gap under it a step less (its bottom has the descenders).
-        $txt = true;
-        $text = isset($v['text']) ? (string) $v['text'] : '';
-        if ($text !== '')
-        {
-            $blocks[] = self::wide("{$p}_text", self::text_at($text, MEL_K_PX_DESCRIPTION, MEL_K_C_TEXT2, $tx, 0,
-                array('w' => MEL_K_PAGE_TEXT_W, 'lines' => 3, 'ls' => MEL_K_STEP_DIALOG_TEXT - MEL_K_PX_DESCRIPTION)),
-                $tx, $x1);
-            $gaps[] = 'xs';
-        }
-        if (isset($v['share']))
-        {
-            $blocks[] = self::group("{$p}_bar", self::bar_at('wait', $tx, 0, MEL_K_PAGE_BAR_W, MEL_K_DIALOG_BAR_H,
-                (float) $v['share']));
-            $gaps[] = 's';
-            $txt = false;
-        }
-        $live = isset($v['live']) ? (string) $v['live'] : '';
-        if ($live !== '')
-        {
-            $blocks[] = self::wide("{$p}_live", self::text_at($live, MEL_K_PX_SECONDARY, MEL_K_C_TEXT3, $tx, 0,
-                array('w' => MEL_K_PAGE_TEXT_W)), $tx, $x1);
-            $gaps[] = $txt ? 'xs' : 's';
-            $txt = true;
-        }
-        $bs = isset($v['buttons']) && is_array($v['buttons']) ? $v['buttons'] : array();
-        if (count($bs) > 3)
-            self::once('page buttons', 'kit: error screen: ' . count($bs) . ' buttons, the first 3');
-        $items = array();
-        foreach (array_slice($bs, 0, 3) as $i => $b)
-            $items[] = self::group("{$p}_b$i", self::button((string) $b['label'], isset($b['icon']) ? (string) $b['icon']
-                : '', isset($b['state']) ? (string) $b['state'] : ''));
-        if ($items)
-        {
-            $blocks[] = self::row_at($items, MEL_K_DIALOG_BTN_GAP, $x, null, 'page buttons');
-            $gaps[] = $txt ? 'm' : 'l';
-            $txt = false;
-        }
-        $detail = isset($v['detail']) ? (string) $v['detail'] : '';
-        if ($detail !== '')
-        {
-            $blocks[] = self::group("{$p}_detail", self::text_at($detail, MEL_K_PX_CAPTION, MEL_K_C_TEXT3, $x, 0,
-                array('w' => $x1 - $x)));
-            $gaps[] = $txt ? 'm' : 'l';
-        }
-        $body = self::stack_at($blocks, $gaps, $logo ? MEL_K_PAGE_LOGO_BOTTOM : MEL_K_PAGE_TOP, 'page');
-        $out = self::box(array(mel_gc_panel("{$p}_bg", mel_gc_at(1920, 1080, 0, 0), $back),
-            mel_gc_panel("{$p}_col", mel_gc_at(1920, 1080, 0, 0), $body['defs'])), 0, 0, 1920, 1080);
-        $out['kind'] = 'error_screen';
-        return $out;
-    }
-
     // --- The root of a page: the grid (grid, span, grid_line of kit_layout.php) to the coordinates of the screen.
 
     // A page of $kind (one word: wide or dense, see grid) - blocks in the places of its grid, the only builder that
@@ -739,10 +628,11 @@ class MelKit extends MelKitComp
         return $d;
     }
 
-    // The components of the background of a page - of error_screen (see there) and of the settings screen
-    // (mel_setup_screen, view_setup.php), the $back of page(): of a title $bg ($nl while it loads and when it fails)
-    // under the mask, with $logo baked into it or the head of Melange with $sub; none ($bg '') the picture $pic
-    // (page_back) and the head. The head is of the page, not a place of the screen: a screen gives its $sub alone.
+    // The components of the background of a page - of the screen of an error or a wait (mel_ks_screen, kit_scr.php)
+    // and of the settings screen (mel_setup_screen, view_setup.php), the $back of page(): of a title $bg, its card/v1
+    // ($nl while it loads and when it fails) under the mask k_mask_page, with $logo baked into it (its bottom l above
+    // the line content) or the head of Melange with $sub; none ($bg '') the picture $pic (page_back) and the head.
+    // The head is of the page, not a place of the screen: a screen gives its $sub alone.
     /**
      * @param string $bg
      * @param string|null $nl
@@ -761,8 +651,9 @@ class MelKit extends MelKitComp
             $img[GComponentDef::specific_def][GCompImageDef::load_failed_url] = $nl;
             $m = self::pic('k_mask_page');
             $d = array($img);
-            if ($m['url'] !== '')
-                $d[] = mel_gc_image(mel_gc_at($m['w'], $m['h'], MEL_K_PAGE_MASK_X, MEL_K_PAGE_MASK_Y), $m['url']);
+            // The mask is the box of a picture of the whole screen: where it stands is of its row of the table.
+            if ($m['url'] !== '' && isset($m['at']))
+                $d[] = mel_gc_image(mel_gc_at($m['w'], $m['h'], $m['at'][0], $m['at'][1]), $m['url']);
         }
         else
             $d = self::page_back($pic);

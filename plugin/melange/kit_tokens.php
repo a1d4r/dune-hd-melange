@@ -164,15 +164,8 @@ define('MEL_K_GRID_COL', 120);
 define('MEL_K_GRID_GUTTER_WIDE', 20);
 define('MEL_K_GRID_GUTTER_DENSE', 30);
 
-// The screen of an error or a wait of the whole screen (MelKit::error_screen).
-define('MEL_K_PAGE_X', 130);
-define('MEL_K_PAGE_TEXT_W', 760);
-define('MEL_K_PAGE_LOGO_BOTTOM', 256);
-define('MEL_K_PAGE_TOP', 336);
+// The head of a page (MelKit::page_bg).
 define('MEL_K_PAGE_LOGO', 96);
-define('MEL_K_PAGE_BAR_W', 600);
-define('MEL_K_PAGE_MASK_X', 600);
-define('MEL_K_PAGE_MASK_Y', 200);
 
 // The settings screen on the TV (mel_setup_screen, view_setup.php).
 define('MEL_K_SETUP_QR', 441);
@@ -250,8 +243,8 @@ function mel_k_cap()
 /**
  * The pictures of the kit by name: url, w and h of the picture; mid, the centre of the
  * strokes of an icon (x, y in px of the picture), and ink, their box (x0, y0, x1, y1, x1 and y1 past it);
- * null for the rest.
- * @return array<string, array{url: string, w: int, h: int, mid: array{float, float}|null, ink: array{int, int, int, int}|null}>
+ * null for the rest; at, only of the box of a picture of the whole screen (a mask): its top left there.
+ * @return array<string, array{url: string, w: int, h: int, mid: array{float, float}|null, ink: array{int, int, int, int}|null, at?: array{int, int}}>
  */
 function mel_k_pic()
 {
@@ -478,7 +471,7 @@ function mel_k_pic()
         'k_lang_dub' => array('url' => 'plugin_file://img/k_lang_dub.c60b1d43.png', 'w' => 56, 'h' => 36, 'mid' => null, 'ink' => null),
         'k_lang_orig' => array('url' => 'plugin_file://img/k_lang_orig.21a500cb.png', 'w' => 63, 'h' => 36, 'mid' => null, 'ink' => null),
         'k_key_info' => array('url' => 'plugin_file://img/k_key_info.4abf6008.png', 'w' => 96, 'h' => 96, 'mid' => array(48.0, 48.0), 'ink' => array(43, 16, 53, 80)),
-        'k_mask_page' => array('url' => 'plugin_file://img/k_mask_page.bc9369ac.png', 'w' => 900, 'h' => 880, 'mid' => null, 'ink' => null),
+        'k_mask_page' => array('url' => 'plugin_file://img/k_mask_page.bc9369ac.png', 'w' => 900, 'h' => 880, 'mid' => null, 'ink' => null, 'at' => array(600, 200)),
         'k_page_bg' => array('url' => 'plugin_file://img/k_page_bg.b36956f6.jpg', 'w' => 1920, 'h' => 1080, 'mid' => null, 'ink' => null),
         'k_logo' => array('url' => 'plugin_file://icons/logo.png', 'w' => 200, 'h' => 200, 'mid' => array(100.0, 100.0), 'ink' => array(10, 10, 190, 190))
     );

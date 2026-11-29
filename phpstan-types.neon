@@ -395,7 +395,7 @@ parameters:
         MelWait: 'array{icon: string, tone: string, title: string, facts: string, stage: string, count: string, share: float|null, foot: bool, foot_l: string, foot_r: string, foot_tone: string, elapsed: string, buttons: list<MelDlgButton>, cur: int, cancel: MelAction|null, tick: string, data: mixed, t0: int, sec: int, ms: int, late: array<string, mixed>|null, late_at: int, late_text: string|null}'
         # What a wait closed by a button left to its screen (mel_wt_done): the id of the button, the data of the wait.
         MelWaitDone: 'array{id: string, data: mixed}'
-        # The look of an error or a wait screen (kit_scr.php, MelKit::error_screen): the card background of the title or ''
+        # The look of an error or a wait screen (kit_scr.php, mel_ks_screen): the card background of the title or ''
         # (that of Melange), the one while it loads, the logo baked into it, the line under «Melange» of the head.
         MelKsLook: 'array{bg: string, nl: string|null, logo: bool, sub: string}'
         # An error or a wait screen kept (MelKs::$scr): its look, the detail line of an error, the error (as the own dialog)

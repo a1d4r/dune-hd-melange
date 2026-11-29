@@ -109,7 +109,7 @@ class MelKitLayout
     // empty picture 0 x 0.
     /**
      * @param string $name
-     * @return array{url: string, w: int, h: int, mid: array{float, float}|null, ink: array{int, int, int, int}|null}
+     * @return array{url: string, w: int, h: int, mid: array{float, float}|null, ink: array{int, int, int, int}|null, at?: array{int, int}}
      */
     public static function pic($name)
     {

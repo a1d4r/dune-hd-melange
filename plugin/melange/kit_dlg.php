@@ -218,7 +218,7 @@ function mel_wait_defs($s)
     return $k['defs'];
 }
 
-// The changes from the window $win (the id of a panel: of dialog / wait_box, the column of error_screen) of components
+// The changes from the window $win (the id of a panel: of dialog / wait_box, the column of mel_ks_screen) of components
 // $was to that of $now, only of what differs: a group of the window (a block, a button) by its children and, when it
 // moved, its geometry; the window whole (its geometry and children) when its geometry or the list of its components
 // changed (a line more, a button more), or a component of it with no id (its plates). No window in $now: none.
