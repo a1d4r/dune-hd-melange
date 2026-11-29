@@ -29,7 +29,7 @@ On the Dune:
 | "The Melange server does not answer: check the Dune's internet" | check the internet and try again |
 | "The Melange server is busy: try again in a minute" | try again in a minute |
 | "The Melange server did not create the config" | try again in a minute; if that fails, set up from a phone ([Settings page on a phone](phone-page.en.md)) |
-| The "The server did not create the config" window after you save from a phone | the reason is in the window. Try again later; if the window has the server's reply, you can choose another template on the settings page |
+| The "The server did not create the config" window after you save from a phone | the reason is in the window, and under it there can be advice: to try again later or to choose another template on the settings page. If there is no advice, the reason tells you what to do: with a request limit, for example, try again in a minute |
 | "The config was created but not saved on the Dune", "The Melange settings file cannot be read: set up from a phone" | set up from a phone; if it happens again, send the [log](#log) |
 | "TorrServer does not answer. The catalog and search work; to watch, install and start the TorrServe app on the Dune" | Melange is set up, but torrents will not play until TorrServe is running ([Torrents and TorrServer](torrserver.en.md)) |
 | "TorrServe Silo is not supported: install TorrServe MatriX" | Melange is set up, but torrents will not play with TorrServe Silo: install TorrServe MatriX ([Quick start](start.en.md#manually)) |
