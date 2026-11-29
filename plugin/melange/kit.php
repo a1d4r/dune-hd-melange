@@ -424,9 +424,8 @@ class MelKit extends MelKitComp
         $text = isset($v['text']) ? (string) $v['text'] : '';
         if ($text !== '')
         {
-            $blocks[] = self::wide("{$f['p']}_text", self::text_at($text, MEL_K_PX_DESCRIPTION, MEL_K_C_TEXT2, $f['tx'], 0,
-                array('w' => $f['tw'], 'lines' => 3, 'ls' => MEL_K_STEP_DIALOG_TEXT - MEL_K_PX_DESCRIPTION)), $f['tx'],
-                $f['W'] - MEL_K_DIALOG_PAD);
+            $blocks[] = self::group("{$f['p']}_text", self::text($text, MEL_K_PX_DESCRIPTION, MEL_K_C_TEXT2,
+                array('w' => $f['tw'], 'lines' => 3, 'ls' => MEL_K_STEP_DIALOG_TEXT - MEL_K_PX_DESCRIPTION)));
             $gaps[] = 's';
         }
         return self::framed($f, $blocks, $gaps, 'm');
@@ -459,22 +458,20 @@ class MelKit extends MelKitComp
     {
         $f = self::frame($v, 1, isset($v['time']) ? (string) $v['time'] : '');
         $p = $f['p'];
-        $x0 = $f['tx'];
-        $x1 = $f['W'] - MEL_K_DIALOG_PAD;
         $blocks = array();
         $gaps = array();
         $facts = isset($v['facts']) ? (string) $v['facts'] : '';
         if ($facts !== '')
         {
-            $blocks[] = self::wide("{$p}_facts", self::text_at($facts, MEL_K_PX_SECONDARY, MEL_K_C_TEXT3, $x0, 0,
-                array('w' => $f['tw'])), $x0, $x1);
+            $blocks[] = self::group("{$p}_facts", self::text($facts, MEL_K_PX_SECONDARY, MEL_K_C_TEXT3,
+                array('w' => $f['tw'])));
             $gaps[] = 's';
         }
-        $blocks[] = self::wide("{$p}_stage", self::ends(isset($v['stage']) ? (string) $v['stage'] : '',
+        $blocks[] = self::group("{$p}_stage", self::ends(isset($v['stage']) ? (string) $v['stage'] : '',
             isset($v['count']) ? (string) $v['count'] : '', MEL_K_PX_DESCRIPTION, MEL_K_C_TEXT2, MEL_K_C_TEXT2,
-            $f['tw'], 'wait stage'), $x0, $x1);
+            $f['tw'], 'wait stage'));
         $gaps[] = $facts !== '' ? 'm' : 's';
-        $blocks[] = self::group("{$p}_bar", self::bar_at('wait', $x0, 0, $f['tw'], MEL_K_DIALOG_BAR_H,
+        $blocks[] = self::group("{$p}_bar", self::bar('wait', $f['tw'], MEL_K_DIALOG_BAR_H,
             isset($v['share']) ? (float) $v['share'] : 0));
         $gaps[] = 'xs';
         $fl = isset($v['foot_l']) ? (string) $v['foot_l'] : '';
@@ -482,9 +479,9 @@ class MelKit extends MelKitComp
         $foot = isset($v['foot']) ? (bool) $v['foot'] : $fl !== '' || $fr !== '';
         if ($foot)
         {
-            $blocks[] = self::wide("{$p}_foot", self::ends($fl, $fr, MEL_K_PX_SECONDARY, self::tone_color(
+            $blocks[] = self::group("{$p}_foot", self::ends($fl, $fr, MEL_K_PX_SECONDARY, self::tone_color(
                 'wait foot tone', isset($v['foot_tone']) ? (string) $v['foot_tone'] : '', MEL_K_C_TEXT3), MEL_K_C_TEXT3,
-                $f['tw'], 'wait foot'), $x0, $x1);
+                $f['tw'], 'wait foot'));
             $gaps[] = 'm';
         }
         return self::framed($f, $blocks, $gaps, $foot ? 'm' : 'l');
@@ -692,22 +689,6 @@ class MelKit extends MelKitComp
         return array_merge($back['defs'], $head['defs']);
     }
 
-    // $it, set from $x0, as the group $id from $x0 to $x1 (the width of the content: a text that changes keeps its
-    // geometry).
-    /**
-     * @param string $id
-     * @param MelKitItem $it
-     * @param int $x0
-     * @param int $x1
-     * @return MelKitItem
-     */
-    private static function wide($id, $it, $x0, $x1)
-    {
-        $it = self::move($it, $x0 - $it['x0'], 0);
-        $it['x1'] = $x1;
-        return self::group($id, $it);
-    }
-
     // The colour of tone $tone of an icon ($what: for the log): warn, err, ok; '' $none; another: logged once, $none.
     /**
      * @param string $what
@@ -722,26 +703,29 @@ class MelKit extends MelKitComp
         return $tone !== '' ? $c[$tone] : $none;
     }
 
-    // The frame of the window of dialog and wait_box, what does not depend on its middle. $v: id, icon, tone, title,
-    // buttons (see dialog); the title in $lines lines at most; $side: the text at the right pad on the line of the
-    // title (the time of a wait; '' none), the title cut MEL_K_GAP_M before it. ->
+    // The frame of the window of dialog and wait_box, what does not depend on its middle; nothing of it has a
+    // coordinate (framed sets it). $v: id, icon, tone, title, buttons (see dialog); the title in $lines lines at most;
+    // $side: the text at the right of the line of the title (the time of a wait; '' none), the title cut
+    // MEL_K_GAP_M before it. ->
     //   p     the prefix of the ids;
     //   W     the width of the window: MEL_K_DIALOG_W, wider by its buttons up to MEL_K_DIALOG_W_MAX;
-    //   tx, tw  the left of the title, where the blocks of the middle start, and their width up to the right pad;
-    //   head  the block {p}_head, from the pad to the right pad, at its place in the window (-l- from its top);
-    //   side  the block {p}_time of $side (null none), from the title to the right pad: on the line of the title, not
-    //         in the stack of the window (the rhythm goes by the title);
-    //   rows  the lines of the buttons {p}_b<n>: as many as fit in the window from the pad, the rest on the next line.
+    //   in    the line of the text from the pad of the window: the column of the icon and the gap after it (none: 0) -
+    //         the title and the blocks of the middle start there whatever the icon;
+    //   tw    the width of those blocks, from that line to the right pad;
+    //   head  the block {p}_head: the icon and the title, a row by the title (the rhythm goes by it);
+    //   side  the block {p}_time of $side (null none), tw wide, $side at its right: on the line of the title as a text
+    //         of its row (beside), not in the stack of the window - set with the head, by its move;
+    //   rows  the lines of the buttons {p}_b<n>: as many as fit in the window between its pads, the rest on the next
+    //         line.
     /**
      * @param array<string, mixed> $v
      * @param int $lines
      * @param string $side
-     * @return array{p: string, W: int, tx: int, tw: int, head: MelKitItem, side: MelKitItem|null, rows: list<MelKitItem>}
+     * @return array{p: string, W: int, in: int, tw: int, head: MelKitItem, side: MelKitItem|null, rows: list<MelKitItem>}
      */
     private static function frame($v, $lines = 2, $side = '')
     {
         $p = isset($v['id']) ? (string) $v['id'] : 'dlg';
-        $pad = MEL_K_DIALOG_PAD;
         $bs = isset($v['buttons']) && is_array($v['buttons']) ? $v['buttons'] : array();
         if (count($bs) > 3)
             self::once('dialog buttons', 'kit: dialog: ' . count($bs) . ' buttons, the first 3');
@@ -754,48 +738,44 @@ class MelKit extends MelKitComp
             $need += ($i ? MEL_K_DIALOG_BTN_GAP : 0) + $it['x1'] - $it['x0'];
             $items[] = $it;
         }
-        $W = max(MEL_K_DIALOG_W, min(MEL_K_DIALOG_W_MAX, $need + 2 * $pad));
+        $W = max(MEL_K_DIALOG_W, min(MEL_K_DIALOG_W_MAX, $need + 2 * MEL_K_DIALOG_PAD));
+        $room = $W - 2 * MEL_K_DIALOG_PAD;
         $icon = isset($v['icon']) ? (string) $v['icon'] : '';
         // The title and the blocks start on one line whatever the icon: after its column, not after its strokes.
         $ic = $icon !== '' ? self::slot(self::icon($icon, MEL_K_ICON_DIALOG, self::tone_color('dialog tone',
             isset($v['tone']) ? (string) $v['tone'] : ''))) : null;
-        $tx = $pad + ($ic !== null ? MEL_K_ICON_DIALOG + MEL_K_ICON_GAP_DIALOG : 0);
-        $tw = $W - $pad - $tx;
+        $in = $ic !== null ? MEL_K_ICON_DIALOG + MEL_K_ICON_GAP_DIALOG : 0;
+        $tw = $room - $in;
         $time = $side !== '' ? self::text($side, MEL_K_PX_SECONDARY, MEL_K_C_TEXT3, array('w' => $tw)) : null;
-        $t = self::text_at(isset($v['title']) ? (string) $v['title'] : '', MEL_K_PX_STATUS_TITLE, MEL_K_C_TEXT1, $tx, 0,
+        $t = self::text(isset($v['title']) ? (string) $v['title'] : '', MEL_K_PX_STATUS_TITLE, MEL_K_C_TEXT1,
             array('w' => self::rest($tw, $time), 'lines' => $lines,
                 'ls' => MEL_K_STEP_DIALOG_TITLE - MEL_K_PX_STATUS_TITLE));
         // The time: on the line of the title as a text of its row is, at the right of a row of its own as wide as the
         // blocks of the middle - the block of the title keeps its edges (the gap under the head is from the title).
         if ($time !== null)
-            $time = self::row(array(self::spring(), self::beside($time, $t, 'dialog head side')), 0, 'dialog time',
-                false, array('w' => $tw));
-        // The row sets the title where it is (the first text), the icon on its line; the rhythm goes by the title.
-        $head = $ic !== null ? self::row_at(array($ic, $t), MEL_K_ICON_GAP_DIALOG, $pad, null, 'dialog head', true) : $t;
+            $time = self::group("{$p}_time", self::row(array(self::spring(), self::beside($time, $t,
+                'dialog head side')), 0, 'dialog time', false, array('w' => $tw)));
+        // The row leaves the title where it is (the first text), the icon on its line; the rhythm goes by the title.
+        $head = $ic !== null ? self::row(array($ic, $t), MEL_K_ICON_GAP_DIALOG, 'dialog head', true) : $t;
         $rows = array(array());
-        $at = $pad;
+        $at = 0;
         foreach ($items as $it)
         {
             $w = $it['x1'] - $it['x0'];
             $j = count($rows) - 1;
-            if ($rows[$j] && $at + $w > $W - $pad)
+            if ($rows[$j] && $at + $w > $room)
             {
                 $rows[++$j] = array();
-                $at = $pad;
+                $at = 0;
             }
             $rows[$j][] = $it;
             $at += $w + MEL_K_DIALOG_BTN_GAP;
         }
         $lined = array();
         foreach ($items ? $rows : array() as $j => $r)
-            $lined[] = self::row_at($r, MEL_K_DIALOG_BTN_GAP, $pad, null, $j ? 'dialog buttons ' . ($j + 1) : 'dialog buttons');
-        // The head and the time by one move: the time stays on the line of the title.
-        $dy = MEL_K_GAP_L - $head['top'];
-        $head = self::move($head, 0, $dy);
-        if ($time !== null)
-            $time = self::wide("{$p}_time", self::move($time, 0, $dy), $tx, $W - $pad);
-        return array('p' => $p, 'W' => $W, 'tx' => $tx, 'tw' => $tw, 'head' => self::wide("{$p}_head", $head, $pad,
-            $W - $pad), 'side' => $time, 'rows' => $lined);
+            $lined[] = self::row($r, MEL_K_DIALOG_BTN_GAP, $j ? 'dialog buttons ' . ($j + 1) : 'dialog buttons');
+        return array('p' => $p, 'W' => $W, 'in' => $in, 'tw' => $tw, 'head' => self::group("{$p}_head", $head),
+            'side' => $time, 'rows' => $lined);
     }
 
     // The room of the left text of a line $w wide whose right text is $rt (null: none): MEL_K_GAP_M before it.
@@ -838,13 +818,17 @@ class MelKit extends MelKitComp
         return self::row($items, 'm', $name, true, array('w' => $w));
     }
 
-    // The window of frame $f with the middle $blocks, from the top down by stack: -l- from its top the head, the
-    // middle ($gaps: the gap before each of its blocks), -$under- the lines of the buttons (-s- between two), -l- the
-    // bottom (no buttons: -$under-); $under: m under a text, l under a bar. After them the side of the head (see
-    // frame); the plate dialog and its outline dialog_line under them,
-    // the window {p}_win centred on the screen over the shade {p}_dim.
+    // The root of a window: the frame $f (frame) and the blocks of its middle $blocks, none with a coordinate, to the
+    // coordinates of the screen - the only place of a window that sets one. The window is $f['W'] wide and as high as
+    // what is in it, centred on the screen, {p}_win over the shade {p}_dim; in it two lines, of the tokens: the pad
+    // MEL_K_DIALOG_PAD from its edges - the head and the lines of the buttons from it - and the line of the text
+    // $f['in'] after the pad, the blocks of the middle from it; every block ends at the right pad (a group: its panel
+    // that wide, stack fill - its geometry is of no text, focus or tick). From the top down by stack: -l- the head,
+    // the middle ($gaps: the gap before each of its blocks), -$under- the lines of the buttons (-s- between two), -l-
+    // the bottom (no buttons: -$under-); $under: m under a text, l under a bar. The side of the head (see frame)
+    // moves as the head does, after the rest; the plate dialog and its outline dialog_line under them.
     /**
-     * @param array{p: string, W: int, tx: int, tw: int, head: MelKitItem, side: MelKitItem|null, rows: list<MelKitItem>} $f
+     * @param array{p: string, W: int, in: int, tw: int, head: MelKitItem, side: MelKitItem|null, rows: list<MelKitItem>} $f
      * @param list<MelKitItem> $blocks
      * @param list<string> $gaps
      * @param string $under
@@ -854,22 +838,27 @@ class MelKit extends MelKitComp
     {
         $p = $f['p'];
         $W = $f['W'];
-        array_unshift($blocks, $f['head']);
+        $x0 = MEL_K_DIALOG_PAD;
+        $x1 = $W - MEL_K_DIALOG_PAD;
+        $tx = $x0 + $f['in'];
+        foreach ($blocks as $i => $b)
+            $blocks[$i] = self::across($b, 'fill', $tx, $x1);
+        array_unshift($blocks, self::across($f['head'], 'fill', $x0, $x1));
         foreach ($f['rows'] as $j => $r)
         {
-            $blocks[] = $r;
+            $blocks[] = self::across($r, 'left', $x0, $x1);
             $gaps[] = $j ? 's' : $under;
         }
         $body = self::stack_at($blocks, $gaps, MEL_K_GAP_L, 'dialog');
+        $side = $f['side'] !== null ? self::across($f['side'], 'fill', $tx, $x1, MEL_K_GAP_L - $f['head']['top']) : null;
         $h = $body['bottom'] + ($f['rows'] || $under === 'l' ? MEL_K_GAP_L : MEL_K_GAP_M);
         $bg = self::plate('dialog', $W, $h);
         $line = self::plate('dialog_line', $W, $h);
         $win = mel_gc_panel("{$p}_win", mel_gc_at($W, $h, intval((1920 - $W) / 2), (int) round(540 - $h / 2)),
-            array_merge($bg['defs'], $line['defs'], $body['defs'], $f['side'] !== null ? $f['side']['defs'] : array()));
+            array_merge($bg['defs'], $line['defs'], $body['defs'], $side !== null ? $side['defs'] : array()));
         $out = self::box(array(mel_gc_rect(mel_gc_at(1920, 1080, 0, 0), MEL_K_C_SCRIM, "{$p}_dim"), $win), 0, 0, 1920,
             1080);
         $out['kind'] = 'dialog';
         return $out;
     }
 }
-

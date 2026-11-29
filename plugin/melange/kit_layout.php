@@ -1205,30 +1205,7 @@ class MelKitLayout
         $at = $y;
         foreach ($blocks as $i => $b)
         {
-            $dx = 0;
-            $fill = $align === 'fill' || ($align !== '' && $b['kind'] === 'group');
-            if ($align === 'left' || $fill)
-                $dx = $x0 - $b['x0'];
-            elseif ($align === 'right')
-                $dx = $x1 - $b['x1'];
-            elseif ($align === 'center')
-                $dx = (int) round(($x0 + $x1 - $b['x0'] - $b['x1']) / 2);
-            $blocks[$i] = self::move($b, $dx, $at !== null ? $at - $b['top'] : 0);
-            if ($fill)
-            {
-                $blocks[$i]['x1'] = $x1;
-                // The panel of a group: as wide as the column (its children are set from its left).
-                if ($b['kind'] === 'group' && count($b['defs']) === 1)
-                {
-                    $p = $blocks[$i]['defs'][0];
-                    $g = $p[GComponentDef::geom_def];
-                    $g[GCompGeometryDef::w] = max(0, $x1 - $x0);
-                    $p[GComponentDef::geom_def] = $g;
-                    $blocks[$i]['defs'] = array($p);
-                    // What is seen of it is its panel, not what its children were.
-                    unset($blocks[$i]['ix0'], $blocks[$i]['ix1']);
-                }
-            }
+            $blocks[$i] = self::across($b, $align, $x0, $x1, $at !== null ? $at - $b['top'] : 0);
             $at = $blocks[$i]['bottom'] + ($i + 1 < count($blocks) ? self::gap($gap, $i, 'stack', $name) : 0);
         }
         $out = self::join('stack', $blocks);
@@ -1247,6 +1224,46 @@ class MelKitLayout
             self::trace('stack', $blocks, $gap, $name, $align !== '' && $blocks ? array('align' => $align, 'x0' => $x0,
                 'x1' => $x1) : array());
         return $out;
+    }
+
+    // $b in the column $x0..$x1 by $align (of stack_at: left, right, center,
+    // fill; '' its x stays), $dy down: what stack_at does to a block, and a
+    // root that has more than one column (the window: MelKit::framed) to each
+    // of its blocks. A group is set as fill, its panel as wide as the column.
+    /**
+     * @param MelKitItem $b
+     * @param string $align
+     * @param int $x0
+     * @param int $x1
+     * @param int $dy
+     * @return MelKitItem
+     */
+    protected static function across($b, $align, $x0, $x1, $dy = 0)
+    {
+        $dx = 0;
+        $fill = $align === 'fill' || ($align !== '' && $b['kind'] === 'group');
+        if ($align === 'left' || $fill)
+            $dx = $x0 - $b['x0'];
+        elseif ($align === 'right')
+            $dx = $x1 - $b['x1'];
+        elseif ($align === 'center')
+            $dx = (int) round(($x0 + $x1 - $b['x0'] - $b['x1']) / 2);
+        $b = self::move($b, $dx, $dy);
+        if (!$fill)
+            return $b;
+        $b['x1'] = $x1;
+        // The panel of a group: as wide as the column (its children are set from its left).
+        if ($b['kind'] === 'group' && count($b['defs']) === 1)
+        {
+            $p = $b['defs'][0];
+            $g = $p[GComponentDef::geom_def];
+            $g[GCompGeometryDef::w] = max(0, $x1 - $x0);
+            $p[GComponentDef::geom_def] = $g;
+            $b['defs'] = array($p);
+            // What is seen of it is its panel, not what its children were.
+            unset($b['ix0'], $b['ix1']);
+        }
+        return $b;
     }
 
     // The stack of stack_at() from the top of its first block as it is (no
