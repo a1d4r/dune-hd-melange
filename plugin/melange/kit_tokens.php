@@ -69,13 +69,13 @@ define('MEL_K_PX_PAGE_TITLE', 48);
 
 // Rhythm: the gap between visible edges (cap top, baseline, plate edge, icon stroke).
 define('MEL_K_GAP_XS', 8);
-define('MEL_K_GAP_S', 14);
+define('MEL_K_GAP_S', 16);
 define('MEL_K_GAP_M', 24);
 define('MEL_K_GAP_L', 32);
 
 // Line steps: cap centre to cap centre.
 define('MEL_K_STEP_PANEL', 64);
-define('MEL_K_STEP_SETUP', 48);
+define('MEL_K_STEP_SETUP', 50);
 define('MEL_K_STEP_CARD_DESC', 42);
 define('MEL_K_STEP_INFO_DESC', 35);
 define('MEL_K_STEP_PANEL_NOTE', 31);
@@ -124,9 +124,9 @@ define('MEL_K_RATING_AGE_GAP', 16);
 define('MEL_K_CAST_GAP', 10);
 define('MEL_K_KEY_H', 40);
 define('MEL_K_KEY_W', 44);
-define('MEL_K_KEY_PAD', 14);
+define('MEL_K_KEY_PAD', 16);
 define('MEL_K_KEY_GAP', 10);
-define('MEL_K_KEY_LABEL', 14);
+define('MEL_K_KEY_LABEL', 16);
 define('MEL_K_HINT_GAP', 48);
 define('MEL_K_TAB_H', 52);
 define('MEL_K_TAB_PAD', 14);
@@ -202,7 +202,7 @@ define('MEL_K_ICON_MORE_BELOW', 36);
 define('MEL_K_ICON_POPUP', 48);
 
 // Icon -> text: from the right end of the strokes to the text.
-define('MEL_K_ICON_GAP_BUTTON', 14);
+define('MEL_K_ICON_GAP_BUTTON', 16);
 define('MEL_K_ICON_GAP_PANEL', 24);
 define('MEL_K_ICON_GAP_SORT', 6);
 define('MEL_K_ICON_GAP_SETUP_SOURCE', 16);
