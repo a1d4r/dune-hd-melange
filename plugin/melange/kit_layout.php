@@ -77,7 +77,7 @@ class MelKitLayout
     // given (a name of the rhythm xs, s, m, l or px; or a list of one per
     // pair); els, of each element its ids and its edges after the layout
     // (x0, x1, top, bottom, mid; base, null of what has none; ix0, ix1 of what
-    // has them: what the raster shows of it; last and block
+    // has them: what the raster shows of it; label_base of a button; last and block
     // true of a block of block()), what check_align holds to the token. A
     // stack that sets the x of its blocks also has align and x0, x1 of its
     // column; a row with a spring x0, x1, its edges, and spring, how many
@@ -949,6 +949,9 @@ class MelKitLayout
                 'bottom' => $it['bottom'], 'mid' => $it['mid'], 'base' => isset($it['base']) ? $it['base'] : null);
             if (isset($it['ix0'], $it['ix1']))
                 $el += array('ix0' => $it['ix0'], 'ix1' => $it['ix1']);
+            // A button: the baseline of its label, what the texts of its row stand on when it is their reference.
+            if (isset($it['label_base']))
+                $el['label_base'] = $it['label_base'];
             if (!empty($it['block']))
                 $el += array('block' => true, 'last' => isset($it['last']) ? $it['last'] : $it['bottom']);
             if (!self::drawn($it['defs']))
