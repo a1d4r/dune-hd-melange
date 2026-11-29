@@ -141,8 +141,8 @@ class MelKitComp extends MelKitLayout
     // A pill button MEL_K_BTN_H high: the icon $icon (k_icon_*,
     // MEL_K_ICON_BUTTON; '' none) -MEL_K_ICON_GAP_BUTTON- the label
     // (MEL_K_PX_ROW) between the pads MEL_K_BTN_PAD, the pad and the gap
-    // from the place of the icon, its size (not its strokes: a button is as
-    // wide whatever its icon); the left of the plate at
+    // from the strokes of the icon (tight: a button is as wide as what is
+    // seen in it); the left of the plate at
     // $x, its centre and the line of the label at $y. $state: '' on the surface (btn),
     // focus white on the accent (btn_on), off (disabled) text 3 on the
     // surface; one geometry for all three, so a screen changes the state by
@@ -167,7 +167,7 @@ class MelKitComp extends MelKitLayout
         $fg = $state === 'off' ? MEL_K_C_TEXT3 : ($state === 'focus' ? MEL_K_C_ON_ACCENT : MEL_K_C_TEXT1);
         $c = self::text_at($label, MEL_K_PX_ROW, $fg, 0, $y);
         if ($icon !== '')
-            $c = self::row_at(array(self::icon($icon, MEL_K_ICON_BUTTON, $fg), $c),
+            $c = self::row_at(array(self::icon($icon, MEL_K_ICON_BUTTON, $fg, array('tight' => true)), $c),
                 MEL_K_ICON_GAP_BUTTON, 0, $y, 'button');
         $cw = $c['x1'] - $c['x0'];
         $w = $cw + 2 * MEL_K_BTN_PAD;
@@ -429,9 +429,11 @@ class MelKitComp extends MelKitLayout
     // given (MEL_K_PX_ROW) -MEL_K_ICON_GAP_SORT- the arrow MEL_K_ICON_SORT
     // (down; up: up true) between the pads MEL_K_TAB_PAD; state: '' text 2,
     // no plate, no arrow; on (the sort of the list) text 1 on the plate sort;
-    // focus white on the accent (tab_on). Only the selected has the arrow, but
-    // every tab keeps its room (MEL_K_ICON_GAP_SORT + MEL_K_ICON_SORT after the
-    // label, then MEL_K_TAB_PAD), so the tabs stay where they are when the
+    // focus white on the accent (tab_on). The gap and the pad from the
+    // strokes of the arrow (tight). Only the selected has the arrow, but
+    // every tab keeps its room (MEL_K_ICON_GAP_SORT + the strokes of the
+    // arrow after the label, then MEL_K_TAB_PAD: the arrows up and down are
+    // as wide), so the tabs stay where they are when the
     // selection moves (as Melange 0.65.0, the owner 19.11.2026; r5 sort_bar
     // moved them by the arrow). icon: a tab that sorts nothing (a filter, an
     // order with no direction) - the picture after its label in every state
@@ -481,11 +483,16 @@ class MelKitComp extends MelKitLayout
         if ($own)
             $icon = (string) $t['icon'];
         if ($icon !== '')
-            $parts[] = self::icon($icon, MEL_K_ICON_SORT, $fg);
+            $parts[] = self::icon($icon, MEL_K_ICON_SORT, $fg, array('tight' => true));
         $c = self::row_at($parts, $gaps, MEL_K_TAB_PAD, 0, 'tab');
         $top = -intval(MEL_K_TAB_H / 2);
-        // No arrow: its room stays, the tabs do not move.
-        $w = $c['x1'] + ($state !== '' || $own ? 0 : MEL_K_ICON_GAP_SORT + MEL_K_ICON_SORT) + MEL_K_TAB_PAD;
+        $w = $c['x1'] + MEL_K_TAB_PAD;
+        if ($state === '' && !$own)
+        {
+            // No arrow: its room (that of its strokes) stays, the tabs do not move.
+            $arrow = self::icon('k_icon_arrow-down', MEL_K_ICON_SORT, $fg, array('tight' => true));
+            $w += MEL_K_ICON_GAP_SORT + $arrow['x1'] - $arrow['x0'];
+        }
         $p = $state === '' ? self::box(array(), 0, $top, $w, MEL_K_TAB_H)
             : self::plate_at($state === 'focus' ? 'tab_on' : 'sort', 0, $top, $w, MEL_K_TAB_H);
         return self::on('tab', $p, $c);

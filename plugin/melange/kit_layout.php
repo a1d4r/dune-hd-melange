@@ -626,7 +626,9 @@ class MelKitLayout
     // strokes: ix0, ix1), as a letter has its advance; its top and bottom are
     // its strokes. At the left of a column: slot(). An unknown name: no
     // component. $o: id; tight, its place its strokes (a chevron beside a
-    // word, the two chevrons of a key: nothing lines up after it).
+    // word, the two chevrons of a key, the icon of a button, the arrow of a
+    // tab, the icons at the right of a line of the panel: nothing lines up
+    // after it).
     /**
      * @param string $name
      * @param int $size

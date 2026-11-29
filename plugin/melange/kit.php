@@ -29,8 +29,9 @@ class MelKit extends MelKitComp
     // on the right, as far from the right edge, one of: value (text 2) -xs- the chevron › MEL_K_ICON_PANEL_CHEVRON
     // when chevron (a submenu); count (MEL_K_PX_CAPTION, text 3: «6» balancers of a voice); picked, the chosen one
     // (k_icon_check MEL_K_ICON_PANEL), before it -s- the direction way (an icon, MEL_K_ICON_SORT). The count stands on
-    // the baseline of the label, the rest on the line. The label and its detail are cut with "…" MEL_K_GAP_M before
-    // the right part. Edges: the box of the line.
+    // the baseline of the label, the rest on the line; the icons of the right part by their strokes (tight): the last
+    // one ends at the right edge of the content, as a text does. The label and its detail are cut with "…"
+    // MEL_K_GAP_M before the right part. Edges: the box of the line.
     /**
      * @param string $id
      * @param MelKitPanelRow $r
@@ -54,16 +55,17 @@ class MelKit extends MelKitComp
         // The right part, set from the right edge of the content.
         $right = array();
         $rgap = array();
+        $tight = array('tight' => true);
         if ($state === 'move')
-            $right[] = self::icon('k_icon_arrow-up-down', MEL_K_ICON_PANEL_MOVE, $fg2);
+            $right[] = self::icon('k_icon_arrow-up-down', MEL_K_ICON_PANEL_MOVE, $fg2, $tight);
         elseif (!empty($r['picked']))
         {
             if (isset($r['way']) && $r['way'] !== '')
             {
-                $right[] = self::icon($r['way'], MEL_K_ICON_SORT, $fg2);
+                $right[] = self::icon($r['way'], MEL_K_ICON_SORT, $fg2, $tight);
                 $rgap[] = MEL_K_GAP_S;
             }
-            $right[] = self::icon('k_icon_check', MEL_K_ICON_PANEL, $fg);
+            $right[] = self::icon('k_icon_check', MEL_K_ICON_PANEL, $fg, $tight);
         }
         elseif (isset($r['count']) && $r['count'] !== '')
             $right[] = self::text($r['count'], MEL_K_PX_CAPTION, $fg3);
@@ -75,7 +77,7 @@ class MelKit extends MelKitComp
                 $rgap[] = MEL_K_GAP_XS;
             }
             if (!empty($r['chevron']))
-                $right[] = self::icon('k_icon_chevron-right', MEL_K_ICON_PANEL_CHEVRON, $fg2);
+                $right[] = self::icon('k_icon_chevron-right', MEL_K_ICON_PANEL_CHEVRON, $fg2, $tight);
             else
                 $rgap = array();
         }
