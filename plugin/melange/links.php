@@ -569,7 +569,7 @@ function mel_pg_eps($l, $s = -1, $e = -1)
 function mel_pg_soon($l, $eps, $s, $e)
 {
     $all = mel_pg_eps($l);
-    if (!$l || !$all || !$eps)
+    if (!$l || !isset($l['seasons']) || !$all || !$eps)
         return null;
     // By the numbers of the pair: the key of the date, the episode is of the season.
     $n = max(array_keys($all));
