@@ -871,8 +871,6 @@ require_once dirname(__FILE__) . '/source_profiles.php';
 // 'markers_exact' => bool, "Только точные" of it: only the markers the server
 // matched to the length of the file (mel_seg_markers); nothing with markers
 // off (not a bool - false),
-// 'source_errors' => bool, "Ошибки источников": the reasons of the error streams
-// on the list screen and in the dialogs (0.49.1; not a bool - false),
 // 'no_color_keys' => bool, "Пульт без цветных кнопок": the sort and the details of a release
 // in MENU of the list too (mel_gc_keys_in_menu; 0.61.0; not a bool - false),
 // 'cat_rating' => bool, "Рейтинг IMDb на постерах": the IMDb rating in the corner of the
@@ -973,7 +971,7 @@ function mel_settings_parse($j)
         'jacred_own_url' => '', 'jacred_own_key' => '', 'aio_server' => $servers[0], 'aio_own_url' => '',
         'aio_mode' => MEL_MODE_DEBRID, 'aio_tpl' => key($tpls), 'aio_tpl_p2p' => $tpls_p2p[0], 'tmdb_key' => '',
         'no_torrents' => false, 'servers' => array(), 'ts_url' => '', 'ts_user' => '', 'ts_pass' => '', 'ts_save' => false,
-        'markers' => true, 'markers_exact' => false, 'source_errors' => false, 'no_color_keys' => false, 'cat_rating' => false, 'cat_logo' => true, 'cat_age' => null, 'cat_imdb_movie' => null,
+        'markers' => true, 'markers_exact' => false, 'no_color_keys' => false, 'cat_rating' => false, 'cat_logo' => true, 'cat_age' => null, 'cat_imdb_movie' => null,
         'cat_imdb_series' => null, 'cat_rows' => null) + mel_lp_keys() + array('aio_confs' => array(), 'src_profiles' => false,
         'profiles' => array(), 'src_main' => '', 'saved_once' => false, 'mig_lost' => array());
     $r['saved_once'] = isset($j['saved_at']);
@@ -1035,8 +1033,6 @@ function mel_settings_parse($j)
         $r['markers'] = $j['markers'];
     if (isset($j['markers_exact']) && is_bool($j['markers_exact']))
         $r['markers_exact'] = $j['markers_exact'];
-    if (isset($j['source_errors']) && is_bool($j['source_errors']))
-        $r['source_errors'] = $j['source_errors'];
     if (isset($j['no_color_keys']) && is_bool($j['no_color_keys']))
         $r['no_color_keys'] = $j['no_color_keys'];
     if (isset($j['cat_rating']) && is_bool($j['cat_rating']))

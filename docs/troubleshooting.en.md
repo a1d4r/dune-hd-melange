@@ -71,7 +71,7 @@ On the Dune, when opening a movie:
 | "AIOStreams found no streams" | this movie has no releases at all, not even unconfirmed ones. If this happens with every movie, see [No releases or few](#no-releases-or-few) |
 | "The link to your own AIOStreams config is not set", "Set the config link: Setup → Apps → Melange" | your own config is selected, but there is no link: paste it in "Where to get films" ([Settings page on a phone](phone-page.en.md)) |
 | "AIOStreams is not responding", "AIOStreams returned an error", "Unexpected reply from AIOStreams" | a server or network failure: try again later. Details are in the [log](#log) |
-| "Addons returned errors" | the AIOStreams addons did not answer. Try again later; the "Addon errors" setting shows what happened ([Advanced](advanced-options.en.md)) |
+| "Addons returned errors" | the AIOStreams addons did not answer. The reasons are in this window or behind its "Addon errors" button. Try again later |
 | "Reply too large: lower the result limit in the AIOStreams settings" | the server reply is over 6 MB. Lower the result limit in the web settings of the config ([AIOStreams and your own config](aiostreams.en.md)) |
 | "No IMDb or TMDB ID: no releases" | the title has neither an IMDb ID nor a TMDB id, and releases are found only by them. If Lampac is among your [sources](profiles.en.md), the movie opens there. Lampac searches by title and year, so the list may include other movies with the same title ([Known limitations](limitations.en.md)) |
 | "This title has no IMDb ID" | the title has neither an IMDb ID nor a TMDB id: Melange cannot find it ([Known limitations](limitations.en.md)) |
@@ -82,12 +82,16 @@ To look into an error, move to a release and press **INFO**: after the release d
 
 ## No releases or few
 
-- **"AIOStreams found no streams" for every movie.** A common cause is that JacRed did not answer: then there are fewer releases, and with the "Russian trackers only" template none at all. Check whether JacRed answers ([JacRed](jacred.en.md)). The default is the Melange server `jacred.kompotik.com`; choose another one only if it does not answer.
+- **"Addons returned errors" or "AIOStreams found no streams" for every movie.** A common cause of both windows is that JacRed did not answer: then there are fewer releases, and with the "Russian trackers only" template none at all. Check whether JacRed answers ([JacRed](jacred.en.md)). The default is the Melange server `jacred.kompotik.com`; choose another one only if it does not answer.
 - **Releases in the "Unconfirmed" group.** On the tracker their year, title or release date does not match the movie card. The group is the first row of the list and opens with **ENTER**. The release card on the left shows why in its "Check" line.
 - **Few releases.** In "Where to look for releases", choose **"Everywhere"**: "Russian trackers only" gives fewer releases, especially with Real-Debrid alone.
 - **The page says "jacred.stream refuses the chosen AIOStreams server: choose another JacRed".** Choose another JacRed.
 - **Few series releases on a server marked "no TMDB".** Set your own TMDB key ([AIOStreams and your own config](aiostreams.en.md)).
-- **Why the addons sent no releases** is shown by the "Addon errors" setting: turn it on ([Advanced](advanced-options.en.md)), then in the release list press POP UP → "Addon errors".
+- **Addons returned errors.** Their number shows above the release list on the right: "Errors: 2". **POP UP** → "Addon errors" shows the reasons.
+
+  <img src="../screenshots/advanced-errors-menu.jpg" alt="Release list for Resident Evil: The Final Chapter, the Actions panel on the right, focus on Addon errors" width="100%">
+
+  <img src="../screenshots/advanced-errors.jpg" alt="The Addon errors panel: JacRed did not answer in time" width="100%">
 
 ## Does not open via TorrServer
 

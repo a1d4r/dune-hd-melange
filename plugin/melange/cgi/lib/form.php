@@ -59,8 +59,6 @@ function mel_cgi_fields()
         'ts_save' => array('id' => 'tss', 'name' => 'ts_save', 'set' => 'ts_save', 'max' => 0, 'type' => 'radio', 'scr' => 'torr'),
         // "Пропуск заставки и титров" (0.49.1): mel_cgi_markers().
         'markers' => array('id' => 'mrk', 'name' => 'markers', 'set' => 'markers', 'max' => 0, 'type' => 'radio', 'scr' => 'adv'),
-        // "Ошибки аддонов" (0.49.1): mel_cgi_toggles(), as the others on/off.
-        'source_errors' => array('id' => 'ser', 'name' => 'source_errors', 'set' => 'source_errors', 'max' => 0, 'type' => 'radio', 'scr' => 'adv'),
         // "Пульт без цветных кнопок" (0.61.0).
         'no_color_keys' => array('id' => 'nck', 'name' => 'no_color_keys', 'set' => 'no_color_keys', 'max' => 0, 'type' => 'radio',
             'scr' => 'adv'),
@@ -394,14 +392,6 @@ function mel_cgi_toggles()
             'off' => array(mel_cgi_l('Без торрентов', 'No torrents'), mel_cgi_l(
                 'Melange не запускает торренты: P2P скрыты, TorrServer и скачивание отключены.',
                 'Melange does not start torrents: P2P hidden, TorrServer and downloads disabled.'))), 'off'),
-        // 0.49.1.
-        'source_errors' => array(mel_cgi_l('Ошибки аддонов', 'Addon errors'), array(
-            'off' => array(mel_cgi_l('Выключено', 'Off'), mel_cgi_l(
-                'Melange не показывает ошибки аддонов AIOStreams.',
-                'Melange does not show AIOStreams addon errors.')),
-            'on' => array(mel_cgi_l('Включено', 'On'), mel_cgi_l(
-                'Над списком раздач — число ошибок, причины — в меню «Действия».',
-                'The number of errors above the list of releases, the reasons in the "Actions" menu.'))), 'on'),
         // 0.61.0.
         'no_color_keys' => array(mel_cgi_l('Пульт без цветных кнопок', 'Remote without colour buttons'), array(
             'off' => array(mel_cgi_l('Выключено', 'Off'), mel_cgi_l(
@@ -1128,8 +1118,7 @@ function mel_cgi_form($t, $v, $errors, $saved, $imported = 0, $rows = false)
         mel_cgi_screen('hide', mel_cgi_hide_screen($v)) .
         mel_cgi_screen('dl', '<p class="sub">' . mel_cgi_l('На Дюне в списке раздач: Меню → «Скачать на сервер».',
             'On the Dune, in the list of releases: Menu → "Download to server".') . '</p>' . mel_cgi_servers($v['servers'])) .
-        mel_cgi_screen('adv', mel_cgi_toggle_cards('no_torrents', 'xt') . mel_cgi_markers_block($v) . mel_cgi_toggle_block('source_errors', $v) .
-            mel_cgi_toggle_block('no_color_keys', $v)) .
+        mel_cgi_screen('adv', mel_cgi_toggle_cards('no_torrents', 'xt') . mel_cgi_markers_block($v) . mel_cgi_toggle_block('no_color_keys', $v)) .
         mel_cgi_screen('bak', mel_cgi_backup($t, $v)) .
         mel_cgi_screen('log', '<p class="sub">' . mel_cgi_l('С последнего включения Дюны; адреса и ключи скрыты — можно переслать разработчику.',
             'Since the Dune was last switched on; addresses and keys hidden: fine to send to the developer.') . '</p>' .

@@ -149,8 +149,7 @@ class Mel
     // "login:password" for Basic auth ('' none; the password hidden in the log);
     // 'ts_save' - save_to_db of its add (ts_save of the settings). 'markers' -
     // the same of the settings: mel_markers, mel_play. 'markers_exact' - the same:
-    // mel_markers. 'source_errors' - the same:
-    // mel_errors_shown. 'no_color_keys' - the same: mel_gc_keys_in_menu. 'no_torrents' -
+    // mel_markers. 'no_color_keys' - the same: mel_gc_keys_in_menu. 'no_torrents' -
     // mel_no_torrents(): no P2P rows, nothing sent to TorrServer, an app or a server. 'aio' - the own
     // AIOStreams server ('' none), "<aio>" in the log. 'own' - the own config
     // is chosen (source own). 'hosts' - mel_settings_hosts(), hidden in the log.
@@ -170,7 +169,7 @@ class Mel
     // token, "as Lampa" and uid of that Lampac, MelLp::$auth with it (mel_op_apply).
     /** @var MelOpSettings */
     public static $settings = array('base' => '', 'jrs' => array(), 'jrm' => array(), 'servers' => array(),
-        'pw' => array(), 'ts' => MEL_TS_DEFAULT, 'ts_auth' => '', 'ts_save' => false, 'markers' => true, 'markers_exact' => false, 'source_errors' => false, 'no_color_keys' => false, 'no_torrents' => false, 'aio' => '', 'own' => false,
+        'pw' => array(), 'ts' => MEL_TS_DEFAULT, 'ts_auth' => '', 'ts_save' => false, 'markers' => true, 'markers_exact' => false, 'no_color_keys' => false, 'no_torrents' => false, 'aio' => '', 'own' => false,
         'hosts' => array(), 'sort' => 'aio', 'sort_rev' => false, 'cat_rows' => null, 'cat_logo' => true,
         'cat_rating' => false, 'cat_age' => null, 'cat_imdb_movie' => null, 'cat_imdb_series' => null, 'debrid_main' => '',
         'profiles' => array(), 'prof' => '', 'lp_prof' => '', 'main' => '', 'ready' => false, 'made' => null, 'lp' => '',
@@ -271,6 +270,21 @@ function mel_log($msg)
 {
     // gmdate: date() of PHP 5.3.6 on Dune is an hour ahead.
     hd_print('melange: ' . gmdate('H:i:s') . ' ' . mel_mask($msg));
+}
+
+// The line of a start of the PHP server (main.php loaded): the version of Melange and the box by versions.txt of the
+// shell, read as it is (no r kept: mel_fw_r reads it itself) - "start: Melange 0.71.0, fw 240619_0210_r22 (r22),
+// tv175u, FS_PREFIX empty"; no file yet: "fw unknown". A log without it: the PHP of the plugin was not started.
+/**
+ * @return string
+ */
+function mel_start_line()
+{
+    $t = mel_versions_text();
+    $fw = mel_versions_field($t, 'firmware_version');
+    $product = mel_versions_field($t, 'product');
+    return 'start: Melange ' . MEL_VERSION . ', fw ' . ($fw !== '' ? $fw . ' (r' . mel_fw_r_of($fw) . ')' : 'unknown') .
+        ($product !== '' ? ", $product" : '') . ', FS_PREFIX ' . ((string) getenv('FS_PREFIX') !== '' ? 'set' : 'empty');
 }
 
 // The window of an error of the shell (plugin_show_error): its title - key $key of translations/ in the language of
@@ -982,7 +996,6 @@ function mel_op_settings($s, $rel = '', $lp = '')
         'ts_save' => $s['ts_save'],
         'markers' => $s['markers'],
         'markers_exact' => $s['markers_exact'],
-        'source_errors' => $s['source_errors'],
         'no_color_keys' => $s['no_color_keys'],
         'no_torrents' => mel_no_torrents($v),
         'aio' => $v['aio_own_url'],
@@ -1577,14 +1590,14 @@ function mel_errors_total($errors)
     return count($errors['lines']) + $errors['more'];
 }
 
-// The setting is on and the reply has reasons: they are shown.
+// The reply has reasons: they are shown.
 /**
  * @param MelErrors $errors
  * @return bool
  */
 function mel_errors_shown($errors)
 {
-    return Mel::$settings['source_errors'] && $errors['lines'];
+    return (bool) $errors['lines'];
 }
 
 // The reasons as a submenu of the side panel «$title» (the item "Ошибки аддонов" of the list of releases, "Ошибки
@@ -1601,7 +1614,7 @@ function mel_errors_panel($title, $lang, $errors)
     return array('title' => $title, 'text' => mel_errors_rows($lang, $errors, MEL_ERRORS_MAX));
 }
 
-// A reply of error streams only, with the setting on -> the window of its reasons
+// A reply of error streams only -> the window of its reasons
 // instead of err_no_streams; else null. $res: the error of mel_fetch, or another
 // one without 'errors'.
 /**
@@ -1642,7 +1655,7 @@ function mel_error_cut($line, $max)
     return mb_strlen($line, 'UTF-8') > $max ? rtrim(mb_substr($line, 0, $max - 1, 'UTF-8')) . '…' : $line;
 }
 
-// The reasons as labels of a dialog of a lazy episode, with the setting on: its
+// The reasons as labels of a dialog of a lazy episode: its
 // buttons stay in view. Cut to the same text -> one.
 /**
  * @param string $lang
@@ -2859,6 +2872,14 @@ class MelFw extends DunePluginFw
         $error_action = null;
         $in = is_object($ctx) && isset($ctx->input_data) && is_object($ctx->input_data) ?
             $ctx->input_data : null;
+        // An opening of a screen (the entry of the plugin: "catalog" of the manifest), its first line, before anything
+        // that may fail: "open: catalog, r22". No such line after a press: the shell did not ask the PHP. Only
+        // get_folder_view: a screen opened or invalidated, not every key or tick (handle_user_input).
+        // Masked before the cut: a secret cut in two at 120 bytes is not masked by mel_log any more.
+        // One line: a CR or LF of the media_url is a space.
+        if (is_object($ctx) && isset($ctx->op_type_code) && $ctx->op_type_code === PLUGIN_OP_GET_FOLDER_VIEW)
+            mel_log('open: ' . ($in && isset($in->media_url) && is_string($in->media_url) ?
+                substr(mel_mask(str_replace(array("\r", "\n"), ' ', $in->media_url)), 0, 120) : '-') . ', r' . mel_fw_r());
         if ($in && isset($ctx->op_type_code))
         {
             Mel::$t0 = microtime(true);
@@ -2947,5 +2968,8 @@ class MelFw extends DunePluginFw
         return json_encode($out);
     }
 }
+
+// Once per PHP server: main.php is loaded as it starts.
+mel_log(mel_start_line());
 
 DunePluginFw::$instance = new MelFw();
