@@ -430,14 +430,16 @@ function mel_pre_twin_key($key)
     return in_array($key, array('err_pre_no_file', 'err_pre_placeholder', 'err_pre_infringing', 'err_pre_archive'), true);
 }
 
-// Characters of the name of an add-on in the text of mel_pre_named at most: with "..." after them the Russian text
-// (41 characters after the name) is a line of a dialog, MEL_DIALOG_LINE.
-define('MEL_PRE_ADDON', 16);
+// Characters of the name of an add-on in the text of mel_pre_named at most: a name that long or shorter stays whole,
+// a longer one is cut to them, its "..." among them. For the title of a window of the shell, which does not wrap a
+// long one; a dialog of ours wraps the text itself (mel_dialog_lines).
+define('MEL_PRE_ADDON', 19);
 
 // The text of placeholder key $key with add-on $addon of the row refused named in it (its streamData.addon, the name
 // "Details" shows): of the general placeholder only - the add-on gave it, the Debrid may be fine. JacRed, the add-on
 // built into AIOStreams: AIOStreams gives its links itself, named instead. The name is the add-on's own: made one
-// line of valid UTF-8, no leading "%" (not a %tr% key of the shell), cut. Null - another key or no name left: the
+// line of valid UTF-8 (mel_one_line), nothing invisible at its ends (mel_addon_name), no leading "%" (not a %tr% key
+// of the shell), cut to MEL_PRE_ADDON. Null - another key or no name left: the
 // text of the key as it is.
 /**
  * @param string $lang
@@ -449,15 +451,20 @@ function mel_pre_named($lang, $key, $addon)
 {
     if ($key !== 'err_pre_placeholder')
         return null;
-    $name = preg_replace('/[\x00-\x20\x7f]+/', ' ', $addon);
-    if (!preg_match('//u', $name))
-        $name = preg_replace('/[\x80-\xff]+/', '', $name);
-    $name = rtrim(ltrim($name, '% '));
+    $name = mel_one_line($addon);
+    do
+    {
+        $was = $name;
+        $name = ltrim(mel_addon_name($name), '% ');
+    }
+    while ($name !== $was);
     if ($name === '')
         return null;
     if (strcasecmp($name, 'JacRed') === 0)
         $name = 'AIOStreams';
-    return str_replace('{addon}', mel_cut($name, MEL_PRE_ADDON), mel_tr($lang, 'err_pre_placeholder_addon'));
+    if (mb_strlen($name, 'UTF-8') > MEL_PRE_ADDON)
+        $name = rtrim(mb_substr($name, 0, MEL_PRE_ADDON - 3, 'UTF-8')) . '...';
+    return str_replace('{addon}', $name, mel_tr($lang, 'err_pre_placeholder_addon'));
 }
 
 // Row $r of $rows refused: the first row of $rows of another release of its file - the same
