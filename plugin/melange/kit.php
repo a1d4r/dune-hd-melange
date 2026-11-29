@@ -470,7 +470,7 @@ class MelKit extends MelKitComp
             $gaps[] = self::under($f['head'], 'm');
         }
         // The stage is a part of its own after the facts of the title: a step more than after the head.
-        $gaps[] = self::under($blocks ? $blocks[0] : $f['head'], $facts !== '' ? 'l' : 'm');
+        $gaps[] = self::under($blocks ? $blocks[count($blocks) - 1] : $f['head'], $facts !== '' ? 'l' : 'm');
         $blocks[] = self::group("{$p}_stage", self::ends(isset($v['stage']) ? (string) $v['stage'] : '',
             isset($v['count']) ? (string) $v['count'] : '', MEL_K_PX_DESCRIPTION, MEL_K_C_TEXT2, MEL_K_C_TEXT2,
             $f['tw'], 'wait stage'));
