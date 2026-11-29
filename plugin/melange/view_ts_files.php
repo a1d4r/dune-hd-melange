@@ -340,8 +340,9 @@ function mel_tsf_window($s)
     $n = count($s['lines']);
     $sel = $s['sel'];
     $top = $s['top'];
-    // The background of a screen of Melange with no picture of its own (as the kit error screen).
-    $d = array_merge(MelKit::page_back(), mel_tsf_side($s, $lang));
+    // The background: the dark picture cat_card0 under the shade of the windows, not the picture of the screens with no
+    // title (the settings on the TV, the kit error screen).
+    $d = array_merge(MelKit::page_back('cat_card0', MEL_K_C_SCRIM), mel_tsf_side($s, $lang));
     $d[] = mel_gc_panel('card', mel_gc_at(1920, 1080, 0, 0), mel_tsf_card($s, $sel, $lang));
     $vis = mel_tsf_vis($s['card']);
     $ly = mel_tsf_ly($vis);
