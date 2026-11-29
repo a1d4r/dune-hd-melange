@@ -1031,7 +1031,8 @@ class MelKitLayout
     // (as check_align takes the edge of such a block). A spring among the
     // items (spring): the row is $o['w'] wide, from its left, and what stands
     // after the spring ends at its right; with no width of the row the
-    // spring is logged once and not there.
+    // spring is logged once and not there. A width with no spring is not
+    // used: the row is as wide as its items.
     /**
      * @param list<MelKitItem> $items
      * @param int|string|list<int|string> $gap
