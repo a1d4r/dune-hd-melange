@@ -130,7 +130,7 @@ class MelKitComp extends MelKitLayout
     // MEL_K_ICON_BUTTON; '' none) -MEL_K_ICON_GAP_BUTTON- the label
     // (MEL_K_PX_ROW) between the pads MEL_K_BTN_PAD, the pad and the gap
     // from the box of the icon, not its strokes (r5); the left of the plate at
-    // $x, its centre and the capitals at $y. $state: '' on the surface (btn),
+    // $x, its centre and the line of the label at $y. $state: '' on the surface (btn),
     // focus white on the accent (btn_on), off (disabled) text 3 on the
     // surface; one geometry for all three, so a screen changes the state by
     // the children of a panel of the same id (group). $o['w']: its least
@@ -170,7 +170,7 @@ class MelKitComp extends MelKitLayout
     // A chip MEL_K_CHIP_H high: $text (MEL_K_PX_CAPTION) in the colour of
     // $kind, ok («main») or warn («needs a key»), on its tint (chip_ok,
     // chip_warn), pads MEL_K_CHIP_PAD; the left at $x, the plate and the
-    // capitals centred at $y. Another $kind: the text in text 2 with no plate
+    // line of the text centred at $y. Another $kind: the text in text 2 with no plate
     // (its edges kept), logged once.
     /**
      * @param string $text
@@ -285,7 +285,7 @@ class MelKitComp extends MelKitLayout
     // A text plate b2 (IMAX, an edition: what no picture k_glyph_* is) as
     // high as they, MEL_K_PLATE_H: $text (MEL_K_PX_BADGE, condensed, text 1)
     // between the pads MEL_K_PLATE_PAD on their plate (badge); the left at
-    // $x, the plate and the capitals centred at $y. The height of capitals
+    // $x, the plate and the line of the text at $y. The height of capitals
     // of MEL_K_PX_BADGE is a guess (mel_k_cap()), not measured on the device.
     /**
      * @param string $text
@@ -305,7 +305,7 @@ class MelKitComp extends MelKitLayout
 
     // The line of a group of a list (the tier "Не подтверждены" of the list of releases): $label (MEL_K_PX_ROW,
     // text 1) -s- $count (MEL_K_PX_SECONDARY, text 2) -s- the chevron MEL_K_ICON_GROUP in text 2, down when the group
-    // is folded, up when $open; the left at $x, the centre of the capitals of the label at $y; nothing at the right.
+    // is folded, up when $open; the left at $x, the line of the label at $y, the count on its baseline; nothing at the right.
     // $on: on the plate of the focus (the caller's, as of a row), white and on_accent2.
     /**
      * @param string $label
@@ -539,10 +539,11 @@ class MelKitComp extends MelKitLayout
     // block lays them out by the rhythm.
 
     // The block of facts of the info panel and the own card (r5 facts), from the top down by stack: the plates of
-    // the ratings (MEL_K_RATING_H) -s- the line of facts (MEL_K_PX_SECONDARY, text 2) -s- the line of the people
-    // (its label text 3 -MEL_K_CAST_GAP- the names text 2) -m- the description (MEL_K_PX_DESCRIPTION, text 1).
-    // No ratings and no age: no line of plates; no line of facts, of the people or no description: no such block,
-    // the gaps of the others stay. The strings of the lists are taken after mel_clean, the empty ones dropped. $d:
+    // the ratings (MEL_K_RATING_H) -s- the line of facts (MEL_K_PX_SECONDARY, text 2) -xs- the line of the people
+    // (its label text 3 -MEL_K_CAST_GAP- the names text 2) -s- the description (MEL_K_PX_DESCRIPTION, text 1); under
+    // the plates the gap is a step more than under a text (s before a line, m before the description).
+    // No ratings and no age: no line of plates; no line of facts, of the people or no description: no such block.
+    // The strings of the lists are taken after mel_clean, the empty ones dropped. $d:
     //   ratings   list of array(kind, name, value), the rates of mel_catv_fact_parts (not the output of
     //             mel_catv_facts: its entries text and age are skipped here): kind kp (MEL_K_RATING_KP_W wide), imdb
     //             (MEL_K_RATING_IMDB_W), another (by its text); the name text 2 MEL_K_RATING_PAD from the left,
@@ -560,7 +561,7 @@ class MelKitComp extends MelKitLayout
     // 0); desc_w, the width of the description (default $w); desc_lines, its most lines (default 3; the info
     // panel passes 4 without people: owner), the last cut with "…"; desc_step, its step (default
     // MEL_K_STEP_INFO_DESC, the card MEL_K_STEP_CARD_DESC). The edges: the top of the plates (else of the
-    // capitals of the first line), the baseline of the last line.
+    // capitals of the first line), the bottom of the last line.
     /**
      * @param array{ratings?: list<array{string, string, string}>, age?: string, facts?: list<string>, genres?: list<string>, countries?: list<string>, people_label?: string, people?: list<string>, desc?: string} $d
      * @param int $w
@@ -610,7 +611,7 @@ class MelKitComp extends MelKitLayout
         foreach ($blocks as $i => $b)
         {
             if ($i)
-                $gaps[] = 's';
+                $gaps[] = $i === 1 && $plates !== null ? 's' : 'xs';
         }
         $n = isset($o['desc_lines']) ? (int) $o['desc_lines'] : 3;
         $desc = isset($d['desc']) ? trim((string) $d['desc']) : '';
@@ -620,7 +621,7 @@ class MelKitComp extends MelKitLayout
             $blocks[] = self::text($desc, MEL_K_PX_DESCRIPTION, MEL_K_C_TEXT1, $x, 0, array('lines' => $n,
                 'w' => isset($o['desc_w']) ? (int) $o['desc_w'] : $w, 'ls' => $step - MEL_K_PX_DESCRIPTION));
             if (count($blocks) > 1)
-                $gaps[] = 'm';
+                $gaps[] = count($blocks) === 2 && $plates !== null ? 'm' : 's';
         }
         $y = isset($o['y']) ? (int) $o['y'] : 0;
         $out = $blocks ? self::stack($blocks, $gaps, $y, 'facts') : self::box(array(), $x, $y, 0, 0);
@@ -733,14 +734,14 @@ class MelKitComp extends MelKitLayout
     }
 
     // The list of sources of the settings on the TV (r5 sources_list), by stack: the caption $o['title']
-    // (MEL_K_PX_CAPTION, text 3; '' or none: no caption) -s- the lines of $items one under another, MEL_K_STEP_SETUP
+    // (MEL_K_PX_CAPTION, text 3; '' or none: no caption) -xs- the lines of $items one under another, MEL_K_STEP_SETUP
     // apart (a chip MEL_K_CHIP_H and the gap s), the last one $o['more'] («и ещё 2»; '' or none: none) with the
     // icon k_icon_ellipsis. Which sources, in which order (the main one first, up to three) and the words: the
     // screen's; the list draws them. A line of $items (its keys do not matter, the lines go in its order): icon,
     // the kind (k_icon_*, MEL_K_ICON_SETUP_SOURCE, text 2, its box) -MEL_K_ICON_GAP_SETUP_SOURCE- name
     // (MEL_K_PX_SECONDARY, text 1) and detail (« · » before it, text 2; optional: «Debrid · Real-Debrid», as the
     // lines of the page) -MEL_K_CHIP_BEFORE- the chips, array(text, kind) of chip, MEL_K_CHIP_GAP apart
-    // (optional); all on the centre of the capitals of the name. $w: the width of a line (0: not cut), the detail
+    // (optional); the icon and the chips on the line of the name, the detail on its baseline. $w: the width of a line (0: not cut), the detail
     // cut with "…" first, then the name with no detail. $o: x, the left of the caption and of the icons (default
     // 0); y, the top of the block (default 0); title, more. The edges: the top of the capitals of the caption
     // (else the visible top of the first line: of the main one its chip, as r5), the visible bottom of the last
@@ -802,7 +803,7 @@ class MelKitComp extends MelKitLayout
                 count($lines) * MEL_K_STEP_SETUP, 'more');
         if ($lines)
             $blocks[] = self::join('lines', $lines);
-        $out = $blocks ? self::stack($blocks, 's', isset($o['y']) ? (int) $o['y'] : 0, 'sources')
+        $out = $blocks ? self::stack($blocks, 'xs', isset($o['y']) ? (int) $o['y'] : 0, 'sources')
             : self::box(array(), $x, isset($o['y']) ? (int) $o['y'] : 0, 0, 0);
         $out['kind'] = 'sources';
         return $out;

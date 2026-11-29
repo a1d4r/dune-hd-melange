@@ -475,11 +475,13 @@ function mel_tsf_card($s, $j, $lang)
     $y = MEL_TSF_FIELDS_MID;
     foreach ($fields as $f)
     {
-        $l = MelKit::text(mel_tr($lang, $f[0]), MEL_K_PX_CAPTION, MEL_K_C_TEXT3, MEL_GC_CX + 2, $y,
+        $l = MelKit::text(mel_tr($lang, $f[0]), MEL_K_PX_CAPTION, MEL_K_C_TEXT3, MEL_GC_CX + 2, 0,
             array('w' => MEL_TSF_VX - MEL_GC_CX - MEL_K_GAP_XS));
-        $v = MelKit::text($f[1], MEL_K_PX_SECONDARY, MEL_K_C_TEXT1, MEL_TSF_VX, $y,
+        $v = MelKit::text($f[1], MEL_K_PX_SECONDARY, MEL_K_C_TEXT1, MEL_TSF_VX, 0,
             array('w' => $vw, 'ls' => MEL_TSF_FIELD_LH - MEL_K_PX_SECONDARY));
-        $d = array_merge($d, $l['defs'], $v['defs']);
+        // One line: the value on the baseline of its label.
+        $row = MelKit::line(array($l, $v), $y, 'tsf field');
+        $d = array_merge($d, $row['defs']);
         $y += MEL_TSF_FIELD_LH * count($f[1]) + 10;
     }
     return $d;

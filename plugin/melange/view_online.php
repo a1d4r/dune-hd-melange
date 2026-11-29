@@ -1033,7 +1033,7 @@ function mel_lpv_card($st, $v, $i, $q = null)
     $side = array(MelKit::text($r['src'], MEL_K_PX_LIST_LEAD, MEL_K_C_TEXT1, $sx, 0, $so));
     if ($q !== '')
         $side[] = MelKit::text(mel_lpv_tr($lang, 'lp_side_q', array('q' => $q)), MEL_K_PX_ROW, MEL_K_C_TEXT2, $sx, 0, $so);
-    $side = MelKit::stack($side, 'm', 0, 'side');
+    $side = MelKit::stack($side, 's', 0, 'side');
     $fields = $bal ? array() : array(array('lp_card_voice', mel_lpv_voice_text($v, $r, $lang)));
     $fields[] = array('lp_card_quality', $q !== '' ? mel_lpv_tr($lang, 'lp_side_q', array('q' => $q)) :
         mel_tr($lang, 'lp_card_q_none'));
@@ -1046,7 +1046,7 @@ function mel_lpv_card($st, $v, $i, $q = null)
         $blocks[] = mel_gc_field(mel_tr($lang, $f[0]), MelKit::wrap($f[1], MEL_K_PX_SECONDARY, '', MEL_GC_CW - MEL_GC_VX, 2),
             MEL_GC_LH);
     // Under the poster's place even without a poster.
-    $under = MelKit::stack($blocks, 'm', MEL_GC_PH + MEL_K_GAP_M, 'card');
+    $under = MelKit::stack($blocks, 's', MEL_GC_PH + MEL_K_GAP_M, 'card');
     return array_merge($side['defs'], $under['defs']);
 }
 

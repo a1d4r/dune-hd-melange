@@ -4,8 +4,9 @@
 // once: one call measures and draws, by the width model of the shell
 // (kit_font.php: the sum of floor(advance * size / upem), no kerning). Every
 // builder returns an item, its components and its visible edges; row and
-// stack lay items out by those edges (the top of the capitals, the baseline,
-// the strokes of an icon, the edge of a box), not by their boxes.
+// stack lay items out by those edges (the top of the capitals, the bottom of
+// the descenders, the strokes of an icon, the edge of a box), not by their
+// boxes.
 // The base of the classes of the kit (MelKitComp of kit_comp.php, MelKit of
 // kit.php), which the callers name as MelKit::; it calls no component and no
 // builder of a screen. Required by kit_comp.php; calls mel_log (main.php), mel_clean
@@ -22,16 +23,25 @@
 //   x0, x1    the visible left and right (a text: its advances by the model;
 //             a component on a plate: the plate);
 //   top, bottom  the visible top and bottom: of a text the top of its
-//             capitals and its (last) baseline, of an icon its strokes;
-//   mid       the line a row aligns it by: of a text the centre of its
-//             capitals (first line), of an icon of its strokes, of a row its
-//             line, of a stack that of its first block;
-//   cy        the point it was asked to be centred at (a text: its box top +
-//             h / 2, the centre of the capitals +-0.8 px [device]);
+//             capitals and the bottom of the descenders of its (last) line,
+//             its baseline + round(MEL_K_LINE_DESC * px) whatever its letters
+//             (a line of capitals keeps the room of a "g"); of an icon its
+//             strokes;
+//   mid       the line a row aligns it by: of a text its line, between the
+//             centre of its capitals and that of its small letters -
+//             MEL_K_LINE_MID * px above the baseline of its first line, one
+//             number for the kit; of an icon the centre of its strokes, of a
+//             plate round a text the line of that text (the plate is centred
+//             on it), of a row its line, of a stack that of its first block;
+//   cy        the point it was asked to be centred at (a text: its line);
+//   base      only of a text and of what starts with one bare (a row, a
+//             stack, a group of it; not a plate with a text): the baseline of
+//             its first line. The texts of a row stand on one baseline, its
+//             icons and plates on the line of its first text;
 //   caps      it is or starts with a text (a row aligns to the first such);
 //   ids       the ids of its components: those given as $o['id'] (at work
 //             too); in a test also the mk<n> the others get for the trace.
-// A text also has w, px, face, lines, base (of its first line), step.
+// A text also has w, px, face, lines, step.
 
 require_once dirname(__FILE__) . '/gcomps.php';
 
@@ -42,8 +52,9 @@ class MelKitLayout
     // stack add array('kind', 'name', 'token', 'els'): token, the gap as
     // given (a name of the rhythm xs, s, m, l or px; or a list of one per
     // pair); els, of each element its ids and its edges after the layout
-    // (x0, x1, top, bottom, mid), what check_align holds to the token.
-    /** @var list<array{kind: string, name: string, token: int|string|list<int|string>, els: list<array{ids: list<string>, x0: int, x1: int, top: int, bottom: int, mid: int|float}>}>|null */
+    // (x0, x1, top, bottom, mid; base, null of what has none), what
+    // check_align holds to the token.
+    /** @var list<array{kind: string, name: string, token: int|string|list<int|string>, els: list<array{ids: list<string>, x0: int, x1: int, top: int, bottom: int, mid: int|float, base: int|null}>}>|null */
     public static $trace = null;
     /** @var array{wide: string, faces: array<string, array{upem: int, avg: int, w: array<string, int>}>}|null */
     private static $font = null;
@@ -496,8 +507,9 @@ class MelKitLayout
         return array(self::cut($s, $px, $face, (int) $o['w']));
     }
 
-    // A text (valid UTF-8, see utf8) with the centre of its capitals at $y,
-    // starting at $x. $o: face (MEL_K_FACE_*, default regular); w, the width
+    // A text (valid UTF-8, see utf8) with its line (mid: MEL_K_LINE_MID * $px
+    // above its baseline, a little under the centre of its capitals) at $y,
+    // to a pixel of the baseline, starting at $x. $o: face (MEL_K_FACE_*, default regular); w, the width
     // it may take (cut with "…"; with lines, wrapped); lines, the most lines
     // (default 1: a label each, the step $px + ls; without w logged, one
     // line); ls, line_spacing (default 0); id (of a line: id_<n> when
@@ -534,9 +546,11 @@ class MelKitLayout
         $h = $px + 2 * (int) ceil($px / 4);
         $caps = mel_k_cap();
         $cap = isset($caps[$px]) ? $caps[$px] : 0.7135 * $px;
-        $top = (int) round($y - $h / 2);
-        // The baseline in a box of LAYOUT_FIX [device, the probe of the metric].
-        $base = $top + intval(($h - $px) / 2) + (int) round(($px + $cap) / 2);
+        $line = MEL_K_LINE_MID * $px;
+        $base = (int) round($y + $line);
+        // The box of that baseline, LAYOUT_FIX [device, the probe of the metric]: base = top + (h - px) / 2 +
+        // round((px + cap) / 2).
+        $top = $base - intval(($h - $px) / 2) - (int) round(($px + $cap) / 2);
         $step = $px + $ls;
         $more = $face !== '' ? array(GCompTtfLabelDef::font_face => $face) : array();
         $defs = array();
@@ -553,8 +567,9 @@ class MelKitLayout
                 $ids[] = $id;
         }
         return array('kind' => 'text', 'defs' => $defs, 'x0' => $x, 'x1' => $x + $w,
-            'top' => $base - (int) round($cap), 'bottom' => $base + (count($lines) - 1) * $step,
-            'mid' => $base - $cap / 2, 'cy' => $top + $h / 2, 'caps' => true, 'ids' => $ids,
+            'top' => $base - (int) round($cap),
+            'bottom' => $base + (count($lines) - 1) * $step + (int) round(MEL_K_LINE_DESC * $px),
+            'mid' => $base - $line, 'cy' => $base - $line, 'caps' => true, 'ids' => $ids,
             'w' => $w, 'px' => $px, 'face' => $face, 'lines' => $lines, 'base' => $base, 'step' => $step);
     }
 
@@ -719,18 +734,22 @@ class MelKitLayout
         $els = array();
         foreach ($items as $it)
             $els[] = array('ids' => $it['ids'], 'x0' => $it['x0'], 'x1' => $it['x1'], 'top' => $it['top'],
-                'bottom' => $it['bottom'], 'mid' => $it['mid']);
+                'bottom' => $it['bottom'], 'mid' => $it['mid'], 'base' => isset($it['base']) ? $it['base'] : null);
         self::$trace[] = array('kind' => $kind, 'name' => $name, 'token' => $gap, 'els' => $els);
     }
 
     // The items one after another, $gap (a token: px or a name of the rhythm
     // xs, s, m, l; or a list of one per pair)
-    // between the visible right of one and the left of the next, their mid on
-    // the centre of the capitals of the first text (else of the first item),
-    // to a pixel. $x: the left of the first (default: where it is); $y: the
-    // centre the first text is set at (default: where it is). $by_text: its
+    // between the visible right of one and the left of the next. One rule of
+    // the vertical for every row: its line is that of its first text (else of
+    // its first item); its texts (what has a base) stand on one baseline, the
+    // first of them on the line; its icons and plates have their mid on the
+    // line, to a pixel. So a small text beside a large one shares its
+    // baseline, and a plate with a text is centred as an icon is. $x: the
+    // left of the first (default: where it is); $y: where the line of the
+    // first text is set (default: where it is). $by_text: its
     // top and bottom those of its texts (the top of the capitals of the first,
-    // the baseline of the last), not of all its items: a row with a text in a
+    // the bottom of the last), not of all its items: a row with a text in a
     // stack, its icon or a smaller text on its line, the rhythm by the text
     // (as check_align takes the edge of such a block).
     /**
@@ -756,14 +775,26 @@ class MelKitLayout
         if ($y !== null && $items)
             $items[$ref] = self::move($items[$ref], 0, (int) round($y - $items[$ref]['cy']));
         $line = $items ? $items[$ref]['mid'] : 0;
+        // The baseline of the row: of its first text, set by the line.
+        $base = null;
         $at = $x !== null ? $x : ($items ? $items[0]['x0'] : 0);
         foreach ($items as $i => $it)
         {
-            $items[$i] = self::move($it, $at - $it['x0'], $i === $ref ? 0 : (int) round($line - $it['mid']));
+            if ($i === $ref)
+                $dy = 0;
+            elseif ($base !== null && isset($it['base']))
+                $dy = $base - $it['base'];
+            else
+                $dy = (int) round($line - $it['mid']);
+            $items[$i] = self::move($it, $at - $it['x0'], $dy);
+            if ($base === null && isset($items[$i]['base']))
+                $base = $items[$i]['base'];
             $at = $items[$i]['x1'] + ($i + 1 < count($items) ? self::gap($gap, $i, 'row', $name) : 0);
         }
         $out = self::join('row', $items);
         $out['mid'] = $line;
+        if ($base !== null)
+            $out['base'] = $base;
         if ($items)
         {
             $out['cy'] = $items[$ref]['cy'];
@@ -787,8 +818,10 @@ class MelKitLayout
 
     // The blocks from the top down, $gap (a token, by its name of the rhythm
     // xs, s, m, l for check_align, or px; or a list of one per pair) between
-    // the visible bottom of one and the top of the next (a baseline to the
-    // top of the capitals, the strokes of an icon, the edge of a box).
+    // the visible bottom of one and the top of the next (the descenders of a
+    // text to the top of the capitals, the strokes of an icon, the edge of a
+    // box). Under a text the gap is a step of the rhythm less than under a
+    // plate for the same look: its bottom has the room of the descenders.
     // $y: the top of the first (default: where it is). Their x stay.
     /**
      * @param list<MelKitItem> $blocks
@@ -812,6 +845,8 @@ class MelKitLayout
             $out['mid'] = $blocks[0]['mid'];
             $out['cy'] = $blocks[0]['cy'];
             $out['caps'] = $blocks[0]['caps'];
+            if (isset($blocks[0]['base']))
+                $out['base'] = $blocks[0]['base'];
         }
         if (self::$trace !== null)
             self::trace('stack', $blocks, $gap, $name);
@@ -819,8 +854,8 @@ class MelKitLayout
     }
 
     // The items set by their own x as one row (see row): the gaps between
-    // them as they are, their lines on the centre of the capitals of the
-    // first text at $y - a line of a list whose items stand in columns.
+    // them as they are, the line of the first text at $y - a line of a list
+    // whose items stand in columns.
     /**
      * @param list<MelKitItem> $items
      * @param int|float $y

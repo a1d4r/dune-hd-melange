@@ -133,7 +133,7 @@ class MelKit extends MelKitComp
         return self::cut($value, MEL_K_PX_ROW, MEL_K_FACE_REGULAR, max(0, $room));
     }
 
-    // The head of a panel: the title (MEL_K_PX_PANEL_HEAD, text 1) with the centre of its capitals at
+    // The head of a panel: the title (MEL_K_PX_PANEL_HEAD, text 1) with its line at
     // MEL_K_PANEL_TITLE_Y + MEL_K_PANEL_TITLE_H / 2, from the left of the content, cut to its width; $back (a submenu
     // in the place of the panel): ‹ before it (k_icon_chevron-left MEL_K_ICON_PANEL_BACK, text 2), the content edge
     // at its strokes, -s- the title (r6 panel_title).
@@ -184,7 +184,7 @@ class MelKit extends MelKitComp
     }
 
     // The side panel V2 over a screen (r5 panel, r6 sub_panel) from the top down by stack: the head (panel_head)
-    // [-s- sub] -l- (after sub -m-) the groups of lines, -s- a rule (MEL_K_C_LINE, 1 px) -s- between them; the last
+    // [-xs- sub] -m- (after sub -s-) the groups of lines, -s- a rule (MEL_K_C_LINE, 1 px) -s- between them; the last
     // group is the list: its lines in the panel {id}_rows inside the clipping panel {id}_list, MEL_K_PANEL_VIS of them
     // shown from line top, more: the scroll bar (bar scroll, MEL_K_PANEL_SCROLL_W, MEL_K_GAP_XS from the right edge of
     // the panel, its thumb {id}_thumb) on the right of the list; then -s- the hint «› hint» (the key of RIGHT: hint),
@@ -197,7 +197,7 @@ class MelKit extends MelKitComp
     //   x       the left of the panel (default 1920 - MEL_K_PANEL_W; 1920: off the screen, to slide in);
     //   groups  lists of lines, a line array('id' => the id of its group, …$r of panel_row);
     //   top     the first line of the list shown (default 0; kept within the list); of a text the first one shown;
-    //   text    a panel of texts, no groups: the texts with no cursor (panel_text) -l- under the head;
+    //   text    a panel of texts, no groups: the texts with no cursor (panel_text) -m- under the head;
     //   hint, note  '' or none: none; done: null or array('label', 'count', 'state') of panel_done.
     // Its edges: the screen; ids: those of its components with ids.
     /**
@@ -215,7 +215,7 @@ class MelKit extends MelKitComp
         if ($sub !== '')
         {
             $blocks[] = self::text($sub, MEL_K_PX_SECONDARY, MEL_K_C_TEXT2, $cx0, 0, array('w' => $W - 2 * $cx0));
-            $gaps[] = 's';
+            $gaps[] = 'xs';
         }
         $groups = $v['groups'];
         $last = count($groups) - 1;
@@ -229,7 +229,7 @@ class MelKit extends MelKitComp
                 $gaps[] = 's';
             }
             else
-                $gaps[] = $sub !== '' ? 'm' : 'l';
+                $gaps[] = $sub !== '' ? 's' : 'm';
             $rows = array();
             foreach ($lines as $k => $r)
                 $rows[] = self::panel_row(isset($r['id']) ? $r['id'] : '', $r, $k * MEL_K_STEP_PANEL);
@@ -240,7 +240,7 @@ class MelKit extends MelKitComp
         {
             $t = self::panel_text($p, $v['text'], isset($v['top']) ? (int) $v['top'] : 0);
             $blocks[] = $t['it'];
-            $gaps[] = 'l';
+            $gaps[] = 'm';
         }
         if (isset($v['hint']) && $v['hint'] !== '')
         {
@@ -330,12 +330,12 @@ class MelKit extends MelKitComp
 
     // The texts of a panel with no cursor and no action (the reasons of the errors; owner 27.11.2026), a page of them
     // from text $top (kept within what pages there are): each MEL_K_PX_SECONDARY, text 1, from the left of the content,
-    // wrapped in 2 lines a step MEL_K_STEP_PANEL_TEXT (more: the second ends with "…"), -m- between them; as many whole
-    // ones as fit MEL_K_PANEL_TEXT_H from the top of the capitals of the first to the last baseline (one at least),
+    // wrapped in 2 lines a step MEL_K_STEP_PANEL_TEXT (more: the second ends with "…"), -s- between them; as many whole
+    // ones as fit MEL_K_PANEL_TEXT_H from the top of the capitals of the first to the bottom of the last (one at least),
     // what does not fit whole is of the next page. The last page is full: it ends with the last text. More than a
     // page: the scroll bar (bar scroll, as that of the list, MEL_K_PANEL_TEXT_H high) with its thumb at the page.
     // -> it, the group {$p}_text (the panel wide, MEL_K_PANEL_TEXT_H high whatever the page: a key changes the page by
-    // its children; its top the top of the capitals of the first text, its bottom of a single page the last baseline);
+    // its children; its top the top of the capitals of the first text, its bottom of a single page that of the last);
     // top, the first text shown; up, down: the first text of the page before and after (top itself: none).
     /**
      * @param string $p
@@ -356,23 +356,23 @@ class MelKit extends MelKitComp
         {
             $its[] = self::text($s, MEL_K_PX_SECONDARY, MEL_K_C_TEXT1, $cx0, 0, array('w' => $W - 2 * $cx0, 'lines' => 2,
                 'ls' => MEL_K_STEP_PANEL_TEXT - MEL_K_PX_SECONDARY));
-            $at[] = $at[$i] + $its[$i]['bottom'] - $its[$i]['top'] + MEL_K_GAP_M;
+            $at[] = $at[$i] + $its[$i]['bottom'] - $its[$i]['top'] + MEL_K_GAP_S;
         }
         // The first text of the last page: the rest fits from it.
-        for ($max = 0; $max < $n - 1 && $at[$n] - MEL_K_GAP_M - $at[$max] > $H; $max++);
+        for ($max = 0; $max < $n - 1 && $at[$n] - MEL_K_GAP_S - $at[$max] > $H; $max++);
         $top = max(0, min($top, $max));
-        for ($end = $top + 1; $end < $n && $at[$end + 1] - MEL_K_GAP_M - $at[$top] <= $H; $end++);
-        for ($up = $top; $up > 0 && $at[$top] - MEL_K_GAP_M - $at[$up - 1] <= $H; $up--);
+        for ($end = $top + 1; $end < $n && $at[$end + 1] - MEL_K_GAP_S - $at[$top] <= $H; $end++);
+        for ($up = $top; $up > 0 && $at[$top] - MEL_K_GAP_S - $at[$up - 1] <= $H; $up--);
         $parts = array(self::box(array(), 0, 0, $W, $H));
         if ($n)
-            $parts[] = self::stack(array_slice($its, $top, $end - $top), 'm', 0, 'panel text');
+            $parts[] = self::stack(array_slice($its, $top, $end - $top), 's', 0, 'panel text');
         if ($max > 0)
             $parts[] = self::bar('scroll', $W - MEL_K_GAP_XS - MEL_K_PANEL_SCROLL_W, 0, MEL_K_PANEL_SCROLL_W, $H,
                 $at[$top] / $at[$max], array('part' => ($at[$end] - $at[$top]) / $at[$n], 'id' => "{$p}_thumb"));
         $it = self::group("{$p}_text", self::join('panel_text', $parts));
         // Its visible bottom: that of the last text of a single page (no bar down to the end of the page).
         if (!$max && $n)
-            $it['bottom'] = $it['top'] + $at[$n] - MEL_K_GAP_M;
+            $it['bottom'] = $it['top'] + $at[$n] - MEL_K_GAP_S;
         return array('it' => $it, 'top' => $top, 'up' => $top > 0 ? min($up, $top - 1) : 0,
             'down' => min($end, $max));
     }
@@ -385,9 +385,9 @@ class MelKit extends MelKitComp
     // the screen: the plate dialog and over it its outline dialog_line. In it from the top down by stack, -l- from its
     // top: the head {id}_head, the title (MEL_K_PX_STATUS_TITLE, text 1, 2 lines a step MEL_K_STEP_DIALOG_TITLE) after
     // the icon (MEL_K_ICON_DIALOG, its box at MEL_K_DIALOG_PAD -MEL_K_ICON_GAP_DIALOG- the title, on the centre of the
-    // capitals of its first line; the rhythm goes by the title, the icon stands over it, as r6) -m- the text {id}_text
-    // (MEL_K_PX_DESCRIPTION, text 2, 3 lines a step MEL_K_STEP_DIALOG_TEXT) -l- the buttons {id}_b0, {id}_b1, …
-    // (button, MEL_K_DIALOG_BTN_GAP apart, from MEL_K_DIALOG_PAD) -l- the bottom of the window. The text and what
+    // capitals of its first line; the rhythm goes by the title, the icon stands over it, as r6) -s- the text {id}_text
+    // (MEL_K_PX_DESCRIPTION, text 2, 3 lines a step MEL_K_STEP_DIALOG_TEXT) -m- the buttons {id}_b0, {id}_b1, …
+    // (button, MEL_K_DIALOG_BTN_GAP apart, from MEL_K_DIALOG_PAD) -l- the bottom of the window (no buttons: -m-). The text and what
     // follows it start where the title does. A line of buttons wider than the window: the window wider, up to
     // MEL_K_DIALOG_W_MAX (the title and the text with it); wider still, the buttons that do not fit on a second line,
     // from the left too, -s- under the first (lead 19.11, in «the buttons in a line on the left» of the owner). $v:
@@ -414,25 +414,25 @@ class MelKit extends MelKitComp
             $blocks[] = self::wide("{$f['p']}_text", self::text($text, MEL_K_PX_DESCRIPTION, MEL_K_C_TEXT2, $f['tx'], 0,
                 array('w' => $f['tw'], 'lines' => 3, 'ls' => MEL_K_STEP_DIALOG_TEXT - MEL_K_PX_DESCRIPTION)), $f['tx'],
                 $f['W'] - MEL_K_DIALOG_PAD);
-            $gaps[] = 'm';
+            $gaps[] = 's';
         }
-        return self::framed($f, $blocks, $gaps);
+        return self::framed($f, $blocks, $gaps, 'm');
     }
 
     // The wait window over a screen (owner 19.11: the wait of a screen of ours is a window over it; owner 27.11.2026,
     // frames P1: the bar is the main thing, nothing wraps): the frame of the dialog (see dialog: the shade, the window,
     // the head, the buttons), its title one line, and on its line at the right pad the time {id}_time
     // (MEL_K_PX_SECONDARY, text 3: «прошло 25 с»; the title cut MEL_K_GAP_M before it). Under the head by stack:
-    //   -m- the facts {id}_facts (MEL_K_PX_SECONDARY, text 3: «Джентльмены (2019) · 4K · Remux · 24.2 ГБ»; '' or
+    //   -s- the facts {id}_facts (MEL_K_PX_SECONDARY, text 3: «Джентльмены (2019) · 4K · Remux · 24.2 ГБ»; '' or
     //       none: no block);
-    //   -l- (with no facts -m-) the stage {id}_stage: the stage on the left («Буфер»), the count at the right pad
+    //   -m- (with no facts -s-) the stage {id}_stage: the stage on the left («Буфер»), the count at the right pad
     //       («28 из 32 МБ»), both MEL_K_PX_DESCRIPTION, text 2; always there, either may be '';
-    //   -s- the bar {id}_bar (bar wait MEL_K_DIALOG_BAR_H high, done share of it), always there: the empty track at 0;
+    //   -xs- the bar {id}_bar (bar wait MEL_K_DIALOG_BAR_H high, done share of it), always there: the empty track at 0;
     //   -m- the foot {id}_foot: two facts at the edges (MEL_K_PX_SECONDARY), foot_l on the left in the colour of
     //       foot_tone («Скорость 17 Мбит/с, нужно ~69 Мбит/с» in warn), foot_r at the right pad in text 3 («Пиров 9 из
     //       31, сидов 8»); there by foot (bool: what the wait said at its open - a tick with both '' leaves the
     //       line empty, the window keeps its height); foot not given: there when either fact is;
-    //   -l- the buttons.
+    //   -m- the buttons (under the bar, with no foot: -l-).
     // Every text is one line: the facts cut with «…» at the width of the content; of two at the edges the right one
     // whole (wider than the content: cut), the left one cut MEL_K_GAP_M before it. $v: id, icon, tone, title, buttons
     // (as dialog), time, facts, stage, count, share (0..1; none: 0), foot, foot_l, foot_r, foot_tone ('' text 3, warn,
@@ -455,25 +455,26 @@ class MelKit extends MelKitComp
         {
             $blocks[] = self::wide("{$p}_facts", self::text($facts, MEL_K_PX_SECONDARY, MEL_K_C_TEXT3, $x0, 0,
                 array('w' => $f['tw'])), $x0, $x1);
-            $gaps[] = 'm';
+            $gaps[] = 's';
         }
         $blocks[] = self::wide("{$p}_stage", self::sides(isset($v['stage']) ? (string) $v['stage'] : '',
             isset($v['count']) ? (string) $v['count'] : '', MEL_K_PX_DESCRIPTION, MEL_K_C_TEXT2, MEL_K_C_TEXT2, $x0, $x1,
             'wait stage'), $x0, $x1);
-        $gaps[] = $facts !== '' ? 'l' : 'm';
+        $gaps[] = $facts !== '' ? 'm' : 's';
         $blocks[] = self::group("{$p}_bar", self::bar('wait', $x0, 0, $f['tw'], MEL_K_DIALOG_BAR_H,
             isset($v['share']) ? (float) $v['share'] : 0));
-        $gaps[] = 's';
+        $gaps[] = 'xs';
         $fl = isset($v['foot_l']) ? (string) $v['foot_l'] : '';
         $fr = isset($v['foot_r']) ? (string) $v['foot_r'] : '';
-        if (isset($v['foot']) ? $v['foot'] : $fl !== '' || $fr !== '')
+        $foot = isset($v['foot']) ? (bool) $v['foot'] : $fl !== '' || $fr !== '';
+        if ($foot)
         {
             $blocks[] = self::wide("{$p}_foot", self::sides($fl, $fr, MEL_K_PX_SECONDARY, self::tone_color(
                 'wait foot tone', isset($v['foot_tone']) ? (string) $v['foot_tone'] : '', MEL_K_C_TEXT3), MEL_K_C_TEXT3,
                 $x0, $x1, 'wait foot'), $x0, $x1);
             $gaps[] = 'm';
         }
-        return self::framed($f, $blocks, $gaps);
+        return self::framed($f, $blocks, $gaps, $foot ? 'm' : 'l');
     }
 
     // --- The screen of an error or a wait of the whole screen (stage 6b-2): the builder. Its folder, keys and ticks:
@@ -485,18 +486,20 @@ class MelKit extends MelKitComp
     //             fails) under the mask k_mask_page; none (bg '') the background of the screens with no
     //             title (page_back). With no logo (bg '' or logo false) the head of Melange: its logo MEL_K_PAGE_LOGO
     //             at (MEL_K_PAGE_X, MEL_K_PAGE_LOGO_Y) -m- «Melange» (MEL_K_PX_PAGE_TITLE, text 1, the top of its
-    //             capitals at MEL_K_PAGE_NAME_Y) -s- sub (MEL_K_PX_CAPTION, text 3: «Каталог», the name of the title;
+    //             capitals at MEL_K_PAGE_NAME_Y) -xs- sub (MEL_K_PX_CAPTION, text 3: «Каталог», the name of the title;
     //             '' none);
     //   {id}_col  the column, from the top down by stack: the bottom of the logo of card/v1 (MEL_K_PAGE_LOGO_BOTTOM) -l-
     //             (no logo: from MEL_K_PAGE_TOP) the head {id}_head, the icon (MEL_K_ICON_PAGE, its box at
-    //             MEL_K_PAGE_X -MEL_K_ICON_GAP_PAGE- the title, on the centre of its capitals; the rhythm goes by the
-    //             title) and the title (MEL_K_PX_PAGE_TITLE, text 1, one line cut with «…» at MEL_K_PAGE_TEXT_W) -s- the
-    //             text {id}_text (MEL_K_PX_DESCRIPTION, text 2, 3 lines a step MEL_K_STEP_DIALOG_TEXT) -m- the bar
+    //             MEL_K_PAGE_X -MEL_K_ICON_GAP_PAGE- the title, on its line; the rhythm goes by the
+    //             title) and the title (MEL_K_PX_PAGE_TITLE, text 1, one line cut with «…» at MEL_K_PAGE_TEXT_W) -xs- the
+    //             text {id}_text (MEL_K_PX_DESCRIPTION, text 2, 3 lines a step MEL_K_STEP_DIALOG_TEXT) -s- the bar
     //             {id}_bar (bar wait MEL_K_DIALOG_BAR_H high, MEL_K_PAGE_BAR_W wide, done share of it) -s- the live
-    //             line {id}_live (MEL_K_PX_SECONDARY, text 3: «прошло 25 с») -l- the buttons {id}_b0, {id}_b1, …
+    //             line {id}_live (MEL_K_PX_SECONDARY, text 3: «прошло 25 с») -m- the buttons {id}_b0, {id}_b1, …
     //             (button, MEL_K_DIALOG_BTN_GAP apart, from MEL_K_PAGE_X) -l- the detail {id}_detail
-    //             (MEL_K_PX_CAPTION, text 3, from MEL_K_PAGE_X: «Код ошибки плеера: 99»). The text, the bar and the
-    //             live line start where the title does; a block '' or none (share null) is not there.
+    //             (MEL_K_PX_CAPTION, text 3, from MEL_K_PAGE_X: «Код ошибки плеера: 99»). The gaps as named are
+    //             those of a full column: under a text a gap is a step less than under the bar or the buttons (the
+    //             live line under a text -xs-, the buttons under the bar -l-, the detail under a text -m-). The text,
+    //             the bar and the live line start where the title does; a block '' or none (share null) is not there.
     // $v: id (default err); bg, nl (null none), logo (bool), sub; icon (k_icon_*, '' none), tone (as dialog: '' text 2,
     // warn, err, ok); title, text, live, share, detail; buttons (as dialog, 3 at most). Every block of the column is a group of
     // its id, the head, the text and the live line as wide as the column: a key or a tick changes a block by its
@@ -535,26 +538,30 @@ class MelKit extends MelKitComp
                 MEL_K_ICON_GAP_PAGE, $x, null, 'page head', true);
         }
         $blocks[] = self::wide("{$p}_head", $head, $x, $x1);
+        // The last block ends with a text: the gap under it a step less (its bottom has the descenders).
+        $txt = true;
         $text = isset($v['text']) ? (string) $v['text'] : '';
         if ($text !== '')
         {
             $blocks[] = self::wide("{$p}_text", self::text($text, MEL_K_PX_DESCRIPTION, MEL_K_C_TEXT2, $tx, 0,
                 array('w' => MEL_K_PAGE_TEXT_W, 'lines' => 3, 'ls' => MEL_K_STEP_DIALOG_TEXT - MEL_K_PX_DESCRIPTION)),
                 $tx, $x1);
-            $gaps[] = 's';
+            $gaps[] = 'xs';
         }
         if (isset($v['share']))
         {
             $blocks[] = self::group("{$p}_bar", self::bar('wait', $tx, 0, MEL_K_PAGE_BAR_W, MEL_K_DIALOG_BAR_H,
                 (float) $v['share']));
-            $gaps[] = 'm';
+            $gaps[] = 's';
+            $txt = false;
         }
         $live = isset($v['live']) ? (string) $v['live'] : '';
         if ($live !== '')
         {
             $blocks[] = self::wide("{$p}_live", self::text($live, MEL_K_PX_SECONDARY, MEL_K_C_TEXT3, $tx, 0,
                 array('w' => MEL_K_PAGE_TEXT_W)), $tx, $x1);
-            $gaps[] = 's';
+            $gaps[] = $txt ? 'xs' : 's';
+            $txt = true;
         }
         $bs = isset($v['buttons']) && is_array($v['buttons']) ? $v['buttons'] : array();
         if (count($bs) > 3)
@@ -566,14 +573,15 @@ class MelKit extends MelKitComp
         if ($items)
         {
             $blocks[] = self::row($items, MEL_K_DIALOG_BTN_GAP, $x, null, 'page buttons');
-            $gaps[] = 'l';
+            $gaps[] = $txt ? 'm' : 'l';
+            $txt = false;
         }
         $detail = isset($v['detail']) ? (string) $v['detail'] : '';
         if ($detail !== '')
         {
             $blocks[] = self::group("{$p}_detail", self::text($detail, MEL_K_PX_CAPTION, MEL_K_C_TEXT3, $x, 0,
                 array('w' => $x1 - $x)));
-            $gaps[] = 'l';
+            $gaps[] = $txt ? 'm' : 'l';
         }
         $body = self::stack($blocks, $gaps, $logo ? MEL_K_PAGE_LOGO_BOTTOM : MEL_K_PAGE_TOP, 'page');
         $out = self::box(array(mel_gc_panel("{$p}_bg", mel_gc_at(1920, 1080, 0, 0), $back),
@@ -591,23 +599,26 @@ class MelKit extends MelKitComp
     //               error_screen;
     //   {id}_col    the left column, from MEL_K_PAGE_TOP down by stack:
     //               the status {id}_status, the icon (MEL_K_ICON_SETUP_STATUS, its box at MEL_K_PAGE_X
-    //               -MEL_K_ICON_GAP_PAGE- the title, on the centre of its capitals; the rhythm goes by the title) and
+    //               -MEL_K_ICON_GAP_PAGE- the title, on its line; the rhythm goes by the title) and
     //               the title (MEL_K_PX_STATUS_TITLE, text 1);
-    //               -s- its lines {id}_l0, {id}_l1 (MEL_K_PX_SECONDARY, text 2; two at most);
-    //               -l- the sources {id}_src (sources: the caption sources_title, the lines MEL_K_SETUP_SOURCES_W wide,
+    //               -xs- its lines {id}_l0, {id}_l1 (MEL_K_PX_SECONDARY, text 2; two at most);
+    //               -m- the sources {id}_src (sources: the caption sources_title, the lines MEL_K_SETUP_SOURCES_W wide,
     //               more; the caption and more cut with «…» at that width too), none with no source;
     //               -s- the note under the list {id}_note (MEL_K_PX_CAPTION, text 2, cut with «…» at
-    //               MEL_K_SETUP_NOTE_W: «Ключ для «TorBox» — на телефоне…»);
-    //               -l- the buttons one under another, {id}_b0 -s- {id}_b1 … (button, from MEL_K_PAGE_X), under a button
-    //               -s- its caption {id}_c<n> (MEL_K_PX_CAPTION, text 2, from MEL_K_PAGE_X).
+    //               MEL_K_SETUP_NOTE_W: «Ключ для «TorBox» — на телефоне…»; -xs- when the last line of the list has
+    //               no chip: it ends with a text);
+    //               -m- (under a list that ends with a chip -l-) the buttons one under another, {id}_b0 -s- {id}_b1 … (button, from
+    //               MEL_K_PAGE_X), under a button -s- its caption {id}_c<n> (MEL_K_PX_CAPTION, text 2, from
+    //               MEL_K_PAGE_X), under a caption the next button -xs-: under a text a gap is a step less than under
+    //               a plate, its bottom has the descenders.
     //               The status, its lines and the note start where the title does and are one line each, the status
     //               and its lines cut with «…» at MEL_K_PAGE_TEXT_W;
     //   {id}_phone  the block of the phone, from MEL_K_PAGE_TOP down by stack, from MEL_K_SETUP_PHONE_X: the title
-    //               {id}_ph_title (MEL_K_PX_STATUS_TITLE, text 1) -s- the caption {id}_ph_sub (MEL_K_PX_CAPTION, text 2)
-    //               -m- the code {id}_qr: the white plate qr MEL_K_SETUP_QR a side and the picture in its middle -m- the
+    //               {id}_ph_title (MEL_K_PX_STATUS_TITLE, text 1) -xs- the caption {id}_ph_sub (MEL_K_PX_CAPTION, text 2)
+    //               -s- the code {id}_qr: the white plate qr MEL_K_SETUP_QR a side and the picture in its middle -m- the
     //               address {id}_url whole (MEL_K_PX_CAPTION, text 1, as wide as the plate: fill, a label a line, the
-    //               step MEL_K_STEP_SETUP_URL) -m- the mark {id}_ph_mark (MEL_K_PX_CAPTION, text 3). With no picture:
-    //               the title -s- the reason {id}_ph_reason (MEL_K_PX_SECONDARY, text 1, 3 lines a step
+    //               step MEL_K_STEP_SETUP_URL) -s- the mark {id}_ph_mark (MEL_K_PX_CAPTION, text 3). With no picture:
+    //               the title -xs- the reason {id}_ph_reason (MEL_K_PX_SECONDARY, text 1, 3 lines a step
     //               MEL_K_STEP_SETUP_REASON, MEL_K_SETUP_PHONE_W wide), no caption, code, address or mark.
     // $v:
     //   id       the prefix of the ids (default set); sub;
@@ -653,8 +664,10 @@ class MelKit extends MelKitComp
         {
             $blocks[] = self::wide("{$p}_l$i", self::text((string) $l, MEL_K_PX_SECONDARY, MEL_K_C_TEXT2, $tx, 0,
                 array('w' => $tw)), $tx, $x1);
-            $gaps[] = 's';
+            $gaps[] = 'xs';
         }
+        // The last block ends with a text: the gap under it a step less (its bottom has the descenders).
+        $txt = true;
         $items = isset($v['sources']) && is_array($v['sources']) ? $v['sources'] : array();
         if ($items)
         {
@@ -664,26 +677,35 @@ class MelKit extends MelKitComp
                 'title' => self::cut(mel_clean($str['sources_title']), MEL_K_PX_CAPTION, MEL_K_FACE_REGULAR, $sw),
                 'more' => self::cut(mel_clean($str['more']), MEL_K_PX_SECONDARY, MEL_K_FACE_REGULAR, $sw -
                 MEL_K_ICON_SETUP_SOURCE - MEL_K_ICON_GAP_SETUP_SOURCE))), $tx, $tx + $sw);
-            $gaps[] = 'l';
+            $gaps[] = 'm';
+            // The list ends with a plate when its last line has a chip, else with the text of that line.
+            $last = end($items);
+            $txt = $str['more'] !== '' || empty($last['chips']);
         }
         if ($str['note'] !== '')
         {
             $blocks[] = self::wide("{$p}_note", self::text($str['note'], MEL_K_PX_CAPTION, MEL_K_C_TEXT2, $tx, 0,
                 array('w' => MEL_K_SETUP_NOTE_W)), $tx, $x1);
-            $gaps[] = 's';
+            $gaps[] = $txt ? 'xs' : 's';
+            $txt = true;
         }
         $bs = isset($v['buttons']) && is_array($v['buttons']) ? array_values($v['buttons']) : array();
         foreach ($bs as $i => $b)
         {
             $blocks[] = self::group("{$p}_b$i", self::button((string) $b['label'], isset($b['icon']) ? (string) $b['icon']
                 : '', isset($b['state']) ? (string) $b['state'] : '', $x));
-            $gaps[] = $i ? 's' : 'l';
+            if ($i)
+                $gaps[] = $txt ? 'xs' : 's';
+            else
+                $gaps[] = $txt ? 'm' : 'l';
+            $txt = false;
             $cap = isset($b['caption']) ? (string) $b['caption'] : '';
             if ($cap !== '')
             {
                 $blocks[] = self::wide("{$p}_c$i", self::text($cap, MEL_K_PX_CAPTION, MEL_K_C_TEXT2, $x, 0,
                     array('w' => $x1 - $x)), $x, $x1);
                 $gaps[] = 's';
+                $txt = true;
             }
         }
         $col = self::stack($blocks, $gaps, MEL_K_PAGE_TOP, 'setup');
@@ -745,7 +767,7 @@ class MelKit extends MelKitComp
             {
                 $blocks[] = self::wide("{$p}_ph_reason", self::text($str['reason'], MEL_K_PX_SECONDARY, MEL_K_C_TEXT1, $x, 0,
                     array('w' => $w, 'lines' => 3, 'ls' => MEL_K_STEP_SETUP_REASON - MEL_K_PX_SECONDARY)), $x, $x + $w);
-                $gaps[] = 's';
+                $gaps[] = 'xs';
             }
             return self::stack($blocks, $gaps, MEL_K_PAGE_TOP, 'setup phone');
         }
@@ -753,7 +775,7 @@ class MelKit extends MelKitComp
         {
             $blocks[] = self::wide("{$p}_ph_sub", self::text($str['sub'], MEL_K_PX_CAPTION, MEL_K_C_TEXT2, $x, 0,
                 array('w' => $w)), $x, $x + $w);
-            $gaps[] = 's';
+            $gaps[] = 'xs';
         }
         // The picture in the middle of the plate: its white quiet zone is the plate, whose corners are round.
         $qs = min($side, $qs);
@@ -761,7 +783,7 @@ class MelKit extends MelKitComp
         $plate = self::plate('qr', $x, 0, $side, $side);
         $blocks[] = self::group("{$p}_qr", self::box(array_merge($plate['defs'], array(mel_gc_image(mel_gc_at($qs, $qs,
             $x + $in, $in), $str['qr']))), $x, 0, $side, $side));
-        $gaps[] = 'm';
+        $gaps[] = 's';
         if ($str['url'] !== '')
         {
             $blocks[] = self::wide("{$p}_url", self::text(self::fill($str['url'], MEL_K_PX_CAPTION, MEL_K_FACE_REGULAR,
@@ -773,7 +795,7 @@ class MelKit extends MelKitComp
         {
             $blocks[] = self::wide("{$p}_ph_mark", self::text($str['mark'], MEL_K_PX_CAPTION, MEL_K_C_TEXT3, $x, 0,
                 array('w' => $w)), $x, $x + $w);
-            $gaps[] = 'm';
+            $gaps[] = $str['url'] !== '' ? 's' : 'm';
         }
         return self::stack($blocks, $gaps, MEL_K_PAGE_TOP, 'setup phone');
     }
@@ -832,7 +854,7 @@ class MelKit extends MelKitComp
         if ($sub !== '')
             $name[] = self::text($sub, MEL_K_PX_CAPTION, MEL_K_C_TEXT3, $lx + MEL_K_GAP_M, 0,
                 array('w' => MEL_K_PAGE_TEXT_W));
-        $name = self::stack($name, 's', MEL_K_PAGE_NAME_Y, 'page brand');
+        $name = self::stack($name, 'xs', MEL_K_PAGE_NAME_Y, 'page brand');
         return array_merge($back['defs'], $mark['defs'], $name['defs']);
     }
 
@@ -934,7 +956,9 @@ class MelKit extends MelKitComp
         if ($time !== null)
         {
             // By hand, not by row: the block of the title keeps its edges (the gap under the head is from the title).
-            $time = self::move($time, $W - $pad - $time['x1'], (int) round($head['mid'] - $time['mid']));
+            // On the baseline of the title, as two texts of a row.
+            $time = self::move($time, $W - $pad - $time['x1'], isset($head['base'], $time['base']) ? $head['base'] -
+                $time['base'] : 0);
             if (self::$trace !== null)
                 self::trace('row', array(array_merge($head, array('ids' => $t['ids'])), $time), 0, 'dialog head side');
             $time = self::wide("{$p}_time", $time, $tx, $W - $pad);
@@ -973,16 +997,18 @@ class MelKit extends MelKitComp
     }
 
     // The window of frame $f with the middle $blocks, from the top down by stack: -l- from its top the head, the
-    // middle ($gaps: the gap before each of its blocks), -l- the lines of the buttons (-s- between two), -l- the
-    // bottom; after them the side of the head (see frame); the plate dialog and its outline dialog_line under them,
+    // middle ($gaps: the gap before each of its blocks), -$under- the lines of the buttons (-s- between two), -l- the
+    // bottom (no buttons: -$under-); $under: m under a text, l under a bar. After them the side of the head (see
+    // frame); the plate dialog and its outline dialog_line under them,
     // the window {p}_win centred on the screen over the shade {p}_dim.
     /**
      * @param array{p: string, W: int, tx: int, tw: int, head: MelKitItem, side: MelKitItem|null, rows: list<MelKitItem>} $f
      * @param list<MelKitItem> $blocks
      * @param list<string> $gaps
+     * @param string $under
      * @return MelKitItem
      */
-    private static function framed($f, $blocks, $gaps)
+    private static function framed($f, $blocks, $gaps, $under)
     {
         $p = $f['p'];
         $W = $f['W'];
@@ -990,10 +1016,10 @@ class MelKit extends MelKitComp
         foreach ($f['rows'] as $j => $r)
         {
             $blocks[] = $r;
-            $gaps[] = $j ? 's' : 'l';
+            $gaps[] = $j ? 's' : $under;
         }
         $body = self::stack($blocks, $gaps, MEL_K_GAP_L, 'dialog');
-        $h = $body['bottom'] + MEL_K_GAP_L;
+        $h = $body['bottom'] + ($f['rows'] || $under === 'l' ? MEL_K_GAP_L : MEL_K_GAP_M);
         $bg = self::plate('dialog', 0, 0, $W, $h);
         $line = self::plate('dialog_line', 0, 0, $W, $h);
         $win = mel_gc_panel("{$p}_win", mel_gc_at($W, $h, intval((1920 - $W) / 2), (int) round(540 - $h / 2)),

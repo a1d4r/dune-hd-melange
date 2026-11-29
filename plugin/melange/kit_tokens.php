@@ -67,7 +67,14 @@ define('MEL_K_PX_BADGE', 18);
 define('MEL_K_PX_RATING', 30);
 define('MEL_K_PX_PAGE_TITLE', 48);
 
-// Rhythm: the gap between visible edges (cap top, baseline, plate edge, icon stroke).
+// Lines of a text in shares of its font size, one number each for the kit: desc, the descender - the bottom
+// of a text is its baseline + round(desc * size); mid, the line of a text - mid * size above its baseline,
+// between the centre of its capitals and that of its small letters: an icon beside a text and the plate round
+// a text are centred on it.
+define('MEL_K_LINE_DESC', 0.24);
+define('MEL_K_LINE_MID', 0.312);
+
+// Rhythm: the gap between visible edges (cap top, the descenders of a text, plate edge, icon stroke).
 define('MEL_K_GAP_XS', 8);
 define('MEL_K_GAP_S', 16);
 define('MEL_K_GAP_M', 24);

@@ -29,8 +29,9 @@ define('MEL_GC_ROW_H', 64);
 define('MEL_GC_VIS', 12);      // visible rows: the list ends at y 962
 // The window of rows on the screen (mel_gc_rows_span) moves by this many rows: a move of the window adds and removes as many.
 define('MEL_GC_WIN_STEP', 6);
-// The centres of the capitals of the title, of the sort tabs and of the hint line (r5).
-define('MEL_GC_TITLE_MID', 73);
+// The lines of the title, of the sort tabs and of the hint line (MelKit::row: the line of the text, the centre of the
+// plates). The title: its capitals 56..90, their centre at 73 (r5).
+define('MEL_GC_TITLE_MID', 75);
 define('MEL_GC_TABS_MID', 150);
 define('MEL_GC_HINT_MID', 1012);
 define('MEL_GC_COUNT_W', 300);   // the counter "5 / 60" at the right of the hint line
@@ -618,7 +619,7 @@ function mel_gc_title($st)
 
 // The row of the title of list $st: the title (mel_gc_title, MEL_K_PX_PAGE_TITLE) at the left, whole when it fits;
 // "S5 E3" of an episode at the right; between them line $note in amber ('' none: mel_lpv_note), in the room the
-// title leaves, 300 px at least (the title cut then). All by the centre of their capitals on MEL_GC_TITLE_MID.
+// title leaves, 300 px at least (the title cut then). One line: the title on MEL_GC_TITLE_MID, the others on its baseline.
 /**
  * @param MelState $st
  * @param string $note
@@ -628,14 +629,13 @@ function mel_gc_head($st, $note)
 {
     list($title, $ep) = mel_gc_title($st);
     $right = MEL_GC_LX + MEL_GC_LW - MEL_GC_PAD;
-    $y = MEL_GC_TITLE_MID;
     $d = array();
     $nr = $right;
     if ($ep !== '')
     {
         $ew = MelKit::w($ep, MEL_K_PX_STATUS_TITLE);
-        $e = MelKit::text($ep, MEL_K_PX_STATUS_TITLE, MEL_K_C_TEXT2, $right - $ew, $y);
-        $d = $e['defs'];
+        $e = MelKit::text($ep, MEL_K_PX_STATUS_TITLE, MEL_K_C_TEXT2, $right - $ew);
+        $d[] = $e;
         $nr -= $ew + MEL_K_GAP_L;
     }
     $nw = 0;
@@ -644,12 +644,14 @@ function mel_gc_head($st, $note)
         $room = max(300, $nr - MEL_GC_LX - MelKit::w($title, MEL_K_PX_PAGE_TITLE) - MEL_K_GAP_L);
         $nt = MelKit::cut($note, MEL_K_PX_SECONDARY, '', $room);
         $nw = MelKit::w($nt, MEL_K_PX_SECONDARY);
-        $n = MelKit::text($nt, MEL_K_PX_SECONDARY, MEL_K_C_WARN, $nr - $nw, $y);
-        $d = array_merge($d, $n['defs']);
+        $n = MelKit::text($nt, MEL_K_PX_SECONDARY, MEL_K_C_WARN, $nr - $nw);
+        array_unshift($d, $n);
     }
-    $t = MelKit::text($title, MEL_K_PX_PAGE_TITLE, MEL_K_C_TEXT1, MEL_GC_LX, $y,
+    $t = MelKit::text($title, MEL_K_PX_PAGE_TITLE, MEL_K_C_TEXT1, MEL_GC_LX, 0,
         array('w' => $nr - MEL_GC_LX - ($nw > 0 ? $nw + MEL_K_GAP_L : 0)));
-    return array_merge($t['defs'], $d);
+    // One line: the smaller texts on the baseline of the title.
+    $row = MelKit::line(array_merge(array($t), $d), MEL_GC_TITLE_MID, 'title');
+    return $row['defs'];
 }
 
 // The word <$key>_one/_few/_many for $n: English 1 / else, Russian by the
@@ -1174,7 +1176,7 @@ function mel_gc_sel($sel)
 }
 
 // A field of the card: label $label (MEL_K_PX_CAPTION, text 3) and the lines $lines of its value (MEL_K_PX_SECONDARY,
-// in $color, step $lh) from x MEL_GC_VX, the first on the centre of the capitals of the label.
+// in $color, step $lh) from x MEL_GC_VX, the first on the baseline of the label.
 /**
  * @param string $label
  * @param list<string> $lines
@@ -1188,7 +1190,7 @@ function mel_gc_field($label, $lines, $lh, $color = MEL_K_C_TEXT1)
     $l = MelKit::text($label, MEL_K_PX_CAPTION, MEL_K_C_TEXT3, 0, 0, array('w' => MEL_GC_VX - MEL_K_GAP_XS));
     $v = MelKit::text($lines, MEL_K_PX_SECONDARY, $color, 0, 0,
         array('w' => $vw, 'ls' => $lh - MEL_K_PX_SECONDARY));
-    // The rhythm of the card by the text of the row: the top of the capitals of its first (the label), the baseline
+    // The rhythm of the card by the text of the row: the top of the capitals of its first (the label), the bottom
     // of its last.
     return MelKit::row(array($l, $v), MEL_GC_VX - $l['x1'], 0, null, 'field', true);
 }
@@ -1228,7 +1230,7 @@ function mel_gc_langs_text($r)
     return implode(', ', array_merge($out, mel_gc_service_langs($r['langs'])));
 }
 
-// The visible bottom of blocks $blocks stacked from $top MEL_K_GAP_M apart.
+// The visible bottom of blocks $blocks (texts) stacked from $top MEL_K_GAP_S apart.
 /**
  * @param int $top
  * @param list<MelKitItem> $blocks
@@ -1236,16 +1238,16 @@ function mel_gc_langs_text($r)
  */
 function mel_gc_stack_end($top, $blocks)
 {
-    $end = $top - MEL_K_GAP_M;
+    $end = $top - MEL_K_GAP_S;
     foreach ($blocks as $b)
-        $end += MEL_K_GAP_M + $b['bottom'] - $b['top'];
+        $end += MEL_K_GAP_S + $b['bottom'] - $b['top'];
     return $end;
 }
 
 // The fields of the card under the name, from $top (the top of their capitals), in the order of priority: "Сверка"
 // of a row of the tier ($check, mel_tier_text, in amber; '' none), video, audio, voices (of the audio tracks and the
 // name), subtitles, languages, trackers (without them the add-on, unless $addon_side: beside the poster), each up to
-// 2 lines (the voices MEL_GC_VOICES_LINES), MEL_K_GAP_M apart; the last baseline at $bottom at most. Video and audio
+// 2 lines (the voices MEL_GC_VOICES_LINES), MEL_K_GAP_S apart; the bottom of the last at $bottom at most. Video and audio
 // are always there (a dash), the others only with data. What does not fit: the last field by priority goes whole
 // (trackers or add-on, then languages), then the subtitles lose lines; "Сверка", video, audio and voices are never
 // left out so (their lines only on a card that could not hold them at all). -> list of the blocks, not yet stacked.
@@ -1275,9 +1277,9 @@ function mel_gc_fields($r, $tt, $addon_side, $top, $bottom, $check = '')
         array('langs', mel_cut(mel_gc_langs_text($r), MEL_TEXT_MAX)),
         $r['trackers'] ? array('trackers', mel_cut(implode(', ', $r['trackers']), MEL_TEXT_MAX)) :
             array('addon', $addon_side ? '' : $r['addon']));
-    // The capitals of a line: its top to its baseline.
+    // A line: the top of its capitals to the bottom of its descenders.
     $caps = mel_k_cap();
-    $cap = (int) round($caps[MEL_K_PX_SECONDARY]);
+    $cap = (int) round($caps[MEL_K_PX_SECONDARY]) + (int) round(MEL_K_LINE_DESC * MEL_K_PX_SECONDARY);
     $out = array();
     $opt = array();
     $at = $top;
@@ -1299,7 +1301,7 @@ function mel_gc_fields($r, $tt, $addon_side, $top, $bottom, $check = '')
             $it = mel_gc_field($tt[$f[0]], mel_gc_field_lines($f[0], $v, $max, $alone), $lh,
                 $f[0] === 'check' ? MEL_K_C_WARN : MEL_K_C_TEXT1);
             $out[] = $it;
-            $at += $it['bottom'] - $it['top'] + MEL_K_GAP_M;
+            $at += $it['bottom'] - $it['top'] + MEL_K_GAP_S;
             continue;
         }
         $opt[] = array($f[0], $v, $lh, $max);
@@ -1360,7 +1362,7 @@ function mel_gc_card($st, $sel)
         if ($s === '')
             continue;
         if ($side)
-            $gaps[] = 's';
+            $gaps[] = 'xs';
         $side[] = MelKit::text($s, MEL_K_PX_SECONDARY, MEL_K_C_TEXT2, $sx, 0, array('w' => $sw));
     }
     // The status (and the release group) in 4 lines together, so that the worst case holds beside the poster: a
@@ -1373,7 +1375,7 @@ function mel_gc_card($st, $sel)
     $tw = $sw - ($i ? $i['x1'] - $i['x0'] + MEL_K_GAP_XS : 0);
     $sl = mel_gc_status_k($status, MEL_K_PX_ROW, $tw, 3);
     if ($side)
-        $gaps[] = 'm';
+        $gaps[] = 's';
     $t = MelKit::text($sl, MEL_K_PX_ROW, $color, $sx, 0, array('ls' => $vls));
     // The rhythm by the text, the icon on its line.
     $side[] = $i ? MelKit::row(array($i, $t), MEL_K_GAP_XS, $sx, null, 'status', true) : $t;
@@ -1382,14 +1384,14 @@ function mel_gc_card($st, $sel)
         $side[] = MelKit::text($tt['group'], MEL_K_PX_CAPTION, MEL_K_C_TEXT3, $sx, 0);
         $side[] = MelKit::text(mel_clean($r['group']), MEL_K_PX_ROW, MEL_K_C_TEXT2, $sx, 0,
             array('w' => $sw, 'lines' => min(2, 4 - count($sl)), 'ls' => $vls));
-        array_push($gaps, 'm', 's');
+        array_push($gaps, 's', 'xs');
     }
     // The platform of a WEB-DL: one line, so that it fits beside the poster in the worst case.
     if ($r['network'] !== '')
     {
         $side[] = MelKit::text($tt['source'], MEL_K_PX_CAPTION, MEL_K_C_TEXT3, $sx, 0);
         $side[] = MelKit::text(mel_clean($r['network']), MEL_K_PX_ROW, MEL_K_C_TEXT2, $sx, 0, array('w' => $sw));
-        array_push($gaps, 'm', 's');
+        array_push($gaps, 's', 'xs');
     }
     $side = MelKit::stack($side, $gaps, 0, 'side');
     $d = $side['defs'];
@@ -1400,9 +1402,9 @@ function mel_gc_card($st, $sel)
     if ($addon !== '')
     {
         $a = MelKit::stack(array(MelKit::text($tt['addon'], MEL_K_PX_CAPTION, MEL_K_C_TEXT3, $sx, 0),
-            MelKit::text($addon, MEL_K_PX_ROW, MEL_K_C_TEXT2, $sx, 0, array('w' => $sw))), 's', 0, 'addon');
-        $a = MelKit::move($a, 0, MEL_GC_PH - $a['bottom']);
-        $addon_side = $side['bottom'] + MEL_K_GAP_M <= $a['top'];
+            MelKit::text($addon, MEL_K_PX_ROW, MEL_K_C_TEXT2, $sx, 0, array('w' => $sw))), 'xs', 0, 'addon');
+        $a = MelKit::move($a, 0, MEL_GC_PH + (int) round(MEL_K_LINE_DESC * MEL_K_PX_ROW) - $a['bottom']);
+        $addon_side = $side['bottom'] + MEL_K_GAP_S <= $a['top'];
         if ($addon_side)
             $d = array_merge($d, $a['defs']);
     }
@@ -1417,8 +1419,8 @@ function mel_gc_card($st, $sel)
     $check = !empty($r['tier']) && is_array($r['tier_why']) ?
         mel_tier_text($r['tier_why'], (bool) $st['movie']['series'], $tt['lang']) : '';
     $blocks = array_merge($blocks, mel_gc_fields($r, $tt, $addon_side, $top + $blocks[0]['bottom'] - $blocks[0]['top'] +
-        MEL_K_GAP_M, MEL_GC_CARD_BOTTOM - MEL_GC_CY - MEL_K_GAP_XS, $check));
-    $under = MelKit::stack($blocks, 'm', $top, 'card');
+        MEL_K_GAP_S, MEL_GC_CARD_BOTTOM - MEL_GC_CY - MEL_K_GAP_XS, $check));
+    $under = MelKit::stack($blocks, 's', $top, 'card');
     return array_merge($d, $under['defs']);
 }
 
@@ -1434,7 +1436,7 @@ function mel_gc_tier_count($tt, $n)
 }
 
 // Children of 'card' on the line of the group of lines $lv (mel_gc_lv) of list $st, beside the poster as the card of a
-// release (MEL_K_GAP_M apart): "4 раздачи" in the place of the size (MEL_K_PX_LIST_LEAD, text 1), "не подтверждены"
+// release (MEL_K_GAP_S apart): "4 раздачи" in the place of the size (MEL_K_PX_LIST_LEAD, text 1), "не подтверждены"
 // in that of the status (MEL_K_PX_ROW, text 2), "ENTER — показать" (unfolded: "ENTER — свернуть"; MEL_K_PX_SECONDARY,
 // text 2) - none when ENTER does nothing there (no row of the main list: the group always unfolded). Nothing under the
 // poster.
@@ -1453,7 +1455,7 @@ function mel_gc_group_card($st, $lv)
     if ($lv['t'] < $lv['n'])
         $b[] = MelKit::text($lv['o'] ? $tt['tier_hide'] : $tt['tier_show'], MEL_K_PX_SECONDARY, MEL_K_C_TEXT2, $sx, 0,
             $o);
-    $s = MelKit::stack($b, 'm', 0, 'side');
+    $s = MelKit::stack($b, 's', 0, 'side');
     return $s['defs'];
 }
 

@@ -327,8 +327,8 @@ function mel_lib_win_defs($lw, $foot, $lang)
     $bg = MelKit::plate('dialog', 0, 0, $W, $h);
     $line = MelKit::plate('dialog_line', 0, 0, $W, $h);
     $title = MelKit::text(mel_tr($lang, 'lib_win_title'), MEL_K_PX_STATUS_TITLE, MEL_K_C_TEXT1, MEL_LIB_WIN_PAD,
-        MEL_LIB_WIN_TITLE_BASE - $caps[MEL_K_PX_STATUS_TITLE] / 2, array('w' => $W - 2 * MEL_LIB_WIN_PAD));
-    $fy = MEL_LIB_WIN_HEAD + $vis * MEL_LIB_WIN_ROW + MEL_LIB_WIN_FOOT_BASE - $caps[MEL_K_PX_CAPTION] / 2;
+        MEL_LIB_WIN_TITLE_BASE - MEL_K_LINE_MID * MEL_K_PX_STATUS_TITLE, array('w' => $W - 2 * MEL_LIB_WIN_PAD));
+    $fy = MEL_LIB_WIN_HEAD + $vis * MEL_LIB_WIN_ROW + MEL_LIB_WIN_FOOT_BASE - MEL_K_LINE_MID * MEL_K_PX_CAPTION;
     $hint = MelKit::text($foot, MEL_K_PX_CAPTION, MEL_K_C_TEXT3, MEL_LIB_WIN_PAD, $fy,
         array('w' => $W - 2 * MEL_LIB_WIN_PAD));
     // Options 0: the panel clips its children (the lines out of the window).
@@ -379,7 +379,7 @@ function mel_lib_win_row($lw, $i, $paths, $lang)
     $probe = MelKit::text('', MEL_K_PX_ROW, $fg2, 0, MEL_LIB_WIN_LINE_Y);
     if ($ids)
     {
-        // The plates at the pixel under the centre of the capitals of the texts of the line (as mel_oc_lib_parts).
+        // The plates at the pixel under the line of the texts (MelKit::text) of the line (as mel_oc_lib_parts).
         list($plates, $pw) = mel_oc_lib_plates($ids, 255, MEL_K_PLATE_GAP);
         $d[] = mel_gc_panel(MEL_LIB_WIN . "_p$i", mel_gc_at($pw, MEL_K_PLATE_H, $x, (int) ceil($probe['mid']) -
             intval(MEL_K_PLATE_H / 2)), $plates);
@@ -399,7 +399,7 @@ function mel_lib_win_row($lw, $i, $paths, $lang)
     }
     $caps = mel_k_cap();
     $t = MelKit::text(isset($paths[$cp['cid']]) ? $paths[$cp['cid']] : '', MEL_LIB_WIN_PATH_PX,
-        $on ? MEL_K_C_ON_ACCENT : MEL_K_C_TEXT3, MEL_LIB_WIN_PAD, MEL_LIB_WIN_PATH_BASE - $caps[MEL_LIB_WIN_PATH_PX] / 2);
+        $on ? MEL_K_C_ON_ACCENT : MEL_K_C_TEXT3, MEL_LIB_WIN_PAD, MEL_LIB_WIN_PATH_BASE - MEL_K_LINE_MID * MEL_LIB_WIN_PATH_PX);
     $d = array_merge($d, $t['defs']);
     if ($now && $lw['share'] > 0)
     {
