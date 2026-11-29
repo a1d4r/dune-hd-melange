@@ -188,7 +188,7 @@ define('MEL_K_R_DIALOG', 20);
 define('MEL_K_R_QR', 16);
 define('MEL_K_R_BAR', 4);
 
-// Icon size by role: one PNG 96 per icon, the size is that of the image; its edges are its strokes.
+// Icon size by role: one PNG 96 per icon, the size is the image box and the place of the icon in a row.
 define('MEL_K_ICON_BUTTON', 30);
 define('MEL_K_ICON_PANEL', 32);
 define('MEL_K_ICON_PANEL_CHEVRON', 24);
@@ -208,7 +208,7 @@ define('MEL_K_ICON_INFO', 28);
 define('MEL_K_ICON_MORE_BELOW', 36);
 define('MEL_K_ICON_POPUP', 48);
 
-// Icon -> text: from the right end of the strokes to the text.
+// Icon -> text: from the right of the place of the icon (its size) to the text.
 define('MEL_K_ICON_GAP_BUTTON', 16);
 define('MEL_K_ICON_GAP_PANEL', 24);
 define('MEL_K_ICON_GAP_SORT', 6);

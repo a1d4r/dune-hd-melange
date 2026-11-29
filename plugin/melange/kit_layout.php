@@ -3,10 +3,11 @@
 // gcomps.php, by the tokens of kit_tokens.php. A component takes its font size
 // once: one call measures and draws, by the width model of the shell
 // (kit_font.php: the sum of floor(advance * size / upem), no kerning). Every
-// builder returns an item, its components and its visible edges; row and
-// stack lay items out by those edges (the top of the capitals, the bottom of
-// the descenders, the strokes of an icon, the edge of a box), not by their
-// boxes.
+// builder returns an item, its components and its edges; row and stack lay
+// items out by those edges, not by the boxes of the components: down - the
+// top of the capitals, the bottom of the descenders, the strokes of an icon,
+// the edge of a box; across - the advances of a text, the plate, the size of
+// an icon (its place, whatever is drawn in it).
 // The base of the classes of the kit (MelKitComp of kit_comp.php, MelKit of
 // kit.php), which the callers name as MelKit::; it calls no component and no
 // builder of a screen. Required by kit_comp.php; calls mel_log (main.php), mel_clean
@@ -20,8 +21,14 @@
 //             button, chip, badges, b2, badge_text, key, tab, tabs, bar, rating,
 //             facts, sources);
 //   defs      its components;
-//   x0, x1    the visible left and right (a text: its advances by the model;
-//             a component on a plate: the plate);
+//   x0, x1    the left and right of its place, what the gaps of a row and the
+//             pads of a plate go by (a text: its advances by the model; a
+//             component on a plate: the plate; a picture: its size, as a
+//             letter has its advance, whatever is drawn in it);
+//   ix0, ix1  only of a picture and of what has one at an edge, when they are
+//             not x0, x1: the left and right of what is seen of it (the
+//             strokes of the picture) - for the trace, nothing is laid out by
+//             them but slot();
 //   top, bottom  the visible top and bottom: of a text the top of its
 //             capitals and the bottom of the descenders of its (last) line,
 //             its baseline + round(MEL_K_LINE_DESC * px) whatever its letters
@@ -60,7 +67,8 @@ class MelKitLayout
     // stack add array('kind', 'name', 'token', 'els'): token, the gap as
     // given (a name of the rhythm xs, s, m, l or px; or a list of one per
     // pair); els, of each element its ids and its edges after the layout
-    // (x0, x1, top, bottom, mid; base, null of what has none; last and block
+    // (x0, x1, top, bottom, mid; base, null of what has none; ix0, ix1 of what
+    // has them: what the raster shows of it; last and block
     // true of a block of block()), what check_align holds to the token. A
     // stack that sets the x of its blocks also has align and x0, x1 of its
     // column; a row with a spring x0, x1, its edges, and spring, how many
@@ -587,9 +595,13 @@ class MelKitLayout
 
     // A picture of the table (an icon k_icon_*, a key k_key_*, the logo) $size
     // px wide, the centre of its strokes (mid) at ($cx, $cy), in $color
-    // (mix_color; '': as it is painted). Its edges: the box of its strokes
-    // (ink), on every side - a picture stands by what is seen of it, not by
-    // its box. An unknown name: no component. $o: id.
+    // (mix_color; '': as it is painted). An icon is a sign of the text: its
+    // place across is its size, whatever is drawn in it (x0, x1: the gap
+    // after it and the pad before it do not change with the picture; its
+    // strokes: ix0, ix1), as a letter has its advance; its top and bottom are
+    // its strokes. At the left of a column: slot(). An unknown name: no
+    // component. $o: id; tight, its place its strokes (a chevron beside a
+    // word, the two chevrons of a key: nothing lines up after it).
     /**
      * @param string $name
      * @param int $size
@@ -627,24 +639,35 @@ class MelKitLayout
             $img[GComponentDef::id] = $id;
             $ids[] = $id;
         }
-        return array('kind' => 'icon', 'defs' => array($img),
-            'x0' => $ix + (int) round($ink[0] * $k), 'x1' => $ix + (int) round($ink[2] * $k),
+        $l = $ix + (int) round($ink[0] * $k);
+        $r = $ix + (int) round($ink[2] * $k);
+        $tight = !empty($o['tight']);
+        $out = array('kind' => 'icon', 'defs' => array($img), 'x0' => $tight ? $l : $ix, 'x1' => $tight ? $r : $ix + $size,
             'top' => $iy + (int) round($ink[1] * $k), 'bottom' => $iy + (int) round($ink[3] * $k),
             'mid' => $iy + $mid[1] * $k, 'cy' => $iy + $mid[1] * $k, 'caps' => false, 'ids' => $ids);
+        if (!$tight)
+            $out += array('ix0' => $l, 'ix1' => $r);
+        return $out;
     }
 
-    // $it in a column $w wide from its visible left: its right $w from its
-    // left, whatever it shows - the icon of a line of a list, so the texts
-    // after the icons of the lines start on one line.
+    // The picture $it at the left edge of a column: what is seen of it from
+    // the left of its place (the drawing moves left by its empty margin), the
+    // place as it was, as wide as its size - the logo, the icon of a head or
+    // of a line of a list stand on the line of the column by their strokes,
+    // and the texts after the icons of the lines start on one line.
     /**
      * @param MelKitItem $it
-     * @param int $w
      * @return MelKitItem
      */
-    protected static function slot($it, $w)
+    public static function slot($it)
     {
-        $it['x1'] = $it['x0'] + $w;
-        return $it;
+        $d = isset($it['ix0']) ? $it['ix0'] - $it['x0'] : 0;
+        if (!$d)
+            return $it;
+        $out = self::move($it, -$d, 0);
+        $out['x0'] = $it['x0'];
+        $out['x1'] = $it['x1'];
+        return $out;
     }
 
     // Components of the caller as an item: their visible box ($x, $y, $w, $h
@@ -707,12 +730,11 @@ class MelKitLayout
                 unset($g[GCompGeometryDef::align_def]);
             $it['defs'][$i][GComponentDef::geom_def] = $g;
         }
-        $it['x0'] += $dx;
-        $it['x1'] += $dx;
-        foreach (array('top', 'bottom', 'mid', 'cy', 'base', 'last') as $k)
+        foreach (array('x0' => $dx, 'x1' => $dx, 'ix0' => $dx, 'ix1' => $dx, 'top' => $dy, 'bottom' => $dy, 'mid' => $dy,
+            'cy' => $dy, 'base' => $dy, 'last' => $dy) as $k => $v)
         {
             if (isset($it[$k]))
-                $it[$k] += $dy;
+                $it[$k] += $v;
         }
         return $it;
     }
@@ -765,6 +787,8 @@ class MelKitLayout
         {
             $el = array('ids' => $it['ids'], 'x0' => $it['x0'], 'x1' => $it['x1'], 'top' => $it['top'],
                 'bottom' => $it['bottom'], 'mid' => $it['mid'], 'base' => isset($it['base']) ? $it['base'] : null);
+            if (isset($it['ix0'], $it['ix1']))
+                $el += array('ix0' => $it['ix0'], 'ix1' => $it['ix1']);
             if (!empty($it['block']))
                 $el += array('block' => true, 'last' => isset($it['last']) ? $it['last'] : $it['bottom']);
             $els[] = $el;
@@ -812,7 +836,8 @@ class MelKitLayout
 
     // The items one after another, $gap (a token: px or a name of the rhythm
     // xs, s, m, l; or a list of one per pair)
-    // between the visible right of one and the left of the next. One rule of
+    // between the right of one and the left of the next (x1, x0: of an icon
+    // its place, so a gap does not change with the picture). One rule of
     // the vertical for every row: its reference is its first text (what has
     // caps; else its first item) and its line the line of that; its texts
     // (what has a base) stand on the baseline of the reference, its icons
@@ -934,12 +959,15 @@ class MelKitLayout
     // text to the top of the capitals, the strokes of an icon, the edge of a
     // box). $y: the top of the first (default: where it is). $o['align']:
     // where the blocks stand across, in the column of the stack - left,
-    // their visible lefts on its left; right; center; fill, as left and each
-    // as wide as the column (its edges those of the column: a group of it
-    // keeps its geometry whatever its text). The column: from $o['x']
-    // (default: the leftmost of the blocks as they are) $o['w'] wide
-    // (default: as the widest of the blocks). No align (default): their x
-    // stay.
+    // their lefts on its left; right; center; fill, as left and each
+    // as wide as the column (its edges those of the column). The column: from
+    // $o['x'] (default: the leftmost of the blocks as they are) $o['w'] wide
+    // (default: as the widest of the blocks). A group (group: a panel with
+    // an id, its children replaced at work) is always set as fill, its panel
+    // as wide as the column, whatever the align (right, center: logged) - its
+    // geometry is that of the column, not of its text; so a column with a
+    // group takes $o['w'] (none: logged, the widest block). No align
+    // (default): their x stay. A spring among the blocks: logged, not there.
     /**
      * @param list<MelKitItem> $blocks
      * @param int|string|list<int|string> $gap
@@ -955,6 +983,26 @@ class MelKitLayout
         {
             self::once("stack align $align", "kit: stack '$name': no align '$align', none");
             $align = '';
+        }
+        $real = array();
+        $group = false;
+        foreach ($blocks as $b)
+        {
+            if ($b['kind'] === 'spring')
+            {
+                self::once("stack spring $name", "kit: stack '$name': a spring, not there");
+                continue;
+            }
+            $real[] = $b;
+            $group = $group || $b['kind'] === 'group';
+        }
+        $blocks = $real;
+        if ($align !== '' && $group)
+        {
+            if ($align === 'right' || $align === 'center')
+                self::once("stack group $name", "kit: stack '$name': a group in a column $align, set as fill");
+            if (!isset($o['w']))
+                self::once("stack group w $name", "kit: stack '$name': a group in a column with no width, the widest block");
         }
         // The column: from the leftmost of the blocks, as wide as the widest, unless given.
         $x0 = $x1 = 0;
@@ -975,15 +1023,27 @@ class MelKitLayout
         foreach ($blocks as $i => $b)
         {
             $dx = 0;
-            if ($align === 'left' || $align === 'fill')
+            $fill = $align === 'fill' || ($align !== '' && $b['kind'] === 'group');
+            if ($align === 'left' || $fill)
                 $dx = $x0 - $b['x0'];
             elseif ($align === 'right')
                 $dx = $x1 - $b['x1'];
             elseif ($align === 'center')
                 $dx = (int) round(($x0 + $x1 - $b['x0'] - $b['x1']) / 2);
             $blocks[$i] = self::move($b, $dx, $at !== null ? $at - $b['top'] : 0);
-            if ($align === 'fill')
+            if ($fill)
+            {
                 $blocks[$i]['x1'] = $x1;
+                // The panel of a group: as wide as the column (its children are set from its left).
+                if ($b['kind'] === 'group' && count($b['defs']) === 1)
+                {
+                    $p = $blocks[$i]['defs'][0];
+                    $g = $p[GComponentDef::geom_def];
+                    $g[GCompGeometryDef::w] = max(0, $x1 - $x0);
+                    $p[GComponentDef::geom_def] = $g;
+                    $blocks[$i]['defs'] = array($p);
+                }
+            }
             $at = $blocks[$i]['bottom'] + ($i + 1 < count($blocks) ? self::gap($gap, $i, 'stack', $name) : 0);
         }
         $out = self::join('stack', $blocks);
@@ -1070,13 +1130,20 @@ class MelKitLayout
     {
         $out = array('kind' => $kind, 'defs' => array(), 'x0' => 0, 'x1' => 0, 'top' => 0, 'bottom' => 0,
             'mid' => 0, 'cy' => 0, 'caps' => false, 'ids' => array());
+        $seen = array(0, 0);
         foreach ($items as $i => $it)
         {
             $out['defs'] = array_merge($out['defs'], $it['defs']);
             $out['ids'] = array_merge($out['ids'], $it['ids']);
             foreach (array('x0' => 'min', 'x1' => 'max', 'top' => 'min', 'bottom' => 'max') as $k => $f)
                 $out[$k] = $i ? $f($out[$k], $it[$k]) : $it[$k];
+            // What is seen of them: the strokes of a picture at an edge.
+            $l = isset($it['ix0']) ? $it['ix0'] : $it['x0'];
+            $r = isset($it['ix1']) ? $it['ix1'] : $it['x1'];
+            $seen = $i ? array(min($seen[0], $l), max($seen[1], $r)) : array($l, $r);
         }
+        if ($items && ($seen[0] !== $out['x0'] || $seen[1] !== $out['x1']))
+            $out += array('ix0' => $seen[0], 'ix1' => $seen[1]);
         return $out;
     }
 }

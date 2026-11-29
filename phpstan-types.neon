@@ -539,7 +539,7 @@ parameters:
         '''
         # An item of the kit (kit_layout.php): its components and its visible edges;
         # a text also its width, size, face, lines, baseline and step; last, the baseline of the last line of what
-        # ends with a text; block, set by MelKit::block().
+        # ends with a text; block, set by MelKit::block(); ix0, ix1, what is seen of a picture inside its place.
         MelKitItem: '''
             array{
                 kind: string,
@@ -552,6 +552,8 @@ parameters:
                 cy: int|float,
                 caps: bool,
                 ids: list<string>,
+                ix0?: int,
+                ix1?: int,
                 w?: int,
                 px?: int,
                 face?: string,
