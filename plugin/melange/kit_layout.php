@@ -303,6 +303,8 @@ class MelKitLayout
         $cur = '';
         $cw = 0;
         $ct = 0;
+        // No address in the text: its regex below is not run on every word.
+        $url = strpos($s, '://') !== false;
         for ($p = 0, $e = 0; $p < $len; $p = $e)
         {
             // Past $n + 1 lines the rest is not read: the last is cut anyway.
@@ -311,7 +313,7 @@ class MelKitLayout
             $e = mel_gc_word_end($s, $p, ' _-/,)].', $len);
             // An address cut to its host, or a host alone (mel_short_urls), is one word with what sticks to it up to
             // the spaces: quotes, brackets, "=".
-            if (preg_match('~\G\S*?[a-z][a-z0-9+.\-]*://[^\s/]*+(?:/\xE2\x80\xA6|(?!/))\S* ?~i', $s, $m, 0, $p))
+            if ($url && preg_match('~\G\S*?[a-z][a-z0-9+.\-]*://[^\s/]*+(?:/\xE2\x80\xA6|(?!/))\S* ?~i', $s, $m, 0, $p))
                 $e = $p + strlen($m[0]);
             // A dash after a space goes with the word before it (one that ends at a separator too: "(x) —"): it does
             // not start a line.
