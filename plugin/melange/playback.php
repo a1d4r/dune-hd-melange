@@ -1479,7 +1479,7 @@ function mel_row_takes_bar($st, $r)
 }
 
 // The dialog of a failed mel_relist: the error, its detail, OK; a reply of error
-// streams only, with the setting on: their window instead.
+// streams only: their window instead.
 /**
  * @param string $title
  * @param string $lang

@@ -206,7 +206,7 @@ function mel_src_watch_pick($in, $lang)
 }
 
 // The dialog of a source that failed (mel_gc_src): $title, the error, its detail, OK. With the reasons of the error
-// streams (the setting on; owner 27.11.2026): one - it is the text; two and more with $more (the action of
+// streams (owner 27.11.2026): one - it is the text; two and more with $more (the action of
 // "Ошибки аддонов": the panel of them over the list under the window, mel_gc_errs) - the error, OK and that button
 // after it; with no $more (nowhere to open the panel) - a line each, a window of the shell (the dialog of ours has one
 // text of 3 lines).
