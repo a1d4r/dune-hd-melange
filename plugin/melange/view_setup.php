@@ -15,8 +15,11 @@ require_once dirname(__FILE__) . '/cgi/aio_conf.php';
 
 define('MEL_SETUP_TICK_MS', 1500);
 // Seconds the QR dialog waits after a save for the config the page makes
-// next (a=aio_sync: up to 2 requests of 20 s); a failed one writes nothing.
+// next (a=aio_sync: up to 2 requests of 20 s); a failed one writes
+// data_dir/aio_fail (MEL_AIO_FAIL_FILE), shown in place of the wait.
 define('MEL_SETUP_WAIT_S', 45);
+// Bytes of aio_fail read at most (a real one is below 2 KB).
+define('MEL_SETUP_FAIL_MAX', 8192);
 // play_action without an address: true - a dialog with "Set up"; false -
 // the settings screen right away (if a dialog from play_action fails).
 if (!defined('MEL_NO_ADDR_DIALOG'))
@@ -34,6 +37,10 @@ class MelSetup
     public static $sig = null;
     // time() of a save after which the page makes the config; 0: not waiting.
     public static $wait = 0;
+    // The id of aio_fail already there when the QR dialog opened ('' none): an old failure, not shown.
+    public static $fail = '';
+    // ino:mtime:size of aio_fail as last read: read again only when it changes.
+    public static $fail_sig = '';
 }
 
 // The settings screen; $from: the screen of the catalog it is opened over,
@@ -270,6 +277,7 @@ function mel_setup_qr($p, $renew = false)
     list($png, $side) = $qr;
     MelSetup::$sig = mel_settings_sig();
     MelSetup::$wait = 0;
+    mel_setup_fail_mark();
     // The shell cuts a long label in the middle: the address in two lines.
     $q = strpos($url, '?');
 
@@ -300,9 +308,89 @@ function mel_setup_config_due()
     return $p && isset($p['base']) && !$p['conf'] && ($p['mode'] === MEL_MODE_P2P || $p['rd_key'] !== '' || $p['tb_key'] !== '');
 }
 
+// data_dir/aio_fail (the page: mel_cgi_aio_fail) -> array(id: 8 hex, kind: refused or silent, msg: the reason
+// for the screen ('' none), log: the line for the log), null: none or not that. Read as a hostile input: its size,
+// the types, the length, control bytes.
+/**
+ * @return array{id: string, kind: string, msg: string, log: string}|null
+ */
+function mel_setup_fail_read()
+{
+    $f = mel_data_dir() . '/' . MEL_AIO_FAIL_FILE;
+    clearstatcache();
+    $j = mel_data_dir() !== '' && is_file($f) && is_readable($f) ?
+        json_decode((string) file_get_contents($f, false, null, 0, MEL_SETUP_FAIL_MAX), true) : null;
+    if (!is_array($j) || !isset($j['id']) || !is_string($j['id']) || !preg_match('/^[0-9a-f]{8}\z/', $j['id']))
+        return null;
+    $r = array('id' => $j['id'], 'kind' => isset($j['kind']) && $j['kind'] === 'silent' ? 'silent' : 'refused');
+    foreach (array('msg', 'log') as $k)
+    {
+        $v = isset($j[$k]) && is_string($j[$k]) ? trim((string) preg_replace('/[\x00-\x1F\x7F]+/', ' ', mel_utf8($j[$k]))) : '';
+        $r[$k] = mb_substr($v, 0, 300, 'UTF-8');
+    }
+    return $r;
+}
+
+// The failure there now is an old one: remembered, not shown (the QR dialog opened, or php_server restarted
+// under it).
+function mel_setup_fail_mark()
+{
+    $r = mel_setup_fail_read();
+    MelSetup::$fail = $r ? $r['id'] : '';
+    MelSetup::$fail_sig = mel_file_sig(MEL_AIO_FAIL_FILE);
+}
+
+// A failure the page wrote since the QR dialog opened: one stat a tick, the file read only when it changed.
+/**
+ * @return bool
+ */
+function mel_setup_fail_new()
+{
+    $sig = mel_file_sig(MEL_AIO_FAIL_FILE);
+    if ($sig === MelSetup::$fail_sig)
+        return false;
+    MelSetup::$fail_sig = $sig;
+    $r = mel_setup_fail_read();
+    return $r && $r['id'] !== MelSetup::$fail;
+}
+
+// The page could not make the config (the QR dialog closed by mel_setup_tick): aio_fail read and removed, its
+// line logged, the window with its reason - up to 3 lines - and the tip of its kind; OK or Back: the screen replaced.
+// $p of mel_setup_params. The file gone or not read by now: only the screen replaced.
+/**
+ * @param array<string, string> $p
+ * @return array<string, mixed>
+ */
+function mel_setup_fail($p)
+{
+    $r = mel_setup_fail_read();
+    $f = mel_data_dir() . '/' . MEL_AIO_FAIL_FILE;
+    if (mel_data_dir() !== '' && is_file($f) && is_writable(dirname($f)))
+        unlink($f);
+    if (!$r)
+    {
+        mel_log('setup: the config refused, its reason not read, dialog closed');
+        return mel_setup_refresh($p);
+    }
+    // Masked and cut by the page (mel_cgi_aio_reply_log); mel_log hides the secrets of the settings again.
+    mel_log('setup: the config refused: ' . ($r['log'] !== '' ? $r['log'] : '(no reason)') . ', dialog closed');
+    $lang = mel_catv_lang();
+    $title = mel_tr($lang, 'err_setup_refused');
+    // A server that did not answer: another template would not help, only "later".
+    $tip = $r['kind'] === 'silent' ? 'err_setup_silent_tip' : 'err_setup_refused_tip';
+    list($lines, $text) = mel_msg_parts(array($r['msg'], mel_tr($lang, $tip)));
+    $after = mel_input('setup_refresh', $p);
+    // OK or Back: the screen replaced after the dialog (as that of the quick setup).
+    $a = mel_dialog($title, $lines, array('OK' => mel_close_and($after)));
+    $a[GuiAction::data][ShowDialogActionData::close_by_return] = false;
+    $a[GuiAction::data][ShowDialogActionData::actions] = array(GUI_EVENT_KEY_RETURN => mel_input('setup_quick_ok', $p));
+    return mel_msg_say($a, $title, $text, 'OK', 'err', $after);
+}
+
 // Timer of the QR dialog: a new settings.json closes it and redraws the
 // screen; a save before the config is made - at the write with the config or
-// MEL_SETUP_WAIT_S after the last such save (the config failed).
+// MEL_SETUP_WAIT_S after the last such save (the config failed with no word of
+// the page); a failure the page wrote meanwhile (aio_fail) - closed for its window (mel_setup_fail).
 function mel_setup_tick($p)
 {
     $sig = mel_settings_sig();
@@ -312,6 +400,7 @@ function mel_setup_tick($p)
     {
         MelSetup::$sig = $sig;
         MelSetup::$wait = 0;
+        mel_setup_fail_mark();
     }
     else if ($sig !== MelSetup::$sig && mel_setup_config_due())
     {
@@ -329,6 +418,12 @@ function mel_setup_tick($p)
         // does not redraw the screen (device, 0.14.0): our own input after
         // the dialog, which replaces the screen (mel_setup_refresh).
         return mel_close_and(mel_input('setup_refresh', $p));
+    }
+    if (MelSetup::$wait > 0 && mel_setup_fail_new())
+    {
+        MelSetup::$sig = null;
+        MelSetup::$wait = 0;
+        return mel_close_and(mel_input('setup_fail', $p));
     }
     return array(
         GuiAction::handler_string_id => CHANGE_BEHAVIOUR_ACTION_ID,
@@ -591,13 +686,15 @@ function mel_setup_input($in, $control)
         return mel_setup_tick($p);
     if ($control === 'setup_refresh')
         return mel_setup_refresh($p);
+    if ($control === 'setup_fail')
+        return mel_setup_fail($p);
     if ($control === 'setup_relink')
         return mel_setup_relink($p);
     if ($control === 'setup_relink_do')
         return mel_setup_qr($p, true);
     if ($control === 'setup_quick')
         return mel_setup_quick($p);
-    // Back in the dialog of the quick setup: closed, the screen replaced.
+    // Back in the dialog of the quick setup or of a config not made: closed, the screen replaced.
     if ($control === 'setup_quick_ok')
         return mel_close_and(mel_input('setup_refresh', $p));
     return null;

@@ -27,6 +27,9 @@ define('MEL_LP_SORT_FILE', 'lampac_sort');
 // In data_dir: the main Debrid service (mel_debrid_main_read, 0.56.0); written by the
 // plugin (MENU of a list) and by the settings page, not in settings.json.
 define('MEL_DEBRID_MAIN_FILE', 'debrid_main');
+// In data_dir: a config of Melange the page could not make (mel_cgi_aio_fail of cgi/lib/aio_sync.php), for the QR
+// dialog of the Dune (mel_setup_tick of view_setup.php); written by the page, removed by it and by the plugin.
+define('MEL_AIO_FAIL_FILE', 'aio_fail');
 // In data_dir also aio_conf_mig: the schema of each config of Melange (MEL_CONF_MIG_FILE
 // of cgi/aio_conf.php, 0.60.0); written by the plugin and by the settings page.
 define('MEL_URL_MAX', 2000);
