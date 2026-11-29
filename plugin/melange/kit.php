@@ -27,8 +27,9 @@ class MelKit extends MelKitComp
     //   detail    after the label « · detail» in text 2 («Debrid · Real-Debrid»), cut first;
     // on the right, as far from the right edge, one of: value (text 2) -xs- the chevron › MEL_K_ICON_PANEL_CHEVRON
     // when chevron (a submenu); count (MEL_K_PX_CAPTION, text 3: «6» balancers of a voice); picked, the chosen one
-    // (k_icon_check MEL_K_ICON_PANEL), before it -s- the direction way (an icon, MEL_K_ICON_SORT). The label and its
-    // detail are cut with "…" MEL_K_GAP_M before the right part. Edges: the box of the line.
+    // (k_icon_check MEL_K_ICON_PANEL), before it -s- the direction way (an icon, MEL_K_ICON_SORT). The count stands on
+    // the baseline of the label, the rest on the line. The label and its detail are cut with "…" MEL_K_GAP_M before
+    // the right part. Edges: the box of the line.
     /**
      * @param string $id
      * @param MelKitPanelRow $r
@@ -77,16 +78,11 @@ class MelKit extends MelKitComp
             else
                 $rgap = array();
         }
-        $edge = $cx1;
-        if ($right)
-        {
-            // Its width first: row sets it from its left, and the trace has it where it stands.
-            $rw = array_sum($rgap);
-            foreach ($right as $it)
-                $rw += $it['x1'] - $it['x0'];
-            $parts[] = self::row($right, $rgap, $cx1 - $rw, $cy, 'panel row right');
-            $edge = $cx1 - $rw - MEL_K_GAP_M;
-        }
+        // Its width first: row sets it from its left, and the trace has it where it stands.
+        $rw = array_sum($rgap);
+        foreach ($right as $it)
+            $rw += $it['x1'] - $it['x0'];
+        $edge = $right ? $cx1 - $rw - MEL_K_GAP_M : $cx1;
         $left = array();
         if (isset($r['check']))
             $left[] = self::slot(self::icon($r['check'] ? 'k_icon_square-check' : 'k_icon_square', MEL_K_ICON_PANEL,
@@ -110,7 +106,19 @@ class MelKit extends MelKitComp
                 $gaps[] = $sp;
             }
         }
-        $parts[] = self::row($left, $gaps, $cx0, $cy, 'panel row');
+        $lrow = self::row($left, $gaps, $cx0, $cy, 'panel row');
+        if ($right)
+        {
+            // A text on the right (the count, smaller) on the baseline of the label, as two texts of a row; two rows,
+            // not one: the icons of the right part stay on the centre of the line.
+            $text = isset($right[0]['base']);
+            $rrow = self::row($right, $rgap, $cx1 - $rw, $text ? $right[0]['cy'] + $lrow['base'] - $right[0]['base'] : $cy,
+                'panel row right');
+            if ($text && self::$trace !== null)
+                self::trace('row', array($lrow, $rrow), 0, 'panel row sides');
+            $parts[] = $rrow;
+        }
+        $parts[] = $lrow;
         $it = self::join('panel_row', $parts);
         $it['mid'] = $cy;
         $it['cy'] = $cy;
@@ -154,8 +162,9 @@ class MelKit extends MelKitComp
     }
 
     // The line «Готово» of a check list as the group $id: the button $label (k_icon_check; $state '' or focus, see
-    // button) MEL_K_GAP_XS left of the content (r5), its centre at $cy; on the same line $count (MEL_K_PX_CAPTION, text
-    // 3: «Выбрано: 2 из 9»; '' none) to the right edge of the content. Edges: those of the button and the count.
+    // button) MEL_K_GAP_XS left of the content (r5), its centre at $cy; on the baseline of its label $count
+    // (MEL_K_PX_CAPTION, text 3: «Выбрано: 2 из 9»; '' none) to the right edge of the content. Edges: those of the
+    // button and the count.
     /**
      * @param string $id
      * @param string $label
@@ -171,7 +180,9 @@ class MelKit extends MelKitComp
         $parts = array($b);
         if ($count !== '')
         {
-            $c = self::text($count, MEL_K_PX_CAPTION, MEL_K_C_TEXT3, 0, $cy);
+            // On the baseline of the label of the button (MEL_K_PX_ROW, its line at $cy), not on its line.
+            $c = self::text($count, MEL_K_PX_CAPTION, MEL_K_C_TEXT3, 0, (int) round($cy) + MEL_K_LINE_MID *
+                (MEL_K_PX_ROW - MEL_K_PX_CAPTION));
             $parts[] = self::move($c, MEL_K_PANEL_W - $cx0 - $c['x1'], 0);
         }
         $it = self::join('panel_done', $parts);

@@ -1055,7 +1055,8 @@ function mel_gc_row_items($r, $tt, $c, $on, $share = 0)
             $txt = MelKit::cut(mel_clean($r['addon']), $px, '', $cw);
         $it[] = MelKit::text($txt, $px, $r['expr'] !== '' || $r['trackers'] ? $fg2 : $fg3, $c['tracker'][0], $y);
     }
-    $line = MelKit::line($it, $y, 'row');
+    // One line and one baseline for every row, whatever its first text (the seeders, the size).
+    $line = MelKit::line($it, $y, 'row', MEL_K_PX_ROW);
     $d = $line['defs'];
     if ($share > 0)
     {
@@ -1277,9 +1278,6 @@ function mel_gc_fields($r, $tt, $addon_side, $top, $bottom, $check = '')
         array('langs', mel_cut(mel_gc_langs_text($r), MEL_TEXT_MAX)),
         $r['trackers'] ? array('trackers', mel_cut(implode(', ', $r['trackers']), MEL_TEXT_MAX)) :
             array('addon', $addon_side ? '' : $r['addon']));
-    // A line: the top of its capitals to the bottom of its descenders.
-    $caps = mel_k_cap();
-    $cap = (int) round($caps[MEL_K_PX_SECONDARY]) + (int) round(MEL_K_LINE_DESC * MEL_K_PX_SECONDARY);
     $out = array();
     $opt = array();
     $at = $top;
@@ -1295,11 +1293,17 @@ function mel_gc_fields($r, $tt, $addon_side, $top, $bottom, $check = '')
         $max = $f[0] === 'voices' ? MEL_GC_VOICES_LINES : 2;
         if ($ess)
         {
-            $max = min($max, (int) floor(($bottom - $at - $cap) / $lh) + 1);
-            if ($max < 1)
+            // As many lines as fit, by the height of the field itself (no estimate of it here).
+            for ($it = null; $max >= 1; $max--)
+            {
+                $it = mel_gc_field($tt[$f[0]], mel_gc_field_lines($f[0], $v, $max, $alone), $lh,
+                    $f[0] === 'check' ? MEL_K_C_WARN : MEL_K_C_TEXT1);
+                if ($at + $it['bottom'] - $it['top'] <= $bottom)
+                    break;
+                $it = null;
+            }
+            if ($it === null)
                 continue;
-            $it = mel_gc_field($tt[$f[0]], mel_gc_field_lines($f[0], $v, $max, $alone), $lh,
-                $f[0] === 'check' ? MEL_K_C_WARN : MEL_K_C_TEXT1);
             $out[] = $it;
             $at += $it['bottom'] - $it['top'] + MEL_K_GAP_S;
             continue;

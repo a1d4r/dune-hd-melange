@@ -1006,19 +1006,37 @@ class MelKitLayout
 
     // The items set by their own x as one row (see row): the gaps between
     // them as they are, the line of the first text at $y - a line of a list
-    // whose items stand in columns.
+    // whose items stand in columns. $px: the reference of the row is a text
+    // of $px with its line at $y, whatever the first text - the lines of a
+    // list on one baseline and one line, their first texts of any size.
     /**
      * @param list<MelKitItem> $items
      * @param int|float $y
      * @param string $name
+     * @param int $px
      * @return MelKitItem
      */
-    public static function line($items, $y, $name)
+    public static function line($items, $y, $name, $px = 0)
     {
         $gaps = array();
         for ($i = 1; $i < count($items); $i++)
             $gaps[] = $items[$i]['x0'] - $items[$i - 1]['x1'];
-        return self::row($items, $gaps, $items ? $items[0]['x0'] : 0, $y, $name);
+        if (!$px || !$items)
+            return self::row($items, $gaps, $items ? $items[0]['x0'] : 0, $y, $name);
+        // The reference: a text with no component, the first of the row; not an element of its trace.
+        $base = (int) round($y + MEL_K_LINE_MID * $px);
+        $x = $items[0]['x0'];
+        $ref = array('kind' => 'text', 'defs' => array(), 'x0' => $x, 'x1' => $x, 'top' => $base, 'bottom' => $base,
+            'mid' => $base - MEL_K_LINE_MID * $px, 'cy' => $base - MEL_K_LINE_MID * $px, 'caps' => true, 'ids' => array(),
+            'base' => $base, 'last' => $base);
+        $out = self::row(array_merge(array($ref), $items), array_merge(array(0), $gaps), $x, null, $name);
+        if (self::$trace !== null)
+        {
+            $k = count(self::$trace) - 1;
+            array_shift(self::$trace[$k]['els']);
+            self::$trace[$k]['token'] = $gaps;
+        }
+        return $out;
     }
 
     // $it as one panel $id (no clip) at its edges, its components the

@@ -323,7 +323,6 @@ function mel_lib_win_defs($lw, $foot, $lang)
     $rows = array();
     for ($i = 0; $i < $n; $i++)
         $rows[] = mel_lib_win_row($lw, $i, $paths, $lang);
-    $caps = mel_k_cap();
     $bg = MelKit::plate('dialog', 0, 0, $W, $h);
     $line = MelKit::plate('dialog_line', 0, 0, $W, $h);
     $title = MelKit::text(mel_tr($lang, 'lib_win_title'), MEL_K_PX_STATUS_TITLE, MEL_K_C_TEXT1, MEL_LIB_WIN_PAD,
@@ -397,7 +396,6 @@ function mel_lib_win_row($lw, $i, $paths, $lang)
         $t = MelKit::move($t, $W - MEL_LIB_WIN_PAD - $t['x1'], 0);
         $d = array_merge($d, $t['defs']);
     }
-    $caps = mel_k_cap();
     $t = MelKit::text(isset($paths[$cp['cid']]) ? $paths[$cp['cid']] : '', MEL_LIB_WIN_PATH_PX,
         $on ? MEL_K_C_ON_ACCENT : MEL_K_C_TEXT3, MEL_LIB_WIN_PAD, MEL_LIB_WIN_PATH_BASE - MEL_K_LINE_MID * MEL_LIB_WIN_PATH_PX);
     $d = array_merge($d, $t['defs']);
