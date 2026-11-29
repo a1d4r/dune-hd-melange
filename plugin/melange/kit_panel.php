@@ -405,7 +405,7 @@ function mel_kp_redraw($was, $f)
             $n++;
         if (!isset($a[$id]))
             continue;
-        $geom = $x['j'] >= 0 && $x['j'] !== $a[$id]['j'] ? MelKit::panel_place('row', $x['j']) : null;
+        $geom = $x['j'] >= 0 && $x['j'] !== $a[$id]['j'] ? MelKit::panel_line_place($x['j']) : null;
         $kids = null;
         $it = null;
         if ($x['d'] !== null && $x['d'] !== $a[$id]['d'])
@@ -455,7 +455,7 @@ function mel_kp_open($scr, $d)
     $kp = array('stack' => array(mel_kp_frame($d)));
     $owner = isset($scr['owner']) && is_string($scr['owner']) ? $scr['owner'] : '';
     $sel = isset($scr['sel']) && is_string($scr['sel']) ? $scr['sel'] : null;
-    $slide = mel_ovl_change(array(mel_gc_change(MEL_KP . '_pnl', MelKit::panel_place('pnl'), GCOMP_TRANSITION_DEFAULT)),
+    $slide = mel_ovl_change(array(mel_gc_change(MEL_KP . '_pnl', MelKit::panel_shown(), GCOMP_TRANSITION_DEFAULT)),
         $sel);
     $a = mel_ovl_open($scr, array('kp' => $kp), mel_kp_map($owner), mel_kp_defs($kp, true), $slide);
     if ($a)

@@ -14,8 +14,8 @@ class MelKit extends MelKitComp
 {
     // --- The side panel on the right (stage 6a): the builders. The keys, the state of an open panel and its changes:
     // kit_panel.php. A builder of a panel takes no coordinate and sets none: its items are laid out by row and stack,
-    // and where one stands in the panel is of its root alone - the five below (panel_cols, panel_w, panel_set,
-    // panel_box, panel_place).
+    // and where one stands in the panel is of its root alone - the eight below (panel_cols, panel_w, panel_line,
+    // panel_set, panel_box, panel_place; of them kit_panel.php calls panel_line_place and panel_shown alone).
 
     // --- The root of a panel: its columns, of its tokens, and the only place a block of a panel gets a coordinate.
 
@@ -49,28 +49,37 @@ class MelKit extends MelKitComp
         return $c[$col][1] - $c[$col][0];
     }
 
+    // How far under the top of its list line $k stands, MEL_K_STEP_PANEL a line: where panel sets a line and where
+    // «Переместить» moves it to (panel_line_place).
+    /**
+     * @param int $k
+     * @return int
+     */
+    private static function panel_line($k)
+    {
+        return $k * MEL_K_STEP_PANEL;
+    }
+
     // $b, built with no coordinate, where it stands in a panel - the only place of a panel that sets one. Across:
     // at the side of the column $col (panel_cols; at its left a group is as wide as the column, its geometry of no
-    // text: across); '' where it is. Down, $on: top (the default) its top on the top of line $k of a list, MEL_K_STEP_PANEL a line
-    // (0: the top of its parent - what a stack then sets under another); row, its line (mid) on the middle of a
-    // line of the panel; head, on the line of the title: the middle of the last MEL_K_PANEL_TITLE_H of the head of
-    // the panel, MEL_K_PANEL_HEAD_H high from its top.
+    // text: across); '' where it is. Down, $on: top (the default) its visible top $pad under the top of its parent
+    // (0: at it - what a stack then sets under another; panel_line of a line of a list; MEL_K_PANEL_HEAD_PAD of the
+    // whole of a panel, whose top is that of the capitals of its title); row, its line (mid) on the middle of a line
+    // of the panel.
     /**
      * @param MelKitItem $b
      * @param string $col
      * @param string $on
-     * @param int $k
+     * @param int $pad
      * @return MelKitItem
      */
-    private static function panel_set($b, $col, $on = 'top', $k = 0)
+    private static function panel_set($b, $col, $on = 'top', $pad = 0)
     {
         $c = self::panel_cols();
         if ($on === 'row')
             $dy = intval(MEL_K_STEP_PANEL / 2) - $b['mid'];
-        elseif ($on === 'head')
-            $dy = MEL_K_PANEL_HEAD_H - MEL_K_PANEL_TITLE_H / 2 - $b['mid'];
         else
-            $dy = $k * MEL_K_STEP_PANEL - $b['top'];
+            $dy = $pad - $b['top'];
         $at = $col === '' ? array(0, 0, '') : $c[$col];
         return self::across($b, $at[2], $at[0], $at[1], (int) round($dy));
     }
@@ -91,33 +100,52 @@ class MelKit extends MelKitComp
         return self::box($fill, 0, 0, $w, $h);
     }
 
-    // The geometry of a panel of a panel, $part - what its root builds them with and what a key changes with no
-    // child built (kit_panel.php): screen, the screen whole (the shade); pnl, the panel itself, MEL_K_PANEL_W wide
-    // and as high as the screen at its right edge; out, the same off the screen at its right (it slides in from
-    // there); back, the panel in itself (its ground); edge, the line 1 px wide at its left; list, the window of a
-    // list of $n lines shown; rows, the lines of a list, $n of them, moved up by $top lines; row, line $n of a list
-    // among its lines. A line is MEL_K_STEP_PANEL high. Another part: logged once, the screen.
+    // The geometry of a panel of a panel, $part - what its root builds them with: screen, the screen whole (the
+    // shade); pnl, the panel itself, MEL_K_PANEL_W wide and as high as the screen at its right edge; out, the same
+    // off the screen at its right (it slides in from there); back, the panel in itself (its ground); edge, the line
+    // 1 px wide at its left; list, the window of a list of $n lines shown; rows, the lines of a list, $n of them,
+    // moved up by $top lines. A line is MEL_K_STEP_PANEL high. Another part: logged once, the screen.
     /**
      * @param string $part
      * @param int $n
      * @param int $top
      * @return MelGcGeom
      */
-    public static function panel_place($part, $n = 0, $top = 0)
+    private static function panel_place($part, $n = 0, $top = 0)
     {
         $W = MEL_K_PANEL_W;
-        $h = MEL_K_STEP_PANEL;
         if ($part === 'pnl' || $part === 'out')
             return mel_gc_at($W, 1080, $part === 'out' ? 1920 : 1920 - $W, 0);
         if ($part === 'back' || $part === 'edge')
             return mel_gc_at($part === 'edge' ? 1 : $W, 1080, 0, 0);
         if ($part === 'list' || $part === 'rows')
-            return mel_gc_at($W, $n * $h, 0, -$top * $h);
-        if ($part === 'row')
-            return mel_gc_at($W, $h, 0, $n * $h);
+            return mel_gc_at($W, self::panel_line($n), 0, -self::panel_line($top));
         if ($part !== 'screen')
             self::miss('part of a panel', (string) $part);
         return mel_gc_at(1920, 1080, 0, 0);
+    }
+
+    // What a key changes with no child built (kit_panel.php), the two geometries of a panel it may name.
+
+    // The geometry of the group of line $k of a list among its lines: where «Переместить» moves a line to (panel
+    // sets it there by the same panel_line).
+    /**
+     * @param int $k
+     * @return MelGcGeom
+     */
+    public static function panel_line_place($k)
+    {
+        return mel_gc_at(MEL_K_PANEL_W, MEL_K_STEP_PANEL, 0, self::panel_line($k));
+    }
+
+    // The geometry of the panel in its place, at the right edge of the screen: where one built off the screen (out
+    // of panel) slides in to.
+    /**
+     * @return MelGcGeom
+     */
+    public static function panel_shown()
+    {
+        return self::panel_place('pnl');
     }
 
     // --- The builders of a panel.
@@ -265,8 +293,8 @@ class MelKit extends MelKitComp
 
     // The head of a panel: the title (MEL_K_PX_PANEL_HEAD, text 1), cut to the width of the content; $back (a
     // submenu in the place of the panel): ‹ before it (k_icon_chevron-left MEL_K_ICON_PANEL_BACK, text 2, by its
-    // strokes) -s- the title (r6 panel_title), a row by the title. The panel sets it: from the left of the content,
-    // its line on the line of the title (panel_set).
+    // strokes) -s- the title (r6 panel_title), a row by the title, its top and bottom those of the title. The panel
+    // sets it: from the left of the content, the top of its capitals the pad of the head under the top of the panel.
     /**
      * @param string $title
      * @param bool $back
@@ -280,7 +308,7 @@ class MelKit extends MelKitComp
         $b = self::icon('k_icon_chevron-left', MEL_K_ICON_PANEL_BACK, MEL_K_C_TEXT2, array('tight' => true));
         $t = self::text($title, MEL_K_PX_PANEL_HEAD, MEL_K_C_TEXT1,
             array('w' => max(0, $w - ($b['x1'] - $b['x0']) - MEL_K_GAP_S)));
-        return self::row(array($b, $t), 's', 'panel head');
+        return self::row(array($b, $t), 's', 'panel head', true);
     }
 
     // The line «Готово» of a check list as the group $id: the button $label (k_icon_check; $state '' or focus, see
@@ -312,7 +340,8 @@ class MelKit extends MelKitComp
     // the panel, its thumb {id}_thumb) on the right of the list; then -s- the hint «› hint» (the key of RIGHT: hint),
     // -m- the line done (panel_done, the group {id}_done) and -m- the note (MEL_K_PX_CAPTION, text 3, 2 lines a step
     // MEL_K_STEP_PANEL_NOTE). Every block in its column of the panel (panel_set: the texts and the rule in the
-    // content, the lines the panel wide), the whole by the line of the title. $v:
+    // content, the lines the panel wide), the whole MEL_K_PANEL_HEAD_PAD under the top of the panel: the top of the
+    // capitals of its title there, as the first block of a window is its pad under its top (framed). $v:
     //   id      the prefix of the ids (default kp): {id}_dim, the dim of the screen (a panel of the screen with its
     //           rect: a submenu changes its colour by its children), and the panel {id}_pnl;
     //   title, back, sub  the title, ‹ before it (a submenu) and the subtitle (MEL_K_PX_SECONDARY, text 2; '' none);
@@ -353,7 +382,8 @@ class MelKit extends MelKitComp
                 $gaps[] = $sub !== '' ? 's' : 'm';
             $rows = array();
             foreach ($lines as $k => $r)
-                $rows[] = self::panel_set(self::panel_row(isset($r['id']) ? $r['id'] : '', $r), 'full', 'top', $k);
+                $rows[] = self::panel_set(self::panel_row(isset($r['id']) ? $r['id'] : '', $r), 'full', 'top',
+                    self::panel_line($k));
             $blocks[] = $g < $last ? self::join('panel_group', $rows)
                 : self::panel_list($p, $rows, isset($v['top']) ? (int) $v['top'] : 0);
         }
@@ -381,7 +411,7 @@ class MelKit extends MelKitComp
             $gaps[] = 'm';
         }
         $body = self::panel_set(self::stack($blocks, array_slice($gaps, 0, max(0, count($blocks) - 1)), 'panel'), '',
-            'head');
+            'top', MEL_K_PANEL_HEAD_PAD);
         $dim = isset($v['dim']) && $v['dim'] === 'dim_strong' ? MEL_K_C_DIM_STRONG : MEL_K_C_DIM;
         $pnl = mel_gc_panel("{$p}_pnl", self::panel_place(empty($v['out']) ? 'pnl' : 'out'), array_merge(array(
             mel_gc_rect(self::panel_place('back'), MEL_K_C_PANEL), mel_gc_rect(self::panel_place('edge'), MEL_K_C_LINE)),
@@ -392,7 +422,7 @@ class MelKit extends MelKitComp
         return $out;
     }
 
-    // The list of a panel: $rows (each on its line: panel_set) in the panel {$p}_rows moved up by $top lines inside
+    // The list of a panel: $rows (each on its line: panel_set, panel_line) in the panel {$p}_rows moved up by $top lines inside
     // the clipping panel {$p}_list of MEL_K_PANEL_VIS lines at most, the scroll bar over its right when they are more
     // (panel_scroll).
     /**
