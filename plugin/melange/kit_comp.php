@@ -488,11 +488,8 @@ class MelKitComp extends MelKitLayout
         $top = -intval(MEL_K_TAB_H / 2);
         $w = $c['x1'] + MEL_K_TAB_PAD;
         if ($state === '' && !$own)
-        {
             // No arrow: its room (that of its strokes) stays, the tabs do not move.
-            $arrow = self::icon('k_icon_arrow-down', MEL_K_ICON_SORT, $fg, array('tight' => true));
-            $w += MEL_K_ICON_GAP_SORT + $arrow['x1'] - $arrow['x0'];
-        }
+            $w += MEL_K_ICON_GAP_SORT + self::icon_w('k_icon_arrow-down', MEL_K_ICON_SORT);
         $p = $state === '' ? self::box(array(), 0, $top, $w, MEL_K_TAB_H)
             : self::plate_at($state === 'focus' ? 'tab_on' : 'sort', 0, $top, $w, MEL_K_TAB_H);
         return self::on('tab', $p, $c);

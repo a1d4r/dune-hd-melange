@@ -129,7 +129,8 @@ class MelKit extends MelKitComp
     }
 
     // Value $value of a line of the panel (panel_row) of label $label with an icon and a chevron, cut with "…" to what
-    // the label whole leaves of the line: panel_row cuts the label, not the value (a long value would eat it).
+    // the label whole leaves of the line: panel_row cuts the label, not the value (a long value would eat it). The
+    // chevron takes what is drawn of it (icon_w), as panel_row sets it.
     /**
      * @param string $label
      * @param string $value
@@ -138,7 +139,8 @@ class MelKit extends MelKitComp
     public static function panel_value($label, $value)
     {
         $room = MEL_K_PANEL_W - 2 * (MEL_K_PANEL_INSET + MEL_K_PANEL_INNER) - MEL_K_ICON_PANEL - MEL_K_ICON_GAP_PANEL -
-            self::w($label, MEL_K_PX_ROW) - MEL_K_GAP_M - MEL_K_GAP_XS - MEL_K_ICON_PANEL_CHEVRON;
+            self::w($label, MEL_K_PX_ROW) - MEL_K_GAP_M - MEL_K_GAP_XS -
+            self::icon_w('k_icon_chevron-right', MEL_K_ICON_PANEL_CHEVRON);
         return self::cut($value, MEL_K_PX_ROW, MEL_K_FACE_REGULAR, max(0, $room));
     }
 

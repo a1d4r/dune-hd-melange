@@ -620,15 +620,13 @@ class MelKitLayout
 
     // A picture of the table (an icon k_icon_*, a key k_key_*, the logo) $size
     // px wide, the centre of its strokes (mid) at ($cx, $cy), in $color
-    // (mix_color; '': as it is painted). An icon is a sign of the text: its
-    // place across is its size, whatever is drawn in it (x0, x1: the gap
-    // after it and the pad before it do not change with the picture; its
-    // strokes: ix0, ix1), as a letter has its advance; its top and bottom are
-    // its strokes. At the left of a column: slot(). An unknown name: no
-    // component. $o: id; tight, its place its strokes (a chevron beside a
-    // word, the two chevrons of a key, the icon of a button, the arrow of a
-    // tab, the icons at the right of a line of the panel: nothing lines up
-    // after it).
+    // (mix_color; '': as it is painted). An icon stands by its strokes
+    // ($o['tight']: its place across, x0 .. x1, is what is drawn of it); a
+    // place as wide as its size is only of the left edge of a column (slot,
+    // icon_slot), so that the texts after the icons start on one line - the
+    // icon with no tight has that place, what is drawn in it at ix0 .. ix1.
+    // ix0, ix1 are always there (tight: x0, x1); its top and bottom are its
+    // strokes. An unknown name: no component. $o: id; tight.
     /**
      * @param string $name
      * @param int $size
@@ -669,12 +667,28 @@ class MelKitLayout
         $l = $ix + (int) round($ink[0] * $k);
         $r = $ix + (int) round($ink[2] * $k);
         $tight = !empty($o['tight']);
-        $out = array('kind' => 'icon', 'defs' => array($img), 'x0' => $tight ? $l : $ix, 'x1' => $tight ? $r : $ix + $size,
+        return array('kind' => 'icon', 'defs' => array($img), 'x0' => $tight ? $l : $ix, 'x1' => $tight ? $r : $ix + $size,
             'top' => $iy + (int) round($ink[1] * $k), 'bottom' => $iy + (int) round($ink[3] * $k),
-            'mid' => $iy + $mid[1] * $k, 'cy' => $iy + $mid[1] * $k, 'caps' => false, 'ids' => $ids);
-        if (!$tight)
-            $out += array('ix0' => $l, 'ix1' => $r);
-        return $out;
+            'mid' => $iy + $mid[1] * $k, 'cy' => $iy + $mid[1] * $k, 'caps' => false, 'ids' => $ids, 'ix0' => $l,
+            'ix1' => $r);
+    }
+
+    // How wide the strokes of the icon $name are at $size: the place of that
+    // icon set by its strokes (tight), with no component built. An unknown
+    // name: 0.
+    /**
+     * @param string $name
+     * @param int $size
+     * @return int
+     */
+    public static function icon_w($name, $size)
+    {
+        $p = self::pic($name);
+        if ($p['url'] === '')
+            return 0;
+        $k = $size / $p['w'];
+        $ink = $p['ink'] !== null ? $p['ink'] : array(0, 0, $p['w'], $p['h']);
+        return (int) round($ink[2] * $k) - (int) round($ink[0] * $k);
     }
 
     // The picture of icon_at() where nothing has set it yet: the centre of
