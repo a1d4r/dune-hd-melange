@@ -357,7 +357,7 @@ parameters:
         # settings.json, the wait for a config, the reason of no code, the token of the link of the code.
         MelSetupShown: 'array{url: string, v: array<string, mixed>, sig: string, wait: int, why: string, tok: string, fail: string}'
         # A config the page could not make, as the settings screen reads it (data_dir/aio_fail, mel_setup_fail_read of
-        # view_setup.php): its id, kind (refused or silent), the code of AIOStreams, the reason for the screen, the line for the log.
+        # view_setup.php): its id, tip (template, later, '' none), the code of AIOStreams, the reason for the screen, the line for the log.
         MelSetupFail: 'array{id: string, tip: string, code: string, msg: string, log: string}'
         # The record of a GComps screen under an overlay (kit_ovl.php): its owner, action map, timer and sel_state.
         MelOvlScreen: 'array{owner: string, map: array<string, MelAction>, timer: array<string, int>|null, sel: string|null}'
