@@ -355,6 +355,7 @@ cp_watched = Просмотрено
 cp_ep_watched = %s просмотрена
 cp_left = Осталось %s
 cp_next = Следующая: %s
+cp_soon = {ep} выйдет {d}
 cp_row_continue = Продолжить
 cp_hide = Убрать из «Продолжить»
 cp_unhide = Вернуть убранные (%d)

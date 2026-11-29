@@ -43,7 +43,8 @@ function mel_cp_ours($w)
 // pair not of a series) by its latest record, of Melange (or of the shell of a disc folder of the library), begun
 // (mel_pg_begun) and not watched, not marked in watched_movies.txt; a series by its latest episode record of Melange and its badge (mel_pg_badge: the episode the
 // own card offers after the one watched, by the episodes of the pair out today; begun; watched with no list of them),
-// none when all of them out are watched (all) or no episode is watched or begun. -> type, end (of the latest record, the
+// none when all of them out are watched (all; with the next one announced with a date the series stays, at it) or no
+// episode is watched or begun. -> type, end (of the latest record, the
 // order of the row), w (the record: the title, the poster), s, e (of the badge; -1 of a movie), b (the badge the row
 // draws).
 /**

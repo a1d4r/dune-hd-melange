@@ -553,6 +553,39 @@ function mel_pg_eps($l, $s = -1, $e = -1)
     return $eps;
 }
 
+// The episode of the pair $l announced next with a date: the one after the last episode out (mel_pg_eps) of the last
+// season with one, in that season, its date in soon later than today (UTC). -> array(s, e, the date "Y-m-d"), s and e as
+// mel_pg_eps numbers them for a record S$s E$e (an anime numbered on: on in season $s); null: none - no episode out,
+// the season out whole (a next season announced or not), the next one with no date.
+/**
+ * @param MelPgLink|null $l
+ * @param int $s
+ * @param int $e
+ * @return array{int, int, string}|null
+ */
+function mel_pg_soon($l, $s, $e)
+{
+    $all = mel_pg_eps($l);
+    $eps = mel_pg_eps($l, $s, $e);
+    if (!$l || !isset($l['seasons']) || !$all || !$eps)
+        return null;
+    $n = max(array_keys($all));
+    $x = $all[$n][count($all[$n]) - 1] + 1;
+    $d = isset($l['soon']["$n:$x"]) ? $l['soon']["$n:$x"] : '';
+    if ($x > $l['seasons'][$n] || $d <= gmdate('Y-m-d'))
+        return null;
+    if ($eps === $all)
+        return array($n, $x, $d);
+    // Numbered on in season $s: the episodes of the seasons from it to $n before it.
+    $off = 0;
+    foreach ($l['seasons'] as $k => $count)
+    {
+        if ($k >= $s && $k < $n)
+            $off += $count;
+    }
+    return array($s, $off + $x, $d);
+}
+
 // MelPgLinks::$rev of MelPgLinks::$links: "imdb:tt..", "tmdb:N", "tmdbtv:N" => the movie_ids with it (two cards of
 // the Dune can have the same ids).
 /**

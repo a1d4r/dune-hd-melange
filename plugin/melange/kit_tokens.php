@@ -279,6 +279,7 @@ function mel_k_pic()
         'cat_age' => array('url' => 'plugin_file://img/cat2_age.png', 'w' => 73, 'h' => 40, 'mid' => null, 'ink' => null),
         'rate_plate' => array('url' => 'plugin_file://img/rate1_plate.png', 'w' => 52, 'h' => 32, 'mid' => null, 'ink' => null),
         'rate_disk' => array('url' => 'plugin_file://img/rate1_disk.png', 'w' => 32, 'h' => 32, 'mid' => null, 'ink' => null),
+        'rate_soon' => array('url' => 'plugin_file://img/rate1_soon.png', 'w' => 36, 'h' => 32, 'mid' => null, 'ink' => null),
         'ts_info_bg_5' => array('url' => 'plugin_file://img/ts_info_bg_5.png', 'w' => 625, 'h' => 233, 'mid' => null, 'ink' => null),
         'ts_info_bg_6' => array('url' => 'plugin_file://img/ts_info_bg_6.png', 'w' => 625, 'h' => 267, 'mid' => null, 'ink' => null),
         'ts_info_bg_7' => array('url' => 'plugin_file://img/ts_info_bg_7.png', 'w' => 625, 'h' => 301, 'mid' => null, 'ink' => null),

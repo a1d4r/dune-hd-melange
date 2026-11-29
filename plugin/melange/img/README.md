@@ -1,6 +1,6 @@
 `cat2_*` of the info panel of the catalog: `cat2_mask.png` is the firmware's background mask (`shell_ext/icons/mask.png`), darker to the right so the text stays on the dark; `cat2_card0.jpg` is our own dark background of the whole screen, shown when a title has no background of its own or while it loads; `cat2_kp.png`, `cat2_imdb.png`, `cat2_age.png` are empty outlined plates, the text over them is drawn by the shell.
 
-`rate1_plate.png` is the plate under the IMDb rating in the corner of a poster in the catalog rows: 52×32, 70 % black, rounded corners; the number over it is drawn by the shell. `rate1_disk.png` is the badge of a title on the disk in the opposite corner: the same plate 32×32 with a white disk.
+`rate1_plate.png` is the plate under the IMDb rating in the corner of a poster in the catalog rows: 52×32, 70 % black, rounded corners; the number over it is drawn by the shell. `rate1_disk.png` is the badge of a title on the disk in the opposite corner: the same plate 32×32 with a white disk. `rate1_soon.png` is the badge of a series waiting for its next episode, in the bottom right corner of a poster: a clock (Lucide) on a dark plate 36×32, as high as the plate of the episode number.
 
 `tv_sub_movie.png`, `tv_sub_series.png` are the icons of the sub-items of "TV", "Movies" and "Series", on the main screen (`rows_menu_config.json`, `tv_tab.php`): 100×100, a light outline on transparent.
 
