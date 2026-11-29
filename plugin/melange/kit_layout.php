@@ -313,9 +313,11 @@ class MelKitLayout
             // the spaces: quotes, brackets, "=".
             if (preg_match('~\G\S*?[a-z][a-z0-9+.\-]*://[^\s/]*+(?:/\xE2\x80\xA6|(?!/))\S* ?~i', $s, $m, 0, $p))
                 $e = $p + strlen($m[0]);
-            // A dash after a space goes with the word before it: it does not start a line.
-            if ($e < $len && $s[$e - 1] === ' ' && substr($s, $e, 3) === "\xE2\x80\x94" && ($e + 3 === $len || $s[$e + 3] === ' '))
-                $e = min($len, $e + 4);
+            // A dash after a space goes with the word before it (one that ends at a separator too: "(x) —"): it does
+            // not start a line.
+            $d = $s[$e - 1] === ' ' ? $e : ($e < $len && $s[$e] === ' ' ? $e + 1 : -1);
+            if ($d > 0 && substr($s, $d, 3) === "\xE2\x80\x94" && ($d + 3 === $len || $s[$d + 3] === ' '))
+                $e = min($len, $d + 4);
             $word = (string) substr($s, $p, $e - $p);
             if ($cur === '')
                 $word = ltrim($word, ' ');
