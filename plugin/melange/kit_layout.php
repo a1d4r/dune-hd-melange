@@ -1023,7 +1023,8 @@ class MelKitLayout
     // beside a large one shares its baseline, and a plate with a text is
     // centred as an icon is. To a row it stands in, a row is what its
     // reference is: its line, its baseline (none when the reference has
-    // none: a button), its last baseline. $x: the
+    // none: a button - the texts of its row stand on the baseline of its
+    // label, label_base), its last baseline. $x: the
     // left of the first (default: where it is); $y: where the line of the
     // first text is set (default: where it is). $by_text: its
     // top and bottom those of its texts (the top of the capitals of the first,
@@ -1110,8 +1111,11 @@ class MelKitLayout
             $items[$ref] = self::move($items[$ref], 0, (int) round($y - $items[$ref]['cy']));
         $from = $lead !== null ? $lead : ($items ? $items[$ref] : null);
         $line = $from !== null ? $from['mid'] : 0;
-        // The baseline of the row: of its reference.
-        $base = $from !== null && isset($from['base']) ? $from['base'] : null;
+        // The baseline of the row: of its reference; of a button that of its label - a text beside a button stands
+        // on the baseline of its label, as beside a text (the row itself has no baseline then, as the button).
+        $base = null;
+        if ($from !== null)
+            $base = isset($from['base']) ? $from['base'] : (isset($from['label_base']) ? $from['label_base'] : null);
         $gaps = array();
         $room = (int) $wide;
         foreach ($items as $i => $it)
