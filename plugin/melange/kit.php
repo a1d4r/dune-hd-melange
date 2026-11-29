@@ -182,8 +182,8 @@ class MelKit extends MelKitComp
         {
             // On the baseline of the label of the button, not on its line.
             $c = self::text($count, MEL_K_PX_CAPTION, MEL_K_C_TEXT3);
-            $parts[] = self::move($c, MEL_K_PANEL_W - $cx0 - $c['x1'], isset($b['label_base']) ? $b['label_base'] -
-                $c['base'] : 0);
+            $parts[] = self::move($c, MEL_K_PANEL_W - $cx0 - $c['x1'], isset($b['label_base'], $c['base']) ?
+                $b['label_base'] - $c['base'] : 0);
         }
         $it = self::join('panel_done', $parts);
         $it['mid'] = $b['mid'];
