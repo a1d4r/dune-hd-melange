@@ -276,7 +276,8 @@ class MelKitLayout
     // after spaces and after the separators of mel_gc_word_end (_ - / , ) ] .,
     // a dot not before a digit: "5.1" stays whole), so the name of a torrent
     // "Show.S01.2160p.WEB-DL" wraps at its dots and dashes; an address cut to
-    // its host (mel_url_short: "(https://host/…):") is not broken; a word wider than
+    // its host or a host alone (mel_short_urls: "(https://host/…):", "url=HTTPS://host")
+    // is not broken; a dash " — " does not start a line; a word wider than
     // a line by characters. A line has no spaces at its ends. More than $n
     // lines: the last ends with "…".
     /**
@@ -308,9 +309,13 @@ class MelKitLayout
             if (count($lines) > $n)
                 break;
             $e = mel_gc_word_end($s, $p, ' _-/,)].', $len);
-            // An address cut to its host is one word, with its bracket and what stands after it up to the space.
-            if (preg_match('~\G\(?[a-z]+://[^\s/]+/\xE2\x80\xA6\S* ?~', $s, $m, 0, $p))
+            // An address cut to its host, or a host alone (mel_short_urls), is one word with what sticks to it up to
+            // the spaces: quotes, brackets, "=".
+            if (preg_match('~\G\S*?[a-z][a-z0-9+.\-]*://[^\s/]*+(?:/\xE2\x80\xA6|(?!/))\S* ?~i', $s, $m, 0, $p))
                 $e = $p + strlen($m[0]);
+            // A dash after a space goes with the word before it: it does not start a line.
+            if ($e < $len && $s[$e - 1] === ' ' && substr($s, $e, 3) === "\xE2\x80\x94" && ($e + 3 === $len || $s[$e + 3] === ' '))
+                $e = min($len, $e + 4);
             $word = (string) substr($s, $p, $e - $p);
             if ($cur === '')
                 $word = ltrim($word, ' ');
