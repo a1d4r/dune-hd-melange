@@ -1336,7 +1336,7 @@ function mel_mask_net_steps()
     $h = '[0-9A-Fa-f]{1,4}';
     return array(
         // Also JSON-escaped (":\/\/").
-        array('~(?<![A-Za-z0-9+.\-])(https?|smb|nfs|s?ftps?|rtsps?|rtmp[a-z]*|rtp|udp|mms[a-z]*|(?:web)?davs?|wss?)' .
+        array('~(?<![A-Za-z0-9+.\-])(https?|stremio|smb|nfs|s?ftps?|rtsps?|rtmp[a-z]*|rtp|udp|mms[a-z]*|(?:web)?davs?|wss?)' .
             ':(?:\\\\?/){2}(?:[^\s/\\\\?#@\'"]*+@)?(\[[0-9A-Fa-f:.]*\]|<[a-z]+>|[A-Za-z0-9.\-_\~%]*)(:[0-9]*)?' .
             '((?:\\\\?/|[?#])[^\s\'"]*)?~i', 'mel_mask_url'),
         // IPs. Not a time ("16:04:43"): 8 groups or "::"; IPv4-mapped too. A digit in
@@ -1351,7 +1351,8 @@ function mel_mask_net_steps()
 // The message $msg of a server (mel_conf_err) for a log: its URLs cut to
 // scheme://host[:port]/… (the manifest of an addon has its key in the path), LAN
 // names -> "<host>", IPs -> "<ip>". The caller then hides the secrets of the
-// settings (mel_mask_secrets; mel_log does) and only then cuts it to 300
+// settings (mel_mask_secrets; mel_log of the plugin, main.php, does; mel_log of
+// the page is mel_cgi_log, no mask: its caller masks) and only then cuts it to 300
 // characters: a cut secret would not match the mask. The only way the text of a
 // server gets to a log. A regex that fails -> "(reply hidden)".
 /**

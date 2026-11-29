@@ -64,8 +64,10 @@ function mel_cgi_run_path($file)
     return getenv('FS_PREFIX') . '/tmp/run/' . $file;
 }
 
-// A line of the log of the page appended: not through a symlink (this runs as root), 0600, the file started
-// over above MEL_CGI_PAGE_LOG_MAX. A failed write is silent.
+// A line of the log of the page appended, by a handle checked: this runs as root, and the run dir may be
+// writable by others. The file must be a regular one of this process, with one link and no rights of the group
+// and others, and the path still its inode after the open (no symlink or hard link put there); a new one is
+// made 0600. Above MEL_CGI_PAGE_LOG_MAX the file starts over. Under a lock; a failure of any step is silent.
 function mel_cgi_page_log($msg)
 {
     static $tz = false;
@@ -74,12 +76,29 @@ function mel_cgi_page_log($msg)
         $tz = date_default_timezone_set('UTC');
     $f = mel_cgi_run_path(MEL_CGI_PAGE_LOG);
     clearstatcache();
-    if (is_link($f) || !is_dir(dirname($f)) || (file_exists($f) && !is_file($f)))
+    $ls = @lstat($f);
+    if ($ls !== false && ($ls['mode'] & 0170000) !== 0100000)
         return;
     $um = umask(077);
-    @file_put_contents($f, MEL_CGI_NAME . ' settings: ' . gmdate('H:i:s') . " $msg\n",
-        is_file($f) && filesize($f) <= MEL_CGI_PAGE_LOG_MAX ? FILE_APPEND : 0);
+    // 'r+': never makes or cuts a file put there in between.
+    $fp = @fopen($f, $ls !== false ? 'r+b' : 'xb');
     umask($um);
+    if (!is_resource($fp))
+        return;
+    clearstatcache();
+    $ls = @lstat($f);
+    $st = fstat($fp);
+    if ($ls !== false && $st !== false && ($ls['mode'] & 0170000) === 0100000 && $ls['ino'] === $st['ino'] &&
+        $ls['dev'] === $st['dev'] && $st['nlink'] === 1 && ($st['mode'] & 077) === 0 &&
+        (!function_exists('posix_geteuid') || $st['uid'] === posix_geteuid()) && flock($fp, LOCK_EX))
+    {
+        // The size under the lock: another request may have written.
+        $st = fstat($fp);
+        if ($st !== false && ($st['size'] <= MEL_CGI_PAGE_LOG_MAX || ftruncate($fp, 0)) && fseek($fp, 0, SEEK_END) === 0)
+            fwrite($fp, MEL_CGI_NAME . ' settings: ' . gmdate('H:i:s') . " $msg\n");
+        flock($fp, LOCK_UN);
+    }
+    fclose($fp);
 }
 
 // A reason for the CGI log and the log of the page (melange_page.log of the

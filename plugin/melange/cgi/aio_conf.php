@@ -574,7 +574,7 @@ function mel_conf_mig_json($m, $uuid, $n, $s)
  * @param string|null $mask
  * @return string
  */
-function mel_conf_mig_res($r, $mask = null)
+function mel_conf_mig_res($r, $mask)
 {
     list($ec, $msg) = mel_conf_err($r[2]);
     if ($msg !== '')
@@ -617,7 +617,7 @@ function mel_conf_mig_class($r)
  * @param string|null $mask
  * @return array{string, string}
  */
-function mel_conf_migrate($base, $mode, $conf, $from, $req, $mask = null)
+function mel_conf_migrate($base, $mode, $conf, $from, $req, $mask)
 {
     $auth = array($conf['uuid'], $conf['pass']);
     $r = call_user_func($req, $base, 'GET', null, $auth);
