@@ -170,17 +170,11 @@ define('MEL_K_PAGE_TEXT_W', 760);
 define('MEL_K_PAGE_LOGO_BOTTOM', 256);
 define('MEL_K_PAGE_TOP', 336);
 define('MEL_K_PAGE_LOGO', 96);
-define('MEL_K_PAGE_LOGO_Y', 86);
-define('MEL_K_PAGE_NAME_Y', 111);
 define('MEL_K_PAGE_BAR_W', 600);
 define('MEL_K_PAGE_MASK_X', 600);
 define('MEL_K_PAGE_MASK_Y', 200);
 
-// The settings screen on the TV (MelKit::setup_screen).
-define('MEL_K_SETUP_SOURCES_W', 640);
-define('MEL_K_SETUP_NOTE_W', 700);
-define('MEL_K_SETUP_PHONE_X', 1230);
-define('MEL_K_SETUP_PHONE_W', 560);
+// The settings screen on the TV (mel_setup_screen, view_setup.php).
 define('MEL_K_SETUP_QR', 441);
 
 // Radii.
