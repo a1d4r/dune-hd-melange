@@ -572,7 +572,7 @@ parameters:
         # A line of the side panel (MelKit::panel_row): its group id (in MelKit::panel), label, state and the rest.
         MelKitPanelRow: 'array{id?: string, label: string, state?: string, icon?: string, check?: bool, detail?: string, value?: string, chevron?: bool, count?: string, picked?: bool, way?: string}'
         # The view of the side panel (MelKit::panel): its lines by group, the first line of the list shown, «Готово».
-        MelKitPanel: 'array{id?: string, title: string, back?: bool, sub?: string, dim?: string, x?: int, groups: list<list<MelKitPanelRow>>, top?: int, hint?: string, done?: array{label: string, count: string, state: string}|null, note?: string, text?: list<string>}'
+        MelKitPanel: 'array{id?: string, title: string, back?: bool, sub?: string, dim?: string, out?: bool, groups: list<list<MelKitPanelRow>>, top?: int, hint?: string, done?: array{label: string, count: string, state: string}|null, note?: string, text?: list<string>}'
         # ChangeGCompDef of change_gcomps (mel_gc_change).
         MelGcChange: '''
             array{

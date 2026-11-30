@@ -13,46 +13,162 @@ require_once dirname(__FILE__) . '/kit_comp.php';
 class MelKit extends MelKitComp
 {
     // --- The side panel on the right (stage 6a): the builders. The keys, the state of an open panel and its changes:
-    // kit_panel.php. Coordinates of the panel (its left 0, the top of the screen 0).
+    // kit_panel.php. A builder of a panel takes no coordinate and sets none: its items are laid out by row and stack,
+    // and where one stands in the panel is of its root alone - the eight below (panel_cols, panel_w, panel_line,
+    // panel_set, panel_box, panel_place; of them kit_panel.php calls panel_line_place and panel_shown alone).
 
-    // A line of the panel MEL_K_STEP_PANEL high and MEL_K_PANEL_W wide as the group $id (a panel whose id goes by the
-    // key of its content, not its place: «Переместить» moves it by its geometry), its top at $y. One geometry in every
-    // state, so a screen changes the state by its children. $r:
-    //   state     '' text 1; focus white on the plate panel_row_on (the whole line high, as r5; MEL_K_PANEL_INSET
-    //             from both sides); move, a line taken by «Переместить»: focus and ⇅ on the right (k_icon_arrow-up-down
-    //             MEL_K_ICON_PANEL_MOVE);
-    //   label     MEL_K_PX_ROW, MEL_K_PANEL_INSET + MEL_K_PANEL_INNER from the left, after the icon or the square:
-    //   icon      k_icon_* ('' or none: no icon), or check (true or false: k_icon_square-check, k_icon_square; an
-    //             unchecked square text 3 off focus), MEL_K_ICON_PANEL (its strokes from the left, its place that
-    //             wide: slot) -MEL_K_ICON_GAP_PANEL- the label;
-    //   detail    after the label « · detail» in text 2 («Debrid · Real-Debrid»), cut first;
-    // on the right, as far from the right edge, one of: value (text 2) -xs- the chevron › MEL_K_ICON_PANEL_CHEVRON
-    // when chevron (a submenu); count (MEL_K_PX_CAPTION, text 3: «6» balancers of a voice); picked, the chosen one
-    // (k_icon_check MEL_K_ICON_PANEL), before it -s- the direction way (an icon, MEL_K_ICON_SORT). The count stands on
-    // the baseline of the label, the rest on the line; the icons of the right part by their strokes (tight): the last
-    // one ends at the right edge of the content, as a text does. The label and its detail are cut with "…"
-    // MEL_K_GAP_M before the right part. Edges: the box of the line.
+    // --- The root of a panel: its columns, of its tokens, and the only place a block of a panel gets a coordinate.
+
+    // The columns of a panel, of each x0 and x1 in it (its left 0) and the side a block stands at (left, right: the
+    // align of across): full, the panel, MEL_K_PANEL_W wide; plate, the plate of the focus of a line,
+    // MEL_K_PANEL_INSET from its edges; in, the content, MEL_K_PANEL_INNER inside the plate - the icon and the texts
+    // of a line, the title, the hint, the note; end, the content from its right - the right part of a line; done, the
+    // line «Готово», its button MEL_K_GAP_XS left of the content (r5); bar, the scroll bar of a list,
+    // MEL_K_PANEL_SCROLL_W wide, MEL_K_GAP_XS from the right edge of the panel.
     /**
-     * @param string $id
-     * @param MelKitPanelRow $r
-     * @param int $y
+     * @return array<string, array{int, int, string}>
+     */
+    private static function panel_cols()
+    {
+        $c0 = MEL_K_PANEL_INSET + MEL_K_PANEL_INNER;
+        $c1 = MEL_K_PANEL_W - $c0;
+        $b1 = MEL_K_PANEL_W - MEL_K_GAP_XS;
+        return array('full' => array(0, MEL_K_PANEL_W, 'left'), 'plate' => array(MEL_K_PANEL_INSET,
+            MEL_K_PANEL_W - MEL_K_PANEL_INSET, 'left'), 'in' => array($c0, $c1, 'left'), 'end' => array($c0, $c1, 'right'),
+            'done' => array($c0 - MEL_K_GAP_XS, $c1, 'left'), 'bar' => array($b1 - MEL_K_PANEL_SCROLL_W, $b1, 'left'));
+    }
+
+    // The width of the column $col of a panel (panel_cols): what a builder gives its row, its text or its plate.
+    /**
+     * @param string $col
+     * @return int
+     */
+    private static function panel_w($col)
+    {
+        $c = self::panel_cols();
+        return $c[$col][1] - $c[$col][0];
+    }
+
+    // How far under the top of its list line $k stands, MEL_K_STEP_PANEL a line: where panel sets a line and where
+    // «Переместить» moves it to (panel_line_place).
+    /**
+     * @param int $k
+     * @return int
+     */
+    private static function panel_line($k)
+    {
+        return $k * MEL_K_STEP_PANEL;
+    }
+
+    // $b, built with no coordinate, where it stands in a panel - the only place of a panel that sets one. Across:
+    // at the side of the column $col (panel_cols; at its left a group is as wide as the column, its geometry of no
+    // text: across); '' where it is. Down, $on: top (the default) its visible top $pad under the top of its parent
+    // (0: at it - what a stack then sets under another; panel_line of a line of a list; MEL_K_PANEL_HEAD_PAD of the
+    // whole of a panel, whose top is that of the capitals of its title); row, its line (mid) on the middle of a line
+    // of the panel.
+    /**
+     * @param MelKitItem $b
+     * @param string $col
+     * @param string $on
+     * @param int $pad
      * @return MelKitItem
      */
-    public static function panel_row($id, $r, $y = 0)
+    private static function panel_set($b, $col, $on = 'top', $pad = 0)
     {
-        $state = self::state('panel row', isset($r['state']) ? (string) $r['state'] : '', array('focus', 'move'));
+        $c = self::panel_cols();
+        if ($on === 'row')
+            $dy = intval(MEL_K_STEP_PANEL / 2) - $b['mid'];
+        else
+            $dy = $pad - $b['top'];
+        $at = $col === '' ? array(0, 0, '') : $c[$col];
+        return self::across($b, $at[2], $at[0], $at[1], (int) round($dy));
+    }
+
+    // A box of a panel, $w x $h from (0, 0), its line through its middle: of $fill - '' nothing drawn (the place of
+    // a page of texts), a colour (a rect of it: the rule between two groups) or components of the caller (those of a
+    // line, the panels of a list).
+    /**
+     * @param int $w
+     * @param int $h
+     * @param string|list<MelGcComp> $fill
+     * @return MelKitItem
+     */
+    private static function panel_box($w, $h, $fill = '')
+    {
+        if (!is_array($fill))
+            $fill = $fill !== '' ? array(mel_gc_rect(mel_gc_at($w, $h, 0, 0), $fill)) : array();
+        return self::box($fill, 0, 0, $w, $h);
+    }
+
+    // The geometry of a panel of a panel, $part - what its root builds them with: screen, the screen whole (the
+    // shade); pnl, the panel itself, MEL_K_PANEL_W wide and as high as the screen at its right edge; out, the same
+    // off the screen at its right (it slides in from there); back, the panel in itself (its ground); edge, the line
+    // 1 px wide at its left; list, the window of a list of $n lines shown; rows, the lines of a list, $n of them,
+    // moved up by $top lines. A line is MEL_K_STEP_PANEL high. Another part: logged once, the screen.
+    /**
+     * @param string $part
+     * @param int $n
+     * @param int $top
+     * @return MelGcGeom
+     */
+    private static function panel_place($part, $n = 0, $top = 0)
+    {
+        $W = MEL_K_PANEL_W;
+        if ($part === 'pnl' || $part === 'out')
+            return mel_gc_at($W, 1080, $part === 'out' ? 1920 : 1920 - $W, 0);
+        if ($part === 'back' || $part === 'edge')
+            return mel_gc_at($part === 'edge' ? 1 : $W, 1080, 0, 0);
+        if ($part === 'list' || $part === 'rows')
+            return mel_gc_at($W, self::panel_line($n), 0, -self::panel_line($top));
+        if ($part !== 'screen')
+            self::miss('part of a panel', (string) $part);
+        return mel_gc_at(1920, 1080, 0, 0);
+    }
+
+    // What a key changes with no child built (kit_panel.php), the two geometries of a panel it may name.
+
+    // The geometry of the group of line $k of a list among its lines: where «Переместить» moves a line to (panel
+    // sets it there by the same panel_line).
+    /**
+     * @param int $k
+     * @return MelGcGeom
+     */
+    public static function panel_line_place($k)
+    {
+        return mel_gc_at(MEL_K_PANEL_W, MEL_K_STEP_PANEL, 0, self::panel_line($k));
+    }
+
+    // The geometry of the panel in its place, at the right edge of the screen: where one built off the screen (out
+    // of panel) slides in to.
+    /**
+     * @return MelGcGeom
+     */
+    public static function panel_shown()
+    {
+        return self::panel_place('pnl');
+    }
+
+    // --- The builders of a panel.
+
+    // The parts of a line $r of the panel in $state (see panel_row) but its label and its detail - the one rule of
+    // the width of a line: panel_row draws by it, panel_value measures by it. lead: the icon or the square at its
+    // left (none: array(); $slot: the place of an icon with none drawn - a line whose icon the caller does not
+    // name), lead_gap: the gap after it; right, right_gap: the items of its right part and the gaps between them;
+    // room: what is left of the content for the label and its detail - less the lead and its gap and, with a right
+    // part, less it and MEL_K_GAP_M before it (below 0: no room at all); fg, fg2: the colours of the label and of
+    // the detail.
+    /**
+     * @param MelKitPanelRow $r
+     * @param string $state
+     * @param bool $slot
+     * @return array{lead: list<MelKitItem>, lead_gap: list<int>, right: list<MelKitItem>, right_gap: list<int>, room: int, fg: string, fg2: string}
+     */
+    private static function panel_parts($r, $state, $slot = false)
+    {
         $on = $state !== '';
         $fg = $on ? MEL_K_C_ON_ACCENT : MEL_K_C_TEXT1;
         $fg2 = $on ? MEL_K_C_ON_ACCENT2 : MEL_K_C_TEXT2;
         $fg3 = $on ? MEL_K_C_ON_ACCENT2 : MEL_K_C_TEXT3;
-        $h = MEL_K_STEP_PANEL;
-        $cy = $y + intval($h / 2);
-        $cx0 = MEL_K_PANEL_INSET + MEL_K_PANEL_INNER;
-        $cx1 = MEL_K_PANEL_W - $cx0;
-        $parts = array(self::box(array(), 0, $y, MEL_K_PANEL_W, $h));
-        if ($on)
-            $parts[] = self::plate_at('panel_row_on', MEL_K_PANEL_INSET, $y, MEL_K_PANEL_W - 2 * MEL_K_PANEL_INSET, $h);
-        // The right part, set from the right edge of the content.
         $right = array();
         $rgap = array();
         $tight = array('tight' => true);
@@ -81,22 +197,60 @@ class MelKit extends MelKitComp
             else
                 $rgap = array();
         }
-        // Its width first: row sets it from its left, and the trace has it where it stands.
-        $rw = array_sum($rgap);
-        foreach ($right as $it)
-            $rw += $it['x1'] - $it['x0'];
-        $edge = $right ? $cx1 - $rw - MEL_K_GAP_M : $cx1;
-        $left = array();
+        $lead = array();
         if (isset($r['check']))
-            $left[] = self::slot(self::icon($r['check'] ? 'k_icon_square-check' : 'k_icon_square', MEL_K_ICON_PANEL,
+            $lead[] = self::slot(self::icon($r['check'] ? 'k_icon_square-check' : 'k_icon_square', MEL_K_ICON_PANEL,
                 $r['check'] ? $fg : $fg3));
+        elseif ($slot)
+            $lead[] = self::blank(MEL_K_ICON_PANEL);
         elseif (isset($r['icon']) && $r['icon'] !== '')
-            $left[] = self::slot(self::icon($r['icon'], MEL_K_ICON_PANEL, $fg));
-        $gaps = $left ? array(MEL_K_ICON_GAP_PANEL) : array();
-        $lx = $cx0 + ($left ? MEL_K_ICON_PANEL + MEL_K_ICON_GAP_PANEL : 0);
-        $room = max(0, $edge - $lx);
-        $label = self::text($r['label'], MEL_K_PX_ROW, $fg, array('w' => $room));
-        $left[] = $label;
+            $lead[] = self::slot(self::icon($r['icon'], MEL_K_ICON_PANEL, $fg));
+        $lgap = $lead ? array(MEL_K_ICON_GAP_PANEL) : array();
+        $room = self::panel_w('in') - array_sum($lgap) - array_sum($rgap) - ($right ? MEL_K_GAP_M : 0);
+        foreach (array_merge($lead, $right) as $it)
+            $room -= $it['x1'] - $it['x0'];
+        return array('lead' => $lead, 'lead_gap' => $lgap, 'right' => $right, 'right_gap' => $rgap, 'room' => $room,
+            'fg' => $fg, 'fg2' => $fg2);
+    }
+
+    // A line of the panel MEL_K_STEP_PANEL high and MEL_K_PANEL_W wide as the group $id (a panel whose id goes by the
+    // key of its content, not its place: «Переместить» moves it by its geometry), at the top of its parent - a list
+    // sets it on its line. One geometry in every state, so a screen changes the state by its children. $r:
+    //   state     '' text 1; focus white on the plate panel_row_on (the whole line high, as r5; MEL_K_PANEL_INSET
+    //             from both sides); move, a line taken by «Переместить»: focus and ⇅ on the right (k_icon_arrow-up-down
+    //             MEL_K_ICON_PANEL_MOVE);
+    //   label     MEL_K_PX_ROW, MEL_K_PANEL_INSET + MEL_K_PANEL_INNER from the left, after the icon or the square:
+    //   icon      k_icon_* ('' or none: no icon), or check (true or false: k_icon_square-check, k_icon_square; an
+    //             unchecked square text 3 off focus), MEL_K_ICON_PANEL (its strokes from the left, its place that
+    //             wide: slot) -MEL_K_ICON_GAP_PANEL- the label;
+    //   detail    after the label « · detail» in text 2 («Debrid · Real-Debrid»), cut first;
+    // on the right, as far from the right edge, one of: value (text 2) -xs- the chevron › MEL_K_ICON_PANEL_CHEVRON
+    // when chevron (a submenu); count (MEL_K_PX_CAPTION, text 3: «6» balancers of a voice); picked, the chosen one
+    // (k_icon_check MEL_K_ICON_PANEL), before it -s- the direction way (an icon, MEL_K_ICON_SORT). Two rows, each on
+    // the middle of the line: the left one from the left of the content, the right one to its right; a text on the
+    // right (the value, the count, smaller) on the baseline of the label, as two texts of one row (beside) - icons
+    // alone stay on the middle of the line. The icons of the right part by their strokes (tight): the last one ends
+    // at the right edge of the content, as a text does. The label and its detail are cut with "…" MEL_K_GAP_M before
+    // the right part (panel_parts). Edges: the box of the line.
+    /**
+     * @param string $id
+     * @param MelKitPanelRow $r
+     * @return MelKitItem
+     */
+    public static function panel_row($id, $r)
+    {
+        $state = self::state('panel row', isset($r['state']) ? (string) $r['state'] : '', array('focus', 'move'));
+        $defs = array();
+        if ($state !== '')
+        {
+            $plate = self::panel_set(self::plate('panel_row_on', self::panel_w('plate'), MEL_K_STEP_PANEL), 'plate');
+            $defs = $plate['defs'];
+        }
+        $p = self::panel_parts($r, $state);
+        $room = max(0, $p['room']);
+        $label = self::text($r['label'], MEL_K_PX_ROW, $p['fg'], array('w' => $room));
+        $items = array_merge($p['lead'], array($label));
+        $gaps = $p['lead_gap'];
         // « · detail» after the label: a space as the gap (a label loses its spaces at the ends, mel_clean).
         $sp = self::w(' ', MEL_K_PX_ROW);
         $rest = $room - ($label['x1'] - $label['x0']) - $sp;
@@ -105,32 +259,24 @@ class MelKit extends MelKitComp
             $det = self::cut("\xC2\xB7 " . $r['detail'], MEL_K_PX_ROW, MEL_K_FACE_REGULAR, $rest);
             if ($det !== "\xE2\x80\xA6")
             {
-                $left[] = self::text($det, MEL_K_PX_ROW, $fg2);
+                $items[] = self::text($det, MEL_K_PX_ROW, $p['fg2']);
                 $gaps[] = $sp;
             }
         }
-        $lrow = self::row_at($left, $gaps, $cx0, $cy, 'panel row');
-        if ($right)
+        $left = self::panel_set(self::row($items, $gaps, 'panel row'), 'in', 'row');
+        if ($p['right'])
         {
-            // A text on the right (the count, smaller) on the baseline of the label, as two texts of a row; two rows,
-            // not one: the icons of the right part stay on the centre of the line.
-            $text = isset($right[0]['base'], $lrow['base']);
-            $rrow = self::row_at($right, $rgap, $cx1 - $rw, $text ? $right[0]['cy'] + $lrow['base'] - $right[0]['base'] : $cy,
-                'panel row right');
-            if ($text && self::$trace !== null)
-                self::trace('row', array($lrow, $rrow), 0, 'panel row sides');
-            $parts[] = $rrow;
+            $right = self::panel_set(self::row($p['right'], $p['right_gap'], 'panel row right'), 'end', 'row');
+            if (isset($right['base'], $left['base']))
+                $right = self::beside($right, $left, 'panel row sides');
+            $defs = array_merge($defs, $right['defs']);
         }
-        $parts[] = $lrow;
-        $it = self::join('panel_row', $parts);
-        $it['mid'] = $cy;
-        $it['cy'] = $cy;
-        return self::group($id, $it);
+        return self::group($id, self::panel_box(MEL_K_PANEL_W, MEL_K_STEP_PANEL, array_merge($defs, $left['defs'])));
     }
 
     // Value $value of a line of the panel (panel_row) of label $label with an icon and a chevron, cut with "…" to what
-    // the label whole leaves of the line: panel_row cuts the label, not the value (a long value would eat it). The
-    // chevron takes what is drawn of it (icon_w), as panel_row sets it.
+    // the label whole leaves of the line: panel_row cuts the label, not the value (a long value would eat it). By the
+    // parts of that line with the value whole (panel_parts): what its label then lacks, the value gives.
     /**
      * @param string $label
      * @param string $value
@@ -138,16 +284,17 @@ class MelKit extends MelKitComp
      */
     public static function panel_value($label, $value)
     {
-        $room = MEL_K_PANEL_W - 2 * (MEL_K_PANEL_INSET + MEL_K_PANEL_INNER) - MEL_K_ICON_PANEL - MEL_K_ICON_GAP_PANEL -
-            self::w($label, MEL_K_PX_ROW) - MEL_K_GAP_M - MEL_K_GAP_XS -
-            self::icon_w('k_icon_chevron-right', MEL_K_ICON_PANEL_CHEVRON);
-        return self::cut($value, MEL_K_PX_ROW, MEL_K_FACE_REGULAR, max(0, $room));
+        $p = self::panel_parts(array('label' => $label, 'value' => $value, 'chevron' => true), '', true);
+        // The value is the first of the right part; none ('') has nothing to cut.
+        $w = count($p['right']) > 1 ? $p['right'][0]['x1'] - $p['right'][0]['x0'] : 0;
+        return self::cut($value, MEL_K_PX_ROW, MEL_K_FACE_REGULAR,
+            max(0, $p['room'] + $w - self::w($label, MEL_K_PX_ROW)));
     }
 
-    // The head of a panel: the title (MEL_K_PX_PANEL_HEAD, text 1) with its line at
-    // MEL_K_PANEL_TITLE_Y + MEL_K_PANEL_TITLE_H / 2, from the left of the content, cut to its width; $back (a submenu
-    // in the place of the panel): ‹ before it (k_icon_chevron-left MEL_K_ICON_PANEL_BACK, text 2), the content edge
-    // at its strokes, -s- the title (r6 panel_title).
+    // The head of a panel: the title (MEL_K_PX_PANEL_HEAD, text 1), cut to the width of the content; $back (a
+    // submenu in the place of the panel): ‹ before it (k_icon_chevron-left MEL_K_ICON_PANEL_BACK, text 2, by its
+    // strokes) -s- the title (r6 panel_title), a row by the title, its top and bottom those of the title. The panel
+    // sets it: from the left of the content, the top of its capitals the pad of the head under the top of the panel.
     /**
      * @param string $title
      * @param bool $back
@@ -155,46 +302,37 @@ class MelKit extends MelKitComp
      */
     public static function panel_head($title, $back = false)
     {
-        $cx0 = MEL_K_PANEL_INSET + MEL_K_PANEL_INNER;
-        $w = MEL_K_PANEL_W - 2 * $cx0;
-        $y = MEL_K_PANEL_TITLE_Y + MEL_K_PANEL_TITLE_H / 2;
+        $w = self::panel_w('in');
         if (!$back)
-            return self::text_at($title, MEL_K_PX_PANEL_HEAD, MEL_K_C_TEXT1, $cx0, $y, array('w' => $w));
+            return self::text($title, MEL_K_PX_PANEL_HEAD, MEL_K_C_TEXT1, array('w' => $w));
         $b = self::icon('k_icon_chevron-left', MEL_K_ICON_PANEL_BACK, MEL_K_C_TEXT2, array('tight' => true));
         $t = self::text($title, MEL_K_PX_PANEL_HEAD, MEL_K_C_TEXT1,
             array('w' => max(0, $w - ($b['x1'] - $b['x0']) - MEL_K_GAP_S)));
-        return self::row_at(array($b, $t), 's', $cx0, $y, 'panel head');
+        return self::row(array($b, $t), 's', 'panel head', true);
     }
 
     // The line «Готово» of a check list as the group $id: the button $label (k_icon_check; $state '' or focus, see
-    // button) MEL_K_GAP_XS left of the content (r5), its centre at $cy; on the baseline of its label $count
-    // (MEL_K_PX_CAPTION, text 3: «Выбрано: 2 из 9»; '' none) to the right edge of the content. Edges: those of the
-    // button and the count.
+    // button) and, on the baseline of its label, $count (MEL_K_PX_CAPTION, text 3: «Выбрано: 2 из 9»; '' none) - a
+    // row as wide as the column done of the panel, a spring between the two: the count ends at the right edge of the
+    // content, cut with "…" to what the button and -m- leave of the column. Edges: those of the button and the count.
     /**
      * @param string $id
      * @param string $label
      * @param string $count
      * @param string $state
-     * @param int $cy
      * @return MelKitItem
      */
-    public static function panel_done($id, $label, $count, $state = '', $cy = 0)
+    public static function panel_done($id, $label, $count, $state = '')
     {
-        $cx0 = MEL_K_PANEL_INSET + MEL_K_PANEL_INNER;
-        $b = self::button_at($label, 'k_icon_check', $state, $cx0 - MEL_K_GAP_XS, $cy);
-        $parts = array($b);
+        $w = self::panel_w('done');
+        $items = array(self::button($label, 'k_icon_check', $state));
         if ($count !== '')
         {
-            // On the baseline of the label of the button, not on its line.
-            $c = self::text($count, MEL_K_PX_CAPTION, MEL_K_C_TEXT3);
-            $parts[] = self::move($c, MEL_K_PANEL_W - $cx0 - $c['x1'], isset($b['label_base'], $c['base']) ?
-                $b['label_base'] - $c['base'] : 0);
+            $items[] = self::spring();
+            $items[] = self::text($count, MEL_K_PX_CAPTION, MEL_K_C_TEXT3,
+                array('w' => max(0, $w - ($items[0]['x1'] - $items[0]['x0']) - MEL_K_GAP_M)));
         }
-        $it = self::join('panel_done', $parts);
-        $it['mid'] = $b['mid'];
-        $it['cy'] = $b['cy'];
-        $it['caps'] = true;
-        return self::group($id, $it);
+        return self::group($id, self::row($items, 'm', 'panel done', false, array('w' => $w)));
     }
 
     // The side panel V2 over a screen (r5 panel, r6 sub_panel) from the top down by stack: the head (panel_head)
@@ -203,12 +341,14 @@ class MelKit extends MelKitComp
     // shown from line top, more: the scroll bar (bar scroll, MEL_K_PANEL_SCROLL_W, MEL_K_GAP_XS from the right edge of
     // the panel, its thumb {id}_thumb) on the right of the list; then -s- the hint «› hint» (the key of RIGHT: hint),
     // -m- the line done (panel_done, the group {id}_done) and -m- the note (MEL_K_PX_CAPTION, text 3, 2 lines a step
-    // MEL_K_STEP_PANEL_NOTE). $v:
+    // MEL_K_STEP_PANEL_NOTE). Every block in its column of the panel (panel_set: the texts and the rule in the
+    // content, the lines the panel wide), the whole MEL_K_PANEL_HEAD_PAD under the top of the panel: the top of the
+    // capitals of its title there, as the first block of a window is its pad under its top (framed). $v:
     //   id      the prefix of the ids (default kp): {id}_dim, the dim of the screen (a panel of the screen with its
     //           rect: a submenu changes its colour by its children), and the panel {id}_pnl;
     //   title, back, sub  the title, ‹ before it (a submenu) and the subtitle (MEL_K_PX_SECONDARY, text 2; '' none);
     //   dim     dim (MEL_K_C_DIM: «Действия») or dim_strong (MEL_K_C_DIM_STRONG: «Озвучка», «Балансеры»);
-    //   x       the left of the panel (default 1920 - MEL_K_PANEL_W; 1920: off the screen, to slide in);
+    //   out     the panel off the screen at its right, to slide in (default: at the right edge of the screen);
     //   groups  lists of lines, a line array('id' => the id of its group, …$r of panel_row);
     //   top     the first line of the list shown (default 0; kept within the list); of a text the first one shown;
     //   text    a panel of texts, no groups: the texts with no cursor (panel_text) -m- under the head;
@@ -221,14 +361,13 @@ class MelKit extends MelKitComp
     public static function panel($v)
     {
         $p = isset($v['id']) ? (string) $v['id'] : 'kp';
-        $W = MEL_K_PANEL_W;
-        $cx0 = MEL_K_PANEL_INSET + MEL_K_PANEL_INNER;
-        $blocks = array(self::panel_head($v['title'], !empty($v['back'])));
+        $w = self::panel_w('in');
+        $blocks = array(self::panel_set(self::panel_head($v['title'], !empty($v['back'])), 'in'));
         $gaps = array();
         $sub = isset($v['sub']) ? (string) $v['sub'] : '';
         if ($sub !== '')
         {
-            $blocks[] = self::text_at($sub, MEL_K_PX_SECONDARY, MEL_K_C_TEXT2, $cx0, 0, array('w' => $W - 2 * $cx0));
+            $blocks[] = self::panel_set(self::text($sub, MEL_K_PX_SECONDARY, MEL_K_C_TEXT2, array('w' => $w)), 'in');
             $gaps[] = 'xs';
         }
         $groups = $v['groups'];
@@ -237,8 +376,7 @@ class MelKit extends MelKitComp
         {
             if ($g)
             {
-                $blocks[] = self::box(array(mel_gc_rect(mel_gc_at($W - 2 * $cx0, 1, $cx0, 0), MEL_K_C_LINE)), $cx0, 0,
-                    $W - 2 * $cx0, 1);
+                $blocks[] = self::panel_set(self::panel_box($w, 1, MEL_K_C_LINE), 'in');
                 $gaps[] = 's';
                 $gaps[] = 's';
             }
@@ -246,7 +384,8 @@ class MelKit extends MelKitComp
                 $gaps[] = $sub !== '' ? 's' : 'm';
             $rows = array();
             foreach ($lines as $k => $r)
-                $rows[] = self::panel_row(isset($r['id']) ? $r['id'] : '', $r, $k * MEL_K_STEP_PANEL);
+                $rows[] = self::panel_set(self::panel_row(isset($r['id']) ? $r['id'] : '', $r), 'full', 'top',
+                    self::panel_line($k));
             $blocks[] = $g < $last ? self::join('panel_group', $rows)
                 : self::panel_list($p, $rows, isset($v['top']) ? (int) $v['top'] : 0);
         }
@@ -258,36 +397,35 @@ class MelKit extends MelKitComp
         }
         if (isset($v['hint']) && $v['hint'] !== '')
         {
-            $blocks[] = self::hint(array(array('k_icon_chevron-right', (string) $v['hint'])), $cx0, 0, 'panel hint');
+            $blocks[] = self::panel_set(self::hint(array(array('k_icon_chevron-right', (string) $v['hint']))), 'in');
             $gaps[] = 's';
         }
         if (!empty($v['done']))
         {
             $d = $v['done'];
-            $blocks[] = self::panel_done("{$p}_done", $d['label'], $d['count'], $d['state']);
+            $blocks[] = self::panel_set(self::panel_done("{$p}_done", $d['label'], $d['count'], $d['state']), 'done');
             $gaps[] = 'm';
         }
         if (isset($v['note']) && $v['note'] !== '')
         {
-            $blocks[] = self::text_at((string) $v['note'], MEL_K_PX_CAPTION, MEL_K_C_TEXT3, $cx0, 0, array('w' => $W - 2 * $cx0,
-                'lines' => 2, 'ls' => MEL_K_STEP_PANEL_NOTE - MEL_K_PX_CAPTION));
+            $blocks[] = self::panel_set(self::text((string) $v['note'], MEL_K_PX_CAPTION, MEL_K_C_TEXT3, array('w' => $w,
+                'lines' => 2, 'ls' => MEL_K_STEP_PANEL_NOTE - MEL_K_PX_CAPTION)), 'in');
             $gaps[] = 'm';
         }
-        // The first block stays: the head is set by its line.
-        $body = self::stack($blocks, array_slice($gaps, 0, max(0, count($blocks) - 1)), 'panel');
-        $x = isset($v['x']) ? (int) $v['x'] : 1920 - $W;
+        $body = self::panel_set(self::stack($blocks, array_slice($gaps, 0, max(0, count($blocks) - 1)), 'panel'), '',
+            'top', MEL_K_PANEL_HEAD_PAD);
         $dim = isset($v['dim']) && $v['dim'] === 'dim_strong' ? MEL_K_C_DIM_STRONG : MEL_K_C_DIM;
-        $pnl = mel_gc_panel("{$p}_pnl", mel_gc_at($W, 1080, $x, 0), array_merge(array(
-            mel_gc_rect(mel_gc_at($W, 1080, 0, 0), MEL_K_C_PANEL), mel_gc_rect(mel_gc_at(1, 1080, 0, 0), MEL_K_C_LINE)),
+        $pnl = mel_gc_panel("{$p}_pnl", self::panel_place(empty($v['out']) ? 'pnl' : 'out'), array_merge(array(
+            mel_gc_rect(self::panel_place('back'), MEL_K_C_PANEL), mel_gc_rect(self::panel_place('edge'), MEL_K_C_LINE)),
             $body['defs']));
-        $full = mel_gc_at(1920, 1080, 0, 0);
-        $out = self::box(array(mel_gc_panel("{$p}_dim", $full, array(mel_gc_rect($full, $dim))), $pnl), 0, 0, 1920, 1080);
+        $full = self::panel_place('screen');
+        $out = self::panel_box(1920, 1080, array(mel_gc_panel("{$p}_dim", $full, array(mel_gc_rect($full, $dim))), $pnl));
         $out['kind'] = 'panel';
         return $out;
     }
 
-    // The list of a panel: $rows (lines at y 0, 64, …) in the panel {$p}_rows moved up by $top lines inside the
-    // clipping panel {$p}_list of MEL_K_PANEL_VIS lines at most, the scroll bar over its right when they are more
+    // The list of a panel: $rows (each on its line: panel_set, panel_line) in the panel {$p}_rows moved up by $top lines inside
+    // the clipping panel {$p}_list of MEL_K_PANEL_VIS lines at most, the scroll bar over its right when they are more
     // (panel_scroll).
     /**
      * @param string $p
@@ -297,24 +435,25 @@ class MelKit extends MelKitComp
      */
     private static function panel_list($p, $rows, $top)
     {
-        $W = MEL_K_PANEL_W;
         $n = count($rows);
-        $h = min($n, MEL_K_PANEL_VIS) * MEL_K_STEP_PANEL;
+        $vis = min($n, MEL_K_PANEL_VIS);
         $s = self::panel_scroll($p, $n, $top);
         $defs = array();
         foreach ($rows as $r)
             $defs = array_merge($defs, $r['defs']);
         $in = array_merge(array(mel_gc_panel("{$p}_rows", $s['rows'], $defs)), $s['bar']);
         // Options 0: the panel clips its children (the lines out of the window).
-        $out = self::box(array(mel_gc_panel("{$p}_list", mel_gc_at($W, $h, 0, 0), $in, 0)), 0, 0, $W, $h);
+        $out = self::panel_box(MEL_K_PANEL_W, $vis * MEL_K_STEP_PANEL, array(mel_gc_panel("{$p}_list",
+            self::panel_place('list', $vis), $in, 0)));
         $out['kind'] = 'panel_list';
         return $out;
     }
 
     // The scroll of the list of a panel, $n lines from line $top (kept within the list): rows, the geometry of the
-    // panel of its lines {$p}_rows (moved up by top lines); bar, the scroll bar (bar scroll, MEL_K_PANEL_SCROLL_W,
-    // MEL_K_GAP_XS from the right edge of the panel) when more than MEL_K_PANEL_VIS, else none; thumb, the geometry of
-    // its thumb {$p}_thumb or null. A key of an open panel moves the list by them, without its lines (kit_panel.php).
+    // panel of its lines {$p}_rows (moved up by top lines); bar, the scroll bar (bar scroll, in the column bar of the
+    // panel: MEL_K_PANEL_SCROLL_W, MEL_K_GAP_XS from its right edge) when more than MEL_K_PANEL_VIS, else none; thumb,
+    // the geometry of its thumb {$p}_thumb or null. A key of an open panel moves the list by them, without its lines
+    // (kit_panel.php).
     /**
      * @param string $p
      * @param int $n
@@ -323,15 +462,13 @@ class MelKit extends MelKitComp
      */
     public static function panel_scroll($p, $n, $top)
     {
-        $W = MEL_K_PANEL_W;
         $vis = min($n, MEL_K_PANEL_VIS);
         $top = max(0, min($top, $n - $vis));
-        $out = array('rows' => mel_gc_at($W, $n * MEL_K_STEP_PANEL, 0, -$top * MEL_K_STEP_PANEL), 'bar' => array(),
-            'thumb' => null);
+        $out = array('rows' => self::panel_place('rows', $n, $top), 'bar' => array(), 'thumb' => null);
         if ($n > $vis)
         {
-            $bar = self::bar_at('scroll', $W - MEL_K_GAP_XS - MEL_K_PANEL_SCROLL_W, 0, MEL_K_PANEL_SCROLL_W,
-                $vis * MEL_K_STEP_PANEL, $top / ($n - $vis), array('part' => $vis / $n, 'id' => "{$p}_thumb"));
+            $bar = self::panel_set(self::bar('scroll', self::panel_w('bar'), $vis * MEL_K_STEP_PANEL,
+                $top / ($n - $vis), array('part' => $vis / $n, 'id' => "{$p}_thumb")), 'bar');
             $out['bar'] = $bar['defs'];
             foreach ($bar['defs'] as $d)
             {
@@ -359,16 +496,14 @@ class MelKit extends MelKitComp
      */
     public static function panel_text($p, $texts, $top)
     {
-        $W = MEL_K_PANEL_W;
         $H = MEL_K_PANEL_TEXT_H;
-        $cx0 = MEL_K_PANEL_INSET + MEL_K_PANEL_INNER;
         $n = count($texts);
         $its = array();
         // The top of each text from that of the first, as stack sets them; $at[$n]: where one more would be.
         $at = array(0);
         foreach ($texts as $i => $s)
         {
-            $its[] = self::text_at($s, MEL_K_PX_SECONDARY, MEL_K_C_TEXT1, $cx0, 0, array('w' => $W - 2 * $cx0, 'lines' => 2,
+            $its[] = self::text($s, MEL_K_PX_SECONDARY, MEL_K_C_TEXT1, array('w' => self::panel_w('in'), 'lines' => 2,
                 'ls' => MEL_K_STEP_PANEL_TEXT - MEL_K_PX_SECONDARY));
             $at[] = $at[$i] + $its[$i]['bottom'] - $its[$i]['top'] + MEL_K_GAP_S;
         }
@@ -377,12 +512,12 @@ class MelKit extends MelKitComp
         $top = max(0, min($top, $max));
         for ($end = $top + 1; $end < $n && $at[$end + 1] - MEL_K_GAP_S - $at[$top] <= $H; $end++);
         for ($up = $top; $up > 0 && $at[$top] - MEL_K_GAP_S - $at[$up - 1] <= $H; $up--);
-        $parts = array(self::box(array(), 0, 0, $W, $H));
+        $parts = array(self::panel_box(MEL_K_PANEL_W, $H));
         if ($n)
-            $parts[] = self::stack_at(array_slice($its, $top, $end - $top), 's', 0, 'panel text');
+            $parts[] = self::panel_set(self::stack(array_slice($its, $top, $end - $top), 's', 'panel text'), 'in');
         if ($max > 0)
-            $parts[] = self::bar_at('scroll', $W - MEL_K_GAP_XS - MEL_K_PANEL_SCROLL_W, 0, MEL_K_PANEL_SCROLL_W, $H,
-                $at[$top] / $at[$max], array('part' => ($at[$end] - $at[$top]) / $at[$n], 'id' => "{$p}_thumb"));
+            $parts[] = self::panel_set(self::bar('scroll', self::panel_w('bar'), $H, $at[$top] / $at[$max],
+                array('part' => ($at[$end] - $at[$top]) / $at[$n], 'id' => "{$p}_thumb")), 'bar');
         $it = self::group("{$p}_text", self::join('panel_text', $parts));
         // Its visible bottom: that of the last text of a single page (no bar down to the end of the page).
         if (!$max && $n)
