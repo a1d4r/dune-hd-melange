@@ -377,8 +377,9 @@ function mel_tsf_tabs($s, $lang)
 }
 
 // The note of the screen of files of pack $c of a card, in the place of the tabs (the line of their labels: the empty
-// row of tabs before it, MelKit::tabs): the icon of "not found" at the left of a line of a group of the list (-s-: the
-// pad of a line) and «Серия S1 E1 не найдена по именам файлов. Выберите файл» at the indent of a file, in its size.
+// row of tabs before it, MelKit::tabs of none, as wide as the pad of a line of the list): the icon of "not found" at the
+// left of a line of a group and «Серия S1 E1 не найдена по именам файлов. Выберите файл» at the indent of a file, in
+// its size.
 /**
  * @param MelTsfCard $c
  * @param string $lang
@@ -389,7 +390,8 @@ function mel_tsf_note($c, $lang)
     $i = MelKit::icon_slot('k_icon_search-x', MEL_K_ICON_PANEL, MEL_K_C_TEXT2);
     $t = MelKit::text(mel_tr($lang, 'tsf_card_note', mel_se($c['s'], $c['ep'])), MEL_K_PX_ROW, MEL_K_C_TEXT1,
         array('w' => MEL_GC_LW - 2 * MEL_GC_PAD - MEL_TSF_INDENT));
-    return MelKit::row(array(MelKit::tabs(array()), MelKit::cell($i, MEL_TSF_INDENT), $t), array('s', 0), 'tsf note');
+    return MelKit::row(array(MelKit::cell(MelKit::tabs(array()), MEL_GC_PAD), MelKit::cell($i, MEL_TSF_INDENT), $t), 0,
+        'tsf note');
 }
 
 // The group 'card' of line $j of screen $s (mel_gc_card_group), a stack as the card of a release: beside the poster

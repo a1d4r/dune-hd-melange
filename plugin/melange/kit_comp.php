@@ -434,7 +434,10 @@ class MelKitComp extends MelKitLayout
     // The hint line: for each array(key, label) of $items the key (see key)
     // -MEL_K_KEY_LABEL- its label (MEL_K_PX_HINT, text 2) -MEL_K_HINT_GAP-
     // the next; the left at 0, the line at 0 - a row, a stack or the root
-    // sets it. $name: of its row in the trace.
+    // sets it. No item: the place of a key, MEL_K_KEY_W x MEL_K_KEY_H, with
+    // nothing drawn, its line through its middle (a text beside it stands
+    // where it would beside the keys: the counter of a list with no hint).
+    // $name: of its row in the trace.
     /**
      * @param list<array{string, string}> $items
      * @param string $name
@@ -442,6 +445,8 @@ class MelKitComp extends MelKitLayout
      */
     public static function hint($items, $name = 'hint')
     {
+        if (!$items)
+            return self::box(array(), 0, -intval(MEL_K_KEY_H / 2), MEL_K_KEY_W, MEL_K_KEY_H);
         list($parts, $gaps) = self::hint_parts($items);
         return self::row($parts, $gaps, $name);
     }
@@ -504,10 +509,10 @@ class MelKitComp extends MelKitLayout
             unset($it['label_base']);
             $items[] = $it;
         }
-        // No tab: the place of the row of tabs, MEL_K_TAB_H high and of no width, its line through its middle (a row
-        // of tabs with none: a text after it stands where the labels would).
-        $out = $items ? self::row_at($items, MEL_K_TAB_GAP, $x, $y, $name)
-            : self::box(array(), $x !== null ? $x : 0, ($y !== null ? $y : 0) - intval(MEL_K_TAB_H / 2), 0, MEL_K_TAB_H);
+        // No tab: the place of the row of tabs with nothing drawn, MEL_K_TAB_H square, its line through its middle (a
+        // row of tabs with none: a text after it stands where the labels would).
+        $out = $items ? self::row_at($items, MEL_K_TAB_GAP, $x, $y, $name) : self::box(array(), $x !== null ? $x : 0,
+            ($y !== null ? $y : 0) - intval(MEL_K_TAB_H / 2), MEL_K_TAB_H, MEL_K_TAB_H);
         // label_base: the baseline of the labels (one size, on the line of the row, that of the first tab: its
         // reference), as of a button - a text in a row with the tabs stands on it, not by the line.
         if ($lb !== null)
