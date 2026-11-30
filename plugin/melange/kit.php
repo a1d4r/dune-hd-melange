@@ -738,7 +738,7 @@ class MelKit extends MelKitComp
     // In a test the trace gets the entry of the page: kind page, name $id, grid (the kind), els the places and places,
     // of each x0, x1 (its column), align, line and y, by (cols, right, till: what it stands by) and cols (i, n), w (px)
     // or till (i, gap) as asked - check_align holds its blocks to the lines of the grid, the showcase draws the grid
-    // over the frame. Edges: the screen; places, the top left of the blocks of each place by its panel (page_thumb).
+    // over the frame. Edges: the screen; origins, the top left of the blocks of each place by its panel (page_thumb).
     /**
      * @param string $kind
      * @param string $id
@@ -842,7 +842,7 @@ class MelKit extends MelKitComp
             self::trace('page', $items, array(), $id, array('grid' => $g['kind'], 'places' => $at));
         $out = self::box($panels, 0, 0, 1920, 1080);
         $out['kind'] = 'page';
-        $out['places'] = $origin;
+        $out['origins'] = $origin;
         return $out;
     }
 
@@ -870,14 +870,14 @@ class MelKit extends MelKitComp
      */
     public static function page_thumb($page, $place, $bar)
     {
-        if (!isset($page['places'][$place]))
+        if (!isset($page['origins'][$place]))
         {
             self::once("page thumb $place", "kit: a page has no place '$place' for a thumb, not moved");
             return null;
         }
         if ($bar === null || !isset($bar['scroll']))
             return null;
-        list($x0, $top) = $page['places'][$place];
+        list($x0, $top) = $page['origins'][$place];
         return self::thumb_geom($x0, $top, $bar['x1'] - $bar['x0'], $bar['bottom'] - $bar['top'], $bar['scroll'][0],
             $bar['scroll'][1]);
     }
