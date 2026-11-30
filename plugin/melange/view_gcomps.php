@@ -39,10 +39,9 @@ define('MEL_GC_ROW_H', 64);
 define('MEL_GC_VIS', 12);      // visible rows: the list ends at y 962
 // The window of rows on the screen (mel_gc_rows_span) moves by this many rows: a move of the window adds and removes as many.
 define('MEL_GC_WIN_STEP', 6);
-// The lines of the title, of the sort tabs and of the hint line (MelKit::row: the line of the text, the centre of the
-// plates). The title: its capitals 56..90, their centre at 73 (r5).
+// The lines of the title and of the hint line (MelKit::row: the line of the text, the centre of the plates) of the
+// files of a pack, not yet on the dense page. The title: its capitals 56..90, their centre at 73 (r5).
 define('MEL_GC_TITLE_MID', 75);
-define('MEL_GC_TABS_MID', 150);
 define('MEL_GC_HINT_MID', 1012);
 define('MEL_GC_COUNT_W', 300);   // the counter "5 / 60" at the right of the hint line (online list, files of a pack)
 // The dense page of the list (MelKit::page: its panels MelKit::place_id of it and of a place) and its places
@@ -93,7 +92,6 @@ define('MEL_GC_SEED_HIGH', 30);
 define('MEL_GC_SEED_MAX', 999);    // more: "999+"
 // Progress bar of a release watched before, at the bottom of the plate of the focus.
 define('MEL_GC_BAR_H', 4);
-define('MEL_GC_BAR_Y', 58);
 define('MEL_GC_BAR_MIN', 4);    // the white part at least, even for a second watched (the own card)
 
 // Words of the list screen in language $lang of mel_gc_lang, by key.
@@ -708,20 +706,6 @@ function mel_gc_head_row($st, $note, $w)
     }
     $t = MelKit::text($title, MEL_K_PX_PAGE_TITLE, MEL_K_C_TEXT1, array('w' => $nr - ($nw > 0 ? $nw + MEL_K_GAP_L : 0)));
     return MelKit::row(array_merge(array($t, MelKit::spring()), $right), 'l', 'title', array('w' => $w));
-}
-
-// The row of the title (mel_gc_head_row) of a screen not yet on the root of a page - the online list
-// (view_online.php): from MEL_GC_LX to MEL_GC_PAD before the right of the list, the title on MEL_GC_TITLE_MID.
-/**
- * @param MelState $st
- * @param string $note
- * @return list<MelGcComp>
- */
-function mel_gc_head($st, $note)
-{
-    $row = mel_gc_head_row($st, $note, MEL_GC_LW - MEL_GC_PAD);
-    $row = MelKit::move($row, MEL_GC_LX, (int) round(MEL_GC_TITLE_MID - $row['mid']));
-    return $row['defs'];
 }
 
 // The word <$key>_one/_few/_many for $n: English 1 / else, Russian by the
@@ -2218,23 +2202,6 @@ function mel_gc_from($st, $room)
     $t = MelKit::text($from, MEL_K_PX_ROW, MEL_K_C_TEXT2,
         array('w' => $room - ($i['x1'] - $i['x0']) - MEL_K_KEY_DOT_GAP));
     return MelKit::row(array($i, $t), MEL_K_KEY_DOT_GAP, 'from');
-}
-
-// The name of the source (mel_gc_from) on a screen not yet on the root of a page - the online list (view_online.php):
-// right-aligned to $right on MEL_GC_TABS_MID, in what the tabs leave from $left.
-/**
- * @param MelState $st
- * @param int $left
- * @param int $right
- * @return list<MelGcComp>
- */
-function mel_gc_tabs_from($st, $left, $right)
-{
-    $row = mel_gc_from($st, $right - $left);
-    if ($row === null)
-        return array();
-    $row = MelKit::move($row, $right - $row['x1'], (int) round(MEL_GC_TABS_MID - $row['cy']));
-    return $row['defs'];
 }
 
 // The window of list $st with the cursor on line $sel of its lines (mel_gc_lv), $top first on the screen: the dense
