@@ -415,17 +415,15 @@ function mel_tsf_card_box($s, $j, $lang)
     {
         list($kind, $i) = $s['lines'][$j];
         $run = $s['runs'][$kind === 'g' ? $i : mel_tsl_run_of($s['runs'], $i)];
-        $vw = MEL_GC_CW - MEL_GC_VX;
         $fields = array();
         if (!$s['flat'])
-            $fields[] = array('info_folder', MelKit::wrap($run['dir'] !== '' ? $run['dir'] : mel_tr($lang, 'tsl_files_root'),
-                MEL_K_PX_SECONDARY, '', $vw, 2));
+            $fields[] = array('info_folder', $run['dir'] !== '' ? $run['dir'] : mel_tr($lang, 'tsl_files_root'), 2);
         if ($kind === 'f')
-            $fields[] = array('info_file', MelKit::wrap(mel_ts_basename($s['v'][$i]['path']), MEL_K_PX_SECONDARY, '', $vw, 4));
-        $fields[] = array('info_size', array(mel_size_str($kind === 'f' ? $s['v'][$i]['size'] : $run['size'], $lang)));
+            $fields[] = array('info_file', mel_ts_basename($s['v'][$i]['path']), 4);
+        $fields[] = array('info_size', mel_size_str($kind === 'f' ? $s['v'][$i]['size'] : $run['size'], $lang), 1);
         foreach ($fields as $f)
         {
-            $blocks[] = mel_gc_field(mel_tr($lang, $f[0]), $f[1], MEL_TSF_FIELD_LH);
+            $blocks[] = mel_gc_field(mel_tr($lang, $f[0]), $f[1], MEL_TSF_FIELD_LH, MEL_K_C_TEXT1, $f[2]);
             $gaps[] = count($gaps) > 1 ? 's' : 'l';
         }
     }

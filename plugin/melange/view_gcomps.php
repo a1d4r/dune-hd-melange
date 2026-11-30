@@ -1319,29 +1319,39 @@ function mel_gc_sel($sel)
     return mel_gc_panel('sel', mel_gc_row_geom($sel), $p['defs']);
 }
 
-// A field of the card: label $label (MEL_K_PX_CAPTION, text 3) in a cell MEL_GC_VX - MEL_K_GAP_XS wide and -xs- the
-// lines $lines of its value (MEL_K_PX_SECONDARY, in $color, step $lh) from MEL_GC_VX, the first on the baseline of the
-// label.
+// A field of the card: label $label (MEL_K_PX_CAPTION, text 3) in a cell MEL_GC_VX - MEL_K_GAP_XS wide and -xs- its
+// value $v (MEL_K_PX_SECONDARY, in $color, step $lh) from MEL_GC_VX, the first line on the baseline of the label: its
+// lines as they are (mel_gc_field_lines), or a text wrapped by words to $n lines at most in the width of a value
+// (mel_gc_value_w).
 /**
  * @param string $label
- * @param list<string> $lines
+ * @param string|list<string> $v
  * @param int $lh
  * @param string $color
+ * @param int $n
  * @return MelKitItem
  */
-function mel_gc_field($label, $lines, $lh, $color = MEL_K_C_TEXT1)
+function mel_gc_field($label, $v, $lh, $color = MEL_K_C_TEXT1, $n = 2)
 {
-    $vw = MEL_GC_CW - MEL_GC_VX;
     $l = MelKit::text($label, MEL_K_PX_CAPTION, MEL_K_C_TEXT3, array('w' => MEL_GC_VX - MEL_K_GAP_XS));
-    $v = MelKit::text($lines, MEL_K_PX_SECONDARY, $color,
-        array('w' => $vw, 'ls' => $lh - MEL_K_PX_SECONDARY));
+    $v = MelKit::text(is_array($v) ? $v : mel_gc_field_lines('', $v, $n, false), MEL_K_PX_SECONDARY, $color,
+        array('w' => mel_gc_value_w(), 'ls' => $lh - MEL_K_PX_SECONDARY));
     // The rhythm of the card by the text of the row: the top of the capitals of its first (the label), the bottom
     // of its last.
     return MelKit::row(array(MelKit::cell($l, MEL_GC_VX - MEL_K_GAP_XS), $v), 'xs', 'field', array('by_text' => true));
 }
 
-// The lines of field $k of the card with value $v, $n at most: video and audio by items of " · ", the voices by
-// groups ($alone: "Дубляж: …" on lines of its own), the rest by words.
+// The width of the value of a field of the card (mel_gc_field): from MEL_GC_VX to the right of the card.
+/**
+ * @return int
+ */
+function mel_gc_value_w()
+{
+    return MEL_GC_CW - MEL_GC_VX;
+}
+
+// The lines of field $k of the card with value $v, $n at most, in the width of a value (mel_gc_value_w): video and
+// audio by items of " · ", the voices by groups ($alone: "Дубляж: …" on lines of its own), the rest by words.
 /**
  * @param string $k
  * @param string $v
@@ -1352,7 +1362,7 @@ function mel_gc_field($label, $lines, $lh, $color = MEL_K_C_TEXT1)
 function mel_gc_field_lines($k, $v, $n, $alone)
 {
     $px = MEL_K_PX_SECONDARY;
-    $w = MEL_GC_CW - MEL_GC_VX;
+    $w = mel_gc_value_w();
     if ($k === 'voices')
         return MelKit::wrap_groups($v, $px, '', $w, $n, $alone);
     if ($k === 'video' || $k === 'audio')

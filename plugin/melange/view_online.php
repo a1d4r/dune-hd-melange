@@ -1081,8 +1081,7 @@ function mel_lpv_card($st, $v, $i, $q = null)
     $fields[] = array('lp_card_via', mel_lpv_src_name($st['lp_prof']));
     foreach ($fields as $f)
     {
-        $blocks[] = mel_gc_field(mel_tr($lang, $f[0]), MelKit::wrap($f[1], MEL_K_PX_SECONDARY, '', MEL_GC_CW - MEL_GC_VX, 2),
-            MEL_GC_LH);
+        $blocks[] = mel_gc_field(mel_tr($lang, $f[0]), $f[1], MEL_GC_LH);
         $gaps[] = $gaps ? 's' : 'm';
     }
     return MelKit::stack($blocks, $gaps, 'card');
