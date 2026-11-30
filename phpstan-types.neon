@@ -543,7 +543,7 @@ parameters:
         # a text also its width, size, face, lines, baseline and step; last, the baseline of the last line of what
         # ends with a text; block, set by MelKit::block(); hang, by MelKit::hang(); fixed, a group of a size of its own
         # (MelKit::group); ix0, ix1, what is seen of a picture inside its place; label_base, the baseline of the label of
-        # a button.
+        # a button; places, of a page the top left of the blocks of each place (MelKit::page).
         MelKitItem: '''
             array{
                 kind: string,
@@ -568,7 +568,8 @@ parameters:
                 block?: bool,
                 hang?: bool,
                 fixed?: bool,
-                label_base?: int
+                label_base?: int,
+                places?: array<string, array{int, int}>
             }
         '''
         # A list of lines of a screen as MelKit::list_* take it (mel_gc_list, view_gcomps.php; panel_lines, kit.php): w, step - its lines that wide and high; inset - the bar and the rules that far from both ends of a line.

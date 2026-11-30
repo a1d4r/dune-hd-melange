@@ -736,7 +736,7 @@ class MelKit extends MelKitComp
     // In a test the trace gets the entry of the page: kind page, name $id, grid (the kind), els the places and
     // places, of each x0, x1 (its column), align, line and y, by (cols, right: what it stands by) and cols (i, n) or
     // w (px) as asked - check_align holds its blocks to the lines of the grid, the showcase draws the grid over the
-    // frame. Edges: the screen.
+    // frame. Edges: the screen; places, the top left of the blocks of each place by its panel (page_thumb).
     /**
      * @param string $kind
      * @param string $id
@@ -751,6 +751,7 @@ class MelKit extends MelKitComp
         $panels = array();
         $items = array();
         $at = array();
+        $origin = array();
         $seen = array('bg' => true);
         foreach ($places as $n => $pl)
         {
@@ -824,6 +825,7 @@ class MelKit extends MelKitComp
                 $st = self::stack_at($blocks, $gap, $y, $name, array('align' => $align, 'x' => $x, 'w' => $w));
             $panels[] = mel_gc_panel($name, $full, $st['defs']);
             $items[] = $st;
+            $origin[$name] = array($st['x0'], $st['top']);
             $at[] = array('x0' => $x, 'x1' => $x + $w, 'align' => $align, 'line' => $line, 'y' => $y) + $more;
         }
         if ($back)
@@ -832,6 +834,7 @@ class MelKit extends MelKitComp
             self::trace('page', $items, array(), $id, array('grid' => $g['kind'], 'places' => $at));
         $out = self::box($panels, 0, 0, 1920, 1080);
         $out['kind'] = 'page';
+        $out['places'] = $origin;
         return $out;
     }
 
@@ -845,6 +848,29 @@ class MelKit extends MelKitComp
     public static function place_id($id, $place)
     {
         return "{$id}_$place";
+    }
+
+    // The geometry of the thumb 'thumb' of a scroll bar $w wide, $h high (bar scroll) at $share, $part of it (thumb), the
+    // bar the block of place $place (place_id) of page $page - what a step of a list moves it to, where a full view of
+    // that page sets it, the page built once. No such place: logged once, null.
+    /**
+     * @param MelKitItem $page
+     * @param string $place
+     * @param int $w
+     * @param int $h
+     * @param int|float $share
+     * @param int|float $part
+     * @return MelGcGeom|null
+     */
+    public static function page_thumb($page, $place, $w, $h, $share, $part)
+    {
+        if (!isset($page['places'][$place]))
+        {
+            self::once("page thumb $place", "kit: a page has no place '$place' for a thumb, not moved");
+            return null;
+        }
+        list($x0, $top) = $page['places'][$place];
+        return self::thumb_geom($x0, $top, $w, $h, $share, $part);
     }
 
     // The background of a screen with no title, of the whole screen: the picture $pic of mel_k_pic() (its role:
