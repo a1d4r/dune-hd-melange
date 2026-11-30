@@ -1696,7 +1696,7 @@ function mel_gc_scr_in($in, $control)
 function mel_gc_hint_defs($st, $j)
 {
     list(, $items) = mel_gc_screen($st, $j);
-    $h = MelKit::hint($items, MEL_GC_LX, MEL_GC_HINT_MID);
+    $h = MelKit::hint_at($items, MEL_GC_LX, MEL_GC_HINT_MID);
     return $h['defs'];
 }
 

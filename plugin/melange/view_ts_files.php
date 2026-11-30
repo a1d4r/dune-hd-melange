@@ -366,7 +366,7 @@ function mel_tsf_window($s)
     {
         $d[] = mel_gc_rect(mel_gc_at(6, $vis * MEL_GC_ROW_H, MEL_GC_LX + MEL_GC_LW + 10, $ly), MEL_K_C_SCROLL_TRACK);
         $d[] = mel_gc_rect(mel_gc_thumb_geom($top, $n, $vis, $ly), MEL_K_C_SCROLL_THUMB, 'thumb');
-        $h = MelKit::hint(array(array('pp', mel_tr($lang, 'gc_page'))), MEL_GC_LX, MEL_GC_HINT_MID);
+        $h = MelKit::hint_at(array(array('pp', mel_tr($lang, 'gc_page'))), MEL_GC_LX, MEL_GC_HINT_MID);
         $d = array_merge($d, $h['defs']);
     }
     $right = MEL_GC_LX + MEL_GC_LW - MEL_GC_PAD;

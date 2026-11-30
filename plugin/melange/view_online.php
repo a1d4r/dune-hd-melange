@@ -1091,7 +1091,7 @@ function mel_lpv_window($st, $sel, $top)
         $d[] = mel_gc_rect(mel_gc_thumb_geom($top, $n), MEL_K_C_SCROLL_THUMB, 'thumb');
     }
     list(, $hint) = mel_lpv_screen($st, $L);
-    $h = MelKit::hint($hint, MEL_GC_LX, MEL_GC_HINT_MID);
+    $h = MelKit::hint_at($hint, MEL_GC_LX, MEL_GC_HINT_MID);
     $d = array_merge($d, $h['defs']);
     $d[] = mel_gc_panel('counter', mel_gc_at(MEL_GC_COUNT_W, MEL_K_KEY_H, MEL_GC_LX + MEL_GC_LW - MEL_GC_PAD - MEL_GC_COUNT_W,
         MEL_GC_HINT_MID - intval(MEL_K_KEY_H / 2)), mel_lpv_counter($L, $sel));

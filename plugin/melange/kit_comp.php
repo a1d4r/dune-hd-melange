@@ -398,7 +398,21 @@ class MelKitComp extends MelKitLayout
 
     // The hint line: for each array(key, label) of $items the key (see key)
     // -MEL_K_KEY_LABEL- its label (MEL_K_PX_HINT, text 2) -MEL_K_HINT_GAP-
-    // the next; the left at $x, the line at $y.
+    // the next; the left at 0, the line at 0 - a row, a stack or the root
+    // sets it. $name: of its row in the trace.
+    /**
+     * @param list<array{string, string}> $items
+     * @param string $name
+     * @return MelKitItem
+     */
+    public static function hint($items, $name = 'hint')
+    {
+        list($parts, $gaps) = self::hint_parts($items);
+        return self::row($parts, $gaps, $name);
+    }
+
+    // The hint line of hint() with its left at $x and its line at $y (null:
+    // where it is) - of the screens not yet on the root of a page.
     /**
      * @param list<array{string, string}> $items
      * @param int|null $x
@@ -406,10 +420,21 @@ class MelKitComp extends MelKitLayout
      * @param string $name
      * @return MelKitItem
      */
-    public static function hint($items, $x = null, $y = null, $name = 'hint')
+    public static function hint_at($items, $x = null, $y = null, $name = 'hint')
     {
         if ($y !== null)
             $y = (int) round($y);
+        list($parts, $gaps) = self::hint_parts($items);
+        return self::row_at($parts, $gaps, $x, $y, $name);
+    }
+
+    // The items of a hint line (hint) and the gaps between them.
+    /**
+     * @param list<array{string, string}> $items
+     * @return array{list<MelKitItem>, list<int>}
+     */
+    private static function hint_parts($items)
+    {
         $parts = array();
         $gaps = array();
         foreach ($items as $it)
@@ -419,7 +444,7 @@ class MelKitComp extends MelKitLayout
             $gaps[] = MEL_K_KEY_LABEL;
             $gaps[] = MEL_K_HINT_GAP;
         }
-        return self::row_at($parts, $gaps, $x, $y, $name);
+        return array($parts, $gaps);
     }
 
     // The sort tabs (the colour keys of the remote), MEL_K_TAB_GAP from plate
