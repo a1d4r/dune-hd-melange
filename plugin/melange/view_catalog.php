@@ -196,9 +196,6 @@ class MelCat
     // r25: when a row came empty, by rid. It is hidden at the openings of the next hour.
     /** @var array<string, int> */
     public static $empty = array();
-    // r25: the manifest to refresh in get_folder_rows, once an opening.
-    /** @var bool */
-    public static $manifest_due = false;
     // When the manifest was last asked to refresh its copy, a failure too (mel_catv_manifest_tried); 0: not yet.
     /** @var int */
     public static $manifest_tried = 0;
@@ -1086,15 +1083,13 @@ function mel_catv_row_answer($rid, $lang)
 // get_folder_rows: "Show all": mel_catv_all_rows. Else one row a call (a saved copy: and
 // its title), the shell asks for the rest next.
 // Always a row with the id asked: on a reply without rows the shell asks again
-// every ~1 ms. The refresh of the manifest (MelCat::$manifest_due) takes the time left of the call,
-// MEL_CATV_REFRESH_S at most: an opening does not wait for it.
+// every ~1 ms.
 /**
  * @param stdClass $in
  * @return array{rows: list<array<string, mixed>>}
  */
 function mel_catv_rows_op($in)
 {
-    $start = microtime(true);
     $ids = isset($in->row_ids) && is_array($in->row_ids) ? $in->row_ids : array();
     $url = mel_catv_in($in, 'media_url');
     mel_catv_logo_of($url, false);
@@ -1110,12 +1105,6 @@ function mel_catv_rows_op($in)
     // The id and the header asked, of an unknown row too.
     $rows[0][PluginRow::id] = $id;
     $rows[0][PluginRow::header_id] = MEL_CATV_HEADER . $rid;
-    $left = MEL_CATV_ROW_S - (microtime(true) - $start);
-    if (MelCat::$manifest_due && $left >= 1 && !mel_catv_is_down())
-    {
-        MelCat::$manifest_due = false;
-        mel_catv_manifest_refresh(min(intval($left), MEL_CATV_REFRESH_S));
-    }
     mel_pg_rows_answered();
     return array('rows' => $rows);
 }
@@ -1497,7 +1486,8 @@ function mel_catv_message_view($key, $lang, $from)
 // flagged, none: stubs; get_folder_rows asks for the flagged ones. r24: the rows in MEL_CATV_OPEN_S.
 // Only the rows of the tab of $media_url, in the order of the user, those of Melange at their places (mel_cat_tab_slots).
 // An older copy is refreshed, once in MEL_CAT_MANIFEST_FRESH even on a failure (mel_catv_manifest_tried): r24 first
-// here (a failure: the copy); r25 in get_folder_rows, or here at the end with none flagged.
+// here (a failure: the copy); r25 here at the end, in MEL_CATV_REFRESH_S: the shell asks get_folder_rows only of the rows
+// near the focus, of the flagged ones maybe none.
 /**
  * @param string $media_url
  * @param mixed $sel_state
@@ -1551,7 +1541,6 @@ function mel_catv_main_view($media_url, $sel_state)
         return mel_catv_rows_view(mel_catv_tab_empty($tab, $lang, false), $sel_state, $media_url);
     }
     $defs = array();
-    $asked = false;
     // The rows shown: mel_catv_shown_rows, on r25 now, on r24 after the opening got their tiles.
     $shown = $loading ? mel_catv_shown_rows($rows, $loading) : $rows;
     // r25: all the rows of the tab came empty within the hour: the strip stays, not "did not load".
@@ -1639,20 +1628,17 @@ function mel_catv_main_view($media_url, $sel_state)
                 MelCat::$on_screen[$rid] = MelCat::$lists[$rid]['tiles'];
             }
             $defs = array_merge($defs, mel_catv_row_defs(MelCat::$lists[$rid], $lang, null, $flag));
-            $asked = $asked || $flag;
         }
         else if ($loading)
         {
             $defs = array_merge($defs, mel_catv_row_note($row, $lang, ''));
-            $asked = true;
         }
     }
     if ($loading)
     {
-        MelCat::$manifest_due = $asked && !$manifest_done;
         $left = MEL_CATV_OPEN_S - (microtime(true) - $rows_t0);
-        if (!$asked && !$manifest_done && $left >= 1 && !mel_catv_is_down())
-            mel_catv_manifest_refresh(intval($left));
+        if (!$manifest_done && $left >= 1 && !mel_catv_is_down())
+            mel_catv_manifest_refresh(min(intval($left), MEL_CATV_REFRESH_S));
     }
     // The lazy pairs: r24 on the time left of the opening; r25 at the tick of the timer of the screen (mel_pg_tick_set).
     if (!$loading)
