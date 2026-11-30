@@ -78,11 +78,14 @@ class MelKitLayout
     // pair); els, of each element its ids and its edges after the layout
     // (x0, x1, top, bottom, mid; base, null of what has none; ix0, ix1 of what
     // has them: what the raster shows of it; label_base of a button; last and block
-    // true of a block of block()), what check_align holds to the token. A
-    // stack that sets the x of its blocks also has align and x0, x1 of its
-    // column; a row with a spring x0, x1, its edges, and spring, how many
-    // of its items stand before the spring. The root of a page (MelKit::page)
-    // adds an entry of kind page: grid, the kind of the page, and places.
+    // true of a block of block(), hang true of one of hang(), fixed true of
+    // a block of a size of its own: a group with w, h, a stack with h), what
+    // check_align holds to the token. A stack that sets the x of its blocks
+    // also has align and x0, x1 of its column; a row with a spring x0, x1,
+    // its edges, and spring, how many of its items stand before the spring;
+    // a stack of a height with a spring that too. The root of a page
+    // (MelKit::page) adds an entry of kind page: grid, the kind of the page,
+    // and places.
     /** @var list<array{kind: string, name: string, token: int|string|list<int|string>, els: list<array<string, mixed>>, align?: string, x0?: int, x1?: int, spring?: int, grid?: string, places?: list<array<string, mixed>>}>|null */
     public static $trace = null;
     /** @var array{wide: string, faces: array<string, array{upem: int, avg: int, w: array<string, int>}>}|null */
@@ -736,8 +739,9 @@ class MelKitLayout
 
     // A picture that is not of the table (the code of the settings page, a
     // poster) $url, $w x $h from (0, 0): its edges the box, its line through
-    // its middle. $o: id. No url ('', null, false) or no size: no component,
-    // the edges kept.
+    // its middle. $o: id; poster, the pictures of the shell while it loads and
+    // when it fails (mel_gc_image). No url ('', null, false) or no size: no
+    // component, the edges kept.
     /**
      * @param string $url
      * @param int $w
@@ -754,7 +758,7 @@ class MelKitLayout
         $ids = array();
         if ($url !== '' && $w && $h)
         {
-            $img = mel_gc_image(mel_gc_at($w, $h, 0, 0), $url);
+            $img = mel_gc_image(mel_gc_at($w, $h, 0, 0), $url, !empty($o['poster']));
             $id = self::id($o);
             if ($id !== null)
             {
@@ -859,32 +863,64 @@ class MelKitLayout
     {
         if (!$dx && !$dy)
             return $it;
+        // Of every step of a cursor (the lines of a list, its card): the keys once, the two axes by hand.
+        $G = GComponentDef::geom_def;
+        $A = GCompGeometryDef::align_def;
+        $X = GCompAlignDef::x;
+        $Y = GCompAlignDef::y;
         foreach ($it['defs'] as $i => $d)
         {
-            $g = $d[GComponentDef::geom_def];
-            $a = isset($g[GCompGeometryDef::align_def]) ? $g[GCompGeometryDef::align_def] : array();
+            $g = $d[$G];
+            $a = isset($g[$A]) ? $g[$A] : array();
             if (!empty($a[GCompAlignDef::base_id]) || !empty($a[GCompAlignDef::base_to_prev]))
                 continue;
-            foreach (array(GCompAlignDef::x => $dx, GCompAlignDef::y => $dy) as $k => $v)
+            // x first, as mel_gc_at has it: one geometry of one place whichever way it was made (the thumb of a list:
+            // a step sends that of the helpers of the list, a full view the one the page moved here).
+            if ($dx)
             {
-                $v += isset($a[$k]) ? (int) $a[$k] : 0;
-                if ($v)
-                    $a[$k] = $v;
+                $v = (isset($a[$X]) ? (int) $a[$X] : 0) + $dx;
+                if (!$v)
+                    unset($a[$X]);
+                elseif (isset($a[$X]))
+                    $a[$X] = $v;
                 else
-                    unset($a[$k]);
+                    $a = array($X => $v) + $a;
+            }
+            if ($dy)
+            {
+                $v = (isset($a[$Y]) ? (int) $a[$Y] : 0) + $dy;
+                if ($v)
+                    $a[$Y] = $v;
+                else
+                    unset($a[$Y]);
             }
             // At (0, 0) no align_def at all, as mel_gc_geom.
             if ($a)
-                $g[GCompGeometryDef::align_def] = $a;
+                $g[$A] = $a;
             else
-                unset($g[GCompGeometryDef::align_def]);
-            $it['defs'][$i][GComponentDef::geom_def] = $g;
+                unset($g[$A]);
+            $it['defs'][$i][$G] = $g;
         }
-        foreach (array('x0' => $dx, 'x1' => $dx, 'ix0' => $dx, 'ix1' => $dx, 'top' => $dy, 'bottom' => $dy, 'mid' => $dy,
-            'cy' => $dy, 'base' => $dy, 'last' => $dy, 'label_base' => $dy) as $k => $v)
+        if ($dx)
         {
-            if (isset($it[$k]))
-                $it[$k] += $v;
+            $it['x0'] += $dx;
+            $it['x1'] += $dx;
+            if (isset($it['ix0']))
+                $it['ix0'] += $dx;
+            if (isset($it['ix1']))
+                $it['ix1'] += $dx;
+        }
+        if ($dy)
+        {
+            $it['top'] += $dy;
+            $it['bottom'] += $dy;
+            $it['mid'] += $dy;
+            $it['cy'] += $dy;
+            foreach (array('base', 'last', 'label_base') as $k)
+            {
+                if (isset($it[$k]))
+                    $it[$k] += $dy;
+            }
         }
         return $it;
     }
@@ -914,7 +950,9 @@ class MelKitLayout
         }
         if (!is_string($gap))
             return (int) $gap;
-        $t = array('xs' => MEL_K_GAP_XS, 's' => MEL_K_GAP_S, 'm' => MEL_K_GAP_M, 'l' => MEL_K_GAP_L);
+        if ($gap === 's')
+            return MEL_K_GAP_S;
+        $t = array('xs' => MEL_K_GAP_XS, 'm' => MEL_K_GAP_M, 'l' => MEL_K_GAP_L);
         if (isset($t[$gap]))
             return $t[$gap];
         self::miss('gap', $gap);
@@ -984,6 +1022,13 @@ class MelKitLayout
                 $el['label_base'] = $it['label_base'];
             if (!empty($it['block']))
                 $el += array('block' => true, 'last' => isset($it['last']) ? $it['last'] : $it['bottom']);
+            // A block of a row by its top (hang); a group of a size of its own (group, $o w and h): its edges are of
+            // its panel, not of what it draws.
+            foreach (array('hang', 'fixed') as $k)
+            {
+                if (!empty($it[$k]))
+                    $el[$k] = true;
+            }
             if (!self::drawn($it['defs']))
                 $el['blank'] = true;
             $els[] = $el;
@@ -1042,6 +1087,24 @@ class MelKitLayout
         $it['caps'] = false;
         $it['block'] = true;
         unset($it['base']);
+        return $it;
+    }
+
+    // $it as one block of a row by its top: its line (mid) its top - the top of the capitals of its first line, the
+    // edge of a picture - and no baseline of its own. A row of such blocks has their tops on one line: a picture and
+    // the column of texts beside it, both from its top (the poster of the list of releases and the facts of the
+    // release, view_gcomps.php).
+    /**
+     * @param MelKitItem $it
+     * @return MelKitItem
+     */
+    public static function hang($it)
+    {
+        $it['mid'] = $it['top'];
+        $it['cy'] = $it['top'];
+        $it['caps'] = false;
+        $it['hang'] = true;
+        unset($it['base'], $it['block']);
         return $it;
     }
 
@@ -1217,14 +1280,22 @@ class MelKitLayout
     // as wide as the column, whatever the align (right, center: logged) - its
     // geometry is that of the column, not of its text; so a column with a
     // group takes $o['w'] (none: logged, the widest block). No align
-    // (default): their x stay. A spring among the blocks: logged, not there,
+    // (default): their x stay. $o['h']: the stack is that high from the top
+    // of its first block (its blocks higher: as they are; the descenders of
+    // a text that ends at its bottom past it), and a spring among
+    // its blocks (spring, one) takes the room they and their gaps leave of it,
+    // so what stands after the spring ends at its bottom - the baseline of its
+    // last line when it ends with a text (as under: what the eye takes for
+    // its bottom), else its bottom. The spring is not a block: the gaps go by
+    // the blocks (the gap of the pair it stands in is the least gap of that
+    // pair). A spring with no height, or a second one: logged, not there,
     // and of a list of gaps the one after it neither.
     /**
      * @param list<MelKitItem> $blocks
      * @param int|string|list<int|string> $gap
      * @param int|null $y
      * @param string $name
-     * @param array{align?: string, x?: int, w?: int} $o
+     * @param array{align?: string, x?: int, w?: int, h?: int} $o
      * @return MelKitItem
      */
     public static function stack_at($blocks, $gap, $y = null, $name = '', $o = array())
@@ -1235,13 +1306,21 @@ class MelKitLayout
             self::once("stack align $align", "kit: stack '$name': no align '$align', none");
             $align = '';
         }
+        $high = isset($o['h']) ? max(0, (int) $o['h']) : null;
+        $spring = null;
         $real = array();
         $group = false;
         foreach ($blocks as $b)
         {
             if ($b['kind'] === 'spring')
             {
-                self::once("stack spring $name", "kit: stack '$name': a spring, not there");
+                if ($high !== null && $spring === null)
+                {
+                    $spring = count($real);
+                    continue;
+                }
+                self::once("stack spring $name", "kit: stack '$name': a spring " .
+                    ($high === null ? 'and no height of the stack' : 'more') . ', not there');
                 // With it goes its gap, the one after it: the gap before it is now that of its neighbours.
                 if (is_array($gap))
                     array_splice($gap, count($real), 1);
@@ -1251,6 +1330,20 @@ class MelKitLayout
             $group = $group || $b['kind'] === 'group';
         }
         $blocks = $real;
+        $n = count($blocks);
+        // The room of the spring: the height less the blocks, their gaps and, of the last, what is under its
+        // baseline.
+        $room = 0;
+        if ($spring !== null && $spring > 0 && $spring < $n)
+        {
+            $room = $high;
+            foreach ($blocks as $i => $b)
+                $room -= $i + 1 < $n ? $b['bottom'] - $b['top'] + self::gap($gap, $i, 'stack', $name)
+                    : (isset($b['last']) ? $b['last'] : $b['bottom']) - $b['top'];
+            $room = max(0, $room);
+        }
+        elseif ($spring !== null)
+            $spring = null;
         if ($align !== '' && $group)
         {
             if ($align === 'right' || $align === 'center')
@@ -1276,8 +1369,10 @@ class MelKitLayout
         $at = $y;
         foreach ($blocks as $i => $b)
         {
+            if ($i === $spring)
+                $at += $room;
             $blocks[$i] = self::across($b, $align, $x0, $x1, $at !== null ? $at - $b['top'] : 0);
-            $at = $blocks[$i]['bottom'] + ($i + 1 < count($blocks) ? self::gap($gap, $i, 'stack', $name) : 0);
+            $at = $blocks[$i]['bottom'] + ($i + 1 < $n ? self::gap($gap, $i, 'stack', $name) : 0);
         }
         $out = self::join('stack', $blocks);
         if ($blocks)
@@ -1287,13 +1382,19 @@ class MelKitLayout
             $out['caps'] = $blocks[0]['caps'];
             if (isset($blocks[0]['base']))
                 $out['base'] = $blocks[0]['base'];
-            $end = $blocks[count($blocks) - 1];
+            $end = $blocks[$n - 1];
             if (isset($end['last']))
                 $out['last'] = $end['last'];
+            // That high: to its bottom what ends there (the baseline of a text), its descenders past it; higher
+            // blocks as they are.
+            if ($high !== null && (isset($end['last']) ? $end['last'] : $end['bottom']) <= $out['top'] + $high)
+                $out['bottom'] = $out['top'] + $high;
+            if ($high !== null)
+                $out['fixed'] = true;
         }
         if (self::$trace !== null)
-            self::trace('stack', $blocks, $gap, $name, $align !== '' && $blocks ? array('align' => $align, 'x0' => $x0,
-                'x1' => $x1) : array());
+            self::trace('stack', $blocks, $gap, $name, ($align !== '' && $blocks ? array('align' => $align, 'x0' => $x0,
+                'x1' => $x1) : array()) + ($spring !== null ? array('spring' => $spring) : array()));
         return $out;
     }
 
@@ -1345,7 +1446,7 @@ class MelKitLayout
      * @param list<MelKitItem> $blocks
      * @param int|string|list<int|string> $gap
      * @param string $name
-     * @param array{align?: string, x?: int, w?: int} $o
+     * @param array{align?: string, x?: int, w?: int, h?: int} $o
      * @return MelKitItem
      */
     public static function stack($blocks, $gap, $name = '', $o = array())
@@ -1379,13 +1480,24 @@ class MelKitLayout
             $gaps[] = $items[$i]['x0'] - $items[$i - 1]['x1'];
         if (!$px || !$items)
             return self::row_at($items, $gaps, $items ? $items[0]['x0'] : 0, $y, $name);
-        // The reference: a text with no component and not of the row - only its line and its baseline.
-        $base = (int) round($y + MEL_K_LINE_MID * $px);
         $x = $items[0]['x0'];
-        $ref = array('kind' => 'text', 'defs' => array(), 'x0' => $x, 'x1' => $x, 'top' => $base, 'bottom' => $base,
+        return self::lay($items, $gaps, $x, null, $name, self::ref($x, $y, $px));
+    }
+
+    // The reference of a line of a list (line_at, list_line): a text of $px with no component and not of the line,
+    // its line at $y, at $x - only its line and its baseline.
+    /**
+     * @param int $x
+     * @param int|float $y
+     * @param int $px
+     * @return MelKitItem
+     */
+    private static function ref($x, $y, $px)
+    {
+        $base = (int) round($y + MEL_K_LINE_MID * $px);
+        return array('kind' => 'text', 'defs' => array(), 'x0' => $x, 'x1' => $x, 'top' => $base, 'bottom' => $base,
             'mid' => $base - MEL_K_LINE_MID * $px, 'cy' => $base - MEL_K_LINE_MID * $px, 'caps' => true, 'ids' => array(),
             'base' => $base, 'last' => $base);
-        return self::lay($items, $gaps, $x, null, $name, $ref);
     }
 
     // The line of line_at() with its line at 0: a stack or the page sets it.
@@ -1400,18 +1512,82 @@ class MelKitLayout
         return self::line_at($items, 0, $name, $px);
     }
 
+    // What a line of a list of a screen (MelKit::list_box: its lines $o['step'] high) has in it, in the coordinates of
+    // the line: $items one after another, $gap between them (as of row), the first $o['pad'] from its left (default
+    // 0: a plate of the whole line); its line the middle of the line, step / 2 down - with $o['px'] the reference a
+    // text of that size on it, whatever the first text (the lines of a list on one baseline: line_at), else as of
+    // row. The columns of a list: each item a cell of its column (cell), the plates as wide as it. $name: of the row
+    // in the trace.
+    /**
+     * @param list<MelKitItem> $items
+     * @param int|string|list<int|string> $gap
+     * @param string $name
+     * @param array{step: int, pad?: int, px?: int} $o
+     * @return MelKitItem
+     */
+    public static function list_line($items, $gap, $name, $o)
+    {
+        $pad = isset($o['pad']) ? (int) $o['pad'] : 0;
+        $mid = intval($o['step'] / 2);
+        $px = isset($o['px']) ? (int) $o['px'] : 0;
+        if (!$px)
+            return self::lay($items, $gap, $pad, $mid, $name, null);
+        return self::lay($items, $gap, $pad, null, $name, self::ref($pad, $mid, $px));
+    }
+
+    // $it in a cell $w wide from 0 - a column of a list, its value in every line at one x; the place of an icon at the
+    // left of a column of texts: at the $align of the cell (left, the default; right; center, the odd px to the right -
+    // as of stack). Its edges across those of the cell (a row sets the next cell after it), what is seen of a picture
+    // in it ix0, ix1; down those of $it. null: an empty cell (a line with no value in that column), nothing drawn.
+    /**
+     * @param MelKitItem|null $it
+     * @param int $w
+     * @param string $align
+     * @return MelKitItem
+     */
+    public static function cell($it, $w, $align = 'left')
+    {
+        $w = (int) $w;
+        if ($it === null)
+            return self::image('', $w, 0);
+        $at = 0;
+        if ($align === 'right')
+            $at = $w - ($it['x1'] - $it['x0']);
+        elseif ($align === 'center')
+            $at = (int) round(($w - ($it['x1'] - $it['x0'])) / 2);
+        elseif ($align !== 'left')
+            self::once("cell align $align", "kit: cell: no align '$align', left");
+        $it = self::move($it, $at - $it['x0'], 0);
+        $it['x0'] = 0;
+        $it['x1'] = $w;
+        return $it;
+    }
+
     // $it as one panel $id (no clip) at its edges, its components the
     // children in the coordinates of the panel: a part of a screen whose
     // children change_gcomps replaces under the same id (the focus of a line,
     // of a button). Its edges and its line those of $it; ids: $id and those
-    // of its components (for the trace).
+    // of its components (for the trace). $o['w'], $o['h']: the panel that
+    // wide and high from the top left of $it, whatever it draws - a part
+    // whose children change with the focus and their texts (the card of a
+    // release of a list) keeps one geometry; its edges then those of the
+    // panel (fixed in the trace).
     /**
      * @param string $id
      * @param MelKitItem $it
+     * @param array{w?: int, h?: int} $o
      * @return MelKitItem
      */
-    public static function group($id, $it)
+    public static function group($id, $it, $o = array())
     {
+        if (isset($o['w']) || isset($o['h']))
+        {
+            if (isset($o['w']))
+                $it['x1'] = $it['x0'] + max(0, (int) $o['w']);
+            if (isset($o['h']))
+                $it['bottom'] = $it['top'] + max(0, (int) $o['h']);
+            $it['fixed'] = true;
+        }
         $in = self::move($it, -$it['x0'], -$it['top']);
         $it['defs'] = array(mel_gc_panel($id, mel_gc_at($it['x1'] - $it['x0'], $it['bottom'] - $it['top'], $it['x0'],
             $it['top']), $in['defs']));
@@ -1431,16 +1607,39 @@ class MelKitLayout
         $out = array('kind' => $kind, 'defs' => array(), 'x0' => 0, 'x1' => 0, 'top' => 0, 'bottom' => 0,
             'mid' => 0, 'cy' => 0, 'caps' => false, 'ids' => array());
         $seen = array(0, 0);
-        foreach ($items as $i => $it)
+        // Of every line of a list on every step of a cursor: by hand, no call a component.
+        $first = true;
+        foreach ($items as $it)
         {
-            $out['defs'] = array_merge($out['defs'], $it['defs']);
-            $out['ids'] = array_merge($out['ids'], $it['ids']);
-            foreach (array('x0' => 'min', 'x1' => 'max', 'top' => 'min', 'bottom' => 'max') as $k => $f)
-                $out[$k] = $i ? $f($out[$k], $it[$k]) : $it[$k];
+            foreach ($it['defs'] as $d)
+                $out['defs'][] = $d;
+            if ($it['ids'])
+                $out['ids'] = array_merge($out['ids'], $it['ids']);
             // What is seen of them: the strokes of a picture at an edge.
             $l = isset($it['ix0']) ? $it['ix0'] : $it['x0'];
             $r = isset($it['ix1']) ? $it['ix1'] : $it['x1'];
-            $seen = $i ? array(min($seen[0], $l), max($seen[1], $r)) : array($l, $r);
+            if ($first)
+            {
+                $out['x0'] = $it['x0'];
+                $out['x1'] = $it['x1'];
+                $out['top'] = $it['top'];
+                $out['bottom'] = $it['bottom'];
+                $seen = array($l, $r);
+                $first = false;
+                continue;
+            }
+            if ($it['x0'] < $out['x0'])
+                $out['x0'] = $it['x0'];
+            if ($it['x1'] > $out['x1'])
+                $out['x1'] = $it['x1'];
+            if ($it['top'] < $out['top'])
+                $out['top'] = $it['top'];
+            if ($it['bottom'] > $out['bottom'])
+                $out['bottom'] = $it['bottom'];
+            if ($l < $seen[0])
+                $seen[0] = $l;
+            if ($r > $seen[1])
+                $seen[1] = $r;
         }
         if ($items && ($seen[0] !== $out['x0'] || $seen[1] !== $out['x1']))
             $out += array('ix0' => $seen[0], 'ix1' => $seen[1]);
@@ -1454,7 +1653,8 @@ class MelKitLayout
     // (the lists). x0, x1: its left and right margins as x of the screen (the right one: where its last column ends); cols
     // columns col wide, gutter apart, from x0 to x1 - a dictionary of widths, no block has to keep to them; lines:
     // its lines down by name, y - top, bottom and, only of a wide page, content (the top of what stands under its
-    // head; a dense page has its title on top). Another kind: logged once, wide.
+    // head; a dense page has its title on top), only of a dense one list (the top of the window of the lines of its
+    // list, under the row of its tabs). Another kind: logged once, wide.
     /**
      * @param string $kind
      * @return array{kind: string, x0: int, x1: int, cols: int, col: int, gutter: int, lines: array<string, int>}
@@ -1468,7 +1668,7 @@ class MelKitLayout
         $g = array('kind' => $dense ? 'dense' : 'wide', 'x0' => $dense ? MEL_K_GRID_MARGIN_DENSE : MEL_K_GRID_MARGIN_WIDE,
             'x1' => 0, 'cols' => MEL_K_GRID_COLS, 'col' => MEL_K_GRID_COL,
             'gutter' => $dense ? MEL_K_GRID_GUTTER_DENSE : MEL_K_GRID_GUTTER_WIDE,
-            'lines' => $dense ? $lines : $lines + array('content' => MEL_K_GRID_CONTENT));
+            'lines' => $lines + ($dense ? array('list' => MEL_K_GRID_LIST) : array('content' => MEL_K_GRID_CONTENT)));
         $g['x1'] = $g['x0'] + $g['cols'] * $g['col'] + ($g['cols'] - 1) * $g['gutter'];
         return $g;
     }
@@ -1495,8 +1695,8 @@ class MelKitLayout
         return array($g['x0'] + ($a - 1) * $step, ($b - $a + 1) * $step - $g['gutter']);
     }
 
-    // The line $name (top, content, bottom) of the grid of $kind, y. A page with no such line (content of a dense
-    // one, another name): logged once, its top.
+    // The line $name (top, content, list, bottom) of the grid of $kind, y. A page with no such line (content of a
+    // dense one, list of a wide one, another name): logged once, its top.
     /**
      * @param string $kind
      * @param string $name

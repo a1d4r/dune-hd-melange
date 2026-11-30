@@ -152,12 +152,14 @@ define('MEL_K_PANEL_TEXT_H', 900);
 
 // The grid of a page, the only positions of the screen (MelKit::grid, span, page): the margin, left and right, and
 // the gutter of its columns by the kind of the page - wide (the settings, an error, a wait, the card) and dense (the
-// lists); the lines top, content (only of a wide page, under its head) and bottom; cols columns col wide.
+// lists); the lines top, content (only of a wide page, under its head), list (only of a dense one, the top of the
+// window of the lines of its list) and bottom; cols columns col wide.
 define('MEL_K_GRID_MARGIN_WIDE', 130);
 define('MEL_K_GRID_MARGIN_DENSE', 75);
 define('MEL_K_GRID_TOP', 60);
 define('MEL_K_GRID_CONTENT', 288);
 define('MEL_K_GRID_BOTTOM', 1020);
+define('MEL_K_GRID_LIST', 194);
 define('MEL_K_GRID_COLS', 12);
 define('MEL_K_GRID_COL', 120);
 define('MEL_K_GRID_GUTTER_WIDE', 20);

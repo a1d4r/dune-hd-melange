@@ -543,8 +543,9 @@ parameters:
         '''
         # An item of the kit (kit_layout.php): its components and its visible edges;
         # a text also its width, size, face, lines, baseline and step; last, the baseline of the last line of what
-        # ends with a text; block, set by MelKit::block(); ix0, ix1, what is seen of a picture inside its place; label_base, the
-        # baseline of the label of a button.
+        # ends with a text; block, set by MelKit::block(); hang, by MelKit::hang(); fixed, a group of a size of its own
+        # (MelKit::group); ix0, ix1, what is seen of a picture inside its place; label_base, the baseline of the label of
+        # a button.
         MelKitItem: '''
             array{
                 kind: string,
@@ -567,6 +568,8 @@ parameters:
                 step?: int,
                 last?: int,
                 block?: bool,
+                hang?: bool,
+                fixed?: bool,
                 label_base?: int
             }
         '''
