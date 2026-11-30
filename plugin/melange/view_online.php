@@ -153,7 +153,7 @@ function mel_lpv_why($lang, $why, $detail)
 }
 
 // The yellow line of the releases of list $st (lp_note: "<its source> не отвечает — показаны раздачи") in the row of the title
-// (mel_gc_head, view_gcomps.php), '' none.
+// (mel_gc_head_row, view_gcomps.php), '' none.
 /**
  * @param MelState $st
  * @return string
@@ -461,29 +461,28 @@ function mel_lpv_flt_first($v)
     return isset($v['flt']) ? strval(reset($v['flt'])) : '';
 }
 
-// Children of the row of the tabs of the online list $st, lines $L (MelKit::tabs from MEL_GC_LX on MEL_GC_TABS_MID,
-// panel 'tabs'), in the order of the colour keys, each as its dot and its label, the one that is on on its plate: the
+// The row of the tabs of the online list $st, lines $L, MEL_GC_LW wide (mel_gc_tabs_line; MelKit::tabs in the group
+// 'tabs'), in the order of the colour keys, each as its dot and its label, the one that is on on its plate: the
 // filter, "Озвучка: все" or "Озвучка: LostFilm +2" (on), always with the chevron down - it opens a list (no voice in
 // the list: none); the green key, "Свернуть все" (mel_lpv_fold_word), an action with no state (no balancer of 2 rows:
 // none); the order, "Качество", on by quality (mel_lpv_qsort), no arrow (no row: none). A remote the firmware knows is
 // without the colour keys: no dots, no green tab, of the order a state only - "По качеству" on by quality, else none
-// (MENU has the items; mel_lpv_can). At the right the name of the source (mel_gc_tabs_from, no number of errors: MENU has them).
-// No room: the green one in a short word ("Свернуть"), then the name of the filter shorter, 80 px at least; the order
-// always, the name of the source shorter or none then.
+// (MENU has the items; mel_lpv_can). At the right the name of the source (mel_gc_from, no number of errors: MENU has
+// them). No room: the green one in a short word ("Свернуть"), then the name of the filter shorter, 80 px at least; the
+// order always, the name of the source shorter or none then. No coordinate: the root of the page sets it.
 /**
  * @param MelState $st
  * @param list<MelLpLine> $L
- * @return list<MelGcComp>
+ * @return MelKitItem
  */
 function mel_lpv_tabs($st, $L)
 {
     $v = $st['lp'];
     $lang = mel_gc_lang($st);
     $keys = mel_gc_color_keys();
-    $right = MEL_GC_LX + MEL_GC_LW - MEL_GC_PAD;
-    // What the name of the source takes with its icon (mel_gc_tabs_from), the gap before it.
+    // What the name of the source takes with its icon (mel_gc_from), the gap before it.
     $from = mel_src_in_menu() ? mel_src_name(mel_src_now($st)) : '';
-    $room = $right - MEL_GC_LX - ($from === '' ? 0 :
+    $room = MEL_GC_LW - ($from === '' ? 0 :
         min(300, MEL_K_ICON_SORT + MEL_K_KEY_DOT_GAP + MelKit::w($from, MEL_K_PX_ROW)) + MEL_K_HINT_GAP);
     $flt = mel_lpv_can($st, $L, 'red', 'tab');
     $green = mel_lpv_can($st, $L, 'green', 'tab');
@@ -503,8 +502,8 @@ function mel_lpv_tabs($st, $L)
         if ($yellow)
             $tabs[] = array('key' => $keys ? 'yellow' : '', 'state' => $qs ? 'on' : '', 'icon' => '',
                 'label' => mel_tr($lang, $keys ? 'lp_qsort_key' : 'lp_qsort_tab'));
-        $t = MelKit::tabs($tabs, MEL_GC_LX, MEL_GC_TABS_MID);
-        $over = $t['x1'] - MEL_GC_LX - $room;
+        $t = MelKit::tabs($tabs);
+        $over = $t['x1'] - $t['x0'] - $room;
         if ($over <= 0)
             break;
         if ($fold !== '' && !$short)
@@ -518,13 +517,9 @@ function mel_lpv_tabs($st, $L)
             break;
         $nw = max(80, $nw - $over);
     }
-    $left = MEL_GC_LX;
-    if ($tabs)
-    {
-        $left = $t['x1'] + MEL_K_HINT_GAP;
-        $t = MelKit::group('tabs', $t);
-    }
-    return array_merge($t['defs'], mel_gc_tabs_from($st, $left, $right));
+    $t = $tabs ? MelKit::group('tabs', $t) : null;
+    $src = mel_gc_from($st, MEL_GC_LW - ($t !== null ? $t['x1'] - $t['x0'] + MEL_K_HINT_GAP : 0));
+    return mel_gc_tabs_line($t, $src !== null ? array($src) : array(), MEL_GC_LW);
 }
 
 // Lines of the online list of view $v on screen (the rows of its filter, mel_lpv_shown): the rows of a balancer in a run of 2 and more
@@ -734,16 +729,20 @@ function mel_lpv_count($L)
     return $n > 0 && $L[$n - 1]['k'] === 'more' ? $n - 1 : $n;
 }
 
-// The counter of line $sel of lines $L (mel_gc_count): of the lines but "Ещё N" (on it: the last); no line: "0 / 0".
+// The counter of line $sel of lines $L of view $v (mel_gc_counter): of the lines but "Ещё N" (on it: the last); no
+// line: "0 / 0". Its width that of its last full view (gc_cw, mel_lpv_folder_view) for as many lines, else counted
+// (mel_gc_count_w) - a step of the cursor measures no text for it.
 /**
+ * @param MelLpView $v
  * @param list<MelLpLine> $L
  * @param int $sel
- * @return list<MelGcComp>
+ * @return MelKitItem
  */
-function mel_lpv_counter($L, $sel)
+function mel_lpv_counter($v, $L, $sel)
 {
     $n = mel_lpv_count($L);
-    return mel_gc_count(min($sel, $n - 1), $n);
+    $w = isset($v['gc_cw']) && $v['gc_cw'][0] === $n ? $v['gc_cw'][1] : mel_gc_count_w($n);
+    return mel_gc_counter(min($sel + 1, $n) . " / $n", $w);
 }
 
 // A colour key of the online list $st, lines $L, is there at place $at, one for the three places. $key: 'red' the
@@ -922,12 +921,15 @@ function mel_lpv_cols_st($v, $L)
 }
 
 // Children of row panel "r$j" of view $v, line $j of its lines $L, $top the first line on screen, on the components
-// of the kit as a row of the releases (mel_gc_row_items; $on: on the plate of the focus, its texts white): a rule over
-// a block of an unfolded balancer and after it (none between the lines of the balancers folded and the rows alone);
-// the quality of the line (mel_lpv_lines): its plate b2, else "до 4320p" at the right; a balancer - MelKit::group_line:
-// its name, the number of its rows dimmed ("12 потоков"), the chevron: down folded, up unfolded; a row under it - the
-// voice indented, on the first line of the screen the balancer dimmed before it; a row alone - the balancer and the
-// voice; a row watched: the bar of the share. The line "Ещё N источников — Обновить", dimmed.
+// of the kit as a row of the releases (mel_gc_row_items; $on: on the plate of the focus, its texts white), a line of
+// the list (MelKit::list_line, mel_gc_list: MEL_GC_PAD from its ends; on the baseline of a text MEL_K_PX_ROW, whatever
+// its first item): a rule over a block of an unfolded balancer and after it (none between the lines of the balancers
+// folded and the rows alone; MelKit::list_rule); the quality of the line (mel_lpv_lines): its plate b2 in the column of
+// the plates (from the pad to -m- before $c[0], mel_lpv_cols), else "до 4320p" at the right end; a balancer -
+// MelKit::group_line from $c[0]: its name, the number of its rows dimmed ("12 потоков"), the chevron: down folded, up
+// unfolded; a row under it - the voice MEL_LPV_INDENT after $c[0], on the first line of the screen the balancer dimmed
+// before it (-l- at least after it); a row alone - the balancer from $c[0] and the voice from $c[1]; a row watched: the
+// bar of the share (MelKit::list_bar). The line "Ещё N источников — Обновить", dimmed.
 /**
  * @param MelLpView $v
  * @param list<MelLpLine> $L
@@ -940,62 +942,111 @@ function mel_lpv_cols_st($v, $L)
  */
 function mel_lpv_row_items($v, $L, $j, $c, $on, $top, $lang)
 {
-    $y = MEL_GC_ROW_H / 2;
-    $w = MEL_GC_LW - 2 * MEL_GC_PAD;
+    $list = mel_gc_list();
+    // Between the pads of the line.
+    $w = $list['w'] - 2 * MEL_GC_PAD;
+    $o = array('step' => MEL_GC_ROW_H, 'pad' => MEL_GC_PAD, 'px' => MEL_K_PX_ROW, 'w' => $w);
     $fg = $on ? MEL_K_C_ON_ACCENT : MEL_K_C_TEXT1;
     $fg3 = $on ? MEL_K_C_ON_ACCENT2 : MEL_K_C_TEXT3;
     $l = $L[$j];
     if ($l['k'] === 'more')
     {
         $t = mel_lpv_tr($lang, 'lp_more', array('n' => $v['left'], 'sources' => mel_gc_plural($lang, $v['left'], 'lp_sources')));
-        $t = MelKit::text_at($t, MEL_K_PX_ROW, $fg3, MEL_GC_PAD, $y, array('w' => $w));
+        $t = MelKit::list_line(array(MelKit::text($t, MEL_K_PX_ROW, $fg3, array('w' => $w))), 'm', 'row', $o);
         return $t['defs'];
     }
     $r = $v['rows'][$l['i']];
     $d = array();
     $flat = array('one' => true, 'shut' => true);
     if ($j > 0 && $l['k'] !== 'row' && !(isset($flat[$l['k']]) && isset($flat[$L[$j - 1]['k']])))
-        $d[] = mel_gc_rect(mel_gc_at($w, MEL_K_LIST_RULE, MEL_GC_PAD, 0), MEL_K_C_LINE);
+    {
+        $rule = MelKit::list_rule($list, "rule$j", 0);
+        $d = $rule['defs'];
+    }
     $it = array();
+    $gaps = array();
     $b = mel_lpv_badge($l['q']);
-    if ($b !== '')
-        $it[] = MelKit::b2_at($b, MEL_GC_PAD, $y, $c[2]);
+    // The column of the plates, of a list with a plate in a line.
+    if ($c[0] > MEL_GC_PAD)
+    {
+        $it[] = MelKit::cell($b !== '' ? MelKit::b2($b, $c[2]) : null, $c[0] - MEL_GC_PAD - MEL_K_GAP_M);
+        $gaps[] = 'm';
+    }
     // "до 2160p" at the right only of no plate (8K, a quality not known): the plate says it, the card too.
-    $qx = MEL_GC_LW - MEL_GC_PAD;
     $qt = null;
+    $room = $w;
     if ($l['q'] !== '' && $b === '')
     {
-        $t = mel_lpv_tr($lang, 'lp_side_q', array('q' => $l['q']));
-        $qx -= MelKit::w($t, MEL_K_PX_ROW);
-        $qt = MelKit::text_at($t, MEL_K_PX_ROW, $fg, $qx, $y);
-        $qx -= MEL_K_GAP_M;
+        $qt = MelKit::text(mel_lpv_tr($lang, 'lp_side_q', array('q' => $l['q'])), MEL_K_PX_ROW, $fg);
+        $room -= $qt['x1'] - $qt['x0'] + MEL_K_GAP_M;
     }
     if ($l['k'] === 'head' || $l['k'] === 'shut')
-        $it[] = MelKit::group_line_at(MelKit::cut($r['src'], MEL_K_PX_ROW, '', MEL_LPV_SRC_W),
-            $l['n'] . ' ' . mel_gc_plural($lang, $l['n'], 'lp_streams'), $l['k'] === 'head', $on, $c[0], $y);
+        $it[] = MelKit::group_line(MelKit::cut($r['src'], MEL_K_PX_ROW, '', MEL_LPV_SRC_W),
+            $l['n'] . ' ' . mel_gc_plural($lang, $l['n'], 'lp_streams'), $l['k'] === 'head', $on);
     else
     {
-        $vx = $l['k'] === 'one' ? $c[1] : $c[0] + MEL_LPV_INDENT;
-        if ($l['k'] === 'one' || $j === $top)
-            $it[] = MelKit::text_at($r['src'], MEL_K_PX_ROW, $l['k'] === 'one' ? $fg : $fg3, $c[0], $y, array('w' => MEL_LPV_SRC_W));
-        if ($l['k'] === 'row' && $j === $top)
-            $vx = max($vx, $c[0] + min(MEL_LPV_SRC_W, MelKit::w($r['src'], MEL_K_PX_ROW)) + MEL_K_GAP_L);
-        $it[] = MelKit::text_at(mel_lpv_voice_text($v, $r, $lang), MEL_K_PX_ROW, $fg, $vx, $y, array('w' => max(40, $qx - $vx)));
+        // The balancer before the voice: the column of a row alone; above the voice of a row under it, the first on
+        // the screen, dimmed; else none, the voice indented.
+        $src = $l['k'] === 'one' || $j === $top ?
+            MelKit::text($r['src'], MEL_K_PX_ROW, $l['k'] === 'one' ? $fg : $fg3, array('w' => MEL_LPV_SRC_W)) : null;
+        $sw = $l['k'] === 'one' ? $c[1] - $c[0] : MEL_LPV_INDENT;
+        if ($l['k'] === 'row' && $src !== null)
+            $sw = max($sw, $src['x1'] - $src['x0'] + MEL_K_GAP_L);
+        $it[] = MelKit::cell($src, $sw - MEL_K_GAP_L);
+        $gaps[] = 'l';
+        $it[] = MelKit::text(mel_lpv_voice_text($v, $r, $lang), MEL_K_PX_ROW, $fg,
+            array('w' => max(40, MEL_GC_PAD + $room - $c[0] - $sw)));
     }
     if ($qt)
+    {
+        $it[] = MelKit::spring();
         $it[] = $qt;
-    $line = MelKit::line_at($it, $y, 'row');
+        $gaps[] = 'm';
+    }
+    $line = MelKit::list_line($it, $gaps ? $gaps : 'm', 'row', $o);
     $d = array_merge($d, $line['defs']);
     $share = ($l['k'] === 'row' || $l['k'] === 'one') && isset($v['gc_prog'][$r['key']]) ? $v['gc_prog'][$r['key']] : 0;
     if ($share > 0)
     {
-        $bar = MelKit::bar_at('progress', MEL_GC_PAD, MEL_GC_BAR_Y, $w, MEL_GC_BAR_H, $share);
+        $bar = MelKit::list_bar($list, MEL_GC_BAR_H, $share);
         $d = array_merge($d, $bar['defs']);
     }
     return $d;
 }
 
-// Children of 'card' of line $j of lines $L of view $v (mel_lpv_card).
+// The builder of a line of view $v of lines $L (mel_gc_list_box, mel_gc_cursor_changes), its columns $c, $top the first
+// line on the screen: j, on -> its panel "r$j" (mel_gc_row_geom, mel_gc_row_w wide; mel_lpv_row_items).
+/**
+ * @param MelLpView $v
+ * @param list<MelLpLine> $L
+ * @param array{int, int, int} $c
+ * @param int $top
+ * @param string $lang
+ * @return callable(int, bool): MelGcComp
+ */
+function mel_lpv_line_mk($v, $L, $c, $top, $lang)
+{
+    return function ($j, $on) use ($v, $L, $c, $top, $lang)
+    {
+        return mel_gc_panel("r$j", mel_gc_row_geom($j, mel_gc_row_w()), mel_lpv_row_items($v, $L, $j, $c, $on, $top, $lang));
+    };
+}
+
+// The group 'card' of line $j of lines $L of view $v (mel_gc_card_group of mel_lpv_card): the left column of the page.
+/**
+ * @param MelState $st
+ * @param MelLpView $v
+ * @param list<MelLpLine> $L
+ * @param int $j
+ * @return MelKitItem
+ */
+function mel_lpv_card_box($st, $v, $L, $j)
+{
+    return mel_gc_card_group(mel_lpv_is_bal($L, $j) ? mel_lpv_card($st, $v, $L[$j]['i'], $L[$j]['q']) :
+        mel_lpv_card($st, $v, mel_lpv_row_of($L, $j)));
+}
+
+// Children of 'card' of line $j of lines $L of view $v (mel_lpv_card_box): what a step of the cursor puts in it.
 /**
  * @param MelState $st
  * @param MelLpView $v
@@ -1005,35 +1056,37 @@ function mel_lpv_row_items($v, $L, $j, $c, $on, $top, $lang)
  */
 function mel_lpv_card_of($st, $v, $L, $j)
 {
-    return mel_lpv_is_bal($L, $j) ? mel_lpv_card($st, $v, $L[$j]['i'], $L[$j]['q']) : mel_lpv_card($st, $v, mel_lpv_row_of($L, $j));
+    return mel_gc_kids(mel_lpv_card_box($st, $v, $L, $j), 'card');
 }
 
-// Children of 'card' of row $i (of the list, not of the screen) of view $v, stacks of the kit as the card of a release
-// (mel_gc_card): beside the poster the balancer (MEL_K_PX_LIST_LEAD) and "до 2160p"; under it the fields (mel_gc_field):
-// the voice, the quality ("до 2160p", else "источник не сообщает"), the subtitles that do not go to the player, "Через:
-// Lampac из настроек". Of the line of a balancer (its first row $i; $q its best quality, '' none): no voice, no
-// subtitles. The row "Ещё N" and none: no card.
+// The card of row $i (of the list, not of the screen) of view $v, stacks of the kit as the card of a release
+// (mel_gc_card_box): beside the poster (mel_gc_card_top, its column MEL_GC_PH high) the balancer (MEL_K_PX_LIST_LEAD)
+// and "до 2160p"; under it (-m-) the fields (mel_gc_field, -s- apart): the voice, the quality ("до 2160p", else
+// "источник не сообщает"), the subtitles that do not go to the player, "Через: Lampac из настроек". Of the line of a
+// balancer (its first row $i; $q its best quality, '' none): no voice, no subtitles. The row "Ещё N" and none: no
+// card, null.
 /**
  * @param MelState $st
  * @param MelLpView $v
  * @param int $i
  * @param string|null $q
- * @return list<MelGcComp>
+ * @return MelKitItem|null
  */
 function mel_lpv_card($st, $v, $i, $q = null)
 {
     if (!isset($v['rows'][$i]))
-        return array();
+        return null;
     $r = $v['rows'][$i];
     $bal = $q !== null;
     $q = $bal ? $q : $r['quality'];
     $lang = mel_gc_lang($st);
-    $sx = mel_img($st['movie']['poster']) !== '' ? MEL_GC_PW + MEL_GC_SIDE_GAP : 0;
-    $so = array('w' => MEL_GC_CW - $sx);
-    $side = array(MelKit::text_at($r['src'], MEL_K_PX_LIST_LEAD, MEL_K_C_TEXT1, $sx, 0, $so));
+    $so = array('w' => MEL_GC_CW - (mel_img($st['movie']['poster']) !== '' ? MEL_GC_PW + MEL_K_GAP_M : 0));
+    $side = array(MelKit::text($r['src'], MEL_K_PX_LIST_LEAD, MEL_K_C_TEXT1, $so));
     if ($q !== '')
-        $side[] = MelKit::text_at(mel_lpv_tr($lang, 'lp_side_q', array('q' => $q)), MEL_K_PX_ROW, MEL_K_C_TEXT2, $sx, 0, $so);
-    $side = MelKit::stack_at($side, 's', 0, 'side');
+        $side[] = MelKit::text(mel_lpv_tr($lang, 'lp_side_q', array('q' => $q)), MEL_K_PX_ROW, MEL_K_C_TEXT2, $so);
+    // Under the poster's place even without a poster.
+    $blocks = array(mel_gc_card_top($st, MelKit::stack($side, 's', 'side', array('h' => MEL_GC_PH))));
+    $gaps = array();
     $fields = $bal ? array() : array(array('lp_card_voice', mel_lpv_voice_text($v, $r, $lang)));
     $fields[] = array('lp_card_quality', $q !== '' ? mel_lpv_tr($lang, 'lp_side_q', array('q' => $q)) :
         mel_tr($lang, 'lp_card_q_none'));
@@ -1041,19 +1094,21 @@ function mel_lpv_card($st, $v, $i, $q = null)
         $fields[] = array('lp_card_subs', mel_tr($lang, 'lp_card_subs_v'));
     // The profile of Lampac of the list (v2: one of several).
     $fields[] = array('lp_card_via', mel_lpv_src_name($st['lp_prof']));
-    $blocks = array();
     foreach ($fields as $f)
+    {
         $blocks[] = mel_gc_field(mel_tr($lang, $f[0]), MelKit::wrap($f[1], MEL_K_PX_SECONDARY, '', MEL_GC_CW - MEL_GC_VX, 2),
             MEL_GC_LH);
-    // Under the poster's place even without a poster.
-    $under = MelKit::stack_at($blocks, 's', MEL_GC_PH + MEL_K_GAP_M, 'card');
-    return array_merge($side['defs'], $under['defs']);
+        $gaps[] = $gaps ? 's' : 'm';
+    }
+    return MelKit::stack($blocks, $gaps, 'card');
 }
 
-// The window of the online list of $st (its view 'lp'), line $sel selected, $top the first on screen (mel_lpv_lines),
-// on the components of the kit as the list of releases (mel_gc_window): the background, the poster, the card, the
-// title with the yellow line of the view (mel_gc_head), the lines of the window (mel_gc_rows_span) over the plate of
-// the focus, the scroll bar, the hint line (mel_lpv_screen), the counter, the row of the tabs (mel_lpv_tabs).
+// The window of the online list of $st (its view 'lp'), line $sel selected, $top the first on screen (mel_lpv_lines):
+// the dense page of the list of releases (MEL_GC_PAGE, mel_gc_places; mel_gc_window) over the fanart darkened - the
+// poster, the card (mel_lpv_card_box), the title with the yellow line of the view (mel_gc_head_row), the row of the
+// tabs (mel_lpv_tabs), the hint line (mel_lpv_screen) with the counter (mel_lpv_counter), the window of the lines
+// (mel_gc_list_box of mel_lpv_line_mk; none with no line) and the scroll bar (mel_gc_bar) - then the slot of the
+// overlay, the last: the panels of the list (mel_lpv_menu) open in it.
 /**
  * @param MelState $st
  * @param int $sel
@@ -1067,36 +1122,16 @@ function mel_lpv_window($st, $sel, $top)
     $lang = mel_gc_lang($st);
     $L = mel_lpv_lines($v);
     $n = count($L);
-    $c = mel_lpv_cols_st($v, $L);
-    $d = array(mel_gc_rect(mel_gc_at(1920, 1080, 0, 0), MEL_K_C_SCRIM));
     $poster = mel_img($mv['poster']);
-    if ($poster !== '')
-        $d[] = mel_gc_image(mel_gc_at(MEL_GC_PW, MEL_GC_PH, MEL_GC_CX, MEL_GC_CY), $poster, true);
-    $d[] = mel_gc_panel('card', mel_gc_at(MEL_GC_CW, MEL_GC_CARD_BOTTOM - MEL_GC_CY, MEL_GC_CX, MEL_GC_CY),
-        mel_lpv_card_of($st, $v, $L, $sel));
-    $d = array_merge($d, mel_gc_head($st, $v['note']));
-    if ($n > 0)
-    {
-        $in = array(mel_gc_sel($sel));
-        list($lo, $hi) = mel_gc_rows_span($top, $n);
-        for ($i = $lo; $i < $hi; $i++)
-            $in[] = mel_gc_panel("r$i", mel_gc_row_geom($i), mel_lpv_row_items($v, $L, $i, $c, $i === $sel, $top, $lang));
-        $d[] = mel_gc_panel('list', mel_gc_at(MEL_GC_LW, MEL_GC_VIS * MEL_GC_ROW_H, MEL_GC_LX, MEL_GC_LY),
-            array(mel_gc_panel('rows', mel_gc_rows_geom($top, $n), $in, 0)), 0);
-    }
-    if ($n > MEL_GC_VIS)
-    {
-        $d[] = mel_gc_rect(mel_gc_at(6, MEL_GC_VIS * MEL_GC_ROW_H, MEL_GC_LX + MEL_GC_LW + 10, MEL_GC_LY),
-            MEL_K_C_SCROLL_TRACK);
-        $d[] = mel_gc_rect(mel_gc_thumb_geom($top, $n), MEL_K_C_SCROLL_THUMB, 'thumb');
-    }
     list(, $hint) = mel_lpv_screen($st, $L);
-    $h = MelKit::hint_at($hint, MEL_GC_LX, MEL_GC_HINT_MID);
-    $d = array_merge($d, $h['defs']);
-    $d[] = mel_gc_panel('counter', mel_gc_at(MEL_GC_COUNT_W, MEL_K_KEY_H, MEL_GC_LX + MEL_GC_LW - MEL_GC_PAD - MEL_GC_COUNT_W,
-        MEL_GC_HINT_MID - intval(MEL_K_KEY_H / 2)), mel_lpv_counter($L, $sel));
-    $d = array_merge($d, mel_lpv_tabs($st, $L));
-    // The slot of the overlay, the last: the panels of the list (mel_lpv_menu) open in it.
+    $page = MelKit::page('dense', MEL_GC_PAGE, MelKit::page_back('', MEL_K_C_SCRIM), mel_gc_places(array(
+        MEL_GC_POSTER => $poster !== '' ? MelKit::image($poster, MEL_GC_PW, MEL_GC_PH, array('poster' => true)) : null,
+        MEL_GC_CARD => mel_lpv_card_box($st, $v, $L, $sel), MEL_GC_HEAD => mel_gc_head_row($st, $v['note'], MEL_GC_LW),
+        MEL_GC_TABS => mel_lpv_tabs($st, $L), MEL_GC_FOOT => mel_gc_foot($hint, mel_lpv_counter($v, $L, $sel), MEL_GC_LW),
+        MEL_GC_LIST => $n > 0 ? mel_gc_list_box($n, $sel, $top, mel_lpv_line_mk($v, $L, mel_lpv_cols_st($v, $L), $top,
+            $lang), MEL_GC_VIS) : null,
+        MEL_GC_BAR => mel_gc_bar($top, $n, MEL_GC_VIS))));
+    $d = $page['defs'];
     $d[] = mel_ovl_slot();
     return mel_gc_window_def($d, $mv['fanart']);
 }
@@ -1192,9 +1227,11 @@ function mel_lpv_folder_view($st, $sel_state)
     unset(Mel::$state['lp']['gc_new']);
     Mel::$state['lp']['gc'] = array($sel, $top);
     $st['lp']['gc_prog'] = Mel::$state['lp']['gc_prog'] = mel_wh_progress($st);
-    // The columns, counted once a full view (mel_lpv_cols_st).
+    // The columns and the width of the counter, counted once a full view (mel_lpv_cols_st, mel_lpv_counter).
     $L = mel_lpv_lines($st['lp']);
     $st['lp']['gc_cols'] = Mel::$state['lp']['gc_cols'] = mel_lpv_cols($st['lp'], $L);
+    $n = mel_lpv_count($L);
+    $st['lp']['gc_cw'] = Mel::$state['lp']['gc_cw'] = array($n, mel_gc_count_w($n));
     // A view anew under an open panel: its state is not that of this view (the close would put back the old map).
     mel_ovl_drop($st['rid']);
     list($acts) = mel_lpv_screen($st, $L);
@@ -1234,15 +1271,14 @@ function mel_lpv_move($in, $st)
         return null;
     $lang = mel_gc_lang($st);
     $c = mel_lpv_cols_st($v, $L);
-    // A line that comes into the window: as the new top shows it.
-    $ch = mel_gc_cursor_changes($top, $nsel, $ntop, $n, function ($j) use ($v, $L, $c, $ntop, $lang)
-    {
-        return mel_gc_panel("r$j", mel_gc_row_geom($j), mel_lpv_row_items($v, $L, $j, $c, false, $ntop, $lang));
-    });
+    // A line that comes into the window: as the new top shows it. The window, the plate of the focus and the thumb
+    // as the list of releases moves them (mel_gc_input).
+    $ch = mel_gc_cursor_changes($top, $nsel, $ntop, $n, mel_lpv_line_mk($v, $L, $c, $ntop, $lang), MEL_GC_VIS,
+        MelKit::grid_line('dense', 'list'), mel_gc_bar_x(), mel_gc_row_w());
     foreach (array_unique(array($sel, $nsel, $top, $ntop)) as $j)
         $ch[] = mel_gc_change("r$j", null, GCOMP_TRANSITION_NONE, mel_lpv_row_items($v, $L, $j, $c, $j === $nsel, $ntop, $lang));
     $ch[] = mel_gc_change('card', null, GCOMP_TRANSITION_NONE, mel_lpv_card_of($st, $v, $L, $nsel));
-    $ch[] = mel_gc_change('counter', null, GCOMP_TRANSITION_NONE, mel_lpv_counter($L, $nsel));
+    $ch[] = mel_gc_change('counter', null, GCOMP_TRANSITION_NONE, mel_gc_kids(mel_lpv_counter($v, $L, $nsel), 'counter'));
     return mel_gc_changes_act($ch, $nsel, $ntop);
 }
 
