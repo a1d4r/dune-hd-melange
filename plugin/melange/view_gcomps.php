@@ -688,7 +688,7 @@ function mel_gc_title($st)
     return array($title, $st['e'] > 0 ? mel_ep_code($mv, $st['s'], $st['e']) : '');
 }
 
-// The row of the title of list $st, $w wide from its left: the title (mel_gc_title, MEL_K_PX_PAGE_TITLE) at its
+// The row of the title of list $st, MEL_GC_LW wide from its left: the title (mel_gc_title, MEL_K_PX_PAGE_TITLE) at its
 // left, whole when it fits; "S5 E3" of an episode (MEL_K_PX_STATUS_TITLE, text 2) at its right end; line $note in
 // amber ('' none: mel_lpv_note) -l- before it, in the room the title leaves, 300 px at least (the title cut then);
 // -l- at least between them. One row with a spring: the smaller texts on the baseline of the title. No coordinate:
@@ -696,11 +696,11 @@ function mel_gc_title($st)
 /**
  * @param MelState $st
  * @param string $note
- * @param int $w
  * @return MelKitItem
  */
-function mel_gc_head_row($st, $note, $w)
+function mel_gc_head_row($st, $note)
 {
+    $w = MEL_GC_LW;
     list($title, $ep) = mel_gc_title($st);
     $right = array();
     // Where the note ends: before "S5 E3".
@@ -1967,41 +1967,47 @@ function mel_gc_scr_in($in, $control)
     return $scr;
 }
 
-// The hint line, $w wide from its left: the hints $items (MelKit::hint; of the list: mel_gc_hints) at its left,
-// the counter $counter (mel_gc_counter) at its right - one row with a spring. No coordinate: the root of the page
-// sets it (mel_gc_places).
+// The hint line, as wide as the column of the list (MEL_GC_LW) from its left: the hints $items (MelKit::hint; of the
+// list: mel_gc_hints) at its left, the counter $counter (mel_gc_counter) at its right - one row with a spring. No
+// coordinate: the root of the page sets it (mel_gc_places).
 /**
  * @param list<array{string, string}> $items
  * @param MelKitItem $counter
- * @param int $w
  * @return MelKitItem
  */
-function mel_gc_foot($items, $counter, $w)
+function mel_gc_foot($items, $counter)
 {
-    return MelKit::row(array(MelKit::hint($items), MelKit::spring(), $counter), 'm', 'foot', array('w' => $w));
+    return MelKit::row(array(MelKit::hint($items), MelKit::spring(), $counter), 'm', 'foot', array('w' => MEL_GC_LW));
 }
 
-// The places of the dense page of a list (MelKit::page of MEL_GC_PAGE, mel_gc_window) in the order they are drawn,
-// $b: place => its block built (MelKitItem; none or null: no block there). The left column, the columns 1-4 from the
-// line top: MEL_GC_POSTER - the poster; MEL_GC_CARD - the card over it (mel_gc_card_group: the place of the poster in
-// it). The column of the list, the other columns (MEL_GC_LW wide, to the right margin): MEL_GC_HEAD - the title and -s-
+// The dense page of a list (MelKit::page of MEL_GC_PAGE: mel_gc_window, mel_lpv_window), its places in the order they
+// are drawn, $b: place => its block built (MelKitItem; none or null: no block there). The left column, the columns 1-4
+// from the line top: MEL_GC_POSTER - the poster, given as its picture (mel_img; '' none) MEL_GC_PW x MEL_GC_PH, or a
+// block; MEL_GC_CARD - the card over it (mel_gc_card_group: the place of the poster in it). The column of the list, the other columns (MEL_GC_LW wide, to the right margin): MEL_GC_HEAD - the title and -s-
 // under it (MelKit::under: a step less under a text than m) MEL_GC_TABS, the row of the tabs (mel_gc_head_row,
 // mel_gc_tabs_row) from the line top, both in the place MEL_GC_HEAD (none with neither), its rows as wide (fill);
 // MEL_GC_FOOT - the hint line (mel_gc_foot) on the line bottom, as wide; MEL_GC_LIST - the window of the lines
 // (mel_gc_list_box, mel_gc_row_w wide) from the line list; MEL_GC_BAR - the scroll bar (mel_gc_bar) at the right
-// margin, MEL_GC_SCROLL_W wide, from the same line. Another key: logged, not there. A step that changes the hints
-// builds the foot alone (mel_gc_input).
+// margin, MEL_GC_SCROLL_W wide, from the same line. Another key: logged, not there. Under them the background $pic:
+// that picture (mel_k_pic; '' none: the fanart of the window) under the shade MEL_K_C_SCRIM; null none - a step that
+// changes the hints builds the page of the foot alone (mel_gc_input).
 /**
- * @param array<string, MelKitItem|null> $b
- * @return list<array<string, mixed>>
+ * @param array<string, MelKitItem|string|null> $b
+ * @param string|null $pic
+ * @return MelKitItem
  */
-function mel_gc_places($b)
+function mel_gc_places($b, $pic = null)
 {
     $none = array_fill_keys(array(MEL_GC_POSTER, MEL_GC_CARD, MEL_GC_HEAD, MEL_GC_TABS, MEL_GC_FOOT, MEL_GC_LIST,
         MEL_GC_BAR), null);
     if (array_diff_key($b, $none))
         mel_log('gc: no such place of the list: ' . implode(', ', array_keys(array_diff_key($b, $none))));
     $b += $none;
+    if (is_string($b[MEL_GC_POSTER]))
+    {
+        $p = mel_img($b[MEL_GC_POSTER]);
+        $b[MEL_GC_POSTER] = $p !== '' ? MelKit::image($p, MEL_GC_PW, MEL_GC_PH, array('poster' => true)) : null;
+    }
     $out = array();
     $lc = array(MEL_GC_CARD_COLS + 1, MEL_GC_LIST_COLS);
     foreach (array(MEL_GC_POSTER, MEL_GC_CARD) as $id)
@@ -2023,7 +2029,7 @@ function mel_gc_places($b)
     if ($b[MEL_GC_BAR] !== null)
         $out[] = array('id' => MEL_GC_BAR, 'right' => MEL_GC_SCROLL_W, 'line' => 'list',
             'blocks' => array($b[MEL_GC_BAR]));
-    return $out;
+    return MelKit::page('dense', MEL_GC_PAGE, $pic !== null ? MelKit::page_back($pic, MEL_K_C_SCRIM) : array(), $out);
 }
 
 // The window of a list of $n lines, $vis of them high, with the cursor on line $sel, $top first on the screen
@@ -2148,7 +2154,7 @@ function mel_gc_sort_tabs($st, $tt)
     return MelKit::tabs($tabs);
 }
 
-// The row of the sort tabs of list $st, $w wide from its left, $tt its words: the tabs (mel_gc_sort_tabs; a remote
+// The row of the sort tabs of list $st, MEL_GC_LW wide from its left, $tt its words: the tabs (mel_gc_sort_tabs; a remote
 // with no colour keys: their place kept empty, MEL_K_TAB_H high) at its left; at its right the number of the source
 // errors in amber (mel_errors_shown; the online list has none, its MENU has them) and before it the name of the source
 // (mel_gc_from) in what the tabs leave; -MEL_K_HINT_GAP- at least between them. The texts on the baseline of the labels
@@ -2157,13 +2163,12 @@ function mel_gc_sort_tabs($st, $tt)
 /**
  * @param MelState $st
  * @param MelGcText $tt
- * @param int $w
  * @return MelKitItem
  */
-function mel_gc_tabs_row($st, $tt, $w)
+function mel_gc_tabs_row($st, $tt)
 {
     $tabs = mel_gc_color_keys() ? mel_gc_sort_tabs($st, $tt) : null;
-    $room = $w - ($tabs !== null ? $tabs['x1'] - $tabs['x0'] + MEL_K_HINT_GAP : 0);
+    $room = MEL_GC_LW - ($tabs !== null ? $tabs['x1'] - $tabs['x0'] + MEL_K_HINT_GAP : 0);
     $right = array();
     if (mel_errors_shown($st['errors']))
     {
@@ -2175,10 +2180,10 @@ function mel_gc_tabs_row($st, $tt, $w)
     $from = mel_gc_from($st, $room);
     if ($from !== null)
         array_unshift($right, $from);
-    return mel_gc_tabs_line($tabs, $right, $w);
+    return mel_gc_tabs_line($tabs, $right);
 }
 
-// The row of the tabs of a list, $w wide from its left: its tabs $tabs (MelKit::tabs) at its left in the group
+// The row of the tabs of a list, MEL_GC_LW wide from its left: its tabs $tabs (MelKit::tabs) at its left in the group
 // MEL_GC_TABS, one id of the tabs of every list (null: none - a remote with no colour keys, a list with no tab; their
 // place kept empty, MEL_K_TAB_H high, the row where it is with them), the items $right at its right end,
 // -MEL_K_HINT_GAP- at least between them all; the texts on the baseline of the labels of the tabs (their label_base: the
@@ -2187,13 +2192,12 @@ function mel_gc_tabs_row($st, $tt, $w)
 /**
  * @param MelKitItem|null $tabs
  * @param list<MelKitItem> $right
- * @param int $w
  * @return MelKitItem
  */
-function mel_gc_tabs_line($tabs, $right, $w)
+function mel_gc_tabs_line($tabs, $right)
 {
     return MelKit::row(array_merge(array($tabs !== null ? MelKit::group(MEL_GC_TABS, $tabs) : MelKit::blank(MEL_K_TAB_H),
-        MelKit::spring()), $right), MEL_K_HINT_GAP, 'tabs row', array('w' => $w));
+        MelKit::spring()), $right), MEL_K_HINT_GAP, 'tabs row', array('w' => MEL_GC_LW));
 }
 
 // The name of the source of list $st after its icon (two ready profiles or more, sources.php: mel_src_name), in $room
@@ -2230,16 +2234,13 @@ function mel_gc_window($st, $sel, $top)
     $lv = mel_gc_lv($st);
     $tt = mel_gc_text(mel_gc_lang($st));
     $cols = mel_gc_cols_st($st);
-    $poster = mel_img($mv['poster']);
-    $head = mel_gc_head_row($st, mel_lpv_note($st), MEL_GC_LW);
-    $tabs = mel_gc_tabs_row($st, $tt, MEL_GC_LW);
-    $foot = mel_gc_foot(mel_gc_hints($st, $lv, $tt, $sel),
-        mel_gc_line_counter($lv, $sel), MEL_GC_LW);
-    $page = MelKit::page('dense', MEL_GC_PAGE, MelKit::page_back('', MEL_K_C_SCRIM), mel_gc_places(array(
-        MEL_GC_POSTER => $poster !== '' ? MelKit::image($poster, MEL_GC_PW, MEL_GC_PH, array('poster' => true)) : null,
+    $head = mel_gc_head_row($st, mel_lpv_note($st));
+    $tabs = mel_gc_tabs_row($st, $tt);
+    $foot = mel_gc_foot(mel_gc_hints($st, $lv, $tt, $sel), mel_gc_line_counter($lv, $sel));
+    $page = mel_gc_places(array(MEL_GC_POSTER => $mv['poster'],
         MEL_GC_CARD => mel_gc_card_group(mel_gc_line_box($st, $lv, $sel)), MEL_GC_HEAD => $head, MEL_GC_TABS => $tabs,
         MEL_GC_FOOT => $foot, MEL_GC_LIST => mel_gc_lines_box($st, $lv, $sel, $top, $tt, $cols),
-        MEL_GC_BAR => mel_gc_bar($top, $lv['l'], MEL_GC_VIS))));
+        MEL_GC_BAR => mel_gc_bar($top, $lv['l'], MEL_GC_VIS)), '');
     $d = $page['defs'];
     $d[] = mel_ovl_slot();
     return mel_gc_window_def($d, $mv['fanart']);
@@ -2726,8 +2727,7 @@ function mel_gc_input($in)
     $hint = mel_gc_hints($st, $lv, $tt, $nsel);
     if ($hint !== mel_gc_hints($st, $lv, $tt, $sel))
     {
-        $foot = MelKit::page('dense', MEL_GC_PAGE, array(),
-            mel_gc_places(array(MEL_GC_FOOT => mel_gc_foot($hint, $cnt, MEL_GC_LW))));
+        $foot = mel_gc_places(array(MEL_GC_FOOT => mel_gc_foot($hint, $cnt)));
         $id = MelKit::place_id(MEL_GC_PAGE, MEL_GC_FOOT);
         $ch[] = mel_gc_kids_change($foot, $id);
     }

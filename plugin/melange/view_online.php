@@ -519,7 +519,7 @@ function mel_lpv_tabs($st, $L)
     }
     $t = $tabs ? $t : null;
     $src = mel_gc_from($st, MEL_GC_LW - ($t !== null ? $t['x1'] - $t['x0'] + MEL_K_HINT_GAP : 0));
-    return mel_gc_tabs_line($t, $src !== null ? array($src) : array(), MEL_GC_LW);
+    return mel_gc_tabs_line($t, $src !== null ? array($src) : array());
 }
 
 // Lines of the online list of view $v on screen (the rows of its filter, mel_lpv_shown): the rows of a balancer in a run of 2 and more
@@ -1106,15 +1106,13 @@ function mel_lpv_window($st, $sel, $top)
     $lang = mel_gc_lang($st);
     $L = mel_lpv_lines($v);
     $n = count($L);
-    $poster = mel_img($mv['poster']);
     list(, $hint) = mel_lpv_screen($st, $L);
-    $page = MelKit::page('dense', MEL_GC_PAGE, MelKit::page_back('', MEL_K_C_SCRIM), mel_gc_places(array(
-        MEL_GC_POSTER => $poster !== '' ? MelKit::image($poster, MEL_GC_PW, MEL_GC_PH, array('poster' => true)) : null,
-        MEL_GC_CARD => mel_lpv_card_box($st, $v, $L, $sel), MEL_GC_HEAD => mel_gc_head_row($st, $v['note'], MEL_GC_LW),
-        MEL_GC_TABS => mel_lpv_tabs($st, $L), MEL_GC_FOOT => mel_gc_foot($hint, mel_lpv_counter($v, $L, $sel), MEL_GC_LW),
+    $page = mel_gc_places(array(MEL_GC_POSTER => $mv['poster'], MEL_GC_CARD => mel_lpv_card_box($st, $v, $L, $sel),
+        MEL_GC_HEAD => mel_gc_head_row($st, $v['note']), MEL_GC_TABS => mel_lpv_tabs($st, $L),
+        MEL_GC_FOOT => mel_gc_foot($hint, mel_lpv_counter($v, $L, $sel)),
         MEL_GC_LIST => $n > 0 ? mel_gc_list_box($n, $sel, $top, mel_lpv_line_mk($v, $L, mel_lpv_cols_st($v, $L), $top,
             $lang), MEL_GC_VIS) : null,
-        MEL_GC_BAR => mel_gc_bar($top, $n, MEL_GC_VIS))));
+        MEL_GC_BAR => mel_gc_bar($top, $n, MEL_GC_VIS)), '');
     $d = $page['defs'];
     $d[] = mel_ovl_slot();
     return mel_gc_window_def($d, $mv['fanart']);
