@@ -364,39 +364,33 @@ class MelKitComp extends MelKitLayout
      */
     public static function group_line($label, $count, $open, $on)
     {
-        return self::row(self::group_parts($label, $count, $open, $on), 's', 'group');
+        $c2 = $on ? MEL_K_C_ON_ACCENT2 : MEL_K_C_TEXT2;
+        return self::row(array(self::text($label, MEL_K_PX_ROW, $on ? MEL_K_C_ON_ACCENT : MEL_K_C_TEXT1),
+            self::text($count, MEL_K_PX_SECONDARY, $c2),
+            self::icon($open ? 'k_icon_chevron-up' : 'k_icon_chevron-down', MEL_K_ICON_GROUP, $c2)), 's', 'group');
     }
 
-    // The line of group_line() with its left at $x, the line of its label at $y - of the screens not yet on the root
-    // of a page.
+    // The place of a poster with no picture, $w x $h from (0, 0), as a tile of the section "На TorrServer" with none
+    // (2E of the kitchen): the colour of the tiles with no picture (MEL_K_C_NO_PHOTO), the picture $icon (a URL; ''
+    // none) 82 px square 11 px in from the top left corner, under it the title $title (MEL_K_PX_ROW, text 1) 20 px in,
+    // its first line at 125, wrapped in 8 lines at most, 10 px apart. Its edges the box.
     /**
-     * @param string $label
-     * @param string $count
-     * @param bool $open
-     * @param bool $on
-     * @param int $x
-     * @param int|float $y
+     * @param string $title
+     * @param string $icon
+     * @param int $w
+     * @param int $h
      * @return MelKitItem
      */
-    public static function group_line_at($label, $count, $open, $on, $x = 0, $y = 0)
+    public static function no_poster($title, $icon, $w, $h)
     {
-        return self::row_at(self::group_parts($label, $count, $open, $on), 's', $x, (int) round($y), 'group');
-    }
-
-    // The items of group_line: the label, the count, the chevron.
-    /**
-     * @param string $label
-     * @param string $count
-     * @param bool $open
-     * @param bool $on
-     * @return list<MelKitItem>
-     */
-    private static function group_parts($label, $count, $open, $on)
-    {
-        $c2 = $on ? MEL_K_C_ON_ACCENT2 : MEL_K_C_TEXT2;
-        return array(self::text($label, MEL_K_PX_ROW, $on ? MEL_K_C_ON_ACCENT : MEL_K_C_TEXT1),
-            self::text($count, MEL_K_PX_SECONDARY, $c2),
-            self::icon($open ? 'k_icon_chevron-up' : 'k_icon_chevron-down', MEL_K_ICON_GROUP, $c2));
+        $d = array(mel_gc_rect(mel_gc_at($w, $h, 0, 0), MEL_K_C_NO_PHOTO));
+        if ($icon !== '')
+            $d[] = mel_gc_image(mel_gc_at(82, 82, 11, 11), $icon);
+        $lines = self::wrap($title, MEL_K_PX_ROW, '', $w - 40, 8);
+        $t = self::text_at($lines ? $lines : array(''), MEL_K_PX_ROW, MEL_K_C_TEXT1, 20, 125, array('ls' => 10));
+        $out = self::box(array_merge($d, $t['defs']), 0, 0, $w, $h);
+        $out['kind'] = 'image';
+        return $out;
     }
 
     // A key of the remote on its plate (key) MEL_K_KEY_H high: 'pp' the two
@@ -450,23 +444,6 @@ class MelKitComp extends MelKitLayout
     {
         list($parts, $gaps) = self::hint_parts($items);
         return self::row($parts, $gaps, $name);
-    }
-
-    // The hint line of hint() with its left at $x and its line at $y (null:
-    // where it is) - of the screens not yet on the root of a page.
-    /**
-     * @param list<array{string, string}> $items
-     * @param int|null $x
-     * @param int|float|null $y
-     * @param string $name
-     * @return MelKitItem
-     */
-    public static function hint_at($items, $x = null, $y = null, $name = 'hint')
-    {
-        if ($y !== null)
-            $y = (int) round($y);
-        list($parts, $gaps) = self::hint_parts($items);
-        return self::row_at($parts, $gaps, $x, $y, $name);
     }
 
     // The items of a hint line (hint) and the gaps between them.
@@ -527,8 +504,10 @@ class MelKitComp extends MelKitLayout
             unset($it['label_base']);
             $items[] = $it;
         }
+        // No tab: the place of the row of tabs, MEL_K_TAB_H high and of no width, its line through its middle (a row
+        // of tabs with none: a text after it stands where the labels would).
         $out = $items ? self::row_at($items, MEL_K_TAB_GAP, $x, $y, $name)
-            : self::box(array(), $x !== null ? $x : 0, $y !== null ? $y : 0, 0, 0);
+            : self::box(array(), $x !== null ? $x : 0, ($y !== null ? $y : 0) - intval(MEL_K_TAB_H / 2), 0, MEL_K_TAB_H);
         // label_base: the baseline of the labels (one size, on the line of the row, that of the first tab: its
         // reference), as of a button - a text in a row with the tabs stands on it, not by the line.
         if ($lb !== null)

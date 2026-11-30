@@ -2851,7 +2851,7 @@ function mel_handle_user_input($in)
         return mel_tsl_recent($in);
     if ($control === 'tsl_tick')
         return mel_tsl_tick($in);
-    if ($control === 'tsf_move' || $control === 'tsf_pick' || $control === 'tsf_finish')
+    if ($control === 'tsf_move' || $control === 'tsf_pick' || $control === 'tsf_fold' || $control === 'tsf_finish')
         return mel_tsf_input($in, $control);
     if (in_array($control, array('tsi_open', 'tsi_tick', 'tsi_close', 'tsi_state'), true))
         return mel_tsi_input($in, $control);
