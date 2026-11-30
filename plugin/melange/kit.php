@@ -858,27 +858,28 @@ class MelKit extends MelKitComp
         return "{$id}_$place";
     }
 
-    // The geometry of the thumb 'thumb' of a scroll bar $w wide, $h high (bar scroll) at $share, $part of it (thumb), the
-    // bar the block of place $place (place_id) of page $page - what a step of a list moves it to, where a full view of
-    // that page sets it, the page built once. No such place: logged once, null.
+    // The geometry of the thumb of scroll bar $bar (bar scroll as the screen builds it: its size, share and part) with
+    // the bar the block of place $place (place_id) of page $page, at its top left - what a step of a list moves the
+    // thumb to, where a full view of that page sets it, the page built once. No such place: logged once, null; no bar
+    // or no scroll bar: null.
     /**
      * @param MelKitItem $page
      * @param string $place
-     * @param int $w
-     * @param int $h
-     * @param int|float $share
-     * @param int|float $part
+     * @param MelKitItem|null $bar
      * @return MelGcGeom|null
      */
-    public static function page_thumb($page, $place, $w, $h, $share, $part)
+    public static function page_thumb($page, $place, $bar)
     {
         if (!isset($page['places'][$place]))
         {
             self::once("page thumb $place", "kit: a page has no place '$place' for a thumb, not moved");
             return null;
         }
+        if ($bar === null || !isset($bar['scroll']))
+            return null;
         list($x0, $top) = $page['places'][$place];
-        return self::thumb_geom($x0, $top, $w, $h, $share, $part);
+        return self::thumb_geom($x0, $top, $bar['x1'] - $bar['x0'], $bar['bottom'] - $bar['top'], $bar['scroll'][0],
+            $bar['scroll'][1]);
     }
 
     // The background of a screen with no title, of the whole screen: the picture $pic of mel_k_pic() (its role:

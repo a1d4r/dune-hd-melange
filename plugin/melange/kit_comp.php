@@ -614,11 +614,12 @@ class MelKitComp extends MelKitLayout
         }
         $d = array();
         $top = $y;
+        $scroll = null;
         if ($role === 'scroll')
         {
+            $scroll = array($s, isset($o['part']) ? (float) $o['part'] : 1.0);
             $d[] = mel_gc_rect(mel_gc_at($w, $h, $x, $y), MEL_K_C_SCROLL_TRACK);
-            $d[] = mel_gc_rect(self::thumb_geom($x, $y, $w, $h, $s, isset($o['part']) ? $o['part'] : 1),
-                MEL_K_C_SCROLL_THUMB, $id);
+            $d[] = mel_gc_rect(self::thumb_geom($x, $y, $w, $h, $scroll[0], $scroll[1]), MEL_K_C_SCROLL_THUMB, $id);
         }
         else
         {
@@ -635,12 +636,14 @@ class MelKitComp extends MelKitLayout
         }
         $out = self::box($d, $x, $top, $w, $y + $h - $top);
         $out['kind'] = 'bar';
+        if ($scroll !== null)
+            $out['scroll'] = $scroll;
         return $out;
     }
 
     // The thumb of a scroll bar $h high (bar scroll), the one place of its numbers: array(its height, its top in the
     // track) - $part of the track (0..1), MEL_K_THUMB_MIN at least, the track at most; at $share (0..1) of the way
-    // down. A step of a list moves its thumb by it too (page_thumb), where a full view sets it.
+    // down. A step of a list moves the thumb of its bar by it too (page_thumb), where a full view sets it.
     /**
      * @param int $h
      * @param int|float $share
@@ -653,8 +656,8 @@ class MelKitComp extends MelKitLayout
         return array($th, (int) round(($h - $th) * max(0, min(1, (float) $share))));
     }
 
-    // The geometry of the thumb of a scroll bar $w wide, $h high, its top left at ($x, $y) (thumb): of bar_at and of a
-    // step of a list on a page (page_thumb).
+    // The geometry of the thumb of a scroll bar $w wide, $h high, its top left at ($x, $y) (thumb): of bar_at and of
+    // that bar at its place on a page (page_thumb).
     /**
      * @param int $x
      * @param int $y

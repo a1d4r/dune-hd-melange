@@ -1016,8 +1016,9 @@ function mel_gc_line_change($j, $kids)
 }
 
 // Scrollbar thumb of a list of the dense page, $vis rows on the screen from row $top of $n (more than $vis): its
-// geometry where a full view sets it - in the place of the bar (mel_gc_bar) of the page (mel_gc_places), built once
-// (MelKit::page_thumb); a step moves it there. No such place: null, the thumb not moved (the kit logs it).
+// geometry where a full view sets it - the thumb of its bar (mel_gc_bar) in the place of the bar of the page
+// (mel_gc_places), built once (MelKit::page_thumb); a step moves it there. No such place: null, the thumb not moved
+// (the kit logs it).
 /**
  * @param int $top
  * @param int $n
@@ -1029,15 +1030,13 @@ function mel_gc_thumb_geom($top, $n, $vis = MEL_GC_VIS)
     static $page = array();
     if (!isset($page[$vis]))
         $page[$vis] = mel_gc_places(array(MEL_GC_BAR => mel_gc_bar(0, $vis + 1, $vis)));
-    list($share, $part) = mel_gc_scroll($top, $n, $vis);
-    return MelKit::page_thumb($page[$vis], MelKit::place_id(MEL_GC_PAGE, MEL_GC_BAR), MEL_GC_SCROLL_W,
-        $vis * MEL_GC_ROW_H, $share, $part);
+    return MelKit::page_thumb($page[$vis], MelKit::place_id(MEL_GC_PAGE, MEL_GC_BAR), mel_gc_bar($top, $n, $vis));
 }
 
 // The scroll of a list of $n lines (more than $vis), $vis of them on the screen from line $top: array(share, part) of
 // its bar (MelKit::bar scroll; MelKit::thumb) - the top of the last screen 1, the thumb as high as the share of the
-// lines on the screen (whole px down; the least height of a thumb is that of the kit, MelKit::thumb). A full view
-// (mel_gc_bar) and a step (mel_gc_thumb_geom) take both from here.
+// lines on the screen (whole px down; the least height of a thumb is that of the kit, MelKit::thumb). The bar
+// (mel_gc_bar) takes both from here, of a full view and of a step (mel_gc_thumb_geom) alike.
 /**
  * @param int $top
  * @param int $n
