@@ -32,6 +32,8 @@ define('MEL_TSF_CHECK_W', 44);
 define('MEL_TSF_SIZE_GAP', 40);
 // The label of a group at most, px.
 define('MEL_TSF_GROUP_W', 700);
+// The group of the fields of the line in focus in the card (mel_tsf_card_box): what a step of the cursor changes.
+define('MEL_TSF_FIELDS', 'fields');
 
 class MelTsf
 {
@@ -398,9 +400,9 @@ function mel_tsf_note($c, $lang)
 // The group 'card' of line $j of screen $s (mel_gc_card_group), a stack as the card of a release: beside the poster
 // (mel_gc_card_top; the plate in its place too) the size of the torrent (none: of its files; MEL_K_PX_LIST_LEAD), -s-
 // its video files, -xs- the day it was added (UTC, as the section; 2 lines); -m- under it its name (3 lines); -l- the
-// fields (mel_gc_field, -s- apart) of the line: of a file «Папка» (its group; none in one folder), «Файл» (its name
-// whole, up to 4 lines), «Размер»; of a group «Папка», «Размер». Of the pack of a card: no day (added a second ago, if
-// saved at all), under the poster the name of the release of its list.
+// group MEL_TSF_FIELDS of the fields of the line (mel_tsf_fields), as wide as the card, to its bottom: one geometry a
+// screen, a step of the cursor replaces its children alone. Of the pack of a card: no day (added a second ago, if saved
+// at all), under the poster the name of the release of its list.
 /**
  * @param MelTsfScreen $s
  * @param int $j
@@ -410,29 +412,41 @@ function mel_tsf_note($c, $lang)
 function mel_tsf_card_box($s, $j, $lang)
 {
     $blocks = mel_tsf_card_top($s, $lang);
-    $gaps = array('m');
-    if (isset($s['lines'][$j]))
-    {
-        list($kind, $i) = $s['lines'][$j];
-        $run = $s['runs'][$kind === 'g' ? $i : mel_tsl_run_of($s['runs'], $i)];
-        $fields = array();
-        if (!$s['flat'])
-            $fields[] = array('info_folder', $run['dir'] !== '' ? $run['dir'] : mel_tr($lang, 'tsl_files_root'), 2);
-        if ($kind === 'f')
-            $fields[] = array('info_file', mel_ts_basename($s['v'][$i]['path']), 4);
-        $fields[] = array('info_size', mel_size_str($kind === 'f' ? $s['v'][$i]['size'] : $run['size'], $lang), 1);
-        foreach ($fields as $f)
-        {
-            $blocks[] = mel_gc_field(mel_tr($lang, $f[0]), $f[1], MEL_TSF_FIELD_LH, MEL_K_C_TEXT1, $f[2]);
-            $gaps[] = count($gaps) > 1 ? 's' : 'l';
-        }
-    }
-    return mel_gc_card_group(MelKit::stack($blocks, $gaps, 'card'));
+    $h = MEL_GC_CARD_H - MEL_K_GAP_M - MEL_K_GAP_L;
+    foreach ($blocks as $b)
+        $h -= $b['bottom'] - $b['top'];
+    $blocks[] = MelKit::group(MEL_TSF_FIELDS, mel_tsf_fields($s, $j, $lang),
+        array('w' => mel_gc_cw(), 'h' => max(0, $h)));
+    return mel_gc_card_group(MelKit::stack($blocks, array('m', 'l'), 'card'));
 }
 
-// The blocks of the card of screen $s of no line (mel_tsf_card_box): the top with the poster, the name under it. Built
-// once a screen (its rid) and language while the process lives: a step of the cursor lays them out again, measures no
-// text of them. Not kept under the trace of the kit (a test, the showcase): its ids are of one build.
+// The fields of line $j of screen $s in the card (mel_gc_field, -s- apart): of a file «Папка» (its group; none in one
+// folder), «Файл» (its name whole, up to 4 lines), «Размер»; of a group «Папка», «Размер». No such line: none.
+/**
+ * @param MelTsfScreen $s
+ * @param int $j
+ * @param string $lang
+ * @return MelKitItem
+ */
+function mel_tsf_fields($s, $j, $lang)
+{
+    if (!isset($s['lines'][$j]))
+        return MelKit::image('', 0, 0);
+    list($kind, $i) = $s['lines'][$j];
+    $run = $s['runs'][$kind === 'g' ? $i : mel_tsl_run_of($s['runs'], $i)];
+    $fields = array();
+    if (!$s['flat'])
+        $fields[] = array('info_folder', $run['dir'] !== '' ? $run['dir'] : mel_tr($lang, 'tsl_files_root'), 2);
+    if ($kind === 'f')
+        $fields[] = array('info_file', mel_ts_basename($s['v'][$i]['path']), 4);
+    $fields[] = array('info_size', mel_size_str($kind === 'f' ? $s['v'][$i]['size'] : $run['size'], $lang), 1);
+    $blocks = array();
+    foreach ($fields as $f)
+        $blocks[] = mel_gc_field(mel_tr($lang, $f[0]), $f[1], MEL_TSF_FIELD_LH, MEL_K_C_TEXT1, $f[2]);
+    return MelKit::stack($blocks, 's', 'fields');
+}
+
+// The blocks of the card of screen $s of no line (mel_tsf_card_box): the top with the poster, the name under it.
 /**
  * @param MelTsfScreen $s
  * @param string $lang
@@ -440,10 +454,6 @@ function mel_tsf_card_box($s, $j, $lang)
  */
 function mel_tsf_card_top($s, $lang)
 {
-    static $memo = array('', array());
-    $key = MelKit::$trace === null ? $s['rid'] . $lang : '';
-    if ($key !== '' && $memo[0] === $key)
-        return $memo[1];
     $e = $s['e'];
     $c = $s['card'];
     $size = $e['size'];
@@ -461,10 +471,9 @@ function mel_tsf_card_top($s, $lang)
     if ($c === null)
         $side[] = MelKit::text(mel_tsl_added($e, $lang, 'tsl_added_lc'), MEL_K_PX_SECONDARY, MEL_K_C_TEXT2,
             $o + $ls + array('lines' => 2));
-    $memo = array($key, array(mel_gc_card_top(true, MelKit::stack($side, array('s', 'xs'), 'side',
-        array('h' => MEL_GC_PH))), MelKit::text($c !== null ? $c['name'] : $e['title'], MEL_K_PX_SECONDARY, MEL_K_C_TEXT2,
-        array('w' => mel_gc_cw(), 'lines' => 3) + $ls)));
-    return $memo[1];
+    return array(mel_gc_card_top(true, MelKit::stack($side, array('s', 'xs'), 'side', array('h' => MEL_GC_PH))),
+        MelKit::text($c !== null ? $c['name'] : $e['title'], MEL_K_PX_SECONDARY, MEL_K_C_TEXT2,
+        array('w' => mel_gc_cw(), 'lines' => 3) + $ls));
 }
 
 // The counter of line $j of screen $s (mel_gc_counter): the place of its file among the video files ("12 / 73"); of a
@@ -567,10 +576,9 @@ function mel_tsf_marked($v, $seen)
 // tsf_move, tsf_pick, tsf_finish of the screen of files: the position of the shell (parent_sel_state), else the one kept.
 // A key of a screen not kept (a restart of php_server, another screen made since): the screen of files of its hash built
 // anew in its place. A move: change_gcomps (none at an edge) - the plate of the focus, the window of lines that follows
-// the top (mel_gc_cursor_changes), the two lines, the card, the counter. ENTER on a group: open or close it, the screen
-// replaced; on a file: its start (mel_tsl_start; of the pack kept of a card the "add" again first, mel_tsf_card_add),
-// the file kept as started last. Back from
-// the player: mel_tsf_finish.
+// the top (mel_gc_cursor_changes), the two lines, the fields of the card, the counter. ENTER on a group: open or close
+// it, the screen replaced; on a file: its start (mel_tsl_start; of the pack kept of a card the "add" again first,
+// mel_tsf_card_add), the file kept as started last. Back from the player: mel_tsf_finish.
 /**
  * @param stdClass $in
  * @param string $control
@@ -608,7 +616,7 @@ function mel_tsf_input($in, $control)
         return null;
     $lang = mel_catv_lang();
     $ch = mel_gc_cursor_changes($sel, $top, $nsel, $ntop, $n, mel_tsf_line_mk($s, $lang));
-    $ch[] = mel_gc_kids_change(mel_tsf_card_box($s, $nsel, $lang), 'card');
+    $ch[] = mel_gc_kids_change(MelKit::group(MEL_TSF_FIELDS, mel_tsf_fields($s, $nsel, $lang)), MEL_TSF_FIELDS);
     $ch[] = mel_gc_kids_change(mel_tsf_counter($s, $nsel), 'counter');
     return mel_gc_changes_act($ch, $nsel, $ntop);
 }
