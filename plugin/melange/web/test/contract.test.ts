@@ -1,7 +1,7 @@
 // The contract PHP <-> script: what dom.ts and i18n.ts name is on every page PHP makes (test/fixtures).
 
 import { afterEach, describe, expect, test } from "bun:test";
-import { readFileSync } from "fs";
+import { readdirSync, readFileSync } from "fs";
 import { AIO_SERVER_RADIOS, CLS, DATA, EDITOR, ID, JACRED_RADIOS, NAME, RADIO_GROUP, ROWS, SERVER_BLOCK, SERVER_CHECK_FIELD, SERVER_FIELD, VALUE } from "../src/dom";
 import { TEXT_KEYS, type Texts } from "../src/i18n";
 import { cleanup, FIXTURES, open } from "./harness";
@@ -30,6 +30,30 @@ const PLACEHOLDERS: Partial<Record<keyof Texts, string[]>> = {
 const SCRIPT_CLASSES: string[] = [CLS.serverDup, CLS.on, CLS.bad];
 // Made by PHP only on a page with errors of a save (#msg): the own fields with one shown.
 const ERROR_CLASSES: string[] = [CLS.ownOpen];
+
+// The key of Debrid held by the save: what the script posts and reads is what PHP reads and sends.
+describe("a Debrid key held: hold=1, held (cgi/settings.php, lib/aio_sync.php)", () => {
+  const php = (file: string) => readFileSync(import.meta.dir + "/../../cgi/" + file, "utf8");
+  const SRC = import.meta.dir + "/../src/";
+  const src = (file: string) => readFileSync(SRC + file, "utf8");
+  // mel_cgi_key_fields(): the fields of the keys, in the order of "held".
+  const keyFields = (/function mel_cgi_key_fields\(\)\s*\{\s*return array\(([^)]*)\)/.exec(php("lib/aio_sync.php")) || ["", ""])[1]!
+    .split(",").map((pair) => (/'([^']+)'\s*=>/.exec(pair) || ["", ""])[1]!);
+
+  test("the script posts hold=1 with the save; held: the names of the fields of the keys", () => {
+    expect(src("api.ts")).toContain('form + "&hold=1"');
+    expect(keyFields).toEqual(["rd_key", "tb_key"]);
+  });
+
+  test.each([...FIXTURES])("%s: each field of a key is one field of the form (posted, so sent on with aio_sync)", (name) => {
+    const { form } = open(name, { start: false });
+    for (const field of keyFields) expect(form.querySelectorAll('input[name="' + field + '"]').length).toBe(1);
+  });
+
+  test("a key is kept nowhere and logged nowhere: no storage, no console in web/src", () => {
+    for (const file of readdirSync(SRC)) expect([file, /localStorage|sessionStorage|console\./.test(src(file))]).toEqual([file, false]);
+  });
+});
 
 describe.each([...FIXTURES])("%s", (name) => {
   test("#init: readInit, i18n has the keys of Texts and only them, none empty", () => {

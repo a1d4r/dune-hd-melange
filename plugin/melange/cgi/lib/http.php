@@ -1,9 +1,13 @@
 <?php
 // The settings page (cgi/settings.php): the request and the reply - the
-// parameters, the language, the log line, the headers and the body of a
-// reply; curl - the one request of the page (mel_cgi_curl), redirects.
+// parameters, the language, the log line (stderr and the log of the page),
+// the headers and the body of a reply; curl - the one request of the page
+// (mel_cgi_curl), redirects.
 
 define('MEL_CGI_MAX_BODY', 262144);
+// The log of the page (mel_cgi_log) in the run dir, next to melange.log: started over above its limit.
+define('MEL_CGI_PAGE_LOG', 'melange_page.log');
+define('MEL_CGI_PAGE_LOG_MAX', 262144);
 
 // The language of the page: 'ru' or 'en', by mel_cgi_lang() on the first
 // text (null: not yet).
@@ -54,10 +58,55 @@ function mel_cgi_param($arr, $key)
     return get_magic_quotes_gpc() ? stripslashes($arr[$key]) : $arr[$key];
 }
 
-// A reason for the CGI log; never a value of the form.
+// A file of the shell's run dir; with an empty FS_PREFIX (older models) /tmp/run.
+function mel_cgi_run_path($file)
+{
+    return getenv('FS_PREFIX') . '/tmp/run/' . $file;
+}
+
+// A line of the log of the page appended, by a handle checked: this runs as root, and the run dir may be
+// writable by others. The file must be a regular one of this process, with one link and no rights of the group
+// and others, and the path still its inode after the open (no symlink or hard link put there); a new one is
+// made 0600. Above MEL_CGI_PAGE_LOG_MAX the file starts over. Under a lock; a failure of any step is silent.
+function mel_cgi_page_log($msg)
+{
+    static $tz = false;
+    // php-cgi has no date.timezone.
+    if (!$tz)
+        $tz = date_default_timezone_set('UTC');
+    $f = mel_cgi_run_path(MEL_CGI_PAGE_LOG);
+    clearstatcache();
+    $ls = @lstat($f);
+    if ($ls !== false && ($ls['mode'] & 0170000) !== 0100000)
+        return;
+    $um = umask(077);
+    // 'r+': never makes or cuts a file put there in between.
+    $fp = @fopen($f, $ls !== false ? 'r+b' : 'xb');
+    umask($um);
+    if (!is_resource($fp))
+        return;
+    clearstatcache();
+    $ls = @lstat($f);
+    $st = fstat($fp);
+    if ($ls !== false && $st !== false && ($ls['mode'] & 0170000) === 0100000 && $ls['ino'] === $st['ino'] &&
+        $ls['dev'] === $st['dev'] && $st['nlink'] === 1 && ($st['mode'] & 077) === 0 &&
+        (!function_exists('posix_geteuid') || $st['uid'] === posix_geteuid()) && flock($fp, LOCK_EX))
+    {
+        // The size under the lock: another request may have written.
+        $st = fstat($fp);
+        if ($st !== false && ($st['size'] <= MEL_CGI_PAGE_LOG_MAX || ftruncate($fp, 0)) && fseek($fp, 0, SEEK_END) === 0)
+            fwrite($fp, MEL_CGI_NAME . ' settings: ' . gmdate('H:i:s') . " $msg\n");
+        flock($fp, LOCK_UN);
+    }
+    fclose($fp);
+}
+
+// A reason for the CGI log and the log of the page (melange_page.log of the
+// log download); never a value of the form.
 function mel_cgi_log($msg)
 {
     file_put_contents('php://stderr', MEL_CGI_NAME . " settings: $msg\n");
+    mel_cgi_page_log($msg);
 }
 
 function mel_cgi_headers($code, $type)

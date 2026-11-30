@@ -2,7 +2,12 @@
 
 **English version**
 
-## Unreleased
+## 0.73.0 — 30.11.2026
+- **The "The server did not create the config" window on the Dune.** When you save the settings from a phone and the AIOStreams server does not create the config, the Dune now shows the "The server did not create the config" window with the reason. The window may also have a line of advice under the reason: "Try again later or choose another template on the settings page" if the server refused and said why (only "Try again later" if your own server refused at the check), "Try again later" if there was no connection to the server or it answered with an error and gave no reason. For a request limit, a certificate that is not accepted or a wrong server address, the window has the reason alone. The settings screen used to wait 45 seconds and then show "Config not created" without the reason. The new window appears only when a config is being created; if the server does not update a config you already have, the page on your phone shows the reason.
+- Long addon addresses in the text of the AIOStreams server are now cut to the host, in the windows on the Dune and on the page on your phone: "Addon Comet (https://comet.example/…) is disabled". The reason is no longer lost behind the address.
+- Fixed: when you changed the Real-Debrid or TorBox key and the AIOStreams server did not update the config, the Dune kept the new key and the config on the server kept the old one. Melange now saves the new key only after the server has taken it. If the server refuses, the page says "…, the key stays as it was", the key you typed stays in the field, and you can press "Save" again.
+- Fixed: in a browser without JavaScript, the settings page said "Saved. The Dune picks up the settings automatically." even when the AIOStreams server did not create or update the config. Now it shows the same line as with the script: "The config on the AIOStreams server was not created: …" or "… was not updated: …".
+- Internal: the log from "Download the log" now has the records of the settings page, including the reply of the AIOStreams server when it does not create or update a config. Addresses with keys, IPs and identifiers are hidden in them.
 - **Ongoing series stay in Continue Watching.** If you have watched every episode that is out and the next episode of the same season has a release date, the series stays in Continue Watching. Melange used to show it as watched. The poster has the number of the next episode and a clock in the bottom right corner, and the line above the rows says when the episode comes out: "S3 E10 comes out 4 December". A series whose next episode has no date yet, or with only the next season announced, is shown as watched, as before.
 
 ## 0.72.0 — 29.11.2026
@@ -383,8 +388,14 @@ First public release. What it does:
 ---
 
 **Russian version**
+- **A check before the player on r22 firmware.** Before it starts the player, Melange now runs the same check as the Dune's own movie card. It already did this on r24. This should stop the Dune from dropping to the main menu when a movie starts.
 
-## Не выпущено
+## 0.73.0 — 30.11.2026
+- **Окно «Сервер не создал конфиг» на Дюне.** Если вы сохранили настройки с телефона, а сервер AIOStreams не создал конфиг, Дюна теперь показывает окно «Сервер не создал конфиг» с причиной. Под причиной отдельной строкой бывает совет: «Попробуйте ещё раз позже или выберите другой шаблон на странице настроек», если сервер отказал и объяснил почему (если отказал свой сервер при проверке, только «Попробуйте ещё раз позже»), и «Попробуйте ещё раз позже», если не было связи с сервером или он ответил ошибкой без объяснения. При лимите запросов, непринятом сертификате или неверном адресе сервера в окне только причина. Раньше экран настроек ждал 45 секунд и показывал «Конфиг не создан» без причины. Новое окно появляется, только когда конфиг создаётся; если сервер не обновил уже созданный конфиг, причина видна на странице в телефоне.
+- Длинные адреса аддонов в тексте сервера AIOStreams теперь сокращаются до хоста, и в окнах на Дюне, и на странице в телефоне: «Addon Comet (https://comet.example/…) is disabled». Причина больше не теряется за адресом.
+- Исправлено: если вы меняли ключ Real-Debrid или TorBox, а сервер AIOStreams не обновлял конфиг, на Дюне оставался новый ключ, а в конфиге сервера прежний. Теперь Melange записывает новый ключ только после того, как сервер его принял. При отказе страница пишет «…, ключ остался прежним», в поле остаётся введённый ключ, и «Сохранить» можно нажать снова.
+- Исправлено: в браузере без JavaScript страница настроек писала «Сохранено. Дюна подхватит настройки сама.», даже когда сервер AIOStreams не создал или не обновил конфиг. Теперь она показывает ту же строку, что и со скриптом: «Конфиг на сервере AIOStreams не создан: …» или «… не обновлён: …».
+- Внутреннее: в лог из «Скачать лог» теперь попадают записи страницы настроек, в том числе ответ сервера AIOStreams, когда он не создал или не обновил конфиг. Адреса с ключами, IP и идентификаторы в них скрыты.
 - **Идущий сериал остаётся в «Продолжить».** Если вы посмотрели все вышедшие серии, а у следующей серии того же сезона есть дата выхода, сериал остаётся в ряду «Продолжить». Раньше Melange показывал его просмотренным. На постере стоит номер следующей серии и часы в правом нижнем углу, а строка над рядами говорит, когда серия выйдет: «S3 E10 выйдет 4 декабря». Если даты у следующей серии ещё нет или объявлен только следующий сезон, сериал, как и раньше, показан просмотренным.
 - **Проверка перед плеером на прошивке r22.** Перед запуском плеера Melange теперь делает ту же проверку, что и родная карточка фильма Дюны. На r24 он делал её и раньше. Это должно убрать выход в главное меню при старте фильма.
 

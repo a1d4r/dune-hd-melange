@@ -12,6 +12,8 @@ const SYNC = { method: "POST", url: TOKEN + "&a=aio_sync&ajax=1", contentType: "
 const MADE = "https://aiostreams.12312023.xyz";
 const ATB = "https://aio.atbphosting.com";
 const NEXT = TOKEN + "&saved=1";
+// The last field of every save: a changed Debrid key waits for the server (settings.php).
+const HOLD = "&hold=1";
 
 const button = (page: Page) => page.form.querySelector<HTMLButtonElement>("." + CLS.save)!;
 const encode = (pairs: [string, string][]) => pairs.map(([k, v]) => encodeURIComponent(k) + "=" + encodeURIComponent(v)).join("&");
@@ -68,7 +70,7 @@ describe("the form posted", () => {
     const page = open("filled");
     page.replies.push(json({ ok: true, next: NEXT, aio: "" }));
     await save(page);
-    expect(page.calls).toEqual([{ ...SAVE, body: encode(FILLED) }]);
+    expect(page.calls).toEqual([{ ...SAVE, body: encode(FILLED) + HOLD }]);
   });
 
   test("a disabled field skipped, a mark of the template never posted, values encoded", async () => {
@@ -113,7 +115,7 @@ describe("the form posted", () => {
     const submit = new page.win.Event("submit", { cancelable: true }) as unknown as Event;
     expect(page.form.dispatchEvent(submit)).toBe(false);
     await flush();
-    expect(page.calls).toEqual([{ ...SAVE, body: encode(FILLED) }]);
+    expect(page.calls).toEqual([{ ...SAVE, body: encode(FILLED) + HOLD }]);
   });
 
   test("a lone surrogate in a field: nothing posted or locked, the broken character said; fixed, it goes", async () => {
@@ -126,7 +128,7 @@ describe("the form posted", () => {
     page.type("s1_name", "qBittorrent");
     page.replies.push(json({ ok: true, next: NEXT, aio: "" }));
     await save(page);
-    expect(page.calls).toEqual([{ ...SAVE, body: encode(FILLED) }]);
+    expect(page.calls).toEqual([{ ...SAVE, body: encode(FILLED) + HOLD }]);
   });
 });
 
@@ -464,6 +466,219 @@ describe("the config after the save (aio_sync)", () => {
   });
 });
 
+// A changed Debrid key of a source with a config: the save holds it ("held"), aio_sync gets it and writes it when the
+// server took the config (settings.php, lib/aio_sync.php). The answers here: the fields and their order as PHP sends.
+describe("a Debrid key held until the server took the config (hold=1, held)", () => {
+  const dirty = (page: Page) => (page.el(ID.bar).hidden ? null : page.el(ID.dirty).textContent);
+  const value = (page: Page, name: string) => page.field<HTMLInputElement>(name).value;
+  const RD2 = "RDTESTKEY00000000000000002";
+  const TB2 = "tbtest-0000000000000000002";
+  const PROF = { id: "4a65481c", name: "Debrid", main: true };
+  const saved = (page: Page, held: string[] | null, aio = "update") =>
+    json({ ok: true, next: NEXT, aio: aio, notes: [], ...(held ? { held: held } : {}), prof: PROF, profiles: page.init.profiles });
+  const synced = (page: Page, ok: boolean, msg: string, held: string[] | null, more: object = {}) =>
+    json({ ok: ok, msg: msg, skip: false, base: MADE, mode: "debrid", conf: FILLED_CONF("addons"), ...more, ...(held ? { held: held } : {}),
+      profiles: page.init.profiles });
+  const REFUSED = "Конфиг на сервере AIOStreams не обновлён: aiostreams.12312023.xyz ответил: Bad request (400), ключ остался прежним";
+  // Never in an address.
+  const noKeyInUrl = (page: Page) => page.calls.every((call) => !/RDTESTKEY|tbtest/i.test(call.url));
+
+  test("held: still a change while aio_sync goes, its value posted with aio_sync in the body; taken: no change", async () => {
+    const page = open("filled");
+    page.type("tb_key", TB2);
+    const sync = later();
+    page.replies.push(saved(page, ["tb_key"]), sync.reply);
+    await save(page);
+    expect(pairs(page.calls[0]!.body)).toContainEqual(["tb_key", TB2]);
+    expect(page.calls[0]!.body!.endsWith(HOLD)).toBe(true);
+    expect(page.calls[1]).toEqual({ ...SYNC, body: "prof=4a65481c&tb_key=" + TB2 });
+    expect(dirty(page)).toBe("1 изменение");
+    sync.resolve(synced(page, true, "Updated", null));
+    await flush();
+    expect([dirty(page), value(page, "tb_key"), page.replaced, noKeyInUrl(page)]).toEqual(["", TB2, [], true]);
+    expect(lines(page.el(ID.saveResult))).toEqual([["ok", page.init.i18n.saved], ["ok", "Updated"]]);
+  });
+
+  test("refused (held in its answer): the change, Save and the key typed stay, the line as the server sent it; Save again posts all anew", async () => {
+    const page = open("filled");
+    const t = page.init.i18n;
+    page.type("tb_key", TB2);
+    page.replies.push(saved(page, ["tb_key"]), synced(page, false, REFUSED, ["tb_key"]));
+    await save(page);
+    expect([dirty(page), value(page, "tb_key"), button(page).disabled, button(page).textContent]).toEqual(["1 изменение", TB2, false, t.save]);
+    expect(lines(page.el(ID.saveResult))).toEqual([["ok", t.savedOnDune], ["err", REFUSED]]);
+    page.replies.push(saved(page, ["tb_key"]), synced(page, true, "Updated", null));
+    await save(page);
+    expect(pairs(page.calls[2]!.body)).toContainEqual(["tb_key", TB2]);
+    expect(page.calls[2]!.body!.endsWith(HOLD)).toBe(true);
+    expect(page.calls[3]).toEqual({ ...SYNC, body: "prof=4a65481c&tb_key=" + TB2 });
+    expect([dirty(page), value(page, "tb_key"), noKeyInUrl(page)]).toEqual(["", TB2, true]);
+  });
+
+  // The value of the page is not always the one stored (a new source by a copy, the key changed in another tab).
+  test("held a key not typed, refused: a change, Save there after Hide; taken by the next save: none", async () => {
+    const page = open("filled");
+    page.replies.push(saved(page, ["tb_key"]), synced(page, false, REFUSED, ["tb_key"]));
+    await save(page);
+    await page.click(ID.hideResult);
+    expect([dirty(page), button(page).disabled, page.calls[1]!.body]).toEqual(["1 изменение", false, "prof=4a65481c&tb_key=tbtest-0000000000000000001"]);
+    page.replies.push(saved(page, ["tb_key"]), synced(page, true, "Updated", null));
+    await save(page);
+    await page.click(ID.hideResult);
+    expect([dirty(page), noKeyInUrl(page)]).toEqual([null, true]);
+  });
+
+  test("held a key not typed, the next save holds none: no change", async () => {
+    const page = open("filled");
+    page.replies.push(saved(page, ["tb_key"]), synced(page, false, REFUSED, ["tb_key"]));
+    await save(page);
+    page.replies.push(saved(page, null), synced(page, true, "Updated", null));
+    await save(page);
+    expect(dirty(page)).toBe("");
+  });
+
+  test.each([["the source of the editor", PROF, "prof=4a65481c&"], ["no source", null, ""]] as const)(
+    "held with aio \"\" (none PHP sends), %s: aio_sync goes with the key, no leaving before its answer", async (_case, prof, head) => {
+      const page = open("filled");
+      page.type("tb_key", TB2);
+      const sync = later();
+      page.replies.push(json({ ok: true, next: NEXT, aio: "", notes: [], held: ["tb_key"], prof: prof, profiles: page.init.profiles }), sync.reply);
+      await save(page);
+      expect([page.calls[1], page.replaced, dirty(page)]).toEqual([{ ...SYNC, body: head + "tb_key=" + TB2 }, [], "1 изменение"]);
+      sync.resolve(synced(page, true, "Updated", null));
+      await flush();
+      expect([dirty(page), page.replaced]).toEqual(["", []]);
+    },
+  );
+
+  test("ok with held (the server took it, not written on the Dune): a change still, no line of the script's own", async () => {
+    const page = open("filled");
+    page.type("tb_key", TB2);
+    page.replies.push(saved(page, ["tb_key"]), synced(page, true, "Updated", ["tb_key"]));
+    await save(page);
+    expect([dirty(page), value(page, "tb_key")]).toEqual(["1 изменение", TB2]);
+    expect(lines(page.el(ID.saveResult))).toEqual([["ok", page.init.i18n.saved], ["ok", "Updated"]]);
+  });
+
+  test("skip with held: a change still", async () => {
+    const page = open("filled");
+    page.type("tb_key", TB2);
+    page.replies.push(saved(page, ["tb_key"]), synced(page, true, "", ["tb_key"], { skip: true }));
+    await save(page);
+    expect(dirty(page)).toBe("1 изменение");
+  });
+
+  test("not ok without held (the config forgotten, the key written): no change", async () => {
+    const page = open("filled");
+    page.type("tb_key", TB2);
+    page.replies.push(saved(page, ["tb_key"]), synced(page, false, "Forgotten", null, { conf: null }));
+    await save(page);
+    expect([dirty(page), value(page, "tb_key")]).toEqual(["", TB2]);
+    expect(lines(page.el(ID.saveResult))).toEqual([["ok", page.init.i18n.savedOnDune], ["err", "Forgotten"]]);
+  });
+
+  test.each([["no connection", NET], ["not JSON (500)", { text: "oops", status: 500 }]] as const)(
+    "aio_sync, %s: a change still, the text of the config not done as it was", async (_case, reply) => {
+      const page = open("filled");
+      const t = page.init.i18n;
+      page.type("tb_key", TB2);
+      page.replies.push(saved(page, ["tb_key"]), reply);
+      await save(page);
+      expect([dirty(page), value(page, "tb_key"), button(page).disabled]).toEqual(["1 изменение", TB2, false]);
+      expect(lines(page.el(ID.saveResult))).toEqual([
+        ["ok", t.savedOnDune], ["err", "net" in reply ? t.notUpdated : t.httpError.replace("%d", "500")],
+      ]);
+    },
+  );
+
+  test("aio_sync, no answer in 60 s: a change still", async () => {
+    jest.useFakeTimers();
+    const page = open("filled");
+    page.type("tb_key", TB2);
+    page.replies.push(saved(page, ["tb_key"]), HANG);
+    await save(page);
+    jest.advanceTimersByTime(60000);
+    await flush();
+    expect(lines(page.el(ID.saveResult))).toEqual([["ok", page.init.i18n.savedOnDune], ["err", page.init.i18n.notUpdated]]);
+    expect([dirty(page), value(page, "tb_key")]).toEqual(["1 изменение", TB2]);
+  });
+
+  test("the key removed: posted empty, its field always there", async () => {
+    const page = open("filled");
+    page.type("tb_key", "");
+    page.replies.push(saved(page, ["tb_key"]), synced(page, false, REFUSED, ["tb_key"]));
+    await save(page);
+    expect(page.calls[1]!.body).toBe("prof=4a65481c&tb_key=");
+    expect([dirty(page), value(page, "tb_key")]).toEqual(["1 изменение", ""]);
+    page.replies.push(saved(page, ["tb_key"]), synced(page, true, "Updated", null));
+    await save(page);
+    expect(page.calls[3]!.body).toBe("prof=4a65481c&tb_key=");
+    expect(dirty(page)).toBe("");
+  });
+
+  test("both keys: both posted, rd first; both refused - two changes; one of them written - one", async () => {
+    const page = open("filled");
+    page.type("rd_key", RD2);
+    page.type("tb_key", TB2);
+    page.type("s1_name", "qBit");
+    page.replies.push(saved(page, ["rd_key", "tb_key"]), synced(page, false, REFUSED, ["rd_key", "tb_key"]));
+    await save(page);
+    expect(page.calls[1]!.body).toBe("prof=4a65481c&rd_key=" + RD2 + "&tb_key=" + TB2);
+    expect([dirty(page), value(page, "rd_key"), value(page, "tb_key")]).toEqual(["2 изменения", RD2, TB2]);
+    page.replies.push(saved(page, ["rd_key", "tb_key"]), synced(page, false, REFUSED, ["tb_key"]));
+    await save(page);
+    expect(dirty(page)).toBe("1 изменение");
+  });
+
+  test("a reset: reset=1, prof and the key", async () => {
+    const page = open("filled");
+    page.type("tb_key", TB2);
+    page.replies.push(saved(page, ["tb_key"], "reset"), synced(page, true, "Reset", null));
+    page.confirmAnswer = true;
+    await page.click(ID.resetConf);
+    expect(page.calls[0]!.body!.endsWith("&aio_reset=1" + HOLD)).toBe(true);
+    expect(page.calls[1]!.body).toBe("reset=1&prof=4a65481c&tb_key=" + TB2);
+    expect(dirty(page)).toBe("");
+  });
+
+  test("another key typed while aio_sync went: the one posted is written, the one typed is a change", async () => {
+    const page = open("filled");
+    page.type("tb_key", TB2);
+    const sync = later();
+    page.replies.push(saved(page, ["tb_key"]), sync.reply);
+    await save(page);
+    page.type("tb_key", "tbtest-0000000000000000003");
+    sync.resolve(synced(page, true, "Updated", null));
+    await flush();
+    expect(dirty(page)).toBe("1 изменение");
+    page.type("tb_key", TB2);
+    expect(dirty(page)).toBe("");
+  });
+
+  test("no held (a config to create: the key written by the save): saved as before, no key with aio_sync", async () => {
+    const page = open("filled");
+    page.type("tb_key", TB2);
+    const sync = later();
+    page.replies.push(saved(page, null, "create"), sync.reply);
+    await save(page);
+    expect(page.calls[1]).toEqual({ ...SYNC, body: "prof=4a65481c" });
+    expect(dirty(page)).toBe("");
+    sync.resolve(synced(page, false, "Not made", null));
+    await flush();
+    expect(dirty(page)).toBe("");
+  });
+
+  test.each([["not a list", "tb_key"], ["no field of the form, not strings", ["toString", "nope", 1, null]]])(
+    "held %s (none PHP sends): no field kept back, nothing more posted", async (_case, held) => {
+      const page = open("filled");
+      page.type("tb_key", TB2);
+      page.replies.push(json({ ok: true, next: NEXT, aio: "update", notes: [], held: held }), synced(page, true, "Updated", null));
+      await save(page);
+      expect([page.calls[1]!.body, dirty(page)]).toEqual(["", ""]);
+    },
+  );
+});
+
 describe("errors", () => {
   test("not JSON (500), no connection, no answer in 40 s, JSON of another shape, 403: one err line", async () => {
     jest.useFakeTimers();
@@ -502,7 +717,7 @@ describe("the reset", () => {
     await save(page);
     expect(page.confirms.length).toBe(2);
     const body = page.calls[0]!.body!;
-    expect(body).toBe(encode(FILLED).replace("aio_tpl=addons", "aio_tpl=jacred") + "&aio_reset=1");
+    expect(body).toBe(encode(FILLED).replace("aio_tpl=addons", "aio_tpl=jacred") + "&aio_reset=1" + HOLD);
   });
 
   const noConfirm: [string, (page: Page) => void][] = [
@@ -535,7 +750,7 @@ describe("the reset", () => {
     page.replies.push(json({ ok: true, next: NEXT, aio: "reset" }), json({ ok: true, msg: "Reset", skip: false, base: MADE, mode: "debrid", conf: conf("1", "addons") }));
     await page.click(ID.resetConf);
     expect(page.calls.map((call) => call.url)).toEqual([SAVE.url, SYNC.url]);
-    expect(page.calls[0]!.body).toBe(encode(FILLED) + "&aio_reset=1");
+    expect(page.calls[0]!.body).toBe(encode(FILLED) + "&aio_reset=1" + HOLD);
     expect(page.calls[1]!.body).toBe("reset=1");
   });
 
@@ -562,7 +777,7 @@ describe("the reset", () => {
       json({ ok: true, msg: "Created", skip: false, base: MADE, mode: "p2p", conf: conf("5", "p2p") }));
     await save(page);
     expect(page.confirms).toEqual([]);
-    expect(page.calls.map((call) => call.body)).toEqual([P2P_BODY, ""]);
+    expect(page.calls.map((call) => call.body)).toEqual([P2P_BODY + HOLD, ""]);
     expect(page.el<HTMLInputElement>(ID.confLogin).value).toBe(conf("5", null).login);
     expect([templateOf(page, "debrid"), page.el<HTMLInputElement>(ID.templateShown).value]).toEqual(["addons", "addons"]);
     page.choose("watch", "debrid");

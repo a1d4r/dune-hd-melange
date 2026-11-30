@@ -355,7 +355,10 @@ parameters:
         '''
         # The settings screen as drawn last (MelSetup::$shown, view_setup.php): its media_url, description, the signature of
         # settings.json, the wait for a config, the reason of no code, the token of the link of the code.
-        MelSetupShown: 'array{url: string, v: array<string, mixed>, sig: string, wait: int, why: string, tok: string}'
+        MelSetupShown: 'array{url: string, v: array<string, mixed>, sig: string, wait: int, why: string, tok: string, fail: string}'
+        # A config the page could not make, as the settings screen reads it (data_dir/aio_fail, mel_setup_fail_read of
+        # view_setup.php): its id, tip (template, later, '' none), the code of AIOStreams, the reason for the screen, the line for the log.
+        MelSetupFail: 'array{id: string, tip: string, code: string, msg: string, log: string}'
         # The record of a GComps screen under an overlay (kit_ovl.php): its owner, action map, timer and sel_state.
         MelOvlScreen: 'array{owner: string, map: array<string, MelAction>, timer: array<string, int>|null, sel: string|null}'
         # The overlay of a screen, by owner (MelOvl::$st in hand, MelOvl::$rest, kit_ovl.php): the record of the screen, shown or
@@ -376,15 +379,17 @@ parameters:
         MelDlgButton: 'array{id: string, label: string, icon: string, act: MelAction|null, cancel: bool, log: string}'
         # What the builder of a window of the shell says of it (Mel::$dlg, main.php: mel_error, mel_msg) - a message with
         # one button that closes it: key, the key of translations/ of its title ('' none: title, a text); text, its text
-        # ('' none); tone of the dialog of ours (err, warn; null: by the text, mel_dlg_error_desc); ok, the label of the button.
-        MelDlgSay: 'array{key: string, title: string, text: string, tone: string|null, ok: string, act: MelAction|null}'
+        # ('' none); tone of the dialog of ours (err, warn; null: by the text, mel_dlg_error_desc); ok, the label of the button;
+        # tip, set: the text a reason and its tip ('' none; MelKit::dialog).
+        MelDlgSay: 'array{key: string, title: string, text: string, tone: string|null, ok: string, act: MelAction|null, tip?: string}'
         # What the builder of a window of the shell with an icon or buttons of its own says of it (Mel::$dlg, main.php:
         # mel_ask) - the description of the dialog of ours whole: icon (k_icon_*), tone ('', warn, err, ok), title, text
         # ('' none), buttons (mel_btn: label, icon, the action after the close, null none), cancel (the action after
         # the close by RETURN, null none).
         MelDlgAsk: 'array{icon: string, tone: string, title: string, text: string, buttons: list<array{label: string, icon: string, act: MelAction|null}>, cancel: MelAction|null}'
-        # The own dialog open (kit_dlg.php): its icon, tone, title, text, buttons, the one in focus, the action of RETURN.
-        MelDlg: 'array{icon: string, tone: string, title: string, text: string, buttons: list<MelDlgButton>, cur: int, cancel: MelAction|null}'
+        # The own dialog open (kit_dlg.php): its icon, tone, title, text, buttons, the one in focus, the action of RETURN;
+        # tip, set: the text a reason and its tip (MelKit::dialog).
+        MelDlg: 'array{icon: string, tone: string, title: string, text: string, buttons: list<MelDlgButton>, cur: int, cancel: MelAction|null, tip?: string}'
         # The wait open (kit_dlg.php): the view of its window (the facts under the title, the stage and its count over
         # the bar, share: null the empty bar, the two facts under the bar and the tone of the left one, elapsed: the time
         # by the title with the seconds sec), the action of RETURN with no cancel button, the function of its ticks and

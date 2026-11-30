@@ -10,20 +10,25 @@
 //                      write settings.json v 2 (aio_confs and the other sources kept;
 //                      the source of the page - prof, lib/profiles.php - and the shared fields) -> the
 //                      config of AIOStreams as a=aio_sync -> 303 to GET
-//                      ?t=<token>&p=<id>&saved=1 (a reload does not post again);
+//                      ?t=<token>&p=<id>&saved=1 (a reload does not post again); the config
+//                      not made or changed there -> the page of that source by the file,
+//                      the reason in #msg (only without JS);
 //                      errors -> the form back (only without JS);
 //   POST ?t=<token>&ajax=1 -> the same save without the config, JSON {ok,
-//                      next, aio[, rows][, notes], prof, profiles | errors: [{msg, field}]}
+//                      next, aio[, rows][, notes][, held], prof, profiles | errors: [{msg, field}]}
 //                      to the script of the page (prof: the source saved, {id, name, main};
 //                      profiles: the list now)
 //                      (aio: create, update, reset (0.40.0: its button or
-//                      another template) or '' - what a=aio_sync is to do):
+//                      another template) or '' - what a=aio_sync is to do; with hold=1
+//                      posted, held: the fields of the Debrid keys changed and not written -
+//                      the config of the source is there, a=aio_sync is to get them):
 //                      no page is ever an answer to a POST (a mobile browser
 //                      would post it again on return);
 //   POST ?t=<token>&a=aio_status&ajax=1 (url) -> GET /api/v1/status of that
 //                      own AIOStreams server: version, TMDB of its own; JSON
 //                      {ok, level, msg}, nothing written;
-//   POST ?t=<token>&a=aio_sync&ajax=1 (prof: the id of the source; none - the main one)
+//   POST ?t=<token>&a=aio_sync&ajax=1 (prof: the id of the source; none - the main one;
+//                      rd_key, tb_key: the keys held by the save, written when the server took them)
 //                      -> the config of AIOStreams of that source: on its
 //                      server (of the list or the own one, 0.35.1) in
 //                      its mode (a config per mode): an own config or Lampac -> nothing; the
@@ -33,7 +38,9 @@
 //                      config -> GET ?raw=true, our fields, PUT (none if it has
 //                      no Debrid at all, mode Debrid); reset=1 -> PUT of the template with
 //                      our fields, no GET. aio_confs written; JSON {ok, msg,
-//                      skip, base, mode, conf[, field], profiles} (field: as of a save error;
+//                      skip, base, mode, conf[, field][, held], profiles} (field: as of a save error;
+//                      held: the fields of the keys posted that the source does not have in the file after it,
+//                      whatever ok and skip are - not taken or not written;
 //                      profiles: those of the file after it);
 //   GET  ?t=<token>&a=log -> <FS_PREFIX>/tmp/run/melange.log masked, an attachment;
 //   GET  ?t=<token>&a=export -> settings.json as read, with web_token (0.51.0), an
@@ -80,8 +87,8 @@
 //                      now, JSON {ok, msg[, items]}.
 // Input only goes through the rules of common.php; it never reaches exec,
 // a path or eval. stderr (dune_apk_cgi_err.log) gets reasons, never values.
-// PHP 5.3 syntax; php-cgi has no date.timezone: dates only in the log
-// download, after date_default_timezone_set('UTC').
+// PHP 5.3 syntax; php-cgi has no date.timezone: dates only in the log of the
+// page and the downloads, after date_default_timezone_set('UTC').
 
 require dirname(dirname(__FILE__)) . '/common.php';
 require dirname(dirname(__FILE__)) . '/net.php';
@@ -114,13 +121,36 @@ function mel_cgi_failed($ajax, $code, $errors, $form)
     mel_cgi_send($code, $code === 200 ? 'text/html' : 'text/plain', $form);
 }
 
+// The values of the page of the source $p (lib/profiles.php; new: a new one, the copy of $from) by the file, for
+// mel_cgi_form: of a GET, or of a save without the script whose config was not made or changed.
+function mel_cgi_page_values($dir, $p, $from)
+{
+    $s = mel_settings_read($dir, $why);
+    if ($why !== '')
+        mel_cgi_log("form: settings.json $why");
+    if ($s['mig_lost'])
+        mel_cgi_log('form: settings.json of before v2, ' . MEL_PROFILES_MAX . ' profiles already: no profile of ' .
+            implode(', ', $s['mig_lost']));
+    $ed = mel_cgi_editor($s, $p, $from);
+    $v = mel_cgi_editor_values(mel_cgi_values($ed['view']), $ed, $s);
+    $v['debrid_main'] = mel_debrid_main_read($dir);
+    $v['debrid_main_was'] = $v['debrid_main'];
+    $v['first'] = !$s['saved_once'];
+    $v['hidden'] = mel_cgi_ht_data($dir);
+    return $v;
+}
+
 // Format first (no request out); then each key given is checked with its
 // service: a refused one -> nothing written; not checked or no premium ->
 // written, said in "notes" of the JSON (lost without JS: 303 to the page).
 function mel_cgi_save($dir, $t)
 {
+    // The failure of the save before is not of this one (the settings screen of the Dune shows a new one). Of any
+    // source: a lost failure only ends the wait by time.
+    mel_cgi_aio_fail_clear($dir);
     // In the query: a body over post_max_size is dropped.
     $ajax = mel_cgi_param($_GET, 'ajax') === '1';
+    $hold = mel_cgi_param($_POST, 'hold') === '1';
     // php-cgi drops a body over post_max_size: $_POST is empty.
     $len = isset($_SERVER['CONTENT_LENGTH']) ? intval($_SERVER['CONTENT_LENGTH']) : 0;
     if (!$_POST && $len > mel_cgi_post_max())
@@ -224,6 +254,28 @@ function mel_cgi_save($dir, $t)
     // one as stored (a=profile_main, a=profile_del change it; the first source saved is it).
     list($data, $prof) = mel_cgi_editor_check($ed, $data, $cur, $t, $v);
     $pk = mel_profile_index($data, $prof['id']);
+    // The config there (of the mode chosen) is reset to the template (0.40.0): mel_cgi_resets. That of the source of
+    // the editor: its settings, its config; Lampac - none.
+    $src = mel_profile_view($data, $prof);
+    $lp = !mel_profile_rel($prof);
+    $has = (bool) mel_settings_conf($src);
+    $reset = !$lp && mel_cgi_resets($src, $src['aio_confs'], $v);
+    // A key of Debrid changed while the config of the source is there: not written here, the old one stays in the
+    // file until its server takes the new one (mel_cgi_aio_sync with it - of the script that posts hold=1, a=aio_sync
+    // with the fields of "held"; without the script right below). A script of before posts no hold: written here;
+    // so is the key of a source that had none in the file (mel_cgi_key_waits).
+    $held = array();
+    $wk = mel_profile_index($cur, $prof['id']);
+    $was = array();
+    foreach (mel_cgi_key_fields() as $k => $what)
+        $was[$k] = $wk >= 0 && isset($cur['profiles'][$wk][$k]) ? $cur['profiles'][$wk][$k] : '';
+    foreach (!$lp && ($hold || !$ajax) && mel_cgi_key_waits($src, $was) ? $was : array() as $k => $x)
+    {
+        if ($prof[$k] === $x)
+            continue;
+        $held[$k] = $prof[$k];
+        $data['profiles'][$pk][$k] = $x;
+    }
     mel_cgi_log('save: source ' . mel_profile_tag($pk, $prof) . ($prof['id'] === $data['src_main'] ? ', the main one' : '') .
         ($ed['old'] ? '' : ', new'));
     $why = mel_cgi_store($dir, $data);
@@ -241,12 +293,6 @@ function mel_cgi_save($dir, $t)
         $why = mel_cgi_write($dir, $dm, MEL_DEBRID_MAIN_FILE);
         mel_cgi_log('save: debrid_main ' . ($why !== '' ? $why : 'written'));
     }
-    // The config there (of the mode chosen) is reset to the template (0.40.0): mel_cgi_resets. That of the source of
-    // the editor: its settings, its config; Lampac - none.
-    $src = mel_profile_view($data, $prof);
-    $lp = !mel_profile_rel($prof);
-    $has = (bool) mel_settings_conf($src);
-    $reset = !$lp && mel_cgi_resets($src, $src['aio_confs'], $v);
     // Other rows of the catalog, or their order: the catalog on the Dune takes them only
     // when it opens next, the page says so (rows=1, "rows" of the JSON).
     $rows = $data[$f['cat_rows']['set']] !== $cur['cat_rows'];
@@ -261,16 +307,23 @@ function mel_cgi_save($dir, $t)
     $next = 'settings?t=' . $t . '&p=' . $prof['id'] . '&saved=1' . ($rows ? '&rows=1' : '');
     // Only the checked token, as in the redirect below. aio: what a=aio_sync
     // is to do next ('' - nothing: the own address, Lampac). prof: the source saved - its id (a=aio_sync&prof), name, the
-    // main one; profiles: the list now.
+    // main one; profiles: the list now; held: the fields of the keys not written yet (above).
     if ($ajax)
         mel_cgi_json(200, array_merge(array('ok' => true, 'next' => $next,
             'aio' => $lp || $src['source'] === 'own' ? '' : ($reset ? 'reset' : ($has ? 'update' : 'create'))),
             $rows ? array('rows' => true) : array(), $notes ? array('notes' => $notes) : array(),
+            $held ? array('held' => array_keys($held)) : array(),
             array('prof' => array('id' => $prof['id'], 'name' => $prof['name'], 'main' => $prof['id'] === $data['src_main']),
             'profiles' => mel_cgi_profiles_data($data))));
-    // Without the script: the config right here; its result is seen on the page (made or not).
+    // Without the script: the config right here. Not made or changed: the page of the source saved, as the file has
+    // it now (a new one is not posted again), with the line the script would show; no redirect.
     if (!$lp)
-        mel_cgi_aio_sync($dir, $reset, $prof['id']);
+    {
+        $r = mel_cgi_aio_sync($dir, $reset, $prof['id'], $held);
+        if (!$r['ok'])
+            mel_cgi_send(200, 'text/html', mel_cgi_form($t, mel_cgi_page_values($dir, $prof['id'], ''),
+                array(mel_cgi_err($r['msg'], isset($r['field']) ? $r['field'] : null)), 2, 0, $rows));
+    }
     // Post/Redirect/Get. Relative to this page; only the checked token, no
     // value of the request (and not the Host header).
     header('HTTP/1.0 303 See Other');
@@ -303,7 +356,7 @@ if ($method === 'POST' && mel_cgi_param($_GET, 'ajax') === '1')
     if ($a === 'aio_sync')
         mel_cgi_aio_sync_post($dir);
     if ($a === 'aio_status')
-        mel_cgi_aio_status_post();
+        mel_cgi_aio_status_post($dir);
     if ($a === 'import')
         mel_cgi_import_post($dir, $t);
     if ($a === 'cat_rows')
@@ -333,21 +386,9 @@ if ($method === 'GET' && mel_cgi_param($_GET, 'a') === 'export')
     mel_cgi_export($dir, $t);
 if ($method === 'GET')
 {
-    $s = mel_settings_read($dir, $why);
-    if ($why !== '')
-        mel_cgi_log("form: settings.json $why");
-    if ($s['mig_lost'])
-        mel_cgi_log('form: settings.json of before v2, ' . MEL_PROFILES_MAX . ' profiles already: no profile of ' .
-            implode(', ', $s['mig_lost']));
-    // The page of the source p (lib/profiles.php; p=new: a new one, the copy of from).
-    $ed = mel_cgi_editor($s, mel_cgi_param($_GET, 'p'), mel_cgi_param($_GET, 'from'));
-    $v = mel_cgi_editor_values(mel_cgi_values($ed['view']), $ed, $s);
-    $v['debrid_main'] = mel_debrid_main_read($dir);
-    $v['debrid_main_was'] = $v['debrid_main'];
-    $v['first'] = !$s['saved_once'];
-    $v['hidden'] = mel_cgi_ht_data($dir);
     $imp = mel_cgi_param($_GET, 'imported');
-    mel_cgi_send(200, 'text/html', mel_cgi_form($t, $v, array(), mel_cgi_param($_GET, 'saved') === '1',
+    mel_cgi_send(200, 'text/html', mel_cgi_form($t, mel_cgi_page_values($dir, mel_cgi_param($_GET, 'p'),
+        mel_cgi_param($_GET, 'from')), array(), mel_cgi_param($_GET, 'saved') === '1',
         in_array($imp, array('1', '2'), true) ? intval($imp) : 0, mel_cgi_param($_GET, 'rows') === '1'));
 }
 mel_cgi_send(405, 'text/plain', "405 Method Not Allowed\n");

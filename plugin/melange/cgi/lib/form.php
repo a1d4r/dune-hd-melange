@@ -934,7 +934,7 @@ function mel_cgi_js($v)
         'checking' => mel_cgi_l('Проверяю…', 'Checking…'), 'saving' => mel_cgi_l('Сохраняю…', 'Saving…'),
         'save' => mel_cgi_saveb(), 'saved' => mel_cgi_saved(), 'rowsLater' => mel_cgi_rows_later(),
         'saveAndCreate' => mel_cgi_savec(),
-        'savedOnDune' => mel_cgi_l('Настройки Melange сохранены на Дюне.', 'Melange settings are saved on the Dune.'),
+        'savedOnDune' => mel_cgi_saved_on_dune(),
         'creating' => mel_cgi_l('Создаю конфиг…', 'Creating the config…'),
         'updating' => mel_cgi_l('Обновляю конфиг…', 'Updating the config…'),
         'resetting' => mel_cgi_l('Сбрасываю конфиг…', 'Resetting the config…'),
@@ -1043,6 +1043,12 @@ function mel_cgi_saved()
     return mel_cgi_l('Сохранено. Дюна подхватит настройки сама.', 'Saved. The Dune picks up the settings automatically.');
 }
 
+// In place of "Saved" when the config was not made or changed on the AIOStreams server.
+function mel_cgi_saved_on_dune()
+{
+    return mel_cgi_l('Настройки Melange сохранены на Дюне.', 'Melange settings are saved on the Dune.');
+}
+
 // After "Saved" when the rows of the catalog changed (?rows=1, "rows" of the JSON of a save).
 function mel_cgi_rows_later()
 {
@@ -1050,7 +1056,8 @@ function mel_cgi_rows_later()
 }
 
 // $v: mel_cgi_values() or mel_cgi_posted() (first: no saved_at yet, not
-// saved_once of mel_settings_read); $errors: of mel_cgi_err(); $imported:
+// saved_once of mel_settings_read); $errors: of mel_cgi_err(); $saved: true -
+// "Saved", 2 - saved on the Dune only (the config refused: its line in $errors); $imported:
 // after the import of a file (a=import), its line in #msg (2: and that the
 // link of the file was not written); $rows: with $saved,
 // the rows of the catalog changed (mel_cgi_rows_later).
@@ -1075,7 +1082,7 @@ function mel_cgi_form($t, $v, $errors, $saved, $imported = 0, $rows = false)
             '</p>';
     }
     if ($saved)
-        $msg .= '<p class="ok">' . mel_cgi_saved() . '</p>';
+        $msg .= '<p class="ok">' . ($saved === 2 ? mel_cgi_saved_on_dune() : mel_cgi_saved()) . '</p>';
     if ($saved && $rows)
         $msg .= '<p class="ok">' . mel_cgi_rows_later() . '</p>';
     if ($imported)

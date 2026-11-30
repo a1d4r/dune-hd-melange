@@ -1813,7 +1813,7 @@ function mel_mig_run()
     if ($x[2] === true || $x[0] >= MEL_MIG_TRIES || ($x[0] > 0 && abs(time() - $x[1]) < MEL_MIG_WAIT))
         return;
     $t = microtime(true);
-    list($class, $line) = mel_conf_migrate($m['base'], $m['mode'], $m['conf'], $from, 'mel_mig_req');
+    list($class, $line) = mel_conf_migrate($m['base'], $m['mode'], $m['conf'], $from, 'mel_mig_req', 'mel_mask');
     if ($class === 'done')
     {
         // The settings as they are now: the marks of configs gone from them are dropped.
@@ -2479,7 +2479,8 @@ function mel_msg_parts($parts)
 // button $ok: title $title, text $text ('' none) - said so (Mel::$dlg): over a screen of ours the dialog of ours in
 // tone $tone (err, warn; null: err with a text, warn without). mel_msg, and a message whose window of the shell is
 // not that of mel_msg (its lines cut another way, another label, keys of its own). $act: what the dialog of ours
-// runs after its close, by its button or RETURN (the window of the shell has it in its own button).
+// runs after its close, by its button or RETURN (the window of the shell has it in its own button). $tip: not null -
+// $text is a reason and $tip its tip ('' none), two paragraphs of the dialog of ours (MelKit::dialog).
 /**
  * @param MelAction $a
  * @param string $title
@@ -2487,12 +2488,15 @@ function mel_msg_parts($parts)
  * @param string $ok
  * @param string|null $tone
  * @param MelAction|null $act
+ * @param string|null $tip
  * @return MelAction
  */
-function mel_msg_say($a, $title, $text, $ok, $tone = null, $act = null)
+function mel_msg_say($a, $title, $text, $ok, $tone = null, $act = null, $tip = null)
 {
-    Mel::$dlg = array('shell' => $a, 'desc' => array('key' => '', 'title' => $title, 'text' => $text, 'tone' => $tone,
-        'ok' => $ok, 'act' => $act));
+    $d = array('key' => '', 'title' => $title, 'text' => $text, 'tone' => $tone, 'ok' => $ok, 'act' => $act);
+    if ($tip !== null)
+        $d['tip'] = $tip;
+    Mel::$dlg = array('shell' => $a, 'desc' => $d);
     return $a;
 }
 
@@ -2704,8 +2708,11 @@ function mel_dlg_said($w)
 {
     if (isset($w['buttons']))
         return $w;
-    return mel_dlg_error_desc($w['ok'], $w['key'] !== '' ? mel_tr(mel_catv_lang(), $w['key']) : $w['title'], $w['text'],
+    $d = mel_dlg_error_desc($w['ok'], $w['key'] !== '' ? mel_tr(mel_catv_lang(), $w['key']) : $w['title'], $w['text'],
         $w['act'], $w['tone']);
+    if (isset($w['tip']))
+        $d['tip'] = $w['tip'];
+    return $d;
 }
 
 // The end of a wait by action $a, for its host (MelWaitTick, kit_dlg.php: the window of ours, or the dialog of the
