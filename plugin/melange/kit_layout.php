@@ -868,43 +868,39 @@ class MelKitLayout
     {
         if (!$dx && !$dy)
             return $it;
-        // Of every step of a cursor (the lines of a list, its card): the keys once, the two axes by hand.
-        $G = GComponentDef::geom_def;
-        $A = GCompGeometryDef::align_def;
-        $X = GCompAlignDef::x;
-        $Y = GCompAlignDef::y;
+        // Of every step of a cursor (the lines of a list, its card): the two axes by hand.
         foreach ($it['defs'] as $i => $d)
         {
-            $g = $d[$G];
-            $a = isset($g[$A]) ? $g[$A] : array();
+            $g = $d[GComponentDef::geom_def];
+            $a = isset($g[GCompGeometryDef::align_def]) ? $g[GCompGeometryDef::align_def] : array();
             if (!empty($a[GCompAlignDef::base_id]) || !empty($a[GCompAlignDef::base_to_prev]))
                 continue;
             // x first, as mel_gc_at has it: one geometry of one place whichever way it was made (the thumb of a list:
             // a step sends that of the helpers of the list, a full view the one the page moved here).
             if ($dx)
             {
-                $v = (isset($a[$X]) ? (int) $a[$X] : 0) + $dx;
+                $v = (isset($a[GCompAlignDef::x]) ? (int) $a[GCompAlignDef::x] : 0) + $dx;
                 if (!$v)
-                    unset($a[$X]);
-                elseif (isset($a[$X]))
-                    $a[$X] = $v;
+                    unset($a[GCompAlignDef::x]);
+                elseif (isset($a[GCompAlignDef::x]))
+                    $a[GCompAlignDef::x] = $v;
                 else
-                    $a = array($X => $v) + $a;
+                    $a = array(GCompAlignDef::x => $v) + $a;
             }
             if ($dy)
             {
-                $v = (isset($a[$Y]) ? (int) $a[$Y] : 0) + $dy;
+                $v = (isset($a[GCompAlignDef::y]) ? (int) $a[GCompAlignDef::y] : 0) + $dy;
                 if ($v)
-                    $a[$Y] = $v;
+                    $a[GCompAlignDef::y] = $v;
                 else
-                    unset($a[$Y]);
+                    unset($a[GCompAlignDef::y]);
             }
             // At (0, 0) no align_def at all, as mel_gc_geom.
             if ($a)
-                $g[$A] = $a;
+                $g[GCompGeometryDef::align_def] = $a;
             else
-                unset($g[$A]);
-            $it['defs'][$i][$G] = $g;
+                unset($g[GCompGeometryDef::align_def]);
+            $it['defs'][$i][GComponentDef::geom_def] = $g;
         }
         if ($dx)
         {

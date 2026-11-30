@@ -81,22 +81,7 @@ class MelKit extends MelKitComp
         else
             $dy = $pad - $b['top'];
         $at = $col === '' ? array(0, 0, '') : $c[$col];
-        return self::set($b, $at[2], $at[0], $at[1], (int) round($dy));
-    }
-
-    // $b in the column $x0..$x1 at $align, $dy down (across of the layout core): the one call of a builder of this
-    // file that sets a coordinate in a root of its own - a panel (panel_set) and a list (list_bar, list_rule).
-    /**
-     * @param MelKitItem $b
-     * @param string $align
-     * @param int $x0
-     * @param int $x1
-     * @param int $dy
-     * @return MelKitItem
-     */
-    private static function set($b, $align, $x0, $x1, $dy)
-    {
-        return self::across($b, $align, $x0, $x1, $dy);
+        return self::across($b, $at[2], $at[0], $at[1], (int) round($dy));
     }
 
     // The geometry of a panel of a panel, $part - what its root builds them with: screen, the screen whole (the
@@ -566,7 +551,7 @@ class MelKit extends MelKitComp
      */
     public static function list_box($w, $h, $rows)
     {
-        $out = self::area($w, $h, array(mel_gc_panel('list', self::list_place($w, $h, 1, 0), array($rows), 0)));
+        $out = self::area($w, $h, array(mel_gc_panel('list', mel_gc_at($w, $h, 0, 0), array($rows), 0)));
         $out['kind'] = 'list';
         return $out;
     }
@@ -585,7 +570,7 @@ class MelKit extends MelKitComp
     public static function list_bar($w, $inset, $h, $step, $share)
     {
         $b = self::bar('progress', $w - 2 * $inset, $h, $share);
-        return self::set($b, 'left', $inset, $w - $inset, intval(($step + MEL_K_ROW_ON_H) / 2) - $h);
+        return self::across($b, 'left', $inset, $w - $inset, intval(($step + MEL_K_ROW_ON_H) / 2) - $h);
     }
 
     // The rule $id of a list (MEL_K_LIST_RULE high, MEL_K_C_LINE) on the top edge of its line $k, $inset from both
@@ -605,7 +590,7 @@ class MelKit extends MelKitComp
         $d[GComponentDef::id] = $id;
         $r['defs'] = array($d);
         $r['ids'] = array($id);
-        return self::set($r, 'left', $inset, $w - $inset, $k * $step);
+        return self::across($r, 'left', $inset, $w - $inset, $k * $step);
     }
 
     // --- The own dialog and the wait window over a screen (stage 6b-1): the builders. The keys, the state and the
