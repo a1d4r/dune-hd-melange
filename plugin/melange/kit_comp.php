@@ -583,8 +583,8 @@ class MelKitComp extends MelKitLayout
     //     $share > 0) in MEL_K_C_BAR_DONE (info: MEL_K_C_BAR_INFO), the rest
     //     MEL_K_C_BAR_REST; $o['edge']: a line MEL_K_C_BAR_EDGE 1 px over it;
     //   scroll: the track MEL_K_C_SCROLL_TRACK and the thumb
-    //     MEL_K_C_SCROLL_THUMB, $o['part'] of the height (default all, at
-    //     least MEL_K_THUMB_MIN), at $share of the way down;
+    //     MEL_K_C_SCROLL_THUMB, $o['part'] of the height (default all), at
+    //     $share of the way down (thumb);
     //   ring: no bar but the outline of the focus (the plate ring) round the
     //     box, MEL_K_RING_W outside it; its edges the outline;
     //   wait: of the own wait window and wait screen (r6 bar_line), plates
@@ -632,10 +632,9 @@ class MelKitComp extends MelKitLayout
         $top = $y;
         if ($role === 'scroll')
         {
-            $part = isset($o['part']) ? max(0, min(1, (float) $o['part'])) : 1;
-            $th = min($h, max(MEL_K_THUMB_MIN, (int) round($h * $part)));
+            list($th, $ty) = self::thumb($h, $s, isset($o['part']) ? $o['part'] : 1);
             $d[] = mel_gc_rect(mel_gc_at($w, $h, $x, $y), MEL_K_C_SCROLL_TRACK);
-            $d[] = mel_gc_rect(mel_gc_at($w, $th, $x, $y + (int) round(($h - $th) * $s)), MEL_K_C_SCROLL_THUMB, $id);
+            $d[] = mel_gc_rect(mel_gc_at($w, $th, $x, $y + $ty), MEL_K_C_SCROLL_THUMB, $id);
         }
         else
         {
@@ -653,6 +652,21 @@ class MelKitComp extends MelKitLayout
         $out = self::box($d, $x, $top, $w, $y + $h - $top);
         $out['kind'] = 'bar';
         return $out;
+    }
+
+    // The thumb of a scroll bar $h high (bar scroll), the one place of its numbers: array(its height, its top in the
+    // track) - $part of the track (0..1), MEL_K_THUMB_MIN at least, the track at most; at $share (0..1) of the way
+    // down. A step of a list moves its thumb by it too (mel_gc_thumb_geom), where a full view sets it.
+    /**
+     * @param int $h
+     * @param int|float $share
+     * @param int|float $part
+     * @return array{int, int}
+     */
+    public static function thumb($h, $share, $part)
+    {
+        $th = min($h, max(MEL_K_THUMB_MIN, (int) round($h * max(0, min(1, (float) $part)))));
+        return array($th, (int) round(($h - $th) * max(0, min(1, (float) $share))));
     }
 
     // The bar of bar_at() with its top left at (0, 0).
