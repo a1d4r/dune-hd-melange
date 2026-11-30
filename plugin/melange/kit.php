@@ -627,8 +627,8 @@ class MelKit extends MelKitComp
     // sets a coordinate of the screen: what it takes is laid out by row and stack and stands nowhere yet.
     // $id: the prefix of the ids of its panels. $back: the components of its background (page_back; array() none),
     // the panel {$id}_bg. $places, each a column of blocks set by stack from a line of the page:
-    //   id      its blocks are the children of the panel {$id}_{id}, of the whole screen (its geometry is of no text,
-    //           focus or tick: change_gcomps replaces its children, mel_dlg_diff). With no blocks the panel is there,
+    //   id      its blocks are the children of the panel {$id}_{id} (place_id), of the whole screen (its geometry is of
+    //           no text, focus or tick: change_gcomps replaces its children, mel_dlg_diff). With no blocks the panel is there,
     //           empty: a place that lost its blocks is a change of its panel;
     //   blocks  the items, from the top down; gap, between them (as of stack: a name of the rhythm, or one a pair;
     //           two blocks and more with none: logged once, s). A block that is no item (null): logged once, not
@@ -680,7 +680,7 @@ class MelKit extends MelKitComp
                 continue;
             }
             $seen[$pid] = true;
-            $name = "{$id}_$pid";
+            $name = self::place_id($id, $pid);
             if ($cols !== null)
             {
                 $more = array('by' => 'cols', 'cols' => array((int) $cols[0], isset($cols[1]) ? (int) $cols[1] : 1));
@@ -741,6 +741,18 @@ class MelKit extends MelKitComp
         $out = self::box($panels, 0, 0, 1920, 1080);
         $out['kind'] = 'page';
         return $out;
+    }
+
+    // The id of the panel of place $place of the page of id $id (page): what a change of the place replaces the
+    // children of.
+    /**
+     * @param string $id
+     * @param string $place
+     * @return string
+     */
+    public static function place_id($id, $place)
+    {
+        return "{$id}_$place";
     }
 
     // The background of a screen with no title, of the whole screen: the picture $pic of mel_k_pic() (its role:

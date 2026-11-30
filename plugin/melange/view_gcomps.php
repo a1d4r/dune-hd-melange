@@ -2491,14 +2491,17 @@ function mel_gc_input($in)
     $ch[] = mel_gc_change("r$nsel", null, GCOMP_TRANSITION_NONE,
         mel_gc_line_items($st, $lv, $nsel, $tt, $cols, true, $prog));
     $ch[] = mel_gc_change('card', null, GCOMP_TRANSITION_NONE, mel_gc_line_card($st, $lv, $nsel));
-    // To the group or off it: "Сведения" goes or comes back - the hint line anew (its counter too); else the counter.
+    // Other hints (mel_gc_hints: to the group or off it, "Сведения" goes or comes back) - the hint line anew, its
+    // counter too, the place of the page alone; else the counter.
     list(, $n_rel) = mel_gc_place($lv, $nsel);
     $cnt = mel_gc_counter(mel_gc_count_s($lv, $nsel), mel_gc_count_w($n_rel));
-    if (mel_gc_on_group($lv, $nsel) !== mel_gc_on_group($lv, $sel))
+    $hint = mel_gc_hints($st, $lv, $tt, $nsel);
+    if ($hint !== mel_gc_hints($st, $lv, $tt, $sel))
     {
         $foot = MelKit::page('dense', MEL_GC_PAGE, array(),
-            mel_gc_places(null, null, mel_gc_foot(mel_gc_hints($st, $lv, $tt, $nsel), $cnt, MEL_GC_LW)));
-        $ch[] = mel_gc_change('gc_foot', null, GCOMP_TRANSITION_NONE, mel_gc_kids($foot, 'gc_foot'));
+            mel_gc_places(null, null, mel_gc_foot($hint, $cnt, MEL_GC_LW)));
+        $id = MelKit::place_id(MEL_GC_PAGE, MEL_GC_FOOT);
+        $ch[] = mel_gc_change($id, null, GCOMP_TRANSITION_NONE, mel_gc_kids($foot, $id));
     }
     else
         $ch[] = mel_gc_change('counter', null, GCOMP_TRANSITION_NONE, mel_gc_kids($cnt, 'counter'));
