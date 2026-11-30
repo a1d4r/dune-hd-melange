@@ -817,6 +817,23 @@ class MelKitLayout
             'mid' => $m, 'cy' => $m, 'caps' => false, 'ids' => $ids);
     }
 
+    // The box of a block of a root (a page, a panel), $w x $h from (0, 0), its line through its middle: of $fill -
+    // '' nothing drawn (a place kept: the page of texts of a panel), a colour (a rect of it: the rule between two
+    // groups) or components of the root (those of a line, the panels of a list). One for every root, as box is
+    // for components at a place.
+    /**
+     * @param int $w
+     * @param int $h
+     * @param string|list<MelGcComp> $fill
+     * @return MelKitItem
+     */
+    protected static function area($w, $h, $fill = '')
+    {
+        if (!is_array($fill))
+            $fill = $fill !== '' ? array(mel_gc_rect(mel_gc_at($w, $h, 0, 0), $fill)) : array();
+        return self::box($fill, 0, 0, $w, $h);
+    }
+
     // The item moved by ($dx, $dy): its components but those placed by a
     // sibling (base_id, base_to_prev), which move with it.
     /**

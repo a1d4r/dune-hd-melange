@@ -15,7 +15,7 @@ class MelKit extends MelKitComp
     // --- The side panel on the right (stage 6a): the builders. The keys, the state of an open panel and its changes:
     // kit_panel.php. A builder of a panel takes no coordinate and sets none: its items are laid out by row and stack,
     // and where one stands in the panel is of its root alone - the eight below (panel_cols, panel_w, panel_line,
-    // panel_set, panel_box, panel_place; of them kit_panel.php calls panel_line_place and panel_shown alone).
+    // panel_set, panel_place; of them kit_panel.php calls panel_line_place and panel_shown alone).
 
     // --- The root of a panel: its columns, of its tokens, and the only place a block of a panel gets a coordinate.
 
@@ -82,22 +82,6 @@ class MelKit extends MelKitComp
             $dy = $pad - $b['top'];
         $at = $col === '' ? array(0, 0, '') : $c[$col];
         return self::across($b, $at[2], $at[0], $at[1], (int) round($dy));
-    }
-
-    // A box of a panel, $w x $h from (0, 0), its line through its middle: of $fill - '' nothing drawn (the place of
-    // a page of texts), a colour (a rect of it: the rule between two groups) or components of the caller (those of a
-    // line, the panels of a list).
-    /**
-     * @param int $w
-     * @param int $h
-     * @param string|list<MelGcComp> $fill
-     * @return MelKitItem
-     */
-    private static function panel_box($w, $h, $fill = '')
-    {
-        if (!is_array($fill))
-            $fill = $fill !== '' ? array(mel_gc_rect(mel_gc_at($w, $h, 0, 0), $fill)) : array();
-        return self::box($fill, 0, 0, $w, $h);
     }
 
     // The geometry of a panel of a panel, $part - what its root builds them with: screen, the screen whole (the
@@ -271,7 +255,7 @@ class MelKit extends MelKitComp
                 $right = self::beside($right, $left, 'panel row sides');
             $defs = array_merge($defs, $right['defs']);
         }
-        return self::group($id, self::panel_box(MEL_K_PANEL_W, MEL_K_STEP_PANEL, array_merge($defs, $left['defs'])));
+        return self::group($id, self::area(MEL_K_PANEL_W, MEL_K_STEP_PANEL, array_merge($defs, $left['defs'])));
     }
 
     // Value $value of a line of the panel (panel_row) of label $label with an icon and a chevron, cut with "…" to what
@@ -376,7 +360,7 @@ class MelKit extends MelKitComp
         {
             if ($g)
             {
-                $blocks[] = self::panel_set(self::panel_box($w, 1, MEL_K_C_LINE), 'in');
+                $blocks[] = self::panel_set(self::area($w, 1, MEL_K_C_LINE), 'in');
                 $gaps[] = 's';
                 $gaps[] = 's';
             }
@@ -419,7 +403,7 @@ class MelKit extends MelKitComp
             mel_gc_rect(self::panel_place('back'), MEL_K_C_PANEL), mel_gc_rect(self::panel_place('edge'), MEL_K_C_LINE)),
             $body['defs']));
         $full = self::panel_place('screen');
-        $out = self::panel_box(1920, 1080, array(mel_gc_panel("{$p}_dim", $full, array(mel_gc_rect($full, $dim))), $pnl));
+        $out = self::area(1920, 1080, array(mel_gc_panel("{$p}_dim", $full, array(mel_gc_rect($full, $dim))), $pnl));
         $out['kind'] = 'panel';
         return $out;
     }
@@ -443,7 +427,7 @@ class MelKit extends MelKitComp
             $defs = array_merge($defs, $r['defs']);
         $in = array_merge(array(mel_gc_panel("{$p}_rows", $s['rows'], $defs)), $s['bar']);
         // Options 0: the panel clips its children (the lines out of the window).
-        $out = self::panel_box(MEL_K_PANEL_W, $vis * MEL_K_STEP_PANEL, array(mel_gc_panel("{$p}_list",
+        $out = self::area(MEL_K_PANEL_W, $vis * MEL_K_STEP_PANEL, array(mel_gc_panel("{$p}_list",
             self::panel_place('list', $vis), $in, 0)));
         $out['kind'] = 'panel_list';
         return $out;
@@ -512,7 +496,7 @@ class MelKit extends MelKitComp
         $top = max(0, min($top, $max));
         for ($end = $top + 1; $end < $n && $at[$end + 1] - MEL_K_GAP_S - $at[$top] <= $H; $end++);
         for ($up = $top; $up > 0 && $at[$top] - MEL_K_GAP_S - $at[$up - 1] <= $H; $up--);
-        $parts = array(self::panel_box(MEL_K_PANEL_W, $H));
+        $parts = array(self::area(MEL_K_PANEL_W, $H));
         if ($n)
             $parts[] = self::panel_set(self::stack(array_slice($its, $top, $end - $top), 's', 'panel text'), 'in');
         if ($max > 0)
