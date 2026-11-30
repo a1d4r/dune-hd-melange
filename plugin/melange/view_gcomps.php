@@ -1769,7 +1769,7 @@ function mel_gc_kids_change($it, $id)
 }
 
 // The keys of the screen of the list of rid $rid: the cursor, ENTER, INFO, MENU "Действия" (mel_gc_menu, built for the
-// row under the cursor), the colour keys of the sort (mel_gc_sort); $flip, an episode: left and right flip the episodes
+// row under the cursor), the colour keys of the sort (mel_gc_sort_act); $flip, an episode: left and right flip the episodes
 // (mel_flip). By the rid only: the screen of a list gone has them too (mel_gc_menu).
 /**
  * @param string $rid
@@ -1793,7 +1793,7 @@ function mel_gc_keys($rid, $flip)
         $acts[GUI_EVENT_KEY_RIGHT] = mel_gc_act('gc_flip', $rid, array('d' => 'next'));
     }
     foreach (mel_gc_sort_keys() as $k => $key)
-        $acts[$key[0]] = mel_gc_act('gc_sort', $rid, array('k' => $k));
+        $acts[$key[0]] = mel_gc_sort_act($rid, $k);
     return $acts;
 }
 
@@ -2090,6 +2090,19 @@ function mel_gc_sort_keys()
         'seeds' => array(GUI_EVENT_KEY_B_GREEN, 'green'),
         'size' => array(GUI_EVENT_KEY_C_YELLOW, 'yellow'),
         'date' => array(GUI_EVENT_KEY_D_BLUE, 'blue'));
+}
+
+// The action of sort $k (a key of mel_gc_sort_keys) of the list of rid $rid, of its colour key and of its item of the
+// menu "Сортировка" alike: gc_sort, marked by the colour of the key ('ck': it goes to the run of egg.php).
+/**
+ * @param string $rid
+ * @param string $k
+ * @return MelAction
+ */
+function mel_gc_sort_act($rid, $k)
+{
+    $keys = mel_gc_sort_keys();
+    return mel_gc_act('gc_sort', $rid, array('k' => $k, 'ck' => $keys[$k][1]));
 }
 
 // The key of mel_gc_text of the label of sort $k (a key of mel_sort_keys) of list $st: "sort_cached" of the
@@ -2486,7 +2499,7 @@ function mel_gc_sort_menu($st, $tt)
     foreach (mel_sort_keys() as $k)
     {
         $it = array('id' => "sort_$k", 'label' => $tt[mel_gc_sort_word($st, $k)], 'picked' => $k === $st['sort'],
-            'act' => mel_gc_act('gc_sort', $st['rid'], array('k' => $k)));
+            'act' => mel_gc_sort_act($st['rid'], $k));
         if ($k === $st['sort'])
             $it['way'] = $st['sort_rev'] ? 'k_icon_arrow-up' : 'k_icon_arrow-down';
         $items[] = $it;

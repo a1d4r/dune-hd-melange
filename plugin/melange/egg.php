@@ -4,10 +4,11 @@
 // marks). Its stream URL is asked of RuTube at that moment (signed for a day, its CDN node by the address that
 // asks): nothing kept. Only another colour key and a pause break a run; other keys and inputs (arrows, ENTER,
 // cat_info) do not. A failure (network, status, reply) shows nothing, one log line.
-// The keys come as the input "egg" (mel_egg_acts in the actions of a screen) and, in a list, as its sort
-// (gc_sort): the list sorts on every key, the sort before the run is put back when the video plays.
+// The keys come as the input "egg" (mel_egg_acts in the actions of a screen) or as an action of the screen's own
+// that marks its colour key by 'ck' (the sort of a list, gc_sort: the list sorts on every key, the sort before the
+// run is put back when the video plays; "Свернуть все" of the files, tsf_fold): the action is done as ever.
 // Needs main.php (mel_input, mel_log, mel_http_get, mel_sort_set), catalog_card.php (MEL_CARD_DELAY),
-// card_trailer.php (MEL_CT_CONNECT, MEL_CT_TOTAL, mel_ct_url_ok, mel_ct_clip), view_gcomps.php (mel_gc_sort_keys).
+// card_trailer.php (MEL_CT_CONNECT, MEL_CT_TOTAL, mel_ct_url_ok, mel_ct_clip).
 
 // From the first key to the last, s.
 define('MEL_EGG_WINDOW', 3);
@@ -84,34 +85,27 @@ function mel_egg_alive($r, $now)
     return $r['n'] > 0 && $now >= $r['at'] && $now - $r['at'] <= MEL_EGG_WINDOW;
 }
 
-// The colour key of input $in of control $control: the name of mel_egg_keys, '' for none.
+// The colour key of input $in: its mark 'ck' (of any control: "egg" or the own action of a key), the name of
+// mel_egg_keys; '' for none.
 /**
  * @param stdClass $in
- * @param mixed $control
  * @return string
  */
-function mel_egg_color($in, $control)
+function mel_egg_color($in)
 {
     $colours = mel_egg_keys();
-    if ($control === 'egg')
-        return isset($in->ck) && is_string($in->ck) && isset($colours[$in->ck]) ? $in->ck : '';
-    if ($control !== 'gc_sort' || !isset($in->k) || !is_string($in->k))
-        return '';
-    $keys = mel_gc_sort_keys();
-    $ck = isset($keys[$in->k]) ? array_search($keys[$in->k][0], $colours, true) : false;
-    return is_string($ck) ? $ck : '';
+    return isset($in->ck) && is_string($in->ck) && isset($colours[$in->ck]) ? $in->ck : '';
 }
 
-// A colour key of input $in of control $control goes to the run, at Mel::$t0; true - it is complete. A red key
-// keeps the sort of new lists (the settings), a red key again in a run keeps the one before the first.
+// A colour key of input $in goes to the run, at Mel::$t0; true - it is complete. A red key keeps the sort of new
+// lists (the settings), a red key again in a run keeps the one before the first.
 /**
  * @param stdClass $in
- * @param mixed $control
  * @return bool
  */
-function mel_egg_key($in, $control)
+function mel_egg_key($in)
 {
-    $ck = mel_egg_color($in, $control);
+    $ck = mel_egg_color($in);
     if ($ck === '')
         return false;
     $r = MelEgg::$run;
@@ -125,15 +119,15 @@ function mel_egg_key($in, $control)
 
 // Every input of the plugin (mel_handle_user_input): a run of colour keys complete with it -> the video
 // (mel_egg_play), and the sort of new lists before the run put back (data_dir/list_sort, the settings of the
-// operation; the list on screen stays as it is); else null, nothing changed: in a list the key sorts as ever.
+// operation; the list on screen stays as it is); else null, nothing changed: the own action of the key (mel_egg_color)
+// is done as ever.
 /**
  * @param stdClass $in
- * @param mixed $control
  * @return MelAction|null
  */
-function mel_egg_input($in, $control)
+function mel_egg_input($in)
 {
-    if (!mel_egg_key($in, $control))
+    if (!mel_egg_key($in))
         return null;
     $sort = MelEgg::$run['sort'];
     MelEgg::$run['sort'] = null;

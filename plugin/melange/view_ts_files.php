@@ -281,8 +281,9 @@ function mel_tsf_folder_view($media_url, $sel_state)
 }
 
 // The action map of screen $s: the moves, ENTER, back from the player (after a real stop only, not a restart of the
-// player: as mel_finish_act), the green key of a screen of the section with groups (mel_tsf_fold_all), the colour keys
-// of every screen (egg.php) - the green one of them then not; RETURN is the shell's.
+// player: as mel_finish_act), the green key of a screen of the section with groups (mel_tsf_fold_all; its colour
+// marked, it goes to the run of the colour keys too: egg.php), the colour keys of every screen (egg.php) - the green
+// one of them then not; RETURN is the shell's.
 /**
  * @param MelTsfScreen $s
  * @return array<string, MelAction>
@@ -300,7 +301,7 @@ function mel_tsf_acts($s)
         GUI_EVENT_KEY_ENTER => mel_input('tsf_pick', $p),
         GUI_EVENT_MENU_PLAYBACK_FINISH => $fin);
     if (mel_tsf_can_fold($s))
-        $acts[GUI_EVENT_KEY_B_GREEN] = mel_input('tsf_fold', $p);
+        $acts[GUI_EVENT_KEY_B_GREEN] = mel_input('tsf_fold', $p + array('ck' => 'green'));
     return $acts + mel_egg_acts();
 }
 
