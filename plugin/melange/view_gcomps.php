@@ -432,24 +432,20 @@ function mel_gc_win_new($top, $ntop, $n, $vis = MEL_GC_VIS)
     return $out;
 }
 
-// The changes of a list of $n lines ($vis on the screen from y $ly, $w wide: mel_gc_rows_geom) whose top went from $top
-// to $ntop: the lines that leave the window (mel_gc_rows_span) removed, those that come in - $add, built of
-// mel_gc_win_new - put in with the 'rows' change (after the line before them; above all, or a window apart from the old
-// one - a jump of more than the window, none of its lines kept: after 'sel', over it), the thumb (its x $bx:
-// mel_gc_thumb_geom). Both cursor lines stay in a step of a page at most: the window holds a page above and below the
-// screen.
+// The changes of a list of $n lines ($vis on the screen: mel_gc_rows_geom) whose top went from $top to $ntop: the lines
+// that leave the window (mel_gc_rows_span) removed, those that come in - $add, built of mel_gc_win_new - put in with the
+// 'rows' change (after the line before them; above all, or a window apart from the old one - a jump of more than the
+// window, none of its lines kept: after 'sel', over it), the thumb (mel_gc_thumb_geom). Both cursor lines stay in a
+// step of a page at most: the window holds a page above and below the screen.
 /**
  * @param int $top
  * @param int $ntop
  * @param int $n
  * @param list<MelGcComp> $add
  * @param int $vis
- * @param int $ly
- * @param int|null $bx
- * @param int $w
  * @return list<MelGcChange>
  */
-function mel_gc_win_changes($top, $ntop, $n, $add, $vis = MEL_GC_VIS, $ly = MEL_GC_LY, $bx = null, $w = MEL_GC_LW)
+function mel_gc_win_changes($top, $ntop, $n, $add, $vis = MEL_GC_VIS)
 {
     list($olo, $ohi) = mel_gc_rows_span($top, $n, $vis);
     list($lo, $hi) = mel_gc_rows_span($ntop, $n, $vis);
@@ -463,14 +459,14 @@ function mel_gc_win_changes($top, $ntop, $n, $add, $vis = MEL_GC_VIS, $ly = MEL_
             $ch[] = $x;
         }
     }
-    $x = mel_gc_change('rows', mel_gc_rows_geom($ntop, $n, $w), GCOMP_TRANSITION_DEFAULT, $add ? $add : null);
+    $x = mel_gc_change('rows', mel_gc_rows_geom($ntop, $n), GCOMP_TRANSITION_DEFAULT, $add ? $add : null);
     if ($add)
     {
         $x[ChangeGCompDef::children_merge_mode] = true;
         $x[ChangeGCompDef::children_insert_after_id] = $lo < $olo || $lo >= $ohi ? 'sel' : 'r' . ($ohi - 1);
     }
     $ch[] = $x;
-    $ch[] = mel_gc_change('thumb', mel_gc_thumb_geom($ntop, $n, $vis, $ly, $bx), GCOMP_TRANSITION_DEFAULT);
+    $ch[] = mel_gc_change('thumb', mel_gc_thumb_geom($ntop, $n, $vis), GCOMP_TRANSITION_DEFAULT);
     return $ch;
 }
 
@@ -485,11 +481,12 @@ function mel_gc_key($in)
     return in_array($key, array('up', 'down', 'pgup', 'pgdn'), true) ? $key : null;
 }
 
-// Changes of a list of $n lines ($vis on the screen from y $ly, $w wide: mel_gc_row_geom) whose cursor went to line
-// $nsel, the first line on screen from $top to $ntop: the highlight; when the page moved - the panel 'rows' and the
-// scroll thumb (its x $bx: mel_gc_thumb_geom), and the window of lines the list holds (mel_gc_rows_span) follows the
-// top (mel_gc_win_changes), as the episodes of the own card (view_card_series.php): $mk, the builder of a line of
-// mel_gc_list_box - j, false -> the panel "r$j" of line j out of focus.
+// Changes of a list of $n lines ($vis on the screen: mel_gc_row_geom) whose cursor went to line $nsel, the first line
+// on screen from $top to $ntop: the highlight; when the page moved - the panel 'rows' and the scroll thumb
+// (mel_gc_thumb_geom), and the window of lines the list holds (mel_gc_rows_span) follows the top (mel_gc_win_changes),
+// as the episodes of the own card (view_card_series.php): $mk, the builder of a line of mel_gc_list_box - j, false ->
+// the panel "r$j" of line j out of focus. The place of the list is that of the dense page (mel_gc_list_y, mel_gc_bar_x,
+// mel_gc_row_w): the caller gives none.
 /**
  * @param int $top
  * @param int $nsel
@@ -497,21 +494,17 @@ function mel_gc_key($in)
  * @param int $n
  * @param callable(int, bool): MelGcComp $mk
  * @param int $vis
- * @param int $ly
- * @param int|null $bx
- * @param int $w
  * @return list<MelGcChange>
  */
-function mel_gc_cursor_changes($top, $nsel, $ntop, $n, $mk, $vis = MEL_GC_VIS, $ly = MEL_GC_LY, $bx = null,
-    $w = MEL_GC_LW)
+function mel_gc_cursor_changes($top, $nsel, $ntop, $n, $mk, $vis = MEL_GC_VIS)
 {
-    $ch = array(mel_gc_change('sel', mel_gc_row_geom($nsel, $w), GCOMP_TRANSITION_DEFAULT));
+    $ch = array(mel_gc_change('sel', mel_gc_row_geom($nsel), GCOMP_TRANSITION_DEFAULT));
     if ($ntop === $top)
         return $ch;
     $add = array();
     foreach (mel_gc_win_new($top, $ntop, $n, $vis) as $j)
         $add[] = call_user_func($mk, $j, false);
-    return array_merge($ch, mel_gc_win_changes($top, $ntop, $n, $add, $vis, $ly, $bx, $w));
+    return array_merge($ch, mel_gc_win_changes($top, $ntop, $n, $add, $vis));
 }
 
 // --- Row data.
@@ -933,62 +926,64 @@ function mel_gc_cols_st($st)
 
 // --- Screen parts.
 
-// The list of releases as MelKit::list_* take it, the one place of its numbers: lines MEL_GC_ROW_H high (step), $w
-// wide - by default mel_gc_row_w, of the window, the panels of its lines and of their rows, the plate of the focus and
-// what is in a line; MEL_GC_LW of the online list and the files of a pack until they are on the root of a page - the
-// bar and the rules MEL_GC_PAD from both ends of a line (inset).
+// A list of the dense page as MelKit::list_* take it, the one place of its numbers: lines MEL_GC_ROW_H high (step),
+// mel_gc_row_w wide - the window, the panels of its lines and of their rows, the plate of the focus and what is in a
+// line; the bar and the rules MEL_GC_PAD from both ends of a line (inset).
 /**
- * @param int $w
  * @return MelKitList
  */
-function mel_gc_list($w = 0)
+function mel_gc_list()
 {
-    return array('w' => $w ? $w : mel_gc_row_w(), 'step' => MEL_GC_ROW_H, 'inset' => MEL_GC_PAD);
+    return array('w' => mel_gc_row_w(), 'step' => MEL_GC_ROW_H, 'inset' => MEL_GC_PAD);
 }
 
-// The geometry of line $i of a list among its lines (MelKit::list_line_place): MEL_GC_ROW_H high, $w wide (the list of
-// releases: mel_gc_row_w, as its window; the online list and the files of a pack, until they are on the root of a
-// page: MEL_GC_LW).
+// The geometry of line $i of a list among its lines (MelKit::list_line_place of mel_gc_list).
 /**
  * @param int $i
- * @param int $w
  * @return MelGcGeom
  */
-function mel_gc_row_geom($i, $w = MEL_GC_LW)
+function mel_gc_row_geom($i)
 {
-    return MelKit::list_line_place(mel_gc_list($w), $i);
+    return MelKit::list_line_place(mel_gc_list(), $i);
 }
 
-// The geometry of the panel of the $n lines of a list from line $top up (MelKit::list_place), $w wide
-// (mel_gc_row_geom).
+// The geometry of the panel of the $n lines of a list from line $top up (MelKit::list_place of mel_gc_list).
 /**
  * @param int $top
  * @param int $n
- * @param int $w
  * @return MelGcGeom
  */
-function mel_gc_rows_geom($top, $n, $w = MEL_GC_LW)
+function mel_gc_rows_geom($top, $n)
 {
-    return MelKit::list_place(mel_gc_list($w), $n, $top);
+    return MelKit::list_place(mel_gc_list(), $n, $top);
 }
 
-// Scrollbar thumb: its height and y of the scroll (mel_gc_scroll, MelKit::thumb). $vis rows on the screen from y $ly
-// (the screen of files of a pack: its own). $bx: the left of the bar - of the list of releases mel_gc_bar_x() on the
-// line list of the grid (a step moves its thumb so; a full view sets the bar on the page: mel_gc_bar); null: 10 px
-// right of the list (the online list and the files of a pack, until they are on the root of a page).
+// The top of the window of a list of $vis lines of the dense page: its bottom that of MEL_GC_VIS lines from the line
+// list of the grid, whatever $vis - the place of the list (mel_gc_places) a step knows (mel_gc_thumb_geom), with the
+// bar (mel_gc_bar_x) and the width of a line (mel_gc_row_w).
+/**
+ * @param int $vis
+ * @return int
+ */
+function mel_gc_list_y($vis = MEL_GC_VIS)
+{
+    return MelKit::grid_line('dense', 'list') + (MEL_GC_VIS - $vis) * MEL_GC_ROW_H;
+}
+
+// Scrollbar thumb of a list of the dense page: its height and y of the scroll (mel_gc_scroll, MelKit::thumb), $vis
+// rows on the screen, at the left of the bar (mel_gc_bar_x) from the top of the list (mel_gc_list_y) - where a full
+// view sets the bar on the page (mel_gc_bar), a step moves its thumb so.
 /**
  * @param int $top
  * @param int $n
  * @param int $vis
- * @param int $ly
- * @param int|null $bx
  * @return MelGcGeom
  */
-function mel_gc_thumb_geom($top, $n, $vis = MEL_GC_VIS, $ly = MEL_GC_LY, $bx = null)
+function mel_gc_thumb_geom($top, $n, $vis = MEL_GC_VIS)
 {
     list($share, $part) = mel_gc_scroll($top, $n, $vis);
     list($h, $y) = MelKit::thumb($vis * MEL_GC_ROW_H, $share, $part);
-    return mel_gc_at(MEL_GC_SCROLL_W, $h, $bx !== null ? $bx : MEL_GC_LX + MEL_GC_LW + 10, $ly + $y);
+    return mel_gc_at(MEL_GC_SCROLL_W, $h, mel_gc_bar_x(), mel_gc_list_y($vis) + $y);
 }
 
 // The scroll of a list of $n lines (more than $vis), $vis of them on the screen from line $top: array(share, part) of
@@ -1184,7 +1179,7 @@ function mel_gc_langs($r, $width, $fg2)
  */
 function mel_gc_row($i, $r, $tt, $c, $on = false, $share = 0)
 {
-    return mel_gc_panel("r$i", mel_gc_row_geom($i, mel_gc_row_w()), mel_gc_row_items($r, $tt, $c, $on, $share));
+    return mel_gc_panel("r$i", mel_gc_row_geom($i), mel_gc_row_items($r, $tt, $c, $on, $share));
 }
 
 // Children of the line of the group of lines $lv: MelKit::group_line from the left of the first column of the plates
@@ -1238,7 +1233,7 @@ function mel_gc_line_items($st, $lv, $j, $tt, $c, $on, $prog)
  */
 function mel_gc_line_comp($st, $lv, $j, $tt, $c, $on, $prog)
 {
-    return mel_gc_panel("r$j", mel_gc_row_geom($j, mel_gc_row_w()),
+    return mel_gc_panel("r$j", mel_gc_row_geom($j),
         mel_gc_line_items($st, $lv, $j, $tt, $c, $on, $prog));
 }
 
@@ -1292,17 +1287,16 @@ function mel_gc_share($prog, $r, $st)
 }
 
 // The plate of the focus of the list (panel 'sel', moved by mel_gc_cursor_changes): row_on, MEL_K_ROW_ON_H high in
-// the middle of row $sel (MelKit::list_line), $w wide (the list of releases: mel_gc_row_w; the online list and the
-// files of a pack, until they are on the root of a page: MEL_GC_LW).
+// the middle of row $sel (MelKit::list_line), as wide as a line (mel_gc_row_w).
 /**
  * @param int $sel
- * @param int $w
  * @return MelGcComp
  */
-function mel_gc_sel($sel, $w = MEL_GC_LW)
+function mel_gc_sel($sel)
 {
-    $p = MelKit::list_line(array(MelKit::plate('row_on', $w, MEL_K_ROW_ON_H)), 0, 'sel', array('step' => MEL_GC_ROW_H));
-    return mel_gc_panel('sel', mel_gc_row_geom($sel, $w), $p['defs']);
+    $p = MelKit::list_line(array(MelKit::plate('row_on', mel_gc_row_w(), MEL_K_ROW_ON_H)), 0, 'sel',
+        array('step' => MEL_GC_ROW_H));
+    return mel_gc_panel('sel', mel_gc_row_geom($sel), $p['defs']);
 }
 
 // A field of the card: label $label (MEL_K_PX_CAPTION, text 3) in a cell MEL_GC_VX - MEL_K_GAP_XS wide and -xs- the
@@ -2023,13 +2017,12 @@ function mel_gc_places($b)
  */
 function mel_gc_list_box($n, $sel, $top, $mk, $vis, $more = array())
 {
-    $w = mel_gc_row_w();
-    $in = array(mel_gc_sel($sel, $w));
+    $in = array(mel_gc_sel($sel));
     list($lo, $hi) = mel_gc_rows_span($top, $n, $vis);
     for ($j = $lo; $j < $hi; $j++)
         $in[] = call_user_func($mk, $j, $j === $sel);
     return MelKit::list_box(mel_gc_list(), $vis,
-        mel_gc_panel('rows', mel_gc_rows_geom($top, $n, $w), $more ? array_merge($in, $more) : $in, 0));
+        mel_gc_panel('rows', mel_gc_rows_geom($top, $n), $more ? array_merge($in, $more) : $in, 0));
 }
 
 // The window of the lines of list $st with the cursor on line $sel of its lines $lv, $top first on the screen, $tt its
@@ -2054,8 +2047,8 @@ function mel_gc_lines_box($st, $lv, $sel, $top, $tt, $cols)
         $e = MelKit::list_line(array(MelKit::text(mel_tr($tt['lang'], 'err_no_streams'), MEL_K_PX_STATUS_TITLE,
             MEL_K_C_TEXT2, array('w' => $w - 2 * MEL_GC_PAD))), 0, 'empty', array('step' => MEL_GC_ROW_H,
             'pad' => MEL_GC_PAD));
-        $in = array(mel_gc_panel('empty', mel_gc_row_geom(0, $w), $e['defs']));
-        return MelKit::list_box(mel_gc_list(), MEL_GC_VIS, mel_gc_panel('rows', mel_gc_rows_geom(0, 1, $w), $in, 0));
+        $in = array(mel_gc_panel('empty', mel_gc_row_geom(0), $e['defs']));
+        return MelKit::list_box(mel_gc_list(), MEL_GC_VIS, mel_gc_panel('rows', mel_gc_rows_geom(0, 1), $in, 0));
     }
     $prog = isset($st['gc_prog']) ? $st['gc_prog'] : array();
     return mel_gc_list_box($n, $sel, $top, mel_gc_line_mk($st, $lv, $tt, $cols, $prog), MEL_GC_VIS, mel_gc_rules($lv));
@@ -2720,8 +2713,7 @@ function mel_gc_input($in)
     $cols = mel_gc_cols_st($st);
     $prog = isset($st['gc_prog']) ? $st['gc_prog'] : array();
     // The window of lines follows the top (mel_gc_cursor_changes).
-    $ch = mel_gc_cursor_changes($top, $nsel, $ntop, $n, mel_gc_line_mk($st, $lv, $tt, $cols, $prog), MEL_GC_VIS,
-        MelKit::grid_line('dense', 'list'), mel_gc_bar_x(), mel_gc_row_w());
+    $ch = mel_gc_cursor_changes($top, $nsel, $ntop, $n, mel_gc_line_mk($st, $lv, $tt, $cols, $prog));
     // The focus brightness moves with the line.
     $ch[] = mel_gc_change("r$sel", null, GCOMP_TRANSITION_NONE,
         mel_gc_line_items($st, $lv, $sel, $tt, $cols, false, $prog));

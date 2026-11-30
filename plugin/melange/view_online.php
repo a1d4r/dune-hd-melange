@@ -1028,7 +1028,7 @@ function mel_lpv_line_mk($v, $L, $c, $top, $lang)
 {
     return function ($j, $on) use ($v, $L, $c, $top, $lang)
     {
-        return mel_gc_panel("r$j", mel_gc_row_geom($j, mel_gc_row_w()), mel_lpv_row_items($v, $L, $j, $c, $on, $top, $lang));
+        return mel_gc_panel("r$j", mel_gc_row_geom($j), mel_lpv_row_items($v, $L, $j, $c, $on, $top, $lang));
     };
 }
 
@@ -1273,8 +1273,7 @@ function mel_lpv_move($in, $st)
     $c = mel_lpv_cols_st($v, $L);
     // A line that comes into the window: as the new top shows it. The window, the plate of the focus and the thumb
     // as the list of releases moves them (mel_gc_input).
-    $ch = mel_gc_cursor_changes($top, $nsel, $ntop, $n, mel_lpv_line_mk($v, $L, $c, $ntop, $lang), MEL_GC_VIS,
-        MelKit::grid_line('dense', 'list'), mel_gc_bar_x(), mel_gc_row_w());
+    $ch = mel_gc_cursor_changes($top, $nsel, $ntop, $n, mel_lpv_line_mk($v, $L, $c, $ntop, $lang));
     foreach (array_unique(array($sel, $nsel, $top, $ntop)) as $j)
         $ch[] = mel_gc_change("r$j", null, GCOMP_TRANSITION_NONE, mel_lpv_row_items($v, $L, $j, $c, $j === $nsel, $ntop, $lang));
     $ch[] = mel_gc_change('card', null, GCOMP_TRANSITION_NONE, mel_lpv_card_of($st, $v, $L, $nsel));

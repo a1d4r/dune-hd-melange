@@ -249,6 +249,90 @@ function mel_tsf_ly($vis)
     return MEL_TSF_LY + (MEL_TSF_VIS - $vis) * MEL_GC_ROW_H;
 }
 
+// Stage 8 (c) removes the mel_tsf_old_* wrappers: the list of files on its old place, not yet that of the dense page
+// (mel_gc_list) - its lines MEL_GC_LW wide from MEL_GC_LX, the bar 10 px right of them.
+/**
+ * @return MelKitList
+ */
+function mel_tsf_old_list()
+{
+    return array('w' => MEL_GC_LW, 'step' => MEL_GC_ROW_H, 'inset' => MEL_GC_PAD);
+}
+
+// Stage 8 (c) removes: mel_gc_row_geom on the old place (mel_tsf_old_list).
+/**
+ * @param int $i
+ * @return MelGcGeom
+ */
+function mel_tsf_old_row_geom($i)
+{
+    return MelKit::list_line_place(mel_tsf_old_list(), $i);
+}
+
+// Stage 8 (c) removes: mel_gc_rows_geom on the old place (mel_tsf_old_list).
+/**
+ * @param int $top
+ * @param int $n
+ * @return MelGcGeom
+ */
+function mel_tsf_old_rows_geom($top, $n)
+{
+    return MelKit::list_place(mel_tsf_old_list(), $n, $top);
+}
+
+// Stage 8 (c) removes: mel_gc_sel on the old place (mel_tsf_old_list).
+/**
+ * @param int $sel
+ * @return MelGcComp
+ */
+function mel_tsf_old_sel($sel)
+{
+    $p = MelKit::list_line(array(MelKit::plate('row_on', MEL_GC_LW, MEL_K_ROW_ON_H)), 0, 'sel',
+        array('step' => MEL_GC_ROW_H));
+    return mel_gc_panel('sel', mel_tsf_old_row_geom($sel), $p['defs']);
+}
+
+// Stage 8 (c) removes: mel_gc_thumb_geom on the old place, the bar 10 px right of the list, $vis lines from y $ly.
+/**
+ * @param int $top
+ * @param int $n
+ * @param int $vis
+ * @param int $ly
+ * @return MelGcGeom
+ */
+function mel_tsf_old_thumb_geom($top, $n, $vis, $ly)
+{
+    list($share, $part) = mel_gc_scroll($top, $n, $vis);
+    list($h, $y) = MelKit::thumb($vis * MEL_GC_ROW_H, $share, $part);
+    return mel_gc_at(MEL_GC_SCROLL_W, $h, MEL_GC_LX + MEL_GC_LW + 10, $ly + $y);
+}
+
+// Stage 8 (c) removes: mel_gc_cursor_changes on the old place - its 'sel', 'rows' and 'thumb' moved there.
+/**
+ * @param int $top
+ * @param int $nsel
+ * @param int $ntop
+ * @param int $n
+ * @param callable(int, bool): MelGcComp $mk
+ * @param int $vis
+ * @return list<MelGcChange>
+ */
+function mel_tsf_old_cursor_changes($top, $nsel, $ntop, $n, $mk, $vis)
+{
+    $ch = mel_gc_cursor_changes($top, $nsel, $ntop, $n, $mk, $vis);
+    foreach ($ch as $k => $c)
+    {
+        $id = $c[ChangeGCompDef::id];
+        if ($id === 'sel')
+            $ch[$k][ChangeGCompDef::geom_def] = mel_tsf_old_row_geom($nsel);
+        else if ($id === 'rows')
+            $ch[$k][ChangeGCompDef::geom_def] = mel_tsf_old_rows_geom($ntop, $n);
+        else if ($id === 'thumb')
+            $ch[$k][ChangeGCompDef::geom_def] = mel_tsf_old_thumb_geom($ntop, $n, $vis, mel_tsf_ly($vis));
+    }
+    return $ch;
+}
+
 // The first line on the screen of $vis lines when line $sel of $n opens in focus: the top, or the focus on the third
 // line when the list goes on above (3D).
 /**
@@ -356,16 +440,16 @@ function mel_tsf_window($s)
     $t = MelKit::text_at(MelKit::cut($head, MEL_K_PX_LIST_LEAD, '', MEL_GC_LW - MEL_GC_PAD), MEL_K_PX_LIST_LEAD,
         MEL_K_C_TEXT1, MEL_GC_LX + 4, MEL_GC_TITLE_MID);
     $d = array_merge($d, $t['defs']);
-    $in = array(mel_gc_sel($sel));
+    $in = array(mel_tsf_old_sel($sel));
     list($lo, $hi) = mel_gc_rows_span($top, $n, $vis);
     for ($j = $lo; $j < $hi; $j++)
         $in[] = mel_tsf_line($s, $j, $j === $sel, $lang);
     $d[] = mel_gc_panel('list', mel_gc_at(MEL_GC_LW, $vis * MEL_GC_ROW_H, MEL_GC_LX, $ly),
-        array(mel_gc_panel('rows', mel_gc_rows_geom($top, $n), $in, 0)), 0);
+        array(mel_gc_panel('rows', mel_tsf_old_rows_geom($top, $n), $in, 0)), 0);
     if ($n > $vis)
     {
         $d[] = mel_gc_rect(mel_gc_at(6, $vis * MEL_GC_ROW_H, MEL_GC_LX + MEL_GC_LW + 10, $ly), MEL_K_C_SCROLL_TRACK);
-        $d[] = mel_gc_rect(mel_gc_thumb_geom($top, $n, $vis, $ly), MEL_K_C_SCROLL_THUMB, 'thumb');
+        $d[] = mel_gc_rect(mel_tsf_old_thumb_geom($top, $n, $vis, $ly), MEL_K_C_SCROLL_THUMB, 'thumb');
         $h = MelKit::hint_at(array(array('pp', mel_tr($lang, 'gc_page'))), MEL_GC_LX, MEL_GC_HINT_MID);
         $d = array_merge($d, $h['defs']);
     }
@@ -510,7 +594,7 @@ function mel_tsf_count($s, $j)
  */
 function mel_tsf_line($s, $j, $on, $lang)
 {
-    return mel_gc_panel("r$j", mel_gc_row_geom($j), mel_tsf_line_items($s, $j, $on, $lang));
+    return mel_gc_panel("r$j", mel_tsf_old_row_geom($j), mel_tsf_line_items($s, $j, $on, $lang));
 }
 
 // The children of line $j of screen $s: a group - its folder, "10 файлов · 280.4 ГБ", the chevron (MelKit::group_line),
@@ -621,10 +705,10 @@ function mel_tsf_input($in, $control)
     if ($nsel === $sel)
         return null;
     $lang = mel_catv_lang();
-    $ch = mel_gc_cursor_changes($top, $nsel, $ntop, $n, function ($j) use ($s, $lang)
+    $ch = mel_tsf_old_cursor_changes($top, $nsel, $ntop, $n, function ($j) use ($s, $lang)
     {
         return mel_tsf_line($s, $j, false, $lang);
-    }, $vis, mel_tsf_ly($vis));
+    }, $vis);
     $ch[] = mel_gc_change("r$sel", null, GCOMP_TRANSITION_NONE, mel_tsf_line_items($s, $sel, false, $lang));
     $ch[] = mel_gc_change("r$nsel", null, GCOMP_TRANSITION_NONE, mel_tsf_line_items($s, $nsel, true, $lang));
     $ch[] = mel_gc_change('card', null, GCOMP_TRANSITION_NONE, mel_tsf_card($s, $nsel, $lang));
