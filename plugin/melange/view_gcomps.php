@@ -169,7 +169,8 @@ function mel_gc_status_k($s, $px, $w, $max)
         if ($more)
         {
             $k = count($p) - 1;
-            $p[$k][count($p[$k]) - 1] .= "\xE2\x80\xA6";
+            $last = array_pop($p[$k]);
+            $p[$k][] = $last . "\xE2\x80\xA6";
         }
         $lines = mel_gc_status_wrap($p, $px, $w);
         if (count($lines) <= $max || count($parts) === 1)
