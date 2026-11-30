@@ -925,6 +925,19 @@ function mel_gc_cols_st($st)
 
 // --- Screen parts.
 
+// The list of releases as MelKit::list_* take it, the one place of its numbers: lines MEL_GC_ROW_H high (step), $w
+// wide - by default mel_gc_row_w, of the window, the plate of the focus and what is in a line; MEL_GC_LW, the column,
+// of the panels of the lines and of their rows (mel_gc_row_geom, mel_gc_rows_geom: the online list and the files of a
+// pack stand by them too) - the bar and the rules MEL_GC_PAD from both ends of a line (inset).
+/**
+ * @param int $w
+ * @return MelKitList
+ */
+function mel_gc_list($w = 0)
+{
+    return array('w' => $w ? $w : mel_gc_row_w(), 'step' => MEL_GC_ROW_H, 'inset' => MEL_GC_PAD);
+}
+
 // The geometry of line $i of a list among its lines (MelKit::list_line_place): MEL_GC_ROW_H high, MEL_GC_LW wide.
 /**
  * @param int $i
@@ -932,7 +945,7 @@ function mel_gc_cols_st($st)
  */
 function mel_gc_row_geom($i)
 {
-    return MelKit::list_line_place($i, MEL_GC_LW, MEL_GC_ROW_H);
+    return MelKit::list_line_place(mel_gc_list(MEL_GC_LW), $i);
 }
 
 // The geometry of the panel of the $n lines of a list from line $top up (MelKit::list_place).
@@ -943,7 +956,7 @@ function mel_gc_row_geom($i)
  */
 function mel_gc_rows_geom($top, $n)
 {
-    return MelKit::list_place(MEL_GC_LW, MEL_GC_ROW_H, $n, $top);
+    return MelKit::list_place(mel_gc_list(MEL_GC_LW), $n, $top);
 }
 
 // Scrollbar thumb: height by the visible share (whole px down), y by the top row. $vis rows on the screen from y $ly
@@ -1087,7 +1100,7 @@ function mel_gc_row_items($r, $tt, $c, $on, $share = 0)
         'px' => MEL_K_PX_ROW));
     if ($share <= 0)
         return $line['defs'];
-    $bar = MelKit::list_bar(mel_gc_row_w(), MEL_GC_PAD, MEL_GC_BAR_H, MEL_GC_ROW_H, $share);
+    $bar = MelKit::list_bar(mel_gc_list(), MEL_GC_BAR_H, $share);
     return array_merge($line['defs'], $bar['defs']);
 }
 
@@ -1213,7 +1226,7 @@ function mel_gc_rules($lv)
     // One rule at most: none without the tier or unfolded with no row of the main list.
     if ($lv['t'] === 0 || ($lv['o'] && $lv['t'] === $lv['n']))
         return array();
-    $r = MelKit::list_rule('rule0', mel_gc_line_of($lv, $lv['t']), mel_gc_row_w(), MEL_GC_PAD, MEL_GC_ROW_H);
+    $r = MelKit::list_rule(mel_gc_list(), 'rule0', mel_gc_line_of($lv, $lv['t']));
     return $r['defs'];
 }
 
@@ -1968,7 +1981,7 @@ function mel_gc_list_box($st, $lv, $sel, $top, $tt, $cols)
             MEL_K_C_TEXT2, array('w' => $w - 2 * MEL_GC_PAD))), 0, 'empty', array('step' => MEL_GC_ROW_H,
             'pad' => MEL_GC_PAD));
         $in = array(mel_gc_panel('empty', mel_gc_row_geom(0), $e['defs']));
-        return MelKit::list_box($w, MEL_GC_VIS * MEL_GC_ROW_H, mel_gc_panel('rows', mel_gc_rows_geom(0, 1), $in, 0));
+        return MelKit::list_box(mel_gc_list(), MEL_GC_VIS, mel_gc_panel('rows', mel_gc_rows_geom(0, 1), $in, 0));
     }
     $prog = isset($st['gc_prog']) ? $st['gc_prog'] : array();
     $in = array(mel_gc_sel($sel, $w));
@@ -1976,7 +1989,7 @@ function mel_gc_list_box($st, $lv, $sel, $top, $tt, $cols)
     for ($j = $lo; $j < $hi; $j++)
         $in[] = mel_gc_line_comp($st, $lv, $j, $tt, $cols, $j === $sel, $prog);
     $in = array_merge($in, mel_gc_rules($lv));
-    return MelKit::list_box($w, MEL_GC_VIS * MEL_GC_ROW_H, mel_gc_panel('rows', mel_gc_rows_geom($top, $n), $in, 0));
+    return MelKit::list_box(mel_gc_list(), MEL_GC_VIS, mel_gc_panel('rows', mel_gc_rows_geom($top, $n), $in, 0));
 }
 
 // The scroll bar of a list of $n lines, MEL_GC_VIS of them on the screen from line $top (MelKit::bar scroll: the

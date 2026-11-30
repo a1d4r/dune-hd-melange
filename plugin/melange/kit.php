@@ -49,6 +49,16 @@ class MelKit extends MelKitComp
         return $c[$col][1] - $c[$col][0];
     }
 
+    // The list of a panel as list_place and list_line_place take it: its lines MEL_K_STEP_PANEL high, MEL_K_PANEL_W
+    // wide, the plate of the focus MEL_K_PANEL_INSET from their ends.
+    /**
+     * @return MelKitList
+     */
+    private static function panel_lines()
+    {
+        return array('w' => MEL_K_PANEL_W, 'step' => MEL_K_STEP_PANEL, 'inset' => MEL_K_PANEL_INSET);
+    }
+
     // How far under the top of its list line $k stands, MEL_K_STEP_PANEL a line: where panel sets a line and where
     // «Переместить» moves it to (panel_line_place).
     /**
@@ -103,7 +113,7 @@ class MelKit extends MelKitComp
         if ($part === 'back' || $part === 'edge')
             return mel_gc_at($part === 'edge' ? 1 : $W, 1080, 0, 0);
         if ($part === 'list' || $part === 'rows')
-            return self::list_place($W, MEL_K_STEP_PANEL, $n, $top);
+            return self::list_place(self::panel_lines(), $n, $top);
         if ($part !== 'screen')
             self::miss('part of a panel', (string) $part);
         return mel_gc_at(1920, 1080, 0, 0);
@@ -119,7 +129,7 @@ class MelKit extends MelKitComp
      */
     public static function panel_line_place($k)
     {
-        return self::list_line_place($k, MEL_K_PANEL_W, MEL_K_STEP_PANEL);
+        return self::list_line_place(self::panel_lines(), $k);
     }
 
     // The geometry of the panel in its place, at the right edge of the screen: where one built off the screen (out
@@ -509,88 +519,86 @@ class MelKit extends MelKitComp
             'down' => min($end, $max));
     }
 
-    // --- A list of a screen (the list of releases, view_gcomps.php): its lines $step px high and $w wide, one after
-    // another in the panel rows that moves up to scroll inside the clipping panel list - the window of the list. Where
-    // a line and the rows stand is of these alone (the list of the side panel stands by them too: panel_place); what is
-    // in a line is laid out by row (list_line), its rule and its bar here.
+    // --- A list of a screen (the list of releases, view_gcomps.php): its lines one after another in the panel rows
+    // that moves up to scroll inside the clipping panel list - the window of the list. Where a line and the rows stand
+    // is of these alone (the list of the side panel stands by them too: panel_place); what is in a line is laid out by
+    // row (list_line), its rule and its bar here. The list $l (MelKitList), one value of its caller: w, its lines that
+    // wide; step, that high; inset, the bar and the rules that far from both ends of a line.
 
-    // The geometry of $n lines of a list from line $top up: of the panel of its lines (rows: moved up by $top lines),
+    // The geometry of $n lines of list $l from line $top up: of the panel of its lines (rows: moved up by $top lines),
     // of its window ($top 0, $n the lines on the screen).
     /**
-     * @param int $w
-     * @param int $step
+     * @param MelKitList $l
      * @param int $n
      * @param int $top
      * @return MelGcGeom
      */
-    public static function list_place($w, $step, $n, $top)
+    public static function list_place($l, $n, $top)
     {
-        return mel_gc_at($w, $n * $step, 0, -$top * $step);
+        return mel_gc_at($l['w'], $n * $l['step'], 0, -$top * $l['step']);
     }
 
-    // The geometry of line $k of a list among its lines (in rows): where a line and the plate of the focus on it
+    // The geometry of line $k of list $l among its lines (in rows): where a line and the plate of the focus on it
     // stand, and where a step of the cursor moves that plate to.
     /**
+     * @param MelKitList $l
      * @param int $k
-     * @param int $w
-     * @param int $step
      * @return MelGcGeom
      */
-    public static function list_line_place($k, $w, $step)
+    public static function list_line_place($l, $k)
     {
-        return mel_gc_at($w, $step, 0, $k * $step);
+        return mel_gc_at($l['w'], $l['step'], 0, $k * $l['step']);
     }
 
-    // The window of a list as a block of a page: the clipping panel list, $w x $h, its top left that of the block,
-    // the panel of its lines $rows in it (list_place: its lines, the plate of the focus, the rules; a step moves it).
+    // The window of list $l as a block of a page: the clipping panel list, its lines wide and $n of them high, its top
+    // left that of the block, the panel of its lines $rows in it (list_place: its lines, the plate of the focus, the
+    // rules; a step moves it).
     /**
-     * @param int $w
-     * @param int $h
+     * @param MelKitList $l
+     * @param int $n
      * @param MelGcComp $rows
      * @return MelKitItem
      */
-    public static function list_box($w, $h, $rows)
+    public static function list_box($l, $n, $rows)
     {
-        $out = self::area($w, $h, array(mel_gc_panel('list', mel_gc_at($w, $h, 0, 0), array($rows), 0)));
+        $h = $n * $l['step'];
+        $out = self::area($l['w'], $h, array(mel_gc_panel('list', mel_gc_at($l['w'], $h, 0, 0), array($rows), 0)));
         $out['kind'] = 'list';
         return $out;
     }
 
-    // The bar of what is watched of the release of a line of a list (bar progress, done $share), $h high at the
-    // bottom of the plate of the focus of a line $step high (row_on, MEL_K_ROW_ON_H in its middle), $inset from both
-    // ends of the line $w wide - in the coordinates of the line.
+    // The bar of what is watched of the release of a line of list $l (bar progress, done $share), $h high at the
+    // bottom of the plate of the focus of the line (row_on, MEL_K_ROW_ON_H in its middle), inset from both its ends -
+    // in the coordinates of the line.
     /**
-     * @param int $w
-     * @param int $inset
+     * @param MelKitList $l
      * @param int $h
-     * @param int $step
      * @param float|int $share
      * @return MelKitItem
      */
-    public static function list_bar($w, $inset, $h, $step, $share)
+    public static function list_bar($l, $h, $share)
     {
-        $b = self::bar('progress', $w - 2 * $inset, $h, $share);
-        return self::across($b, 'left', $inset, $w - $inset, intval(($step + MEL_K_ROW_ON_H) / 2) - $h);
+        $b = self::bar('progress', $l['w'] - 2 * $l['inset'], $h, $share);
+        return self::across($b, 'left', $l['inset'], $l['w'] - $l['inset'],
+            intval(($l['step'] + MEL_K_ROW_ON_H) / 2) - $h);
     }
 
-    // The rule $id of a list (MEL_K_LIST_RULE high, MEL_K_C_LINE) on the top edge of its line $k, $inset from both
-    // ends of the line $w wide - in the coordinates of the panel of the lines (rows), over the plate of the focus.
+    // The rule $id of list $l (MEL_K_LIST_RULE high, MEL_K_C_LINE) on the top edge of its line $k, inset from both
+    // ends of the line - in the coordinates of the panel of the lines (rows), over the plate of the focus.
     /**
+     * @param MelKitList $l
      * @param string $id
      * @param int $k
-     * @param int $w
-     * @param int $inset
-     * @param int $step
      * @return MelKitItem
      */
-    public static function list_rule($id, $k, $w, $inset, $step)
+    public static function list_rule($l, $id, $k)
     {
-        $r = self::area($w - 2 * $inset, MEL_K_LIST_RULE, MEL_K_C_LINE);
+        $r = self::area($l['w'] - 2 * $l['inset'], MEL_K_LIST_RULE, MEL_K_C_LINE);
         $d = $r['defs'][0];
         $d[GComponentDef::id] = $id;
         $r['defs'] = array($d);
         $r['ids'] = array($id);
-        return self::across($r, 'left', $inset, $w - $inset, $k * $step);
+        return self::across($r, 'left', $l['inset'], $l['w'] - $l['inset'], $k * $l['step']);
     }
 
     // --- The own dialog and the wait window over a screen (stage 6b-1): the builders. The keys, the state and the
