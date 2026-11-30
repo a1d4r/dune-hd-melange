@@ -50,7 +50,7 @@ define('MEL_GC_PAGE', 'gc');
 define('MEL_GC_POSTER', 'poster');
 define('MEL_GC_CARD', 'card');
 define('MEL_GC_HEAD', 'head');
-define('MEL_GC_TABS', 'tabs');     // a block of the place head (mel_gc_places), no place of its own
+define('MEL_GC_TABS', 'tabs');     // a block of the place head (mel_gc_places), no place of its own; the group of the tabs
 define('MEL_GC_FOOT', 'foot');
 define('MEL_GC_LIST', 'list');
 define('MEL_GC_BAR', 'bar');
@@ -2121,8 +2121,8 @@ function mel_gc_sort_word($st, $k)
     return $k === 'seeds' && mel_rows_debrid($st['rows']) ? 'sort_cached' : "sort_$k";
 }
 
-// The sort tabs over the list (MelKit::tabs; no coordinate), panel 'sort': each colour key as
-// its dot and its label, the green one "Cached" in a Debrid list (mel_rows_debrid); the sort of the list on its
+// The sort tabs over the list (MelKit::tabs; no coordinate; mel_gc_tabs_line puts them in their group): each colour
+// key as its dot and its label, the green one "Cached" in a Debrid list (mel_rows_debrid); the sort of the list on its
 // plate with its direction (an arrow: down by default, up reversed).
 /**
  * @param MelState $st
@@ -2135,7 +2135,7 @@ function mel_gc_sort_tabs($st, $tt)
     foreach (mel_gc_sort_keys() as $k => $key)
         $tabs[] = array('key' => $key[1], 'label' => $tt[mel_gc_sort_word($st, $k)],
             'state' => $k === $st['sort'] ? 'on' : '', 'up' => $k === $st['sort'] && $st['sort_rev']);
-    return MelKit::group('sort', MelKit::tabs($tabs));
+    return MelKit::tabs($tabs);
 }
 
 // The row of the sort tabs of list $st, $w wide from its left, $tt its words: the tabs (mel_gc_sort_tabs; a remote
@@ -2168,11 +2168,12 @@ function mel_gc_tabs_row($st, $tt, $w)
     return mel_gc_tabs_line($tabs, $right, $w);
 }
 
-// The row of the tabs of a list, $w wide from its left: its tabs $tabs at its left (null: none - a remote with no
-// colour keys, a list with no tab; their place kept empty, MEL_K_TAB_H high, the row where it is with them), the
-// items $right at its right end, -MEL_K_HINT_GAP- at least between them all; the texts on the baseline of the labels
-// of the tabs (their label_base: the tabs the reference of the row). Of the list of releases (mel_gc_tabs_row) and of
-// the online list (mel_lpv_tabs, view_online.php). No coordinate: the root of the page sets it (mel_gc_places).
+// The row of the tabs of a list, $w wide from its left: its tabs $tabs (MelKit::tabs) at its left in the group
+// MEL_GC_TABS, one id of the tabs of every list (null: none - a remote with no colour keys, a list with no tab; their
+// place kept empty, MEL_K_TAB_H high, the row where it is with them), the items $right at its right end,
+// -MEL_K_HINT_GAP- at least between them all; the texts on the baseline of the labels of the tabs (their label_base: the
+// tabs the reference of the row). Of the list of releases (mel_gc_tabs_row) and of the online list (mel_lpv_tabs,
+// view_online.php). No coordinate: the root of the page sets it (mel_gc_places).
 /**
  * @param MelKitItem|null $tabs
  * @param list<MelKitItem> $right
@@ -2181,8 +2182,8 @@ function mel_gc_tabs_row($st, $tt, $w)
  */
 function mel_gc_tabs_line($tabs, $right, $w)
 {
-    return MelKit::row(array_merge(array($tabs !== null ? $tabs : MelKit::blank(MEL_K_TAB_H), MelKit::spring()),
-        $right), MEL_K_HINT_GAP, 'tabs row', array('w' => $w));
+    return MelKit::row(array_merge(array($tabs !== null ? MelKit::group(MEL_GC_TABS, $tabs) : MelKit::blank(MEL_K_TAB_H),
+        MelKit::spring()), $right), MEL_K_HINT_GAP, 'tabs row', array('w' => $w));
 }
 
 // The name of the source of list $st after its icon (two ready profiles or more, sources.php: mel_src_name), in $room

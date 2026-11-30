@@ -461,8 +461,8 @@ function mel_lpv_flt_first($v)
     return isset($v['flt']) ? strval(reset($v['flt'])) : '';
 }
 
-// The row of the tabs of the online list $st, lines $L, MEL_GC_LW wide (mel_gc_tabs_line; MelKit::tabs in the group
-// 'tabs'), in the order of the colour keys, each as its dot and its label, the one that is on on its plate: the
+// The row of the tabs of the online list $st, lines $L, MEL_GC_LW wide (mel_gc_tabs_line; MelKit::tabs in its group
+// MEL_GC_TABS), in the order of the colour keys, each as its dot and its label, the one that is on on its plate: the
 // filter, "Озвучка: все" or "Озвучка: LostFilm +2" (on), always with the chevron down - it opens a list (no voice in
 // the list: none); the green key, "Свернуть все" (mel_lpv_fold_word), an action with no state (no balancer of 2 rows:
 // none); the order, "Качество", on by quality (mel_lpv_qsort), no arrow (no row: none). A remote the firmware knows is
@@ -517,7 +517,7 @@ function mel_lpv_tabs($st, $L)
             break;
         $nw = max(80, $nw - $over);
     }
-    $t = $tabs ? MelKit::group('tabs', $t) : null;
+    $t = $tabs ? $t : null;
     $src = mel_gc_from($st, MEL_GC_LW - ($t !== null ? $t['x1'] - $t['x0'] + MEL_K_HINT_GAP : 0));
     return mel_gc_tabs_line($t, $src !== null ? array($src) : array(), MEL_GC_LW);
 }
