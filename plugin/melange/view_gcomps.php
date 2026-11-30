@@ -1980,10 +1980,11 @@ function mel_gc_window($st, $sel, $top)
         mel_gc_line_card($st, $lv, $sel));
 
     // The head (the title, the tabs) and the hint line on the dense page (mel_gc_places).
+    $head = mel_gc_head_row($st, mel_lpv_note($st), MEL_GC_LW);
+    $tabs = mel_gc_tabs_row($st, $tt, MEL_GC_LW);
     $foot = mel_gc_foot(mel_gc_hints($st, $lv, $tt, $sel),
         mel_gc_counter(mel_gc_count_s($lv, $sel), mel_gc_count_w_st($st, $lv)), MEL_GC_LW);
-    $page = MelKit::page('dense', MEL_GC_PAGE, array(), mel_gc_places(mel_gc_head_row($st, mel_lpv_note($st), MEL_GC_LW),
-        mel_gc_tabs_row($st, $tt, MEL_GC_LW), $foot));
+    $page = MelKit::page('dense', MEL_GC_PAGE, array(), mel_gc_places($head, $tabs, $foot));
     $d = array_merge($d, $page['defs']);
 
     // Viewport: clipping panel 'list'; the inner panel 'rows' (as high as all the lines) moves to scroll, the lines of
