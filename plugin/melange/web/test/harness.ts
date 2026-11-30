@@ -77,12 +77,15 @@ export function setGlobal(name: string, value: unknown): void {
 
 // A second page would take over fetch, location and confirm of the first one.
 let opened: Document | null = null;
+// Counts the cleanups: a request knows the test it was made in.
+let generation = 0;
 
 // For afterEach of every test file.
 export function cleanup(): void {
   // A test going on after its end (timed out, then resumed) finds no fields, nor buttons to click.
   if (opened && opened.documentElement) opened.removeChild(opened.documentElement);
   opened = null;
+  generation++;
   if (jest.isFakeTimers()) jest.useRealTimers();
   while (saved.length) {
     const [name, desc] = saved.pop()!;
@@ -201,7 +204,14 @@ export function open(name: string, options: Options = {}): Page {
     });
     const reply = page.replies.shift();
     if (!reply) return Promise.reject(new Error("no reply for " + url));
-    return answer(reply, request.signal);
+    // A request still going when its test ends never answers, as on a page closed: else the timeout of api.ts (a
+    // real timer, 40 or 60 s) answers HANG within a later test, and the script finds no fields on the page gone.
+    const made = generation;
+    const never = () => new Promise<Response>(() => {});
+    return answer(reply, request.signal).then(
+      (response) => (made === generation ? response : never()),
+      (error: unknown) => (made === generation ? Promise.reject(error) : never()),
+    );
   });
   setGlobal("location", { replace: (url: string) => page.replaced.push(url) });
   setGlobal("confirm", (text: string) => {
