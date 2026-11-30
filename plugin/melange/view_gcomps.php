@@ -35,6 +35,11 @@ define('MEL_GC_TITLE_MID', 75);
 define('MEL_GC_TABS_MID', 150);
 define('MEL_GC_HINT_MID', 1012);
 define('MEL_GC_COUNT_W', 300);   // the counter "5 / 60" at the right of the hint line (online list, files of a pack)
+// The dense page of the list (MelKit::page: its panels MelKit::place_id of it and of a place) and its places
+// (mel_gc_places): the head (the title, the tabs), the foot (the hint line).
+define('MEL_GC_PAGE', 'gc');
+define('MEL_GC_HEAD', 'head');
+define('MEL_GC_FOOT', 'foot');
 define('MEL_GC_SCROLL_W', 6);      // the scroll bar of the list, its track and its thumb
 define('MEL_GC_PAD', 16);      // row padding left and right
 define('MEL_GC_GAP', 16);      // between columns
@@ -1558,34 +1563,64 @@ function mel_gc_place($lv, $j)
     return array($j - $k + 1, $lv['l'] - $k);
 }
 
-// The group 'counter' at the right of the hint line (mel_gc_foot): the counter on line $j of lines $lv, "5 / 60" of
-// mel_gc_place (MEL_K_PX_HINT, text 2), at its right; on the line of the group '' (none seen). As wide as the widest
-// counter of the list ("88 / 60": its digits of any figure), whatever the line: its geometry is of no focus, a step of
-// the cursor replaces its children alone (mel_gc_kids).
+// The words of the counter (mel_gc_counter) on line $j of lines $lv: "5 / 60" of mel_gc_place; on the line of the
+// group '' (none seen).
 /**
  * @param MelGcLv $lv
  * @param int $j
- * @return MelKitItem
+ * @return string
  */
-function mel_gc_counter($lv, $j)
+function mel_gc_count_s($lv, $j)
 {
+    if (mel_gc_on_group($lv, $j))
+        return '';
     list($p, $n) = mel_gc_place($lv, $j);
+    return min($p, $n) . " / $n";
+}
+
+// The width of the counter of a list of $n releases (mel_gc_counter): that of its widest counter ("88 / 60": its
+// digits of any figure), whatever the line.
+/**
+ * @param int $n
+ * @return int
+ */
+function mel_gc_count_w($n)
+{
     $w = 0;
     foreach (range(0, 9) as $d)
         $w = max($w, MelKit::w(str_repeat((string) $d, strlen((string) $n)) . " / $n", MEL_K_PX_HINT));
-    $s = mel_gc_on_group($lv, $j) ? '' : min($p, $n) . " / $n";
+    return $w;
+}
+
+// The group 'counter' at the right of the hint line (mel_gc_foot): the words $s (mel_gc_count_s; MEL_K_PX_HINT,
+// text 2) at the right of its $w (mel_gc_count_w). One width whatever the line: its geometry is of no focus, a step
+// of the cursor replaces its children alone (mel_gc_kids).
+/**
+ * @param string $s
+ * @param int $w
+ * @return MelKitItem
+ */
+function mel_gc_counter($s, $w)
+{
     return MelKit::group('counter', MelKit::row(array(MelKit::spring(), MelKit::text($s, MEL_K_PX_HINT, MEL_K_C_TEXT2)),
         0, 'counter', array('w' => $w)));
 }
 
-// The children of group $g (MelKit::group): what a change of it puts in its panel.
+// The children of the panel of id $id among the components of item $it (a group: MelKit::group; a page: its places,
+// MelKit::place_id): what a change of it puts in that panel. No such panel: none.
 /**
- * @param MelKitItem $g
+ * @param MelKitItem $it
+ * @param string $id
  * @return list<MelGcComp>
  */
-function mel_gc_kids($g)
+function mel_gc_kids($it, $id)
 {
-    return $g['defs'][0][GComponentDef::specific_def][GCompPanelDef::children];
+    foreach ($it['defs'] as $c)
+    {
+        if (isset($c[GComponentDef::id]) && $c[GComponentDef::id] === $id)
+            return $c[GComponentDef::specific_def][GCompPanelDef::children];
+    }
+    return array();
 }
 
 // The keys of the screen of the list of rid $rid: the cursor, ENTER, INFO, MENU "Действия" (mel_gc_menu, built for the
@@ -1628,15 +1663,28 @@ function mel_gc_keys($rid, $flip)
  */
 function mel_gc_screen($st, $sel)
 {
-    $tt = mel_gc_text(mel_gc_lang($st));
-    $lv = mel_gc_lv($st);
+    return array(mel_gc_keys($st['rid'], $st['e'] > 0),
+        mel_gc_hints($st, mel_gc_lv($st), mel_gc_text(mel_gc_lang($st)), $sel));
+}
+
+// The hint items of mel_gc_screen with the cursor on line $sel of lines $lv of list $st, $tt its words: what the hint
+// line (mel_gc_foot) shows and what a step of the cursor (mel_gc_input) builds it anew by.
+/**
+ * @param MelState $st
+ * @param MelGcLv $lv
+ * @param MelGcText $tt
+ * @param int $sel
+ * @return list<array{string, string}>
+ */
+function mel_gc_hints($st, $lv, $tt, $sel)
+{
     $hint = $lv['l'] > MEL_GC_VIS ? array(array('pp', $tt['page'])) : array();
     if ($st['e'] > 0)
         $hint[] = array('lr', $tt['flip']);
     $hint[] = array('k_icon_menu', $tt['actions']);
     if (!mel_gc_on_group($lv, $sel))
         $hint[] = array('k_key_info', $tt['details']);
-    return array(mel_gc_keys($st['rid'], $st['e'] > 0), $hint);
+    return $hint;
 }
 
 // The record of the screen of the list of rid $rid under an overlay (MelOvlScreen, kit_ovl.php), of its full view too
@@ -1740,48 +1788,41 @@ function mel_gc_scr_in($in, $control)
     return $scr;
 }
 
-// The hint line of list $st with the cursor on line $j of lines $lv, $w wide from its left: the hints
-// (MelKit::hint of mel_gc_screen) at its left, the counter (mel_gc_counter) at its right - one row with a spring.
-// No coordinate: the root of the page sets it (mel_gc_places).
+// The hint line, $w wide from its left: the hints $items (MelKit::hint; of the list: mel_gc_hints) at its left,
+// the counter $counter (mel_gc_counter) at its right - one row with a spring. No coordinate: the root of the page
+// sets it (mel_gc_places).
 /**
- * @param MelState $st
- * @param MelGcLv $lv
- * @param int $j
+ * @param list<array{string, string}> $items
+ * @param MelKitItem $counter
  * @param int $w
  * @return MelKitItem
  */
-function mel_gc_foot($st, $lv, $j, $w)
+function mel_gc_foot($items, $counter, $w)
 {
-    list(, $items) = mel_gc_screen($st, $j);
-    return MelKit::row(array(MelKit::hint($items), MelKit::spring(), mel_gc_counter($lv, $j)), 'm', 'foot',
-        array('w' => $w));
+    return MelKit::row(array(MelKit::hint($items), MelKit::spring(), $counter), 'm', 'foot', array('w' => $w));
 }
 
-// The places of the dense page of list $st (MelKit::page, mel_gc_window) with the cursor on line $j of lines $lv,
-// $tt its words, $what which: head - the title and -s- under it (MelKit::under: a step less under a text than m) the
-// sort tabs (mel_gc_head_row, mel_gc_tabs_row) from the line top; foot - the hint line (mel_gc_foot) on the line
-// bottom; both (the default). Each is the column of the list (MEL_GC_LW wide, its right on the right margin), its rows
-// as wide (fill). A step that comes to the group or leaves it builds the foot alone, its panel gc_foot (mel_gc_input).
+// The places of the dense page of a list (MelKit::page of MEL_GC_PAGE, mel_gc_window), its blocks built, null where
+// none: MEL_GC_HEAD - the title $head and -s- under it (MelKit::under: a step less under a text than m) the row of
+// the tabs $tabs (mel_gc_head_row, mel_gc_tabs_row) from the line top, no place with neither; MEL_GC_FOOT - the hint
+// line $foot (mel_gc_foot) on the line bottom. Each is the column of the list (MEL_GC_LW wide, its right on the right
+// margin), its rows as wide (fill). A step that changes the hints builds the foot alone (mel_gc_input).
 /**
- * @param MelState $st
- * @param MelGcText $tt
- * @param MelGcLv $lv
- * @param int $j
- * @param string $what
+ * @param MelKitItem|null $head
+ * @param MelKitItem|null $tabs
+ * @param MelKitItem|null $foot
  * @return list<array<string, mixed>>
  */
-function mel_gc_places($st, $tt, $lv, $j, $what = 'both')
+function mel_gc_places($head, $tabs, $foot)
 {
     $out = array();
-    if ($what !== 'foot')
-    {
-        $head = mel_gc_head_row($st, mel_lpv_note($st), MEL_GC_LW);
-        $out[] = array('id' => 'head', 'right' => MEL_GC_LW, 'align' => 'fill', 'line' => 'top',
-            'blocks' => array($head, mel_gc_tabs_row($st, $tt, MEL_GC_LW)), 'gap' => MelKit::under($head, 'm'));
-    }
-    if ($what !== 'head')
-        $out[] = array('id' => 'foot', 'right' => MEL_GC_LW, 'align' => 'fill', 'line' => 'bottom',
-            'blocks' => array(mel_gc_foot($st, $lv, $j, MEL_GC_LW)));
+    $top = array_values(array_filter(array($head, $tabs), 'is_array'));
+    if ($top)
+        $out[] = array('id' => MEL_GC_HEAD, 'right' => MEL_GC_LW, 'align' => 'fill', 'line' => 'top',
+            'blocks' => $top, 'gap' => $head !== null ? MelKit::under($head, 'm') : 's');
+    if ($foot !== null)
+        $out[] = array('id' => MEL_GC_FOOT, 'right' => MEL_GC_LW, 'align' => 'fill', 'line' => 'bottom',
+            'blocks' => array($foot));
     return $out;
 }
 
@@ -1926,7 +1967,11 @@ function mel_gc_window($st, $sel, $top)
         mel_gc_line_card($st, $lv, $sel));
 
     // The head (the title, the tabs) and the hint line on the dense page (mel_gc_places).
-    $page = MelKit::page('dense', 'gc', array(), mel_gc_places($st, $tt, $lv, $sel));
+    list(, $n_rel) = mel_gc_place($lv, $sel);
+    $foot = mel_gc_foot(mel_gc_hints($st, $lv, $tt, $sel),
+        mel_gc_counter(mel_gc_count_s($lv, $sel), mel_gc_count_w($n_rel)), MEL_GC_LW);
+    $page = MelKit::page('dense', MEL_GC_PAGE, array(), mel_gc_places(mel_gc_head_row($st, mel_lpv_note($st), MEL_GC_LW),
+        mel_gc_tabs_row($st, $tt, MEL_GC_LW), $foot));
     $d = array_merge($d, $page['defs']);
 
     // Viewport: clipping panel 'list'; the inner panel 'rows' (as high as all the lines) moves to scroll, the lines of
@@ -2447,12 +2492,15 @@ function mel_gc_input($in)
         mel_gc_line_items($st, $lv, $nsel, $tt, $cols, true, $prog));
     $ch[] = mel_gc_change('card', null, GCOMP_TRANSITION_NONE, mel_gc_line_card($st, $lv, $nsel));
     // To the group or off it: "Сведения" goes or comes back - the hint line anew (its counter too); else the counter.
+    list(, $n_rel) = mel_gc_place($lv, $nsel);
+    $cnt = mel_gc_counter(mel_gc_count_s($lv, $nsel), mel_gc_count_w($n_rel));
     if (mel_gc_on_group($lv, $nsel) !== mel_gc_on_group($lv, $sel))
     {
-        $foot = MelKit::page('dense', 'gc', array(), mel_gc_places($st, $tt, $lv, $nsel, 'foot'));
-        $ch[] = mel_gc_change('gc_foot', null, GCOMP_TRANSITION_NONE, mel_gc_kids($foot));
+        $foot = MelKit::page('dense', MEL_GC_PAGE, array(),
+            mel_gc_places(null, null, mel_gc_foot(mel_gc_hints($st, $lv, $tt, $nsel), $cnt, MEL_GC_LW)));
+        $ch[] = mel_gc_change('gc_foot', null, GCOMP_TRANSITION_NONE, mel_gc_kids($foot, 'gc_foot'));
     }
     else
-        $ch[] = mel_gc_change('counter', null, GCOMP_TRANSITION_NONE, mel_gc_kids(mel_gc_counter($lv, $nsel)));
+        $ch[] = mel_gc_change('counter', null, GCOMP_TRANSITION_NONE, mel_gc_kids($cnt, 'counter'));
     return mel_gc_changes_act($ch, $nsel, $ntop);
 }
