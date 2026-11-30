@@ -29,21 +29,10 @@ define('MEL_GC_CW', MEL_GC_CARD_COLS * MEL_K_GRID_COL + (MEL_GC_CARD_COLS - 1) *
 define('MEL_GC_LW', MEL_GC_LIST_COLS * MEL_K_GRID_COL + (MEL_GC_LIST_COLS - 1) * MEL_K_GRID_GUTTER_DENSE);
 define('MEL_GC_PW', 288);      // poster, as the movie card
 define('MEL_GC_PH', 432);
-// The left column, the list and the line of the title, of the screens not yet on the root of a page (view_online.php,
-// view_ts_files.php; stage 8): of the grid and the width of the list, no number of their own.
-define('MEL_GC_CX', MEL_K_GRID_MARGIN_DENSE);
-define('MEL_GC_CY', MEL_K_GRID_TOP);
-define('MEL_GC_LX', 1920 - MEL_K_GRID_MARGIN_DENSE - MEL_GC_LW);
-define('MEL_GC_LY', MEL_K_GRID_LIST);
 define('MEL_GC_ROW_H', 64);
 define('MEL_GC_VIS', 12);      // visible rows: the list ends at y 962
 // The window of rows on the screen (mel_gc_rows_span) moves by this many rows: a move of the window adds and removes as many.
 define('MEL_GC_WIN_STEP', 6);
-// The lines of the title and of the hint line (MelKit::row: the line of the text, the centre of the plates) of the
-// files of a pack, not yet on the dense page. The title: its capitals 56..90, their centre at 73 (r5).
-define('MEL_GC_TITLE_MID', 75);
-define('MEL_GC_HINT_MID', 1012);
-define('MEL_GC_COUNT_W', 300);   // the counter "5 / 60" at the right of the hint line (online list, files of a pack)
 // The dense page of the list (MelKit::page: its panels MelKit::place_id of it and of a place) and its places
 // (mel_gc_places): the head (the title, the tabs), the foot (the hint line).
 define('MEL_GC_PAGE', 'gc');
@@ -63,8 +52,6 @@ define('MEL_GC_FLAG', 36);         // a flag of the skin, square
 define('MEL_GC_FLAG_GAP', 6);
 define('MEL_GC_SUBS_GAP', 12);    // the last flag or "?" -> the plate of the subtitles mark
 define('MEL_GC_VX', 156);      // card values after the labels ("Субтитры")
-// The poster -> the column beside it of the screens not yet on the root of a page (r5; the list of releases: -m-).
-define('MEL_GC_SIDE_GAP', 26);
 define('MEL_GC_NAME_MAX', 400);    // characters of the name in the card, at most
 // The steps of the lines of the card (of the code, not 37 of the mocks: with it "Трекеры" went, the owner
 // 18.11.2026): a value and the status 36, the name and the voices 32.
@@ -405,8 +392,7 @@ function mel_gc_put_cursor($st, $sel, $was)
     return $st;
 }
 
-// One key: up, down, pgup (P+), pgdn (P-), $vis rows on the screen (the screen of files of a pack: its own). A page
-// keeps the row on screen.
+// One key: up, down, pgup (P+), pgdn (P-), $vis rows on the screen. A page keeps the row on screen.
 /**
  * @param int $sel
  * @param int $top
@@ -433,7 +419,7 @@ function mel_gc_step($sel, $top, $n, $key, $vis = MEL_GC_VIS)
 // least a page (MEL_GC_VIS)
 // above and below them, so that the animated scroll of a page (P+, P-) or of a row never shows a row missing; the
 // window moves by MEL_GC_WIN_STEP rows, 41 rows in all. Of the top only: a sel_state has always the same screen. $vis:
-// the rows on the screen (the screen of files of a pack: its own).
+// the rows on the screen.
 /**
  * @param int $top
  * @param int $n
@@ -523,7 +509,7 @@ function mel_gc_key($in)
 // (mel_gc_win_changes), as the episodes of the own card (view_card_series.php); then the focus brightness moves with
 // the line - line $sel out of focus (when still in the window), line $nsel in focus (mel_gc_line_change; a line that
 // comes into the window is built so). $mk, the builder of a line of mel_gc_list_box: j, on -> the children of line j.
-// The place of the list is that of the dense page (mel_gc_list_y, mel_gc_bar_x, mel_gc_row_w): the caller gives none.
+// The place of the list is that of the dense page (mel_gc_places, mel_gc_row_w): the caller gives none.
 /**
  * @param int $sel
  * @param int $top
@@ -1028,21 +1014,9 @@ function mel_gc_line_change($j, $kids)
     return mel_gc_change(mel_gc_line_id($j), null, GCOMP_TRANSITION_NONE, $kids);
 }
 
-// The top of the window of a list of $vis lines of the dense page: its bottom that of MEL_GC_VIS lines from the line
-// list of the grid, whatever $vis - the place of the list (mel_gc_places) a step knows (mel_gc_thumb_geom), with the
-// bar (mel_gc_bar_x) and the width of a line (mel_gc_row_w).
-/**
- * @param int $vis
- * @return int
- */
-function mel_gc_list_y($vis = MEL_GC_VIS)
-{
-    return MelKit::grid_line('dense', 'list') + (MEL_GC_VIS - $vis) * MEL_GC_ROW_H;
-}
-
-// Scrollbar thumb of a list of the dense page: its height and y of the scroll (mel_gc_scroll, MelKit::thumb), $vis
-// rows on the screen, at the left of the bar (mel_gc_bar_x) from the top of the list (mel_gc_list_y) - where a full
-// view sets the bar on the page (mel_gc_bar), a step moves its thumb so.
+// Scrollbar thumb of a list of the dense page, $vis rows on the screen from row $top of $n (more than $vis): its
+// geometry where a full view sets it, the bar (mel_gc_bar) in its place of the page (mel_gc_places) - a step moves it
+// there.
 /**
  * @param int $top
  * @param int $n
@@ -1051,9 +1025,14 @@ function mel_gc_list_y($vis = MEL_GC_VIS)
  */
 function mel_gc_thumb_geom($top, $n, $vis = MEL_GC_VIS)
 {
-    list($share, $part) = mel_gc_scroll($top, $n, $vis);
-    list($h, $y) = MelKit::thumb($vis * MEL_GC_ROW_H, $share, $part);
-    return mel_gc_at(MEL_GC_SCROLL_W, $h, mel_gc_bar_x(), mel_gc_list_y($vis) + $y);
+    $p = mel_gc_places(array(MEL_GC_BAR => mel_gc_bar($top, $n, $vis)));
+    $bar = mel_gc_kids($p, MelKit::place_id(MEL_GC_PAGE, MEL_GC_BAR));
+    foreach ($bar as $d)
+    {
+        if (isset($d[GComponentDef::id]) && $d[GComponentDef::id] === 'thumb')
+            return $d[GComponentDef::geom_def];
+    }
+    return $bar[0][GComponentDef::geom_def];
 }
 
 // The scroll of a list of $n lines (more than $vis), $vis of them on the screen from line $top: array(share, part) of
@@ -1070,17 +1049,6 @@ function mel_gc_scroll($top, $n, $vis)
 {
     $h = $vis * MEL_GC_ROW_H;
     return array($top / ($n - $vis), intval($h * $vis / $n) / $h);
-}
-
-// The left of the scroll bar of the list of releases: its right on the right margin of the dense page (MelKit::grid),
-// inside it - the right side of the screen on one edge with "S5 E3" and the counter (r2).
-/**
- * @return int
- */
-function mel_gc_bar_x()
-{
-    $g = MelKit::grid('dense');
-    return $g['x1'] - MEL_GC_SCROLL_W;
 }
 
 // The width of a line of the list of releases - of its window, of the panels of its lines and of their rows, of its
@@ -1644,7 +1612,8 @@ function mel_gc_side_w($has_poster)
  */
 function mel_gc_card_group($it)
 {
-    return MelKit::group('card', $it !== null ? $it : MelKit::blank(0), array('w' => MEL_GC_CW, 'h' => MEL_GC_CARD_H));
+    return MelKit::group('card', $it !== null ? $it : MelKit::image('', 0, 0),
+        array('w' => MEL_GC_CW, 'h' => MEL_GC_CARD_H));
 }
 
 // "4 раздачи", "13 releases": $n rows of the tier.
@@ -1705,21 +1674,6 @@ function mel_gc_rate($bps, $approx, $lang)
     $m = $bps / 1e6;
     return ($approx ? "\xE2\x89\x88 " : '') . number_format($m, round($m, 1) < 10 ? 1 : 0, '.', '') . ' ' .
         mel_tr($lang, 'rate_mbps');
-}
-
-// Children of 'counter' (MEL_GC_COUNT_W x MEL_K_KEY_H at the right of the hint line): "5 / 60" right-aligned
-// (MEL_K_PX_HINT, text 2), on the centre of the line.
-/**
- * @param int $sel
- * @param int $n
- * @return list<MelGcComp>
- */
-function mel_gc_count($sel, $n)
-{
-    $s = min($sel + 1, $n) . " / $n";
-    $t = MelKit::text_at($s, MEL_K_PX_HINT, MEL_K_C_TEXT2, MEL_GC_COUNT_W - MelKit::w($s, MEL_K_PX_HINT),
-        MEL_K_KEY_H / 2);
-    return $t['defs'];
 }
 
 // Line $j of lines $lv -> array(its place from 1 among the releases on the screen, their number): the lines but that
@@ -2198,10 +2152,11 @@ function mel_gc_tabs_row($st, $tt)
 
 // The row of the tabs of a list, MEL_GC_LW wide from its left: its tabs $tabs (MelKit::tabs) at its left in the group
 // MEL_GC_TABS, one id of the tabs of every list (null: none - a remote with no colour keys, a list with no tab; their
-// place kept empty, MEL_K_TAB_H high, the row where it is with them), the items $right at its right end,
-// -MEL_K_HINT_GAP- at least between them all; the texts on the baseline of the labels of the tabs (their label_base: the
-// tabs the reference of the row). Of the list of releases (mel_gc_tabs_row) and of the online list (mel_lpv_tabs,
-// view_online.php). No coordinate: the root of the page sets it (mel_gc_places).
+// place kept empty, MEL_K_TAB_H high: MelKit::tabs of none, the row where it is with them), the items $right at its
+// right end, -MEL_K_HINT_GAP- at least between them all; the texts on the baseline of the labels of the tabs (their
+// label_base: the tabs the reference of the row). Of the list of releases (mel_gc_tabs_row), of the online list
+// (mel_lpv_tabs, view_online.php) and of the files of a pack (mel_tsf_tabs, view_ts_files.php). No coordinate: the root
+// of the page sets it (mel_gc_places).
 /**
  * @param MelKitItem|null $tabs
  * @param list<MelKitItem> $right
@@ -2209,7 +2164,7 @@ function mel_gc_tabs_row($st, $tt)
  */
 function mel_gc_tabs_line($tabs, $right)
 {
-    return MelKit::row(array_merge(array($tabs !== null ? MelKit::group(MEL_GC_TABS, $tabs) : MelKit::blank(MEL_K_TAB_H),
+    return MelKit::row(array_merge(array($tabs !== null ? MelKit::group(MEL_GC_TABS, $tabs) : MelKit::tabs(array()),
         MelKit::spring()), $right), MEL_K_HINT_GAP, 'tabs row', array('w' => MEL_GC_LW));
 }
 
