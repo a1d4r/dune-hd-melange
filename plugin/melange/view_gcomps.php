@@ -34,7 +34,8 @@ define('MEL_GC_WIN_STEP', 6);
 define('MEL_GC_TITLE_MID', 75);
 define('MEL_GC_TABS_MID', 150);
 define('MEL_GC_HINT_MID', 1012);
-define('MEL_GC_COUNT_W', 300);   // the counter "5 / 60" at the right of the hint line
+define('MEL_GC_COUNT_W', 300);   // the counter "5 / 60" at the right of the hint line (online list, files of a pack)
+define('MEL_GC_SCROLL_W', 6);      // the scroll bar of the list, its track and its thumb
 define('MEL_GC_PAD', 16);      // row padding left and right
 define('MEL_GC_GAP', 16);      // between columns
 define('MEL_GC_ICON_GAP', 14);  // the icon column -> the first column of the plates and the caption of the group
@@ -413,8 +414,8 @@ function mel_gc_win_new($top, $ntop, $n, $vis = MEL_GC_VIS)
 // The changes of a list of $n lines ($vis on the screen from y $ly) whose top went from $top to $ntop: the lines that
 // leave the window (mel_gc_rows_span) removed, those that come in - $add, built of mel_gc_win_new - put in with the 'rows'
 // change (after the line before them; above all, or a window apart from the old one - a jump of more than the window,
-// none of its lines kept: after 'sel', over it), the thumb. Both cursor lines stay in a step of a page at most: the
-// window holds a page above and below the screen.
+// none of its lines kept: after 'sel', over it), the thumb (its x $bx: mel_gc_thumb_geom). Both cursor lines stay in a
+// step of a page at most: the window holds a page above and below the screen.
 /**
  * @param int $top
  * @param int $ntop
@@ -422,9 +423,10 @@ function mel_gc_win_new($top, $ntop, $n, $vis = MEL_GC_VIS)
  * @param list<MelGcComp> $add
  * @param int $vis
  * @param int $ly
+ * @param int|null $bx
  * @return list<MelGcChange>
  */
-function mel_gc_win_changes($top, $ntop, $n, $add, $vis = MEL_GC_VIS, $ly = MEL_GC_LY)
+function mel_gc_win_changes($top, $ntop, $n, $add, $vis = MEL_GC_VIS, $ly = MEL_GC_LY, $bx = null)
 {
     list($olo, $ohi) = mel_gc_rows_span($top, $n, $vis);
     list($lo, $hi) = mel_gc_rows_span($ntop, $n, $vis);
@@ -445,7 +447,7 @@ function mel_gc_win_changes($top, $ntop, $n, $add, $vis = MEL_GC_VIS, $ly = MEL_
         $x[ChangeGCompDef::children_insert_after_id] = $lo < $olo || $lo >= $ohi ? 'sel' : 'r' . ($ohi - 1);
     }
     $ch[] = $x;
-    $ch[] = mel_gc_change('thumb', mel_gc_thumb_geom($ntop, $n, $vis, $ly), GCOMP_TRANSITION_DEFAULT);
+    $ch[] = mel_gc_change('thumb', mel_gc_thumb_geom($ntop, $n, $vis, $ly, $bx), GCOMP_TRANSITION_DEFAULT);
     return $ch;
 }
 
@@ -461,9 +463,9 @@ function mel_gc_key($in)
 }
 
 // Changes of a list of $n lines ($vis on the screen from y $ly) whose cursor went to line $nsel, the first line on
-// screen from $top to $ntop: the highlight; when the page moved - the panel 'rows' and the scroll thumb, and the window
-// of lines the list holds (mel_gc_rows_span) follows the top (mel_gc_win_changes), as the episodes of the own card
-// (view_card_series.php): $mk, j -> the panel "r$j" of line j out of focus.
+// screen from $top to $ntop: the highlight; when the page moved - the panel 'rows' and the scroll thumb (its x $bx:
+// mel_gc_thumb_geom), and the window of lines the list holds (mel_gc_rows_span) follows the top (mel_gc_win_changes),
+// as the episodes of the own card (view_card_series.php): $mk, j -> the panel "r$j" of line j out of focus.
 /**
  * @param int $top
  * @param int $nsel
@@ -472,9 +474,10 @@ function mel_gc_key($in)
  * @param callable(int): MelGcComp $mk
  * @param int $vis
  * @param int $ly
+ * @param int|null $bx
  * @return list<MelGcChange>
  */
-function mel_gc_cursor_changes($top, $nsel, $ntop, $n, $mk, $vis = MEL_GC_VIS, $ly = MEL_GC_LY)
+function mel_gc_cursor_changes($top, $nsel, $ntop, $n, $mk, $vis = MEL_GC_VIS, $ly = MEL_GC_LY, $bx = null)
 {
     $ch = array(mel_gc_change('sel', mel_gc_row_geom($nsel), GCOMP_TRANSITION_DEFAULT));
     if ($ntop === $top)
@@ -482,7 +485,7 @@ function mel_gc_cursor_changes($top, $nsel, $ntop, $n, $mk, $vis = MEL_GC_VIS, $
     $add = array();
     foreach (mel_gc_win_new($top, $ntop, $n, $vis) as $j)
         $add[] = call_user_func($mk, $j);
-    return array_merge($ch, mel_gc_win_changes($top, $ntop, $n, $add, $vis, $ly));
+    return array_merge($ch, mel_gc_win_changes($top, $ntop, $n, $add, $vis, $ly, $bx));
 }
 
 // --- Row data.
@@ -617,9 +620,42 @@ function mel_gc_title($st)
     return array($title, $st['e'] > 0 ? mel_ep_code($mv, $st['s'], $st['e']) : '');
 }
 
-// The row of the title of list $st: the title (mel_gc_title, MEL_K_PX_PAGE_TITLE) at the left, whole when it fits;
-// "S5 E3" of an episode at the right; between them line $note in amber ('' none: mel_lpv_note), in the room the
-// title leaves, 300 px at least (the title cut then). One line: the title on MEL_GC_TITLE_MID, the others on its baseline.
+// The row of the title of list $st, $w wide from its left: the title (mel_gc_title, MEL_K_PX_PAGE_TITLE) at its
+// left, whole when it fits; "S5 E3" of an episode (MEL_K_PX_STATUS_TITLE, text 2) at its right end; line $note in
+// amber ('' none: mel_lpv_note) -l- before it, in the room the title leaves, 300 px at least (the title cut then);
+// -l- at least between them. One row with a spring: the smaller texts on the baseline of the title. No coordinate:
+// the root of the page sets it (mel_gc_places).
+/**
+ * @param MelState $st
+ * @param string $note
+ * @param int $w
+ * @return MelKitItem
+ */
+function mel_gc_head_row($st, $note, $w)
+{
+    list($title, $ep) = mel_gc_title($st);
+    $right = array();
+    // Where the note ends: before "S5 E3".
+    $nr = $w;
+    if ($ep !== '')
+    {
+        $right[] = MelKit::text($ep, MEL_K_PX_STATUS_TITLE, MEL_K_C_TEXT2);
+        $nr -= MelKit::w($ep, MEL_K_PX_STATUS_TITLE) + MEL_K_GAP_L;
+    }
+    $nw = 0;
+    if ($note !== '')
+    {
+        $room = max(300, $nr - MelKit::w($title, MEL_K_PX_PAGE_TITLE) - MEL_K_GAP_L);
+        $nt = MelKit::cut($note, MEL_K_PX_SECONDARY, '', $room);
+        $nw = MelKit::w($nt, MEL_K_PX_SECONDARY);
+        array_unshift($right, MelKit::text($nt, MEL_K_PX_SECONDARY, MEL_K_C_WARN));
+    }
+    $t = MelKit::text($title, MEL_K_PX_PAGE_TITLE, MEL_K_C_TEXT1, array('w' => $nr - ($nw > 0 ? $nw + MEL_K_GAP_L : 0)));
+    return MelKit::row(array_merge(array($t, MelKit::spring()), $right), 'l', 'title', array('w' => $w));
+}
+
+// The row of the title (mel_gc_head_row) of a screen not yet on the root of a page - the online list
+// (view_online.php): from MEL_GC_LX to MEL_GC_PAD before the right of the list, the title on MEL_GC_TITLE_MID.
 /**
  * @param MelState $st
  * @param string $note
@@ -627,30 +663,8 @@ function mel_gc_title($st)
  */
 function mel_gc_head($st, $note)
 {
-    list($title, $ep) = mel_gc_title($st);
-    $right = MEL_GC_LX + MEL_GC_LW - MEL_GC_PAD;
-    $d = array();
-    $nr = $right;
-    if ($ep !== '')
-    {
-        $ew = MelKit::w($ep, MEL_K_PX_STATUS_TITLE);
-        $e = MelKit::text_at($ep, MEL_K_PX_STATUS_TITLE, MEL_K_C_TEXT2, $right - $ew);
-        $d[] = $e;
-        $nr -= $ew + MEL_K_GAP_L;
-    }
-    $nw = 0;
-    if ($note !== '')
-    {
-        $room = max(300, $nr - MEL_GC_LX - MelKit::w($title, MEL_K_PX_PAGE_TITLE) - MEL_K_GAP_L);
-        $nt = MelKit::cut($note, MEL_K_PX_SECONDARY, '', $room);
-        $nw = MelKit::w($nt, MEL_K_PX_SECONDARY);
-        $n = MelKit::text_at($nt, MEL_K_PX_SECONDARY, MEL_K_C_WARN, $nr - $nw);
-        array_unshift($d, $n);
-    }
-    $t = MelKit::text_at($title, MEL_K_PX_PAGE_TITLE, MEL_K_C_TEXT1, MEL_GC_LX, 0,
-        array('w' => $nr - MEL_GC_LX - ($nw > 0 ? $nw + MEL_K_GAP_L : 0)));
-    // One line: the smaller texts on the baseline of the title.
-    $row = MelKit::line_at(array_merge(array($t), $d), MEL_GC_TITLE_MID, 'title');
+    $row = mel_gc_head_row($st, $note, MEL_GC_LW - MEL_GC_PAD);
+    $row = MelKit::move($row, MEL_GC_LX, (int) round(MEL_GC_TITLE_MID - $row['mid']));
     return $row['defs'];
 }
 
@@ -866,7 +880,7 @@ function mel_gc_cols($rows, $tt)
             $x += $w + MEL_GC_GAP;
         }
     }
-    $end = MEL_GC_LW - MEL_GC_PAD;
+    $end = mel_gc_row_w() - MEL_GC_PAD;
     // One flag at least, else no languages.
     if ($langs > 0 && $end - $x >= MEL_GC_FLAG)
     {
@@ -912,20 +926,43 @@ function mel_gc_rows_geom($top, $n)
 }
 
 // Scrollbar thumb: height by the visible share, y by the top row. $vis rows on the screen from y $ly (the screen of
-// files of a pack: its own).
+// files of a pack: its own). $bx: the left of the bar - of the list of releases mel_gc_bar_x(), inside the margin;
+// null: 10 px right of the list (the online list and the files of a pack, until they are on the root of a page).
 /**
  * @param int $top
  * @param int $n
  * @param int $vis
  * @param int $ly
+ * @param int|null $bx
  * @return MelGcGeom
  */
-function mel_gc_thumb_geom($top, $n, $vis = MEL_GC_VIS, $ly = MEL_GC_LY)
+function mel_gc_thumb_geom($top, $n, $vis = MEL_GC_VIS, $ly = MEL_GC_LY, $bx = null)
 {
     $track = $vis * MEL_GC_ROW_H;
     $h = max(MEL_K_THUMB_MIN, intval($track * $vis / $n));
     $y = intval(round(($track - $h) * $top / ($n - $vis)));
-    return mel_gc_at(6, $h, MEL_GC_LX + MEL_GC_LW + 10, $ly + $y);
+    return mel_gc_at(MEL_GC_SCROLL_W, $h, $bx !== null ? $bx : MEL_GC_LX + MEL_GC_LW + 10, $ly + $y);
+}
+
+// The left of the scroll bar of the list of releases: its right on the right margin of the dense page (MelKit::grid),
+// inside it - the right side of the screen on one edge with "S5 E3" and the counter (r2).
+/**
+ * @return int
+ */
+function mel_gc_bar_x()
+{
+    $g = MelKit::grid('dense');
+    return $g['x1'] - MEL_GC_SCROLL_W;
+}
+
+// The width of a line of the list of releases, of its plate of the focus and of what is in it: from MEL_GC_LX to
+// MEL_K_GAP_XS before the scroll bar (mel_gc_bar_x).
+/**
+ * @return int
+ */
+function mel_gc_row_w()
+{
+    return mel_gc_bar_x() - MEL_K_GAP_XS - MEL_GC_LX;
 }
 
 // The colour of status $cached (of mel_gc_status): green in the cache, grey to download, dim unknown.
@@ -1060,7 +1097,7 @@ function mel_gc_row_items($r, $tt, $c, $on, $share = 0)
     $d = $line['defs'];
     if ($share > 0)
     {
-        $bar = MelKit::bar_at('progress', MEL_GC_PAD, MEL_GC_BAR_Y, MEL_GC_LW - 2 * MEL_GC_PAD, MEL_GC_BAR_H, $share);
+        $bar = MelKit::bar_at('progress', MEL_GC_PAD, MEL_GC_BAR_Y, mel_gc_row_w() - 2 * MEL_GC_PAD, MEL_GC_BAR_H, $share);
         $d = array_merge($d, $bar['defs']);
     }
     return $d;
@@ -1146,7 +1183,7 @@ function mel_gc_rules($lv)
     if ($lv['t'] === 0 || ($lv['o'] && $lv['t'] === $lv['n']))
         return array();
     $j = mel_gc_line_of($lv, $lv['t']);
-    return array(mel_gc_rect(mel_gc_at(MEL_GC_LW - 2 * MEL_GC_PAD, MEL_K_LIST_RULE, MEL_GC_PAD, $j * MEL_GC_ROW_H),
+    return array(mel_gc_rect(mel_gc_at(mel_gc_row_w() - 2 * MEL_GC_PAD, MEL_K_LIST_RULE, MEL_GC_PAD, $j * MEL_GC_ROW_H),
         MEL_K_C_LINE, 'rule0'));
 }
 
@@ -1165,14 +1202,16 @@ function mel_gc_share($prog, $r, $st)
 }
 
 // The plate of the focus of the list (panel 'sel', moved by mel_gc_cursor_changes): row_on, MEL_K_ROW_ON_H high in
-// the middle of row $sel.
+// the middle of row $sel, $w wide (the list of releases: mel_gc_row_w; the online list and the files of a pack, until
+// they are on the root of a page: MEL_GC_LW).
 /**
  * @param int $sel
+ * @param int $w
  * @return MelGcComp
  */
-function mel_gc_sel($sel)
+function mel_gc_sel($sel, $w = MEL_GC_LW)
 {
-    $p = MelKit::plate_at('row_on', 0, intval((MEL_GC_ROW_H - MEL_K_ROW_ON_H) / 2), MEL_GC_LW, MEL_K_ROW_ON_H);
+    $p = MelKit::plate_at('row_on', 0, intval((MEL_GC_ROW_H - MEL_K_ROW_ON_H) / 2), $w, MEL_K_ROW_ON_H);
     return mel_gc_panel('sel', mel_gc_row_geom($sel), $p['defs']);
 }
 
@@ -1506,7 +1545,7 @@ function mel_gc_count($sel, $n)
 }
 
 // Line $j of lines $lv -> array(its place from 1 among the releases on the screen, their number): the lines but that
-// of the group (the group folded: those of the main list). The counter (mel_gc_count_of) and the caption of INFO
+// of the group (the group folded: those of the main list). The counter (mel_gc_counter) and the caption of INFO
 // (mel_info_open).
 /**
  * @param MelGcLv $lv
@@ -1519,18 +1558,34 @@ function mel_gc_place($lv, $j)
     return array($j - $k + 1, $lv['l'] - $k);
 }
 
-// The counter on line $j of lines $lv (mel_gc_count of mel_gc_place); on the line of the group none.
+// The group 'counter' at the right of the hint line (mel_gc_foot): the counter on line $j of lines $lv, "5 / 60" of
+// mel_gc_place (MEL_K_PX_HINT, text 2), at its right; on the line of the group '' (none seen). As wide as the widest
+// counter of the list ("88 / 60": its digits of any figure), whatever the line: its geometry is of no focus, a step of
+// the cursor replaces its children alone (mel_gc_kids).
 /**
  * @param MelGcLv $lv
  * @param int $j
+ * @return MelKitItem
+ */
+function mel_gc_counter($lv, $j)
+{
+    list($p, $n) = mel_gc_place($lv, $j);
+    $w = 0;
+    foreach (range(0, 9) as $d)
+        $w = max($w, MelKit::w(str_repeat((string) $d, strlen((string) $n)) . " / $n", MEL_K_PX_HINT));
+    $s = mel_gc_on_group($lv, $j) ? '' : min($p, $n) . " / $n";
+    return MelKit::group('counter', MelKit::row(array(MelKit::spring(), MelKit::text($s, MEL_K_PX_HINT, MEL_K_C_TEXT2)),
+        0, 'counter', array('w' => $w)));
+}
+
+// The children of group $g (MelKit::group): what a change of it puts in its panel.
+/**
+ * @param MelKitItem $g
  * @return list<MelGcComp>
  */
-function mel_gc_count_of($lv, $j)
+function mel_gc_kids($g)
 {
-    if (mel_gc_on_group($lv, $j))
-        return array();
-    list($p, $n) = mel_gc_place($lv, $j);
-    return mel_gc_count($p - 1, $n);
+    return $g['defs'][0][GComponentDef::specific_def][GCompPanelDef::children];
 }
 
 // The keys of the screen of the list of rid $rid: the cursor, ENTER, INFO, MENU "Действия" (mel_gc_menu, built for the
@@ -1685,19 +1740,49 @@ function mel_gc_scr_in($in, $control)
     return $scr;
 }
 
-// Panel 'hint' of the hint line of list $st (mel_gc_screen; from MEL_GC_LX on MEL_GC_HINT_MID) with the cursor on line
-// $j: at 0, 0, its children in the coordinates of the screen; a step that comes to the group or leaves it replaces them
-// (mel_gc_input).
+// The hint line of list $st with the cursor on line $j of lines $lv, $w wide from its left: the hints
+// (MelKit::hint of mel_gc_screen) at its left, the counter (mel_gc_counter) at its right - one row with a spring.
+// No coordinate: the root of the page sets it (mel_gc_places).
 /**
  * @param MelState $st
+ * @param MelGcLv $lv
  * @param int $j
- * @return list<MelGcComp>
+ * @param int $w
+ * @return MelKitItem
  */
-function mel_gc_hint_defs($st, $j)
+function mel_gc_foot($st, $lv, $j, $w)
 {
     list(, $items) = mel_gc_screen($st, $j);
-    $h = MelKit::hint_at($items, MEL_GC_LX, MEL_GC_HINT_MID);
-    return $h['defs'];
+    return MelKit::row(array(MelKit::hint($items), MelKit::spring(), mel_gc_counter($lv, $j)), 'm', 'foot',
+        array('w' => $w));
+}
+
+// The places of the dense page of list $st (MelKit::page, mel_gc_window) with the cursor on line $j of lines $lv,
+// $tt its words, $what which: head - the title and -s- under it (MelKit::under: a step less under a text than m) the
+// sort tabs (mel_gc_head_row, mel_gc_tabs_row) from the line top; foot - the hint line (mel_gc_foot) on the line
+// bottom; both (the default). Each is the column of the list (MEL_GC_LW wide, its right on the right margin), its rows
+// as wide (fill). A step that comes to the group or leaves it builds the foot alone, its panel gc_foot (mel_gc_input).
+/**
+ * @param MelState $st
+ * @param MelGcText $tt
+ * @param MelGcLv $lv
+ * @param int $j
+ * @param string $what
+ * @return list<array<string, mixed>>
+ */
+function mel_gc_places($st, $tt, $lv, $j, $what = 'both')
+{
+    $out = array();
+    if ($what !== 'foot')
+    {
+        $head = mel_gc_head_row($st, mel_lpv_note($st), MEL_GC_LW);
+        $out[] = array('id' => 'head', 'right' => MEL_GC_LW, 'align' => 'fill', 'line' => 'top',
+            'blocks' => array($head, mel_gc_tabs_row($st, $tt, MEL_GC_LW)), 'gap' => MelKit::under($head, 'm'));
+    }
+    if ($what !== 'head')
+        $out[] = array('id' => 'foot', 'right' => MEL_GC_LW, 'align' => 'fill', 'line' => 'bottom',
+            'blocks' => array(mel_gc_foot($st, $lv, $j, MEL_GC_LW)));
+    return $out;
 }
 
 // The remote has the colour keys, as the vendor screens check it
@@ -1736,7 +1821,7 @@ function mel_gc_sort_word($st, $k)
     return $k === 'seeds' && mel_rows_debrid($st['rows']) ? 'sort_cached' : "sort_$k";
 }
 
-// The sort tabs over the list (MelKit::tabs, from MEL_GC_LX on MEL_GC_TABS_MID), panel 'sort': each colour key as
+// The sort tabs over the list (MelKit::tabs; no coordinate), panel 'sort': each colour key as
 // its dot and its label, the green one "Cached" in a Debrid list (mel_rows_debrid); the sort of the list on its
 // plate with its direction (an arrow: down by default, up reversed).
 /**
@@ -1750,31 +1835,60 @@ function mel_gc_sort_tabs($st, $tt)
     foreach (mel_gc_sort_keys() as $k => $key)
         $tabs[] = array('key' => $key[1], 'label' => $tt[mel_gc_sort_word($st, $k)],
             'state' => $k === $st['sort'] ? 'on' : '', 'up' => $k === $st['sort'] && $st['sort_rev']);
-    return MelKit::group('sort', MelKit::tabs($tabs, MEL_GC_LX, MEL_GC_TABS_MID));
+    return MelKit::group('sort', MelKit::tabs($tabs));
 }
 
-// Right of the row of the tabs, right-aligned to $right on MEL_GC_TABS_MID: the number of the source errors in
-// amber (mel_errors_shown; the online list has none, its MENU has them). -> array(its children, the right edge of
-// what is left of it: $right with no number).
+// The row of the sort tabs of list $st, $w wide from its left, $tt its words: the tabs (mel_gc_sort_tabs; a remote
+// with no colour keys: their place kept empty, MEL_K_TAB_H high) at its left; at its right the number of the source
+// errors in amber (mel_errors_shown; the online list has none, its MENU has them) and before it the name of the source
+// (mel_gc_from) in what the tabs leave; -MEL_K_HINT_GAP- at least between them. The texts on the line of the labels of
+// the tabs. No coordinate: the root of the page sets it (mel_gc_places).
 /**
  * @param MelState $st
  * @param MelGcText $tt
- * @param int $right
- * @return array{list<MelGcComp>, int}
+ * @param int $w
+ * @return MelKitItem
  */
-function mel_gc_tabs_errors($st, $tt, $right)
+function mel_gc_tabs_row($st, $tt, $w)
 {
-    if (!mel_errors_shown($st['errors']))
-        return array(array(), $right);
-    $text = str_replace('{n}', strval(mel_errors_total($st['errors'])), $tt['errors']);
-    $w = MelKit::w($text, MEL_K_PX_SECONDARY);
-    $e = MelKit::text_at($text, MEL_K_PX_SECONDARY, MEL_K_C_WARN, $right - $w, MEL_GC_TABS_MID);
-    return array($e['defs'], $right - $w - MEL_K_HINT_GAP);
+    $tabs = mel_gc_color_keys() ? mel_gc_sort_tabs($st, $tt) : MelKit::blank(MEL_K_TAB_H);
+    $room = $w - ($tabs['defs'] ? $tabs['x1'] - $tabs['x0'] + MEL_K_HINT_GAP : 0);
+    $right = array();
+    if (mel_errors_shown($st['errors']))
+    {
+        $e = MelKit::text(str_replace('{n}', strval(mel_errors_total($st['errors'])), $tt['errors']),
+            MEL_K_PX_SECONDARY, MEL_K_C_WARN);
+        $right[] = $e;
+        $room -= $e['x1'] - $e['x0'] + MEL_K_HINT_GAP;
+    }
+    $from = mel_gc_from($st, $room);
+    if ($from !== null)
+        array_unshift($right, $from);
+    return MelKit::row(array_merge(array($tabs, MelKit::spring()), $right), MEL_K_HINT_GAP, 'tabs row',
+        array('w' => $w));
 }
 
-// Right of the row of the tabs, right-aligned to $right on MEL_GC_TABS_MID (left of the number of the errors,
-// mel_gc_tabs_errors): the name of the source of the list after its icon (two ready profiles or more, sources.php:
-// mel_src_name), in what the tabs leave from $left (less than a few letters: no name).
+// The name of the source of list $st after its icon (two ready profiles or more, sources.php: mel_src_name), in $room
+// at most, 300 px at most (less than a few letters: none, null) - the right of the row of the tabs (mel_gc_tabs_row).
+/**
+ * @param MelState $st
+ * @param int $room
+ * @return MelKitItem|null
+ */
+function mel_gc_from($st, $room)
+{
+    $from = mel_src_in_menu() ? mel_src_name(mel_src_now($st)) : '';
+    $room = min(300, $room);
+    if ($from === '' || $room < 80)
+        return null;
+    $i = MelKit::icon('k_icon_layers', MEL_K_ICON_SORT, MEL_K_C_TEXT3);
+    $t = MelKit::text($from, MEL_K_PX_ROW, MEL_K_C_TEXT2,
+        array('w' => $room - ($i['x1'] - $i['x0']) - MEL_K_KEY_DOT_GAP));
+    return MelKit::row(array($i, $t), MEL_K_KEY_DOT_GAP, 'from');
+}
+
+// The name of the source (mel_gc_from) on a screen not yet on the root of a page - the online list (view_online.php):
+// right-aligned to $right on MEL_GC_TABS_MID, in what the tabs leave from $left.
 /**
  * @param MelState $st
  * @param int $left
@@ -1783,15 +1897,10 @@ function mel_gc_tabs_errors($st, $tt, $right)
  */
 function mel_gc_tabs_from($st, $left, $right)
 {
-    $from = mel_src_in_menu() ? mel_src_name(mel_src_now($st)) : '';
-    $room = min(300, $right - $left);
-    if ($from === '' || $room < 80)
+    $row = mel_gc_from($st, $right - $left);
+    if ($row === null)
         return array();
-    $i = MelKit::icon('k_icon_layers', MEL_K_ICON_SORT, MEL_K_C_TEXT3);
-    $t = MelKit::text($from, MEL_K_PX_ROW, MEL_K_C_TEXT2,
-        array('w' => $room - ($i['x1'] - $i['x0']) - MEL_K_KEY_DOT_GAP));
-    $row = MelKit::row_at(array($i, $t), MEL_K_KEY_DOT_GAP, 0, MEL_GC_TABS_MID, 'from');
-    $row = MelKit::move($row, $right - $row['x1'], 0);
+    $row = MelKit::move($row, $right - $row['x1'], (int) round(MEL_GC_TABS_MID - $row['cy']));
     return $row['defs'];
 }
 
@@ -1816,13 +1925,14 @@ function mel_gc_window($st, $sel, $top)
     $d[] = mel_gc_panel('card', mel_gc_at(MEL_GC_CW, MEL_GC_CARD_BOTTOM - MEL_GC_CY, MEL_GC_CX, MEL_GC_CY),
         mel_gc_line_card($st, $lv, $sel));
 
-    // The yellow line of "Онлайн" (view_online.php) in the row of the title.
-    $d = array_merge($d, mel_gc_head($st, mel_lpv_note($st)));
+    // The head (the title, the tabs) and the hint line on the dense page (mel_gc_places).
+    $page = MelKit::page('dense', 'gc', array(), mel_gc_places($st, $tt, $lv, $sel));
+    $d = array_merge($d, $page['defs']);
 
     // Viewport: clipping panel 'list'; the inner panel 'rows' (as high as all the lines) moves to scroll, the lines of
     // the window (mel_gc_rows_span) in it at their places, the rules of the group after them.
     $prog = isset($st['gc_prog']) ? $st['gc_prog'] : array();
-    $in = array(mel_gc_sel($sel));
+    $in = array(mel_gc_sel($sel, mel_gc_row_w()));
     list($lo, $hi) = mel_gc_rows_span($top, $n);
     for ($j = $lo; $j < $hi; $j++)
         $in[] = mel_gc_line_comp($st, $lv, $j, $tt, $cols, $j === $sel, $prog);
@@ -1832,32 +1942,20 @@ function mel_gc_window($st, $sel, $top)
     if ($n === 0)
     {
         $e = MelKit::text_at(mel_tr($tt['lang'], 'err_no_streams'), MEL_K_PX_STATUS_TITLE, MEL_K_C_TEXT2,
-            MEL_GC_LX + MEL_GC_PAD, MEL_GC_LY + MEL_GC_ROW_H / 2, array('w' => MEL_GC_LW - 2 * MEL_GC_PAD));
+            MEL_GC_LX + MEL_GC_PAD, MEL_GC_LY + MEL_GC_ROW_H / 2, array('w' => mel_gc_row_w() - 2 * MEL_GC_PAD));
         $d = array_merge($d, $e['defs']);
     }
     else
-        $d[] = mel_gc_panel('list', mel_gc_at(MEL_GC_LW, MEL_GC_VIS * MEL_GC_ROW_H, MEL_GC_LX, MEL_GC_LY),
+        $d[] = mel_gc_panel('list', mel_gc_at(mel_gc_row_w(), MEL_GC_VIS * MEL_GC_ROW_H, MEL_GC_LX, MEL_GC_LY),
             array(mel_gc_panel('rows', mel_gc_rows_geom($top, $n), $in, 0)), 0);
+    // The scroll bar inside the right margin (mel_gc_bar_x).
     if ($n > MEL_GC_VIS)
     {
-        $d[] = mel_gc_rect(mel_gc_at(6, MEL_GC_VIS * MEL_GC_ROW_H, MEL_GC_LX + MEL_GC_LW + 10, MEL_GC_LY),
+        $d[] = mel_gc_rect(mel_gc_at(MEL_GC_SCROLL_W, MEL_GC_VIS * MEL_GC_ROW_H, mel_gc_bar_x(), MEL_GC_LY),
             MEL_K_C_SCROLL_TRACK);
-        $d[] = mel_gc_rect(mel_gc_thumb_geom($top, $n), MEL_K_C_SCROLL_THUMB, 'thumb');
+        $d[] = mel_gc_rect(mel_gc_thumb_geom($top, $n, MEL_GC_VIS, MEL_GC_LY, mel_gc_bar_x()), MEL_K_C_SCROLL_THUMB,
+            'thumb');
     }
-    $d[] = mel_gc_panel('hint', mel_gc_at(1920, 1080, 0, 0), mel_gc_hint_defs($st, $sel));
-    $right = MEL_GC_LX + MEL_GC_LW - MEL_GC_PAD;
-    $d[] = mel_gc_panel('counter', mel_gc_at(MEL_GC_COUNT_W, MEL_K_KEY_H, $right - MEL_GC_COUNT_W,
-        MEL_GC_HINT_MID - intval(MEL_K_KEY_H / 2)), mel_gc_count_of($lv, $sel));
-    $left = MEL_GC_LX;
-    if (mel_gc_color_keys())
-    {
-        $tabs = mel_gc_sort_tabs($st, $tt);
-        $d = array_merge($d, $tabs['defs']);
-        $left = $tabs['x1'] + MEL_K_HINT_GAP;
-    }
-    // Outside the tabs: a remote without the colour keys has them too.
-    list($errs, $right) = mel_gc_tabs_errors($st, $tt, $right);
-    $d = array_merge($d, $errs, mel_gc_tabs_from($st, $left, $right));
     // The slot of the overlay, the last: "Действия" (mel_gc_menu) opens in it.
     $d[] = mel_ovl_slot();
 
@@ -2341,16 +2439,20 @@ function mel_gc_input($in)
     $ch = mel_gc_cursor_changes($top, $nsel, $ntop, $n, function ($j) use ($st, $lv, $tt, $cols, $prog)
     {
         return mel_gc_line_comp($st, $lv, $j, $tt, $cols, false, $prog);
-    });
+    }, MEL_GC_VIS, MEL_GC_LY, mel_gc_bar_x());
     // The focus brightness moves with the line.
     $ch[] = mel_gc_change("r$sel", null, GCOMP_TRANSITION_NONE,
         mel_gc_line_items($st, $lv, $sel, $tt, $cols, false, $prog));
     $ch[] = mel_gc_change("r$nsel", null, GCOMP_TRANSITION_NONE,
         mel_gc_line_items($st, $lv, $nsel, $tt, $cols, true, $prog));
     $ch[] = mel_gc_change('card', null, GCOMP_TRANSITION_NONE, mel_gc_line_card($st, $lv, $nsel));
-    $ch[] = mel_gc_change('counter', null, GCOMP_TRANSITION_NONE, mel_gc_count_of($lv, $nsel));
-    // To the group or off it: "Сведения" goes or comes back.
+    // To the group or off it: "Сведения" goes or comes back - the hint line anew (its counter too); else the counter.
     if (mel_gc_on_group($lv, $nsel) !== mel_gc_on_group($lv, $sel))
-        $ch[] = mel_gc_change('hint', null, GCOMP_TRANSITION_NONE, mel_gc_hint_defs($st, $nsel));
+    {
+        $foot = MelKit::page('dense', 'gc', array(), mel_gc_places($st, $tt, $lv, $nsel, 'foot'));
+        $ch[] = mel_gc_change('gc_foot', null, GCOMP_TRANSITION_NONE, mel_gc_kids($foot));
+    }
+    else
+        $ch[] = mel_gc_change('counter', null, GCOMP_TRANSITION_NONE, mel_gc_kids(mel_gc_counter($lv, $nsel)));
     return mel_gc_changes_act($ch, $nsel, $ntop);
 }
