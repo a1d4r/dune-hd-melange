@@ -1626,7 +1626,7 @@ function mel_gc_card_top($st, $col)
 }
 
 // The group 'card' of card $it (mel_gc_card_box, mel_gc_group_box; null: none, the group empty): MEL_GC_CW x
-// MEL_GC_CARD_H whatever is in it - a step of the cursor replaces its children alone (mel_gc_line_card).
+// MEL_GC_CARD_H whatever is in it - a step of the cursor replaces its children alone (mel_gc_kids_change).
 /**
  * @param MelKitItem|null $it
  * @return MelKitItem
@@ -1634,17 +1634,6 @@ function mel_gc_card_top($st, $col)
 function mel_gc_card_group($it)
 {
     return MelKit::group('card', $it !== null ? $it : MelKit::blank(0), array('w' => MEL_GC_CW, 'h' => MEL_GC_CARD_H));
-}
-
-// Children of 'card' of row $sel of list $st (mel_gc_card_box): what a step of the cursor puts in it.
-/**
- * @param MelState $st
- * @param int $sel
- * @return list<MelGcComp>
- */
-function mel_gc_card($st, $sel)
-{
-    return mel_gc_kids(mel_gc_card_group(mel_gc_card_box($st, $sel)), 'card');
 }
 
 // "4 раздачи", "13 releases": $n rows of the tier.
@@ -1679,17 +1668,6 @@ function mel_gc_group_box($st, $lv)
     return mel_gc_card_top($st, MelKit::stack($b, 's', 'side'));
 }
 
-// Children of 'card' on the line of the group of lines $lv of list $st (mel_gc_group_box).
-/**
- * @param MelState $st
- * @param MelGcLv $lv
- * @return list<MelGcComp>
- */
-function mel_gc_group_card($st, $lv)
-{
-    return mel_gc_kids(mel_gc_card_group(mel_gc_group_box($st, $lv)), 'card');
-}
-
 // The card of line $j of lines $lv of list $st: of the group mel_gc_group_box, of a row mel_gc_card_box.
 /**
  * @param MelState $st
@@ -1700,18 +1678,6 @@ function mel_gc_group_card($st, $lv)
 function mel_gc_line_box($st, $lv, $j)
 {
     return mel_gc_on_group($lv, $j) ? mel_gc_group_box($st, $lv) : mel_gc_card_box($st, mel_gc_row_of($lv, $j));
-}
-
-// Children of 'card' of line $j of lines $lv of list $st (mel_gc_line_box): what a step of the cursor puts in it.
-/**
- * @param MelState $st
- * @param MelGcLv $lv
- * @param int $j
- * @return list<MelGcComp>
- */
-function mel_gc_line_card($st, $lv, $j)
-{
-    return mel_gc_kids(mel_gc_card_group(mel_gc_line_box($st, $lv, $j)), 'card');
 }
 
 // Bit rate: "59 Мбит/с", "≈ 7.4 Mbps" (one decimal under 10).
@@ -1822,6 +1788,18 @@ function mel_gc_kids($it, $id)
             return $c[GComponentDef::specific_def][GCompPanelDef::children];
     }
     return array();
+}
+
+// The change of the panel of id $id among the components of item $it that puts its children there (mel_gc_kids), its
+// place kept: what a step of the cursor does to the card, the counter, a place of the page.
+/**
+ * @param MelKitItem $it
+ * @param string $id
+ * @return MelGcChange
+ */
+function mel_gc_kids_change($it, $id)
+{
+    return mel_gc_change($id, null, GCOMP_TRANSITION_NONE, mel_gc_kids($it, $id));
 }
 
 // The keys of the screen of the list of rid $rid: the cursor, ENTER, INFO, MENU "Действия" (mel_gc_menu, built for the
@@ -2741,7 +2719,7 @@ function mel_gc_input($in)
     $prog = isset($st['gc_prog']) ? $st['gc_prog'] : array();
     // The window of lines follows the top, the focus brightness moves with the line (mel_gc_cursor_changes).
     $ch = mel_gc_cursor_changes($sel, $top, $nsel, $ntop, $n, mel_gc_line_mk($st, $lv, $tt, $cols, $prog));
-    $ch[] = mel_gc_change('card', null, GCOMP_TRANSITION_NONE, mel_gc_line_card($st, $lv, $nsel));
+    $ch[] = mel_gc_kids_change(mel_gc_card_group(mel_gc_line_box($st, $lv, $nsel)), 'card');
     // Other hints (mel_gc_hints: to the group or off it, "Сведения" goes or comes back) - the hint line anew, its
     // counter too, the place of the page alone; else the counter.
     $cnt = mel_gc_line_counter($lv, $nsel);
@@ -2751,9 +2729,9 @@ function mel_gc_input($in)
         $foot = MelKit::page('dense', MEL_GC_PAGE, array(),
             mel_gc_places(array(MEL_GC_FOOT => mel_gc_foot($hint, $cnt, MEL_GC_LW))));
         $id = MelKit::place_id(MEL_GC_PAGE, MEL_GC_FOOT);
-        $ch[] = mel_gc_change($id, null, GCOMP_TRANSITION_NONE, mel_gc_kids($foot, $id));
+        $ch[] = mel_gc_kids_change($foot, $id);
     }
     else
-        $ch[] = mel_gc_change('counter', null, GCOMP_TRANSITION_NONE, mel_gc_kids($cnt, 'counter'));
+        $ch[] = mel_gc_kids_change($cnt, 'counter');
     return mel_gc_changes_act($ch, $nsel, $ntop);
 }

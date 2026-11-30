@@ -1043,19 +1043,6 @@ function mel_lpv_card_box($st, $v, $L, $j)
         mel_lpv_card($st, $v, mel_lpv_row_of($L, $j)));
 }
 
-// Children of 'card' of line $j of lines $L of view $v (mel_lpv_card_box): what a step of the cursor puts in it.
-/**
- * @param MelState $st
- * @param MelLpView $v
- * @param list<MelLpLine> $L
- * @param int $j
- * @return list<MelGcComp>
- */
-function mel_lpv_card_of($st, $v, $L, $j)
-{
-    return mel_gc_kids(mel_lpv_card_box($st, $v, $L, $j), 'card');
-}
-
 // The card of row $i (of the list, not of the screen) of view $v, stacks of the kit as the card of a release
 // (mel_gc_card_box): beside the poster (mel_gc_card_top, its column MEL_GC_PH high) the balancer (MEL_K_PX_LIST_LEAD)
 // and "до 2160p"; under it (-m-) the fields (mel_gc_field, -s- apart): the voice, the quality ("до 2160p", else
@@ -1272,8 +1259,8 @@ function mel_lpv_move($in, $st)
     // The first line of the screen before and after: the balancer over the voice comes or goes (mel_lpv_row_items).
     foreach (array_diff(array_unique(array($top, $ntop)), array($sel, $nsel)) as $j)
         $ch[] = mel_gc_line_change($j, mel_lpv_row_items($v, $L, $j, $c, false, $ntop, $lang));
-    $ch[] = mel_gc_change('card', null, GCOMP_TRANSITION_NONE, mel_lpv_card_of($st, $v, $L, $nsel));
-    $ch[] = mel_gc_change('counter', null, GCOMP_TRANSITION_NONE, mel_gc_kids(mel_lpv_counter($v, $L, $nsel), 'counter'));
+    $ch[] = mel_gc_kids_change(mel_lpv_card_box($st, $v, $L, $nsel), 'card');
+    $ch[] = mel_gc_kids_change(mel_lpv_counter($v, $L, $nsel), 'counter');
     return mel_gc_changes_act($ch, $nsel, $ntop);
 }
 
