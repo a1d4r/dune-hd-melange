@@ -1064,12 +1064,13 @@ function mel_lpv_card($st, $v, $i, $q = null)
     $bal = $q !== null;
     $q = $bal ? $q : $r['quality'];
     $lang = mel_gc_lang($st);
-    $so = array('w' => MEL_GC_CW - (mel_img($st['movie']['poster']) !== '' ? MEL_GC_PW + MEL_K_GAP_M : 0));
+    $poster = mel_img($st['movie']['poster']) !== '';
+    $so = array('w' => mel_gc_side_w($poster));
     $side = array(MelKit::text($r['src'], MEL_K_PX_LIST_LEAD, MEL_K_C_TEXT1, $so));
     if ($q !== '')
         $side[] = MelKit::text(mel_lpv_tr($lang, 'lp_side_q', array('q' => $q)), MEL_K_PX_ROW, MEL_K_C_TEXT2, $so);
     // Under the poster's place even without a poster.
-    $blocks = array(mel_gc_card_top($st, MelKit::stack($side, 's', 'side', array('h' => MEL_GC_PH))));
+    $blocks = array(mel_gc_card_top($poster, MelKit::stack($side, 's', 'side', array('h' => MEL_GC_PH))));
     $gaps = array();
     $fields = $bal ? array() : array(array('lp_card_voice', mel_lpv_voice_text($v, $r, $lang)));
     $fields[] = array('lp_card_quality', $q !== '' ? mel_lpv_tr($lang, 'lp_side_q', array('q' => $q)) :

@@ -1532,8 +1532,8 @@ function mel_gc_card_box($st, $sel)
     $tt = mel_gc_text(mel_gc_lang($st));
     $w = MEL_GC_CW;
     $vls = MEL_GC_LH - MEL_K_PX_ROW;
-    // Beside the poster; without a poster at the left edge.
-    $sw = $w - (mel_img($st['movie']['poster']) !== '' ? MEL_GC_PW + MEL_K_GAP_M : 0);
+    $poster = mel_img($st['movie']['poster']) !== '';
+    $sw = mel_gc_side_w($poster);
     $side = array();
     $gaps = array();
     if ($r['size'] > 0)
@@ -1592,7 +1592,7 @@ function mel_gc_card_box($st, $sel)
             $gaps[] = 's';
         }
     }
-    $top = mel_gc_card_top($st, MelKit::stack($side, $gaps, 'side', array('h' => MEL_GC_PH)));
+    $top = mel_gc_card_top($poster, MelKit::stack($side, $gaps, 'side', array('h' => MEL_GC_PH)));
 
     // Under the poster's place even without a poster: the name and the fields below it.
     $name = mel_clean($r['label']);
@@ -1610,19 +1610,30 @@ function mel_gc_card_box($st, $sel)
     return MelKit::stack($blocks, $gaps, 'card');
 }
 
-// The top of the card of list $st: with a poster the place of the poster (its picture is of the page: mel_gc_places,
-// not of the card a step replaces) and -m- the column $col beside it, both from its top (MelKit::hang); without one
-// the column alone, at the left edge.
+// The top of a card of the left column: with a poster ($has_poster) the place of the poster (its picture is of the
+// page: mel_gc_places, not of the card a step replaces) and -m- the column $col beside it, both from its top
+// (MelKit::hang); without one the column alone, at the left edge. $col as wide as mel_gc_side_w at most.
 /**
- * @param MelState $st
+ * @param bool $has_poster
  * @param MelKitItem $col
  * @return MelKitItem
  */
-function mel_gc_card_top($st, $col)
+function mel_gc_card_top($has_poster, $col)
 {
-    if (mel_img($st['movie']['poster']) === '')
+    if (!$has_poster)
         return $col;
     return MelKit::row(array(MelKit::hang(MelKit::image('', MEL_GC_PW, MEL_GC_PH)), MelKit::hang($col)), 'm', 'card top');
+}
+
+// The width of the column beside the poster in a card of the left column (mel_gc_card_top): the card (MEL_GC_CW) less
+// the poster and the -m- after it; without a poster ($has_poster false) the whole card.
+/**
+ * @param bool $has_poster
+ * @return int
+ */
+function mel_gc_side_w($has_poster)
+{
+    return MEL_GC_CW - ($has_poster ? MEL_GC_PW + MEL_K_GAP_M : 0);
 }
 
 // The group 'card' of card $it (mel_gc_card_box, mel_gc_group_box; null: none, the group empty): MEL_GC_CW x
@@ -1660,12 +1671,13 @@ function mel_gc_tier_count($tt, $n)
 function mel_gc_group_box($st, $lv)
 {
     $tt = mel_gc_text(mel_gc_lang($st));
-    $o = array('w' => MEL_GC_CW - (mel_img($st['movie']['poster']) !== '' ? MEL_GC_PW + MEL_K_GAP_M : 0));
+    $poster = mel_img($st['movie']['poster']) !== '';
+    $o = array('w' => mel_gc_side_w($poster));
     $b = array(MelKit::text(mel_gc_tier_count($tt, $lv['t']), MEL_K_PX_LIST_LEAD, MEL_K_C_TEXT1, $o),
         MelKit::text($tt['tier_card'], MEL_K_PX_ROW, MEL_K_C_TEXT2, $o));
     if ($lv['t'] < $lv['n'])
         $b[] = MelKit::text($lv['o'] ? $tt['tier_hide'] : $tt['tier_show'], MEL_K_PX_SECONDARY, MEL_K_C_TEXT2, $o);
-    return mel_gc_card_top($st, MelKit::stack($b, 's', 'side'));
+    return mel_gc_card_top($poster, MelKit::stack($b, 's', 'side'));
 }
 
 // The card of line $j of lines $lv of list $st: of the group mel_gc_group_box, of a row mel_gc_card_box.
