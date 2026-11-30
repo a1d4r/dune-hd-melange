@@ -2,6 +2,9 @@
 
 **English version**
 
+## Unreleased
+- Fixed: on r25 firmware, rows added or removed on the server sometimes took up to an hour to reach the catalog. Now it takes at most 10 minutes, as promised in 0.57.2: Melange updates the list when you open the catalog, and the change shows the next time you open it.
+
 ## 0.73.0 — 30.11.2026
 - **The "The server did not create the config" window on the Dune.** When you save the settings from a phone and the AIOStreams server does not create the config, the Dune now shows the "The server did not create the config" window with the reason. The window may also have a line of advice under the reason: "Try again later or choose another template on the settings page" if the server refused and said why (only "Try again later" if your own server refused at the check), "Try again later" if there was no connection to the server or it answered with an error and gave no reason. For a request limit, a certificate that is not accepted or a wrong server address, the window has the reason alone. The settings screen used to wait 45 seconds and then show "Config not created" without the reason. The new window appears only when a config is being created; if the server does not update a config you already have, the page on your phone shows the reason.
 - Long addon addresses in the text of the AIOStreams server are now cut to the host, in the windows on the Dune and on the page on your phone: "Addon Comet (https://comet.example/…) is disabled". The reason is no longer lost behind the address.
@@ -9,6 +12,7 @@
 - Fixed: in a browser without JavaScript, the settings page said "Saved. The Dune picks up the settings automatically." even when the AIOStreams server did not create or update the config. Now it shows the same line as with the script: "The config on the AIOStreams server was not created: …" or "… was not updated: …".
 - Internal: the log from "Download the log" now has the records of the settings page, including the reply of the AIOStreams server when it does not create or update a config. Addresses with keys, IPs and identifiers are hidden in them.
 - **Ongoing series stay in Continue Watching.** If you have watched every episode that is out and the next episode of the same season has a release date, the series stays in Continue Watching. Melange used to show it as watched. The poster has the number of the next episode and a clock in the bottom right corner, and the line above the rows says when the episode comes out: "S3 E10 comes out 4 December". A series whose next episode has no date yet, or with only the next season announced, is shown as watched, as before.
+- **A check before the player on r22 firmware.** Before it starts the player, Melange now runs the same check as the Dune's own movie card. It already did this on r24. This should stop the Dune from dropping to the main menu when a movie starts.
 
 ## 0.72.0 — 29.11.2026
 - **New settings screen on the Dune.** The "Apps → Melange" screen (also the gear in the catalog and "Melange settings" in "Actions") now shows the QR code of the settings page as soon as it opens, so the "Set up from a phone" button and its window are gone. The screen has the status and the list of sources. The buttons are "Open the catalog" and "Change the link"; while there is nothing to watch through yet, the only button is "Quick setup: torrents". After you save the settings on your phone, the screen updates by itself, and "Change the link" changes the code on the same screen. If the Dune has no network address, the screen shows the reason in place of the code.
@@ -388,7 +392,9 @@ First public release. What it does:
 ---
 
 **Russian version**
-- **A check before the player on r22 firmware.** Before it starts the player, Melange now runs the same check as the Dune's own movie card. It already did this on r24. This should stop the Dune from dropping to the main menu when a movie starts.
+
+## Не выпущено
+- Исправлено: на прошивке r25 новые и убранные на сервере ряды иногда доходили до каталога только через час. Теперь, как и обещано в 0.57.2, они доходят не позже чем через 10 минут: Melange обновляет список при открытии каталога, и изменения видны со следующего открытия.
 
 ## 0.73.0 — 30.11.2026
 - **Окно «Сервер не создал конфиг» на Дюне.** Если вы сохранили настройки с телефона, а сервер AIOStreams не создал конфиг, Дюна теперь показывает окно «Сервер не создал конфиг» с причиной. Под причиной отдельной строкой бывает совет: «Попробуйте ещё раз позже или выберите другой шаблон на странице настроек», если сервер отказал и объяснил почему (если отказал свой сервер при проверке, только «Попробуйте ещё раз позже»), и «Попробуйте ещё раз позже», если не было связи с сервером или он ответил ошибкой без объяснения. При лимите запросов, непринятом сертификате или неверном адресе сервера в окне только причина. Раньше экран настроек ждал 45 секунд и показывал «Конфиг не создан» без причины. Новое окно появляется, только когда конфиг создаётся; если сервер не обновил уже созданный конфиг, причина видна на странице в телефоне.
