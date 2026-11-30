@@ -330,10 +330,10 @@ function mel_tsf_fold_word($s, $lang)
 
 // The window of screen $s: the dense page of the list of releases (mel_gc_places) over the dark picture cat_card0 under
 // the shade of the windows (not the picture of the screens with no title: the settings on the TV, the kit error
-// screen) - the poster (none: MelKit::no_poster), the card of the line in focus (mel_tsf_card_box), the title, in the
-// place of the tabs the note of the pack of a card (mel_tsf_note) or the row of the tabs (mel_tsf_tabs), the hint line
-// («P+ P−» with more lines than the screen) with the counter (mel_tsf_counter), the window of the lines (mel_gc_list_box
-// of mel_tsf_line_mk) and the scroll bar (mel_gc_bar).
+// screen) - the poster (none: MelKit::no_poster), the card of the line in focus (mel_tsf_card_box), the title
+// (mel_gc_head_row), in the place of the tabs the note of the pack of a card (mel_tsf_note) or the row of the tabs
+// (mel_tsf_tabs), the hint line («P+ P−» with more lines than the screen) with the counter (mel_tsf_counter), the
+// window of the lines (mel_gc_list_box of mel_tsf_line_mk) and the scroll bar (mel_gc_bar).
 /**
  * @param MelTsfScreen $s
  * @return list<MelGcComp>
@@ -355,7 +355,7 @@ function mel_tsf_window($s)
         MEL_GC_POSTER => $poster !== '' ? $poster : MelKit::no_poster($c !== null ? $c['head'] : $s['e']['title'],
             MEL_TSL_ICON, MEL_GC_PW, MEL_GC_PH),
         MEL_GC_CARD => mel_tsf_card_box($s, $sel, $lang),
-        MEL_GC_HEAD => MelKit::text($head, MEL_K_PX_PAGE_TITLE, MEL_K_C_TEXT1, array('w' => MEL_GC_LW)),
+        MEL_GC_HEAD => mel_gc_head_row($head, '', ''),
         MEL_GC_TABS => $c !== null ? mel_tsf_note($c, $lang) : mel_tsf_tabs($s, $lang),
         MEL_GC_FOOT => mel_gc_foot($hint, mel_tsf_counter($s, $sel)),
         MEL_GC_LIST => mel_gc_list_box($n, $sel, $top, mel_tsf_line_mk($s, $lang), MEL_GC_VIS),

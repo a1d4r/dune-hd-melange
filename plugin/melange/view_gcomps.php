@@ -674,20 +674,20 @@ function mel_gc_title($st)
     return array($title, $st['e'] > 0 ? mel_ep_code($mv, $st['s'], $st['e']) : '');
 }
 
-// The row of the title of list $st, MEL_GC_LW wide from its left: the title (mel_gc_title, MEL_K_PX_PAGE_TITLE) at its
-// left, whole when it fits; "S5 E3" of an episode (MEL_K_PX_STATUS_TITLE, text 2) at its right end; line $note in
-// amber ('' none: mel_lpv_note) -l- before it, in the room the title leaves, 300 px at least (the title cut then);
-// -l- at least between them. One row with a spring: the smaller texts on the baseline of the title. No coordinate:
-// the root of the page sets it (mel_gc_places).
+// The row of the title of a screen of the dense page (a list: mel_gc_title; the files of a pack), MEL_GC_LW wide from
+// its left: title $title (MEL_K_PX_PAGE_TITLE) at its left, whole when it fits; $ep, "S5 E3" of an episode
+// (MEL_K_PX_STATUS_TITLE, text 2; '' none) at its right end; line $note in amber ('' none: mel_lpv_note) -l- before
+// it, in the room the title leaves, 300 px at least (the title cut then); -l- at least between them. One row with a
+// spring: the smaller texts on the baseline of the title. No coordinate: the root of the page sets it (mel_gc_places).
 /**
- * @param MelState $st
+ * @param string $title
+ * @param string $ep
  * @param string $note
  * @return MelKitItem
  */
-function mel_gc_head_row($st, $note)
+function mel_gc_head_row($title, $ep, $note)
 {
     $w = MEL_GC_LW;
-    list($title, $ep) = mel_gc_title($st);
     $right = array();
     // Where the note ends: before "S5 E3".
     $nr = $w;
@@ -2213,7 +2213,8 @@ function mel_gc_window($st, $sel, $top)
     $lv = mel_gc_lv($st);
     $tt = mel_gc_text(mel_gc_lang($st));
     $cols = mel_gc_cols_st($st);
-    $head = mel_gc_head_row($st, mel_lpv_note($st));
+    list($title, $ep) = mel_gc_title($st);
+    $head = mel_gc_head_row($title, $ep, mel_lpv_note($st));
     $tabs = mel_gc_tabs_row($st, $tt);
     $foot = mel_gc_foot(mel_gc_hints($st, $lv, $tt, $sel), mel_gc_line_counter($lv, $sel));
     $page = mel_gc_places(array(MEL_GC_POSTER => $mv['poster'],

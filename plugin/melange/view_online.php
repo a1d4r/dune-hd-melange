@@ -1108,8 +1108,9 @@ function mel_lpv_window($st, $sel, $top)
     $L = mel_lpv_lines($v);
     $n = count($L);
     list(, $hint) = mel_lpv_screen($st, $L);
+    list($title, $ep) = mel_gc_title($st);
     $page = mel_gc_places(array(MEL_GC_POSTER => $mv['poster'], MEL_GC_CARD => mel_lpv_card_box($st, $v, $L, $sel),
-        MEL_GC_HEAD => mel_gc_head_row($st, $v['note']), MEL_GC_TABS => mel_lpv_tabs($st, $L),
+        MEL_GC_HEAD => mel_gc_head_row($title, $ep, $v['note']), MEL_GC_TABS => mel_lpv_tabs($st, $L),
         MEL_GC_FOOT => mel_gc_foot($hint, mel_lpv_counter($v, $L, $sel)),
         MEL_GC_LIST => $n > 0 ? mel_gc_list_box($n, $sel, $top, mel_lpv_line_mk($v, $L, mel_lpv_cols_st($v, $L), $top,
             $lang), MEL_GC_VIS) : null,
