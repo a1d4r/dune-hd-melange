@@ -2144,8 +2144,8 @@ function mel_gc_sort_tabs($st, $tt)
  */
 function mel_gc_tabs_row($st, $tt, $w)
 {
-    $tabs = mel_gc_color_keys() ? mel_gc_sort_tabs($st, $tt) : MelKit::blank(MEL_K_TAB_H);
-    $room = $w - ($tabs['defs'] ? $tabs['x1'] - $tabs['x0'] + MEL_K_HINT_GAP : 0);
+    $tabs = mel_gc_color_keys() ? mel_gc_sort_tabs($st, $tt) : null;
+    $room = $w - ($tabs !== null ? $tabs['x1'] - $tabs['x0'] + MEL_K_HINT_GAP : 0);
     $right = array();
     if (mel_errors_shown($st['errors']))
     {
@@ -2157,8 +2157,24 @@ function mel_gc_tabs_row($st, $tt, $w)
     $from = mel_gc_from($st, $room);
     if ($from !== null)
         array_unshift($right, $from);
-    return MelKit::row(array_merge(array($tabs, MelKit::spring()), $right), MEL_K_HINT_GAP, 'tabs row',
-        array('w' => $w));
+    return mel_gc_tabs_line($tabs, $right, $w);
+}
+
+// The row of the tabs of a list, $w wide from its left: its tabs $tabs at its left (null: none - a remote with no
+// colour keys, a list with no tab; their place kept empty, MEL_K_TAB_H high, the row where it is with them), the
+// items $right at its right end, -MEL_K_HINT_GAP- at least between them all; the texts on the baseline of the labels
+// of the tabs (their label_base: the tabs the reference of the row). Of the list of releases (mel_gc_tabs_row) and of
+// the online list (mel_lpv_tabs, view_online.php). No coordinate: the root of the page sets it (mel_gc_places).
+/**
+ * @param MelKitItem|null $tabs
+ * @param list<MelKitItem> $right
+ * @param int $w
+ * @return MelKitItem
+ */
+function mel_gc_tabs_line($tabs, $right, $w)
+{
+    return MelKit::row(array_merge(array($tabs !== null ? $tabs : MelKit::blank(MEL_K_TAB_H), MelKit::spring()),
+        $right), MEL_K_HINT_GAP, 'tabs row', array('w' => $w));
 }
 
 // The name of the source of list $st after its icon (two ready profiles or more, sources.php: mel_src_name), in $room

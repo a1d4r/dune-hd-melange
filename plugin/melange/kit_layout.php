@@ -1539,13 +1539,14 @@ class MelKitLayout
     // the line: $items one after another, $gap between them (as of row), the first $o['pad'] from its left (default
     // 0: a plate of the whole line); its line the middle of the line, step / 2 down - with $o['px'] the reference a
     // text of that size on it, whatever the first text (the lines of a list on one baseline: line_at), else as of
-    // row. The columns of a list: each item a cell of its column (cell), the plates as wide as it. $name: of the row
-    // in the trace.
+    // row. The columns of a list: each item a cell of its column (cell), the plates as wide as it. $o['w']: the row
+    // that wide from the pad, a spring among the items (as of row) - what stands after it ends there. $name: of the
+    // row in the trace.
     /**
      * @param list<MelKitItem> $items
      * @param int|string|list<int|string> $gap
      * @param string $name
-     * @param array{step: int, pad?: int, px?: int} $o
+     * @param array{step: int, pad?: int, px?: int, w?: int} $o
      * @return MelKitItem
      */
     public static function list_line($items, $gap, $name, $o)
@@ -1553,9 +1554,10 @@ class MelKitLayout
         $pad = isset($o['pad']) ? (int) $o['pad'] : 0;
         $mid = intval($o['step'] / 2);
         $px = isset($o['px']) ? (int) $o['px'] : 0;
+        $w = isset($o['w']) ? array('w' => (int) $o['w']) : array();
         if (!$px)
-            return self::lay($items, $gap, $pad, $mid, $name, null);
-        return self::lay($items, $gap, $pad, null, $name, self::ref($pad, $mid, $px));
+            return self::lay($items, $gap, $pad, $mid, $name, null, $w);
+        return self::lay($items, $gap, $pad, null, $name, self::ref($pad, $mid, $px), $w);
     }
 
     // $it in a cell $w wide from 0 - a column of a list, its value in every line at one x; the place of an icon at the
