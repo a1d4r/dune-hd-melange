@@ -148,7 +148,10 @@ function mel_gc_status($r, $tt)
 }
 
 // Status $s of mel_gc_status in lines of at most $w at $px (MelKit::w): each of its lines wrapped after spaces
-// only ("Real-Debrid" whole), no line ends with a comma; more than $max: the last ends with "…".
+// only ("Real-Debrid" whole), no line ends with a comma. More than $max lines: the services after the first (the
+// names of its second line, ", " apart) leave whole from the last, the one left last ends with "…" ("и TorBox…"; none
+// left: the first, "TorBox…") - no name cut in its middle; the first service always there. A text of one part more
+// than $max lines still: its last line ends with "…".
 /**
  * @param string $s
  * @param int $px
@@ -158,11 +161,51 @@ function mel_gc_status($r, $tt)
  */
 function mel_gc_status_k($s, $px, $w, $max)
 {
-    $lines = array();
+    $parts = array();
     foreach (explode("\n", $s) as $part)
+        $parts[] = explode(', ', $part);
+    $more = false;
+    while (true)
+    {
+        $p = $parts;
+        if ($more)
+        {
+            $k = count($p) - 1;
+            $p[$k][count($p[$k]) - 1] .= "\xE2\x80\xA6";
+        }
+        $lines = mel_gc_status_wrap($p, $px, $w);
+        if (count($lines) <= $max || count($parts) === 1)
+            break;
+        $k = count($parts) - 1;
+        array_pop($parts[$k]);
+        if (!$parts[$k])
+            array_pop($parts);
+        $more = true;
+    }
+    $out = array();
+    foreach (array_slice($lines, 0, $max) as $i => $l)
+    {
+        $l = rtrim($l, ' ,');
+        $out[] = $i === $max - 1 && count($lines) > $max ? MelKit::ell($l, $px, '', $w) : MelKit::cut($l, $px, '', $w);
+    }
+    return $out;
+}
+
+// The lines of parts $parts of a status (mel_gc_status_k: its lines, each a list of items ", " apart), each part from a
+// line of its own, wrapped after spaces only to $w at $px.
+/**
+ * @param list<list<string>> $parts
+ * @param int $px
+ * @param int $w
+ * @return list<string>
+ */
+function mel_gc_status_wrap($parts, $px, $w)
+{
+    $lines = array();
+    foreach ($parts as $part)
     {
         $cur = '';
-        foreach (explode(' ', $part) as $word)
+        foreach (explode(' ', implode(', ', $part)) as $word)
         {
             if ($word === '')
                 continue;
@@ -176,13 +219,7 @@ function mel_gc_status_k($s, $px, $w, $max)
         if ($cur !== '')
             $lines[] = $cur;
     }
-    $out = array();
-    foreach (array_slice($lines, 0, $max) as $i => $l)
-    {
-        $l = rtrim($l, ' ,');
-        $out[] = $i === $max - 1 && count($lines) > $max ? MelKit::ell($l, $px, '', $w) : MelKit::cut($l, $px, '', $w);
-    }
-    return $out;
+    return $lines;
 }
 
 // --- Position.
