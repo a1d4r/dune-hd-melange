@@ -1290,7 +1290,8 @@ class MelKitLayout
     // its bottom), else its bottom. The spring is not a block: the gaps go by
     // the blocks (the gap of the pair it stands in is the least gap of that
     // pair). A spring with no height, or a second one: logged, not there,
-    // and of a list of gaps the one after it neither.
+    // and of a list of gaps the one after it neither; one first or last
+    // (nothing before or after it to move): logged, not there.
     /**
      * @param list<MelKitItem> $blocks
      * @param int|string|list<int|string> $gap
@@ -1344,7 +1345,11 @@ class MelKitLayout
             $room = max(0, $room);
         }
         elseif ($spring !== null)
+        {
+            self::once("stack spring end $name", "kit: stack '$name': a spring " . ($spring > 0 ? 'last' : 'first') .
+                ', nothing to move, not there');
             $spring = null;
+        }
         if ($align !== '' && $group)
         {
             if ($align === 'right' || $align === 'center')
