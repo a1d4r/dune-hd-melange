@@ -988,7 +988,8 @@ function mel_gc_thumb_geom($top, $n, $vis = MEL_GC_VIS)
 
 // The scroll of a list of $n lines (more than $vis), $vis of them on the screen from line $top: array(share, part) of
 // its bar (MelKit::bar scroll; MelKit::thumb) - the top of the last screen 1, the thumb as high as the share of the
-// lines on the screen (whole px down). A full view (mel_gc_bar) and a step (mel_gc_thumb_geom) take both from here.
+// lines on the screen (whole px down; the least height of a thumb is that of the kit, MelKit::thumb). A full view
+// (mel_gc_bar) and a step (mel_gc_thumb_geom) take both from here.
 /**
  * @param int $top
  * @param int $n
@@ -998,7 +999,7 @@ function mel_gc_thumb_geom($top, $n, $vis = MEL_GC_VIS)
 function mel_gc_scroll($top, $n, $vis)
 {
     $h = $vis * MEL_GC_ROW_H;
-    return array($top / ($n - $vis), max(MEL_K_THUMB_MIN, intval($h * $vis / $n)) / $h);
+    return array($top / ($n - $vis), intval($h * $vis / $n) / $h);
 }
 
 // The left of the scroll bar of the list of releases: its right on the right margin of the dense page (MelKit::grid),
