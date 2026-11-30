@@ -1895,8 +1895,9 @@ function mel_gc_sort_tabs($st, $tt)
 // The row of the sort tabs of list $st, $w wide from its left, $tt its words: the tabs (mel_gc_sort_tabs; a remote
 // with no colour keys: their place kept empty, MEL_K_TAB_H high) at its left; at its right the number of the source
 // errors in amber (mel_errors_shown; the online list has none, its MENU has them) and before it the name of the source
-// (mel_gc_from) in what the tabs leave; -MEL_K_HINT_GAP- at least between them. The texts on the line of the labels of
-// the tabs. No coordinate: the root of the page sets it (mel_gc_places).
+// (mel_gc_from) in what the tabs leave; -MEL_K_HINT_GAP- at least between them. The texts on the baseline of the labels
+// of the tabs (their label_base: the tabs the reference of the row). No coordinate: the root of the page sets it
+// (mel_gc_places).
 /**
  * @param MelState $st
  * @param MelGcText $tt

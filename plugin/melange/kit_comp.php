@@ -475,10 +475,23 @@ class MelKitComp extends MelKitLayout
         if ($y !== null)
             $y = (int) round($y);
         $items = array();
+        $lb = null;
         foreach ($tabs as $t)
-            $items[] = self::tab($t);
+        {
+            // The row sets each tab by its line, no baseline of its label of its own (a tab with no plate has no
+            // centre of a plate to stand by): only that of the first, before the row.
+            $it = self::tab($t);
+            if ($lb === null && isset($it['label_base']))
+                $lb = array($it['label_base'], $it['mid']);
+            unset($it['label_base']);
+            $items[] = $it;
+        }
         $out = $items ? self::row_at($items, MEL_K_TAB_GAP, $x, $y, $name)
             : self::box(array(), $x !== null ? $x : 0, $y !== null ? $y : 0, 0, 0);
+        // label_base: the baseline of the labels (one size, on the line of the row, that of the first tab: its
+        // reference), as of a button - a text in a row with the tabs stands on it, not by the line.
+        if ($lb !== null)
+            $out['label_base'] = $lb[0] + (int) round($out['mid'] - $lb[1]);
         $out['kind'] = 'tabs';
         return $out;
     }
@@ -517,7 +530,11 @@ class MelKitComp extends MelKitLayout
             $w += MEL_K_ICON_GAP_SORT + self::icon_w('k_icon_arrow-down', MEL_K_ICON_SORT);
         $p = $state === '' ? self::box(array(), 0, $top, $w, MEL_K_TAB_H)
             : self::plate_at($state === 'focus' ? 'tab_on' : 'sort', 0, $top, $w, MEL_K_TAB_H);
-        return self::on('tab', $p, $c);
+        $out = self::on('tab', $p, $c);
+        // Not base, as of a button: a row sets a tab by its line.
+        if (isset($c['base']))
+            $out['label_base'] = $c['base'];
+        return $out;
     }
 
     // A bar of $role, $w x $h at ($x, $y); its edges the box:
