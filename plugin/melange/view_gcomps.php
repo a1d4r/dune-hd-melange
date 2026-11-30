@@ -1,5 +1,6 @@
 <?php
-// Stream list as a view_gcomps screen, 1920x1080, on the components of the UI kit (kit.php, r5 of the owner):
+// Stream list as a view_gcomps screen, 1920x1080, on the components of the UI kit (kit.php, r5 of the owner), a dense
+// page of the kit (MelKit::page, its places mel_gc_places; spec/ui-kit-layout.md of the kitchen, stage 7):
 // darkened fanart; on the left the poster, beside it the size, the bit rate and the cache status, under it a card
 // of the selected release (the name in up to 3 lines, video, audio, voices, subtitles, languages, trackers); on the
 // right the list: the cache status (the seeders of a P2P row), the plates b2 (resolution, source, picture, sound:
@@ -17,14 +18,21 @@
 
 require_once dirname(__FILE__) . '/gcomps.php';
 
-define('MEL_GC_CX', 75);       // left column: poster and card, as the movie card
-define('MEL_GC_CW', 585);      // to x 660: the card keeps its width
-define('MEL_GC_CY', 60);
+// The list of releases is a dense page (MelKit::page, mel_gc_places): its left column of MEL_GC_CARD_COLS columns of
+// the grid from the line top (the poster, the card MEL_GC_CW wide - 15 px past them, as before the grid - and
+// MEL_GC_CARD_H high: it ends at MEL_GC_CARD_BOTTOM on any data), the column of the list MEL_GC_LW wide at the right
+// margin (its lines from the line list of the grid).
+define('MEL_GC_CARD_COLS', 4);
+define('MEL_GC_CW', 585);
 define('MEL_GC_PW', 288);      // poster, as the movie card
 define('MEL_GC_PH', 432);
-define('MEL_GC_LX', 680);      // list: 20 px after the card, as 445 -> 465 of the movie card
-define('MEL_GC_LW', 1165);     // right edge at 1845 = 1920 - 75
-define('MEL_GC_LY', 194);      // under the sort tabs (12 px), no column heads
+define('MEL_GC_LW', 1165);     // the column of the list: 20 px after the card, as 445 -> 465 of the movie card
+// The left column, the list and the line of the title, of the screens not yet on the root of a page (view_online.php,
+// view_ts_files.php; stage 8): of the grid and the width of the list, no number of their own.
+define('MEL_GC_CX', MEL_K_GRID_MARGIN_DENSE);
+define('MEL_GC_CY', MEL_K_GRID_TOP);
+define('MEL_GC_LX', 1920 - MEL_K_GRID_MARGIN_DENSE - MEL_GC_LW);
+define('MEL_GC_LY', MEL_K_GRID_LIST);
 define('MEL_GC_ROW_H', 64);
 define('MEL_GC_VIS', 12);      // visible rows: the list ends at y 962
 // The window of rows on the screen (mel_gc_rows_span) moves by this many rows: a move of the window adds and removes as many.
@@ -38,19 +46,23 @@ define('MEL_GC_COUNT_W', 300);   // the counter "5 / 60" at the right of the hin
 // The dense page of the list (MelKit::page: its panels MelKit::place_id of it and of a place) and its places
 // (mel_gc_places): the head (the title, the tabs), the foot (the hint line).
 define('MEL_GC_PAGE', 'gc');
+define('MEL_GC_POSTER', 'poster');
+define('MEL_GC_CARD', 'card');
 define('MEL_GC_HEAD', 'head');
 define('MEL_GC_FOOT', 'foot');
+define('MEL_GC_LIST', 'list');
+define('MEL_GC_BAR', 'bar');
 define('MEL_GC_SCROLL_W', 6);      // the scroll bar of the list, its track and its thumb
-define('MEL_GC_PAD', 16);      // row padding left and right
-define('MEL_GC_GAP', 16);      // between columns
-define('MEL_GC_ICON_GAP', 14);  // the icon column -> the first column of the plates and the caption of the group
+define('MEL_GC_PAD', 16);      // row padding left and right: the rule, the bar of a row, the end of its trackers
+define('MEL_GC_LINE_PAD', 12); // the cells of a line from its left: the icon column (mel_gc_cols)
 // "rutracker +3" with a margin; less room: no tracker column (the card has them).
 define('MEL_GC_TRACKER_MIN', 145);
 define('MEL_GC_FLAG', 36);         // a flag of the skin, square
 define('MEL_GC_FLAG_GAP', 6);
 define('MEL_GC_SUBS_GAP', 12);    // the last flag or "?" -> the plate of the subtitles mark
 define('MEL_GC_VX', 156);      // card values after the labels ("Субтитры")
-define('MEL_GC_SIDE_GAP', 26);  // the poster -> the column beside it (r5; between m 24 and l 32 of the rhythm)
+// The poster -> the column beside it of the screens not yet on the root of a page (r5; the list of releases: -m-).
+define('MEL_GC_SIDE_GAP', 26);
 define('MEL_GC_NAME_MAX', 400);    // characters of the name in the card, at most
 // The steps of the lines of the card (of the code, not 37 of the mocks: with it "Трекеры" went, the owner
 // 18.11.2026): a value and the status 36, the name and the voices 32.
@@ -60,6 +72,7 @@ define('MEL_GC_VOICES_LH', 32);
 define('MEL_GC_NAME_LINES', 3);    // the name in the card: up to 3 lines by fact
 define('MEL_GC_VOICES_LINES', 5);  // lines of the voices in the card, at most
 define('MEL_GC_CARD_BOTTOM', 1040);   // the card ends above this y on any data
+define('MEL_GC_CARD_H', MEL_GC_CARD_BOTTOM - MEL_K_GRID_TOP);
 define('MEL_GC_LANGS_MAX', 2);     // language flags of a row, the rest as "+N" (the owner 20.11.2026)
 define('MEL_GC_STEPS', 5);     // change_gcomps animation steps (vendor default)
 
@@ -839,9 +852,10 @@ function mel_gc_facts($st, $i)
     return implode(" \xC2\xB7 ", array_values(array_filter($parts, 'strlen')));
 }
 
-// Column x and width for this list, each by its widest value; empty columns
-// take no room; the icon column as wide as the plate of the cache, wider only
-// for wider seeders. A column of the badges for each part (the plate of every
+// Column x and width for this list, each by its widest value: the width of the cell of each line in it (MelKit::cell,
+// mel_gc_row_items), the x where the line sets it - MEL_GC_LINE_PAD from the left of the line, -s- between the cells,
+// what the trackers have left of the line (MEL_GC_PAD before its right end); empty columns take no room; the icon
+// column as wide as the plate of the cache, wider only for wider seeders. A column of the badges for each part (the plate of every
 // row as wide as the column, the glyph in its middle: the owner 20.11.2026,
 // variant C), the size keep their width; the languages
 // get what is left but MEL_GC_TRACKER_MIN of the trackers (or the expression
@@ -875,23 +889,23 @@ function mel_gc_cols($rows, $tt)
         $lmin = max($lmin, min(260, mel_gc_items_w(mel_gc_lang_items($r, 0))));
         $any_tracker = $any_tracker || $r['expr'] !== '' || $r['trackers'] || $r['addon'] !== '';
     }
-    $cols = array('icon' => array(12, $icon));
-    $x = 12 + $icon + MEL_GC_ICON_GAP;
+    $cols = array('icon' => array(MEL_GC_LINE_PAD, $icon));
+    $x = MEL_GC_LINE_PAD + $icon + MEL_K_GAP_S;
     foreach ($max as $k => $w)
     {
         if ($w > 0)
         {
             $cols[$k] = array($x, $w);
-            $x += $w + MEL_GC_GAP;
+            $x += $w + MEL_K_GAP_S;
         }
     }
     $end = mel_gc_row_w() - MEL_GC_PAD;
     // One flag at least, else no languages.
     if ($langs > 0 && $end - $x >= MEL_GC_FLAG)
     {
-        $room = $end - $x - ($any_tracker ? MEL_GC_GAP + MEL_GC_TRACKER_MIN : 0);
+        $room = $end - $x - ($any_tracker ? MEL_K_GAP_S + MEL_GC_TRACKER_MIN : 0);
         $cols['langs'] = array($x, min($langs, $end - $x, max($room, $lmin, MEL_GC_FLAG)));
-        $x += $cols['langs'][1] + MEL_GC_GAP;
+        $x += $cols['langs'][1] + MEL_K_GAP_S;
     }
     if ($any_tracker && $end - $x >= MEL_GC_TRACKER_MIN)
         $cols['tracker'] = array($x, $end - $x);
@@ -911,15 +925,17 @@ function mel_gc_cols_st($st)
 
 // --- Screen parts.
 
+// The geometry of line $i of a list among its lines (MelKit::list_line_place): MEL_GC_ROW_H high, MEL_GC_LW wide.
 /**
  * @param int $i
  * @return MelGcGeom
  */
 function mel_gc_row_geom($i)
 {
-    return mel_gc_at(MEL_GC_LW, MEL_GC_ROW_H, 0, $i * MEL_GC_ROW_H);
+    return MelKit::list_line_place($i, MEL_GC_LW, MEL_GC_ROW_H);
 }
 
+// The geometry of the panel of the $n lines of a list from line $top up (MelKit::list_place).
 /**
  * @param int $top
  * @param int $n
@@ -927,12 +943,13 @@ function mel_gc_row_geom($i)
  */
 function mel_gc_rows_geom($top, $n)
 {
-    return mel_gc_at(MEL_GC_LW, $n * MEL_GC_ROW_H, 0, -$top * MEL_GC_ROW_H);
+    return MelKit::list_place(MEL_GC_LW, MEL_GC_ROW_H, $n, $top);
 }
 
-// Scrollbar thumb: height by the visible share, y by the top row. $vis rows on the screen from y $ly (the screen of
-// files of a pack: its own). $bx: the left of the bar - of the list of releases mel_gc_bar_x(), inside the margin;
-// null: 10 px right of the list (the online list and the files of a pack, until they are on the root of a page).
+// Scrollbar thumb: height by the visible share (whole px down), y by the top row. $vis rows on the screen from y $ly
+// (the screen of files of a pack: its own). $bx: the left of the bar - of the list of releases mel_gc_bar_x() on the
+// line list of the grid (a step moves its thumb so; a full view sets the bar on the page: mel_gc_bar); null: 10 px
+// right of the list (the online list and the files of a pack, until they are on the root of a page).
 /**
  * @param int $top
  * @param int $n
@@ -960,14 +977,14 @@ function mel_gc_bar_x()
     return $g['x1'] - MEL_GC_SCROLL_W;
 }
 
-// The width of a line of the list of releases, of its plate of the focus and of what is in it: from MEL_GC_LX to
-// MEL_K_GAP_XS before the scroll bar (mel_gc_bar_x).
+// The width of a line of the list of releases, of its plate of the focus and of what is in it: its column (MEL_GC_LW,
+// the place list of the page: mel_gc_places) less the scroll bar and MEL_K_GAP_XS before it.
 /**
  * @return int
  */
 function mel_gc_row_w()
 {
-    return mel_gc_bar_x() - MEL_K_GAP_XS - MEL_GC_LX;
+    return MEL_GC_LW - MEL_GC_SCROLL_W - MEL_K_GAP_XS;
 }
 
 // The colour of status $cached (of mel_gc_status): green in the cache, grey to download, dim unknown.
@@ -997,13 +1014,14 @@ function mel_gc_card_status($r, $tt)
     return array("$status · $n " . mel_gc_plural($tt['lang'], $n, 'gc_seeds'), mel_gc_seed_color($n, true));
 }
 
-// Children of row panel "r$i", on the centre of the row: the cache status (a lightning on a green disc, the
-// arrow, "?"; the seeders of a P2P row centred in its column), the plates b2 each from the x of its
-// column (mel_gc_cols), the size (right-aligned), the flags, the trackers
-// (or the expression name; no trackers: the add-on dimmed). The row in focus on the blue plate (sel): its texts
-// white (the seeders too: the colours of their bins only out of focus), the dim ones light; the disc of the
-// lightning lighter. A release watched before ($share > 0): a bar
-// at the bottom of the plate of the focus (none at 0).
+// Children of row panel "r$i", one line of cells (MelKit::list_line, MEL_GC_LINE_PAD from its left, -s- apart, a
+// cell of its column of mel_gc_cols each: MelKit::cell; a line with no value in a column: its cell empty) on the
+// line of the row, the texts on one baseline: the cache status (a lightning on a green disc, the arrow, "?"; the
+// seeders of a P2P row) in the middle of the icon column, the plates b2 as wide as their columns, the size at the
+// right of its column, the flags (mel_gc_langs), the trackers (or the expression name; no trackers: the add-on
+// dimmed). The row in focus on the blue plate (sel): its texts white (the seeders too: the colours of their bins only
+// out of focus), the dim ones light; the disc of the lightning lighter. A release watched before ($share > 0): a bar
+// at the bottom of the plate of the focus (MelKit::list_bar; none at 0).
 /**
  * @param MelRow $r
  * @param MelGcText $tt
@@ -1014,73 +1032,40 @@ function mel_gc_card_status($r, $tt)
  */
 function mel_gc_row_items($r, $tt, $c, $on, $share = 0)
 {
-    $y = MEL_GC_ROW_H / 2;
     $fg = $on ? MEL_K_C_ON_ACCENT : MEL_K_C_TEXT1;
     $fg2 = $on ? MEL_K_C_ON_ACCENT2 : MEL_K_C_TEXT2;
     $fg3 = $on ? MEL_K_C_ON_ACCENT2 : MEL_K_C_TEXT3;
-    $it = array();
-    // The status (or the seeders), centred in the icon column.
-    $cx = $c['icon'][0] + intval($c['icon'][1] / 2);
+    // The status (or the seeders).
     $n = mel_gc_seeds($r);
     if (!is_null($n))
-    {
-        $s = mel_gc_seeds_str($n);
-        $it[] = MelKit::text_at($s, MEL_K_PX_SECONDARY, $on ? MEL_K_C_ON_ACCENT : mel_gc_seed_color($n, false),
-            $cx - intval(MelKit::w($s, MEL_K_PX_SECONDARY) / 2), $y);
-    }
+        $i = MelKit::text(mel_gc_seeds_str($n), MEL_K_PX_SECONDARY, $on ? MEL_K_C_ON_ACCENT : mel_gc_seed_color($n, false));
     elseif ($r['cached'] === true)
     {
         // The lightning on its disc, one picture (k_icon_cached, -on in focus), as it is: no mix_color.
-        $name = $on ? 'k_icon_cached-on' : 'k_icon_cached';
-        $p = MelKit::pic($name);
-        $px = $cx - intval($p['w'] / 2);
-        $py = intval($y - $p['h'] / 2);
-        $it[] = MelKit::box(array(mel_gc_image(mel_gc_at($p['w'], $p['h'], $px, $py), $p['url'])), $px, $py, $p['w'],
-            $p['h']);
+        $p = MelKit::pic($on ? 'k_icon_cached-on' : 'k_icon_cached');
+        $i = MelKit::image($p['url'], $p['w'], $p['h']);
     }
     else
     {
         list($icon) = mel_gc_status_icon($r);
-        $it[] = MelKit::icon_at($icon, MEL_K_ICON_LIST_DOWNLOAD, $fg3, $cx, $y);
+        $i = MelKit::icon($icon, MEL_K_ICON_LIST_DOWNLOAD, $fg3);
     }
+    $it = array(MelKit::cell($i, $c['icon'][1], 'center'));
     $b = mel_gc_row_badges($r['badges']);
     foreach (array('res', 'src', 'vis', 'audio') as $k)
     {
-        if ($b[$k] !== '' && isset($c[$k]))
-            $it[] = MelKit::b2($b[$k], $c[$k][0], $y, $c[$k][1]);
+        if (isset($c[$k]))
+            $it[] = $b[$k] !== '' ? MelKit::b2($b[$k], $c[$k][1]) : MelKit::cell(null, $c[$k][1]);
     }
-    if ($r['size'] > 0 && isset($c['size']))
-    {
-        $s = MelKit::cut(mel_size_str($r['size'], $tt['lang']), MEL_K_PX_ROW, '', $c['size'][1]);
-        $it[] = MelKit::text_at($s, MEL_K_PX_ROW, $fg, $c['size'][0] + $c['size'][1] - MelKit::w($s, MEL_K_PX_ROW), $y);
-    }
+    if (isset($c['size']))
+        $it[] = MelKit::cell($r['size'] > 0 ? MelKit::text(MelKit::cut(mel_size_str($r['size'], $tt['lang']), MEL_K_PX_ROW, '',
+            $c['size'][1]), MEL_K_PX_ROW, $fg) : null, $c['size'][1], 'right');
+    $gaps = array_fill(0, count($it), 's');
     if (isset($c['langs']))
     {
-        $x = $c['langs'][0];
-        foreach (mel_gc_lang_items($r, $c['langs'][1]) as $i => $l)
-        {
-            $x += $i ? mel_gc_item_gap($l) : 0;
-            if ($l[0] === 'flag' || $l[0] === 'q')
-            {
-                // "?" (or the service word) in the slot of a flag, as a flag: its picture as wide as it is.
-                $url = "gui_skin://flags/{$l[1]}.png";
-                $fw = MEL_GC_FLAG;
-                if ($l[0] === 'q')
-                {
-                    $p = MelKit::pic($l[1]);
-                    $url = $p['url'];
-                    $fw = $p['w'];
-                }
-                $fy = intval($y - MEL_GC_FLAG / 2);
-                $it[] = MelKit::box(array(mel_gc_image(mel_gc_at($fw, MEL_GC_FLAG, $x, $fy), $url)), $x, $fy,
-                    $fw, MEL_GC_FLAG);
-            }
-            elseif ($l[0] === 'subs')
-                $it[] = MelKit::badges(array($l[1]), $x, $y, 'badges subs');
-            else
-                $it[] = MelKit::text_at($l[1], MEL_K_PX_CAPTION, $fg2, $x, $y);
-            $x += $l[2];
-        }
+        list($li, $lg) = mel_gc_langs($r, $c['langs'][1], $fg2);
+        $it = array_merge($it, $li);
+        $gaps = array_merge($gaps, $lg, array('s'));
     }
     // The name of the AIOStreams expression in place of the trackers (the
     // card keeps them); no trackers (DMM Cast, some StremThru Torz): the
@@ -1095,17 +1080,56 @@ function mel_gc_row_items($r, $tt, $c, $on, $share = 0)
             $txt = mel_gc_tracker($r, $cw);
         else
             $txt = MelKit::cut(mel_clean($r['addon']), $px, '', $cw);
-        $it[] = MelKit::text_at($txt, $px, $r['expr'] !== '' || $r['trackers'] ? $fg2 : $fg3, $c['tracker'][0], $y);
+        $it[] = MelKit::text($txt, $px, $r['expr'] !== '' || $r['trackers'] ? $fg2 : $fg3);
     }
     // One line and one baseline for every row, whatever its first text (the seeders, the size).
-    $line = MelKit::line_at($it, $y, 'row', MEL_K_PX_ROW);
-    $d = $line['defs'];
-    if ($share > 0)
+    $line = MelKit::list_line($it, $gaps, 'row', array('step' => MEL_GC_ROW_H, 'pad' => MEL_GC_LINE_PAD,
+        'px' => MEL_K_PX_ROW));
+    if ($share <= 0)
+        return $line['defs'];
+    $bar = MelKit::list_bar(mel_gc_row_w(), MEL_GC_PAD, MEL_GC_BAR_H, MEL_GC_ROW_H, $share);
+    return array_merge($line['defs'], $bar['defs']);
+}
+
+// The languages of row $r in its column $width wide (mel_gc_lang_items) as items of its line (mel_gc_row_items),
+// MEL_GC_FLAG_GAP apart (MEL_GC_SUBS_GAP before the plate: mel_gc_item_gap) - the gaps of a flag inside the column;
+// the flags and "?" (a picture as wide as it, MEL_GC_FLAG high), the plate of the subtitles (MelKit::badges), a code
+// with no flag and "+N" (MEL_K_PX_CAPTION, in $fg2); what they leave of the column after them, an empty cell (the
+// column of the next at one x in every line). -> array(items, the gaps between them).
+/**
+ * @param MelRow $r
+ * @param int $width
+ * @param string $fg2
+ * @return array{list<MelKitItem>, list<int>}
+ */
+function mel_gc_langs($r, $width, $fg2)
+{
+    $items = array();
+    $gaps = array();
+    $l_items = mel_gc_lang_items($r, $width);
+    foreach ($l_items as $i => $l)
     {
-        $bar = MelKit::bar_at('progress', MEL_GC_PAD, MEL_GC_BAR_Y, mel_gc_row_w() - 2 * MEL_GC_PAD, MEL_GC_BAR_H, $share);
-        $d = array_merge($d, $bar['defs']);
+        if ($i)
+            $gaps[] = mel_gc_item_gap($l);
+        if ($l[0] === 'flag' || $l[0] === 'q')
+        {
+            // "?" (or the service word) in the slot of a flag, as a flag: its picture as wide as it is.
+            $p = $l[0] === 'q' ? MelKit::pic($l[1]) : array('url' => "gui_skin://flags/{$l[1]}.png", 'w' => MEL_GC_FLAG);
+            $items[] = MelKit::image($p['url'], $p['w'], MEL_GC_FLAG);
+        }
+        elseif ($l[0] === 'subs')
+            $items[] = MelKit::badges(array($l[1]), 'badges subs');
+        else
+            $items[] = MelKit::text($l[1], MEL_K_PX_CAPTION, $fg2);
     }
-    return $d;
+    $rest = $width - mel_gc_items_w($l_items);
+    if ($rest > 0 || !$items)
+    {
+        if ($items)
+            $gaps[] = 0;
+        $items[] = MelKit::cell(null, max(0, $rest));
+    }
+    return array($items, $gaps);
 }
 
 /**
@@ -1123,7 +1147,8 @@ function mel_gc_row($i, $r, $tt, $c, $on = false, $share = 0)
 }
 
 // Children of the line of the group of lines $lv: MelKit::group_line from the left of the first column of the plates
-// (mel_gc_cols: MEL_GC_ICON_GAP after the icon column), "Не подтверждены" and "4 раздачи", on the centre of the line.
+// (an empty cell of the icon column first, as in a row: mel_gc_row_items), "Не подтверждены" and "4 раздачи", on the
+// line of the row.
 /**
  * @param MelGcLv $lv
  * @param MelGcText $tt
@@ -1133,8 +1158,9 @@ function mel_gc_row($i, $r, $tt, $c, $on = false, $share = 0)
  */
 function mel_gc_group_items($lv, $tt, $c, $on)
 {
-    $g = MelKit::group_line($tt['tier'], mel_gc_tier_count($tt, $lv['t']), $lv['o'], $on,
-        $c['icon'][0] + $c['icon'][1] + MEL_GC_ICON_GAP, MEL_GC_ROW_H / 2);
+    $g = MelKit::list_line(array(MelKit::cell(null, $c['icon'][1]), MelKit::group_line($tt['tier'],
+        mel_gc_tier_count($tt, $lv['t']), $lv['o'], $on)), 's', 'group line', array('step' => MEL_GC_ROW_H,
+        'pad' => MEL_GC_LINE_PAD, 'px' => MEL_K_PX_ROW));
     return $g['defs'];
 }
 
@@ -1174,10 +1200,10 @@ function mel_gc_line_comp($st, $lv, $j, $tt, $c, $on, $prog)
     return mel_gc_panel("r$j", mel_gc_row_geom($j), mel_gc_line_items($st, $lv, $j, $tt, $c, $on, $prog));
 }
 
-// The rules of the group of lines $lv in panel 'rows' (MEL_K_LIST_RULE high, colour line, from MEL_GC_PAD to as far
-// from the right): folded, under the line of the group; unfolded, none under it, after its last row when rows of the
-// main list follow (the frames D1, E1a, C1, E2a of the owner). On the top edge of the line under it, above the plate
-// of the focus of that line.
+// The rules of the group of lines $lv in panel 'rows' (MelKit::list_rule: MEL_GC_PAD from the ends of a line):
+// folded, under the line of the group; unfolded, none under it, after its last row when rows of the main list follow
+// (the frames D1, E1a, C1, E2a of the owner). On the top edge of the line under it, above the plate of the focus of
+// that line.
 /**
  * @param MelGcLv $lv
  * @return list<MelGcComp>
@@ -1187,9 +1213,8 @@ function mel_gc_rules($lv)
     // One rule at most: none without the tier or unfolded with no row of the main list.
     if ($lv['t'] === 0 || ($lv['o'] && $lv['t'] === $lv['n']))
         return array();
-    $j = mel_gc_line_of($lv, $lv['t']);
-    return array(mel_gc_rect(mel_gc_at(mel_gc_row_w() - 2 * MEL_GC_PAD, MEL_K_LIST_RULE, MEL_GC_PAD, $j * MEL_GC_ROW_H),
-        MEL_K_C_LINE, 'rule0'));
+    $r = MelKit::list_rule('rule0', mel_gc_line_of($lv, $lv['t']), mel_gc_row_w(), MEL_GC_PAD, MEL_GC_ROW_H);
+    return $r['defs'];
 }
 
 // Share of the release of row $r (mel_row_rel) of list $st watched before (mel_wh_progress), or 0 - of a row that
@@ -1207,8 +1232,8 @@ function mel_gc_share($prog, $r, $st)
 }
 
 // The plate of the focus of the list (panel 'sel', moved by mel_gc_cursor_changes): row_on, MEL_K_ROW_ON_H high in
-// the middle of row $sel, $w wide (the list of releases: mel_gc_row_w; the online list and the files of a pack, until
-// they are on the root of a page: MEL_GC_LW).
+// the middle of row $sel (MelKit::list_line), $w wide (the list of releases: mel_gc_row_w; the online list and the
+// files of a pack, until they are on the root of a page: MEL_GC_LW).
 /**
  * @param int $sel
  * @param int $w
@@ -1216,12 +1241,13 @@ function mel_gc_share($prog, $r, $st)
  */
 function mel_gc_sel($sel, $w = MEL_GC_LW)
 {
-    $p = MelKit::plate_at('row_on', 0, intval((MEL_GC_ROW_H - MEL_K_ROW_ON_H) / 2), $w, MEL_K_ROW_ON_H);
+    $p = MelKit::list_line(array(MelKit::plate('row_on', $w, MEL_K_ROW_ON_H)), 0, 'sel', array('step' => MEL_GC_ROW_H));
     return mel_gc_panel('sel', mel_gc_row_geom($sel), $p['defs']);
 }
 
-// A field of the card: label $label (MEL_K_PX_CAPTION, text 3) and the lines $lines of its value (MEL_K_PX_SECONDARY,
-// in $color, step $lh) from x MEL_GC_VX, the first on the baseline of the label.
+// A field of the card: label $label (MEL_K_PX_CAPTION, text 3) in a cell MEL_GC_VX - MEL_K_GAP_XS wide and -xs- the
+// lines $lines of its value (MEL_K_PX_SECONDARY, in $color, step $lh) from MEL_GC_VX, the first on the baseline of the
+// label.
 /**
  * @param string $label
  * @param list<string> $lines
@@ -1237,7 +1263,7 @@ function mel_gc_field($label, $lines, $lh, $color = MEL_K_C_TEXT1)
         array('w' => $vw, 'ls' => $lh - MEL_K_PX_SECONDARY));
     // The rhythm of the card by the text of the row: the top of the capitals of its first (the label), the bottom
     // of its last.
-    return MelKit::row_at(array($l, $v), MEL_GC_VX - $l['x1'], 0, null, 'field', array('by_text' => true));
+    return MelKit::row(array(MelKit::cell($l, MEL_GC_VX - MEL_K_GAP_XS), $v), 'xs', 'field', array('by_text' => true));
 }
 
 // The lines of field $k of the card with value $v, $n at most: video and audio by items of " · ", the voices by
@@ -1376,33 +1402,34 @@ function mel_gc_fields($r, $tt, $addon_side, $top, $bottom, $check = '')
     return $out;
 }
 
-// Children of 'card' (left column, at the poster's top left), stacks of the kit. Beside the poster (MEL_K_GAP_M
-// after it; without a poster from the left edge): the size (MEL_K_PX_LIST_LEAD), the bit rate and the size of a
-// season pack (MEL_K_PX_SECONDARY, text 2), the cache status with its icon (MEL_K_PX_ROW, in the colour of the
-// status), the release group and the source (platform of a WEB-DL), labels MEL_K_PX_CAPTION in text 3; at the
-// poster's bottom the add-on when it fits. Under the poster (from the same y without one): the name (up to
-// MEL_GC_NAME_LINES lines by fact, step MEL_GC_NAME_LH), then the fields (mel_gc_fields) above MEL_GC_CARD_BOTTOM.
+// The card of row $sel of list $st (the left column, its top left that of the poster: mel_gc_places), stacks of the
+// kit; null: an empty list (mel_gc_src), no card. Beside the poster (-m- after it, mel_gc_card_top; without a poster
+// from the left edge), the column of the facts, from the top of the poster: the size (MEL_K_PX_LIST_LEAD), the bit
+// rate and the size of a season pack (MEL_K_PX_SECONDARY, text 2), the cache status with its icon (MEL_K_PX_ROW, in
+// the colour of the status), the release group and the source (platform of a WEB-DL), labels MEL_K_PX_CAPTION in
+// text 3; at the poster's bottom the add-on when it fits (a spring of the column, MEL_GC_PH high). Under the poster
+// (-m-, from the same line without one): the name (up to MEL_GC_NAME_LINES lines by fact, step MEL_GC_NAME_LH), then
+// the fields (mel_gc_fields) -s- apart, above the bottom of the card (MEL_GC_CARD_H).
 /**
  * @param MelState $st
  * @param int $sel
- * @return list<MelGcComp>
+ * @return MelKitItem|null
  */
-function mel_gc_card($st, $sel)
+function mel_gc_card_box($st, $sel)
 {
     // An empty list (mel_gc_src): no card.
     if (!isset($st['rows'][$sel]))
-        return array();
+        return null;
     $r = $st['rows'][$sel];
     $tt = mel_gc_text(mel_gc_lang($st));
     $w = MEL_GC_CW;
     $vls = MEL_GC_LH - MEL_K_PX_ROW;
     // Beside the poster; without a poster at the left edge.
-    $sx = mel_img($st['movie']['poster']) !== '' ? MEL_GC_PW + MEL_GC_SIDE_GAP : 0;
-    $sw = $w - $sx;
+    $sw = $w - (mel_img($st['movie']['poster']) !== '' ? MEL_GC_PW + MEL_K_GAP_M : 0);
     $side = array();
     $gaps = array();
     if ($r['size'] > 0)
-        $side[] = MelKit::text_at(mel_size_str($r['size'], $tt['lang']), MEL_K_PX_LIST_LEAD, MEL_K_C_TEXT1, $sx, 0,
+        $side[] = MelKit::text(mel_size_str($r['size'], $tt['lang']), MEL_K_PX_LIST_LEAD, MEL_K_C_TEXT1,
             array('w' => $sw));
     foreach (array($r['rate'] > 0 ? mel_gc_rate($r['rate'], $r['rate_approx'], $tt['lang']) : '',
         $r['pack'] > 0 ? $tt['pack'] . ' ' . mel_size_str($r['pack'], $tt['lang']) : '') as $s)
@@ -1411,12 +1438,12 @@ function mel_gc_card($st, $sel)
             continue;
         if ($side)
             $gaps[] = 'xs';
-        $side[] = MelKit::text_at($s, MEL_K_PX_SECONDARY, MEL_K_C_TEXT2, $sx, 0, array('w' => $sw));
+        $side[] = MelKit::text($s, MEL_K_PX_SECONDARY, MEL_K_C_TEXT2, array('w' => $sw));
     }
     // The status (and the release group) in 4 lines together, so that the worst case holds beside the poster: a
     // file cached on several takes up to 3 ("В кэше" / "Real-Debrid" / "и TorBox"), then the release 1; else 2 each.
     // The icon (r5: the lightning) only of a known status, in the cache or to download; P2P and unknown none, as
-    // before the kit.
+    // before the kit. Its place in a cell from the left of the column, as wide as its size: where it was.
     list($status, $color) = mel_gc_card_status($r, $tt);
     list($icon, $icolor) = mel_gc_status_icon($r);
     $i = is_null($r['cached']) ? null : MelKit::icon($icon, MEL_K_ICON_CACHED, $icolor);
@@ -1424,52 +1451,109 @@ function mel_gc_card($st, $sel)
     $sl = mel_gc_status_k($status, MEL_K_PX_ROW, $tw, 3);
     if ($side)
         $gaps[] = 's';
-    $t = MelKit::text_at($sl, MEL_K_PX_ROW, $color, $sx, 0, array('ls' => $vls));
+    $t = MelKit::text($sl, MEL_K_PX_ROW, $color, array('ls' => $vls));
     // The rhythm by the text, the icon on its line.
-    $side[] = $i ? MelKit::row_at(array($i, $t), MEL_K_GAP_XS, $sx, null, 'status', array('by_text' => true)) : $t;
+    $side[] = $i ? MelKit::row(array(MelKit::cell($i, $i['x1'] - $i['x0']), $t), 'xs', 'status', array('by_text' => true))
+        : $t;
     if ($r['group'] !== '')
     {
-        $side[] = MelKit::text_at($tt['group'], MEL_K_PX_CAPTION, MEL_K_C_TEXT3, $sx, 0);
-        $side[] = MelKit::text_at(mel_clean($r['group']), MEL_K_PX_ROW, MEL_K_C_TEXT2, $sx, 0,
+        $side[] = MelKit::text($tt['group'], MEL_K_PX_CAPTION, MEL_K_C_TEXT3);
+        $side[] = MelKit::text(mel_clean($r['group']), MEL_K_PX_ROW, MEL_K_C_TEXT2,
             array('w' => $sw, 'lines' => min(2, 4 - count($sl)), 'ls' => $vls));
         array_push($gaps, 's', 'xs');
     }
     // The platform of a WEB-DL: one line, so that it fits beside the poster in the worst case.
     if ($r['network'] !== '')
     {
-        $side[] = MelKit::text_at($tt['source'], MEL_K_PX_CAPTION, MEL_K_C_TEXT3, $sx, 0);
-        $side[] = MelKit::text_at(mel_clean($r['network']), MEL_K_PX_ROW, MEL_K_C_TEXT2, $sx, 0, array('w' => $sw));
+        $side[] = MelKit::text($tt['source'], MEL_K_PX_CAPTION, MEL_K_C_TEXT3);
+        $side[] = MelKit::text(mel_clean($r['network']), MEL_K_PX_ROW, MEL_K_C_TEXT2, array('w' => $sw));
         array_push($gaps, 's', 'xs');
     }
-    $side = MelKit::stack_at($side, $gaps, 0, 'side');
-    $d = $side['defs'];
-    // The add-on at the poster's bottom (its baseline on it), when it fits under the fields above; else under the
+    // The add-on at the poster's bottom (its baseline on it), when it fits -s- under the facts above; else under the
     // poster without trackers.
     $addon = mel_clean($r['addon']);
     $addon_side = false;
     if ($addon !== '')
     {
-        $a = MelKit::stack_at(array(MelKit::text_at($tt['addon'], MEL_K_PX_CAPTION, MEL_K_C_TEXT3, $sx, 0),
-            MelKit::text_at($addon, MEL_K_PX_ROW, MEL_K_C_TEXT2, $sx, 0, array('w' => $sw))), 'xs', 0, 'addon');
-        $a = MelKit::move($a, 0, MEL_GC_PH - (isset($a['last']) ? $a['last'] : $a['bottom']));
-        $addon_side = $side['bottom'] + MEL_K_GAP_S <= $a['top'];
+        $a = MelKit::stack(array(MelKit::text($tt['addon'], MEL_K_PX_CAPTION, MEL_K_C_TEXT3),
+            MelKit::text($addon, MEL_K_PX_ROW, MEL_K_C_TEXT2, array('w' => $sw))), 'xs', 'addon');
+        $addon_side = mel_gc_stack_h($side, $gaps) + MEL_K_GAP_S + (isset($a['last']) ? $a['last'] : $a['bottom']) -
+            $a['top'] <= MEL_GC_PH;
         if ($addon_side)
-            $d = array_merge($d, $a['defs']);
+        {
+            array_push($side, MelKit::spring(), $a);
+            $gaps[] = 's';
+        }
     }
+    $top = mel_gc_card_top($st, MelKit::stack($side, $gaps, 'side', array('h' => MEL_GC_PH)));
 
     // Under the poster's place even without a poster: the name and the fields below it.
     $name = mel_clean($r['label']);
     if (mb_strlen($name, 'UTF-8') > MEL_GC_NAME_MAX)
         $name = rtrim(mb_substr($name, 0, MEL_GC_NAME_MAX, 'UTF-8')) . "\xE2\x80\xA6";
-    $blocks = array(MelKit::text($name, MEL_K_PX_SECONDARY, MEL_K_C_TEXT1,
+    $blocks = array($top, MelKit::text($name, MEL_K_PX_SECONDARY, MEL_K_C_TEXT1,
         array('w' => $w, 'lines' => MEL_GC_NAME_LINES, 'ls' => MEL_GC_NAME_LH - MEL_K_PX_SECONDARY)));
-    $top = MEL_GC_PH + MEL_K_GAP_M;
     $check = !empty($r['tier']) && is_array($r['tier_why']) ?
         mel_tier_text($r['tier_why'], (bool) $st['movie']['series'], $tt['lang']) : '';
-    $blocks = array_merge($blocks, mel_gc_fields($r, $tt, $addon_side, $top + $blocks[0]['bottom'] - $blocks[0]['top'] +
-        MEL_K_GAP_S, MEL_GC_CARD_BOTTOM - MEL_GC_CY - MEL_K_GAP_XS, $check));
-    $under = MelKit::stack_at($blocks, 's', $top, 'card');
-    return array_merge($d, $under['defs']);
+    $blocks = array_merge($blocks, mel_gc_fields($r, $tt, $addon_side, MEL_GC_PH + MEL_K_GAP_M + $blocks[1]['bottom'] -
+        $blocks[1]['top'] + MEL_K_GAP_S, MEL_GC_CARD_H - MEL_K_GAP_XS, $check));
+    $gaps = array('m');
+    for ($k = 2; $k < count($blocks); $k++)
+        $gaps[] = 's';
+    return MelKit::stack($blocks, $gaps, 'card');
+}
+
+// The height of the blocks $blocks stacked $gaps apart (names of the rhythm, as of MelKit::stack): from the top of the
+// first to the bottom of the last - whether one more block fits under them in the column of the card.
+/**
+ * @param list<MelKitItem> $blocks
+ * @param list<string> $gaps
+ * @return int
+ */
+function mel_gc_stack_h($blocks, $gaps)
+{
+    $px = array('xs' => MEL_K_GAP_XS, 's' => MEL_K_GAP_S, 'm' => MEL_K_GAP_M, 'l' => MEL_K_GAP_L);
+    $h = 0;
+    foreach ($blocks as $i => $b)
+        $h += $b['bottom'] - $b['top'] + ($i ? $px[$gaps[$i - 1]] : 0);
+    return $h;
+}
+
+// The top of the card of list $st: with a poster the place of the poster (its picture is of the page: mel_gc_places,
+// not of the card a step replaces) and -m- the column $col beside it, both from its top (MelKit::hang); without one
+// the column alone, at the left edge.
+/**
+ * @param MelState $st
+ * @param MelKitItem $col
+ * @return MelKitItem
+ */
+function mel_gc_card_top($st, $col)
+{
+    if (mel_img($st['movie']['poster']) === '')
+        return $col;
+    return MelKit::row(array(MelKit::hang(MelKit::image('', MEL_GC_PW, MEL_GC_PH)), MelKit::hang($col)), 'm', 'card top');
+}
+
+// The group 'card' of card $it (mel_gc_card_box, mel_gc_group_box; null: none, the group empty): MEL_GC_CW x
+// MEL_GC_CARD_H whatever is in it - a step of the cursor replaces its children alone (mel_gc_line_card).
+/**
+ * @param MelKitItem|null $it
+ * @return MelKitItem
+ */
+function mel_gc_card_group($it)
+{
+    return MelKit::group('card', $it !== null ? $it : MelKit::blank(0), array('w' => MEL_GC_CW, 'h' => MEL_GC_CARD_H));
+}
+
+// Children of 'card' of row $sel of list $st (mel_gc_card_box): what a step of the cursor puts in it.
+/**
+ * @param MelState $st
+ * @param int $sel
+ * @return list<MelGcComp>
+ */
+function mel_gc_card($st, $sel)
+{
+    return mel_gc_kids(mel_gc_card_group(mel_gc_card_box($st, $sel)), 'card');
 }
 
 // "4 раздачи", "13 releases": $n rows of the tier.
@@ -1483,11 +1567,28 @@ function mel_gc_tier_count($tt, $n)
     return "$n " . mel_gc_plural($tt['lang'], $n, 'gc_rel');
 }
 
-// Children of 'card' on the line of the group of lines $lv (mel_gc_lv) of list $st, beside the poster as the card of a
-// release (MEL_K_GAP_S apart): "4 раздачи" in the place of the size (MEL_K_PX_LIST_LEAD, text 1), "не подтверждены"
-// in that of the status (MEL_K_PX_ROW, text 2), "ENTER — показать" (unfolded: "ENTER — свернуть"; MEL_K_PX_SECONDARY,
-// text 2) - none when ENTER does nothing there (no row of the main list: the group always unfolded). Nothing under the
-// poster.
+// The card on the line of the group of lines $lv (mel_gc_lv) of list $st, beside the poster as the card of a
+// release (mel_gc_card_top; MEL_K_GAP_S apart): "4 раздачи" in the place of the size (MEL_K_PX_LIST_LEAD, text 1),
+// "не подтверждены" in that of the status (MEL_K_PX_ROW, text 2), "ENTER — показать" (unfolded: "ENTER — свернуть";
+// MEL_K_PX_SECONDARY, text 2) - none when ENTER does nothing there (no row of the main list: the group always
+// unfolded). Nothing under the poster.
+/**
+ * @param MelState $st
+ * @param MelGcLv $lv
+ * @return MelKitItem
+ */
+function mel_gc_group_box($st, $lv)
+{
+    $tt = mel_gc_text(mel_gc_lang($st));
+    $o = array('w' => MEL_GC_CW - (mel_img($st['movie']['poster']) !== '' ? MEL_GC_PW + MEL_K_GAP_M : 0));
+    $b = array(MelKit::text(mel_gc_tier_count($tt, $lv['t']), MEL_K_PX_LIST_LEAD, MEL_K_C_TEXT1, $o),
+        MelKit::text($tt['tier_card'], MEL_K_PX_ROW, MEL_K_C_TEXT2, $o));
+    if ($lv['t'] < $lv['n'])
+        $b[] = MelKit::text($lv['o'] ? $tt['tier_hide'] : $tt['tier_show'], MEL_K_PX_SECONDARY, MEL_K_C_TEXT2, $o);
+    return mel_gc_card_top($st, MelKit::stack($b, 's', 'side'));
+}
+
+// Children of 'card' on the line of the group of lines $lv of list $st (mel_gc_group_box).
 /**
  * @param MelState $st
  * @param MelGcLv $lv
@@ -1495,19 +1596,22 @@ function mel_gc_tier_count($tt, $n)
  */
 function mel_gc_group_card($st, $lv)
 {
-    $tt = mel_gc_text(mel_gc_lang($st));
-    $sx = mel_img($st['movie']['poster']) !== '' ? MEL_GC_PW + MEL_GC_SIDE_GAP : 0;
-    $o = array('w' => MEL_GC_CW - $sx);
-    $b = array(MelKit::text_at(mel_gc_tier_count($tt, $lv['t']), MEL_K_PX_LIST_LEAD, MEL_K_C_TEXT1, $sx, 0, $o),
-        MelKit::text_at($tt['tier_card'], MEL_K_PX_ROW, MEL_K_C_TEXT2, $sx, 0, $o));
-    if ($lv['t'] < $lv['n'])
-        $b[] = MelKit::text_at($lv['o'] ? $tt['tier_hide'] : $tt['tier_show'], MEL_K_PX_SECONDARY, MEL_K_C_TEXT2, $sx, 0,
-            $o);
-    $s = MelKit::stack_at($b, 's', 0, 'side');
-    return $s['defs'];
+    return mel_gc_kids(mel_gc_card_group(mel_gc_group_box($st, $lv)), 'card');
 }
 
-// Children of 'card' of line $j of lines $lv of list $st: of the group mel_gc_group_card, of a row mel_gc_card.
+// The card of line $j of lines $lv of list $st: of the group mel_gc_group_box, of a row mel_gc_card_box.
+/**
+ * @param MelState $st
+ * @param MelGcLv $lv
+ * @param int $j
+ * @return MelKitItem|null
+ */
+function mel_gc_line_box($st, $lv, $j)
+{
+    return mel_gc_on_group($lv, $j) ? mel_gc_group_box($st, $lv) : mel_gc_card_box($st, mel_gc_row_of($lv, $j));
+}
+
+// Children of 'card' of line $j of lines $lv of list $st (mel_gc_line_box): what a step of the cursor puts in it.
 /**
  * @param MelState $st
  * @param MelGcLv $lv
@@ -1516,7 +1620,7 @@ function mel_gc_group_card($st, $lv)
  */
 function mel_gc_line_card($st, $lv, $j)
 {
-    return mel_gc_on_group($lv, $j) ? mel_gc_group_card($st, $lv) : mel_gc_card($st, mel_gc_row_of($lv, $j));
+    return mel_gc_kids(mel_gc_card_group(mel_gc_line_box($st, $lv, $j)), 'card');
 }
 
 // Bit rate: "59 Мбит/с", "≈ 7.4 Mbps" (one decimal under 10).
@@ -1816,19 +1920,32 @@ function mel_gc_foot($items, $counter, $w)
 }
 
 // The places of the dense page of a list (MelKit::page of MEL_GC_PAGE, mel_gc_window), its blocks built, null where
-// none: MEL_GC_HEAD - the title $head and -s- under it (MelKit::under: a step less under a text than m) the row of
-// the tabs $tabs (mel_gc_head_row, mel_gc_tabs_row) from the line top, no place with neither; MEL_GC_FOOT - the hint
-// line $foot (mel_gc_foot) on the line bottom. Each is the column of the list (MEL_GC_LW wide, its right on the right
-// margin), its rows as wide (fill). A step that changes the hints builds the foot alone (mel_gc_input).
+// none, in the order they are drawn. The left column, the columns 1-4 from the line top: MEL_GC_POSTER - the poster
+// $poster; MEL_GC_CARD - the card $card over it (mel_gc_card_group: the place of the poster in it). The column of the
+// list (MEL_GC_LW wide, its right on the right margin): MEL_GC_HEAD - the title $head and -s- under it
+// (MelKit::under: a step less under a text than m) the row of the tabs $tabs (mel_gc_head_row, mel_gc_tabs_row) from
+// the line top, no place with neither, its rows as wide (fill); MEL_GC_FOOT - the hint line $foot (mel_gc_foot) on
+// the line bottom, as wide; MEL_GC_LIST - the window of the lines $list (mel_gc_list_box, mel_gc_row_w wide) from
+// the line list; MEL_GC_BAR - the scroll bar $bar (mel_gc_bar) at the right margin, MEL_GC_SCROLL_W wide, from the
+// same line. A step that changes the hints builds the foot alone (mel_gc_input).
 /**
  * @param MelKitItem|null $head
  * @param MelKitItem|null $tabs
  * @param MelKitItem|null $foot
+ * @param MelKitItem|null $poster
+ * @param MelKitItem|null $card
+ * @param MelKitItem|null $list
+ * @param MelKitItem|null $bar
  * @return list<array<string, mixed>>
  */
-function mel_gc_places($head, $tabs, $foot)
+function mel_gc_places($head, $tabs, $foot, $poster = null, $card = null, $list = null, $bar = null)
 {
     $out = array();
+    foreach (array(MEL_GC_POSTER => $poster, MEL_GC_CARD => $card) as $id => $b)
+    {
+        if ($b !== null)
+            $out[] = array('id' => $id, 'cols' => array(1, MEL_GC_CARD_COLS), 'line' => 'top', 'blocks' => array($b));
+    }
     $top = array_values(array_filter(array($head, $tabs), 'is_array'));
     if ($top)
         $out[] = array('id' => MEL_GC_HEAD, 'right' => MEL_GC_LW, 'align' => 'fill', 'line' => 'top',
@@ -1836,7 +1953,64 @@ function mel_gc_places($head, $tabs, $foot)
     if ($foot !== null)
         $out[] = array('id' => MEL_GC_FOOT, 'right' => MEL_GC_LW, 'align' => 'fill', 'line' => 'bottom',
             'blocks' => array($foot));
+    if ($list !== null)
+        $out[] = array('id' => MEL_GC_LIST, 'right' => MEL_GC_LW, 'line' => 'list', 'blocks' => array($list));
+    if ($bar !== null)
+        $out[] = array('id' => MEL_GC_BAR, 'right' => MEL_GC_SCROLL_W, 'line' => 'list', 'blocks' => array($bar));
     return $out;
+}
+
+// The window of the lines of list $st with the cursor on line $sel of its lines $lv, $top first on the screen, $tt its
+// words, $cols its columns: the panel rows (mel_gc_rows_geom) moved up by $top lines with the plate of the focus
+// (mel_gc_sel), the lines of the window (mel_gc_rows_span) at their places and the rules of the group after them, in
+// the clipping panel list of MEL_GC_VIS lines, mel_gc_row_w wide (MelKit::list_box). An empty list (the source of a
+// profile has no streams, mel_gc_src): the error on its first line (the panel empty: no line, no cursor), MEL_GC_PAD
+// from the left.
+/**
+ * @param MelState $st
+ * @param MelGcLv $lv
+ * @param int $sel
+ * @param int $top
+ * @param MelGcText $tt
+ * @param MelGcCols $cols
+ * @return MelKitItem
+ */
+function mel_gc_list_box($st, $lv, $sel, $top, $tt, $cols)
+{
+    $n = $lv['l'];
+    $w = mel_gc_row_w();
+    if ($n === 0)
+    {
+        $e = MelKit::list_line(array(MelKit::text(mel_tr($tt['lang'], 'err_no_streams'), MEL_K_PX_STATUS_TITLE,
+            MEL_K_C_TEXT2, array('w' => $w - 2 * MEL_GC_PAD))), 0, 'empty', array('step' => MEL_GC_ROW_H,
+            'pad' => MEL_GC_PAD));
+        $in = array(mel_gc_panel('empty', mel_gc_row_geom(0), $e['defs']));
+        return MelKit::list_box($w, MEL_GC_VIS * MEL_GC_ROW_H, mel_gc_panel('rows', mel_gc_rows_geom(0, 1), $in, 0));
+    }
+    $prog = isset($st['gc_prog']) ? $st['gc_prog'] : array();
+    $in = array(mel_gc_sel($sel, $w));
+    list($lo, $hi) = mel_gc_rows_span($top, $n);
+    for ($j = $lo; $j < $hi; $j++)
+        $in[] = mel_gc_line_comp($st, $lv, $j, $tt, $cols, $j === $sel, $prog);
+    $in = array_merge($in, mel_gc_rules($lv));
+    return MelKit::list_box($w, MEL_GC_VIS * MEL_GC_ROW_H, mel_gc_panel('rows', mel_gc_rows_geom($top, $n), $in, 0));
+}
+
+// The scroll bar of a list of $n lines, MEL_GC_VIS of them on the screen from line $top (MelKit::bar scroll: the
+// track, the thumb 'thumb' - its height as mel_gc_thumb_geom counts it, so a step moves it where a full view sets it);
+// null with no more lines than the screen.
+/**
+ * @param int $top
+ * @param int $n
+ * @return MelKitItem|null
+ */
+function mel_gc_bar($top, $n)
+{
+    if ($n <= MEL_GC_VIS)
+        return null;
+    $h = MEL_GC_VIS * MEL_GC_ROW_H;
+    return MelKit::bar('scroll', MEL_GC_SCROLL_W, $h, $top / ($n - MEL_GC_VIS),
+        array('part' => max(MEL_K_THUMB_MIN, intval($h * MEL_GC_VIS / $n)) / $h, 'id' => 'thumb'));
 }
 
 // The remote has the colour keys, as the vendor screens check it
@@ -1959,6 +2133,9 @@ function mel_gc_tabs_from($st, $left, $right)
     return $row['defs'];
 }
 
+// The window of list $st with the cursor on line $sel of its lines (mel_gc_lv), $top first on the screen: the dense
+// page MEL_GC_PAGE (its places: mel_gc_places) over the fanart darkened (the shade MEL_K_C_SCRIM, the background of
+// the page), then the slot of the overlay, the last: "Действия" (mel_gc_menu) opens in it.
 /**
  * @param MelState $st
  * @param int $sel
@@ -1969,55 +2146,19 @@ function mel_gc_window($st, $sel, $top)
 {
     $mv = $st['movie'];
     $lv = mel_gc_lv($st);
-    $n = $lv['l'];
     $tt = mel_gc_text(mel_gc_lang($st));
     $cols = mel_gc_cols_st($st);
-    $d = array();
-    $d[] = mel_gc_rect(mel_gc_at(1920, 1080, 0, 0), MEL_K_C_SCRIM);
     $poster = mel_img($mv['poster']);
-    if ($poster !== '')
-        $d[] = mel_gc_image(mel_gc_at(MEL_GC_PW, MEL_GC_PH, MEL_GC_CX, MEL_GC_CY), $poster, true);
-    $d[] = mel_gc_panel('card', mel_gc_at(MEL_GC_CW, MEL_GC_CARD_BOTTOM - MEL_GC_CY, MEL_GC_CX, MEL_GC_CY),
-        mel_gc_line_card($st, $lv, $sel));
-
-    // The head (the title, the tabs) and the hint line on the dense page (mel_gc_places).
     $head = mel_gc_head_row($st, mel_lpv_note($st), MEL_GC_LW);
     $tabs = mel_gc_tabs_row($st, $tt, MEL_GC_LW);
     $foot = mel_gc_foot(mel_gc_hints($st, $lv, $tt, $sel),
         mel_gc_counter(mel_gc_count_s($lv, $sel), mel_gc_count_w_st($st, $lv)), MEL_GC_LW);
-    $page = MelKit::page('dense', MEL_GC_PAGE, array(), mel_gc_places($head, $tabs, $foot));
-    $d = array_merge($d, $page['defs']);
-
-    // Viewport: clipping panel 'list'; the inner panel 'rows' (as high as all the lines) moves to scroll, the lines of
-    // the window (mel_gc_rows_span) in it at their places, the rules of the group after them.
-    $prog = isset($st['gc_prog']) ? $st['gc_prog'] : array();
-    $in = array(mel_gc_sel($sel, mel_gc_row_w()));
-    list($lo, $hi) = mel_gc_rows_span($top, $n);
-    for ($j = $lo; $j < $hi; $j++)
-        $in[] = mel_gc_line_comp($st, $lv, $j, $tt, $cols, $j === $sel, $prog);
-    $in = array_merge($in, mel_gc_rules($lv));
-    // An empty list (the source of a profile has no streams, mel_gc_src): the line
-    // of the error in place of the rows.
-    if ($n === 0)
-    {
-        $e = MelKit::text_at(mel_tr($tt['lang'], 'err_no_streams'), MEL_K_PX_STATUS_TITLE, MEL_K_C_TEXT2,
-            MEL_GC_LX + MEL_GC_PAD, MEL_GC_LY + MEL_GC_ROW_H / 2, array('w' => mel_gc_row_w() - 2 * MEL_GC_PAD));
-        $d = array_merge($d, $e['defs']);
-    }
-    else
-        $d[] = mel_gc_panel('list', mel_gc_at(mel_gc_row_w(), MEL_GC_VIS * MEL_GC_ROW_H, MEL_GC_LX, MEL_GC_LY),
-            array(mel_gc_panel('rows', mel_gc_rows_geom($top, $n), $in, 0)), 0);
-    // The scroll bar inside the right margin (mel_gc_bar_x).
-    if ($n > MEL_GC_VIS)
-    {
-        $d[] = mel_gc_rect(mel_gc_at(MEL_GC_SCROLL_W, MEL_GC_VIS * MEL_GC_ROW_H, mel_gc_bar_x(), MEL_GC_LY),
-            MEL_K_C_SCROLL_TRACK);
-        $d[] = mel_gc_rect(mel_gc_thumb_geom($top, $n, MEL_GC_VIS, MEL_GC_LY, mel_gc_bar_x()), MEL_K_C_SCROLL_THUMB,
-            'thumb');
-    }
-    // The slot of the overlay, the last: "Действия" (mel_gc_menu) opens in it.
+    $page = MelKit::page('dense', MEL_GC_PAGE, MelKit::page_back('', MEL_K_C_SCRIM), mel_gc_places($head, $tabs, $foot,
+        $poster !== '' ? MelKit::image($poster, MEL_GC_PW, MEL_GC_PH, array('poster' => true)) : null,
+        mel_gc_card_group(mel_gc_line_box($st, $lv, $sel)), mel_gc_list_box($st, $lv, $sel, $top, $tt, $cols),
+        mel_gc_bar($top, $lv['l'])));
+    $d = $page['defs'];
     $d[] = mel_ovl_slot();
-
     return mel_gc_window_def($d, $mv['fanart']);
 }
 
@@ -2501,7 +2642,7 @@ function mel_gc_input($in)
     $ch = mel_gc_cursor_changes($top, $nsel, $ntop, $n, function ($j) use ($st, $lv, $tt, $cols, $prog)
     {
         return mel_gc_line_comp($st, $lv, $j, $tt, $cols, false, $prog);
-    }, MEL_GC_VIS, MEL_GC_LY, mel_gc_bar_x());
+    }, MEL_GC_VIS, MelKit::grid_line('dense', 'list'), mel_gc_bar_x());
     // The focus brightness moves with the line.
     $ch[] = mel_gc_change("r$sel", null, GCOMP_TRANSITION_NONE,
         mel_gc_line_items($st, $lv, $sel, $tt, $cols, false, $prog));

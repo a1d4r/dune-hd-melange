@@ -227,25 +227,23 @@ class MelKitComp extends MelKitLayout
     // The plates b2 k_badge_<id> of $ids (which ids: the caller; the plates
     // of one picture, the subtitles of the language column) in a row
     // MEL_K_PLATE_GAP apart, each as wide as its picture (mel_k_pic()); the
-    // left at $x, their centre at $y. An unknown id: logged, left out.
+    // left at 0, the top at 0 - a row sets them by their middle. An unknown id:
+    // logged, left out; none: nothing, 0 wide. $name: of its row in the trace.
     /**
      * @param list<string> $ids
-     * @param int $x
-     * @param int|float $y
      * @param string $name
      * @return MelKitItem
      */
-    public static function badges($ids, $x = 0, $y = 0, $name = 'badges')
+    public static function badges($ids, $name = 'badges')
     {
-        $y = (int) round($y);
         $items = array();
         foreach ($ids as $id)
         {
             $p = self::pic("k_badge_$id");
             if ($p['url'] !== '')
-                $items[] = self::box(array(mel_gc_image(mel_gc_at($p['w'], $p['h'], 0, 0), $p['url'])), 0, 0, $p['w'], $p['h']);
+                $items[] = self::image($p['url'], $p['w'], $p['h']);
         }
-        $out = $items ? self::row_at($items, MEL_K_PLATE_GAP, $x, $y, $name) : self::box(array(), $x, $y, 0, 0);
+        $out = $items ? self::row($items, MEL_K_PLATE_GAP, $name) : self::blank(0);
         $out['kind'] = 'badges';
         return $out;
     }
@@ -275,8 +273,37 @@ class MelKitComp extends MelKitLayout
     // 20.11.2026, variant C): the plate badge $w wide (narrower than the
     // picture k_glyph_<id>: as wide as it) MEL_K_PLATE_H high, the glyph
     // k_glyph_<id> on it in its middle (whole px, the odd one to the right);
-    // the left at $x, the centre at $y. An unknown id: logged, nothing, 0 wide
-    // at $x.
+    // the left at 0, the top at 0, its line its middle - a row sets it there.
+    // An unknown id: logged, nothing, 0 wide. One of an id and a width is
+    // built once (the lines of a list on every step of a cursor; with a test
+    // trace afresh, its ids its own).
+    /**
+     * @param string $id
+     * @param int $w
+     * @return MelKitItem
+     */
+    public static function b2($id, $w = 0)
+    {
+        /** @var array<string, MelKitItem> $made */
+        static $made = array();
+        $key = "$id $w";
+        if (self::$trace === null && isset($made[$key]))
+            return $made[$key];
+        $g = self::pic("k_glyph_$id");
+        if ($g['url'] === '')
+            return self::blank(0);
+        $w = max($w, $g['w']);
+        $gx = intval(($w - $g['w']) / 2);
+        $gy = intval(MEL_K_PLATE_H / 2) - intval($g['h'] / 2);
+        $out = self::join('b2', array(self::plate('badge', $w, MEL_K_PLATE_H),
+            self::box(array(mel_gc_image(mel_gc_at($g['w'], $g['h'], $gx, $gy), $g['url'])), $gx, $gy, $g['w'], $g['h'])));
+        $out['mid'] = $out['cy'] = intval(MEL_K_PLATE_H / 2);
+        if (self::$trace === null)
+            $made[$key] = $out;
+        return $out;
+    }
+
+    // The plate of b2() with its left at $x, its centre at $y - of the screens not yet on the root of a page.
     /**
      * @param string $id
      * @param int $x
@@ -284,20 +311,10 @@ class MelKitComp extends MelKitLayout
      * @param int $w
      * @return MelKitItem
      */
-    public static function b2($id, $x = 0, $y = 0, $w = 0)
+    public static function b2_at($id, $x = 0, $y = 0, $w = 0)
     {
-        $y = (int) round($y);
-        $g = self::pic("k_glyph_$id");
-        if ($g['url'] === '')
-            return self::box(array(), $x, $y, 0, 0);
-        $w = max($w, $g['w']);
-        $top = $y - intval(MEL_K_PLATE_H / 2);
-        $gx = $x + intval(($w - $g['w']) / 2);
-        $gy = $y - intval($g['h'] / 2);
-        $out = self::join('b2', array(self::plate_at('badge', $x, $top, $w, MEL_K_PLATE_H),
-            self::box(array(mel_gc_image(mel_gc_at($g['w'], $g['h'], $gx, $gy), $g['url'])), $gx, $gy, $g['w'], $g['h'])));
-        $out['mid'] = $out['cy'] = $y;
-        return $out;
+        $b = self::b2($id, $w);
+        return self::move($b, $x, (int) round($y) - ($b['defs'] ? intval(MEL_K_PLATE_H / 2) : 0));
     }
 
     // The least width of the plate b2 of $id (b2()): that of its glyph's
@@ -336,8 +353,22 @@ class MelKitComp extends MelKitLayout
 
     // The line of a group of a list (the tier "Не подтверждены" of the list of releases): $label (MEL_K_PX_ROW,
     // text 1) -s- $count (MEL_K_PX_SECONDARY, text 2) -s- the chevron MEL_K_ICON_GROUP in text 2, down when the group
-    // is folded, up when $open; the left at $x, the line of the label at $y, the count on its baseline; nothing at the right.
-    // $on: on the plate of the focus (the caller's, as of a row), white and on_accent2.
+    // is folded, up when $open; the left at 0, the line of the label at 0, the count on its baseline; nothing at the
+    // right. $on: on the plate of the focus (the caller's, as of a row), white and on_accent2.
+    /**
+     * @param string $label
+     * @param string $count
+     * @param bool $open
+     * @param bool $on
+     * @return MelKitItem
+     */
+    public static function group_line($label, $count, $open, $on)
+    {
+        return self::row(self::group_parts($label, $count, $open, $on), 's', 'group');
+    }
+
+    // The line of group_line() with its left at $x, the line of its label at $y - of the screens not yet on the root
+    // of a page.
     /**
      * @param string $label
      * @param string $count
@@ -347,14 +378,25 @@ class MelKitComp extends MelKitLayout
      * @param int|float $y
      * @return MelKitItem
      */
-    public static function group_line($label, $count, $open, $on, $x = 0, $y = 0)
+    public static function group_line_at($label, $count, $open, $on, $x = 0, $y = 0)
+    {
+        return self::row_at(self::group_parts($label, $count, $open, $on), 's', $x, (int) round($y), 'group');
+    }
+
+    // The items of group_line: the label, the count, the chevron.
+    /**
+     * @param string $label
+     * @param string $count
+     * @param bool $open
+     * @param bool $on
+     * @return list<MelKitItem>
+     */
+    private static function group_parts($label, $count, $open, $on)
     {
         $c2 = $on ? MEL_K_C_ON_ACCENT2 : MEL_K_C_TEXT2;
-        return self::row_at(array(self::text($label, MEL_K_PX_ROW, $on ? MEL_K_C_ON_ACCENT : MEL_K_C_TEXT1),
+        return array(self::text($label, MEL_K_PX_ROW, $on ? MEL_K_C_ON_ACCENT : MEL_K_C_TEXT1),
             self::text($count, MEL_K_PX_SECONDARY, $c2),
-            self::icon($open ? 'k_icon_chevron-up' : 'k_icon_chevron-down', MEL_K_ICON_GROUP, $c2,
-                array('tight' => true))), 's', $x,
-            (int) round($y), 'group');
+            self::icon($open ? 'k_icon_chevron-up' : 'k_icon_chevron-down', MEL_K_ICON_GROUP, $c2, array('tight' => true)));
     }
 
     // A key of the remote on its plate (key) MEL_K_KEY_H high: 'pp' the two

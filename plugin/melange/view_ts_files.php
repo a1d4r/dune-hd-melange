@@ -534,7 +534,7 @@ function mel_tsf_line_items($s, $j, $on, $lang)
         $r = $s['runs'][$i];
         $label = MelKit::cut($r['dir'] !== '' ? $r['dir'] : mel_tr($lang, 'tsl_files_root'), MEL_K_PX_ROW, '', MEL_TSF_GROUP_W);
         $count = $r['n'] . ' ' . mel_gc_plural($lang, $r['n'], 'tsl_files') . " \xC2\xB7 " . mel_size_str($r['size'], $lang);
-        $g = MelKit::group_line($label, $count, isset($s['open'][$i]), $on, MEL_GC_PAD, $mid);
+        $g = MelKit::group_line_at($label, $count, isset($s['open'][$i]), $on, MEL_GC_PAD, $mid);
         $d = $g['defs'];
         if (isset($s['open'][$i]) && $j > 0 && $s['lines'][$j - 1][0] === 'g')
             $d[] = mel_gc_rect(mel_gc_at($rule_w, MEL_K_LIST_RULE, MEL_GC_PAD, 0), MEL_K_C_LINE);

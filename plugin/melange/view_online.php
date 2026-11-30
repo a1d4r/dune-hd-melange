@@ -959,7 +959,7 @@ function mel_lpv_row_items($v, $L, $j, $c, $on, $top, $lang)
     $it = array();
     $b = mel_lpv_badge($l['q']);
     if ($b !== '')
-        $it[] = MelKit::b2($b, MEL_GC_PAD, $y, $c[2]);
+        $it[] = MelKit::b2_at($b, MEL_GC_PAD, $y, $c[2]);
     // "до 2160p" at the right only of no plate (8K, a quality not known): the plate says it, the card too.
     $qx = MEL_GC_LW - MEL_GC_PAD;
     $qt = null;
@@ -971,7 +971,7 @@ function mel_lpv_row_items($v, $L, $j, $c, $on, $top, $lang)
         $qx -= MEL_K_GAP_M;
     }
     if ($l['k'] === 'head' || $l['k'] === 'shut')
-        $it[] = MelKit::group_line(MelKit::cut($r['src'], MEL_K_PX_ROW, '', MEL_LPV_SRC_W),
+        $it[] = MelKit::group_line_at(MelKit::cut($r['src'], MEL_K_PX_ROW, '', MEL_LPV_SRC_W),
             $l['n'] . ' ' . mel_gc_plural($lang, $l['n'], 'lp_streams'), $l['k'] === 'head', $on, $c[0], $y);
     else
     {
