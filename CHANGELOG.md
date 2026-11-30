@@ -391,7 +391,6 @@ First public release. What it does:
 ---
 
 **Russian version**
-- **A check before the player on r22 firmware.** Before it starts the player, Melange now runs the same check as the Dune's own movie card. It already did this on r24. This should stop the Dune from dropping to the main menu when a movie starts.
 
 ## Не выпущено
 - Исправлено: на прошивке r25 новые и убранные на сервере ряды иногда доходили до каталога только через час. Теперь, как и обещано в 0.57.2, они доходят не позже чем через 10 минут: Melange обновляет список при открытии каталога, и изменения видны со следующего открытия.

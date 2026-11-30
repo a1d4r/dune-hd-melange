@@ -8,6 +8,7 @@
 
 // r24: seconds for rows at an opening, with the refresh of the manifest: what does not
 // make it stays hidden until the next one. A cold row takes up to 4.5 s, 6 rows 2.5 s.
+// r25: the refresh of an old manifest at the end of an opening, in what is left of it (MEL_CATV_REFRESH_S at most).
 define('MEL_CATV_OPEN_S', 3.0);
 // r24: s of it the meta of the rows "Continue" and "Мой список" (mel_cpm_build, before mel_catv_open) leaves to the rows
 // at least: one row of the server (~0.4 s, 6 rows 2.5 s; mel_catv_open starts one with MEL_CATV_MIN_S left). The rows of
@@ -30,7 +31,8 @@ define('MEL_CATV_GRID_S', 7.0);
 // The first manifest, no copy: the screen waits for it.
 define('MEL_CATV_MANIFEST_S', 5);
 // The refresh of a copy (~0.3 s, 5 KB in gzip): r24 first in an opening, within MEL_CATV_OPEN_S;
-// r25 at most this in get_folder_rows, keys and RETURN wait for php_server.
+// r25 at the end of an opening, in what is left of MEL_CATV_OPEN_S, this at most: the screen waits for it.
+// The tick of the tab "TV" (tv_tab.php) this at most too.
 define('MEL_CATV_REFRESH_S', 2);
 // Less than this left: no more requests.
 define('MEL_CATV_MIN_S', 0.3);
