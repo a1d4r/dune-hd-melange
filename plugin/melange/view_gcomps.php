@@ -1477,8 +1477,7 @@ function mel_gc_card_box($st, $sel)
     {
         $a = MelKit::stack(array(MelKit::text($tt['addon'], MEL_K_PX_CAPTION, MEL_K_C_TEXT3),
             MelKit::text($addon, MEL_K_PX_ROW, MEL_K_C_TEXT2, array('w' => $sw))), 'xs', 'addon');
-        $addon_side = mel_gc_stack_h($side, $gaps) + MEL_K_GAP_S + (isset($a['last']) ? $a['last'] : $a['bottom']) -
-            $a['top'] <= MEL_GC_PH;
+        $addon_side = MelKit::height(array_merge($side, array($a)), array_merge($gaps, array('s'))) <= MEL_GC_PH;
         if ($addon_side)
         {
             array_push($side, MelKit::spring(), $a);
@@ -1501,22 +1500,6 @@ function mel_gc_card_box($st, $sel)
     for ($k = 2; $k < count($blocks); $k++)
         $gaps[] = 's';
     return MelKit::stack($blocks, $gaps, 'card');
-}
-
-// The height of the blocks $blocks stacked $gaps apart (names of the rhythm, as of MelKit::stack): from the top of the
-// first to the bottom of the last - whether one more block fits under them in the column of the card.
-/**
- * @param list<MelKitItem> $blocks
- * @param list<string> $gaps
- * @return int
- */
-function mel_gc_stack_h($blocks, $gaps)
-{
-    $px = array('xs' => MEL_K_GAP_XS, 's' => MEL_K_GAP_S, 'm' => MEL_K_GAP_M, 'l' => MEL_K_GAP_L);
-    $h = 0;
-    foreach ($blocks as $i => $b)
-        $h += $b['bottom'] - $b['top'] + ($i ? $px[$gaps[$i - 1]] : 0);
-    return $h;
 }
 
 // The top of the card of list $st: with a poster the place of the poster (its picture is of the page: mel_gc_places,

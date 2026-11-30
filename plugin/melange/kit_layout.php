@@ -1460,6 +1460,23 @@ class MelKitLayout
         return self::stack_at($blocks, $gap, null, $name, $o);
     }
 
+    // How high the stack of $blocks $gap apart (as of stack) is: from the top of its first block to what ends it - the
+    // baseline of the last line of a text, else its bottom (what the eye takes for it, as stack with $o['h'] has it).
+    // Whether one more block fits in a column of a height, the blocks set as stack sets them; not in the trace.
+    /**
+     * @param list<MelKitItem> $blocks
+     * @param int|string|list<int|string> $gap
+     * @return int|float
+     */
+    public static function height($blocks, $gap)
+    {
+        $t = self::$trace;
+        self::$trace = null;
+        $s = self::stack($blocks, $gap);
+        self::$trace = $t;
+        return (isset($s['last']) ? $s['last'] : $s['bottom']) - $s['top'];
+    }
+
     // The items set by their own x as one row (see row): the gaps between
     // them as they are, the line of the first text at $y - a line of a list
     // whose items stand in columns. $px: the reference of the row is a text
