@@ -18,15 +18,17 @@
 
 require_once dirname(__FILE__) . '/gcomps.php';
 
-// The list of releases is a dense page (MelKit::page, mel_gc_places): its left column of MEL_GC_CARD_COLS columns of
-// the grid from the line top (the poster, the card MEL_GC_CW wide - 15 px past them, as before the grid - and
-// MEL_GC_CARD_H high: it ends at MEL_GC_CARD_BOTTOM on any data), the column of the list MEL_GC_LW wide at the right
-// margin (its lines from the line list of the grid).
+// The list of releases is a dense page (MelKit::page, mel_gc_places): its left column the first MEL_GC_CARD_COLS
+// columns of the grid from the line top (the poster, the card MEL_GC_CW wide and MEL_GC_CARD_H high: it ends at
+// MEL_GC_CARD_BOTTOM on any data), the column of the list the other MEL_GC_LIST_COLS, MEL_GC_LW wide, to the right
+// margin (its lines from the line list of the grid; the owner 30.11.2026, by the grid).
 define('MEL_GC_CARD_COLS', 4);
-define('MEL_GC_CW', 585);
+define('MEL_GC_LIST_COLS', MEL_K_GRID_COLS - MEL_GC_CARD_COLS);
+// Their widths as MelKit::span counts them (the kit is loaded after this file): the columns and the gutters between.
+define('MEL_GC_CW', MEL_GC_CARD_COLS * MEL_K_GRID_COL + (MEL_GC_CARD_COLS - 1) * MEL_K_GRID_GUTTER_DENSE);
+define('MEL_GC_LW', MEL_GC_LIST_COLS * MEL_K_GRID_COL + (MEL_GC_LIST_COLS - 1) * MEL_K_GRID_GUTTER_DENSE);
 define('MEL_GC_PW', 288);      // poster, as the movie card
 define('MEL_GC_PH', 432);
-define('MEL_GC_LW', 1165);     // the column of the list: 20 px after the card, as 445 -> 465 of the movie card
 // The left column, the list and the line of the title, of the screens not yet on the root of a page (view_online.php,
 // view_ts_files.php; stage 8): of the grid and the width of the list, no number of their own.
 define('MEL_GC_CX', MEL_K_GRID_MARGIN_DENSE);
@@ -1918,7 +1920,7 @@ function mel_gc_foot($items, $counter, $w)
 // The places of the dense page of a list (MelKit::page of MEL_GC_PAGE, mel_gc_window), its blocks built, null where
 // none, in the order they are drawn. The left column, the columns 1-4 from the line top: MEL_GC_POSTER - the poster
 // $poster; MEL_GC_CARD - the card $card over it (mel_gc_card_group: the place of the poster in it). The column of the
-// list (MEL_GC_LW wide, its right on the right margin): MEL_GC_HEAD - the title $head and -s- under it
+// list, the other columns (MEL_GC_LW wide, to the right margin): MEL_GC_HEAD - the title $head and -s- under it
 // (MelKit::under: a step less under a text than m) the row of the tabs $tabs (mel_gc_head_row, mel_gc_tabs_row) from
 // the line top, no place with neither, its rows as wide (fill); MEL_GC_FOOT - the hint line $foot (mel_gc_foot) on
 // the line bottom, as wide; MEL_GC_LIST - the window of the lines $list (mel_gc_list_box, mel_gc_row_w wide) from
@@ -1937,6 +1939,7 @@ function mel_gc_foot($items, $counter, $w)
 function mel_gc_places($head, $tabs, $foot, $poster = null, $card = null, $list = null, $bar = null)
 {
     $out = array();
+    $lc = array(MEL_GC_CARD_COLS + 1, MEL_GC_LIST_COLS);
     foreach (array(MEL_GC_POSTER => $poster, MEL_GC_CARD => $card) as $id => $b)
     {
         if ($b !== null)
@@ -1944,13 +1947,13 @@ function mel_gc_places($head, $tabs, $foot, $poster = null, $card = null, $list 
     }
     $top = array_values(array_filter(array($head, $tabs), 'is_array'));
     if ($top)
-        $out[] = array('id' => MEL_GC_HEAD, 'right' => MEL_GC_LW, 'align' => 'fill', 'line' => 'top',
+        $out[] = array('id' => MEL_GC_HEAD, 'cols' => $lc, 'align' => 'fill', 'line' => 'top',
             'blocks' => $top, 'gap' => $head !== null ? MelKit::under($head, 'm') : 's');
     if ($foot !== null)
-        $out[] = array('id' => MEL_GC_FOOT, 'right' => MEL_GC_LW, 'align' => 'fill', 'line' => 'bottom',
+        $out[] = array('id' => MEL_GC_FOOT, 'cols' => $lc, 'align' => 'fill', 'line' => 'bottom',
             'blocks' => array($foot));
     if ($list !== null)
-        $out[] = array('id' => MEL_GC_LIST, 'right' => MEL_GC_LW, 'line' => 'list', 'blocks' => array($list));
+        $out[] = array('id' => MEL_GC_LIST, 'cols' => $lc, 'line' => 'list', 'blocks' => array($list));
     if ($bar !== null)
         $out[] = array('id' => MEL_GC_BAR, 'right' => MEL_GC_SCROLL_W, 'line' => 'list', 'blocks' => array($bar));
     return $out;
