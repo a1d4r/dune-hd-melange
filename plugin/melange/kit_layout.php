@@ -709,7 +709,7 @@ class MelKitLayout
     // from (0, 0), its line through its middle and no component: a line of a
     // screen in the state that has no icon - its text starts where it starts
     // after an icon (a row whose rhythm must not change with the icon goes by
-    // its text: $by_text).
+    // its text: $o['by_text'] of row).
     /**
      * @param int $size
      * @return MelKitItem
@@ -1007,7 +1007,7 @@ class MelKitLayout
      */
     protected static function beside($it, $by, $name)
     {
-        return self::lay(array($it), 0, null, null, $name, false, $by);
+        return self::lay(array($it), 0, null, null, $name, $by);
     }
 
     // $it (a stack of texts, a text of some lines) as one block of a row:
@@ -1046,7 +1046,7 @@ class MelKitLayout
     // none: a button - the texts of its row stand on the baseline of its
     // label, label_base), its last baseline. $x: the
     // left of the first (default: where it is); $y: where the line of the
-    // first text is set (default: where it is). $by_text: its
+    // first text is set (default: where it is). $o['by_text'] (bool): its
     // top and bottom those of its texts (the top of the capitals of the first,
     // the bottom of the last), not of all its items: a row with a text in a
     // stack, its icon or a smaller text on its line, the rhythm by the text
@@ -1061,13 +1061,12 @@ class MelKitLayout
      * @param int|null $x
      * @param int|float|null $y
      * @param string $name
-     * @param bool $by_text
-     * @param array{w?: int} $o
+     * @param array{w?: int, by_text?: bool} $o
      * @return MelKitItem
      */
-    public static function row_at($items, $gap, $x = null, $y = null, $name = '', $by_text = false, $o = array())
+    public static function row_at($items, $gap, $x = null, $y = null, $name = '', $o = array())
     {
-        return self::lay($items, $gap, $x, $y, $name, $by_text, null, $o);
+        return self::lay($items, $gap, $x, $y, $name, null, $o);
     }
 
     // The row of row_at() where its first item and the line of its reference
@@ -1076,13 +1075,12 @@ class MelKitLayout
      * @param list<MelKitItem> $items
      * @param int|string|list<int|string> $gap
      * @param string $name
-     * @param bool $by_text
-     * @param array{w?: int} $o
+     * @param array{w?: int, by_text?: bool} $o
      * @return MelKitItem
      */
-    public static function row($items, $gap, $name = '', $by_text = false, $o = array())
+    public static function row($items, $gap, $name = '', $o = array())
     {
-        return self::lay($items, $gap, null, null, $name, $by_text, null, $o);
+        return self::lay($items, $gap, null, null, $name, null, $o);
     }
 
     // The row of row(). $lead: its line and its baseline are those of $lead, an item that is not of the row (line()
@@ -1094,12 +1092,11 @@ class MelKitLayout
      * @param int|null $x
      * @param int|float|null $y
      * @param string $name
-     * @param bool $by_text
      * @param MelKitItem|null $lead
-     * @param array{w?: int} $o
+     * @param array{w?: int, by_text?: bool} $o
      * @return MelKitItem
      */
-    private static function lay($items, $gap, $x, $y, $name, $by_text, $lead, $o = array())
+    private static function lay($items, $gap, $x, $y, $name, $lead, $o = array())
     {
         // The spring: before which item it stands; the width of the row.
         $spring = null;
@@ -1177,7 +1174,7 @@ class MelKitLayout
             $more = array('x0' => $out['x0'], 'x1' => $out['x1'], 'spring' => $spring);
         }
         $texts = array();
-        foreach ($by_text ? $items : array() as $it)
+        foreach (!empty($o['by_text']) ? $items : array() as $it)
         {
             if ($it['caps'])
                 $texts[] = $it;
@@ -1375,7 +1372,7 @@ class MelKitLayout
         $ref = array('kind' => 'text', 'defs' => array(), 'x0' => $x, 'x1' => $x, 'top' => $base, 'bottom' => $base,
             'mid' => $base - MEL_K_LINE_MID * $px, 'cy' => $base - MEL_K_LINE_MID * $px, 'caps' => true, 'ids' => array(),
             'base' => $base, 'last' => $base);
-        return self::lay($items, $gaps, $x, null, $name, false, $ref);
+        return self::lay($items, $gaps, $x, null, $name, $ref);
     }
 
     // The line of line_at() with its line at 0: a stack or the page sets it.

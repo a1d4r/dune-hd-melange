@@ -1193,7 +1193,7 @@ function mel_gc_field($label, $lines, $lh, $color = MEL_K_C_TEXT1)
         array('w' => $vw, 'ls' => $lh - MEL_K_PX_SECONDARY));
     // The rhythm of the card by the text of the row: the top of the capitals of its first (the label), the bottom
     // of its last.
-    return MelKit::row_at(array($l, $v), MEL_GC_VX - $l['x1'], 0, null, 'field', true);
+    return MelKit::row_at(array($l, $v), MEL_GC_VX - $l['x1'], 0, null, 'field', array('by_text' => true));
 }
 
 // The lines of field $k of the card with value $v, $n at most: video and audio by items of " · ", the voices by
@@ -1382,7 +1382,7 @@ function mel_gc_card($st, $sel)
         $gaps[] = 's';
     $t = MelKit::text_at($sl, MEL_K_PX_ROW, $color, $sx, 0, array('ls' => $vls));
     // The rhythm by the text, the icon on its line.
-    $side[] = $i ? MelKit::row_at(array($i, $t), MEL_K_GAP_XS, $sx, null, 'status', true) : $t;
+    $side[] = $i ? MelKit::row_at(array($i, $t), MEL_K_GAP_XS, $sx, null, 'status', array('by_text' => true)) : $t;
     if ($r['group'] !== '')
     {
         $side[] = MelKit::text_at($tt['group'], MEL_K_PX_CAPTION, MEL_K_C_TEXT3, $sx, 0);

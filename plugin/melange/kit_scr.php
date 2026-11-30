@@ -289,7 +289,7 @@ function mel_ks_screen($v)
     // The row goes by its texts: its line is that of the title, its top and bottom those of the stack.
     $col = array(MelKit::row(array(MelKit::group("{$p}_icon", $icon),
         MelKit::stack($texts, $tg, 'ks texts', array('align' => 'fill', 'w' => $tw))), MEL_K_ICON_GAP_PAGE, 'ks head',
-        true));
+        array('by_text' => true)));
     $cg = array();
     $bs = isset($v['buttons']) && is_array($v['buttons']) ? array_values($v['buttons']) : array();
     if (count($bs) > 3)

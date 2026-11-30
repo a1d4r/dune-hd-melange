@@ -292,7 +292,7 @@ class MelKit extends MelKitComp
         $b = self::icon('k_icon_chevron-left', MEL_K_ICON_PANEL_BACK, MEL_K_C_TEXT2, array('tight' => true));
         $t = self::text($title, MEL_K_PX_PANEL_HEAD, MEL_K_C_TEXT1,
             array('w' => max(0, $w - ($b['x1'] - $b['x0']) - MEL_K_GAP_S)));
-        return self::row(array($b, $t), 's', 'panel head', true);
+        return self::row(array($b, $t), 's', 'panel head', array('by_text' => true));
     }
 
     // The line «Готово» of a check list as the group $id: the button $label (k_icon_check; $state '' or focus, see
@@ -316,7 +316,7 @@ class MelKit extends MelKitComp
             $items[] = self::text($count, MEL_K_PX_CAPTION, MEL_K_C_TEXT3,
                 array('w' => max(0, $w - ($items[0]['x1'] - $items[0]['x0']) - MEL_K_GAP_M)));
         }
-        return self::group($id, self::row($items, 'm', 'panel done', false, array('w' => $w)));
+        return self::group($id, self::row($items, 'm', 'panel done', array('w' => $w)));
     }
 
     // The side panel V2 over a screen (r5 panel, r6 sub_panel) from the top down by stack: the head (panel_head)
@@ -876,9 +876,10 @@ class MelKit extends MelKitComp
         // blocks of the middle - the block of the title keeps its edges (the gap under the head is from the title).
         if ($time !== null)
             $time = self::group("{$p}_time", self::row(array(self::spring(), self::beside($time, $t,
-                'dialog head side')), 0, 'dialog time', false, array('w' => $tw)));
+                'dialog head side')), 0, 'dialog time', array('w' => $tw)));
         // The row leaves the title where it is (the first text), the icon on its line; the rhythm goes by the title.
-        $head = $ic !== null ? self::row(array($ic, $t), MEL_K_ICON_GAP_DIALOG, 'dialog head', true) : $t;
+        $head = $ic !== null ? self::row(array($ic, $t), MEL_K_ICON_GAP_DIALOG, 'dialog head',
+            array('by_text' => true)) : $t;
         $rows = array(array());
         $at = 0;
         foreach ($items as $it)
@@ -937,7 +938,7 @@ class MelKit extends MelKitComp
         $items[] = self::spring();
         if ($rt !== null)
             $items[] = $rt;
-        return self::row($items, 'm', $name, true, array('w' => $w));
+        return self::row($items, 'm', $name, array('by_text' => true, 'w' => $w));
     }
 
     // The root of a window: the frame $f (frame) and the blocks of its middle $blocks, none with a coordinate, to the
