@@ -596,7 +596,7 @@ function mel_tsf_input($in, $control)
     if ($control === 'tsf_pick')
         return mel_tsf_pick($s, $sel, $top);
     if ($control === 'tsf_fold')
-        return mel_tsf_fold_all($s, $sel, $top);
+        return mel_tsf_fold_all($s, $sel);
     if ($control === 'tsf_finish')
         return mel_tsf_finish($s, $sel, $top);
     $key = mel_gc_key($in);
@@ -646,52 +646,64 @@ function mel_tsf_pick($s, $sel, $top)
         unset($open[$i]);
     else
         $open[$i] = true;
-    return mel_tsf_relines($s, $open, $i, $top, "group $i " . (isset($open[$i]) ? 'opened' : 'closed'));
+    list($s, $sel) = mel_tsf_regroup($s, $open, $i);
+    // The first line kept while the group is on the screen.
+    $top = max(0, min($top, count($s['lines']) - MEL_GC_VIS, $sel));
+    if ($sel >= $top + MEL_GC_VIS)
+        $top = $sel - MEL_GC_VIS + 1;
+    return mel_tsf_relines($s, $sel, $top, "group $i " . (isset($open[$i]) ? 'opened' : 'closed'));
 }
 
-// The green key on screen $s, the cursor on line $sel ($top first on the screen): a group open - all closed, else all
-// open (as of the online list, mel_lpv_fold_all); the cursor on the line of the group it was in. A screen that does
-// not fold (mel_tsf_can_fold): nothing.
+// The green key on screen $s, the cursor on line $sel: a group open - all closed, else all open (as of the online
+// list, mel_lpv_fold_all); the cursor on the line of the group it was in, in the middle of the screen as there
+// (mel_gc_cursor). A screen that does not fold (mel_tsf_can_fold): nothing.
 /**
  * @param MelTsfScreen $s
  * @param int $sel
- * @param int $top
  * @return MelAction|null
  */
-function mel_tsf_fold_all($s, $sel, $top)
+function mel_tsf_fold_all($s, $sel)
 {
     if (!mel_tsf_can_fold($s) || !isset($s['lines'][$sel]))
         return null;
     list($kind, $i) = $s['lines'][$sel];
     $g = $kind === 'g' ? $i : mel_tsl_run_of($s['runs'], $i);
     $open = $s['open'] ? array() : array_fill_keys(array_keys($s['runs']), true);
-    return mel_tsf_relines($s, $open, $g, $top, $open ? 'all groups opened' : 'all groups closed');
+    list($s, $sel) = mel_tsf_regroup($s, $open, $g);
+    list($sel, $top) = mel_gc_cursor($sel, count($s['lines']));
+    return mel_tsf_relines($s, $sel, $top, $open ? 'all groups opened' : 'all groups closed');
 }
 
-// Screen $s with groups $open open: its lines anew, the cursor on the line of group $g, the first line on the screen
-// $top while that line is on it, the screen replaced ("tsf:<hash>:<n>", its next view by the kept position); $what
-// to the log.
+// Screen $s with groups $open open: array(the screen with its lines anew, the line of group $g among them).
 /**
  * @param MelTsfScreen $s
  * @param array<int, bool> $open
  * @param int $g
+ * @return array{MelTsfScreen, int}
+ */
+function mel_tsf_regroup($s, $open, $g)
+{
+    $s['open'] = $open;
+    $s['lines'] = mel_tsl_lines($s['runs'], $s['flat'], $open);
+    return array($s, (int) array_search(array('g', $g), $s['lines'], true));
+}
+
+// Screen $s with its lines anew (mel_tsf_regroup): the cursor on line $sel, $top first on the screen, the screen
+// replaced ("tsf:<hash>:<n>", its next view by the kept position); $what to the log.
+/**
+ * @param MelTsfScreen $s
+ * @param int $sel
  * @param int $top
  * @param string $what
  * @return MelAction
  */
-function mel_tsf_relines($s, $open, $g, $top, $what)
+function mel_tsf_relines($s, $sel, $top, $what)
 {
-    $s['open'] = $open;
-    $s['lines'] = mel_tsl_lines($s['runs'], $s['flat'], $open);
-    $n = count($s['lines']);
-    $sel = (int) array_search(array('g', $g), $s['lines'], true);
     $s['sel'] = $sel;
-    $s['top'] = max(0, min($top, $n - MEL_GC_VIS, $sel));
-    if ($sel >= $s['top'] + MEL_GC_VIS)
-        $s['top'] = $sel - MEL_GC_VIS + 1;
+    $s['top'] = $top;
     $s['new'] = true;
     MelTsf::$s = $s;
-    mel_log("ts section: files screen of {$s['hash']}: $what, $n lines, the screen replaced");
+    mel_log("ts section: files screen of {$s['hash']}: $what, " . count($s['lines']) . ' lines, the screen replaced');
     return mel_replace_act(MEL_TSF_URL . $s['hash'] . ':' . ++MelTsf::$gen, mel_tsf_caption($s['hash']));
 }
 
