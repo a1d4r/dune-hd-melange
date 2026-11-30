@@ -275,7 +275,9 @@ class MelKitLayout
     // $s (valid UTF-8, its runs of spaces one) in lines of $w at most, broken
     // after spaces and after the separators of mel_gc_word_end (_ - / , ) ] .,
     // a dot not before a digit: "5.1" stays whole), so the name of a torrent
-    // "Show.S01.2160p.WEB-DL" wraps at its dots and dashes; a word wider than
+    // "Show.S01.2160p.WEB-DL" wraps at its dots and dashes; an address cut to
+    // its host or a host alone (mel_short_urls: "(https://host/…):", "url=HTTPS://host")
+    // is not broken; a dash " — " does not start a line; a word wider than
     // a line by characters. A line has no spaces at its ends. More than $n
     // lines: the last ends with "…".
     /**
@@ -301,12 +303,23 @@ class MelKitLayout
         $cur = '';
         $cw = 0;
         $ct = 0;
+        // No address in the text: its regex below is not run on every word.
+        $url = strpos($s, '://') !== false;
         for ($p = 0, $e = 0; $p < $len; $p = $e)
         {
             // Past $n + 1 lines the rest is not read: the last is cut anyway.
             if (count($lines) > $n)
                 break;
             $e = mel_gc_word_end($s, $p, ' _-/,)].', $len);
+            // An address cut to its host, or a host alone (mel_short_urls), is one word with what sticks to it up to
+            // the spaces: quotes, brackets, "=".
+            if ($url && preg_match('~\G\S*?[a-z][a-z0-9+.\-]*://[^\s/]*+(?:/\xE2\x80\xA6|(?!/))\S* ?~i', $s, $m, 0, $p))
+                $e = $p + strlen($m[0]);
+            // A dash after a space goes with the word before it (one that ends at a separator too: "(x) —"): it does
+            // not start a line.
+            $d = $s[$e - 1] === ' ' ? $e : ($e < $len && $s[$e] === ' ' ? $e + 1 : -1);
+            if ($d > 0 && substr($s, $d, 3) === "\xE2\x80\x94" && ($d + 3 === $len || $s[$d + 3] === ' '))
+                $e = min($len, $d + 4);
             $word = (string) substr($s, $p, $e - $p);
             if ($cur === '')
                 $word = ltrim($word, ' ');

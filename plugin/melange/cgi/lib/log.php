@@ -1,23 +1,25 @@
 <?php
 // The settings page (cgi/settings.php): the log download - the header (Melange,
-// the servers, the device, the files), melange.log and the tails of the shell
-// logs, masked.
+// the servers, the device, the files), melange.log, the log of the page and the
+// tails of the shell logs, masked.
 
 // The log download: at most the last 3 MB of melange.log and 1 MB of each
 // shell log.
 define('MEL_CGI_LOG_MAX', 3145728);
 define('MEL_CGI_SHELL_LOG_MAX', 1048576);
 
-// A file of the shell's run dir; with an empty FS_PREFIX (older models) /tmp/run.
-function mel_cgi_run_path($file)
-{
-    return getenv('FS_PREFIX') . '/tmp/run/' . $file;
-}
-
 // stdout of php_server.
 function mel_cgi_log_path()
 {
     return mel_cgi_run_path(MEL_CGI_NAME . '.log');
+}
+
+// The arguments of mel_mask_secrets by the settings $s (mel_settings_read, whole).
+function mel_cgi_log_mask($s)
+{
+    // The own JacRed, chosen or not: its key and address never in the log.
+    return array('base' => mel_manifest_base(mel_settings_manifest($s)), 'jrs' => mel_jacred_own_confs($s),
+        'pw' => mel_settings_secrets($s), 'aio' => $s['aio_own_url'], 'hosts' => mel_settings_hosts($s));
 }
 
 // "Device: <product>, firmware <v>, app <v>, <platform>, FS_PREFIX set|empty"
@@ -52,48 +54,28 @@ function mel_cgi_files($dir)
     return 'Files: ' . implode(', ', $out);
 }
 
-// A network URL of mel_cgi_mask_shell: scheme://host[:port], the user
-// dropped, the path and query -> "/…"; a LAN name as host (no dot, or .lan,
-// .local, .home, .localdomain, .internal, .home.arpa) -> "<host>". IPs and
-// the tags of mel_mask_secrets ("<aio>", "<ts>"...) are left to their rules.
-function mel_cgi_mask_url($m)
-{
-    $h = $m[2];
-    if ($h !== '' && $h[0] !== '<' && $h[0] !== '[' && !preg_match('~^[0-9.]+$~', $h) && strtolower($h) !== 'localhost' &&
-        (strpos($h, '.') === false || preg_match('~\.(?:lan|local|home|localdomain|internal|home\.arpa)\.?$~i', $h)))
-        $h = '<host>';
-    return $m[1] . '://' . $h . (isset($m[3]) ? $m[3] : '') . (isset($m[4]) && $m[4] !== '' ? '/…' : '');
-}
-
 // A line of shell.log, after mel_mask_secrets, with the home network and the
 // box hidden: the serial number of the Dune, MACs, network URLs
-// (mel_cgi_mask_url), IPv6 but ::1, IPv4 but 127.0.0.1, names of LAN hosts of
+// and IPs (mel_mask_net_steps of common.php: IPv6 but ::1, IPv4 but 127.0.0.1), names of LAN hosts of
 // the net scanner, values of auth/serial/token/password/key/cookie in k=v,
 // k: v, "k": "v" (a quoted one whole, of a cookie or authorization the rest of
 // the line). The events (pid, time, module, errors) stay. A regex that fails
 // (pcre.backtrack_limit on a long token) -> the line hidden, not lost unseen.
 function mel_cgi_mask_shell($s)
 {
-    $h = '[0-9A-Fa-f]{1,4}';
     // pcre.backtrack_limit (100000 in PHP 5.3) on a long word: possessive, no
     // backtracking over it; the name before the keyword is at most 200 chars.
     $kv = '((?<![A-Za-z0-9_\-])(?=[A-Za-z0-9_\-]++"?[=:])(?:[A-Za-z0-9_\-]{0,200}(?:auth|serial|token|secret|passw(?:or)?d|cookie|key)[A-Za-z0-9_\-]*+|pass|pwd)' .
         '"?(?:=|:[ \t]*))';
+    $net = mel_mask_net_steps();
     $steps = array(
         array('~[0-9A-Fa-f]{4}(?:-[0-9A-Fa-f]{4}){5}-[0-9A-Fa-f]+~', '<serial>'),
         array('~(?<![0-9A-Fa-f:\-])[0-9A-Fa-f]{2}([:\-])[0-9A-Fa-f]{2}(?:\1[0-9A-Fa-f]{2}){4}(?![0-9A-Fa-f:\-])~', '<mac>'),
-        // Also JSON-escaped (":\/\/").
-        array('~(?<![A-Za-z0-9+.\-])(https?|smb|nfs|s?ftps?|rtsps?|rtmp[a-z]*|rtp|udp|mms[a-z]*|(?:web)?davs?|wss?)' .
-            ':(?:\\\\?/){2}(?:[^\s/\\\\?#@\'"]*+@)?(\[[0-9A-Fa-f:.]*\]|<[a-z]+>|[A-Za-z0-9.\-_\~%]*)(:[0-9]*)?' .
-            '((?:\\\\?/|[?#])[^\s\'"]*)?~i', 'mel_cgi_mask_url'),
+        $net[0],
         // An address of mel_mask_secrets ("<aio>/path") as a URL; "<manifest>/" keeps its path (no secret left).
         array('~(<(?:aio|ts|server|jacred|lampac)>(?::[0-9]+)?)(?:\\\\?/|[?#])[^\s\'"]*~', '$1/…'),
-        // Not a time ("16:04:43"): 8 groups or "::"; IPv4-mapped too. A digit in
-        // it: not a C++ name of hex letters ("DB::add", "Face::Bad"). At most 7
-        // groups by "::": an unbounded group repeat overflows the PCRE stack.
-        array("~(?<![0-9A-Za-z:.])(?!::1(?![0-9A-Za-z:]))(?=[A-Fa-f:]*+[0-9])(?:(?:$h:){7}$h|$h(?::$h){0,6}::(?:$h(?::$h){0,6})?|::$h(?::$h){0,6})" .
-            '(?::(?:[0-9]{1,3}\.){3}[0-9]{1,3})?(?![0-9A-Za-z:]|\.[0-9])~', '<ip>'),
-        array('~(?<![0-9.])(?!127\.0\.0\.1(?![0-9]|\.[0-9]))(?:[0-9]{1,3}\.){3}[0-9]{1,3}(?![0-9]|\.[0-9])~', '<ip>'),
+        $net[1],
+        $net[2],
         array('~(nmblookup got server \')[^\']*~', '$1<host>'),
         array('~(net_scanner I: added \S+ - )[^\r\n]+~', '$1<host>'),
         array('~(Nmap scan report for )(?!<ip>)[^\s(]+~', '$1<host>'),
@@ -107,7 +89,7 @@ function mel_cgi_mask_shell($s)
     );
     foreach ($steps as $st)
     {
-        $s = $st[1] === 'mel_cgi_mask_url' ? preg_replace_callback($st[0], $st[1], $s) : preg_replace($st[0], $st[1], $s);
+        $s = $st[1] === 'mel_mask_url' ? preg_replace_callback($st[0], $st[1], $s) : preg_replace($st[0], $st[1], $s);
         if (!is_string($s))
             return "(line hidden)\n";
     }
@@ -173,19 +155,17 @@ function mel_cgi_log_lines($fp, $m, $shell)
 
 // A header (Melange, the servers, the device, the files), then melange.log (its last
 // MEL_CGI_LOG_MAX bytes), every line through the mask again: PHP notices
-// reach the log past mel_log; then the tails of shell.log.old and shell.log
+// reach the log past mel_log; then the log of the page (melange_page.log), masked
+// the same; then the tails of shell.log.old and shell.log
 // of the shell (php_server closed, crashes), masked more.
 function mel_cgi_log_download($dir)
 {
     set_time_limit(300);
     date_default_timezone_set('UTC');
     $s = mel_settings_read($dir);
-    $base = mel_manifest_base(mel_settings_manifest($s));
-    // The own JacRed, chosen or not: its key and address never in the log.
-    $jrs = mel_jacred_own_confs($s);
-    $pw = mel_settings_secrets($s);
-    $hosts = mel_settings_hosts($s);
-    $m = array('base' => $base, 'jrs' => $jrs, 'pw' => $pw, 'aio' => $s['aio_own_url'], 'hosts' => $hosts);
+    $m = mel_cgi_log_mask($s);
+    $base = $m['base'];
+    $hosts = $m['hosts'];
     mel_cgi_headers(200, 'text/plain');
     header('Content-Disposition: attachment; filename="' . MEL_CGI_NAME . '-' . gmdate('Ymd-Hi') . '.log"');
     header('X-Content-Type-Options: nosniff');
@@ -211,6 +191,10 @@ function mel_cgi_log_download($dir)
     $fp = mel_cgi_log_open(mel_cgi_log_path(), 'melange.log', MEL_CGI_LOG_MAX,
         "\n" . mel_cgi_l('Лог пуст: после перезагрузки Дюны он начинается заново',
         'The log is empty: it starts over when the Dune restarts') . "\n");
+    if ($fp)
+        mel_cgi_log_lines($fp, $m, false);
+    echo "\n";
+    $fp = mel_cgi_log_open(mel_cgi_run_path(MEL_CGI_PAGE_LOG), MEL_CGI_PAGE_LOG, MEL_CGI_LOG_MAX);
     if ($fp)
         mel_cgi_log_lines($fp, $m, false);
     foreach (array('shell.log.old', 'shell.log') as $name)

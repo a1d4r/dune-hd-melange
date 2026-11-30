@@ -13,7 +13,8 @@ export type SaveError = { msg: string; field: string | null };
 // What the save does to the config of the chosen server next (aio_sync).
 export type ConfHow = "create" | "update" | "reset";
 // aio: "" - nothing (another value sent is taken as that). rows: the rows of the catalog changed. prof: the source of
-// the editor saved (aio_sync goes for it; null - none sent), profiles: the list then.
+// the editor saved (aio_sync goes for it; null - none sent), profiles: the list then. held: the fields (name=) of the
+// Debrid keys the save did not write (hold=1 of its body) - aio_sync is to get them, written when the server took them.
 export type Save =
   | {
       ok: true;
@@ -21,6 +22,7 @@ export type Save =
       aio: ConfHow | "";
       rows: boolean;
       notes: SaveNote[];
+      held: string[];
       prof: SavedProfile | null;
       profiles: ProfileList | null;
     }
@@ -51,7 +53,7 @@ export type Import = { ok: true; next: string } | { ok: false; msg: string };
 
 export type ServerConf = { cfg: string; login: string; pass: string; tpl: string | null };
 // mode: of the config (debrid, p2p: a config per mode on a server), null: none sent. profiles: those of the file after it,
-// null: none sent.
+// null: none sent. held: the fields of the keys sent with it and not written (the config not changed).
 export type Sync = {
   ok: boolean;
   msg: string;
@@ -59,6 +61,7 @@ export type Sync = {
   base: string | null;
   mode: string | null;
   conf: ServerConf | null;
+  held: string[];
   field: SaveError["field"];
   profiles: ProfileList | null;
 };
@@ -94,6 +97,7 @@ function parseJrSpeed(json: Json): JrSpeed | null {
 
 // The items of a list that are objects, each through parse (others skipped).
 const parseItems = <T>(list: unknown, parse: (item: Json) => T): T[] => (Array.isArray(list) ? list.filter(isObject).map(parse) : []);
+const parseNames = (list: unknown): string[] => (Array.isArray(list) ? list.filter((name): name is string => typeof name === "string") : []);
 const parseNote = (note: Json): SaveNote => ({ level: typeof note.level === "string" ? note.level : "", msg: String(note.msg) });
 const parseSaveError = (error: Json): SaveError => ({ msg: String(error.msg), field: typeof error.field === "string" ? error.field : null });
 
@@ -107,6 +111,7 @@ function parseSave(json: Json): Save | null {
       aio: isConfHow(json.aio) ? json.aio : "",
       rows: json.rows === true,
       notes: parseItems(json.notes, parseNote),
+      held: parseNames(json.held),
       prof: parseSaved(json.prof),
       profiles: parseProfiles(json.profiles),
     };
@@ -187,6 +192,7 @@ function parseSync(json: Json): Sync | null {
           tpl: conf.tpl ? String(conf.tpl) : null,
         }
       : null,
+    held: parseNames(json.held),
     field: typeof json.field === "string" ? json.field : null,
     profiles: parseProfiles(json.profiles),
   };
@@ -266,10 +272,13 @@ export function createApi(base: string | null, hooks: ApiHooks) {
     // target: b=<id> or b=&url=…&key=…; probe: 0..2.
     jrSpeed: (target: string, probe: number) => post("&a=jr_speed&ajax=1", target + "&q=" + probe, parseJrSpeed),
     catRows: () => post("&a=cat_rows&ajax=1", "", parseCatRows),
-    save: (form: string) => save("&ajax=1", form, parseSave),
-    // prof: the source of the config (its id; null - the main one).
-    aioSync: (reset: boolean, prof: string | null = null) =>
-      save("&a=aio_sync&ajax=1", [reset ? "reset=1" : "", prof !== null ? "prof=" + encodeURIComponent(prof) : ""].filter((x) => x).join("&"),
+    // hold=1: a changed Debrid key of a source with a config is not written by it ("held" of the answer).
+    save: (form: string) => save("&ajax=1", form + "&hold=1", parseSave),
+    // prof: the source of the config (its id; null - the main one). keys: the fields the save held, as posted (a key
+    // removed: empty) - in the body only.
+    aioSync: (reset: boolean, prof: string | null = null, keys: Record<string, string> = {}) =>
+      save("&a=aio_sync&ajax=1", [reset ? "reset=1" : "", prof !== null ? "prof=" + encodeURIComponent(prof) : ""].filter((x) => x)
+        .concat(Object.keys(keys).map((name) => encodeURIComponent(name) + "=" + encodeURIComponent(keys[name]!))).join("&"),
         parseSync, 60000),
     // body: importBody() of the file as read; a write as a save is (no other save meanwhile).
     importSettings: (body: string) => save("&a=import&ajax=1", body, parseImport),

@@ -8,7 +8,8 @@
 // The screen puts mel_ovl_slot() last in its comp_defs and opens over itself, with the record of itself (MelOvlScreen,
 // kit_ovl.php), one of:
 // - a dialog, mel_dlg_open($scr, $d) (mel_dlg_error_desc: the simple one, a title, a reason and one button). Its description
-//   (MelDlgDesc): icon (k_icon_*), tone ('', warn, err, ok: the colour of the icon), title, text, buttons (1 to 3, each
+//   (MelDlgDesc): icon (k_icon_*), tone ('', warn, err, ok: the colour of the icon), title, text, tip (set: the text
+//   a reason and its tip, see MelKit::dialog; none: the text alone), buttons (1 to 3, each
 //   array('label', 'icon', 'act': run after the close, none: the close only)), focus (the button in focus first, default
 //   0), cancel (run after the close by RETURN, none: the close only). LEFT and RIGHT move the focus among the buttons, to
 //   the first and the last (no wrap); ENTER: the close, then the act of the button in focus; RETURN: the close, then
@@ -135,9 +136,12 @@ function mel_dlg_act($d, $k)
 function mel_dlg_new($d, $what)
 {
     $bs = mel_dlg_buttons(isset($d['buttons']) ? $d['buttons'] : null, $what);
-    return array('icon' => mel_dlg_str($d, 'icon'), 'tone' => mel_dlg_str($d, 'tone'), 'title' => mel_dlg_str($d, 'title'),
+    $s = array('icon' => mel_dlg_str($d, 'icon'), 'tone' => mel_dlg_str($d, 'tone'), 'title' => mel_dlg_str($d, 'title'),
         'text' => mel_dlg_str($d, 'text'), 'buttons' => $bs,
         'cur' => mel_dlg_focus(isset($d['focus']) ? $d['focus'] : 0, count($bs)), 'cancel' => mel_dlg_act($d, 'cancel'));
+    if (isset($d['tip']) && is_string($d['tip']))
+        $s['tip'] = $d['tip'];
+    return $s;
 }
 
 // Key $k of dialog or wait $v (MelDlg, MelWait; $wait: RETURN presses its cancel button) -> what follows, null none
@@ -189,8 +193,11 @@ function mel_dlg_btn_views($s)
  */
 function mel_dlg_defs($s)
 {
-    $k = MelKit::dialog(array('id' => MEL_DLG, 'icon' => $s['icon'], 'tone' => $s['tone'], 'title' => $s['title'],
-        'text' => $s['text'], 'buttons' => mel_dlg_btn_views($s)));
+    $v = array('id' => MEL_DLG, 'icon' => $s['icon'], 'tone' => $s['tone'], 'title' => $s['title'],
+        'text' => $s['text'], 'buttons' => mel_dlg_btn_views($s));
+    if (isset($s['tip']))
+        $v['tip'] = $s['tip'];
+    $k = MelKit::dialog($v);
     return $k['defs'];
 }
 

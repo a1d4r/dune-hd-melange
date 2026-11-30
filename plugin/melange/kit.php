@@ -540,11 +540,15 @@ class MelKit extends MelKitComp
     // (button, MEL_K_DIALOG_BTN_GAP apart, from MEL_K_DIALOG_PAD) -l- the bottom of the window (no buttons: -m-). The text and what
     // follows it start where the title does. A line of buttons wider than the window: the window wider, up to
     // MEL_K_DIALOG_W_MAX (the title and the text with it); wider still, the buttons that do not fit on a second line,
-    // from the left too, -s- under the first (lead 19.11, in «the buttons in a line on the left» of the owner). $v:
+    // from the left too, -s- under the first (lead 19.11, in «the buttons in a line on the left» of the owner).
+    // $v:
     //   id       the prefix of the ids (default dlg);
     //   icon     k_icon_* ('' or none: no icon, the title from MEL_K_DIALOG_PAD); tone: its colour, '' text 2, warn,
     //            err, ok (another: logged once, '');
     //   title, text  the text '' or none: no block;
+    //   tip      set ('' too): the text and its tip, two paragraphs (owner 30.11.2026, frames B) - the text a reason in 2
+    //            lines at most, the tip ('' none) on a line of its own, whole: the window wider for it, up to
+    //            MEL_K_DIALOG_W_MAX (cut there); none: the text alone, 3 lines;
     //   buttons  list of array('label', 'icon' (k_icon_*, '' none), 'state' ('' or focus, see button)); 3 at most
     //            (more: logged once, the first 3); none: no line of buttons.
     // Every block is a group of its id, the head and the text as wide as the content: a key or a tick changes a block
@@ -555,14 +559,22 @@ class MelKit extends MelKitComp
      */
     public static function dialog($v)
     {
-        $f = self::frame($v);
+        $px = MEL_K_PX_DESCRIPTION;
+        $text = isset($v['text']) ? (string) $v['text'] : '';
+        $tip = isset($v['tip']) ? mel_clean(self::utf8((string) $v['tip'])) : null;
+        $f = self::frame($v, 2, '', $tip !== null && $tip !== '' ? self::w($tip, $px, MEL_K_FACE_REGULAR) : 0);
         $blocks = array();
         $gaps = array();
-        $text = isset($v['text']) ? (string) $v['text'] : '';
-        if ($text !== '')
+        $o = array('w' => $f['tw'], 'ls' => MEL_K_STEP_DIALOG_TEXT - $px);
+        if ($tip !== null)
         {
-            $blocks[] = self::group("{$f['p']}_text", self::text($text, MEL_K_PX_DESCRIPTION, MEL_K_C_TEXT2,
-                array('w' => $f['tw'], 'lines' => 3, 'ls' => MEL_K_STEP_DIALOG_TEXT - MEL_K_PX_DESCRIPTION)));
+            $text = self::wrap(mel_clean(self::utf8($text)), $px, MEL_K_FACE_REGULAR, $f['tw'], 2);
+            if ($tip !== '')
+                $text[] = $tip;
+        }
+        if ($text !== '' && $text !== array())
+        {
+            $blocks[] = self::group("{$f['p']}_text", self::text($text, $px, MEL_K_C_TEXT2, $o + array('lines' => 3)));
             $gaps[] = self::under($f['head'], 'm');
         }
         return self::framed($f, $blocks, $gaps);
@@ -844,9 +856,9 @@ class MelKit extends MelKitComp
     // The frame of the window of dialog and wait_box, what does not depend on its middle; nothing of it has a
     // coordinate (framed sets it). $v: id, icon, tone, title, buttons (see dialog); the title in $lines lines at most;
     // $side: the text at the right of the line of the title (the time of a wait; '' none), the title cut
-    // MEL_K_GAP_M before it. ->
+    // MEL_K_GAP_M before it; $fit: the width a line of the middle is to have whole (0: none asked). ->
     //   p     the prefix of the ids;
-    //   W     the width of the window: MEL_K_DIALOG_W, wider by its buttons up to MEL_K_DIALOG_W_MAX;
+    //   W     the width of the window: MEL_K_DIALOG_W, wider by its buttons or for $fit up to MEL_K_DIALOG_W_MAX;
     //   in    the line of the text from the pad of the window: the column of the icon and the gap after it (none: 0) -
     //         the title and the blocks of the middle start there whatever the icon;
     //   tw    the width of those blocks, from that line to the right pad;
@@ -859,9 +871,10 @@ class MelKit extends MelKitComp
      * @param array<string, mixed> $v
      * @param int $lines
      * @param string $side
+     * @param int $fit
      * @return array{p: string, W: int, in: int, tw: int, head: MelKitItem, side: MelKitItem|null, rows: list<MelKitItem>}
      */
-    private static function frame($v, $lines = 2, $side = '')
+    private static function frame($v, $lines = 2, $side = '', $fit = 0)
     {
         $p = isset($v['id']) ? (string) $v['id'] : 'dlg';
         $bs = isset($v['buttons']) && is_array($v['buttons']) ? $v['buttons'] : array();
@@ -876,13 +889,15 @@ class MelKit extends MelKitComp
             $need += ($i ? MEL_K_DIALOG_BTN_GAP : 0) + $it['x1'] - $it['x0'];
             $items[] = $it;
         }
+        $icon = isset($v['icon']) ? (string) $v['icon'] : '';
+        $in = $icon !== '' ? MEL_K_ICON_DIALOG + MEL_K_ICON_GAP_DIALOG : 0;
+        if ($fit > 0)
+            $need = max($need, $fit + $in);
         $W = max(MEL_K_DIALOG_W, min(MEL_K_DIALOG_W_MAX, $need + 2 * MEL_K_DIALOG_PAD));
         $room = $W - 2 * MEL_K_DIALOG_PAD;
-        $icon = isset($v['icon']) ? (string) $v['icon'] : '';
         // The title and the blocks start on one line whatever the icon: after its column, not after its strokes.
         $ic = $icon !== '' ? self::slot(self::icon($icon, MEL_K_ICON_DIALOG, self::tone_color('dialog tone',
             isset($v['tone']) ? (string) $v['tone'] : ''))) : null;
-        $in = $ic !== null ? MEL_K_ICON_DIALOG + MEL_K_ICON_GAP_DIALOG : 0;
         $tw = $room - $in;
         $time = $side !== '' ? self::text($side, MEL_K_PX_SECONDARY, MEL_K_C_TEXT3, array('w' => $tw)) : null;
         $t = self::text(isset($v['title']) ? (string) $v['title'] : '', MEL_K_PX_STATUS_TITLE, MEL_K_C_TEXT1,

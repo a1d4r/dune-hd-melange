@@ -19,8 +19,9 @@
 // blocks that differ from the description shown last, MelSetup::$shown), the catalog under it is read again; on a
 // first run a ready source puts the catalog in place of the screen. Nothing new: the tick only arms the timer again -
 // of the screen it reads the signature of settings.json alone (one stat; with the code on the screen web_token too:
-// its link may be dead) and logs nothing; settings.json itself is read at every operation of the plugin all the same
-// (mel_settings_load). Under another screen (MelSetup::$under) the shell sends the screen no tick; back on top, its
+// its link may be dead; while it waits for the config of a save, data_dir/aio_fail too: the page could not make it,
+// said by a window, mel_setup_fail) and logs nothing; settings.json itself is read at every operation of the plugin
+// all the same (mel_settings_load). Under another screen (MelSetup::$under) the shell sends the screen no tick; back on top, its
 // tick or a key of it goes on.
 
 // The config of AIOStreams the quick setup makes (mel_conf_create; its request:
@@ -32,8 +33,11 @@ define('MEL_SET', 'set');
 // The timer of the screen, ms (mel_setup_tick).
 define('MEL_SETUP_TICK_MS', 1500);
 // Seconds the tick (mel_setup_tick) waits after a save for the config the page makes
-// next (a=aio_sync: up to 2 requests of 20 s); a failed one writes nothing.
+// next (a=aio_sync: up to 2 requests of 20 s); a failed one writes
+// data_dir/aio_fail (MEL_AIO_FAIL_FILE), shown by a window in place of the wait.
 define('MEL_SETUP_WAIT_S', 45);
+// Bytes of aio_fail read at most (a real one is below 2 KB).
+define('MEL_SETUP_FAIL_MAX', 8192);
 // play_action without an address: true - a dialog with "Set up"; false -
 // the settings screen right away (if a dialog from play_action fails).
 if (!defined('MEL_NO_ADDR_DIALOG'))
@@ -50,8 +54,9 @@ class MelSetup
     // tick of the screen read no file for it; sig, the signature of settings.json (mel_settings_sig) taken before the
     // settings of v were read; wait, time() of a save after which the page makes the config (the screen not touched
     // till then, mel_setup_tick), 0: not waiting; why, the key of the reason its block of the phone has no code
-    // (mel_setup_phone), '': it has one; tok, the token of the link of that code, '': no code. null: none drawn (a
-    // php_server restart). One at a time: a key of another settings screen (the shell shows one from under another
+    // (mel_setup_phone), '': it has one; tok, the token of the link of that code, '': no code; fail, the id of the
+    // aio_fail there when the screen was drawn first or shown last ('' none): an old failure, not shown
+    // (mel_setup_fail_new). null: none drawn (a php_server restart). One at a time: a key of another settings screen (the shell shows one from under another
     // from its memory, with no get_folder_view), or its tick after a restart, draws that one anew and takes the
     // record. Memory of php_server only.
     /** @var MelSetupShown|null */
@@ -605,7 +610,8 @@ function mel_setup_folder_view($url, $sel_state = null)
     $sig = mel_settings_sig();
     $v = mel_setup_read($why, $tok);
     $i = max(0, mel_setup_cur($v, mel_setup_sel_in($sel_state)));
-    MelSetup::$shown = array('url' => $url, 'v' => $v, 'sig' => $sig, 'wait' => 0, 'why' => $why, 'tok' => $tok);
+    MelSetup::$shown = array('url' => $url, 'v' => $v, 'sig' => $sig, 'wait' => 0, 'why' => $why, 'tok' => $tok,
+        'fail' => mel_setup_fail_id());
     if (MelSetup::$gone === $url)
         MelSetup::$gone = '';
     unset(MelSetup::$under[$url]);
@@ -626,8 +632,8 @@ function mel_setup_folder_view($url, $sel_state = null)
 }
 
 // The controls of the own inputs of the settings screen (mel_setup_scr_in): the keys and the tick of its map,
-// «Сменить» of its window «Сменить ссылку» and the OK of the window of its quick setup (after the close). Each
-// carries u, the media_url of the screen.
+// «Сменить» of its window «Сменить ссылку» and the OK of the window of its quick setup or of a config not made (after
+// the close). Each carries u, the media_url of the screen.
 /**
  * @return list<string>
  */
@@ -745,8 +751,9 @@ function mel_setup_apply($url, $raw, $sig, $state, $arm = false)
     $v = mel_setup_desc($state, $kept ? $kept['v']['phone'] : mel_setup_phone($lang, $why, null, $tok), $lang);
     if (!$kept || $kept['v'] !== $v)
         mel_setup_log($state, $v, ' in place');
-    $a = mel_setup_redraw($url, array('url' => $url, 'v' => $v, 'sig' => $sig, 'wait' => 0, 'why' => $why, 'tok' => $tok),
-        $raw, null, $arm);
+    // None kept (php_server restarted under the screen): the failure there now is an old one.
+    $a = mel_setup_redraw($url, array('url' => $url, 'v' => $v, 'sig' => $sig, 'wait' => 0, 'why' => $why, 'tok' => $tok,
+        'fail' => $kept ? $kept['fail'] : mel_setup_fail_id()), $raw, null, $arm);
     if ($from === '' || $first)
         return $a;
     return array(
@@ -807,6 +814,88 @@ function mel_setup_view_asked($url)
     MelSetup::$under[$kept['url']] = true;
 }
 
+// data_dir/aio_fail (the page: mel_cgi_aio_fail) -> array(id: 8 hex, tip: template, later or '' (none; not known
+// too), code: of AIOStreams ('' none), msg: the reason for the screen ('' none), log: the line for the log), null:
+// none or not that. Read as a
+// hostile input: its size, the types, the length, control bytes.
+/**
+ * @return MelSetupFail|null
+ */
+function mel_setup_fail_read()
+{
+    $f = mel_data_dir() . '/' . MEL_AIO_FAIL_FILE;
+    clearstatcache();
+    $j = mel_data_dir() !== '' && is_file($f) && is_readable($f) ?
+        json_decode((string) file_get_contents($f, false, null, 0, MEL_SETUP_FAIL_MAX), true) : null;
+    if (!is_array($j) || !isset($j['id']) || !is_string($j['id']) || !preg_match('/^[0-9a-f]{8}\z/', $j['id']))
+        return null;
+    $r = array('id' => $j['id'], 'tip' => isset($j['tip']) && in_array($j['tip'], array('template', 'later'), true) ? $j['tip'] : '',
+        'code' => isset($j['code']) && is_string($j['code']) && preg_match('/^[A-Z0-9_]{1,40}\z/', $j['code']) ? $j['code'] : '');
+    foreach (array('msg', 'log') as $k)
+    {
+        $v = isset($j[$k]) && is_string($j[$k]) ? trim((string) preg_replace('/[\x00-\x1F\x7F]+/', ' ', mel_utf8($j[$k]))) : '';
+        $r[$k] = mb_substr($v, 0, 300, 'UTF-8');
+    }
+    return $r;
+}
+
+// The id of the failure there now, '' none: an old one for a screen drawn first (its view, or php_server restarted
+// under it) - remembered, not shown.
+/**
+ * @return string
+ */
+function mel_setup_fail_id()
+{
+    $r = mel_setup_fail_read();
+    return $r ? $r['id'] : '';
+}
+
+// A failure the page wrote since the screen of record $kept was drawn first: its id is not the one remembered (not
+// by the clock). null: none. Asked only while the screen waits for the config (mel_setup_tick).
+/**
+ * @param MelSetupShown $kept
+ * @return MelSetupFail|null
+ */
+function mel_setup_fail_new($kept)
+{
+    $r = mel_setup_fail_read();
+    return $r && $r['id'] !== $kept['fail'] ? $r : null;
+}
+
+// The page could not make the config the settings screen $url of record $kept waits for: the wait over, the failure
+// $r (mel_setup_fail_new) removed and remembered as shown, its line logged, the window with its reason and under it,
+// a paragraph of its own, the tip the page chose (none: the reason alone) - as the other messages of the screen
+// (mel_quick_done): the dialog of ours over it (mel_dlg_of), its OK
+// or RETURN brings the screen to the settings as they are (setup_refresh); the screen under it not touched till then.
+/**
+ * @param string $url
+ * @param MelSetupShown $kept
+ * @param MelSetupFail $r
+ * @return MelAction
+ */
+function mel_setup_fail($url, $kept, $r)
+{
+    $f = mel_data_dir() . '/' . MEL_AIO_FAIL_FILE;
+    if (mel_data_dir() !== '' && is_file($f) && is_writable(dirname($f)))
+        unlink($f);
+    $kept['wait'] = 0;
+    $kept['fail'] = $r['id'];
+    MelSetup::$shown = $kept;
+    // Masked and cut by the page (mel_cgi_aio_reply_log), and here again - the file may not be of the page:
+    // mel_mask_reply, then mel_log hides the secrets of the settings.
+    mel_log('setup: no config (' . ($r['tip'] !== '' ? "tip $r[tip]" : 'no tip') . ($r['code'] !== '' ? ", $r[code]" : '') . '): ' .
+        ($r['log'] !== '' ? mel_mask_reply($r['log']) : '(no reason)'));
+    $lang = mel_catv_lang();
+    $title = mel_tr($lang, 'err_setup_no_conf');
+    // The tip is one of mel_setup_fail_read (template, later): its key.
+    $tip = $r['tip'] === '' ? '' : mel_tr($lang, 'err_setup_tip_' . $r['tip']);
+    list($lines) = mel_msg_parts(array($r['msg'], $tip));
+    $after = mel_input('setup_refresh', array('u' => $url));
+    // The dialog of ours: the reason and its tip, two paragraphs (MelKit::dialog).
+    return mel_msg_say(mel_dialog($title, $lines, array('OK' => mel_close_and($after))), $title, $r['msg'], 'OK', 'err',
+        $after, $tip);
+}
+
 // The tick of the timer of the settings screen $url ($raw: the sel_state of the shell), every MEL_SETUP_TICK_MS:
 //   - none kept of this screen (php_server restarted, another settings screen drawn since): brought to the settings
 //     as they are now, whole (mel_setup_now);
@@ -818,8 +907,11 @@ function mel_setup_view_asked($url)
 //   - a save, and the main source waits for its config (st conf: the page makes it by a second write, a=aio_sync):
 //     the screen not touched, the wait starts anew. Not on a first run with a source ready (not the main one): the
 //     catalog comes in place of the screen whatever the config, at once;
-//   - a save else, or no config MEL_SETUP_WAIT_S after the last such save (the clock gone back: over too, never an
-//     endless wait): the screen brought to that state (mel_setup_apply).
+//   - while it waits - the tick the wait starts in and the one it is over by time in too, so a failure written then
+//     is not lost - a failure the page wrote (aio_fail of a new id): its window in place of the wait (mel_setup_fail);
+//     the file is read in no other tick;
+//   - a save else, or no config MEL_SETUP_WAIT_S after the last such save with no word of the page (the clock gone
+//     back: over too, never an endless wait): the screen brought to that state (mel_setup_apply).
 /**
  * @param string $url
  * @param mixed $raw
@@ -834,9 +926,14 @@ function mel_setup_tick($url, $raw)
         return mel_setup_now($url, $raw, true);
     }
     $sig = mel_settings_sig();
-    $late = $kept['wait'] > 0 && (time() - $kept['wait'] >= MEL_SETUP_WAIT_S || time() < $kept['wait']);
-    if ($sig === $kept['sig'] && !$late)
+    $waits = $kept['wait'] > 0;
+    $late = $waits && (time() - $kept['wait'] >= MEL_SETUP_WAIT_S || time() < $kept['wait']);
+    $same = $sig === $kept['sig'];
+    if ($same && !$late)
     {
+        $fail = $waits ? mel_setup_fail_new($kept) : null;
+        if ($fail)
+            return mel_setup_fail($url, $kept, $fail);
         $ip = $kept['why'] === 'setup_no_ip' ? mel_setup_ip() : null;
         if ($ip !== null && $ip !== '')
             mel_log('setup: the Dune has an address in the network, the code');
@@ -850,15 +947,21 @@ function mel_setup_tick($url, $raw)
     $state = mel_sources_state(mel_settings_read_logged());
     $main = $state['order'] ? $state['list'][$state['order'][0]] : null;
     $p = mel_setup_params($url);
-    if ($sig !== $kept['sig'] && $main && $main['st'] === 'conf' && !(isset($p['first']) && $state['ready']))
+    $due = !$same && $main && $main['st'] === 'conf' && !(isset($p['first']) && $state['ready']);
+    if ($due)
     {
         mel_log('setup: settings.json changed, waiting for the config');
         $kept['sig'] = $sig;
         $kept['wait'] = time();
         MelSetup::$shown = $kept;
-        return mel_setup_arm($url, $kept, $raw);
     }
-    if ($sig === $kept['sig'])
+    // Before the end by time: a failure written in the tick the wait is over is said, not lost.
+    $fail = $due || $same ? mel_setup_fail_new($kept) : null;
+    if ($fail)
+        return mel_setup_fail($url, $kept, $fail);
+    if ($due)
+        return mel_setup_arm($url, $kept, $raw);
+    if ($same)
         mel_log('setup: no config in ' . MEL_SETUP_WAIT_S . ' s');
     return mel_setup_apply($url, $raw, $sig, $state, true);
 }
@@ -1013,8 +1116,9 @@ function mel_setup_url($ip, $tok)
 }
 
 // The quick setup failed by the reply $r of mel_conf_create (null: no
-// template in the plugin) -> its error; the message of the server is shown,
-// never logged.
+// template in the plugin) -> its error; the message of the server is shown
+// (its URLs to their hosts: mel_short_urls), logged only through
+// mel_reply_for_log ("..." after a cut one).
 /**
  * @param array{int, int, mixed}|null $r
  * @return array<string, mixed>
@@ -1033,8 +1137,8 @@ function mel_quick_fail($r)
         return mel_error('err_quick_limit');
     if ($msg === '')
         return mel_error('err_quick_server', "HTTP $code");
-    mel_log('error: err_quick_server (its message)');
-    return mel_error('err_quick_server', $msg, false, false);
+    mel_log('error: err_quick_server (' . mel_reply_for_log($msg, 'mel_mask', '...') . ')');
+    return mel_error('err_quick_server', mel_short_urls($msg), false, false);
 }
 
 // The mode "Торренты" on the server of Melange, as the page saves it (the
@@ -1299,7 +1403,7 @@ function mel_setup_input($in, $control)
         }
         if ($control === 'setup_relink_do')
             return mel_setup_relink_do($u, $raw);
-        // The OK of the window of the quick setup done, after its close.
+        // The OK of the window of the quick setup done or of a config not made, after its close.
         if ($control === 'setup_refresh')
             return mel_setup_now($u, $raw);
         // A key: the screen is on top (Back to it asks no view of it).

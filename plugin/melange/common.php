@@ -27,6 +27,9 @@ define('MEL_LP_SORT_FILE', 'lampac_sort');
 // In data_dir: the main Debrid service (mel_debrid_main_read, 0.56.0); written by the
 // plugin (MENU of a list) and by the settings page, not in settings.json.
 define('MEL_DEBRID_MAIN_FILE', 'debrid_main');
+// In data_dir: a config of Melange the page could not make (mel_cgi_aio_fail of cgi/lib/aio_sync.php), for the
+// settings screen of the Dune (mel_setup_tick of view_setup.php); written by the page, removed by it and by the plugin.
+define('MEL_AIO_FAIL_FILE', 'aio_fail');
 // In data_dir also aio_conf_mig: the schema of each config of Melange (MEL_CONF_MIG_FILE
 // of cgi/aio_conf.php, 0.60.0); written by the plugin and by the settings page.
 define('MEL_URL_MAX', 2000);
@@ -1305,6 +1308,124 @@ function mel_mask_secrets($s, $base, $jrs, $pw = array(), $aio = '', $hosts = ar
             $s = str_replace(array($p, rawurlencode($p), urlencode($p), substr(json_encode($p), 1, -1)), '***', $s);
     }
     return $s;
+}
+
+// A network URL of mel_mask_net_steps cut: scheme://host[:port], the user
+// dropped, the path and query -> "/…"; the punctuation that ends them (")",
+// "]", ">", ",", ".", ";", ":") is of the text around the URL and stays.
+/**
+ * @param array<int, string> $m
+ * @return string
+ */
+function mel_url_short($m)
+{
+    $p = isset($m[4]) ? $m[4] : '';
+    return $m[1] . '://' . $m[2] . (isset($m[3]) ? $m[3] : '') .
+        ($p !== '' ? '/…' . substr($p, strlen(rtrim($p, ')]>,.;:'))) : '');
+}
+
+// mel_url_short for a log: a LAN name as host (no dot, or .lan, .local,
+// .home, .localdomain, .internal, .home.arpa) -> "<host>". IPs and the tags
+// of mel_mask_secrets ("<aio>", "<ts>"...) are left to their rules.
+/**
+ * @param array<int, string> $m
+ * @return string
+ */
+function mel_mask_url($m)
+{
+    $h = $m[2];
+    if ($h !== '' && $h[0] !== '<' && $h[0] !== '[' && !preg_match('~^[0-9.]+$~', $h) && strtolower($h) !== 'localhost' &&
+        (strpos($h, '.') === false || preg_match('~\.(?:lan|local|home|localdomain|internal|home\.arpa)\.?$~i', $h)))
+        $m[2] = '<host>';
+    return mel_url_short($m);
+}
+
+// The regex of a network URL in a text (also JSON-escaped, ":\/\/"): the groups - the scheme, the host, the port, the
+// rest (mel_mask_url, mel_url_short).
+/**
+ * @return string
+ */
+function mel_url_re()
+{
+    return '~(?<![A-Za-z0-9+.\-])(https?|stremio|smb|nfs|s?ftps?|rtsps?|rtmp[a-z]*|rtp|udp|mms[a-z]*|(?:web)?davs?|wss?)' .
+        ':(?:\\\\?/){2}(?:[^\s/\\\\?#@\'"]*+@)?(\[[0-9A-Fa-f:.]*\]|<[a-z]+>|[A-Za-z0-9.\-_\~%]*)(:[0-9]*)?' .
+        '((?:\\\\?/|[?#])[^\s\'"]*)?~i';
+}
+
+// The rules of the network addresses of a text, each array(regex, replacement or
+// 'mel_mask_url' - a callback): network URLs, IPv6 but ::1, IPv4 but 127.0.0.1.
+// One copy for the reply of a server (mel_mask_reply) and the shell logs of the
+// log download (mel_cgi_mask_shell).
+/**
+ * @return list<array{string, string}>
+ */
+function mel_mask_net_steps()
+{
+    $h = '[0-9A-Fa-f]{1,4}';
+    return array(
+        array(mel_url_re(), 'mel_mask_url'),
+        // IPs. Not a time ("16:04:43"): 8 groups or "::"; IPv4-mapped too. A digit in
+        // it: not a C++ name of hex letters ("DB::add", "Face::Bad"). At most 7
+        // groups by "::": an unbounded group repeat overflows the PCRE stack.
+        array("~(?<![0-9A-Za-z:.])(?!::1(?![0-9A-Za-z:]))(?=[A-Fa-f:]*+[0-9])(?:(?:$h:){7}$h|$h(?::$h){0,6}::(?:$h(?::$h){0,6})?|::$h(?::$h){0,6})" .
+            '(?::(?:[0-9]{1,3}\.){3}[0-9]{1,3})?(?![0-9A-Za-z:]|\.[0-9])~', '<ip>'),
+        array('~(?<![0-9.])(?!127\.0\.0\.1(?![0-9]|\.[0-9]))(?:[0-9]{1,3}\.){3}[0-9]{1,3}(?![0-9]|\.[0-9])~', '<ip>'),
+    );
+}
+
+// The message $msg of a server (mel_conf_err) for a log: its URLs cut to
+// scheme://host[:port]/… (the manifest of an addon has its key in the path), LAN
+// names -> "<host>", IPs -> "<ip>". The caller then hides the secrets of the
+// settings (mel_mask_secrets; mel_log of the plugin, main.php, does; mel_log of
+// the page is mel_cgi_log, no mask: its caller masks) and only then cuts it to 300
+// characters: a cut secret would not match the mask. The only way the text of a
+// server gets to a log. A regex that fails -> "(reply hidden)".
+/**
+ * @param string $msg
+ * @return string
+ */
+function mel_mask_reply($msg)
+{
+    foreach (mel_mask_net_steps() as $st)
+    {
+        $msg = $st[1] === 'mel_mask_url' ? preg_replace_callback($st[0], $st[1], $msg) : preg_replace($st[0], $st[1], $msg);
+        if (!is_string($msg))
+            return '(reply hidden)';
+    }
+    return $msg;
+}
+
+// The message $msg of a server (mel_conf_err) for a log, the one rule of every caller: mel_mask_reply, then $mask (the
+// secrets of the caller; null: none), then cut to 300 characters, $dots after a cut one. Masked before the cut: a cut
+// secret would not match the mask. By preg (no mbstring on the page); a regex that fails -> "(reply hidden)".
+/**
+ * @param string $msg
+ * @param callable|null $mask
+ * @param string $dots
+ * @return string
+ */
+function mel_reply_for_log($msg, $mask, $dots = '')
+{
+    $t = mel_mask_reply($msg);
+    if ($mask !== null)
+        $t = (string) call_user_func($mask, $t);
+    if (!preg_match('/^.{0,300}/su', $t, $m))
+        return '(reply hidden)';
+    return $m[0] . (strlen($m[0]) < strlen($t) ? $dots : '');
+}
+
+// The message $msg of a server for a window of the Dune: its URLs cut to
+// scheme://host[:port]/… (mel_url_short; the manifest of an addon is ~250
+// characters and hides the reason after it), nothing else of it masked. A
+// regex that fails -> as it came.
+/**
+ * @param string $msg
+ * @return string
+ */
+function mel_short_urls($msg)
+{
+    $r = preg_replace_callback(mel_url_re(), 'mel_url_short', $msg);
+    return is_string($r) ? $r : $msg;
 }
 
 // --- The firmware of the box. Its version only for what the API has no sign of; else
