@@ -2028,6 +2028,7 @@ function mel_gc_places($b, $pic = null)
             $out[] = array('id' => $id, 'cols' => array(1, MEL_GC_CARD_COLS), 'line' => 'top',
                 'blocks' => array($b[$id]));
     }
+    /** @var MelKitItem|null $head */
     $head = $b[MEL_GC_HEAD];
     $top = array_values(array_filter(array($head, $b[MEL_GC_TABS]), 'is_array'));
     if ($top)

@@ -330,9 +330,15 @@ function mel_tsf_old_cursor_changes($sel, $top, $nsel, $ntop, $n, $mk, $vis)
         else if ($id === 'rows')
         {
             $ch[$k][ChangeGCompDef::geom_def] = mel_tsf_old_rows_geom($ntop, $n);
-            foreach (is_array($c[ChangeGCompDef::children]) ? $c[ChangeGCompDef::children] : array() as $i => $l)
-                $ch[$k][ChangeGCompDef::children][$i][GComponentDef::geom_def] =
-                    mel_tsf_old_row_geom(intval(substr($l[GComponentDef::id], 1)));
+            $in = array();
+            foreach (is_array($c[ChangeGCompDef::children]) ? $c[ChangeGCompDef::children] : array() as $l)
+            {
+                $j = isset($l[GComponentDef::id]) ? intval(substr($l[GComponentDef::id], 1)) : 0;
+                $l[GComponentDef::geom_def] = mel_tsf_old_row_geom($j);
+                $in[] = $l;
+            }
+            if ($in)
+                $ch[$k][ChangeGCompDef::children] = $in;
         }
         else if ($id === 'thumb')
             $ch[$k][ChangeGCompDef::geom_def] = mel_tsf_old_thumb_geom($ntop, $n, $vis, mel_tsf_ly($vis));
