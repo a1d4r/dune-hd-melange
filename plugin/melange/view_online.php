@@ -917,7 +917,7 @@ function mel_lpv_cols_st($v, $L)
     return isset($v['gc_cols']) ? $v['gc_cols'] : mel_lpv_cols($v, $L);
 }
 
-// Children of row panel "r$j" of view $v, line $j of its lines $L, $top the first line on screen, on the components
+// Children of line $j (mel_gc_line) of view $v, of its lines $L, $top the first line on screen, on the components
 // of the kit as a row of the releases (mel_gc_row_items; $on: on the plate of the focus, its texts white), a line of
 // the list (MelKit::list_line, mel_gc_list: MEL_GC_PAD from its ends; on the baseline of a text MEL_K_PX_ROW, whatever
 // its first item): a rule over a block of an unfolded balancer and after it (none between the lines of the balancers
@@ -1012,20 +1012,20 @@ function mel_lpv_row_items($v, $L, $j, $c, $on, $top, $lang)
 }
 
 // The builder of a line of view $v of lines $L (mel_gc_list_box, mel_gc_cursor_changes), its columns $c, $top the first
-// line on the screen: j, on -> its panel "r$j" (mel_gc_row_geom, mel_gc_row_w wide; mel_lpv_row_items).
+// line on the screen: j, on -> its children (mel_lpv_row_items).
 /**
  * @param MelLpView $v
  * @param list<MelLpLine> $L
  * @param array{int, int, int} $c
  * @param int $top
  * @param string $lang
- * @return callable(int, bool): MelGcComp
+ * @return callable(int, bool): list<MelGcComp>
  */
 function mel_lpv_line_mk($v, $L, $c, $top, $lang)
 {
     return function ($j, $on) use ($v, $L, $c, $top, $lang)
     {
-        return mel_gc_panel("r$j", mel_gc_row_geom($j), mel_lpv_row_items($v, $L, $j, $c, $on, $top, $lang));
+        return mel_lpv_row_items($v, $L, $j, $c, $on, $top, $lang);
     };
 }
 
@@ -1268,9 +1268,10 @@ function mel_lpv_move($in, $st)
     $c = mel_lpv_cols_st($v, $L);
     // A line that comes into the window: as the new top shows it. The window, the plate of the focus and the thumb
     // as the list of releases moves them (mel_gc_input).
-    $ch = mel_gc_cursor_changes($top, $nsel, $ntop, $n, mel_lpv_line_mk($v, $L, $c, $ntop, $lang));
-    foreach (array_unique(array($sel, $nsel, $top, $ntop)) as $j)
-        $ch[] = mel_gc_change("r$j", null, GCOMP_TRANSITION_NONE, mel_lpv_row_items($v, $L, $j, $c, $j === $nsel, $ntop, $lang));
+    $ch = mel_gc_cursor_changes($sel, $top, $nsel, $ntop, $n, mel_lpv_line_mk($v, $L, $c, $ntop, $lang));
+    // The first line of the screen before and after: the balancer over the voice comes or goes (mel_lpv_row_items).
+    foreach (array_diff(array_unique(array($top, $ntop)), array($sel, $nsel)) as $j)
+        $ch[] = mel_gc_line_change($j, mel_lpv_row_items($v, $L, $j, $c, false, $ntop, $lang));
     $ch[] = mel_gc_change('card', null, GCOMP_TRANSITION_NONE, mel_lpv_card_of($st, $v, $L, $nsel));
     $ch[] = mel_gc_change('counter', null, GCOMP_TRANSITION_NONE, mel_gc_kids(mel_lpv_counter($v, $L, $nsel), 'counter'));
     return mel_gc_changes_act($ch, $nsel, $ntop);
@@ -1312,7 +1313,7 @@ function mel_lpv_finish($st)
         $was = isset($old[$key]) ? $old[$key] : 0;
         $now = isset($v['gc_prog'][$key]) ? $v['gc_prog'][$key] : 0;
         if ($was != $now)
-            $ch[] = mel_gc_change("r$j", null, GCOMP_TRANSITION_NONE, mel_lpv_row_items($v, $L, $j, $c, $j === $sel, $top, $lang));
+            $ch[] = mel_gc_line_change($j, mel_lpv_row_items($v, $L, $j, $c, $j === $sel, $top, $lang));
     }
     mel_log('lampac: finish, ' . count($ch) . ' rows redrawn');
     if (!$ch)

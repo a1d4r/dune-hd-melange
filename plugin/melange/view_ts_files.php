@@ -307,26 +307,33 @@ function mel_tsf_old_thumb_geom($top, $n, $vis, $ly)
     return mel_gc_at(MEL_GC_SCROLL_W, $h, MEL_GC_LX + MEL_GC_LW + 10, $ly + $y);
 }
 
-// Stage 8 (c) removes: mel_gc_cursor_changes on the old place - its 'sel', 'rows' and 'thumb' moved there.
+// Stage 8 (c) removes: mel_gc_cursor_changes on the old place - its 'sel', 'rows' (and the lines that come in it) and
+// 'thumb' moved there.
 /**
+ * @param int $sel
  * @param int $top
  * @param int $nsel
  * @param int $ntop
  * @param int $n
- * @param callable(int, bool): MelGcComp $mk
+ * @param callable(int, bool): list<MelGcComp> $mk
  * @param int $vis
  * @return list<MelGcChange>
  */
-function mel_tsf_old_cursor_changes($top, $nsel, $ntop, $n, $mk, $vis)
+function mel_tsf_old_cursor_changes($sel, $top, $nsel, $ntop, $n, $mk, $vis)
 {
-    $ch = mel_gc_cursor_changes($top, $nsel, $ntop, $n, $mk, $vis);
+    $ch = mel_gc_cursor_changes($sel, $top, $nsel, $ntop, $n, $mk, $vis);
     foreach ($ch as $k => $c)
     {
         $id = $c[ChangeGCompDef::id];
         if ($id === 'sel')
             $ch[$k][ChangeGCompDef::geom_def] = mel_tsf_old_row_geom($nsel);
         else if ($id === 'rows')
+        {
             $ch[$k][ChangeGCompDef::geom_def] = mel_tsf_old_rows_geom($ntop, $n);
+            foreach (is_array($c[ChangeGCompDef::children]) ? $c[ChangeGCompDef::children] : array() as $i => $l)
+                $ch[$k][ChangeGCompDef::children][$i][GComponentDef::geom_def] =
+                    mel_tsf_old_row_geom(intval(substr($l[GComponentDef::id], 1)));
+        }
         else if ($id === 'thumb')
             $ch[$k][ChangeGCompDef::geom_def] = mel_tsf_old_thumb_geom($ntop, $n, $vis, mel_tsf_ly($vis));
     }
@@ -705,12 +712,10 @@ function mel_tsf_input($in, $control)
     if ($nsel === $sel)
         return null;
     $lang = mel_catv_lang();
-    $ch = mel_tsf_old_cursor_changes($top, $nsel, $ntop, $n, function ($j) use ($s, $lang)
+    $ch = mel_tsf_old_cursor_changes($sel, $top, $nsel, $ntop, $n, function ($j, $on) use ($s, $lang)
     {
-        return mel_tsf_line($s, $j, false, $lang);
+        return mel_tsf_line_items($s, $j, $on, $lang);
     }, $vis);
-    $ch[] = mel_gc_change("r$sel", null, GCOMP_TRANSITION_NONE, mel_tsf_line_items($s, $sel, false, $lang));
-    $ch[] = mel_gc_change("r$nsel", null, GCOMP_TRANSITION_NONE, mel_tsf_line_items($s, $nsel, true, $lang));
     $ch[] = mel_gc_change('card', null, GCOMP_TRANSITION_NONE, mel_tsf_card($s, $nsel, $lang));
     $ch[] = mel_gc_change('counter', null, GCOMP_TRANSITION_NONE, mel_tsf_count($s, $nsel));
     return mel_gc_changes_act($ch, $nsel, $ntop);
