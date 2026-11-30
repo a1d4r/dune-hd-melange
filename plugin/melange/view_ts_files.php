@@ -408,26 +408,7 @@ function mel_tsf_note($c, $lang)
  */
 function mel_tsf_card_box($s, $j, $lang)
 {
-    $e = $s['e'];
-    $c = $s['card'];
-    $size = $e['size'];
-    if ($size <= 0)
-    {
-        $files = mel_tsl_files_of($s['hash']);
-        foreach ($files === null ? $s['v'] : $files as $f)
-            $size += $f['size'];
-    }
-    $n = count($s['v']);
-    $o = array('w' => mel_gc_side_w(true));
-    $ls = array('ls' => MEL_TSF_FIELD_LH - MEL_K_PX_SECONDARY);
-    $side = array(MelKit::text(mel_size_str($size, $lang), MEL_K_PX_LIST_LEAD, MEL_K_C_TEXT1, $o),
-        MelKit::text($n . ' ' . mel_gc_plural($lang, $n, 'tsl_files'), MEL_K_PX_SECONDARY, MEL_K_C_TEXT2, $o));
-    if ($c === null)
-        $side[] = MelKit::text(mel_tsl_added($e, $lang, 'tsl_added_lc'), MEL_K_PX_SECONDARY, MEL_K_C_TEXT2,
-            $o + $ls + array('lines' => 2));
-    $blocks = array(mel_gc_card_top(true, MelKit::stack($side, array('s', 'xs'), 'side', array('h' => MEL_GC_PH))),
-        MelKit::text($c !== null ? $c['name'] : $e['title'], MEL_K_PX_SECONDARY, MEL_K_C_TEXT2,
-            array('w' => MEL_GC_CW, 'lines' => 3) + $ls));
+    $blocks = mel_tsf_card_top($s, $lang);
     $gaps = array('m');
     if (isset($s['lines'][$j]))
     {
@@ -448,6 +429,43 @@ function mel_tsf_card_box($s, $j, $lang)
         }
     }
     return mel_gc_card_group(MelKit::stack($blocks, $gaps, 'card'));
+}
+
+// The blocks of the card of screen $s of no line (mel_tsf_card_box): the top with the poster, the name under it. Built
+// once a screen (its rid) and language while the process lives: a step of the cursor lays them out again, measures no
+// text of them. Not kept under the trace of the kit (a test, the showcase): its ids are of one build.
+/**
+ * @param MelTsfScreen $s
+ * @param string $lang
+ * @return list<MelKitItem>
+ */
+function mel_tsf_card_top($s, $lang)
+{
+    static $memo = array('', array());
+    $key = MelKit::$trace === null ? $s['rid'] . $lang : '';
+    if ($key !== '' && $memo[0] === $key)
+        return $memo[1];
+    $e = $s['e'];
+    $c = $s['card'];
+    $size = $e['size'];
+    if ($size <= 0)
+    {
+        $files = mel_tsl_files_of($s['hash']);
+        foreach ($files === null ? $s['v'] : $files as $f)
+            $size += $f['size'];
+    }
+    $n = count($s['v']);
+    $o = array('w' => mel_gc_side_w(true));
+    $ls = array('ls' => MEL_TSF_FIELD_LH - MEL_K_PX_SECONDARY);
+    $side = array(MelKit::text(mel_size_str($size, $lang), MEL_K_PX_LIST_LEAD, MEL_K_C_TEXT1, $o),
+        MelKit::text($n . ' ' . mel_gc_plural($lang, $n, 'tsl_files'), MEL_K_PX_SECONDARY, MEL_K_C_TEXT2, $o));
+    if ($c === null)
+        $side[] = MelKit::text(mel_tsl_added($e, $lang, 'tsl_added_lc'), MEL_K_PX_SECONDARY, MEL_K_C_TEXT2,
+            $o + $ls + array('lines' => 2));
+    $memo = array($key, array(mel_gc_card_top(true, MelKit::stack($side, array('s', 'xs'), 'side',
+        array('h' => MEL_GC_PH))), MelKit::text($c !== null ? $c['name'] : $e['title'], MEL_K_PX_SECONDARY, MEL_K_C_TEXT2,
+        array('w' => MEL_GC_CW, 'lines' => 3) + $ls)));
+    return $memo[1];
 }
 
 // The counter of line $j of screen $s (mel_gc_counter): the place of its file among the video files ("12 / 73"); of a
