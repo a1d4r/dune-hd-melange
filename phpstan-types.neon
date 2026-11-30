@@ -74,11 +74,11 @@ parameters:
         MelLpFound: 'array{row: MelLpRow|null, why: string, detail: string, have: list<int>, voice: string, sea: MelLpSeason|null}'
         # The online list of a list state (MelState lp, view_online.php): the title asked, the sources of the
         # search, the hidden, the rows (in the order of "Источники…"), the reasons, the next source not asked and
-        # the number left, the start of the search (mel_lp_now), the yellow line; the cursor as MelState's, of its lines (mel_lpv_lines); gc_cols - the columns of its last full view (mel_lpv_cols_st), gc_cw - its number of lines and the width of its counter (mel_lpv_counter);
+        # the number left, the start of the search (mel_lp_now), the yellow line; the cursor as MelState's, of its lines (mel_lpv_lines); gc_cols - the columns of its last full view (mel_lpv_cols_st);
         # the filter by voices: their keys => names, in the order of mel_lpv_voices (none: all); flt_gone - the yellow line is of a filter gone (mel_lpv_flt_keep);
         # off - the paths of the sources of the search turned off in "Источники…" (mel_lpv_srcs_pick), not asked; open - the paths of the
         # balancers unfolded (mel_lpv_lines; none: all folded).
-        MelLpView: 'array{title: MelLpTitle, q: string, sources: list<MelLpSource>, hidden: array{show: int, bad: int}, rows: list<MelLpRow>, why: list<MelLpWhy>, next: int, left: int, t: float, note: string, gc?: array{int, int}, gc_new?: bool, gc_prog?: MelProgress, gc_cols?: array{int, int, int}, gc_cw?: array{int, int}, flt?: non-empty-array<string, string>, flt_gone?: bool, off?: list<string>, open?: array<string, bool>}'
+        MelLpView: 'array{title: MelLpTitle, q: string, sources: list<MelLpSource>, hidden: array{show: int, bad: int}, rows: list<MelLpRow>, why: list<MelLpWhy>, next: int, left: int, t: float, note: string, gc?: array{int, int}, gc_new?: bool, gc_prog?: MelProgress, gc_cols?: array{int, int, int}, flt?: non-empty-array<string, string>, flt_gone?: bool, off?: list<string>, open?: array<string, bool>}'
         # A line of the online list on screen (mel_lpv_lines, view_online.php): k its kind, i its row, n the rows of a
         # balancer, q its quality.
         MelLpLine: "array{k: 'head'|'shut'|'row'|'one'|'more', i: int, n: int, q: string}"
@@ -323,8 +323,7 @@ parameters:
         # A stream list (Mel::$state, mel_list_state, main.php), rows in the order
         # of sort (mel_sort_keys), reversed by sort_rev; rows may be empty from
         # 0.58.0 (a source profile with no streams, mel_gc_src); gc (sel, top:
-        # the last cursor, of the lines of mel_gc_lv), gc_new, gc_prog, gc_cols, gc_cw (the number of releases,
-        # the width of their counter: mel_gc_count_w_st), tier_open (the group "Не подтверждены" unfolded): of view_gcomps.php.
+        # the last cursor, of the lines of mel_gc_lv), gc_new, gc_prog, gc_cols, tier_open (the group "Не подтверждены" unfolded): of view_gcomps.php.
         # src_errors: the reasons of the last source that failed (mel_src_releases), of "Ошибки аддонов" of its dialog.
         MelState: '''
             array{
@@ -342,7 +341,6 @@ parameters:
                 gc_new?: bool,
                 gc_prog?: MelProgress,
                 gc_cols?: MelGcCols,
-                gc_cw?: array{int, int},
                 tier_open?: bool,
                 pack_only?: bool,
                 pack_map?: array<int, array<int, int>>,

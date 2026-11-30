@@ -730,8 +730,7 @@ function mel_lpv_count($L)
 }
 
 // The counter of line $sel of lines $L of view $v (mel_gc_counter): of the lines but "Ещё N" (on it: the last); no
-// line: "0 / 0". Its width that of its last full view (gc_cw, mel_lpv_folder_view) for as many lines, else counted
-// (mel_gc_count_w) - a step of the cursor measures no text for it.
+// line: "0 / 0".
 /**
  * @param MelLpView $v
  * @param list<MelLpLine> $L
@@ -740,9 +739,7 @@ function mel_lpv_count($L)
  */
 function mel_lpv_counter($v, $L, $sel)
 {
-    $n = mel_lpv_count($L);
-    $w = isset($v['gc_cw']) && $v['gc_cw'][0] === $n ? $v['gc_cw'][1] : mel_gc_count_w($n);
-    return mel_gc_counter(min($sel + 1, $n) . " / $n", $w);
+    return mel_gc_counter($sel + 1, mel_lpv_count($L));
 }
 
 // A colour key of the online list $st, lines $L, is there at place $at, one for the three places. $key: 'red' the
@@ -1227,11 +1224,9 @@ function mel_lpv_folder_view($st, $sel_state)
     unset(Mel::$state['lp']['gc_new']);
     Mel::$state['lp']['gc'] = array($sel, $top);
     $st['lp']['gc_prog'] = Mel::$state['lp']['gc_prog'] = mel_wh_progress($st);
-    // The columns and the width of the counter, counted once a full view (mel_lpv_cols_st, mel_lpv_counter).
+    // The columns, counted once a full view (mel_lpv_cols_st).
     $L = mel_lpv_lines($st['lp']);
     $st['lp']['gc_cols'] = Mel::$state['lp']['gc_cols'] = mel_lpv_cols($st['lp'], $L);
-    $n = mel_lpv_count($L);
-    $st['lp']['gc_cw'] = Mel::$state['lp']['gc_cw'] = array($n, mel_gc_count_w($n));
     // A view anew under an open panel: its state is not that of this view (the close would put back the old map).
     mel_ovl_drop($st['rid']);
     list($acts) = mel_lpv_screen($st, $L);

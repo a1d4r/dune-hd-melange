@@ -1705,60 +1705,53 @@ function mel_gc_place($lv, $j)
     return array($j - $k + 1, $lv['l'] - $k);
 }
 
-// The words of the counter (mel_gc_counter) on line $j of lines $lv: "5 / 60" of mel_gc_place; on the line of the
-// group '' (none seen).
+// The counter (mel_gc_counter) on line $j of lines $lv: its place among the releases (mel_gc_place); on the line of
+// the group none.
 /**
  * @param MelGcLv $lv
  * @param int $j
- * @return string
+ * @return MelKitItem
  */
-function mel_gc_count_s($lv, $j)
+function mel_gc_line_counter($lv, $j)
 {
-    if (mel_gc_on_group($lv, $j))
-        return '';
     list($p, $n) = mel_gc_place($lv, $j);
-    return min($p, $n) . " / $n";
+    return mel_gc_counter(mel_gc_on_group($lv, $j) ? 0 : $p, $n);
 }
 
-// The width of the counter of a list of $n releases (mel_gc_counter): that of its widest counter ("88 / 60": its
-// digits of any figure), whatever the line.
+// The width of the counter of a list of $n lines (mel_gc_counter): that of its widest counter ("88 / 60": its digits
+// of any figure), whatever the line. Measured once for each $n while the process lives (php_server, as Mel::$state):
+// a step of the cursor measures no text for it.
 /**
  * @param int $n
  * @return int
  */
 function mel_gc_count_w($n)
 {
-    $w = 0;
-    foreach (range(0, 9) as $d)
-        $w = max($w, MelKit::w(str_repeat((string) $d, strlen((string) $n)) . " / $n", MEL_K_PX_HINT));
-    return $w;
+    static $memo = array();
+    if (!isset($memo[$n]))
+    {
+        $w = 0;
+        foreach (range(0, 9) as $d)
+            $w = max($w, MelKit::w(str_repeat((string) $d, strlen((string) $n)) . " / $n", MEL_K_PX_HINT));
+        $memo[$n] = $w;
+    }
+    return $memo[$n];
 }
 
-// The width of the counter of list $st, lines $lv: that of its last full view (gc_cw, mel_gc_folder_view) for as many
-// releases, else counted (mel_gc_count_w) - a step of the cursor measures no text for it.
+// The group 'counter' at the right of the hint line (mel_gc_foot): "$p / $n" (MEL_K_PX_HINT, text 2; $p past $n: $n,
+// no line "0 / 0"), $p 0 - none (the line of a group), at the right of the width of the counters of $n
+// (mel_gc_count_w). One width whatever the line: its geometry is of no focus, a step of the cursor replaces its
+// children alone (mel_gc_kids).
 /**
- * @param MelState $st
- * @param MelGcLv $lv
- * @return int
- */
-function mel_gc_count_w_st($st, $lv)
-{
-    list(, $n) = mel_gc_place($lv, 0);
-    return isset($st['gc_cw']) && $st['gc_cw'][0] === $n ? $st['gc_cw'][1] : mel_gc_count_w($n);
-}
-
-// The group 'counter' at the right of the hint line (mel_gc_foot): the words $s (mel_gc_count_s; MEL_K_PX_HINT,
-// text 2) at the right of its $w (mel_gc_count_w_st). One width whatever the line: its geometry is of no focus, a step
-// of the cursor replaces its children alone (mel_gc_kids).
-/**
- * @param string $s
- * @param int $w
+ * @param int $p
+ * @param int $n
  * @return MelKitItem
  */
-function mel_gc_counter($s, $w)
+function mel_gc_counter($p, $n)
 {
+    $s = $p > 0 ? min($p, $n) . " / $n" : '';
     return MelKit::group('counter', MelKit::row(array(MelKit::spring(), MelKit::text($s, MEL_K_PX_HINT, MEL_K_C_TEXT2)),
-        0, 'counter', array('w' => $w)));
+        0, 'counter', array('w' => mel_gc_count_w($n))));
 }
 
 // The children of the panel of id $id among the components of item $it (a group: MelKit::group; a page: its places,
@@ -2226,7 +2219,7 @@ function mel_gc_window($st, $sel, $top)
     $head = mel_gc_head_row($st, mel_lpv_note($st), MEL_GC_LW);
     $tabs = mel_gc_tabs_row($st, $tt, MEL_GC_LW);
     $foot = mel_gc_foot(mel_gc_hints($st, $lv, $tt, $sel),
-        mel_gc_counter(mel_gc_count_s($lv, $sel), mel_gc_count_w_st($st, $lv)), MEL_GC_LW);
+        mel_gc_line_counter($lv, $sel), MEL_GC_LW);
     $page = MelKit::page('dense', MEL_GC_PAGE, MelKit::page_back('', MEL_K_C_SCRIM), mel_gc_places(array(
         MEL_GC_POSTER => $poster !== '' ? MelKit::image($poster, MEL_GC_PW, MEL_GC_PH, array('poster' => true)) : null,
         MEL_GC_CARD => mel_gc_card_group(mel_gc_line_box($st, $lv, $sel)), MEL_GC_HEAD => $head, MEL_GC_TABS => $tabs,
@@ -2349,9 +2342,6 @@ function mel_gc_folder_view($st, $sel_state)
     $st['gc_prog'] = Mel::$state['gc_prog'] = mel_wh_progress($st);
     // The columns too, counted once a full view (mel_gc_cols_st).
     $st['gc_cols'] = Mel::$state['gc_cols'] = mel_gc_cols($st['rows'], mel_gc_text(mel_gc_lang($st)));
-    // And the width of the counter (mel_gc_count_w_st): of the number of releases alone.
-    list(, $n_rel) = mel_gc_place(mel_gc_lv($st), 0);
-    $st['gc_cw'] = Mel::$state['gc_cw'] = array($n_rel, mel_gc_count_w($n_rel));
     // A view anew under an open panel: its state is not that of this view (the close would put back the old map).
     mel_ovl_drop($st['rid']);
     list($acts) = mel_gc_screen($st, $sel);
@@ -2723,7 +2713,7 @@ function mel_gc_input($in)
     $ch[] = mel_gc_change('card', null, GCOMP_TRANSITION_NONE, mel_gc_line_card($st, $lv, $nsel));
     // Other hints (mel_gc_hints: to the group or off it, "Сведения" goes or comes back) - the hint line anew, its
     // counter too, the place of the page alone; else the counter.
-    $cnt = mel_gc_counter(mel_gc_count_s($lv, $nsel), mel_gc_count_w_st($st, $lv));
+    $cnt = mel_gc_line_counter($lv, $nsel);
     $hint = mel_gc_hints($st, $lv, $tt, $nsel);
     if ($hint !== mel_gc_hints($st, $lv, $tt, $sel))
     {
