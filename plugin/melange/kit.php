@@ -170,17 +170,16 @@ class MelKit extends MelKitComp
         $fg3 = $on ? MEL_K_C_ON_ACCENT2 : MEL_K_C_TEXT3;
         $right = array();
         $rgap = array();
-        $tight = array('tight' => true);
         if ($state === 'move')
-            $right[] = self::icon('k_icon_arrow-up-down', MEL_K_ICON_PANEL_MOVE, $fg2, $tight);
+            $right[] = self::icon('k_icon_arrow-up-down', MEL_K_ICON_PANEL_MOVE, $fg2);
         elseif (!empty($r['picked']))
         {
             if (isset($r['way']) && $r['way'] !== '')
             {
-                $right[] = self::icon($r['way'], MEL_K_ICON_SORT, $fg2, $tight);
+                $right[] = self::icon($r['way'], MEL_K_ICON_SORT, $fg2);
                 $rgap[] = MEL_K_GAP_S;
             }
-            $right[] = self::icon('k_icon_check', MEL_K_ICON_PANEL, $fg, $tight);
+            $right[] = self::icon('k_icon_check', MEL_K_ICON_PANEL, $fg);
         }
         elseif (isset($r['count']) && $r['count'] !== '')
             $right[] = self::text($r['count'], MEL_K_PX_CAPTION, $fg3);
@@ -192,18 +191,18 @@ class MelKit extends MelKitComp
                 $rgap[] = MEL_K_GAP_XS;
             }
             if (!empty($r['chevron']))
-                $right[] = self::icon('k_icon_chevron-right', MEL_K_ICON_PANEL_CHEVRON, $fg2, $tight);
+                $right[] = self::icon('k_icon_chevron-right', MEL_K_ICON_PANEL_CHEVRON, $fg2);
             else
                 $rgap = array();
         }
         $lead = array();
         if (isset($r['check']))
-            $lead[] = self::slot(self::icon($r['check'] ? 'k_icon_square-check' : 'k_icon_square', MEL_K_ICON_PANEL,
-                $r['check'] ? $fg : $fg3));
+            $lead[] = self::icon_slot($r['check'] ? 'k_icon_square-check' : 'k_icon_square', MEL_K_ICON_PANEL,
+                $r['check'] ? $fg : $fg3);
         elseif ($slot)
             $lead[] = self::blank(MEL_K_ICON_PANEL);
         elseif (isset($r['icon']) && $r['icon'] !== '')
-            $lead[] = self::slot(self::icon($r['icon'], MEL_K_ICON_PANEL, $fg));
+            $lead[] = self::icon_slot($r['icon'], MEL_K_ICON_PANEL, $fg);
         $lgap = $lead ? array(MEL_K_ICON_GAP_PANEL) : array();
         $room = self::panel_w('in') - array_sum($lgap) - array_sum($rgap) - ($right ? MEL_K_GAP_M : 0);
         foreach (array_merge($lead, $right) as $it)
@@ -221,15 +220,15 @@ class MelKit extends MelKitComp
     //   label     MEL_K_PX_ROW, MEL_K_PANEL_INSET + MEL_K_PANEL_INNER from the left, after the icon or the square:
     //   icon      k_icon_* ('' or none: no icon), or check (true or false: k_icon_square-check, k_icon_square; an
     //             unchecked square text 3 off focus), MEL_K_ICON_PANEL (its strokes from the left, its place that
-    //             wide: slot) -MEL_K_ICON_GAP_PANEL- the label;
+    //             wide: icon_slot) -MEL_K_ICON_GAP_PANEL- the label;
     //   detail    after the label « · detail» in text 2 («Debrid · Real-Debrid»), cut first;
     // on the right, as far from the right edge, one of: value (text 2) -xs- the chevron › MEL_K_ICON_PANEL_CHEVRON
     // when chevron (a submenu); count (MEL_K_PX_CAPTION, text 3: «6» balancers of a voice); picked, the chosen one
     // (k_icon_check MEL_K_ICON_PANEL), before it -s- the direction way (an icon, MEL_K_ICON_SORT). Two rows, each on
     // the middle of the line: the left one from the left of the content, the right one to its right; a text on the
     // right (the value, the count, smaller) on the baseline of the label, as two texts of one row (beside) - icons
-    // alone stay on the middle of the line. The icons of the right part by their strokes (tight): the last one ends
-    // at the right edge of the content, as a text does. The label and its detail are cut with "…" MEL_K_GAP_M before
+    // alone stay on the middle of the line. The icons of the right part by their strokes, as every icon: the last one
+    // ends at the right edge of the content, as a text does. The label and its detail are cut with "…" MEL_K_GAP_M before
     // the right part (panel_parts). Edges: the box of the line.
     /**
      * @param string $id
@@ -304,7 +303,7 @@ class MelKit extends MelKitComp
         $w = self::panel_w('in');
         if (!$back)
             return self::text($title, MEL_K_PX_PANEL_HEAD, MEL_K_C_TEXT1, array('w' => $w));
-        $b = self::icon('k_icon_chevron-left', MEL_K_ICON_PANEL_BACK, MEL_K_C_TEXT2, array('tight' => true));
+        $b = self::icon('k_icon_chevron-left', MEL_K_ICON_PANEL_BACK, MEL_K_C_TEXT2);
         $t = self::text($title, MEL_K_PX_PANEL_HEAD, MEL_K_C_TEXT1,
             array('w' => max(0, $w - ($b['x1'] - $b['x0']) - MEL_K_GAP_S)));
         return self::row(array($b, $t), 's', 'panel head', array('by_text' => true));
@@ -926,11 +925,11 @@ class MelKit extends MelKitComp
         $back = self::box($d, 0, 0, 1920, 1080);
         if ($logo)
             return $back['defs'];
-        // The head, of the page and not of a place of the screen: the logo by what is painted of it (tight) from the
+        // The head, of the page and not of a place of the screen: the logo by what is painted of it from the
         // left margin, its top l under the line top; the name and $sub one block on the centre of that drawing
         // (block: the top of the capitals of the name to the baseline of $sub), within the six columns of the left.
         list($x, $w) = self::span('wide', 1, 6);
-        $mark = self::icon(MEL_K_PIC_LOGO, MEL_K_PAGE_LOGO, '', array('tight' => true));
+        $mark = self::icon(MEL_K_PIC_LOGO, MEL_K_PAGE_LOGO, '');
         $name = array(self::text('Melange', MEL_K_PX_PAGE_TITLE, MEL_K_C_TEXT1));
         if ($sub !== '')
             $name[] = self::text($sub, MEL_K_PX_CAPTION, MEL_K_C_TEXT3,
@@ -997,8 +996,8 @@ class MelKit extends MelKitComp
         $W = max(MEL_K_DIALOG_W, min(MEL_K_DIALOG_W_MAX, $need + 2 * MEL_K_DIALOG_PAD));
         $room = $W - 2 * MEL_K_DIALOG_PAD;
         // The title and the blocks start on one line whatever the icon: after its column, not after its strokes.
-        $ic = $icon !== '' ? self::slot(self::icon($icon, MEL_K_ICON_DIALOG, self::tone_color('dialog tone',
-            isset($v['tone']) ? (string) $v['tone'] : ''))) : null;
+        $ic = $icon !== '' ? self::icon_slot($icon, MEL_K_ICON_DIALOG, self::tone_color('dialog tone',
+            isset($v['tone']) ? (string) $v['tone'] : '')) : null;
         $tw = $room - $in;
         $time = $side !== '' ? self::text($side, MEL_K_PX_SECONDARY, MEL_K_C_TEXT3, array('w' => $tw)) : null;
         $t = self::text(isset($v['title']) ? (string) $v['title'] : '', MEL_K_PX_STATUS_TITLE, MEL_K_C_TEXT1,

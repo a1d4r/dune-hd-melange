@@ -24,12 +24,13 @@
 //   defs      its components;
 //   x0, x1    the left and right of its place, what the gaps of a row and the
 //             pads of a plate go by (a text: its advances by the model; a
-//             component on a plate: the plate; a picture: its size, as a
-//             letter has its advance, whatever is drawn in it);
+//             component on a plate: the plate; an icon: its strokes, at the
+//             left edge of a column (icon_slot) its size, as a letter has its
+//             advance, whatever is drawn in it; an image: its box);
 //   ix0, ix1  only of a picture and of what has one at an edge, when they are
 //             not x0, x1: the left and right of what is seen of it (the
 //             strokes of the picture) - for the trace, nothing is laid out by
-//             them but slot();
+//             them but icon_slot();
 //   top, bottom  the visible top and bottom: of a text the top of its
 //             capitals and the bottom of the descenders of its (last) line,
 //             its baseline + round(MEL_K_LINE_DESC * px) whatever its letters
@@ -636,13 +637,11 @@ class MelKitLayout
 
     // A picture of the table (an icon k_icon_*, a key k_key_*, the logo) $size
     // px wide, the centre of its strokes (mid) at ($cx, $cy), in $color
-    // (mix_color; '': as it is painted). An icon stands by its strokes
-    // ($o['tight']: its place across, x0 .. x1, is what is drawn of it); a
-    // place as wide as its size is only of the left edge of a column (slot,
-    // icon_slot), so that the texts after the icons start on one line - the
-    // icon with no tight has that place, what is drawn in it at ix0 .. ix1.
-    // ix0, ix1 are always there (tight: x0, x1); its top and bottom are its
-    // strokes. An unknown name: no component. $o: id; tight.
+    // (mix_color; '': as it is painted). It stands by its strokes: its place
+    // across, x0 .. x1, is what is drawn of it, as ix0, ix1 (always there).
+    // A place as wide as its size is only of the left edge of a column
+    // (icon_slot), so that the texts after the icons start on one line. Its
+    // top and bottom are its strokes. An unknown name: no component. $o: id.
     /**
      * @param string $name
      * @param int $size
@@ -653,6 +652,28 @@ class MelKitLayout
      * @return MelKitItem
      */
     public static function icon_at($name, $size, $color, $cx = 0, $cy = 0, $o = array())
+    {
+        $it = self::glyph($name, $size, $color, $cx, $cy, $o);
+        if (isset($it['ix0'], $it['ix1']))
+        {
+            $it['x0'] = $it['ix0'];
+            $it['x1'] = $it['ix1'];
+        }
+        return $it;
+    }
+
+    // The picture of icon_at() in a place as wide as its size, the box of its component: x0 .. x1 that place, what
+    // is drawn in it at ix0 .. ix1 - what icon_slot sets at the left edge of a column.
+    /**
+     * @param string $name
+     * @param int $size
+     * @param string $color
+     * @param int|float $cx
+     * @param int|float $cy
+     * @param array<string, mixed> $o
+     * @return MelKitItem
+     */
+    private static function glyph($name, $size, $color, $cx, $cy, $o)
     {
         $p = self::pic($name);
         if ($p['url'] === '')
@@ -680,18 +701,14 @@ class MelKitLayout
             $img[GComponentDef::id] = $id;
             $ids[] = $id;
         }
-        $l = $ix + (int) round($ink[0] * $k);
-        $r = $ix + (int) round($ink[2] * $k);
-        $tight = !empty($o['tight']);
-        return array('kind' => 'icon', 'defs' => array($img), 'x0' => $tight ? $l : $ix, 'x1' => $tight ? $r : $ix + $size,
+        return array('kind' => 'icon', 'defs' => array($img), 'x0' => $ix, 'x1' => $ix + $size,
             'top' => $iy + (int) round($ink[1] * $k), 'bottom' => $iy + (int) round($ink[3] * $k),
-            'mid' => $iy + $mid[1] * $k, 'cy' => $iy + $mid[1] * $k, 'caps' => false, 'ids' => $ids, 'ix0' => $l,
-            'ix1' => $r);
+            'mid' => $iy + $mid[1] * $k, 'cy' => $iy + $mid[1] * $k, 'caps' => false, 'ids' => $ids,
+            'ix0' => $ix + (int) round($ink[0] * $k), 'ix1' => $ix + (int) round($ink[2] * $k));
     }
 
     // How wide the strokes of the icon $name are at $size: the place of that
-    // icon set by its strokes (tight), with no component built. An unknown
-    // name: 0.
+    // icon, with no component built. An unknown name: 0.
     /**
      * @param string $name
      * @param int $size
@@ -771,30 +788,13 @@ class MelKitLayout
             'mid' => $h / 2, 'cy' => $h / 2, 'caps' => false, 'ids' => $ids);
     }
 
-    // The picture $it at the left edge of a column: what is seen of it from
-    // the left of its place (the drawing moves left by its empty margin), the
-    // place as it was, as wide as its size - the logo, the icon of a head or
-    // of a line of a list stand on the line of the column by their strokes,
-    // and the texts after the icons of the lines start on one line.
-    /**
-     * @param MelKitItem $it
-     * @return MelKitItem
-     */
-    public static function slot($it)
-    {
-        $d = isset($it['ix0']) ? $it['ix0'] - $it['x0'] : 0;
-        if (!$d)
-            return $it;
-        $out = self::move($it, -$d, 0);
-        $out['x0'] = $it['x0'];
-        $out['x1'] = $it['x1'];
-        return $out;
-    }
-
-    // The place of the icon $name of $size at the left of a column, in every
-    // state of a screen: slot() of the icon; with no icon ('') and with a name
-    // that is not of the table (logged once, by icon) blank() of that size -
-    // the text after it starts on one line whatever the icon.
+    // The icon $name of $size at the left edge of a column, in every state of a
+    // screen: a place as wide as its size, what is seen of it from the left of
+    // that place (the drawing moves left by its empty margin) - the logo, the
+    // icon of a head or of a line of a list stand on the line of the column by
+    // their strokes, and the texts after the icons of the lines start on one
+    // line whatever the icon. With no icon ('') and with a name that is not of
+    // the table (logged once, by pic) blank() of that size.
     /**
      * @param string $name
      * @param int $size
@@ -803,8 +803,13 @@ class MelKitLayout
      */
     public static function icon_slot($name, $size, $color)
     {
-        $it = $name !== '' ? self::icon($name, $size, $color) : null;
-        return $it !== null && $it['defs'] ? self::slot($it) : self::blank($size);
+        $it = $name !== '' ? self::glyph($name, $size, $color, 0, 0, array()) : null;
+        if ($it === null || !isset($it['ix0']))
+            return self::blank($size);
+        $out = self::move($it, $it['x0'] - $it['ix0'], 0);
+        $out['x0'] = $it['x0'];
+        $out['x1'] = $it['x1'];
+        return $out;
     }
 
     // Components of the caller as an item: their visible box ($x, $y, $w, $h

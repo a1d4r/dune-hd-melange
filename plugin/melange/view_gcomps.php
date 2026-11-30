@@ -1443,7 +1443,7 @@ function mel_gc_card_box($st, $sel)
     // The status (and the release group) in 4 lines together, so that the worst case holds beside the poster: a
     // file cached on several takes up to 3 ("В кэше" / "Real-Debrid" / "и TorBox"), then the release 1; else 2 each.
     // The icon (r5: the lightning) only of a known status, in the cache or to download; P2P and unknown none, as
-    // before the kit. Its place in a cell from the left of the column, as wide as its size: where it was.
+    // before the kit. In a cell from the left of the column by its strokes, as every icon (owner 30.11.2026).
     list($status, $color) = mel_gc_card_status($r, $tt);
     list($icon, $icolor) = mel_gc_status_icon($r);
     $i = is_null($r['cached']) ? null : MelKit::icon($icon, MEL_K_ICON_CACHED, $icolor);

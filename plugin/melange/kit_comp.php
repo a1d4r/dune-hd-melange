@@ -141,8 +141,8 @@ class MelKitComp extends MelKitLayout
     // A pill button MEL_K_BTN_H high: the icon $icon (k_icon_*,
     // MEL_K_ICON_BUTTON; '' none) -MEL_K_ICON_GAP_BUTTON- the label
     // (MEL_K_PX_ROW) between the pads MEL_K_BTN_PAD, the pad and the gap
-    // from the strokes of the icon (tight: a button is as wide as what is
-    // seen in it); the left of the plate at
+    // from the strokes of the icon (a button is as wide as what is seen
+    // in it); the left of the plate at
     // $x, its centre and the line of the label at $y. $state: '' on the surface (btn),
     // focus white on the accent (btn_on), off (disabled) text 3 on the
     // surface; one geometry for all three, so a screen changes the state by
@@ -167,7 +167,7 @@ class MelKitComp extends MelKitLayout
         $fg = $state === 'off' ? MEL_K_C_TEXT3 : ($state === 'focus' ? MEL_K_C_ON_ACCENT : MEL_K_C_TEXT1);
         $c = self::text_at($label, MEL_K_PX_ROW, $fg, 0, $y);
         if ($icon !== '')
-            $c = self::row_at(array(self::icon($icon, MEL_K_ICON_BUTTON, $fg, array('tight' => true)), $c),
+            $c = self::row_at(array(self::icon($icon, MEL_K_ICON_BUTTON, $fg), $c),
                 MEL_K_ICON_GAP_BUTTON, 0, $y, 'button');
         $cw = $c['x1'] - $c['x0'];
         $w = $cw + 2 * MEL_K_BTN_PAD;
@@ -396,7 +396,7 @@ class MelKitComp extends MelKitLayout
         $c2 = $on ? MEL_K_C_ON_ACCENT2 : MEL_K_C_TEXT2;
         return array(self::text($label, MEL_K_PX_ROW, $on ? MEL_K_C_ON_ACCENT : MEL_K_C_TEXT1),
             self::text($count, MEL_K_PX_SECONDARY, $c2),
-            self::icon($open ? 'k_icon_chevron-up' : 'k_icon_chevron-down', MEL_K_ICON_GROUP, $c2, array('tight' => true)));
+            self::icon($open ? 'k_icon_chevron-up' : 'k_icon_chevron-down', MEL_K_ICON_GROUP, $c2));
     }
 
     // A key of the remote on its plate (key) MEL_K_KEY_H high: 'pp' the two
@@ -423,9 +423,8 @@ class MelKitComp extends MelKitLayout
         }
         elseif ($key === 'lr')
         {
-            $c = self::row_at(array(self::icon('k_icon_chevron-left', MEL_K_ICON_PANEL_CHEVRON, MEL_K_C_TEXT1,
-                array('tight' => true)), self::icon('k_icon_chevron-right', MEL_K_ICON_PANEL_CHEVRON, MEL_K_C_TEXT1,
-                array('tight' => true))), MEL_K_KEY_GAP,
+            $c = self::row_at(array(self::icon('k_icon_chevron-left', MEL_K_ICON_PANEL_CHEVRON, MEL_K_C_TEXT1),
+                self::icon('k_icon_chevron-right', MEL_K_ICON_PANEL_CHEVRON, MEL_K_C_TEXT1)), MEL_K_KEY_GAP,
                 $x + MEL_K_KEY_PAD, $y, 'key');
             $w = $c['x1'] - $c['x0'] + 2 * MEL_K_KEY_PAD;
         }
@@ -497,7 +496,7 @@ class MelKitComp extends MelKitLayout
     // (down; up: up true) between the pads MEL_K_TAB_PAD; state: '' text 2,
     // no plate, no arrow; on (the sort of the list) text 1 on the plate sort;
     // focus white on the accent (tab_on). The gap and the pad from the
-    // strokes of the arrow (tight). Only the selected has the arrow, but
+    // strokes of the arrow. Only the selected has the arrow, but
     // every tab keeps its room (MEL_K_ICON_GAP_SORT + the strokes of the
     // arrow after the label, then MEL_K_TAB_PAD: the arrows up and down are
     // as wide), so the tabs stay where they are when the
@@ -563,7 +562,7 @@ class MelKitComp extends MelKitLayout
         if ($own)
             $icon = (string) $t['icon'];
         if ($icon !== '')
-            $parts[] = self::icon($icon, MEL_K_ICON_SORT, $fg, array('tight' => true));
+            $parts[] = self::icon($icon, MEL_K_ICON_SORT, $fg);
         $c = self::row_at($parts, $gaps, MEL_K_TAB_PAD, 0, 'tab');
         $top = -intval(MEL_K_TAB_H / 2);
         $w = $c['x1'] + MEL_K_TAB_PAD;
@@ -900,7 +899,7 @@ class MelKitComp extends MelKitLayout
     // icon k_icon_ellipsis. Which sources, in which order (the main one first, up to three) and the words: the
     // screen's; the list draws them. A line of $items (its keys do not matter, the lines go in its order): icon,
     // the kind (k_icon_*, MEL_K_ICON_SETUP_SOURCE, text 2, its strokes from the left of the line, its place
-    // MEL_K_ICON_SETUP_SOURCE wide (slot): the names start on one line) -MEL_K_ICON_GAP_SETUP_SOURCE- name
+    // MEL_K_ICON_SETUP_SOURCE wide (icon_slot): the names start on one line) -MEL_K_ICON_GAP_SETUP_SOURCE- name
     // (MEL_K_PX_SECONDARY, text 1) and detail (« · » before it, text 2; optional: «Debrid · Real-Debrid», as the
     // lines of the page) -MEL_K_CHIP_BEFORE- the chips, array(text, kind) of chip, MEL_K_CHIP_GAP apart
     // (optional); the icon and the chips on the line of the name, the detail on its baseline. $w: the width of a line (0: not cut), the detail
@@ -940,7 +939,7 @@ class MelKitComp extends MelKitLayout
             // The room of the name and the detail: the line but the icon and the chips.
             $room = $w - $ic - $cw;
             $name = self::text($s['name'], $px, MEL_K_C_TEXT1, $w > 0 ? array('w' => max(0, $room)) : array());
-            $parts = array(self::slot(self::icon($s['icon'], MEL_K_ICON_SETUP_SOURCE, MEL_K_C_TEXT2)), $name);
+            $parts = array(self::icon_slot($s['icon'], MEL_K_ICON_SETUP_SOURCE, MEL_K_C_TEXT2), $name);
             $gaps = array(MEL_K_ICON_GAP_SETUP_SOURCE);
             // « · » before the detail: a space as the gap (a label loses its spaces at the ends, mel_clean).
             $sp = self::w(' ', $px);
@@ -961,7 +960,7 @@ class MelKitComp extends MelKitLayout
             $lines[] = self::row_at($parts, $gaps, $x, $i * MEL_K_STEP_SETUP, "source $i");
         }
         if ($more !== '')
-            $lines[] = self::row_at(array(self::slot(self::icon('k_icon_ellipsis', MEL_K_ICON_SETUP_SOURCE, MEL_K_C_TEXT3)),
+            $lines[] = self::row_at(array(self::icon_slot('k_icon_ellipsis', MEL_K_ICON_SETUP_SOURCE, MEL_K_C_TEXT3),
                 self::text($more, $px, MEL_K_C_TEXT2)), MEL_K_ICON_GAP_SETUP_SOURCE, $x,
                 count($lines) * MEL_K_STEP_SETUP, 'more');
         if ($lines)
