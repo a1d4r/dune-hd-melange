@@ -18,14 +18,15 @@
 
 require_once dirname(__FILE__) . '/gcomps.php';
 
-// The list of releases is a dense page (MelKit::page, mel_gc_places): its left column the first MEL_GC_CARD_COLS
-// columns of the grid from the line top (the poster, the card MEL_GC_CW wide and MEL_GC_CARD_H high: it ends at
-// MEL_GC_CARD_BOTTOM on any data), the column of the list the other MEL_GC_LIST_COLS, MEL_GC_LW wide, to the right
-// margin (its lines from the line list of the grid; the owner 30.11.2026, by the grid).
-define('MEL_GC_CARD_COLS', 4);
-define('MEL_GC_LIST_COLS', MEL_K_GRID_COLS - MEL_GC_CARD_COLS);
-// Their widths as MelKit::span counts them (the kit is loaded after this file): the columns and the gutters between.
-define('MEL_GC_CW', MEL_GC_CARD_COLS * MEL_K_GRID_COL + (MEL_GC_CARD_COLS - 1) * MEL_K_GRID_GUTTER_DENSE);
+// The list of releases is a dense page (MelKit::page, mel_gc_places): the column of the list the columns of the grid
+// from MEL_GC_LIST_COL, MEL_GC_LW wide, to the right margin (its lines from the line list of the grid; the owner
+// 30.11.2026, by the grid); the left column from the line top (the poster, the card mel_gc_cw() wide and MEL_GC_CARD_H
+// high: it ends at MEL_GC_CARD_BOTTOM on any data) from the left margin to MEL_GC_COL_GAP before the list
+// (MelKit::till; the owner 30.11.2026).
+define('MEL_GC_LIST_COL', 5);
+define('MEL_GC_LIST_COLS', MEL_K_GRID_COLS - MEL_GC_LIST_COL + 1);
+define('MEL_GC_COL_GAP', 's');
+// Its width as MelKit::span counts it (the kit is loaded after this file): the columns and the gutters between.
 define('MEL_GC_LW', MEL_GC_LIST_COLS * MEL_K_GRID_COL + (MEL_GC_LIST_COLS - 1) * MEL_K_GRID_GUTTER_DENSE);
 define('MEL_GC_PW', 288);      // poster, as the movie card
 define('MEL_GC_PH', 432);
@@ -1347,7 +1348,7 @@ function mel_gc_field($label, $v, $lh, $color = MEL_K_C_TEXT1, $n = 2)
  */
 function mel_gc_value_w()
 {
-    return MEL_GC_CW - MEL_GC_VX;
+    return mel_gc_cw() - MEL_GC_VX;
 }
 
 // The lines of field $k of the card with value $v, $n at most, in the width of a value (mel_gc_value_w): video and
@@ -1506,7 +1507,7 @@ function mel_gc_card_box($st, $sel)
         return null;
     $r = $st['rows'][$sel];
     $tt = mel_gc_text(mel_gc_lang($st));
-    $w = MEL_GC_CW;
+    $w = mel_gc_cw();
     $vls = MEL_GC_LH - MEL_K_PX_ROW;
     $poster = mel_img($st['movie']['poster']) !== '';
     $sw = mel_gc_side_w($poster);
@@ -1601,7 +1602,19 @@ function mel_gc_card_top($has_poster, $col)
     return MelKit::row(array(MelKit::hang(MelKit::image('', MEL_GC_PW, MEL_GC_PH)), MelKit::hang($col)), 'm', 'card top');
 }
 
-// The width of the column beside the poster in a card of the left column (mel_gc_card_top): the card (MEL_GC_CW) less
+// The width of the left column of the list, of the poster and the card (mel_gc_places): MelKit::till of it.
+/**
+ * @return int
+ */
+function mel_gc_cw()
+{
+    static $w = null;
+    if ($w === null)
+        list(, $w) = MelKit::till('dense', MEL_GC_LIST_COL, MEL_GC_COL_GAP);
+    return $w;
+}
+
+// The width of the column beside the poster in a card of the left column (mel_gc_card_top): the card (mel_gc_cw) less
 // the poster and the -m- after it; without a poster ($has_poster false) the whole card.
 /**
  * @param bool $has_poster
@@ -1609,10 +1622,10 @@ function mel_gc_card_top($has_poster, $col)
  */
 function mel_gc_side_w($has_poster)
 {
-    return MEL_GC_CW - ($has_poster ? MEL_GC_PW + MEL_K_GAP_M : 0);
+    return mel_gc_cw() - ($has_poster ? MEL_GC_PW + MEL_K_GAP_M : 0);
 }
 
-// The group 'card' of card $it (mel_gc_card_box, mel_gc_group_box; null: none, the group empty): MEL_GC_CW x
+// The group 'card' of card $it (mel_gc_card_box, mel_gc_group_box; null: none, the group empty): mel_gc_cw() x
 // MEL_GC_CARD_H whatever is in it - a step of the cursor replaces its children alone (mel_gc_kids_change).
 /**
  * @param MelKitItem|null $it
@@ -1621,7 +1634,7 @@ function mel_gc_side_w($has_poster)
 function mel_gc_card_group($it)
 {
     return MelKit::group('card', $it !== null ? $it : MelKit::image('', 0, 0),
-        array('w' => MEL_GC_CW, 'h' => MEL_GC_CARD_H));
+        array('w' => mel_gc_cw(), 'h' => MEL_GC_CARD_H));
 }
 
 // "4 раздачи", "13 releases": $n rows of the tier.
@@ -1955,13 +1968,14 @@ function mel_gc_foot($items, $counter)
 }
 
 // The dense page of a list (MelKit::page of MEL_GC_PAGE: mel_gc_window, mel_lpv_window), its places in the order they
-// are drawn, $b: place => its block built (MelKitItem; none or null: no block there). The left column, the columns 1-4
-// from the line top: MEL_GC_POSTER - the poster, given as its picture (mel_img; '' none) MEL_GC_PW x MEL_GC_PH, or a
-// block; MEL_GC_CARD - the card over it (mel_gc_card_group: the place of the poster in it). The column of the list, the other columns (MEL_GC_LW wide, to the right margin): MEL_GC_HEAD - the title and -s-
-// under it (MelKit::under: a step less under a text than m) MEL_GC_TABS, the row of the tabs (mel_gc_head_row,
-// mel_gc_tabs_row) from the line top, both in the place MEL_GC_HEAD (none with neither), its rows as wide (fill);
-// MEL_GC_FOOT - the hint line (mel_gc_foot) on the line bottom, as wide; MEL_GC_LIST - the window of the lines
-// (mel_gc_list_box, mel_gc_row_w wide) from the line list; MEL_GC_BAR - the scroll bar (mel_gc_bar) at the right
+// are drawn, $b: place => its block built (MelKitItem; none or null: no block there). The left column (to -s- before
+// the list, mel_gc_cw wide) from the line top: MEL_GC_POSTER - the poster, given as its picture (mel_img; '' none)
+// MEL_GC_PW x MEL_GC_PH, or a block; MEL_GC_CARD - the card over it (mel_gc_card_group: the place of the poster in it).
+// The column of the list, the columns from MEL_GC_LIST_COL (MEL_GC_LW wide, to the right margin): MEL_GC_HEAD - the
+// title and -s- under it (MelKit::under: a step less under a text than m) MEL_GC_TABS, the row of the tabs
+// (mel_gc_head_row, mel_gc_tabs_row) from the line top, both in the place MEL_GC_HEAD (none with neither), its rows as
+// wide (fill); MEL_GC_FOOT - the hint line (mel_gc_foot) on the line bottom, as wide; MEL_GC_LIST - the window of the
+// lines (mel_gc_list_box, mel_gc_row_w wide) from the line list; MEL_GC_BAR - the scroll bar (mel_gc_bar) at the right
 // margin, MEL_GC_SCROLL_W wide, from the same line. Another key: logged, not there. Under them the background $pic:
 // that picture (mel_k_pic; '' none: the fanart of the window) under the shade MEL_K_C_SCRIM; null none - a step that
 // changes the hints builds the page of the foot alone (mel_gc_input).
@@ -1983,11 +1997,11 @@ function mel_gc_places($b, $pic = null)
         $b[MEL_GC_POSTER] = $p !== '' ? MelKit::image($p, MEL_GC_PW, MEL_GC_PH, array('poster' => true)) : null;
     }
     $out = array();
-    $lc = array(MEL_GC_CARD_COLS + 1, MEL_GC_LIST_COLS);
+    $lc = array(MEL_GC_LIST_COL, MEL_GC_LIST_COLS);
     foreach (array(MEL_GC_POSTER, MEL_GC_CARD) as $id)
     {
         if ($b[$id] !== null)
-            $out[] = array('id' => $id, 'cols' => array(1, MEL_GC_CARD_COLS), 'line' => 'top',
+            $out[] = array('id' => $id, 'till' => array(MEL_GC_LIST_COL, MEL_GC_COL_GAP), 'line' => 'top',
                 'blocks' => array($b[$id]));
     }
     /** @var MelKitItem|null $head */

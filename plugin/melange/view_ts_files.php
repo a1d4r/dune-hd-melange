@@ -463,7 +463,7 @@ function mel_tsf_card_top($s, $lang)
             $o + $ls + array('lines' => 2));
     $memo = array($key, array(mel_gc_card_top(true, MelKit::stack($side, array('s', 'xs'), 'side',
         array('h' => MEL_GC_PH))), MelKit::text($c !== null ? $c['name'] : $e['title'], MEL_K_PX_SECONDARY, MEL_K_C_TEXT2,
-        array('w' => MEL_GC_CW, 'lines' => 3) + $ls)));
+        array('w' => mel_gc_cw(), 'lines' => 3) + $ls)));
     return $memo[1];
 }
 

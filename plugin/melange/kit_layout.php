@@ -1720,6 +1720,25 @@ class MelKitLayout
         return array($g['x0'] + ($a - 1) * $step, ($b - $a + 1) * $step - $g['gutter']);
     }
 
+    // The place from the left margin of the grid of $kind to $gap (a name of the rhythm, as of a stack) before column
+    // $i (span): array(x, w) - a column that ends where a place from column $i starts, less that gap (the left column
+    // of a list, the owner 30.11.2026). Column $i out of 1 .. cols: as of span; no room left: logged once, w 0.
+    /**
+     * @param string $kind
+     * @param int $i
+     * @param string $gap
+     * @return array{int, int}
+     */
+    public static function till($kind, $i, $gap)
+    {
+        $g = self::grid($kind);
+        list($x) = self::span($kind, $i);
+        $w = $x - self::gap($gap, 0, 'till', $kind) - $g['x0'];
+        if ($w <= 0)
+            self::once("till $kind $i", "kit: grid '$kind': no room before column $i, w 0");
+        return array($g['x0'], max(0, $w));
+    }
+
     // The line $name (top, content, list, bottom) of the grid of $kind, y. A page with no such line (content of a
     // dense one, list of a wide one, another name): logged once, its top.
     /**

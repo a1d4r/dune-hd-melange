@@ -725,18 +725,20 @@ class MelKit extends MelKitComp
     //           two blocks and more with none: logged once, s). A block that is no item (null): logged once, not
     //           there, with the gap after it;
     //   cols    array(i, n): n columns from column i (span) - the column of the stack, its x and its width; or
-    //   right   px (a size of the kit: the plate of the code): a column that wide, its right on the right margin;
+    //   right   px (a size of the kit: the plate of the code): a column that wide, its right on the right margin; or
+    //   till    array(i, gap): from the left margin to gap (a name of the rhythm) before column i (till) - a column
+    //           that ends where a place from column i starts (the left column of a list);
     //   align   of its blocks in the column, as of stack: left (default), right, center, fill; another: logged once,
     //           left. A group among the blocks is as wide as the column (stack);
     //   line    the line of the page its first block has its top on: top (default), content (a wide page), list (a
     //           dense one); bottom - its last block has its bottom on it. No such line of this page: logged, top
     //           (grid_line).
-    // A bad place is logged once and not there: no id, the id bg (the panel of the background) or one a place before
-    // it has; not one of cols and right; right not a number, not above 0 or wider than the page between its margins.
-    // In a test the trace gets the entry of the page: kind page, name $id, grid (the kind), els the places and
-    // places, of each x0, x1 (its column), align, line and y, by (cols, right: what it stands by) and cols (i, n) or
-    // w (px) as asked - check_align holds its blocks to the lines of the grid, the showcase draws the grid over the
-    // frame. Edges: the screen; places, the top left of the blocks of each place by its panel (page_thumb).
+    // A bad place is logged once and not there: no id, the id bg (the panel of the background) or one a place before it
+    // has; not one of cols, right and till; right not a number, not above 0 or wider than the page between its margins.
+    // In a test the trace gets the entry of the page: kind page, name $id, grid (the kind), els the places and places,
+    // of each x0, x1 (its column), align, line and y, by (cols, right, till: what it stands by) and cols (i, n), w (px)
+    // or till (i, gap) as asked - check_align holds its blocks to the lines of the grid, the showcase draws the grid
+    // over the frame. Edges: the screen; places, the top left of the blocks of each place by its panel (page_thumb).
     /**
      * @param string $kind
      * @param string $id
@@ -758,13 +760,14 @@ class MelKit extends MelKitComp
             $pid = isset($pl['id']) && is_scalar($pl['id']) ? (string) $pl['id'] : '';
             $cols = isset($pl['cols']) && is_array($pl['cols']) && isset($pl['cols'][0]) ? $pl['cols'] : null;
             $right = isset($pl['right']) ? $pl['right'] : null;
+            $till = isset($pl['till']) && is_array($pl['till']) && isset($pl['till'][0]) ? $pl['till'] : null;
             $why = '';
             if ($pid === '')
                 $why = 'has no id';
             elseif (isset($seen[$pid]))
                 $why = "has the id '$pid', taken";
-            elseif (($cols === null) === ($right === null))
-                $why = 'has not one of cols and right';
+            elseif (($cols !== null) + ($right !== null) + ($till !== null) !== 1)
+                $why = 'has not one of cols, right and till';
             elseif ($right !== null && (!is_numeric($right) || (int) $right <= 0 || (int) $right > $g['x1'] - $g['x0']))
                 $why = 'has a right that is no width within the margins';
             if ($why !== '')
@@ -778,6 +781,11 @@ class MelKit extends MelKitComp
             {
                 $more = array('by' => 'cols', 'cols' => array((int) $cols[0], isset($cols[1]) ? (int) $cols[1] : 1));
                 list($x, $w) = self::span($g['kind'], $more['cols'][0], $more['cols'][1]);
+            }
+            elseif ($till !== null)
+            {
+                $more = array('by' => 'till', 'till' => array((int) $till[0], isset($till[1]) ? (string) $till[1] : 's'));
+                list($x, $w) = self::till($g['kind'], $more['till'][0], $more['till'][1]);
             }
             else
             {
