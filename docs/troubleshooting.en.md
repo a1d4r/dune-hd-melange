@@ -215,7 +215,7 @@ On the main screen of the settings page, open **"Log"** and press **"Download th
 
 **What is in the log:** the Melange version, the Dune model and firmware, the selected AIOStreams, JacRed and TorrServer servers, what Melange did since the Dune was last switched on (which movies were opened, how many releases came, errors) and the end of the Dune shell log.
 
-**What is hidden:** the serial number, MAC and IP addresses, names of computers on your home network, keys, passwords, tokens, the logins and servers of network folders (SMB), the addresses of AIOStreams configs and of your own servers (JacRed, AIOStreams, TorrServer, torrent clients), playback links with Debrid tokens. Other links keep only the server.
+**What is hidden:** the serial number, MAC and IP addresses, names of computers on your home network, keys, passwords, tokens, the logins of network folders (SMB), the addresses of AIOStreams configs and of your own servers (JacRed, AIOStreams, TorrServer, torrent clients), playback links with Debrid tokens. Other links keep only the server.
 
 Before sending, look the file over: it has the titles of the movies and episodes you opened, and the shell log also has the names of your favorites shortcuts, the list of installed plugins and apps, and catalog movie IDs.
 

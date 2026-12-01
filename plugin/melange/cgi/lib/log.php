@@ -59,8 +59,10 @@ function mel_cgi_files($dir)
 // and IPs (mel_mask_net_steps of common.php: IPv6 but ::1, IPv4 but 127.0.0.1), names of LAN hosts of
 // the net scanner, values of auth/serial/token/password/key/cookie in k=v,
 // k: v, "k": "v" (a quoted one whole, of a cookie or authorization the rest of
-// the line), the SMB logins of the firmware (smb.auth.N.key = //server,
-// smb.auth.N.value = N:login:password).
+// the line), the SMB logins of the firmware to the end of the line (a password
+// may have spaces, quotes, brackets): smb.auth.N.key = //server,
+// smb.auth.N.value = N:login:password, Update SMB auth: '//server' => '…',
+// nf_check.sh smb … 'login%password' …, (auth: login%password), auth dialog.
 // The events (pid, time, module, errors) stay. A regex that fails
 // (pcre.backtrack_limit on a long token) -> the line hidden, not lost unseen.
 function mel_cgi_mask_shell($s)
@@ -72,7 +74,9 @@ function mel_cgi_mask_shell($s)
     $net = mel_mask_net_steps();
     $steps = array(
         // First: a long login leaves a short line to the steps below.
-        array('~((?<![A-Za-z0-9_.])smb\.auth\.[0-9]++\.(?:key|value)[ \t]*+=[ \t]*+)[^\r\n]++~', '$1<…>'),
+        array('~((?<![A-Za-z0-9_.])smb\.auth\.[0-9]++\.(?:key|value)[ \t]*+=[ \t]*+|Update SMB auth: \'[^\'\r\n]*+\' => (?=\')|' .
+            'nf_check\.sh smb [^\'\r\n]*+(?=\')|(?:checking server|load shares for) [^(\r\n]++\(auth:? |, p [0-9]++, auth |' .
+            'user entered auth: |auth dialog, initial )[^\r\n]++~', '$1<…>'),
         array('~[0-9A-Fa-f]{4}(?:-[0-9A-Fa-f]{4}){5}-[0-9A-Fa-f]+~', '<serial>'),
         array('~(?<![0-9A-Fa-f:\-])[0-9A-Fa-f]{2}([:\-])[0-9A-Fa-f]{2}(?:\1[0-9A-Fa-f]{2}){4}(?![0-9A-Fa-f:\-])~', '<mac>'),
         $net[0],
