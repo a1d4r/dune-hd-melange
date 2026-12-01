@@ -46,9 +46,11 @@ function mel_cgi_log_src()
         fclose($fp);
     $fs = (string) getenv('FS_PREFIX');
     $rest = $fs !== '' && strpos($to, "$fs/") === 0 ? (string) substr($to, strlen($fs)) : $to;
-    $seg = explode('/', $rest);
+    // The length first: a path of megabytes split into its steps runs out of memory_limit.
+    $long = strlen($to) > 4096;
+    $seg = $long ? array() : explode('/', $rest);
     $n = count($seg);
-    $ok = !$more && strlen($to) <= 4096 && $n >= 6 && $seg[0] === '' && $seg[1] === 'tmp' && $seg[2] === 'mnt' &&
+    $ok = !$more && !$long && $n >= 6 && $seg[0] === '' && $seg[1] === 'tmp' && $seg[2] === 'mnt' &&
         $seg[$n - 2] === 'dune_plugin_logs' && $seg[$n - 1] === $name;
     for ($i = 3; $ok && $i < $n - 2; $i++)
         $ok = !in_array($seg[$i], array('', '.', '..'), true);
