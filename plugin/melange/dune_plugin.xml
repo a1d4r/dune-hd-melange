@@ -118,6 +118,6 @@
     <required>no</required>
     <auto>yes</auto>
   </check_update>
-  <version>0.73.0</version>
-  <version_index>137</version_index>
+  <version>0.74.0</version>
+  <version_index>138</version_index>
 </dune_plugin>

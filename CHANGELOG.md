@@ -2,7 +2,7 @@
 
 **English version**
 
-## Unreleased
+## 0.74.0 — 01.12.2026
 - Fixed: when the Dune's main drive (D) has a `dune_plugin_logs` folder, the Dune writes the log of Melange there, and the file from "Download the log" had only a few lines about the start of Melange and none of its records. The download now takes the log from that folder and names it `melange.log (dune_plugin_logs)` in the line above the log.
 - Fixed: on r25 firmware, rows added or removed on the server sometimes took up to an hour to reach the catalog. Now it takes at most 10 minutes, as promised in 0.57.2: Melange updates the list when you open the catalog, and the change shows the next time you open it.
 - **Collapse all / Expand all in the files of a release.** In the files of a release from the "On TorrServer" section, the green button now collapses or expands all folders (seasons) at once, as in the Lampac list. Its tab is above the list of files, and the cursor stays on the folder it was on. There is no tab if the release has no folders or the remote has no color buttons.
@@ -396,7 +396,7 @@ First public release. What it does:
 
 **Russian version**
 
-## Не выпущено
+## 0.74.0 — 01.12.2026
 - Исправлено: если на основном накопителе Дюны (D) есть папка `dune_plugin_logs`, Дюна пишет лог Melange туда, и в файле из «Скачать лог» было лишь несколько строк о запуске Melange и ни одной его записи. Теперь «Скачать лог» берёт лог из этой папки, а строка над ним называет его `melange.log (dune_plugin_logs)`.
 - Исправлено: на прошивке r25 новые и убранные на сервере ряды иногда доходили до каталога только через час. Теперь, как и обещано в 0.57.2, они доходят не позже чем через 10 минут: Melange обновляет список при открытии каталога, и изменения видны со следующего открытия.
 - **«Свернуть все» / «Развернуть все» в файлах раздачи.** В файлах раздачи из раздела «На TorrServer» зелёная кнопка теперь сворачивает или разворачивает все папки (сезоны) разом, как в списке Lampac. Её вкладка — над списком файлов, курсор остаётся на папке, где был. Вкладки нет, если в раздаче нет папок или на пульте нет цветных кнопок.
