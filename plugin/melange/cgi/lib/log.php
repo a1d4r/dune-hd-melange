@@ -1,7 +1,7 @@
 <?php
 // The settings page (cgi/settings.php): the log download - the header (Melange,
-// the servers, the device, the files), melange.log, the log of the page and the
-// tails of the shell logs, masked.
+// the servers, the device, the files), melange.log (of the run dir or of
+// dune_plugin_logs/), the log of the page and the tails of the shell logs, masked.
 
 // The log download: at most the last 3 MB of melange.log and 1 MB of each
 // shell log.
@@ -12,6 +12,33 @@ define('MEL_CGI_SHELL_LOG_MAX', 1048576);
 function mel_cgi_log_path()
 {
     return mel_cgi_run_path(MEL_CGI_NAME . '.log');
+}
+
+// The log of php_server for the download -> array(file, its name in the header). With a folder
+// dune_plugin_logs/ at the root of a drive the shell writes the logs of the plugins there: melange.log of
+// the run dir keeps the lines of the start of php_server, the last of them "Starting logging to '<file>'".
+// That file if it is <FS_PREFIX or none>/tmp/mnt/.../dune_plugin_logs/melange.log, with no "." or ".."
+// in it, a file (not a symlink) that can be read -> it, "melange.log (dune_plugin_logs)";
+// else melange.log of the run dir, "melange.log".
+function mel_cgi_log_src()
+{
+    $run = mel_cgi_log_path();
+    $name = MEL_CGI_NAME . '.log';
+    $to = '';
+    clearstatcache();
+    $fp = is_link($run) ? false : @fopen($run, 'rb');
+    // The line of the shell, after its "[pid] [thread] [time] "; not a line of mel_log.
+    while ($fp && ($line = fgets($fp)) !== false)
+        if (strpos($line, 'Starting logging to') !== false &&
+            preg_match("~^(?:\\[[^\\]\r\n]*\\] )*Starting logging to '([^'\r\n]*)'~", $line, $mm))
+            $to = $mm[1];
+    if ($fp)
+        fclose($fp);
+    if ($to !== '' && preg_match('~^(?:' . preg_quote((string) getenv('FS_PREFIX'), '~') .
+        ')?/tmp/mnt/(?:[^/]+/)+dune_plugin_logs/' . preg_quote($name, '~') . '\z~', $to) &&
+        !preg_match('~/\.\.?/~', $to) && !is_link($to) && is_file($to) && is_readable($to))
+        return array($to, "$name (dune_plugin_logs)");
+    return array($run, $name);
 }
 
 // The arguments of mel_mask_secrets by the settings $s (mel_settings_read, whole).
@@ -153,7 +180,7 @@ function mel_cgi_log_lines($fp, $m, $shell)
     fclose($fp);
 }
 
-// A header (Melange, the servers, the device, the files), then melange.log (its last
+// A header (Melange, the servers, the device, the files), then melange.log (mel_cgi_log_src; its last
 // MEL_CGI_LOG_MAX bytes), every line through the mask again: PHP notices
 // reach the log past mel_log; then the log of the page (melange_page.log), masked
 // the same; then the tails of shell.log.old and shell.log
@@ -188,7 +215,8 @@ function mel_cgi_log_download($dir)
         // The own one never by its address.
         'TorrServer: ' . (isset($hosts[$s['ts_url']]) ? '<ts>' : MEL_TS_DEFAULT) . "\n" .
         mel_cgi_device() . "\n" . mel_cgi_files($dir) . "\n";
-    $fp = mel_cgi_log_open(mel_cgi_log_path(), 'melange.log', MEL_CGI_LOG_MAX,
+    $src = mel_cgi_log_src();
+    $fp = mel_cgi_log_open($src[0], $src[1], MEL_CGI_LOG_MAX,
         "\n" . mel_cgi_l('Лог пуст: после перезагрузки Дюны он начинается заново',
         'The log is empty: it starts over when the Dune restarts') . "\n");
     if ($fp)

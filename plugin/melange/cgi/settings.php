@@ -42,7 +42,8 @@
 //                      held: the fields of the keys posted that the source does not have in the file after it,
 //                      whatever ok and skip are - not taken or not written;
 //                      profiles: those of the file after it);
-//   GET  ?t=<token>&a=log -> <FS_PREFIX>/tmp/run/melange.log masked, an attachment;
+//   GET  ?t=<token>&a=log -> <FS_PREFIX>/tmp/run/melange.log (or the one of dune_plugin_logs/ it names:
+//                      mel_cgi_log_src) masked, an attachment;
 //   GET  ?t=<token>&a=export -> settings.json as read, with web_token (0.51.0), an
 //                      attachment (0.50.0); none saved yet: 404, a text;
 //   POST ?t=<token>&a=import&ajax=1 (settings: the text of an exported file)
