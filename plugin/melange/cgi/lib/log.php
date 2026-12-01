@@ -59,12 +59,10 @@ function mel_cgi_files($dir)
 // and IPs (mel_mask_net_steps of common.php: IPv6 but ::1, IPv4 but 127.0.0.1), names of LAN hosts of
 // the net scanner, values of auth/serial/token/password/key/cookie in k=v,
 // k: v, "k": "v" (a quoted one whole, of a cookie or authorization the rest of
-// the line), the SMB logins of the firmware to the end of the line (a password
-// may have spaces, quotes, brackets): smb.auth.N.key = //server,
-// smb.auth.N.value = N:login:password, Update SMB auth: '//server' => '…',
-// nf_check.sh smb / nf_check: smb … 'login%password' …, nf_wake_and_wait.sh
-// (the 8th argument: base64 of login%password), smbclient/smbtree -U,
-// (auth: login%password), auth dialog.
+// the line), the SMB logins and Wi-Fi passwords of the firmware to the end of
+// the line (a password may have spaces, quotes, brackets; the formats in $login
+// below, smbtree/smbclient -U, the last argument of nf_wake_and_wait.sh), the
+// login:password of smb:// URLs.
 // The events (pid, time, module, errors) stay. A regex that fails
 // (pcre.backtrack_limit on a long token) -> the line hidden, not lost unseen.
 function mel_cgi_mask_shell($s)
@@ -74,14 +72,46 @@ function mel_cgi_mask_shell($s)
     $kv = '((?<![A-Za-z0-9_\-])(?=[A-Za-z0-9_\-]++"?[=:])(?:[A-Za-z0-9_\-]{0,200}(?:auth|serial|token|secret|passw(?:or)?d|cookie|key)[A-Za-z0-9_\-]*+|pass|pwd)' .
         '"?(?:=|:[ \t]*))';
     $net = mel_mask_net_steps();
+    // The lines of the firmware with an SMB login or a Wi-Fi password: the rest
+    // of the line after the prefix goes. A part before the login is bounded: no
+    // pass to the end of the line from each position of a line of repeated phrases.
+    $login = array(
+        // The dump at the start of the shell: smb.auth.N.key = //server, smb.auth.N.value = N:login:password.
+        '(?<![A-Za-z0-9_.])smb\.auth\.[0-9]++\.(?:key|value)[ \t]*+=[ \t]*+',
+        // Update SMB auth: '//server' => 'N:login:password' (NULL stays).
+        'Update SMB auth: \'[^\'\r\n]{0,255}+\' => (?=\')',
+        // nf_check.sh smb <ip|name> <server> <mode> 'login%password' <check>, and its echo "nf_check: smb …".
+        'nf_check(?:\.sh|:) smb [^\'\r\n]{0,255}+(?=\')',
+        // r22 "smb I: loading shares for %s (auth %s)", r24/r25 "load shares for %s (auth %s)",
+        // "%s D: checking server %s (auth: %s)".
+        '\(auth:? ',
+        // smb D: connect server %s (%s), p %d, auth %s%%%s.
+        ', p [0-9]++, auth ',
+        // smb D: user entered auth: %s%%%s; smb D: show auth dialog, initial %s%%%s.
+        'user entered auth: ',
+        'auth dialog, initial ',
+        // NetworkManagerIpc: mount smb(//server/dir, user:password) of shell_ext (movies/ipc.php).
+        'mount smb\(//[^,\r\n]{0,255}+, ',
+        // [network_wizard] auto applying wifi password '%s' for ssid '%s'; DEBUG wcfg_password: %s;
+        // [network] setting wifi network (%s, %s, %s) - which of them is the password, not known.
+        'auto applying wifi password ',
+        'DEBUG wcfg_password: ',
+        'setting wifi network \(',
+    );
+    // A step: the regex, the replacement and, if any, a regex the line must match for the step to run.
     $steps = array(
-        // First: a long login leaves a short line to the steps below. The parts
-        // before the login are bounded: no pass to the end of the line from each
-        // position of a line of repeated phrases.
-        array('~((?<![A-Za-z0-9_.])smb\.auth\.[0-9]++\.(?:key|value)[ \t]*+=[ \t]*+|Update SMB auth: \'[^\'\r\n]{0,255}+\' => (?=\')|' .
-            'nf_check(?:\.sh|:) smb [^\'\r\n]{0,255}+(?=\')|nf_wake_and_wait\.sh(?: \'[^\'\r\n]{0,255}+\'){7} |' .
-            '(?:smbclient -g -s [^ \r\n]{1,255}+|smbtree) -U |(?:checking server|load shares for) [^(\r\n]{1,255}+\(auth:? |' .
-            ', p [0-9]++, auth |user entered auth: |auth dialog, initial )[^\r\n]++~', '$1<…>'),
+        // First: a long login leaves a short line to the steps below.
+        array('~(' . implode('|', $login) . ')[^\r\n]++~', '$1<…>'),
+        // smbtree and smbclient (r22 "DEBUG ==> starting command '%s'", r24/r25 "smb D: (%s) %s", nf_check.sh):
+        // -U login%password at any place of the arguments.
+        array('~ -U [^\r\n]++~', ' -U <…>', '~smbtree|smbclient~'),
+        // nf_wake_and_wait.sh '%s' … '%s' &: its last argument is base64 of login%password. The first
+        // "'…' &" is it or before it: an apostrophe in a name before it moves nothing.
+        array('~ \'[^\'\r\n]*+\' &[^\r\n]*+~', ' <…>', '~nf_wake_and_wait~'),
+        // smb://login:password@server/… (browse url '%s', mrl %s, not connected: '%s'; the path not encoded): the
+        // password up to the last @ in 255 chars before another URL (it may have / # ? @ quotes spaces). No colon
+        // before the first "/" or "@": no password, the URL left to its rule.
+        array('~(smb:(?:\\\\?/){2})[^:@/\r\n]{0,255}+:(?:[^:\r\n]|:(?!(?:\\\\?/){2})){0,255}@~i', '$1<…>@'),
         array('~[0-9A-Fa-f]{4}(?:-[0-9A-Fa-f]{4}){5}-[0-9A-Fa-f]+~', '<serial>'),
         array('~(?<![0-9A-Fa-f:\-])[0-9A-Fa-f]{2}([:\-])[0-9A-Fa-f]{2}(?:\1[0-9A-Fa-f]{2}){4}(?![0-9A-Fa-f:\-])~', '<mac>'),
         $net[0],
@@ -102,6 +132,8 @@ function mel_cgi_mask_shell($s)
     );
     foreach ($steps as $st)
     {
+        if (isset($st[2]) && preg_match($st[2], $s) === 0)
+            continue;
         $s = $st[1] === 'mel_mask_url' ? preg_replace_callback($st[0], $st[1], $s) : preg_replace($st[0], $st[1], $s);
         if (!is_string($s))
             return "(line hidden)\n";
