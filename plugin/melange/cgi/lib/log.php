@@ -62,7 +62,9 @@ function mel_cgi_files($dir)
 // the line), the SMB logins of the firmware to the end of the line (a password
 // may have spaces, quotes, brackets): smb.auth.N.key = //server,
 // smb.auth.N.value = N:login:password, Update SMB auth: '//server' => '…',
-// nf_check.sh smb … 'login%password' …, (auth: login%password), auth dialog.
+// nf_check.sh smb / nf_check: smb … 'login%password' …, nf_wake_and_wait.sh
+// (the 8th argument: base64 of login%password), smbclient/smbtree -U,
+// (auth: login%password), auth dialog.
 // The events (pid, time, module, errors) stay. A regex that fails
 // (pcre.backtrack_limit on a long token) -> the line hidden, not lost unseen.
 function mel_cgi_mask_shell($s)
@@ -73,10 +75,13 @@ function mel_cgi_mask_shell($s)
         '"?(?:=|:[ \t]*))';
     $net = mel_mask_net_steps();
     $steps = array(
-        // First: a long login leaves a short line to the steps below.
-        array('~((?<![A-Za-z0-9_.])smb\.auth\.[0-9]++\.(?:key|value)[ \t]*+=[ \t]*+|Update SMB auth: \'[^\'\r\n]*+\' => (?=\')|' .
-            'nf_check\.sh smb [^\'\r\n]*+(?=\')|(?:checking server|load shares for) [^(\r\n]++\(auth:? |, p [0-9]++, auth |' .
-            'user entered auth: |auth dialog, initial )[^\r\n]++~', '$1<…>'),
+        // First: a long login leaves a short line to the steps below. The parts
+        // before the login are bounded: no pass to the end of the line from each
+        // position of a line of repeated phrases.
+        array('~((?<![A-Za-z0-9_.])smb\.auth\.[0-9]++\.(?:key|value)[ \t]*+=[ \t]*+|Update SMB auth: \'[^\'\r\n]{0,255}+\' => (?=\')|' .
+            'nf_check(?:\.sh|:) smb [^\'\r\n]{0,255}+(?=\')|nf_wake_and_wait\.sh(?: \'[^\'\r\n]{0,255}+\'){7} |' .
+            '(?:smbclient -g -s [^ \r\n]{1,255}+|smbtree) -U |(?:checking server|load shares for) [^(\r\n]{1,255}+\(auth:? |' .
+            ', p [0-9]++, auth |user entered auth: |auth dialog, initial )[^\r\n]++~', '$1<…>'),
         array('~[0-9A-Fa-f]{4}(?:-[0-9A-Fa-f]{4}){5}-[0-9A-Fa-f]+~', '<serial>'),
         array('~(?<![0-9A-Fa-f:\-])[0-9A-Fa-f]{2}([:\-])[0-9A-Fa-f]{2}(?:\1[0-9A-Fa-f]{2}){4}(?![0-9A-Fa-f:\-])~', '<mac>'),
         $net[0],
