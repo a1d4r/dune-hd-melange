@@ -1220,15 +1220,24 @@ function mel_token_ok($t)
 }
 
 // A look back over the host $hq just matched (preg_quote, '~'): it stands alone - not after a letter, digit, "." or
-// "-", or right after a %XX escape, also encoded twice ("%2F", "%252F"); $hex: the letters of the escape.
+// "-", or right after a %XX escape (either case), also encoded twice ("%2F", "%2f", "%252F").
 /**
  * @param string $hq
- * @param string $hex
  * @return string
  */
-function mel_mask_alone($hq, $hex)
+function mel_mask_alone($hq)
 {
-    return "(?<=(?<![A-Za-z0-9.\\-])$hq|%[0-9$hex]{2}$hq|%25[0-9$hex]{2}$hq)";
+    return "(?<=(?<![A-Za-z0-9.\\-])$hq|%[0-9A-Fa-f]{2}$hq|%25[0-9A-Fa-f]{2}$hq)";
+}
+
+// The host of an address $u of the settings (scheme://host[:port]; the scheme and the port dropped).
+/**
+ * @param string $u
+ * @return string
+ */
+function mel_addr_host($u)
+{
+    return (string) preg_replace('~:[0-9]+\z~', '', preg_replace('~^[^:]*://~', '', $u));
 }
 
 // The address $aio (scheme://host[:port]) and its host in $s -> $tag; also
@@ -1245,12 +1254,11 @@ function mel_mask_host($s, $aio, $tag)
     // "aiostreams.example" (a host "aiostreams"). In any case: a host of a link
     // is kept as typed (mel_manifest_url), its key in lower case (mel_aio_own).
     $end = '(?![A-Za-z0-9\\-]|\\.[A-Za-z0-9])';
-    $hp = preg_replace('~^[^:]*://~', '', $aio);
-    $h = preg_replace('~:[0-9]+\z~', '', $hp);
+    $h = mel_addr_host($aio);
     $hq = preg_quote($h, '~');
     // Its own port only as a whole ("nas:30000" keeps ":30000"); the colon also encoded.
     $c = '(?::|%(?:25)?3A)';
-    $pp = $hp !== $h ? '(?:' . $c . preg_quote(substr($hp, strlen($h) + 1), '~') . '(?![0-9]))?' : '(?:' . $c . '[0-9]+)?';
+    $pp = preg_match('~:([0-9]+)\z~', $aio, $pm) ? '(?:' . $c . $pm[1] . '(?![0-9]))?' : '(?:' . $c . '[0-9]+)?';
     $all = array();
     foreach (array($aio, str_replace('/', '\\/', $aio), rawurlencode($aio), rawurlencode(rawurlencode($aio))) as $a)
         $all[] = preg_quote($a, '~');
@@ -1260,7 +1268,7 @@ function mel_mask_host($s, $aio, $tag)
     $s = preg_replace('~(?<=//|\\\\/\\\\/|@|%2F%2F|%40|%252F%252F|%2540)' . $hq . $pp . $end . '~i', $tag, $s);
     // Alone: not after a letter or digit, or after an escape ("%2F192.0.2.5", "%252F"); the host first, then the look
     // back over it - a look back before it, tried at every byte of a long line, is many times slower.
-    $s = preg_replace('~' . $hq . mel_mask_alone($hq, 'A-F') . (strpos($h, '.') !== false ? '' : '(?=' . $c . '[0-9])') . $pp .
+    $s = preg_replace('~' . $hq . mel_mask_alone($hq) . (strpos($h, '.') !== false ? '' : '(?=' . $c . '[0-9])') . $pp .
         $end . '~i', $tag, $s);
     // Alone in curl errors: "resolve host: nas", "connect to nas port 3000",
     // "target host name 'nas'".
@@ -1393,7 +1401,7 @@ function mel_mask_secrets($s, $base, $jrs, $pw = array(), $aio = '', $hosts = ar
         }
     }
     foreach (array_merge($aio !== '' ? array($aio) : array(), array_keys($hosts)) as $u)
-        $names[] = preg_replace('~:[0-9]+\z~', '', preg_replace('~^[^:]*://~', '', $u));
+        $names[] = mel_addr_host($u);
     // A password with a host in it ("Pw_192.0.2.5_x") before the hosts: whole, not cut by "<aio>". The rest after them
     // and after the manifest base (a password inside the host or the base must not break its mask).
     $first = array();
@@ -1411,7 +1419,7 @@ function mel_mask_secrets($s, $base, $jrs, $pw = array(), $aio = '', $hosts = ar
     if ($first)
         $s = mel_mask_pw($s, $first);
     foreach ($own as $jr)
-        $s = preg_replace('~' . ($q = preg_quote($jr['host'], '~')) . mel_mask_alone($q, 'A-Fa-f') . '(?![A-Za-z0-9\\-])~',
+        $s = preg_replace('~' . ($q = preg_quote($jr['host'], '~')) . mel_mask_alone($q) . '(?![A-Za-z0-9\\-])~',
             '<jacred>', str_replace($jr['base'], '<jacred>', $s));
     if ($aio !== '')
         $s = mel_mask_host($s, $aio, '<aio>');
@@ -1517,9 +1525,10 @@ function mel_mask_reply($msg)
 }
 
 // The message $msg of a server (mel_conf_err) for a log, the one rule of every caller: $mask (the secrets of the caller;
-// null: none), mel_mask_reply, $mask again, then cut to 300 characters, $dots after a cut one. $mask first too: a
-// password with an IP in it ("Pw_192.0.2.5_x") would be cut by "<ip>" and no longer match. Masked before the cut: a cut
-// secret would not match the mask. By preg (no mbstring on the page); a regex that fails -> "(reply hidden)".
+// null: none), then mel_mask_reply, then cut to 300 characters, $dots after a cut one. $mask first: a password with an
+// IP in it ("Pw_192.0.2.5_x") would be cut by "<ip>" and no longer match; mel_mask_reply only cuts and replaces, no
+// secret comes of it. Masked before the cut: a cut secret would not match the mask. By preg (no mbstring on the page);
+// a regex that fails -> "(reply hidden)".
 /**
  * @param string $msg
  * @param callable|null $mask
@@ -1529,8 +1538,6 @@ function mel_mask_reply($msg)
 function mel_reply_for_log($msg, $mask, $dots = '')
 {
     $t = mel_mask_reply($mask !== null ? (string) call_user_func($mask, $msg) : $msg);
-    if ($mask !== null)
-        $t = (string) call_user_func($mask, $t);
     if (!preg_match('/^.{0,300}/su', $t, $m))
         return '(reply hidden)';
     return $m[0] . (strlen($m[0]) < strlen($t) ? $dots : '');

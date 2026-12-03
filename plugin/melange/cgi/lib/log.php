@@ -133,7 +133,6 @@ function mel_cgi_mask_shell($s)
     // backtracking over it; the name before the keyword is at most 200 chars.
     $kv = '((?<![A-Za-z0-9_\-])(?=[A-Za-z0-9_\-]++"?[=:])(?:[A-Za-z0-9_\-]{0,200}(?:auth|serial|token|secret|passw(?:or)?d|cookie|key)[A-Za-z0-9_\-]*+|pass|pwd)' .
         '"?(?:=|:[ \t]*))';
-    $net = mel_mask_net_steps();
     // The lines of the firmware with an SMB login or a Wi-Fi password: the rest
     // of the line after the prefix goes. A part before the login is bounded: no
     // pass to the end of the line from each position of a line of repeated phrases.
@@ -161,7 +160,7 @@ function mel_cgi_mask_shell($s)
         'setting wifi network \(',
     );
     // A step: the regex, the replacement and, if any, a regex the line must match for the step to run.
-    $steps = array(
+    $steps = array_merge(array(
         // First: a long login leaves a short line to the steps below.
         array('~(' . implode('|', $login) . ')[^\r\n]++~', '$1<…>'),
         // smbtree and smbclient (r22 "DEBUG ==> starting command '%s'", r24/r25 "smb D: (%s) %s", nf_check.sh):
@@ -176,10 +175,7 @@ function mel_cgi_mask_shell($s)
         array('~(smb:(?:\\\\?/){2})[^:@/\r\n]{0,255}+:(?:[^:\r\n]|:(?!(?:\\\\?/){2})){0,255}@~i', '$1<…>@'),
         array('~[0-9A-Fa-f]{4}(?:-[0-9A-Fa-f]{4}){5}-[0-9A-Fa-f]+~', '<serial>'),
         array('~(?<![0-9A-Fa-f:\-])[0-9A-Fa-f]{2}([:\-])[0-9A-Fa-f]{2}(?:\1[0-9A-Fa-f]{2}){4}(?![0-9A-Fa-f:\-])~', '<mac>'),
-        $net[0],
-        $net[1],
-        $net[2],
-        $net[3],
+    ), mel_mask_net_steps(), array(
         array('~(nmblookup got server \')[^\']*~', '$1<host>'),
         array('~(net_scanner I: added \S+ - )[^\r\n]+~', '$1<host>'),
         array('~(Nmap scan report for )(?!<ip>)[^\s(]+~', '$1<host>'),
@@ -190,7 +186,7 @@ function mel_cgi_mask_shell($s)
         array('~((?<![A-Za-z0-9_\-])(?:set-)?cookie|(?<![A-Za-z0-9_\-])(?:proxy-)?authorization)(:[ \t]*)(?!["\']<…>)[^\r\n]+~i',
             '$1$2<…>'),
         array("~$kv(?:Bearer |Basic )?[^\\s&\"',;]+~i", '$1<…>'),
-    );
+    ));
     foreach ($steps as $st)
     {
         if (isset($st[2]) && preg_match($st[2], $s) === 0)
