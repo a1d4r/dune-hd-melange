@@ -735,6 +735,8 @@ parameters:
         MelLibParts: 'array{quiet: list<string>, ids: list<string>, ch: string, size: string}'
         # A title of the media library Melange can play (mel_lib_titles, library.php): mid - its movie_id, type - movie, series, '' (both; MelLib::$play), date - the newest mtime of its files (unix s, 0 none), pair - 'yes' (a pair of links.php), 'none' (none for good), '' (none yet).
         MelLibEntry: 'array{mid: string, type: string, date: int, pair: string}'
+        # The fields of folder_movies to show of a title with no meta (mel_lib_shown, library.php): title, years, poster (icon_url), rate (rate_imdb) as the file has them ('' none).
+        MelLibShow: 'array{title: string, years: string, poster: string, rate: string}'
         # A title whose files are looked for in the media library (mel_lib_mid, library.php): its card of the Dune, IMDb, TMDB (of a series its TMDB of series), type (movie, series), year, names (of the tile, English, original).
         MelLibTitle: 'array{dune: string, imdb: string, tmdb: string, type: string, year: string, names: list<string>}'
         # The copy the check before a start found there (mel_lib_start, mel_lib_play, playback_lib.php): at - the place in s, i of n - which copy, for the log, dur - the length of its MKV (of an episode), 0 unknown.

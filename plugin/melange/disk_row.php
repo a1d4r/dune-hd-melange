@@ -9,10 +9,10 @@
 // "on the disk" on them (the whole row is). ENTER: the own card by its movie_id (mel_disk_enter), POP UP that of a title
 // (mel_catv_tile_menu: no "Скрыть"), the lazy meta of its tiles of a pair (MelCpm::$disk, cp_meta.php).
 // Needs library.php (mel_lib_titles, mel_lib_shown), links.php (mel_pg_links, mel_pg_link_now), continue.php
-// (mel_cp_best_tile, mel_cp_tile_map, mel_cp_pair_type), catalog.php (mel_cat_tile), view_catalog.php (mel_catv_id_mode,
-// mel_catv_row_defs, MEL_CATV_ROW_TILES), card_meta.php (mel_cm_id), view_card.php (mel_oc_enter), progress.php
-// (mel_pg_tile_badge), main.php (MEL_DUNE_ID). PHP 5.3.6, firmware API only. Types in the PHPDoc: phpstan-types.neon of
-// the repository.
+// (mel_cp_best_tile, mel_cp_tile_map, mel_cp_pair_type, mel_cp_badge), catalog.php (mel_cat_tile), view_catalog.php
+// (mel_catv_id_mode, mel_catv_row_defs, MEL_CATV_ROW_TILES), card_meta.php (mel_cm_id), view_card.php (mel_oc_enter),
+// progress.php (mel_pg_tile_badge, mel_pg_index), main.php (MEL_DUNE_ID). PHP 5.3.6, firmware API only. Types in the
+// PHPDoc: phpstan-types.neon of the repository.
 
 // The rid of the row: its tiles are "disk:<movie_id>".
 define('MEL_DISK_RID', 'disk');
@@ -35,8 +35,19 @@ function mel_disk_mid_of($id)
     return preg_match('/^' . MEL_DUNE_ID . '$/D', $mid) ? $mid : '';
 }
 
-// The type in the row of the title $mid of type $t of MelLib::$play: its own; of both ('') the type of its pair
-// (mel_cp_pair_type; no pair yet - a series).
+// The pair of the title $mid (links.php), null for none: none yet (not asked, a failed request) or none for good.
+/**
+ * @param string $mid
+ * @return MelPgLink|null
+ */
+function mel_disk_pair($mid)
+{
+    $links = mel_pg_links();
+    return isset($links[$mid]) && !isset($links[$mid]['none']) && !isset($links[$mid]['fail']) ? $links[$mid] : null;
+}
+
+// The type in the row of the title $mid of type $t of MelLib::$play: of its pair first, as a card of the row "Continue"
+// (mel_cp_pair_type: its type, a TMDB of a series alone), else its own; of both ('') with no type by the pair a series.
 /**
  * @param string $mid
  * @param string $t
@@ -44,15 +55,11 @@ function mel_disk_mid_of($id)
  */
 function mel_disk_type($mid, $t)
 {
-    if ($t !== '')
-        return $t;
-    $links = mel_pg_links();
-    $l = isset($links[$mid]) && !isset($links[$mid]['none']) && !isset($links[$mid]['fail']) ? $links[$mid] : null;
-    return mel_cp_pair_type($l, true);
+    return mel_cp_pair_type(mel_disk_pair($mid), $t !== 'movie');
 }
 
 // The titles of the row of tab $tab ('movie', 'series'; '' both) in its order (mel_lib_titles), none of a pair 'none';
-// each of its type (mel_disk_type).
+// each of its type (mel_disk_type: of its pair first, so of any type of the index).
 /**
  * @param string $tab
  * @return list<MelLibEntry>
@@ -60,7 +67,7 @@ function mel_disk_type($mid, $t)
 function mel_disk_titles($tab)
 {
     $out = array();
-    foreach (mel_lib_titles($tab) as $e)
+    foreach (mel_lib_titles() as $e)
     {
         if ($e['pair'] === 'none')
             continue;
@@ -80,8 +87,7 @@ function mel_disk_titles($tab)
  */
 function mel_disk_ids($mid, $type)
 {
-    $links = mel_pg_links();
-    $l = isset($links[$mid]) && !isset($links[$mid]['none']) && !isset($links[$mid]['fail']) ? $links[$mid] : array();
+    $l = mel_disk_pair($mid);
     $k = $type === 'series' ? 'tmdbtv' : 'tmdb';
     return array($type, isset($l['imdb']) ? $l['imdb'] : '', isset($l[$k]) ? $l[$k] : '');
 }
@@ -105,33 +111,30 @@ function mel_disk_row_ids($type)
 
 // The tile of the title $mid of type $type of the row: of its pair (links.php) the best tile of no request
 // (mel_cp_best_tile: the meta kept, else a tile of a row in memory - $map, mel_cp_tile_map; null: one pass of them),
-// else one of the fields of folder_movies ($show of mel_lib_shown; null: read now, the caller keeps them for the next
-// tile) - id of the IMDb, else "tmdb:<TMDB>", else of no pair "dune:<movie_id>" (no ids: ENTER asks the pair), the
-// poster icon_url, the rating rate_imdb; $rec: the tile is of those fields. null: not a tile (mel_cat_tile).
+// else one of the fields of folder_movies (mel_lib_shown: read only then, again only when its files changed) - id of
+// the IMDb, else "tmdb:<TMDB>", else of no pair "dune:<movie_id>" (no ids: ENTER asks the pair), the poster icon_url,
+// the rating rate_imdb; $rec: the tile is of those fields. null: not a tile (mel_cat_tile).
 /**
  * @param string $mid
  * @param string $type
  * @param array<string, MelCatTile>|null $map
- * @param array<string, array{string, string, string, string}>|null $show
- * @param-out array<string, array{string, string, string, string}>|null $show
  * @param bool $rec
  * @param-out bool $rec
  * @return MelCatTile|null
  */
-function mel_disk_tile($mid, $type, $map = null, &$show = null, &$rec = false)
+function mel_disk_tile($mid, $type, $map = null, &$rec = false)
 {
     $rec = false;
     list(, $imdb, $tmdb) = mel_disk_ids($mid, $type);
     $t = $imdb !== '' || $tmdb !== '' ? mel_cp_best_tile($type, $imdb, $tmdb, $map) : null;
     if ($t)
         return $t;
-    if ($show === null)
-        $show = mel_lib_shown();
+    $show = mel_lib_shown();
     $rec = true;
-    $f = isset($show[$mid]) ? $show[$mid] : array('', '', '', '');
+    $f = isset($show[$mid]) ? $show[$mid] : array('title' => '', 'years' => '', 'poster' => '', 'rate' => '');
     return mel_cat_tile(array('id' => $imdb !== '' ? $imdb : ($tmdb !== '' ? "tmdb:$tmdb" : "dune:$mid"),
-        'name' => $f[0] !== '' ? $f[0] : '-', 'type' => $type, 'imdb_id' => $imdb, '_tmdbId' => $tmdb, 'year' => $f[1],
-        'poster' => $f[2], 'imdbRating' => $f[3]), $type);
+        'name' => $f['title'] !== '' ? $f['title'] : '-', 'type' => $type, 'imdb_id' => $imdb, '_tmdbId' => $tmdb,
+        'year' => $f['years'], 'poster' => $f['poster'], 'imdbRating' => $f['rate']), $type);
 }
 
 // The tiles of the row of tab $tab ('' both), the first $max titles of mel_disk_titles, by "disk:<movie_id>" in its
@@ -153,14 +156,13 @@ function mel_disk_tiles($tab, $max = MEL_CATV_ROW_TILES, &$miss = null, &$total 
     $total = count($titles);
     $out = array();
     $map = null;
-    $show = null;
     foreach ($titles as $e)
     {
         if (count($out) >= $max)
             break;
         if ($map === null && $e['pair'] === 'yes')
             $map = mel_cp_tile_map();
-        $t = mel_disk_tile($e['mid'], $e['type'], $map, $show, $rec);
+        $t = mel_disk_tile($e['mid'], $e['type'], $map, $rec);
         if (!$t)
             continue;
         if ($rec && ($t['imdb_id'] !== '' || $t['_tmdbId'] !== ''))
@@ -185,6 +187,37 @@ function mel_disk_tile_of($mid)
     return mel_disk_tile($mid, mel_disk_type($mid, MelLib::$play[$mid]));
 }
 
+// The badges of the history of tile $t of the title $mid of the row: of its card of the Dune $mid when the history has
+// it (mel_cp_badge) - the card "Отметить просмотренным" marks (mel_cp_mark: by mel_catv_card_mid), so the badge and the
+// mark are of one card; else of the first card of its pair in the history (mel_pg_tile_badge). null: none.
+/**
+ * @param string $mid
+ * @param MelCatTile $t
+ * @return MelPgBadge|null
+ */
+function mel_disk_badge($mid, $t)
+{
+    $idx = mel_pg_index();
+    return isset($idx[$mid]) ? mel_cp_badge($mid, $t['type']) : mel_pg_tile_badge($t);
+}
+
+// The item of tile $t of the title $mid of the row ("disk:<movie_id>"): its name and poster, the rating, the badges of
+// the history (mel_disk_badge); no badge "on the disk" (the whole row is). Of the row of a main screen and of its screen
+// of all of them.
+/**
+ * @param string $mid
+ * @param MelCatTile $t
+ * @return array<string, mixed>
+ */
+function mel_disk_item($mid, $t)
+{
+    $item = mel_catv_item(mel_catv_tile_id(MEL_DISK_RID . ':' . $mid), $t['name'], mel_catv_poster($t));
+    $stickers = mel_catv_title_stickers($t, '', mel_disk_badge($mid, $t), false);
+    if ($stickers)
+        $item[PluginRegularItem::stickers] = $stickers;
+    return $item;
+}
+
 // The screen of all the titles of the row (MEL_DISK_URL[:<tab>]) of its tile "Show all" $id (MEL_DISK_ALL[:<tab>], of
 // any mode), '' for another tile.
 /**
@@ -198,11 +231,10 @@ function mel_disk_all_url($id)
 }
 
 // The row of tab $tab ('movie', 'series'; '' both) for a screen of rows: its title and its first MEL_CATV_ROW_TILES
-// tiles (mel_disk_tiles: the rating, the badges of the history by the pair of a tile - mel_pg_tile_badge; no badge "on
-// the disk", the whole row is), past them the tile "Show all" (MEL_DISK_ALL); ENTER on its title the same screen of all
-// of them (MEL_DISK_URL); none when it is empty (no library, none Melange plays). $tiles: its tiles by
-// "disk:<movie_id>"; $miss: those of the fields of folder_movies with a pair, in its order (the lazy meta of a main
-// screen, MelCpm::$disk). A line of the log: no title, no path.
+// tiles (mel_disk_tiles, their items mel_disk_item), past them the tile "Show all" (MEL_DISK_ALL); ENTER on its title
+// the same screen of all of them (MEL_DISK_URL); none when it is empty (no library, none Melange plays). $tiles: its
+// tiles by "disk:<movie_id>"; $miss: those of the fields of folder_movies with a pair, in its order (the lazy meta of a
+// main screen, MelCpm::$disk). A line of the log: no title, no path.
 /**
  * @param string $tab
  * @param string $lang
@@ -224,11 +256,7 @@ function mel_disk_row_defs($tab, $lang, &$tiles = null, &$miss = null)
     $bare = 0;
     foreach ($tiles as $id => $t)
     {
-        $item = mel_catv_item(mel_catv_tile_id($id), $t['name'], mel_catv_poster($t));
-        $stickers = mel_catv_title_stickers($t, '', mel_pg_tile_badge($t), false);
-        if ($stickers)
-            $item[PluginRegularItem::stickers] = $stickers;
-        $items[] = $item;
+        $items[] = mel_disk_item(mel_disk_mid_of($id), $t);
         $bare += $t['imdb_id'] === '' && $t['_tmdbId'] === '' ? 1 : 0;
     }
     $of = $tab !== '' ? ":$tab" : '';
@@ -254,6 +282,32 @@ function mel_disk_row_miss($tab)
 {
     mel_disk_tiles($tab, MEL_CATV_ROW_TILES, $miss);
     return $miss;
+}
+
+// The titles of the first MEL_CATV_ROW_TILES of the row of tab $tab ('' both) of no pair in the pairs $was (none yet:
+// their tiles "dune:<movie_id>" of the fields of folder_movies) that have one now and the meta of it with no request
+// (mel_cp_best_tile: kept, as of "Мой список", or of a row in memory): their count. A tick of the main screen paired
+// them (mel_pg_tick): the screen built again, no request of their meta wanted (not in MelCpm::$disk).
+/**
+ * @param string $tab
+ * @param array<string, MelPgLink> $was
+ * @return int
+ */
+function mel_disk_row_paired($tab, $was)
+{
+    $n = 0;
+    $map = null;
+    foreach (array_slice(mel_disk_titles($tab), 0, MEL_CATV_ROW_TILES) as $e)
+    {
+        $o = isset($was[$e['mid']]) ? $was[$e['mid']] : null;
+        if ($e['pair'] !== 'yes' || ($o && !isset($o['fail'])))
+            continue;
+        if ($map === null)
+            $map = mel_cp_tile_map();
+        list(, $imdb, $tmdb) = mel_disk_ids($e['mid'], $e['type']);
+        $n += mel_cp_best_tile($e['type'], $imdb, $tmdb, $map) ? 1 : 0;
+    }
+    return $n;
 }
 
 // ENTER on the tile of title $mid of the row: the own card with its card of the Dune $mid (mel_oc_enter: "С диска" of it

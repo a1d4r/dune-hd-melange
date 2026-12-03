@@ -404,6 +404,19 @@ function mel_catv_tile_id($id)
     return (mel_catv_logo_on() ? 'c:' : 'f:') . $id;
 }
 
+// The card of the Dune of an id of a tile of a row of cards of the Dune: "continue:<movie_id>" of the row "Continue"
+// (mel_cp_mid_of), "disk:<movie_id>" of the row "На диске" (mel_disk_mid_of); '' for another tile. Its card known with
+// no request (mel_cp_card_known) for POP UP; the tile of either by mel_catv_tile.
+/**
+ * @param string $id
+ * @return string
+ */
+function mel_catv_card_mid($id)
+{
+    $mid = mel_cp_mid_of($id);
+    return $mid !== '' ? $mid : mel_disk_mid_of($id);
+}
+
 // The tile of an id of the screen, or null. Looked for in this order:
 // 1. $tv (asked from the tab "TV"): the tiles of its file (mel_tv_tile); the listing in memory may have moved on since.
 //    A tile of the row "Continue" ("continue:<movie_id>"): of the history and the pairs (mel_cp_tile), not of a listing;
@@ -828,19 +841,19 @@ function mel_catv_title_item($rid, $t, $id = '', $mid = '')
 
 // The stickers of tile $t of a title: the IMDb rating in the corner if it has one and cat_rating of the screen is on
 // (mel_catv_rating_on), the badge "on the disk" (mel_catv_disk_stickers; $mid: its movie_id of the history, '' none;
-// $disk false: none, the row "На диске"), the badges of the history $b at the bottom (mel_pg_stickers; null: none; made
-// now, never in the cache of the pages).
+// $disk_badge false: none, the row "На диске"), the badges of the history $b at the bottom (mel_pg_stickers; null: none;
+// made now, never in the cache of the pages).
 /**
  * @param MelCatTile $t
  * @param string $mid
  * @param MelPgBadge|null $b
- * @param bool $disk
+ * @param bool $disk_badge
  * @return list<array<string, mixed>>
  */
-function mel_catv_title_stickers($t, $mid, $b, $disk = true)
+function mel_catv_title_stickers($t, $mid, $b, $disk_badge = true)
 {
     $stickers = mel_catv_rating_on() ? mel_catv_rate_stickers($t['imdbRating']) : array();
-    if ($disk)
+    if ($disk_badge)
         $stickers = array_merge($stickers, mel_catv_disk_stickers($t, $mid));
     return $b ? array_merge($stickers, mel_pg_stickers($b)) : $stickers;
 }
@@ -2934,8 +2947,11 @@ function mel_catv_info($in)
     // The line of the history (mel_pg_info_line), V2b of the designer: under the description, as the native one, at one
     // place whatever the length of the description and the lines over it (mel_catv_hist_y); the description as many
     // lines as are over it.
-    // A title of "Мой список": " · В моём списке" after it; in the list with no history the words alone there.
-    $b = $t ? ($mid !== '' ? mel_cp_badge($mid, $t['type']) : mel_pg_tile_badge($t)) : null;
+    // A title of "Мой список": " · В моём списке" after it; in the list with no history the words alone there. A tile of
+    // the row "На диске": of the card its tile has (mel_disk_badge).
+    $disk = $t && $mid === '' ? mel_disk_mid_of($id) : '';
+    $b = $t ? ($mid !== '' ? mel_cp_badge($mid, $t['type']) : ($disk !== '' ? mel_disk_badge($disk, $t) :
+        mel_pg_tile_badge($t))) : null;
     $ml = $t && mel_ml_in($t, $mid) !== '' ? mel_tr(mel_catv_ui_lang(), 'ml_in') : '';
     $hist = array();
     if ($b || $ml !== '')
@@ -3224,7 +3240,7 @@ function mel_catv_src($in)
         return mel_error('cat_outdated');
     $k = mel_mlv_key_of($id);
     $e = $k !== null ? mel_mlv_entry($k) : null;
-    $dune = $e && $e['dune_id'] !== '' ? $e['dune_id'] : mel_cp_card_known($t, mel_cp_card_mid($id));
+    $dune = $e && $e['dune_id'] !== '' ? $e['dune_id'] : mel_cp_card_known($t, mel_catv_card_mid($id));
     return mel_oc_tile_watch($t, $lang, $dune, $src);
 }
 

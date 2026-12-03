@@ -124,19 +124,6 @@ function mel_cp_mid_of($id)
     return preg_match('/^' . MEL_DUNE_ID . '$/D', $mid) ? $mid : '';
 }
 
-// The card of the Dune of an id of a tile of a row of cards of the Dune: "continue:<movie_id>" (mel_cp_mid_of), "disk:
-// <movie_id>" of the row "На диске" (mel_disk_mid_of); '' for another tile. Its card known with no request
-// (mel_cp_card_known) for POP UP.
-/**
- * @param string $id
- * @return string
- */
-function mel_cp_card_mid($id)
-{
-    $mid = mel_cp_mid_of($id);
-    return $mid !== '' ? $mid : mel_disk_mid_of($id);
-}
-
 // The tiles of the rows in memory (MelCat::$lists) by "<type>|imdb:<IMDb>" and "<type>|tmdb:<TMDB>", the first one of
 // each: for the tiles of the whole row (mel_cp_row_defs).
 /**
@@ -581,7 +568,7 @@ function mel_cp_menu_items($id, $from, $lang)
     if ($mid !== '')
         $items[] = array(GuiMenuItemDef::caption => mel_tr($lang, 'cp_hide'), GuiMenuItemDef::icon_url => MEL_CATV_ICONS . 'cancel_small.png',
             GuiMenuItemDef::action => mel_input('cat_hide', $p));
-    $w = mel_pg_mark_kind(mel_cp_card_known($t, mel_cp_card_mid($id)), $t['type']);
+    $w = mel_pg_mark_kind(mel_cp_card_known($t, mel_catv_card_mid($id)), $t['type']);
     if ($w !== '')
         $items[] = array(GuiMenuItemDef::caption => mel_tr($lang, $w === 'on' ? 'cp_mark_on' : 'card_mark_off'),
             GuiMenuItemDef::icon_url => MEL_CATV_ICONS . 'watched_small.png',
@@ -625,10 +612,11 @@ function mel_cp_unhide_act($from)
 // movie_ids, off also the uid of its latest record if marked (mel_wh_movie_off_ids); a series on - the whole of it (the
 // owner): movie_ids and the marks of the own card of every episode out (the meta asked now, mel_cm_get, and
 // mel_cm_eps_before; its episodes to the pair, mel_pg_link_meta: the dates of those not out) with the uids of the records of our releases of them (mel_wh_mark_ids), as "Отметить предыдущие"
-// of the own card; a tile of the row (or of the row "На диске") with no pair ("dune:<movie_id>") gets it first
-// (mel_pg_link_now, as ENTER); a
+// of the own card; a tile of the row (or of the row "На диске", mel_catv_card_mid) with no pair ("dune:<movie_id>")
+// gets it first (mel_pg_link_now, as ENTER), its tile then of mel_catv_tile; a
 // series off - movie_ids and every uid of the card marked (mel_wh_marked_of: no request, no meta). post_action:
-// mel_ml_changed. No card, no pair, no meta: the message cp_err_mark (the reason in the log).
+// mel_ml_changed. No card, no pair, no meta: the message cp_err_mark (the reason in the log); the Dune knows no IMDb and
+// no TMDB of it (a pair none): err_no_imdb, as ENTER.
 /**
  * @param stdClass $in
  * @return MelAction|null
@@ -641,7 +629,7 @@ function mel_cp_mark($in)
         return $a['err'];
     $from = $a['from'];
     $w = $a['w'];
-    $cp = mel_cp_card_mid($a['id']);
+    $cp = mel_catv_card_mid($a['id']);
     list($mid, $err) = mel_cp_card_of($t, $cp);
     if ($mid === '')
         return mel_error($err);
@@ -655,9 +643,9 @@ function mel_cp_mark($in)
         {
             $r = mel_pg_link_now($mid, MEL_PG_LINK_S);
             mel_log("continue: mark: the pair asked: {$r['st']}");
-            $t = $r['st'] === 'fail' ? null : (mel_cp_mid_of($a['id']) !== '' ? mel_cp_tile($mid) : mel_disk_tile_of($mid));
+            $t = $r['st'] === 'fail' ? null : mel_catv_tile($a['id']);
             if (!$t)
-                return mel_error('cp_err_mark');
+                return mel_error($r['st'] === 'none' ? 'err_no_imdb' : 'cp_err_mark');
         }
         if (mel_cm_id($t) === '')
             return mel_error('err_no_imdb');

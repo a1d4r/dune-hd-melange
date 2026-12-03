@@ -116,9 +116,9 @@ class MelLib
     public static $movies = null;
     /** @var string */
     public static $movies_sig = '';
-    // The fields of folder_movies to show of a title with no meta (mel_lib_shown), read with $movies: movie_id =>
-    // array(title, years, icon_url, rate_imdb) as the file has them ('' none), of its first record.
-    /** @var array<string, array{string, string, string, string}> */
+    // The fields of folder_movies to show of a title with no meta (mel_lib_shown), read with $movies: movie_id => its
+    // title, years, poster (icon_url), rate (rate_imdb) as the file has them ('' none), of its first record.
+    /** @var array<string, MelLibShow> */
     public static $show = array();
     // What mel_lib_by_movies found for a title (movie_id or ''), by all it goes by (mel_lib_movies_key); emptied whole
     // when the index or folder_movies is read again.
@@ -129,6 +129,10 @@ class MelLib
     // pairs (mel_pg_lib_queue). movie_id => its type: movie (movie files), series (episodes), '' (both).
     /** @var array<string, string> */
     public static $play = array();
+    // The lists of mel_lib_titles by their type, and what they were made of: the index ($sig) and the pairs
+    // (mel_pg_links(): the field pair of each title); made anew when either is another. null: none made yet.
+    /** @var array{sig: string|null, links: array<string, MelPgLink>, by: array<string, list<MelLibEntry>>}|null */
+    public static $titles = null;
     // When mel_lib_tile_start looked at the index last (microtime), 0: never.
     /** @var float */
     public static $tile_t = 0.0;
@@ -1988,8 +1992,8 @@ function mel_lib_movies()
             list($y1, $y2) = mel_lib_years(isset($m['years']) ? $m['years'] : '');
             $res[] = array($m['id'], $names, $y1, $y2, $type);
             if (!isset($show[$m['id']]))
-                $show[$m['id']] = array($m['title'], mel_str($m, 'years'), mel_str($m, 'icon_url'),
-                    mel_str($m, 'rate_imdb'));
+                $show[$m['id']] = array('title' => $m['title'], 'years' => mel_str($m, 'years'),
+                    'poster' => mel_str($m, 'icon_url'), 'rate' => mel_str($m, 'rate_imdb'));
         }
         unset($list);
     }
@@ -2006,7 +2010,7 @@ function mel_lib_movies()
 // The fields of folder_movies to show of the titles (MelLib::$show), read with the titles of mel_lib_movies (once for
 // both, again only when the stat of its files changed): only for a tile with no meta.
 /**
- * @return array<string, array{string, string, string, string}>
+ * @return array<string, MelLibShow>
  */
 function mel_lib_shown()
 {
@@ -2187,8 +2191,9 @@ function mel_lib_tile_has($t, $mid = '')
 // The titles of the library Melange can play (MelLib::$play: those of the badge "on the disk") of the type $type ('' all;
 // a title of both types, '' in MelLib::$play, is of each), the freshest first (MelLib::$fresh), of one date by movie_id:
 // mid, type (of MelLib::$play), date (unix s, 0 none), pair - 'yes' (links.php), 'none' (none for good), '' (none yet:
-// not asked, or a failed request). Of all of them: no filter of the pairs, the caller has it. No file read but the
-// index changed (mel_lib_tile_start).
+// not asked, or a failed request). Of all of them: no filter of the pairs, the caller has it; none of a movie_id not
+// of MEL_DUNE_ID (not a tile id). No file read but the index changed (mel_lib_tile_start); sorted again only when the
+// index or the pairs changed (MelLib::$titles).
 /**
  * @param string $type
  * @return list<MelLibEntry>
@@ -2197,17 +2202,26 @@ function mel_lib_titles($type = '')
 {
     mel_lib_tile_start();
     $links = mel_pg_links();
+    $c = MelLib::$titles;
+    if (!$c || $c['sig'] !== MelLib::$sig || $c['links'] !== $links)
+        $c = array('sig' => MelLib::$sig, 'links' => $links, 'by' => array());
+    if (isset($c['by'][$type]))
+        return $c['by'][$type];
     $out = array();
     foreach (MelLib::$play as $mid => $t)
     {
         $mid = strval($mid);
         if ($type !== '' && $t !== '' && $t !== $type)
             continue;
+        if (!preg_match('/^' . MEL_DUNE_ID . '$/D', $mid))
+            continue;
         $l = isset($links[$mid]) ? $links[$mid] : null;
         $out[] = array('mid' => $mid, 'type' => $t, 'date' => isset(MelLib::$fresh[$mid]) ? MelLib::$fresh[$mid] : 0,
             'pair' => !$l || isset($l['fail']) ? '' : (isset($l['none']) ? 'none' : 'yes'));
     }
     usort($out, 'mel_lib_cmp_titles');
+    $c['by'][$type] = $out;
+    MelLib::$titles = $c;
     return $out;
 }
 
