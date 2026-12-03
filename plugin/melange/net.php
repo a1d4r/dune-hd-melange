@@ -1,11 +1,11 @@
 <?php
 // HTTP clients shared by the plugin (php_server) and the settings page
 // (cgi/settings.php, php-cgi as root): TorrServer, the Transmission RPC,
-// the Web API of Synology Download Station, Lampac, the loop of curl_multi (mel_net_multi: mel_http_get_many of
+// the Web API of Synology Download Station, MeTube, Lampac, the loop of curl_multi (mel_net_multi: mel_http_get_many of
 // main.php, mel_lp_get_many) and the body of a GET (MelHttpSink). Plain PHP
 // 5.3: no firmware API, no logging here.
 // Needs common.php (MEL_VERSION, MEL_CA_BUNDLE); tests define their own
-// mel_ts_call(), mel_trm_call(), mel_syn_call(), mel_lp_get() and mel_lp_get_many().
+// mel_ts_call(), mel_trm_call(), mel_syn_call(), mel_mt_call(), mel_lp_get() and mel_lp_get_many().
 // Types in the PHPDoc (MelServer): phpstan-types.neon of the repository.
 
 // The Transmission RPC address of a stored server address: no path ->
@@ -156,6 +156,68 @@ if (!function_exists('mel_trm_call'))
                     'sid' => $sid !== '');
             $sid = $got;
         }
+    }
+}
+
+// Tests define their own mel_mt_call().
+if (!function_exists('mel_mt_call'))
+{
+    // $method GET or POST (of the JSON $json; null with GET) to path $path (/add, /version) of the MeTube server $srv
+    // (mel_server_conf; the path of its url kept before it: its URL_PREFIX or a reverse proxy), HTTP Basic when it
+    // has a login (MeTube has no login of its own: that of a proxy in front of it) -> array(code: HTTP code, body: its
+    // first 64 KB ('' on a transport error), err: the transport error ('' none), errno: curl errno (0 none, -1 its
+    // options refused)). http and https, no redirects, no "Expect: 100-continue"; the certificate by mel_net_tls of
+    // its no_verify. No log here: never the password nor the Authorization there. The plugin and the check of the
+    // settings page.
+    /**
+     * @param MelServer $srv
+     * @param string $method
+     * @param string $path
+     * @param string|null $json
+     * @param int $connect
+     * @param int $total
+     * @return MelMtReply
+     */
+    function mel_mt_call($srv, $method, $path, $json, $connect, $total)
+    {
+        $body = '';
+        $h = array('Expect:');
+        $opts = array(
+            CURLOPT_FOLLOWLOCATION => false,
+            CURLOPT_PROTOCOLS => CURLPROTO_HTTP | CURLPROTO_HTTPS,
+            CURLOPT_CONNECTTIMEOUT => $connect,
+            CURLOPT_TIMEOUT => $total,
+            CURLOPT_USERAGENT => 'Melange-Dune/' . MEL_VERSION,
+            CURLOPT_WRITEFUNCTION => function ($ch, $chunk) use (&$body)
+            {
+                if (strlen($body) < 65536)
+                    $body .= substr($chunk, 0, 65536 - strlen($body));
+                return strlen($chunk);
+            }) + mel_net_tls($srv['no_verify']);
+        if ($method === 'POST')
+        {
+            $h[] = 'Content-Type: application/json';
+            $opts[CURLOPT_POST] = true;
+            $opts[CURLOPT_POSTFIELDS] = (string) $json;
+        }
+        $opts[CURLOPT_HTTPHEADER] = $h;
+        if ($srv['user'] !== '')
+        {
+            $opts[CURLOPT_HTTPAUTH] = CURLAUTH_BASIC;
+            $opts[CURLOPT_USERPWD] = "{$srv['user']}:{$srv['pass']}";
+        }
+        $ch = curl_init($srv['url'] . $path);
+        if (!curl_setopt_array($ch, $opts))
+        {
+            curl_close($ch);
+            return array('code' => 0, 'body' => '', 'err' => 'curl options refused', 'errno' => -1);
+        }
+        $ok = curl_exec($ch);
+        $code = intval(curl_getinfo($ch, CURLINFO_HTTP_CODE));
+        $errno = $ok === false ? curl_errno($ch) : 0;
+        $err = $ok === false ? "curl $errno: " . curl_error($ch) : '';
+        curl_close($ch);
+        return array('code' => $code, 'body' => $err !== '' ? '' : $body, 'err' => $err, 'errno' => $errno);
     }
 }
 
