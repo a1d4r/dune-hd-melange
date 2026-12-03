@@ -514,16 +514,21 @@ function mel_wh_progress($st)
     return $res;
 }
 
-// The progress of list $st (mel_wh_progress) with the release of the latest of our records of its card (MelWh::$last,
-// mel_wh_card_last: the one a list opens on, 0.55.1) of any episode, at 0 when it is not there and that record has a
-// share > 0 (a position, as the progress): the rows of its keys are marked watched (the history icon, the owner
-// 04.12.2026: of a series also the release of its last episode), the bar is of a share > 0 alone.
+// The progress of list $st (mel_wh_progress) with the release of the latest of our records of its card by its end
+// (MelWh::$last, start + watched; any episode), at 0 when it is not there and that record has a share > 0 (a position,
+// as the progress): the rows of its keys are marked watched (the history icon, the owner 04.12.2026: of a series also
+// the release of its last episode), the bar is of a share > 0 alone. The cursor of a series (0.55.1: the episode and
+// release a list opens on) is mel_wh_pick, not this: it takes the latest episode record of any supplier and the marks
+// of the own card. They differ when the last episode was watched not through Melange (a native record of Dune, another
+// plugin: the cursor goes by that record, the mark by our latest one) or the list is opened from "Seasons"; kept so, as
+// mel_wh_pick would read the history once more at every show (the lead, 04.12.2026).
 /**
  * @param MelState $st
  * @return MelProgress
  */
 function mel_wh_seen($st)
 {
+    mel_wh_ours_all();
     $prog = mel_wh_progress($st);
     $id = $st['movie']['dune_id'];
     if ($id !== '' && isset(MelWh::$last[$id]))
