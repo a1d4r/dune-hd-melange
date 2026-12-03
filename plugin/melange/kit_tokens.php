@@ -67,6 +67,8 @@ define('MEL_K_PX_CAPTION', 24);
 define('MEL_K_PX_KEY', 22);
 define('MEL_K_PX_BADGE', 18);
 define('MEL_K_PX_RATING', 26);
+define('MEL_K_PX_ROW_TITLE', 30);
+define('MEL_K_PX_ROW_HINT', 26);
 define('MEL_K_PX_PAGE_TITLE', 48);
 define('MEL_K_PX_MARK', 22);
 define('MEL_K_PX_MARK_ON', 26);
@@ -240,6 +242,7 @@ define('MEL_K_ICON_INFO', 28);
 define('MEL_K_ICON_MORE_BELOW', 36);
 define('MEL_K_ICON_POPUP', 48);
 define('MEL_K_ICON_HISTORY', 26);
+define('MEL_K_ICON_ROW_HINT', 26);
 
 // Icon -> text: from the right of the place of the icon (its size) to the text.
 define('MEL_K_ICON_GAP_BUTTON', 16);

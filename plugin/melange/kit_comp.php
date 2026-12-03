@@ -155,7 +155,10 @@ class MelKitComp extends MelKitLayout
     // the pads MEL_K_BTN_SM_PAD (in a row of buttons it stands on their middle
     // by its line, as every plate); another size: logged, the button. $o['w']: its least
     // width, the content centred in it (a button whose label changes keeps
-    // its width). The label is never cut: wider than $o['w'], logged and set
+    // its width). $o['fit']: the other labels it may show in its place; its
+    // least width that of button_w() of them and $label, so the label changes
+    // in place («В избранное» / «В избранном») and nothing beside it moves.
+    // The label is never cut: wider than $o['w'], logged and set
     // whole. label_base: the baseline of its label. No label, an icon: the
     // round button, 2 * MEL_K_R_BTN_ROUND (MEL_K_BTN_H) across on the circle
     // btn_round (focus btn_round_on), the icon in its middle (a magnifier,
@@ -192,6 +195,13 @@ class MelKitComp extends MelKitLayout
         $cw = $c['x1'] - $c['x0'];
         $w = $round ? $h : $cw + 2 * $pad;
         $min = isset($o['w']) && !$round ? (int) $o['w'] : 0;
+        if (isset($o['fit']))
+        {
+            $labels = array($label);
+            foreach ((array) $o['fit'] as $l)
+                $labels[] = (string) $l;
+            $min = max($min, self::button_w($labels, $icon));
+        }
         if ($min && $w > $min)
             mel_log("kit: button '$label' is $w px wide, more than $min");
         $w = max($w, $min);
@@ -218,6 +228,84 @@ class MelKitComp extends MelKitLayout
     public static function button($label, $icon, $state = '', $o = array())
     {
         return self::button_at($label, $icon, $state, 0, 0, $o);
+    }
+
+    // The least width of a button of button_at() with the icon $icon that
+    // holds each of $labels: its plate as wide as the widest of them, with no
+    // component built.
+    /**
+     * @param list<string> $labels
+     * @param string $icon
+     * @return int
+     */
+    public static function button_w($labels, $icon)
+    {
+        $w = 0;
+        foreach ($labels as $l)
+            $w = max($w, self::w(mel_clean(self::utf8((string) $l)), MEL_K_PX_ROW));
+        if ($icon !== '')
+            $w += self::icon_w($icon, MEL_K_ICON_BUTTON) + MEL_K_ICON_GAP_BUTTON;
+        return $w + 2 * MEL_K_BTN_PAD;
+    }
+
+    // A square button MEL_K_BTN_H x MEL_K_BTN_H, the icon $icon
+    // (MEL_K_ICON_BUTTON, text 1) in its centre, that on focus ($state
+    // 'focus') grows into the button of $label with that icon, white on the
+    // accent - the heart of the card, «♡ В избранное». One group $id as wide
+    // as that button with the widest of $label and $fit (button_w), the left
+    // of the square at the left of the group: on a step of the focus and when
+    // the label changes («В избранное» / «В избранном», k_icon_heart /
+    // k_icon_heart-filled) only its children change - neither the group nor
+    // what stands beside it moves. Its line: the centre of the plate, as of
+    // a button (a row of buttons sets it so); the left of the plate at 0.
+    /**
+     * @param string $id
+     * @param string $icon
+     * @param string $label
+     * @param string $state
+     * @param list<string> $fit
+     * @return MelKitItem
+     */
+    public static function icon_button($id, $icon, $label, $state = '', $fit = array())
+    {
+        $state = self::state('icon_button', $state, array('focus'));
+        $o = array('fit' => $fit);
+        $w = self::button_w(array_merge(array($label), $fit), $icon);
+        if ($state === 'focus')
+            $it = self::button_at($label, $icon, 'focus', 0, 0, $o);
+        else
+        {
+            $h = MEL_K_BTN_H;
+            $it = self::on('button', self::plate_at('btn', 0, -intval($h / 2), $h, $h),
+                self::icon_at($icon, MEL_K_ICON_BUTTON, MEL_K_C_TEXT1, intval($h / 2), 0));
+        }
+        return self::group($id, $it, array('w' => $w));
+    }
+
+    // The head of a row of a page, $w wide (the span of its place, MelKit::span): the title (MEL_K_PX_ROW_TITLE,
+    // text 1) at its left and the hint «$hint ⌄» at its right edge - MEL_K_PX_ROW_HINT text 2 -xs- k_icon_chevron-down
+    // (MEL_K_ICON_ROW_HINT, text 2), its strokes at the right - on the baseline of the title. The title is cut
+    // («…») to what the hint leaves of $w past l; no hint (''): the title alone, the head that wide all the same.
+    /**
+     * @param string $title
+     * @param string $hint
+     * @param int $w
+     * @return MelKitItem
+     */
+    public static function row_head($title, $hint, $w)
+    {
+        $w = max(0, (int) $w);
+        $tail = array();
+        $room = $w;
+        if ($hint !== '')
+        {
+            $tail = array(self::text($hint, MEL_K_PX_ROW_HINT, MEL_K_C_TEXT2),
+                self::icon('k_icon_chevron-down', MEL_K_ICON_ROW_HINT, MEL_K_C_TEXT2));
+            $room -= $tail[0]['x1'] - $tail[0]['x0'] + MEL_K_GAP_XS + ($tail[1]['x1'] - $tail[1]['x0']) + MEL_K_GAP_L;
+        }
+        $items = array_merge(array(self::text($title, MEL_K_PX_ROW_TITLE, MEL_K_C_TEXT1, array('w' => max(0, $room))),
+            self::spring()), $tail);
+        return self::row($items, array('l', 'xs'), 'row_head', array('w' => $w));
     }
 
     // A chip MEL_K_CHIP_H high: $text (MEL_K_PX_CAPTION) in the colour of
