@@ -166,9 +166,10 @@ if (!function_exists('mel_mt_call'))
     // (mel_server_conf; the path of its url kept before it: its URL_PREFIX or a reverse proxy), HTTP Basic when it
     // has a login (MeTube has no login of its own: that of a proxy in front of it) -> array(code: HTTP code, body: its
     // first 64 KB ('' on a transport error), err: the transport error ('' none), errno: curl errno (0 none, -1 its
-    // options refused)). http and https, no redirects, no "Expect: 100-continue"; the certificate by mel_net_tls of
-    // its no_verify. No log here: never the password nor the Authorization there. The plugin and the check of the
-    // settings page.
+    // options refused), sent: the request went - curl got to its transfer (CURLINFO_PRETRANSFER_TIME), not so of a
+    // time out of the connection). http and https, no redirects, no "Expect: 100-continue"; the certificate by
+    // mel_net_tls of its no_verify. No log here: never the password nor the Authorization there. The plugin and the
+    // check of the settings page.
     /**
      * @param MelServer $srv
      * @param string $method
@@ -210,14 +211,16 @@ if (!function_exists('mel_mt_call'))
         if (!curl_setopt_array($ch, $opts))
         {
             curl_close($ch);
-            return array('code' => 0, 'body' => '', 'err' => 'curl options refused', 'errno' => -1);
+            return array('code' => 0, 'body' => '', 'err' => 'curl options refused', 'errno' => -1, 'sent' => false);
         }
         $ok = curl_exec($ch);
         $code = intval(curl_getinfo($ch, CURLINFO_HTTP_CODE));
         $errno = $ok === false ? curl_errno($ch) : 0;
         $err = $ok === false ? "curl $errno: " . curl_error($ch) : '';
+        $sent = $err === '' || floatval(curl_getinfo($ch, CURLINFO_PRETRANSFER_TIME)) > 0;
         curl_close($ch);
-        return array('code' => $code, 'body' => $err !== '' ? '' : $body, 'err' => $err, 'errno' => $errno);
+        return array('code' => $code, 'body' => $err !== '' ? '' : $body, 'err' => $err, 'errno' => $errno,
+            'sent' => $sent);
     }
 }
 

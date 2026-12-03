@@ -455,7 +455,7 @@ function mel_mt_text($msg)
 
 // Link $link to the MeTube server $srv: POST /add, the name of the file prefix $prefix, folder $folder ('' none),
 // $total s at most, not again -> array(status, key, detail) as mel_trm_add. MeTube reads the link in that request:
-// no answer in time - it may be there (its handler goes on). Neither the link, the address, the password nor the
+// no answer in time after it went - it may be there (its handler goes on). Neither the link, the address, the password nor the
 // Authorization is logged.
 /**
  * @param MelServer $srv
@@ -485,7 +485,9 @@ function mel_mt_add($srv, $link, $prefix, $folder, $total)
     $msg = mel_mt_text($raw);
     mel_log(sprintf('server: mt add: %s, %s, %.2f s', $err !== '' ? "curl {$rep['errno']}" : "HTTP $code",
         $status === 'ok' ? 'ok' : ($status === 'error' ? "error ($msg)" : 'not its reply'), microtime(true) - $t));
-    if (strpos($err, 'curl 28:') === 0)
+    // Out of time after the request went: MeTube may be reading the link. Before it (no connection in time: the NAS
+    // asleep, another address, a firewall) nothing reached MeTube.
+    if (strpos($err, 'curl 28:') === 0 && $rep['sent'])
         return array('maybe', 'srv_err_timeout', $err);
     if ($err !== '')
         return array('failed', mel_srv_net_key($err), $err);
