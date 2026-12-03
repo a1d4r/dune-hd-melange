@@ -325,16 +325,24 @@ function mel_cgi_save($dir, $t)
             array('prof' => array('id' => $prof['id'], 'name' => $prof['name'], 'main' => $prof['id'] === $data['src_main']),
             'profiles' => mel_cgi_profiles_data($data))));
     // Without the script: the config right here. Not made or changed: the page of the source saved, as the file has
-    // it now (a new one is not posted again), with the line the script would show; no redirect.
+    // it now (a new one is not posted again), with the line the script would show; no redirect. Not as the file: the
+    // template chosen (that of the config there is still the old one, seen: "Сохранить" again resets once more) and
+    // the keys held and not written - as posted, as the script keeps them.
     if (!$lp)
     {
         $r = mel_cgi_aio_sync($dir, $reset, $prof['id'], $held);
         if (!$r['ok'])
         {
+            $pv = mel_cgi_page_values($dir, $prof['id'], '');
+            $pv['aio_tpl'] = $v['aio_tpl'];
+            $pv['aio_tpl_p2p'] = $v['aio_tpl_p2p'];
             // The keys held and not written by it: "…, кроме ключа Debrid" (as the script does by "held" of a=aio_sync).
             $kept = mel_cgi_aio_held(mel_settings_read($dir), $prof['id'], $held);
-            mel_cgi_send(200, 'text/html', mel_cgi_form($t, mel_cgi_page_values($dir, $prof['id'], ''),
-                array(mel_cgi_err($r['msg'], isset($r['field']) ? $r['field'] : null)), 2 + count($kept), 0, $rows));
+            $kf = mel_cgi_key_fields();
+            foreach ($kept as $k)
+                $pv[$kf[$k]] = $held[$k];
+            mel_cgi_send(200, 'text/html', mel_cgi_form($t, $pv, array(mel_cgi_err($r['msg'],
+                isset($r['field']) ? $r['field'] : null)), 2 + count($kept), 0, $rows));
         }
     }
     // Post/Redirect/Get. Relative to this page; only the checked token, no
