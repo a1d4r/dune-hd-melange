@@ -16,9 +16,9 @@ define('MEL_SRV_TOTAL', 15);
 // the operation: each gets what is left of this, MEL_SRV_TOTAL at most.
 define('MEL_SYN_BUDGET', 45);
 
-// Index of the server the cursor starts on: the one standing for the debrid
-// service the row is cached in (a file cached on several: the copy to play
-// first, mel_row_services), else the first with no service, else 0.
+// Index of the server the cursor starts on, of those of torrents (not MeTube): the one standing for the debrid
+// service the row is cached in (a file cached on several: the copy to play first, mel_row_services), else the first
+// with no service, else the first, else 0.
 function mel_srv_default($servers, $row)
 {
     $caches = mel_server_caches();
@@ -28,14 +28,19 @@ function mel_srv_default($servers, $row)
         {
             foreach ($servers as $k => $s)
             {
-                if ($svc !== '' && $s['cache'] !== '' && $caches[$s['cache']] === $svc)
+                if ($s['type'] !== 'mt' && $svc !== '' && $s['cache'] !== '' && $caches[$s['cache']] === $svc)
                     return $k;
             }
         }
     }
     foreach ($servers as $k => $s)
     {
-        if ($s['cache'] === '')
+        if ($s['type'] !== 'mt' && $s['cache'] === '')
+            return $k;
+    }
+    foreach ($servers as $k => $s)
+    {
+        if ($s['type'] !== 'mt')
             return $k;
     }
     return 0;
@@ -53,7 +58,7 @@ function mel_srv_row($in)
 
 // The submenu "Скачать на сервер" of the panel "Действия" of live list $st (mel_gc_actions) for its row $i with
 // infoHash: the servers of the settings by their names, each gc_push of the row to it; the cursor on mel_srv_default;
-// under the lines where the servers are set. No server: null.
+// under the lines where the servers are set. MeTube takes no magnet: not there. No server but those: null.
 /**
  * @param MelState $st
  * @param int $i
@@ -62,12 +67,15 @@ function mel_srv_row($in)
 function mel_srv_panel($st, $i)
 {
     $servers = Mel::$settings['servers'];
-    if (!$servers)
-        return null;
     $items = array();
     foreach ($servers as $k => $s)
-        $items[] = array('id' => "srv_$k", 'label' => $s['name'], 'icon' => 'k_icon_server',
-            'act' => mel_gc_act('gc_push', $st['rid'], array('i' => strval($i), 'k' => strval($k))));
+    {
+        if ($s['type'] !== 'mt')
+            $items[] = array('id' => "srv_$k", 'label' => $s['name'], 'icon' => 'k_icon_server',
+                'act' => mel_gc_act('gc_push', $st['rid'], array('i' => strval($i), 'k' => strval($k))));
+    }
+    if (!$items)
+        return null;
     return array('title' => mel_tr($st['lang'], 'srv_menu'), 'groups' => array($items),
         'cur' => 'srv_' . mel_srv_default($servers, $st['rows'][$i]), 'note' => mel_tr($st['lang'], 'srv_note'));
 }
@@ -385,7 +393,8 @@ function mel_srv_push($in)
     $i = mel_srv_row($in);
     $servers = Mel::$settings['servers'];
     $k = isset($in->k) && is_string($in->k) && preg_match('/^[0-9]$/D', $in->k) ? intval($in->k) : -1;
-    if (is_null($i) || !isset($servers[$k]))
+    // MeTube: not of the panel of torrents (that panel is older than the settings).
+    if (is_null($i) || !isset($servers[$k]) || $servers[$k]['type'] === 'mt')
     {
         mel_log('server: push of no live row or no such server');
         return mel_error('err_list_expired');
@@ -409,9 +418,23 @@ function mel_srv_push($in)
         list($status, $key, $detail) = mel_syn_add($srv, $mg, $row['hash']);
     else
         list($status, $key, $detail) = mel_qbt_add($srv, $mg);
+    return mel_srv_outcome($lang, $srv, $status, $key, $detail);
+}
+
+// The outcome $status, $key, $detail (mel_qbt_add and the others) of a push to server $srv -> its line in the log
+// and the dialog of ours in language $lang (owner 27.11.2026): added - the check in a circle in green, there already -
+// the same in grey, maybe added - the mark of a warning and the reason, not added - an error.
+/**
+ * @param string $lang
+ * @param MelServer $srv
+ * @param string $status
+ * @param string $key
+ * @param string $detail
+ * @return MelAction
+ */
+function mel_srv_outcome($lang, $srv, $status, $key, $detail)
+{
     $key = mel_srv_http_port_key($srv, $key, $detail);
-    // The dialog of ours by the outcome (owner 27.11.2026): added - the check in a circle in green, there already - the
-    // same in grey, maybe added - the mark of a warning and the reason, not added - an error.
     $ok = array(mel_btn_ok());
     if ($status === 'dup')
     {
