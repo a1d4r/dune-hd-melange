@@ -6,7 +6,7 @@
 // settings.json stays the choice, the page and the dialogs the same: the file is written from it
 // before a dialog opens and read back when it closes; only the keys of that tab change. The rows
 // of a group stay together (mel_cat_by_groups): "Group order" moves the groups and the rows of
-// Melange (mel_cat_pseudo: "Продолжить", "Избранное", "На TorrServer"), the dialog of a group its rows.
+// Melange (mel_cat_pseudo: "Продолжить", "Избранное", "На диске", "На TorrServer"), the dialog of a group its rows.
 
 // The groups of the menu: those of the page (mel_cat_groups) in its order, the keys of their names.
 /**
@@ -505,7 +505,7 @@ function mel_catv_rows_tab($from)
 // "Configure list…" and a separator for the POP UP of the main screen $from of the tab $tab, on the
 // header $hid (selected_header_id, in the panel of the headers; genre_rows_screen.php r25): on any
 // h:* header or MEL_CATV_STRIP_HEADER the menu of the rows of the tab (mel_catv_rows_menu), the row
-// selected if it is in the copy, on "Продолжить", "Избранное", "На TorrServer" theirs; none if the copy has no row
+// selected if it is in the copy, on "Продолжить", "Избранное", "На диске", "На TorrServer" theirs; none if the copy has no row
 // of the tab. Else (a tile) none.
 /**
  * @param string $hid
@@ -522,8 +522,8 @@ function mel_catv_rows_menu_items($hid, $tab, $from, $lang)
         return array();
     $copy = mel_cat_manifest_copy();
     $any = false;
-    // "Продолжить", "Избранное", "На TorrServer": their items of "Group order".
-    $by_rid = array(MEL_CP_RID => '@continue', MEL_ML_RID => '@mylist', MEL_TSL_RID => '@torrserver');
+    // "Продолжить", "Избранное", "На диске", "На TorrServer": their items of "Group order".
+    $by_rid = array(MEL_CP_RID => '@continue', MEL_ML_RID => '@mylist', MEL_DISK_RID => '@disk', MEL_TSL_RID => '@torrserver');
     $sel = isset($by_rid[$rid]) ? $by_rid[$rid] : null;
     foreach ($copy['rows'] as $r)
     {

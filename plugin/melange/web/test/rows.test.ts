@@ -43,9 +43,9 @@ const GLIST = json({
 });
 const PART = { movie: [ID.rowsMovies, ID.rowsMovieGroups, ID.rowsMoviePart], series: [ID.rowsSeries, ID.rowsSeriesGroups, ID.rowsSeriesPart] } as const;
 type Tab = keyof typeof PART;
-// The keys of the rows of Melange of a tab on by default (Continue, Favorites), of TorrServer hidden as the field has
-// it after a change; the field as a save posts it.
-const ON = (tab: Tab) => tab + "/@continue " + tab + "/@mylist";
+// The keys of the rows of Melange of a tab on by default (Continue, Favorites, On disk), of TorrServer hidden as the
+// field has it after a change; the field as a save posts it.
+const ON = (tab: Tab) => tab + "/@continue " + tab + "/@mylist " + tab + "/@disk";
 const TS_OFF = (tab: Tab) => tab + "/@torrserver:off";
 const posted = (field: string) => "cat_rows=" + encodeURIComponent(field) + "&";
 // The field after a change with the rows of Melange as by default: those of the server of each tab between them.
@@ -120,7 +120,7 @@ describe("the rule of the choice, as mel_cat_user_rows: by the tab", () => {
 
   test("the start rows: the rows of a group together too", () => {
     const rows = [row("movie/t1", "T1", "top", true), row("movie/g1", "G1", "genres", true), row("movie/t2", "T2", "top", true), row("movie/x", "X", "genres")];
-    expect(chosenKeys(rows, "", "movie")).toEqual(["movie/@continue", "movie/@mylist", "movie/t1", "movie/t2", "movie/g1"]);
+    expect(chosenKeys(rows, "", "movie")).toEqual(["movie/@continue", "movie/@mylist", "movie/@disk", "movie/t1", "movie/t2", "movie/g1"]);
   });
 });
 
@@ -215,11 +215,11 @@ describe("the list", () => {
     expect(shownRows(page, "movie")).toEqual(["A", "C"]);
     expect(shownRows(page, "series")).toEqual(["A series"]);
     const { i18n } = page.init;
-    expect(groupTitles(page, "movie")).toEqual([i18n.groupOwn + " · 2/3", i18n.groupTop + " · 1/1", i18n.groupGenres + " · 1/2", i18n.groupOther + " · 0/1"]);
-    expect(groupTitles(page, "series")).toEqual([i18n.groupOwn + " · 2/3", i18n.groupTop + " · 1/1", i18n.groupOther + " · 0/1"]);
+    expect(groupTitles(page, "movie")).toEqual([i18n.groupOwn + " · 3/4", i18n.groupTop + " · 1/1", i18n.groupGenres + " · 1/2", i18n.groupOther + " · 0/1"]);
+    expect(groupTitles(page, "series")).toEqual([i18n.groupOwn + " · 3/4", i18n.groupTop + " · 1/1", i18n.groupOther + " · 0/1"]);
     expect([...groups(page, "movie"), ...groups(page, "series")].some((group) => group.open)).toBe(false);
     for (const tab of ["movie", "series"] as const)
-      expect(Array.from(groups(page, tab)[0]!.querySelectorAll("span")).map((name) => name.textContent)).toEqual([i18n.rowContinue, i18n.rowMylist, i18n.rowTorrserver]);
+      expect(Array.from(groups(page, tab)[0]!.querySelectorAll("span")).map((name) => name.textContent)).toEqual([i18n.rowContinue, i18n.rowMylist, i18n.rowDisk, i18n.rowTorrserver]);
     expect(Array.from(groups(page, "movie")[3]!.querySelectorAll("span")).map((name) => name.textContent)).toEqual(["New group"]);
     expect(Array.from(groups(page, "series")[2]!.querySelectorAll("span")).map((name) => name.textContent)).toEqual(["D"]);
     expect([groupCheck(page, "A").checked, groupCheck(page, "B").checked, groupCheck(page, "A series").checked]).toEqual([true, false, true]);
@@ -235,8 +235,8 @@ describe("the list", () => {
     ];
     const page = await opened(json({ ok: true, stale: false, rows }));
     const { i18n } = page.init;
-    expect(groupTitles(page, "movie")).toEqual([i18n.groupOwn + " · 2/3", i18n.groupTop + " · 1/1", i18n.groupFresh + " · 0/1", i18n.groupGenres + " · 0/1"]);
-    expect(groupTitles(page, "series")).toEqual([i18n.groupOwn + " · 2/3", i18n.groupTop + " · 1/1", i18n.groupFresh + " · 0/1"]);
+    expect(groupTitles(page, "movie")).toEqual([i18n.groupOwn + " · 3/4", i18n.groupTop + " · 1/1", i18n.groupFresh + " · 0/1", i18n.groupGenres + " · 0/1"]);
+    expect(groupTitles(page, "series")).toEqual([i18n.groupOwn + " · 3/4", i18n.groupTop + " · 1/1", i18n.groupFresh + " · 0/1"]);
   });
 
   // mel_cat_group gives custom.<group>.<...> its group as it is: one with @ first is no row of Melange (mel_cat_block).
@@ -244,11 +244,11 @@ describe("the list", () => {
     const rows = [row("movie/custom.@foo.x", "F", "@foo", true), row("movie/custom.@continue.x", "K", "@continue", true), row("movie/a", "A", "top", true), row("series/a", "A series", "top", true)];
     const page = await opened(json({ ok: true, stale: false, rows }));
     const { i18n } = page.init;
-    expect(heads(page)).toEqual([i18n.rowContinue, i18n.rowMylist, i18n.groupOther, i18n.groupTop]);
+    expect(heads(page)).toEqual([i18n.rowContinue, i18n.rowMylist, i18n.rowDisk, i18n.groupOther, i18n.groupTop]);
     expect(shownRows(page)).toEqual(["F", "K", "A"]);
-    expect(groupTitles(page, "movie")).toEqual([i18n.groupOwn + " · 2/3", i18n.groupTop + " · 1/1", i18n.groupOther + " · 2/2"]);
-    headMoves(page, 2)[DOWN]!.click();
-    expect(heads(page)).toEqual([i18n.rowContinue, i18n.rowMylist, i18n.groupTop, i18n.groupOther]);
+    expect(groupTitles(page, "movie")).toEqual([i18n.groupOwn + " · 3/4", i18n.groupTop + " · 1/1", i18n.groupOther + " · 2/2"]);
+    headMoves(page, 3)[DOWN]!.click();
+    expect(heads(page)).toEqual([i18n.rowContinue, i18n.rowMylist, i18n.rowDisk, i18n.groupTop, i18n.groupOther]);
     expect(value(page)).toBe(ON("movie") + " movie/a movie/custom.@foo.x movie/custom.@continue.x " + TS_OFF("movie") + " " + SERIES);
   });
 
@@ -350,7 +350,7 @@ describe("the switch of the parts", () => {
 
   test("the hidden part keeps its choice and order; the save posts both", async () => {
     const page = await opened(LIST);
-    headMoves(page, 3)[UP]!.click();
+    headMoves(page, 4)[UP]!.click();
     tabButton(page, "series").click();
     click(page, groupCheck(page, "D"));
     tabButton(page, "movie").click();
@@ -397,10 +397,10 @@ describe("the choice", () => {
   test("the rows shown by groups, each under its title, in the order of the part", async () => {
     const page = await opened(LIST, "movie/c movie/new movie/a movie/b");
     const { i18n } = page.init;
-    expect(heads(page)).toEqual([i18n.rowContinue, i18n.rowMylist, i18n.groupGenres, i18n.groupOther, i18n.groupTop]);
+    expect(heads(page)).toEqual([i18n.rowContinue, i18n.rowMylist, i18n.rowDisk, i18n.groupGenres, i18n.groupOther, i18n.groupTop]);
     expect(shownRows(page)).toEqual(["C", "B", "New group", "A"]);
     // A row of Melange: its title, no line of a row under it.
-    expect(Array.from(page.el(ID.rowsMovies).children).map((line) => line.className)).toEqual(["crh", "crh", "crh", "cro", "cro", "crh", "cro", "crh", "cro"]);
+    expect(Array.from(page.el(ID.rowsMovies).children).map((line) => line.className)).toEqual(["crh", "crh", "crh", "crh", "cro", "cro", "crh", "cro", "crh", "cro"]);
     // The field as it came till a change.
     expect(value(page)).toBe("movie/c movie/new movie/a movie/b");
   });
@@ -433,29 +433,31 @@ describe("the choice", () => {
     const page = await opened(GLIST, "movie/t1 movie/g1 movie/o1 movie/t2");
     const { i18n } = page.init;
     const C = i18n.rowContinue,
-      F = i18n.rowMylist;
-    expect(heads(page)).toEqual([C, F, i18n.groupTop, i18n.groupGenres, i18n.groupOther]);
-    expect([0, 1, 2, 3, 4].map((n) => off(headMoves(page, n)))).toEqual([
+      F = i18n.rowMylist,
+      D = i18n.rowDisk;
+    expect(heads(page)).toEqual([C, F, D, i18n.groupTop, i18n.groupGenres, i18n.groupOther]);
+    expect([0, 1, 2, 3, 4, 5].map((n) => off(headMoves(page, n)))).toEqual([
       [true, true, false, false],
+      [false, false, false, false],
       [false, false, false, false],
       [false, false, false, false],
       [false, false, false, false],
       [false, false, true, true],
     ]);
-    headMoves(page, 4)[TOP]!.click();
-    expect(heads(page)).toEqual([i18n.groupOther, C, F, i18n.groupTop, i18n.groupGenres]);
+    headMoves(page, 5)[TOP]!.click();
+    expect(heads(page)).toEqual([i18n.groupOther, C, F, D, i18n.groupTop, i18n.groupGenres]);
     expect(value(page)).toBe("movie/o1 " + ON("movie") + " movie/t1 movie/t2 movie/g1 " + TS_OFF("movie") + " " + SERIES);
     headMoves(page, 0)[BOTTOM]!.click();
     expect(value(page)).toBe(withOwn("movie/t1 movie/t2 movie/g1 movie/o1", "series/a"));
-    headMoves(page, 2)[DOWN]!.click();
+    headMoves(page, 3)[DOWN]!.click();
     expect(value(page)).toBe(withOwn("movie/g1 movie/t1 movie/t2 movie/o1", "series/a"));
-    headMoves(page, 4)[UP]!.click();
+    headMoves(page, 5)[UP]!.click();
     expect(value(page)).toBe(withOwn("movie/g1 movie/o1 movie/t1 movie/t2", "series/a"));
     expect(page.el(ID.dirty).textContent).not.toBe("");
   });
 
   test("one group: its buttons all off; one row in its group: its buttons all off", async () => {
-    const page = await opened(GLIST, "movie/@continue:off movie/@mylist:off movie/g1");
+    const page = await opened(GLIST, "movie/@continue:off movie/@mylist:off movie/@disk:off movie/g1");
     expect([off(headMoves(page, 0)), off(moves(page, 0))]).toEqual([
       [true, true, true, true],
       [true, true, true, true],
@@ -466,7 +468,7 @@ describe("the choice", () => {
     const page = await opened(GLIST, "movie/t1 movie/g1");
     const { i18n } = page.init;
     const labels = (buttons: NodeListOf<HTMLButtonElement>) => Array.from(buttons).map((button) => button.getAttribute("aria-label"));
-    expect(labels(headMoves(page, 3))).toEqual([i18n.rowsTop, i18n.rowsUp, i18n.rowsDown, i18n.rowsBottom].map((text) => text + ": " + i18n.groupGenres));
+    expect(labels(headMoves(page, 4))).toEqual([i18n.rowsTop, i18n.rowsUp, i18n.rowsDown, i18n.rowsBottom].map((text) => text + ": " + i18n.groupGenres));
     expect(labels(headMoves(page, 0))).toEqual([i18n.rowsTop, i18n.rowsUp, i18n.rowsDown, i18n.rowsBottom].map((text) => text + ": " + i18n.rowContinue));
     expect(labels(moves(page, 0))).toEqual([i18n.rowsTop, i18n.rowsUp, i18n.rowsDown, i18n.rowsBottom].map((text) => text + ": T1"));
     expect(Array.from(moves(page, 0)).every((button) => button.textContent === "" && button.querySelector("svg[aria-hidden=true] path") !== null)).toBe(true);
@@ -479,13 +481,13 @@ describe("the choice", () => {
     click(page, groupCheck(page, "O1"));
     expect(value(page)).toBe(withOwn("movie/g1 movie/g3 movie/t1 movie/o1", "series/a"));
     const { i18n } = page.init;
-    expect(heads(page)).toEqual([i18n.rowContinue, i18n.rowMylist, i18n.groupGenres, i18n.groupTop, i18n.groupOther]);
+    expect(heads(page)).toEqual([i18n.rowContinue, i18n.rowMylist, i18n.rowDisk, i18n.groupGenres, i18n.groupTop, i18n.groupOther]);
   });
 
   test("the last row of a group off: its group goes", async () => {
     const page = await opened(GLIST, "movie/g1 movie/t1");
     click(page, shownCheck(page, 0));
-    expect(heads(page)).toEqual([page.init.i18n.rowContinue, page.init.i18n.rowMylist, page.init.i18n.groupTop]);
+    expect(heads(page)).toEqual([page.init.i18n.rowContinue, page.init.i18n.rowMylist, page.init.i18n.rowDisk, page.init.i18n.groupTop]);
     expect(value(page)).toBe(withOwn("movie/t1", "series/a"));
   });
 
@@ -524,13 +526,13 @@ describe("the choice", () => {
     const page = await opened(LIST, "series/a movie/c anime/d movie/a");
     expect(shownRows(page)).toEqual(["C", "A"]);
     expect(shownRows(page, "series")).toEqual(["A series", "D"]);
-    headMoves(page, 3, "series")[UP]!.click();
+    headMoves(page, 4, "series")[UP]!.click();
     expect(value(page)).toBe(withOwn("movie/c movie/a", "anime/d series/a"));
   });
 
   test("the chosen ones saved by the form: the keys by spaces, in order; a save that stays leaves no change", async () => {
     const page = await opened(LIST);
-    headMoves(page, 3)[UP]!.click();
+    headMoves(page, 4)[UP]!.click();
     page.replies.push(json({ ok: true, next: "settings?saved=1", aio: "update", notes: [{ level: "ok", msg: "x" }] }), json({ ok: true, msg: "ok", skip: true }));
     page.form.dispatchEvent(new page.win.Event("submit", { cancelable: true }) as unknown as Event);
     await flush();
@@ -661,13 +663,14 @@ describe("the checkbox in the title of a group", () => {
   });
 });
 
-describe("the rows of Melange: Continue, Favorites, On TorrServer", () => {
+describe("the rows of Melange: Continue, Favorites, On disk, On TorrServer", () => {
   // The checkbox of a row of Melange in "Melange rows" of the part.
   const ownCheck = (page: Page, n: number, tab: Tab = "movie") => groups(page, tab)[0]!.querySelectorAll<HTMLInputElement>("label input")[n]!;
   const ownAll = (page: Page, tab: Tab = "movie") => groups(page, tab)[0]!.querySelector<HTMLInputElement>("summary input")!;
   const CONTINUE = 0,
     FAVORITES = 1,
-    TORRSERVER = 2;
+    DISK = 2,
+    TORRSERVER = 3;
   // "Running torrents" of the page: "No torrents" (nt2) or "Allow" (nt1); happy-dom leaves the other one checked.
   function noTorrents(page: Page, on: boolean): void {
     const [allow, none] = ["nt1", "nt2"].map((id) => page.doc.getElementById(id) as HTMLInputElement);
@@ -676,13 +679,13 @@ describe("the rows of Melange: Continue, Favorites, On TorrServer", () => {
     (on ? none! : allow!).dispatchEvent(new page.win.Event("change", { bubbles: true }) as unknown as Event);
   }
 
-  test("nothing chosen: Continue and Favorites first in Shown, a title each without rows, TorrServer not; the field untouched", async () => {
+  test("nothing chosen: Continue, Favorites and On disk first in Shown, a title each without rows, TorrServer not; the field untouched", async () => {
     const page = await opened(LIST);
     const { i18n } = page.init;
-    expect(heads(page)).toEqual([i18n.rowContinue, i18n.rowMylist, i18n.groupTop, i18n.groupGenres]);
-    expect(heads(page, "series")).toEqual([i18n.rowContinue, i18n.rowMylist, i18n.groupTop]);
-    expect(Array.from(page.el(ID.rowsMovies).children).map((line) => line.className)).toEqual(["crh", "crh", "crh", "cro", "crh", "cro"]);
-    expect([CONTINUE, FAVORITES, TORRSERVER].map((n) => ownCheck(page, n).checked)).toEqual([true, true, false]);
+    expect(heads(page)).toEqual([i18n.rowContinue, i18n.rowMylist, i18n.rowDisk, i18n.groupTop, i18n.groupGenres]);
+    expect(heads(page, "series")).toEqual([i18n.rowContinue, i18n.rowMylist, i18n.rowDisk, i18n.groupTop]);
+    expect(Array.from(page.el(ID.rowsMovies).children).map((line) => line.className)).toEqual(["crh", "crh", "crh", "crh", "cro", "crh", "cro"]);
+    expect([CONTINUE, FAVORITES, DISK, TORRSERVER].map((n) => ownCheck(page, n).checked)).toEqual([true, true, true, false]);
     expect(value(page)).toBe("");
     expect(page.el(ID.dirty).textContent).toBe("");
   });
@@ -691,37 +694,41 @@ describe("the rows of Melange: Continue, Favorites, On TorrServer", () => {
     const page = await opened(LIST);
     const { i18n } = page.init;
     headMoves(page, 0)[DOWN]!.click();
-    expect(heads(page)).toEqual([i18n.rowMylist, i18n.rowContinue, i18n.groupTop, i18n.groupGenres]);
-    expect(value(page)).toBe("movie/@mylist movie/@continue movie/a movie/c " + TS_OFF("movie") + " " + SERIES);
+    expect(heads(page)).toEqual([i18n.rowMylist, i18n.rowContinue, i18n.rowDisk, i18n.groupTop, i18n.groupGenres]);
+    expect(value(page)).toBe("movie/@mylist movie/@continue movie/@disk movie/a movie/c " + TS_OFF("movie") + " " + SERIES);
     expect(page.el(ID.dirty).textContent).not.toBe("");
     headMoves(page, 0)[BOTTOM]!.click();
-    expect(heads(page)).toEqual([i18n.rowContinue, i18n.groupTop, i18n.groupGenres, i18n.rowMylist]);
-    expect(off(headMoves(page, 3))).toEqual([false, false, true, true]);
-    expect(value(page)).toBe("movie/@continue movie/a movie/c movie/@mylist " + TS_OFF("movie") + " " + SERIES);
+    expect(heads(page)).toEqual([i18n.rowContinue, i18n.rowDisk, i18n.groupTop, i18n.groupGenres, i18n.rowMylist]);
+    expect(off(headMoves(page, 4))).toEqual([false, false, true, true]);
+    expect(value(page)).toBe("movie/@continue movie/@disk movie/a movie/c movie/@mylist " + TS_OFF("movie") + " " + SERIES);
   });
 
   test("off in Melange rows: gone from Shown, :off at the end of its tab; on again: back at its place by default", async () => {
     const page = await opened(LIST, "movie/a movie/@continue movie/c");
     const { i18n } = page.init;
-    expect(heads(page)).toEqual([i18n.groupTop, i18n.rowContinue, i18n.rowMylist, i18n.groupGenres]);
+    expect(heads(page)).toEqual([i18n.groupTop, i18n.rowContinue, i18n.rowMylist, i18n.rowDisk, i18n.groupGenres]);
     click(page, ownCheck(page, CONTINUE));
-    expect(heads(page)).toEqual([i18n.groupTop, i18n.rowMylist, i18n.groupGenres]);
-    expect(groupTitles(page, "movie")[0]).toBe(i18n.groupOwn + " · 1/3");
-    expect(value(page)).toBe("movie/a movie/@mylist movie/c movie/@continue:off " + TS_OFF("movie") + " " + SERIES);
+    expect(heads(page)).toEqual([i18n.groupTop, i18n.rowMylist, i18n.rowDisk, i18n.groupGenres]);
+    expect(groupTitles(page, "movie")[0]).toBe(i18n.groupOwn + " · 2/4");
+    expect(value(page)).toBe("movie/a movie/@mylist movie/@disk movie/c movie/@continue:off " + TS_OFF("movie") + " " + SERIES);
     click(page, ownCheck(page, CONTINUE));
-    expect(heads(page)).toEqual([i18n.rowContinue, i18n.groupTop, i18n.rowMylist, i18n.groupGenres]);
-    expect(value(page)).toBe("movie/@continue movie/a movie/@mylist movie/c " + TS_OFF("movie") + " " + SERIES);
+    expect(heads(page)).toEqual([i18n.rowContinue, i18n.groupTop, i18n.rowMylist, i18n.rowDisk, i18n.groupGenres]);
+    expect(value(page)).toBe("movie/@continue movie/a movie/@mylist movie/@disk movie/c " + TS_OFF("movie") + " " + SERIES);
     // The other tab as it was.
-    expect(heads(page, "series")).toEqual([i18n.rowContinue, i18n.rowMylist, i18n.groupTop]);
+    expect(heads(page, "series")).toEqual([i18n.rowContinue, i18n.rowMylist, i18n.rowDisk, i18n.groupTop]);
   });
 
-  test("On TorrServer: off by default; on: right after Favorites wherever it is, Favorites off: after Continue, both: first", async () => {
+  test("On TorrServer: off by default; on: right after On disk wherever it is, On disk off: after Favorites, Favorites off: after Continue, all: first", async () => {
     const page = await opened(LIST, "movie/a movie/@mylist movie/c");
     const { i18n } = page.init;
     const TS = i18n.rowTorrserver;
     click(page, ownCheck(page, TORRSERVER));
+    expect(heads(page)).toEqual([i18n.rowContinue, i18n.groupTop, i18n.rowMylist, i18n.rowDisk, TS, i18n.groupGenres]);
+    expect(value(page)).toBe("movie/@continue movie/a movie/@mylist movie/@disk movie/@torrserver movie/c " + SERIES);
+    click(page, ownCheck(page, DISK));
+    click(page, ownCheck(page, TORRSERVER));
+    click(page, ownCheck(page, TORRSERVER));
     expect(heads(page)).toEqual([i18n.rowContinue, i18n.groupTop, i18n.rowMylist, TS, i18n.groupGenres]);
-    expect(value(page)).toBe("movie/@continue movie/a movie/@mylist movie/@torrserver movie/c " + SERIES);
     click(page, ownCheck(page, FAVORITES));
     click(page, ownCheck(page, TORRSERVER));
     click(page, ownCheck(page, TORRSERVER));
@@ -730,7 +737,7 @@ describe("the rows of Melange: Continue, Favorites, On TorrServer", () => {
     click(page, ownCheck(page, TORRSERVER));
     click(page, ownCheck(page, TORRSERVER));
     expect(heads(page)).toEqual([TS, i18n.groupTop, i18n.groupGenres]);
-    expect(value(page)).toBe("movie/@torrserver movie/a movie/c movie/@continue:off movie/@mylist:off " + SERIES);
+    expect(value(page)).toBe("movie/@torrserver movie/a movie/c movie/@continue:off movie/@mylist:off movie/@disk:off " + SERIES);
     // Only the rows of the server in the count of the tab.
     expect(tabButton(page, "movie").textContent).toBe("Фильмы · 2");
   });
@@ -740,11 +747,11 @@ describe("the rows of Melange: Continue, Favorites, On TorrServer", () => {
     const { i18n } = page.init;
     expect([ownAll(page).checked, ownAll(page).indeterminate]).toEqual([false, true]);
     click(page, ownAll(page));
-    expect(heads(page)).toEqual([i18n.rowContinue, i18n.rowMylist, i18n.rowTorrserver, i18n.groupTop, i18n.groupGenres]);
+    expect(heads(page)).toEqual([i18n.rowContinue, i18n.rowMylist, i18n.rowDisk, i18n.rowTorrserver, i18n.groupTop, i18n.groupGenres]);
     expect([ownAll(page).checked, ownAll(page).indeterminate]).toEqual([true, false]);
     click(page, ownAll(page));
     expect(heads(page)).toEqual([i18n.groupTop, i18n.groupGenres]);
-    expect(value(page)).toBe("movie/a movie/c movie/@continue:off movie/@mylist:off movie/@torrserver:off " + SERIES);
+    expect(value(page)).toBe("movie/a movie/c movie/@continue:off movie/@mylist:off movie/@disk:off movie/@torrserver:off " + SERIES);
     expect(lines(page.el(ID.saveResult))).toEqual([]);
   });
 
@@ -760,33 +767,33 @@ describe("the rows of Melange: Continue, Favorites, On TorrServer", () => {
     const page = await opened(LIST, "movie/a movie/@torrserver movie/c");
     const { i18n } = page.init;
     const TS = i18n.rowTorrserver;
-    expect(heads(page)).toEqual([i18n.rowContinue, i18n.rowMylist, i18n.groupTop, TS, i18n.groupGenres]);
+    expect(heads(page)).toEqual([i18n.rowContinue, i18n.rowMylist, i18n.rowDisk, i18n.groupTop, TS, i18n.groupGenres]);
     noTorrents(page, true);
-    expect(heads(page)).toEqual([i18n.rowContinue, i18n.rowMylist, i18n.groupTop, i18n.groupGenres]);
+    expect(heads(page)).toEqual([i18n.rowContinue, i18n.rowMylist, i18n.rowDisk, i18n.groupTop, i18n.groupGenres]);
     expect(ownCheck(page, TORRSERVER).parentElement!.hidden).toBe(true);
-    expect(groupTitles(page, "movie")[0]).toBe(i18n.groupOwn + " · 2/2");
-    expect(off(headMoves(page, 3))).toEqual([false, false, true, true]);
+    expect(groupTitles(page, "movie")[0]).toBe(i18n.groupOwn + " · 3/3");
+    expect(off(headMoves(page, 4))).toEqual([false, false, true, true]);
     // A move and the checkbox of the group: the row of TorrServer stays right after the one it was after.
     headMoves(page, 0)[BOTTOM]!.click();
-    expect(heads(page)).toEqual([i18n.rowMylist, i18n.groupTop, i18n.groupGenres, i18n.rowContinue]);
+    expect(heads(page)).toEqual([i18n.rowMylist, i18n.rowDisk, i18n.groupTop, i18n.groupGenres, i18n.rowContinue]);
     // The series had no key of TorrServer: none.
-    expect(value(page)).toBe("movie/@mylist movie/a movie/@torrserver movie/c movie/@continue " + ON("series") + " series/a");
+    expect(value(page)).toBe("movie/@mylist movie/@disk movie/a movie/@torrserver movie/c movie/@continue " + ON("series") + " series/a");
     click(page, ownAll(page));
-    expect(value(page)).toBe("movie/a movie/@torrserver movie/c movie/@continue:off movie/@mylist:off " + ON("series") + " series/a");
+    expect(value(page)).toBe("movie/a movie/@torrserver movie/c movie/@continue:off movie/@mylist:off movie/@disk:off " + ON("series") + " series/a");
     noTorrents(page, false);
     expect(heads(page)).toEqual([i18n.groupTop, TS, i18n.groupGenres]);
     expect(ownCheck(page, TORRSERVER).parentElement!.hidden).toBe(false);
-    expect(groupTitles(page, "movie")[0]).toBe(i18n.groupOwn + " · 1/3");
+    expect(groupTitles(page, "movie")[0]).toBe(i18n.groupOwn + " · 1/4");
   });
 
   test("No torrents: the key of TorrServer as it was - hidden: :off last, none: none; Allow: :off for it again", async () => {
     const page = await opened(LIST, "movie/@torrserver:off movie/a movie/c");
     noTorrents(page, true);
     headMoves(page, 0)[DOWN]!.click();
-    expect(value(page)).toBe("movie/@mylist movie/@continue movie/a movie/c movie/@torrserver:off " + ON("series") + " series/a");
+    expect(value(page)).toBe("movie/@mylist movie/@continue movie/@disk movie/a movie/c movie/@torrserver:off " + ON("series") + " series/a");
     noTorrents(page, false);
     headMoves(page, 0)[DOWN]!.click();
-    expect(value(page)).toBe("movie/@continue movie/@mylist movie/a movie/c movie/@torrserver:off " + SERIES);
+    expect(value(page)).toBe("movie/@continue movie/@mylist movie/@disk movie/a movie/c movie/@torrserver:off " + SERIES);
   });
 
   // The keys of the same screens by "Group order" on the Dune (mel_catv_lcfg_order_apply of its items got, checked in
@@ -802,12 +809,12 @@ describe("the rows of Melange: Continue, Favorites, On TorrServer", () => {
     expect(value(page).split(" ").filter((key) => key.startsWith("movie/")).join(" ")).toBe(c.dune);
   });
 
-  test("On TorrServer on, not in the order of OWN: right after the nearest one before it there (Favorites), as on the Dune", async () => {
+  test("On TorrServer on, not in the order of OWN: right after the nearest one before it there (On disk, after Favorites), as on the Dune", async () => {
     const page = await opened(LIST, "movie/@mylist movie/a movie/@continue");
     const { i18n } = page.init;
-    expect(heads(page)).toEqual([i18n.rowMylist, i18n.groupTop, i18n.rowContinue]);
+    expect(heads(page)).toEqual([i18n.rowMylist, i18n.rowDisk, i18n.groupTop, i18n.rowContinue]);
     click(page, ownCheck(page, TORRSERVER));
-    expect(heads(page)).toEqual([i18n.rowMylist, i18n.rowTorrserver, i18n.groupTop, i18n.rowContinue]);
-    expect(value(page)).toBe("movie/@mylist movie/@torrserver movie/a movie/@continue " + SERIES);
+    expect(heads(page)).toEqual([i18n.rowMylist, i18n.rowDisk, i18n.rowTorrserver, i18n.groupTop, i18n.rowContinue]);
+    expect(value(page)).toBe("movie/@mylist movie/@disk movie/@torrserver movie/a movie/@continue " + SERIES);
   });
 });

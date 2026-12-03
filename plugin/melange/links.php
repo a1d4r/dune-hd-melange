@@ -240,7 +240,9 @@ function mel_pg_tick_set($url, $anew = false)
 // tick after the last one of the screen, a tick of another or an old one, a tick with no screen since the start of
 // php_server. A line of the log of each, in its own words. The tiles of the row "Continue" of the screen paired first (mel_cp_row_mids); the titles of the library
 // last, in what is left (mel_pg_lib_work: the pass, else the step of MEL_PG_LIB_TICK_S at most). Cards paired: the tiles of that row with no
-// meta again (MelCpm::$miss, mel_cp_row_miss; the row shown, MelCat::$own), theirs asked in the same tick. The meta of a tile of the screen got
+// meta again (MelCpm::$miss, mel_cp_row_miss; the row shown, MelCat::$own), theirs asked in the same tick; any pair new
+// after the step and the titles of the library: those of the row "На диске" (MelCpm::$disk, mel_disk_row_miss; the row
+// shown), asked at the next tick. The meta of a tile of the screen got
 // (of its rows of Melange, mel_cpm_rows; not of MelCpm::$more, a screen of Fav): the screen built again
 // (mel_pg_tick_anew), no timer again here. -> the timer again (mel_catv_input: change_behaviour).
 /**
@@ -282,6 +284,7 @@ function mel_pg_tick($url)
         $ts = mel_tsr_step($tab, MEL_CPM_TICK_S - (microtime(true) - $t));
         $rounds = 0;
         $pairs = 0;
+        $was = mel_pg_links();
         mel_pg_link_step(min(MEL_PG_LINK_S, MEL_CPM_TICK_S - (microtime(true) - $t)), true, $rounds, $pairs, null,
             mel_cp_row_mids($tab));
         if ($pairs && in_array('@continue', MelCat::$own, true))
@@ -291,6 +294,10 @@ function mel_pg_tick($url)
         $left = min(MEL_PG_LIB_TICK_S, MEL_CPM_TICK_S - (microtime(true) - $t));
         if ($left > 0)
             mel_pg_lib_work($left * 1000);
+        // New pairs (of the history or of the library): the tiles of the row "На диске" of a pair with no meta again,
+        // asked at the next tick.
+        if (in_array('@disk', MelCat::$own, true) && mel_pg_links() !== $was)
+            MelCpm::$disk = mel_disk_row_miss($tab);
         $c = $got ? mel_cpm_read() : array();
         $shown = 0;
         foreach ($got ? $mine : array() as $m)

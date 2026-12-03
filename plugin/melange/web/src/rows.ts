@@ -39,6 +39,7 @@ const TABS: readonly Tab[] = ["movie", "series"];
 export const OWN: readonly (readonly [string, keyof Texts, boolean])[] = [
   ["@continue", "rowContinue", true],
   ["@mylist", "rowMylist", true],
+  ["@disk", "rowDisk", true],
   ["@torrserver", "rowTorrserver", false],
 ];
 // The one not there with "No torrents" (mel_tsl_on).

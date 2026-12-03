@@ -91,6 +91,7 @@ export const TEXT_KEYS = [
   // The rows of Melange (OWN of rows.ts) and their group in "All rows".
   "rowContinue",
   "rowMylist",
+  "rowDisk",
   "rowTorrserver",
   "groupOwn",
   // The names of the groups of rows (rows.ts).

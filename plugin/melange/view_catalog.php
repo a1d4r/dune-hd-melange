@@ -407,7 +407,8 @@ function mel_catv_tile_id($id)
 // The tile of an id of the screen, or null. Looked for in this order:
 // 1. $tv (asked from the tab "TV"): the tiles of its file (mel_tv_tile); the listing in memory may have moved on since.
 //    A tile of the row "Continue" ("continue:<movie_id>"): of the history and the pairs (mel_cp_tile), not of a listing;
-//    of the screen "Мой список" ("mylist:<key>"): of its entry (mel_mlv_tile).
+//    of the row "На диске" ("disk:<movie_id>"): of the library and the pairs (mel_disk_tile_of); of the screen "Мой
+//    список" ("mylist:<key>"): of its entry (mel_mlv_tile).
 // 2. MelCat::$lists, "restored" ones too (mel_catv_list_restore); mel_catv_all_list begins the grid anew
 //    from one older than MEL_CAT_FRESH, mel_catv_all_rows goes on from none older than MEL_CAT_STATE_TTL.
 // 3. MelCat::$on_screen: r25, the flagged rows as the screen shows them; the old copy a grid began anew from.
@@ -429,6 +430,8 @@ function mel_catv_tile($id, $tv = false)
         return null;
     if ($p[0] === MEL_CP_RID)
         return mel_cp_mid_of($id) !== '' ? mel_cp_tile($p[1]) : null;
+    if ($p[0] === MEL_DISK_RID)
+        return mel_disk_mid_of($id) !== '' ? mel_disk_tile_of($p[1]) : null;
     if ($p[0] === MEL_ML_RID)
         return mel_mlv_tile($p[1]);
     if (isset(MelCat::$lists[$p[0]]['tiles'][$p[1]]))
@@ -824,18 +827,21 @@ function mel_catv_title_item($rid, $t, $id = '', $mid = '')
 }
 
 // The stickers of tile $t of a title: the IMDb rating in the corner if it has one and cat_rating of the screen is on
-// (mel_catv_rating_on), the badge "on the disk" (mel_catv_disk_stickers; $mid: its movie_id of the history, '' none),
-// the badges of the history $b at the bottom (mel_pg_stickers; null: none; made now, never in the cache of the pages).
+// (mel_catv_rating_on), the badge "on the disk" (mel_catv_disk_stickers; $mid: its movie_id of the history, '' none;
+// $disk false: none, the row "На диске"), the badges of the history $b at the bottom (mel_pg_stickers; null: none; made
+// now, never in the cache of the pages).
 /**
  * @param MelCatTile $t
  * @param string $mid
  * @param MelPgBadge|null $b
+ * @param bool $disk
  * @return list<array<string, mixed>>
  */
-function mel_catv_title_stickers($t, $mid, $b)
+function mel_catv_title_stickers($t, $mid, $b, $disk = true)
 {
     $stickers = mel_catv_rating_on() ? mel_catv_rate_stickers($t['imdbRating']) : array();
-    $stickers = array_merge($stickers, mel_catv_disk_stickers($t, $mid));
+    if ($disk)
+        $stickers = array_merge($stickers, mel_catv_disk_stickers($t, $mid));
     return $b ? array_merge($stickers, mel_pg_stickers($b)) : $stickers;
 }
 
@@ -1554,7 +1560,7 @@ function mel_catv_main_view($media_url, $sel_state)
     if (!$anew)
         mel_pg_screen_start();
     // The rows of Melange shown at their places (by default "Continue" first, of the history, then "Мой список" of the
-    // tab; a hidden one not built): ready at once, the meta of their tiles first (mel_cpm_build: kept, of the rows in
+    // tab, then "На диске"; a hidden one not built): ready at once, the meta of their tiles first (mel_cpm_build: kept, of the rows in
     // memory or on the disk, else asked in MEL_CPM_BUILD_S; r24 in what is left of MEL_CATV_OPEN_S but
     // MEL_CATV_OPEN_ROW_S, under MEL_CPM_MIN_S none asked). Their tiles with no meta still are for the lazy meta of this
     // screen (mel_cpm_step), those of the upper row first. Built again by the tick of a screen of Fav over it
@@ -1572,6 +1578,10 @@ function mel_catv_main_view($media_url, $sel_state)
         $own['@continue'] = mel_cp_row_defs($tab, $lang, $cp_tiles, $miss);
     if (in_array('@mylist', $names, true))
         $own['@mylist'] = mel_ml_row_defs($tab, $lang, $ml_tiles, $ml_miss);
+    // "На диске": of the library in memory (disk_row.php), no request here.
+    $disk_miss = array();
+    if (in_array('@disk', $names, true))
+        $own['@disk'] = mel_disk_row_defs($tab, $lang, $disk_tiles, $disk_miss);
     // "На TorrServer": of its copy alone (ts_row.php), no request here.
     $ts_miss = array();
     if (in_array('@torrserver', $names, true))
@@ -1579,6 +1589,7 @@ function mel_catv_main_view($media_url, $sel_state)
     MelCpm::$miss = $miss;
     MelCpm::$ml = $ml_miss;
     MelCpm::$ts = $ts_miss;
+    MelCpm::$disk = $disk_miss;
     MelCat::$own = $names;
     $now = microtime(true);
     $net = mel_catv_open($shown, $loading ? 0 : min(MEL_CATV_OPEN_S - ($now - $rows_t0), MEL_CATV_OPEN_MAX_S - ($now - $start)));
@@ -3213,7 +3224,7 @@ function mel_catv_src($in)
         return mel_error('cat_outdated');
     $k = mel_mlv_key_of($id);
     $e = $k !== null ? mel_mlv_entry($k) : null;
-    $dune = $e && $e['dune_id'] !== '' ? $e['dune_id'] : mel_cp_card_known($t, mel_cp_mid_of($id));
+    $dune = $e && $e['dune_id'] !== '' ? $e['dune_id'] : mel_cp_card_known($t, mel_cp_card_mid($id));
     return mel_oc_tile_watch($t, $lang, $dune, $src);
 }
 
@@ -3433,6 +3444,13 @@ function mel_catv_enter($in)
     $mid = mel_cp_mid_of($id);
     if ($mid !== '')
         return mel_cp_enter($mid, mel_catv_lang());
+    // A tile of the row "На диске": by its card of the Dune of the library; its "Show all": the screen of all of them.
+    $mid = mel_disk_mid_of($id);
+    if ($mid !== '')
+        return mel_disk_enter($mid, mel_catv_lang());
+    $url = mel_disk_all_url($id);
+    if ($url !== '')
+        return mel_catv_open_act($url, mel_tr(mel_catv_lang(), 'disk_row'));
     // A tile of "Мой список": by its card of the Dune when the entry knows it.
     $ml = mel_mlv_enter($id, mel_catv_lang());
     if ($ml)

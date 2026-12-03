@@ -149,7 +149,7 @@ function mel_ml_menu_items($id, $from, $lang)
     $t = mel_catv_tile($id, mel_tv_is_from($from));
     if (!$t || mel_ml_key($t) === '')
         return array();
-    $in = mel_ml_in($t, mel_cp_card_known($t, mel_cp_mid_of($id))) !== '';
+    $in = mel_ml_in($t, mel_cp_card_known($t, mel_cp_card_mid($id))) !== '';
     return array(array(
         GuiMenuItemDef::caption => mel_tr($lang, $in ? 'ml_del' : 'ml_add'),
         GuiMenuItemDef::icon_url => MEL_CATV_ICONS . ($in ? 'cancel_small.png' : 'favorites_small.png'),
@@ -187,7 +187,7 @@ function mel_ml_menu_act($in)
     $t = $a['t'];
     if (!$t)
         return $a['err'];
-    $why = mel_ml_set($t, mel_cp_card_known($t, mel_cp_mid_of($a['id'])), $a['w'] === 'add');
+    $why = mel_ml_set($t, mel_cp_card_known($t, mel_cp_card_mid($a['id'])), $a['w'] === 'add');
     return $why !== '' ? mel_ml_err($why) : mel_ml_changed($a['from'], null, "my list {$a['w']}");
 }
 

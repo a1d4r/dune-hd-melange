@@ -14,13 +14,14 @@
 // (mel_cat_get, mel_cat_get_many, mel_cat_tile, mel_cat_cache_tiles),
 // card_meta.php (mel_cm_same, mel_cm_mem_tile), continue.php (mel_cp_tile_map, mel_cp_map_tile, mel_cp_best_tile,
 // mel_cp_items, mel_cp_ids), progress.php (mel_pg_index), links.php (mel_pg_tile_cards), my_list.php (mel_ml_list, mel_ml_in), view_catalog.php (mel_catv_is_down,
-// MEL_CATV_ALL_COLS, MEL_CATV_ALL_ROWS).
+// MEL_CATV_ALL_COLS, MEL_CATV_ALL_ROWS), disk_row.php (mel_disk_row_ids).
 // PHP 5.3.6, firmware API only. Types in the PHPDoc: phpstan-types.neon of the repository.
 
 // In data_dir: "<type>:<IMDb | tmdb:<id>>" => t (when written), tile (null: the request failed then).
 define('MEL_CPM_FILE', 'cp_meta.json');
 // Titles kept at most and the size of the file (a tile ~3-4.5 KB, the Russian escaped): "Мой список" holds ~570 at most
-// (MEL_ML_COPY_MAX), the rows "Continue" 20 of a type. The titles neither in the list nor of the history (mel_cpm_kept;
+// (MEL_ML_COPY_MAX), the rows "Continue" and "На диске" 20 of a type. The titles neither in the list nor of the history
+// nor of the row "На диске" (mel_cpm_kept;
 // the own card of another card of the history, a title out of the list) MEL_CPM_OTHER_MAX at most, as the file was
 // before the list had its meta here. Over them the oldest written go first of those others, then the oldest of
 // the rest. The file is read once by php_server and written whole at a change only: 700 titles, 2 MB measured on a Mac
@@ -32,11 +33,11 @@ define('MEL_CPM_MAX_BYTES', 3145728);
 define('MEL_CPM_OTHER_MAX', 60);
 // The tiles of the screen "Продолжить" or "Мой список" (up to MEL_CATV_ALL_COLS * MEL_CATV_ALL_ROWS) whose meta it
 // keeps (mel_cpm_local) and asks (its ticks, the opening of r24): its first this many, kept over the other titles of
-// the file (MelCpm::$hold). MEL_CPM_MAX less the titles of the rows of a build (mel_cpm_build_titles: 20 of "Continue"
-// and 20 of the list of each type, 4 * MEL_CATV_ROW_TILES; a test holds it): neither pushes the other out, so a tick
-// never asks again what a write pushed out (with no limit a screen of over MEL_CPM_MAX titles pushed its own first
-// tiles out at each tick, for good). 620 tiles of ~4.5 KB are ~2.8 MB, within MEL_CPM_MAX_BYTES.
-define('MEL_CPM_SCREEN_MAX', 620);
+// the file (MelCpm::$hold). MEL_CPM_MAX less the titles of the rows of a build (mel_cpm_build_titles: 20 of "Continue",
+// 20 of the list and 20 of "На диске" of each type, 6 * MEL_CATV_ROW_TILES; a test holds it): neither pushes the other
+// out, so a tick never asks again what a write pushed out (with no limit a screen of over MEL_CPM_MAX titles pushed its
+// own first tiles out at each tick, for good). 580 tiles of ~4.5 KB are ~2.6 MB, within MEL_CPM_MAX_BYTES.
+define('MEL_CPM_SCREEN_MAX', 580);
 // A failure of a title (big, 404, not its meta) is asked again after this many s. No connection, 429 or 5xx: the
 // server, not the title - no request for MEL_CPM_PAUSE_S (memory of php_server), the title not kept. A timeout is of
 // the title (a meta the server has not kept, a big series, in the ~1.5 s of a tick): the first one of it in a
@@ -111,6 +112,10 @@ class MelCpm
     // The same of the row "На TorrServer" of that screen (mel_tsr_row_defs: its tiles known by the history).
     /** @var list<array{string, string, string}> */
     public static $ts = array();
+    // The same of the row "На диске" of that screen (mel_disk_row_defs: its tiles of a pair of the fields of
+    // folder_movies); again after a tick of it paired titles (mel_pg_tick).
+    /** @var list<array{string, string, string}> */
+    public static $disk = array();
     // The same of the screen "Продолжить" or "Мой список" built last (view_my_list.php), its first MEL_CPM_MORE: asked
     // after those of the rows; a row built again keeps them.
     /** @var list<array{string, string, string}> */
@@ -298,8 +303,9 @@ function mel_cpm_json(&$c)
     return is_string($json) && strlen($json) <= MEL_CPM_MAX_BYTES ? $json : '';
 }
 
-// The keys of the titles not to push out of the file first: of "Мой список" and of the cards of the history (the row
-// "Continue" and its screen, mel_cp_items), by IMDb and by TMDB.
+// The keys of the titles not to push out of the file first: of "Мой список", of the cards of the history (the row
+// "Continue" and its screen, mel_cp_items) and of the row "На диске" of each type (mel_disk_row_ids), by IMDb and by
+// TMDB.
 /**
  * @return array<string, bool>
  */
@@ -310,6 +316,7 @@ function mel_cpm_kept()
         $ids[] = array($e['type'], $e['imdb_id'], $e['_tmdbId']);
     foreach (mel_cp_items(array('movie', 'series'), MEL_CATV_ALL_COLS * MEL_CATV_ALL_ROWS) as $mid => $it)
         $ids[] = mel_cp_ids(strval($mid), $it['type'] === 'series');
+    $ids = array_merge($ids, mel_disk_row_ids('movie'), mel_disk_row_ids('series'));
     return mel_cpm_keys($ids);
 }
 
@@ -424,15 +431,15 @@ function mel_cpm_paused()
     return $left > 0 && $left <= MEL_CPM_PAUSE_S ? $left : 0;
 }
 
-// The tiles with no meta of the rows of Melange of the main screen (MelCpm::$miss, MelCpm::$ml, MelCpm::$ts), in the
-// order of their rows (MelCat::$own). -> array(type, IMDb, TMDB).
+// The tiles with no meta of the rows of Melange of the main screen (MelCpm::$miss, MelCpm::$ml, MelCpm::$ts,
+// MelCpm::$disk), in the order of their rows (MelCat::$own). -> array(type, IMDb, TMDB).
 /**
  * @return list<array{string, string, string}>
  */
 function mel_cpm_rows()
 {
     // The list of each row of Melange with one, by its name (mel_cat_pseudo).
-    $of = array('@continue' => MelCpm::$miss, '@mylist' => MelCpm::$ml, '@torrserver' => MelCpm::$ts);
+    $of = array('@continue' => MelCpm::$miss, '@mylist' => MelCpm::$ml, '@torrserver' => MelCpm::$ts, '@disk' => MelCpm::$disk);
     $rows = array();
     foreach (MelCat::$own as $name)
         $rows = isset($of[$name]) ? array_merge($rows, $of[$name]) : $rows;
@@ -761,12 +768,12 @@ function mel_cpm_fill($tiles, $limit, $map = null)
     return array($asked, $got, $par, $seq);
 }
 
-// --- The meta at the build of the rows "Continue" and "Мой список" (mel_catv_main_view, the tab "TV").
+// --- The meta at the build of the rows "Continue", "Мой список" and "На диске" (mel_catv_main_view, the tab "TV").
 
-// The titles of the rows "Continue" and "Мой список" of each type, MEL_CATV_ROW_TILES of each (those of a row of both
-// types, the tab "TV", are among them): of tab $tab first ('': the movies first), those of "Continue" before those of
-// the list; only of the rows shown, $names (of mel_cat_pseudo: '@continue', '@mylist'). -> array(type, IMDb, TMDB) each,
-// in that order.
+// The titles of the rows "Continue", "Мой список" and "На диске" of each type, MEL_CATV_ROW_TILES of each (those of a
+// row of both types, the tab "TV", are among them): of tab $tab first ('': the movies first), those of "Continue"
+// before those of the list, then those of "На диске" of a pair (mel_disk_row_ids); only of the rows shown, $names (of
+// mel_cat_pseudo: '@continue', '@mylist', '@disk'). -> array(type, IMDb, TMDB) each, in that order.
 /**
  * @param string $tab
  * @param list<string> $names
@@ -791,6 +798,8 @@ function mel_cpm_build_titles($tab, $names)
                 break;
             $out[] = array($e['type'], $e['imdb_id'], $e['_tmdbId']);
         }
+        if (in_array('@disk', $names, true))
+            $out = array_merge($out, mel_disk_row_ids($type));
     }
     return $out;
 }

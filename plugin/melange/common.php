@@ -1109,7 +1109,7 @@ function mel_settings_parse($j)
 function mel_cat_pseudo()
 {
     return array('@continue' => array('on' => true, 'tr' => 'cp_row_continue'), '@mylist' => array('on' => true, 'tr' => 'ml_title'),
-        '@torrserver' => array('on' => false, 'tr' => 'tsl_title'));
+        '@disk' => array('on' => true, 'tr' => 'disk_row'), '@torrserver' => array('on' => false, 'tr' => 'tsl_title'));
 }
 
 // A key of cat_rows $k of a row of Melange (<tab>/@<name>, <tab>/@<name>:off; mel_cat_pseudo) -> its tab ('movie',

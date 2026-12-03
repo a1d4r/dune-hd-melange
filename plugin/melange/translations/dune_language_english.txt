@@ -553,6 +553,7 @@ ks_wait_elapsed = {sec} s passed
 ks_wait_late = The server is taking longer than usual. Wait or choose another source.
 ks_cancel = Cancel
 tsl_title = On TorrServer
+disk_row = On disk
 tsl_empty = Add a torrent to TorrServer from your phone or from Melange
 tsl_empty_text = Torrents saved in TorrServer show up here: added from a phone (NUM, KinoTrend, Lampa) or from Melange with "Add & Play". Newest first.
 tsl_added = Added {d}
