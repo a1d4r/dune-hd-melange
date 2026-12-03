@@ -269,12 +269,12 @@ class MelKitComp extends MelKitLayout
     public static function icon_button($id, $icon, $label, $state = '', $fit = array())
     {
         $state = self::state('icon_button', $state, array('focus'));
-        $o = array('fit' => $fit);
         $w = self::button_w(array_merge(array($label), $fit), $icon);
         if ($state === 'focus')
-            $it = self::button_at($label, $icon, 'focus', 0, 0, $o);
+            $it = self::button($label, $icon, 'focus', array('fit' => $fit));
         else
         {
+            // The square centred on the line 0, as the plate of a button.
             $h = MEL_K_BTN_H;
             $it = self::on('button', self::plate_at('btn', 0, -intval($h / 2), $h, $h),
                 self::icon_at($icon, MEL_K_ICON_BUTTON, MEL_K_C_TEXT1, intval($h / 2), 0));
