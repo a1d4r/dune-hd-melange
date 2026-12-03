@@ -65,6 +65,7 @@ function mel_dialog_fit($s, $dots = false)
 
 // Text (an error detail) -> at most 3 lines of a dialog, wrapped at spaces;
 // a word longer than a line is cut hard, text past 3 lines ends in "...".
+// No line starts with "%" (a label of its own: not a %tr% key of the shell).
 /**
  * @param mixed $s
  * @return list<string>
@@ -73,7 +74,7 @@ function mel_dialog_lines($s)
 {
     $out = array();
     // Bad UTF-8 counts differently in mb_strrpos and mb_substr.
-    $s = trim(preg_replace('/[ \t\r\n]+/', ' ', mel_utf8($s)));
+    $s = ltrim(trim(preg_replace('/[ \t\r\n]+/', ' ', mel_utf8($s))), '% ');
     while ($s !== '')
     {
         $n = mb_strlen($s, 'UTF-8');
@@ -86,7 +87,7 @@ function mel_dialog_lines($s)
         $sp = mb_strrpos(mb_substr($s, 0, $max + 1, 'UTF-8'), ' ', 0, 'UTF-8');
         $cut = $sp > 0 ? $sp : $max;
         $out[] = rtrim(mb_substr($s, 0, $cut, 'UTF-8'));
-        $s = ltrim(mb_substr($s, $cut, $n, 'UTF-8'));
+        $s = ltrim(mb_substr($s, $cut, $n, 'UTF-8'), '% ');
     }
     return $out;
 }
