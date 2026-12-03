@@ -1333,10 +1333,11 @@ function mel_lpv_actions($st, $L, $i)
     $lang = $st['lang'];
     $rid = $st['rid'];
     $tt = mel_gc_text(mel_gc_lang($st));
-    $one = array();
+    $rowg = array();
     $srv = $i >= 0 ? mel_srv_lp_panel($st, $i) : null;
     if ($srv)
-        $one[] = array('id' => 'srv', 'label' => mel_tr($lang, 'srv_menu'), 'icon' => 'k_icon_hard-drive', 'menu' => $srv);
+        $rowg[] = array('id' => 'srv', 'label' => mel_tr($lang, 'srv_menu'), 'icon' => 'k_icon_hard-drive',
+            'menu' => $srv);
     $view = array();
     if (mel_lpv_can($st, $L, 'red', 'menu'))
     {
@@ -1368,7 +1369,7 @@ function mel_lpv_actions($st, $L, $i)
     if ($errors['lines'])
         $list[] = array('id' => 'errors', 'label' => mel_tr($lang, 'lp_errors_menu'), 'icon' => 'k_icon_triangle-alert',
             'menu' => mel_errors_panel(mel_tr($lang, 'lp_errors_menu'), $lang, $errors));
-    $groups = $one ? array($one) : array();
+    $groups = $rowg ? array($rowg) : array();
     if ($view)
         $groups[] = $view;
     $groups[] = $list;
