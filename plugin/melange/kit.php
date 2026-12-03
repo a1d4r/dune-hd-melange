@@ -878,17 +878,24 @@ class MelKit extends MelKitComp
     // of each x0, x1 (its column), align, line and y, by (cols, right, till: what it stands by) and cols (i, n), w (px)
     // or till (i, gap) as asked - check_align holds its blocks to the lines of the grid, the showcase draws the grid
     // over the frame. Edges: the screen; origins, the top left of the blocks of each place by its panel (page_thumb).
+    // $host: array(x, y), the top left on the screen of the frame of the shell the page is drawn in (null: the screen
+    // itself) - the info panel of the rows, its info_r. The places and the lines of the grid are of the screen as
+    // ever; the components and the origins are of that frame (moved by -x, -y here), the panel of a place the screen
+    // from that corner. The trace keeps the coordinates of the screen. The background is of the frame (bg_url of the
+    // rows): $back with a host is logged once and not there.
     /**
      * @param string $kind
      * @param string $id
      * @param list<MelGcComp> $back
      * @param list<array<string, mixed>> $places
+     * @param array{int, int}|null $host
      * @return MelKitItem
      */
-    public static function page($kind, $id, $back, $places)
+    public static function page($kind, $id, $back, $places, $host = null)
     {
         $g = self::grid($kind);
-        $full = mel_gc_at(1920, 1080, 0, 0);
+        list($hx, $hy) = $host !== null ? array((int) $host[0], (int) $host[1]) : array(0, 0);
+        $full = mel_gc_at(1920 - $hx, 1080 - $hy, 0, 0);
         $panels = array();
         $items = array();
         $at = array();
@@ -970,10 +977,16 @@ class MelKit extends MelKitComp
             }
             elseif ($blocks)
                 $st = self::stack_at($blocks, $gap, $y, $name, array('align' => $align, 'x' => $x, 'w' => $w));
-            $panels[] = mel_gc_panel($name, $full, $st['defs']);
             $items[] = $st;
+            $st = self::move($st, -$hx, -$hy);
+            $panels[] = mel_gc_panel($name, $full, $st['defs']);
             $origin[$name] = array($st['x0'], $st['top']);
             $at[] = array('x0' => $x, 'x1' => $x + $w, 'align' => $align, 'line' => $line, 'y' => $y) + $more;
+        }
+        if ($back && $host !== null)
+        {
+            self::once("page back $id", "kit: page '$id': a page in a frame has no background of its own, none");
+            $back = array();
         }
         if ($back)
             array_unshift($panels, mel_gc_panel("{$id}_bg", $full, $back));
