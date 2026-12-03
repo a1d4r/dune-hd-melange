@@ -55,7 +55,7 @@ The error shows above the save button and next to the field.
 | "Real-Debrid: the key is not accepted (HTTP …)", "TorBox: the key is not accepted …" | the key was not copied in full or is out of date. Get it again on the service's site |
 | "… the key is valid, but no premium" | without a subscription Debrid gives no releases: renew it |
 | "server … request limit reached, try again in a minute" | the settings are saved, but the config on the AIOStreams server was not updated. Save again in a minute |
-| "…, the key stays as it was" | the AIOStreams server did not update the config, and the new Debrid key is not saved: the Dune uses the old one. The reason is at the start of the message. Press "Save" again later |
+| "Melange settings are saved on the Dune, except the Debrid key.", "…, the key stays as it was" | the AIOStreams server did not update the config, and the new Debrid key is not saved: the Dune uses the old one. The reason is at the start of the message. Press "Save" again later |
 | "… answered: …" with text about a password, with your own AIOStreams server | your server asks for a password to create configs, and Melange does not send it. Allow creating configs without a password on the server, or create the config yourself and choose "Own config" ([AIOStreams and your own config](aiostreams.en.md)) |
 | "… the server certificate is not accepted (self-signed?): try http://" | your own AIOStreams server has a self-signed certificate: use an address with `http://` |
 | "Server … does not recognize the config (deleted there or password changed?): Melange has forgotten it; …" | press the button named in the message, and Melange creates a new config |
