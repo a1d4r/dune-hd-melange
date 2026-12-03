@@ -20,6 +20,12 @@ define('MEL_SYN_BUDGET', 45);
 // The /add of MeTube: it reads the link in the same request (yt-dlp), up to a minute with a slow balancer; not over
 // what is left of the operation.
 define('MEL_MT_BUDGET', 45);
+// Bytes of the name prefix of a file of MeTube at most, and of the "<title> (<year>)" of its folder: yt-dlp adds
+// ".<id>.mp4" and its own ".ytdl", ".part-Frag123" to the name, ext4 and btrfs take 255 bytes. Of the prefix the title
+// is cut first, down to MEL_MT_TITLE_MIN, then the voice; the year, SxxEyy and the source stay (that MEL_MT_SRC_MAX).
+define('MEL_MT_NAME_MAX', 150);
+define('MEL_MT_TITLE_MIN', 60);
+define('MEL_MT_SRC_MAX', 30);
 
 // Index of the server the cursor starts on, of the servers of torrents $servers (mel_srv_panel: not MeTube, their
 // indexes among all the servers, one at least): the one standing for the debrid service the row is cached in (a file
@@ -391,7 +397,7 @@ function mel_syn_add($srv, $magnet, $hash)
 
 // --- MeTube: a link of the online list of Lampac (POST /add of its API; the code of MeTube 76f93e0).
 
-// A part $s of the name (the title, the voice, the source) of a file of MeTube, $max characters at most: MeTube puts
+// A part $s of the name (the title, the voice, the source) of a file of MeTube, $max bytes at most: MeTube puts
 // the name in the template of yt-dlp as it is and the folder in a path, the files are opened by SMB later - ":" as
 // " -", / \ * ? " < > | and control characters as spaces, the spaces as one, no dots nor spaces at its ends ("..", a
 // trailing dot).
@@ -405,14 +411,29 @@ function mel_mt_part($s, $max)
     $s = str_replace(':', ' -', mel_one_line($s));
     $s = (string) preg_replace('~[/\\\\*?"<>|]~', ' ', $s);
     $s = trim((string) preg_replace('/ {2,}/', ' ', $s), ' .');
-    return trim(mel_cut($s, $max), ' .');
+    return mel_mt_cut($s, $max);
+}
+
+// The start of part $s of a name (mel_mt_part: valid UTF-8) of $max bytes at most, cut at a character, no dots nor
+// spaces at its end.
+/**
+ * @param string $s
+ * @param int $max
+ * @return string
+ */
+function mel_mt_cut($s, $max)
+{
+    if (strlen($s) <= $max)
+        return $s;
+    return $max > 0 ? trim(mb_strcut($s, 0, $max, 'UTF-8'), ' .') : '';
 }
 
 // The prefix of the name of the file of row $r (custom_name_prefix of MeTube) of the online list $st and its folder
 // under folder $base of the server ('' none; its slashes and spaces at its ends dropped) -> array(prefix, folder):
 // "<title>[ (<year>)][ SxxEyy][ <voice>] [<source>]" (its "%" as it is: mel_mt_add escapes it for MeTube);
 // "[<base>/]<title>[ (<year>)][/Season NN]" ('' no folder: the downloads one of MeTube). The title of the card (its
-// native one when there is none), the year of 4 digits only.
+// native one when there is none), the year of 4 digits only; MEL_MT_NAME_MAX bytes each, the prefix and the
+// "<title> (<year>)" of the folder (its title whole there: the same folder whatever the voice).
 /**
  * @param MelState $st
  * @param MelLpRow $r
@@ -422,19 +443,21 @@ function mel_mt_part($s, $max)
 function mel_mt_names($st, $r, $base)
 {
     $mv = $st['movie'];
-    $title = mel_mt_part($mv['title'], 80);
+    $title = mel_mt_part($mv['title'], MEL_MT_NAME_MAX);
     if ($title === '')
-        $title = mel_mt_part($mv['native'], 80);
-    $name = trim($title . (preg_match('/^[0-9]{4}\z/', $mv['year']) ? " ({$mv['year']})" : ''));
-    $parts = array($name);
-    if ($st['e'] > 0)
-        $parts[] = sprintf('S%02dE%02d', $st['s'], $st['e']);
-    $parts[] = mel_mt_part($r['voice'], 40);
-    $src = mel_mt_part($r['src'], 30);
-    if ($src !== '')
-        $parts[] = "[$src]";
-    $prefix = implode(' ', array_filter($parts, 'strlen'));
-    $dirs = array(trim($base, " /"), $name, $st['e'] > 0 ? sprintf('Season %02d', $st['s']) : '');
+        $title = mel_mt_part($mv['native'], MEL_MT_NAME_MAX);
+    $year = preg_match('/^[0-9]{4}\z/', $mv['year']) ? " ({$mv['year']})" : '';
+    $ep = $st['e'] > 0 ? sprintf('S%02dE%02d', $st['s'], $st['e']) : '';
+    $voice = mel_mt_part($r['voice'], MEL_MT_NAME_MAX);
+    $src = mel_mt_part($r['src'], MEL_MT_SRC_MAX);
+    $src = $src !== '' ? "[$src]" : '';
+    // Bytes for the title and the voice: the rest after the year, SxxEyy and the source, each with its space.
+    $room = MEL_MT_NAME_MAX - strlen($year) - ($ep !== '' ? strlen($ep) + 1 : 0) - ($src !== '' ? strlen($src) + 1 : 0);
+    $t = mel_mt_cut($title, max(MEL_MT_TITLE_MIN, $room - ($voice !== '' ? strlen($voice) + 1 : 0)));
+    $voice = mel_mt_cut($voice, $room - strlen($t) - 1);
+    $prefix = implode(' ', array_filter(array(trim($t . $year), $ep, $voice, $src), 'strlen'));
+    $name = trim(mel_mt_cut($title, MEL_MT_NAME_MAX - strlen($year)) . $year);
+    $dirs = array(trim($base, " /"), $name, $ep !== '' ? sprintf('Season %02d', $st['s']) : '');
     return array($prefix, implode('/', array_filter($dirs, 'strlen')));
 }
 
