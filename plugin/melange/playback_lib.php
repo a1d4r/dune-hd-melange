@@ -4,38 +4,54 @@
 // (lib_next), "Continue" of play_action of wh_mode local (a copy to choose: the own card and the window W2 over it,
 // mel_lib_win_card of deep_link.php).
 
-// A lazy episode of a playlist of the disk (mel_lib_play), "lib_next:<H>:<Y>:<q>:<e>:<cid>" -> lib_next
+// A lazy episode of a playlist of the disk (mel_lib_play), "lib_next:<H>:<Y>:<q>:<e>:<cid>[:<key>]" -> lib_next
 // (mel_lazy_action): H the card of the history, Y the series of the index, the id of its copy (mel_lib_cid: of the one
-// of mirrors chosen, not of their key - the next one of the same folder), '-' none on the disk.
+// of mirrors chosen, not of their key - the next one of the same folder), '-' none on the disk; $key - the key of that
+// copy in the uid of the item (mel_lazy_link: an item of the season of the start, from MEL_FW_NEXT_URL_R), '' none:
+// mel_lazy_url gives the URL of no item without it (mel_lib_lazy_key).
 /**
  * @param string $hid
  * @param string $y
  * @param int $q
  * @param int $e
  * @param string $cid
+ * @param string $key
  * @return string
  */
-function mel_lib_lazy_url($hid, $y, $q, $e, $cid)
+function mel_lib_lazy_url($hid, $y, $q, $e, $cid, $key = '')
 {
-    return "lib_next:$hid:$y:$q:$e:$cid";
+    return "lib_next:$hid:$y:$q:$e:$cid" . ($key !== '' ? ":$key" : '');
 }
 
-// get_vod_stream_url of lazy episode $pb of the disk (mel_lib_lazy_url; mel_lazy_action) -> error_action:
-// handle_user_input lib_next (mel_lib_next), its copy checked there. A bad one: the error.
+// get_vod_stream_url (or _info) of lazy episode $pb of the disk (mel_lib_lazy_url; mel_lazy_action) ->
+// handle_user_input lib_next (mel_lib_next), its copy checked there: error_action, or run by the caller ($here:
+// mel_lazy_url). A bad one: the error.
 /**
  * @param string $pb
+ * @param bool $here
  * @return MelAction
  */
-function mel_lib_lazy($pb)
+function mel_lib_lazy($pb, $here = false)
 {
     if (!preg_match('/^lib_next:(' . MEL_DUNE_ID . '):(' . MEL_DUNE_ID . '):([1-9][0-9]{0,3}):([1-9][0-9]{0,4}):(' .
-        MEL_LIB_CID . '|-)$/D', $pb, $m))
+        MEL_LIB_CID . '(?::lib-[0-9a-f]{12})?|-)$/D', $pb, $m))
     {
         mel_log('lazy: bad playback_url ' . mel_cut(mel_mask($pb), 100));
         return mel_error('err_list_expired', '', true);
     }
-    mel_log("lazy: S{$m[3]}E{$m[4]} of the disk {$m[5]} -> handle_user_input lib_next");
-    return mel_lib_next_act($m[1], $m[2], $m[3], $m[4], $m[5]);
+    list($c) = explode(':', $m[5]);
+    mel_log("lazy: S{$m[3]}E{$m[4]} of the disk $c" . ($here ? ' -> the URL here' : ' -> handle_user_input lib_next'));
+    return mel_lib_next_act($m[1], $m[2], $m[3], $m[4], $c);
+}
+
+// The key of the copy in the uid of lazy item $pb of the disk (mel_lib_lazy_url, checked by mel_lib_lazy), '' none.
+/**
+ * @param string $pb
+ * @return string
+ */
+function mel_lib_lazy_key($pb)
+{
+    return preg_match('/:(lib-[0-9a-f]{12})$/D', $pb, $m) ? $m[1] : '';
 }
 
 // The action lib_next (mel_lib_next) of episode S$q E$e of the card of the history $hid, the series $y of the index, the
@@ -64,9 +80,10 @@ function mel_lib_next_act($hid, $y, $q, $e, $cid)
 // as asked, eps - the copies of the series "q:e" => copies): its markers by the length of its MKV (0 unknown; the file
 // is not read here); linked, a playlist of its season and E1 of the next one as mel_play (by season_numbers; none, the
 // episode past them, a season over MEL_EPISODES_MAX, H or Y not of MEL_DUNE_ID - alone), the others lazy
-// (mel_lib_lazy_url; '-' none on the disk): the copy by mel_lib_ep_cid - F the pack of this copy (the choice just
-// made; of a copy not confirmed, alt, the copies not confirmed of it too), the record only of an episode not watched;
-// the card saved for lib_next (mel_movie_save). The log has the key, no path, no name.
+// (mel_lib_lazy_url; '-' none on the disk; of its season linked by the key of that copy from MEL_FW_NEXT_URL_R, its URL
+// may come in the reply of get_vod_stream_url or _info - mel_lazy_url): the copy by mel_lib_ep_cid - F the pack of this
+// copy (the choice just made; of a copy not confirmed, alt, the copies not confirmed of it too), the record only of an
+// episode not watched; the card saved for lib_next (mel_movie_save). The log has the key, no path, no name.
 /**
  * @param MelMovie $mv
  * @param MelLibHere $go
@@ -124,14 +141,18 @@ function mel_lib_play($mv, $go, $lang, $ep = null)
             continue;
         }
         $se = mel_lib_se($pq, $pe);
-        list($cid, $why) = mel_lib_ep_cid(isset($eps[$se]) ? $eps[$se] : array(), $ctx, $se, true);
-        if ($cid === '')
-            $cid = '-';
+        $copies_ep = isset($eps[$se]) ? $eps[$se] : array();
+        list($cid, $why) = mel_lib_ep_cid($copies_ep, $ctx, $se, true);
         $whys[$why] = (isset($whys[$why]) ? $whys[$why] : 0) + 1;
+        // Linked as a ready one by the key of its copy (mel_lazy_link: from MEL_FW_NEXT_URL_R), of the season of the
+        // start only: E1 of the next one comes with the playlist of its season, a new vod_play (mel_lazy_url).
+        $of = $cid !== '' && $pq === $q ? mel_lib_copies_of($copies_ep, $cid) : array();
+        $link = $of ? mel_lazy_link($mv, $pq, $pe, $of[0]['key']) : array();
         $series[] = array(
             PluginVodSeriesInfo::name => mel_ser_name($mv, $pq, $pe, true),
-            PluginVodSeriesInfo::playback_url => mel_lib_lazy_url($mv['dune_id'], $y, $pq, $pe, $cid),
-            PluginVodSeriesInfo::playback_url_is_stream_url => false);
+            PluginVodSeriesInfo::playback_url => mel_lib_lazy_url($mv['dune_id'], $y, $pq, $pe,
+                $cid !== '' ? $cid : '-', $link ? $of[0]['key'] : ''),
+            PluginVodSeriesInfo::playback_url_is_stream_url => false) + $link;
     }
     $p = strrpos($copy['path'], '/');
     $info = array(
@@ -157,9 +178,11 @@ function mel_lib_play($mv, $go, $lang, $ep = null)
     if ($season)
         mel_movie_save($mv, $lang);
     mel_pg_link_movie($mv);
+    // Whether its start resumes, for its lazy items (mel_lazy_url), as mel_play.
+    $resumed = mel_resumed_note($info);
     mel_log("play: local {$copy['key']}" . ($ep ? " S{$q}E{$e}" : '') . " pos=$pos linked=" . ($linked ? 1 : 0) .
         ($ep ? ', playlist ' . count($series) : '') . ', copy ' . ($go['i'] + 1) . " of {$go['n']}" .
-        ($copy['res'] !== '' ? ", {$copy['res']}" : ''));
+        ($copy['res'] !== '' ? ", {$copy['res']}" : '') . $resumed);
     if ($whys)
     {
         ksort($whys);

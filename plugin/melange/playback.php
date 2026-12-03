@@ -984,11 +984,11 @@ function mel_playing($from, $st, $sel)
     Mel::$playing = array('from' => $from, 'st' => $st, 'sel' => $sel);
 }
 
-// vod_info $info of a playlist (mel_play, mel_lpv_ep_play) -> why its start resumes (Mel::$resumed): 'a position' of
-// Melange (initial_position_ms: "Continue" of a record), 'a record not watched' - the shell offers "Continue" for the uid
-// of its item (mel_wh_resumes); else ''. Only when an item next to the start (after it, or before it for P-) is lazy and
-// may get its URL (MEL_FW_NEXT_URL_R): a ready one (the pack of TorrServer, its markers off) is no question to Melange,
-// the history not read for it.
+// vod_info $info of a playlist (mel_play, mel_lpv_ep_play, mel_lib_play) -> why its start resumes (Mel::$resumed):
+// 'a position' of Melange (initial_position_ms: "Continue" of a record), 'a record not watched' - the shell offers
+// "Continue" for the uid of its item (mel_wh_resumes); else ''. Only when an item next to the start (after it, or
+// before it for P-) is lazy and may get its URL (MEL_FW_NEXT_URL_R): a ready one (the pack of TorrServer, its markers
+// off) is no question to Melange, the history not read for it.
 /**
  * @param array<string, mixed> $info
  * @return string
@@ -1009,9 +1009,10 @@ function mel_resumed($info)
         'a record not watched' : '';
 }
 
-// The start of vod_info $info (mel_play, mel_lpv_ep_play) noted: Mel::$resumed of it (mel_resumed) -> ", resumed: <why>"
-// for the line of the start, ''. Under mel_lazy_url (Mel::$resumed null) not noted: the URL of the item drops the vod_play,
-// the old way notes it there (mel_resumed_of) - no reading of the history on every lazy episode.
+// The start of vod_info $info (mel_play, mel_lpv_ep_play, mel_lib_play) noted: Mel::$resumed of it (mel_resumed) ->
+// ", resumed: <why>" for the line of the start, ''. Under mel_lazy_url (Mel::$resumed null) not noted: the URL of the
+// item drops the vod_play, the old way notes it there (mel_resumed_of) - no reading of the history on every lazy
+// episode.
 /**
  * @param array<string, mixed> $info
  * @return string
@@ -1646,8 +1647,8 @@ function mel_movie_load($key)
 
 // Operation $op (get_vod_stream_url, get_vod_stream_info; '' - lazy_reply anew, mel_lazy_replied) of lazy episode $pb
 // -> array(url, markers if any: get_vod_stream_info only; call_plugin makes the reply of $op), else error_action. The URL: from
-// MEL_FW_NEXT_URL_R, either operation of Debrid, TorrServer, Lampac - their handler runs here (mel_lazy_url); the
-// playlist goes on, the shell writes the record of the episode by the uid of its item. Else, the disk, an older
+// MEL_FW_NEXT_URL_R, either operation of Debrid, TorrServer, Lampac, the disk - their handler runs here (mel_lazy_url);
+// the playlist goes on, the shell writes the record of the episode by the uid of its item. Else, an older
 // firmware: handle_user_input next / lp_next / lib_next, its new vod_play or dialog. A bad $pb (the key of a row of no
 // infoHash with mode ts too: mel_rel_nf): the error.
 /**
@@ -1665,7 +1666,7 @@ function mel_lazy_action($pb, $op = '')
         $a = mel_lpv_lazy($pb, $here);
     // An episode of the disk (mel_lib_lazy_url).
     else if (is_string($pb) && strpos($pb, 'lib_next:') === 0)
-        return mel_lib_lazy($pb);
+        $a = mel_lib_lazy($pb, $here);
     else if (!is_string($pb) || !preg_match('/^aio_next:(' . MEL_DUNE_ID . '):([1-9][0-9]{0,3}):([1-9][0-9]{0,4}):(' . MEL_REL_RE . '):(debrid|ts)' .
         '(?::([a-z0-9]{8}))?$/D', $pb, $m) || ($m[5] === 'ts' && mel_rel_nf($m[4])))
     {
@@ -1694,10 +1695,11 @@ function mel_lazy_run($a)
         mel_handle_user_input((object) $a[GuiAction::params]) : $a;
 }
 
-// Lazy episode $pb of handle_user_input $a (next, lp_next; mel_lazy_action) under the player, its handler run in
-// get_vod_stream_url ($info false) or get_vod_stream_info ($info true), the same time of the operation (MEL_OP_BUDGET)
-// -> of the item of its vod_play (a ready link, the uid of the lazy item): array(url), no markers (get_vod_stream_url has
-// no place for them); array(url, markers if any) for get_vod_stream_info (PluginStreamInfo, literals: none in r22).
+// Lazy episode $pb of handle_user_input $a (next, lp_next, lib_next; mel_lazy_action) under the player, its handler
+// run in get_vod_stream_url ($info false) or get_vod_stream_info ($info true), the same time of the operation
+// (MEL_OP_BUDGET) -> of the item of its vod_play (a ready link, the uid of the lazy item): array(url), no markers
+// (get_vod_stream_url has no place for them); array(url, markers if any) for get_vod_stream_info (PluginStreamInfo,
+// literals: none in r22).
 // Else (a dialog, a placeholder, the window of TorrServer, markers for get_vod_stream_url, not linked, an episode of
 // another season, the first lazy episode played after a resumed start - Mel::$resumed) the reply kept (Mel::$lazy_reply), held
 // (mel_lazy_hold) from the start of this operation (Mel::$t0): the search is past -> error_action lazy_reply: it gives
@@ -1725,12 +1727,17 @@ function mel_lazy_url($pb, $a, $info = false)
     $resumed = strval(Mel::$resumed);
     Mel::$resumed = null;
     $r = mel_lazy_run($a);
-    $next = $p['control_id'] === 'next';
-    if ($next && intval($p['s']) !== $season)
+    $c = $p['control_id'];
+    // The rest of the uid of the item of the episode (mel_vod_link): the infoHash "h" of next, the key of the voice
+    // "key" of lp_next, the key of the copy in $pb of lib_next ('' - no link: an item of another season, of no copy;
+    // the copy checked there of another key - the uid of another item).
+    $rest = $c === 'next' ? $p['h'] : ($c === 'lib_next' ? mel_lib_lazy_key($pb) : $p['key']);
+    if ($c === 'next' && intval($p['s']) !== $season)
         $it = $season > 0 ? 'another season' : 'no playlist known';
+    else if ($rest === '')
+        $it = mel_lazy_why($r, '', $info) === 'a dialog' ? 'a dialog' : 'another season';
     else
-        // The uid of the item of the episode (mel_vod_link): of the infoHash "h" of next, the key of the voice "key" of lp_next.
-        $it = mel_lazy_why($r, mel_vod_uid($p['k'], $p['s'], $p['e'], $next ? $p['h'] : $p['key']), $info);
+        $it = mel_lazy_why($r, mel_vod_uid($p['k'], $p['s'], $p['e'], $rest), $info);
     if (is_array($it) && $resumed !== '')
         $it = 'after a resumed start';
     if (is_array($it))
