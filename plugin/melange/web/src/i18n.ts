@@ -16,6 +16,9 @@ export const TEXT_KEYS = [
   "saved",
   // Instead of "saved" when the config after the save failed: only the settings on the Dune are saved.
   "savedOnDune",
+  // So, and the Debrid key held was not written (Keys: both of them).
+  "savedOnDuneKey",
+  "savedOnDuneKeys",
   // After "saved" when the rows of the catalog changed: the catalog takes them when it opens next.
   "rowsLater",
   "saveAndCreate",

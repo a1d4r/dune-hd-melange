@@ -442,8 +442,8 @@ define('MEL_PRE_ADDON', 19);
 // The text of placeholder key $key with add-on $addon of the row refused named in it (its streamData.addon, the name
 // "Details" shows): of the general placeholder only - the add-on gave it, the Debrid may be fine. JacRed, the add-on
 // built into AIOStreams: AIOStreams gives its links itself, named instead. The name is the add-on's own: made one
-// line of valid UTF-8 (mel_one_line), nothing invisible at its ends (mel_addon_name), no leading "%" (not a %tr% key
-// of the shell), cut to MEL_PRE_ADDON. Null - another key or no name left: the
+// line of valid UTF-8 (mel_one_line), nothing invisible at its ends (mel_addon_name), no leading "%"
+// (mel_no_tr_key), cut to MEL_PRE_ADDON. Null - another key or no name left: the
 // text of the key as it is.
 /**
  * @param string $lang
@@ -459,7 +459,7 @@ function mel_pre_named($lang, $key, $addon)
     do
     {
         $was = $name;
-        $name = ltrim(mel_addon_name($name), '% ');
+        $name = mel_no_tr_key(mel_addon_name($name));
     }
     while ($name !== $was);
     if ($name === '')
@@ -909,7 +909,7 @@ function mel_pre_file($file)
 // Query of a slate.elfhosted.com Location -> its placeholder: infringing when
 // title or body tell of a refusal as infringing / for legal reasons, else by
 // the title: a limit, downloading, else the general one with the title
-// (printable, no leading "%": not a %tr% key of the shell, cut). Not its query
+// (printable, no leading "%" (mel_no_tr_key), cut). Not its query
 // in the note: sig and ts. Not parse_str: magic quotes.
 /**
  * @param string $query
@@ -928,7 +928,7 @@ function mel_pre_slate($query)
     $title = preg_replace('/[\x00-\x20\x7f]+/', ' ', $q['title']);
     if (!preg_match('//u', $title))
         $title = preg_replace('/[\x80-\xff]+/', '', $title);
-    $title = mel_cut(rtrim(ltrim($title, '% ')), 100);
+    $title = mel_cut(rtrim(mel_no_tr_key($title)), 100);
     // AIOStreams: "Debrid limit reached", "Proxy limit reached", "Too many
     // requests"; MediaFusion "Still downloading", AIOStreams "Still caching"
     // (not "download": AIOStreams "Download failed").

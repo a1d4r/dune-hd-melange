@@ -387,9 +387,12 @@ describe("the config after the save (aio_sync)", () => {
     expect(lines(page.el(ID.saveResult))).toEqual([["ok", page.init.i18n.savedOnDune], ["warn", "Hm"], ["err", "Server down"]]);
   });
 
-  test("the line instead of Saved when the config failed", () => {
+  test("the line instead of Saved when the config failed: of the keys held not written too", () => {
     const { init } = open("filled", { start: false });
-    expect(init.i18n.savedOnDune).toBe("Настройки Melange сохранены на Дюне.");
+    expect([init.i18n.savedOnDune, init.i18n.savedOnDuneKey, init.i18n.savedOnDuneKeys]).toEqual([
+      "Настройки Melange сохранены на Дюне.", "Настройки Melange сохранены на Дюне, кроме ключа Debrid.",
+      "Настройки Melange сохранены на Дюне, кроме ключей Debrid.",
+    ]);
   });
 
   test("the config gone (conf null): none shown", async () => {
@@ -420,12 +423,12 @@ describe("the config after the save (aio_sync)", () => {
     expect(page.el(ID.confHave).hidden).toBe(false);
   });
 
-  test("create, no answer in 60 s (not 40): saved, no config made, press Save again; the button back", async () => {
+  test("create, no answer in 90 s (not 60): saved, no config made, press Save again; the button back", async () => {
     jest.useFakeTimers();
     const page = open("filled");
     page.replies.push(json({ ok: true, next: NEXT, aio: "create" }), HANG);
     await save(page);
-    jest.advanceTimersByTime(59999);
+    jest.advanceTimersByTime(89999);
     await flush();
     expect(lines(page.el(ID.saveResult))).toEqual([["ok", page.init.i18n.saved], ["hint", page.init.i18n.creating]]);
     jest.advanceTimersByTime(1);
@@ -506,7 +509,7 @@ describe("a Debrid key held until the server took the config (hold=1, held)", ()
     page.replies.push(saved(page, ["tb_key"]), synced(page, false, REFUSED, ["tb_key"]));
     await save(page);
     expect([dirty(page), value(page, "tb_key"), button(page).disabled, button(page).textContent]).toEqual(["1 изменение", TB2, false, t.save]);
-    expect(lines(page.el(ID.saveResult))).toEqual([["ok", t.savedOnDune], ["err", REFUSED]]);
+    expect(lines(page.el(ID.saveResult))).toEqual([["ok", t.savedOnDuneKey], ["err", REFUSED]]);
     page.replies.push(saved(page, ["tb_key"]), synced(page, true, "Updated", null));
     await save(page);
     expect(pairs(page.calls[2]!.body)).toContainEqual(["tb_key", TB2]);
@@ -586,20 +589,20 @@ describe("a Debrid key held until the server took the config (hold=1, held)", ()
       await save(page);
       expect([dirty(page), value(page, "tb_key"), button(page).disabled]).toEqual(["1 изменение", TB2, false]);
       expect(lines(page.el(ID.saveResult))).toEqual([
-        ["ok", t.savedOnDune], ["err", "net" in reply ? t.notUpdated : t.httpError.replace("%d", "500")],
+        ["ok", t.savedOnDuneKey], ["err", "net" in reply ? t.notUpdated : t.httpError.replace("%d", "500")],
       ]);
     },
   );
 
-  test("aio_sync, no answer in 60 s: a change still", async () => {
+  test("aio_sync, no answer in 90 s: a change still", async () => {
     jest.useFakeTimers();
     const page = open("filled");
     page.type("tb_key", TB2);
     page.replies.push(saved(page, ["tb_key"]), HANG);
     await save(page);
-    jest.advanceTimersByTime(60000);
+    jest.advanceTimersByTime(90000);
     await flush();
-    expect(lines(page.el(ID.saveResult))).toEqual([["ok", page.init.i18n.savedOnDune], ["err", page.init.i18n.notUpdated]]);
+    expect(lines(page.el(ID.saveResult))).toEqual([["ok", page.init.i18n.savedOnDuneKey], ["err", page.init.i18n.notUpdated]]);
     expect([dirty(page), value(page, "tb_key")]).toEqual(["1 изменение", TB2]);
   });
 
@@ -616,8 +619,9 @@ describe("a Debrid key held until the server took the config (hold=1, held)", ()
     expect(dirty(page)).toBe("");
   });
 
-  test("both keys: both posted, rd first; both refused - two changes; one of them written - one", async () => {
+  test("both keys: both posted, rd first; both refused - two changes, \"except the keys\"; one of them written - one, \"except the key\"", async () => {
     const page = open("filled");
+    const t = page.init.i18n;
     page.type("rd_key", RD2);
     page.type("tb_key", TB2);
     page.type("s1_name", "qBit");
@@ -625,9 +629,20 @@ describe("a Debrid key held until the server took the config (hold=1, held)", ()
     await save(page);
     expect(page.calls[1]!.body).toBe("prof=4a65481c&rd_key=" + RD2 + "&tb_key=" + TB2);
     expect([dirty(page), value(page, "rd_key"), value(page, "tb_key")]).toEqual(["2 изменения", RD2, TB2]);
+    expect(lines(page.el(ID.saveResult))).toEqual([["ok", t.savedOnDuneKeys], ["err", REFUSED]]);
     page.replies.push(saved(page, ["rd_key", "tb_key"]), synced(page, false, REFUSED, ["tb_key"]));
     await save(page);
     expect(dirty(page)).toBe("1 изменение");
+    expect(lines(page.el(ID.saveResult))).toEqual([["ok", t.savedOnDuneKey], ["err", REFUSED]]);
+  });
+
+  test("both keys, no answer: \"except the keys\"", async () => {
+    const page = open("filled");
+    page.type("rd_key", RD2);
+    page.type("tb_key", TB2);
+    page.replies.push(saved(page, ["rd_key", "tb_key"]), NET);
+    await save(page);
+    expect(lines(page.el(ID.saveResult))).toEqual([["ok", page.init.i18n.savedOnDuneKeys], ["err", page.init.i18n.notUpdated]]);
   });
 
   test("a reset: reset=1, prof and the key", async () => {

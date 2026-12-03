@@ -44,7 +44,8 @@ export function setupSave(page: Page, api: Api, lock: Lock, aio: Aio, marks: Mar
   const templates = [NAME.template, NAME.templateP2p];
 
   // The config of the chosen server after the save (of the source of the editor saved: prof, its id): its result
-  // replaces the "creating" line; failed, the line "Saved" (savedLine) says only the settings on the Dune are.
+  // replaces the "creating" line; failed, the line "Saved" (savedLine) says only the settings on the Dune are (and not
+  // the keys held, if any is not written).
   // heldKeys: the keys of Debrid the save did not write, as posted - sent with it; those not in "held" of its answer
   // (whatever its ok and skip) are written (saved as posted), the others and all of them with no answer stay a
   // change: "Save" posts them again.
@@ -66,7 +67,12 @@ export function setupSave(page: Page, api: Api, lock: Lock, aio: Aio, marks: Mar
         if (sync.profiles && profiles) profiles.update(sync.profiles);
       } else if (result.kind !== "http") setLine(line, "err", texts[failed]);
       else setLine(line, "err", failureText(texts, result));
-      if (result.kind !== "data" || !result.data.ok) savedLine.textContent = texts.savedOnDune;
+      if (result.kind !== "data" || !result.data.ok) {
+        // The keys not written: those in "held" of its answer, all of them with no answer.
+        const notWritten = result.kind === "data" ? result.data.held : Object.keys(heldKeys);
+        const kept = Object.keys(heldKeys).filter((name) => notWritten.indexOf(name) >= 0).length;
+        savedLine.textContent = kept > 1 ? texts.savedOnDuneKeys : kept ? texts.savedOnDuneKey : texts.savedOnDune;
+      }
       const before = templates.map((name) => checkedValue(form, name));
       aio.render();
       // The template of the config found (a mark "none" no more) is no change either; the rest typed meanwhile is.

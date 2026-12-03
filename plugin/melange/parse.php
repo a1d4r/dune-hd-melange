@@ -63,8 +63,21 @@ function mel_dialog_fit($s, $dots = false)
     return $max;
 }
 
+// $s with no leading "%" or spaces: a text of a window that starts with "%" (an error detail, a name of an add-on) the
+// shell may take for a key of its translations ("%tr%..."). "<" and "&" (markup of a label) wait for a test on the
+// Dune.
+/**
+ * @param string $s
+ * @return string
+ */
+function mel_no_tr_key($s)
+{
+    return ltrim($s, '% ');
+}
+
 // Text (an error detail) -> at most 3 lines of a dialog, wrapped at spaces;
 // a word longer than a line is cut hard, text past 3 lines ends in "...".
+// Each line through mel_no_tr_key (a label of its own).
 /**
  * @param mixed $s
  * @return list<string>
@@ -73,7 +86,7 @@ function mel_dialog_lines($s)
 {
     $out = array();
     // Bad UTF-8 counts differently in mb_strrpos and mb_substr.
-    $s = trim(preg_replace('/[ \t\r\n]+/', ' ', mel_utf8($s)));
+    $s = mel_no_tr_key(trim(preg_replace('/[ \t\r\n]+/', ' ', mel_utf8($s))));
     while ($s !== '')
     {
         $n = mb_strlen($s, 'UTF-8');
@@ -86,7 +99,7 @@ function mel_dialog_lines($s)
         $sp = mb_strrpos(mb_substr($s, 0, $max + 1, 'UTF-8'), ' ', 0, 'UTF-8');
         $cut = $sp > 0 ? $sp : $max;
         $out[] = rtrim(mb_substr($s, 0, $cut, 'UTF-8'));
-        $s = ltrim(mb_substr($s, $cut, $n, 'UTF-8'));
+        $s = mel_no_tr_key(mb_substr($s, $cut, $n, 'UTF-8'));
     }
     return $out;
 }
