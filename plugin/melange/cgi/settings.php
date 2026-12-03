@@ -141,6 +141,29 @@ function mel_cgi_page_values($dir, $p, $from)
     return $v;
 }
 
+// A key of Debrid changed while the config of the source is there: not written by the save, the old one stays in the
+// file until its server takes the new one (mel_cgi_aio_sync with it - of the script that posts hold=1, a=aio_sync
+// with the fields of "held"; without the script right after the save). A script of before posts no hold: written by
+// the save; so is the key of a source that had none in the file (mel_cgi_key_waits). $data: the settings to write,
+// $pk: the index of the source $prof saved in them; $cur: the file before; $src: mel_profile_view of the source; $on:
+// the save holds keys at all. -> array($data with the old keys back, $held: field => the new key not written).
+function mel_cgi_key_hold($data, $pk, $prof, $cur, $src, $on)
+{
+    $held = array();
+    $wk = mel_profile_index($cur, $prof['id']);
+    $was = array();
+    foreach (mel_cgi_key_fields() as $k => $what)
+        $was[$k] = $wk >= 0 && isset($cur['profiles'][$wk][$k]) ? $cur['profiles'][$wk][$k] : '';
+    foreach ($on && mel_cgi_key_waits($src, $was) ? $was : array() as $k => $x)
+    {
+        if ($prof[$k] === $x)
+            continue;
+        $held[$k] = $prof[$k];
+        $data['profiles'][$pk][$k] = $x;
+    }
+    return array($data, $held);
+}
+
 // Format first (no request out); then each key given is checked with its
 // service: a refused one -> nothing written; not checked or no premium ->
 // written, said in "notes" of the JSON (lost without JS: 303 to the page).
@@ -261,22 +284,7 @@ function mel_cgi_save($dir, $t)
     $lp = !mel_profile_rel($prof);
     $has = (bool) mel_settings_conf($src);
     $reset = !$lp && mel_cgi_resets($src, $src['aio_confs'], $v);
-    // A key of Debrid changed while the config of the source is there: not written here, the old one stays in the
-    // file until its server takes the new one (mel_cgi_aio_sync with it - of the script that posts hold=1, a=aio_sync
-    // with the fields of "held"; without the script right below). A script of before posts no hold: written here;
-    // so is the key of a source that had none in the file (mel_cgi_key_waits).
-    $held = array();
-    $wk = mel_profile_index($cur, $prof['id']);
-    $was = array();
-    foreach (mel_cgi_key_fields() as $k => $what)
-        $was[$k] = $wk >= 0 && isset($cur['profiles'][$wk][$k]) ? $cur['profiles'][$wk][$k] : '';
-    foreach (!$lp && ($hold || !$ajax) && mel_cgi_key_waits($src, $was) ? $was : array() as $k => $x)
-    {
-        if ($prof[$k] === $x)
-            continue;
-        $held[$k] = $prof[$k];
-        $data['profiles'][$pk][$k] = $x;
-    }
+    list($data, $held) = mel_cgi_key_hold($data, $pk, $prof, $cur, $src, !$lp && ($hold || !$ajax));
     mel_cgi_log('save: source ' . mel_profile_tag($pk, $prof) . ($prof['id'] === $data['src_main'] ? ', the main one' : '') .
         ($ed['old'] ? '' : ', new'));
     $why = mel_cgi_store($dir, $data);
