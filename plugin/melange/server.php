@@ -413,7 +413,7 @@ function mel_mt_part($s, $max)
 
 // The prefix of the name of the file of row $r (custom_name_prefix of MeTube) of the online list $st and its folder
 // under folder $base of the server ('' none; its slashes and spaces at its ends dropped) -> array(prefix, folder):
-// "<title>[ (<year>)][ SxxEyy][ <voice>] [<source>]", "%" as "%%" (a literal of the template of yt-dlp);
+// "<title>[ (<year>)][ SxxEyy][ <voice>] [<source>]" (its "%" as it is: mel_mt_add escapes it for MeTube);
 // "[<base>/]<title>[ (<year>)][/Season NN]" ('' no folder: the downloads one of MeTube). The title of the card (its
 // native one when there is none), the year of 4 digits only.
 /**
@@ -436,7 +436,7 @@ function mel_mt_names($st, $r, $base)
     $src = mel_mt_part($r['src'], 30);
     if ($src !== '')
         $parts[] = "[$src]";
-    $prefix = str_replace('%', '%%', implode(' ', array_filter($parts, 'strlen')));
+    $prefix = implode(' ', array_filter($parts, 'strlen'));
     $dirs = array(trim($base, " /"), $name, $st['e'] > 0 ? sprintf('Season %02d', $st['s']) : '');
     return array($prefix, implode('/', array_filter($dirs, 'strlen')));
 }
@@ -453,10 +453,10 @@ function mel_mt_text($msg)
     return mel_srv_text((string) preg_replace('/\b[0-9]{1,3}(?:\.[0-9]{1,3}){3}\b/', '<ip>', $msg));
 }
 
-// Link $link to the MeTube server $srv: POST /add, the name of the file prefix $prefix, folder $folder ('' none),
-// $total s at most, not again -> array(status, key, detail) as mel_trm_add. MeTube reads the link in that request:
-// no answer in time after it went - it may be there (its handler goes on). Neither the link, the address, the password nor the
-// Authorization is logged.
+// Link $link to the MeTube server $srv: POST /add, the name of the file prefix $prefix (its "%" as "%%" there: a
+// literal of the template of yt-dlp), folder $folder ('' none), $total s at most, not again -> array(status, key,
+// detail) as mel_trm_add. MeTube reads the link in that request: no answer in time after it went - it may be there (its handler
+// goes on). Neither the link, the address, the password nor the Authorization is logged.
 /**
  * @param MelServer $srv
  * @param string $link
@@ -472,7 +472,7 @@ function mel_mt_add($srv, $link, $prefix, $folder, $total)
     $a = array('url' => $link, 'download_type' => 'video', 'codec' => 'auto', 'format' => 'any', 'quality' => 'best');
     if ($folder !== '')
         $a['folder'] = $folder;
-    $a['custom_name_prefix'] = $prefix;
+    $a['custom_name_prefix'] = str_replace('%', '%%', $prefix);
     $a['auto_start'] = true;
     $t = microtime(true);
     $rep = mel_mt_call($srv, 'POST', '/add', json_encode($a), MEL_SRV_CONNECT, $total);
