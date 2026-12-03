@@ -912,8 +912,8 @@ class MelKitComp extends MelKitLayout
     // The line of plates of the block C1 (facts): the plates of the ratings of $ratings, IMDb first and КП after it
     // whatever their order there (the owner 03.12.2026: IMDb stands on the posters), then the plate of the age $age
     // (a Russian mark or one of the US, «TV-14»: the same plate), MEL_K_PLATE_GAP apart; its left at 0, its line at 0.
-    // $ratings: array(kind, name, value) of mel_catv_fact_parts - kind imdb or kp (the entries text and age of
-    // mel_catv_facts are skipped, another kind logged once and left out; a kind twice: the first), name the word of
+    // $ratings: array(kind, name, value) of mel_catv_fact_parts - kind imdb or kp (another kind, the entries text and
+    // age of mel_catv_facts too, logged once and left out: the age is $age; a kind twice: the first), name the word of
     // the source, value the number; no value: no plate (no КП, no plate of it). None at all: null.
     /**
      * @param list<array{string, string, string}> $ratings
@@ -926,8 +926,6 @@ class MelKitComp extends MelKitLayout
         foreach ($ratings as $r)
         {
             $kind = $r[0];
-            if ($kind === 'text' || $kind === 'age')
-                continue;
             if ($kind !== 'imdb' && $kind !== 'kp')
             {
                 self::once("rating $kind", "kit: ratings: no kind '$kind', left out");
