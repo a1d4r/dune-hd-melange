@@ -502,17 +502,18 @@ function mel_mt_add($srv, $link, $prefix, $folder, $total)
     return array('failed', 'srv_err_reply', trim("HTTP $code " . mel_mt_text($body)));
 }
 
-// The link of row $r of the online list to give away (the token of Lampac not on it yet): the first mirror of its
-// stream, else of the url of a play; '' none (a call without stream; a season: that of its episode comes with the
-// season).
+// The link of row $r of the online list to give away (the token of Lampac not on it yet) and its field ->
+// array(link, 'stream'|'url'): the first mirror of its stream, else of the url of a play; array('', '') none (a call
+// without stream; a season: that of its episode comes with the season).
 /**
  * @param MelLpRow $r
- * @return string
+ * @return array{string, string}
  */
 function mel_srv_lp_link($r)
 {
-    $links = mel_lp_links($r['stream'] !== '' ? $r['stream'] : ($r['method'] === 'play' ? $r['url'] : ''));
-    return $links ? $links[0] : '';
+    $from = $r['stream'] !== '' ? 'stream' : ($r['method'] === 'play' ? 'url' : '');
+    $links = $from !== '' ? mel_lp_links($r[$from]) : array();
+    return $links ? array($links[0], $from) : array('', '');
 }
 
 // The submenu "Скачать на сервер" of the panel "Действия" of the online list $st (mel_lpv_actions) for its row $i: the
@@ -529,7 +530,8 @@ function mel_srv_lp_panel($st, $i)
     if (!isset($st['lp']['rows'][$i]))
         return null;
     $r = $st['lp']['rows'][$i];
-    if ($r['method'] !== 'season' && mel_srv_lp_link($r) === '')
+    list($link) = mel_srv_lp_link($r);
+    if ($r['method'] !== 'season' && $link === '')
         return null;
     $items = array();
     foreach (Mel::$settings['servers'] as $k => $s)
@@ -570,16 +572,16 @@ function mel_srv_lp_push($in, $st)
         return $win;
     $srv = $servers[$k];
     $lang = $st['lang'];
-    $link = mel_srv_lp_link($r);
+    list($link, $from) = mel_srv_lp_link($r);
     if ($link === '')
         return mel_lpv_failed($lang, $r, 'no_link', '');
     // stream is a call of Lampac to play: its provider wants the token; the url of a play goes as the player takes it.
-    if ($r['stream'] !== '')
+    if ($from === 'stream')
         list($link) = mel_lp_send($link, Mel::$settings['lp']);
     list($prefix, $folder) = mel_mt_names($st, $r, $srv['category']);
     // Neither the link (the token, uid, the address of Lampac) nor the address of the server.
-    mel_log("server: lampac row $i, " . mel_ep_tag($st) . ", server $k (MeTube), link " .
-        ($r['stream'] !== '' ? 'stream' : 'url') . ', folder ' . ($folder !== '' ? $folder : 'none') . ($srv['no_verify'] ? ', certificate not verified' : ''));
+    mel_log("server: lampac row $i, " . mel_ep_tag($st) . ", server $k (MeTube), link $from, folder " .
+        ($folder !== '' ? $folder : 'none') . ($srv['no_verify'] ? ', certificate not verified' : ''));
     $total = (int) max(1, min(MEL_MT_BUDGET, floor($deadline - mel_lp_now() - 1)));
     list($status, $key, $detail) = mel_mt_add($srv, $link, $prefix, $folder, $total);
     return mel_srv_outcome($lang, $srv, $status, $key, $detail);
