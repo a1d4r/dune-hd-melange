@@ -679,6 +679,35 @@ function mel_cgi_trm_check($srv)
         mel_cgi_l('без входа', 'no login')) . ' · ' . mel_cgi_l('версия', 'version') . " $m[0]"), $more));
 }
 
+// A MeTube server of mel_server_conf() -> array(ok, lines for the page): GET
+// <url>/version by mel_mt_call, HTTP Basic when a login is set (MeTube has no
+// login of its own: that of a proxy in front of it). Neither the folder nor
+// ALLOW_PRIVATE_ADDRESSES is checked: MeTube has no request that tells its
+// config. Never the password or the Authorization in the lines or the log.
+function mel_cgi_mt_check($srv)
+{
+    $r = mel_mt_call($srv, 'GET', '/version', null, 3, 8);
+    $code = $r['code'];
+    $e = $r['errno'];
+    mel_cgi_log('server check: mt version: ' . ($e ? "curl $e" : "HTTP $code"));
+    if ($e)
+        return array(false, array(mel_cgi_srv_net_line($e, $srv, $r['err'])));
+    if (mel_net_https_port($code, $r['body']))
+        return array(false, array(mel_cgi_srv_https_port()));
+    if ($code === 401)
+        return array(false, array($srv['user'] === '' ? mel_cgi_l('Сервер требует вход: укажите логин и пароль',
+            'The server requires a login: fill in the login and password') : mel_cgi_l('Неверный логин или пароль',
+            'Wrong login or password')));
+    // {"yt-dlp": <its version>, "version": <of MeTube>} (main.py of MeTube); "dev" without METUBE_VERSION.
+    $j = $code === 200 ? json_decode($r['body'], true) : null;
+    if (!is_array($j) || !array_key_exists('yt-dlp', $j) || !array_key_exists('version', $j))
+        return array(false, array(sprintf(mel_cgi_l('Ответ не похож на MeTube (HTTP %d) — проверьте адрес',
+            'The reply does not look like MeTube (HTTP %d): check the address'), $code)));
+    $v = is_string($j['version']) && preg_match('/^[0-9A-Za-z][0-9A-Za-z.+\-]{0,19}\z/', $j['version']) ? $j['version'] : '';
+    return array(true, array('OK: ' . ($srv['user'] !== '' ? mel_cgi_l('вход принят', 'logged in') :
+        mel_cgi_l('без входа', 'no login')) . ($v !== '' ? ' · ' . mel_cgi_l('версия', 'version') . " $v" : '')));
+}
+
 // The reply $r (mel_syn_req) of step $what of the check to the log: neither
 // the password nor the sid is there; of a transport error its number only
 // (the text of curl has the host).
@@ -780,6 +809,8 @@ function mel_cgi_srv_check_post()
         list($ok, $lines) = mel_cgi_syn_check($srv);
     elseif ($srv && $srv['type'] === 'tr')
         list($ok, $lines) = mel_cgi_trm_check($srv);
+    elseif ($srv && $srv['type'] === 'mt')
+        list($ok, $lines) = mel_cgi_mt_check($srv);
     elseif ($srv)
         list($ok, $lines) = mel_cgi_qbt_check($srv);
     else
