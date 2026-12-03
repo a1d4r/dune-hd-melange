@@ -925,7 +925,7 @@ class MelKitComp extends MelKitLayout
         $by = array();
         foreach ($ratings as $r)
         {
-            $kind = isset($r[0]) ? (string) $r[0] : '';
+            $kind = $r[0];
             if ($kind === 'text' || $kind === 'age')
                 continue;
             if ($kind !== 'imdb' && $kind !== 'kp')
@@ -933,9 +933,9 @@ class MelKitComp extends MelKitLayout
                 self::once("rating $kind", "kit: ratings: no kind '$kind', left out");
                 continue;
             }
-            $value = isset($r[2]) ? mel_clean(self::utf8((string) $r[2])) : '';
+            $value = mel_clean(self::utf8($r[2]));
             if ($value !== '' && !isset($by[$kind]))
-                $by[$kind] = self::rating(isset($r[1]) ? (string) $r[1] : '', $value);
+                $by[$kind] = self::rating($r[1], $value);
         }
         $items = array();
         foreach (array('imdb', 'kp') as $kind)
