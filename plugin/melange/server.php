@@ -21,9 +21,9 @@ define('MEL_SYN_BUDGET', 45);
 // what is left of the operation.
 define('MEL_MT_BUDGET', 45);
 
-// Index of the server the cursor starts on, of those of torrents (not MeTube): the one standing for the debrid
-// service the row is cached in (a file cached on several: the copy to play first, mel_row_services), else the first
-// with no service, else the first, else 0.
+// Index of the server the cursor starts on, of the servers of torrents $servers (mel_srv_panel: not MeTube, their
+// indexes among all the servers, one at least): the one standing for the debrid service the row is cached in (a file
+// cached on several: the copy to play first, mel_row_services), else the first with no service, else the first.
 function mel_srv_default($servers, $row)
 {
     $caches = mel_server_caches();
@@ -33,22 +33,18 @@ function mel_srv_default($servers, $row)
         {
             foreach ($servers as $k => $s)
             {
-                if ($s['type'] !== 'mt' && $svc !== '' && $s['cache'] !== '' && $caches[$s['cache']] === $svc)
+                if ($svc !== '' && $s['cache'] !== '' && $caches[$s['cache']] === $svc)
                     return $k;
             }
         }
     }
     foreach ($servers as $k => $s)
     {
-        if ($s['type'] !== 'mt' && $s['cache'] === '')
+        if ($s['cache'] === '')
             return $k;
     }
-    foreach ($servers as $k => $s)
-    {
-        if ($s['type'] !== 'mt')
-            return $k;
-    }
-    return 0;
+    $ks = array_keys($servers);
+    return $ks[0];
 }
 
 // Row i of a live list with infoHash, from params rid and i; else null.
@@ -71,16 +67,17 @@ function mel_srv_row($in)
  */
 function mel_srv_panel($st, $i)
 {
-    $servers = Mel::$settings['servers'];
+    // The indexes kept: k of gc_push is that among all the servers.
+    $servers = array_filter(Mel::$settings['servers'], function ($s)
+    {
+        return $s['type'] !== 'mt';
+    });
+    if (!$servers)
+        return null;
     $items = array();
     foreach ($servers as $k => $s)
-    {
-        if ($s['type'] !== 'mt')
-            $items[] = array('id' => "srv_$k", 'label' => $s['name'], 'icon' => 'k_icon_server',
-                'act' => mel_gc_act('gc_push', $st['rid'], array('i' => strval($i), 'k' => strval($k))));
-    }
-    if (!$items)
-        return null;
+        $items[] = array('id' => "srv_$k", 'label' => $s['name'], 'icon' => 'k_icon_server',
+            'act' => mel_gc_act('gc_push', $st['rid'], array('i' => strval($i), 'k' => strval($k))));
     return array('title' => mel_tr($st['lang'], 'srv_menu'), 'groups' => array($items),
         'cur' => 'srv_' . mel_srv_default($servers, $st['rows'][$i]), 'note' => mel_tr($st['lang'], 'srv_note'));
 }
