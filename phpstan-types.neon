@@ -733,6 +733,8 @@ parameters:
         MelLibCopy: 'array{folder: string, path: string, mid: string, hash: string, size: float, tags: list<string>, res: string, s: int, e: int, dir: string, hrp?: string, alt?: true, shell_url?: string, url: string, mnt: string, srv: string, key: string, cid: string, caption: string}'
         # The data of a copy for its lines (mel_lib_copy_parts, view_card_lib.php): quiet - the ids of the plates b2 without the audio, ids - all of them, ch - the id of the plate b2 of its best channels (ch-71; '' none, or a layout with no plate), size - as text ('' none).
         MelLibParts: 'array{quiet: list<string>, ids: list<string>, ch: string, size: string}'
+        # A title of the media library Melange can play (mel_lib_titles, library.php): mid - its movie_id, type - movie, series, '' (both; MelLib::$play), date - the newest mtime of its files (unix s, 0 none), pair - 'yes' (a pair of links.php), 'none' (none for good), '' (none yet).
+        MelLibEntry: 'array{mid: string, type: string, date: int, pair: string}'
         # A title whose files are looked for in the media library (mel_lib_mid, library.php): its card of the Dune, IMDb, TMDB (of a series its TMDB of series), type (movie, series), year, names (of the tile, English, original).
         MelLibTitle: 'array{dune: string, imdb: string, tmdb: string, type: string, year: string, names: list<string>}'
         # The copy the check before a start found there (mel_lib_start, mel_lib_play, playback_lib.php): at - the place in s, i of n - which copy, for the log, dur - the length of its MKV (of an episode), 0 unknown.

@@ -96,6 +96,11 @@ class MelLib
     // The hashes of the episode files mel_lib_eps_fix dropped, by their movie_id.
     /** @var array<string, list<string>> */
     public static $eps_drop = array();
+    // The date of each movie_id of the index: the newest mtime of all its records (movie, bonus, episode files, those
+    // the rules of the numbers dropped, of a season 0 too; 0: none has one) - the order of the row "На диске"
+    // (mel_lib_titles).
+    /** @var array<string, int> */
+    public static $fresh = array();
     // The episode files not confirmed of an episode with a confirmed one (rule 5 of mel_lib_eps_fix), by their movie_id:
     // not in $eps, their hashes in $eps_drop - only a copy to choose in the window of the copies (mel_lib_ep_copies);
     // each marked alt (true), its key by it (mel_lib_file_key).
@@ -111,6 +116,10 @@ class MelLib
     public static $movies = null;
     /** @var string */
     public static $movies_sig = '';
+    // The fields of folder_movies to show of a title with no meta (mel_lib_shown), read with $movies: movie_id =>
+    // array(title, years, icon_url, rate_imdb) as the file has them ('' none), of its first record.
+    /** @var array<string, array{string, string, string, string}> */
+    public static $show = array();
     // What mel_lib_by_movies found for a title (movie_id or ''), by all it goes by (mel_lib_movies_key); emptied whole
     // when the index or folder_movies is read again.
     /** @var array<string, string> */
@@ -878,7 +887,8 @@ function mel_lib_read_index($id, $kind, &$left)
 // folders in one: the episode files are many, no copy of them. $bonus: added
 // to, by movie_id, its bonus files of no season and episode (ass_type 2, s and
 // e < 0) as movie files, counted in b too: mel_lib_index takes them for a
-// title of no other record.
+// title of no other record. $fresh: by movie_id, the newest mtime of its records taken (any kind; a record of no
+// mtime 0), of the folders before kept if newer.
 /**
  * @param int|string $folder_id
  * @param string $info
@@ -887,14 +897,18 @@ function mel_lib_read_index($id, $kind, &$left)
  * @param-out array<string, array{f: list<MelLibEpIn>, b: int}> $ep_in
  * @param array<string, list<MelLibFile>>|null $bonus
  * @param-out array<string, list<MelLibFile>> $bonus
+ * @param array<string, int>|null $fresh
+ * @param-out array<string, int> $fresh
  * @return list<MelLibFile>
  */
-function mel_lib_folder_index($folder_id, &$info, &$left, &$ep_in = null, &$bonus = null)
+function mel_lib_folder_index($folder_id, &$info, &$left, &$ep_in = null, &$bonus = null, &$fresh = null)
 {
     if ($ep_in === null)
         $ep_in = array();
     if ($bonus === null)
         $bonus = array();
+    if ($fresh === null)
+        $fresh = array();
     list($list, $info) = mel_lib_read_index($folder_id, 'files', $left);
     if ($list === null)
         return array();
@@ -915,6 +929,10 @@ function mel_lib_folder_index($folder_id, &$info, &$left, &$ep_in = null, &$bonu
         $e = isset($f['e']) && is_numeric($f['e']) ? intval($f['e']) : -1;
         $ass = isset($f['ass_type']) && is_numeric($f['ass_type']) ? intval($f['ass_type']) : 0;
         $mid = strval($f['id']);
+        // unix s, a string in the index; intval of the 32-bit Dune holds them to 2038.
+        $mt = isset($f['mtime']) && is_numeric($f['mtime']) ? max(0, intval($f['mtime'])) : 0;
+        if (!isset($fresh[$mid]) || $mt > $fresh[$mid])
+            $fresh[$mid] = $mt;
         $ep = $ass === 0 && $s >= 1 && $e >= 1;
         if (!$ep && ($ass !== 0 || $s >= 0 || $e >= 0))
         {
@@ -1192,6 +1210,7 @@ function mel_lib_index()
             MelLib::$eps = array();
             MelLib::$eps_drop = array();
             MelLib::$eps_alt = array();
+            MelLib::$fresh = array();
             MelLib::$play = array();
             MelLib::$found = array();
         }
@@ -1229,6 +1248,7 @@ function mel_lib_index()
     $by_mid = array();
     $ep_in = array();
     $bonus = array();
+    $fresh = array();
     $n = 0;
     // The episode files of the folders read so far.
     $ne = 0;
@@ -1237,7 +1257,7 @@ function mel_lib_index()
     foreach ($ids as $id)
     {
         $info = '';
-        $files = mel_lib_folder_index($id, $info, $left, $ep_in, $bonus);
+        $files = mel_lib_folder_index($id, $info, $left, $ep_in, $bonus, $fresh);
         $ne0 = $ne;
         $ne = 0;
         foreach ($ep_in as $x)
@@ -1300,6 +1320,7 @@ function mel_lib_index()
     MelLib::$eps = $eps;
     MelLib::$eps_drop = $drop;
     MelLib::$eps_alt = $alt;
+    MelLib::$fresh = $fresh;
     MelLib::$play = mel_lib_play_map($folders, $nfs, $by_mid, $eps);
     MelLib::$found = array();
     mel_log('library: index read, ' . count($folders) . " folders, $n files, $ne episode files, " .
@@ -1924,8 +1945,9 @@ function mel_lib_years($years)
 }
 
 // The titles of folder_movies.<id>.json of all the folders (load_folder_movies_file of the shell), movies and series,
-// each movie_id once of a type: read when the stat of these files changed since the last read. Each file up to
-// MEL_LIB_MAX_BYTES, all up to MEL_LIB_BUDGET_BYTES; a folder past them is skipped, their count in the log.
+// each movie_id once of a type: read when the stat of these files changed since the last read; the fields to show of
+// each movie_id too (MelLib::$show). Each file up to MEL_LIB_MAX_BYTES, all up to MEL_LIB_BUDGET_BYTES; a folder past
+// them is skipped, their count in the log.
 /**
  * @return list<array{string, list<string>, int, int, string}>
  */
@@ -1937,6 +1959,7 @@ function mel_lib_movies()
         return MelLib::$movies;
     $t = microtime(true);
     $res = array();
+    $show = array();
     $seen = array();
     $skipped = 0;
     $left = MEL_LIB_BUDGET_BYTES;
@@ -1964,16 +1987,31 @@ function mel_lib_movies()
             }
             list($y1, $y2) = mel_lib_years(isset($m['years']) ? $m['years'] : '');
             $res[] = array($m['id'], $names, $y1, $y2, $type);
+            if (!isset($show[$m['id']]))
+                $show[$m['id']] = array($m['title'], mel_str($m, 'years'), mel_str($m, 'icon_url'),
+                    mel_str($m, 'rate_imdb'));
         }
         unset($list);
     }
     if ($skipped)
         mel_log("library: folder_movies budget: $skipped folders skipped");
     MelLib::$movies = $res;
+    MelLib::$show = $show;
     MelLib::$movies_sig = $sig;
     MelLib::$found = array();
     mel_log('library: folder_movies read, ' . count($res) . ' titles, ' . round((microtime(true) - $t) * 1000) . ' ms');
     return $res;
+}
+
+// The fields of folder_movies to show of the titles (MelLib::$show), read with the titles of mel_lib_movies (once for
+// both, again only when the stat of its files changed): only for a tile with no meta.
+/**
+ * @return array<string, array{string, string, string, string}>
+ */
+function mel_lib_shown()
+{
+    mel_lib_movies();
+    return MelLib::$show;
 }
 
 
@@ -2144,6 +2182,46 @@ function mel_lib_tile_has($t, $mid = '')
         }
     }
     return false;
+}
+
+// The titles of the library Melange can play (MelLib::$play: those of the badge "on the disk") of the type $type ('' all;
+// a title of both types, '' in MelLib::$play, is of each), the freshest first (MelLib::$fresh), of one date by movie_id:
+// mid, type (of MelLib::$play), date (unix s, 0 none), pair - 'yes' (links.php), 'none' (none for good), '' (none yet:
+// not asked, or a failed request). Of all of them: no filter of the pairs, the caller has it. No file read but the
+// index changed (mel_lib_tile_start).
+/**
+ * @param string $type
+ * @return list<MelLibEntry>
+ */
+function mel_lib_titles($type = '')
+{
+    mel_lib_tile_start();
+    $links = mel_pg_links();
+    $out = array();
+    foreach (MelLib::$play as $mid => $t)
+    {
+        $mid = strval($mid);
+        if ($type !== '' && $t !== '' && $t !== $type)
+            continue;
+        $l = isset($links[$mid]) ? $links[$mid] : null;
+        $out[] = array('mid' => $mid, 'type' => $t, 'date' => isset(MelLib::$fresh[$mid]) ? MelLib::$fresh[$mid] : 0,
+            'pair' => !$l || isset($l['fail']) ? '' : (isset($l['none']) ? 'none' : 'yes'));
+    }
+    usort($out, 'mel_lib_cmp_titles');
+    return $out;
+}
+
+// The order of mel_lib_titles: the later date first, of one date the lower movie_id.
+/**
+ * @param MelLibEntry $a
+ * @param MelLibEntry $b
+ * @return int
+ */
+function mel_lib_cmp_titles($a, $b)
+{
+    if ($a['date'] !== $b['date'])
+        return $a['date'] > $b['date'] ? -1 : 1;
+    return strcmp($a['mid'], $b['mid']);
 }
 
 // The movie_id of a card of the pairs (links.php, mel_pg_rev) with the IMDb or the TMDB of the title $t (of a series
