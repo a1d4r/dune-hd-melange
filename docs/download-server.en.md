@@ -1,6 +1,6 @@
 # Your own torrent client
 
-Send a release from the Dune to qBittorrent, Transmission, Synology Download Station or rdt-client on a NAS or a computer. [← Contents](README.en.md)
+Send a release from the Dune to qBittorrent, Transmission, Synology Download Station or rdt-client on a NAS or a computer, and a film from the Lampac online list to MeTube. [← Contents](README.en.md)
 
 You need: a torrent client with its web UI turned on.
 
@@ -26,6 +26,26 @@ You need: a torrent client with its web UI turned on.
 
 If you have several servers, choose in "For the cache of" which one to use for releases from the Debrid cache.
 
+## Lampac online to MeTube
+
+You need: [MeTube](https://github.com/alexta69/metube) in Docker, started with `ALLOW_PRIVATE_ADDRESSES=true`. Without it MeTube won't download from a Lampac on your home network or from servers whose addresses point to a local network.
+
+1. On the settings page, in "Download to your server", add a server and choose "MeTube" in "Client". The address is `http://<NAS>:8081`. The subfolder can stay empty. Press "Check": a green line "OK: no login · version …" appears. Then press "Save".
+
+   <img src="../screenshots/download-server-metube.jpg" alt="Block «Server 4: MeTube»: client MeTube, address http://192.168.1.10:8081, subfolder Melange, at the bottom a green line «OK: no login · version 2026.11.24»" width="300">
+
+2. On the Dune, in the Lampac online list, go to a film or an episode and press **POP UP** → "Download to server".
+
+   <!-- shot: Lampac online list, "Actions" panel, focus on "Download to server" (download-server-lampac-menu.jpg) -->
+
+3. Choose the MeTube server. "Added to <name>" appears.
+
+   <!-- shot: "Download to server" panel with the MeTube servers (download-server-lampac-pick.jpg) -->
+
+The file goes to the MeTube downloads folder: a film to "Title (year)/", an episode to "Title (year)/Season 01/". If you set a subfolder, these folders are inside it. The file has one audio track, the voice-over of that entry, in the best quality the source gives.
+
+MeTube adds a service tail at the end of the file name. If this MeTube downloads only from Melange, you can start it with `OUTPUT_TEMPLATE=%(ext)s`, and the name will look like "Title (year) Voice [Source].mp4".
+
 ## If it did not work
 
 - "Check" shows a red line: see [Troubleshooting](troubleshooting.en.md).
@@ -33,5 +53,7 @@ If you have several servers, choose in "For the cache of" which one to use for r
 - The address starts with `https://` and "Check" says "The server certificate is not accepted…": turn on "Do not verify the certificate" under "Address".
 - On a Synology the port is 5000 with `http://` and 5001 with `https://`. If you mix them up, "Check" tells you about the port ([Troubleshooting](troubleshooting.en.md)).
 - The "Actions" panel has no "Download to server": not every release has it, only those where the source sent a torrent. With "No torrents" it is not there at all ([Advanced](advanced-options.en.md)).
+
+- MeTube: "Added", but there is no download or it failed: open MeTube and look at the error there. Most often MeTube runs without `ALLOW_PRIVATE_ADDRESSES=true` ([Troubleshooting](troubleshooting.en.md)).
 
 Next: [Appearance](appearance.en.md) · [Contents](README.en.md)

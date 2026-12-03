@@ -31,6 +31,9 @@ What Melange cannot do, or does with caveats. [← Contents](README.en.md)
 - The screen shows at most 100 releases; the rest are not shown. A server reply over 6 MB does not open.
 - The "Watch via TorrServer", "Open in an app" and "Download to server" items are not on every release: only on those for which the source sent a torrent hash, and not with the "No torrents" setting.
 - "Open in an app" starts a release without an episode playlist, history or **Continue Watching**.
+- MeTube in "Download to server" is only in the Lampac online list: MeTube does not download torrents. It sends one entry under the cursor, a film or an episode, not a whole season. Entries without a video link don't have the item.
+- If your Lampac address needs a token, the token is visible in the MeTube history.
+- MeTube does not pass custom request headers (the Lampa User-Agent): a balancer that checks them may refuse.
 
 ## JacRed
 

@@ -177,6 +177,15 @@ Messages on the Dune after POP UP → "Download to server":
 - "No such folder on the Synology: enter "shared folder/subfolder"": the folder must already exist on the NAS. Enter it as "shared folder/subfolder", for example `video/Torrents`.
 - The messages about the certificate, the http or https port, access to Download Station, 2-step verification and the blocked address are the same as for "Check", see the table above.
 
+MeTube (Lampac online):
+
+- "The reply does not look like MeTube (HTTP …): check the address" from "Check": wrong address, or it is not MeTube. MeTube's default port is 8081.
+- "MeTube refuses local addresses: run it with ALLOW_PRIVATE_ADDRESSES=true": restart the MeTube container with this variable.
+- "Added", but the download failed in MeTube: usually `ALLOW_PRIVATE_ADDRESSES` too. The link leads to a server with a local address, and MeTube only finds out while downloading. MeTube itself shows the reason.
+- "MeTube did not accept the link" with a reason under it: MeTube could not read the video. Pick another entry or balancer.
+- Every send gives "MeTube did not accept the link": `CUSTOM_DIRS` is off in MeTube. Set `CUSTOM_DIRS=true` (the default).
+- "The server did not answer in time — check the client": a slow balancer, the download may have been added. Look in MeTube.
+
 ## Sources
 
 On the settings page:
