@@ -7,8 +7,8 @@
 // A lazy episode of a playlist of the disk (mel_lib_play), "lib_next:<H>:<Y>:<q>:<e>:<cid>[:<key>]" -> lib_next
 // (mel_lazy_action): H the card of the history, Y the series of the index, the id of its copy (mel_lib_cid: of the one
 // of mirrors chosen, not of their key - the next one of the same folder), '-' none on the disk; $key - the key of that
-// copy in the uid of the item (mel_lazy_link: an item of the season of the start, from MEL_FW_NEXT_URL_R), '' none:
-// mel_lazy_url gives the URL of no item without it (mel_lib_lazy_key).
+// copy in the uid of the item (mel_lazy_link: an item of a season whole in the playlist - of the start, the next one -
+// from MEL_FW_NEXT_URL_R), '' none: mel_lazy_url gives the URL of no item without it (mel_lib_lazy_key).
 /**
  * @param string $hid
  * @param string $y
@@ -181,7 +181,7 @@ function mel_lib_play($mv, $go, $lang, $ep = null)
         mel_movie_save($mv, $lang);
     mel_pg_link_movie($mv);
     // Whether its start resumes, for its lazy items (mel_lazy_url), as mel_play.
-    $resumed = mel_resumed_note($info);
+    $resumed = mel_vod_note($info);
     mel_log("play: local {$copy['key']}" . ($ep ? " S{$q}E{$e}" : '') . " pos=$pos linked=" . ($linked ? 1 : 0) .
         ($ep ? ', playlist ' . count($series) : '') . ', copy ' . ($go['i'] + 1) . " of {$go['n']}" .
         ($copy['res'] !== '' ? ", {$copy['res']}" : '') . $resumed);
@@ -191,7 +191,7 @@ function mel_lib_play($mv, $go, $lang, $ep = null)
         $w = array();
         foreach ($whys as $why => $c)
             $w[] = "$why $c";
-        mel_log("library: playlist S$q of the disk: " . implode(', ', $w));
+        mel_log("library: playlist S$q" . ($next ? '+S' . ($q + 1) : '') . ' of the disk: ' . implode(', ', $w));
     }
     return array(
         GuiAction::handler_string_id => PLUGIN_VOD_PLAY_ACTION_ID,

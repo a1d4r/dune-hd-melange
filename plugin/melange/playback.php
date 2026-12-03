@@ -191,12 +191,13 @@ function mel_lazy_link($mv, $s, $e, $hash)
 }
 
 // What a playlist holds: season $s whole, the episodes of $others (season =>
-// episode => URL), seasons ascending; after a season, E1 of the next one of
-// season_numbers if it has none. -> list of array(season, episode).
+// episode => anything, keys only), seasons ascending; after a season, E1 of
+// the next one of season_numbers if it has none. -> list of array(season,
+// episode).
 /**
  * @param array<int, int> $seasons
  * @param int $s
- * @param array<int, array<int, string>> $others
+ * @param array<int, array<int, mixed>> $others
  * @return list<array{int, int}>
  */
 function mel_play_plan($seasons, $s, $others)
@@ -348,7 +349,7 @@ function mel_play($st, $r, $pos, $ts = null, $lazy = false, $pre = null, $from =
     // A file cached on several services: which copy plays.
     $copy = !$ts && isset($r['copies'], $r['copy']) ? sprintf(', copy %d of %d: %s', $r['copy'] + 1, count($r['copies']),
         mel_row_svc($r)) : '';
-    $resumed = mel_resumed_note($info);
+    $resumed = mel_vod_note($info);
     mel_log('play: hash=' . ($r['hash'] !== '' ? $r['hash'] : '-') .
         " s=$s e=$e pos=$pos linked=" . ($linked ? 1 : 0) . ($r['hash'] === '' && $rel !== '' ? " key=$rel" : '') .
         ', playlist ' . count($series) . ($ts ? ', TorrServer' : '') . $copy .
@@ -984,11 +985,13 @@ function mel_playing($from, $st, $sel)
     Mel::$playing = array('from' => $from, 'st' => $st, 'sel' => $sel);
 }
 
-// vod_info $info of a playlist (mel_play, mel_lpv_ep_play, mel_lib_play) -> why its start resumes (Mel::$resumed):
+// vod_info $info of a playlist (mel_play, mel_lpv_ep_play, mel_lib_play) -> why its start resumes (Mel::$vod):
 // 'a position' of Melange (initial_position_ms: "Continue" of a record), 'a record not watched' - the shell offers
 // "Continue" for the uid of its item (mel_wh_resumes); else ''. Only when an item next to the start (after it, or
 // before it for P-) is lazy and may get its URL (MEL_FW_NEXT_URL_R): a ready one (the pack of TorrServer, its markers
-// off) is no question to Melange, the history not read for it.
+// off) is no question to Melange, the history not read for it. Ready items carry no closing credits: there are ready
+// ones only with the markers off, so no item of their playlist has them, and 'credits' of Mel::$vod (kept until a new
+// vod_play, not moved on by the ready items the shell plays) is right for them too.
 /**
  * @param array<string, mixed> $info
  * @return string
@@ -1009,37 +1012,46 @@ function mel_resumed($info)
         'a record not watched' : '';
 }
 
-// The start of vod_info $info (mel_play, mel_lpv_ep_play, mel_lib_play) noted: Mel::$resumed of it (mel_resumed),
-// Mel::$credits of its start item -> ", resumed: <why>" for the line of the start, ''. Under mel_lazy_url
-// (Mel::$resumed null) not noted: the URL of the item drops the vod_play, the old way notes it there (mel_resumed_of) -
-// no reading of the history on every lazy episode.
+// vod_info $info of a playlist -> Mel::$vod of it: why its start resumes (mel_resumed), whether its start item has
+// closing credits (mel_credits).
+/**
+ * @param array<string, mixed> $info
+ * @return MelVod
+ */
+function mel_vod($info)
+{
+    return array('resumed' => mel_resumed($info),
+        'credits' => mel_credits($info[PluginVodInfo::series][$info[PluginVodInfo::initial_series_ndx]]));
+}
+
+// The start of vod_info $info (mel_play, mel_lpv_ep_play, mel_lib_play) noted in Mel::$vod (mel_vod) -> ", resumed:
+// <why>" for the line of the start, ''. Under mel_lazy_url (Mel::$vod false) not noted: the URL of the item drops the
+// vod_play, the old way notes it there (mel_vod_of) - no reading of the history on every lazy episode.
 /**
  * @param array<string, mixed> $info
  * @return string
  */
-function mel_resumed_note($info)
+function mel_vod_note($info)
 {
-    if (Mel::$resumed === null)
+    if (Mel::$vod === false)
         return '';
-    Mel::$resumed = mel_resumed($info);
-    Mel::$credits = mel_credits($info[PluginVodInfo::series][$info[PluginVodInfo::initial_series_ndx]]);
-    return Mel::$resumed !== '' ? ', resumed: ' . Mel::$resumed : '';
+    Mel::$vod = mel_vod($info);
+    return Mel::$vod['resumed'] !== '' ? ', resumed: ' . Mel::$vod['resumed'] : '';
 }
 
 // Reply $r of the handler of a lazy episode that goes to the shell as a new start (mel_lazy_url: the old way, a stop
-// and a new start): a vod_play - Mel::$resumed of it (mel_resumed), Mel::$credits of its start item; else '', false.
-// -> Mel::$resumed.
+// and a new start) noted in Mel::$vod: a vod_play - as mel_vod_note; else (a dialog) not resumed, no credits.
+// -> why its start resumes, ''.
 /**
  * @param mixed $r
  * @return string
  */
-function mel_resumed_of($r)
+function mel_vod_of($r)
 {
     $v = is_array($r) && isset($r[GuiAction::handler_string_id]) &&
         $r[GuiAction::handler_string_id] === PLUGIN_VOD_PLAY_ACTION_ID ? $r[GuiAction::data][PluginVodPlayActionData::vod_info] : null;
-    Mel::$resumed = $v ? mel_resumed($v) : '';
-    Mel::$credits = $v ? mel_credits($v[PluginVodInfo::series][$v[PluginVodInfo::initial_series_ndx]]) : false;
-    return Mel::$resumed;
+    Mel::$vod = $v ? mel_vod($v) : array('resumed' => '', 'credits' => false);
+    return Mel::$vod['resumed'];
 }
 
 // Item $ser of a vod_info or a URL of a lazy episode -> whether its markers have closing credits (the shell moves on
@@ -1742,13 +1754,13 @@ function mel_lazy_url($pb, $a, $info = false)
     $ep = sprintf('S%02dE%02d', $p['s'], $p['e']);
     // The season of the playlist playing, of its start (Mel::$playing; before the handler moves it on): E1 of the next
     // season (mel_play_plan) comes with the playlist of its own season, the new vod_play. None (a restart of
-    // php_server) - the same. Lampac: a playlist of one season (mel_lpv_ep_play), no such item.
+    // php_server) - the same. Lampac: a playlist of one season (mel_lpv_ep_play), no such item. The disk: by the key in
+    // the link of the item (mel_lib_lazy_key), not by the season.
     $season = Mel::$playing ? Mel::$playing['st']['s'] : 0;
-    // The playlist playing (Mel::$resumed, Mel::$credits), taken now. The vod_play of the handler not noted (null:
-    // mel_resumed_note): its URL given drops it, a new start notes it below.
-    $resumed = strval(Mel::$resumed);
-    $credits = Mel::$credits;
-    Mel::$resumed = null;
+    // The playlist playing (Mel::$vod), taken now. The vod_play of the handler not noted (false: mel_vod_note): its URL
+    // given drops it, a new start notes it below.
+    $vod = Mel::$vod;
+    Mel::$vod = false;
     $r = mel_lazy_run($a);
     $c = $p['control_id'];
     // The rest of the uid of the item of the episode (mel_vod_link): the infoHash "h" of next, the key of the voice
@@ -1761,12 +1773,11 @@ function mel_lazy_url($pb, $a, $info = false)
         $it = mel_lazy_why($r, '', $info) === 'a dialog' ? 'a dialog' : 'no link in the item';
     else
         $it = mel_lazy_why($r, mel_vod_uid($p['k'], $p['s'], $p['e'], $rest), $info);
-    $stop = is_array($it) ? mel_lazy_restart($resumed, $credits) : '';
-    if (is_array($it) && $stop === '')
+    $stop = is_array($it) ? mel_lazy_restart($vod) : '';
+    if (is_array($it) && is_array($vod) && $stop === '')
     {
-        // The position of a resumed start stays with the shell (Mel::$resumed kept) until a new vod_play.
-        Mel::$resumed = $resumed;
-        Mel::$credits = mel_credits($it);
+        // The position of a resumed start stays with the shell (its 'resumed' kept) until a new vod_play.
+        Mel::$vod = array('resumed' => $vod['resumed'], 'credits' => mel_credits($it));
         // No markers: no key (as mel_play has its item; the shell plays {url} alone, next_probe_si 24.11.2026).
         $u = array('url' => $it[PluginVodSeriesInfo::playback_url]);
         if (isset($it[PluginVodSeriesInfo::markers]))
@@ -1779,10 +1790,10 @@ function mel_lazy_url($pb, $a, $info = false)
         return $u;
     }
     // Its vod_play goes to the shell, a new start (lazy_reply): noted now.
-    $why = mel_resumed_of($r);
+    $why = mel_vod_of($r);
     if ($stop !== '')
         mel_log(sprintf('lazy: %s -> a stop and a new start (%s), %.2f s', $ep, $stop, microtime(true) - $t));
-    else
+    else if (is_string($it))
         mel_log(sprintf('lazy: %s -> the old way (%s), %.2f s', $ep, $it, microtime(true) - $t));
     if ($why !== '')
         mel_log("lazy: $ep: its vod_play resumes: $why");
@@ -1795,22 +1806,21 @@ function mel_lazy_url($pb, $a, $info = false)
     return mel_input('lazy_reply', array('pb' => $pb, 'ep' => $ep));
 }
 
-// The playlist playing as mel_lazy_url took it: why it started resumed $resumed (Mel::$resumed), whether the item
-// given last has closing credits $credits (Mel::$credits; null: not known) -> why the URL of its next lazy item would
-// start from that position: the shell keeps it until a new vod_play and moves to that item from it by the credits
-// (their button, its timer), the URL given then - not the end of the file, P+/P- (the code of the shell r25). Then a
-// stop and a new start: the vod_play of the handler from that item, from 0. Nothing known (a restart of php_server
-// under the player) - the same: a stop more rather than a start from the middle. Else ''.
+// The playlist playing as mel_lazy_url took it, $vod (Mel::$vod: why it started resumed, whether the item given last
+// has closing credits; not an array: not known) -> why the URL of its next lazy item would start from that position:
+// the shell keeps it until a new vod_play and moves to that item from it by the credits (their button, its timer),
+// the URL given then - not the end of the file, P+/P- (the code of the shell r25). Then a stop and a new start: the
+// vod_play of the handler from that item, from 0. Nothing known (a restart of php_server under the player) - the
+// same: a stop more rather than a start from the middle. Else ''.
 /**
- * @param string $resumed
- * @param bool|null $credits
+ * @param MelVod|false|null $vod
  * @return string
  */
-function mel_lazy_restart($resumed, $credits)
+function mel_lazy_restart($vod)
 {
-    if ($credits === null)
+    if (!is_array($vod))
         return 'nothing known of the playlist';
-    return $resumed !== '' && $credits ? 'the credits of a resumed playlist' : '';
+    return $vod['resumed'] !== '' && $vod['credits'] ? 'the credits of a resumed playlist' : '';
 }
 
 // Reply $r of a lazy episode of uid $uid (mel_lazy_url) -> the item of the episode in its vod_play when that is a URL

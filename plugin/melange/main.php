@@ -197,23 +197,21 @@ class Mel
     // row of its release). Lazy episodes move it on; back on that screen
     // mel_finish replaces it with the list of the episode played last.
     // It is also the season of the playlist playing for mel_lazy_url, so
-    // every vod_play of mel_play marks it (mel_playing). Whether the start of that playlist resumed: Mel::$resumed.
+    // every vod_play of mel_play marks it (mel_playing). What Melange knows of that playlist: Mel::$vod.
     /** @var MelPlaying|null */
     public static $playing = null;
-    // Why the start of the playlist built last by mel_play / mel_lpv_ep_play / mel_lib_play (Debrid, TorrServer,
-    // Lampac, the disk) resumes, '' it does not (mel_resumed); only their lazy items (next, lp_next, lib_next) read
-    // it: the shell keeps that position for the playlist and starts from it the item it moves to by the closing
-    // credits (Dune 25.11.2026; the end of the file, P+/P- do not: the code of the shell r25), until a
-    // new vod_play - so it stays over the URLs of lazy items (mel_lazy_url). null while mel_lazy_url runs the handler
-    // of a lazy item: its vod_play is noted there, only when it goes to the shell (mel_resumed_note). Not in
-    // Mel::$playing: Lampac and the disk have none, and mel_ts_play notes it before its mel_play.
-    /** @var string|null */
-    public static $resumed = '';
-    // Whether the item of that playlist Melange gave last (its start, the URL of a lazy one) has closing credits
-    // (mel_credits): the shell may move on from it by them. null: none given since php_server started (a restart
-    // under the player) - not known.
-    /** @var bool|null */
-    public static $credits = null;
+    // The playlist built last by mel_play / mel_lpv_ep_play / mel_lib_play (Debrid, TorrServer, Lampac, the disk) as
+    // its lazy items (next, lp_next, lib_next) read it (mel_lazy_url, mel_lazy_restart): array('resumed' => why its
+    // start resumes, '' it does not (mel_resumed), 'credits' => whether the item of it Melange gave last (its start,
+    // the URL of a lazy one) has closing credits (mel_credits)). The shell keeps the position of a resumed start for
+    // the playlist and starts from it the item it moves to by the closing credits (Dune 25.11.2026; the end of the
+    // file, P+/P- do not: the code of the shell r25), until a new vod_play - so it stays over the URLs of lazy items.
+    // null: nothing known - no vod_play since php_server started (a restart under the player). false while
+    // mel_lazy_url runs the handler of a lazy item: its vod_play not noted (mel_vod_note) - noted there, only when
+    // it goes to the shell (mel_vod_of). Not in Mel::$playing: Lampac and the disk have none, and mel_ts_play notes
+    // it before its mel_play.
+    /** @var MelVod|false|null */
+    public static $vod = null;
     // The dialog of a refused start with "Via <the other one>" or "The same episode
     // from another release" (mel_pre_failed), until its button (mel_pre_via,
     // mel_pre_twin_go) or another start.
