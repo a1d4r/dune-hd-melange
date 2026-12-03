@@ -275,11 +275,12 @@ export function createApi(base: string | null, hooks: ApiHooks) {
     // hold=1: a changed Debrid key of a source with a config is not written by it ("held" of the answer).
     save: (form: string) => save("&ajax=1", form + "&hold=1", parseSave),
     // prof: the source of the config (its id; null - the main one). keys: the fields the save held, as posted (a key
-    // removed: empty) - in the body only.
+    // removed: empty) - in the body only. 90 s: up to three requests to the server of 20 s each (the own one: /status,
+    // GET, PUT; lib/aio_sync.php), and room for more.
     aioSync: (reset: boolean, prof: string | null = null, keys: Record<string, string> = {}) =>
       save("&a=aio_sync&ajax=1", [reset ? "reset=1" : "", prof !== null ? "prof=" + encodeURIComponent(prof) : ""].filter((x) => x)
         .concat(Object.keys(keys).map((name) => encodeURIComponent(name) + "=" + encodeURIComponent(keys[name]!))).join("&"),
-        parseSync, 60000),
+        parseSync, 90000),
     // body: importBody() of the file as read; a write as a save is (no other save meanwhile).
     importSettings: (body: string) => save("&a=import&ajax=1", body, parseImport),
     // The sources (id: of the one on the page): the main one, one deleted - each a write as a save is.

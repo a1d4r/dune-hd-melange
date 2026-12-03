@@ -423,12 +423,12 @@ describe("the config after the save (aio_sync)", () => {
     expect(page.el(ID.confHave).hidden).toBe(false);
   });
 
-  test("create, no answer in 60 s (not 40): saved, no config made, press Save again; the button back", async () => {
+  test("create, no answer in 90 s (not 60): saved, no config made, press Save again; the button back", async () => {
     jest.useFakeTimers();
     const page = open("filled");
     page.replies.push(json({ ok: true, next: NEXT, aio: "create" }), HANG);
     await save(page);
-    jest.advanceTimersByTime(59999);
+    jest.advanceTimersByTime(89999);
     await flush();
     expect(lines(page.el(ID.saveResult))).toEqual([["ok", page.init.i18n.saved], ["hint", page.init.i18n.creating]]);
     jest.advanceTimersByTime(1);
@@ -594,13 +594,13 @@ describe("a Debrid key held until the server took the config (hold=1, held)", ()
     },
   );
 
-  test("aio_sync, no answer in 60 s: a change still", async () => {
+  test("aio_sync, no answer in 90 s: a change still", async () => {
     jest.useFakeTimers();
     const page = open("filled");
     page.type("tb_key", TB2);
     page.replies.push(saved(page, ["tb_key"]), HANG);
     await save(page);
-    jest.advanceTimersByTime(60000);
+    jest.advanceTimersByTime(90000);
     await flush();
     expect(lines(page.el(ID.saveResult))).toEqual([["ok", page.init.i18n.savedOnDuneKey], ["err", page.init.i18n.notUpdated]]);
     expect([dirty(page), value(page, "tb_key")]).toEqual(["1 изменение", TB2]);
