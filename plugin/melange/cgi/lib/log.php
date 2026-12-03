@@ -177,10 +177,9 @@ function mel_cgi_mask_shell($s)
         array('~[0-9A-Fa-f]{4}(?:-[0-9A-Fa-f]{4}){5}-[0-9A-Fa-f]+~', '<serial>'),
         array('~(?<![0-9A-Fa-f:\-])[0-9A-Fa-f]{2}([:\-])[0-9A-Fa-f]{2}(?:\1[0-9A-Fa-f]{2}){4}(?![0-9A-Fa-f:\-])~', '<mac>'),
         $net[0],
-        // An address of mel_mask_secrets ("<aio>/path") as a URL; "<manifest>/" keeps its path (no secret left).
-        array('~(<(?:aio|ts|server|jacred|lampac)>(?::[0-9]+)?)(?:\\\\?/|[?#])[^\s\'"]*~', '$1/…'),
         $net[1],
         $net[2],
+        $net[3],
         array('~(nmblookup got server \')[^\']*~', '$1<host>'),
         array('~(net_scanner I: added \S+ - )[^\r\n]+~', '$1<host>'),
         array('~(Nmap scan report for )(?!<ip>)[^\s(]+~', '$1<host>'),

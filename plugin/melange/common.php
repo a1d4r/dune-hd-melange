@@ -1217,7 +1217,20 @@ function mel_token_ok($t)
     return is_string($t) && preg_match('/^[0-9a-f]{32}\z/', $t) === 1;
 }
 
-// The address $aio (scheme://host[:port]) and its host in $s -> $tag.
+// A look back over the host $hq just matched (preg_quote, '~'): it stands alone - not after a letter, digit, "." or
+// "-", or right after a %XX escape, also encoded twice ("%2F", "%252F"); $hex: the letters of the escape.
+/**
+ * @param string $hq
+ * @param string $hex
+ * @return string
+ */
+function mel_mask_alone($hq, $hex)
+{
+    return "(?<=(?<![A-Za-z0-9.\\-])$hq|%[0-9$hex]{2}$hq|%25[0-9$hex]{2}$hq)";
+}
+
+// The address $aio (scheme://host[:port]) and its host in $s -> $tag; also
+// percent-encoded, once or twice ("http%3A%2F%2Fnas%3A3000", "%252F", "%40").
 /**
  * @param string $s
  * @param string $aio
@@ -1233,30 +1246,78 @@ function mel_mask_host($s, $aio, $tag)
     $hp = preg_replace('~^[^:]*://~', '', $aio);
     $h = preg_replace('~:[0-9]+\z~', '', $hp);
     $hq = preg_quote($h, '~');
-    // Its own port only as a whole ("nas:30000" keeps ":30000").
-    $pp = $hp !== $h ? '(?:' . preg_quote(substr($hp, strlen($h)), '~') . '(?![0-9]))?' : '(?::[0-9]+)?';
-    $s = preg_replace('~(?:' . preg_quote($aio, '~') . '|' . preg_quote(str_replace('/', '\\/', $aio), '~') . ')' . $end . '~i',
-        $tag, $s);
-    // The host in a URL or after a user; else before a port; a dotted one
-    // (an IP, a domain) also alone.
-    $s = preg_replace('~(?<=//|\\\\/\\\\/|@)' . $hq . $pp . $end . '~i', $tag, $s);
-    $s = preg_replace('~(?<![A-Za-z0-9.\\-])' . $hq . (strpos($h, '.') !== false ? '' : '(?=:[0-9])') . $pp . $end . '~i',
-        $tag, $s);
+    // Its own port only as a whole ("nas:30000" keeps ":30000"); the colon also encoded.
+    $c = '(?::|%(?:25)?3A)';
+    $pp = $hp !== $h ? '(?:' . $c . preg_quote(substr($hp, strlen($h) + 1), '~') . '(?![0-9]))?' : '(?:' . $c . '[0-9]+)?';
+    $all = array();
+    foreach (array($aio, str_replace('/', '\\/', $aio), rawurlencode($aio), rawurlencode(rawurlencode($aio))) as $a)
+        $all[] = preg_quote($a, '~');
+    $s = preg_replace('~(?:' . implode('|', $all) . ')' . $end . '~i', $tag, $s);
+    // The host in a URL or after a user (also "%2F%2F", "%40", encoded twice); else before a port (":", "%3A"); a
+    // dotted one (an IP, a domain) also alone.
+    $s = preg_replace('~(?<=//|\\\\/\\\\/|@|%2F%2F|%40|%252F%252F|%2540)' . $hq . $pp . $end . '~i', $tag, $s);
+    // Alone: not after a letter or digit, or after an escape ("%2F192.0.2.5", "%252F"); the host first, then the look
+    // back over it - a look back before it, tried at every byte of a long line, is many times slower.
+    $s = preg_replace('~' . $hq . mel_mask_alone($hq, 'A-F') . (strpos($h, '.') !== false ? '' : '(?=' . $c . '[0-9])') . $pp .
+        $end . '~i', $tag, $s);
     // Alone in curl errors: "resolve host: nas", "connect to nas port 3000",
     // "target host name 'nas'".
     return preg_replace('~(?:(?<=host: |host |host name \')' . $hq . '|(?<![A-Za-z0-9.\\-])' . $hq . '(?= port [0-9]))' . $end . '~i',
         $tag, $s);
 }
 
+// The secrets $pw of 4+ bytes in $s -> "***": as written, JSON-escaped and URL-encoded (rawurlencode and
+// urlencode, once or twice, %XX in upper and lower case); a longer form first.
+/**
+ * @param string $s
+ * @param list<string> $pw
+ * @return string
+ */
+function mel_mask_pw($s, $pw)
+{
+    // The forms of the last lists: the mask runs on every line of a log.
+    static $memo = array();
+    $k = implode("\n", $pw);
+    if (!isset($memo[$k]))
+    {
+        $lc = function ($m)
+        {
+            return strtolower($m[0]);
+        };
+        $f = array();
+        foreach ($pw as $p)
+        {
+            if (strlen($p) < 4)
+                continue;
+            $f[] = $p;
+            $f[] = substr(json_encode($p), 1, -1);
+            // Encoded twice, the lower case is of the inner %xx ("%252f"): the outer one is "%25".
+            foreach (array('rawurlencode', 'urlencode') as $fn)
+            {
+                $e = $fn($p);
+                $l = (string) preg_replace_callback('~%[0-9A-F]{2}~', $lc, $e);
+                array_push($f, $e, $l, $fn($e), $fn($l));
+            }
+        }
+        $f = array_values(array_unique($f));
+        $n = array_map('strlen', $f);
+        array_multisort($n, SORT_DESC, $f);
+        if (count($memo) >= 8)
+            $memo = array();
+        $memo[$k] = $f;
+    }
+    return str_replace($memo[$k], '***', $s);
+}
+
 // A log line with the secrets hidden: the manifest base ($base, '' when not
-// set) and each of its long path segments, the key of the own JacRed as
-// written, URL-encoded (both ways) and JSON-escaped, and its address as
+// set) and each of its long path segments, the key of the own JacRed (in the
+// forms of mel_mask_pw) and its address as
 // "<jacred>" ($jrs: mel_jacred_own_confs() or confs of mel_jacred_conf();
 // built-in ones are public and skipped),
 // playback tokens, StremThru and Comet configs (base64 JSON), UUIDs, the
 // secrets $pw of 4+ bytes (server passwords, keys of the services; a
-// shorter one would garble the log and never goes there anyway).
-// JSON-escaped slashes ("\/") are covered too. $aio: the own AIOStreams
+// shorter one would garble the log and never goes there anyway; mel_mask_pw).
+// JSON-escaped slashes ("\/") are covered too, percent-encoded addresses as of mel_mask_host. $aio: the own AIOStreams
 // server (mel_aio_own(), '' for none; a LAN or NAS address) -> "<aio>";
 // $hosts: more such addresses, as mel_settings_hosts().
 /**
@@ -1279,17 +1340,41 @@ function mel_mask_secrets($s, $base, $jrs, $pw = array(), $aio = '', $hosts = ar
                 $s = str_replace($seg, '***', $s);
         }
     }
+    $own = array();
+    $names = array();
     foreach ($jrs as $jr)
     {
         if (!empty($jr['builtin']))
             continue;
         if ($jr['key'] !== '')
-            $s = str_replace(array($jr['key'], rawurlencode($jr['key']), urlencode($jr['key']),
-                substr(json_encode($jr['key']), 1, -1)), '***', $s);
+            $s = mel_mask_pw($s, array($jr['key']));
         if ($jr['host'] !== '')
-            $s = preg_replace('~(?<![A-Za-z0-9.\\-])' . preg_quote($jr['host'], '~') . '(?![A-Za-z0-9\\-])~', '<jacred>',
-                str_replace($jr['base'], '<jacred>', $s));
+        {
+            $own[] = $jr;
+            $names[] = $jr['host'];
+        }
     }
+    foreach (array_merge($aio !== '' ? array($aio) : array(), array_keys($hosts)) as $u)
+        $names[] = preg_replace('~:[0-9]+\z~', '', preg_replace('~^[^:]*://~', '', $u));
+    // A password with a host in it ("Pw_192.0.2.5_x") before the hosts: whole, not cut by "<aio>". The rest after them
+    // and after the manifest base (a password inside the host or the base must not break its mask).
+    $first = array();
+    foreach ($pw as $p)
+    {
+        foreach ($names as $h)
+        {
+            if ($h !== '' && stripos($p, $h) !== false)
+            {
+                $first[] = $p;
+                break;
+            }
+        }
+    }
+    if ($first)
+        $s = mel_mask_pw($s, $first);
+    foreach ($own as $jr)
+        $s = preg_replace('~' . ($q = preg_quote($jr['host'], '~')) . mel_mask_alone($q, 'A-Fa-f') . '(?![A-Za-z0-9\\-])~',
+            '<jacred>', str_replace($jr['base'], '<jacred>', $s));
     if ($aio !== '')
         $s = mel_mask_host($s, $aio, '<aio>');
     foreach ($hosts as $u => $tag)
@@ -1301,13 +1386,7 @@ function mel_mask_secrets($s, $base, $jrs, $pw = array(), $aio = '', $hosts = ar
     $s = preg_replace('~ey[J][A-Za-z0-9_\\-+=%]+~', '***', $s);
     $s = preg_replace('~[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}~i',
         '***', $s);
-    // Last: a password inside the manifest base must not break its mask.
-    foreach ($pw as $p)
-    {
-        if (strlen($p) >= 4)
-            $s = str_replace(array($p, rawurlencode($p), urlencode($p), substr(json_encode($p), 1, -1)), '***', $s);
-    }
-    return $s;
+    return mel_mask_pw($s, $pw);
 }
 
 // A network URL of mel_mask_net_steps cut: scheme://host[:port], the user
@@ -1353,7 +1432,8 @@ function mel_url_re()
 }
 
 // The rules of the network addresses of a text, each array(regex, replacement or
-// 'mel_mask_url' - a callback): network URLs, IPv6 but ::1, IPv4 but 127.0.0.1.
+// 'mel_mask_url' - a callback): network URLs, an address of mel_mask_secrets as a URL ("<aio>/path" -> "<aio>/…";
+// "<manifest>/" keeps its path, no secret left), IPv6 but ::1, IPv4 but 127.0.0.1.
 // One copy for the reply of a server (mel_mask_reply) and the shell logs of the
 // log download (mel_cgi_mask_shell).
 /**
@@ -1364,6 +1444,7 @@ function mel_mask_net_steps()
     $h = '[0-9A-Fa-f]{1,4}';
     return array(
         array(mel_url_re(), 'mel_mask_url'),
+        array('~(<(?:aio|ts|server|jacred|lampac)>(?::[0-9]+)?)(?:\\\\?/|[?#])[^\s\'"]*~', '$1/…'),
         // IPs. Not a time ("16:04:43"): 8 groups or "::"; IPv4-mapped too. A digit in
         // it: not a C++ name of hex letters ("DB::add", "Face::Bad"). At most 7
         // groups by "::": an unbounded group repeat overflows the PCRE stack.
@@ -1395,8 +1476,9 @@ function mel_mask_reply($msg)
     return $msg;
 }
 
-// The message $msg of a server (mel_conf_err) for a log, the one rule of every caller: mel_mask_reply, then $mask (the
-// secrets of the caller; null: none), then cut to 300 characters, $dots after a cut one. Masked before the cut: a cut
+// The message $msg of a server (mel_conf_err) for a log, the one rule of every caller: $mask (the secrets of the caller;
+// null: none), mel_mask_reply, $mask again, then cut to 300 characters, $dots after a cut one. $mask first too: a
+// password with an IP in it ("Pw_192.0.2.5_x") would be cut by "<ip>" and no longer match. Masked before the cut: a cut
 // secret would not match the mask. By preg (no mbstring on the page); a regex that fails -> "(reply hidden)".
 /**
  * @param string $msg
@@ -1406,7 +1488,7 @@ function mel_mask_reply($msg)
  */
 function mel_reply_for_log($msg, $mask, $dots = '')
 {
-    $t = mel_mask_reply($msg);
+    $t = mel_mask_reply($mask !== null ? (string) call_user_func($mask, $msg) : $msg);
     if ($mask !== null)
         $t = (string) call_user_func($mask, $t);
     if (!preg_match('/^.{0,300}/su', $t, $m))

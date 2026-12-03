@@ -882,9 +882,9 @@ function mel_setup_fail($url, $kept, $r)
     $kept['fail'] = $r['id'];
     MelSetup::$shown = $kept;
     // Masked and cut by the page (mel_cgi_aio_reply_log), and here again - the file may not be of the page:
-    // mel_mask_reply, then mel_log hides the secrets of the settings.
+    // the secrets (a password with an IP in it before "<ip>"), mel_mask_reply, then mel_log hides them again.
     mel_log('setup: no config (' . ($r['tip'] !== '' ? "tip $r[tip]" : 'no tip') . ($r['code'] !== '' ? ", $r[code]" : '') . '): ' .
-        ($r['log'] !== '' ? mel_mask_reply($r['log']) : '(no reason)'));
+        ($r['log'] !== '' ? mel_mask_reply(mel_mask($r['log'])) : '(no reason)'));
     $lang = mel_catv_lang();
     $title = mel_tr($lang, 'err_setup_no_conf');
     // The tip is one of mel_setup_fail_read (template, later): its key.
