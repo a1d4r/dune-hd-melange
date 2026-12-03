@@ -123,6 +123,8 @@ srv_err_syn_otp = The user has 2-step verification on: create a separate DSM use
 srv_err_syn_blocked = Synology has blocked the address of the Dune after wrong passwords (auto block in DSM)
 srv_err_syn_nodest = No download folder set: set it in the server settings or in Download Station
 srv_err_syn_folder = No such folder on the Synology: enter "shared folder/subfolder"
+srv_err_mt_private = MeTube refuses local addresses: run it with ALLOW_PRIVATE_ADDRESSES=true
+srv_err_mt_rejected = MeTube did not accept the link
 setup_menu = Settings
 setup_melange = Melange settings
 setup_open = Set up

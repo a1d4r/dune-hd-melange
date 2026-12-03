@@ -123,6 +123,8 @@ srv_err_syn_otp = У пользователя включена двухэтап�
 srv_err_syn_blocked = Synology заблокировал адрес Дюны после неверных паролей (автоблокировка в DSM)
 srv_err_syn_nodest = Не задана папка загрузки: укажите её в настройках сервера или в Download Station
 srv_err_syn_folder = Такой папки на Synology нет: укажите «общая папка/подпапка»
+srv_err_mt_private = MeTube не качает из локальной сети: запустите его с ALLOW_PRIVATE_ADDRESSES=true
+srv_err_mt_rejected = MeTube не принял ссылку
 setup_menu = Настройки
 setup_melange = Настройки Melange
 setup_open = Настроить

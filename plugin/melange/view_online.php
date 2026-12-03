@@ -1309,7 +1309,10 @@ function mel_lpv_finish($st)
 
 // --- "Действия" of the online list: the side panel of the kit (kit_panel.php) over it, opened by MENU.
 
-// The panel "Действия" of the online list $st of lines $L, three groups:
+// The panel "Действия" of the online list $st of lines $L with row $i under the cursor (-1: a line of a balancer, "Ещё
+// N"), four groups:
+//   of the row under the cursor: "Скачать на сервер" (a submenu of the MeTube servers, mel_srv_lp_panel: those set, the
+//     row has a link to give);
 //   of the view of the list (mel_lpv_can 'menu': with the colour keys too): "Озвучка" with the name of the filter on
 //     the right (a list with voices; its check list, mel_lpv_flt_panel, a submenu; the red key opens it alone),
 //     "Балансеры" (a choice of them saved, lp_src; a check list with "Переместить", mel_lpv_srcs_panel), "Развернуть все" /
@@ -1322,13 +1325,18 @@ function mel_lpv_finish($st)
 /**
  * @param MelState $st
  * @param list<MelLpLine> $L
+ * @param int $i
  * @return MelKpDesc
  */
-function mel_lpv_actions($st, $L)
+function mel_lpv_actions($st, $L, $i)
 {
     $lang = $st['lang'];
     $rid = $st['rid'];
     $tt = mel_gc_text(mel_gc_lang($st));
+    $one = array();
+    $srv = $i >= 0 ? mel_srv_lp_panel($st, $i) : null;
+    if ($srv)
+        $one[] = array('id' => 'srv', 'label' => mel_tr($lang, 'srv_menu'), 'icon' => 'k_icon_hard-drive', 'menu' => $srv);
     $view = array();
     if (mel_lpv_can($st, $L, 'red', 'menu'))
     {
@@ -1360,7 +1368,10 @@ function mel_lpv_actions($st, $L)
     if ($errors['lines'])
         $list[] = array('id' => 'errors', 'label' => mel_tr($lang, 'lp_errors_menu'), 'icon' => 'k_icon_triangle-alert',
             'menu' => mel_errors_panel(mel_tr($lang, 'lp_errors_menu'), $lang, $errors));
-    $groups = $view ? array($view, $list) : array($list);
+    $groups = $one ? array($one) : array();
+    if ($view)
+        $groups[] = $view;
+    $groups[] = $list;
     $groups[] = array(mel_setup_item($lang));
     return array('title' => $tt['actions'], 'groups' => $groups);
 }
@@ -1379,8 +1390,9 @@ function mel_lpv_done($lang, $control, $rid)
         'act' => mel_gc_act($control, $rid));
 }
 
-// lp_menu (MENU) of the online list $st -> the panel "Действия" over its screen (mel_kp_open; mel_lpv_actions), the
-// cursor kept as the last one of the list (the actions of the items come with no sel_state of the shell).
+// lp_menu (MENU) of the online list $st -> the panel "Действия" over its screen (mel_kp_open; mel_lpv_actions) for the
+// row under the cursor, the cursor kept as the last one of the list (the actions of the items come with no sel_state of
+// the shell).
 /**
  * @param stdClass $in
  * @param MelState $st
@@ -1391,7 +1403,8 @@ function mel_lpv_menu($in, $st)
     list($scr, $sel, $top) = mel_gc_scr_live($st, isset($in->parent_sel_state) ? $in->parent_sel_state : null, true);
     // The cursor of "Балансеры" (mel_lpv_srcs_panel) is by that of the list.
     $st['lp']['gc'] = array($sel, $top);
-    return mel_kp_open($scr, mel_lpv_actions($st, mel_lpv_lines($st['lp'])));
+    $L = mel_lpv_lines($st['lp']);
+    return mel_kp_open($scr, mel_lpv_actions($st, $L, mel_lpv_row_of($L, $sel)));
 }
 
 // "Ошибки балансеров" of the online list of $st: a line a reason of a balancer ("Filmix: не
@@ -1476,12 +1489,9 @@ function mel_lpv_pick($in, $st)
     if ($r['method'] === 'season')
     {
         $f = mel_lpv_episode($base, $v, $r, $s, $e, $deadline);
-        if ($f['why'] === 'no_episode' || $f['why'] === 'no_episodes')
-        {
-            mel_log("lampac: {$r['path']}: no " . mel_ep_tag($st) . " in the voice ({$f['detail']})");
-            return mel_msg(mel_lpv_tr($st['lang'], 'lp_no_ep_title', array('se' => "S{$s}E{$e}")),
-                array(mel_lpv_no_ep_text($st['lang'], $r['src'], $r['voice'], $s, $e, $f['why'], $f['have'])));
-        }
+        $no = mel_lpv_no_ep($st, $r, $f);
+        if ($no)
+            return $no;
     }
     $a = mel_lpv_ep_play($st['movie'], $st['lang'], $f, $st['s'], $st['e'], 0, $deadline);
     if (isset($a[0]))
@@ -1517,6 +1527,25 @@ function mel_lpv_episode($base, $v, $r, $s, $e, $deadline)
     $t0 = mel_lp_now();
     $sea = mel_lp_season_get($base, $src, $r['url'], $total, $s);
     return mel_lp_voice_ep($base, $src, $r['key'], $sea, $s, $e, $total - (mel_lp_now() - $t0));
+}
+
+// The window of no episode of list $st in the voice of row $r of a season, by $f of mel_lpv_episode (why no_episode,
+// no_episodes); null: not that (ENTER, "Скачать на сервер").
+/**
+ * @param MelState $st
+ * @param MelLpRow $r
+ * @param MelLpFound $f
+ * @return MelAction|null
+ */
+function mel_lpv_no_ep($st, $r, $f)
+{
+    if ($f['why'] !== 'no_episode' && $f['why'] !== 'no_episodes')
+        return null;
+    $s = $st['e'] > 0 ? $st['s'] : 0;
+    $e = max(0, $st['e']);
+    mel_log("lampac: {$r['path']}: no " . mel_ep_tag($st) . " in the voice ({$f['detail']})");
+    return mel_msg(mel_lpv_tr($st['lang'], 'lp_no_ep_title', array('se' => "S{$s}E{$e}")),
+        array(mel_lpv_no_ep_text($st['lang'], $r['src'], $r['voice'], $s, $e, $f['why'], $f['have'])));
 }
 
 // The words of no episode $e of season $s ($why no_episode: of those $have; no_episodes: none at all)
@@ -1692,6 +1721,8 @@ function mel_lpv_input($in, $control)
         return mel_lpv_pick($in, $st);
     if ($control === 'lp_menu')
         return mel_lpv_menu($in, $st);
+    if ($control === 'lp_push')
+        return mel_srv_lp_push($in);
     if ($control === 'lp_flt_menu')
         return mel_lpv_flt_open($in, $st);
     if ($control === 'lp_flt_done')

@@ -6,6 +6,8 @@
 // 409), rdt-client returns the one it has (200). Transmission (0.47.0): JSON
 // RPC torrent-add, HTTP Basic, its session id handshake (409). Synology
 // Download Station (0.70.1): its Web API, a login and a logout each push.
+// MeTube: the row of the online list of Lampac under the cursor (one link, a
+// movie or an episode) by POST /add (mel_srv_lp_push); never a magnet.
 // Reads Mel (state, settings). Functions are global; the require order is in
 // main.php.
 
@@ -15,6 +17,9 @@ define('MEL_SRV_TOTAL', 15);
 // All the requests of a push to a Synology (seven at most) fit the 60 s of
 // the operation: each gets what is left of this, MEL_SRV_TOTAL at most.
 define('MEL_SYN_BUDGET', 45);
+// The /add of MeTube: it reads the link in the same request (yt-dlp), up to a minute with a slow balancer; not over
+// what is left of the operation.
+define('MEL_MT_BUDGET', 45);
 
 // Index of the server the cursor starts on, of those of torrents (not MeTube): the one standing for the debrid
 // service the row is cached in (a file cached on several: the copy to play first, mel_row_services), else the first
@@ -109,7 +114,7 @@ function mel_srv_http_port_key($srv, $key, $detail)
 function mel_srv_detail_log_only($key)
 {
     return in_array($key, array('srv_err_cert', 'srv_err_https_port', 'srv_err_https_port_syn', 'srv_err_http_port',
-        'srv_err_http_port_syn'), true);
+        'srv_err_http_port_syn', 'srv_err_mt_private'), true);
 }
 
 // The magnet to server $srv -> array(status, key, detail): 'added'; 'failed'
@@ -385,6 +390,199 @@ function mel_syn_add($srv, $magnet, $hash)
     $t = microtime(true);
     mel_syn_log('logout', mel_syn_logout($srv, $apis, $sid, MEL_SRV_CONNECT, mel_syn_left($end, 3)), $t);
     return $res;
+}
+
+// --- MeTube: a link of the online list of Lampac (POST /add of its API; the code of MeTube 76f93e0).
+
+// A part $s of the name (the title, the voice, the source) of a file of MeTube, $max characters at most: MeTube puts
+// the name in the template of yt-dlp as it is and the folder in a path, the files are opened by SMB later - ":" as
+// " -", / \ * ? " < > | and control characters as spaces, the spaces as one, no dots nor spaces at its ends ("..", a
+// trailing dot).
+/**
+ * @param string $s
+ * @param int $max
+ * @return string
+ */
+function mel_mt_part($s, $max)
+{
+    $s = str_replace(':', ' -', mel_one_line($s));
+    $s = (string) preg_replace('~[/\\\\*?"<>|]~', ' ', $s);
+    $s = trim((string) preg_replace('/ {2,}/', ' ', $s), ' .');
+    return trim(mel_cut($s, $max), ' .');
+}
+
+// The prefix of the name of the file of row $r (custom_name_prefix of MeTube) of the online list $st and its folder
+// under folder $base of the server ('' none; its slashes and spaces at its ends dropped) -> array(prefix, folder):
+// "<title>[ (<year>)][ SxxEyy][ <voice>] [<source>]", "%" as "%%" (a literal of the template of yt-dlp);
+// "[<base>/]<title>[ (<year>)][/Season NN]" ('' no folder: the downloads one of MeTube). The title of the card (its
+// native one when there is none), the year of 4 digits only.
+/**
+ * @param MelState $st
+ * @param MelLpRow $r
+ * @param string $base
+ * @return array{string, string}
+ */
+function mel_mt_names($st, $r, $base)
+{
+    $mv = $st['movie'];
+    $title = mel_mt_part($mv['title'], 80);
+    if ($title === '')
+        $title = mel_mt_part($mv['native'], 80);
+    $name = trim($title . (preg_match('/^[0-9]{4}\z/', $mv['year']) ? " ({$mv['year']})" : ''));
+    $parts = array($name);
+    if ($st['e'] > 0)
+        $parts[] = sprintf('S%02dE%02d', $st['s'], $st['e']);
+    $parts[] = mel_mt_part($r['voice'], 40);
+    $src = mel_mt_part($r['src'], 30);
+    if ($src !== '')
+        $parts[] = "[$src]";
+    $prefix = str_replace('%', '%%', implode(' ', array_filter($parts, 'strlen')));
+    $dirs = array(trim($base, " /"), $name, $st['e'] > 0 ? sprintf('Season %02d', $st['s']) : '');
+    return array($prefix, implode('/', array_filter($dirs, 'strlen')));
+}
+
+// The msg of a refusal of MeTube (of yt-dlp: it may quote the link with the token of Lampac) for the dialog and the
+// log: its links as <url>, IPv4 addresses as <ip>, one line, short (mel_srv_text).
+/**
+ * @param string $msg
+ * @return string
+ */
+function mel_mt_text($msg)
+{
+    $msg = (string) preg_replace('~https?://\S+~i', '<url>', mel_one_line($msg));
+    return mel_srv_text((string) preg_replace('/\b[0-9]{1,3}(?:\.[0-9]{1,3}){3}\b/', '<ip>', $msg));
+}
+
+// Link $link to the MeTube server $srv: POST /add, the name of the file prefix $prefix, folder $folder ('' none),
+// $total s at most, not again -> array(status, key, detail) as mel_trm_add. MeTube reads the link in that request:
+// no answer in time - it may be there (its handler goes on). Neither the link, the address, the password nor the
+// Authorization is logged.
+/**
+ * @param MelServer $srv
+ * @param string $link
+ * @param string $prefix
+ * @param string $folder
+ * @param int $total
+ * @return array{string, string, string}
+ */
+function mel_mt_add($srv, $link, $prefix, $folder, $total)
+{
+    // format is required: an empty one is a 400 of MeTube; download_type with format and quality is taken by its old
+    // API too.
+    $a = array('url' => $link, 'download_type' => 'video', 'codec' => 'auto', 'format' => 'any', 'quality' => 'best');
+    if ($folder !== '')
+        $a['folder'] = $folder;
+    $a['custom_name_prefix'] = $prefix;
+    $a['auto_start'] = true;
+    $t = microtime(true);
+    $rep = mel_mt_call($srv, 'POST', '/add', json_encode($a), MEL_SRV_CONNECT, $total);
+    $err = $rep['err'];
+    $code = $rep['code'];
+    $body = $rep['body'];
+    $j = $err === '' && $code === 200 ? json_decode($body, true) : null;
+    $status = is_array($j) && isset($j['status']) && is_string($j['status']) ? $j['status'] : '';
+    $raw = $status === 'error' && isset($j['msg']) && is_string($j['msg']) ? $j['msg'] : '';
+    $msg = mel_mt_text($raw);
+    mel_log(sprintf('server: mt add: %s, %s, %.2f s', $err !== '' ? "curl {$rep['errno']}" : "HTTP $code",
+        $status === 'ok' ? 'ok' : ($status === 'error' ? "error ($msg)" : 'not its reply'), microtime(true) - $t));
+    if (strpos($err, 'curl 28:') === 0)
+        return array('maybe', 'srv_err_timeout', $err);
+    if ($err !== '')
+        return array('failed', mel_srv_net_key($err), $err);
+    if (mel_net_https_port($code, $body))
+        return array('failed', 'srv_err_https_port', trim("HTTP $code " . mel_mt_text($body)));
+    if ($code === 401)
+        return array('failed', 'srv_err_login', '');
+    if ($status === 'ok')
+        return array('added', '', '');
+    // Its guard of the addresses of the LAN (url_guard.py): ALLOW_PRIVATE_ADDRESSES of MeTube is off.
+    if ($status === 'error' && preg_match('/^\s*Refusing to (?:fetch internal|connect to non-global)/', $raw))
+        return array('failed', 'srv_err_mt_private', $msg);
+    if ($status === 'error')
+        return array('failed', 'srv_err_mt_rejected', $msg);
+    return array('failed', 'srv_err_reply', trim("HTTP $code " . mel_mt_text($body)));
+}
+
+// The submenu "Скачать на сервер" of the panel "Действия" of the online list $st (mel_lpv_actions) for its row $i: the
+// MeTube servers of the settings by their names, each lp_push of the row to it (k: its index among all the servers),
+// the cursor on the first; under the lines where the servers are set. null: no MeTube server, or the row has nothing
+// to give - no stream, not a play with a link, not a season (an episode: its link comes with the season).
+/**
+ * @param MelState $st
+ * @param int $i
+ * @return MelKpSubDesc|null
+ */
+function mel_srv_lp_panel($st, $i)
+{
+    if (!isset($st['lp']['rows'][$i]))
+        return null;
+    $r = $st['lp']['rows'][$i];
+    if ($r['stream'] === '' && !($r['method'] === 'play' && $r['url'] !== '') && $r['method'] !== 'season')
+        return null;
+    $items = array();
+    foreach (Mel::$settings['servers'] as $k => $s)
+    {
+        if ($s['type'] === 'mt')
+            $items[] = array('id' => "srv_$k", 'label' => $s['name'], 'icon' => 'k_icon_server',
+                'act' => mel_gc_act('lp_push', $st['rid'], array('i' => strval($i), 'k' => strval($k))));
+    }
+    if (!$items)
+        return null;
+    return array('title' => mel_tr($st['lang'], 'srv_menu'), 'groups' => array($items),
+        'note' => mel_tr($st['lang'], 'srv_note'));
+}
+
+// lp_push of row i of the live online list to the MeTube server k (mel_lpv_input has checked the list) -> a dialog:
+// added or why not. A row of a season: its episode first, as ENTER (mel_lpv_episode, the windows of no episode). The
+// link: the first mirror of stream with the token of Lampac (mel_lp_send), else of the url of a play as it is; a call
+// without stream - none ("нет ссылки"). /add gets what is left of the operation, MEL_MT_BUDGET at most.
+/**
+ * @param stdClass $in
+ * @return MelAction
+ */
+function mel_srv_lp_push($in)
+{
+    $st = Mel::$state;
+    $servers = Mel::$settings['servers'];
+    $k = isset($in->k) && is_string($in->k) && preg_match('/^[0-9]$/D', $in->k) ? intval($in->k) : -1;
+    $i = isset($in->i) && is_string($in->i) && preg_match('/^[0-9]{1,3}$/D', $in->i) ? intval($in->i) : -1;
+    $L = mel_lpv_lines($st['lp']);
+    $shown = false;
+    foreach ($L as $j => $l)
+        $shown = $shown || mel_lpv_row_of($L, $j) === $i;
+    if ($i < 0 || !$shown || !isset($servers[$k]) || $servers[$k]['type'] !== 'mt')
+    {
+        mel_log('server: lampac push of no row shown or no such MeTube server');
+        return mel_error('err_list_expired');
+    }
+    $srv = $servers[$k];
+    $lang = $st['lang'];
+    $r = $st['lp']['rows'][$i];
+    $left = Mel::$t0 > 0 ? MEL_OP_BUDGET - (microtime(true) - Mel::$t0) : MEL_OP_BUDGET;
+    $deadline = mel_lp_now() + $left;
+    if ($r['method'] === 'season')
+    {
+        $f = mel_lpv_episode(Mel::$settings['lp'], $st['lp'], $r, $st['e'] > 0 ? $st['s'] : 0, max(0, $st['e']),
+            $deadline);
+        $no = mel_lpv_no_ep($st, $r, $f);
+        if ($no)
+            return $no;
+        if ($f['row'] === null)
+            return mel_lpv_failed($lang, $r, $f['why'], $f['detail']);
+        $r = $f['row'];
+    }
+    $links = mel_lp_links($r['stream'] !== '' ? $r['stream'] : ($r['method'] === 'play' ? $r['url'] : ''));
+    if (!$links)
+        return mel_lpv_failed($lang, $r, 'no_link', '');
+    // stream is a call of Lampac to play: its provider wants the token; the url of a play goes as the player takes it.
+    $link = $r['stream'] !== '' ? mel_lp_send($links[0], Mel::$settings['lp']) : array($links[0]);
+    list($prefix, $folder) = mel_mt_names($st, $r, $srv['category']);
+    // Neither the link (the token, uid, the address of Lampac) nor the address of the server.
+    mel_log("server: lampac row $i, " . mel_ep_tag($st) . ", server $k (MeTube), link " .
+        ($r['stream'] !== '' ? 'stream' : 'url') . ', folder ' . ($folder !== '' ? $folder : 'none') . ($srv['no_verify'] ? ', certificate not verified' : ''));
+    $total = (int) max(1, min(MEL_MT_BUDGET, floor($deadline - mel_lp_now() - 1)));
+    list($status, $key, $detail) = mel_mt_add($srv, $link[0], $prefix, $folder, $total);
+    return mel_srv_outcome($lang, $srv, $status, $key, $detail);
 }
 
 // gc_push of row i to server k -> a dialog: added or why not.
