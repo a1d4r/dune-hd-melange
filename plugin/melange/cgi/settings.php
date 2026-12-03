@@ -330,8 +330,12 @@ function mel_cgi_save($dir, $t)
     {
         $r = mel_cgi_aio_sync($dir, $reset, $prof['id'], $held);
         if (!$r['ok'])
+        {
+            // The keys held and not written by it: "…, кроме ключа Debrid" (as the script does by "held" of a=aio_sync).
+            $kept = mel_cgi_aio_held(mel_settings_read($dir), $prof['id'], $held);
             mel_cgi_send(200, 'text/html', mel_cgi_form($t, mel_cgi_page_values($dir, $prof['id'], ''),
-                array(mel_cgi_err($r['msg'], isset($r['field']) ? $r['field'] : null)), 2, 0, $rows));
+                array(mel_cgi_err($r['msg'], isset($r['field']) ? $r['field'] : null)), 2 + count($kept), 0, $rows));
+        }
     }
     // Post/Redirect/Get. Relative to this page; only the checked token, no
     // value of the request (and not the Host header).
