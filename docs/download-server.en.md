@@ -1,6 +1,6 @@
 # Your own torrent client
 
-Send a release from the Dune to qBittorrent, Transmission, Synology Download Station or rdt-client on a NAS or a computer, and a film from the Lampac online list to MeTube. [← Contents](README.en.md)
+Send a release from the Dune to qBittorrent, Transmission, Synology Download Station or rdt-client on a NAS or a computer, and a film or an episode from the Lampac online list to MeTube. [← Contents](README.en.md)
 
 You need: a torrent client with its web UI turned on.
 
@@ -42,7 +42,7 @@ You need: [MeTube](https://github.com/alexta69/metube) in Docker, started with `
 
    <!-- shot: "Download to server" panel with the MeTube servers (download-server-lampac-pick.jpg) -->
 
-The file goes to the MeTube downloads folder: a film to "Title (year)/", an episode to "Title (year)/Season 01/". If you set a subfolder, these folders are inside it. The file has one audio track, the voice-over of that entry, in the best quality the source gives.
+The file goes to the MeTube downloads folder: a film to "Title (year)/", an episode to "Title (year)/Season 01/". If you set a subfolder, these folders are inside it. The file has one audio track, the voice-over of that entry, in the best quality the source gives. If the entry says "Tracks in the player", MeTube picks the track and the file name has no voice-over.
 
 MeTube adds a service tail at the end of the file name. If this MeTube downloads only from Melange, you can start it with `OUTPUT_TEMPLATE=%(ext)s`, and the name will look like "Title (year) Voice [Source].mp4".
 
