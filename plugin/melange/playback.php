@@ -363,8 +363,8 @@ function mel_play($st, $r, $pos, $ts = null, $lazy = false, $pre = null, $from =
 // TorrServer too, a voice of Lampac, "Another release" - of key $key (the rest of the uid of its item: an infoHash, nf-…,
 // lp-…; '' none): the place of the latest record of any source (mel_wh_place; the owner 03.12.2026: another release goes
 // on from the same place, no window, as a copy on the disk), 0 when that record is of $key itself - the player offers
-// "Continue" for its uid, as before. Not the lazy episodes of a playlist, not "Continue" (positions of their own). A card
-// of no dune id: no record, 0. One log line, of the record the place is of.
+// "Continue" for its uid, as before - or watched (marked so after it too). Not the lazy episodes of a playlist, not
+// "Continue" (positions of their own). A card of no dune id: no record, 0. One log line, of the record the place is of.
 /**
  * @param MelState $st
  * @param string $key
@@ -377,9 +377,8 @@ function mel_place($st, $key)
         return 0;
     $s = $st['s'];
     $e = $st['e'];
-    list($pos, $last, $rec) = mel_wh_place($id, $s, $e);
-    $own = $key !== '' && $last === $key;
-    if (!$rec)
+    list($start, $pos, $last, $why) = mel_wh_place($id, $s, $e, $key);
+    if ($last === null)
         $of = 'no record';
     else if ($last === '')
         $of = 'a record of another supplier or a file';
@@ -387,8 +386,9 @@ function mel_place($st, $key)
         $of = 'the record of ' . (mel_rel_key_ok($last) ? 'a release' : (mel_lp_key_parse($last) ? 'Lampac' :
             (mel_lib_key_ok($last) ? 'the disk' : 'ours'))) . " $last";
     mel_log('place' . ($e >= 1 ? " S{$s}E{$e}" : '') . ": $of, at $pos s" .
-        ($rec && mel_wh_full($rec[0], $rec[1]) ? ', watched' : '') . ($own ? ', its own the latest -> from 0' : ''));
-    return $own ? 0 : $pos;
+        ($why === 'by position' ? ', watched' : ($why === 'marked' ? ', marked watched' : '')) .
+        ($start < $pos ? ', its own the latest -> from 0' : ''));
+    return $start;
 }
 
 // Reply $a of handle_user_input as it goes to the shell: on a known firmware up to r24

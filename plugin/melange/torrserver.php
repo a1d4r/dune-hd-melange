@@ -1525,5 +1525,5 @@ function mel_ts_menu($in)
         return mel_error('err_list_expired');
     }
     list($scr) = mel_gc_scr_live($st, isset($in->parent_sel_state) ? $in->parent_sel_state : null);
-    return mel_ts_open($st, $i, mel_place($st, $st['rows'][$i]['hash']), $st['rid'], $scr);
+    return mel_ts_open($st, $i, mel_place($st, mel_row_rel($st['rows'][$i])), $st['rid'], $scr);
 }

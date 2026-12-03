@@ -2800,7 +2800,7 @@ function mel_gc_input($in)
         if (mel_is_p2p($r))
         {
             list($scr) = mel_gc_scr_live(Mel::$state, $raw);
-            return mel_ts_open(Mel::$state, $row, mel_place($st, $r['hash']), $st['rid'], $scr);
+            return mel_ts_open(Mel::$state, $row, mel_place($st, mel_row_rel($r)), $st['rid'], $scr);
         }
         $a = mel_play($st, $r, mel_place($st, mel_row_rel($r)), null, false, null, $st['rid']);
         if ($a[GuiAction::handler_string_id] === PLUGIN_VOD_PLAY_ACTION_ID)
