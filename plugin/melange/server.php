@@ -505,10 +505,23 @@ function mel_mt_add($srv, $link, $prefix, $folder, $total)
     return array('failed', 'srv_err_reply', trim("HTTP $code " . mel_mt_text($body)));
 }
 
+// The link of row $r of the online list to give away (the token of Lampac not on it yet): the first mirror of its
+// stream, else of the url of a play; '' none (a call without stream; a season: that of its episode comes with the
+// season).
+/**
+ * @param MelLpRow $r
+ * @return string
+ */
+function mel_srv_lp_link($r)
+{
+    $links = mel_lp_links($r['stream'] !== '' ? $r['stream'] : ($r['method'] === 'play' ? $r['url'] : ''));
+    return $links ? $links[0] : '';
+}
+
 // The submenu "Скачать на сервер" of the panel "Действия" of the online list $st (mel_lpv_actions) for its row $i: the
 // MeTube servers of the settings by their names, each lp_push of the row to it (k: its index among all the servers),
 // the cursor on the first; under the lines where the servers are set. null: no MeTube server, or the row has nothing
-// to give - no stream, not a play with a link, not a season (an episode: its link comes with the season).
+// to give - not a season (an episode: its link comes with the season) and no link (mel_srv_lp_link).
 /**
  * @param MelState $st
  * @param int $i
@@ -519,7 +532,7 @@ function mel_srv_lp_panel($st, $i)
     if (!isset($st['lp']['rows'][$i]))
         return null;
     $r = $st['lp']['rows'][$i];
-    if ($r['stream'] === '' && !($r['method'] === 'play' && $r['url'] !== '') && $r['method'] !== 'season')
+    if ($r['method'] !== 'season' && mel_srv_lp_link($r) === '')
         return null;
     $items = array();
     foreach (Mel::$settings['servers'] as $k => $s)
@@ -536,8 +549,8 @@ function mel_srv_lp_panel($st, $i)
 
 // lp_push of row i of the live online list to the MeTube server k (mel_lpv_input has checked the list) -> a dialog:
 // added or why not. A row of a season: its episode first, as ENTER (mel_lpv_episode, the windows of no episode). The
-// link: the first mirror of stream with the token of Lampac (mel_lp_send), else of the url of a play as it is; a call
-// without stream - none ("нет ссылки"). /add gets what is left of the operation, MEL_MT_BUDGET at most.
+// link: mel_srv_lp_link, that of stream with the token of Lampac (mel_lp_send); none - "нет ссылки". /add gets what is
+// left of the operation, MEL_MT_BUDGET at most.
 /**
  * @param stdClass $in
  * @return MelAction
@@ -573,17 +586,18 @@ function mel_srv_lp_push($in)
             return mel_lpv_failed($lang, $r, $f['why'], $f['detail']);
         $r = $f['row'];
     }
-    $links = mel_lp_links($r['stream'] !== '' ? $r['stream'] : ($r['method'] === 'play' ? $r['url'] : ''));
-    if (!$links)
+    $link = mel_srv_lp_link($r);
+    if ($link === '')
         return mel_lpv_failed($lang, $r, 'no_link', '');
     // stream is a call of Lampac to play: its provider wants the token; the url of a play goes as the player takes it.
-    $link = $r['stream'] !== '' ? mel_lp_send($links[0], Mel::$settings['lp']) : array($links[0]);
+    if ($r['stream'] !== '')
+        list($link) = mel_lp_send($link, Mel::$settings['lp']);
     list($prefix, $folder) = mel_mt_names($st, $r, $srv['category']);
     // Neither the link (the token, uid, the address of Lampac) nor the address of the server.
     mel_log("server: lampac row $i, " . mel_ep_tag($st) . ", server $k (MeTube), link " .
         ($r['stream'] !== '' ? 'stream' : 'url') . ', folder ' . ($folder !== '' ? $folder : 'none') . ($srv['no_verify'] ? ', certificate not verified' : ''));
     $total = (int) max(1, min(MEL_MT_BUDGET, floor($deadline - mel_lp_now() - 1)));
-    list($status, $key, $detail) = mel_mt_add($srv, $link[0], $prefix, $folder, $total);
+    list($status, $key, $detail) = mel_mt_add($srv, $link, $prefix, $folder, $total);
     return mel_srv_outcome($lang, $srv, $status, $key, $detail);
 }
 
