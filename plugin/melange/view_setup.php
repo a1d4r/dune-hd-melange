@@ -834,8 +834,8 @@ function mel_setup_fail_read()
     foreach (array('msg', 'log') as $k)
     {
         $v = isset($j[$k]) && is_string($j[$k]) ? trim((string) preg_replace('/[\x00-\x1F\x7F]+/', ' ', mel_utf8($j[$k]))) : '';
-        // msg goes to the window: not a %tr% key of the shell.
-        $r[$k] = mb_substr($k === 'msg' ? ltrim($v, '% ') : $v, 0, 300, 'UTF-8');
+        // msg goes to the window.
+        $r[$k] = mb_substr($k === 'msg' ? mel_no_tr_key($v) : $v, 0, 300, 'UTF-8');
     }
     return $r;
 }
@@ -1136,8 +1136,8 @@ function mel_quick_fail($r)
         return mel_error('err_quick_net', $e > 0 ? "curl $e" : '');
     if ($code === 429)
         return mel_error('err_quick_limit');
-    // Not a %tr% key of the shell in the window. Logged as it came: a secret with a leading "%" whole for the mask.
-    $say = ltrim($msg, '% ');
+    // Logged as it came: a secret with a leading "%" whole for the mask.
+    $say = mel_no_tr_key($msg);
     if ($say === '')
         return mel_error('err_quick_server', "HTTP $code");
     mel_log('error: err_quick_server (' . mel_reply_for_log($msg, 'mel_mask', '...') . ')');

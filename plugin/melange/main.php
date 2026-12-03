@@ -1691,13 +1691,13 @@ function mel_error_line($st, $sd)
     if ($why === '')
         $why = mel_str($st, 'description');
     // Only the icon: "[RD]" and "[TB]" tell two add-ons apart.
-    // No leading "%" (not a %tr% key of the shell): a name of "%" only - the reason alone.
-    $name = ltrim(trim(strval(preg_replace('/\\[\\s*[' . MEL_EMOJI . ']+\\s*\\]|[' . MEL_EMOJI . ']+/u', '', $name))), '% ');
+    // A name of "%" only - the reason alone.
+    $name = mel_no_tr_key(trim(strval(preg_replace('/\\[\\s*[' . MEL_EMOJI . ']+\\s*\\]|[' . MEL_EMOJI . ']+/u', '', $name))));
     $line = $name !== '' && $why !== '' && $name !== $why ? "$name: $why" : ($name !== '' ? $name : $why);
     // Runs of control bytes and spaces, C1 controls too -> one space. Two passes:
     // a repeated group recurses in PCRE 8.11, a long run kills php_server.
     $line = preg_replace('/[\x00-\x20\x7F]+/', ' ', strval(preg_replace('/\xC2[\x80-\x9F]/', ' ', $line)));
-    $line = ltrim(trim(strval(mel_mask(strval($line)))), '% ');
+    $line = mel_no_tr_key(trim(strval(mel_mask(strval($line)))));
     // Not UTF-8 would break the JSON of the whole dialog.
     if ($line === '' || !preg_match('//u', $line))
         return '?';

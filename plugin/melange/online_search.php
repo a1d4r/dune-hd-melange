@@ -615,8 +615,8 @@ function mel_lpv_result($run)
         $said = array();
         foreach ($v['why'] as $w)
         {
-            // A line of its own in the window: not a %tr% key of the shell; % alone - none.
-            $d = ltrim(trim($w['detail']), '% ');
+            // A line of its own in the window; % alone - none.
+            $d = mel_no_tr_key(trim($w['detail']));
             if ($w['why'] === 'accsdb' && $d !== '')
                 $said[] = $d;
         }
