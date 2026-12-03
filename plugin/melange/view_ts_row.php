@@ -2,9 +2,10 @@
 // The row "На TorrServer" of the catalog on a main screen (its data: the copy of ts_row.php, no request here): its tiles
 // in the order of the copy, "tors:<hash>" as the lines of the section (view_ts.php: ENTER and POP UP take them as
 // theirs). A torrent known by the history of Melange (mel_tsr_mid) is the tile of its movie (mel_cp_tile: its poster,
-// its rating, the badges of the disk and the history) and its panel is that of the catalog with one line of TorrServer
-// over the line of the history (owner 26.11.2026, (в) of the designer); another one is its poster (none - the plate 2E),
-// its panel 2C over the picture of TorrServer (B4 of the designer, owner 26.11.2026). ENTER on the title of the row: the
+// its rating, the badges of the disk and the history) and its panel is that of the catalog with the line of TorrServer
+// in place of the cast of its block C1 (owner 26.11.2026, (в) of the designer: near the line of the history, which the
+// block of one height keeps in its place); another one is its poster (none - the plate 2E), its panel 2C over the
+// picture of TorrServer (B4 of the designer, owner 26.11.2026). ENTER on the title of the row: the
 // section. Needs ts_row.php, view_ts.php, view_catalog.php, continue.php, progress.php, kit.php, main.php. PHP 5.3.6,
 // firmware API only.
 
@@ -13,10 +14,6 @@
 // vod_r on the right, under our mask.
 define('MEL_TSR_CARD', 'plugin_file://img/tsr1_card.jpg');
 define('MEL_TSR_BG', 'plugin_file://img/tsr1_bg.jpg');
-// The icon of the line of TorrServer of the panel of a known tile (L2 of the designer), its size and the gap after it.
-define('MEL_TSR_LINE_ICON', 'plugin_file://img/tsr1_line.png');
-define('MEL_TSR_LINE_ICON_WH', 32);
-define('MEL_TSR_LINE_GAP', 14);
 
 // The row of tab $tab ('movie', 'series') of main screen $from in language $lang: its title (tsl_title), its tiles of the
 // copy (MEL_TSR_MAX at most), no "Show all" tile, no flag; ENTER on its title - the section over $from (mel_tsl_open_act).
@@ -105,20 +102,20 @@ function mel_tsr_plate($text)
 }
 
 // The panel of a tile not known, $tile of the copy (null: not in it - an empty panel, not the one of the tile before)
-// in language $lang (2C) -> array(title, lines array(text, colour, least px), the description): the title, "73 файла ·
-// 51.6 ГБ", "Добавлено 18 сентября", the rest of the name (mel_tsl_texts by the copy: no list read).
+// in language $lang (2C) -> array(title, the data of the block C1 of the panel, MelKit::facts): the title; the line of
+// facts «73 файла · 51.6 ГБ · добавлено 18 сентября» (mel_tsr_line_text, as of a known tile), the rest of the name the
+// description (mel_tsl_texts by the copy: no list read).
 /**
  * @param MelTsrTile|null $tile
  * @param string $lang
- * @return array{string, list<array{string, string, int}>, string}
+ * @return array{string, array{facts?: list<string>, desc?: string}}
  */
 function mel_tsr_info($tile, $lang)
 {
     if ($tile === null)
-        return array('', array(), '');
+        return array('', array());
     $t = mel_tsl_texts($tile, $lang);
-    return array($t['head'], array(array($t['facts'], MEL_CATV_TEXT_COLOR, MEL_CATV_DATA_MIN_PX),
-        array($t['added'], MEL_CATV_TEXT_COLOR, MEL_CATV_DATA_MIN_PX)), $t['rest']);
+    return array($t['head'], array('facts' => array(mel_tsr_line_text($tile, $lang)), 'desc' => $t['rest']));
 }
 
 // The text of the line of TorrServer of the panel of a known tile, $tile of the copy, in language $lang: «1 файл ·
@@ -138,29 +135,6 @@ function mel_tsr_line_text($tile, $lang)
         $parts[] = mel_size_str($tile['e']['size'], $lang);
     $parts[] = mel_tsl_added($tile['e'], $lang, 'tsl_added_lc');
     return implode(' · ', array_filter($parts, 'strlen'));
-}
-
-// The line of TorrServer of the panel (mel_tsr_line_text) at $y of the panel, LINE_H high: the icon L2 on the left,
-// its middle at the middle of the capitals of the text, the text after it to the right edge of the panel (wider than
-// MEL_CATV_TEXT_W of the other lines: a size and a day of a year fit so at 28-30 px) in MEL_CATV_LINE_PX, smaller down
-// to MEL_CATV_DATA_MIN_PX to fit, cut with "…" then.
-/**
- * @param string $text
- * @param int $y
- * @return list<array<string, mixed>>
- */
-function mel_tsr_line($text, $y)
-{
-    $x = MEL_TSR_LINE_ICON_WH + MEL_TSR_LINE_GAP;
-    $wh = MEL_TSR_LINE_ICON_WH;
-    $w = MEL_CATV_PANE_W - $x;
-    $fit = mel_catv_fit(mel_clean($text), MEL_CATV_LINE_PX, MEL_CATV_DATA_MIN_PX, $w);
-    $l = mel_catv_info_label($fit[1], $fit[0], MEL_CATV_TEXT_COLOR, $w, MEL_CATV_LINE_H, $y);
-    $l[GComponentDef::geom_def][GCompGeometryDef::align_def][GCompAlignDef::x] = $x;
-    // A label with no GCOMP_OPT_TTF_LAYOUT_FIX has the capitals (0.713 of the size high) (size - capitals) / 2 under the
-    // middle of its box: 4 px at 26-30 px; the icon as much lower than the middle.
-    $iy = $y + intval((MEL_CATV_LINE_H - $wh) / 2) + intval(round($fit[0] * (1 - 0.713) / 2));
-    return array(mel_gc_image(mel_gc_at($wh, $wh, 0, $iy), MEL_TSR_LINE_ICON), $l);
 }
 
 // The background of the panel of a tile not known (the shape of mel_catv_card) in the mode $on (cat_logo): the picture

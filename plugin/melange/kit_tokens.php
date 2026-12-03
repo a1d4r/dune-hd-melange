@@ -139,6 +139,8 @@ define('MEL_K_CARD_TEXT_W', 820);
 define('MEL_K_SEASON_TAB_GAP', 8);
 define('MEL_K_SEASON_TAB_PAD', 14);
 define('MEL_K_SEASON_SLOT', 34);
+define('MEL_K_INFO_BAR_W', 280);
+define('MEL_K_INFO_BAR_H', 6);
 define('MEL_K_KEY_H', 40);
 define('MEL_K_KEY_W', 44);
 define('MEL_K_KEY_PAD', 16);
@@ -237,6 +239,7 @@ define('MEL_K_ICON_MENU', 28);
 define('MEL_K_ICON_INFO', 28);
 define('MEL_K_ICON_MORE_BELOW', 36);
 define('MEL_K_ICON_POPUP', 48);
+define('MEL_K_ICON_HISTORY', 26);
 
 // Icon -> text: from the right of the place of the icon (its size) to the text.
 define('MEL_K_ICON_GAP_BUTTON', 16);

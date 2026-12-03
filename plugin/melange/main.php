@@ -100,6 +100,7 @@ require_once dirname(__FILE__) . '/view_setup.php';
 require_once dirname(__FILE__) . '/catalog.php';
 require_once dirname(__FILE__) . '/catalog_card.php';
 require_once dirname(__FILE__) . '/view_catalog.php';
+require_once dirname(__FILE__) . '/view_catalog_info.php';
 require_once dirname(__FILE__) . '/view_catalog_rows.php';
 require_once dirname(__FILE__) . '/continue.php';
 require_once dirname(__FILE__) . '/cp_meta.php';

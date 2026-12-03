@@ -51,6 +51,9 @@ define('MEL_PG_INFO_GAP', 47);
 define('MEL_PG_INFO_TICK', 'plugin_file://%shell_ext%/icons/watched_small.png');
 // The tick: 40 wide, 20 px right of the text.
 define('MEL_PG_INFO_TICK_W', 60);
+// The picture of the tick (mel_catv_hist_row of the info panel): its size.
+define('MEL_PG_INFO_TICK_PW', 40);
+define('MEL_PG_INFO_TICK_PH', 30);
 // The clock of the line of a series waiting for its next episode, in place of the bar: this wide and high, the text GAP
 // px right of it.
 define('MEL_PG_INFO_SOON_WH', 26);
@@ -738,19 +741,6 @@ function mel_pg_info_text($b, $lang)
 function mel_pg_info_w($text, $tail, $px)
 {
     return mel_gc_w($text, $px) + ($tail !== '' ? mel_gc_w($tail, $px) : 0);
-}
-
-// The line of the panel at $y, 40 high, of words $text alone (a title of "Мой список" with no history), as the text of
-// mel_pg_info_line with no bar: at the left edge of the column, cut with "…" to it.
-/**
- * @param string $text
- * @param int $y
- * @return list<array<string, mixed>>
- */
-function mel_pg_info_words($text, $y)
-{
-    return array(mel_catv_info_label(mel_gc_cut_w($text, MEL_PG_INFO_PX, MEL_CATV_TEXT_W), MEL_PG_INFO_PX, MEL_CATV_TEXT_COLOR, -1,
-        MEL_PG_INFO_H, $y - 3, array(GCompTtfLabelDef::valign => VALIGN_CENTER)));
 }
 
 // The line of the panel of badge $b at $y, 40 high: the bar (full when watched, none of it of the next episode), the

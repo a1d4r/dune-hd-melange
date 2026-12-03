@@ -57,12 +57,11 @@ define('MEL_CATV_MAINS', 4);
 // A main screen built this many s at most after the player that invalidated it (MelCat::$inv_t) logs the time since; later
 // it is not of that operation (the shell built it when the user came back to it).
 define('MEL_CATV_INV_LOG_S', 10);
-// The info panel, on the info_r of the native one (movie_helper.php of shell_ext), its colours
-// and sizes of text: a title in TEXT_W, one line as large as fits from TITLE_PX down to
-// TITLE_MIN_PX, else 2 lines of TITLE2_PX, its bottom at TITLE_BOTTOM (SUB_H higher over the
-// English name); then lines of 30 px from LINES_Y (to fit TEXT_W the genres down to 26 px, the cast
-// loses names), then the description. Names up to 197, descriptions up to 1096
-// characters were seen. DESC_CHARS: of the text of an item of the grid.
+// The info panel on the info_r of the native one (movie_helper.php of shell_ext), PANE_W x PANE_H: its look is of the
+// kit (mel_catv_info). The rest - the title, the lines of 30 px from LINES_Y and the description of the panel before
+// the kit (a title in TEXT_W, one line as large as fits from TITLE_PX down to TITLE_MIN_PX, else 2 lines of TITLE2_PX;
+// the genres down to 26 px) - are of the own card until it is on the kit (stage 9, K5). Names up to 197, descriptions
+// up to 1096 characters were seen. DESC_CHARS: of the text of an item of the grid.
 define('MEL_CATV_PANE_W', 950);
 define('MEL_CATV_PANE_H', 560);
 define('MEL_CATV_TEXT_W', 800);
@@ -70,8 +69,6 @@ define('MEL_CATV_TITLE_PX', 88);
 define('MEL_CATV_TITLE_MIN_PX', 60);
 define('MEL_CATV_TITLE2_PX', 48);
 define('MEL_CATV_TITLE_H', 120);
-// TITLE_BOTTOM: PANE_Y + 216 = 256 is the bottom of the logo of a card: baked into card/v1 (MEL_CATV_CARD).
-define('MEL_CATV_TITLE_BOTTOM', 216);
 define('MEL_CATV_LINES_Y', 229);
 define('MEL_CATV_LINE_PX', 30);
 define('MEL_CATV_LINE_H', 46);
@@ -82,7 +79,6 @@ define('MEL_CATV_DESC_HIST', 3);
 define('MEL_CATV_DESC_MID', 32);
 define('MEL_CATV_TITLE_COLOR', '#FFFFFFE0');
 define('MEL_CATV_TEXT_COLOR', '#FFAFAFA0');
-define('MEL_CATV_CAST_COLOR', '#FFFFFF40');
 // The numbers of the ratings in the line of facts: white as the title, the rest of it grey.
 define('MEL_CATV_RATE_COLOR', MEL_CATV_TITLE_COLOR);
 // The line of facts (mel_catv_facts_labels): the ratings and the Russian age marks in outlined
@@ -101,12 +97,6 @@ define('MEL_CATV_AGE_W', 73);
 define('MEL_CATV_PLATE_GAP', 12);
 define('MEL_CATV_REST_GAP', 18);
 define('MEL_CATV_AGE_GAP', 16);
-// The English name under the title (info_ntitle of movie_helper.php): 36 px down to 20, 2 lines.
-define('MEL_CATV_SUB_PX', 36);
-// SUB_H: the height of the English name under a title of text.
-define('MEL_CATV_SUB_H', 46);
-define('MEL_CATV_SUB_MIN_PX', 20);
-define('MEL_CATV_SUB_COLOR', '#FF808080');
 define('MEL_CATV_DESC_CHARS', 360);
 // The TMDB size of a background; w780 if the shell runs short of memory.
 define('MEL_CATV_BG_SIZE', 'w1280');
@@ -1979,6 +1969,27 @@ function mel_catv_fact_parts($t, $lang)
     return array('rates' => $rates, 'rest' => array_values($rest), 'age' => $t['age']);
 }
 
+// The data of the block C1 (MelKit::facts) of tile $t in language $lang - of the info panel, the own card and the head
+// of a poster alike (stage 9, round c6): the ratings and the age of mel_catv_fact_parts; the line of facts its year and
+// runtime with no «Сериал» (the first of the rest of a series), the genres and the country of mel_catv_genre_parts;
+// «В ролях» and the cast of the tile; its description. $over: what the caller knows better, over these (the own card:
+// the seasons, the countries and the cast of its meta).
+/**
+ * @param MelCatTile $t
+ * @param string $lang
+ * @param array<string, mixed> $over
+ * @return array{ratings?: list<array{string, string, string}>, age?: string, facts?: list<string>, genres?: list<string>, countries?: list<string>, people_label?: string, people?: list<string>, desc?: string}
+ */
+function mel_catv_c1($t, $lang, $over = array())
+{
+    $p = mel_catv_fact_parts($t, $lang);
+    list($g, $c) = mel_catv_genre_parts($t, $lang);
+    $d = array('ratings' => $p['rates'], 'age' => $p['age'], 'facts' => array_slice($p['rest'], $t['type'] === 'series' ? 1 : 0),
+        'genres' => $g, 'countries' => $c !== '' ? array($c) : array(), 'people_label' => mel_tr($lang, 'card_cast'),
+        'people' => $t['cast'], 'desc' => $t['description']);
+    return array_merge($d, $over);
+}
+
 // The facts as text, a part a string: "КП 7.7", "IMDb 7.3", "2020", "1 ч 53 мин", "18+".
 /**
  * @param array{rates: list<array{string, string, string}>, rest: list<string>, age: string} $parts
@@ -2069,20 +2080,6 @@ function mel_catv_genre_line($t, $lang, $countries = null)
             break;
     }
     return $line;
-}
-
-// The cast of the panel: the names as fit TEXT_W at 30 px, the last ones dropped whole, one at
-// least; one too long is cut with "…".
-/**
- * @param MelCatTile $t
- * @return string
- */
-function mel_catv_cast_line($t)
-{
-    $names = array_map('mel_clean', $t['cast']);
-    while (count($names) > 1 && mel_gc_w(implode(', ', $names), MEL_CATV_LINE_PX) > MEL_CATV_TEXT_W)
-        array_pop($names);
-    return mel_gc_cut_w(implode(', ', $names), MEL_CATV_LINE_PX, MEL_CATV_TEXT_W);
 }
 
 // An item of the grid: the lines of the panel in one, "·" between the parts.
@@ -2678,7 +2675,24 @@ function mel_catv_all_rows($url, $ids)
     return $out ? $out : array(mel_catv_all_def('none', array()));
 }
 
-// --- The info panel: on every focus move, from memory only.
+// --- The info panel: on every focus move, from memory only (view_catalog_info.php, on the kit). The helpers here draw
+// the panel before the kit: of the own card until it is on the kit (stage 9, K5).
+
+// The panel of the rows (PluginRowsInfo::info_defs) round the panels $children: info_r of the shell whole, from its
+// corner (the frame of the shell, not a place of a layout), drawn at once (PREPAINT), dimmed by the shell as its own.
+/**
+ * @param list<MelGcComp> $children
+ * @return MelGcComp
+ */
+function mel_catv_pane($children)
+{
+    $pane = mel_gc_panel('info_pane', mel_gc_at(MEL_CATV_PANE_W, MEL_CATV_PANE_H, 0, 0), $children, GCOMP_OPT_PREPAINT);
+    $pane[GComponentDef::extra_variant_defs] = array(array(
+        GCompVariantDef::ref_id => 'info_inf_dimmed',
+        GCompVariantDef::geom_def => null,
+        GCompVariantDef::props => array('alpha' => 64)));
+    return $pane;
+}
 
 // A label of the panel $w x $h at $y ($h -1: as high as its text). Options 0: as the
 // native lines and description (GCompsFactory::label), else as its title (label_v2).
@@ -2836,187 +2850,15 @@ function mel_catv_hist_last()
     return MEL_CATV_LINES_Y + 3 * MEL_CATV_LINE_H + 13 + (MEL_CATV_DESC_HIST - 1) * (MEL_CATV_LINE_PX + 5);
 }
 
-// The y of the line of the history of the panel (mel_pg_info_line, mel_pg_info_words) in it, at one place whatever the
-// lines over it: its middle MEL_PG_INFO_GAP under the middle of the last line of such a description
-// (mel_catv_hist_last). The own card of a movie has its line there too (mel_oc_hist), so it does not jump on the way.
+// The y of the line of the history (mel_pg_info_line) of the own card of a movie in the panel before the kit (mel_oc_hist,
+// until the card is on the kit, stage 9 K2), at one place whatever the lines over it: its middle MEL_PG_INFO_GAP under
+// the middle of the last line of such a description (mel_catv_hist_last).
 /**
  * @return int
  */
 function mel_catv_hist_y()
 {
     return mel_catv_hist_last() + MEL_CATV_DESC_MID + MEL_PG_INFO_GAP - intval(MEL_PG_INFO_H / 2);
-}
-
-// The panel on the coordinates of the native one (movie_helper.php, the same info_r), 30 px lower,
-// nearer the rows: the title (mel_catv_title_label), none when the background has the logo in its
-// place (mel_catv_card); without the logo, the English name of the tile under the title when it is not
-// the title (native_title of dunemdb_cache.php: of a title not in English, as those of the catalog are
-// in any interface), the title higher by its height. Then the facts, the genres and the
-// country, the cast: lines LINE_H high from MEL_CATV_LINES_Y; the description 13 px under the last one, as many lines
-// as the rest of the panel holds, as the native one counts them; the line of the history of a card watched or begun
-// (mel_pg_info_line; a title of "Мой список" with " · В моём списке" at its end, one not watched with these words
-// alone, mel_pg_info_words) under it at one place, the description the lines over it. No line for an empty field, the
-// next ones go up.
-// "Show all": the name of the row and the caption of the tile. null without a tile (mel_catv_tile) or a row in memory or a copy
-// (mel_catv_all_list: a stub, a message). No label with an empty text: whether the shell takes one is not known.
-/**
- * @param stdClass $in
- * @return MelAction|null
- */
-function mel_catv_info($in)
-{
-    $id = mel_catv_in($in, 'item_id');
-    // The focus of the screen "На диске": its tick asks the meta of its row (mel_disk_focus_step). The panel of the
-    // same tile asked again (the shell after clear_cache, mel_disk_panel_anew): the focus has not moved.
-    $focus = mel_disk_mid_of($id);
-    if ($focus === '' || $focus !== MelDisk::$focus)
-        MelDisk::$focus_t = microtime(true);
-    MelDisk::$focus = $focus;
-    // A tile of "На TorrServer" (view_ts_row.php): its tile of the copy, the card of its movie by the history.
-    $hash = mel_tsl_hash_of($id);
-    if ($hash !== '')
-    {
-        $tsr = mel_tsr_tile($hash);
-        $mid = mel_tsr_mid($hash);
-        $t = $mid !== '' ? mel_cp_tile($mid) : null;
-    }
-    else
-    {
-        $tsr = null;
-        $mid = mel_cp_mid_of($id);
-        $t = mel_catv_tile($id, mel_tv_is_key(mel_catv_in($in, 'folder_key')), true);
-    }
-    // A tile of "На TorrServer" not known by the history.
-    $ts_plain = $hash !== '' && !$t;
-    $more_url = mel_catv_more_url($id);
-    $more = $more_url !== '' ? mel_catv_all_list($more_url, false) : null;
-    // Not known: 2C (mel_tsr_info), the picture of TorrServer; no history, no "Мой список".
-    if ($ts_plain)
-    {
-        list($name, $lines, $desc) = mel_tsr_info($tsr, mel_catv_ui_lang());
-        $sub = '';
-        $facts = array();
-    }
-    else if ($t)
-    {
-        $name = $t['name'];
-        $sub = $t['englishTitle'] !== $name ? $t['englishTitle'] : '';
-        $lang = mel_catv_ui_lang();
-        $facts = mel_catv_facts($t, $lang);
-        $lines = array(array(mel_catv_genre_line($t, $lang), MEL_CATV_TEXT_COLOR, MEL_CATV_DATA_MIN_PX),
-            array(mel_catv_cast_line($t), MEL_CATV_CAST_COLOR, MEL_CATV_LINE_PX));
-        $desc = $t['description'];
-    }
-    // "Show all" of the row "На диске" (mel_disk_all_url): the name of the row, no listing of it.
-    else if ($more || mel_disk_all_url($id) !== '')
-    {
-        $name = $more ? $more['st']['row']['name'] : mel_tr(mel_catv_ui_lang(), 'disk_row');
-        $sub = '';
-        $facts = array();
-        $lines = array(array(mel_clean(mel_tr(mel_catv_ui_lang(), 'cat_more')), MEL_CATV_TEXT_COLOR, MEL_CATV_LINE_PX));
-        $desc = '';
-    }
-    // The hint of an empty "Мой список": its name and what it is for (the tile has the short words).
-    else if (mel_mlv_is_hint($id))
-    {
-        $name = mel_tr(mel_catv_ui_lang(), 'ml_title');
-        $sub = '';
-        $facts = array();
-        $lines = array();
-        $desc = mel_tr(mel_catv_ui_lang(), 'ml_hint');
-    }
-    else
-        return null;
-    $labels = array();
-    $name = mel_clean($name);
-    list($on) = mel_catv_id_mode($id);
-    $card = $ts_plain ? mel_tsr_card($on) : mel_catv_card($t, $on);
-    // None under the logo. Cut here to 2 lines of the least size, "…" on the last one; the shell sizes it down to them.
-    $sub = $card['logo'] ? '' : implode(' ', mel_gc_wrap(mel_clean($sub), MEL_CATV_SUB_MIN_PX, MEL_CATV_TEXT_W, 2, true));
-    $bottom = MEL_CATV_TITLE_BOTTOM - ($sub !== '' ? MEL_CATV_SUB_H : 0);
-    if ($name !== '' && !$card['logo'])
-        $labels[] = mel_catv_title_label($name, $bottom);
-    if ($sub !== '')
-        $labels[] = mel_catv_info_label($sub, MEL_CATV_SUB_PX, MEL_CATV_SUB_COLOR, MEL_CATV_TEXT_W, MEL_CATV_SUB_H, $bottom + 4,
-            array(GCompTtfLabelDef::max_num_lines => 2, GCompTtfLabelDef::min_font_size => MEL_CATV_SUB_MIN_PX,
-                GCompTtfLabelDef::line_spacing => 0));
-    $y = MEL_CATV_LINES_Y;
-    if ($facts)
-    {
-        $labels = array_merge($labels, mel_catv_facts_labels($facts, $y));
-        $y += MEL_CATV_LINE_H;
-    }
-    foreach ($lines as $l)
-    {
-        if ($l[0] === '')
-            continue;
-        $fit = mel_catv_fit($l[0], MEL_CATV_LINE_PX, $l[2], MEL_CATV_TEXT_W);
-        $labels[] = mel_catv_info_label($fit[1], $fit[0], $l[1], MEL_CATV_TEXT_W, MEL_CATV_LINE_H, $y);
-        $y += MEL_CATV_LINE_H;
-    }
-    // Lines of 30 px 5 px apart, 13 px under the last line; cut here to them, "…" on the last one; the shell, with a
-    // little more room, breaks them no sooner.
-    $y += 13;
-    $step = MEL_CATV_LINE_PX + 5;
-    $n = intval((MEL_CATV_PANE_H - $y - MEL_CATV_LINE_PX) / $step);
-    // The line of the history (mel_pg_info_line), V2b of the designer: under the description, as the native one, at one
-    // place whatever the length of the description and the lines over it (mel_catv_hist_y); the description as many
-    // lines as are over it.
-    // A title of "Мой список": " · В моём списке" after it; in the list with no history the words alone there. A tile of
-    // the row "На диске": of the card its tile has (mel_disk_badge).
-    $disk = $t && $mid === '' ? mel_disk_mid_of($id) : '';
-    $b = $t ? ($mid !== '' ? mel_cp_badge($mid, $t['type']) : ($disk !== '' ? mel_disk_badge($disk, $t) :
-        mel_pg_tile_badge($t))) : null;
-    $ml = $t && mel_ml_in($t, $mid) !== '' ? mel_tr(mel_catv_ui_lang(), 'ml_in') : '';
-    $hist = array();
-    if ($b || $ml !== '')
-    {
-        $n = min($n, intval((mel_catv_hist_last() - $y) / $step) + 1);
-        $hy = mel_catv_hist_y();
-        $hist = $b ? mel_pg_info_line($b, $hy, mel_catv_ui_lang(), $ml !== '' ? " · $ml" : '') : mel_pg_info_words($ml, $hy);
-    }
-    // A known tile of "На TorrServer" in the copy: its line (mel_tsr_line, (в) of the designer) in place of the last
-    // line of such a description over the line of the history (none: at its place); the description the lines over it,
-    // 13 px over it as under the cast.
-    if ($t && $tsr)
-    {
-        $ty = $hist ? mel_catv_hist_last() : mel_catv_hist_y();
-        $n = min($n, intval(($ty - 13 - $y + 5) / $step));
-        $hist = array_merge(mel_tsr_line(mel_tsr_line_text($tsr, mel_catv_ui_lang()), $ty), $hist);
-    }
-    $desc = implode(' ', mel_gc_wrap(mel_clean($desc), MEL_CATV_LINE_PX, MEL_CATV_TEXT_W, $n, true));
-    if ($desc !== '')
-        $labels[] = mel_catv_info_label($desc, MEL_CATV_LINE_PX, MEL_CATV_TEXT_COLOR, MEL_CATV_TEXT_W, -1, $y,
-            array(GCompTtfLabelDef::max_num_lines => $n, GCompTtfLabelDef::line_spacing => 5));
-    $labels = array_merge($labels, $hist);
-    $pane = array(
-        GComponentDef::geom_def => array(
-            GCompGeometryDef::w => MEL_CATV_PANE_W,
-            GCompGeometryDef::h => MEL_CATV_PANE_H,
-            GCompGeometryDef::align_def => array(GCompAlignDef::x => 0, GCompAlignDef::y => 0)),
-        GComponentDef::kind => GCOMPONENT_PANEL,
-        GComponentDef::id => 'info_pane',
-        GComponentDef::options => GCOMP_OPT_PREPAINT,
-        GComponentDef::specific_def => array(GCompPanelDef::children => $labels),
-        GComponentDef::extra_variant_defs => array(array(
-            GCompVariantDef::ref_id => 'info_inf_dimmed',
-            GCompVariantDef::geom_def => null,
-            GCompVariantDef::props => array('alpha' => 64))));
-    $info = array(
-        PluginRowsInfo::info_defs => array($pane),
-        PluginRowsInfo::bg_url => $card['bg'],
-        PluginRowsInfo::nl_bg_url => $card['nl'],
-        PluginRowsInfo::mask_url => $card['mask'],
-        PluginRowsInfo::bg_poster_mode => false,
-        PluginRowsInfo::playback_urls => null,
-        PluginRowsInfo::item_id => $id);
-    if (mel_catv_in($in, 'folder_key') !== '')
-        $info[PluginRowsInfo::folder_key] = mel_catv_in($in, 'folder_key');
-    return array(
-        GuiAction::handler_string_id => PLUGIN_UPDATE_ROWS_INFO_ACTION_ID,
-        GuiAction::data => array(
-            PluginUpdateRowsInfoActionData::info => $info,
-            PluginUpdateRowsInfoActionData::post_action => null));
 }
 
 // --- Input.
