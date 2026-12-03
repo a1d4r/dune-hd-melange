@@ -40,6 +40,8 @@ define('MEL_TRIM', " \t\r\n\x0B");
 // Path segments of the manifest base this long or longer are hidden in the
 // log wherever they are (UUID and config password of a public instance).
 define('MEL_MASK_SEGMENT', 16);
+// The longest regex of the secrets of mel_mask_pw, bytes of its text.
+define('MEL_MASK_RE', 8192);
 
 // AIOStreams manifest address as typed or stored -> the URL to use, or ''
 // when it does not fit: http(s)://host[:port]/path/manifest.json, printable
@@ -1266,8 +1268,13 @@ function mel_mask_host($s, $aio, $tag)
         $tag, $s);
 }
 
-// The secrets $pw of 4+ bytes in $s -> "***": as written, JSON-escaped and URL-encoded (rawurlencode and
-// urlencode, once or twice, %XX in upper and lower case); a longer form first.
+// The secrets $pw of 4+ bytes in $s -> "***", each character of them in any of its forms, mixed as they come: as
+// written, %XX (the hex in either case), %25XX (encoded twice), JSON-escaped ("\/", "\u043f"), a space also "+" (%2B).
+// Encoders keep different characters as written (encodeURIComponent "!", Python quote "/", Go PathEscape "@"): one
+// regex takes every mix. A letter or digit only as written, its case kept; a character of UTF-8 by its bytes (by
+// bytes all of it when not UTF-8). A longer secret first. A regex that fails -> "".
+// The regexes go in parts of MEL_MASK_RE bytes at most: PCRE compiles 64 KB at most (58 sources of Lampac); a secret
+// of a longer one (a segment of a link of 1800 "%") alone by its forms as written, JSON-escaped and encoded.
 /**
  * @param string $s
  * @param list<string> $pw
@@ -1275,38 +1282,69 @@ function mel_mask_host($s, $aio, $tag)
  */
 function mel_mask_pw($s, $pw)
 {
-    // The forms of the last lists: the mask runs on every line of a log.
+    // The regexes of the last lists: the mask runs on every line of a log.
     static $memo = array();
     $k = implode("\n", $pw);
     if (!isset($memo[$k]))
     {
-        $lc = function ($m)
-        {
-            return strtolower($m[0]);
-        };
         $f = array();
+        $n = array();
         foreach ($pw as $p)
         {
             if (strlen($p) < 4)
                 continue;
-            $f[] = $p;
-            $f[] = substr(json_encode($p), 1, -1);
-            // Encoded twice, the lower case is of the inner %xx ("%252f"): the outer one is "%25".
-            foreach (array('rawurlencode', 'urlencode') as $fn)
+            // Not UTF-8: preg_split of 5.3 gives it whole, no false.
+            $u = preg_match('//u', $p) ? preg_split('//u', $p, -1, PREG_SPLIT_NO_EMPTY) : false;
+            $re = '';
+            foreach ($u ? $u : str_split($p) as $c)
             {
-                $e = $fn($p);
-                $l = (string) preg_replace_callback('~%[0-9A-F]{2}~', $lc, $e);
-                array_push($f, $e, $l, $fn($e), $fn($l));
+                if (preg_match('~^[A-Za-z0-9]\z~', $c))
+                {
+                    $re .= $c;
+                    continue;
+                }
+                $e = '';
+                foreach (str_split($c) as $b)
+                    $e .= '%(?:25)?(?i:' . bin2hex($b) . ')';
+                $a = array(preg_quote($c, '~'), $e);
+                // json_encode of a byte not of UTF-8: null and a warning.
+                $j = $u || ord($c) < 0x80 ? substr(json_encode($c), 1, -1) : '';
+                if ($j !== '' && $j !== $c)
+                    $a[] = '(?i:' . preg_quote($j, '~') . ')';
+                if ($c === ' ')
+                    $a[] = '\\+|%(?:25)?(?i:2b)';
+                $re .= '(?:' . implode('|', $a) . ')';
+            }
+            $f[$re] = $p;
+            $n[$re] = strlen($p);
+        }
+        arsort($n);
+        $steps = array();
+        $part = '';
+        foreach (array_keys($n) as $re)
+        {
+            if ($part !== '' && strlen($part) + strlen($re) >= MEL_MASK_RE)
+            {
+                $steps[] = "~$part~";
+                $part = '';
+            }
+            if (strlen($re) < MEL_MASK_RE)
+                $part .= ($part !== '' ? '|' : '') . $re;
+            else
+            {
+                $p = $f[$re];
+                $steps[] = array(urlencode($p), rawurlencode($p), preg_match('//u', $p) ? substr(json_encode($p), 1, -1) : $p, $p);
             }
         }
-        $f = array_values(array_unique($f));
-        $n = array_map('strlen', $f);
-        array_multisort($n, SORT_DESC, $f);
+        if ($part !== '')
+            $steps[] = "~$part~";
         if (count($memo) >= 8)
             $memo = array();
-        $memo[$k] = $f;
+        $memo[$k] = $steps;
     }
-    return str_replace($memo[$k], '***', $s);
+    foreach ($memo[$k] as $st)
+        $s = is_array($st) ? str_replace($st, '***', $s) : (string) preg_replace($st, '***', $s);
+    return $s;
 }
 
 // A log line with the secrets hidden: the manifest base ($base, '' when not
@@ -1444,7 +1482,9 @@ function mel_mask_net_steps()
     $h = '[0-9A-Fa-f]{1,4}';
     return array(
         array(mel_url_re(), 'mel_mask_url'),
-        array('~(<(?:aio|ts|server|jacred|lampac)>(?::[0-9]+)?)(?:\\\\?/|[?#])[^\s\'"]*~', '$1/…'),
+        // The path also encoded ("<aio>%2Fstremio%2F…", "%3F", twice "%252F"), the port too ("%3A3001").
+        array('~(<(?:aio|ts|server|jacred|lampac)>(?:(?::|%(?:25)?3[Aa])[0-9]+)?)(?:\\\\?/|[?#]|%(?:25)?(?:2[Ff]|3[Ff]|23))' .
+            '[^\s\'"]*~', '$1/…'),
         // IPs. Not a time ("16:04:43"): 8 groups or "::"; IPv4-mapped too. A digit in
         // it: not a C++ name of hex letters ("DB::add", "Face::Bad"). At most 7
         // groups by "::": an unbounded group repeat overflows the PCRE stack.
