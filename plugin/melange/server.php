@@ -547,45 +547,32 @@ function mel_srv_lp_panel($st, $i)
         'note' => mel_tr($st['lang'], 'srv_note'));
 }
 
-// lp_push of row i of the live online list to the MeTube server k (mel_lpv_input has checked the list) -> a dialog:
-// added or why not. A row of a season: its episode first, as ENTER (mel_lpv_episode, the windows of no episode). The
+// lp_push of row i of the live online list $st to the MeTube server k (mel_lpv_input has checked the list) -> a dialog:
+// added or why not. The row as ENTER takes it (mel_lpv_act_row: shown, of a season its episode; else its window). The
 // link: mel_srv_lp_link, that of stream with the token of Lampac (mel_lp_send); none - "нет ссылки". /add gets what is
 // left of the operation, MEL_MT_BUDGET at most.
 /**
  * @param stdClass $in
+ * @param MelState $st
  * @return MelAction
  */
-function mel_srv_lp_push($in)
+function mel_srv_lp_push($in, $st)
 {
-    $st = Mel::$state;
     $servers = Mel::$settings['servers'];
     $k = isset($in->k) && is_string($in->k) && preg_match('/^[0-9]$/D', $in->k) ? intval($in->k) : -1;
-    $i = isset($in->i) && is_string($in->i) && preg_match('/^[0-9]{1,3}$/D', $in->i) ? intval($in->i) : -1;
-    $L = mel_lpv_lines($st['lp']);
-    $shown = false;
-    foreach ($L as $j => $l)
-        $shown = $shown || mel_lpv_row_of($L, $j) === $i;
-    if ($i < 0 || !$shown || !isset($servers[$k]) || $servers[$k]['type'] !== 'mt')
+    if (!isset($servers[$k]) || $servers[$k]['type'] !== 'mt')
     {
-        mel_log('server: lampac push of no row shown or no such MeTube server');
+        mel_log('server: lampac push to no such MeTube server');
         return mel_error('err_list_expired');
     }
-    $srv = $servers[$k];
-    $lang = $st['lang'];
-    $r = $st['lp']['rows'][$i];
+    $i = isset($in->i) && is_string($in->i) && preg_match('/^[0-9]{1,3}$/D', $in->i) ? intval($in->i) : -1;
     $left = Mel::$t0 > 0 ? MEL_OP_BUDGET - (microtime(true) - Mel::$t0) : MEL_OP_BUDGET;
     $deadline = mel_lp_now() + $left;
-    if ($r['method'] === 'season')
-    {
-        $f = mel_lpv_episode(Mel::$settings['lp'], $st['lp'], $r, $st['e'] > 0 ? $st['s'] : 0, max(0, $st['e']),
-            $deadline);
-        $no = mel_lpv_no_ep($st, $r, $f);
-        if ($no)
-            return $no;
-        if ($f['row'] === null)
-            return mel_lpv_failed($lang, $r, $f['why'], $f['detail']);
-        $r = $f['row'];
-    }
+    list($r, $win) = mel_lpv_act_row($st, $i, $deadline);
+    if ($win)
+        return $win;
+    $srv = $servers[$k];
+    $lang = $st['lang'];
     $link = mel_srv_lp_link($r);
     if ($link === '')
         return mel_lpv_failed($lang, $r, 'no_link', '');

@@ -1529,8 +1529,42 @@ function mel_lpv_episode($base, $v, $r, $s, $e, $deadline)
     return mel_lp_voice_ep($base, $src, $r['key'], $sea, $s, $e, $total - (mel_lp_now() - $t0));
 }
 
+// Row $i of the online list $st as an action of the panel "Действия" on it takes it ("Скачать на сервер"), before
+// deadline $deadline: a row of no line shown (the panel older than the list) - the window "список устарел"; a row of a
+// season - its episode first, as ENTER (mel_lpv_episode; the windows of no episode, mel_lpv_no_ep, and of no season,
+// mel_lpv_failed) -> array(the row, null) or array(null, the window).
+/**
+ * @param MelState $st
+ * @param int $i
+ * @param float $deadline
+ * @return array{0: MelLpRow|null, 1: MelAction|null}
+ */
+function mel_lpv_act_row($st, $i, $deadline)
+{
+    $L = mel_lpv_lines($st['lp']);
+    $shown = false;
+    foreach ($L as $j => $l)
+        $shown = $shown || mel_lpv_row_of($L, $j) === $i;
+    // -1 is the row of a line of a balancer.
+    if ($i < 0 || !$shown)
+    {
+        mel_log("lampac: row $i of no line shown");
+        return array(null, mel_error('err_list_expired'));
+    }
+    $r = $st['lp']['rows'][$i];
+    if ($r['method'] !== 'season')
+        return array($r, null);
+    $f = mel_lpv_episode(Mel::$settings['lp'], $st['lp'], $r, $st['e'] > 0 ? $st['s'] : 0, max(0, $st['e']), $deadline);
+    $no = mel_lpv_no_ep($st, $r, $f);
+    if ($no)
+        return array(null, $no);
+    if ($f['row'] === null)
+        return array(null, mel_lpv_failed($st['lang'], $r, $f['why'], $f['detail']));
+    return array($f['row'], null);
+}
+
 // The window of no episode of list $st in the voice of row $r of a season, by $f of mel_lpv_episode (why no_episode,
-// no_episodes); null: not that (ENTER, "Скачать на сервер").
+// no_episodes); null: not that (ENTER, mel_lpv_act_row).
 /**
  * @param MelState $st
  * @param MelLpRow $r
@@ -1722,7 +1756,7 @@ function mel_lpv_input($in, $control)
     if ($control === 'lp_menu')
         return mel_lpv_menu($in, $st);
     if ($control === 'lp_push')
-        return mel_srv_lp_push($in);
+        return mel_srv_lp_push($in, $st);
     if ($control === 'lp_flt_menu')
         return mel_lpv_flt_open($in, $st);
     if ($control === 'lp_flt_done')
