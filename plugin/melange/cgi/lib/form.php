@@ -1065,8 +1065,7 @@ function mel_cgi_rows_later()
 
 // $v: mel_cgi_values() or mel_cgi_posted() (first: no saved_at yet, not
 // saved_once of mel_settings_read); $errors: of mel_cgi_err(); $saved: true -
-// "Saved", 2 - saved on the Dune only (the config refused: its line in $errors), 3 and 4 - so, and the key of Debrid
-// held was not written (4: both keys); $imported:
+// "Saved", a string - its line in place of it (mel_cgi_saved_on_dune); $imported:
 // after the import of a file (a=import), its line in #msg (2: and that the
 // link of the file was not written); $rows: with $saved,
 // the rows of the catalog changed (mel_cgi_rows_later).
@@ -1091,7 +1090,7 @@ function mel_cgi_form($t, $v, $errors, $saved, $imported = 0, $rows = false)
             '</p>';
     }
     if ($saved)
-        $msg .= '<p class="ok">' . ($saved === true ? mel_cgi_saved() : mel_cgi_saved_on_dune($saved - 2)) . '</p>';
+        $msg .= '<p class="ok">' . ($saved === true ? mel_cgi_saved() : $saved) . '</p>';
     if ($saved && $rows)
         $msg .= '<p class="ok">' . mel_cgi_rows_later() . '</p>';
     if ($imported)

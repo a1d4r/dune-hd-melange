@@ -346,7 +346,7 @@ function mel_cgi_save($dir, $t)
             foreach ($kept as $k)
                 $pv[$kf[$k]] = $held[$k];
             mel_cgi_send(200, 'text/html', mel_cgi_form($t, $pv, array(mel_cgi_err($r['msg'],
-                isset($r['field']) ? $r['field'] : null)), 2 + count($kept), 0, $rows));
+                isset($r['field']) ? $r['field'] : null)), mel_cgi_saved_on_dune(count($kept)), 0, $rows));
         }
     }
     // Post/Redirect/Get. Relative to this page; only the checked token, no
