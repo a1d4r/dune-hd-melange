@@ -309,6 +309,8 @@ define('MEL_CGI_AIO_CHECK_S', 10);
 // The pause before that GET after curl 28, s: the fork of AIOStreams checks a config (the manifests of its addons, TMDB)
 // before it writes it, and a client gone does not stop it - a GET at once would see the old config.
 define('MEL_CGI_AIO_WAIT_S', 5);
+// The worst case, 3 * MEL_CONF_API_TIMEOUT + MEL_CGI_AIO_WAIT_S + MEL_CGI_AIO_CHECK_S (75 s), stays within the timeout of
+// aioSync in web/src/api.ts (90 s).
 
 // The fields of the keys of Debrid $keys (field => the value sent) the config $c does not have as sent
 // (mel_conf_svc_key: '' - the service not there, off or with no key) -> field => value.
