@@ -395,6 +395,30 @@ function mel_wh_ep_visit($w, $arg, &$acc)
     return (bool)$acc;
 }
 
+// The place a start of the movie of card $hid, or of its episode S$q E$e ($e >= 1, the season as asked; else the movie),
+// takes: the position of its latest record of any supplier or a local file (mel_wh_movie_last, mel_wh_ep_last by the
+// files $fix), 0 watched (mel_wh_full) or none. One rule for a copy on the disk (mel_lib_place) and the starts chosen in
+// a list (mel_place). -> array(the place in s; the rest of the uid of that record when it is one of ours of this movie
+// or episode of the card, else '' - the caller starts from 0 when that is what it starts: the player offers the place
+// itself; the record, array(pos, len, uid), null none).
+/**
+ * @param string $hid
+ * @param int $q
+ * @param int $e
+ * @param array<string, array{int, int}|string> $fix
+ * @return array{int, string, array{float, float, string}|null}
+ */
+function mel_wh_place($hid, $q, $e, $fix = array())
+{
+    $ep = $e >= 1;
+    if (!$ep)
+        $q = $e = -1;
+    $any = $ep ? mel_wh_ep_last($hid, $q, $e, $fix) : mel_wh_movie_last($hid);
+    $pos = $any && !mel_wh_full($any[0], $any[1]) ? intval($any[0]) : 0;
+    $u = $any ? mel_wh_uid($any[2], $hid) : null;
+    return array($pos, $u !== null && $u[0] === $q && $u[1] === $e ? $u[2] : '', $any);
+}
+
 // Episode record $w by its file (B11 of the spec: the native records of a file of the library may have another number):
 // its video_id "hash:<hash>" of a file of the index in $fix (mel_lib_ep_hashes: the hash in upper case => array(season
 // as asked, episode) of the file, or 'skip' - a file the rules of the numbers dropped) -> a copy of $w with s/e of the

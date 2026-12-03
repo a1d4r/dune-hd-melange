@@ -1483,7 +1483,9 @@ function mel_lpv_pick($in, $st)
                 array(mel_lpv_no_ep_text($st['lang'], $r['src'], $r['voice'], $s, $e, $f['why'], $f['have'])));
         }
     }
-    $a = mel_lpv_ep_play($st['movie'], $st['lang'], $f, $st['s'], $st['e'], 0, $deadline);
+    // A voice chosen: from the place of the latest record of the movie or episode (mel_place).
+    $a = mel_lpv_ep_play($st['movie'], $st['lang'], $f, $st['s'], $st['e'], $f['row'] ? mel_place($st, $f['row']['key']) : 0,
+        $deadline);
     if (isset($a[0]))
         return mel_lpv_failed($st['lang'], $r, $a[0], $a[1]);
     MelLpv::$played = null;

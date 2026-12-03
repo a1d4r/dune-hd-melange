@@ -354,7 +354,8 @@ function mel_lib_hid($dune_id, $y)
 // step 1: of the newer record), 0 watched. $first_pos: 0 when $first is the copy of our record and that record is the
 // latest (the player offers its place itself), else $pos. Episode S$q E$e ($e >= 1, the season as asked; $copies of it):
 // the same by the records of the episode - $k the choice of mel_lib_ep_pick or the id of a copy chosen, the record of a
-// copy of it (mel_wh_lib_ep_last), the place of its latest record (mel_wh_ep_last, by the files $fix).
+// copy of it (mel_wh_lib_ep_last), the place of its latest record (mel_wh_ep_last, by the files $fix). The place: the rule
+// of the other sources too (mel_wh_place).
 /**
  * @param string $hid
  * @param list<MelLibCopy> $copies
@@ -371,10 +372,8 @@ function mel_lib_place($hid, $copies, $k, $q = -1, $e = -1, $fix = array())
         $q = $e = -1;
     $rec = $ep ? mel_wh_lib_ep_last($hid, $q, $e) : mel_wh_lib_last($hid);
     $rk = $rec ? $rec['key'] : '';
-    $any = $ep ? mel_wh_ep_last($hid, $q, $e, $fix) : mel_wh_movie_last($hid);
-    $pos = $any && !mel_wh_full($any[0], $any[1]) ? intval($any[0]) : 0;
-    $u = $any && $rk !== '' ? mel_wh_uid($any[2], $hid) : null;
-    $own = $u !== null && $u[0] === $q && $u[1] === $e && $u[2] === $rk;
+    list($pos, $last) = mel_wh_place($hid, $q, $e, $fix);
+    $own = $rk !== '' && $last === $rk;
     $chosen = $k !== '' ? mel_lib_copies_of($copies, $k) : array();
     $of_rec = $k !== '' ? $chosen && $chosen[0]['key'] === $rk : $rk !== '';
     mel_log('library: place' . ($ep ? " S{$q}E{$e}" : '') . ': ' . ($rk !== '' ? "the record $rk" : 'no record') .

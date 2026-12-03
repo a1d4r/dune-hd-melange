@@ -2695,13 +2695,15 @@ function mel_gc_input($in)
         // A new start: the main Debrid again, not one of "Via <service>" before.
         Mel::$alt = null;
         Mel::$via = null;
+        // A release chosen: from the place of the latest record of the movie or episode (mel_place).
+        $r = $st['rows'][$row];
         // A P2P stream (no URL, infoHash only): through TorrServer.
-        if (mel_is_p2p($st['rows'][$row]))
+        if (mel_is_p2p($r))
         {
             list($scr) = mel_gc_scr_live(Mel::$state, $raw);
-            return mel_ts_open(Mel::$state, $row, 0, $st['rid'], $scr);
+            return mel_ts_open(Mel::$state, $row, mel_place($st, $r['hash']), $st['rid'], $scr);
         }
-        $a = mel_play($st, $st['rows'][$row], 0, null, false, null, $st['rid']);
+        $a = mel_play($st, $r, mel_place($st, mel_row_rel($r)), null, false, null, $st['rid']);
         if ($a[GuiAction::handler_string_id] === PLUGIN_VOD_PLAY_ACTION_ID)
             mel_playing($st['rid'], Mel::$state, $row);
         return $a;
