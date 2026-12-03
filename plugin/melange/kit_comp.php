@@ -9,6 +9,9 @@ require_once dirname(__FILE__) . '/kit_layout.php';
 
 class MelKitComp extends MelKitLayout
 {
+    // The names of the cast of the block C1 at most (facts; round c6, taken by the owner 03.12.2026).
+    const CAST_MAX = 3;
+
     // --- Components on a plate.
 
     // A plate (ring) of mel_k_corner() $key, $w x $h with its top left at
@@ -803,51 +806,42 @@ class MelKitComp extends MelKitLayout
     // --- Blocks of a screen: the data ready (the screen takes them from the tile, the card, the settings), the
     // block lays them out by the rhythm.
 
-    // The block of facts of the info panel and the own card (r5 facts), from the top down by stack: the plates of
-    // the ratings (MEL_K_RATING_H) -s- the line of facts (MEL_K_PX_SECONDARY, text 2) -xs- the line of the people
-    // (its label text 3 -MEL_K_CAST_GAP- the names text 2) -s- the description (MEL_K_PX_DESCRIPTION, text 1); under
-    // the plates the gap is a step more than under a text (s before a line, m before the description).
-    // No ratings and no age: no line of plates; no line of facts, of the people or no description: no such block.
-    // The strings of the lists are taken after mel_clean, the empty ones dropped. $d:
-    //   ratings   list of array(kind, name, value), the rates of mel_catv_fact_parts (not the output of
-    //             mel_catv_facts: its entries text and age are skipped here): kind kp (MEL_K_RATING_KP_W wide), imdb
-    //             (MEL_K_RATING_IMDB_W), another (by its text); the name text 2 MEL_K_RATING_PAD from the left,
-    //             the value text 1 as far from the right, a plate wider when they do not fit so;
-    //   age       the age mark ('' none), centred on a plate MEL_K_RATING_AGE_W, MEL_K_RATING_AGE_GAP after
-    //             the ratings (MEL_K_RATING_GAP between them);
-    //   facts     the parts of the line (year, length, …: list of strings), " · " between them, then the
-    //   genres, countries  (lists, ", " between). Wider than $w: the countries but the first go, then all of
-    //             them, then the genres but the first (mel_catv_genre_line), then the end is cut with "…";
-    //   people_label, people  the label (the directors of a film «Режиссёр», the cast of a series «В ролях»; ''
-    //             or none: the names alone, from the left) and the names: those after the first that do not fit
-    //             $w go whole, the first is cut; no names: no line;
-    //   desc      the description.
-    // $w: the width of the lines of facts and people. $o: x, the left (default 0); y, the top of the block (default
-    // 0); desc_w, the width of the description (default $w); desc_lines, its most lines (default 3; the info
-    // panel passes 4 without people: owner), the last cut with "…"; desc_step, its step (default
-    // MEL_K_STEP_INFO_DESC, the card MEL_K_STEP_CARD_DESC). The edges: the top of the plates (else of the
-    // capitals of the first line), the bottom of the last line.
+    // The block C1 of the info panel, the own card and the head of a poster (stage 9, round c6), from the top down by
+    // stack, the gaps between visible edges: the line of plates (ratings) -s- the line of facts (MEL_K_PX_SECONDARY,
+    // text 2) -s- the line of the cast (its label text 3 -MEL_K_CAST_GAP- the names text 2) -m- the description
+    // (MEL_K_PX_CARD_DESC, text 2, MEL_K_STEP_CARD_DESC a line). What has no data is not there and what follows goes up
+    // (before the description always m, else s). All of it in the column MEL_K_CARD_TEXT_W, and the block is the group
+    // $id that wide and always as high as with the cast and three lines of description (c1_h): what stands under it
+    // (the line of the history, the buttons) has one place whatever the tile - there is no jump on the way from the
+    // info panel to the card, and change_gcomps replaces the children of $id alone. The strings are taken after
+    // mel_clean, the empty ones dropped. $d (the parts of mel_catv_fact_parts and the tile, the words of the screen):
+    //   ratings   of ratings();
+    //   age       the age mark ('' or none: no plate);
+    //   facts     the parts of the line (year, length or seasons: list of strings), " · " between, then the genres and
+    //   genres, countries  (lists, ", " between) - wider than the column, whole parts go: the countries but the
+    //             first, then all of them, then the genres but the first, then all of them (mel_catv_genre_line); what
+    //             is still wider is cut with "…";
+    //   people_label, people  the label («В ролях»; '' or none: the names alone) and the names: the first three, the
+    //             last ones dropped whole while they do not fit, one at least - too long, cut with "…"; none: no line;
+    //   desc      the description: 3 lines with the cast, 4 without (the owner), "…" on the last.
+    // Edges: the group, its top the top of its first block (the plates; else the capitals of the first line).
     /**
+     * @param string $id
      * @param array{ratings?: list<array{string, string, string}>, age?: string, facts?: list<string>, genres?: list<string>, countries?: list<string>, people_label?: string, people?: list<string>, desc?: string} $d
-     * @param int $w
-     * @param array<string, mixed> $o
      * @return MelKitItem
      */
-    public static function facts($d, $w, $o = array())
+    public static function facts($id, $d)
     {
-        $x = isset($o['x']) ? (int) $o['x'] : 0;
+        $w = MEL_K_CARD_TEXT_W;
         $px = MEL_K_PX_SECONDARY;
         $blocks = array();
-        $gaps = array();
-        $plates = self::ratings(isset($d['ratings']) ? $d['ratings'] : array(), isset($d['age']) ? (string) $d['age'] : '',
-            $x);
+        $plates = self::ratings(isset($d['ratings']) ? $d['ratings'] : array(), isset($d['age']) ? (string) $d['age'] : '');
         if ($plates !== null)
             $blocks[] = $plates;
-        $line = self::facts_line(self::strings($d, 'facts'), self::strings($d, 'genres'), self::strings($d, 'countries'),
-            $w);
+        $line = self::facts_line(self::strings($d, 'facts'), self::strings($d, 'genres'), self::strings($d, 'countries'));
         if ($line !== '')
-            $blocks[] = self::text_at($line, $px, MEL_K_C_TEXT2, $x, 0, array('w' => $w));
-        $names = self::strings($d, 'people');
+            $blocks[] = self::text($line, $px, MEL_K_C_TEXT2, array('w' => $w));
+        $names = array_slice(self::strings($d, 'people'), 0, self::CAST_MAX);
         if ($names)
         {
             $parts = array();
@@ -855,43 +849,46 @@ class MelKitComp extends MelKitLayout
             $label = isset($d['people_label']) ? mel_clean(self::utf8((string) $d['people_label'])) : '';
             if ($label !== '')
             {
-                $parts[] = self::text_at($label, $px, MEL_K_C_TEXT3, $x);
+                $parts[] = self::text($label, $px, MEL_K_C_TEXT3);
                 $room -= $parts[0]['x1'] - $parts[0]['x0'] + MEL_K_CAST_GAP;
             }
-            // The names that fit whole, one at least (the widths add up: no kerning).
-            $sep = self::w(', ', $px);
-            $sum = -$sep;
-            $keep = 0;
-            foreach ($names as $k => $nm)
-            {
-                $sum += $sep + self::w($nm, $px);
-                if ($k && $sum > $room)
-                    break;
-                $keep = $k + 1;
-            }
-            $parts[] = self::text(implode(', ', array_slice($names, 0, $keep)), $px, MEL_K_C_TEXT2,
-                array('w' => max(0, $room)));
-            $blocks[] = self::row_at($parts, MEL_K_CAST_GAP, $x, null, 'people');
+            while (count($names) > 1 && self::w(implode(', ', $names), $px) > $room)
+                array_pop($names);
+            $parts[] = self::text(implode(', ', $names), $px, MEL_K_C_TEXT2, array('w' => max(0, $room)));
+            $blocks[] = self::row($parts, MEL_K_CAST_GAP, 'people');
         }
-        foreach ($blocks as $i => $b)
-        {
-            if ($i)
-                $gaps[] = $i === 1 && $plates !== null ? 's' : 'xs';
-        }
-        $n = isset($o['desc_lines']) ? (int) $o['desc_lines'] : 3;
         $desc = isset($d['desc']) ? trim((string) $d['desc']) : '';
-        if ($desc !== '' && $n > 0)
+        $gaps = array();
+        for ($i = 1; $i < count($blocks); $i++)
+            $gaps[] = 's';
+        if ($desc !== '')
         {
-            $step = isset($o['desc_step']) ? (int) $o['desc_step'] : MEL_K_STEP_INFO_DESC;
-            $blocks[] = self::text_at($desc, MEL_K_PX_DESCRIPTION, MEL_K_C_TEXT1, $x, 0, array('lines' => $n,
-                'w' => isset($o['desc_w']) ? (int) $o['desc_w'] : $w, 'ls' => $step - MEL_K_PX_DESCRIPTION));
-            if (count($blocks) > 1)
-                $gaps[] = count($blocks) === 2 && $plates !== null ? 'm' : 's';
+            if ($blocks)
+                $gaps[] = 'm';
+            $blocks[] = self::text($desc, MEL_K_PX_CARD_DESC, MEL_K_C_TEXT2, array('lines' => $names ? 3 : 4, 'w' => $w,
+                'ls' => MEL_K_STEP_CARD_DESC - MEL_K_PX_CARD_DESC));
         }
-        $y = isset($o['y']) ? (int) $o['y'] : 0;
-        $out = $blocks ? self::stack_at($blocks, $gaps, $y, 'facts') : self::box(array(), $x, $y, 0, 0);
+        $st = $blocks ? self::stack($blocks, $gaps, 'facts') : self::image('', $w, 0);
+        $out = self::group($id, $st, array('w' => $w, 'h' => self::c1_h()));
+        // Its bottom is that of its height, not of a text: what stands under it goes by the step as named (under).
+        unset($out['last']);
         $out['kind'] = 'facts';
         return $out;
+    }
+
+    // How high the block C1 is (facts): the plates -s- a line of facts -s- the line of the cast -m- three lines of
+    // description, by the edges a text has (text_at: the top of its capitals rounded, its descenders).
+    /**
+     * @return int
+     */
+    public static function c1_h()
+    {
+        $cap = mel_k_cap();
+        $px = MEL_K_PX_SECONDARY;
+        $dp = MEL_K_PX_CARD_DESC;
+        $line = (int) round($cap[$px]) + (int) round(MEL_K_LINE_DESC * $px);
+        return MEL_K_PLATE_H + MEL_K_GAP_S + $line + MEL_K_GAP_S + $line + MEL_K_GAP_M
+            + (int) round($cap[$dp]) + 2 * MEL_K_STEP_CARD_DESC + (int) round(MEL_K_LINE_DESC * $dp);
     }
 
     // The strings of the list $d[$key] after mel_clean, the empty ones dropped (see facts).
@@ -912,90 +909,116 @@ class MelKitComp extends MelKitLayout
         return $out;
     }
 
-    // The line of plates of facts at $x (see facts); null without ratings and age.
+    // The line of plates of the block C1 (facts): the plates of the ratings of $ratings, IMDb first and КП after it
+    // whatever their order there (the owner 03.12.2026: IMDb stands on the posters), then the plate of the age $age
+    // (a Russian mark or one of the US, «TV-14»: the same plate), MEL_K_PLATE_GAP apart; its left at 0, its line at 0.
+    // $ratings: array(kind, name, value) of mel_catv_fact_parts - kind imdb or kp (the entries text and age of
+    // mel_catv_facts are skipped, another kind logged once and left out; a kind twice: the first), name the word of
+    // the source, value the number; no value: no plate (no КП, no plate of it). None at all: null.
     /**
      * @param list<array{string, string, string}> $ratings
      * @param string $age
-     * @param int $x
      * @return MelKitItem|null
      */
-    private static function ratings($ratings, $age, $x)
+    public static function ratings($ratings, $age)
     {
-        $min = array('kp' => MEL_K_RATING_KP_W, 'imdb' => MEL_K_RATING_IMDB_W);
-        $items = array();
-        $gaps = array();
+        $by = array();
         foreach ($ratings as $r)
         {
-            // The entries text and age of mel_catv_facts are not ratings: «Сериал · 2008» is no plate.
-            if ($r[0] === 'text' || $r[0] === 'age')
+            $kind = isset($r[0]) ? (string) $r[0] : '';
+            if ($kind === 'text' || $kind === 'age')
                 continue;
-            $items[] = self::rating($r[1], $r[2], isset($min[$r[0]]) ? $min[$r[0]] : 0);
-            $gaps[] = MEL_K_RATING_GAP;
+            if ($kind !== 'imdb' && $kind !== 'kp')
+            {
+                self::once("rating $kind", "kit: ratings: no kind '$kind', left out");
+                continue;
+            }
+            $value = isset($r[2]) ? mel_clean(self::utf8((string) $r[2])) : '';
+            if ($value !== '' && !isset($by[$kind]))
+                $by[$kind] = self::rating(isset($r[1]) ? (string) $r[1] : '', $value);
         }
-        if ($age !== '')
+        $items = array();
+        foreach (array('imdb', 'kp') as $kind)
         {
-            if ($gaps)
-                $gaps[count($gaps) - 1] = MEL_K_RATING_AGE_GAP;
-            $items[] = self::rating($age, '', MEL_K_RATING_AGE_W);
+            if (isset($by[$kind]))
+                $items[] = $by[$kind];
         }
-        if (!$items)
-            return null;
-        return self::row_at($items, $gaps, $x, null, 'ratings');
+        $age = mel_clean(self::utf8($age));
+        if ($age !== '')
+            $items[] = self::rating($age);
+        return $items ? self::row($items, MEL_K_PLATE_GAP, 'ratings') : null;
     }
 
-    // A plate of a rating MEL_K_RATING_H high (the ring rating), at x 0 centred at 0, at least $min wide: $name
-    // text 2 MEL_K_RATING_PAD from the left and $value text 1 as far from the right (MEL_K_PX_RATING); no
-    // $value: $name centred (the age), MEL_K_RATING_AGE_PAD a side at least.
+    // A plate of a rating of the block C1 (ratings; the look of b2 of the line «С диска», round c5-c6): the plate
+    // rating (card_surface, MEL_K_PLATE_H high) round the word of the source $name (MEL_K_PX_RATING, text 2) and the
+    // number $value (text 1) on one baseline, a space apart - «IMDb 8.4»; with no $value $name alone in text 2 - the
+    // age, «18+». MEL_K_PLATE_PAD a side: as wide as its text. The plate from 0 and centred on the line of its text at 0
+    // (as a button), the text from MEL_K_PLATE_PAD - a row sets it by its edges.
     /**
      * @param string $name
      * @param string $value
-     * @param int $min
      * @return MelKitItem
      */
-    private static function rating($name, $value, $min)
+    public static function rating($name, $value = '')
     {
         $px = MEL_K_PX_RATING;
-        $n = self::text($name, $px, MEL_K_C_TEXT2);
-        $c = array($n);
+        $t = self::text($name, $px, MEL_K_C_TEXT2);
         if ($value !== '')
-        {
-            $v = self::text($value, $px, MEL_K_C_TEXT1);
-            $w = max($min, self::w("$name $value", $px) + 2 * MEL_K_RATING_PAD);
-            $c[] = self::move($v, $w - MEL_K_RATING_PAD - $v['x1'], 0);
-            $c[0] = self::move($n, MEL_K_RATING_PAD, 0);
-        }
-        else
-        {
-            $w = max($min, $n['x1'] + 2 * MEL_K_RATING_AGE_PAD);
-            $c[0] = self::move($n, intval(($w - $n['x1']) / 2), 0);
-        }
-        $t = self::join('rating', $c);
-        $t['mid'] = $n['mid'];
-        $t['caps'] = true;
-        return self::on('rating', self::plate_at('rating', 0, -intval(MEL_K_RATING_H / 2), $w, MEL_K_RATING_H), $t);
+            $t = self::row(array($t, self::text($value, $px, MEL_K_C_TEXT1)), self::w(' ', $px), 'rating');
+        return self::on('rating', self::plate_at('rating', 0, -intval(MEL_K_PLATE_H / 2),
+            $t['x1'] - $t['x0'] + 2 * MEL_K_PLATE_PAD, MEL_K_PLATE_H), self::move($t, MEL_K_PLATE_PAD, 0));
     }
 
-    // The line of facts of facts: $parts, the genres and the countries, " · " between, fitted to $w by what goes
-    // (see facts); the last try as is (text cuts it).
+    // The line of facts of facts: $parts, the genres and the countries, " · " between, fitted to the column by whole
+    // parts (see facts); the last try as is (text cuts it).
     /**
      * @param list<string> $parts
      * @param list<string> $genres
      * @param list<string> $countries
-     * @param int $w
      * @return string
      */
-    private static function facts_line($parts, $genres, $countries, $w)
+    private static function facts_line($parts, $genres, $countries)
     {
         $line = '';
         foreach (array(array($genres, $countries), array($genres, array_slice($countries, 0, 1)), array($genres, array()),
-            array(array_slice($genres, 0, 1), array())) as $v)
+            array(array_slice($genres, 0, 1), array()), array(array(), array())) as $v)
         {
             $line = implode(' · ', array_filter(array_merge($parts, array(implode(', ', $v[0]), implode(', ', $v[1]))),
                 'strlen'));
-            if (self::w($line, MEL_K_PX_SECONDARY) <= $w)
+            if (self::w($line, MEL_K_PX_SECONDARY) <= MEL_K_CARD_TEXT_W)
                 break;
         }
         return $line;
+    }
+
+    // The title in the place of the logo baked in the background card/v1, when there is none (stage 9, round c6:
+    // the info panel and the own card alike, as mel_catv_title_label of 0.74.0): text 1, one line in
+    // MEL_K_CARD_TEXT_W as large as fits from MEL_K_TITLE_DISPLAY_MAX px down to MEL_K_TITLE_DISPLAY_MIN; too long even
+    // so, two lines of MEL_K_TITLE_DISPLAY_TWO MEL_K_TITLE_DISPLAY_STEP apart, "…" on the second. Where nothing has set
+    // it yet; the page sets it by its bottom on the line logo of its grid. $o: id (of a line: id_<n> in two).
+    /**
+     * @param string $s
+     * @param array<string, mixed> $o
+     * @return MelKitItem
+     */
+    public static function title_display($s, $o = array())
+    {
+        $w = MEL_K_CARD_TEXT_W;
+        $s = mel_clean(self::utf8($s));
+        $min = MEL_K_TITLE_DISPLAY_MIN;
+        $more = isset($o['id']) ? array('id' => $o['id']) : array();
+        if (self::w($s, $min) > $w)
+        {
+            $two = MEL_K_TITLE_DISPLAY_TWO;
+            return self::text($s, $two, MEL_K_C_TEXT1, array('w' => $w, 'lines' => 2,
+                'ls' => MEL_K_TITLE_DISPLAY_STEP - $two) + $more);
+        }
+        // As mel_catv_fit: the size the width at 100 px gives, then down to what fits.
+        $at = self::w($s, 100);
+        $px = max($min, min(MEL_K_TITLE_DISPLAY_MAX, $at > 0 ? intval($w * 100 / $at) + 1 : MEL_K_TITLE_DISPLAY_MAX));
+        while ($px > $min && self::w($s, $px) > $w)
+            $px--;
+        return self::text($s, $px, MEL_K_C_TEXT1, $more);
     }
 
     // The code of the settings page (r5 qr_block; MEL_K_SETUP_QR): the white plate qr that wide and high and the

@@ -13,6 +13,7 @@ define('MEL_K_C_ON_ACCENT', '#FFFFFFFF');
 define('MEL_K_C_ON_ACCENT2', '#FFE6ECFF');
 define('MEL_K_C_SURFACE', '#24FFFFFF');
 define('MEL_K_C_SURFACE_ON', '#29FFFFFF');
+define('MEL_K_C_CARD_SURFACE', '#FF242424');
 define('MEL_K_C_PANEL', '#FF1C1C1E');
 define('MEL_K_C_LINE', '#24FFFFFF');
 define('MEL_K_C_KEY', '#34FFFFFF');
@@ -58,17 +59,25 @@ define('MEL_K_PX_PANEL_HEAD', 36);
 define('MEL_K_PX_STATUS_TITLE', 36);
 define('MEL_K_PX_ROW', 30);
 define('MEL_K_PX_DESCRIPTION', 30);
+define('MEL_K_PX_CARD_DESC', 26);
 define('MEL_K_PX_EPISODES', 30);
 define('MEL_K_PX_SECONDARY', 26);
 define('MEL_K_PX_HINT', 26);
 define('MEL_K_PX_CAPTION', 24);
 define('MEL_K_PX_KEY', 22);
 define('MEL_K_PX_BADGE', 18);
-define('MEL_K_PX_RATING', 30);
+define('MEL_K_PX_RATING', 26);
 define('MEL_K_PX_PAGE_TITLE', 48);
 define('MEL_K_PX_MARK', 22);
 define('MEL_K_PX_MARK_ON', 26);
 define('MEL_K_PX_BTN_SM', 26);
+
+// The title with no logo in its place (MelKit::title_display): one line from max down to min px, else two lines of
+// two px, step apart.
+define('MEL_K_TITLE_DISPLAY_MAX', 88);
+define('MEL_K_TITLE_DISPLAY_MIN', 60);
+define('MEL_K_TITLE_DISPLAY_TWO', 48);
+define('MEL_K_TITLE_DISPLAY_STEP', 58);
 
 // Lines of a text in shares of its font size, one number each for the kit: desc, the descender - the bottom
 // of a text is its baseline + round(desc * size); mid, the line of a text - mid * size above its baseline,
@@ -86,7 +95,7 @@ define('MEL_K_GAP_L', 32);
 // Line steps: cap centre to cap centre.
 define('MEL_K_STEP_PANEL', 64);
 define('MEL_K_STEP_SETUP', 50);
-define('MEL_K_STEP_CARD_DESC', 42);
+define('MEL_K_STEP_CARD_DESC', 36);
 define('MEL_K_STEP_INFO_DESC', 35);
 define('MEL_K_STEP_PANEL_NOTE', 31);
 define('MEL_K_STEP_PANEL_TEXT', 32);
@@ -117,7 +126,6 @@ define('MEL_K_CHIP_GAP', 10);
 define('MEL_K_CHIP_BEFORE', 16);
 define('MEL_K_BAR_MIN', 4);
 define('MEL_K_THUMB_MIN', 40);
-define('MEL_K_RATING_LINE', 2);
 define('MEL_K_RING_W', 6);
 define('MEL_K_DIALOG_W', 1080);
 define('MEL_K_DIALOG_W_MAX', 1440);
@@ -126,15 +134,11 @@ define('MEL_K_DIALOG_LINE', 2);
 define('MEL_K_BTN_LINE', 2);
 define('MEL_K_DIALOG_BTN_GAP', 18);
 define('MEL_K_DIALOG_BAR_H', 8);
-define('MEL_K_RATING_H', 40);
-define('MEL_K_RATING_PAD', 12);
-define('MEL_K_RATING_KP_W', 117);
-define('MEL_K_RATING_IMDB_W', 153);
-define('MEL_K_RATING_AGE_W', 73);
-define('MEL_K_RATING_AGE_PAD', 10);
-define('MEL_K_RATING_GAP', 12);
-define('MEL_K_RATING_AGE_GAP', 16);
 define('MEL_K_CAST_GAP', 10);
+define('MEL_K_CARD_TEXT_W', 820);
+define('MEL_K_SEASON_TAB_GAP', 8);
+define('MEL_K_SEASON_TAB_PAD', 14);
+define('MEL_K_SEASON_SLOT', 34);
 define('MEL_K_KEY_H', 40);
 define('MEL_K_KEY_W', 44);
 define('MEL_K_KEY_PAD', 16);
@@ -175,11 +179,13 @@ define('MEL_K_PANEL_TEXT_H', 900);
 // The grid of a page, the only positions of the screen (MelKit::grid, span, page): the margin, left and right, and
 // the gutter of its columns by the kind of the page - wide (the settings, an error, a wait, the card) and dense (the
 // lists); the lines top, content (only of a wide page, under its head), list (only of a dense one, the top of the
-// window of the lines of its list) and bottom; cols columns col wide.
+// window of the lines of its list), logo (only of a wide one, the bottom of the logo baked in card/v1: a block
+// stands on it by its bottom) and bottom; cols columns col wide.
 define('MEL_K_GRID_MARGIN_WIDE', 130);
 define('MEL_K_GRID_MARGIN_DENSE', 75);
 define('MEL_K_GRID_TOP', 60);
 define('MEL_K_GRID_CONTENT', 288);
+define('MEL_K_GRID_LOGO', 256);
 define('MEL_K_GRID_BOTTOM', 1020);
 define('MEL_K_GRID_LIST', 194);
 define('MEL_K_GRID_COLS', 12);
@@ -198,7 +204,6 @@ define('MEL_K_R_BTN', 12);
 define('MEL_K_R_ROW', 10);
 define('MEL_K_R_PANEL_ROW', 12);
 define('MEL_K_R_SORT', 12);
-define('MEL_K_R_RATING', 6);
 define('MEL_K_R_PLATE', 5);
 define('MEL_K_R_KEY', 8);
 define('MEL_K_R_TAB', 26);
@@ -322,6 +327,8 @@ function mel_k_pic()
         'k_corner_r4_text1_br' => array('url' => 'plugin_file://img/k_corner_r4_text1_br.20134840.png', 'w' => 4, 'h' => 4, 'mid' => null, 'ink' => null),
         'k_corner_r5h40_badge_el' => array('url' => 'plugin_file://img/k_corner_r5h40_badge_el.39c66f1e.png', 'w' => 5, 'h' => 40, 'mid' => null, 'ink' => null),
         'k_corner_r5h40_badge_er' => array('url' => 'plugin_file://img/k_corner_r5h40_badge_er.93cd3afe.png', 'w' => 5, 'h' => 40, 'mid' => null, 'ink' => null),
+        'k_corner_r5h40_card_surface_el' => array('url' => 'plugin_file://img/k_corner_r5h40_card_surface_el.38c4ba06.png', 'w' => 5, 'h' => 40, 'mid' => null, 'ink' => null),
+        'k_corner_r5h40_card_surface_er' => array('url' => 'plugin_file://img/k_corner_r5h40_card_surface_er.1ff85eef.png', 'w' => 5, 'h' => 40, 'mid' => null, 'ink' => null),
         'k_corner_r6_ok_tint_tl' => array('url' => 'plugin_file://img/k_corner_r6_ok_tint_tl.d3e65b3a.png', 'w' => 6, 'h' => 6, 'mid' => null, 'ink' => null),
         'k_corner_r6_ok_tint_tr' => array('url' => 'plugin_file://img/k_corner_r6_ok_tint_tr.5a9cbfce.png', 'w' => 6, 'h' => 6, 'mid' => null, 'ink' => null),
         'k_corner_r6_ok_tint_bl' => array('url' => 'plugin_file://img/k_corner_r6_ok_tint_bl.bb3d0c0f.png', 'w' => 6, 'h' => 6, 'mid' => null, 'ink' => null),
@@ -330,10 +337,6 @@ function mel_k_pic()
         'k_corner_r6_warn_tint_tr' => array('url' => 'plugin_file://img/k_corner_r6_warn_tint_tr.9c6b66c3.png', 'w' => 6, 'h' => 6, 'mid' => null, 'ink' => null),
         'k_corner_r6_warn_tint_bl' => array('url' => 'plugin_file://img/k_corner_r6_warn_tint_bl.d685cd92.png', 'w' => 6, 'h' => 6, 'mid' => null, 'ink' => null),
         'k_corner_r6_warn_tint_br' => array('url' => 'plugin_file://img/k_corner_r6_warn_tint_br.946282aa.png', 'w' => 6, 'h' => 6, 'mid' => null, 'ink' => null),
-        'k_corner_r6w2_text2_tl' => array('url' => 'plugin_file://img/k_corner_r6w2_text2_tl.36038a68.png', 'w' => 6, 'h' => 6, 'mid' => null, 'ink' => null),
-        'k_corner_r6w2_text2_tr' => array('url' => 'plugin_file://img/k_corner_r6w2_text2_tr.e2371988.png', 'w' => 6, 'h' => 6, 'mid' => null, 'ink' => null),
-        'k_corner_r6w2_text2_bl' => array('url' => 'plugin_file://img/k_corner_r6w2_text2_bl.9be1ddc7.png', 'w' => 6, 'h' => 6, 'mid' => null, 'ink' => null),
-        'k_corner_r6w2_text2_br' => array('url' => 'plugin_file://img/k_corner_r6w2_text2_br.69798ea1.png', 'w' => 6, 'h' => 6, 'mid' => null, 'ink' => null),
         'k_corner_r7_key_blue_o' => array('url' => 'plugin_file://img/k_corner_r7_key_blue_o.7477b83c.png', 'w' => 14, 'h' => 14, 'mid' => null, 'ink' => null),
         'k_corner_r7_key_green_o' => array('url' => 'plugin_file://img/k_corner_r7_key_green_o.e26f807b.png', 'w' => 14, 'h' => 14, 'mid' => null, 'ink' => null),
         'k_corner_r7_key_red_o' => array('url' => 'plugin_file://img/k_corner_r7_key_red_o.bf8932c8.png', 'w' => 14, 'h' => 14, 'mid' => null, 'ink' => null),
@@ -446,6 +449,7 @@ function mel_k_pic()
         'k_icon_check-check' => array('url' => 'plugin_file://img/k_icon_check_check.8aa017f9.png', 'w' => 96, 'h' => 96, 'mid' => array(48.0, 47.0), 'ink' => array(4, 20, 92, 74)),
         'k_icon_sliders-horizontal' => array('url' => 'plugin_file://img/k_icon_sliders_horizontal.be63457a.png', 'w' => 96, 'h' => 96, 'mid' => array(48.0, 48.0), 'ink' => array(8, 4, 88, 92)),
         'k_icon_shuffle' => array('url' => 'plugin_file://img/k_icon_shuffle.8e7d4a90.png', 'w' => 96, 'h' => 96, 'mid' => array(48.0, 48.0), 'ink' => array(4, 4, 92, 92)),
+        'k_icon_heart-filled' => array('url' => 'plugin_file://img/k_icon_heart_filled.e36dd426.png', 'w' => 96, 'h' => 96, 'mid' => array(48.0, 48.0), 'ink' => array(4, 8, 92, 88)),
         'k_icon_cached' => array('url' => 'plugin_file://img/k_icon_cached.1448b9d6.png', 'w' => 38, 'h' => 38, 'mid' => null, 'ink' => null),
         'k_icon_cached-on' => array('url' => 'plugin_file://img/k_icon_cached_on.99bfc664.png', 'w' => 38, 'h' => 38, 'mid' => null, 'ink' => null),
         'k_glyph_4k' => array('url' => 'plugin_file://img/k_glyph_4k.ab2c9bff.png', 'w' => 48, 'h' => 40, 'mid' => null, 'ink' => null),
@@ -539,7 +543,7 @@ function mel_k_corner()
         'key_green' => array('r' => 7, 'ring' => 0, 'color' => '#FF3DB36B', 'tl' => '', 'tr' => '', 'bl' => '', 'br' => '', 'o' => 'k_corner_r7_key_green_o', 'el' => '', 'er' => ''),
         'key_yellow' => array('r' => 7, 'ring' => 0, 'color' => '#FFE8B53A', 'tl' => '', 'tr' => '', 'bl' => '', 'br' => '', 'o' => 'k_corner_r7_key_yellow_o', 'el' => '', 'er' => ''),
         'key_blue' => array('r' => 7, 'ring' => 0, 'color' => '#FF3D7BE0', 'tl' => '', 'tr' => '', 'bl' => '', 'br' => '', 'o' => 'k_corner_r7_key_blue_o', 'el' => '', 'er' => ''),
-        'rating' => array('r' => 6, 'ring' => 2, 'color' => '#FFAFAFA0', 'tl' => 'k_corner_r6w2_text2_tl', 'tr' => 'k_corner_r6w2_text2_tr', 'bl' => 'k_corner_r6w2_text2_bl', 'br' => 'k_corner_r6w2_text2_br', 'o' => '', 'el' => '', 'er' => ''),
+        'rating' => array('r' => 5, 'ring' => 0, 'color' => '#FF242424', 'tl' => '', 'tr' => '', 'bl' => '', 'br' => '', 'o' => '', 'el' => 'k_corner_r5h40_card_surface_el', 'er' => 'k_corner_r5h40_card_surface_er'),
         'ring' => array('r' => 16, 'ring' => 6, 'color' => '#FF366CFF', 'tl' => 'k_corner_r16w6_accent_tl', 'tr' => 'k_corner_r16w6_accent_tr', 'bl' => 'k_corner_r16w6_accent_bl', 'br' => 'k_corner_r16w6_accent_br', 'o' => '', 'el' => '', 'er' => ''),
         'dialog' => array('r' => 20, 'ring' => 0, 'color' => '#FF1C1C1E', 'tl' => 'k_corner_r20_panel_tl', 'tr' => 'k_corner_r20_panel_tr', 'bl' => 'k_corner_r20_panel_bl', 'br' => 'k_corner_r20_panel_br', 'o' => '', 'el' => '', 'er' => ''),
         'dialog_line' => array('r' => 20, 'ring' => 2, 'color' => '#24FFFFFF', 'tl' => 'k_corner_r20w2_line_tl', 'tr' => 'k_corner_r20w2_line_tr', 'bl' => 'k_corner_r20w2_line_bl', 'br' => 'k_corner_r20w2_line_br', 'o' => '', 'el' => '', 'er' => ''),

@@ -870,8 +870,8 @@ class MelKit extends MelKitComp
     //   align   of its blocks in the column, as of stack: left (default), right, center, fill; another: logged once,
     //           left. A group among the blocks is as wide as the column (stack);
     //   line    the line of the page its first block has its top on: top (default), content (a wide page), list (a
-    //           dense one); bottom - its last block has its bottom on it. No such line of this page: logged, top
-    //           (grid_line).
+    //           dense one); bottom and logo (a wide page: the title with no logo) - its last block has its bottom on
+    //           it. No such line of this page: logged, top (grid_line).
     // A bad place is logged once and not there: no id, the id bg (the panel of the background) or one a place before it
     // has; not one of cols, right and till; right not a number, not above 0 or wider than the page between its margins.
     // In a test the trace gets the entry of the page: kind page, name $id, grid (the kind), els the places and places,
@@ -963,7 +963,7 @@ class MelKit extends MelKitComp
                 self::once("page gap $name", "kit: page '$id': the place '$name' has " . count($blocks) . ' blocks and no gap, s');
             // No block: the place as a point of its line, its panel empty.
             $st = self::box(array(), $x, $y, 0, 0);
-            if ($blocks && $line === 'bottom')
+            if ($blocks && ($line === 'bottom' || $line === 'logo'))
             {
                 $st = self::stack_at($blocks, $gap, null, $name, array('align' => $align, 'x' => $x, 'w' => $w));
                 $st = self::move($st, 0, $y - $st['bottom']);

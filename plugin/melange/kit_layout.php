@@ -1678,8 +1678,9 @@ class MelKitLayout
     // (the lists). x0, x1: its left and right margins as x of the screen (the right one: where its last column ends); cols
     // columns col wide, gutter apart, from x0 to x1 - a dictionary of widths, no block has to keep to them; lines:
     // its lines down by name, y - top, bottom and, only of a wide page, content (the top of what stands under its
-    // head; a dense page has its title on top), only of a dense one list (the top of the window of the lines of its
-    // list, under the row of its tabs). Another kind: logged once, wide.
+    // head; a dense page has its title on top) and logo (the bottom of the logo baked in the background card/v1, and
+    // of the title in its place: MelKit::title_display), only of a dense one list (the top of the window of the lines
+    // of its list, under the row of its tabs). Another kind: logged once, wide.
     /**
      * @param string $kind
      * @return array{kind: string, x0: int, x1: int, cols: int, col: int, gutter: int, lines: array<string, int>}
@@ -1693,7 +1694,8 @@ class MelKitLayout
         $g = array('kind' => $dense ? 'dense' : 'wide', 'x0' => $dense ? MEL_K_GRID_MARGIN_DENSE : MEL_K_GRID_MARGIN_WIDE,
             'x1' => 0, 'cols' => MEL_K_GRID_COLS, 'col' => MEL_K_GRID_COL,
             'gutter' => $dense ? MEL_K_GRID_GUTTER_DENSE : MEL_K_GRID_GUTTER_WIDE,
-            'lines' => $lines + ($dense ? array('list' => MEL_K_GRID_LIST) : array('content' => MEL_K_GRID_CONTENT)));
+            'lines' => $lines + ($dense ? array('list' => MEL_K_GRID_LIST)
+                : array('logo' => MEL_K_GRID_LOGO, 'content' => MEL_K_GRID_CONTENT)));
         $g['x1'] = $g['x0'] + $g['cols'] * $g['col'] + ($g['cols'] - 1) * $g['gutter'];
         return $g;
     }
@@ -1739,7 +1741,7 @@ class MelKitLayout
         return array($g['x0'], max(0, $w));
     }
 
-    // The line $name (top, content, list, bottom) of the grid of $kind, y. A page with no such line (content of a
+    // The line $name (top, logo, content, list, bottom) of the grid of $kind, y. A page with no such line (content of a
     // dense one, list of a wide one, another name): logged once, its top.
     /**
      * @param string $kind
