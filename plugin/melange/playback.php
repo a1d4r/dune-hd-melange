@@ -1701,9 +1701,9 @@ function mel_lazy_run($a)
 // (get_vod_stream_url has no place for them); array(url, markers if any) for get_vod_stream_info (PluginStreamInfo,
 // literals: none in r22).
 // Else (a dialog, a placeholder, the window of TorrServer, markers for get_vod_stream_url, not linked, an episode of
-// another season, the first lazy episode played after a resumed start - Mel::$resumed) the reply kept (Mel::$lazy_reply), held
-// (mel_lazy_hold) from the start of this operation (Mel::$t0): the search is past -> error_action lazy_reply: it gives
-// that reply, no second search.
+// another season, an item of no link, the first lazy episode played after a resumed start - Mel::$resumed) the reply
+// kept (Mel::$lazy_reply), held (mel_lazy_hold) from the start of this operation (Mel::$t0): the search is past ->
+// error_action lazy_reply: it gives that reply, no second search.
 // The line "play: ... linked=1, playlist N" of mel_play is no sign of a vod_play sent: "lazy: ... -> URL" or
 // "lazy: ... -> stream info" is.
 /**
@@ -1729,13 +1729,13 @@ function mel_lazy_url($pb, $a, $info = false)
     $r = mel_lazy_run($a);
     $c = $p['control_id'];
     // The rest of the uid of the item of the episode (mel_vod_link): the infoHash "h" of next, the key of the voice
-    // "key" of lp_next, the key of the copy in $pb of lib_next ('' - no link: an item of another season, of no copy;
-    // the copy checked there of another key - the uid of another item).
+    // "key" of lp_next, the key of the copy in $pb of lib_next ('' - no link: E1 of a season after those of the
+    // playlist, an item of no copy; the copy checked there of another key - the uid of another item).
     $rest = $c === 'next' ? $p['h'] : ($c === 'lib_next' ? mel_lib_lazy_key($pb) : $p['key']);
     if ($c === 'next' && intval($p['s']) !== $season)
         $it = $season > 0 ? 'another season' : 'no playlist known';
     else if ($rest === '')
-        $it = mel_lazy_why($r, '', $info) === 'a dialog' ? 'a dialog' : 'another season';
+        $it = mel_lazy_why($r, '', $info) === 'a dialog' ? 'a dialog' : 'no link in the item';
     else
         $it = mel_lazy_why($r, mel_vod_uid($p['k'], $p['s'], $p['e'], $rest), $info);
     if (is_array($it) && $resumed !== '')

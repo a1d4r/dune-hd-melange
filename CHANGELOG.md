@@ -3,7 +3,7 @@
 **English version**
 
 ## Unreleased
-- Fixed: when the next episode from the disk (the Dune media library) started by itself, it was not saved in the Dune history, whether it played to the end or you pressed **STOP**. Now the Dune keeps where you stopped it and its watched mark, and Continue takes you to it (on r25 firmware). If you had started that episode before and didn't finish it, it now plays from the beginning without the "Resume playback" window, as with Debrid. The first episode of the next season is not saved yet.
+- Fixed: when the next episode from the disk (the Dune media library) started by itself, it was not saved in the Dune history, whether it played to the end or you pressed **STOP**. Now the Dune keeps where you stopped it and its watched mark, and Continue takes you to it (on r25 firmware). If you had started that episode before and didn't finish it, it now plays from the beginning without the "Resume playback" window, as with Debrid. The same goes for episodes of the next season that start after the last episode of a season.
 
 ## 0.74.0 — 01.12.2026
 - Fixed: when the Dune's main drive (D) has a `dune_plugin_logs` folder, the Dune writes the log of Melange there, and the file from "Download the log" had only a few lines about the start of Melange and none of its records. The download now takes the log from that folder and names it `melange.log (dune_plugin_logs)` in the line above the log.
@@ -400,7 +400,7 @@ First public release. What it does:
 **Russian version**
 
 ## Не выпущено
-- Исправлено: следующая серия с диска (медиатека Дюны), которая включилась сама, не сохранялась в истории Дюны, ни досмотренная до конца, ни после **STOP**. Теперь Дюна помнит место остановки и отметку о просмотре, а «Продолжить» ведёт на эту серию (на прошивке r25). Если эту серию вы раньше начинали и не досмотрели, она теперь идёт с начала, без окна «Продолжить воспроизведение», как у Debrid. Первая серия следующего сезона пока не сохраняется.
+- Исправлено: следующая серия с диска (медиатека Дюны), которая включилась сама, не сохранялась в истории Дюны, ни досмотренная до конца, ни после **STOP**. Теперь Дюна помнит место остановки и отметку о просмотре, а «Продолжить» ведёт на эту серию (на прошивке r25). Если эту серию вы раньше начинали и не досмотрели, она теперь идёт с начала, без окна «Продолжить воспроизведение», как у Debrid. Так же сохраняются серии следующего сезона, которые включились после последней серии сезона.
 
 ## 0.74.0 — 01.12.2026
 - Исправлено: если на основном накопителе Дюны (D) есть папка `dune_plugin_logs`, Дюна пишет лог Melange туда, и в файле из «Скачать лог» было лишь несколько строк о запуске Melange и ни одной его записи. Теперь «Скачать лог» берёт лог из этой папки, а строка над ним называет его `melange.log (dune_plugin_logs)`.

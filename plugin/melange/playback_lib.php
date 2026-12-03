@@ -79,11 +79,13 @@ function mel_lib_next_act($hid, $y, $q, $e, $cid)
 // A movie ($ep null): one item, no markers. An episode ($ep: y - the series of the index, q, e - the episode, the season
 // as asked, eps - the copies of the series "q:e" => copies): its markers by the length of its MKV (0 unknown; the file
 // is not read here); linked, a playlist of its season and E1 of the next one as mel_play (by season_numbers; none, the
-// episode past them, a season over MEL_EPISODES_MAX, H or Y not of MEL_DUNE_ID - alone), the others lazy
-// (mel_lib_lazy_url; '-' none on the disk; of its season linked by the key of that copy from MEL_FW_NEXT_URL_R, its URL
-// may come in the reply of get_vod_stream_url or _info - mel_lazy_url): the copy by mel_lib_ep_cid - F the pack of this
-// copy (the choice just made; of a copy not confirmed, alt, the copies not confirmed of it too), the record only of an
-// episode not watched; the card saved for lib_next (mel_movie_save). The log has the key, no path, no name.
+// episode past them, a season over MEL_EPISODES_MAX, H or Y not of MEL_DUNE_ID - alone); from MEL_FW_NEXT_URL_R the
+// next season whole in place of its E1, then E1 of the one after it (the playlist up to MEL_EPISODES_MAX, else as
+// before); the others lazy (mel_lib_lazy_item; of those two seasons linked, their URL may come in the reply of
+// get_vod_stream_url or _info - mel_lazy_url; E1 after them not: a new vod_play of its season): the copy by
+// mel_lib_ep_cid - F the pack of this copy (the choice just made; of a copy not confirmed, alt, the copies not confirmed
+// of it too), the record only of an episode not watched; the card saved for lib_next (mel_movie_save). The log has the
+// key, no path, no name.
 /**
  * @param MelMovie $mv
  * @param MelLibHere $go
@@ -105,7 +107,17 @@ function mel_lib_play($mv, $go, $lang, $ep = null)
     $ids = $ep && preg_match('/^' . MEL_DUNE_ID . '$/D', $mv['dune_id']) &&
         preg_match('/^' . MEL_DUNE_ID . '$/D', $ep['y']);
     $season = $ids && $e > 0 && isset($seasons[$q]) && $e <= $seasons[$q] && $seasons[$q] <= MEL_EPISODES_MAX;
-    $plan = $season ? mel_play_plan($seasons, $q, array()) : array();
+    // From MEL_FW_NEXT_URL_R the next season whole too, its lazy items linked as of the start one: the playlist goes on
+    // into it with the records. Over MEL_EPISODES_MAX - its E1 alone, as mel_play.
+    $next = array();
+    if ($season && isset($seasons[$q + 1]) && mel_fw_r() >= MEL_FW_NEXT_URL_R)
+        $next[$q + 1] = array_fill_keys(range(1, $seasons[$q + 1]), '');
+    $plan = $season ? mel_play_plan($seasons, $q, $next) : array();
+    if (count($plan) > MEL_EPISODES_MAX)
+    {
+        $next = array();
+        $plan = mel_play_plan($seasons, $q, $next);
+    }
     // The start one not in the plan (never by season_numbers): alone, no other one started in its place.
     if (!in_array(array($q, $e), $plan, true))
         list($season, $plan) = array(false, array(array($q, $e)));
@@ -140,19 +152,9 @@ function mel_lib_play($mv, $go, $lang, $ep = null)
             $series[] = $ser;
             continue;
         }
-        $se = mel_lib_se($pq, $pe);
-        $copies_ep = isset($eps[$se]) ? $eps[$se] : array();
-        list($cid, $why) = mel_lib_ep_cid($copies_ep, $ctx, $se, true);
+        list($item, $why) = mel_lib_lazy_item($mv, $y, $pq, $pe, $eps, $ctx, $pq === $q || isset($next[$pq]));
+        $series[] = $item;
         $whys[$why] = (isset($whys[$why]) ? $whys[$why] : 0) + 1;
-        // Linked as a ready one by the key of its copy (mel_lazy_link: from MEL_FW_NEXT_URL_R), of the season of the
-        // start only: E1 of the next one comes with the playlist of its season, a new vod_play (mel_lazy_url).
-        $of = $cid !== '' && $pq === $q ? mel_lib_copies_of($copies_ep, $cid) : array();
-        $link = $of ? mel_lazy_link($mv, $pq, $pe, $of[0]['key']) : array();
-        $series[] = array(
-            PluginVodSeriesInfo::name => mel_ser_name($mv, $pq, $pe, true),
-            PluginVodSeriesInfo::playback_url => mel_lib_lazy_url($mv['dune_id'], $y, $pq, $pe,
-                $cid !== '' ? $cid : '-', $link ? $of[0]['key'] : ''),
-            PluginVodSeriesInfo::playback_url_is_stream_url => false) + $link;
     }
     $p = strrpos($copy['path'], '/');
     $info = array(
@@ -194,6 +196,36 @@ function mel_lib_play($mv, $go, $lang, $ep = null)
     return array(
         GuiAction::handler_string_id => PLUGIN_VOD_PLAY_ACTION_ID,
         GuiAction::data => array(PluginVodPlayActionData::vod_info => $info));
+}
+
+// The lazy item of episode S$q E$e in a playlist of the disk (mel_lib_play) of title $mv, the series $y of the index, of
+// copies $eps ("q:e" => copies): the copy by mel_lib_ep_cid of $ctx (mel_lib_ep_ctx; '-' none on the disk); $linked (an
+// episode of a season whole in the playlist) - linked as a ready one by the key of that copy (mel_lazy_link: from
+// MEL_FW_NEXT_URL_R), the key in its link too: its URL may come in the reply of get_vod_stream_url or _info
+// (mel_lazy_url); else E1 of a season after them comes with the playlist of its season, a new vod_play.
+// -> array(the item, why of mel_lib_ep_pick).
+/**
+ * @param MelMovie $mv
+ * @param string $y
+ * @param int $q
+ * @param int $e
+ * @param array<string, list<MelLibCopy>> $eps
+ * @param array{array<string, string>, list<string>, bool} $ctx
+ * @param bool $linked
+ * @return array{array<string, mixed>, string}
+ */
+function mel_lib_lazy_item($mv, $y, $q, $e, $eps, $ctx, $linked)
+{
+    $se = mel_lib_se($q, $e);
+    $copies_ep = isset($eps[$se]) ? $eps[$se] : array();
+    list($cid, $why) = mel_lib_ep_cid($copies_ep, $ctx, $se, true);
+    $of = $cid !== '' && $linked ? mel_lib_copies_of($copies_ep, $cid) : array();
+    $link = $of ? mel_lazy_link($mv, $q, $e, $of[0]['key']) : array();
+    return array(array(
+        PluginVodSeriesInfo::name => mel_ser_name($mv, $q, $e, true),
+        PluginVodSeriesInfo::playback_url => mel_lib_lazy_url($mv['dune_id'], $y, $q, $e, $cid !== '' ? $cid : '-',
+            $link ? $of[0]['key'] : ''),
+        PluginVodSeriesInfo::playback_url_is_stream_url => false) + $link, $why);
 }
 
 // launch_media_url $url of the copy of a disc folder the shell plays (shell_url, mel_lib_shell_url; $go of mel_lib_start) of
