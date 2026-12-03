@@ -3,7 +3,7 @@
 **English version**
 
 ## Unreleased
-- Fixed: when you changed the Debrid key and the AIOStreams server refused or did not answer, the settings page said the settings were saved and did not mention the key; now it says "Melange settings are saved on the Dune, except the Debrid key." In a browser without JavaScript, the page also keeps the template you chose and the key you typed after such a refusal, so "Save" tries again.
+- Fixed: when you changed the Debrid key and the AIOStreams server refused or did not answer, the settings page said the settings were saved and did not mention the key; now it says "Melange settings are saved on the Dune, except the Debrid key." In a browser without JavaScript, the page also keeps the template you chose and the key you typed after such a refusal, so "Save" tries again. If the server took the new key but did not answer, the page now checks the config on the server and, when the new key is there, saves it on the Dune.
 
 ## 0.74.0 — 01.12.2026
 - Fixed: when the Dune's main drive (D) has a `dune_plugin_logs` folder, the Dune writes the log of Melange there, and the file from "Download the log" had only a few lines about the start of Melange and none of its records. The download now takes the log from that folder and names it `melange.log (dune_plugin_logs)` in the line above the log.
@@ -400,7 +400,7 @@ First public release. What it does:
 **Russian version**
 
 ## Не выпущено
-- Исправлено: если вы меняли ключ Debrid, а сервер AIOStreams отказал или не ответил, страница настроек писала, что настройки сохранены, и молчала о ключе; теперь она пишет «Настройки Melange сохранены на Дюне, кроме ключа Debrid.» В браузере без JavaScript после такого отказа на странице остаются выбранный шаблон и введённый ключ, и «Сохранить» повторяет попытку.
+- Исправлено: если вы меняли ключ Debrid, а сервер AIOStreams отказал или не ответил, страница настроек писала, что настройки сохранены, и молчала о ключе; теперь она пишет «Настройки Melange сохранены на Дюне, кроме ключа Debrid.» В браузере без JavaScript после такого отказа на странице остаются выбранный шаблон и введённый ключ, и «Сохранить» повторяет попытку. Если сервер принял новый ключ, но не ответил, страница теперь проверяет конфиг на сервере и, если новый ключ там, сохраняет его на Дюне.
 
 ## 0.74.0 — 01.12.2026
 - Исправлено: если на основном накопителе Дюны (D) есть папка `dune_plugin_logs`, Дюна пишет лог Melange туда, и в файле из «Скачать лог» было лишь несколько строк о запуске Melange и ни одной его записи. Теперь «Скачать лог» берёт лог из этой папки, а строка над ним называет его `melange.log (dune_plugin_logs)`.

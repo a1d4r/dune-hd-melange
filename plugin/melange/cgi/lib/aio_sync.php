@@ -17,10 +17,10 @@ function mel_cgi_aio_api($base, $what)
 }
 
 // One request to the API $what (user by default, status) of $base:
-// $method, $json (the body or null), $auth (array(uuid, password) or null)
+// $method, $json (the body or null), $auth (array(uuid, password) or null), $total: its timeout, s
 // -> array(curl errno or 0, HTTP code, the reply decoded by mel_conf_decode
-// (null: not JSON or over 1 MB)).
-function mel_cgi_aio_req($base, $method, $json, $auth, $what = 'user')
+// (null: not JSON or over 1 MB)) - the reply of mel_conf_ok, as the plugin has it; $connected: a connection was made.
+function mel_cgi_aio_req($base, $method, $json, $auth, $what = 'user', $total = MEL_CONF_API_TIMEOUT, &$connected = null)
 {
     $url = mel_cgi_aio_api($base, $what);
     $r = mel_cgi_curl($what === 'user' ? mel_conf_user_url($url, $method) : $url, array(
@@ -28,10 +28,11 @@ function mel_cgi_aio_req($base, $method, $json, $auth, $what = 'user')
         'body' => $json,
         'headers' => mel_conf_api_headers($json, $auth),
         'connect' => 5,
-        'total' => MEL_CONF_API_TIMEOUT,
+        'total' => $total,
         'max' => MEL_CONF_API_MAX,
         'ua' => 'AIOStreams-DuneClient/' . MEL_VERSION,
         'gzip' => true));
+    $connected = $r['connected'];
     if ($r['errno'])
         return array($r['errno'], 0, null);
     // Over 1 MB, cut: not a reply of AIOStreams.
@@ -303,6 +304,27 @@ function mel_cgi_aio_held($s, $prof, $over)
     return $held;
 }
 
+// The GET of the check of mel_cgi_aio_took, s: short - a PUT before it may have taken MEL_CONF_API_TIMEOUT already.
+define('MEL_CGI_AIO_CHECK_S', 10);
+
+// The PUT of a config of $base ($auth: its login) got no reply once connected ($r, $connected of mel_cgi_aio_req:
+// curl 28 - a timeout, 52 - an empty reply): the server may have taken it all the same. With the keys of Debrid held
+// $keys (mel_cgi_aio_over) sent in it - one GET of that config (MEL_CGI_AIO_CHECK_S): each key there as sent ->
+// true, taken; another key there, no reply again, nothing held: false. Logged, the keys not.
+function mel_cgi_aio_took($base, $auth, $r, $connected, $keys)
+{
+    if (!$keys || !$connected || !in_array($r[0], array(28, 52), true))
+        return false;
+    $g = mel_cgi_aio_req($base, 'GET', null, $auth, 'user', MEL_CGI_AIO_CHECK_S);
+    $u = mel_conf_user_data($g);
+    $fields = mel_cgi_key_fields();
+    $took = $u !== null;
+    foreach ($keys as $f => $v)
+        $took = $took && mel_conf_svc_key($u, $fields[$f]) === $v;
+    mel_cgi_log('aio sync: check: ' . mel_cgi_aio_code_log($g) . ($took ? ', taken' : ', not taken'));
+    return $took;
+}
+
 // The answer of a=aio_sync before its outcome (mel_cgi_aio_sync, the
 // failures of mel_cgi_aio_sync_post): of the choice $base (aio_server) in
 // the mode $mode, the keys in the order of the JSON.
@@ -324,9 +346,9 @@ function mel_cgi_aio_res($base, $mode)
 // The own config chosen -> nothing (skip). Mode Debrid: no config and no
 // Debrid key, or a reset without one -> no request.
 // $over: the keys of Debrid the save held (rd_key, tb_key => the new value; mel_cgi_aio_over), sent in place of
-// the stored ones and written to the source only when the server took the config (or lost it: forgotten, the next
-// save makes one with them); any failure: not written, the line says the key stays ("held" of the answer is not of
-// here: mel_cgi_aio_held, by the file after it).
+// the stored ones and written to the source only when the server took the config (no reply to the PUT: when a GET
+// shows them there, mel_cgi_aio_took; or lost it: forgotten, the next save makes one with them); any failure: not
+// written, the line says the key stays ("held" of the answer is not of here: mel_cgi_aio_held, by the file after it).
 // -> the JSON of a=aio_sync: array(ok, msg - the line for the page, skip,
 // base - the choice (aio_server), mode, conf - mel_cgi_aio_show() of its
 // config now[, field - the name= of the field a failure is
@@ -442,11 +464,14 @@ function mel_cgi_aio_sync($dir, $reset = false, $prof = '', $over = array())
             'The AIOStreams config was created on %s'), $host), 'conf' => mel_cgi_aio_show($new)));
     }
     $auth = array($conf['uuid'], $conf['pass']);
+    // The PUT below connected (mel_cgi_aio_took).
+    $on = false;
     if ($reset)
     {
         $u = mel_conf_template($id, $base);
         list($tmdb, $set) = mel_conf_patch($u, $tpl, mel_conf_params($s, null, $tmdbs));
-        $r = mel_cgi_aio_req($base, 'PUT', mel_conf_encode((object) array('config' => $u)), $auth);
+        $r = mel_cgi_aio_req($base, 'PUT', mel_conf_encode((object) array('config' => $u)), $auth, 'user',
+            MEL_CONF_API_TIMEOUT, $on);
         mel_cgi_log("aio sync: reset ($id): put: " . mel_cgi_aio_code_log($r));
     }
     else
@@ -489,10 +514,12 @@ function mel_cgi_aio_sync($dir, $reset = false, $prof = '', $over = array())
                 'at least one Debrid key is needed') . $tail, 'conf' => mel_cgi_aio_show($conf),
                 'field' => $f['rd']['name']));
         }
-        $r = mel_cgi_aio_req($base, 'PUT', mel_conf_encode((object) array('config' => $u)), $auth);
+        $r = mel_cgi_aio_req($base, 'PUT', mel_conf_encode((object) array('config' => $u)), $auth, 'user',
+            MEL_CONF_API_TIMEOUT, $on);
         mel_cgi_log('aio sync: put: ' . mel_cgi_aio_code_log($r));
     }
-    if (!$u || !mel_conf_ok($r))
+    // $u: a PUT was sent ($r its reply); no reply to it - the keys held may tell it was taken.
+    if (!$u || !mel_conf_ok($r) && !mel_cgi_aio_took($base, $auth, $r, $on, $keys))
     {
         list($why, $ec) = mel_cgi_aio_why($r, $host, $choice === 'own');
         if ($ec !== '')

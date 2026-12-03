@@ -276,7 +276,7 @@ export function createApi(base: string | null, hooks: ApiHooks) {
     save: (form: string) => save("&ajax=1", form + "&hold=1", parseSave),
     // prof: the source of the config (its id; null - the main one). keys: the fields the save held, as posted (a key
     // removed: empty) - in the body only. 90 s: up to three requests to the server of 20 s each (the own one: /status,
-    // GET, PUT; lib/aio_sync.php), and room for more.
+    // GET, PUT; lib/aio_sync.php) and a GET of 10 s after a PUT with no reply (mel_cgi_aio_took) - 70 s, and room.
     aioSync: (reset: boolean, prof: string | null = null, keys: Record<string, string> = {}) =>
       save("&a=aio_sync&ajax=1", [reset ? "reset=1" : "", prof !== null ? "prof=" + encodeURIComponent(prof) : ""].filter((x) => x)
         .concat(Object.keys(keys).map((name) => encodeURIComponent(name) + "=" + encodeURIComponent(keys[name]!))).join("&"),

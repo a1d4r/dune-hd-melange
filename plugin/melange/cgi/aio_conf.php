@@ -288,6 +288,22 @@ function mel_conf_has_debrid($c)
     return false;
 }
 
+// The services of Debrid of melange in a config: the key of mel_conf_params => the id of the service.
+function mel_conf_svcs()
+{
+    return array('rd' => 'realdebrid', 'tb' => 'torbox');
+}
+
+// The key of the service $k (rd, tb: mel_conf_svcs) in the config $c as mel_conf_patch puts it: its apiKey, the
+// service turned on; '' none.
+function mel_conf_svc_key($c, $k)
+{
+    $svcs = mel_conf_svcs();
+    $svc = isset($c->services) && is_array($c->services) ? mel_conf_find($c->services, 'id', $svcs[$k]) : null;
+    return $svc && isset($svc->enabled) && $svc->enabled === true && isset($svc->credentials->apiKey) &&
+        is_string($svc->credentials->apiKey) ? $svc->credentials->apiKey : '';
+}
+
 // Our fields of the config $c (the template or userData of GET), changed in
 // place; $tpl: the template (its JacRed preset, back from it). $p: rd, tb - the
 // keys ('' none); jr_url, jr_key - the Torznab endpoint and key ('' none) of
@@ -303,7 +319,7 @@ function mel_conf_patch($c, $tpl, $p)
     $set = array();
     if (!isset($c->services) || !is_array($c->services))
         $c->services = array();
-    foreach (array('rd' => 'realdebrid', 'tb' => 'torbox') as $k => $id)
+    foreach (mel_conf_svcs() as $k => $id)
     {
         $key = $p[$k];
         $svc = mel_conf_find($c->services, 'id', $id);
