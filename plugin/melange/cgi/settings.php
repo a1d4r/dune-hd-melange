@@ -325,17 +325,21 @@ function mel_cgi_save($dir, $t)
             array('prof' => array('id' => $prof['id'], 'name' => $prof['name'], 'main' => $prof['id'] === $data['src_main']),
             'profiles' => mel_cgi_profiles_data($data))));
     // Without the script: the config right here. Not made or changed: the page of the source saved, as the file has
-    // it now (a new one is not posted again), with the line the script would show; no redirect. Not as the file: the
-    // template chosen (that of the config there is still the old one, seen: "Сохранить" again resets once more) and
-    // the keys held and not written - as posted, as the script keeps them.
+    // it now (a new one is not posted again), with the line the script would show; no redirect. Not as the file: after
+    // a reset refused, the template chosen (that of the config there is still the old one, seen: "Сохранить" again
+    // resets once more; after an update refused the one of the config there, else "Сохранить" would reset to the one
+    // posted); after any refusal, the keys held and not written - as posted, as the script keeps them.
     if (!$lp)
     {
         $r = mel_cgi_aio_sync($dir, $reset, $prof['id'], $held);
         if (!$r['ok'])
         {
             $pv = mel_cgi_page_values($dir, $prof['id'], '');
-            $pv['aio_tpl'] = $v['aio_tpl'];
-            $pv['aio_tpl_p2p'] = $v['aio_tpl_p2p'];
+            if ($reset)
+            {
+                $pv['aio_tpl'] = $v['aio_tpl'];
+                $pv['aio_tpl_p2p'] = $v['aio_tpl_p2p'];
+            }
             // The keys held and not written by it: "…, кроме ключа Debrid" (as the script does by "held" of a=aio_sync).
             $kept = mel_cgi_aio_held(mel_settings_read($dir), $prof['id'], $held);
             $kf = mel_cgi_key_fields();
