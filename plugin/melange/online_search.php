@@ -615,8 +615,10 @@ function mel_lpv_result($run)
         $said = array();
         foreach ($v['why'] as $w)
         {
-            if ($w['why'] === 'accsdb' && trim($w['detail']) !== '')
-                $said[] = trim($w['detail']);
+            // A line of its own in the window; % alone - none.
+            $d = mel_no_tr_key(trim($w['detail']));
+            if ($w['why'] === 'accsdb' && $d !== '')
+                $said[] = $d;
         }
         $sub = array('title' => $mv['title']);
         $n = max(0, $v['next'] - mel_lpv_rch_n($v));

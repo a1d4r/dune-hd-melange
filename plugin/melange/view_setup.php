@@ -834,7 +834,8 @@ function mel_setup_fail_read()
     foreach (array('msg', 'log') as $k)
     {
         $v = isset($j[$k]) && is_string($j[$k]) ? trim((string) preg_replace('/[\x00-\x1F\x7F]+/', ' ', mel_utf8($j[$k]))) : '';
-        $r[$k] = mb_substr($v, 0, 300, 'UTF-8');
+        // msg goes to the window.
+        $r[$k] = mb_substr($k === 'msg' ? mel_no_tr_key($v) : $v, 0, 300, 'UTF-8');
     }
     return $r;
 }
@@ -881,10 +882,10 @@ function mel_setup_fail($url, $kept, $r)
     $kept['wait'] = 0;
     $kept['fail'] = $r['id'];
     MelSetup::$shown = $kept;
-    // Masked and cut by the page (mel_cgi_aio_reply_log), and here again - the file may not be of the page:
-    // mel_mask_reply, then mel_log hides the secrets of the settings.
+    // Masked and cut by the page (mel_cgi_aio_reply_log), and here again - the file may not be of the page: the one rule
+    // of a reply of a server in a log (mel_reply_for_log with the secrets of the plugin), then mel_log hides them again.
     mel_log('setup: no config (' . ($r['tip'] !== '' ? "tip $r[tip]" : 'no tip') . ($r['code'] !== '' ? ", $r[code]" : '') . '): ' .
-        ($r['log'] !== '' ? mel_mask_reply($r['log']) : '(no reason)'));
+        ($r['log'] !== '' ? mel_reply_for_log($r['log'], 'mel_mask') : '(no reason)'));
     $lang = mel_catv_lang();
     $title = mel_tr($lang, 'err_setup_no_conf');
     // The tip is one of mel_setup_fail_read (template, later): its key.
@@ -1135,10 +1136,12 @@ function mel_quick_fail($r)
         return mel_error('err_quick_net', $e > 0 ? "curl $e" : '');
     if ($code === 429)
         return mel_error('err_quick_limit');
-    if ($msg === '')
+    // Logged as it came: a secret with a leading "%" whole for the mask.
+    $say = mel_no_tr_key($msg);
+    if ($say === '')
         return mel_error('err_quick_server', "HTTP $code");
     mel_log('error: err_quick_server (' . mel_reply_for_log($msg, 'mel_mask', '...') . ')');
-    return mel_error('err_quick_server', mel_short_urls($msg), false, false);
+    return mel_error('err_quick_server', mel_short_urls($say), false, false);
 }
 
 // The mode "Торренты" on the server of Melange, as the page saves it (the
