@@ -198,6 +198,7 @@ define('MEL_K_ICON_PANEL_MOVE', 28);
 define('MEL_K_ICON_CACHED', 30);
 define('MEL_K_ICON_LIST_ZAP', 22);
 define('MEL_K_ICON_LIST_DOWNLOAD', 30);
+define('MEL_K_ICON_LIST_HISTORY', 30);
 define('MEL_K_ICON_SORT', 26);
 define('MEL_K_ICON_GROUP', 26);
 define('MEL_K_ICON_SETUP_SOURCE', 30);

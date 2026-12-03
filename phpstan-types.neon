@@ -512,7 +512,7 @@ parameters:
         # rows), the group of them unfolded, rows, lines.
         MelGcLv: 'array{t: int, o: bool, n: int, l: int}'
         # Columns of the list (mel_gc_cols, view_gcomps.php): x and width;
-        # an empty column is not there.
+        # an empty column is not there; mark: of the history icon.
         MelGcCols: '''
             array{
                 icon: array{int, int},
@@ -522,7 +522,8 @@ parameters:
                 audio?: array{int, int},
                 size?: array{int, int},
                 langs?: array{int, int},
-                tracker?: array{int, int}
+                tracker?: array{int, int},
+                mark?: array{int, int}
             }
         '''
         # GComps of the shell (gcomps.php). GCompAlignDef: its non-zero

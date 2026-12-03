@@ -20,10 +20,11 @@ class MelWh
     public static $all = array();
     // The latest of our records of each card (v2, spec §1.6: a movie without supplier_info opens by the profile of it):
     // dune id => array(the rest of its uid - infoHash or the key of an online record, wh_prof of its action_params ('' -
-    // none, of before v2), the end of the record); one a card, not a release. $last_new: while the files are read.
-    /** @var array<string, array{string, string, int}> */
+    // none, of before v2), the end of the record, its share as of $all); one a card, not a release. $last_new: while the
+    // files are read.
+    /** @var array<string, array{string, string, int, float}> */
     public static $last = array();
-    /** @var array<string, array{string, string, int}> */
+    /** @var array<string, array{string, string, int, float}> */
     public static $last_new = array();
     // The latest of our records of a copy of the media library (the rest of its uid a key lib-..., mel_lib_key) of each
     // card, by its end: dune id => MelLibRec. $lib_new: while the files are read.
@@ -198,7 +199,7 @@ function mel_wh_ours_visit($w, $arg, &$acc)
     if (!preg_match('/^[^:]+:(' . MEL_DUNE_ID . '):(-?[0-9]{1,5}):(-?[0-9]{1,5}):([^:]+)\z/', $w->uid, $m))
         return false;
     if (!isset(MelWh::$last_new[$m[1]]) || MelWh::$last_new[$m[1]][2] < $end)
-        MelWh::$last_new[$m[1]] = array($m[4], mel_wh_prof($w), $end);
+        MelWh::$last_new[$m[1]] = array($m[4], mel_wh_prof($w), $end, $acc[$w->uid]);
     if (!mel_lib_key_ok($m[4]))
         return false;
     $rec = array('key' => $m[4], 'pos' => max(0.0, $pos), 'len' => $len, 'end' => $end);
@@ -498,6 +499,27 @@ function mel_wh_progress($st)
             $res[$u[2]] = $share;
     }
     return $res;
+}
+
+// The progress of list $st (mel_wh_progress) with the release of the latest of our records of its card (MelWh::$last,
+// mel_wh_card_last: the one a list opens on, 0.55.1) of any episode, at 0 when it is not there and that record has a
+// share > 0 (a position, as the progress): the rows of its keys are marked watched (the history icon, the owner
+// 04.12.2026: of a series also the release of its last episode), the bar is of a share > 0 alone.
+/**
+ * @param MelState $st
+ * @return MelProgress
+ */
+function mel_wh_seen($st)
+{
+    $prog = mel_wh_progress($st);
+    $id = $st['movie']['dune_id'];
+    if ($id !== '' && isset(MelWh::$last[$id]))
+    {
+        $l = MelWh::$last[$id];
+        if (!isset($prog[$l[0]]) && $l[3] > 0)
+            $prog[$l[0]] = 0.0;
+    }
+    return $prog;
 }
 
 // uids marked as watched in watched_files.txt, as load_ts_by_id_from_wh_file (r25): uid => the

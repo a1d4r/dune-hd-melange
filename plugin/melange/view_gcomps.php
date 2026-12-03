@@ -884,13 +884,16 @@ function mel_gc_facts($st, $i)
 // get what is left but MEL_GC_TRACKER_MIN of the trackers (or the expression
 // name, or the add-on): their flags fold into "+N" first, the plate of the
 // subtitles stays (the owner 19.11.2026; with a "+N" no "?": mel_gc_lang_items);
-// the trackers get the rest if it is at least MEL_GC_TRACKER_MIN.
+// the trackers get the rest if it is at least MEL_GC_TRACKER_MIN. $mark (a row of the list marked watched,
+// mel_gc_marked): the column of the history icon MEL_K_ICON_LIST_HISTORY at the right end, -s- before it (variant C of
+// the owner 04.12.2026), the rest end there.
 /**
  * @param list<MelRow> $rows
  * @param MelGcText $tt
+ * @param bool $mark
  * @return MelGcCols
  */
-function mel_gc_cols($rows, $tt)
+function mel_gc_cols($rows, $tt, $mark = false)
 {
     $max = array('res' => 0, 'src' => 0, 'vis' => 0, 'audio' => 0, 'size' => 0);
     $langs = 0;
@@ -923,6 +926,12 @@ function mel_gc_cols($rows, $tt)
         }
     }
     $end = mel_gc_row_w() - MEL_GC_PAD;
+    if ($mark)
+    {
+        $end -= MEL_K_ICON_LIST_HISTORY;
+        $cols['mark'] = array($end, MEL_K_ICON_LIST_HISTORY);
+        $end -= MEL_K_GAP_S;
+    }
     // One flag at least, else no languages.
     if ($langs > 0 && $end - $x >= MEL_GC_FLAG)
     {
@@ -943,7 +952,8 @@ function mel_gc_cols($rows, $tt)
  */
 function mel_gc_cols_st($st)
 {
-    return isset($st['gc_cols']) ? $st['gc_cols'] : mel_gc_cols($st['rows'], mel_gc_text(mel_gc_lang($st)));
+    return isset($st['gc_cols']) ? $st['gc_cols'] : mel_gc_cols($st['rows'], mel_gc_text(mel_gc_lang($st)),
+        mel_gc_marked($st, isset($st['gc_prog']) ? $st['gc_prog'] : array()));
 }
 
 // --- Screen parts.
@@ -1094,16 +1104,18 @@ function mel_gc_card_status($r, $tt)
 // right of its column, the flags (mel_gc_langs), the trackers (or the expression name; no trackers: the add-on
 // dimmed). The row in focus on the blue plate (sel): its texts white (the seeders too: the colours of their bins only
 // out of focus), the dim ones light; the disc of the lightning lighter. A release watched before ($share > 0): a bar
-// at the bottom of the plate of the focus (MelKit::list_bar; none at 0).
+// at the bottom of the plate of the focus (MelKit::list_bar; none at 0). A row marked watched ($seen, mel_gc_seen):
+// the history icon in the middle of its column (mel_gc_cols 'mark'), in text 2.
 /**
  * @param MelRow $r
  * @param MelGcText $tt
  * @param MelGcCols $c
  * @param bool $on
  * @param float|int $share
+ * @param bool $seen
  * @return list<MelGcComp>
  */
-function mel_gc_row_items($r, $tt, $c, $on, $share = 0)
+function mel_gc_row_items($r, $tt, $c, $on, $share = 0, $seen = false)
 {
     $fg = $on ? MEL_K_C_ON_ACCENT : MEL_K_C_TEXT1;
     $fg2 = $on ? MEL_K_C_ON_ACCENT2 : MEL_K_C_TEXT2;
@@ -1153,8 +1165,13 @@ function mel_gc_row_items($r, $tt, $c, $on, $share = 0)
             $txt = mel_gc_tracker($r, $cw);
         else
             $txt = MelKit::cut(mel_clean($r['addon']), $px, '', $cw);
-        $it[] = MelKit::text($txt, $px, $r['expr'] !== '' || $r['trackers'] ? $fg2 : $fg3);
+        $tr = MelKit::text($txt, $px, $r['expr'] !== '' || $r['trackers'] ? $fg2 : $fg3);
+        $it[] = $seen && isset($c['mark']) ? MelKit::cell($tr, $cw) : $tr;
     }
+    else
+        $tr = null;
+    if ($seen && isset($c['mark']))
+        $it = mel_gc_mark_items($it, $gaps, $c, $c['mark'], $tr !== null, $fg2);
     // One line and one baseline for every row, whatever its first text (the seeders, the size).
     $line = MelKit::list_line($it, $gaps, 'row', array('step' => MEL_GC_ROW_H, 'pad' => MEL_GC_LINE_PAD,
         'px' => MEL_K_PX_ROW));
@@ -1162,6 +1179,45 @@ function mel_gc_row_items($r, $tt, $c, $on, $share = 0)
         return $line['defs'];
     $bar = MelKit::list_bar(mel_gc_list(), MEL_GC_BAR_H, $share);
     return array_merge($line['defs'], $bar['defs']);
+}
+
+// Items $it of the line of a row (mel_gc_row_items; the trackers in a cell of their column if $tracker) with the history
+// icon in the middle of the column of the mark $mark of columns $c (mel_gc_cols), in $fg2, -s- after the column of the
+// trackers - an empty cell of it when the row has none, with no such column an empty cell to the mark: the line a run of
+// cells, no spring. $gaps (as of mel_gc_row_items, maybe one after the last item) between the items then.
+/**
+ * @param list<MelKitItem> $it
+ * @param list<int|string> $gaps
+ * @param MelGcCols $c
+ * @param array{int, int} $mark
+ * @param bool $tracker
+ * @param string $fg2
+ * @return list<MelKitItem>
+ */
+function mel_gc_mark_items($it, &$gaps, $c, $mark, $tracker, $fg2)
+{
+    $gaps = array_slice($gaps, 0, count($it) - 1);
+    if (isset($c['tracker']) && !$tracker)
+    {
+        $it[] = MelKit::cell(null, $c['tracker'][1]);
+        $gaps[] = 's';
+    }
+    elseif (!isset($c['tracker']))
+    {
+        // The end of the last column of the line, -s- to the empty cell, -s- after it.
+        $e = 0;
+        foreach ($c as $k => $col)
+            $e = $k !== 'mark' ? max($e, $col[0] + $col[1]) : $e;
+        $w = $mark[0] - $e - 2 * MEL_K_GAP_S;
+        if ($w >= 0)
+        {
+            $it[] = MelKit::cell(null, $w);
+            $gaps[] = 's';
+        }
+    }
+    $it[] = MelKit::cell(MelKit::icon('k_icon_history', MEL_K_ICON_LIST_HISTORY, $fg2), $mark[1], 'center');
+    $gaps[] = 's';
+    return $it;
 }
 
 // The languages of row $r in its column $width wide (mel_gc_lang_items) as items of its line (mel_gc_row_items),
@@ -1238,7 +1294,7 @@ function mel_gc_group_items($lv, $tt, $c, $on)
 }
 
 // Children of the panel of line $j (mel_gc_line) of lines $lv of list $st: the group (mel_gc_group_items) or its row
-// (mel_gc_row_items, the share of mel_gc_share of progress $prog).
+// (mel_gc_row_items, the share of mel_gc_share and the mark of mel_gc_seen of progress $prog).
 /**
  * @param MelState $st
  * @param MelGcLv $lv
@@ -1254,7 +1310,8 @@ function mel_gc_line_items($st, $lv, $j, $tt, $c, $on, $prog)
     if (mel_gc_on_group($lv, $j))
         return mel_gc_group_items($lv, $tt, $c, $on);
     $i = mel_gc_row_of($lv, $j);
-    return mel_gc_row_items($st['rows'][$i], $tt, $c, $on, mel_gc_share($prog, $st['rows'][$i], $st));
+    $r = $st['rows'][$i];
+    return mel_gc_row_items($r, $tt, $c, $on, mel_gc_share($prog, $r, $st), mel_gc_seen($prog, $r, $st));
 }
 
 // The builder of a line of list $st (mel_gc_list_box, mel_gc_cursor_changes): j, on -> its children
@@ -1302,8 +1359,38 @@ function mel_gc_rules($lv)
  */
 function mel_gc_share($prog, $r, $st)
 {
+    return mel_gc_seen($prog, $r, $st) ? $prog[mel_row_rel($r)] : 0;
+}
+
+// Row $r of list $st is marked watched (the history icon, the owner 04.12.2026): its release (mel_row_rel) is of
+// progress $prog (mel_wh_seen: a share of this movie or episode, or the release of the latest record of the card) and
+// the row takes the bar of it (mel_row_takes_bar) - the same rows as the bar and the cursor.
+/**
+ * @param MelProgress $prog
+ * @param MelRow $r
+ * @param MelState $st
+ * @return bool
+ */
+function mel_gc_seen($prog, $r, $st)
+{
     $rel = mel_row_rel($r);
-    return $rel !== '' && isset($prog[$rel]) && mel_row_takes_bar($st, $r) ? $prog[$rel] : 0;
+    return $rel !== '' && isset($prog[$rel]) && mel_row_takes_bar($st, $r);
+}
+
+// A row of list $st is marked watched by progress $prog (mel_gc_seen): its columns have the one of the icon (mel_gc_cols).
+/**
+ * @param MelState $st
+ * @param MelProgress $prog
+ * @return bool
+ */
+function mel_gc_marked($st, $prog)
+{
+    foreach ($prog ? $st['rows'] : array() as $r)
+    {
+        if (mel_gc_seen($prog, $r, $st))
+            return true;
+    }
+    return false;
 }
 
 // The plate of the focus of the list (panel 'sel', moved by mel_gc_cursor_changes): row_on, MEL_K_ROW_ON_H high in
@@ -2296,9 +2383,10 @@ function mel_gc_changes_act($ch, $sel, $top)
 
 // Back from the player to the kept screen of list $st (mel_finish): the
 // progress read anew (expected: the shell writes the history before this
-// event - one shell log, unverified); the rows of release $hash (mel_row_rel; one
-// may come in several rows: RD and TorBox; mel_row_takes_bar) redrawn when its share changed,
-// else null.
+// event - one shell log, unverified; mel_wh_seen); the rows on the screen whose share or mark changed redrawn - the
+// release played $hash (mel_row_rel; one may come in several rows: RD and TorBox; mel_row_takes_bar) and the one the
+// mark leaves (a series: the release of the latest record goes to the one played); all of them when the column of the
+// mark comes or goes (mel_gc_cols); else null.
 /**
  * @param MelState $st
  * @param string $hash
@@ -2307,7 +2395,7 @@ function mel_gc_changes_act($ch, $sel, $top)
 function mel_gc_bar_update($st, $hash)
 {
     $old = isset($st['gc_prog']) ? $st['gc_prog'] : array();
-    $prog = mel_wh_progress($st);
+    $prog = mel_wh_seen($st);
     Mel::$state['gc_prog'] = $prog;
     $rows = array();
     foreach ($st['rows'] as $k => $r)
@@ -2316,28 +2404,38 @@ function mel_gc_bar_update($st, $hash)
             $rows[] = $k;
     }
     if (!$rows)
-    {
         mel_log('finish: progress: the release played has no key or is not in the list');
-        return null;
+    else
+    {
+        $was = isset($old[$hash]) ? $old[$hash] : 0;
+        $now = isset($prog[$hash]) ? $prog[$hash] : 0;
+        mel_log(sprintf('finish: progress %.1f%% -> %.1f%%, rows %s', $was * 100, $now * 100, implode(', ', $rows)));
     }
-    $was = isset($old[$hash]) ? $old[$hash] : 0;
-    $now = isset($prog[$hash]) ? $prog[$hash] : 0;
-    mel_log(sprintf('finish: progress %.1f%% -> %.1f%%, rows %s', $was * 100, $now * 100, implode(', ', $rows)));
-    if ($was == $now)
-        return null;
-    list($sel, $top) = mel_gc_pos($st, null);
     $tt = mel_gc_text(mel_gc_lang($st));
-    $cols = mel_gc_cols_st($st);
+    $was_cols = mel_gc_cols_st($st);
+    $mark = mel_gc_marked($st, $prog);
+    $cols = $was_cols;
+    if ($mark !== isset($was_cols['mark']))
+    {
+        $cols = Mel::$state['gc_cols'] = mel_gc_cols($st['rows'], $tt, $mark);
+        mel_log('finish: the column of the mark ' . ($mark ? 'comes' : 'goes') . ', the rows on the screen redrawn');
+    }
+    list($sel, $top) = mel_gc_pos($st, null);
     // Only the rows on the screen (mel_gc_rows_span; not those of the group folded); the others get the share when the
     // window comes to them.
     $lv = mel_gc_lv($st);
     list($lo, $hi) = mel_gc_rows_span($top, $lv['l']);
     $ch = array();
-    foreach ($rows as $i)
+    for ($j = $lo; $j < $hi; $j++)
     {
-        $j = mel_gc_line_of($lv, $i);
-        if ($j >= $lo && $j < $hi && mel_gc_row_of($lv, $j) === $i)
-            $ch[] = mel_gc_line_change($j, mel_gc_row_items($st['rows'][$i], $tt, $cols, $j === $sel, $now));
+        $i = mel_gc_row_of($lv, $j);
+        if ($i < 0)
+            continue;
+        $r = $st['rows'][$i];
+        $share = mel_gc_share($prog, $r, $st);
+        $seen = mel_gc_seen($prog, $r, $st);
+        if ($cols !== $was_cols || $share != mel_gc_share($old, $r, $st) || $seen !== mel_gc_seen($old, $r, $st))
+            $ch[] = mel_gc_line_change($j, mel_gc_row_items($r, $tt, $cols, $j === $sel, $share, $seen));
     }
     return $ch ? mel_gc_changes_act($ch, $sel, $top) : null;
 }
@@ -2357,9 +2455,10 @@ function mel_gc_folder_view($st, $sel_state)
     Mel::$state['gc'] = array($sel, $top);
     // Progress read anew with every full screen (back from the player too);
     // kept for the rows that gc_move redraws.
-    $st['gc_prog'] = Mel::$state['gc_prog'] = mel_wh_progress($st);
+    $st['gc_prog'] = Mel::$state['gc_prog'] = mel_wh_seen($st);
     // The columns too, counted once a full view (mel_gc_cols_st).
-    $st['gc_cols'] = Mel::$state['gc_cols'] = mel_gc_cols($st['rows'], mel_gc_text(mel_gc_lang($st)));
+    $st['gc_cols'] = Mel::$state['gc_cols'] = mel_gc_cols($st['rows'], mel_gc_text(mel_gc_lang($st)),
+        mel_gc_marked($st, $st['gc_prog']));
     // A view anew under an open panel: its state is not that of this view (the close would put back the old map).
     mel_ovl_drop($st['rid']);
     list($acts) = mel_gc_screen($st, $sel);
