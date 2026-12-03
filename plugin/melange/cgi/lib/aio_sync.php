@@ -306,21 +306,40 @@ function mel_cgi_aio_held($s, $prof, $over)
 
 // The GET of the check of mel_cgi_aio_took, s: short - a PUT before it may have taken MEL_CONF_API_TIMEOUT already.
 define('MEL_CGI_AIO_CHECK_S', 10);
+// The pause before that GET after curl 28, s: the fork of AIOStreams checks a config (the manifests of its addons, TMDB)
+// before it writes it, and a client gone does not stop it - a GET at once would see the old config.
+define('MEL_CGI_AIO_WAIT_S', 5);
+
+// The fields of the keys of Debrid $keys (field => the value sent) the config $c does not have as sent
+// (mel_conf_svc_key: '' - the service not there, off or with no key) -> field => value.
+function mel_cgi_aio_unlike($c, $keys)
+{
+    $fields = mel_cgi_key_fields();
+    $not = array();
+    foreach ($keys as $f => $v)
+    {
+        if (mel_conf_svc_key($c, $fields[$f]) !== $v)
+            $not[$f] = $v;
+    }
+    return $not;
+}
 
 // The PUT of a config of $base ($auth: its login) got no reply once connected ($r, $connected of mel_cgi_aio_req:
-// curl 28 - a timeout, 52 - an empty reply): the server may have taken it all the same. With the keys of Debrid held
-// $keys (mel_cgi_aio_over) sent in it - one GET of that config (MEL_CGI_AIO_CHECK_S): each key there as sent ->
-// true, taken; another key there, no reply again, nothing held: false. Logged, the keys not.
-function mel_cgi_aio_took($base, $auth, $r, $connected, $keys)
+// curl 28 - a timeout, 52 - an empty reply, 56 - cut while received): the server may have taken it all the same.
+// $keys: the keys of Debrid held sent in it (mel_cgi_aio_over) when they can tell it - else none: the server had each
+// of them as sent before the PUT (the GET of the update), the reset has nothing to compare (mel_cgi_aio_sync). With
+// them - one GET of that config (MEL_CGI_AIO_CHECK_S; after 28, MEL_CGI_AIO_WAIT_S first): each key there as sent and,
+// $tpl not '' (a reset), the config of that template in the mode $mode (mel_conf_tpl_of) -> true, taken; anything
+// else, no reply again, no keys: false. Logged, the keys not.
+function mel_cgi_aio_took($base, $auth, $r, $connected, $keys, $tpl, $mode)
 {
-    if (!$keys || !$connected || !in_array($r[0], array(28, 52), true))
+    if (!$keys || !$connected || !in_array($r[0], array(28, 52, 56), true))
         return false;
+    if ($r[0] === 28)
+        sleep(MEL_CGI_AIO_WAIT_S);
     $g = mel_cgi_aio_req($base, 'GET', null, $auth, 'user', MEL_CGI_AIO_CHECK_S);
     $u = mel_conf_user_data($g);
-    $fields = mel_cgi_key_fields();
-    $took = $u !== null;
-    foreach ($keys as $f => $v)
-        $took = $took && mel_conf_svc_key($u, $fields[$f]) === $v;
+    $took = $u !== null && !mel_cgi_aio_unlike($u, $keys) && ($tpl === '' || mel_conf_tpl_of($u, $mode) === $tpl);
     mel_cgi_log('aio sync: check: ' . mel_cgi_aio_code_log($g) . ($took ? ', taken' : ', not taken'));
     return $took;
 }
@@ -347,7 +366,7 @@ function mel_cgi_aio_res($base, $mode)
 // Debrid key, or a reset without one -> no request.
 // $over: the keys of Debrid the save held (rd_key, tb_key => the new value; mel_cgi_aio_over), sent in place of
 // the stored ones and written to the source only when the server took the config (no reply to the PUT: when a GET
-// shows them there, mel_cgi_aio_took; or lost it: forgotten, the next save makes one with them); any failure: not
+// shows them there, those the server did not have before it, mel_cgi_aio_took; or lost it: forgotten, the next save makes one with them); any failure: not
 // written, the line says the key stays ("held" of the answer is not of here: mel_cgi_aio_held, by the file after it).
 // -> the JSON of a=aio_sync: array(ok, msg - the line for the page, skip,
 // base - the choice (aio_server), mode, conf - mel_cgi_aio_show() of its
@@ -464,10 +483,14 @@ function mel_cgi_aio_sync($dir, $reset = false, $prof = '', $over = array())
             'The AIOStreams config was created on %s'), $host), 'conf' => mel_cgi_aio_show($new)));
     }
     $auth = array($conf['uuid'], $conf['pass']);
-    // The PUT below connected (mel_cgi_aio_took).
+    // The PUT below connected; the keys held that can tell it was taken with no reply (mel_cgi_aio_took).
     $on = false;
+    $check = array();
     if ($reset)
     {
+        // Its template: another one than that of the config stored, else the template tells nothing.
+        if ($conf['tpl'] !== $id)
+            $check = $keys;
         $u = mel_conf_template($id, $base);
         list($tmdb, $set) = mel_conf_patch($u, $tpl, mel_conf_params($s, null, $tmdbs));
         $r = mel_cgi_aio_req($base, 'PUT', mel_conf_encode((object) array('config' => $u)), $auth, 'user',
@@ -479,6 +502,10 @@ function mel_cgi_aio_sync($dir, $reset = false, $prof = '', $over = array())
         $r = mel_cgi_aio_req($base, 'GET', null, $auth);
         $u = mel_conf_user_data($r);
         mel_cgi_log('aio sync: get: ' . mel_cgi_aio_code_log($r) . ($u ? ', config' : ''));
+        // Each key held there as sent already (taken silently before, set by hand; a key removed: no such service on):
+        // the check would find them whether this PUT is taken or not.
+        if ($u && mel_cgi_aio_unlike($u, $keys))
+            $check = $keys;
     }
     if ($u && !$reset)
     {
@@ -519,7 +546,8 @@ function mel_cgi_aio_sync($dir, $reset = false, $prof = '', $over = array())
         mel_cgi_log('aio sync: put: ' . mel_cgi_aio_code_log($r));
     }
     // $u: a PUT was sent ($r its reply); no reply to it - the keys held may tell it was taken.
-    if (!$u || !mel_conf_ok($r) && !mel_cgi_aio_took($base, $auth, $r, $on, $keys))
+    $done = $u && (mel_conf_ok($r) || mel_cgi_aio_took($base, $auth, $r, $on, $check, $reset ? $id : '', $mode));
+    if (!$done)
     {
         list($why, $ec) = mel_cgi_aio_why($r, $host, $choice === 'own');
         if ($ec !== '')
