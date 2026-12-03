@@ -1136,12 +1136,12 @@ function mel_quick_fail($r)
         return mel_error('err_quick_net', $e > 0 ? "curl $e" : '');
     if ($code === 429)
         return mel_error('err_quick_limit');
-    // Not a %tr% key of the shell in the window.
-    $msg = ltrim($msg, '% ');
-    if ($msg === '')
+    // Not a %tr% key of the shell in the window. Logged as it came: a secret with a leading "%" whole for the mask.
+    $say = ltrim($msg, '% ');
+    if ($say === '')
         return mel_error('err_quick_server', "HTTP $code");
     mel_log('error: err_quick_server (' . mel_reply_for_log($msg, 'mel_mask', '...') . ')');
-    return mel_error('err_quick_server', mel_short_urls($msg), false, false);
+    return mel_error('err_quick_server', mel_short_urls($say), false, false);
 }
 
 // The mode "Торренты" on the server of Melange, as the page saves it (the
