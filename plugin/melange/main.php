@@ -202,12 +202,18 @@ class Mel
     public static $playing = null;
     // Why the start of the playlist built last by mel_play / mel_lpv_ep_play / mel_lib_play (Debrid, TorrServer,
     // Lampac, the disk) resumes, '' it does not (mel_resumed); only their lazy items (next, lp_next, lib_next) read
-    // it: the shell starts the first item it moves to next from that position too (Dune 25.11.2026), so that lazy
-    // episode goes the old way, a new vod_play (mel_lazy_url). null while mel_lazy_url runs the handler of a lazy item:
-    // its vod_play is noted there, only when it goes to the shell (mel_resumed_note). Not in Mel::$playing: Lampac and
-    // the disk have none, and mel_ts_play notes it before its mel_play.
+    // it: the shell keeps that position for the playlist and starts from it the item it moves to by the closing
+    // credits (Dune 25.11.2026; the end of the file, P+/P- do not: the code of the shell r25), until a
+    // new vod_play - so it stays over the URLs of lazy items (mel_lazy_url). null while mel_lazy_url runs the handler
+    // of a lazy item: its vod_play is noted there, only when it goes to the shell (mel_resumed_note). Not in
+    // Mel::$playing: Lampac and the disk have none, and mel_ts_play notes it before its mel_play.
     /** @var string|null */
     public static $resumed = '';
+    // Whether the item of that playlist Melange gave last (its start, the URL of a lazy one) has closing credits
+    // (mel_credits): the shell may move on from it by them. null: none given since php_server started (a restart
+    // under the player) - not known.
+    /** @var bool|null */
+    public static $credits = null;
     // The dialog of a refused start with "Via <the other one>" or "The same episode
     // from another release" (mel_pre_failed), until its button (mel_pre_via,
     // mel_pre_twin_go) or another start.
@@ -2410,11 +2416,18 @@ function mel_close_and($post)
 // player on RETURN - so the stop first.
 function mel_stop_and($post)
 {
-    return mel_close_and(array(
+    return mel_close_and(mel_stop_then($post));
+}
+
+// The player stopped (waited for), then $post: mel_stop_and; a lazy episode under the player, no dialog over it
+// (mel_lazy_url).
+function mel_stop_then($post)
+{
+    return array(
         GuiAction::handler_string_id => STOP_PLAYBACK_ACTION_ID,
         GuiAction::data => array(
             StopPlaybackActionData::wait_for_completion => true,
-            StopPlaybackActionData::post_action => $post)));
+            StopPlaybackActionData::post_action => $post));
 }
 
 // Between the paragraphs of the text of a message in the dialog of ours (mel_msg): the reason, then its detail.
