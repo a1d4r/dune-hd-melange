@@ -749,8 +749,24 @@ class MelKit extends MelKitComp
     // (MelKitStrip): id; n, its cells; w x h, the item of a cell the ring goes round, from the top left of the cell;
     // step, a cell to the next; vis, the cells whole in the window; lead, the slots the ring walks before the panel moves.
 
+    // Cell $k of strip $s within 0 .. n - 1 (another: logged once, the nearest; no cells: 0, no line).
+    /**
+     * @param MelKitStrip $s
+     * @param int $k
+     * @return int
+     */
+    private static function strip_k($s, $k)
+    {
+        $k = (int) $k;
+        $in = max(0, min($s['n'] - 1, $k));
+        if ($in !== $k && $s['n'] > 0)
+            self::once("strip k {$s['id']}", "kit: strip '{$s['id']}': cell $k not of 0.." . ($s['n'] - 1) . ", $in");
+        return $in;
+    }
+
     // The first cell at the left slot with cell $k in focus: the ring goes in the first lead + 1 slots, then the panel
-    // moves under it in slot lead; at the end the ring again, the last cell at the right slot.
+    // moves under it in slot lead; at the end the ring again, the last cell at the right slot. $k out of the cells: the
+    // nearest (strip_k); a lead not under vis: logged once, vis - 1.
     /**
      * @param MelKitStrip $s
      * @param int $k
@@ -758,7 +774,26 @@ class MelKit extends MelKitComp
      */
     public static function strip_off($s, $k)
     {
-        return max(0, min((int) $k - $s['lead'], $s['n'] - $s['vis']));
+        $lead = $s['lead'];
+        if ($lead >= $s['vis'] || $lead < 0)
+        {
+            $lead = max(0, min($lead, $s['vis'] - 1));
+            self::once("strip lead {$s['id']}", "kit: strip '{$s['id']}': lead {$s['lead']} not of 0.." . ($s['vis'] - 1)
+                . ", $lead");
+        }
+        return max(0, min(self::strip_k($s, $k) - $lead, $s['n'] - $s['vis']));
+    }
+
+    // The id of the group of cell $i of strip $s in its panel <id>st (strip_cells): what the caller's window of the cells
+    // merges and removes.
+    /**
+     * @param MelKitStrip $s
+     * @param int $i
+     * @return string
+     */
+    public static function strip_cell_id($s, $i)
+    {
+        return $s['id'] . 'c' . (int) $i;
     }
 
     // The geometry of the panel <id>st of strip $s in its clip with cell $off at the left slot.
@@ -772,7 +807,7 @@ class MelKit extends MelKitComp
         return mel_gc_at(max(1, $s['n']) * $s['step'], $s['h'], MEL_K_RING_W - $off * $s['step'], MEL_K_RING_W);
     }
 
-    // The geometry of the ring <id>rg of strip $s in its clip round cell $k with cell $off at the left slot.
+    // The geometry of the ring <id>rg of strip $s in its clip round cell $k (strip_k) with cell $off at the left slot.
     /**
      * @param MelKitStrip $s
      * @param int $k
@@ -781,7 +816,23 @@ class MelKit extends MelKitComp
      */
     public static function strip_ring_place($s, $k, $off)
     {
-        return mel_gc_at($s['w'] + 2 * MEL_K_RING_W, $s['h'] + 2 * MEL_K_RING_W, ($k - $off) * $s['step'], 0);
+        return mel_gc_at($s['w'] + 2 * MEL_K_RING_W, $s['h'] + 2 * MEL_K_RING_W, (self::strip_k($s, $k) - $off) *
+            $s['step'], 0);
+    }
+
+    // The children of the ring <id>rg of strip $s: the plate ring round the item of a cell when the strip has the focus
+    // ($on) and cells, none else - what a step sends as the focus comes to the strip and leaves it.
+    /**
+     * @param MelKitStrip $s
+     * @param bool $on
+     * @return list<MelGcComp>
+     */
+    public static function strip_ring($s, $on)
+    {
+        if (!$on || $s['n'] < 1)
+            return array();
+        $ring = self::plate('ring', $s['w'] + 2 * MEL_K_RING_W, $s['h'] + 2 * MEL_K_RING_W);
+        return $ring['defs'];
     }
 
     // The cells $cells of strip $s (index => item, built from (0, 0)) as the children of its panel <id>st: each the
@@ -795,7 +846,7 @@ class MelKit extends MelKitComp
     {
         $out = array();
         foreach ($cells as $i => $it)
-            $out[] = self::group($s['id'] . 'c' . $i, self::move($it, $i * $s['step'] - $it['x0'], -$it['top']));
+            $out[] = self::group(self::strip_cell_id($s, $i), self::move($it, $i * $s['step'] - $it['x0'], -$it['top']));
         return $out;
     }
 
@@ -815,11 +866,12 @@ class MelKit extends MelKitComp
     }
 
     // Strip $s as a block of a page with cell $k in focus: the clip <id>cl from MEL_K_RING_W left of and over its left
-    // slot, vis + 1 cells wide (the next one cut by the edge of the screen) and as high as its highest cell and the ring;
-    // in it the panel <id>st of the cells $cells (strip_cells) at strip_place and the ring <id>rg round cell $k at
-    // strip_ring_place, drawn when the strip has the focus ($on). Its edges: the left slot at 0, the vis cells across,
-    // the cells down - a block of a size of its own (fixed): the ring is an outline out of them, as the strokes of a big
-    // icon out of a line, and no edge.
+    // slot, vis + 1 cells wide (the next one cut by the edge of the screen) and as high as its cells (one height: cells
+    // of another height logged once, the highest) and the ring; in it the panel <id>st of the cells $cells
+    // (strip_cells) at strip_place and the ring <id>rg (strip_ring) round cell $k at strip_ring_place. Its edges: the
+    // left slot at 0, the vis cells across, the cells down - a block of a size of its own (fixed): the ring is an
+    // outline out of them, as the strokes of a big icon out of a line, and no edge. In the trace the clip, the panel,
+    // the cells, the ring and its components.
     /**
      * @param MelKitStrip $s
      * @param array<int, MelKitItem> $cells
@@ -831,20 +883,31 @@ class MelKit extends MelKitComp
     {
         $off = self::strip_off($s, $k);
         $r = MEL_K_RING_W;
-        $h = $s['h'];
-        $ids = array($s['id'] . 'st');
+        $id = $s['id'];
+        $ids = array("{$id}cl", "{$id}st");
         $groups = self::strip_groups($s, $cells);
         $kids = array();
+        $hs = array();
         foreach ($groups as $g)
         {
-            $h = max($h, $g['bottom'] - $g['top']);
+            $hs[] = $g['bottom'] - $g['top'];
             $ids = array_merge($ids, $g['ids']);
             $kids[] = $g['defs'][0];
         }
-        $ring = $on ? self::plate('ring', $s['w'] + 2 * $r, $s['h'] + 2 * $r) : self::image('', 0, 0);
-        $clip = mel_gc_panel($s['id'] . 'cl', mel_gc_at(($s['vis'] + 1) * $s['step'] + 2 * $r, $h + 2 * $r, -$r, -$r),
-            array(mel_gc_panel($s['id'] . 'st', self::strip_place($s, $off), $kids),
-            mel_gc_panel($s['id'] . 'rg', self::strip_ring_place($s, $k, $off), $ring['defs'])), 0);
+        if (count(array_unique($hs)) > 1)
+            self::once("strip h $id", "kit: strip '$id': cells of " . implode(', ', array_unique($hs)) . ' px high, '
+                . max($hs));
+        $h = max(array_merge(array($s['h']), $hs));
+        $ring = self::strip_ring($s, $on);
+        $ids[] = "{$id}rg";
+        foreach ($ring as $d)
+        {
+            if (isset($d[GComponentDef::id]))
+                $ids[] = (string) $d[GComponentDef::id];
+        }
+        $clip = mel_gc_panel("{$id}cl", mel_gc_at(($s['vis'] + 1) * $s['step'] + 2 * $r, $h + 2 * $r, -$r, -$r),
+            array(mel_gc_panel("{$id}st", self::strip_place($s, $off), $kids),
+            mel_gc_panel("{$id}rg", self::strip_ring_place($s, $k, $off), $ring)), 0);
         $out = self::area(($s['vis'] - 1) * $s['step'] + $s['w'], $h, array($clip));
         $out['kind'] = 'strip';
         $out['ids'] = $ids;
