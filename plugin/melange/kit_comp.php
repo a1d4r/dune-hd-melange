@@ -1119,7 +1119,9 @@ class MelKitComp extends MelKitLayout
     //             of TorrServer of a known torrent (owner 26.11.2026, decision 11: over the line of the history, the
     //             description a line shorter; owner 04.12.2026: xs lower, so it does not read as the description
     //             going on - about 17 under the description, 16 over the line of the history); '' none.
-    // Edges: the group, its top the top of its first block (the plates; else the capitals of the first line).
+    // Edges: the group, its top the top of its first block (the plates; else the capitals of the first line). Blocks
+    // higher than the group (c1_h; with a foot xs more: it is out of the group) - more lines than its places (lines) -
+    // are logged once an id: what is under the group goes over what stands under it.
     /**
      * @param string $id
      * @param array{ratings?: list<array{string, string, string}>, age?: string, facts?: list<string>, genres?: list<string>, countries?: list<string>, lines?: list<string>, people_label?: string, people?: list<string>, desc?: string, foot?: string, foot_icon?: string} $d
@@ -1179,6 +1181,10 @@ class MelKitComp extends MelKitLayout
             $o['h'] = self::c1_h() + MEL_K_GAP_XS;
         }
         $st = $blocks ? self::stack($blocks, $gaps, 'facts', $o) : self::image('', $w, 0);
+        $room = self::c1_h() + ($foot ? MEL_K_GAP_XS : 0);
+        if ($st['bottom'] - $st['top'] > $room)
+            self::once("facts high $id", "kit: facts '$id': the blocks " . ($st['bottom'] - $st['top']) .
+                " px high, more than $room, under the group");
         $out = self::group($id, $st, array('w' => $w, 'h' => self::c1_h()));
         $out['kind'] = 'facts';
         return $out;

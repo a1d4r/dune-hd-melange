@@ -6,9 +6,6 @@
 // "Копия на диске…" of MENU, the start (mel_oc_lib_start, of an episode mel_oc_lib_start_ep; mel_oc_lib_input). The window of the copies W2 over the card:
 // view_card_libwin.php.
 
-// The disk of the mark of a still on a picture of its own (ep_disk.png, EP_DISK_W square).
-define('MEL_OC_EP_DISK_W', 28);
-
 // The data of copy $copy for its lines, apart from their layout (the line "С диска", the head of an episode, the
 // window of the copies): quiet - the badges without the audio (the resolution, the source, the picture), ids - all of
 // them, as the list of releases gives its tags (mel_lib_pf -> mel_badges with the path of the copy ->

@@ -1065,7 +1065,8 @@ class MelKit extends MelKitComp
     // What a step changes of line $t from season $open0 open and $focus0 in focus to $open1 and $focus1 (null: the focus
     // not on the line), of the kind of seasons_place: of its geometry and chevrons those that differ from the old state
     // (the window not moved, the focus on the line as it was: none), the children of the groups <id>t<i> of the tabs
-    // whose state changes and, as the season changes, of the count <id>cn. The same state, a line of one season or none:
+    // whose state changes and, as the season changes to one of another count (its text), of the count <id>cn. The same
+    // state, a line of one season or none:
     // nothing. A step is no screen drawn: the caller builds it out of the trace of a test (MelKit::$trace: its ids of
     // the components would tell two builds of the same apart; mel_oc_changes).
     /**
@@ -1098,7 +1099,7 @@ class MelKit extends MelKitComp
             if (self::season_state($i, $open0, $focus0) !== self::season_state($i, $open1, $focus1))
                 $out["{$id}t$i"] = array(null, self::seasons_tab($t, $i, $open1, $focus1));
         }
-        if ($open0 !== $open1)
+        if ($t['counts'][$open0] !== $t['counts'][$open1])
             $out["{$id}cn"] = array(null, self::kids(self::seasons_cn($t, $open1), "{$id}cn"));
         return $out;
     }
