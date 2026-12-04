@@ -153,7 +153,10 @@ class MelKitComp extends MelKitLayout
     // by its line, as every plate); another size: logged, the button. $o['w']: its least
     // width, the content centred in it (a button whose label changes keeps
     // its width). The label is never cut: wider than $o['w'], logged and set
-    // whole. label_base: the baseline of its label.
+    // whole. label_base: the baseline of its label. No label, an icon: the
+    // round button, 2 * MEL_K_R_BTN_ROUND (MEL_K_BTN_H) across on the circle
+    // btn_round (focus btn_round_on), the icon in its middle (a magnifier,
+    // say); $o['w'] not minded.
     /**
      * @param string $label
      * @param string $icon
@@ -172,22 +175,27 @@ class MelKitComp extends MelKitLayout
         if ($size !== '' && $size !== 'sm')
             self::once("button size $size", "kit: button: no size '$size', the button");
         $sm = $size === 'sm';
-        $h = $sm ? MEL_K_BTN_SM_H : MEL_K_BTN_H;
+        // No label: the round button, no outline, no small size (logged, the round button).
+        $round = $label === '' && $icon !== '';
+        if ($round && ($sm || $state === 'line'))
+            self::once("button round $size$state", "kit: button: no round button '$size$state', the round button");
+        $h = $round ? 2 * MEL_K_R_BTN_ROUND : ($sm ? MEL_K_BTN_SM_H : MEL_K_BTN_H);
         $pad = $sm ? MEL_K_BTN_SM_PAD : MEL_K_BTN_PAD;
         $fg = $state === 'off' ? MEL_K_C_TEXT3 : ($state === 'focus' ? MEL_K_C_ON_ACCENT : MEL_K_C_TEXT1);
         $c = self::text_at($label, $sm ? MEL_K_PX_BTN_SM : MEL_K_PX_ROW, $fg, 0, $y);
         if ($icon !== '')
-            $c = self::row_at(array(self::icon($icon, MEL_K_ICON_BUTTON, $fg), $c),
-                MEL_K_ICON_GAP_BUTTON, 0, $y, 'button');
+            $c = self::row_at($round ? array(self::icon($icon, MEL_K_ICON_BUTTON, $fg)) :
+                array(self::icon($icon, MEL_K_ICON_BUTTON, $fg), $c), MEL_K_ICON_GAP_BUTTON, 0, $y, 'button');
         $cw = $c['x1'] - $c['x0'];
-        $w = $cw + 2 * $pad;
-        $min = isset($o['w']) ? (int) $o['w'] : 0;
+        $w = $round ? $h : $cw + 2 * $pad;
+        $min = isset($o['w']) && !$round ? (int) $o['w'] : 0;
         if ($min && $w > $min)
             mel_log("kit: button '$label' is $w px wide, more than $min");
         $w = max($w, $min);
         $c = self::move($c, $x + intval(($w - $cw) / 2) - $c['x0'], 0);
-        $p = self::plate_at($state === 'focus' ? 'btn_on' : ($state === 'line' ? 'btn_line' : 'btn'), $x,
-            $y - intval($h / 2), $w, $h);
+        $key = $round ? ($state === 'focus' ? 'btn_round_on' : 'btn_round') :
+            ($state === 'focus' ? 'btn_on' : ($state === 'line' ? 'btn_line' : 'btn'));
+        $p = self::plate_at($key, $x, $y - intval($h / 2), $w, $h);
         $out = self::on('button', $p, $c);
         // Not base: a row sets a button by its line, as every plate.
         if (isset($c['base']))

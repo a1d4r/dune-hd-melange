@@ -210,6 +210,7 @@ define('MEL_K_R_RING', 16);
 define('MEL_K_R_DIALOG', 20);
 define('MEL_K_R_QR', 16);
 define('MEL_K_R_BAR', 4);
+define('MEL_K_R_BTN_ROUND', 32);
 
 // Icon size by role: one PNG 96 per icon, the size is the image box and the place of the icon in a row.
 define('MEL_K_ICON_BUTTON', 30);
@@ -386,6 +387,8 @@ function mel_k_pic()
         'k_corner_r26_surface_on_tr' => array('url' => 'plugin_file://img/k_corner_r26_surface_on_tr.6bab0dc4.png', 'w' => 26, 'h' => 26, 'mid' => null, 'ink' => null),
         'k_corner_r26_surface_on_bl' => array('url' => 'plugin_file://img/k_corner_r26_surface_on_bl.d01e6e19.png', 'w' => 26, 'h' => 26, 'mid' => null, 'ink' => null),
         'k_corner_r26_surface_on_br' => array('url' => 'plugin_file://img/k_corner_r26_surface_on_br.36192b6b.png', 'w' => 26, 'h' => 26, 'mid' => null, 'ink' => null),
+        'k_corner_r32_accent_o' => array('url' => 'plugin_file://img/k_corner_r32_accent_o.ff80d28b.png', 'w' => 64, 'h' => 64, 'mid' => null, 'ink' => null),
+        'k_corner_r32_surface_o' => array('url' => 'plugin_file://img/k_corner_r32_surface_o.7ae0b854.png', 'w' => 64, 'h' => 64, 'mid' => null, 'ink' => null),
         'k_icon_zap' => array('url' => 'plugin_file://img/k_icon_zap.9ba9ee97.png', 'w' => 96, 'h' => 96, 'mid' => array(48.0, 48.0), 'ink' => array(8, 4, 88, 92)),
         'k_icon_arrow-down-to-line' => array('url' => 'plugin_file://img/k_icon_arrow_down_to_line.e3296ebe.png', 'w' => 96, 'h' => 96, 'mid' => array(48.0, 48.0), 'ink' => array(16, 8, 80, 88)),
         'k_icon_circle-help' => array('url' => 'plugin_file://img/k_icon_circle_help.63c70a0f.png', 'w' => 96, 'h' => 96, 'mid' => array(48.0, 48.0), 'ink' => array(4, 4, 92, 92)),
@@ -543,7 +546,9 @@ function mel_k_corner()
         'bar_wait' => array('r' => 4, 'ring' => 0, 'color' => '#38FFFFFF', 'tl' => 'k_corner_r4_bar_wait_tl', 'tr' => 'k_corner_r4_bar_wait_tr', 'bl' => 'k_corner_r4_bar_wait_bl', 'br' => 'k_corner_r4_bar_wait_br', 'o' => '', 'el' => '', 'er' => ''),
         'bar_wait_on' => array('r' => 4, 'ring' => 0, 'color' => '#FFFFFFE0', 'tl' => 'k_corner_r4_text1_tl', 'tr' => 'k_corner_r4_text1_tr', 'bl' => 'k_corner_r4_text1_bl', 'br' => 'k_corner_r4_text1_br', 'o' => '', 'el' => '', 'er' => ''),
         'qr' => array('r' => 16, 'ring' => 0, 'color' => '#FFFFFFFF', 'tl' => 'k_corner_r16_qr_tl', 'tr' => 'k_corner_r16_qr_tr', 'bl' => 'k_corner_r16_qr_bl', 'br' => 'k_corner_r16_qr_br', 'o' => '', 'el' => '', 'er' => ''),
-        'btn_line' => array('r' => 12, 'ring' => 2, 'color' => '#FFAFAFA0', 'tl' => 'k_corner_r12w2_text2_tl', 'tr' => 'k_corner_r12w2_text2_tr', 'bl' => 'k_corner_r12w2_text2_bl', 'br' => 'k_corner_r12w2_text2_br', 'o' => '', 'el' => '', 'er' => '')
+        'btn_line' => array('r' => 12, 'ring' => 2, 'color' => '#FFAFAFA0', 'tl' => 'k_corner_r12w2_text2_tl', 'tr' => 'k_corner_r12w2_text2_tr', 'bl' => 'k_corner_r12w2_text2_bl', 'br' => 'k_corner_r12w2_text2_br', 'o' => '', 'el' => '', 'er' => ''),
+        'btn_round' => array('r' => 32, 'ring' => 0, 'color' => '#24FFFFFF', 'tl' => '', 'tr' => '', 'bl' => '', 'br' => '', 'o' => 'k_corner_r32_surface_o', 'el' => '', 'er' => ''),
+        'btn_round_on' => array('r' => 32, 'ring' => 0, 'color' => '#FF366CFF', 'tl' => '', 'tr' => '', 'bl' => '', 'br' => '', 'o' => 'k_corner_r32_accent_o', 'el' => '', 'er' => '')
     );
     return $t;
 }

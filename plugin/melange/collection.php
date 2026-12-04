@@ -476,7 +476,8 @@ function mel_coll_int($x)
 // of TMDB (c_id) of 2 titles on the disk or more, by "c:<c_id>": the name (c_title, else of its first part), the poster,
 // the letter and the key of the order (mel_coll_letter_key), the parts (the places of the records) by the first year
 // (none last), then the key; the names of each movie_id of the search (MelLib::$movies, normalized there: the first
-// title of it, as MelLib::$show); the masks of the records by field (mel_coll_fields) - of each the masks by the place
+// title of it, as MelLib::$show), the name of its collection of TMDB too (c_title, normalized here: a franchise is found
+// by it); the masks of the records by field (mel_coll_fields) - of each the masks by the place
 // of the record (mel_coll_field_masks; of seen none yet: of the badges, mel_coll_view, ms_rev); the orders made so far.
 /**
  * @param list<MelCollRec> $recs
@@ -503,6 +504,12 @@ function mel_coll_prep($recs)
     {
         if (!isset($names[$m[0]]))
             $names[$m[0]] = $m[1];
+    }
+    foreach ($recs as $r)
+    {
+        $n = $r['c_title'] !== '' ? mel_lib_norm($r['c_title']) : '';
+        if ($n !== '' && (!isset($names[$r['mid']]) || !in_array($n, $names[$r['mid']], true)))
+            $names[$r['mid']][] = $n;
     }
     $ms = array();
     foreach (mel_coll_fields() as $f => $d)
@@ -599,6 +606,19 @@ function mel_coll_match($names, $q)
     return $m;
 }
 
+// How the record $r goes with the search $q (normalized; '' - none) by its names of the search (mel_coll_prep $p: of
+// title, orig and c_title) -> mel_coll_match; no search - 2.
+/**
+ * @param array{names: array<string, list<string>>} $p
+ * @param MelCollRec $r
+ * @param string $q
+ * @return int
+ */
+function mel_coll_hit($p, $r, $q)
+{
+    return $q === '' ? 2 : mel_coll_match(isset($p['names'][$r['mid']]) ? $p['names'][$r['mid']] : array(), $q);
+}
+
 // The mark of the column of the record or franchise $r in the order $sort: by title - its letter; by rating 8.5 (and
 // more) 8 7.5 7 6.5 6 <6; by year the decade (2010); by date the month (2026-12) from $since on (the month of this one
 // and the 11 before it, mel_coll_marks), the year before; by length 3:00+ 2:30 2:00 1:30 <1:30; none - '—'.
@@ -686,13 +706,15 @@ function mel_coll_marks($items, $sort, $recs, $fr)
 // mel_coll_seen), the franchises (mel_coll_prep), the titles shown of the filter $state (field => mask of its options,
 // mel_coll_fields: some of a field - any of them, the fields - all of them; the screen keeps it), in the order $sort
 // (mel_coll_order; mel_coll_sorts, another - title) of those of the search $q (a word of title or orig starts with it,
-// case and ё not minded; those whose name starts with it first; '' - none). A mask of a field cut to its options; not a
+// case and ё not minded, the name of the collection of TMDB of a title too; those whose name starts with it first; ''
+// - none). A mask of a field cut to its options; not a
 // number (mel_coll_int) or below 0 - none (but of genre: "other" is bit 31, of the sign on a 32-bit PHP). Of no filter by
 // title the parts of a franchise one item ("c:<c_id>"), else each one. sort, q - the order taken and the search
 // normalized ('' - no search: "!!!" too); items - the places of the records and the franchises shown (their ids:
 // mel_coll_item_id); n - the titles shown, total - all; counts - of
 // each option of each field the titles shown if it were the one of its field (one pass: of no field failed - to all its
-// options, of one - to its options of that field); marks - mel_coll_marks; chips - the fields on and their options (the
+// options, of one - to its options of that field); marks - mel_coll_marks, none with a search (its order is not by
+// them: lead 04.12.2026); chips - the fields on and their options (the
 // line "what is shown"). The same filter, order, search, data and month (the marks by date) as the last - the last view;
 // else a line of the log of the counts and the time.
 /**
@@ -775,7 +797,7 @@ function mel_coll_view($state, $sort, $q)
     {
         $i = intval($i);
         $r = $recs[$i];
-        $hit[$i] = $q === '' ? 2 : mel_coll_match(isset($p['names'][$r['mid']]) ? $p['names'][$r['mid']] : array(), $q);
+        $hit[$i] = mel_coll_hit($p, $r, $q);
         if (!$hit[$i])
             continue;
         $miss = -1;
@@ -834,7 +856,8 @@ function mel_coll_view($state, $sort, $q)
     $v = array('recs' => $recs, 'seen' => $seen, 'fr' => $p['fr'], 'sort' => $sort, 'q' => $q, 'items' => $items,
         'n' => count($shown),
         'total' => count($recs), 'counts' => $counts,
-        'marks' => mel_coll_marks($items, $sort, $recs, $p['fr']), 'chips' => $chips, 'srv' => array());
+        'marks' => $q === '' ? mel_coll_marks($items, $sort, $recs, $p['fr']) : array(), 'chips' => $chips,
+        'srv' => array());
     MelColl::$view = array('k' => $k, 'v' => $v);
     mel_log(sprintf('collection: filter %d fields%s: %d of %d, %.0f ms; sort %s', count($chips), $q !== '' ? ', search' : '',
         $v['n'], $v['total'], (microtime(true) - $t) * 1000, $sort));
@@ -923,7 +946,8 @@ function mel_coll_fr_view($c, $srv)
         'srv' => $more);
 }
 
-// "Наугад": a title of the items shown of the view $v (mel_coll_view; of a franchise its parts) not watched (all watched
+// "Наугад": a title of the items shown of the view $v (mel_coll_view; of a franchise its parts, with a search those found
+// alone: mel_coll_hit) not watched (all watched
 // - any), not one of the last MEL_COLL_RAND_KEEP given while there is another (all of them: the one given the longest
 // ago, so never the last again) -> the place of its record; no item - -1.
 /**
@@ -934,11 +958,14 @@ function mel_coll_random($v)
 {
     $recs = $v['recs'];
     $seen = $v['seen'];
+    $p = $v['q'] !== '' ? mel_coll_prep($recs) : null;
     $all = $new = array();
     foreach ($v['items'] as $it)
     {
         foreach (is_int($it) ? array($it) : (isset($v['fr'][$it]) ? $v['fr'][$it]['parts'] : array()) as $i)
         {
+            if ($p !== null && is_string($it) && !mel_coll_hit($p, $recs[$i], $v['q']))
+                continue;
             $all[] = $i;
             if (mel_coll_unwatched($seen, $recs[$i]['mid']))
                 $new[] = $i;

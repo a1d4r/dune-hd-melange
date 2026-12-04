@@ -668,3 +668,5 @@ coll_continue = Continue: {t}
 coll_not_on_disk = Not on disk
 coll_nothing = Nothing found
 coll_reset_filter = Reset filter
+coll_search = Search the collection
+coll_chip_search = Search: {q}

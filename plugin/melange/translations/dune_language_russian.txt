@@ -668,3 +668,5 @@ coll_continue = Продолжить: {t}
 coll_not_on_disk = Нет на диске
 coll_nothing = Ничего не нашлось
 coll_reset_filter = Сбросить фильтр
+coll_search = Поиск по коллекции
+coll_chip_search = Поиск: {q}
