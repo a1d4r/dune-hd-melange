@@ -3,7 +3,7 @@
 **English version**
 
 ## Unreleased
-- Fixed: with a large media library, the "Show all" screen of the "On disk" row froze the remote, and posters changed while you looked at them. The tiles of the row now use posters from the Dune media library; the info panel keeps the background and the title logo from Melange.
+- Fixed: with a large media library, the "Show all" screen of the "On disk" row froze the remote and swapped posters on screen. Row tiles now show the poster, title and rating from the Dune media library, and the info panel shows the background, logo and description from Melange.
 
 ## 0.75.0 — 04.12.2026
 - **MeTube in "Download to server": Lampac online to your server.** In the Lampac online list, **POP UP** → "Download to server" now sends the film or episode under the cursor to your own MeTube. Add MeTube as a new client on the "Download to your server" page of the settings, start it with `ALLOW_PRIVATE_ADDRESSES=true`. The file name starts with "Title (year) S01E03 Voice [Source]"; the file goes to "Title (year)/" or "Title (year)/Season 01/" in the MeTube downloads folder. MeTube servers are not offered for torrents.
@@ -411,7 +411,7 @@ First public release. What it does:
 **Russian version**
 
 ## Не выпущено
-- Исправлено: на экране «Показать все» ряда «На диске» с большой медиатекой подвисал пульт, а постеры менялись на глазах. Теперь у плиток ряда постеры из медиатеки Дюны, а фон и логотип названия в инфопанели — от Melange.
+- Исправлено: на экране «Показать все» ряда «На диске» с большой медиатекой подвисал пульт, а постеры менялись на глазах. Теперь плитки ряда показывают постер, название и рейтинг из медиатеки Дюны, а инфопанель — фон, логотип и описание из Melange.
 
 ## 0.75.0 — 04.12.2026
 - **MeTube в «Скачать на сервер»: онлайн Lampac на свой сервер.** В онлайн-списке Lampac **POP UP** → «Скачать на сервер» теперь отправляет фильм или серию под курсором в ваш MeTube. Добавьте MeTube новым клиентом на странице настроек «Скачивать на свой сервер» и запустите его с `ALLOW_PRIVATE_ADDRESSES=true`. Имя файла начинается с «Название (год) S01E03 Озвучка [Источник]», сам файл ложится в «Название (год)/» или «Название (год)/Season 01/» в папке закачек MeTube. Для торрентов серверы MeTube не предлагаются.
