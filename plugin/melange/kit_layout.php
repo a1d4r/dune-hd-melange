@@ -300,8 +300,9 @@ class MelKitLayout
         $join = array();
         if ($n < 1)
             return $lines;
-        // Runs of ASCII white space as one space; a no-break space (U+00A0, «В избранное») stays: no break there.
-        $s = trim(preg_replace('/[\t\n\x0B\f\r ]+/', ' ', self::utf8($s)));
+        // Runs of white space (U+2028, U+3000 too) as one space; a no-break space (U+00A0, «В избранное») stays: no
+        // break there.
+        $s = trim(preg_replace('/[^\S\x{00A0}]+/u', ' ', self::utf8($s)));
         $len = strlen($s);
         // The line so far as is; cw its width without its trailing spaces, ct
         // the width of them.
