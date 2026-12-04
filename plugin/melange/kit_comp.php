@@ -701,21 +701,19 @@ class MelKitComp extends MelKitLayout
         $h = MEL_K_STILL_H;
         $soon = !empty($d['soon']);
         $img = $soon || !isset($d['img']) ? '' : (string) $d['img'];
-        $parts = array(self::area($w, $h, MEL_K_C_NO_PHOTO), self::image($img, $w, $h));
+        $over = array();
         $share = isset($d['share']) ? (float) $d['share'] : 0;
         if (!empty($d['watched']))
         {
-            $r = 2 * MEL_K_R_MARK;
-            $x = $w - MEL_K_MARK_INSET - $r;
-            $parts[] = self::plate_at('mark', $x, MEL_K_MARK_INSET, $r, $r);
-            $parts[] = self::icon_at('k_icon_check', MEL_K_ICON_MARK, MEL_K_C_TEXT1, $x + MEL_K_R_MARK,
-                MEL_K_MARK_INSET + MEL_K_R_MARK);
+            $r = MEL_K_R_MARK;
+            $over[] = self::in_corner(self::on('mark', self::plate_at('mark', 0, 0, 2 * $r, 2 * $r),
+                self::icon_at('k_icon_check', MEL_K_ICON_MARK, MEL_K_C_TEXT1, $r, $r)), 'tr', $w, MEL_K_MARK_INSET);
         }
         elseif ($share > 0)
-            $parts[] = self::bar_at('progress', 0, $h - MEL_K_STILL_BAR_H, $w, MEL_K_STILL_BAR_H, $share);
+            $over[] = self::bar_at('progress', 0, $h - MEL_K_STILL_BAR_H, $w, MEL_K_STILL_BAR_H, $share);
         if (isset($d['icon']) && $d['icon'] !== '')
-            $parts[] = self::icon_at((string) $d['icon'], MEL_K_ICON_PAGE, MEL_K_C_TEXT2, intval($w / 2), intval($h / 2));
-        $frame = self::join('still_frame', $parts);
+            $over[] = self::icon_at((string) $d['icon'], MEL_K_ICON_PAGE, MEL_K_C_TEXT2, intval($w / 2), intval($h / 2));
+        $frame = self::cell_frame('still_frame', $img, $w, $h, $over);
         $title = self::text(isset($d['title']) ? (string) $d['title'] : '', MEL_K_PX_SECONDARY,
             $soon ? MEL_K_C_TEXT2 : MEL_K_C_TEXT1, array('w' => $w));
         $s = isset($d['line']) ? (string) $d['line'] : '';
@@ -730,6 +728,37 @@ class MelKitComp extends MelKitLayout
         $out = self::stack(array($frame, $title, $line), array('s', 'xs'), 'still', array('align' => 'left', 'w' => $w));
         $out['kind'] = 'still';
         return $out;
+    }
+
+    // The frame of a cell of a row (a still, a poster, a photo): MEL_K_C_NO_PHOTO $w x $h from (0, 0), the picture $img
+    // over it ('' none: the empty frame) and the items $over over them (marks in_corner, a bar, the initials); an item
+    // $kind, its edges the box.
+    /**
+     * @param string $kind
+     * @param string $img
+     * @param int $w
+     * @param int $h
+     * @param list<MelKitItem> $over
+     * @return MelKitItem
+     */
+    public static function cell_frame($kind, $img, $w, $h, $over = array())
+    {
+        return self::join($kind, array_merge(array(self::area($w, $h, MEL_K_C_NO_PHOTO), self::image($img, $w, $h)), $over));
+    }
+
+    // Mark $m (a plate with what is on it, built from its top left) in corner $at of a frame $w wide: 'tl' or 'tr',
+    // its box $inset in from the top and that side.
+    /**
+     * @param MelKitItem $m
+     * @param string $at
+     * @param int $w
+     * @param int $inset
+     * @return MelKitItem
+     */
+    public static function in_corner($m, $at, $w, $inset)
+    {
+        $x = $at === 'tr' ? $w - $inset - ($m['x1'] - $m['x0']) : $inset;
+        return self::move($m, $x - $m['x0'], $inset - $m['top']);
     }
 
     // The height of a cell of still, one whatever it shows: the ch of a strip of them (built once, out of the trace).
