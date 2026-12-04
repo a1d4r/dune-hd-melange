@@ -6,7 +6,7 @@
 // a button of it for a step of the focus (mel_oc_kit_btn), the page built once a screen at its place
 // (mel_oc_kit_page_once) and drawn (mel_oc_first), where the rows of "down" start (mel_oc_kit_row_y), the width of a
 // row of it (mel_oc_row_w); the change_defs of a step of the whole card (mel_oc_step_changes, out of the trace of a
-// test: mel_oc_changes). Measures and places of the kit only (MelKit): the rest of the screen of the card is
+// test: mel_oc_changes), of a step along a row (mel_oc_strip_step, its window of cells mel_oc_win). Measures and places of the kit only (MelKit): the rest of the screen of the card is
 // view_card.php. These live here, not there: a file with MelKit calls has none of the old width model (mel_gc_w, wrap,
 // cut_w: melange_kitcomp_test.php), and view_card.php still measures with it.
 // Needs view_card.php (the card, its buttons, layout, place and screen), view_card_lib.php (the line of a copy),
@@ -303,4 +303,91 @@ function mel_oc_kit_row_y($pg)
 {
     $id = MelKit::place_id('card', 'c1');
     return isset($pg['origins'][$id]) ? $pg['origins'][$id][2] + MEL_K_GAP_S : MEL_K_GRID_ROW;
+}
+
+// The cells of strip $s in its panel with cell $off at the left slot: all; of a long one (more than WIN_MIN) those
+// on the screen and WIN each side. -> array(first, last).
+/**
+ * @param MelKitStrip $s
+ * @param int $off
+ * @return array{int, int}
+ */
+function mel_oc_win($s, $off)
+{
+    if ($s['n'] <= MEL_OC_WIN_MIN)
+        return array(0, $s['n'] - 1);
+    return array(max(0, $off - MEL_OC_WIN), min($s['n'] - 1, $off + $s['vis'] + MEL_OC_WIN));
+}
+
+// The changes of strip $s (MelKit::strip of a row of the card) as its focus goes from $old to $new: the cell in focus
+// (i) and whether the focus is on the strip (on); i null of $old - the panel holds another strip (another season). One
+// change of a component a call (two of it jump with no motion, hrow_probe). Another strip, or a window (mel_oc_win)
+// apart from the old one: the cells of the window ($cells_fn($lo, $hi): index => cell) at once in the panel at its
+// place. Else the cells out of the window dropped, the new ones merged after one kept (the places are of the panel, the
+// order of its children does not matter) in the change that moves the panel. The ring: shown or hidden as the focus
+// comes to the strip or leaves it, at its place, at once; moved with it, in motion along the strip, at once to another
+// one (hidden too: the screen at the new place has it there).
+/**
+ * @param MelKitStrip $s
+ * @param array{i: int|null, on: bool} $old
+ * @param array{i: int, on: bool} $new
+ * @param callable(int, int): array<int, MelKitItem> $cells_fn
+ * @return list<MelGcChange>
+ */
+function mel_oc_strip_step($s, $old, $new, $cells_fn)
+{
+    $ch = array();
+    $i = $new['i'];
+    $off = MelKit::strip_off($s, $i);
+    list($lo, $hi) = mel_oc_win($s, $off);
+    $st = MelKit::strip_panel_id($s);
+    $moved = false;
+    $smooth = false;
+    $oi = $old['i'];
+    $ooff = $oi === null ? 0 : MelKit::strip_off($s, $oi);
+    list($olo, $ohi) = mel_oc_win($s, $ooff);
+    if ($oi === null || $lo > $ohi || $hi < $olo)
+    {
+        $ch[] = mel_gc_change($st, MelKit::strip_place($s, $off), GCOMP_TRANSITION_NONE,
+            MelKit::strip_cells($s, call_user_func($cells_fn, $lo, $hi)));
+        $moved = true;
+    }
+    else
+    {
+        for ($k = $olo; $k <= $ohi; $k++)
+        {
+            if ($k < $lo || $k > $hi)
+            {
+                $x = mel_gc_change(MelKit::strip_cell_id($s, $k), null, GCOMP_TRANSITION_NONE);
+                $x[ChangeGCompDef::remove] = true;
+                $ch[] = $x;
+            }
+        }
+        $add = array();
+        for ($k = $lo; $k <= $hi; $k++)
+        {
+            if ($k < $olo || $k > $ohi)
+                $add += call_user_func($cells_fn, $k, $k);
+        }
+        if ($add || $off !== $ooff)
+        {
+            $x = mel_gc_change($st, $off !== $ooff ? MelKit::strip_place($s, $off) : null, GCOMP_TRANSITION_DEFAULT,
+                $add ? MelKit::strip_cells($s, $add) : null);
+            if ($add)
+            {
+                $x[ChangeGCompDef::children_merge_mode] = true;
+                $x[ChangeGCompDef::children_insert_after_id] = MelKit::strip_cell_id($s, min($hi, $ohi));
+            }
+            $ch[] = $x;
+        }
+        $moved = $smooth = $i - $off !== $oi - $ooff;
+    }
+    $rg = MelKit::strip_ring_id($s);
+    if ($new['on'] !== $old['on'])
+        $ch[] = mel_gc_change($rg, $new['on'] ? MelKit::strip_ring_place($s, $i, $off) : null, GCOMP_TRANSITION_NONE,
+            MelKit::strip_ring($s, $new['on']));
+    else if ($moved)
+        $ch[] = mel_gc_change($rg, MelKit::strip_ring_place($s, $i, $off), $smooth ? GCOMP_TRANSITION_DEFAULT :
+            GCOMP_TRANSITION_NONE);
+    return $ch;
 }

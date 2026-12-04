@@ -2,8 +2,8 @@
 // The first screen of a series on the kit (stage 9 К3б, c6 series*): what it shows (mel_oc_series_kit, read once a
 // layout), the line of its seasons (mel_oc_seasons_line, the adapter of the card for MelKit::seasons_line; the
 // numbers of the seasons by the tabs are those of the meta, MelOcNav seasons) and the row of the episodes of the season
-// open (MelKit::strip of mel_oc_eps_strip, its cells MelKit::still, a window of them round the focus: mel_oc_win), or
-// with no meta the tile of the retry, the one cell of that row (owner 04.12.2026, c6_retry (в)) - the blocks under the
+// open (MelKit::strip of mel_oc_eps_strip, its cells MelKit::still; its window round the focus and its steps:
+// mel_oc_win, mel_oc_strip_step of view_card_kit.php), or with no meta the tile of the retry, the one cell of that row (owner 04.12.2026, c6_retry (в)) - the blocks under the
 // buttons of its page (mel_oc_series_blocks; the page is mel_oc_kit_page of view_card_kit.php); the group C1 of the
 // page, the head of the episode in focus in the row in its place (mel_oc_c1_block); their changes by a step
 // (mel_oc_series_changes). Measures and places of the kit only (MelKit); the episodes, the history and the keys of a
@@ -117,20 +117,6 @@ function mel_oc_eps_strip($n, $retry = false)
 {
     return array('id' => 'ep', 'n' => $n, 'w' => MEL_K_STILL_W, 'h' => MEL_K_STILL_H, 'step' => MEL_K_STILL_W + MEL_K_GAP_M,
         'vis' => $retry ? 1 : 4, 'lead' => $retry ? 0 : 2);
-}
-
-// The cells of strip $s in its panel with cell $off at the left slot: all; of a long season (more than WIN_MIN) those
-// on the screen and WIN each side. -> array(first, last).
-/**
- * @param MelKitStrip $s
- * @param int $off
- * @return array{int, int}
- */
-function mel_oc_win($s, $off)
-{
-    if ($s['n'] <= MEL_OC_WIN_MIN)
-        return array(0, $s['n'] - 1);
-    return array(max(0, $off - MEL_OC_WIN), min($s['n'] - 1, $off + $s['vis'] + MEL_OC_WIN));
 }
 
 // The row of a series at place $pos: array(the episodes of its season, the index of its episode (0 for none), the
@@ -339,13 +325,8 @@ function mel_oc_series_changes($c, $l, $old, $new)
     return $ch;
 }
 
-// The changes of the row of a series from $old to $new (mel_oc_row; one change of a component a call: two of it jump
-// with no motion, hrow_probe). Another season, or a window apart from the old one (ENTER on the button of an episode
-// not out yet): the cells of the window at once in the panel at its place. The same season: the cells out of the
-// window dropped, the new ones merged after one kept (the places are of the panel, the order of its children does not
-// matter) in the change that moves the panel. The ring: shown or hidden as the focus comes to the row or leaves it, at
-// its place, at once; moved with it, in motion along the season, at once to another one (hidden too: the screen at the
-// new place has it there). The tile of the retry: its ring alone.
+// The changes of the row of a series from $old to $new (mel_oc_strip_step; another season: the panel holds another
+// strip). The tile of the retry: its ring alone, shown or hidden as the focus comes to the row or leaves it.
 /**
  * @param MelOcCard $c
  * @param MelOcNav $l
@@ -363,54 +344,11 @@ function mel_oc_row_changes($c, $l, $old, $new)
         return mel_oc_retry_on($c) && $on !== $was ? array(mel_gc_change(MelKit::strip_ring_id($s), null,
             GCOMP_TRANSITION_NONE, MelKit::strip_ring($s, $on))) : array();
     }
-    $ch = array();
-    list($eps, $i, $off, $lo, $hi, $s) = mel_oc_row($c, $new);
-    list(, $oi, $ooff, $olo, $ohi) = mel_oc_row($c, $old);
-    $st = MelKit::strip_panel_id($s);
-    $moved = false;
-    $smooth = false;
-    if ($new['s'] !== $old['s'] || $lo > $ohi || $hi < $olo)
-    {
-        $ch[] = mel_gc_change($st, MelKit::strip_place($s, $off), GCOMP_TRANSITION_NONE,
-            MelKit::strip_cells($s, mel_oc_ep_cells($c, $l, $eps, $lo, $hi)));
-        $moved = true;
-    }
-    else
-    {
-        for ($k = $olo; $k <= $ohi; $k++)
-        {
-            if ($k < $lo || $k > $hi)
-            {
-                $x = mel_gc_change(MelKit::strip_cell_id($s, $k), null, GCOMP_TRANSITION_NONE);
-                $x[ChangeGCompDef::remove] = true;
-                $ch[] = $x;
-            }
-        }
-        $add = array();
-        for ($k = $lo; $k <= $hi; $k++)
-        {
-            if ($k < $olo || $k > $ohi)
-                $add += mel_oc_ep_cells($c, $l, $eps, $k, $k);
-        }
-        if ($add || $off !== $ooff)
-        {
-            $x = mel_gc_change($st, $off !== $ooff ? MelKit::strip_place($s, $off) : null, GCOMP_TRANSITION_DEFAULT,
-                $add ? MelKit::strip_cells($s, $add) : null);
-            if ($add)
-            {
-                $x[ChangeGCompDef::children_merge_mode] = true;
-                $x[ChangeGCompDef::children_insert_after_id] = MelKit::strip_cell_id($s, min($hi, $ohi));
-            }
-            $ch[] = $x;
-        }
-        $moved = $smooth = $i - $off !== $oi - $ooff;
-    }
-    $rg = MelKit::strip_ring_id($s);
-    if ($on !== $was)
-        $ch[] = mel_gc_change($rg, $on ? MelKit::strip_ring_place($s, $i, $off) : null, GCOMP_TRANSITION_NONE,
-            MelKit::strip_ring($s, $on));
-    else if ($moved)
-        $ch[] = mel_gc_change($rg, MelKit::strip_ring_place($s, $i, $off), $smooth ? GCOMP_TRANSITION_DEFAULT :
-            GCOMP_TRANSITION_NONE);
-    return $ch;
+    list($eps, $i, , , , $s) = mel_oc_row($c, $new);
+    list(, $oi) = mel_oc_row($c, $old);
+    $cells = function ($lo, $hi) use ($c, $l, $eps) {
+        return mel_oc_ep_cells($c, $l, $eps, $lo, $hi);
+    };
+    return mel_oc_strip_step($s, array('i' => $new['s'] !== $old['s'] ? null : $oi, 'on' => $was),
+        array('i' => $i, 'on' => $on), $cells);
 }
