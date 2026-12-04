@@ -160,7 +160,7 @@ class MelKit extends MelKitComp
     private static function panel_parts($r, $state, $slot = false)
     {
         $on = $state !== '';
-        $fg = $on ? MEL_K_C_ON_ACCENT : MEL_K_C_TEXT1;
+        $fg = $on ? MEL_K_C_ON_ACCENT : (!empty($r['dim']) ? MEL_K_C_TEXT3 : MEL_K_C_TEXT1);
         $fg2 = $on ? MEL_K_C_ON_ACCENT2 : MEL_K_C_TEXT2;
         $fg3 = $on ? MEL_K_C_ON_ACCENT2 : MEL_K_C_TEXT3;
         $right = array();
@@ -212,7 +212,8 @@ class MelKit extends MelKitComp
     //   state     '' text 1; focus white on the plate panel_row_on (the whole line high, as r5; MEL_K_PANEL_INSET
     //             from both sides); move, a line taken by «Переместить»: focus and ⇅ on the right (k_icon_arrow-up-down
     //             MEL_K_ICON_PANEL_MOVE);
-    //   label     MEL_K_PX_ROW, MEL_K_PANEL_INSET + MEL_K_PANEL_INNER from the left, after the icon or the square:
+    //   label     MEL_K_PX_ROW, MEL_K_PANEL_INSET + MEL_K_PANEL_INNER from the left, after the icon or the square;
+    //             dim (an option of no title): in text 3 off focus;
     //   icon      k_icon_* ('' or none: no icon), or check (true or false: k_icon_square-check, k_icon_square; an
     //             unchecked square text 3 off focus), MEL_K_ICON_PANEL (its strokes from the left, its place that
     //             wide: icon_slot) -MEL_K_ICON_GAP_PANEL- the label;

@@ -426,7 +426,9 @@ parameters:
                 items?: list<MelKpCheck>,
                 text?: list<string>,
                 move?: string,
-                done?: array{label: string, count?: string, count_all?: string, act?: MelAction}
+                done?: array{label: string, count?: string, count_all?: string, act?: MelAction},
+                one?: bool,
+                live?: MelAction
             }
         '''
         # The description of a submenu (MelKpItem menu): as MelKpDesc, its items with no submenu of their own.
@@ -443,15 +445,17 @@ parameters:
                 items?: list<MelKpCheck>,
                 text?: list<string>,
                 move?: string,
-                done?: array{label: string, count?: string, count_all?: string, act?: MelAction}
+                done?: array{label: string, count?: string, count_all?: string, act?: MelAction},
+                one?: bool,
+                live?: MelAction
             }
         '''
         # An item of a menu of the side panel: menu, the description of its submenu, or act, its action.
-        MelKpItem: 'array{id: string, label: string, icon?: string, detail?: string, value?: string, picked?: bool, way?: string, menu?: MelKpSubDesc, act?: MelAction}'
+        MelKpItem: 'array{id: string, label: string, icon?: string, detail?: string, value?: string, picked?: bool, way?: string, menu?: MelKpSubDesc, act?: MelAction, live?: MelAction}'
         # An item of a submenu: no submenu of its own.
-        MelKpLeaf: 'array{id: string, label: string, icon?: string, detail?: string, value?: string, picked?: bool, way?: string, act?: MelAction}'
+        MelKpLeaf: 'array{id: string, label: string, icon?: string, detail?: string, value?: string, picked?: bool, way?: string, act?: MelAction, live?: MelAction}'
         # An item of a check list of the side panel.
-        MelKpCheck: 'array{id: string, label: string, count?: string, on?: bool}'
+        MelKpCheck: 'array{id: string, label: string, count?: string, on?: bool, dim?: bool}'
         # The row and the map of the last start through TorrServer (Mel::$ts_pack, torrserver.php).
         MelTsPack: 'array{key: string, hash: string, row: MelRow, map: array<int, array<int, int>>}'
         # Of the shell: a GuiAction (handler_string_id, data, params, ...),
@@ -586,7 +590,7 @@ parameters:
         # A tile of the wall of «Коллекция» as MelKit::poster takes it (mel_cv_desc, view_coll.php): url - its poster; rate - the rating ('' none); parts - of a franchise its parts on the disk (0: none); watched - the tick; ep - the episode ("S1 E3", '' none); share - the bar (0..1, below 0 none); soon - the clock of a next episode not out yet; title; facts - under the title in focus ('' none).
         MelKitPoster: 'array{url: string, rate: string, parts: int, watched: bool, ep: string, share: float, soon: bool, title: string, facts: string}'
         # A line of the side panel (MelKit::panel_row): its group id (in MelKit::panel), label, state and the rest.
-        MelKitPanelRow: 'array{id?: string, label: string, state?: string, icon?: string, check?: bool, detail?: string, value?: string, chevron?: bool, count?: string, picked?: bool, way?: string}'
+        MelKitPanelRow: 'array{id?: string, label: string, state?: string, icon?: string, check?: bool, dim?: bool, detail?: string, value?: string, chevron?: bool, count?: string, picked?: bool, way?: string}'
         # The view of the side panel (MelKit::panel): its lines by group, the first line of the list shown, «Готово».
         MelKitPanel: 'array{id?: string, title: string, back?: bool, sub?: string, dim?: string, out?: bool, groups: list<list<MelKitPanelRow>>, top?: int, hint?: string, done?: array{label: string, count: string, state: string}|null, note?: string, text?: list<string>}'
         # ChangeGCompDef of change_gcomps (mel_gc_change).

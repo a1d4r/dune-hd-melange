@@ -332,9 +332,9 @@ function mel_coll_busy()
 
 // The fields of the filter, in the order of the panel: one - one option at a time (else some), opts - the ids of its
 // options; an option is the bit 1 << its place in the mask of its field (the state of the filter: field => mask; 0 or
-// none - the field off, any). seen: not watched, begun, watched (one); genre: of mel_lib_genres, other last; years: the
-// decades, before the oldest of them (old); rate: IMDb from 6, 7, 8 (one); dur: up to the minutes of the id (one; the
-// time it ends: mel_coll_until of them); q: MEL_COLL_Q_*; type: movies, series (one).
+// none - the field off, any; every option on too). seen: not watched, begun, watched (one); genre: of mel_lib_genres,
+// other last; years: the decades, before the oldest of them (old); rate: IMDb from 6, 7, 8 (one); dur: up to the
+// minutes of the id (one; the time it ends: mel_coll_until of them); q: MEL_COLL_Q_*; type: movies, series (one).
 /**
  * @return array<string, MelCollField>
  */
@@ -707,7 +707,9 @@ function mel_coll_view($state, $sort, $q)
         $all = 0;
         foreach ($d['opts'] as $i => $o)
             $all |= 1 << $i;
-        $sel[] = $m = $m < 0 && $f !== 'genre' ? 0 : $m & $all;
+        $m = $m < 0 && $f !== 'genre' ? 0 : $m & $all;
+        // Every option on is the field off: else a title of none of them (no year, no genre) would be left out.
+        $sel[] = $m = $m === $all ? 0 : $m;
         $on = array();
         foreach ($d['opts'] as $i => $o)
         {

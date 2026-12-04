@@ -13,15 +13,21 @@
 //            (optional: the id of the item the cursor opens on), groups:
 //            lists of items (MelKpItem), an item array('id', 'label', 'icon', 'detail', 'value', 'picked', 'way', and
 //            'menu' - the description of a submenu, it takes the place of the panel - or 'act' - an action run after
-//            the close: plugin_open_folder of a screen, a handle_user_input of the screen);
+//            the close: plugin_open_folder of a screen, a handle_user_input of the screen - or 'live' - a
+//            handle_user_input of the screen ENTER sends with the panel left open: «Сбросить»);
 //   a check list  title, sub, dim, cur (optional: the id of the item the cursor opens on), all (the label of the line
 //            «all», '' none: checked when no item is - no choice is all of them; ENTER on it unchecks the items),
 //            all_mode (optional, of a list with «all»: 'every' - the line «all» is checked when every item is, ENTER
 //            on it checks them all),
-//            items: array('id', 'label', 'count', 'on'), move (the label of the hint «› Переместить»: RIGHT takes a
-//            line; '' none), done (none: no line «Готово»): array('label', 'count' - «Выбрано: {n} из {m}»,
-//            'count_all' - optional, of a list with «all»: the count with no item checked, «Выбрано: все», 'act' -
-//            run after the close, its choice by mel_kp_done).
+//            items: array('id', 'label', 'count', 'on', 'dim' - the label in text 3: an option of no title), move
+//            (the label of the hint «› Переместить»: RIGHT takes a line; '' none), done (none: no line «Готово»):
+//            array('label', 'count' - «Выбрано: {n} из {m}», 'count_all' - optional, of a list with «all»: the count
+//            with no item checked, «Выбрано: все», 'act' - run after the close, its choice by mel_kp_done),
+//            one (optional: ENTER checks its line alone, on a checked one none checked - one choice or none),
+//            live (optional: the call of the screen on each change - a handle_user_input of the screen, sent as the
+//            post_action of the change of the check with kp_on, the JSON of the ids checked; the screen answers with
+//            its changes and those of mel_kp_renew - the counts, the head, the wall behind in the same change_gcomps;
+//            LEFT and RETURN then only leave it, the choice is the screen's already, no «Готово»).
 //   a text   title, dim, text: a list of texts (the reasons of the errors), each wrapped in 2 lines, with no cursor
 //            and no action: UP and DOWN turn its page (MelKit::panel_text: the texts that fit whole, the scroll bar
 //            when more than a page), LEFT and RETURN as of a menu, ENTER and RIGHT nothing.
@@ -32,7 +38,8 @@
 // back to the panel on the item that opened it (RETURN and «Готово» of a check list opened itself: the close alone,
 // as edit_list_config of the shell left with no change); with another choice they close the whole panel as those of a
 // check list opened itself do - the choice left to the screen (mel_kp_done), then the act of «Готово». So a check list
-// as a submenu must have done with act: with none its changed choice closes the panel and nothing takes it.
+// as a submenu must have done with act: with none its changed choice closes the panel and nothing takes it. A check list
+// with live: LEFT and RETURN back to the panel (opened itself: RETURN the close), its choice given on each change.
 // The state, MelOvl::$st['kp'] (MelKp): stack, the panels, the first the top one, the last the one on screen (a
 // submenu), each (MelKpFrame): desc, its description; its, its items by id; groups, the ids of a menu by group; cur,
 // the cursor (a line of mel_kp_lines); top, the first line of the list shown (of a text: the first text shown); on, order: of a check list, id =>
@@ -243,7 +250,8 @@ function mel_kp_row($f, $l, $st, $all)
     $it = $f['its'][$l[1]];
     $r = array('id' => mel_kp_row_id($l[1]), 'label' => (string) $it['label'], 'state' => $st);
     if ($l[0] === 'check')
-        return $r + array('check' => $f['on'][$l[1]], 'count' => isset($it['count']) ? (string) $it['count'] : '');
+        return $r + array('check' => $f['on'][$l[1]], 'count' => isset($it['count']) ? (string) $it['count'] : '',
+            'dim' => !empty($it['dim']));
     foreach (array('icon', 'detail', 'value', 'way') as $o)
     {
         if (isset($it[$o]))
@@ -538,13 +546,14 @@ function mel_kp_input($in)
 //               taken moves with it among the lines of the list (the geometry of two lines); a text: its page before
 //               and after (at the first and the last none);
 //   enter       a menu item: its submenu in the place of the panel, else its action after the close; a check line:
-//               its check (and «all» and the count); «all»: the check lines unchecked (it alone checked; all_mode
-//               'every': all of them checked); «Готово»: as return;
+//               its check (and «all» and the count; one: it alone, or none); «all»: the check lines unchecked (it
+//               alone checked; all_mode 'every': all of them checked); «Готово»: as return; a check changed of a list
+//               with live: its call after the change; an item with live: its action, the panel left open;
 //   right       an item with a submenu: as enter; a check line of a list with move: taken (⇅);
 //   left        a submenu: as return;
 //   return      a submenu: back to the panel on the same item; a menu or a check list itself: the close; a check
 //               list with its choice changed (not as it opened), a submenu too: the close with the choice, then its
-//               act;
+//               act (with live: as with its choice as it opened);
 //   a line taken: enter, right, left and return put it (and nothing else).
 /**
  * @param string $k
@@ -591,7 +600,7 @@ function mel_kp_key($k)
         $f['cur'] = $to;
         $f = mel_kp_window($f);
     }
-    elseif ($check && $back && ($n > 0 || $k !== 'left') &&
+    elseif ($check && $back && ($n > 0 || $k !== 'left') && !isset($f['desc']['live']) &&
         mel_kp_choice($f) !== mel_kp_choice(mel_kp_frame($f['desc'])))
         return mel_kp_apply($f);
     elseif ($back && $n > 0)
@@ -615,6 +624,8 @@ function mel_kp_key($k)
         }
         if ($k === 'right')
             return null;
+        if (isset($it['live']))
+            return $it['live'];
         if (!isset($it['act']))
         {
             mel_log("kit panel: item {$l[1]} has no action");
@@ -626,7 +637,12 @@ function mel_kp_key($k)
     elseif ($k === 'enter' && $l[0] === 'all')
         $f['on'] = array_fill_keys(array_keys($f['on']), mel_kp_all_every($f));
     elseif ($k === 'enter' && $l[0] === 'check')
-        $f['on'][$l[1]] = !$f['on'][$l[1]];
+    {
+        $was_on = $f['on'][$l[1]];
+        if (!empty($f['desc']['one']))
+            $f['on'] = array_fill_keys(array_keys($f['on']), false);
+        $f['on'][$l[1]] = !$was_on;
+    }
     elseif ($k === 'right' && $l[0] === 'check' && isset($f['desc']['move']) && $f['desc']['move'] !== '')
         $f['move'] = true;
     else
@@ -635,7 +651,67 @@ function mel_kp_key($k)
     $st['kp'] = $kp;
     mel_ovl_set($st);
     $ch = mel_kp_redraw($was, $f);
+    // A check changed of a list with live: the call of the screen after the change.
+    if ($check && isset($f['desc']['live']) && $f['on'] !== $was['on'])
+        return mel_ovl_change($ch, $st['scr']['sel'], mel_kp_live_act($f));
     return $ch ? mel_ovl_change($ch, $st['scr']['sel']) : null;
+}
+
+// The call live of check list $f (see above): its action with kp_on, the JSON of the ids checked in the order of the
+// lines.
+/**
+ * @param MelKpFrame $f
+ * @return MelAction
+ */
+function mel_kp_live_act($f)
+{
+    $a = isset($f['desc']['live']) ? $f['desc']['live'] : array();
+    $c = mel_kp_choice($f);
+    $a[GuiAction::params]['kp_on'] = json_encode($c['on']);
+    return $a;
+}
+
+// The panel of the screen of owner $owner, open, described anew by it (the call live, «Сбросить»): $d its top panel,
+// each submenu on it that of the item the cursor of the panel under it is on (it opened it), the cursor and the scroll
+// of each kept (within its lines), the checks those of $d; sel_state $sel of the screen from now (its changes and the
+// close give it). -> the change of the panel on screen (the children of kp_pnl, as a build of it whole), the children
+// of kp_dim too when its shade is another; no panel of that owner open: null.
+/**
+ * @param string $owner
+ * @param MelKpDesc $d
+ * @param string $sel
+ * @return list<MelGcChange>|null
+ */
+function mel_kp_renew($owner, $d, $sel)
+{
+    $st = mel_ovl_take($owner) ? mel_ovl_st() : null;
+    if (!$st || !$st['open'] || !isset($st['kp']))
+        return null;
+    $was = $st['kp']['stack'];
+    $stack = array();
+    foreach ($was as $k => $old)
+    {
+        if ($k)
+        {
+            $p = $stack[$k - 1];
+            $l = mel_kp_lines($p);
+            $id = isset($l[$p['cur']]) ? $l[$p['cur']][1] : '';
+            if (!isset($p['its'][$id]['menu']))
+                break;
+            $d = $p['its'][$id]['menu'];
+        }
+        $f = mel_kp_frame($d);
+        $f['cur'] = max(0, min($old['cur'], count(mel_kp_lines($f)) - 1));
+        $f['top'] = $old['top'];
+        $stack[] = mel_kp_window($f);
+    }
+    if (!$stack)
+        return null;
+    $st['kp']['stack'] = $stack;
+    $st['scr']['sel'] = $sel;
+    mel_ovl_set($st);
+    $a = mel_kp_put($st['kp'], $was[count($stack) - 1]);
+    return $a[GuiAction::data][ChangeGCompsActionData::change_defs];
 }
 
 // State $kp (a submenu in or out) kept, its panel on screen in the place of that of frame $was: the children of kp_pnl

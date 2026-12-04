@@ -13,18 +13,19 @@
 // the wall as it was (no jump on each ↑/↓: a new window costs 0.25-0.6 s of posters on the Dune). ENTER on a
 // tile: the own card of its pair, of a title of no IMDb and no TMDB the card of the Dune (mel_cv_enter); on the order -
 // the menu of the orders (the side panel of the kit, mel_cv_sort_menu: the wall from its start in the order chosen); on
-// «Наугад» - the card of a title of the wall not watched (mel_coll_random); a franchise, «Подобрать»: none yet (stages
-// 5, 6). POP UP: on a tile of a pair the items of a title of the catalog (mel_catv_tile_menu), then those of the screen
-// - «Сортировка ›», «Наугад» (mel_cv_menu). RETURN: from the wall not at its start - the wall to its start, the focus on
+// «Наугад» - the card of a title of the wall not watched (mel_coll_random); on «Подобрать» - its panel
+// (view_coll_pick.php: the filter, the wall behind it anew on each check); a franchise: none yet (stage 6). POP UP: on
+// a tile of a pair the items of a title of the catalog (mel_catv_tile_menu), then those of the screen - «Сортировка ›»,
+// «Наугад» (mel_cv_menu). RETURN: from the wall not at its start - the wall to its start, the focus on
 // «Подобрать»; else back to the catalog.
 // The state of the screen is its sel_state (MelCvState: the filter, the order, the search, the id of the tile in focus -
 // mel_coll_item_id, its place only a hint, the zone of the focus and its mark in the column), the view of the data taken
 // once a request (mel_coll_view).
 // Needs view_coll_wall.php, collection.php, kit.php, view_catalog.php (mel_catv_lang, mel_catv_open_act,
-// mel_catv_invalidate, mel_catv_tile_menu, mel_catv_menu_join), view_my_list.php (mel_mlv_is_screen, mel_mlv_key_acts),
-// disk_row.php (mel_disk_enter, MEL_DISK_RID), catalog_card.php (mel_card_open, MEL_CARD_DELAY), links.php
-// (mel_pg_links), view_gcomps.php (mel_gc_plural), kit_ovl.php (mel_ovl_slot, mel_ovl_drop), kit_panel.php (mel_kp_open),
-// main.php. PHP 5.3.6, firmware API only. Types in the PHPDoc: phpstan-types.neon of the repository.
+// mel_catv_invalidate, mel_catv_tile_menu, mel_catv_menu_join), view_coll_pick.php (mel_cv_pick_open, mel_cv_pick,
+// mel_cv_of_line), view_my_list.php (mel_mlv_is_screen, mel_mlv_key_acts), disk_row.php (mel_disk_enter,
+// MEL_DISK_RID), catalog_card.php (mel_card_open, MEL_CARD_DELAY), links.php (mel_pg_links), view_gcomps.php
+// (mel_gc_plural), kit_ovl.php (mel_ovl_slot, mel_ovl_drop), kit_panel.php (mel_kp_open), main.php. PHP 5.3.6, firmware API only. Types in the PHPDoc: phpstan-types.neon of the repository.
 
 define('MEL_CV_URL', 'coll');
 // The icon of the strip and of its item of POP UP: Lucide hard-drive in the grey of the icons of the strip, 64x64, the
@@ -133,8 +134,8 @@ function mel_cv_fit($v, $st, $lang)
 }
 
 // The buttons of the row of the screen of state $st in language $lang, in their order: id (what ENTER on it asks, $do
-// of mel_cv_step), label, icon - «Подобрать» (none yet, stage 5), the order of $st («По рейтингу»), «Наугад». Of them
-// the drawing, the widths, their count and ENTER.
+// of mel_cv_step), label, icon - «Подобрать», the order of $st («По рейтингу»), «Наугад». Of them the drawing, the
+// widths, their count and ENTER.
 /**
  * @param MelCvState $st
  * @param string $lang
@@ -165,8 +166,9 @@ function mel_cv_buttons($st, $lang, $empty = false)
 }
 
 // The row of the buttons as wide as the wall, the counter at its right: "831 фильм и сериал" (the titles shown, a
-// franchise of the wall its parts), " · медиатека обновляется" after it while the library is indexed (owner 04.12.2026)
-// - the group coll_btns. The counter is cut with "…" to what is left of the row past the buttons.
+// franchise of the wall its parts; with a filter "46 из 831", mel_cv_of_line), " · медиатека обновляется" after it
+// while the library is indexed (owner 04.12.2026) - the group coll_btns. The counter is cut with "…" to what is left
+// of the row past the buttons.
 /**
  * @param MelCollView $v
  * @param MelCvState $st
@@ -175,7 +177,8 @@ function mel_cv_buttons($st, $lang, $empty = false)
  */
 function mel_cv_head_row($v, $st, $lang)
 {
-    $count = str_replace('{n}', strval($v['n']), mel_gc_plural($lang, $v['n'], 'coll_count'));
+    $count = $v['chips'] ? mel_cv_of_line($v, $lang) :
+        str_replace('{n}', strval($v['n']), mel_gc_plural($lang, $v['n'], 'coll_count'));
     if (mel_coll_busy())
         $count .= " \xC2\xB7 " . mel_tr($lang, 'coll_updating');
     $l = MelKit::wall_list();
@@ -733,11 +736,12 @@ function mel_cv_menu($url, $st, $v, $lang)
 }
 
 // The input $control of screen $in->from: coll_key ($in->k) and coll_menu (POP UP) of its map, with parent_sel_state;
-// coll_sort_open, coll_random (items of POP UP) and coll_sort ($in->s, an item of the menu of the orders, after its
-// close) with no sel_state of the shell - of the state sent last to that screen (MelCv::$shown). A state another than
-// the one sent last to that screen, or the data changed since: the screen built anew, the input not done (RETURN:
-// back). Else the view taken once: a key - its step, its changes in one change_gcomps (ENTER on a tile its card, on a
-// button what it does, RETURN back - close_and_run); POP UP - mel_cv_menu; the menu of the orders, the order, «Наугад».
+// coll_sort_open, coll_random (items of POP UP), coll_sort ($in->s, an item of the menu of the orders, after its
+// close) and coll_pick (a check of the panel «Подобрать», live of the kit) with no sel_state of the shell - of the
+// state sent last to that screen (MelCv::$shown). A state another than the one sent last to that screen, or the data
+// changed since: the screen built anew, the input not done (RETURN: back). Else the view taken once: a key - its step,
+// its changes in one change_gcomps (ENTER on a tile its card, on a button what it does, RETURN back - close_and_run);
+// POP UP - mel_cv_menu; the menu of the orders, the order, «Наугад», «Подобрать» and a check of it (mel_cv_pick).
 // A line of the log of a key: the key, the places, the changes, the time and the memory, no title.
 /**
  * @param stdClass $in
@@ -749,7 +753,8 @@ function mel_cv_input($in, $control)
     $k = isset($in->k) && is_string($in->k) ? $in->k : '';
     $key = $control === 'coll_key';
     if (($key && !in_array($k, array('up', 'down', 'left', 'right', 'pgup', 'pgdn', 'enter', 'return'), true)) ||
-        !in_array($control, array('coll_key', 'coll_menu', 'coll_sort_open', 'coll_sort', 'coll_random'), true))
+        !in_array($control, array('coll_key', 'coll_menu', 'coll_sort_open', 'coll_sort', 'coll_random', 'coll_pick'),
+        true))
         return null;
     $t = microtime(true);
     $url = isset($in->from) && is_string($in->from) && $in->from !== '' ? $in->from : MEL_CV_URL;
@@ -774,6 +779,8 @@ function mel_cv_input($in, $control)
         return mel_cv_sort($url, $S, isset($in->s) && is_string($in->s) ? $in->s : '', $lang);
     if ($control === 'coll_random')
         return mel_cv_random($v, $lang);
+    if ($control === 'coll_pick')
+        return mel_cv_pick($url, $S, $in, $lang);
     $N = mel_cv_step($v, $S, $k, $lang, $do);
     if ($do === 'close')
     {
@@ -794,6 +801,8 @@ function mel_cv_input($in, $control)
         return mel_cv_sort_menu($url, $S, $raw, $lang);
     if ($do === 'random')
         return mel_cv_random($v, $lang);
+    if ($do === 'pick')
+        return mel_cv_pick_open($url, $raw, $v, $lang);
     if ($do !== '' && $do !== 'jump')
     {
         mel_log("collection screen: ENTER on the button $do: not yet");
