@@ -289,7 +289,8 @@ class MelKitComp extends MelKitLayout
     // The head of a row of a page, $w wide (the span of its place, MelKit::span): the title (MEL_K_PX_ROW_TITLE,
     // text 1) at its left and the hint «$hint ⌄» at its right edge - MEL_K_PX_ROW_HINT text 2 -xs- k_icon_chevron-down
     // (MEL_K_ICON_ROW_HINT, text 2), its strokes at the right - on the baseline of the title. The title is cut
-    // («…») to what the hint leaves of $w past l; no hint (''): the title alone, the head that wide all the same. A hint
+    // («…») to what the hint leaves of $w past l; no hint (''): the title alone, the head that wide all the same; no
+    // title (''): the hint alone at the right, no label of no text (the own card of a movie with no rows). A hint
     // wider than its place, $w - l - xs - the chevron: logged, cut («…») to it, no title - the head never past $w.
     /**
      * @param string $title
@@ -318,10 +319,13 @@ class MelKitComp extends MelKitLayout
                 $room -= $t['x1'] - $t['x0'] + MEL_K_GAP_XS + ($ch['x1'] - $ch['x0']) + MEL_K_GAP_L;
             $tail = array($t, $ch);
         }
-        $head = $room > 0 || $hint === ''
+        $head = ($room > 0 || $hint === '') && $title !== ''
             ? array(self::text($title, MEL_K_PX_ROW_TITLE, MEL_K_C_TEXT1, array('w' => max(0, $room)))) : array();
-        return self::row(array_merge($head, array(self::spring()), $tail), $head ? array('l', 'xs') : 'xs', 'row_head',
+        $row = self::row(array_merge($head, array(self::spring()), $tail), $head ? array('l', 'xs') : 'xs', 'row_head',
             array('w' => $w));
+        // Its bottom is that of its descenders, not its baseline: the posters of the row go by it (c6).
+        unset($row['last']);
+        return $row;
     }
 
     // A chip MEL_K_CHIP_H high: $text (MEL_K_PX_CAPTION) in the colour of

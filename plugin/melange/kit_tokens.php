@@ -184,12 +184,14 @@ define('MEL_K_PANEL_TEXT_H', 900);
 // the gutter of its columns by the kind of the page - wide (the settings, an error, a wait, the card) and dense (the
 // lists); the lines top, content (only of a wide page, under its head), list (only of a dense one, the top of the
 // window of the lines of its list), logo (only of a wide one, the bottom of the logo baked in card/v1: a block
-// stands on it by its bottom) and bottom; cols columns col wide.
+// stands on it by its bottom), row (only of a wide one: the first row of the own card none higher, a place to it)
+// and bottom; cols columns col wide.
 define('MEL_K_GRID_MARGIN_WIDE', 130);
 define('MEL_K_GRID_MARGIN_DENSE', 75);
 define('MEL_K_GRID_TOP', 60);
 define('MEL_K_GRID_CONTENT', 288);
 define('MEL_K_GRID_LOGO', 256);
+define('MEL_K_GRID_ROW', 700);
 define('MEL_K_GRID_BOTTOM', 1020);
 define('MEL_K_GRID_LIST', 194);
 define('MEL_K_GRID_COLS', 12);

@@ -871,13 +871,18 @@ class MelKit extends MelKitComp
     //           left. A group among the blocks is as wide as the column (stack);
     //   line    the line of the page its first block has its top on: top (default), content (a wide page), list (a
     //           dense one); bottom and logo (a wide page: the title with no logo) - its last block has its bottom on
-    //           it. No such line of this page: logged, top (grid_line).
+    //           it. No such line of this page: logged, top (grid_line);
+    //   to      a line of the page under line (row: the first row of the own card none higher), or array(line, gap):
+    //           the column is that high from line to it, that gap above it (stack with h) - a spring among its blocks
+    //           takes the room they leave, so what stands after it ends there at least, lower if the blocks need the
+    //           room. Not under line: logged once, none.
     // A bad place is logged once and not there: no id, the id bg (the panel of the background) or one a place before it
     // has; not one of cols, right and till; right not a number, not above 0 or wider than the page between its margins.
     // In a test the trace gets the entry of the page: kind page, name $id, grid (the kind), els the places and places,
     // of each x0, x1 (its column), align, line and y, by (cols, right, till: what it stands by) and cols (i, n), w (px)
     // or till (i, gap) as asked - check_align holds its blocks to the lines of the grid, the showcase draws the grid
-    // over the frame. Edges: the screen; origins, the top left of the blocks of each place by its panel (page_thumb).
+    // over the frame. Edges: the screen; origins, the top left of the blocks of each place by its panel and their bottom
+    // (page_thumb; where the rows of the own card start under its column, mel_oc_movie_page).
     // $host: array(x, y), the top left on the screen of the frame of the shell the page is drawn in (null: the screen
     // itself) - the info panel of the rows, its info_r. The places and the lines of the grid are of the screen as
     // ever; the components and the origins are of that frame (moved by -x, -y here), the panel of a place the screen
@@ -976,11 +981,21 @@ class MelKit extends MelKitComp
                 $st = self::move($st, 0, $y - $st['bottom']);
             }
             elseif ($blocks)
-                $st = self::stack_at($blocks, $gap, $y, $name, array('align' => $align, 'x' => $x, 'w' => $w));
+            {
+                $o = array('align' => $align, 'x' => $x, 'w' => $w);
+                $t = isset($pl['to']) ? (array) $pl['to'] : array();
+                $to = $t ? self::grid_line($g['kind'], (string) $t[0]) - (isset($t[1]) ? self::gap($t[1], 0, 'page', $id) : 0)
+                    - $y : 0;
+                if ($to > 0)
+                    $o['h'] = $to;
+                elseif (isset($pl['to']))
+                    self::once("page to $name", "kit: page '$id': the place '$name' has a line to not under its line, none");
+                $st = self::stack_at($blocks, $gap, $y, $name, $o);
+            }
             $items[] = $st;
             $st = self::move($st, -$hx, -$hy);
             $panels[] = mel_gc_panel($name, $full, $st['defs']);
-            $origin[$name] = array($st['x0'], $st['top']);
+            $origin[$name] = array($st['x0'], $st['top'], $st['bottom']);
             $at[] = array('x0' => $x, 'x1' => $x + $w, 'align' => $align, 'line' => $line, 'y' => $y) + $more;
         }
         if ($back && $host !== null)

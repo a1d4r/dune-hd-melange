@@ -1623,6 +1623,31 @@ class MelKitLayout
         return $it;
     }
 
+    // The children of the panel $id among the components of $it at any depth (a group of a row, of a place of a page):
+    // what a step replaces in place by change_gcomps of that panel, the item built anew for the new state (the row of
+    // the buttons of the own card, mel_oc_kit_btns). No such panel: logged once, none.
+    /**
+     * @param MelKitItem $it
+     * @param string $id
+     * @return list<MelGcComp>
+     */
+    public static function kids($it, $id)
+    {
+        $todo = $it['defs'];
+        while ($todo)
+        {
+            $d = array_shift($todo);
+            if ($d[GComponentDef::kind] !== GCOMPONENT_PANEL)
+                continue;
+            $in = $d[GComponentDef::specific_def][GCompPanelDef::children];
+            if (isset($d[GComponentDef::id]) && $d[GComponentDef::id] === $id)
+                return $in;
+            $todo = array_merge($todo, $in);
+        }
+        self::once("kids $id", "kit: no panel '$id' for its children, none");
+        return array();
+    }
+
     // The items as one: their components in order, the box of their edges.
     /**
      * @param string $kind
@@ -1680,8 +1705,9 @@ class MelKitLayout
     // (the lists). x0, x1: its left and right margins as x of the screen (the right one: where its last column ends); cols
     // columns col wide, gutter apart, from x0 to x1 - a dictionary of widths, no block has to keep to them; lines:
     // its lines down by name, y - top, bottom and, only of a wide page, content (the top of what stands under its
-    // head; a dense page has its title on top) and logo (the bottom of the logo baked in the background card/v1, and
-    // of the title in its place: MelKit::title_display), only of a dense one list (the top of the window of the lines
+    // head; a dense page has its title on top), logo (the bottom of the logo baked in the background card/v1, and
+    // of the title in its place: MelKit::title_display) and row (the first row of the own card none higher: a place to
+    // it, page), only of a dense one list (the top of the window of the lines
     // of its list, under the row of its tabs). Another kind: logged once, wide.
     /**
      * @param string $kind
@@ -1697,7 +1723,7 @@ class MelKitLayout
             'x1' => 0, 'cols' => MEL_K_GRID_COLS, 'col' => MEL_K_GRID_COL,
             'gutter' => $dense ? MEL_K_GRID_GUTTER_DENSE : MEL_K_GRID_GUTTER_WIDE,
             'lines' => $lines + ($dense ? array('list' => MEL_K_GRID_LIST)
-                : array('logo' => MEL_K_GRID_LOGO, 'content' => MEL_K_GRID_CONTENT)));
+                : array('logo' => MEL_K_GRID_LOGO, 'content' => MEL_K_GRID_CONTENT, 'row' => MEL_K_GRID_ROW)));
         $g['x1'] = $g['x0'] + $g['cols'] * $g['col'] + ($g['cols'] - 1) * $g['gutter'];
         return $g;
     }
