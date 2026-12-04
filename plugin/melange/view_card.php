@@ -46,25 +46,13 @@ define('MEL_OC_KEY_RE', '/^(movie|series):(tt[0-9]{1,10}|tmdb:[0-9]{1,10})$/D');
 // The page: a clipping panel from the bottom of the logo (PANE_Y + TITLE_BOTTOM of the catalog,
 // baked into card/v1) down to SHOW_BOTTOM, higher at a stop where it would cut a line; the page in
 // it in the coordinates of the first screen.
-// DOWN: the first stop OFF lower (the first row at DOWN_Y of the screen; without rows "About"
-// there), a stop for each row (the next at DOWN_Y), then "About" (mel_oc_stops) and the next ones
-// STEP further at most, MIN_STEP at least, while the page goes on below the clip. The rows lie in
-// "down", a panel OFF lower in the page, from DOWN_Y one under the other, ROW_GAP apart, "About"
-// under them (mel_oc_stack), ABOUT_Y at least: under the clip of the first screen but the first
-// row of a movie. The ink of a label starts INK under its top at least (30 and 24 px, measured
-// on the device): an edge of the clip there cuts no line.
+// DOWN: a stop for each row (mel_oc_stops of view_card_kit.php), then "About" and the next ones
+// STEP further at most, MIN_STEP at least, while the page goes on below the clip; without rows "About"
+// at DOWN_Y (OFF lower in a movie). The rows lie in "down", a panel off lower in the page (mel_oc_stack), "About"
+// ROW_GAP under them, ABOUT_Y with none: under the clip of the first screen. The ink of a label of "About" starts INK
+// under its top at least (30 and 24 px, measured on the device): an edge of the clip there cuts no line.
 define('MEL_OC_VIEW_Y', 256);
 define('MEL_OC_DOWN_Y', 290);
-// The stop of a row of posters (design-own-card-row-info.md, A): its title RI_Y, the top of the clip INK over it (the
-// year of the row above goes under it); over the clip, on the black, the header of the poster in focus (mel_oc_ri): its
-// title 48 px at RI_TITLE_Y, the line of facts of the catalog at RI_FACTS_Y, the description from RI_DESC_Y in
-// RI_LINES lines DESC_LH apart at most, TITLE_W wide. Its room is the same with no description: the row does not move;
-// the stubs "w" of a row asked keep it, empty.
-define('MEL_OC_RI_Y', 362);
-define('MEL_OC_RI_TITLE_Y', 36);
-define('MEL_OC_RI_FACTS_Y', 114);
-define('MEL_OC_RI_DESC_Y', 166);
-define('MEL_OC_RI_LINES', 4);
 define('MEL_OC_STEP', 420);
 define('MEL_OC_MIN_STEP', 40);
 define('MEL_OC_SHOW_BOTTOM', 1020);
@@ -83,26 +71,13 @@ define('MEL_OC_ML_IN', 'k_icon_heart-filled');
 // The arrow "more below" of the hints (card1_more_down.png, polish M1b): a grey open chevron down.
 define('MEL_OC_MORE_W', 30);
 define('MEL_OC_MORE_H', 14);
-// The first row of a movie at CAST_Y of the first screen. The cast: CAST_MAX people at most (the
-// creators first), photos 120x152 (TMDB w276_and_h350_face, a half) STEP apart, DIV more after the
-// creators, NAME_DY under their top the name in 2 lines and the role in 2, NAME_W wide: the bottom
-// of its text 312 under its title (CAST_H under the photos), SHOW_BOTTOM at the first screen of a
-// movie (design-own-card.md, "Итог 13.11.2026": R1 with the role in 2 lines, to be seen on the
-// device; back: CAST_Y 724, LINE_Y 664, STEP 172, NAME_W 160, NAME_DY 158). CAST_VIS whole on the
-// screen, the row scrolls under the frame of the focus at its stop. "About": the description in
-// DESC2_W, the pairs of the details at DET_X (the 8th column of the cast) in DET_W, to the right
-// edge.
+// "About" of a movie with no rows at CAST_Y of the first screen. The cast: CAST_MAX people at most (the creators first,
+// view_card_rows_kit.php). "About": the description in DESC2_W, the pairs of the details at DET_X (the 8th column of the
+// old cast, PHOTO_STEP apart) in DET_W, to the right edge.
 define('MEL_OC_CAST_Y', 708);
 define('MEL_OC_OFF', MEL_OC_CAST_Y - MEL_OC_DOWN_Y);
 define('MEL_OC_CAST_MAX', 30);
-define('MEL_OC_CAST_VIS', 9);
-define('MEL_OC_CAST_DIV', 32);
-define('MEL_OC_CAST_H', 266);
-define('MEL_OC_PHOTO_W', 120);
-define('MEL_OC_PHOTO_H', 152);
 define('MEL_OC_PHOTO_STEP', 184);
-define('MEL_OC_NAME_W', 168);
-define('MEL_OC_NAME_DY', 154);
 define('MEL_OC_ROW_GAP', 14);
 // "About" at ABOUT_Y of "down" at least: without rows it lies under the clip of the first screen
 // of a movie too (OFF + ABOUT_Y > SHOW_BOTTOM); with the cast alone it is there anyway.
@@ -110,20 +85,14 @@ define('MEL_OC_ABOUT_Y', 616);
 // The ids of the rows of a card (their strips, the keys of r of the place), in the order of r:
 // the cast, the movies of a franchise, similar titles.
 define('MEL_OC_ROW_IDS', 'c,f,s');
-// The rows of posters (view_card_row.php; 2.0, stage 4 of design-own-card.md): similar titles and the
+// The rows of posters (view_card_rows_kit.php; 2.0, stage 4 of design-own-card.md): similar titles and the
 // movies of a franchise (mel_cm_posters); asked as the card opens after its meta on r24, from r25 by
 // the timer of the screen (TICK_MS after it is shown), one a tick, grey stubs in their place till
 // then (mel_oc_poster_rows: the row "w"); one of PARTS_IN
-// at most goes first in "Похожие" after a line (variant C), a longer one is a row of its own over it. A cell: the poster, its title in
-// 2 lines and the year under it (their boxes 462 under its top), TILE_CH high: at the stop of the
-// next row (its title at DOWN_Y) the bottom of the year at VIEW_Y, none of it under the logo; the
-// movie of the card darkened by THIS with "Этот фильм". The title of a row TITLE_W wide at most;
-// of the first row of a movie up to HINT_GAP before the hint of the first screen at its right.
+// at most goes first in "Похожие" after a line (variant C), a longer one is a row of its own over it. The title of a
+// row of the page of a person up to HINT_GAP before its hint at its right (view_person.php).
 define('MEL_OC_PARTS_IN', 3);
 define('MEL_OC_TICK_MS', 100);
-define('MEL_OC_TILE_CH', 482);
-define('MEL_OC_THIS', '#90000000');
-define('MEL_OC_TITLE_W', 1180);
 define('MEL_OC_HINT_GAP', 40);
 define('MEL_OC_DESC2_W', 960);
 define('MEL_OC_DESC2_LINES', 100);
@@ -751,72 +720,11 @@ function mel_oc_clear($bands, $y, $up)
     return $y;
 }
 
-// The shifts of the page, the bottom of the clip on the screen and its top at each. 0 the first screen;
-// a stop for each of $strips (mel_oc_stack), its title at DOWN_Y, the top of the clip VIEW_Y; a row of posters (the
-// stubs too) at RI_Y, the top INK over it, the header of its poster in focus over the clip;
-// with something below them ($bands of mel_oc_down, "About" at $about), the stop after the last
-// row puts "About" at the top of the clip (the row goes whole), without rows "About" at DOWN_Y;
-// then STEP further at most while the page goes on below the clip, the last ($max) its end at the
-// bottom of the clip, MIN_STEP after the one before at least. The top of the clip at a stop and its
-// bottom cut no line (mel_oc_clear; the lines of the rows too, mel_oc_row_bands): a line cut at the top goes
-// down whole, at the bottom it is not shown. $off: the shift of the stop of the coordinates of the
-// bands ("down").
-/**
- * @param list<array{int, int}> $bands
- * @param array<string, MelOcStrip> $strips
- * @param int $about
- * @param int $off
- * @return array{list<int>, list<int>, list<int>}
- */
-function mel_oc_stops($bands, $strips, $about, $off)
-{
-    $stops = array(0);
-    $tops = array(MEL_OC_VIEW_Y);
-    $rowbands = array();
-    foreach ($strips as $id => $st)
-    {
-        $at = $id === 'c' ? MEL_OC_DOWN_Y : MEL_OC_RI_Y;
-        $stops[] = $off + $st['y'] - MEL_OC_ROW_HEAD - $at;
-        $tops[] = $id === 'c' ? MEL_OC_VIEW_Y : MEL_OC_RI_Y - MEL_OC_INK;
-        $rowbands = array_merge($rowbands, mel_oc_row_bands($st));
-    }
-    // The top of the clip at stop $s in the coordinates of the bands: $s + $top.
-    $top = MEL_OC_VIEW_Y - $off;
-    if ($bands)
-    {
-        $end = 0;
-        foreach ($bands as $b)
-            $end = max($end, $b[1]);
-        $max = $off + $end - MEL_OC_SHOW_BOTTOM;
-        $lo = $strips ? $about - $top : 0;
-        if (!$strips)
-        {
-            $stops[] = $off + $about - MEL_OC_DOWN_Y;
-            $tops[] = MEL_OC_VIEW_Y;
-        }
-        $s = $stops[count($stops) - 1];
-        while ($s < $max)
-        {
-            $n = $lo > $s ? $lo : max($s + MEL_OC_MIN_STEP, mel_oc_clear($bands, $s + MEL_OC_STEP + $top, true) - $top);
-            if ($n > $max - MEL_OC_MIN_STEP)
-                $n = max($lo, mel_oc_clear($bands, max($max, $s + MEL_OC_MIN_STEP) + $top, false) - $top);
-            $stops[] = $s = $n;
-            $tops[] = MEL_OC_VIEW_Y;
-        }
-    }
-    $all = array_merge($bands, $rowbands);
-    $clips = array();
-    foreach ($stops as $s)
-        $clips[] = mel_oc_clear($all, MEL_OC_SHOW_BOTTOM - $off + $s, true) + $off - $s;
-    return array($stops, $clips, $tops);
-}
-
-// The card laid out: its kind, buttons, the stops of the page, the bottom of the clip
-// at each and its top (VIEW_Y; at the stop of a row of posters INK over its title, RI_Y) and the height of the page, the shift of the coordinates of "down" (off), the zones of
+// The card laid out: its kind, buttons, the page that scrolls (scroll, mel_oc_stops: its stops, the window at each,
+// its height), the shift of the coordinates of "down" (off), the zones of
 // the focus in the order of UP and DOWN, the rows by their stops and their strips (mel_oc_stack:
 // the rows of posters of mel_oc_poster_rows, then the cast of mel_oc_people, "c"; a movie: the
-// first of them under the buttons), the width of the title of the first row (tw: before the hint
-// of a movie, TITLE_W at most), what the first screen alone shows (what the keys need,
+// first of them under the buttons), what the first screen alone shows (what the keys need,
 // MelOcNav), the components of "About" under the rows (the rows over them by the place,
 // mel_oc_window). The first screen alone a page of the kit (kit: what mel_oc_movie_kit, mel_oc_series_kit read once a
 // request), built once (mel_oc_kit_page_once: its place c1, where the rows of "down" start, mel_oc_kit_row_y) at the
@@ -835,8 +743,8 @@ function mel_oc_layout($c, $raw = null)
     $series = $c['tile']['type'] === 'series';
     $off = MEL_OC_OFF;
     list($list, $cast, $posters) = mel_oc_strip_list($c);
-    list($rows, $strips, $about) = mel_oc_stack($list);
-    $about = max($about, MEL_OC_ABOUT_Y);
+    list($rows, $strips, $at, $end) = mel_oc_stack($list);
+    $about = $strips ? $end + MEL_OC_ROW_GAP : MEL_OC_ABOUT_Y;
     list($down, $bands) = mel_oc_down($c, $about);
     $ep = null;
     $prog = array();
@@ -873,17 +781,14 @@ function mel_oc_layout($c, $raw = null)
         'lib_eps' => $ol['lib_eps'], 'lib_cur' => $ol['lib_cur']);
     $pg = mel_oc_kit_page_once($c, $in, mel_oc_place($c, array('btns' => $btns, 'zones' => $zones, 'rows' => $rows,
         'strips' => $strips, 'ep' => $ep, 'prog' => $prog), $raw));
-    if ($series)
+    if ($strips)
+        $off = mel_oc_kit_row_y($pg) - $at[$rows[1]][$series ? 'y' : 'sy'];
+    else if ($series)
         $off = mel_oc_kit_row_y($pg) - MEL_OC_DOWN_Y;
-    else if ($strips)
-        $off = mel_oc_kit_row_y($pg) - MEL_OC_DOWN_Y - MEL_OC_ROW_HEAD;
-    list($stops, $clips, $tops) = mel_oc_stops($bands, $strips, $about, $off);
-    // A movie: the head of its first row on the page of the kit (tw 0).
-    $tw = $series ? MEL_OC_TITLE_W : 0;
     return array('kind' => $series ? 'series' : 'movie', 'btns' => $btns,
-        'stops' => $stops, 'clips' => $clips, 'tops' => $tops, 'h' => max(1080, $stops[count($stops) - 1] + MEL_OC_SHOW_BOTTOM), 'off' => $off,
+        'scroll' => mel_oc_stops($bands, $at, $about, $off), 'off' => $off,
         'zones' => $zones, 'tabs' => $tabs, 'seasons' => $seasons, 'ep' => $ep, 'prog' => $prog, 'rows' => $rows,
-        'strips' => $strips, 'tw' => $tw, 'kit' => $kit, 'page' => $pg['defs'], 'down' => $down, 'lib' => $ol['lib'],
+        'strips' => $strips, 'kit' => $kit, 'page' => $pg['defs'], 'down' => $down, 'lib' => $ol['lib'],
         'hid' => $ol['hid'], 'lib_eps' => $ol['lib_eps'], 'lib_y' => $ol['lib_y'], 'lib_cur' => $ol['lib_cur']);
 }
 
@@ -891,7 +796,7 @@ function mel_oc_layout($c, $raw = null)
 // mel_oc_people) -, whether it has the cast and rows of posters: array(the strips, cast, posters).
 /**
  * @param MelOcCard $c
- * @return array{list<MelOcStrip>, bool, bool}
+ * @return array{list<MelKitStrip>, bool, bool}
  */
 function mel_oc_strip_list($c)
 {
@@ -899,9 +804,13 @@ function mel_oc_strip_list($c)
     $list = array();
     $posters = mel_oc_poster_rows($c);
     foreach ($posters as $id => $r)
-        $list[] = mel_oc_poster_strip($id, $id === 'w' ? MEL_OC_POSTER_VIS : count($r['tiles']), $r['nc'], 0, MEL_OC_TILE_CH);
+    {
+        $s = mel_oc_row_strip($id, count($r['tiles']), $r['nc']);
+        // The stubs: a window of them, as many as it shows.
+        $list[] = $id === 'w' ? mel_oc_row_strip($id, $s['vis'], 0) : $s;
+    }
     if ($people)
-        $list[] = mel_oc_cast_strip(count($people), $nc);
+        $list[] = mel_oc_row_strip('c', count($people), $nc);
     return array($list, count($people) > 0, count($posters) > 0);
 }
 
@@ -998,7 +907,7 @@ function mel_oc_btn_lit($pos)
 function mel_oc_pos($c, $l, $raw)
 {
     $pos = mel_oc_place($c, $l, $raw);
-    $pos['p'] = $pos['z'] === 'down' ? max(1, min(count($l['stops']) - 1, $pos['p'])) : 0;
+    $pos['p'] = $pos['z'] === 'down' ? max(1, min(count($l['scroll']['stops']) - 1, $pos['p'])) : 0;
     return $pos;
 }
 
@@ -1006,7 +915,7 @@ function mel_oc_pos($c, $l, $raw)
 // does not show; mel_oc_layout builds it at this place before its stops).
 /**
  * @param MelOcCard $c
- * @param array{btns: list<array{string, string, string}>, zones: list<string>, rows: array<int, string>, strips: array<string, MelOcStrip>, ep: MelOcEp|null, prog: array<string, array{float, float, bool}>} $l
+ * @param array{btns: list<array{string, string, string}>, zones: list<string>, rows: array<int, string>, strips: array<string, MelKitStrip>, ep: MelOcEp|null, prog: array<string, array{float, float, bool}>} $l
  * @param mixed $raw
  * @return MelOcPos
  */
@@ -1085,7 +994,7 @@ function mel_oc_next($c, $l, $pos, $d)
     {
         if ($z === 'down' && ($d === 'down' || $pos['p'] > 1))
         {
-            $n['p'] = $d === 'down' ? min(count($l['stops']) - 1, $pos['p'] + 1) : $pos['p'] - 1;
+            $n['p'] = $d === 'down' ? min(count($l['scroll']['stops']) - 1, $pos['p'] + 1) : $pos['p'] - 1;
             return $n;
         }
         $k = intval(array_search($z, $l['zones'], true)) + ($d === 'down' ? 1 : -1);
@@ -1120,27 +1029,9 @@ function mel_oc_next($c, $l, $pos, $d)
     }
     else if ($arrow && ($id = mel_oc_strip_on($l, $pos)) !== '' && $id !== 'w')
     {
-        list($k) = mel_oc_strip_at($l['strips'][$id], mel_oc_strip_k($pos, $id) + $step);
-        $n['r'][$id] = $k;
+        $n['r'][$id] = max(0, min($l['strips'][$id]['n'] - 1, mel_oc_row_k($l['strips'][$id], $pos) + $step));
     }
     return $n;
-}
-
-// The changes of the header that follows the focus from place $old to $new, in the same call as the row moves: the
-// header of the poster in focus over a row of posters (mel_oc_ri).
-/**
- * @param MelOcCard $c
- * @param MelOcNav $l
- * @param MelOcPos $old
- * @param MelOcPos $new
- * @return list<MelGcChange>
- */
-function mel_oc_head_changes($c, $l, $old, $new)
-{
-    $ch = array();
-    if (mel_oc_ri_of($l, $new) !== mel_oc_ri_of($l, $old))
-        $ch[] = mel_gc_change('ri', null, GCOMP_TRANSITION_NONE, mel_oc_ri($c, $l, $new));
-    return $ch;
 }
 
 // --- The screen.
@@ -1163,11 +1054,13 @@ function mel_oc_window($c, $l, $pos)
     // first row.
     $down = array_merge(mel_oc_rows($c, $l, $pos), $l['down']);
     if ($down)
-        $page[] = mel_gc_panel('down', mel_gc_at(1920, $l['h'] - $l['off'], 0, $l['off']), $down);
+        $page[] = mel_gc_panel('down', mel_gc_at(1920, $l['scroll']['h'] - $l['off'], 0, $l['off']), $down);
     $d[] = mel_oc_scroll($l, $pos, $page);
     // What the first screen alone shows, over the clip.
     $d[] = mel_gc_panel('first', mel_gc_at(1920, 1080, 0, 0), mel_oc_first($c, $l, $pos, $l['page']));
-    $d[] = mel_gc_panel('ri', mel_gc_at(1920, MEL_OC_RI_Y - MEL_OC_INK, 0, 0), mel_oc_ri($c, $l, $pos));
+    // The head of the poster in focus over the window (a page of the kit, its place empty at another stop).
+    $ri = mel_oc_ri($c, $l, $pos);
+    $d = array_merge($d, $ri['defs']);
     // The slot of the overlay (the panel "Действия", the window of the copies) last.
     $d[] = mel_ovl_slot();
     return array(
@@ -1228,7 +1121,7 @@ function mel_oc_folder_view($media_url, $sel_state)
     unset($nav['down'], $nav['page']);
     MelOc::$cards[$key]['nav'] = $nav;
     MelOc::$cards[$key]['hid'] = $l['hid'];
-    mel_log("card: own $key: screen, " . count($l['btns']) . ' buttons, ' . count($l['stops']) . " stops, at {$pos['z']} " .
+    mel_log("card: own $key: screen, " . count($l['btns']) . ' buttons, ' . count($l['scroll']['stops']) . " stops, at {$pos['z']} " .
         "{$pos['b']}, {$pos['p']}" . ($pos['s'] > 0 ? ", S{$pos['s']}E{$pos['e']}" : '') . mel_oc_rows_log($pos) .
         ($kept ? ', the place of the start' : ''));
     list($acts, $timer) = mel_oc_acts($key, $c, $nav);

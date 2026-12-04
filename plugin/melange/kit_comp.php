@@ -781,10 +781,12 @@ class MelKitComp extends MelKitLayout
     // frame MEL_K_POSTER_W x MEL_K_POSTER_H (cell_frame) -s- the title (MEL_K_PX_CAPTION, text 1) -xs- the year (the
     // same, text 3), each one line cut with "…" to the frame. Over the frame in_corner MEL_K_MARK_INSET in: the rating
     // (MEL_K_PX_RATING, text 1, on the plate badge) top left, a copy on the disk (k_icon_hard-drive MEL_K_ICON_POSTER_DISK,
-    // text 1, on a square plate badge) top right. One height whatever it shows (the texts '' keep their places); the
-    // ring is the strip's. $d: img ('' none: the empty frame), rating ('' none), disk, title, year.
+    // text 1, on a square plate badge) top right; mark, the frame shaded (MEL_K_C_SHADE_CURRENT) with the text in its
+    // middle (MEL_K_PX_ROW, text 1: «Этот фильм»). One height whatever it shows (the texts '' keep their places); the
+    // ring is the strip's. $d: img ('' none: the empty frame), rating ('' none), disk, mark ('' none), title (text 2,
+    // lit - the cell in focus - text 1; c6), year.
     /**
-     * @param array{img?: string, rating?: string, disk?: bool, title?: string, year?: string} $d
+     * @param array{img?: string, rating?: string, disk?: bool, mark?: string, title?: string, year?: string, lit?: bool} $d
      * @return MelKitItem
      */
     public static function poster($d)
@@ -801,8 +803,13 @@ class MelKitComp extends MelKitLayout
                 self::in_middle(self::icon('k_icon_hard-drive', MEL_K_ICON_POSTER_DISK, MEL_K_C_TEXT1), $p, $p)), 'tr', $w,
                 MEL_K_MARK_INSET);
         }
+        if (isset($d['mark']) && $d['mark'] !== '')
+            $over[] = self::on('poster_mark', self::area($w, MEL_K_POSTER_H, MEL_K_C_SHADE_CURRENT),
+                self::in_middle(self::text((string) $d['mark'], MEL_K_PX_ROW, MEL_K_C_TEXT1, array('w' => $w)), $w,
+                MEL_K_POSTER_H));
         $frame = self::cell_frame('poster_frame', isset($d['img']) ? (string) $d['img'] : '', $w, MEL_K_POSTER_H, $over);
-        $title = self::text(isset($d['title']) ? (string) $d['title'] : '', MEL_K_PX_CAPTION, MEL_K_C_TEXT1, array('w' => $w));
+        $title = self::text(isset($d['title']) ? (string) $d['title'] : '', MEL_K_PX_CAPTION,
+            empty($d['lit']) ? MEL_K_C_TEXT2 : MEL_K_C_TEXT1, array('w' => $w));
         $year = self::text(isset($d['year']) ? (string) $d['year'] : '', MEL_K_PX_CAPTION, MEL_K_C_TEXT3, array('w' => $w));
         $out = self::stack(array($frame, $title, $year), array('s', 'xs'), 'poster', array('align' => 'left', 'w' => $w));
         $out['kind'] = 'poster';

@@ -993,7 +993,8 @@ class MelKit extends MelKitComp
     // slot, vis + 1 cells wide (the next one cut by the edge of the screen) and ch high (a cell of another height
     // logged once) and the ring; in it the panel <id>st of the cells $cells
     // (strip_cells) at strip_place and the ring <id>rg (strip_ring) round cell $k at strip_ring_place. Its edges: the
-    // left slot at 0, the vis cells across, the cells down - a block of a size of its own (fixed): the ring is an
+    // left slot at 0, the vis cells across (with a line, div more: the line in the window moves the last one right by
+    // it), the cells down - a block of a size of its own (fixed): the ring is an
     // outline out of them, as the strokes of a big icon out of a line, and no edge. In the trace the clip, the panel,
     // the cells, the ring and its components.
     /**
@@ -1029,10 +1030,11 @@ class MelKit extends MelKitComp
             if (isset($d[GComponentDef::id]))
                 $ids[] = (string) $d[GComponentDef::id];
         }
-        $clip = mel_gc_panel("{$id}cl", mel_gc_at(($s['vis'] + 1) * $s['step'] + 2 * $r, $h + 2 * $r, -$r, -$r),
+        $div = self::strip_nc($s) > 0 ? $s['div'] : 0;
+        $clip = mel_gc_panel("{$id}cl", mel_gc_at(($s['vis'] + 1) * $s['step'] + $div + 2 * $r, $h + 2 * $r, -$r, -$r),
             array(mel_gc_panel(self::strip_panel_id($s), self::strip_place($s, $off), $kids),
             mel_gc_panel(self::strip_ring_id($s), self::strip_ring_place($s, $k, $off), $ring)), 0);
-        $out = self::area(($s['vis'] - 1) * $s['step'] + $s['w'], $h, array($clip));
+        $out = self::area(($s['vis'] - 1) * $s['step'] + $s['w'] + $div, $h, array($clip));
         $out['kind'] = 'strip';
         $out['ids'] = $ids;
         $out['fixed'] = true;

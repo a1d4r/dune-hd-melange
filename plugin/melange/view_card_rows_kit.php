@@ -1,0 +1,291 @@
+<?php
+// The rows of the own card below its first screen on the kit (stage 9 К4б, c6 below_posters, below_cast): the strips of
+// the rows of posters and of the cast (mel_oc_row_strip; their items: view_card_rows.php), laid one under the other on
+// a page of the kit in "down" (mel_oc_rows, mel_oc_stack: where each starts, for the stops of mel_oc_stops), their cells
+// (MelKit::poster, MelKit::person) and their steps (mel_oc_rows_changes: mel_oc_strip_step of view_card_kit.php); the
+// head of the poster in focus over a row of posters at its stop (mel_oc_ri: its title and the block C1 of its tile, as
+// of the info panel). Measures and places of the kit only (MelKit): the old width model is not of this file.
+// Needs view_card.php (the card, its layout and place), view_card_rows.php (the items, the titles of the rows, the
+// strip in focus), view_card_row.php (mel_oc_initials), view_card_kit.php, view_catalog.php, library.php, kit.php.
+// PHP 5.3.6, firmware API only. Types in the PHPDoc: phpstan-types.neon of the repository.
+
+// The picture of the shell of a poster still asked (the stubs of the row "w", mel_oc_poster_rows).
+define('MEL_OC_STUB_IMG', 'plugin_file://%shell_ext%/icons/loading_movie_poster.png');
+
+// The strip of row $id (MelKit::strip, the columns 1-12 of the wide page): "c" the cast of $n people, $nc creators
+// before the line s apart (c6 below_cast); a row of posters, $nc parts of a franchise before the line m apart (c6: 20,
+// out of the rhythm). A cell and the next m apart (posters 264, c6 260); vis the cells whole to the right margin, the
+// line in the window too; the ring in the slots but the last two, then the row moves under it.
+/**
+ * @param string $id
+ * @param int $n
+ * @param int $nc
+ * @return MelKitStrip
+ */
+function mel_oc_row_strip($id, $n, $nc)
+{
+    $cast = $id === 'c';
+    $w = $cast ? MEL_K_PERSON_W : MEL_K_POSTER_W;
+    $div = $cast ? MEL_K_GAP_S : MEL_K_GAP_M;
+    list(, $room) = MelKit::span('wide', 1, 12);
+    $vis = intval(($room - $w - $div) / ($w + MEL_K_GAP_M)) + 1;
+    return array('id' => $id, 'n' => $n, 'nc' => $nc, 'div' => $div, 'w' => $w,
+        'h' => $cast ? MEL_K_PERSON_H : MEL_K_POSTER_H, 'ch' => MelKit::cell_h($cast ? 'person' : 'poster'),
+        'step' => $w + MEL_K_GAP_M, 'vis' => $vis, 'lead' => $vis - 2);
+}
+
+// The cell in focus of strip $s at place $pos (its memory, mel_oc_strip_k), within its cells.
+/**
+ * @param MelKitStrip $s
+ * @param MelOcPos $pos
+ * @return int
+ */
+function mel_oc_row_k($s, $pos)
+{
+    return max(0, min($s['n'] - 1, mel_oc_strip_k($pos, $s['id'])));
+}
+
+// The cells $lo..$hi of row $id of card $c (index => item): a person (MelKit::person: the photo, else the initials, the
+// name, the role), a stub of the row "w" (the poster of the shell), a poster (MelKit::poster: the poster of the
+// catalog, its IMDb rating with "Рейтинг IMDb на постерах" on, the disk with a copy on the disk; the movie of the card
+// shaded, «Этот фильм»; its title lit - text 1 - on cell $k with the focus on the row, $on).
+/**
+ * @param MelOcCard $c
+ * @param string $id
+ * @param int $lo
+ * @param int $hi
+ * @param int $k
+ * @param bool $on
+ * @return array<int, MelKitItem>
+ */
+function mel_oc_row_cells($c, $id, $lo, $hi, $k, $on)
+{
+    $items = mel_oc_row_items($c, $id);
+    $rows = $id === 'c' ? array() : mel_oc_poster_rows($c);
+    $cur = isset($rows[$id]) ? $rows[$id]['cur'] : -1;
+    $out = array();
+    for ($i = $lo; $i <= $hi; $i++)
+    {
+        if ($id === 'w' || !isset($items[$i]))
+            $out[$i] = $id === 'c' ? MelKit::person(array()) : MelKit::poster(array('img' => MEL_OC_STUB_IMG));
+        elseif ($id === 'c')
+            $out[$i] = MelKit::person(array('img' => $items[$i]['photo'], 'initials' => mel_oc_initials($items[$i]['name']),
+                'name' => $items[$i]['name'], 'role' => $items[$i]['role']));
+        else
+        {
+            $t = $items[$i];
+            $out[$i] = MelKit::poster(array('img' => mel_catv_poster($t), 'disk' => mel_lib_tile_has($t),
+                'rating' => Mel::$settings['cat_rating'] ? mel_catv_rate_text($t['imdbRating']) : '',
+                'mark' => $i === $cur ? mel_tr($c['ui'], 'card_this_movie') : '', 'title' => mel_clean($t['name']),
+                'year' => $t['year'], 'lit' => $on && $i === $k));
+        }
+    }
+    return $out;
+}
+
+// The head of a row over its strip (MelKit::row_head of the columns 1-12, no hint), built once with a title of one
+// line: what each head is as high as (its group, mel_oc_row_hd) - its height and the bands of its line from its top.
+/**
+ * @return array{int, list<array{int, int}>}
+ */
+function mel_oc_row_hd_h()
+{
+    static $out = null;
+    if ($out === null)
+    {
+        $h = mel_oc_untraced(array('MelKit', 'row_head'), array('Й', '', mel_oc_row_w()));
+        $b = array();
+        foreach (MelKit::bands($h) as $x)
+            $b[] = array($x[0] - $h['top'], $x[1] - $h['top']);
+        $out = array($h['bottom'] - $h['top'], $b);
+    }
+    return $out;
+}
+
+// The head of row $id of card $c of layout $l (its title and what goes grey after it, mel_oc_row_head), the group
+// <id>hd of one height (mel_oc_row_hd_h): empty for the first row of a movie on its first screen ($first) - its head
+// is on the page of that screen, with the hint of what DOWN shows (mel_oc_kit_page).
+/**
+ * @param MelOcCard $c
+ * @param MelOcNav $l
+ * @param string $id
+ * @param bool $first
+ * @return MelKitItem
+ */
+function mel_oc_row_hd($c, $l, $id, $first)
+{
+    $w = mel_oc_row_w();
+    list($hh) = mel_oc_row_hd_h();
+    list($title, $rest) = mel_oc_row_head($c, $id);
+    $it = $first && $l['kind'] === 'movie' && $l['rows'][1] === $id ? MelKit::image('', $w, 0) :
+        MelKit::row_head($title, '', $w, $rest);
+    return MelKit::group("{$id}hd", $it, array('w' => $w, 'h' => $hh));
+}
+
+// The strips $strips laid one under the other in "down" from the line top, the head of each (mel_oc_row_hd) -s- its
+// strip, l to the next, as mel_oc_rows lays them -> array(the rows by their stops (1..), the strips by their ids, where
+// each starts by its id: y its head, sy its strip, bands those of the lines of both (MelKit::cell_bands), the bottom of
+// the last).
+/**
+ * @param list<MelKitStrip> $strips
+ * @return array{array<int, string>, array<string, MelKitStrip>, array<string, array{y: int, sy: int, bands: list<array{int, int}>}>, int}
+ */
+function mel_oc_stack($strips)
+{
+    list($hh, $hb) = mel_oc_row_hd_h();
+    $y = MelKit::grid_line('wide', 'top');
+    $rows = array();
+    $out = array();
+    $at = array();
+    $end = $y;
+    foreach ($strips as $s)
+    {
+        $sy = $y + $hh + MEL_K_GAP_S;
+        $b = array();
+        foreach ($hb as $x)
+            $b[] = array($y + $x[0], $y + $x[1]);
+        foreach (MelKit::cell_bands($s['id'] === 'c' ? 'person' : 'poster') as $x)
+            $b[] = array($sy + $x[0], $sy + $x[1]);
+        $rows[count($rows) + 1] = $s['id'];
+        $out[$s['id']] = $s;
+        $at[$s['id']] = array('y' => $y, 'sy' => $sy, 'bands' => $b);
+        $end = $sy + $s['ch'];
+        $y = $end + MEL_K_GAP_L;
+    }
+    return array($rows, $out, $at, $end);
+}
+
+// The rows of layout $l of card $c at place $pos, the components of "down" (a page of the kit, its place "rows" from
+// the line top, the columns 1-12): each the head (mel_oc_row_hd) -s- its strip (MelKit::strip: the cells of its window
+// round the cell in focus, mel_oc_win; the ring round it at the stop of the row), l apart (mel_oc_stack).
+/**
+ * @param MelOcCard $c
+ * @param MelOcNav $l
+ * @param MelOcPos $pos
+ * @return list<MelGcComp>
+ */
+function mel_oc_rows($c, $l, $pos)
+{
+    if (!$l['strips'])
+        return array();
+    mel_lib_tile_start();
+    $blocks = array();
+    $gaps = array();
+    foreach ($l['strips'] as $id => $s)
+    {
+        $on = mel_oc_strip_on($l, $pos) === $id;
+        $k = mel_oc_row_k($s, $pos);
+        list($lo, $hi) = mel_oc_win($s, MelKit::strip_off($s, $k));
+        if ($blocks)
+            $gaps[] = 'l';
+        $blocks[] = mel_oc_row_hd($c, $l, $id, $pos['z'] !== 'down');
+        $gaps[] = 's';
+        $blocks[] = MelKit::strip($s, mel_oc_row_cells($c, $id, $lo, $hi, $k, $on), $k, $on);
+    }
+    $pg = MelKit::page('wide', 'dn', array(), array(array('id' => 'rows', 'cols' => array(1, 12), 'gap' => $gaps,
+        'blocks' => $blocks)));
+    return $pg['defs'];
+}
+
+// The changes of the rows from place $old to $new: of each strip (mel_oc_strip_step: the panel, the ring, the window of
+// its cells; of a row of posters the titles of the cells of the old and the new focus), the head of the first row of a
+// movie as the first screen comes or goes (mel_oc_row_hd).
+/**
+ * @param MelOcCard $c
+ * @param MelOcNav $l
+ * @param MelOcPos $old
+ * @param MelOcPos $new
+ * @return list<MelGcChange>
+ */
+function mel_oc_rows_changes($c, $l, $old, $new)
+{
+    $ch = array();
+    $first = $new['z'] !== 'down';
+    foreach ($l['strips'] as $id => $s)
+    {
+        $on = mel_oc_strip_on($l, $new) === $id;
+        $k = mel_oc_row_k($s, $new);
+        $cells = function ($lo, $hi) use ($c, $id, $k, $on) {
+            return mel_oc_row_cells($c, $id, $lo, $hi, $k, $on);
+        };
+        $ch = array_merge($ch, mel_oc_strip_step($s, array('i' => mel_oc_row_k($s, $old), 'on' => mel_oc_strip_on($l, $old)
+            === $id), array('i' => $k, 'on' => $on), $cells, $id !== 'c' && $id !== 'w'));
+        if ($first !== ($old['z'] !== 'down') && $l['kind'] === 'movie' && $l['rows'][1] === $id)
+            $ch[] = mel_gc_change("{$id}hd", null, GCOMP_TRANSITION_NONE, MelKit::kids(mel_oc_row_hd($c, $l, $id, $first),
+                "{$id}hd"));
+    }
+    return $ch;
+}
+
+// --- The head of the poster in focus.
+
+// The head of a poster (c6 below_posters), a wide page "ri" over the window, its place "head" from the line top, the
+// columns 1-12: -l- the title $name (MEL_K_PX_PAGE_TITLE, text 1, one line with "…": the block C1 under it at one place
+// whatever the title) -l- the block C1 of its tile $d (MelKit::facts, as of the info panel and the card). $name null:
+// the place empty (no poster in focus).
+/**
+ * @param string|null $name
+ * @param array<string, mixed> $d
+ * @return MelKitItem
+ */
+function mel_oc_ri_page($name, $d)
+{
+    list(, $w) = MelKit::span('wide', 1, 12);
+    $blocks = $name === null ? array() : array(MelKit::image('', 0, 0),
+        MelKit::text($name, MEL_K_PX_PAGE_TITLE, MEL_K_C_TEXT1, array('w' => $w)), MelKit::facts('ri_facts', $d));
+    return MelKit::page('wide', 'ri', array(), array(array('id' => 'head', 'cols' => array(1, 12), 'gap' => 'l',
+        'blocks' => $blocks)));
+}
+
+// The head of the poster in focus at place $pos of layout $l of card $c (mel_oc_ri_of; mel_oc_ri_page of its tile: its
+// title, mel_catv_c1), the place empty with none.
+/**
+ * @param MelOcCard $c
+ * @param MelOcNav $l
+ * @param MelOcPos $pos
+ * @return MelKitItem
+ */
+function mel_oc_ri($c, $l, $pos)
+{
+    $at = mel_oc_ri_of($l, $pos);
+    $items = $at ? mel_oc_row_items($c, $at[0]) : array();
+    if (!$at || !isset($items[$at[1]]))
+        return mel_oc_ri_page(null, array());
+    $t = $items[$at[1]];
+    return mel_oc_ri_page(mel_clean($t['name']), mel_catv_c1($t, $c['ui']));
+}
+
+// Where the head of a poster ends on the screen (the bottom of its block C1, of one height: mel_oc_ri_page), built once:
+// the top of the window at the stop of a row of posters, the head of the row l under it (mel_oc_stops).
+/**
+ * @return int
+ */
+function mel_oc_ri_bottom()
+{
+    static $y = null;
+    if ($y === null)
+    {
+        /** @var MelKitItem $pg */
+        $pg = mel_oc_untraced('mel_oc_ri_page', array('', array()));
+        $o = $pg['origins'][MelKit::place_id('ri', 'head')];
+        $y = $o[2];
+    }
+    return $y;
+}
+
+// The changes of the head that follows the focus from place $old to $new, in the same call as the row moves: the head
+// of the poster in focus (mel_oc_ri), the children of its place.
+/**
+ * @param MelOcCard $c
+ * @param MelOcNav $l
+ * @param MelOcPos $old
+ * @param MelOcPos $new
+ * @return list<MelGcChange>
+ */
+function mel_oc_head_changes($c, $l, $old, $new)
+{
+    if (mel_oc_ri_of($l, $new) === mel_oc_ri_of($l, $old))
+        return array();
+    $id = MelKit::place_id('ri', 'head');
+    return array(mel_gc_change($id, null, GCOMP_TRANSITION_NONE, MelKit::kids(mel_oc_ri($c, $l, $new), $id)));
+}

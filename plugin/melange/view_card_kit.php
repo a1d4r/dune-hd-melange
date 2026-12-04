@@ -207,7 +207,66 @@ function mel_oc_first($c, $l, $pos, $page = null)
  */
 function mel_oc_scroll($l, $pos, $page)
 {
-    return MelKit::scroll($l, $pos['p'], $page);
+    return MelKit::scroll($l['scroll'], $pos['p'], $page);
+}
+
+// The page of a card (MelKitScroll, mel_oc_scroll): its stops, the top and the bottom of its window at each, its height.
+// 0 the first screen, the top VIEW_Y. A stop for each row of $at (mel_oc_stack, "down" $off lower in the page): its
+// head l under the top of the window - the line top, at a row of posters (the stubs too) the bottom of the head of the
+// poster in focus over the window (mel_oc_ri_bottom: its title and its block C1 are of one height, D.5 1). With
+// something below them ($bands of mel_oc_down, "About" at $about), the stop after the last row puts "About" at the top
+// of the window VIEW_Y (the row goes whole), without rows "About" at DOWN_Y; then STEP further at most while the page
+// goes on below the window, the last ($max) its end at the bottom of the window, MIN_STEP after the one before at least.
+// The top of the window at those stops and its bottom (SHOW_BOTTOM at most) cut no line (mel_oc_clear; the lines of
+// the rows too, their bands): a line cut at the top goes down whole, at the bottom it is not shown.
+/**
+ * @param list<array{int, int}> $bands
+ * @param array<string, array{y: int, sy: int, bands: list<array{int, int}>}> $at
+ * @param int $about
+ * @param int $off
+ * @return MelKitScroll
+ */
+function mel_oc_stops($bands, $at, $about, $off)
+{
+    $stops = array(0);
+    $tops = array(MEL_OC_VIEW_Y);
+    $rowbands = array();
+    foreach ($at as $id => $r)
+    {
+        $tops[] = $id === 'c' ? MelKit::grid_line('wide', 'top') : mel_oc_ri_bottom();
+        $stops[] = $off + $r['y'] - $tops[count($tops) - 1] - MEL_K_GAP_L;
+        $rowbands = array_merge($rowbands, $r['bands']);
+    }
+    // The top of the window at stop $s in the coordinates of the bands: $s + $top.
+    $top = MEL_OC_VIEW_Y - $off;
+    if ($bands)
+    {
+        $end = 0;
+        foreach ($bands as $b)
+            $end = max($end, $b[1]);
+        $max = $off + $end - MEL_OC_SHOW_BOTTOM;
+        $lo = $at ? $about - $top : 0;
+        if (!$at)
+        {
+            $stops[] = $off + $about - MEL_OC_DOWN_Y;
+            $tops[] = MEL_OC_VIEW_Y;
+        }
+        $s = $stops[count($stops) - 1];
+        while ($s < $max)
+        {
+            $n = $lo > $s ? $lo : max($s + MEL_OC_MIN_STEP, mel_oc_clear($bands, $s + MEL_OC_STEP + $top, true) - $top);
+            if ($n > $max - MEL_OC_MIN_STEP)
+                $n = max($lo, mel_oc_clear($bands, max($max, $s + MEL_OC_MIN_STEP) + $top, false) - $top);
+            $stops[] = $s = $n;
+            $tops[] = MEL_OC_VIEW_Y;
+        }
+    }
+    $all = array_merge($bands, $rowbands);
+    $clips = array();
+    foreach ($stops as $s)
+        $clips[] = mel_oc_clear($all, MEL_OC_SHOW_BOTTOM - $off + $s, true) + $off - $s;
+    return array('h' => max(1080, $stops[count($stops) - 1] + MEL_OC_SHOW_BOTTOM), 'stops' => $stops, 'tops' => $tops,
+        'clips' => $clips);
 }
 
 // The change_defs from place $old to $new: the lit buttons redrawn, of a series the line of its seasons, the row of its
@@ -243,7 +302,7 @@ function mel_oc_step_changes($c, $l, $old, $new)
     $ch = array_merge($ch, mel_oc_head_changes($c, $l, $old, $new), mel_oc_rows_changes($c, $l, $old, $new));
     if ($new['p'] !== $old['p'])
     {
-        list($view, $page) = MelKit::scroll_place($l, $new['p']);
+        list($view, $page) = MelKit::scroll_place($l['scroll'], $new['p']);
         $ch[] = mel_gc_change('view', $view, GCOMP_TRANSITION_DEFAULT);
         $ch[] = mel_gc_change('page', $page, GCOMP_TRANSITION_DEFAULT);
     }
@@ -348,15 +407,18 @@ function mel_oc_win($s, $off)
 // place. Else the cells out of the window dropped, the new ones merged after one kept (the places are of the panel, the
 // order of its children does not matter) in the change that moves the panel. The ring: shown or hidden as the focus
 // comes to the strip or leaves it, at its place, at once; moved with it, in motion along the strip, at once to another
-// one (hidden too: the screen at the new place has it there).
+// one (hidden too: the screen at the new place has it there). $lit: a cell shows the focus (the title of a poster,
+// MelKit::poster lit) - in the window kept, the cells of the old and the new focus whose look changes get their children
+// anew ($cells_fn of the new place), each the children of its group.
 /**
  * @param MelKitStrip $s
  * @param array{i: int|null, on: bool} $old
  * @param array{i: int, on: bool} $new
  * @param callable(int, int): array<int, MelKitItem> $cells_fn
+ * @param bool $lit
  * @return list<MelGcChange>
  */
-function mel_oc_strip_step($s, $old, $new, $cells_fn)
+function mel_oc_strip_step($s, $old, $new, $cells_fn, $lit = false)
 {
     $ch = array();
     $i = $new['i'];
@@ -404,6 +466,15 @@ function mel_oc_strip_step($s, $old, $new, $cells_fn)
         }
         // The places of the ring, not its slots: the line going out at the left edge or back moves it in one slot.
         $moved = $smooth = MelKit::strip_ring_place($s, $i, $off) !== MelKit::strip_ring_place($s, $oi, $ooff);
+        foreach ($lit ? array_unique(array($oi, $i)) : array() as $k)
+        {
+            if ($k >= max($lo, $olo) && $k <= min($hi, $ohi) && ($old['on'] && $k === $oi) !== ($new['on'] && $k === $i))
+            {
+                $id = MelKit::strip_cell_id($s, $k);
+                $ch[] = mel_gc_change($id, null, GCOMP_TRANSITION_NONE, MelKit::kids(array('defs' =>
+                    MelKit::strip_cells($s, call_user_func($cells_fn, $k, $k))), $id));
+            }
+        }
     }
     $rg = MelKit::strip_ring_id($s);
     if ($new['on'] !== $old['on'])

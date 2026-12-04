@@ -1,12 +1,11 @@
 <?php
 // The rows of the own card (view_card.php) at the bottom of its first screen and in "down": the
 // cast and the rows of posters (similar titles, the movies of a franchise, mel_cm_posters) - their
-// items, their strips laid one under the other, drawn and changed as the focus moves; over a row
-// of posters at its stop the header of the poster in focus (mel_oc_ri); the stop of
+// items, titles and the strip in focus (their strips, cells and steps on the kit: view_card_rows_kit.php); the stop of
 // the same row on a screen laid out anew (mel_oc_stop_of); ENTER on a person or a poster; the timer
 // asking the rows of posters (mel_oc_load).
-// Needs view_card.php (the card, its layout and place), view_card_row.php (the strip, its cells),
-// card_meta.php, catalog_card.php, view_person.php, gcomps.php.
+// Needs view_card.php (the card, its layout and place), view_card_rows_kit.php (the stack of the rows),
+// card_meta.php, catalog_card.php, view_person.php.
 // PHP 5.3.6, firmware API only. Types in the PHPDoc: phpstan-types.neon of the repository.
 
 // --- The cast.
@@ -61,43 +60,6 @@ function mel_oc_first_role($role)
     return '';
 }
 
-// The strip of the cast of $n people, $nc of them creators (a line after them), its title at the
-// top of "down" (mel_oc_stack lays it): photos PHOTO_STEP apart, the frame round the photo;
-// CAST_VIS whole, the frame up to the last but one, then the row. Id "c".
-/**
- * @param int $n
- * @param int $nc
- * @return MelOcStrip
- */
-function mel_oc_cast_strip($n, $nc)
-{
-    return array('n' => $n, 'nc' => $nc, 'w' => MEL_OC_PHOTO_W, 'h' => MEL_OC_PHOTO_H, 'cw' => MEL_OC_NAME_W, 'ch' => MEL_OC_CAST_H,
-        'step' => MEL_OC_PHOTO_STEP, 'div' => MEL_OC_CAST_DIV, 'vis' => MEL_OC_CAST_VIS, 'lead' => MEL_OC_CAST_VIS - 2,
-        'x' => MEL_CATV_CARD_X, 'y' => MEL_OC_DOWN_Y + MEL_OC_ROW_HEAD, 'id' => 'c');
-}
-
-// The strips of the rows ($strips, in their order) laid in "down" one under the other from DOWN_Y,
-// ROW_GAP apart, the title of each ROW_HEAD over its items. -> array(the rows by their stops (1..),
-// the strips by their ids, the y of what goes under them).
-/**
- * @param list<MelOcStrip> $strips
- * @return array{array<int, string>, array<string, MelOcStrip>, int}
- */
-function mel_oc_stack($strips)
-{
-    $y = MEL_OC_DOWN_Y;
-    $rows = array();
-    $out = array();
-    foreach ($strips as $s)
-    {
-        $s['y'] = $y + MEL_OC_ROW_HEAD;
-        $rows[count($rows) + 1] = $s['id'];
-        $out[$s['id']] = $s;
-        $y = $s['y'] + $s['ch'] + MEL_OC_ROW_GAP;
-    }
-    return array($rows, $out, $y);
-}
-
 // The strip in focus at place $pos: the one of its stop of the page (rows of the layout), '' for none.
 /**
  * @param MelOcNav $l
@@ -118,58 +80,6 @@ function mel_oc_strip_on($l, $pos)
 function mel_oc_strip_k($pos, $id)
 {
     return isset($pos['r'][$id]) ? $pos['r'][$id] : 0;
-}
-
-// The colour of a name: white; the row in focus, grey but the one of the focus.
-/**
- * @param bool $on
- * @param bool $lit
- * @return string
- */
-function mel_oc_name_color($on, $lit)
-{
-    return !$on || $lit ? MEL_GC_TEXT : MEL_GC_TEXT2;
-}
-
-// The name of person $p in 2 lines, in its panel "pn<i>".
-/**
- * @param MelCardCredit $p
- * @param string $color
- * @return list<array<string, mixed>>
- */
-function mel_oc_cast_names($p, $color)
-{
-    $parts = explode(' ', $p['name'], 2);
-    $d = array();
-    foreach (array($parts[0], isset($parts[1]) ? $parts[1] : '') as $k => $s)
-    {
-        if (($s = mel_gc_cut_w(mel_clean($s), 24, MEL_OC_NAME_W)) !== '')
-            $d[] = mel_oc_label(0, MEL_OC_CAP_LH * $k, MEL_OC_NAME_W, $s, 24, $color);
-    }
-    return $d;
-}
-
-// Person $p at $i in the strip ("p<i>"): the photo (none: the initials), the name, the role grey in
-// 2 lines.
-/**
- * @param int $i
- * @param int $x
- * @param MelCardCredit $p
- * @param string $color
- * @return MelGcComp
- */
-function mel_oc_cast_cell($i, $x, $p, $color)
-{
-    $d = array(mel_gc_rect(mel_gc_at(MEL_OC_PHOTO_W, MEL_OC_PHOTO_H, 0, 0), MEL_OC_NO_PHOTO));
-    if ($p['photo'] !== '')
-        $d[] = mel_gc_image(mel_gc_at(MEL_OC_PHOTO_W, MEL_OC_PHOTO_H, 0, 0), $p['photo']);
-    else
-        $d[] = mel_oc_label(0, 40, MEL_OC_PHOTO_W, mel_oc_initials($p['name']), 48, MEL_GC_DIM,
-            array(GCompTtfLabelDef::halign => HALIGN_CENTER));
-    $d[] = mel_gc_panel("pn$i", mel_gc_at(MEL_OC_NAME_W, 60, 0, MEL_OC_NAME_DY), mel_oc_cast_names($p, $color));
-    foreach (mel_gc_wrap($p['role'], 24, MEL_OC_NAME_W, 2, true) as $k => $s)
-        $d[] = mel_oc_label(0, MEL_OC_NAME_DY + (2 + $k) * MEL_OC_CAP_LH, MEL_OC_NAME_W, $s, 24, MEL_GC_DIM);
-    return mel_gc_panel("p$i", mel_gc_at(MEL_OC_NAME_W, MEL_OC_CAST_H, $x, 0), $d);
 }
 
 // The rows of posters of card $c (mel_cm_posters) by their ids, in their order on the page: tiles,
@@ -230,23 +140,6 @@ function mel_oc_row_items($c, $id)
     return $people;
 }
 
-// The colour of the name of item $i of row $s, item $k in focus, the row in focus ($on): the cast
-// white, the row in focus grey but the one of the focus (mel_oc_name_color); a poster grey, white
-// in focus; the stubs (no names) grey.
-/**
- * @param MelOcStrip $s
- * @param int $i
- * @param int $k
- * @param bool $on
- * @return string
- */
-function mel_oc_row_color($s, $i, $k, $on)
-{
-    if ($s['id'] !== 'c')
-        return $on && $i === $k && $s['id'] !== 'w' ? MEL_GC_TEXT : MEL_GC_TEXT2;
-    return mel_oc_name_color($on, $i === $k);
-}
-
 // The title of row $id of card $c and what goes grey after it ('' none): "В ролях", of a row of
 // posters as mel_oc_poster_rows.
 /**
@@ -262,133 +155,6 @@ function mel_oc_row_head($c, $id)
     return isset($rows[$id]) ? array($rows[$id]['title'], $rows[$id]['rest']) : array('', '');
 }
 
-// The bands of the ink of the lines under the items of row $s (mel_oc_band): the names and the
-// roles of the cast (mel_oc_cast_cell), 4 lines; the titles of the posters in 1 or 2 lines and the
-// year under them (mel_oc_poster_titles).
-/**
- * @param MelOcStrip $s
- * @return list<array{int, int}>
- */
-function mel_oc_row_bands($s)
-{
-    $b = array();
-    $y = $s['id'] === 'c' ? $s['y'] + MEL_OC_NAME_DY : $s['y'] + MEL_OC_POSTER_H + MEL_OC_POSTER_CAP_DY;
-    $lh = MEL_OC_CAP_LH;
-    $gap = MEL_OC_CAP_GAP;
-    foreach ($s['id'] === 'c' ? array(0, $lh, 2 * $lh, 3 * $lh) : array(0, $lh, $lh + $gap, 2 * $lh + $gap) as $dy)
-        $b[] = mel_oc_band($y + $dy, 24);
-    return $b;
-}
-
-// The titles under tile $t of a row of posters in $color: its name, its year.
-/**
- * @param MelCatTile $t
- * @param string $color
- * @param bool $on
- * @return list<MelGcComp>
- */
-function mel_oc_tile_titles($t, $color, $on)
-{
-    return mel_oc_poster_titles($t['name'], $t['year'] !== '' ? array($t['year']) : array(), $color, $on);
-}
-
-// Item $i of $items of row $s, its name in $color: a person (mel_oc_cast_cell); a poster
-// (mel_oc_poster_cell), the movie of the card ($cur) darkened, "Этот фильм" over it; a stub of the
-// row "w" (mel_oc_poster_stub).
-/**
- * @param MelOcStrip $s
- * @param list<mixed> $items
- * @param int $i
- * @param string $color
- * @param bool $on
- * @param int $cur
- * @param string $ui
- * @return MelGcComp
- */
-function mel_oc_row_cell($s, $items, $i, $color, $on, $cur, $ui)
-{
-    if ($s['id'] === 'c')
-        return mel_oc_cast_cell($i, mel_oc_strip_x($s, $i), $items[$i], $color);
-    if ($s['id'] === 'w')
-        return mel_oc_poster_stub($s, $i);
-    $over = array();
-    if ($i === $cur)
-        $over = array(mel_gc_rect(mel_gc_at(MEL_OC_POSTER_W, MEL_OC_POSTER_H, 0, 0), MEL_OC_THIS),
-            mel_oc_label(0, intval((MEL_OC_POSTER_H - MEL_CATV_LINE_H) / 2), MEL_OC_POSTER_W, mel_tr($ui, 'card_this_movie'),
-                MEL_CATV_LINE_PX, MEL_GC_TEXT, array(GCompTtfLabelDef::halign => HALIGN_CENTER)));
-    return mel_oc_poster_cell($s, $i, $items[$i], mel_oc_tile_titles($items[$i], $color, $on), $over);
-}
-
-// The change of the name of item $i of $items of row $s to $color.
-/**
- * @param MelOcStrip $s
- * @param list<mixed> $items
- * @param int $i
- * @param string $color
- * @param bool $on
- * @return MelGcChange
- */
-function mel_oc_row_name($s, $items, $i, $color, $on)
-{
-    if ($s['id'] !== 'c')
-        return mel_gc_change("{$s['id']}n$i", null, GCOMP_TRANSITION_NONE, mel_oc_tile_titles($items[$i], $color, $on));
-    return mel_gc_change("pn$i", null, GCOMP_TRANSITION_NONE, mel_oc_cast_names($items[$i], $color));
-}
-
-// The title of row $id of card $c with layout $l (mel_oc_row_title, at the top of its panel): TITLE_W
-// at most; of the first row on the first screen ($first) tw of the layout, before the hint of what
-// DOWN shows - it is not in "down"; tw 0 none there (a movie: the head is on the page of its first screen,
-// mel_oc_kit_page).
-/**
- * @param MelOcCard $c
- * @param MelOcNav $l
- * @param string $id
- * @param bool $first
- * @return list<MelGcComp>
- */
-function mel_oc_row_titles($c, $l, $id, $first)
-{
-    $one = $first && $l['rows'][1] === $id;
-    if ($one && $l['tw'] <= 0)
-        return array();
-    list($title, $rest) = mel_oc_row_head($c, $id);
-    return mel_oc_row_title(0, $title, $rest, $one ? $l['tw'] : MEL_OC_TITLE_W);
-}
-
-// The rows of the layout of card $c at place $pos, each at the y of its strip in "down": the title
-// ("<id>head", mel_oc_row_titles), the items
-// (mel_oc_row_items) in a clip ("<id>cl") from the left edge of the screen to the right edge (the
-// one after the last whole peeks there), the strip moved as
-// mel_oc_strip_at; the frame of the focus (shown at the stop of the row).
-/**
- * @param MelOcCard $c
- * @param MelOcNav $l
- * @param MelOcPos $pos
- * @return list<array<string, mixed>>
- */
-function mel_oc_rows($c, $l, $pos)
-{
-    $d = array();
-    $posters = mel_oc_poster_rows($c);
-    mel_lib_tile_start();
-    foreach ($l['strips'] as $id => $s)
-    {
-        $items = mel_oc_row_items($c, $id);
-        $y = $s['y'] - MEL_OC_ROW_HEAD;
-        $on = mel_oc_strip_on($l, $pos) === $id;
-        list($k) = mel_oc_strip_at($s, mel_oc_strip_k($pos, $id));
-        $cur = isset($posters[$id]) ? $posters[$id]['cur'] : -1;
-        $cells = array();
-        for ($i = 0; $i < $s['n']; $i++)
-            $cells[] = mel_oc_row_cell($s, $items, $i, mel_oc_row_color($s, $i, $k, $on), $on && $i === $k, $cur, $c['ui']);
-        $d[] = mel_gc_panel("{$id}head", mel_gc_at(1920, MEL_CATV_LINE_H, 0, $y), mel_oc_row_titles($c, $l, $id, $pos['z'] !== 'down'));
-        $d[] = mel_gc_panel("{$id}cl", mel_gc_at(1920, $s['ch'], 0, $s['y']),
-            array(mel_oc_strip_panel($s, $k, $cells)), 0);
-        $d[] = mel_oc_strip_frame($s, $k, $on);
-    }
-    return $d;
-}
-
 // The poster in focus at place $pos: array(the id of its row, its index) at the stop of a row of posters, null at
 // another place and on the stubs.
 /**
@@ -401,79 +167,7 @@ function mel_oc_ri_of($l, $pos)
     $id = mel_oc_strip_on($l, $pos);
     if ($id === '' || $id === 'c' || $id === 'w')
         return null;
-    list($k) = mel_oc_strip_at($l['strips'][$id], mel_oc_strip_k($pos, $id));
-    return array($id, $k);
-}
-
-// The header of the poster in focus at place $pos (mel_oc_ri_of), the children of the panel "ri" over the clip: its
-// title (none without), the line of facts of the panel of the catalog (what the tile has: "Похожие" give no KP,
-// length, age), its description in RI_LINES lines, "…" on the last; under them black over the clip (as the clip
-// moves down to the stop the page goes under it); none for no poster in focus.
-/**
- * @param MelOcCard $c
- * @param MelOcNav $l
- * @param MelOcPos $pos
- * @return list<MelGcComp>
- */
-function mel_oc_ri($c, $l, $pos)
-{
-    $at = mel_oc_ri_of($l, $pos);
-    $items = $at ? mel_oc_row_items($c, $at[0]) : array();
-    if (!$at || !isset($items[$at[1]]))
-        return array();
-    $t = $items[$at[1]];
-    $x0 = MEL_CATV_CARD_X;
-    $d = array(mel_gc_rect(mel_gc_at(1920, MEL_OC_RI_Y - MEL_OC_INK, 0, 0), '#FF000000'));
-    $name = mel_clean($t['name']);
-    if ($name !== '')
-        $d[] = mel_gc_cut(null, mel_gc_at(MEL_OC_TITLE_W, 66, $x0, MEL_OC_RI_TITLE_Y),
-            mel_gc_cut_w($name, MEL_CATV_TITLE2_PX, MEL_OC_TITLE_W), MEL_CATV_TITLE2_PX, MEL_CATV_TITLE_COLOR);
-    $facts = mel_catv_facts($t, $c['ui']);
-    if ($facts)
-        $d[] = mel_gc_panel('rif', mel_gc_at(MEL_CATV_PANE_W, MEL_OC_RI_DESC_Y, $x0, 0),
-            mel_catv_facts_labels($facts, MEL_OC_RI_FACTS_Y));
-    foreach (mel_gc_wrap(mel_clean($t['description']), MEL_CATV_LINE_PX, MEL_OC_TITLE_W, MEL_OC_RI_LINES, true) as $i => $line)
-        $d[] = mel_oc_label($x0, MEL_OC_RI_DESC_Y + $i * MEL_OC_DESC_LH, MEL_OC_TITLE_W, $line, MEL_CATV_LINE_PX,
-            MEL_CATV_TEXT_COLOR);
-    return $d;
-}
-
-// The changes of the rows from place $old to $new: the strip and the frame (mel_oc_strip_changes),
-// the names of the focus lit or dimmed (mel_oc_row_color: of the cast all of them as the row gets
-// the focus or loses it); the titles anew as the first screen comes or goes (mel_oc_row_titles).
-/**
- * @param MelOcCard $c
- * @param MelOcNav $l
- * @param MelOcPos $old
- * @param MelOcPos $new
- * @return list<MelGcChange>
- */
-function mel_oc_rows_changes($c, $l, $old, $new)
-{
-    $ch = array();
-    foreach ($l['strips'] as $id => $s)
-    {
-        $items = mel_oc_row_items($c, $id);
-        $on = mel_oc_strip_on($l, $new) === $id;
-        $oon = mel_oc_strip_on($l, $old) === $id;
-        list($k) = mel_oc_strip_at($s, mel_oc_strip_k($new, $id));
-        list($ok) = mel_oc_strip_at($s, mel_oc_strip_k($old, $id));
-        $ch = array_merge($ch, mel_oc_strip_changes($s, $ok, $k, $oon, $on));
-        for ($i = 0; $i < $s['n']; $i++)
-        {
-            $color = mel_oc_row_color($s, $i, $k, $on);
-            if ($color !== mel_oc_row_color($s, $i, $ok, $oon))
-                $ch[] = mel_oc_row_name($s, $items, $i, $color, $on && $i === $k);
-        }
-        $first = $new['z'] !== 'down';
-        if ($first !== ($old['z'] !== 'down'))
-        {
-            $head = mel_oc_row_titles($c, $l, $id, $first);
-            if ($head !== mel_oc_row_titles($c, $l, $id, !$first))
-                $ch[] = mel_gc_change("{$id}head", null, GCOMP_TRANSITION_NONE, $head);
-        }
-    }
-    return $ch;
+    return array($id, mel_oc_row_k($l['strips'][$id], $pos));
 }
 
 // --- The place of the focus.

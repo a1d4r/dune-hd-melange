@@ -140,6 +140,7 @@ require_once dirname(__FILE__) . '/view_card_row.php';
 require_once dirname(__FILE__) . '/view_card_rows.php';
 require_once dirname(__FILE__) . '/view_card_kit.php';
 require_once dirname(__FILE__) . '/view_card_series_kit.php';
+require_once dirname(__FILE__) . '/view_card_rows_kit.php';
 require_once dirname(__FILE__) . '/view_person.php';
 require_once dirname(__FILE__) . '/deep_link.php';
 // The colour keys in a row.
