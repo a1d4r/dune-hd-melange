@@ -796,6 +796,26 @@ class MelKit extends MelKitComp
         return $s['id'] . 'c' . (int) $i;
     }
 
+    // The id of the panel <id>st of strip $s (strip_place: what a step moves; strip_cells: what it merges into).
+    /**
+     * @param MelKitStrip $s
+     * @return string
+     */
+    public static function strip_panel_id($s)
+    {
+        return $s['id'] . 'st';
+    }
+
+    // The id of the ring <id>rg of strip $s (strip_ring_place, strip_ring: what a step moves, shows and hides).
+    /**
+     * @param MelKitStrip $s
+     * @return string
+     */
+    public static function strip_ring_id($s)
+    {
+        return $s['id'] . 'rg';
+    }
+
     // The geometry of the panel <id>st of strip $s in its clip with cell $off at the left slot.
     /**
      * @param MelKitStrip $s
@@ -884,7 +904,7 @@ class MelKit extends MelKitComp
         $off = self::strip_off($s, $k);
         $r = MEL_K_RING_W;
         $id = $s['id'];
-        $ids = array("{$id}cl", "{$id}st");
+        $ids = array("{$id}cl", self::strip_panel_id($s));
         $groups = self::strip_groups($s, $cells);
         $kids = array();
         $hs = array();
@@ -898,15 +918,15 @@ class MelKit extends MelKitComp
         if (count(array_unique($hs)) > 1)
             self::once("strip h $id", "kit: strip '$id': cells of " . implode(', ', array_unique($hs)) . " px high, $h");
         $ring = self::strip_ring($s, $on);
-        $ids[] = "{$id}rg";
+        $ids[] = self::strip_ring_id($s);
         foreach ($ring as $d)
         {
             if (isset($d[GComponentDef::id]))
                 $ids[] = (string) $d[GComponentDef::id];
         }
         $clip = mel_gc_panel("{$id}cl", mel_gc_at(($s['vis'] + 1) * $s['step'] + 2 * $r, $h + 2 * $r, -$r, -$r),
-            array(mel_gc_panel("{$id}st", self::strip_place($s, $off), $kids),
-            mel_gc_panel("{$id}rg", self::strip_ring_place($s, $k, $off), $ring)), 0);
+            array(mel_gc_panel(self::strip_panel_id($s), self::strip_place($s, $off), $kids),
+            mel_gc_panel(self::strip_ring_id($s), self::strip_ring_place($s, $k, $off), $ring)), 0);
         $out = self::area(($s['vis'] - 1) * $s['step'] + $s['w'], $h, array($clip));
         $out['kind'] = 'strip';
         $out['ids'] = $ids;
@@ -1046,8 +1066,8 @@ class MelKit extends MelKitComp
     // not on the line), of the kind of seasons_place: of its geometry and chevrons those that differ from the old state
     // (the window not moved, the focus on the line as it was: none), the children of the groups <id>t<i> of the tabs
     // whose state changes and, as the season changes, of the count <id>cn. The same state, a line of one season or none:
-    // nothing. Built out of the trace of a test (MelKit::$trace: its ids of the components would tell two builds of the
-    // same apart): a step is no screen drawn.
+    // nothing. A step is no screen drawn: the caller builds it out of the trace of a test (MelKit::$trace: its ids of
+    // the components would tell two builds of the same apart; mel_oc_changes).
     /**
      * @param MelKitSeasons $t
      * @param int $open0
@@ -1060,8 +1080,6 @@ class MelKit extends MelKitComp
     {
         if (count($t['tabs']) < 2)
             return array();
-        $trace = self::$trace;
-        self::$trace = null;
         // Out of the tabs (40 of 23, '4'): the nearest, for the tabs and the count as for the window.
         $open0 = self::seasons_k($t, $open0);
         $open1 = self::seasons_k($t, $open1);
@@ -1082,7 +1100,6 @@ class MelKit extends MelKitComp
         }
         if ($open0 !== $open1)
             $out["{$id}cn"] = array(null, self::kids(self::seasons_cn($t, $open1), "{$id}cn"));
-        self::$trace = $trace;
         return $out;
     }
 

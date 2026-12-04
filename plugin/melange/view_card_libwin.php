@@ -4,7 +4,7 @@
 // mel_lib_win_card of deep_link.php), its components (mel_lib_win_defs), its keys (mel_lib_win_input), the paths of
 // its lines (mel_lib_win_paths: P1 by mel_lib_tails, mel_lib_common_len; mel_lib_cut_mid). Split out of
 // view_card_lib.php (the line "С диска" and the plates of a copy there).
-// Needs view_card_lib.php (mel_lib_copy_parts, mel_lib_plate_ids, mel_oc_lib_plates, mel_oc_lib_cur, MEL_OC_LIB_GAP),
+// Needs view_card_lib.php (mel_lib_copy_parts, mel_lib_plate_ids, mel_oc_lib_plates, mel_oc_lib_cur),
 // library.php (mel_lib_se), view_card.php (MelOc, mel_oc_scr), view_card_series.php (mel_oc_ep, mel_oc_prog), kit.php,
 // kit_ovl.php, gcomps.php, playback_lib.php (mel_lib_place, mel_lib_ep_cid, mel_lib_ep_ctx), continue.php (mel_cp_badge),
 // view_catalog.php (mel_catv_ui_lang), main.php.
@@ -177,6 +177,8 @@ define('MEL_LIB_WIN_ROW', 116);
 define('MEL_LIB_WIN_VIS', 5);
 define('MEL_LIB_WIN_LINE_Y', 41);
 define('MEL_LIB_WIN_PATH_BASE', 88);
+// The rhythm m between the visible edges of the plates and "· сейчас" (the glyph of a plate MEL_K_PLATE_PAD in from it).
+define('MEL_OC_LIB_GAP', MEL_K_GAP_M);
 define('MEL_LIB_WIN_GAP', MEL_OC_LIB_GAP - MEL_K_PLATE_PAD);
 define('MEL_LIB_WIN_ON_X', 16);
 define('MEL_LIB_WIN_ON_GAP', 8);
@@ -378,8 +380,8 @@ function mel_lib_win_row($lw, $i, $paths, $lang)
     $probe = MelKit::text_at('', MEL_K_PX_ROW, $fg2, 0, MEL_LIB_WIN_LINE_Y);
     if ($ids)
     {
-        // The plates at the pixel under the line of the texts (MelKit::text) of the line (as mel_oc_lib_parts).
-        list($plates, $pw) = mel_oc_lib_plates($ids, 255, MEL_K_PLATE_GAP);
+        // The plates at the pixel under the line of the texts (MelKit::text) of the line.
+        list($plates, $pw) = mel_oc_lib_plates($ids, MEL_K_PLATE_GAP);
         $d[] = mel_gc_panel(MEL_LIB_WIN . "_p$i", mel_gc_at($pw, MEL_K_PLATE_H, $x, (int) ceil($probe['mid']) -
             intval(MEL_K_PLATE_H / 2)), $plates);
         $x += $pw + MEL_LIB_WIN_GAP;

@@ -24,7 +24,9 @@
 // mel_oc_menu_open; of a title with copies on the disk the window of them), the record of its screen mel_oc_scr.
 // Needs main.php, catalog.php, catalog_card.php, card_meta.php, card_more.php, history.php, playback.php, progress.php,
 // continue.php, view_catalog.php, view_gcomps.php, gcomps.php, playback_lib.php, kit_ovl.php, view_my_list.php; the
-// seasons and the episodes of a series: view_card_series.php; the strip of a row and the frame of the focus:
+// first screen on the kit: view_card_movie.php, of a series view_card_series_kit.php (the line of its seasons, the row
+// of its episodes, the head of an episode); the seasons and the episodes of a series: view_card_series.php; the strip
+// of a row of posters or of the cast and the frame of the focus:
 // view_card_row.php; the rows of the card (the cast, the posters), ENTER on their items and the timer of the posters:
 // view_card_rows.php.
 // PHP 5.3.6, firmware API only. Types in the PHPDoc: phpstan-types.neon of the repository.
@@ -70,11 +72,8 @@ define('MEL_OC_INK', 10);
 // The first screen is a page of the kit (view_card_movie.php). "About": the description in 30 px lines DESC_LH apart;
 // the hint at the line of the cast, its right edge at HINT_R, its arrow HINT_ARROW_DX after the text.
 define('MEL_OC_DESC_LH', 42);
-// The height of a label of the card smaller than the lines of the panel (24 px: mel_oc_label), of the lines over the
-// buttons; their text MEL_OC_LINE_PX. The bar of the progress of an episode on its still BAR_H high.
+// The height of a label of the card smaller than the lines of the panel (24 px: mel_oc_label).
 define('MEL_OC_LINE_H', 34);
-define('MEL_OC_LINE_PX', MEL_K_PX_CAPTION);
-define('MEL_OC_BAR_H', 6);
 define('MEL_OC_HINT_R', 1845);
 define('MEL_OC_HINT_ARROW_DX', 16);
 // The icons of the button of the list (mel_oc_buttons; the heart of the kit, mel_oc_kit_btns): the title not in the
@@ -130,30 +129,9 @@ define('MEL_OC_DESC2_W', 960);
 define('MEL_OC_DESC2_LINES', 100);
 define('MEL_OC_DET_X', MEL_CATV_CARD_X + 7 * MEL_OC_PHOTO_STEP);
 define('MEL_OC_DET_W', MEL_OC_HINT_R - MEL_OC_DET_X);
-// A series (H3 of design-own-card.md): its first screen, the line of its seasons too, a page of the kit
-// (mel_oc_series_blocks, stage 9 К3б). The row of episodes at ROW_Y: stills EP_W x EP_H, EP_STEP apart from the x of the catalog,
-// EP_VIS whole, the one before and after seen at the edges; the frame of the focus FRAME wide
-// around the still; P+/P- PAGE stills.
-// H3 of design-own-card.md (owner 15.11.2026): with the focus in the row of episodes the head under the logo is of
-// the episode in focus (mel_oc_ep_head): its title 48 px at EP_TITLE_Y, "S1 E2 · <date> · <length>" at EP_FACTS_Y, its
-// description from EP_DESC_Y in EP_LINES lines DESC_LH_SER apart; the buttons, the tabs and the row do not move.
-define('MEL_OC_EP_TITLE_Y', 252);
-define('MEL_OC_EP_FACTS_Y', 324);
-define('MEL_OC_EP_DESC_Y', 372);
-define('MEL_OC_EP_LINES', 3);
-define('MEL_OC_DESC_LH_SER', 40);
-// The head of an episode with a copy on the disk (spec §7.3, v8_S_head_A.png): its description in EP_LIB_LINES lines
-// (not EP_LINES), the line of the copy the next line (its box at EP_LIB_Y, 46 high at MEL_CATV_LINE_PX), to the right
-// edge of the text of the head (mel_oc_lib_line of view_card_lib.php).
-define('MEL_OC_EP_LIB_LINES', 2);
-define('MEL_OC_EP_LIB_Y', MEL_OC_EP_DESC_Y + MEL_OC_EP_LIB_LINES * MEL_OC_DESC_LH_SER);
-define('MEL_OC_EP_LIB_R', MEL_CATV_CARD_X + MEL_CATV_TEXT_W);
-define('MEL_OC_ROW_Y', 694);
-define('MEL_OC_EP_W', 384);
-define('MEL_OC_EP_H', 216);
-define('MEL_OC_EP_STEP', 408);
-define('MEL_OC_EP_VIS', 4);
-define('MEL_OC_ROW_H', 310);
+// A series (H3 of design-own-card.md): its first screen, the line of its seasons and the row of its episodes too, a page
+// of the kit (mel_oc_series_blocks, stage 9 К3б). The frame of the focus of the rows of posters and of the cast FRAME
+// wide around an item (view_card_row.php); P+/P- PAGE stills along the row of the episodes.
 define('MEL_OC_FRAME', 6);
 define('MEL_OC_PAGE', 4);
 // A season of more than WIN_MIN episodes has in the panel only the stills on screen and WIN more
@@ -167,18 +145,12 @@ define('MEL_OC_WIN', 8);
 // change_gcomps steps of the row and the tabs (the probe: 5 ~320 ms; repeats of a held key come
 // each 0.15-0.2 s and break it: to be tuned on the device).
 define('MEL_OC_ROW_STEPS', 5);
-// DOWN of a series: the first stop OFF_SER lower (the row above the clip, the cast at DOWN_Y).
-define('MEL_OC_OFF_SER', 754);
-// Colours of the design: the bar, no photo, the frame of the focus, the plate of the mark "watched".
-define('MEL_OC_BAR_REST', '#FF404040');
+// Colours of the design: no photo, the frame of the focus.
 define('MEL_OC_NO_PHOTO', '#FF262626');
 define('MEL_OC_FOCUS', '#FF2850C0');
-define('MEL_OC_MARK_BG', '#B0000000');
-// Our pictures (the rows, the head of an episode, the arrow "more below").
+// Our pictures (the rows, the arrow "more below").
 // card<N>: N goes up when they change, as cat<N>.
 define('MEL_OC_IMG', 'plugin_file://img/card1_');
-// Pictures of the shell: a still loading or not there (an episode not out yet), the mark "watched".
-define('MEL_OC_ICONS', 'plugin_file://%shell_ext%/icons/');
 
 class MelOc
 {
@@ -636,36 +608,6 @@ function mel_oc_label_h($px)
     return $px === MEL_CATV_LINE_PX ? MEL_CATV_LINE_H : MEL_OC_LINE_H;
 }
 
-// The centre of the capitals of a label of mel_oc_label of size $px at $y, px of the page: the shell sets a label with
-// no flags as a line $px high in the middle of its box, the baseline at the bottom of that line (the line under the
-// buttons on the device, 20.11.2026: 24 px in 34, the capitals 672-688 at 660); the capitals mel_k_cap() high.
-/**
- * @param int $y
- * @param int $px
- * @return float
- */
-function mel_oc_label_cy($y, $px)
-{
-    $caps = mel_k_cap();
-    $cap = isset($caps[$px]) ? $caps[$px] : 0.7135 * $px;
-    return $y + intval((mel_oc_label_h($px) - $px) / 2) + $px - $cap / 2;
-}
-
-// The head of a series at place $pos, the children of the panel "hd" over the first screen (mel_oc_first): with the
-// focus in the row of episodes the episode in focus (mel_oc_ep_head; with the line of its copy on the disk,
-// mel_oc_lib_ep_cur), the group C1 of the page empty then (mel_oc_kit_page); else none.
-/**
- * @param MelOcCard $c
- * @param MelOcNav $l
- * @param MelOcPos $pos
- * @return list<array<string, mixed>>
- */
-function mel_oc_hd($c, $l, $pos)
-{
-    $ep = mel_oc_ep_on($c, $pos);
-    return $ep ? mel_oc_ep_head($c, $ep, mel_oc_lib_ep_cur($l, $ep['s'], $ep['e'])) : array();
-}
-
 // The arrow "more below" at ($x, $y).
 /**
  * @param int $x
@@ -883,11 +825,12 @@ function mel_oc_stops($bands, $strips, $about, $off)
 // of a movie, TITLE_W at most), what the first screen alone shows (what the keys need,
 // MelOcNav), the components of "About" under the rows (the rows over them by the place,
 // mel_oc_window). The first screen alone a page of the kit (kit: what mel_oc_movie_kit, mel_oc_series_kit read once a
-// request); of a movie built once with no button lit (page, its place c1 where its rows start, mel_oc_kit_row_y), of a
-// series drawn at the place of the screen (mel_oc_first: the line of its seasons by it). A series: the history read
-// once (mel_oc_pick): the episode to offer and the progress of the episodes; the line of its seasons (tabs,
-// mel_oc_seasons_line: the columns 1-12; none of no season) and their numbers by the tabs (seasons), the row; without
-// the meta the tile of the retry in the zone of the tabs (mel_oc_retry_on).
+// request), built once with no button lit (mel_oc_kit_page_once: its place c1, where the rows of "down" start,
+// mel_oc_kit_row_y) - of a movie drawn so (page), of a series drawn at the place of the screen (mel_oc_first: the line
+// of its seasons, the row of its episodes and the head of the episode in focus by it). A series: the history read once
+// (mel_oc_pick): the episode to offer and the progress of the episodes; the line of its seasons (tabs,
+// mel_oc_seasons_line: the columns 1-12; none of no season) and their numbers by the tabs (seasons), the row of the
+// episodes; without the meta the tile of the retry, a cell of that row (mel_oc_retry_on).
 /**
  * @param MelOcCard $c
  * @return MelOcLayout
@@ -897,7 +840,7 @@ function mel_oc_layout($c)
     $series = $c['tile']['type'] === 'series';
     list($people, $nc) = mel_oc_people($c);
     $cast = count($people) > 0;
-    $off = $series ? MEL_OC_OFF_SER : MEL_OC_OFF;
+    $off = MEL_OC_OFF;
     $list = array();
     $posters = mel_oc_poster_rows($c);
     foreach ($posters as $id => $r)
@@ -916,19 +859,6 @@ function mel_oc_layout($c)
     $btns = mel_oc_buttons($c, $ep, (bool) $ol['lib'], $hb && !$hb['watched'] && $hb['pos'] > 0);
     $kit = $series ? mel_oc_series_kit($c, $down || $cast || $posters) : mel_oc_movie_kit($c, $ol, $hb, $rows,
         $down || $posters);
-    // A movie: its page built once (drawn with the button of the place lit, mel_oc_first); with rows the top of its
-    // first row where the first screen of the kit ends (the bottom of its place c1, the line row at least), the strips
-    // of "down" (DOWN_Y + ROW_HEAD in it) moved there; else under the screen.
-    $page = null;
-    if (!$series)
-    {
-        $pg = mel_oc_kit_page_once($c, array('btns' => $btns, 'kit' => $kit));
-        $page = $pg['defs'];
-        if ($strips)
-            $off = mel_oc_kit_row_y($pg) - MEL_OC_DOWN_Y - MEL_OC_ROW_HEAD;
-    }
-    list($stops, $clips, $tops) = mel_oc_stops($bands, $strips, $about, $off);
-    $tw = MEL_OC_TITLE_W;
     $tabs = null;
     $seasons = array();
     $m = $c['meta'];
@@ -937,11 +867,26 @@ function mel_oc_layout($c)
         $seasons = array_keys($m['seasons']);
         $tabs = mel_oc_seasons_line($c, $ol['lib_eps'], mel_oc_row_w());
     }
-    // One season: a line of text, no focus on it (c6 series_unaired: «Сезон 1 · 7 серий»).
+    // The page built once (a movie drawn so with the button of the place lit, mel_oc_first). Where the first screen of
+    // the kit ends (the bottom of its place c1, the line row at least; mel_oc_kit_row_y): of a movie the top of its
+    // first row, the strips of "down" (DOWN_Y + ROW_HEAD in it) moved there (no rows: "About" under the screen); of a
+    // series - its row of the episodes the last of its first screen - the top of "down" (the head of its first row at
+    // DOWN_Y in it), under the clip of the first screen at least: none of it seen there.
+    $pg = mel_oc_kit_page_once($c, array('btns' => $btns, 'kit' => $kit, 'tabs' => $tabs, 'seasons' => $seasons,
+        'prog' => $prog, 'lib_eps' => $ol['lib_eps'], 'lib_cur' => $ol['lib_cur']));
+    $page = $series ? null : $pg['defs'];
+    if ($series)
+        $off = max(mel_oc_kit_row_y($pg), MEL_OC_SHOW_BOTTOM) - MEL_OC_DOWN_Y;
+    else if ($strips)
+        $off = mel_oc_kit_row_y($pg) - MEL_OC_DOWN_Y - MEL_OC_ROW_HEAD;
+    list($stops, $clips, $tops) = mel_oc_stops($bands, $strips, $about, $off);
+    $tw = MEL_OC_TITLE_W;
+    // One season: a line of text, no focus on it (c6 series_unaired: «Сезон 1 · 7 серий»). The tile of the retry: in
+    // the zone of the row.
     $zones = array('btn');
-    if (count($seasons) > 1 || ($series && mel_oc_retry_on($c)))
+    if (count($seasons) > 1)
         $zones[] = 'pill';
-    if ($seasons)
+    if ($seasons || ($series && mel_oc_retry_on($c)))
         $zones[] = 'row';
     if (count($stops) > 1)
         $zones[] = 'down';
@@ -973,8 +918,8 @@ function mel_oc_hist_badge($c, $lib, $hid)
 
 // What the first screen alone shows at place $pos of layout $l of card $c, the children of the panel "first" over the
 // clip: none at DOWN; the page of the kit with the button lit of $pos - of a movie $page of the layout
-// (mel_oc_kit_lit), with none (a step, the layout kept; a series) drawn anew (mel_oc_kit_page, at $pos); of a series
-// the panel "hd" over it, the head of the episode in focus in the row (mel_oc_hd: the head of 0.74.0 till К3б part 2).
+// (mel_oc_kit_lit), with none (a step, the layout kept; a series) drawn anew (mel_oc_kit_page, at $pos: of a series the
+// line of its seasons, the row of its episodes and the head of the episode in focus by it).
 /**
  * @param MelOcCard $c
  * @param MelOcNav $l
@@ -989,9 +934,7 @@ function mel_oc_first($c, $l, $pos, $page = null)
     if ($page !== null)
         return mel_oc_kit_lit($c, $l, $page, mel_oc_btn_lit($pos));
     $pg = mel_oc_kit_page($c, $l, mel_oc_btn_lit($pos), $pos);
-    if ($l['kind'] !== 'series')
-        return $pg['defs'];
-    return array_merge($pg['defs'], array(mel_gc_panel('hd', mel_gc_at(1920, 1080, 0, 0), mel_oc_hd($c, $l, $pos))));
+    return $pg['defs'];
 }
 
 // The clip of the page at stop $p of layout $l, from its top (under the logo; at the stop of a row of posters under
@@ -1200,10 +1143,8 @@ function mel_oc_next($c, $l, $pos, $d)
     return $n;
 }
 
-// The changes of the headers that follow the focus from place $old to $new, in the same call as the row moves: the
-// head of a series with the episode in focus (mel_oc_hd, H3) and, as the focus comes to the row or leaves it, the group
-// C1 under it emptied or back (mel_oc_c1_kids; not on the way to DOWN and back: mel_oc_first draws them), the header of the poster in focus over a row of
-// posters (mel_oc_ri).
+// The changes of the header that follows the focus from place $old to $new, in the same call as the row moves: the
+// header of the poster in focus over a row of posters (mel_oc_ri).
 /**
  * @param MelOcCard $c
  * @param MelOcNav $l
@@ -1214,23 +1155,16 @@ function mel_oc_next($c, $l, $pos, $d)
 function mel_oc_head_changes($c, $l, $old, $new)
 {
     $ch = array();
-    $ep = mel_oc_ep_on($c, $new);
-    $oep = mel_oc_ep_on($c, $old);
-    if ($ep !== $oep && ($new['z'] === 'down') === ($old['z'] === 'down'))
-    {
-        $ch[] = mel_gc_change('hd', null, GCOMP_TRANSITION_NONE, mel_oc_hd($c, $l, $new));
-        if (!$ep !== !$oep)
-            $ch[] = mel_gc_change('card_facts', null, GCOMP_TRANSITION_NONE, mel_oc_c1_kids($l, (bool) $ep));
-    }
     if (mel_oc_ri_of($l, $new) !== mel_oc_ri_of($l, $old))
         $ch[] = mel_gc_change('ri', null, GCOMP_TRANSITION_NONE, mel_oc_ri($c, $l, $new));
     return $ch;
 }
 
-// The change_defs from place $old to $new: the lit buttons redrawn, the line of the seasons or the tile of the retry
-// (mel_oc_series_changes) - those of the page of the first screen, in "first": drawn anew there on the way to DOWN and
-// back -, the row and its frame (mel_oc_row_changes), the headers (mel_oc_head_changes), the rows (mel_oc_rows_changes), the page and the
-// bottom of its clip moved, the background off or on, what the first screen alone shows off or on.
+// The change_defs from place $old to $new: the lit buttons redrawn, of a series the line of its seasons, the row of its
+// episodes and the head of the episode in focus (mel_oc_series_changes) - those of the page of the first screen, in
+// "first": drawn anew there on the way to DOWN and back -, the header (mel_oc_head_changes), the rows
+// (mel_oc_rows_changes), the page and the bottom of its clip moved, the background off or on, what the first screen
+// alone shows off or on. Out of the trace of a test: mel_oc_changes of view_card_movie.php.
 /**
  * @param MelOcCard $c
  * @param MelOcNav $l
@@ -1238,7 +1172,7 @@ function mel_oc_head_changes($c, $l, $old, $new)
  * @param MelOcPos $new
  * @return list<MelGcChange>
  */
-function mel_oc_changes($c, $l, $old, $new)
+function mel_oc_step_changes($c, $l, $old, $new)
 {
     $ch = array();
     $ob = mel_oc_btn_lit($old);
@@ -1256,8 +1190,6 @@ function mel_oc_changes($c, $l, $old, $new)
     }
     if ($first && $l['kind'] === 'series')
         $ch = array_merge($ch, mel_oc_series_changes($c, $l, $old, $new));
-    if ($l['seasons'])
-        $ch = array_merge($ch, mel_oc_row_changes($c, $l, $old, $new));
     $ch = array_merge($ch, mel_oc_head_changes($c, $l, $old, $new), mel_oc_rows_changes($c, $l, $old, $new));
     if ($new['p'] !== $old['p'])
     {
@@ -1286,9 +1218,9 @@ function mel_oc_window($c, $l, $pos)
     // No layer over the background (mel_oc_bg): card/v1 is near black below the buttons itself.
     $d = array();
     $d[] = mel_gc_panel('bg', mel_gc_at(1920, 1080, 0, 0), mel_oc_bg($c, $pos['z']));
-    // The head, the buttons and the line of the seasons on the page of the kit in "first" (mel_oc_first); the row of the
-    // episodes of a series in the page.
-    $page = $l['kind'] === 'series' ? mel_oc_series($c, $l, $pos) : array();
+    // The head, the buttons, the line of the seasons and the row of the episodes on the page of the kit in "first"
+    // (mel_oc_first).
+    $page = array();
     // The rows and "About", in a panel off lower: its own coordinates are those of the stop of the
     // first row.
     $down = array_merge(mel_oc_rows($c, $l, $pos), $l['down']);
@@ -2161,7 +2093,7 @@ function mel_oc_input($in, $control)
     {
         $b = $pos['b'];
         $ep = $l['ep'];
-        if ($pos['z'] === 'pill' && !$c['meta'] && $l['kind'] === 'series')
+        if ($pos['z'] === 'row' && mel_oc_retry_on($c))
             return mel_oc_retry($key, $c);
         $id = mel_oc_strip_on($l, $pos);
         if ($id === 'c')

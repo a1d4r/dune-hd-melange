@@ -75,6 +75,7 @@ define('MEL_K_PX_PAGE_TITLE', 48);
 define('MEL_K_PX_MARK', 22);
 define('MEL_K_PX_MARK_ON', 26);
 define('MEL_K_PX_BTN_SM', 26);
+define('MEL_K_PX_EP_TITLE', 36);
 
 // The title with no logo in its place (MelKit::title_display): one line from max down to min px, else two lines of
 // two px, step apart.
@@ -298,7 +299,6 @@ function mel_k_pic()
     static $t = array(
         'card_more_down' => array('url' => 'plugin_file://img/card1_more_down.png', 'w' => 30, 'h' => 14, 'mid' => null, 'ink' => null),
         'card_rate' => array('url' => 'plugin_file://img/card1_rate.png', 'w' => 66, 'h' => 40, 'mid' => null, 'ink' => null),
-        'card_disk' => array('url' => 'plugin_file://img/card1_disk.png', 'w' => 24, 'h' => 24, 'mid' => null, 'ink' => null),
         'card_ep_disk' => array('url' => 'plugin_file://img/card1_ep_disk.png', 'w' => 28, 'h' => 28, 'mid' => null, 'ink' => null),
         'card_disk_mark' => array('url' => 'plugin_file://img/card1_disk_mark.png', 'w' => 40, 'h' => 40, 'mid' => null, 'ink' => null),
         'cat_mask' => array('url' => 'plugin_file://img/cat2_mask.png', 'w' => 1280, 'h' => 720, 'mid' => null, 'ink' => null),

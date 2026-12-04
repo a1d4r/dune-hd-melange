@@ -1,10 +1,10 @@
 <?php
 // The first screen of the own card on the kit (stage 9 К2а, c6 movie*; of a series К3б, c6 series*): what a movie shows
-// (mel_oc_movie_kit, read once a layout; a series: mel_oc_series_kit, view_card_series.php), the page of it - the places
-// of the info panel (mel_catv_c1_places), the line of the history, of the copy on the disk or the line why, the buttons,
-// the head of the first row, of a series the line of its seasons (mel_oc_kit_page) -, a button of it for a step of the
-// focus (mel_oc_kit_btn), the page of a movie built once a layout (mel_oc_kit_page_once) and drawn with a button lit
-// (mel_oc_kit_lit), where its first row starts (mel_oc_kit_row_y). Measures and places of the kit only (MelKit): the
+// (mel_oc_movie_kit, read once a layout; a series: mel_oc_series_kit, view_card_series_kit.php), the page of it - the
+// places of the info panel (mel_catv_c1_places), the line of the history, of the copy on the disk or the line why, the
+// buttons, the head of the first row, of a series the line of its seasons and the row of its episodes (mel_oc_kit_page) -,
+// a button of it for a step of the focus (mel_oc_kit_btn), the page built once a layout (mel_oc_kit_page_once), of a
+// movie drawn with a button lit (mel_oc_kit_lit), where the rows of "down" start (mel_oc_kit_row_y). Measures and places of the kit only (MelKit): the
 // old screen of the card is view_card.php.
 // Needs view_card.php (the card, its buttons and layout), view_card_lib.php (the line of a copy), view_card_rows.php,
 // view_catalog_info.php, view_catalog.php, progress.php, kit.php.
@@ -98,11 +98,11 @@ function mel_oc_kit_btns($c, $l, $lit, $pre = '')
 // something below -l- the head of the first row (MelKit::row_head, columns 1-12, wider than the column) s over the line
 // row at least (to: a spring over it) - the bottom of the place c1, s under it the top of the row (origins,
 // mel_oc_kit_row_y). A series: under the buttons the blocks of mel_oc_series_blocks at place $pos (null: that of the
-// card) - the line of its seasons, or the tile of the retry -, no row there; the focus in the row of the episodes - the
-// group C1 empty, of one height all the same (the head of the episode over its place, mel_oc_first).
+// card) - the line of its seasons and the row of its episodes, or the tile of the retry -, the rows of "down" under them;
+// its group C1 of mel_oc_c1_block (with the focus in the row the head of the episode in focus in its place).
 /**
  * @param MelOcCard $c
- * @param array{btns: list<array{string, string, string}>, kit: MelOcKit|null, tabs?: MelKitSeasons|null, seasons?: list<int>} $l
+ * @param MelOcPageIn $l
  * @param int $lit
  * @param MelOcPos|null $pos
  * @return MelKitItem
@@ -122,13 +122,12 @@ function mel_oc_kit_page($c, $l, $lit, $pos = null)
             array('w' => MEL_K_CARD_TEXT_W)));
     $tail[] = array($tail ? 'l' : 'm', mel_oc_kit_btns($c, $l, $lit));
     $to = '';
-    $d = $k['d'];
+    $c1 = null;
     if ($c['tile']['type'] === 'series')
     {
         $pos = $pos !== null ? $pos : $c['pos'];
         $tail = array_merge($tail, mel_oc_series_blocks($c, $l, $pos));
-        if (mel_oc_ep_on($c, $pos))
-            $d = array();
+        $c1 = mel_oc_c1_block($c, $l, $pos);
     }
     else if ($k['head'])
     {
@@ -137,25 +136,55 @@ function mel_oc_kit_page($c, $l, $lit, $pos = null)
         $tail[] = array('l', MelKit::row_head($k['head'][0], $k['head'][1], $w, $k['head'][2]));
         $to = array('row', 's');
     }
-    return MelKit::page('wide', 'card', array(), mel_catv_c1_places('card', $k['name'], $k['sub'], $k['logo'], $d, $tail,
-        $to));
+    return MelKit::page('wide', 'card', array(), mel_catv_c1_places('card', $k['name'], $k['sub'], $k['logo'], $k['d'], $tail,
+        $to, $c1));
 }
 
-// The page of the movie of layout $l with no button lit (mel_oc_kit_page), built once a layout (mel_oc_layout: where
-// its rows start, mel_oc_kit_row_y; drawn with a button lit, mel_oc_kit_lit). Not in the trace of a test: the page
-// is built anew to be drawn there.
+// What function $f gives of $args built out of the trace of a test (MelKit::$trace: what is no screen drawn - a step,
+// a page to measure - is not of it; the ids of its components would tell two builds of the same apart).
+/**
+ * @param callable $f
+ * @param list<mixed> $args
+ * @return mixed
+ */
+function mel_oc_untraced($f, $args)
+{
+    $t = MelKit::$trace;
+    MelKit::$trace = null;
+    $out = call_user_func_array($f, $args);
+    MelKit::$trace = $t;
+    return $out;
+}
+
+// The page of layout $l with no button lit (mel_oc_kit_page), built once a layout (mel_oc_layout: where the rows of
+// "down" start, mel_oc_kit_row_y; a movie drawn with a button lit, mel_oc_kit_lit), out of the trace of a test
+// (mel_oc_untraced): the page is built anew to be drawn there.
 /**
  * @param MelOcCard $c
- * @param array{btns: list<array{string, string, string}>, kit: MelOcKit|null} $l
+ * @param MelOcPageIn $l
  * @return MelKitItem
  */
 function mel_oc_kit_page_once($c, $l)
 {
-    $t = MelKit::$trace;
-    MelKit::$trace = null;
-    $pg = mel_oc_kit_page($c, $l, -1);
-    MelKit::$trace = $t;
+    /** @var MelKitItem $pg */
+    $pg = mel_oc_untraced('mel_oc_kit_page', array($c, $l, -1));
     return $pg;
+}
+
+// The change_defs of a step of the card of layout $l from place $old to $new (mel_oc_step_changes of view_card.php), out
+// of the trace of a test (mel_oc_untraced): a step is no screen drawn.
+/**
+ * @param MelOcCard $c
+ * @param MelOcNav $l
+ * @param MelOcPos $old
+ * @param MelOcPos $new
+ * @return list<MelGcChange>
+ */
+function mel_oc_changes($c, $l, $old, $new)
+{
+    /** @var list<MelGcChange> $ch */
+    $ch = mel_oc_untraced('mel_oc_step_changes', array($c, $l, $old, $new));
+    return $ch;
 }
 
 // The components of page $page of the movie of layout $l (mel_oc_kit_page_once) with button $lit in focus (-1 none):

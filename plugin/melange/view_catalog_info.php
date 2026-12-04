@@ -47,8 +47,9 @@ function mel_catv_hist_row($b, $lang, $tail = '')
 // of one height) and under it the blocks of $tail, each array(its gap to the block over it, the block or
 // MelKit::spring, its gap none) - the line of the history -m- under C1 (none: its place empty), of the own card the
 // copy on the disk, the buttons, the head of the first row (mel_oc_kit_page); $to a line of the grid the place c1
-// goes down to at least, or array(line, gap) (MelKit::page, to; '' none). The column of both: 6 columns from the first
-// (MEL_K_CARD_TEXT_W).
+// goes down to at least, or array(line, gap) (MelKit::page, to; '' none); $block the block of c1 in place of that of $d
+// (a group of its height: the head of an episode of the own card, mel_oc_c1_block; null none). The column of both: 6
+// columns from the first (MEL_K_CARD_TEXT_W).
 /**
  * @param string $id
  * @param string $name
@@ -57,16 +58,17 @@ function mel_catv_hist_row($b, $lang, $tail = '')
  * @param array{ratings?: list<array{string, string, string}>, age?: string, facts?: list<string>, genres?: list<string>, countries?: list<string>, lines?: list<string>, people_label?: string, people?: list<string>, desc?: string, foot?: string, foot_icon?: string} $d
  * @param list<array{string, MelKitItem}> $tail
  * @param string|array{string, string} $to
+ * @param MelKitItem|null $block
  * @return list<array<string, mixed>>
  */
-function mel_catv_c1_places($id, $name, $sub, $logo, $d, $tail = array(), $to = '')
+function mel_catv_c1_places($id, $name, $sub, $logo, $d, $tail = array(), $to = '', $block = null)
 {
     $head = array();
     if (!$logo && $name !== '')
         $head[] = MelKit::title_display($name);
     if (!$logo && $sub !== '' && $sub !== $name)
         $head[] = MelKit::text($sub, MEL_K_PX_SECONDARY, MEL_K_C_TEXT3, array('w' => MEL_K_CARD_TEXT_W, 'lines' => 2));
-    $col = array(MelKit::facts("{$id}_facts", $d));
+    $col = array($block !== null ? $block : MelKit::facts("{$id}_facts", $d));
     $gaps = array();
     foreach ($tail as $t)
     {

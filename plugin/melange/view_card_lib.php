@@ -1,33 +1,13 @@
 <?php
 // The copies on the disk in the own card: the line "С диска" of a copy of a movie over the buttons on its first screen
-// on the kit (mel_oc_copy_line, stage 9 К2б) and the line of the copy of an episode in its head (B10) on the UI Kit - the widths by MelKit::w, the
-// badges the plates b2 of the list of releases (MelKit::b2); the labels as the other lines of the card (mel_oc_label).
+// and of an episode in its head on the kit (mel_oc_copy_line, stage 9 К2б, К3б) - the badges the plates b2 of the list
+// of releases (MelKit::b2).
 // And the copies of the card: found (mel_oc_lib), the current one (mel_oc_lib_cur, of an episode mel_oc_lib_ep_cur),
 // "Копия на диске…" of MENU, the start (mel_oc_lib_start, of an episode mel_oc_lib_start_ep; mel_oc_lib_input). The window of the copies W2 over the card:
 // view_card_libwin.php.
 
-// The line of a movie: the y of its label box, its text, its right edge (that of the description, as the head of an
-// episode: MEL_OC_EP_LIB_R); the disk before it (MEL_OC_IMG disk.png, DISK_W square), a part of the label
-// "С диска": DISK_GAP from the picture to the text (its strokes 3 px in from the edge: 11 px seen, as before the kit).
-// LIB_GAP between the visible edges of the other parts of the line: the text (by its advance), the glyph of each plate
-// b2 (MEL_K_PLATE_PAD in from the edges of the plate: the dark plate hardly shows on the card, the glyph is what is
-// seen) and "·" of the tail. The rhythm m: well over the 10 px between the icon and the word inside a glyph ("DV
-// Vision"), and the plates side by side, not over one another (LIB_GAP - 2 MEL_K_PLATE_PAD apart). The disk and the
-// plates on the centre of the capitals of the text (mel_oc_label_cy). The line in place of the 3rd line of the
-// description under the director (variant Б, owner 20.11.2026): its capitals on those of that line (532).
-define('MEL_OC_LIB_Y', 512);
-define('MEL_OC_LIB_PX', MEL_OC_LINE_PX);
-define('MEL_OC_LIB_R', MEL_CATV_CARD_X + MEL_CATV_TEXT_W);
-define('MEL_OC_LIB_GAP', MEL_K_GAP_M);
-define('MEL_OC_DISK_W', 24);
-define('MEL_OC_DISK_GAP', MEL_K_GAP_XS);
-// The alpha of the badges of that line (T1, owner 18.11.2026): their white in the tone of the grey text by them.
-define('MEL_OC_LIB_ALPHA', 175);
-// The line without words (the head of an episode, B10 A, v8_S_head_A.png): the disk EP_DISK_W (ep_disk.png, the
-// white of the mark of a still, dimmed as the badges by it: MEL_OC_LIB_ALPHA), the first plate DISK_GAP + EP_PLATE_GAP
-// after it (spec §7.3: "8 + 4"; its glyph MEL_K_PLATE_PAD further), no plates - the text DISK_GAP after it.
+// The disk of the mark of a still on a picture of its own (ep_disk.png, EP_DISK_W square).
 define('MEL_OC_EP_DISK_W', 28);
-define('MEL_OC_EP_PLATE_GAP', 4);
 
 // The data of copy $copy for its lines, apart from their layout (the line "С диска", the head of an episode, the
 // window of the copies): quiet - the badges without the audio (the resolution, the source, the picture), ids - all of
@@ -55,59 +35,13 @@ function mel_lib_copy_parts($copy, $lang)
         'ch' => isset($pics["k_glyph_$ch"]) ? $ch : '', 'size' => $copy['size'] > 0 ? mel_size_str($copy['size'], $lang) : '');
 }
 
-// The line of copy $copy of a title of $n copies at $x. The movie ($ep false) over the buttons, the line of its history
-// under it (variant Б, owner 20.11.2026), the same whatever the progress: its label box at MEL_OC_LIB_Y, LIB_PX, to
-// the right edge LIB_R at most; the disk (MEL_OC_DISK_W), "С диска" (lib_from_disk), the badges (mel_lib_copy_parts:
-// the plates b2 as high as in the list of releases, MEL_OC_LIB_ALPHA), the plate of the channels after them, the size as text; $n 2 or more - and the tail
-// "2 копии — MENU" (lib_copies, owner 20.11.2026). The head of an episode ($ep true, B10 A): the box at MEL_OC_EP_LIB_Y,
-// MEL_CATV_LINE_PX, to EP_LIB_R; the disk EP_DISK_W dimmed as the badges, no words, no tail.
-// Wider than the edge: the parts out one by one in the order of $steps - the size, then of the tail of the copies and the
-// size the one that fits (owner 20.11.2026: the tail stays longer than the size; решение лида 2г1г: the size in place of
-// the tail before the channels), then neither, the plate of the channels, the audio (owner 19.11.2026); the resolution
-// and the picture stay. The head of an episode has no tail: the size, the channels, the audio.
-/**
- * @param string $lang
- * @param MelLibCopy $copy
- * @param int $x
- * @param int $n
- * @param bool $ep
- * @return list<array<string, mixed>>
- */
-function mel_oc_lib_line($lang, $copy, $x, $n, $ep = false)
-{
-    $p = mel_lib_copy_parts($copy, $lang);
-    if ($ep)
-        list($y, $px, $r, $dw, $head, $more) = array(MEL_OC_EP_LIB_Y, MEL_CATV_LINE_PX, MEL_OC_EP_LIB_R, MEL_OC_EP_DISK_W,
-            '', '');
-    else
-        list($y, $px, $r, $dw, $head, $more) = array(MEL_OC_LIB_Y, MEL_OC_LIB_PX, MEL_OC_LIB_R, MEL_OC_DISK_W,
-            mel_tr($lang, 'lib_from_disk'), $n > 1 ? str_replace('{n}', strval($n), mel_gc_plural($lang, $n, 'lib_copies')) : '');
-    $cy = mel_oc_label_cy($y, $px);
-    $tx = $x + $dw + MEL_OC_DISK_GAP;
-    $on = array('more' => $more !== '', 'size' => true, 'ch' => true, 'audio' => true);
-    $d = array();
-    $steps = array(array(), array('size' => false), array('more' => false, 'size' => true), array('size' => false),
-        array('ch' => false), array('audio' => false));
-    foreach ($steps as $st)
-    {
-        $on = array_merge($on, $st);
-        list($d, $w) = mel_oc_lib_parts($head, $p, $on, $more, $tx, $y, $px);
-        if ($tx + $w <= $r)
-            break;
-    }
-    $disk = mel_gc_image(mel_gc_at($dw, $dw, $x, (int) round($cy - $dw / 2)), MEL_OC_IMG . ($ep ? 'ep_disk.png' :
-        'disk.png'));
-    if ($ep)
-        $disk[GComponentDef::specific_def][GCompImageDef::alpha] = MEL_OC_LIB_ALPHA;
-    return array_merge(array($disk), $d);
-}
-
 // The line "С диска" of copy $copy of a movie of $n copies on its first screen on the kit (stage 9 К2б, Q1 of F1 of
 // spec/ui-kit-card.md; mel_oc_kit_page sets it): a group "lib" MEL_K_CARD_TEXT_W wide, MelKit::copy_line of
 // "С диска" (lib_from_disk), the badges (mel_lib_copy_parts), the plate of the channels after them and one plate of the
 // size and with two copies or more the tail "2 копии — MENU" (lib_copies, owner 20.11.2026). Wider than the column:
-// whole plates out, in the order of mel_oc_lib_line - the size, then of the size and the tail the one that fits (the
-// tail first), then neither, the plate of the channels, the audio; the resolution and the picture stay. $room: the
+// whole plates out - the size, then of the size and the tail the one that fits (owner 20.11.2026: the tail stays longer
+// than the size), then neither, the plate of the channels, the audio (owner 19.11.2026); the resolution and the picture
+// stay. $room: the
 // width it fits in (a test: narrower).
 /**
  * @param string $lang
@@ -136,64 +70,6 @@ function mel_oc_copy_line($lang, $copy, $n, $room = MEL_K_CARD_TEXT_W)
     return MelKit::group('lib', $line, array('w' => MEL_K_CARD_TEXT_W));
 }
 
-// The parts of the line of mel_oc_lib_line at $x, the labels at $y, $px, the plates centred on their capitals
-// (mel_oc_label_cy), of the data $p of its copy those $on keeps (more, size, ch, audio): the text $head, the plates
-// (mel_lib_plate_ids: the badges, the plate of the channels after them), " · " and the tail (the size, $more; after $head without badges),
-// LIB_GAP apart -> array(the components, the width). $head '' (the head of an episode): the plates EP_PLATE_GAP from $x, the tail after them; no
-// plates - the tail at $x, no " · " before it.
-/**
- * @param string $head
- * @param MelLibParts $p
- * @param array{more: bool, size: bool, ch: bool, audio: bool} $on
- * @param string $more
- * @param int $x
- * @param int $y
- * @param int $px
- * @return array{list<array<string, mixed>>, int}
- */
-function mel_oc_lib_parts($head, $p, $on, $more, $x, $y, $px)
-{
-    $cy = mel_oc_label_cy($y, $px);
-    $ids = mel_lib_plate_ids($p, $on['audio'], $on['ch']);
-    $tail = implode(' · ', array_filter(array($on['size'] ? $p['size'] : '', $on['more'] ? $more : ''), 'strlen'));
-    if (!$ids && $tail !== '' && $head !== '')
-    {
-        $head .= " · $tail";
-        $tail = '';
-    }
-    $d = array();
-    $w = 0;
-    $gap = MEL_OC_EP_PLATE_GAP;
-    if ($head !== '')
-    {
-        $w = MelKit::w($head, $px);
-        $d[] = mel_oc_label($x, $y, $w + $px, $head, $px, MEL_CATV_TEXT_COLOR);
-        $gap = MEL_OC_LIB_GAP - MEL_K_PLATE_PAD;
-    }
-    if ($ids)
-    {
-        // The plates b2 side by side, their glyphs LIB_GAP apart, dimmed whole.
-        list($plates, $pw) = mel_oc_lib_plates($ids, MEL_OC_LIB_ALPHA, MEL_OC_LIB_GAP - 2 * MEL_K_PLATE_PAD);
-        // The middle of the plates at the pixel under $cy: the capitals of 4K and Vision sit 0.5 px under the middle
-        // of their pictures, those of Atmos 1 px over it; so all of them are within 1 px of the capitals of the text.
-        $d[] = mel_gc_panel('lib', mel_gc_at($pw, MEL_K_PLATE_H, $x + $w + $gap,
-            (int) ceil($cy) - intval(MEL_K_PLATE_H / 2)), $plates);
-        $w += $gap + $pw;
-        $gap = MEL_OC_LIB_GAP - MEL_K_PLATE_PAD;
-    }
-    if ($tail !== '')
-    {
-        if ($w > 0)
-            $tail = "· $tail";
-        else
-            $gap = 0;
-        $tw = MelKit::w($tail, $px);
-        $d[] = mel_oc_label($x + $w + $gap, $y, $tw + $px, $tail, $px, MEL_CATV_TEXT_COLOR);
-        $w += $gap + $tw;
-    }
-    return array($d, $w);
-}
-
 // The ids of the plates b2 of the data $p of a copy (mel_lib_copy_parts) in their order, one for all its lines (the line
 // "С диска", the head of an episode, the window of the copies): the badges (without the audio: not $audio), then the
 // plate of the channels after the audio (spec §15; none: not $ch).
@@ -212,32 +88,19 @@ function mel_lib_plate_ids($p, $audio = true, $ch = true)
 }
 
 // The plates b2 of $ids side by side $gap apart (between the plates), their centre at MEL_K_PLATE_H / 2 and their left
-// at 0 (the panel of the caller puts them), dimmed whole by $alpha (255: as they are; else the pictures by alpha, the
-// rects of the plates by the alpha of their colour) -> array(the components, the width).
+// at 0 (the panel of the caller puts them) -> array(the components, the width).
 /**
  * @param list<string> $ids
- * @param int $alpha
  * @param int $gap
  * @return array{list<MelGcComp>, int}
  */
-function mel_oc_lib_plates($ids, $alpha, $gap)
+function mel_oc_lib_plates($ids, $gap)
 {
     $items = array();
     foreach ($ids as $id)
         $items[] = MelKit::b2_at($id, 0, MEL_K_PLATE_H / 2);
     $row = MelKit::row_at($items, $gap, 0, MEL_K_PLATE_H / 2, 'lib');
     $plates = $row['defs'];
-    foreach ($alpha < 255 ? $plates : array() as $i => $def)
-    {
-        if ($def[GComponentDef::kind] === GCOMPONENT_IMAGE)
-            $plates[$i][GComponentDef::specific_def][GCompImageDef::alpha] = $alpha;
-        else if ($def[GComponentDef::kind] === GCOMPONENT_RECT)
-        {
-            $c = (string) $def[GComponentDef::specific_def][GCompRectDef::color];
-            $plates[$i][GComponentDef::specific_def][GCompRectDef::color] = sprintf('#%02X',
-                intval(hexdec(substr($c, 1, 2)) * $alpha / 255)) . substr($c, 3);
-        }
-    }
     /** @var list<MelGcComp> $plates */
     return array($plates, $row['x1'] - $row['x0']);
 }
@@ -445,7 +308,7 @@ function mel_oc_lib_shown($l, $s = -1, $e = -1)
 // The copy of episode $e of season $s of the card of layout $l its line shows (the head, B10): the one OK plays
 // (lib_cur), else the first of its copies; null - the episode has none.
 /**
- * @param MelOcNav $l
+ * @param array{lib_eps: array<string, list<MelLibCopy>>, lib_cur: array<string, string>} $l
  * @param int $s
  * @param int $e
  * @return MelLibCopy|null
