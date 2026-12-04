@@ -430,7 +430,8 @@ function mel_mt_cut($s, $max)
 
 // The prefix of the name of the file of row $r (custom_name_prefix of MeTube) of the online list $st and its folder
 // under folder $base of the server ('' none; its slashes and spaces at its ends dropped) -> array(prefix, folder):
-// "<title>[ (<year>)][ SxxEyy][ <voice>] [<source>]" (its "%" as it is: mel_mt_add escapes it for MeTube);
+// "<title>[ (<year>)][ SxxEyy][ <voice>] [<source>]" (the voice as on screen, mel_lp_row_voice: its voice, else its
+// one track; its "%" as it is: mel_mt_add escapes it for MeTube);
 // "[<base>/]<title>[ (<year>)][/Season NN]" ('' no folder: the downloads one of MeTube). The title of the card (its
 // native one when there is none), the year of 4 digits only; MEL_MT_NAME_MAX bytes each, the prefix and the
 // "<title> (<year>)" of the folder (its title whole there: the same folder whatever the voice).
@@ -448,7 +449,7 @@ function mel_mt_names($st, $r, $base)
         $title = mel_mt_part($mv['native'], MEL_MT_NAME_MAX);
     $year = preg_match('/^[0-9]{4}\z/', $mv['year']) ? " ({$mv['year']})" : '';
     $ep = $st['e'] > 0 ? sprintf('S%02dE%02d', $st['s'], $st['e']) : '';
-    $voice = mel_mt_part($r['voice'], MEL_MT_NAME_MAX);
+    $voice = mel_mt_part(mel_lp_row_voice($r), MEL_MT_NAME_MAX);
     $src = mel_mt_part($r['src'], MEL_MT_SRC_MAX);
     $src = $src !== '' ? "[$src]" : '';
     // Bytes for the title and the voice: the rest after the year, SxxEyy and the source, each with its space.

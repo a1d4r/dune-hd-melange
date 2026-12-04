@@ -359,8 +359,9 @@ function mel_lpv_qsort_flip($st)
     return mel_list_replace($ns);
 }
 
-// The voice of row $r of view $v on screen: its voice; of tracks (Collaps) the one track, the one of the filter
-// when one of them only is in it ("LostFilm — дорожкой в плеере"), else "Дорожками в плеере · 7"; none "—".
+// The voice of row $r of view $v on screen: its voice, else its one track (mel_lp_row_voice); of tracks (Collaps)
+// the one of the filter when one of them only is in it ("LostFilm — дорожкой в плеере"), else "Дорожками в плеере ·
+// 7"; none "—".
 /**
  * @param MelLpView $v
  * @param MelLpRow $r
@@ -369,9 +370,10 @@ function mel_lpv_qsort_flip($st)
  */
 function mel_lpv_voice_text($v, $r, $lang)
 {
+    $one = mel_lp_row_voice($r);
+    if ($one !== '')
+        return $one;
     $tr = isset($r['tracks']) ? $r['tracks'] : array();
-    if ($r['voice'] !== '' || count($tr) === 1)
-        return $r['voice'] !== '' ? $r['voice'] : $tr[0];
     $vs = $tr && isset($v['flt']) ? array_intersect_key(mel_lpv_row_voices($r), $v['flt']) : array();
     if (count($vs) === 1)
         return mel_lpv_tr($lang, 'lp_track_one', array('name' => reset($vs)));
@@ -1572,7 +1574,8 @@ function mel_lpv_episode($base, $v, $r, $s, $e, $deadline)
 // Row $i of the online list $st as an action of the panel "Действия" on it takes it ("Скачать на сервер"), before
 // deadline $deadline: a row of no line shown (the panel older than the list) - the window "список устарел"; a row of a
 // season - its episode first, as ENTER (mel_lpv_episode; the windows of no episode, mel_lpv_no_ep, and of no season,
-// mel_lpv_failed) -> array(the row, null) or array(null, the window).
+// mel_lpv_failed), with the tracks of the row on screen (mel_lpv_ep_tracks: its voice, mel_lp_row_voice) -> array(the
+// row, null) or array(null, the window).
 /**
  * @param MelState $st
  * @param int $i
@@ -1600,7 +1603,11 @@ function mel_lpv_act_row($st, $i, $deadline)
         return array(null, $no);
     if ($f['row'] === null)
         return array(null, mel_lpv_failed($st['lang'], $r, $f['why'], $f['detail']));
-    return array($f['row'], null);
+    // The row of the reply of the season has tracks_by only.
+    $row = $f['row'];
+    if (isset($r['tracks']))
+        $row['tracks'] = $r['tracks'];
+    return array($row, null);
 }
 
 // The window of no episode of list $st in the voice of row $r of a season, by $f of mel_lpv_episode (why no_episode,
