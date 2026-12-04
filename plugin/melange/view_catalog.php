@@ -553,47 +553,53 @@ function mel_catv_rating_on()
     return MelCat::$rating !== null ? MelCat::$rating : Mel::$settings['cat_rating'];
 }
 
-// cat_logo on: vod_r of the whole screen (the card background is of it), else on the right as the
-// native one. The panel at PANE_X, at CARD_X on a screen without the strip of the row titles ($titles).
+// cat_logo on ($on; null: mel_catv_logo_on, the screen of rows built now): vod_r of the whole screen (the card
+// background is of it), else on the right as the native one. The panel at PANE_X, at CARD_X on a screen without the
+// strip of the row titles ($titles).
 /**
  * @param bool $titles
+ * @param bool|null $on
  * @return array{info_r: array{w: int, h: int, x: int, y: int}, vod_r: array{w: int, h: int, x: int, y: int}}
  */
-function mel_catv_pane_r($titles)
+function mel_catv_pane_r($titles, $on = null)
 {
-    $on = mel_catv_logo_on();
+    if ($on === null)
+        $on = mel_catv_logo_on();
     return array('info_r' => array('w' => MEL_CATV_PANE_W, 'h' => MEL_CATV_PANE_H,
             'x' => $on && !$titles ? MEL_CATV_CARD_X : MEL_CATV_PANE_X, 'y' => MEL_CATV_PANE_Y),
         'vod_r' => $on ? array('w' => 1920, 'h' => 1080, 'x' => 0, 'y' => 0) : array('w' => 1280, 'h' => 720, 'x' => 640, 'y' => 0));
 }
 
-// The top left on the screen of info_r of mel_catv_pane_r($titles), where the panel is seen: the strip of the row
+// The top left on the screen of info_r of mel_catv_pane_r($titles, $on), where the panel is seen: the strip of the row
 // titles ($titles) moves it to the right by CARD_X - PANE_X, to CARD_X whatever cat_logo; without the strip info_r
-// where it is - at CARD_X with the card background, at PANE_X without it. The one source of the corner of the page of
-// the info panel (MelKit::page, its $host: mel_catv_info).
+// where it is - at CARD_X with the card background, at PANE_X without it. $on: the mode of the tile (mel_catv_id_mode),
+// the one of the screen that built it, not MelCat::$logo: that is of the screen of rows opened or scrolled last, a grid
+// of "Show all" seen again by Back may be of the other one. The one source of the corner of the page of the info panel
+// (MelKit::page, its $host: mel_catv_info).
 /**
  * @param bool $titles
+ * @param bool $on
  * @return array{int, int}
  */
-function mel_catv_pane_at($titles)
+function mel_catv_pane_at($titles, $on)
 {
-    $r = mel_catv_pane_r($titles);
+    $r = mel_catv_pane_r($titles, $on);
     return array($r['info_r']['x'] + ($titles ? MEL_CATV_CARD_X - MEL_CATV_PANE_X : 0), $r['info_r']['y']);
 }
 
 // The screen of rows of folder_key $key of rows_info ("melange:<media_url>"; mel_tv_is_key: an EPF of "TV") has the
 // strip of the row titles, as mel_catv_rows_view sets it: a main screen, the results of a search of two groups and more
-// (its rows in memory: a group each), an EPF of "TV" (its rows of the tabs, groups of their own). Another screen, no
-// key: none.
+// (its rows in memory: a group each), an EPF of "TV" of two groups and more (mel_tv_titles: as its file was written).
+// Another screen, no key: none.
 /**
  * @param string $key
  * @return bool
  */
 function mel_catv_key_titles($key)
 {
-    if (mel_tv_is_key($key))
-        return true;
     $n = strlen(MEL_PLUGIN) + 1;
+    if (mel_tv_is_key($key))
+        return mel_tv_titles(strval(substr($key, $n)));
     $url = substr($key, 0, $n) === MEL_PLUGIN . ':' ? strval(substr($key, $n)) : '';
     if (mel_catv_is_main($url))
         return true;
@@ -1347,6 +1353,23 @@ function mel_catv_strip_sel($id)
     return "1\n0\n" . MEL_CATV_STRIP_HEADER . "\n" . MEL_CATV_STRIP . "\n$id\npri:1\n$id\n1\n1\n";
 }
 
+// The screen of the rows $defs from $from (mel_catv_rows_view) has the strip of the row titles (device r25): a main
+// screen, else two groups and more (a title of a row each): a search, an EPF of "TV" (mel_tv_views).
+/**
+ * @param list<array<string, mixed>> $defs
+ * @param string $from
+ * @return bool
+ */
+function mel_catv_rows_titles($defs, $from)
+{
+    if (mel_catv_tab($from) !== '')
+        return true;
+    $groups = 0;
+    foreach ($defs as $def)
+        $groups += $def[PluginRow::type] === PLUGIN_ROW_TYPE_TITLE ? 1 : 0;
+    return $groups > 1;
+}
+
 // The screen of the rows $defs. The key set of RowsFactory::pane r25, nulls too;
 // row_dup_map: a literal, the r24 API has no such constant. A main screen ($from): the strip
 // first, above min_row_index_for_y2 (laid out from the top, the rows right under it while it
@@ -1366,16 +1389,9 @@ function mel_catv_rows_view($defs, $sel_state, $from, $tick = false)
         $rows = array_merge($rows, mel_catv_strip_rows($tab, mel_catv_ui_lang()));
     // The first title of the rows.
     $y2_index = $tab !== '' ? count($rows) : 0;
-    $groups = 0;
-    foreach ($defs as $def)
-    {
-        $rows[] = $def;
-        if ($def[PluginRow::type] === PLUGIN_ROW_TYPE_TITLE)
-            $groups++;
-    }
+    $rows = array_merge($rows, $defs);
     $rows[] = array(PluginRow::type => PLUGIN_ROW_TYPE_VGAP, PluginRow::height => 80, PluginRow::inactive_height => 80);
-    // The strip of the row titles: on the main screen and in a search of two groups and more (device r25).
-    $r = mel_catv_pane_r($tab !== '' || $groups > 1);
+    $r = mel_catv_pane_r(mel_catv_rows_titles($defs, $from));
     $pane = array(
         PluginRowsPane::rows => $rows,
         'row_dup_map' => null,

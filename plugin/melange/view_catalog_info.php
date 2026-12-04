@@ -73,11 +73,11 @@ function mel_catv_c1_places($id, $name, $sub, $logo, $d, $under)
 }
 
 // The info panel of the rows on the kit (stage 9, round c6): a wide page in info_r of the shell (MelKit::page with its
-// corner where the shell shows it on the screen of its folder_key: mel_catv_pane_at of mel_catv_key_titles), the
-// places of mel_catv_c1_places: the title with no logo on the line logo (none when the background has the logo in its
-// place, mel_catv_card), the English name of the tile under it (native_title of dunemdb_cache.php: of a title not in
-// English, as those of the catalog are in any interface); the block C1 of the tile (mel_catv_c1) from the line content,
-// of one height whatever the tile; -m- under it
+// corner where the shell shows it on the screen of its folder_key: mel_catv_pane_at of mel_catv_key_titles and the mode
+// of the tile), the places of mel_catv_c1_places: the title with no logo on the line logo (none when the background
+// has the logo in its place, mel_catv_card), the English name of the tile under it (native_title of dunemdb_cache.php:
+// of a title not in English, as those of the catalog are in any interface); the block C1 of the tile (mel_catv_c1)
+// from the line content, of one height whatever the tile; -m- under it
 // the line of the history of a card watched or begun (mel_catv_hist_row; a title of "Мой список" with " · В избранном"
 // at its end, one not watched with these words alone), none - its place empty. Not a tile of a title:
 // - a tile of "На TorrServer" not known by the history (2C, mel_tsr_info): its title, the rest of its name under it,
@@ -160,7 +160,7 @@ function mel_catv_info($in)
         $under = MelKit::text($ml, MEL_K_PX_SECONDARY, MEL_K_C_TEXT2, array('w' => MEL_K_CARD_TEXT_W));
     $places = mel_catv_c1_places('info', $name, $sub, $card['logo'], $d, $under);
     $page = MelKit::page('wide', 'info', array(), $places, mel_catv_pane_at(mel_catv_key_titles(mel_catv_in($in,
-        'folder_key'))));
+        'folder_key')), $on));
     $info = array(
         PluginRowsInfo::info_defs => array(mel_catv_pane($page['defs'])),
         PluginRowsInfo::bg_url => $card['bg'],
