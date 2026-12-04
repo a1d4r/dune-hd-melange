@@ -13,8 +13,8 @@
 // (MelOcKit): the block C1 of its tile as in the info panel (mel_catv_c1; the description of the meta when the tile has
 // none), its title and English name and whether the background has the logo (mel_catv_c1_places); the line of the
 // history of badge $hb (mel_catv_hist_row, null none); of copies on the disk (mel_oc_lib, $ol) the line of that of its
-// latest record (mel_oc_lib_cur), else of the best (owner 18-19.11.2026), with the count of two copies or more - the old
-// line as a box of the kit till К2б (mel_oc_lib_box); with no copy and no "Смотреть" (mel_oc_can_watch: the meta failed)
+// latest record (mel_oc_lib_cur), else of the best (owner 18-19.11.2026), with the count of two copies or more - the line
+// Q1 of the kit (mel_oc_copy_line); with no copy and no "Смотреть" (mel_oc_can_watch: the meta failed)
 // the line why "Не загрузилось" (no line of a title with no card of the Dune: owner 04.12.2026); the head of the first
 // row of $rows when something is below ($more): its title, the hint of what DOWN shows ("Похожие, в ролях и о фильме",
 // by the rows after it) and what goes grey after the title ("Дюна · 8 фильмов", mel_oc_row_head), null none.
@@ -35,7 +35,7 @@ function mel_oc_movie_kit($c, $ol, $hb, $rows, $more)
     if ($ol['lib'])
     {
         $cur = mel_oc_lib_cur($ol['lib'], $ol['hid']);
-        $lib = mel_oc_lib_box($ui, $cur ? $cur : $ol['lib'][0], count($ol['lib']));
+        $lib = mel_oc_copy_line($ui, $cur ? $cur : $ol['lib'][0], count($ol['lib']));
     }
     else if (!mel_oc_can_watch($c))
         $why = mel_tr($ui, 'cat_row_failed');

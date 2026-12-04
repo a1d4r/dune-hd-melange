@@ -1,6 +1,6 @@
 <?php
-// The copies on the disk in the own card: the line "С диска" of a copy of a movie over the buttons (variant Б, owner
-// 20.11.2026) and the line of the copy of an episode in its head (B10) on the UI Kit - the widths by MelKit::w, the
+// The copies on the disk in the own card: the line "С диска" of a copy of a movie over the buttons on its first screen
+// on the kit (mel_oc_copy_line, stage 9 К2б) and the line of the copy of an episode in its head (B10) on the UI Kit - the widths by MelKit::w, the
 // badges the plates b2 of the list of releases (MelKit::b2); the labels as the other lines of the card (mel_oc_label).
 // And the copies of the card: found (mel_oc_lib), the current one (mel_oc_lib_cur, of an episode mel_oc_lib_ep_cur),
 // "Копия на диске…" of MENU, the start (mel_oc_lib_start, of an episode mel_oc_lib_start_ep; mel_oc_lib_input). The window of the copies W2 over the card:
@@ -102,22 +102,36 @@ function mel_oc_lib_line($lang, $copy, $x, $n, $ep = false)
     return array_merge(array($disk), $d);
 }
 
-// The line of copy $copy of $n copies (mel_oc_lib_line from the column of the card) as an item of the kit for the first
-// screen of a movie (stage 9 К2а, mel_oc_movie_page sets it): its box the plates (MEL_K_PLATE_H high, centred on the
-// capitals), MEL_CATV_TEXT_W wide; till the line Q1 of К2б.
+// The line "С диска" of copy $copy of a movie of $n copies on its first screen on the kit (stage 9 К2б, Q1 of F1 of
+// spec/ui-kit-card.md; mel_oc_movie_page sets it): a group "lib" MEL_K_CARD_TEXT_W wide, MelKit::copy_line of
+// "С диска" (lib_from_disk), the badges (mel_lib_copy_parts), the plate of the channels after them and one plate of the
+// size and with two copies or more the tail "2 копии — MENU" (lib_copies, owner 20.11.2026). Wider than the column:
+// whole plates out, in the order of mel_oc_lib_line - the size, then of the size and the tail the one that fits (the
+// tail first), then neither, the plate of the channels, the audio; the resolution and the picture stay. $room: the
+// width it fits in (a test: narrower).
 /**
  * @param string $lang
  * @param MelLibCopy $copy
  * @param int $n
+ * @param int $room
  * @return MelKitItem
  */
-function mel_oc_lib_box($lang, $copy, $n)
+function mel_oc_copy_line($lang, $copy, $n, $room = MEL_K_CARD_TEXT_W)
 {
-    $cy = mel_oc_label_cy(MEL_OC_LIB_Y, MEL_OC_LIB_PX);
-    /** @var list<MelGcComp> $line */
-    $line = mel_oc_lib_line($lang, $copy, MEL_CATV_CARD_X, $n);
-    return MelKit::box($line, MEL_CATV_CARD_X,
-        (int) ceil($cy) - intval(MEL_K_PLATE_H / 2), MEL_CATV_TEXT_W, MEL_K_PLATE_H, $cy);
+    $p = mel_lib_copy_parts($copy, $lang);
+    $more = $n > 1 ? str_replace('{n}', strval($n), mel_gc_plural($lang, $n, 'lib_copies')) : '';
+    $on = array('more' => $more !== '', 'size' => true, 'ch' => true, 'audio' => true);
+    $line = null;
+    foreach (array(array(), array('size' => false), array('more' => false, 'size' => true), array('size' => false),
+        array('ch' => false), array('audio' => false)) as $st)
+    {
+        $on = array_merge($on, $st);
+        $tail = implode(' · ', array_filter(array($on['size'] ? $p['size'] : '', $on['more'] ? $more : ''), 'strlen'));
+        $line = MelKit::copy_line(mel_tr($lang, 'lib_from_disk'), mel_lib_plate_ids($p, $on['audio'], $on['ch']), $tail);
+        if ($line['x1'] - $line['x0'] <= $room)
+            break;
+    }
+    return MelKit::group('lib', $line, array('w' => MEL_K_CARD_TEXT_W));
 }
 
 // The parts of the line of mel_oc_lib_line at $x, the labels at $y, $px, the plates centred on their capitals
