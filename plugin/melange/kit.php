@@ -658,6 +658,23 @@ class MelKit extends MelKitComp
         return $out;
     }
 
+    // The note in the place of the wall when it shows nothing (the filter of «Коллекция» left no title: «Ничего не
+    // нашлось» and «Сбросить фильтр»): the panel $id at the top left of the wall (a kid of wall_box), as wide as the wall
+    // and MEL_K_WALL_STEP high, its $blocks stacked m apart from its top, each centred on the wall; no block - the panel
+    // empty (a change of its children fills it).
+    /**
+     * @param string $id
+     * @param list<MelKitItem> $blocks
+     * @return MelGcComp
+     */
+    public static function wall_note($id, $blocks)
+    {
+        $l = self::wall_list();
+        $s = $blocks ? self::stack_at($blocks, 'm', 0, 'wall note', array('align' => 'center', 'x' => 0, 'w' => $l['w'])) :
+            null;
+        return mel_gc_panel($id, mel_gc_at($l['w'], MEL_K_WALL_STEP, 0, 0), $s !== null ? $s['defs'] : array());
+    }
+
     // The column of the marks of the wall (the letters, the scale of the order of «Коллекция») as the panel $id
     // MEL_K_MARKS_W wide and $h high at 0, 0 (wall_box stands it right of the posters, from their top): the marks
     // $labels from its top a step $h / their count apart, each on the middle of its step and of the column - the column

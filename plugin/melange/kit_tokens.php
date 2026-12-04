@@ -120,6 +120,7 @@ define('MEL_K_DIALOG_W', 1080);
 define('MEL_K_DIALOG_W_MAX', 1440);
 define('MEL_K_DIALOG_PAD', 40);
 define('MEL_K_DIALOG_LINE', 2);
+define('MEL_K_BTN_LINE', 2);
 define('MEL_K_DIALOG_BTN_GAP', 18);
 define('MEL_K_DIALOG_BAR_H', 8);
 define('MEL_K_RATING_H', 40);
@@ -157,6 +158,7 @@ define('MEL_K_MARKS_ON_H', 40);
 define('MEL_K_MARKS_ON_OUT', 6);
 define('MEL_K_MARKS_ON_W', 44);
 define('MEL_K_MARKS_ON_PAD', 10);
+define('MEL_K_WALL_CHIP_TEXT_W', 300);
 
 // The side panel on the right.
 define('MEL_K_PANEL_W', 576);
@@ -352,6 +354,10 @@ function mel_k_pic()
         'k_corner_r12_surface_on_tr' => array('url' => 'plugin_file://img/k_corner_r12_surface_on_tr.90f30309.png', 'w' => 12, 'h' => 12, 'mid' => null, 'ink' => null),
         'k_corner_r12_surface_on_bl' => array('url' => 'plugin_file://img/k_corner_r12_surface_on_bl.996d95bd.png', 'w' => 12, 'h' => 12, 'mid' => null, 'ink' => null),
         'k_corner_r12_surface_on_br' => array('url' => 'plugin_file://img/k_corner_r12_surface_on_br.d9325307.png', 'w' => 12, 'h' => 12, 'mid' => null, 'ink' => null),
+        'k_corner_r12w2_text2_tl' => array('url' => 'plugin_file://img/k_corner_r12w2_text2_tl.8ff591f0.png', 'w' => 12, 'h' => 12, 'mid' => null, 'ink' => null),
+        'k_corner_r12w2_text2_tr' => array('url' => 'plugin_file://img/k_corner_r12w2_text2_tr.73ea5abe.png', 'w' => 12, 'h' => 12, 'mid' => null, 'ink' => null),
+        'k_corner_r12w2_text2_bl' => array('url' => 'plugin_file://img/k_corner_r12w2_text2_bl.d5842464.png', 'w' => 12, 'h' => 12, 'mid' => null, 'ink' => null),
+        'k_corner_r12w2_text2_br' => array('url' => 'plugin_file://img/k_corner_r12w2_text2_br.18339299.png', 'w' => 12, 'h' => 12, 'mid' => null, 'ink' => null),
         'k_corner_r16_qr_tl' => array('url' => 'plugin_file://img/k_corner_r16_qr_tl.e2255a7a.png', 'w' => 16, 'h' => 16, 'mid' => null, 'ink' => null),
         'k_corner_r16_qr_tr' => array('url' => 'plugin_file://img/k_corner_r16_qr_tr.5bb52f30.png', 'w' => 16, 'h' => 16, 'mid' => null, 'ink' => null),
         'k_corner_r16_qr_bl' => array('url' => 'plugin_file://img/k_corner_r16_qr_bl.688235b8.png', 'w' => 16, 'h' => 16, 'mid' => null, 'ink' => null),
@@ -533,7 +539,8 @@ function mel_k_corner()
         'dialog_line' => array('r' => 20, 'ring' => 2, 'color' => '#24FFFFFF', 'tl' => 'k_corner_r20w2_line_tl', 'tr' => 'k_corner_r20w2_line_tr', 'bl' => 'k_corner_r20w2_line_bl', 'br' => 'k_corner_r20w2_line_br', 'o' => '', 'el' => '', 'er' => ''),
         'bar_wait' => array('r' => 4, 'ring' => 0, 'color' => '#38FFFFFF', 'tl' => 'k_corner_r4_bar_wait_tl', 'tr' => 'k_corner_r4_bar_wait_tr', 'bl' => 'k_corner_r4_bar_wait_bl', 'br' => 'k_corner_r4_bar_wait_br', 'o' => '', 'el' => '', 'er' => ''),
         'bar_wait_on' => array('r' => 4, 'ring' => 0, 'color' => '#FFFFFFE0', 'tl' => 'k_corner_r4_text1_tl', 'tr' => 'k_corner_r4_text1_tr', 'bl' => 'k_corner_r4_text1_bl', 'br' => 'k_corner_r4_text1_br', 'o' => '', 'el' => '', 'er' => ''),
-        'qr' => array('r' => 16, 'ring' => 0, 'color' => '#FFFFFFFF', 'tl' => 'k_corner_r16_qr_tl', 'tr' => 'k_corner_r16_qr_tr', 'bl' => 'k_corner_r16_qr_bl', 'br' => 'k_corner_r16_qr_br', 'o' => '', 'el' => '', 'er' => '')
+        'qr' => array('r' => 16, 'ring' => 0, 'color' => '#FFFFFFFF', 'tl' => 'k_corner_r16_qr_tl', 'tr' => 'k_corner_r16_qr_tr', 'bl' => 'k_corner_r16_qr_bl', 'br' => 'k_corner_r16_qr_br', 'o' => '', 'el' => '', 'er' => ''),
+        'btn_line' => array('r' => 12, 'ring' => 2, 'color' => '#FFAFAFA0', 'tl' => 'k_corner_r12w2_text2_tl', 'tr' => 'k_corner_r12w2_text2_tr', 'bl' => 'k_corner_r12w2_text2_bl', 'br' => 'k_corner_r12w2_text2_br', 'o' => '', 'el' => '', 'er' => '')
     );
     return $t;
 }

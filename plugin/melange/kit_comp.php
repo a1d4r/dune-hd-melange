@@ -145,7 +145,8 @@ class MelKitComp extends MelKitLayout
     // in it); the left of the plate at
     // $x, its centre and the line of the label at $y. $state: '' on the surface (btn),
     // focus white on the accent (btn_on), off (disabled) text 3 on the
-    // surface; one geometry for all three, so a screen changes the state by
+    // surface, line text 1 in an outline MEL_K_BTN_LINE (btn_line, the chips of
+    // a filter over the wall of «Коллекция»: B3); one geometry for all four, so a screen changes the state by
     // the children of a panel of the same id (group). $o['w']: its least
     // width, the content centred in it (a button whose label changes keeps
     // its width). The label is never cut: wider than $o['w'], logged and set
@@ -163,7 +164,7 @@ class MelKitComp extends MelKitLayout
     {
         // Rounded once here: text and row would each round a half pixel again.
         $y = (int) round($y);
-        $state = self::state('button', $state, array('focus', 'off'));
+        $state = self::state('button', $state, array('focus', 'off', 'line'));
         $fg = $state === 'off' ? MEL_K_C_TEXT3 : ($state === 'focus' ? MEL_K_C_ON_ACCENT : MEL_K_C_TEXT1);
         $c = self::text_at($label, MEL_K_PX_ROW, $fg, 0, $y);
         if ($icon !== '')
@@ -176,7 +177,8 @@ class MelKitComp extends MelKitLayout
             mel_log("kit: button '$label' is $w px wide, more than $min");
         $w = max($w, $min);
         $c = self::move($c, $x + intval(($w - $cw) / 2) - $c['x0'], 0);
-        $p = self::plate_at($state === 'focus' ? 'btn_on' : 'btn', $x, $y - intval(MEL_K_BTN_H / 2), $w, MEL_K_BTN_H);
+        $p = self::plate_at($state === 'focus' ? 'btn_on' : ($state === 'line' ? 'btn_line' : 'btn'), $x,
+            $y - intval(MEL_K_BTN_H / 2), $w, MEL_K_BTN_H);
         $out = self::on('button', $p, $c);
         // Not base: a row sets a button by its line, as every plate.
         if (isset($c['base']))

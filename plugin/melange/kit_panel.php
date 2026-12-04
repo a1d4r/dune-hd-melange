@@ -10,7 +10,8 @@
 // LEFT, RIGHT, ENTER, RETURN to kp_key with the owner) takes the place of that of the screen. Its description
 // (MelKpDesc), one of:
 //   a menu   title, sub (optional), dim ('dim', the default, or 'dim_strong'), note (optional, under the lines), cur
-//            (optional: the id of the item the cursor opens on), groups:
+//            (optional: the id of the item the cursor opens on), open (optional, true: mel_kp_open puts the submenu of
+//            the item of cur over the panel at once - LEFT and RETURN go back to the panel on that item), groups:
 //            lists of items (MelKpItem), an item array('id', 'label', 'icon', 'detail', 'value', 'picked', 'way', and
 //            'menu' - the description of a submenu, it takes the place of the panel - or 'act' - an action run after
 //            the close: plugin_open_folder of a screen, a handle_user_input of the screen - or 'live' - a
@@ -452,7 +453,8 @@ function mel_kp_map($owner)
 
 // Open panel $d over the screen of record $scr (MelOvlScreen, checked by mel_ovl_open): the overlay with the shade and
 // the panel off the screen on the right, then the panel in its place (post_action: it slides in, if the shell animates
-// it). Not a record: null, logged.
+// it); with open the submenu of the item of cur over it (the cursor of the panel on that item, as ENTER on it).
+// Not a record: null, logged.
 /**
  * @param array<string, mixed> $scr
  * @param MelKpDesc $d
@@ -460,7 +462,10 @@ function mel_kp_map($owner)
  */
 function mel_kp_open($scr, $d)
 {
-    $kp = array('stack' => array(mel_kp_frame($d)));
+    $f = mel_kp_frame($d);
+    $kp = array('stack' => array($f));
+    if (!empty($d['open']) && isset($d['cur']) && isset($f['its'][$d['cur']]['menu']))
+        $kp['stack'][] = mel_kp_frame($f['its'][$d['cur']]['menu']);
     $owner = isset($scr['owner']) && is_string($scr['owner']) ? $scr['owner'] : '';
     $sel = isset($scr['sel']) && is_string($scr['sel']) ? $scr['sel'] : null;
     $slide = mel_ovl_change(array(mel_gc_change(MEL_KP . '_pnl', MelKit::panel_shown(), GCOMP_TRANSITION_DEFAULT)),

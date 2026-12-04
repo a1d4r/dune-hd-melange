@@ -10,7 +10,8 @@
 // to the fields, on the fields the close (kit_panel.php). Needs view_coll.php, collection.php, kit_panel.php,
 // view_catalog.php (mel_catv_runtime). PHP 5.3.6, firmware API only. Types in the PHPDoc: phpstan-types.neon.
 
-// The name of genre $g of the records (mel_lib_genres: its key; other) in language $lang - the one place it is made.
+// The name of genre $g of the records (mel_lib_genres: its key; other) in language $lang - the one place it is made:
+// coll_genre_<key>, the names of the shell (genre_<key> of shell_ext, so they match its filter); another key «Другое».
 /**
  * @param string $g
  * @param string $lang
@@ -18,7 +19,7 @@
  */
 function mel_cv_genre_label($g, $lang)
 {
-    return $g;
+    return mel_tr($lang, 'coll_genre_' . (in_array($g, mel_lib_genres(), true) ? $g : 'other'));
 }
 
 // The label of option $o of field $f of the filter (mel_coll_fields) in language $lang: «Не смотрел», a genre
@@ -125,18 +126,22 @@ function mel_cv_pick_desc($url, $v, $lang)
 }
 
 // ENTER on «Подобрать» of screen $url of state $st (sel_state $json) of view $v: the panel over the screen, its record
-// (MelOvlScreen: the keys of the screen, no timer).
+// (MelOvlScreen: the keys of the screen, no timer); of a chip of field $f at once the options of that field over it
+// (open: LEFT back to the fields on it).
 /**
  * @param string $url
  * @param string $json
  * @param MelCollView $v
  * @param string $lang
+ * @param string $f
  * @return MelAction|null
  */
-function mel_cv_pick_open($url, $json, $v, $lang)
+function mel_cv_pick_open($url, $json, $v, $lang, $f = '')
 {
-    return mel_kp_open(array('owner' => $url, 'map' => mel_cv_acts($url), 'timer' => null, 'sel' => $json),
-        mel_cv_pick_desc($url, $v, $lang));
+    $d = mel_cv_pick_desc($url, $v, $lang);
+    if ($f !== '')
+        $d += array('cur' => "f_$f", 'open' => true);
+    return mel_kp_open(array('owner' => $url, 'map' => mel_cv_acts($url), 'timer' => null, 'sel' => $json), $d);
 }
 
 // The filter of state $S with field $f its options $on (the ids, kp_on of the kit: JSON), '' - every field off
@@ -166,8 +171,9 @@ function mel_cv_pick_filter($S, $f, $on)
 }
 
 // coll_pick: a check of field $in->f (its options $in->kp_on; '' - «Сбросить») in the panel of screen $url of state $S:
-// the filter so, the wall from its start (the focus on the buttons stays there, else on the first tile) behind the
-// panel, the row of the buttons, the column and the panel anew - one change_gcomps; the filter it has, a field not
+// the filter so, the wall from its start (mel_cv_anew: the focus on the buttons stays there, else on the first tile; no
+// title - on «Сбросить фильтр») behind the panel, the row of the buttons, the column and the panel anew - one
+// change_gcomps; the filter it has, a field not
 // known: nothing. A line of the log: the field, the titles shown, the changes, the time, no title.
 /**
  * @param string $url
@@ -183,18 +189,11 @@ function mel_cv_pick($url, $S, $in, $lang)
     $flt = mel_cv_pick_filter($S['f'], $f, isset($in->kp_on) ? $in->kp_on : null);
     if ($flt === null || $flt === $S['f'])
         return null;
-    $N = array_merge($S, array('f' => $flt, 'id' => '', 'at' => 0, 'top' => 0, 'mi' => 0,
-        'z' => $S['z'] === 'btn' ? 'btn' : 'wall'));
-    $v = mel_cv_view($N);
-    $N = mel_cv_fit($v, $N, $lang);
-    $ch = mel_cv_anew_changes($v, $N, $lang);
+    list($N, $v, $ch) = mel_cv_anew($S, array('f' => $flt), $lang);
     $json = mel_cv_sent($url, $N);
     $p = mel_kp_renew($url, mel_cv_pick_desc($url, $v, $lang), $json);
     $ch = array_merge($ch, $p !== null ? $p : array());
     mel_log(sprintf('collection screen: pick %s: %d of %d, %d changes, %.1f ms', $f !== '' ? $f : 'reset', $v['n'],
         $v['total'], count($ch), (microtime(true) - $t) * 1000));
-    return array(GuiAction::handler_string_id => CHANGE_GCOMPS_ACTION_ID, GuiAction::data => array(
-        ChangeGCompsActionData::change_defs => $ch,
-        ChangeGCompsActionData::num_steps => MEL_CV_STEPS,
-        ChangeGCompsActionData::sel_state => $json));
+    return mel_cv_change_act($ch, $json);
 }
