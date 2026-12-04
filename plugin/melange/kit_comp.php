@@ -708,7 +708,7 @@ class MelKitComp extends MelKitLayout
         if (!empty($d['watched']))
         {
             $r = MEL_K_R_MARK;
-            $over[] = self::in_corner(self::on('mark', self::plate_at('mark', 0, 0, 2 * $r, 2 * $r),
+            $over[] = self::in_corner(self::on('mark', self::plate('mark', 2 * $r, 2 * $r),
                 self::icon_at('k_icon_check', MEL_K_ICON_MARK, MEL_K_C_TEXT1, $r, $r)), 'tr', $w, MEL_K_MARK_INSET);
         }
         elseif ($share > 0)
@@ -764,7 +764,7 @@ class MelKitComp extends MelKitLayout
     }
 
     // Mark $m in the middle of a frame $w x $h: its box across, its line (mid) down - the initials of a person with no
-    // photo.
+    // photo, an icon on its plate.
     /**
      * @param MelKitItem $m
      * @param int $w
@@ -796,8 +796,8 @@ class MelKitComp extends MelKitLayout
         if (!empty($d['disk']))
         {
             $p = MEL_K_PLATE_H;
-            $over[] = self::in_corner(self::on('poster_disk', self::plate_at('badge', 0, 0, $p, $p),
-                self::icon_at('k_icon_hard-drive', MEL_K_ICON_POSTER_DISK, MEL_K_C_TEXT1, $p / 2, $p / 2)), 'tr', $w,
+            $over[] = self::in_corner(self::on('poster_disk', self::plate('badge', $p, $p),
+                self::in_middle(self::icon('k_icon_hard-drive', MEL_K_ICON_POSTER_DISK, MEL_K_C_TEXT1), $p, $p)), 'tr', $w,
                 MEL_K_MARK_INSET);
         }
         $frame = self::cell_frame('poster_frame', isset($d['img']) ? (string) $d['img'] : '', $w, MEL_K_POSTER_H, $over);
