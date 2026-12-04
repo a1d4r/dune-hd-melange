@@ -839,27 +839,30 @@ class MelKitComp extends MelKitLayout
         return $out;
     }
 
-    // The empty cell of $kind - still, poster or person - (built once, out of the trace): every cell of a kind is as
-    // high and has its lines where it has (the texts '' keep their places). Another kind: logged once, null.
+    // The empty cell of $kind (built once, out of the trace) and the height of its frame, by the one table of the kinds
+    // (the builder => its frame): every cell of a kind is as high and has its lines where it has (the texts '' keep
+    // their places) - but a person with a name of 2 lines has its second line 1 px higher than here (246..269 against
+    // 247..270, K4b). A text by default in a cell (of the language) would stay of the first language here. Another
+    // kind: logged once, null.
     /**
      * @param string $kind
-     * @return MelKitItem|null
+     * @return array{MelKitItem, int}|null
      */
     private static function cell0($kind)
     {
-        /** @var array<string, MelKitItem> $c */
+        /** @var array<string, array{MelKitItem, int}> $c */
         static $c = array();
+        $frame = array('still' => MEL_K_STILL_H, 'poster' => MEL_K_POSTER_H, 'person' => MEL_K_PERSON_H);
+        if (!isset($frame[$kind]))
+        {
+            self::once("cell $kind", "kit: cell: no kind '$kind'");
+            return null;
+        }
         if (!isset($c[$kind]))
         {
-            if (!in_array($kind, array('still', 'poster', 'person'), true))
-            {
-                self::once("cell $kind", "kit: cell: no kind '$kind'");
-                return null;
-            }
             $t = self::$trace;
             self::$trace = null;
-            $c[$kind] = $kind === 'still' ? self::still(array()) : ($kind === 'poster' ? self::poster(array()) :
-                self::person(array()));
+            $c[$kind] = array(self::$kind(array()), $frame[$kind]);
             self::$trace = $t;
         }
         return $c[$kind];
@@ -873,12 +876,13 @@ class MelKitComp extends MelKitLayout
     public static function cell_h($kind)
     {
         $c = self::cell0($kind);
-        return $c ? $c['bottom'] - $c['top'] : 0;
+        return $c ? $c[0]['bottom'] - $c[0]['top'] : 0;
     }
 
     // The bands of the lines under the frame of a cell of $kind (bands of cell0) from its top: where they are in a strip,
-    // its cells with their tops at the top of the strip, whatever they show. What is over the frame (the rating, the
-    // initials) is of the picture: an edge of the screen cuts it with it. Another kind: logged once, none.
+    // its cells with their tops at the top of the strip, whatever they show (a person with a name of 2 lines: not to a
+    // pixel, cell0). What is over the frame (the rating, the initials) is of the picture: an edge of the screen cuts it
+    // with it. Another kind: logged once, none.
     /**
      * @param string $kind
      * @return list<array{int, int}>
@@ -886,12 +890,11 @@ class MelKitComp extends MelKitLayout
     public static function cell_bands($kind)
     {
         $c = self::cell0($kind);
-        $frame = array('still' => MEL_K_STILL_H, 'poster' => MEL_K_POSTER_H, 'person' => MEL_K_PERSON_H);
         $out = array();
-        foreach ($c ? self::bands($c) : array() as $b)
+        foreach ($c ? self::bands($c[0]) : array() as $b)
         {
-            if ($b[0] - $c['top'] >= $frame[$kind])
-                $out[] = array($b[0] - $c['top'], $b[1] - $c['top']);
+            if ($b[0] - $c[0]['top'] >= $c[1])
+                $out[] = array($b[0] - $c[0]['top'], $b[1] - $c[0]['top']);
         }
         return $out;
     }

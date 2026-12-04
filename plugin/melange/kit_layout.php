@@ -593,14 +593,11 @@ class MelKitLayout
             $lines = self::lines(mel_clean(self::utf8($s)), $px, $face, $n, $o);
         if (!$lines)
             $lines = array('');
-        // The box: h - px even, so the capitals are centred in it to a pixel.
-        $h = $px + 2 * (int) ceil($px / 4);
+        $h = self::label_h($px);
         $cap = self::cap($px);
         $line = MEL_K_LINE_MID * $px;
         $base = (int) round($y + $line);
-        // The box of that baseline, LAYOUT_FIX [device, the probe of the metric]: base = top + (h - px) / 2 +
-        // round((px + cap) / 2).
-        $top = $base - intval(($h - $px) / 2) - (int) round(($px + $cap) / 2);
+        $top = $base - self::label_dy($h, $px);
         $step = $px + $ls;
         $more = $face !== '' ? array(GCompTtfLabelDef::font_face => $face) : array();
         $defs = array();
@@ -635,12 +632,36 @@ class MelKitLayout
         return isset($caps[$px]) ? $caps[$px] : 0.7135 * $px;
     }
 
+    // The height of the box of a label of $px (text_at): h - px even, so the capitals are centred in it to a pixel.
+    /**
+     * @param int $px
+     * @return int
+     */
+    private static function label_h($px)
+    {
+        return $px + 2 * (int) ceil($px / 4);
+    }
+
+    // From the top of the box (h) of a label of $px to its baseline, LAYOUT_FIX [device, the probe of the metric]:
+    // (h - px) / 2 + round((px + cap) / 2). text_at sets the box by the baseline, bands the baseline by the box.
+    /**
+     * @param int $h
+     * @param int $px
+     * @return int
+     */
+    private static function label_dy($h, $px)
+    {
+        return intval(($h - $px) / 2) + (int) round(($px + self::cap($px)) / 2);
+    }
+
     // The bands of the ink of the lines of item $it, in its coordinates: of each label (a line of text_at) from the top
     // of its capitals to the bottom of its descenders - the edges a text has in row and stack -, at any depth of its
     // panels (a group, a strip, a place of a page); an empty line too (a text '' keeps its place). Where an edge of a
     // clip cuts no line (the stops of the own card, C1 of spec/ui-kit-card.md). Of a label the baseline by LAYOUT_FIX,
     // as text_at sets its box (from the top left of its parent, as move has it); one set by a sibling (base_id,
-    // base_to_prev): logged once, none.
+    // base_to_prev): logged once, none; a box not of text_at (another h, valign, base_valign: a label not of kit)
+    // logged once, its band by the same formula (off). The labels over pictures (the rating, the initials) are bands
+    // too: the lines of a screen are of its places (cell_bands of a strip), not of its page whole.
     /**
      * @param MelKitItem $it
      * @return list<array{int, int}>
@@ -679,9 +700,15 @@ class MelKitLayout
             if ($d[GComponentDef::kind] !== GCOMPONENT_TTF_LABEL)
                 continue;
             $px = (int) $d[GComponentDef::specific_def][GCompTtfLabelDef::font_size];
-            $cap = self::cap($px);
-            $base = $y + intval(($g[GCompGeometryDef::h] - $px) / 2) + (int) round(($px + $cap) / 2);
-            $out[] = array($base - (int) round($cap), $base + (int) round(MEL_K_LINE_DESC * $px));
+            $h = (int) $g[GCompGeometryDef::h];
+            if ($h !== self::label_h($px) || !empty($a[GCompAlignDef::valign])
+                || !empty($a[GCompAlignDef::base_valign]))
+            {
+                $id = isset($d[GComponentDef::id]) ? (string) $d[GComponentDef::id] : '';
+                self::once("bands box $id", "kit: bands: '$id' not in a box of text_at (h $h, px $px), its band off");
+            }
+            $base = $y + self::label_dy($h, $px);
+            $out[] = array($base - (int) round(self::cap($px)), $base + (int) round(MEL_K_LINE_DESC * $px));
         }
         return $out;
     }
