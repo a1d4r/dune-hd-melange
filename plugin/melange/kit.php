@@ -748,7 +748,8 @@ class MelKit extends MelKitComp
     // window round the focus, children_merge_mode) is the caller's; their groups are of strip_cells. The strip $s
     // (MelKitStrip): id; n, its cells; w x h, the item of a cell the ring goes round, from the top left of the cell;
     // ch, the height of a cell (the clip as high); step, a cell to the next; vis, the cells whole in the window; lead,
-    // the slots the ring walks before the panel moves.
+    // the slots the ring walks before the panel moves; nc and div, none or 0 no line: the line after the first nc cells
+    // (the parts of a franchise, the director before the cast; c6), div more between them and the rest.
 
     // Cell $k of strip $s within 0 .. n - 1 (another: logged once, the nearest; no cells: 0, no line).
     /**
@@ -817,6 +818,18 @@ class MelKit extends MelKitComp
         return $s['id'] . 'rg';
     }
 
+    // The x of cell $i of strip $s in its panel <id>st: step apart, div more after the first nc (the line between).
+    /**
+     * @param MelKitStrip $s
+     * @param int $i
+     * @return int
+     */
+    public static function strip_x($s, $i)
+    {
+        $i = (int) $i;
+        return $i * $s['step'] + (isset($s['nc'], $s['div']) && $s['nc'] > 0 && $i >= $s['nc'] ? $s['div'] : 0);
+    }
+
     // The geometry of the panel <id>st of strip $s in its clip with cell $off at the left slot.
     /**
      * @param MelKitStrip $s
@@ -825,7 +838,7 @@ class MelKit extends MelKitComp
      */
     public static function strip_place($s, $off)
     {
-        return mel_gc_at(max(1, $s['n']) * $s['step'], $s['h'], MEL_K_RING_W - $off * $s['step'], MEL_K_RING_W);
+        return mel_gc_at(self::strip_x($s, max(1, $s['n'])), $s['h'], MEL_K_RING_W - self::strip_x($s, $off), MEL_K_RING_W);
     }
 
     // The geometry of the ring <id>rg of strip $s in its clip round cell $k (strip_k) with cell $off at the left slot.
@@ -837,8 +850,8 @@ class MelKit extends MelKitComp
      */
     public static function strip_ring_place($s, $k, $off)
     {
-        return mel_gc_at($s['w'] + 2 * MEL_K_RING_W, $s['h'] + 2 * MEL_K_RING_W, (self::strip_k($s, $k) - $off) *
-            $s['step'], 0);
+        return mel_gc_at($s['w'] + 2 * MEL_K_RING_W, $s['h'] + 2 * MEL_K_RING_W, self::strip_x($s, self::strip_k($s, $k))
+            - self::strip_x($s, $off), 0);
     }
 
     // The children of the ring <id>rg of strip $s: the plate ring round the item of a cell when the strip has the focus
@@ -857,7 +870,8 @@ class MelKit extends MelKitComp
     }
 
     // The cells $cells of strip $s (index => item, built from (0, 0)) as the children of its panel <id>st: each the
-    // group <id>c<index> at its place in the panel.
+    // group <id>c<index> at its place in the panel (strip_x). The line <id>dv (list_rule's, h high) in the middle of
+    // the room after cell nc - 1, in its group: it comes and goes with that cell in the window of the caller.
     /**
      * @param MelKitStrip $s
      * @param array<int, MelKitItem> $cells
@@ -866,8 +880,22 @@ class MelKit extends MelKitComp
     private static function strip_groups($s, $cells)
     {
         $out = array();
+        $nc = isset($s['nc'], $s['div']) && $s['nc'] < $s['n'] ? $s['nc'] : 0;
         foreach ($cells as $i => $it)
-            $out[] = self::group(self::strip_cell_id($s, $i), self::move($it, $i * $s['step'] - $it['x0'], -$it['top']));
+        {
+            $g = self::group(self::strip_cell_id($s, $i), self::move($it, self::strip_x($s, $i) - $it['x0'], -$it['top']));
+            if ($nc > 0 && $i === $nc - 1)
+            {
+                $gap = self::strip_x($s, $nc) - self::strip_x($s, $i);
+                $dv = self::move(self::area(MEL_K_LIST_RULE, $s['h'], MEL_K_C_LINE), $s['w'] + intval(($gap - $s['w']
+                    - MEL_K_LIST_RULE) / 2), 0);
+                $d = $dv['defs'][0];
+                $d[GComponentDef::id] = "{$s['id']}dv";
+                $g['defs'][0][GComponentDef::specific_def][GCompPanelDef::children][] = $d;
+                $g['ids'][] = "{$s['id']}dv";
+            }
+            $out[] = $g;
+        }
         return $out;
     }
 
