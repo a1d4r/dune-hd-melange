@@ -153,14 +153,17 @@ class MelKitComp extends MelKitLayout
     // the children of a panel of the same id (group). $o['size']: 'sm' - the
     // small button, MEL_K_BTN_SM_H high, the label MEL_K_PX_BTN_SM between
     // the pads MEL_K_BTN_SM_PAD (in a row of buttons it stands on their middle
-    // by its line, as every plate); another size: logged, the button. $o['w']: its least
+    // by its line, as every plate); another size: logged, the button. $o['card']: a button of
+    // the own card, its surface card_surface (btn_card, opaque over the
+    // fanart); the buttons of a window stay on theirs. No label (''), $o['card']: a
+    // square MEL_K_BTN_H, the icon in its centre (the heart). $o['w']: its least
     // width, the content centred in it (a button whose label changes keeps
     // its width). $o['fit']: the other labels it may show in its place; its
     // least width that of button_w() of them and $label, so the label changes
     // in place («В избранное» / «В избранном») and nothing beside it moves.
     // The label is never cut: wider than $o['w'], logged and set
-    // whole. label_base: the baseline of its label. No label, an icon: the
-    // round button, 2 * MEL_K_R_BTN_ROUND (MEL_K_BTN_H) across on the circle
+    // whole. label_base: the baseline of its label. No label, an icon, not on
+    // the card: the round button, 2 * MEL_K_R_BTN_ROUND (MEL_K_BTN_H) across on the circle
     // btn_round (focus btn_round_on), the icon in its middle (a magnifier,
     // say); $o['w'] not minded.
     /**
@@ -181,19 +184,19 @@ class MelKitComp extends MelKitLayout
         if ($size !== '' && $size !== 'sm')
             self::once("button size $size", "kit: button: no size '$size', the button");
         $sm = $size === 'sm';
-        // No label: the round button, no outline, no small size (logged, the round button).
-        $round = $label === '' && $icon !== '';
+        // No label: the round button, no outline, no small size (logged, the round button); on the card the square.
+        $round = $label === '' && $icon !== '' && empty($o['card']);
         if ($round && ($sm || $state === 'line'))
             self::once("button round $size$state", "kit: button: no round button '$size$state', the round button");
         $h = $round ? 2 * MEL_K_R_BTN_ROUND : ($sm ? MEL_K_BTN_SM_H : MEL_K_BTN_H);
         $pad = $sm ? MEL_K_BTN_SM_PAD : MEL_K_BTN_PAD;
         $fg = $state === 'off' ? MEL_K_C_TEXT3 : ($state === 'focus' ? MEL_K_C_ON_ACCENT : MEL_K_C_TEXT1);
-        $c = self::text_at($label, $sm ? MEL_K_PX_BTN_SM : MEL_K_PX_ROW, $fg, 0, $y);
+        $c = $label !== '' ? self::text_at($label, $sm ? MEL_K_PX_BTN_SM : MEL_K_PX_ROW, $fg, 0, $y) : null;
         if ($icon !== '')
-            $c = self::row_at($round ? array(self::icon($icon, MEL_K_ICON_BUTTON, $fg)) :
-                array(self::icon($icon, MEL_K_ICON_BUTTON, $fg), $c), MEL_K_ICON_GAP_BUTTON, 0, $y, 'button');
-        $cw = $c['x1'] - $c['x0'];
-        $w = $round ? $h : $cw + 2 * $pad;
+            $c = self::row_at(array_merge(array(self::icon($icon, MEL_K_ICON_BUTTON, $fg)), $c !== null ? array($c) : array()),
+                MEL_K_ICON_GAP_BUTTON, 0, $y, 'button');
+        $cw = $c !== null ? $c['x1'] - $c['x0'] : 0;
+        $w = $label !== '' ? $cw + 2 * $pad : $h;
         $min = isset($o['w']) && !$round ? (int) $o['w'] : 0;
         if (isset($o['fit']))
         {
@@ -205,10 +208,18 @@ class MelKitComp extends MelKitLayout
         if ($min && $w > $min)
             mel_log("kit: button '$label' is $w px wide, more than $min");
         $w = max($w, $min);
-        $c = self::move($c, $x + intval(($w - $cw) / 2) - $c['x0'], 0);
-        $key = $round ? ($state === 'focus' ? 'btn_round_on' : 'btn_round') :
-            ($state === 'focus' ? 'btn_on' : ($state === 'line' ? 'btn_line' : 'btn'));
+        $key = $round ? ($state === 'focus' ? 'btn_round_on' : 'btn_round') : ($state === 'focus' ? 'btn_on'
+            : ($state === 'line' ? 'btn_line' : (empty($o['card']) ? 'btn' : 'btn_card')));
         $p = self::plate_at($key, $x, $y - intval($h / 2), $w, $h);
+        if ($c === null)
+        {
+            // Nothing on it: the plate, its line its centre.
+            $p['kind'] = 'button';
+            $p['mid'] = $p['cy'] = $y;
+            $p['caps'] = false;
+            return $p;
+        }
+        $c = self::move($c, $x + intval(($w - $cw) / 2) - $c['x0'], 0);
         $out = self::on('button', $p, $c);
         // Not base: a row sets a button by its line, as every plate.
         if (isset($c['base']))
@@ -232,7 +243,7 @@ class MelKitComp extends MelKitLayout
 
     // The least width of a button of button_at() with the icon $icon that
     // holds each of $labels: its plate as wide as the widest of them, with no
-    // component built.
+    // component built ('': the square MEL_K_BTN_H).
     /**
      * @param list<string> $labels
      * @param string $icon
@@ -240,20 +251,20 @@ class MelKitComp extends MelKitLayout
      */
     public static function button_w($labels, $icon)
     {
+        $iw = $icon !== '' ? self::icon_w($icon, MEL_K_ICON_BUTTON) + MEL_K_ICON_GAP_BUTTON : 0;
         $w = 0;
         foreach ($labels as $l)
-            $w = max($w, self::w(mel_clean(self::utf8((string) $l)), MEL_K_PX_ROW));
-        if ($icon !== '')
-            $w += self::icon_w($icon, MEL_K_ICON_BUTTON) + MEL_K_ICON_GAP_BUTTON;
-        return $w + 2 * MEL_K_BTN_PAD;
+            $w = max($w, (string) $l === '' ? MEL_K_BTN_H
+                : self::w(mel_clean(self::utf8((string) $l)), MEL_K_PX_ROW) + $iw + 2 * MEL_K_BTN_PAD);
+        return $w;
     }
 
-    // A square button MEL_K_BTN_H x MEL_K_BTN_H, the icon $icon
-    // (MEL_K_ICON_BUTTON, text 1) in its centre, that on focus ($state
-    // 'focus') grows into the button of $label with that icon, white on the
-    // accent - the heart of the card, «♡ В избранное». One group $id as wide
-    // as that button with the widest of $label and $fit (button_w), the left
-    // of the square at the left of the group: on a step of the focus and when
+    // A square button MEL_K_BTN_H x MEL_K_BTN_H of the card (button with no
+    // label, card_surface), the icon $icon (MEL_K_ICON_BUTTON, text 1) in its
+    // centre, that on focus ($state 'focus') grows into the button of $label
+    // with that icon, white on the accent - the heart of the card, «♡ В
+    // избранное». One group $id as wide as the widest of the square, $label
+    // and $fit (button_w), the left of the square at the left of the group: on a step of the focus and when
     // the label changes («В избранное» / «В избранном», k_icon_heart /
     // k_icon_heart-filled) only its children change - neither the group nor
     // what stands beside it moves. Its line: the centre of the plate, as of
@@ -269,23 +280,17 @@ class MelKitComp extends MelKitLayout
     public static function icon_button($id, $icon, $label, $state = '', $fit = array())
     {
         $state = self::state('icon_button', $state, array('focus'));
-        $w = self::button_w(array_merge(array($label), $fit), $icon);
-        if ($state === 'focus')
-            $it = self::button($label, $icon, 'focus', array('fit' => $fit));
-        else
-        {
-            // The square centred on the line 0, as the plate of a button.
-            $h = MEL_K_BTN_H;
-            $it = self::on('button', self::plate_at('btn', 0, -intval($h / 2), $h, $h),
-                self::icon_at($icon, MEL_K_ICON_BUTTON, MEL_K_C_TEXT1, intval($h / 2), 0));
-        }
-        return self::group($id, $it, array('w' => $w));
+        $focus = $state === 'focus';
+        $it = self::button($focus ? $label : '', $icon, $state, $focus ? array('fit' => $fit, 'card' => true)
+            : array('card' => true));
+        return self::group($id, $it, array('w' => self::button_w(array_merge(array('', $label), $fit), $icon)));
     }
 
     // The head of a row of a page, $w wide (the span of its place, MelKit::span): the title (MEL_K_PX_ROW_TITLE,
     // text 1) at its left and the hint «$hint ⌄» at its right edge - MEL_K_PX_ROW_HINT text 2 -xs- k_icon_chevron-down
     // (MEL_K_ICON_ROW_HINT, text 2), its strokes at the right - on the baseline of the title. The title is cut
-    // («…») to what the hint leaves of $w past l; no hint (''): the title alone, the head that wide all the same.
+    // («…») to what the hint leaves of $w past l; no hint (''): the title alone, the head that wide all the same. A hint
+    // wider than its place, $w - l - xs - the chevron: logged, cut («…») to it, no title - the head never past $w.
     /**
      * @param string $title
      * @param string $hint
@@ -299,13 +304,24 @@ class MelKitComp extends MelKitLayout
         $room = $w;
         if ($hint !== '')
         {
-            $tail = array(self::text($hint, MEL_K_PX_ROW_HINT, MEL_K_C_TEXT2),
-                self::icon('k_icon_chevron-down', MEL_K_ICON_ROW_HINT, MEL_K_C_TEXT2));
-            $room -= $tail[0]['x1'] - $tail[0]['x0'] + MEL_K_GAP_XS + ($tail[1]['x1'] - $tail[1]['x0']) + MEL_K_GAP_L;
+            $ch = self::icon('k_icon_chevron-down', MEL_K_ICON_ROW_HINT, MEL_K_C_TEXT2);
+            $max = max(0, $w - MEL_K_GAP_L - MEL_K_GAP_XS - ($ch['x1'] - $ch['x0']));
+            $t = self::text($hint, MEL_K_PX_ROW_HINT, MEL_K_C_TEXT2);
+            $tw = $t['x1'] - $t['x0'];
+            if ($tw > $max)
+            {
+                mel_log("kit: row_head: the hint '$hint' is $tw px wide, more than $max; cut, no title");
+                $t = self::text($hint, MEL_K_PX_ROW_HINT, MEL_K_C_TEXT2, array('w' => $max));
+                $room = 0;
+            }
+            else
+                $room -= $t['x1'] - $t['x0'] + MEL_K_GAP_XS + ($ch['x1'] - $ch['x0']) + MEL_K_GAP_L;
+            $tail = array($t, $ch);
         }
-        $items = array_merge(array(self::text($title, MEL_K_PX_ROW_TITLE, MEL_K_C_TEXT1, array('w' => max(0, $room))),
-            self::spring()), $tail);
-        return self::row($items, array('l', 'xs'), 'row_head', array('w' => $w));
+        $head = $room > 0 || $hint === ''
+            ? array(self::text($title, MEL_K_PX_ROW_TITLE, MEL_K_C_TEXT1, array('w' => max(0, $room)))) : array();
+        return self::row(array_merge($head, array(self::spring()), $tail), $head ? array('l', 'xs') : 'xs', 'row_head',
+            array('w' => $w));
     }
 
     // A chip MEL_K_CHIP_H high: $text (MEL_K_PX_CAPTION) in the colour of

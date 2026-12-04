@@ -359,6 +359,10 @@ function mel_k_pic()
         'k_corner_r12_accent_tr' => array('url' => 'plugin_file://img/k_corner_r12_accent_tr.06563718.png', 'w' => 12, 'h' => 12, 'mid' => null, 'ink' => null),
         'k_corner_r12_accent_bl' => array('url' => 'plugin_file://img/k_corner_r12_accent_bl.0276802f.png', 'w' => 12, 'h' => 12, 'mid' => null, 'ink' => null),
         'k_corner_r12_accent_br' => array('url' => 'plugin_file://img/k_corner_r12_accent_br.e329703b.png', 'w' => 12, 'h' => 12, 'mid' => null, 'ink' => null),
+        'k_corner_r12_card_surface_tl' => array('url' => 'plugin_file://img/k_corner_r12_card_surface_tl.a834342f.png', 'w' => 12, 'h' => 12, 'mid' => null, 'ink' => null),
+        'k_corner_r12_card_surface_tr' => array('url' => 'plugin_file://img/k_corner_r12_card_surface_tr.728b1222.png', 'w' => 12, 'h' => 12, 'mid' => null, 'ink' => null),
+        'k_corner_r12_card_surface_bl' => array('url' => 'plugin_file://img/k_corner_r12_card_surface_bl.8284214f.png', 'w' => 12, 'h' => 12, 'mid' => null, 'ink' => null),
+        'k_corner_r12_card_surface_br' => array('url' => 'plugin_file://img/k_corner_r12_card_surface_br.d20cb96d.png', 'w' => 12, 'h' => 12, 'mid' => null, 'ink' => null),
         'k_corner_r12_surface_tl' => array('url' => 'plugin_file://img/k_corner_r12_surface_tl.74f5123b.png', 'w' => 12, 'h' => 12, 'mid' => null, 'ink' => null),
         'k_corner_r12_surface_tr' => array('url' => 'plugin_file://img/k_corner_r12_surface_tr.3a02784a.png', 'w' => 12, 'h' => 12, 'mid' => null, 'ink' => null),
         'k_corner_r12_surface_bl' => array('url' => 'plugin_file://img/k_corner_r12_surface_bl.a6746e12.png', 'w' => 12, 'h' => 12, 'mid' => null, 'ink' => null),
@@ -535,6 +539,7 @@ function mel_k_corner()
     static $t = array(
         'btn' => array('r' => 12, 'ring' => 0, 'color' => '#24FFFFFF', 'tl' => 'k_corner_r12_surface_tl', 'tr' => 'k_corner_r12_surface_tr', 'bl' => 'k_corner_r12_surface_bl', 'br' => 'k_corner_r12_surface_br', 'o' => '', 'el' => '', 'er' => ''),
         'btn_on' => array('r' => 12, 'ring' => 0, 'color' => '#FF366CFF', 'tl' => 'k_corner_r12_accent_tl', 'tr' => 'k_corner_r12_accent_tr', 'bl' => 'k_corner_r12_accent_bl', 'br' => 'k_corner_r12_accent_br', 'o' => '', 'el' => '', 'er' => ''),
+        'btn_card' => array('r' => 12, 'ring' => 0, 'color' => '#FF242424', 'tl' => 'k_corner_r12_card_surface_tl', 'tr' => 'k_corner_r12_card_surface_tr', 'bl' => 'k_corner_r12_card_surface_bl', 'br' => 'k_corner_r12_card_surface_br', 'o' => '', 'el' => '', 'er' => ''),
         'tab' => array('r' => 26, 'ring' => 0, 'color' => '#29FFFFFF', 'tl' => 'k_corner_r26_surface_on_tl', 'tr' => 'k_corner_r26_surface_on_tr', 'bl' => 'k_corner_r26_surface_on_bl', 'br' => 'k_corner_r26_surface_on_br', 'o' => '', 'el' => '', 'er' => ''),
         'tab_on' => array('r' => 26, 'ring' => 0, 'color' => '#FF366CFF', 'tl' => 'k_corner_r26_accent_tl', 'tr' => 'k_corner_r26_accent_tr', 'bl' => 'k_corner_r26_accent_bl', 'br' => 'k_corner_r26_accent_br', 'o' => '', 'el' => '', 'er' => ''),
         'sort' => array('r' => 12, 'ring' => 0, 'color' => '#29FFFFFF', 'tl' => 'k_corner_r12_surface_on_tl', 'tr' => 'k_corner_r12_surface_on_tr', 'bl' => 'k_corner_r12_surface_on_bl', 'br' => 'k_corner_r12_surface_on_br', 'o' => '', 'el' => '', 'er' => ''),
