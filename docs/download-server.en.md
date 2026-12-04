@@ -48,11 +48,11 @@ You need: a download app on the Dune, for example 1DM. In 1DM, turn on "Skip dow
 
 1. In the Lampac online list, go to a film or an episode and press **POP UP** → "Open in an app".
 
-   <!-- frame: download-server-lampac-app.jpg — Lampac online list, the Actions panel on the right, focus on Open in an app -->
+   <img src="../screenshots/download-server-lampac-app.jpg" alt="Lampac online list for Attack on Titan (2013), the Actions panel on the right, focus on Open in an app" width="100%">
 
-2. In the "Open with" window, choose 1DM. The download appears in the 1DM list.
+2. In the "Open with" window, choose 1DM and press "Just once". The download appears in the 1DM list.
 
-   <!-- frame: download-server-lampac-app-pick.jpg — the Android "Open with" window, 1DM in focus -->
+   <img src="../screenshots/download-server-lampac-app-pick.jpg" alt="The Android Open with window with a list of apps, focus on 1DM+, Just once and Always buttons at the bottom" width="100%">
 
 ## If it did not work
 
