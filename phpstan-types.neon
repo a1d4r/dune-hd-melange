@@ -491,9 +491,10 @@ parameters:
         MelTsiParams: 'array{h: string, n: string, l: string, e: string}'
         # A stream request (mel_fetch, main.php).
         MelFetch: 'array{rows: list<MelRow>, errors: MelErrors}|array{error: string, detail: string, errors?: MelErrors}'
-        # Progress of the releases of a list (mel_wh_progress, history.php):
+        # Progress of the releases of a list (mel_wh_progress, mel_wh_seen, history.php):
         # the tail of our uid of the history after "aio:<dune id>:<s>:<e>:" =>
-        # share in (0, 1]. Our uids end in an infoHash (40 hex: a string key);
+        # share in [0, 1]: 0.0 (mel_wh_seen alone) - the history icon with no bar,
+        # so a mark is isset, a bar > 0. Our uids end in an infoHash (40 hex: a string key);
         # a record of the history not written by us may end in a decimal
         # number, which PHP makes an int key - no infoHash matches it.
         MelProgress: 'array<int|string, float>'
@@ -512,7 +513,7 @@ parameters:
         # rows), the group of them unfolded, rows, lines.
         MelGcLv: 'array{t: int, o: bool, n: int, l: int}'
         # Columns of the list (mel_gc_cols, view_gcomps.php): x and width;
-        # an empty column is not there.
+        # an empty column is not there; mark: of the history icon.
         MelGcCols: '''
             array{
                 icon: array{int, int},
@@ -522,7 +523,8 @@ parameters:
                 audio?: array{int, int},
                 size?: array{int, int},
                 langs?: array{int, int},
-                tracker?: array{int, int}
+                tracker?: array{int, int},
+                mark?: array{int, int}
             }
         '''
         # GComps of the shell (gcomps.php). GCompAlignDef: its non-zero

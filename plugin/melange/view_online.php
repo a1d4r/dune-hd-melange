@@ -926,7 +926,9 @@ function mel_lpv_cols_st($v, $L)
 // MelKit::group_line from $c[0]: its name, the number of its rows dimmed ("12 потоков"), the chevron: down folded, up
 // unfolded; a row under it - the voice MEL_LPV_INDENT after $c[0], on the first line of the screen the balancer dimmed
 // before it (-l- at least after it); a row alone - the balancer from $c[0] and the voice from $c[1]; a row watched: the
-// bar of the share (MelKit::list_bar). The line "Ещё N источников — Обновить", dimmed.
+// bar of the share (MelKit::list_bar). A row marked watched (mel_lpv_seen) the history icon -s- after its voice, a
+// balancer folded with one inside after its chevron (variant C of the owner 04.12.2026). The line "Ещё N источников —
+// Обновить", dimmed.
 /**
  * @param MelLpView $v
  * @param list<MelLpLine> $L
@@ -977,6 +979,10 @@ function mel_lpv_row_items($v, $L, $j, $c, $on, $top, $lang)
         $qt = MelKit::text(mel_lpv_tr($lang, 'lp_side_q', array('q' => $l['q'])), MEL_K_PX_ROW, $fg);
         $room -= $qt['x1'] - $qt['x0'] + MEL_K_GAP_M;
     }
+    $seen = mel_lpv_seen($v, $l);
+    $mark = $seen ? MelKit::icon('k_icon_history', MEL_K_ICON_LIST_HISTORY, $on ? MEL_K_C_ON_ACCENT2 : MEL_K_C_TEXT2) : null;
+    if ($mark)
+        $room -= $mark['x1'] - $mark['x0'] + MEL_K_GAP_S;
     if ($l['k'] === 'head' || $l['k'] === 'shut')
         $it[] = MelKit::group_line(MelKit::cut($r['src'], MEL_K_PX_ROW, '', MEL_LPV_SRC_W),
             $l['n'] . ' ' . mel_gc_plural($lang, $l['n'], 'lp_streams'), $l['k'] === 'head', $on);
@@ -994,6 +1000,11 @@ function mel_lpv_row_items($v, $L, $j, $c, $on, $top, $lang)
         $it[] = MelKit::text(mel_lpv_voice_text($v, $r, $lang), MEL_K_PX_ROW, $fg,
             array('w' => max(40, MEL_GC_PAD + $room - $c[0] - $sw)));
     }
+    if ($mark)
+    {
+        $it[] = $mark;
+        $gaps[] = 's';
+    }
     if ($qt)
     {
         $it[] = MelKit::spring();
@@ -1009,6 +1020,32 @@ function mel_lpv_row_items($v, $L, $j, $c, $on, $top, $lang)
         $d = array_merge($d, $bar['defs']);
     }
     return $d;
+}
+
+// Line $l of view $v (mel_lpv_lines) is marked watched: a row of it (row, one) whose key is of the progress of the view
+// (gc_prog, mel_wh_seen: a share of this movie or episode, or the key of the latest record of the card - the voice of
+// the last episode of a series), a balancer folded (shut) with such a row among those the screen shows (mel_lpv_shown).
+/**
+ * @param MelLpView $v
+ * @param MelLpLine $l
+ * @return bool
+ */
+function mel_lpv_seen($v, $l)
+{
+    $prog = isset($v['gc_prog']) ? $v['gc_prog'] : array();
+    if (!$prog || !isset($v['rows'][$l['i']]))
+        return false;
+    if ($l['k'] === 'row' || $l['k'] === 'one')
+        return isset($prog[$v['rows'][$l['i']]['key']]);
+    if ($l['k'] !== 'shut')
+        return false;
+    $path = $v['rows'][$l['i']]['path'];
+    foreach (mel_lpv_shown($v) as $i)
+    {
+        if ($v['rows'][$i]['path'] === $path && isset($prog[$v['rows'][$i]['key']]))
+            return true;
+    }
+    return false;
 }
 
 // The builder of a line of view $v of lines $L (mel_gc_list_box, mel_gc_cursor_changes), its columns $c, $top the first
@@ -1209,7 +1246,7 @@ function mel_lpv_folder_view($st, $sel_state)
     list($sel, $top) = mel_lpv_pos($st['lp'], isset($st['lp']['gc_new']) ? null : $sel_state);
     unset(Mel::$state['lp']['gc_new']);
     Mel::$state['lp']['gc'] = array($sel, $top);
-    $st['lp']['gc_prog'] = Mel::$state['lp']['gc_prog'] = mel_wh_progress($st);
+    $st['lp']['gc_prog'] = Mel::$state['lp']['gc_prog'] = mel_wh_seen($st);
     // The columns, counted once a full view (mel_lpv_cols_st).
     $L = mel_lpv_lines($st['lp']);
     $st['lp']['gc_cols'] = Mel::$state['lp']['gc_cols'] = mel_lpv_cols($st['lp'], $L);
@@ -1265,7 +1302,7 @@ function mel_lpv_move($in, $st)
 
 // Back from the player (mel_finish): lazy episodes played another episode of the season of the list
 // (MelLpv::$played) - the list of that one, its rows and cursor kept (as mel_finish of the releases);
-// else the bars of the rows whose share changed, else nothing.
+// else the lines on the screen whose share or mark (mel_lpv_seen) changed, else nothing.
 /**
  * @param MelState $st
  * @return MelAction|null
@@ -1282,7 +1319,7 @@ function mel_lpv_finish($st)
     }
     $v = $st['lp'];
     $old = isset($v['gc_prog']) ? $v['gc_prog'] : array();
-    $v['gc_prog'] = Mel::$state['lp']['gc_prog'] = mel_wh_progress($st);
+    $v['gc_prog'] = Mel::$state['lp']['gc_prog'] = mel_wh_seen($st);
     list($sel, $top) = mel_lpv_pos($v, null);
     $lang = mel_gc_lang($st);
     $L = mel_lpv_lines($v);
@@ -1290,15 +1327,15 @@ function mel_lpv_finish($st)
     // Only the lines on the screen (mel_gc_rows_span); the others get the share when the window comes to them.
     list($lo, $hi) = mel_gc_rows_span($top, count($L));
     $ch = array();
+    $ov = array('gc_prog' => $old) + $v;
     for ($j = $lo; $j < $hi; $j++)
     {
         $i = mel_lpv_row_of($L, $j);
-        if ($i < 0)
-            continue;
-        $key = $v['rows'][$i]['key'];
+        $key = $i >= 0 ? $v['rows'][$i]['key'] : '';
         $was = isset($old[$key]) ? $old[$key] : 0;
         $now = isset($v['gc_prog'][$key]) ? $v['gc_prog'][$key] : 0;
-        if ($was != $now)
+        // A balancer folded: its mark alone.
+        if ($was != $now || mel_lpv_seen($v, $L[$j]) !== mel_lpv_seen($ov, $L[$j]))
             $ch[] = mel_gc_line_change($j, mel_lpv_row_items($v, $L, $j, $c, $j === $sel, $top, $lang));
     }
     mel_log('lampac: finish, ' . count($ch) . ' rows redrawn');
@@ -1483,7 +1520,9 @@ function mel_lpv_pick($in, $st)
                 array(mel_lpv_no_ep_text($st['lang'], $r['src'], $r['voice'], $s, $e, $f['why'], $f['have'])));
         }
     }
-    $a = mel_lpv_ep_play($st['movie'], $st['lang'], $f, $st['s'], $st['e'], 0, $deadline);
+    // A voice chosen: from the place of the latest record of the movie or episode (mel_place).
+    $a = mel_lpv_ep_play($st['movie'], $st['lang'], $f, $st['s'], $st['e'], $f['row'] ? mel_place($st, $f['row']['key']) : 0,
+        $deadline);
     if (isset($a[0]))
         return mel_lpv_failed($st['lang'], $r, $a[0], $a[1]);
     MelLpv::$played = null;
