@@ -224,6 +224,74 @@ class MelKitComp extends MelKitLayout
         return self::on('chip', $p, $t);
     }
 
+    // The tile of the wall of «Коллекция» (view_coll.php): the poster $d['url'] MEL_K_WALL_POSTER_W x _H and on it the
+    // stickers of a poster of the catalog, drawn: top left, on a plate MEL_K_C_BADGE MEL_K_WALL_BADGE_H high
+    // MEL_K_WALL_BADGE_INSET in, the rating $d['rate'] ('' none) - of a franchise the icon layers and its parts
+    // $d['parts'] (0: none) in its place; top right the tick of $d['watched'] on a square plate; bottom left the
+    // episode $d['ep'] ("S1 E3", '' none) on a plate over the bar; the bar of the share watched $d['share'] (0..1; below
+    // 0 none) MEL_K_WALL_BAR_H high along the bottom. Under the poster -s- the title (MEL_K_PX_CAPTION, cut to the
+    // poster; text 2, $on text 1), $on -xs- the facts $d['facts'] (text 3, cut to the poster and a gap each side). Its
+    // top left at 0, 0: a row of the screen sets it, a key changes it by the children of its group.
+    /**
+     * @param array{url: string, rate: string, parts: int, watched: bool, ep: string, share: float, title: string, facts: string} $d
+     * @param bool $on
+     * @return MelKitItem
+     */
+    public static function poster($d, $on)
+    {
+        $W = MEL_K_WALL_POSTER_W;
+        $H = MEL_K_WALL_POSTER_H;
+        $in = MEL_K_WALL_BADGE_INSET;
+        $bh = MEL_K_WALL_BADGE_H;
+        $px = MEL_K_PX_CAPTION;
+        $img = self::image($d['url'], $W, $H, array('poster' => true));
+        $defs = $img['defs'];
+        $tag = array();
+        if ($d['parts'] > 0)
+            $tag = array(self::icon('k_icon_layers', MEL_K_WALL_BADGE_ICON, MEL_K_C_TEXT1),
+                self::text((string) $d['parts'], $px, MEL_K_C_TEXT1));
+        elseif ($d['rate'] !== '')
+            $tag = array(self::text($d['rate'], $px, MEL_K_C_TEXT1));
+        if ($tag)
+            $defs = array_merge($defs, self::sticker(self::row_at($tag, 'xs', $in + MEL_K_WALL_BADGE_PAD, $in + $bh / 2), $in));
+        if ($d['watched'])
+        {
+            $defs[] = mel_gc_rect(mel_gc_at($bh, $bh, $W - $in - $bh, $in), MEL_K_C_BADGE);
+            $tick = self::icon_at('k_icon_check', MEL_K_WALL_BADGE_ICON, MEL_K_C_TEXT1, $W - $in - $bh / 2, $in + $bh / 2);
+            $defs = array_merge($defs, $tick['defs']);
+        }
+        $bottom = $d['share'] >= 0 ? $H - MEL_K_WALL_BAR_H : $H;
+        if ($d['ep'] !== '')
+            $defs = array_merge($defs, self::sticker(self::text_at($d['ep'], $px, MEL_K_C_TEXT1, MEL_K_WALL_BADGE_PAD,
+                $bottom - $bh / 2), $bottom - $bh, 0));
+        if ($d['share'] >= 0)
+        {
+            $x1 = (int) round($W * min(1, $d['share']));
+            $defs[] = mel_gc_rect(mel_gc_at($x1, MEL_K_WALL_BAR_H, 0, $bottom), MEL_K_C_BAR_DONE);
+            $defs[] = mel_gc_rect(mel_gc_at($W - $x1, MEL_K_WALL_BAR_H, $x1, $bottom), MEL_K_C_BAR_REST);
+        }
+        $blocks = array(self::box($defs, 0, 0, $W, $H), self::text($d['title'], $px, $on ? MEL_K_C_TEXT1 : MEL_K_C_TEXT2,
+            array('w' => $W)));
+        if ($on && $d['facts'] !== '')
+            $blocks[] = self::text($d['facts'], $px, MEL_K_C_TEXT3, array('w' => $W + 2 * MEL_K_WALL_GAP));
+        return self::stack($blocks, array('s', 'xs'), 'wall tile');
+    }
+
+    // The plate MEL_K_C_BADGE of a sticker of a poster (poster) under its content $c: MEL_K_WALL_BADGE_H high from $y,
+    // from $x to MEL_K_WALL_BADGE_PAD past the right of $c -> the components, the plate first.
+    /**
+     * @param MelKitItem $c
+     * @param int|float $y
+     * @param int $x
+     * @return list<MelGcComp>
+     */
+    private static function sticker($c, $y, $x = MEL_K_WALL_BADGE_INSET)
+    {
+        $y = (int) round($y);
+        return array_merge(array(mel_gc_rect(mel_gc_at($c['x1'] + MEL_K_WALL_BADGE_PAD - $x, MEL_K_WALL_BADGE_H, $x, $y),
+            MEL_K_C_BADGE)), $c['defs']);
+    }
+
     // The plates b2 k_badge_<id> of $ids (which ids: the caller; the plates
     // of one picture, the subtitles of the language column) in a row
     // MEL_K_PLATE_GAP apart, each as wide as its picture (mel_k_pic()); the

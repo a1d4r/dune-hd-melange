@@ -601,6 +601,54 @@ class MelKit extends MelKitComp
         return self::across($r, 'left', $l['inset'], $l['w'] - $l['inset'], $k * $l['step']);
     }
 
+    // --- The wall of posters of «Коллекция» (view_coll.php): its rows are the lines of a list (list_place and
+    // list_line_place of wall_list), the tiles of a row (poster) laid in it by row, MEL_K_WALL_GAP apart; here the list,
+    // the place of a tile in it (the ring of the focus) and the window.
+
+    // The list of the rows of the wall (MelKitList): MEL_K_WALL_COLS tiles wide, a row MEL_K_WALL_STEP high.
+    /**
+     * @return MelKitList
+     */
+    public static function wall_list()
+    {
+        return array('w' => MEL_K_WALL_COLS * (MEL_K_WALL_POSTER_W + MEL_K_WALL_GAP) - MEL_K_WALL_GAP,
+            'step' => MEL_K_WALL_STEP, 'inset' => 0);
+    }
+
+    // The geometry of the poster of tile $i of line $k of the wall among its rows: where the ring of the focus stands
+    // (its plate: bar ring of the poster) and where a step moves it to.
+    /**
+     * @param int $k
+     * @param int $i
+     * @return MelGcGeom
+     */
+    public static function wall_cell_place($k, $i)
+    {
+        return mel_gc_at(MEL_K_WALL_POSTER_W, MEL_K_WALL_POSTER_H, $i * (MEL_K_WALL_POSTER_W + MEL_K_WALL_GAP),
+            $k * MEL_K_WALL_STEP);
+    }
+
+    // The window of the wall as a block of a page, its edges those of $n rows of tiles: the clipping panel wall, from
+    // MEL_K_RING_W left of and over the posters (the ring of the focus on the first row and column) to two gaps past
+    // the last column (the facts of a tile there), in it $kids at the top left of the posters - the panel of the rows
+    // (list_place: a step moves it) and the ring of the focus (wall_cell_place of its row on the screen).
+    /**
+     * @param int $n
+     * @param list<MelGcComp> $kids
+     * @return MelKitItem
+     */
+    public static function wall_box($n, $kids)
+    {
+        $l = self::wall_list();
+        $r = MEL_K_RING_W;
+        $h = $n * $l['step'];
+        $in = mel_gc_panel('wall_in', mel_gc_at($l['w'], $h, $r, $r), $kids);
+        $out = self::box(array(mel_gc_panel('wall', mel_gc_at($l['w'] + $r + 2 * MEL_K_WALL_GAP, $h + $r, -$r, -$r),
+            array($in), 0)), 0, 0, $l['w'], $h);
+        $out['kind'] = 'list';
+        return $out;
+    }
+
     // --- The own dialog and the wait window over a screen (stage 6b-1): the builders. The keys, the state and the
     // ticks: kit_dlg.php. Coordinates of the screen.
 

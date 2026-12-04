@@ -140,6 +140,16 @@ define('MEL_K_TAB_PAD', 14);
 define('MEL_K_TAB_GAP', 22);
 define('MEL_K_KEY_DOT', 14);
 define('MEL_K_KEY_DOT_GAP', 12);
+define('MEL_K_WALL_POSTER_W', 180);
+define('MEL_K_WALL_POSTER_H', 270);
+define('MEL_K_WALL_GAP', 22);
+define('MEL_K_WALL_STEP', 350);
+define('MEL_K_WALL_COLS', 8);
+define('MEL_K_WALL_BADGE_H', 32);
+define('MEL_K_WALL_BADGE_PAD', 10);
+define('MEL_K_WALL_BADGE_INSET', 8);
+define('MEL_K_WALL_BADGE_ICON', 22);
+define('MEL_K_WALL_BAR_H', 6);
 
 // The side panel on the right.
 define('MEL_K_PANEL_W', 576);
@@ -415,6 +425,8 @@ function mel_k_pic()
         'k_icon_files' => array('url' => 'plugin_file://img/k_icon_files.deb799af.png', 'w' => 96, 'h' => 96, 'mid' => array(46.0, 48.0), 'ink' => array(8, 4, 84, 92)),
         'k_icon_circle-minus' => array('url' => 'plugin_file://img/k_icon_circle_minus.2fd6e0b6.png', 'w' => 96, 'h' => 96, 'mid' => array(48.0, 48.0), 'ink' => array(4, 4, 92, 92)),
         'k_icon_check-check' => array('url' => 'plugin_file://img/k_icon_check_check.8aa017f9.png', 'w' => 96, 'h' => 96, 'mid' => array(48.0, 47.0), 'ink' => array(4, 20, 92, 74)),
+        'k_icon_sliders-horizontal' => array('url' => 'plugin_file://img/k_icon_sliders_horizontal.be63457a.png', 'w' => 96, 'h' => 96, 'mid' => array(48.0, 48.0), 'ink' => array(8, 4, 88, 92)),
+        'k_icon_shuffle' => array('url' => 'plugin_file://img/k_icon_shuffle.8e7d4a90.png', 'w' => 96, 'h' => 96, 'mid' => array(48.0, 48.0), 'ink' => array(4, 4, 92, 92)),
         'k_icon_cached' => array('url' => 'plugin_file://img/k_icon_cached.1448b9d6.png', 'w' => 38, 'h' => 38, 'mid' => null, 'ink' => null),
         'k_icon_cached-on' => array('url' => 'plugin_file://img/k_icon_cached_on.99bfc664.png', 'w' => 38, 'h' => 38, 'mid' => null, 'ink' => null),
         'k_glyph_4k' => array('url' => 'plugin_file://img/k_glyph_4k.ab2c9bff.png', 'w' => 48, 'h' => 40, 'mid' => null, 'ink' => null),
