@@ -36,11 +36,11 @@ You need: [MeTube](https://github.com/alexta69/metube) in Docker, started with `
 
 2. On the Dune, in the Lampac online list, go to a film or an episode and press **POP UP** → "Download to server".
 
-   <!-- shot: Lampac online list, "Actions" panel, focus on "Download to server" (download-server-lampac-menu.jpg) -->
+   <img src="../screenshots/download-server-lampac-menu.jpg" alt="Lampac online list for Dune: Part Two (2024), the Actions panel on the right, focus on Download to server" width="100%">
 
 3. Choose the MeTube server. "Added to <name>" appears.
 
-   <!-- shot: "Download to server" panel with the MeTube servers (download-server-lampac-pick.jpg) -->
+   <img src="../screenshots/download-server-lampac-pick.jpg" alt="The Download to server panel with the MeTube server in focus" width="100%">
 
 The file goes to the MeTube downloads folder: a film to "Title (year)/", an episode to "Title (year)/Season 01/". If you set a subfolder, these folders are inside it. The file has one audio track, the voice-over of that entry, in the best quality the source gives. If the entry says "Tracks in the player", MeTube picks the track and the file name has no voice-over.
 
