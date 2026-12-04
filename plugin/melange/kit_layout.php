@@ -1028,14 +1028,16 @@ class MelKitLayout
                 $el['label_base'] = $it['label_base'];
             if (!empty($it['block']))
                 $el += array('block' => true, 'last' => isset($it['last']) ? $it['last'] : $it['bottom']);
-            // A block of a row by its top (hang); a group of a size of its own (group, $o w and h): its edges are of
-            // its panel, not of what it draws.
+            // A block of a row by its top (hang); a block of a size of its own (fixed: group with $o w or h, a stack
+            // with h): its edges are of its panel, not of what it draws - check_align takes them from the trace, with
+            // the shift of the record.
             foreach (array('hang', 'fixed') as $k)
             {
                 if (!empty($it[$k]))
                     $el[$k] = true;
             }
-            // Its edges are its place, not its ink (a tab with no plate, a group with w): check_align holds them so.
+            // Its edges are its place, not its ink (edge place: a tab with no plate, a group with w): check_align sets
+            // the line of a text alone in it at the middle of that place, as the centre of a plate.
             if (isset($it['edge']))
                 $el['edge'] = $it['edge'];
             if (!self::drawn($it['defs']))

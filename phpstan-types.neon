@@ -554,8 +554,11 @@ parameters:
         '''
         # An item of the kit (kit_layout.php): its components and its visible edges;
         # a text also its width, size, face, lines, baseline and step; last, the baseline of the last line of what
-        # ends with a text; block, set by MelKit::block(); hang, by MelKit::hang(); fixed, a group of a size of its own
-        # (MelKit::group); edge, place - its edges are its place, not its ink (a group with w, a tab of the seasons); ix0, ix1, what is seen of a picture inside its place; label_base, the baseline of the label of
+        # ends with a text; block, set by MelKit::block(); hang, by MelKit::hang(); fixed, a block of a size of its own
+        # (MelKit::group with w or h, a stack with h, the seasons) - check_align takes its edges from the trace with the
+        # shift of the record, not from its ink; edge, place - its edges are its place (a group with w, a tab of the
+        # seasons) - check_align sets the line of a text alone in it at the middle of that place, as the centre of a
+        # plate; ix0, ix1, what is seen of a picture inside its place; label_base, the baseline of the label of
         # a button; origins, of a page the top left of the blocks of each place (MelKit::page); scroll, of a scroll bar
         # its share and part (MelKit::bar_at, MelKit::page_thumb).
         MelKitItem: '''
@@ -582,7 +585,7 @@ parameters:
                 block?: bool,
                 hang?: bool,
                 fixed?: bool,
-                edge?: string,
+                edge?: 'place',
                 label_base?: int,
                 origins?: array<string, array{int, int, int}>,
                 scroll?: array{float, float}
