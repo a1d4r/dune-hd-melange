@@ -61,7 +61,7 @@ Series rows are set up the same way, on the "Series" tab.
 
 Search shows everything it finds. "Continue Watching", Favorites and "On disk" stay as they are.
 
-Continue Watching, Favorites and On disk come first by default. A hidden row only leaves the screen: the clock and the heart on the top bar, the **POP UP** items and the **Fav** buttons still work. At least one row must stay on a tab. The On TorrServer row is off by default; see [Torrents and TorrServer](torrserver.en.md#on-torrserver-row).
+Continue Watching, Favorites and On disk come first by default. Hiding Continue Watching or Favorites only takes the row off the screen: the clock and the heart on the top bar, the **POP UP** items and the **Fav** buttons still work. At least one row must stay on a tab. The On TorrServer row is off by default; see [Torrents and TorrServer](torrserver.en.md#on-torrserver-row).
 
 ## If it didn't work
 

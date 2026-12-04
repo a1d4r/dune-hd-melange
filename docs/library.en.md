@@ -2,7 +2,7 @@
 
 If a movie or an episode is in "My Collection" on your Dune, Melange plays it straight from there. [← Contents](README.en.md)
 
-Everything on the disk shows in the On disk row of the catalog, newest first.
+Movies and series from the disk appear in the On disk row of the catalog, newest first.
 
 ## Movie
 
