@@ -420,8 +420,9 @@ function mel_catv_card_mid($id)
 // The tile of an id of the screen, or null. Looked for in this order:
 // 1. $tv (asked from the tab "TV"): the tiles of its file (mel_tv_tile); the listing in memory may have moved on since.
 //    A tile of the row "Continue" ("continue:<movie_id>"): of the history and the pairs (mel_cp_tile), not of a listing;
-//    of the row "На диске" ("disk:<movie_id>"): of the library and the pairs (mel_disk_tile_of); of the screen "Мой
-//    список" ("mylist:<key>"): of its entry (mel_mlv_tile).
+//    of the row "На диске" ("disk:<movie_id>"): of the library and the pairs (mel_disk_tile_of; $info, the panel of
+//    cat_info not of the tab "TV": mel_disk_info_tile); of the screen "Мой список" ("mylist:<key>"): of its entry
+//    (mel_mlv_tile).
 // 2. MelCat::$lists, "restored" ones too (mel_catv_list_restore); mel_catv_all_list begins the grid anew
 //    from one older than MEL_CAT_FRESH, mel_catv_all_rows goes on from none older than MEL_CAT_STATE_TTL.
 // 3. MelCat::$on_screen: r25, the flagged rows as the screen shows them; the old copy a grid began anew from.
@@ -430,9 +431,10 @@ function mel_catv_card_mid($id)
 /**
  * @param string $id
  * @param bool $tv
+ * @param bool $info
  * @return MelCatTile|null
  */
-function mel_catv_tile($id, $tv = false)
+function mel_catv_tile($id, $tv = false, $info = false)
 {
     list(, $id) = mel_catv_id_mode($id);
     $t = $tv ? mel_tv_tile($id) : null;
@@ -444,7 +446,8 @@ function mel_catv_tile($id, $tv = false)
     if ($p[0] === MEL_CP_RID)
         return mel_cp_mid_of($id) !== '' ? mel_cp_tile($p[1]) : null;
     if ($p[0] === MEL_DISK_RID)
-        return mel_disk_mid_of($id) !== '' ? mel_disk_tile_of($p[1]) : null;
+        return mel_disk_mid_of($id) === '' ? null :
+            ($info && !$tv ? mel_disk_info_tile($p[1]) : mel_disk_tile_of($p[1]));
     if ($p[0] === MEL_ML_RID)
         return mel_mlv_tile($p[1]);
     if (isset(MelCat::$lists[$p[0]]['tiles'][$p[1]]))
@@ -2860,9 +2863,12 @@ function mel_catv_hist_y()
 function mel_catv_info($in)
 {
     $id = mel_catv_in($in, 'item_id');
-    // The focus of the screen "На диске": its tick asks the meta of its row (mel_disk_focus_step).
-    MelDisk::$focus = mel_disk_mid_of($id);
-    MelDisk::$focus_t = microtime(true);
+    // The focus of the screen "На диске": its tick asks the meta of its row (mel_disk_focus_step). The panel of the
+    // same tile asked again (the shell after clear_cache, mel_disk_panel_anew): the focus has not moved.
+    $focus = mel_disk_mid_of($id);
+    if ($focus === '' || $focus !== MelDisk::$focus)
+        MelDisk::$focus_t = microtime(true);
+    MelDisk::$focus = $focus;
     // A tile of "На TorrServer" (view_ts_row.php): its tile of the copy, the card of its movie by the history.
     $hash = mel_tsl_hash_of($id);
     if ($hash !== '')
@@ -2875,15 +2881,7 @@ function mel_catv_info($in)
     {
         $tsr = null;
         $mid = mel_cp_mid_of($id);
-        // A tile of "На диске" (not of the tab "TV": its file first, mel_catv_tile): one of folder_movies to MelDisk::$plain
-        // (its panel anew when a tick gets its meta, mel_disk_panel_anew), else out of it.
-        $tv = mel_tv_is_key(mel_catv_in($in, 'folder_key'));
-        $rec = false;
-        $t = MelDisk::$focus !== '' && !$tv ? mel_disk_tile_of(MelDisk::$focus, null, $rec) : mel_catv_tile($id, $tv);
-        if ($t && $rec)
-            MelDisk::$plain[MelDisk::$focus] = true;
-        else
-            unset(MelDisk::$plain[MelDisk::$focus]);
+        $t = mel_catv_tile($id, mel_tv_is_key(mel_catv_in($in, 'folder_key')), true);
     }
     // A tile of "На TorrServer" not known by the history.
     $ts_plain = $hash !== '' && !$t;

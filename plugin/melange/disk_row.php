@@ -60,13 +60,14 @@ class MelDisk
     // of the tiles it built last): its meta got changes its item (mel_disk_bare).
     /** @var array<string, bool> */
     public static $bare = array();
-    // r25: movie_id => true: a tile whose panel cat_info gave of folder_movies (mel_catv_info: no meta yet). The shell
-    // keeps a panel till its cache is cleared, back to the tile too: the meta got, a tick clears it (mel_disk_panel_anew).
+    // r25: movie_id => true: a tile whose panel cat_info gave of folder_movies (mel_disk_info_tile: no meta yet). The
+    // shell keeps a panel till its cache is cleared, back to the tile too: the meta got, a tick clears it
+    // (mel_disk_panel_anew).
     /** @var array<string, bool> */
-    public static $plain = array();
+    public static $lib_panel = array();
     // r25: a tick got meta since the last look at them (mel_disk_panel_anew).
     /** @var bool */
-    public static $got = false;
+    public static $meta_got = false;
 }
 
 // The movie_id of an id of a tile of the row ("disk:<movie_id>", with the mode of the screen or without), '' for another.
@@ -307,23 +308,40 @@ function mel_disk_tile_of($mid, $map = null, &$rec = false)
     return mel_disk_tile($mid, mel_disk_type($mid, MelLib::$play[$mid]), $map, $rec);
 }
 
-// r25: the post_action of a tick of the screen of all the titles (mel_mlv_tick) when a tile of MelDisk::$plain has its
-// meta now (a tick got some since the last look, MelDisk::$got): plugin_update_rows_info clear_cache - the shell clears
-// its cache of the panels and asks that of the focus again (cat_info), the others when the focus is back on them; the set
-// empty (cat_info puts them again). null: none.
+// The tile of the title $mid of the row for its info panel (cat_info, mel_catv_tile): as mel_disk_tile_of; one of
+// folder_movies (no meta yet) to MelDisk::$lib_panel (its panel anew when a tick gets its meta, mel_disk_panel_anew),
+// else out of it.
+/**
+ * @param string $mid
+ * @return MelCatTile|null
+ */
+function mel_disk_info_tile($mid)
+{
+    $t = mel_disk_tile_of($mid, null, $rec);
+    if ($t && $rec)
+        MelDisk::$lib_panel[$mid] = true;
+    else
+        unset(MelDisk::$lib_panel[$mid]);
+    return $t;
+}
+
+// r25: the post_action of a tick of the screen of all the titles of the row (mel_mlv_tick) when a tile of
+// MelDisk::$lib_panel has its meta now (a tick got some since the last look, MelDisk::$meta_got):
+// plugin_update_rows_info clear_cache - the shell clears its cache of the panels and asks that of the focus again
+// (cat_info), the others when the focus is back on them; the set empty (cat_info puts them again). null: none.
 /**
  * @return MelAction|null
  */
 function mel_disk_panel_anew()
 {
-    $look = MelDisk::$got && MelDisk::$plain;
-    MelDisk::$got = false;
+    $look = MelDisk::$meta_got && MelDisk::$lib_panel;
+    MelDisk::$meta_got = false;
     $map = $look ? mel_cp_tile_map() : array();
-    foreach ($look ? array_keys(MelDisk::$plain) : array() as $mid)
+    foreach ($look ? array_keys(MelDisk::$lib_panel) : array() as $mid)
     {
         if (mel_disk_tile_of(strval($mid), $map, $rec) && !$rec)
         {
-            MelDisk::$plain = array();
+            MelDisk::$lib_panel = array();
             return array(GuiAction::handler_string_id => PLUGIN_UPDATE_ROWS_INFO_ACTION_ID,
                 GuiAction::data => array(PluginUpdateRowsInfoActionData::clear_cache => true));
         }
