@@ -254,7 +254,8 @@ function mel_cv_more($n, $lang)
 // buttons $fixed and the counter whole (mel_cv_count_line), MEL_K_GAP_S between each two and around the spring before
 // the counter; the rest of the filter one chip «+N» last (it fits with those before it). The chip of the search never
 // goes into «+N»: its query is cut to the room the row leaves it with «+N» of all the chips of the filter (review of
-// stage 7).
+// stage 7); less than ~3 letters of it there (3 sizes of the font of the chip; a shorter query whole) - no «+N» either,
+// the filter told by the counter «N из M» alone (short review of stage 7).
 /**
  * @param MelCollView $v
  * @param list<MelCvBtn> $fixed
@@ -285,12 +286,19 @@ function mel_cv_chips($v, $fixed, $lang, $q = '')
     {
         // The room of the query: that of the row less «+N» of all, the chip of a query 'x' with the width of 'x' back.
         $b = array('id' => 'q', 'label' => mel_cv_q_label('x', $lang), 'icon' => '', 'line' => true);
-        $w = $room - MEL_K_GAP_S - mel_cv_btn_w($b) + MelKit::w('x', MEL_K_PX_BTN_SM) -
-            ($n ? mel_cv_btn_w(mel_cv_more($n, $lang)) + MEL_K_GAP_S : 0);
-        $b['label'] = mel_cv_q_label($q, $lang, $w);
+        $w = $room - MEL_K_GAP_S - mel_cv_btn_w($b) + MelKit::w('x', MEL_K_PX_BTN_SM);
+        $more = $n ? mel_cv_btn_w(mel_cv_more($n, $lang)) + MEL_K_GAP_S : 0;
+        if ($w - $more >= min(3 * MEL_K_PX_BTN_SM, MelKit::w(trim($q), MEL_K_PX_BTN_SM)))
+            $w -= $more;
+        else
+            $bs = array();
+        // Its first letter at least, the counter cut then (mel_cv_head_row).
+        $b['label'] = mel_cv_q_label($q, $lang,
+            max($w, MelKit::w(mb_substr(trim($q), 0, 1, 'UTF-8') . "\xE2\x80\xA6", MEL_K_PX_BTN_SM)));
         $room -= mel_cv_btn_w($b) + MEL_K_GAP_S;
         $q_chip[] = $b;
     }
+    $n = count($bs);
     $out = array();
     foreach ($bs as $i => $b)
     {
@@ -933,6 +941,19 @@ function mel_cv_anew_changes($v, &$N, $lang)
  */
 function mel_cv_anew($S, $patch, $lang)
 {
+    list($N, $v) = mel_cv_anew_st($S, $patch, $lang);
+    return array($N, $v, mel_cv_anew_changes($v, $N, $lang));
+}
+
+// The state of mel_cv_anew alone, and its view. -> array(the state, its view).
+/**
+ * @param MelCvState $S
+ * @param array<string, mixed> $patch
+ * @param string $lang
+ * @return array{MelCvState, MelCollView}
+ */
+function mel_cv_anew_st($S, $patch, $lang)
+{
     // The row of $S by the ids of its buttons; its view is the one of the request (mel_cv_input took it already).
     $was = array();
     if ($S['z'] === 'btn')
@@ -944,8 +965,7 @@ function mel_cv_anew($S, $patch, $lang)
     $N = array_merge($S, array('id' => '', 'at' => 0, 'top' => 0, 'mi' => 0, 'z' => $S['z'] === 'btn' ? 'btn' : 'wall'),
         $patch);
     $v = mel_cv_view($N);
-    $N = mel_cv_fit($v, $N, $lang, $was);
-    return array($N, $v, mel_cv_anew_changes($v, $N, $lang));
+    return array(mel_cv_fit($v, $N, $lang, $was), $v);
 }
 
 // The change_gcomps of changes $ch to the state of JSON $json (mel_cv_sent).
@@ -1216,13 +1236,16 @@ function mel_cv_input($in, $control)
     {
         if ($key && $k === 'return')
             return mel_cv_close($url);
-        // A search of the collection: the screen anew with it at once (its focus as mel_cv_anew), of the state it took
-        // as its tick does (MelCvFr::$load; plugin_replace_path gives no sel_state).
-        if ($q !== '' && $S !== null && $S['fr'] === '' && $q !== $S['q'])
+        // A search of the collection (an empty query too: the search off): the screen anew with it at once (its focus
+        // as mel_cv_anew: the same button by its id), of the state it took as its tick does (MelCvFr::$load;
+        // plugin_replace_path gives no sel_state).
+        if ($control === 'coll_search' && isset($in->coll_q) && is_string($in->coll_q) && $S !== null &&
+            $S['fr'] === '' && $q !== $S['q'])
         {
-            MelCvFr::$load[$url] = json_encode(array_merge($S, array('id' => '', 'at' => 0, 'top' => 0, 'mi' => 0,
-                'z' => $S['z'] === 'btn' ? 'btn' : 'wall', 'q' => $q)));
-            mel_log('collection screen: coll_search: the data changed, the screen anew with the search');
+            list($N) = mel_cv_anew_st($S, array('q' => $q), mel_catv_lang());
+            MelCvFr::$load[$url] = json_encode($N);
+            mel_log('collection screen: coll_search: the data changed, the screen anew with the search ' .
+                ($q !== '' ? 'on' : 'off'));
             return mel_replace_act($url, mel_tr(mel_catv_lang(), 'coll_title'));
         }
         mel_log("collection screen: $control $k: the screen is old, built anew");
