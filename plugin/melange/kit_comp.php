@@ -241,7 +241,7 @@ class MelKitComp extends MelKitLayout
     // $d['parts'] (0: none) in its place; top right the tick of $d['watched'] on a square plate; bottom left the
     // episode $d['ep'] ("S1 E3", '' none) on a plate over the bar, bottom right the clock of $d['soon'] (the next episode
     // not out yet, as mel_pg_stickers) on a square plate; the bar of the share watched $d['share'] (0..1; below 0 none)
-    // MEL_K_WALL_BAR_H high along the bottom; $d['off'] ('' none: a movie not on the disk, «Нет на диске») - the poster
+    // MEL_K_WALL_BAR_H high along the bottom; $d['off'] ('' none: a tile not available, «Нет на диске» say) - the poster
     // dimmed under the stickers (MEL_K_C_DIM_STRONG) and that text on a plate of a sticker in its middle, cut to it. Under the
     // poster -s- the title (MEL_K_PX_CAPTION, cut to the
     // poster; text 2, $on text 1), $on -xs- the facts $d['facts'] (text 3, cut to the poster and a gap each side). Its

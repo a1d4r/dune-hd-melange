@@ -9,7 +9,9 @@
 // the catalog). Asked as the own card asks its rows of posters: on r24 as the screen opens (MEL_CM_ROW_LIMIT s at most),
 // from r25 by the timer of the screen (MEL_OC_TICK_MS after it is shown, then the screen anew of memory, the same
 // focus); in memory (a failure too, for its ttl) - at once, no timer. No reply: the parts on the disk alone, a line of
-// the log. RETURN: back to the collection, on the tile of the franchise as it was (its screen is under this one).
+// the log. The movies of the server a screen was built with are kept for its life (MelCvFr::$srv: the keys see the
+// view they were drawn of when the memory of mel_cm_more_get is gone), let go by RETURN (mel_cv_close). RETURN: back
+// to the collection, on the tile of the franchise as it was (its screen is under this one).
 // Needs view_coll.php, view_coll_wall.php (mel_cv_desc, mel_cv_title), collection.php (mel_coll_fr_view,
 // mel_coll_fr_next, mel_coll_unwatched), card_more.php (mel_cm_parts, mel_cm_parts_key, mel_cm_more_get), kit.php,
 // main.php. PHP 5.3.6, firmware API only. Types in the PHPDoc: phpstan-types.neon of the repository.
@@ -22,6 +24,10 @@ class MelCvFr
     // anew (plugin_replace_path gives none) takes it once.
     /** @var array<string, string> */
     public static $load = array();
+    // By the address of a screen of a franchise open, the movies of the server its view was built with (mel_cv_fr_hold;
+    // none yet: an empty list).
+    /** @var array<string, list<MelCatTile>> */
+    public static $srv = array();
 }
 
 // The key of the franchise of screen $url ("coll_fr:<c_id>" -> "c:<c_id>", as mel_coll_prep); another screen ''.
@@ -67,15 +73,34 @@ function mel_cv_fr_srv($c, $ask)
     return array_slice($r['tiles'], 0, MEL_CM_PARTS_MAX);
 }
 
-// The view of the screen of franchise $c: its parts and the movies of the server in memory (mel_coll_fr_view).
+// The movies of the server of screen $url of franchise $c as it is built (get_folder_view): those it was built with
+// before when there are some (MelCvFr::$srv), else mel_cv_fr_srv (asked now when $ask) - kept for the screen; null -
+// none in memory, not asked (the timer asks them).
+/**
+ * @param string $url
+ * @param string $c
+ * @param bool $ask
+ * @return list<MelCatTile>|null
+ */
+function mel_cv_fr_hold($url, $c, $ask)
+{
+    if (!empty(MelCvFr::$srv[$url]))
+        return MelCvFr::$srv[$url];
+    $srv = mel_cv_fr_srv($c, $ask);
+    MelCvFr::$srv[$url] = $srv !== null ? $srv : array();
+    return $srv;
+}
+
+// The view of the screen of franchise $c: its parts and the movies of the server its screen was built with
+// (mel_cv_fr_hold; mel_coll_fr_view) - the same view for each key of it.
 /**
  * @param string $c
  * @return MelCollView
  */
 function mel_cv_fr_view($c)
 {
-    $srv = mel_cv_fr_srv($c, false);
-    return mel_coll_fr_view($c, $srv !== null ? $srv : array());
+    $url = MEL_CV_FR_URL . substr($c, 2);
+    return mel_coll_fr_view($c, isset(MelCvFr::$srv[$url]) ? MelCvFr::$srv[$url] : array());
 }
 
 // The name of the franchise of view $v of screen state $st (one line, '-' none).
@@ -104,6 +129,7 @@ function mel_cv_fr_btns($v, $st, $lang)
         return array();
     $l = MelKit::wall_list();
     $label = str_replace('{t}', mel_cv_title($v['recs'][$i]['title']), mel_tr($lang, 'coll_continue'));
+    // The room of the label: the wall less the button of a label 'x' with the width of 'x' back.
     $b = array('id' => 'continue', 'label' => 'x', 'icon' => 'k_icon_play', 'line' => false);
     $room = $l['w'] - mel_cv_btn_w($b) + MelKit::w('x', MEL_K_PX_ROW);
     $b['label'] = MelKit::cut($label, MEL_K_PX_ROW, MEL_K_FACE_REGULAR, $room);
@@ -185,7 +211,7 @@ function mel_cv_fr_load($url, $S, $raw)
 {
     $t = microtime(true);
     $srv = mel_cv_fr_srv($S['fr'], true);
-    $v = mel_cv_fr_view($S['fr']);
+    $v = mel_coll_fr_view($S['fr'], $srv !== null ? $srv : array());
     mel_log(sprintf('collection screen: franchise: %d movies of the server, %d not on the disk, %.0f ms',
         $srv !== null ? count($srv) : 0, count($v['srv']), (microtime(true) - $t) * 1000));
     if (!$v['srv'])

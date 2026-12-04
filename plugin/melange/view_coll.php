@@ -136,7 +136,8 @@ function mel_cv_filtered($v)
 // of the tile of its id (mel_coll_item_at, its place a hint; gone - that place), its id anew; the top kept when the row
 // of the focus is on the screen with it, else that row first; the base the top. No tile: the focus on the buttons stays
 // there; from the wall (the column, «Сбросить фильтр») of a filtered view (mel_cv_filtered) onto «Сбросить фильтр»
-// (nothing), else onto the buttons. A tile and the focus on «Сбросить фильтр»: onto the wall.
+// (nothing), else onto the buttons; no button either (a franchise of no part left) - the wall, empty. A tile and the
+// focus on «Сбросить фильтр»: onto the wall.
 /**
  * @param MelCollView $v
  * @param MelCvState $st
@@ -164,8 +165,8 @@ function mel_cv_fit($v, $st, $lang, $was = array())
     $st['mi'] = max(0, min($st['mi'], count($v['marks']) - 1));
     $at = mel_coll_item_at($v, $st['id'], $st['at']);
     if ($at < 0)
-        return array_merge($st, array('id' => '', 'at' => 0,
-            'z' => $st['z'] === 'btn' || !mel_cv_filtered($v) ? 'btn' : 'nothing', 'top' => 0, 'base' => 0));
+        return array_merge($st, array('id' => '', 'at' => 0, 'z' => !mel_cv_filtered($v) ? ($ids ? 'btn' : 'wall') :
+            ($st['z'] === 'btn' && $ids ? 'btn' : 'nothing'), 'top' => 0, 'base' => 0));
     $st['z'] = $st['z'] === 'nothing' ? 'wall' : $st['z'];
     $st['at'] = $at;
     $st['id'] = mel_coll_item_id($v, $v['items'][$at]);
@@ -309,8 +310,8 @@ function mel_cv_count_line($v, $lang)
 }
 
 // The row of the buttons as wide as the wall (the buttons and the chips of mel_cv_buttons), the counter at its right
-// (mel_cv_count_line) - the group coll_btns. The counter is cut with "…" to what is left of the row past the buttons.
-// The screen of a franchise: its button and bar (mel_cv_fr_head_row; a key changes them only when there is a button).
+// (mel_cv_count_line) - the group coll_btns of the collection. The counter is cut with "…" to what is left of the row
+// past the buttons.
 /**
  * @param MelCollView $v
  * @param MelCvState $st
@@ -319,9 +320,6 @@ function mel_cv_count_line($v, $lang)
  */
 function mel_cv_head_row($v, $st, $lang)
 {
-    $fr = $st['fr'] !== '' ? mel_cv_fr_head_row($v, $st, $lang) : null;
-    if ($fr !== null)
-        return $fr;
     $count = mel_cv_count_line($v, $lang);
     $l = MelKit::wall_list();
     $buttons = mel_cv_buttons($v, $st, $lang);
@@ -332,6 +330,20 @@ function mel_cv_head_row($v, $st, $lang)
     $items = array_merge($buttons, array(MelKit::spring(),
         MelKit::text($count, MEL_K_PX_SECONDARY, MEL_K_C_TEXT2, array('w' => $room))));
     return MelKit::group('coll_btns', MelKit::row($items, 's', 'coll buttons', array('w' => $l['w'])));
+}
+
+// The children of the group coll_btns of state $st of view $v (a change of it): of the collection mel_cv_head_row; of the
+// screen of a franchise its button and bar (mel_cv_fr_head_row), no button - none.
+/**
+ * @param MelCollView $v
+ * @param MelCvState $st
+ * @param string $lang
+ * @return list<MelGcComp>
+ */
+function mel_cv_head_kids($v, $st, $lang)
+{
+    $row = $st['fr'] !== '' ? mel_cv_fr_head_row($v, $st, $lang) : mel_cv_head_row($v, $st, $lang);
+    return $row !== null ? mel_cv_kids($row) : array();
 }
 
 // The line of the files of no card under the row of the buttons, whole, in the grey of a caption (owner 04.12.2026:
@@ -594,8 +606,9 @@ function mel_cv_folder_view($url, $sel_state)
         $st = array_merge(mel_cv_state0(), array('fr' => $fr, 'z' => $fr !== '' ? 'btn' : 'wall'));
     $acts = mel_cv_acts($url);
     $timer = null;
-    // A franchise: the movies of the server asked now on r24 (no timer), from r25 by the timer when not in memory.
-    if ($fr !== '' && mel_cv_fr_srv($fr, mel_fw_r() < MEL_FW_TIMER_R) === null)
+    // A franchise: the movies of the server it was built with, else asked now on r24 (no timer), from r25 by the timer
+    // when not in memory.
+    if ($fr !== '' && mel_cv_fr_hold($url, $fr, mel_fw_r() < MEL_FW_TIMER_R) === null)
     {
         $acts[GUI_EVENT_TIMER] = mel_input('coll_load', array('from' => $url));
         $timer = array(GuiTimerDef::delay_ms => MEL_OC_TICK_MS);
@@ -742,6 +755,9 @@ function mel_cv_step($v, $st, $k, $lang, &$do = null)
         }
         return $st;
     }
+    // The wall of no tile (a franchise of no part left, no button): nothing.
+    if (!$n)
+        return $st;
     if ($k === 'enter')
     {
         $do = 'enter';
@@ -775,7 +791,7 @@ function mel_cv_head_changes($v, $S, $N, $lang)
 {
     if (($S['z'] === 'btn') === ($N['z'] === 'btn') && $S['b'] === $N['b'] && $S['s'] === $N['s'])
         return array();
-    return array(mel_gc_change('coll_btns', null, GCOMP_TRANSITION_NONE, mel_cv_kids(mel_cv_head_row($v, $N, $lang))));
+    return array(mel_gc_change('coll_btns', null, GCOMP_TRANSITION_NONE, mel_cv_head_kids($v, $N, $lang)));
 }
 
 // The changes of the column of the marks from the screen of state $S to that of $N of view $v: its children anew when
@@ -845,7 +861,7 @@ function mel_cv_anew_changes($v, &$N, $lang)
     return array(mel_gc_change('rows', mel_cv_rows_geom($N), GCOMP_TRANSITION_NONE, mel_cv_rows($v, $N, $lang)),
         mel_gc_change('ring', $on ? mel_cv_ring_geom($N) : null, GCOMP_TRANSITION_NONE, mel_cv_ring_kids($v, $N)),
         mel_gc_change('coll_marks', null, GCOMP_TRANSITION_NONE, $m[GComponentDef::specific_def][GCompPanelDef::children]),
-        mel_gc_change('coll_btns', null, GCOMP_TRANSITION_NONE, mel_cv_kids(mel_cv_head_row($v, $N, $lang))),
+        mel_gc_change('coll_btns', null, GCOMP_TRANSITION_NONE, mel_cv_head_kids($v, $N, $lang)),
         mel_cv_nothing_change($v, $N, $lang));
 }
 
@@ -911,14 +927,15 @@ function mel_cv_enter($mid, $lang)
     return $a;
 }
 
-// RETURN back from screen $url: closed, no longer open (MelCv::$shown: not invalidated after the player).
+// RETURN back from screen $url: closed, no longer open (MelCv::$shown: not invalidated after the player); of a
+// franchise the movies of the server it kept and the state its tick left let go (MelCvFr: opened again - anew).
 /**
  * @param string $url
  * @return MelAction
  */
 function mel_cv_close($url)
 {
-    unset(MelCv::$shown[$url]);
+    unset(MelCv::$shown[$url], MelCvFr::$srv[$url], MelCvFr::$load[$url]);
     return array(GuiAction::handler_string_id => CLOSE_AND_RUN_ACTION_ID,
         GuiAction::data => array(CloseAndRunActionData::post_action => null));
 }

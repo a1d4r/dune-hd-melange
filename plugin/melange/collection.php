@@ -860,8 +860,9 @@ function mel_coll_fr_next($v, $c)
 
 // The screen of the franchise $c ("c:<c_id>") as a view of its own (as mel_coll_view, no filter, no marks): the items its
 // parts on the disk by the first year (one part, none too: what is left of it), among them by year the movies of the
-// server $srv (mel_cm_parts: by the date out) that are none of them - by the IMDb or TMDB of their pairs (mel_pg_links)
-// - each "s:<IMDb or tmdb:n>" (srv: its tile); n the parts on the disk; fr: the franchise of them alone.
+// server $srv (mel_cm_parts: by the date out) that are none of them - by the IMDb or TMDB of their pairs (mel_pg_links);
+// of a part of no pair ('' yet, none) the one movie of the server of its year, when there is one, taken for it - each
+// "s:<IMDb or tmdb:n>" (srv: its tile); n the parts on the disk; fr: the franchise of them alone.
 /**
  * @param string $c
  * @param list<MelCatTile> $srv
@@ -881,20 +882,31 @@ function mel_coll_fr_view($c, $srv)
     $fr = isset($p['fr'][$c]) ? array($c => $p['fr'][$c]) : ($parts ? array($c => mel_coll_fr_of($recs, $parts)) : array());
     $parts = $fr ? $fr[$c]['parts'] : array();
     $links = mel_pg_links();
-    $ids = array();
+    $ids = $lone = array();
     foreach ($parts as $i)
     {
         $l = isset($links[$recs[$i]['mid']]) ? $links[$recs[$i]['mid']] : array();
+        $n = count($ids);
         if (isset($l['imdb']) && $l['imdb'] !== '')
             $ids[] = $l['imdb'];
         if (isset($l['tmdb']) && $l['tmdb'] !== '')
             $ids[] = 'tmdb:' . $l['tmdb'];
+        if (count($ids) === $n && $recs[$i]['y1'] > 0)
+            $lone[] = $recs[$i]['y1'];
     }
-    $more = array();
+    $more = $of = array();
     foreach ($srv as $t)
     {
         if (mel_cm_id($t) !== '' && !mel_cm_tile_is($t, $ids))
+        {
             $more['s:' . mel_cm_id($t)] = $t;
+            $of[intval($t['year'])][] = 's:' . mel_cm_id($t);
+        }
+    }
+    foreach ($lone as $y)
+    {
+        if (isset($of[$y]) && count($of[$y]) === 1)
+            unset($more[$of[$y][0]]);
     }
     // The two lists by year merged, a part on the disk first of the same year; no year last.
     $items = array();
