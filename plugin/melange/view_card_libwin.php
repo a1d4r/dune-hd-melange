@@ -227,7 +227,7 @@ function mel_lib_win_cur($key, $copies, $s = -1, $e = -1)
 // scroll give it): the cursor on it, else on the first line. A window to open by the first tick (lw_auto of "Continue",
 // mel_lib_win_card) is off then: this one is it, it does not come again after its RETURN or the player.
 // The bar of the line "сейчас" and the hint: of an episode the progress of its still (nav prog, mel_oc_prog), the hint
-// lib_win_series; of a movie the progress of the line of its history (mel_cp_badge, as mel_oc_hist), the hint of mode
+// lib_win_series; of a movie the progress of the line of its history (mel_cp_badge, as mel_oc_hist_badge), the hint of mode
 // first lib_win_first, of menu the place the start of a copy takes (mel_lib_place, as mel_oc_lib_start): "Продолжит с
 // того же места — 0:47:28" (lib_win_place), none (not begun or watched) lib_win_first. No record of the screen: null.
 /**

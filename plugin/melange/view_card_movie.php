@@ -1,7 +1,7 @@
 <?php
 // The first screen of the own card of a movie on the kit (stage 9 К2а, c6 movie*): what it shows (mel_oc_movie_kit, read
 // once a layout), the page of it - the places of the info panel (mel_catv_c1_places), the line of the history, of the
-// copy on the disk, the buttons and the line why, the head of the first row (mel_oc_movie_page) -, a button of it for a
+// copy on the disk or the line why, the buttons, the head of the first row (mel_oc_movie_page) -, a button of it for a
 // step of the focus (mel_oc_movie_btn), the page built once a layout (mel_oc_movie_page_once) and drawn with a button
 // lit (mel_oc_movie_lit), where its first row starts (mel_oc_movie_row_y). Measures and places of the kit only (MelKit): the old screen of the card is
 // view_card.php.
@@ -14,10 +14,10 @@
 // none), its title and English name and whether the background has the logo (mel_catv_c1_places); the line of the
 // history of badge $hb (mel_catv_hist_row, null none); of copies on the disk (mel_oc_lib, $ol) the line of that of its
 // latest record (mel_oc_lib_cur), else of the best (owner 18-19.11.2026), with the count of two copies or more - the old
-// line as a box of the kit till К2б (mel_oc_lib_box); with no copy the line why: no "Смотреть" (mel_oc_can_watch) - the
-// meta failed, no card of the Dune - no history; the head of the first row of $rows when something is below ($more): its
-// title, the hint of what DOWN shows ("Похожие, в ролях и о фильме", by the rows after it) and what goes grey after the
-// title ("Дюна · 8 фильмов", mel_oc_row_head), null none.
+// line as a box of the kit till К2б (mel_oc_lib_box); with no copy and no "Смотреть" (mel_oc_can_watch: the meta failed)
+// the line why "Не загрузилось" (no line of a title with no card of the Dune: owner 04.12.2026); the head of the first
+// row of $rows when something is below ($more): its title, the hint of what DOWN shows ("Похожие, в ролях и о фильме",
+// by the rows after it) and what goes grey after the title ("Дюна · 8 фильмов", mel_oc_row_head), null none.
 /**
  * @param MelOcCard $c
  * @param array{lib: list<MelLibCopy>, hid: string} $ol
@@ -39,8 +39,6 @@ function mel_oc_movie_kit($c, $ol, $hb, $rows, $more)
     }
     else if (!mel_oc_can_watch($c))
         $why = mel_tr($ui, 'cat_row_failed');
-    else if ($c['dune'] === '')
-        $why = mel_tr($ui, 'card_no_history');
     $head = null;
     if ($more)
     {
@@ -62,9 +60,8 @@ function mel_oc_movie_kit($c, $ol, $hb, $rows, $more)
 // The buttons of the movie of layout $l on the kit (A3, c6 movie, movie_focus_fav, movie_notrailer): "Смотреть" /
 // "Продолжить" (k_icon_play) and "Трейлер" (k_icon_film) - MelKit::button on the plate of the card -, the list the
 // heart (MelKit::icon_button, as wide as «В избранное» / «В избранном»: fit), each a group "b<i>" (a step changes its
-// children, MelKit::kids), s apart; $lit the one in focus (-1 none). The line why of the layout (MelOcKit) -l- after
-// them, MEL_K_PX_CAPTION text 2, cut to the head of the rows (columns 1-12). $pre before the ids of the groups (the
-// showcase: rows of buttons on one sheet).
+// children, MelKit::kids), s apart; $lit the one in focus (-1 none). $pre before the ids of the groups (the showcase:
+// rows of buttons on one sheet).
 /**
  * @param array{ui: string} $c
  * @param array{btns: list<array{string, string, string, int}>, kit: MelOcKit|null} $l
@@ -88,22 +85,17 @@ function mel_oc_movie_btns($c, $l, $lit, $pre = '')
         if ($i > 0)
             $gaps[] = 's';
     }
-    $why = $l['kit'] ? $l['kit']['why'] : '';
-    if ($why === '' || !$items)
-        return MelKit::row($items, $gaps ? $gaps : 's', 'buttons');
-    $r = MelKit::row($items, $gaps ? $gaps : 's', 'buttons');
-    list(, $w) = MelKit::span('wide', 1, 12);
-    $items[] = MelKit::text($why, MEL_K_PX_CAPTION, MEL_K_C_TEXT2, array('w' => max(0, $w - ($r['x1'] - $r['x0']) - MEL_K_GAP_L)));
-    $gaps[] = 'l';
-    return MelKit::row($items, $gaps, 'buttons');
+    return MelKit::row($items, $gaps ? $gaps : 's', 'buttons');
 }
 
 // The first screen of the movie of layout $l on the kit (stage 9 К2а, c6 movie*), a wide page "card": the places of the
 // info panel (mel_catv_c1_places: the title with no logo, its English name, the block C1 - nothing jumps on the way from
-// the catalog) and -m- under C1 the line of the history, -s- that of the copy on the disk, -l- the buttons
-// (mel_oc_movie_btns, $lit in focus) - the first of them m under C1 -, and with something below -l- the head of the
-// first row (MelKit::row_head, columns 1-12, wider than the column) s over the line row at least (to: a spring over
-// it) - the bottom of the place c1, s under it the top of the row (origins, mel_oc_movie_row_y).
+// the catalog) and -m- under C1 the line of the history, -s- that of the copy on the disk, or the line why at the place
+// of the line of the history (owner 04.12.2026: over the buttons, as in 0.74.0; MEL_K_PX_SECONDARY text 2 as that line,
+// cut to the column), -l- the buttons (mel_oc_movie_btns, $lit in focus) - the first of them m under C1 -, and with
+// something below -l- the head of the first row (MelKit::row_head, columns 1-12, wider than the column) s over the line
+// row at least (to: a spring over it) - the bottom of the place c1, s under it the top of the row (origins,
+// mel_oc_movie_row_y).
 /**
  * @param MelOcCard $c
  * @param array{btns: list<array{string, string, string, int}>, kit: MelOcKit|null} $l
@@ -120,6 +112,9 @@ function mel_oc_movie_page($c, $l, $lit)
         $tail[] = array('m', $k['under']);
     if ($k['lib'])
         $tail[] = array($tail ? 's' : 'm', $k['lib']);
+    if ($k['why'] !== '')
+        $tail[] = array($tail ? 's' : 'm', MelKit::text($k['why'], MEL_K_PX_SECONDARY, MEL_K_C_TEXT2,
+            array('w' => MEL_K_CARD_TEXT_W)));
     $tail[] = array($tail ? 'l' : 'm', mel_oc_movie_btns($c, $l, $lit));
     $to = '';
     if ($k['head'])
