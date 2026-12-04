@@ -4,6 +4,8 @@ If a movie or an episode is in "My Collection" on your Dune, Melange plays it st
 
 Movies and series from the disk appear in the On disk row of the catalog, newest first.
 
+<img src="../screenshots/library-row.jpg" alt="Catalog, Movies tab: focus on Dune: Part Two in the On disk row, the info panel shows 1:48 left, the On TorrServer row below" width="100%">
+
 ## Movie
 
 1. Open the movie card in Melange. If the file is on the disk, a "From disk" line appears under the description.
