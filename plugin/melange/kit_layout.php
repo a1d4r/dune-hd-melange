@@ -595,8 +595,7 @@ class MelKitLayout
             $lines = array('');
         // The box: h - px even, so the capitals are centred in it to a pixel.
         $h = $px + 2 * (int) ceil($px / 4);
-        $caps = mel_k_cap();
-        $cap = isset($caps[$px]) ? $caps[$px] : 0.7135 * $px;
+        $cap = self::cap($px);
         $line = MEL_K_LINE_MID * $px;
         $base = (int) round($y + $line);
         // The box of that baseline, LAYOUT_FIX [device, the probe of the metric]: base = top + (h - px) / 2 +
@@ -623,6 +622,68 @@ class MelKitLayout
             'mid' => $base - $line, 'cy' => $base - $line, 'caps' => true, 'ids' => $ids,
             'w' => $w, 'px' => $px, 'face' => $face, 'lines' => $lines, 'base' => $base, 'step' => $step,
             'last' => $base + (count($lines) - 1) * $step);
+    }
+
+    // The height of the capitals of a text of $px (mel_k_cap; a size not in it: by the ratio of 30).
+    /**
+     * @param int $px
+     * @return float
+     */
+    private static function cap($px)
+    {
+        $caps = mel_k_cap();
+        return isset($caps[$px]) ? $caps[$px] : 0.7135 * $px;
+    }
+
+    // The bands of the ink of the lines of item $it, in its coordinates: of each label (a line of text_at) from the top
+    // of its capitals to the bottom of its descenders - the edges a text has in row and stack -, at any depth of its
+    // panels (a group, a strip, a place of a page); an empty line too (a text '' keeps its place). Where an edge of a
+    // clip cuts no line (the stops of the own card, C1 of spec/ui-kit-card.md). Of a label the baseline by LAYOUT_FIX,
+    // as text_at sets its box (from the top left of its parent, as move has it); one set by a sibling (base_id,
+    // base_to_prev): logged once, none.
+    /**
+     * @param MelKitItem $it
+     * @return list<array{int, int}>
+     */
+    public static function bands($it)
+    {
+        return self::bands_of($it['defs'], 0);
+    }
+
+    // The bands of the labels of $defs whose parent is $oy down (bands).
+    /**
+     * @param list<MelGcComp> $defs
+     * @param int $oy
+     * @return list<array{int, int}>
+     */
+    private static function bands_of($defs, $oy)
+    {
+        $out = array();
+        foreach ($defs as $d)
+        {
+            $g = $d[GComponentDef::geom_def];
+            $a = isset($g[GCompGeometryDef::align_def]) ? $g[GCompGeometryDef::align_def] : array();
+            if (!empty($a[GCompAlignDef::base_id]) || !empty($a[GCompAlignDef::base_to_prev]))
+            {
+                $id = isset($d[GComponentDef::id]) ? (string) $d[GComponentDef::id] : '';
+                self::once("bands $id", "kit: bands: '$id' set by a sibling, none");
+                continue;
+            }
+            $y = $oy + (isset($a[GCompAlignDef::y]) ? (int) $a[GCompAlignDef::y] : 0);
+            if ($d[GComponentDef::kind] === GCOMPONENT_PANEL)
+            {
+                foreach (self::bands_of($d[GComponentDef::specific_def][GCompPanelDef::children], $y) as $b)
+                    $out[] = $b;
+                continue;
+            }
+            if ($d[GComponentDef::kind] !== GCOMPONENT_TTF_LABEL)
+                continue;
+            $px = (int) $d[GComponentDef::specific_def][GCompTtfLabelDef::font_size];
+            $cap = self::cap($px);
+            $base = $y + intval(($g[GCompGeometryDef::h] - $px) / 2) + (int) round(($px + $cap) / 2);
+            $out[] = array($base - (int) round($cap), $base + (int) round(MEL_K_LINE_DESC * $px));
+        }
+        return $out;
     }
 
     // The text of text_at() where nothing has set it yet: it starts at 0, its

@@ -838,30 +838,61 @@ class MelKitComp extends MelKitLayout
         return $out;
     }
 
-    // The height of a cell of $kind - still, poster or person -, one whatever it shows: the ch of a strip of them (built
-    // once, out of the trace). Another kind: logged once, 0.
+    // The empty cell of $kind - still, poster or person - (built once, out of the trace): every cell of a kind is as
+    // high and has its lines where it has (the texts '' keep their places). Another kind: logged once, null.
+    /**
+     * @param string $kind
+     * @return MelKitItem|null
+     */
+    private static function cell0($kind)
+    {
+        /** @var array<string, MelKitItem> $c */
+        static $c = array();
+        if (!isset($c[$kind]))
+        {
+            if (!in_array($kind, array('still', 'poster', 'person'), true))
+            {
+                self::once("cell $kind", "kit: cell: no kind '$kind'");
+                return null;
+            }
+            $t = self::$trace;
+            self::$trace = null;
+            $c[$kind] = $kind === 'still' ? self::still(array()) : ($kind === 'poster' ? self::poster(array()) :
+                self::person(array()));
+            self::$trace = $t;
+        }
+        return $c[$kind];
+    }
+
+    // The height of a cell of $kind (cell0): the ch of a strip of them. Another kind: logged once, 0.
     /**
      * @param string $kind
      * @return int
      */
     public static function cell_h($kind)
     {
-        /** @var array<string, int> $h */
-        static $h = array();
-        if (!isset($h[$kind]))
+        $c = self::cell0($kind);
+        return $c ? $c['bottom'] - $c['top'] : 0;
+    }
+
+    // The bands of the lines under the frame of a cell of $kind (bands of cell0) from its top: where they are in a strip,
+    // its cells with their tops at the top of the strip, whatever they show. What is over the frame (the rating, the
+    // initials) is of the picture: an edge of the screen cuts it with it. Another kind: logged once, none.
+    /**
+     * @param string $kind
+     * @return list<array{int, int}>
+     */
+    public static function cell_bands($kind)
+    {
+        $c = self::cell0($kind);
+        $frame = array('still' => MEL_K_STILL_H, 'poster' => MEL_K_POSTER_H, 'person' => MEL_K_PERSON_H);
+        $out = array();
+        foreach ($c ? self::bands($c) : array() as $b)
         {
-            if (!in_array($kind, array('still', 'poster', 'person'), true))
-            {
-                self::once("cell_h $kind", "kit: cell_h: no kind '$kind'");
-                return 0;
-            }
-            $t = self::$trace;
-            self::$trace = null;
-            $c = $kind === 'still' ? self::still(array()) : ($kind === 'poster' ? self::poster(array()) : self::person(array()));
-            self::$trace = $t;
-            $h[$kind] = $c['bottom'] - $c['top'];
+            if ($b[0] - $c['top'] >= $frame[$kind])
+                $out[] = array($b[0] - $c['top'], $b[1] - $c['top']);
         }
-        return $h[$kind];
+        return $out;
     }
 
     // The line of a group of a list (the tier "Не подтверждены" of the list of releases): $label (MEL_K_PX_ROW,

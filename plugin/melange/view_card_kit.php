@@ -4,8 +4,8 @@
 // places of the info panel (mel_catv_c1_places), the line of the history, of the copy on the disk or the line why, the
 // buttons, the head of the first row, of a series the line of its seasons and the row of its episodes (mel_oc_kit_page) -,
 // a button of it for a step of the focus (mel_oc_kit_btn), the page built once a screen at its place
-// (mel_oc_kit_page_once) and drawn (mel_oc_first), where the rows of "down" start (mel_oc_kit_row_y), the width of a
-// row of it (mel_oc_row_w); the change_defs of a step of the whole card (mel_oc_step_changes, out of the trace of a
+// (mel_oc_kit_page_once) and drawn (mel_oc_first), the page of the rows in its window (mel_oc_scroll), where the rows
+// of "down" start (mel_oc_kit_row_y), the width of a row of it (mel_oc_row_w); the change_defs of a step of the whole card (mel_oc_step_changes, out of the trace of a
 // test: mel_oc_changes), of a step along a row (mel_oc_strip_step, its window of cells mel_oc_win). Measures and places of the kit only (MelKit): the rest of the screen of the card is
 // view_card.php. These live here, not there: a file with MelKit calls has none of the old width model (mel_gc_w, wrap,
 // cut_w: melange_kitcomp_test.php), and view_card.php still measures with it.
@@ -197,6 +197,19 @@ function mel_oc_first($c, $l, $pos, $page = null)
     return $pg['defs'];
 }
 
+// The page of the card of layout $l (the rows and "About", $page) in its window at the stop of place $pos: the window of
+// the kit (MelKit::scroll) by the table of the stops (mel_oc_stops) - a step moves it, mel_oc_step_changes.
+/**
+ * @param MelOcNav $l
+ * @param MelOcPos $pos
+ * @param list<MelGcComp> $page
+ * @return MelGcComp
+ */
+function mel_oc_scroll($l, $pos, $page)
+{
+    return MelKit::scroll($l, $pos['p'], $page);
+}
+
 // The change_defs from place $old to $new: the lit buttons redrawn, of a series the line of its seasons, the row of its
 // episodes and the head of the episode in focus (mel_oc_series_changes) - those of the page of the first screen, in
 // "first": drawn anew there on the way to DOWN and back -, the header (mel_oc_head_changes), the rows
@@ -230,7 +243,7 @@ function mel_oc_step_changes($c, $l, $old, $new)
     $ch = array_merge($ch, mel_oc_head_changes($c, $l, $old, $new), mel_oc_rows_changes($c, $l, $old, $new));
     if ($new['p'] !== $old['p'])
     {
-        list($view, $page) = mel_oc_clip_geoms($l, $new['p']);
+        list($view, $page) = MelKit::scroll_place($l, $new['p']);
         $ch[] = mel_gc_change('view', $view, GCOMP_TRANSITION_DEFAULT);
         $ch[] = mel_gc_change('page', $page, GCOMP_TRANSITION_DEFAULT);
     }

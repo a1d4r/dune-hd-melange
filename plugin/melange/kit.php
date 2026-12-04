@@ -740,6 +740,57 @@ class MelKit extends MelKitComp
             self::gap($last, 0, 'rest', $kind));
     }
 
+    // --- The page of a screen that scrolls down (the own card, C1 of spec/ui-kit-card.md): the panel page that moves up
+    // in the clipping panel view - the window of the page, the screen wide. Where both stand at a stop is of scroll_place
+    // alone: a step from a stop to another changes those two geometries, the page is not built again. Its stops are its
+    // caller's (a table counted once a layout, by the lines of the grid and the bands of its lines, bands); the page
+    // $sc (MelKitScroll): h, its height; at each stop stops, how far it is moved up, tops and clips, the top and the
+    // bottom of its window on the screen.
+
+    // Stop $p of page $sc within its stops (another: logged once, the nearest).
+    /**
+     * @param MelKitScroll $sc
+     * @param int $p
+     * @return int
+     */
+    private static function scroll_p($sc, $p)
+    {
+        $p = (int) $p;
+        $in = max(0, min(count($sc['stops']) - 1, $p));
+        if ($in !== $p)
+            self::once('scroll p', "kit: scroll: stop $p not of 0.." . (count($sc['stops']) - 1) . ", $in");
+        return $in;
+    }
+
+    // The geometry of the window view of page $sc at stop $p (scroll_p) on the screen and of the panel page in it:
+    // array(view, page).
+    /**
+     * @param MelKitScroll $sc
+     * @param int $p
+     * @return array{MelGcGeom, MelGcGeom}
+     */
+    public static function scroll_place($sc, $p)
+    {
+        $p = self::scroll_p($sc, $p);
+        $top = $sc['tops'][$p];
+        return array(mel_gc_at(1920, $sc['clips'][$p] - $top, 0, $top), mel_gc_at(1920, $sc['h'], 0, -$top -
+            $sc['stops'][$p]));
+    }
+
+    // Page $sc at stop $p as a component of the window: the clipping panel view at scroll_place, in it the clipping
+    // panel page of the components $kids (in the coordinates of the page: those of the screen at stop 0 with no shift).
+    /**
+     * @param MelKitScroll $sc
+     * @param int $p
+     * @param list<MelGcComp> $kids
+     * @return MelGcComp
+     */
+    public static function scroll($sc, $p, $kids)
+    {
+        list($view, $page) = self::scroll_place($sc, $p);
+        return mel_gc_panel('view', $view, array(mel_gc_panel('page', $page, $kids, 0)), 0);
+    }
+
     // --- A strip of a screen (the rows of the own card: the episodes of a season, then the posters and the cast; stage 9
     // K3a, C1 of spec/ui-kit-card.md): its cells one after another in the panel <id>st that moves left in the clipping
     // panel <id>cl - the window of the strip - and over them in the clip the ring of the focus <id>rg (the plate ring,

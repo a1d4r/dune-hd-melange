@@ -929,20 +929,6 @@ function mel_oc_hist_badge($c, $lib, $hid)
     return $b ? $b : null;
 }
 
-// The clip of the page at stop $p of layout $l, from its top (under the logo; at the stop of a row of posters under
-// the header of the poster in focus) down to its bottom, and the page in it at the shift of the stop:
-// array(the clip, the page).
-/**
- * @param MelOcNav $l
- * @param int $p
- * @return array{MelGcGeom, MelGcGeom}
- */
-function mel_oc_clip_geoms($l, $p)
-{
-    $top = $l['tops'][$p];
-    return array(mel_gc_at(1920, $l['clips'][$p] - $top, 0, $top), mel_gc_at(1920, $l['h'], 0, -$top - $l['stops'][$p]));
-}
-
 // The background of card $c in zone $z, the children of the panel "bg" under all: the card
 // background of the server with the logo baked in (mel_catv_card), card0 while it loads and when it
 // fails (the title with no logo is on the page of the first screen, mel_oc_kit_page). DOWN none, the window
@@ -1186,8 +1172,7 @@ function mel_oc_window($c, $l, $pos)
     $down = array_merge(mel_oc_rows($c, $l, $pos), $l['down']);
     if ($down)
         $page[] = mel_gc_panel('down', mel_gc_at(1920, $l['h'] - $l['off'], 0, $l['off']), $down);
-    list($view, $pg) = mel_oc_clip_geoms($l, $pos['p']);
-    $d[] = mel_gc_panel('view', $view, array(mel_gc_panel('page', $pg, $page, 0)), 0);
+    $d[] = mel_oc_scroll($l, $pos, $page);
     // What the first screen alone shows, over the clip.
     $d[] = mel_gc_panel('first', mel_gc_at(1920, 1080, 0, 0), mel_oc_first($c, $l, $pos, $l['page']));
     $d[] = mel_gc_panel('ri', mel_gc_at(1920, MEL_OC_RI_Y - MEL_OC_INK, 0, 0), mel_oc_ri($c, $l, $pos));
