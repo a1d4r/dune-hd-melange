@@ -257,7 +257,8 @@ function mel_cm_sorted($by)
 }
 
 // season_numbers of seasons $seasons of the meta (mel_cm_eps): season => its last episode out, a season
-// whose E1 is not out (or none) left out.
+// whose E1 is not out (or none) left out. Not the number of the seasons out: a season numbered on (One Piece: S2 from
+// E63) is left out too, so "N сезонов" of the card counts the seasons of the meta, not these.
 /**
  * @param array<int, list<MelCardEp>> $seasons
  * @return array<int, int>

@@ -7,7 +7,8 @@
 // (mel_oc_kit_page_once) and drawn (mel_oc_first), where the rows of "down" start (mel_oc_kit_row_y), the width of a
 // row of it (mel_oc_row_w); the change_defs of a step of the whole card (mel_oc_step_changes, out of the trace of a
 // test: mel_oc_changes). Measures and places of the kit only (MelKit): the rest of the screen of the card is
-// view_card.php.
+// view_card.php. These live here, not there: a file with MelKit calls has none of the old width model (mel_gc_w, wrap,
+// cut_w: melange_kitcomp_test.php), and view_card.php still measures with it.
 // Needs view_card.php (the card, its buttons, layout, place and screen), view_card_lib.php (the line of a copy),
 // view_card_rows.php (the changes of its rows), view_card_series_kit.php (of a series), view_catalog_info.php,
 // view_catalog.php, progress.php, kit.php.
