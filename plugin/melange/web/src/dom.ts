@@ -139,8 +139,10 @@ export const CLS = {
   serverCheck: "srvchk",
   serverDup: "srvdup",
   serverResult: "srvr",
-  // The field of the tags of a server block with its label: hidden for Synology Download Station.
+  // The field of the tags of a server block with its label: hidden for Synology Download Station and MeTube.
   serverTags: "srvtags",
+  // The choice "For the cache of" of a server block with its label: hidden for MeTube.
+  serverCache: "srvcache",
   jacredBuiltin: "jrb",
   // The time and the releases of a JacRed of "Compare speed" in its card (data-jr: its id or "own").
   jacredSpeed: "ms",
@@ -195,11 +197,12 @@ export const DATA = {
   state: "data-st",
   // The value of the line of the source on the main screen fixed by PHP ("Debrid and 2 more": two sources or more).
   fixed: "data-fixed",
-  // Of a field of a server block by its client (s<n>_type: qbt, tr, syn): of a label - its text, of an input - its
+  // Of a field of a server block by its client (s<n>_type: qbt, tr, syn, mt): of a label - its text, of an input - its
   // placeholder.
   qbt: "data-qbt",
   tr: "data-tr",
   syn: "data-syn",
+  mt: "data-mt",
 } as const;
 
 export const NAME = {

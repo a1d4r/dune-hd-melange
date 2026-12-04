@@ -291,21 +291,25 @@ function mel_cgi_servers($servers)
             mel_cgi_select($f['type'], mel_cgi_l('Клиент', 'Client'), mel_cgi_opts($types), $type) .
             mel_cgi_input($f['name'], mel_cgi_l('Название', 'Name'), $v['name'], 'qBittorrent') .
             mel_cgi_srv_plain($f['url'], mel_cgi_l('Адрес', 'Address'), $v['url'], array('qbt' => 'http://192.168.1.10:8080',
-                'tr' => 'http://192.168.1.10:9091', 'syn' => 'http://192.168.1.10:5000'), $type) .
+                'tr' => 'http://192.168.1.10:9091', 'syn' => 'http://192.168.1.10:5000', 'mt' => 'http://192.168.1.10:8081'),
+                $type) .
             mel_cgi_srv_tick($f['no_verify'], mel_cgi_l('Не проверять сертификат', 'Do not verify the certificate'),
                 $v['no_verify'] === '1') .
             mel_cgi_input($f['user'], mel_cgi_l('Логин', 'Login'), $v['user'], '') .
             mel_cgi_input($f['pass'], mel_cgi_l('Пароль', 'Password'), $v['pass'], '') .
             mel_cgi_srv_plain($f['category'], array('qbt' => mel_cgi_l('Категория (необязательно)', 'Category (optional)'),
                 'tr' => mel_cgi_l('Папка загрузки на сервере (необязательно)', 'Download folder on the server (optional)'),
-                'syn' => mel_cgi_l('Папка загрузки: общая папка/подпапка', 'Download folder: shared folder/subfolder')),
-                $v['category'], '', $type) .
-            // Download Station has no tags: hidden for it (by the script too, on a change of the client), the value kept.
-            '<div class="srvtags"' . ($type === 'syn' ? ' hidden' : '') . '>' . mel_cgi_srv_plain($f['tags'], array(
-                'qbt' => mel_cgi_l('Теги через запятую (необязательно)', 'Tags, comma-separated (optional)'),
-                'tr' => $labels, 'syn' => $labels), $v['tags'], '', $type) . '</div>' .
-            mel_cgi_select($f['cache'], mel_cgi_l('Для кэша', 'For the cache of'), mel_cgi_opts(array_merge(
-                array('' => mel_cgi_l('Не из кэша', 'Not from a cache')), mel_server_caches())), $v['cache']) .
+                'syn' => mel_cgi_l('Папка загрузки: общая папка/подпапка', 'Download folder: shared folder/subfolder'),
+                'mt' => mel_cgi_l('Подпапка в папке загрузок MeTube (необязательно)',
+                'Subfolder in the MeTube downloads folder (optional)')), $v['category'], '', $type) .
+            // Download Station and MeTube have no tags, MeTube takes no torrent of a cache: hidden for them (by the
+            // script too, on a change of the client), the values kept.
+            '<div class="srvtags"' . ($type === 'syn' || $type === 'mt' ? ' hidden' : '') . '>' . mel_cgi_srv_plain($f['tags'],
+                array('qbt' => mel_cgi_l('Теги через запятую (необязательно)', 'Tags, comma-separated (optional)'),
+                'tr' => $labels, 'syn' => $labels, 'mt' => $labels), $v['tags'], '', $type) . '</div>' .
+            '<div class="srvcache"' . ($type === 'mt' ? ' hidden' : '') . '>' . mel_cgi_select($f['cache'],
+                mel_cgi_l('Для кэша', 'For the cache of'), mel_cgi_opts(array_merge(array('' => mel_cgi_l('Не из кэша',
+                'Not from a cache')), mel_server_caches())), $v['cache']) . '</div>' .
             '<button type="button" class="chk srvchk">' . mel_cgi_l('Проверить', 'Check') .
             '</button><div class="srvr res" aria-live="polite"></div></details>';
     }
@@ -1131,8 +1135,8 @@ function mel_cgi_form($t, $v, $errors, $saved, $imported = 0, $rows = false)
         mel_cgi_screen('rows', mel_cgi_rows_screen($v)) .
         mel_cgi_screen('look', mel_cgi_look_screen($v)) .
         mel_cgi_screen('hide', mel_cgi_hide_screen($v)) .
-        mel_cgi_screen('dl', '<p class="sub">' . mel_cgi_l('На Дюне в списке раздач: Меню → «Скачать на сервер».',
-            'On the Dune, in the list of releases: Menu → "Download to server".') . '</p>' . mel_cgi_servers($v['servers'])) .
+        mel_cgi_screen('dl', '<p class="sub">' . mel_cgi_l('На Дюне в списке раздач и в списке Lampac: Меню → «Скачать на сервер».',
+            'On the Dune, in the list of releases and the Lampac list: Menu → "Download to server".') . '</p>' . mel_cgi_servers($v['servers'])) .
         mel_cgi_screen('adv', mel_cgi_toggle_cards('no_torrents', 'xt') . mel_cgi_markers_block($v) . mel_cgi_toggle_block('no_color_keys', $v)) .
         mel_cgi_screen('bak', mel_cgi_backup($t, $v)) .
         mel_cgi_screen('log', '<p class="sub">' . mel_cgi_l('С последнего включения Дюны; адреса и ключи скрыты — можно переслать разработчику.',

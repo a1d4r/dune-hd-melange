@@ -35,6 +35,8 @@ parameters:
         MelTrmReply: 'array{code: int, body: string, err: string, errno: int, sid: bool}'
         # A reply of a request to a Synology (mel_syn_call, net.php).
         MelSynCall: 'array{code: int, body: string, err: string, errno: int}'
+        # A reply of MeTube (mel_mt_call, net.php).
+        MelMtReply: 'array{code: int, body: string, err: string, errno: int, sent: bool}'
         # A reply of the Web API of Synology (mel_syn_req, net.php).
         MelSynReply: 'array{ok: bool, data: array<mixed>, api_err: int, err: string, errno: int, http: int, body: string}'
         # The APIs of a Synology by their name (mel_syn_query, net.php).

@@ -1,6 +1,6 @@
-# Your own torrent client
+# Download to your server
 
-Send a release from the Dune to qBittorrent, Transmission, Synology Download Station or rdt-client on a NAS or a computer. [← Contents](README.en.md)
+Send a release from the Dune to qBittorrent, Transmission, Synology Download Station or rdt-client on a NAS or a computer, and a film or an episode from the Lampac online list to MeTube. [← Contents](README.en.md)
 
 You need: a torrent client with its web UI turned on.
 
@@ -26,6 +26,22 @@ You need: a torrent client with its web UI turned on.
 
 If you have several servers, choose in "For the cache of" which one to use for releases from the Debrid cache.
 
+## Lampac online to MeTube
+
+You need: [MeTube](https://github.com/alexta69/metube) in Docker with `ALLOW_PRIVATE_ADDRESSES=true`.
+
+1. On the settings page, in "Download to your server", add a server: client "MeTube", address `http://<NAS>:8081`. Press "Check": a green "OK" line appears. Then press "Save".
+
+   <img src="../screenshots/download-server-metube.jpg" alt="Block «Server 4: MeTube»: client MeTube, address http://192.168.1.10:8081, subfolder Melange, at the bottom a green line «OK: no login · version 2026.11.24»" width="300">
+
+2. On the Dune, in the Lampac online list, go to a film or an episode and press **POP UP** → "Download to server".
+
+   <img src="../screenshots/download-server-lampac-menu.jpg" alt="Lampac online list for Dune: Part Two (2024), the Actions panel on the right, focus on Download to server" width="100%">
+
+3. Choose the MeTube server. "Added to <name>" appears, and the file lands in "Title (year)" inside the MeTube downloads folder.
+
+   <img src="../screenshots/download-server-lampac-pick.jpg" alt="The Download to server panel with the MeTube server in focus" width="100%">
+
 ## If it did not work
 
 - "Check" shows a red line: see [Troubleshooting](troubleshooting.en.md).
@@ -33,5 +49,6 @@ If you have several servers, choose in "For the cache of" which one to use for r
 - The address starts with `https://` and "Check" says "The server certificate is not accepted…": turn on "Do not verify the certificate" under "Address".
 - On a Synology the port is 5000 with `http://` and 5001 with `https://`. If you mix them up, "Check" tells you about the port ([Troubleshooting](troubleshooting.en.md)).
 - The "Actions" panel has no "Download to server": not every release has it, only those where the source sent a torrent. With "No torrents" it is not there at all ([Advanced](advanced-options.en.md)).
+- MeTube: "Added", but no download: MeTube itself shows the error, most often it runs without `ALLOW_PRIVATE_ADDRESSES=true` ([Troubleshooting](troubleshooting.en.md)).
 
 Next: [Appearance](appearance.en.md) · [Contents](README.en.md)

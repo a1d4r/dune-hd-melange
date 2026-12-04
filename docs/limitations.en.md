@@ -31,6 +31,8 @@ What Melange cannot do, or does with caveats. [← Contents](README.en.md)
 - The screen shows at most 100 releases; the rest are not shown. A server reply over 6 MB does not open.
 - The "Watch via TorrServer", "Open in an app" and "Download to server" items are not on every release: only on those for which the source sent a torrent hash, and not with the "No torrents" setting.
 - "Open in an app" starts a release without an episode playlist, history or **Continue Watching**.
+- MeTube in "Download to server" is only in the Lampac online list: MeTube does not download torrents. It sends one entry under the cursor, a film or an episode, not a whole season. Entries without a video link don't have the item.
+- If your Lampac address needs a token, the token is visible in the MeTube history.
 
 ## JacRed
 
@@ -77,7 +79,7 @@ What Melange cannot do, or does with caveats. [← Contents](README.en.md)
 - A source that has no config on the server yet (marked "no config") is not in the "Source" panel on the Dune. To fix it, see [Troubleshooting](troubleshooting.en.md#sources).
 - The choice in "Source" on the Dune is not remembered. A movie started from there later continues from the same source.
 - Unsaved changes are lost if you open another source.
-- Each source has its own Debrid keys. The TMDB key, TorrServer, your own torrent clients and other settings are shared by all sources.
+- Each source has its own Debrid keys. The TMDB key, TorrServer, the "Download to server" servers and other settings are shared by all sources.
 - After you change the TMDB key, open each source on the page, except your own configs and Lampac, and press "Save": the key gets into a source's config only when you save it.
 
 ## Backup and two Dunes

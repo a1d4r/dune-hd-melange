@@ -11,7 +11,7 @@ A message or symptom and what to do. [← Contents](README.en.md)
 - [No releases or few](#no-releases-or-few)
 - [Does not open via TorrServer](#does-not-open-via-torrserver)
 - [Does not start via Debrid](#does-not-start-via-debrid)
-- [Your own torrent client](#your-own-torrent-client)
+- [Download to your server](#download-to-your-server)
 - [Sources](#sources)
 - [Catalog and the TV tab](#catalog-and-the-tv-tab)
 - [Log](#log)
@@ -143,9 +143,9 @@ On the Dune, when starting a release:
 
 **Real-Debrid refuses "Not cached" releases**: do not start such releases more than 1–2 times in a row, wait a few minutes ([Known limitations](limitations.en.md#debrid)).
 
-## Your own torrent client
+## Download to your server
 
-Answers of the **"Check"** button of a server on the settings page ([Your own torrent client](download-server.en.md)):
+Answers of the **"Check"** button of a server on the settings page ([Download to your server](download-server.en.md)):
 
 | Answer | What to do |
 |---|---|
@@ -176,6 +176,16 @@ Messages on the Dune after POP UP → "Download to server":
 - "No download folder set: set it in the server settings or in Download Station": enter a folder in the server block on the settings page or set the default folder in Download Station.
 - "No such folder on the Synology: enter "shared folder/subfolder"": the folder must already exist on the NAS. Enter it as "shared folder/subfolder", for example `video/Torrents`.
 - The messages about the certificate, the http or https port, access to Download Station, 2-step verification and the blocked address are the same as for "Check", see the table above.
+
+MeTube (Lampac online):
+
+- "The reply does not look like MeTube (HTTP …): check the address" from "Check": wrong address, or it is not MeTube. MeTube's default port is 8081.
+- "MeTube refuses local addresses: run it with ALLOW_PRIVATE_ADDRESSES=true": restart the MeTube container with this variable.
+- "Added", but the download failed in MeTube: usually `ALLOW_PRIVATE_ADDRESSES` too. The link leads to a server with a local address, and MeTube only finds out while downloading. MeTube itself shows the reason.
+- "MeTube did not accept the link" with a reason under it: MeTube could not read the video. Pick another entry or balancer.
+- Every send gives "MeTube did not accept the link": `CUSTOM_DIRS` is off in MeTube. Set `CUSTOM_DIRS=true` (the default).
+- "The server did not answer in time — check the client": a slow balancer, the download may have been added. Look in MeTube.
+- A tail of letters and digits at the end of the file name: MeTube adds it. If MeTube downloads only from Melange, start it with `OUTPUT_TEMPLATE=%(ext)s`.
 
 ## Sources
 

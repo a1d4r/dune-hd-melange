@@ -26,7 +26,7 @@ New here? Start with Quick start.
 - [Torrents and TorrServer](torrserver.en.md): watch for free, no subscription; torrents already on TorrServer
 - [JacRed](jacred.en.md): Russian tracker search and what to do if it stops responding
 - [Sources](profiles.en.md): Debrid, torrents and your own configs, picked on the Dune
-- [Your own torrent client](download-server.en.md): download a release to a NAS or computer
+- [Download to your server](download-server.en.md): a release or Lampac online to a NAS or computer
 - [Appearance](appearance.en.md): logo, ratings on posters
 - [Melange in the TV tab](tv-tab.en.md): Melange rows on the Dune home screen
 - [Advanced](advanced-options.en.md): intro skipping, remote without color buttons
