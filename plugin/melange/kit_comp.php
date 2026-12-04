@@ -687,10 +687,12 @@ class MelKitComp extends MelKitLayout
     //   watched  the mark (no bar);
     //   share    begun: the done part of the bar, 0..1 (0 or none: no bar);
     //   disk     a copy on the disk;
+    //   icon     a k_icon_* in the middle of the frame (MEL_K_ICON_PAGE, text 2; '' or none: none) - the tile of the
+    //            retry of a series with no meta (mel_oc_series_blocks);
     //   title, line  the two texts.
     // A column as wide as the frame, the visible lefts of its blocks on one line (stack, align left), its top at 0.
     /**
-     * @param array{img?: string, soon?: bool, watched?: bool, share?: int|float, disk?: bool, title?: string, line?: string} $d
+     * @param array{img?: string, soon?: bool, watched?: bool, share?: int|float, disk?: bool, icon?: string, title?: string, line?: string} $d
      * @return MelKitItem
      */
     public static function still($d)
@@ -711,6 +713,8 @@ class MelKitComp extends MelKitLayout
         }
         elseif ($share > 0)
             $parts[] = self::bar_at('progress', 0, $h - MEL_K_STILL_BAR_H, $w, MEL_K_STILL_BAR_H, $share);
+        if (isset($d['icon']) && $d['icon'] !== '')
+            $parts[] = self::icon_at((string) $d['icon'], MEL_K_ICON_PAGE, MEL_K_C_TEXT2, intval($w / 2), intval($h / 2));
         $frame = self::join('still_frame', $parts);
         $title = self::text(isset($d['title']) ? (string) $d['title'] : '', MEL_K_PX_SECONDARY,
             $soon ? MEL_K_C_TEXT2 : MEL_K_C_TEXT1, array('w' => $w));

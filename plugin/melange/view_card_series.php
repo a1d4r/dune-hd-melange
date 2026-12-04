@@ -1,7 +1,7 @@
 <?php
 // The seasons and the episodes of a series on the own card (H3 of design-own-card.md): the episode
-// to offer and the progress of the episodes by the history, the tabs of the seasons, the row of
-// the stills and its window, their changes by the keys. Split out of view_card.php (its constants
+// to offer and the progress of the episodes by the history, the row of the stills and its window, their changes by the
+// keys (what its first screen on the kit shows, the line of the seasons and the tile of the retry: view_card_series_kit.php). Split out of view_card.php (its constants
 // and the rest of the screen there).
 // PHP 5.3.6, firmware API only. Types in the PHPDoc: phpstan-types.neon of the repository.
 
@@ -143,201 +143,6 @@ function mel_oc_ep_head($c, $ep, $copy = null)
     return $d;
 }
 
-// --- The seasons and the episodes of a series.
-
-// The tabs of the seasons of the meta of card $c: list - array(season, text, x, width) in the
-// strip, x - where it starts on the screen (at the x of the catalog, after "Сезон" when there are
-// more than TABS_MAX: then the tabs are numbers; CHEV_SLOT further when not all fit, the slot of
-// the left chevron), w - the width of its clip at most (all of it when all fit), all - the width
-// of the strip, word - x of "Сезон", 0 for none, cx - x of the count: the widest of the seasons
-// (mel_oc_count_text, with the episodes on the disk of $lib_eps) ends at HINT_R, the strip CNT_GAP before it and
-// CHEV_SLOT more for the right chevron when not all fit; one for the series, so nothing moves as
-// the season changes.
-/**
- * @param MelOcCard $c
- * @param array<string, list<MelLibCopy>> $lib_eps
- * @return MelOcTabs
- */
-function mel_oc_tabs_layout($c, $lib_eps)
-{
-    $ui = $c['ui'];
-    $seasons = array_keys($c['meta']['seasons']);
-    $x = MEL_CATV_CARD_X;
-    $word = 0;
-    $nums = count($seasons) > MEL_OC_TABS_MAX;
-    if ($nums)
-    {
-        $word = $x;
-        $x += mel_gc_w(mel_tr($ui, 'card_season'), MEL_CATV_LINE_PX) + 16;
-    }
-    $list = array();
-    $tx = 0;
-    $cw = 0;
-    foreach ($seasons as $s)
-    {
-        $t = $nums ? strval($s) : str_replace('{n}', strval($s), mel_tr($ui, 'card_season_n'));
-        $w = mel_gc_w($t, MEL_CATV_LINE_PX) + 2 * MEL_OC_TAB_PAD;
-        $list[] = array($s, $t, $tx, $w);
-        $tx += $w + MEL_OC_TAB_GAP;
-        $cw = max($cw, mel_gc_w(mel_oc_count_text($c, $s, $lib_eps), MEL_OC_CNT_PX));
-    }
-    $all = $list ? $tx - MEL_OC_TAB_GAP : 0;
-    $cx = MEL_OC_HINT_R - $cw;
-    $w = $cx - MEL_OC_CNT_GAP - $x;
-    if ($all > $w)
-    {
-        $x += MEL_OC_CHEV_SLOT;
-        $w -= 2 * MEL_OC_CHEV_SLOT;
-    }
-    return array('list' => $list, 'x' => $x, 'w' => min($all, $w), 'all' => $all, 'word' => $word, 'cx' => $cx);
-}
-
-// The shift of the strip of tabs $t with the tab of season $s: in the middle of its clip within
-// the strip, then on to the start of a tab (the first at or after it): only whole tabs are seen
-// (mel_oc_tabs_end); 0 when it all fits.
-/**
- * @param MelOcTabs $t
- * @param int $s
- * @return int
- */
-function mel_oc_tabs_shift($t, $s)
-{
-    if ($t['all'] <= $t['w'])
-        return 0;
-    $sh = 0;
-    foreach ($t['list'] as $tab)
-    {
-        if ($tab[0] === $s)
-            $sh = max(0, min($t['all'] - $t['w'], $tab[2] + intval($tab[3] / 2) - intval($t['w'] / 2)));
-    }
-    foreach ($t['list'] as $tab)
-    {
-        if ($tab[2] >= $sh)
-            return $tab[2];
-    }
-    return $sh;
-}
-
-// The end in the strip of tabs $t of the last tab whole in its clip at shift $sh: the clip ends
-// there, no half of a number is seen ("1" of "16" reads as another season).
-/**
- * @param MelOcTabs $t
- * @param int $sh
- * @return int
- */
-function mel_oc_tabs_end($t, $sh)
-{
-    $end = $sh;
-    foreach ($t['list'] as $tab)
-    {
-        if ($tab[2] >= $sh && $tab[2] + $tab[3] <= $sh + $t['w'])
-            $end = $tab[2] + $tab[3];
-    }
-    return $end;
-}
-
-// The clip of the strip of tabs $t at shift $sh (up to mel_oc_tabs_end) on the screen and the
-// strip in it ('tabs' and 'tst').
-/**
- * @param MelOcTabs $t
- * @param int $sh
- * @return array{MelGcGeom, MelGcGeom}
- */
-function mel_oc_tabs_geoms($t, $sh)
-{
-    return array(mel_gc_at(mel_oc_tabs_end($t, $sh) - $sh, MEL_OC_TAB_H, $t['x'], MEL_OC_TAB_Y),
-        mel_gc_at($t['all'], MEL_OC_TAB_H, -$sh, 0));
-}
-
-// The chevrons of the strip of tabs $t that does not fit, at shift $sh with its clip up to $end:
-// the left one in its slot while there are seasons left of the clip, the right one CHEV_GAP after
-// the clip while there are some right of it; grey, white with the focus on the tabs ($pill).
-// -> id => array(geom, children), the children none when it is not seen.
-/**
- * @param MelOcTabs $t
- * @param int $sh
- * @param int $end
- * @param bool $pill
- * @return array<string, array{MelGcGeom, list<MelGcComp>}>
- */
-function mel_oc_chevs($t, $sh, $end, $pill)
-{
-    $y = MEL_OC_TAB_Y + intval((MEL_OC_TAB_H - MEL_OC_CHEV_H) / 2);
-    $on = $pill ? 'on_' : '';
-    $out = array();
-    foreach (array('l' => array($t['x'] - MEL_OC_CHEV_GAP - MEL_OC_CHEV_W, $sh > 0),
-        'r' => array($t['x'] + $end - $sh + MEL_OC_CHEV_GAP, $end < $t['all'])) as $k => $v)
-        $out["ch$k"] = array(mel_gc_at(MEL_OC_CHEV_W, MEL_OC_CHEV_H, $v[0], $y), $v[1] ?
-            array(mel_gc_image(mel_gc_at(MEL_OC_CHEV_W, MEL_OC_CHEV_H, 0, 0), MEL_OC_IMG . "chev_{$on}$k.png")) : array());
-    return $out;
-}
-
-// The children of a tab (or of the line "did not load") of width $w: $state 0 - the text grey,
-// 1 - the season shown (white 16 %), 2 - in focus.
-/**
- * @param string $text
- * @param int $w
- * @param int $state
- * @return list<MelGcComp>
- */
-function mel_oc_tab_items($text, $w, $state)
-{
-    $d = array();
-    if ($state > 0)
-    {
-        $on = $state === 2 ? 'on_' : '';
-        $d[] = mel_gc_image(mel_gc_at(MEL_OC_TAB_CAP, MEL_OC_TAB_H, 0, 0), MEL_OC_IMG . "tab_{$on}l.png");
-        $d[] = mel_gc_rect(mel_gc_at($w - 2 * MEL_OC_TAB_CAP, MEL_OC_TAB_H, MEL_OC_TAB_CAP, 0), $state === 2 ? MEL_GC_SEL : MEL_OC_TAB_ON);
-        $d[] = mel_gc_image(mel_gc_at(MEL_OC_TAB_CAP, MEL_OC_TAB_H, $w - MEL_OC_TAB_CAP, 0), MEL_OC_IMG . "tab_{$on}r.png");
-    }
-    $d[] = mel_gc_cut(null, mel_gc_left_center($w, 44, 0), $text, MEL_CATV_LINE_PX, $state > 0 ? MEL_GC_TEXT : MEL_GC_TEXT2,
-        array(GCompTtfLabelDef::halign => HALIGN_CENTER));
-    return $d;
-}
-
-// The state of the tab of season $s at place $pos (mel_oc_tab_items).
-/**
- * @param MelOcPos $pos
- * @param int $s
- * @return int
- */
-function mel_oc_tab_state($pos, $s)
-{
-    return $s !== $pos['s'] ? 0 : ($pos['z'] === 'pill' ? 2 : 1);
-}
-
-// The count of season $s: "Сезон 2 · 13 серий"; with episodes on the disk (of the copies of episodes $lib_eps, nav
-// lib_eps; spec §7.4) " · 4 на диске" after it (card_on_disk).
-/**
- * @param MelOcCard $c
- * @param int $s
- * @param array<string, list<MelLibCopy>> $lib_eps
- * @return string
- */
-function mel_oc_count_text($c, $s, $lib_eps)
-{
-    $n = count(mel_oc_eps($c, $s));
-    $t = str_replace(array('{s}', '{n}'), array(strval($s), $n . ' ' . mel_gc_plural($c['ui'], $n, 'card_eps')),
-        mel_tr($c['ui'], 'card_season_count'));
-    $k = mel_oc_lib_on_disk($lib_eps, $s);
-    return $k > 0 ? $t . ' · ' . str_replace('{n}', strval($k), mel_tr($c['ui'], 'card_on_disk')) : $t;
-}
-
-// The count of season $s at the right of the line of the tabs $t, in its panel from cx to HINT_R; the episodes on the
-// disk of $lib_eps.
-/**
- * @param MelOcCard $c
- * @param int $s
- * @param MelOcTabs $t
- * @param array<string, list<MelLibCopy>> $lib_eps
- * @return list<MelGcComp>
- */
-function mel_oc_count($c, $s, $t, $lib_eps)
-{
-    return array(mel_gc_cut(null, mel_gc_left_center(MEL_OC_HINT_R - $t['cx'], 34, 0), mel_oc_count_text($c, $s, $lib_eps),
-        MEL_OC_CNT_PX, MEL_GC_TEXT2, array(GCompTtfLabelDef::halign => HALIGN_RIGHT)));
-}
-
 // The stills in the panel of a season of $n at shift $off: all; a long one (more than WIN_MIN)
 // those on screen and WIN each side. -> array(first, last).
 /**
@@ -469,57 +274,19 @@ function mel_oc_ep_cards($c, $l, $s, $lo, $hi, $focus)
     return $d;
 }
 
-// The line "did not load" of a series without the meta, its text at the x of the catalog, as a
-// tab in focus in zone $z of the tabs: ENTER asks again (mel_oc_retry).
-/**
- * @param MelOcCard $c
- * @param string $z
- * @return MelGcComp
- */
-function mel_oc_retry_panel($c, $z)
-{
-    $t = mel_tr($c['ui'], 'card_eps_failed');
-    $w = mel_gc_w($t, MEL_CATV_LINE_PX) + 2 * MEL_OC_TAB_PAD;
-    return mel_gc_panel('retry', mel_gc_at($w, MEL_OC_TAB_H, MEL_CATV_CARD_X - MEL_OC_TAB_PAD, MEL_OC_TAB_Y),
-        mel_oc_tab_items($t, $w, $z === 'pill' ? 2 : 0));
-}
-
-// The tabs, the row and the frame of a series at place $pos, in the page; no meta: the line "did
-// not load" (mel_oc_retry_panel).
+// The row and the frame of a series at place $pos, in the page (the line of its seasons is on the page of the kit,
+// mel_oc_series_blocks); none of no season.
 /**
  * @param MelOcCard $c
  * @param MelOcLayout $l
  * @param MelOcPos $pos
- * @return list<MelGcComp>
+ * @return list<array<string, mixed>>
  */
 function mel_oc_series($c, $l, $pos)
 {
-    $ui = $c['ui'];
-    if (!$c['meta'])
-        return array(mel_oc_retry_panel($c, $pos['z']));
-    $t = $l['tabs'];
-    if (!$t['list'])
+    if (!$l['seasons'])
         return array();
     $d = array();
-    if ($t['word'] > 0)
-        $d[] = mel_gc_panel('tabh', mel_gc_at($t['x'] - $t['word'], MEL_OC_TAB_H, $t['word'], MEL_OC_TAB_Y),
-            array(mel_gc_cut(null, mel_gc_left_center($t['x'] - $t['word'], 44, 0), mel_tr($ui, 'card_season'), MEL_CATV_LINE_PX,
-                MEL_GC_TEXT2)));
-    $tabs = array();
-    foreach ($t['list'] as $k => $tab)
-        $tabs[] = mel_gc_panel("t$k", mel_gc_at($tab[3], MEL_OC_TAB_H, $tab[2], 0), mel_oc_tab_items($tab[1], $tab[3],
-            mel_oc_tab_state($pos, $tab[0])));
-    $sh = mel_oc_tabs_shift($t, $pos['s']);
-    $end = mel_oc_tabs_end($t, $sh);
-    list($clip, $strip) = mel_oc_tabs_geoms($t, $sh);
-    $d[] = mel_gc_panel('tabs', $clip, array(mel_gc_panel('tst', $strip, $tabs)), 0);
-    if ($t['all'] > $t['w'])
-    {
-        foreach (mel_oc_chevs($t, $sh, $end, $pos['z'] === 'pill') as $id => $v)
-            $d[] = mel_gc_panel($id, $v[0], $v[1]);
-    }
-    $d[] = mel_gc_panel('cnt', mel_gc_at(MEL_OC_HINT_R - $t['cx'], MEL_OC_TAB_H, $t['cx'], MEL_OC_TAB_Y),
-        mel_oc_count($c, $pos['s'], $t, $l['lib_eps']));
     list(, $i, , $lo, $hi, $st) = mel_oc_row($c, $pos);
     $d[] = mel_gc_panel('row', mel_gc_at(1920, MEL_OC_ROW_H, 0, MEL_OC_ROW_Y),
         array(mel_oc_strip_panel($st, $i, mel_oc_ep_cards($c, $l, $pos['s'], $lo, $hi,
@@ -552,9 +319,8 @@ function mel_oc_def_e($c, $l, $s)
     return $eps ? $eps[0]['e'] : 0;
 }
 
-// The changes of the tabs and the row of a series from $old to $new. Another season: its tabs
-// redrawn, the strip and its clip moved at once (a half tab would show in a motion), the count,
-// all the stills of the panel at once; the chevrons as the strip and the zone have them. The same season,
+// The changes of the row of a series from $old to $new (of the line of its seasons: mel_oc_series_changes). Another
+// season: all the stills of the panel at once. The same season,
 // another episode: the panel moved (the stills it leaves in the first two slots: the frame moves),
 // the titles lit and dimmed; a long season (mel_oc_win): the stills out of the window dropped, the
 // new ones added after one kept (the places are of the panel, the order of its children does not
@@ -572,37 +338,11 @@ function mel_oc_def_e($c, $l, $s)
 function mel_oc_row_changes($c, $l, $old, $new)
 {
     $ch = array();
-    $t = $l['tabs'];
-    foreach ($t['list'] as $k => $tab)
-    {
-        $st = mel_oc_tab_state($new, $tab[0]);
-        if ($st !== mel_oc_tab_state($old, $tab[0]))
-            $ch[] = mel_gc_change("t$k", null, GCOMP_TRANSITION_NONE, mel_oc_tab_items($tab[1], $tab[3], $st));
-    }
     list($eps, $i, $off, $lo, $hi, $st) = mel_oc_row($c, $new);
     list(, $oi, $ooff, $olo, $ohi) = mel_oc_row($c, $old);
     $lit = $new['z'] === 'row' ? $i : -1;
     $fg = null;
     $ft = GCOMP_TRANSITION_NONE;
-    $sh = mel_oc_tabs_shift($t, $new['s']);
-    $osh = mel_oc_tabs_shift($t, $old['s']);
-    if ($sh !== $osh)
-    {
-        list($clip, $strip) = mel_oc_tabs_geoms($t, $sh);
-        $ch[] = mel_gc_change('tabs', $clip, GCOMP_TRANSITION_NONE);
-        $ch[] = mel_gc_change('tst', $strip, GCOMP_TRANSITION_NONE);
-    }
-    if ($t['all'] > $t['w'])
-    {
-        $och = mel_oc_chevs($t, $osh, mel_oc_tabs_end($t, $osh), $old['z'] === 'pill');
-        foreach (mel_oc_chevs($t, $sh, mel_oc_tabs_end($t, $sh), $new['z'] === 'pill') as $id => $v)
-        {
-            if ($v !== $och[$id])
-                $ch[] = mel_gc_change($id, $v[0], GCOMP_TRANSITION_NONE, $v[1]);
-        }
-    }
-    if ($new['s'] !== $old['s'])
-        $ch[] = mel_gc_change('cnt', null, GCOMP_TRANSITION_NONE, mel_oc_count($c, $new['s'], $t, $l['lib_eps']));
     if ($new['s'] !== $old['s'] || $lo > $ohi || $hi < $olo)
     {
         $ch[] = mel_gc_change('est', mel_oc_strip_geom($st, $off), GCOMP_TRANSITION_NONE,
@@ -796,9 +536,9 @@ function mel_oc_mark($key, $c, $in)
     return mel_pg_mark_act(array_merge($ids, $nat), array(), $w !== 'off', mel_oc_mark_post($key, $c));
 }
 
-// ENTER on "did not load" of series card $c ($key): the meta asked again; got - the card anew with
-// it (mel_oc_build: the tile filled of it, its rows of posters; the card of the Dune as it was, its
-// rating of Kinopoisk not asked), the screen replaced by it, the focus on the tabs; else the message.
+// ENTER on the tile of the retry of series card $c ($key; mel_oc_series_blocks): the meta asked again; got - the card
+// anew with it (mel_oc_build: the tile filled of it, its rows of posters; the card of the Dune as it was, its rating
+// of Kinopoisk not asked), the screen replaced by it, the focus on the tabs; else the message.
 /**
  * @param string $key
  * @param MelOcCard $c

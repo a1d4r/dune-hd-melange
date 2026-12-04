@@ -1046,7 +1046,8 @@ class MelKit extends MelKitComp
     // not on the line), of the kind of seasons_place: of its geometry and chevrons those that differ from the old state
     // (the window not moved, the focus on the line as it was: none), the children of the groups <id>t<i> of the tabs
     // whose state changes and, as the season changes, of the count <id>cn. The same state, a line of one season or none:
-    // nothing.
+    // nothing. Built out of the trace of a test (MelKit::$trace: its ids of the components would tell two builds of the
+    // same apart): a step is no screen drawn.
     /**
      * @param MelKitSeasons $t
      * @param int $open0
@@ -1059,6 +1060,8 @@ class MelKit extends MelKitComp
     {
         if (count($t['tabs']) < 2)
             return array();
+        $trace = self::$trace;
+        self::$trace = null;
         // Out of the tabs (40 of 23, '4'): the nearest, for the tabs and the count as for the window.
         $open0 = self::seasons_k($t, $open0);
         $open1 = self::seasons_k($t, $open1);
@@ -1079,6 +1082,7 @@ class MelKit extends MelKitComp
         }
         if ($open0 !== $open1)
             $out["{$id}cn"] = array(null, self::kids(self::seasons_cn($t, $open1), "{$id}cn"));
+        self::$trace = $trace;
         return $out;
     }
 
@@ -1351,7 +1355,7 @@ class MelKit extends MelKitComp
     // of each x0, x1 (its column), align, line and y, by (cols, right, till: what it stands by) and cols (i, n), w (px)
     // or till (i, gap) as asked - check_align holds its blocks to the lines of the grid, the showcase draws the grid
     // over the frame. Edges: the screen; origins, the top left of the blocks of each place by its panel and their bottom
-    // (page_thumb; where the rows of the own card start under its column, mel_oc_movie_page).
+    // (page_thumb; where the rows of the own card start under its column, mel_oc_kit_page).
     // $host: array(x, y), the top left on the screen of the frame of the shell the page is drawn in (null: the screen
     // itself) - the info panel of the rows, its info_r. The places and the lines of the grid are of the screen as
     // ever; the components and the origins are of that frame (moved by -x, -y here), the panel of a place the screen

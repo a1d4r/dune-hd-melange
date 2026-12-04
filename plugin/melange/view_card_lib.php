@@ -103,7 +103,7 @@ function mel_oc_lib_line($lang, $copy, $x, $n, $ep = false)
 }
 
 // The line "С диска" of copy $copy of a movie of $n copies on its first screen on the kit (stage 9 К2б, Q1 of F1 of
-// spec/ui-kit-card.md; mel_oc_movie_page sets it): a group "lib" MEL_K_CARD_TEXT_W wide, MelKit::copy_line of
+// spec/ui-kit-card.md; mel_oc_kit_page sets it): a group "lib" MEL_K_CARD_TEXT_W wide, MelKit::copy_line of
 // "С диска" (lib_from_disk), the badges (mel_lib_copy_parts), the plate of the channels after them and one plate of the
 // size and with two copies or more the tail "2 копии — MENU" (lib_copies, owner 20.11.2026). Wider than the column:
 // whole plates out, in the order of mel_oc_lib_line - the size, then of the size and the tail the one that fits (the

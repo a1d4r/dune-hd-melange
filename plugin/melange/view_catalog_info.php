@@ -46,7 +46,7 @@ function mel_catv_hist_row($b, $lang, $tail = '')
 // logo in its place, mel_catv_card); c1, from the line content the block C1 of $d (MelKit::facts, the group {$id}_facts
 // of one height) and under it the blocks of $tail, each array(its gap to the block over it, the block or
 // MelKit::spring, its gap none) - the line of the history -m- under C1 (none: its place empty), of the own card the
-// copy on the disk, the buttons, the head of the first row (mel_oc_movie_page); $to a line of the grid the place c1
+// copy on the disk, the buttons, the head of the first row (mel_oc_kit_page); $to a line of the grid the place c1
 // goes down to at least, or array(line, gap) (MelKit::page, to; '' none). The column of both: 6 columns from the first
 // (MEL_K_CARD_TEXT_W).
 /**
