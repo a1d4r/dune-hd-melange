@@ -747,7 +747,8 @@ class MelKit extends MelKitComp
     // alone: a step of the cursor changes those two geometries, no cell is built again. Which cells are in the panel (a
     // window round the focus, children_merge_mode) is the caller's; their groups are of strip_cells. The strip $s
     // (MelKitStrip): id; n, its cells; w x h, the item of a cell the ring goes round, from the top left of the cell;
-    // step, a cell to the next; vis, the cells whole in the window; lead, the slots the ring walks before the panel moves.
+    // ch, the height of a cell (the clip as high); step, a cell to the next; vis, the cells whole in the window; lead,
+    // the slots the ring walks before the panel moves.
 
     // Cell $k of strip $s within 0 .. n - 1 (another: logged once, the nearest; no cells: 0, no line).
     /**
@@ -886,8 +887,8 @@ class MelKit extends MelKitComp
     }
 
     // Strip $s as a block of a page with cell $k in focus: the clip <id>cl from MEL_K_RING_W left of and over its left
-    // slot, vis + 1 cells wide (the next one cut by the edge of the screen) and as high as its cells (one height: cells
-    // of another height logged once, the highest) and the ring; in it the panel <id>st of the cells $cells
+    // slot, vis + 1 cells wide (the next one cut by the edge of the screen) and ch high (a cell of another height
+    // logged once) and the ring; in it the panel <id>st of the cells $cells
     // (strip_cells) at strip_place and the ring <id>rg (strip_ring) round cell $k at strip_ring_place. Its edges: the
     // left slot at 0, the vis cells across, the cells down - a block of a size of its own (fixed): the ring is an
     // outline out of them, as the strokes of a big icon out of a line, and no edge. In the trace the clip, the panel,
@@ -908,15 +909,16 @@ class MelKit extends MelKitComp
         $groups = self::strip_groups($s, $cells);
         $kids = array();
         $hs = array();
+        $h = $s['ch'];
         foreach ($groups as $g)
         {
-            $hs[] = $g['bottom'] - $g['top'];
+            if ($g['bottom'] - $g['top'] !== $h)
+                $hs[] = $g['bottom'] - $g['top'];
             $ids = array_merge($ids, $g['ids']);
             $kids[] = $g['defs'][0];
         }
-        $h = max(array_merge(array($s['h']), $hs));
-        if (count(array_unique($hs)) > 1)
-            self::once("strip h $id", "kit: strip '$id': cells of " . implode(', ', array_unique($hs)) . " px high, $h");
+        if ($hs)
+            self::once("strip h $id", "kit: strip '$id': cells of " . implode(', ', array_unique($hs)) . " px high, not $h");
         $ring = self::strip_ring($s, $on);
         $ids[] = self::strip_ring_id($s);
         foreach ($ring as $d)

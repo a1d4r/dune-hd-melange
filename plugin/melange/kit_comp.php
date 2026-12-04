@@ -732,6 +732,24 @@ class MelKitComp extends MelKitLayout
         return $out;
     }
 
+    // The height of a cell of still, one whatever it shows: the ch of a strip of them (built once, out of the trace).
+    /**
+     * @return int
+     */
+    public static function still_h()
+    {
+        static $h = null;
+        if ($h === null)
+        {
+            $t = self::$trace;
+            self::$trace = null;
+            $c = self::still(array());
+            self::$trace = $t;
+            $h = $c['bottom'] - $c['top'];
+        }
+        return $h;
+    }
+
     // The line of a group of a list (the tier "Не подтверждены" of the list of releases): $label (MEL_K_PX_ROW,
     // text 1) -s- $count (MEL_K_PX_SECONDARY, text 2) -s- the chevron MEL_K_ICON_GROUP in text 2, down when the group
     // is folded, up when $open; the left at 0, the line of the label at 0, the count on its baseline; nothing at the
