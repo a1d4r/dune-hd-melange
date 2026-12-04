@@ -2014,7 +2014,7 @@ function mel_folder_view($media_url, $sel_state)
     if (strpos($media_url, MEL_TSF_URL) === 0)
         return mel_tsf_folder_view($media_url, $sel_state);
     if ($media_url === MEL_CV_URL)
-        return mel_cv_folder_view($sel_state);
+        return mel_cv_folder_view($media_url, $sel_state);
     $st = Mel::$state;
     if ($st && $media_url === 'streams:' . $st['rid'])
         return !empty($st['lp_on']) && isset($st['lp']) ? mel_lpv_folder_view($st, $sel_state) : mel_gc_folder_view($st, $sel_state);

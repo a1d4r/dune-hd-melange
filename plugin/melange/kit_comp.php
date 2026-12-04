@@ -234,7 +234,7 @@ class MelKitComp extends MelKitLayout
     // poster; text 2, $on text 1), $on -xs- the facts $d['facts'] (text 3, cut to the poster and a gap each side). Its
     // top left at 0, 0: a row of the screen sets it, a key changes it by the children of its group.
     /**
-     * @param array{url: string, rate: string, parts: int, watched: bool, ep: string, share: float, soon: bool, title: string, facts: string} $d
+     * @param MelKitPoster $d
      * @param bool $on
      * @return MelKitItem
      */
