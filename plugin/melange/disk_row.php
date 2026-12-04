@@ -281,7 +281,10 @@ function mel_disk_row_defs($tab, $lang, &$tiles = null, &$miss = null)
 
 // The state of the row for the timer of the tab "TV" (mel_tv_timer_state): of its titles of both types
 // (mel_disk_titles: the index, their dates, their pairs) - another when the library is indexed anew or a title of it
-// got a pair; '' with no title (no library, none Melange plays).
+// got a pair; '' with no title (no library, none Melange plays). md5 of the whole list, not MelLib::$sig: that one is a
+// stat of the files of the index alone (no pair in it) and another at each index anew, a title of no change to the row
+// too, while the state is kept in tv_timer_state over a restart of php_server and the files of "TV" built again at each
+// change of it.
 /**
  * @return string
  */
