@@ -51,9 +51,10 @@ class MelColl
     // One more each time the records or the badges change (of new pairs too): the last view (mel_coll_view) is old then.
     /** @var int */
     public static $rev = 0;
-    // What is made once of the records of a gen (mel_coll_prep): the franchises, the names of the search, the orders
-    // made so far (mel_coll_order). null: none made yet.
-    /** @var array{gen: int, fr: array<string, MelCollFr>, names: array<string, list<string>>, o: array<string, list<int|string>>}|null */
+    // What is made once of the records of a gen (mel_coll_prep): the franchises, the names of the search, the masks of
+    // the options of the records (of seen: once for the rev, ms_rev), the orders made so far (mel_coll_order). null:
+    // none made yet.
+    /** @var array{gen: int, fr: array<string, MelCollFr>, names: array<string, list<string>>, ms: list<list<int>>, ms_rev: int, o: array<string, list<int|string>>}|null */
     public static $prep = null;
     // The last view (mel_coll_view) and what it is of: the filter, the order, the search, the rev.
     /** @var array{k: string, v: MelCollView}|null */
@@ -326,60 +327,156 @@ function mel_coll_busy()
 
 // --- The selection: the filter, the orders, the franchises, the search, the marks of the column.
 
-// The fields of the filter, in the order of the panel, and their options: an option is the bit 1 << its place in the
-// mask of its field (MelColl state of the filter: field => mask; 0 or none - the field off, any). seen: not watched,
-// begun, watched (one); genre: of mel_lib_genres, other last (some); years: the decades, before 1980 (some); rate: IMDb
-// from 6, 7, 8 (one); dur: up to 1:30, 1:45, 2:00, 2:30 (one); q: MEL_COLL_Q_* (some); type: movies, series (one).
+// The fields of the filter, in the order of the panel: one - one option at a time (else some), opts - the ids of its
+// options; an option is the bit 1 << its place in the mask of its field (the state of the filter: field => mask; 0 or
+// none - the field off, any). seen: not watched, begun, watched (one); genre: of mel_lib_genres, other last; years: the
+// decades, before the oldest of them (old); rate: IMDb from 6, 7, 8 (one); dur: up to the minutes of the id (one; the
+// time it ends: mel_coll_until of them); q: MEL_COLL_Q_*; type: movies, series (one).
 /**
- * @return array<string, list<string>>
+ * @return array<string, MelCollField>
  */
 function mel_coll_fields()
 {
     static $f = null;
     if ($f === null)
-        $f = array('seen' => array('new', 'begun', 'watched'),
-            'genre' => array_merge(array_values(mel_lib_genres()), array('other')),
-            'years' => array('2020', '2010', '2000', '1990', '1980', 'old'), 'rate' => array('6', '7', '8'),
-            'dur' => array('90', '105', '120', '150'), 'q' => array('4k', 'dv', 'hdr10', 'atmos'),
-            'type' => array('movie', 'series'));
+        $f = array('seen' => array('one' => true, 'opts' => array('new', 'begun', 'watched')),
+            'genre' => array('one' => false, 'opts' => array_merge(array_values(mel_lib_genres()), array('other'))),
+            'years' => array('one' => false, 'opts' => array('2020', '2010', '2000', '1990', '1980', 'old')),
+            'rate' => array('one' => true, 'opts' => array('6', '7', '8')),
+            'dur' => array('one' => true, 'opts' => array('90', '105', '120', '150')),
+            'q' => array('one' => false, 'opts' => array('4k', 'dv', 'hdr10', 'atmos')),
+            'type' => array('one' => true, 'opts' => array('movie', 'series')));
     return $f;
 }
 
-// The options of each field (mel_coll_fields) the record $r of the badges $seen goes with -> their masks, in the order
-// of the fields: a series in all the decades of its years, of its length of an episode; no year, rating, length - none
-// of that field.
+// The orders of the view (mel_coll_view; mel_coll_order), in the order of the menu: by title, rating, year, date of the
+// files, length.
 /**
- * @param MelCollRec $r
+ * @return list<string>
+ */
+function mel_coll_sorts()
+{
+    return array('title', 'rate', 'year', 'date', 'dur');
+}
+
+// The title of movie_id $mid is not watched (begun too) by the badges $seen (mel_coll_seen).
+/**
  * @param array<string, MelCollSeen> $seen
+ * @param string $mid
+ * @return bool
+ */
+function mel_coll_unwatched($seen, $mid)
+{
+    return !isset($seen[$mid]) || $seen[$mid]['st'] !== MEL_COLL_WATCHED;
+}
+
+// The mask of the field seen (mel_coll_fields) of the title of movie_id $mid by the badges $seen: its option by the id.
+/**
+ * @param string $mid
+ * @param array<string, MelCollSeen> $seen
+ * @return int
+ */
+function mel_coll_seen_mask($mid, $seen)
+{
+    static $bit = null;
+    if ($bit === null)
+    {
+        $f = mel_coll_fields();
+        $bit = array_flip($f['seen']['opts']);
+    }
+    $st = isset($seen[$mid]) ? $seen[$mid]['st'] : 0;
+    return 1 << $bit[$st === MEL_COLL_WATCHED ? 'watched' : ($st === MEL_COLL_BEGUN ? 'begun' : 'new')];
+}
+
+// The masks of the options $opts of the field $f (mel_coll_fields; not seen) each record of $recs goes with, each option
+// by its id -> by the place of the record: a series in all the decades of its years, of its length of an episode; no
+// year, rating, length - none of that field.
+/**
+ * @param string $f
+ * @param list<string> $opts
+ * @param list<MelCollRec> $recs
  * @return list<int>
  */
-function mel_coll_masks($r, $seen)
+function mel_coll_field_masks($f, $opts, $recs)
 {
-    $st = isset($seen[$r['mid']]) ? $seen[$r['mid']]['st'] : 0;
-    $y = 0;
-    if ($r['y1'] > 0)
+    static $flags = array('4k' => MEL_COLL_Q_4K, 'dv' => MEL_COLL_Q_DV, 'hdr10' => MEL_COLL_Q_HDR10,
+        'atmos' => MEL_COLL_Q_ATMOS);
+    $out = array();
+    // The bits of the genres are the places of mel_lib_genres, as the options.
+    if ($f === 'genre')
     {
-        $y2 = max($r['y1'], $r['y2']);
-        foreach (array(2020, 2010, 2000, 1990, 1980) as $i => $d)
-            $y |= $r['y1'] < $d + 10 && $y2 >= $d ? 1 << $i : 0;
-        $y |= $r['y1'] < 1980 ? 32 : 0;
+        foreach ($recs as $r)
+            $out[] = $r['genres'];
+        return $out;
     }
-    $v = $r['rate'];
-    $rate = $v >= 60 ? ($v >= 70 ? ($v >= 80 ? 7 : 3) : 1) : 0;
-    $v = $r['dur'];
-    $dur = $v <= 0 ? 0 : ($v <= 90 ? 15 : ($v <= 105 ? 14 : ($v <= 120 ? 12 : ($v <= 150 ? 8 : 0))));
-    return array($st === MEL_COLL_WATCHED ? 4 : ($st === MEL_COLL_BEGUN ? 2 : 1), $r['genres'], $y, $rate, $dur, $r['q'],
-        $r['type'] === 'series' ? 2 : 1);
+    // The bound of each option by its bit: years - the decade (old: before the oldest of them), rate - x10, dur - the
+    // minutes, q - the flag; type - the type.
+    $b = $types = array();
+    $old = 0;
+    $low = PHP_INT_MAX;
+    foreach ($opts as $i => $o)
+    {
+        if ($f === 'type')
+            $types[1 << $i] = $o;
+        else if ($f === 'q')
+            $b[1 << $i] = isset($flags[$o]) ? $flags[$o] : 0;
+        else if ($o === 'old')
+            $old = 1 << $i;
+        else
+            $b[1 << $i] = intval($o) * ($f === 'rate' ? 10 : 1);
+        $low = $f === 'years' && $o !== 'old' ? min($low, intval($o)) : $low;
+    }
+    foreach ($recs as $r)
+    {
+        $m = 0;
+        if ($f === 'years' && $r['y1'] > 0)
+        {
+            $y2 = max($r['y1'], $r['y2']);
+            foreach ($b as $bit => $d)
+                $m |= $r['y1'] < $d + 10 && $y2 >= $d ? $bit : 0;
+            $m |= $r['y1'] < $low ? $old : 0;
+        }
+        else if ($f === 'rate' && $r['rate'] > 0)
+        {
+            foreach ($b as $bit => $v)
+                $m |= $r['rate'] >= $v ? $bit : 0;
+        }
+        else if ($f === 'dur' && $r['dur'] > 0)
+        {
+            foreach ($b as $bit => $v)
+                $m |= $r['dur'] <= $v ? $bit : 0;
+        }
+        else if ($f === 'q')
+        {
+            foreach ($b as $bit => $v)
+                $m |= ($r['q'] & $v) !== 0 ? $bit : 0;
+        }
+        foreach ($types as $bit => $t)
+            $m |= $r['type'] === $t ? $bit : 0;
+        $out[] = $m;
+    }
+    return $out;
+}
+
+// A number of the screen (its state, of JSON maybe a string of digits) -> int; not a number - 0.
+/**
+ * @param mixed $x
+ * @return int
+ */
+function mel_coll_int($x)
+{
+    return is_int($x) || (is_string($x) && preg_match('/^-?[0-9]+$/D', $x)) ? intval($x) : 0;
 }
 
 // What is made once of the records $recs (mel_coll_recs) of the gen (MelColl::$prep): the franchises - the collections
 // of TMDB (c_id) of 2 titles on the disk or more, by "c:<c_id>": the name (c_title, else of its first part), the poster,
 // the letter and the key of the order (mel_coll_letter_key), the parts (the places of the records) by the first year
 // (none last), then the key; the names of each movie_id of the search (MelLib::$movies, normalized there: the first
-// title of it, as MelLib::$show); the orders made so far.
+// title of it, as MelLib::$show); the masks of the records by field (mel_coll_fields) - of each the masks by the place
+// of the record (mel_coll_field_masks; of seen none yet: of the badges, mel_coll_view, ms_rev); the orders made so far.
 /**
  * @param list<MelCollRec> $recs
- * @return array{gen: int, fr: array<string, MelCollFr>, names: array<string, list<string>>, o: array<string, list<int|string>>}
+ * @return array{gen: int, fr: array<string, MelCollFr>, names: array<string, list<string>>, ms: list<list<int>>, ms_rev: int, o: array<string, list<int|string>>}
  */
 function mel_coll_prep($recs)
 {
@@ -415,7 +512,11 @@ function mel_coll_prep($recs)
         if (!isset($names[$m[0]]))
             $names[$m[0]] = $m[1];
     }
-    MelColl::$prep = array('gen' => MelColl::$gen, 'fr' => $fr, 'names' => $names, 'o' => array());
+    $ms = array();
+    foreach (mel_coll_fields() as $f => $d)
+        $ms[] = $f === 'seen' ? array() : mel_coll_field_masks($f, $d['opts'], $recs);
+    MelColl::$prep = array('gen' => MelColl::$gen, 'fr' => $fr, 'names' => $names, 'ms' => $ms, 'ms_rev' => -1,
+        'o' => array());
     return MelColl::$prep;
 }
 
@@ -482,22 +583,23 @@ function mel_coll_match($names, $q)
     return $m;
 }
 
-// The mark of the column of the record or franchise $r in the order $sort: by title - its letter; by rating 8.5 8 7.5 7
-// 6.5 6 <6; by year the decade (2010); by date the month of this one and the 11 before it (2026-12), the year before
-// them; by length 3:00+ 2:30 2:00 1:30 <1:30; none - '—'.
+// The mark of the column of the record or franchise $r in the order $sort: by title - its letter; by rating 8.5 (and
+// more) 8 7.5 7 6.5 6 <6; by year the decade (2010); by date the month (2026-12) from $since on (the month of this one
+// and the 11 before it, mel_coll_marks), the year before; by length 3:00+ 2:30 2:00 1:30 <1:30; none - '—'.
 /**
  * @param MelCollRec|MelCollFr $r
  * @param string $sort
+ * @param int $since
  * @return string
  */
-function mel_coll_mark($r, $sort)
+function mel_coll_mark($r, $sort, $since)
 {
     if ($sort === 'rate' && isset($r['rate']) && $r['rate'] > 0)
-        return $r['rate'] < 60 ? '<6' : strval(floor($r['rate'] / 5) / 2);
+        return $r['rate'] < 60 ? '<6' : ($r['rate'] >= 85 ? '8.5' : strval(floor($r['rate'] / 5) / 2));
     if ($sort === 'year' && isset($r['y1']) && $r['y1'] > 0)
         return strval(10 * intval($r['y1'] / 10));
     if ($sort === 'date' && isset($r['date']) && $r['date'] > 0)
-        return gmdate($r['date'] >= gmmktime(0, 0, 0, intval(gmdate('n')) - 11, 1) ? 'Y-m' : 'Y', $r['date']);
+        return gmdate($r['date'] >= $since ? 'Y-m' : 'Y', $r['date']);
     if ($sort === 'dur' && isset($r['dur']) && $r['dur'] > 0)
     {
         foreach (array(180 => '3:00+', 150 => '2:30', 120 => '2:00', 90 => '1:30') as $min => $mark)
@@ -524,10 +626,11 @@ function mel_coll_marks($items, $sort, $recs, $fr)
 {
     $marks = $abc = array();
     $n = array(0, 0, 0);
+    $since = $sort === 'date' ? intval(gmmktime(0, 0, 0, intval(gmdate('n')) - 11, 1)) : 0;
     foreach ($items as $at => $it)
     {
         $r = is_int($it) ? $recs[$it] : $fr[$it];
-        $m = mel_coll_mark($r, $sort);
+        $m = mel_coll_mark($r, $sort, $since);
         if (isset($marks[$m]))
             continue;
         $marks[$m] = array($m, $at);
@@ -551,13 +654,16 @@ function mel_coll_marks($items, $sort, $recs, $fr)
 // The view of the collection for a screen, all a request needs at once: the records and the badges (mel_coll_recs,
 // mel_coll_seen), the franchises (mel_coll_prep), the titles shown of the filter $state (field => mask of its options,
 // mel_coll_fields: some of a field - any of them, the fields - all of them; the screen keeps it), in the order $sort
-// (mel_coll_order) of those of the search $q (a word of title or orig starts with it, case and ё not minded; those
-// whose name starts with it first; '' - none). Of no filter by title the parts of a franchise one item ("c:<c_id>"), else
-// each one. items - the places of the records and the franchises shown; n - the titles shown, total - all; counts - of
+// (mel_coll_order; mel_coll_sorts, another - title) of those of the search $q (a word of title or orig starts with it,
+// case and ё not minded; those whose name starts with it first; '' - none). A mask of a field cut to its options; not a
+// number (mel_coll_int) or below 0 - none (but of genre: "other" is bit 31, of the sign on a 32-bit PHP). Of no filter by
+// title the parts of a franchise one item ("c:<c_id>"), else each one. sort, q - the order taken and the search
+// normalized ('' - no search: "!!!" too); items - the places of the records and the franchises shown (their ids:
+// mel_coll_item_id); n - the titles shown, total - all; counts - of
 // each option of each field the titles shown if it were the one of its field (one pass: of no field failed - to all its
 // options, of one - to its options of that field); marks - mel_coll_marks; chips - the fields on and their options (the
-// line "what is shown"). The same filter, order, search and data as the last - the last view; else a line of the log of
-// the counts and the time.
+// line "what is shown"). The same filter, order, search, data and month (the marks by date) as the last - the last view;
+// else a line of the log of the counts and the time.
 /**
  * @param array<string, int> $state
  * @param string $sort
@@ -570,14 +676,22 @@ function mel_coll_view($state, $sort, $q)
     $seen = mel_coll_seen();
     $p = mel_coll_prep($recs);
     $q = mel_lib_norm($q);
-    $sort = in_array($sort, array('rate', 'year', 'date', 'dur'), true) ? $sort : 'title';
+    $sort = in_array($sort, mel_coll_sorts(), true) ? $sort : 'title';
     $fields = mel_coll_fields();
     $sel = $chips = array();
-    foreach ($fields as $f => $opts)
+    $js = 0;
+    foreach ($fields as $f => $d)
     {
-        $sel[] = $m = isset($state[$f]) ? intval($state[$f]) : 0;
+        if ($f === 'seen')
+            $js = count($sel);
+        $m = mel_coll_int(isset($state[$f]) ? $state[$f] : 0);
+        // All the options by bits: (1 << 32) - 1 of the 32 genres is 0 on a 32-bit PHP.
+        $all = 0;
+        foreach ($d['opts'] as $i => $o)
+            $all |= 1 << $i;
+        $sel[] = $m = $m < 0 && $f !== 'genre' ? 0 : $m & $all;
         $on = array();
-        foreach ($opts as $i => $o)
+        foreach ($d['opts'] as $i => $o)
         {
             if ($m & (1 << $i))
                 $on[] = $o;
@@ -585,16 +699,27 @@ function mel_coll_view($state, $sort, $q)
         if ($on)
             $chips[] = array($f, $on);
     }
-    $k = serialize(array($sel, $sort, $q)) . '#' . MelColl::$rev;
+    $k = serialize(array($sel, $sort, $q, gmdate('Y-m'))) . '#' . MelColl::$rev;
     if (MelColl::$view && MelColl::$view['k'] === $k)
         return MelColl::$view['v'];
     $t = microtime(true);
+    // The masks of seen of the badges: once for the rev.
+    if ($p['ms_rev'] !== MelColl::$rev)
+    {
+        $col = array();
+        foreach ($recs as $r)
+            $col[] = mel_coll_seen_mask($r['mid'], $seen);
+        $p['ms'][$js] = $col;
+        $p['ms_rev'] = MelColl::$rev;
+        MelColl::$prep = $p;
+    }
+    $ms = $p['ms'];
     $fn = array_keys($fields);
     $nf = count($fn);
     $counts = array();
-    foreach ($fields as $f => $opts)
+    foreach ($fields as $f => $d)
     {
-        foreach ($opts as $o)
+        foreach ($d['opts'] as $o)
             $counts[$f][] = 0;
     }
     $fold = !$chips && $sort === 'title';
@@ -615,15 +740,15 @@ function mel_coll_view($state, $sort, $q)
     $shown = $hit = array();
     foreach (mel_coll_order($sort, $recs) as $i)
     {
-        $r = $recs[intval($i)];
+        $i = intval($i);
+        $r = $recs[$i];
         $hit[$i] = $q === '' ? 2 : mel_coll_match(isset($p['names'][$r['mid']]) ? $p['names'][$r['mid']] : array(), $q);
         if (!$hit[$i])
             continue;
-        $ms = mel_coll_masks($r, $seen);
         $miss = -1;
         for ($j = 0; $j < $nf; $j++)
         {
-            if ($sel[$j] && !($ms[$j] & $sel[$j]))
+            if ($sel[$j] && !($ms[$j][$i] & $sel[$j]))
             {
                 if ($miss >= 0)
                     continue 2;
@@ -631,12 +756,12 @@ function mel_coll_view($state, $sort, $q)
             }
         }
         if ($miss < 0)
-            $shown[] = intval($i);
+            $shown[] = $i;
         for ($j = $miss < 0 ? 0 : $miss; $j < ($miss < 0 ? $nf : $miss + 1); $j++)
         {
             // The options of the mask by its bytes, the low first (>> keeps the low bits of a mask of bit 31 on a
             // 32-bit PHP as they are).
-            for ($m = $ms[$j], $sh = 0; $m !== 0 && $sh < 32; $m >>= 8, $sh += 8)
+            for ($m = $ms[$j][$i], $sh = 0; $m !== 0 && $sh < 32; $m >>= 8, $sh += 8)
             {
                 foreach ($bits[$m & 255] as $b)
                     $counts[$fn[$j]][$sh + $b]++;
@@ -673,7 +798,8 @@ function mel_coll_view($state, $sort, $q)
     }
     foreach ($counts as $f => $c)
         $counts[$f] = array_values($c);
-    $v = array('recs' => $recs, 'seen' => $seen, 'fr' => $p['fr'], 'items' => $items, 'n' => count($shown),
+    $v = array('recs' => $recs, 'seen' => $seen, 'fr' => $p['fr'], 'sort' => $sort, 'q' => $q, 'items' => $items,
+        'n' => count($shown),
         'total' => count($recs), 'counts' => $counts,
         'marks' => mel_coll_marks($items, $sort, $recs, $p['fr']), 'chips' => $chips);
     MelColl::$view = array('k' => $k, 'v' => $v);
@@ -693,15 +819,15 @@ function mel_coll_fr_next($v, $c)
 {
     foreach (isset($v['fr'][$c]) ? $v['fr'][$c]['parts'] : array() as $i)
     {
-        $mid = $v['recs'][$i]['mid'];
-        if (!isset($v['seen'][$mid]) || $v['seen'][$mid]['st'] !== MEL_COLL_WATCHED)
+        if (mel_coll_unwatched($v['seen'], $v['recs'][$i]['mid']))
             return $i;
     }
     return -1;
 }
 
 // "Наугад": a title of the items shown of the view $v (mel_coll_view; of a franchise its parts) not watched (all watched
-// - any), not one of the last MEL_COLL_RAND_KEEP given while there is another -> the place of its record; no item - -1.
+// - any), not one of the last MEL_COLL_RAND_KEEP given while there is another (all of them: the one given the longest
+// ago, so never the last again) -> the place of its record; no item - -1.
 /**
  * @param MelCollView $v
  * @return int
@@ -716,8 +842,7 @@ function mel_coll_random($v)
         foreach (is_int($it) ? array($it) : (isset($v['fr'][$it]) ? $v['fr'][$it]['parts'] : array()) as $i)
         {
             $all[] = $i;
-            $mid = $recs[$i]['mid'];
-            if (!isset($seen[$mid]) || $seen[$mid]['st'] !== MEL_COLL_WATCHED)
+            if (mel_coll_unwatched($seen, $recs[$i]['mid']))
                 $new[] = $i;
         }
     }
@@ -726,16 +851,57 @@ function mel_coll_random($v)
         return -1;
     $keep = array_flip(MelColl::$rand);
     $fresh = array();
+    $old = $pool[0];
+    $first = PHP_INT_MAX;
     foreach ($pool as $i)
     {
-        if (!isset($keep[$recs[$i]['mid']]))
+        $mid = $recs[$i]['mid'];
+        if (!isset($keep[$mid]))
             $fresh[] = $i;
+        else if ($keep[$mid] < $first)
+            list($old, $first) = array($i, $keep[$mid]);
     }
-    $pool = $fresh ? $fresh : $pool;
-    $i = $pool[mt_rand(0, count($pool) - 1)];
+    $i = $fresh ? $fresh[mt_rand(0, count($fresh) - 1)] : $old;
     MelColl::$rand = array_slice(array_merge(array_diff(MelColl::$rand, array($recs[$i]['mid'])),
         array($recs[$i]['mid'])), -MEL_COLL_RAND_KEEP);
     return $i;
+}
+
+// The id of the item $it of the view $v (mel_coll_view: the place of a record or the key of a franchise), as the screen
+// keeps it (the places shift when the records are made anew): the movie_id of the record, the key "c:<c_id>" of the
+// franchise.
+/**
+ * @param MelCollView $v
+ * @param int|string $it
+ * @return string
+ */
+function mel_coll_item_id($v, $it)
+{
+    return is_int($it) ? $v['recs'][$it]['mid'] : $it;
+}
+
+// The place in the items of the view $v of the item of id $id (mel_coll_item_id), first looked at the place $at it had
+// (of the screen: of JSON maybe a string, mel_coll_int; within the items); not there (the title gone) - $at; no items - -1.
+/**
+ * @param MelCollView $v
+ * @param string $id
+ * @param mixed $at
+ * @return int
+ */
+function mel_coll_item_at($v, $id, $at)
+{
+    $n = count($v['items']);
+    if (!$n)
+        return -1;
+    $at = max(0, min(mel_coll_int($at), $n - 1));
+    if (mel_coll_item_id($v, $v['items'][$at]) === $id)
+        return $at;
+    foreach ($v['items'] as $i => $it)
+    {
+        if (mel_coll_item_id($v, $it) === $id)
+            return $i;
+    }
+    return $at;
 }
 
 // The offset of the local time from UTC of a line of date +%z ("+0300") -> s; another line - null.
@@ -768,8 +934,8 @@ function mel_coll_tz_off()
     return MelColl::$tz['off'];
 }
 
-// The local time $min minutes from now ("23:20", "0:20"; "Сколько есть времени": "до 2 ч — к 23:50"); the offset not
-// read - ''.
+// The local time $min minutes from now ("23:20", "0:20"; "Сколько есть времени": "до 2 ч — к 23:50", $min of the id of
+// the option of dur, mel_coll_fields); the offset not read - ''.
 /**
  * @param int $min
  * @return string
