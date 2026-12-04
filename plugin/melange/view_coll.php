@@ -37,7 +37,8 @@ define('MEL_CV_STEPS', 5);
 class MelCv
 {
     // The sel_state of the screen last sent and the rev of the data (MelColl::$rev) it was built of: a key of another
-    // state (a php_server started anew) or of other data - the screen built anew.
+    // state (a php_server started anew) or of other data - the screen built anew; null - the screen not open (closed by
+    // RETURN), else it is invalidated after the player (mel_catv_mains_urls).
     /** @var array{st: string, rev: int}|null */
     public static $shown = null;
 }
@@ -157,16 +158,39 @@ function mel_cv_fit($v, $st)
     return $st;
 }
 
+// The picture of a poster of address $url: of http(s) with the cache of the shell (mel_img, as mel_catv_poster), any other
+// (none, file://, plugin_file://, a path) that of the shell.
+/**
+ * @param string $url
+ * @return string
+ */
+function mel_cv_poster($url)
+{
+    $u = mel_img($url);
+    return $u !== '' ? $u : MEL_CV_NO_POSTER;
+}
+
+// The title of a tile of name $s: one line (mel_one_line), none or of spaces alone '-', as the row "На диске".
+/**
+ * @param string $s
+ * @return string
+ */
+function mel_cv_title($s)
+{
+    $t = mel_one_line($s);
+    return $t !== '' ? $t : '-';
+}
+
 // The description of the tile of item $it of view $v (MelKit::poster) in language $lang: of a record its poster
-// (none: that of the shell), the rating IMDb, the badges of the history as the stickers of the catalog (mel_pg_stickers:
-// the episode, the tick, the bar), the title (none: '-', as the row "На диске"), the facts - a movie the year and the
-// length, a series the word and its years; of a franchise its poster, the parts on the disk, the tick when all are
-// watched.
+// (mel_cv_poster), the rating IMDb, the badges of the history as the stickers of the catalog (mel_pg_stickers: the
+// episode, the tick, the bar, the clock of a next episode not out yet), the title (mel_cv_title), the facts - a movie
+// the year and the length, a series the word and its years; of a franchise its poster, the parts on the disk, the tick
+// when all are watched.
 /**
  * @param MelCollView $v
  * @param int|string $it
  * @param string $lang
- * @return array{url: string, rate: string, parts: int, watched: bool, ep: string, share: float, title: string, facts: string}
+ * @return array{url: string, rate: string, parts: int, watched: bool, ep: string, share: float, soon: bool, title: string, facts: string}
  */
 function mel_cv_desc($v, $it, $lang)
 {
@@ -176,13 +200,13 @@ function mel_cv_desc($v, $it, $lang)
         $all = true;
         foreach ($fr['parts'] as $i)
             $all = $all && !mel_coll_unwatched($v['seen'], $v['recs'][$i]['mid']);
-        return array('url' => $fr['icon'] !== '' ? $fr['icon'] : MEL_CV_NO_POSTER, 'rate' => '', 'parts' => count($fr['parts']),
-            'watched' => $all, 'ep' => '', 'share' => -1.0, 'title' => $fr['title'] !== '' ? $fr['title'] : '-', 'facts' => '');
+        return array('url' => mel_cv_poster($fr['icon']), 'rate' => '', 'parts' => count($fr['parts']), 'watched' => $all,
+            'ep' => '', 'share' => -1.0, 'soon' => false, 'title' => mel_cv_title($fr['title']), 'facts' => '');
     }
     $r = $v['recs'][$it];
-    $d = array('url' => $r['poster'] !== '' ? $r['poster'] : MEL_CV_NO_POSTER,
+    $d = array('url' => mel_cv_poster($r['poster']),
         'rate' => $r['rate'] > 0 ? mel_catv_rate_text(sprintf('%d.%d', intval($r['rate'] / 10), $r['rate'] % 10)) : '',
-        'parts' => 0, 'watched' => false, 'ep' => '', 'share' => -1.0, 'title' => $r['title'] !== '' ? $r['title'] : '-');
+        'parts' => 0, 'watched' => false, 'ep' => '', 'share' => -1.0, 'soon' => false, 'title' => mel_cv_title($r['title']));
     $years = $r['y1'] ? ($r['y2'] > $r['y1'] ? "{$r['y1']}\xE2\x80\x93{$r['y2']}" : strval($r['y1'])) : '';
     $facts = $r['type'] === 'series' ? array(mel_tr($lang, 'coll_series'), $years) :
         array($years, $r['dur'] > 0 ? mel_catv_runtime($r['dur'] . 'min', $lang) : '');
@@ -192,6 +216,7 @@ function mel_cv_desc($v, $it, $lang)
         $b = $v['seen'][$r['mid']]['b'];
         $ep = $b['e'] >= 0 && !$b['all'];
         $d['ep'] = $ep ? "S{$b['s']} E{$b['e']}" : '';
+        $d['soon'] = $ep && isset($b['soon']);
         $d['watched'] = $b['all'] || ($b['watched'] && !$ep);
         if (!$ep || (!$b['watched'] && !$b['next']))
             $d['share'] = $b['watched'] || $b['all'] ? 1.0 : ($b['len'] > 0 ? min($b['pos'], $b['len']) / $b['len'] : 0.0);
@@ -386,7 +411,8 @@ function mel_cv_window($v, $st, $lang)
         GCompWindowDef::opaque_background => true);
 }
 
-// The keys of the screen: the arrows, P+/P-, ENTER, RETURN.
+// The keys of the screen: the arrows, P+/P-, ENTER, RETURN; ENTER (a card) "Подождите" after MEL_CARD_DELAY, as ENTER
+// on a tile of the catalog.
 /**
  * @return array<string, MelAction>
  */
@@ -396,7 +422,7 @@ function mel_cv_acts()
     foreach (array(GUI_EVENT_KEY_UP => 'up', GUI_EVENT_KEY_DOWN => 'down', GUI_EVENT_KEY_LEFT => 'left',
         GUI_EVENT_KEY_RIGHT => 'right', GUI_EVENT_KEY_P_PLUS => 'pgup', GUI_EVENT_KEY_P_MINUS => 'pgdn',
         GUI_EVENT_KEY_ENTER => 'enter', GUI_EVENT_KEY_RETURN => 'return') as $ev => $k)
-        $acts[$ev] = mel_input('coll_key', array('k' => $k));
+        $acts[$ev] = mel_input('coll_key', array('k' => $k), $k === 'enter' ? MEL_CARD_DELAY : MEL_DELAY_INPUT);
     return $acts;
 }
 
@@ -514,6 +540,12 @@ function mel_cv_step($v, $st, $k, $lang, &$do = null)
     $do = '';
     $n = count($v['items']);
     $cols = MEL_K_WALL_COLS;
+    // An empty collection: no buttons on the screen, no wall - RETURN back, the other keys nothing.
+    if (!$v['total'])
+    {
+        $do = $k === 'return' ? 'close' : '';
+        return $st;
+    }
     if ($k === 'return')
     {
         if ($st['z'] === 'btn' || $st['top'] === 0 || !$n)
@@ -634,12 +666,10 @@ function mel_cv_changes($v, $S, &$N, $lang, &$info = null)
         $x = mel_gc_change('rows', mel_cv_rows_geom($N), GCOMP_TRANSITION_DEFAULT, $add ? $add : null);
         if ($add)
         {
+            // The rows come in after the last row kept, up too: the place among the children is not that on the screen
+            // (each row has its line), and after none (null) is not proven with the merge.
             $x[ChangeGCompDef::children_merge_mode] = true;
-            // The rows come in below those kept (down) or over them (up: after none, first).
-            if ($lo < $olo)
-                $x[ChangeGCompDef::children_insert_after_id] = null;
-            else
-                $x[ChangeGCompDef::children_insert_after_id] = 'r' . ($ohi - 1);
+            $x[ChangeGCompDef::children_insert_after_id] = 'r' . (min($hi, $ohi) - 1);
         }
         $ch[] = $x;
         $info = sprintf('rows -%d +%d', count($ch) - 1, count($add));
@@ -689,6 +719,17 @@ function mel_cv_enter($mid, $lang)
     return $a;
 }
 
+// RETURN back from the screen: closed, no longer open (MelCv::$shown: not invalidated after the player).
+/**
+ * @return MelAction
+ */
+function mel_cv_close()
+{
+    MelCv::$shown = null;
+    return array(GuiAction::handler_string_id => CLOSE_AND_RUN_ACTION_ID,
+        GuiAction::data => array(CloseAndRunActionData::post_action => null));
+}
+
 // coll_key ($in->k) on the screen: its state of parent_sel_state (another than the one sent last, or the data changed
 // since: the screen built anew, the key not done), the view taken once, the step, its changes in one change_gcomps;
 // ENTER on a tile - its card, RETURN back - close_and_run. A line of the log: the key, the places, the changes, the
@@ -710,8 +751,7 @@ function mel_cv_input($in, $control)
     if ($S === null || !MelCv::$shown || MelCv::$shown['st'] !== $raw || MelCv::$shown['rev'] !== MelColl::$rev)
     {
         if ($k === 'return')
-            return array(GuiAction::handler_string_id => CLOSE_AND_RUN_ACTION_ID,
-                GuiAction::data => array(CloseAndRunActionData::post_action => null));
+            return mel_cv_close();
         mel_log("collection screen: key $k: the screen is old, built anew");
         return mel_catv_invalidate(MEL_CV_URL);
     }
@@ -720,9 +760,7 @@ function mel_cv_input($in, $control)
     if ($do === 'close')
     {
         mel_log('collection screen: back to the catalog');
-        MelCv::$shown = null;
-        return array(GuiAction::handler_string_id => CLOSE_AND_RUN_ACTION_ID,
-            GuiAction::data => array(CloseAndRunActionData::post_action => null));
+        return mel_cv_close();
     }
     if ($do === 'enter')
     {

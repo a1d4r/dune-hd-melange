@@ -3036,13 +3036,14 @@ function mel_catv_invalidate($url)
 }
 
 // The screens of the history and the list opened, invalidated after the player, a mark, a change of the list: the main
-// screens of rows (MelCat::$mains), then "Мой список" and "Продолжить" of Fav 1 (MelMlv::$opened).
+// screens of rows (MelCat::$mains), then "Мой список" and "Продолжить" of Fav 1 (MelMlv::$opened), then «Коллекция»
+// while it is open (MelCv::$shown: its ticks anew, its first key not lost to a state of other data).
 /**
  * @return list<string>
  */
 function mel_catv_mains_urls()
 {
-    return array_merge(MelCat::$mains, array_keys(MelMlv::$opened));
+    return array_merge(MelCat::$mains, array_keys(MelMlv::$opened), MelCv::$shown !== null ? array(MEL_CV_URL) : array());
 }
 
 // The screens opened (mel_catv_mains_urls) invalidated first, then $post: the row "Continue" and the badges of

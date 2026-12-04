@@ -228,12 +228,13 @@ class MelKitComp extends MelKitLayout
     // stickers of a poster of the catalog, drawn: top left, on a plate MEL_K_C_BADGE MEL_K_WALL_BADGE_H high
     // MEL_K_WALL_BADGE_INSET in, the rating $d['rate'] ('' none) - of a franchise the icon layers and its parts
     // $d['parts'] (0: none) in its place; top right the tick of $d['watched'] on a square plate; bottom left the
-    // episode $d['ep'] ("S1 E3", '' none) on a plate over the bar; the bar of the share watched $d['share'] (0..1; below
-    // 0 none) MEL_K_WALL_BAR_H high along the bottom. Under the poster -s- the title (MEL_K_PX_CAPTION, cut to the
+    // episode $d['ep'] ("S1 E3", '' none) on a plate over the bar, bottom right the clock of $d['soon'] (the next episode
+    // not out yet, as mel_pg_stickers) on a square plate; the bar of the share watched $d['share'] (0..1; below 0 none)
+    // MEL_K_WALL_BAR_H high along the bottom. Under the poster -s- the title (MEL_K_PX_CAPTION, cut to the
     // poster; text 2, $on text 1), $on -xs- the facts $d['facts'] (text 3, cut to the poster and a gap each side). Its
     // top left at 0, 0: a row of the screen sets it, a key changes it by the children of its group.
     /**
-     * @param array{url: string, rate: string, parts: int, watched: bool, ep: string, share: float, title: string, facts: string} $d
+     * @param array{url: string, rate: string, parts: int, watched: bool, ep: string, share: float, soon: bool, title: string, facts: string} $d
      * @param bool $on
      * @return MelKitItem
      */
@@ -255,15 +256,13 @@ class MelKitComp extends MelKitLayout
         if ($tag)
             $defs = array_merge($defs, self::sticker(self::row_at($tag, 'xs', $in + MEL_K_WALL_BADGE_PAD, $in + $bh / 2), $in));
         if ($d['watched'])
-        {
-            $defs[] = mel_gc_rect(mel_gc_at($bh, $bh, $W - $in - $bh, $in), MEL_K_C_BADGE);
-            $tick = self::icon_at('k_icon_check', MEL_K_WALL_BADGE_ICON, MEL_K_C_TEXT1, $W - $in - $bh / 2, $in + $bh / 2);
-            $defs = array_merge($defs, $tick['defs']);
-        }
+            $defs = array_merge($defs, self::badge_square('k_icon_check', $W - $in - $bh, $in));
         $bottom = $d['share'] >= 0 ? $H - MEL_K_WALL_BAR_H : $H;
         if ($d['ep'] !== '')
             $defs = array_merge($defs, self::sticker(self::text_at($d['ep'], $px, MEL_K_C_TEXT1, MEL_K_WALL_BADGE_PAD,
                 $bottom - $bh / 2), $bottom - $bh, 0));
+        if ($d['soon'])
+            $defs = array_merge($defs, self::badge_square('k_icon_clock', $W - $bh, $bottom - $bh));
         if ($d['share'] >= 0)
         {
             $x1 = (int) round($W * min(1, $d['share']));
@@ -275,6 +274,21 @@ class MelKitComp extends MelKitLayout
         if ($on && $d['facts'] !== '')
             $blocks[] = self::text($d['facts'], $px, MEL_K_C_TEXT3, array('w' => $W + 2 * MEL_K_WALL_GAP));
         return self::stack($blocks, array('s', 'xs'), 'wall tile');
+    }
+
+    // The square plate MEL_K_C_BADGE MEL_K_WALL_BADGE_H wide of a poster (poster) at $x, $y and on its middle icon $name
+    // (MEL_K_WALL_BADGE_ICON, text 1) -> the components, the plate first.
+    /**
+     * @param string $name
+     * @param int $x
+     * @param int $y
+     * @return list<MelGcComp>
+     */
+    private static function badge_square($name, $x, $y)
+    {
+        $bh = MEL_K_WALL_BADGE_H;
+        $i = self::icon_at($name, MEL_K_WALL_BADGE_ICON, MEL_K_C_TEXT1, $x + $bh / 2, $y + $bh / 2);
+        return array_merge(array(mel_gc_rect(mel_gc_at($bh, $bh, $x, $y), MEL_K_C_BADGE)), $i['defs']);
     }
 
     // The plate MEL_K_C_BADGE of a sticker of a poster (poster) under its content $c: MEL_K_WALL_BADGE_H high from $y,
