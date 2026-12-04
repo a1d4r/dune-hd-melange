@@ -631,7 +631,9 @@ class MelKit extends MelKitComp
     // The window of the wall as a block of a page, its edges those of $n rows of tiles: the clipping panel wall, from
     // MEL_K_RING_W left of and over the posters (the ring of the focus on the first row and column) to two gaps past
     // the last column (the facts of a tile there), in it $kids at the top left of the posters - the panel of the rows
-    // (list_place: a step moves it) and the ring of the focus (wall_cell_place of its row on the screen).
+    // (list_place: a step moves it) and the ring of the focus (wall_cell_place of its row on the screen). A block of a
+    // size of its own (fixed, as a group of w and h): its edges are of the posters, not of what it draws past them (the
+    // ring over the first row, the rows under the screen) - the gaps of a stack go by them.
     /**
      * @param int $n
      * @param list<MelGcComp> $kids
@@ -646,6 +648,7 @@ class MelKit extends MelKitComp
         $out = self::box(array(mel_gc_panel('wall', mel_gc_at($l['w'] + $r + 2 * MEL_K_WALL_GAP, $h + $r, -$r, -$r),
             array($in), 0)), 0, 0, $l['w'], $h);
         $out['kind'] = 'list';
+        $out['fixed'] = true;
         return $out;
     }
 

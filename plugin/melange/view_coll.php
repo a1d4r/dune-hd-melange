@@ -1,8 +1,9 @@
 <?php
 // The screen of the section "Коллекция" (layout B «Стена», knowledge of the data: collection.php): a GComps folder
 // "coll" over the catalog, on the wide page of the UI kit - the title, the row of buttons «Подобрать», the order,
-// «Наугад» with the counter at its right (the titles shown; the files of no card after it when there are some; under it
-// «Медиатека обновляется» while the library is indexed), the wall of posters (MelKit::poster) MEL_K_WALL_COLS a row.
+// «Наугад» with the counter at its right (the titles shown; « · медиатека обновляется» after it while the library is
+// indexed), under that row the files of no card when there are some, the wall of posters (MelKit::poster)
+// MEL_K_WALL_COLS a row.
 // The way in: an icon on the strip of the catalog after "На TorrServer" and its item of POP UP, only when the collection
 // has a title (mel_cv_on: of the index in memory, no read).
 // The wall holds the rows top-2 .. top+4 of its window (2.5 on the screen); the ring of the focus moves over the two rows
@@ -365,10 +366,8 @@ function mel_cv_buttons($st, $lang)
 }
 
 // The row of the buttons as wide as the wall, the counter at its right: "831 фильм и сериал" (the titles shown, a
-// franchise of the wall its parts), with the files of no card after it (" · 12 файлов не опознаны — …", only when
-// there are some), under it «Медиатека обновляется» while the library is indexed - the group coll_btns. The counter is
-// cut with "…" to what is left of the row past the buttons (the tail of the files does not fit beside them: a frame to
-// the owner, spec: shorten it or move it under the counter; till then cut).
+// franchise of the wall its parts), " · медиатека обновляется" after it while the library is indexed (owner 04.12.2026)
+// - the group coll_btns. The counter is cut with "…" to what is left of the row past the buttons.
 /**
  * @param MelCollView $v
  * @param MelCvState $st
@@ -377,26 +376,38 @@ function mel_cv_buttons($st, $lang)
  */
 function mel_cv_head_row($v, $st, $lang)
 {
-    $n = mel_coll_unknown();
     $count = str_replace('{n}', strval($v['n']), mel_gc_plural($lang, $v['n'], 'coll_count'));
-    if ($n > 0)
-        $count .= " \xC2\xB7 " . str_replace('{n}', strval($n), mel_gc_plural($lang, $n, 'coll_unknown'));
+    if (mel_coll_busy())
+        $count .= " \xC2\xB7 " . mel_tr($lang, 'coll_updating');
     $l = MelKit::wall_list();
     $buttons = mel_cv_buttons($st, $lang);
     // The gaps s of the row: between the buttons, the spring and the counter.
     $room = $l['w'] - (count($buttons) + 1) * MEL_K_GAP_S;
     foreach ($buttons as $b)
         $room -= $b['x1'] - $b['x0'];
-    $right = array(MelKit::text($count, MEL_K_PX_SECONDARY, MEL_K_C_TEXT2, array('w' => $room)));
-    if (mel_coll_busy())
-        $right[] = MelKit::text(mel_tr($lang, 'coll_busy'), MEL_K_PX_CAPTION, MEL_K_C_TEXT3, array('w' => $room));
     $items = array_merge($buttons, array(MelKit::spring(),
-        MelKit::stack($right, 'xs', 'coll count', array('align' => 'right'))));
+        MelKit::text($count, MEL_K_PX_SECONDARY, MEL_K_C_TEXT2, array('w' => $room))));
     return MelKit::group('coll_btns', MelKit::row($items, 's', 'coll buttons', array('w' => $l['w'])));
 }
 
+// The line of the files of no card under the row of the buttons, whole, in the grey of a caption (owner 04.12.2026:
+// "12 файлов не опознаны — привяжите их в «Моей коллекции» Дюны"); none of them - null, no line.
+/**
+ * @param string $lang
+ * @return MelKitItem|null
+ */
+function mel_cv_unknown_line($lang)
+{
+    $n = mel_coll_unknown();
+    if ($n <= 0)
+        return null;
+    return MelKit::text(str_replace('{n}', strval($n), mel_gc_plural($lang, $n, 'coll_unknown')), MEL_K_PX_CAPTION,
+        MEL_K_C_TEXT3, array('id' => 'coll_unknown'));
+}
+
 // The window of the screen of state $st of view $v: on the wide page (MelKit::page) from the left margin the title
-// «Коллекция», -m- the row of the buttons (mel_cv_head_row), -l- the wall (MelKit::wall_box of MEL_CV_VIS + 1 rows: the
+// «Коллекция», -m- the row of the buttons (mel_cv_head_row), -xs- the line of the files of no card when there are some
+// (mel_cv_unknown_line: the wall lower by it), -l- the wall (MelKit::wall_box of MEL_CV_VIS + 1 rows: the
 // panel of the rows, the ring; a column of the letters of stage 4 goes in that block too); an empty collection: the
 // title and «В медиатеке Дюны пока нет фильмов» in the middle, no buttons. Last, the slot of an overlay (mel_ovl_slot:
 // the panels of stage 4).
@@ -418,8 +429,11 @@ function mel_cv_window($v, $st, $lang)
         $wall = MelKit::wall_box(MEL_CV_VIS + 1, array(
             mel_gc_panel('rows', mel_cv_rows_geom($st), mel_cv_rows($v, $st, $lang)),
             mel_gc_panel('ring', mel_cv_ring_geom($st), mel_cv_ring_kids($v, $st))));
-        $places = array(array('id' => 'head', 'cols' => array(1, 12), 'gap' => array('m', 'l'),
-            'blocks' => array($title, mel_cv_head_row($v, $st, $lang), $wall)));
+        $unknown = mel_cv_unknown_line($lang);
+        $blocks = $unknown !== null ? array($title, mel_cv_head_row($v, $st, $lang), $unknown, $wall)
+            : array($title, mel_cv_head_row($v, $st, $lang), $wall);
+        $places = array(array('id' => 'head', 'cols' => array(1, 12),
+            'gap' => $unknown !== null ? array('m', 'xs', 'l') : array('m', 'l'), 'blocks' => $blocks));
     }
     $page = MelKit::page('wide', 'coll', array(), $places);
     $defs = $page['defs'];

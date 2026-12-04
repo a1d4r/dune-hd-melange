@@ -593,6 +593,6 @@ coll_count_many = {n} movies and series
 coll_unknown_one = {n} file not recognised — match it in the Dune’s My Collection
 coll_unknown_few = {n} files not recognised — match them in the Dune’s My Collection
 coll_unknown_many = {n} files not recognised — match them in the Dune’s My Collection
-coll_busy = Library is updating
+coll_updating = library is updating
 coll_empty = No movies in the Dune library yet
 coll_series = series
