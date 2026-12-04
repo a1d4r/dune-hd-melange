@@ -86,8 +86,10 @@ class MelKitLayout
     // its edges, and spring, how many of its items stand before the spring;
     // a stack of a height with a spring that too. The root of a page
     // (MelKit::page) adds an entry of kind page: grid, the kind of the page,
-    // and places.
-    /** @var list<array{kind: string, name: string, token: int|string|list<int|string>, els: list<array<string, mixed>>, align?: string, x0?: int, x1?: int, spring?: int, grid?: string, places?: list<array<string, mixed>>}>|null */
+    // and places. An exception to D.5 of the spec of the layout (a geometry
+    // that goes by the focus: the line of the seasons, MelKit::seasons) an
+    // entry of kind except: ids, those panels; why, its reason.
+    /** @var list<array{kind: string, name: string, token: int|string|list<int|string>, els: list<array<string, mixed>>, align?: string, x0?: int, x1?: int, spring?: int, grid?: string, places?: list<array<string, mixed>>, ids?: list<string>, why?: string}>|null */
     public static $trace = null;
     /** @var array{wide: string, faces: array<string, array{upem: int, avg: int, w: array<string, int>}>}|null */
     private static $font = null;

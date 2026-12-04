@@ -118,7 +118,7 @@ class MelKitComp extends MelKitLayout
      * @param MelKitItem $content
      * @return MelKitItem
      */
-    private static function on($kind, $plate, $content)
+    protected static function on($kind, $plate, $content)
     {
         $out = self::join($kind, array($plate, $content));
         $out['mid'] = $content['mid'];
