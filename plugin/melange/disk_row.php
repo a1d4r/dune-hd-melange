@@ -13,7 +13,8 @@
 // Needs library.php (mel_lib_titles, mel_lib_shown), links.php (mel_pg_links, mel_pg_link_now), continue.php
 // (mel_cp_best_tile, mel_cp_tile_map, mel_cp_pair_type, mel_cp_badge), catalog.php (mel_cat_tile), view_catalog.php
 // (mel_catv_id_mode, mel_catv_row_defs, MEL_CATV_ROW_TILES), card_meta.php (mel_cm_id), view_card.php (mel_oc_enter),
-// progress.php (mel_pg_tile_badge, mel_pg_index), main.php (MEL_DUNE_ID). PHP 5.3.6, firmware API only. Types in the
+// progress.php (mel_pg_tile_badge, mel_pg_index), parse.php (mel_one_line),
+// main.php (MEL_DUNE_ID). PHP 5.3.6, firmware API only. Types in the
 // PHPDoc: phpstan-types.neon of the repository.
 
 // The rid of the row: its tiles are "disk:<movie_id>".
@@ -140,7 +141,7 @@ function mel_disk_tile($mid, $type, $map = null, &$rec = false)
     $rec = true;
     $f = isset($show[$mid]) ? $show[$mid] : array('title' => '', 'years' => '', 'poster' => '', 'rate' => '');
     return mel_cat_tile(array('id' => $imdb !== '' ? $imdb : ($tmdb !== '' ? "tmdb:$tmdb" : "dune:$mid"),
-        'name' => $f['title'] !== '' ? $f['title'] : '-', 'type' => $type, 'imdb_id' => $imdb, '_tmdbId' => $tmdb,
+        'name' => mel_one_line($f['title']) !== '' ? $f['title'] : '-', 'type' => $type, 'imdb_id' => $imdb, '_tmdbId' => $tmdb,
         'year' => $f['years'], 'poster' => $f['poster'], 'imdbRating' => $f['rate']), $type);
 }
 
