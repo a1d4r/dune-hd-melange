@@ -659,17 +659,19 @@ class MelKitComp extends MelKitLayout
     // wide as what is seen of it and MEL_K_PLATE_PAD a side, the plate from 0 and centred on the line of $c at 0, $c
     // from MEL_K_PLATE_PAD (rating, copy_line): an item $kind, its line the middle of the plate (as b2: the plates of a
     // row of one top). The line of $c at that middle to a pixel (round): the bottom of the letters of MEL_K_PX_RATING
-    // on row 27 of the plate, as round c6 (the texts of copy_line come a pixel lower, copy_text).
+    // on row 27 of the plate, as round c6 (the texts of copy_line come a pixel lower, copy_text). $plate: another of
+    // mel_k_corner() (badge: the rating over a poster).
     /**
      * @param string $kind
      * @param MelKitItem $c
+     * @param string $plate
      * @return MelKitItem
      */
-    private static function rating_plate($kind, $c)
+    private static function rating_plate($kind, $c, $plate = 'rating')
     {
         $l = isset($c['ix0']) ? $c['ix0'] : $c['x0'];
         $r = isset($c['ix1']) ? $c['ix1'] : $c['x1'];
-        $out = self::on($kind, self::plate_at('rating', 0, -intval(MEL_K_PLATE_H / 2), $r - $l + 2 * MEL_K_PLATE_PAD,
+        $out = self::on($kind, self::plate_at($plate, 0, -intval(MEL_K_PLATE_H / 2), $r - $l + 2 * MEL_K_PLATE_PAD,
             MEL_K_PLATE_H), self::move($c, MEL_K_PLATE_PAD - $l, (int) round(-$c['mid'])));
         $out['mid'] = $out['cy'];
         return $out;
@@ -761,22 +763,105 @@ class MelKitComp extends MelKitLayout
         return self::move($m, $x - $m['x0'], $inset - $m['top']);
     }
 
-    // The height of a cell of still, one whatever it shows: the ch of a strip of them (built once, out of the trace).
+    // Mark $m in the middle of a frame $w x $h: its box across, its line (mid) down - the initials of a person with no
+    // photo.
     /**
+     * @param MelKitItem $m
+     * @param int $w
+     * @param int $h
+     * @return MelKitItem
+     */
+    public static function in_middle($m, $w, $h)
+    {
+        return self::move($m, intval(($w - $m['x1'] - $m['x0']) / 2), (int) round($h / 2 - $m['mid']));
+    }
+
+    // The cell of a poster in a row of the own card (stage 9 K4a, c6 below_posters), from the top down by stack: the
+    // frame MEL_K_POSTER_W x MEL_K_POSTER_H (cell_frame) -s- the title (MEL_K_PX_CAPTION, text 1) -xs- the year (the
+    // same, text 3), each one line cut with "…" to the frame. Over the frame in_corner MEL_K_MARK_INSET in: the rating
+    // (MEL_K_PX_RATING, text 1, on the plate badge) top left, a copy on the disk (k_icon_hard-drive MEL_K_ICON_POSTER_DISK,
+    // text 1, on a square plate badge) top right. One height whatever it shows (the texts '' keep their places); the
+    // ring is the strip's. $d: img ('' none: the empty frame), rating ('' none), disk, title, year.
+    /**
+     * @param array{img?: string, rating?: string, disk?: bool, title?: string, year?: string} $d
+     * @return MelKitItem
+     */
+    public static function poster($d)
+    {
+        $w = MEL_K_POSTER_W;
+        $over = array();
+        if (isset($d['rating']) && $d['rating'] !== '')
+            $over[] = self::in_corner(self::rating_plate('poster_rating', self::text((string) $d['rating'],
+                MEL_K_PX_RATING, MEL_K_C_TEXT1), 'badge'), 'tl', $w, MEL_K_MARK_INSET);
+        if (!empty($d['disk']))
+        {
+            $p = MEL_K_PLATE_H;
+            $over[] = self::in_corner(self::on('poster_disk', self::plate_at('badge', 0, 0, $p, $p),
+                self::icon_at('k_icon_hard-drive', MEL_K_ICON_POSTER_DISK, MEL_K_C_TEXT1, $p / 2, $p / 2)), 'tr', $w,
+                MEL_K_MARK_INSET);
+        }
+        $frame = self::cell_frame('poster_frame', isset($d['img']) ? (string) $d['img'] : '', $w, MEL_K_POSTER_H, $over);
+        $title = self::text(isset($d['title']) ? (string) $d['title'] : '', MEL_K_PX_CAPTION, MEL_K_C_TEXT1, array('w' => $w));
+        $year = self::text(isset($d['year']) ? (string) $d['year'] : '', MEL_K_PX_CAPTION, MEL_K_C_TEXT3, array('w' => $w));
+        $out = self::stack(array($frame, $title, $year), array('s', 'xs'), 'poster', array('align' => 'left', 'w' => $w));
+        $out['kind'] = 'poster';
+        return $out;
+    }
+
+    // The cell of a person in the row «В ролях» of the own card (stage 9 K4a, c6 below_cast), from the top down by stack:
+    // the frame MEL_K_PERSON_W x MEL_K_PERSON_H (cell_frame: the photo; none - the initials MEL_K_PX_INITIALS, text 3,
+    // in_middle) -s- the name (MEL_K_PX_CAPTION, text 1, 2 lines) -xs- the role (the same, text 3, 2 lines), MEL_K_STEP_
+    // CELL_CAPTION a line, cut with "…" to the frame. The role takes the room the name leaves of 4 lines, so the cell is
+    // one height. $d: img ('' none), initials, name, role.
+    /**
+     * @param array{img?: string, initials?: string, name?: string, role?: string} $d
+     * @return MelKitItem
+     */
+    public static function person($d)
+    {
+        $w = MEL_K_PERSON_W;
+        $h = MEL_K_PERSON_H;
+        $px = MEL_K_PX_CAPTION;
+        $img = isset($d['img']) ? (string) $d['img'] : '';
+        $over = array();
+        if ($img === '')
+            $over[] = self::in_middle(self::text(isset($d['initials']) ? (string) $d['initials'] : '', MEL_K_PX_INITIALS,
+                MEL_K_C_TEXT3), $w, $h);
+        $o = array('w' => $w, 'ls' => MEL_K_STEP_CELL_CAPTION - $px);
+        $name = self::wrap(mel_clean(isset($d['name']) ? (string) $d['name'] : ''), $px, '', $w, 2);
+        $role = self::wrap(mel_clean(isset($d['role']) ? (string) $d['role'] : ''), $px, '', $w, 2);
+        $role = array_pad($role ? $role : array(''), 4 - max(1, count($name)), '');
+        $out = self::stack(array(self::cell_frame('person_frame', $img, $w, $h, $over),
+            self::text($name ? $name : array(''), $px, MEL_K_C_TEXT1, $o), self::text($role, $px, MEL_K_C_TEXT3, $o)),
+            array('s', 'xs'), 'person', array('align' => 'left', 'w' => $w));
+        $out['kind'] = 'person';
+        return $out;
+    }
+
+    // The height of a cell of $kind - still, poster or person -, one whatever it shows: the ch of a strip of them (built
+    // once, out of the trace). Another kind: logged once, 0.
+    /**
+     * @param string $kind
      * @return int
      */
-    public static function still_h()
+    public static function cell_h($kind)
     {
-        static $h = null;
-        if ($h === null)
+        /** @var array<string, int> $h */
+        static $h = array();
+        if (!isset($h[$kind]))
         {
+            if (!in_array($kind, array('still', 'poster', 'person'), true))
+            {
+                self::once("cell_h $kind", "kit: cell_h: no kind '$kind'");
+                return 0;
+            }
             $t = self::$trace;
             self::$trace = null;
-            $c = self::still(array());
+            $c = $kind === 'still' ? self::still(array()) : ($kind === 'poster' ? self::poster(array()) : self::person(array()));
             self::$trace = $t;
-            $h = $c['bottom'] - $c['top'];
+            $h[$kind] = $c['bottom'] - $c['top'];
         }
-        return $h;
+        return $h[$kind];
     }
 
     // The line of a group of a list (the tier "Не подтверждены" of the list of releases): $label (MEL_K_PX_ROW,

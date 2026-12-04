@@ -105,7 +105,8 @@ function mel_oc_retry_on($c)
 // --- The row of the episodes.
 
 // The strip of the row of the episodes of a season of $n (MelKit::strip "ep"): stills MEL_K_STILL_W x MEL_K_STILL_H
-// (the cell MelKit::still_h high), m apart, 4 whole on the screen, the ring in the first two slots, then the row moves under it (lead 2, c6 series_ep).
+// (the cell MelKit::cell_h('still') high), m apart, 4 whole on the screen, the ring in the first two slots, then the
+// row moves under it (lead 2, c6 series_ep).
 // The tile of the retry ($retry): the one cell of the row, a window of it alone (the hint of what DOWN shows at its
 // right, mel_oc_series_blocks).
 /**
@@ -115,7 +116,7 @@ function mel_oc_retry_on($c)
  */
 function mel_oc_eps_strip($n, $retry = false)
 {
-    return array('id' => 'ep', 'n' => $n, 'w' => MEL_K_STILL_W, 'h' => MEL_K_STILL_H, 'ch' => MelKit::still_h(),
+    return array('id' => 'ep', 'n' => $n, 'w' => MEL_K_STILL_W, 'h' => MEL_K_STILL_H, 'ch' => MelKit::cell_h('still'),
         'step' => MEL_K_STILL_W + MEL_K_GAP_M, 'vis' => $retry ? 1 : 4, 'lead' => $retry ? 0 : 2);
 }
 

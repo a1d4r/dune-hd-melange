@@ -76,6 +76,7 @@ define('MEL_K_PX_MARK', 22);
 define('MEL_K_PX_MARK_ON', 26);
 define('MEL_K_PX_BTN_SM', 26);
 define('MEL_K_PX_EP_TITLE', 36);
+define('MEL_K_PX_INITIALS', 48);
 
 // The title with no logo in its place (MelKit::title_display): one line from max down to min px, else two lines of
 // two px, step apart.
@@ -108,6 +109,7 @@ define('MEL_K_STEP_DIALOG_TITLE', 48);
 define('MEL_K_STEP_DIALOG_TEXT', 42);
 define('MEL_K_STEP_SETUP_URL', 32);
 define('MEL_K_STEP_SETUP_REASON', 31);
+define('MEL_K_STEP_CELL_CAPTION', 30);
 
 // line_spacing of the multiline labels of the shell (step = size + line_spacing).
 define('MEL_K_LS_INFO_DESC', 5);
@@ -147,6 +149,10 @@ define('MEL_K_STILL_W', 384);
 define('MEL_K_STILL_H', 216);
 define('MEL_K_STILL_BAR_H', 6);
 define('MEL_K_MARK_INSET', 12);
+define('MEL_K_POSTER_W', 240);
+define('MEL_K_POSTER_H', 360);
+define('MEL_K_PERSON_W', 160);
+define('MEL_K_PERSON_H', 200);
 define('MEL_K_INFO_BAR_W', 280);
 define('MEL_K_INFO_BAR_H', 6);
 define('MEL_K_KEY_H', 40);
@@ -254,6 +260,7 @@ define('MEL_K_ICON_ROW_HINT', 26);
 define('MEL_K_ICON_COPY', 24);
 define('MEL_K_ICON_MARK', 26);
 define('MEL_K_ICON_STILL_DISK', 22);
+define('MEL_K_ICON_POSTER_DISK', 22);
 define('MEL_K_ICON_SEASON', 26);
 
 // Icon -> text: from the right of the place of the icon (its size) to the text.

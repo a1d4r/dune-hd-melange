@@ -891,7 +891,10 @@ class MelKit extends MelKitComp
                     - MEL_K_LIST_RULE) / 2), 0);
                 $d = $dv['defs'][0];
                 $d[GComponentDef::id] = "{$s['id']}dv";
-                $g['defs'][0][GComponentDef::specific_def][GCompPanelDef::children][] = $d;
+                /** @var list<MelGcComp> $kids */
+                $kids = $g['defs'][0][GComponentDef::specific_def][GCompPanelDef::children];
+                $kids[] = $d;
+                $g['defs'] = array(mel_gc_panel(self::strip_cell_id($s, $i), $g['defs'][0][GComponentDef::geom_def], $kids));
                 $g['ids'][] = "{$s['id']}dv";
             }
             $out[] = $g;
