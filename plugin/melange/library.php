@@ -106,6 +106,10 @@ class MelLib
     // each marked alt (true), its key by it (mel_lib_file_key).
     /** @var array<string, list<MelLibEpRec>> */
     public static $eps_alt = array();
+    // The folders of the config being indexed now (mel_lib_folders), of the last read of the index: the config is in its
+    // signature, so a new status reads it again.
+    /** @var int */
+    public static $busy = 0;
     // Files of the shell read so far (tests count the reads by it).
     /** @var int */
     public static $reads = 0;
@@ -116,8 +120,8 @@ class MelLib
     public static $movies = null;
     /** @var string */
     public static $movies_sig = '';
-    // The fields of folder_movies to show of a title of the row "На диске" (mel_lib_shown), read with $movies: movie_id => its
-    // title, years, poster (icon_url), rate (rate_imdb) as the file has them ('' none), of its first record.
+    // The fields of folder_movies to show of a title (mel_lib_shown: a tile of the row "На диске", all of its tiles; the
+    // records of the collection), read with $movies: movie_id => MelLibShow, of its first record.
     /** @var array<string, MelLibShow> */
     public static $show = array();
     // What mel_lib_by_movies found for a title (movie_id or ''), by all it goes by (mel_lib_movies_key); emptied whole
@@ -288,14 +292,18 @@ function mel_lib_attr($a, $k)
     return isset($a[$k]) ? $a[$k] : '';
 }
 
-// movie_index_config.xml -> folder id => MelLibFolder; $err: why there are none.
+// movie_index_config.xml -> folder id => MelLibFolder; $err: why there are none; $busy: the folders being indexed now
+// (indexing_status running or canceling: DataModel::indexing_status_in_progress, data_model.php r25), their count.
 /**
  * @param string $err
+ * @param int $busy
+ * @param-out int $busy
  * @return array<int|string, MelLibFolder>
  */
-function mel_lib_folders(&$err)
+function mel_lib_folders(&$err, &$busy = 0)
 {
     $err = '';
+    $busy = 0;
     list($doc, $why) = mel_lib_read(MEL_LIB_CONFIG);
     if ($doc === false)
     {
@@ -307,7 +315,7 @@ function mel_lib_folders(&$err)
         $err = 'not the movie index config';
         return array();
     }
-    $list = mel_lib_xml_elements($doc, 'folder', array('id', 'source_id', 'path', 'caption'));
+    $list = mel_lib_xml_elements($doc, 'folder', array('id', 'source_id', 'path', 'caption', 'indexing_status'));
     if ($list === false)
     {
         $err = 'not XML';
@@ -319,6 +327,9 @@ function mel_lib_folders(&$err)
         $id = mel_lib_attr($f, 'id');
         if (!preg_match('/^[0-9]+$/D', $id))
             continue;
+        $st = mel_lib_attr($f, 'indexing_status');
+        if ($st === 'running' || $st === 'canceling')
+            $busy++;
         $res[$id] = array(
             'id' => $id,
             'source_id' => mel_lib_attr($f, 'source_id'),
@@ -821,7 +832,9 @@ function mel_lib_hrp($f)
 // --- Index.
 
 // Where the shell keeps folder_files.<id>.json (folder_movies.<id>.json for
-// $kind 'movies'; StorageHelper: /flashdata, /persistfs on old models).
+// $kind 'movies'; unknown_files.<id>.json, unknown_series_files.<id>.json for
+// these two $kind - the files of no card, get_unknown_files_path of
+// data_model.php r25; StorageHelper: /flashdata, /persistfs on old models).
 /**
  * @param int|string $folder_id
  * @param string $kind
@@ -829,8 +842,8 @@ function mel_lib_hrp($f)
  */
 function mel_lib_index_paths($folder_id, $kind = 'files')
 {
-    return array("/flashdata/movie_index/folder_$kind.$folder_id.json",
-        "/persistfs/movie_index/folder_$kind.$folder_id.json");
+    $name = strncmp($kind, 'unknown_', 8) === 0 ? "$kind.$folder_id.json" : "folder_$kind.$folder_id.json";
+    return array("/flashdata/movie_index/$name", "/persistfs/movie_index/$name");
 }
 
 // The sizes of an index quoted before json_decode: PHP 5.3 on the 32-bit
@@ -1217,6 +1230,7 @@ function mel_lib_index()
             MelLib::$fresh = array();
             MelLib::$play = array();
             MelLib::$found = array();
+            MelLib::$busy = 0;
         }
         return;
     }
@@ -1235,7 +1249,7 @@ function mel_lib_index()
     }
     $t = microtime(true);
     $err = '';
-    $folders = mel_lib_folders($err);
+    $folders = mel_lib_folders($err, $busy);
     if ($err !== '')
         mel_log("library: config: $err");
     $nfs = mel_lib_network_folders($err);
@@ -1325,6 +1339,7 @@ function mel_lib_index()
     MelLib::$eps_drop = $drop;
     MelLib::$eps_alt = $alt;
     MelLib::$fresh = $fresh;
+    MelLib::$busy = $busy;
     MelLib::$play = mel_lib_play_map($folders, $nfs, $by_mid, $eps);
     MelLib::$found = array();
     mel_log('library: index read, ' . count($folders) . " folders, $n files, $ne episode files, " .
@@ -1948,6 +1963,59 @@ function mel_lib_years($years)
     return array(intval(substr($y, 0, $p)), intval(substr($y, $p + 1)));
 }
 
+// The genres of dunemdb (firmware_ext/mc/genres.json, the same in r24 260724 and r25 261128): their id in folder_movies
+// => the key of the name, as the shell translates it (genre_<key>, Genre::$VALUES of shell_ext/movies/genre.php r25).
+// The number of a genre in a title (MelLibShow) is its place here; MEL_LIB_GENRE_OTHER: an id not here.
+/**
+ * @return array<string, string>
+ */
+function mel_lib_genres()
+{
+    return array(
+        '571630c143d0e6dd4701e7ad' => 'anime', '571630c143d0e6dd4701e7ae' => 'biography',
+        '571630c143d0e6dd4701e7af' => 'action', '571630c143d0e6dd4701e7b0' => 'western',
+        '571630c143d0e6dd4701e7b1' => 'military', '571630c143d0e6dd4701e7b2' => 'detective',
+        '571630c143d0e6dd4701e7b3' => 'children_s', '571630c143d0e6dd4701e7b4' => 'for_adults',
+        '571630c143d0e6dd4701e7b5' => 'documentary', '571630c143d0e6dd4701e7b6' => 'drama',
+        '571630c143d0e6dd4701e7b7' => 'game', '571630c143d0e6dd4701e7b8' => 'history',
+        '571630c143d0e6dd4701e7b9' => 'comedy', '571630c143d0e6dd4701e7ba' => 'concert',
+        '571630c143d0e6dd4701e7bb' => 'short', '571630c143d0e6dd4701e7bc' => 'crime',
+        '571630c143d0e6dd4701e7bd' => 'melodrama', '571630c143d0e6dd4701e7be' => 'music',
+        '571630c143d0e6dd4701e7bf' => 'cartoon', '571630c143d0e6dd4701e7c0' => 'musical',
+        '571630c143d0e6dd4701e7c1' => 'news', '571630c143d0e6dd4701e7c2' => 'adventure',
+        '571630c143d0e6dd4701e7c3' => 'reality_tv', '571630c143d0e6dd4701e7c4' => 'family',
+        '571630c143d0e6dd4701e7c5' => 'sport', '571630c143d0e6dd4701e7c6' => 'talk_show',
+        '571630c143d0e6dd4701e7c7' => 'thriller', '571630c143d0e6dd4701e7c8' => 'horror',
+        '571630c143d0e6dd4701e7c9' => 'fantastic', '571630c143d0e6dd4701e7ca' => 'film_noir',
+        '571630c143d0e6dd4701e7cb' => 'fantasy');
+}
+
+// The number of the genre "other" (genre_other of the shell): of an id not in mel_lib_genres, past them all.
+define('MEL_LIB_GENRE_OTHER', 31);
+
+// The genres of a title of folder_movies (a list of ids of dunemdb) -> their numbers (mel_lib_genres), each once, in
+// their order; an id not there - MEL_LIB_GENRE_OTHER; not a list - none.
+/**
+ * @param mixed $ids
+ * @return list<int>
+ */
+function mel_lib_genre_nums($ids)
+{
+    static $num = null;
+    if ($num === null)
+        $num = array_flip(array_keys(mel_lib_genres()));
+    $out = array();
+    foreach (is_array($ids) ? $ids : array() as $id)
+    {
+        if (!is_string($id))
+            continue;
+        $n = isset($num[$id]) ? $num[$id] : MEL_LIB_GENRE_OTHER;
+        if (!in_array($n, $out, true))
+            $out[] = $n;
+    }
+    return $out;
+}
+
 // The titles of folder_movies.<id>.json of all the folders (load_folder_movies_file of the shell), movies and series,
 // each movie_id once of a type: read when the stat of these files changed since the last read; the fields to show of
 // each movie_id too (MelLib::$show). Each file up to MEL_LIB_MAX_BYTES, all up to MEL_LIB_BUDGET_BYTES; a folder past
@@ -1993,7 +2061,12 @@ function mel_lib_movies()
             $res[] = array($m['id'], $names, $y1, $y2, $type);
             if (!isset($show[$m['id']]))
                 $show[$m['id']] = array('title' => $m['title'], 'years' => mel_str($m, 'years'),
-                    'poster' => mel_str($m, 'icon_url'), 'rate' => mel_str($m, 'rate_imdb'));
+                    'poster' => mel_str($m, 'icon_url'), 'rate' => mel_str($m, 'rate_imdb'),
+                    'orig' => mel_str($m, 'native_title'),
+                    'dur' => isset($m['duration']) && is_numeric($m['duration']) ? max(0, intval($m['duration'])) : 0,
+                    'genres' => mel_lib_genre_nums(isset($m['genres']) ? $m['genres'] : null),
+                    'c_id' => mel_str($m, 'c_id'), 'c_title' => mel_str($m, 'c_title'),
+                    'c_icon' => mel_str($m, 'c_icon_url'));
         }
         unset($list);
     }
@@ -2008,8 +2081,8 @@ function mel_lib_movies()
 }
 
 // The fields of folder_movies to show of the titles (MelLib::$show), read with the titles of mel_lib_movies (once for
-// both, again only when the stat of its files changed): of the items of the row "На диске" (mel_disk_lib_tile), all of
-// its tiles.
+// all, again only when the stat of its files changed): of the items of the row "На диске" (mel_disk_lib_tile), all of
+// its tiles, and the records of the collection (collection.php).
 /**
  * @return array<string, MelLibShow>
  */
