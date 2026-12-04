@@ -16,8 +16,8 @@
 // Needs my_list.php, view_catalog.php (mel_catv_*), continue.php, cp_meta.php (MelCpm, mel_cpm_*), links.php (mel_pg_links,
 // mel_pg_link_now, mel_pg_paused), progress.php, catalog.php (mel_cat_tile), catalog_card.php (mel_card_enter,
 // mel_card_open, MEL_CARD_DELAY), view_card.php (mel_oc_enter), card_meta.php (mel_cm_id), tv_tab.php (mel_tv_flag,
-// mel_tv_is_from), playback.php (mel_replace_act), disk_row.php (mel_disk_titles, mel_disk_ids, mel_disk_tile_items),
-// main.php (mel_tr, mel_input, mel_error, mel_dialog).
+// mel_tv_is_from), playback.php (mel_replace_act), disk_row.php (mel_disk_titles, mel_disk_ids, mel_disk_tile_items,
+// mel_disk_focus_step), main.php (mel_tr, mel_input, mel_error, mel_dialog).
 // PHP 5.3.6, firmware API only.
 
 // The rid of the tiles of "Мой список": "mylist:<the key of the entry>" (mel_catv_tile).
@@ -99,6 +99,10 @@ class MelMlv
     public static $inv = '';
     /** @var list<string> */
     public static $inv_urls = array();
+    // r25: the screen "На диске" of over MEL_DISK_SCREEN_META titles viewed last (mel_mlv_hold; '': none): its timer
+    // stays past MEL_MLV_TICK_MAX and with its queue empty, its ticks ask the row of the focus (mel_disk_focus_step).
+    /** @var string */
+    public static $watch = '';
 }
 
 // --- The title into the list or out of it.
@@ -384,14 +388,17 @@ function mel_mlv_titles($sc, &$mids = null)
 
 // The titles of screen $sc whose meta it keeps and asks: its first MEL_CPM_SCREEN_MAX (mel_mlv_titles; of "На диске"
 // MEL_DISK_SCREEN_META), their keys kept over the other ones of the file (MelCpm::$hold), the cards of them with no
-// pair to ask (MelMlv::$cards).
+// pair to ask (MelMlv::$cards); "На диске" of more: MelMlv::$watch.
 /**
  * @param array{string, string} $sc
  * @return list<array{string, string, string}>
  */
 function mel_mlv_hold($sc)
 {
-    $titles = array_slice(mel_mlv_titles($sc, $mids), 0, $sc[0] === MEL_DISK_URL ? MEL_DISK_SCREEN_META : MEL_CPM_SCREEN_MAX);
+    $all = mel_mlv_titles($sc, $mids);
+    $disk = $sc[0] === MEL_DISK_URL;
+    MelMlv::$watch = $disk && count($all) > MEL_DISK_SCREEN_META ? $sc[0] . ($sc[1] !== '' ? ":{$sc[1]}" : '') : '';
+    $titles = array_slice($all, 0, $disk ? MEL_DISK_SCREEN_META : MEL_CPM_SCREEN_MAX);
     MelCpm::$hold = mel_cpm_keys($titles);
     MelMlv::$cards = array();
     foreach ($titles as $i => $m)
@@ -611,14 +618,14 @@ function mel_mlv_tick_ms()
 }
 
 // r25: the view of screen $url is made: its timer (MelMlv::$tick_url) when there is more to ask (mel_mlv_why) under
-// MEL_MLV_TICK_MAX ticks of the opening. -> its ms (mel_mlv_tick_ms), 0: no timer.
+// MEL_MLV_TICK_MAX ticks of the opening, or it is MelMlv::$watch. -> its ms (mel_mlv_tick_ms), 0: no timer.
 /**
  * @param string $url
  * @return int
  */
 function mel_mlv_tick_set($url)
 {
-    $ok = MelMlv::$ticks < MEL_MLV_TICK_MAX && mel_mlv_why() === '';
+    $ok = (MelMlv::$ticks < MEL_MLV_TICK_MAX && mel_mlv_why() === '') || MelMlv::$watch === $url;
     MelMlv::$tick_url = $ok ? $url : '';
     return $ok ? mel_mlv_tick_ms() : 0;
 }
@@ -652,7 +659,9 @@ function mel_mlv_view_asked($url)
 
 // r25: a tick of the timer of screen $url (mel_mlv_tick_set), MEL_CPM_TICK_S at most, as mel_pg_tick: on "Продолжить"
 // the pairs of its cards with none (mel_pg_link_step of MelMlv::$cards; one got: the tiles of no meta again), then the
-// meta of its tiles with no meta (mel_cpm_step of MelMlv::$miss, its order: the first tiles first) in what is left.
+// meta of its tiles with no meta (mel_cpm_step of MelMlv::$miss, its order: the first tiles first) in what is left; of
+// MelMlv::$watch the row of the focus first (mel_disk_focus_step: one asked - no more of the queue in it), that alone past
+// MEL_MLV_TICK_MAX, its timer again while it is the screen (no line of the log of such a tick that asked nothing).
 // Some got: the view anew with the main screens of the catalog (mel_catv_mains_anew, the screen first, no post_action;
 // the row "Continue" with the rating after Back; the view sets the timer again itself, the focus by sel_state; not the
 // other screens of Fav opened; MelMlv::$inv, MelMlv::$inv_urls: the window of the invalidate). None
@@ -681,10 +690,14 @@ function mel_mlv_tick($url)
     // A card paired: its tile has ids now, its meta to ask (the tiles of no meta again, MelMlv::$miss).
     if ($pairs)
         mel_mlv_cells($url);
-    $got = mel_cpm_step(MEL_CPM_TICK_S - (microtime(true) - $t), MEL_CPM_N - $rounds, true, MelMlv::$miss);
+    $tab = $sc && MelMlv::$watch === $url ? $sc[1] : null;
+    $focus = 0;
+    $got = $tab !== null ? mel_disk_focus_step($tab, MEL_CPM_TICK_S - (microtime(true) - $t), MEL_CPM_N - $rounds, $focus) : 0;
+    if (!$focus && $n <= MEL_MLV_TICK_MAX)
+        $got = mel_cpm_step(MEL_CPM_TICK_S - (microtime(true) - $t), MEL_CPM_N - $rounds, true, MelMlv::$miss);
     MelMlv::$tick_t = microtime(true);
     MelMlv::$ticked = $url;
-    $why = $n >= MEL_MLV_TICK_MAX ? 'limit' : mel_mlv_why();
+    $why = $tab !== null ? '' : ($n >= MEL_MLV_TICK_MAX ? 'limit' : mel_mlv_why());
     $left = count(mel_cpm_todo(MelMlv::$miss)) + (MelMlv::$cards ? count(mel_pg_link_queue(MelMlv::$cards)) : 0);
     $act = null;
     if ($pairs + $got > 0)
@@ -707,8 +720,9 @@ function mel_mlv_tick($url)
     }
     else
         $what = "no more: $why";
-    mel_log(sprintf('%s: screen: tick %d/%d: %d pairs, %d got, %d left, %.0f ms, %s', $who, $n, MEL_MLV_TICK_MAX, $pairs, $got,
-        $left, (microtime(true) - $t) * 1000, $what));
+    if ($n <= MEL_MLV_TICK_MAX || $focus)
+        mel_log(sprintf('%s: screen: tick %d/%d: %d pairs, %d got, %d left, %.0f ms, %s', $who, $n, MEL_MLV_TICK_MAX, $pairs,
+            $got, $left, (microtime(true) - $t) * 1000, $what));
     return $act;
 }
 
