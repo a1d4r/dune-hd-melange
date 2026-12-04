@@ -21,7 +21,9 @@
 // The rows "Continue" (continue.php) and "Мой список" of their types in each, where the tab has them (mel_cat_tab_slots;
 // by default first); their badges and those of the tiles are of the history when the file is built. So the row "На
 // TorrServer" (view_ts_row.php), of its copy on the disk (ts_row.php): the timer reads the list when the copy is older
-// than MEL_TV_TSR_S, a copy written elsewhere sets the flag itself (mel_tv_tsr_saved).
+// than MEL_TV_TSR_S, a copy written elsewhere sets the flag itself (mel_tv_tsr_saved). So the row "На диске"
+// (disk_row.php), of the library: its titles are in the state of the timer (mel_disk_sig), the files built anew when
+// the library or a pair of it changed.
 
 define('MEL_TV_EPF', 'tv');
 // "from" of the actions of each EPF: this and its id (mel_tv_is_from): no screen of Melange is under them.
@@ -255,9 +257,9 @@ function mel_tv_note_defs($id, $key, $lang)
 }
 
 // The views of the EPF (mel_tv_epfs) by id: the rows of their tabs of the catalog from the copies in the order of the
-// tab (mel_catv_tab_copy_defs), the rows "Continue", "Мой список" and "На TorrServer" (mel_cp_row_defs, mel_ml_row_defs,
-// mel_tsr_row_defs: of both types on tv.json, there once, at its place on the first tab that shows it) where the tab
-// has them, as
+// tab (mel_catv_tab_copy_defs), the rows "Continue", "Мой список", "На диске" and "На TorrServer" (mel_cp_row_defs,
+// mel_ml_row_defs, mel_disk_row_defs, mel_tsr_row_defs: of both types on tv.json - "На диске" its movies and series
+// together by their dates -, there once, at its place on the first tab that shows it) where the tab has them, as
 // a screen of rows opened now (the mode of the tiles and the plates of the settings and the firmware,
 // as mel_catv_logo_of gives, but not kept among its screens: the EPF would push out a screen of Melange).
 // Each tab built once. No source ready (Lampac too): one tile "Set up Melange" ("tv:setup"), as the catalog opens
@@ -303,8 +305,8 @@ function mel_tv_views($lang, &$tiles = null)
     }
     $views = array();
     $off = mel_tv_sub_off();
-    // The meta of the tiles of the rows "Continue" and "Мой список" shown on a tab, of no request (mel_cpm_build): kept,
-    // of the rows in memory or on the disk.
+    // The meta of the tiles of the rows "Continue", "Мой список" and "На диске" shown on a tab, of no request
+    // (mel_cpm_build): kept, of the rows in memory or on the disk.
     if (Mel::$settings['ready'])
         mel_cpm_build('', 0.0, mel_tv_own_names($tabs, $epfs[MEL_TV_EPF]));
     foreach ($epfs as $epf => $of)
@@ -313,6 +315,7 @@ function mel_tv_views($lang, &$tiles = null)
             continue;
         $cp_tiles = array();
         $ml_tiles = array();
+        $disk_tiles = array();
         $one = count($of) === 1 ? $of[0] : '';
         // The rows of the tabs by their slots; a row of Melange of both types (tv.json) once, at its place on the first
         // tab that shows it.
@@ -322,10 +325,12 @@ function mel_tv_views($lang, &$tiles = null)
             $own['@continue'] = mel_cp_row_defs($one, $lang, $cp_tiles);
         if (in_array('@mylist', $names, true))
             $own['@mylist'] = mel_ml_row_defs($one, $lang, $ml_tiles);
+        if (in_array('@disk', $names, true))
+            $own['@disk'] = mel_disk_row_defs($one, $lang, $disk_tiles);
         // Its known tiles by the history alone (mel_catv_info): none to the tiles of the files.
         if (in_array('@torrserver', $names, true))
             $own['@torrserver'] = mel_tsr_row_defs($one, $lang, MEL_TV_FROM_PREFIX . $epf);
-        $tiles = array_merge($tiles, $cp_tiles, $ml_tiles);
+        $tiles = array_merge($tiles, $cp_tiles, $ml_tiles, $disk_tiles);
         $defs = array();
         foreach ($of as $tab)
         {
@@ -672,8 +677,9 @@ function mel_tv_code_sig()
 // What the EPF are built with besides the copies: settings.json (mel_settings_sig), the filter of the tiles
 // (mel_ht_filter_sig: the file of the hidden titles - the settings page takes one back), the language, the version and
 // the build of the plugin (another one may build them otherwise), the history (mel_wh_sig: the row "Continue" and the
-// badges; a file of it written within 2 s: none, the next tick builds them again). Not the copy of the row "На
-// TorrServer": each write of it is counted or sets the flag itself (mel_tv_tsr_saved).
+// badges; a file of it written within 2 s: none, the next tick builds them again), the titles of the row "На диске"
+// (mel_disk_sig: the library re-indexed, a pair of it new). Not the copy of the row "На TorrServer": each write of it
+// is counted or sets the flag itself (mel_tv_tsr_saved).
 /**
  * @param string $lang
  * @return string
@@ -681,7 +687,7 @@ function mel_tv_code_sig()
 function mel_tv_timer_state($lang)
 {
     return mel_settings_sig() . ' ' . mel_ht_filter_sig() . " $lang " . MEL_VERSION . ' ' . mel_tv_code_sig() . ' ' .
-        md5(strval(mel_wh_sig()));
+        md5(strval(mel_wh_sig())) . ' ' . mel_disk_sig();
 }
 
 // The timer: first the list of TorrServer for the row "На TorrServer" (mel_tv_tsr_read, MEL_TSR_TICK_S of $limit), then

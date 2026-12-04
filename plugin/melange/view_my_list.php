@@ -3,9 +3,11 @@
 // tile of the catalog and of the tab "TV", the one effect of a change (mel_ml_changed); the screens "Мой список" and
 // "Продолжить" (Continue Watching), each as "Show all" of a row of the catalog (view_catalog.php: on r25 rows of
 // MEL_CATV_ALL_COLS with the info panel, on r24 the grid): "Мой список" the entries of its file in their order,
-// "Продолжить" all the cards of the row "Continue" (continue.php), not MEL_CATV_ROW_TILES; the meta of their tiles of
-// no request at the opening (mel_cpm_local), then r25 the ticks of a timer of the screen (mel_mlv_tick), r24 the first
-// tiles asked in the opening (mel_cpm_ask_due). The ways to them: the heart and the clock on the strip of the catalog
+// "Продолжить" all the cards of the row "Continue" (continue.php), not MEL_CATV_ROW_TILES; so the screen "На диске"
+// (MEL_DISK_URL: "Show all" of its row, the titles of the library of disk_row.php in its order, the meta of its first
+// MEL_DISK_SCREEN_META alone, no pair asked); the meta of their tiles of no request at the opening (mel_cpm_local),
+// then r25 the ticks of a timer of the screen (mel_mlv_tick), r24 the first tiles asked in the opening
+// (mel_cpm_ask_due). The ways to them: the heart and the clock on the strip of the catalog
 // and in its POP UP (mel_catv_strip_rows, mel_catv_menu) and the keys Fav 2 (key_favorites: "Мой список") and Fav 1
 // (key_dune: "Продолжить") of the remote on every screen of Melange, with the search key (mel_mlv_keys; the player has
 // no folder view). An empty "Мой список": the hint tile, its POP UP the import of the Favorites of the Dune
@@ -14,7 +16,8 @@
 // Needs my_list.php, view_catalog.php (mel_catv_*), continue.php, cp_meta.php (MelCpm, mel_cpm_*), links.php (mel_pg_links,
 // mel_pg_link_now, mel_pg_paused), progress.php, catalog.php (mel_cat_tile), catalog_card.php (mel_card_enter,
 // mel_card_open, MEL_CARD_DELAY), view_card.php (mel_oc_enter), card_meta.php (mel_cm_id), tv_tab.php (mel_tv_flag,
-// mel_tv_is_from), playback.php (mel_replace_act), main.php (mel_tr, mel_input, mel_error, mel_dialog).
+// mel_tv_is_from), playback.php (mel_replace_act), disk_row.php (mel_disk_titles, mel_disk_ids, mel_disk_tiles,
+// mel_disk_item), main.php (mel_tr, mel_input, mel_error, mel_dialog).
 // PHP 5.3.6, firmware API only.
 
 // The rid of the tiles of "Мой список": "mylist:<the key of the entry>" (mel_catv_tile).
@@ -193,15 +196,15 @@ function mel_ml_menu_act($in)
 
 // --- The screens.
 
-// Screen $url of these two -> array(MEL_MLV_LIST or MEL_MLV_CONT, its type: 'movie', 'series', '' - both); null for
-// another.
+// Screen $url of these three -> array(MEL_MLV_LIST, MEL_MLV_CONT or MEL_DISK_URL, its type: 'movie', 'series', '' -
+// both); null for another.
 /**
  * @param string $url
  * @return array{string, string}|null
  */
 function mel_mlv_screen($url)
 {
-    if (!preg_match('/^(' . MEL_MLV_LIST . '|' . MEL_MLV_CONT . ')(?::(movie|series))?$/D', $url, $m))
+    if (!preg_match('/^(' . MEL_MLV_LIST . '|' . MEL_MLV_CONT . '|' . MEL_DISK_URL . ')(?::(movie|series))?$/D', $url, $m))
         return null;
     return array($m[1], isset($m[2]) ? $m[2] : '');
 }
@@ -213,6 +216,18 @@ function mel_mlv_screen($url)
 function mel_mlv_is_screen($url)
 {
     return mel_mlv_screen($url) !== null;
+}
+
+// The name of screen $sc (mel_mlv_screen; null: none) in the log.
+/**
+ * @param array{string, string}|null $sc
+ * @return string
+ */
+function mel_mlv_who($sc)
+{
+    if (!$sc || $sc[0] === MEL_MLV_LIST)
+        return 'my list';
+    return $sc[0] === MEL_DISK_URL ? 'disk row' : 'continue';
 }
 
 // The types of type $type ('' both).
@@ -320,7 +335,9 @@ function mel_mlv_list_cells($types, $max, &$miss = null)
 
 // The titles of the tiles of screen $sc (mel_mlv_screen) in their order, as mel_mlv_cells has them: array(type, IMDb,
 // TMDB) of the entries of "Мой список", of the pairs of the cards of "Продолжить" (mel_cp_ids; none of a card with no
-// pair: '' both). $mids: the movie_id of each, in that order ('' of an entry of the list).
+// pair: '' both), of the titles of "На диске" (mel_disk_ids: of no pair yet '' both). $mids: the movie_id of each card
+// of "Продолжить", in that order ('' of an entry of the list and of a title of "На диске": no pair asked of it here,
+// the pairs of the library are of the main screen and of ENTER).
 /**
  * @param array{string, string} $sc
  * @param list<string>|null $mids
@@ -347,6 +364,15 @@ function mel_mlv_titles($sc, &$mids = null)
         }
         return $out;
     }
+    if ($sc[0] === MEL_DISK_URL)
+    {
+        foreach (array_slice(mel_disk_titles($sc[1]), 0, $max) as $e)
+        {
+            $out[] = mel_disk_ids($e['mid'], $e['type']);
+            $mids[] = '';
+        }
+        return $out;
+    }
     $idx = mel_pg_index();
     foreach (mel_cp_items($types, $max) as $mid => $it)
     {
@@ -356,15 +382,16 @@ function mel_mlv_titles($sc, &$mids = null)
     return $out;
 }
 
-// The titles of screen $sc whose meta it keeps and asks: its first MEL_CPM_SCREEN_MAX (mel_mlv_titles), their keys
-// kept over the other ones of the file (MelCpm::$hold), the cards of them with no pair to ask (MelMlv::$cards).
+// The titles of screen $sc whose meta it keeps and asks: its first MEL_CPM_SCREEN_MAX (mel_mlv_titles; of "На диске"
+// MEL_DISK_SCREEN_META), their keys kept over the other ones of the file (MelCpm::$hold), the cards of them with no
+// pair to ask (MelMlv::$cards).
 /**
  * @param array{string, string} $sc
  * @return list<array{string, string, string}>
  */
 function mel_mlv_hold($sc)
 {
-    $titles = array_slice(mel_mlv_titles($sc, $mids), 0, MEL_CPM_SCREEN_MAX);
+    $titles = array_slice(mel_mlv_titles($sc, $mids), 0, $sc[0] === MEL_DISK_URL ? MEL_DISK_SCREEN_META : MEL_CPM_SCREEN_MAX);
     MelCpm::$hold = mel_cpm_keys($titles);
     MelMlv::$cards = array();
     foreach ($titles as $i => $m)
@@ -376,8 +403,9 @@ function mel_mlv_hold($sc)
 }
 
 // The tiles of screen $url (mel_mlv_screen): the items of a row and their tiles (for the grid of r24). "Мой список": its
-// entries (mel_mlv_list_cells); "Продолжить": the cards of the row "Continue", the latest first; of its type, both on
-// a screen of all. Its tiles with no meta of its first MEL_CPM_SCREEN_MAX (mel_mlv_hold, held anew): the queue of its
+// entries (mel_mlv_list_cells); "Продолжить": the cards of the row "Continue", the latest first; "На диске": the titles
+// of its row in its order (mel_disk_tiles, their items mel_disk_item: no badge "on the disk"); of its type, both on a
+// screen of all. Its tiles with no meta of its first MEL_CPM_SCREEN_MAX (mel_mlv_hold, held anew): the queue of its
 // ticks (MelMlv::$miss), the first of them to the lazy meta of a main screen after those of the rows (MelCpm::$more).
 /**
  * @param string $url
@@ -392,6 +420,12 @@ function mel_mlv_cells($url)
     mel_mlv_hold($sc);
     if ($sc[0] === MEL_MLV_LIST)
         $cells = mel_mlv_list_cells(mel_mlv_types($sc[1]), $max, $miss);
+    else if ($sc[0] === MEL_DISK_URL)
+    {
+        $cells = array();
+        foreach (mel_disk_tiles($sc[1], $max, $miss) as $id => $t)
+            $cells[] = array('item' => mel_disk_item(mel_disk_mid_of($id), $t), 'tile' => $t);
+    }
     else
         $cells = array_values(mel_cp_tile_items(mel_mlv_types($sc[1]), $max, $miss));
     MelMlv::$miss = array();
@@ -405,7 +439,7 @@ function mel_mlv_cells($url)
 }
 
 // The tile alone of an empty screen $url: the hint of "Мой список" (its picture by the language), "Пусто" of
-// "Продолжить" (ENTER: nothing).
+// "Продолжить" and of "На диске" (ENTER: nothing).
 /**
  * @param string $url
  * @param string $lang
@@ -415,7 +449,7 @@ function mel_mlv_empty_item($url, $lang)
 {
     $sc = mel_mlv_screen($url);
     if (!$sc || $sc[0] !== MEL_MLV_LIST)
-        return mel_catv_note_item(MEL_CP_RID, 'cat_row_empty', $lang);
+        return mel_catv_note_item($sc && $sc[0] === MEL_DISK_URL ? MEL_DISK_RID : MEL_CP_RID, 'cat_row_empty', $lang);
     return mel_catv_item(mel_catv_tile_id(MEL_MLV_HINT), mel_tr($lang, 'ml_title'), MEL_MLV_HINT_IMG . ($lang === 'ru' ? 'ru' : 'en') . '.png');
 }
 
@@ -443,8 +477,8 @@ function mel_mlv_grid_item($item, $t, $info, $lang)
     return $g;
 }
 
-// The screen "Мой список" or "Продолжить" ($url), all its tiles at once (no stubs, no get_folder_rows): on r25 rows of
-// MEL_CATV_ALL_COLS as "Show all" (mel_catv_all_pane: the info panel, ENTER, POP UP, the search), on r24 the grid of
+// The screen "Мой список", "Продолжить" or "На диске" ($url), all its tiles at once (no stubs, no get_folder_rows): on
+// r25 rows of MEL_CATV_ALL_COLS as "Show all" (mel_catv_all_pane: the info panel, ENTER, POP UP, the search), on r24 the grid of
 // "Show all" with POP UP. Empty: one tile, mel_mlv_empty_item. Before its tiles the meta of them with no request, of
 // its first MEL_CPM_SCREEN_MAX (mel_mlv_hold; mel_cpm_local: kept, of a row in memory, of a copy of a row on the disk;
 // kept at one write, with those asked on r24); then r24 the first MEL_MLV_OPEN_TILES of them to ask asked in
@@ -486,7 +520,7 @@ function mel_mlv_view($url, $sel_state)
     if ($rows_ok)
         $why = $ms ? ", timer in $ms ms" : ', no timer: ' . (MelMlv::$ticks >= MEL_MLV_TICK_MAX ? 'limit' : mel_mlv_why());
     mel_log(sprintf('%s: screen%s%s: %d tiles, %d of rows in memory, %d of rows on the disk%s, %d with no meta, %.0f ms%s',
-        $list ? 'my list' : 'continue', $sc && $sc[1] !== '' ? " of {$sc[1]}" : '', $anew ? ' anew' : '', count($cells), $mem,
+        mel_mlv_who($sc), $sc && $sc[1] !== '' ? " of {$sc[1]}" : '', $anew ? ' anew' : '', count($cells), $mem,
         $disk, $net, count(MelMlv::$miss), (microtime(true) - $start) * 1000, $why));
     $items = array();
     foreach ($cells as $c)
@@ -613,7 +647,7 @@ function mel_mlv_view_asked($url)
         return;
     $sc = mel_mlv_screen(MelMlv::$tick_url);
     MelMlv::$tick_url = '';
-    mel_log(sprintf('%s: screen: tick %d/%d: no more, the screen left', $sc && $sc[0] === MEL_MLV_CONT ? 'continue' : 'my list',
+    mel_log(sprintf('%s: screen: tick %d/%d: no more, the screen left', mel_mlv_who($sc),
         MelMlv::$ticks, MEL_MLV_TICK_MAX));
 }
 
@@ -632,7 +666,7 @@ function mel_mlv_view_asked($url)
 function mel_mlv_tick($url)
 {
     $sc = mel_mlv_screen($url);
-    $who = $sc !== null && $sc[0] === MEL_MLV_CONT ? 'continue' : 'my list';
+    $who = mel_mlv_who($sc);
     if (MelMlv::$tick_url !== $url)
     {
         mel_log("$who: screen: tick: no step, " . (MelMlv::$tick_url === '' ? 'no timer on it' : 'a tick of another screen'));

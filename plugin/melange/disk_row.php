@@ -7,7 +7,9 @@
 // read only then) - those of a pair in $miss for the lazy meta.
 // On a main screen of the catalog (mel_disk_row_defs): MEL_CATV_ROW_TILES tiles, then "Show all" past them; no badge
 // "on the disk" on them (the whole row is). ENTER: the own card by its movie_id (mel_disk_enter), POP UP that of a title
-// (mel_catv_tile_menu: no "Скрыть"), the lazy meta of its tiles of a pair (MelCpm::$disk, cp_meta.php).
+// (mel_catv_tile_menu: no "Скрыть"), the lazy meta of its tiles of a pair (MelCpm::$disk, cp_meta.php). Its screen of
+// all of them (MEL_DISK_URL) is one of the screens of Fav (view_my_list.php), its tiles those of the row; the tab "TV"
+// (tv_tab.php) and the link of a row (mel_dl_row) have the row as the catalog.
 // Needs library.php (mel_lib_titles, mel_lib_shown), links.php (mel_pg_links, mel_pg_link_now), continue.php
 // (mel_cp_best_tile, mel_cp_tile_map, mel_cp_pair_type, mel_cp_badge), catalog.php (mel_cat_tile), view_catalog.php
 // (mel_catv_id_mode, mel_catv_row_defs, MEL_CATV_ROW_TILES), card_meta.php (mel_cm_id), view_card.php (mel_oc_enter),
@@ -21,6 +23,11 @@ define('MEL_DISK_RID', 'disk');
 define('MEL_DISK_URL', 'cat_disk');
 // The tile "Show all" of the row, "disk_all[:movie|:series]".
 define('MEL_DISK_ALL', 'disk_all');
+// The screen of all of them keeps and asks the meta of its first this many tiles alone (mel_mlv_hold), not of
+// MEL_CPM_SCREEN_MAX: a library of ~800 titles would hold ~580 of them in cp_meta.json (~2.6 MB, read at each start of
+// php_server); the tiles past them have the poster, the name, the year and the rating of folder_movies. ~20 ticks of an
+// opening of r25 ask about as many (MEL_MLV_TICK_MAX).
+define('MEL_DISK_SCREEN_META', 100);
 
 // The movie_id of an id of a tile of the row ("disk:<movie_id>", with the mode of the screen or without), '' for another.
 /**
@@ -270,6 +277,18 @@ function mel_disk_row_defs($tab, $lang, &$tiles = null, &$miss = null)
     mel_log(sprintf('disk row: %s: %d of %d tiles, %d with no meta, %d with no pair, folder_movies %s',
         $tab !== '' ? $tab : 'all', count($tiles), $total, count($miss) + $bare, $bare, MelLib::$reads > $reads ? 'read' : 'not read'));
     return $defs;
+}
+
+// The state of the row for the timer of the tab "TV" (mel_tv_timer_state): of its titles of both types
+// (mel_disk_titles: the index, their dates, their pairs) - another when the library is indexed anew or a title of it
+// got a pair; '' with no title (no library, none Melange plays).
+/**
+ * @return string
+ */
+function mel_disk_sig()
+{
+    $titles = mel_disk_titles('');
+    return $titles ? md5(serialize($titles)) : '';
 }
 
 // The tiles of the row of tab $tab ('' both) of a pair with no meta, as mel_disk_row_defs gives them ($miss of

@@ -2893,9 +2893,10 @@ function mel_catv_info($in)
             array(mel_catv_cast_line($t), MEL_CATV_CAST_COLOR, MEL_CATV_LINE_PX));
         $desc = $t['description'];
     }
-    else if ($more)
+    // "Show all" of the row "На диске" (mel_disk_all_url): the name of the row, no listing of it.
+    else if ($more || mel_disk_all_url($id) !== '')
     {
-        $name = $more['st']['row']['name'];
+        $name = $more ? $more['st']['row']['name'] : mel_tr(mel_catv_ui_lang(), 'disk_row');
         $sub = '';
         $facts = array();
         $lines = array(array(mel_clean(mel_tr(mel_catv_ui_lang(), 'cat_more')), MEL_CATV_TEXT_COLOR, MEL_CATV_LINE_PX));
