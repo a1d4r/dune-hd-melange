@@ -1215,7 +1215,8 @@ function mel_catv_strip_focusable($m)
 // The icons of the strip in its order, id => (key of the caption, picture, alpha), for the strip and its
 // items of POP UP (mel_catv_menu). Their glyphs 48x48 at 8, 8 of the PNG; grey #AAAAAA as the
 // native ones: the magnifier is white at most (alpha 170), the clock #F8F8F8 (alpha 175), the gear
-// and the heart #BBBBBB (alpha 232). "На TorrServer" (view_ts.php) after the heart, ours, grey as it.
+// and the heart #BBBBBB (alpha 232). "На TorrServer" (view_ts.php) after the heart, ours, grey as it; «Коллекция»
+// (view_coll.php) after it, when the collection has a title.
 /**
  * @return array<string, array{0: string, 1: string, 2: int}>
  */
@@ -1226,6 +1227,8 @@ function mel_catv_strip_icons()
         'tab_mylist' => array('ml_title', MEL_CATV_ICONS . MEL_CATV_ICON_MYLIST, 232));
     if (mel_tsl_on())
         $icons['tab_ts'] = array('tsl_title', MEL_TSL_ICON, 232);
+    if (mel_cv_on())
+        $icons['tab_coll'] = array('coll_title', MEL_CV_ICON, 232);
     return $icons + array(
         'tab_search' => array('cat_search', MEL_CATV_ICONS . MEL_CATV_ICON_SEARCH, 170),
         'tab_setup' => array('setup_menu', MEL_CATV_ICONS . MEL_CATV_ICON_SETUP, 232));
@@ -3364,6 +3367,8 @@ function mel_catv_strip_enter($id, $from, $up = false)
         return mel_mlv_open('list', $from);
     if ($id === 'tab_ts')
         return mel_tsl_open_act($from);
+    if ($id === 'tab_coll')
+        return mel_cv_open($from);
     $tab = strval(substr($id, strlen('tab_')));
     if ($tab !== 'movie' && $tab !== 'series')
         return null;

@@ -118,6 +118,7 @@ require_once dirname(__FILE__) . '/view_ts_row.php';
 require_once dirname(__FILE__) . '/disk_row.php';
 // The section "Коллекция": the records of the titles of the media library (no screen yet).
 require_once dirname(__FILE__) . '/collection.php';
+require_once dirname(__FILE__) . '/view_coll.php';
 // "Скрыть" and the age: the file of the hidden titles, the filter of the rows.
 require_once dirname(__FILE__) . '/hidden_titles.php';
 // The tab "TV" of the main screen.
@@ -2012,6 +2013,8 @@ function mel_folder_view($media_url, $sel_state)
         return mel_ks_folder_view($media_url);
     if (strpos($media_url, MEL_TSF_URL) === 0)
         return mel_tsf_folder_view($media_url, $sel_state);
+    if ($media_url === MEL_CV_URL)
+        return mel_cv_folder_view($sel_state);
     $st = Mel::$state;
     if ($st && $media_url === 'streams:' . $st['rid'])
         return !empty($st['lp_on']) && isset($st['lp']) ? mel_lpv_folder_view($st, $sel_state) : mel_gc_folder_view($st, $sel_state);
@@ -2801,6 +2804,8 @@ function mel_handle_user_input($in)
         return mel_oc_input($in, $control);
     if (is_string($control) && strpos($control, 'person_') === 0)
         return mel_pp_input($in, $control);
+    if (is_string($control) && strpos($control, 'coll_') === 0)
+        return mel_cv_input($in, $control);
     if ($control === 'open')
         return mel_dl_open($in);
     if ($control === 'gc_move' || $control === 'gc_pick' || $control === 'gc_info')
