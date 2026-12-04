@@ -319,6 +319,7 @@ card_countries = Страны
 card_months = января,февраля,марта,апреля,мая,июня,июля,августа,сентября,октября,ноября,декабря
 card_months_short = янв,фев,мар,апр,мая,июн,июл,авг,сен,окт,ноя,дек
 card_continue = Продолжить {ep}
+card_continue_movie = Продолжить
 card_watch_ep = Смотреть {ep}
 card_btn_soon = {ep} · выйдет {d}
 card_btn_not_out = {ep} · ещё не вышла

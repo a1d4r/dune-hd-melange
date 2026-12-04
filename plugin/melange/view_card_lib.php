@@ -102,6 +102,24 @@ function mel_oc_lib_line($lang, $copy, $x, $n, $ep = false)
     return array_merge(array($disk), $d);
 }
 
+// The line of copy $copy of $n copies (mel_oc_lib_line from the column of the card) as an item of the kit for the first
+// screen of a movie (stage 9 К2а, mel_oc_movie_page sets it): its box the plates (MEL_K_PLATE_H high, centred on the
+// capitals), MEL_CATV_TEXT_W wide; till the line Q1 of К2б.
+/**
+ * @param string $lang
+ * @param MelLibCopy $copy
+ * @param int $n
+ * @return MelKitItem
+ */
+function mel_oc_lib_box($lang, $copy, $n)
+{
+    $cy = mel_oc_label_cy(MEL_OC_LIB_Y, MEL_OC_LIB_PX);
+    /** @var list<MelGcComp> $line */
+    $line = mel_oc_lib_line($lang, $copy, MEL_CATV_CARD_X, $n);
+    return MelKit::box($line, MEL_CATV_CARD_X,
+        (int) ceil($cy) - intval(MEL_K_PLATE_H / 2), MEL_CATV_TEXT_W, MEL_K_PLATE_H, $cy);
+}
+
 // The parts of the line of mel_oc_lib_line at $x, the labels at $y, $px, the plates centred on their capitals
 // (mel_oc_label_cy), of the data $p of its copy those $on keeps (more, size, ch, audio): the text $head, the plates
 // (mel_lib_plate_ids: the badges, the plate of the channels after them), " · " and the tail (the size, $more; after $head without badges),

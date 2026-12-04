@@ -337,7 +337,8 @@ function mel_oc_row_name($s, $items, $i, $color, $on)
 
 // The title of row $id of card $c with layout $l (mel_oc_row_title, at the top of its panel): TITLE_W
 // at most; of the first row on the first screen ($first) tw of the layout, before the hint of what
-// DOWN shows - it is not in "down".
+// DOWN shows - it is not in "down"; tw 0 none there (a movie: the head is on the page of its first screen,
+// mel_oc_movie_page).
 /**
  * @param MelOcCard $c
  * @param MelOcNav $l
@@ -347,8 +348,11 @@ function mel_oc_row_name($s, $items, $i, $color, $on)
  */
 function mel_oc_row_titles($c, $l, $id, $first)
 {
+    $one = $first && $l['rows'][1] === $id;
+    if ($one && $l['tw'] <= 0)
+        return array();
     list($title, $rest) = mel_oc_row_head($c, $id);
-    return mel_oc_row_title(0, $title, $rest, $first && $l['rows'][1] === $id ? $l['tw'] : MEL_OC_TITLE_W);
+    return mel_oc_row_title(0, $title, $rest, $one ? $l['tw'] : MEL_OC_TITLE_W);
 }
 
 // The rows of the layout of card $c at place $pos, each at the y of its strip in "down": the title

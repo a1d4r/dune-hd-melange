@@ -319,6 +319,7 @@ card_countries = Countries
 card_months = January,February,March,April,May,June,July,August,September,October,November,December
 card_months_short = Jan,Feb,Mar,Apr,May,Jun,Jul,Aug,Sep,Oct,Nov,Dec
 card_continue = Continue {ep}
+card_continue_movie = Continue
 card_watch_ep = Watch {ep}
 card_btn_soon = {ep} · out {d}
 card_btn_not_out = {ep} · not out yet
