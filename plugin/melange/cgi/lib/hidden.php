@@ -114,8 +114,8 @@ function mel_cgi_ht_data($dir)
 function mel_cgi_hide_screen($v)
 {
     $f = mel_cgi_fields();
-    return '<p class="sub">' . mel_cgi_l('Действует в каталоге, «ТВ» и карточках. «Продолжить» и «Избранное» не меняются.',
-        'Applies to the catalog, "TV" and cards. "Continue Watching" and Favorites stay.') . '</p>' .
+    return '<p class="sub">' . mel_cgi_l('Для каталога, «ТВ» и карточек, кроме «Продолжить», «Избранного», «На диске».',
+        'For the catalog, "TV" and cards, not Continue Watching, Favorites, On disk.') . '</p>' .
         mel_cgi_select($f['cat_age'], mel_cgi_l('Возраст', 'Age rating'), mel_cgi_cat_ages(), $v['cat_age']) .
         '<p class="hint">' . mel_cgi_l('В поиске возраст не проверяется. Тайтлы без возраста видны.',
         'Search ignores the age rating. Titles without one are shown.') . '</p>' .
