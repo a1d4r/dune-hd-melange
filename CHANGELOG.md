@@ -2,7 +2,7 @@
 
 **English version**
 
-## Unreleased
+## 0.75.1 — 04.12.2026
 - Fixed: with a large media library, the "Show all" screen of the "On disk" row froze the remote and swapped posters on screen. Row tiles now show the poster, title and rating from the Dune media library, and the info panel shows the background, logo and description from Melange. The panel fills in once Melange gets the data, even if the focus stays on the tile.
 
 ## 0.75.0 — 04.12.2026
@@ -410,7 +410,7 @@ First public release. What it does:
 
 **Russian version**
 
-## Не выпущено
+## 0.75.1 — 04.12.2026
 - Исправлено: на экране «Показать все» ряда «На диске» с большой медиатекой подвисал пульт, а постеры менялись на глазах. Теперь плитки ряда показывают постер, название и рейтинг из медиатеки Дюны, а инфопанель — фон, логотип и описание из Melange. Панель заполняется, как только Melange получит данные, даже если не уходить с плитки.
 
 ## 0.75.0 — 04.12.2026
