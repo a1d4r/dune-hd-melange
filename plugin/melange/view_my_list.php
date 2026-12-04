@@ -16,8 +16,8 @@
 // Needs my_list.php, view_catalog.php (mel_catv_*), continue.php, cp_meta.php (MelCpm, mel_cpm_*), links.php (mel_pg_links,
 // mel_pg_link_now, mel_pg_paused), progress.php, catalog.php (mel_cat_tile), catalog_card.php (mel_card_enter,
 // mel_card_open, MEL_CARD_DELAY), view_card.php (mel_oc_enter), card_meta.php (mel_cm_id), tv_tab.php (mel_tv_flag,
-// mel_tv_is_from), playback.php (mel_replace_act), disk_row.php (mel_disk_titles, mel_disk_ids, mel_disk_tiles,
-// mel_disk_item), main.php (mel_tr, mel_input, mel_error, mel_dialog).
+// mel_tv_is_from), playback.php (mel_replace_act), disk_row.php (mel_disk_titles, mel_disk_ids, mel_disk_tile_items),
+// main.php (mel_tr, mel_input, mel_error, mel_dialog).
 // PHP 5.3.6, firmware API only.
 
 // The rid of the tiles of "Мой список": "mylist:<the key of the entry>" (mel_catv_tile).
@@ -404,7 +404,7 @@ function mel_mlv_hold($sc)
 
 // The tiles of screen $url (mel_mlv_screen): the items of a row and their tiles (for the grid of r24). "Мой список": its
 // entries (mel_mlv_list_cells); "Продолжить": the cards of the row "Continue", the latest first; "На диске": the titles
-// of its row in its order (mel_disk_tiles, their items mel_disk_item: no badge "on the disk"); of its type, both on a
+// of its row in its order (mel_disk_tile_items: no badge "on the disk"); of its type, both on a
 // screen of all. Its tiles with no meta of its first MEL_CPM_SCREEN_MAX (mel_mlv_hold, held anew): the queue of its
 // ticks (MelMlv::$miss), the first of them to the lazy meta of a main screen after those of the rows (MelCpm::$more).
 /**
@@ -421,11 +421,7 @@ function mel_mlv_cells($url)
     if ($sc[0] === MEL_MLV_LIST)
         $cells = mel_mlv_list_cells(mel_mlv_types($sc[1]), $max, $miss);
     else if ($sc[0] === MEL_DISK_URL)
-    {
-        $cells = array();
-        foreach (mel_disk_tiles($sc[1], $max, $miss) as $id => $t)
-            $cells[] = array('item' => mel_disk_item(mel_disk_mid_of($id), $t), 'tile' => $t);
-    }
+        $cells = array_values(mel_disk_tile_items($sc[1], $max, $miss));
     else
         $cells = array_values(mel_cp_tile_items(mel_mlv_types($sc[1]), $max, $miss));
     MelMlv::$miss = array();

@@ -180,6 +180,26 @@ function mel_disk_tiles($tab, $max = MEL_CATV_ROW_TILES, &$miss = null, &$total 
     return $out;
 }
 
+// The cells of the row of tab $tab ('' both), the first $max titles, by "disk:<movie_id>" in its order: the item
+// (mel_disk_item) and its tile (mel_disk_tiles; $miss, $total as it gives them). Of the row of a main screen and of its
+// screen of all of them.
+/**
+ * @param string $tab
+ * @param int $max
+ * @param list<array{string, string, string}>|null $miss
+ * @param-out list<array{string, string, string}> $miss
+ * @param int $total
+ * @param-out int $total
+ * @return array<string, array{item: array<string, mixed>, tile: MelCatTile}>
+ */
+function mel_disk_tile_items($tab, $max, &$miss = null, &$total = 0)
+{
+    $out = array();
+    foreach (mel_disk_tiles($tab, $max, $miss, $total) as $id => $t)
+        $out[$id] = array('item' => mel_disk_item(mel_disk_mid_of($id), $t), 'tile' => $t);
+    return $out;
+}
+
 // The tile of the title $mid of the row now (mel_catv_tile: ENTER, POP UP, the info panel), of its type in the row
 // (mel_disk_type) as mel_disk_tile gives it; null: not a title of the row (not in MelLib::$play, a pair none).
 /**
@@ -239,7 +259,7 @@ function mel_disk_all_url($id)
 }
 
 // The row of tab $tab ('movie', 'series'; '' both) for a screen of rows: its title and its first MEL_CATV_ROW_TILES
-// tiles (mel_disk_tiles, their items mel_disk_item), past them the tile "Show all" (MEL_DISK_ALL); ENTER on its title
+// tiles (mel_disk_tile_items), past them the tile "Show all" (MEL_DISK_ALL); ENTER on its title
 // the same screen of all of them (MEL_DISK_URL); none when it is empty (no library, none Melange plays). $tiles: its
 // tiles by "disk:<movie_id>"; $miss: those of the fields of folder_movies with a pair, in its order (the lazy meta of a
 // main screen, MelCpm::$disk). A line of the log: no title, no path.
@@ -257,16 +277,17 @@ function mel_disk_row_defs($tab, $lang, &$tiles = null, &$miss = null)
     // The index looked at first: the reads after it are of folder_movies alone (MEL_LIB_TILE_S).
     mel_lib_tile_start();
     $reads = MelLib::$reads;
-    $tiles = mel_disk_tiles($tab, MEL_CATV_ROW_TILES, $miss, $total);
-    if (!$tiles)
-        return array();
+    $tiles = array();
     $items = array();
     $bare = 0;
-    foreach ($tiles as $id => $t)
+    foreach (mel_disk_tile_items($tab, MEL_CATV_ROW_TILES, $miss, $total) as $id => $c)
     {
-        $items[] = mel_disk_item(mel_disk_mid_of($id), $t);
-        $bare += $t['imdb_id'] === '' && $t['_tmdbId'] === '' ? 1 : 0;
+        $tiles[$id] = $c['tile'];
+        $items[] = $c['item'];
+        $bare += $c['tile']['imdb_id'] === '' && $c['tile']['_tmdbId'] === '' ? 1 : 0;
     }
+    if (!$tiles)
+        return array();
     $of = $tab !== '' ? ":$tab" : '';
     if ($total > MEL_CATV_ROW_TILES)
         $items[] = mel_catv_item(mel_catv_tile_id(MEL_DISK_ALL . $of), mel_tr($lang, 'cat_more'), MEL_CATV_ICONS . 'more.png');
