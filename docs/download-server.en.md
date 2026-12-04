@@ -1,4 +1,4 @@
-# Your own torrent client
+# Download to your server
 
 Send a release from the Dune to qBittorrent, Transmission, Synology Download Station or rdt-client on a NAS or a computer, and a film or an episode from the Lampac online list to MeTube. [← Contents](README.en.md)
 

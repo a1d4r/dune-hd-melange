@@ -1,4 +1,4 @@
-# Свой торрент-клиент
+# Скачать на свой сервер
 
 Отправим раздачу с Дюны в qBittorrent, Transmission, Synology Download Station или rdt-client на NAS или компьютере, а фильм или серию из онлайн-списка Lampac — в MeTube. [← Оглавление](README.md)
 

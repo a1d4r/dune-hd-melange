@@ -11,7 +11,7 @@ A message or symptom and what to do. [← Contents](README.en.md)
 - [No releases or few](#no-releases-or-few)
 - [Does not open via TorrServer](#does-not-open-via-torrserver)
 - [Does not start via Debrid](#does-not-start-via-debrid)
-- [Your own torrent client](#your-own-torrent-client)
+- [Download to your server](#download-to-your-server)
 - [Sources](#sources)
 - [Catalog and the TV tab](#catalog-and-the-tv-tab)
 - [Log](#log)
@@ -143,9 +143,9 @@ On the Dune, when starting a release:
 
 **Real-Debrid refuses "Not cached" releases**: do not start such releases more than 1–2 times in a row, wait a few minutes ([Known limitations](limitations.en.md#debrid)).
 
-## Your own torrent client
+## Download to your server
 
-Answers of the **"Check"** button of a server on the settings page ([Your own torrent client](download-server.en.md)):
+Answers of the **"Check"** button of a server on the settings page ([Download to your server](download-server.en.md)):
 
 | Answer | What to do |
 |---|---|
