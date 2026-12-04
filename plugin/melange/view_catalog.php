@@ -2428,19 +2428,21 @@ function mel_catv_tick_again($url)
 
 // The view of "Show all" $url (or "Продолжить", "Мой список": mel_mlv_tick) again with its timer in $ms:
 // change_behaviour, its actions whole (mel_catv_all_actions with the tick) and the Fav and search keys
-// (mel_mlv_key_acts); the focus and the tiles stay.
+// (mel_mlv_key_acts); the focus and the tiles stay. $post: its post_action (mel_disk_panel_anew), null none.
 /**
  * @param string $url
  * @param int $ms
+ * @param MelAction|null $post
  * @return MelAction
  */
-function mel_catv_all_again($url, $ms)
+function mel_catv_all_again($url, $ms, $post = null)
 {
-    return array(
-        GuiAction::handler_string_id => CHANGE_BEHAVIOUR_ACTION_ID,
-        GuiAction::data => array(
-            ChangeBehaviourActionData::actions => mel_catv_all_actions($url, true) + mel_mlv_key_acts($url),
-            ChangeBehaviourActionData::timer => array(GuiTimerDef::delay_ms => $ms)));
+    $data = array(
+        ChangeBehaviourActionData::actions => mel_catv_all_actions($url, true) + mel_mlv_key_acts($url),
+        ChangeBehaviourActionData::timer => array(GuiTimerDef::delay_ms => $ms));
+    if ($post)
+        $data[ChangeBehaviourActionData::post_action] = $post;
+    return array(GuiAction::handler_string_id => CHANGE_BEHAVIOUR_ACTION_ID, GuiAction::data => $data);
 }
 
 // The actions of "Show all"; with a timer ($tick: of the stubs, or of "Продолжить", "Мой список"), its tick too.
@@ -2873,7 +2875,15 @@ function mel_catv_info($in)
     {
         $tsr = null;
         $mid = mel_cp_mid_of($id);
-        $t = mel_catv_tile($id, mel_tv_is_key(mel_catv_in($in, 'folder_key')));
+        // A tile of "На диске" (not of the tab "TV": its file first, mel_catv_tile): one of folder_movies to MelDisk::$plain
+        // (its panel anew when a tick gets its meta, mel_disk_panel_anew), else out of it.
+        $tv = mel_tv_is_key(mel_catv_in($in, 'folder_key'));
+        $rec = false;
+        $t = MelDisk::$focus !== '' && !$tv ? mel_disk_tile_of(MelDisk::$focus, null, $rec) : mel_catv_tile($id, $tv);
+        if ($t && $rec)
+            MelDisk::$plain[MelDisk::$focus] = true;
+        else
+            unset(MelDisk::$plain[MelDisk::$focus]);
     }
     // A tile of "На TorrServer" not known by the history.
     $ts_plain = $hash !== '' && !$t;

@@ -684,7 +684,8 @@ function mel_mlv_view_asked($url)
 // that got, MelMlv::$mains) when a tile of the rows of Melange of the main screen built with no meta has it now
 // (mel_mlv_mains_due) - then the screen and the main screens; pairs got -
 // the screen alone before its last tick. None got, of the row of the focus alone, of "На диске" with no view anew, more
-// to ask: the timer again (mel_catv_all_again, mel_mlv_tick_ms); else nothing.
+// to ask: the timer again (mel_catv_all_again, mel_mlv_tick_ms), with the cache of the panels cleared when a tile whose
+// panel was of folder_movies has its meta now (mel_disk_panel_anew); else nothing.
 // Not the tick of the timer set (another screen, an old one): nothing. A line of the log of each.
 /**
  * @param string $url
@@ -731,6 +732,7 @@ function mel_mlv_tick($url)
         foreach ($c ? $mine : array() as $m)
             $bare += mel_cpm_tile($m[0], $m[1], $m[2], $c) ? 1 : 0;
     }
+    MelDisk::$got = MelDisk::$got || $got > 0;
     MelMlv::$tick_t = microtime(true);
     MelMlv::$ticked = $url;
     $why = $tab !== null ? '' : ($n >= MEL_MLV_TICK_MAX ? 'limit' : mel_mlv_why());
@@ -759,8 +761,9 @@ function mel_mlv_tick($url)
     {
         MelMlv::$tick_url = $url;
         $ms = mel_mlv_tick_ms();
-        $act = mel_catv_all_again($url, $ms);
-        $what = "again in $ms ms";
+        $post = mel_disk_panel_anew();
+        $act = mel_catv_all_again($url, $ms, $post);
+        $what = "again in $ms ms" . ($post ? ', panel anew' : '');
     }
     else
         $what = "no more: $why";
