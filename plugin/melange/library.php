@@ -1965,7 +1965,7 @@ function mel_lib_years($years)
 
 // The genres of dunemdb (firmware_ext/mc/genres.json, the same in r24 260724 and r25 261128): their id in folder_movies
 // => the key of the name, as the shell translates it (genre_<key>, Genre::$VALUES of shell_ext/movies/genre.php r25).
-// The number of a genre in a title (MelLibShow) is its place here; MEL_LIB_GENRE_OTHER: an id not here.
+// A genre of a title (MelLibShow) is the bit of its place here; MEL_LIB_GENRE_OTHER: of an id not here.
 /**
  * @return array<string, string>
  */
@@ -1990,30 +1990,29 @@ function mel_lib_genres()
         '571630c143d0e6dd4701e7cb' => 'fantasy');
 }
 
-// The number of the genre "other" (genre_other of the shell): of an id not in mel_lib_genres, past them all.
-define('MEL_LIB_GENRE_OTHER', 31);
+// The place of the genre "other" (genre_other of the shell): of an id not in mel_lib_genres, past them all (31 of 31
+// genres: its bit the 32nd, of the sign on a 32-bit PHP - good for &).
+define('MEL_LIB_GENRE_OTHER', count(mel_lib_genres()));
 
-// The genres of a title of folder_movies (a list of ids of dunemdb) -> their numbers (mel_lib_genres), each once, in
-// their order; an id not there - MEL_LIB_GENRE_OTHER; not a list - none.
+// The genres of a title of folder_movies (a list of ids of dunemdb) -> their mask: the bit 1 << place of each
+// (mel_lib_genres), of an id not there 1 << MEL_LIB_GENRE_OTHER; not a list - 0. A mask, not a list: an int a title,
+// and a title of any of some genres by one &.
 /**
  * @param mixed $ids
- * @return list<int>
+ * @return int
  */
-function mel_lib_genre_nums($ids)
+function mel_lib_genre_mask($ids)
 {
     static $num = null;
     if ($num === null)
         $num = array_flip(array_keys(mel_lib_genres()));
-    $out = array();
+    $mask = 0;
     foreach (is_array($ids) ? $ids : array() as $id)
     {
-        if (!is_string($id))
-            continue;
-        $n = isset($num[$id]) ? $num[$id] : MEL_LIB_GENRE_OTHER;
-        if (!in_array($n, $out, true))
-            $out[] = $n;
+        if (is_string($id))
+            $mask |= 1 << (isset($num[$id]) ? $num[$id] : MEL_LIB_GENRE_OTHER);
     }
-    return $out;
+    return $mask;
 }
 
 // The titles of folder_movies.<id>.json of all the folders (load_folder_movies_file of the shell), movies and series,
@@ -2060,11 +2059,11 @@ function mel_lib_movies()
             list($y1, $y2) = mel_lib_years(isset($m['years']) ? $m['years'] : '');
             $res[] = array($m['id'], $names, $y1, $y2, $type);
             if (!isset($show[$m['id']]))
-                $show[$m['id']] = array('title' => $m['title'], 'years' => mel_str($m, 'years'),
+                $show[$m['id']] = array('title' => mel_utf8($m['title']), 'years' => mel_str($m, 'years'),
                     'poster' => mel_str($m, 'icon_url'), 'rate' => mel_str($m, 'rate_imdb'),
                     'orig' => mel_str($m, 'native_title'),
                     'dur' => isset($m['duration']) && is_numeric($m['duration']) ? max(0, intval($m['duration'])) : 0,
-                    'genres' => mel_lib_genre_nums(isset($m['genres']) ? $m['genres'] : null),
+                    'genres' => mel_lib_genre_mask(isset($m['genres']) ? $m['genres'] : null),
                     'c_id' => mel_str($m, 'c_id'), 'c_title' => mel_str($m, 'c_title'),
                     'c_icon' => mel_str($m, 'c_icon_url'));
         }

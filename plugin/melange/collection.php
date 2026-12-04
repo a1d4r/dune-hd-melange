@@ -22,19 +22,24 @@ define('MEL_COLL_WATCHED', 2);
 // MEL_COLL_OTHER.
 define('MEL_COLL_RU', 'АБВГДЕЖЗИЙКЛМНОПРСТУФХЦЧШЩЭЮЯ');
 define('MEL_COLL_OTHER', '0–9');
+// The alphabet of the letter of a title (MelCollRec abc): Russian, Latin, other (MEL_COLL_OTHER).
+define('MEL_COLL_ABC_RU', 0);
+define('MEL_COLL_ABC_LAT', 1);
+define('MEL_COLL_ABC_OTHER', 2);
 
 class MelColl
 {
-    // The records (mel_coll_recs) and what they were made of: the index and folder_movies (sig), the pairs (links);
-    // gen - MelColl::$gen of them. null: none made yet.
+    // The records (mel_coll_recs) and what they were made of: the index and folder_movies (sig), the pairs (links).
+    // null: none made yet.
     /** @var array{sig: string, links: array<string, MelPgLink>, recs: list<MelCollRec>}|null */
     public static $data = null;
-    // One more each time the records are made anew: what is made of them (the orders) is old when it is another.
+    // One more each time the records are made anew of a new index or folder_movies: what is made of them (the orders)
+    // is old when it is another. Not of new pairs: only the pair and the type of the records change then.
     /** @var int */
     public static $gen = 0;
     // The badges of the history of the records (mel_coll_seen) and what they were made of: the signature of the history
-    // (MelPg::$sig), the records (gen), the pairs (links). null: none made yet.
-    /** @var array{sig: string, gen: int, links: array<string, MelPgLink>, seen: array<string, MelCollSeen>}|null */
+    // (MelPg::$sig), the records (gen), the pairs (links), the day (UTC). null: none made yet.
+    /** @var array{sig: string, gen: int, links: array<string, MelPgLink>, day: string, seen: array<string, MelCollSeen>}|null */
     public static $seen = null;
     // The count of the files of no card (mel_coll_unknown) and the stat of the files it is of. null: not counted yet.
     /** @var array{sig: string, n: int}|null */
@@ -46,16 +51,16 @@ class MelColl
  * @param string $title
  * @return string
  */
-function mel_coll_bare($title)
+function mel_coll_strip($title)
 {
-    $t = preg_replace('/^[\\s«"\'(\\[]+/u', '', $title);
+    $t = preg_replace('/^[\\s«„“‘"\'(\\[]+/u', '', $title);
     return is_string($t) ? $t : $title;
 }
 
 // The letter of the column of a title, its alphabet and the key of the order by title -> array(letter, alphabet, key):
-// А..Я (Ё as Е) and 0 of a Russian first letter (mel_coll_bare), A..Z and 1 of a Latin one, MEL_COLL_OTHER and 2 of
-// anything else; the key - the alphabet, then the title in lower case, ё as е, no quotes and brackets in front: Russian,
-// Latin, the rest (the bytes of а..я in UTF-8 are in the order of the alphabet).
+// А..Я (Ё as Е) and MEL_COLL_ABC_RU of a Russian first letter (mel_coll_strip), A..Z and MEL_COLL_ABC_LAT of a Latin
+// one, MEL_COLL_OTHER and MEL_COLL_ABC_OTHER of anything else; the key - the alphabet, then the title in lower case, ё
+// as е, no quotes and brackets in front: Russian, Latin, the rest (the bytes of а..я in UTF-8 are in the order of the alphabet).
 /**
  * @param string $title
  * @return array{string, int, string}
@@ -68,20 +73,20 @@ function mel_coll_letter_key($title)
         $l = preg_split('//u', MEL_COLL_RU, -1, PREG_SPLIT_NO_EMPTY);
         $ru = is_array($l) ? array_flip($l) : array();
     }
-    $bare = mel_coll_bare($title);
-    $c = mb_strtoupper(mb_substr($bare, 0, 1, 'UTF-8'), 'UTF-8');
+    $t = mel_coll_strip($title);
+    $c = mb_strtoupper(mb_substr($t, 0, 1, 'UTF-8'), 'UTF-8');
     if ($c === 'Ё')
         $c = 'Е';
     if (isset($ru[$c]))
-        $abc = 0;
+        $abc = MEL_COLL_ABC_RU;
     else if (preg_match('/^[A-Z]$/D', $c))
-        $abc = 1;
+        $abc = MEL_COLL_ABC_LAT;
     else
     {
         $c = MEL_COLL_OTHER;
-        $abc = 2;
+        $abc = MEL_COLL_ABC_OTHER;
     }
-    return array($c, $abc, $abc . str_replace('ё', 'е', mb_strtolower($bare, 'UTF-8')));
+    return array($c, $abc, $abc . str_replace('ё', 'е', mb_strtolower($t, 'UTF-8')));
 }
 
 // The flags of the quality (MEL_COLL_Q_*) of a file of media tags $tags (mel_lib_tags) and resolution $res (mel_lib_res):
@@ -99,7 +104,7 @@ function mel_coll_q_tags($tags, $res)
 }
 
 // The flags of the quality of the title $mid: of any of its movie files (MelLib::$by_mid) and episodes (MelLib::$eps);
-// the tags of the episodes of one text looked at once.
+// the tags of the episodes of one text looked at once (of none: each by the name of its file, mel_lib_res).
 /**
  * @param string $mid
  * @return int
@@ -117,22 +122,19 @@ function mel_coll_quality($mid)
     $done = array();
     foreach (MelLib::$eps[$mid] as $f)
     {
-        // No tags: the resolution by the name of each file (mel_lib_res).
-        if ($f['tg'] === '')
-            $q |= mel_lib_quality($f['path']) === '4K' ? MEL_COLL_Q_4K : 0;
-        else if (!isset($done[$f['tg']]))
-        {
+        if (isset($done[$f['tg']]))
+            continue;
+        $tags = mel_lib_tags($f['tg']);
+        $q |= mel_coll_q_tags($tags, mel_lib_res($tags, $f['path']));
+        if ($tags)
             $done[$f['tg']] = true;
-            $tags = mel_lib_tags($f['tg']);
-            $q |= mel_coll_q_tags($tags, mel_lib_res($tags, $f['path']));
-        }
     }
     return $q;
 }
 
 // The record of the title $e of mel_lib_titles of the fields of folder_movies $f (MelLibShow; null: none there): its
 // type (mel_disk_type: of its pair first, as in the row), the pair, the names, the years, the rating x10 (0 none), the
-// length in minutes (of a series of an episode; 0 none), the numbers of the genres, the collection of TMDB (c_*), the
+// length in minutes (of a series of an episode; 0 none), the genres (a bit of each), the collection of TMDB (c_*), the
 // poster, the date (MelLib::$fresh), the flags of the quality, the letter and the key of the order by title (mel_coll_letter_key).
 /**
  * @param MelLibEntry $e
@@ -148,15 +150,16 @@ function mel_coll_rec($e, $f)
     return array('mid' => $e['mid'], 'type' => mel_disk_type($e['mid'], $e['type']), 'pair' => $e['pair'],
         'title' => $title, 'orig' => $f ? $f['orig'] : '', 'y1' => max(0, $y1), 'y2' => max(0, $y2),
         'rate' => $rate > 0 && $rate <= 100 ? $rate : 0, 'dur' => $f ? $f['dur'] : 0,
-        'genres' => $f ? $f['genres'] : array(), 'c_id' => $f ? $f['c_id'] : '', 'c_title' => $f ? $f['c_title'] : '',
+        'genres' => $f ? $f['genres'] : 0, 'c_id' => $f ? $f['c_id'] : '', 'c_title' => $f ? $f['c_title'] : '',
         'c_icon' => $f ? $f['c_icon'] : '', 'poster' => $f ? $f['poster'] : '', 'date' => $e['date'],
         'q' => mel_coll_quality($e['mid']), 'letter' => $letter, 'abc' => $abc, 'key' => $key);
 }
 
 // The records of the titles of the collection (mel_coll_rec), in the order of mel_lib_titles: all the titles Melange can
-// play, of a pair, of none yet and of none for good. Made anew only when the index, folder_movies or the pairs changed
-// (then MelColl::$gen one more and a line of the log: the counts and the time, no title, no path); folder_movies read
-// only when there is a title (mel_lib_shown: the read of the row too, no other).
+// play, of a pair, of none yet and of none for good. Made anew only when the index or folder_movies changed (then
+// MelColl::$gen one more and a line of the log: the counts, the time and the memory, no title, no path); of new pairs
+// alone only their pair and type (mel_disk_type) set again. folder_movies read only when there is a title
+// (mel_lib_shown: the read of the row too, no other).
 /**
  * @return list<MelCollRec>
  */
@@ -167,9 +170,29 @@ function mel_coll_recs()
     $show = $titles ? mel_lib_shown() : array();
     $sig = MelLib::$sig . '#' . ($titles ? MelLib::$movies_sig : '');
     $d = MelColl::$data;
-    if ($d && $d['sig'] === $sig && $d['links'] === $links)
-        return $d['recs'];
+    if ($d && $d['sig'] === $sig)
+    {
+        if ($d['links'] === $links)
+            return $d['recs'];
+        // New pairs alone: the same index, so the same titles in the same order (mel_lib_titles: by the date and
+        // movie_id, not by the pairs); a record of no change not copied.
+        $recs = $d['recs'];
+        foreach ($d['recs'] as $i => $r)
+        {
+            $e = $titles[$i];
+            $type = mel_disk_type($e['mid'], $e['type']);
+            if ($r['pair'] !== $e['pair'] || $r['type'] !== $type)
+            {
+                $r['pair'] = $e['pair'];
+                $r['type'] = $type;
+                $recs[$i] = $r;
+            }
+        }
+        MelColl::$data = array('sig' => $sig, 'links' => $links, 'recs' => $recs);
+        return $recs;
+    }
     $t = microtime(true);
+    $mem = memory_get_usage();
     $recs = array();
     $bare = 0;
     foreach ($titles as $e)
@@ -179,7 +202,8 @@ function mel_coll_recs()
     }
     MelColl::$data = array('sig' => $sig, 'links' => $links, 'recs' => $recs);
     MelColl::$gen++;
-    mel_log(sprintf('collection: %d titles (%d bare), data %.0f ms', count($recs), $bare, (microtime(true) - $t) * 1000));
+    mel_log(sprintf('collection: %d titles (%d bare), data %.0f ms, %.1f MB', count($recs), $bare,
+        (microtime(true) - $t) * 1000, (memory_get_usage() - $mem) / 1048576));
     return $recs;
 }
 
@@ -196,8 +220,9 @@ function mel_coll_state($b)
 
 // The badges of the history of the records (mel_coll_recs) by movie_id, only of a title with one: its card of the Dune in
 // the history (mel_pg_index: a record of any supplier or file, a mark), of a pair or of none (mel_pg_badge by the type of
-// the record) - st its state (mel_coll_state), b the badge. Made anew when the history, the records or the pairs changed
-// (the records stay: a mark changes only these); a history not signed yet (a file younger than 2 s) - each time.
+// the record) - st its state (mel_coll_state), b the badge. Made anew when the history, the records, the pairs or the day
+// (UTC: the episodes out, mel_pg_eps, mel_pg_soon) changed (the records stay: a mark changes only these); a history not
+// signed yet (a file younger than 2 s) - each time.
 /**
  * @return array<string, MelCollSeen>
  */
@@ -206,8 +231,10 @@ function mel_coll_seen()
     $recs = mel_coll_recs();
     $idx = mel_pg_index();
     $links = mel_pg_links();
+    $day = gmdate('Y-m-d');
     $s = MelColl::$seen;
-    if ($s && MelPg::$sig !== null && $s['sig'] === MelPg::$sig && $s['gen'] === MelColl::$gen && $s['links'] === $links)
+    if ($s && MelPg::$sig !== null && $s['sig'] === MelPg::$sig && $s['gen'] === MelColl::$gen &&
+        $s['links'] === $links && $s['day'] === $day)
         return $s['seen'];
     $t = microtime(true);
     $seen = array();
@@ -217,7 +244,8 @@ function mel_coll_seen()
         if ($b)
             $seen[$r['mid']] = array('st' => mel_coll_state($b), 'b' => $b);
     }
-    MelColl::$seen = array('sig' => strval(MelPg::$sig), 'gen' => MelColl::$gen, 'links' => $links, 'seen' => $seen);
+    MelColl::$seen = array('sig' => strval(MelPg::$sig), 'gen' => MelColl::$gen, 'links' => $links, 'day' => $day,
+        'seen' => $seen);
     mel_log(sprintf('collection: %d of %d titles in the history, %.0f ms', count($seen), count($recs),
         (microtime(true) - $t) * 1000));
     return $seen;
@@ -226,7 +254,8 @@ function mel_coll_seen()
 // The count of the files of the media library of no card of the Dune: the paths of unknown_files.<id>.json of all its
 // folders (as get_unknown_folder_files of data_model.php r25 lists them: a record of a path and a hash, each path once;
 // unknown_series_files only adds the season to some of them). Each file up to MEL_LIB_MAX_BYTES, all up to
-// MEL_LIB_BUDGET_BYTES (mel_lib_read_index); one not read or not JSON - none of it and a line of the log. Counted again
+// MEL_LIB_BUDGET_BYTES (mel_lib_read_index); one not read, not JSON or not a list (a JSON object: none, as the shell) -
+// none of it and a line of the log. Counted again
 // only when the stat of these files changed.
 /**
  * @return int
@@ -243,6 +272,8 @@ function mel_coll_unknown()
     foreach ($ids as $id)
     {
         list($list, $why) = mel_lib_read_index($id, 'unknown_files', $left);
+        if ($list !== null && array_values($list) !== $list)
+            list($list, $why) = array(null, 'not a list');
         if ($why !== '' && $why !== 'no index')
             mel_log("collection: folder $id: unknown_files $why");
         $paths = array();
