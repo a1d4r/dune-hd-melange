@@ -26,6 +26,10 @@ define('MEL_COLL_OTHER', '0–9');
 define('MEL_COLL_ABC_RU', 0);
 define('MEL_COLL_ABC_LAT', 1);
 define('MEL_COLL_ABC_OTHER', 2);
+// The marks the column holds (mel_coll_marks): more of them - the smaller alphabet one mark.
+define('MEL_COLL_MARKS_MAX', 28);
+// The titles of "Наугад" not given again while there is another (mel_coll_random).
+define('MEL_COLL_RAND_KEEP', 10);
 
 class MelColl
 {
@@ -44,6 +48,22 @@ class MelColl
     // The count of the files of no card (mel_coll_unknown) and the stat of the files it is of. null: not counted yet.
     /** @var array{sig: string, n: int}|null */
     public static $unknown = null;
+    // One more each time the records or the badges change (of new pairs too): the last view (mel_coll_view) is old then.
+    /** @var int */
+    public static $rev = 0;
+    // What is made once of the records of a gen (mel_coll_prep): the franchises, the names of the search, the orders
+    // made so far (mel_coll_order). null: none made yet.
+    /** @var array{gen: int, fr: array<string, MelCollFr>, names: array<string, list<string>>, o: array<string, list<int|string>>}|null */
+    public static $prep = null;
+    // The last view (mel_coll_view) and what it is of: the filter, the order, the search, the rev.
+    /** @var array{k: string, v: MelCollView}|null */
+    public static $view = null;
+    // The movie_ids of the last titles of "Наугад" (mel_coll_random), the newest last; till php_server starts again.
+    /** @var list<string> */
+    public static $rand = array();
+    // The offset of the local time from UTC in s (mel_coll_tz_off: date +%z; null - not read) and when it was read.
+    /** @var array{t: int, off: int|null}|null */
+    public static $tz = null;
 }
 
 // The title without the spaces, quotes and brackets in front.
@@ -189,6 +209,7 @@ function mel_coll_recs()
             }
         }
         MelColl::$data = array('sig' => $sig, 'links' => $links, 'recs' => $recs);
+        MelColl::$rev++;
         return $recs;
     }
     $t = microtime(true);
@@ -202,6 +223,7 @@ function mel_coll_recs()
     }
     MelColl::$data = array('sig' => $sig, 'links' => $links, 'recs' => $recs);
     MelColl::$gen++;
+    MelColl::$rev++;
     mel_log(sprintf('collection: %d titles (%d bare), data %.0f ms, %.1f MB', count($recs), $bare,
         (microtime(true) - $t) * 1000, (memory_get_usage() - $mem) / 1048576));
     return $recs;
@@ -246,6 +268,8 @@ function mel_coll_seen()
     }
     MelColl::$seen = array('sig' => strval(MelPg::$sig), 'gen' => MelColl::$gen, 'links' => $links, 'day' => $day,
         'seen' => $seen);
+    if (!$s || $s['seen'] !== $seen)
+        MelColl::$rev++;
     mel_log(sprintf('collection: %d of %d titles in the history, %.0f ms', count($seen), count($recs),
         (microtime(true) - $t) * 1000));
     return $seen;
@@ -298,4 +322,460 @@ function mel_coll_busy()
 {
     mel_lib_tile_start();
     return MelLib::$busy > 0;
+}
+
+// --- The selection: the filter, the orders, the franchises, the search, the marks of the column.
+
+// The fields of the filter, in the order of the panel, and their options: an option is the bit 1 << its place in the
+// mask of its field (MelColl state of the filter: field => mask; 0 or none - the field off, any). seen: not watched,
+// begun, watched (one); genre: of mel_lib_genres, other last (some); years: the decades, before 1980 (some); rate: IMDb
+// from 6, 7, 8 (one); dur: up to 1:30, 1:45, 2:00, 2:30 (one); q: MEL_COLL_Q_* (some); type: movies, series (one).
+/**
+ * @return array<string, list<string>>
+ */
+function mel_coll_fields()
+{
+    static $f = null;
+    if ($f === null)
+        $f = array('seen' => array('new', 'begun', 'watched'),
+            'genre' => array_merge(array_values(mel_lib_genres()), array('other')),
+            'years' => array('2020', '2010', '2000', '1990', '1980', 'old'), 'rate' => array('6', '7', '8'),
+            'dur' => array('90', '105', '120', '150'), 'q' => array('4k', 'dv', 'hdr10', 'atmos'),
+            'type' => array('movie', 'series'));
+    return $f;
+}
+
+// The options of each field (mel_coll_fields) the record $r of the badges $seen goes with -> their masks, in the order
+// of the fields: a series in all the decades of its years, of its length of an episode; no year, rating, length - none
+// of that field.
+/**
+ * @param MelCollRec $r
+ * @param array<string, MelCollSeen> $seen
+ * @return list<int>
+ */
+function mel_coll_masks($r, $seen)
+{
+    $st = isset($seen[$r['mid']]) ? $seen[$r['mid']]['st'] : 0;
+    $y = 0;
+    if ($r['y1'] > 0)
+    {
+        $y2 = max($r['y1'], $r['y2']);
+        foreach (array(2020, 2010, 2000, 1990, 1980) as $i => $d)
+            $y |= $r['y1'] < $d + 10 && $y2 >= $d ? 1 << $i : 0;
+        $y |= $r['y1'] < 1980 ? 32 : 0;
+    }
+    $v = $r['rate'];
+    $rate = $v >= 60 ? ($v >= 70 ? ($v >= 80 ? 7 : 3) : 1) : 0;
+    $v = $r['dur'];
+    $dur = $v <= 0 ? 0 : ($v <= 90 ? 15 : ($v <= 105 ? 14 : ($v <= 120 ? 12 : ($v <= 150 ? 8 : 0))));
+    return array($st === MEL_COLL_WATCHED ? 4 : ($st === MEL_COLL_BEGUN ? 2 : 1), $r['genres'], $y, $rate, $dur, $r['q'],
+        $r['type'] === 'series' ? 2 : 1);
+}
+
+// What is made once of the records $recs (mel_coll_recs) of the gen (MelColl::$prep): the franchises - the collections
+// of TMDB (c_id) of 2 titles on the disk or more, by "c:<c_id>": the name (c_title, else of its first part), the poster,
+// the letter and the key of the order (mel_coll_letter_key), the parts (the places of the records) by the first year
+// (none last), then the key; the names of each movie_id of the search (MelLib::$movies, normalized there: the first
+// title of it, as MelLib::$show); the orders made so far.
+/**
+ * @param list<MelCollRec> $recs
+ * @return array{gen: int, fr: array<string, MelCollFr>, names: array<string, list<string>>, o: array<string, list<int|string>>}
+ */
+function mel_coll_prep($recs)
+{
+    if (MelColl::$prep && MelColl::$prep['gen'] === MelColl::$gen)
+        return MelColl::$prep;
+    $by = array();
+    foreach ($recs as $i => $r)
+    {
+        if ($r['c_id'] !== '')
+            $by['c:' . $r['c_id']][] = $i;
+    }
+    $fr = array();
+    foreach ($by as $c => $parts)
+    {
+        if (count($parts) < 2)
+            continue;
+        $y = $k = array();
+        foreach ($parts as $i)
+        {
+            $y[] = $recs[$i]['y1'] > 0 ? $recs[$i]['y1'] : 9999;
+            $k[] = $recs[$i]['key'];
+        }
+        array_multisort($y, SORT_NUMERIC, $k, SORT_STRING, $parts);
+        $r = $recs[$parts[0]];
+        $title = $r['c_title'] !== '' ? $r['c_title'] : $r['title'];
+        list($letter, $abc, $key) = mel_coll_letter_key($title);
+        $fr[strval($c)] = array('title' => $title, 'icon' => $r['c_icon'], 'letter' => $letter, 'abc' => $abc,
+            'key' => $key, 'parts' => $parts);
+    }
+    $names = array();
+    foreach (MelLib::$movies !== null ? MelLib::$movies : array() as $m)
+    {
+        if (!isset($names[$m[0]]))
+            $names[$m[0]] = $m[1];
+    }
+    MelColl::$prep = array('gen' => MelColl::$gen, 'fr' => $fr, 'names' => $names, 'o' => array());
+    return MelColl::$prep;
+}
+
+// The order $sort of the records $recs (mel_coll_recs; their places): title (the key, А-Я, A-Z, the rest), rate, year
+// (the first), date (of the files), dur (the length) - the best, the newest, the longest first, none last; equal ones
+// by the key, then movie_id. fr: by title, a franchise (mel_coll_prep: "c:<c_id>") at the place of its name for its
+// parts. Made once for the gen (MelColl::$prep).
+/**
+ * @param string $sort
+ * @param list<MelCollRec> $recs
+ * @return list<int|string>
+ */
+function mel_coll_order($sort, $recs)
+{
+    $p = mel_coll_prep($recs);
+    if (isset($p['o'][$sort]))
+        return $p['o'][$sort];
+    $t = microtime(true);
+    $f = array('rate' => 'rate', 'year' => 'y1', 'date' => 'date', 'dur' => 'dur');
+    $v = $keys = $ties = $o = array();
+    foreach ($recs as $i => $r)
+    {
+        if ($sort === 'fr' && isset($p['fr']['c:' . $r['c_id']]))
+            continue;
+        $v[] = isset($f[$sort]) ? $r[$f[$sort]] : 0;
+        $keys[] = $r['key'];
+        $ties[] = $r['mid'];
+        $o[] = $i;
+    }
+    if ($sort === 'fr')
+    {
+        foreach ($p['fr'] as $c => $fr)
+        {
+            $v[] = 0;
+            $keys[] = $fr['key'];
+            $ties[] = $c;
+            $o[] = $c;
+        }
+    }
+    array_multisort($v, SORT_DESC, SORT_NUMERIC, $keys, SORT_STRING, $ties, SORT_STRING, $o);
+    $p['o'][$sort] = $o;
+    MelColl::$prep = $p;
+    mel_log(sprintf('collection: sort %s, %.0f ms', $sort, (microtime(true) - $t) * 1000));
+    return $o;
+}
+
+// How the names $names (normalized: mel_lib_norm) go with the search $q (normalized, not '') -> 2: one of them starts
+// with it, 1: a word of one does, 0: none.
+/**
+ * @param list<string> $names
+ * @param string $q
+ * @return int
+ */
+function mel_coll_match($names, $q)
+{
+    $m = 0;
+    foreach ($names as $n)
+    {
+        $at = strpos(" $n", " $q");
+        if ($at === 0)
+            return 2;
+        $m = $at !== false ? 1 : $m;
+    }
+    return $m;
+}
+
+// The mark of the column of the record or franchise $r in the order $sort: by title - its letter; by rating 8.5 8 7.5 7
+// 6.5 6 <6; by year the decade (2010); by date the month of this one and the 11 before it (2026-12), the year before
+// them; by length 3:00+ 2:30 2:00 1:30 <1:30; none - '—'.
+/**
+ * @param MelCollRec|MelCollFr $r
+ * @param string $sort
+ * @return string
+ */
+function mel_coll_mark($r, $sort)
+{
+    if ($sort === 'rate' && isset($r['rate']) && $r['rate'] > 0)
+        return $r['rate'] < 60 ? '<6' : strval(floor($r['rate'] / 5) / 2);
+    if ($sort === 'year' && isset($r['y1']) && $r['y1'] > 0)
+        return strval(10 * intval($r['y1'] / 10));
+    if ($sort === 'date' && isset($r['date']) && $r['date'] > 0)
+        return gmdate($r['date'] >= gmmktime(0, 0, 0, intval(gmdate('n')) - 11, 1) ? 'Y-m' : 'Y', $r['date']);
+    if ($sort === 'dur' && isset($r['dur']) && $r['dur'] > 0)
+    {
+        foreach (array(180 => '3:00+', 150 => '2:30', 120 => '2:00', 90 => '1:30') as $min => $mark)
+        {
+            if ($r['dur'] >= $min)
+                return $mark;
+        }
+        return '<1:30';
+    }
+    return $sort === 'title' ? $r['letter'] : '—';
+}
+
+// The marks of the column of the shown $items (mel_coll_view) in the order $sort: each mark once, the place of its
+// first item. More of them than MEL_COLL_MARKS_MAX by title - the letters of the smaller alphabet (Latin of as many) one
+// mark A–Z or А–Я at the place of its first.
+/**
+ * @param list<int|string> $items
+ * @param string $sort
+ * @param list<MelCollRec> $recs
+ * @param array<string, MelCollFr> $fr
+ * @return list<array{string, int}>
+ */
+function mel_coll_marks($items, $sort, $recs, $fr)
+{
+    $marks = $abc = array();
+    $n = array(0, 0, 0);
+    foreach ($items as $at => $it)
+    {
+        $r = is_int($it) ? $recs[$it] : $fr[$it];
+        $m = mel_coll_mark($r, $sort);
+        if (isset($marks[$m]))
+            continue;
+        $marks[$m] = array($m, $at);
+        $abc[$m] = $r['abc'];
+        $n[$r['abc']]++;
+    }
+    if ($sort !== 'title' || count($marks) <= MEL_COLL_MARKS_MAX)
+        return array_values($marks);
+    $fold = $n[MEL_COLL_ABC_LAT] <= $n[MEL_COLL_ABC_RU] ? MEL_COLL_ABC_LAT : MEL_COLL_ABC_RU;
+    $out = array();
+    foreach ($marks as $m => $mk)
+    {
+        if ($abc[$m] !== $fold)
+            $out[] = $mk;
+        else if (!isset($first))
+            $out[] = $first = array($fold === MEL_COLL_ABC_LAT ? 'A–Z' : 'А–Я', $mk[1]);
+    }
+    return $out;
+}
+
+// The view of the collection for a screen, all a request needs at once: the records and the badges (mel_coll_recs,
+// mel_coll_seen), the franchises (mel_coll_prep), the titles shown of the filter $state (field => mask of its options,
+// mel_coll_fields: some of a field - any of them, the fields - all of them; the screen keeps it), in the order $sort
+// (mel_coll_order) of those of the search $q (a word of title or orig starts with it, case and ё not minded; those
+// whose name starts with it first; '' - none). Of no filter by title the parts of a franchise one item ("c:<c_id>"), else
+// each one. items - the places of the records and the franchises shown; n - the titles shown, total - all; counts - of
+// each option of each field the titles shown if it were the one of its field (one pass: of no field failed - to all its
+// options, of one - to its options of that field); marks - mel_coll_marks; chips - the fields on and their options (the
+// line "what is shown"). The same filter, order, search and data as the last - the last view; else a line of the log of
+// the counts and the time.
+/**
+ * @param array<string, int> $state
+ * @param string $sort
+ * @param string $q
+ * @return MelCollView
+ */
+function mel_coll_view($state, $sort, $q)
+{
+    $recs = mel_coll_recs();
+    $seen = mel_coll_seen();
+    $p = mel_coll_prep($recs);
+    $q = mel_lib_norm($q);
+    $sort = in_array($sort, array('rate', 'year', 'date', 'dur'), true) ? $sort : 'title';
+    $fields = mel_coll_fields();
+    $sel = $chips = array();
+    foreach ($fields as $f => $opts)
+    {
+        $sel[] = $m = isset($state[$f]) ? intval($state[$f]) : 0;
+        $on = array();
+        foreach ($opts as $i => $o)
+        {
+            if ($m & (1 << $i))
+                $on[] = $o;
+        }
+        if ($on)
+            $chips[] = array($f, $on);
+    }
+    $k = serialize(array($sel, $sort, $q)) . '#' . MelColl::$rev;
+    if (MelColl::$view && MelColl::$view['k'] === $k)
+        return MelColl::$view['v'];
+    $t = microtime(true);
+    $fn = array_keys($fields);
+    $nf = count($fn);
+    $counts = array();
+    foreach ($fields as $f => $opts)
+    {
+        foreach ($opts as $o)
+            $counts[$f][] = 0;
+    }
+    $fold = !$chips && $sort === 'title';
+    // The places of the bits of each byte.
+    static $bits = null;
+    if ($bits === null)
+    {
+        for ($i = 0; $i < 256; $i++)
+        {
+            $bits[$i] = array();
+            for ($b = 0; $b < 8; $b++)
+            {
+                if ($i & (1 << $b))
+                    $bits[$i][] = $b;
+            }
+        }
+    }
+    $shown = $hit = array();
+    foreach (mel_coll_order($sort, $recs) as $i)
+    {
+        $r = $recs[intval($i)];
+        $hit[$i] = $q === '' ? 2 : mel_coll_match(isset($p['names'][$r['mid']]) ? $p['names'][$r['mid']] : array(), $q);
+        if (!$hit[$i])
+            continue;
+        $ms = mel_coll_masks($r, $seen);
+        $miss = -1;
+        for ($j = 0; $j < $nf; $j++)
+        {
+            if ($sel[$j] && !($ms[$j] & $sel[$j]))
+            {
+                if ($miss >= 0)
+                    continue 2;
+                $miss = $j;
+            }
+        }
+        if ($miss < 0)
+            $shown[] = intval($i);
+        for ($j = $miss < 0 ? 0 : $miss; $j < ($miss < 0 ? $nf : $miss + 1); $j++)
+        {
+            // The options of the mask by its bytes, the low first (>> keeps the low bits of a mask of bit 31 on a
+            // 32-bit PHP as they are).
+            for ($m = $ms[$j], $sh = 0; $m !== 0 && $sh < 32; $m >>= 8, $sh += 8)
+            {
+                foreach ($bits[$m & 255] as $b)
+                    $counts[$fn[$j]][$sh + $b]++;
+            }
+        }
+    }
+    $items = $shown;
+    if ($fold)
+    {
+        $in = array_flip($shown);
+        $items = array();
+        foreach (mel_coll_order('fr', $recs) as $it)
+        {
+            $h = 0;
+            foreach (is_int($it) ? array($it) : $p['fr'][$it]['parts'] as $i)
+                $h = isset($in[$i]) ? max($h, $hit[$i]) : $h;
+            if ($h)
+                $items[] = $it;
+            if ($h && is_string($it))
+                $hit[$it] = $h;
+        }
+    }
+    if ($q !== '')
+    {
+        $first = $rest = array();
+        foreach ($items as $it)
+        {
+            if ($hit[$it] === 2)
+                $first[] = $it;
+            else
+                $rest[] = $it;
+        }
+        $items = array_merge($first, $rest);
+    }
+    foreach ($counts as $f => $c)
+        $counts[$f] = array_values($c);
+    $v = array('recs' => $recs, 'seen' => $seen, 'fr' => $p['fr'], 'items' => $items, 'n' => count($shown),
+        'total' => count($recs), 'counts' => $counts,
+        'marks' => mel_coll_marks($items, $sort, $recs, $p['fr']), 'chips' => $chips);
+    MelColl::$view = array('k' => $k, 'v' => $v);
+    mel_log(sprintf('collection: filter %d fields%s: %d of %d, %.0f ms; sort %s', count($chips), $q !== '' ? ', search' : '',
+        $v['n'], $v['total'], (microtime(true) - $t) * 1000, $sort));
+    return $v;
+}
+
+// The next part of the franchise $c ("c:<c_id>") of the view $v (mel_coll_view) to watch: the first by year not
+// watched (begun too) -> the place of its record; all watched (or no such franchise) - -1.
+/**
+ * @param MelCollView $v
+ * @param string $c
+ * @return int
+ */
+function mel_coll_fr_next($v, $c)
+{
+    foreach (isset($v['fr'][$c]) ? $v['fr'][$c]['parts'] : array() as $i)
+    {
+        $mid = $v['recs'][$i]['mid'];
+        if (!isset($v['seen'][$mid]) || $v['seen'][$mid]['st'] !== MEL_COLL_WATCHED)
+            return $i;
+    }
+    return -1;
+}
+
+// "Наугад": a title of the items shown of the view $v (mel_coll_view; of a franchise its parts) not watched (all watched
+// - any), not one of the last MEL_COLL_RAND_KEEP given while there is another -> the place of its record; no item - -1.
+/**
+ * @param MelCollView $v
+ * @return int
+ */
+function mel_coll_random($v)
+{
+    $recs = $v['recs'];
+    $seen = $v['seen'];
+    $all = $new = array();
+    foreach ($v['items'] as $it)
+    {
+        foreach (is_int($it) ? array($it) : (isset($v['fr'][$it]) ? $v['fr'][$it]['parts'] : array()) as $i)
+        {
+            $all[] = $i;
+            $mid = $recs[$i]['mid'];
+            if (!isset($seen[$mid]) || $seen[$mid]['st'] !== MEL_COLL_WATCHED)
+                $new[] = $i;
+        }
+    }
+    $pool = $new ? $new : $all;
+    if (!$pool)
+        return -1;
+    $keep = array_flip(MelColl::$rand);
+    $fresh = array();
+    foreach ($pool as $i)
+    {
+        if (!isset($keep[$recs[$i]['mid']]))
+            $fresh[] = $i;
+    }
+    $pool = $fresh ? $fresh : $pool;
+    $i = $pool[mt_rand(0, count($pool) - 1)];
+    MelColl::$rand = array_slice(array_merge(array_diff(MelColl::$rand, array($recs[$i]['mid'])),
+        array($recs[$i]['mid'])), -MEL_COLL_RAND_KEEP);
+    return $i;
+}
+
+// The offset of the local time from UTC of a line of date +%z ("+0300") -> s; another line - null.
+/**
+ * @param string $s
+ * @return int|null
+ */
+function mel_coll_tz_parse($s)
+{
+    if (!preg_match('/^([+-])([01][0-9])([0-5][0-9])$/D', trim($s), $m))
+        return null;
+    return ($m[1] === '-' ? -1 : 1) * (intval($m[2]) * 3600 + intval($m[3]) * 60);
+}
+
+// The offset of the local time from UTC in s, of date +%z of the system (date() of PHP 5.3.6 on the Dune: the time zones
+// of 2011, an hour off in summer): read once and again each hour (MelColl::$tz); not read - null.
+/**
+ * @return int|null
+ */
+function mel_coll_tz_off()
+{
+    $now = time();
+    if (MelColl::$tz === null || abs($now - MelColl::$tz['t']) >= 3600)
+    {
+        $out = array();
+        // "X=Y" keeps libphp5 of the Dune from rewriting a command that starts with a path.
+        exec('X=Y /system/bin/date +%z 2>/dev/null', $out);
+        MelColl::$tz = array('t' => $now, 'off' => mel_coll_tz_parse(isset($out[0]) ? strval($out[0]) : ''));
+    }
+    return MelColl::$tz['off'];
+}
+
+// The local time $min minutes from now ("23:20", "0:20"; "Сколько есть времени": "до 2 ч — к 23:50"); the offset not
+// read - ''.
+/**
+ * @param int $min
+ * @return string
+ */
+function mel_coll_until($min)
+{
+    $off = mel_coll_tz_off();
+    return $off === null ? '' : gmdate('G:i', time() + $off + $min * 60);
 }
