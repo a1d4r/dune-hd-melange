@@ -12,9 +12,9 @@
 // (tv_tab.php) and the link of a row (mel_dl_row) have the row as the catalog.
 // Needs library.php (mel_lib_titles, mel_lib_shown), links.php (mel_pg_links, mel_pg_link_now), continue.php
 // (mel_cp_best_tile, mel_cp_tile_map, mel_cp_pair_type, mel_cp_badge), catalog.php (mel_cat_tile), view_catalog.php
-// (mel_catv_id_mode, mel_catv_row_defs, MEL_CATV_ROW_TILES), card_meta.php (mel_cm_id), view_card.php (mel_oc_enter),
-// progress.php (mel_pg_tile_badge, mel_pg_index), cp_meta.php (mel_cpm_key, mel_cpm_ask_some), parse.php (mel_one_line),
-// main.php (MEL_DUNE_ID). PHP 5.3.6, firmware API only. Types in the
+// (mel_catv_id_mode, mel_catv_row_defs, MEL_CATV_ROW_TILES, mel_catv_is_down), card_meta.php (mel_cm_id), view_card.php (mel_oc_enter),
+// progress.php (mel_pg_tile_badge, mel_pg_index), cp_meta.php (mel_cpm_key, mel_cpm_ask_some,
+// mel_cpm_paused), parse.php (mel_one_line), main.php (MEL_DUNE_ID, mel_http_mark). PHP 5.3.6, firmware API only. Types in the
 // PHPDoc: phpstan-types.neon of the repository.
 
 // The rid of the row: its tiles are "disk:<movie_id>".
@@ -44,6 +44,9 @@ class MelDisk
     public static $focus = '';
     /** @var string */
     public static $done = '';
+    // Why the last step asked nothing of the row of the focus ('pause', 'server down'; '' none): its line of the log once.
+    /** @var string */
+    public static $why = '';
 }
 
 // The movie_id of an id of a tile of the row ("disk:<movie_id>", with the mode of the screen or without), '' for another.
@@ -347,10 +350,11 @@ function mel_disk_row_miss($tab)
     return $miss;
 }
 
-// r25: a tick of the screen of all the titles of tab $tab (mel_mlv_tick): the meta of the tiles of the row of
-// MEL_CATV_ALL_COLS of the focus (MelDisk::$focus) past the first MEL_DISK_SCREEN_META with none (mel_disk_tile: of
-// folder_movies; a failure not again), the focus first, in $limit s (mel_cpm_ask_some: a batch of MEL_CPM_STEP_PAR, else
-// $n one by one) to MelDisk::$meta. $asked: how many asked. One line of the log of a step that asked. -> how many got.
+// r25: a tick of the screen of all the titles of tab $tab (mel_mlv_tick): the meta of the tiles with none (mel_disk_tile:
+// of folder_movies; a failure not again) of the row of MEL_CATV_ALL_COLS of the focus (MelDisk::$focus) that ends past
+// the first MEL_DISK_SCREEN_META, the focus first, in $limit s (mel_cpm_ask_some: a batch of MEL_CPM_STEP_PAR, else $n
+// one by one) to MelDisk::$meta. $asked: how many asked. One line of the log of a step that asked (its path:
+// mel_http_mark), or of the first one that asked none for a pause or the catalog server down. -> how many got.
 /**
  * @param string $tab
  * @param float $limit
@@ -368,7 +372,8 @@ function mel_disk_focus_step($tab, $limit, $n, &$asked = 0)
     foreach ($titles as $k => $e)
         $i = $i < 0 && $e['mid'] === MelDisk::$focus ? $k : $i;
     $todo = array();
-    $row = $i >= MEL_DISK_SCREEN_META ? array_slice($titles, $i - $i % MEL_CATV_ALL_COLS, MEL_CATV_ALL_COLS) : array();
+    $start = $i - $i % MEL_CATV_ALL_COLS;
+    $row = $i >= 0 && $start + MEL_CATV_ALL_COLS > MEL_DISK_SCREEN_META ? array_slice($titles, $start, MEL_CATV_ALL_COLS) : array();
     foreach ($row ? array_merge(array($titles[$i]), $row) : array() as $e)
     {
         $t = mel_disk_tile($e['mid'], $e['type'], null, $rec);
@@ -381,15 +386,21 @@ function mel_disk_focus_step($tab, $limit, $n, &$asked = 0)
         MelDisk::$done = MelDisk::$focus;
         return 0;
     }
-    list($put, $asked, $got) = mel_cpm_ask_some($todo, $t0, $limit, MEL_CPM_STEP_PAR, $n);
+    list($put, $asked, $got, $par) = mel_cpm_ask_some($todo, $t0, $limit, MEL_CPM_STEP_PAR, $n);
     foreach ($put as $key => $tile)
     {
         unset(MelDisk::$meta[$key]);
         MelDisk::$meta[strval($key)] = $tile;
     }
     MelDisk::$meta = array_slice(MelDisk::$meta, -MEL_DISK_MEM_MAX, null, true);
+    $why = $asked ? '' : (mel_cpm_paused() ? 'pause' : (mel_catv_is_down() ? 'server down' : ''));
     if ($asked)
-        mel_log(sprintf('disk row: screen: the row of the focus: %d asked, %d got', $asked, $got));
+        mel_log(sprintf('disk row: screen: the row of the focus: %d asked, %d got, %.0f ms, %s%s', $asked, $got,
+            (microtime(true) - $t0) * 1000, mel_http_mark($par, $par ? 0 : $asked),
+            MelCpm::$pause > 0 && mel_cpm_paused() ? ', pause' : ''));
+    else if ($why !== '' && $why !== MelDisk::$why)
+        mel_log("disk row: screen: the row of the focus: 0 asked, $why");
+    MelDisk::$why = $why;
     return $got;
 }
 
