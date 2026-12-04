@@ -1598,7 +1598,9 @@ class MelKitLayout
     // wide and high from the top left of $it, whatever it draws - a part
     // whose children change with the focus and their texts (the card of a
     // release of a list) keeps one geometry; its edges then those of the
-    // panel (fixed in the trace).
+    // panel (fixed in the trace). With $o['h'] it has no last: its bottom
+    // is that of its height, not of a text, so what stands under it goes by
+    // the step as named (under).
     /**
      * @param string $id
      * @param MelKitItem $it
@@ -1612,7 +1614,10 @@ class MelKitLayout
             if (isset($o['w']))
                 $it['x1'] = $it['x0'] + max(0, (int) $o['w']);
             if (isset($o['h']))
+            {
                 $it['bottom'] = $it['top'] + max(0, (int) $o['h']);
+                unset($it['last']);
+            }
             $it['fixed'] = true;
         }
         $in = self::move($it, -$it['x0'], -$it['top']);

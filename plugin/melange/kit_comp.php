@@ -652,6 +652,59 @@ class MelKitComp extends MelKitLayout
             MEL_K_PLATE_H), self::move($c, MEL_K_PLATE_PAD - $l, (int) round(-$c['mid'])));
     }
 
+    // The cell of an episode in the row of the own card (stage 9 K3a, round c6), from the top down by stack: the frame
+    // MEL_K_STILL_W x MEL_K_STILL_H -s- the title (MEL_K_PX_SECONDARY, text 1; not out yet text 2) -xs- the line under it
+    // (MEL_K_PX_CAPTION, text 2), both cut with "…" to the frame. The frame: MEL_K_C_NO_PHOTO and the picture over it;
+    // watched, the check (MEL_K_ICON_MARK, text 1) on the circle mark MEL_K_MARK_INSET from its top and right; begun,
+    // the bar progress MEL_K_STILL_BAR_H at its foot. A copy on the disk: k_icon_hard-drive (MEL_K_ICON_STILL_DISK,
+    // text 2) at the left of the frame (icon_slot) -xs- before the line. One height whatever it shows (the texts '' keep their places), so the cells of a
+    // row stand alike. The ring of the focus is not the cell's: the strip draws it round the frame (strip). $d:
+    //   img      the url of the picture ('' or none: the empty frame);
+    //   soon     not out yet: the empty frame whatever img, the title text 2;
+    //   watched  the mark (no bar);
+    //   share    begun: the done part of the bar, 0..1 (0 or none: no bar);
+    //   disk     a copy on the disk;
+    //   title, line  the two texts.
+    // A column as wide as the frame, the visible lefts of its blocks on one line (stack, align left), its top at 0.
+    /**
+     * @param array{img?: string, soon?: bool, watched?: bool, share?: int|float, disk?: bool, title?: string, line?: string} $d
+     * @return MelKitItem
+     */
+    public static function still($d)
+    {
+        $w = MEL_K_STILL_W;
+        $h = MEL_K_STILL_H;
+        $soon = !empty($d['soon']);
+        $img = $soon || !isset($d['img']) ? '' : (string) $d['img'];
+        $parts = array(self::area($w, $h, MEL_K_C_NO_PHOTO), self::image($img, $w, $h));
+        $share = isset($d['share']) ? (float) $d['share'] : 0;
+        if (!empty($d['watched']))
+        {
+            $r = 2 * MEL_K_R_MARK;
+            $x = $w - MEL_K_MARK_INSET - $r;
+            $parts[] = self::plate_at('mark', $x, MEL_K_MARK_INSET, $r, $r);
+            $parts[] = self::icon_at('k_icon_check', MEL_K_ICON_MARK, MEL_K_C_TEXT1, $x + MEL_K_R_MARK,
+                MEL_K_MARK_INSET + MEL_K_R_MARK);
+        }
+        elseif ($share > 0)
+            $parts[] = self::bar_at('progress', 0, $h - MEL_K_STILL_BAR_H, $w, MEL_K_STILL_BAR_H, $share);
+        $frame = self::join('still_frame', $parts);
+        $title = self::text(isset($d['title']) ? (string) $d['title'] : '', MEL_K_PX_SECONDARY,
+            $soon ? MEL_K_C_TEXT2 : MEL_K_C_TEXT1, array('w' => $w));
+        $s = isset($d['line']) ? (string) $d['line'] : '';
+        if (!empty($d['disk']))
+        {
+            $line = self::row(array(self::icon_slot('k_icon_hard-drive', MEL_K_ICON_STILL_DISK, MEL_K_C_TEXT2),
+                self::text($s, MEL_K_PX_CAPTION, MEL_K_C_TEXT2, array('w' => max(0, $w - MEL_K_ICON_STILL_DISK
+                - MEL_K_GAP_XS)))), 'xs', 'still line');
+        }
+        else
+            $line = self::text($s, MEL_K_PX_CAPTION, MEL_K_C_TEXT2, array('w' => $w));
+        $out = self::stack(array($frame, $title, $line), array('s', 'xs'), 'still', array('align' => 'left', 'w' => $w));
+        $out['kind'] = 'still';
+        return $out;
+    }
+
     // The line of a group of a list (the tier "Не подтверждены" of the list of releases): $label (MEL_K_PX_ROW,
     // text 1) -s- $count (MEL_K_PX_SECONDARY, text 2) -s- the chevron MEL_K_ICON_GROUP in text 2, down when the group
     // is folded, up when $open; the left at 0, the line of the label at 0, the count on its baseline; nothing at the
@@ -1077,8 +1130,6 @@ class MelKitComp extends MelKitLayout
         }
         $st = $blocks ? self::stack($blocks, $gaps, 'facts', $o) : self::image('', $w, 0);
         $out = self::group($id, $st, array('w' => $w, 'h' => self::c1_h()));
-        // Its bottom is that of its height, not of a text: what stands under it goes by the step as named (under).
-        unset($out['last']);
         $out['kind'] = 'facts';
         return $out;
     }

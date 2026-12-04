@@ -740,6 +740,118 @@ class MelKit extends MelKitComp
             self::gap($last, 0, 'rest', $kind));
     }
 
+    // --- A strip of a screen (the rows of the own card: the episodes of a season, then the posters and the cast; stage 9
+    // K3a, C1 of spec/ui-kit-card.md): its cells one after another in the panel <id>st that moves left in the clipping
+    // panel <id>cl - the window of the strip - and over them in the clip the ring of the focus <id>rg (the plate ring,
+    // MEL_K_RING_W out of the item of a cell). Where the panel and the ring stand is of strip_place and strip_ring_place
+    // alone: a step of the cursor changes those two geometries, no cell is built again. Which cells are in the panel (a
+    // window round the focus, children_merge_mode) is the caller's; their groups are of strip_cells. The strip $s
+    // (MelKitStrip): id; n, its cells; w x h, the item of a cell the ring goes round, from the top left of the cell;
+    // step, a cell to the next; vis, the cells whole in the window; lead, the slots the ring walks before the panel moves.
+
+    // The first cell at the left slot with cell $k in focus: the ring goes in the first lead + 1 slots, then the panel
+    // moves under it in slot lead; at the end the ring again, the last cell at the right slot.
+    /**
+     * @param MelKitStrip $s
+     * @param int $k
+     * @return int
+     */
+    public static function strip_off($s, $k)
+    {
+        return max(0, min((int) $k - $s['lead'], $s['n'] - $s['vis']));
+    }
+
+    // The geometry of the panel <id>st of strip $s in its clip with cell $off at the left slot.
+    /**
+     * @param MelKitStrip $s
+     * @param int $off
+     * @return MelGcGeom
+     */
+    public static function strip_place($s, $off)
+    {
+        return mel_gc_at(max(1, $s['n']) * $s['step'], $s['h'], MEL_K_RING_W - $off * $s['step'], MEL_K_RING_W);
+    }
+
+    // The geometry of the ring <id>rg of strip $s in its clip round cell $k with cell $off at the left slot.
+    /**
+     * @param MelKitStrip $s
+     * @param int $k
+     * @param int $off
+     * @return MelGcGeom
+     */
+    public static function strip_ring_place($s, $k, $off)
+    {
+        return mel_gc_at($s['w'] + 2 * MEL_K_RING_W, $s['h'] + 2 * MEL_K_RING_W, ($k - $off) * $s['step'], 0);
+    }
+
+    // The cells $cells of strip $s (index => item, built from (0, 0)) as the children of its panel <id>st: each the
+    // group <id>c<index> at its place in the panel.
+    /**
+     * @param MelKitStrip $s
+     * @param array<int, MelKitItem> $cells
+     * @return list<MelKitItem>
+     */
+    private static function strip_groups($s, $cells)
+    {
+        $out = array();
+        foreach ($cells as $i => $it)
+            $out[] = self::group($s['id'] . 'c' . $i, self::move($it, $i * $s['step'] - $it['x0'], -$it['top']));
+        return $out;
+    }
+
+    // The components of strip_groups: what strip puts in the panel <id>st and the caller merges into it as its window
+    // moves.
+    /**
+     * @param MelKitStrip $s
+     * @param array<int, MelKitItem> $cells
+     * @return list<MelGcComp>
+     */
+    public static function strip_cells($s, $cells)
+    {
+        $out = array();
+        foreach (self::strip_groups($s, $cells) as $g)
+            $out[] = $g['defs'][0];
+        return $out;
+    }
+
+    // Strip $s as a block of a page with cell $k in focus: the clip <id>cl from MEL_K_RING_W left of and over its left
+    // slot, vis + 1 cells wide (the next one cut by the edge of the screen) and as high as its highest cell and the ring;
+    // in it the panel <id>st of the cells $cells (strip_cells) at strip_place and the ring <id>rg round cell $k at
+    // strip_ring_place, drawn when the strip has the focus ($on). Its edges: the left slot at 0, the vis cells across,
+    // the cells down - a block of a size of its own (fixed): the ring is an outline out of them, as the strokes of a big
+    // icon out of a line, and no edge.
+    /**
+     * @param MelKitStrip $s
+     * @param array<int, MelKitItem> $cells
+     * @param int $k
+     * @param bool $on
+     * @return MelKitItem
+     */
+    public static function strip($s, $cells, $k, $on)
+    {
+        $off = self::strip_off($s, $k);
+        $r = MEL_K_RING_W;
+        $h = $s['h'];
+        $ids = array($s['id'] . 'st');
+        $groups = self::strip_groups($s, $cells);
+        $kids = array();
+        foreach ($groups as $g)
+        {
+            $h = max($h, $g['bottom'] - $g['top']);
+            $ids = array_merge($ids, $g['ids']);
+            $kids[] = $g['defs'][0];
+        }
+        $ring = $on ? self::plate('ring', $s['w'] + 2 * $r, $s['h'] + 2 * $r) : self::image('', 0, 0);
+        $clip = mel_gc_panel($s['id'] . 'cl', mel_gc_at(($s['vis'] + 1) * $s['step'] + 2 * $r, $h + 2 * $r, -$r, -$r),
+            array(mel_gc_panel($s['id'] . 'st', self::strip_place($s, $off), $kids),
+            mel_gc_panel($s['id'] . 'rg', self::strip_ring_place($s, $k, $off), $ring['defs'])), 0);
+        $out = self::area(($s['vis'] - 1) * $s['step'] + $s['w'], $h, array($clip));
+        $out['kind'] = 'strip';
+        $out['ids'] = $ids;
+        $out['fixed'] = true;
+        return $out;
+    }
+
     // --- The own dialog and the wait window over a screen (stage 6b-1): the builders. The keys, the state and the
     // ticks: kit_dlg.php. Coordinates of the screen.
 
