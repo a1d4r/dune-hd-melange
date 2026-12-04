@@ -1,5 +1,5 @@
 <?php
-// The wall of posters of the section "Коллекция" (view_coll.php; the screen of a franchise, stage 6, the same wall): its
+// The wall of posters of the section "Коллекция" (view_coll.php; the screen of a franchise, view_coll_fr.php): its
 // rows, tiles (MelKit::poster of a title or a franchise) and the ring of the focus in the box of the kit
 // (MelKit::wall_box), the steps of the keys on it and their changes.
 // The wall holds the rows top-2 .. top+4 of its window (2.5 on the screen); the ring of the focus moves over the two rows
@@ -8,7 +8,7 @@
 // from a base MEL_CV_R rows above it, so no coordinate grows past ~31 000 px; a step farther than that, or of more than
 // 2 rows, draws the window anew at the new base, with no animation.
 // The state is that of the screen (MelCvState: at, top, base, z), the data its view (MelCollView, mel_coll_view).
-// Needs collection.php (mel_coll_unwatched, mel_coll_item_id), kit.php, view_catalog.php (mel_catv_rate_text,
+// Needs collection.php (mel_coll_unwatched, mel_coll_item_id), view_coll_fr.php (mel_cv_fr_desc), kit.php, view_catalog.php (mel_catv_rate_text,
 // mel_catv_runtime), parse.php (mel_img, mel_one_line), main.php. PHP 5.3.6, firmware API only. Types in the PHPDoc:
 // phpstan-types.neon of the repository.
 
@@ -81,7 +81,7 @@ function mel_cv_title($s)
 // (mel_cv_poster), the rating IMDb, the badges of the history as the stickers of the catalog (mel_pg_stickers: the
 // episode, the tick, the bar, the clock of a next episode not out yet), the title (mel_cv_title), the facts - a movie
 // the year and the length, a series the word and its years; of a franchise its poster, the parts on the disk, the tick
-// when all are watched.
+// when all are watched; of a movie of the server not on the disk (the screen of a franchise) mel_cv_fr_desc.
 /**
  * @param MelCollView $v
  * @param int|string $it
@@ -90,6 +90,8 @@ function mel_cv_title($s)
  */
 function mel_cv_desc($v, $it, $lang)
 {
+    if (is_string($it) && isset($v['srv'][$it]))
+        return mel_cv_fr_desc($v['srv'][$it], $lang);
     if (is_string($it))
     {
         $fr = $v['fr'][$it];
@@ -97,12 +99,13 @@ function mel_cv_desc($v, $it, $lang)
         foreach ($fr['parts'] as $i)
             $all = $all && !mel_coll_unwatched($v['seen'], $v['recs'][$i]['mid']);
         return array('url' => mel_cv_poster($fr['icon']), 'rate' => '', 'parts' => count($fr['parts']), 'watched' => $all,
-            'ep' => '', 'share' => -1.0, 'soon' => false, 'title' => mel_cv_title($fr['title']), 'facts' => '');
+            'ep' => '', 'share' => -1.0, 'soon' => false, 'title' => mel_cv_title($fr['title']), 'facts' => '', 'off' => '');
     }
     $r = $v['recs'][$it];
     $d = array('url' => mel_cv_poster($r['poster']),
         'rate' => $r['rate'] > 0 ? mel_catv_rate_text(sprintf('%d.%d', intval($r['rate'] / 10), $r['rate'] % 10)) : '',
-        'parts' => 0, 'watched' => false, 'ep' => '', 'share' => -1.0, 'soon' => false, 'title' => mel_cv_title($r['title']));
+        'parts' => 0, 'watched' => false, 'ep' => '', 'share' => -1.0, 'soon' => false, 'title' => mel_cv_title($r['title']),
+        'off' => '');
     $years = $r['y1'] ? ($r['y2'] > $r['y1'] ? "{$r['y1']}\xE2\x80\x93{$r['y2']}" : strval($r['y1'])) : '';
     $facts = $r['type'] === 'series' ? array(mel_tr($lang, 'coll_series'), $years) :
         array($years, $r['dur'] > 0 ? mel_catv_runtime($r['dur'] . 'min', $lang) : '');

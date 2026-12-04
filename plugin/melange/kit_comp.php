@@ -241,7 +241,9 @@ class MelKitComp extends MelKitLayout
     // $d['parts'] (0: none) in its place; top right the tick of $d['watched'] on a square plate; bottom left the
     // episode $d['ep'] ("S1 E3", '' none) on a plate over the bar, bottom right the clock of $d['soon'] (the next episode
     // not out yet, as mel_pg_stickers) on a square plate; the bar of the share watched $d['share'] (0..1; below 0 none)
-    // MEL_K_WALL_BAR_H high along the bottom. Under the poster -s- the title (MEL_K_PX_CAPTION, cut to the
+    // MEL_K_WALL_BAR_H high along the bottom; $d['off'] ('' none: a movie not on the disk, «Нет на диске») - the poster
+    // dimmed under the stickers (MEL_K_C_DIM_STRONG) and that text on a plate of a sticker in its middle, cut to it. Under the
+    // poster -s- the title (MEL_K_PX_CAPTION, cut to the
     // poster; text 2, $on text 1), $on -xs- the facts $d['facts'] (text 3, cut to the poster and a gap each side). Its
     // top left at 0, 0: a row of the screen sets it, a key changes it by the children of its group.
     /**
@@ -258,6 +260,9 @@ class MelKitComp extends MelKitLayout
         $px = MEL_K_PX_CAPTION;
         $img = self::image($d['url'], $W, $H, array('poster' => true));
         $defs = $img['defs'];
+        // The shade under the stickers: the rating stays as bright as on the other tiles.
+        if ($d['off'] !== '')
+            $defs[] = mel_gc_rect(mel_gc_at($W, $H, 0, 0), MEL_K_C_DIM_STRONG);
         $tag = array();
         if ($d['parts'] > 0)
             $tag = array(self::icon('k_icon_layers', MEL_K_WALL_BADGE_ICON, MEL_K_C_TEXT1),
@@ -274,6 +279,13 @@ class MelKitComp extends MelKitLayout
                 $bottom - $bh / 2), $bottom - $bh, 0));
         if ($d['soon'])
             $defs = array_merge($defs, self::badge_square('k_icon_clock', $W - $bh, $bottom - $bh));
+        if ($d['off'] !== '')
+        {
+            $s = self::cut($d['off'], $px, MEL_K_FACE_REGULAR, $W - 2 * MEL_K_WALL_BADGE_PAD);
+            $x = intval(($W - self::w($s, $px)) / 2) - MEL_K_WALL_BADGE_PAD;
+            $defs = array_merge($defs, self::sticker(self::text_at($s, $px, MEL_K_C_TEXT1, $x + MEL_K_WALL_BADGE_PAD,
+                $H / 2), ($H - $bh) / 2, $x));
+        }
         if ($d['share'] >= 0)
         {
             $x1 = (int) round($W * min(1, $d['share']));

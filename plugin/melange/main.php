@@ -117,11 +117,12 @@ require_once dirname(__FILE__) . '/view_ts_row.php';
 // The row "На диске" of the catalog: the titles of the media library, the freshest files first.
 require_once dirname(__FILE__) . '/disk_row.php';
 // The section "Коллекция": the records of the titles of the media library; the wall of posters; the screen; its panel
-// «Подобрать».
+// «Подобрать»; the screen of a franchise.
 require_once dirname(__FILE__) . '/collection.php';
 require_once dirname(__FILE__) . '/view_coll_wall.php';
 require_once dirname(__FILE__) . '/view_coll.php';
 require_once dirname(__FILE__) . '/view_coll_pick.php';
+require_once dirname(__FILE__) . '/view_coll_fr.php';
 // "Скрыть" and the age: the file of the hidden titles, the filter of the rows.
 require_once dirname(__FILE__) . '/hidden_titles.php';
 // The tab "TV" of the main screen.
@@ -2016,7 +2017,7 @@ function mel_folder_view($media_url, $sel_state)
         return mel_ks_folder_view($media_url);
     if (strpos($media_url, MEL_TSF_URL) === 0)
         return mel_tsf_folder_view($media_url, $sel_state);
-    if ($media_url === MEL_CV_URL)
+    if ($media_url === MEL_CV_URL || mel_cv_fr_key($media_url) !== '')
         return mel_cv_folder_view($media_url, $sel_state);
     $st = Mel::$state;
     if ($st && $media_url === 'streams:' . $st['rid'])

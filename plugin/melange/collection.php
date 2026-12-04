@@ -6,7 +6,8 @@
 // changes only them); the count of the files of no card (unknown_files) and the folders being indexed beside them.
 // No screen here. Needs library.php (mel_lib_titles, mel_lib_shown, mel_lib_years, mel_lib_tags, mel_lib_res,
 // mel_lib_quality, mel_lib_read_index, mel_lib_sig_files, MelLib), links.php (mel_pg_links), progress.php
-// (mel_pg_index, mel_pg_badge, MelPg), disk_row.php (mel_disk_type). PHP 5.3.6, firmware API only. Types in the PHPDoc:
+// (mel_pg_index, mel_pg_badge, MelPg), disk_row.php (mel_disk_type), card_meta.php (mel_cm_id), card_more.php
+// (mel_cm_tile_is: the movies of a franchise on the server). PHP 5.3.6, firmware API only. Types in the PHPDoc:
 // phpstan-types.neon of the repository.
 
 // The flags of the quality of a title (MelCollRec q): of the media tags of any of its movie files or episodes.
@@ -494,20 +495,8 @@ function mel_coll_prep($recs)
     $fr = array();
     foreach ($by as $c => $parts)
     {
-        if (count($parts) < 2)
-            continue;
-        $y = $k = array();
-        foreach ($parts as $i)
-        {
-            $y[] = $recs[$i]['y1'] > 0 ? $recs[$i]['y1'] : 9999;
-            $k[] = $recs[$i]['key'];
-        }
-        array_multisort($y, SORT_NUMERIC, $k, SORT_STRING, $parts);
-        $r = $recs[$parts[0]];
-        $title = $r['c_title'] !== '' ? $r['c_title'] : $r['title'];
-        list($letter, $abc, $key) = mel_coll_letter_key($title);
-        $fr[strval($c)] = array('title' => $title, 'icon' => $r['c_icon'], 'letter' => $letter, 'abc' => $abc,
-            'key' => $key, 'parts' => $parts);
+        if (count($parts) >= 2)
+            $fr[strval($c)] = mel_coll_fr_of($recs, $parts);
     }
     $names = array();
     foreach (MelLib::$movies !== null ? MelLib::$movies : array() as $m)
@@ -521,6 +510,30 @@ function mel_coll_prep($recs)
     MelColl::$prep = array('gen' => MelColl::$gen, 'fr' => $fr, 'names' => $names, 'ms' => $ms, 'ms_rev' => -1,
         'o' => array());
     return MelColl::$prep;
+}
+
+// The franchise of the records $recs at the places $parts (of one c_id; mel_coll_prep): its name (c_title, else of its
+// first part), poster, letter and key of the order (mel_coll_letter_key), the parts by the first year (none last), then
+// the key.
+/**
+ * @param list<MelCollRec> $recs
+ * @param list<int> $parts
+ * @return MelCollFr
+ */
+function mel_coll_fr_of($recs, $parts)
+{
+    $y = $k = array();
+    foreach ($parts as $i)
+    {
+        $y[] = $recs[$i]['y1'] > 0 ? $recs[$i]['y1'] : 9999;
+        $k[] = $recs[$i]['key'];
+    }
+    array_multisort($y, SORT_NUMERIC, $k, SORT_STRING, $parts);
+    $r = $recs[$parts[0]];
+    $title = $r['c_title'] !== '' ? $r['c_title'] : $r['title'];
+    list($letter, $abc, $key) = mel_coll_letter_key($title);
+    return array('title' => $title, 'icon' => $r['c_icon'], 'letter' => $letter, 'abc' => $abc, 'key' => $key,
+        'parts' => $parts);
 }
 
 // The order $sort of the records $recs (mel_coll_recs; their places): title (the key, А-Я, A-Z, the rest), rate, year
@@ -821,7 +834,7 @@ function mel_coll_view($state, $sort, $q)
     $v = array('recs' => $recs, 'seen' => $seen, 'fr' => $p['fr'], 'sort' => $sort, 'q' => $q, 'items' => $items,
         'n' => count($shown),
         'total' => count($recs), 'counts' => $counts,
-        'marks' => mel_coll_marks($items, $sort, $recs, $p['fr']), 'chips' => $chips);
+        'marks' => mel_coll_marks($items, $sort, $recs, $p['fr']), 'chips' => $chips, 'srv' => array());
     MelColl::$view = array('k' => $k, 'v' => $v);
     mel_log(sprintf('collection: filter %d fields%s: %d of %d, %.0f ms; sort %s', count($chips), $q !== '' ? ', search' : '',
         $v['n'], $v['total'], (microtime(true) - $t) * 1000, $sort));
@@ -843,6 +856,59 @@ function mel_coll_fr_next($v, $c)
             return $i;
     }
     return -1;
+}
+
+// The screen of the franchise $c ("c:<c_id>") as a view of its own (as mel_coll_view, no filter, no marks): the items its
+// parts on the disk by the first year (one part, none too: what is left of it), among them by year the movies of the
+// server $srv (mel_cm_parts: by the date out) that are none of them - by the IMDb or TMDB of their pairs (mel_pg_links)
+// - each "s:<IMDb or tmdb:n>" (srv: its tile); n the parts on the disk; fr: the franchise of them alone.
+/**
+ * @param string $c
+ * @param list<MelCatTile> $srv
+ * @return MelCollView
+ */
+function mel_coll_fr_view($c, $srv)
+{
+    $recs = mel_coll_recs();
+    $seen = mel_coll_seen();
+    $p = mel_coll_prep($recs);
+    $parts = array();
+    foreach ($recs as $i => $r)
+    {
+        if ('c:' . $r['c_id'] === $c && $r['c_id'] !== '')
+            $parts[] = $i;
+    }
+    $fr = isset($p['fr'][$c]) ? array($c => $p['fr'][$c]) : ($parts ? array($c => mel_coll_fr_of($recs, $parts)) : array());
+    $parts = $fr ? $fr[$c]['parts'] : array();
+    $links = mel_pg_links();
+    $ids = array();
+    foreach ($parts as $i)
+    {
+        $l = isset($links[$recs[$i]['mid']]) ? $links[$recs[$i]['mid']] : array();
+        if (isset($l['imdb']) && $l['imdb'] !== '')
+            $ids[] = $l['imdb'];
+        if (isset($l['tmdb']) && $l['tmdb'] !== '')
+            $ids[] = 'tmdb:' . $l['tmdb'];
+    }
+    $more = array();
+    foreach ($srv as $t)
+    {
+        if (mel_cm_id($t) !== '' && !mel_cm_tile_is($t, $ids))
+            $more['s:' . mel_cm_id($t)] = $t;
+    }
+    // The two lists by year merged, a part on the disk first of the same year; no year last.
+    $items = array();
+    $disk = $parts;
+    $keys = array_keys($more);
+    while ($disk || $keys)
+    {
+        $yd = $disk ? ($recs[$disk[0]]['y1'] > 0 ? $recs[$disk[0]]['y1'] : 9999) : PHP_INT_MAX;
+        $ys = $keys ? (intval($more[$keys[0]]['year']) > 0 ? intval($more[$keys[0]]['year']) : 9999) : PHP_INT_MAX;
+        $items[] = $yd <= $ys ? array_shift($disk) : array_shift($keys);
+    }
+    return array('recs' => $recs, 'seen' => $seen, 'fr' => $fr, 'sort' => 'title', 'q' => '', 'items' => $items,
+        'n' => count($parts), 'total' => count($recs), 'counts' => array(), 'marks' => array(), 'chips' => array(),
+        'srv' => $more);
 }
 
 // "Наугад": a title of the items shown of the view $v (mel_coll_view; of a franchise its parts) not watched (all watched
