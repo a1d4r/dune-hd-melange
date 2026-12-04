@@ -1926,6 +1926,19 @@ function mel_lp_ep_row($row, $ep)
     return $row;
 }
 
+// The voice of row $r by itself: its voice, else its one track (Collaps); '' none (several tracks: the screen names
+// them by its filter, mel_lpv_voice_text). The screen and the name of the file of MeTube (mel_mt_names) take it.
+/**
+ * @param MelLpRow $r
+ * @return string
+ */
+function mel_lp_row_voice($r)
+{
+    if ($r['voice'] !== '')
+        return $r['voice'];
+    return isset($r['tracks']) && count($r['tracks']) === 1 ? $r['tracks'][0] : '';
+}
+
 // The row of episode $e of season $s of history key $key (mel_lp_season_key: the path of the
 // balancer and the hex of the voice) for title query $q (mel_lp_query) on Lampac $base, without
 // events: "Continue" and the next episode (lampac_next:). $s -1: a movie (a key of mel_lp_key), the

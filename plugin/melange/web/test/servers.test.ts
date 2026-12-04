@@ -131,8 +131,12 @@ describe("Client of a block", () => {
   const TR = ["Папка загрузки на сервере (необязательно)", "Метки через запятую (необязательно)", "http://192.168.1.10:9091"];
   // Download Station has no tags: their field is hidden, its label is of no matter.
   const SYN = ["Папка загрузки: общая папка/подпапка", "Метки через запятую (необязательно)", "http://192.168.1.10:5000"];
+  // MeTube has no tags either (their label of no matter), nor "For the cache of".
+  const MT = ["Подпапка в папке загрузок MeTube (необязательно)", "Метки через запятую (необязательно)", "http://192.168.1.10:8081"];
   const tagsShown = (page: Page, blockNo: number) =>
     shown(blocks(page)[blockNo - 1]!.querySelector<HTMLElement>("." + CLS.serverTags)!);
+  const cacheShown = (page: Page, blockNo: number) =>
+    shown(blocks(page)[blockNo - 1]!.querySelector<HTMLElement>("." + CLS.serverCache)!);
 
   test("Transmission chosen: the labels of category and tags, the address placeholder; back to qBittorrent", () => {
     const page = open("filled");
@@ -168,11 +172,49 @@ describe("Client of a block", () => {
     const page = open("ownconf");
     expect(value(page, "s5_type")).toBe("syn");
     expect(texts(page, 5)).toEqual(SYN);
-    expect([1, 2, 3, 4, 5].map((blockNo) => tagsShown(page, blockNo))).toEqual([true, true, true, true, false]);
+    expect([1, 2, 3, 4, 5].map((blockNo) => tagsShown(page, blockNo))).toEqual([true, true, true, false, false]);
     expect(value(page, "s5_tags")).toBe("kept");
-    expect(texts(page, 4)).toEqual(QBT);
+    expect(texts(page, 3)).toEqual(QBT);
     page.type("s5_type", "qbt");
     expect([tagsShown(page, 5), value(page, "s5_tags")]).toEqual([true, "kept"]);
+  });
+
+  test("MeTube chosen: the label of the subfolder, the address placeholder, the tags and the cache hidden with their values; back", () => {
+    const page = open("filled");
+    page.type("s1_tags", "a,b");
+    page.field<HTMLSelectElement>("s1_cache").value = "torbox";
+    expect([tagsShown(page, 1), cacheShown(page, 1)]).toEqual([true, true]);
+    page.type("s1_type", "mt");
+    expect(texts(page, 1)).toEqual(MT);
+    expect([tagsShown(page, 1), cacheShown(page, 1), tagsShown(page, 2), cacheShown(page, 2)]).toEqual([false, false, true, true]);
+    expect([value(page, "s1_category"), value(page, "s1_tags"), value(page, "s1_cache")]).toEqual(["movies", "a,b", "torbox"]);
+    // Synology: the tags stay hidden, the cache is back.
+    page.type("s1_type", "syn");
+    expect([tagsShown(page, 1), cacheShown(page, 1)]).toEqual([false, true]);
+    page.type("s1_type", "mt");
+    page.type("s1_type", "qbt");
+    expect(texts(page, 1)).toEqual(QBT);
+    expect([tagsShown(page, 1), cacheShown(page, 1), value(page, "s1_cache")]).toEqual([true, true, "torbox"]);
+  });
+
+  test("a MeTube block of the server (ownconf.html, the fourth): its texts, the tags and the cache hidden at load, the stored ones kept", () => {
+    const page = open("ownconf");
+    expect(value(page, "s4_type")).toBe("mt");
+    expect(texts(page, 4)).toEqual(MT);
+    expect([1, 2, 3, 4, 5].map((blockNo) => cacheShown(page, blockNo))).toEqual([true, true, true, false, true]);
+    expect([value(page, "s4_category"), value(page, "s4_tags"), value(page, "s4_cache")]).toEqual(["Melange", "kept", "torbox"]);
+    page.type("s4_type", "tr");
+    expect([tagsShown(page, 4), cacheShown(page, 4), value(page, "s4_tags")]).toEqual([true, true, "kept"]);
+  });
+
+  test("MeTube restored by the browser before the script: its texts, the tags and the cache hidden at load", () => {
+    const page = open("filled", {
+      before: (doc) => {
+        doc.querySelector<HTMLSelectElement>('[name="s1_type"]')!.value = "mt";
+      },
+    });
+    expect(texts(page, 1)).toEqual(MT);
+    expect([tagsShown(page, 1), cacheShown(page, 1), cacheShown(page, 2)]).toEqual([false, false, true]);
   });
 
   test("a client restored by the browser before the script (Back, reload): its texts at load", () => {
@@ -215,6 +257,27 @@ describe("Client of a block", () => {
     page.type("s1_type", "qbt");
     dup(page, 1).click();
     expect([value(page, "s3_type"), tagsShown(page, 3)]).toEqual(["qbt", true]);
+  });
+
+  test("Duplicate of a MeTube block: the client, its texts, the hidden tags and cache in the copy", () => {
+    const page = open("filled");
+    page.type("s1_type", "mt");
+    dup(page, 1).click();
+    expect(value(page, "s2_type")).toBe("mt");
+    expect(texts(page, 2)).toEqual(MT);
+    expect([tagsShown(page, 2), cacheShown(page, 2)]).toEqual([false, false]);
+  });
+
+  test("Check of a MeTube block posts type=mt", async () => {
+    const page = open("filled");
+    page.type("s1_type", "mt");
+    page.replies.push(json({ ok: true, msg: "OK", lines: ["OK: вход принят · версия 2026.11.24"] }));
+    blocks(page)[0]!.querySelector<HTMLButtonElement>("." + CLS.serverCheck)!.click();
+    await flush();
+    expect(page.calls[0]!.body).toBe(
+      "type=mt&url=http%3A%2F%2F192.168.1.10%3A8080&no_verify=0&user=admin&pass=test-pass&category=movies&tags=",
+    );
+    expect(lines(result(page, 1))).toEqual([["ok", "OK: вход принят · версия 2026.11.24"]]);
   });
 
   test("Check of a Synology block posts type=syn", async () => {
