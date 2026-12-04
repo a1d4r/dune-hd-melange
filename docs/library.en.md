@@ -32,23 +32,23 @@ Movies and series from the disk appear in the On disk row of the catalog, newest
 
 All movies and series from your disk on one wall of posters, with a filter and a search.
 
-1. On the Movies or Series tab, open the Collection (the disk icon on the bar at the top, after the TorrServer icon) or pick "Collection" in **POP UP**. The icon appears when the Dune media library has at least one movie or series.
+1. On the Movies or Series tab, open the Collection (the disk icon on the bar at the top) or pick "Collection" in **POP UP**. The icon appears when the Dune media library has at least one movie or series.
 
-   <!-- frame: the bar at the top of the catalog, focus on the disk icon -->
+   <img src="../screenshots/library-collection-icon.jpg" alt="Catalog, Movies tab: focus on the disk icon on the bar at the top" width="100%">
 
 2. The screen shows all movies and series by title. **ENTER** on a poster opens its card. The column on the right has letters: move to a letter and press **ENTER** to jump to it.
 
-   <!-- frame: the Collection wall, the buttons Filter, By title, Random, the letters on the right -->
+   <img src="../screenshots/library-collection-wall.jpg" alt="Collection: a wall of posters, the buttons Filter, By title, Random and the magnifier, 832 movies and series on the right and the column of letters" width="100%">
 
 3. To choose what to watch, press "Filter" and pick a genre, years, a rating, a length or "Not watched". Each choice shows how many titles are left. What you picked appears above the wall.
 
-   <!-- frame: the Filter panel with Genre open, numbers next to the choices -->
+   <img src="../screenshots/library-collection-filter.jpg" alt="The Filter panel with Genre open: 781 of 832, a number next to each genre, e.g. Action 378" width="100%">
 
 4. "Random" opens the card of a random title from the wall you haven't watched. The sort button next to it orders the wall by rating, year, file date or length.
 
 5. To find a movie by title, press **SEARCH** or the magnifier button and type part of the title. It searches only the Collection.
 
-   <!-- frame: the wall with the chip Search: … -->
+   <img src="../screenshots/library-collection-search.jpg" alt="Collection with the chip Search: star: 15 of 832, Stardust, Star Wars, Star Trek on the wall" width="100%">
 
 6. The parts of a franchise are one tile with the number of parts. **ENTER** on it opens its parts by year. "Continue" plays the first part you haven't watched; parts that aren't on the disk are dim, with "Not on disk".
 
