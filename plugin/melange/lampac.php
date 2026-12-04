@@ -1927,7 +1927,7 @@ function mel_lp_ep_row($row, $ep)
 }
 
 // The voice of row $r by itself: its voice, else its one track (Collaps); '' none (several tracks: the screen names
-// them by its filter, mel_lpv_voice_text). The screen and the name of the file of MeTube (mel_mt_names) take it.
+// them by its filter, mel_lpv_voice_text). The screen and the name of the file (mel_lp_file_names) take it.
 /**
  * @param MelLpRow $r
  * @return string

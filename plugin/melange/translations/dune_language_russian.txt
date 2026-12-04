@@ -98,6 +98,7 @@ src_kind_torrents = Торренты
 src_kind_own = Свой конфиг
 dl_menu = Открыть в приложении
 dl_no_app = Нет приложения для magnet-ссылок
+dl_no_app_video = Нет приложения для этой ссылки
 srv_menu = Скачать на сервер
 srv_note = Серверы — на странице настроек
 srv_added = Добавлено в {srv}

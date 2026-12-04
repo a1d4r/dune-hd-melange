@@ -1454,10 +1454,8 @@ function mel_chosen($in)
 // --- "Download in app" in MENU of the list (0.29.0): the magnet of the row
 // to the system app chooser (torrent clients, remote clients, TorrServe).
 
-// gc_dl of row i of a live list -> launch_ext_app of an intent: URI without a
-// package (no -p: old firmware lacks it). The error action runs when no app
-// takes magnet or the shell keeps focus for delay s (delay 0 raced the
-// chooser and showed the error over it, device 08.10.2026).
+// gc_dl of row i of a live list -> the system app chooser of an intent: URI of
+// its magnet (mel_app_chooser).
 /**
  * @param stdClass $in
  * @return MelAction|null
@@ -1482,16 +1480,31 @@ function mel_download($in)
     // Trackers are not logged: a private one carries a passkey.
     mel_log('download: ' . mel_ep_tag($st) . ", row $i, hash {$st['rows'][$i]['hash']}, $n trackers ($src)" .
         ' -> app chooser');
+    return mel_app_chooser('intent:' . substr($mg, 7) . '#Intent;scheme=magnet;action=android.intent.action.VIEW;end',
+        'dl_no_app');
+}
+
+// launch_ext_app of intent: URI $uri -> the system app chooser: no package (no -p: old firmware lacks it). Its "'"
+// as %27: the command quotes the URI with "'". The error $err (a key) when no app takes it or the shell keeps focus
+// for delay s (delay 0 raced the chooser and showed the error over it, device 08.10.2026). Of the torrents
+// (mel_download) and of the online list (mel_lpv_app).
+/**
+ * @param string $uri
+ * @param string $err
+ * @return MelAction
+ */
+function mel_app_chooser($uri, $err)
+{
+    $uri = str_replace("'", '%27', $uri);
     return array(
         GuiAction::handler_string_id => LAUNCH_EXT_APP_ACTION_ID,
         GuiAction::data => array(
-            LaunchExtAppActionData::cmd => "am start 'intent:" . substr($mg, 7) .
-                "#Intent;scheme=magnet;action=android.intent.action.VIEW;end'",
+            LaunchExtAppActionData::cmd => "am start '$uri'",
             LaunchExtAppActionData::ensure_playback_stopped => false,
             LaunchExtAppActionData::delay => 10,
             LaunchExtAppActionData::package => '',
             LaunchExtAppActionData::msg_toast => null,
-            LaunchExtAppActionData::error_action => mel_error('dl_no_app', '', false, false)));
+            LaunchExtAppActionData::error_action => mel_error($err, '', false, false)));
 }
 
 // The list of S$s E$e (-1 -1: the movie) of the card of $st anew, the request

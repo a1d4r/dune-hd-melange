@@ -30,8 +30,8 @@ What Melange cannot do, or does with caveats. [← Contents](README.en.md)
 - A release whose year, title or release date on the tracker does not match the movie card goes to the "Unconfirmed" group. This happens when the TMDB year differs from the release year. The group exists only on the Melange server `aiostreams.kompotik.com` with a config Melange created; with your own config or other servers such releases are not shown.
 - The screen shows at most 100 releases; the rest are not shown. A server reply over 6 MB does not open.
 - The "Watch via TorrServer", "Open in an app" and "Download to server" items are not on every release: only on those for which the source sent a torrent hash, and not with the "No torrents" setting.
-- "Open in an app" starts a release without an episode playlist, history or **Continue Watching**.
-- MeTube in "Download to server" is only in the Lampac online list: MeTube does not download torrents. It sends one entry under the cursor, a film or an episode, not a whole season. Entries without a video link don't have the item.
+- "Open in an app" starts a release or a Lampac entry without an episode playlist, history or **Continue Watching**.
+- MeTube in "Download to server" is only in the Lampac online list: MeTube does not download torrents. In the online list, "Download to server" and "Open in an app" send one entry under the cursor, a film or an episode, not a whole season. Entries without a video link don't have "Download to server".
 - If your Lampac address needs a token, the token is visible in the MeTube history.
 
 ## JacRed

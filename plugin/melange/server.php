@@ -23,6 +23,8 @@ define('MEL_MT_BUDGET', 45);
 // Bytes of the name prefix of a file of MeTube at most, and of the "<title> (<year>)" of its folder: yt-dlp adds
 // ".<id>.mp4" and its own ".ytdl", ".part-Frag123" to the name, ext4 and btrfs take 255 bytes. Of the prefix the title
 // is cut first, down to MEL_MT_TITLE_MIN, then the voice; the year, SxxEyy and the source stay (that MEL_MT_SRC_MAX).
+// The prefix (mel_lp_file_names) goes to MeTube (mel_mt_add doubles its "%") and to "Открыть в приложении"
+// (S.extra_filename, rawurlencode in mel_lpv_app).
 define('MEL_MT_NAME_MAX', 150);
 define('MEL_MT_TITLE_MIN', 60);
 define('MEL_MT_SRC_MAX', 30);
@@ -428,10 +430,12 @@ function mel_mt_cut($s, $max)
     return $max > 0 ? trim(mb_strcut($s, 0, $max, 'UTF-8'), ' .') : '';
 }
 
-// The prefix of the name of the file of row $r (custom_name_prefix of MeTube) of the online list $st and its folder
-// under folder $base of the server ('' none; its slashes and spaces at its ends dropped) -> array(prefix, folder):
+// The prefix of the name of the file of row $r of the online list $st and its folder under folder $base of the server
+// ('' none; its slashes and spaces at its ends dropped) -> array(prefix, folder). Two take the prefix, each escapes it
+// itself: MeTube (custom_name_prefix, mel_mt_add doubles its "%") and "Открыть в приложении" (S.extra_filename,
+// rawurlencode in mel_lpv_app); the folder is of MeTube only.
 // "<title>[ (<year>)][ SxxEyy][ <voice>] [<source>]" (the voice as on screen, mel_lp_row_voice: its voice, else its
-// one track; its "%" as it is: mel_mt_add escapes it for MeTube);
+// one track; its "%" as it is);
 // "[<base>/]<title>[ (<year>)][/Season NN]" ('' no folder: the downloads one of MeTube). The title of the card (its
 // native one when there is none), the year of 4 digits only; MEL_MT_NAME_MAX bytes each, the prefix and the
 // "<title> (<year>)" of the folder (its title whole there: the same folder whatever the voice).
@@ -441,7 +445,7 @@ function mel_mt_cut($s, $max)
  * @param string $base
  * @return array{string, string}
  */
-function mel_mt_names($st, $r, $base)
+function mel_lp_file_names($st, $r, $base)
 {
     $mv = $st['movie'];
     $title = mel_mt_part($mv['title'], MEL_MT_NAME_MAX);
@@ -602,7 +606,7 @@ function mel_srv_lp_push($in, $st)
     // stream is a call of Lampac to play: its provider wants the token; the url of a play goes as the player takes it.
     if ($from === 'stream')
         list($link) = mel_lp_send($link, Mel::$settings['lp']);
-    list($prefix, $folder) = mel_mt_names($st, $r, $srv['category']);
+    list($prefix, $folder) = mel_lp_file_names($st, $r, $srv['category']);
     // Neither the link (the token, uid, the address of Lampac) nor the address of the server.
     mel_log("server: lampac row $i, " . mel_ep_tag($st) . ", server $k (MeTube), link $from, folder " .
         ($folder !== '' ? $folder : 'none') . ($srv['no_verify'] ? ', certificate not verified' : ''));
