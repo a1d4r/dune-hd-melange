@@ -369,15 +369,14 @@ function mel_lpv_app($in, $st)
     $l = mel_lpv_link(Mel::$settings['lp'], $r, $deadline, $st['e'] > 0 ? $st['s'] : 0, max(0, $st['e']));
     if ($l['why'] !== '')
         return mel_lpv_failed($st['lang'], $r, $l['why'], $l['detail']);
-    // The link without its fragment: "#" ends the data of an intent: URI; ";" and "'" (the quotes of the command) as
-    // percents.
+    // The link without its fragment: Intent.parseUri takes the fields after the last "#" (it does not split the data at
+    // ";", so ";" stays as it is).
     if (!preg_match('~^(https?)://([^#]+)~i', $l['url'], $m))
         return mel_lpv_failed($st['lang'], $r, 'no_link', '');
     list($name) = mel_lp_file_names($st, $r, '');
     mel_log("lampac: row $i, " . mel_ep_tag($st) . ', link ' . strtolower($m[1]) . ' -> app chooser');
-    return mel_app_chooser('intent://' . str_replace(array("'", ';'), array('%27', '%3B'), $m[2]) . '#Intent;scheme=' .
-        strtolower($m[1]) . ';action=android.intent.action.VIEW;S.extra_filename=' . rawurlencode($name) . ';end',
-        'dl_no_app_video');
+    return mel_app_chooser('intent://' . $m[2] . '#Intent;scheme=' . strtolower($m[1]) .
+        ';action=android.intent.action.VIEW;S.extra_filename=' . rawurlencode($name) . ';end', 'dl_no_app_video');
 }
 
 // --- The lazy episodes of a playlist of a season (mel_lpv_ep_play).

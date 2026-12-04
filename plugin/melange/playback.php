@@ -1484,9 +1484,10 @@ function mel_download($in)
         'dl_no_app');
 }
 
-// launch_ext_app of intent: URI $uri (no "'" in it) -> the system app chooser: no package (no -p: old firmware lacks
-// it). The error $err (a key) when no app takes it or the shell keeps focus for delay s (delay 0 raced the chooser and
-// showed the error over it, device 08.10.2026). Of the torrents (mel_download) and of the online list (mel_lpv_app).
+// launch_ext_app of intent: URI $uri -> the system app chooser: no package (no -p: old firmware lacks it). Its "'"
+// as %27: the command quotes the URI with "'". The error $err (a key) when no app takes it or the shell keeps focus
+// for delay s (delay 0 raced the chooser and showed the error over it, device 08.10.2026). Of the torrents
+// (mel_download) and of the online list (mel_lpv_app).
 /**
  * @param string $uri
  * @param string $err
@@ -1494,6 +1495,7 @@ function mel_download($in)
  */
 function mel_app_chooser($uri, $err)
 {
+    $uri = str_replace("'", '%27', $uri);
     return array(
         GuiAction::handler_string_id => LAUNCH_EXT_APP_ACTION_ID,
         GuiAction::data => array(
