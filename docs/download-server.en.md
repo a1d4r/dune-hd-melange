@@ -1,6 +1,6 @@
 # Download to your server
 
-Send a release from the Dune to qBittorrent, Transmission, Synology Download Station or rdt-client on a NAS or a computer, and a film or an episode from the Lampac online list to MeTube. [← Contents](README.en.md)
+Send a release from the Dune to qBittorrent, Transmission, Synology Download Station or rdt-client on a NAS or a computer, and a film or an episode from the Lampac online list to MeTube or to a download app on the Dune. [← Contents](README.en.md)
 
 You need: a torrent client with its web UI turned on.
 
@@ -42,6 +42,18 @@ You need: [MeTube](https://github.com/alexta69/metube) in Docker with `ALLOW_PRI
 
    <img src="../screenshots/download-server-lampac-pick.jpg" alt="The Download to server panel with the MeTube server in focus" width="100%">
 
+## Lampac online to an app on the Dune
+
+You need: a download app on the Dune, for example 1DM. In 1DM, turn on "Skip download editor" once.
+
+1. In the Lampac online list, go to a film or an episode and press **POP UP** → "Open in an app".
+
+   <!-- frame: download-server-lampac-app.jpg — Lampac online list, the Actions panel on the right, focus on Open in an app -->
+
+2. In the "Open with" window, choose 1DM. The download appears in the 1DM list.
+
+   <!-- frame: download-server-lampac-app-pick.jpg — the Android "Open with" window, 1DM in focus -->
+
 ## If it did not work
 
 - "Check" shows a red line: see [Troubleshooting](troubleshooting.en.md).
@@ -49,6 +61,7 @@ You need: [MeTube](https://github.com/alexta69/metube) in Docker with `ALLOW_PRI
 - The address starts with `https://` and "Check" says "The server certificate is not accepted…": turn on "Do not verify the certificate" under "Address".
 - On a Synology the port is 5000 with `http://` and 5001 with `https://`. If you mix them up, "Check" tells you about the port ([Troubleshooting](troubleshooting.en.md)).
 - The "Actions" panel has no "Download to server": not every release has it, only those where the source sent a torrent. With "No torrents" it is not there at all ([Advanced](advanced-options.en.md)).
+- "No app for this link": install a download app on the Dune, for example 1DM.
 - MeTube: "Added", but no download: MeTube itself shows the error, most often it runs without `ALLOW_PRIVATE_ADDRESSES=true` ([Troubleshooting](troubleshooting.en.md)).
 
 Next: [Appearance](appearance.en.md) · [Contents](README.en.md)
