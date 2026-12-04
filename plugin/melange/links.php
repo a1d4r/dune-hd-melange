@@ -243,9 +243,9 @@ function mel_pg_tick_set($url, $anew = false)
 // meta again (MelCpm::$miss, mel_cp_row_miss; the row shown, MelCat::$own), theirs asked in the same tick; any pair new
 // after the step and the titles of the library: those of the row "На диске" (MelCpm::$disk, mel_disk_row_miss; the row
 // shown), asked at the next tick. The meta of a tile of the screen got
-// (of its rows of Melange but "На диске", mel_cpm_rows: the items of that row are of folder_movies whatever the meta;
-// not of MelCpm::$more, a screen of Fav): the screen built again (mel_pg_tick_anew), no timer again here. -> the timer
-// again (mel_catv_input: change_behaviour).
+// (of its rows of Melange, mel_cpm_rows; of "На диске" only one of no poster or no name of folder_movies, mel_disk_bare:
+// the items of that row are of folder_movies whatever the meta; not of MelCpm::$more, a screen of Fav): the screen built
+// again (mel_pg_tick_anew), no timer again here. -> the timer again (mel_catv_input: change_behaviour).
 /**
  * @param string $url
  * @return bool

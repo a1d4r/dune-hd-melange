@@ -116,7 +116,7 @@ class MelLib
     public static $movies = null;
     /** @var string */
     public static $movies_sig = '';
-    // The fields of folder_movies to show of a title with no meta (mel_lib_shown), read with $movies: movie_id => its
+    // The fields of folder_movies to show of a title of the row "На диске" (mel_lib_shown), read with $movies: movie_id => its
     // title, years, poster (icon_url), rate (rate_imdb) as the file has them ('' none), of its first record.
     /** @var array<string, MelLibShow> */
     public static $show = array();
@@ -2008,7 +2008,8 @@ function mel_lib_movies()
 }
 
 // The fields of folder_movies to show of the titles (MelLib::$show), read with the titles of mel_lib_movies (once for
-// both, again only when the stat of its files changed): only for a tile with no meta.
+// both, again only when the stat of its files changed): of the items of the row "На диске" (mel_disk_lib_tile), all of
+// its tiles.
 /**
  * @return array<string, MelLibShow>
  */

@@ -14,7 +14,7 @@
 // (mel_cat_get, mel_cat_get_many, mel_cat_tile, mel_cat_cache_tiles),
 // card_meta.php (mel_cm_same, mel_cm_mem_tile), continue.php (mel_cp_tile_map, mel_cp_map_tile, mel_cp_best_tile,
 // mel_cp_items, mel_cp_ids), progress.php (mel_pg_index), links.php (mel_pg_tile_cards), my_list.php (mel_ml_list, mel_ml_in), view_catalog.php (mel_catv_is_down,
-// MEL_CATV_ALL_COLS, MEL_CATV_ALL_ROWS), disk_row.php (mel_disk_row_ids).
+// MEL_CATV_ALL_COLS, MEL_CATV_ALL_ROWS), disk_row.php (mel_disk_row_ids, mel_disk_bare).
 // PHP 5.3.6, firmware API only. Types in the PHPDoc: phpstan-types.neon of the repository.
 
 // In data_dir: "<type>:<IMDb | tmdb:<id>>" => t (when written), tile (null: the request failed then).
@@ -432,9 +432,9 @@ function mel_cpm_paused()
 }
 
 // The tiles with no meta of the rows of Melange of the main screen (MelCpm::$miss, MelCpm::$ml, MelCpm::$ts,
-// MelCpm::$disk), in the order of their rows (MelCat::$own). $disk false: not of "На диске" (the items of its tiles are
-// of folder_movies whatever the meta, disk_row.php: its meta got changes no tile of the screen). -> array(type, IMDb,
-// TMDB).
+// MelCpm::$disk), in the order of their rows (MelCat::$own). $disk false: of "На диске" only those of no poster or no
+// name of folder_movies (mel_disk_bare: the items of its other tiles are of folder_movies whatever the meta,
+// disk_row.php - their meta got changes no tile of the screen). -> array(type, IMDb, TMDB).
 /**
  * @param bool $disk
  * @return list<array{string, string, string}>
@@ -443,7 +443,7 @@ function mel_cpm_rows($disk = true)
 {
     // The list of each row of Melange with one, by its name (mel_cat_pseudo).
     $of = array('@continue' => MelCpm::$miss, '@mylist' => MelCpm::$ml, '@torrserver' => MelCpm::$ts,
-        '@disk' => $disk ? MelCpm::$disk : array());
+        '@disk' => $disk ? MelCpm::$disk : mel_disk_bare(MelCpm::$disk));
     $rows = array();
     foreach (MelCat::$own as $name)
         $rows = isset($of[$name]) ? array_merge($rows, $of[$name]) : $rows;

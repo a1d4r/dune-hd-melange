@@ -17,7 +17,7 @@
 // mel_pg_link_now, mel_pg_paused), progress.php, catalog.php (mel_cat_tile), catalog_card.php (mel_card_enter,
 // mel_card_open, MEL_CARD_DELAY), view_card.php (mel_oc_enter), card_meta.php (mel_cm_id), tv_tab.php (mel_tv_flag,
 // mel_tv_is_from), playback.php (mel_replace_act), disk_row.php (mel_disk_titles, mel_disk_ids, mel_disk_tile_items,
-// mel_disk_focus_step), main.php (mel_tr, mel_input, mel_error, mel_dialog).
+// mel_disk_focus_step, mel_disk_bare), main.php (mel_tr, mel_input, mel_error, mel_dialog).
 // PHP 5.3.6, firmware API only.
 
 // The rid of the tiles of "Мой список": "mylist:<the key of the entry>" (mel_catv_tile).
@@ -104,6 +104,10 @@ class MelMlv
     // tick of it with no timer set too (back from a card: mel_mlv_view_asked took the timer).
     /** @var string */
     public static $watch = '';
+    // r25: the screen "На диске" whose last tick is to look at the main screens (mel_mlv_mains_due; '': none): of its
+    // opening, of a tick that got meta; once.
+    /** @var string */
+    public static $mains = '';
 }
 
 // --- The title into the list or out of it.
@@ -510,7 +514,10 @@ function mel_mlv_view($url, $sel_state)
     $anew = MelMlv::$anew === $url && $ago >= 0 && $ago < MEL_MLV_ANEW_S;
     MelMlv::$anew = '';
     if (!$anew)
+    {
         MelMlv::$ticks = 0;
+        MelMlv::$mains = $url;
+    }
     $count = 0;
     $titles = $sc ? mel_mlv_hold($sc, $count) : array();
     list($put, $renew, $due, , $mem, $disk) = mel_cpm_local($titles, mel_cpm_read(), time());
@@ -672,10 +679,12 @@ function mel_mlv_view_asked($url)
 // the row "Continue" with the rating after Back; the view sets the timer again itself, the focus by sel_state; not the
 // other screens of Fav opened; MelMlv::$inv, MelMlv::$inv_urls: the window of the invalidate). Of "На диске" the meta
 // got changes no item of it (of folder_movies, mel_disk_tiles: $shown; the meta is of the panel and ENTER): no view
-// anew, but at its last tick (none left to ask, the limit) when a tile of the other rows of Melange of the main screen
-// built with no meta has it now (mel_mlv_mains_due) - then the screen and the main screens; pairs got - the screen alone
-// before its last tick. None got, of the row of the focus alone, of "На диске" with no view anew, more to ask: the timer
-// again (mel_catv_all_again, mel_mlv_tick_ms); else nothing.
+// anew, but of a tile of no poster or no name of folder_movies (mel_disk_bare; of the row of the focus too) - the screen
+// alone, and at its last tick (none left to ask, the limit; some got in it or not; once since its opening or a tick
+// that got, MelMlv::$mains) when a tile of the rows of Melange of the main screen built with no meta has it now
+// (mel_mlv_mains_due) - then the screen and the main screens; pairs got -
+// the screen alone before its last tick. None got, of the row of the focus alone, of "На диске" with no view anew, more
+// to ask: the timer again (mel_catv_all_again, mel_mlv_tick_ms); else nothing.
 // Not the tick of the timer set (another screen, an old one): nothing. A line of the log of each.
 /**
  * @param string $url
@@ -708,24 +717,39 @@ function mel_mlv_tick($url)
     if ($pairs)
         mel_mlv_cells($url);
     $focus = 0;
-    $got = $tab !== null ? mel_disk_focus_step($tab, MEL_CPM_TICK_S - (microtime(true) - $t), MEL_CPM_N - $rounds, $focus) : 0;
+    $bare = 0;
+    $got = $tab !== null ?
+        mel_disk_focus_step($tab, MEL_CPM_TICK_S - (microtime(true) - $t), MEL_CPM_N - $rounds, $focus, $bare) : 0;
     $cpm = !$focus && $n <= MEL_MLV_TICK_MAX;
+    $disk = $sc && $sc[0] === MEL_DISK_URL;
     if ($cpm)
+    {
+        // Of "На диске" its tiles of no poster or no name of folder_movies (mel_disk_bare): their meta got - the view anew.
+        $mine = $disk ? mel_cpm_queue(mel_disk_bare(MelMlv::$miss)) : array();
         $got = mel_cpm_step(MEL_CPM_TICK_S - (microtime(true) - $t), MEL_CPM_N - $rounds, true, MelMlv::$miss);
+        $c = $got && $mine ? mel_cpm_read() : array();
+        foreach ($c ? $mine : array() as $m)
+            $bare += mel_cpm_tile($m[0], $m[1], $m[2], $c) ? 1 : 0;
+    }
     MelMlv::$tick_t = microtime(true);
     MelMlv::$ticked = $url;
     $why = $tab !== null ? '' : ($n >= MEL_MLV_TICK_MAX ? 'limit' : mel_mlv_why());
     $left = count(mel_cpm_todo(MelMlv::$miss)) + (MelMlv::$cards ? count(mel_pg_link_queue(MelMlv::$cards)) : 0);
     $last = $left === 0 || $n >= MEL_MLV_TICK_MAX || $why !== '';
-    $disk = $sc && $sc[0] === MEL_DISK_URL;
+    // Of "На диске" the main screens once at its last tick (MelMlv::$mains), some got in it or not (got before it, this
+    // one paused; a tick of the row of the focus).
+    MelMlv::$mains = $cpm && $got > 0 ? $url : MelMlv::$mains;
+    $look = $disk && $last && MelMlv::$mains === $url;
+    MelMlv::$mains = $look ? '' : MelMlv::$mains;
+    $mains = $disk ? $look && mel_mlv_mains_due() : $cpm && $got > 0;
     $act = null;
-    if ($pairs || ($cpm && $got > 0 && (!$disk || ($last && mel_mlv_mains_due()))))
+    if ($pairs || $mains || $bare)
     {
         MelMlv::$anew = $url;
         MelMlv::$inv = $url;
         MelMlv::$anew_t = microtime(true);
-        $act = $last || !$disk ? mel_catv_mains_anew(null, "after a tick of $url", array($url), false) :
-            mel_catv_invalidate($url);
+        $act = $mains || !$disk || ($last && $pairs) ?
+            mel_catv_mains_anew(null, "after a tick of $url", array($url), false) : mel_catv_invalidate($url);
         $urls = $act ? $act[GuiAction::data][PluginInvalidateFoldersActionData::media_urls] : array();
         MelMlv::$inv_urls = $urls;
         $what = count($urls) > 1 ? 'invalidate with the main screens' : 'invalidate';
@@ -747,8 +771,9 @@ function mel_mlv_tick($url)
     return $act;
 }
 
-// r25: a tile of the rows of Melange of the main screen last built but "На диске" (mel_cpm_rows: its tiles with no
-// meta then) has its meta kept now - a tick of a screen of Fav got it: the main screens are to be built again.
+// r25: a tile of the rows of Melange of the main screen last built (mel_cpm_rows: its tiles with no meta then; of "На
+// диске" those of no poster or no name of folder_movies) has its meta kept now - a tick of a screen of Fav got it: the
+// main screens are to be built again.
 /**
  * @return bool
  */
