@@ -185,6 +185,7 @@ MeTube (Lampac online):
 - "MeTube did not accept the link" with a reason under it: MeTube could not read the video. Pick another entry or balancer.
 - Every send gives "MeTube did not accept the link": `CUSTOM_DIRS` is off in MeTube. Set `CUSTOM_DIRS=true` (the default).
 - "The server did not answer in time — check the client": a slow balancer, the download may have been added. Look in MeTube.
+- A tail of letters and digits at the end of the file name: MeTube adds it. If MeTube downloads only from Melange, start it with `OUTPUT_TEMPLATE=%(ext)s`.
 
 ## Sources
 

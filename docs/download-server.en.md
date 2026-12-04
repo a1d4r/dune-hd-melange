@@ -28,9 +28,9 @@ If you have several servers, choose in "For the cache of" which one to use for r
 
 ## Lampac online to MeTube
 
-You need: [MeTube](https://github.com/alexta69/metube) in Docker, started with `ALLOW_PRIVATE_ADDRESSES=true`. Without it MeTube won't download from a Lampac on your home network or from servers whose addresses point to a local network.
+You need: [MeTube](https://github.com/alexta69/metube) in Docker with `ALLOW_PRIVATE_ADDRESSES=true`.
 
-1. On the settings page, in "Download to your server", add a server and choose "MeTube" in "Client". The address is `http://<NAS>:8081`. The subfolder can stay empty. Press "Check": a green line "OK: no login · version …" appears. Then press "Save".
+1. On the settings page, in "Download to your server", add a server: client "MeTube", address `http://<NAS>:8081`. Press "Check": a green "OK" line appears. Then press "Save".
 
    <img src="../screenshots/download-server-metube.jpg" alt="Block «Server 4: MeTube»: client MeTube, address http://192.168.1.10:8081, subfolder Melange, at the bottom a green line «OK: no login · version 2026.11.24»" width="300">
 
@@ -38,13 +38,9 @@ You need: [MeTube](https://github.com/alexta69/metube) in Docker, started with `
 
    <img src="../screenshots/download-server-lampac-menu.jpg" alt="Lampac online list for Dune: Part Two (2024), the Actions panel on the right, focus on Download to server" width="100%">
 
-3. Choose the MeTube server. "Added to <name>" appears.
+3. Choose the MeTube server. "Added to <name>" appears, and the file lands in "Title (year)" inside the MeTube downloads folder.
 
    <img src="../screenshots/download-server-lampac-pick.jpg" alt="The Download to server panel with the MeTube server in focus" width="100%">
-
-The file goes to the MeTube downloads folder: a film to "Title (year)/", an episode to "Title (year)/Season 01/". If you set a subfolder, these folders are inside it. The file has one audio track, the voice-over of that entry, in the best quality the source gives. If the entry says "Tracks in the player", MeTube picks the track and the file name has no voice-over.
-
-MeTube adds a service tail at the end of the file name. If this MeTube downloads only from Melange, you can start it with `OUTPUT_TEMPLATE=%(ext)s`, and the name will look like "Title (year) Voice [Source].mp4".
 
 ## If it did not work
 
@@ -53,7 +49,6 @@ MeTube adds a service tail at the end of the file name. If this MeTube downloads
 - The address starts with `https://` and "Check" says "The server certificate is not accepted…": turn on "Do not verify the certificate" under "Address".
 - On a Synology the port is 5000 with `http://` and 5001 with `https://`. If you mix them up, "Check" tells you about the port ([Troubleshooting](troubleshooting.en.md)).
 - The "Actions" panel has no "Download to server": not every release has it, only those where the source sent a torrent. With "No torrents" it is not there at all ([Advanced](advanced-options.en.md)).
-
-- MeTube: "Added", but there is no download or it failed: open MeTube and look at the error there. Most often MeTube runs without `ALLOW_PRIVATE_ADDRESSES=true` ([Troubleshooting](troubleshooting.en.md)).
+- MeTube: "Added", but no download: MeTube itself shows the error, most often it runs without `ALLOW_PRIVATE_ADDRESSES=true` ([Troubleshooting](troubleshooting.en.md)).
 
 Next: [Appearance](appearance.en.md) · [Contents](README.en.md)
