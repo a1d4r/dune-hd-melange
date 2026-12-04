@@ -13,6 +13,9 @@ class MelKitComp extends MelKitLayout
     const CAST_MAX = 3;
     // The alpha of the glyphs of the line of a copy on the disk (copy_line; Q1 of round c6: white 200 on card_surface).
     const COPY_ALPHA = 200;
+    // How much lower than its line the texts of the line of a copy on the disk stand (copy_line; round c6: the bottom
+    // of their letters on row 27 of their plate, on the line 26; the disk and the glyphs stay where they are).
+    const COPY_TEXT_DY = 1;
 
     // --- Components on a plate.
 
@@ -608,10 +611,11 @@ class MelKitComp extends MelKitLayout
     // The line of a copy on the disk (the line «С диска» of the own card, Q1 of round c2 and c6, F1 of
     // spec/ui-kit-card.md): every part a plate rating (card_surface, MEL_K_PLATE_H high) MEL_K_PLATE_GAP apart, so the
     // line has one top and one bottom whatever it shows. The bottom of the capitals of the glyphs on row 29 of their
-    // plate (kit_png/badges.py); the texts on their line (MEL_K_LINE_MID, rating_plate), the bottom of their letters
-    // on row 27 - as round c6, 2 px over the glyphs: $head - the disk k_icon_hard-drive (MEL_K_ICON_COPY) -xs- the text (MEL_K_PX_COPY),
-    // text 1 -, the glyphs of $ids (b2 on that plate, alpha COPY_ALPHA), $tail (text 2), MEL_K_PLATE_PAD in from the
-    // edges of their plates; '' and none: no plate of it. Its left at 0, its line the middle of the plates at 0.
+    // plate (kit_png/badges.py); the texts COPY_TEXT_DY under their line (copy_text), the bottom of their letters on
+    // row 27 - as round c6, 2 px over the glyphs; the disk centred on its plate (rows 11..28 of its strokes, as c6):
+    // $head - the disk k_icon_hard-drive (MEL_K_ICON_COPY) -xs- the text (MEL_K_PX_COPY), text 1 -, the glyphs of
+    // $ids (b2 on that plate, alpha COPY_ALPHA), $tail (text 2), MEL_K_PLATE_PAD in from the edges of their plates; ''
+    // and none: no plate of it. Its left at 0, its line the middle of the plates at 0.
     /**
      * @param string $head
      * @param list<string> $ids
@@ -623,7 +627,7 @@ class MelKitComp extends MelKitLayout
         $items = array();
         if ($head !== '')
             $items[] = self::rating_plate('copy', self::row(array(self::icon('k_icon_hard-drive', MEL_K_ICON_COPY,
-                MEL_K_C_TEXT1), self::text($head, MEL_K_PX_COPY, MEL_K_C_TEXT1)), 'xs', 'copy_head'));
+                MEL_K_C_TEXT1), self::copy_text($head, MEL_K_C_TEXT1)), 'xs', 'copy_head'));
         foreach ($ids as $id)
         {
             $b = self::b2($id, 0, 'rating', self::COPY_ALPHA);
@@ -631,15 +635,31 @@ class MelKitComp extends MelKitLayout
                 $items[] = $b;
         }
         if ($tail !== '')
-            $items[] = self::rating_plate('copy', self::text($tail, MEL_K_PX_COPY, MEL_K_C_TEXT2));
+            $items[] = self::rating_plate('copy', self::copy_text($tail, MEL_K_C_TEXT2));
         return $items ? self::row($items, MEL_K_PLATE_GAP, 'copy') : self::blank(0);
+    }
+
+    // A text of copy_line, MEL_K_PX_COPY in $color, COPY_TEXT_DY under its line - its line (mid) where it was, so the
+    // disk beside it in the row and rating_plate set it as any text and the letters alone come lower.
+    /**
+     * @param string $s
+     * @param string $color
+     * @return MelKitItem
+     */
+    private static function copy_text($s, $color)
+    {
+        $t = self::text($s, MEL_K_PX_COPY, $color);
+        $line = $t['mid'];
+        $t = self::move($t, 0, self::COPY_TEXT_DY);
+        $t['mid'] = $t['cy'] = $line;
+        return $t;
     }
 
     // $c (a text, a row of texts or of an icon and a text) on the plate rating (card_surface, MEL_K_PLATE_H high) as
     // wide as what is seen of it and MEL_K_PLATE_PAD a side, the plate from 0 and centred on the line of $c at 0, $c
     // from MEL_K_PLATE_PAD (rating, copy_line): an item $kind, its line the middle of the plate (as b2: the plates of a
-    // row of one top). The line of $c at that middle or the pixel under it (ceil): the bottom of the letters of
-    // MEL_K_PX_COPY on row 27 of the plate, of MEL_K_PX_RATING on 28, as round c6 (round gave 26 and 27).
+    // row of one top). The line of $c at that middle to a pixel (round): the bottom of the letters of MEL_K_PX_RATING
+    // on row 27 of the plate, as round c6 (the texts of copy_line come a pixel lower, copy_text).
     /**
      * @param string $kind
      * @param MelKitItem $c
@@ -650,7 +670,7 @@ class MelKitComp extends MelKitLayout
         $l = isset($c['ix0']) ? $c['ix0'] : $c['x0'];
         $r = isset($c['ix1']) ? $c['ix1'] : $c['x1'];
         $out = self::on($kind, self::plate_at('rating', 0, -intval(MEL_K_PLATE_H / 2), $r - $l + 2 * MEL_K_PLATE_PAD,
-            MEL_K_PLATE_H), self::move($c, MEL_K_PLATE_PAD - $l, (int) ceil(-$c['mid'])));
+            MEL_K_PLATE_H), self::move($c, MEL_K_PLATE_PAD - $l, (int) round(-$c['mid'])));
         $out['mid'] = $out['cy'];
         return $out;
     }
@@ -1089,10 +1109,12 @@ class MelKitComp extends MelKitLayout
     //             of a torrent: «Добавлено 3 октября» under «3 файла · 61.3 ГБ»);
     //   desc      the description: 3 lines with the cast, 4 without (the owner), "…" on the last; a line less with
     //             a foot;
-    //   foot, foot_icon  the last line of the block, its bottom at the bottom of the group: the picture foot_icon
-    //             (MEL_K_ICON_HISTORY a side, as the clock of the line of the history under it; '' none) -s- the text
-    //             foot (text 2, cut with "…" to the column) - the line of TorrServer of a known torrent (owner
-    //             26.11.2026, decision 11: over the line of the history, the description a line shorter); '' none.
+    //   foot, foot_icon  the last line of the block, its bottom xs under the bottom of the group (out of it - the
+    //             group keeps its height): the picture foot_icon (MEL_K_ICON_HISTORY a side, as the clock of the line
+    //             of the history under it; '' none) -s- the text foot (text 2, cut with "…" to the column) - the line
+    //             of TorrServer of a known torrent (owner 26.11.2026, decision 11: over the line of the history, the
+    //             description a line shorter; owner 04.12.2026: xs lower, so it does not read as the description
+    //             going on - about 17 under the description, 16 over the line of the history); '' none.
     // Edges: the group, its top the top of its first block (the plates; else the capitals of the first line).
     /**
      * @param string $id
@@ -1141,8 +1163,8 @@ class MelKitComp extends MelKitLayout
                 - ($foot ? 1 : 0), 'w' => $w, 'ls' => MEL_K_STEP_CARD_DESC - MEL_K_PX_CARD_DESC));
         }
         $o = array();
-        // The foot at the bottom of the group: a spring before it in a stack that high (xs at least: the description
-        // a line shorter leaves a step of it, 36, for the foot, 27 high).
+        // The foot xs under the bottom of the group: a spring before it in a stack xs higher than the group (xs at
+        // least before it: the description a line shorter leaves a step of it, 36, for the foot, 27 high).
         if ($foot)
         {
             if (!$blocks)
@@ -1150,7 +1172,7 @@ class MelKitComp extends MelKitLayout
             $gaps[] = 'xs';
             $blocks[] = self::spring();
             $blocks[] = $foot;
-            $o['h'] = self::c1_h();
+            $o['h'] = self::c1_h() + MEL_K_GAP_XS;
         }
         $st = $blocks ? self::stack($blocks, $gaps, 'facts', $o) : self::image('', $w, 0);
         $out = self::group($id, $st, array('w' => $w, 'h' => self::c1_h()));
@@ -1159,8 +1181,8 @@ class MelKitComp extends MelKitLayout
     }
 
     // The foot of the block C1 (facts) of $d: the row of foot_icon and foot, its bottom what ends it - the descenders of
-    // the text or the picture, whichever is lower (no baseline of its own: the spring of facts sets that bottom at the
-    // bottom of the group). No text: null.
+    // the text or the picture, whichever is lower (no baseline of its own: the spring of facts sets that bottom xs
+    // under the bottom of the group). No text: null.
     /**
      * @param array<string, mixed> $d
      * @return MelKitItem|null
