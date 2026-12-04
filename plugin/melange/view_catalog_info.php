@@ -43,32 +43,30 @@ function mel_catv_hist_row($b, $lang, $tail = '')
 // (MelKit::title_display) and under it $sub (the English name, the rest of the name of a torrent; MEL_K_PX_SECONDARY,
 // text 3, 2 lines at most) when it is not the title (owner 04.12.2026: under the title with no logo, the card too),
 // their bottom on the line logo of the grid, where the logo stands - none of them with $logo (the background has the
-// logo in its place, mel_catv_card); c1, from the line content the block C1 of $d (MelKit::facts, the group {$id}_facts
-// of one height) and under it the blocks of $tail, each array(its gap to the block over it, the block or
-// MelKit::spring, its gap none) - the line of the history -m- under C1 (none: its place empty), of the own card the
-// copy on the disk, the buttons, the head of the first row (mel_oc_kit_page); $to a line of the grid the place c1
-// goes down to at least, or array(line, gap) (MelKit::page, to; '' none); $block the block of c1 in place of that of $d
-// (a group of its height: the head of an episode of the own card, mel_oc_c1_block; null none). The column of both: 6
+// logo in its place, mel_catv_card); c1, from the line content block C1 $block (the group of one height of the block
+// C1, MelKit::facts - info_facts of the info panel, MEL_OC_C1 of the own card, there of a series the head of the
+// episode in focus in its place, mel_oc_c1_block) and under it the blocks of $tail, each array(its gap to the block
+// over it, the block or MelKit::spring, its gap none) - the line of the history -m- under C1 (none: its place empty),
+// of the own card the copy on the disk, the buttons, the head of the first row (mel_oc_kit_page); $to a line of the
+// grid the place c1 goes down to at least, or array(line, gap) (MelKit::page, to; '' none). The column of both: 6
 // columns from the first (MEL_K_CARD_TEXT_W).
 /**
- * @param string $id
  * @param string $name
  * @param string $sub
  * @param bool $logo
- * @param array{ratings?: list<array{string, string, string}>, age?: string, facts?: list<string>, genres?: list<string>, countries?: list<string>, lines?: list<string>, people_label?: string, people?: list<string>, desc?: string, foot?: string, foot_icon?: string} $d
+ * @param MelKitItem $block
  * @param list<array{string, MelKitItem}> $tail
  * @param string|array{string, string} $to
- * @param MelKitItem|null $block
  * @return list<array<string, mixed>>
  */
-function mel_catv_c1_places($id, $name, $sub, $logo, $d, $tail = array(), $to = '', $block = null)
+function mel_catv_c1_places($name, $sub, $logo, $block, $tail = array(), $to = '')
 {
     $head = array();
     if (!$logo && $name !== '')
         $head[] = MelKit::title_display($name);
     if (!$logo && $sub !== '' && $sub !== $name)
         $head[] = MelKit::text($sub, MEL_K_PX_SECONDARY, MEL_K_C_TEXT3, array('w' => MEL_K_CARD_TEXT_W, 'lines' => 2));
-    $col = array($block !== null ? $block : MelKit::facts("{$id}_facts", $d));
+    $col = array($block);
     $gaps = array();
     foreach ($tail as $t)
     {
@@ -173,7 +171,8 @@ function mel_catv_info($in)
         $under = mel_catv_hist_row($b, $lang, $ml !== '' ? " · $ml" : '');
     else if ($ml !== '')
         $under = MelKit::text($ml, MEL_K_PX_SECONDARY, MEL_K_C_TEXT2, array('w' => MEL_K_CARD_TEXT_W));
-    $places = mel_catv_c1_places('info', $name, $sub, $card['logo'], $d, $under ? array(array('m', $under)) : array());
+    $places = mel_catv_c1_places($name, $sub, $card['logo'], MelKit::facts('info_facts', $d),
+        $under ? array(array('m', $under)) : array());
     $page = MelKit::page('wide', 'info', array(), $places, mel_catv_pane_at(mel_catv_key_titles(mel_catv_in($in,
         'folder_key')), $on));
     $info = array(

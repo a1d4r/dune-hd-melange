@@ -1,6 +1,7 @@
 <?php
 // The seasons and the episodes of a series on the own card (H3 of design-own-card.md): the episode to offer and the
-// progress of the episodes by the history, the episode the focus goes to in the row, ENTER on an episode not out yet,
+// progress of the episodes by the history, the episode the focus goes to in the row, the tab of a season
+// (mel_oc_season_k), ENTER on an episode not out yet,
 // the marks "watched" of MENU, the retry of the meta. No screen: what its first screen on the kit shows (the line of the
 // seasons, the row of the episodes, the head of the episode in focus, the tile of the retry) and its changes by the keys
 // are of view_card_series_kit.php; the rest of the card of view_card.php.
@@ -86,11 +87,27 @@ function mel_oc_ep_on($c, $pos)
 
 // --- The place of the focus.
 
+// The index of season $s among the seasons of layout $l (seasons: the numbers of the tabs of the line of its seasons,
+// mel_oc_seasons_line). A season not among them - a place not checked against the layout (mel_oc_pos) - logged, 0.
+/**
+ * @param array{seasons: list<int>} $l
+ * @param int $s
+ * @return int
+ */
+function mel_oc_season_k($l, $s)
+{
+    $k = array_search($s, $l['seasons'], true);
+    if ($k !== false)
+        return intval($k);
+    mel_log("card: own: season $s not among the seasons " . implode(',', $l['seasons']) . ' of the layout, the first');
+    return 0;
+}
+
 // The episode of season $s the row puts the focus on: the one to offer if of this season, else
 // the first not watched, else the first; 0 for no episodes.
 /**
  * @param MelOcCard $c
- * @param MelOcNav $l
+ * @param array{ep: MelOcEp|null, prog: array<string, array{float, float, bool}>} $l
  * @param int $s
  * @return int
  */

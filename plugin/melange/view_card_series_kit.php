@@ -4,15 +4,11 @@
 // numbers of the seasons by the tabs are those of the meta, MelOcNav seasons) and the row of the episodes of the season
 // open (MelKit::strip of mel_oc_eps_strip, its cells MelKit::still, a window of them round the focus: mel_oc_win), or
 // with no meta the tile of the retry, the one cell of that row (owner 04.12.2026, c6_retry (в)) - the blocks under the
-// buttons of its page (mel_oc_series_blocks; the page is mel_oc_kit_page of view_card_movie.php); the group C1 of the
+// buttons of its page (mel_oc_series_blocks; the page is mel_oc_kit_page of view_card_kit.php); the group C1 of the
 // page, the head of the episode in focus in the row in its place (mel_oc_c1_block); their changes by a step
 // (mel_oc_series_changes). Measures and places of the kit only (MelKit); the episodes, the history and the keys of a
 // series are of view_card_series.php.
 // PHP 5.3.6, firmware API only. Types in the PHPDoc: phpstan-types.neon of the repository.
-
-// The id of the group C1 of the page of the card (MelKit::facts of mel_catv_c1_places, "card_facts"): the block C1, or
-// the head of the episode in focus in its place - a step changes its children.
-define('MEL_OC_C1', 'card_facts');
 
 // What the first screen of the series of card $c on the kit shows (MelOcKit, read once a layout): the block C1 of its
 // tile as in the info panel (mel_catv_c1) - its line of facts the year and the seasons of the meta with an episode out
@@ -56,22 +52,23 @@ function mel_oc_series_kit($c, $more)
         'head' => $retry && $more ? array('', mel_tr($ui, 'card_about_series'), '') : null);
 }
 
-// The line of the seasons of the meta of card $c (MelKit::seasons_line $id, $w wide from the left of the word: the
-// columns 1-12 of the page): the word "Сезон", the numbers of its seasons, the count of each (mel_oc_count_text, the
-// episodes on the disk of the copies of episodes $lib_eps). The numbers of the seasons by its tabs: the keys of the
-// seasons of the meta, MelOcNav seasons.
+// The line of seasons $seasons of card $c (MelKit::seasons_line $id, $w wide from the left of the word: the columns 1-12
+// of the page): the word "Сезон", their numbers, the count of each (mel_oc_count_text, the episodes on the disk of the
+// copies of episodes $lib_eps). $seasons: of the layout (MelOcNav seasons, the keys of the seasons of the meta) - the
+// numbers by its tabs (mel_oc_season_k).
 /**
  * @param MelOcCard $c
+ * @param list<int> $seasons
  * @param array<string, list<MelLibCopy>> $lib_eps
  * @param int $w
  * @param string $id
  * @return MelKitSeasons
  */
-function mel_oc_seasons_line($c, $lib_eps, $w, $id = 'sn')
+function mel_oc_seasons_line($c, $seasons, $lib_eps, $w, $id = 'sn')
 {
     $labels = array();
     $counts = array();
-    foreach (array_keys($c['meta'] ? $c['meta']['seasons'] : array()) as $s)
+    foreach ($seasons as $s)
     {
         $labels[] = strval($s);
         $counts[] = mel_oc_count_text($c, $s, $lib_eps);
@@ -103,17 +100,6 @@ function mel_oc_count_text($c, $s, $lib_eps)
 function mel_oc_retry_on($c)
 {
     return !$c['meta'] && mel_cm_id($c['tile']) !== '';
-}
-
-// The width of a row of the first screen, the columns 1-12 of the wide page (the line of the seasons, the hint of what
-// DOWN shows).
-/**
- * @return int
- */
-function mel_oc_row_w()
-{
-    list(, $w) = MelKit::span('wide', 1, 12);
-    return $w;
 }
 
 // --- The row of the episodes.
@@ -284,20 +270,8 @@ function mel_oc_c1_block($c, $l, $pos)
 {
     $ep = mel_oc_ep_on($c, $pos);
     if ($ep)
-        return mel_oc_ep_head(MEL_OC_C1, $c, $ep, mel_oc_lib_ep_cur(mel_oc_page_in($l), $ep['s'], $ep['e']));
-    return MelKit::facts(MEL_OC_C1, $l['kit'] ? $l['kit']['d'] : array());
-}
-
-// What the series part of the page reads of $l (MelOcPageIn), none: empty.
-/**
- * @param MelOcPageIn $l
- * @return array{tabs: MelKitSeasons|null, seasons: list<int>, prog: array<string, array{float, float, bool}>, lib_eps: array<string, list<MelLibCopy>>, lib_cur: array<string, string>}
- */
-function mel_oc_page_in($l)
-{
-    return array('tabs' => isset($l['tabs']) ? $l['tabs'] : null, 'seasons' => isset($l['seasons']) ? $l['seasons'] : array(),
-        'prog' => isset($l['prog']) ? $l['prog'] : array(), 'lib_eps' => isset($l['lib_eps']) ? $l['lib_eps'] : array(),
-        'lib_cur' => isset($l['lib_cur']) ? $l['lib_cur'] : array());
+        return mel_oc_ep_head(MEL_OC_C1, $c, $ep, mel_oc_lib_ep_cur($l, $ep['s'], $ep['e']));
+    return MelKit::facts(MEL_OC_C1, $l['kit']['d']);
 }
 
 // The blocks of the series of card $c under its buttons at place $pos, each array(its gap to the block over it, the
@@ -316,21 +290,20 @@ function mel_oc_page_in($l)
  */
 function mel_oc_series_blocks($c, $l, $pos)
 {
-    $in = mel_oc_page_in($l);
     $on = $pos['z'] === 'row';
-    if ($in['tabs'])
+    if ($l['tabs'])
     {
-        $k = intval(array_search($pos['s'], $in['seasons'], true));
+        $k = mel_oc_season_k($l, $pos['s']);
         list($eps, $i, , $lo, $hi, $s) = mel_oc_row($c, $pos);
-        return array(array('m', MelKit::seasons($in['tabs'], $k, $pos['z'] === 'pill' ? $k : null)),
-            array('s', MelKit::strip($s, mel_oc_ep_cells($c, $in, $eps, $lo, $hi), $i, $on)));
+        return array(array('m', MelKit::seasons($l['tabs'], $k, $pos['z'] === 'pill' ? $k : null)),
+            array('s', MelKit::strip($s, mel_oc_ep_cells($c, $l, $eps, $lo, $hi), $i, $on)));
     }
     if (!mel_oc_retry_on($c))
         return array();
     $cell = MelKit::still(array('icon' => 'k_icon_rotate-ccw', 'title' => mel_tr($c['ui'], 'card_eps_failed'),
         'line' => mel_tr($c['ui'], 'card_eps_retry')));
     $tile = MelKit::strip(mel_oc_eps_strip(1, true), array($cell), 0, $on);
-    if (!$l['kit'] || !$l['kit']['head'])
+    if (!$l['kit']['head'])
         return array(array('m', $tile));
     $hint = MelKit::row(array(MelKit::image('', 0, MEL_K_TAB_H), MelKit::text($l['kit']['head'][1], MEL_K_PX_ROW_HINT,
         MEL_K_C_TEXT2), MelKit::icon('k_icon_chevron-down', MEL_K_ICON_ROW_HINT, MEL_K_C_TEXT2)), array(0, 'xs'), 'retry hint');
@@ -354,8 +327,8 @@ function mel_oc_series_changes($c, $l, $old, $new)
     $ch = array();
     if ($l['tabs'])
     {
-        $o = intval(array_search($old['s'], $l['seasons'], true));
-        $n = intval(array_search($new['s'], $l['seasons'], true));
+        $o = mel_oc_season_k($l, $old['s']);
+        $n = mel_oc_season_k($l, $new['s']);
         foreach (MelKit::seasons_step($l['tabs'], $o, $old['z'] === 'pill' ? $o : null, $n, $new['z'] === 'pill' ? $n : null)
             as $id => $v)
             $ch[] = mel_gc_change($id, $v[0], GCOMP_TRANSITION_NONE, $v[1]);

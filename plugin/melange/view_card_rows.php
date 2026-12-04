@@ -562,8 +562,9 @@ function mel_oc_load($key, $c, $l)
     $c['posters'] = mel_cm_posters_step($key, $c['tile'], $c['meta'], $c['posters'], MEL_CM_ROW_LIMIT, true);
     if ($c['pos']['z'] === 'down')
     {
-        $n = mel_oc_layout($c);
-        $c['pos']['p'] = mel_oc_stop_of(array_values($l['rows']), $n['rows'], $c['pos']['p']);
+        list($list) = mel_oc_strip_list($c);
+        list($rows) = mel_oc_stack($list);
+        $c['pos']['p'] = mel_oc_stop_of(array_values($l['rows']), $rows, $c['pos']['p']);
     }
     unset($c['nav']);
     MelOc::$cards[$key] = $c;

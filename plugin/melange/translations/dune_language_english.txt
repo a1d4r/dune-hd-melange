@@ -269,7 +269,6 @@ card_none_title = Without a Dune card
 card_no_history = Watch history will not be saved
 card_meta_failed = Title details did not load. Check the network and retry
 card_show_list = Show releases
-card_kind_movie = Movie
 card_watch = Watch
 card_dune = Dune card
 card_trailer = Trailer
