@@ -350,7 +350,7 @@ function mel_lpv_ep_play($mv, $lang, $f, $s, $e, $pos, $deadline)
 // lp_dl of row i of the live online list $st ("Открыть в приложении" of the panel "Действия"; mel_lpv_input has checked
 // the list) -> the system app chooser (mel_app_chooser) of a VIEW of its link with no type (owner 04.12.2026: with the
 // type of a video Android offers the player of the Dune, "Always"), the name of the file for the app (1DM) in
-// S.extra_filename: the prefix of mel_mt_names, no folder. The row as ENTER takes it (mel_lpv_act_row), its link as
+// S.extra_filename: the prefix of mel_lp_file_names, no folder. The row as ENTER takes it (mel_lpv_act_row), its link as
 // ENTER gives it to the player (mel_lpv_link: call, the first mirror that answers; not stream: the app is on the Dune,
 // no token of Lampac goes to it); else the windows of ENTER. The link is not logged.
 /**
@@ -373,7 +373,7 @@ function mel_lpv_app($in, $st)
     // percents.
     if (!preg_match('~^(https?)://([^#]+)~i', $l['url'], $m))
         return mel_lpv_failed($st['lang'], $r, 'no_link', '');
-    list($name) = mel_mt_names($st, $r, '');
+    list($name) = mel_lp_file_names($st, $r, '');
     mel_log("lampac: row $i, " . mel_ep_tag($st) . ', link ' . strtolower($m[1]) . ' -> app chooser');
     return mel_app_chooser('intent://' . str_replace(array("'", ';'), array('%27', '%3B'), $m[2]) . '#Intent;scheme=' .
         strtolower($m[1]) . ';action=android.intent.action.VIEW;S.extra_filename=' . rawurlencode($name) . ';end',
