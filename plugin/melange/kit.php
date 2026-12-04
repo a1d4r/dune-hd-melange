@@ -1059,6 +1059,11 @@ class MelKit extends MelKitComp
     {
         if (count($t['tabs']) < 2)
             return array();
+        // Out of the tabs (40 of 23, '4'): the nearest, for the tabs and the count as for the window.
+        $open0 = self::seasons_k($t, $open0);
+        $open1 = self::seasons_k($t, $open1);
+        $focus0 = $focus0 !== null ? self::seasons_k($t, $focus0) : null;
+        $focus1 = $focus1 !== null ? self::seasons_k($t, $focus1) : null;
         $id = $t['id'];
         $was = self::seasons_place($t, $focus0 !== null ? $focus0 : $open0, $focus0 !== null);
         $out = array();
@@ -1157,6 +1162,9 @@ class MelKit extends MelKitComp
         }
         else
         {
+            // Out of the tabs (40 of 23, '4'): the nearest, for the tabs and the count as for the window.
+            $open = self::seasons_k($t, $open);
+            $focus = $focus !== null ? self::seasons_k($t, $focus) : null;
             $place = self::seasons_place($t, $focus !== null ? $focus : $open, $focus !== null);
             $tabs = array();
             foreach ($t['tabs'] as $i => $tb)
