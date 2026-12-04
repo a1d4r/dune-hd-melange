@@ -633,23 +633,91 @@ class MelKit extends MelKitComp
     // the last column (the facts of a tile there), in it $kids at the top left of the posters - the panel of the rows
     // (list_place: a step moves it) and the ring of the focus (wall_cell_place of its row on the screen). A block of a
     // size of its own (fixed, as a group of w and h): its edges are of the posters, not of what it draws past them (the
-    // ring over the first row, the rows under the screen) - the gaps of a stack go by them.
+    // ring over the first row, the rows under the screen, the column of the marks) - the gaps of a stack go by them.
+    // $marks (null none): the column of the marks (marks) in the panel wall_side right of the posters, from their top,
+    // MEL_K_MARKS_W wide and as high as the rows.
     /**
      * @param int $n
      * @param list<MelGcComp> $kids
+     * @param MelGcComp|null $marks
      * @return MelKitItem
      */
-    public static function wall_box($n, $kids)
+    public static function wall_box($n, $kids, $marks = null)
     {
         $l = self::wall_list();
         $r = MEL_K_RING_W;
         $h = $n * $l['step'];
         $in = mel_gc_panel('wall_in', mel_gc_at($l['w'], $h, $r, $r), $kids);
-        $out = self::box(array(mel_gc_panel('wall', mel_gc_at($l['w'] + $r + 2 * MEL_K_WALL_GAP, $h + $r, -$r, -$r),
-            array($in), 0)), 0, 0, $l['w'], $h);
+        $defs = array(mel_gc_panel('wall', mel_gc_at($l['w'] + $r + 2 * MEL_K_WALL_GAP, $h + $r, -$r, -$r), array($in), 0));
+        if ($marks !== null)
+            $defs[] = mel_gc_panel('wall_side', mel_gc_at(MEL_K_MARKS_W, $h, $l['w'], 0), array($marks));
+        $out = self::box($defs, 0, 0, $l['w'], $h);
         $out['kind'] = 'list';
         $out['fixed'] = true;
         return $out;
+    }
+
+    // The column of the marks of the wall (the letters, the scale of the order of «Коллекция») as the panel $id
+    // MEL_K_MARKS_W wide and $h high at 0, 0 (wall_box stands it right of the posters, from their top): the marks
+    // $labels from its top a step $h / their count apart, each on the middle of its step and of the column - the column
+    // whole whatever their count, no scroll (the probe lib_grid_probe, owner 04.12.2026); mark $hi (the one of the tile
+    // in focus; -1 none) in text 1, the others text 3, MEL_K_PX_MARK; mark $on (the focus in the column; -1 none)
+    // MEL_K_PX_MARK_ON on_accent on the plate row_on, min(MEL_K_MARKS_ON_H, step + MEL_K_MARKS_ON_OUT) high and
+    // max(MEL_K_MARKS_ON_W, the text + 2 * MEL_K_MARKS_ON_PAD) wide. A mark wider than the column starts at its left
+    // edge: never over the posters.
+    /**
+     * @param string $id
+     * @param list<string> $labels
+     * @param int $h
+     * @param int $hi
+     * @param int $on
+     * @return MelGcComp
+     */
+    public static function marks($id, $labels, $h, $hi, $on)
+    {
+        $W = MEL_K_MARKS_W;
+        $step = $labels ? $h / count($labels) : 0;
+        $defs = array();
+        foreach ($labels as $i => $s)
+        {
+            $cy = $step * ($i + 0.5);
+            $px = $i === $on ? MEL_K_PX_MARK_ON : MEL_K_PX_MARK;
+            $tw = self::w($s, $px);
+            $x = max(0, intval(($W - $tw) / 2));
+            if ($i === $on)
+            {
+                $pw = max(MEL_K_MARKS_ON_W, $tw + 2 * MEL_K_MARKS_ON_PAD);
+                $ph = min(MEL_K_MARKS_ON_H, intval($step) + MEL_K_MARKS_ON_OUT);
+                $x0 = max(0, intval(($W - $pw) / 2));
+                $p = self::plate_at('row_on', $x0, intval(round($cy - $ph / 2)), $pw, $ph);
+                $defs = array_merge($defs, $p['defs']);
+                $x = $x0 + intval(($pw - $tw) / 2);
+            }
+            $t = self::text_at($s, $px, $i === $on ? MEL_K_C_ON_ACCENT : ($i === $hi ? MEL_K_C_TEXT1 : MEL_K_C_TEXT3), $x,
+                $cy);
+            $defs = array_merge($defs, $t['defs']);
+        }
+        return mel_gc_panel($id, mel_gc_at($W, $h, 0, 0), $defs);
+    }
+
+    // The room from the top of a block after $blocks in a place of a page of $kind from its line top ($gaps: those of
+    // the place, the last the one before that block) down to the line bottom of its grid: how high the column of the
+    // marks right of the wall is (marks; the wall that block). Not in the trace.
+    /**
+     * @param string $kind
+     * @param list<MelKitItem> $blocks
+     * @param list<int|string> $gaps
+     * @return int
+     */
+    public static function room_below($kind, $blocks, $gaps)
+    {
+        $t = self::$trace;
+        self::$trace = null;
+        $last = array_pop($gaps);
+        $s = self::stack($blocks, $gaps);
+        self::$trace = $t;
+        return intval(self::grid_line($kind, 'bottom') - self::grid_line($kind, 'top') - ($s['bottom'] - $s['top']) -
+            self::gap($last, 0, 'rest', $kind));
     }
 
     // --- The own dialog and the wait window over a screen (stage 6b-1): the builders. The keys, the state and the

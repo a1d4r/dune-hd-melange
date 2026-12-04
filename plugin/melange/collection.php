@@ -26,8 +26,11 @@ define('MEL_COLL_OTHER', '0–9');
 define('MEL_COLL_ABC_RU', 0);
 define('MEL_COLL_ABC_LAT', 1);
 define('MEL_COLL_ABC_OTHER', 2);
-// The marks the column holds (mel_coll_marks): more of them - the smaller alphabet one mark.
+// The letters of the column (mel_coll_marks): more of them - the smaller alphabet one mark.
 define('MEL_COLL_MARKS_MAX', 28);
+// The marks the column holds at most, its step then ~24 px (owner 04.12.2026): more of the scale by date - the oldest
+// years one mark "<year>" (mel_coll_marks).
+define('MEL_COLL_MARKS_FIT', 34);
 // The titles of "Наугад" not given again while there is another (mel_coll_random).
 define('MEL_COLL_RAND_KEEP', 10);
 
@@ -612,9 +615,12 @@ function mel_coll_mark($r, $sort, $since)
     return $sort === 'title' ? $r['letter'] : '—';
 }
 
-// The marks of the column of the shown $items (mel_coll_view) in the order $sort: each mark once, the place of its
-// first item. More of them than MEL_COLL_MARKS_MAX by title - the letters of the smaller alphabet (Latin of as many) one
-// mark A–Z or А–Я at the place of its first.
+// The marks of the column of the shown $items (mel_coll_view) in the order $sort: each mark once (its id, mel_coll_mark;
+// the screen makes the label of it), the place of its first item. More of them than MEL_COLL_MARKS_MAX by title - the
+// letters of the smaller alphabet (Latin of as many) one mark A–Z or А–Я at the place of its first; more than
+// MEL_COLL_MARKS_FIT by date - the oldest years one mark "<year>" ("<2004": before 2004, the oldest year kept) at the
+// place of its first, the column MEL_COLL_MARKS_FIT marks (owner 04.12.2026: «раньше <год>»; the titles of no date
+// their mark last).
 /**
  * @param list<int|string> $items
  * @param string $sort
@@ -636,6 +642,18 @@ function mel_coll_marks($items, $sort, $recs, $fr)
         $marks[$m] = array($m, $at);
         $abc[$m] = $r['abc'];
         $n[$r['abc']]++;
+    }
+    if ($sort === 'date' && count($marks) > MEL_COLL_MARKS_FIT)
+    {
+        // The titles of no date ('—', last) stay a mark of their own.
+        $none = isset($marks['—']) ? $marks['—'] : null;
+        unset($marks['—']);
+        $k = MEL_COLL_MARKS_FIT - ($none ? 1 : 0);
+        $out = array_slice(array_values($marks), 0, $k);
+        $out[$k - 1] = array('<' . $out[$k - 2][0], $out[$k - 1][1]);
+        if ($none)
+            $out[] = $none;
+        return $out;
     }
     if ($sort !== 'title' || count($marks) <= MEL_COLL_MARKS_MAX)
         return array_values($marks);

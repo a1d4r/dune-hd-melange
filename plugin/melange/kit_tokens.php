@@ -66,6 +66,8 @@ define('MEL_K_PX_KEY', 22);
 define('MEL_K_PX_BADGE', 18);
 define('MEL_K_PX_RATING', 30);
 define('MEL_K_PX_PAGE_TITLE', 48);
+define('MEL_K_PX_MARK', 22);
+define('MEL_K_PX_MARK_ON', 26);
 
 // Lines of a text in shares of its font size, one number each for the kit: desc, the descender - the bottom
 // of a text is its baseline + round(desc * size); mid, the line of a text - mid * size above its baseline,
@@ -150,6 +152,11 @@ define('MEL_K_WALL_BADGE_PAD', 10);
 define('MEL_K_WALL_BADGE_INSET', 8);
 define('MEL_K_WALL_BADGE_ICON', 22);
 define('MEL_K_WALL_BAR_H', 6);
+define('MEL_K_MARKS_W', 100);
+define('MEL_K_MARKS_ON_H', 40);
+define('MEL_K_MARKS_ON_OUT', 6);
+define('MEL_K_MARKS_ON_W', 44);
+define('MEL_K_MARKS_ON_PAD', 10);
 
 // The side panel on the right.
 define('MEL_K_PANEL_W', 576);
