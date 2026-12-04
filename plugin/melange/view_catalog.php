@@ -2860,6 +2860,7 @@ function mel_catv_info($in)
     $id = mel_catv_in($in, 'item_id');
     // The focus of the screen "На диске": its tick asks the meta of its row (mel_disk_focus_step).
     MelDisk::$focus = mel_disk_mid_of($id);
+    MelDisk::$focus_t = microtime(true);
     // A tile of "На TorrServer" (view_ts_row.php): its tile of the copy, the card of its movie by the history.
     $hash = mel_tsl_hash_of($id);
     if ($hash !== '')

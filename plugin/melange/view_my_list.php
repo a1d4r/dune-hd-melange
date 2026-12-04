@@ -666,11 +666,14 @@ function mel_mlv_view_asked($url)
 // meta of its tiles with no meta (mel_cpm_step of MelMlv::$miss, its order: the first tiles first) in what is left; of
 // MelMlv::$watch the row of the focus first (mel_disk_focus_step: one asked - no more of the queue in it), that alone past
 // MEL_MLV_TICK_MAX, its timer again while it is the screen (no line of the log of such a tick that asked nothing), a
-// tick of it with no timer set too (back from a card).
+// tick of it with no timer set too (back from a card); its focus moved within MEL_DISK_STILL_S on a row to ask
+// (mel_disk_focus_wait): no request, not counted, the timer again.
 // Some got: the view anew with the main screens of the catalog (mel_catv_mains_anew, the screen first, no post_action;
 // the row "Continue" with the rating after Back; the view sets the timer again itself, the focus by sel_state; not the
-// other screens of Fav opened; MelMlv::$inv, MelMlv::$inv_urls: the window of the invalidate); of the row of the focus
-// alone the screen alone. None got, more to ask: the timer again (mel_catv_all_again, mel_mlv_tick_ms); else nothing.
+// other screens of Fav opened; MelMlv::$inv, MelMlv::$inv_urls: the window of the invalidate); of "На диске" the main
+// screens at its last tick alone (none left to ask, the limit), the screen alone before it. Of the row of the focus
+// alone (its tiles of folder_movies, mel_disk_tiles: none changed), none got, more to ask: the timer again
+// (mel_catv_all_again, mel_mlv_tick_ms); else nothing.
 // Not the tick of the timer set (another screen, an old one): nothing. A line of the log of each.
 /**
  * @param string $url
@@ -685,6 +688,13 @@ function mel_mlv_tick($url)
         mel_log("$who: screen: tick: no step, " . (MelMlv::$tick_url === '' ? 'no timer on it' : 'a tick of another screen'));
         return null;
     }
+    $tab = $sc && MelMlv::$watch === $url ? $sc[1] : null;
+    $wait = $tab !== null ? mel_disk_focus_wait($tab) : 0;
+    if ($wait)
+    {
+        MelMlv::$tick_url = $url;
+        return mel_catv_all_again($url, max($wait, mel_mlv_tick_ms()));
+    }
     MelMlv::$tick_url = '';
     $n = ++MelMlv::$ticks;
     $t = microtime(true);
@@ -695,7 +705,6 @@ function mel_mlv_tick($url)
     // A card paired: its tile has ids now, its meta to ask (the tiles of no meta again, MelMlv::$miss).
     if ($pairs)
         mel_mlv_cells($url);
-    $tab = $sc && MelMlv::$watch === $url ? $sc[1] : null;
     $focus = 0;
     $got = $tab !== null ? mel_disk_focus_step($tab, MEL_CPM_TICK_S - (microtime(true) - $t), MEL_CPM_N - $rounds, $focus) : 0;
     $cpm = !$focus && $n <= MEL_MLV_TICK_MAX;
@@ -706,13 +715,14 @@ function mel_mlv_tick($url)
     $why = $tab !== null ? '' : ($n >= MEL_MLV_TICK_MAX ? 'limit' : mel_mlv_why());
     $left = count(mel_cpm_todo(MelMlv::$miss)) + (MelMlv::$cards ? count(mel_pg_link_queue(MelMlv::$cards)) : 0);
     $act = null;
-    if ($pairs + $got > 0)
+    if ($pairs || ($cpm && $got > 0))
     {
         MelMlv::$anew = $url;
         MelMlv::$inv = $url;
         MelMlv::$anew_t = microtime(true);
-        // The meta of the row of the focus alone (MelDisk::$meta): not of the main screens.
-        $act = $pairs || $cpm ? mel_catv_mains_anew(null, "after a tick of $url", array($url), false) : mel_catv_invalidate($url);
+        $last = $left === 0 || $n >= MEL_MLV_TICK_MAX || $why !== '';
+        $act = $last || !$sc || $sc[0] !== MEL_DISK_URL ? mel_catv_mains_anew(null, "after a tick of $url", array($url), false) :
+            mel_catv_invalidate($url);
         $urls = $act ? $act[GuiAction::data][PluginInvalidateFoldersActionData::media_urls] : array();
         MelMlv::$inv_urls = $urls;
         $what = count($urls) > 1 ? 'invalidate with the main screens' : 'invalidate';

@@ -32,6 +32,9 @@ define('MEL_DISK_SCREEN_META', 100);
 // r25: the meta of the tiles past them, of the row of the focus (mel_disk_focus_step), in the memory of php_server alone
 // (MelDisk::$meta, not cp_meta.json): this many titles at most, the oldest asked out first.
 define('MEL_DISK_MEM_MAX', 90);
+// r25: a tick of that screen asks the row of the focus only when the focus stood this many s (MelDisk::$focus_t): while
+// the user scrolls, no request holds the keys.
+define('MEL_DISK_STILL_S', 1.5);
 
 class MelDisk
 {
@@ -44,6 +47,9 @@ class MelDisk
     public static $focus = '';
     /** @var string */
     public static $done = '';
+    // When the last cat_info came (microtime; 0: none).
+    /** @var float */
+    public static $focus_t = 0.0;
     // Why the last step asked nothing of the row of the focus ('pause', 'server down'; '' none): its line of the log once.
     /** @var string */
     public static $why = '';
@@ -140,22 +146,24 @@ function mel_disk_row_ids($type)
 // (mel_cp_best_tile: the meta kept, else a tile of a row in memory - $map, mel_cp_tile_map; null: one pass of them; else
 // of MelDisk::$meta), else one of the fields of folder_movies (mel_lib_shown: read only then, again only when its files changed) - id of
 // the IMDb, else "tmdb:<TMDB>", else of no pair "dune:<movie_id>" (no ids: ENTER asks the pair), the poster icon_url,
-// the rating rate_imdb; $rec: the tile is of those fields. null: not a tile (mel_cat_tile).
+// the rating rate_imdb; $rec: the tile is of those fields. null: not a tile (mel_cat_tile). $meta false: of those fields
+// even with the meta.
 /**
  * @param string $mid
  * @param string $type
  * @param array<string, MelCatTile>|null $map
  * @param bool $rec
  * @param-out bool $rec
+ * @param bool $meta
  * @return MelCatTile|null
  */
-function mel_disk_tile($mid, $type, $map = null, &$rec = false)
+function mel_disk_tile($mid, $type, $map = null, &$rec = false, $meta = true)
 {
     $rec = false;
     list(, $imdb, $tmdb) = mel_disk_ids($mid, $type);
-    $t = $imdb !== '' || $tmdb !== '' ? mel_cp_best_tile($type, $imdb, $tmdb, $map) : null;
+    $t = $meta && ($imdb !== '' || $tmdb !== '') ? mel_cp_best_tile($type, $imdb, $tmdb, $map) : null;
     $key = mel_cpm_key($type, $imdb, $tmdb);
-    if (!$t && isset(MelDisk::$meta[$key]))
+    if (!$t && $meta && isset(MelDisk::$meta[$key]))
         $t = MelDisk::$meta[$key];
     if ($t)
         return $t;
@@ -169,7 +177,9 @@ function mel_disk_tile($mid, $type, $map = null, &$rec = false)
 
 // The tiles of the row of tab $tab ('' both), the first $max titles of mel_disk_titles, by "disk:<movie_id>" in its
 // order; $miss: those of the fields of folder_movies with a pair, in their order (array(type, IMDb, TMDB): the lazy
-// meta); $total: the titles of the row. folder_movies is read only for a tile with no meta.
+// meta); $total: the titles of the row. folder_movies is read only for a tile with no meta. The tiles past the first
+// MEL_DISK_SCREEN_META (of its screen of all of them) of those fields alone: a tick of the row of the focus changes no
+// tile (no screen built again, no poster changed), its meta is of the panel and ENTER (mel_disk_tile_of).
 /**
  * @param string $tab
  * @param int $max
@@ -186,13 +196,13 @@ function mel_disk_tiles($tab, $max = MEL_CATV_ROW_TILES, &$miss = null, &$total 
     $total = count($titles);
     $out = array();
     $map = null;
-    foreach ($titles as $e)
+    foreach ($titles as $k => $e)
     {
         if (count($out) >= $max)
             break;
         if ($map === null && $e['pair'] === 'yes')
             $map = mel_cp_tile_map();
-        $t = mel_disk_tile($e['mid'], $e['type'], $map, $rec);
+        $t = mel_disk_tile($e['mid'], $e['type'], $map, $rec, $k < MEL_DISK_SCREEN_META);
         if (!$t)
             continue;
         if ($rec && ($t['imdb_id'] !== '' || $t['_tmdbId'] !== ''))
@@ -350,6 +360,47 @@ function mel_disk_row_miss($tab)
     return $miss;
 }
 
+// r25: the meta to ask of the row of the focus of the screen of all the titles of tab $tab (mel_disk_focus_step):
+// mel_cpm_key => its type, the focus first; none - the focus done (MelDisk::$done).
+/**
+ * @param string $tab
+ * @return array<string, string>
+ */
+function mel_disk_focus_todo($tab)
+{
+    $titles = MelDisk::$focus !== MelDisk::$done ? mel_disk_titles($tab) : array();
+    $i = -1;
+    foreach ($titles as $k => $e)
+        $i = $i < 0 && $e['mid'] === MelDisk::$focus ? $k : $i;
+    $todo = array();
+    $start = $i - $i % MEL_CATV_ALL_COLS;
+    $row = $i >= 0 && $start + MEL_CATV_ALL_COLS > MEL_DISK_SCREEN_META ? array_slice($titles, $start, MEL_CATV_ALL_COLS) : array();
+    foreach ($row ? array_merge(array($titles[$i]), $row) : array() as $e)
+    {
+        $t = mel_disk_tile($e['mid'], $e['type'], null, $rec);
+        $key = $t && $rec ? mel_cpm_key($t['type'], $t['imdb_id'], $t['_tmdbId']) : '';
+        if ($key !== '' && !array_key_exists($key, MelDisk::$meta))
+            $todo[$key] = $t['type'];
+    }
+    if (!$todo)
+        MelDisk::$done = MelDisk::$focus;
+    return $todo;
+}
+
+// r25: ms till the focus of that screen stood MEL_DISK_STILL_S (MelDisk::$focus_t) when its row has meta to ask
+// (mel_disk_focus_todo); 0: ask now.
+/**
+ * @param string $tab
+ * @return int
+ */
+function mel_disk_focus_wait($tab)
+{
+    $ago = microtime(true) - MelDisk::$focus_t;
+    if ($ago < 0 || $ago >= MEL_DISK_STILL_S || !mel_disk_focus_todo($tab))
+        return 0;
+    return (int) ceil(1000 * (MEL_DISK_STILL_S - $ago));
+}
+
 // r25: a tick of the screen of all the titles of tab $tab (mel_mlv_tick): the meta of the tiles with none (mel_disk_tile:
 // of folder_movies; a failure not again) of the row of MEL_CATV_ALL_COLS of the focus (MelDisk::$focus) that ends past
 // the first MEL_DISK_SCREEN_META, the focus first, in $limit s (mel_cpm_ask_some: a batch of MEL_CPM_STEP_PAR, else $n
@@ -367,25 +418,9 @@ function mel_disk_focus_step($tab, $limit, $n, &$asked = 0)
 {
     $t0 = microtime(true);
     $asked = 0;
-    $titles = MelDisk::$focus !== MelDisk::$done ? mel_disk_titles($tab) : array();
-    $i = -1;
-    foreach ($titles as $k => $e)
-        $i = $i < 0 && $e['mid'] === MelDisk::$focus ? $k : $i;
-    $todo = array();
-    $start = $i - $i % MEL_CATV_ALL_COLS;
-    $row = $i >= 0 && $start + MEL_CATV_ALL_COLS > MEL_DISK_SCREEN_META ? array_slice($titles, $start, MEL_CATV_ALL_COLS) : array();
-    foreach ($row ? array_merge(array($titles[$i]), $row) : array() as $e)
-    {
-        $t = mel_disk_tile($e['mid'], $e['type'], null, $rec);
-        $key = $t && $rec ? mel_cpm_key($t['type'], $t['imdb_id'], $t['_tmdbId']) : '';
-        if ($key !== '' && !array_key_exists($key, MelDisk::$meta))
-            $todo[$key] = $t['type'];
-    }
+    $todo = mel_disk_focus_todo($tab);
     if (!$todo)
-    {
-        MelDisk::$done = MelDisk::$focus;
         return 0;
-    }
     list($put, $asked, $got, $par) = mel_cpm_ask_some($todo, $t0, $limit, MEL_CPM_STEP_PAR, $n);
     foreach ($put as $key => $tile)
     {
