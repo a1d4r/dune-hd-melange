@@ -28,10 +28,37 @@ Movies and series from the disk appear in the On disk row of the catalog, newest
 
    <img src="../screenshots/library-next-missing.jpg" alt="Dialog: Episode S3 E5 is not on the disk, with the buttons Choose a release and Stop" width="100%">
 
+## Collection
+
+All movies and series from your disk on one wall of posters, with a filter and a search.
+
+1. On the Movies or Series tab, open the Collection (the disk icon on the bar at the top, after the TorrServer icon) or pick "Collection" in **POP UP**. The icon appears when the Dune media library has at least one movie or series.
+
+   <!-- frame: the bar at the top of the catalog, focus on the disk icon -->
+
+2. The screen shows all movies and series by title. **ENTER** on a poster opens its card. The column on the right has letters: move to a letter and press **ENTER** to jump to it.
+
+   <!-- frame: the Collection wall, the buttons Filter, By title, Random, the letters on the right -->
+
+3. To choose what to watch, press "Filter" and pick a genre, years, a rating, a length or "Not watched". Each choice shows how many titles are left. What you picked appears above the wall.
+
+   <!-- frame: the Filter panel with Genre open, numbers next to the choices -->
+
+4. "Random" opens the card of a random title from the wall you haven't watched. The sort button next to it orders the wall by rating, year, file date or length.
+
+5. To find a movie by title, press **SEARCH** or the magnifier button and type part of the title. It searches only the Collection.
+
+   <!-- frame: the wall with the chip Search: … -->
+
+6. The parts of a franchise are one tile with the number of parts. **ENTER** on it opens its parts by year. "Continue" plays the first part you haven't watched; parts that aren't on the disk are dim, with "Not on disk".
+
+   <!-- frame: the franchise screen, a dim part with Not on disk -->
+
 ## If it didn't work
 
 - No "From disk" line and no icons: the file isn't in "My Collection" on your Dune. Open the movie in the Dune Movies catalog: if the file isn't there, Melange can't see it either.
 - The poster has a disk icon, but the card has no "From disk" line: the disk isn't connected right now.
+- A movie isn't in the Collection: the file has no card in the Dune media library. Link it to one in "My Collection" on your Dune.
 - "The disk with the movie is not responding" or "The disk with the episode is not responding": the NAS or the disk took longer than 25 seconds to wake up. Press "Retry".
 
 Next: [Search](search.en.md) · [Contents](README.en.md)

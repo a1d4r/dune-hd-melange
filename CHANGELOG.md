@@ -2,6 +2,13 @@
 
 **English version**
 
+## Unreleased
+- **The "Collection" screen: every movie and series on your disk in one place.** All movies and series from the Dune media library are now on one wall of posters. To open it, pick the disk icon on the bar at the top of the catalog (after the TorrServer icon) or "Collection" in **POP UP**. The icon and the item appear when the media library has at least one movie or series.
+- **"Filter" in the Collection.** The "Filter" button picks titles by genre, years, IMDb rating, length (with the time the movie would end by the Dune clock), quality, watched or not, and movies or series. Each choice shows how many titles are left. What you picked stays above the wall as chips; ENTER on a chip opens that choice again.
+- **Sort, letters and "Random".** The sort button orders the wall by title, rating, year, file date or length. The column on the right jumps to a letter, or, in other sorts, to a rating, a decade or a month. "Random" opens the card of a title from the wall you haven't watched.
+- **Search the collection.** **SEARCH**, the magnifier button or "Search the collection" in **POP UP** opens the Dune keyboard and finds titles only in your collection.
+- **Franchises as one tile.** In the title order with no filter, the parts of a franchise from the disk are one tile with the number of parts. ENTER opens the screen of the franchise: its parts by year and the "Continue" button for the first part you haven't watched. Parts that aren't on the disk are dim, with "Not on disk".
+
 ## 0.75.1 — 04.12.2026
 - Fixed: with a large media library, the "Show all" screen of the "On disk" row froze the remote and swapped posters on screen. Row tiles now show the poster, title and rating from the Dune media library, and the info panel shows the background, logo and description from Melange. The panel fills in once Melange gets the data, even if the focus stays on the tile.
 
@@ -409,6 +416,13 @@ First public release. What it does:
 ---
 
 **Russian version**
+
+## Не выпущено
+- **Раздел «Коллекция»: все фильмы и сериалы с диска в одном месте.** Фильмы и сериалы из медиатеки Дюны теперь собраны на одной стене постеров. Откройте её значком диска на полосе сверху в каталоге (после значка TorrServer) или пунктом «Коллекция» в **POP UP**. Значок и пункт появляются, когда в медиатеке есть хотя бы один фильм или сериал.
+- **«Подобрать» в «Коллекции».** Кнопка «Подобрать» отбирает фильмы по жанру, годам, рейтингу IMDb, длительности (с тем, во сколько фильм кончится по часам Дюны), качеству, просмотру и типу: фильмы или сериалы. У каждого варианта видно, сколько останется. Выбранное стоит над стеной чипами, ENTER на чипе снова открывает этот выбор.
+- **Сортировки, буквы и «Наугад».** Кнопка сортировки ставит стену по названию, рейтингу, году, дате файла или длительности. Колонка справа переносит к букве, а при других сортировках — к рейтингу, десятилетию или месяцу. «Наугад» открывает карточку непросмотренного фильма со стены.
+- **Поиск по коллекции.** **SEARCH**, кнопка с лупой или «Поиск по коллекции» в **POP UP** открывают клавиатуру Дюны и ищут только по своей коллекции.
+- **Франшиза одной плиткой.** В порядке по названию без фильтра части франшизы с диска собраны в одну плитку с числом частей. ENTER открывает экран франшизы: части по году, кнопка «Продолжить» для первой непросмотренной части, а части, которых на диске нет, — тусклые с «Нет на диске».
 
 ## 0.75.1 — 04.12.2026
 - Исправлено: на экране «Показать все» ряда «На диске» с большой медиатекой подвисал пульт, а постеры менялись на глазах. Теперь плитки ряда показывают постер, название и рейтинг из медиатеки Дюны, а инфопанель — фон, логотип и описание из Melange. Панель заполняется, как только Melange получит данные, даже если не уходить с плитки.
