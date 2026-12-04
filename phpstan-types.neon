@@ -416,6 +416,7 @@ parameters:
         MelKpDesc: '''
             array{
                 title?: string,
+                tag?: string,
                 sub?: string,
                 dim?: string,
                 note?: string,

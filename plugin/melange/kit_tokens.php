@@ -68,6 +68,7 @@ define('MEL_K_PX_RATING', 30);
 define('MEL_K_PX_PAGE_TITLE', 48);
 define('MEL_K_PX_MARK', 22);
 define('MEL_K_PX_MARK_ON', 26);
+define('MEL_K_PX_BTN_SM', 26);
 
 // Lines of a text in shares of its font size, one number each for the kit: desc, the descender - the bottom
 // of a text is its baseline + round(desc * size); mid, the line of a text - mid * size above its baseline,
@@ -103,6 +104,8 @@ define('MEL_K_LIST_RULE', 2);
 define('MEL_K_ROW_ON_H', 60);
 define('MEL_K_BTN_H', 64);
 define('MEL_K_BTN_PAD', 28);
+define('MEL_K_BTN_SM_H', 52);
+define('MEL_K_BTN_SM_PAD', 20);
 define('MEL_K_PLATE_H', 40);
 define('MEL_K_PLATE_PAD', 11);
 define('MEL_K_PLATE_CAP', 18);

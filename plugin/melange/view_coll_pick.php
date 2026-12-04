@@ -46,6 +46,28 @@ function mel_cv_opt_label($f, $o, $lang)
     return mel_tr($lang, "coll_{$f}_$o");
 }
 
+// The label of the chip of field $f of the filter with its options $on (ids) in language $lang: the labels of the
+// options (mel_cv_opt_label) by ", ", of the rating «IMDb от 7», of the years before the oldest decade «до 1980-х»; cut
+// with "…" to MEL_K_WALL_CHIP_TEXT_W in the text of a chip (MEL_K_PX_BTN_SM; two genres go whole).
+/**
+ * @param string $f
+ * @param list<string> $on
+ * @param string $lang
+ * @return string
+ */
+function mel_cv_chip_label($f, $on, $lang)
+{
+    $fields = mel_coll_fields();
+    $l = array();
+    foreach ($on as $o)
+        $l[] = $f === 'years' && $o === 'old' ? str_replace('{y}', $fields['years']['opts'][count($fields['years']['opts']) - 2],
+            mel_tr($lang, 'coll_chip_old')) : mel_cv_opt_label($f, $o, $lang);
+    $s = implode(', ', $l);
+    if ($f === 'rate')
+        $s = str_replace('{v}', $s, mel_tr($lang, 'coll_chip_rate'));
+    return MelKit::cut($s, MEL_K_PX_BTN_SM, '', MEL_K_WALL_CHIP_TEXT_W);
+}
+
 // What view $v shows of all in language $lang: «46 из 831» (n of total).
 /**
  * @param MelCollView $v
@@ -91,9 +113,9 @@ function mel_cv_pick_opts($v, $f, $lang)
     return $out;
 }
 
-// The panel «Подобрать» of screen $url of view $v (its filter) in language $lang (MelKpDesc): «N из M» under the title;
-// the fields, each its value (the labels of the options on, else «любой» of the field) and its options as a submenu
-// with live coll_pick of the field; «Сбросить» with live coll_pick of no field.
+// The panel «Подобрать» of screen $url of view $v (its filter) in language $lang (MelKpDesc, tag coll_pick: mel_kp_renew
+// renews only it): «N из M» under the title; the fields, each its value (the labels of the options on, else «любой» of
+// the field) and its options as a submenu with live coll_pick of the field; «Сбросить» with live coll_pick of no field.
 /**
  * @param string $url
  * @param MelCollView $v
@@ -122,7 +144,8 @@ function mel_cv_pick_desc($url, $v, $lang)
     }
     $reset = array('id' => 'reset', 'label' => mel_tr($lang, 'coll_reset'), 'icon' => 'k_icon_rotate-ccw',
         'live' => mel_input('coll_pick', array('from' => $url, 'f' => '')));
-    return array('title' => mel_tr($lang, 'coll_pick'), 'sub' => $of, 'groups' => array($items, array($reset)));
+    return array('title' => mel_tr($lang, 'coll_pick'), 'tag' => 'coll_pick', 'sub' => $of,
+        'groups' => array($items, array($reset)));
 }
 
 // ENTER on «Подобрать» of screen $url of state $st (sel_state $json) of view $v: the panel over the screen, its record
@@ -145,7 +168,8 @@ function mel_cv_pick_open($url, $json, $v, $lang, $f = '')
 }
 
 // The filter of state $S with field $f its options $on (the ids, kp_on of the kit: JSON), '' - every field off
-// («Сбросить»); a field not of mel_coll_fields: null.
+// («Сбросить»); none or every option of the field on - the field off, no key (as mel_coll_view has it: no chip); a
+// field not of mel_coll_fields: null.
 /**
  * @param array<string, int> $S
  * @param string $f
@@ -161,20 +185,22 @@ function mel_cv_pick_filter($S, $f, $on)
         return null;
     $ids = is_string($on) ? json_decode($on, true) : null;
     $bit = array_flip($fields[$f]['opts']);
-    $m = 0;
+    $m = $all = 0;
+    foreach ($bit as $i)
+        $all |= 1 << $i;
     foreach (is_array($ids) ? $ids : array() as $id)
         $m |= is_string($id) && isset($bit[$id]) ? 1 << $bit[$id] : 0;
     unset($S[$f]);
-    if ($m !== 0)
+    if ($m !== 0 && $m !== $all)
         $S[$f] = $m;
     return $S;
 }
 
 // coll_pick: a check of field $in->f (its options $in->kp_on; '' - «Сбросить») in the panel of screen $url of state $S:
-// the filter so, the wall from its start (mel_cv_anew: the focus on the buttons stays there, else on the first tile; no
-// title - on «Сбросить фильтр») behind the panel, the row of the buttons, the column and the panel anew - one
-// change_gcomps; the filter it has, a field not
-// known: nothing. A line of the log: the field, the titles shown, the changes, the time, no title.
+// the filter so, the wall from its start behind the panel (the focus of mel_cv_anew: opened from a button or a chip, on
+// it again at the close - gone, the nearest left of it; from the wall on the first tile, none - on «Сбросить фильтр»),
+// the row of the buttons, the column and the panel anew - one change_gcomps; the filter it has, a field not known:
+// nothing. A line of the log: the field, the titles shown, the changes, the time, no title.
 /**
  * @param string $url
  * @param MelCvState $S

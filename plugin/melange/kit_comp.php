@@ -145,9 +145,12 @@ class MelKitComp extends MelKitLayout
     // in it); the left of the plate at
     // $x, its centre and the line of the label at $y. $state: '' on the surface (btn),
     // focus white on the accent (btn_on), off (disabled) text 3 on the
-    // surface, line text 1 in an outline MEL_K_BTN_LINE (btn_line, the chips of
-    // a filter over the wall of «Коллекция»: B3); one geometry for all four, so a screen changes the state by
-    // the children of a panel of the same id (group). $o['w']: its least
+    // surface, line text 1 in an outline MEL_K_BTN_LINE (btn_line: an outline
+    // button, a chip of a filter); one geometry for all four, so a screen changes the state by
+    // the children of a panel of the same id (group). $o['size']: 'sm' - the
+    // small button, MEL_K_BTN_SM_H high, the label MEL_K_PX_BTN_SM between
+    // the pads MEL_K_BTN_SM_PAD (in a row of buttons it stands on their middle
+    // by its line, as every plate); another size: logged, the button. $o['w']: its least
     // width, the content centred in it (a button whose label changes keeps
     // its width). The label is never cut: wider than $o['w'], logged and set
     // whole. label_base: the baseline of its label.
@@ -165,20 +168,26 @@ class MelKitComp extends MelKitLayout
         // Rounded once here: text and row would each round a half pixel again.
         $y = (int) round($y);
         $state = self::state('button', $state, array('focus', 'off', 'line'));
+        $size = isset($o['size']) ? (string) $o['size'] : '';
+        if ($size !== '' && $size !== 'sm')
+            self::once("button size $size", "kit: button: no size '$size', the button");
+        $sm = $size === 'sm';
+        $h = $sm ? MEL_K_BTN_SM_H : MEL_K_BTN_H;
+        $pad = $sm ? MEL_K_BTN_SM_PAD : MEL_K_BTN_PAD;
         $fg = $state === 'off' ? MEL_K_C_TEXT3 : ($state === 'focus' ? MEL_K_C_ON_ACCENT : MEL_K_C_TEXT1);
-        $c = self::text_at($label, MEL_K_PX_ROW, $fg, 0, $y);
+        $c = self::text_at($label, $sm ? MEL_K_PX_BTN_SM : MEL_K_PX_ROW, $fg, 0, $y);
         if ($icon !== '')
             $c = self::row_at(array(self::icon($icon, MEL_K_ICON_BUTTON, $fg), $c),
                 MEL_K_ICON_GAP_BUTTON, 0, $y, 'button');
         $cw = $c['x1'] - $c['x0'];
-        $w = $cw + 2 * MEL_K_BTN_PAD;
+        $w = $cw + 2 * $pad;
         $min = isset($o['w']) ? (int) $o['w'] : 0;
         if ($min && $w > $min)
             mel_log("kit: button '$label' is $w px wide, more than $min");
         $w = max($w, $min);
         $c = self::move($c, $x + intval(($w - $cw) / 2) - $c['x0'], 0);
         $p = self::plate_at($state === 'focus' ? 'btn_on' : ($state === 'line' ? 'btn_line' : 'btn'), $x,
-            $y - intval(MEL_K_BTN_H / 2), $w, MEL_K_BTN_H);
+            $y - intval($h / 2), $w, $h);
         $out = self::on('button', $p, $c);
         // Not base: a row sets a button by its line, as every plate.
         if (isset($c['base']))

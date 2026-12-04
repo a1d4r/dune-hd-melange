@@ -9,7 +9,9 @@
 // (MelOvlScreen, kit_ovl.php): the shade and the panel become the children of ovl, the map of the panel (UP, DOWN,
 // LEFT, RIGHT, ENTER, RETURN to kp_key with the owner) takes the place of that of the screen. Its description
 // (MelKpDesc), one of:
-//   a menu   title, sub (optional), dim ('dim', the default, or 'dim_strong'), note (optional, under the lines), cur
+//   a menu   title, tag (optional: the mark of the panel - mel_kp_renew renews only an open one of the same tag, not
+//            another panel put in its place since), sub (optional), dim ('dim', the default, or 'dim_strong'), note
+//            (optional, under the lines), cur
 //            (optional: the id of the item the cursor opens on), open (optional, true: mel_kp_open puts the submenu of
 //            the item of cur over the panel at once - LEFT and RETURN go back to the panel on that item), groups:
 //            lists of items (MelKpItem), an item array('id', 'label', 'icon', 'detail', 'value', 'picked', 'way', and
@@ -20,7 +22,7 @@
 //            «all», '' none: checked when no item is - no choice is all of them; ENTER on it unchecks the items),
 //            all_mode (optional, of a list with «all»: 'every' - the line «all» is checked when every item is, ENTER
 //            on it checks them all),
-//            items: array('id', 'label', 'count', 'on', 'dim' - the label in text 3: an option of no title), move
+//            items: array('id', 'label', 'count', 'on', 'dim' - the label in text 3: an item that leads to nothing), move
 //            (the label of the hint «› Переместить»: RIGHT takes a line; '' none), done (none: no line «Готово»):
 //            array('label', 'count' - «Выбрано: {n} из {m}», 'count_all' - optional, of a list with «all»: the count
 //            with no item checked, «Выбрано: все», 'act' - run after the close, its choice by mel_kp_done),
@@ -680,7 +682,8 @@ function mel_kp_live_act($f)
 // each submenu on it that of the item the cursor of the panel under it is on (it opened it), the cursor and the scroll
 // of each kept (within its lines), the checks those of $d; sel_state $sel of the screen from now (its changes and the
 // close give it). -> the change of the panel on screen (the children of kp_pnl, as a build of it whole), the children
-// of kp_dim too when its shade is another; no panel of that owner open: null.
+// of kp_dim too when its shade is another; no panel of that owner open, or one of another tag (the panel of $d gone,
+// another put in its place): null.
 /**
  * @param string $owner
  * @param MelKpDesc $d
@@ -693,6 +696,12 @@ function mel_kp_renew($owner, $d, $sel)
     if (!$st || !$st['open'] || !isset($st['kp']))
         return null;
     $was = $st['kp']['stack'];
+    $tag = isset($d['tag']) ? $d['tag'] : '';
+    if ((isset($was[0]['desc']['tag']) ? $was[0]['desc']['tag'] : '') !== $tag)
+    {
+        mel_log("kit panel: renew of '$tag': another panel open, none");
+        return null;
+    }
     $stack = array();
     foreach ($was as $k => $old)
     {

@@ -31,8 +31,8 @@
 //   - a php_server restart: all of them (memory only).
 //
 // The state in hand, the contract: the code of a screen calls only the open of an overlay (mel_kp_open,
-// mel_dlg_open, mel_wait_open, mel_lib_win_open), mel_ovl_open_on, mel_ovl_drop, mel_kp_done and mel_wt_done - they find
-// the state by the owner. mel_ovl_st, mel_ovl_set, mel_ovl_shown and mel_ovl_close work on the one in hand whoever its owner is:
+// mel_dlg_open, mel_wait_open, mel_lib_win_open), mel_ovl_open_on, mel_ovl_drop, mel_kp_done, mel_kp_renew and
+// mel_wt_done - they find the state by the owner. mel_ovl_st, mel_ovl_set, mel_ovl_shown and mel_ovl_close work on the one in hand whoever its owner is:
 // only for the files of the overlays, and only after mel_ovl_stale($in) or mel_ovl_open in the same request.
 //
 // The gate, one for every screen (mel_ovl_under, the first thing mel_handle_user_input does): under its open overlay

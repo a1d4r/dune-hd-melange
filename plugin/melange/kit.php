@@ -213,7 +213,7 @@ class MelKit extends MelKitComp
     //             from both sides); move, a line taken by «Переместить»: focus and ⇅ on the right (k_icon_arrow-up-down
     //             MEL_K_ICON_PANEL_MOVE);
     //   label     MEL_K_PX_ROW, MEL_K_PANEL_INSET + MEL_K_PANEL_INNER from the left, after the icon or the square;
-    //             dim (an option of no title): in text 3 off focus;
+    //             dim (an item that leads to nothing, greyed but there): in text 3 off focus;
     //   icon      k_icon_* ('' or none: no icon), or check (true or false: k_icon_square-check, k_icon_square; an
     //             unchecked square text 3 off focus), MEL_K_ICON_PANEL (its strokes from the left, its place that
     //             wide: icon_slot) -MEL_K_ICON_GAP_PANEL- the label;
@@ -658,21 +658,23 @@ class MelKit extends MelKitComp
         return $out;
     }
 
-    // The note in the place of the wall when it shows nothing (the filter of «Коллекция» left no title: «Ничего не
-    // нашлось» and «Сбросить фильтр»): the panel $id at the top left of the wall (a kid of wall_box), as wide as the wall
-    // and MEL_K_WALL_STEP high, its $blocks stacked m apart from its top, each centred on the wall; no block - the panel
-    // empty (a change of its children fills it).
+    // The note in the place of the wall when it shows nothing (a text and a button under it): the panel $id at the top
+    // left of the wall (a kid of wall_box), as wide as the wall and $h high (the room of the wall on the screen), its
+    // $blocks stacked m apart, each centred on the wall, the stack in the middle of $h (what is seen of it: the top of
+    // the first block to the bottom of the last, height); no block - the panel empty (a change of its children fills
+    // it).
     /**
      * @param string $id
      * @param list<MelKitItem> $blocks
+     * @param int $h
      * @return MelGcComp
      */
-    public static function wall_note($id, $blocks)
+    public static function wall_note($id, $blocks, $h)
     {
         $l = self::wall_list();
-        $s = $blocks ? self::stack_at($blocks, 'm', 0, 'wall note', array('align' => 'center', 'x' => 0, 'w' => $l['w'])) :
-            null;
-        return mel_gc_panel($id, mel_gc_at($l['w'], MEL_K_WALL_STEP, 0, 0), $s !== null ? $s['defs'] : array());
+        $s = $blocks ? self::stack_at($blocks, 'm', (int) round(($h - self::height($blocks, 'm')) / 2), 'wall note',
+            array('align' => 'center', 'x' => 0, 'w' => $l['w'])) : null;
+        return mel_gc_panel($id, mel_gc_at($l['w'], $h, 0, 0), $s !== null ? $s['defs'] : array());
     }
 
     // The column of the marks of the wall (the letters, the scale of the order of «Коллекция») as the panel $id
