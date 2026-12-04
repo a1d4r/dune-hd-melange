@@ -67,32 +67,21 @@ define('MEL_OC_STEP', 420);
 define('MEL_OC_MIN_STEP', 40);
 define('MEL_OC_SHOW_BOTTOM', 1020);
 define('MEL_OC_INK', 10);
-// The first screen (design-own-card.md, B): lines of the panel, the description in 30 px lines
-// DESC_LH apart from under the director (or the genres) down to DESC_BOTTOM; buttons BTN_H high
+// The first screen (design-own-card.md, B): lines of the panel (a series; a movie: the page of the kit,
+// view_card_movie.php), the description in 30 px lines DESC_LH apart; buttons BTN_H high
 // at BTN_Y, the text PAD from the edges (and the icon of "Watch" ICON_W more), GAP apart; CAP: the
 // rounded ends (PNG), a rect between them; the hint at the line of the cast, its right edge at HINT_R, its arrow
 // HINT_ARROW_DX after the text.
-// A movie, variant Б of the fifth pass (owner 20.11.2026, design-local-library.md, v10_B_*.png): under the director 4
-// lines of the description down to the buttons; the line of the history of the catalog (mel_oc_hist: its place and
-// look, mel_pg_info_line) takes the 4th, the line of the copy on the disk ("С диска", MEL_OC_LIB_Y of
-// view_card_lib.php) or the line why at LINE_Y (no copy, mel_oc_why: the meta failed - cat_row_failed, else no card of
-// the Dune - card_no_history) the 3rd - those over them go too: the description 3 lines with the history alone, 2 with
-// either line, the slot of the history empty when there is none; the buttons and the rows do not move. DESC_BOTTOM:
-// the bottom of the slot of the history - that of the line of the panel of the catalog (mel_catv_hist_y in a panel at
-// MEL_CATV_PANE_Y, MEL_PG_INFO_H high), 589.
 define('MEL_OC_FACTS_Y', 269);
 define('MEL_OC_GENRES_Y', 315);
 define('MEL_OC_DIRECTOR_Y', 361);
 define('MEL_OC_DESC_LH', 42);
-define('MEL_OC_DESC_BOTTOM', MEL_CATV_PANE_Y + mel_catv_hist_y() + MEL_PG_INFO_H);
 define('MEL_OC_BTN_Y', 602);
 define('MEL_OC_BTN_H', 64);
 define('MEL_OC_BTN_PAD', 32);
 define('MEL_OC_ICON_W', 34);
 define('MEL_OC_BTN_GAP', 20);
 define('MEL_OC_CAP', 12);
-// The line why: its capitals on those of the 3rd line of the description (532), as the line "С диска".
-define('MEL_OC_LINE_Y', 512);
 // The height of a label of the card smaller than the lines of the panel (24 px: mel_oc_label), of the lines over the
 // buttons; their text MEL_OC_LINE_PX. The bar of the progress of an episode on its still BAR_H high.
 define('MEL_OC_LINE_H', 34);
@@ -817,17 +806,16 @@ function mel_oc_head($c, $l, $pos)
 function mel_oc_hd($c, $l, $pos)
 {
     $ep = mel_oc_ep_on($c, $pos);
-    return $ep ? mel_oc_ep_head($c, $ep, mel_oc_lib_ep_cur($l, $ep['s'], $ep['e'])) : mel_oc_head_lines($c, $l);
+    return $ep ? mel_oc_ep_head($c, $ep, mel_oc_lib_ep_cur($l, $ep['s'], $ep['e'])) : mel_oc_head_lines($c);
 }
 
-// The lines of the panel (x of the catalog), the description to the top of the highest line over the buttons (a movie,
-// over_y of mel_oc_first_movie: DESC_BOTTOM without one); a series: DESC_GAP_SER, DESC_LH_SER, DESC_BOTTOM_SER.
+// The lines of the panel of a series (x of the catalog), the description DESC_GAP_SER under them, DESC_LH_SER apart down
+// to DESC_BOTTOM_SER.
 /**
  * @param MelOcCard $c
- * @param MelOcNav $l
  * @return list<array<string, mixed>>
  */
-function mel_oc_head_lines($c, $l)
+function mel_oc_head_lines($c)
 {
     $x0 = MEL_CATV_CARD_X;
     // The line of facts in a panel at the x of the catalog: its labels are at x of the panel.
@@ -853,11 +841,9 @@ function mel_oc_head_lines($c, $l)
             MEL_CATV_LINE_PX, MEL_CATV_TEXT_COLOR);
         $y += MEL_CATV_LINE_H;
     }
-    $ser = $l['kind'] === 'series';
-    $y += $ser ? MEL_OC_DESC_GAP_SER : 14;
-    $lh = $ser ? MEL_OC_DESC_LH_SER : MEL_OC_DESC_LH;
-    $bottom = $ser ? MEL_OC_DESC_BOTTOM_SER : $l['over_y'];
-    $n = max(0, intval(($bottom - $y) / $lh));
+    $y += MEL_OC_DESC_GAP_SER;
+    $lh = MEL_OC_DESC_LH_SER;
+    $n = max(0, intval((MEL_OC_DESC_BOTTOM_SER - $y) / $lh));
     $desc = $c['meta'] && $c['meta']['description'] !== '' ? $c['meta']['description'] : $c['tile']['description'];
     foreach (mel_gc_wrap(mel_clean($desc), MEL_CATV_LINE_PX, MEL_CATV_TEXT_W, $n, true) as $i => $line)
         $d[] = mel_oc_label($x0, $y + $i * $lh, MEL_CATV_TEXT_W, $line, MEL_CATV_LINE_PX, MEL_CATV_TEXT_COLOR);
@@ -1096,11 +1082,11 @@ function mel_oc_stops($bands, $strips, $about, $off)
 // first of them under the buttons), the width of the title of the first row (tw: before the hint
 // of a movie, TITLE_W at most), what the first screen alone shows (what the keys need,
 // MelOcNav), the components of "About" under the rows (the rows over them by the place,
-// mel_oc_window). The first screen alone: the lines over the buttons (a movie: the line of its history, read here
-// once a request, and that of its copy or why, mel_oc_first_movie; over_y: the top of the highest of them, the
-// description over it, mel_oc_head_lines) - their foot would peep under the logo at DOWN - and the hint of what DOWN
-// shows ("Похожие, в ролях и о фильме"). A series: the history read once (mel_oc_pick): the episode to offer and the progress of the
-// episodes; the tabs of its seasons and the row, or the line "did not load" without the meta.
+// mel_oc_window). The first screen alone of a series: the line why and the arrow of what DOWN shows
+// (mel_oc_first_series); of a movie its page of the kit (what mel_oc_movie_kit reads once a request - the line of its
+// history, of its copy or why, the head of its first row -, mel_oc_movie_page with no button lit: page, its place c1
+// where its rows start, mel_oc_movie_row_y). A series: the history read once (mel_oc_pick): the episode to offer and
+// the progress of the episodes; the tabs of its seasons and the row, or the line "did not load" without the meta.
 /**
  * @param MelOcCard $c
  * @return MelOcLayout
@@ -1128,10 +1114,17 @@ function mel_oc_layout($c)
     $hb = $series ? null : mel_oc_hist_badge($c, $ol['lib'], $ol['hid']);
     $btns = mel_oc_buttons($c, $ep, (bool) $ol['lib'], $hb && !$hb['watched'] && $hb['pos'] > 0);
     $kit = $series ? null : mel_oc_movie_kit($c, $ol, $hb, $rows, $down || $posters);
-    // A movie with rows: the top of its first row where the first screen of the kit ends (the bottom of its place c1,
-    // the line row at least), the strips of "down" (DOWN_Y + ROW_HEAD in it) moved there; else under the screen.
-    if ($kit && $strips)
-        $off = mel_oc_movie_row_y($c, array('btns' => $btns, 'kit' => $kit)) - MEL_OC_DOWN_Y - MEL_OC_ROW_HEAD;
+    // A movie: its page built once (drawn with the button of the place lit, mel_oc_first); with rows the top of its
+    // first row where the first screen of the kit ends (the bottom of its place c1, the line row at least), the strips
+    // of "down" (DOWN_Y + ROW_HEAD in it) moved there; else under the screen.
+    $page = null;
+    if ($kit)
+    {
+        $pg = mel_oc_movie_page_once($c, array('btns' => $btns, 'kit' => $kit));
+        $page = $pg['defs'];
+        if ($strips)
+            $off = mel_oc_movie_row_y($pg) - MEL_OC_DOWN_Y - MEL_OC_ROW_HEAD;
+    }
     list($stops, $clips, $tops) = mel_oc_stops($bands, $strips, $about, $off);
     $tw = MEL_OC_TITLE_W;
     $tabs = $series && $c['meta'] ? mel_oc_tabs_layout($c, $ol['lib_eps'])
@@ -1150,7 +1143,7 @@ function mel_oc_layout($c)
     return array('kind' => $series ? 'series' : 'movie', 'btns' => $btns, 'btn_y' => $series ? MEL_OC_BTN_Y_SER : MEL_OC_BTN_Y,
         'stops' => $stops, 'clips' => $clips, 'tops' => $tops, 'h' => max(1080, $stops[count($stops) - 1] + MEL_OC_SHOW_BOTTOM), 'off' => $off,
         'zones' => $zones, 'tabs' => $tabs, 'ep' => $ep, 'prog' => $prog, 'rows' => $rows, 'strips' => $strips, 'tw' => $tw,
-        'first' => $only, 'over_y' => MEL_OC_DESC_BOTTOM, 'kit' => $kit, 'down' => $down, 'lib' => $ol['lib'], 'hid' => $ol['hid'],
+        'first' => $only, 'kit' => $kit, 'page' => $page, 'down' => $down, 'lib' => $ol['lib'], 'hid' => $ol['hid'],
         'lib_eps' => $ol['lib_eps'], 'lib_y' => $ol['lib_y'], 'lib_cur' => $ol['lib_cur']);
 }
 
@@ -1190,20 +1183,24 @@ function mel_oc_hist_badge($c, $lib, $hid)
 }
 
 // What the first screen alone shows at place $pos of layout $l of card $c, the children of the panel "first" over the
-// clip: none at DOWN; a movie the page of the kit drawn anew (mel_oc_movie_page, the button lit of $pos); a series what
-// its layout keeps (mel_oc_first_series).
+// clip: none at DOWN; a movie the page of the kit with the button lit of $pos - $page of the layout (mel_oc_movie_lit),
+// with none (a step, the layout kept) drawn anew (mel_oc_movie_page); a series what its layout keeps
+// (mel_oc_first_series).
 /**
  * @param MelOcCard $c
  * @param MelOcNav $l
  * @param MelOcPos $pos
+ * @param list<MelGcComp>|null $page
  * @return list<array<string, mixed>>
  */
-function mel_oc_first($c, $l, $pos)
+function mel_oc_first($c, $l, $pos, $page = null)
 {
     if ($pos['z'] === 'down')
         return array();
     if ($l['kind'] !== 'movie')
         return $l['first'];
+    if ($page !== null)
+        return mel_oc_movie_lit($c, $l, $page, mel_oc_btn_lit($pos));
     $pg = mel_oc_movie_page($c, $l, mel_oc_btn_lit($pos));
     return $pg['defs'];
 }
@@ -1459,15 +1456,17 @@ function mel_oc_changes($c, $l, $old, $new)
     $ob = mel_oc_btn_lit($old);
     $nb = mel_oc_btn_lit($new);
     $movie = $l['kind'] === 'movie';
-    // A movie: the buttons of its first screen in "first", drawn anew below on the way to DOWN and back.
+    // A movie: the buttons of its first screen in "first", drawn anew below on the way to DOWN and back; the row of
+    // them built once a step (mel_oc_movie_btn).
     if ($nb !== $ob && (!$movie || ($new['z'] === 'down') === ($old['z'] === 'down')))
     {
-        foreach (array($ob, $nb) as $i)
-        {
-            if ($i >= 0)
-                $ch[] = mel_gc_change("b$i", null, GCOMP_TRANSITION_NONE, $movie ? mel_oc_movie_btn($c, $l, $nb, $i)
-                    : mel_oc_btn_items($l['btns'][$i], mel_oc_btn_w($l['btns'][$i]), $i === $nb));
-        }
+        $is = array_values(array_filter(array($ob, $nb), function ($i) {
+            return $i >= 0;
+        }));
+        $kids = $movie ? mel_oc_movie_btn($c, $l, $nb, $is) : array();
+        foreach ($is as $i)
+            $ch[] = mel_gc_change("b$i", null, GCOMP_TRANSITION_NONE, isset($kids[$i]) ? $kids[$i]
+                : mel_oc_btn_items($l['btns'][$i], mel_oc_btn_w($l['btns'][$i]), $i === $nb));
     }
     if ($l['tabs']['list'])
         $ch = array_merge($ch, mel_oc_row_changes($c, $l, $old, $new));
@@ -1515,7 +1514,7 @@ function mel_oc_window($c, $l, $pos)
     list($view, $pg) = mel_oc_clip_geoms($l, $pos['p']);
     $d[] = mel_gc_panel('view', $view, array(mel_gc_panel('page', $pg, $page, 0)), 0);
     // What the first screen alone shows, over the clip: the arrow of a series is under its bottom.
-    $d[] = mel_gc_panel('first', mel_gc_at(1920, 1080, 0, 0), mel_oc_first($c, $l, $pos));
+    $d[] = mel_gc_panel('first', mel_gc_at(1920, 1080, 0, 0), mel_oc_first($c, $l, $pos, $l['page']));
     $d[] = mel_gc_panel('ri', mel_gc_at(1920, MEL_OC_RI_Y - MEL_OC_INK, 0, 0), mel_oc_ri($c, $l, $pos));
     // The slot of the overlay (the panel "Действия", the window of the copies) last.
     $d[] = mel_ovl_slot();
@@ -1573,7 +1572,7 @@ function mel_oc_folder_view($media_url, $sel_state)
     $pos = mel_oc_pos($c, $l, $kept ? null : $sel_state);
     MelOc::$cards[$key]['pos'] = $pos;
     $nav = $l;
-    unset($nav['down']);
+    unset($nav['down'], $nav['page']);
     MelOc::$cards[$key]['nav'] = $nav;
     MelOc::$cards[$key]['hid'] = $l['hid'];
     mel_log("card: own $key: screen, " . count($l['btns']) . ' buttons, ' . count($l['stops']) . " stops, at {$pos['z']} " .
@@ -1904,8 +1903,8 @@ function mel_oc_no_screen($tile, $lang, $dune = '', $fresh = false)
 // "Смотреть из…" of tile $tile ($dune: its card of the Dune known, '' - asked as by ENTER, mel_card_id) from the source of
 // profile $src: the card of its title with no screen (mel_oc_no_screen: that in memory with its meta, else one made,
 // not kept) -> mel_oc_watch_from (a series: the
-// episode offered, as "▶ Продолжить" of its screen: by H and the files on the disk, mel_oc_lib_pick). No "Смотреть" (mel_oc_can_watch): the message of the card (mel_oc_why) - the meta did
-// not load (a tile of TMDB alone).
+// episode offered, as "▶ Продолжить" of its screen: by H and the files on the disk, mel_oc_lib_pick). No "Смотреть" (mel_oc_can_watch): the message
+// card_meta_failed - the meta did not load (a tile of TMDB alone).
 /**
  * @param MelCatTile $tile
  * @param string $lang
@@ -2300,12 +2299,12 @@ function mel_oc_list($key, $c, $l, $pos)
     if (isset(MelOc::$cards[$key]['nav']))
         MelOc::$cards[$key]['nav']['btns'][$i] = $btns[$i];
     $l['btns'][$i] = $btns[$i];
+    $kids = $l['kind'] === 'movie' ? mel_oc_movie_btn($c, $l, $i, array($i))
+        : array($i => mel_oc_btn_items($btns[$i], mel_oc_btn_w($btns[$i]), true));
     return mel_ml_changed('', array(
         GuiAction::handler_string_id => CHANGE_GCOMPS_ACTION_ID,
         GuiAction::data => array(
-            ChangeGCompsActionData::change_defs => array(mel_gc_change("b$i", null, GCOMP_TRANSITION_NONE,
-                $l['kind'] === 'movie' ? mel_oc_movie_btn($c, $l, $i, $i)
-                : mel_oc_btn_items($btns[$i], mel_oc_btn_w($btns[$i]), true))),
+            ChangeGCompsActionData::change_defs => array(mel_gc_change("b$i", null, GCOMP_TRANSITION_NONE, $kids[$i])),
             ChangeGCompsActionData::num_steps => MEL_GC_STEPS,
             ChangeGCompsActionData::sel_state => mel_oc_state($pos, $l))), 'my list of the own card');
 }

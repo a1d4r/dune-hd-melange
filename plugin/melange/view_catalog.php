@@ -58,7 +58,7 @@ define('MEL_CATV_MAINS', 4);
 // it is not of that operation (the shell built it when the user came back to it).
 define('MEL_CATV_INV_LOG_S', 10);
 // The info panel on the info_r of the native one (movie_helper.php of shell_ext), PANE_W x PANE_H: its look is of the
-// kit (mel_catv_info). The rest - the title, the lines of 30 px from LINES_Y and the description of the panel before
+// kit (mel_catv_info). The rest - the title, the lines of 30 px and the description of the panel before
 // the kit (a title in TEXT_W, one line as large as fits from TITLE_PX down to TITLE_MIN_PX, else 2 lines of TITLE2_PX;
 // the genres down to 26 px) - are of the own card until it is on the kit (stage 9, K5). Names up to 197, descriptions
 // up to 1096 characters were seen. DESC_CHARS: of the text of an item of the grid.
@@ -69,14 +69,9 @@ define('MEL_CATV_TITLE_PX', 88);
 define('MEL_CATV_TITLE_MIN_PX', 60);
 define('MEL_CATV_TITLE2_PX', 48);
 define('MEL_CATV_TITLE_H', 120);
-define('MEL_CATV_LINES_Y', 229);
 define('MEL_CATV_LINE_PX', 30);
 define('MEL_CATV_LINE_H', 46);
 define('MEL_CATV_DATA_MIN_PX', 26);
-// The description with the line of the history under it (mel_catv_info): this many lines under all the lines of the
-// panel; the middle of the capitals of its line DESC_MID px under the top of the line (the mock of the designer).
-define('MEL_CATV_DESC_HIST', 3);
-define('MEL_CATV_DESC_MID', 32);
 define('MEL_CATV_TITLE_COLOR', '#FFFFFFE0');
 define('MEL_CATV_TEXT_COLOR', '#FFAFAFA0');
 // The numbers of the ratings in the line of facts: white as the title, the rest of it grey.
@@ -2894,27 +2889,6 @@ function mel_catv_title_label($name, $bottom)
     }
     return mel_catv_info_label($fit[1], $fit[0], MEL_CATV_TITLE_COLOR, MEL_CATV_TEXT_W, MEL_CATV_TITLE_H, $bottom - MEL_CATV_TITLE_H,
         $spec, GCOMP_OPT_TTF_LAYOUT_FIX | GCOMP_OPT_TTF_COMPACT_HEIGHT);
-}
-
-// The top of the last line of a description of MEL_CATV_DESC_HIST lines under all the lines of the panel (facts,
-// genres, cast), lines of 30 px 5 px apart, 13 px under them (mel_catv_info), in the panel.
-/**
- * @return int
- */
-function mel_catv_hist_last()
-{
-    return MEL_CATV_LINES_Y + 3 * MEL_CATV_LINE_H + 13 + (MEL_CATV_DESC_HIST - 1) * (MEL_CATV_LINE_PX + 5);
-}
-
-// The y of the line of the history (mel_pg_info_line) of the own card of a movie in the panel before the kit (mel_oc_hist,
-// until the card is on the kit, stage 9 K2), at one place whatever the lines over it: its middle MEL_PG_INFO_GAP under
-// the middle of the last line of such a description (mel_catv_hist_last).
-/**
- * @return int
- */
-function mel_catv_hist_y()
-{
-    return mel_catv_hist_last() + MEL_CATV_DESC_MID + MEL_PG_INFO_GAP - intval(MEL_PG_INFO_H / 2);
 }
 
 // --- Input.

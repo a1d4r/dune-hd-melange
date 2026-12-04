@@ -44,11 +44,10 @@ function mel_catv_hist_row($b, $lang, $tail = '')
 // text 3, 2 lines at most) when it is not the title (owner 04.12.2026: under the title with no logo, the card too),
 // their bottom on the line logo of the grid, where the logo stands - none of them with $logo (the background has the
 // logo in its place, mel_catv_card); c1, from the line content the block C1 of $d (MelKit::facts, the group {$id}_facts
-// of one height) and -m- under it $under (the line of the history; null none: its place empty), then the blocks of
-// $tail, each array(its gap to the block over it - m when it is the first under C1 -, the block or MelKit::spring, its
-// gap none); $to
-// a line of the grid the place c1 goes down to at least, or array(line, gap) (MelKit::page, to; '' none) - the own card: the copy on the
-// disk, the buttons, the head of the first row (mel_oc_movie_page). The column of both: 6 columns from the first
+// of one height) and under it the blocks of $tail, each array(its gap to the block over it, the block or
+// MelKit::spring, its gap none) - the line of the history -m- under C1 (none: its place empty), of the own card the
+// copy on the disk, the buttons, the head of the first row (mel_oc_movie_page); $to a line of the grid the place c1
+// goes down to at least, or array(line, gap) (MelKit::page, to; '' none). The column of both: 6 columns from the first
 // (MEL_K_CARD_TEXT_W).
 /**
  * @param string $id
@@ -56,12 +55,11 @@ function mel_catv_hist_row($b, $lang, $tail = '')
  * @param string $sub
  * @param bool $logo
  * @param array{ratings?: list<array{string, string, string}>, age?: string, facts?: list<string>, genres?: list<string>, countries?: list<string>, lines?: list<string>, people_label?: string, people?: list<string>, desc?: string, foot?: string, foot_icon?: string} $d
- * @param MelKitItem|null $under
  * @param list<array{string, MelKitItem}> $tail
  * @param string|array{string, string} $to
  * @return list<array<string, mixed>>
  */
-function mel_catv_c1_places($id, $name, $sub, $logo, $d, $under, $tail = array(), $to = '')
+function mel_catv_c1_places($id, $name, $sub, $logo, $d, $tail = array(), $to = '')
 {
     $head = array();
     if (!$logo && $name !== '')
@@ -70,13 +68,11 @@ function mel_catv_c1_places($id, $name, $sub, $logo, $d, $under, $tail = array()
         $head[] = MelKit::text($sub, MEL_K_PX_SECONDARY, MEL_K_C_TEXT3, array('w' => MEL_K_CARD_TEXT_W, 'lines' => 2));
     $col = array(MelKit::facts("{$id}_facts", $d));
     $gaps = array();
-    if ($under !== null)
-        $tail = array_merge(array(array('m', $under)), $tail);
     foreach ($tail as $t)
     {
         // A spring has no gap of its own (MelKit::stack_at): the pair round it keeps the gap after it.
         if ($t[1]['kind'] !== 'spring')
-            $gaps[] = $gaps ? $t[0] : 'm';
+            $gaps[] = $t[0];
         $col[] = $t[1];
     }
     $c1 = array('id' => 'c1', 'cols' => array(1, 6), 'line' => 'content', 'gap' => $gaps ? $gaps : 'm', 'blocks' => $col);
@@ -175,7 +171,7 @@ function mel_catv_info($in)
         $under = mel_catv_hist_row($b, $lang, $ml !== '' ? " · $ml" : '');
     else if ($ml !== '')
         $under = MelKit::text($ml, MEL_K_PX_SECONDARY, MEL_K_C_TEXT2, array('w' => MEL_K_CARD_TEXT_W));
-    $places = mel_catv_c1_places('info', $name, $sub, $card['logo'], $d, $under);
+    $places = mel_catv_c1_places('info', $name, $sub, $card['logo'], $d, $under ? array(array('m', $under)) : array());
     $page = MelKit::page('wide', 'info', array(), $places, mel_catv_pane_at(mel_catv_key_titles(mel_catv_in($in,
         'folder_key')), $on));
     $info = array(

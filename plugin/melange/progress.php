@@ -38,8 +38,7 @@ define('MEL_PG_SOON', 'plugin_file://img/rate1_soon.png');
 define('MEL_PG_SOON_W', 36);
 // The line of the info panel (do_get_info_children of movie_helper.php r25): 40 high, the bar
 // 324x6, the text 40 px right of it, the tick 20 px right of the text; the bar gives way to the words
-// down to BAR_MIN, then the words go down to MIN_PX. Its middle GAP px under the middle of the last
-// line of the description (the native one on the frame of the owner, V2b of the designer).
+// down to BAR_MIN, then the words go down to MIN_PX.
 define('MEL_PG_INFO_H', 40);
 define('MEL_PG_INFO_BAR_W', 324);
 define('MEL_PG_INFO_BAR_MIN', 160);
@@ -47,7 +46,6 @@ define('MEL_PG_INFO_BAR_H', 6);
 define('MEL_PG_INFO_ON', '#FFE0E0FF');
 define('MEL_PG_INFO_PX', 24);
 define('MEL_PG_INFO_MIN_PX', 20);
-define('MEL_PG_INFO_GAP', 47);
 define('MEL_PG_INFO_TICK', 'plugin_file://%shell_ext%/icons/watched_small.png');
 // The tick: 40 wide, 20 px right of the text.
 define('MEL_PG_INFO_TICK_W', 60);

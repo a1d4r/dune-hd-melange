@@ -875,7 +875,7 @@ class MelKit extends MelKitComp
     //   to      a line of the page under line (row: the first row of the own card none higher), or array(line, gap):
     //           the column is that high from line to it, that gap above it (stack with h) - a spring among its blocks
     //           takes the room they leave, so what stands after it ends there at least, lower if the blocks need the
-    //           room. Not under line: logged once, none.
+    //           room. Not under line, or of a place on the line bottom or logo (set by its bottom): logged once, none.
     // A bad place is logged once and not there: no id, the id bg (the panel of the background) or one a place before it
     // has; not one of cols, right and till; right not a number, not above 0 or wider than the page between its margins.
     // In a test the trace gets the entry of the page: kind page, name $id, grid (the kind), els the places and places,
@@ -977,6 +977,9 @@ class MelKit extends MelKitComp
             $st = self::box(array(), $x, $y, 0, 0);
             if ($blocks && ($line === 'bottom' || $line === 'logo'))
             {
+                if (isset($pl['to']))
+                    self::once("page to $line $name", "kit: page '$id': the place '$name' is set by its bottom ($line), a "
+                        . 'line to does nothing');
                 $st = self::stack_at($blocks, $gap, null, $name, array('align' => $align, 'x' => $x, 'w' => $w));
                 $st = self::move($st, 0, $y - $st['bottom']);
             }
