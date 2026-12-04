@@ -911,11 +911,18 @@ class MelKitComp extends MelKitLayout
     //             is still wider is cut with "…";
     //   people_label, people  the label («В ролях»; '' or none: the names alone) and the names: the first three, the
     //             last ones dropped whole while they do not fit, one at least - too long, cut with "…"; none: no line;
-    //   desc      the description: 3 lines with the cast, 4 without (the owner), "…" on the last.
+    //   lines     more lines of text 2 under the line of facts, s apart, each cut with "…" to the column (the panel 2C
+    //             of a torrent: «Добавлено 3 октября» under «3 файла · 61.3 ГБ»);
+    //   desc      the description: 3 lines with the cast, 4 without (the owner), "…" on the last; a line less with
+    //             a foot;
+    //   foot, foot_icon  the last line of the block, its bottom at the bottom of the group: the picture foot_icon
+    //             (MEL_K_ICON_HISTORY a side, as the clock of the line of the history under it; '' none) -s- the text
+    //             foot (text 2, cut with "…" to the column) - the line of TorrServer of a known torrent (owner
+    //             26.11.2026, decision 11: over the line of the history, the description a line shorter); '' none.
     // Edges: the group, its top the top of its first block (the plates; else the capitals of the first line).
     /**
      * @param string $id
-     * @param array{ratings?: list<array{string, string, string}>, age?: string, facts?: list<string>, genres?: list<string>, countries?: list<string>, people_label?: string, people?: list<string>, desc?: string} $d
+     * @param array{ratings?: list<array{string, string, string}>, age?: string, facts?: list<string>, genres?: list<string>, countries?: list<string>, lines?: list<string>, people_label?: string, people?: list<string>, desc?: string, foot?: string, foot_icon?: string} $d
      * @return MelKitItem
      */
     public static function facts($id, $d)
@@ -929,6 +936,8 @@ class MelKitComp extends MelKitLayout
         $line = self::facts_line(self::strings($d, 'facts'), self::strings($d, 'genres'), self::strings($d, 'countries'));
         if ($line !== '')
             $blocks[] = self::text($line, $px, MEL_K_C_TEXT2, array('w' => $w));
+        foreach (self::strings($d, 'lines') as $l)
+            $blocks[] = self::text($l, $px, MEL_K_C_TEXT2, array('w' => $w));
         $names = array_slice(self::strings($d, 'people'), 0, self::CAST_MAX);
         if ($names)
         {
@@ -946,6 +955,7 @@ class MelKitComp extends MelKitLayout
             $blocks[] = self::row($parts, MEL_K_CAST_GAP, 'people');
         }
         $desc = isset($d['desc']) ? trim((string) $d['desc']) : '';
+        $foot = self::foot($d);
         $gaps = array();
         for ($i = 1; $i < count($blocks); $i++)
             $gaps[] = 's';
@@ -953,15 +963,49 @@ class MelKitComp extends MelKitLayout
         {
             if ($blocks)
                 $gaps[] = 'm';
-            $blocks[] = self::text($desc, MEL_K_PX_CARD_DESC, MEL_K_C_TEXT2, array('lines' => $names ? 3 : 4, 'w' => $w,
-                'ls' => MEL_K_STEP_CARD_DESC - MEL_K_PX_CARD_DESC));
+            $blocks[] = self::text($desc, MEL_K_PX_CARD_DESC, MEL_K_C_TEXT2, array('lines' => ($names ? 3 : 4)
+                - ($foot ? 1 : 0), 'w' => $w, 'ls' => MEL_K_STEP_CARD_DESC - MEL_K_PX_CARD_DESC));
         }
-        $st = $blocks ? self::stack($blocks, $gaps, 'facts') : self::image('', $w, 0);
+        $o = array();
+        // The foot at the bottom of the group: a spring before it in a stack that high (xs at least: the description
+        // a line shorter leaves a step of it, 36, for the foot, 27 high).
+        if ($foot)
+        {
+            if (!$blocks)
+                $blocks[] = self::image('', $w, 0);
+            $gaps[] = 'xs';
+            $blocks[] = self::spring();
+            $blocks[] = $foot;
+            $o['h'] = self::c1_h();
+        }
+        $st = $blocks ? self::stack($blocks, $gaps, 'facts', $o) : self::image('', $w, 0);
         $out = self::group($id, $st, array('w' => $w, 'h' => self::c1_h()));
         // Its bottom is that of its height, not of a text: what stands under it goes by the step as named (under).
         unset($out['last']);
         $out['kind'] = 'facts';
         return $out;
+    }
+
+    // The foot of the block C1 (facts) of $d: the row of foot_icon and foot, its bottom what ends it - the descenders of
+    // the text or the picture, whichever is lower (no baseline of its own: the spring of facts sets that bottom at the
+    // bottom of the group). No text: null.
+    /**
+     * @param array<string, mixed> $d
+     * @return MelKitItem|null
+     */
+    private static function foot($d)
+    {
+        $text = isset($d['foot']) ? mel_clean(self::utf8((string) $d['foot'])) : '';
+        if ($text === '')
+            return null;
+        $icon = isset($d['foot_icon']) ? (string) $d['foot_icon'] : '';
+        $wh = MEL_K_ICON_HISTORY;
+        $items = $icon !== '' ? array(self::image($icon, $wh, $wh)) : array();
+        $items[] = self::text($text, MEL_K_PX_SECONDARY, MEL_K_C_TEXT2,
+            array('w' => MEL_K_CARD_TEXT_W - ($icon !== '' ? $wh + MEL_K_GAP_S : 0)));
+        $row = self::row($items, 's', 'foot');
+        unset($row['last']);
+        return $row;
     }
 
     // How high the block C1 is (facts): the plates -s- a line of facts -s- the line of the cast -m- three lines of
