@@ -80,7 +80,8 @@ class MelKitLayout
     // (x0, x1, top, bottom, mid; base, null of what has none; ix0, ix1 of what
     // has them: what the raster shows of it; label_base of a button; last and block
     // true of a block of block(), hang true of one of hang(), fixed true of
-    // a block of a size of its own: a group with w, h, a stack with h), what
+    // a block of a size of its own: a group with w, h, a stack with h; edge
+    // place of one whose edges are its place, not its ink), what
     // check_align holds to the token. A stack that sets the x of its blocks
     // also has align and x0, x1 of its column; a row with a spring x0, x1,
     // its edges, and spring, how many of its items stand before the spring;
@@ -1034,6 +1035,9 @@ class MelKitLayout
                 if (!empty($it[$k]))
                     $el[$k] = true;
             }
+            // Its edges are its place, not its ink (a tab with no plate, a group with w): check_align holds them so.
+            if (isset($it['edge']))
+                $el['edge'] = $it['edge'];
             if (!self::drawn($it['defs']))
                 $el['blank'] = true;
             $els[] = $el;
@@ -1600,7 +1604,8 @@ class MelKitLayout
     // wide and high from the top left of $it, whatever it draws - a part
     // whose children change with the focus and their texts (the card of a
     // release of a list) keeps one geometry; its edges then those of the
-    // panel (fixed in the trace). With $o['h'] it has no last: its bottom
+    // panel (fixed in the trace; with w, edge place: its edges are its
+    // place, not its ink). With $o['h'] it has no last: its bottom
     // is that of its height, not of a text, so what stands under it goes by
     // the step as named (under).
     /**
@@ -1614,7 +1619,10 @@ class MelKitLayout
         if (isset($o['w']) || isset($o['h']))
         {
             if (isset($o['w']))
+            {
                 $it['x1'] = $it['x0'] + max(0, (int) $o['w']);
+                $it['edge'] = 'place';
+            }
             if (isset($o['h']))
             {
                 $it['bottom'] = $it['top'] + max(0, (int) $o['h']);

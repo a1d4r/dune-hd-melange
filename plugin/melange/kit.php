@@ -894,10 +894,9 @@ class MelKit extends MelKitComp
             $ids = array_merge($ids, $g['ids']);
             $kids[] = $g['defs'][0];
         }
-        if (count(array_unique($hs)) > 1)
-            self::once("strip h $id", "kit: strip '$id': cells of " . implode(', ', array_unique($hs)) . ' px high, '
-                . max($hs));
         $h = max(array_merge(array($s['h']), $hs));
+        if (count(array_unique($hs)) > 1)
+            self::once("strip h $id", "kit: strip '$id': cells of " . implode(', ', array_unique($hs)) . " px high, $h");
         $ring = self::strip_ring($s, $on);
         $ids[] = "{$id}rg";
         foreach ($ring as $d)
@@ -917,21 +916,29 @@ class MelKit extends MelKitComp
 
     // --- The line of the seasons of the own card (stage 9 K3a, round c6; the rule of mel_oc_tabs_layout, _shift, _end
     // and mel_oc_chevs of 0.74.0): the word (MEL_K_PX_ROW, text 2) -s- the tabs of the seasons in a window -m- the
-    // count of the season open (MEL_K_PX_SECONDARY, text 2), on one baseline. A tab: max(MEL_K_TAB_H, its label + 2
-    // MEL_K_SEASON_TAB_PAD) wide, MEL_K_SEASON_TAB_GAP to the next; the season open on the plate tab (card_surface_on)
-    // in text 1, the one in focus on tab_on in on_accent, the others text 2 with no plate; each the group <id>t<i>,
-    // a step changes its children alone. The tabs stand in the panel <id>st that moves in the clip <id>cl, both in
-    // the window <id>wn, which stays: the clip ends at the last tab whole in the window ("1" of "16" reads as another
-    // season) - its width and the place of the right chevron go by the focus (exception 2 of D.5 of C1 of the spec of
-    // stage 9, written to the trace). A line that does not fit has a slot MEL_K_SEASON_SLOT at each side of the window
-    // whatever it shows, so the tabs do not move as a chevron comes and goes: the chevron MEL_K_ICON_SEASON while
-    // there are seasons past that edge (text 2, text 1 with the focus on the line), the left <id>chl in its slot, the
-    // right <id>chr xs after the last whole tab. The count <id>cn, as wide as the widest of the series, ends where it
-    // does whatever the season: the window and its slots take what $w leaves after it.
+    // count of the season open (MEL_K_PX_SECONDARY, text 2), on one baseline. A tab: season_tab (MelKitComp), each the
+    // group <id>t<i>, a step changes its children alone. The tabs stand in the panel <id>st that moves in the clip
+    // <id>cl, both in the window <id>wn, which stays: the clip ends at the last tab whole in the window ("1" of "16"
+    // reads as another season) - its width and the place of the right chevron go by the focus (exception 2 of D.5 of C1
+    // of the spec of stage 9, written to the trace). A line that does not fit has a slot of a chevron (seasons_slot) at
+    // each side of the window whatever it shows, so the tabs do not move as a chevron comes and goes: the chevron
+    // MEL_K_ICON_SEASON at the outer side of its slot while there are seasons past that edge (text 2, text 1 with the
+    // focus on the line), the left <id>chl before the window, the right <id>chr right after the last whole tab. The count
+    // <id>cn, as wide as the widest of the series, ends where it does whatever the season: the window and its slots take
+    // what $w leaves after it. A focus or a season out of the tabs: the nearest (seasons_k).
+
+    // The slot of a chevron of a line that scrolls: the chevron and xs between it and the tabs (round c6: 26 + 8).
+    /**
+     * @return int
+     */
+    private static function seasons_slot()
+    {
+        return MEL_K_ICON_SEASON + MEL_K_GAP_XS;
+    }
 
     // The line $id of the seasons $labels (their counts $counts, one each) with the word $word, $w wide at most from
-    // the left of the word: what seasons, seasons_place, seasons_tab and seasons_count take. x, the left of the window;
-    // win, its width at most; all, of all the tabs; cw, of the widest count.
+    // the left of the word: what seasons, seasons_place and seasons_step take. win, the width of the window at most
+    // (two tabs or more and no room for them: logged once, 0); all, of all the tabs; cw, of the widest count.
     /**
      * @param string $id
      * @param string $word
@@ -958,16 +965,32 @@ class MelKit extends MelKitComp
         $room = (int) $w - $cw - MEL_K_GAP_M - $x;
         $scroll = count($tabs) > 1 && $all > $room;
         if ($scroll)
-        {
-            $x += MEL_K_SEASON_SLOT;
-            $room -= 2 * MEL_K_SEASON_SLOT;
-        }
-        return array('id' => $id, 'word' => $word, 'tabs' => $tabs, 'counts' => $counts, 'all' => $all,
-            'win' => max(0, min($all, $room)), 'scroll' => $scroll, 'x' => $x, 'cw' => $cw);
+            $room -= 2 * self::seasons_slot();
+        $win = max(0, min($all, $room));
+        if (count($tabs) > 1 && $win === 0)
+            self::once("seasons win $id", "kit: seasons '$id': no room for the tabs in $w, the window 0 wide");
+        return array('id' => $id, 'word' => $word, 'tabs' => $tabs, 'counts' => $counts, 'all' => $all, 'win' => $win,
+            'scroll' => $scroll, 'cw' => $cw);
     }
 
-    // The shift of the tabs of line $t with tab $k in the middle of the window, on to the start of a tab (the first at
-    // or after it); 0 when they all fit.
+    // Tab $k of line $t within 0 .. n - 1 (another: logged once, the nearest; a line of one season or none: 0, no line).
+    /**
+     * @param MelKitSeasons $t
+     * @param int $k
+     * @return int
+     */
+    private static function seasons_k($t, $k)
+    {
+        $n = count($t['tabs']);
+        $k = (int) $k;
+        $in = max(0, min($n - 1, $k));
+        if ($in !== $k && $n > 1)
+            self::once("seasons k {$t['id']}", "kit: seasons '{$t['id']}': tab $k not of 0.." . ($n - 1) . ", $in");
+        return $in;
+    }
+
+    // The shift of the tabs of line $t with tab $k (seasons_k) in the middle of the window, on to the start of a tab (the
+    // first at or after it); 0 when they all fit.
     /**
      * @param MelKitSeasons $t
      * @param int $k
@@ -975,6 +998,7 @@ class MelKit extends MelKitComp
      */
     public static function seasons_off($t, $k)
     {
+        $k = self::seasons_k($t, $k);
         if ($t['all'] <= $t['win'] || !isset($t['tabs'][$k]))
             return 0;
         $tab = $t['tabs'][$k];
@@ -990,7 +1014,7 @@ class MelKit extends MelKitComp
     // What the position of the window of line $t changes with tab $k in its middle ($on: the focus on the line), one
     // function for the full view and the step: id => array(geometry or null, children or null) - <id>st, the tabs
     // shifted in the clip; <id>cl, the clip to the end of the last whole tab; of a line that scrolls the chevrons
-    // <id>chl (its children) and <id>chr (its place, its children). In the window <id>wn.
+    // <id>chl (its children) and <id>chr (its slot right after the clip, its children). In the window <id>wn.
     /**
      * @param MelKitSeasons $t
      * @param int $k
@@ -1011,50 +1035,72 @@ class MelKit extends MelKitComp
             "{$id}cl" => array(mel_gc_at(max(1, $end - $off), MEL_K_TAB_H, 0, 0), null));
         if ($t['scroll'])
         {
-            $out["{$id}chl"] = array(null, self::seasons_chev('k_icon_chevron-left', $off > 0, $on));
-            $out["{$id}chr"] = array(mel_gc_at(MEL_K_ICON_SEASON, MEL_K_TAB_H, $end - $off + MEL_K_GAP_XS, 0),
-                self::seasons_chev('k_icon_chevron-right', $end < $t['all'], $on));
+            $out["{$id}chl"] = array(null, self::seasons_chev('k_icon_chevron-left', $off > 0, $on, false));
+            $out["{$id}chr"] = array(mel_gc_at(self::seasons_slot(), MEL_K_TAB_H, $end - $off, 0),
+                self::seasons_chev('k_icon_chevron-right', $end < $t['all'], $on, true));
         }
         return $out;
     }
 
-    // The children of a slot of a chevron: the icon $name in its middle when $seen, none else.
+    // What a step changes of line $t from season $open0 open and $focus0 in focus to $open1 and $focus1 (null: the focus
+    // not on the line), of the kind of seasons_place: its geometry and chevrons of the new state, the children of the
+    // groups <id>t<i> of the tabs whose state changes and, as the season changes, of the count <id>cn. A line of one
+    // season or none: nothing (no tab, nothing moves).
+    /**
+     * @param MelKitSeasons $t
+     * @param int $open0
+     * @param int|null $focus0
+     * @param int $open1
+     * @param int|null $focus1
+     * @return array<string, array{MelGcGeom|null, list<MelGcComp>|null}>
+     */
+    public static function seasons_step($t, $open0, $focus0, $open1, $focus1)
+    {
+        if (count($t['tabs']) < 2)
+            return array();
+        $id = $t['id'];
+        $out = self::seasons_place($t, $focus1 !== null ? $focus1 : $open1, $focus1 !== null);
+        foreach ($t['tabs'] as $i => $tb)
+        {
+            if (self::season_state($i, $open0, $focus0) !== self::season_state($i, $open1, $focus1))
+                $out["{$id}t$i"] = array(null, self::seasons_tab($t, $i, $open1, $focus1));
+        }
+        if ($open0 !== $open1)
+            $out["{$id}cn"] = array(null, self::kids(self::seasons_cn($t, $open1), "{$id}cn"));
+        return $out;
+    }
+
+    // The children of a slot of a chevron: the icon $name at its outer side - the right one ($right) at the right of
+    // the slot, the left one at its left - when $seen, none else.
     /**
      * @param string $name
      * @param bool $seen
      * @param bool $on
+     * @param bool $right
      * @return list<MelGcComp>
      */
-    private static function seasons_chev($name, $seen, $on)
+    private static function seasons_chev($name, $seen, $on, $right)
     {
         if (!$seen)
             return array();
-        $it = self::icon_at($name, MEL_K_ICON_SEASON, $on ? MEL_K_C_TEXT1 : MEL_K_C_TEXT2, MEL_K_ICON_SEASON / 2,
-            MEL_K_TAB_H / 2);
+        $it = self::icon_at($name, MEL_K_ICON_SEASON, $on ? MEL_K_C_TEXT1 : MEL_K_C_TEXT2,
+            ($right ? self::seasons_slot() - MEL_K_ICON_SEASON : 0) + MEL_K_ICON_SEASON / 2, MEL_K_TAB_H / 2);
         return $it['defs'];
     }
 
-    // Tab $i of line $t with season $open open and $focus in focus (null: the focus not on the line), from (0, 0).
+    // The state of tab $i (season_tab) with season $open open and $focus in focus.
     /**
-     * @param MelKitSeasons $t
      * @param int $i
      * @param int $open
      * @param int|null $focus
-     * @return MelKitItem
+     * @return string
      */
-    private static function season_tab($t, $i, $open, $focus)
+    private static function season_state($i, $open, $focus)
     {
-        $tab = $t['tabs'][$i];
-        $state = $i === $focus ? 'focus' : ($i === $open ? 'open' : '');
-        $c = self::text($tab['label'], MEL_K_PX_ROW, $state === 'focus' ? MEL_K_C_ON_ACCENT
-            : ($state === 'open' ? MEL_K_C_TEXT1 : MEL_K_C_TEXT2));
-        $p = $state === '' ? self::area($tab['w'], MEL_K_TAB_H)
-            : self::plate($state === 'focus' ? 'tab_on' : 'tab', $tab['w'], MEL_K_TAB_H);
-        return self::on('season_tab', $p, self::move($c, intval(($tab['w'] - $c['x1'] + $c['x0']) / 2), intval(MEL_K_TAB_H / 2)));
+        return $i === $focus ? 'focus' : ($i === $open ? 'open' : '');
     }
 
-    // The children of the group <id>t<i> of tab $i of line $t (season_tab): what a step sends of a tab whose state
-    // changes.
+    // The children of the group <id>t<i> of tab $i of line $t (season_tab).
     /**
      * @param MelKitSeasons $t
      * @param int $i
@@ -1062,21 +1108,10 @@ class MelKit extends MelKitComp
      * @param int|null $focus
      * @return list<MelGcComp>
      */
-    public static function seasons_tab($t, $i, $open, $focus)
+    private static function seasons_tab($t, $i, $open, $focus)
     {
-        $it = self::season_tab($t, $i, $open, $focus);
+        $it = self::season_tab($t['tabs'][$i]['label'], $t['tabs'][$i]['w'], self::season_state($i, $open, $focus));
         return $it['defs'];
-    }
-
-    // The children of the group <id>cn with season $i of line $t open: what a step sends when the season changes.
-    /**
-     * @param MelKitSeasons $t
-     * @param int $i
-     * @return list<MelGcComp>
-     */
-    public static function seasons_count($t, $i)
-    {
-        return self::kids(self::seasons_cn($t, $i), "{$t['id']}cn");
     }
 
     // The group <id>cn of the count of season $i of line $t: as wide as the widest count, one place whatever the season.
@@ -1118,7 +1153,8 @@ class MelKit extends MelKitComp
             $place = self::seasons_place($t, $focus !== null ? $focus : $open, $focus !== null);
             $tabs = array();
             foreach ($t['tabs'] as $i => $tb)
-                $tabs[] = self::group("{$id}t$i", self::season_tab($t, $i, $open, $focus));
+                $tabs[] = self::group("{$id}t$i", self::season_tab($tb['label'], $tb['w'], self::season_state($i, $open,
+                    $focus)));
             // The tabs from (0, 0): each from the top left of its plate, the first at 0.
             $row = self::row($tabs, MEL_K_SEASON_TAB_GAP, 'season tabs');
             $kids = array(mel_gc_panel("{$id}cl", $place["{$id}cl"][0], array(mel_gc_panel("{$id}st",
@@ -1129,12 +1165,12 @@ class MelKit extends MelKitComp
             $ww = $t['win'];
             if ($t['scroll'])
             {
-                $items[] = self::group("{$id}chl", self::area(MEL_K_ICON_SEASON, MEL_K_TAB_H, $place["{$id}chl"][1]));
-                $gaps[] = 'xs';
-                $chr = self::area(MEL_K_ICON_SEASON, MEL_K_TAB_H, $place["{$id}chr"][1]);
+                $items[] = self::group("{$id}chl", self::area(self::seasons_slot(), MEL_K_TAB_H, $place["{$id}chl"][1]));
+                $gaps[] = 0;
+                $chr = self::area(self::seasons_slot(), MEL_K_TAB_H, $place["{$id}chr"][1]);
                 $kids[] = mel_gc_panel("{$id}chr", $place["{$id}chr"][0], $chr['defs']);
                 $ids = array_merge($ids, array("{$id}chr"), $chr['ids']);
-                $ww += MEL_K_SEASON_SLOT;
+                $ww += self::seasons_slot();
             }
             $win = self::group("{$id}wn", self::area($ww, MEL_K_TAB_H, $kids));
             $win['ids'] = $ids;

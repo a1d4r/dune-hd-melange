@@ -118,7 +118,7 @@ class MelKitComp extends MelKitLayout
      * @param MelKitItem $content
      * @return MelKitItem
      */
-    protected static function on($kind, $plate, $content)
+    private static function on($kind, $plate, $content)
     {
         $out = self::join($kind, array($plate, $content));
         $out['mid'] = $content['mid'];
@@ -916,6 +916,27 @@ class MelKitComp extends MelKitLayout
         // Not base, as of a button: a row sets a tab by its line.
         if (isset($c['base']))
             $out['label_base'] = $c['base'];
+        return $out;
+    }
+
+    // A tab of the line of the seasons of the own card (MelKit::seasons; round c6) at (0, 0): $label (MEL_K_PX_ROW) in
+    // the middle of its place $w x MEL_K_TAB_H; $state open - on the plate tab (card_surface_on) in text 1, focus - on
+    // tab_on in on_accent, '' - text 2 with no plate (another: logged once, ''). Its edges are its place whatever it
+    // draws (edge place in the trace: a tab with no plate has no ink at them).
+    /**
+     * @param string $label
+     * @param int $w
+     * @param string $state
+     * @return MelKitItem
+     */
+    protected static function season_tab($label, $w, $state)
+    {
+        $state = self::state('season_tab', $state, array('open', 'focus'));
+        $c = self::text($label, MEL_K_PX_ROW, $state === 'focus' ? MEL_K_C_ON_ACCENT
+            : ($state === 'open' ? MEL_K_C_TEXT1 : MEL_K_C_TEXT2));
+        $p = $state === '' ? self::area($w, MEL_K_TAB_H) : self::plate($state === 'focus' ? 'tab_on' : 'tab', $w, MEL_K_TAB_H);
+        $out = self::on('season_tab', $p, self::move($c, intval(($w - $c['x1'] + $c['x0']) / 2), intval(MEL_K_TAB_H / 2)));
+        $out['edge'] = 'place';
         return $out;
     }
 

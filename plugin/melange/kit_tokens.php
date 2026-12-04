@@ -142,7 +142,6 @@ define('MEL_K_CAST_GAP', 10);
 define('MEL_K_CARD_TEXT_W', 820);
 define('MEL_K_SEASON_TAB_GAP', 8);
 define('MEL_K_SEASON_TAB_PAD', 14);
-define('MEL_K_SEASON_SLOT', 34);
 define('MEL_K_STILL_W', 384);
 define('MEL_K_STILL_H', 216);
 define('MEL_K_STILL_BAR_H', 6);
