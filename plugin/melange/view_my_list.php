@@ -405,19 +405,22 @@ function mel_mlv_hold($sc)
 // The tiles of screen $url (mel_mlv_screen): the items of a row and their tiles (for the grid of r24). "Мой список": its
 // entries (mel_mlv_list_cells); "Продолжить": the cards of the row "Continue", the latest first; "На диске": the titles
 // of its row in its order (mel_disk_tile_items: no badge "on the disk"); of its type, both on a
-// screen of all. Its tiles with no meta of its first MEL_CPM_SCREEN_MAX (mel_mlv_hold, held anew): the queue of its
-// ticks (MelMlv::$miss), the first of them to the lazy meta of a main screen after those of the rows (MelCpm::$more).
+// screen of all. Its tiles with no meta of its first MEL_CPM_SCREEN_MAX (mel_mlv_hold, held anew; $held: by the caller
+// right before, mel_mlv_view - one pass of the titles): the queue of its ticks (MelMlv::$miss), the first of them to the
+// lazy meta of a main screen after those of the rows (MelCpm::$more).
 /**
  * @param string $url
+ * @param bool $held
  * @return list<array{item: array<string, mixed>, tile: MelCatTile}>
  */
-function mel_mlv_cells($url)
+function mel_mlv_cells($url, $held = false)
 {
     $sc = mel_mlv_screen($url);
     $max = MEL_CATV_ALL_COLS * MEL_CATV_ALL_ROWS;
     if (!$sc)
         return array();
-    mel_mlv_hold($sc);
+    if (!$held)
+        mel_mlv_hold($sc);
     if ($sc[0] === MEL_MLV_LIST)
         $cells = mel_mlv_list_cells(mel_mlv_types($sc[1]), $max, $miss);
     else if ($sc[0] === MEL_DISK_URL)
@@ -510,7 +513,7 @@ function mel_mlv_view($url, $sel_state)
     }
     if ($put)
         mel_cpm_put_all($put, $renew);
-    $cells = mel_mlv_cells($url);
+    $cells = mel_mlv_cells($url, (bool) $sc);
     $ms = $rows_ok ? mel_mlv_tick_set($url) : 0;
     $why = '';
     if ($rows_ok)
