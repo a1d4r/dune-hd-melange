@@ -2,6 +2,8 @@
 
 If a movie or an episode is in "My Collection" on your Dune, Melange plays it straight from there. [← Contents](README.en.md)
 
+Everything on the disk shows in the On disk row of the catalog, newest first.
+
 ## Movie
 
 1. Open the movie card in Melange. If the file is on the disk, a "From disk" line appears under the description.
