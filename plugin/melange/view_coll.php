@@ -30,7 +30,7 @@
 // the chips; OK - the wall of what it finds in the collection (mel_cv_search, with the filter as it is), the chip «Поиск:
 // ин» first of the chips (ENTER - the dialog again), «N из M», no column of the marks; an empty query, «Сбросить
 // фильтр» and RETURN (first) take it off, «Сбросить» of the panel «Подобрать» does not. The screen of a franchise has
-// none: no magnifier, no chip, no q (ENTER on a franchise found opens it of no search).
+// none: no magnifier, no chip, no q (ENTER on a franchise found opens it of no search), SEARCH there that of the catalog.
 // The state of the screen is its sel_state (MelCvState: the filter, the order, the search, the id of the tile in focus -
 // mel_coll_item_id, its place only a hint, the zone of the focus and its mark in the column), the view of the data taken
 // once a request (mel_coll_view).
@@ -39,7 +39,8 @@
 // mel_cv_of_line, mel_cv_chip_label), view_my_list.php (mel_mlv_is_screen, mel_mlv_key_acts), view_coll_fr.php (the screen of a
 // franchise), disk_row.php
 // (mel_disk_enter, MEL_DISK_RID), catalog_card.php (mel_card_open, MEL_CARD_DELAY), links.php (mel_pg_links), view_gcomps.php
-// (mel_gc_plural), kit_ovl.php (mel_ovl_slot, mel_ovl_drop), kit_panel.php (mel_kp_open), main.php. PHP 5.3.6, firmware API only. Types in the PHPDoc: phpstan-types.neon of the repository.
+// (mel_gc_plural), kit_ovl.php (mel_ovl_slot, mel_ovl_drop), kit_panel.php (mel_kp_open), catalog.php (mel_cat_query),
+// playback.php (mel_replace_act), main.php. PHP 5.3.6, firmware API only. Types in the PHPDoc: phpstan-types.neon of the repository.
 
 define('MEL_CV_URL', 'coll');
 // The icon of the strip and of its item of POP UP: Lucide hard-drive in the grey of the icons of the strip, 64x64, the
@@ -251,7 +252,9 @@ function mel_cv_more($n, $lang)
 // typed, mel_cv_q_label), then those of the filter (its fields on, in their order - mel_coll_view chips - but «Просмотр»
 // last, as B3: «Фантастика · 2010-е · IMDb от 7 · Не смотрел»), those that fit in the row of the buttons with the
 // buttons $fixed and the counter whole (mel_cv_count_line), MEL_K_GAP_S between each two and around the spring before
-// the counter; the rest one chip «+N» last (it fits with those before it).
+// the counter; the rest of the filter one chip «+N» last (it fits with those before it). The chip of the search never
+// goes into «+N»: its query is cut to the room the row leaves it with «+N» of all the chips of the filter (review of
+// stage 7).
 /**
  * @param MelCollView $v
  * @param list<MelCvBtn> $fixed
@@ -274,11 +277,20 @@ function mel_cv_chips($v, $fixed, $lang, $q = '')
             $chips[] = $c;
     }
     $bs = array();
-    if ($v['q'] !== '')
-        $bs[] = array('id' => 'q', 'label' => mel_cv_q_label($q, $lang), 'icon' => '', 'line' => true);
     foreach (array_merge($chips, $last) as $c)
         $bs[] = array('id' => 'chip:' . $c[0], 'label' => mel_cv_chip_label($c[0], $c[1], $lang), 'icon' => '', 'line' => true);
     $n = count($bs);
+    $q_chip = array();
+    if ($v['q'] !== '')
+    {
+        // The room of the query: that of the row less «+N» of all, the chip of a query 'x' with the width of 'x' back.
+        $b = array('id' => 'q', 'label' => mel_cv_q_label('x', $lang), 'icon' => '', 'line' => true);
+        $w = $room - MEL_K_GAP_S - mel_cv_btn_w($b) + MelKit::w('x', MEL_K_PX_BTN_SM) -
+            ($n ? mel_cv_btn_w(mel_cv_more($n, $lang)) + MEL_K_GAP_S : 0);
+        $b['label'] = mel_cv_q_label($q, $lang, $w);
+        $room -= mel_cv_btn_w($b) + MEL_K_GAP_S;
+        $q_chip[] = $b;
+    }
     $out = array();
     foreach ($bs as $i => $b)
     {
@@ -289,19 +301,20 @@ function mel_cv_chips($v, $fixed, $lang, $q = '')
     }
     if (count($out) < $n)
         $out[] = mel_cv_more($n - count($out), $lang);
-    return $out;
+    return array_merge($q_chip, $out);
 }
 
 // The label of the chip of the search $q (as typed): «Поиск: ин», the query cut with "…" to MEL_K_WALL_CHIP_TEXT_W in
-// the text of a chip, as those of the filter (mel_cv_chip_label).
+// the text of a chip, as those of the filter (mel_cv_chip_label), and to $w (the room of the row, mel_cv_chips).
 /**
  * @param string $q
  * @param string $lang
+ * @param int $w
  * @return string
  */
-function mel_cv_q_label($q, $lang)
+function mel_cv_q_label($q, $lang, $w = MEL_K_WALL_CHIP_TEXT_W)
 {
-    return str_replace('{q}', MelKit::cut(trim($q), MEL_K_PX_BTN_SM, '', MEL_K_WALL_CHIP_TEXT_W),
+    return str_replace('{q}', MelKit::cut(trim($q), MEL_K_PX_BTN_SM, '', max(0, min($w, MEL_K_WALL_CHIP_TEXT_W))),
         mel_tr($lang, 'coll_chip_search'));
 }
 
@@ -569,8 +582,9 @@ function mel_cv_window($v, $st, $lang)
 
 // The keys of screen $url: the arrows, P+/P-, ENTER, RETURN, POP UP, each with the address of its screen (from); ENTER
 // (a card) "Подождите" after MEL_CARD_DELAY, as ENTER on a tile of the catalog; the search key the search of the
-// collection (coll_search_open, not that of the catalog). Then Fav 1 and Fav 2 (mel_mlv_key_acts): a change_behaviour
-// of these actions keeps them (the close of the menu of the orders).
+// collection (coll_search_open, not that of the catalog), on the screen of a franchise that of the catalog (as before
+// stage 7). Then Fav 1 and Fav 2 (mel_mlv_key_acts): a change_behaviour of these actions keeps them (the close of the
+// menu of the orders).
 /**
  * @param string $url
  * @return array<string, MelAction>
@@ -584,7 +598,8 @@ function mel_cv_acts($url)
         $acts[$ev] = mel_input('coll_key', array('k' => $k, 'from' => $url),
             $k === 'enter' ? MEL_CARD_DELAY : MEL_DELAY_INPUT);
     $acts[GUI_EVENT_KEY_POPUP_MENU] = mel_input('coll_menu', array('from' => $url));
-    $acts[GUI_EVENT_KEY_SEARCH] = mel_input('coll_search_open', array('from' => $url));
+    if (mel_cv_fr_key($url) === '')
+        $acts[GUI_EVENT_KEY_SEARCH] = mel_input('coll_search_open', array('from' => $url));
     return $acts + mel_mlv_key_acts($url);
 }
 
@@ -628,6 +643,10 @@ function mel_cv_folder_view($url, $sel_state)
     $t = microtime(true);
     mel_ovl_drop($url);
     $fr = mel_cv_fr_key($url);
+    // Opened from nothing (no sel_state, no state of its tick; left before not by RETURN, Home say): the movies of the
+    // server kept of the screen before let go, asked anew (review of stage 6).
+    if ($sel_state === null && !isset(MelCvFr::$load[$url]))
+        unset(MelCvFr::$srv[$url]);
     if ($sel_state === null && isset(MelCvFr::$load[$url]))
         $sel_state = MelCvFr::$load[$url];
     unset(MelCvFr::$load[$url]);
@@ -1060,11 +1079,23 @@ function mel_cv_search_ask($url, $S, $lang)
         array(ShowDialogActionData::preferred_width => 0));
 }
 
-// The search $q (as typed) on screen $url of state $S: the wall of what it finds (mel_coll_view: by a start of a word of
-// the names, those it starts first, the franchises one tile) with the filter as it is, from its start (the focus of
-// mel_cv_anew: on the buttons it stays there, else on the first tile; none - «Ничего не нашлось»); a query of no letter
-// and no digit (mel_lib_norm '') - the search off, as ''; the search $S has - nothing. A line of the log: on or off, the
-// titles shown, no query.
+// Query $raw as typed in the dialog of the search, as the search takes it: one line of MEL_CAT_QUERY_MAX characters at
+// most (mel_cat_query, as the catalog); of no letter and no digit (mel_lib_norm '') - ''.
+/**
+ * @param string $raw
+ * @return string
+ */
+function mel_cv_q($raw)
+{
+    $q = trim(mel_cat_query($raw));
+    return mel_lib_norm($q) !== '' ? $q : '';
+}
+
+// The search $q (as typed, mel_cv_q) on screen $url of state $S: the wall of what it finds (mel_coll_view: by a start
+// of a word of the names, those it starts first, the franchises one tile) with the filter as it is, from its start (the
+// focus of mel_cv_anew: on the buttons it stays there, else on the first tile; none - «Ничего не нашлось»); a query of
+// no letter and no digit (mel_lib_norm '') - the search off, as ''; the search $S has - nothing. A line of the log: on
+// or off, the titles shown, no query.
 /**
  * @param string $url
  * @param MelCvState $S
@@ -1074,11 +1105,9 @@ function mel_cv_search_ask($url, $S, $lang)
  */
 function mel_cv_search($url, $S, $q, $lang)
 {
-    $q = mel_lib_norm($q) !== '' ? trim($q) : '';
+    $q = mel_cv_q($q);
     if ($q === $S['q'])
         return null;
-    if ($q !== '')
-        MelCv::$last_q = $q;
     list($N, $v, $ch) = mel_cv_anew($S, array('q' => $q), $lang);
     mel_log(sprintf('collection screen: the search %s, %d of %d titles', $q !== '' ? 'on' : 'off', $v['n'], $v['total']));
     return mel_cv_change_act($ch, mel_cv_sent($url, $N));
@@ -1152,8 +1181,10 @@ function mel_cv_menu($url, $st, $v, $lang)
 // the disk its own card, on «Продолжить» the card of its part; on a button what it does, RETURN back - close_and_run);
 // POP UP - mel_cv_menu; the menu of the orders, the order, «Наугад», «Подобрать» (of a chip on the options of its
 // field) and a check of it (mel_cv_pick), «Сбросить фильтр» (mel_cv_reset), the dialog of the search (on the magnifier,
-// the chip of the search; mel_cv_search_ask) and the search (mel_cv_search: RETURN with it on - off). The screen of a
-// franchise has no search: the search key there - nothing.
+// the chip of the search; mel_cv_search_ask) and the search (mel_cv_search: RETURN with it on - off; an empty collection
+// - none, as POP UP). The screen of a franchise has no search: the search key there is that of the catalog
+// (mel_cv_acts), coll_search_open and coll_search nothing. The query of coll_search is kept (MelCv::$last_q) before
+// the check of the screen; a screen old by the data alone is built anew with it (plugin_replace_path).
 // A line of the log of a key: the key, the places, the changes, the time and the memory, no title.
 /**
  * @param stdClass $in
@@ -1172,6 +1203,10 @@ function mel_cv_input($in, $control)
     $url = isset($in->from) && is_string($in->from) && $in->from !== '' ? $in->from : MEL_CV_URL;
     if ($control === 'coll_search_apply')
         return mel_close_and(mel_input('coll_search', array('from' => $url)));
+    // The query of the dialog kept before the check of the screen: not lost when the data changed while it was open.
+    $q = $control === 'coll_search' && isset($in->coll_q) && is_string($in->coll_q) ? mel_cv_q($in->coll_q) : '';
+    if ($q !== '')
+        MelCv::$last_q = $q;
     $sent = isset(MelCv::$shown[$url]) ? MelCv::$shown[$url] : null;
     $own = $key || $control === 'coll_menu';
     $raw = $own ? (isset($in->parent_sel_state) ? $in->parent_sel_state : null) : ($sent ? $sent['st'] : null);
@@ -1181,6 +1216,15 @@ function mel_cv_input($in, $control)
     {
         if ($key && $k === 'return')
             return mel_cv_close($url);
+        // A search of the collection: the screen anew with it at once (its focus as mel_cv_anew), of the state it took
+        // as its tick does (MelCvFr::$load; plugin_replace_path gives no sel_state).
+        if ($q !== '' && $S !== null && $S['fr'] === '' && $q !== $S['q'])
+        {
+            MelCvFr::$load[$url] = json_encode(array_merge($S, array('id' => '', 'at' => 0, 'top' => 0, 'mi' => 0,
+                'z' => $S['z'] === 'btn' ? 'btn' : 'wall', 'q' => $q)));
+            mel_log('collection screen: coll_search: the data changed, the screen anew with the search');
+            return mel_replace_act($url, mel_tr(mel_catv_lang(), 'coll_title'));
+        }
         mel_log("collection screen: $control $k: the screen is old, built anew");
         return mel_catv_invalidate($url);
     }
@@ -1204,6 +1248,11 @@ function mel_cv_input($in, $control)
     if (($control === 'coll_search_open' || $control === 'coll_search') && $S['fr'] !== '')
     {
         mel_log("collection screen: franchise: $control, no search");
+        return null;
+    }
+    if (($control === 'coll_search_open' || $control === 'coll_search') && !$v['total'])
+    {
+        mel_log("collection screen: $control of an empty collection, none");
         return null;
     }
     if ($control === 'coll_search_open')
