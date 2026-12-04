@@ -134,14 +134,6 @@ define('MEL_OC_DET_W', MEL_OC_HINT_R - MEL_OC_DET_X);
 // wide around an item (view_card_row.php); P+/P- PAGE stills along the row of the episodes.
 define('MEL_OC_FRAME', 6);
 define('MEL_OC_PAGE', 4);
-// A season of more than WIN_MIN episodes has in the panel only the stills on screen and WIN more
-// each side, added and dropped one by one as the row moves (as GCompList of the vendor). The probe
-// (experiments/hrow_probe, 12.11.2026): a season of 13-16 stills shows its stubs 0.1 s after the
-// key, one of 120 in 0.26 s (PHP 38 ms, 170 KB), its stills 0.56-0.9 s; so ~1.5 ms of the shell a
-// still: 40 keep the change of a season near 0.15 s and the stills in 0.5 s, a window of 21 the
-// same however long the season (One Piece: up to 197).
-define('MEL_OC_WIN_MIN', 40);
-define('MEL_OC_WIN', 8);
 // change_gcomps steps of the row and the tabs (the probe: 5 ~320 ms; repeats of a held key come
 // each 0.15-0.2 s and break it: to be tuned on the device).
 define('MEL_OC_ROW_STEPS', 5);

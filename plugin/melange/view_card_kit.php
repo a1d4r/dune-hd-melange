@@ -318,6 +318,15 @@ function mel_oc_kit_row_y($pg)
     return isset($pg['origins'][$id]) ? $pg['origins'][$id][2] + MEL_K_GAP_S : MEL_K_GRID_ROW;
 }
 
+// A season of more than WIN_MIN episodes has in the panel only the stills on screen and WIN more
+// each side, added and dropped one by one as the row moves (as GCompList of the vendor). The probe
+// (experiments/hrow_probe, 12.11.2026): a season of 13-16 stills shows its stubs 0.1 s after the
+// key, one of 120 in 0.26 s (PHP 38 ms, 170 KB), its stills 0.56-0.9 s; so ~1.5 ms of the shell a
+// still: 40 keep the change of a season near 0.15 s and the stills in 0.5 s, a window of 21 the
+// same however long the season (One Piece: up to 197).
+define('MEL_OC_WIN_MIN', 40);
+define('MEL_OC_WIN', 8);
+
 // The cells of strip $s in its panel with cell $off at the left slot: all; of a long one (more than WIN_MIN) those
 // on the screen and WIN each side. -> array(first, last).
 /**
@@ -393,7 +402,8 @@ function mel_oc_strip_step($s, $old, $new, $cells_fn)
             }
             $ch[] = $x;
         }
-        $moved = $smooth = $i - $off !== $oi - $ooff;
+        // The places of the ring, not its slots: the line going out at the left edge or back moves it in one slot.
+        $moved = $smooth = MelKit::strip_ring_place($s, $i, $off) !== MelKit::strip_ring_place($s, $oi, $ooff);
     }
     $rg = MelKit::strip_ring_id($s);
     if ($new['on'] !== $old['on'])

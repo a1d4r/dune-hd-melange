@@ -709,7 +709,8 @@ class MelKitComp extends MelKitLayout
         {
             $r = MEL_K_R_MARK;
             $over[] = self::in_corner(self::on('mark', self::plate('mark', 2 * $r, 2 * $r),
-                self::icon_at('k_icon_check', MEL_K_ICON_MARK, MEL_K_C_TEXT1, $r, $r)), 'tr', $w, MEL_K_MARK_INSET);
+                self::in_middle(self::icon('k_icon_check', MEL_K_ICON_MARK, MEL_K_C_TEXT1), 2 * $r, 2 * $r)), 'tr', $w,
+                MEL_K_MARK_INSET);
         }
         elseif ($share > 0)
             $over[] = self::bar_at('progress', 0, $h - MEL_K_STILL_BAR_H, $w, MEL_K_STILL_BAR_H, $share);
@@ -866,7 +867,7 @@ class MelKitComp extends MelKitLayout
 
     // The height of a cell of $kind (cell0): the ch of a strip of them. Another kind: logged once, 0.
     /**
-     * @param string $kind
+     * @param 'still'|'poster'|'person' $kind
      * @return int
      */
     public static function cell_h($kind)

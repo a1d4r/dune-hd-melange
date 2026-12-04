@@ -594,12 +594,26 @@ class MelKit extends MelKitComp
      */
     public static function list_rule($l, $id, $k)
     {
-        $r = self::area($l['w'] - 2 * $l['inset'], MEL_K_LIST_RULE, MEL_K_C_LINE);
+        return self::across(self::rule($id, $l['w'] - 2 * $l['inset'], MEL_K_LIST_RULE), 'left', $l['inset'],
+            $l['w'] - $l['inset'], $k * $l['step']);
+    }
+
+    // The rule $id, $w x $h of MEL_K_C_LINE from (0, 0): of a list across its line (list_rule), of a strip down
+    // between its cells (strip_groups).
+    /**
+     * @param string $id
+     * @param int $w
+     * @param int $h
+     * @return MelKitItem
+     */
+    private static function rule($id, $w, $h)
+    {
+        $r = self::area($w, $h, MEL_K_C_LINE);
         $d = $r['defs'][0];
         $d[GComponentDef::id] = $id;
         $r['defs'] = array($d);
         $r['ids'] = array($id);
-        return self::across($r, 'left', $l['inset'], $l['w'] - $l['inset'], $k * $l['step']);
+        return $r;
     }
 
     // --- The wall of posters of «Коллекция» (view_coll.php): its rows are the lines of a list (list_place and
@@ -869,7 +883,18 @@ class MelKit extends MelKitComp
         return $s['id'] . 'rg';
     }
 
-    // The x of cell $i of strip $s in its panel <id>st: step apart, div more after the first nc (the line between).
+    // The cells of strip $s before its line: nc of 1 .. n - 1, else 0 - no line, no room for it (strip_x, strip_groups).
+    /**
+     * @param MelKitStrip $s
+     * @return int
+     */
+    private static function strip_nc($s)
+    {
+        return isset($s['nc'], $s['div']) && $s['nc'] > 0 && $s['nc'] < $s['n'] ? $s['nc'] : 0;
+    }
+
+    // The x of cell $i of strip $s in its panel <id>st: step apart, div more after the first nc (the line between;
+    // strip_nc).
     /**
      * @param MelKitStrip $s
      * @param int $i
@@ -878,7 +903,8 @@ class MelKit extends MelKitComp
     public static function strip_x($s, $i)
     {
         $i = (int) $i;
-        return $i * $s['step'] + (isset($s['nc'], $s['div']) && $s['nc'] > 0 && $i >= $s['nc'] ? $s['div'] : 0);
+        $nc = self::strip_nc($s);
+        return $i * $s['step'] + ($nc > 0 && $i >= $nc && isset($s['div']) ? $s['div'] : 0);
     }
 
     // The geometry of the panel <id>st of strip $s in its clip with cell $off at the left slot.
@@ -921,8 +947,9 @@ class MelKit extends MelKitComp
     }
 
     // The cells $cells of strip $s (index => item, built from (0, 0)) as the children of its panel <id>st: each the
-    // group <id>c<index> at its place in the panel (strip_x). The line <id>dv (list_rule's, h high) in the middle of
-    // the room after cell nc - 1, in its group: it comes and goes with that cell in the window of the caller.
+    // group <id>c<index> at its place in the panel (strip_x). The line <id>dv (rule, MEL_K_LIST_RULE wide, h high) in
+    // the middle of the room after cell nc - 1 (strip_nc), in its group: it comes and goes with that cell in the window
+    // of the caller.
     /**
      * @param MelKitStrip $s
      * @param array<int, MelKitItem> $cells
@@ -931,24 +958,18 @@ class MelKit extends MelKitComp
     private static function strip_groups($s, $cells)
     {
         $out = array();
-        $nc = isset($s['nc'], $s['div']) && $s['nc'] < $s['n'] ? $s['nc'] : 0;
+        $nc = self::strip_nc($s);
         foreach ($cells as $i => $it)
         {
-            $g = self::group(self::strip_cell_id($s, $i), self::move($it, self::strip_x($s, $i) - $it['x0'], -$it['top']));
+            $x = self::strip_x($s, $i);
+            $it = self::move($it, $x - $it['x0'], -$it['top']);
             if ($nc > 0 && $i === $nc - 1)
             {
-                $gap = self::strip_x($s, $nc) - self::strip_x($s, $i);
-                $dv = self::move(self::area(MEL_K_LIST_RULE, $s['h'], MEL_K_C_LINE), $s['w'] + intval(($gap - $s['w']
-                    - MEL_K_LIST_RULE) / 2), 0);
-                $d = $dv['defs'][0];
-                $d[GComponentDef::id] = "{$s['id']}dv";
-                /** @var list<MelGcComp> $kids */
-                $kids = $g['defs'][0][GComponentDef::specific_def][GCompPanelDef::children];
-                $kids[] = $d;
-                $g['defs'] = array(mel_gc_panel(self::strip_cell_id($s, $i), $g['defs'][0][GComponentDef::geom_def], $kids));
-                $g['ids'][] = "{$s['id']}dv";
+                $gap = self::strip_x($s, $nc) - $x;
+                $it = self::join($it['kind'], array($it, self::move(self::rule("{$s['id']}dv", MEL_K_LIST_RULE, $s['h']),
+                    $x + $s['w'] + intval(($gap - $s['w'] - MEL_K_LIST_RULE) / 2), 0)));
             }
-            $out[] = $g;
+            $out[] = self::group(self::strip_cell_id($s, $i), $it);
         }
         return $out;
     }
