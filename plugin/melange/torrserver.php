@@ -1510,7 +1510,7 @@ function mel_ts_play($st, $i, $files, $pos, $from, $lazy = false, $miss_list = f
     return mel_play($st, $r, $pos, array('url' => mel_ts_url($base, $r['hash'], $files[$k]), 'eps' => $eps, 'others' => $others));
 }
 
-// gc_ts (MENU "Watch via TorrServer") of row i of a live list.
+// gc_ts (MENU "Watch via TorrServer") of row i of a live list, from the place (mel_place).
 /**
  * @param stdClass $in
  * @return MelAction
@@ -1525,5 +1525,5 @@ function mel_ts_menu($in)
         return mel_error('err_list_expired');
     }
     list($scr) = mel_gc_scr_live($st, isset($in->parent_sel_state) ? $in->parent_sel_state : null);
-    return mel_ts_open($st, $i, 0, $st['rid'], $scr);
+    return mel_ts_open($st, $i, mel_place($st, mel_row_rel($st['rows'][$i])), $st['rid'], $scr);
 }

@@ -44,6 +44,8 @@ Find and play a movie, then continue from the same spot. [← Contents](README.e
 
    <img src="../screenshots/watch-card-continue.jpg" alt="Melange card for House M.D.: focus on Continue S1E2" width="100%">
 
+3. Another release of the same movie or episode, picked in the list, also plays from the same spot.
+
 ## From the Dune Movies catalog
 
 You can also open Melange from a card in the Dune **Movies** catalog: home screen → **Movies** → a movie.
