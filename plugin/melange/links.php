@@ -242,10 +242,10 @@ function mel_pg_tick_set($url, $anew = false)
 // last, in what is left (mel_pg_lib_work: the pass, else the step of MEL_PG_LIB_TICK_S at most). Cards paired: the tiles of that row with no
 // meta again (MelCpm::$miss, mel_cp_row_miss; the row shown, MelCat::$own), theirs asked in the same tick; any pair new
 // after the step and the titles of the library: those of the row "На диске" (MelCpm::$disk, mel_disk_row_miss; the row
-// shown), asked at the next tick; a tile of it of no pair before with the meta of the new one kept (mel_disk_row_paired):
-// the screen built again too. The meta of a tile of the screen got
-// (of its rows of Melange, mel_cpm_rows; not of MelCpm::$more, a screen of Fav): the screen built again
-// (mel_pg_tick_anew), no timer again here. -> the timer again (mel_catv_input: change_behaviour).
+// shown), asked at the next tick. The meta of a tile of the screen got
+// (of its rows of Melange but "На диске", mel_cpm_rows: the items of that row are of folder_movies whatever the meta;
+// not of MelCpm::$more, a screen of Fav): the screen built again (mel_pg_tick_anew), no timer again here. -> the timer
+// again (mel_catv_input: change_behaviour).
 /**
  * @param string $url
  * @return bool
@@ -290,25 +290,21 @@ function mel_pg_tick($url)
             mel_cp_row_mids($tab));
         if ($pairs && in_array('@continue', MelCat::$own, true))
             MelCpm::$miss = mel_cp_row_miss($tab);
-        $mine = mel_cpm_queue(mel_cpm_rows());
+        $mine = mel_cpm_queue(mel_cpm_rows(false));
         $got = mel_cpm_step(MEL_CPM_TICK_S - (microtime(true) - $t), MEL_CPM_N - $rounds, true);
         $left = min(MEL_PG_LIB_TICK_S, MEL_CPM_TICK_S - (microtime(true) - $t));
         if ($left > 0)
             mel_pg_lib_work($left * 1000);
         // New pairs (of the history or of the library): the tiles of the row "На диске" of a pair with no meta again,
-        // asked at the next tick; those of no pair before with the meta of the new one kept - the screen anew.
-        $disk = 0;
+        // asked at the next tick.
         if (in_array('@disk', MelCat::$own, true) && mel_pg_links() !== $was)
-        {
             MelCpm::$disk = mel_disk_row_miss($tab);
-            $disk = mel_disk_row_paired($tab, $was);
-        }
         $c = $got ? mel_cpm_read() : array();
         $shown = 0;
         foreach ($got ? $mine : array() as $m)
             $shown += mel_cpm_tile($m[0], $m[1], $m[2], $c) ? 1 : 0;
         $why = array_merge($shown ? array("$shown got") : array(), $first ? array('the first row new') : array(),
-            $ts ? array('the TorrServer row new') : array(), $disk ? array("$disk of the disk row paired") : array());
+            $ts ? array('the TorrServer row new') : array());
         if ($why)
             return mel_pg_tick_anew($url, implode(', ', $why));
     }

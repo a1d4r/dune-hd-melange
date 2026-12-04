@@ -670,10 +670,12 @@ function mel_mlv_view_asked($url)
 // (mel_disk_focus_wait): no request, not counted, the timer again.
 // Some got: the view anew with the main screens of the catalog (mel_catv_mains_anew, the screen first, no post_action;
 // the row "Continue" with the rating after Back; the view sets the timer again itself, the focus by sel_state; not the
-// other screens of Fav opened; MelMlv::$inv, MelMlv::$inv_urls: the window of the invalidate); of "На диске" the main
-// screens at its last tick alone (none left to ask, the limit), the screen alone before it. Of the row of the focus
-// alone (its tiles of folder_movies, mel_disk_tiles: none changed), none got, more to ask: the timer again
-// (mel_catv_all_again, mel_mlv_tick_ms); else nothing.
+// other screens of Fav opened; MelMlv::$inv, MelMlv::$inv_urls: the window of the invalidate). Of "На диске" the meta
+// got changes no item of it (of folder_movies, mel_disk_tiles: $shown; the meta is of the panel and ENTER): no view
+// anew, but at its last tick (none left to ask, the limit) when a tile of the other rows of Melange of the main screen
+// built with no meta has it now (mel_mlv_mains_due) - then the screen and the main screens; pairs got - the screen alone
+// before its last tick. None got, of the row of the focus alone, of "На диске" with no view anew, more to ask: the timer
+// again (mel_catv_all_again, mel_mlv_tick_ms); else nothing.
 // Not the tick of the timer set (another screen, an old one): nothing. A line of the log of each.
 /**
  * @param string $url
@@ -714,14 +716,15 @@ function mel_mlv_tick($url)
     MelMlv::$ticked = $url;
     $why = $tab !== null ? '' : ($n >= MEL_MLV_TICK_MAX ? 'limit' : mel_mlv_why());
     $left = count(mel_cpm_todo(MelMlv::$miss)) + (MelMlv::$cards ? count(mel_pg_link_queue(MelMlv::$cards)) : 0);
+    $last = $left === 0 || $n >= MEL_MLV_TICK_MAX || $why !== '';
+    $disk = $sc && $sc[0] === MEL_DISK_URL;
     $act = null;
-    if ($pairs || ($cpm && $got > 0))
+    if ($pairs || ($cpm && $got > 0 && (!$disk || ($last && mel_mlv_mains_due()))))
     {
         MelMlv::$anew = $url;
         MelMlv::$inv = $url;
         MelMlv::$anew_t = microtime(true);
-        $last = $left === 0 || $n >= MEL_MLV_TICK_MAX || $why !== '';
-        $act = $last || !$sc || $sc[0] !== MEL_DISK_URL ? mel_catv_mains_anew(null, "after a tick of $url", array($url), false) :
+        $act = $last || !$disk ? mel_catv_mains_anew(null, "after a tick of $url", array($url), false) :
             mel_catv_invalidate($url);
         $urls = $act ? $act[GuiAction::data][PluginInvalidateFoldersActionData::media_urls] : array();
         MelMlv::$inv_urls = $urls;
@@ -742,6 +745,22 @@ function mel_mlv_tick($url)
         mel_log(sprintf('%s: screen: tick %d/%d: %d pairs, %d got, %s%.0f ms, %s', $who, $n, MEL_MLV_TICK_MAX, $pairs,
             $got, $n <= MEL_MLV_TICK_MAX ? "$left left, " : '', (microtime(true) - $t) * 1000, $what));
     return $act;
+}
+
+// r25: a tile of the rows of Melange of the main screen last built but "На диске" (mel_cpm_rows: its tiles with no
+// meta then) has its meta kept now - a tick of a screen of Fav got it: the main screens are to be built again.
+/**
+ * @return bool
+ */
+function mel_mlv_mains_due()
+{
+    $c = mel_cpm_read();
+    foreach (mel_cpm_rows(false) as $m)
+    {
+        if (mel_cpm_tile($m[0], $m[1], $m[2], $c))
+            return true;
+    }
+    return false;
 }
 
 // The key of the entry of "Мой список" (mel_ml_key) of tile $id of a screen (its id of the row of the list,

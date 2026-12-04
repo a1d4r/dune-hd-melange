@@ -3,8 +3,10 @@
 // of the badge "on the disk", by the index and the config only, a share mounted or not), the freshest files first; a
 // title the Dune knows no IMDb and no TMDB of (none of links.php) is not in it, one of no pair yet is (its pair asked
 // at ENTER). A title of movie files and episodes is once, on the tab of the type of its pair. Its tiles "disk:<movie_id>";
-// the tile of a title: of the meta of its pair (mel_cp_best_tile), else of the fields of folder_movies (mel_lib_shown,
-// read only then) - those of a pair in $miss for the lazy meta.
+// the tile of a title: of the meta of its pair (mel_cp_best_tile), else of the fields of folder_movies (mel_lib_shown) -
+// those of a pair in $miss for the lazy meta; that tile is of the info panel and ENTER, the item of it (the poster, the
+// name, the rating) of the fields of folder_movies whatever the meta (mel_disk_tiles: $shown), so the meta got changes
+// no item and no screen is built again for it.
 // On a main screen of the catalog (mel_disk_row_defs): MEL_CATV_ROW_TILES tiles, then "Show all" past them; no badge
 // "on the disk" on them (the whole row is). ENTER: the own card by its movie_id (mel_disk_enter), POP UP that of a title
 // (mel_catv_tile_menu: no "Скрыть"), the lazy meta of its tiles of a pair (MelCpm::$disk, cp_meta.php). Its screen of
@@ -26,8 +28,8 @@ define('MEL_DISK_URL', 'cat_disk');
 define('MEL_DISK_ALL', 'disk_all');
 // The screen of all of them keeps and asks the meta of its first this many tiles alone (mel_mlv_hold), not of
 // MEL_CPM_SCREEN_MAX: a library of ~800 titles would hold ~580 of them in cp_meta.json (~2.6 MB, read at each start of
-// php_server); the tiles past them have the poster, the name, the year and the rating of folder_movies. ~20 ticks of an
-// opening of r25 ask about as many (MEL_MLV_TICK_MAX).
+// php_server); the tiles past them have the info panel of folder_movies but in the row of the focus (MelDisk::$meta). ~20
+// ticks of an opening of r25 ask about as many (MEL_MLV_TICK_MAX).
 define('MEL_DISK_SCREEN_META', 100);
 // r25: the meta of the tiles past them, of the row of the focus (mel_disk_focus_step), in the memory of php_server alone
 // (MelDisk::$meta, not cp_meta.json): this many titles at most, the oldest asked out first.
@@ -177,9 +179,11 @@ function mel_disk_tile($mid, $type, $map = null, &$rec = false, $meta = true)
 
 // The tiles of the row of tab $tab ('' both), the first $max titles of mel_disk_titles, by "disk:<movie_id>" in its
 // order; $miss: those of the fields of folder_movies with a pair, in their order (array(type, IMDb, TMDB): the lazy
-// meta); $total: the titles of the row. folder_movies is read only for a tile with no meta. The tiles past the first
-// MEL_DISK_SCREEN_META (of its screen of all of them) of those fields alone: a tick of the row of the focus changes no
-// tile (no screen built again, no poster changed), its meta is of the panel and ENTER (mel_disk_tile_of).
+// meta); $total: the titles of the row. folder_movies is read only for a tile with no meta, of $shown for all. The tiles
+// past the first MEL_DISK_SCREEN_META (of its screen of all of them) of those fields alone. $shown: by the same ids the
+// tiles of their items, of those fields whatever the meta (the poster of the meta when the Dune has none): a tick of the
+// meta changes no item (no screen built again, no poster changed), the meta is of the panel and ENTER
+// (mel_disk_tile_of) and of the tiles returned.
 /**
  * @param string $tab
  * @param int $max
@@ -187,11 +191,14 @@ function mel_disk_tile($mid, $type, $map = null, &$rec = false, $meta = true)
  * @param-out list<array{string, string, string}> $miss
  * @param int $total
  * @param-out int $total
+ * @param array<string, MelCatTile>|null $shown
+ * @param-out array<string, MelCatTile> $shown
  * @return array<string, MelCatTile>
  */
-function mel_disk_tiles($tab, $max = MEL_CATV_ROW_TILES, &$miss = null, &$total = 0)
+function mel_disk_tiles($tab, $max = MEL_CATV_ROW_TILES, &$miss = null, &$total = 0, &$shown = null)
 {
     $miss = array();
+    $shown = array();
     $titles = mel_disk_titles($tab);
     $total = count($titles);
     $out = array();
@@ -207,14 +214,27 @@ function mel_disk_tiles($tab, $max = MEL_CATV_ROW_TILES, &$miss = null, &$total 
             continue;
         if ($rec && ($t['imdb_id'] !== '' || $t['_tmdbId'] !== ''))
             $miss[] = array($t['type'], $t['imdb_id'], $t['_tmdbId']);
-        $out[MEL_DISK_RID . ':' . $e['mid']] = $t;
+        $id = MEL_DISK_RID . ':' . $e['mid'];
+        $out[$id] = $t;
+        $s = $rec ? $t : mel_disk_tile($e['mid'], $e['type'], null, $r, false);
+        // No poster of the Dune: that of the meta ($t of it; of a tile of those fields - past the first ones too - the meta
+        // kept or in memory, if any).
+        if ($s && $s['poster'] === '')
+        {
+            $no = false;
+            $m = $rec ? mel_disk_tile($e['mid'], $e['type'], $map, $no) : $t;
+            if ($m && !$no)
+                $s['poster'] = $m['poster'];
+        }
+        $shown[$id] = $s ? $s : $t;
     }
     return $out;
 }
 
 // The cells of the row of tab $tab ('' both), the first $max titles, by "disk:<movie_id>" in its order: the item
-// (mel_disk_item) and its tile (mel_disk_tiles; $miss, $total as it gives them). Of the row of a main screen and of its
-// screen of all of them.
+// (mel_disk_item of its tile of the fields of folder_movies, $shown of mel_disk_tiles) and its tile (of the meta first:
+// the panel, the grid of r24, the tiles of the tab "TV"; $miss, $total as mel_disk_tiles gives them). Of the row of a
+// main screen and of its screen of all of them.
 /**
  * @param string $tab
  * @param int $max
@@ -227,8 +247,8 @@ function mel_disk_tiles($tab, $max = MEL_CATV_ROW_TILES, &$miss = null, &$total 
 function mel_disk_tile_items($tab, $max, &$miss = null, &$total = 0)
 {
     $out = array();
-    foreach (mel_disk_tiles($tab, $max, $miss, $total) as $id => $t)
-        $out[$id] = array('item' => mel_disk_item(mel_disk_mid_of($id), $t), 'tile' => $t);
+    foreach (mel_disk_tiles($tab, $max, $miss, $total, $shown) as $id => $t)
+        $out[$id] = array('item' => mel_disk_item(mel_disk_mid_of($id), $shown[$id]), 'tile' => $t);
     return $out;
 }
 
@@ -437,32 +457,6 @@ function mel_disk_focus_step($tab, $limit, $n, &$asked = 0)
         mel_log("disk row: screen: the row of the focus: 0 asked, $why");
     MelDisk::$why = $why;
     return $got;
-}
-
-// The titles of the first MEL_CATV_ROW_TILES of the row of tab $tab ('' both) of no pair in the pairs $was (none yet:
-// their tiles "dune:<movie_id>" of the fields of folder_movies) that have one now and the meta of it with no request
-// (mel_cp_best_tile: kept, as of "Мой список", or of a row in memory): their count. A tick of the main screen paired
-// them (mel_pg_tick): the screen built again, no request of their meta wanted (not in MelCpm::$disk).
-/**
- * @param string $tab
- * @param array<string, MelPgLink> $was
- * @return int
- */
-function mel_disk_row_paired($tab, $was)
-{
-    $n = 0;
-    $map = null;
-    foreach (array_slice(mel_disk_titles($tab), 0, MEL_CATV_ROW_TILES) as $e)
-    {
-        $o = isset($was[$e['mid']]) ? $was[$e['mid']] : null;
-        if ($e['pair'] !== 'yes' || ($o && !isset($o['fail'])))
-            continue;
-        if ($map === null)
-            $map = mel_cp_tile_map();
-        list(, $imdb, $tmdb) = mel_disk_ids($e['mid'], $e['type']);
-        $n += mel_cp_best_tile($e['type'], $imdb, $tmdb, $map) ? 1 : 0;
-    }
-    return $n;
 }
 
 // ENTER on the tile of title $mid of the row: the own card with its card of the Dune $mid (mel_oc_enter: "С диска" of it

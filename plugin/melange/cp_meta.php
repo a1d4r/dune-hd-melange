@@ -432,14 +432,18 @@ function mel_cpm_paused()
 }
 
 // The tiles with no meta of the rows of Melange of the main screen (MelCpm::$miss, MelCpm::$ml, MelCpm::$ts,
-// MelCpm::$disk), in the order of their rows (MelCat::$own). -> array(type, IMDb, TMDB).
+// MelCpm::$disk), in the order of their rows (MelCat::$own). $disk false: not of "На диске" (the items of its tiles are
+// of folder_movies whatever the meta, disk_row.php: its meta got changes no tile of the screen). -> array(type, IMDb,
+// TMDB).
 /**
+ * @param bool $disk
  * @return list<array{string, string, string}>
  */
-function mel_cpm_rows()
+function mel_cpm_rows($disk = true)
 {
     // The list of each row of Melange with one, by its name (mel_cat_pseudo).
-    $of = array('@continue' => MelCpm::$miss, '@mylist' => MelCpm::$ml, '@torrserver' => MelCpm::$ts, '@disk' => MelCpm::$disk);
+    $of = array('@continue' => MelCpm::$miss, '@mylist' => MelCpm::$ml, '@torrserver' => MelCpm::$ts,
+        '@disk' => $disk ? MelCpm::$disk : array());
     $rows = array();
     foreach (MelCat::$own as $name)
         $rows = isset($of[$name]) ? array_merge($rows, $of[$name]) : $rows;
