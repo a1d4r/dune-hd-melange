@@ -619,7 +619,7 @@ function mel_coll_mark($r, $sort, $since)
 // the screen makes the label of it), the place of its first item. More of them than MEL_COLL_MARKS_MAX by title - the
 // letters of the smaller alphabet (Latin of as many) one mark A–Z or А–Я at the place of its first; more than
 // MEL_COLL_MARKS_FIT by date - the oldest years one mark "<year>" ("<2004": before 2004, the oldest year kept) at the
-// place of its first, the column MEL_COLL_MARKS_FIT marks (owner 04.12.2026: «раньше <год>»; the titles of no date
+// place of its first, the column MEL_COLL_MARKS_FIT marks (owner 04.12.2026: «<год>», as «<6»; the titles of no date
 // their mark last).
 /**
  * @param list<int|string> $items

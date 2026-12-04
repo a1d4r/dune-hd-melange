@@ -116,8 +116,9 @@ require_once dirname(__FILE__) . '/ts_row.php';
 require_once dirname(__FILE__) . '/view_ts_row.php';
 // The row "На диске" of the catalog: the titles of the media library, the freshest files first.
 require_once dirname(__FILE__) . '/disk_row.php';
-// The section "Коллекция": the records of the titles of the media library (no screen yet).
+// The section "Коллекция": the records of the titles of the media library; the wall of posters; the screen.
 require_once dirname(__FILE__) . '/collection.php';
+require_once dirname(__FILE__) . '/view_coll_wall.php';
 require_once dirname(__FILE__) . '/view_coll.php';
 // "Скрыть" and the age: the file of the hidden titles, the filter of the rows.
 require_once dirname(__FILE__) . '/hidden_titles.php';
