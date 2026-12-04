@@ -1350,8 +1350,8 @@ function mel_lpv_finish($st)
 
 // The panel "Действия" of the online list $st of lines $L with row $i under the cursor (-1: a line of a balancer, "Ещё
 // N"), four groups:
-//   of the row under the cursor: "Скачать на сервер" (a submenu of the MeTube servers, mel_srv_lp_panel: those set, the
-//     row has a link to give);
+//   of the row under the cursor: "Открыть в приложении" (lp_dl: the system app chooser, mel_lpv_app), "Скачать на
+//     сервер" (a submenu of the MeTube servers, mel_srv_lp_panel: those set, the row has a link to give);
 //   of the view of the list (mel_lpv_can 'menu': with the colour keys too): "Озвучка" with the name of the filter on
 //     the right (a list with voices; its check list, mel_lpv_flt_panel, a submenu; the red key opens it alone),
 //     "Балансеры" (a choice of them saved, lp_src; a check list with "Переместить", mel_lpv_srcs_panel), "Развернуть все" /
@@ -1373,6 +1373,9 @@ function mel_lpv_actions($st, $L, $i)
     $rid = $st['rid'];
     $tt = mel_gc_text(mel_gc_lang($st));
     $rowg = array();
+    if ($i >= 0 && isset($st['lp']['rows'][$i]))
+        $rowg[] = array('id' => 'app', 'label' => mel_tr($lang, 'dl_menu'), 'icon' => 'k_icon_external-link',
+            'act' => mel_gc_act('lp_dl', $rid, array('i' => strval($i))));
     $srv = $i >= 0 ? mel_srv_lp_panel($st, $i) : null;
     if ($srv)
         $rowg[] = array('id' => 'srv', 'label' => mel_tr($lang, 'srv_menu'), 'icon' => 'k_icon_hard-drive',
@@ -1571,11 +1574,11 @@ function mel_lpv_episode($base, $v, $r, $s, $e, $deadline)
     return mel_lp_voice_ep($base, $src, $r['key'], $sea, $s, $e, $total - (mel_lp_now() - $t0));
 }
 
-// Row $i of the online list $st as an action of the panel "Действия" on it takes it ("Скачать на сервер"), before
-// deadline $deadline: a row of no line shown (the panel older than the list) - the window "список устарел"; a row of a
-// season - its episode first, as ENTER (mel_lpv_episode; the windows of no episode, mel_lpv_no_ep, and of no season,
-// mel_lpv_failed), with the tracks of the row on screen (mel_lpv_ep_tracks: its voice, mel_lp_row_voice) -> array(the
-// row, null) or array(null, the window).
+// Row $i of the online list $st as an action of the panel "Действия" on it takes it ("Открыть в приложении", "Скачать на
+// сервер"), before deadline $deadline: a row of no line shown (the panel older than the list) - the window "список
+// устарел"; a row of a season - its episode first, as ENTER (mel_lpv_episode; the windows of no episode, mel_lpv_no_ep,
+// and of no season, mel_lpv_failed), with the tracks of the row on screen (mel_lpv_ep_tracks: its voice,
+// mel_lp_row_voice) -> array(the row, null) or array(null, the window).
 /**
  * @param MelState $st
  * @param int $i
@@ -1804,6 +1807,8 @@ function mel_lpv_input($in, $control)
         return mel_lpv_menu($in, $st);
     if ($control === 'lp_push')
         return mel_srv_lp_push($in, $st);
+    if ($control === 'lp_dl')
+        return mel_lpv_app($in, $st);
     if ($control === 'lp_flt_menu')
         return mel_lpv_flt_open($in, $st);
     if ($control === 'lp_flt_done')

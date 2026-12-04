@@ -2013,7 +2013,8 @@ function mel_gc_own()
 {
     return array('gc_move', 'gc_pick', 'gc_info', 'gc_menu', 'gc_flip', 'gc_sort', 'gc_refresh', 'gc_main', 'gc_src',
         'gc_choose', 'gc_dl', 'gc_push', 'gc_ts', 'gc_via', 'gc_twin', 'gc_src_errs', 'gc_src_menu', 'lp_move', 'lp_pick', 'lp_menu', 'lp_flt_menu', 'lp_flt_done', 'lp_fold',
-        'lp_qsort', 'lp_flip', 'lp_choose', 'lp_refresh', 'lp_srcs_done', 'lp_wt_done', 'lp_push');
+        'lp_qsort', 'lp_flip', 'lp_choose', 'lp_refresh', 'lp_srcs_done', 'lp_wt_done', 'lp_push',
+        'lp_dl');
 }
 
 // The record of the screen (mel_gc_scr) of the list of releases or the online list whose own input $in of control

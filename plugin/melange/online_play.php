@@ -1,6 +1,7 @@
 <?php
 // "Онлайн" on the Dune, its start (the list: view_online.php): ENTER of a row ("call", the check
-// of the link, vod_play; an episode in the playlist of its season, the others lazy: lampac_next:),
+// of the link, vod_play; an episode in the playlist of its season, the others lazy: lampac_next:), "Открыть в
+// приложении" of a row (its link to the app chooser),
 // "Continue" of a record of it, play_action of a card with "Онлайн" (an online record, the title of a profile
 // of Lampac), the window "Раздач нет" with "Искать в <its source>".
 // PHP 5.3.6, firmware API only. Types (MelLpRow, MelMovie): phpstan-types.neon.
@@ -344,6 +345,39 @@ function mel_lpv_ep_play($mv, $lang, $f, $s, $e, $pos, $deadline)
     return array(
         GuiAction::handler_string_id => PLUGIN_VOD_PLAY_ACTION_ID,
         GuiAction::data => array(PluginVodPlayActionData::vod_info => $info));
+}
+
+// lp_dl of row i of the live online list $st ("Открыть в приложении" of the panel "Действия"; mel_lpv_input has checked
+// the list) -> the system app chooser (mel_app_chooser) of a VIEW of its link with no type (owner 04.12.2026: with the
+// type of a video Android offers the player of the Dune, "Always"), the name of the file for the app (1DM) in
+// S.extra_filename: the prefix of mel_mt_names, no folder. The row as ENTER takes it (mel_lpv_act_row), its link as
+// ENTER gives it to the player (mel_lpv_link: call, the first mirror that answers; not stream: the app is on the Dune,
+// no token of Lampac goes to it); else the windows of ENTER. The link is not logged.
+/**
+ * @param stdClass $in
+ * @param MelState $st
+ * @return MelAction
+ */
+function mel_lpv_app($in, $st)
+{
+    $i = isset($in->i) && is_string($in->i) && preg_match('/^[0-9]{1,3}$/D', $in->i) ? intval($in->i) : -1;
+    $left = Mel::$t0 > 0 ? MEL_OP_BUDGET - (microtime(true) - Mel::$t0) : MEL_OP_BUDGET;
+    $deadline = mel_lp_now() + $left;
+    list($r, $win) = mel_lpv_act_row($st, $i, $deadline);
+    if ($win)
+        return $win;
+    $l = mel_lpv_link(Mel::$settings['lp'], $r, $deadline, $st['e'] > 0 ? $st['s'] : 0, max(0, $st['e']));
+    if ($l['why'] !== '')
+        return mel_lpv_failed($st['lang'], $r, $l['why'], $l['detail']);
+    // The link without its fragment: "#" ends the data of an intent: URI; ";" and "'" (the quotes of the command) as
+    // percents.
+    if (!preg_match('~^(https?)://([^#]+)~i', $l['url'], $m))
+        return mel_lpv_failed($st['lang'], $r, 'no_link', '');
+    list($name) = mel_mt_names($st, $r, '');
+    mel_log("lampac: row $i, " . mel_ep_tag($st) . ', link ' . strtolower($m[1]) . ' -> app chooser');
+    return mel_app_chooser('intent://' . str_replace(array("'", ';'), array('%27', '%3B'), $m[2]) . '#Intent;scheme=' .
+        strtolower($m[1]) . ';action=android.intent.action.VIEW;S.extra_filename=' . rawurlencode($name) . ';end',
+        'dl_no_app_video');
 }
 
 // --- The lazy episodes of a playlist of a season (mel_lpv_ep_play).
