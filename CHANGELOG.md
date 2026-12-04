@@ -2,7 +2,7 @@
 
 **English version**
 
-## Unreleased
+## 0.75.0 — 04.12.2026
 - **MeTube in "Download to server": Lampac online to your server.** In the Lampac online list, **POP UP** → "Download to server" now sends the film or episode under the cursor to your own MeTube. Add MeTube as a new client on the "Download to your server" page of the settings, start it with `ALLOW_PRIVATE_ADDRESSES=true`. The file name starts with "Title (year) S01E03 Voice [Source]"; the file goes to "Title (year)/" or "Title (year)/Season 01/" in the MeTube downloads folder. MeTube servers are not offered for torrents.
 - **"Open in an app" in the Lampac online list.** **POP UP** → "Open in an app" hands the film or episode under the cursor to a download app on the Dune, such as 1DM, through the Android "Open with" window. In 1DM, turn on "Skip download editor" once.
 - Fixed: when the next episode from the disk (the Dune media library) started by itself, it was not saved in the Dune history, whether it played to the end or you pressed **STOP**. Now the Dune keeps where you stopped it and its watched mark, and Continue takes you to it (on r25 firmware). If you had started that episode before and didn't finish it, it now plays from the beginning without the "Resume playback" window, as with Debrid. The same goes for episodes of the next season that start after the last episode of a season.
@@ -407,7 +407,7 @@ First public release. What it does:
 
 **Russian version**
 
-## Не выпущено
+## 0.75.0 — 04.12.2026
 - **MeTube в «Скачать на сервер»: онлайн Lampac на свой сервер.** В онлайн-списке Lampac **POP UP** → «Скачать на сервер» теперь отправляет фильм или серию под курсором в ваш MeTube. Добавьте MeTube новым клиентом на странице настроек «Скачивать на свой сервер» и запустите его с `ALLOW_PRIVATE_ADDRESSES=true`. Имя файла начинается с «Название (год) S01E03 Озвучка [Источник]», сам файл ложится в «Название (год)/» или «Название (год)/Season 01/» в папке закачек MeTube. Для торрентов серверы MeTube не предлагаются.
 - **«Открыть в приложении» в онлайн-списке Lampac.** **POP UP** → «Открыть в приложении» отдаёт фильм или серию под курсором приложению для закачек на Дюне, например 1DM, через окно Android «Открыть с помощью приложения». В 1DM один раз включите «Пропустить редактор загрузки».
 - Исправлено: следующая серия с диска (медиатека Дюны), которая включилась сама, не сохранялась в истории Дюны, ни досмотренная до конца, ни после **STOP**. Теперь Дюна помнит место остановки и отметку о просмотре, а «Продолжить» ведёт на эту серию (на прошивке r25). Если эту серию вы раньше начинали и не досмотрели, она теперь идёт с начала, без окна «Продолжить воспроизведение», как у Debrid. Так же сохраняются серии следующего сезона, которые включились после последней серии сезона.
