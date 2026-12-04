@@ -524,7 +524,7 @@ function mel_k_pic()
         'k_glyph_ch-21' => array('url' => 'plugin_file://img/k_glyph_ch_21.c7199774.png', 'w' => 50, 'h' => 40, 'mid' => null, 'ink' => null),
         'k_glyph_ch-20' => array('url' => 'plugin_file://img/k_glyph_ch_20.0e15e9bb.png', 'w' => 58, 'h' => 40, 'mid' => null, 'ink' => null),
         'k_glyph_ch-10' => array('url' => 'plugin_file://img/k_glyph_ch_10.739641e9.png', 'w' => 54, 'h' => 40, 'mid' => null, 'ink' => null),
-        'k_badge_subs-ru' => array('url' => 'plugin_file://img/k_badge_subs_ru.f18cf4a8.png', 'w' => 93, 'h' => 40, 'mid' => null, 'ink' => null),
+        'k_badge_subs-ru' => array('url' => 'plugin_file://img/k_badge_subs_ru.ed19463a.png', 'w' => 93, 'h' => 40, 'mid' => null, 'ink' => null),
         'k_lang_q' => array('url' => 'plugin_file://img/k_lang_q.ce71fd18.png', 'w' => 36, 'h' => 36, 'mid' => null, 'ink' => null),
         'k_lang_multi' => array('url' => 'plugin_file://img/k_lang_multi.7a6b4484.png', 'w' => 75, 'h' => 36, 'mid' => null, 'ink' => null),
         'k_lang_dual' => array('url' => 'plugin_file://img/k_lang_dual.bc926005.png', 'w' => 68, 'h' => 36, 'mid' => null, 'ink' => null),

@@ -522,20 +522,22 @@ class MelKitComp extends MelKitLayout
     // the left at 0, the top at 0, its line its middle - a row sets it there.
     // An unknown id: logged, nothing, 0 wide. $plate: the plate of
     // mel_k_corner() under it (rating: card_surface, the line of a copy on
-    // the disk of the own card). One of an id, a width and a plate is
-    // built once (the lines of a list on every step of a cursor; with a test
-    // trace afresh, its ids its own).
+    // the disk of the own card). $alpha: of the glyph (255 as painted; the
+    // line of a copy on the disk COPY_ALPHA). One of an id, a width, a plate
+    // and an alpha is built once (the lines of a list on every step of a
+    // cursor; with a test trace afresh, its ids its own).
     /**
      * @param string $id
      * @param int $w
      * @param string $plate
+     * @param int $alpha
      * @return MelKitItem
      */
-    public static function b2($id, $w = 0, $plate = 'badge')
+    public static function b2($id, $w = 0, $plate = 'badge', $alpha = 255)
     {
         /** @var array<string, MelKitItem> $made */
         static $made = array();
-        $key = "$id $w $plate";
+        $key = "$id $w $plate $alpha";
         if (self::$trace === null && isset($made[$key]))
             return $made[$key];
         $g = self::pic("k_glyph_$id");
@@ -544,8 +546,11 @@ class MelKitComp extends MelKitLayout
         $w = max($w, $g['w']);
         $gx = intval(($w - $g['w']) / 2);
         $gy = intval(MEL_K_PLATE_H / 2) - intval($g['h'] / 2);
+        $img = mel_gc_image(mel_gc_at($g['w'], $g['h'], $gx, $gy), $g['url']);
+        if ($alpha !== 255)
+            $img[GComponentDef::specific_def][GCompImageDef::alpha] = $alpha;
         $out = self::join('b2', array(self::plate($plate, $w, MEL_K_PLATE_H),
-            self::box(array(mel_gc_image(mel_gc_at($g['w'], $g['h'], $gx, $gy), $g['url'])), $gx, $gy, $g['w'], $g['h'])));
+            self::box(array($img), $gx, $gy, $g['w'], $g['h'])));
         $out['mid'] = $out['cy'] = intval(MEL_K_PLATE_H / 2);
         if (self::$trace === null)
             $made[$key] = $out;
@@ -602,8 +607,9 @@ class MelKitComp extends MelKitLayout
 
     // The line of a copy on the disk (the line «С диска» of the own card, Q1 of round c2 and c6, F1 of
     // spec/ui-kit-card.md): every part a plate rating (card_surface, MEL_K_PLATE_H high) MEL_K_PLATE_GAP apart, so the
-    // line has one top and one bottom whatever it shows, and the words of the plates one baseline (row 29 of the
-    // glyphs, kit_png/badges.py): $head - the disk k_icon_hard-drive (MEL_K_ICON_COPY) -xs- the text (MEL_K_PX_COPY),
+    // line has one top and one bottom whatever it shows. The bottom of the capitals of the glyphs on row 29 of their
+    // plate (kit_png/badges.py); the texts on their line (MEL_K_LINE_MID, rating_plate), the bottom of their letters
+    // on row 27 - as round c6, 2 px over the glyphs: $head - the disk k_icon_hard-drive (MEL_K_ICON_COPY) -xs- the text (MEL_K_PX_COPY),
     // text 1 -, the glyphs of $ids (b2 on that plate, alpha COPY_ALPHA), $tail (text 2), MEL_K_PLATE_PAD in from the
     // edges of their plates; '' and none: no plate of it. Its left at 0, its line the middle of the plates at 0.
     /**
@@ -620,14 +626,7 @@ class MelKitComp extends MelKitLayout
                 MEL_K_C_TEXT1), self::text($head, MEL_K_PX_COPY, MEL_K_C_TEXT1)), 'xs', 'copy_head'));
         foreach ($ids as $id)
         {
-            $b = self::b2($id, 0, 'rating');
-            $g = self::pic("k_glyph_$id");
-            foreach ($b['defs'] as $i => $d)
-            {
-                if ($d[GComponentDef::kind] === GCOMPONENT_IMAGE && $d[GComponentDef::specific_def][GCompImageDef::url] ===
-                    $g['url'])
-                    $b['defs'][$i][GComponentDef::specific_def][GCompImageDef::alpha] = self::COPY_ALPHA;
-            }
+            $b = self::b2($id, 0, 'rating', self::COPY_ALPHA);
             if ($b['defs'])
                 $items[] = $b;
         }
@@ -638,7 +637,9 @@ class MelKitComp extends MelKitLayout
 
     // $c (a text, a row of texts or of an icon and a text) on the plate rating (card_surface, MEL_K_PLATE_H high) as
     // wide as what is seen of it and MEL_K_PLATE_PAD a side, the plate from 0 and centred on the line of $c at 0, $c
-    // from MEL_K_PLATE_PAD (rating, copy_line): an item $kind.
+    // from MEL_K_PLATE_PAD (rating, copy_line): an item $kind, its line the middle of the plate (as b2: the plates of a
+    // row of one top). The line of $c at that middle or the pixel under it (ceil): the bottom of the letters of
+    // MEL_K_PX_COPY on row 27 of the plate, of MEL_K_PX_RATING on 28, as round c6 (round gave 26 and 27).
     /**
      * @param string $kind
      * @param MelKitItem $c
@@ -648,8 +649,10 @@ class MelKitComp extends MelKitLayout
     {
         $l = isset($c['ix0']) ? $c['ix0'] : $c['x0'];
         $r = isset($c['ix1']) ? $c['ix1'] : $c['x1'];
-        return self::on($kind, self::plate_at('rating', 0, -intval(MEL_K_PLATE_H / 2), $r - $l + 2 * MEL_K_PLATE_PAD,
-            MEL_K_PLATE_H), self::move($c, MEL_K_PLATE_PAD - $l, (int) round(-$c['mid'])));
+        $out = self::on($kind, self::plate_at('rating', 0, -intval(MEL_K_PLATE_H / 2), $r - $l + 2 * MEL_K_PLATE_PAD,
+            MEL_K_PLATE_H), self::move($c, MEL_K_PLATE_PAD - $l, (int) ceil(-$c['mid'])));
+        $out['mid'] = $out['cy'];
+        return $out;
     }
 
     // The cell of an episode in the row of the own card (stage 9 K3a, round c6), from the top down by stack: the frame

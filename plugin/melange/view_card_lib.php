@@ -122,8 +122,10 @@ function mel_oc_copy_line($lang, $copy, $n, $room = MEL_K_CARD_TEXT_W)
     $more = $n > 1 ? str_replace('{n}', strval($n), mel_gc_plural($lang, $n, 'lib_copies')) : '';
     $on = array('more' => $more !== '', 'size' => true, 'ch' => true, 'audio' => true);
     $line = null;
-    foreach (array(array(), array('size' => false), array('more' => false, 'size' => true), array('size' => false),
-        array('ch' => false), array('audio' => false)) as $st)
+    // One copy: no tail, so no step of the size and the tail.
+    $steps = $more !== '' ? array(array(), array('size' => false), array('more' => false, 'size' => true),
+        array('size' => false)) : array(array(), array('size' => false));
+    foreach (array_merge($steps, array(array('ch' => false), array('audio' => false))) as $st)
     {
         $on = array_merge($on, $st);
         $tail = implode(' · ', array_filter(array($on['size'] ? $p['size'] : '', $on['more'] ? $more : ''), 'strlen'));
