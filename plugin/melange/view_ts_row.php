@@ -3,9 +3,9 @@
 // in the order of the copy, "tors:<hash>" as the lines of the section (view_ts.php: ENTER and POP UP take them as
 // theirs). A torrent known by the history of Melange (mel_tsr_mid) is the tile of its movie (mel_cp_tile: its poster,
 // its rating, the badges of the disk and the history) and its panel is that of the catalog with the line of TorrServer
-// in place of the cast of its block C1 (owner 26.11.2026, (в) of the designer: near the line of the history, which the
-// block of one height keeps in its place); another one is its poster (none - the plate 2E), its panel 2C over the
-// picture of TorrServer (B4 of the designer, owner 26.11.2026). ENTER on the title of the row: the
+// (the icon L2 and mel_tsr_line_text) the last line of its block C1, over the line of the history, the description a
+// line shorter (owner 26.11.2026, (в) of the designer, decision 11); another one is its poster (none - the plate 2E),
+// its panel 2C over the picture of TorrServer (B4 of the designer, owner 26.11.2026). ENTER on the title of the row: the
 // section. Needs ts_row.php, view_ts.php, view_catalog.php, continue.php, progress.php, kit.php, main.php. PHP 5.3.6,
 // firmware API only.
 
@@ -14,6 +14,8 @@
 // vod_r on the right, under our mask.
 define('MEL_TSR_CARD', 'plugin_file://img/tsr1_card.jpg');
 define('MEL_TSR_BG', 'plugin_file://img/tsr1_bg.jpg');
+// The icon of the line of TorrServer of the panel of a known tile (L2 of the designer, 26 px: MelKit::facts, foot_icon).
+define('MEL_TSR_LINE_ICON', 'plugin_file://img/tsr2_line.png');
 
 // The row of tab $tab ('movie', 'series') of main screen $from in language $lang: its title (tsl_title), its tiles of the
 // copy (MEL_TSR_MAX at most), no "Show all" tile, no flag; ENTER on its title - the section over $from (mel_tsl_open_act).
@@ -102,20 +104,21 @@ function mel_tsr_plate($text)
 }
 
 // The panel of a tile not known, $tile of the copy (null: not in it - an empty panel, not the one of the tile before)
-// in language $lang (2C) -> array(title, the data of the block C1 of the panel, MelKit::facts): the title; the line of
-// facts «73 файла · 51.6 ГБ · добавлено 18 сентября» (mel_tsr_line_text, as of a known tile), the rest of the name the
-// description (mel_tsl_texts by the copy: no list read).
+// in language $lang (2C, owner 23.11.2026) -> array(title, the rest of the name, the data of the block C1 of the panel,
+// MelKit::facts) of mel_tsl_texts by the copy (no list read), as in the section: the title; the rest of the name (under
+// the title, small); the line of facts «3 файла · 61.3 ГБ» (the video files from two) and under it «Добавлено
+// 3 октября».
 /**
  * @param MelTsrTile|null $tile
  * @param string $lang
- * @return array{string, array{facts?: list<string>, desc?: string}}
+ * @return array{string, string, array{facts?: list<string>, lines?: list<string>}}
  */
 function mel_tsr_info($tile, $lang)
 {
     if ($tile === null)
-        return array('', array());
+        return array('', '', array());
     $t = mel_tsl_texts($tile, $lang);
-    return array($t['head'], array('facts' => array(mel_tsr_line_text($tile, $lang)), 'desc' => $t['rest']));
+    return array($t['head'], $t['rest'], array('facts' => array($t['facts']), 'lines' => array($t['added'])));
 }
 
 // The text of the line of TorrServer of the panel of a known tile, $tile of the copy, in language $lang: «1 файл ·

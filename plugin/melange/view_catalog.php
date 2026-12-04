@@ -567,6 +567,45 @@ function mel_catv_pane_r($titles)
         'vod_r' => $on ? array('w' => 1920, 'h' => 1080, 'x' => 0, 'y' => 0) : array('w' => 1280, 'h' => 720, 'x' => 640, 'y' => 0));
 }
 
+// The top left on the screen of info_r of mel_catv_pane_r($titles), where the panel is seen: the strip of the row
+// titles ($titles) moves it to the right by CARD_X - PANE_X, to CARD_X whatever cat_logo; without the strip info_r
+// where it is - at CARD_X with the card background, at PANE_X without it. The one source of the corner of the page of
+// the info panel (MelKit::page, its $host: mel_catv_info).
+/**
+ * @param bool $titles
+ * @return array{int, int}
+ */
+function mel_catv_pane_at($titles)
+{
+    $r = mel_catv_pane_r($titles);
+    return array($r['info_r']['x'] + ($titles ? MEL_CATV_CARD_X - MEL_CATV_PANE_X : 0), $r['info_r']['y']);
+}
+
+// The screen of rows of folder_key $key of rows_info ("melange:<media_url>"; mel_tv_is_key: an EPF of "TV") has the
+// strip of the row titles, as mel_catv_rows_view sets it: a main screen, the results of a search of two groups and more
+// (its rows in memory: a group each), an EPF of "TV" (its rows of the tabs, groups of their own). Another screen, no
+// key: none.
+/**
+ * @param string $key
+ * @return bool
+ */
+function mel_catv_key_titles($key)
+{
+    if (mel_tv_is_key($key))
+        return true;
+    $n = strlen(MEL_PLUGIN) + 1;
+    $url = substr($key, 0, $n) === MEL_PLUGIN . ':' ? strval(substr($key, $n)) : '';
+    if (mel_catv_is_main($url))
+        return true;
+    if (strpos($url, 'cat_search:') !== 0)
+        return false;
+    $sid = strval(substr($url, strlen('cat_search:')));
+    $groups = 0;
+    foreach (isset(MelCat::$searches[$sid]) ? MelCat::$searches[$sid] : array() as $rid)
+        $groups += isset(MelCat::$lists[$rid]) ? 1 : 0;
+    return $groups > 1;
+}
+
 // The background of the panel of tile $t (null: none, "Show all"), the one while it loads or if it
 // fails (nl_bg_url), its mask, and whether it has the logo in place of the title, in the mode $on of
 // the id (mel_catv_id_mode). cat_logo off: the fanart (mel_catv_background) on the right under our
@@ -1973,12 +2012,13 @@ function mel_catv_fact_parts($t, $lang)
 // of a poster alike (stage 9, round c6): the ratings and the age of mel_catv_fact_parts; the line of facts its year and
 // runtime with no «Сериал» (the first of the rest of a series), the genres and the country of mel_catv_genre_parts;
 // «В ролях» and the cast of the tile; its description. $over: what the caller knows better, over these (the own card:
-// the seasons, the countries and the cast of its meta).
+// the seasons, the countries and the cast of its meta), or adds (the panel of a known torrent: the line of TorrServer,
+// foot and foot_icon).
 /**
  * @param MelCatTile $t
  * @param string $lang
  * @param array<string, mixed> $over
- * @return array{ratings?: list<array{string, string, string}>, age?: string, facts?: list<string>, genres?: list<string>, countries?: list<string>, people_label?: string, people?: list<string>, desc?: string}
+ * @return array{ratings?: list<array{string, string, string}>, age?: string, facts?: list<string>, genres?: list<string>, countries?: list<string>, lines?: list<string>, people_label?: string, people?: list<string>, desc?: string, foot?: string, foot_icon?: string}
  */
 function mel_catv_c1($t, $lang, $over = array())
 {

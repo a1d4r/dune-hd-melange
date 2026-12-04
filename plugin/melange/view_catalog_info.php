@@ -39,25 +39,28 @@ function mel_catv_hist_row($b, $lang, $tail = '')
 }
 
 // The places of the block C1 on a wide page (MelKit::page) - of the info panel and of the first screen of the own card
-// alike, so nothing jumps on the way from one to the other (stage 9, round c6): title, the title with no logo $title
-// (MelKit::title_display; '' none: the logo is in the background) and under it $sub (the English name, MEL_K_PX_SECONDARY,
-// text 3, 2 lines at most; '' none), their bottom on the line logo of the grid, where the logo stands; c1, from the line
-// content the block C1 of $d (MelKit::facts, the group {$id}_facts of one height) and -m- under it $under (the line of
-// the history; null none: its place empty). The column of both: 6 columns from the first (MEL_K_CARD_TEXT_W).
+// alike, so nothing jumps on the way from one to the other (stage 9, round c6): title, the title $name with no logo
+// (MelKit::title_display) and under it $sub (the English name, the rest of the name of a torrent; MEL_K_PX_SECONDARY,
+// text 3, 2 lines at most) when it is not the title (owner 04.12.2026: under the title with no logo, the card too),
+// their bottom on the line logo of the grid, where the logo stands - none of them with $logo (the background has the
+// logo in its place, mel_catv_card); c1, from the line content the block C1 of $d (MelKit::facts, the group {$id}_facts
+// of one height) and -m- under it $under (the line of the history; null none: its place empty). The column of both:
+// 6 columns from the first (MEL_K_CARD_TEXT_W).
 /**
  * @param string $id
- * @param string $title
+ * @param string $name
  * @param string $sub
- * @param array{ratings?: list<array{string, string, string}>, age?: string, facts?: list<string>, genres?: list<string>, countries?: list<string>, people_label?: string, people?: list<string>, desc?: string} $d
+ * @param bool $logo
+ * @param array{ratings?: list<array{string, string, string}>, age?: string, facts?: list<string>, genres?: list<string>, countries?: list<string>, lines?: list<string>, people_label?: string, people?: list<string>, desc?: string, foot?: string, foot_icon?: string} $d
  * @param MelKitItem|null $under
  * @return list<array<string, mixed>>
  */
-function mel_catv_c1_places($id, $title, $sub, $d, $under)
+function mel_catv_c1_places($id, $name, $sub, $logo, $d, $under)
 {
     $head = array();
-    if ($title !== '')
-        $head[] = MelKit::title_display($title);
-    if ($sub !== '')
+    if (!$logo && $name !== '')
+        $head[] = MelKit::title_display($name);
+    if (!$logo && $sub !== '' && $sub !== $name)
         $head[] = MelKit::text($sub, MEL_K_PX_SECONDARY, MEL_K_C_TEXT3, array('w' => MEL_K_CARD_TEXT_W, 'lines' => 2));
     $col = array(MelKit::facts("{$id}_facts", $d));
     if ($under !== null)
@@ -70,16 +73,17 @@ function mel_catv_c1_places($id, $title, $sub, $d, $under)
 }
 
 // The info panel of the rows on the kit (stage 9, round c6): a wide page in info_r of the shell (MelKit::page with its
-// corner: MEL_CATV_CARD_X, where the shell has it on a screen of a card background - at CARD_X itself, or at PANE_X moved
-// by the strip of the row titles; MEL_CATV_PANE_Y), the places of mel_catv_c1_places: the title with no logo on the line
-// logo (none when the background has the logo in its place, mel_catv_card), the English name of the tile under it when
-// it is not the title (native_title of dunemdb_cache.php: of a title not in English, as those of the catalog are in any
-// interface); the block C1 of the tile (mel_catv_c1) from the line content, of one height whatever the tile; -m- under it
+// corner where the shell shows it on the screen of its folder_key: mel_catv_pane_at of mel_catv_key_titles), the
+// places of mel_catv_c1_places: the title with no logo on the line logo (none when the background has the logo in its
+// place, mel_catv_card), the English name of the tile under it (native_title of dunemdb_cache.php: of a title not in
+// English, as those of the catalog are in any interface); the block C1 of the tile (mel_catv_c1) from the line content,
+// of one height whatever the tile; -m- under it
 // the line of the history of a card watched or begun (mel_catv_hist_row; a title of "Мой список" with " · В избранном"
 // at its end, one not watched with these words alone), none - its place empty. Not a tile of a title:
-// - a tile of "На TorrServer" not known by the history: its title, the line of the torrent and the rest of its name
-//   (mel_tsr_info), the picture of TorrServer; a known one is the tile of its movie with the line of the torrent
-//   (mel_tsr_line_text) in place of the cast (owner 26.11.2026: over the line of the history);
+// - a tile of "На TorrServer" not known by the history (2C, mel_tsr_info): its title, the rest of its name under it,
+//   «3 файла · 61.3 ГБ» and «Добавлено 3 октября», the picture of TorrServer; a known one is the tile of its movie with
+//   the line of TorrServer (the icon L2, mel_tsr_line_text) the foot of its block C1, over the line of the history
+//   (owner 26.11.2026, decision 11);
 // - "Show all": the name of the row, «Показать все» its line of facts;
 // - the hint of an empty "Мой список": its name and what it is for, the description.
 // null without a tile (mel_catv_tile) or a row in memory or a copy (mel_catv_all_list: a stub, a message). No label
@@ -119,14 +123,13 @@ function mel_catv_info($in)
     $sub = '';
     // Not known: 2C (mel_tsr_info), the picture of TorrServer; no history, no "Мой список".
     if ($ts_plain)
-        list($name, $d) = mel_tsr_info($tsr, $lang);
+        list($name, $sub, $d) = mel_tsr_info($tsr, $lang);
     else if ($t)
     {
         $name = $t['name'];
-        $sub = $t['englishTitle'] !== $name ? $t['englishTitle'] : '';
-        $d = mel_catv_c1($t, $lang);
-        if ($tsr)
-            $d = array_merge($d, array('people_label' => '', 'people' => array(mel_tsr_line_text($tsr, $lang))));
+        $sub = $t['englishTitle'];
+        $d = mel_catv_c1($t, $lang, $tsr ? array('foot' => mel_tsr_line_text($tsr, $lang), 'foot_icon' => MEL_TSR_LINE_ICON)
+            : array());
     }
     // "Show all" of the row "На диске" (mel_disk_all_url): the name of the row, no listing of it.
     else if ($more || mel_disk_all_url($id) !== '')
@@ -155,9 +158,9 @@ function mel_catv_info($in)
         $under = mel_catv_hist_row($b, $lang, $ml !== '' ? " · $ml" : '');
     else if ($ml !== '')
         $under = MelKit::text($ml, MEL_K_PX_SECONDARY, MEL_K_C_TEXT2, array('w' => MEL_K_CARD_TEXT_W));
-    $logo = $card['logo'];
-    $places = mel_catv_c1_places('info', $logo ? '' : $name, $logo ? '' : $sub, $d, $under);
-    $page = MelKit::page('wide', 'info', array(), $places, array(MEL_CATV_CARD_X, MEL_CATV_PANE_Y));
+    $places = mel_catv_c1_places('info', $name, $sub, $card['logo'], $d, $under);
+    $page = MelKit::page('wide', 'info', array(), $places, mel_catv_pane_at(mel_catv_key_titles(mel_catv_in($in,
+        'folder_key'))));
     $info = array(
         PluginRowsInfo::info_defs => array(mel_catv_pane($page['defs'])),
         PluginRowsInfo::bg_url => $card['bg'],
