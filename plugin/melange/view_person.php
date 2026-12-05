@@ -174,8 +174,8 @@ function mel_pp_facts($p, $ui)
 }
 
 // The lines under the title of work $w of a person of profession $kf (knownFor), c7b Y1: array(the year - of a series
-// "2008 · 62 серии" -, the role with no brackets: "(voice)", "(uncredited)", one cut by the server out; none of it, or the profession itself
-// (a director's "Director"): '').
+// "2008 · 62 серии" -, the role with no brackets: "(voice)", "(uncredited)", "(voice (uncredited))", one cut by the
+// server out; none of it, or the profession itself (a director's "Director"): '').
 /**
  * @param MelCmWork $w
  * @param string $kf
@@ -187,7 +187,14 @@ function mel_pp_work_lines($w, $kf, $ui)
     $year = $w['tile']['year'];
     if ($w['eps'] > 0)
         $year = ($year !== '' ? "$year · " : '') . $w['eps'] . ' ' . mel_gc_plural($ui, $w['eps'], 'card_eps');
-    $role = trim(preg_replace('~\s*\([^()]*(\)|$)~', '', mel_clean($w['role'])), " ,;/");
+    // Brackets inside brackets: the inner ones first, till none is left.
+    $role = mel_clean($w['role']);
+    do
+    {
+        $was = $role;
+        $role = preg_replace('~\s*\([^()]*(\)|$)~', '', $role);
+    } while ($role !== $was);
+    $role = trim($role, " ,;/");
     if (preg_replace('~[\s,;/]~', '', $role) === '' || ($kf !== '' && strcasecmp($role, $kf) === 0))
         $role = '';
     return array($year, $role);
@@ -351,9 +358,10 @@ function mel_pp_shelf_of($l, $k)
 }
 
 // sel_state -> the place: z "w" the shelves, "bio" the whole biography at stop p (1..), k the work (an index of the
-// works drawn; kept in both), r the work last in focus on each shelf left (of the memory of the screen, not of
-// sel_state). A field missing or of a wrong type: that of the last place; out of the screen: clamped (no works yet:
-// kept), a stop the screen has not: the shelves.
+// works drawn; kept in both), r the work last in focus on each shelf left (shelf => work; in sel_state too: the same
+// person twice in the stack - the memory is one - keeps each its own). A field missing or of a wrong type: that of the
+// last place, but r of a sel_state with none: none; out of the screen: clamped (no works yet: kept), a stop the screen
+// has not: the shelves.
 /**
  * @param MelPpEntry $e
  * @param MelPpLayout $l
@@ -369,6 +377,12 @@ function mel_pp_pos($e, $l, $raw)
     $z = isset($j['z']) && is_string($j['z']) ? $j['z'] : $last['z'];
     $p = isset($j['p']) && is_int($j['p']) ? $j['p'] : $last['p'];
     $k = isset($j['k']) && is_int($j['k']) ? $j['k'] : $last['k'];
+    $r = $j ? array() : $last['r'];
+    foreach (isset($j['r']) && is_array($j['r']) ? $j['r'] : array() as $si => $ri)
+    {
+        if (is_int($si) && is_int($ri))
+            $r[$si] = $ri;
+    }
     if ($z !== 'bio' || !$l['pages'])
         $z = 'w';
     $n = 0;
@@ -378,7 +392,7 @@ function mel_pp_pos($e, $l, $raw)
     if ($n > 0)
         $k = min($n - 1, $k);
     return array('z' => $z, 'p' => $z === 'bio' ? max(1, min(count($l['pages']), $p)) : 0, 'k' => max(0, $k),
-        'r' => $last['r']);
+        'r' => $r);
 }
 
 /**
@@ -387,7 +401,14 @@ function mel_pp_pos($e, $l, $raw)
  */
 function mel_pp_state($pos)
 {
-    return strval(json_encode(array('z' => $pos['z'], 'p' => $pos['p'], 'k' => $pos['k'])));
+    $j = array('z' => $pos['z'], 'p' => $pos['p'], 'k' => $pos['k']);
+    if ($pos['r'])
+    {
+        // By the shelves: one place, one string.
+        $j['r'] = $pos['r'];
+        ksort($j['r']);
+    }
+    return strval(json_encode($j));
 }
 
 // Shelf $s of layout $l at place $pos: its cell in focus (the work of the place on it; another shelf: the one last in
