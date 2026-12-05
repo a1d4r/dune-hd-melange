@@ -1018,7 +1018,7 @@ function mel_lpv_row_items($v, $L, $j, $c, $on, $top, $lang)
     $share = ($l['k'] === 'row' || $l['k'] === 'one') && isset($v['gc_prog'][$r['key']]) ? $v['gc_prog'][$r['key']] : 0;
     if ($share > 0)
     {
-        $bar = MelKit::list_bar($list, MEL_GC_BAR_H, $share);
+        $bar = MelKit::list_bar($list, MEL_K_LIST_BAR_H, $share);
         $d = array_merge($d, $bar['defs']);
     }
     return $d;

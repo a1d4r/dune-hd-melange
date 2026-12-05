@@ -1539,7 +1539,7 @@ class MelKit extends MelKitComp
     // less MEL_K_GAP_XS at its foot (the gap to the next line) - on the focus ($on) the plate row_on there; in the middle
     // of that place $head -s- $under (by stack: a row of a text and the plates on its line, the text under it - as wide as
     // the line less its inset a side), the top of $head that of a plate b2 on its line whatever it shows (a place with no
-    // ink, MEL_K_PLATE_H) - one place of the texts in every line; $share > 0 the bar progress (MEL_K_DIALOG_ROW_BAR_H)
+    // ink, MEL_K_PLATE_H) - one place of the texts in every line; $share > 0 the bar progress (MEL_K_LIST_BAR_H)
     // at the bottom of the place, from the inset to as far from the right end.
     /**
      * @param MelKitItem $head
@@ -1559,8 +1559,8 @@ class MelKit extends MelKitComp
         $c = self::stack(array($head, $under), self::under($head, 's'), 'pick line');
         $items[] = self::move($c, $l['inset'] - $c['x0'], (int) round(($h - $c['top'] - $c['bottom']) / 2));
         if ($share > 0)
-            $items[] = self::across(self::bar('progress', $l['w'] - 2 * $l['inset'], MEL_K_DIALOG_ROW_BAR_H, $share), 'left',
-                $l['inset'], $l['w'] - $l['inset'], $h - MEL_K_DIALOG_ROW_BAR_H);
+            $items[] = self::across(self::bar('progress', $l['w'] - 2 * $l['inset'], MEL_K_LIST_BAR_H, $share), 'left',
+                $l['inset'], $l['w'] - $l['inset'], $h - MEL_K_LIST_BAR_H);
         return self::join('pick_line', $items);
     }
 

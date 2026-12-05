@@ -78,8 +78,7 @@ define('MEL_GC_SEED_LOW', 3);
 define('MEL_GC_SEED_MID', 10);
 define('MEL_GC_SEED_HIGH', 30);
 define('MEL_GC_SEED_MAX', 999);    // more: "999+"
-// Progress bar of a release watched before, at the bottom of the plate of the focus.
-define('MEL_GC_BAR_H', 4);
+// Progress bar of a release watched before, at the bottom of the plate of the focus (MEL_K_LIST_BAR_H high).
 define('MEL_GC_BAR_MIN', 4);    // the white part at least, even for a second watched (the own card)
 
 // Words of the list screen in language $lang of mel_gc_lang, by key.
@@ -1177,7 +1176,7 @@ function mel_gc_row_items($r, $tt, $c, $on, $share = 0, $seen = false)
         'px' => MEL_K_PX_ROW));
     if ($share <= 0)
         return $line['defs'];
-    $bar = MelKit::list_bar(mel_gc_list(), MEL_GC_BAR_H, $share);
+    $bar = MelKit::list_bar(mel_gc_list(), MEL_K_LIST_BAR_H, $share);
     return array_merge($line['defs'], $bar['defs']);
 }
 
