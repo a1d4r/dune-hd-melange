@@ -370,7 +370,7 @@ parameters:
         # lines (the best first); at, the line of the cursor; mode, first (the first "Смотреть") or menu (MENU "Копия на
         # диске…"); s, e, the episode (-1 of a movie); cur, the cid of the copy "· сейчас" ('' none); top, the first line
         # shown; share, the progress of the line "сейчас" (0 none: no bar).
-        MelLibWin: "array{copies: list<MelLibCopy>, at: int, mode: 'first'|'menu', s: int, e: int, cur: string, top: int, share: float}"
+        MelLibWin: "array{copies: list<MelLibCopy>, at: int, mode: 'first'|'menu', s: int, e: int, cur: string, top: int, share: float, facts: string, foot: string}"
         # The window of the copies the first tick of the screen of an own card opens over it (MelOcCard lw_auto: "Continue"
         # of the native with a copy to choose, mel_lib_win_card; its mode first): its copies (2+, the best first), s, e the
         # episode (-1 of a movie).

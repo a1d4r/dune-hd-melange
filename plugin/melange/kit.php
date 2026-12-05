@@ -551,19 +551,20 @@ class MelKit extends MelKitComp
         return mel_gc_at($l['w'], $l['step'], 0, $k * $l['step']);
     }
 
-    // The window of list $l as a block of a page: the clipping panel list, its lines wide and $n of them high, its top
+    // The window of list $l as a block of a page: the clipping panel $id, its lines wide and $n of them high, its top
     // left that of the block, the panel of its lines $rows in it (list_place: its lines, the plate of the focus, the
     // rules; a step moves it).
     /**
      * @param MelKitList $l
      * @param int $n
      * @param MelGcComp $rows
+     * @param string $id
      * @return MelKitItem
      */
-    public static function list_box($l, $n, $rows)
+    public static function list_box($l, $n, $rows, $id = 'list')
     {
         $h = $n * $l['step'];
-        $out = self::area($l['w'], $h, array(mel_gc_panel('list', mel_gc_at($l['w'], $h, 0, 0), array($rows), 0)));
+        $out = self::area($l['w'], $h, array(mel_gc_panel($id, mel_gc_at($l['w'], $h, 0, 0), array($rows), 0)));
         $out['kind'] = 'list';
         return $out;
     }
@@ -1336,8 +1337,9 @@ class MelKit extends MelKitComp
         return $out;
     }
 
-    // --- The own dialog and the wait window over a screen (stage 6b-1): the builders. The keys, the state and the
-    // ticks: kit_dlg.php. Coordinates of the screen.
+    // --- The own dialog and the wait window over a screen (stage 6b-1), the window of a list to choose from (pick,
+    // stage 9 К5а): the builders. The keys, the state and the ticks: kit_dlg.php (pick: view_card_libwin.php).
+    // Coordinates of the screen.
 
     // The own dialog (r6 D1-D3; owner 19.11: the buttons in a line on the left, under the text): the shade {id}_dim
     // (MEL_K_C_SCRIM, one for all the screens) over the screen and the window {id}_win, MEL_K_DIALOG_W wide, centred on
@@ -1445,6 +1447,111 @@ class MelKit extends MelKitComp
                 $f['tw'], 'wait foot'));
         }
         return self::framed($f, $blocks, $gaps);
+    }
+
+    // The window of a list to choose from over a screen (the copies on the disk over the own card, view_card_libwin.php;
+    // L1 of round c7, owner 04.12.2026): the frame of the dialog (see dialog: the shade, the window, the head - its title
+    // one line), no buttons. Under the head by stack:
+    //   -s- the facts {id}_facts (MEL_K_PX_SECONDARY, text 2: «Во все тяжкие · S1 E3 · …и мешок в реке»; '' or none:
+    //       no block), one line cut with «…»;
+    //   -m- the list {id}_list (list_box of pick_list), vis of its lines shown: the panel {id}_rows of them all from line
+    //       top (pick_scroll: a step moves it), in it each line {id}_r<k> at its place (list_line_place: one geometry in
+    //       every state, a step changes it by its children) of the items lines (pick_line: the plate of the focus at
+    //       the top of a line, so the gap above the list is to it); a block of a size of its
+    //       own on the line of the plate of the focus, MEL_K_DIALOG_INSET from the edges of the window (framed) - the
+    //       texts of its lines on the line of the text of the window;
+    //   -m- the foot {id}_foot (MEL_K_PX_CAPTION, text 3; '' or none: no block), one line - l from the plate of the
+    //       focus of the last line (its line ends MEL_K_GAP_XS under it, pick_line).
+    // $v: id, dim (see frame), title, facts, lines (list of MelKitItem), top, vis (default all), foot.
+    /**
+     * @param array<string, mixed> $v
+     * @return MelKitItem
+     */
+    public static function pick($v)
+    {
+        $f = self::frame($v, 1);
+        $p = $f['p'];
+        $l = self::pick_list();
+        $blocks = array();
+        $gaps = array();
+        $facts = isset($v['facts']) ? (string) $v['facts'] : '';
+        if ($facts !== '')
+        {
+            $blocks[] = self::group("{$p}_facts", self::text($facts, MEL_K_PX_SECONDARY, MEL_K_C_TEXT2,
+                array('w' => $f['tw'])));
+            $gaps[] = self::under($f['head'], 'm');
+        }
+        /** @var list<MelKitItem> $lines */
+        $lines = isset($v['lines']) && is_array($v['lines']) ? array_values($v['lines']) : array();
+        $n = count($lines);
+        $in = array();
+        foreach ($lines as $k => $it)
+            $in[] = mel_gc_panel("{$p}_r$k", self::list_line_place($l, $k), $it['defs']);
+        $gaps[] = self::under($blocks ? $blocks[0] : $f['head'], 'l');
+        $list = self::list_box($l, min($n, isset($v['vis']) ? max(1, (int) $v['vis']) : $n),
+            mel_gc_panel("{$p}_rows", self::pick_scroll($n, isset($v['top']) ? (int) $v['top'] : 0), $in), "{$p}_list");
+        $list['fixed'] = true;
+        $blocks[] = $list;
+        $foot = isset($v['foot']) ? (string) $v['foot'] : '';
+        if ($foot !== '')
+        {
+            $gaps[] = self::under($list, 'm');
+            $blocks[] = self::group("{$p}_foot", self::text($foot, MEL_K_PX_CAPTION, MEL_K_C_TEXT3, array('w' => $f['tw'])));
+        }
+        return self::framed($f, $blocks, $gaps);
+    }
+
+    // The list of the window pick: its lines MEL_K_DIALOG_ROW_H high, as wide as the window less MEL_K_DIALOG_INSET a
+    // side (the plate of the focus); their texts and the bar from the line of the text of the window (inset:
+    // MEL_K_DIALOG_PAD from the edge of the window).
+    /**
+     * @return MelKitList
+     */
+    public static function pick_list()
+    {
+        return array('w' => MEL_K_DIALOG_W - 2 * MEL_K_DIALOG_INSET, 'step' => MEL_K_DIALOG_ROW_H,
+            'inset' => MEL_K_DIALOG_PAD - MEL_K_DIALOG_INSET);
+    }
+
+    // The geometry of the panel {id}_rows of the $n lines of the window pick from line $top up: of a full view and of
+    // a step that scrolls.
+    /**
+     * @param int $n
+     * @param int $top
+     * @return MelGcGeom
+     */
+    public static function pick_scroll($n, $top)
+    {
+        return self::list_place(self::pick_list(), $n, $top);
+    }
+
+    // A line of the window pick (pick_list), in its coordinates: the place of the plate of the focus at its top, the line
+    // less MEL_K_GAP_XS at its foot (the gap to the next line) - on the focus ($on) the plate row_on there; in the middle
+    // of that place $top -s- $under (by stack: a row of a text and the plates on its line, the text under it - as wide as
+    // the line less its inset a side), the top of $top that of a plate b2 on its line whatever it shows (a place with no
+    // ink, MEL_K_PLATE_H) - one place of the texts in every line; $share > 0 the bar progress (MEL_K_DIALOG_ROW_BAR_H)
+    // at the bottom of the place, from the inset to as far from the right end.
+    /**
+     * @param MelKitItem $top
+     * @param MelKitItem $under
+     * @param bool $on
+     * @param float|int $share
+     * @return MelKitItem
+     */
+    public static function pick_line($top, $under, $on, $share = 0)
+    {
+        $l = self::pick_list();
+        $h = $l['step'] - MEL_K_GAP_XS;
+        $items = array();
+        if ($on)
+            $items[] = self::plate('row_on', $l['w'], $h);
+        $top = self::row(array(self::image('', 0, MEL_K_PLATE_H), $top), 0, 'pick top');
+        $c = self::stack(array($top, $under), self::under($top, 's'), 'pick line');
+        $items[] = self::move($c, $l['inset'] - $c['x0'], (int) round(($h - $c['top'] - $c['bottom']) / 2));
+        if ($share > 0)
+            $items[] = self::across(self::bar('progress', $l['w'] - 2 * $l['inset'], MEL_K_DIALOG_ROW_BAR_H, $share), 'left',
+                $l['inset'], $l['w'] - $l['inset'], $h - MEL_K_DIALOG_ROW_BAR_H);
+        return self::join('pick_line', $items);
     }
 
     // --- The root of a page: the grid (grid, span, grid_line of kit_layout.php) to the coordinates of the screen.
@@ -1765,11 +1872,13 @@ class MelKit extends MelKitComp
         return $tone !== '' ? $c[$tone] : $none;
     }
 
-    // The frame of the window of dialog and wait_box, what does not depend on its middle; nothing of it has a
-    // coordinate (framed sets it). $v: id, icon, tone, title, buttons (see dialog); the title in $lines lines at most;
+    // The frame of the window of dialog, wait_box and pick, what does not depend on its middle; nothing of it has a
+    // coordinate (framed sets it). $v: id, icon, tone, title, buttons (see dialog), dim (dim_strong: the shade
+    // MEL_K_C_DIM_STRONG, the window of the copies over the own card; none: MEL_K_C_SCRIM); the title in $lines lines at most;
     // $side: the text at the right of the line of the title (the time of a wait; '' none), the title cut
     // MEL_K_GAP_M before it; $fit: the width a line of the middle is to have whole (0: none asked). ->
     //   p     the prefix of the ids;
+    //   dim   the colour of the shade;
     //   W     the width of the window: MEL_K_DIALOG_W, wider by its buttons or for $fit up to MEL_K_DIALOG_W_MAX;
     //   in    the line of the text from the pad of the window: the column of the icon and the gap after it (none: 0) -
     //         the title and the blocks of the middle start there whatever the icon;
@@ -1784,7 +1893,7 @@ class MelKit extends MelKitComp
      * @param int $lines
      * @param string $side
      * @param int $fit
-     * @return array{p: string, W: int, in: int, tw: int, head: MelKitItem, side: MelKitItem|null, rows: list<MelKitItem>}
+     * @return array{p: string, dim: string, W: int, in: int, tw: int, head: MelKitItem, side: MelKitItem|null, rows: list<MelKitItem>}
      */
     private static function frame($v, $lines = 2, $side = '', $fit = 0)
     {
@@ -1840,7 +1949,8 @@ class MelKit extends MelKitComp
         $lined = array();
         foreach ($items ? $rows : array() as $j => $r)
             $lined[] = self::row($r, MEL_K_DIALOG_BTN_GAP, $j ? 'dialog buttons ' . ($j + 1) : 'dialog buttons');
-        return array('p' => $p, 'W' => $W, 'in' => $in, 'tw' => $tw, 'head' => self::group("{$p}_head", $head),
+        return array('p' => $p, 'dim' => isset($v['dim']) && $v['dim'] === 'dim_strong' ? MEL_K_C_DIM_STRONG : MEL_K_C_SCRIM,
+            'W' => $W, 'in' => $in, 'tw' => $tw, 'head' => self::group("{$p}_head", $head),
             'side' => $time, 'rows' => $lined);
     }
 
@@ -1889,13 +1999,14 @@ class MelKit extends MelKitComp
     // what is in it, centred on the screen, {p}_win over the shade {p}_dim; in it two lines, of the tokens: the pad
     // MEL_K_DIALOG_PAD from its edges - the head and the lines of the buttons from it - and the line of the text
     // $f['in'] after the pad, the blocks of the middle from it; every block ends at the right pad (a group: its panel
-    // that wide, stack fill - its geometry is of no text, focus or tick). From the top down by stack: -l- the head,
+    // that wide, stack fill - its geometry is of no text, focus or tick); a list (pick) from MEL_K_DIALOG_INSET to as
+    // far from the right edge, the plate of its focus there. From the top down by stack: -l- the head,
     // the middle ($gaps: the gap before each of its blocks), -l- the lines of the buttons (-s- between two), -l- the
     // bottom; the l before the buttons and the l of the bottom are steps of under: m under a block that ends with a
     // text. The side of the head (see frame) moves as the head does, after the rest; the plate dialog and its outline
     // dialog_line under them.
     /**
-     * @param array{p: string, W: int, in: int, tw: int, head: MelKitItem, side: MelKitItem|null, rows: list<MelKitItem>} $f
+     * @param array{p: string, dim: string, W: int, in: int, tw: int, head: MelKitItem, side: MelKitItem|null, rows: list<MelKitItem>} $f
      * @param list<MelKitItem> $blocks
      * @param list<int|string> $gaps
      * @return MelKitItem
@@ -1908,7 +2019,11 @@ class MelKit extends MelKitComp
         $x1 = $W - MEL_K_DIALOG_PAD;
         $tx = $x0 + $f['in'];
         foreach ($blocks as $i => $b)
-            $blocks[$i] = self::across($b, 'fill', $tx, $x1);
+        {
+            // A list (pick): on the line of the plate of its focus; its texts start at the line of the text all the same.
+            $e = $b['kind'] === 'list' ? array(MEL_K_DIALOG_INSET, $W - MEL_K_DIALOG_INSET) : array($tx, $x1);
+            $blocks[$i] = self::across($b, 'fill', $e[0], $e[1]);
+        }
         array_unshift($blocks, self::across($f['head'], 'fill', $x0, $x1));
         foreach ($f['rows'] as $j => $r)
         {
@@ -1930,7 +2045,7 @@ class MelKit extends MelKitComp
         if (self::$trace !== null)
             self::trace('window', array($body), array(), $p, array('x0' => $x0, 'x1' => $x1, 'text' => $tx, 'w' => $W,
                 'h' => $h, 'at' => $at));
-        $out = self::box(array(mel_gc_rect(mel_gc_at(1920, 1080, 0, 0), MEL_K_C_SCRIM, "{$p}_dim"), $win), 0, 0, 1920,
+        $out = self::box(array(mel_gc_rect(mel_gc_at(1920, 1080, 0, 0), $f['dim'], "{$p}_dim"), $win), 0, 0, 1920,
             1080);
         $out['kind'] = 'dialog';
         return $out;

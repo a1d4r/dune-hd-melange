@@ -4,15 +4,16 @@
 // mel_lib_win_card of deep_link.php), its components (mel_lib_win_defs), its keys (mel_lib_win_input), the paths of
 // its lines (mel_lib_win_paths: P1 by mel_lib_tails, mel_lib_common_len; mel_lib_cut_mid). Split out of
 // view_card_lib.php (the line "С диска" and the plates of a copy there).
-// Needs view_card_lib.php (mel_lib_copy_parts, mel_lib_plate_ids, mel_oc_lib_plates, mel_oc_lib_cur),
-// library.php (mel_lib_se), view_card.php (MelOc, mel_oc_scr), view_card_series.php (mel_oc_ep, mel_oc_prog), kit.php,
-// kit_ovl.php, gcomps.php, playback_lib.php (mel_lib_place, mel_lib_ep_cid, mel_lib_ep_ctx), continue.php (mel_cp_badge),
-// view_catalog.php (mel_catv_ui_lang), main.php.
+// Needs view_card_lib.php (mel_lib_copy_parts, mel_lib_plate_ids, mel_oc_lib_cur),
+// library.php (mel_lib_se), view_card.php (MelOc, mel_oc_scr), view_card_series.php (mel_oc_ep, mel_oc_prog), kit.php
+// (MelKit::pick), kit_ovl.php, gcomps.php, playback_lib.php (mel_lib_place, mel_lib_ep_cid, mel_lib_ep_ctx), continue.php
+// (mel_cp_badge), view_catalog.php (mel_catv_ui_lang), main.php.
 // PHP 5.3.6, firmware API only. Types in the PHPDoc: phpstan-types.neon of the repository.
 
-// The path of a line of the window of the copies (W2, spec §8.2): its text WIN_PATH_PX, its width WIN_PATH_W at most.
+// The path of a line of the window of the copies (W2, spec §8.2): its text WIN_PATH_PX, its width WIN_PATH_W at most -
+// the text of a line of MelKit::pick, from the line of the text of the window to its right pad.
 define('MEL_LIB_WIN_PATH_PX', MEL_K_PX_CAPTION);
-define('MEL_LIB_WIN_PATH_W', 1000);
+define('MEL_LIB_WIN_PATH_W', MEL_K_DIALOG_W - 2 * MEL_K_DIALOG_PAD);
 
 // The length of the common start of two paths, whole parts only (PathUtils::get_common_path_prefix_len of the shell).
 /**
@@ -156,37 +157,11 @@ function mel_lib_cut_mid($s, $px, $w)
     return $head . '…' . $tail;
 }
 
-// --- The window of the copies W2 (spec §8.1, §8.3; frames v8_W2_*, v9_W2_plate.png of the kitchen, geometry
-// mock_library_v4.py window(), mode P1) over the own card, in the overlay of its screen (kit_ovl.php): the shade, the
-// window WIN_W wide at WIN_X, its height by its lines (at most WIN_VIS shown), WIN_UP over the middle of the screen; the
-// title (lib_win_title, MEL_K_PX_STATUS_TITLE, text 1) its baseline WIN_TITLE_BASE under the top; the lines WIN_ROW high
-// from WIN_HEAD, each of a copy: its plates b2 (mel_lib_copy_parts, mel_lib_plate_ids: the plate of the channels after
-// the audio; MEL_K_PLATE_GAP apart, not dimmed), "· сейчас" of the current one (lib_win_now) WIN_GAP after them and the
-// size on the right, MEL_K_PX_ROW, text 2 (owner 20.11.2026: 30 px); under them the path P1 (mel_lib_win_paths,
-// MEL_LIB_WIN_PATH_PX, text 3) its baseline WIN_PATH_BASE under the top of the line; the focus - the plate row_on
-// (WIN_ON_X in from the sides, WIN_ROW - WIN_ON_GAP high), its texts on_accent; under the line of the current one the
-// bar of its progress (WIN_BAR_X in, WIN_BAR_H high, WIN_BAR_Y under the top of the line); the hint under the lines
-// (MEL_K_PX_CAPTION, text 3) its baseline WIN_FOOT_BASE under them, the window WIN_FOOT lower. All from WIN_PAD in.
-define('MEL_LIB_WIN_X', 420);
-define('MEL_LIB_WIN_W', 1080);
-define('MEL_LIB_WIN_UP', 40);
-define('MEL_LIB_WIN_PAD', 40);
-define('MEL_LIB_WIN_HEAD', 88);
-define('MEL_LIB_WIN_TITLE_BASE', 58);
-define('MEL_LIB_WIN_ROW', 116);
+// --- The window of the copies W2 (spec §8.1, §8.3; L1 of round c7, owner 04.12.2026) over the own card, in the overlay
+// of its screen (kit_ovl.php): the window of the kit MelKit::pick (the shade dim_strong) - the title lib_win_title, of
+// an episode its facts «<series> · S1 E3 · <title of the episode>», the lines of the copies (at most WIN_VIS shown,
+// they scroll with the cursor), the hint under them.
 define('MEL_LIB_WIN_VIS', 5);
-define('MEL_LIB_WIN_LINE_Y', 41);
-define('MEL_LIB_WIN_PATH_BASE', 88);
-// The rhythm m between the visible edges of the plates and "· сейчас" (the glyph of a plate MEL_K_PLATE_PAD in from it).
-define('MEL_OC_LIB_GAP', MEL_K_GAP_M);
-define('MEL_LIB_WIN_GAP', MEL_OC_LIB_GAP - MEL_K_PLATE_PAD);
-define('MEL_LIB_WIN_ON_X', 16);
-define('MEL_LIB_WIN_ON_GAP', 8);
-define('MEL_LIB_WIN_BAR_X', 28);
-define('MEL_LIB_WIN_BAR_Y', 102);
-define('MEL_LIB_WIN_BAR_H', 4);
-define('MEL_LIB_WIN_FOOT', 70);
-define('MEL_LIB_WIN_FOOT_BASE', 44);
 // The prefix of the ids of the window: lw_dim, lw_win, lw_list, lw_rows, lw_r<i> (a line).
 define('MEL_LIB_WIN', 'lw');
 
@@ -231,7 +206,9 @@ function mel_lib_win_cur($key, $copies, $s = -1, $e = -1)
 // The bar of the line "сейчас" and the hint: of an episode the progress of its still (nav prog, mel_oc_prog), the hint
 // lib_win_series; of a movie the progress of the line of its history (mel_cp_badge, as mel_oc_hist_badge), the hint of mode
 // first lib_win_first, of menu the place the start of a copy takes (mel_lib_place, as mel_oc_lib_start): "Продолжит с
-// того же места — 0:47:28" (lib_win_place), none (not begun or watched) lib_win_first. No record of the screen: null.
+// того же места — 0:47:28" (lib_win_place), none (not begun or watched) lib_win_first. The facts under the title, of an
+// episode only: «<the title of the card> · S1 E3 · <the title of the episode>», a part '' left out (no title of the
+// episode: no dot after E3). No record of the screen: null.
 /**
  * @param string $key
  * @param list<MelLibCopy> $copies
@@ -262,6 +239,7 @@ function mel_lib_win_open($key, $copies, $mode, $s = -1, $e = -1, $cur = null)
     }
     $share = 0.0;
     $foot = mel_tr($c['ui'], 'lib_win_first');
+    $facts = '';
     if ($e >= 1)
     {
         $x = mel_oc_ep($c, $s, $e);
@@ -269,6 +247,8 @@ function mel_lib_win_open($key, $copies, $mode, $s = -1, $e = -1, $cur = null)
         if ($pr && !$pr[2] && $pr[1] > 0)
             $share = min(1.0, $pr[0] / $pr[1]);
         $foot = mel_tr($c['ui'], 'lib_win_series');
+        $facts = implode(' · ', array_filter(array(mel_clean($c['tile']['name']), "S$s E$e",
+            $x ? mel_clean($x['title']) : ''), 'strlen'));
     }
     else
     {
@@ -284,10 +264,11 @@ function mel_lib_win_open($key, $copies, $mode, $s = -1, $e = -1, $cur = null)
         }
     }
     $lw = array('copies' => $copies, 'at' => $at, 'mode' => $mode, 's' => $e >= 1 ? $s : -1, 'e' => $e >= 1 ? $e : -1,
-        'cur' => $cur, 'top' => max(0, $at - MEL_LIB_WIN_VIS + 1), 'share' => $cur !== '' ? $share : 0.0);
+        'cur' => $cur, 'top' => max(0, $at - MEL_LIB_WIN_VIS + 1), 'share' => $cur !== '' ? $share : 0.0,
+        'facts' => $facts, 'foot' => $foot);
     mel_log("card: own $key: the window of " . count($copies) . " copies ($mode" . ($e >= 1 ? ", S{$s}E{$e}" : '') .
         ')' . ($cur !== '' ? ', the current one at ' . ($at + 1) : ''));
-    return mel_ovl_open($scr, array('lw' => $lw), mel_lib_win_map($key), mel_lib_win_defs($lw, $foot, $c['ui']));
+    return mel_ovl_open($scr, array('lw' => $lw), mel_lib_win_map($key), mel_lib_win_defs($lw, $c['ui']));
 }
 
 // The action map of the open window of the copies of the screen of owner $owner: UP, DOWN, ENTER, RETURN to lw_key,
@@ -305,109 +286,79 @@ function mel_lib_win_map($owner)
     return $map;
 }
 
-// The components of window $lw with hint $foot in language $lang, the children of the slot of the overlay: the shade
-// lw_dim and the window lw_win; its lines in the panel lw_rows (moved up by top lines) inside the clipping panel lw_list
-// of WIN_VIS lines at most.
+// The components of window $lw in language $lang, the children of the slot of the overlay: the shade lw_dim and the
+// window lw_win of MelKit::pick - its lines (mel_lib_win_line) from line top, WIN_VIS of them at most shown.
 /**
  * @param MelLibWin $lw
- * @param string $foot
  * @param string $lang
  * @return list<MelGcComp>
  */
-function mel_lib_win_defs($lw, $foot, $lang)
+function mel_lib_win_defs($lw, $lang)
 {
-    $p = MEL_LIB_WIN;
-    $n = count($lw['copies']);
-    $vis = min($n, MEL_LIB_WIN_VIS);
-    $W = MEL_LIB_WIN_W;
-    $h = MEL_LIB_WIN_HEAD + $vis * MEL_LIB_WIN_ROW + MEL_LIB_WIN_FOOT;
     $paths = mel_lib_win_paths($lw['copies'], $lw['e'] >= 1);
-    $rows = array();
-    for ($i = 0; $i < $n; $i++)
-        $rows[] = mel_lib_win_row($lw, $i, $paths, $lang);
-    $bg = MelKit::plate('dialog', $W, $h);
-    $line = MelKit::plate('dialog_line', $W, $h);
-    $title = MelKit::text_at(mel_tr($lang, 'lib_win_title'), MEL_K_PX_STATUS_TITLE, MEL_K_C_TEXT1, MEL_LIB_WIN_PAD,
-        MEL_LIB_WIN_TITLE_BASE - MEL_K_LINE_MID * MEL_K_PX_STATUS_TITLE, array('w' => $W - 2 * MEL_LIB_WIN_PAD));
-    $fy = MEL_LIB_WIN_HEAD + $vis * MEL_LIB_WIN_ROW + MEL_LIB_WIN_FOOT_BASE - MEL_K_LINE_MID * MEL_K_PX_CAPTION;
-    $hint = MelKit::text_at($foot, MEL_K_PX_CAPTION, MEL_K_C_TEXT3, MEL_LIB_WIN_PAD, $fy,
-        array('w' => $W - 2 * MEL_LIB_WIN_PAD));
-    // Options 0: the panel clips its children (the lines out of the window).
-    $list = mel_gc_panel("{$p}_list", mel_gc_at($W, $vis * MEL_LIB_WIN_ROW, 0, MEL_LIB_WIN_HEAD), array(
-        mel_gc_panel("{$p}_rows", mel_lib_win_scroll($n, $lw['top']), $rows)), 0);
-    $y = intval((1080 - $h) / 2) - MEL_LIB_WIN_UP;
-    $win = mel_gc_panel("{$p}_win", mel_gc_at($W, $h, MEL_LIB_WIN_X, $y), array_merge($bg['defs'], $line['defs'],
-        $title['defs'], array($list), $hint['defs']));
-    return array(mel_gc_rect(mel_gc_at(1920, 1080, 0, 0), MEL_K_C_DIM_STRONG, "{$p}_dim"), $win);
+    $lines = array();
+    foreach (array_keys($lw['copies']) as $i)
+        $lines[] = mel_lib_win_line($lw, $i, $paths, $lang);
+    $w = MelKit::pick(array('id' => MEL_LIB_WIN, 'dim' => 'dim_strong', 'title' => mel_tr($lang, 'lib_win_title'),
+        'facts' => $lw['facts'], 'lines' => $lines, 'top' => $lw['top'], 'vis' => MEL_LIB_WIN_VIS, 'foot' => $lw['foot']));
+    return $w['defs'];
 }
 
-// The geometry of the panel of the $n lines of the window, moved up by $top lines.
-/**
- * @param int $n
- * @param int $top
- * @return MelGcGeom
- */
-function mel_lib_win_scroll($n, $top)
-{
-    return mel_gc_at(MEL_LIB_WIN_W, $n * MEL_LIB_WIN_ROW, 0, -$top * MEL_LIB_WIN_ROW);
-}
-
-// Line $i of window $lw (the copy $lw['copies'][$i], its path of $paths by cid) in language $lang: the panel lw_r<i>
-// WIN_ROW high at its place in lw_rows - one geometry in every state, a key changes it by its children.
+// Line $i of window $lw (the copy $lw['copies'][$i], its path of $paths by cid) in language $lang, a line of
+// MelKit::pick (pick_line): on top its plates b2 (mel_lib_copy_parts, mel_lib_plate_ids: the plate of the channels after
+// the audio; MEL_K_PLATE_GAP apart) - none of them, «Качество не распознано» (lib_win_unknown, text 3) -, "· сейчас" of
+// the current one (lib_win_now; the rhythm m from the glyph of the last plate, xs after the text) and the size at the
+// right, MEL_K_PX_ROW, text 2 (owner 20.11.2026: 30 px); under them the path P1 (MEL_LIB_WIN_PATH_PX, text 3); the
+// focus - the plate of the line, its texts on_accent; the line of the current one - the bar of its progress.
 /**
  * @param MelLibWin $lw
  * @param int $i
  * @param array<string, string> $paths
  * @param string $lang
- * @return MelGcComp
+ * @return MelKitItem
  */
-function mel_lib_win_row($lw, $i, $paths, $lang)
+function mel_lib_win_line($lw, $i, $paths, $lang)
 {
     $cp = $lw['copies'][$i];
-    $W = MEL_LIB_WIN_W;
     $on = $i === $lw['at'];
     $now = $cp['cid'] === $lw['cur'];
     $fg2 = $on ? MEL_K_C_ON_ACCENT : MEL_K_C_TEXT2;
-    $d = array();
-    if ($on)
-    {
-        $pl = MelKit::plate_at('row_on', MEL_LIB_WIN_ON_X, 0, $W - 2 * MEL_LIB_WIN_ON_X, MEL_LIB_WIN_ROW - MEL_LIB_WIN_ON_GAP);
-        $d = $pl['defs'];
-    }
     $parts = mel_lib_copy_parts($cp, $lang);
-    $x = MEL_LIB_WIN_PAD;
-    $ids = mel_lib_plate_ids($parts);
-    $probe = MelKit::text_at('', MEL_K_PX_ROW, $fg2, 0, MEL_LIB_WIN_LINE_Y);
-    if ($ids)
+    $items = array();
+    $gaps = array();
+    foreach (mel_lib_plate_ids($parts) as $id)
     {
-        // The plates at the pixel under the line of the texts (MelKit::text) of the line.
-        list($plates, $pw) = mel_oc_lib_plates($ids, MEL_K_PLATE_GAP);
-        $d[] = mel_gc_panel(MEL_LIB_WIN . "_p$i", mel_gc_at($pw, MEL_K_PLATE_H, $x, (int) ceil($probe['mid']) -
-            intval(MEL_K_PLATE_H / 2)), $plates);
-        $x += $pw + MEL_LIB_WIN_GAP;
+        $b = MelKit::b2($id);
+        if ($b['defs'])
+        {
+            $items[] = $b;
+            $gaps[] = MEL_K_PLATE_GAP;
+        }
+    }
+    if ($items)
+    {
+        array_pop($gaps);
+        $gaps[] = MEL_K_GAP_M - MEL_K_PLATE_PAD;
+    }
+    else
+    {
+        $items[] = MelKit::text(mel_tr($lang, 'lib_win_unknown'), MEL_K_PX_ROW, $on ? MEL_K_C_ON_ACCENT : MEL_K_C_TEXT3);
+        $gaps[] = 'xs';
     }
     if ($now)
-    {
-        $t = MelKit::text_at(($ids ? "\xC2\xB7 " : '') . mel_tr($lang, 'lib_win_now'), MEL_K_PX_ROW, $fg2, $x,
-            MEL_LIB_WIN_LINE_Y);
-        $d = array_merge($d, $t['defs']);
-    }
+        $items[] = MelKit::text("\xC2\xB7 " . mel_tr($lang, 'lib_win_now'), MEL_K_PX_ROW, $fg2);
+    else
+        array_pop($gaps);
+    $items[] = MelKit::spring();
     if ($parts['size'] !== '')
     {
-        $t = MelKit::text_at($parts['size'], MEL_K_PX_ROW, $fg2, 0, MEL_LIB_WIN_LINE_Y);
-        $t = MelKit::move($t, $W - MEL_LIB_WIN_PAD - $t['x1'], 0);
-        $d = array_merge($d, $t['defs']);
+        $gaps[] = 'm';
+        $items[] = MelKit::text($parts['size'], MEL_K_PX_ROW, $fg2);
     }
-    $t = MelKit::text_at(isset($paths[$cp['cid']]) ? $paths[$cp['cid']] : '', MEL_LIB_WIN_PATH_PX,
-        $on ? MEL_K_C_ON_ACCENT : MEL_K_C_TEXT3, MEL_LIB_WIN_PAD, MEL_LIB_WIN_PATH_BASE - MEL_K_LINE_MID * MEL_LIB_WIN_PATH_PX);
-    $d = array_merge($d, $t['defs']);
-    if ($now && $lw['share'] > 0)
-    {
-        $b = MelKit::bar_at('progress', MEL_LIB_WIN_BAR_X, MEL_LIB_WIN_BAR_Y, $W - 2 * MEL_LIB_WIN_BAR_X, MEL_LIB_WIN_BAR_H,
-            $lw['share']);
-        $d = array_merge($d, $b['defs']);
-    }
-    return mel_gc_panel(MEL_LIB_WIN . "_r$i", mel_gc_at($W, MEL_LIB_WIN_ROW, 0, $i * MEL_LIB_WIN_ROW), $d);
+    $top = MelKit::row($items, $gaps, 'lw top', array('w' => MEL_LIB_WIN_PATH_W));
+    $path = MelKit::text(isset($paths[$cp['cid']]) ? $paths[$cp['cid']] : '', MEL_LIB_WIN_PATH_PX,
+        $on ? MEL_K_C_ON_ACCENT : MEL_K_C_TEXT3, array('w' => MEL_LIB_WIN_PATH_W));
+    return MelKit::pick_line($top, $path, $on, $now ? $lw['share'] : 0);
 }
 
 // lw_key: a key of the open window of the copies. A stale screen: close_and_run (mel_ovl_stale). A live one with no
@@ -478,12 +429,11 @@ function mel_lib_win_key($k)
     $ch = array();
     foreach (array($was['at'], $to) as $i)
     {
-        $r = mel_lib_win_row($lw, $i, $paths, $lang);
-        $ch[] = mel_gc_change(MEL_LIB_WIN . "_r$i", null, GCOMP_TRANSITION_NONE,
-            $r[GComponentDef::specific_def][GCompPanelDef::children]);
+        $ln = mel_lib_win_line($lw, $i, $paths, $lang);
+        $ch[] = mel_gc_change(MEL_LIB_WIN . "_r$i", null, GCOMP_TRANSITION_NONE, $ln['defs']);
     }
     if ($lw['top'] !== $was['top'])
-        $ch[] = mel_gc_change(MEL_LIB_WIN . '_rows', mel_lib_win_scroll(count($lw['copies']), $lw['top']),
+        $ch[] = mel_gc_change(MEL_LIB_WIN . '_rows', MelKit::pick_scroll(count($lw['copies']), $lw['top']),
             GCOMP_TRANSITION_DEFAULT);
     return mel_ovl_change($ch, $st['scr']['sel']);
 }

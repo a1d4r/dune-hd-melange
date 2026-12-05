@@ -84,24 +84,6 @@ function mel_lib_plate_ids($p, $audio = true, $ch = true)
     return $ids;
 }
 
-// The plates b2 of $ids side by side $gap apart (between the plates), their centre at MEL_K_PLATE_H / 2 and their left
-// at 0 (the panel of the caller puts them) -> array(the components, the width).
-/**
- * @param list<string> $ids
- * @param int $gap
- * @return array{list<MelGcComp>, int}
- */
-function mel_oc_lib_plates($ids, $gap)
-{
-    $items = array();
-    foreach ($ids as $id)
-        $items[] = MelKit::b2_at($id, 0, MEL_K_PLATE_H / 2);
-    $row = MelKit::row_at($items, $gap, 0, MEL_K_PLATE_H / 2, 'lib');
-    $plates = $row['defs'];
-    /** @var list<MelGcComp> $plates */
-    return array($plates, $row['x1'] - $row['x0']);
-}
-
 // The copies on the disk of card $c (library.php): the title found in the media library by the movie_str of its
 // start (mel_oc_watch_in, mel_lib_title: the same as play_action looks for it by), Y found once for a movie and a
 // series -> MelOcLib (the keys of nav, and fix): lib - the copies of a movie on the shares mounted now (mel_lib_copies;
