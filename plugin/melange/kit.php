@@ -301,7 +301,7 @@ class MelKit extends MelKitComp
             return self::text($title, MEL_K_PX_PANEL_HEAD, MEL_K_C_TEXT1, array('w' => $w));
         $b = self::icon('k_icon_chevron-left', MEL_K_ICON_PANEL_BACK, MEL_K_C_TEXT2);
         $t = self::text($title, MEL_K_PX_PANEL_HEAD, MEL_K_C_TEXT1,
-            array('w' => max(0, $w - ($b['x1'] - $b['x0']) - MEL_K_GAP_S)));
+            array('w' => max(0, self::room($w, array($b), 's'))));
         return self::row(array($b, $t), 's', 'panel head', array('by_text' => true));
     }
 
@@ -324,7 +324,7 @@ class MelKit extends MelKitComp
         {
             $items[] = self::spring();
             $items[] = self::text($count, MEL_K_PX_CAPTION, MEL_K_C_TEXT3,
-                array('w' => max(0, $w - ($items[0]['x1'] - $items[0]['x0']) - MEL_K_GAP_M)));
+                array('w' => max(0, self::room($w, array($items[0]), 'm'))));
         }
         return self::group($id, self::row($items, 'm', 'panel done', array('w' => $w)));
     }
@@ -1852,23 +1852,26 @@ class MelKit extends MelKitComp
         return $back['defs'];
     }
 
-    // The head of Melange on a page with no logo of a title (the screen of an error or a wait, the settings screen): the
-    // logo by what is painted of it -m- the name and $sub (MEL_K_PX_CAPTION, text 3, cut to what the logo leaves of the
-    // six columns of the left; '' none) one block on the centre of that drawing (block: the top of the capitals of the
-    // name to the baseline of $sub). No coordinate: the screen sets it in a place of the columns 1-6 l under the line top
-    // (page: line array('top', 'l')).
+    // The head of Melange on a wide page with no logo of a title (the screen of an error or a wait, the settings
+    // screen): the place brand of page() ({id}_brand), the columns 1-6 l under the line top, its one block the logo by
+    // what is painted of it -m- the name and $sub (MEL_K_PX_CAPTION, text 3, cut to what the logo leaves of those
+    // columns; '' none) one block on the centre of that drawing (block: the top of the capitals of the name to the
+    // baseline of $sub).
     /**
      * @param string $sub
-     * @return MelKitItem
+     * @return array{id: string, cols: array{int, int}, line: array{string, string}, blocks: list<MelKitItem>}
      */
     public static function page_head($sub)
     {
-        list(, $w) = self::span('wide', 1, 6);
+        $cols = array(1, 6);
+        list(, $w) = self::span('wide', $cols[0], $cols[1]);
         $mark = self::icon(MEL_K_PIC_LOGO, MEL_K_PAGE_LOGO, '');
         $name = array(self::text('Melange', MEL_K_PX_PAGE_TITLE, MEL_K_C_TEXT1));
         if ($sub !== '')
             $name[] = self::text($sub, MEL_K_PX_CAPTION, MEL_K_C_TEXT3, array('w' => self::room($w, array($mark), 'm')));
-        return self::row(array($mark, self::block(self::stack($name, 'xs', 'page brand'))), 'm', 'page logo');
+        return array('id' => 'brand', 'cols' => $cols, 'line' => array('top', 'l'),
+            'blocks' => array(self::row(array($mark, self::block(self::stack($name, 'xs', 'page brand'))), 'm',
+                'page logo')));
     }
 
     // The colour of tone $tone of an icon ($what: for the log): warn, err, ok; '' $none; another: logged once, $none.
@@ -1977,7 +1980,7 @@ class MelKit extends MelKitComp
      */
     private static function rest($w, $rt)
     {
-        return $rt === null ? $w : max(0, $w - ($rt['x1'] - $rt['x0']) - MEL_K_GAP_M);
+        return $rt === null ? $w : max(0, self::room($w, array($rt), 'm'));
     }
 
     // Two texts of one line $w wide at its ends, $px: $l from the left in $cl, $r to the right in $cr; $r whole (wider

@@ -23,7 +23,7 @@ define('MEL_OC_STUB_IMG', 'plugin_file://%shell_ext%/icons/loading_movie_poster.
  */
 function mel_oc_row_kind($s)
 {
-    return isset($s['kind']) && ($s['kind'] === 'person' || $s['kind'] === 'work') ? $s['kind'] : 'poster';
+    return isset($s['kind']) ? $s['kind'] : 'poster';
 }
 
 // The strip of row $id of cells of $kind (MelKit::strip, the columns 1-12 of the wide page): person, the cast of $n

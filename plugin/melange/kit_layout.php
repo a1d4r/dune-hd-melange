@@ -1342,6 +1342,7 @@ class MelKitLayout
             elseif ($base !== null && isset($it['base']))
                 $dy = $base - $it['base'];
             else
+                // floor(x + 0.5), not round(): a half goes up, not away from 0 (round(-0.5) is -1, a px off).
                 $dy = (int) floor($line - $it['mid'] + 0.5);
             $items[$i] = self::move($it, $at - $it['x0'], $dy);
             $at = $items[$i]['x1'] + $gaps[$i];

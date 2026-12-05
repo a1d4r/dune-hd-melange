@@ -2304,7 +2304,7 @@ function mel_gc_from($st, $room)
         return null;
     $i = MelKit::icon('k_icon_layers', MEL_K_ICON_SORT, MEL_K_C_TEXT3);
     $t = MelKit::text($from, MEL_K_PX_ROW, MEL_K_C_TEXT2,
-        array('w' => $room - ($i['x1'] - $i['x0']) - MEL_K_KEY_DOT_GAP));
+        array('w' => MelKit::room($room, array($i), MEL_K_KEY_DOT_GAP)));
     return MelKit::row(array($i, $t), MEL_K_KEY_DOT_GAP, 'from');
 }
 

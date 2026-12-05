@@ -417,7 +417,8 @@ function mel_setup_named($tpl, $name, $what)
 //               MEL_K_STEP_SETUP_URL) -s- the mark {id}_ph_mark (MEL_K_PX_CAPTION, text 3, two lines at most, the
 //               same step). With no picture: the title -xs- the reason {id}_ph_reason (MEL_K_PX_SECONDARY, text 1,
 //               3 lines a step MEL_K_STEP_SETUP_REASON), no caption, code, address or mark;
-//   {id}_brand  the head of Melange with sub («версия 0.71.0»), MelKit::page_head, the columns 1-6 l under the line top.
+//   {id}_brand  the head of Melange with sub («версия 0.71.0»), the place of MelKit::page_head (the columns 1-6 l under
+//               the line top).
 // $v:
 //   id       the prefix of the ids (default MEL_SET); sub;
 //   icon     of the status, k_icon_* ('' or none: no icon); tone, its colour: ok, warn, err, '' text 2 (as dialog);
@@ -500,8 +501,7 @@ function mel_setup_screen($v)
         array('id' => 'col', 'cols' => array(1, 6), 'line' => 'content', 'blocks' => $col, 'gap' => $cg),
         array('id' => 'phone', 'right' => MEL_K_SETUP_QR, 'align' => 'fill', 'line' => 'content', 'blocks' => $phone,
             'gap' => $pg),
-        array('id' => 'brand', 'cols' => array(1, 6), 'line' => array('top', 'l'),
-            'blocks' => array(MelKit::page_head($str['sub'])))));
+        MelKit::page_head($str['sub'])));
 }
 
 // The block of the phone of mel_setup_screen (see there) of the ids {$p}_…, $ph its 'phone': array(its blocks from
