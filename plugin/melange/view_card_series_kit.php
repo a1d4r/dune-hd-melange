@@ -3,7 +3,7 @@
 // layout), the line of its seasons (mel_oc_seasons_line, the adapter of the card for MelKit::seasons_line; the
 // numbers of the seasons by the tabs are those of the meta, MelOcNav seasons) and the row of the episodes of the season
 // open (MelKit::strip of mel_oc_eps_strip, its cells MelKit::still; its window round the focus and its steps:
-// mel_oc_win, mel_oc_strip_step of view_card_kit.php), or with no meta the tile of the retry, the one cell of that row (owner 04.12.2026, c6_retry (в)) - the blocks under the
+// mel_oc_win, mel_oc_strip_step of view_card_rows_kit.php), or with no meta the tile of the retry, the one cell of that row (owner 04.12.2026, c6_retry (в)) - the blocks under the
 // buttons of its page (mel_oc_series_blocks; the page is mel_oc_kit_page of view_card_kit.php); the group C1 of the
 // page, the head of the episode in focus in the row in its place (mel_oc_c1_block); their changes by a step
 // (mel_oc_series_changes). Measures and places of the kit only (MelKit); the episodes, the history and the keys of a
