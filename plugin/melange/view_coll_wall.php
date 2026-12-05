@@ -1,6 +1,6 @@
 <?php
 // The wall of posters of the section "Коллекция" (view_coll.php; the screen of a franchise, view_coll_fr.php): its
-// rows, tiles (MelKit::wall_tile of a title or a franchise) and the ring of the focus in the box of the kit
+// rows, tiles (MelKit::poster of a title or a franchise) and the ring of the focus in the box of the kit
 // (MelKit::wall_box), the steps of the keys on it and their changes.
 // The wall holds the rows top-2 .. top+4 of its window (2.5 on the screen); the ring of the focus moves over the two rows
 // on the screen and the wall a row at its edge (G1, the owner 04.12.2026), with the animation of the shell: one
@@ -77,7 +77,7 @@ function mel_cv_title($s)
     return $t !== '' ? $t : '-';
 }
 
-// The description of the tile of item $it of view $v (MelKit::wall_tile) in language $lang: of a record its poster
+// The description of the tile of item $it of view $v (MelKit::poster) in language $lang: of a record its poster
 // (mel_cv_poster), the rating IMDb, the badges of the history as the stickers of the catalog (mel_pg_stickers: the
 // episode, the tick, the bar, the clock of a next episode not out yet), the title (mel_cv_title), the facts - a movie
 // the year and the length, a series the word and its years; of a franchise its poster, the parts on the disk, the tick
@@ -134,7 +134,7 @@ function mel_cv_desc($v, $it, $lang)
  */
 function mel_cv_tile($v, $j, $on, $lang)
 {
-    return MelKit::group("t$j", MelKit::wall_tile(mel_cv_desc($v, $v['items'][$j], $lang), $on),
+    return MelKit::group("t$j", MelKit::poster(mel_cv_desc($v, $v['items'][$j], $lang), $on),
         array('w' => MEL_K_WALL_POSTER_W, 'h' => MEL_K_WALL_STEP));
 }
 

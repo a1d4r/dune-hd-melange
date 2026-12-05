@@ -184,7 +184,7 @@ function mel_cv_fr_head_blocks($v, $st, $lang)
     return array($blocks, array('s', 'm', 'l'));
 }
 
-// The description of the dim tile of movie $t of the server not on the disk (MelKit::wall_tile): its poster, its rating
+// The description of the dim tile of movie $t of the server not on the disk (MelKit::poster): its poster, its rating
 // IMDb, «Нет на диске» on it, the title, the year.
 /**
  * @param MelCatTile $t

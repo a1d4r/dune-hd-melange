@@ -2,7 +2,7 @@
 // The rows of the own card below its first screen on the kit (stage 9 К4б, c6 below_posters, below_cast): the strips of
 // the rows of posters and of the cast (mel_oc_row_strip; their items: view_card_rows.php), laid one under the other on
 // a page of the kit in "down" (mel_oc_rows, mel_oc_stack: where each starts, for the stops of mel_oc_stops), their cells
-// (MelKit::poster, MelKit::person) and their steps (mel_oc_rows_changes: mel_oc_strip_step of view_card_kit.php); the
+// (MelKit::poster_cell, MelKit::person) and their steps (mel_oc_rows_changes: mel_oc_strip_step of view_card_kit.php); the
 // head of the poster in focus over a row of posters at its stop (mel_oc_ri: its title and the block C1 of its tile, as
 // of the info panel). Measures and places of the kit only (MelKit): the old width model is not of this file.
 // Needs view_card.php (the card, its layout and place), view_card_rows.php (the items, the titles of the rows, the
@@ -46,7 +46,7 @@ function mel_oc_row_k($s, $pos)
 }
 
 // The cells $lo..$hi of row $id of card $c (index => item): a person (MelKit::person: the photo, else the initials, the
-// name, the role), a stub of the row "w" (the poster of the shell), a poster (MelKit::poster: the poster of the
+// name, the role), a stub of the row "w" (the poster of the shell), a poster (MelKit::poster_cell: the poster of the
 // catalog, its IMDb rating with "Рейтинг IMDb на постерах" on, the disk with a copy on the disk; the movie of the card
 // shaded, «Этот фильм»; its title lit - text 1 - on cell $k with the focus on the row, $on).
 /**
@@ -67,14 +67,14 @@ function mel_oc_row_cells($c, $id, $lo, $hi, $k, $on)
     for ($i = $lo; $i <= $hi; $i++)
     {
         if ($id === 'w' || !isset($items[$i]))
-            $out[$i] = $id === 'c' ? MelKit::person(array()) : MelKit::poster(array('img' => MEL_OC_STUB_IMG));
+            $out[$i] = $id === 'c' ? MelKit::person(array()) : MelKit::poster_cell(array('img' => MEL_OC_STUB_IMG));
         elseif ($id === 'c')
             $out[$i] = MelKit::person(array('img' => $items[$i]['photo'], 'initials' => mel_oc_initials($items[$i]['name']),
                 'name' => $items[$i]['name'], 'role' => $items[$i]['role']));
         else
         {
             $t = $items[$i];
-            $out[$i] = MelKit::poster(array('img' => mel_catv_poster($t), 'disk' => mel_lib_tile_has($t),
+            $out[$i] = MelKit::poster_cell(array('img' => mel_catv_poster($t), 'disk' => mel_lib_tile_has($t),
                 'rating' => Mel::$settings['cat_rating'] ? mel_catv_rate_text($t['imdbRating']) : '',
                 'mark' => $i === $cur ? mel_tr($c['ui'], 'card_this_movie') : '', 'title' => mel_clean($t['name']),
                 'year' => $t['year'], 'lit' => $on && $i === $k));

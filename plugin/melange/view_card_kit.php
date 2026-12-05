@@ -408,7 +408,7 @@ function mel_oc_win($s, $off)
 // order of its children does not matter) in the change that moves the panel. The ring: shown or hidden as the focus
 // comes to the strip or leaves it, at its place, at once; moved with it, in motion along the strip, at once to another
 // one (hidden too: the screen at the new place has it there). $lit: a cell shows the focus (the title of a poster,
-// MelKit::poster lit) - in the window kept, the cells of the old and the new focus whose look changes get their children
+// MelKit::poster_cell lit) - in the window kept, the cells of the old and the new focus whose look changes get their children
 // anew ($cells_fn of the new place), each the children of its group.
 /**
  * @param MelKitStrip $s

@@ -395,7 +395,7 @@ class MelKitComp extends MelKitLayout
      * @param bool $on
      * @return MelKitItem
      */
-    public static function wall_tile($d, $on)
+    public static function poster($d, $on)
     {
         $W = MEL_K_WALL_POSTER_W;
         $H = MEL_K_WALL_POSTER_H;
@@ -443,8 +443,8 @@ class MelKitComp extends MelKitLayout
         return self::stack($blocks, array('s', 'xs'), 'wall tile');
     }
 
-    // The square plate MEL_K_C_BADGE MEL_K_WALL_BADGE_H wide of a poster (wall_tile) at $x, $y and on its middle icon
-    // $name (MEL_K_WALL_BADGE_ICON, text 1) -> the components, the plate first.
+    // The square plate MEL_K_C_BADGE MEL_K_WALL_BADGE_H wide of a poster (poster) at $x, $y and on its middle icon $name
+    // (MEL_K_WALL_BADGE_ICON, text 1) -> the components, the plate first.
     /**
      * @param string $name
      * @param int $x
@@ -458,8 +458,8 @@ class MelKitComp extends MelKitLayout
         return array_merge(array(mel_gc_rect(mel_gc_at($bh, $bh, $x, $y), MEL_K_C_BADGE)), $i['defs']);
     }
 
-    // The plate MEL_K_C_BADGE of a sticker of a poster (wall_tile) under its content $c: MEL_K_WALL_BADGE_H high from
-    // $y, from $x to MEL_K_WALL_BADGE_PAD past the right of $c -> the components, the plate first.
+    // The plate MEL_K_C_BADGE of a sticker of a poster (poster) under its content $c: MEL_K_WALL_BADGE_H high from $y,
+    // from $x to MEL_K_WALL_BADGE_PAD past the right of $c -> the components, the plate first.
     /**
      * @param MelKitItem $c
      * @param int|float $y
@@ -789,7 +789,7 @@ class MelKitComp extends MelKitLayout
      * @param array{img?: string, rating?: string, disk?: bool, mark?: string, title?: string, year?: string, lit?: bool} $d
      * @return MelKitItem
      */
-    public static function poster($d)
+    public static function poster_cell($d)
     {
         $w = MEL_K_POSTER_W;
         $over = array();
@@ -859,11 +859,11 @@ class MelKitComp extends MelKitLayout
     }
 
     // The cell of $kind (built out of the trace once, the texts '' keep their places), the height of its frame and the
-    // bands of its lines under the frame from its top, by the one table of the kinds (the builder => its frame, what it
-    // is built of: a person with a name and a role of 2 lines each, and with a name of 1 line - its role 1 px lower than
-    // a second line of a name; the bands of both, overlapping ones as one): every cell of a kind is as high and has
-    // its lines within those bands. A text by default in a cell (of the language) would stay of the first language
-    // here. Another kind: logged once, null.
+    // bands of its lines under the frame from its top, by the one table of the kinds (the kind => its builder, its
+    // frame and what it is built of: a person with a name and a role of 2 lines each, and with a name of 1 line - its
+    // role 1 px lower than a second line of a name; the bands of both, overlapping ones as one): every cell of a kind
+    // is as high and has its lines within those bands. A text by default in a cell (of the language) would stay of the
+    // first language here. Another kind: logged once, null.
     /**
      * @param string $kind
      * @return array{MelKitItem, int, list<array{int, int}>}|null
@@ -872,10 +872,12 @@ class MelKitComp extends MelKitLayout
     {
         /** @var array<string, array{MelKitItem, int, list<array{int, int}>}> $c */
         static $c = array();
-        $frame = array('still' => MEL_K_STILL_H, 'poster' => MEL_K_POSTER_H, 'person' => MEL_K_PERSON_H);
         $two = str_repeat('Й ', 30);
-        $of = array('person' => array(array('name' => $two, 'role' => $two), array('name' => 'Й', 'role' => $two)));
-        if (!isset($frame[$kind]))
+        $kinds = array('still' => array('still', MEL_K_STILL_H, array(array())),
+            'poster' => array('poster_cell', MEL_K_POSTER_H, array(array())),
+            'person' => array('person', MEL_K_PERSON_H, array(array('name' => $two, 'role' => $two),
+                array('name' => 'Й', 'role' => $two))));
+        if (!isset($kinds[$kind]))
         {
             self::once("cell $kind", "kit: cell: no kind '$kind'");
             return null;
@@ -886,12 +888,13 @@ class MelKitComp extends MelKitLayout
             self::$trace = null;
             $cells = array();
             $bs = array();
-            foreach (isset($of[$kind]) ? $of[$kind] : array(array()) as $d)
+            list($fn, $frame, $of) = $kinds[$kind];
+            foreach ($of as $d)
             {
-                $cells[] = $it = self::$kind($d);
+                $cells[] = $it = self::$fn($d);
                 foreach (self::bands($it) as $x)
                 {
-                    if ($x[0] - $it['top'] >= $frame[$kind])
+                    if ($x[0] - $it['top'] >= $frame)
                         $bs[] = array($x[0] - $it['top'], $x[1] - $it['top']);
                 }
             }
@@ -906,7 +909,7 @@ class MelKitComp extends MelKitLayout
                 else
                     $out[] = $x;
             }
-            $c[$kind] = array($cells[0], $frame[$kind], $out);
+            $c[$kind] = array($cells[0], $frame, $out);
         }
         return $c[$kind];
     }
