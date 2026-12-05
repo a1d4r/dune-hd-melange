@@ -30,18 +30,18 @@ function mel_catv_hist_row($b, $lang, $tail = '')
     else
         $lead = MelKit::bar('info', MEL_K_INFO_BAR_W, MEL_K_INFO_BAR_H, $tk || $b['watched'] ? 1
             : ($b['next'] || $b['len'] <= 0 ? 0 : min($b['pos'], $b['len']) / $b['len']));
-    $room = MEL_K_CARD_TEXT_W - ($lead['x1'] - $lead['x0']) - MEL_K_GAP_S;
+    $w = MEL_K_CARD_TEXT_W;
     $text = mel_pg_info_text($b, $lang);
     if (!$tk)
-        return MelKit::row(array($lead, MelKit::text($text . $tail, $px, MEL_K_C_TEXT2, array('w' => $room))), 's',
-            'history');
-    $tick = MEL_K_GAP_S + MEL_CATV_HIST_TICK_W;
-    $t = MelKit::text($text, $px, MEL_K_C_TEXT2, array('w' => $room - $tick));
-    $items = array($lead, $t, MelKit::image(MEL_CATV_HIST_TICK, MEL_CATV_HIST_TICK_W, MEL_CATV_HIST_TICK_H));
+        return MelKit::row(array($lead, MelKit::text($text . $tail, $px, MEL_K_C_TEXT2,
+            array('w' => MelKit::room($w, array($lead), 's')))), 's', 'history');
+    $tick = MelKit::image(MEL_CATV_HIST_TICK, MEL_CATV_HIST_TICK_W, MEL_CATV_HIST_TICK_H);
+    $t = MelKit::text($text, $px, MEL_K_C_TEXT2, array('w' => MelKit::room($w, array($lead, $tick), 's')));
+    $items = array($lead, $t, $tick);
+    $gaps = array('s', 's', 'xs');
     if ($tail !== '')
-        $items[] = MelKit::text($tail, $px, MEL_K_C_TEXT2,
-            array('w' => max(0, $room - ($t['x1'] - $t['x0']) - $tick - MEL_K_GAP_XS)));
-    return MelKit::row($items, array('s', 's', 'xs'), 'history');
+        $items[] = MelKit::text($tail, $px, MEL_K_C_TEXT2, array('w' => max(0, MelKit::room($w, $items, $gaps))));
+    return MelKit::row($items, $gaps, 'history');
 }
 
 // The places of the block C1 on a wide page (MelKit::page) - of the info panel and of the first screen of the own card

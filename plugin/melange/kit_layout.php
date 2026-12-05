@@ -1594,6 +1594,23 @@ class MelKitLayout
         return (isset($s['last']) ? $s['last'] : $s['bottom']) - $s['top'];
     }
 
+    // What is left of $w for one more item after the row of $items, $gap between them and before it (as of row; a list:
+    // one per pair, the last the gap before that item): how wide a text that ends a row $w wide may be. Less than 0:
+    // they do not fit. Not in the trace.
+    /**
+     * @param int $w
+     * @param list<MelKitItem> $items
+     * @param int|string|list<int|string> $gap
+     * @return int
+     */
+    public static function room($w, $items, $gap)
+    {
+        $items[] = self::blank(0);
+        /** @var MelKitItem $r */
+        $r = self::untraced(array(__CLASS__, 'row'), array($items, $gap));
+        return (int) $w - (int) ($r['x1'] - $r['x0']);
+    }
+
     // The items set by their own x as one row (see row): the gaps between
     // them as they are, the line of the first text at $y - a line of a list
     // whose items stand in columns. $px: the reference of the row is a text

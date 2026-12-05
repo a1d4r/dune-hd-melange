@@ -314,17 +314,17 @@ class MelKitComp extends MelKitLayout
         if ($hint !== '')
         {
             $ch = self::icon('k_icon_chevron-down', MEL_K_ICON_ROW_HINT, MEL_K_C_TEXT2);
-            $max = max(0, $w - MEL_K_GAP_L - MEL_K_GAP_XS - ($ch['x1'] - $ch['x0']));
             $t = self::text($hint, MEL_K_PX_ROW_HINT, MEL_K_C_TEXT2);
-            $tw = $t['x1'] - $t['x0'];
-            if ($tw > $max)
+            // What the tail -xs- and the gap l before it leave of $w to the title.
+            $room = self::room($w, array($t, $ch), array('xs', 'l'));
+            if ($room < 0)
             {
+                $tw = $t['x1'] - $t['x0'];
+                $max = max(0, $room + $tw);
                 mel_log("kit: row_head: the hint '$hint' is $tw px wide, more than $max; cut, no title");
                 $t = self::text($hint, MEL_K_PX_ROW_HINT, MEL_K_C_TEXT2, array('w' => $max));
                 $room = 0;
             }
-            else
-                $room -= $t['x1'] - $t['x0'] + MEL_K_GAP_XS + ($ch['x1'] - $ch['x0']) + MEL_K_GAP_L;
             $tail = array($t, $ch);
         }
         $ell = self::w("\xE2\x80\xA6", MEL_K_PX_ROW_TITLE);
@@ -722,9 +722,9 @@ class MelKitComp extends MelKitLayout
         $s = isset($d['line']) ? (string) $d['line'] : '';
         if (!empty($d['disk']))
         {
-            $line = self::row(array(self::icon_slot('k_icon_hard-drive', MEL_K_ICON_STILL_DISK, MEL_K_C_TEXT2),
-                self::text($s, MEL_K_PX_CAPTION, MEL_K_C_TEXT2, array('w' => max(0, $w - MEL_K_ICON_STILL_DISK
-                - MEL_K_GAP_XS)))), 'xs', 'still line');
+            $disk = self::icon_slot('k_icon_hard-drive', MEL_K_ICON_STILL_DISK, MEL_K_C_TEXT2);
+            $line = self::row(array($disk, self::text($s, MEL_K_PX_CAPTION, MEL_K_C_TEXT2,
+                array('w' => max(0, self::room($w, array($disk), 'xs'))))), 'xs', 'still line');
         }
         else
             $line = self::text($s, MEL_K_PX_CAPTION, MEL_K_C_TEXT2, array('w' => $w));
