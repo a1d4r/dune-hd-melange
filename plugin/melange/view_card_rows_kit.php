@@ -508,8 +508,8 @@ function mel_oc_strip_step($s, $old, $new, $cells_fn, $lit = false)
             if ($k >= max($lo, $olo) && $k <= min($hi, $ohi) && ($old['on'] && $k === $oi) !== ($new['on'] && $k === $i))
             {
                 $id = MelKit::strip_cell_id($s, $k);
-                $ch[] = mel_gc_change($id, null, GCOMP_TRANSITION_NONE, MelKit::kids(array('defs' =>
-                    MelKit::strip_cells($s, call_user_func($cells_fn, $k, $k))), $id));
+                $ch[] = mel_gc_change($id, null, GCOMP_TRANSITION_NONE, MelKit::kids(MelKit::strip_cells($s,
+                    call_user_func($cells_fn, $k, $k)), $id));
             }
         }
     }

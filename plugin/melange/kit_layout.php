@@ -1760,16 +1760,17 @@ class MelKitLayout
     }
 
     // The children of the panel $id among the components of $it at any depth (a group of a row, of a place of a page;
-    // an item or its defs alone): what a step replaces in place by change_gcomps of that panel, the item built anew
-    // for the new state (the row of the buttons of the own card, mel_oc_kit_btns). No such panel: logged once, none.
+    // an item or a list of components alone: the cells of a strip, strip_cells): what a step replaces in place by
+    // change_gcomps of that panel, the item built anew for the new state (the row of the buttons of the own card,
+    // mel_oc_kit_btns). No such panel: logged once, none.
     /**
-     * @param array{defs: list<MelGcComp>} $it
+     * @param array{defs: list<MelGcComp>}|list<MelGcComp> $it
      * @param string $id
      * @return list<MelGcComp>
      */
     public static function kids($it, $id)
     {
-        $todo = $it['defs'];
+        $todo = isset($it['defs']) ? $it['defs'] : $it;
         while ($todo)
         {
             $d = array_shift($todo);
