@@ -390,7 +390,7 @@ function mel_conf_patch($c, $tpl, $p)
 // (mel_conf_migrate) and by "Сохранить" (mel_cgi_aio_sync, before
 // mel_conf_patch). The schema a config is at: data_dir/aio_conf_mig, not
 // settings.json (a write there moves saved_at; an import would bring old marks).
-define('MEL_CONF_SCHEMA', 4);
+define('MEL_CONF_SCHEMA', 5);
 define('MEL_CONF_MIG_FILE', 'aio_conf_mig');
 
 // The migrations by the schema each brings a config to: the names of the steps,
@@ -405,7 +405,7 @@ define('MEL_CONF_MIG_FILE', 'aio_conf_mig');
  */
 function mel_conf_migrations()
 {
-    return array(1 => 'dedup', 2 => 'both', 3 => 'library', 4 => 'tier');
+    return array(1 => 'dedup', 2 => 'both', 3 => 'library', 4 => 'tier', 5 => 'comet');
 }
 
 // 1 (0.56.0): a copy of a cached file per service (one service: the same as
@@ -490,6 +490,28 @@ function mel_conf_step_tier($u, $base)
         return false;
     mel_conf_soft_on($u);
     return true;
+}
+
+// 5: no address of Comet (instanceId comet) - the server gives its own (COMET_URL there), as with
+// Torz. Only the old address of the template (a trailing slash or not); another one set by hand stays.
+/**
+ * @param object $u
+ * @return bool
+ */
+function mel_conf_step_comet($u)
+{
+    $ch = false;
+    foreach (isset($u->presets) && is_array($u->presets) ? $u->presets : array() as $x)
+    {
+        if (is_object($x) && isset($x->instanceId, $x->type, $x->options) && $x->instanceId === 'comet' &&
+            $x->type === 'comet' && is_object($x->options) && isset($x->options->url) && is_string($x->options->url) &&
+            rtrim($x->options->url, '/') === 'https://cometfortheweebs.midnightignite.me')
+        {
+            unset($x->options->url);
+            $ch = true;
+        }
+    }
+    return $ch;
 }
 
 // The migrations after the schema $from applied to $u in place (a config of
