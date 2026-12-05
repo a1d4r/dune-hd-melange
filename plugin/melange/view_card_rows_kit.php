@@ -246,9 +246,9 @@ function mel_oc_rows_changes($c, $l, $old, $new)
 // MelKit::row_head of the columns 1-12) -m- from one top (hang) the column of the text - the tagline (text 3) -s- the
 // description whole (text 2, MEL_K_STEP_CARD_DESC a line), MEL_K_PX_CARD_DESC, MEL_K_CARD_TEXT_W wide - and from
 // column 8 to the right margin the pairs (a label MEL_K_PX_CAPTION text 3 -xs- its value MEL_K_PX_SECONDARY text 1 in 2
-// lines at most, m apart; one with no value not there): of a movie the director, the writers, the release, the
-// countries, the studios (c6), of a series the creators, the first episode, the status, the networks, the countries
-// (c7 text_T1_about_series); m from the column of the text to column 8 (till). Of the meta, the description of the
+// lines at most, m apart; one with no value not there): first the original title when it differs from the name (as
+// in 0.75), then of a movie the director, the writers, the release, the countries, the studios (c6), of a series the
+// creators, the first episode, the status, the networks, the countries (c7 text_T1_about_series); m from the column of the text to column 8 (till). Of the meta, the description of the
 // tile without it (the countries alone of the pairs); nothing to show: null.
 /**
  * @param MelOcCard $c
@@ -273,6 +273,8 @@ function mel_oc_about($c)
             array('card_writers', implode(', ', mel_cm_names_of($m['writers']))),
             array('card_released', mel_oc_date($m['released'], $lang)), $countries,
             array('card_studios', implode(', ', $m['studios'])));
+    if ($m && $m['original'] !== '' && $m['original'] !== $c['tile']['name'])
+        array_unshift($rows, array('card_original', $m['original']));
     list(, $pw) = MelKit::span('wide', 8, 5);
     $ls = MEL_K_STEP_CARD_DESC - MEL_K_PX_CARD_DESC;
     $pairs = array();
