@@ -1832,7 +1832,7 @@ function mel_gc_count_w($n)
 // The group 'counter' at the right of the hint line (mel_gc_foot): "$p / $n" (MEL_K_PX_HINT, text 2; $p past $n: $n,
 // no line "0 / 0"), $p 0 - none (the line of a group), at the right of the width of the counters of $n
 // (mel_gc_count_w). One width whatever the line: its geometry is of no focus, a step of the cursor replaces its
-// children alone (mel_gc_kids).
+// children alone (mel_gc_kids); a group of that width (its edges its place in the trace, not the ink of the line).
 /**
  * @param int $p
  * @param int $n
@@ -1841,8 +1841,9 @@ function mel_gc_count_w($n)
 function mel_gc_counter($p, $n)
 {
     $s = $p > 0 ? min($p, $n) . " / $n" : '';
+    $w = mel_gc_count_w($n);
     return MelKit::group('counter', MelKit::row(array(MelKit::spring(), MelKit::text($s, MEL_K_PX_HINT, MEL_K_C_TEXT2)),
-        0, 'counter', array('w' => mel_gc_count_w($n))));
+        0, 'counter', array('w' => $w)), array('w' => $w));
 }
 
 // The children of the panel of id $id among the components of item $it (a group: MelKit::group; a page: its places,

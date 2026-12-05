@@ -81,7 +81,8 @@ class MelKitLayout
     // has them: what the raster shows of it; label_base of a button; last and block
     // true of a block of block(), hang true of one of hang(), fixed true of
     // a block of a size of its own: a group with w, h, a stack with h; edge
-    // place of one whose edges are its place, not its ink), what
+    // place of one whose edges are its place, not its ink: a group with w,
+    // a tab of the seasons, a row of tabs, a row as high as a place in it), what
     // check_align holds to the token. A stack that sets the x of its blocks
     // also has align and x0, x1 of its column; a row with a spring x0, x1,
     // its edges, and spring, how many of its items stand before the spring;
@@ -1140,8 +1141,9 @@ class MelKitLayout
                 if (!empty($it[$k]))
                     $el[$k] = true;
             }
-            // Its edges are its place, not its ink (edge place: a tab with no plate, a group with w): check_align sets
-            // the line of a text alone in it at the middle of that place, as the centre of a plate.
+            // Its edges are its place, not its ink (edge place: a tab with no plate, a group with w, a row of tabs, a
+            // row as high as a place in it): check_align takes those edges from the trace and sets the line of a text
+            // alone in it at the middle of that place, as the centre of a plate.
             if (isset($it['edge']))
                 $el['edge'] = $it['edge'];
             if (!self::drawn($it['defs']))
@@ -1376,6 +1378,18 @@ class MelKitLayout
             $out['top'] = $texts[0]['top'];
             $out['bottom'] = $texts[count($texts) - 1]['bottom'];
         }
+        // An item as high as the row that draws nothing (a picture with no url, a blank) or is a hung block of a size
+        // of its own (a strip, MelKit::hang), and no other drawn as high: the edges of the row down are that place, not
+        // its ink - edge place (the top of the card of a list: the place of its poster; the hint beside the tile of the
+        // retry, as high as the line of the seasons).
+        $place = null;
+        foreach ($items as $it)
+        {
+            if ($it['bottom'] - $it['top'] === $out['bottom'] - $out['top'] && $place !== false)
+                $place = !self::drawn($it['defs']) || (!empty($it['fixed']) && !empty($it['hang']));
+        }
+        if ($place)
+            $out['edge'] = 'place';
         if (self::$trace !== null)
             self::trace('row', $lead !== null && $lead['ids'] ? array_merge(array($lead), $items) : $items, $gap, $name,
                 $more);

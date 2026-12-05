@@ -1145,6 +1145,10 @@ class MelKitComp extends MelKitLayout
         // reference), as of a button - a text in a row with the tabs stands on it, not by the line.
         if ($lb !== null)
             $out['label_base'] = $lb[0] + (int) round($out['mid'] - $lb[1]);
+        // Its edges are those of its tabs, not their ink (edge place in the trace: a tab with no plate has only its dot,
+        // a pad in from its edge).
+        if ($items)
+            $out['edge'] = 'place';
         $out['kind'] = 'tabs';
         return $out;
     }
