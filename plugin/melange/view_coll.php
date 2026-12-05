@@ -2,7 +2,7 @@
 // The screen of the section "Коллекция" (layout B «Стена», knowledge of the data: collection.php): a GComps folder
 // "coll" over the catalog, on the wide page of the UI kit - the title, the row of buttons «Подобрать», the order,
 // «Наугад» with the counter at its right (the titles shown; « · медиатека обновляется» after it while the library is
-// indexed), under that row the files of no card when there are some, the wall of posters (MelKit::poster)
+// indexed), under that row the files of no card when there are some, the wall of posters (MelKit::wall_tile)
 // MEL_K_WALL_COLS a row.
 // The way in: an icon on the strip of the catalog after "На TorrServer" and its item of POP UP, only when the collection
 // has a title (mel_cv_on: of the index in memory, no read).

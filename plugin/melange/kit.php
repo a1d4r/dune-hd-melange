@@ -617,8 +617,8 @@ class MelKit extends MelKitComp
     }
 
     // --- The wall of posters of «Коллекция» (view_coll.php): its rows are the lines of a list (list_place and
-    // list_line_place of wall_list), the tiles of a row (poster) laid in it by row, MEL_K_WALL_GAP apart; here the list,
-    // the place of a tile in it (the ring of the focus) and the window.
+    // list_line_place of wall_list), the tiles of a row (wall_tile) laid in it by row, MEL_K_WALL_GAP apart; here the
+    // list, the place of a tile in it (the ring of the focus) and the window.
 
     // The list of the rows of the wall (MelKitList): MEL_K_WALL_COLS tiles wide, a row MEL_K_WALL_STEP high.
     /**

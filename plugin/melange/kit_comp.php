@@ -395,7 +395,7 @@ class MelKitComp extends MelKitLayout
      * @param bool $on
      * @return MelKitItem
      */
-    public static function poster($d, $on)
+    public static function wall_tile($d, $on)
     {
         $W = MEL_K_WALL_POSTER_W;
         $H = MEL_K_WALL_POSTER_H;
@@ -443,8 +443,8 @@ class MelKitComp extends MelKitLayout
         return self::stack($blocks, array('s', 'xs'), 'wall tile');
     }
 
-    // The square plate MEL_K_C_BADGE MEL_K_WALL_BADGE_H wide of a poster (poster) at $x, $y and on its middle icon $name
-    // (MEL_K_WALL_BADGE_ICON, text 1) -> the components, the plate first.
+    // The square plate MEL_K_C_BADGE MEL_K_WALL_BADGE_H wide of a poster (wall_tile) at $x, $y and on its middle icon
+    // $name (MEL_K_WALL_BADGE_ICON, text 1) -> the components, the plate first.
     /**
      * @param string $name
      * @param int $x
@@ -458,8 +458,8 @@ class MelKitComp extends MelKitLayout
         return array_merge(array(mel_gc_rect(mel_gc_at($bh, $bh, $x, $y), MEL_K_C_BADGE)), $i['defs']);
     }
 
-    // The plate MEL_K_C_BADGE of a sticker of a poster (poster) under its content $c: MEL_K_WALL_BADGE_H high from $y,
-    // from $x to MEL_K_WALL_BADGE_PAD past the right of $c -> the components, the plate first.
+    // The plate MEL_K_C_BADGE of a sticker of a poster (wall_tile) under its content $c: MEL_K_WALL_BADGE_H high from
+    // $y, from $x to MEL_K_WALL_BADGE_PAD past the right of $c -> the components, the plate first.
     /**
      * @param MelKitItem $c
      * @param int|float $y
