@@ -668,13 +668,30 @@ function mel_settings_migrate($s)
 
 // --- The copy at the top: the main one there (spec v2 §4 p. 7), the source of the top as a profile.
 
+// Settings $s with the keys of a source of releases at the top at their defaults (mel_settings_parse), as a clean
+// install: the source, the link of an own config, the server, own address, mode and templates of a config of Melange,
+// the JacRed. Not the configs of the cells, nor the keys of Debrid. Before a profile is applied (mel_profile_apply),
+// and with no profile of releases (mel_settings_top): none of a source saved or deleted is left there.
+/**
+ * @param MelSettings $s
+ * @return MelSettings
+ */
+function mel_settings_src_reset($s)
+{
+    $d = mel_settings_parse(array());
+    foreach (array('source', 'manifest_url', 'aio_server', 'aio_own_url', 'aio_mode', 'aio_tpl', 'aio_tpl_p2p', 'jacred',
+        'jacred_own_url', 'jacred_own_key') as $k)
+        $s[$k] = $d[$k];
+    return $s;
+}
+
 // Settings $s with the source of profile $p of releases (mel_profile_rel) at the top (the copy of the main one in
 // settings.json, mel_settings_top; the settings of an operation, mel_profile_view): a config of Melange - source made,
 // the mode, the server (one of the list, else "own" with its address), the template of its mode, its config in the
 // cell of the server and mode (none: the cell as it is - a config there no profile has is never lost); an own config -
 // source own and its link; the JacRed of both. The other keys of the source (the link of a config of Melange; the
 // server, own address, mode and templates of an own config; the own address of a server of the list, the template of
-// the other mode) - their defaults (mel_settings_parse), not those of another source saved or deleted. The keys of
+// the other mode) - their defaults (mel_settings_src_reset), not those of another source saved or deleted. The keys of
 // Debrid not: mel_profile_view, mel_settings_top.
 /**
  * @param MelSettings $s
@@ -685,10 +702,8 @@ function mel_profile_apply($s, $p)
 {
     if (isset($p['lampac_url']))
         return $s;
+    $s = mel_settings_src_reset($s);
     list($s['jacred'], $s['jacred_own_url'], $s['jacred_own_key']) = array($p['jacred'], $p['jacred_own_url'], $p['jacred_own_key']);
-    $d = mel_settings_parse(array());
-    list($s['manifest_url'], $s['aio_server'], $s['aio_own_url'], $s['aio_mode'], $s['aio_tpl'], $s['aio_tpl_p2p']) =
-        array($d['manifest_url'], $d['aio_server'], $d['aio_own_url'], $d['aio_mode'], $d['aio_tpl'], $d['aio_tpl_p2p']);
     if (isset($p['url']))
     {
         $s['source'] = 'own';
@@ -725,7 +740,8 @@ function mel_profile_of($s)
 
 // The settings $s to write (mel_settings_json, the one writer of settings.json) with the settings of the main profile
 // copied to the top (spec v2 §4 p. 7), so a version of before v2 over this file goes on with the main one: the source of
-// it, else of the first profile of releases (mel_profile_apply: its config in the cell); the keys of Debrid of
+// it, else of the first profile of releases (mel_profile_apply: its config in the cell), none (Lampac only) - the keys
+// of a source of releases the defaults (mel_settings_src_reset: not those of the last one deleted); the keys of Debrid of
 // mel_profile_debrid; src_profiles on with two profiles of releases or more (its MENU of a list); lampac_* of the first
 // profile of Lampac but its balancers (none: lampac_url ''); src_main the id of the main one ('' no profiles); an id
 // each (mel_profiles_ids). Without profiles in $s: as it is.
@@ -745,8 +761,7 @@ function mel_settings_top($s)
     if ($m < 0)
         return $t;
     $rel = mel_profile_rel_main($t, false);
-    if ($rel >= 0)
-        $t = mel_profile_apply($t, $t['profiles'][$rel]);
+    $t = $rel >= 0 ? mel_profile_apply($t, $t['profiles'][$rel]) : mel_settings_src_reset($t);
     $deb = mel_profile_debrid($t);
     $q = $deb >= 0 ? $t['profiles'][$deb] : null;
     if ($q && isset($q['base']))

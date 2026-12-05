@@ -1145,20 +1145,18 @@ function mel_quick_fail($r)
 }
 
 // The mode "Торренты" on the server of Melange, as the page saves it (the
-// answer "Торренты" of "Где брать фильмы", the server of the list): the rest
-// of $s as it is (aio_tpl_p2p, its default p2p_jacred; the Debrid keys,
-// no_torrents - in this mode only kept), the source at the top that of the main
-// profile of releases (mel_profile_apply: no keys of another source of a file of
-// before left there).
+// answer "Торренты" of "Где брать фильмы", the server of the list), the
+// template of P2P by default (not that of the main source); the rest of $s as
+// it is (the JacRed of the top - of the main source; the Debrid keys,
+// no_torrents - in this mode only kept).
 /**
  * @param MelSettings $s
  * @return MelSettings
  */
 function mel_quick_settings($s)
 {
-    $rel = mel_profile_rel_main($s, false);
-    if ($rel >= 0)
-        $s = mel_profile_apply($s, $s['profiles'][$rel]);
+    $d = mel_settings_parse(array());
+    $s['aio_tpl_p2p'] = $d['aio_tpl_p2p'];
     $s['source'] = 'made';
     $s['aio_server'] = MEL_AIO_SERVER_MELANGE;
     $s['aio_mode'] = MEL_MODE_P2P;
