@@ -130,7 +130,7 @@ function mel_pp_job_of($e, $p)
 }
 
 // The pairs of the biography of person $p ($e in memory) at its stop, c7 person_bio (mel_oc_pairs_body): the profession,
-// the birth (mel_pp_born) - died: the years of life, the dates of the head (mel_pp_facts) -, the place.
+// the dates of the head (mel_pp_facts) under "the birth", died: "the years of life", the place.
 /**
  * @param MelPpEntry $e
  * @param MelCmPerson $p
@@ -138,8 +138,7 @@ function mel_pp_job_of($e, $p)
  */
 function mel_pp_pair_rows($e, $p)
 {
-    $life = $p['died'] !== '' ? array('person_pair_life', mel_pp_facts($p, $e['ui'])) :
-        array('person_pair_born', mel_pp_born($p, $e['ui']));
+    $life = array($p['died'] !== '' ? 'person_pair_life' : 'person_pair_born', mel_pp_facts($p, $e['ui']));
     return array(array('person_pair_job', mel_pp_job_of($e, $p)), $life, array('person_pair_place', $p['place']));
 }
 
@@ -240,7 +239,7 @@ function mel_pp_work_lines($w, $kf, $ui)
 
 // --- The layout.
 
-// The id of the shelf of work $w: "t" a series, "m" a movie (mel_pp_shelves, the order of the works of mel_pp_person).
+// The id of the shelf of work $w: "t" a series, "m" a movie (mel_pp_shelf_keys).
 /**
  * @param MelCmWork $w
  * @return string
@@ -250,9 +249,19 @@ function mel_pp_shelf_id($w)
     return $w['tile']['type'] === 'series' ? 't' : 'm';
 }
 
-// The shelves of person $p in state $st: the movies "m", then the series "t", each the indexes of its works in
-// $p['works'] (one with none not there); no person yet, asked: one shelf "w" of stubs, "Фильмы и сериалы" with no
-// count.
+// The shelves of works in their order, the movies "m", then the series "t": the id of the shelf => the key of its
+// label; one map for the shelves (mel_pp_shelves), the place (mel_pp_pos) and the order of the works (mel_pp_person).
+/**
+ * @return array<string, string>
+ */
+function mel_pp_shelf_keys()
+{
+    static $keys = array('m' => 'person_movies', 't' => 'person_series');
+    return $keys;
+}
+
+// The shelves of person $p in state $st (mel_pp_shelf_keys), each the indexes of its works in $p['works'] (one with
+// none not there); no person yet, asked: one shelf "w" of stubs, "Фильмы и сериалы" with no count.
 /**
  * @param MelCmPerson|null $p
  * @param string $st
@@ -262,11 +271,11 @@ function mel_pp_shelves($p, $st)
 {
     if (!$p)
         return $st === 'wait' ? array(array('id' => 'w', 'key' => 'person_works', 'ix' => array())) : array();
-    $by = array('m' => array(), 't' => array());
+    $by = array_fill_keys(array_keys(mel_pp_shelf_keys()), array());
     foreach ($p['works'] as $i => $w)
         $by[mel_pp_shelf_id($w)][] = $i;
     $out = array();
-    foreach (array('m' => 'person_movies', 't' => 'person_series') as $id => $key)
+    foreach (mel_pp_shelf_keys() as $id => $key)
     {
         if ($by[$id])
             $out[] = array('id' => $id, 'key' => $key, 'ix' => $by[$id]);
@@ -411,10 +420,10 @@ function mel_pp_shelf_of($l, $k)
 }
 
 // sel_state -> the place: z "w" the shelves, "bio" the whole biography at stop p (1..), k the work (an index of the
-// works drawn; kept in both), r the work last in focus on each shelf left (the id of the shelf => the work, as r of the
-// card; in sel_state too: the same person twice in the stack - the memory is one - keeps each its own). A field missing
-// or of a wrong type: that of the last place, of r each shelf alone (mel_oc_place); out of the screen: clamped (no works
-// yet: kept), a stop the screen has not: the shelves.
+// works drawn; kept in both), r the work last in focus on each shelf left (the id of the shelf => the work: the form
+// of r of the card, the value a work k, not a cell of the strip; in sel_state too: the same person twice in the stack
+// - the memory is one - keeps each its own). A field missing or of a wrong type: that of the last place, of r each
+// shelf alone (mel_oc_place); out of the screen: clamped (no works yet: kept), a stop the screen has not: the shelves.
 /**
  * @param MelPpEntry $e
  * @param MelPpLayout $l
@@ -432,8 +441,8 @@ function mel_pp_pos($e, $l, $raw)
     $k = isset($j['k']) && is_int($j['k']) ? $j['k'] : $last['k'];
     $src = isset($j['r']) && is_array($j['r']) ? $j['r'] : array();
     $r = array();
-    // The shelves of works (mel_pp_shelves).
-    foreach (array('m', 't') as $id)
+    // The shelves of works (mel_pp_shelf_keys).
+    foreach (array_keys(mel_pp_shelf_keys()) as $id)
     {
         $ri = isset($src[$id]) && is_int($src[$id]) ? $src[$id] : (isset($last['r'][$id]) ? $last['r'][$id] : null);
         if ($ri !== null)
@@ -737,9 +746,10 @@ function mel_pp_work_key($w)
 }
 
 // The person of TMDB $tmdb from memory only (mel_cm_more_get), or null. Its works: for the view ($e null) those the
-// filter shows now (mel_cm_person_shown: hidden, the age), the movies first, then the series; for the keys of screen $e those it drew ($e['drawn']), so a
-// change of the filter on the phone since (the screen is not drawn anew by it) leaves LEFT, RIGHT and ENTER on the works
-// drawn. None drawn (php_server restarted): those the filter shows.
+// filter shows now (mel_cm_person_shown: hidden, the age), in the order of the shelves (mel_pp_shelf_keys); for
+// the keys of screen $e those it drew ($e['drawn']), so a change of the filter on the phone since (the screen is not
+// drawn anew by it) leaves LEFT, RIGHT and ENTER on the works drawn. None drawn (php_server restarted): those the
+// filter shows.
 /**
  * @param string $tmdb
  * @param MelPpEntry|null $e
@@ -753,12 +763,14 @@ function mel_pp_person($tmdb, $e = null)
         return null;
     if ($e === null || $e['drawn'] === null)
     {
-        // The movies first, then the series (the shelves): the first work is that of the first shelf.
+        // In the order of the shelves (mel_pp_shelf_keys): the first work is that of the first shelf.
         $p = mel_cm_person_shown($p);
-        $by = array('m' => array(), 't' => array());
+        $by = array_fill_keys(array_keys(mel_pp_shelf_keys()), array());
         foreach ($p['works'] as $w)
             $by[mel_pp_shelf_id($w)][] = $w;
-        $p['works'] = array_merge($by['m'], $by['t']);
+        $p['works'] = array();
+        foreach ($by as $ws)
+            $p['works'] = array_merge($p['works'], $ws);
         return $p;
     }
     $by = array();

@@ -1887,10 +1887,10 @@ class MelKit extends MelKitComp
 
     // The frame of the window of dialog, wait_box and pick, what does not depend on its middle; nothing of it has a
     // coordinate (framed sets it). $v: id, icon, tone, title, buttons (see dialog), dim (dim_strong: the shade
-    // MEL_K_C_DIM_STRONG, the window of the copies over the own card; none: MEL_K_C_SCRIM; another: logged once, none);
-    // the title in $lines lines at most; $side: the text at the right of the line of the title (the time of a wait;
-    // '' none), the title cut MEL_K_GAP_M before it; $fit: the width a line of the middle is to have whole (0: none
-    // asked). ->
+    // MEL_K_C_DIM_STRONG, the window of the copies over the own card; no key or '': MEL_K_C_SCRIM; any other value,
+    // the string 'none' too: logged once, MEL_K_C_SCRIM); the title in $lines lines at most; $side: the text at the
+    // right of the line of the title (the time of a wait; '' none), the title cut MEL_K_GAP_M before it; $fit: the
+    // width a line of the middle is to have whole (0: none asked). ->
     //   p     the prefix of the ids;
     //   dim   the colour of the shade;
     //   W     the width of the window: MEL_K_DIALOG_W, wider by its buttons or for $fit up to MEL_K_DIALOG_W_MAX;
