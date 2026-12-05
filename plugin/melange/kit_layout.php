@@ -110,6 +110,22 @@ class MelKitLayout
         self::$trace = array();
     }
 
+    // What $f gives of $args built out of the trace of a test ($trace: what is no screen drawn - a step, a block
+    // measured, a cell built once - is not of it; its ids would tell two builds of the same apart).
+    /**
+     * @param callable $f
+     * @param list<mixed> $args
+     * @return mixed
+     */
+    public static function untraced($f, $args)
+    {
+        $t = self::$trace;
+        self::$trace = null;
+        $out = call_user_func_array($f, $args);
+        self::$trace = $t;
+        return $out;
+    }
+
     // --- The tables of kit_tokens.php.
 
     // A row of mel_k_pic(); an unknown name: a line in the log (once) and an
@@ -1577,10 +1593,8 @@ class MelKitLayout
      */
     public static function height($blocks, $gap)
     {
-        $t = self::$trace;
-        self::$trace = null;
-        $s = self::stack($blocks, $gap);
-        self::$trace = $t;
+        /** @var MelKitItem $s */
+        $s = self::untraced(array(__CLASS__, 'stack'), array($blocks, $gap));
         return (isset($s['last']) ? $s['last'] : $s['bottom']) - $s['top'];
     }
 

@@ -745,11 +745,9 @@ class MelKit extends MelKitComp
      */
     public static function room_below($kind, $blocks, $gaps)
     {
-        $t = self::$trace;
-        self::$trace = null;
         $last = array_pop($gaps);
-        $s = self::stack($blocks, $gaps);
-        self::$trace = $t;
+        /** @var MelKitItem $s */
+        $s = self::untraced(array(__CLASS__, 'stack'), array($blocks, $gaps));
         return intval(self::grid_line($kind, 'bottom') - self::grid_line($kind, 'top') - ($s['bottom'] - $s['top']) -
             self::gap($last, 0, 'rest', $kind));
     }

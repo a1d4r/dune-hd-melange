@@ -841,13 +841,9 @@ class MelKitComp extends MelKitLayout
         static $ch = null;
         if ($ch === null)
         {
-            $t = self::$trace;
-            self::$trace = null;
-            $two = array('', '');
-            $c = self::stack(array($frame, self::text($two, $px, MEL_K_C_TEXT1, $o), self::text($two, $px, MEL_K_C_TEXT3,
-                $o)), array('s', 'xs'), 'person');
+            /** @var MelKitItem $c */
+            $c = self::untraced(array(__CLASS__, 'person_full'), array($frame, $px, $o));
             $ch = $c['bottom'] - $c['top'];
-            self::$trace = $t;
         }
         $name = self::wrap(mel_clean(isset($d['name']) ? (string) $d['name'] : ''), $px, '', $w, 2);
         $role = self::wrap(mel_clean(isset($d['role']) ? (string) $d['role'] : ''), $px, '', $w, 2);
@@ -856,6 +852,20 @@ class MelKitComp extends MelKitLayout
             array('align' => 'left', 'w' => $w, 'h' => $ch));
         $out['kind'] = 'person';
         return $out;
+    }
+
+    // A person of frame $frame with a name and a role of 2 lines each (person): as high as every person is.
+    /**
+     * @param MelKitItem $frame
+     * @param int $px
+     * @param array<string, mixed> $o
+     * @return MelKitItem
+     */
+    protected static function person_full($frame, $px, $o)
+    {
+        $two = array('', '');
+        return self::stack(array($frame, self::text($two, $px, MEL_K_C_TEXT1, $o), self::text($two, $px, MEL_K_C_TEXT3,
+            $o)), array('s', 'xs'), 'person');
     }
 
     // The cell of $kind (built out of the trace once, the texts '' keep their places), the height of its frame and the
@@ -884,14 +894,14 @@ class MelKitComp extends MelKitLayout
         }
         if (!isset($c[$kind]))
         {
-            $t = self::$trace;
-            self::$trace = null;
             $cells = array();
             $bs = array(array(), array());
             list($fn, $frame, $of) = $kinds[$kind];
             foreach ($of as $d)
             {
-                $cells[] = $it = self::$fn($d);
+                /** @var MelKitItem $it */
+                $it = self::untraced(array(__CLASS__, $fn), array($d));
+                $cells[] = $it;
                 foreach (array(false, true) as $k => $box)
                 {
                     foreach (self::bands($it, $box) as $x)
@@ -901,7 +911,6 @@ class MelKitComp extends MelKitLayout
                     }
                 }
             }
-            self::$trace = $t;
             $out = array(array(), array());
             foreach ($bs as $k => $b)
             {

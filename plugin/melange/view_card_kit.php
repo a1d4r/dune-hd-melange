@@ -161,7 +161,7 @@ function mel_oc_row_w()
 
 // The page of layout $l at place $pos with its button lit (mel_oc_kit_page, mel_oc_btn_lit), built once a screen
 // (mel_oc_layout: where the rows of "down" start, mel_oc_kit_row_y; the page drawn, mel_oc_first), out of the trace of a
-// test (mel_oc_untraced): there the page is built anew to be drawn.
+// test (MelKit::untraced): there the page is built anew to be drawn.
 /**
  * @param MelOcCard $c
  * @param MelOcPageIn $l
@@ -171,7 +171,7 @@ function mel_oc_row_w()
 function mel_oc_kit_page_once($c, $l, $pos)
 {
     /** @var MelKitItem $pg */
-    $pg = mel_oc_untraced('mel_oc_kit_page', array($c, $l, mel_oc_btn_lit($pos), $pos));
+    $pg = MelKit::untraced('mel_oc_kit_page', array($c, $l, mel_oc_btn_lit($pos), $pos));
     return $pg;
 }
 
@@ -313,7 +313,7 @@ function mel_oc_step_changes($c, $l, $old, $new)
 }
 
 // The change_defs of a step of the card of layout $l from place $old to $new (mel_oc_step_changes), out of the trace
-// of a test (mel_oc_untraced): a step is no screen drawn.
+// of a test (MelKit::untraced): a step is no screen drawn.
 /**
  * @param MelOcCard $c
  * @param MelOcNav $l
@@ -324,24 +324,8 @@ function mel_oc_step_changes($c, $l, $old, $new)
 function mel_oc_changes($c, $l, $old, $new)
 {
     /** @var list<MelGcChange> $ch */
-    $ch = mel_oc_untraced('mel_oc_step_changes', array($c, $l, $old, $new));
+    $ch = MelKit::untraced('mel_oc_step_changes', array($c, $l, $old, $new));
     return $ch;
-}
-
-// What function $f gives of $args built out of the trace of a test (MelKit::$trace: what is no screen drawn - a step,
-// a page to measure - is not of it; the ids of its components would tell two builds of the same apart).
-/**
- * @param callable $f
- * @param list<mixed> $args
- * @return mixed
- */
-function mel_oc_untraced($f, $args)
-{
-    $t = MelKit::$trace;
-    MelKit::$trace = null;
-    $out = call_user_func_array($f, $args);
-    MelKit::$trace = $t;
-    return $out;
 }
 
 // The children of buttons $is of layout $l with button $lit in focus (-1 none; mel_oc_kit_btns, the row

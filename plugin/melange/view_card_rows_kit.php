@@ -106,7 +106,7 @@ function mel_oc_row_hd_h()
     static $out = null;
     if ($out === null)
     {
-        $h = mel_oc_untraced(array('MelKit', 'row_head'), array('Й', '', mel_oc_row_w()));
+        $h = MelKit::untraced(array('MelKit', 'row_head'), array('Й', '', mel_oc_row_w()));
         $b = array();
         foreach (MelKit::bands($h, true) as $x)
             $b[] = array($x[0] - $h['top'], $x[1] - $h['top']);
@@ -351,7 +351,7 @@ function mel_oc_ri_bottom()
     if ($y === null)
     {
         /** @var MelKitItem $pg */
-        $pg = mel_oc_untraced('mel_oc_ri_page', array('', array()));
+        $pg = MelKit::untraced('mel_oc_ri_page', array('', array()));
         $o = $pg['origins'][MelKit::place_id('ri', 'head')];
         $y = $o[2];
     }
