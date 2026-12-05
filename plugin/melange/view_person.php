@@ -548,7 +548,8 @@ function mel_pp_bio_group($l, $p, $ui, $name)
             $b[] = MelKit::text($c[0], $px, MEL_K_C_TEXT1, $o);
         if ($c[1])
             $b[] = MelKit::text($c[1], $px, MEL_K_C_TEXT2, $o);
-        $parts[] = count($b) > 1 ? MelKit::stack($b, 'xs', 'bio part') : $b[0];
+        if ($b)
+            $parts[] = count($b) > 1 ? MelKit::stack($b, 'xs', 'bio part') : $b[0];
     }
     $blocks = array(MelKit::row_head(mel_tr($ui, 'person_bio'), '', $w, $name), MelKit::stack($parts, 's', 'bio text'));
     if (isset($l['pages'][$p]))
