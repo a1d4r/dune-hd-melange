@@ -661,23 +661,27 @@ class MelKitLayout
     // as text_at sets its box (from the top left of its parent, as move has it); one set by a sibling (base_id,
     // base_to_prev): logged once, none; a box not of text_at (another h, valign, base_valign: a label not of kit)
     // logged once, its band by the same formula (off). The labels over pictures (the rating, the initials) are bands
-    // too: the lines of a screen are of its places (cell_bands of a strip), not of its page whole.
+    // too: the lines of a screen are of its places (cell_bands of a strip), not of its page whole. $box: a band from the
+    // top of the box of its label - the marks over the capitals (Й, Ё) are in it, it starts under the descenders of a
+    // line of the same text above -, where an edge of a clip stands over a line (the stops of the own card, D.5 1).
     /**
      * @param MelKitItem $it
+     * @param bool $box
      * @return list<array{int, int}>
      */
-    public static function bands($it)
+    public static function bands($it, $box = false)
     {
-        return self::bands_of($it['defs'], 0);
+        return self::bands_of($it['defs'], 0, $box);
     }
 
     // The bands of the labels of $defs whose parent is $oy down (bands).
     /**
      * @param list<MelGcComp> $defs
      * @param int $oy
+     * @param bool $box
      * @return list<array{int, int}>
      */
-    private static function bands_of($defs, $oy)
+    private static function bands_of($defs, $oy, $box)
     {
         $out = array();
         foreach ($defs as $d)
@@ -693,7 +697,7 @@ class MelKitLayout
             $y = $oy + (isset($a[GCompAlignDef::y]) ? (int) $a[GCompAlignDef::y] : 0);
             if ($d[GComponentDef::kind] === GCOMPONENT_PANEL)
             {
-                foreach (self::bands_of($d[GComponentDef::specific_def][GCompPanelDef::children], $y) as $b)
+                foreach (self::bands_of($d[GComponentDef::specific_def][GCompPanelDef::children], $y, $box) as $b)
                     $out[] = $b;
                 continue;
             }
@@ -708,7 +712,7 @@ class MelKitLayout
                 self::once("bands box $id", "kit: bands: '$id' not in a box of text_at (h $h, px $px), its band off");
             }
             $base = $y + self::label_dy($h, $px);
-            $out[] = array($base - (int) round(self::cap($px)), $base + (int) round(MEL_K_LINE_DESC * $px));
+            $out[] = array($box ? $y : $base - (int) round(self::cap($px)), $base + (int) round(MEL_K_LINE_DESC * $px));
         }
         return $out;
     }

@@ -210,63 +210,61 @@ function mel_oc_scroll($l, $pos, $page)
     return MelKit::scroll($l['scroll'], $pos['p'], $page);
 }
 
-// The page of a card (MelKitScroll, mel_oc_scroll): its stops, the top and the bottom of its window at each, its height.
-// 0 the first screen, the top VIEW_Y. A stop for each row of $at (mel_oc_stack, "down" $off lower in the page): its
-// head l under the top of the window - the line top, at a row of posters (the stubs too) the bottom of the head of the
-// poster in focus over the window (mel_oc_ri_bottom: its title and its block C1 are of one height, D.5 1). With
-// something below them ($bands of mel_oc_down, "About" at $about), the stop after the last row puts "About" at the top
-// of the window VIEW_Y (the row goes whole), without rows "About" at DOWN_Y; then STEP further at most while the page
-// goes on below the window, the last ($max) its end at the bottom of the window, MIN_STEP after the one before at least.
-// The top of the window at those stops and its bottom (SHOW_BOTTOM at most) cut no line (mel_oc_clear; the lines of
-// the rows too, their bands): a line cut at the top goes down whole, at the bottom it is not shown.
+// The page of a card (MelKitScroll, mel_oc_scroll): its stops, the top and the bottom of its window at each, its height,
+// by anchors (C1, D.5 1): 0 the first screen; a stop for each row of $at (mel_oc_stack, "down" $off lower in the page),
+// its head l under the top of the window - the line top, at a row of posters (the stubs too) the bottom of the head of
+// the poster in focus over the window (mel_oc_ri_bottom: its title and its block C1 are of one height); "About"
+// ($about) a stop of its own, its head l under the line top, unless it is whole at the stop of the last row (T1: under
+// the cast); then STEP further at most while the page goes on below the window, the last its end at the bottom of the
+// window, MIN_STEP after the one before at least. The top of the window at the stops of STEP and its bottom (the line
+// bottom at most) cut no line: they stand at the top of the box of a line (the bands from the tops of the boxes,
+// mel_oc_clear) - a line cut at the top goes down whole, at the bottom it is not shown.
 /**
- * @param list<array{int, int}> $bands
  * @param array<string, array{y: int, sy: int, bands: list<array{int, int}>}> $at
- * @param int $about
+ * @param array{y: int, bands: list<array{int, int}>}|null $about
  * @param int $off
  * @return MelKitScroll
  */
-function mel_oc_stops($bands, $at, $about, $off)
+function mel_oc_stops($at, $about, $off)
 {
+    $top = MelKit::grid_line('wide', 'top');
+    $bottom = MelKit::grid_line('wide', 'bottom');
     $stops = array(0);
-    $tops = array(MEL_OC_VIEW_Y);
-    $rowbands = array();
+    $tops = array($top);
+    $all = array();
     foreach ($at as $id => $r)
     {
-        $tops[] = $id === 'c' ? MelKit::grid_line('wide', 'top') : mel_oc_ri_bottom();
+        $tops[] = mel_oc_row_kind($id) === 'person' ? $top : mel_oc_ri_bottom();
         $stops[] = $off + $r['y'] - $tops[count($tops) - 1] - MEL_K_GAP_L;
-        $rowbands = array_merge($rowbands, $r['bands']);
+        $all = array_merge($all, $r['bands']);
     }
-    // The top of the window at stop $s in the coordinates of the bands: $s + $top.
-    $top = MEL_OC_VIEW_Y - $off;
-    if ($bands)
+    $end = 0;
+    if ($about)
     {
-        $end = 0;
-        foreach ($bands as $b)
+        $all = array_merge($all, $about['bands']);
+        foreach ($about['bands'] as $b)
             $end = max($end, $b[1]);
-        $max = $off + $end - MEL_OC_SHOW_BOTTOM;
-        $lo = $at ? $about - $top : 0;
-        if (!$at)
+        if (count($stops) === 1 || $off + $end - $stops[count($stops) - 1] > $bottom)
         {
-            $stops[] = $off + $about - MEL_OC_DOWN_Y;
-            $tops[] = MEL_OC_VIEW_Y;
-        }
-        $s = $stops[count($stops) - 1];
-        while ($s < $max)
-        {
-            $n = $lo > $s ? $lo : max($s + MEL_OC_MIN_STEP, mel_oc_clear($bands, $s + MEL_OC_STEP + $top, true) - $top);
-            if ($n > $max - MEL_OC_MIN_STEP)
-                $n = max($lo, mel_oc_clear($bands, max($max, $s + MEL_OC_MIN_STEP) + $top, false) - $top);
-            $stops[] = $s = $n;
-            $tops[] = MEL_OC_VIEW_Y;
+            $stops[] = $off + $about['y'] - $top - MEL_K_GAP_L;
+            $tops[] = $top;
         }
     }
-    $all = array_merge($bands, $rowbands);
+    // The top of the window at stop $s in the coordinates of "down": $s + $top - $off.
+    $max = $off + $end - $bottom;
+    $s = $stops[count($stops) - 1];
+    while ($s < $max)
+    {
+        $n = max($s + MEL_OC_MIN_STEP, mel_oc_clear($all, $s + MEL_OC_STEP + $top - $off, true) - $top + $off);
+        if ($n > $max - MEL_OC_MIN_STEP)
+            $n = mel_oc_clear($all, max($max, $s + MEL_OC_MIN_STEP) + $top - $off, false) - $top + $off;
+        $stops[] = $s = $n;
+        $tops[] = $top;
+    }
     $clips = array();
-    foreach ($stops as $s)
-        $clips[] = mel_oc_clear($all, MEL_OC_SHOW_BOTTOM - $off + $s, true) + $off - $s;
-    return array('h' => max(1080, $stops[count($stops) - 1] + MEL_OC_SHOW_BOTTOM), 'stops' => $stops, 'tops' => $tops,
-        'clips' => $clips);
+    foreach ($stops as $p)
+        $clips[] = mel_oc_clear($all, $bottom - $off + $p, true) + $off - $p;
+    return array('h' => max(1080, $s + $bottom), 'stops' => $stops, 'tops' => $tops, 'clips' => $clips);
 }
 
 // The change_defs from place $old to $new: the lit buttons redrawn, of a series the line of its seasons, the row of its

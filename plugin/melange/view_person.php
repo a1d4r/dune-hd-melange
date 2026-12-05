@@ -41,7 +41,7 @@ define('MEL_PP_WORKS_Y', 470);
 define('MEL_PP_CELL_H', 488);
 // DOWN: the whole biography a page lower, its title at BIO2_Y, PAGE_LINES lines of it a stop from
 // the x of the catalog, DESC2_W wide, PAR_GAP more between its paragraphs (half a line); the arrow
-// of another page at HINT_Y, above MEL_OC_SHOW_BOTTOM (overscan) and under the text (its last line at
+// of another page at HINT_Y, above MEL_K_GRID_BOTTOM (overscan) and under the text (its last line at
 // 60 + 42 + 798 = 900 at most, MEL_CATV_LINE_H high).
 define('MEL_PP_BIO2_Y', 60);
 define('MEL_PP_PAGE_LINES', 20);

@@ -24,7 +24,7 @@ define('MEL_OC_ROW_HEAD', 58);
 // lines under it (mel_oc_poster_titles), 24 px. The owner, 13.11.2026: the posters of 190x285 were
 // small, their titles cut. The lines under the items of a row (the titles and years of the posters,
 // the names and roles of the cast): CAP_LH apart, the lines under a title CAP_GAP more apart from
-// it; the bands of their ink (mel_oc_row_bands) are of the same.
+// it.
 define('MEL_OC_POSTER_W', 240);
 define('MEL_OC_POSTER_H', 360);
 define('MEL_OC_POSTER_STEP', 260);
