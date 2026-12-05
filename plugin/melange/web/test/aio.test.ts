@@ -216,8 +216,9 @@ describe("mode", () => {
     expect([template(page).value, template(page).seen]).toEqual(["custom", "custom"]);
     page.choose("watch", "p2p");
     expect([template(page).value, template(page).seen]).toEqual(["custom", "custom"]);
+    // No config there: the one for a new config - of a source of Торренты the default (no template of Debrid stored).
     server(page, "https://aiostreams.stremio.ru");
-    expect([template(page).value, template(page).seen]).toEqual(["jacred", "jacred"]);
+    expect([template(page).value, template(page).seen]).toEqual(["addons", "addons"]);
   });
 
   test("the template choice of P2P: of the config of P2P of the server, else the one for a new config (p2p_jacred); apart from Debrid", () => {

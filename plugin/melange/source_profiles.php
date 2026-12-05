@@ -672,8 +672,10 @@ function mel_settings_migrate($s)
 // settings.json, mel_settings_top; the settings of an operation, mel_profile_view): a config of Melange - source made,
 // the mode, the server (one of the list, else "own" with its address), the template of its mode, its config in the
 // cell of the server and mode (none: the cell as it is - a config there no profile has is never lost); an own config -
-// source own and its link, the server, the mode and the templates kept (only stored then); the JacRed of both. The
-// keys of Debrid not: mel_profile_view, mel_settings_top.
+// source own and its link; the JacRed of both. The other keys of the source (the link of a config of Melange; the
+// server, own address, mode and templates of an own config; the own address of a server of the list, the template of
+// the other mode) - their defaults (mel_settings_parse), not those of another source saved or deleted. The keys of
+// Debrid not: mel_profile_view, mel_settings_top.
 /**
  * @param MelSettings $s
  * @param MelProfile $p
@@ -684,6 +686,9 @@ function mel_profile_apply($s, $p)
     if (isset($p['lampac_url']))
         return $s;
     list($s['jacred'], $s['jacred_own_url'], $s['jacred_own_key']) = array($p['jacred'], $p['jacred_own_url'], $p['jacred_own_key']);
+    $d = mel_settings_parse(array());
+    list($s['manifest_url'], $s['aio_server'], $s['aio_own_url'], $s['aio_mode'], $s['aio_tpl'], $s['aio_tpl_p2p']) =
+        array($d['manifest_url'], $d['aio_server'], $d['aio_own_url'], $d['aio_mode'], $d['aio_tpl'], $d['aio_tpl_p2p']);
     if (isset($p['url']))
     {
         $s['source'] = 'own';

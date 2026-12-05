@@ -8,6 +8,7 @@
 - **Sort, letters and "Random".** The sort button orders the wall by title, rating, year, file date or length. The column on the right jumps to a letter, or, in other sorts, to a rating, a decade or a month. "Random" opens the card of a title from the wall you haven't watched.
 - **Search the collection.** **SEARCH**, the magnifier button or "Search the collection" in **POP UP** opens the Dune keyboard and finds titles only in your collection.
 - **Franchises as one tile.** In the title order with no filter, the parts of a franchise from the disk are one tile with the number of parts. ENTER opens the screen of the franchise: its parts by year and the "Continue" button for the first part you haven't watched. Parts that aren't on the disk are dim, with "Not on disk".
+- Fixed: if your main source was your own AIOStreams config, "+ Add source" sometimes opened with "Own server" already selected and the address and template of another source filled in, even of a deleted one. A new source now opens with a server from the list, no address and the default template.
 
 ## 0.75.1 — 04.12.2026
 - Fixed: with a large media library, the "Show all" screen of the "On disk" row froze the remote and swapped posters on screen. Row tiles now show the poster, title and rating from the Dune media library, and the info panel shows the background, logo and description from Melange. The panel fills in once Melange gets the data, even if the focus stays on the tile.
@@ -423,6 +424,7 @@ First public release. What it does:
 - **Сортировки, буквы и «Наугад».** Кнопка сортировки ставит стену по названию, рейтингу, году, дате файла или длительности. Колонка справа переносит к букве, а при других сортировках — к рейтингу, десятилетию или месяцу. «Наугад» открывает карточку непросмотренного фильма со стены.
 - **Поиск по коллекции.** **SEARCH**, кнопка с лупой или «Поиск по коллекции» в **POP UP** открывают клавиатуру Дюны и ищут только по своей коллекции.
 - **Франшиза одной плиткой.** В порядке по названию без фильтра части франшизы с диска собраны в одну плитку с числом частей. ENTER открывает экран франшизы: части по году, кнопка «Продолжить» для первой непросмотренной части, а части, которых на диске нет, — тусклые с «Нет на диске».
+- Исправлено: если основной источник — свой конфиг AIOStreams, «+ Добавить источник» иногда открывался с уже отмеченным «Свой сервер», адресом и шаблоном другого источника, даже удалённого. Теперь новый источник открывается с сервером из списка, без адреса и с шаблоном по умолчанию.
 
 ## 0.75.1 — 04.12.2026
 - Исправлено: на экране «Показать все» ряда «На диске» с большой медиатекой подвисал пульт, а постеры менялись на глазах. Теперь плитки ряда показывают постер, название и рейтинг из медиатеки Дюны, а инфопанель — фон, логотип и описание из Melange. Панель заполняется, как только Melange получит данные, даже если не уходить с плитки.
