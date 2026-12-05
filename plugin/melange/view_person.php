@@ -283,7 +283,8 @@ function mel_pp_layout($e, $p)
     $strips = array();
     foreach ($shelves as $sh)
     {
-        $s = mel_oc_row_strip($sh['id'], count($sh['ix']), 0);
+        // The stubs of "w": posters; the works: a role under the year.
+        $s = mel_oc_row_strip($sh['id'], count($sh['ix']), 0, $sh['id'] === 'w' ? 'poster' : 'work');
         $strips[$sh['id']] = $sh['id'] === 'w' ? array_merge($s, array('n' => $s['vis'] + 1)) : $s;
     }
     $l = array('state' => $st, 'shelves' => $shelves, 'strips' => $strips, 'pages' => $more ?
@@ -293,7 +294,7 @@ function mel_pp_layout($e, $p)
     $hd = MelKit::untraced('mel_pp_head', array($e, $p, $l));
     $l['hh'] = $hd['bottom'] - $hd['top'];
     $stack = mel_oc_stack(array_values($l['strips']), $l['pages'] ? mel_pp_bio_group($l, 0, '', '') : null);
-    $l['gaps'] = $stack[4];
+    $l['gaps'] = $stack['gaps'];
     $l['scroll'] = mel_pp_scroll($l, $stack);
     return $l;
 }
@@ -305,7 +306,7 @@ function mel_pp_layout($e, $p)
 // shelves) the window from the line top, its head l under it, the head of the page gone.
 /**
  * @param MelPpLayout $l
- * @param array{array<int, string>, array<string, MelKitStrip>, array<string, array{y: int, sy: int, bands: list<array{int, int}>}>, array{head: int, bands: list<array{int, int}>}|null, list<string>} $stack
+ * @param MelOcStack $stack
  * @return MelKitScroll
  */
 function mel_pp_scroll($l, $stack)
@@ -313,7 +314,8 @@ function mel_pp_scroll($l, $stack)
     list($hh) = mel_oc_row_hd_h();
     $top = MelKit::grid_line('wide', 'top');
     $off = $l['hh'] + MEL_K_GAP_L;
-    list(, , $at, $ab) = $stack;
+    $at = $stack['at'];
+    $ab = $stack['about'];
     $ids = array_keys($at);
     $y0 = $ids ? $at[$ids[0]]['y'] : $top;
     $sc = array('h' => 1080, 'stops' => array(), 'tops' => array(), 'clips' => array());

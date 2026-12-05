@@ -211,22 +211,23 @@ function mel_oc_scroll($l, $pos, $page)
 }
 
 // The page of a card (MelKitScroll, mel_oc_scroll): its stops, the top and the bottom of its window at each, its height,
-// by anchors (C1, D.5 1): 0 the first screen; a stop for each row of $at (mel_oc_stack, "down" $off lower in the page),
-// its head l under the top of the window - the line top, at a row of posters (the stubs too) the bottom of the head of
-// the poster in focus over the window (mel_oc_ri_bottom: its title and its block C1 are of one height); "About"
-// ($about) a stop of its own, its head l under the line top, unless it is whole at the stop of the last row (T1: under
-// the cast); then STEP further at most while the page goes on below the window, the last its end at the bottom of the
-// window, MIN_STEP after the one before at least. The top of the window at the stops of STEP and its bottom (the line
-// bottom at most) cut no line: they stand at the top of the box of a line (the bands from the tops of the boxes,
-// mel_oc_clear) - a line cut at the top goes down whole, at the bottom it is not shown.
+// by anchors (C1, D.5 1): 0 the first screen; a stop for each row of the stack $st (at of mel_oc_stack, "down" $off lower
+// in the page), its head l under the top of the window - the line top, at a row of posters (the stubs too) the bottom of
+// the head of the poster in focus over the window (mel_oc_ri_bottom: its title and its block C1 are of one height);
+// "About" (about of $st) a stop of its own, its head l under the line top, unless it is whole at the stop of the last
+// row (T1: under the cast); then STEP further at most while the page goes on below the window, the last its end at the
+// bottom of the window, MIN_STEP after the one before at least. The top of the window at the stops of STEP and its
+// bottom (the line bottom at most) cut no line: they stand at the top of the box of a line (the bands from the tops of
+// the boxes, mel_oc_clear) - a line cut at the top goes down whole, at the bottom it is not shown.
 /**
- * @param array<string, array{y: int, sy: int, bands: list<array{int, int}>}> $at
- * @param array{head: int, bands: list<array{int, int}>}|null $about
+ * @param MelOcStack $st
  * @param int $off
  * @return MelKitScroll
  */
-function mel_oc_stops($at, $about, $off)
+function mel_oc_stops($st, $off)
 {
+    $at = $st['at'];
+    $about = $st['about'];
     $top = MelKit::grid_line('wide', 'top');
     $bottom = MelKit::grid_line('wide', 'bottom');
     $stops = array(0);
@@ -234,7 +235,7 @@ function mel_oc_stops($at, $about, $off)
     $all = array();
     foreach ($at as $id => $r)
     {
-        $tops[] = mel_oc_row_kind($id) === 'person' ? $top : mel_oc_ri_bottom();
+        $tops[] = mel_oc_row_kind($st['strips'][$id]) === 'person' ? $top : mel_oc_ri_bottom();
         $stops[] = $off + $r['y'] - $tops[count($tops) - 1] - MEL_K_GAP_L;
         $all = array_merge($all, $r['bands']);
     }

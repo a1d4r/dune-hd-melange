@@ -15,36 +15,38 @@
 // The picture of the shell of a poster still asked (the stubs of the row "w", mel_oc_poster_rows).
 define('MEL_OC_STUB_IMG', 'plugin_file://%shell_ext%/icons/loading_movie_poster.png');
 
-// The kind of the cells of row $id (MelKit::cell_h): "c" the cast - person; the shelves of the page of a person, "m"
-// the movies and "t" the series - work (a role under the year); else poster.
+// The kind of the cells of strip $s (MelKit::cell_h), as mel_oc_row_strip has it: person (the cast), work (the shelves
+// of the page of a person: a role under the year), poster; a strip of none, poster.
 /**
- * @param string $id
+ * @param MelKitStrip $s
  * @return 'person'|'poster'|'work'
  */
-function mel_oc_row_kind($id)
+function mel_oc_row_kind($s)
 {
-    return $id === 'c' ? 'person' : ($id === 'm' || $id === 't' ? 'work' : 'poster');
+    return isset($s['kind']) && ($s['kind'] === 'person' || $s['kind'] === 'work') ? $s['kind'] : 'poster';
 }
 
-// The strip of row $id (MelKit::strip, the columns 1-12 of the wide page): "c" the cast of $n people, $nc creators
-// before the line s apart (c6 below_cast); a row of posters, $nc parts of a franchise before the line m apart (c6: 20,
-// out of the rhythm). A cell and the next m apart (posters 264, c6 260); vis the cells whole to the right margin, the
-// line in the window too; the ring in the slots but the last two, then the row moves under it.
+// The strip of row $id of cells of $kind (MelKit::strip, the columns 1-12 of the wide page): person, the cast of $n
+// people, $nc creators before the line s apart (c6 below_cast); poster or work, a row of posters, $nc parts of a
+// franchise before the line m apart (c6: 20, out of the rhythm). A cell and the next m apart (posters 264, c6 260); vis
+// the cells whole to the right margin, the line in the window too; the ring in the slots but the last two, then the row
+// moves under it.
 /**
  * @param string $id
  * @param int $n
  * @param int $nc
+ * @param 'person'|'poster'|'work' $kind
  * @return MelKitStrip
  */
-function mel_oc_row_strip($id, $n, $nc)
+function mel_oc_row_strip($id, $n, $nc, $kind)
 {
-    $cast = mel_oc_row_kind($id) === 'person';
+    $cast = $kind === 'person';
     $w = $cast ? MEL_K_PERSON_W : MEL_K_POSTER_W;
     $div = $cast ? MEL_K_GAP_S : MEL_K_GAP_M;
     list(, $room) = MelKit::span('wide', 1, 12);
     $vis = intval(($room - $w - $div) / ($w + MEL_K_GAP_M)) + 1;
-    return array('id' => $id, 'n' => $n, 'nc' => $nc, 'div' => $div, 'w' => $w,
-        'h' => $cast ? MEL_K_PERSON_H : MEL_K_POSTER_H, 'ch' => MelKit::cell_h(mel_oc_row_kind($id)),
+    return array('id' => $id, 'kind' => $kind, 'n' => $n, 'nc' => $nc, 'div' => $div, 'w' => $w,
+        'h' => $cast ? MEL_K_PERSON_H : MEL_K_POSTER_H, 'ch' => MelKit::cell_h($kind),
         'step' => $w + MEL_K_GAP_M, 'vis' => $vis, 'lead' => $vis - 2);
 }
 
@@ -59,23 +61,24 @@ function mel_oc_row_k($s, $pos)
     return max(0, min($s['n'] - 1, mel_oc_strip_k($pos, $s['id'])));
 }
 
-// The cells $lo..$hi of row $id of card $c (index => item): a person (MelKit::person: the photo, else the initials, the
+// The cells $lo..$hi of the row of strip $s of card $c (index => item): a person (MelKit::person: the photo, else the initials, the
 // name, the role), a stub of the row "w" (the poster of the shell), a poster (MelKit::poster_cell: the poster of the
 // catalog, its IMDb rating with "Рейтинг IMDb на постерах" on, the disk with a copy on the disk; the movie of the card
 // shaded, «Этот фильм»; its title lit - text 1 - on cell $k with the focus on the row, $on).
 /**
  * @param MelOcCard $c
- * @param string $id
+ * @param MelKitStrip $s
  * @param int $lo
  * @param int $hi
  * @param int $k
  * @param bool $on
  * @return array<int, MelKitItem>
  */
-function mel_oc_row_cells($c, $id, $lo, $hi, $k, $on)
+function mel_oc_row_cells($c, $s, $lo, $hi, $k, $on)
 {
+    $id = $s['id'];
     $items = mel_oc_row_items($c, $id);
-    $cast = mel_oc_row_kind($id) === 'person';
+    $cast = mel_oc_row_kind($s) === 'person';
     $rows = $cast ? array() : mel_oc_poster_rows($c);
     $cur = isset($rows[$id]) ? $rows[$id]['cur'] : -1;
     $out = array();
@@ -151,14 +154,15 @@ function mel_oc_row_hd($c, $l, $id, $first)
 
 // The strips $strips laid one under the other in "down" from the line top, the head of each (mel_oc_row_hd) -s- its
 // strip, l to the next, and "About" ($about, mel_oc_about; null none) l under the last, as mel_oc_rows lays them ->
-// array(the rows by their stops (1..), the strips by their ids, where each starts by its id: y its head, sy its strip,
-// bands those of the lines of both from the tops of their boxes (MelKit::cell_bands), "About" (null none): head the top
-// of its head (the stop of "About" and the shift of "down" of "About" alone are of it), its bands; the gaps of the
-// blocks of the place).
+// MelOcStack: rows, the rows by their stops (1..); strips, the strips by their ids; at, where each starts by its id (y
+// its head, sy its strip, bands those of the lines of both from the tops of their boxes, MelKit::cell_bands); about,
+// "About" (null none: head the top of its head - the stop of "About" and the shift of "down" of "About" alone are of
+// it -, its bands); gaps, the gaps of the blocks of the place - by the order of the blocks of mel_oc_rows and of the
+// page of a person (a head and a strip each, then "About"): a third kind of block is laid here and there alike.
 /**
  * @param list<MelKitStrip> $strips
  * @param MelKitItem|null $about
- * @return array{array<int, string>, array<string, MelKitStrip>, array<string, array{y: int, sy: int, bands: list<array{int, int}>}>, array{head: int, bands: list<array{int, int}>}|null, list<string>}
+ * @return MelOcStack
  */
 function mel_oc_stack($strips, $about = null)
 {
@@ -177,7 +181,7 @@ function mel_oc_stack($strips, $about = null)
         $b = array();
         foreach ($hb as $x)
             $b[] = array($y + $x[0], $y + $x[1]);
-        foreach (MelKit::cell_bands(mel_oc_row_kind($s['id'])) as $x)
+        foreach (MelKit::cell_bands(mel_oc_row_kind($s)) as $x)
             $b[] = array($sy + $x[0], $sy + $x[1]);
         $rows[count($rows) + 1] = $s['id'];
         $out[$s['id']] = $s;
@@ -193,7 +197,7 @@ function mel_oc_stack($strips, $about = null)
         foreach (MelKit::bands($about) as $x)
             $ab['bands'][] = array($y + $x[0] - $about['top'], $y + $x[1] - $about['top']);
     }
-    return array($rows, $out, $at, $ab, $gaps);
+    return array('rows' => $rows, 'strips' => $out, 'at' => $at, 'about' => $ab, 'gaps' => $gaps);
 }
 
 // The rows of layout $l of card $c at place $pos, the components of "down" (a page of the kit, its place "rows" from
@@ -219,7 +223,7 @@ function mel_oc_rows($c, $l, $pos)
         $k = mel_oc_row_k($s, $pos);
         list($lo, $hi) = mel_oc_win($s, MelKit::strip_off($s, $k));
         $blocks[] = mel_oc_row_hd($c, $l, $id, $pos['z'] !== 'down');
-        $blocks[] = MelKit::strip($s, mel_oc_row_cells($c, $id, $lo, $hi, $k, $on), $k, $on);
+        $blocks[] = MelKit::strip($s, mel_oc_row_cells($c, $s, $lo, $hi, $k, $on), $k, $on);
     }
     if ($l['about'])
         $blocks[] = $l['about'];
@@ -246,11 +250,11 @@ function mel_oc_rows_changes($c, $l, $old, $new)
     {
         $on = mel_oc_strip_on($l, $new) === $id;
         $k = mel_oc_row_k($s, $new);
-        $cells = function ($lo, $hi) use ($c, $id, $k, $on) {
-            return mel_oc_row_cells($c, $id, $lo, $hi, $k, $on);
+        $cells = function ($lo, $hi) use ($c, $s, $k, $on) {
+            return mel_oc_row_cells($c, $s, $lo, $hi, $k, $on);
         };
         $ch = array_merge($ch, mel_oc_strip_step($s, array('i' => mel_oc_row_k($s, $old), 'on' => mel_oc_strip_on($l, $old)
-            === $id), array('i' => $k, 'on' => $on), $cells, mel_oc_row_kind($id) === 'poster' && $id !== 'w'));
+            === $id), array('i' => $k, 'on' => $on), $cells, mel_oc_row_kind($s) === 'poster' && $id !== 'w'));
         if ($first !== ($old['z'] !== 'down') && $l['kind'] === 'movie' && $l['rows'][1] === $id)
             $ch[] = mel_gc_change("{$id}hd", null, GCOMP_TRANSITION_NONE, MelKit::kids(mel_oc_row_hd($c, $l, $id, $first),
                 "{$id}hd"));

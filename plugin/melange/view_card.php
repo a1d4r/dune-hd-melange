@@ -524,7 +524,9 @@ function mel_oc_layout($c, $raw = null)
     $series = $c['tile']['type'] === 'series';
     list($list, $cast, $posters) = mel_oc_strip_list($c);
     $about = mel_oc_about($c);
-    list($rows, $strips, $at, $ab, $gaps) = mel_oc_stack($list, $about);
+    $st = mel_oc_stack($list, $about);
+    $rows = $st['rows'];
+    $strips = $st['strips'];
     $down = $about !== null;
     $ep = null;
     $prog = array();
@@ -562,13 +564,13 @@ function mel_oc_layout($c, $raw = null)
     $pg = mel_oc_kit_page_once($c, $in, mel_oc_place($c, array('btns' => $btns, 'zones' => $zones, 'rows' => $rows,
         'strips' => $strips, 'ep' => $ep, 'prog' => $prog), $raw));
     // Of "About" alone the top of its head, as of a row (the clip of the first screen over the box of its line).
-    $y = $strips ? $at[$rows[1]]['y'] : ($ab ? $ab['head'] : 0);
-    $off = $strips && !$series ? mel_oc_kit_row_y($pg) - $at[$rows[1]]['sy'] :
+    $y = $strips ? $st['at'][$rows[1]]['y'] : ($st['about'] ? $st['about']['head'] : 0);
+    $off = $strips && !$series ? mel_oc_kit_row_y($pg) - $st['at'][$rows[1]]['sy'] :
         max(mel_oc_kit_row_y($pg), MEL_K_GRID_BOTTOM) - $y;
     return array('kind' => $series ? 'series' : 'movie', 'btns' => $btns,
-        'scroll' => mel_oc_stops($at, $ab, $off), 'off' => $off,
+        'scroll' => mel_oc_stops($st, $off), 'off' => $off,
         'zones' => $zones, 'tabs' => $tabs, 'seasons' => $seasons, 'ep' => $ep, 'prog' => $prog, 'rows' => $rows,
-        'strips' => $strips, 'kit' => $kit, 'page' => $pg['defs'], 'about' => $about, 'gaps' => $gaps, 'lib' => $ol['lib'],
+        'strips' => $strips, 'kit' => $kit, 'page' => $pg['defs'], 'about' => $about, 'gaps' => $st['gaps'], 'lib' => $ol['lib'],
         'hid' => $ol['hid'], 'lib_eps' => $ol['lib_eps'], 'lib_y' => $ol['lib_y'], 'lib_cur' => $ol['lib_cur']);
 }
 
@@ -585,12 +587,12 @@ function mel_oc_strip_list($c)
     $posters = mel_oc_poster_rows($c);
     foreach ($posters as $id => $r)
     {
-        $s = mel_oc_row_strip($id, count($r['tiles']), $r['nc']);
+        $s = mel_oc_row_strip($id, count($r['tiles']), $r['nc'], 'poster');
         // The stubs: a window of them, as many as it shows.
-        $list[] = $id === 'w' ? mel_oc_row_strip($id, $s['vis'], 0) : $s;
+        $list[] = $id === 'w' ? mel_oc_row_strip($id, $s['vis'], 0, 'poster') : $s;
     }
     if ($people)
-        $list[] = mel_oc_row_strip('c', count($people), $nc);
+        $list[] = mel_oc_row_strip('c', count($people), $nc, 'person');
     return array($list, count($people) > 0, count($posters) > 0);
 }
 
