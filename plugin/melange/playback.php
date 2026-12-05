@@ -1930,6 +1930,30 @@ function mel_lazy_replied($in)
 if (!defined('MEL_NEXT_MIN'))
     define('MEL_NEXT_MIN', 1.5);
 
+// Tests define their own mel_lazy_now() and mel_lazy_wait(): the clock of mel_lazy_hold (against Mel::$t0) and its
+// wait.
+if (!function_exists('mel_lazy_now'))
+{
+    /**
+     * @return float
+     */
+    function mel_lazy_now()
+    {
+        return microtime(true);
+    }
+}
+if (!function_exists('mel_lazy_wait'))
+{
+    /**
+     * @param int $us
+     * @return void
+     */
+    function mel_lazy_wait($us)
+    {
+        usleep($us);
+    }
+}
+
 // Reply $a of handle_user_input of a lazy episode under the player (next, lp_next, lib_next, lazy_reply anew; the reply
 // kept by mel_lazy_url; not its URL): a vod_play not sooner than MEL_NEXT_MIN from the start of the operation (Mel::$t0),
 // a line; a dialog, Mel::$t0 0 (no start known), an operation longer already - at once. At most MEL_NEXT_MIN: the clock
@@ -1944,11 +1968,11 @@ function mel_lazy_hold($a)
     if (!is_array($a) || !isset($a[GuiAction::handler_string_id]) ||
         $a[GuiAction::handler_string_id] !== PLUGIN_VOD_PLAY_ACTION_ID || $t0 <= 0)
         return $a;
-    $left = min(MEL_NEXT_MIN - (microtime(true) - $t0), MEL_NEXT_MIN);
+    $left = min(MEL_NEXT_MIN - (mel_lazy_now() - $t0), MEL_NEXT_MIN);
     if ($left > 0)
     {
         mel_log(sprintf('lazy: waits %d ms for the record of the episode stopped', $left * 1000));
-        usleep(intval($left * 1000000));
+        mel_lazy_wait(intval($left * 1000000));
     }
     return $a;
 }
