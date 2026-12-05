@@ -23,7 +23,7 @@ function mel_jr_title($t)
     $t = preg_replace('/(?<![\p{L}\p{N}])(?:(?:e-?ac-?3|ac-?3|ddp?\+?|dolby\s+digital(?:\s+plus)?|' .
         'dts(?:[:\-]x|-?hd)?(?:\s*(?:ma|master\s+audio|hra|es))?|truehd|atmos|aac|flac|opus|mp3|l?pcm)' .
         '(?:\s*[0-9]\.[0-9])?|[0-9]\.[0-9](?:\.[0-9])?|[0-9]?\s?ch|[0-9]+(?:[.,][0-9]+)?\s*[km]bps|' .
-        '[0-9]+(?:[.,][0-9]+)?\s?khz|[0-9]+-?bit|joc|core|stereo|mono)(?![\p{L}\p{N}])/iu', '|', $t);
+        '[0-9]+(?:[.,][0-9]+)?\s?khz|[0-9]+-?bit|joc|core|stereo|mono|surround)(?![\p{L}\p{N}])/iu', '|', $t);
     // No separators inside brackets at their ends, then no empty brackets:
     // "(LostFilm, DTS 5.1)" -> "(LostFilm)", "Кубик в Кубе [ ]" -> "Кубик в Кубе".
     $t = preg_replace('/([(\[])[\s|@\\\\\-_,;:\/]+/u', '$1', $t);

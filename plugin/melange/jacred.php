@@ -1,6 +1,7 @@
 <?php
-// Audio tracks from ffprobe of the JacRed of the settings
-// for rows without their own; tracks of an old list carried over by infoHash.
+// Audio tracks from ffprobe of the JacRed of the settings in place of those
+// of the rows, the resolution of its video and the trackers of JacRed for rows
+// without them; tracks of an old list carried over by infoHash.
 // Reads Mel::$settings, Mel::$t0. Functions are global; the require order is
 // in main.php.
 // Types in the PHPDoc (MelRow and others): phpstan-types.neon of the repository.
@@ -47,22 +48,30 @@ function mel_jr_lang($code)
 }
 
 // ffprobe of one file -> array(audio tracks as mel_tracks() makes them,
-// subtitle language codes). Video (covers among it) is not looked at.
+// subtitle language codes, the resolution of its first video stream that is no
+// cover (mel_jr_res), '' for none). JacRed keeps no disposition: a cover is a
+// video stream of a picture codec.
 /**
  * @param array<mixed> $ff
- * @return array{list<MelTrack>, list<string>}
+ * @return array{list<MelTrack>, list<string>, string}
  */
 function mel_jr_media($ff)
 {
     static $codecs = array('ac3' => 'DD', 'eac3' => 'DD+', 'truehd' => 'TrueHD', 'dts' => 'DTS',
         'aac' => 'AAC', 'flac' => 'FLAC', 'opus' => 'OPUS', 'mp3' => 'MP3');
     static $chs = array(1 => '1.0', 2 => '2.0', 6 => '5.1', 8 => '7.1');
+    static $pics = array('mjpeg' => true, 'png' => true, 'bmp' => true, 'gif' => true, 'webp' => true);
     $audio = array();
     $subs = array();
+    $res = '';
     foreach ($ff as $x)
     {
         $type = mel_str($x, 'codec_type');
         $tags = mel_arr($x, 'tags');
+        $dis = mel_arr($x, 'disposition');
+        if ($type === 'video' && $res === '' && !isset($pics[strtolower(mel_str($x, 'codec_name'))]) &&
+            empty($dis['attached_pic']))
+            $res = mel_jr_res(mel_num(mel_str($x, 'width')), mel_num(mel_str($x, 'height')));
         $lang = mel_jr_lang(mel_str($tags, 'language'));
         if ($type === 'subtitle' && $lang !== '' && count($subs) < 30)
             $subs[mel_lang_code($lang)] = mel_lang_code($lang);
@@ -84,7 +93,81 @@ function mel_jr_media($ff)
         $audio[] = array('lang' => $lang, 'tag' => $tag, 'codec' => $codec,
             'channels' => isset($chs[$ch]) ? $chs[$ch] : '', 'title' => mel_jr_title($title));
     }
-    return array(mel_tracks(array('audioTracks' => $audio)), array_values(array_filter($subs, 'strlen')));
+    return array(mel_tracks(array('audioTracks' => $audio)), array_values(array_filter($subs, 'strlen')), $res);
+}
+
+// The frame $w x $h of a video stream -> its resolution as AIOStreams makes it of a probe (normaliseResolution of
+// utils/media-info.ts): the nearest of the heights by the height, of the widths by the width, the bigger of the two
+// ("1080p" of 1920x800); '' for none. The ids of mel_badges take it as parsedFile.resolution.
+/**
+ * @param float $w
+ * @param float $h
+ * @return string
+ */
+function mel_jr_res($w, $h)
+{
+    static $hs = array(2160, 1440, 1080, 720, 576, 480, 360, 240, 144);
+    static $ws = array(3840, 2560, 1920, 1280, 1024, 854, 640, 426, 256);
+    $best = 0;
+    foreach (array(array(round($h), $hs), array(round($w), $ws)) as $p)
+    {
+        if ($p[0] <= 0 || $p[0] > 100000)
+            continue;
+        $k = 0;
+        foreach ($p[1] as $i => $l)
+        {
+            if (abs($l - $p[0]) < abs($p[1][$k] - $p[0]))
+                $k = $i;
+        }
+        $best = max($best, $hs[$k]);
+    }
+    return $best > 0 ? $best . 'p' : '';
+}
+
+// The audio badge of tracks (mel_badges, of their codecs as audioTags): the best codec of the release, as of a row
+// of AIOStreams; array() for none (MP2: no rule).
+/**
+ * @param list<MelTrack> $tracks
+ * @return list<string>
+ */
+function mel_jr_audio_badge($tracks)
+{
+    $tags = array();
+    foreach ($tracks as $t)
+    {
+        $c = $t['codec'];
+        if (substr($c, -6) === ' Atmos')
+        {
+            $tags[] = 'Atmos';
+            $c = substr($c, 0, -6);
+        }
+        $tags[] = $c;
+    }
+    $b = mel_badges(array('audioTags' => $tags));
+    return $b['audio'];
+}
+
+// The trackers of a result of JacRed ("rutracker, kinozal" of one merged), each once ignoring case, added to $have.
+/**
+ * @param list<string> $have
+ * @param mixed $s
+ * @return list<string>
+ */
+function mel_jr_trackers($have, $s)
+{
+    $seen = array();
+    foreach ($have as $t)
+        $seen[mb_strtolower($t, 'UTF-8')] = true;
+    foreach (explode(',', is_string($s) ? mel_one_line($s) : '') as $t)
+    {
+        $t = mel_cut(trim($t), 60);
+        $key = mb_strtolower($t, 'UTF-8');
+        if ($t === '' || isset($seen[$key]) || count($have) >= 8)
+            continue;
+        $seen[$key] = true;
+        $have[] = $t;
+    }
+    return $have;
 }
 
 // Audio of the card from tracks of JacRed: codecs from the best down, then
@@ -152,9 +235,10 @@ function mel_jacred_ask($conf, $path, $connect, $total)
     return array('Results' => $j['Results'], 'dec' => $dec);
 }
 
-// Rows without audio tracks of their own get those of the same release
-// (infoHash) from ffprobe of a JacRed of the settings, and its subtitle
-// languages if they have none: one card search, after the AIOStreams reply,
+// Rows get the audio tracks of the same release (infoHash) from ffprobe of a
+// JacRed of the settings and its subtitle languages (mel_fill_tracks: in place
+// of their own too), the resolution of its video when they have none, the
+// trackers of JacRed when they have none: one card search, after the AIOStreams reply,
 // in the chosen JacRed, else MEL_JACRED_DEFAULT (mel_jacred_list), by season $s of a series; an
 // episode $e of an anime numbered on with a number of its own (mel_cin_n) by none: its packs of the
 // numbers ("1-990 серии") have no season of Cinemeta, JacRed would leave them out. Any failure
@@ -171,7 +255,7 @@ function mel_jacred($rows, $mv, $s, $e)
     $need = array();
     foreach ($rows as $r)
     {
-        if (!$r['tracks'] && $r['hash'] !== '')
+        if ($r['hash'] !== '')
             $need[$r['hash']] = true;
     }
     if (!$need)
@@ -217,32 +301,60 @@ function mel_jacred($rows, $mv, $s, $e)
     $t = microtime(true);
     $n = count($j['Results']);
     $media = array();
+    $res = array();
+    $trk = array();
     foreach ($j['Results'] as $x)
     {
         // rutracker gives the hash in upper case.
-        if (is_array($x) && isset($x['MagnetUri']) && is_string($x['MagnetUri']) && isset($x['ffprobe']) && is_array($x['ffprobe']) &&
-            preg_match('/btih:([0-9a-fA-F]{40})(?![0-9a-zA-Z])/', $x['MagnetUri'], $m) &&
-            isset($need[$h = strtolower($m[1])]) && !isset($media[$h]))
+        if (!is_array($x) || !isset($x['MagnetUri']) || !is_string($x['MagnetUri']) ||
+            !preg_match('/btih:([0-9a-fA-F]{40})(?![0-9a-zA-Z])/', $x['MagnetUri'], $m) ||
+            !isset($need[$h = strtolower($m[1])]))
+            continue;
+        // The trackers of every result of the release.
+        if (isset($x['Tracker']))
+            $trk[$h] = mel_jr_trackers(isset($trk[$h]) ? $trk[$h] : array(), $x['Tracker']);
+        if (isset($x['ffprobe']) && is_array($x['ffprobe']) && !isset($media[$h]))
         {
             $jm = mel_jr_media($x['ffprobe']);
-            $media[$h] = array('tracks' => $jm[0], 'subs' => $jm[1]);
+            $media[$h] = array('tracks' => $jm[0], 'subs' => $jm[1], 'tracks_jr' => true);
+            $res[$h] = $jm[2];
         }
     }
     $peak = memory_get_peak_usage();
     unset($j);
     $filled = mel_fill_tracks($rows, $media);
-    $got = 0;
+    $got = $swap = $gres = $gtrk = 0;
     foreach ($filled as $i => $r)
+    {
         $got += $r['tracks'] && !$rows[$i]['tracks'] ? 1 : 0;
+        $swap += $rows[$i]['tracks'] && $r['tracks'] !== $rows[$i]['tracks'] ? 1 : 0;
+        $h = $r['hash'];
+        // The resolution of the video of the release when the row has none (no badge of it).
+        if ($r['badges']['res'] === '' && isset($res[$h]) && $res[$h] !== '')
+        {
+            $b = mel_badges(array(), $res[$h]);
+            $filled[$i]['resolution'] = $res[$h];
+            $filled[$i]['badges']['res'] = $b['res'];
+            $gres++;
+        }
+        // Its trackers when the row has none (an add-on that names no tracker: its name stood there).
+        if (!$r['trackers'] && isset($trk[$h]) && $trk[$h])
+        {
+            $filled[$i]['trackers'] = $trk[$h];
+            $gtrk++;
+        }
+    }
     $rows = $filled;
     mel_log(sprintf('jacred: json_decode %.0f ms, %d results, %d of %d releases found, %d rows got tracks, ' .
-        'match %.1f ms, memory %.1f MB before, peak %.1f MB', $dec, $n, count($media), count($need), $got,
-        (microtime(true) - $t) * 1000, $mem / 1048576, $peak / 1048576));
+        '%d replaced theirs, %d got the resolution, %d the trackers, match %.1f ms, memory %.1f MB before, peak %.1f MB',
+        $dec, $n, count($media), count($need), $got, $swap, $gres, $gtrk, (microtime(true) - $t) * 1000,
+        $mem / 1048576, $peak / 1048576));
     return $rows;
 }
 
 // Rows without tracks get those of an old row with the same hash (JacRed of
-// the season; a release has the same tracks in every episode).
+// the season; a release has the same tracks in every episode); those of JacRed
+// (tracks_jr) take the place of the own ones too, as mel_jacred.
 /**
  * @param list<MelRow> $rows
  * @param list<MelRow> $old
@@ -260,9 +372,13 @@ function mel_carry_tracks($rows, $old)
 }
 
 // Rows without audio tracks get those of their release in $by_hash (infoHash
-// => array('tracks' => ..., 'subs' => ...)), its subtitle languages if they
-// have none, the audio of the card from the tracks if they have none and the
-// languages of the tracks (mel_track_langs), confirmed (mel_row_langs).
+// => array('tracks' => ..., 'subs' => ...[, 'tracks_jr' => true])), its subtitle
+// languages if they have none, the audio of the card and its badge from the
+// tracks if they have none (mel_jr_audio_text, mel_jr_audio_badge) and the
+// languages of the tracks (mel_track_langs), confirmed (mel_row_langs). Tracks
+// of JacRed (tracks_jr, not empty) take the place of the own ones of a row too,
+// its subtitle languages with them, and mark it tracks_jr (the owner
+// 06.12.2026: whole, not matched to the own ones).
 /**
  * @param list<MelRow> $rows
  * @param array<string, MelTracks> $by_hash
@@ -272,14 +388,22 @@ function mel_fill_tracks($rows, $by_hash)
 {
     foreach ($rows as $i => $r)
     {
-        if ($r['tracks'] || !isset($by_hash[$r['hash']]))
+        if (!isset($by_hash[$r['hash']]))
             continue;
-        $rows[$i]['tracks'] = $by_hash[$r['hash']]['tracks'];
+        $m = $by_hash[$r['hash']];
+        $swap = $r['tracks'] && $m['tracks'] && !empty($m['tracks_jr']);
+        if ($r['tracks'] && !$swap)
+            continue;
+        $rows[$i]['tracks'] = $m['tracks'];
         $rows[$i]['langs'] = mel_track_langs($rows[$i]['tracks'], $r['langs']);
         if ($r['audio_full'] === '')
             $rows[$i]['audio_full'] = mel_jr_audio_text($rows[$i]['tracks']);
-        if (!$r['subs'])
-            $rows[$i]['subs'] = $by_hash[$r['hash']]['subs'];
+        if (!$r['badges']['audio'])
+            $rows[$i]['badges']['audio'] = mel_jr_audio_badge($rows[$i]['tracks']);
+        if (!$r['subs'] || $swap)
+            $rows[$i]['subs'] = $m['subs'];
+        if ($swap)
+            $rows[$i]['tracks_jr'] = true;
         // Tracks of a language confirm the voices anew: the original of the title counts only without them.
         if (mel_track_langs($rows[$i]['tracks'], array()))
             $rows[$i]['voice_langs'] = mel_row_langs($rows[$i], '');

@@ -377,7 +377,8 @@ function mel_info_raw_tracks($pf, $k)
 
 // array(lines, count) of the audio tracks of row $r (its own, at most 99, or
 // JacRed's), the default marked by parsedFile.audioTracks (row tracks follow
-// its order, empty objects too); the count of all of them.
+// its order, empty objects too); the count of all of them. Tracks of JacRed in
+// place of the own ones (tracks_jr): parsedFile.audioTracks not read.
 /**
  * @param MelRow $r
  * @param array<mixed> $pf
@@ -385,7 +386,7 @@ function mel_info_raw_tracks($pf, $k)
  */
 function mel_info_audio($r, $pf)
 {
-    $raw = array_values(array_filter(mel_arr($pf, 'audioTracks'), 'is_array'));
+    $raw = empty($r['tracks_jr']) ? array_values(array_filter(mel_arr($pf, 'audioTracks'), 'is_array')) : array();
     $out = array();
     foreach ($r['tracks'] as $i => $t)
     {
@@ -394,14 +395,15 @@ function mel_info_audio($r, $pf)
         if ($l !== '')
             $out[] = $l;
     }
-    return array($out, max(count($out), count(mel_info_raw_tracks($pf, 'audioTracks'))));
+    return array($out, max(count($out), empty($r['tracks_jr']) ? count(mel_info_raw_tracks($pf, 'audioTracks')) : 0));
 }
 
 // Subtitles of row $r, null without any: the label with the count of all,
 // the tracks of parsedFile.subtitleTracks (mel_info_wrap_tracks in the lines
 // of a column), else the languages (JacRed, parsedFile.subtitles) joined by
 // ", " (mel_row_subs); the lines the middle column gives them at most: all of the tracks,
-// MEL_INF_SUBS_MIN of the languages.
+// MEL_INF_SUBS_MIN of the languages. A row with the tracks of JacRed (tracks_jr):
+// its languages, parsedFile.subtitleTracks not read.
 /**
  * @param MelRow $r
  * @param array<mixed> $pf
@@ -410,7 +412,7 @@ function mel_info_audio($r, $pf)
  */
 function mel_info_subs($r, $pf, $tt)
 {
-    $all = mel_info_raw_tracks($pf, 'subtitleTracks');
+    $all = empty($r['tracks_jr']) ? mel_info_raw_tracks($pf, 'subtitleTracks') : array();
     // Lines of a column (under a name of 2 lines): a block of it has fewer,
     // so a track cut at them is whole nowhere. A track is a line at least:
     // past $max + 1 of them none is wrapped.

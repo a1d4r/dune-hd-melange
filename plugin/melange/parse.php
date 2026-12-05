@@ -584,11 +584,12 @@ function mel_service_name($id)
 //   age          streamData.age: hours since the release was added, a float >= 0,
 //                else null (unknown); the sort by date (mel_rows_sort)
 //   service      service name for "Cached in ..."; '' when unknown (mel_service_name)
-//   resolution   parsedFile.resolution, else from the name ("2160p"); may be ''
-//   badges       mel_badges()
+//   resolution   parsedFile.resolution, else from the name ("2160p"), else of the video of JacRed
+//                (mel_jacred); may be ''
+//   badges       mel_badges(); JacRed fills the resolution and the audio when none
 //   audio_full   audio of the card (mel_audio_text); JacRed fills it when ''
-//   tracks       mel_tracks(); JacRed fills them when none (mel_fill_tracks)
-//   subs         subtitle language codes; JacRed fills them when none
+//   tracks       mel_tracks(); JacRed's take their place (mel_fill_tracks, tracks_jr)
+//   subs         subtitle language codes; JacRed fills them when none, with its tracks in their place
 //   group        release, at most 60 characters: parsedFile.releaseGroup (the
 //                releaser) and the first ranked expression of AIOStreams
 //                (streamData.rankedStreamExpressionsMatched: names of the
@@ -613,7 +614,8 @@ function mel_service_name($id)
 //                mel_row_merge); mel_row_langs confirms them in a row without the languages of
 //                tracks. None on a server without the field
 //   trackers     indexers, each the last segment of an "A|B|Tracker" chain; a repeat
-//                in another case dropped, the first spelling kept
+//                in another case dropped, the first spelling kept; none: those of JacRed of
+//                its infoHash (mel_jacred)
 //   addon        streamData.addon: the name of the AIOStreams add-on ("DMM Cast"), at most 60
 //                characters; shown where there are no trackers
 //   addons       add-ons that found the same release (mel_addons, of streamData.sources):
