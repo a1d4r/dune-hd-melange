@@ -221,7 +221,7 @@ function mel_oc_scroll($l, $pos, $page)
 // mel_oc_clear) - a line cut at the top goes down whole, at the bottom it is not shown.
 /**
  * @param array<string, array{y: int, sy: int, bands: list<array{int, int}>}> $at
- * @param array{y: int, bands: list<array{int, int}>}|null $about
+ * @param array{head: int, bands: list<array{int, int}>}|null $about
  * @param int $off
  * @return MelKitScroll
  */
@@ -244,20 +244,21 @@ function mel_oc_stops($at, $about, $off)
         $all = array_merge($all, $about['bands']);
         foreach ($about['bands'] as $b)
             $end = max($end, $b[1]);
-        if (count($stops) === 1 || $off + $end - $stops[count($stops) - 1] > $bottom)
+        if (!$at || $off + $end - $stops[count($stops) - 1] > $bottom)
         {
-            $stops[] = $off + $about['y'] - $top - MEL_K_GAP_L;
+            $stops[] = $off + $about['head'] - $top - MEL_K_GAP_L;
             $tops[] = $top;
         }
     }
-    // The top of the window at stop $s in the coordinates of "down": $s + $top - $off.
+    // The top of the window at stop $s in the coordinates of "down": $s + $d.
+    $d = $top - $off;
     $max = $off + $end - $bottom;
     $s = $stops[count($stops) - 1];
     while ($s < $max)
     {
-        $n = max($s + MEL_OC_MIN_STEP, mel_oc_clear($all, $s + MEL_OC_STEP + $top - $off, true) - $top + $off);
+        $n = max($s + MEL_OC_MIN_STEP, mel_oc_clear($all, $s + MEL_OC_STEP + $d, true) - $d);
         if ($n > $max - MEL_OC_MIN_STEP)
-            $n = mel_oc_clear($all, max($max, $s + MEL_OC_MIN_STEP) + $top - $off, false) - $top + $off;
+            $n = mel_oc_clear($all, max($max, $s + MEL_OC_MIN_STEP) + $d, false) - $d;
         $stops[] = $s = $n;
         $tops[] = $top;
     }
@@ -265,6 +266,31 @@ function mel_oc_stops($at, $about, $off)
     foreach ($stops as $p)
         $clips[] = mel_oc_clear($all, $bottom - $off + $p, true) + $off - $p;
     return array('h' => max(1080, $s + $bottom), 'stops' => $stops, 'tops' => $tops, 'clips' => $clips);
+}
+
+// $y off the bands: up to the top of the one it cuts ($up) or down to its bottom, again while it
+// cuts one (of the other column) -> an edge of the clip that cuts no line.
+/**
+ * @param list<array{int, int}> $bands
+ * @param int $y
+ * @param bool $up
+ * @return int
+ */
+function mel_oc_clear($bands, $y, $up)
+{
+    do
+    {
+        $moved = false;
+        foreach ($bands as $b)
+        {
+            if ($b[0] < $y && $y < $b[1])
+            {
+                $y = $up ? $b[0] : $b[1];
+                $moved = true;
+            }
+        }
+    } while ($moved);
+    return $y;
 }
 
 // The change_defs from place $old to $new: the lit buttons redrawn, of a series the line of its seasons, the row of its

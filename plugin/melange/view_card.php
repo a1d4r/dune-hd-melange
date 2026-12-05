@@ -587,31 +587,6 @@ function mel_oc_hint_right($text, $y)
     return array(mel_oc_hint($text, $hx, $y), $hx);
 }
 
-// $y off the bands: up to the top of the one it cuts ($up) or down to its bottom, again while it
-// cuts one (of the other column) -> an edge of the clip that cuts no line.
-/**
- * @param list<array{int, int}> $bands
- * @param int $y
- * @param bool $up
- * @return int
- */
-function mel_oc_clear($bands, $y, $up)
-{
-    do
-    {
-        $moved = false;
-        foreach ($bands as $b)
-        {
-            if ($b[0] < $y && $y < $b[1])
-            {
-                $y = $up ? $b[0] : $b[1];
-                $moved = true;
-            }
-        }
-    } while ($moved);
-    return $y;
-}
-
 // The card laid out: its kind, buttons, the page that scrolls (scroll, mel_oc_stops: its stops, the window at each,
 // its height), the shift of the coordinates of "down" (off), the zones of
 // the focus in the order of UP and DOWN, the rows by their stops and their strips (mel_oc_stack:
@@ -672,8 +647,8 @@ function mel_oc_layout($c, $raw = null)
         'lib_eps' => $ol['lib_eps'], 'lib_cur' => $ol['lib_cur']);
     $pg = mel_oc_kit_page_once($c, $in, mel_oc_place($c, array('btns' => $btns, 'zones' => $zones, 'rows' => $rows,
         'strips' => $strips, 'ep' => $ep, 'prog' => $prog), $raw));
-    // Of "About" alone the top of the box of its head: none of it on the first screen.
-    $y = $strips ? $at[$rows[1]]['y'] : ($ab ? $ab['bands'][0][0] : 0);
+    // Of "About" alone the top of its head, as of a row (the clip of the first screen over the box of its line).
+    $y = $strips ? $at[$rows[1]]['y'] : ($ab ? $ab['head'] : 0);
     $off = $strips && !$series ? mel_oc_kit_row_y($pg) - $at[$rows[1]]['sy'] :
         max(mel_oc_kit_row_y($pg), MEL_K_GRID_BOTTOM) - $y;
     return array('kind' => $series ? 'series' : 'movie', 'btns' => $btns,

@@ -138,12 +138,13 @@ function mel_oc_row_hd($c, $l, $id, $first)
 // The strips $strips laid one under the other in "down" from the line top, the head of each (mel_oc_row_hd) -s- its
 // strip, l to the next, and "About" ($about, mel_oc_about; null none) l under the last, as mel_oc_rows lays them ->
 // array(the rows by their stops (1..), the strips by their ids, where each starts by its id: y its head, sy its strip,
-// bands those of the lines of both from the tops of their boxes (MelKit::cell_bands), where "About" starts and its
-// bands (null none), the gaps of the blocks of the place).
+// bands those of the lines of both from the tops of their boxes (MelKit::cell_bands), "About" (null none): head the top
+// of its head (the stop of "About" and the shift of "down" of "About" alone are of it), its bands; the gaps of the
+// blocks of the place).
 /**
  * @param list<MelKitStrip> $strips
  * @param MelKitItem|null $about
- * @return array{array<int, string>, array<string, MelKitStrip>, array<string, array{y: int, sy: int, bands: list<array{int, int}>}>, array{y: int, bands: list<array{int, int}>}|null, list<string>}
+ * @return array{array<int, string>, array<string, MelKitStrip>, array<string, array{y: int, sy: int, bands: list<array{int, int}>}>, array{head: int, bands: list<array{int, int}>}|null, list<string>}
  */
 function mel_oc_stack($strips, $about = null)
 {
@@ -174,7 +175,7 @@ function mel_oc_stack($strips, $about = null)
     {
         if ($gaps)
             $gaps[] = 'l';
-        $ab = array('y' => $y, 'bands' => array());
+        $ab = array('head' => $y, 'bands' => array());
         foreach (MelKit::bands($about, true) as $x)
             $ab['bands'][] = array($y + $x[0] - $about['top'], $y + $x[1] - $about['top']);
     }
@@ -294,8 +295,7 @@ function mel_oc_about($c)
     if (!$text && !$pairs)
         return null;
     list(, $tw) = MelKit::till('wide', 8, 'm');
-    $cols = array(MelKit::hang($text ? MelKit::cell(MelKit::stack($text, 's', 'about text'), $tw) :
-        MelKit::image('', $tw, 0)));
+    $cols = array(MelKit::hang(MelKit::cell($text ? MelKit::stack($text, 's', 'about text') : null, $tw)));
     if ($pairs)
         $cols[] = MelKit::hang(MelKit::stack($pairs, 'm', 'about pairs'));
     return MelKit::stack(array(MelKit::row_head(mel_tr($lang, $series ? 'card_about_series' : 'card_about_movie'), '',
