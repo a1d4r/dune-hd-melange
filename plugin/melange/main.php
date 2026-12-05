@@ -978,7 +978,7 @@ function mel_op_settings($s, $rel = '', $lp = '')
     $v = $s;
     if ($rel >= 0)
         $v = mel_profile_view($v, $s['profiles'][$rel]);
-    // No profile of releases: no config (the source at the top kept, of its words: "Впишите ссылку…" of an own one).
+    // No profile of releases: no config (the top is reset by mel_settings_src_reset, so "Нет конфига AIOStreams"; err_*_own only for an old file before its first save).
     else
         list($v['manifest_url'], $v['aio_confs'], $v['rd_key'], $v['tb_key']) = array('', array(), '', '');
     if ($lp >= 0)
