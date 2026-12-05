@@ -157,7 +157,8 @@ function mel_oc_stack($strips)
 
 // The rows of layout $l of card $c at place $pos, the components of "down" (a page of the kit, its place "rows" from
 // the line top, the columns 1-12): each the head (mel_oc_row_hd) -s- its strip (MelKit::strip: the cells of its window
-// round the cell in focus, mel_oc_win; the ring round it at the stop of the row), l apart (mel_oc_stack).
+// round the cell in focus, mel_oc_win; the ring round it at the stop of the row), l apart (mel_oc_stack). The page is
+// in "down", which moves in the window (mel_oc_stops): its lines move with it.
 /**
  * @param MelOcCard $c
  * @param MelOcNav $l
@@ -219,10 +220,10 @@ function mel_oc_rows_changes($c, $l, $old, $new)
 
 // --- The head of the poster in focus.
 
-// The head of a poster (c6 below_posters), a wide page "ri" over the window, its place "head" from the line top, the
-// columns 1-12: -l- the title $name (MEL_K_PX_PAGE_TITLE, text 1, one line with "…": the block C1 under it at one place
-// whatever the title) -l- the block C1 of its tile $d (MelKit::facts, as of the info panel and the card). $name null:
-// the place empty (no poster in focus).
+// The head of a poster (c6 below_posters), a wide page "ri" over the window, its place "head" l under the line top (a
+// head of a page, as of MelKit::page_bg), the columns 1-12: the title $name (MEL_K_PX_PAGE_TITLE, text 1, one line
+// with "…": the block C1 under it at one place whatever the title) -l- the block C1 of its tile $d (MelKit::facts, as
+// of the info panel and the card). $name null: the place empty (no poster in focus).
 /**
  * @param string|null $name
  * @param array<string, mixed> $d
@@ -231,10 +232,10 @@ function mel_oc_rows_changes($c, $l, $old, $new)
 function mel_oc_ri_page($name, $d)
 {
     list(, $w) = MelKit::span('wide', 1, 12);
-    $blocks = $name === null ? array() : array(MelKit::image('', 0, 0),
-        MelKit::text($name, MEL_K_PX_PAGE_TITLE, MEL_K_C_TEXT1, array('w' => $w)), MelKit::facts('ri_facts', $d));
-    return MelKit::page('wide', 'ri', array(), array(array('id' => 'head', 'cols' => array(1, 12), 'gap' => 'l',
-        'blocks' => $blocks)));
+    $blocks = $name === null ? array() : array(MelKit::text($name, MEL_K_PX_PAGE_TITLE, MEL_K_C_TEXT1, array('w' => $w)),
+        MelKit::facts('ri_facts', $d));
+    return MelKit::page('wide', 'ri', array(), array(array('id' => 'head', 'cols' => array(1, 12), 'line' => array('top',
+        'l'), 'gap' => 'l', 'blocks' => $blocks)));
 }
 
 // The head of the poster in focus at place $pos of layout $l of card $c (mel_oc_ri_of; mel_oc_ri_page of its tile: its

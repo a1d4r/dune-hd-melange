@@ -1030,7 +1030,7 @@ class MelKit extends MelKitComp
             if (isset($d[GComponentDef::id]))
                 $ids[] = (string) $d[GComponentDef::id];
         }
-        $div = self::strip_nc($s) > 0 ? $s['div'] : 0;
+        $div = self::strip_nc($s) > 0 && isset($s['div']) ? $s['div'] : 0;
         $clip = mel_gc_panel("{$id}cl", mel_gc_at(($s['vis'] + 1) * $s['step'] + $div + 2 * $r, $h + 2 * $r, -$r, -$r),
             array(mel_gc_panel(self::strip_panel_id($s), self::strip_place($s, $off), $kids),
             mel_gc_panel(self::strip_ring_id($s), self::strip_ring_place($s, $k, $off), $ring)), 0);
@@ -1469,7 +1469,9 @@ class MelKit extends MelKitComp
     //           left. A group among the blocks is as wide as the column (stack);
     //   line    the line of the page its first block has its top on: top (default), content (a wide page), list (a
     //           dense one); bottom and logo (a wide page: the title with no logo) - its last block has its bottom on
-    //           it. No such line of this page: logged, top (grid_line);
+    //           it. No such line of this page: logged, top (grid_line). Or array(line, gap): its first block that gap
+    //           (a name of the rhythm) under the line - a head of a page top + l, as of page_bg (no line of the grid
+    //           more); of a place set by its bottom: logged once, none;
     //   to      a line of the page under line (row: the first row of the own card none higher), or array(line, gap):
     //           the column is that high from line to it, that gap above it (stack with h) - a spring among its blocks
     //           takes the room they leave, so what stands after it ends there at least, lower if the blocks need the
@@ -1477,10 +1479,12 @@ class MelKit extends MelKitComp
     // A bad place is logged once and not there: no id, the id bg (the panel of the background) or one a place before it
     // has; not one of cols, right and till; right not a number, not above 0 or wider than the page between its margins.
     // In a test the trace gets the entry of the page: kind page, name $id, grid (the kind), els the places and places,
-    // of each x0, x1 (its column), align, line and y, by (cols, right, till: what it stands by) and cols (i, n), w (px)
-    // or till (i, gap) as asked - check_align holds its blocks to the lines of the grid, the showcase draws the grid
-    // over the frame. Edges: the screen; origins, the top left of the blocks of each place by its panel and their bottom
-    // (page_thumb; where the rows of the own card start under its column, mel_oc_kit_page).
+    // of each x0, x1 (its column), align, line and y (gap: the gap under it asked), by (cols, right, till: what it
+    // stands by) and cols (i, n), w (px) or till (i, gap) as asked; host, as given - check_align holds its blocks to
+    // the lines of the grid where the panels of the page are on the screen (a page in a frame that moves: the rows of
+    // the own card in "down"), the showcase draws the grid over the frame. Edges: the screen; origins, the top left of
+    // the blocks of each place by its panel and their bottom (page_thumb; where the rows of the own card start under
+    // its column, mel_oc_kit_page).
     // $host: array(x, y), the top left on the screen of the frame of the shell the page is drawn in (null: the screen
     // itself) - the info panel of the rows, its info_r. The places and the lines of the grid are of the screen as
     // ever; the components and the origins are of that frame (moved by -x, -y here), the panel of a place the screen
@@ -1549,10 +1553,19 @@ class MelKit extends MelKitComp
                     . (is_scalar($align) ? $align : gettype($align)) . "', left");
                 $align = 'left';
             }
-            $line = isset($pl['line']) ? (string) $pl['line'] : 'top';
+            $lg = isset($pl['line']) ? (array) $pl['line'] : array('top');
+            $line = (string) $lg[0];
             $y = self::grid_line($g['kind'], $line);
             if (!isset($g['lines'][$line]))
                 $line = 'top';
+            $under = isset($lg[1]) ? (string) $lg[1] : null;
+            if ($under !== null && ($line === 'bottom' || $line === 'logo'))
+            {
+                self::once("page under $name", "kit: page '$id': the place '$name' is set by its bottom ($line), a gap "
+                    . 'under the line does nothing');
+                $under = null;
+            }
+            $top = $y + ($under !== null ? self::gap($under, 0, 'page', $id) : 0);
             $gap = isset($pl['gap']) ? $pl['gap'] : 's';
             $blocks = array();
             foreach (isset($pl['blocks']) && is_array($pl['blocks']) ? $pl['blocks'] : array() as $b)
@@ -1572,7 +1585,7 @@ class MelKit extends MelKitComp
             if (!isset($pl['gap']) && count($blocks) > 1)
                 self::once("page gap $name", "kit: page '$id': the place '$name' has " . count($blocks) . ' blocks and no gap, s');
             // No block: the place as a point of its line, its panel empty.
-            $st = self::box(array(), $x, $y, 0, 0);
+            $st = self::box(array(), $x, $top, 0, 0);
             if ($blocks && ($line === 'bottom' || $line === 'logo'))
             {
                 if (isset($pl['to']))
@@ -1586,18 +1599,19 @@ class MelKit extends MelKitComp
                 $o = array('align' => $align, 'x' => $x, 'w' => $w);
                 $t = isset($pl['to']) ? (array) $pl['to'] : array();
                 $to = $t ? self::grid_line($g['kind'], (string) $t[0]) - (isset($t[1]) ? self::gap($t[1], 0, 'page', $id) : 0)
-                    - $y : 0;
+                    - $top : 0;
                 if ($to > 0)
                     $o['h'] = $to;
                 elseif (isset($pl['to']))
                     self::once("page to $name", "kit: page '$id': the place '$name' has a line to not under its line, none");
-                $st = self::stack_at($blocks, $gap, $y, $name, $o);
+                $st = self::stack_at($blocks, $gap, $top, $name, $o);
             }
             $items[] = $st;
             $st = self::move($st, -$hx, -$hy);
             $panels[] = mel_gc_panel($name, $full, $st['defs']);
             $origin[$name] = array($st['x0'], $st['top'], $st['bottom']);
-            $at[] = array('x0' => $x, 'x1' => $x + $w, 'align' => $align, 'line' => $line, 'y' => $y) + $more;
+            $at[] = array('x0' => $x, 'x1' => $x + $w, 'align' => $align, 'line' => $line, 'y' => $y)
+                + ($under !== null ? array('gap' => $under) : array()) + $more;
         }
         if ($back && $host !== null)
         {
@@ -1607,7 +1621,8 @@ class MelKit extends MelKitComp
         if ($back)
             array_unshift($panels, mel_gc_panel("{$id}_bg", $full, $back));
         if (self::$trace !== null)
-            self::trace('page', $items, array(), $id, array('grid' => $g['kind'], 'places' => $at));
+            self::trace('page', $items, array(), $id, array('grid' => $g['kind'], 'places' => $at) + ($host !== null
+                ? array('host' => array($hx, $hy)) : array()));
         $out = self::box($panels, 0, 0, 1920, 1080);
         $out['kind'] = 'page';
         $out['origins'] = $origin;

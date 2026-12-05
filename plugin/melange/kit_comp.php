@@ -819,8 +819,9 @@ class MelKitComp extends MelKitLayout
     // The cell of a person in the row «В ролях» of the own card (stage 9 K4a, c6 below_cast), from the top down by stack:
     // the frame MEL_K_PERSON_W x MEL_K_PERSON_H (cell_frame: the photo; none - the initials MEL_K_PX_INITIALS, text 3,
     // in_middle) -s- the name (MEL_K_PX_CAPTION, text 1, 2 lines) -xs- the role (the same, text 3, 2 lines), MEL_K_STEP_
-    // CELL_CAPTION a line, cut with "…" to the frame. The role takes the room the name leaves of 4 lines, so the cell is
-    // one height. $d: img ('' none), initials, name, role.
+    // CELL_CAPTION a line, cut with "…" to the frame. The cell is one height (a stack that high, c6 330): that of a name
+    // and a role of 2 lines each, built once; its texts as many lines as they have. $d: img ('' none), initials, name,
+    // role.
     /**
      * @param array{img?: string, initials?: string, name?: string, role?: string} $d
      * @return MelKitItem
@@ -836,30 +837,44 @@ class MelKitComp extends MelKitLayout
             $over[] = self::in_middle(self::text(isset($d['initials']) ? (string) $d['initials'] : '', MEL_K_PX_INITIALS,
                 MEL_K_C_TEXT3), $w, $h);
         $o = array('w' => $w, 'ls' => MEL_K_STEP_CELL_CAPTION - $px);
+        $frame = self::cell_frame('person_frame', $img, $w, $h, $over);
+        static $ch = null;
+        if ($ch === null)
+        {
+            $t = self::$trace;
+            self::$trace = null;
+            $two = array('', '');
+            $c = self::stack(array($frame, self::text($two, $px, MEL_K_C_TEXT1, $o), self::text($two, $px, MEL_K_C_TEXT3,
+                $o)), array('s', 'xs'), 'person');
+            $ch = $c['bottom'] - $c['top'];
+            self::$trace = $t;
+        }
         $name = self::wrap(mel_clean(isset($d['name']) ? (string) $d['name'] : ''), $px, '', $w, 2);
         $role = self::wrap(mel_clean(isset($d['role']) ? (string) $d['role'] : ''), $px, '', $w, 2);
-        $role = array_pad($role ? $role : array(''), 4 - max(1, count($name)), '');
-        $out = self::stack(array(self::cell_frame('person_frame', $img, $w, $h, $over),
-            self::text($name ? $name : array(''), $px, MEL_K_C_TEXT1, $o), self::text($role, $px, MEL_K_C_TEXT3, $o)),
-            array('s', 'xs'), 'person', array('align' => 'left', 'w' => $w));
+        $out = self::stack(array($frame, self::text($name ? $name : array(''), $px, MEL_K_C_TEXT1, $o),
+            self::text($role ? $role : array(''), $px, MEL_K_C_TEXT3, $o)), array('s', 'xs'), 'person',
+            array('align' => 'left', 'w' => $w, 'h' => $ch));
         $out['kind'] = 'person';
         return $out;
     }
 
-    // The empty cell of $kind (built once, out of the trace) and the height of its frame, by the one table of the kinds
-    // (the builder => its frame): every cell of a kind is as high and has its lines where it has (the texts '' keep
-    // their places) - but a person with a name of 2 lines has its second line 1 px higher than here (246..269 against
-    // 247..270, K4b). A text by default in a cell (of the language) would stay of the first language here. Another
-    // kind: logged once, null.
+    // The cell of $kind (built out of the trace once, the texts '' keep their places), the height of its frame and the
+    // bands of its lines under the frame from its top, by the one table of the kinds (the builder => its frame, what it
+    // is built of: a person with a name and a role of 2 lines each, and with a name of 1 line - its role 1 px lower than
+    // a second line of a name; the bands of both, overlapping ones as one): every cell of a kind is as high and has
+    // its lines within those bands. A text by default in a cell (of the language) would stay of the first language
+    // here. Another kind: logged once, null.
     /**
      * @param string $kind
-     * @return array{MelKitItem, int}|null
+     * @return array{MelKitItem, int, list<array{int, int}>}|null
      */
     private static function cell0($kind)
     {
-        /** @var array<string, array{MelKitItem, int}> $c */
+        /** @var array<string, array{MelKitItem, int, list<array{int, int}>}> $c */
         static $c = array();
         $frame = array('still' => MEL_K_STILL_H, 'poster' => MEL_K_POSTER_H, 'person' => MEL_K_PERSON_H);
+        $two = str_repeat('Й ', 30);
+        $of = array('person' => array(array('name' => $two, 'role' => $two), array('name' => 'Й', 'role' => $two)));
         if (!isset($frame[$kind]))
         {
             self::once("cell $kind", "kit: cell: no kind '$kind'");
@@ -869,8 +884,29 @@ class MelKitComp extends MelKitLayout
         {
             $t = self::$trace;
             self::$trace = null;
-            $c[$kind] = array(self::$kind(array()), $frame[$kind]);
+            $cells = array();
+            $bs = array();
+            foreach (isset($of[$kind]) ? $of[$kind] : array(array()) as $d)
+            {
+                $cells[] = $it = self::$kind($d);
+                foreach (self::bands($it) as $x)
+                {
+                    if ($x[0] - $it['top'] >= $frame[$kind])
+                        $bs[] = array($x[0] - $it['top'], $x[1] - $it['top']);
+                }
+            }
             self::$trace = $t;
+            sort($bs);
+            $out = array();
+            foreach ($bs as $x)
+            {
+                $n = count($out);
+                if ($n && $x[0] <= $out[$n - 1][1])
+                    $out[$n - 1][1] = max($out[$n - 1][1], $x[1]);
+                else
+                    $out[] = $x;
+            }
+            $c[$kind] = array($cells[0], $frame[$kind], $out);
         }
         return $c[$kind];
     }
@@ -886,10 +922,9 @@ class MelKitComp extends MelKitLayout
         return $c ? $c[0]['bottom'] - $c[0]['top'] : 0;
     }
 
-    // The bands of the lines under the frame of a cell of $kind (bands of cell0) from its top: where they are in a strip,
-    // its cells with their tops at the top of the strip, whatever they show (a person with a name of 2 lines: not to a
-    // pixel, cell0). What is over the frame (the rating, the initials) is of the picture: an edge of the screen cuts it
-    // with it. Another kind: logged once, none.
+    // The bands of the lines under the frame of a cell of $kind (cell0) from its top: where they are in a strip, its
+    // cells with their tops at the top of the strip, whatever they show. What is over the frame (the rating, the
+    // initials) is of the picture: an edge of the screen cuts it with it. Another kind: logged once, none.
     /**
      * @param string $kind
      * @return list<array{int, int}>
@@ -897,13 +932,7 @@ class MelKitComp extends MelKitLayout
     public static function cell_bands($kind)
     {
         $c = self::cell0($kind);
-        $out = array();
-        foreach ($c ? self::bands($c[0]) : array() as $b)
-        {
-            if ($b[0] - $c[0]['top'] >= $c[1])
-                $out[] = array($b[0] - $c[0]['top'], $b[1] - $c[0]['top']);
-        }
-        return $out;
+        return $c ? $c[2] : array();
     }
 
     // The line of a group of a list (the tier "Не подтверждены" of the list of releases): $label (MEL_K_PX_ROW,
