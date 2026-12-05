@@ -240,6 +240,16 @@ function mel_pp_work_lines($w, $kf, $ui)
 
 // --- The layout.
 
+// The id of the shelf of work $w: "t" a series, "m" a movie (mel_pp_shelves, the order of the works of mel_pp_person).
+/**
+ * @param MelCmWork $w
+ * @return string
+ */
+function mel_pp_shelf_id($w)
+{
+    return $w['tile']['type'] === 'series' ? 't' : 'm';
+}
+
 // The shelves of person $p in state $st: the movies "m", then the series "t", each the indexes of its works in
 // $p['works'] (one with none not there); no person yet, asked: one shelf "w" of stubs, "Фильмы и сериалы" with no
 // count.
@@ -254,7 +264,7 @@ function mel_pp_shelves($p, $st)
         return $st === 'wait' ? array(array('id' => 'w', 'key' => 'person_works', 'ix' => array())) : array();
     $by = array('m' => array(), 't' => array());
     foreach ($p['works'] as $i => $w)
-        $by[$w['tile']['type'] === 'series' ? 't' : 'm'][] = $i;
+        $by[mel_pp_shelf_id($w)][] = $i;
     $out = array();
     foreach (array('m' => 'person_movies', 't' => 'person_series') as $id => $key)
     {
@@ -745,10 +755,10 @@ function mel_pp_person($tmdb, $e = null)
     {
         // The movies first, then the series (the shelves): the first work is that of the first shelf.
         $p = mel_cm_person_shown($p);
-        $by = array(array(), array());
+        $by = array('m' => array(), 't' => array());
         foreach ($p['works'] as $w)
-            $by[$w['tile']['type'] === 'series' ? 1 : 0][] = $w;
-        $p['works'] = array_merge($by[0], $by[1]);
+            $by[mel_pp_shelf_id($w)][] = $w;
+        $p['works'] = array_merge($by['m'], $by['t']);
         return $p;
     }
     $by = array();
