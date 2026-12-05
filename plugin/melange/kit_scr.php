@@ -246,7 +246,7 @@ function mel_ks_w($what)
 //             under the bar or the buttons (the live line under a text -xs-, the buttons under the bar -l-, the detail
 //             under a text -m-). A block '' or none (share null) is not there;
 //   {id}_brand with no logo (bg '' or logo false): the head of Melange with sub («Каталог», the name of the title;
-//             '' none), the place of MelKit::page_head (the columns 1-6 l under the line top).
+//             '' none), the place of MelKit::page_head.
 // $v: id (default MEL_KS); bg, nl (null none), logo (bool), sub; icon (k_icon_*, '' none), tone (as dialog: '' text 2,
 // warn, err, ok); title, text, live, share, detail; buttons (as dialog, 3 at most). Every block is a group of its id
 // as wide as its column (the texts cut within it, a button from its left), so its geometry is of no text, focus or

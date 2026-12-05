@@ -225,7 +225,7 @@ function mel_oc_ep_head($id, $c, $ep, $copy)
     {
         $sp = MelKit::w(' ', MEL_K_PX_SECONDARY);
         $se = MelKit::row(array($se, MelKit::text("· $when", MEL_K_PX_SECONDARY, MEL_K_C_TEXT2,
-            array('w' => max(0, $w - ($se['x1'] - $se['x0']) - $sp)))), $sp, 'ep facts');
+            array('w' => max(0, MelKit::room($w, array($se), $sp))))), $sp, 'ep facts');
     }
     if ($blocks)
         $gaps[] = 's';

@@ -417,8 +417,7 @@ function mel_setup_named($tpl, $name, $what)
 //               MEL_K_STEP_SETUP_URL) -s- the mark {id}_ph_mark (MEL_K_PX_CAPTION, text 3, two lines at most, the
 //               same step). With no picture: the title -xs- the reason {id}_ph_reason (MEL_K_PX_SECONDARY, text 1,
 //               3 lines a step MEL_K_STEP_SETUP_REASON), no caption, code, address or mark;
-//   {id}_brand  the head of Melange with sub («версия 0.71.0»), the place of MelKit::page_head (the columns 1-6 l under
-//               the line top).
+//   {id}_brand  the head of Melange with sub («версия 0.71.0»), the place of MelKit::page_head.
 // $v:
 //   id       the prefix of the ids (default MEL_SET); sub;
 //   icon     of the status, k_icon_* ('' or none: no icon); tone, its colour: ok, warn, err, '' text 2 (as dialog);

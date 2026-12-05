@@ -247,7 +247,7 @@ class MelKit extends MelKitComp
         $gaps = $p['lead_gap'];
         // « · detail» after the label: a space as the gap (a label loses its spaces at the ends, mel_clean).
         $sp = self::w(' ', MEL_K_PX_ROW);
-        $rest = $room - ($label['x1'] - $label['x0']) - $sp;
+        $rest = self::room($room, array($label), $sp);
         if (isset($r['detail']) && $r['detail'] !== '' && $rest > 0)
         {
             $det = self::cut("\xC2\xB7 " . $r['detail'], MEL_K_PX_ROW, MEL_K_FACE_REGULAR, $rest);

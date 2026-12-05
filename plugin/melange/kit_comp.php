@@ -335,7 +335,7 @@ class MelKitComp extends MelKitLayout
             $t = self::text($title, MEL_K_PX_ROW_TITLE, MEL_K_C_TEXT1, array('w' => max(0, $room)));
             $head[] = $t;
             $sp = self::w(' ', MEL_K_PX_ROW_TITLE);
-            $left = $room - ($t['x1'] - $t['x0']) - $sp;
+            $left = self::room($room, array($t), $sp);
             if ($rest !== '' && $left >= $ell)
             {
                 $head[] = self::text("\xC2\xB7 $rest", MEL_K_PX_ROW_TITLE, MEL_K_C_TEXT2, array('w' => $left));
