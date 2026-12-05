@@ -854,19 +854,20 @@ class MelKitComp extends MelKitLayout
     }
 
     // The photo $img of a person $name in a frame $w x $h (cell_frame $kind: a cell of «В ролях», the page of a person);
-    // no photo - the initials of the name (initials: MEL_K_PX_INITIALS, text 3) in_middle of the empty frame.
+    // no photo - the initials of the name (initials: $px, text 3) in_middle of the empty frame.
     /**
      * @param string $kind
      * @param string $img
      * @param string $name
      * @param int $w
      * @param int $h
+     * @param int $px
      * @return MelKitItem
      */
-    public static function portrait($kind, $img, $name, $w, $h)
+    public static function portrait($kind, $img, $name, $w, $h, $px = MEL_K_PX_INITIALS)
     {
-        $over = $img === '' ? array(self::in_middle(self::text(self::initials($name), MEL_K_PX_INITIALS, MEL_K_C_TEXT3), $w,
-            $h)) : array();
+        $over = $img === '' ? array(self::in_middle(self::text(self::initials($name), $px, MEL_K_C_TEXT3), $w, $h)) :
+            array();
         return self::cell_frame($kind, $img, $w, $h, $over);
     }
 

@@ -290,16 +290,8 @@ function mel_oc_about($c)
             array('card_studios', implode(', ', $m['studios'])));
     if ($m && $m['original'] !== '' && $m['original'] !== $c['tile']['name'])
         array_unshift($rows, array('card_original', $m['original']));
-    list(, $pw) = MelKit::span('wide', 8, 5);
+    $pairs = mel_oc_pairs($lang, $rows);
     $ls = MEL_K_STEP_CARD_DESC - MEL_K_PX_CARD_DESC;
-    $pairs = array();
-    foreach ($rows as $r)
-    {
-        if ($r[1] !== '')
-            $pairs[] = MelKit::stack(array(MelKit::text(mel_tr($lang, $r[0]), MEL_K_PX_CAPTION, MEL_K_C_TEXT3),
-                MelKit::text($r[1], MEL_K_PX_SECONDARY, MEL_K_C_TEXT1, array('w' => $pw, 'lines' => 2, 'ls' => $ls))),
-                'xs', 'about pair');
-    }
     $text = array();
     $o = array('w' => MEL_K_CARD_TEXT_W, 'ls' => $ls);
     if ($tagline !== '')
@@ -314,6 +306,29 @@ function mel_oc_about($c)
         $cols[] = MelKit::hang(MelKit::stack($pairs, 'm', 'about pairs'));
     return MelKit::stack(array(MelKit::row_head(mel_tr($lang, $series ? 'card_about_series' : 'card_about_movie'), '',
         mel_oc_row_w()), MelKit::row($cols, 'm', 'about')), 'm', 'about');
+}
+
+// The pairs of $rows (array(the key of the label, the value) each), of "About" and of the biography of a person: a label
+// MEL_K_PX_CAPTION text 3 -xs- its value MEL_K_PX_SECONDARY text 1 in 2 lines at most, from column 8 to the right
+// margin (MEL_K_STEP_CARD_DESC a line); one with no value not there.
+/**
+ * @param string $lang
+ * @param list<array{string, string}> $rows
+ * @return list<MelKitItem>
+ */
+function mel_oc_pairs($lang, $rows)
+{
+    list(, $pw) = MelKit::span('wide', 8, 5);
+    $ls = MEL_K_STEP_CARD_DESC - MEL_K_PX_CARD_DESC;
+    $pairs = array();
+    foreach ($rows as $r)
+    {
+        if ($r[1] !== '')
+            $pairs[] = MelKit::stack(array(MelKit::text(mel_tr($lang, $r[0]), MEL_K_PX_CAPTION, MEL_K_C_TEXT3),
+                MelKit::text($r[1], MEL_K_PX_SECONDARY, MEL_K_C_TEXT1, array('w' => $pw, 'lines' => 2, 'ls' => $ls))),
+                'xs', 'about pair');
+    }
+    return $pairs;
 }
 
 // --- The head of the poster in focus.

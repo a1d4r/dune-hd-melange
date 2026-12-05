@@ -117,6 +117,31 @@ function mel_pp_job($kf, $ui)
     return in_array($kf, array('Actor', 'Director', 'Writer', 'Producer', 'Creator'), true) ? mel_tr($ui, $k) : $kf;
 }
 
+// The profession on the page of person $p ($e in memory, null: what the row knew): of the server, else of the row.
+/**
+ * @param MelPpEntry $e
+ * @param MelCmPerson|null $p
+ * @return string
+ */
+function mel_pp_job_of($e, $p)
+{
+    $kf = $p ? $p['known_for'] : '';
+    return $kf !== '' ? mel_pp_job($kf, $e['ui']) : $e['job'];
+}
+
+// The pairs of the biography of person $p ($e in memory) at its stop, c7 person_bio (mel_oc_pairs): the profession,
+// the birth (mel_pp_born), the place.
+/**
+ * @param MelPpEntry $e
+ * @param MelCmPerson $p
+ * @return list<array{string, string}>
+ */
+function mel_pp_pair_rows($e, $p)
+{
+    return array(array('person_pair_job', mel_pp_job_of($e, $p)), array('person_pair_born', mel_pp_born($p, $e['ui'])),
+        array('person_pair_place', $p['place']));
+}
+
 // The full years from "Y-m-d" $born to $today ("Y-m-d"); -1 for a wrong date.
 /**
  * @param string $born
@@ -148,9 +173,24 @@ function mel_pp_day($d, $ui)
     return preg_match('/^[0-9]{4}$/D', $d) ? $d : mel_oc_day($d, $ui);
 }
 
-// The dates of a person, grey after the profession: "7 марта 1956 (70 лет)"; died: "19 августа 1969 — 28 октября
-// 2023" (no age); a date in part (mel_pp_day): no age; died, born unknown: "… — 28 октября 2023" (a date alone reads as
-// the birth); what is not known left out. The place is a line of its own.
+// The birth of a person (mel_pp_day): "7 марта 1956 (70 лет)"; died or a date in part: no age; '' unknown.
+/**
+ * @param MelCmPerson $p
+ * @param string $ui
+ * @return string
+ */
+function mel_pp_born($p, $ui)
+{
+    if (($b = mel_pp_day($p['born'], $ui)) === '')
+        return '';
+    $age = $p['died'] === '' ? mel_pp_age($p['born'], gmdate('Y-m-d')) : -1;
+    return $b . ($age >= 0 ? ' ' . str_replace(array('{n}', '{y}'), array(strval($age), mel_gc_plural($ui, $age,
+        'person_years')), mel_tr($ui, 'person_age')) : '');
+}
+
+// The dates of a person, grey after the profession: "7 марта 1956 (70 лет)" (mel_pp_born); died: "19 августа 1969 — 28
+// октября 2023" (no age); died, born unknown: "… — 28 октября 2023" (a date alone reads as the birth); what is not
+// known left out. The place is a line of its own.
 /**
  * @param MelCmPerson $p
  * @param string $ui
@@ -160,12 +200,8 @@ function mel_pp_facts($p, $ui)
 {
     $parts = array();
     $d = mel_pp_day($p['died'], $ui);
-    if (($b = mel_pp_day($p['born'], $ui)) !== '')
-    {
-        $age = $p['died'] === '' ? mel_pp_age($p['born'], gmdate('Y-m-d')) : -1;
-        $parts[] = $b . ($age >= 0 ? ' ' . str_replace(array('{n}', '{y}'), array(strval($age),
-            mel_gc_plural($ui, $age, 'person_years')), mel_tr($ui, 'person_age')) : '');
-    }
+    if (($b = mel_pp_born($p, $ui)) !== '')
+        $parts[] = $b;
     else if ($d !== '')
         $parts[] = "\xE2\x80\xA6";
     if ($d !== '')
@@ -249,30 +285,33 @@ function mel_pp_layout($e, $p)
         $strips[$sh['id']] = $sh['id'] === 'w' ? array_merge($s, array('n' => $s['vis'] + 1)) : $s;
     }
     $l = array('state' => $st, 'shelves' => $shelves, 'strips' => $strips, 'pages' => $more ?
-        mel_pp_bio_pages($p['pars']) : array(), 'hh' => 0, 'scroll' => array('h' => 1080, 'stops' => array(0),
-        'tops' => array(0), 'clips' => array(0)));
+        mel_pp_bio_pages($p['pars']) : array(), 'pairs' => $more ? mel_pp_pair_rows($e, $p) : array(), 'hh' => 0,
+        'gaps' => array(), 'scroll' => array('h' => 1080, 'stops' => array(0), 'tops' => array(0), 'clips' => array(0)));
     /** @var MelKitItem $hd */
     $hd = MelKit::untraced('mel_pp_head', array($e, $p, $l));
     $l['hh'] = $hd['bottom'] - $hd['top'];
-    $l['scroll'] = mel_pp_scroll($l);
+    $stack = mel_oc_stack(array_values($l['strips']), $l['pages'] ? mel_pp_bio_group($l, 0, '', '') : null);
+    $l['gaps'] = $stack[4];
+    $l['scroll'] = mel_pp_scroll($l, $stack);
     return $l;
 }
 
-// The page of the shelves of layout $l in its window (MelKitScroll): the shelves one under the other (mel_oc_stack)
-// under a blank as high as the head, l under it (mel_pp_shelf_page), the biography l under the last. At the stop of
+// The page of the shelves of layout $l in its window (MelKitScroll): the shelves one under the other ($stack of
+// mel_oc_stack) under a blank as high as the head, l under it (mel_pp_shelf_page), the biography l under the last. At the stop of
 // shelf s the window from the top of the head of the first, the page up so the head of s is there; its bottom under
 // the head of the next shelf (it peeks), or l under the strip of the last. At the stop of the biography (after the
 // shelves) the window from the line top, its head l under it, the head of the page gone.
 /**
  * @param MelPpLayout $l
+ * @param array{array<int, string>, array<string, MelKitStrip>, array<string, array{y: int, sy: int, bands: list<array{int, int}>}>, array{head: int, bands: list<array{int, int}>}|null, list<string>} $stack
  * @return MelKitScroll
  */
-function mel_pp_scroll($l)
+function mel_pp_scroll($l, $stack)
 {
     list($hh) = mel_oc_row_hd_h();
     $top = MelKit::grid_line('wide', 'top');
     $off = $l['hh'] + MEL_K_GAP_L;
-    list(, , $at, $ab) = mel_oc_stack(array_values($l['strips']), $l['pages'] ? mel_pp_bio_group($l, 0, '', '') : null);
+    list(, , $at, $ab) = $stack;
     $ids = array_keys($at);
     $y0 = $ids ? $at[$ids[0]]['y'] : $top;
     $sc = array('h' => 1080, 'stops' => array(), 'tops' => array(), 'clips' => array());
@@ -443,10 +482,10 @@ function mel_pp_stop($l, $pos)
 // --- The screen.
 
 // The head of the page of person $p ($e in memory; null: what the row knew) of layout $l: the photo (MelKit::portrait
-// MEL_K_POSTER_W x MEL_K_POSTER_H) -l- from its top the column of the name (MEL_K_PX_PAGE_TITLE, text 1, one line)
-// -s- the profession (text 1) -xs- its dates (text 2), MEL_K_PX_SECONDARY -xs- the place (text 2) -m- the biography
-// (MEL_K_PX_CARD_DESC, text 2, MEL_K_STEP_CARD_DESC a line, MEL_K_CARD_TEXT_W wide, BIO_LINES lines at most) or the
-// state of the screen (wait, later, failed, none) - what is not known not there.
+// MEL_K_POSTER_W x MEL_K_POSTER_H, the initials MEL_K_DISPLAY_INITIALS) -l- from its top the column of the name
+// (MEL_K_PX_PAGE_TITLE, text 1, one line) -s- the profession (text 1) -xs- its dates (text 2), MEL_K_PX_SECONDARY -xs-
+// the place (text 2) -m- the biography (MEL_K_PX_CARD_DESC, text 2, MEL_K_STEP_CARD_DESC a line, MEL_K_CARD_TEXT_W
+// wide, BIO_LINES lines at most) or the state of the screen (wait, later, failed, none) - what is not known not there.
 /**
  * @param MelPpEntry $e
  * @param MelCmPerson|null $p
@@ -458,8 +497,7 @@ function mel_pp_head($e, $p, $l)
     $ui = $e['ui'];
     $name = $p ? $p['name'] : $e['name'];
     $photo = $e['photo'] !== '' ? $e['photo'] : ($p ? $p['photo'] : '');
-    $kf = $p ? $p['known_for'] : '';
-    $job = $kf !== '' ? mel_pp_job($kf, $ui) : $e['job'];
+    $job = mel_pp_job_of($e, $p);
     $dates = $p ? mel_pp_facts($p, $ui) : '';
     $px = MEL_K_PX_SECONDARY;
     list(, $w) = MelKit::span('wide', 1, 12);
@@ -493,8 +531,8 @@ function mel_pp_head($e, $p, $l)
         $col[] = MelKit::text($s, MEL_K_PX_CARD_DESC, MEL_K_C_TEXT2, $o + array('lines' => MEL_PP_BIO_LINES));
         $gaps[] = 'm';
     }
-    return MelKit::row(array(MelKit::hang(MelKit::portrait('pp_photo', $photo, $name, MEL_K_POSTER_W, MEL_K_POSTER_H)),
-        MelKit::hang(MelKit::stack($col, $gaps ? $gaps : 's', 'pp text'))), 'l', 'pp head');
+    return MelKit::row(array(MelKit::hang(MelKit::portrait('pp_photo', $photo, $name, MEL_K_POSTER_W, MEL_K_POSTER_H,
+        MEL_K_DISPLAY_INITIALS)), MelKit::hang(MelKit::stack($col, $gaps ? $gaps : 's', 'pp text'))), 'l', 'pp head');
 }
 
 // The page of the head at place $pos (a page of the kit, its place "head" from the line top): the head, none at the
@@ -542,10 +580,12 @@ function mel_pp_cells($e, $p, $sh, $lo, $hi, $k, $on)
     return $out;
 }
 
-// The biography at its stop p of layout $l ("Биография · <name>", MelKit::row_head of the columns 1-12, -m- its parts
-// s apart, each its title text 1 -xs- its lines text 2, MEL_K_PX_CARD_DESC, MEL_K_STEP_CARD_DESC a line, -m- the arrow
-// of another page when there is one), the group "bio" of one height (the line top l down to the line bottom) whatever
-// it shows; p 0: empty.
+// The biography at its stop p of layout $l ("Биография · <name>", MelKit::row_head of the columns 1-12, -m- from one
+// top (hang) the column of the text - its parts s apart, each its title text 1 -xs- its lines text 2,
+// MEL_K_PX_CARD_DESC, MEL_K_STEP_CARD_DESC a line, MEL_K_CARD_TEXT_W wide as mel_pp_bio_pages wraps them, -m- the
+// arrow of another page when there is one - and from column 8 the pairs of the layout (mel_oc_pairs, as "About" of the
+// card: the same on every page), m from the column of the text to column 8), the group "bio" of one height (the line
+// top l down to the line bottom) whatever it shows; p 0: empty.
 /**
  * @param MelPpLayout $l
  * @param int $p
@@ -572,10 +612,16 @@ function mel_pp_bio_group($l, $p, $ui, $name)
         if ($b)
             $parts[] = count($b) > 1 ? MelKit::stack($b, 'xs', 'bio part') : $b[0];
     }
-    $blocks = array(MelKit::row_head(mel_tr($ui, 'person_bio'), '', $w, $name), MelKit::stack($parts, 's', 'bio text'));
+    $text = array(MelKit::stack($parts, 's', 'bio text'));
     if (isset($l['pages'][$p]))
-        $blocks[] = MelKit::cell(MelKit::icon('k_icon_chevron-down', MEL_K_ICON_ROW_HINT, MEL_K_C_TEXT2), MEL_K_CARD_TEXT_W);
-    return MelKit::group('bio', MelKit::stack($blocks, 'm', 'bio'), array('w' => $w, 'h' => $h));
+        $text[] = MelKit::cell(MelKit::icon('k_icon_chevron-down', MEL_K_ICON_ROW_HINT, MEL_K_C_TEXT2), MEL_K_CARD_TEXT_W);
+    list(, $tw) = MelKit::till('wide', 8, 'm');
+    $cols = array(MelKit::hang(MelKit::cell(MelKit::stack($text, 'm', 'bio column'), $tw)));
+    $pairs = mel_oc_pairs($ui, $l['pairs']);
+    if ($pairs)
+        $cols[] = MelKit::hang(MelKit::stack($pairs, 'm', 'bio pairs'));
+    return MelKit::group('bio', MelKit::stack(array(MelKit::row_head(mel_tr($ui, 'person_bio'), '', $w, $name),
+        MelKit::row($cols, 'm', 'bio body')), 'm', 'bio'), array('w' => $w, 'h' => $h));
 }
 
 // The head of shelf $si of person $p of layout $l, the group <id>hd of one height (mel_oc_row_hd_h): its title, its count
@@ -603,7 +649,7 @@ function mel_pp_shelf_head($e, $p, $l, $si, $on)
 // The page of the shelves of person $p of layout $l at place $pos, in the frame that moves (mel_pp_scroll): a blank as
 // high as the head -l- each shelf - its head (mel_pp_shelf_head) -s- its strip (MelKit::strip: the cells of its
 // window round the cell in focus, the ring round it with the focus on it) l apart -, the biography l under them (its
-// page at its stop).
+// page at its stop): the gaps of the stack of the layout (mel_oc_stack).
 /**
  * @param MelPpEntry $e
  * @param MelCmPerson|null $p
@@ -616,7 +662,6 @@ function mel_pp_shelf_page($e, $p, $l, $pos)
     $ui = $e['ui'];
     list(, $w) = MelKit::span('wide', 1, 12);
     $blocks = array(MelKit::image('', $w, $l['hh']));
-    $gaps = array();
     if ($p)
         mel_lib_tile_start();
     foreach ($l['shelves'] as $si => $sh)
@@ -626,15 +671,12 @@ function mel_pp_shelf_page($e, $p, $l, $pos)
         $blocks[] = mel_pp_shelf_head($e, $p, $l, $si, $at['on']);
         list($lo, $hi) = mel_oc_win($s, MelKit::strip_off($s, $at['i']));
         $blocks[] = MelKit::strip($s, mel_pp_cells($e, $p, $sh, $lo, $hi, $at['i'], $at['on']), $at['i'], $at['on']);
-        $gaps = array_merge($gaps, array('l', 's'));
     }
     if ($l['pages'])
-    {
         $blocks[] = mel_pp_bio_group($l, $pos['z'] === 'bio' ? $pos['p'] : 0, $ui, $p ? $p['name'] : $e['name']);
-        $gaps[] = 'l';
-    }
-    return MelKit::page('wide', 'ps', array(), array(array('id' => 'shelves', 'cols' => array(1, 12), 'gap' => $gaps ? $gaps :
-        'l', 'blocks' => $blocks)), 'scroll');
+    // The blank l over the gaps of the stack (mel_pp_scroll lays it out by them).
+    return MelKit::page('wide', 'ps', array(), array(array('id' => 'shelves', 'cols' => array(1, 12), 'gap' => $l['gaps'] ?
+        array_merge(array('l'), $l['gaps']) : 'l', 'blocks' => $blocks)), 'scroll');
 }
 
 /**

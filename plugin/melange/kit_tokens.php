@@ -85,6 +85,9 @@ define('MEL_K_TITLE_DISPLAY_MIN', 60);
 define('MEL_K_TITLE_DISPLAY_TWO', 48);
 define('MEL_K_TITLE_DISPLAY_STEP', 58);
 
+// Display sizes off the scale, above its largest (MelKit::portrait: the initials of the page of a person).
+define('MEL_K_DISPLAY_INITIALS', 110);
+
 // Lines of a text in shares of its font size, one number each for the kit: desc, the descender - the bottom
 // of a text is its baseline + round(desc * size); mid, the line of a text - mid * size above its baseline,
 // between the centre of its capitals and that of its small letters: an icon beside a text and the plate round

@@ -802,7 +802,7 @@ parameters:
         # A shelf of the page of a person: id of its strip, key of its title, the indexes of its works (mel_pp_shelves, view_person.php).
         MelPpShelf: 'array{id: string, key: string, ix: list<int>}'
         # The page of a person laid out (mel_pp_layout, view_person.php).
-        MelPpLayout: 'array{state: string, shelves: list<MelPpShelf>, strips: array<string, MelKitStrip>, pages: list<list<array{string, list<string>}>>, hh: int, scroll: MelKitScroll}'
+        MelPpLayout: 'array{state: string, shelves: list<MelPpShelf>, strips: array<string, MelKitStrip>, pages: list<list<array{string, list<string>}>>, pairs: list<array{string, string}>, hh: int, gaps: list<string>, scroll: MelKitScroll}'
         # The fields of a link of the public action open, '' for one not given (mel_dl_parse, deep_link.php).
         MelDlLink: 'array{to: string, type: string, imdb: string, tmdb: string, s: string, e: string, tab: string, n: string, q: string, src: string}'
         # An episode of the own card (mel_cm_eps, card_meta.php).
