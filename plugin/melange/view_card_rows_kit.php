@@ -108,7 +108,7 @@ function mel_oc_row_hd_h()
     {
         $h = MelKit::untraced(array('MelKit', 'row_head'), array('Й', '', mel_oc_row_w()));
         $b = array();
-        foreach (MelKit::bands($h, true) as $x)
+        foreach (MelKit::bands($h) as $x)
             $b[] = array($x[0] - $h['top'], $x[1] - $h['top']);
         $out = array($h['bottom'] - $h['top'], $b);
     }
@@ -163,7 +163,7 @@ function mel_oc_stack($strips, $about = null)
         $b = array();
         foreach ($hb as $x)
             $b[] = array($y + $x[0], $y + $x[1]);
-        foreach (MelKit::cell_bands(mel_oc_row_kind($s['id']), true) as $x)
+        foreach (MelKit::cell_bands(mel_oc_row_kind($s['id'])) as $x)
             $b[] = array($sy + $x[0], $sy + $x[1]);
         $rows[count($rows) + 1] = $s['id'];
         $out[$s['id']] = $s;
@@ -176,7 +176,7 @@ function mel_oc_stack($strips, $about = null)
         if ($gaps)
             $gaps[] = 'l';
         $ab = array('head' => $y, 'bands' => array());
-        foreach (MelKit::bands($about, true) as $x)
+        foreach (MelKit::bands($about) as $x)
             $ab['bands'][] = array($y + $x[0] - $about['top'], $y + $x[1] - $about['top']);
     }
     return array($rows, $out, $at, $ab, $gaps);

@@ -876,11 +876,11 @@ class MelKitComp extends MelKitLayout
     // first language here. Another kind: logged once, null.
     /**
      * @param string $kind
-     * @return array{MelKitItem, int, list<array{int, int}>, list<array{int, int}>}|null
+     * @return array{MelKitItem, int, list<array{int, int}>}|null
      */
     private static function cell0($kind)
     {
-        /** @var array<string, array{MelKitItem, int, list<array{int, int}>, list<array{int, int}>}> $c */
+        /** @var array<string, array{MelKitItem, int, list<array{int, int}>}> $c */
         static $c = array();
         $two = str_repeat('Й ', 30);
         $kinds = array('still' => array('still', MEL_K_STILL_H, array(array())),
@@ -895,36 +895,30 @@ class MelKitComp extends MelKitLayout
         if (!isset($c[$kind]))
         {
             $cells = array();
-            $bs = array(array(), array());
+            $bs = array();
             list($fn, $frame, $of) = $kinds[$kind];
             foreach ($of as $d)
             {
                 /** @var MelKitItem $it */
                 $it = self::untraced(array(__CLASS__, $fn), array($d));
                 $cells[] = $it;
-                foreach (array(false, true) as $k => $box)
+                foreach (self::bands($it) as $x)
                 {
-                    foreach (self::bands($it, $box) as $x)
-                    {
-                        if ($x[0] - $it['top'] >= $frame)
-                            $bs[$k][] = array($x[0] - $it['top'], $x[1] - $it['top']);
-                    }
+                    if ($x[0] - $it['top'] >= $frame)
+                        $bs[] = array($x[0] - $it['top'], $x[1] - $it['top']);
                 }
             }
-            $out = array(array(), array());
-            foreach ($bs as $k => $b)
+            sort($bs);
+            $out = array();
+            foreach ($bs as $x)
             {
-                sort($b);
-                foreach ($b as $x)
-                {
-                    $n = count($out[$k]);
-                    if ($n && $x[0] <= $out[$k][$n - 1][1])
-                        $out[$k][$n - 1][1] = max($out[$k][$n - 1][1], $x[1]);
-                    else
-                        $out[$k][] = $x;
-                }
+                $n = count($out);
+                if ($n && $x[0] <= $out[$n - 1][1])
+                    $out[$n - 1][1] = max($out[$n - 1][1], $x[1]);
+                else
+                    $out[] = $x;
             }
-            $c[$kind] = array($cells[0], $frame, $out[0], $out[1]);
+            $c[$kind] = array($cells[0], $frame, $out);
         }
         return $c[$kind];
     }
@@ -942,17 +936,16 @@ class MelKitComp extends MelKitLayout
 
     // The bands of the lines under the frame of a cell of $kind (cell0) from its top: where they are in a strip, its
     // cells with their tops at the top of the strip, whatever they show. What is over the frame (the rating, the
-    // initials) is of the picture: an edge of the screen cuts it with it. $box: the bands from the tops of the boxes of
-    // the labels (bands). Another kind: logged once, none.
+    // initials) is of the picture: an edge of the screen cuts it with it. The bands from the tops of the boxes of the
+    // labels (bands). Another kind: logged once, none.
     /**
      * @param string $kind
-     * @param bool $box
      * @return list<array{int, int}>
      */
-    public static function cell_bands($kind, $box = false)
+    public static function cell_bands($kind)
     {
         $c = self::cell0($kind);
-        return $c ? $c[$box ? 3 : 2] : array();
+        return $c ? $c[2] : array();
     }
 
     // The line of a group of a list (the tier "Не подтверждены" of the list of releases): $label (MEL_K_PX_ROW,

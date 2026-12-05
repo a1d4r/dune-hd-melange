@@ -670,34 +670,31 @@ class MelKitLayout
         return intval(($h - $px) / 2) + (int) round(($px + self::cap($px)) / 2);
     }
 
-    // The bands of the ink of the lines of item $it, in its coordinates: of each label (a line of text_at) from the top
-    // of its capitals to the bottom of its descenders - the edges a text has in row and stack -, at any depth of its
-    // panels (a group, a strip, a place of a page); an empty line too (a text '' keeps its place). Where an edge of a
-    // clip cuts no line (the stops of the own card, C1 of spec/ui-kit-card.md). Of a label the baseline by LAYOUT_FIX,
-    // as text_at sets its box (from the top left of its parent, as move has it); one set by a sibling (base_id,
-    // base_to_prev): logged once, none; a box not of text_at (another h, valign, base_valign: a label not of kit)
-    // logged once, its band by the same formula (off). The labels over pictures (the rating, the initials) are bands
-    // too: the lines of a screen are of its places (cell_bands of a strip), not of its page whole. $box: a band from the
-    // top of the box of its label - the marks over the capitals (Й, Ё) are in it, it starts under the descenders of a
-    // line of the same text above -, where an edge of a clip stands over a line (the stops of the own card, D.5 1).
+    // The bands of the lines of item $it, in its coordinates: of each label (a line of text_at) from the top of its box
+    // - the marks over the capitals (Й, Ё) are in it, it starts under the descenders of a line of the same text above -
+    // to the bottom of its descenders, at any depth of its panels (a group, a strip, a place of a page); an empty line
+    // too (a text '' keeps its place). Where an edge of a clip stands over a line and cuts none (the stops of the own
+    // card, C1 of spec/ui-kit-card.md, D.5 1). Of a label the baseline by LAYOUT_FIX, as text_at sets its box (from the
+    // top left of its parent, as move has it); one set by a sibling (base_id, base_to_prev): logged once, none; a box
+    // not of text_at (another h, valign, base_valign: a label not of kit) logged once, its band by the same formula
+    // (off). The labels over pictures (the rating, the initials) are bands too: the lines of a screen are of its places
+    // (cell_bands of a strip), not of its page whole.
     /**
      * @param MelKitItem $it
-     * @param bool $box
      * @return list<array{int, int}>
      */
-    public static function bands($it, $box = false)
+    public static function bands($it)
     {
-        return self::bands_of($it['defs'], 0, $box);
+        return self::bands_of($it['defs'], 0);
     }
 
     // The bands of the labels of $defs whose parent is $oy down (bands).
     /**
      * @param list<MelGcComp> $defs
      * @param int $oy
-     * @param bool $box
      * @return list<array{int, int}>
      */
-    private static function bands_of($defs, $oy, $box)
+    private static function bands_of($defs, $oy)
     {
         $out = array();
         foreach ($defs as $d)
@@ -713,7 +710,7 @@ class MelKitLayout
             $y = $oy + (isset($a[GCompAlignDef::y]) ? (int) $a[GCompAlignDef::y] : 0);
             if ($d[GComponentDef::kind] === GCOMPONENT_PANEL)
             {
-                foreach (self::bands_of($d[GComponentDef::specific_def][GCompPanelDef::children], $y, $box) as $b)
+                foreach (self::bands_of($d[GComponentDef::specific_def][GCompPanelDef::children], $y) as $b)
                     $out[] = $b;
                 continue;
             }
@@ -727,8 +724,7 @@ class MelKitLayout
                 $id = isset($d[GComponentDef::id]) ? (string) $d[GComponentDef::id] : '';
                 self::once("bands box $id", "kit: bands: '$id' not in a box of text_at (h $h, px $px), its band off");
             }
-            $base = $y + self::label_dy($h, $px);
-            $out[] = array($box ? $y : $base - (int) round(self::cap($px)), $base + (int) round(MEL_K_LINE_DESC * $px));
+            $out[] = array($y, $y + self::label_dy($h, $px) + (int) round(MEL_K_LINE_DESC * $px));
         }
         return $out;
     }
