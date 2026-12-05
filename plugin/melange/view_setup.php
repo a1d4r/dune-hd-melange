@@ -392,9 +392,8 @@ function mel_setup_named($tpl, $name, $what)
 
 // The settings of Melange on the TV (frames of the owner 27.11.2026: the left part r5 A_settings_* without the detail
 // of a source, the block of the phone P_p441_*; on the grid: spec ui-kit-layout Р3, Р4, Р11), a wide page
-// (MelKit::page) - three panels, each of the whole screen:
-//   {id}_bg     the background of a screen with no title and the head of Melange with sub («версия 0.71.0»):
-//               MelKit::page_bg;
+// (MelKit::page) - four panels, each of the whole screen:
+//   {id}_bg     the background of a screen with no title, MelKit::page_bg;
 //   {id}_col    the left column, the columns 1-6 from the line content down:
 //               the place of the icon of the status {id}_icon (MEL_K_ICON_SETUP_STATUS; its strokes from the left of
 //               the column; no icon: empty) -MEL_K_ICON_GAP_PAGE- the texts, a stack on the line of the text (the
@@ -417,7 +416,8 @@ function mel_setup_named($tpl, $name, $what)
 //               whole (MEL_K_PX_CAPTION, text 1, as wide as the plate: fill, a label a line, the step
 //               MEL_K_STEP_SETUP_URL) -s- the mark {id}_ph_mark (MEL_K_PX_CAPTION, text 3, two lines at most, the
 //               same step). With no picture: the title -xs- the reason {id}_ph_reason (MEL_K_PX_SECONDARY, text 1,
-//               3 lines a step MEL_K_STEP_SETUP_REASON), no caption, code, address or mark.
+//               3 lines a step MEL_K_STEP_SETUP_REASON), no caption, code, address or mark;
+//   {id}_brand  the head of Melange with sub («версия 0.71.0»), MelKit::page_head, the columns 1-6 l under the line top.
 // $v:
 //   id       the prefix of the ids (default MEL_SET); sub;
 //   icon     of the status, k_icon_* ('' or none: no icon); tone, its colour: ok, warn, err, '' text 2 (as dialog);
@@ -496,10 +496,12 @@ function mel_setup_screen($v)
         }
     }
     list($phone, $pg) = mel_setup_screen_phone($p, isset($v['phone']) && is_array($v['phone']) ? $v['phone'] : array());
-    return MelKit::page('wide', $p, MelKit::page_bg('', null, false, $str['sub']), array(
+    return MelKit::page('wide', $p, MelKit::page_bg('', null), array(
         array('id' => 'col', 'cols' => array(1, 6), 'line' => 'content', 'blocks' => $col, 'gap' => $cg),
         array('id' => 'phone', 'right' => MEL_K_SETUP_QR, 'align' => 'fill', 'line' => 'content', 'blocks' => $phone,
-            'gap' => $pg)));
+            'gap' => $pg),
+        array('id' => 'brand', 'cols' => array(1, 6), 'line' => array('top', 'l'),
+            'blocks' => array(MelKit::page_head($str['sub'])))));
 }
 
 // The block of the phone of mel_setup_screen (see there) of the ids {$p}_…, $ph its 'phone': array(its blocks from

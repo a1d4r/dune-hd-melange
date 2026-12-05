@@ -1342,7 +1342,7 @@ class MelKitLayout
             elseif ($base !== null && isset($it['base']))
                 $dy = $base - $it['base'];
             else
-                $dy = (int) round($line - $it['mid']);
+                $dy = (int) floor($line - $it['mid'] + 0.5);
             $items[$i] = self::move($it, $at - $it['x0'], $dy);
             $at = $items[$i]['x1'] + $gaps[$i];
         }

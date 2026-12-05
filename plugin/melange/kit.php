@@ -1585,7 +1585,7 @@ class MelKit extends MelKitComp
     //   line    the line of the page its first block has its top on: top (default), content (a wide page), list (a
     //           dense one); bottom and logo (a wide page: the title with no logo) - its last block has its bottom on
     //           it. No such line of this page: logged, top (grid_line). Or array(line, gap): its first block that gap
-    //           (a name of the rhythm) under the line - a head of a page top + l, as of page_bg (no line of the grid
+    //           (a name of the rhythm) under the line - a head of a page top + l (page_head; no line of the grid
     //           more); of a place set by its bottom: logged once, none;
     //   to      a line of the page under line (row: the first row of the own card none higher), or array(line, gap):
     //           the column is that high from line to it, that gap above it (stack with h) - a spring among its blocks
@@ -1828,18 +1828,15 @@ class MelKit extends MelKitComp
 
     // The components of the background of a page - of the screen of an error or a wait (mel_ks_screen, kit_scr.php)
     // and of the settings screen (mel_setup_screen, view_setup.php), the $back of page(): of a title $bg, its card/v1
-    // ($nl while it loads and when it fails) under the mask k_mask_page, with $logo baked into it (its bottom l above
-    // the line content) or the head of Melange with $sub; none ($bg '') the picture $pic (page_back) and the head.
-    // The head is of the page, not a place of the screen: a screen gives its $sub alone.
+    // ($nl while it loads and when it fails) under the mask k_mask_page (the logo baked into it, its bottom l above the
+    // line content, or the head of the page over it, page_head); none ($bg '') the picture $pic (page_back).
     /**
      * @param string $bg
      * @param string|null $nl
-     * @param bool $logo
-     * @param string $sub
      * @param string $pic
      * @return list<MelGcComp>
      */
-    public static function page_bg($bg, $nl, $logo, $sub, $pic = MEL_K_PIC_PAGE_BG)
+    public static function page_bg($bg, $nl, $pic = MEL_K_PIC_PAGE_BG)
     {
         $full = mel_gc_at(1920, 1080, 0, 0);
         if ($bg !== '')
@@ -1852,20 +1849,26 @@ class MelKit extends MelKitComp
         else
             $d = self::page_back($pic);
         $back = self::box($d, 0, 0, 1920, 1080);
-        if ($logo)
-            return $back['defs'];
-        // The head, of the page and not of a place of the screen: the logo by what is painted of it from the
-        // left margin, its top l under the line top; the name and $sub one block on the centre of that drawing
-        // (block: the top of the capitals of the name to the baseline of $sub), within the six columns of the left.
-        list($x, $w) = self::span('wide', 1, 6);
+        return $back['defs'];
+    }
+
+    // The head of Melange on a page with no logo of a title (the screen of an error or a wait, the settings screen): the
+    // logo by what is painted of it -m- the name and $sub (MEL_K_PX_CAPTION, text 3, cut to what the logo leaves of the
+    // six columns of the left; '' none) one block on the centre of that drawing (block: the top of the capitals of the
+    // name to the baseline of $sub). No coordinate: the screen sets it in a place of the columns 1-6 l under the line top
+    // (page: line array('top', 'l')).
+    /**
+     * @param string $sub
+     * @return MelKitItem
+     */
+    public static function page_head($sub)
+    {
+        list(, $w) = self::span('wide', 1, 6);
         $mark = self::icon(MEL_K_PIC_LOGO, MEL_K_PAGE_LOGO, '');
         $name = array(self::text('Melange', MEL_K_PX_PAGE_TITLE, MEL_K_C_TEXT1));
         if ($sub !== '')
-            $name[] = self::text($sub, MEL_K_PX_CAPTION, MEL_K_C_TEXT3,
-                array('w' => $w - ($mark['x1'] - $mark['x0']) - MEL_K_GAP_M));
-        $head = self::row_at(array($mark, self::block(self::stack($name, 'xs', 'page brand'))), 'm', $x,
-            self::grid_line('wide', 'top') + MEL_K_GAP_L + $mark['mid'] - $mark['top'], 'page logo');
-        return array_merge($back['defs'], $head['defs']);
+            $name[] = self::text($sub, MEL_K_PX_CAPTION, MEL_K_C_TEXT3, array('w' => self::room($w, array($mark), 'm')));
+        return self::row(array($mark, self::block(self::stack($name, 'xs', 'page brand'))), 'm', 'page logo');
     }
 
     // The colour of tone $tone of an icon ($what: for the log): warn, err, ok; '' $none; another: logged once, $none.
