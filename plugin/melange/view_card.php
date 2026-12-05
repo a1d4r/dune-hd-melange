@@ -48,10 +48,6 @@ define('MEL_OC_KEY_RE', '/^(movie|series):(tt[0-9]{1,10}|tmdb:[0-9]{1,10})$/D');
 // goes on below the window. The rows and "About" lie in "down", a panel off lower in the page (mel_oc_stack).
 define('MEL_OC_STEP', 420);
 define('MEL_OC_MIN_STEP', 40);
-// The icons of the button of the list (mel_oc_buttons; the heart of the kit, mel_oc_kit_btns): the title not in the
-// list ("♡ В избранное": ENTER adds it, mel_oc_list), in it (the heart filled, "В избранном": ENTER takes it out).
-define('MEL_OC_ML_ADD', 'k_icon_heart');
-define('MEL_OC_ML_IN', 'k_icon_heart-filled');
 // The cast: CAST_MAX people at most (the creators first, view_card_rows_kit.php).
 define('MEL_OC_CAST_MAX', 30);
 // The ids of the rows of a card (their strips, the keys of r of the place), in the order of r:
@@ -458,7 +454,8 @@ function mel_oc_can_watch($c)
 
 // The buttons: "Watch" with an IMDb or the meta (mel_oc_can_watch) or a copy on the disk of a movie ($lib), "Trailer" with one (card_trailer.php), "♡ В избранное" / "✓ В избранном" ("Мой список" of the code) (the
 // list now, mel_ml_in); array(kind, text, its icon of the kit: k_icon_play, of an episode not out yet k_icon_clock, of
-// the trailer k_icon_film, of the list MEL_OC_ML_ADD or MEL_OC_ML_IN - mel_oc_kit_btns). "Dune card" is in MENU
+// the trailer k_icon_film, of the list k_icon_heart - not in it, ENTER adds it - or k_icon_heart-filled - in it, ENTER
+// takes it out, mel_oc_list - mel_oc_kit_btns). "Dune card" is in MENU
 // (mel_oc_dune_items), owner 15.11.2026.
 // A movie begun ($begun: its line of the history not watched, mel_oc_hist_badge) - "Continue" (c6 movie).
 // A series: "Continue SxEy" (a record in the history) or "Watch SxEy" of the episode to offer $ep;
@@ -496,7 +493,7 @@ function mel_oc_buttons($c, $ep, $lib = false, $begun = false)
     if (mel_ml_key($c['tile']) !== '')
     {
         $in = mel_ml_in($c['tile'], $c['dune']) !== '';
-        $b[] = array('list', mel_tr($ui, $in ? 'ml_in' : 'ml_add_btn'), $in ? MEL_OC_ML_IN : MEL_OC_ML_ADD);
+        $b[] = array('list', mel_tr($ui, $in ? 'ml_in' : 'ml_add_btn'), $in ? 'k_icon_heart-filled' : 'k_icon_heart');
     }
     return $b;
 }
@@ -1616,7 +1613,7 @@ function mel_oc_dune_items($c)
  */
 function mel_oc_list($key, $c, $l, $pos)
 {
-    $on = isset($l['btns'][$pos['b']]) && $l['btns'][$pos['b']][2] === MEL_OC_ML_ADD;
+    $on = isset($l['btns'][$pos['b']]) && $l['btns'][$pos['b']][2] === 'k_icon_heart';
     $why = mel_ml_set($c['tile'], $c['dune'], $on);
     if ($why !== '')
         return mel_ml_err($why);
