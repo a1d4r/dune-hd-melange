@@ -369,7 +369,8 @@ parameters:
         # The window of the copies on the disk over the own card (W2, MelOvl::$st['lw'], view_card_libwin.php): copies, its
         # lines (the best first); at, the line of the cursor; mode, first (the first "Смотреть") or menu (MENU "Копия на
         # диске…"); s, e, the episode (-1 of a movie); cur, the cid of the copy "· сейчас" ('' none); top, the first line
-        # shown; share, the progress of the line "сейчас" (0 none: no bar).
+        # shown; share, the progress of the line "сейчас" (0 none: no bar); facts, the line under the title (of a series: its
+        # name · S2 E4 · the episode; '' of a movie); foot, the text under the list.
         MelLibWin: "array{copies: list<MelLibCopy>, at: int, mode: 'first'|'menu', s: int, e: int, cur: string, top: int, share: float, facts: string, foot: string}"
         # The window of the copies the first tick of the screen of an own card opens over it (MelOcCard lw_auto: "Continue"
         # of the native with a copy to choose, mel_lib_win_card; its mode first): its copies (2+, the best first), s, e the

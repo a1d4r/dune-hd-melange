@@ -6,14 +6,14 @@
 // view_card_lib.php (the line "С диска" and the plates of a copy there).
 // Needs view_card_lib.php (mel_lib_copy_parts, mel_lib_plate_ids, mel_oc_lib_cur),
 // library.php (mel_lib_se), view_card.php (MelOc, mel_oc_scr), view_card_series.php (mel_oc_ep, mel_oc_prog), kit.php
-// (MelKit::pick), kit_ovl.php, gcomps.php, playback_lib.php (mel_lib_place, mel_lib_ep_cid, mel_lib_ep_ctx), continue.php
-// (mel_cp_badge), view_catalog.php (mel_catv_ui_lang), main.php.
+// (MelKit::pick, pick_text_w), kit_ovl.php, gcomps.php, playback_lib.php (mel_lib_place, mel_lib_ep_cid, mel_lib_ep_ctx),
+// playback.php (mel_se), continue.php (mel_cp_badge), view_catalog.php (mel_catv_ui_lang), main.php.
 // PHP 5.3.6, firmware API only. Types in the PHPDoc: phpstan-types.neon of the repository.
 
 // The path of a line of the window of the copies (W2, spec §8.2): its text WIN_PATH_PX, its width WIN_PATH_W at most -
-// the text of a line of MelKit::pick, from the line of the text of the window to its right pad.
+// the text of a line of MelKit::pick (pick_text_w).
 define('MEL_LIB_WIN_PATH_PX', MEL_K_PX_CAPTION);
-define('MEL_LIB_WIN_PATH_W', MEL_K_DIALOG_W - 2 * MEL_K_DIALOG_PAD);
+define('MEL_LIB_WIN_PATH_W', MelKit::pick_text_w());
 
 // The length of the common start of two paths, whole parts only (PathUtils::get_common_path_prefix_len of the shell).
 /**
@@ -247,7 +247,7 @@ function mel_lib_win_open($key, $copies, $mode, $s = -1, $e = -1, $cur = null)
         if ($pr && !$pr[2] && $pr[1] > 0)
             $share = min(1.0, $pr[0] / $pr[1]);
         $foot = mel_tr($c['ui'], 'lib_win_series');
-        $facts = implode(' · ', array_filter(array(mel_clean($c['tile']['name']), "S$s E$e",
+        $facts = implode(' · ', array_filter(array(mel_clean($c['tile']['name']), mel_se($s, $e),
             $x ? mel_clean($x['title']) : ''), 'strlen'));
     }
     else
