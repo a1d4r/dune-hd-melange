@@ -1764,7 +1764,7 @@ class MelKitLayout
     // change_gcomps of that panel, the item built anew for the new state (the row of the buttons of the own card,
     // mel_oc_kit_btns). No such panel: logged once, none.
     /**
-     * @param array{defs: list<MelGcComp>}|list<MelGcComp> $it
+     * @param MelKitItem|list<MelGcComp> $it
      * @param string $id
      * @return list<MelGcComp>
      */
