@@ -25,10 +25,9 @@
 // Needs main.php, catalog.php, catalog_card.php, card_meta.php, card_more.php, history.php, playback.php, progress.php,
 // continue.php, view_catalog.php, view_gcomps.php, gcomps.php, playback_lib.php, kit_ovl.php, view_my_list.php; the
 // first screen on the kit and the step of the card: view_card_kit.php, of a series view_card_series_kit.php (the line
-// of its seasons, the row of its episodes, the head of an episode); the seasons and the episodes of a series: view_card_series.php; the strip
-// of a row of posters or of the cast and the frame of the focus:
-// view_card_row.php; the rows of the card (the cast, the posters), ENTER on their items and the timer of the posters:
-// view_card_rows.php.
+// of its seasons, the row of its episodes, the head of an episode); the seasons and the episodes of a series: view_card_series.php; the rows
+// of the card (the cast, the posters), ENTER on their items and the timer of the posters: view_card_rows.php, on the kit
+// view_card_rows_kit.php.
 // PHP 5.3.6, firmware API only. Types in the PHPDoc: phpstan-types.neon of the repository.
 
 // Cards kept in memory by the key of their screen, MEL_CM_KEEP_EPS episodes in all at most (those of a title with
@@ -49,19 +48,10 @@ define('MEL_OC_KEY_RE', '/^(movie|series):(tt[0-9]{1,10}|tmdb:[0-9]{1,10})$/D');
 // goes on below the window. The rows and "About" lie in "down", a panel off lower in the page (mel_oc_stack).
 define('MEL_OC_STEP', 420);
 define('MEL_OC_MIN_STEP', 40);
-// The first screen is a page of the kit (view_card_kit.php). The hint at the line of the cast, its right edge at
-// HINT_R, its arrow HINT_ARROW_DX after the text.
-// The height of a label of the card smaller than the lines of the panel (24 px: mel_oc_label).
-define('MEL_OC_LINE_H', 34);
-define('MEL_OC_HINT_R', 1845);
-define('MEL_OC_HINT_ARROW_DX', 16);
 // The icons of the button of the list (mel_oc_buttons; the heart of the kit, mel_oc_kit_btns): the title not in the
 // list ("♡ В избранное": ENTER adds it, mel_oc_list), in it (the heart filled, "В избранном": ENTER takes it out).
 define('MEL_OC_ML_ADD', 'k_icon_heart');
 define('MEL_OC_ML_IN', 'k_icon_heart-filled');
-// The arrow "more below" of the hints (card1_more_down.png, polish M1b): a grey open chevron down.
-define('MEL_OC_MORE_W', 30);
-define('MEL_OC_MORE_H', 14);
 // The cast: CAST_MAX people at most (the creators first, view_card_rows_kit.php).
 define('MEL_OC_CAST_MAX', 30);
 // The ids of the rows of a card (their strips, the keys of r of the place), in the order of r:
@@ -71,26 +61,15 @@ define('MEL_OC_ROW_IDS', 'c,f,s');
 // movies of a franchise (mel_cm_posters); asked as the card opens after its meta on r24, from r25 by
 // the timer of the screen (TICK_MS after it is shown), one a tick, grey stubs in their place till
 // then (mel_oc_poster_rows: the row "w"); one of PARTS_IN
-// at most goes first in "Похожие" after a line (variant C), a longer one is a row of its own over it. The title of a
-// row of the page of a person up to HINT_GAP before its hint at its right, its biography DESC2_W wide (view_person.php).
+// at most goes first in "Похожие" after a line (variant C), a longer one is a row of its own over it.
 define('MEL_OC_PARTS_IN', 3);
 define('MEL_OC_TICK_MS', 100);
-define('MEL_OC_HINT_GAP', 40);
-define('MEL_OC_DESC2_W', 960);
 // A series (H3 of design-own-card.md): its first screen, the line of its seasons and the row of its episodes too, a page
-// of the kit (mel_oc_series_blocks, stage 9 К3б). The frame of the focus of the rows of posters and of the cast FRAME
-// wide around an item (view_card_row.php); P+/P- PAGE stills along the row of the episodes.
-define('MEL_OC_FRAME', 6);
+// of the kit (mel_oc_series_blocks, stage 9 К3б). P+/P- PAGE stills along the row of the episodes.
 define('MEL_OC_PAGE', 4);
 // change_gcomps steps of the row and the tabs (the probe: 5 ~320 ms; repeats of a held key come
 // each 0.15-0.2 s and break it: to be tuned on the device).
 define('MEL_OC_ROW_STEPS', 5);
-// Colours of the design: no photo, the frame of the focus.
-define('MEL_OC_NO_PHOTO', '#FF262626');
-define('MEL_OC_FOCUS', '#FF2850C0');
-// Our pictures (the rows, the arrow "more below").
-// card<N>: N goes up when they change, as cat<N>.
-define('MEL_OC_IMG', 'plugin_file://img/card1_');
 
 class MelOc
 {
@@ -520,71 +499,6 @@ function mel_oc_buttons($c, $ep, $lib = false, $begun = false)
         $b[] = array('list', mel_tr($ui, $in ? 'ml_in' : 'ml_add_btn'), $in ? MEL_OC_ML_IN : MEL_OC_ML_ADD);
     }
     return $b;
-}
-
-// A label of the card at (x, y) of the page, as those of the panel of the catalog (30 px LINE_H high).
-/**
- * @param int $x
- * @param int $y
- * @param int $w
- * @param string $text
- * @param int $px
- * @param string $color
- * @param array<string, mixed> $spec
- * @return MelGcComp
- */
-function mel_oc_label($x, $y, $w, $text, $px, $color, $spec = array())
-{
-    $l = mel_catv_info_label(mel_clean($text), $px, $color, $w, mel_oc_label_h($px), $y, $spec);
-    $l[GComponentDef::geom_def][GCompGeometryDef::align_def][GCompAlignDef::x] = $x;
-    return $l;
-}
-
-// The height of the box of a label of mel_oc_label of size $px: LINE_H of the panel at its size, else MEL_OC_LINE_H.
-/**
- * @param int $px
- * @return int
- */
-function mel_oc_label_h($px)
-{
-    return $px === MEL_CATV_LINE_PX ? MEL_CATV_LINE_H : MEL_OC_LINE_H;
-}
-
-// The arrow "more below" at ($x, $y).
-/**
- * @param int $x
- * @param int $y
- * @return MelGcComp
- */
-function mel_oc_more($x, $y)
-{
-    return mel_gc_image(mel_gc_at(MEL_OC_MORE_W, MEL_OC_MORE_H, $x, $y), MEL_OC_IMG . 'more_down.png');
-}
-
-// The hint of what DOWN shows: $text and the arrow down (mel_oc_more) at ($x, $y) of the screen.
-/**
- * @param string $text
- * @param int $x
- * @param int $y
- * @return list<MelGcComp>
- */
-function mel_oc_hint($text, $x, $y)
-{
-    $hw = intval(mel_gc_sum($text, MEL_CATV_LINE_PX));
-    return array(mel_oc_label($x, $y, $hw, $text, MEL_CATV_LINE_PX, MEL_CATV_TEXT_COLOR),
-        mel_oc_more($x + $hw + MEL_OC_HINT_ARROW_DX, $y + 21));
-}
-
-// The hint $text of mel_oc_hint at $y, its arrow ending at MEL_OC_HINT_R -> array(its components, the x of the text).
-/**
- * @param string $text
- * @param int $y
- * @return array{list<MelGcComp>, int}
- */
-function mel_oc_hint_right($text, $y)
-{
-    $hx = MEL_OC_HINT_R - MEL_OC_MORE_W - MEL_OC_HINT_ARROW_DX - intval(mel_gc_sum($text, MEL_CATV_LINE_PX));
-    return array(mel_oc_hint($text, $hx, $y), $hx);
 }
 
 // The card laid out: its kind, buttons, the page that scrolls (scroll, mel_oc_stops: its stops, the window at each,

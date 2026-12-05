@@ -892,7 +892,7 @@ function mel_catv_title_stickers($t, $mid, $b, $disk_badge = true)
 }
 
 // The number of an IMDb rating on a poster ("8.6", "10"), '' for none; also of the rows of the own
-// card (mel_oc_rate_over).
+// card (mel_oc_poster_cell, MelKit::poster_cell).
 /**
  * @param string $rating
  * @return string

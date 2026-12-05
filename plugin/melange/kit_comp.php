@@ -293,7 +293,7 @@ class MelKitComp extends MelKitLayout
 
     // The head of a row of a page, $w wide (the span of its place, MelKit::span): the title (MEL_K_PX_ROW_TITLE,
     // text 1) at its left, «· $rest» after it a space apart (the same size, text 2: " · Дюна · 8 фильмов" as
-    // mel_oc_row_title; '' none), and the hint «$hint ⌄» at its right edge - MEL_K_PX_ROW_HINT text 2 -xs-
+    // the head of a row of the card; '' none), and the hint «$hint ⌄» at its right edge - MEL_K_PX_ROW_HINT text 2 -xs-
     // k_icon_chevron-down (MEL_K_ICON_ROW_HINT, text 2), its strokes at the right - on the baseline of the title. The
     // title is cut («…») to what the hint leaves of $w past l, the rest to what the title leaves; less than «…» left:
     // none of it (with a hint, the title neither); no hint (''): the title alone, the head that wide all the same; no
@@ -784,9 +784,10 @@ class MelKitComp extends MelKitLayout
     // text 1, on a square plate badge) top right; mark, the frame shaded (MEL_K_C_SHADE_CURRENT) with the text in its
     // middle (MEL_K_PX_ROW, text 1: «Этот фильм»). One height whatever it shows (the texts '' keep their places); the
     // ring is the strip's. $d: img ('' none: the empty frame), rating ('' none), disk, mark ('' none), title (text 2,
-    // lit - the cell in focus - text 1; c6), year.
+    // lit - the cell in focus - text 1; c6), year; role, a work of a person (c7b Q1): one more line -xs- under the year,
+    // the same as it (a strip of them is of the kind work, cell0).
     /**
-     * @param array{img?: string, rating?: string, disk?: bool, mark?: string, title?: string, year?: string, lit?: bool} $d
+     * @param array{img?: string, rating?: string, disk?: bool, mark?: string, title?: string, year?: string, role?: string, lit?: bool} $d
      * @return MelKitItem
      */
     public static function poster_cell($d)
@@ -811,19 +812,21 @@ class MelKitComp extends MelKitLayout
         $title = self::text(isset($d['title']) ? (string) $d['title'] : '', MEL_K_PX_CAPTION,
             empty($d['lit']) ? MEL_K_C_TEXT2 : MEL_K_C_TEXT1, array('w' => $w));
         $year = self::text(isset($d['year']) ? (string) $d['year'] : '', MEL_K_PX_CAPTION, MEL_K_C_TEXT3, array('w' => $w));
-        $out = self::stack(array($frame, $title, $year), array('s', 'xs'), 'poster', array('align' => 'left', 'w' => $w));
+        $blocks = array($frame, $title, $year);
+        if (isset($d['role']))
+            $blocks[] = self::text((string) $d['role'], MEL_K_PX_CAPTION, MEL_K_C_TEXT3, array('w' => $w));
+        $out = self::stack($blocks, array('s', 'xs', 'xs'), 'poster', array('align' => 'left', 'w' => $w));
         $out['kind'] = 'poster';
         return $out;
     }
 
     // The cell of a person in the row «В ролях» of the own card (stage 9 K4a, c6 below_cast), from the top down by stack:
-    // the frame MEL_K_PERSON_W x MEL_K_PERSON_H (cell_frame: the photo; none - the initials MEL_K_PX_INITIALS, text 3,
-    // in_middle) -s- the name (MEL_K_PX_CAPTION, text 1, 2 lines) -xs- the role (the same, text 3, 2 lines), MEL_K_STEP_
-    // CELL_CAPTION a line, cut with "…" to the frame. The cell is one height (a stack that high, c6 330): that of a name
-    // and a role of 2 lines each, built once; its texts as many lines as they have. $d: img ('' none), initials, name,
-    // role.
+    // the frame MEL_K_PERSON_W x MEL_K_PERSON_H (portrait: the photo or the initials) -s- the name (MEL_K_PX_CAPTION,
+    // text 1, 2 lines) -xs- the role (the same, text 3, 2 lines), MEL_K_STEP_CELL_CAPTION a line, cut with "…" to the
+    // frame. The cell is one height (a stack that high, c6 330): that of a name and a role of 2 lines each, built once;
+    // its texts as many lines as they have. $d: img ('' none), name, role.
     /**
-     * @param array{img?: string, initials?: string, name?: string, role?: string} $d
+     * @param array{img?: string, name?: string, role?: string} $d
      * @return MelKitItem
      */
     public static function person($d)
@@ -831,13 +834,9 @@ class MelKitComp extends MelKitLayout
         $w = MEL_K_PERSON_W;
         $h = MEL_K_PERSON_H;
         $px = MEL_K_PX_CAPTION;
-        $img = isset($d['img']) ? (string) $d['img'] : '';
-        $over = array();
-        if ($img === '')
-            $over[] = self::in_middle(self::text(isset($d['initials']) ? (string) $d['initials'] : '', MEL_K_PX_INITIALS,
-                MEL_K_C_TEXT3), $w, $h);
         $o = array('w' => $w, 'ls' => MEL_K_STEP_CELL_CAPTION - $px);
-        $frame = self::cell_frame('person_frame', $img, $w, $h, $over);
+        $frame = self::portrait('person_frame', isset($d['img']) ? (string) $d['img'] : '',
+            isset($d['name']) ? (string) $d['name'] : '', $w, $h);
         static $ch = null;
         if ($ch === null)
         {
@@ -852,6 +851,36 @@ class MelKitComp extends MelKitLayout
             array('align' => 'left', 'w' => $w, 'h' => $ch));
         $out['kind'] = 'person';
         return $out;
+    }
+
+    // The photo $img of a person $name in a frame $w x $h (cell_frame $kind: a cell of «В ролях», the page of a person);
+    // no photo - the initials of the name (initials: MEL_K_PX_INITIALS, text 3) in_middle of the empty frame.
+    /**
+     * @param string $kind
+     * @param string $img
+     * @param string $name
+     * @param int $w
+     * @param int $h
+     * @return MelKitItem
+     */
+    public static function portrait($kind, $img, $name, $w, $h)
+    {
+        $over = $img === '' ? array(self::in_middle(self::text(self::initials($name), MEL_K_PX_INITIALS, MEL_K_C_TEXT3), $w,
+            $h)) : array();
+        return self::cell_frame($kind, $img, $w, $h, $over);
+    }
+
+    // The initials of name $name (mel_clean): the first letters of its first two words.
+    /**
+     * @param string $name
+     * @return string
+     */
+    public static function initials($name)
+    {
+        $ini = '';
+        foreach (array_slice(explode(' ', mel_clean($name)), 0, 2) as $w)
+            $ini .= mb_substr($w, 0, 1, 'UTF-8');
+        return $ini;
     }
 
     // A person of frame $frame with a name and a role of 2 lines each (person): as high as every person is.
@@ -885,6 +914,7 @@ class MelKitComp extends MelKitLayout
         $two = str_repeat('Й ', 30);
         $kinds = array('still' => array('still', MEL_K_STILL_H, array(array())),
             'poster' => array('poster_cell', MEL_K_POSTER_H, array(array())),
+            'work' => array('poster_cell', MEL_K_POSTER_H, array(array('role' => ''))),
             'person' => array('person', MEL_K_PERSON_H, array(array('name' => $two, 'role' => $two),
                 array('name' => 'Й', 'role' => $two))));
         if (!isset($kinds[$kind]))
@@ -925,7 +955,7 @@ class MelKitComp extends MelKitLayout
 
     // The height of a cell of $kind (cell0): the ch of a strip of them. Another kind: logged once, 0.
     /**
-     * @param 'still'|'poster'|'person' $kind
+     * @param 'still'|'poster'|'work'|'person' $kind
      * @return int
      */
     public static function cell_h($kind)

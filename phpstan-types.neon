@@ -787,8 +787,6 @@ parameters:
         MelLibEp: 'array{y: string, q: int, e: int, eps: array<string, list<MelLibCopy>>}'
         # The latest record of a copy on the disk of a card (MelWh::$lib, history.php): key, pos and len in s, its end.
         MelLibRec: 'array{key: string, pos: float, len: float, end: int}'
-        # A strip of a row under a frame of the focus (view_card_row.php).
-        MelOcStrip: 'array{n: int, nc: int, w: int, h: int, cw: int, ch: int, step: int, div: int, vis: int, lead: int, x: int, y: int, id: string}'
         # The episode a series card offers (mel_oc_pick, view_card_series.php).
         MelOcEp: 'array{q: int, e: int, s: int, hash: string, key: string, prof: string, kind: string}'
         # A person of the own card: an actor, a director, a writer, a creator (mel_cm_people, card_meta.php).
@@ -800,9 +798,11 @@ parameters:
         # A person of the page of a person in memory (MelPp::$people, view_person.php).
         MelPpEntry: 'array{name: string, photo: string, job: string, lang: string, ui: string, pos: MelPpPos, err: string, tries: int, drawn: list<string>|null}'
         # A place of the focus on the page of a person, in MelPpEntry and in sel_state (mel_pp_pos, view_person.php).
-        MelPpPos: 'array{z: string, p: int, k: int}'
+        MelPpPos: 'array{z: string, p: int, k: int, r: array<int, int>}'
+        # A shelf of the page of a person: id of its strip, key of its title, the indexes of its works (mel_pp_shelves, view_person.php).
+        MelPpShelf: 'array{id: string, key: string, ix: list<int>}'
         # The page of a person laid out (mel_pp_layout, view_person.php).
-        MelPpLayout: 'array{state: string, strip: MelOcStrip, bio: list<string>, pages: list<list<array{string, bool, int}>>}'
+        MelPpLayout: 'array{state: string, shelves: list<MelPpShelf>, strips: array<string, MelKitStrip>, pages: list<list<array{string, list<string>}>>, hh: int, scroll: MelKitScroll}'
         # The fields of a link of the public action open, '' for one not given (mel_dl_parse, deep_link.php).
         MelDlLink: 'array{to: string, type: string, imdb: string, tmdb: string, s: string, e: string, tab: string, n: string, q: string, src: string}'
         # An episode of the own card (mel_cm_eps, card_meta.php).

@@ -7,20 +7,22 @@
 // of the info panel); "About" under the rows on the same page (mel_oc_about). Measures and places of the kit only
 // (MelKit): the old width model is not of this file.
 // Needs view_card.php (the card, its layout and place), view_card_rows.php (the items, the titles of the rows, the
-// strip in focus), view_card_row.php (mel_oc_initials), view_card_kit.php, view_catalog.php, library.php, kit.php.
+// strip in focus), view_card_kit.php, view_catalog.php, library.php, kit.php. The page of a person takes its strips,
+// their cells and steps (view_person.php).
 // PHP 5.3.6, firmware API only. Types in the PHPDoc: phpstan-types.neon of the repository.
 
 // The picture of the shell of a poster still asked (the stubs of the row "w", mel_oc_poster_rows).
 define('MEL_OC_STUB_IMG', 'plugin_file://%shell_ext%/icons/loading_movie_poster.png');
 
-// The kind of the cells of row $id (MelKit::cell_h): "c" the cast - person, else poster.
+// The kind of the cells of row $id (MelKit::cell_h): "c" the cast - person; the shelves of the page of a person, "m"
+// the movies and "t" the series - work (a role under the year); else poster.
 /**
  * @param string $id
- * @return 'person'|'poster'
+ * @return 'person'|'poster'|'work'
  */
 function mel_oc_row_kind($id)
 {
-    return $id === 'c' ? 'person' : 'poster';
+    return $id === 'c' ? 'person' : ($id === 'm' || $id === 't' ? 'work' : 'poster');
 }
 
 // The strip of row $id (MelKit::strip, the columns 1-12 of the wide page): "c" the cast of $n people, $nc creators
@@ -81,18 +83,29 @@ function mel_oc_row_cells($c, $id, $lo, $hi, $k, $on)
         if ($id === 'w' || !isset($items[$i]))
             $out[$i] = $cast ? MelKit::person(array()) : MelKit::poster_cell(array('img' => MEL_OC_STUB_IMG));
         elseif ($cast)
-            $out[$i] = MelKit::person(array('img' => $items[$i]['photo'], 'initials' => mel_oc_initials($items[$i]['name']),
-                'name' => $items[$i]['name'], 'role' => $items[$i]['role']));
+            $out[$i] = MelKit::person(array('img' => $items[$i]['photo'], 'name' => $items[$i]['name'],
+                'role' => $items[$i]['role']));
         else
-        {
-            $t = $items[$i];
-            $out[$i] = MelKit::poster_cell(array('img' => mel_catv_poster($t), 'disk' => mel_lib_tile_has($t),
-                'rating' => Mel::$settings['cat_rating'] ? mel_catv_rate_text($t['imdbRating']) : '',
-                'mark' => $i === $cur ? mel_tr($c['ui'], 'card_this_movie') : '', 'title' => mel_clean($t['name']),
-                'year' => $t['year'], 'lit' => $on && $i === $k));
-        }
+            $out[$i] = mel_oc_poster_cell($items[$i], $on && $i === $k, array('mark' => $i === $cur ?
+                mel_tr($c['ui'], 'card_this_movie') : ''));
     }
     return $out;
+}
+
+// The cell of the poster of tile $t (MelKit::poster_cell, a row of the card, a shelf of the page of a person): the
+// poster of the catalog, its IMDb rating with "Рейтинг IMDb на постерах" on, the disk with a copy on the disk, its title
+// (lit with $lit), its year; $more over those (mark, year, role).
+/**
+ * @param MelCatTile $t
+ * @param bool $lit
+ * @param array{mark?: string, year?: string, role?: string} $more
+ * @return MelKitItem
+ */
+function mel_oc_poster_cell($t, $lit, $more = array())
+{
+    return MelKit::poster_cell($more + array('img' => mel_catv_poster($t), 'disk' => mel_lib_tile_has($t),
+        'rating' => Mel::$settings['cat_rating'] ? mel_catv_rate_text($t['imdbRating']) : '', 'title' => mel_clean($t['name']),
+        'year' => $t['year'], 'lit' => $lit));
 }
 
 // The head of a row over its strip (MelKit::row_head of the columns 1-12, no hint), built once with a title of one
