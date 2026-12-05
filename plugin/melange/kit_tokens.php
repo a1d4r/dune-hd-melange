@@ -310,14 +310,8 @@ function mel_k_cap()
 function mel_k_pic()
 {
     static $t = array(
-        'card_more_down' => array('url' => 'plugin_file://img/card1_more_down.png', 'w' => 30, 'h' => 14, 'mid' => null, 'ink' => null),
-        'card_rate' => array('url' => 'plugin_file://img/card1_rate.png', 'w' => 66, 'h' => 40, 'mid' => null, 'ink' => null),
-        'card_disk_mark' => array('url' => 'plugin_file://img/card1_disk_mark.png', 'w' => 40, 'h' => 40, 'mid' => null, 'ink' => null),
         'cat_mask' => array('url' => 'plugin_file://img/cat2_mask.png', 'w' => 1280, 'h' => 720, 'mid' => null, 'ink' => null),
         'cat_card0' => array('url' => 'plugin_file://img/cat2_card0.jpg', 'w' => 1920, 'h' => 1080, 'mid' => null, 'ink' => null),
-        'cat_kp' => array('url' => 'plugin_file://img/cat2_kp.png', 'w' => 117, 'h' => 40, 'mid' => null, 'ink' => null),
-        'cat_imdb' => array('url' => 'plugin_file://img/cat2_imdb.png', 'w' => 153, 'h' => 40, 'mid' => null, 'ink' => null),
-        'cat_age' => array('url' => 'plugin_file://img/cat2_age.png', 'w' => 73, 'h' => 40, 'mid' => null, 'ink' => null),
         'rate_plate' => array('url' => 'plugin_file://img/rate1_plate.png', 'w' => 52, 'h' => 32, 'mid' => null, 'ink' => null),
         'rate_disk' => array('url' => 'plugin_file://img/rate1_disk.png', 'w' => 32, 'h' => 32, 'mid' => null, 'ink' => null),
         'rate_soon' => array('url' => 'plugin_file://img/rate1_soon.png', 'w' => 36, 'h' => 32, 'mid' => null, 'ink' => null),

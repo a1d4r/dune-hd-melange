@@ -4,6 +4,12 @@
 // under it (mel_catv_hist_row). The data of C1 of a tile: mel_catv_c1 (view_catalog.php). Measures and places of the
 // kit only (MelKit), no coordinate: the frame of the shell round it is mel_catv_pane (view_catalog.php).
 
+// The tick of the line of the history of a watched one (mel_catv_hist_row; the text of the line: mel_pg_info_text of
+// progress.php): the picture of the shell, its size.
+define('MEL_CATV_HIST_TICK', 'plugin_file://%shell_ext%/icons/watched_small.png');
+define('MEL_CATV_HIST_TICK_W', 40);
+define('MEL_CATV_HIST_TICK_H', 30);
+
 // The line of the history of badge $b in the info panel of the catalog (stage 9, round c6), a row of the kit with no
 // coordinate: the bar info MEL_K_INFO_BAR_W long (full when watched, none of it of the next episode) -s- the text of
 // mel_pg_info_text (MEL_K_PX_SECONDARY, text 2), the tick of a watched movie or a series watched whole after it, as on
@@ -29,9 +35,9 @@ function mel_catv_hist_row($b, $lang, $tail = '')
     if (!$tk)
         return MelKit::row(array($lead, MelKit::text($text . $tail, $px, MEL_K_C_TEXT2, array('w' => $room))), 's',
             'history');
-    $tick = MEL_K_GAP_S + MEL_PG_INFO_TICK_PW;
+    $tick = MEL_K_GAP_S + MEL_CATV_HIST_TICK_W;
     $t = MelKit::text($text, $px, MEL_K_C_TEXT2, array('w' => $room - $tick));
-    $items = array($lead, $t, MelKit::image(MEL_PG_INFO_TICK, MEL_PG_INFO_TICK_PW, MEL_PG_INFO_TICK_PH));
+    $items = array($lead, $t, MelKit::image(MEL_CATV_HIST_TICK, MEL_CATV_HIST_TICK_W, MEL_CATV_HIST_TICK_H));
     if ($tail !== '')
         $items[] = MelKit::text($tail, $px, MEL_K_C_TEXT2,
             array('w' => max(0, $room - ($t['x1'] - $t['x0']) - $tick - MEL_K_GAP_XS)));

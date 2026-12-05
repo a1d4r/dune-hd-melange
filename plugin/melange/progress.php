@@ -1,11 +1,10 @@
 <?php
 // The watch state of every card of the history of the Dune (one pass, memory of php_server) for the badges of
-// the tiles of the catalog and the tab "TV" and the line of the info panel. Read only of the history
-// (history.php has the rules); the pairs card -> IMDb / TMDB of the tiles: links.php. Needs history.php,
-// links.php (mel_pg_tile_cards), main.php (mel_log, mel_tr, mel_write_file, MEL_SUP_ID, MEL_DUNE_ID), common.php (mel_fw_r), gcomps.php
-// (mel_gc_sum, mel_gc_w, mel_gc_cut_w, mel_gc_rect, mel_gc_at, mel_gc_image, mel_gc_geom, mel_gc_next_right), view_catalog.php
-// (mel_catv_info_label, MEL_CATV_RATE_PX, MEL_CATV_TEXT_COLOR, MEL_CATV_TEXT_W), view_card.php (mel_oc_day), kit_tokens.php
-// (mel_k_pic).
+// the tiles of the catalog and the tab "TV" and the text of the line of the info panel (mel_pg_info_text; the line itself:
+// mel_catv_hist_row of view_catalog_info.php). Read only of the history (history.php has the rules); the pairs card ->
+// IMDb / TMDB of the tiles: links.php. Needs history.php, links.php (mel_pg_tile_cards), main.php (mel_log, mel_tr,
+// mel_write_file, MEL_SUP_ID, MEL_DUNE_ID), common.php (mel_fw_r), gcomps.php (mel_gc_sum), view_catalog.php
+// (MEL_CATV_RATE_PX), view_card.php (mel_oc_day).
 
 // The state is checked against the files once a second at most: r25 asks ~28 rows a screen.
 define('MEL_PG_SIG_S', 1.0);
@@ -36,27 +35,6 @@ define('MEL_PG_EP_PAD', 8);
 // a plate as that of "S1 E3", as high, in the bottom right corner, where the tick of a watched one is.
 define('MEL_PG_SOON', 'plugin_file://img/rate1_soon.png');
 define('MEL_PG_SOON_W', 36);
-// The line of the info panel (do_get_info_children of movie_helper.php r25): 40 high, the bar
-// 324x6, the text 40 px right of it, the tick 20 px right of the text; the bar gives way to the words
-// down to BAR_MIN, then the words go down to MIN_PX.
-define('MEL_PG_INFO_H', 40);
-define('MEL_PG_INFO_BAR_W', 324);
-define('MEL_PG_INFO_BAR_MIN', 160);
-define('MEL_PG_INFO_BAR_H', 6);
-define('MEL_PG_INFO_ON', '#FFE0E0FF');
-define('MEL_PG_INFO_PX', 24);
-define('MEL_PG_INFO_MIN_PX', 20);
-define('MEL_PG_INFO_TICK', 'plugin_file://%shell_ext%/icons/watched_small.png');
-// The tick: 40 wide, 20 px right of the text.
-define('MEL_PG_INFO_TICK_W', 60);
-// The picture of the tick (mel_catv_hist_row of the info panel): its size.
-define('MEL_PG_INFO_TICK_PW', 40);
-define('MEL_PG_INFO_TICK_PH', 30);
-// The clock of the line of a series waiting for its next episode, in place of the bar: this wide and high, the text GAP
-// px right of it.
-define('MEL_PG_INFO_SOON_WH', 26);
-define('MEL_PG_INFO_SOON_GAP', 12);
-
 class MelPg
 {
     // The state by movie_id (mel_pg_index) and the signature of the history files it is of.
@@ -727,77 +705,4 @@ function mel_pg_info_text($b, $lang)
     $s = sprintf(mel_tr($lang, 'cp_left'), sprintf('%d:%02d', intval($min / 60), $min % 60));
     // A no-break space after the comma, as the native line.
     return $b['e'] >= 0 ? "$s,\xC2\xA0$ep" : $s;
-}
-
-// The width of the text $text and the tail $tail of the line of the panel at $px, as the two labels they may be.
-/**
- * @param string $text
- * @param string $tail
- * @param int $px
- * @return int
- */
-function mel_pg_info_w($text, $tail, $px)
-{
-    return mel_gc_w($text, $px) + ($tail !== '' ? mel_gc_w($tail, $px) : 0);
-}
-
-// The line of the panel of badge $b at $y, 40 high: the bar (full when watched, none of it of the next episode), the
-// text, the tick of a watched movie or a series watched whole (not of a watched episode, as on its tile: "S2 E7
-// просмотрена ✓" reads as the series watched when its next episode is not known), then $tail (" · В моём списке", a
-// title of "Мой список"; '' none). A next episode not out yet (soon): the clock in place of the bar, the text right of
-// it. Too wide for the column (MEL_CATV_TEXT_W): the bar shorter, down to
-// MEL_PG_INFO_BAR_MIN, then the words smaller, as the lines over it (mel_catv_fit), down to MEL_PG_INFO_MIN_PX, the tail
-// cut with "…" to what is left.
-/**
- * @param MelPgBadge $b
- * @param int $y
- * @param string $lang
- * @param string $tail
- * @return list<array<string, mixed>>
- */
-function mel_pg_info_line($b, $y, $lang, $tail = '')
-{
-    $text = mel_pg_info_text($b, $lang);
-    $tk = $b['all'] || ($b['watched'] && $b['e'] < 0) ? MEL_PG_INFO_TICK_W : 0;
-    $px = MEL_PG_INFO_PX;
-    $soon = isset($b['soon']);
-    $w = $soon ? 0 : max(MEL_PG_INFO_BAR_MIN, min(MEL_PG_INFO_BAR_W, MEL_CATV_TEXT_W - 40 - $tk - mel_pg_info_w($text, $tail, $px)));
-    // The left edge of the text.
-    $tx = $soon ? MEL_PG_INFO_SOON_WH + MEL_PG_INFO_SOON_GAP : $w + 40;
-    $room = MEL_CATV_TEXT_W - $tx - $tk;
-    while ($px > MEL_PG_INFO_MIN_PX && mel_pg_info_w($text, $tail, $px) > $room)
-        $px--;
-    $text = mel_gc_cut_w($text, $px, $room);
-    $tail = $tail !== '' ? mel_gc_cut_w($tail, $px, $room - mel_gc_w($text, $px)) : '';
-    $x1 = $tk || $b['watched'] ? $w : ($b['next'] ? 0 : intval(($w * min($b['pos'], $b['len']) + $b['len'] / 2) / $b['len']));
-    $by = $y + intval((MEL_PG_INFO_H - MEL_PG_INFO_BAR_H) / 2);
-    $out = array();
-    if ($x1 > 0)
-        $out[] = mel_gc_rect(mel_gc_at($x1, MEL_PG_INFO_BAR_H, 0, $by), MEL_PG_INFO_ON);
-    if ($x1 < $w)
-        $out[] = mel_gc_rect(mel_gc_at($w - $x1, MEL_PG_INFO_BAR_H, $x1, $by), MEL_PG_BAR_OFF);
-    if ($soon)
-    {
-        $pic = mel_k_pic();
-        $img = mel_gc_image(mel_gc_at(MEL_PG_INFO_SOON_WH, MEL_PG_INFO_SOON_WH, 0, $y + intval((MEL_PG_INFO_H - MEL_PG_INFO_SOON_WH) / 2)),
-            $pic['k_icon_clock']['url']);
-        $img[GComponentDef::specific_def][GCompImageDef::mix_color] = MEL_CATV_TEXT_COLOR;
-        $img[GComponentDef::specific_def][GCompImageDef::mix_alpha] = 255;
-        $out[] = $img;
-    }
-    $spec = array(GCompTtfLabelDef::valign => VALIGN_CENTER);
-    $l = mel_catv_info_label($tk ? $text : $text . $tail, $px, MEL_CATV_TEXT_COLOR, -1, MEL_PG_INFO_H, $y - 3, $spec);
-    $l[GComponentDef::geom_def][GCompGeometryDef::align_def][GCompAlignDef::x] = $tx;
-    $out[] = $l;
-    if (!$tk)
-        return $out;
-    $out[] = mel_gc_image(mel_gc_geom(40, 30, mel_gc_next_right(20, 8)), MEL_PG_INFO_TICK);
-    if ($tail !== '')
-    {
-        // Right of the tick, at the top of the text.
-        $l = mel_catv_info_label($tail, $px, MEL_CATV_TEXT_COLOR, -1, MEL_PG_INFO_H, 0, $spec);
-        $l[GComponentDef::geom_def][GCompGeometryDef::align_def] = mel_gc_next_right(0, -8);
-        $out[] = $l;
-    }
-    return $out;
 }

@@ -1352,7 +1352,7 @@ class MelKitComp extends MelKitLayout
     //   age       the age mark ('' or none: no plate);
     //   facts     the parts of the line (year, length or seasons: list of strings), " · " between, then the genres and
     //   genres, countries  (lists, ", " between) - wider than the column, whole parts go: the countries but the
-    //             first, then all of them, then the genres but the first, then all of them (mel_catv_genre_line); what
+    //             first, then all of them, then the genres but the first, then all of them (as the line of 0.74.0); what
     //             is still wider is cut with "…";
     //   people_label, people  the label («В ролях»; '' or none: the names alone) and the names: the first three, the
     //             last ones dropped whole while they do not fit, one at least - too long, cut with "…"; none: no line;
@@ -1496,7 +1496,7 @@ class MelKitComp extends MelKitLayout
     // whatever their order there (the owner 03.12.2026: IMDb stands on the posters), then the plate of the age $age
     // (a Russian mark or one of the US, «TV-14»: the same plate), MEL_K_PLATE_GAP apart; its left at 0, its line at 0.
     // $ratings: array(kind, name, value) of mel_catv_fact_parts - kind imdb or kp (another kind, the entries text and
-    // age of mel_catv_facts too, logged once and left out: the age is $age; a kind twice: the first), name the word of
+    // age of the old line of facts too, logged once and left out: the age is $age; a kind twice: the first), name the word of
     // the source, value the number; no value: no plate (no КП, no plate of it). None at all: null.
     /**
      * @param list<array{string, string, string}> $ratings
@@ -1593,7 +1593,7 @@ class MelKitComp extends MelKitLayout
             return self::text($s, $two, MEL_K_C_TEXT1, array('w' => $w, 'lines' => 2,
                 'ls' => MEL_K_TITLE_DISPLAY_STEP - $two) + $more);
         }
-        // As mel_catv_fit: the size the width at 100 px gives, then down to what fits.
+        // As the title of 0.74.0: the size the width at 100 px gives, then down to what fits.
         $at = self::w($s, 100);
         $px = max($min, min(MEL_K_TITLE_DISPLAY_MAX, $at > 0 ? intval($w * 100 / $at) + 1 : MEL_K_TITLE_DISPLAY_MAX));
         while ($px > $min && self::w($s, $px) > $w)
