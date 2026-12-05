@@ -315,6 +315,7 @@ person_job_producer = Producer
 person_job_creator = Creator
 person_pair_job = Profession
 person_pair_born = Date of birth
+person_pair_life = Lifespan
 person_pair_place = Place of birth
 card_about_movie = About the movie
 card_original = Original title

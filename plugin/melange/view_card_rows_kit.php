@@ -4,11 +4,12 @@
 // a page of the kit in "down" (mel_oc_rows, mel_oc_stack: where each starts, for the stops of mel_oc_stops), their cells
 // (MelKit::poster_cell, MelKit::person) and their steps (mel_oc_rows_changes: mel_oc_strip_step, its window of cells mel_oc_win); the
 // head of the poster in focus over a row of posters at its stop (mel_oc_ri: its title and the block C1 of its tile, as
-// of the info panel); "About" under the rows on the same page (mel_oc_about). Measures and places of the kit only
-// (MelKit): the old width model is not of this file.
+// of the info panel); "About" under the rows on the same page (mel_oc_about, its body mel_oc_pairs_body). Measures and
+// places of the kit only (MelKit): the old width model is not of this file.
 // Needs view_card.php (the card, its layout and place), view_card_rows.php (the items, the titles of the rows, the
 // strip in focus), view_card_kit.php, view_catalog.php, library.php, kit.php. The page of a person takes its strips,
-// their cells and steps (view_person.php).
+// their cells and steps, the stack of its shelves (mel_oc_stack) and the body of its biography (mel_oc_pairs_body;
+// view_person.php).
 // PHP 5.3.6, firmware API only. Types in the PHPDoc: phpstan-types.neon of the repository.
 
 // The picture of the shell of a poster still asked (the stubs of the row "w", mel_oc_poster_rows).
@@ -290,7 +291,6 @@ function mel_oc_about($c)
             array('card_studios', implode(', ', $m['studios'])));
     if ($m && $m['original'] !== '' && $m['original'] !== $c['tile']['name'])
         array_unshift($rows, array('card_original', $m['original']));
-    $pairs = mel_oc_pairs($lang, $rows);
     $ls = MEL_K_STEP_CARD_DESC - MEL_K_PX_CARD_DESC;
     $text = array();
     $o = array('w' => MEL_K_CARD_TEXT_W, 'ls' => $ls);
@@ -298,27 +298,28 @@ function mel_oc_about($c)
         $text[] = MelKit::text($tagline, MEL_K_PX_CARD_DESC, MEL_K_C_TEXT3, $o + array('lines' => 2));
     if ($desc !== '')
         $text[] = MelKit::text($desc, MEL_K_PX_CARD_DESC, MEL_K_C_TEXT2, $o + array('lines' => 999));
-    if (!$text && !$pairs)
+    $body = mel_oc_pairs_body($lang, $text ? MelKit::stack($text, 's', 'about text') : null, $rows);
+    if (!$body)
         return null;
-    list(, $tw) = MelKit::till('wide', 8, 'm');
-    $cols = array(MelKit::hang(MelKit::cell($text ? MelKit::stack($text, 's', 'about text') : null, $tw)));
-    if ($pairs)
-        $cols[] = MelKit::hang(MelKit::stack($pairs, 'm', 'about pairs'));
     return MelKit::stack(array(MelKit::row_head(mel_tr($lang, $series ? 'card_about_series' : 'card_about_movie'), '',
-        mel_oc_row_w()), MelKit::row($cols, 'm', 'about')), 'm', 'about');
+        mel_oc_row_w()), $body), 'm', 'about');
 }
 
-// The pairs of $rows (array(the key of the label, the value) each), of "About" and of the biography of a person: a label
-// MEL_K_PX_CAPTION text 3 -xs- its value MEL_K_PX_SECONDARY text 1 in 2 lines at most, from column 8 to the right
-// margin (MEL_K_STEP_CARD_DESC a line); one with no value not there.
+// The body of "About" and of the biography of a person: $left (null: none) in a place from the left margin till column
+// 8 less m, m apart the pairs of $rows (array(the key of the label, the value) each) from column 8 to the right margin -
+// a label MEL_K_PX_CAPTION text 3 -xs- its value MEL_K_PX_SECONDARY text 1 in 2 lines at most (MEL_K_STEP_CARD_DESC a
+// line), m apart; one with no value not there. A row of the kit, both hung from its top; null with neither.
 /**
  * @param string $lang
+ * @param MelKitItem|null $left
  * @param list<array{string, string}> $rows
- * @return list<MelKitItem>
+ * @return MelKitItem|null
  */
-function mel_oc_pairs($lang, $rows)
+function mel_oc_pairs_body($lang, $left, $rows)
 {
-    list(, $pw) = MelKit::span('wide', 8, 5);
+    $col = 8;
+    list(, $tw) = MelKit::till('wide', $col, 'm');
+    list(, $pw) = MelKit::span('wide', $col, MEL_K_GRID_COLS - $col + 1);
     $ls = MEL_K_STEP_CARD_DESC - MEL_K_PX_CARD_DESC;
     $pairs = array();
     foreach ($rows as $r)
@@ -326,9 +327,14 @@ function mel_oc_pairs($lang, $rows)
         if ($r[1] !== '')
             $pairs[] = MelKit::stack(array(MelKit::text(mel_tr($lang, $r[0]), MEL_K_PX_CAPTION, MEL_K_C_TEXT3),
                 MelKit::text($r[1], MEL_K_PX_SECONDARY, MEL_K_C_TEXT1, array('w' => $pw, 'lines' => 2, 'ls' => $ls))),
-                'xs', 'about pair');
+                'xs', 'pair');
     }
-    return $pairs;
+    if (!$left && !$pairs)
+        return null;
+    $cols = array(MelKit::hang(MelKit::cell($left, $tw)));
+    if ($pairs)
+        $cols[] = MelKit::hang(MelKit::stack($pairs, 'm', 'pairs'));
+    return MelKit::row($cols, 'm', 'pairs body');
 }
 
 // --- The head of the poster in focus.

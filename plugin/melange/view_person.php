@@ -129,8 +129,8 @@ function mel_pp_job_of($e, $p)
     return $kf !== '' ? mel_pp_job($kf, $e['ui']) : $e['job'];
 }
 
-// The pairs of the biography of person $p ($e in memory) at its stop, c7 person_bio (mel_oc_pairs): the profession,
-// the birth (mel_pp_born), the place.
+// The pairs of the biography of person $p ($e in memory) at its stop, c7 person_bio (mel_oc_pairs_body): the profession,
+// the birth (mel_pp_born) - died: the years of life, the dates of the head (mel_pp_facts) -, the place.
 /**
  * @param MelPpEntry $e
  * @param MelCmPerson $p
@@ -138,8 +138,9 @@ function mel_pp_job_of($e, $p)
  */
 function mel_pp_pair_rows($e, $p)
 {
-    return array(array('person_pair_job', mel_pp_job_of($e, $p)), array('person_pair_born', mel_pp_born($p, $e['ui'])),
-        array('person_pair_place', $p['place']));
+    $life = $p['died'] !== '' ? array('person_pair_life', mel_pp_facts($p, $e['ui'])) :
+        array('person_pair_born', mel_pp_born($p, $e['ui']));
+    return array(array('person_pair_job', mel_pp_job_of($e, $p)), $life, array('person_pair_place', $p['place']));
 }
 
 // The full years from "Y-m-d" $born to $today ("Y-m-d"); -1 for a wrong date.
@@ -211,7 +212,7 @@ function mel_pp_facts($p, $ui)
 
 // The lines under the title of work $w of a person of profession $kf (knownFor), c7b Y1: array(the year - of a series
 // "2008 · 62 серии" -, the role with no brackets: "(voice)", "(uncredited)", "(voice (uncredited))", one cut by the
-// server out; none of it, or the profession itself (a director's "Director"): '').
+// server, a closing one with no pair out; none of it, or the profession itself (a director's "Director"): '').
 /**
  * @param MelCmWork $w
  * @param string $kf
@@ -230,7 +231,8 @@ function mel_pp_work_lines($w, $kf, $ui)
         $was = $role;
         $role = preg_replace('~\s*\([^()]*(\)|$)~', '', $role);
     } while ($role !== $was);
-    $role = trim($role, " ,;/");
+    // A closing one left with no pair: "Bob)", "Bob) Li", ")(".
+    $role = trim(preg_replace('~\s*\)\s*~', ' ', $role), " ,;/");
     if (preg_replace('~[\s,;/]~', '', $role) === '' || ($kf !== '' && strcasecmp($role, $kf) === 0))
         $role = '';
     return array($year, $role);
@@ -397,10 +399,10 @@ function mel_pp_shelf_of($l, $k)
 }
 
 // sel_state -> the place: z "w" the shelves, "bio" the whole biography at stop p (1..), k the work (an index of the
-// works drawn; kept in both), r the work last in focus on each shelf left (shelf => work; in sel_state too: the same
-// person twice in the stack - the memory is one - keeps each its own). A field missing or of a wrong type: that of the
-// last place, but r of a sel_state with none: none; out of the screen: clamped (no works yet: kept), a stop the screen
-// has not: the shelves.
+// works drawn; kept in both), r the work last in focus on each shelf left (the id of the shelf => the work, as r of the
+// card; in sel_state too: the same person twice in the stack - the memory is one - keeps each its own). A field missing
+// or of a wrong type: that of the last place, of r each shelf alone (mel_oc_place); out of the screen: clamped (no works
+// yet: kept), a stop the screen has not: the shelves.
 /**
  * @param MelPpEntry $e
  * @param MelPpLayout $l
@@ -416,11 +418,14 @@ function mel_pp_pos($e, $l, $raw)
     $z = isset($j['z']) && is_string($j['z']) ? $j['z'] : $last['z'];
     $p = isset($j['p']) && is_int($j['p']) ? $j['p'] : $last['p'];
     $k = isset($j['k']) && is_int($j['k']) ? $j['k'] : $last['k'];
-    $r = $j ? array() : $last['r'];
-    foreach (isset($j['r']) && is_array($j['r']) ? $j['r'] : array() as $si => $ri)
+    $src = isset($j['r']) && is_array($j['r']) ? $j['r'] : array();
+    $r = array();
+    // The shelves of works (mel_pp_shelves).
+    foreach (array('m', 't') as $id)
     {
-        if (is_int($si) && is_int($ri))
-            $r[$si] = $ri;
+        $ri = isset($src[$id]) && is_int($src[$id]) ? $src[$id] : (isset($last['r'][$id]) ? $last['r'][$id] : null);
+        if ($ri !== null)
+            $r[$id] = $ri;
     }
     if ($z !== 'bio' || !$l['pages'])
         $z = 'w';
@@ -440,14 +445,10 @@ function mel_pp_pos($e, $l, $raw)
  */
 function mel_pp_state($pos)
 {
-    $j = array('z' => $pos['z'], 'p' => $pos['p'], 'k' => $pos['k']);
-    if ($pos['r'])
-    {
-        // By the shelves: one place, one string.
-        $j['r'] = $pos['r'];
-        ksort($j['r']);
-    }
-    return strval(json_encode($j));
+    $r = $pos['r'];
+    // By the shelves: one place, one string; an object even with none, as the card has it.
+    ksort($r);
+    return strval(json_encode(array('z' => $pos['z'], 'p' => $pos['p'], 'k' => $pos['k'], 'r' => (object) $r)));
 }
 
 // Shelf $s of layout $l at place $pos: its cell in focus (the work of the place on it; another shelf: the one last in
@@ -463,7 +464,8 @@ function mel_pp_strip_at($l, $pos, $s)
 {
     $ix = $l['shelves'][$s]['ix'];
     $cur = mel_pp_shelf_of($l, $pos['k']) === $s;
-    $k = $cur ? $pos['k'] : (isset($pos['r'][$s]) ? $pos['r'][$s] : -1);
+    $id = $l['shelves'][$s]['id'];
+    $k = $cur ? $pos['k'] : (isset($pos['r'][$id]) ? $pos['r'][$id] : -1);
     $i = array_search($k, $ix, true);
     return array('i' => $i === false ? 0 : (int) $i, 'on' => $cur && $ix);
 }
@@ -583,9 +585,9 @@ function mel_pp_cells($e, $p, $sh, $lo, $hi, $k, $on)
 // The biography at its stop p of layout $l ("Биография · <name>", MelKit::row_head of the columns 1-12, -m- from one
 // top (hang) the column of the text - its parts s apart, each its title text 1 -xs- its lines text 2,
 // MEL_K_PX_CARD_DESC, MEL_K_STEP_CARD_DESC a line, MEL_K_CARD_TEXT_W wide as mel_pp_bio_pages wraps them, -m- the
-// arrow of another page when there is one - and from column 8 the pairs of the layout (mel_oc_pairs, as "About" of the
-// card: the same on every page), m from the column of the text to column 8), the group "bio" of one height (the line
-// top l down to the line bottom) whatever it shows; p 0: empty.
+// arrow of another page when there is one - and from column 8 the pairs of the layout (mel_oc_pairs_body, as "About"
+// of the card: the same on every page), m from the column of the text to column 8), the group "bio" of one height (the
+// line top l down to the line bottom) whatever it shows; p 0: empty.
 /**
  * @param MelPpLayout $l
  * @param int $p
@@ -615,13 +617,9 @@ function mel_pp_bio_group($l, $p, $ui, $name)
     $text = array(MelKit::stack($parts, 's', 'bio text'));
     if (isset($l['pages'][$p]))
         $text[] = MelKit::cell(MelKit::icon('k_icon_chevron-down', MEL_K_ICON_ROW_HINT, MEL_K_C_TEXT2), MEL_K_CARD_TEXT_W);
-    list(, $tw) = MelKit::till('wide', 8, 'm');
-    $cols = array(MelKit::hang(MelKit::cell(MelKit::stack($text, 'm', 'bio column'), $tw)));
-    $pairs = mel_oc_pairs($ui, $l['pairs']);
-    if ($pairs)
-        $cols[] = MelKit::hang(MelKit::stack($pairs, 'm', 'bio pairs'));
-    return MelKit::group('bio', MelKit::stack(array(MelKit::row_head(mel_tr($ui, 'person_bio'), '', $w, $name),
-        MelKit::row($cols, 'm', 'bio body')), 'm', 'bio'), array('w' => $w, 'h' => $h));
+    $body = mel_oc_pairs_body($ui, MelKit::stack($text, 'm', 'bio column'), $l['pairs']);
+    return MelKit::group('bio', MelKit::stack(array(MelKit::row_head(mel_tr($ui, 'person_bio'), '', $w, $name), $body),
+        'm', 'bio'), array('w' => $w, 'h' => $h));
 }
 
 // The head of shelf $si of person $p of layout $l, the group <id>hd of one height (mel_oc_row_hd_h): its title, its count
@@ -838,7 +836,7 @@ function mel_pp_next($l, $pos, $d)
     else if ($pos['z'] === 'w' && ($d === 'down' || $d === 'up') && $to >= 0 && isset($l['shelves'][$to]) &&
         $l['shelves'][$s]['ix'])
     {
-        $n['r'][$s] = $pos['k'];
+        $n['r'][$l['shelves'][$s]['id']] = $pos['k'];
         $at = mel_pp_strip_at($l, $n, $to);
         $n['k'] = $l['shelves'][$to]['ix'][$at['i']];
     }

@@ -798,7 +798,7 @@ parameters:
         # A person of the page of a person in memory (MelPp::$people, view_person.php).
         MelPpEntry: 'array{name: string, photo: string, job: string, lang: string, ui: string, pos: MelPpPos, err: string, tries: int, drawn: list<string>|null}'
         # A place of the focus on the page of a person, in MelPpEntry and in sel_state (mel_pp_pos, view_person.php).
-        MelPpPos: 'array{z: string, p: int, k: int, r: array<int, int>}'
+        MelPpPos: 'array{z: string, p: int, k: int, r: array<string, int>}'
         # A shelf of the page of a person: id of its strip, key of its title, the indexes of its works (mel_pp_shelves, view_person.php).
         MelPpShelf: 'array{id: string, key: string, ix: list<int>}'
         # The page of a person laid out (mel_pp_layout, view_person.php).

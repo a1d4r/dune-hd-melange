@@ -315,6 +315,7 @@ person_job_producer = Продюсер
 person_job_creator = Создатель
 person_pair_job = Профессия
 person_pair_born = Дата рождения
+person_pair_life = Годы жизни
 person_pair_place = Место рождения
 card_about_movie = О фильме
 card_original = Оригинальное название
