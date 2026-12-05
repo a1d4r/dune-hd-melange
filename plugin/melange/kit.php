@@ -1478,28 +1478,31 @@ class MelKit extends MelKitComp
     // has; not one of cols, right and till; right not a number, not above 0 or wider than the page between its margins.
     // In a test the trace gets the entry of the page: kind page, name $id, grid (the kind), els the places and places,
     // of each x0, x1 (its column), align, line and y (gap: the gap under it asked), by (cols, right, till: what it
-    // stands by) and cols (i, n), w (px) or till (i, gap) as asked; host, as given - check_align holds its blocks to
-    // the lines of the grid where the panels of the page are on the screen (a page in a frame that moves: the rows of
-    // the own card in "down"), the showcase draws the grid over the frame. Edges: the screen; origins, the top left of
+    // stands by) and cols (i, n), w (px) or till (i, gap) as asked; host, as given, or frame scroll - check_align holds
+    // its blocks to the lines of the grid where the panels of the page are on the screen: of a page in a frame of the
+    // shell its frame at host, of one in the frame that moves (scroll) where that frame is, of another at 0 0; the
+    // showcase draws the grid over the frame. Edges: the screen; origins, the top left of
     // the blocks of each place by its panel and their bottom (page_thumb; where the rows of the own card start under
     // its column, mel_oc_kit_page).
     // $host: array(x, y), the top left on the screen of the frame of the shell the page is drawn in (null: the screen
     // itself) - the info panel of the rows, its info_r. The places and the lines of the grid are of the screen as
     // ever; the components and the origins are of that frame (moved by -x, -y here), the panel of a place the screen
     // from that corner. The trace keeps the coordinates of the screen. The background is of the frame (bg_url of the
-    // rows): $back with a host is logged once and not there.
+    // rows): $back with a host is logged once and not there. $host 'scroll': a page in a frame that moves in the window
+    // of a page that scrolls (the rows of the own card in "down", MelKit::scroll), its components of that frame as of
+    // the screen; no background either.
     /**
      * @param string $kind
      * @param string $id
      * @param list<MelGcComp> $back
      * @param list<array<string, mixed>> $places
-     * @param array{int, int}|null $host
+     * @param array{int, int}|'scroll'|null $host
      * @return MelKitItem
      */
     public static function page($kind, $id, $back, $places, $host = null)
     {
         $g = self::grid($kind);
-        list($hx, $hy) = $host !== null ? array((int) $host[0], (int) $host[1]) : array(0, 0);
+        list($hx, $hy) = is_array($host) ? array((int) $host[0], (int) $host[1]) : array(0, 0);
         $full = mel_gc_at(1920 - $hx, 1080 - $hy, 0, 0);
         $panels = array();
         $items = array();
@@ -1619,8 +1622,8 @@ class MelKit extends MelKitComp
         if ($back)
             array_unshift($panels, mel_gc_panel("{$id}_bg", $full, $back));
         if (self::$trace !== null)
-            self::trace('page', $items, array(), $id, array('grid' => $g['kind'], 'places' => $at) + ($host !== null
-                ? array('host' => array($hx, $hy)) : array()));
+            self::trace('page', $items, array(), $id, array('grid' => $g['kind'], 'places' => $at) + (is_array($host)
+                ? array('host' => array($hx, $hy)) : ($host === 'scroll' ? array('frame' => 'scroll') : array())));
         $out = self::box($panels, 0, 0, 1920, 1080);
         $out['kind'] = 'page';
         $out['origins'] = $origin;

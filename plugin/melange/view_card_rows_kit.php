@@ -185,7 +185,8 @@ function mel_oc_stack($strips, $about = null)
 // The rows of layout $l of card $c at place $pos, the components of "down" (a page of the kit, its place "rows" from
 // the line top, the columns 1-12): each the head (mel_oc_row_hd) -s- its strip (MelKit::strip: the cells of its window
 // round the cell in focus, mel_oc_win; the ring round it at the stop of the row), then "About" of the layout, by the
-// gaps of mel_oc_stack. The page is in "down", which moves in the window (mel_oc_stops): its lines move with it.
+// gaps of mel_oc_stack. The page is in "down", which moves in the window (mel_oc_stops): its lines move with it (a page
+// in the frame scroll).
 /**
  * @param MelOcCard $c
  * @param MelOcLayout $l
@@ -209,7 +210,7 @@ function mel_oc_rows($c, $l, $pos)
     if ($l['about'])
         $blocks[] = $l['about'];
     $pg = MelKit::page('wide', 'dn', array(), array(array('id' => 'rows', 'cols' => array(1, 12), 'gap' => $l['gaps'],
-        'blocks' => $blocks)));
+        'blocks' => $blocks)), 'scroll');
     return $pg['defs'];
 }
 
