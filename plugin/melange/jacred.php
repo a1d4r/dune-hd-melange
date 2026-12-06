@@ -416,7 +416,8 @@ function mel_jr_name_subs($r)
 // (the owner 06.12.2026: whole, not matched to the own ones), their subtitles
 // in place of those of its own tracks, but for the languages of its names; a
 // row of no tracks keeps all its own; other tracks bring their subtitles to a
-// row of none. The audio badge of the tracks taken or of
+// row of none, JacRed its own to a row of no subtitles whose tracks it does not
+// take. The audio badge of the tracks taken or of
 // JacRed, its resolution and its trackers whatever the tracks: each when the
 // row has none.
 /**
@@ -451,7 +452,7 @@ function mel_fill_tracks($rows, $by_hash)
             if (mel_track_langs($m['tracks'], array()))
                 $rows[$i]['voice_langs'] = mel_row_langs($rows[$i], '');
         }
-        else if (!$r['tracks'] && !$r['subs'])
+        else if ((!$r['tracks'] || $jr) && !$r['subs'])
             $rows[$i]['subs'] = $m['subs'];
         if (!$r['badges']['audio'] && $m['tracks'] && ($took || $jr))
             $rows[$i]['badges']['audio'] = mel_jr_audio_badge($m['tracks']);
