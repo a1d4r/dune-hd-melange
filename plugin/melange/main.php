@@ -231,6 +231,11 @@ class Mel
     // (mel_main_svc); a new start from a list or play_action - the main one again.
     /** @var MelVia|null */
     public static $via = null;
+    // The fallback links of a start refused by the add-on of its row (mel_fb_links: the URLs, in memory only) and how
+    // far their checks went, until the check that ends them (a link plays; all refused - the dialog), their cancel or
+    // another start (mel_start_new).
+    /** @var MelFb|null */
+    public static $fb = null;
     // The list state of a TorrServer waiting dialog when it is not the list
     // on screen (a lazy episode, mel_next): its timer finds it by rid.
     /** @var MelState|null */
@@ -2103,6 +2108,19 @@ function mel_list_state($mv, $s, $e, $rows, $lang, $errors)
 
 // --- play_action of the supplier.
 
+// A new start (play_action, a release chosen in a list): what the start before left forgotten - its dialog of a
+// refusal (Mel::$alt), the service of its "Via <service>" (Mel::$via), its fallback links (Mel::$fb). The rest of the
+// slots of Mel live on by their own rules (their comments).
+/**
+ * @return void
+ */
+function mel_start_new()
+{
+    Mel::$alt = null;
+    Mel::$via = null;
+    Mel::$fb = null;
+}
+
 // play_action $in; $hist: the episode of the history (mel_wh_pick) $in asks, null none - the own card (mel_oc_watch,
 // MelOcEp of mel_oc_pick), the main card (mel_wh_episode here). With no "Continue" its list opens at its release
 // (hash), or its online list at the row of its online record (key). $src: the id of the ready profile chosen by
@@ -2124,8 +2142,7 @@ function mel_list_state($mv, $s, $e, $rows, $lang, $errors)
 function mel_play_action($in, $hist = null, $src = '')
 {
     Mel::$playing = null;
-    Mel::$alt = null;
-    Mel::$via = null;
+    mel_start_new();
     mel_log_input($in);
 
     $mv = mel_movie($in);

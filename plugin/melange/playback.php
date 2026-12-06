@@ -466,17 +466,40 @@ function mel_pre_twin_key($key)
     return in_array($key, array('err_pre_no_file', 'err_pre_placeholder', 'err_pre_infringing', 'err_pre_archive'), true);
 }
 
-// Characters of the name of an add-on in the text of mel_pre_named at most: a name that long or shorter stays whole,
+// Characters of the name of an add-on in the text of an error at most (mel_pre_addon): a name that long or shorter stays whole,
 // a longer one is cut to them, its "..." among them. For the title of a window of the shell, which does not wrap a
 // long one; a dialog of ours wraps the text itself (mel_dialog_lines).
 define('MEL_PRE_ADDON', 19);
 
-// The text of placeholder key $key with add-on $addon of the row refused named in it (its streamData.addon, the name
-// "Details" shows): of the general placeholder only - the add-on gave it, the Debrid may be fine. JacRed, the add-on
-// built into AIOStreams: AIOStreams gives its links itself, named instead. The name is the add-on's own: made one
-// line of valid UTF-8 (mel_one_line), nothing invisible at its ends (mel_addon_name), no leading "%"
-// (mel_no_tr_key), cut to MEL_PRE_ADDON. Null - another key or no name left: the
-// text of the key as it is.
+// Add-on $addon (streamData.addon, the name "Details" shows) as the text of an error names it: one line of valid
+// UTF-8 (mel_one_line), nothing invisible at its ends (mel_addon_name), no leading "%" (mel_no_tr_key), cut to
+// MEL_PRE_ADDON. JacRed, the add-on built into AIOStreams: AIOStreams gives its links itself, named instead.
+// '' - no name left.
+/**
+ * @param string $addon
+ * @return string
+ */
+function mel_pre_addon($addon)
+{
+    $name = mel_one_line($addon);
+    do
+    {
+        $was = $name;
+        $name = mel_no_tr_key(mel_addon_name($name));
+    }
+    while ($name !== $was);
+    if ($name === '')
+        return '';
+    if (strcasecmp($name, 'JacRed') === 0)
+        $name = 'AIOStreams';
+    if (mb_strlen($name, 'UTF-8') > MEL_PRE_ADDON)
+        $name = rtrim(mb_substr($name, 0, MEL_PRE_ADDON - 3, 'UTF-8')) . '...';
+    return $name;
+}
+
+// The text of placeholder key $key with add-on $addon of the row refused named in it (mel_pre_addon): of the general
+// placeholder only - the add-on gave it, the Debrid may be fine. Null - another key or no name left: the text of the
+// key as it is.
 /**
  * @param string $lang
  * @param string $key
@@ -487,19 +510,9 @@ function mel_pre_named($lang, $key, $addon)
 {
     if ($key !== 'err_pre_placeholder')
         return null;
-    $name = mel_one_line($addon);
-    do
-    {
-        $was = $name;
-        $name = mel_no_tr_key(mel_addon_name($name));
-    }
-    while ($name !== $was);
+    $name = mel_pre_addon($addon);
     if ($name === '')
         return null;
-    if (strcasecmp($name, 'JacRed') === 0)
-        $name = 'AIOStreams';
-    if (mb_strlen($name, 'UTF-8') > MEL_PRE_ADDON)
-        $name = rtrim(mb_substr($name, 0, MEL_PRE_ADDON - 3, 'UTF-8')) . '...';
     return str_replace('{addon}', $name, mel_tr($lang, 'err_pre_placeholder_addon'));
 }
 
@@ -981,14 +994,15 @@ function mel_pre_slate($query)
         'note' => 'slate: ' . ($title !== '' ? $title : '-'));
 }
 
-// The check of stream URL $url -> mel_pre_class(), logged.
+// The check of stream URL $url, $total s at most (and what is left of the operation) -> mel_pre_class(), logged.
 /**
  * @param string $url
+ * @param int $total
  * @return MelPrecheck
  */
-function mel_precheck($url)
+function mel_precheck($url, $total = MEL_PRE_TOTAL)
 {
-    $total = mel_op_total(MEL_PRE_TOTAL, MEL_PRE_MIN, 'precheck');
+    $total = mel_op_total($total, MEL_PRE_MIN, 'precheck');
     if ($total === 0)
         return array('class' => 'unclear', 'why' => 'no time');
     $t = microtime(true);
@@ -1004,6 +1018,89 @@ function mel_precheck($url)
     else
         mel_log(sprintf('precheck: unclear (%s), %.2f s', $pre['why'], $t));
     return $pre;
+}
+
+// --- Fallback links: the same file on the same Debrid service from other add-ons, when the add-on of the row gave no
+// video. A patched AIOStreams build gives them as streamData.sources[].url (upstream has no such field): only of a
+// copy of the file on streamData.service.id of the row and other than its url, at most 3, none of P2P rows and with
+// the proxy of the user. The URLs carry keys of the Debrid (Torrentio: in the path): never logged, never in params.
+
+// The check of a fallback link: total s at most (connect MEL_PRE_CONNECT).
+define('MEL_FB_TOTAL', 10);
+// Fallback links of a row at most (the server gives 3 too).
+define('MEL_FB_MAX', 3);
+
+// The fallback links of row $r (the copy that starts, after mel_row_pick): the http(s) url of its
+// streamData.sources, in their order, those whose add-on said the file is cached on the service of the row first;
+// not the url of the row, a link once; at most MEL_FB_MAX. Sources go as in mel_addons: MEL_ADDONS_SCAN at most,
+// only an object with a visible string name. No service of the row: none.
+/**
+ * @param MelRow $r
+ * @return list<MelFbLink>
+ */
+function mel_fb_links($r)
+{
+    $sd = mel_arr($r['raw'], 'streamData');
+    $svc = mel_str(mel_arr($sd, 'service'), 'id');
+    if ($svc === '')
+        return array();
+    $seen = array($r['url'] => true);
+    $first = array();
+    $rest = array();
+    $n = 0;
+    foreach (mel_arr($sd, 'sources') as $it)
+    {
+        if (++$n > MEL_ADDONS_SCAN)
+            break;
+        if (!is_array($it) || !isset($it['addon']) || !is_string($it['addon']))
+            continue;
+        $name = mel_addon_name($it['addon']);
+        $url = mel_str($it, 'url');
+        if ($name === '' || !preg_match('~^https?://~', $url) || isset($seen[$url]))
+            continue;
+        $seen[$url] = true;
+        $cached = false;
+        if (isset($it['cached']) && is_array($it['cached']))
+        {
+            foreach (array_slice($it['cached'], 0, MEL_ADDONS_SCAN) as $id)
+                $cached = $cached || (is_string($id) && $id === $svc);
+        }
+        $link = array('addon' => mel_cut($name, 60), 'url' => $url, 'cached' => $cached);
+        if ($cached)
+            $first[] = $link;
+        else
+            $rest[] = $link;
+    }
+    return array_slice(array_merge($first, $rest), 0, MEL_FB_MAX);
+}
+
+// Whether check $pre (mel_precheck) of a link is its refusal, the next link tried then: any placeholder; unclear of
+// HTTP 400 and up or of an error of curl (a timeout among them). Not: a stream; unclear of another code
+// (2xx, 3xx: "not a placeholder", "Location not http(s)") - it plays as before; "no time" - nothing more is tried.
+/**
+ * @param MelPrecheck $pre
+ * @return bool
+ */
+function mel_fb_refused($pre)
+{
+    if ($pre['class'] !== 'unclear')
+        return $pre['class'] === 'placeholder';
+    return preg_match('/^curl [0-9]+:/', $pre['why']) ||
+        (preg_match('/^HTTP ([0-9]+)/', $pre['why'], $m) && intval($m[1]) >= 400);
+}
+
+// The reason of the dialog when all links refused, of check $pre of the link of the row (refused, mel_fb_refused):
+// a placeholder as it is; unclear - the general placeholder (the add-on of the row named in it), its why the detail.
+/**
+ * @param MelPrecheck $pre
+ * @return array{class: 'placeholder', key: string, detail: string, note: string}
+ */
+function mel_fb_reason($pre)
+{
+    if ($pre['class'] === 'placeholder')
+        return $pre;
+    return array('class' => 'placeholder', 'key' => 'err_pre_placeholder',
+        'detail' => $pre['class'] === 'unclear' ? $pre['why'] : '', 'note' => '');
 }
 
 // --- Back from the player to the list screen.

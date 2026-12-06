@@ -2793,8 +2793,7 @@ function mel_gc_input($in)
         if ($in->control_id === 'gc_info')
             return mel_info_open($st, $row);
         // A new start: the main Debrid again, not one of "Via <service>" before.
-        Mel::$alt = null;
-        Mel::$via = null;
+        mel_start_new();
         // A release chosen: from the place of the latest record of the movie or episode (mel_place).
         $r = $st['rows'][$row];
         // A P2P stream (no URL, infoHash only): through TorrServer.
