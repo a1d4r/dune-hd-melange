@@ -336,12 +336,13 @@ parameters:
         # to play_action, kept in the records of the history - its keys and values never change.
         MelRecentParams: 'array{handler_id: string, control_id: string, sup_id: string, movie_id: string, sup_data: string, wh_release: string, wh_mode: string, wh_prof: string}'
         # Reasons of the error streams of a reply (mel_error_streams, main.php):
-        # different lines up to MEL_ERRORS_MAX, more: different ones past them.
-        MelErrors: 'array{lines: list<string>, more: int}'
+        # different lines up to MEL_ERRORS_MAX, more: different ones past them; past: those counted in more by
+        # mel_errors_add since (a line again not counted twice; a reply has none: its own past dropped).
+        MelErrors: 'array{lines: list<string>, more: int, past?: array<string, bool>}'
         # A stream list (Mel::$state, mel_list_state, main.php), rows in the order
         # of sort (mel_sort_keys), reversed by sort_rev; rows may be empty from
         # 0.58.0 (a source profile with no streams, mel_gc_src); gc (sel, top:
-        # the last cursor, of the lines of mel_gc_lv), gc_new, gc_prog, gc_cols, tier_open (the group "Не подтверждены" unfolded): of view_gcomps.php.
+        # the last cursor, of the lines of mel_gc_lv), gc_new, gc_prog, gc_cols, gc_errn (the count of the errors drawn), tier_open (the group "Не подтверждены" unfolded): of view_gcomps.php.
         # src_errors: the reasons of the last source that failed (mel_src_releases), of "Ошибки аддонов" of its dialog.
         MelState: '''
             array{
@@ -359,6 +360,7 @@ parameters:
                 gc_new?: bool,
                 gc_prog?: MelProgress,
                 gc_cols?: MelGcCols,
+                gc_errn?: int,
                 tier_open?: bool,
                 pack_only?: bool,
                 pack_map?: array<int, array<int, int>>,
@@ -407,8 +409,9 @@ parameters:
         # What the builder of a window of the shell with an icon or buttons of its own says of it (Mel::$dlg, main.php:
         # mel_ask) - the description of the dialog of ours whole: icon (k_icon_*), tone ('', warn, err, ok), title, text
         # ('' none), buttons (mel_btn: label, icon, the action after the close, null none), cancel (the action after
-        # the close by RETURN, null none), dim (its shade: dim_strong; none the scrim).
-        MelDlgAsk: 'array{icon: string, tone: string, title: string, text: string, buttons: list<array{label: string, icon: string, act: MelAction|null}>, cancel: MelAction|null}'
+        # the close by RETURN, null none), tip (a paragraph after the text, MelKit::dialog), dim (its shade: dim_strong;
+        # none the scrim).
+        MelDlgAsk: 'array{icon: string, tone: string, title: string, text: string, buttons: list<array{label: string, icon: string, act: MelAction|null}>, cancel: MelAction|null, tip?: string}'
         # The own dialog open (kit_dlg.php): its icon, tone, title, text, its shade (dim: dim_strong, '' the scrim), buttons,
         # the one in focus, the action of RETURN; tip, set: the text a reason and its tip (MelKit::dialog).
         MelDlg: 'array{icon: string, tone: string, title: string, text: string, dim: string, buttons: list<MelDlgButton>, cur: int, cancel: MelAction|null, tip?: string}'
@@ -417,7 +420,7 @@ parameters:
         # of a dialog, elapsed: the time by the title with the seconds sec), the action of RETURN with no cancel button, the function of its ticks and
         # its data, the open time, the period of its ticks (ms), late (null: none or passed) and its time, the text of
         # late (the wait screen of kit_scr.php shows it, the window does not).
-        MelWait: 'array{icon: string, tone: string, title: string, facts: string, stage: string, count: string, share: float|null, foot: bool, foot_l: string, foot_r: string, foot_tone: string, dim: string, elapsed: string, buttons: list<MelDlgButton>, cur: int, cancel: MelAction|null, tick: string, data: mixed, t0: int, sec: int, ms: int, late: array<string, mixed>|null, late_at: int, late_text: string|null}'
+        MelWait: 'array{icon: string, tone: string, title: string, facts: string, stage: string, count: string, share: float|null, bar: bool, foot: bool, foot_l: string, foot_r: string, foot_tone: string, dim: string, elapsed: string, buttons: list<MelDlgButton>, cur: int, cancel: MelAction|null, tick: string, data: mixed, t0: int, sec: int, ms: int, late: array<string, mixed>|null, late_at: int, late_text: string|null}'
         # What a wait closed by a button left to its screen (mel_wt_done): the id of the button, the data of the wait.
         MelWaitDone: 'array{id: string, data: mixed}'
         # The look of an error or a wait screen (kit_scr.php, mel_ks_screen): the card background of the title or ''
@@ -488,7 +491,10 @@ parameters:
         # mel_precheck, playback.php): the CDN, a placeholder (a video of the
         # add-on, the slate of ElfHosted, a small 200 video of Comet, an
         # archive) with the key and detail of its message (detail only with
-        # err_pre_placeholder) and a note for the log, else unclear.
+        # err_pre_placeholder) and a note for the log, else unclear. The
+        # prefix "curl N:" (the error of mel_http_peek) / "HTTP N" of the why
+        # of unclear is read by mel_fb_refused (fallback.php): change the
+        # format only with it.
         MelPrecheck: '''
             array{class: 'stream', url: string, host: string}
             |array{class: 'placeholder', key: string, detail: string, note: string}
@@ -516,6 +522,21 @@ parameters:
         MelAlt: 'array{st: MelState, i: int, rel: int, pos: int, lazy: bool, from: string, tried: list<string>, bad: list<string>, twin: int, twin_k: int}'
         # The service chosen by "Via <service>" for this viewing (Mel::$via, mel_pre_via).
         MelVia: 'array{k: string, hash: string, svc: string}'
+        # A fallback link of a row (mel_fb_links, fallback.php): its add-on, the URL (a key of the Debrid in it, never
+        # logged), whether the add-on said the file is cached on the service of the row.
+        MelFbLink: 'array{addon: string, url: string, cached: bool}'
+        # The reason of the dialog of a start refused (mel_pre_failed, playback.php): a placeholder, the add-ons that
+        # gave no video in order (raw names; the fallback links tried, fallback.php) or none.
+        MelPreFail: '''
+            array{class: 'placeholder', key: string, detail: string, note: string, refused?: list<string>}
+        '''
+        # The fallback links of a start refused by the add-on of its row (Mel::$fb, fallback.php): the list state of
+        # the start, the copy that starts, its row in the list by ord (-1 none), the position, under the player or not,
+        # rid of the screen under the player to note (mel_playing; '' none), the reason of the dialog of all refused
+        # (mel_fb_reason of the check of the link of the row), the links, the index of the next one, the add-ons refused
+        # in order (raw names, as in the row and the link: mel_fb_name when shown), time() of the window, Mel::$t0 of the
+        # operation that opened it under the player (mel_lazy_hold of the start; 0 not under the player).
+        MelFb: 'array{st: MelState, r: MelRow, sel: int, pos: int, lazy: bool, from: string, pre: MelPreFail, links: list<MelFbLink>, n: int, refused: list<string>, t: int, t0: float}'
         # Params of the window of TorrServer in the player (mel_tsi_params, ts_info.php).
         MelTsiParams: 'array{h: string, n: string, l: string, e: string}'
         # A stream request (mel_fetch, main.php).

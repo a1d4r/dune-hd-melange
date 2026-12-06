@@ -27,6 +27,8 @@ require_once dirname(__FILE__) . '/links_bg.php';
 require_once dirname(__FILE__) . '/library.php';
 // Playback, the episodes around it and the lazy ones.
 require_once dirname(__FILE__) . '/playback.php';
+// The fallback links of a Debrid row its add-on gave no video of.
+require_once dirname(__FILE__) . '/fallback.php';
 // The start of the files of the media library of the Dune (the own library).
 require_once dirname(__FILE__) . '/playback_lib.php';
 // Markers of an episode: "Skip intro", "Next episode".
@@ -235,6 +237,11 @@ class Mel
     // (mel_main_svc); a new start from a list or play_action - the main one again.
     /** @var MelVia|null */
     public static $via = null;
+    // The fallback links of a start refused by the add-on of its row (mel_fb_links: the URLs, in memory only) and how
+    // far their checks went, until the check that ends them (a link plays; all refused - the dialog), their cancel or
+    // another start (mel_start_new).
+    /** @var MelFb|null */
+    public static $fb = null;
     // The list state of a TorrServer waiting dialog when it is not the list
     // on screen (a lazy episode, mel_next): its timer finds it by rid.
     /** @var MelState|null */
@@ -1597,6 +1604,26 @@ function mel_no_errors()
     return array('lines' => array(), 'more' => 0);
 }
 
+// Reason $line added to $errors: a line there already (or counted past MEL_ERRORS_MAX, in 'past') not again; else in
+// 'lines', past MEL_ERRORS_MAX counted in 'more' (and noted in 'past').
+/**
+ * @param MelErrors $errors
+ * @param string $line
+ * @return void
+ */
+function mel_errors_add(&$errors, $line)
+{
+    if (in_array($line, $errors['lines'], true) || isset($errors['past'][$line]))
+        return;
+    if (count($errors['lines']) < MEL_ERRORS_MAX)
+        $errors['lines'][] = $line;
+    else
+    {
+        $errors['more']++;
+        $errors['past'][$line] = true;
+    }
+}
+
 // How many different reasons.
 /**
  * @param MelErrors $errors
@@ -1732,21 +1759,12 @@ function mel_error_streams($streams)
 {
     $n = 0;
     $errors = mel_no_errors();
-    $seen = array();
     foreach ($streams as $st)
     {
         $sd = mel_arr($st, 'streamData');
         if (mel_str($sd, 'type') !== 'error')
             continue;
-        $line = mel_error_line($st, $sd);
-        if (!isset($seen[$line]))
-        {
-            $seen[$line] = true;
-            if (count($errors['lines']) < MEL_ERRORS_MAX)
-                $errors['lines'][] = $line;
-            else
-                $errors['more']++;
-        }
+        mel_errors_add($errors, mel_error_line($st, $sd));
         if (++$n > 3)
             continue;
         $e = mel_arr($sd, 'error');
@@ -1762,6 +1780,8 @@ function mel_error_streams($streams)
     }
     if ($n > 0)
         mel_log("error streams: $n");
+    // The lines past the limit are of this reply alone: not kept (thousands of add-ons failed: the memory of the Dune).
+    unset($errors['past']);
     return $errors;
 }
 
@@ -2131,6 +2151,21 @@ function mel_list_state($mv, $s, $e, $rows, $lang, $errors)
 
 // --- play_action of the supplier.
 
+// A new start (play_action, a release chosen in a list): what the start before left forgotten - its dialog of a
+// refusal (Mel::$alt), the service of its "Via <service>" (Mel::$via), its fallback links (Mel::$fb). The rest of the
+// slots of Mel live on by their own rules (their comments). Not Mel::$playing: it is of the playback, not of a start -
+// every vod_play of a start sets it anew (mel_playing), play_action resets it itself (mel_play_action), ENTER in a list
+// comes with no player on and a start refused there opens none.
+/**
+ * @return void
+ */
+function mel_start_new()
+{
+    Mel::$alt = null;
+    Mel::$via = null;
+    Mel::$fb = null;
+}
+
 // play_action $in; $hist: the episode of the history (mel_wh_pick) $in asks, null none - the own card (mel_oc_watch,
 // MelOcEp of mel_oc_pick), the main card (mel_wh_episode here). With no "Continue" its list opens at its release
 // (hash), or its online list at the row of its online record (key). $src: the id of the ready profile chosen by
@@ -2154,8 +2189,7 @@ function mel_list_state($mv, $s, $e, $rows, $lang, $errors)
 function mel_play_action($in, $hist = null, $src = '', $scr = null)
 {
     Mel::$playing = null;
-    Mel::$alt = null;
-    Mel::$via = null;
+    mel_start_new();
     mel_log_input($in);
 
     $mv = mel_movie($in);
@@ -2581,22 +2615,26 @@ function mel_btn_ok()
 // $buttons (mel_btn, 1 to 3, the first in focus; RETURN only closes), said once for both its looks - the dialog of the
 // shell, each button closes it, then its act (mel_close_and), and (mel_ask_say) over a screen of ours the dialog of
 // ours with icon $icon (k_icon_*) in tone $tone ('' grey, warn, err, ok), the same buttons with their icons, the act
-// after its close.
+// after its close. $tip: not null - a paragraph of its own after the text in the dialog of ours (as of mel_msg_say),
+// its lines after those of $parts in the dialog of the shell.
 /**
  * @param string $title
  * @param list<string> $parts
  * @param string $icon
  * @param string $tone
  * @param list<array{label: string, icon: string, act: MelAction|null}> $buttons
+ * @param string|null $tip
  * @return MelAction
  */
-function mel_ask($title, $parts, $icon, $tone, $buttons)
+function mel_ask($title, $parts, $icon, $tone, $buttons, $tip = null)
 {
     list($lines, $text) = mel_msg_parts($parts);
+    if ($tip !== null)
+        $lines = array_merge($lines, mel_dialog_lines($tip));
     $shell = array();
     foreach ($buttons as $b)
         $shell[$b['label']] = mel_close_and($b['act']);
-    return mel_ask_say(mel_dialog($title, $lines, $shell), $title, $text, $icon, $tone, $buttons);
+    return mel_ask_say(mel_dialog($title, $lines, $shell), $title, $text, $icon, $tone, $buttons, null, $tip);
 }
 
 // Window $a of the shell, whole as it is returned, is a window with an icon or buttons of its own - said so
@@ -2604,7 +2642,8 @@ function mel_ask($title, $parts, $icon, $tone, $buttons)
 // ('' none), icon $icon (k_icon_*) in tone $tone ('' grey, warn, err, ok) and $buttons (mel_btn, 1 to 3, the first in
 // focus; the act of each after the close). mel_ask, and a window whose look of the shell is not that of mel_ask (its
 // buttons and keys its own). $cancel: what the dialog of ours runs after its close by RETURN (null: it only closes).
-// Its shade is that of the screen under it (mel_dlg_open).
+// $tip: not null - $text and $tip two paragraphs (MelKit::dialog). Its shade is that of the screen under it
+// (mel_dlg_open).
 /**
  * @param MelAction $a
  * @param string $title
@@ -2613,12 +2652,16 @@ function mel_ask($title, $parts, $icon, $tone, $buttons)
  * @param string $tone
  * @param list<array{label: string, icon: string, act: MelAction|null}> $buttons
  * @param MelAction|null $cancel
+ * @param string|null $tip
  * @return MelAction
  */
-function mel_ask_say($a, $title, $text, $icon, $tone, $buttons, $cancel = null)
+function mel_ask_say($a, $title, $text, $icon, $tone, $buttons, $cancel = null, $tip = null)
 {
-    Mel::$dlg = array('shell' => $a, 'desc' => array('icon' => $icon, 'tone' => $tone, 'title' => $title,
-        'text' => $text, 'buttons' => $buttons, 'cancel' => $cancel));
+    $d = array('icon' => $icon, 'tone' => $tone, 'title' => $title, 'text' => $text, 'buttons' => $buttons,
+        'cancel' => $cancel);
+    if ($tip !== null)
+        $d['tip'] = $tip;
+    Mel::$dlg = array('shell' => $a, 'desc' => $d);
     return $a;
 }
 
@@ -2907,6 +2950,10 @@ function mel_handle_user_input($in)
         return mel_ts_menu($in);
     if ($control === 'ts_tick')
         return mel_ts_tick($in);
+    if ($control === 'fb_tick')
+        return mel_fb_tick($in);
+    if ($control === 'fb_cancel')
+        return mel_fb_cancel($in);
     if ($control === 'tsl_recent')
         return mel_tsl_recent($in);
     if ($control === 'tsl_tick')
@@ -2976,8 +3023,9 @@ class MelFw extends DunePluginFw
                 $data = mel_dlg_of($in, isset($in->control_id) ? $in->control_id : null, $data);
                 // "next", "lp_next" and "lib_next", a lazy episode under the player (mel_lazy_action): its vod_play
                 // not sooner than MEL_NEXT_MIN (mel_lazy_hold; "lazy_reply" is held already: its reply kept by
-                // mel_lazy_url, anew by mel_lazy_replied); no pf_check of them - the player is on, pf_check passed with
-                // its first start in this session, run_builtin from there not seen on the device.
+                // mel_lazy_url, anew by mel_lazy_replied; a start of "fb_tick" under the player by mel_fb_step); no
+                // pf_check of them - the player is on, pf_check passed with its first start in this session,
+                // run_builtin from there not seen on the device.
                 $c = isset($in->control_id) ? $in->control_id : '';
                 if (in_array($c, array('next', 'lp_next', 'lib_next'), true))
                     $data = mel_lazy_hold($data);

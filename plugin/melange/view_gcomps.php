@@ -2037,7 +2037,7 @@ function mel_gc_own()
 // The record of the screen (mel_gc_scr) of the list of releases or the online list whose own input $in of control
 // $control is: a key of its map or the action of an item of its panel (it comes after the close) - the reply to it is
 // shown over the list itself (mel_scr_of, main.php). null: no rid, or an input not of the screen - of a window of the
-// shell over it (its ticks and buttons: ts_tick, lp_tick, lp_cancel, lp_find, pre_via), of the player (finish, next,
+// shell over it (its ticks and buttons: ts_tick, fb_tick, fb_cancel, lp_tick, lp_cancel, lp_find, pre_via), of the player (finish, next,
 // lp_next), of the screen of the seasons (gc_chosen, lp_chosen). A live list: mel_gc_scr_live, its cursor not kept
 // (nothing follows a dialog but its close); a list gone: mel_gc_scr_gone.
 /**
@@ -2326,6 +2326,21 @@ function mel_gc_from($st, $room)
     return MelKit::row(array($i, $t), MEL_K_KEY_DOT_GAP, 'from');
 }
 
+// The blocks of the place MEL_GC_HEAD of list $st, $tt its words (mel_gc_places): the title (mel_gc_head_row) and the
+// row of the tabs with «Ошибки: N» (mel_gc_tabs_row) - of the full view (mel_gc_window) and of the count of the errors
+// anew back from the player (mel_gc_bar_update).
+/**
+ * @param MelState $st
+ * @param MelGcText $tt
+ * @return array<string, MelKitItem>
+ */
+function mel_gc_head_blocks($st, $tt)
+{
+    list($title, $ep) = mel_gc_title($st);
+    return array(MEL_GC_HEAD => mel_gc_head_row($title, $ep, mel_lpv_note($st)),
+        MEL_GC_TABS => mel_gc_tabs_row($st, $tt));
+}
+
 // The window of list $st with the cursor on line $sel of its lines (mel_gc_lv), $top first on the screen: the dense
 // page MEL_GC_PAGE (its places: mel_gc_places) over the fanart darkened (the shade MEL_K_C_SCRIM, the background of
 // the page), then the slot of the overlay, the last: "Действия" (mel_gc_menu) opens in it.
@@ -2341,12 +2356,9 @@ function mel_gc_window($st, $sel, $top)
     $lv = mel_gc_lv($st);
     $tt = mel_gc_text(mel_gc_lang($st));
     $cols = mel_gc_cols_st($st);
-    list($title, $ep) = mel_gc_title($st);
-    $head = mel_gc_head_row($title, $ep, mel_lpv_note($st));
-    $tabs = mel_gc_tabs_row($st, $tt);
     $foot = mel_gc_foot(mel_gc_hints($st, $lv, $tt, $sel), mel_gc_line_counter($lv, $sel));
-    $page = mel_gc_places(array(MEL_GC_POSTER => $mv['poster'],
-        MEL_GC_CARD => mel_gc_card_group(mel_gc_line_box($st, $lv, $sel)), MEL_GC_HEAD => $head, MEL_GC_TABS => $tabs,
+    $page = mel_gc_places(mel_gc_head_blocks($st, $tt) + array(MEL_GC_POSTER => $mv['poster'],
+        MEL_GC_CARD => mel_gc_card_group(mel_gc_line_box($st, $lv, $sel)),
         MEL_GC_FOOT => $foot, MEL_GC_LIST => mel_gc_lines_box($st, $lv, $sel, $top, $tt, $cols),
         MEL_GC_BAR => mel_gc_bar($top, $lv['l'], MEL_GC_VIS)), '');
     $d = $page['defs'];
@@ -2404,7 +2416,7 @@ function mel_gc_changes_act($ch, $sel, $top)
 // event - one shell log, unverified; mel_wh_seen); the rows on the screen whose share or mark changed redrawn - the
 // release played $hash (mel_row_rel; one may come in several rows: RD and TorBox; mel_row_takes_bar) and the one the
 // mark leaves (a series: the release of the latest record goes to the one played); all of them when the column of the
-// mark comes or goes (mel_gc_cols); else null.
+// mark comes or goes (mel_gc_cols); the head when the count of the errors is not the one drawn (gc_errn); else null.
 /**
  * @param MelState $st
  * @param string $hash
@@ -2455,7 +2467,47 @@ function mel_gc_bar_update($st, $hash)
         if ($cols !== $was_cols || $share != mel_gc_share($old, $r, $st) || $seen !== mel_gc_seen($old, $r, $st))
             $ch[] = mel_gc_line_change($j, mel_gc_row_items($r, $tt, $cols, $j === $sel, $share, $seen));
     }
+    // Errors added during the playback (an add-on that gave no video, mel_fb_refuse): the head anew.
+    $head = mel_gc_head_change($st, 'finish');
+    if ($head)
+        $ch[] = $head;
     return $ch ? mel_gc_changes_act($ch, $sel, $top) : null;
+}
+
+// The head of live list $st with «Ошибки: N» anew, its place alone, when the count of its errors is not the one drawn
+// (gc_errn): the change, that count noted as drawn, logged "<$what>: errors A -> B, the head redrawn"; else null. Back
+// from the player (mel_gc_bar_update) and the ends of the fallback links over the list (mel_gc_head_act).
+/**
+ * @param MelState $st
+ * @param string $what
+ * @return MelGcChange|null
+ */
+function mel_gc_head_change($st, $what)
+{
+    $errn = mel_errors_total($st['errors']);
+    if (!isset($st['gc_errn']) || $errn === $st['gc_errn'] || !Mel::$state)
+        return null;
+    Mel::$state['gc_errn'] = $errn;
+    mel_log("$what: errors {$st['gc_errn']} -> $errn, the head redrawn");
+    return mel_gc_kids_change(mel_gc_places(mel_gc_head_blocks($st, mel_gc_text(mel_gc_lang($st)))),
+        MelKit::place_id(MEL_GC_PAGE, MEL_GC_HEAD));
+}
+
+// change_gcomps of the head of live list $st anew (mel_gc_head_change, logged as $what) at its last cursor - of the
+// online list when it is the view (lp_on: mel_lpv_pos), else of the list of releases (mel_gc_pos), as
+// mel_gc_scr_live; the count drawn the same: null. The ends of the fallback links over the list (mel_fb_head).
+/**
+ * @param MelState $st
+ * @param string $what
+ * @return MelAction|null
+ */
+function mel_gc_head_act($st, $what)
+{
+    $ch = mel_gc_head_change($st, $what);
+    if (!$ch)
+        return null;
+    list($sel, $top) = !empty($st['lp_on']) && isset($st['lp']) ? mel_lpv_pos($st['lp'], null) : mel_gc_pos($st, null);
+    return mel_gc_changes_act(array($ch), $sel, $top);
 }
 
 // get_folder_view of a live list ($st matches the media_url).
@@ -2477,6 +2529,9 @@ function mel_gc_folder_view($st, $sel_state)
     // The columns too, counted once a full view (mel_gc_cols_st).
     $st['gc_cols'] = Mel::$state['gc_cols'] = mel_gc_cols($st['rows'], mel_gc_text(mel_gc_lang($st)),
         mel_gc_marked($st, $st['gc_prog']));
+    // The count of the errors drawn (mel_gc_tabs_row): back from the player another one redraws the head
+    // (mel_gc_bar_update).
+    Mel::$state['gc_errn'] = mel_errors_total($st['errors']);
     // A view anew under an open panel: its state is not that of this view (the close would put back the old map).
     mel_ovl_drop($st['rid']);
     list($acts) = mel_gc_screen($st, $sel);
@@ -2809,9 +2864,9 @@ function mel_gc_input($in)
         $row = mel_gc_row_of($lv, $sel);
         if ($in->control_id === 'gc_info')
             return mel_info_open($st, $row);
-        // A new start: the main Debrid again, not one of "Via <service>" before.
-        Mel::$alt = null;
-        Mel::$via = null;
+        // A new start: the main Debrid again, not one of "Via <service>" before. mel_start_new forgets Mel::$alt,
+        // Mel::$via and Mel::$fb of the start before; its other call is in mel_play_action (main.php).
+        mel_start_new();
         // A release chosen: from the place of the latest record of the movie or episode (mel_place).
         $r = $st['rows'][$row];
         // A P2P stream (no URL, infoHash only): through TorrServer.

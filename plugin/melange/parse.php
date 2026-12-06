@@ -2130,6 +2130,8 @@ function mel_rows_sort($rows, $key, $rev = false)
 // order given, at most MEL_ADDONS_MAX; an add-on once (names compared whole,
 // ignoring case); items that are not an object with a visible string name are
 // left out. Fewer than 2 add-ons: array() - the screens show 'addon' as before.
+// The same items of streamData.sources are read by mel_fb_links (fallback.php,
+// their url) under the same limit MEL_ADDONS_SCAN.
 /**
  * @param array<mixed> $src
  * @param string $svc
