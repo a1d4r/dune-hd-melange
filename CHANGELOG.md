@@ -2,7 +2,7 @@
 
 **English version**
 
-## Unreleased
+## 0.77.0 — 07.12.2026
 - **When an addon doesn't return the video, Melange tries the others.** If an addon doesn't return the video of a Debrid release (a placeholder, an error of the addon's server or a timeout), Melange tries the same release from the other addons of the config by itself. The "Starting via Debrid" window says "Comet didn't return the video, trying Torrentio…", and "Cancel" stops the attempts. The error window appears only when none of them returns the video, with "No video from: Comet, Torrentio" under the reason. This works when you start a release from the list, from Continue Watching (for a cached release) and for the next episode during playback, where "Cancel" stops the player. When you start a release from the list, its "Addon errors" then show which addon didn't return the video: "Comet: didn't return the video". The other addons' links come from the Melange server; on other AIOStreams servers everything works as before.
 - Fixed: with a login and password on TorrServer, the player never got past "Buffering". Melange now puts them in the stream link it gives the player, so the Dune can ask TorrServer how much is loaded. The Dune writes this link to its own log; "Download the log" hides the login and password there.
 - **TorrServer over https.** The TorrServer address on the settings page can now start with `https://`: `https://ts.example.com` (port 443 if none is given) or `https://ts.example.com:8443`. The login and password then go over the network encrypted. A self-signed certificate will not work. If the certificate is not accepted, "Check" says what it needs. If the port does not match the scheme, "Check" says which one to use. `http://` addresses work as before.
@@ -437,7 +437,7 @@ First public release. What it does:
 
 **Russian version**
 
-## Не выпущено
+## 0.77.0 — 07.12.2026
 - **Если аддон не отдал видео, Melange пробует другие.** Когда аддон не отдаёт видео раздачи Debrid (заглушка, ошибка сервера аддона или тайм-аут), Melange сам пробует ту же раздачу у других аддонов конфига. Окно «Запуск через Debrid» пишет «Comet не отдал видео, пробуем Torrentio…», кнопка «Отмена» прерывает попытки. Окно ошибки появляется, только если видео не отдал ни один, и под причиной в нём строка «Не отдали видео: Comet, Torrentio». Это работает при запуске из списка раздач, из «Продолжить просмотр» (если раздача в кэше) и для следующей серии во время просмотра; там «Отмена» останавливает плеер. Если раздачу запустили из списка, в его «Ошибках аддонов» потом видно, какой аддон не отдал видео: «Comet: не отдал видео». Ссылки других аддонов отдаёт сервер Melange; на остальных серверах AIOStreams всё как раньше.
 - Исправлено: если у TorrServer задан логин и пароль, плеер навсегда застревал на «Буферизации». Теперь Melange вписывает их в ссылку на поток для плеера, и Дюна может спросить у TorrServer, сколько уже загружено. Эту ссылку Дюна пишет в свой лог; «Скачать лог» прячет в ней логин и пароль.
 - **TorrServer по https.** Адрес TorrServer на странице настроек теперь может начинаться с `https://`: `https://ts.example.com` (без порта — 443) или `https://ts.example.com:8443`. Логин и пароль тогда идут по сети зашифрованными. Самоподписанный сертификат не подойдёт. Если сертификат не принят, «Проверить» напишет, какой нужен. Если порт не совпадает со схемой, «Проверить» подскажет, какой нужен. Адреса с `http://` работают как раньше.
