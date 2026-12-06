@@ -228,7 +228,7 @@ parameters:
         # series: a reply of an episode.
         # untier: rows of the tier made of the main list by a copy of it. tw: the key of a file (mel_twin_key) => the index of its
         # first row and its releases; twin_of: the index of a row of another release => that of the first row (mel_twin_add).
-        MelMerge: 'array{g: array<int, array{keys: list<MelMergeKey>, svcs: list<string>}>, hash: array<string, list<int>>, name: array<string, list<int>>, by_hash: int, by_name: int, untier: int, series: bool, tw: array<string, array{int, int}>, twin_of: array<int, int>}'
+        MelMerge: 'array{g: array<int, array{keys: list<MelMergeKey>, svcs: list<string>}>, hash: array<string, list<int>>, name: array<string, list<int>>, by_hash: int, by_name: int, untier: int, series: bool, tw: array<string, int>, tw_h: array<int, list<string>>, tw_m: array<int, list<int>>, twin_of: array<int, int>}'
         # The reason of a row of the tier (mel_tier_why, parse.php): the code of the server ('' not of
         # letters), the years of the release, of the title and the end of those of the title (null: none).
         MelTierWhy: 'array{code: string, ry: int|null, ty: int|null, te: int|null}'
@@ -502,7 +502,7 @@ parameters:
         # state of the start, its row, the position, under the player or not, rid of the
         # screen under the player to note (mel_playing; '' none), the services of the row
         # refused on this start, the infoHashes refused on it, the row offered and the release of it (mel_pre_twin, -1 none).
-        MelAlt: 'array{st: MelState, i: int, pos: int, lazy: bool, from: string, tried: list<string>, bad: list<string>, twin: int, twin_k: int}'
+        MelAlt: 'array{st: MelState, i: int, rel: int, pos: int, lazy: bool, from: string, tried: list<string>, bad: list<string>, twin: int, twin_k: int}'
         # The service chosen by "Via <service>" for this viewing (Mel::$via, mel_pre_via).
         MelVia: 'array{k: string, hash: string, svc: string}'
         # Params of the window of TorrServer in the player (mel_tsi_params, ts_info.php).

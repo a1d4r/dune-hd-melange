@@ -351,7 +351,8 @@ function mel_jacred($rows, $mv, $s, $e)
 // Rows get what an old row with the same hash has (mel_fill_tracks; JacRed of
 // the season: a release has the same tracks, resolution and trackers in every
 // episode): the first old row of the hash with tracks, else the first of it - by every infoHash of the row
-// (mel_row_hashes). Those of JacRed (tracks_jr) take the place of the own tracks too, as mel_jacred.
+// (mel_row_hashes), the trackers of that release only (mel_rel_trackers). Those of JacRed (tracks_jr) take the place of
+// the own tracks too, as mel_jacred.
 /**
  * @param list<MelRow> $rows
  * @param list<MelRow> $old
@@ -367,10 +368,38 @@ function mel_carry_tracks($rows, $old)
             if (isset($by[$h]) && ($by[$h]['tracks'] || !$r['tracks']))
                 continue;
             $by[$h] = array('tracks' => $r['tracks'], 'subs' => $r['tracks'] ? $r['subs'] : array(),
-                'res' => $r['resolution'], 'trackers' => $r['trackers'], 'tracks_jr' => !empty($r['tracks_jr']));
+                'res' => $r['resolution'], 'trackers' => mel_rel_trackers($r, $h), 'tracks_jr' => !empty($r['tracks_jr']));
         }
     }
     return mel_fill_tracks($rows, $by);
+}
+
+// The trackers of the release of infoHash $h of row $r: of a row of several releases those of its snapshot
+// (mel_twin_row, JacRed added by mel_fill_tracks), else those of the row.
+/**
+ * @param MelRow $r
+ * @param string $h
+ * @return list<string>
+ */
+function mel_rel_trackers($r, $h)
+{
+    foreach (isset($r['releases']) ? $r['releases'] : array() as $x)
+    {
+        if ($x['hash'] === $h)
+            return $x['trackers'];
+    }
+    return $r['trackers'];
+}
+
+// Tracks of JacRed (tracks_jr) of $m (MelTracks) that tell a language or a title (mel_jr_tracks_tell): they take the
+// place of other tracks (mel_fill_tracks, mel_fill_of).
+/**
+ * @param MelTracks $m
+ * @return bool
+ */
+function mel_jr_tells($m)
+{
+    return !empty($m['tracks_jr']) && mel_jr_tracks_tell($m['tracks']);
 }
 
 // Tracks $tracks tell something of the audio: a language or a title of one of
@@ -422,8 +451,8 @@ function mel_jr_name_subs($r)
 // row of none, JacRed its own to a row of no subtitles whose tracks it does not
 // take. The audio badge of the tracks taken or of
 // JacRed, its resolution and its trackers whatever the tracks: each when the
-// row has none. A row of several releases of its file: what $by_hash has of any of them (mel_fill_of), the
-// trackers of all (mel_twin_trackers).
+// row has none. A row of several releases of its file: what $by_hash has of any of them (mel_fill_of); the trackers
+// of $by_hash to each release of none in its snapshot (releases[x]), the row those of all (mel_twin_trackers).
 /**
  * @param list<MelRow> $rows
  * @param array<string, MelTracks> $by_hash
@@ -437,7 +466,7 @@ function mel_fill_tracks($rows, $by_hash)
         if (!$m)
             continue;
         $jr = !empty($m['tracks_jr']);
-        $took = $m['tracks'] && (!$r['tracks'] || ($jr && mel_jr_tracks_tell($m['tracks'])));
+        $took = $m['tracks'] && (!$r['tracks'] || mel_jr_tells($m));
         if ($took)
         {
             $rows[$i]['tracks'] = $m['tracks'];
@@ -469,7 +498,17 @@ function mel_fill_tracks($rows, $by_hash)
         }
         // Its trackers (an add-on that names no tracker: its name stood there).
         if (isset($r['releases']))
-            $rows[$i]['trackers'] = mel_twin_trackers($r, $by_hash);
+        {
+            $rels = array();
+            foreach ($r['releases'] as $x)
+            {
+                if (!$x['trackers'] && isset($by_hash[$x['hash']]))
+                    $x['trackers'] = $by_hash[$x['hash']]['trackers'];
+                $rels[] = $x;
+            }
+            $rows[$i]['releases'] = $rels;
+            $rows[$i]['trackers'] = mel_twin_trackers($rows[$i]);
+        }
         else if (!$r['trackers'] && $m['trackers'])
             $rows[$i]['trackers'] = $m['trackers'];
     }
@@ -478,7 +517,7 @@ function mel_fill_tracks($rows, $by_hash)
 
 // What $by_hash (mel_fill_tracks) has of the release of row $r, null none. A row of several releases of its file
 // (mel_twin_row): of the first of them $by_hash has (the one on top first, mel_row_hashes), the tracks with their
-// subtitles of the first with tracks - of JacRed that tell a language or a title (mel_jr_tracks_tell) before others -,
+// subtitles of the first with tracks - of JacRed that tell a language or a title (mel_jr_tells) before others -,
 // the resolution of the first with one.
 /**
  * @param MelRow $r
@@ -498,8 +537,7 @@ function mel_fill_of($r, $by_hash)
             $m = $x;
             continue;
         }
-        $jr = !empty($x['tracks_jr']) && mel_jr_tracks_tell($x['tracks']);
-        if ($x['tracks'] && (!$m['tracks'] || ($jr && !(!empty($m['tracks_jr']) && mel_jr_tracks_tell($m['tracks'])))))
+        if ($x['tracks'] && (!$m['tracks'] || (mel_jr_tells($x) && !mel_jr_tells($m))))
         {
             $m['tracks'] = $x['tracks'];
             $m['subs'] = $x['subs'];

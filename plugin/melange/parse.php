@@ -1180,7 +1180,7 @@ function mel_merge_group($keys, $k)
     return $by;
 }
 
-// The state of mel_row_merge over one reply, of an episode: $series; of mel_twin_add too (tw, twin_of).
+// The state of mel_row_merge over one reply, of an episode: $series; of mel_twin_add too (tw, tw_h, tw_m, twin_of).
 /**
  * @param bool $series
  * @return MelMerge
@@ -1188,7 +1188,7 @@ function mel_merge_group($keys, $k)
 function mel_merge_start($series)
 {
     return array('g' => array(), 'hash' => array(), 'name' => array(), 'by_hash' => 0, 'by_name' => 0, 'untier' => 0,
-        'series' => $series, 'tw' => array(), 'twin_of' => array());
+        'series' => $series, 'tw' => array(), 'tw_h' => array(), 'tw_m' => array(), 'twin_of' => array());
 }
 
 // The row of $mx (mel_merge_start) copy $k (mel_merge_key) joins: of the file
@@ -1288,17 +1288,21 @@ function mel_row_merge(&$rows, &$mx, $r)
 // --- One row of a file of several releases (the owner 06.12.2026): the rows of one file - its name as it is and the
 // size in bytes - of other infoHashes, each with a URL of Debrid, are one row (mel_twin_fold). The release on top plays
 // (mel_twin_best), the others fill what it lacks (mel_twin_fill). Such a row keeps its releases in 'releases' (MelRel,
-// the reply order) and the index of the one on top in 'release': the fields of mel_rel_of of the row are those of that
-// release (mel_row_release), but 'trackers' - of all of them (mel_twin_trackers). Not P2P (TorrServer: no cache to
-// pick by), not a row of no infoHash (mel_row_merge joins those by the name already). mel_fetch appends a row of
-// another release of a file to the rows as any (mel_row_merge joins its copies on other services to it), not counted
-// against MEL_MAX_ROWS, and folds them after the reply.
+// the reply order) and the index of the one on top in 'release': the fields of mel_row_release_of of the row are those
+// of that release (mel_row_release), but 'trackers' - of all of them (mel_twin_trackers). The truth is in the flat
+// fields of the row; releases[x] is a snapshot of each, for its infoHash, its copies and its trackers, so
+// mel_row_release($r, $r['release']) changes nothing. Not P2P (TorrServer: no cache to pick by), not a row of no
+// infoHash (mel_row_merge joins those by the name already), not a .vob (VTS_01_1.VOB of each DVD is often of one size,
+// as in mel_merge_same). mel_fetch appends every row of a file - another release or another row of an infoHash there
+// already, wherever it comes - to the rows as any (mel_row_merge joins its copies on other services to it); the rows
+// of a file of two infoHashes or more take no place against MEL_MAX_ROWS (mel_twin_free) and are folded after the
+// reply, one row of each infoHash among the releases (mel_twin_row). A file of one infoHash keeps its rows.
 
 // Releases of one file in a row at most; the next ones are rows of their own.
 define('MEL_TWIN_MAX', 8);
 
 // The key of the file of stream $st (mel_twin_find): "<name>\0<bytes>" of a stream with an infoHash, an http(s) URL,
-// a file name and a size; '' else.
+// a file name not of a .vob and a size; '' else.
 /**
  * @param array<mixed> $st
  * @return string
@@ -1307,30 +1311,35 @@ function mel_twin_key($st)
 {
     $file = mel_st_file($st);
     $size = mel_num(mel_st_size($st));
-    return mel_st_hash($st) !== '' && $file !== '' && $size > 0 && preg_match('~^https?://~', mel_str($st, 'url')) ?
+    return mel_st_hash($st) !== '' && $file !== '' && strtolower(substr($file, -4)) !== '.vob' && $size > 0 &&
+        preg_match('~^https?://~', mel_str($st, 'url')) ?
         $file . "\x00" . sprintf('%.0f', $size) : '';
 }
 
-// The row of $rows stream $st is another release of (mel_twin_key; $mx['tw']: the key => the index of the first row of
-// the file and its releases so far) -> its index; -1 none: no row of the file, the infoHash of that row, MEL_TWIN_MAX
-// releases there.
+// The first row of $rows of the file of stream $st (mel_twin_key; $mx['tw']: the key => the index of the first row of
+// the file, $mx['tw_h']: that index => the infoHashes of the file so far) -> its index; -1 none: no row of the file, a
+// new infoHash and MEL_TWIN_MAX of them there; $cut (the rows of the list made, mel_fetch): an infoHash there already
+// of a file of one infoHash so far (it would be a row of its own, past the cut).
 /**
  * @param MelMerge $mx
  * @param list<MelRow> $rows
  * @param array<mixed> $st
+ * @param bool $cut
  * @return int
  */
-function mel_twin_find($mx, $rows, $st)
+function mel_twin_find($mx, $rows, $st, $cut = false)
 {
     $k = mel_twin_key($st);
     if ($k === '' || !isset($mx['tw'][$k]))
         return -1;
-    list($f, $n) = $mx['tw'][$k];
-    return isset($rows[$f]) && $rows[$f]['hash'] !== mel_st_hash($st) && $n < MEL_TWIN_MAX ? $f : -1;
+    $f = $mx['tw'][$k];
+    $hs = $mx['tw_h'][$f];
+    $there = in_array(mel_st_hash($st), $hs, true);
+    return isset($rows[$f]) && ($there ? !$cut || count($hs) > 1 : count($hs) < MEL_TWIN_MAX) ? $f : -1;
 }
 
-// Row $gi of stream $st appended: a release of the file of row $f (mel_twin_find; -1: none) noted in $mx['twin_of'],
-// else the first row of its file.
+// Row $gi of stream $st appended: a row of the file of row $f (mel_twin_find; -1: none) noted in $mx['twin_of'], its
+// infoHash among those of the file; else the first row of its file.
 /**
  * @param MelMerge $mx
  * @param int $gi
@@ -1343,31 +1352,45 @@ function mel_twin_add(&$mx, $gi, $st, $f)
     $k = mel_twin_key($st);
     if ($k === '')
         return;
+    $h = mel_st_hash($st);
     if ($f >= 0 && isset($mx['tw'][$k]))
     {
         $mx['twin_of'][$gi] = $f;
-        $mx['tw'][$k] = array($mx['tw'][$k][0], $mx['tw'][$k][1] + 1);
+        if (!in_array($h, $mx['tw_h'][$f], true))
+            $mx['tw_h'][$f][] = $h;
+        $mx['tw_m'][$f][] = $gi;
     }
     else if (!isset($mx['tw'][$k]))
-        $mx['tw'][$k] = array($gi, 1);
+    {
+        $mx['tw'][$k] = $gi;
+        $mx['tw_h'][$gi] = array($h);
+    }
 }
 
-// Rows of other releases (mel_twin_add) of the main list now: a copy of the main list makes one of it (mel_row_merge).
+// Rows noted by mel_twin_add that take no place (those of a file of two infoHashes or more, folded after the reply), of
+// the main list only if $main (a copy of the main list makes one of it: mel_row_merge).
 /**
  * @param list<MelRow> $rows
  * @param MelMerge $mx
+ * @param bool $main
  * @return int
  */
-function mel_twin_main($rows, $mx)
+function mel_twin_free($rows, $mx, $main)
 {
     $n = 0;
-    foreach ($mx['twin_of'] as $gi => $f)
-        $n += isset($rows[$gi]) && !$rows[$gi]['tier'] ? 1 : 0;
+    foreach ($mx['tw_m'] as $f => $gis)
+    {
+        if (count($mx['tw_h'][$f]) < 2)
+            continue;
+        foreach ($gis as $gi)
+            $n += isset($rows[$gi]) && (!$main || !$rows[$gi]['tier']) ? 1 : 0;
+    }
     return $n;
 }
 
-// Rows $rows with those of other releases ($twin_of: index => the index of the first row of the file) folded into the
-// first one (mel_twin_row), in the order of the first rows.
+// Rows $rows with the other rows of a file of two infoHashes or more ($twin_of: index => the index of the first row of
+// the file) folded into the first one (mel_twin_row), in the order of the first rows; a file of one infoHash keeps its
+// rows where they are.
 /**
  * @param list<MelRow> $rows
  * @param array<int, int> $twin_of
@@ -1378,35 +1401,75 @@ function mel_twin_fold($rows, $twin_of)
     $more = array();
     foreach ($twin_of as $gi => $f)
         $more[$f][] = $gi;
+    $m = array();
+    foreach ($more as $f => $gis)
+    {
+        $g = array($rows[$f]);
+        foreach ($gis as $t)
+            $g[] = $rows[$t];
+        if (count(array_unique(array_map('mel_row_hash', $g))) > 1)
+            $m[$f] = $g;
+    }
     $out = array();
     foreach ($rows as $gi => $r)
     {
-        if (isset($twin_of[$gi]))
+        if (isset($twin_of[$gi]) && isset($m[$twin_of[$gi]]))
             continue;
-        $m = array($r);
-        foreach (isset($more[$gi]) ? $more[$gi] : array() as $t)
-            $m[] = $rows[$t];
-        $out[] = count($m) > 1 ? mel_twin_row($m) : $r;
+        $out[] = isset($m[$gi]) ? mel_twin_row($m[$gi]) : $r;
     }
     return $out;
 }
 
-// Rows $m of one file of other releases (the reply order) -> one row: that of mel_twin_best, what it lacks of the
-// others in their order (mel_twin_fill), the trackers of all (mel_twin_trackers); of the main list if one of them is.
+// The infoHash of row $r (mel_twin_fold).
+/**
+ * @param MelRow $r
+ * @return string
+ */
+function mel_row_hash($r)
+{
+    return $r['hash'];
+}
+
+// Rows $m of one file (the reply order, two infoHashes or more) -> one row. A release of each infoHash: its first row
+// cached, else its first row, what it lacks of the other rows of the infoHash (mel_twin_fill: those not cached, or of
+// a service there, mel_row_merge did not join). The row: the release of mel_twin_best, what it lacks of the others in
+// their order (mel_twin_fill), the trackers of all (mel_twin_trackers); of the main list if one of the rows is.
 /**
  * @param non-empty-list<MelRow> $m
  * @return MelRow
  */
 function mel_twin_row($m)
 {
-    $b = mel_twin_best($m);
-    $row = $m[$b];
-    $rels = array();
-    foreach ($m as $i => $x)
+    $by = array();
+    foreach ($m as $x)
     {
-        $rels[] = mel_rel_of($x);
+        $h = $x['hash'];
+        if (!isset($by[$h]))
+            $by[$h] = array();
+        if ($x['cached'] === true && !($by[$h] && $by[$h][0]['cached'] === true))
+            array_unshift($by[$h], $x);
+        else
+            $by[$h][] = $x;
+    }
+    $one = array();
+    foreach ($by as $xs)
+    {
+        $rel = $xs[0];
+        foreach (array_slice($xs, 1) as $x)
+            $rel = mel_twin_fill($rel, $x);
+        $one[] = $rel;
+    }
+    $b = mel_twin_best($one);
+    $row = $one[$b];
+    $rels = array();
+    foreach ($one as $i => $x)
+    {
+        $rels[] = mel_row_release_of($x);
         if ($i !== $b)
             $row = mel_twin_fill($row, $x);
+    }
+    foreach ($m as $x)
+    {
         if (!$x['tier'])
         {
             $row['tier'] = false;
@@ -1415,7 +1478,7 @@ function mel_twin_row($m)
     }
     $row['releases'] = $rels;
     $row['release'] = $b;
-    $row['trackers'] = mel_twin_trackers($row, array());
+    $row['trackers'] = mel_twin_trackers($row);
     return $row;
 }
 
@@ -1507,14 +1570,13 @@ function mel_twin_fill($row, $x)
     return $row;
 }
 
-// The trackers of the releases of row $r (mel_twin_row): of each its own, none - those of $by_hash of its infoHash
-// (JacRed, mel_fill_tracks); the one on top first, then the others in their order, each once ignoring case.
+// The trackers of the releases of row $r (mel_twin_row): of each those of its snapshot (its own; JacRed of none, added
+// by mel_fill_tracks); the one on top first, then the others in their order, each once ignoring case.
 /**
  * @param MelRow $r
- * @param array<string, MelTracks> $by_hash
  * @return list<string>
  */
-function mel_twin_trackers($r, $by_hash)
+function mel_twin_trackers($r)
 {
     $rels = isset($r['releases']) ? $r['releases'] : array();
     $top = isset($r['release']) ? $r['release'] : -1;
@@ -1524,8 +1586,7 @@ function mel_twin_trackers($r, $by_hash)
     $seen = array();
     foreach ($rels as $x)
     {
-        $trs = $x['trackers'] || !isset($by_hash[$x['hash']]) ? $x['trackers'] : $by_hash[$x['hash']]['trackers'];
-        foreach ($trs as $t)
+        foreach ($x['trackers'] as $t)
         {
             $key = mb_strtolower($t, 'UTF-8');
             if (!isset($seen[$key]))
@@ -1544,7 +1605,7 @@ function mel_twin_trackers($r, $by_hash)
  * @param MelRow $r
  * @return MelRel
  */
-function mel_rel_of($r)
+function mel_row_release_of($r)
 {
     $out = array('hash' => $r['hash'], 'cached' => $r['cached'], 'seeders' => $r['seeders'], 'age' => $r['age'],
         'url' => $r['url'], 'service' => $r['service'], 'addon' => $r['addon'], 'addons' => $r['addons'],
@@ -1558,7 +1619,7 @@ function mel_rel_of($r)
     return $out;
 }
 
-// Row $r with release $i of its releases on top (mel_rel_of: its fields but the trackers); a row of one release, an
+// Row $r with release $i of its releases on top (mel_row_release_of: its fields but the trackers); a row of one release, an
 // index of none: $r as it is.
 /**
  * @param MelRow $r
@@ -1578,6 +1639,42 @@ function mel_row_release($r, $i)
     }
     $r['release'] = $i;
     return $r;
+}
+
+// Row $r with its release of infoHash $h on top (mel_row_release: the release of a history through TorrServer, whose
+// magnet is of the infoHash on top); none of it: $r as it is.
+/**
+ * @param MelRow $r
+ * @param string $h
+ * @return MelRow
+ */
+function mel_row_release_hash($r, $h)
+{
+    foreach (isset($r['releases']) ? $r['releases'] : array() as $i => $x)
+    {
+        if ($h !== '' && $x['hash'] === $h)
+            return mel_row_release($r, $i);
+    }
+    return $r;
+}
+
+// Row $r with its release of the most seeders on top, the one on top for equal ones (mel_row_release: "Watch via
+// TorrServer" of a row of several releases - no cache to pick by there); a row of one release as it is.
+/**
+ * @param MelRow $r
+ * @return MelRow
+ */
+function mel_row_seeded($r)
+{
+    if (!isset($r['releases'], $r['release']))
+        return $r;
+    $b = $r['release'];
+    foreach ($r['releases'] as $i => $x)
+    {
+        if (intval($x['seeders']) > intval($r['releases'][$b]['seeders']))
+            $b = $i;
+    }
+    return mel_row_release($r, $b);
 }
 
 // The infoHashes of row $r: its own, then those of its other releases (mel_twin_row), each once; '' none.
