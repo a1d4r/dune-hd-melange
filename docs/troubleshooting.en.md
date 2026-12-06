@@ -106,6 +106,9 @@ First press **"Check"** in the "TorrServer" section of the settings page ([Torre
 | "No answer: connection refused: TorrServer is not running at this address" | TorrServer on another device is not running, or the address is wrong |
 | "No answer within 3 s", "No answer" | check the address and that the device with TorrServer is on |
 | "It answered HTTP …: not a TorrServer?" | another program is at this address: check the port |
+| "The TorrServer certificate is not accepted: a self-signed one will not do" | the address starts with `https://`, and TorrServer has a self-signed certificate. Use a certificate browsers trust (Let's Encrypt, for example) or start the address with `http://` |
+| "This is the http port: put the https port in the address or start it with http://" | the address starts with `https://`, but its port is the http one |
+| "This is the https port: put the http port in the address" | the address starts with `http://`, but its port is the https one |
 | "Not a TorrServer MatriX (an old 1.1?)" | update TorrServer to MatriX |
 | "TorrServe Silo is not supported: install TorrServe MatriX" | TorrServe Silo answers at this address, and Melange does not work with it: install TorrServe MatriX ([Quick start](start.en.md#manually)) |
 | "TorrServer asks for a login and password" | enter them in "Login" and "Password" |
