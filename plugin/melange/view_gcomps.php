@@ -2450,17 +2450,30 @@ function mel_gc_bar_update($st, $hash)
         if ($cols !== $was_cols || $share != mel_gc_share($old, $r, $st) || $seen !== mel_gc_seen($old, $r, $st))
             $ch[] = mel_gc_line_change($j, mel_gc_row_items($r, $tt, $cols, $j === $sel, $share, $seen));
     }
-    // Errors added during the playback (an add-on that gave no video, mel_fb_refuse): the head with «Ошибки: N» anew,
-    // its place alone.
-    $errn = mel_errors_total($st['errors']);
-    if (isset($st['gc_errn']) && $errn !== $st['gc_errn'])
-    {
-        Mel::$state['gc_errn'] = $errn;
-        mel_log("finish: errors {$st['gc_errn']} -> $errn, the head redrawn");
-        $head = mel_gc_places(mel_gc_head_blocks($st, $tt));
-        $ch[] = mel_gc_kids_change($head, MelKit::place_id(MEL_GC_PAGE, MEL_GC_HEAD));
-    }
+    // Errors added during the playback (an add-on that gave no video, mel_fb_refuse): the head anew.
+    $head = mel_gc_head_change($st, 'finish');
+    if ($head)
+        $ch[] = $head;
     return $ch ? mel_gc_changes_act($ch, $sel, $top) : null;
+}
+
+// The head of live list $st with «Ошибки: N» anew, its place alone, when the count of its errors is not the one drawn
+// (gc_errn): the change, that count noted as drawn, logged "<$what>: errors A -> B, the head redrawn"; else null. Back
+// from the player (mel_gc_bar_update) and the ends of the fallback links over the list (mel_fb_head).
+/**
+ * @param MelState $st
+ * @param string $what
+ * @return MelGcChange|null
+ */
+function mel_gc_head_change($st, $what)
+{
+    $errn = mel_errors_total($st['errors']);
+    if (!isset($st['gc_errn']) || $errn === $st['gc_errn'] || !Mel::$state)
+        return null;
+    Mel::$state['gc_errn'] = $errn;
+    mel_log("$what: errors {$st['gc_errn']} -> $errn, the head redrawn");
+    return mel_gc_kids_change(mel_gc_places(mel_gc_head_blocks($st, mel_gc_text(mel_gc_lang($st)))),
+        MelKit::place_id(MEL_GC_PAGE, MEL_GC_HEAD));
 }
 
 // get_folder_view of a live list ($st matches the media_url).
