@@ -11,7 +11,8 @@
 // ~36 MB in a 64-bit PHP 5.3, about half of it on the Dune (MEL_TSL_MEM lets them in), and their read and the build of
 // the screen stay within MEL_TSL_LIST_S.
 define('MEL_TSL_MAX', 1008);
-// The total s of the request of the list (its connect 1 s, mel_ts_call: TorrServer down fails in 1 s); a list cut by it
+// The total s of the request of the list (its connect 1 s, 2 s over https: mel_ts_wait_s;
+// mel_ts_call: TorrServer down fails in that time); a list cut by it
 // shows what came. The parse runs in the callback of curl (MelTslScan::feed), inside this time, and on the ARM of the Dune
 // it is ~2x slower than on a PC: 10 s let a long list in whole.
 define('MEL_TSL_LIST_S', 10);
