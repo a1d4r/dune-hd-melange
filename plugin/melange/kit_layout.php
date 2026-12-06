@@ -318,12 +318,27 @@ class MelKitLayout
      */
     public static function wrap($s, $px, $face, $w, $n)
     {
+        list($lines) = self::wrapped($s, $px, $face, $w, $n);
+        return $lines;
+    }
+
+    // The lines of wrap() and whether the text was cut there (more than $n lines: the last ends with "…").
+    /**
+     * @param string $s
+     * @param int $px
+     * @param string $face
+     * @param int $w
+     * @param int $n
+     * @return array{list<string>, bool}
+     */
+    private static function wrapped($s, $px, $face, $w, $n)
+    {
         // Lines and what joins each to the next: ' ' after a space, '' after
         // a separator or inside a word.
         $lines = array();
         $join = array();
         if ($n < 1)
-            return $lines;
+            return array($lines, false);
         // Runs of white space (U+2028, U+3000 too) as one space; a no-break space (U+00A0, «В избранное») stays: no
         // break there.
         $s = trim(preg_replace('/[^\S\x{00A0}]+/u', ' ', self::utf8($s)));
@@ -395,12 +410,12 @@ class MelKitLayout
             $join[] = ' ';
         }
         if (count($lines) <= $n)
-            return $lines;
+            return array($lines, false);
         // The last line with the start of the next: cut, it ends with "…".
         $last = $lines[$n - 1] . $join[$n - 1] . $lines[$n];
         $lines = array_slice($lines, 0, $n - 1);
         $lines[] = self::cut($last, $px, $face, $w);
-        return $lines;
+        return array($lines, true);
     }
 
     // $s (valid UTF-8, see utf8) in lines of $w at most, filled character by character: a line ends where the next
@@ -559,24 +574,25 @@ class MelKitLayout
         return self::$trace === null ? null : 'mk' . ++self::$n . $sfx;
     }
 
-    // The lines of a text $s of text(): one, cut to $o['w'], or wrapped in $n.
+    // The lines of a text $s of text(): one, cut to $o['w'], or wrapped in $n; and whether it was cut there.
     /**
      * @param string $s
      * @param int $px
      * @param string $face
      * @param int $n
      * @param array<string, mixed> $o
-     * @return list<string>
+     * @return array{list<string>, bool}
      */
     private static function lines($s, $px, $face, $n, $o)
     {
         if (isset($o['lines']) && !isset($o['w']))
             mel_log("kit: text '" . mb_substr($s, 0, 40, 'UTF-8') . "': lines without w, one line");
         if (!isset($o['w']))
-            return array($s);
+            return array(array($s), false);
         if ($n > 1)
-            return self::wrap($s, $px, $face, (int) $o['w'], $n);
-        return array(self::cut($s, $px, $face, (int) $o['w']));
+            return self::wrapped($s, $px, $face, (int) $o['w'], $n);
+        $one = self::cut($s, $px, $face, (int) $o['w']);
+        return array(array($one), $one !== $s);
     }
 
     // A text (valid UTF-8, see utf8) with its line (mid: MEL_K_LINE_MID * $px
@@ -587,6 +603,7 @@ class MelKitLayout
     // line); ls, line_spacing (default 0); id (of a line: id_<n> when
     // lines > 1). $s a list: its lines as given (wrapped by the caller's
     // rule: wrap_items, wrap_groups), each cut to w if given; lines unused.
+    // The item has cut (true) when the text was cut by w or lines.
     /**
      * @param string|list<string> $s
      * @param int $px
@@ -601,17 +618,20 @@ class MelKitLayout
         $face = isset($o['face']) ? (string) $o['face'] : MEL_K_FACE_REGULAR;
         $n = isset($o['lines']) ? max(1, (int) $o['lines']) : 1;
         $ls = isset($o['ls']) ? (int) $o['ls'] : 0;
+        $cut = false;
         if (is_array($s))
         {
             $lines = array();
             foreach ($s as $l)
             {
                 $l = mel_clean(self::utf8($l));
-                $lines[] = isset($o['w']) ? self::cut($l, $px, $face, (int) $o['w']) : $l;
+                $one = isset($o['w']) ? self::cut($l, $px, $face, (int) $o['w']) : $l;
+                $lines[] = $one;
+                $cut = $cut || $one !== $l;
             }
         }
         else
-            $lines = self::lines(mel_clean(self::utf8($s)), $px, $face, $n, $o);
+            list($lines, $cut) = self::lines(mel_clean(self::utf8($s)), $px, $face, $n, $o);
         if (!$lines)
             $lines = array('');
         $h = self::label_h($px);
@@ -634,12 +654,16 @@ class MelKitLayout
             if ($id !== null)
                 $ids[] = $id;
         }
-        return array('kind' => 'text', 'defs' => $defs, 'x0' => $x, 'x1' => $x + $w,
+        $out = array('kind' => 'text', 'defs' => $defs, 'x0' => $x, 'x1' => $x + $w,
             'top' => $base - (int) round($cap),
             'bottom' => $base + (count($lines) - 1) * $step + (int) round(MEL_K_LINE_DESC * $px),
             'mid' => $base - $line, 'cy' => $base - $line, 'caps' => true, 'ids' => $ids,
             'w' => $w, 'px' => $px, 'face' => $face, 'lines' => $lines, 'base' => $base, 'step' => $step,
             'last' => $base + (count($lines) - 1) * $step);
+        // Cut to its width or its lines (ends with "…" where the text goes on): the screen offers the text whole.
+        if ($cut)
+            $out['cut'] = true;
+        return $out;
     }
 
     // The height of the capitals of a text of $px (mel_k_cap; a size not in it: by the ratio of 30).

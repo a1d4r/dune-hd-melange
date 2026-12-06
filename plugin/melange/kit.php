@@ -178,6 +178,8 @@ class MelKit extends MelKitComp
         }
         elseif (isset($r['count']) && $r['count'] !== '')
             $right[] = self::text($r['count'], MEL_K_PX_CAPTION, $fg3);
+        elseif (isset($r['key']) && $r['key'] !== '')
+            $right[] = self::text($r['key'], MEL_K_PX_HINT, $on ? MEL_K_C_ON_ACCENT : MEL_K_C_TEXT3);
         else
         {
             if (isset($r['value']) && $r['value'] !== '')
@@ -219,7 +221,8 @@ class MelKit extends MelKitComp
     //             wide: icon_slot) -MEL_K_ICON_GAP_PANEL- the label;
     //   detail    after the label « · detail» in text 2 («Debrid · Real-Debrid»), cut first;
     // on the right, as far from the right edge, one of: value (text 2) -xs- the chevron › MEL_K_ICON_PANEL_CHEVRON
-    // when chevron (a submenu); count (MEL_K_PX_CAPTION, text 3: «6» balancers of a voice); picked, the chosen one
+    // when chevron (a submenu); count (MEL_K_PX_CAPTION, text 3: «6» balancers of a voice); key, the key of the remote
+    // that does the same (MEL_K_PX_HINT, text 3, on focus as the label: «INFO» of «Описание серии»); picked, the chosen one
     // (k_icon_check MEL_K_ICON_PANEL), before it -s- the direction way (an icon, MEL_K_ICON_SORT). Two rows, each on
     // the middle of the line: the left one from the left of the content, the right one to its right; a text on the
     // right (the value, the count, smaller) on the baseline of the label, as two texts of one row (beside) - icons
@@ -493,31 +496,58 @@ class MelKit extends MelKitComp
         $H = MEL_K_PANEL_TEXT_H;
         $n = count($texts);
         $its = array();
-        // The top of each text from that of the first, as stack sets them; $at[$n]: where one more would be.
-        $at = array(0);
+        $hs = array();
         foreach ($texts as $i => $s)
         {
             $its[] = self::text($s, MEL_K_PX_SECONDARY, MEL_K_C_TEXT1, array('w' => self::panel_w('in'), 'lines' => 2,
                 'ls' => MEL_K_STEP_PANEL_TEXT - MEL_K_PX_SECONDARY));
-            $at[] = $at[$i] + $its[$i]['bottom'] - $its[$i]['top'] + MEL_K_GAP_S;
+            $hs[] = $its[$i]['bottom'] - $its[$i]['top'];
         }
-        // The first text of the last page: the rest fits from it.
-        for ($max = 0; $max < $n - 1 && $at[$n] - MEL_K_GAP_S - $at[$max] > $H; $max++);
-        $top = max(0, min($top, $max));
-        for ($end = $top + 1; $end < $n && $at[$end + 1] - MEL_K_GAP_S - $at[$top] <= $H; $end++);
-        for ($up = $top; $up > 0 && $at[$top] - MEL_K_GAP_S - $at[$up - 1] <= $H; $up--);
+        $pg = self::pages($hs, MEL_K_GAP_S, $H, $top);
+        $top = $pg['top'];
         $parts = array(self::area(MEL_K_PANEL_W, $H));
         if ($n)
-            $parts[] = self::panel_set(self::stack(array_slice($its, $top, $end - $top), 's', 'panel text'), 'in');
-        if ($max > 0)
-            $parts[] = self::panel_set(self::bar('scroll', self::panel_w('bar'), $H, $at[$top] / $at[$max],
-                array('part' => ($at[$end] - $at[$top]) / $at[$n], 'id' => "{$p}_thumb")), 'bar');
+            $parts[] = self::panel_set(self::stack(array_slice($its, $top, $pg['end'] - $top), 's', 'panel text'), 'in');
+        if ($pg['max'] > 0)
+            $parts[] = self::panel_set(self::bar('scroll', self::panel_w('bar'), $H, $pg['share'],
+                array('part' => $pg['part'], 'id' => "{$p}_thumb")), 'bar');
         $it = self::group("{$p}_text", self::join('panel_text', $parts));
         // Its visible bottom: that of the last text of a single page (no bar down to the end of the page).
-        if (!$max && $n)
-            $it['bottom'] = $it['top'] + $at[$n] - MEL_K_GAP_S;
-        return array('it' => $it, 'top' => $top, 'up' => $top > 0 ? min($up, $top - 1) : 0,
-            'down' => min($end, $max));
+        if (!$pg['max'] && $n)
+            $it['bottom'] = $it['top'] + $pg['h'];
+        return array('it' => $it, 'top' => $top, 'up' => $pg['up'], 'down' => $pg['down']);
+    }
+
+    // The pages of blocks $hs high each (from the top of the first visible line to the bottom of the last), $gap apart
+    // as a stack sets them, a page $H high: as many whole blocks as fit from the top of the first to the bottom of the
+    // last (one at least), what does not fit whole is of the next page; the last page is full - it ends with the last
+    // block. From block $top (kept within what pages there are) -> top, the first block shown; end, the one after the
+    // last shown; up, down: the first block of the page before and after (top itself: none); max, the first block of
+    // the last page (0: a single page); h, all of them high; share, part: the place and the size of the thumb of the
+    // scroll bar at the page (of a single page 0 and 1). The panel of texts (panel_text) and the window of a long text
+    // (text_box: its lines).
+    /**
+     * @param list<int> $hs
+     * @param int $gap
+     * @param int $H
+     * @param int $top
+     * @return array{top: int, end: int, up: int, down: int, max: int, h: int, share: int|float, part: int|float}
+     */
+    private static function pages($hs, $gap, $H, $top)
+    {
+        $n = count($hs);
+        // The top of each block from that of the first, as stack sets them; $at[$n]: where one more would be.
+        $at = array(0);
+        foreach ($hs as $i => $h)
+            $at[] = $at[$i] + $h + $gap;
+        // The first block of the last page: the rest fits from it.
+        for ($max = 0; $max < $n - 1 && $at[$n] - $gap - $at[$max] > $H; $max++);
+        $top = max(0, min($top, $max));
+        for ($end = $top + 1; $end < $n && $at[$end + 1] - $gap - $at[$top] <= $H; $end++);
+        for ($up = $top; $up > 0 && $at[$top] - $gap - $at[$up - 1] <= $H; $up--);
+        return array('top' => $top, 'end' => $end, 'up' => $top > 0 ? min($up, $top - 1) : 0, 'down' => min($end, $max),
+            'max' => $max, 'h' => $at[$n] - $gap, 'share' => $max > 0 ? $at[$top] / $at[$max] : 0.0,
+            'part' => $max > 0 ? ($at[$end] - $at[$top]) / $at[$n] : 1.0);
     }
 
     // --- A list of a screen (the list of releases, view_gcomps.php): its lines one after another in the panel rows
@@ -1510,6 +1540,61 @@ class MelKit extends MelKitComp
             $blocks[] = self::group("{$p}_foot", self::text($foot, MEL_K_PX_CAPTION, MEL_K_C_TEXT3, array('w' => $f['tw'])));
         }
         return self::framed($f, $blocks, $gaps);
+    }
+
+    // The window of a long text over a screen (T2 of round c7, owner 04.12.2026: the description of the own card whole,
+    // by INFO and «Описание …» of «Действия»): the frame of the dialog (see dialog: the shade, the window, the head - its
+    // title in 2 lines at most -, the buttons). Under the head by stack:
+    //   -s- the facts {id}_facts (MEL_K_PX_SECONDARY, text 2: «S1 E3 · 11 февраля 2008 · 49 мин»; '' or none: no
+    //       block), one line cut with «…»;
+    //   -m- the text {id}_text (MEL_K_PX_DESCRIPTION, text 2, MEL_K_STEP_DIALOG_TEXT a line; '' or none: no block),
+    //       wrapped MEL_K_GAP_M short of the right pad (the room of the bar, whatever the length): all of it when it
+    //       fits MEL_K_DIALOG_TEXT_LINES lines (the window as high as the text), else a page of that many from line top
+    //       (pages: kept within them, the last page full) and at the right pad the scroll bar (bar scroll,
+    //       MEL_K_PANEL_SCROLL_W wide, as high as the page; both hung from their tops) with its thumb {id}_thumb at the
+    //       page - every page as high, so a key changes the page by the children of the group.
+    // $v: id, dim (see frame), title, facts, text, top, buttons (as dialog). -> it, the window (as dialog); top, the
+    // first line shown; up, down: the first line of the page before and after (top itself: none).
+    /**
+     * @param array<string, mixed> $v
+     * @return array{it: MelKitItem, top: int, up: int, down: int}
+     */
+    public static function text_box($v)
+    {
+        $f = self::frame($v, 2);
+        $p = $f['p'];
+        $blocks = array();
+        $gaps = array();
+        $facts = isset($v['facts']) ? (string) $v['facts'] : '';
+        if ($facts !== '')
+        {
+            $blocks[] = self::group("{$p}_facts", self::text($facts, MEL_K_PX_SECONDARY, MEL_K_C_TEXT2,
+                array('w' => $f['tw'])));
+            $gaps[] = self::under($f['head'], 'm');
+        }
+        $text = isset($v['text']) ? mel_clean(self::utf8((string) $v['text'])) : '';
+        $out = array('top' => 0, 'up' => 0, 'down' => 0);
+        if ($text !== '')
+        {
+            $px = MEL_K_PX_DESCRIPTION;
+            $step = MEL_K_STEP_DIALOG_TEXT;
+            $lines = self::wrap($text, $px, MEL_K_FACE_REGULAR, $f['tw'] - MEL_K_GAP_M, PHP_INT_MAX);
+            // A line from the top of its capitals to its descenders; the lines a step apart.
+            $one = self::text($lines[0], $px, MEL_K_C_TEXT2);
+            $lh = $one['bottom'] - $one['top'];
+            $pg = self::pages(array_fill(0, count($lines), $lh), $step - $lh, $lh + (MEL_K_DIALOG_TEXT_LINES - 1) * $step,
+                isset($v['top']) ? (int) $v['top'] : 0);
+            $page = self::text(array_slice($lines, $pg['top'], $pg['end'] - $pg['top']), $px, MEL_K_C_TEXT2,
+                array('ls' => $step - $px));
+            if ($pg['max'] > 0)
+                $page = self::row(array(self::hang($page), self::spring(), self::hang(self::bar('scroll',
+                    MEL_K_PANEL_SCROLL_W, $page['bottom'] - $page['top'], $pg['share'], array('part' => $pg['part'],
+                    'id' => "{$p}_thumb")))), 0, 'text box', array('w' => $f['tw']));
+            $gaps[] = self::under($blocks ? $blocks[0] : $f['head'], 'l');
+            $blocks[] = self::group("{$p}_text", $page);
+            $out = array('top' => $pg['top'], 'up' => $pg['up'], 'down' => $pg['down']);
+        }
+        return array('it' => self::framed($f, $blocks, $gaps)) + $out;
     }
 
     // The list of the window pick: its lines MEL_K_DIALOG_ROW_H high, as wide as the window less MEL_K_DIALOG_INSET a

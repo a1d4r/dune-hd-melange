@@ -279,7 +279,7 @@ function mel_oc_about($c)
     $m = $c['meta'];
     $lang = $c['ui'];
     $series = $c['tile']['type'] === 'series';
-    $desc = $m && $m['description'] !== '' ? $m['description'] : $c['tile']['description'];
+    $desc = mel_oc_desc($c);
     $tagline = $m ? $m['tagline'] : '';
     $countries = array('card_countries', implode(', ', mel_oc_countries($c)));
     $rows = array($countries);
@@ -307,6 +307,17 @@ function mel_oc_about($c)
         return null;
     return MelKit::stack(array(MelKit::row_head(mel_tr($lang, $series ? 'card_about_series' : 'card_about_movie'), '',
         mel_oc_row_w()), $body), 'm', 'about');
+}
+
+// The description of the title of card $c whole: of the meta, of the tile without it ("About", the window of the full
+// text of view_card_text.php).
+/**
+ * @param MelOcCard $c
+ * @return string
+ */
+function mel_oc_desc($c)
+{
+    return $c['meta'] && $c['meta']['description'] !== '' ? $c['meta']['description'] : $c['tile']['description'];
 }
 
 // The body of "About" and of the biography of a person: $left (null: none) in a place from the left margin till column

@@ -14,7 +14,7 @@
 //            (optional, under the lines), cur
 //            (optional: the id of the item the cursor opens on), open (optional, true: mel_kp_open puts the submenu of
 //            the item of cur over the panel at once - LEFT and RETURN go back to the panel on that item), groups:
-//            lists of items (MelKpItem), an item array('id', 'label', 'icon', 'detail', 'value', 'picked', 'way', and
+//            lists of items (MelKpItem), an item array('id', 'label', 'icon', 'detail', 'value', 'key', 'picked', 'way', and
 //            'menu' - the description of a submenu, it takes the place of the panel - or 'act' - an action run after
 //            the close: plugin_open_folder of a screen, a handle_user_input of the screen - or 'live' - a
 //            handle_user_input of the screen ENTER sends with the panel left open: «Сбросить»);
@@ -255,7 +255,7 @@ function mel_kp_row($f, $l, $st, $all)
     if ($l[0] === 'check')
         return $r + array('check' => $f['on'][$l[1]], 'count' => isset($it['count']) ? (string) $it['count'] : '',
             'dim' => !empty($it['dim']));
-    foreach (array('icon', 'detail', 'value', 'way') as $o)
+    foreach (array('icon', 'detail', 'value', 'key', 'way') as $o)
     {
         if (isset($it[$o]))
             $r[$o] = (string) $it[$o];

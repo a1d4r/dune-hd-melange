@@ -367,13 +367,16 @@ parameters:
         # The overlay of a screen, by owner (MelOvl::$st in hand, MelOvl::$rest, kit_ovl.php): the record of the screen, shown or
         # not; the side panel open, the choice of the check list that closed it last (the panel itself or a submenu of
         # it), given once by mel_kp_done; the window of the copies of the own card open (lw).
-        MelOvlState: 'array{scr: MelOvlScreen, open: bool, kp?: MelKp, kp_done?: MelKpChoice, dlg?: MelDlg, wt?: MelWait, wt_done?: MelWaitDone, lw?: MelLibWin}'
+        MelOvlState: 'array{scr: MelOvlScreen, open: bool, kp?: MelKp, kp_done?: MelKpChoice, dlg?: MelDlg, wt?: MelWait, wt_done?: MelWaitDone, lw?: MelLibWin, tw?: MelOcText}'
         # The window of the copies on the disk over the own card (W2, MelOvl::$st['lw'], view_card_libwin.php): copies, its
         # lines (the best first); at, the line of the cursor; mode, first (the first "Смотреть") or menu (MENU "Копия на
         # диске…"); s, e, the episode (-1 of a movie); cur, the cid of the copy "· сейчас" ('' none); top, the first line
         # shown; share, the progress of the line "сейчас" (0 none: no bar); facts, the line under the title (of a series: its
         # name · S2 E4 · the episode; '' of a movie); foot, the text under the list.
         MelLibWin: "array{copies: list<MelLibCopy>, at: int, mode: 'first'|'menu', s: int, e: int, cur: string, top: int, share: float, facts: string, foot: string}"
+        # The window of the full text over the own card (T2, MelOvl::$st['tw'], view_card_text.php): its title, facts (the line
+        # under it), text (the whole), at (the first line of its page shown), ui (the language), dim (the shade of the record).
+        MelOcText: 'array{title: string, facts: string, text: string, at: int, ui: string, dim: string}'
         # The window of the copies the first tick of the screen of an own card opens over it (MelOcCard lw_auto: "Continue"
         # of the native with a copy to choose, mel_lib_win_card; its mode first): its copies (2+, the best first), s, e the
         # episode (-1 of a movie).
@@ -456,7 +459,7 @@ parameters:
             }
         '''
         # An item of a menu of the side panel: menu, the description of its submenu, or act, its action.
-        MelKpItem: 'array{id: string, label: string, icon?: string, detail?: string, value?: string, picked?: bool, way?: string, menu?: MelKpSubDesc, act?: MelAction, live?: MelAction}'
+        MelKpItem: 'array{id: string, label: string, icon?: string, detail?: string, value?: string, key?: string, picked?: bool, way?: string, menu?: MelKpSubDesc, act?: MelAction, live?: MelAction}'
         # An item of a submenu: no submenu of its own.
         MelKpLeaf: 'array{id: string, label: string, icon?: string, detail?: string, value?: string, picked?: bool, way?: string, act?: MelAction, live?: MelAction}'
         # An item of a check list of the side panel.
@@ -595,7 +598,8 @@ parameters:
                 over?: list<string>,
                 label_base?: int,
                 origins?: array<string, array{int, int, int}>,
-                scroll?: array{float, float}
+                scroll?: array{float, float},
+                cut?: bool
             }
         '''
         # A list of lines of a screen as MelKit::list_* take it (mel_gc_list, view_gcomps.php; panel_lines, kit.php): w, step - its lines that wide and high; inset - the bar and the rules that far from both ends of a line.
@@ -609,7 +613,7 @@ parameters:
         # The line of the seasons as MelKit::seasons* take it (MelKit::seasons_line): id, the prefix of its panels; word; tabs, each its label, x in the panel of the tabs and width; counts, of each season; all, the width of all the tabs; win, of the window at most; scroll, they do not fit (a slot of a chevron each side); cw, the widest count.
         MelKitSeasons: 'array{id: string, word: string, tabs: list<array{label: string, x: int, w: int}>, counts: list<string>, all: int, win: int, scroll: bool, cw: int}'
         # A line of the side panel (MelKit::panel_row): its group id (in MelKit::panel), label, state and the rest.
-        MelKitPanelRow: 'array{id?: string, label: string, state?: string, icon?: string, check?: bool, dim?: bool, detail?: string, value?: string, chevron?: bool, count?: string, picked?: bool, way?: string}'
+        MelKitPanelRow: 'array{id?: string, label: string, state?: string, icon?: string, check?: bool, dim?: bool, detail?: string, value?: string, key?: string, chevron?: bool, count?: string, picked?: bool, way?: string}'
         # The view of the side panel (MelKit::panel): its lines by group, the first line of the list shown, «Готово».
         MelKitPanel: 'array{id?: string, title: string, back?: bool, sub?: string, dim?: string, out?: bool, groups: list<list<MelKitPanelRow>>, top?: int, hint?: string, done?: array{label: string, count: string, state: string}|null, note?: string, text?: list<string>}'
         # ChangeGCompDef of change_gcomps (mel_gc_change).

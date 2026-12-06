@@ -1378,7 +1378,8 @@ class MelKitComp extends MelKitLayout
     //             going on - about 17 under the description, 16 over the line of the history); '' none.
     // Edges: the group, its top the top of its first block (the plates; else the capitals of the first line). Blocks
     // higher than the group (c1_h; with a foot xs more: it is out of the group) - more lines than its places (lines) -
-    // are logged once an id: what is under the group goes over what stands under it.
+    // are logged once an id: what is under the group goes over what stands under it. cut (true): the description ends
+    // with "…" (the own card offers it whole: INFO, «Описание …» of «Действия»).
     /**
      * @param string $id
      * @param array{ratings?: list<array{string, string, string}>, age?: string, facts?: list<string>, genres?: list<string>, countries?: list<string>, lines?: list<string>, people_label?: string, people?: list<string>, desc?: string, foot?: string, foot_icon?: string} $d
@@ -1392,7 +1393,7 @@ class MelKitComp extends MelKitLayout
         $plates = self::ratings(isset($d['ratings']) ? $d['ratings'] : array(), isset($d['age']) ? (string) $d['age'] : '');
         if ($plates !== null)
             $blocks[] = $plates;
-        $line = self::facts_line(self::strings($d, 'facts'), self::strings($d, 'genres'), self::strings($d, 'countries'));
+        $line = self::facts_text($d);
         if ($line !== '')
             $blocks[] = self::text($line, $px, MEL_K_C_TEXT2, array('w' => $w));
         foreach (self::strings($d, 'lines') as $l)
@@ -1418,12 +1419,14 @@ class MelKitComp extends MelKitLayout
         $gaps = array();
         for ($i = 1; $i < count($blocks); $i++)
             $gaps[] = 's';
+        $cut = false;
         if ($desc !== '')
         {
             if ($blocks)
                 $gaps[] = 'm';
             $blocks[] = self::text($desc, MEL_K_PX_CARD_DESC, MEL_K_C_TEXT2, array('lines' => ($names ? 3 : 4)
                 - ($foot ? 1 : 0), 'w' => $w, 'ls' => MEL_K_STEP_CARD_DESC - MEL_K_PX_CARD_DESC));
+            $cut = !empty($blocks[count($blocks) - 1]['cut']);
         }
         $o = array();
         // The foot xs under the bottom of the group: a spring before it in a stack xs higher than the group (xs at
@@ -1444,6 +1447,8 @@ class MelKitComp extends MelKitLayout
                 " px high, more than $room, under the group");
         $out = self::group($id, $st, array('w' => $w, 'h' => self::c1_h()));
         $out['kind'] = 'facts';
+        if ($cut)
+            $out['cut'] = true;
         return $out;
     }
 
@@ -1557,6 +1562,17 @@ class MelKitComp extends MelKitLayout
         if ($value !== '')
             $t = self::row(array($t, self::text($value, $px, MEL_K_C_TEXT1)), self::w(' ', $px), 'rating');
         return self::rating_plate('rating', $t);
+    }
+
+    // The line of facts of facts of $d (its facts, genres and countries; the window of the full text of the own card
+    // has the same line).
+    /**
+     * @param array<string, mixed> $d
+     * @return string
+     */
+    public static function facts_text($d)
+    {
+        return self::facts_line(self::strings($d, 'facts'), self::strings($d, 'genres'), self::strings($d, 'countries'));
     }
 
     // The line of facts of facts: $parts, the genres and the countries, " · " between, fitted to the column by whole

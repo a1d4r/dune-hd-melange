@@ -204,6 +204,7 @@ function mel_oc_ep_cells($c, $l, $eps, $lo, $hi)
 // without) -s- "S1 E3" (mel_se, text 1) and "· 11 февраля 2008 · 49 мин" (mel_oc_ep_line, text 2) after it -m- its
 // description (as that of C1: 4 lines, "…" on the last; not out yet none) and with its copy on the disk $copy
 // (mel_oc_lib_ep_cur; B10 A) the description in 2 lines -s- the line of the copy (mel_oc_copy_line, one copy: no tail).
+// cut (true): the description ends with "…" (as of MelKit::facts).
 /**
  * @param string $id
  * @param MelOcCard $c
@@ -237,12 +238,16 @@ function mel_oc_ep_head($id, $c, $ep, $copy)
         $blocks[] = MelKit::text($desc, MEL_K_PX_CARD_DESC, MEL_K_C_TEXT2, array('lines' => $copy ? 2 : 4, 'w' => $w,
             'ls' => MEL_K_STEP_CARD_DESC - MEL_K_PX_CARD_DESC));
     }
+    $cut = $desc !== '' && !empty($blocks[count($blocks) - 1]['cut']);
     if ($copy)
     {
         $gaps[] = $desc !== '' ? 's' : 'm';
         $blocks[] = mel_oc_copy_line($ui, $copy, 1);
     }
-    return MelKit::group($id, MelKit::stack($blocks, $gaps, 'ep head'), array('w' => $w, 'h' => MelKit::c1_h()));
+    $out = MelKit::group($id, MelKit::stack($blocks, $gaps, 'ep head'), array('w' => $w, 'h' => MelKit::c1_h()));
+    if ($cut)
+        $out['cut'] = true;
+    return $out;
 }
 
 // The group C1 of the page of layout $l at place $pos (MEL_OC_C1, of one height): with the focus in the row the head of

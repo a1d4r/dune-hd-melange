@@ -916,7 +916,8 @@ function mel_oc_folder_view($media_url, $sel_state)
             PluginGCompsFolderView::timer => $timer));
 }
 
-// The keys of the screen of the card of key $key, those of every card: the arrows, ENTER, MENU and the colour keys.
+// The keys of the screen of the card of key $key, those of every card: the arrows, ENTER, MENU, INFO (the window of the
+// full text, view_card_text.php) and the colour keys.
 /**
  * @param string $key
  * @return array<string, MelAction>
@@ -930,7 +931,8 @@ function mel_oc_keys($key)
         GUI_EVENT_KEY_UP => mel_input('card_move', $k + array('d' => 'up')),
         GUI_EVENT_KEY_DOWN => mel_input('card_move', $k + array('d' => 'down')),
         GUI_EVENT_KEY_ENTER => mel_input('card_enter', $k),
-        GUI_EVENT_KEY_POPUP_MENU => mel_input('card_menu', $k)) + mel_egg_acts();
+        GUI_EVENT_KEY_POPUP_MENU => mel_input('card_menu', $k),
+        GUI_EVENT_KEY_INFO => mel_input('card_info', $k)) + mel_egg_acts();
 }
 
 // The action map of the screen of card $c ($key) laid out as $l, and its timer (null none): the keys of the card, back
@@ -1367,9 +1369,10 @@ function mel_oc_src_items($key, $c, $l, $pos)
 }
 
 // The panel "Действия" of card $c ($key) at place $pos of layout $l (owner 27.11.2026), four groups: of what
-// "Смотреть" plays - "Смотреть из" (mel_oc_src_items), "Копия на диске" (mel_oc_lib_menu_items); the marks of the
-// episode in focus in the row (mel_oc_mark_items; of a movie its mark, mel_oc_movie_mark_items); "Карточка Дюны"
-// (mel_oc_dune_items); "Настройки Melange". A group of no item is left out (mel_kp_frame).
+// "Смотреть" plays - "Смотреть из" (mel_oc_src_items), "Описание сериала / фильма" of a text cut on the screen
+// (mel_oc_text_items, H4 of round c7b), "Копия на диске" (mel_oc_lib_menu_items); the marks of the episode in focus in
+// the row, after "Описание серии" of its text cut (mel_oc_mark_items; of a movie its mark, mel_oc_movie_mark_items);
+// "Карточка Дюны" (mel_oc_dune_items); "Настройки Melange". A group of no item is left out (mel_kp_frame).
 /**
  * @param string $key
  * @param MelOcCard $c
@@ -1379,9 +1382,12 @@ function mel_oc_src_items($key, $c, $l, $pos)
  */
 function mel_oc_actions($key, $c, $l, $pos)
 {
+    $text = mel_oc_text_items($key, $c, $l, $pos);
+    $ep = $pos['z'] === 'row' ? $text : array();
     return array('title' => mel_tr($c['ui'], 'gc_actions'), 'groups' => array(
-        array_merge(mel_oc_src_items($key, $c, $l, $pos), mel_oc_lib_menu_items($key, $c, $l, $pos)),
-        $l['kind'] === 'movie' ? mel_oc_movie_mark_items($key, $c) : mel_oc_mark_items($key, $c, $l['prog'], $pos),
+        array_merge(mel_oc_src_items($key, $c, $l, $pos), $ep ? array() : $text, mel_oc_lib_menu_items($key, $c, $l, $pos)),
+        array_merge($ep, $l['kind'] === 'movie' ? mel_oc_movie_mark_items($key, $c) :
+            mel_oc_mark_items($key, $c, $l['prog'], $pos)),
         mel_oc_dune_items($c),
         array(mel_setup_item($c['ui']))));
 }
@@ -1438,14 +1444,15 @@ function mel_oc_scr_lost($key, $raw)
 // The controls of the own inputs of the screen of the own card (mel_oc_scr_in): the keys of its map, the actions of
 // the items of its panel and of the window of the copies, the trailer ENTER asks for, "Всё равно искать" of the
 // message of an episode not out yet, the buttons of the wait window of the search of Lampac over it (card_lp_done) and
-// «Искать в <its source>» of its dialog "Раздач нет" (card_lp_find). Each is one the screen sends (as mel_gc_own).
+// «Искать в <its source>» of its dialog "Раздач нет" (card_lp_find), INFO and «Описание …» of the panel (card_info).
+// Each is one the screen sends (as mel_gc_own).
 /**
  * @return list<string>
  */
 function mel_oc_own()
 {
     return array('card_move', 'card_enter', 'card_menu', 'card_trailer', 'card_src', 'card_anyway', 'card_mark',
-        'card_mark_movie', 'card_lib_copies', 'card_lib_copy', 'card_lp_done', 'card_lp_find');
+        'card_mark_movie', 'card_lib_copies', 'card_lib_copy', 'card_lp_done', 'card_lp_find', 'card_info');
 }
 
 // The record of the screen of the own card whose own input $in of control $control is: a key of its map, the action
@@ -1660,7 +1667,8 @@ function mel_oc_lp_find($in)
     return mel_lpv_find($st, mel_oc_scr_in($in, 'card_lp_find'));
 }
 
-// card_move (d: left, right, up, down, pgup, pgdn), card_enter, card_menu, card_mark (mel_oc_mark), card_mark_movie,
+// card_move (d: left, right, up, down, pgup, pgdn), card_enter, card_menu, card_info (INFO and «Описание …» of the panel:
+// the window of the full text, mel_oc_text_open), card_mark (mel_oc_mark), card_mark_movie,
 // card_load (the timer, mel_oc_tick), card_src ("Смотреть из", mel_oc_src), card_anyway (mel_oc_anyway), card_lib_copies,
 // card_lib_copy (the copies on the disk, mel_oc_lib_input), card_finish (back from the player, mel_oc_finish) of the
 // card c; card_lp_done (a button of the wait window of the search of Lampac over it: mel_lpv_wait_done), card_lp_find
@@ -1732,6 +1740,8 @@ function mel_oc_input($in, $control)
     // After the rows of the screen: the close of the panel writes a sel_state by this layout.
     if ($control === 'card_menu')
         return mel_oc_menu_open($key, $c, $l, $pos);
+    if ($control === 'card_info')
+        return mel_oc_text_open($key, $c, $l, $pos);
     $new = $pos;
     if ($control === 'card_enter')
     {
