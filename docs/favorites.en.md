@@ -10,7 +10,7 @@ Melange keeps what you started and what you saved for later in catalog rows, fir
 
    <img src="../screenshots/progress-badges.jpg" alt="Series tab, Continue Watching: episode badges S1 E3, S13 E4, S1 E2 with bars, focus on Game of Thrones with S2 E8, Next: S2 E8 · In Favorites in the info panel" width="100%">
 
-3. To save a movie for later, open its card (**ENTER** on the poster) and press "Favorites". The button turns into "In Favorites". Press it again to remove the movie.
+3. To save a movie for later, open its card (**ENTER** on the poster) and press the heart button ("Add to Favorites"). The heart turns filled. Press it again to remove the movie.
 
    <img src="../screenshots/progress-card-fav.jpg" alt="Melange card for Last Night in Soho: focus on In Favorites next to Watch and Trailer" width="100%">
 
