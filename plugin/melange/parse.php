@@ -344,7 +344,8 @@ function mel_badges($pf, $res = null, $name = '')
     $tags = array();
     if (isset($v['IMAX']) || isset($set['editions']['IMAX']))
         $tags[] = 'IMAX';
-    if (isset($v['3D']))
+    // A stereo pair of halves (H-SBS, H-OU) or whole frames (SBS, OU) is 3D too (the owner 06.12.2026).
+    if (isset($v['3D']) || isset($v['H-SBS']) || isset($v['H-OU']) || isset($v['SBS']) || isset($v['OU']))
         $tags[] = '3D';
     foreach (array_keys($set['editions']) as $e)
     {
