@@ -77,7 +77,7 @@ function mel_voices_word($low, $word)
 // Voices of one release name: array('types' => ids in the order of the name,
 // 'studios' => names shown, 'orig' => '' | 'orig' | 'jap', 'subs' => bool,
 // 'name' => the name without JacRed's tails, 'keys' => studio => its key,
-// 'ru' => 'int' | 'ext' | '', 'ru_subs', 'ukr' => bool of mel_voices_ru_marks,
+// 'ru' => 'int' | 'ext' | '', 'ru_subs', 'ukr', 'ru_lic' => bool of mel_voices_ru_marks,
 // 'ru_type' => bool: a type of a Russian voice, 'loose' => studio => true: not
 // of the voices (no type, not in "[...]" nor the part of voices at the end),
 // 'ru_hint' => bool: a Russian mark - Cyrillic, "RUS(int)", a type, "Rus" not
@@ -105,7 +105,7 @@ function mel_voices_parse($s, $tails = true)
     }
     $v = array('types' => array(), 'studios' => array(), 'orig' => '', 'subs' => false, 'name' => $s,
         'keys' => array(), 'stype' => array(), 'ru' => '', 'ru_type' => false, 'ru_subs' => false, 'ukr' => false,
-        'loose' => array(), 'ru_hint' => false);
+        'ru_lic' => false, 'loose' => array(), 'ru_hint' => false);
     // Real names are below 400 characters; a cut one keeps its end.
     $whole = mb_strlen($s, 'UTF-8') <= 1000;
     if (!$whole)
@@ -113,7 +113,7 @@ function mel_voices_parse($s, $tails = true)
     // Names JacRed finds inside other words of a duplicate ("Штейн" of
     // "Бернштейн"): only from the voices of the name itself, not its join or tail.
     static $unsafe = array('Штейн' => true);
-    list($v['ru'], $v['ru_subs'], $v['ukr']) = mel_voices_ru_marks($s);
+    list($v['ru'], $v['ru_subs'], $v['ukr'], $v['ru_lic']) = mel_voices_ru_marks($s);
 
     list($word, $low, $join, $seps, $part, $dep, $lead, $pipe) = mel_voices_tokens($s);
     $n = count($word);
@@ -280,24 +280,27 @@ function mel_voices_parse($s, $tails = true)
 // none; Russian subtitles: "Rus Sub", "Sub (Eng, Rus)", "Sub Rus", "русские
 // субтитры", the lists of anime releases "multisubs:eng,…,rus", "[Multiple
 // Subtitle] [ENG][POR-BR]…[RUS]"; a Ukrainian mark: "Ukr", "2xUkr", "UKR", "(УКР.)", "украинский"
-// - as JacRed marks a release ukr). "JAP+Sub, RUS(ext)" has no Russian subtitles.
+// - as JacRed marks a release ukr). "JAP+Sub, RUS(ext)" has no Russian subtitles. A Russian license: "Лицензия",
+// "(Лиц)", "Лицензионный" (any case, a word; not the Ukrainian "Ліцензія") - the release of a Russian distributor, its
+// Russian voice (the owner 06.12.2026).
 /**
  * @param string $s
- * @return array{string, bool, bool}
+ * @return array{string, bool, bool, bool}
  */
 function mel_voices_ru_marks($s)
 {
     $ukr = (stripos($s, 'ukr') !== false || preg_match('/укр/iu', $s)) &&
         preg_match('/(?<![\p{L}\p{N}])(?:[0-9]+[xх])?(?:ukr|укр)(?!\p{L})|українськ|украинск/iu', $s) === 1;
+    $lic = preg_match('/(?<![\p{L}\p{N}])(?:лицензи(?:я|онн\p{L}*)|\(лиц\))(?![\p{L}\p{N}])/iu', $s) === 1;
     if (stripos($s, 'rus') === false && strpos($s, 'усск') === false)
-        return array('', false, $ukr);
+        return array('', false, $ukr, $lic);
     $ru = preg_match('/(?<![\p{L}\p{N}])rus\s?\((int|ext)(?:\/(?:int|ext))?\)/iu', $s, $m) ? strtolower($m[1]) : '';
     $subs = preg_match('/(?<![\p{L}\p{N}])(?:rus[\s.\-+_]?subs?(?![\p{L}\p{N}])|' .
         'sub(?:s|titles)?[\s,:\-|._]*\(?\s*(?:[a-z]{3}\s*[,\/._]\s*)*rus(?![\p{L}\p{N}])(?!\s?\((?:int|ext))|' .
         'multi[\s._-]?subs?[\s:=]*(?:[a-z]{2,3}(?:-[a-z]{2})?\s*[,\/.+]\s*)*rus(?![\p{L}\p{N}])(?!\s?\((?:int|ext))|' .
         '\[\s*multiple[\s._-]subtitles?\s*\]\s*(?:\[\s*[a-z]{2,3}(?:-[a-z]{2})?\s*\]\s*)*\[\s*rus\s*\]|' .
         'русск\p{L}*\s+субтитр|субтитр\p{L}*[\s:]*русск)/iu', $s) === 1;
-    return array($ru, $subs, $ukr);
+    return array($ru, $subs, $ukr, $lic);
 }
 
 // The subtitle lists of anime releases in names $names ("[Multiple Subtitle] [ENG][POR-BR]…[RUS]", "multisubs:eng,…,rus";
@@ -538,7 +541,8 @@ function mel_voices_tail($v, $norm, $tail, $unsafe)
 function mel_voices($names)
 {
     $v = array('types' => array(), 'studios' => array(), 'orig' => '', 'subs' => false, 'stype' => array(),
-        'ru' => '', 'ru_type' => false, 'ru_subs' => false, 'ukr' => false, 'loose' => array(), 'ru_hint' => false);
+        'ru' => '', 'ru_type' => false, 'ru_subs' => false, 'ukr' => false, 'ru_lic' => false, 'loose' => array(),
+        'ru_hint' => false);
     // Studios some name has in its voices.
     $voiced = array();
     foreach ($names as $p)
@@ -555,6 +559,7 @@ function mel_voices($names)
         $v['ru_type'] = $v['ru_type'] || $p['ru_type'];
         $v['ru_subs'] = $v['ru_subs'] || $p['ru_subs'];
         $v['ukr'] = $v['ukr'] || $p['ukr'];
+        $v['ru_lic'] = $v['ru_lic'] || $p['ru_lic'];
     }
     $v['loose'] = array_diff_key($v['loose'], $voiced);
     $keep = array();
@@ -1414,7 +1419,7 @@ function mel_row_voices($r)
 // array('ok' => confirmed codes, Russian first, then as they came; 'q' => the
 // other languages of 'langs', guessed). Confirmed: the languages of its audio
 // tracks (nothing is guessed then; Russian of "RUS(ext)" too, its track is a
-// file of its own); without tracks Russian of "RUS(int)", "RUS(ext)", the
+// file of its own); without tracks Russian of "RUS(int)", "RUS(ext)", a Russian license (ru_lic: "Лицензия"), the
 // language of a studio of the dictionary or the tracker (mel_voices_lang;
 // "... (UA)": Ukrainian), and $orig, the original language of the title (a
 // code of mel_lang_code, '' unknown), only when 'langs' has it; and the
@@ -1449,7 +1454,7 @@ function mel_row_langs($r, $orig)
     }
     else if ($v)
     {
-        if (!empty($v['ru']) || !empty($v['ru_type']))
+        if (!empty($v['ru']) || !empty($v['ru_type']) || !empty($v['ru_lic']))
             $ok['RU'] = true;
         $vs = mel_row_voices_struct($r);
         $known = mel_voices_lang();
