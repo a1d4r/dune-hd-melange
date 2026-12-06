@@ -1285,9 +1285,9 @@ function mel_row_merge(&$rows, &$mx, $r)
     return false;
 }
 
-// --- One row of a file of several releases (the owner 06.12.2026): the rows of one file - its name as it is and the
-// size in bytes - of other infoHashes, each with a URL of Debrid, are one row (mel_twin_fold). The release on top plays
-// (mel_twin_best), the others fill what it lacks (mel_twin_fill). Such a row keeps its releases in 'releases' (MelRel,
+// --- One row of a file of several releases (the owner 06.12.2026): the rows of one file - its size in bytes and its
+// episode (mel_twin_same), whatever its name - of other infoHashes, each with a URL of Debrid, are one row
+// (mel_twin_fold). The release on top plays (mel_twin_best), the others fill what it lacks (mel_twin_fill). Such a row keeps its releases in 'releases' (MelRel,
 // the reply order) and the index of the one on top in 'release': the fields of mel_row_release_of of the row are those
 // of that release (mel_row_release), but 'trackers' - of all of them (mel_twin_trackers). The truth is in the flat
 // fields of the row; releases[x] is a snapshot of each, for its infoHash, its copies and its trackers, so
@@ -1301,8 +1301,11 @@ function mel_row_merge(&$rows, &$mx, $r)
 // Releases of one file in a row at most; the next ones are rows of their own.
 define('MEL_TWIN_MAX', 8);
 
-// The key of the file of stream $st (mel_twin_find): "<name>\0<bytes>" of a stream with an infoHash, an http(s) URL,
-// a file name not of a .vob and a size; '' else.
+// The key of the file of stream $st (mel_twin_same): "<bytes>\0<episode>" - its size and the episode of its
+// parsedFile (none: a movie, a name of no number) - of a stream with an infoHash, an http(s) URL, a file name not of a
+// .vob, a size and one episode at most; '' else: a pack name of a range of episodes tells no file (the size of the
+// pack, of any file of it). The name is not in it: a file of one size and episode is one under other names (another
+// group's renaming, "E014" and "S01E14").
 /**
  * @param array<mixed> $st
  * @return string
@@ -1311,14 +1314,46 @@ function mel_twin_key($st)
 {
     $file = mel_st_file($st);
     $size = mel_num(mel_st_size($st));
-    return mel_st_hash($st) !== '' && $file !== '' && strtolower(substr($file, -4)) !== '.vob' && $size > 0 &&
-        preg_match('~^https?://~', mel_str($st, 'url')) ?
-        $file . "\x00" . sprintf('%.0f', $size) : '';
+    if (mel_st_hash($st) === '' || $file === '' || strtolower(substr($file, -4)) === '.vob' || $size <= 0 ||
+        !preg_match('~^https?://~', mel_str($st, 'url')))
+        return '';
+    $eps = array_unique(mel_twin_pf($st, 'episodes'));
+    return count($eps) > 1 ? '' : sprintf('%.0f', $size) . "\x00" . implode(',', $eps);
+}
+
+// The numbers of list $k (episodes, seasons) of the parsedFile of stream $st, sorted; none for none.
+/**
+ * @param array<mixed> $st
+ * @param string $k
+ * @return list<int>
+ */
+function mel_twin_pf($st, $k)
+{
+    $a = mel_ints(mel_arr(mel_arr(mel_arr($st, 'streamData'), 'parsedFile'), $k));
+    sort($a);
+    return $a;
+}
+
+// Streams $a, $b are of one file: of one key (mel_twin_key, not ''), their seasons the same or unknown of either (an
+// anime numbered on, "E014", is the "S01E014" of another name).
+/**
+ * @param array<mixed> $a
+ * @param array<mixed> $b
+ * @return bool
+ */
+function mel_twin_same($a, $b)
+{
+    $k = mel_twin_key($a);
+    if ($k === '' || $k !== mel_twin_key($b))
+        return false;
+    $sa = mel_twin_pf($a, 'seasons');
+    $sb = mel_twin_pf($b, 'seasons');
+    return !$sa || !$sb || $sa === $sb;
 }
 
 // The first row of $rows of the file of stream $st (mel_twin_key; $mx['tw']: the key => the index of the first row of
-// the file, $mx['tw_h']: that index => the infoHashes of the file so far) -> its index; -1 none: no row of the file, a
-// new infoHash and MEL_TWIN_MAX of them there; $cut (the rows of the list made, mel_fetch): an infoHash there already
+// the file, $mx['tw_h']: that index => the infoHashes of the file so far) -> its index; -1 none: no row of the key, its
+// first row of another season (mel_twin_same), a new infoHash and MEL_TWIN_MAX of them there; $cut (the rows of the list made, mel_fetch): an infoHash there already
 // of a file of one infoHash so far (it would be a row of its own, past the cut).
 /**
  * @param MelMerge $mx
@@ -1335,7 +1370,8 @@ function mel_twin_find($mx, $rows, $st, $cut = false)
     $f = $mx['tw'][$k];
     $hs = $mx['tw_h'][$f];
     $there = in_array(mel_st_hash($st), $hs, true);
-    return isset($rows[$f]) && ($there ? !$cut || count($hs) > 1 : count($hs) < MEL_TWIN_MAX) ? $f : -1;
+    return isset($rows[$f]) && mel_twin_same($st, $rows[$f]['raw']) &&
+        ($there ? !$cut || count($hs) > 1 : count($hs) < MEL_TWIN_MAX) ? $f : -1;
 }
 
 // Row $gi of stream $st appended: a row of the file of row $f (mel_twin_find; -1: none) noted in $mx['twin_of'], its
@@ -1389,14 +1425,15 @@ function mel_twin_free($rows, $mx, $main)
 }
 
 // Rows $rows with the other rows of a file of two infoHashes or more ($twin_of: index => the index of the first row of
-// the file) folded into the first one (mel_twin_row), in the order of the first rows; a file of one infoHash keeps its
-// rows where they are.
+// the file) folded into the first one (mel_twin_row; $main: the main Debrid), in the order of the first rows; a file of
+// one infoHash keeps its rows where they are.
 /**
  * @param list<MelRow> $rows
  * @param array<int, int> $twin_of
+ * @param string $main
  * @return list<MelRow>
  */
-function mel_twin_fold($rows, $twin_of)
+function mel_twin_fold($rows, $twin_of, $main)
 {
     $more = array();
     foreach ($twin_of as $gi => $f)
@@ -1415,7 +1452,7 @@ function mel_twin_fold($rows, $twin_of)
     {
         if (isset($twin_of[$gi]) && isset($m[$twin_of[$gi]]))
             continue;
-        $out[] = isset($m[$gi]) ? mel_twin_row($m[$gi]) : $r;
+        $out[] = isset($m[$gi]) ? mel_twin_row($m[$gi], $main) : $r;
     }
     return $out;
 }
@@ -1432,13 +1469,15 @@ function mel_row_hash($r)
 
 // Rows $m of one file (the reply order, two infoHashes or more) -> one row. A release of each infoHash: its first row
 // cached, else its first row, what it lacks of the other rows of the infoHash (mel_twin_fill: those not cached, or of
-// a service there, mel_row_merge did not join). The row: the release of mel_twin_best, what it lacks of the others in
-// their order (mel_twin_fill), the trackers of all (mel_twin_trackers); of the main list if one of the rows is.
+// a service there, mel_row_merge did not join). The row: the release of mel_twin_best ($main: the main Debrid), what it
+// lacks of the others in their order (mel_twin_fill), the trackers of all (mel_twin_trackers); of the main list if one
+// of the rows is.
 /**
  * @param non-empty-list<MelRow> $m
+ * @param string $main
  * @return MelRow
  */
-function mel_twin_row($m)
+function mel_twin_row($m, $main)
 {
     $by = array();
     foreach ($m as $x)
@@ -1459,7 +1498,7 @@ function mel_twin_row($m)
             $rel = mel_twin_fill($rel, $x);
         $one[] = $rel;
     }
-    $b = mel_twin_best($one);
+    $b = mel_twin_best($one, $main);
     $row = $one[$b];
     $rels = array();
     foreach ($one as $i => $x)
@@ -1482,19 +1521,20 @@ function mel_twin_row($m)
     return $row;
 }
 
-// Index of the release of $m to play: cached first; then the one of more data (mel_twin_score); then the first in the
-// reply.
+// Index of the release of $m to play (the owner 06.12.2026): cached on the main Debrid $main first, then cached on
+// another, then not cached (mel_twin_cache); then the one of more data (mel_twin_score); then the first in the reply.
 /**
  * @param non-empty-list<MelRow> $m
+ * @param string $main
  * @return int
  */
-function mel_twin_best($m)
+function mel_twin_best($m, $main)
 {
     $b = 0;
     $best = -1;
     foreach ($m as $i => $x)
     {
-        $v = ($x['cached'] === true ? 100 : 0) + mel_twin_score($x);
+        $v = mel_twin_cache($x, $main) * 100 + mel_twin_score($x);
         if ($v > $best)
         {
             $best = $v;
@@ -1502,6 +1542,21 @@ function mel_twin_best($m)
         }
     }
     return $b;
+}
+
+// How release $x is cached: 2 - on the main Debrid $main (its copy there, as mel_copy_pick picks it to play), 1 - on
+// another service (no main one: on any), 0 - not cached.
+/**
+ * @param MelRow $x
+ * @param string $main
+ * @return int
+ */
+function mel_twin_cache($x, $main)
+{
+    if ($x['cached'] !== true)
+        return 0;
+    $cs = isset($x['copies']) ? $x['copies'] : array(mel_row_copy_of($x));
+    return $main !== '' && $cs[mel_copy_pick($cs, $main)]['svc'] === $main ? 2 : 1;
 }
 
 // What row $r tells of its file: audio tracks, the resolution, the source, the picture, the audio badge - one each.

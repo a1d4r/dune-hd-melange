@@ -1945,7 +1945,7 @@ function mel_fetch($base, $id, $series, $cin = null)
         }
     }
     $folded = count($rows);
-    $rows = mel_twin_fold($rows, $mx['twin_of']);
+    $rows = mel_twin_fold($rows, $mx['twin_of'], Mel::$settings['debrid_main']);
     $folded -= count($rows);
     $files = 0;
     foreach ($mx['tw_h'] as $hs)

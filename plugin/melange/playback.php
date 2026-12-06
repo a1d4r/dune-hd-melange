@@ -505,8 +505,8 @@ function mel_pre_named($lang, $key, $addon)
 
 // Row $r, row $i of $rows, refused: another release of its file, cached, a URL of Debrid, an infoHash of none of $bad
 // (those refused on this start, its own among them) - the first of the other releases of the row (mel_twin_row), else
-// the first row of $rows of the same file (mel_twin_key: the name and the size in bytes, as the rows of one file are
-// one) -> array(the index of its row, of the release in it: -1 the row as it is); array(-1, -1) none. Not one not cached: its check gives "downloading", the chain stops before a cached one.
+// the first row of $rows of the same file (mel_twin_same: the size in bytes and the episode, as the rows of one file
+// are one) -> array(the index of its row, of the release in it: -1 the row as it is); array(-1, -1) none. Not one not cached: its check gives "downloading", the chain stops before a cached one.
 /**
  * @param list<MelRow> $rows
  * @param int $i
@@ -523,12 +523,9 @@ function mel_pre_twin($rows, $i, $r, $bad)
             preg_match('~^https?://~i', $x['url']))
             return array($i, $k);
     }
-    $key = mel_twin_key($r['raw']);
-    if ($key === '')
-        return array(-1, -1);
     foreach ($rows as $n => $x)
     {
-        if ($x['cached'] === true && !in_array($x['hash'], $bad, true) && mel_twin_key($x['raw']) === $key)
+        if ($x['cached'] === true && !in_array($x['hash'], $bad, true) && mel_twin_same($r['raw'], $x['raw']))
             return array($n, -1);
     }
     return array(-1, -1);
