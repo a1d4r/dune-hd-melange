@@ -1479,8 +1479,9 @@ function mel_size_blind($file)
 
 // Size $size in bytes is a rounded one (the owner 06.12.2026): within a byte of a multiple of 0.01 MiB (2^20 / 100
 // bytes; 0.01 GiB is 1024 of them) - a size of a page in bytes ("2.18 GB": 2340757176 = 2.18 * 2^30, the Russian
-// trackers, JacRed), that of many files. The bytes of a file are there once in ~5000. A float (over 2^31 on PHP 5.3),
-// exact to 2^53. For "one file by the size" (mel_twin_key).
+// trackers, JacRed), that of many files - or that multiple as a float32 (Comet, MediaFusion: 5519032832 of 5.14 GiB,
+// 13314398208 of 12.4 GiB). The bytes of a file are there once in ~3500. A float (over 2^31 on PHP 5.3), exact to
+// 2^53. For "one file by the size" (mel_twin_key).
 /**
  * @param float $size
  * @return bool
@@ -1488,7 +1489,11 @@ function mel_size_blind($file)
 function mel_size_round($size)
 {
     $step = 1048576 / 100;
-    return $size > 0 && abs($size - round($size / $step) * $step) < 1;
+    $grid = round($size / $step) * $step;
+    if ($size <= 0 || abs($size - $grid) < 1)
+        return $size > 0;
+    $f = unpack('f', pack('f', $grid));
+    return $size == $f[1];
 }
 
 // The key of the file of stream $st (mel_twin_same): "<bytes>\0<episode>" - its size and the episode of its
