@@ -241,7 +241,7 @@ parameters:
         # A row of the stream list (mel_row, parse.php). names: its folder and file, of a file of several releases
         # those of all (mel_twin_fill), until mel_row_voices (voices_parse.php) puts voices in its place. copies,
         # copy: a file cached on several services (mel_row_merge, parse.php). releases, release: a file of several releases
-        # (mel_twin_row, parse.php).
+        # (mel_twin_row, parse.php). nf_rels: the keys of the streams of no infoHash it dropped (mel_row_nf_rels, parse.php).
         # voice_langs: mel_row_langs of a row of a list (mel_list_state, main.php).
         # tracks_jr: its tracks are those of JacRed, its subtitles too but for the languages of its name (mel_fill_tracks, jacred.php).
         # tier, tier_why: a row of the tier "Не подтверждены" and its reason (mel_row).
@@ -285,6 +285,7 @@ parameters:
                 copy?: int,
                 releases?: list<MelRel>,
                 release?: int,
+                nf_rels?: list<string>,
                 tracks_jr?: bool,
                 tier: bool,
                 tier_why: MelTierWhy|null

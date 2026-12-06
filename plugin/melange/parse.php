@@ -1361,7 +1361,8 @@ function mel_row_merge(&$rows, &$mx, $r)
 // Row $r (mel_row_merge), key $k, of the file of the copy of its service of row $gi of $rows by the name (mel_merge_find:
 // 'absorb'): one of them of no infoHash (MediaFusion) - another add-on of that copy, the owner 06.12.2026. The one of an
 // infoHash stays: $r of one takes the place of a copy of none (its fields the row's, the other copies kept), else it
-// joins the copy; the add-ons of both (mel_addons_join), the languages of the file, its size and the tier as of a copy.
+// joins the copy; the add-ons of both (mel_addons_join), the languages of the file, its size and the tier as of a copy;
+// the key of the stream of no infoHash of the copy that goes in 'nf_rels' (mel_row_nf_rels).
 /**
  * @param list<MelRow> $rows
  * @param MelMerge $mx
@@ -1382,11 +1383,17 @@ function mel_row_absorb(&$rows, &$mx, $gi, $r, $k)
     $probed = array_values(array_unique(array_merge($row['probed_langs'], $r['probed_langs'])));
     $size = max($row['size'], $r['size']);
     $keep = $k['hash'] === '' || $g['keys'][$ci]['hash'] !== '';
+    $nf = isset($row['nf_rels']) ? $row['nf_rels'] : array();
     $list = array();
     foreach ($copies as $i => $c)
     {
         if ($i === $ci)
         {
+            // The stream of the copy that goes: its key for the history of it, of no infoHash (mel_row_nf_rels).
+            $gone = $keep ? $r['raw'] : $c['raw'];
+            $key = mel_st_hash($gone) === '' ? mel_nf_key($gone) : '';
+            if ($key !== '' && !in_array($key, $nf, true))
+                $nf[] = $key;
             $top = $keep ? $c : $mine;
             $top['addons'] = mel_addons_join($top, $keep ? $mine : $c);
             $c = $top;
@@ -1405,6 +1412,8 @@ function mel_row_absorb(&$rows, &$mx, $gi, $r, $k)
         $row = $r;
     }
     $row['probed_langs'] = $probed;
+    if ($nf)
+        $row['nf_rels'] = $nf;
     if ($row['size'] <= 0)
         $row['size'] = $size;
     if (!$tier)
@@ -1784,8 +1793,8 @@ function mel_row_hash($r)
 // Rows $m of one file (the reply order, two infoHashes or more) -> one row. A release of each infoHash: its first row
 // cached, else its first row, what it lacks of the other rows of the infoHash (mel_twin_fill: those not cached, or of
 // a service there, mel_row_merge did not join). The row: the release of mel_twin_best ($main: the main Debrid), what it
-// lacks of the others in their order (mel_twin_fill), the trackers of all (mel_twin_trackers); of the main list if one
-// of the rows is.
+// lacks of the others in their order (mel_twin_fill), the trackers of all (mel_twin_trackers), the keys of the streams
+// of no infoHash of all (mel_row_nf_rels); of the main list if one of the rows is.
 /**
  * @param non-empty-list<MelRow> $m
  * @param string $main
@@ -1821,6 +1830,7 @@ function mel_twin_row($m, $main)
         if ($i !== $b)
             $row = mel_twin_fill($row, $x);
     }
+    $nf = array();
     foreach ($m as $x)
     {
         if (!$x['tier'])
@@ -1828,7 +1838,10 @@ function mel_twin_row($m, $main)
             $row['tier'] = false;
             $row['tier_why'] = null;
         }
+        $nf = array_merge($nf, mel_row_nf_rels($x));
     }
+    if ($nf)
+        $row['nf_rels'] = array_values(array_unique($nf));
     $row['releases'] = $rels;
     $row['release'] = $b;
     $row['trackers'] = mel_twin_trackers($row);
@@ -2067,7 +2080,8 @@ function mel_row_hashes($r)
 }
 
 // The keys of the releases of row $r (MEL_REL_RE) for the history of it - the progress, the cursor, "Continue": that of
-// mel_row_rel, then the infoHashes of its other releases (mel_row_hashes); empty for none.
+// mel_row_rel, then the infoHashes of its other releases (mel_row_hashes), then the keys of its streams of no infoHash
+// (mel_row_nf_rels: "Continue" of a row of MediaFusion finds the row it joined); empty for none.
 /**
  * @param MelRow $r
  * @return list<string>
@@ -2075,7 +2089,26 @@ function mel_row_hashes($r)
 function mel_row_rels($r)
 {
     $rel = mel_row_rel($r);
-    return $rel === '' ? array() : array_values(array_unique(array_merge(array($rel), mel_row_hashes($r))));
+    return $rel === '' ? array() :
+        array_values(array_unique(array_merge(array($rel), mel_row_hashes($r), mel_row_nf_rels($r))));
+}
+
+// The keys (mel_nf_key) of the streams of no infoHash of row $r: of its copies (a row of one: its own, of no 'hash'),
+// then 'nf_rels' - those of the streams it dropped (mel_row_absorb), of the rows of its other releases (mel_twin_row);
+// each once.
+/**
+ * @param MelRow $r
+ * @return list<string>
+ */
+function mel_row_nf_rels($r)
+{
+    $out = array();
+    if (!isset($r['copies']))
+        $out[] = $r['hash'] === '' ? mel_nf_key($r['raw']) : '';
+    foreach (isset($r['copies']) ? $r['copies'] : array() as $c)
+        $out[] = mel_st_hash($c['raw']) === '' ? mel_nf_key($c['raw']) : '';
+    $out = array_merge($out, isset($r['nf_rels']) ? $r['nf_rels'] : array());
+    return array_values(array_unique(array_diff($out, array(''))));
 }
 
 // --- Sort of the list by the colour keys (0.48.0).
