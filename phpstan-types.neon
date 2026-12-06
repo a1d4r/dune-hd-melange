@@ -495,13 +495,14 @@ parameters:
         MelAlt: 'array{st: MelState, i: int, pos: int, lazy: bool, from: string, tried: list<string>, rows: list<int>, twin: int}'
         # The service chosen by "Via <service>" for this viewing (Mel::$via, mel_pre_via).
         MelVia: 'array{k: string, hash: string, svc: string}'
-        # A fallback link of a row (mel_fb_links, playback.php): its add-on, the URL (a key of the Debrid in it, never
+        # A fallback link of a row (mel_fb_links, fallback.php): its add-on, the URL (a key of the Debrid in it, never
         # logged), whether the add-on said the file is cached on the service of the row.
         MelFbLink: 'array{addon: string, url: string, cached: bool}'
-        # The fallback links of a start refused by the add-on of its row (Mel::$fb, playback.php): the list state of
+        # The fallback links of a start refused by the add-on of its row (Mel::$fb, fallback.php): the list state of
         # the start, the copy that starts, its row in the list by ord (-1 none), the position, under the player or not,
         # rid of the screen under the player to note (mel_playing; '' none), the check of the link of the row (the
-        # reason of the dialog), the links, the index of the next one, the add-ons refused in order, time() of the window.
+        # reason of the dialog), the links, the index of the next one, the add-ons refused in order (raw names, as in the
+        # row and the link: mel_fb_name when shown), time() of the window.
         MelFb: 'array{st: MelState, r: MelRow, sel: int, pos: int, lazy: bool, from: string, pre: MelPrecheck, links: list<MelFbLink>, n: int, refused: list<string>, t: int}'
         # Params of the window of TorrServer in the player (mel_tsi_params, ts_info.php).
         MelTsiParams: 'array{h: string, n: string, l: string, e: string}'

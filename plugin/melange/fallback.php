@@ -1,0 +1,312 @@
+<?php
+// Fallback links: when the add-on of a Debrid row gave no video, the same file on the same service from other add-ons
+// (streamData.sources[].url of a patched AIOStreams build), tried one a tick in a waiting window of the shell
+// («Запуск через Debrid»: «Comet не отдал видео, пробуем Torrentio…», «Отмена»); one that gives a stream plays, all
+// refused - the dialog of the refusal of the row (mel_pre_failed) with the add-ons named. The step (mel_fb_step) knows
+// no window: the dialog of the shell takes it by mel_fb_tick, a window of ours may take it by name (MelWaitTick).
+// The URLs carry keys of the Debrid (Torrentio: in the path): in Mel::$fb only, never logged, never in params (the
+// index of the link there).
+// Reads and writes Mel::$fb (MelFb), Mel::$alt (mel_kept_start); reads Mel::$state, Mel::$settings. Functions are
+// global; the require order is in main.php. Types in the PHPDoc: phpstan-types.neon of the repository.
+
+// --- The links. Upstream AIOStreams has no such field; the patched build gives a url only of a copy of the file on
+// streamData.service.id of the row and other than its url, at most 3, none of P2P rows and with the proxy of the user.
+
+// The check of a fallback link: total s at most (connect MEL_PRE_CONNECT).
+define('MEL_FB_TOTAL', 10);
+// Fallback links of a row at most (the server gives 3 too).
+define('MEL_FB_MAX', 3);
+
+// The fallback links of row $r (the copy that starts, after mel_row_pick): the http(s) url of its
+// streamData.sources, in their order, those whose add-on said the file is cached on the service of the row first;
+// not the url of the row, a link once; at most MEL_FB_MAX. Sources go as in mel_addons: MEL_ADDONS_SCAN at most,
+// only an object with a visible string name. No service of the row: none.
+/**
+ * @param MelRow $r
+ * @return list<MelFbLink>
+ */
+function mel_fb_links($r)
+{
+    $sd = mel_arr($r['raw'], 'streamData');
+    $svc = mel_str(mel_arr($sd, 'service'), 'id');
+    if ($svc === '')
+        return array();
+    $seen = array($r['url'] => true);
+    $first = array();
+    $rest = array();
+    $n = 0;
+    foreach (mel_arr($sd, 'sources') as $it)
+    {
+        if (++$n > MEL_ADDONS_SCAN)
+            break;
+        if (!is_array($it) || !isset($it['addon']) || !is_string($it['addon']))
+            continue;
+        $name = mel_addon_name($it['addon']);
+        $url = mel_str($it, 'url');
+        if ($name === '' || !preg_match('~^https?://~', $url) || isset($seen[$url]))
+            continue;
+        $seen[$url] = true;
+        $cached = false;
+        if (isset($it['cached']) && is_array($it['cached']))
+        {
+            foreach (array_slice($it['cached'], 0, MEL_ADDONS_SCAN) as $id)
+                $cached = $cached || (is_string($id) && $id === $svc);
+        }
+        $link = array('addon' => mel_cut($name, 60), 'url' => $url, 'cached' => $cached);
+        if ($cached)
+            $first[] = $link;
+        else
+            $rest[] = $link;
+    }
+    return array_slice(array_merge($first, $rest), 0, MEL_FB_MAX);
+}
+
+// Whether check $pre (mel_precheck) of a link is its refusal, the next link tried then: any placeholder; unclear of
+// HTTP 400 and up or of an error of curl (a timeout among them). Not: a stream; unclear of another code
+// (2xx, 3xx: "not a placeholder", "Location not http(s)") - it plays as before; "no time" - nothing more is tried.
+/**
+ * @param MelPrecheck $pre
+ * @return bool
+ */
+function mel_fb_refused($pre)
+{
+    if ($pre['class'] !== 'unclear')
+        return $pre['class'] === 'placeholder';
+    return preg_match('/^curl [0-9]+:/', $pre['why']) ||
+        (preg_match('/^HTTP ([0-9]+)/', $pre['why'], $m) && intval($m[1]) >= 400);
+}
+
+// The reason of the dialog when all links refused, of check $pre of the link of the row (refused, mel_fb_refused):
+// a placeholder as it is; unclear - the general placeholder (the add-on of the row named in it), its why the detail.
+/**
+ * @param MelPrecheck $pre
+ * @return array{class: 'placeholder', key: string, detail: string, note: string}
+ */
+function mel_fb_reason($pre)
+{
+    if ($pre['class'] === 'placeholder')
+        return $pre;
+    return array('class' => 'placeholder', 'key' => 'err_pre_placeholder',
+        'detail' => $pre['class'] === 'unclear' ? $pre['why'] : '', 'note' => '');
+}
+
+
+// --- The window and its ticks.
+
+// The waiting window ticks every this many ms (a tick is a check itself).
+define('MEL_FB_TICK_MS', 100);
+
+// Add-on $addon as the window and the dialog name it (mel_pre_addon); none left - "Debrid".
+/**
+ * @param string $addon
+ * @return string
+ */
+function mel_fb_name($addon)
+{
+    $name = mel_pre_addon($addon);
+    return $name !== '' ? $name : 'Debrid';
+}
+
+// Add-ons $addons (raw names) as the window and the log name them: "Comet, Torrentio".
+/**
+ * @param list<string> $addons
+ * @return string
+ */
+function mel_fb_names($addons)
+{
+    $out = array();
+    foreach ($addons as $a)
+        $out[] = mel_fb_name($a);
+    return implode(', ', $out);
+}
+
+// «Не отдали видео: Comet, Torrentio» of add-ons $addons (raw names), under the reason of the dialog (mel_pre_failed).
+/**
+ * @param string $lang
+ * @param list<string> $addons
+ * @return string
+ */
+function mel_fb_refused_line($lang, $addons)
+{
+    return str_replace('{addons}', mel_fb_names($addons), mel_tr($lang, 'pre_refused'));
+}
+
+// «<add-on> не отдал видео, пробуем <next>…» of add-on $addon refused, add-on $next of the next link.
+/**
+ * @param string $lang
+ * @param string $addon
+ * @param string $next
+ * @return string
+ */
+function mel_fb_line($lang, $addon, $next)
+{
+    return str_replace(array('{addon}', '{next}'), array(mel_fb_name($addon), mel_fb_name($next)),
+        mel_tr($lang, 'fb_line'));
+}
+
+// Controls of the window: line $line, «Отмена» (fb_cancel of params $p).
+/**
+ * @param string $lang
+ * @param string $line
+ * @param array<string, string> $p
+ * @return list<array<string, mixed>>
+ */
+function mel_fb_defs($lang, $line, $p)
+{
+    return array(mel_ctl('', GUI_CONTROL_LABEL, array(GuiLabelDef::caption => $line)),
+        mel_ctl('cancel', GUI_CONTROL_BUTTON, array(GuiButtonDef::caption => mel_tr($lang, 'fb_cancel'),
+            GuiButtonDef::width => 300, GuiButtonDef::push_action => mel_input('fb_cancel', $p))));
+}
+
+// Actions of the window of params $p: the timer - the tick; RETURN - the cancel (the window does not close by it).
+/**
+ * @param array<string, string> $p
+ * @return array<string, MelAction>
+ */
+function mel_fb_acts($p)
+{
+    return array(GUI_EVENT_TIMER => mel_input('fb_tick', $p), GUI_EVENT_KEY_RETURN => mel_input('fb_cancel', $p));
+}
+
+// Params of a tick or the cancel of input $in: rid of the list, n the index of the next link, t time() of the open,
+// l 1 under the player; null - junk.
+/**
+ * @param stdClass $in
+ * @return array<string, string>|null
+ */
+function mel_fb_params($in)
+{
+    $p = array();
+    foreach (array('rid' => '/^[0-9a-f]{12}$/D', 'n' => '/^[0-9]$/D', 't' => '/^[0-9]{1,12}$/D', 'l' => '/^[01]$/D') as
+        $k => $re)
+    {
+        if (!isset($in->$k) || !is_string($in->$k) || !preg_match($re, $in->$k))
+            return null;
+        $p[$k] = $in->$k;
+    }
+    return $p;
+}
+
+// The start of row $r of list $st refused by its add-on (check $pre, mel_fb_refused), $links its fallback links (one at
+// least; $pos, $lazy, $from of mel_play): Mel::$fb, the waiting window with the first one named.
+/**
+ * @param MelState $st
+ * @param MelRow $r
+ * @param int $pos
+ * @param bool $lazy
+ * @param MelPrecheck $pre
+ * @param list<MelFbLink> $links
+ * @param string $from
+ * @return MelAction
+ */
+function mel_fb_open($st, $r, $pos, $lazy, $pre, $links, $from)
+{
+    $t = time();
+    $sel = mel_row_index($st, $r);
+    Mel::$fb = array('st' => $st, 'r' => $r, 'sel' => $sel, 'pos' => $pos, 'lazy' => $lazy, 'from' => $from,
+        'pre' => $pre, 'links' => $links, 'n' => 0, 'refused' => array($r['addon']), 't' => $t);
+    $more = array();
+    foreach ($links as $l)
+        $more[] = mel_fb_name($l['addon']) . ($l['cached'] ? ' (cached)' : '');
+    mel_log(sprintf('fallback: %s, row %d, %s refused (%s), %d more: %s', mel_ep_tag($st), $sel, mel_fb_name($r['addon']),
+        $pre['class'] === 'placeholder' ? $pre['key'] : ($pre['class'] === 'unclear' ? $pre['why'] : '-'), count($links),
+        implode(', ', $more)));
+    $p = array('rid' => $st['rid'], 'n' => '0', 't' => strval($t), 'l' => $lazy ? '1' : '0');
+    $lang = mel_st_lang($st);
+    return mel_ts_wait_open($lang, mel_fb_defs($lang, mel_fb_line($lang, $r['addon'], $links[0]['addon']), $p),
+        mel_fb_acts($p), 'fb_wait', MEL_FB_TICK_MS, true);
+}
+
+// One step of the links of Mel::$fb, the tick of a wait window (MelWaitTick, kit_dlg.php; the dialog of the shell by
+// mel_fb_tick), $sec s after its open; data $p as mel_fb_params. Not the start of Mel::$fb (rid, t) or not its next
+// link (n) -> the end, "the list expired" (under the player with its stop). Else the check of link n: no refusal - it
+// plays (mel_kept_start: the copy of the row with its URL); refused, links left - the line of the next one and the
+// data of its tick; the last refused - the dialog of the refusal of the row (mel_pre_failed: its reason, the add-ons
+// refused named). Every end forgets Mel::$fb.
+/**
+ * @param array<string, string> $p
+ * @param int $sec
+ * @return array{post: MelAction}|array{dialog: array<string, mixed>, shell: MelAction}|array{stage: string, data: array<string, string>}
+ */
+function mel_fb_step($p, $sec)
+{
+    $fb = Mel::$fb;
+    if (!$fb || $p['rid'] !== $fb['st']['rid'] || intval($p['t']) !== $fb['t'] || intval($p['n']) !== $fb['n'] ||
+        !isset($fb['links'][$fb['n']]))
+    {
+        mel_log('fallback: tick of no start');
+        Mel::$fb = null;
+        return mel_wait_end(mel_error('err_list_expired', '', $p['l'] === '1'));
+    }
+    $l = $fb['links'][$fb['n']];
+    $n = $fb['n'] + 1;
+    $fb['n'] = $n;
+    Mel::$fb = $fb;
+    mel_log(sprintf('fallback: %s, link %d of %d', mel_fb_name($l['addon']), $n, count($fb['links'])));
+    $pre = mel_precheck($l['url'], MEL_FB_TOTAL);
+    if (!mel_fb_refused($pre))
+    {
+        mel_log('fallback: ' . mel_fb_name($l['addon']) . ' -> the player');
+        $r = $fb['r'];
+        $r['url'] = $l['url'];
+        return mel_wait_end(mel_kept_start($fb['st'], $r, $fb['sel'], $fb['pos'], $fb['lazy'], $pre, $fb['from']));
+    }
+    $fb['refused'][] = $l['addon'];
+    if (isset($fb['links'][$n]))
+    {
+        Mel::$fb = $fb;
+        return array('stage' => mel_fb_line(mel_st_lang($fb['st']), $l['addon'], $fb['links'][$n]['addon']),
+            'data' => array('rid' => $p['rid'], 'n' => strval($n), 't' => $p['t'], 'l' => $p['l']));
+    }
+    Mel::$fb = null;
+    mel_log('fallback: all refused: ' . mel_fb_names($fb['refused']) . ' -> dialog');
+    $why = mel_fb_reason($fb['pre']);
+    $why['refused'] = $fb['refused'];
+    return mel_wait_end(mel_pre_failed($fb['st'], $fb['r'], $fb['pos'], $fb['lazy'], $why, $fb['from']));
+}
+
+// Timer of the waiting window of the shell (fb_tick): its params checked, one step (mel_fb_step), then its reply as the
+// shell takes it - the end: the window closed, then the player or the dialog; else the timer again, the line redrawn.
+/**
+ * @param stdClass $in
+ * @return MelAction
+ */
+function mel_fb_tick($in)
+{
+    $p = mel_fb_params($in);
+    if (!$p)
+    {
+        mel_log('fallback: tick with bad params');
+        return mel_close_and(mel_error('err_list_expired'));
+    }
+    $r = mel_fb_step($p, max(0, time() - intval($p['t'])));
+    if (isset($r['post']))
+        return mel_close_and($r['post']);
+    if (isset($r['shell']))
+        return mel_close_and($r['shell']);
+    $fb = Mel::$fb;
+    $lang = $fb ? mel_st_lang($fb['st']) : mel_catv_lang();
+    return mel_ts_wait_again(mel_fb_defs($lang, $r['stage'], $r['data']), mel_fb_acts($r['data']), MEL_FB_TICK_MS);
+}
+
+// «Отмена» or RETURN of the waiting window (fb_cancel): of the start of Mel::$fb (rid, t; n - of this tick or one before:
+// RETURN pressed during a tick comes with the params of the reply before it) - forgotten, the window closed (under the
+// player with its stop, as "Stop"). Else (pressed during the check that ended it: the player started, the dialog of the
+// refusal open) nothing.
+/**
+ * @param stdClass $in
+ * @return MelAction|null
+ */
+function mel_fb_cancel($in)
+{
+    $p = mel_fb_params($in);
+    $fb = Mel::$fb;
+    if (!$p || !$fb || $p['rid'] !== $fb['st']['rid'] || intval($p['t']) !== $fb['t'] || intval($p['n']) > $fb['n'])
+    {
+        mel_log('fallback: late cancel');
+        return null;
+    }
+    Mel::$fb = null;
+    mel_log("fallback: cancelled after link {$fb['n']}");
+    return $fb['lazy'] ? mel_stop_and(null) : mel_close_and(null);
+}

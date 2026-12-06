@@ -1094,34 +1094,40 @@ function mel_ts_buf_done($j, $ticks)
 
 // The waiting dialog of a start through TorrServer: «Открываю через TorrServer», controls $defs (mel_ts_wait_ctls), the
 // actions $acts (its timer: the tick), a tick every MEL_TS_TICK_MS. A start from the list of releases and from the section
-// alike.
+// alike. Another wait (fallback.php): the title of key $title, a tick every $ms; $ret - RETURN does not close it, $acts
+// has its GUI_EVENT_KEY_RETURN (with the close the player under it would wait for its URL on).
 /**
  * @param string $lang
  * @param list<array<string, mixed>> $defs
  * @param array<string, MelAction> $acts
+ * @param string $title
+ * @param int $ms
+ * @param bool $ret
  * @return MelAction
  */
-function mel_ts_wait_open($lang, $defs, $acts)
+function mel_ts_wait_open($lang, $defs, $acts, $title = 'ts_wait', $ms = MEL_TS_TICK_MS, $ret = false)
 {
-    return mel_dialog_act(mel_tr($lang, 'ts_wait'), $defs, array(
+    return mel_dialog_act(mel_tr($lang, $title), $defs, array(
+        ShowDialogActionData::close_by_return => !$ret,
         ShowDialogActionData::actions => $acts,
-        ShowDialogActionData::timer => array(GuiTimerDef::delay_ms => MEL_TS_TICK_MS)));
+        ShowDialogActionData::timer => array(GuiTimerDef::delay_ms => $ms)));
 }
 
-// The waiting dialog (mel_ts_wait_open) after a tick that waits on: its actions $acts again, the timer again, its controls
-// redrawn as $defs (reset_controls, no focus).
+// The waiting dialog (mel_ts_wait_open) after a tick that waits on: its actions $acts again, the timer again ($ms), its
+// controls redrawn as $defs (reset_controls, no focus).
 /**
  * @param list<array<string, mixed>> $defs
  * @param array<string, MelAction> $acts
+ * @param int $ms
  * @return MelAction
  */
-function mel_ts_wait_again($defs, $acts)
+function mel_ts_wait_again($defs, $acts, $ms = MEL_TS_TICK_MS)
 {
     return array(
         GuiAction::handler_string_id => CHANGE_BEHAVIOUR_ACTION_ID,
         GuiAction::data => array(
             ChangeBehaviourActionData::actions => $acts,
-            ChangeBehaviourActionData::timer => array(GuiTimerDef::delay_ms => MEL_TS_TICK_MS),
+            ChangeBehaviourActionData::timer => array(GuiTimerDef::delay_ms => $ms),
             ChangeBehaviourActionData::post_action => array(
                 GuiAction::handler_string_id => RESET_CONTROLS_ACTION_ID,
                 GuiAction::data => array(

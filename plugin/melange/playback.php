@@ -250,7 +250,7 @@ function mel_play($st, $r, $pos, $ts = null, $lazy = false, $pre = null, $from =
     $e = $st['e'];
     // A file cached on several services: the copy is chosen now, the main
     // service may have changed since the list (the page), "Via <service>" may
-    // have been chosen. With $pre the row is not cached: one copy.
+    // have been chosen. With $pre the copy is chosen already: a row not cached, or a fallback link.
     if (!$ts && !$pre)
         $r = mel_row_pick($r, mel_main_svc($mv, $r));
     $url = $ts ? $ts['url'] : $r['url'];
@@ -265,6 +265,11 @@ function mel_play($st, $r, $pos, $ts = null, $lazy = false, $pre = null, $from =
     {
         if (!$pre)
             $pre = mel_precheck($url);
+        // Refused, the same file from other add-ons: their links tried in a window (fallback.php). Not under the player
+        // yet (stage 2 of the spec): a placeholder there has its dialog as before.
+        $links = !$lazy && mel_fb_refused($pre) ? mel_fb_links($r) : array();
+        if ($links)
+            return mel_fb_open($st, $r, $pos, $lazy, $pre, $links, $from);
         if ($pre['class'] === 'placeholder')
             return mel_pre_failed($st, $r, $pos, $lazy, $pre, $from);
         if ($pre['class'] === 'stream')
@@ -547,6 +552,16 @@ function mel_pre_twin($rows, $r, $failed)
     return -1;
 }
 
+// The language of a window of list $st: of the list, else (a start of play_action with none) of the shell.
+/**
+ * @param MelState $st
+ * @return string
+ */
+function mel_st_lang($st)
+{
+    return $st['lang'] !== '' ? $st['lang'] : mel_catv_lang();
+}
+
 // A placeholder of the stream check $pre (class placeholder) of row $r of list
 // $st, started at $pos ($lazy: under the player; $from: mel_play). A file cached
 // on several services (0.56.0): the service that refused names the dialog, its
@@ -559,29 +574,28 @@ function mel_pre_twin($rows, $r, $failed)
 // error as before 0.56.0 (mel_error, mel_next_failed); with it, a dialog of the
 // same text. OK, under the player "Stop", closes it. Over the list it was started
 // from: the dialog of ours (mel_ask), the buttons in a line with their icons.
+// refused of $pre: the add-ons that gave no video, the row's first (its fallback links tried, fallback.php) - the line
+// «Не отдали видео: …» under the reason; then a row of one copy without the button has a dialog with OK too (mel_ask).
+// The language: mel_st_lang.
 /**
  * @param MelState $st
  * @param MelRow $r
  * @param int $pos
  * @param bool $lazy
- * @param array{class: 'placeholder', key: string, detail: string, note: string} $pre
+ * @param array{class: 'placeholder', key: string, detail: string, note: string, refused?: list<string>} $pre
  * @param string $from
  * @return MelAction
  */
 function mel_pre_failed($st, $r, $pos, $lazy, $pre, $from)
 {
-    $lang = $st['lang'];
+    $lang = mel_st_lang($st);
     $ep = mel_se($st['s'], $st['e']);
     $key = $pre['key'];
     $detail = $pre['detail'];
     // The reason as a text where it names the add-on of the row; the key stays the reason (the log, the buttons).
     $named = mel_pre_named($lang, $key, $r['addon']);
-    $i = -1;
-    foreach ($st['rows'] as $n => $x)
-    {
-        if ($x['ord'] === $r['ord'])
-            $i = $n;
-    }
+    $refused = !empty($pre['refused']) ? mel_fb_refused_line($lang, $pre['refused']) : '';
+    $i = mel_row_index($st, $r);
     $copies = isset($r['copies'], $r['copy']);
     $svc = mel_row_svc($r);
     $a = Mel::$alt;
@@ -603,9 +617,17 @@ function mel_pre_failed($st, $r, $pos, $lazy, $pre, $from)
     $twin = $i >= 0 && mel_pre_twin_key($key) ? mel_pre_twin($st['rows'], $r, $failed) : -1;
     Mel::$alt = $via || $twin >= 0 ? array('st' => $st, 'i' => $i, 'pos' => $pos, 'lazy' => $lazy,
         'from' => $from, 'tried' => $tried, 'rows' => $failed, 'twin' => $twin) : null;
+    if (!$copies && $twin < 0 && $lazy)
+        return mel_next_failed($lang, $ep, $key, $detail, $refused !== '' ? array($refused) : array(), $named);
+    if (!$copies && $twin < 0 && $refused === '')
+        return mel_error($key, $detail, false, true, $named);
     if (!$copies && $twin < 0)
-        return $lazy ? mel_next_failed($lang, $ep, $key, $detail, array(), $named) :
-            mel_error($key, $detail, false, true, $named);
+    {
+        // mel_error takes no line more: the same title and log, the dialog with OK.
+        mel_log("error: $key" . ($detail !== '' ? " ($detail)" : ''));
+        return mel_ask($named !== null ? $named : mel_tr($lang, $key), array($detail, $refused), 'k_icon_circle-x', 'err',
+            array(mel_btn_ok()));
+    }
     $offer = array();
     if ($via)
         $offer[] = "via {$via['svc']}";
@@ -635,6 +657,8 @@ function mel_pre_failed($st, $r, $pos, $lazy, $pre, $from)
         $parts = array($title, $detail);
         $title = str_replace('{svc}', $r['service'] !== '' ? $r['service'] : $svc, mel_tr($lang, 'pre_svc_failed'));
     }
+    if ($refused !== '')
+        $parts[] = $refused;
     if ($own)
     {
         $bs[] = mel_btn_ok();
@@ -653,6 +677,23 @@ function mel_pre_failed($st, $r, $pos, $lazy, $pre, $from)
     }
     $buttons['OK'] = mel_close_and(null);
     return mel_dialog($title, $lines, $buttons);
+}
+
+// The index of row $r (a copy of it too, mel_row_pick) in the rows of list $st, by its ord; -1 none.
+/**
+ * @param MelState $st
+ * @param MelRow $r
+ * @return int
+ */
+function mel_row_index($st, $r)
+{
+    $i = -1;
+    foreach ($st['rows'] as $n => $x)
+    {
+        if ($x['ord'] === $r['ord'])
+            $i = $n;
+    }
+    return $i;
 }
 
 // Index $k of input $in of a dialog of mel_pre_failed ("0".."9999") -> it, -1 junk.
@@ -677,10 +718,35 @@ function mel_alt_of($in)
     return $a && isset($in->rid) && $in->rid === $a['st']['rid'] && mel_alt_idx($in, 'i') === $a['i'] ? $a : null;
 }
 
-// The start of row $sel of the list of Mel::$alt $a (a button of the dialog of
-// mel_pre_failed) as from that list: the pair of its profiles, its stream check;
-// played - the dialog state gone, noted as the caller of the first start would
-// (mel_playing: 'from' of $a).
+// The start of row $r (row $sel of list $st, -1 none) of a list kept for a later input (Mel::$alt, Mel::$fb) as from
+// that list: the pair of its profiles, mel_play ($pos, $lazy, $pre, $from as there); played - the states of a refusal
+// gone (Mel::$alt, Mel::$fb), noted as the caller of the first start would (mel_playing: $from).
+/**
+ * @param MelState $st
+ * @param MelRow $r
+ * @param int $sel
+ * @param int $pos
+ * @param bool $lazy
+ * @param MelPrecheck|null $pre
+ * @param string $from
+ * @return MelAction
+ */
+function mel_kept_start($st, $r, $sel, $pos, $lazy, $pre, $from)
+{
+    // The list of the start, not always the one on screen (mel_op_of_screen): the pair of its profiles (spec v2 §1.9).
+    mel_op_use($st['prof'], $st['lp_prof']);
+    $act = mel_play($st, $r, $pos, null, $lazy, $pre, $from);
+    if ($act[GuiAction::handler_string_id] === PLUGIN_VOD_PLAY_ACTION_ID)
+    {
+        Mel::$alt = null;
+        Mel::$fb = null;
+        // The list on screen, if it is that one: its cursor now.
+        mel_playing($from, Mel::$state && Mel::$state['rid'] === $st['rid'] ? Mel::$state : $st, $sel);
+    }
+    return $act;
+}
+
+// The start of row $sel of the list of Mel::$alt $a (a button of the dialog of mel_pre_failed): mel_kept_start.
 /**
  * @param MelAlt $a
  * @param int $sel
@@ -690,16 +756,7 @@ function mel_alt_of($in)
 function mel_alt_start($a, $sel, $in)
 {
     $st = $a['st'];
-    // The list of the start, not always the one on screen (mel_op_of_screen): the pair of its profiles (spec v2 §1.9).
-    mel_op_use($st['prof'], $st['lp_prof']);
-    $act = mel_play($st, $st['rows'][$sel], $a['pos'], null, $a['lazy'], null, $a['from']);
-    if ($act[GuiAction::handler_string_id] === PLUGIN_VOD_PLAY_ACTION_ID)
-    {
-        Mel::$alt = null;
-        // The list on screen, if it is that one: its cursor now.
-        mel_playing($a['from'], Mel::$state && Mel::$state['rid'] === $st['rid'] ? Mel::$state : $st, $sel);
-    }
-    return mel_alt_reply($in, $act);
+    return mel_alt_reply($in, mel_kept_start($st, $st['rows'][$sel], $sel, $a['pos'], $a['lazy'], null, $a['from']));
 }
 
 // Reply $a to input $in of a button of the dialog of mel_pre_failed: a button of the window of the shell (pre_via,
@@ -1018,89 +1075,6 @@ function mel_precheck($url, $total = MEL_PRE_TOTAL)
     else
         mel_log(sprintf('precheck: unclear (%s), %.2f s', $pre['why'], $t));
     return $pre;
-}
-
-// --- Fallback links: the same file on the same Debrid service from other add-ons, when the add-on of the row gave no
-// video. A patched AIOStreams build gives them as streamData.sources[].url (upstream has no such field): only of a
-// copy of the file on streamData.service.id of the row and other than its url, at most 3, none of P2P rows and with
-// the proxy of the user. The URLs carry keys of the Debrid (Torrentio: in the path): never logged, never in params.
-
-// The check of a fallback link: total s at most (connect MEL_PRE_CONNECT).
-define('MEL_FB_TOTAL', 10);
-// Fallback links of a row at most (the server gives 3 too).
-define('MEL_FB_MAX', 3);
-
-// The fallback links of row $r (the copy that starts, after mel_row_pick): the http(s) url of its
-// streamData.sources, in their order, those whose add-on said the file is cached on the service of the row first;
-// not the url of the row, a link once; at most MEL_FB_MAX. Sources go as in mel_addons: MEL_ADDONS_SCAN at most,
-// only an object with a visible string name. No service of the row: none.
-/**
- * @param MelRow $r
- * @return list<MelFbLink>
- */
-function mel_fb_links($r)
-{
-    $sd = mel_arr($r['raw'], 'streamData');
-    $svc = mel_str(mel_arr($sd, 'service'), 'id');
-    if ($svc === '')
-        return array();
-    $seen = array($r['url'] => true);
-    $first = array();
-    $rest = array();
-    $n = 0;
-    foreach (mel_arr($sd, 'sources') as $it)
-    {
-        if (++$n > MEL_ADDONS_SCAN)
-            break;
-        if (!is_array($it) || !isset($it['addon']) || !is_string($it['addon']))
-            continue;
-        $name = mel_addon_name($it['addon']);
-        $url = mel_str($it, 'url');
-        if ($name === '' || !preg_match('~^https?://~', $url) || isset($seen[$url]))
-            continue;
-        $seen[$url] = true;
-        $cached = false;
-        if (isset($it['cached']) && is_array($it['cached']))
-        {
-            foreach (array_slice($it['cached'], 0, MEL_ADDONS_SCAN) as $id)
-                $cached = $cached || (is_string($id) && $id === $svc);
-        }
-        $link = array('addon' => mel_cut($name, 60), 'url' => $url, 'cached' => $cached);
-        if ($cached)
-            $first[] = $link;
-        else
-            $rest[] = $link;
-    }
-    return array_slice(array_merge($first, $rest), 0, MEL_FB_MAX);
-}
-
-// Whether check $pre (mel_precheck) of a link is its refusal, the next link tried then: any placeholder; unclear of
-// HTTP 400 and up or of an error of curl (a timeout among them). Not: a stream; unclear of another code
-// (2xx, 3xx: "not a placeholder", "Location not http(s)") - it plays as before; "no time" - nothing more is tried.
-/**
- * @param MelPrecheck $pre
- * @return bool
- */
-function mel_fb_refused($pre)
-{
-    if ($pre['class'] !== 'unclear')
-        return $pre['class'] === 'placeholder';
-    return preg_match('/^curl [0-9]+:/', $pre['why']) ||
-        (preg_match('/^HTTP ([0-9]+)/', $pre['why'], $m) && intval($m[1]) >= 400);
-}
-
-// The reason of the dialog when all links refused, of check $pre of the link of the row (refused, mel_fb_refused):
-// a placeholder as it is; unclear - the general placeholder (the add-on of the row named in it), its why the detail.
-/**
- * @param MelPrecheck $pre
- * @return array{class: 'placeholder', key: string, detail: string, note: string}
- */
-function mel_fb_reason($pre)
-{
-    if ($pre['class'] === 'placeholder')
-        return $pre;
-    return array('class' => 'placeholder', 'key' => 'err_pre_placeholder',
-        'detail' => $pre['class'] === 'unclear' ? $pre['why'] : '', 'note' => '');
 }
 
 // --- Back from the player to the list screen.

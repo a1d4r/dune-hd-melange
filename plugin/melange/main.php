@@ -27,6 +27,8 @@ require_once dirname(__FILE__) . '/links_bg.php';
 require_once dirname(__FILE__) . '/library.php';
 // Playback, the episodes around it and the lazy ones.
 require_once dirname(__FILE__) . '/playback.php';
+// The fallback links of a Debrid row its add-on gave no video of.
+require_once dirname(__FILE__) . '/fallback.php';
 // The start of the files of the media library of the Dune (the own library).
 require_once dirname(__FILE__) . '/playback_lib.php';
 // Markers of an episode: "Skip intro", "Next episode".
@@ -2889,6 +2891,10 @@ function mel_handle_user_input($in)
         return mel_ts_menu($in);
     if ($control === 'ts_tick')
         return mel_ts_tick($in);
+    if ($control === 'fb_tick')
+        return mel_fb_tick($in);
+    if ($control === 'fb_cancel')
+        return mel_fb_cancel($in);
     if ($control === 'tsl_recent')
         return mel_tsl_recent($in);
     if ($control === 'tsl_tick')

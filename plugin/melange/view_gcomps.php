@@ -2020,7 +2020,7 @@ function mel_gc_own()
 // The record of the screen (mel_gc_scr) of the list of releases or the online list whose own input $in of control
 // $control is: a key of its map or the action of an item of its panel (it comes after the close) - the reply to it is
 // shown over the list itself (mel_scr_of, main.php). null: no rid, or an input not of the screen - of a window of the
-// shell over it (its ticks and buttons: ts_tick, lp_tick, lp_cancel, lp_find, pre_via), of the player (finish, next,
+// shell over it (its ticks and buttons: ts_tick, fb_tick, fb_cancel, lp_tick, lp_cancel, lp_find, pre_via), of the player (finish, next,
 // lp_next), of the screen of the seasons (gc_chosen, lp_chosen). A live list: mel_gc_scr_live, its cursor not kept
 // (nothing follows a dialog but its close); a list gone: mel_gc_scr_gone.
 /**
