@@ -14,7 +14,7 @@ Melange keeps what you started and what you saved for later in catalog rows, fir
 
    <img src="../screenshots/progress-card-fav.jpg" alt="Melange card for Last Night in Soho: focus on In Favorites next to Watch and Trailer" width="100%">
 
-4. With **MENU** on a movie card you can mark it as watched ("Mark as watched" or "Mark as unwatched") or open its "Dune card".
+4. With **MENU** on a movie card you can mark it as watched ("Mark as watched" or "Mark as unwatched") or open its "Dune card". If the description on the screen is cut off, the menu also has "Movie description". **INFO** opens the full text too.
 
    <img src="../screenshots/progress-card-menu.jpg" alt="Melange card for Last Night in Soho, marked as watched, the Actions panel on the right: Watch from, Mark as unwatched in focus, Dune card, Melange settings" width="100%">
 
