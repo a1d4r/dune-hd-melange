@@ -501,8 +501,8 @@ parameters:
         # episode from another release" (Mel::$alt, mel_pre_failed, playback.php): the list
         # state of the start, its row, the position, under the player or not, rid of the
         # screen under the player to note (mel_playing; '' none), the services of the row
-        # refused on this start, the rows refused on it, the row offered (mel_pre_twin, -1 none).
-        MelAlt: 'array{st: MelState, i: int, pos: int, lazy: bool, from: string, tried: list<string>, rows: list<int>, twin: int}'
+        # refused on this start, the infoHashes refused on it, the row offered and the release of it (mel_pre_twin, -1 none).
+        MelAlt: 'array{st: MelState, i: int, pos: int, lazy: bool, from: string, tried: list<string>, bad: list<string>, twin: int, twin_k: int}'
         # The service chosen by "Via <service>" for this viewing (Mel::$via, mel_pre_via).
         MelVia: 'array{k: string, hash: string, svc: string}'
         # Params of the window of TorrServer in the player (mel_tsi_params, ts_info.php).

@@ -503,35 +503,39 @@ function mel_pre_named($lang, $key, $addon)
     return str_replace('{addon}', $name, mel_tr($lang, 'err_pre_placeholder_addon'));
 }
 
-// Row $r of $rows refused: the first row of $rows of another release of its file - the same
-// file name and size in bytes (streamData, else behaviorHints; the merge of copies of one file,
-// mel_merge_key, takes the same), cached, a URL of Debrid, an infoHash of none of $r and
-// $failed (the rows refused on this start: a row of one of them, not merged, refused the
-// same) -> its index, -1 none. Not a row not cached: its check gives "downloading", the
-// chain stops before a cached one.
+// Row $r, row $i of $rows, refused: another release of its file, cached, a URL of Debrid, an infoHash of none of $bad
+// (those refused on this start, its own among them) - the first of the other releases of the row (mel_twin_row), else
+// the first row of $rows of the same file name and size in bytes (streamData, else behaviorHints; the merge of copies
+// of one file, mel_merge_key, takes the same) -> array(the index of its row, of the release in it: -1 the row as it
+// is); array(-1, -1) none. Not one not cached: its check gives "downloading", the chain stops before a cached one.
 /**
  * @param list<MelRow> $rows
+ * @param int $i
  * @param MelRow $r
- * @param list<int> $failed
- * @return int
+ * @param list<string> $bad
+ * @return array{int, int}
  */
-function mel_pre_twin($rows, $r, $failed)
+function mel_pre_twin($rows, $i, $r, $bad)
 {
+    $top = isset($r['release']) ? $r['release'] : -1;
+    foreach (isset($r['releases']) ? $r['releases'] : array() as $k => $x)
+    {
+        if ($k !== $top && $x['cached'] === true && $x['hash'] !== '' && !in_array($x['hash'], $bad, true) &&
+            preg_match('~^https?://~i', $x['url']))
+            return array($i, $k);
+    }
     $file = mel_st_file($r['raw']);
     $size = mel_num(mel_st_size($r['raw']));
     if ($file === '' || $size <= 0)
-        return -1;
-    $bad = array($r['hash']);
-    foreach ($failed as $n)
-        $bad[] = $rows[$n]['hash'];
+        return array(-1, -1);
     foreach ($rows as $n => $x)
     {
         if ($x['cached'] === true && $x['hash'] !== '' && !in_array($x['hash'], $bad, true) &&
             preg_match('~^https?://~i', $x['url']) && mel_st_file($x['raw']) === $file &&
             mel_num(mel_st_size($x['raw'])) == $size)
-            return $n;
+            return array($n, -1);
     }
-    return -1;
+    return array(-1, -1);
 }
 
 // A placeholder of the stream check $pre (class placeholder) of row $r of list
@@ -541,8 +545,8 @@ function mel_pre_twin($rows, $r, $failed)
 // "Via <it>" (mel_pre_via). A reason of mel_pre_twin_key and another release of the
 // file in the list (mel_pre_twin, not refused on this start) - the button "From
 // another release" (pre_twin, of an episode too: mel_pre_twin_go), after "Via". A button: the start
-// kept in Mel::$alt till then (tried: the services refused of the row, rows: the
-// rows refused, both on this start). A row of one copy without the button: the
+// kept in Mel::$alt till then (tried: the services refused of the row, bad: the
+// infoHashes refused, both on this start). A row of one copy without the button: the
 // error as before 0.56.0 (mel_error, mel_next_failed); with it, a dialog of the
 // same text. OK, under the player "Stop", closes it. Over the list it was started
 // from: the dialog of ours (mel_ask), the buttons in a line with their icons.
@@ -576,9 +580,9 @@ function mel_pre_failed($st, $r, $pos, $lazy, $pre, $from)
     $tried = $same && $a['i'] === $i ? $a['tried'] : array();
     if (!in_array($svc, $tried, true))
         $tried[] = $svc;
-    $failed = $same ? $a['rows'] : array();
-    if ($i >= 0 && !in_array($i, $failed, true))
-        $failed[] = $i;
+    $bad = $same ? $a['bad'] : array();
+    if (!in_array($r['hash'], $bad, true))
+        $bad[] = $r['hash'];
     $other = null;
     foreach ($copies ? $r['copies'] : array() as $c)
     {
@@ -587,9 +591,9 @@ function mel_pre_failed($st, $r, $pos, $lazy, $pre, $from)
     }
     // The buttons: a row of the list only (its index kept in Mel::$alt).
     $via = $i >= 0 ? $other : null;
-    $twin = $i >= 0 && mel_pre_twin_key($key) ? mel_pre_twin($st['rows'], $r, $failed) : -1;
+    list($twin, $tk) = $i >= 0 && mel_pre_twin_key($key) ? mel_pre_twin($st['rows'], $i, $r, $bad) : array(-1, -1);
     Mel::$alt = $via || $twin >= 0 ? array('st' => $st, 'i' => $i, 'pos' => $pos, 'lazy' => $lazy,
-        'from' => $from, 'tried' => $tried, 'rows' => $failed, 'twin' => $twin) : null;
+        'from' => $from, 'tried' => $tried, 'bad' => $bad, 'twin' => $twin, 'twin_k' => $tk) : null;
     if (!$copies && $twin < 0)
         return $lazy ? mel_next_failed($lang, $ep, $key, $detail, array(), $named) :
             mel_error($key, $detail, false, true, $named);
@@ -597,7 +601,7 @@ function mel_pre_failed($st, $r, $pos, $lazy, $pre, $from)
     if ($via)
         $offer[] = "via {$via['svc']}";
     if ($twin >= 0)
-        $offer[] = "row $twin of the same file";
+        $offer[] = $tk >= 0 ? "release $tk of row $twin" : "row $twin of the same file";
     mel_log("error: $key" . ($detail !== '' ? " ($detail)" : '') . ($copies ? sprintf(', copy %d of %d: %s',
         $r['copy'] + 1, count($r['copies']), $svc) : '') . ", row $i -> dialog, " .
         ($offer ? implode(', ', $offer) . ' offered' : 'no other copy left'));
@@ -612,7 +616,8 @@ function mel_pre_failed($st, $r, $pos, $lazy, $pre, $from)
             'k_icon_zap', mel_gc_act($own ? 'gc_via' : 'pre_via', $st['rid'], array('i' => strval($i), 'svc' => $via['svc'])));
     if ($twin >= 0)
         $bs[] = mel_btn(mel_tr($lang, 'pre_twin'), 'k_icon_film',
-            mel_gc_act($own ? 'gc_twin' : 'pre_twin', $st['rid'], array('i' => strval($i), 'j' => strval($twin))));
+            mel_gc_act($own ? 'gc_twin' : 'pre_twin', $st['rid'], array('i' => strval($i), 'j' => strval($twin)) +
+            ($tk >= 0 ? array('k' => strval($tk)) : array())));
     // The title and the paragraphs under it. Several copies: the service that refused, its reason, the detail; one
     // copy: the title of its error (mel_error), its detail.
     $title = $named !== null ? $named : mel_tr($lang, $key);
@@ -665,21 +670,23 @@ function mel_alt_of($in)
 }
 
 // The start of row $sel of the list of Mel::$alt $a (a button of the dialog of
-// mel_pre_failed) as from that list: the pair of its profiles, its stream check;
+// mel_pre_failed) as from that list - $row in its place, if given (another release of it on top, mel_row_release):
+// the pair of its profiles, its stream check;
 // played - the dialog state gone, noted as the caller of the first start would
-// (mel_playing: 'from' of $a).
+// (mel_playing: 'from' of $a; row $sel of the list as it is).
 /**
  * @param MelAlt $a
  * @param int $sel
  * @param stdClass $in
+ * @param MelRow|null $row
  * @return MelAction
  */
-function mel_alt_start($a, $sel, $in)
+function mel_alt_start($a, $sel, $in, $row = null)
 {
     $st = $a['st'];
     // The list of the start, not always the one on screen (mel_op_of_screen): the pair of its profiles (spec v2 §1.9).
     mel_op_use($st['prof'], $st['lp_prof']);
-    $act = mel_play($st, $st['rows'][$sel], $a['pos'], null, $a['lazy'], null, $a['from']);
+    $act = mel_play($st, $row ? $row : $st['rows'][$sel], $a['pos'], null, $a['lazy'], null, $a['from']);
     if ($act[GuiAction::handler_string_id] === PLUGIN_VOD_PLAY_ACTION_ID)
     {
         Mel::$alt = null;
@@ -731,8 +738,9 @@ function mel_pre_via($in)
 }
 
 // "The same episode from another release" of the dialog of mel_pre_failed (rid, i: the
-// row refused, j: the row offered, mel_pre_twin): the start of row j as from the list
-// (the main Debrid, its stream check), mel_alt_start. Refused too: its dialog, the rows
+// row refused, j: the row offered, k: the release of it, none - the row as it is; mel_pre_twin): the start of row j
+// (with release k on top, mel_row_release) as from the list
+// (the main Debrid, its stream check), mel_alt_start. Refused too: its dialog, the infoHashes
 // refused on this start kept (Mel::$alt). Not the dialog of Mel::$alt: "the list expired".
 /**
  * @param stdClass $in
@@ -742,7 +750,11 @@ function mel_pre_twin_go($in)
 {
     $a = mel_alt_of($in);
     $j = mel_alt_idx($in, 'j');
-    if (!$a || $j < 0 || $j !== $a['twin'] || !isset($a['st']['rows'][$j]))
+    // No k: -1; junk: -2, never that of a dialog.
+    $k = isset($in->k) ? mel_alt_idx($in, 'k') : -1;
+    if (isset($in->k) && $k < 0)
+        $k = -2;
+    if (!$a || $j < 0 || $j !== $a['twin'] || $k !== $a['twin_k'] || !isset($a['st']['rows'][$j]))
     {
         mel_log('twin: not the dialog of the last start, nothing');
         return mel_alt_reply($in, mel_error('err_list_expired'));
@@ -750,12 +762,14 @@ function mel_pre_twin_go($in)
     // "Via" chosen for the release refused dropped on purpose: row j is of another
     // release, the main Debrid (mel_main_svc takes Via for a row of its hash only anyway).
     Mel::$via = null;
-    mel_log(sprintf('twin: %s, row %d refused, row %d of the same file chosen', mel_ep_tag($a['st']), $a['i'], $j));
+    $row = mel_row_release($a['st']['rows'][$j], $k);
+    mel_log(sprintf('twin: %s, row %d refused, %s chosen', mel_ep_tag($a['st']), $a['i'],
+        $k >= 0 ? "release $k of row $j" : "row $j of the same file"));
     // A start from the list on screen: row j from the place, as a release chosen there (mel_place). Under the player (a
     // lazy episode) and of "Continue" (no list): the position of that start.
     if (!$a['lazy'] && $a['from'] !== '')
-        $a['pos'] = mel_place($a['st'], mel_row_rel($a['st']['rows'][$j]));
-    return mel_alt_start($a, $j, $in);
+        $a['pos'] = mel_place($a['st'], mel_row_rel($row));
+    return mel_alt_start($a, $j, $in, $row);
 }
 
 // --- Time of the operation: handle_user_input and play_action have 60 s;
@@ -1545,7 +1559,8 @@ function mel_relist($st, $s, $e, $hash)
     return array('st' => mel_gc_put_cursor($ns, $sel, $st), 'sel' => $sel, 'by' => $by);
 }
 
-// The row of release $hash (mel_row_rel) in $rows of S$s E$e: with the episode in its file
+// The row of release $hash (mel_row_rel; of a row of several releases of its file any of them, mel_row_rels - the one
+// on top plays) in $rows of S$s E$e: with the episode in its file
 // first (mel_has_ep, by its number $n too), as mel_next (a release not in the cache has its hash in every reply,
 // even a pack of another season), else any of it, else -1 (mel_gc_put_cursor: the line a list opens on); of rows
 // alike a row of the main list before one of the tier (a copy of the release there, which the rows put first, would
@@ -1565,7 +1580,7 @@ function mel_release_row($rows, $hash, $s, $e, $n = 0)
     $best = -1;
     foreach ($rows as $i => $r)
     {
-        if ($hash === '' || mel_row_rel($r) !== $hash)
+        if ($hash === '' || !in_array($hash, mel_row_rels($r), true))
             continue;
         $ep = $e < 1 || mel_has_ep($r, $s, $e, $n);
         $rank = ($ep ? 2 : 0) + (empty($r['tier']) ? 1 : 0);
@@ -2075,7 +2090,8 @@ function mel_has_ep($r, $s, $e, $n = 0)
     return in_array($e, $r['pf_episodes'], true) && ($r['pf_seasons'] === null || in_array($s, $r['pf_seasons'], true));
 }
 
-// The rows of release $hash (mel_row_rel) in $rows (indexes, -1: none): 'deb' the row with a
+// The rows of release $hash (mel_row_rel; of a row of several releases of its file any of them, mel_row_rels - the
+// one on top plays) in $rows (indexes, -1: none): 'deb' the row with a
 // URL, a cached one first, with episode $s/$e in its file ($e < 1: any; mel_has_ep,
 // by its number $n too);
 // 'p2p' the first P2P row (no URL); 'ts' the row for TorrServer: the first P2P
@@ -2106,7 +2122,7 @@ function mel_release_pick($rows, $hash, $s, $e, $n = 0)
     foreach ($pos as $i)
     {
         $r = $rows[$i];
-        if (mel_row_rel($r) !== $hash)
+        if (!in_array($hash, mel_row_rels($r), true))
             continue;
         $p['rows']++;
         if ($p['ts'] < 0)

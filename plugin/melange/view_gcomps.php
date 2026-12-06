@@ -1355,8 +1355,9 @@ function mel_gc_rules($lv)
     return $r['defs'];
 }
 
-// Share of the release of row $r (mel_row_rel) of list $st watched before (mel_wh_progress), or 0 - of a row that
-// does not take the bar of its release too (mel_row_takes_bar).
+// Share of the release of row $r (mel_row_rel) of list $st watched before (mel_wh_progress) - of a row of several
+// releases of its file the biggest of theirs (mel_row_rels) -, or 0 - of a row that does not take the bar of its
+// release too (mel_row_takes_bar).
 /**
  * @param MelProgress $prog
  * @param MelRow $r
@@ -1365,12 +1366,18 @@ function mel_gc_rules($lv)
  */
 function mel_gc_share($prog, $r, $st)
 {
-    return mel_gc_seen($prog, $r, $st) ? $prog[mel_row_rel($r)] : 0;
+    if (!mel_gc_seen($prog, $r, $st))
+        return 0;
+    $share = 0;
+    foreach (mel_row_rels($r) as $k)
+        $share = isset($prog[$k]) ? max($share, $prog[$k]) : $share;
+    return $share;
 }
 
-// Row $r of list $st is marked watched (the history icon, the owner 04.12.2026): its release (mel_row_rel) is of
-// progress $prog (mel_wh_seen: a share of this movie or episode, or the release of the latest record of the card) and
-// the row takes the bar of it (mel_row_takes_bar) - the same rows as the bar and the cursor.
+// Row $r of list $st is marked watched (the history icon, the owner 04.12.2026): its release (mel_row_rel; of a row of
+// several releases of its file any of them, mel_row_rels) is of progress $prog (mel_wh_seen: a share of this movie or
+// episode, or the release of the latest record of the card) and the row takes the bar of it (mel_row_takes_bar) - the
+// same rows as the bar and the cursor.
 /**
  * @param MelProgress $prog
  * @param MelRow $r
@@ -1379,8 +1386,12 @@ function mel_gc_share($prog, $r, $st)
  */
 function mel_gc_seen($prog, $r, $st)
 {
-    $rel = mel_row_rel($r);
-    return $rel !== '' && isset($prog[$rel]) && mel_row_takes_bar($st, $r);
+    foreach (mel_row_rels($r) as $k)
+    {
+        if (isset($prog[$k]))
+            return mel_row_takes_bar($st, $r);
+    }
+    return false;
 }
 
 // A row of list $st is marked watched by progress $prog (mel_gc_seen): its columns have the one of the icon (mel_gc_cols).
@@ -2407,7 +2418,7 @@ function mel_gc_bar_update($st, $hash)
     $rows = array();
     foreach ($st['rows'] as $k => $r)
     {
-        if ($hash !== '' && mel_row_rel($r) === $hash && mel_row_takes_bar($st, $r))
+        if ($hash !== '' && in_array($hash, mel_row_rels($r), true) && mel_row_takes_bar($st, $r))
             $rows[] = $k;
     }
     if (!$rows)
