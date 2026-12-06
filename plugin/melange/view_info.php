@@ -1020,6 +1020,16 @@ function mel_info_blocks($st, $n, $vs)
             foreach (array_keys($v) as $i)
                 unset($v[$i]['raw']);
         }
+        // So the releases of a file of several (mel_twin_row), their copies too.
+        if ($k === 'releases')
+        {
+            foreach (array_keys($v) as $i)
+            {
+                unset($v[$i]['raw']);
+                foreach (isset($v[$i]['copies']) ? array_keys($v[$i]['copies']) : array() as $c)
+                    unset($v[$i]['copies'][$c]['raw']);
+            }
+        }
         if (($k === 'size' || $k === 'pack') && $v > 0)
             $v = mel_size_str($v, $lang) . ' (' . mel_info_scalar($v) . ')';
         else if ($k === 'rate' && $v > 0)

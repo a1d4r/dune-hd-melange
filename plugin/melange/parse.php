@@ -645,6 +645,8 @@ function mel_service_name($id)
 //                values (mel_rows_sort), mel_release_pick prefers a copy of the main list by it
 //   copies, copy a file cached on several services, one row (mel_row_merge): its
 //                copies (MelCopy) and the index of the one on top; none for one copy
+//   releases, release  a file of several releases (other infoHashes), one row (mel_twin_fold): its releases
+//                (MelRel) and the index of the one on top; trackers then of all of them. None for one release
 //   tier         a row of the tier "Не подтверждены" (streamData.unconfirmed of the
 //                fork of AIOStreams: a check of the title would have removed it); false:
 //                of the main list. tier_why: its reason (mel_tier_why), null when not tier
@@ -1178,7 +1180,7 @@ function mel_merge_group($keys, $k)
     return $by;
 }
 
-// The state of mel_row_merge over one reply, of an episode: $series.
+// The state of mel_row_merge over one reply, of an episode: $series; of mel_twin_add too (tw, twin_of).
 /**
  * @param bool $series
  * @return MelMerge
@@ -1186,7 +1188,7 @@ function mel_merge_group($keys, $k)
 function mel_merge_start($series)
 {
     return array('g' => array(), 'hash' => array(), 'name' => array(), 'by_hash' => 0, 'by_name' => 0, 'untier' => 0,
-        'series' => $series);
+        'series' => $series, 'tw' => array(), 'twin_of' => array());
 }
 
 // The row of $mx (mel_merge_start) copy $k (mel_merge_key) joins: of the file
@@ -1281,6 +1283,329 @@ function mel_row_merge(&$rows, &$mx, $r)
     if ($k['nk'] !== '')
         $mx['name'][$k['nk']][] = $gi;
     return false;
+}
+
+// --- One row of a file of several releases (the owner 06.12.2026): the rows of one file - its name as it is and the
+// size in bytes - of other infoHashes, each with a URL of Debrid, are one row (mel_twin_fold). The release on top plays
+// (mel_twin_best), the others fill what it lacks (mel_twin_fill). Such a row keeps its releases in 'releases' (MelRel,
+// the reply order) and the index of the one on top in 'release': the fields of mel_rel_of of the row are those of that
+// release (mel_row_release), but 'trackers' - of all of them (mel_twin_trackers). Not P2P (TorrServer: no cache to
+// pick by), not a row of no infoHash (mel_row_merge joins those by the name already). mel_fetch appends a row of
+// another release of a file to the rows as any (mel_row_merge joins its copies on other services to it), not counted
+// against MEL_MAX_ROWS, and folds them after the reply.
+
+// Releases of one file in a row at most; the next ones are rows of their own.
+define('MEL_TWIN_MAX', 8);
+
+// The key of the file of stream $st (mel_twin_find): "<name>\0<bytes>" of a stream with an infoHash, an http(s) URL,
+// a file name and a size; '' else.
+/**
+ * @param array<mixed> $st
+ * @return string
+ */
+function mel_twin_key($st)
+{
+    $file = mel_st_file($st);
+    $size = mel_num(mel_st_size($st));
+    return mel_st_hash($st) !== '' && $file !== '' && $size > 0 && preg_match('~^https?://~', mel_str($st, 'url')) ?
+        $file . "\x00" . sprintf('%.0f', $size) : '';
+}
+
+// The row of $rows stream $st is another release of (mel_twin_key; $mx['tw']: the key => the index of the first row of
+// the file and its releases so far) -> its index; -1 none: no row of the file, the infoHash of that row, MEL_TWIN_MAX
+// releases there.
+/**
+ * @param MelMerge $mx
+ * @param list<MelRow> $rows
+ * @param array<mixed> $st
+ * @return int
+ */
+function mel_twin_find($mx, $rows, $st)
+{
+    $k = mel_twin_key($st);
+    if ($k === '' || !isset($mx['tw'][$k]))
+        return -1;
+    list($f, $n) = $mx['tw'][$k];
+    return isset($rows[$f]) && $rows[$f]['hash'] !== mel_st_hash($st) && $n < MEL_TWIN_MAX ? $f : -1;
+}
+
+// Row $gi of stream $st appended: a release of the file of row $f (mel_twin_find; -1: none) noted in $mx['twin_of'],
+// else the first row of its file.
+/**
+ * @param MelMerge $mx
+ * @param int $gi
+ * @param array<mixed> $st
+ * @param int $f
+ * @return void
+ */
+function mel_twin_add(&$mx, $gi, $st, $f)
+{
+    $k = mel_twin_key($st);
+    if ($k === '')
+        return;
+    if ($f >= 0 && isset($mx['tw'][$k]))
+    {
+        $mx['twin_of'][$gi] = $f;
+        $mx['tw'][$k] = array($mx['tw'][$k][0], $mx['tw'][$k][1] + 1);
+    }
+    else if (!isset($mx['tw'][$k]))
+        $mx['tw'][$k] = array($gi, 1);
+}
+
+// Rows of other releases (mel_twin_add) of the main list now: a copy of the main list makes one of it (mel_row_merge).
+/**
+ * @param list<MelRow> $rows
+ * @param MelMerge $mx
+ * @return int
+ */
+function mel_twin_main($rows, $mx)
+{
+    $n = 0;
+    foreach ($mx['twin_of'] as $gi => $f)
+        $n += isset($rows[$gi]) && !$rows[$gi]['tier'] ? 1 : 0;
+    return $n;
+}
+
+// Rows $rows with those of other releases ($twin_of: index => the index of the first row of the file) folded into the
+// first one (mel_twin_row), in the order of the first rows.
+/**
+ * @param list<MelRow> $rows
+ * @param array<int, int> $twin_of
+ * @return list<MelRow>
+ */
+function mel_twin_fold($rows, $twin_of)
+{
+    $more = array();
+    foreach ($twin_of as $gi => $f)
+        $more[$f][] = $gi;
+    $out = array();
+    foreach ($rows as $gi => $r)
+    {
+        if (isset($twin_of[$gi]))
+            continue;
+        $m = array($r);
+        foreach (isset($more[$gi]) ? $more[$gi] : array() as $t)
+            $m[] = $rows[$t];
+        $out[] = count($m) > 1 ? mel_twin_row($m) : $r;
+    }
+    return $out;
+}
+
+// Rows $m of one file of other releases (the reply order) -> one row: that of mel_twin_best, what it lacks of the
+// others in their order (mel_twin_fill), the trackers of all (mel_twin_trackers); of the main list if one of them is.
+/**
+ * @param non-empty-list<MelRow> $m
+ * @return MelRow
+ */
+function mel_twin_row($m)
+{
+    $b = mel_twin_best($m);
+    $row = $m[$b];
+    $rels = array();
+    foreach ($m as $i => $x)
+    {
+        $rels[] = mel_rel_of($x);
+        if ($i !== $b)
+            $row = mel_twin_fill($row, $x);
+        if (!$x['tier'])
+        {
+            $row['tier'] = false;
+            $row['tier_why'] = null;
+        }
+    }
+    $row['releases'] = $rels;
+    $row['release'] = $b;
+    $row['trackers'] = mel_twin_trackers($row, array());
+    return $row;
+}
+
+// Index of the release of $m to play: cached first; then the one of more data (mel_twin_score); then the first in the
+// reply.
+/**
+ * @param non-empty-list<MelRow> $m
+ * @return int
+ */
+function mel_twin_best($m)
+{
+    $b = 0;
+    $best = -1;
+    foreach ($m as $i => $x)
+    {
+        $v = ($x['cached'] === true ? 100 : 0) + mel_twin_score($x);
+        if ($v > $best)
+        {
+            $best = $v;
+            $b = $i;
+        }
+    }
+    return $b;
+}
+
+// What row $r tells of its file: audio tracks, the resolution, the source, the picture, the audio badge - one each.
+/**
+ * @param MelRow $r
+ * @return int
+ */
+function mel_twin_score($r)
+{
+    $b = $r['badges'];
+    return ($r['tracks'] ? 1 : 0) + ($b['res'] !== '' ? 1 : 0) + ($b['src'] !== '' ? 1 : 0) + ($b['vis'] !== '' ? 1 : 0) +
+        ($b['audio'] ? 1 : 0);
+}
+
+// Row $row with what it lacks of row $x of the same file: the resolution, the source (with the quality and the
+// platform), the picture, the audio badge, the audio tracks (with their languages), the subtitles, the languages, the
+// audio of the card, the release group, the bit rate - each when it has none; the languages read of the file of both.
+/**
+ * @param MelRow $row
+ * @param MelRow $x
+ * @return MelRow
+ */
+function mel_twin_fill($row, $x)
+{
+    $b = $row['badges'];
+    $o = $x['badges'];
+    if ($b['res'] === '' && $o['res'] !== '')
+    {
+        $b['res'] = $o['res'];
+        $row['resolution'] = $x['resolution'];
+    }
+    if ($b['src'] === '' && $o['src'] !== '')
+    {
+        $b['src'] = $o['src'];
+        $row['quality'] = $x['quality'];
+        if ($row['network'] === '')
+            $row['network'] = $x['network'];
+    }
+    if ($b['vis'] === '')
+        $b['vis'] = $o['vis'];
+    if (!$b['audio'])
+        $b['audio'] = $o['audio'];
+    $row['badges'] = $b;
+    if (!$row['tracks'] && $x['tracks'])
+    {
+        $row['tracks'] = $x['tracks'];
+        $row['langs'] = mel_track_langs($x['tracks'], $row['langs']);
+    }
+    foreach (array('subs', 'langs') as $k)
+    {
+        if (!$row[$k])
+            $row[$k] = $x[$k];
+    }
+    foreach (array('audio_full', 'group') as $k)
+    {
+        if ($row[$k] === '')
+            $row[$k] = $x[$k];
+    }
+    if ($row['rate'] == 0 && $x['rate'] > 0)
+    {
+        $row['rate'] = $x['rate'];
+        $row['rate_approx'] = $x['rate_approx'];
+        $row['rate_src'] = $x['rate_src'];
+    }
+    $row['probed_langs'] = array_values(array_unique(array_merge($row['probed_langs'], $x['probed_langs'])));
+    return $row;
+}
+
+// The trackers of the releases of row $r (mel_twin_row): of each its own, none - those of $by_hash of its infoHash
+// (JacRed, mel_fill_tracks); the one on top first, then the others in their order, each once ignoring case.
+/**
+ * @param MelRow $r
+ * @param array<string, MelTracks> $by_hash
+ * @return list<string>
+ */
+function mel_twin_trackers($r, $by_hash)
+{
+    $rels = isset($r['releases']) ? $r['releases'] : array();
+    $top = isset($r['release']) ? $r['release'] : -1;
+    if (isset($rels[$top]))
+        $rels = array_merge(array($rels[$top]), array_diff_key($rels, array($top => true)));
+    $out = array();
+    $seen = array();
+    foreach ($rels as $x)
+    {
+        $trs = $x['trackers'] || !isset($by_hash[$x['hash']]) ? $x['trackers'] : $by_hash[$x['hash']]['trackers'];
+        foreach ($trs as $t)
+        {
+            $key = mb_strtolower($t, 'UTF-8');
+            if (!isset($seen[$key]))
+            {
+                $seen[$key] = true;
+                $out[] = $t;
+            }
+        }
+    }
+    return $out;
+}
+
+// The fields of row $r of its release (mel_twin_row): what the start, the stream check, the history and the screens
+// read of it, its services (copies) with them; trackers - its own.
+/**
+ * @param MelRow $r
+ * @return MelRel
+ */
+function mel_rel_of($r)
+{
+    $out = array('hash' => $r['hash'], 'cached' => $r['cached'], 'seeders' => $r['seeders'], 'age' => $r['age'],
+        'url' => $r['url'], 'service' => $r['service'], 'addon' => $r['addon'], 'addons' => $r['addons'],
+        'release_url' => $r['release_url'], 'label' => $r['label'], 'pack' => $r['pack'], 'trackers' => $r['trackers'],
+        'raw' => $r['raw']);
+    if (isset($r['copies'], $r['copy']))
+    {
+        $out['copies'] = $r['copies'];
+        $out['copy'] = $r['copy'];
+    }
+    return $out;
+}
+
+// Row $r with release $i of its releases on top (mel_rel_of: its fields but the trackers); a row of one release, an
+// index of none: $r as it is.
+/**
+ * @param MelRow $r
+ * @param int $i
+ * @return MelRow
+ */
+function mel_row_release($r, $i)
+{
+    if (!isset($r['releases'][$i]))
+        return $r;
+    $x = $r['releases'][$i];
+    unset($r['copies'], $r['copy']);
+    foreach ($x as $f => $v)
+    {
+        if ($f !== 'trackers')
+            $r[$f] = $v;
+    }
+    $r['release'] = $i;
+    return $r;
+}
+
+// The infoHashes of row $r: its own, then those of its other releases (mel_twin_row), each once; '' none.
+/**
+ * @param MelRow $r
+ * @return list<string>
+ */
+function mel_row_hashes($r)
+{
+    $out = $r['hash'] !== '' ? array($r['hash']) : array();
+    foreach (isset($r['releases']) ? $r['releases'] : array() as $x)
+    {
+        if ($x['hash'] !== '' && !in_array($x['hash'], $out, true))
+            $out[] = $x['hash'];
+    }
+    return $out;
+}
+
+// The keys of the releases of row $r (MEL_REL_RE) for the history of it - the progress, the cursor, "Continue": that of
+// mel_row_rel, then the infoHashes of its other releases (mel_row_hashes); empty for none.
+/**
+ * @param MelRow $r
+ * @return list<string>
+ */
+function mel_row_rels($r)
+{
+    $rel = mel_row_rel($r);
+    return $rel === '' ? array() : array_values(array_unique(array_merge(array($rel), mel_row_hashes($r))));
 }
 
 // --- Sort of the list by the colour keys (0.48.0).

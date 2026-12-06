@@ -254,11 +254,12 @@ function mel_jacred_ask($conf, $path, $connect, $total)
  */
 function mel_jacred($rows, $mv, $s, $e)
 {
+    // The infoHashes of every release of a row (mel_row_hashes).
     $need = array();
     foreach ($rows as $r)
     {
-        if ($r['hash'] !== '')
-            $need[$r['hash']] = true;
+        foreach (mel_row_hashes($r) as $h)
+            $need[$h] = true;
     }
     if (!$need)
         return $rows;
@@ -349,8 +350,8 @@ function mel_jacred($rows, $mv, $s, $e)
 
 // Rows get what an old row with the same hash has (mel_fill_tracks; JacRed of
 // the season: a release has the same tracks, resolution and trackers in every
-// episode): the first old row of the hash with tracks, else the first of it.
-// Those of JacRed (tracks_jr) take the place of the own tracks too, as mel_jacred.
+// episode): the first old row of the hash with tracks, else the first of it - by every infoHash of the row
+// (mel_row_hashes). Those of JacRed (tracks_jr) take the place of the own tracks too, as mel_jacred.
 /**
  * @param list<MelRow> $rows
  * @param list<MelRow> $old
@@ -361,11 +362,13 @@ function mel_carry_tracks($rows, $old)
     $by = array();
     foreach ($old as $r)
     {
-        $h = $r['hash'];
-        if ($h === '' || (isset($by[$h]) && ($by[$h]['tracks'] || !$r['tracks'])))
-            continue;
-        $by[$h] = array('tracks' => $r['tracks'], 'subs' => $r['tracks'] ? $r['subs'] : array(),
-            'res' => $r['resolution'], 'trackers' => $r['trackers'], 'tracks_jr' => !empty($r['tracks_jr']));
+        foreach (mel_row_hashes($r) as $h)
+        {
+            if (isset($by[$h]) && ($by[$h]['tracks'] || !$r['tracks']))
+                continue;
+            $by[$h] = array('tracks' => $r['tracks'], 'subs' => $r['tracks'] ? $r['subs'] : array(),
+                'res' => $r['resolution'], 'trackers' => $r['trackers'], 'tracks_jr' => !empty($r['tracks_jr']));
+        }
     }
     return mel_fill_tracks($rows, $by);
 }
@@ -419,7 +422,8 @@ function mel_jr_name_subs($r)
 // row of none, JacRed its own to a row of no subtitles whose tracks it does not
 // take. The audio badge of the tracks taken or of
 // JacRed, its resolution and its trackers whatever the tracks: each when the
-// row has none.
+// row has none. A row of several releases of its file: what $by_hash has of any of them (mel_fill_of), the
+// trackers of all (mel_twin_trackers).
 /**
  * @param list<MelRow> $rows
  * @param array<string, MelTracks> $by_hash
@@ -429,9 +433,9 @@ function mel_fill_tracks($rows, $by_hash)
 {
     foreach ($rows as $i => $r)
     {
-        if (!isset($by_hash[$r['hash']]))
+        $m = mel_fill_of($r, $by_hash);
+        if (!$m)
             continue;
-        $m = $by_hash[$r['hash']];
         $jr = !empty($m['tracks_jr']);
         $took = $m['tracks'] && (!$r['tracks'] || ($jr && mel_jr_tracks_tell($m['tracks'])));
         if ($took)
@@ -464,8 +468,45 @@ function mel_fill_tracks($rows, $by_hash)
             $rows[$i]['badges']['res'] = $b['res'];
         }
         // Its trackers (an add-on that names no tracker: its name stood there).
-        if (!$r['trackers'] && $m['trackers'])
+        if (isset($r['releases']))
+            $rows[$i]['trackers'] = mel_twin_trackers($r, $by_hash);
+        else if (!$r['trackers'] && $m['trackers'])
             $rows[$i]['trackers'] = $m['trackers'];
     }
     return $rows;
+}
+
+// What $by_hash (mel_fill_tracks) has of the release of row $r, null none. A row of several releases of its file
+// (mel_twin_row): of the first of them $by_hash has (the one on top first, mel_row_hashes), the tracks with their
+// subtitles of the first with tracks - of JacRed that tell a language or a title (mel_jr_tracks_tell) before others -,
+// the resolution of the first with one.
+/**
+ * @param MelRow $r
+ * @param array<string, MelTracks> $by_hash
+ * @return MelTracks|null
+ */
+function mel_fill_of($r, $by_hash)
+{
+    $m = null;
+    foreach (mel_row_hashes($r) as $h)
+    {
+        if (!isset($by_hash[$h]))
+            continue;
+        $x = $by_hash[$h];
+        if (!$m)
+        {
+            $m = $x;
+            continue;
+        }
+        $jr = !empty($x['tracks_jr']) && mel_jr_tracks_tell($x['tracks']);
+        if ($x['tracks'] && (!$m['tracks'] || ($jr && !(!empty($m['tracks_jr']) && mel_jr_tracks_tell($m['tracks'])))))
+        {
+            $m['tracks'] = $x['tracks'];
+            $m['subs'] = $x['subs'];
+            $m['tracks_jr'] = $x['tracks_jr'];
+        }
+        if ($m['res'] === '')
+            $m['res'] = $x['res'];
+    }
+    return $m;
 }

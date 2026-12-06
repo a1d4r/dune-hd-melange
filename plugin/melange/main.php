@@ -1891,7 +1891,9 @@ function mel_fetch($base, $id, $series, $cin = null)
     // services: one row (mel_row_merge), before the cut - the places freed go
     // to the next streams; after it (MEL_MAX_ROWS rows of the main list; of a stream of
     // the tier: rows of both) a stream is made a row (mel_row) only to
-    // be a copy of one there (mel_merge_find), the rest is not looked at. The voices
+    // be a copy of one there (mel_merge_find) or another release of its file (mel_twin_find),
+    // the rest is not looked at. The rows of other releases of a file take no place: they
+    // are folded into its first row after the reply (mel_twin_fold). The voices
     // (mel_row_voices) of the rows kept only.
     $rows = array();
     $tiered = 0;
@@ -1903,13 +1905,18 @@ function mel_fetch($base, $id, $series, $cin = null)
         // A row of the tier needs a place left (by the main rows before it), the main list a place of its own.
         $in_tier = is_array($st) && mel_tier_why(mel_arr($st, 'streamData')) !== null;
         // The rows of the main list so far: those of the tier made rows of it by a copy (mel_row_merge) count.
-        $main_n = count($rows) - ($tiered - $mx['untier']);
-        if (($in_tier ? count($rows) : $main_n) >= MEL_MAX_ROWS)
+        $main_n = count($rows) - ($tiered - $mx['untier']) - mel_twin_main($rows, $mx);
+        $twin = is_array($st) ? mel_twin_find($mx, $rows, $st) : -1;
+        if (($in_tier ? count($rows) - count($mx['twin_of']) : $main_n) >= MEL_MAX_ROWS)
         {
             $k = is_array($st) ? mel_merge_key($st, $mx['series']) : null;
-            $r = $k && mel_merge_find($mx, $k) ? mel_row($st, $series) : null;
-            if ($r && !mel_cin_wrong($r, $cin))
-                mel_row_merge($rows, $mx, $r);
+            $r = ($k && mel_merge_find($mx, $k)) || $twin >= 0 ? mel_row($st, $series) : null;
+            if ($r && !mel_cin_wrong($r, $cin) && !mel_row_merge($rows, $mx, $r) && $twin >= 0)
+            {
+                mel_twin_add($mx, count($rows), $st, $twin);
+                $rows[] = $r;
+                $tiered += $r['tier'] ? 1 : 0;
+            }
             continue;
         }
         $r = is_array($st) ? mel_row($st, $series) : null;
@@ -1927,10 +1934,13 @@ function mel_fetch($base, $id, $series, $cin = null)
             continue;
         if ($r)
         {
+            mel_twin_add($mx, count($rows), $st, $twin);
             $rows[] = $r;
             $tiered += $r['tier'] ? 1 : 0;
         }
     }
+    $twins = count($mx['twin_of']);
+    $rows = mel_twin_fold($rows, $mx['twin_of']);
     // The main rows first, then those of the tier, MEL_MAX_ROWS in all (a copy of the main list after
     // its cut may have made a row of the tier one more of it: mel_row_merge).
     $main = array();
@@ -1956,6 +1966,9 @@ function mel_fetch($base, $id, $series, $cin = null)
     if ($mx['by_hash'] + $mx['by_name'] > 0)
         mel_log(sprintf('merged copies of a file on another service: %d (by infoHash %d, by name and size %d)',
             $mx['by_hash'] + $mx['by_name'], $mx['by_hash'], $mx['by_name']));
+    if ($twins > 0)
+        mel_log(sprintf('one row of a file of several releases: %d rows into %d', $twins + count(array_unique($mx['twin_of'])),
+            count(array_unique($mx['twin_of']))));
     $errors = mel_error_streams($j['streams']);
     return $rows ? array('rows' => $rows, 'errors' => $errors) :
         array('error' => 'err_no_streams', 'detail' => '', 'errors' => $errors);

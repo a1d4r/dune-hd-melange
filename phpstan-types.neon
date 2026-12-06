@@ -218,19 +218,24 @@ parameters:
         MelAddon: 'array{addon: string, cached: bool}'
         # A copy of a row on one Debrid service (mel_row_copy_of, parse.php).
         MelCopy: 'array{svc: string, service: string, url: string, addon: string, addons: list<MelAddon>, raw: array<mixed>}'
+        # A release of a file of several, one row (mel_rel_of, mel_twin_row, parse.php): its fields that mel_row_release puts
+        # on top, its own trackers.
+        MelRel: 'array{hash: string, cached: bool|null, seeders: int|null, age: float|null, url: string, service: string, addon: string, addons: list<MelAddon>, release_url: string, label: string, pack: float, trackers: list<string>, raw: array<mixed>, copies?: list<MelCopy>, copy?: int}'
         # What mel_row_merge compares of a row (mel_merge_key, parse.php).
         MelMergeKey: 'array{svc: string, hash: string, file: string, norm: string, idx: int, size: float, nk: string, whole: bool}'
         # The state of mel_row_merge over a reply (mel_merge_start, parse.php):
         # the rows by index, the index of rows by infoHash and by file name and size;
         # series: a reply of an episode.
-        # untier: rows of the tier made of the main list by a copy of it.
-        MelMerge: 'array{g: array<int, array{keys: list<MelMergeKey>, svcs: list<string>}>, hash: array<string, list<int>>, name: array<string, list<int>>, by_hash: int, by_name: int, untier: int, series: bool}'
+        # untier: rows of the tier made of the main list by a copy of it. tw: the key of a file (mel_twin_key) => the index of its
+        # first row and its releases; twin_of: the index of a row of another release => that of the first row (mel_twin_add).
+        MelMerge: 'array{g: array<int, array{keys: list<MelMergeKey>, svcs: list<string>}>, hash: array<string, list<int>>, name: array<string, list<int>>, by_hash: int, by_name: int, untier: int, series: bool, tw: array<string, array{int, int}>, twin_of: array<int, int>}'
         # The reason of a row of the tier (mel_tier_why, parse.php): the code of the server ('' not of
         # letters), the years of the release, of the title and the end of those of the title (null: none).
         MelTierWhy: 'array{code: string, ry: int|null, ty: int|null, te: int|null}'
         # A row of the stream list (mel_row, parse.php). names: until
         # mel_row_voices (voices_parse.php) puts voices in its place. copies,
-        # copy: a file cached on several services (mel_row_merge, parse.php).
+        # copy: a file cached on several services (mel_row_merge, parse.php). releases, release: a file of several releases
+        # (mel_twin_row, parse.php).
         # voice_langs: mel_row_langs of a row of a list (mel_list_state, main.php).
         # tracks_jr: its tracks are those of JacRed, its subtitles too but for the languages of its name (mel_fill_tracks, jacred.php).
         # tier, tier_why: a row of the tier "Не подтверждены" and its reason (mel_row).
@@ -272,6 +277,8 @@ parameters:
                 ord: int,
                 copies?: list<MelCopy>,
                 copy?: int,
+                releases?: list<MelRel>,
+                release?: int,
                 tracks_jr?: bool,
                 tier: bool,
                 tier_why: MelTierWhy|null
