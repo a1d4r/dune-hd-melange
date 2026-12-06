@@ -987,7 +987,8 @@ function mel_oc_scr($key)
 }
 
 // The record of the screen of card $c ($key) laid out as $l at place $pos (mel_oc_scr: its nav and its pos; MENU of a
-// card made anew since its screen, with no nav: its layout, the place of the key).
+// card made anew since its screen, with no nav: its layout, the place of the key); the dialogs and waits over it with
+// the shade dim_strong (round c7).
 /**
  * @param string $key
  * @param MelOcCard $c
@@ -999,7 +1000,7 @@ function mel_oc_scr_of($key, $c, $l, $pos)
 {
     list($acts, $timer) = mel_oc_acts($key, $c, $l);
     return array('owner' => $key, 'map' => $acts + mel_mlv_key_acts("card:$key"), 'timer' => $timer,
-        'sel' => mel_oc_state($pos, $l));
+        'sel' => mel_oc_state($pos, $l), 'dim' => 'dim_strong');
 }
 
 // The title of the card of copies $l (its layout or nav) has copies on the disk - of a movie or of the episodes of a
@@ -1422,7 +1423,7 @@ function mel_oc_menu_lost($key, $raw)
 }
 
 // The record of the screen of no card (key $key: not in memory, no meta): the keys of every card (mel_oc_keys), no
-// timer, the sel_state $raw the shell sent.
+// timer, the sel_state $raw the shell sent, the shade of a card (mel_oc_scr_of).
 /**
  * @param string $key
  * @param mixed $raw
@@ -1431,7 +1432,7 @@ function mel_oc_menu_lost($key, $raw)
 function mel_oc_scr_lost($key, $raw)
 {
     return array('owner' => $key, 'map' => mel_oc_keys($key) + mel_mlv_key_acts("card:$key"), 'timer' => null,
-        'sel' => is_string($raw) ? $raw : null);
+        'sel' => is_string($raw) ? $raw : null, 'dim' => 'dim_strong');
 }
 
 // The controls of the own inputs of the screen of the own card (mel_oc_scr_in): the keys of its map, the actions of

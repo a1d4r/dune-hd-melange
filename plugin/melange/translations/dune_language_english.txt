@@ -560,6 +560,7 @@ ks_no_rel_film = {src} found no releases of this film. Search {name} or take rel
 ks_no_rel_film_one = {src} found no releases of this film.
 ks_no_rel_episode = No source found releases of episode {ep}. Search {name} or choose another episode.
 ks_no_rel_bare = {src} found no releases of this film. Other sources are added on the Melange settings page.
+ks_no_rel_episode_bare = {src} found no releases of episode {ep}. Other sources are added on the Melange settings page.
 ks_wait_releases = Looking for releases
 ks_wait_source = Source: {src}
 ks_wait_elapsed = {sec} s passed

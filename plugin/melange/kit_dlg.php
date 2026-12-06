@@ -12,7 +12,7 @@
 //   a reason and its tip, see MelKit::dialog; none: the text alone), buttons (1 to 3, each
 //   array('label', 'icon', 'act': run after the close, none: the close only)), focus (the button in focus first, default
 //   0), cancel (run after the close by RETURN, none: the close only), dim (dim_strong: the shade of the windows over the
-//   own card, MelKit::dialog; none: the scrim). LEFT and RIGHT move the focus among the buttons, to
+//   own card, MelKit::dialog; '': the scrim; none: the dim of the record of the screen, else the scrim). LEFT and RIGHT move the focus among the buttons, to
 //   the first and the last (no wrap); ENTER: the close, then the act of the button in focus; RETURN: the close, then
 //   cancel;
 // - a wait, mel_wait_open($scr, $w): the wait window (MelKit::wait_box: the time by the title, the facts, the stage
@@ -319,7 +319,8 @@ function mel_dlg_map($kind, $owner)
 }
 
 // Open dialog $d (MelDlgDesc, see above) over the screen of record $scr (MelOvlScreen, checked by mel_ovl_open): the
-// shade and the window the children of ovl, its keys the map. Not a record: null, logged.
+// shade (its dim; none: that of the record) and the window the children of ovl, its keys the map. Not a record: null,
+// logged.
 /**
  * @param array<string, mixed> $scr
  * @param array<string, mixed> $d
@@ -327,6 +328,8 @@ function mel_dlg_map($kind, $owner)
  */
 function mel_dlg_open($scr, $d)
 {
+    if (!isset($d['dim']) && isset($scr['dim']))
+        $d['dim'] = $scr['dim'];
     $s = mel_dlg_new($d, 'dialog');
     $owner = isset($scr['owner']) && is_string($scr['owner']) ? $scr['owner'] : '';
     $a = mel_ovl_open($scr, array('dlg' => $s), mel_dlg_map('dlg_key', $owner), mel_dlg_defs($s));
@@ -412,8 +415,8 @@ function mel_wait_new($w, $ms = MEL_WAIT_TICK_MS)
         'late_text' => null);
 }
 
-// Open wait $w (MelWaitDesc, see above) over the screen of record $scr (MelOvlScreen): the shade and the window the
-// children of ovl, the map of its keys and its tick, its timer. Not a record, or no function tick: null, logged.
+// Open wait $w (MelWaitDesc, see above) over the screen of record $scr (MelOvlScreen): the shade (as of a dialog) and
+// the window the children of ovl, the map of its keys and its tick, its timer. Not a record, or no function tick: null, logged.
 /**
  * @param array<string, mixed> $scr
  * @param array<string, mixed> $w
@@ -421,6 +424,8 @@ function mel_wait_new($w, $ms = MEL_WAIT_TICK_MS)
  */
 function mel_wait_open($scr, $w)
 {
+    if (!isset($w['dim']) && isset($scr['dim']))
+        $w['dim'] = $scr['dim'];
     $s = mel_wait_new($w);
     if ($s === null)
         return null;

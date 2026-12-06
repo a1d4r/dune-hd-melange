@@ -607,13 +607,13 @@ function mel_lpv_play_action($in, $mv, $lang, $s, $e, $r, $lpk, $online, $back =
         'the title of Lampac')) . ' -> the search');
     $st = mel_list_state($mv, $s, $e, array(), $lang, mel_no_errors());
     $st['lp_only'] = true;
-    return mel_lpv_search_open($st, 'open', array('back' => $aio, 'key' => $lpk, 'scr' => $scr));
+    return mel_lpv_search_open($st, 'open', array('back' => $aio, 'key' => $lpk, 'scr' => $scr, 'card' => $scr !== null));
 }
 
 // No releases at all for card $mv ($res of mel_fetch: err_no_streams, no reasons) and
 // "Онлайн": the window "Раздач нет" with "Искать в <the Lampac of the pair>" (the empty list live: lp_find) and
 // "Закрыть". null: the error as before. $scr: the record of the own card it is of (mel_oc_watch) - the dialog of ours
-// over it (mel_lpv_no_rel_kit), of a movie with no Lampac set too; null - the window of the shell.
+// over it (mel_lpv_no_rel_kit), with no Lampac set too; null - the window of the shell.
 /**
  * @param MelMovie $mv
  * @param int $s
@@ -628,7 +628,7 @@ function mel_lpv_no_releases($mv, $s, $e, $lang, $res, $scr = null)
     if ($res['error'] !== 'err_no_streams' || (isset($res['errors']) && $res['errors']['lines']))
         return null;
     $on = mel_lpv_on($mv, $s, $e);
-    if (!$on && $scr && !$mv['series'] && Mel::$settings['lp'] === '')
+    if (!$on && $scr && Mel::$settings['lp'] === '')
     {
         mel_log('lampac: no releases, no Lampac -> the window of the own card');
         return mel_lpv_no_rel_kit($scr, $mv, $s, $e, $lang, null);
@@ -645,12 +645,14 @@ function mel_lpv_no_releases($mv, $s, $e, $lang, $res, $scr = null)
         mel_tr($lang, 'lp_close') => mel_close_and(null)));
 }
 
-// "Раздач нет" over the own card of record $scr (round c7, the owner 04.12.2026: frames norel_movie, norel_series), the
-// dialog of ours with the shade dim_strong: the grey search-x, «Раздач нет», what found none - of a movie «<the source
-// of releases> не нашёл раздач этого фильма.» (ks_no_rel_film_one: the window has no «Откуда брать»), of an episode
-// ks_no_rel_episode whole; «Искать в <the Lampac of the pair>» (the globe, in focus; card_lp_find of the card and of the
-// empty list $st live: the search the wait window of ours over the card) and «Закрыть». $st null - no Lampac set (a
-// movie): ks_no_rel_bare, «Закрыть» alone. Not opened: the window of the shell of the same.
+// "Раздач нет" over the own card of record $scr (round c7, the owner 04.12.2026: frames norel_movie, norel_series), said
+// as a window that asks (mel_ask_say: the dispatcher opens the dialog of ours over the card, its shade that of the card,
+// mel_dlg_of): the grey search-x, «Раздач нет», what found none - of a movie «<the source of releases> не нашёл раздач
+// этого фильма.» (ks_no_rel_film_one: the window has no «Откуда брать»), of an episode ks_no_rel_episode whole;
+// «Искать в <the Lampac of the pair>» (the globe, in focus; card_lp_find of the card and of the empty list $st live: the
+// search the wait window of ours over the card) and «Закрыть». $st null - no Lampac set: ks_no_rel_bare of a movie,
+// ks_no_rel_episode_bare of an episode, «Закрыть» alone. The window of the shell of the same: its lines cut as the text
+// of ours (mel_dialog_lines, as mel_msg_parts), «Искать в …» cut for its button (MEL_DIALOG_BTN_W).
 /**
  * @param MelOvlScreen $scr
  * @param MelMovie $mv
@@ -666,7 +668,8 @@ function mel_lpv_no_rel_kit($scr, $mv, $s, $e, $lang, $st)
     $src = $src !== '' ? $src : 'AIOStreams';
     $close = mel_btn(mel_tr($lang, 'lp_close'), 'k_icon_x');
     if (!$st)
-        $text = mel_lpv_tr($lang, 'ks_no_rel_bare', array('src' => $src));
+        $text = str_replace('{src}', $src, mel_tr($lang, $mv['series'] ? 'ks_no_rel_episode_bare' : 'ks_no_rel_bare',
+            $mv['series'] ? mel_se($s, $e) : ''));
     else if ($mv['series'])
         $text = str_replace('{name}', mel_lpv_src_name($st['lp_prof']), mel_tr($lang, 'ks_no_rel_episode', mel_se($s, $e)));
     else
@@ -674,12 +677,11 @@ function mel_lpv_no_rel_kit($scr, $mv, $s, $e, $lang, $st)
     $buttons = $st ? array(mel_btn(mel_lpv_src_tr($lang, 'lp_find', $st['lp_prof']), 'k_icon_globe',
         mel_input('card_lp_find', array('c' => $scr['owner'], 'rid' => $st['rid']))), $close) : array($close);
     $shell = array();
-    foreach ($buttons as $b)
-        $shell[$b['label']] = mel_close_and($b['act']);
-    $a = mel_dialog(mel_tr($lang, 'lp_no_releases'), mel_dialog_lines($text), $shell);
-    $d = mel_dlg_open($scr, array('icon' => 'k_icon_search-x', 'tone' => '', 'title' => mel_tr($lang, 'lp_no_releases'),
-        'text' => $text, 'buttons' => $buttons, 'dim' => 'dim_strong'));
-    return $d ? $d : $a;
+    foreach ($buttons as $i => $b)
+        $shell[$st && $i === 0 ? mel_lpv_src_tr($lang, 'lp_find', $st['lp_prof'], array(), MEL_DIALOG_BTN_W) : $b['label']] =
+            mel_close_and($b['act']);
+    $title = mel_tr($lang, 'lp_no_releases');
+    return mel_ask_say(mel_dialog($title, mel_dialog_lines($text), $shell), $title, $text, 'k_icon_search-x', '', $buttons);
 }
 
 // lp_find of the empty list $st live ("Искать в <its source>" of "Раздач нет"; card_lp_find of the dialog of ours over
@@ -692,5 +694,6 @@ function mel_lpv_no_rel_kit($scr, $mv, $s, $e, $lang, $st)
  */
 function mel_lpv_find($st, $scr)
 {
-    return mel_lpv_on($st['movie'], $st['s'], $st['e']) ? mel_lpv_search_open($st, 'open', array('scr' => $scr)) : null;
+    return mel_lpv_on($st['movie'], $st['s'], $st['e']) ?
+        mel_lpv_search_open($st, 'open', array('scr' => $scr, 'card' => $scr !== null)) : null;
 }

@@ -361,8 +361,9 @@ parameters:
         # A config the page could not make, as the settings screen reads it (data_dir/aio_fail, mel_setup_fail_read of
         # view_setup.php): its id, tip (template, later, '' none), the code of AIOStreams, the reason for the screen, the line for the log.
         MelSetupFail: 'array{id: string, tip: string, code: string, msg: string, log: string}'
-        # The record of a GComps screen under an overlay (kit_ovl.php): its owner, action map, timer and sel_state.
-        MelOvlScreen: 'array{owner: string, map: array<string, MelAction>, timer: array<string, int>|null, sel: string|null}'
+        # The record of a GComps screen under an overlay (kit_ovl.php): its owner, action map, timer and sel_state; the shade
+        # of the dialogs and waits over it with none of their own (dim_strong: the own card).
+        MelOvlScreen: 'array{owner: string, map: array<string, MelAction>, timer: array<string, int>|null, sel: string|null, dim?: string}'
         # The overlay of a screen, by owner (MelOvl::$st in hand, MelOvl::$rest, kit_ovl.php): the record of the screen, shown or
         # not; the side panel open, the choice of the check list that closed it last (the panel itself or a submenu of
         # it), given once by mel_kp_done; the window of the copies of the own card open (lw).
@@ -389,7 +390,7 @@ parameters:
         # mel_ask) - the description of the dialog of ours whole: icon (k_icon_*), tone ('', warn, err, ok), title, text
         # ('' none), buttons (mel_btn: label, icon, the action after the close, null none), cancel (the action after
         # the close by RETURN, null none), dim (its shade: dim_strong; none the scrim).
-        MelDlgAsk: 'array{icon: string, tone: string, title: string, text: string, buttons: list<array{label: string, icon: string, act: MelAction|null}>, cancel: MelAction|null, dim?: string}'
+        MelDlgAsk: 'array{icon: string, tone: string, title: string, text: string, buttons: list<array{label: string, icon: string, act: MelAction|null}>, cancel: MelAction|null}'
         # The own dialog open (kit_dlg.php): its icon, tone, title, text, its shade (dim: dim_strong, '' the scrim), buttons,
         # the one in focus, the action of RETURN; tip, set: the text a reason and its tip (MelKit::dialog).
         MelDlg: 'array{icon: string, tone: string, title: string, text: string, dim: string, buttons: list<MelDlgButton>, cur: int, cancel: MelAction|null, tip?: string}'

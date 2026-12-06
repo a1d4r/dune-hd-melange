@@ -70,7 +70,7 @@ On the Dune, when opening a movie:
 
 | Message | What to do |
 |---|---|
-| "No releases", "AIOStreams found no streams" | this movie has no releases at all, not even unconfirmed ones. If this happens with every movie, see [No releases or few](#no-releases-or-few) |
+| "No releases", "AIOStreams found no streams" | this movie or episode has no releases at all, not even unconfirmed ones. If this happens with every movie, see [No releases or few](#no-releases-or-few) |
 | "The link to your own AIOStreams config is not set", "Set the config link: Setup → Apps → Melange" | your own config is selected, but there is no link: paste it in "Where to get films" ([Settings page on a phone](phone-page.en.md)) |
 | "AIOStreams is not responding", "AIOStreams returned an error", "Unexpected reply from AIOStreams" | a server or network failure: try again later. Details are in the [log](#log) |
 | "Addons returned errors" | the AIOStreams addons did not answer. The reasons are in this window or behind its "Addon errors" button. Try again later |

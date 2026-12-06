@@ -2577,7 +2577,7 @@ function mel_ask($title, $parts, $icon, $tone, $buttons)
 // ('' none), icon $icon (k_icon_*) in tone $tone ('' grey, warn, err, ok) and $buttons (mel_btn, 1 to 3, the first in
 // focus; the act of each after the close). mel_ask, and a window whose look of the shell is not that of mel_ask (its
 // buttons and keys its own). $cancel: what the dialog of ours runs after its close by RETURN (null: it only closes).
-// $dim: its shade (dim_strong: over the own card, MelKit::dialog; '' the scrim).
+// Its shade is that of the screen under it (mel_dlg_open).
 /**
  * @param MelAction $a
  * @param string $title
@@ -2586,16 +2586,12 @@ function mel_ask($title, $parts, $icon, $tone, $buttons)
  * @param string $tone
  * @param list<array{label: string, icon: string, act: MelAction|null}> $buttons
  * @param MelAction|null $cancel
- * @param string $dim
  * @return MelAction
  */
-function mel_ask_say($a, $title, $text, $icon, $tone, $buttons, $cancel = null, $dim = '')
+function mel_ask_say($a, $title, $text, $icon, $tone, $buttons, $cancel = null)
 {
-    $d = array('icon' => $icon, 'tone' => $tone, 'title' => $title, 'text' => $text, 'buttons' => $buttons,
-        'cancel' => $cancel);
-    if ($dim !== '')
-        $d['dim'] = $dim;
-    Mel::$dlg = array('shell' => $a, 'desc' => $d);
+    Mel::$dlg = array('shell' => $a, 'desc' => array('icon' => $icon, 'tone' => $tone, 'title' => $title,
+        'text' => $text, 'buttons' => $buttons, 'cancel' => $cancel));
     return $a;
 }
 

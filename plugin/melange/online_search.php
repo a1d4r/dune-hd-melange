@@ -28,7 +28,8 @@ define('MEL_LPV_FOUND_S', 15);
 // under it shows a list before $st: $st put in when the window closes with no list -
 // MelLpv::$redraw, mel_lpv_redraw_keys), scr (the record of the screen the search is started from, an own input of it -
 // the list on screen with 'replace', the own card with 'open': the wait window of ours over it, mel_lpv_wait_kit - its
-// run the data of the window, not MelLpv::$run; none, 'chosen', or not opened: the dialog of the shell), retry and other_src (the first buttons of the dialogs
+// run the data of the window, not MelLpv::$run; none, 'chosen', or not opened: the dialog of the shell), card (scr is
+// the record of the own card: the run marked card, its buttons card_lp_done), retry and other_src (the first buttons of the dialogs
 // of ours a search ends by with no list, each run after the close: «Повторить» of no answer - the input that started
 // this search, again; «Другой источник» of nothing found - the submenu "Источник" over the list,
 // mel_gc_src_menu_act; none: «Закрыть» alone. Kept with the run whatever its window: the buttons are of the dialog of
@@ -36,7 +37,7 @@ define('MEL_LPV_FOUND_S', 15);
 /**
  * @param MelState $st
  * @param string $how
- * @param array{back?: bool, path?: string, key?: string, fail?: string, more?: bool, redraw?: bool, scr?: MelOvlScreen|null, retry?: MelAction|null, other_src?: MelAction|null} $opt
+ * @param array{back?: bool, path?: string, key?: string, fail?: string, more?: bool, redraw?: bool, scr?: MelOvlScreen|null, card?: bool, retry?: MelAction|null, other_src?: MelAction|null} $opt
  * @return MelAction
  */
 function mel_lpv_search_open($st, $how, $opt = array())
@@ -72,6 +73,8 @@ function mel_lpv_search_open($st, $how, $opt = array())
         'poll' => mel_lp_poll_start(count($v['rows'])), 'more' => $more ? count($v['rows']) : -1,
         'retry' => isset($opt['retry']) ? $opt['retry'] : null,
         'other_src' => isset($opt['other_src']) ? $opt['other_src'] : null);
+    if (!empty($opt['card']))
+        $run['card'] = true;
     // A window of before closed by RETURN of the shell (no lp_cancel): its end.
     mel_lpv_run_end();
     MelLpv::$redraw = !empty($opt['redraw']) ? array('sid' => $sid, 'st' => $st) : null;
@@ -131,9 +134,9 @@ function mel_lpv_search_shell($run)
 // the bar), «Отмена» (RETURN too); from MEL_LPV_FOUND_S s on and with a variant found (late held by the step)
 // «Показать найденное» after it, the focus still on «Отмена» (the owner 27.11.2026, (32)). Its tick is the step of
 // the search (mel_lpv_wait_tick) every MEL_LPV_TICK_MS with the run its data; both buttons leave the run to the
-// screen (mel_lpv_wait_done): lp_wt_done of the list, card_lp_done of the own card ('open': its own input, so the
-// record after the close is that of the card, not of a list). Over the own card the shade dim_strong (round c7), the
-// run marked card (its end with no list: mel_lpv_end_msg, mel_lpv_result).
+// screen (mel_lpv_wait_done): lp_wt_done of the list, card_lp_done of the own card (a run marked card,
+// mel_lpv_search_open: its own input, so the record after the close is that of the card, not of a list; its end with
+// no list: mel_lpv_result). The shade: that of the record (dim_strong over the own card, round c7).
 // Not opened (no record): null.
 /**
  * @param MelOvlScreen $scr
@@ -143,17 +146,15 @@ function mel_lpv_search_shell($run)
 function mel_lpv_wait_kit($scr, $run)
 {
     $lang = $run['st']['lang'];
-    $card = $run['how'] === 'open';
-    if ($card)
-        $run['card'] = true;
-    $act = $card ? mel_input('card_lp_done', array('c' => $scr['owner'])) : mel_gc_act('lp_wt_done', $scr['owner']);
+    $act = !empty($run['card']) ? mel_input('card_lp_done', array('c' => $scr['owner'])) :
+        mel_gc_act('lp_wt_done', $scr['owner']);
     $cancel = array('id' => 'cancel', 'label' => mel_tr($lang, 'lp_cancel'), 'icon' => 'k_icon_x', 'cancel' => true,
         'act' => $act);
     $found = array('id' => 'found', 'label' => mel_tr($lang, 'lp_show_found'), 'icon' => 'k_icon_list', 'act' => $act);
     return mel_wait_open($scr, array_merge(mel_lpv_search_view($run), array('icon' => 'k_icon_globe',
         'title' => mel_lpv_src_tr($lang, 'lp_search_title', $run['st']['lp_prof']), 'elapsed' => mel_tr($lang, 'ks_wait_elapsed'),
         'tick' => 'mel_lpv_wait_tick', 'data' => $run, 'ms' => MEL_LPV_TICK_MS, 'buttons' => array($cancel),
-        'late' => array('sec' => MEL_LPV_FOUND_S, 'buttons' => array($cancel, $found)), 'dim' => $card ? 'dim_strong' : '')));
+        'late' => array('sec' => MEL_LPV_FOUND_S, 'buttons' => array($cancel, $found)))));
 }
 
 // lp_wt_done of the list of rid $owner, card_lp_done of the own card of key $owner: a button of the wait window of ours
@@ -304,8 +305,8 @@ function mel_lpv_msg($run)
 // with a cross (the owner 27.11.2026, (31), frame sheet_q9 B). The window of the shell: «Закрыть» alone (of a search
 // of "Источники…" it and RETURN to lp_cancel: mel_lpv_close_act, mel_lpv_redraw_keys); said as a window that asks
 // (mel_ask_say) - the dialog of ours the wait of ours ends by (mel_wait_end): $first in focus, run after its close;
-// «Закрыть» and RETURN of a search of "Источники…" put its list in (lp_redraw: mel_lpv_redraw). Over the own card
-// (a run marked card, mel_lpv_wait_kit) the shade dim_strong, as of its wait.
+// «Закрыть» and RETURN of a search of "Источники…" put its list in (lp_redraw: mel_lpv_redraw); its shade that of the
+// screen under it, as of its wait (mel_dlg_open).
 /**
  * @param MelLpRun $run
  * @param string $title
@@ -326,8 +327,7 @@ function mel_lpv_end_msg($run, $title, $shell, $parts, $icon, $tone, $first)
     if ($first)
         array_unshift($buttons, $first);
     return mel_ask_say(mel_lpv_redraw_keys(mel_dialog($shell, array_slice($lines, 0, 3),
-        array($close => mel_lpv_close_act($sid))), $sid), $title, $text, $icon, $tone, $buttons, $redraw,
-        empty($run['card']) ? '' : 'dim_strong');
+        array($close => mel_lpv_close_act($sid))), $sid), $title, $text, $icon, $tone, $buttons, $redraw);
 }
 
 // One step of the search of run $run, the tick of a wait window (MelWaitTick, kit_dlg.php: the window of ours calls
