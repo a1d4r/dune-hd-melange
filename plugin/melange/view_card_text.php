@@ -22,12 +22,13 @@ define('MEL_OC_TW', 'tw');
 // (MelKit::facts_text) and its description (mel_oc_desc, as C1 and "About"). kind: ep, series or movie (the label of
 // the item; of a poster by its type); cut: the text of that place is cut on the screen - the head of the episode or the
 // block C1 ends with "…" (their cut, MelKit::facts) at the buttons, the tabs and the row, the block C1 of the head of
-// the poster in focus; elsewhere below them (the cast, "About") the first screen is not seen: false.
+// the poster in focus; elsewhere below them (the cast, "About") the first screen is not seen: false. poster: the id of
+// the tile of that poster ('' elsewhere; the log of the window).
 /**
  * @param MelOcCard $c
  * @param MelOcNav $l
  * @param MelOcPos $pos
- * @return array{kind: string, title: string, facts: string, text: string, cut: bool}
+ * @return array{kind: string, title: string, facts: string, text: string, cut: bool, poster: string}
  */
 function mel_oc_text_on($c, $l, $pos)
 {
@@ -37,7 +38,7 @@ function mel_oc_text_on($c, $l, $pos)
         $d = mel_catv_c1($p, $c['ui']);
         $f = MelKit::facts('ri_facts', $d);
         return array('kind' => $p['type'] === 'series' ? 'series' : 'movie', 'title' => mel_clean($p['name']),
-            'facts' => MelKit::facts_text($d), 'text' => $p['description'], 'cut' => !empty($f['cut']));
+            'facts' => MelKit::facts_text($d), 'text' => $p['description'], 'cut' => !empty($f['cut']), 'poster' => $p['id']);
     }
     $ep = $pos['z'] === 'row' ? mel_oc_ep($c, $pos['s'], $pos['e']) : null;
     $head = in_array($pos['z'], array('btn', 'pill', 'row'), true) ? mel_oc_c1_block($c, $l, $pos) : null;
@@ -47,10 +48,11 @@ function mel_oc_text_on($c, $l, $pos)
         $when = mel_oc_ep_line($ep, null, $c['ui'], false);
         return array('kind' => 'ep', 'title' => $ep['title'] !== '' ? mel_oc_ep_title($c, $ep) : mel_clean($c['tile']['name']),
             'facts' => mel_se($ep['s'], $ep['e']) . ($when !== '' ? " · $when" : ''), 'text' => $ep['soon'] ? '' : $ep['desc'],
-            'cut' => $cut);
+            'cut' => $cut, 'poster' => '');
     }
     return array('kind' => $c['tile']['type'] === 'series' ? 'series' : 'movie', 'title' => mel_clean($c['tile']['name']),
-        'facts' => MelKit::facts_text($l['kit']['d']), 'text' => mel_oc_desc($c), 'cut' => $cut);
+        'facts' => MelKit::facts_text($l['kit']['d']), 'text' => mel_oc_desc($c), 'cut' => $cut,
+        'poster' => '');
 }
 
 // The item of «Действия» of card $c ($key) by the text $t of its place (mel_oc_text_on; H4): «Описание серии» (of the
@@ -59,7 +61,7 @@ function mel_oc_text_on($c, $l, $pos)
 /**
  * @param string $key
  * @param MelOcCard $c
- * @param array{kind: string, title: string, facts: string, text: string, cut: bool} $t
+ * @param array{kind: string, title: string, facts: string, text: string, cut: bool, poster: string} $t
  * @return list<MelKpItem>
  */
 function mel_oc_text_items($key, $c, $t)
@@ -91,7 +93,8 @@ function mel_oc_text_open($key, $c, $l, $pos)
     $tw = array('title' => $t['title'], 'facts' => $t['facts'], 'text' => $t['text'], 'top' => 0, 'ui' => $c['ui'],
         'dim' => isset($scr['dim']) ? $scr['dim'] : '');
     $w = mel_oc_text_box($tw);
-    mel_log("card: own $key: the full text of the {$t['kind']}" . ($t['cut'] ? '' : ', not cut') . ', ' .
+    mel_log("card: own $key: the full text of the " . ($t['poster'] !== '' ? "poster {$t['poster']} ({$t['kind']})" : $t['kind']) .
+        ($t['cut'] ? '' : ', not cut') . ', ' .
         mb_strlen($t['text'], 'UTF-8') . ' characters' . ($w['down'] > 0 ? ', more than a page' : ''));
     return mel_ovl_open($scr, array('tw' => $tw), mel_oc_text_map($key), $w['it']['defs']);
 }

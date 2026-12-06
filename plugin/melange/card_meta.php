@@ -679,7 +679,8 @@ function mel_cm_get($t)
 // meta kept (mel_cm_get), when it is not cut there (MEL_CM_EP_DESC_MAX at most, mel_cm_eps); else the meta asked anew
 // (MEL_CM_EP_FULL_S s at most), parsed with descriptions of MEL_CM_DESC_MAX (the numbers of the episodes as the card
 // has them: the pairs of Cinemeta, the runs file) and not kept - that of the same episode there. A failure, no such
-// episode, its description empty there: that kept.
+// episode, its description empty there, or not starting with that kept (the numbers changed: the meta without the pairs
+// of Cinemeta numbers by TMDB, with them by Cinemeta - another episode there; as mel_oc_desc): that kept.
 /**
  * @param MelCatTile $t
  * @param MelCardEp $ep
@@ -699,6 +700,11 @@ function mel_cm_ep_full($t, $ep)
     $eps = isset($m['seasons'][$ep['s']]) ? $m['seasons'][$ep['s']] : array();
     $i = mel_cm_ep_index($eps, $ep['e']);
     $desc = $i >= 0 ? $eps[$i]['desc'] : '';
+    if ($desc !== '' && strpos($desc, mb_substr($ep['desc'], 0, MEL_CM_EP_DESC_MAX, 'UTF-8')) !== 0)
+    {
+        mel_log("card: the episode S{$ep['s']}E{$ep['e']} of series:$id whole: the text of another episode there, that kept");
+        return $ep['desc'];
+    }
     mel_log("card: the episode S{$ep['s']}E{$ep['e']} of series:$id whole: " . ($desc !== '' ? mb_strlen($desc, 'UTF-8') .
         ' characters' : 'none there, that kept'));
     return $desc !== '' ? $desc : $ep['desc'];
