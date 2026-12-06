@@ -1779,7 +1779,7 @@ function mel_lpv_input($in, $control)
     if ($control === 'lp_next')
         return mel_lpv_next($in);
     if ($control === 'lp_wt_done')
-        return mel_lpv_wait_done($in);
+        return mel_lpv_wait_done(isset($in->rid) && is_string($in->rid) ? $in->rid : '');
     if ($control === 'lp_redraw')
         return mel_lpv_redraw($in);
     if ($control === 'lp_cancel')
@@ -1796,7 +1796,7 @@ function mel_lpv_input($in, $control)
         return $control === 'lp_move' ? null : mel_error('err_list_expired');
     }
     if ($control === 'lp_find')
-        return mel_lpv_on($st['movie'], $st['s'], $st['e']) ? mel_lpv_search_open($st, 'open') : null;
+        return mel_lpv_find($st, null);
     if (empty($st['lp_on']) || !isset($st['lp']))
         return null;
     if ($control === 'lp_move')

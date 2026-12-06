@@ -2117,14 +2117,16 @@ function mel_list_state($mv, $s, $e, $rows, $lang, $errors)
 // the disk (wh_mode local) of a movie: the file (mel_lib_resume), of a series: the file of the episode
 // (mel_lib_resume_ep), before all that - no IMDb, no profile, no network needed; an episode of none on the disk - the
 // list of that episode. "Continue" of a series with episodes stopped in their credits not marked yet: their marks
-// (mel_cw_take), then this play_action again (cw), before any of it.
+// (mel_cw_take), then this play_action again (cw), before any of it. $scr: the record of the own card it is of
+// (mel_oc_watch): the search of Lampac and "Раздач нет" the windows of ours over it; null - those of the shell.
 /**
  * @param stdClass $in
  * @param MelWhPick|MelOcEp|null $hist
  * @param string $src
+ * @param MelOvlScreen|null $scr
  * @return MelAction
  */
-function mel_play_action($in, $hist = null, $src = '')
+function mel_play_action($in, $hist = null, $src = '', $scr = null)
 {
     Mel::$playing = null;
     Mel::$alt = null;
@@ -2241,7 +2243,7 @@ function mel_play_action($in, $hist = null, $src = '')
         return mel_error('err_no_imdb_rel');
     $online = $online || $no_id;
     // "Онлайн" (online_play.php) of the episode chosen: its "Continue", the title of a profile of Lampac.
-    $lp = mel_lpv_play_action($in, $mv, $lang, $s, $e, $resume, $lpk, $online, $src === '' && !$no_id);
+    $lp = mel_lpv_play_action($in, $mv, $lang, $s, $e, $resume, $lpk, $online, $src === '' && !$no_id, $scr);
     if ($lp)
         return $lp;
     if ($no_id)
@@ -2263,7 +2265,7 @@ function mel_play_action($in, $hist = null, $src = '')
         return $only;
     }
     // No releases at all: "Искать в <its source>" (online_play.php).
-    $none = isset($res['error']) ? mel_lpv_no_releases($mv, $s, $e, $lang, $res) : null;
+    $none = isset($res['error']) ? mel_lpv_no_releases($mv, $s, $e, $lang, $res, $scr) : null;
     if ($none)
         return $none;
     if (isset($res['error']))
@@ -2575,6 +2577,7 @@ function mel_ask($title, $parts, $icon, $tone, $buttons)
 // ('' none), icon $icon (k_icon_*) in tone $tone ('' grey, warn, err, ok) and $buttons (mel_btn, 1 to 3, the first in
 // focus; the act of each after the close). mel_ask, and a window whose look of the shell is not that of mel_ask (its
 // buttons and keys its own). $cancel: what the dialog of ours runs after its close by RETURN (null: it only closes).
+// $dim: its shade (dim_strong: over the own card, MelKit::dialog; '' the scrim).
 /**
  * @param MelAction $a
  * @param string $title
@@ -2583,12 +2586,16 @@ function mel_ask($title, $parts, $icon, $tone, $buttons)
  * @param string $tone
  * @param list<array{label: string, icon: string, act: MelAction|null}> $buttons
  * @param MelAction|null $cancel
+ * @param string $dim
  * @return MelAction
  */
-function mel_ask_say($a, $title, $text, $icon, $tone, $buttons, $cancel = null)
+function mel_ask_say($a, $title, $text, $icon, $tone, $buttons, $cancel = null, $dim = '')
 {
-    Mel::$dlg = array('shell' => $a, 'desc' => array('icon' => $icon, 'tone' => $tone, 'title' => $title,
-        'text' => $text, 'buttons' => $buttons, 'cancel' => $cancel));
+    $d = array('icon' => $icon, 'tone' => $tone, 'title' => $title, 'text' => $text, 'buttons' => $buttons,
+        'cancel' => $cancel);
+    if ($dim !== '')
+        $d['dim'] = $dim;
+    Mel::$dlg = array('shell' => $a, 'desc' => $d);
     return $a;
 }
 

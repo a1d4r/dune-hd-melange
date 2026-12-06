@@ -577,7 +577,8 @@ function mel_lpv_resume($mv, $r, $lang, $s = -1, $e = -1)
 // profile of releases is there and $back (the online list has a way back to the releases; false: a source chosen by
 // "Смотреть из…" - the window "nothing online" of it). null: the releases (the title of a profile of releases). A source
 // of releases chosen with none for the title: the window "Раздач нет" (mel_lpv_no_releases) still offers "Искать в <its source>"
-// of the main Lampac - so meant.
+// of the main Lampac - so meant. $scr: the record of the own card the play_action is of (mel_oc_watch), the search the
+// wait window of ours over it (mel_lpv_search_open); null - the dialog of the shell (the card of the Dune, a tile).
 /**
  * @param stdClass $in
  * @param MelMovie $mv
@@ -588,9 +589,10 @@ function mel_lpv_resume($mv, $r, $lang, $s = -1, $e = -1)
  * @param string $lpk
  * @param bool $online
  * @param bool $back
+ * @param MelOvlScreen|null $scr
  * @return MelAction|null
  */
-function mel_lpv_play_action($in, $mv, $lang, $s, $e, $r, $lpk, $online, $back = true)
+function mel_lpv_play_action($in, $mv, $lang, $s, $e, $r, $lpk, $online, $back = true, $scr = null)
 {
     // Of a series too: its online list from the releases takes them.
     mel_lpv_ids_keep($in, $mv);
@@ -605,29 +607,90 @@ function mel_lpv_play_action($in, $mv, $lang, $s, $e, $r, $lpk, $online, $back =
         'the title of Lampac')) . ' -> the search');
     $st = mel_list_state($mv, $s, $e, array(), $lang, mel_no_errors());
     $st['lp_only'] = true;
-    return mel_lpv_search_open($st, 'open', array('back' => $aio, 'key' => $lpk));
+    return mel_lpv_search_open($st, 'open', array('back' => $aio, 'key' => $lpk, 'scr' => $scr));
 }
 
 // No releases at all for card $mv ($res of mel_fetch: err_no_streams, no reasons) and
 // "Онлайн": the window "Раздач нет" with "Искать в <the Lampac of the pair>" (the empty list live: lp_find) and
-// "Закрыть". null: the error as before.
+// "Закрыть". null: the error as before. $scr: the record of the own card it is of (mel_oc_watch) - the dialog of ours
+// over it (mel_lpv_no_rel_kit), of a movie with no Lampac set too; null - the window of the shell.
 /**
  * @param MelMovie $mv
  * @param int $s
  * @param int $e
  * @param string $lang
  * @param array{error: string, detail: string, errors?: MelErrors} $res
+ * @param MelOvlScreen|null $scr
  * @return MelAction|null
  */
-function mel_lpv_no_releases($mv, $s, $e, $lang, $res)
+function mel_lpv_no_releases($mv, $s, $e, $lang, $res, $scr = null)
 {
-    if (!mel_lpv_on($mv, $s, $e) || $res['error'] !== 'err_no_streams' ||
-        (isset($res['errors']) && $res['errors']['lines']))
+    if ($res['error'] !== 'err_no_streams' || (isset($res['errors']) && $res['errors']['lines']))
+        return null;
+    $on = mel_lpv_on($mv, $s, $e);
+    if (!$on && $scr && !$mv['series'] && Mel::$settings['lp'] === '')
+    {
+        mel_log('lampac: no releases, no Lampac -> the window of the own card');
+        return mel_lpv_no_rel_kit($scr, $mv, $s, $e, $lang, null);
+    }
+    if (!$on)
         return null;
     $st = mel_list_state($mv, $s, $e, array(), $lang, mel_no_errors());
     Mel::$state = $st;
     mel_log('lampac: no releases -> the window with the search');
+    if ($scr)
+        return mel_lpv_no_rel_kit($scr, $mv, $s, $e, $lang, $st);
     return mel_dialog(mel_tr($lang, 'lp_no_releases'), array(), array(
         mel_lpv_src_tr($lang, 'lp_find', $st['lp_prof'], array(), MEL_DIALOG_BTN_W) => mel_close_and(mel_gc_act('lp_find', $st['rid'])),
         mel_tr($lang, 'lp_close') => mel_close_and(null)));
+}
+
+// "Раздач нет" over the own card of record $scr (round c7, the owner 04.12.2026: frames norel_movie, norel_series), the
+// dialog of ours with the shade dim_strong: the grey search-x, «Раздач нет», what found none - of a movie «<the source
+// of releases> не нашёл раздач этого фильма.» (ks_no_rel_film_one: the window has no «Откуда брать»), of an episode
+// ks_no_rel_episode whole; «Искать в <the Lampac of the pair>» (the globe, in focus; card_lp_find of the card and of the
+// empty list $st live: the search the wait window of ours over the card) and «Закрыть». $st null - no Lampac set (a
+// movie): ks_no_rel_bare, «Закрыть» alone. Not opened: the window of the shell of the same.
+/**
+ * @param MelOvlScreen $scr
+ * @param MelMovie $mv
+ * @param int $s
+ * @param int $e
+ * @param string $lang
+ * @param MelState|null $st
+ * @return MelAction
+ */
+function mel_lpv_no_rel_kit($scr, $mv, $s, $e, $lang, $st)
+{
+    $src = mel_src_name(Mel::$settings['prof']);
+    $src = $src !== '' ? $src : 'AIOStreams';
+    $close = mel_btn(mel_tr($lang, 'lp_close'), 'k_icon_x');
+    if (!$st)
+        $text = mel_lpv_tr($lang, 'ks_no_rel_bare', array('src' => $src));
+    else if ($mv['series'])
+        $text = str_replace('{name}', mel_lpv_src_name($st['lp_prof']), mel_tr($lang, 'ks_no_rel_episode', mel_se($s, $e)));
+    else
+        $text = mel_lpv_tr($lang, 'ks_no_rel_film_one', array('src' => $src));
+    $buttons = $st ? array(mel_btn(mel_lpv_src_tr($lang, 'lp_find', $st['lp_prof']), 'k_icon_globe',
+        mel_input('card_lp_find', array('c' => $scr['owner'], 'rid' => $st['rid']))), $close) : array($close);
+    $shell = array();
+    foreach ($buttons as $b)
+        $shell[$b['label']] = mel_close_and($b['act']);
+    $a = mel_dialog(mel_tr($lang, 'lp_no_releases'), mel_dialog_lines($text), $shell);
+    $d = mel_dlg_open($scr, array('icon' => 'k_icon_search-x', 'tone' => '', 'title' => mel_tr($lang, 'lp_no_releases'),
+        'text' => $text, 'buttons' => $buttons, 'dim' => 'dim_strong'));
+    return $d ? $d : $a;
+}
+
+// lp_find of the empty list $st live ("Искать в <its source>" of "Раздач нет"; card_lp_find of the dialog of ours over
+// the own card of record $scr): the search of it over the card ('open'; the record: the wait window of ours over it,
+// null the dialog of the shell); no "Онлайн" for it: nothing.
+/**
+ * @param MelState $st
+ * @param MelOvlScreen|null $scr
+ * @return MelAction|null
+ */
+function mel_lpv_find($st, $scr)
+{
+    return mel_lpv_on($st['movie'], $st['s'], $st['e']) ? mel_lpv_search_open($st, 'open', array('scr' => $scr)) : null;
 }

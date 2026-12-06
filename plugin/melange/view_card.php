@@ -1060,18 +1060,21 @@ function mel_oc_tick($key, $l)
 // (aio_titles, mel_cm_titles), aio_own_card; $ep: the episode of the history (mel_oc_pick) when it is this one, null
 // none - the list at its release, the online list at the row of its online record (mel_play_action). The list marked
 // own (its online list too): its MENU has no "Choose episode" (choose_season_episode would give the seasons of the
-// last native series, not of this card). $src: the profile of "Смотреть из…" (mel_play_action), '' none.
+// last native series, not of this card). $src: the profile of "Смотреть из…" (mel_play_action), '' none. $scr: the record
+// of the screen of the card (mel_oc_scr_in) - the search of Lampac and "Раздач нет" the windows of ours over it; null:
+// no screen of it (a link, a tile) - those of the shell.
 /**
  * @param MelOcCard $c
  * @param int $q
  * @param int $e
  * @param MelOcEp|null $ep
  * @param string $src
+ * @param MelOvlScreen|null $scr
  * @return MelAction
  */
-function mel_oc_watch($c, $q = -1, $e = -1, $ep = null, $src = '')
+function mel_oc_watch($c, $q = -1, $e = -1, $ep = null, $src = '', $scr = null)
 {
-    return mel_play_action(mel_oc_watch_in($c, $q, $e), $ep, $src);
+    return mel_play_action(mel_oc_watch_in($c, $q, $e), $ep, $src, $scr);
 }
 
 // The input of play_action of card $c (mel_oc_watch; of episode $e of season $q of a series): its movie_str, of the
@@ -1125,56 +1128,60 @@ function mel_oc_watch_in($c, $q = -1, $e = -1)
 // ENTER on episode $x of the meta of card $c (the row; the link of streams, mel_dl_streams), $ep the episode the card
 // offers (mel_oc_pick; null none): its list (mel_oc_ep_list); one not out yet: the message (mel_oc_soon_msg).
 // $src: the profile of "Смотреть из…", '' none. $to: the params of the own input of the screen of the card the reply
-// is to (c: its key; p, n: of "Смотреть из…"), null: no screen of the card (a link, a tile).
+// is to (c: its key; p, n: of "Смотреть из…"), null: no screen of the card (a link, a tile). $scr: its record, as of
+// mel_oc_watch.
 /**
  * @param MelOcCard $c
  * @param MelCardEp $x
  * @param MelOcEp|null $ep
  * @param string $src
  * @param array<string, string>|null $to
+ * @param MelOvlScreen|null $scr
  * @return MelAction
  */
-function mel_oc_ep_watch($c, $x, $ep, $src = '', $to = null)
+function mel_oc_ep_watch($c, $x, $ep, $src = '', $to = null, $scr = null)
 {
     if ($x['soon'])
         return mel_oc_soon_msg($x, $c['ui'], $to);
-    return mel_oc_ep_list($c, $x, $ep, $src);
+    return mel_oc_ep_list($c, $x, $ep, $src, $scr);
 }
 
 // The list of episode $x of card $c, out or not ("Всё равно искать", mel_oc_anyway), $ep and $src as of
 // mel_oc_ep_watch: mel_oc_watch - the season asked by mel_cm_req_s, the cursor on the release or the online row of the
-// history of $ep when it is this episode.
+// history of $ep when it is this episode; $scr as of mel_oc_watch.
 /**
  * @param MelOcCard $c
  * @param MelCardEp $x
  * @param MelOcEp|null $ep
  * @param string $src
+ * @param MelOvlScreen|null $scr
  * @return MelAction
  */
-function mel_oc_ep_list($c, $x, $ep, $src)
+function mel_oc_ep_list($c, $x, $ep, $src, $scr = null)
 {
     $q = $c['meta'] ? mel_cm_req_s($c['meta'], $x['s']) : $x['s'];
-    return mel_oc_watch($c, $q, $x['e'], $ep && $ep['q'] === $q && $ep['e'] === $x['e'] ? $ep : null, $src);
+    return mel_oc_watch($c, $q, $x['e'], $ep && $ep['q'] === $q && $ep['e'] === $x['e'] ? $ep : null, $src, $scr);
 }
 
 // "Смотреть из…" (src_watch) of card $c from the source of profile $src: the list ENTER opens - on episode $x in focus
 // in the row (mel_oc_ep_watch), else of "Смотреть" (a series: of the episode offered, $ep of mel_oc_pick; one not out
-// yet - the message, as ENTER on it in the row). $to: as of mel_oc_ep_watch.
+// yet - the message, as ENTER on it in the row). $to, $scr: as of mel_oc_ep_watch.
 /**
  * @param MelOcCard $c
  * @param MelOcEp|null $ep
  * @param MelCardEp|null $x
  * @param string $src
  * @param array<string, string>|null $to
+ * @param MelOvlScreen|null $scr
  * @return MelAction
  */
-function mel_oc_watch_from($c, $ep, $x, $src, $to = null)
+function mel_oc_watch_from($c, $ep, $x, $src, $to = null, $scr = null)
 {
     if (!$x && $ep)
         $x = mel_oc_ep($c, $ep['s'], $ep['e']);
     if ($x)
-        return mel_oc_ep_watch($c, $x, $ep, $src, $to);
-    return $ep ? mel_oc_watch($c, $ep['q'], $ep['e'], $ep, $src) : mel_oc_watch($c, -1, -1, null, $src);
+        return mel_oc_ep_watch($c, $x, $ep, $src, $to, $scr);
+    return $ep ? mel_oc_watch($c, $ep['q'], $ep['e'], $ep, $src, $scr) : mel_oc_watch($c, -1, -1, null, $src, $scr);
 }
 
 // The card of the title of $tile for what opens no screen of it (a list of it: "Смотреть из…" of a tile,
@@ -1429,14 +1436,15 @@ function mel_oc_scr_lost($key, $raw)
 
 // The controls of the own inputs of the screen of the own card (mel_oc_scr_in): the keys of its map, the actions of
 // the items of its panel and of the window of the copies, the trailer ENTER asks for, "Всё равно искать" of the
-// message of an episode not out yet. Each is one the screen sends (as mel_gc_own).
+// message of an episode not out yet, the buttons of the wait window of the search of Lampac over it (card_lp_done) and
+// «Искать в <its source>» of its dialog "Раздач нет" (card_lp_find). Each is one the screen sends (as mel_gc_own).
 /**
  * @return list<string>
  */
 function mel_oc_own()
 {
     return array('card_move', 'card_enter', 'card_menu', 'card_trailer', 'card_src', 'card_anyway', 'card_mark',
-        'card_mark_movie', 'card_lib_copies', 'card_lib_copy');
+        'card_mark_movie', 'card_lib_copies', 'card_lib_copy', 'card_lp_done', 'card_lp_find');
 }
 
 // The record of the screen of the own card whose own input $in of control $control is: a key of its map, the action
@@ -1551,7 +1559,7 @@ function mel_oc_src($key, $c, $l, $in)
     $s = mel_catv_in($in, 's');
     $x = $s !== '' ? mel_oc_ep($c, intval($s), intval(mel_catv_in($in, 'e'))) : null;
     return mel_oc_watch_from($c, $l['ep'], $x, $src,
-        array('c' => $key, 'p' => $src, 'n' => mel_catv_in($in, 'n')));
+        array('c' => $key, 'p' => $src, 'n' => mel_catv_in($in, 'n')), mel_oc_scr_in($in, 'card_src'));
 }
 
 // card_anyway ("Всё равно искать" of the message of an episode not out yet, mel_oc_soon_msg: s, e of the episode; p, n
@@ -1581,7 +1589,7 @@ function mel_oc_anyway($key, $c, $l, $in)
         return null;
     }
     mel_log("card: own $key: S{$x['s']}E{$x['e']} " . ($x['soon'] ? 'not out yet, the search anyway' : 'out since, the search'));
-    return mel_oc_ep_list($c, $x, $l['ep'], $src);
+    return mel_oc_ep_list($c, $x, $l['ep'], $src, mel_oc_scr_in($in, 'card_anyway'));
 }
 
 // "Карточка Дюны" of "Действия" of card $c with a card of the Dune (or an old local one): the native card
@@ -1633,10 +1641,30 @@ function mel_oc_list($key, $c, $l, $pos)
             ChangeGCompsActionData::sel_state => mel_oc_state($pos, $l))), 'my list of the own card');
 }
 
+// card_lp_find («Искать в <its source>» of the dialog "Раздач нет" over the card, after its close; rid: the empty list
+// of it, mel_lpv_no_rel_kit): the search of that list over the card - the wait window of ours over it (mel_lpv_find);
+// the list not the live one any more: err_list_expired, as lp_find.
+/**
+ * @param stdClass $in
+ * @return MelAction|null
+ */
+function mel_oc_lp_find($in)
+{
+    $st = Mel::$state;
+    if (!$st || $st['rid'] !== mel_catv_in($in, 'rid'))
+    {
+        mel_log('card: lp_find of no live list');
+        return mel_error('err_list_expired');
+    }
+    return mel_lpv_find($st, mel_oc_scr_in($in, 'card_lp_find'));
+}
+
 // card_move (d: left, right, up, down, pgup, pgdn), card_enter, card_menu, card_mark (mel_oc_mark), card_mark_movie,
 // card_load (the timer, mel_oc_tick), card_src ("Смотреть из", mel_oc_src), card_anyway (mel_oc_anyway), card_lib_copies,
 // card_lib_copy (the copies on the disk, mel_oc_lib_input), card_finish (back from the player, mel_oc_finish) of the
-// card c. MENU: the panel "Действия" over the card (mel_oc_menu_open; of no card mel_oc_menu_lost); under the open
+// card c; card_lp_done (a button of the wait window of the search of Lampac over it: mel_lpv_wait_done), card_lp_find
+// (mel_oc_lp_find). "Смотреть", ENTER on an episode, card_src, card_anyway give the record of the screen to the list
+// (mel_oc_scr_in): the search of Lampac and "Раздач нет" the windows of ours over the card. MENU: the panel "Действия" over the card (mel_oc_menu_open; of no card mel_oc_menu_lost); under the open
 // overlay of the card no key of its map comes here (the gate, kit_ovl.php). The keys: the place of mel_oc_next by change_gcomps, null at an edge; the layout of the screen shown
 // (nav), else laid out anew. ENTER on a button: "Watch" - a movie with a copy on the disk: the file (mel_oc_lib_start),
 // the episode offered with one: its file (mel_oc_lib_start_ep), else the list of the episode offered, an
@@ -1657,6 +1685,11 @@ function mel_oc_list($key, $c, $l, $pos)
 function mel_oc_input($in, $control)
 {
     $key = mel_catv_in($in, 'c');
+    // The windows of the search of Lampac over the card: theirs is the run or the empty list, not the card.
+    if ($control === 'card_lp_done')
+        return mel_lpv_wait_done(mel_oc_key_ok($key) ? $key : '');
+    if ($control === 'card_lp_find')
+        return mel_oc_lp_find($in);
     $c = mel_oc_get($key);
     if ($control === 'card_menu' && !$c)
         return mel_oc_menu_lost($key, isset($in->parent_sel_state) ? $in->parent_sel_state : null);
@@ -1717,7 +1750,7 @@ function mel_oc_input($in, $control)
             // With a copy on the disk (one not out yet too: its file is there) - the file (C2).
             if ($x && mel_oc_lib_shown($l, $x['s'], $x['e']))
                 return mel_oc_lib_start_ep($key, $c, $l, $x['s'], $x['e']);
-            return $x ? mel_oc_ep_watch($c, $x, $ep, '', array('c' => $key)) : null;
+            return $x ? mel_oc_ep_watch($c, $x, $ep, '', array('c' => $key), mel_oc_scr_in($in, $control)) : null;
         }
         if ($pos['z'] !== 'btn' || !isset($l['btns'][$b]))
             return null;
@@ -1733,7 +1766,8 @@ function mel_oc_input($in, $control)
         if ($kind === 'watch' && $ep && mel_oc_lib_shown($l, $ep['s'], $ep['e']))
             return mel_oc_lib_start_ep($key, $c, $l, $ep['s'], $ep['e']);
         if ($kind === 'watch')
-            return $ep ? mel_oc_watch($c, $ep['q'], $ep['e'], $ep) : mel_oc_watch($c);
+            return $ep ? mel_oc_watch($c, $ep['q'], $ep['e'], $ep, '', mel_oc_scr_in($in, $control)) :
+                mel_oc_watch($c, -1, -1, null, '', mel_oc_scr_in($in, $control));
         // Not out yet: the focus to it in the row.
         if ($kind === 'soon')
             $new = mel_oc_pos_ep($pos, $ep['s'], $ep['e']);
