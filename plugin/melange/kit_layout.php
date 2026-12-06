@@ -103,6 +103,9 @@ class MelKitLayout
     private static $n = 0;
     /** @var array<string, bool> */
     private static $missed = array();
+    // The gap of the rhythm between "…" and the icon of the full text (text_at's full): the room text_at leaves on the
+    // last line and the gap of the row text() sets them in, so the icon stays within w.
+    const FULL_GAP = 'xs';
 
     // A test trace afresh (a test, a sheet of the showcase): $trace array(),
     // the ids from mk1 again, whatever ran before.
@@ -323,7 +326,7 @@ class MelKitLayout
     }
 
     // The lines of wrap() and whether the text was cut there (more than $n lines: the last ends with "…", $room
-    // narrower: the place of what follows "…" on it, text_at's more).
+    // narrower: the place of what follows "…" on it, text_at's full).
     /**
      * @param string $s
      * @param int $px
@@ -577,7 +580,7 @@ class MelKitLayout
     }
 
     // The lines of a text $s of text(): one, cut to $o['w'], or wrapped in $n; and whether it was cut there. Cut, the
-    // last line $room narrower (the place of what follows "…": text_at's more).
+    // last line $room narrower (the place of what follows "…": text_at's full).
     /**
      * @param string $s
      * @param int $px
@@ -609,10 +612,10 @@ class MelKitLayout
     // line); ls, line_spacing (default 0); id (of a line: id_<n> when
     // lines > 1). $s a list: its lines as given (wrapped by the caller's
     // rule: wrap_items, wrap_groups), each cut to w if given; lines unused.
-    // The item has cut (true) when the text was cut by w or lines. more (a
+    // The item has cut (true) when the text was cut by w or lines. full (a
     // string $s): array(icon, size, colour) - cut, the last line narrower by
-    // xs and the strokes of that icon, so that text() sets the icon after
-    // "…" within w.
+    // FULL_GAP and the strokes of that icon, so that text() sets the icon
+    // after "…" within w.
     /**
      * @param string|list<string> $s
      * @param int $px
@@ -627,7 +630,7 @@ class MelKitLayout
         $face = isset($o['face']) ? (string) $o['face'] : MEL_K_FACE_REGULAR;
         $n = isset($o['lines']) ? max(1, (int) $o['lines']) : 1;
         $ls = isset($o['ls']) ? (int) $o['ls'] : 0;
-        $mi = !is_array($s) && isset($o['more']) ? $o['more'] : null;
+        $fi = !is_array($s) && isset($o['full']) ? $o['full'] : null;
         $cut = false;
         if (is_array($s))
         {
@@ -642,7 +645,7 @@ class MelKitLayout
         }
         else
             list($lines, $cut) = self::lines(mel_clean(self::utf8($s)), $px, $face, $n, $o,
-                $mi ? MEL_K_GAP_XS + self::icon_w($mi[0], $mi[1]) : 0);
+                $fi ? self::gap(self::FULL_GAP, 0, 'text', 'full') + self::icon_w($fi[0], $fi[1]) : 0);
         if (!$lines)
             $lines = array('');
         $h = self::label_h($px);
@@ -771,10 +774,11 @@ class MelKitLayout
 
     // The text of text_at() where nothing has set it yet: it starts at 0, its
     // line at 0. What a screen builds its texts with - row, stack and the
-    // page (MelKit::page) set them; a coordinate is of text_at alone. more
-    // (text_at), cut: the row of the text by its last line (tail) and the
-    // icon, xs apart - the icon on the line of the last line after "…",
-    // within w; the row is as wide as the text at least, and cut.
+    // page (MelKit::page) set them; a coordinate is of text_at alone. full
+    // (text_at), cut: the icon set by a row of the text by its last line
+    // (tail) and the icon, FULL_GAP apart - on the line of the last line
+    // after "…", within w; the item stays the text (its line and baseline of
+    // its first line), with the icon in its components and its width.
     /**
      * @param string|list<string> $s
      * @param int $px
@@ -785,23 +789,25 @@ class MelKitLayout
     public static function text($s, $px, $color, $o = array())
     {
         $t = self::text_at($s, $px, $color, 0, 0, $o);
-        if (empty($t['cut']) || empty($o['more']) || is_array($s))
+        if (empty($t['cut']) || empty($o['full']) || is_array($s))
             return $t;
-        $mi = $o['more'];
-        $out = self::row(array(self::tail($t), self::icon($mi[0], $mi[1], $mi[2])), 'xs', 'more', array('by_text' => true));
-        $out['x1'] = max($out['x1'], $t['x1']);
-        $out['cut'] = true;
-        return $out;
+        $fi = $o['full'];
+        $r = self::row(array(self::tail($t), self::icon($fi[0], $fi[1], $fi[2])), self::FULL_GAP, 'more',
+            array('by_text' => true));
+        $t['defs'] = $r['defs'];
+        $t['ids'] = $r['ids'];
+        $t['x1'] = max($t['x1'], $r['x1']);
+        return $t;
     }
 
     // The text $it (text_at) as an item of a row by its last line: its line and baseline those of its last line, its
     // right the end of that line - what follows it in a row stands after the end of its last line, on its line (the
-    // icon after "…" of text's more). Its top stays the top of the capitals of its first line. Not a text: as it is.
+    // icon after "…" of text's full). Its top stays the top of the capitals of its first line. Not a text: as it is.
     /**
      * @param MelKitItem $it
      * @return MelKitItem
      */
-    public static function tail($it)
+    private static function tail($it)
     {
         if (!isset($it['lines'], $it['last'], $it['px'], $it['face']) || !$it['lines'])
             return $it;

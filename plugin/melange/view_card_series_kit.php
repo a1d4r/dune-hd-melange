@@ -42,7 +42,7 @@ function mel_oc_series_kit($c, $more)
     $over = array('facts' => array_values(array_filter(array($p['year'], $n > 0 ? $n . ' ' . mel_gc_plural($ui, $n,
         'card_seasons') : $p['len']), 'strlen')));
     $over['desc'] = mel_oc_desc($c);
-    $over['more'] = true;
+    $over['full'] = true;
     $card = mel_catv_card($t, true);
     $retry = mel_oc_retry_on($c);
     return array('d' => mel_catv_c1($t, $ui, $over), 'name' => mel_clean($t['name']), 'sub' => $t['englishTitle'],

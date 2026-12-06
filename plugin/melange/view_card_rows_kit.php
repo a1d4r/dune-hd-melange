@@ -390,7 +390,7 @@ function mel_oc_ri_page($name, $d)
 function mel_oc_ri($c, $l, $pos)
 {
     $t = mel_oc_ri_tile($c, $l, $pos);
-    return $t ? mel_oc_ri_page(mel_clean($t['name']), mel_catv_c1($t, $c['ui'], array('more' => true))) :
+    return $t ? mel_oc_ri_page(mel_clean($t['name']), mel_catv_c1($t, $c['ui'], array('full' => true))) :
         mel_oc_ri_page(null, array());
 }
 
