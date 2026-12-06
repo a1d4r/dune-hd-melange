@@ -12,7 +12,7 @@ Find and play a movie, then continue from the same spot. [← Contents](README.e
 
 3. Press **ENTER** on the poster. On the card, choose "Watch".
 
-   <img src="../screenshots/own-card-film.jpg" alt="Melange card for The Dark Knight, focus on Watch, Trailer and Favorites next to it" width="100%">
+   <img src="../screenshots/own-card-film.jpg" alt="Melange card for The Dark Knight, IMDb, KP and age badges, focus on Watch, Trailer and the heart button next to it" width="100%">
 
 4. Choose a release and press **ENTER**. Releases are versions of the movie file: quality, voice-over, size. The more seeders (people sharing it, the number in the first column), the sooner the movie starts.
 
@@ -28,7 +28,7 @@ Find and play a movie, then continue from the same spot. [← Contents](README.e
 
 1. On the series card, choose a season and an episode.
 
-   <img src="../screenshots/own-card-series.jpg" alt="Melange card for Breaking Bad: season tabs and a row of episodes" width="100%">
+   <img src="../screenshots/own-card-series.jpg" alt="Melange card for Breaking Bad: focus on Continue S1 E5, below it the line Season 1 2 3 4 5 · 7 episodes and a row of episodes" width="100%">
 
 2. Choose a release the same way as for a movie. Episodes then play one after another, and you can open the next or previous one right from the release list (buttons in the hint at the bottom).
 
@@ -42,7 +42,7 @@ Find and play a movie, then continue from the same spot. [← Contents](README.e
 
 2. For a series, you can open its card in Melange and press "Continue" with the episode number.
 
-   <img src="../screenshots/watch-card-continue.jpg" alt="Melange card for House M.D.: focus on Continue S1E2" width="100%">
+   <img src="../screenshots/watch-card-continue.jpg" alt="Melange card for House M.D.: focus on Continue S1 E2" width="100%">
 
 3. Another release of the same movie or episode, picked in the list, also plays from the same spot.
 
