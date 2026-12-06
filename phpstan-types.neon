@@ -237,8 +237,8 @@ parameters:
         # The reason of a row of the tier (mel_tier_why, parse.php): the code of the server ('' not of
         # letters), the years of the release, of the title and the end of those of the title (null: none).
         MelTierWhy: 'array{code: string, ry: int|null, ty: int|null, te: int|null}'
-        # A row of the stream list (mel_row, parse.php). names: until
-        # mel_row_voices (voices_parse.php) puts voices in its place. copies,
+        # A row of the stream list (mel_row, parse.php). names: its folder and file, of a file of several releases
+        # those of all (mel_twin_fill), until mel_row_voices (voices_parse.php) puts voices in its place. copies,
         # copy: a file cached on several services (mel_row_merge, parse.php). releases, release: a file of several releases
         # (mel_twin_row, parse.php).
         # voice_langs: mel_row_langs of a row of a list (mel_list_state, main.php).
@@ -274,7 +274,7 @@ parameters:
                 release_url: string,
                 pf_seasons: list<int>|null,
                 pf_episodes: list<int>,
-                names?: array{string, string},
+                names?: list<string>,
                 voices?: MelVoices,
                 voice_langs?: MelRowLangs,
                 label: string,

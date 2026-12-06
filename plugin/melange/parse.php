@@ -1636,7 +1636,9 @@ function mel_twin_score($r)
 
 // Row $row with what it lacks of row $x of the same file: the resolution, the source (with the quality and the
 // platform), the picture, the audio badge, the audio tracks (with their languages), the subtitles, the languages, the
-// audio of the card, the release group, the bit rate - each when it has none; the languages read of the file of both.
+// audio of the card, the release group, the bit rate - each when it has none; the languages read of the file of both;
+// the names of both (mel_row_voices reads the voices of all of them: those of a name of no marks on top are of the marks
+// of another, they agree, mel_twin_same).
 /**
  * @param MelRow $row
  * @param MelRow $x
@@ -1685,6 +1687,8 @@ function mel_twin_fill($row, $x)
         $row['rate_src'] = $x['rate_src'];
     }
     $row['probed_langs'] = array_values(array_unique(array_merge($row['probed_langs'], $x['probed_langs'])));
+    if (isset($row['names'], $x['names']))
+        $row['names'] = array_values(array_unique(array_merge($row['names'], $x['names'])));
     return $row;
 }
 
