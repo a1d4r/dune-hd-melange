@@ -1180,7 +1180,7 @@ function mel_merge_group($keys, $k)
     return $by;
 }
 
-// The state of mel_row_merge over one reply, of an episode: $series; of mel_twin_add too (tw, tw_h, tw_m, twin_of).
+// The state of mel_row_merge over one reply, of an episode: $series; of mel_twin_add too (tw, tw_h, tw_m, tw_v, twin_of).
 /**
  * @param bool $series
  * @return MelMerge
@@ -1188,7 +1188,8 @@ function mel_merge_group($keys, $k)
 function mel_merge_start($series)
 {
     return array('g' => array(), 'hash' => array(), 'name' => array(), 'by_hash' => 0, 'by_name' => 0, 'untier' => 0,
-        'series' => $series, 'tw' => array(), 'tw_h' => array(), 'tw_m' => array(), 'twin_of' => array());
+        'series' => $series, 'tw' => array(), 'tw_h' => array(), 'tw_m' => array(), 'tw_v' => array(),
+        'twin_of' => array());
 }
 
 // The row of $mx (mel_merge_start) copy $k (mel_merge_key) joins: of the file
@@ -1286,8 +1287,8 @@ function mel_row_merge(&$rows, &$mx, $r)
 }
 
 // --- One row of a file of several releases (the owner 06.12.2026): the rows of one file - its size in bytes and its
-// episode (mel_twin_same), whatever its name - of other infoHashes, each with a URL of Debrid, are one row
-// (mel_twin_fold). The release on top plays (mel_twin_best), the others fill what it lacks (mel_twin_fill). Such a row keeps its releases in 'releases' (MelRel,
+// episode, whatever its name, the voices of the names agreeing (mel_twin_same) - of other infoHashes, each with a URL
+// of Debrid, are one row (mel_twin_fold). The release on top plays (mel_twin_best), the others fill what it lacks (mel_twin_fill). Such a row keeps its releases in 'releases' (MelRel,
 // the reply order) and the index of the one on top in 'release': the fields of mel_row_release_of of the row are those
 // of that release (mel_row_release), but 'trackers' - of all of them (mel_twin_trackers). The truth is in the flat
 // fields of the row; releases[x] is a snapshot of each, for its infoHash, its copies and its trackers, so
@@ -1335,7 +1336,9 @@ function mel_twin_pf($st, $k)
 }
 
 // Streams $a, $b are of one file: of one key (mel_twin_key, not ''), their seasons the same or unknown of either (an
-// anime numbered on, "E014", is the "S01E014" of another name).
+// anime numbered on, "E014", is the "S01E014" of another name), the voices of their names agree (the owner 06.12.2026:
+// one size in bytes of "AlexFilm" and "FoxLife", of "ПМ" and "ДБ"; the voice of the row is of the name of the release
+// on top): the studios the same or none of either, the types the same or none of either (mel_twin_marks).
 /**
  * @param array<mixed> $a
  * @param array<mixed> $b
@@ -1344,38 +1347,94 @@ function mel_twin_pf($st, $k)
 function mel_twin_same($a, $b)
 {
     $k = mel_twin_key($a);
-    if ($k === '' || $k !== mel_twin_key($b))
-        return false;
-    $sa = mel_twin_pf($a, 'seasons');
-    $sb = mel_twin_pf($b, 'seasons');
-    return !$sa || !$sb || $sa === $sb;
+    return $k !== '' && $k === mel_twin_key($b) && mel_twin_agree(mel_twin_marks($a), mel_twin_marks($b));
 }
 
-// The first row of $rows of the file of stream $st (mel_twin_key; $mx['tw']: the key => the index of the first row of
-// the file, $mx['tw_h']: that index => the infoHashes of the file so far) -> its index; -1 none: no row of the key, its
-// first row of another season (mel_twin_same), a new infoHash and MEL_TWIN_MAX of them there; $cut (the rows of the list made, mel_fetch): an infoHash there already
-// of a file of one infoHash so far (it would be a row of its own, past the cut).
+// Names parsed by mel_twin_marks at most, then it starts over.
+define('MEL_TWIN_NAMES', 256);
+
+// What tells the file of stream $st apart among those of one key (mel_twin_same): array(its seasons (mel_twin_pf), the
+// keys of the studios of its names (mel_voices_same), the types of their voices), each sorted; the names - its folder
+// and file, as mel_row_voices reads them for the row. A name parsed once in MEL_TWIN_NAMES names (a reply of the same
+// name on many services).
+/**
+ * @param array<mixed> $st
+ * @return MelTwinMarks
+ */
+function mel_twin_marks($st)
+{
+    static $memo = array();
+    $folder = mel_str(mel_arr($st, 'streamData'), 'folderName');
+    $file = mel_st_file($st);
+    $id = "$folder\x00$file";
+    if (!isset($memo[$id]))
+    {
+        if (count($memo) >= MEL_TWIN_NAMES)
+            $memo = array();
+        $p = array();
+        foreach (array($folder, $file) as $nm)
+        {
+            if ($nm !== '' && !isset($p[$nm]))
+                $p[$nm] = mel_voices_parse($nm);
+        }
+        $v = mel_voices($p);
+        $s = array_values(array_unique(array_map('mel_voices_same', $v['studios'])));
+        $t = $v['types'];
+        sort($s);
+        sort($t);
+        $memo[$id] = array($s, $t);
+    }
+    return array(mel_twin_pf($st, 'seasons'), $memo[$id][0], $memo[$id][1]);
+}
+
+// Marks $a, $b (mel_twin_marks) agree: each the same or none of either.
+/**
+ * @param MelTwinMarks $a
+ * @param MelTwinMarks $b
+ * @return bool
+ */
+function mel_twin_agree($a, $b)
+{
+    foreach ($a as $i => $x)
+    {
+        if ($x && $b[$i] && $x !== $b[$i])
+            return false;
+    }
+    return true;
+}
+
+// The first row of the file of stream $st (mel_twin_key; $mx['tw']: the key => the indexes of the first rows of its
+// files - the releases of one key whose seasons or voices do not agree are files of their own; $mx['tw_h']: such an
+// index => the infoHashes of the file so far, $mx['tw_m']: => the indexes of its other rows, $mx['tw_v']: => the marks
+// of its rows, each of the first row of it that has one, mel_twin_marks) -> its index: the first file of the key every
+// row of agrees with (mel_twin_same: with those marks). -1: no such file; -2: one, but MEL_TWIN_MAX infoHashes there
+// and a new one, or $cut (the rows of the list made, mel_fetch) and an infoHash there already of a file of one infoHash
+// so far (it would be a row of its own, past the cut).
 /**
  * @param MelMerge $mx
- * @param list<MelRow> $rows
  * @param array<mixed> $st
  * @param bool $cut
  * @return int
  */
-function mel_twin_find($mx, $rows, $st, $cut = false)
+function mel_twin_find($mx, $st, $cut = false)
 {
     $k = mel_twin_key($st);
     if ($k === '' || !isset($mx['tw'][$k]))
         return -1;
-    $f = $mx['tw'][$k];
-    $hs = $mx['tw_h'][$f];
-    $there = in_array(mel_st_hash($st), $hs, true);
-    return isset($rows[$f]) && mel_twin_same($st, $rows[$f]['raw']) &&
-        ($there ? !$cut || count($hs) > 1 : count($hs) < MEL_TWIN_MAX) ? $f : -1;
+    $m = mel_twin_marks($st);
+    foreach ($mx['tw'][$k] as $f)
+    {
+        if (!mel_twin_agree($m, $mx['tw_v'][$f]))
+            continue;
+        $hs = $mx['tw_h'][$f];
+        $there = in_array(mel_st_hash($st), $hs, true);
+        return ($there ? !$cut || count($hs) > 1 : count($hs) < MEL_TWIN_MAX) ? $f : -2;
+    }
+    return -1;
 }
 
-// Row $gi of stream $st appended: a row of the file of row $f (mel_twin_find; -1: none) noted in $mx['twin_of'], its
-// infoHash among those of the file; else the first row of its file.
+// Row $gi of stream $st appended: a row of the file of row $f (mel_twin_find) noted in $mx['twin_of'], its infoHash
+// among those of the file; -1 (no file of its key it agrees with): the first row of a file; -2: none.
 /**
  * @param MelMerge $mx
  * @param int $gi
@@ -1389,17 +1448,21 @@ function mel_twin_add(&$mx, $gi, $st, $f)
     if ($k === '')
         return;
     $h = mel_st_hash($st);
-    if ($f >= 0 && isset($mx['tw'][$k]))
+    $m = mel_twin_marks($st);
+    if ($f >= 0 && isset($mx['tw_h'][$f]))
     {
         $mx['twin_of'][$gi] = $f;
         if (!in_array($h, $mx['tw_h'][$f], true))
             $mx['tw_h'][$f][] = $h;
         $mx['tw_m'][$f][] = $gi;
+        $v = $mx['tw_v'][$f];
+        $mx['tw_v'][$f] = array($v[0] ? $v[0] : $m[0], $v[1] ? $v[1] : $m[1], $v[2] ? $v[2] : $m[2]);
     }
-    else if (!isset($mx['tw'][$k]))
+    else if ($f === -1)
     {
-        $mx['tw'][$k] = $gi;
+        $mx['tw'][$k][] = $gi;
         $mx['tw_h'][$gi] = array($h);
+        $mx['tw_v'][$gi] = $m;
     }
 }
 

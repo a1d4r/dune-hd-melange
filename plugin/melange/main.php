@@ -1911,7 +1911,7 @@ function mel_fetch($base, $id, $series, $cin = null)
         // The rows of the main list so far: those of the tier made rows of it by a copy (mel_row_merge) count.
         $main_n = count($rows) - ($tiered - $mx['untier']) - mel_twin_free($rows, $mx, true);
         $cut = ($in_tier ? count($rows) - mel_twin_free($rows, $mx, false) : $main_n) >= MEL_MAX_ROWS;
-        $twin = is_array($st) ? mel_twin_find($mx, $rows, $st, $cut) : -1;
+        $twin = is_array($st) ? mel_twin_find($mx, $st, $cut) : -1;
         if ($cut)
         {
             $k = is_array($st) ? mel_merge_key($st, $mx['series']) : null;

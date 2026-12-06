@@ -227,9 +227,13 @@ parameters:
         # The state of mel_row_merge over a reply (mel_merge_start, parse.php):
         # the rows by index, the index of rows by infoHash and by file name and size;
         # series: a reply of an episode.
-        # untier: rows of the tier made of the main list by a copy of it. tw: the key of a file (mel_twin_key) => the index of its
-        # first row and its releases; twin_of: the index of a row of another release => that of the first row (mel_twin_add).
-        MelMerge: 'array{g: array<int, array{keys: list<MelMergeKey>, svcs: list<string>}>, hash: array<string, list<int>>, name: array<string, list<int>>, by_hash: int, by_name: int, untier: int, series: bool, tw: array<string, int>, tw_h: array<int, list<string>>, tw_m: array<int, list<int>>, twin_of: array<int, int>}'
+        # untier: rows of the tier made of the main list by a copy of it. tw: the key of a file (mel_twin_key) => the indexes of
+        # the first rows of its files; tw_h, tw_m, tw_v: such an index => the releases, the other rows, the marks of the file
+        # (mel_twin_find); twin_of: the index of a row of another release => that of the first row (mel_twin_add).
+        # What tells a file apart among those of one size and episode (mel_twin_marks, parse.php): its seasons, the keys of
+        # the studios of its names, the types of their voices.
+        MelTwinMarks: 'array{list<int>, list<string>, list<string>}'
+        MelMerge: 'array{g: array<int, array{keys: list<MelMergeKey>, svcs: list<string>}>, hash: array<string, list<int>>, name: array<string, list<int>>, by_hash: int, by_name: int, untier: int, series: bool, tw: array<string, list<int>>, tw_h: array<int, list<string>>, tw_m: array<int, list<int>>, tw_v: array<int, MelTwinMarks>, twin_of: array<int, int>}'
         # The reason of a row of the tier (mel_tier_why, parse.php): the code of the server ('' not of
         # letters), the years of the release, of the title and the end of those of the title (null: none).
         MelTierWhy: 'array{code: string, ry: int|null, ty: int|null, te: int|null}'

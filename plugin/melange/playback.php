@@ -505,8 +505,8 @@ function mel_pre_named($lang, $key, $addon)
 
 // Row $r, row $i of $rows, refused: another release of its file, cached, a URL of Debrid, an infoHash of none of $bad
 // (those refused on this start, its own among them) - the first of the other releases of the row (mel_twin_row), else
-// the first row of $rows of the same file (mel_twin_same: the size in bytes and the episode, as the rows of one file
-// are one) -> array(the index of its row, of the release in it: -1 the row as it is); array(-1, -1) none. Not one not cached: its check gives "downloading", the chain stops before a cached one.
+// the first row of $rows of the same file (mel_twin_same: the size in bytes, the episode and the voices, as the rows of
+// one file are one) -> array(the index of its row, of the release in it: -1 the row as it is); array(-1, -1) none. Not one not cached: its check gives "downloading", the chain stops before a cached one.
 /**
  * @param list<MelRow> $rows
  * @param int $i
