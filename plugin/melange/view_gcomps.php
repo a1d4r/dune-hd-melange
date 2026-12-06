@@ -2792,7 +2792,8 @@ function mel_gc_input($in)
         $row = mel_gc_row_of($lv, $sel);
         if ($in->control_id === 'gc_info')
             return mel_info_open($st, $row);
-        // A new start: the main Debrid again, not one of "Via <service>" before.
+        // A new start: the main Debrid again, not one of "Via <service>" before. mel_start_new forgets Mel::$alt,
+        // Mel::$via and Mel::$fb of the start before; its other call is in mel_play_action (main.php).
         mel_start_new();
         // A release chosen: from the place of the latest record of the movie or episode (mel_place).
         $r = $st['rows'][$row];

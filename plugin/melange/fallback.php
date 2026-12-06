@@ -138,7 +138,8 @@ function mel_fb_refused_line($lang, $addons)
     return str_replace('{addons}', mel_fb_names($addons), mel_tr($lang, 'pre_refused'));
 }
 
-// «<add-on> не отдал видео, пробуем <next>…» of add-on $addon refused, add-on $next of the next link.
+// «<add-on> не отдал видео, пробуем <next>…» of add-on $addon refused, add-on $next of the next link. A name
+// cut by mel_pre_addon ends in "...": the "…" of the line after it goes, one ellipsis.
 /**
  * @param string $lang
  * @param string $addon
@@ -147,11 +148,15 @@ function mel_fb_refused_line($lang, $addons)
  */
 function mel_fb_line($lang, $addon, $next)
 {
-    return str_replace(array('{addon}', '{next}'), array(mel_fb_name($addon), mel_fb_name($next)),
-        mel_tr($lang, 'fb_line'));
+    $nx = mel_fb_name($next);
+    $line = mel_tr($lang, 'fb_line');
+    if (substr($nx, -3) === '...' && substr($line, -3) === "\xE2\x80\xA6")
+        $line = substr($line, 0, -3);
+    return str_replace(array('{addon}', '{next}'), array(mel_fb_name($addon), $nx), $line);
 }
 
-// Controls of the window: line $line, «Отмена» (fb_cancel of params $p).
+// Controls of the window: line $line as labels of mel_dialog_lines (two long names do not fit one line of the dialog,
+// the shell would cut it in the middle), «Отмена» (fb_cancel of params $p).
 /**
  * @param string $lang
  * @param string $line
@@ -160,19 +165,25 @@ function mel_fb_line($lang, $addon, $next)
  */
 function mel_fb_defs($lang, $line, $p)
 {
-    return array(mel_ctl('', GUI_CONTROL_LABEL, array(GuiLabelDef::caption => $line)),
-        mel_ctl('cancel', GUI_CONTROL_BUTTON, array(GuiButtonDef::caption => mel_tr($lang, 'fb_cancel'),
-            GuiButtonDef::width => 300, GuiButtonDef::push_action => mel_input('fb_cancel', $p))));
+    $defs = array();
+    foreach (mel_dialog_lines($line) as $l)
+        $defs[] = mel_ctl('', GUI_CONTROL_LABEL, array(GuiLabelDef::caption => $l));
+    $defs[] = mel_ctl('cancel', GUI_CONTROL_BUTTON, array(GuiButtonDef::caption => mel_tr($lang, 'fb_cancel'),
+        GuiButtonDef::width => 300, GuiButtonDef::push_action => mel_input('fb_cancel', $p)));
+    return $defs;
 }
 
-// Actions of the window of params $p: the timer - the tick; RETURN - the cancel (the window does not close by it).
+// Actions of the window of params $p: the timer - the tick, «Подождите» of the shell after MEL_WAIT_DELAY as the
+// ticks of the kit (a check up to MEL_FB_TOTAL s and the start after it pass MEL_DELAY_INPUT); RETURN - the cancel
+// (the window does not close by it).
 /**
  * @param array<string, string> $p
  * @return array<string, MelAction>
  */
 function mel_fb_acts($p)
 {
-    return array(GUI_EVENT_TIMER => mel_input('fb_tick', $p), GUI_EVENT_KEY_RETURN => mel_input('fb_cancel', $p));
+    return array(GUI_EVENT_TIMER => mel_input('fb_tick', $p, MEL_WAIT_DELAY),
+        GUI_EVENT_KEY_RETURN => mel_input('fb_cancel', $p));
 }
 
 // Params of a tick or the cancel of input $in: rid of the list, n the index of the next link, t time() of the open,

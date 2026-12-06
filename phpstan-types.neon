@@ -467,7 +467,10 @@ parameters:
         # mel_precheck, playback.php): the CDN, a placeholder (a video of the
         # add-on, the slate of ElfHosted, a small 200 video of Comet, an
         # archive) with the key and detail of its message (detail only with
-        # err_pre_placeholder) and a note for the log, else unclear.
+        # err_pre_placeholder) and a note for the log, else unclear. The
+        # prefix "curl N:" (the error of mel_http_peek) / "HTTP N" of the why
+        # of unclear is read by mel_fb_refused (fallback.php): change the
+        # format only with it.
         MelPrecheck: '''
             array{class: 'stream', url: string, host: string}
             |array{class: 'placeholder', key: string, detail: string, note: string}

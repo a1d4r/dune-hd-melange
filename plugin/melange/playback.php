@@ -1052,7 +1052,8 @@ function mel_pre_slate($query)
         'note' => 'slate: ' . ($title !== '' ? $title : '-'));
 }
 
-// The check of stream URL $url, $total s at most (and what is left of the operation) -> mel_pre_class(), logged.
+// The check of stream URL $url, $total s at most (and what is left of the operation) -> mel_pre_class(), logged. The
+// prefix "curl N:" / "HTTP N" of the why of unclear is read by mel_fb_refused (fallback.php): change it only with it.
 /**
  * @param string $url
  * @param int $total

@@ -2112,7 +2112,9 @@ function mel_list_state($mv, $s, $e, $rows, $lang, $errors)
 
 // A new start (play_action, a release chosen in a list): what the start before left forgotten - its dialog of a
 // refusal (Mel::$alt), the service of its "Via <service>" (Mel::$via), its fallback links (Mel::$fb). The rest of the
-// slots of Mel live on by their own rules (their comments).
+// slots of Mel live on by their own rules (their comments). Not Mel::$playing: it is of the playback, not of a start -
+// every vod_play of a start sets it anew (mel_playing), play_action resets it itself (mel_play_action), ENTER in a list
+// comes with no player on and a start refused there opens none.
 /**
  * @return void
  */
