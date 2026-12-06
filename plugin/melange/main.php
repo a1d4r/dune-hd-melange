@@ -2035,7 +2035,7 @@ function mel_rid()
 // The original language of the title of card $mv as a code of mel_lang_code
 // (mel_iso_lang): of movie_str of its play_action kept in MelLpv::$ids (Melange's
 // own cards, mel_lpv_ids_keep); else (a native card of the Dune) of the tile of the meta of the catalog in memory,
-// no request and no read of a file (mel_list_meta_tile); '' unknown.
+// no request and no read of a file (mel_cpm_mem_noread); '' unknown.
 /**
  * @param MelMovie $mv
  * @return string
@@ -2046,31 +2046,8 @@ function mel_list_orig($mv)
     $l = isset(MelLpv::$ids[$k]) ? mel_iso_lang(MelLpv::$ids[$k]['original_language']) : '';
     if ($l !== '')
         return $l;
-    $t = mel_list_meta_tile($mv);
+    $t = mel_cpm_mem_noread($mv['series'] ? 'series' : 'movie', $mv['imdb'], isset($mv['tmdb']) ? $mv['tmdb'] : '');
     return $t ? mel_iso_lang($t['originalLanguage']) : '';
-}
-
-// The tile of the meta of the catalog of the title of card $mv (by its IMDb, else its TMDB) already in memory: of its
-// own card (MelCm::$cache), of the meta of "Continue" and "Мой список" read before (MelCpm::$cache: cp_meta.json not
-// read here, ~0.5 s on the Dune), of a row (mel_cp_tile_find); null for none.
-/**
- * @param MelMovie $mv
- * @return MelCatTile|null
- */
-function mel_list_meta_tile($mv)
-{
-    $type = $mv['series'] ? 'series' : 'movie';
-    $tmdb = isset($mv['tmdb']) ? $mv['tmdb'] : '';
-    if ($mv['imdb'] === '' && $tmdb === '')
-        return null;
-    // The keys of MelCm::$cache are those of cp_meta.json (mel_cm_id, mel_cpm_key).
-    foreach (array(mel_cpm_key($type, $mv['imdb'], ''), mel_cpm_key($type, '', $tmdb)) as $key)
-    {
-        if ($key !== '' && isset(MelCm::$cache[$key]) && MelCm::$cache[$key]['m']['tile'])
-            return MelCm::$cache[$key]['m']['tile'];
-    }
-    $t = MelCpm::$cache !== null ? mel_cpm_tile($type, $mv['imdb'], $tmdb, MelCpm::$cache) : null;
-    return $t ? $t : mel_cp_tile_find($type, $mv['imdb'], $tmdb);
 }
 
 // ISO 639-1 or 639-2 code $l ("ja", "jpn") -> a code of mel_lang_code ("JA";

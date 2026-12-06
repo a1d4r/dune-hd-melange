@@ -12,8 +12,8 @@
 // of every title it adds at once (mel_cpm_fill).
 // Needs main.php (mel_log, mel_data_dir, mel_file_sig, mel_write_file, mel_http_mark, MEL_HTTP_PAR), catalog.php
 // (mel_cat_get, mel_cat_get_many, mel_cat_tile, mel_cat_cache_tiles),
-// card_meta.php (mel_cm_same, mel_cm_mem_tile), continue.php (mel_cp_tile_map, mel_cp_map_tile, mel_cp_best_tile,
-// mel_cp_items, mel_cp_ids), progress.php (mel_pg_index), links.php (mel_pg_tile_cards), my_list.php (mel_ml_list, mel_ml_in), view_catalog.php (mel_catv_is_down,
+// card_meta.php (mel_cm_same, mel_cm_mem_tile, mel_cm_mem_ids), continue.php (mel_cp_tile_map, mel_cp_map_tile,
+// mel_cp_best_tile, mel_cp_tile_find, mel_cp_items, mel_cp_ids), progress.php (mel_pg_index), links.php (mel_pg_tile_cards), my_list.php (mel_ml_list, mel_ml_in), view_catalog.php (mel_catv_is_down,
 // MEL_CATV_ALL_COLS, MEL_CATV_ALL_ROWS), disk_row.php (mel_disk_row_ids, mel_disk_bare).
 // PHP 5.3.6, firmware API only. Types in the PHPDoc: phpstan-types.neon of the repository.
 
@@ -404,6 +404,24 @@ function mel_cpm_mem($t, $map = null)
 {
     $m = mel_cm_mem_tile($t);
     return $m ? $m : mel_cp_best_tile($t['type'], $t['imdb_id'], $t['_tmdbId'], $map);
+}
+
+// As mel_cpm_mem for a title of type $type with IMDb $imdb, else TMDB $tmdb, but cp_meta.json is not read (~0.5 s on the
+// Dune): its entries only when already in memory (MelCpm::$cache).
+/**
+ * @param string $type
+ * @param string $imdb
+ * @param string $tmdb
+ * @return MelCatTile|null
+ */
+function mel_cpm_mem_noread($type, $imdb, $tmdb)
+{
+    if ($imdb === '' && $tmdb === '')
+        return null;
+    $m = mel_cm_mem_ids($type, $imdb, $tmdb);
+    if (!$m && MelCpm::$cache !== null)
+        $m = mel_cpm_tile($type, $imdb, $tmdb, MelCpm::$cache);
+    return $m ? $m : mel_cp_tile_find($type, $imdb, $tmdb);
 }
 
 // Title $t into "Мой список" (mel_ml_set): the tile of it in memory (mel_cpm_mem: the own card, a row) kept, no request.

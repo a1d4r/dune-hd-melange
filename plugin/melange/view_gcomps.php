@@ -1577,10 +1577,10 @@ function mel_gc_fields($r, $tt, $addon_side, $top, $bottom, $check = '')
 // kit; null: an empty list (mel_gc_src), no card. Beside the poster (-m- after it, mel_gc_card_top; without a poster
 // from the left edge), the column of the facts, from the top of the poster: the size (MEL_K_PX_LIST_LEAD), the bit
 // rate and the size of a season pack (MEL_K_PX_SECONDARY, text 2), the cache status with its icon (MEL_K_PX_ROW, in
-// the colour of the status), the release group and the source (platform of a WEB-DL), labels MEL_K_PX_CAPTION in
-// text 3; at the poster's bottom the add-on when it fits (a spring of the column, MEL_GC_PH high). Under the poster
-// (-m-, from the same line without one): the name (up to MEL_GC_NAME_LINES lines by fact, step MEL_GC_NAME_LH), then
-// the fields (mel_gc_fields) -s- apart, above the bottom of the card (MEL_GC_CARD_H).
+// the colour of the status), the release group and the source (platform of a WEB-DL, WEBRip or WEB-DLRip), labels
+// MEL_K_PX_CAPTION in text 3; at the poster's bottom the add-on when it fits (a spring of the column, MEL_GC_PH high).
+// Under the poster (-m-, from the same line without one): the name (up to MEL_GC_NAME_LINES lines by fact, step
+// MEL_GC_NAME_LH), then the fields (mel_gc_fields) -s- apart, above the bottom of the card (MEL_GC_CARD_H).
 /**
  * @param MelState $st
  * @param int $sel
@@ -1633,7 +1633,7 @@ function mel_gc_card_box($st, $sel)
             array('w' => $sw, 'lines' => min(2, 4 - count($sl)), 'ls' => $vls));
         array_push($gaps, 's', 'xs');
     }
-    // The platform of a WEB-DL: one line, so that it fits beside the poster in the worst case.
+    // The platform of a WEB-DL, WEBRip or WEB-DLRip: one line, so that it fits beside the poster in the worst case.
     if ($r['network'] !== '')
     {
         $side[] = MelKit::text($tt['source'], MEL_K_PX_CAPTION, MEL_K_C_TEXT3);

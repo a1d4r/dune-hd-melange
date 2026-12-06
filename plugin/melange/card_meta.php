@@ -57,21 +57,39 @@ function mel_cm_id($t)
     return $t['_tmdbId'] !== '' ? 'tmdb:' . $t['_tmdbId'] : '';
 }
 
-// The tile of the meta of the own card of tile $t in memory (mel_cm_get kept it), of the type of $t; null for none. No
-// request.
+// The tile of the meta of the own card of a title of type $type in memory (mel_cm_get kept it), by its IMDb $imdb, else
+// its TMDB $tmdb ('' none: the keys of mel_cm_id), of that type; null for none. No request.
+/**
+ * @param string $type
+ * @param string $imdb
+ * @param string $tmdb
+ * @return MelCatTile|null
+ */
+function mel_cm_mem_ids($type, $imdb, $tmdb)
+{
+    if ($type !== 'movie' && $type !== 'series')
+        return null;
+    foreach (array($imdb, $tmdb !== '' ? "tmdb:$tmdb" : '') as $id)
+    {
+        $key = "$type:$id";
+        if ($id !== '' && isset(MelCm::$cache[$key]) && MelCm::$cache[$key]['m']['tile'])
+        {
+            $m = MelCm::$cache[$key]['m']['tile'];
+            $m['type'] = $type;
+            return $m;
+        }
+    }
+    return null;
+}
+
+// The tile of the meta of the own card of tile $t in memory (mel_cm_mem_ids), of the type of $t; null for none.
 /**
  * @param MelCatTile $t
  * @return MelCatTile|null
  */
 function mel_cm_mem_tile($t)
 {
-    $id = mel_cm_id($t);
-    $key = "{$t['type']}:$id";
-    if ($id === '' || !isset(MelCm::$cache[$key]) || !MelCm::$cache[$key]['m']['tile'])
-        return null;
-    $m = MelCm::$cache[$key]['m']['tile'];
-    $m['type'] = $t['type'];
-    return $m;
+    return mel_cm_mem_ids($t['type'], $t['imdb_id'], $t['_tmdbId']);
 }
 
 // A picture of the meta -> the address the Dune loads, '' for none. TMDB (blocked for many,

@@ -169,8 +169,7 @@ function mel_lpv_kp_catalog($mv, $t, $limit = MEL_CARD_META_TOTAL)
     $id = $t['imdb_id'] !== '' ? $t['imdb_id'] : ($t['id'] !== '' ? "tmdb:{$t['id']}" : '');
     if ($id === '')
         return $t;
-    // As mel_cm_mem_tile (it takes a whole tile): the key is "<type>:<IMDb or tmdb:N>".
-    $x = isset(MelCm::$cache["$type:$id"]) ? MelCm::$cache["$type:$id"]['m']['tile'] : null;
+    $x = mel_cm_mem_ids($type, $t['imdb_id'], $t['id']);
     $kp = $x ? $x['kpId'] : '';
     if ($kp === '')
     {
