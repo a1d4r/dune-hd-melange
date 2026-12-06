@@ -282,7 +282,8 @@ function mel_voices_parse($s, $tails = true)
 // Subtitle] [ENG][POR-BR]…[RUS]"; a Ukrainian mark: "Ukr", "2xUkr", "UKR", "(УКР.)", "украинский"
 // - as JacRed marks a release ukr). "JAP+Sub, RUS(ext)" has no Russian subtitles. A Russian license: "Лицензия",
 // "(Лиц)", "Лицензионный" (any case, a word; not the Ukrainian "Ліцензія") - the release of a Russian distributor, its
-// Russian voice (the owner 06.12.2026).
+// Russian voice (the owner 06.12.2026) - a mark of the release, not a word of the title: not after a Russian word but
+// "Дубляж", "исх." ("Не лицензия"), "Лицензия" not before "на" or a word in lower case ("Лицензия на убийство").
 /**
  * @param string $s
  * @return array{string, bool, bool, bool}
@@ -291,7 +292,8 @@ function mel_voices_ru_marks($s)
 {
     $ukr = (stripos($s, 'ukr') !== false || preg_match('/укр/iu', $s)) &&
         preg_match('/(?<![\p{L}\p{N}])(?:[0-9]+[xх])?(?:ukr|укр)(?!\p{L})|українськ|украинск/iu', $s) === 1;
-    $lic = preg_match('/(?<![\p{L}\p{N}])(?:лицензи(?:я|онн\p{L}*)|\(лиц\))(?![\p{L}\p{N}])/iu', $s) === 1;
+    $lic = preg_match('/\(лиц\)|(?:^|[^\p{L}\s._]|[a-z]|(?<!\p{L})(?:дубл\p{L}*|исх))[\s._]*(?<![\p{L}\p{N}])' .
+        '(?:лицензия(?![\p{L}\p{N}])(?![\s._]+(?:на(?!\p{L})|(?-i:[а-яё])))|лицензионн\p{L}*(?![\p{L}\p{N}]))/iu', $s) === 1;
     if (stripos($s, 'rus') === false && strpos($s, 'усск') === false)
         return array('', false, $ukr, $lic);
     $ru = preg_match('/(?<![\p{L}\p{N}])rus\s?\((int|ext)(?:\/(?:int|ext))?\)/iu', $s, $m) ? strtolower($m[1]) : '';
