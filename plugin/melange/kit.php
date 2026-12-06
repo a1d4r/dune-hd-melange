@@ -1023,7 +1023,8 @@ class MelKit extends MelKitComp
         if ($hs)
             self::once("strip h $id", "kit: strip '$id': cells of " . implode(', ', array_unique($hs)) . " px high, not $h");
         $ring = self::strip_ring($s, $on);
-        $ids[] = self::strip_ring_id($s);
+        $rg = self::strip_ring_id($s);
+        $ids[] = $rg;
         foreach ($ring as $d)
         {
             if (isset($d[GComponentDef::id]))
@@ -1032,13 +1033,13 @@ class MelKit extends MelKitComp
         $div = self::strip_nc($s) > 0 && isset($s['div']) ? $s['div'] : 0;
         $clip = mel_gc_panel("{$id}cl", mel_gc_at(($s['vis'] + 1) * $s['step'] + $div + 2 * $r, $h + 2 * $r, -$r, -$r),
             array(mel_gc_panel(self::strip_panel_id($s), self::strip_place($s, $off), $kids),
-            mel_gc_panel(self::strip_ring_id($s), self::strip_ring_place($s, $k, $off), $ring)), 0);
+            mel_gc_panel($rg, self::strip_ring_place($s, $k, $off), $ring)), 0);
         $out = self::area(($s['vis'] - 1) * $s['step'] + $s['w'] + $div, $h, array($clip));
         $out['kind'] = 'strip';
         $out['ids'] = $ids;
         $out['fixed'] = true;
         if (self::$trace !== null)
-            $out['ring'] = array(self::strip_ring_id($s));
+            $out['ring'] = array($rg);
         return $out;
     }
 

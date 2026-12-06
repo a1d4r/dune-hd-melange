@@ -556,14 +556,14 @@ parameters:
         # An item of the kit (kit_layout.php): its components and its visible edges;
         # a text also its width, size, face, lines, baseline and step; last, the baseline of the last line of what
         # ends with a text; block, set by MelKit::block(); hang, by MelKit::hang(); fixed, a block of a size of its own
-        # (MelKit::group with w or h, a stack with h, the seasons) - check_align takes its edges from the trace with the
-        # shift of the record, not from its ink; edge, place - its edges are its place (a group with w, a tab of the
-        # seasons, a row of tabs, a row as high as a place in it) - check_align takes them from the trace and sets
-        # the line of a text alone in it at the middle of that place, as the centre of a plate; ix0, ix1, what is seen
-        # of a picture inside its place; label_base, the baseline of the label of a button; origins, of a page the top
-        # left of the blocks of each place (MelKit::page); scroll, of a scroll bar its share and part (MelKit::bar_at,
-        # MelKit::page_thumb); in a test ring, the ids of the rings of the focus of the strips in it (MelKit::strip), and
-        # over, of the frame of a cell the ids of what lies over its picture (MelKit::cell_frame) - for the trace.
+        # (MelKit::group with w or h, a stack with h, the seasons): its edges are that size, not its ink; edge, place -
+        # its edges are its place, not its ink (a group with w, a tab of the seasons, a row of tabs, a row as high as a
+        # place in it); ix0, ix1, what is seen of a picture inside its place; label_base, the baseline of the label of
+        # a button; origins, of a page the top left of the blocks of each place (MelKit::page); scroll, of a scroll bar
+        # its share and part (MelKit::bar_at, MelKit::page_thumb); with the trace on, ring, the ids of the panels of
+        # the rings of the focus of the strips in it (MelKit::strip: an outline out of the cells, past its edges), and
+        # over, of the frame of a cell the ids of what lies over its picture (MelKit::cell_frame: a part of the
+        # picture, not a line of text).
         MelKitItem: '''
             array{
                 kind: string,
