@@ -453,6 +453,22 @@ define('MEL_TS_MAX_BYTES', 4194304);
 // err of mel_ts_call for a reply over MEL_TS_MAX_BYTES.
 define('MEL_TS_TOO_BIG', 'reply over ' . MEL_TS_MAX_BYTES . ' bytes');
 
+// The handshake of TLS (an https TorrServer, 06.12.2026): the connection of mel_ts_call gets this many s, and its $total
+// goes over them. OpenSSL 1.0.1u of the Dune: TLS 1.2 only, no resumption - DNS and 3 RTT before the request (the
+// preload of 0.3 s and the 1 s of /echo were spent there: a VPS of RTT 90 ms and more); 2 s hold an RTT of ~0.5 s.
+define('MEL_TS_TLS_S', 2);
+
+// The s mel_ts_call waits at most for $total of the TorrServer at $url: of https MEL_TS_TLS_S more ("Проверить" says it).
+/**
+ * @param string $url
+ * @param int|float $total
+ * @return int|float
+ */
+function mel_ts_wait_s($url, $total)
+{
+    return strncasecmp($url, 'https://', 8) === 0 ? MEL_TS_TLS_S + $total : $total;
+}
+
 // Tests define their own mel_ts_call().
 if (!function_exists('mel_ts_call'))
 {
@@ -461,10 +477,10 @@ if (!function_exists('mel_ts_call'))
     // none), errno: curl errno, 0 none, -1 its options refused). http and
     // https (the certificate against MEL_CA_BUNDLE, as of the other clients), no redirects; the errors of TorrServer have an empty body: the code
     // tells. $auth: "login:password" for Basic auth (0.45.0), '' none. The
-    // plugin and the check of the settings page. $total (s): a fraction (the preload, MEL_TS_PRE_S) in ms
-    // with no signals where curl has them, as mel_http_opts; else whole s, rounded up. $sink: each chunk of the body
-    // goes to it as it comes, none kept (body ''), no MEL_TS_MAX_BYTES; it returns false - the read stops there, no
-    // err (the list of the section, mel_tsl_load).
+    // plugin and the check of the settings page. $total (s): a fraction (the preload, MEL_TS_PRE_S) or https in ms
+    // with no signals where curl has them, as mel_http_opts; else whole s, rounded up; https: MEL_TS_TLS_S over
+    // it. $sink: each chunk of the body goes to it as it comes, none kept (body ''), no MEL_TS_MAX_BYTES; it returns
+    // false - the read stops there, no err (the list of the section, mel_tsl_load).
     /**
      * @param string $url
      * @param string|null $post
@@ -479,11 +495,15 @@ if (!function_exists('mel_ts_call'))
         $over = false;
         $stop = false;
         $ch = curl_init($url);
-        $ms = $total != floor($total) && defined('CURLOPT_TIMEOUT_MS') && defined('CURLOPT_CONNECTTIMEOUT_MS') &&
+        // https: MEL_TS_TLS_S for the connection, $total over them (mel_ts_wait_s); http: 1 s, $total in all.
+        $tls = strncasecmp($url, 'https://', 8) === 0;
+        $all = mel_ts_wait_s($url, $total);
+        $ms = ($tls || $total != floor($total)) && defined('CURLOPT_TIMEOUT_MS') && defined('CURLOPT_CONNECTTIMEOUT_MS') &&
             defined('CURLOPT_NOSIGNAL');
-        $time = $ms ? array(CURLOPT_NOSIGNAL => true, CURLOPT_CONNECTTIMEOUT_MS => max(1, intval(min(1, $total) * 1000)),
-            CURLOPT_TIMEOUT_MS => max(1, intval($total * 1000))) :
-            array(CURLOPT_CONNECTTIMEOUT => 1, CURLOPT_TIMEOUT => intval(ceil($total)));
+        $time = $ms ? array(CURLOPT_NOSIGNAL => true,
+            CURLOPT_CONNECTTIMEOUT_MS => max(1, intval(($tls ? MEL_TS_TLS_S : min(1, $total)) * 1000)),
+            CURLOPT_TIMEOUT_MS => max(1, intval($all * 1000))) :
+            array(CURLOPT_CONNECTTIMEOUT => $tls ? MEL_TS_TLS_S : 1, CURLOPT_TIMEOUT => intval(ceil($all)));
         $opts = $time + array(
             CURLOPT_PROTOCOLS => CURLPROTO_HTTP | CURLPROTO_HTTPS,
             CURLOPT_FOLLOWLOCATION => false,
