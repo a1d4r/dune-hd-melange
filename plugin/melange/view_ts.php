@@ -346,7 +346,8 @@ function mel_tsl_is_tile($id)
 // The texts of tile $tile of a torrent (mel_tsr_tile_of: its entry, video files, name by its files) in language $lang: head
 // and rest - the title and the rest of it (mel_tsl_split); no rest (a short title of Melange) - the name of the torrent
 // by its files (owner 24.11.2026); facts - "73 файла · 51.6 ГБ" (the video files if two and more; its size; '' none of
-// them); added - "Добавлено 18 сентября" (mel_tsl_added; '' no date). The section and the row of the catalog alike.
+// them); added - "Добавлено 18 сентября" (mel_tsl_added; '' no date). The section and the panel 2C of the row of the
+// catalog alike (mel_tsr_info); the line of TorrServer of a known tile has its own text (mel_tsr_line_text: one file too).
 /**
  * @param MelTsrTile $tile
  * @param string $lang

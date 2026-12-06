@@ -11,7 +11,8 @@
 //   (MelDlgDesc): icon (k_icon_*), tone ('', warn, err, ok: the colour of the icon), title, text, tip (set: the text
 //   a reason and its tip, see MelKit::dialog; none: the text alone), buttons (1 to 3, each
 //   array('label', 'icon', 'act': run after the close, none: the close only)), focus (the button in focus first, default
-//   0), cancel (run after the close by RETURN, none: the close only). LEFT and RIGHT move the focus among the buttons, to
+//   0), cancel (run after the close by RETURN, none: the close only), dim (dim_strong: the shade of the windows over the
+//   own card, MelKit::dialog; '': the scrim; none: the dim of the record of the screen, else the scrim). LEFT and RIGHT move the focus among the buttons, to
 //   the first and the last (no wrap); ENTER: the close, then the act of the button in focus; RETURN: the close, then
 //   cancel;
 // - a wait, mel_wait_open($scr, $w): the wait window (MelKit::wait_box: the time by the title, the facts, the stage
@@ -30,8 +31,8 @@
 //             timer again.
 //   Its description (MelWaitDesc): icon, tone, title, facts (the line under the title, of the whole wait: «Джентльмены
 //   (2019) · 4K · Remux · 24.2 ГБ»; '' none), stage, count, share, foot_l, foot_r, foot_tone (as a reply), elapsed (the
-//   time by the title, {sec} the seconds: «прошло {sec} с»; '' none), buttons (1 to 3, each array('id', 'label',
-//   'icon', 'act', 'cancel': RETURN presses it)), focus, cancel (run after the close by RETURN with no cancel button,
+//   time by the title, {sec} the seconds: «прошло {sec} с»; '' none), dim (as of a dialog), buttons (1 to 3, each
+//   array('id', 'label', 'icon', 'act', 'cancel': RETURN presses it)), focus, cancel (run after the close by RETURN with no cancel button,
 //   none: the close only), tick (the name of the function), data, ms (the period of its ticks, default
 //   MEL_WAIT_TICK_MS: a tick that is a request itself comes sooner; the time by the title and late are by the clock,
 //   not by the ticks), late: at late['sec'] s (default MEL_WAIT_LATE),
@@ -137,7 +138,7 @@ function mel_dlg_new($d, $what)
 {
     $bs = mel_dlg_buttons(isset($d['buttons']) ? $d['buttons'] : null, $what);
     $s = array('icon' => mel_dlg_str($d, 'icon'), 'tone' => mel_dlg_str($d, 'tone'), 'title' => mel_dlg_str($d, 'title'),
-        'text' => mel_dlg_str($d, 'text'), 'buttons' => $bs,
+        'text' => mel_dlg_str($d, 'text'), 'dim' => mel_dlg_str($d, 'dim'), 'buttons' => $bs,
         'cur' => mel_dlg_focus(isset($d['focus']) ? $d['focus'] : 0, count($bs)), 'cancel' => mel_dlg_act($d, 'cancel'));
     if (isset($d['tip']) && is_string($d['tip']))
         $s['tip'] = $d['tip'];
@@ -194,7 +195,7 @@ function mel_dlg_btn_views($s)
 function mel_dlg_defs($s)
 {
     $v = array('id' => MEL_DLG, 'icon' => $s['icon'], 'tone' => $s['tone'], 'title' => $s['title'],
-        'text' => $s['text'], 'buttons' => mel_dlg_btn_views($s));
+        'text' => $s['text'], 'dim' => $s['dim'], 'buttons' => mel_dlg_btn_views($s));
     if (isset($s['tip']))
         $v['tip'] = $s['tip'];
     $k = MelKit::dialog($v);
@@ -221,7 +222,7 @@ function mel_wait_defs($s)
     $k = MelKit::wait_box(array('id' => MEL_WT, 'icon' => $s['icon'], 'tone' => $s['tone'], 'title' => $s['title'],
         'time' => mel_wait_time($s), 'facts' => $s['facts'], 'stage' => $s['stage'], 'count' => $s['count'],
         'share' => $s['share'], 'foot' => $s['foot'], 'foot_l' => $s['foot_l'], 'foot_r' => $s['foot_r'],
-        'foot_tone' => $s['foot_tone'], 'buttons' => mel_dlg_btn_views($s)));
+        'foot_tone' => $s['foot_tone'], 'dim' => $s['dim'], 'buttons' => mel_dlg_btn_views($s)));
     return $k['defs'];
 }
 
@@ -318,7 +319,8 @@ function mel_dlg_map($kind, $owner)
 }
 
 // Open dialog $d (MelDlgDesc, see above) over the screen of record $scr (MelOvlScreen, checked by mel_ovl_open): the
-// shade and the window the children of ovl, its keys the map. Not a record: null, logged.
+// shade (its dim; none: that of the record) and the window the children of ovl, its keys the map. Not a record: null,
+// logged.
 /**
  * @param array<string, mixed> $scr
  * @param array<string, mixed> $d
@@ -326,6 +328,8 @@ function mel_dlg_map($kind, $owner)
  */
 function mel_dlg_open($scr, $d)
 {
+    if (!isset($d['dim']) && isset($scr['dim']))
+        $d['dim'] = $scr['dim'];
     $s = mel_dlg_new($d, 'dialog');
     $owner = isset($scr['owner']) && is_string($scr['owner']) ? $scr['owner'] : '';
     $a = mel_ovl_open($scr, array('dlg' => $s), mel_dlg_map('dlg_key', $owner), mel_dlg_defs($s));
@@ -401,7 +405,7 @@ function mel_wait_new($w, $ms = MEL_WAIT_TICK_MS)
         'facts' => mel_dlg_str($w, 'facts'), 'stage' => mel_dlg_str($w, 'stage'), 'count' => mel_dlg_str($w, 'count'),
         'share' => isset($w['share']) && (is_int($w['share']) || is_float($w['share'])) ? (float) $w['share'] : null,
         'foot' => $foot, 'foot_l' => mel_dlg_str($w, 'foot_l'), 'foot_r' => mel_dlg_str($w, 'foot_r'),
-        'foot_tone' => mel_dlg_str($w, 'foot_tone'),
+        'foot_tone' => mel_dlg_str($w, 'foot_tone'), 'dim' => mel_dlg_str($w, 'dim'),
         'elapsed' => mel_dlg_str($w, 'elapsed'), 'buttons' => $bs,
         'cur' => mel_dlg_focus(isset($w['focus']) ? $w['focus'] : 0, count($bs)), 'cancel' => mel_dlg_act($w, 'cancel'),
         'tick' => $tick,
@@ -411,8 +415,8 @@ function mel_wait_new($w, $ms = MEL_WAIT_TICK_MS)
         'late_text' => null);
 }
 
-// Open wait $w (MelWaitDesc, see above) over the screen of record $scr (MelOvlScreen): the shade and the window the
-// children of ovl, the map of its keys and its tick, its timer. Not a record, or no function tick: null, logged.
+// Open wait $w (MelWaitDesc, see above) over the screen of record $scr (MelOvlScreen): the shade (as of a dialog) and
+// the window the children of ovl, the map of its keys and its tick, its timer. Not a record, or no function tick: null, logged.
 /**
  * @param array<string, mixed> $scr
  * @param array<string, mixed> $w
@@ -420,6 +424,8 @@ function mel_wait_new($w, $ms = MEL_WAIT_TICK_MS)
  */
 function mel_wait_open($scr, $w)
 {
+    if (!isset($w['dim']) && isset($scr['dim']))
+        $w['dim'] = $scr['dim'];
     $s = mel_wait_new($w);
     if ($s === null)
         return null;

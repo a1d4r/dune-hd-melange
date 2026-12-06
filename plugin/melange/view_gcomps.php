@@ -78,8 +78,7 @@ define('MEL_GC_SEED_LOW', 3);
 define('MEL_GC_SEED_MID', 10);
 define('MEL_GC_SEED_HIGH', 30);
 define('MEL_GC_SEED_MAX', 999);    // more: "999+"
-// Progress bar of a release watched before, at the bottom of the plate of the focus.
-define('MEL_GC_BAR_H', 4);
+// Progress bar of a release watched before, at the bottom of the plate of the focus (MEL_K_LIST_BAR_H high).
 define('MEL_GC_BAR_MIN', 4);    // the white part at least, even for a second watched (the own card)
 
 // Words of the list screen in language $lang of mel_gc_lang, by key.
@@ -1183,7 +1182,7 @@ function mel_gc_row_items($r, $tt, $c, $on, $share = 0, $seen = false)
         'px' => MEL_K_PX_ROW));
     if ($share <= 0)
         return $line['defs'];
-    $bar = MelKit::list_bar(mel_gc_list(), MEL_GC_BAR_H, $share);
+    $bar = MelKit::list_bar(mel_gc_list(), MEL_K_LIST_BAR_H, $share);
     return array_merge($line['defs'], $bar['defs']);
 }
 
@@ -1850,7 +1849,7 @@ function mel_gc_count_w($n)
 // The group 'counter' at the right of the hint line (mel_gc_foot): "$p / $n" (MEL_K_PX_HINT, text 2; $p past $n: $n,
 // no line "0 / 0"), $p 0 - none (the line of a group), at the right of the width of the counters of $n
 // (mel_gc_count_w). One width whatever the line: its geometry is of no focus, a step of the cursor replaces its
-// children alone (mel_gc_kids).
+// children alone (mel_gc_kids); a group of that width (its edges its place in the trace, not the ink of the line).
 /**
  * @param int $p
  * @param int $n
@@ -1859,8 +1858,9 @@ function mel_gc_count_w($n)
 function mel_gc_counter($p, $n)
 {
     $s = $p > 0 ? min($p, $n) . " / $n" : '';
+    $w = mel_gc_count_w($n);
     return MelKit::group('counter', MelKit::row(array(MelKit::spring(), MelKit::text($s, MEL_K_PX_HINT, MEL_K_C_TEXT2)),
-        0, 'counter', array('w' => mel_gc_count_w($n))));
+        0, 'counter', array('w' => $w)), array('w' => $w));
 }
 
 // The children of the panel of id $id among the components of item $it (a group: MelKit::group; a page: its places,
@@ -2322,7 +2322,7 @@ function mel_gc_from($st, $room)
         return null;
     $i = MelKit::icon('k_icon_layers', MEL_K_ICON_SORT, MEL_K_C_TEXT3);
     $t = MelKit::text($from, MEL_K_PX_ROW, MEL_K_C_TEXT2,
-        array('w' => $room - ($i['x1'] - $i['x0']) - MEL_K_KEY_DOT_GAP));
+        array('w' => MelKit::room($room, array($i), MEL_K_KEY_DOT_GAP)));
     return MelKit::row(array($i, $t), MEL_K_KEY_DOT_GAP, 'from');
 }
 

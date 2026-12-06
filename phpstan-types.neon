@@ -85,8 +85,9 @@ parameters:
         # balancer, q its quality.
         MelLpLine: "array{k: 'head'|'shut'|'row'|'one'|'more', i: int, n: int, q: string}"
         # The search window between its ticks (MelLpv::$run, mel_lpv_search_open, online_search.php).
-        # The view of the search so far in v, the poll of its replies (mel_lp_poll), more: the rows before "Ещё N" (-1: a new search).
-        MelLpRun: 'array{sid: string, st: MelState, base: string, how: string, back: bool, path: string, key: string, fail: string, phase: string, search: MelLpSearch|null, v: MelLpView, poll: MelLpPoll, more: int, retry: MelAction|null, other_src: MelAction|null}'
+        # The view of the search so far in v, the poll of its replies (mel_lp_poll), more: the rows before "Ещё N" (-1: a new search);
+        # card: true - the run of the wait window of ours over the own card (mel_lpv_wait_kit), its dialogs over it too.
+        MelLpRun: 'array{sid: string, st: MelState, base: string, how: string, back: bool, path: string, key: string, fail: string, phase: string, search: MelLpSearch|null, v: MelLpView, poll: MelLpPoll, more: int, retry: MelAction|null, other_src: MelAction|null, card?: bool}'
         # What the search of a run shows (mel_lpv_search_view): the fields of a wait window (MelWaitTick) and the two lines
         # of the dialog of the shell.
         MelLpSearchView: 'array{stage: string, count: string, share: float, late: bool, shell_lines: array{string, string}}'
@@ -370,17 +371,22 @@ parameters:
         # A config the page could not make, as the settings screen reads it (data_dir/aio_fail, mel_setup_fail_read of
         # view_setup.php): its id, tip (template, later, '' none), the code of AIOStreams, the reason for the screen, the line for the log.
         MelSetupFail: 'array{id: string, tip: string, code: string, msg: string, log: string}'
-        # The record of a GComps screen under an overlay (kit_ovl.php): its owner, action map, timer and sel_state.
-        MelOvlScreen: 'array{owner: string, map: array<string, MelAction>, timer: array<string, int>|null, sel: string|null}'
+        # The record of a GComps screen under an overlay (kit_ovl.php): its owner, action map, timer and sel_state; the shade
+        # of the dialogs and waits over it with none of their own (dim_strong: the own card).
+        MelOvlScreen: 'array{owner: string, map: array<string, MelAction>, timer: array<string, int>|null, sel: string|null, dim?: string}'
         # The overlay of a screen, by owner (MelOvl::$st in hand, MelOvl::$rest, kit_ovl.php): the record of the screen, shown or
         # not; the side panel open, the choice of the check list that closed it last (the panel itself or a submenu of
         # it), given once by mel_kp_done; the window of the copies of the own card open (lw).
-        MelOvlState: 'array{scr: MelOvlScreen, open: bool, kp?: MelKp, kp_done?: MelKpChoice, dlg?: MelDlg, wt?: MelWait, wt_done?: MelWaitDone, lw?: MelLibWin}'
+        MelOvlState: 'array{scr: MelOvlScreen, open: bool, kp?: MelKp, kp_done?: MelKpChoice, dlg?: MelDlg, wt?: MelWait, wt_done?: MelWaitDone, lw?: MelLibWin, tw?: MelOcText}'
         # The window of the copies on the disk over the own card (W2, MelOvl::$st['lw'], view_card_libwin.php): copies, its
         # lines (the best first); at, the line of the cursor; mode, first (the first "Смотреть") or menu (MENU "Копия на
         # диске…"); s, e, the episode (-1 of a movie); cur, the cid of the copy "· сейчас" ('' none); top, the first line
-        # shown; share, the progress of the line "сейчас" (0 none: no bar).
-        MelLibWin: "array{copies: list<MelLibCopy>, at: int, mode: 'first'|'menu', s: int, e: int, cur: string, top: int, share: float}"
+        # shown; share, the progress of the line "сейчас" (0 none: no bar); facts, the line under the title (of a series: its
+        # name · S2 E4 · the episode; '' of a movie); foot, the text under the list.
+        MelLibWin: "array{copies: list<MelLibCopy>, at: int, mode: 'first'|'menu', s: int, e: int, cur: string, top: int, share: float, facts: string, foot: string}"
+        # The window of the full text over the own card (T2, MelOvl::$st['tw'], view_card_text.php): its title, facts (the line
+        # under it), text (the whole), top (the first line of its page shown), ui (the language), dim (the shade of the record).
+        MelOcText: 'array{title: string, facts: string, text: string, top: int, ui: string, dim: string}'
         # The window of the copies the first tick of the screen of an own card opens over it (MelOcCard lw_auto: "Continue"
         # of the native with a copy to choose, mel_lib_win_card; its mode first): its copies (2+, the best first), s, e the
         # episode (-1 of a movie).
@@ -396,17 +402,17 @@ parameters:
         # What the builder of a window of the shell with an icon or buttons of its own says of it (Mel::$dlg, main.php:
         # mel_ask) - the description of the dialog of ours whole: icon (k_icon_*), tone ('', warn, err, ok), title, text
         # ('' none), buttons (mel_btn: label, icon, the action after the close, null none), cancel (the action after
-        # the close by RETURN, null none).
+        # the close by RETURN, null none), dim (its shade: dim_strong; none the scrim).
         MelDlgAsk: 'array{icon: string, tone: string, title: string, text: string, buttons: list<array{label: string, icon: string, act: MelAction|null}>, cancel: MelAction|null}'
-        # The own dialog open (kit_dlg.php): its icon, tone, title, text, buttons, the one in focus, the action of RETURN;
-        # tip, set: the text a reason and its tip (MelKit::dialog).
-        MelDlg: 'array{icon: string, tone: string, title: string, text: string, buttons: list<MelDlgButton>, cur: int, cancel: MelAction|null, tip?: string}'
+        # The own dialog open (kit_dlg.php): its icon, tone, title, text, its shade (dim: dim_strong, '' the scrim), buttons,
+        # the one in focus, the action of RETURN; tip, set: the text a reason and its tip (MelKit::dialog).
+        MelDlg: 'array{icon: string, tone: string, title: string, text: string, dim: string, buttons: list<MelDlgButton>, cur: int, cancel: MelAction|null, tip?: string}'
         # The wait open (kit_dlg.php): the view of its window (the facts under the title, the stage and its count over
-        # the bar, share: null the empty bar, the two facts under the bar and the tone of the left one, elapsed: the time
-        # by the title with the seconds sec), the action of RETURN with no cancel button, the function of its ticks and
+        # the bar, share: null the empty bar, the two facts under the bar and the tone of the left one, its shade dim as
+        # of a dialog, elapsed: the time by the title with the seconds sec), the action of RETURN with no cancel button, the function of its ticks and
         # its data, the open time, the period of its ticks (ms), late (null: none or passed) and its time, the text of
         # late (the wait screen of kit_scr.php shows it, the window does not).
-        MelWait: 'array{icon: string, tone: string, title: string, facts: string, stage: string, count: string, share: float|null, foot: bool, foot_l: string, foot_r: string, foot_tone: string, elapsed: string, buttons: list<MelDlgButton>, cur: int, cancel: MelAction|null, tick: string, data: mixed, t0: int, sec: int, ms: int, late: array<string, mixed>|null, late_at: int, late_text: string|null}'
+        MelWait: 'array{icon: string, tone: string, title: string, facts: string, stage: string, count: string, share: float|null, foot: bool, foot_l: string, foot_r: string, foot_tone: string, dim: string, elapsed: string, buttons: list<MelDlgButton>, cur: int, cancel: MelAction|null, tick: string, data: mixed, t0: int, sec: int, ms: int, late: array<string, mixed>|null, late_at: int, late_text: string|null}'
         # What a wait closed by a button left to its screen (mel_wt_done): the id of the button, the data of the wait.
         MelWaitDone: 'array{id: string, data: mixed}'
         # The look of an error or a wait screen (kit_scr.php, mel_ks_screen): the card background of the title or ''
@@ -463,7 +469,7 @@ parameters:
             }
         '''
         # An item of a menu of the side panel: menu, the description of its submenu, or act, its action.
-        MelKpItem: 'array{id: string, label: string, icon?: string, detail?: string, value?: string, picked?: bool, way?: string, menu?: MelKpSubDesc, act?: MelAction, live?: MelAction}'
+        MelKpItem: 'array{id: string, label: string, icon?: string, detail?: string, value?: string, key?: string, picked?: bool, way?: string, menu?: MelKpSubDesc, act?: MelAction, live?: MelAction}'
         # An item of a submenu: no submenu of its own.
         MelKpLeaf: 'array{id: string, label: string, icon?: string, detail?: string, value?: string, picked?: bool, way?: string, act?: MelAction, live?: MelAction}'
         # An item of a check list of the side panel.
@@ -564,10 +570,15 @@ parameters:
         '''
         # An item of the kit (kit_layout.php): its components and its visible edges;
         # a text also its width, size, face, lines, baseline and step; last, the baseline of the last line of what
-        # ends with a text; block, set by MelKit::block(); hang, by MelKit::hang(); fixed, a group of a size of its own
-        # (MelKit::group); ix0, ix1, what is seen of a picture inside its place; label_base, the baseline of the label of
+        # ends with a text; block, set by MelKit::block(); hang, by MelKit::hang(); tail, by MelKit::tail(); fixed, a block of a size of its own
+        # (MelKit::group with w or h, a stack with h, the seasons): its edges are that size, not its ink; edge, place -
+        # its edges are its place, not its ink (a group with w, a tab of the seasons, a row of tabs, a row as high as a
+        # place in it); ix0, ix1, what is seen of a picture inside its place; label_base, the baseline of the label of
         # a button; origins, of a page the top left of the blocks of each place (MelKit::page); scroll, of a scroll bar
-        # its share and part (MelKit::bar_at, MelKit::page_thumb).
+        # its share and part (MelKit::bar_at, MelKit::page_thumb); with the trace on, ring, the ids of the panels of
+        # the rings of the focus of the strips in it (MelKit::strip: an outline out of the cells, past its edges), and
+        # over, of the frame of a cell the ids of what lies over its picture (MelKit::cell_frame: a part of the
+        # picture, not a line of text).
         MelKitItem: '''
             array{
                 kind: string,
@@ -591,18 +602,29 @@ parameters:
                 last?: int,
                 block?: bool,
                 hang?: bool,
+                tail?: bool,
                 fixed?: bool,
+                edge?: 'place',
+                ring?: list<string>,
+                over?: list<string>,
                 label_base?: int,
-                origins?: array<string, array{int, int}>,
-                scroll?: array{float, float}
+                origins?: array<string, array{int, int, int}>,
+                scroll?: array{float, float},
+                cut?: bool
             }
         '''
         # A list of lines of a screen as MelKit::list_* take it (mel_gc_list, view_gcomps.php; panel_lines, kit.php): w, step - its lines that wide and high; inset - the bar and the rules that far from both ends of a line.
         MelKitList: 'array{w: int, step: int, inset: int}'
         # A tile of the wall of «Коллекция» as MelKit::poster takes it (mel_cv_desc, view_coll.php): url - its poster; rate - the rating ('' none); parts - of a franchise its parts on the disk (0: none); watched - the tick; ep - the episode ("S1 E3", '' none); share - the bar (0..1, below 0 none); soon - the clock of a next episode not out yet; title; facts - under the title in focus ('' none); off - a tile not available: the poster dimmed, this text in its middle ('' none; «Нет на диске», say).
         MelKitPoster: 'array{url: string, rate: string, parts: int, watched: bool, ep: string, share: float, soon: bool, title: string, facts: string, off: string}'
+        # A strip of cells as MelKit::strip* take it: id, the prefix of its panels; n cells; w x h, the item of a cell the ring of the focus goes round; step, a cell to the next; vis, the cells whole in its window; lead, the slots the ring walks before its panel moves; kind, of its cells (person, poster, work: the rows of the own card and the shelves of a person, mel_oc_row_strip).
+        MelKitStrip: "array{id: string, n: int, w: int, h: int, ch: int, step: int, vis: int, lead: int, nc?: int, div?: int, kind?: 'person'|'poster'|'work'}"
+        # A page that scrolls down as MelKit::scroll* take it (the own card: MelOcNav has these keys): h, its height; at each stop stops, how far it is moved up, tops and clips, the top and the bottom of its window on the screen.
+        MelKitScroll: 'array{h: int, stops: list<int>, tops: list<int>, clips: list<int>}'
+        # The line of the seasons as MelKit::seasons* take it (MelKit::seasons_line): id, the prefix of its panels; word; tabs, each its label, x in the panel of the tabs and width; counts, of each season; all, the width of all the tabs; win, of the window at most; scroll, they do not fit (a slot of a chevron each side); cw, the widest count.
+        MelKitSeasons: 'array{id: string, word: string, tabs: list<array{label: string, x: int, w: int}>, counts: list<string>, all: int, win: int, scroll: bool, cw: int}'
         # A line of the side panel (MelKit::panel_row): its group id (in MelKit::panel), label, state and the rest.
-        MelKitPanelRow: 'array{id?: string, label: string, state?: string, icon?: string, check?: bool, dim?: bool, detail?: string, value?: string, chevron?: bool, count?: string, picked?: bool, way?: string}'
+        MelKitPanelRow: 'array{id?: string, label: string, state?: string, icon?: string, check?: bool, dim?: bool, detail?: string, value?: string, key?: string, chevron?: bool, count?: string, picked?: bool, way?: string}'
         # The view of the side panel (MelKit::panel): its lines by group, the first line of the list shown, «Готово».
         MelKitPanel: 'array{id?: string, title: string, back?: bool, sub?: string, dim?: string, out?: bool, groups: list<list<MelKitPanelRow>>, top?: int, hint?: string, done?: array{label: string, count: string, state: string}|null, note?: string, text?: list<string>}'
         # ChangeGCompDef of change_gcomps (mel_gc_change).
@@ -733,9 +755,15 @@ parameters:
         # A place of the focus on the own card, in MelOcCard and in sel_state (mel_oc_pos, view_card.php).
         MelOcPos: 'array{z: string, b: int, p: int, s: int, e: int, r: array<string, int>}'
         # What the keys of the own card need of its layout (view_card.php).
-        MelOcNav: 'array{kind: string, btns: list<array{string, string, string, int}>, btn_y: int, stops: list<int>, clips: list<int>, tops: list<int>, h: int, off: int, zones: list<string>, tabs: MelOcTabs, ep: MelOcEp|null, prog: array<string, array{float, float, bool}>, rows: array<int, string>, strips: array<string, MelOcStrip>, tw: int, first: list<array<string, mixed>>, over_y: int, lib: list<MelLibCopy>, hid: string, lib_eps: array<string, list<MelLibCopy>>, lib_y: string, lib_cur: array<string, string>}'
-        # The own card laid out (mel_oc_layout, view_card.php).
-        MelOcLayout: 'array{kind: string, btns: list<array{string, string, string, int}>, btn_y: int, stops: list<int>, clips: list<int>, tops: list<int>, h: int, off: int, zones: list<string>, tabs: MelOcTabs, ep: MelOcEp|null, prog: array<string, array{float, float, bool}>, rows: array<int, string>, strips: array<string, MelOcStrip>, tw: int, first: list<array<string, mixed>>, over_y: int, down: list<array<string, mixed>>, lib: list<MelLibCopy>, hid: string, lib_eps: array<string, list<MelLibCopy>>, lib_y: string, lib_cur: array<string, string>}'
+        MelOcNav: 'array{kind: string, btns: list<array{string, string, string}>, scroll: MelKitScroll, off: int, zones: list<string>, tabs: MelKitSeasons|null, seasons: list<int>, ep: MelOcEp|null, prog: array<string, array{float, float, bool}>, rows: array<int, string>, strips: array<string, MelKitStrip>, kit: MelOcKit, lib: list<MelLibCopy>, hid: string, lib_eps: array<string, list<MelLibCopy>>, lib_y: string, lib_cur: array<string, string>}'
+        # What the page of the first screen of the own card reads of a layout (mel_oc_kit_page): the buttons, the kit; of a series the line of its seasons and their numbers, the progress and the copies of its episodes (a movie: none, empty).
+        MelOcPageIn: 'array{btns: list<array{string, string, string}>, kit: MelOcKit, tabs: MelKitSeasons|null, seasons: list<int>, prog: array<string, array{float, float, bool}>, lib_eps: array<string, list<MelLibCopy>>, lib_cur: array<string, string>}'
+        # What the first screen of a movie or a series on the kit shows (mel_oc_movie_kit, view_card_kit.php; mel_oc_series_kit, view_card_series_kit.php): the data of C1 (of MelKit::facts and mel_catv_c1, typed there: its shape in full here makes MelOcCard too big for PHPStan, which then reads MelOc::$cards generalized), the title, its English name, the logo on the background, the line of the history, of the copy on the disk, why, the head of the first row (its title, the hint).
+        MelOcKit: 'array{d: array<string, mixed>, name: string, sub: string, logo: bool, under: MelKitItem|null, lib: MelKitItem|null, why: string, head: array{string, string, string}|null}'
+        # The rows of the own card and the shelves of the page of a person laid in "down" (mel_oc_stack, view_card_rows_kit.php): rows, the ids by their stops (1..); strips, the strips by their ids; at, where each starts (y its head, sy its strip, the bands of their lines); about, "About" (head the top of its head, its bands; null none); gaps, between the blocks of the place.
+        MelOcStack: 'array{rows: array<int, string>, strips: array<string, MelKitStrip>, at: array<string, array{y: int, sy: int, bands: list<array{int, int}>}>, about: array{head: int, bands: list<array{int, int}>}|null, gaps: list<string>}'
+        # The own card laid out (mel_oc_layout, view_card.php): the keys of MelOcNav; page, its first screen; about, "About" under the rows (mel_oc_about, null none); gaps, between the blocks of the place of the rows (mel_oc_stack).
+        MelOcLayout: 'array{kind: string, btns: list<array{string, string, string}>, scroll: MelKitScroll, off: int, zones: list<string>, tabs: MelKitSeasons|null, seasons: list<int>, ep: MelOcEp|null, prog: array<string, array{float, float, bool}>, rows: array<int, string>, strips: array<string, MelKitStrip>, kit: MelOcKit, page: list<MelGcComp>, about: MelKitItem|null, gaps: list<string>, lib: list<MelLibCopy>, hid: string, lib_eps: array<string, list<MelLibCopy>>, lib_y: string, lib_cur: array<string, string>}'
         # A folder of the media library of the Dune (mel_lib_folders, library.php).
         MelLibFolder: 'array{id: string, source_id: string, path: string, caption: string}'
         # A network folder of the shell, no login or password (mel_lib_network_folders, library.php).
@@ -783,10 +811,6 @@ parameters:
         MelLibEp: 'array{y: string, q: int, e: int, eps: array<string, list<MelLibCopy>>}'
         # The latest record of a copy on the disk of a card (MelWh::$lib, history.php): key, pos and len in s, its end.
         MelLibRec: 'array{key: string, pos: float, len: float, end: int}'
-        # A strip of a row under a frame of the focus (view_card_row.php).
-        MelOcStrip: 'array{n: int, nc: int, w: int, h: int, cw: int, ch: int, step: int, div: int, vis: int, lead: int, x: int, y: int, id: string}'
-        # The tabs of the seasons of a series card (mel_oc_tabs_layout, view_card_series.php).
-        MelOcTabs: 'array{list: list<array{int, string, int, int}>, x: int, w: int, all: int, word: int, cx: int}'
         # The episode a series card offers (mel_oc_pick, view_card_series.php).
         MelOcEp: 'array{q: int, e: int, s: int, hash: string, key: string, prof: string, kind: string}'
         # A person of the own card: an actor, a director, a writer, a creator (mel_cm_people, card_meta.php).
@@ -798,9 +822,11 @@ parameters:
         # A person of the page of a person in memory (MelPp::$people, view_person.php).
         MelPpEntry: 'array{name: string, photo: string, job: string, lang: string, ui: string, pos: MelPpPos, err: string, tries: int, drawn: list<string>|null}'
         # A place of the focus on the page of a person, in MelPpEntry and in sel_state (mel_pp_pos, view_person.php).
-        MelPpPos: 'array{z: string, p: int, k: int}'
+        MelPpPos: 'array{z: string, p: int, k: int, r: array<string, int>}'
+        # A shelf of the page of a person: id of its strip, key of its title, the indexes of its works (mel_pp_shelves, view_person.php).
+        MelPpShelf: 'array{id: string, key: string, ix: list<int>}'
         # The page of a person laid out (mel_pp_layout, view_person.php).
-        MelPpLayout: 'array{state: string, strip: MelOcStrip, bio: list<string>, pages: list<list<array{string, bool, int}>>}'
+        MelPpLayout: 'array{state: string, shelves: list<MelPpShelf>, strips: array<string, MelKitStrip>, pages: list<list<array{string, list<string>}>>, pairs: list<array{string, string}>, hh: int, gaps: list<string>, scroll: MelKitScroll}'
         # The fields of a link of the public action open, '' for one not given (mel_dl_parse, deep_link.php).
         MelDlLink: 'array{to: string, type: string, imdb: string, tmdb: string, s: string, e: string, tab: string, n: string, q: string, src: string}'
         # An episode of the own card (mel_cm_eps, card_meta.php).

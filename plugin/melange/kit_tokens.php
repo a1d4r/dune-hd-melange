@@ -13,6 +13,8 @@ define('MEL_K_C_ON_ACCENT', '#FFFFFFFF');
 define('MEL_K_C_ON_ACCENT2', '#FFE6ECFF');
 define('MEL_K_C_SURFACE', '#24FFFFFF');
 define('MEL_K_C_SURFACE_ON', '#29FFFFFF');
+define('MEL_K_C_CARD_SURFACE', '#FF242424');
+define('MEL_K_C_CARD_SURFACE_ON', '#FF292929');
 define('MEL_K_C_PANEL', '#FF1C1C1E');
 define('MEL_K_C_LINE', '#24FFFFFF');
 define('MEL_K_C_KEY', '#34FFFFFF');
@@ -58,17 +60,33 @@ define('MEL_K_PX_PANEL_HEAD', 36);
 define('MEL_K_PX_STATUS_TITLE', 36);
 define('MEL_K_PX_ROW', 30);
 define('MEL_K_PX_DESCRIPTION', 30);
+define('MEL_K_PX_CARD_DESC', 26);
 define('MEL_K_PX_EPISODES', 30);
 define('MEL_K_PX_SECONDARY', 26);
 define('MEL_K_PX_HINT', 26);
 define('MEL_K_PX_CAPTION', 24);
 define('MEL_K_PX_KEY', 22);
 define('MEL_K_PX_BADGE', 18);
-define('MEL_K_PX_RATING', 30);
+define('MEL_K_PX_RATING', 26);
+define('MEL_K_PX_COPY', 24);
+define('MEL_K_PX_ROW_TITLE', 30);
+define('MEL_K_PX_ROW_HINT', 26);
 define('MEL_K_PX_PAGE_TITLE', 48);
 define('MEL_K_PX_MARK', 22);
 define('MEL_K_PX_MARK_ON', 26);
 define('MEL_K_PX_BTN_SM', 26);
+define('MEL_K_PX_EP_TITLE', 36);
+define('MEL_K_PX_INITIALS', 48);
+
+// The title with no logo in its place (MelKit::title_display): one line from max down to min px, else two lines of
+// two px, step apart.
+define('MEL_K_TITLE_DISPLAY_MAX', 88);
+define('MEL_K_TITLE_DISPLAY_MIN', 60);
+define('MEL_K_TITLE_DISPLAY_TWO', 48);
+define('MEL_K_TITLE_DISPLAY_STEP', 58);
+
+// Display sizes off the scale, above its largest (MelKit::portrait: the initials of the page of a person).
+define('MEL_K_DISPLAY_INITIALS', 110);
 
 // Lines of a text in shares of its font size, one number each for the kit: desc, the descender - the bottom
 // of a text is its baseline + round(desc * size); mid, the line of a text - mid * size above its baseline,
@@ -86,7 +104,7 @@ define('MEL_K_GAP_L', 32);
 // Line steps: cap centre to cap centre.
 define('MEL_K_STEP_PANEL', 64);
 define('MEL_K_STEP_SETUP', 50);
-define('MEL_K_STEP_CARD_DESC', 42);
+define('MEL_K_STEP_CARD_DESC', 36);
 define('MEL_K_STEP_INFO_DESC', 35);
 define('MEL_K_STEP_PANEL_NOTE', 31);
 define('MEL_K_STEP_PANEL_TEXT', 32);
@@ -94,6 +112,7 @@ define('MEL_K_STEP_DIALOG_TITLE', 48);
 define('MEL_K_STEP_DIALOG_TEXT', 42);
 define('MEL_K_STEP_SETUP_URL', 32);
 define('MEL_K_STEP_SETUP_REASON', 31);
+define('MEL_K_STEP_CELL_CAPTION', 30);
 
 // line_spacing of the multiline labels of the shell (step = size + line_spacing).
 define('MEL_K_LS_INFO_DESC', 5);
@@ -117,7 +136,6 @@ define('MEL_K_CHIP_GAP', 10);
 define('MEL_K_CHIP_BEFORE', 16);
 define('MEL_K_BAR_MIN', 4);
 define('MEL_K_THUMB_MIN', 40);
-define('MEL_K_RATING_LINE', 2);
 define('MEL_K_RING_W', 6);
 define('MEL_K_DIALOG_W', 1080);
 define('MEL_K_DIALOG_W_MAX', 1440);
@@ -126,15 +144,24 @@ define('MEL_K_DIALOG_LINE', 2);
 define('MEL_K_BTN_LINE', 2);
 define('MEL_K_DIALOG_BTN_GAP', 18);
 define('MEL_K_DIALOG_BAR_H', 8);
-define('MEL_K_RATING_H', 40);
-define('MEL_K_RATING_PAD', 12);
-define('MEL_K_RATING_KP_W', 117);
-define('MEL_K_RATING_IMDB_W', 153);
-define('MEL_K_RATING_AGE_W', 73);
-define('MEL_K_RATING_AGE_PAD', 10);
-define('MEL_K_RATING_GAP', 12);
-define('MEL_K_RATING_AGE_GAP', 16);
+define('MEL_K_DIALOG_INSET', 16);
+define('MEL_K_DIALOG_ROW_H', 116);
+define('MEL_K_DIALOG_TEXT_LINES', 12);
+define('MEL_K_LIST_BAR_H', 4);
 define('MEL_K_CAST_GAP', 10);
+define('MEL_K_CARD_TEXT_W', 820);
+define('MEL_K_SEASON_TAB_GAP', 8);
+define('MEL_K_SEASON_TAB_PAD', 14);
+define('MEL_K_STILL_W', 384);
+define('MEL_K_STILL_H', 216);
+define('MEL_K_STILL_BAR_H', 6);
+define('MEL_K_MARK_INSET', 12);
+define('MEL_K_POSTER_W', 240);
+define('MEL_K_POSTER_H', 360);
+define('MEL_K_PERSON_W', 160);
+define('MEL_K_PERSON_H', 200);
+define('MEL_K_INFO_BAR_W', 280);
+define('MEL_K_INFO_BAR_H', 6);
 define('MEL_K_KEY_H', 40);
 define('MEL_K_KEY_W', 44);
 define('MEL_K_KEY_PAD', 16);
@@ -175,11 +202,15 @@ define('MEL_K_PANEL_TEXT_H', 900);
 // The grid of a page, the only positions of the screen (MelKit::grid, span, page): the margin, left and right, and
 // the gutter of its columns by the kind of the page - wide (the settings, an error, a wait, the card) and dense (the
 // lists); the lines top, content (only of a wide page, under its head), list (only of a dense one, the top of the
-// window of the lines of its list) and bottom; cols columns col wide.
+// window of the lines of its list), logo (only of a wide one, the bottom of the logo baked in card/v1: a block
+// stands on it by its bottom), row (only of a wide one: the first row of the own card none higher, a place to it)
+// and bottom; cols columns col wide.
 define('MEL_K_GRID_MARGIN_WIDE', 130);
 define('MEL_K_GRID_MARGIN_DENSE', 75);
 define('MEL_K_GRID_TOP', 60);
 define('MEL_K_GRID_CONTENT', 288);
+define('MEL_K_GRID_LOGO', 256);
+define('MEL_K_GRID_ROW', 700);
 define('MEL_K_GRID_BOTTOM', 1020);
 define('MEL_K_GRID_LIST', 194);
 define('MEL_K_GRID_COLS', 12);
@@ -198,7 +229,6 @@ define('MEL_K_R_BTN', 12);
 define('MEL_K_R_ROW', 10);
 define('MEL_K_R_PANEL_ROW', 12);
 define('MEL_K_R_SORT', 12);
-define('MEL_K_R_RATING', 6);
 define('MEL_K_R_PLATE', 5);
 define('MEL_K_R_KEY', 8);
 define('MEL_K_R_TAB', 26);
@@ -232,6 +262,14 @@ define('MEL_K_ICON_MENU', 28);
 define('MEL_K_ICON_INFO', 28);
 define('MEL_K_ICON_MORE_BELOW', 36);
 define('MEL_K_ICON_POPUP', 48);
+define('MEL_K_ICON_HISTORY', 26);
+define('MEL_K_ICON_ROW_HINT', 26);
+define('MEL_K_ICON_COPY', 24);
+define('MEL_K_ICON_MARK', 26);
+define('MEL_K_ICON_STILL_DISK', 22);
+define('MEL_K_ICON_POSTER_DISK', 22);
+define('MEL_K_ICON_SEASON', 26);
+define('MEL_K_ICON_DESC_MORE', 26);
 
 // Icon -> text: from the right of the place of the icon (its size) to the text.
 define('MEL_K_ICON_GAP_BUTTON', 16);
@@ -274,34 +312,8 @@ function mel_k_cap()
 function mel_k_pic()
 {
     static $t = array(
-        'card_pill_l' => array('url' => 'plugin_file://img/card1_pill_l.png', 'w' => 12, 'h' => 64, 'mid' => null, 'ink' => null),
-        'card_pill_r' => array('url' => 'plugin_file://img/card1_pill_r.png', 'w' => 12, 'h' => 64, 'mid' => null, 'ink' => null),
-        'card_pill_on_l' => array('url' => 'plugin_file://img/card1_pill_on_l.png', 'w' => 12, 'h' => 64, 'mid' => null, 'ink' => null),
-        'card_pill_on_r' => array('url' => 'plugin_file://img/card1_pill_on_r.png', 'w' => 12, 'h' => 64, 'mid' => null, 'ink' => null),
-        'card_tab_l' => array('url' => 'plugin_file://img/card1_tab_l.png', 'w' => 26, 'h' => 52, 'mid' => null, 'ink' => null),
-        'card_tab_r' => array('url' => 'plugin_file://img/card1_tab_r.png', 'w' => 26, 'h' => 52, 'mid' => null, 'ink' => null),
-        'card_tab_on_l' => array('url' => 'plugin_file://img/card1_tab_on_l.png', 'w' => 26, 'h' => 52, 'mid' => null, 'ink' => null),
-        'card_tab_on_r' => array('url' => 'plugin_file://img/card1_tab_on_r.png', 'w' => 26, 'h' => 52, 'mid' => null, 'ink' => null),
-        'card_play_icon' => array('url' => 'plugin_file://img/card1_play_icon.png', 'w' => 20, 'h' => 24, 'mid' => null, 'ink' => null),
-        'card_play_on_icon' => array('url' => 'plugin_file://img/card1_play_on_icon.png', 'w' => 20, 'h' => 24, 'mid' => null, 'ink' => null),
-        'card_heart_icon' => array('url' => 'plugin_file://img/card1_heart_icon.png', 'w' => 20, 'h' => 24, 'mid' => null, 'ink' => null),
-        'card_heart_on_icon' => array('url' => 'plugin_file://img/card1_heart_on_icon.png', 'w' => 20, 'h' => 24, 'mid' => null, 'ink' => null),
-        'card_tick_icon' => array('url' => 'plugin_file://img/card1_tick_icon.png', 'w' => 20, 'h' => 24, 'mid' => null, 'ink' => null),
-        'card_tick_on_icon' => array('url' => 'plugin_file://img/card1_tick_on_icon.png', 'w' => 20, 'h' => 24, 'mid' => null, 'ink' => null),
-        'card_chev_l' => array('url' => 'plugin_file://img/card1_chev_l.png', 'w' => 12, 'h' => 22, 'mid' => null, 'ink' => null),
-        'card_chev_on_l' => array('url' => 'plugin_file://img/card1_chev_on_l.png', 'w' => 12, 'h' => 22, 'mid' => null, 'ink' => null),
-        'card_chev_r' => array('url' => 'plugin_file://img/card1_chev_r.png', 'w' => 12, 'h' => 22, 'mid' => null, 'ink' => null),
-        'card_chev_on_r' => array('url' => 'plugin_file://img/card1_chev_on_r.png', 'w' => 12, 'h' => 22, 'mid' => null, 'ink' => null),
-        'card_more_down' => array('url' => 'plugin_file://img/card1_more_down.png', 'w' => 30, 'h' => 14, 'mid' => null, 'ink' => null),
-        'card_rate' => array('url' => 'plugin_file://img/card1_rate.png', 'w' => 66, 'h' => 40, 'mid' => null, 'ink' => null),
-        'card_disk' => array('url' => 'plugin_file://img/card1_disk.png', 'w' => 24, 'h' => 24, 'mid' => null, 'ink' => null),
-        'card_ep_disk' => array('url' => 'plugin_file://img/card1_ep_disk.png', 'w' => 28, 'h' => 28, 'mid' => null, 'ink' => null),
-        'card_disk_mark' => array('url' => 'plugin_file://img/card1_disk_mark.png', 'w' => 40, 'h' => 40, 'mid' => null, 'ink' => null),
         'cat_mask' => array('url' => 'plugin_file://img/cat2_mask.png', 'w' => 1280, 'h' => 720, 'mid' => null, 'ink' => null),
         'cat_card0' => array('url' => 'plugin_file://img/cat2_card0.jpg', 'w' => 1920, 'h' => 1080, 'mid' => null, 'ink' => null),
-        'cat_kp' => array('url' => 'plugin_file://img/cat2_kp.png', 'w' => 117, 'h' => 40, 'mid' => null, 'ink' => null),
-        'cat_imdb' => array('url' => 'plugin_file://img/cat2_imdb.png', 'w' => 153, 'h' => 40, 'mid' => null, 'ink' => null),
-        'cat_age' => array('url' => 'plugin_file://img/cat2_age.png', 'w' => 73, 'h' => 40, 'mid' => null, 'ink' => null),
         'rate_plate' => array('url' => 'plugin_file://img/rate1_plate.png', 'w' => 52, 'h' => 32, 'mid' => null, 'ink' => null),
         'rate_disk' => array('url' => 'plugin_file://img/rate1_disk.png', 'w' => 32, 'h' => 32, 'mid' => null, 'ink' => null),
         'rate_soon' => array('url' => 'plugin_file://img/rate1_soon.png', 'w' => 36, 'h' => 32, 'mid' => null, 'ink' => null),
@@ -322,6 +334,8 @@ function mel_k_pic()
         'k_corner_r4_text1_br' => array('url' => 'plugin_file://img/k_corner_r4_text1_br.20134840.png', 'w' => 4, 'h' => 4, 'mid' => null, 'ink' => null),
         'k_corner_r5h40_badge_el' => array('url' => 'plugin_file://img/k_corner_r5h40_badge_el.39c66f1e.png', 'w' => 5, 'h' => 40, 'mid' => null, 'ink' => null),
         'k_corner_r5h40_badge_er' => array('url' => 'plugin_file://img/k_corner_r5h40_badge_er.93cd3afe.png', 'w' => 5, 'h' => 40, 'mid' => null, 'ink' => null),
+        'k_corner_r5h40_card_surface_el' => array('url' => 'plugin_file://img/k_corner_r5h40_card_surface_el.38c4ba06.png', 'w' => 5, 'h' => 40, 'mid' => null, 'ink' => null),
+        'k_corner_r5h40_card_surface_er' => array('url' => 'plugin_file://img/k_corner_r5h40_card_surface_er.1ff85eef.png', 'w' => 5, 'h' => 40, 'mid' => null, 'ink' => null),
         'k_corner_r6_ok_tint_tl' => array('url' => 'plugin_file://img/k_corner_r6_ok_tint_tl.d3e65b3a.png', 'w' => 6, 'h' => 6, 'mid' => null, 'ink' => null),
         'k_corner_r6_ok_tint_tr' => array('url' => 'plugin_file://img/k_corner_r6_ok_tint_tr.5a9cbfce.png', 'w' => 6, 'h' => 6, 'mid' => null, 'ink' => null),
         'k_corner_r6_ok_tint_bl' => array('url' => 'plugin_file://img/k_corner_r6_ok_tint_bl.bb3d0c0f.png', 'w' => 6, 'h' => 6, 'mid' => null, 'ink' => null),
@@ -330,10 +344,6 @@ function mel_k_pic()
         'k_corner_r6_warn_tint_tr' => array('url' => 'plugin_file://img/k_corner_r6_warn_tint_tr.9c6b66c3.png', 'w' => 6, 'h' => 6, 'mid' => null, 'ink' => null),
         'k_corner_r6_warn_tint_bl' => array('url' => 'plugin_file://img/k_corner_r6_warn_tint_bl.d685cd92.png', 'w' => 6, 'h' => 6, 'mid' => null, 'ink' => null),
         'k_corner_r6_warn_tint_br' => array('url' => 'plugin_file://img/k_corner_r6_warn_tint_br.946282aa.png', 'w' => 6, 'h' => 6, 'mid' => null, 'ink' => null),
-        'k_corner_r6w2_text2_tl' => array('url' => 'plugin_file://img/k_corner_r6w2_text2_tl.36038a68.png', 'w' => 6, 'h' => 6, 'mid' => null, 'ink' => null),
-        'k_corner_r6w2_text2_tr' => array('url' => 'plugin_file://img/k_corner_r6w2_text2_tr.e2371988.png', 'w' => 6, 'h' => 6, 'mid' => null, 'ink' => null),
-        'k_corner_r6w2_text2_bl' => array('url' => 'plugin_file://img/k_corner_r6w2_text2_bl.9be1ddc7.png', 'w' => 6, 'h' => 6, 'mid' => null, 'ink' => null),
-        'k_corner_r6w2_text2_br' => array('url' => 'plugin_file://img/k_corner_r6w2_text2_br.69798ea1.png', 'w' => 6, 'h' => 6, 'mid' => null, 'ink' => null),
         'k_corner_r7_key_blue_o' => array('url' => 'plugin_file://img/k_corner_r7_key_blue_o.7477b83c.png', 'w' => 14, 'h' => 14, 'mid' => null, 'ink' => null),
         'k_corner_r7_key_green_o' => array('url' => 'plugin_file://img/k_corner_r7_key_green_o.e26f807b.png', 'w' => 14, 'h' => 14, 'mid' => null, 'ink' => null),
         'k_corner_r7_key_red_o' => array('url' => 'plugin_file://img/k_corner_r7_key_red_o.bf8932c8.png', 'w' => 14, 'h' => 14, 'mid' => null, 'ink' => null),
@@ -350,6 +360,10 @@ function mel_k_pic()
         'k_corner_r12_accent_tr' => array('url' => 'plugin_file://img/k_corner_r12_accent_tr.06563718.png', 'w' => 12, 'h' => 12, 'mid' => null, 'ink' => null),
         'k_corner_r12_accent_bl' => array('url' => 'plugin_file://img/k_corner_r12_accent_bl.0276802f.png', 'w' => 12, 'h' => 12, 'mid' => null, 'ink' => null),
         'k_corner_r12_accent_br' => array('url' => 'plugin_file://img/k_corner_r12_accent_br.e329703b.png', 'w' => 12, 'h' => 12, 'mid' => null, 'ink' => null),
+        'k_corner_r12_card_surface_tl' => array('url' => 'plugin_file://img/k_corner_r12_card_surface_tl.a834342f.png', 'w' => 12, 'h' => 12, 'mid' => null, 'ink' => null),
+        'k_corner_r12_card_surface_tr' => array('url' => 'plugin_file://img/k_corner_r12_card_surface_tr.728b1222.png', 'w' => 12, 'h' => 12, 'mid' => null, 'ink' => null),
+        'k_corner_r12_card_surface_bl' => array('url' => 'plugin_file://img/k_corner_r12_card_surface_bl.8284214f.png', 'w' => 12, 'h' => 12, 'mid' => null, 'ink' => null),
+        'k_corner_r12_card_surface_br' => array('url' => 'plugin_file://img/k_corner_r12_card_surface_br.d20cb96d.png', 'w' => 12, 'h' => 12, 'mid' => null, 'ink' => null),
         'k_corner_r12_surface_tl' => array('url' => 'plugin_file://img/k_corner_r12_surface_tl.74f5123b.png', 'w' => 12, 'h' => 12, 'mid' => null, 'ink' => null),
         'k_corner_r12_surface_tr' => array('url' => 'plugin_file://img/k_corner_r12_surface_tr.3a02784a.png', 'w' => 12, 'h' => 12, 'mid' => null, 'ink' => null),
         'k_corner_r12_surface_bl' => array('url' => 'plugin_file://img/k_corner_r12_surface_bl.a6746e12.png', 'w' => 12, 'h' => 12, 'mid' => null, 'ink' => null),
@@ -383,10 +397,10 @@ function mel_k_pic()
         'k_corner_r26_accent_tr' => array('url' => 'plugin_file://img/k_corner_r26_accent_tr.9cb4f141.png', 'w' => 26, 'h' => 26, 'mid' => null, 'ink' => null),
         'k_corner_r26_accent_bl' => array('url' => 'plugin_file://img/k_corner_r26_accent_bl.e7e9ddd7.png', 'w' => 26, 'h' => 26, 'mid' => null, 'ink' => null),
         'k_corner_r26_accent_br' => array('url' => 'plugin_file://img/k_corner_r26_accent_br.7460aab7.png', 'w' => 26, 'h' => 26, 'mid' => null, 'ink' => null),
-        'k_corner_r26_surface_on_tl' => array('url' => 'plugin_file://img/k_corner_r26_surface_on_tl.69389a53.png', 'w' => 26, 'h' => 26, 'mid' => null, 'ink' => null),
-        'k_corner_r26_surface_on_tr' => array('url' => 'plugin_file://img/k_corner_r26_surface_on_tr.6bab0dc4.png', 'w' => 26, 'h' => 26, 'mid' => null, 'ink' => null),
-        'k_corner_r26_surface_on_bl' => array('url' => 'plugin_file://img/k_corner_r26_surface_on_bl.d01e6e19.png', 'w' => 26, 'h' => 26, 'mid' => null, 'ink' => null),
-        'k_corner_r26_surface_on_br' => array('url' => 'plugin_file://img/k_corner_r26_surface_on_br.36192b6b.png', 'w' => 26, 'h' => 26, 'mid' => null, 'ink' => null),
+        'k_corner_r26_card_surface_on_tl' => array('url' => 'plugin_file://img/k_corner_r26_card_surface_on_tl.465942f3.png', 'w' => 26, 'h' => 26, 'mid' => null, 'ink' => null),
+        'k_corner_r26_card_surface_on_tr' => array('url' => 'plugin_file://img/k_corner_r26_card_surface_on_tr.d2fc4a37.png', 'w' => 26, 'h' => 26, 'mid' => null, 'ink' => null),
+        'k_corner_r26_card_surface_on_bl' => array('url' => 'plugin_file://img/k_corner_r26_card_surface_on_bl.cbeb7df1.png', 'w' => 26, 'h' => 26, 'mid' => null, 'ink' => null),
+        'k_corner_r26_card_surface_on_br' => array('url' => 'plugin_file://img/k_corner_r26_card_surface_on_br.c37e3840.png', 'w' => 26, 'h' => 26, 'mid' => null, 'ink' => null),
         'k_corner_r32_accent_o' => array('url' => 'plugin_file://img/k_corner_r32_accent_o.ff80d28b.png', 'w' => 64, 'h' => 64, 'mid' => null, 'ink' => null),
         'k_corner_r32_surface_o' => array('url' => 'plugin_file://img/k_corner_r32_surface_o.7ae0b854.png', 'w' => 64, 'h' => 64, 'mid' => null, 'ink' => null),
         'k_icon_zap' => array('url' => 'plugin_file://img/k_icon_zap.9ba9ee97.png', 'w' => 96, 'h' => 96, 'mid' => array(48.0, 48.0), 'ink' => array(8, 4, 88, 92)),
@@ -446,59 +460,60 @@ function mel_k_pic()
         'k_icon_check-check' => array('url' => 'plugin_file://img/k_icon_check_check.8aa017f9.png', 'w' => 96, 'h' => 96, 'mid' => array(48.0, 47.0), 'ink' => array(4, 20, 92, 74)),
         'k_icon_sliders-horizontal' => array('url' => 'plugin_file://img/k_icon_sliders_horizontal.be63457a.png', 'w' => 96, 'h' => 96, 'mid' => array(48.0, 48.0), 'ink' => array(8, 4, 88, 92)),
         'k_icon_shuffle' => array('url' => 'plugin_file://img/k_icon_shuffle.8e7d4a90.png', 'w' => 96, 'h' => 96, 'mid' => array(48.0, 48.0), 'ink' => array(4, 4, 92, 92)),
+        'k_icon_heart-filled' => array('url' => 'plugin_file://img/k_icon_heart_filled.e36dd426.png', 'w' => 96, 'h' => 96, 'mid' => array(48.0, 48.0), 'ink' => array(4, 8, 92, 88)),
         'k_icon_cached' => array('url' => 'plugin_file://img/k_icon_cached.1448b9d6.png', 'w' => 38, 'h' => 38, 'mid' => null, 'ink' => null),
         'k_icon_cached-on' => array('url' => 'plugin_file://img/k_icon_cached_on.99bfc664.png', 'w' => 38, 'h' => 38, 'mid' => null, 'ink' => null),
         'k_glyph_4k' => array('url' => 'plugin_file://img/k_glyph_4k.ab2c9bff.png', 'w' => 48, 'h' => 40, 'mid' => null, 'ink' => null),
-        'k_glyph_1440p' => array('url' => 'plugin_file://img/k_glyph_1440p.f7072cd6.png', 'w' => 48, 'h' => 40, 'mid' => null, 'ink' => null),
-        'k_glyph_1080p' => array('url' => 'plugin_file://img/k_glyph_1080p.ac8a4336.png', 'w' => 65, 'h' => 40, 'mid' => null, 'ink' => null),
-        'k_glyph_720p' => array('url' => 'plugin_file://img/k_glyph_720p.bfb4f548.png', 'w' => 51, 'h' => 40, 'mid' => null, 'ink' => null),
-        'k_glyph_576p' => array('url' => 'plugin_file://img/k_glyph_576p.eb0835e0.png', 'w' => 57, 'h' => 40, 'mid' => null, 'ink' => null),
-        'k_glyph_480p' => array('url' => 'plugin_file://img/k_glyph_480p.eb0835e0.png', 'w' => 57, 'h' => 40, 'mid' => null, 'ink' => null),
-        'k_glyph_360p' => array('url' => 'plugin_file://img/k_glyph_360p.eb0835e0.png', 'w' => 57, 'h' => 40, 'mid' => null, 'ink' => null),
-        'k_glyph_240p' => array('url' => 'plugin_file://img/k_glyph_240p.eb0835e0.png', 'w' => 57, 'h' => 40, 'mid' => null, 'ink' => null),
-        'k_glyph_144p' => array('url' => 'plugin_file://img/k_glyph_144p.eb0835e0.png', 'w' => 57, 'h' => 40, 'mid' => null, 'ink' => null),
-        'k_glyph_remux' => array('url' => 'plugin_file://img/k_glyph_remux.31a640c5.png', 'w' => 136, 'h' => 40, 'mid' => null, 'ink' => null),
-        'k_glyph_bluray' => array('url' => 'plugin_file://img/k_glyph_bluray.d283910b.png', 'w' => 136, 'h' => 40, 'mid' => null, 'ink' => null),
-        'k_glyph_bdrip' => array('url' => 'plugin_file://img/k_glyph_bdrip.04f94ebe.png', 'w' => 126, 'h' => 40, 'mid' => null, 'ink' => null),
-        'k_glyph_web-dl' => array('url' => 'plugin_file://img/k_glyph_web_dl.0ae87652.png', 'w' => 140, 'h' => 40, 'mid' => null, 'ink' => null),
-        'k_glyph_webrip' => array('url' => 'plugin_file://img/k_glyph_webrip.e4b33fe6.png', 'w' => 146, 'h' => 40, 'mid' => null, 'ink' => null),
-        'k_glyph_hdrip' => array('url' => 'plugin_file://img/k_glyph_hdrip.0af93f72.png', 'w' => 123, 'h' => 40, 'mid' => null, 'ink' => null),
-        'k_glyph_hc-hdrip' => array('url' => 'plugin_file://img/k_glyph_hc_hdrip.f12e0342.png', 'w' => 159, 'h' => 40, 'mid' => null, 'ink' => null),
-        'k_glyph_dvdrip' => array('url' => 'plugin_file://img/k_glyph_dvdrip.261dfa6a.png', 'w' => 144, 'h' => 40, 'mid' => null, 'ink' => null),
-        'k_glyph_hdtv' => array('url' => 'plugin_file://img/k_glyph_hdtv.9ece86b6.png', 'w' => 125, 'h' => 40, 'mid' => null, 'ink' => null),
-        'k_glyph_cam' => array('url' => 'plugin_file://img/k_glyph_cam.6cca04d5.png', 'w' => 119, 'h' => 40, 'mid' => null, 'ink' => null),
-        'k_glyph_ts' => array('url' => 'plugin_file://img/k_glyph_ts.23c0a41e.png', 'w' => 77, 'h' => 40, 'mid' => null, 'ink' => null),
-        'k_glyph_tc' => array('url' => 'plugin_file://img/k_glyph_tc.7d1c213e.png', 'w' => 78, 'h' => 40, 'mid' => null, 'ink' => null),
-        'k_glyph_scr' => array('url' => 'plugin_file://img/k_glyph_scr.197bd2f6.png', 'w' => 147, 'h' => 40, 'mid' => null, 'ink' => null),
+        'k_glyph_1440p' => array('url' => 'plugin_file://img/k_glyph_1440p.adf14680.png', 'w' => 48, 'h' => 40, 'mid' => null, 'ink' => null),
+        'k_glyph_1080p' => array('url' => 'plugin_file://img/k_glyph_1080p.500c56da.png', 'w' => 65, 'h' => 40, 'mid' => null, 'ink' => null),
+        'k_glyph_720p' => array('url' => 'plugin_file://img/k_glyph_720p.0f11bb1c.png', 'w' => 51, 'h' => 40, 'mid' => null, 'ink' => null),
+        'k_glyph_576p' => array('url' => 'plugin_file://img/k_glyph_576p.c689283d.png', 'w' => 57, 'h' => 40, 'mid' => null, 'ink' => null),
+        'k_glyph_480p' => array('url' => 'plugin_file://img/k_glyph_480p.c689283d.png', 'w' => 57, 'h' => 40, 'mid' => null, 'ink' => null),
+        'k_glyph_360p' => array('url' => 'plugin_file://img/k_glyph_360p.c689283d.png', 'w' => 57, 'h' => 40, 'mid' => null, 'ink' => null),
+        'k_glyph_240p' => array('url' => 'plugin_file://img/k_glyph_240p.c689283d.png', 'w' => 57, 'h' => 40, 'mid' => null, 'ink' => null),
+        'k_glyph_144p' => array('url' => 'plugin_file://img/k_glyph_144p.c689283d.png', 'w' => 57, 'h' => 40, 'mid' => null, 'ink' => null),
+        'k_glyph_remux' => array('url' => 'plugin_file://img/k_glyph_remux.d40eb2ae.png', 'w' => 136, 'h' => 40, 'mid' => null, 'ink' => null),
+        'k_glyph_bluray' => array('url' => 'plugin_file://img/k_glyph_bluray.2029561a.png', 'w' => 136, 'h' => 40, 'mid' => null, 'ink' => null),
+        'k_glyph_bdrip' => array('url' => 'plugin_file://img/k_glyph_bdrip.d78e64a7.png', 'w' => 126, 'h' => 40, 'mid' => null, 'ink' => null),
+        'k_glyph_web-dl' => array('url' => 'plugin_file://img/k_glyph_web_dl.ab3372ff.png', 'w' => 140, 'h' => 40, 'mid' => null, 'ink' => null),
+        'k_glyph_webrip' => array('url' => 'plugin_file://img/k_glyph_webrip.1e9e26e0.png', 'w' => 146, 'h' => 40, 'mid' => null, 'ink' => null),
+        'k_glyph_hdrip' => array('url' => 'plugin_file://img/k_glyph_hdrip.7f3170d7.png', 'w' => 123, 'h' => 40, 'mid' => null, 'ink' => null),
+        'k_glyph_hc-hdrip' => array('url' => 'plugin_file://img/k_glyph_hc_hdrip.c64ffb50.png', 'w' => 159, 'h' => 40, 'mid' => null, 'ink' => null),
+        'k_glyph_dvdrip' => array('url' => 'plugin_file://img/k_glyph_dvdrip.e15a22ec.png', 'w' => 144, 'h' => 40, 'mid' => null, 'ink' => null),
+        'k_glyph_hdtv' => array('url' => 'plugin_file://img/k_glyph_hdtv.7c63022e.png', 'w' => 125, 'h' => 40, 'mid' => null, 'ink' => null),
+        'k_glyph_cam' => array('url' => 'plugin_file://img/k_glyph_cam.09c64c4b.png', 'w' => 119, 'h' => 40, 'mid' => null, 'ink' => null),
+        'k_glyph_ts' => array('url' => 'plugin_file://img/k_glyph_ts.4f099c67.png', 'w' => 77, 'h' => 40, 'mid' => null, 'ink' => null),
+        'k_glyph_tc' => array('url' => 'plugin_file://img/k_glyph_tc.9b6f7557.png', 'w' => 78, 'h' => 40, 'mid' => null, 'ink' => null),
+        'k_glyph_scr' => array('url' => 'plugin_file://img/k_glyph_scr.faa1df06.png', 'w' => 147, 'h' => 40, 'mid' => null, 'ink' => null),
         'k_glyph_dolby-vision' => array('url' => 'plugin_file://img/k_glyph_dolby_vision.69adfaa2.png', 'w' => 130, 'h' => 40, 'mid' => null, 'ink' => null),
         'k_glyph_hdr10-plus' => array('url' => 'plugin_file://img/k_glyph_hdr10_plus.7cd863ad.png', 'w' => 112, 'h' => 40, 'mid' => null, 'ink' => null),
         'k_glyph_hdr10' => array('url' => 'plugin_file://img/k_glyph_hdr10.0b24b981.png', 'w' => 102, 'h' => 40, 'mid' => null, 'ink' => null),
         'k_glyph_hdr' => array('url' => 'plugin_file://img/k_glyph_hdr.f8272b9d.png', 'w' => 71, 'h' => 40, 'mid' => null, 'ink' => null),
-        'k_glyph_hlg' => array('url' => 'plugin_file://img/k_glyph_hlg.dd4798a3.png', 'w' => 95, 'h' => 40, 'mid' => null, 'ink' => null),
-        'k_glyph_10bit' => array('url' => 'plugin_file://img/k_glyph_10bit.ae36f9fe.png', 'w' => 79, 'h' => 40, 'mid' => null, 'ink' => null),
-        'k_glyph_dolby-atmos' => array('url' => 'plugin_file://img/k_glyph_dolby_atmos.16a8ddaf.png', 'w' => 133, 'h' => 40, 'mid' => null, 'ink' => null),
-        'k_glyph_dolby-truehd' => array('url' => 'plugin_file://img/k_glyph_dolby_truehd.c23fa877.png', 'w' => 139, 'h' => 40, 'mid' => null, 'ink' => null),
-        'k_glyph_dolby-digital-plus' => array('url' => 'plugin_file://img/k_glyph_dolby_digital_plus.862ac487.png', 'w' => 144, 'h' => 40, 'mid' => null, 'ink' => null),
-        'k_glyph_dolby-digital' => array('url' => 'plugin_file://img/k_glyph_dolby_digital.9102c363.png', 'w' => 130, 'h' => 40, 'mid' => null, 'ink' => null),
-        'k_glyph_dts-x' => array('url' => 'plugin_file://img/k_glyph_dts_x.65bf2d2b.png', 'w' => 94, 'h' => 40, 'mid' => null, 'ink' => null),
-        'k_glyph_dts-hd-ma' => array('url' => 'plugin_file://img/k_glyph_dts_hd_ma.954ff825.png', 'w' => 104, 'h' => 40, 'mid' => null, 'ink' => null),
-        'k_glyph_dts-hd' => array('url' => 'plugin_file://img/k_glyph_dts_hd.954ff825.png', 'w' => 104, 'h' => 40, 'mid' => null, 'ink' => null),
-        'k_glyph_dts-es' => array('url' => 'plugin_file://img/k_glyph_dts_es.6e157d9f.png', 'w' => 134, 'h' => 40, 'mid' => null, 'ink' => null),
-        'k_glyph_dts' => array('url' => 'plugin_file://img/k_glyph_dts.9735558c.png', 'w' => 68, 'h' => 40, 'mid' => null, 'ink' => null),
-        'k_glyph_flac' => array('url' => 'plugin_file://img/k_glyph_flac.fe495cfa.png', 'w' => 106, 'h' => 40, 'mid' => null, 'ink' => null),
-        'k_glyph_pcm' => array('url' => 'plugin_file://img/k_glyph_pcm.56459832.png', 'w' => 76, 'h' => 40, 'mid' => null, 'ink' => null),
-        'k_glyph_opus' => array('url' => 'plugin_file://img/k_glyph_opus.b5c1d6e3.png', 'w' => 111, 'h' => 40, 'mid' => null, 'ink' => null),
-        'k_glyph_aac' => array('url' => 'plugin_file://img/k_glyph_aac.c3a94e6b.png', 'w' => 96, 'h' => 40, 'mid' => null, 'ink' => null),
-        'k_glyph_ch-91' => array('url' => 'plugin_file://img/k_glyph_ch_91.7c50e56b.png', 'w' => 50, 'h' => 40, 'mid' => null, 'ink' => null),
-        'k_glyph_ch-71' => array('url' => 'plugin_file://img/k_glyph_ch_71.2ca8c7e5.png', 'w' => 45, 'h' => 40, 'mid' => null, 'ink' => null),
-        'k_glyph_ch-61' => array('url' => 'plugin_file://img/k_glyph_ch_61.f8aac28d.png', 'w' => 48, 'h' => 40, 'mid' => null, 'ink' => null),
-        'k_glyph_ch-51' => array('url' => 'plugin_file://img/k_glyph_ch_51.69a1204f.png', 'w' => 48, 'h' => 40, 'mid' => null, 'ink' => null),
-        'k_glyph_ch-41' => array('url' => 'plugin_file://img/k_glyph_ch_41.fd261d69.png', 'w' => 51, 'h' => 40, 'mid' => null, 'ink' => null),
-        'k_glyph_ch-40' => array('url' => 'plugin_file://img/k_glyph_ch_40.613315c8.png', 'w' => 59, 'h' => 40, 'mid' => null, 'ink' => null),
-        'k_glyph_ch-21' => array('url' => 'plugin_file://img/k_glyph_ch_21.433d20a5.png', 'w' => 50, 'h' => 40, 'mid' => null, 'ink' => null),
-        'k_glyph_ch-20' => array('url' => 'plugin_file://img/k_glyph_ch_20.9a727967.png', 'w' => 58, 'h' => 40, 'mid' => null, 'ink' => null),
-        'k_glyph_ch-10' => array('url' => 'plugin_file://img/k_glyph_ch_10.fcb5c7f4.png', 'w' => 54, 'h' => 40, 'mid' => null, 'ink' => null),
-        'k_badge_subs-ru' => array('url' => 'plugin_file://img/k_badge_subs_ru.f18cf4a8.png', 'w' => 93, 'h' => 40, 'mid' => null, 'ink' => null),
+        'k_glyph_hlg' => array('url' => 'plugin_file://img/k_glyph_hlg.be3adf4b.png', 'w' => 95, 'h' => 40, 'mid' => null, 'ink' => null),
+        'k_glyph_10bit' => array('url' => 'plugin_file://img/k_glyph_10bit.6c5cf16d.png', 'w' => 79, 'h' => 40, 'mid' => null, 'ink' => null),
+        'k_glyph_dolby-atmos' => array('url' => 'plugin_file://img/k_glyph_dolby_atmos.7430e775.png', 'w' => 133, 'h' => 40, 'mid' => null, 'ink' => null),
+        'k_glyph_dolby-truehd' => array('url' => 'plugin_file://img/k_glyph_dolby_truehd.954b5678.png', 'w' => 139, 'h' => 40, 'mid' => null, 'ink' => null),
+        'k_glyph_dolby-digital-plus' => array('url' => 'plugin_file://img/k_glyph_dolby_digital_plus.f742b0d8.png', 'w' => 144, 'h' => 40, 'mid' => null, 'ink' => null),
+        'k_glyph_dolby-digital' => array('url' => 'plugin_file://img/k_glyph_dolby_digital.de8be4e5.png', 'w' => 130, 'h' => 40, 'mid' => null, 'ink' => null),
+        'k_glyph_dts-x' => array('url' => 'plugin_file://img/k_glyph_dts_x.60e7a68f.png', 'w' => 94, 'h' => 40, 'mid' => null, 'ink' => null),
+        'k_glyph_dts-hd-ma' => array('url' => 'plugin_file://img/k_glyph_dts_hd_ma.dd3de42c.png', 'w' => 104, 'h' => 40, 'mid' => null, 'ink' => null),
+        'k_glyph_dts-hd' => array('url' => 'plugin_file://img/k_glyph_dts_hd.dd3de42c.png', 'w' => 104, 'h' => 40, 'mid' => null, 'ink' => null),
+        'k_glyph_dts-es' => array('url' => 'plugin_file://img/k_glyph_dts_es.1739b261.png', 'w' => 134, 'h' => 40, 'mid' => null, 'ink' => null),
+        'k_glyph_dts' => array('url' => 'plugin_file://img/k_glyph_dts.d8cbb7f7.png', 'w' => 68, 'h' => 40, 'mid' => null, 'ink' => null),
+        'k_glyph_flac' => array('url' => 'plugin_file://img/k_glyph_flac.5cd6bfce.png', 'w' => 106, 'h' => 40, 'mid' => null, 'ink' => null),
+        'k_glyph_pcm' => array('url' => 'plugin_file://img/k_glyph_pcm.20e68ddc.png', 'w' => 76, 'h' => 40, 'mid' => null, 'ink' => null),
+        'k_glyph_opus' => array('url' => 'plugin_file://img/k_glyph_opus.17e93d27.png', 'w' => 111, 'h' => 40, 'mid' => null, 'ink' => null),
+        'k_glyph_aac' => array('url' => 'plugin_file://img/k_glyph_aac.bdde5275.png', 'w' => 96, 'h' => 40, 'mid' => null, 'ink' => null),
+        'k_glyph_ch-91' => array('url' => 'plugin_file://img/k_glyph_ch_91.a1e2435f.png', 'w' => 50, 'h' => 40, 'mid' => null, 'ink' => null),
+        'k_glyph_ch-71' => array('url' => 'plugin_file://img/k_glyph_ch_71.8d539904.png', 'w' => 45, 'h' => 40, 'mid' => null, 'ink' => null),
+        'k_glyph_ch-61' => array('url' => 'plugin_file://img/k_glyph_ch_61.a393d05f.png', 'w' => 48, 'h' => 40, 'mid' => null, 'ink' => null),
+        'k_glyph_ch-51' => array('url' => 'plugin_file://img/k_glyph_ch_51.79f29c9a.png', 'w' => 48, 'h' => 40, 'mid' => null, 'ink' => null),
+        'k_glyph_ch-41' => array('url' => 'plugin_file://img/k_glyph_ch_41.b574c8e7.png', 'w' => 51, 'h' => 40, 'mid' => null, 'ink' => null),
+        'k_glyph_ch-40' => array('url' => 'plugin_file://img/k_glyph_ch_40.113fa332.png', 'w' => 59, 'h' => 40, 'mid' => null, 'ink' => null),
+        'k_glyph_ch-21' => array('url' => 'plugin_file://img/k_glyph_ch_21.c7199774.png', 'w' => 50, 'h' => 40, 'mid' => null, 'ink' => null),
+        'k_glyph_ch-20' => array('url' => 'plugin_file://img/k_glyph_ch_20.0e15e9bb.png', 'w' => 58, 'h' => 40, 'mid' => null, 'ink' => null),
+        'k_glyph_ch-10' => array('url' => 'plugin_file://img/k_glyph_ch_10.739641e9.png', 'w' => 54, 'h' => 40, 'mid' => null, 'ink' => null),
+        'k_badge_subs-ru' => array('url' => 'plugin_file://img/k_badge_subs_ru.ed19463a.png', 'w' => 93, 'h' => 40, 'mid' => null, 'ink' => null),
         'k_lang_q' => array('url' => 'plugin_file://img/k_lang_q.ce71fd18.png', 'w' => 36, 'h' => 36, 'mid' => null, 'ink' => null),
         'k_lang_multi' => array('url' => 'plugin_file://img/k_lang_multi.7a6b4484.png', 'w' => 75, 'h' => 36, 'mid' => null, 'ink' => null),
         'k_lang_dual' => array('url' => 'plugin_file://img/k_lang_dual.bc926005.png', 'w' => 68, 'h' => 36, 'mid' => null, 'ink' => null),
@@ -525,7 +540,8 @@ function mel_k_corner()
     static $t = array(
         'btn' => array('r' => 12, 'ring' => 0, 'color' => '#24FFFFFF', 'tl' => 'k_corner_r12_surface_tl', 'tr' => 'k_corner_r12_surface_tr', 'bl' => 'k_corner_r12_surface_bl', 'br' => 'k_corner_r12_surface_br', 'o' => '', 'el' => '', 'er' => ''),
         'btn_on' => array('r' => 12, 'ring' => 0, 'color' => '#FF366CFF', 'tl' => 'k_corner_r12_accent_tl', 'tr' => 'k_corner_r12_accent_tr', 'bl' => 'k_corner_r12_accent_bl', 'br' => 'k_corner_r12_accent_br', 'o' => '', 'el' => '', 'er' => ''),
-        'tab' => array('r' => 26, 'ring' => 0, 'color' => '#29FFFFFF', 'tl' => 'k_corner_r26_surface_on_tl', 'tr' => 'k_corner_r26_surface_on_tr', 'bl' => 'k_corner_r26_surface_on_bl', 'br' => 'k_corner_r26_surface_on_br', 'o' => '', 'el' => '', 'er' => ''),
+        'btn_card' => array('r' => 12, 'ring' => 0, 'color' => '#FF242424', 'tl' => 'k_corner_r12_card_surface_tl', 'tr' => 'k_corner_r12_card_surface_tr', 'bl' => 'k_corner_r12_card_surface_bl', 'br' => 'k_corner_r12_card_surface_br', 'o' => '', 'el' => '', 'er' => ''),
+        'tab' => array('r' => 26, 'ring' => 0, 'color' => '#FF292929', 'tl' => 'k_corner_r26_card_surface_on_tl', 'tr' => 'k_corner_r26_card_surface_on_tr', 'bl' => 'k_corner_r26_card_surface_on_bl', 'br' => 'k_corner_r26_card_surface_on_br', 'o' => '', 'el' => '', 'er' => ''),
         'tab_on' => array('r' => 26, 'ring' => 0, 'color' => '#FF366CFF', 'tl' => 'k_corner_r26_accent_tl', 'tr' => 'k_corner_r26_accent_tr', 'bl' => 'k_corner_r26_accent_bl', 'br' => 'k_corner_r26_accent_br', 'o' => '', 'el' => '', 'er' => ''),
         'sort' => array('r' => 12, 'ring' => 0, 'color' => '#29FFFFFF', 'tl' => 'k_corner_r12_surface_on_tl', 'tr' => 'k_corner_r12_surface_on_tr', 'bl' => 'k_corner_r12_surface_on_bl', 'br' => 'k_corner_r12_surface_on_br', 'o' => '', 'el' => '', 'er' => ''),
         'row_on' => array('r' => 10, 'ring' => 0, 'color' => '#FF366CFF', 'tl' => 'k_corner_r10_accent_tl', 'tr' => 'k_corner_r10_accent_tr', 'bl' => 'k_corner_r10_accent_bl', 'br' => 'k_corner_r10_accent_br', 'o' => '', 'el' => '', 'er' => ''),
@@ -539,7 +555,7 @@ function mel_k_corner()
         'key_green' => array('r' => 7, 'ring' => 0, 'color' => '#FF3DB36B', 'tl' => '', 'tr' => '', 'bl' => '', 'br' => '', 'o' => 'k_corner_r7_key_green_o', 'el' => '', 'er' => ''),
         'key_yellow' => array('r' => 7, 'ring' => 0, 'color' => '#FFE8B53A', 'tl' => '', 'tr' => '', 'bl' => '', 'br' => '', 'o' => 'k_corner_r7_key_yellow_o', 'el' => '', 'er' => ''),
         'key_blue' => array('r' => 7, 'ring' => 0, 'color' => '#FF3D7BE0', 'tl' => '', 'tr' => '', 'bl' => '', 'br' => '', 'o' => 'k_corner_r7_key_blue_o', 'el' => '', 'er' => ''),
-        'rating' => array('r' => 6, 'ring' => 2, 'color' => '#FFAFAFA0', 'tl' => 'k_corner_r6w2_text2_tl', 'tr' => 'k_corner_r6w2_text2_tr', 'bl' => 'k_corner_r6w2_text2_bl', 'br' => 'k_corner_r6w2_text2_br', 'o' => '', 'el' => '', 'er' => ''),
+        'rating' => array('r' => 5, 'ring' => 0, 'color' => '#FF242424', 'tl' => '', 'tr' => '', 'bl' => '', 'br' => '', 'o' => '', 'el' => 'k_corner_r5h40_card_surface_el', 'er' => 'k_corner_r5h40_card_surface_er'),
         'ring' => array('r' => 16, 'ring' => 6, 'color' => '#FF366CFF', 'tl' => 'k_corner_r16w6_accent_tl', 'tr' => 'k_corner_r16w6_accent_tr', 'bl' => 'k_corner_r16w6_accent_bl', 'br' => 'k_corner_r16w6_accent_br', 'o' => '', 'el' => '', 'er' => ''),
         'dialog' => array('r' => 20, 'ring' => 0, 'color' => '#FF1C1C1E', 'tl' => 'k_corner_r20_panel_tl', 'tr' => 'k_corner_r20_panel_tr', 'bl' => 'k_corner_r20_panel_bl', 'br' => 'k_corner_r20_panel_br', 'o' => '', 'el' => '', 'er' => ''),
         'dialog_line' => array('r' => 20, 'ring' => 2, 'color' => '#24FFFFFF', 'tl' => 'k_corner_r20w2_line_tl', 'tr' => 'k_corner_r20w2_line_tr', 'bl' => 'k_corner_r20w2_line_bl', 'br' => 'k_corner_r20w2_line_br', 'o' => '', 'el' => '', 'er' => ''),

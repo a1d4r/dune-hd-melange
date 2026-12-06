@@ -4,19 +4,19 @@ Melange keeps what you started and what you saved for later in catalog rows, fir
 
 1. The "Continue Watching" row has movies you started, and the next episode of a series. The "Favorites" row comes after it. You can move or hide them ([Your own catalog rows](catalog-rows.en.md)). The "Movies" tab shows movies in them, the "Series" tab shows series. An empty row is hidden. It also gets what you started in the Dune's own Movies.
 
-   <img src="../screenshots/progress-rows.jpg" alt="Catalog, Movies tab: focus on The Martian in Continue Watching, 2:12 left in the info panel, Favorites row below" width="100%">
+   <img src="../screenshots/progress-rows.jpg" alt="Catalog, Movies tab: focus on Dune: Part Two in Continue Watching, 1:48 left in the info panel, Favorites row below" width="100%">
 
 2. Badges on a poster show how much you watched.
 
    <img src="../screenshots/progress-badges.jpg" alt="Series tab, Continue Watching: episode badges S1 E3, S13 E4, S1 E2 with bars, focus on Game of Thrones with S2 E8, Next: S2 E8 · In Favorites in the info panel" width="100%">
 
-3. To save a movie for later, open its card (**ENTER** on the poster) and press "Favorites". The button turns into "In Favorites". Press it again to remove the movie.
+3. To save a movie for later, open its card (**ENTER** on the poster) and press the heart button ("Add to Favorites"). Press it again to remove the movie.
 
-   <img src="../screenshots/progress-card-fav.jpg" alt="Melange card for Last Night in Soho: focus on In Favorites next to Watch and Trailer" width="100%">
+   <img src="../screenshots/progress-card-fav.jpg" alt="Melange card for Last Night in Soho: focus on the heart button In Favorites next to Watch and Trailer" width="100%">
 
-4. With **MENU** on a movie card you can mark it as watched ("Mark as watched" or "Mark as unwatched") or open its "Dune card".
+4. With **MENU** on a movie card you can mark it as watched ("Mark as watched" or "Mark as unwatched") or open its "Dune card". If the description on the screen is cut off, the menu also has "Movie description". **INFO** opens the full text too.
 
-   <img src="../screenshots/progress-card-menu.jpg" alt="Melange card for Last Night in Soho, marked as watched, the Actions panel on the right: Watch from, Mark as unwatched in focus, Dune card, Melange settings" width="100%">
+   <img src="../screenshots/progress-card-menu.jpg" alt="Melange card for Last Night in Soho, marked as watched, the Actions panel on the right: Watch from, Movie description, Mark as unwatched in focus, Dune card, Melange settings" width="100%">
 
 5. The clock on the top bar of the catalog opens everything you started, movies and series together. "Continue Watching" in **POP UP** opens it too.
 

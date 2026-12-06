@@ -1018,7 +1018,7 @@ function mel_lpv_row_items($v, $L, $j, $c, $on, $top, $lang)
     $share = ($l['k'] === 'row' || $l['k'] === 'one') && isset($v['gc_prog'][$r['key']]) ? $v['gc_prog'][$r['key']] : 0;
     if ($share > 0)
     {
-        $bar = MelKit::list_bar($list, MEL_GC_BAR_H, $share);
+        $bar = MelKit::list_bar($list, MEL_K_LIST_BAR_H, $share);
         $d = array_merge($d, $bar['defs']);
     }
     return $d;
@@ -1779,7 +1779,7 @@ function mel_lpv_input($in, $control)
     if ($control === 'lp_next')
         return mel_lpv_next($in);
     if ($control === 'lp_wt_done')
-        return mel_lpv_wait_done($in);
+        return mel_lpv_wait_done(isset($in->rid) && is_string($in->rid) ? $in->rid : '');
     if ($control === 'lp_redraw')
         return mel_lpv_redraw($in);
     if ($control === 'lp_cancel')
@@ -1796,7 +1796,7 @@ function mel_lpv_input($in, $control)
         return $control === 'lp_move' ? null : mel_error('err_list_expired');
     }
     if ($control === 'lp_find')
-        return mel_lpv_on($st['movie'], $st['s'], $st['e']) ? mel_lpv_search_open($st, 'open') : null;
+        return mel_lpv_find($st, null);
     if (empty($st['lp_on']) || !isset($st['lp']))
         return null;
     if ($control === 'lp_move')
