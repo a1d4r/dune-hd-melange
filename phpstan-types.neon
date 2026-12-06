@@ -498,12 +498,17 @@ parameters:
         # A fallback link of a row (mel_fb_links, fallback.php): its add-on, the URL (a key of the Debrid in it, never
         # logged), whether the add-on said the file is cached on the service of the row.
         MelFbLink: 'array{addon: string, url: string, cached: bool}'
+        # The reason of the dialog of a start refused (mel_pre_failed, playback.php): a placeholder, the add-ons that
+        # gave no video in order (raw names; the fallback links tried, fallback.php) or none.
+        MelPreFail: '''
+            array{class: 'placeholder', key: string, detail: string, note: string, refused?: list<string>}
+        '''
         # The fallback links of a start refused by the add-on of its row (Mel::$fb, fallback.php): the list state of
         # the start, the copy that starts, its row in the list by ord (-1 none), the position, under the player or not,
-        # rid of the screen under the player to note (mel_playing; '' none), the check of the link of the row (the
-        # reason of the dialog), the links, the index of the next one, the add-ons refused in order (raw names, as in the
-        # row and the link: mel_fb_name when shown), time() of the window.
-        MelFb: 'array{st: MelState, r: MelRow, sel: int, pos: int, lazy: bool, from: string, pre: MelPrecheck, links: list<MelFbLink>, n: int, refused: list<string>, t: int}'
+        # rid of the screen under the player to note (mel_playing; '' none), the reason of the dialog of all refused
+        # (mel_fb_reason of the check of the link of the row), the links, the index of the next one, the add-ons refused
+        # in order (raw names, as in the row and the link: mel_fb_name when shown), time() of the window.
+        MelFb: 'array{st: MelState, r: MelRow, sel: int, pos: int, lazy: bool, from: string, pre: MelPreFail, links: list<MelFbLink>, n: int, refused: list<string>, t: int}'
         # Params of the window of TorrServer in the player (mel_tsi_params, ts_info.php).
         MelTsiParams: 'array{h: string, n: string, l: string, e: string}'
         # A stream request (mel_fetch, main.php).

@@ -583,7 +583,7 @@ function mel_st_lang($st)
  * @param MelRow $r
  * @param int $pos
  * @param bool $lazy
- * @param array{class: 'placeholder', key: string, detail: string, note: string, refused?: list<string>} $pre
+ * @param MelPreFail $pre
  * @param string $from
  * @return MelAction
  */

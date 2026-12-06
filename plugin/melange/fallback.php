@@ -19,8 +19,8 @@ define('MEL_FB_MAX', 3);
 
 // The fallback links of row $r (the copy that starts, after mel_row_pick): the http(s) url of its
 // streamData.sources, in their order, those whose add-on said the file is cached on the service of the row first;
-// not the url of the row, a link once; at most MEL_FB_MAX. Sources go as in mel_addons: MEL_ADDONS_SCAN at most,
-// only an object with a visible string name. No service of the row: none.
+// not the url of the row, a link once (cached if an add-on of any of its copies said so); at most MEL_FB_MAX. Sources
+// go as in mel_addons: MEL_ADDONS_SCAN at most, only an object with a visible string name. No service of the row: none.
 /**
  * @param MelRow $r
  * @return list<MelFbLink>
@@ -31,9 +31,7 @@ function mel_fb_links($r)
     $svc = mel_str(mel_arr($sd, 'service'), 'id');
     if ($svc === '')
         return array();
-    $seen = array($r['url'] => true);
-    $first = array();
-    $rest = array();
+    $links = array();
     $n = 0;
     foreach (mel_arr($sd, 'sources') as $it)
     {
@@ -43,17 +41,24 @@ function mel_fb_links($r)
             continue;
         $name = mel_addon_name($it['addon']);
         $url = mel_str($it, 'url');
-        if ($name === '' || !preg_match('~^https?://~', $url) || isset($seen[$url]))
+        if ($name === '' || !preg_match('~^https?://~', $url) || $url === $r['url'])
             continue;
-        $seen[$url] = true;
         $cached = false;
         if (isset($it['cached']) && is_array($it['cached']))
         {
             foreach (array_slice($it['cached'], 0, MEL_ADDONS_SCAN) as $id)
                 $cached = $cached || (is_string($id) && $id === $svc);
         }
-        $link = array('addon' => mel_cut($name, 60), 'url' => $url, 'cached' => $cached);
-        if ($cached)
+        if (isset($links[$url]))
+            $links[$url]['cached'] = $links[$url]['cached'] || $cached;
+        else
+            $links[$url] = array('addon' => mel_cut($name, 60), 'url' => $url, 'cached' => $cached);
+    }
+    $first = array();
+    $rest = array();
+    foreach ($links as $link)
+    {
+        if ($link['cached'])
             $first[] = $link;
         else
             $rest[] = $link;
@@ -62,8 +67,10 @@ function mel_fb_links($r)
 }
 
 // Whether check $pre (mel_precheck) of a link is its refusal, the next link tried then: any placeholder; unclear of
-// HTTP 400 and up or of an error of curl (a timeout among them). Not: a stream; unclear of another code
-// (2xx, 3xx: "not a placeholder", "Location not http(s)") - it plays as before; "no time" - nothing more is tried.
+// HTTP 400 and up or of an error of curl of the network or a timeout (5, 6, 7, 18, 28, 52, 56). Not: a stream; unclear
+// of another code (2xx, 3xx: "not a placeholder", "Location not http(s)") - it plays as before; of another error of
+// curl (TLS of the firmware: 35, 60, 77 - its CA bundle lacks roots, 60 before the clock is set; the player has a TLS
+// of its own, the video may go); "no time" - nothing more is tried.
 /**
  * @param MelPrecheck $pre
  * @return bool
@@ -72,7 +79,7 @@ function mel_fb_refused($pre)
 {
     if ($pre['class'] !== 'unclear')
         return $pre['class'] === 'placeholder';
-    return preg_match('/^curl [0-9]+:/', $pre['why']) ||
+    return preg_match('/^curl (5|6|7|18|28|52|56):/', $pre['why']) ||
         (preg_match('/^HTTP ([0-9]+)/', $pre['why'], $m) && intval($m[1]) >= 400);
 }
 
@@ -80,7 +87,7 @@ function mel_fb_refused($pre)
 // a placeholder as it is; unclear - the general placeholder (the add-on of the row named in it), its why the detail.
 /**
  * @param MelPrecheck $pre
- * @return array{class: 'placeholder', key: string, detail: string, note: string}
+ * @return MelPreFail
  */
 function mel_fb_reason($pre)
 {
@@ -177,8 +184,8 @@ function mel_fb_acts($p)
 function mel_fb_params($in)
 {
     $p = array();
-    foreach (array('rid' => '/^[0-9a-f]{12}$/D', 'n' => '/^[0-9]$/D', 't' => '/^[0-9]{1,12}$/D', 'l' => '/^[01]$/D') as
-        $k => $re)
+    foreach (array('rid' => '/^[0-9a-f]{12}$/D', 'n' => '/^[0-9]{1,2}$/D', 't' => '/^[0-9]{1,12}$/D',
+        'l' => '/^[01]$/D') as $k => $re)
     {
         if (!isset($in->$k) || !is_string($in->$k) || !preg_match($re, $in->$k))
             return null;
@@ -187,8 +194,21 @@ function mel_fb_params($in)
     return $p;
 }
 
+// Add-on $addon (raw name) refused on the start of $fb: in its refused. Every refusal is written here (the add-on of
+// the row, mel_fb_open; a fallback link, mel_fb_step); stage 3 writes it to the errors of the list here too.
+/**
+ * @param MelFb $fb
+ * @param string $addon
+ * @return void
+ */
+function mel_fb_refuse(&$fb, $addon)
+{
+    $fb['refused'][] = $addon;
+}
+
 // The start of row $r of list $st refused by its add-on (check $pre, mel_fb_refused), $links its fallback links (one at
-// least; $pos, $lazy, $from of mel_play): Mel::$fb, the waiting window with the first one named.
+// least; $pos, $lazy, $from of mel_play): Mel::$fb (the reason of the dialog of all refused ready: mel_fb_reason), the
+// waiting window with the first one named.
 /**
  * @param MelState $st
  * @param MelRow $r
@@ -203,8 +223,10 @@ function mel_fb_open($st, $r, $pos, $lazy, $pre, $links, $from)
 {
     $t = time();
     $sel = mel_row_index($st, $r);
-    Mel::$fb = array('st' => $st, 'r' => $r, 'sel' => $sel, 'pos' => $pos, 'lazy' => $lazy, 'from' => $from,
-        'pre' => $pre, 'links' => $links, 'n' => 0, 'refused' => array($r['addon']), 't' => $t);
+    $fb = array('st' => $st, 'r' => $r, 'sel' => $sel, 'pos' => $pos, 'lazy' => $lazy, 'from' => $from,
+        'pre' => mel_fb_reason($pre), 'links' => $links, 'n' => 0, 'refused' => array(), 't' => $t);
+    mel_fb_refuse($fb, $r['addon']);
+    Mel::$fb = $fb;
     $more = array();
     foreach ($links as $l)
         $more[] = mel_fb_name($l['addon']) . ($l['cached'] ? ' (cached)' : '');
@@ -249,9 +271,10 @@ function mel_fb_step($p, $sec)
         mel_log('fallback: ' . mel_fb_name($l['addon']) . ' -> the player');
         $r = $fb['r'];
         $r['url'] = $l['url'];
+        Mel::$fb = null;
         return mel_wait_end(mel_kept_start($fb['st'], $r, $fb['sel'], $fb['pos'], $fb['lazy'], $pre, $fb['from']));
     }
-    $fb['refused'][] = $l['addon'];
+    mel_fb_refuse($fb, $l['addon']);
     if (isset($fb['links'][$n]))
     {
         Mel::$fb = $fb;
@@ -260,7 +283,7 @@ function mel_fb_step($p, $sec)
     }
     Mel::$fb = null;
     mel_log('fallback: all refused: ' . mel_fb_names($fb['refused']) . ' -> dialog');
-    $why = mel_fb_reason($fb['pre']);
+    $why = $fb['pre'];
     $why['refused'] = $fb['refused'];
     return mel_wait_end(mel_pre_failed($fb['st'], $fb['r'], $fb['pos'], $fb['lazy'], $why, $fb['from']));
 }
@@ -284,8 +307,7 @@ function mel_fb_tick($in)
         return mel_close_and($r['post']);
     if (isset($r['shell']))
         return mel_close_and($r['shell']);
-    $fb = Mel::$fb;
-    $lang = $fb ? mel_st_lang($fb['st']) : mel_catv_lang();
+    $lang = mel_st_lang(Mel::$fb['st']);
     return mel_ts_wait_again(mel_fb_defs($lang, $r['stage'], $r['data']), mel_fb_acts($r['data']), MEL_FB_TICK_MS);
 }
 
