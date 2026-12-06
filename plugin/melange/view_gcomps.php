@@ -875,20 +875,6 @@ function mel_gc_facts($st, $i)
     return implode(" \xC2\xB7 ", array_values(array_filter($parts, 'strlen')));
 }
 
-// The text of row $r in the size column and its px: the size of the file (MEL_K_PX_ROW); of none, the size of its
-// season pack - "пак 92.3 ГБ" as in the panel (MEL_K_PX_SECONDARY, in text 2: the owner 06.12.2026); '' neither.
-/**
- * @param MelRow $r
- * @param MelGcText $tt
- * @return array{string, int}
- */
-function mel_gc_size_cell($r, $tt)
-{
-    if ($r['size'] > 0)
-        return array(mel_size_str($r['size'], $tt['lang']), MEL_K_PX_ROW);
-    return array($r['pack'] > 0 ? $tt['pack'] . ' ' . mel_size_str($r['pack'], $tt['lang']) : '', MEL_K_PX_SECONDARY);
-}
-
 // Column x and width for this list, each by its widest value: the width of the cell of each line in it (MelKit::cell,
 // mel_gc_row_items), the x where the line sets it - MEL_GC_LINE_PAD from the left of the line, -s- between the cells,
 // what the trackers have left of the line (MEL_GC_PAD before its right end); empty columns take no room; the icon
@@ -923,8 +909,8 @@ function mel_gc_cols($rows, $tt, $mark = false)
             $icon = max($icon, MelKit::w(mel_gc_seeds_str($n), MEL_K_PX_SECONDARY));
         foreach (mel_gc_row_badges($r['badges']) as $k => $id)
             $max[$k] = max($max[$k], $id !== '' ? MelKit::b2_w($id) : 0);
-        list($sz, $spx) = mel_gc_size_cell($r, $tt);
-        $max['size'] = max($max['size'], $sz !== '' ? min(180, MelKit::w($sz, $spx)) : 0);
+        $max['size'] = max($max['size'], $r['size'] > 0 ?
+            min(180, MelKit::w(mel_size_str($r['size'], $tt['lang']), MEL_K_PX_ROW)) : 0);
         $langs = max($langs, min(260, mel_gc_items_w(mel_gc_lang_items($r, PHP_INT_MAX))));
         $lmin = max($lmin, min(260, mel_gc_items_w(mel_gc_lang_items($r, 0))));
         $any_tracker = $any_tracker || $r['expr'] !== '' || $r['trackers'] || $r['addon'] !== '';
@@ -1115,11 +1101,11 @@ function mel_gc_card_status($r, $tt)
 // -s- apart, a cell of its column of mel_gc_cols each: MelKit::cell; a line with no value in a column: its cell empty) on the
 // line of the row, the texts on one baseline: the cache status (a lightning on a green disc, the arrow, "?"; the
 // seeders of a P2P row) in the middle of the icon column, the plates b2 as wide as their columns, the size at the
-// right of its column (of none the pack, dimmed: mel_gc_size_cell), the flags (mel_gc_langs), the trackers (or the
-// expression name; no trackers: the add-on dimmed). The row in focus on the blue plate (sel): its texts white (the
-// seeders too: the colours of their bins only out of focus), the dim ones light; the disc of the lightning lighter. A
-// release watched before ($share > 0): a bar at the bottom of the plate of the focus (MelKit::list_bar; none at 0). A
-// row marked watched ($seen, mel_gc_seen): the history icon in the middle of its column (mel_gc_cols 'mark'), in text 2.
+// right of its column, the flags (mel_gc_langs), the trackers (or the expression name; no trackers: the add-on
+// dimmed). The row in focus on the blue plate (sel): its texts white (the seeders too: the colours of their bins only
+// out of focus), the dim ones light; the disc of the lightning lighter. A release watched before ($share > 0): a bar
+// at the bottom of the plate of the focus (MelKit::list_bar; none at 0). A row marked watched ($seen, mel_gc_seen):
+// the history icon in the middle of its column (mel_gc_cols 'mark'), in text 2.
 /**
  * @param MelRow $r
  * @param MelGcText $tt
@@ -1157,11 +1143,8 @@ function mel_gc_row_items($r, $tt, $c, $on, $share = 0, $seen = false)
             $it[] = $b[$k] !== '' ? MelKit::b2($b[$k], $c[$k][1]) : MelKit::cell(null, $c[$k][1]);
     }
     if (isset($c['size']))
-    {
-        list($sz, $spx) = mel_gc_size_cell($r, $tt);
-        $it[] = MelKit::cell($sz !== '' ? MelKit::text(MelKit::cut($sz, $spx, '', $c['size'][1]), $spx,
-            $spx === MEL_K_PX_ROW ? $fg : $fg2) : null, $c['size'][1], 'right');
-    }
+        $it[] = MelKit::cell($r['size'] > 0 ? MelKit::text(MelKit::cut(mel_size_str($r['size'], $tt['lang']), MEL_K_PX_ROW, '',
+            $c['size'][1]), MEL_K_PX_ROW, $fg) : null, $c['size'][1], 'right');
     $gaps = array_fill(0, count($it), 's');
     if (isset($c['langs']))
     {

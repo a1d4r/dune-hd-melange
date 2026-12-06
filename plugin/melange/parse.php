@@ -8,9 +8,6 @@
 define('MEL_TEXT_MAX', 300);
 // A bit rate above this (bit/s) is not believed.
 define('MEL_RATE_MAX', 1e9);
-// An episode of a series of no folderSize bigger than this (bytes) is the size of its season pack (mel_row): an
-// add-on that knows no file of the pack gives the whole torrent (JacRed not cached, MediaFusion).
-define('MEL_PACK_GUESS', 21474836480.0);
 // PCM is not in kingsizew/badges, its badge is our own: false drops it.
 define('MEL_BADGE_PCM', true);
 // streamData.sources (mel_addons): items looked at - and ids of each
@@ -608,8 +605,7 @@ function mel_service_name($id)
 //                .name; the list shows it in place of the trackers
 //   network      parsedFile.network: the platform of a WEB-DL or WEBRip ("Netflix"), at most 60 characters; ''
 //                of another quality (the parser takes "Crunchyroll" anywhere in a name, also of a voice studio)
-//   pack         a season pack: the folder size when it is bigger than the file; no folderSize - the size
-//                of an episode over MEL_PACK_GUESS (size then 0.0, rate only of parsedFile.bitrate); else 0.0
+//   pack         a season pack: the folder size when it is bigger than the file, else 0.0
 //   rate         bit rate, bit/s, 0.0 for none; rate_approx: the estimate of the
 //                description (shown with "≈"); rate_src: its source, '' for none
 //   quality      parsedFile.quality, capped: the screen wraps it (12 000 characters took seconds)
@@ -713,13 +709,6 @@ function mel_row($st, $series)
             $subs[$c] = $c;
     }
     $pack = mel_num(mel_str($sd, 'folderSize'));
-    // No folderSize and an episode too big for one: the size is of the pack (the file of the episode unknown).
-    $guess = $series && $pack <= 0 && mel_num($size) > MEL_PACK_GUESS;
-    if ($guess)
-    {
-        $pack = mel_num($size);
-        $size = '';
-    }
     // Bit rate, bit/s: the probe's; else size / duration (ms, at least a
     // second); else the estimate in the description ("67 Mbps", not "7,4"),
     // shown with "≈". A value over MEL_RATE_MAX falls to the next source.
@@ -734,9 +723,7 @@ function mel_row($st, $series)
         $rate = mel_num($size) * 8 / ($dur / 1000);
         $rate_src = 'size/duration';
     }
-    // The estimate of the description is of the size of the reply too: none of a pack guessed.
-    if ($rate == 0 && !$guess &&
-        preg_match('/(?<![0-9.,])([0-9]+(?:\.[0-9]+)?)\s*Mbps/', mel_str($st, 'description'), $m) &&
+    if ($rate == 0 && preg_match('/(?<![0-9.,])([0-9]+(?:\.[0-9]+)?)\s*Mbps/', mel_str($st, 'description'), $m) &&
         mel_num($m[1]) * 1e6 <= MEL_RATE_MAX)
     {
         $rate = mel_num($m[1]) * 1e6;
