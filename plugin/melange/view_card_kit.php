@@ -59,7 +59,7 @@ function mel_oc_movie_kit($c, $ol, $hb, $rows, $more)
         $head = array($first[0], mel_tr($ui, $k), $first[1]);
     }
     $card = mel_catv_card($t, true);
-    return array('d' => mel_catv_c1($t, $ui, array('desc' => mel_oc_desc($c))), 'name' => mel_clean($t['name']),
+    return array('d' => mel_catv_c1($t, $ui, array('desc' => mel_oc_desc($c), 'more' => true)), 'name' => mel_clean($t['name']),
         'sub' => $t['englishTitle'], 'logo' => $card['logo'], 'under' => $hb ? mel_catv_hist_row($hb, $ui) : null,
         'lib' => $lib, 'why' => $why, 'head' => $head);
 }

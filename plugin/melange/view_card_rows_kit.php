@@ -390,7 +390,8 @@ function mel_oc_ri_page($name, $d)
 function mel_oc_ri($c, $l, $pos)
 {
     $t = mel_oc_ri_tile($c, $l, $pos);
-    return $t ? mel_oc_ri_page(mel_clean($t['name']), mel_catv_c1($t, $c['ui'])) : mel_oc_ri_page(null, array());
+    return $t ? mel_oc_ri_page(mel_clean($t['name']), mel_catv_c1($t, $c['ui'], array('more' => true))) :
+        mel_oc_ri_page(null, array());
 }
 
 // The tile of the poster in focus at place $pos of layout $l of card $c, whose head is shown (mel_oc_ri_of), null none.

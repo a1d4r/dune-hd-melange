@@ -42,6 +42,7 @@ function mel_oc_series_kit($c, $more)
     $over = array('facts' => array_values(array_filter(array($p['year'], $n > 0 ? $n . ' ' . mel_gc_plural($ui, $n,
         'card_seasons') : $p['len']), 'strlen')));
     $over['desc'] = mel_oc_desc($c);
+    $over['more'] = true;
     $card = mel_catv_card($t, true);
     $retry = mel_oc_retry_on($c);
     return array('d' => mel_catv_c1($t, $ui, $over), 'name' => mel_clean($t['name']), 'sub' => $t['englishTitle'],
@@ -200,8 +201,9 @@ function mel_oc_ep_cells($c, $l, $eps, $lo, $hi)
 // The head of episode $ep of card $c in the focus of the row (H3; c6 series_ep), the group $id in the place of the
 // block C1, of its height (MelKit::c1_h: the buttons stay): its title (mel_oc_ep_title, MEL_K_PX_EP_TITLE, text 1; none
 // without) -s- "S1 E3" (mel_se, text 1) and "· 11 февраля 2008 · 49 мин" (mel_oc_ep_line, text 2) after it -m- its
-// description (as that of C1: 4 lines, "…" on the last; not out yet none) and with its copy on the disk $copy
-// (mel_oc_lib_ep_cur; B10 A) the description in 2 lines -s- the line of the copy (mel_oc_copy_line, one copy: no tail).
+// description (MelKit::card_desc as that of C1: 4 lines, "…" and the icon of the full text on the last; not out yet
+// none) and with its copy on the disk $copy (mel_oc_lib_ep_cur; B10 A) the description in 2 lines -s- the line of the
+// copy (mel_oc_copy_line, one copy: no tail).
 // cut (true): the description ends with "…" (as of MelKit::facts).
 /**
  * @param string $id
@@ -233,8 +235,7 @@ function mel_oc_ep_head($id, $c, $ep, $copy)
     if ($desc !== '')
     {
         $gaps[] = 'm';
-        $blocks[] = MelKit::text($desc, MEL_K_PX_CARD_DESC, MEL_K_C_TEXT2, array('lines' => $copy ? 2 : 4, 'w' => $w,
-            'ls' => MEL_K_STEP_CARD_DESC - MEL_K_PX_CARD_DESC));
+        $blocks[] = MelKit::card_desc($desc, $copy ? 2 : 4, $w, true);
     }
     $cut = $desc !== '' && !empty($blocks[count($blocks) - 1]['cut']);
     if ($copy)

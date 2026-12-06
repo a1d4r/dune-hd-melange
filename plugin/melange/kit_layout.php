@@ -322,16 +322,18 @@ class MelKitLayout
         return $lines;
     }
 
-    // The lines of wrap() and whether the text was cut there (more than $n lines: the last ends with "…").
+    // The lines of wrap() and whether the text was cut there (more than $n lines: the last ends with "…", $room
+    // narrower: the place of what follows "…" on it, text_at's more).
     /**
      * @param string $s
      * @param int $px
      * @param string $face
      * @param int $w
      * @param int $n
+     * @param int $room
      * @return array{list<string>, bool}
      */
-    private static function wrapped($s, $px, $face, $w, $n)
+    private static function wrapped($s, $px, $face, $w, $n, $room = 0)
     {
         // Lines and what joins each to the next: ' ' after a space, '' after
         // a separator or inside a word.
@@ -414,7 +416,7 @@ class MelKitLayout
         // The last line with the start of the next: cut, it ends with "…".
         $last = $lines[$n - 1] . $join[$n - 1] . $lines[$n];
         $lines = array_slice($lines, 0, $n - 1);
-        $lines[] = self::cut($last, $px, $face, $w);
+        $lines[] = self::cut($last, $px, $face, $w - $room);
         return array($lines, true);
     }
 
@@ -574,24 +576,28 @@ class MelKitLayout
         return self::$trace === null ? null : 'mk' . ++self::$n . $sfx;
     }
 
-    // The lines of a text $s of text(): one, cut to $o['w'], or wrapped in $n; and whether it was cut there.
+    // The lines of a text $s of text(): one, cut to $o['w'], or wrapped in $n; and whether it was cut there. Cut, the
+    // last line $room narrower (the place of what follows "…": text_at's more).
     /**
      * @param string $s
      * @param int $px
      * @param string $face
      * @param int $n
      * @param array<string, mixed> $o
+     * @param int $room
      * @return array{list<string>, bool}
      */
-    private static function lines($s, $px, $face, $n, $o)
+    private static function lines($s, $px, $face, $n, $o, $room = 0)
     {
         if (isset($o['lines']) && !isset($o['w']))
             mel_log("kit: text '" . mb_substr($s, 0, 40, 'UTF-8') . "': lines without w, one line");
         if (!isset($o['w']))
             return array(array($s), false);
         if ($n > 1)
-            return self::wrapped($s, $px, $face, (int) $o['w'], $n);
+            return self::wrapped($s, $px, $face, (int) $o['w'], $n, $room);
         $one = self::cut($s, $px, $face, (int) $o['w']);
+        if ($one !== $s && $room)
+            $one = self::ell($s, $px, $face, (int) $o['w'] - $room);
         return array(array($one), $one !== $s);
     }
 
@@ -603,7 +609,10 @@ class MelKitLayout
     // line); ls, line_spacing (default 0); id (of a line: id_<n> when
     // lines > 1). $s a list: its lines as given (wrapped by the caller's
     // rule: wrap_items, wrap_groups), each cut to w if given; lines unused.
-    // The item has cut (true) when the text was cut by w or lines.
+    // The item has cut (true) when the text was cut by w or lines. more (a
+    // string $s): array(icon, size, colour) - cut, the last line narrower by
+    // xs and the strokes of that icon, so that text() sets the icon after
+    // "…" within w.
     /**
      * @param string|list<string> $s
      * @param int $px
@@ -618,6 +627,7 @@ class MelKitLayout
         $face = isset($o['face']) ? (string) $o['face'] : MEL_K_FACE_REGULAR;
         $n = isset($o['lines']) ? max(1, (int) $o['lines']) : 1;
         $ls = isset($o['ls']) ? (int) $o['ls'] : 0;
+        $mi = !is_array($s) && isset($o['more']) ? $o['more'] : null;
         $cut = false;
         if (is_array($s))
         {
@@ -631,7 +641,8 @@ class MelKitLayout
             }
         }
         else
-            list($lines, $cut) = self::lines(mel_clean(self::utf8($s)), $px, $face, $n, $o);
+            list($lines, $cut) = self::lines(mel_clean(self::utf8($s)), $px, $face, $n, $o,
+                $mi ? MEL_K_GAP_XS + self::icon_w($mi[0], $mi[1]) : 0);
         if (!$lines)
             $lines = array('');
         $h = self::label_h($px);
@@ -760,7 +771,10 @@ class MelKitLayout
 
     // The text of text_at() where nothing has set it yet: it starts at 0, its
     // line at 0. What a screen builds its texts with - row, stack and the
-    // page (MelKit::page) set them; a coordinate is of text_at alone.
+    // page (MelKit::page) set them; a coordinate is of text_at alone. more
+    // (text_at), cut: the row of the text by its last line (tail) and the
+    // icon, xs apart - the icon on the line of the last line after "…",
+    // within w; the row is as wide as the text at least, and cut.
     /**
      * @param string|list<string> $s
      * @param int $px
@@ -770,7 +784,34 @@ class MelKitLayout
      */
     public static function text($s, $px, $color, $o = array())
     {
-        return self::text_at($s, $px, $color, 0, 0, $o);
+        $t = self::text_at($s, $px, $color, 0, 0, $o);
+        if (empty($t['cut']) || empty($o['more']) || is_array($s))
+            return $t;
+        $mi = $o['more'];
+        $out = self::row(array(self::tail($t), self::icon($mi[0], $mi[1], $mi[2])), 'xs', 'more', array('by_text' => true));
+        $out['x1'] = max($out['x1'], $t['x1']);
+        $out['cut'] = true;
+        return $out;
+    }
+
+    // The text $it (text_at) as an item of a row by its last line: its line and baseline those of its last line, its
+    // right the end of that line - what follows it in a row stands after the end of its last line, on its line (the
+    // icon after "…" of text's more). Its top stays the top of the capitals of its first line. Not a text: as it is.
+    /**
+     * @param MelKitItem $it
+     * @return MelKitItem
+     */
+    public static function tail($it)
+    {
+        if (!isset($it['lines'], $it['last'], $it['px'], $it['face']) || !$it['lines'])
+            return $it;
+        $lines = $it['lines'];
+        $it['mid'] = $it['last'] - MEL_K_LINE_MID * $it['px'];
+        $it['cy'] = $it['mid'];
+        $it['base'] = $it['last'];
+        $it['x1'] = $it['x0'] + self::w($lines[count($lines) - 1], $it['px'], $it['face']);
+        $it['tail'] = true;
+        return $it;
     }
 
     // A picture of the table (an icon k_icon_*, a key k_key_*, the logo) $size
@@ -1163,8 +1204,8 @@ class MelKitLayout
                 $el += array('block' => true, 'last' => isset($it['last']) ? $it['last'] : $it['bottom']);
             // A block of a row by its top (hang); a block of a size of its own (fixed: group with $o w or h, a stack
             // with h): its edges are of its panel, not of what it draws - check_align takes them from the trace, with
-            // the shift of the record.
-            foreach (array('hang', 'fixed') as $k)
+            // the shift of the record. A text by its last line (tail): its line and baseline are of that line.
+            foreach (array('hang', 'fixed', 'tail') as $k)
             {
                 if (!empty($it[$k]))
                     $el[$k] = true;

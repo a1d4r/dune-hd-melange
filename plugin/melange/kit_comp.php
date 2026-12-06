@@ -1368,8 +1368,10 @@ class MelKitComp extends MelKitLayout
     //             last ones dropped whole while they do not fit, one at least - too long, cut with "…"; none: no line;
     //   lines     more lines of text 2 under the line of facts, s apart, each cut with "…" to the column (the panel 2C
     //             of a torrent: «Добавлено 3 октября» under «3 файла · 61.3 ГБ»);
-    //   desc      the description: 3 lines with the cast, 4 without (the owner), "…" on the last; a line less with
-    //             a foot;
+    //   desc      the description (card_desc): 3 lines with the cast, 4 without (the owner), "…" on the last; a line
+    //             less with a foot;
+    //   more      true: the screen offers the description whole by INFO (the own card, not the info panel) - cut,
+    //             the icon of card_desc after "…";
     //   foot, foot_icon  the last line of the block, its bottom xs under the bottom of the group (out of it - the
     //             group keeps its height): the picture foot_icon (MEL_K_ICON_HISTORY a side, as the clock of the line
     //             of the history under it; '' none) -s- the text foot (text 2, cut with "…" to the column) - the line
@@ -1382,7 +1384,7 @@ class MelKitComp extends MelKitLayout
     // with "…" (the own card offers it whole: INFO, «Описание …» of «Действия»).
     /**
      * @param string $id
-     * @param array{ratings?: list<array{string, string, string}>, age?: string, facts?: list<string>, genres?: list<string>, countries?: list<string>, lines?: list<string>, people_label?: string, people?: list<string>, desc?: string, foot?: string, foot_icon?: string} $d
+     * @param array{ratings?: list<array{string, string, string}>, age?: string, facts?: list<string>, genres?: list<string>, countries?: list<string>, lines?: list<string>, people_label?: string, people?: list<string>, desc?: string, more?: bool, foot?: string, foot_icon?: string} $d
      * @return MelKitItem
      */
     public static function facts($id, $d)
@@ -1424,8 +1426,7 @@ class MelKitComp extends MelKitLayout
         {
             if ($blocks)
                 $gaps[] = 'm';
-            $blocks[] = self::text($desc, MEL_K_PX_CARD_DESC, MEL_K_C_TEXT2, array('lines' => ($names ? 3 : 4)
-                - ($foot ? 1 : 0), 'w' => $w, 'ls' => MEL_K_STEP_CARD_DESC - MEL_K_PX_CARD_DESC));
+            $blocks[] = self::card_desc($desc, ($names ? 3 : 4) - ($foot ? 1 : 0), $w, !empty($d['more']));
             $cut = !empty($blocks[count($blocks) - 1]['cut']);
         }
         $o = array();
@@ -1450,6 +1451,24 @@ class MelKitComp extends MelKitLayout
         if ($cut)
             $out['cut'] = true;
         return $out;
+    }
+
+    // The description of a block C1 (facts, the head of an episode): $desc in $lines lines of MEL_K_PX_CARD_DESC, text
+    // 2, MEL_K_STEP_CARD_DESC a line, $w wide, "…" on the last. $more (a screen that offers it whole by INFO): cut, the
+    // icon info (MEL_K_ICON_DESC_MORE, text 3) xs after "…" (text's more; H2 of round c7b).
+    /**
+     * @param string $desc
+     * @param int $lines
+     * @param int $w
+     * @param bool $more
+     * @return MelKitItem
+     */
+    public static function card_desc($desc, $lines, $w, $more = false)
+    {
+        $o = array('lines' => $lines, 'w' => $w, 'ls' => MEL_K_STEP_CARD_DESC - MEL_K_PX_CARD_DESC);
+        if ($more)
+            $o['more'] = array('k_icon_info', MEL_K_ICON_DESC_MORE, MEL_K_C_TEXT3);
+        return self::text($desc, MEL_K_PX_CARD_DESC, MEL_K_C_TEXT2, $o);
     }
 
     // The foot of the block C1 (facts) of $d: the row of foot_icon and foot, its bottom what ends it - the descenders of

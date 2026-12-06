@@ -269,6 +269,7 @@ define('MEL_K_ICON_MARK', 26);
 define('MEL_K_ICON_STILL_DISK', 22);
 define('MEL_K_ICON_POSTER_DISK', 22);
 define('MEL_K_ICON_SEASON', 26);
+define('MEL_K_ICON_DESC_MORE', 26);
 
 // Icon -> text: from the right of the place of the icon (its size) to the text.
 define('MEL_K_ICON_GAP_BUTTON', 16);
