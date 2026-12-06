@@ -735,7 +735,7 @@ class MelKitComp extends MelKitLayout
 
     // The frame of a cell of a row (a still, a poster, a photo): MEL_K_C_NO_PHOTO $w x $h from (0, 0), the picture $img
     // over it ('' none: the empty frame) and the items $over over them (marks in_corner, a bar, the initials); an item
-    // $kind, its edges the box.
+    // $kind, its edges the box. In the trace over: the ids of $over, what a clip cuts with the picture.
     /**
      * @param string $kind
      * @param string $img
@@ -746,7 +746,13 @@ class MelKitComp extends MelKitLayout
      */
     public static function cell_frame($kind, $img, $w, $h, $over = array())
     {
-        return self::join($kind, array_merge(array(self::area($w, $h, MEL_K_C_NO_PHOTO), self::image($img, $w, $h)), $over));
+        $out = self::join($kind, array_merge(array(self::area($w, $h, MEL_K_C_NO_PHOTO), self::image($img, $w, $h)), $over));
+        $ids = array();
+        foreach (self::$trace !== null ? $over : array() as $it)
+            $ids = array_merge($ids, $it['ids']);
+        if ($ids)
+            $out['over'] = $ids;
+        return $out;
     }
 
     // Mark $m (a plate with what is on it, built from its top left) in corner $at of a frame $w wide: 'tl' or 'tr',

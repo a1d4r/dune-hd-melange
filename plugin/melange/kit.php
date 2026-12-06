@@ -1037,6 +1037,8 @@ class MelKit extends MelKitComp
         $out['kind'] = 'strip';
         $out['ids'] = $ids;
         $out['fixed'] = true;
+        if (self::$trace !== null)
+            $out['ring'] = array(self::strip_ring_id($s));
         return $out;
     }
 

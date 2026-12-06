@@ -82,7 +82,9 @@ class MelKitLayout
     // true of a block of block(), hang true of one of hang(), fixed true of
     // a block of a size of its own: a group with w, h, a stack with h; edge
     // place of one whose edges are its place, not its ink: a group with w,
-    // a tab of the seasons, a row of tabs, a row as high as a place in it), what
+    // a tab of the seasons, a row of tabs, a row as high as a place in it; ring
+    // of what has a strip in it, the ids of its rings of the focus; over of the
+    // frame of a cell, the ids of what lies over its picture), what
     // check_align holds to the token. A stack that sets the x of its blocks
     // also has align and x0, x1 of its column; a row with a spring x0, x1,
     // its edges, and spring, how many of its items stand before the spring;
@@ -1146,6 +1148,15 @@ class MelKitLayout
             // alone in it at the middle of that place, as the centre of a plate.
             if (isset($it['edge']))
                 $el['edge'] = $it['edge'];
+            // The rings of the focus in it (ring: the ids of the panels <id>rg of MelKit::strip, of what has a strip in
+            // it too) - an outline out of the cells, legally past its edge: check_align takes no edge from them. What
+            // lies over a picture (over: the ids of the items over the frame of a cell, MelKit::cell_frame) is of the
+            // picture: a clip cuts it with it, no line of text.
+            foreach (array('ring', 'over') as $k)
+            {
+                if (!empty($it[$k]))
+                    $el[$k] = $it[$k];
+            }
             if (!self::drawn($it['defs']))
                 $el['blank'] = true;
             $els[] = $el;
@@ -1817,12 +1828,16 @@ class MelKitLayout
         $seen = array(0, 0);
         // Of every line of a list on every step of a cursor: by hand, no call a component.
         $first = true;
+        $tr = self::$trace !== null;
         foreach ($items as $it)
         {
             foreach ($it['defs'] as $d)
                 $out['defs'][] = $d;
             if ($it['ids'])
                 $out['ids'] = array_merge($out['ids'], $it['ids']);
+            // The rings of a strip in it, for the trace (ring).
+            if ($tr && !empty($it['ring']))
+                $out['ring'] = array_merge(isset($out['ring']) ? $out['ring'] : array(), $it['ring']);
             // What is seen of them: the strokes of a picture at an edge.
             $l = isset($it['ix0']) ? $it['ix0'] : $it['x0'];
             $r = isset($it['ix1']) ? $it['ix1'] : $it['x1'];

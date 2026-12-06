@@ -562,7 +562,8 @@ parameters:
         # the line of a text alone in it at the middle of that place, as the centre of a plate; ix0, ix1, what is seen
         # of a picture inside its place; label_base, the baseline of the label of a button; origins, of a page the top
         # left of the blocks of each place (MelKit::page); scroll, of a scroll bar its share and part (MelKit::bar_at,
-        # MelKit::page_thumb).
+        # MelKit::page_thumb); in a test ring, the ids of the rings of the focus of the strips in it (MelKit::strip), and
+        # over, of the frame of a cell the ids of what lies over its picture (MelKit::cell_frame) - for the trace.
         MelKitItem: '''
             array{
                 kind: string,
@@ -588,6 +589,8 @@ parameters:
                 hang?: bool,
                 fixed?: bool,
                 edge?: 'place',
+                ring?: list<string>,
+                over?: list<string>,
                 label_base?: int,
                 origins?: array<string, array{int, int, int}>,
                 scroll?: array{float, float}
