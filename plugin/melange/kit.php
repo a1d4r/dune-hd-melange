@@ -1039,7 +1039,15 @@ class MelKit extends MelKitComp
         $out['ids'] = $ids;
         $out['fixed'] = true;
         if (self::$trace !== null)
+        {
             $out['ring'] = array($rg);
+            // What lies over the pictures of its cells (over), as join() lifts it.
+            foreach ($groups as $g)
+            {
+                if (!empty($g['over']))
+                    $out['over'] = array_merge(isset($out['over']) ? $out['over'] : array(), $g['over']);
+            }
+        }
         return $out;
     }
 

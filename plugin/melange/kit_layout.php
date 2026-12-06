@@ -1146,14 +1146,14 @@ class MelKitLayout
                     $el[$k] = true;
             }
             // Its edges are its place, not its ink (edge place: a tab with no plate, a group with w, a row of tabs, a
-            // row as high as a place in it): check_align takes those edges from the trace and sets the line of a text
-            // alone in it at the middle of that place, as the centre of a plate.
+            // row as high as a place in it): a text alone in it stands at the middle of that place, as at the centre
+            // of a plate.
             if (isset($it['edge']))
                 $el['edge'] = $it['edge'];
             // The rings of the focus in it (ring: the ids of the panels <id>rg of MelKit::strip, of what has a strip in
-            // it too) - an outline out of the cells, legally past its edge: check_align takes no edge from them. What
-            // lies over a picture (over: the ids of the items over the frame of a cell, MelKit::cell_frame) is of the
-            // picture: a clip cuts it with it, no line of text.
+            // it too): an outline out of the cells, legally past its edges, not a part of it. What lies over a picture
+            // (over: the ids of the items over the frame of a cell, MelKit::cell_frame): a part of the picture, not a
+            // line of text.
             foreach (array('ring', 'over') as $k)
             {
                 if (!empty($it[$k]))
