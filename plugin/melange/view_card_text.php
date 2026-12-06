@@ -5,8 +5,9 @@
 // (mel_oc_text_open), its keys (mel_oc_text_input). The window is MelKit::text_box in the overlay of the screen
 // (kit_ovl.php), the shade of the record of the screen (dim_strong, mel_oc_scr_of).
 // Needs view_card.php (MelOc, mel_oc_scr_of), view_card_series.php (mel_oc_ep), view_card_series_kit.php
-// (mel_oc_ep_title, mel_oc_ep_line, mel_oc_c1_block), view_card_rows_kit.php (mel_oc_desc), playback.php (mel_se),
-// kit.php, kit_ovl.php, gcomps.php, main.php.
+// (mel_oc_ep_title, mel_oc_ep_line, mel_oc_c1_block), view_card_rows_kit.php (mel_oc_desc, mel_oc_ri_tile),
+// card_meta.php (mel_cm_ep_full), view_catalog.php (mel_catv_c1), playback.php (mel_se), kit.php, kit_ovl.php,
+// gcomps.php, main.php.
 // PHP 5.3.6, firmware API only. Types in the PHPDoc: phpstan-types.neon of the repository.
 
 // The prefix of the ids of the window: tw_dim, tw_win, tw_head, tw_facts, tw_text, tw_thumb, tw_b0.
@@ -14,11 +15,14 @@ define('MEL_OC_TW', 'tw');
 
 // What the window of the full text shows at place $pos of card $c laid out as $l: of the episode in focus in the row its
 // title (mel_oc_ep_title; none: the title of the card), the line of its head («S1 E3 · 11 февраля 2008 · 49 мин»:
-// mel_se and mel_oc_ep_line, as mel_oc_ep_head) and its description (not out yet: none, as the head); elsewhere of the
-// title of the card its title, the line of facts of its block C1 (MelKit::facts_text) and its description whole
-// (mel_oc_desc, as "About"). kind: ep, series or movie (the label of the item); cut: the text of that place is cut on
-// the screen - the head of the episode or the block C1 ends with "…" (their cut, MelKit::facts) at the buttons, the tabs
-// and the row; below them (the rows of "down") the first screen is not seen: false.
+// mel_se and mel_oc_ep_line, as mel_oc_ep_head) and its description (not out yet: none, as the head; as the meta keeps
+// it - mel_oc_text_open asks for one cut there whole); of the poster in focus in a row of posters of "down" with its
+// head (mel_oc_ri_tile, owner: the full text of what is in focus) its title, the line of facts of its head and the
+// description of its tile; elsewhere of the title of the card its title, the line of facts of its block C1
+// (MelKit::facts_text) and its description (mel_oc_desc, as C1 and "About"). kind: ep, series or movie (the label of
+// the item; of a poster by its type); cut: the text of that place is cut on the screen - the head of the episode or the
+// block C1 ends with "…" (their cut, MelKit::facts) at the buttons, the tabs and the row, the block C1 of the head of
+// the poster in focus; elsewhere below them (the cast, "About") the first screen is not seen: false.
 /**
  * @param MelOcCard $c
  * @param MelOcNav $l
@@ -27,6 +31,14 @@ define('MEL_OC_TW', 'tw');
  */
 function mel_oc_text_on($c, $l, $pos)
 {
+    $p = mel_oc_ri_tile($c, $l, $pos);
+    if ($p)
+    {
+        $d = mel_catv_c1($p, $c['ui']);
+        $f = MelKit::facts('ri_facts', $d);
+        return array('kind' => $p['type'] === 'series' ? 'series' : 'movie', 'title' => mel_clean($p['name']),
+            'facts' => MelKit::facts_text($d), 'text' => $p['description'], 'cut' => !empty($f['cut']));
+    }
     $ep = $pos['z'] === 'row' ? mel_oc_ep($c, $pos['s'], $pos['e']) : null;
     $head = in_array($pos['z'], array('btn', 'pill', 'row'), true) ? mel_oc_c1_block($c, $l, $pos) : null;
     $cut = $head !== null && !empty($head['cut']);
@@ -59,8 +71,9 @@ function mel_oc_text_items($key, $c, $t)
 }
 
 // card_info (INFO, the item of mel_oc_text_items) of card $c ($key) at place $pos of layout $l: the window of the full
-// text of that place (mel_oc_text_on, cut or not) over its screen, by the record of the screen at that place
-// (mel_oc_scr_of: its map back, its timer, its shade), the first page.
+// text of that place (mel_oc_text_on, cut or not; of an episode its description whole, mel_cm_ep_full: asked when the
+// meta keeps it cut) over its screen, by the record of the screen at that place (mel_oc_scr_of: its map back, its
+// timer, its shade), the first page.
 /**
  * @param string $key
  * @param MelOcCard $c
@@ -72,6 +85,9 @@ function mel_oc_text_open($key, $c, $l, $pos)
 {
     $scr = mel_oc_scr_of($key, $c, $l, $pos);
     $t = mel_oc_text_on($c, $l, $pos);
+    $ep = $t['kind'] === 'ep' ? mel_oc_ep($c, $pos['s'], $pos['e']) : null;
+    if ($ep && !$ep['soon'])
+        $t['text'] = mel_cm_ep_full($c['tile'], $ep);
     $tw = array('title' => $t['title'], 'facts' => $t['facts'], 'text' => $t['text'], 'top' => 0, 'ui' => $c['ui'],
         'dim' => isset($scr['dim']) ? $scr['dim'] : '');
     $w = mel_oc_text_box($tw);

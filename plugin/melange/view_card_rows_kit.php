@@ -309,15 +309,22 @@ function mel_oc_about($c)
         mel_oc_row_w()), $body), 'm', 'about');
 }
 
-// The description of the title of card $c whole: of the meta, of the tile without it ("About", the window of the full
-// text of view_card_text.php).
+// The description of the title of card $c, one for its block C1, "About" and the window of the full text
+// (view_card_text.php): of its tile, as the info panel of the catalog shows it (the paragraph does not change on the way
+// in, round c4); of the meta with none there, or when the tile keeps only the start of it (MEL_CAT_DESC_MAX and "...",
+// mel_cat_tile; the meta keeps MEL_CM_DESC_MAX).
 /**
  * @param MelOcCard $c
  * @return string
  */
 function mel_oc_desc($c)
 {
-    return $c['meta'] && $c['meta']['description'] !== '' ? $c['meta']['description'] : $c['tile']['description'];
+    $t = $c['tile']['description'];
+    $m = $c['meta'] ? $c['meta']['description'] : '';
+    if ($t === '' || ($m !== '' && mb_strlen($t, 'UTF-8') > MEL_CAT_DESC_MAX &&
+        strpos($m, mb_substr($t, 0, MEL_CAT_DESC_MAX, 'UTF-8')) === 0))
+        return $m;
+    return $t;
 }
 
 // The body of "About" and of the biography of a person: $left (null: none) in a place from the left margin till column
@@ -372,7 +379,7 @@ function mel_oc_ri_page($name, $d)
         'l'), 'gap' => 'l', 'blocks' => $blocks)));
 }
 
-// The head of the poster in focus at place $pos of layout $l of card $c (mel_oc_ri_of; mel_oc_ri_page of its tile: its
+// The head of the poster in focus at place $pos of layout $l of card $c (mel_oc_ri_tile; mel_oc_ri_page of its tile: its
 // title, mel_catv_c1), the place empty with none.
 /**
  * @param MelOcCard $c
@@ -382,12 +389,22 @@ function mel_oc_ri_page($name, $d)
  */
 function mel_oc_ri($c, $l, $pos)
 {
+    $t = mel_oc_ri_tile($c, $l, $pos);
+    return $t ? mel_oc_ri_page(mel_clean($t['name']), mel_catv_c1($t, $c['ui'])) : mel_oc_ri_page(null, array());
+}
+
+// The tile of the poster in focus at place $pos of layout $l of card $c, whose head is shown (mel_oc_ri_of), null none.
+/**
+ * @param MelOcCard $c
+ * @param MelOcNav $l
+ * @param MelOcPos $pos
+ * @return MelCatTile|null
+ */
+function mel_oc_ri_tile($c, $l, $pos)
+{
     $at = mel_oc_ri_of($l, $pos);
     $items = $at ? mel_oc_row_items($c, $at[0]) : array();
-    if (!$at || !isset($items[$at[1]]))
-        return mel_oc_ri_page(null, array());
-    $t = $items[$at[1]];
-    return mel_oc_ri_page(mel_clean($t['name']), mel_catv_c1($t, $c['ui']));
+    return $at && isset($items[$at[1]]) ? $items[$at[1]] : null;
 }
 
 // Where the head of a poster ends on the screen (the bottom of its block C1, of one height: mel_oc_ri_page), built once:

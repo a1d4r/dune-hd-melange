@@ -10,8 +10,8 @@
 // view_card.php. These live here, not there: a file with MelKit calls has none of the old width model (mel_gc_w, wrap,
 // cut_w: melange_kitcomp_test.php), and view_card.php still measures with it.
 // Needs view_card.php (the card, its buttons, layout, place and screen), view_card_lib.php (the line of a copy),
-// view_card_rows.php (the changes of its rows), view_card_series_kit.php (of a series), view_catalog_info.php,
-// view_catalog.php, progress.php, kit.php.
+// view_card_rows.php (the changes of its rows), view_card_rows_kit.php (mel_oc_desc), view_card_series_kit.php (of a
+// series), view_catalog_info.php, view_catalog.php, progress.php, kit.php.
 // PHP 5.3.6, firmware API only. Types in the PHPDoc: phpstan-types.neon of the repository.
 
 // The id of the group C1 of the page of the card (MelKit::facts, mel_catv_c1_places): the block C1, of a series or the
@@ -19,8 +19,7 @@
 define('MEL_OC_C1', 'card_facts');
 
 // What the first screen of the movie of card $c on the kit shows (stage 9 К2а, c6 movie*), read once a layout
-// (MelOcKit): the block C1 of its tile as in the info panel (mel_catv_c1; the description of the meta when the tile has
-// none), its title and English name and whether the background has the logo (mel_catv_c1_places); the line of the
+// (MelOcKit): the block C1 of its tile as in the info panel (mel_catv_c1; its description of mel_oc_desc), its title and English name and whether the background has the logo (mel_catv_c1_places); the line of the
 // history of badge $hb (mel_catv_hist_row, null none); of copies on the disk (mel_oc_lib, $ol) the line of that of its
 // latest record (mel_oc_lib_cur), else of the best (owner 18-19.11.2026), with the count of two copies or more - the line
 // Q1 of the kit (mel_oc_copy_line); with no copy and no "Смотреть" (mel_oc_can_watch: the meta failed)
@@ -60,8 +59,7 @@ function mel_oc_movie_kit($c, $ol, $hb, $rows, $more)
         $head = array($first[0], mel_tr($ui, $k), $first[1]);
     }
     $card = mel_catv_card($t, true);
-    $desc = $t['description'] === '' && $c['meta'] ? $c['meta']['description'] : '';
-    return array('d' => mel_catv_c1($t, $ui, $desc !== '' ? array('desc' => $desc) : array()), 'name' => mel_clean($t['name']),
+    return array('d' => mel_catv_c1($t, $ui, array('desc' => mel_oc_desc($c))), 'name' => mel_clean($t['name']),
         'sub' => $t['englishTitle'], 'logo' => $card['logo'], 'under' => $hb ? mel_catv_hist_row($hb, $ui) : null,
         'lib' => $lib, 'why' => $why, 'head' => $head);
 }

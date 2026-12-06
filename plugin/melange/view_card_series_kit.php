@@ -12,8 +12,7 @@
 
 // What the first screen of the series of card $c on the kit shows (MelOcKit, read once a layout): the block C1 of its
 // tile as in the info panel (mel_catv_c1) - its line of facts the year and the seasons of the meta with an episode out
-// ("2008 · 5 сезонов"; none: the runtime of an episode, as the info panel), the description of the meta when the tile
-// has none -, its title and English name and whether the background has the logo (mel_catv_c1_places); no line of the
+// ("2008 · 5 сезонов"; none: the runtime of an episode, as the info panel), its description of mel_oc_desc -, its title and English name and whether the background has the logo (mel_catv_c1_places); no line of the
 // history or of a copy (the head of the episode in focus has it, mel_oc_c1_block); with no meta the line why
 // "Не загрузилось" only with nothing to ask it by (mel_cm_id: the retry never gets it), else the tile of the retry
 // says it (owner 04.12.2026, c6_retry (в)) and with something below ($more) the hint of what DOWN shows over the tile
@@ -42,8 +41,7 @@ function mel_oc_series_kit($c, $more)
     }
     $over = array('facts' => array_values(array_filter(array($p['year'], $n > 0 ? $n . ' ' . mel_gc_plural($ui, $n,
         'card_seasons') : $p['len']), 'strlen')));
-    if ($t['description'] === '' && $c['meta'])
-        $over['desc'] = $c['meta']['description'];
+    $over['desc'] = mel_oc_desc($c);
     $card = mel_catv_card($t, true);
     $retry = mel_oc_retry_on($c);
     return array('d' => mel_catv_c1($t, $ui, $over), 'name' => mel_clean($t['name']), 'sub' => $t['englishTitle'],
