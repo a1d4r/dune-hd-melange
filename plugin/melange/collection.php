@@ -708,8 +708,9 @@ function mel_coll_marks($items, $sort, $recs, $fr)
 // (mel_coll_order; mel_coll_sorts, another - title) of those of the search $q (a word of title or orig starts with it,
 // case and ё not minded, the name of the collection of TMDB of a title too; those whose name starts with it first; ''
 // - none). A mask of a field cut to its options; not a
-// number (mel_coll_int) or below 0 - none (but of genre: "other" is bit 31, of the sign on a 32-bit PHP). Of no filter by
-// title the parts of a franchise one item ("c:<c_id>"), else each one. sort, q - the order taken and the search
+// number (mel_coll_int) or below 0 - none (but of genre: "other" is bit 31, of the sign on a 32-bit PHP). By title of no
+// filter, or of the type alone with no search, the parts of a franchise one item ("c:<c_id>", there when a part of it
+// is shown), else each one. sort, q - the order taken and the search
 // normalized ('' - no search: "!!!" too); items - the places of the records and the franchises shown (their ids:
 // mel_coll_item_id); n - the titles shown, total - all; counts - of
 // each option of each field the titles shown if it were the one of its field (one pass: of no field failed - to all its
@@ -777,7 +778,8 @@ function mel_coll_view($state, $sort, $q)
         foreach ($d['opts'] as $o)
             $counts[$f][] = 0;
     }
-    $fold = !$chips && $sort === 'title';
+    // By title the franchises folded of no field on or of the type alone, with no search then (owner 06.12.2026).
+    $fold = $sort === 'title' && (!$chips || ($chips[0][0] === 'type' && count($chips) === 1 && $q === ''));
     // The places of the bits of each byte.
     static $bits = null;
     if ($bits === null)
@@ -947,7 +949,7 @@ function mel_coll_fr_view($c, $srv)
 }
 
 // "Наугад": a title of the items shown of the view $v (mel_coll_view; of a franchise its parts, with a search those found
-// alone: mel_coll_hit) not watched (all watched
+// alone: mel_coll_hit, with the type on those of the type) not watched (all watched
 // - any), not one of the last MEL_COLL_RAND_KEEP given while there is another (all of them: the one given the longest
 // ago, so never the last again) -> the place of its record; no item - -1.
 /**
@@ -959,12 +961,15 @@ function mel_coll_random($v)
     $recs = $v['recs'];
     $seen = $v['seen'];
     $p = $v['q'] !== '' ? mel_coll_prep($recs) : null;
+    // A franchise of the type on (mel_coll_view: the one field then).
+    $type = $v['chips'] && $v['chips'][0][0] === 'type' ? $v['chips'][0][1][0] : '';
     $all = $new = array();
     foreach ($v['items'] as $it)
     {
         foreach (is_int($it) ? array($it) : (isset($v['fr'][$it]) ? $v['fr'][$it]['parts'] : array()) as $i)
         {
-            if ($p !== null && is_string($it) && !mel_coll_hit($p, $recs[$i], $v['q']))
+            if (is_string($it) && (($p !== null && !mel_coll_hit($p, $recs[$i], $v['q'])) ||
+                ($type !== '' && $recs[$i]['type'] !== $type)))
                 continue;
             $all[] = $i;
             if (mel_coll_unwatched($seen, $recs[$i]['mid']))

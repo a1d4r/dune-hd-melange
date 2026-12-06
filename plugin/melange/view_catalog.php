@@ -377,9 +377,8 @@ function mel_catv_card_mid($id)
 // The tile of an id of the screen, or null. Looked for in this order:
 // 1. $tv (asked from the tab "TV"): the tiles of its file (mel_tv_tile); the listing in memory may have moved on since.
 //    A tile of the row "Continue" ("continue:<movie_id>"): of the history and the pairs (mel_cp_tile), not of a listing;
-//    of the row "На диске" ("disk:<movie_id>"): of the library and the pairs (mel_disk_tile_of; $info, the panel of
-//    cat_info not of the tab "TV": mel_disk_info_tile); of the screen "Мой список" ("mylist:<key>"): of its entry
-//    (mel_mlv_tile).
+//    of the row "На диске" ("disk:<movie_id>"): of the library and the pairs (mel_disk_tile_of); of the screen "Мой
+//    список" ("mylist:<key>"): of its entry (mel_mlv_tile).
 // 2. MelCat::$lists, "restored" ones too (mel_catv_list_restore); mel_catv_all_list begins the grid anew
 //    from one older than MEL_CAT_FRESH, mel_catv_all_rows goes on from none older than MEL_CAT_STATE_TTL.
 // 3. MelCat::$on_screen: r25, the flagged rows as the screen shows them; the old copy a grid began anew from.
@@ -388,10 +387,9 @@ function mel_catv_card_mid($id)
 /**
  * @param string $id
  * @param bool $tv
- * @param bool $info
  * @return MelCatTile|null
  */
-function mel_catv_tile($id, $tv = false, $info = false)
+function mel_catv_tile($id, $tv = false)
 {
     list(, $id) = mel_catv_id_mode($id);
     $t = $tv ? mel_tv_tile($id) : null;
@@ -403,8 +401,7 @@ function mel_catv_tile($id, $tv = false, $info = false)
     if ($p[0] === MEL_CP_RID)
         return mel_cp_mid_of($id) !== '' ? mel_cp_tile($p[1]) : null;
     if ($p[0] === MEL_DISK_RID)
-        return mel_disk_mid_of($id) === '' ? null :
-            ($info && !$tv ? mel_disk_info_tile($p[1]) : mel_disk_tile_of($p[1]));
+        return mel_disk_mid_of($id) !== '' ? mel_disk_tile_of($p[1]) : null;
     if ($p[0] === MEL_ML_RID)
         return mel_mlv_tile($p[1]);
     if (isset(MelCat::$lists[$p[0]]['tiles'][$p[1]]))
@@ -2394,21 +2391,17 @@ function mel_catv_tick_again($url)
 
 // The view of "Show all" $url (or "Продолжить", "Мой список": mel_mlv_tick) again with its timer in $ms:
 // change_behaviour, its actions whole (mel_catv_all_actions with the tick) and the Fav and search keys
-// (mel_mlv_key_acts); the focus and the tiles stay. $post: its post_action (mel_disk_panel_anew), null none.
+// (mel_mlv_key_acts); the focus and the tiles stay.
 /**
  * @param string $url
  * @param int $ms
- * @param MelAction|null $post
  * @return MelAction
  */
-function mel_catv_all_again($url, $ms, $post = null)
+function mel_catv_all_again($url, $ms)
 {
-    $data = array(
+    return array(GuiAction::handler_string_id => CHANGE_BEHAVIOUR_ACTION_ID, GuiAction::data => array(
         ChangeBehaviourActionData::actions => mel_catv_all_actions($url, true) + mel_mlv_key_acts($url),
-        ChangeBehaviourActionData::timer => array(GuiTimerDef::delay_ms => $ms));
-    if ($post)
-        $data[ChangeBehaviourActionData::post_action] = $post;
-    return array(GuiAction::handler_string_id => CHANGE_BEHAVIOUR_ACTION_ID, GuiAction::data => $data);
+        ChangeBehaviourActionData::timer => array(GuiTimerDef::delay_ms => $ms)));
 }
 
 // The actions of "Show all"; with a timer ($tick: of the stubs, or of "Продолжить", "Мой список"), its tick too.
@@ -3115,13 +3108,13 @@ function mel_catv_enter($in)
     $mid = mel_cp_mid_of($id);
     if ($mid !== '')
         return mel_cp_enter($mid, mel_catv_lang());
-    // A tile of the row "На диске": by its card of the Dune of the library; its "Show all": the screen of all of them.
+    // A tile of the row "На диске": by its card of the Dune of the library; its "Show all": «Коллекция» (mel_disk_all_act).
     $mid = mel_disk_mid_of($id);
     if ($mid !== '')
         return mel_disk_enter($mid, mel_catv_lang());
-    $url = mel_disk_all_url($id);
-    if ($url !== '')
-        return mel_catv_open_act($url, mel_tr(mel_catv_lang(), 'disk_row'));
+    $all = mel_disk_all_act($id, mel_catv_in($in, 'from'));
+    if ($all)
+        return $all;
     // A tile of "Мой список": by its card of the Dune when the entry knows it.
     $ml = mel_mlv_enter($id, mel_catv_lang());
     if ($ml)
@@ -3260,9 +3253,12 @@ function mel_catv_input($in, $control)
         return mel_catv_info($in);
     if ($control === 'cat_enter')
         return mel_tv_is_from($from) ? mel_tv_enter($in) : mel_catv_enter($in);
-    // show_all_action of a row: cat_more is the id of its tile "Show all".
+    // show_all_action of a row: cat_more is the id of its tile "Show all"; of the row "На диске" «Коллекция».
     if ($control === 'cat_all')
     {
+        $all = mel_disk_all_act(mel_catv_in($in, 'cat_more'), $from);
+        if ($all)
+            return $all;
         $url = mel_catv_more_url(mel_catv_in($in, 'cat_more'));
         return $url !== '' ? mel_catv_all_open($url) : null;
     }

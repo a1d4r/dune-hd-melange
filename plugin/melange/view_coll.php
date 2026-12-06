@@ -5,7 +5,8 @@
 // indexed), under that row the files of no card when there are some, the wall of posters (MelKit::poster)
 // MEL_K_WALL_COLS a row.
 // The way in: an icon on the strip of the catalog after "На TorrServer" and its item of POP UP, only when the collection
-// has a title (mel_cv_on: of the index in memory, no read).
+// has a title (mel_cv_on: of the index in memory, no read); "Show all" of the row "На диске" (of a tab: that type picked,
+// mel_cv_open).
 // The wall - its rows, tiles, the ring and the steps on it (G1): view_coll_wall.php. Right of the wall the column of
 // the marks of the order (MelKit::marks: the letters by title, else the scale of the order; mel_cv_mark_label): → from
 // the last column (and the last tile) onto the mark of the tile in focus, ↑/↓ (P+/P- by 5) along the marks, ENTER - the
@@ -72,15 +73,25 @@ function mel_cv_on()
     return count(mel_lib_titles()) > 0;
 }
 
-// The open of the screen from screen $from: over it, in place of a screen of Fav (as mel_mlv_open).
+// The open of the screen from screen $from: over it, in place of a screen of Fav (as mel_mlv_open). $type ('movie',
+// 'series'; "Show all" of the row "На диске" of a tab, mel_disk_all_act): the screen with that type picked as in
+// «Подобрать» (its chip), the state of its view (MelCvFr::$load: an open gives no sel_state); '' - as it is (the key
+// unset: the open owns it, of no view between two opens).
 /**
  * @param string $from
+ * @param string $type
  * @return MelAction
  */
-function mel_cv_open($from)
+function mel_cv_open($from, $type = '')
 {
     $replace = mel_mlv_is_screen($from);
-    mel_log('collection screen: open' . ($replace ? ' in place' : ''));
+    $f = mel_coll_fields();
+    $i = array_search($type, $f['type']['opts'], true);
+    if ($i !== false)
+        MelCvFr::$load[MEL_CV_URL] = json_encode(array_merge(mel_cv_state0(), array('f' => array('type' => 1 << $i))));
+    else
+        unset(MelCvFr::$load[MEL_CV_URL]);
+    mel_log('collection screen: open' . ($replace ? ' in place' : '') . ($i !== false ? " of $type" : ''));
     $caption = mel_tr(mel_catv_lang(), 'coll_title');
     return $replace ? mel_replace_act(MEL_CV_URL, $caption) : mel_catv_open_act(MEL_CV_URL, $caption);
 }

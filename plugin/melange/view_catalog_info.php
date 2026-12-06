@@ -114,12 +114,6 @@ function mel_catv_c1_places($name, $sub, $logo, $block, $tail = array(), $to = '
 function mel_catv_info($in)
 {
     $id = mel_catv_in($in, 'item_id');
-    // The focus of the screen "На диске": its tick asks the meta of its row (mel_disk_focus_step). The panel of the
-    // same tile asked again (the shell after clear_cache, mel_disk_panel_anew): the focus has not moved.
-    $focus = mel_disk_mid_of($id);
-    if ($focus === '' || $focus !== MelDisk::$focus)
-        MelDisk::$focus_t = microtime(true);
-    MelDisk::$focus = $focus;
     // A tile of "На TorrServer" (view_ts_row.php): its tile of the copy, the card of its movie by the history.
     $hash = mel_tsl_hash_of($id);
     if ($hash !== '')
@@ -132,7 +126,7 @@ function mel_catv_info($in)
     {
         $tsr = null;
         $mid = mel_cp_mid_of($id);
-        $t = mel_catv_tile($id, mel_tv_is_key(mel_catv_in($in, 'folder_key')), true);
+        $t = mel_catv_tile($id, mel_tv_is_key(mel_catv_in($in, 'folder_key')));
     }
     // A tile of "На TorrServer" not known by the history.
     $ts_plain = $hash !== '' && !$t;
@@ -150,8 +144,8 @@ function mel_catv_info($in)
         $d = mel_catv_c1($t, $lang, $tsr ? array('foot' => mel_tsr_line_text($tsr, $lang), 'foot_icon' => MEL_TSR_LINE_ICON)
             : array());
     }
-    // "Show all" of the row "На диске" (mel_disk_all_url): the name of the row, no listing of it.
-    else if ($more || mel_disk_all_url($id) !== '')
+    // "Show all" of the row "На диске" (mel_disk_all_type): the name of the row, no listing of it.
+    else if ($more || mel_disk_all_type($id) !== null)
     {
         $name = $more ? $more['st']['row']['name'] : mel_tr($lang, 'disk_row');
         $d = array('facts' => array(mel_tr($lang, 'cat_more')));
