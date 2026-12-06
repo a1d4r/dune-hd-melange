@@ -2,7 +2,7 @@
 
 **English version**
 
-## Unreleased
+## 0.76.0 — 06.12.2026
 - **The "Collection" screen: every movie and series on your disk in one place.** All movies and series from the Dune media library are now on one wall of posters. To open it, pick the disk icon on the bar at the top of the catalog (after the TorrServer icon) or "Collection" in **POP UP**. The icon and the item appear when the media library has at least one movie or series. "Show all" in the "On disk" row and ENTER on the row's title now open the Collection too. From the movies or series tab, it opens with that type already picked.
 - **"Filter" in the Collection.** The "Filter" button picks titles by genre, years, IMDb rating, length (with the time the movie would end by the Dune clock), quality, watched or not, and movies or series. Each choice shows how many titles are left. What you picked stays above the wall as chips; ENTER on a chip opens that choice again.
 - **Sort, letters and "Random".** The sort button orders the wall by title, rating, year, file date or length. The column on the right jumps to a letter, or, in other sorts, to a rating, a decade or a month. "Random" opens the card of a title from the wall you haven't watched.
@@ -426,7 +426,7 @@ First public release. What it does:
 
 **Russian version**
 
-## Не выпущено
+## 0.76.0 — 06.12.2026
 - **Раздел «Коллекция»: все фильмы и сериалы с диска в одном месте.** Фильмы и сериалы из медиатеки Дюны теперь собраны на одной стене постеров. Откройте её значком диска на полосе сверху в каталоге (после значка TorrServer) или пунктом «Коллекция» в **POP UP**. Значок и пункт появляются, когда в медиатеке есть хотя бы один фильм или сериал. «Показать все» ряда «На диске» и ENTER на названии ряда теперь тоже открывают «Коллекцию»; с вкладки фильмов или сериалов — сразу с выбранным типом.
 - **«Подобрать» в «Коллекции».** Кнопка «Подобрать» отбирает фильмы по жанру, годам, рейтингу IMDb, длительности (с тем, во сколько фильм кончится по часам Дюны), качеству, просмотру и типу: фильмы или сериалы. У каждого варианта видно, сколько останется. Выбранное стоит над стеной чипами, ENTER на чипе снова открывает этот выбор.
 - **Сортировки, буквы и «Наугад».** Кнопка сортировки ставит стену по названию, рейтингу, году, дате файла или длительности. Колонка справа переносит к букве, а при других сортировках — к рейтингу, десятилетию или месяцу. «Наугад» открывает карточку непросмотренного фильма со стены.
