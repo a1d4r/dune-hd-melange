@@ -377,8 +377,7 @@ function mel_info_raw_tracks($pf, $k)
 
 // array(lines, count) of the audio tracks of row $r (its own, at most 99, or
 // JacRed's), the default marked by parsedFile.audioTracks (row tracks follow
-// its order, empty objects too); the count of all of them. Tracks of JacRed in
-// place of the own ones (tracks_jr): parsedFile.audioTracks not read.
+// its order, empty objects too); the count of all of them.
 /**
  * @param MelRow $r
  * @param array<mixed> $pf
@@ -386,7 +385,7 @@ function mel_info_raw_tracks($pf, $k)
  */
 function mel_info_audio($r, $pf)
 {
-    $raw = empty($r['tracks_jr']) ? array_values(array_filter(mel_arr($pf, 'audioTracks'), 'is_array')) : array();
+    $raw = array_values(array_filter(mel_arr($pf, 'audioTracks'), 'is_array'));
     $out = array();
     foreach ($r['tracks'] as $i => $t)
     {
@@ -395,15 +394,14 @@ function mel_info_audio($r, $pf)
         if ($l !== '')
             $out[] = $l;
     }
-    return array($out, max(count($out), empty($r['tracks_jr']) ? count(mel_info_raw_tracks($pf, 'audioTracks')) : 0));
+    return array($out, max(count($out), count(mel_info_raw_tracks($pf, 'audioTracks'))));
 }
 
 // Subtitles of row $r, null without any: the label with the count of all,
 // the tracks of parsedFile.subtitleTracks (mel_info_wrap_tracks in the lines
 // of a column), else the languages (JacRed, parsedFile.subtitles) joined by
 // ", " (mel_row_subs); the lines the middle column gives them at most: all of the tracks,
-// MEL_INF_SUBS_MIN of the languages. A row with the tracks of JacRed (tracks_jr):
-// its languages, parsedFile.subtitleTracks not read.
+// MEL_INF_SUBS_MIN of the languages.
 /**
  * @param MelRow $r
  * @param array<mixed> $pf
@@ -412,7 +410,7 @@ function mel_info_audio($r, $pf)
  */
 function mel_info_subs($r, $pf, $tt)
 {
-    $all = empty($r['tracks_jr']) ? mel_info_raw_tracks($pf, 'subtitleTracks') : array();
+    $all = mel_info_raw_tracks($pf, 'subtitleTracks');
     // Lines of a column (under a name of 2 lines): a block of it has fewer,
     // so a track cut at them is whole nowhere. A track is a line at least:
     // past $max + 1 of them none is wrapped.
@@ -753,6 +751,9 @@ function mel_info_passport($st, $n, $vs)
     $raw = $r['raw'];
     $sd = mel_arr($raw, 'streamData');
     $pf = mel_arr($sd, 'parsedFile');
+    // Tracks of JacRed in place of the own ones (mel_fill_tracks): the tracks of the server are none of them.
+    if (!empty($r['tracks_jr']))
+        unset($pf['audioTracks'], $pf['subtitleTracks']);
     $d = array();
     $name = mel_gc_wrap(mel_info_clean($r['label']), 26, MEL_INF_W, 4);
     foreach ($name as $i => $line)

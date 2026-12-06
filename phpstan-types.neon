@@ -186,9 +186,10 @@ parameters:
         MelBadges: 'array{res: string, src: string, vis: string, ai: bool, audio: list<string>, tags: list<string>}'
         # An audio track of the media info (mel_tracks, parse.php).
         MelTrack: 'array{lang: string, codec: string, ch: string, title: string}'
-        # Tracks of a release by infoHash, from ffprobe of JacRed (mel_jacred,
-        # jacred.php; tracks_jr: they take the place of the own ones); a row (MelRow) is one too (mel_carry_tracks).
-        MelTracks: 'array{tracks: list<MelTrack>, subs: list<string>, tracks_jr?: bool}'
+        # What is known of a release by infoHash (mel_fill_tracks, jacred.php): of JacRed (mel_jacred: ffprobe, the
+        # trackers of its results; tracks_jr true: its tracks take the place of the own ones) or of an old row
+        # (mel_carry_tracks: tracks_jr of it). res: a resolution as parsedFile.resolution, '' none.
+        MelTracks: 'array{tracks: list<MelTrack>, subs: list<string>, res: string, trackers: list<string>, tracks_jr: bool}'
         # A file of a torrent in TorrServer, ids from 1 (mel_ts_files, torrserver.php).
         MelTsFile: 'array{id: int, path: string, size: float}'
         # What a wait of a start through TorrServer shows (mel_ts_wait_view): the fields of a wait window (MelWaitTick).
@@ -231,7 +232,7 @@ parameters:
         # mel_row_voices (voices_parse.php) puts voices in its place. copies,
         # copy: a file cached on several services (mel_row_merge, parse.php).
         # voice_langs: mel_row_langs of a row of a list (mel_list_state, main.php).
-        # tracks_jr: its tracks and subtitles are those of JacRed in place of its own (mel_fill_tracks, jacred.php).
+        # tracks_jr: its tracks are those of JacRed, its subtitles too but for the languages of its name (mel_fill_tracks, jacred.php).
         # tier, tier_why: a row of the tier "Не подтверждены" and its reason (mel_row).
         MelRow: '''
             array{

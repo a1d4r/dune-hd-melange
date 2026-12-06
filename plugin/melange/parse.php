@@ -591,8 +591,10 @@ function mel_service_name($id)
 //                (mel_jacred); may be ''
 //   badges       mel_badges(); JacRed fills the resolution and the audio when none
 //   audio_full   audio of the card (mel_audio_text); JacRed fills it when ''
-//   tracks       mel_tracks(); JacRed's take their place (mel_fill_tracks, tracks_jr)
+//   tracks       mel_tracks(); JacRed's take their place when they tell a language or a title
+//                (mel_fill_tracks, tracks_jr)
 //   subs         subtitle language codes; JacRed fills them when none, with its tracks in their place
+//                but for those of parsedFile.subtitles
 //   group        release, at most 60 characters: parsedFile.releaseGroup (the
 //                releaser) and the first ranked expression of AIOStreams
 //                (streamData.rankedStreamExpressionsMatched: names of the

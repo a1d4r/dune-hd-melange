@@ -158,9 +158,11 @@ function mel_jr_trackers($have, $s)
     $seen = array();
     foreach ($have as $t)
         $seen[mb_strtolower($t, 'UTF-8')] = true;
-    foreach (explode(',', is_string($s) ? mel_one_line($s) : '') as $t)
+    // Up to the 9th comma only: a reply of 4 MB may have a Tracker of megabytes.
+    $parts = explode(',', is_string($s) ? $s : '', 9);
+    foreach (array_slice($parts, 0, 8) as $t)
     {
-        $t = mel_cut(trim($t), 60);
+        $t = mel_cut(mel_one_line($t), 60);
         $key = mb_strtolower($t, 'UTF-8');
         if ($t === '' || isset($seen[$key]) || count($have) >= 8)
             continue;
@@ -300,9 +302,9 @@ function mel_jacred($rows, $mv, $s, $e)
     $dec = $j['dec'];
     $t = microtime(true);
     $n = count($j['Results']);
+    // infoHash => what JacRed tells of the release (mel_fill_tracks); $probed: those of an ffprobe.
     $media = array();
-    $res = array();
-    $trk = array();
+    $probed = array();
     foreach ($j['Results'] as $x)
     {
         // rutracker gives the hash in upper case.
@@ -310,14 +312,19 @@ function mel_jacred($rows, $mv, $s, $e)
             !preg_match('/btih:([0-9a-fA-F]{40})(?![0-9a-zA-Z])/', $x['MagnetUri'], $m) ||
             !isset($need[$h = strtolower($m[1])]))
             continue;
+        if (!isset($media[$h]))
+            $media[$h] = array('tracks' => array(), 'subs' => array(), 'res' => '', 'trackers' => array(),
+                'tracks_jr' => true);
         // The trackers of every result of the release.
         if (isset($x['Tracker']))
-            $trk[$h] = mel_jr_trackers(isset($trk[$h]) ? $trk[$h] : array(), $x['Tracker']);
-        if (isset($x['ffprobe']) && is_array($x['ffprobe']) && !isset($media[$h]))
+            $media[$h]['trackers'] = mel_jr_trackers($media[$h]['trackers'], $x['Tracker']);
+        if (isset($x['ffprobe']) && is_array($x['ffprobe']) && !isset($probed[$h]))
         {
             $jm = mel_jr_media($x['ffprobe']);
-            $media[$h] = array('tracks' => $jm[0], 'subs' => $jm[1], 'tracks_jr' => true);
-            $res[$h] = $jm[2];
+            $media[$h]['tracks'] = $jm[0];
+            $media[$h]['subs'] = $jm[1];
+            $media[$h]['res'] = $jm[2];
+            $probed[$h] = true;
         }
     }
     $peak = memory_get_peak_usage();
@@ -326,35 +333,24 @@ function mel_jacred($rows, $mv, $s, $e)
     $got = $swap = $gres = $gtrk = 0;
     foreach ($filled as $i => $r)
     {
-        $got += $r['tracks'] && !$rows[$i]['tracks'] ? 1 : 0;
-        $swap += $rows[$i]['tracks'] && $r['tracks'] !== $rows[$i]['tracks'] ? 1 : 0;
-        $h = $r['hash'];
-        // The resolution of the video of the release when the row has none (no badge of it).
-        if ($r['badges']['res'] === '' && isset($res[$h]) && $res[$h] !== '')
-        {
-            $b = mel_badges(array(), $res[$h]);
-            $filled[$i]['resolution'] = $res[$h];
-            $filled[$i]['badges']['res'] = $b['res'];
-            $gres++;
-        }
-        // Its trackers when the row has none (an add-on that names no tracker: its name stood there).
-        if (!$r['trackers'] && isset($trk[$h]) && $trk[$h])
-        {
-            $filled[$i]['trackers'] = $trk[$h];
-            $gtrk++;
-        }
+        $o = $rows[$i];
+        $got += $r['tracks'] && !$o['tracks'] ? 1 : 0;
+        $swap += $o['tracks'] && $r['tracks'] !== $o['tracks'] ? 1 : 0;
+        $gres += $r['resolution'] !== $o['resolution'] || $r['badges']['res'] !== $o['badges']['res'] ? 1 : 0;
+        $gtrk += $r['trackers'] !== $o['trackers'] ? 1 : 0;
     }
     $rows = $filled;
     mel_log(sprintf('jacred: json_decode %.0f ms, %d results, %d of %d releases found, %d rows got tracks, ' .
         '%d replaced theirs, %d got the resolution, %d the trackers, match %.1f ms, memory %.1f MB before, peak %.1f MB',
-        $dec, $n, count($media), count($need), $got, $swap, $gres, $gtrk, (microtime(true) - $t) * 1000,
+        $dec, $n, count($probed), count($need), $got, $swap, $gres, $gtrk, (microtime(true) - $t) * 1000,
         $mem / 1048576, $peak / 1048576));
     return $rows;
 }
 
-// Rows without tracks get those of an old row with the same hash (JacRed of
-// the season; a release has the same tracks in every episode); those of JacRed
-// (tracks_jr) take the place of the own ones too, as mel_jacred.
+// Rows get what an old row with the same hash has (mel_fill_tracks; JacRed of
+// the season: a release has the same tracks, resolution and trackers in every
+// episode): the first old row of the hash with tracks, else the first of it.
+// Those of JacRed (tracks_jr) take the place of the own tracks too, as mel_jacred.
 /**
  * @param list<MelRow> $rows
  * @param list<MelRow> $old
@@ -365,20 +361,59 @@ function mel_carry_tracks($rows, $old)
     $by = array();
     foreach ($old as $r)
     {
-        if ($r['tracks'] && $r['hash'] !== '' && !isset($by[$r['hash']]))
-            $by[$r['hash']] = $r;
+        $h = $r['hash'];
+        if ($h === '' || (isset($by[$h]) && ($by[$h]['tracks'] || !$r['tracks'])))
+            continue;
+        $by[$h] = array('tracks' => $r['tracks'], 'subs' => $r['tracks'] ? $r['subs'] : array(),
+            'res' => $r['resolution'], 'trackers' => $r['trackers'], 'tracks_jr' => !empty($r['tracks_jr']));
     }
     return mel_fill_tracks($rows, $by);
 }
 
-// Rows without audio tracks get those of their release in $by_hash (infoHash
-// => array('tracks' => ..., 'subs' => ...[, 'tracks_jr' => true])), its subtitle
-// languages if they have none, the audio of the card and its badge from the
-// tracks if they have none (mel_jr_audio_text, mel_jr_audio_badge) and the
-// languages of the tracks (mel_track_langs), confirmed (mel_row_langs). Tracks
-// of JacRed (tracks_jr, not empty) take the place of the own ones of a row too,
-// its subtitle languages with them, and mark it tracks_jr (the owner
-// 06.12.2026: whole, not matched to the own ones).
+// Tracks $tracks tell something of the audio: a language or a title of one of
+// them (an ffprobe of "und" tracks without titles does not).
+/**
+ * @param list<MelTrack> $tracks
+ * @return bool
+ */
+function mel_jr_tracks_tell($tracks)
+{
+    foreach ($tracks as $t)
+    {
+        if ($t['lang'] !== '' || $t['title'] !== '')
+            return true;
+    }
+    return false;
+}
+
+// Subtitle languages the name of row $r tells (parsedFile.subtitles, as mel_row reads them).
+/**
+ * @param MelRow $r
+ * @return list<string>
+ */
+function mel_jr_name_subs($r)
+{
+    $out = array();
+    foreach (mel_arr(mel_arr(mel_arr(mel_arr($r, 'raw'), 'streamData'), 'parsedFile'), 'subtitles') as $l)
+    {
+        $c = is_string($l) ? mel_lang_code($l) : '';
+        if ($c !== '')
+            $out[$c] = $c;
+    }
+    return array_values($out);
+}
+
+// Rows get what $by_hash (infoHash => MelTracks: of JacRed, mel_jacred, or of
+// an old row, mel_carry_tracks) has of their release. Its audio tracks when
+// they have none, or in place of their own when they are of JacRed (tracks_jr)
+// and tell a language or a title (mel_jr_tracks_tell); then the languages of
+// the tracks (mel_track_langs), confirmed (mel_row_langs), the audio of the
+// card if none (mel_jr_audio_text). Tracks of JacRed mark the row tracks_jr
+// (the owner 06.12.2026: whole, not matched to the own ones), their subtitles
+// in place of its own, but for the languages of its name; other tracks bring
+// their subtitles to a row of none. The audio badge of the tracks taken or of
+// JacRed, its resolution and its trackers whatever the tracks: each when the
+// row has none.
 /**
  * @param list<MelRow> $rows
  * @param array<string, MelTracks> $by_hash
@@ -391,22 +426,40 @@ function mel_fill_tracks($rows, $by_hash)
         if (!isset($by_hash[$r['hash']]))
             continue;
         $m = $by_hash[$r['hash']];
-        $swap = $r['tracks'] && $m['tracks'] && !empty($m['tracks_jr']);
-        if ($r['tracks'] && !$swap)
-            continue;
-        $rows[$i]['tracks'] = $m['tracks'];
-        $rows[$i]['langs'] = mel_track_langs($rows[$i]['tracks'], $r['langs']);
-        if ($r['audio_full'] === '')
-            $rows[$i]['audio_full'] = mel_jr_audio_text($rows[$i]['tracks']);
-        if (!$r['badges']['audio'])
-            $rows[$i]['badges']['audio'] = mel_jr_audio_badge($rows[$i]['tracks']);
-        if (!$r['subs'] || $swap)
+        $jr = !empty($m['tracks_jr']);
+        $took = $m['tracks'] && (!$r['tracks'] || ($jr && mel_jr_tracks_tell($m['tracks'])));
+        if ($took)
+        {
+            $rows[$i]['tracks'] = $m['tracks'];
+            $rows[$i]['langs'] = mel_track_langs($m['tracks'], $r['langs']);
+            if ($r['audio_full'] === '')
+                $rows[$i]['audio_full'] = mel_jr_audio_text($m['tracks']);
+            if ($jr)
+            {
+                $rows[$i]['subs'] = array_slice(array_values(array_unique(array_merge($m['subs'],
+                    mel_jr_name_subs($r)))), 0, 30);
+                $rows[$i]['tracks_jr'] = true;
+            }
+            else if (!$r['subs'])
+                $rows[$i]['subs'] = $m['subs'];
+            // Tracks of a language confirm the voices anew: the original of the title counts only without them.
+            if (mel_track_langs($m['tracks'], array()))
+                $rows[$i]['voice_langs'] = mel_row_langs($rows[$i], '');
+        }
+        else if (!$r['tracks'] && !$r['subs'])
             $rows[$i]['subs'] = $m['subs'];
-        if ($swap)
-            $rows[$i]['tracks_jr'] = true;
-        // Tracks of a language confirm the voices anew: the original of the title counts only without them.
-        if (mel_track_langs($rows[$i]['tracks'], array()))
-            $rows[$i]['voice_langs'] = mel_row_langs($rows[$i], '');
+        if (!$r['badges']['audio'] && $m['tracks'] && ($took || $jr))
+            $rows[$i]['badges']['audio'] = mel_jr_audio_badge($m['tracks']);
+        // The resolution of the release (no badge of the row's own).
+        if ($r['badges']['res'] === '' && $m['res'] !== '')
+        {
+            $b = mel_badges(array(), $m['res']);
+            $rows[$i]['resolution'] = $m['res'];
+            $rows[$i]['badges']['res'] = $b['res'];
+        }
+        // Its trackers (an add-on that names no tracker: its name stood there).
+        if (!$r['trackers'] && $m['trackers'])
+            $rows[$i]['trackers'] = $m['trackers'];
     }
     return $rows;
 }
