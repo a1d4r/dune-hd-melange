@@ -654,6 +654,26 @@ function mel_ts_url($base, $hash, $f, $what = 'play')
     return "$base/stream/" . rawurlencode(mel_ts_basename($f['path'])) . "?link=$hash&index={$f['id']}&$what";
 }
 
+// Stream URL $url (mel_ts_url) as it goes to the player, $auth the login of the settings (Mel::$settings['ts_auth'],
+// "login:password"; '' none - $url as it is): scheme://login:password@host..., each rawurlencoded. The smart start of
+// the player pauses till TorrServer says the buffer is full, asking its /settings and /cache with the login of the
+// stream URL only: none there - 401, the pause never ends (TorrServer with --httpauth; Dune 06.12.2026). Only in
+// vod_play: the requests of Melange send the login by Basic auth (mel_ts_call), the URLs it keeps and logs have none.
+/**
+ * @param string $url
+ * @param string $auth
+ * @return string
+ */
+function mel_ts_player_url($url, $auth)
+{
+    $c = strpos($auth, ':');
+    $p = strpos($url, '://');
+    if ($auth === '' || $c === false || $p === false)
+        return $url;
+    return substr($url, 0, $p + 3) . rawurlencode(substr($auth, 0, $c)) . ':' . rawurlencode((string) substr($auth, $c + 1)) .
+        '@' . substr($url, $p + 3);
+}
+
 // Episodes of season $s in the pack up to $max, besides $e (the file $chosen):
 // episode => key of $files. $parsed: mel_ts_eps of $files (a pack may have
 // thousands of files). Its season in the name first, then a file of the folder

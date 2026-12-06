@@ -294,7 +294,9 @@ function mel_play($st, $r, $pos, $ts = null, $lazy = false, $pre = null, $from =
     }
     // A playlist of several: the title in vod_info, "S2 E4 · <episode>" in its items.
     $list = count($plan) > 1;
-    $ser = mel_vod_item($mv, $s, $e, $url, $linked ? $rel : '', $list);
+    // TorrServer: its URLs to the player with the login of the settings (mel_ts_player_url), the markers read as they are.
+    $auth = $ts ? Mel::$settings['ts_auth'] : '';
+    $ser = mel_vod_item($mv, $s, $e, mel_ts_player_url($url, $auth), $linked ? $rel : '', $list);
     if ($e > 0)
     {
         // A stream to read only when it is a file: the CDN of Debrid or TorrServer, its URL with &play (else no stream).
@@ -320,7 +322,8 @@ function mel_play($st, $r, $pos, $ts = null, $lazy = false, $pre = null, $from =
             if ($q === $s && $i === $e)
                 $ndx = $n;
             $series[] = $q === $s && $i === $e ? $ser : (isset($urls[$q][$i]) ?
-                mel_vod_item($mv, $q, $i, $urls[$q][$i], $rel, $list) : mel_lazy_series($mv, $q, $i, $rel, $list, $mode));
+                mel_vod_item($mv, $q, $i, mel_ts_player_url($urls[$q][$i], $auth), $rel, $list) :
+                mel_lazy_series($mv, $q, $i, $rel, $list, $mode));
         }
         mel_movie_save($mv, $st['lang']);
     }
