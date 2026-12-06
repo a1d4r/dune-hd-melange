@@ -946,6 +946,9 @@ function mel_nf_key($st)
     return $name !== '' ? 'nf-' . substr(md5($name . "\x00" . $size), 0, 12) : '';
 }
 
+// The extensions of a video file (mel_ts_video, mel_merge_base), a piece of a regular expression.
+define('MEL_VIDEO_EXT', 'mkv|mp4|m4v|avi|mov|wmv|ts|m2ts|mts|mpg|mpeg|vob|webm|flv|divx');
+
 // Path $path names a video file, by its extension (files of TorrServer, mel_merge_key).
 /**
  * @param string $path
@@ -953,7 +956,7 @@ function mel_nf_key($st)
  */
 function mel_ts_video($path)
 {
-    return preg_match('/\.(mkv|mp4|m4v|avi|mov|wmv|ts|m2ts|mts|mpg|mpeg|vob|webm|flv|divx)$/iD', $path) === 1;
+    return preg_match('/\.(' . MEL_VIDEO_EXT . ')$/iD', $path) === 1;
 }
 
 // --- One row of a file cached on several Debrid services (0.56.0).
@@ -1078,12 +1081,12 @@ define('MEL_MERGE_GIB_GB', 1073741824 / 1e9);
 // What the merge compares of stream $st of a reply (the raw of a row of
 // mel_row; $series: of an episode): the service, infoHash, the file (its
 // name, norm - the name in letters and digits, lower case; its index in the
-// torrent: -1 unknown), the size, nk - the key of the index by the name and
-// the size ('' no name or size), whole - a copy of a movie named after the
+// torrent: -1 unknown), the size, base - the name of mel_merge_base, nk - the key of the index by base and the size
+// ('' no name or size), whole - a copy of a movie named after the
 // release (no index, a name of no video: the size is of the release, of one
 // file mostly); null for a stream never merged: not cached (true), P2P (no
 // http URL), no service. Of the stream: a stream past the limit of the list
-// is looked at so, before mel_row (mel_fetch).
+// is looked at so, before mel_row (mel_fetch); the size of a stream of none of no infoHash: mel_merge_sized.
 /**
  * @param array<mixed> $st
  * @param bool $series
@@ -1102,10 +1105,43 @@ function mel_merge_key($st, $series)
     $file = mel_st_file($st);
     $size = mel_num(mel_st_size($st));
     $norm = preg_replace('/[^\p{L}\p{N}]+/u', '', $file);
+    $base = mel_merge_base($file);
     return array('svc' => $id, 'hash' => mel_st_hash($st), 'file' => $file,
         'norm' => is_string($norm) ? mb_strtolower($norm, 'UTF-8') : $file, 'idx' => $idx,
-        'size' => $size, 'nk' => $file !== '' && $size > 0 ? $file . "\x00" . sprintf('%.0f', $size) : '',
+        'size' => $size, 'base' => $base, 'nk' => $base !== '' && $size > 0 ? $base . "\x00" . sprintf('%.0f', $size) : '',
         'whole' => !$series && $idx < 0 && $file !== '' && !mel_ts_video($file));
+}
+
+// The name of file $file a copy of no infoHash is merged by (mel_merge_same): without the extension of a video
+// (MediaFusion names the file of a release with none, the add-ons of other services with it: the owner 06.12.2026), in
+// letters and digits, lower case; '' none of them.
+/**
+ * @param string $file
+ * @return string
+ */
+function mel_merge_base($file)
+{
+    $b = preg_replace('/[^\p{L}\p{N}]+/u', '', (string) preg_replace('/\.(' . MEL_VIDEO_EXT . ')$/iD', '', $file));
+    return is_string($b) ? mb_strtolower($b, 'UTF-8') : '';
+}
+
+// Key $k (mel_merge_key) of a stream of no infoHash and no size with the size of the earlier streams of its name
+// (mel_merge_base) in $mx (mel_row_merge notes them) when they have one size, its nk with it: MediaFusion gives no size
+// to a copy of one service and gives it to that of another (the owner 06.12.2026). Two sizes of the name tell no file:
+// $k as it is; so a key of a stream with an infoHash or a size, or null.
+/**
+ * @param MelMerge $mx
+ * @param MelMergeKey|null $k
+ * @return MelMergeKey|null
+ */
+function mel_merge_sized($mx, $k)
+{
+    if (!$k || $k['hash'] !== '' || $k['size'] > 0 || $k['base'] === '' || !isset($mx['sizes'][$k['base']]) ||
+        count($mx['sizes'][$k['base']]) !== 1)
+        return $k;
+    $k['size'] = $mx['sizes'][$k['base']][0];
+    $k['nk'] = $k['base'] . "\x00" . sprintf('%.0f', $k['size']);
+    return $k;
 }
 
 // Sizes $a, $b (bytes, 0 unknown) are of one file (MEL_MERGE_SIZE).
@@ -1125,7 +1161,7 @@ function mel_merge_size($a, $b)
 // Copies $a, $b (mel_merge_key) are of one file: both with an infoHash - the
 // same one and the same file (by the index, the name, the size: below), or one
 // of them whole of the size of the other (mel_merge_size); else (MediaFusion
-// has no infoHash) the same name of the file, as it is, and the size in bytes.
+// has no infoHash) the same name of the file (mel_merge_base) and the size in bytes.
 // -> how: 'hash', 'name', '' not one file.
 /**
  * @param MelMergeKey $a
@@ -1148,14 +1184,13 @@ function mel_merge_same($a, $b)
         $bytes = $a['size'] > 0 && $a['size'] == $b['size'];
         // The add-ons of services number the files of a torrent each in its own
         // way: another index of the name and the size in bytes is the file too -
-        // not of a .vob (VTS_01_1.VOB of each disc of a DVD is often of one size).
-        // The norms are one already ($same_name): that of $a is enough.
-        $renumbered = $name && $bytes && substr($a['norm'], -3) !== 'vob';
+        // not of a file its size tells not (mel_size_blind).
+        $renumbered = $name && $bytes && !mel_size_blind($a['file']) && !mel_size_blind($b['file']);
         if (($idx || $name) && $same_name && ($same_idx || $renumbered))
             return 'hash';
         return ($a['whole'] || $b['whole']) && mel_merge_size($a['size'], $b['size']) ? 'hash' : '';
     }
-    return $a['file'] !== '' && $a['file'] === $b['file'] && $a['size'] > 0 && $a['size'] == $b['size'] ? 'name' : '';
+    return $a['base'] !== '' && $a['base'] === $b['base'] && $a['size'] > 0 && $a['size'] == $b['size'] ? 'name' : '';
 }
 
 // Copy $k (mel_merge_key) is of the file of every copy of a group, $keys
@@ -1189,14 +1224,16 @@ function mel_merge_group($keys, $k)
  */
 function mel_merge_start($series)
 {
-    return array('g' => array(), 'hash' => array(), 'name' => array(), 'by_hash' => 0, 'by_name' => 0, 'untier' => 0,
-        'series' => $series, 'tw' => array(), 'tw_h' => array(), 'tw_m' => array(), 'tw_v' => array(),
+    return array('g' => array(), 'hash' => array(), 'name' => array(), 'sizes' => array(), 'by_hash' => 0, 'by_name' => 0,
+        'absorbed' => 0, 'untier' => 0, 'series' => $series, 'tw' => array(), 'tw_h' => array(), 'tw_m' => array(), 'tw_v' => array(),
         'twin_of' => array());
 }
 
 // The row of $mx (mel_merge_start) copy $k (mel_merge_key) joins: of the file
 // of each of its copies (mel_merge_group), none of the service of $k, fewer
-// than MEL_MERGE_MAX copies -> array(its index, how: 'hash' or 'name'); null none.
+// than MEL_MERGE_MAX copies -> array(its index, how: 'hash' or 'name'); one with a copy of the service of $k, that copy
+// of the file by the name (one of the two of no infoHash: another add-on of it, mel_row_merge) -> array(its index,
+// 'absorb'); null none.
 /**
  * @param MelMerge $mx
  * @param MelMergeKey $k
@@ -1210,8 +1247,10 @@ function mel_merge_find($mx, $k)
     foreach ($cand as $gi)
     {
         $g = $mx['g'][$gi];
-        $by = count($g['keys']) >= MEL_MERGE_MAX || in_array($k['svc'], $g['svcs'], true) ? '' :
-            mel_merge_group($g['keys'], $k);
+        $by = count($g['keys']) >= MEL_MERGE_MAX ? '' : mel_merge_group($g['keys'], $k);
+        $ci = array_search($k['svc'], $g['svcs'], true);
+        if ($by !== '' && $ci !== false)
+            $by = mel_merge_same($g['keys'][$ci], $k) === 'name' ? 'absorb' : '';
         if ($by !== '')
             return array($gi, $by);
     }
@@ -1224,8 +1263,9 @@ function mel_merge_find($mx, $k)
 // mel_list_state; the row without an infoHash gets that of the copy) -> true.
 // Else false: $r is the next row of $rows, the caller puts it there; $mx
 // (mel_merge_start) notes it. Not merged: not cached, P2P, a copy of the same
-// service, a row of MEL_MERGE_MAX copies. A row of the tier with a copy of the
-// main list (either first): of the main list, counted in $mx['untier'].
+// service (but another add-on of it by the name: mel_row_absorb, true), a row of MEL_MERGE_MAX copies. A row of the
+// tier with a copy of the main list (either first): of the main list, counted in $mx['untier']. The size of every row
+// looked at, by its name, noted for a copy of none after it (mel_merge_sized).
 /**
  * @param list<MelRow> $rows
  * @param MelMerge $mx
@@ -1235,9 +1275,19 @@ function mel_merge_find($mx, $k)
 function mel_row_merge(&$rows, &$mx, $r)
 {
     $k = mel_merge_key($r['raw'], $mx['series']);
+    $base = $k ? $k['base'] : mel_merge_base(mel_st_file($r['raw']));
+    $size = mel_num(mel_st_size($r['raw']));
+    if ($base !== '' && $size > 0 && !(isset($mx['sizes'][$base]) && in_array($size, $mx['sizes'][$base])))
+        $mx['sizes'][$base][] = $size;
+    $k = mel_merge_sized($mx, $k);
     if (!$k)
         return false;
     $f = mel_merge_find($mx, $k);
+    if ($f && $f[1] === 'absorb' && isset($rows[$f[0]]))
+    {
+        mel_row_absorb($rows, $mx, $f[0], $r, $k);
+        return true;
+    }
     if ($f && isset($rows[$f[0]]))
     {
         list($gi, $by) = $f;
@@ -1251,6 +1301,7 @@ function mel_row_merge(&$rows, &$mx, $r)
         {
             $row['hash'] = $k['hash'];
             $mx['hash'][$k['hash']][] = $gi;
+            mel_twin_late($mx, $gi, $r['raw']);
         }
         // A copy of the main list makes the row one of it, as the server tells a file (mel_tier_why).
         if ($row['tier'] && !$r['tier'])
@@ -1288,6 +1339,94 @@ function mel_row_merge(&$rows, &$mx, $r)
     return false;
 }
 
+// Row $r (mel_row_merge), key $k, of the file of the copy of its service of row $gi of $rows by the name (mel_merge_find:
+// 'absorb'): one of them of no infoHash (MediaFusion) - another add-on of that copy, the owner 06.12.2026. The one of an
+// infoHash stays: $r of one takes the place of a copy of none (its fields the row's, the other copies kept), else it
+// joins the copy; the add-ons of both (mel_addons_join), the languages of the file and the tier as of a copy.
+/**
+ * @param list<MelRow> $rows
+ * @param MelMerge $mx
+ * @param int $gi
+ * @param MelRow $r
+ * @param MelMergeKey $k
+ * @return void
+ */
+function mel_row_absorb(&$rows, &$mx, $gi, $r, $k)
+{
+    $row = $rows[$gi];
+    $g = $mx['g'][$gi];
+    $ci = (int) array_search($k['svc'], $g['svcs'], true);
+    $copies = isset($row['copies']) ? $row['copies'] : array(mel_row_copy_of($row));
+    $mine = mel_row_copy_of($r);
+    $tier = $row['tier'] && $r['tier'];
+    $mx['untier'] += $row['tier'] && !$r['tier'] ? 1 : 0;
+    $probed = array_values(array_unique(array_merge($row['probed_langs'], $r['probed_langs'])));
+    $keep = $k['hash'] === '' || $g['keys'][$ci]['hash'] !== '';
+    $list = array();
+    foreach ($copies as $i => $c)
+    {
+        if ($i === $ci)
+        {
+            $top = $keep ? $c : $mine;
+            $top['addons'] = mel_addons_join($top, $keep ? $mine : $c);
+            $c = $top;
+        }
+        $list[] = $c;
+    }
+    if (!$keep)
+    {
+        if ($row['hash'] === '')
+        {
+            $mx['hash'][$k['hash']][] = $gi;
+            mel_twin_late($mx, $gi, $r['raw']);
+        }
+        $g['keys'][$ci] = $k;
+        $mx['g'][$gi] = $g;
+        $row = $r;
+    }
+    $row['probed_langs'] = $probed;
+    if (!$tier)
+    {
+        $row['tier'] = false;
+        $row['tier_why'] = null;
+    }
+    if (count($list) > 1)
+    {
+        $row['copies'] = $list;
+        $row = mel_row_use($row, 0);
+    }
+    else
+        $row['addons'] = $list[0]['addons'];
+    $rows[$gi] = $row;
+    $mx['absorbed']++;
+}
+
+// The add-ons of copies $a, then of $b (MelCopy) not among them (names compared ignoring case), MEL_ADDONS_MAX at most;
+// a copy of none (fewer than 2 there, mel_addons) of its own add-on, cached (a merged copy is of a cached stream,
+// mel_merge_key). Fewer than 2: array() - the screens show 'addon'.
+/**
+ * @param MelCopy $a
+ * @param MelCopy $b
+ * @return list<MelAddon>
+ */
+function mel_addons_join($a, $b)
+{
+    $out = array();
+    $seen = array();
+    foreach (array($a, $b) as $c)
+    {
+        $own = mel_addon_name($c['addon']);
+        foreach ($c['addons'] ? $c['addons'] : ($own !== '' ? array(array('addon' => $own, 'cached' => true)) : array()) as $x)
+        {
+            $key = mb_strtolower($x['addon'], 'UTF-8');
+            if (!isset($seen[$key]) && count($out) < MEL_ADDONS_MAX)
+                $out[] = $x;
+            $seen[$key] = true;
+        }
+    }
+    return count($out) >= 2 ? $out : array();
+}
+
 // --- One row of a file of several releases (the owner 06.12.2026): the rows of one file - its size in bytes and its
 // episode, whatever its name, the voices of the names agreeing (mel_twin_same) - of other infoHashes, each with a URL
 // of Debrid, are one row (mel_twin_fold). The release on top plays (mel_twin_best), the others fill what it lacks (mel_twin_fill). Such a row keeps its releases in 'releases' (MelRel,
@@ -1304,9 +1443,20 @@ function mel_row_merge(&$rows, &$mx, $r)
 // Releases of one file in a row at most; the next ones are rows of their own.
 define('MEL_TWIN_MAX', 8);
 
+// File $file is one its size in bytes tells not from others: a .vob (VTS_01_1.VOB of each disc of a DVD is often of one
+// size). For "one file by the size" (mel_merge_same, mel_twin_key).
+/**
+ * @param string $file
+ * @return bool
+ */
+function mel_size_blind($file)
+{
+    return strtolower(substr($file, -4)) === '.vob';
+}
+
 // The key of the file of stream $st (mel_twin_same): "<bytes>\0<episode>" - its size and the episode of its
-// parsedFile (none: a movie, a name of no number) - of a stream with an infoHash, an http(s) URL, a file name not of a
-// .vob, a size and one episode at most; '' else: a pack name of a range of episodes tells no file (the size of the
+// parsedFile (none: a movie, a name of no number) - of a stream with an infoHash, an http(s) URL, a file name not of
+// mel_size_blind, a size and one episode at most; '' else: a pack name of a range of episodes tells no file (the size of the
 // pack, of any file of it). The name is not in it: a file of one size and episode is one under other names (another
 // group's renaming, "E014" and "S01E14").
 /**
@@ -1317,7 +1467,7 @@ function mel_twin_key($st)
 {
     $file = mel_st_file($st);
     $size = mel_num(mel_st_size($st));
-    if (mel_st_hash($st) === '' || $file === '' || strtolower(substr($file, -4)) === '.vob' || $size <= 0 ||
+    if (mel_st_hash($st) === '' || $file === '' || mel_size_blind($file) || $size <= 0 ||
         !preg_match('~^https?://~', mel_str($st, 'url')))
         return '';
     $eps = array_unique(mel_twin_pf($st, 'episodes'));
@@ -1468,6 +1618,34 @@ function mel_twin_add(&$mx, $gi, $st, $f)
     }
 }
 
+// Row $gi of no infoHash got that of stream $st (a copy of it, mel_row_merge, mel_row_absorb): noted as mel_twin_add a
+// row of $st would be - by the infoHash and the size of $st, not of the stream of the row (it has none, the size maybe
+// neither). A row before the first one of its file is the first one then: the file keeps the reply order (mel_twin_fold).
+/**
+ * @param MelMerge $mx
+ * @param int $gi
+ * @param array<mixed> $st
+ * @return void
+ */
+function mel_twin_late(&$mx, $gi, $st)
+{
+    $f = mel_twin_find($mx, $st);
+    mel_twin_add($mx, $gi, $st, $f);
+    if ($f < 0 || $gi > $f)
+        return;
+    $k = mel_twin_key($st);
+    $fs = array();
+    foreach ($mx['tw'][$k] as $x)
+        $fs[] = $x === $f ? $gi : $x;
+    $mx['tw'][$k] = $fs;
+    $mx['tw_h'][$gi] = $mx['tw_h'][$f];
+    $mx['tw_v'][$gi] = $mx['tw_v'][$f];
+    $mx['tw_m'][$gi] = array_merge(array($f), array_values(array_diff($mx['tw_m'][$f], array($gi))));
+    unset($mx['tw_h'][$f], $mx['tw_v'][$f], $mx['tw_m'][$f], $mx['twin_of'][$gi]);
+    foreach ($mx['tw_m'][$gi] as $t)
+        $mx['twin_of'][$t] = $gi;
+}
+
 // Rows noted by mel_twin_add that take no place (those of a file of two infoHashes or more, folded after the reply), of
 // the main list only if $main (a copy of the main list makes one of it: mel_row_merge).
 /**
@@ -1506,6 +1684,8 @@ function mel_twin_fold($rows, $twin_of, $main)
     $m = array();
     foreach ($more as $f => $gis)
     {
+        // The reply order (mel_twin_late notes a row late).
+        sort($gis);
         $g = array($rows[$f]);
         foreach ($gis as $t)
             $g[] = $rows[$t];

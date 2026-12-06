@@ -1914,7 +1914,7 @@ function mel_fetch($base, $id, $series, $cin = null)
         $twin = is_array($st) ? mel_twin_find($mx, $st, $cut) : -1;
         if ($cut)
         {
-            $k = is_array($st) ? mel_merge_key($st, $mx['series']) : null;
+            $k = is_array($st) ? mel_merge_sized($mx, mel_merge_key($st, $mx['series'])) : null;
             $r = ($k && mel_merge_find($mx, $k)) || $twin >= 0 ? mel_row($st, $series) : null;
             if ($r && !mel_cin_wrong($r, $cin) && !mel_row_merge($rows, $mx, $r) && $twin >= 0)
             {
@@ -1975,6 +1975,8 @@ function mel_fetch($base, $id, $series, $cin = null)
     if ($mx['by_hash'] + $mx['by_name'] > 0)
         mel_log(sprintf('merged copies of a file on another service: %d (by infoHash %d, by name and size %d)',
             $mx['by_hash'] + $mx['by_name'], $mx['by_hash'], $mx['by_name']));
+    if ($mx['absorbed'] > 0)
+        mel_log(sprintf('one copy of a file given by two add-ons of a service: %d', $mx['absorbed']));
     if ($files > 0)
         mel_log(sprintf('one row of a file of several releases: %d rows into %d', $folded + $files, $files));
     $errors = mel_error_streams($j['streams']);
