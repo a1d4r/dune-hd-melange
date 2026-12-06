@@ -515,7 +515,8 @@ function mel_conf_step_comet($u, $base)
     {
         if (is_object($x) && isset($x->instanceId, $x->type, $x->options) && $x->instanceId === 'comet' &&
             $x->type === 'comet' && is_object($x->options) && isset($x->options->url) && is_string($x->options->url) &&
-            rtrim($x->options->url, '/') === MEL_CONF_COMET_URL)
+            // The address of the template before this migration; frozen, not to follow MEL_CONF_COMET_URL.
+            rtrim($x->options->url, '/') === 'https://cometfortheweebs.midnightignite.me')
         {
             unset($x->options->url);
             $ch = true;
