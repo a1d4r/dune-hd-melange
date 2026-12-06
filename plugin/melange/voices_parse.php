@@ -278,7 +278,8 @@ function mel_voices_parse($s, $tails = true)
 // Russian marks of a name: array(the Russian voice of rutracker: 'int' of
 // "RUS(int)" (in the file), 'ext' of "RUS(ext)" (a file of its own), ''
 // none; Russian subtitles: "Rus Sub", "Sub (Eng, Rus)", "Sub Rus", "русские
-// субтитры"; a Ukrainian mark: "Ukr", "2xUkr", "UKR", "(УКР.)", "украинский"
+// субтитры", the lists of anime releases "multisubs:eng,…,rus", "[Multiple
+// Subtitle] [ENG][POR-BR]…[RUS]"; a Ukrainian mark: "Ukr", "2xUkr", "UKR", "(УКР.)", "украинский"
 // - as JacRed marks a release ukr). "JAP+Sub, RUS(ext)" has no Russian subtitles.
 /**
  * @param string $s
@@ -293,6 +294,8 @@ function mel_voices_ru_marks($s)
     $ru = preg_match('/(?<![\p{L}\p{N}])rus\s?\((int|ext)(?:\/(?:int|ext))?\)/iu', $s, $m) ? strtolower($m[1]) : '';
     $subs = preg_match('/(?<![\p{L}\p{N}])(?:rus[\s.\-+_]?subs?(?![\p{L}\p{N}])|' .
         'sub(?:s|titles)?[\s,:\-|._]*\(?\s*(?:[a-z]{3}\s*[,\/._]\s*)*rus(?![\p{L}\p{N}])(?!\s?\((?:int|ext))|' .
+        'multi[\s._-]?subs?[\s:=]*(?:[a-z]{2,3}(?:-[a-z]{2})?\s*[,\/.+]\s*)*rus(?![\p{L}\p{N}])(?!\s?\((?:int|ext))|' .
+        '\[\s*multiple[\s._-]subtitles?\s*\]\s*(?:\[\s*[a-z]{2,3}(?:-[a-z]{2})?\s*\]\s*)*\[\s*rus\s*\]|' .
         'русск\p{L}*\s+субтитр|субтитр\p{L}*[\s:]*русск)/iu', $s) === 1;
     return array($ru, $subs, $ukr);
 }
