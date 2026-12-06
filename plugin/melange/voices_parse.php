@@ -1381,8 +1381,8 @@ function mel_voices_dub_first($v)
 }
 
 // Voices of the names of a row, the languages of their subtitle lists
-// (mel_voices_subs_langs) and the name shown without JacRed's tails; only
-// for the rows listed (two parses a row).
+// (mel_voices_subs_langs) and the name shown without JacRed's tails, of its
+// releases too; only for the rows listed (two parses a row).
 /**
  * @param MelRow $r
  * @return MelRow
@@ -1411,6 +1411,18 @@ function mel_row_voices($r)
         $r['voices']['ua'] = true;
     if (isset($p[$r['label']]) && $p[$r['label']]['name'] !== '')
         $r['label'] = $p[$r['label']]['name'];
+    // The label of each release too (mel_row_release puts it on top: the window of TorrServer, INFO of the player).
+    if (isset($r['releases']))
+    {
+        $rels = array();
+        foreach ($r['releases'] as $x)
+        {
+            if (isset($p[$x['label']]) && $p[$x['label']]['name'] !== '')
+                $x['label'] = $p[$x['label']]['name'];
+            $rels[] = $x;
+        }
+        $r['releases'] = $rels;
+    }
     unset($r['names']);
     return $r;
 }
