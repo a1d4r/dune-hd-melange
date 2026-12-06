@@ -575,6 +575,21 @@ function mel_service_name($id)
     return preg_match('/^[A-Za-z0-9._-]{1,20}\z/', $id) ? $id : '';
 }
 
+// Tracker $tr of a row as JacRed names it: a name of the same tracker in another add-on (MediaFusion, Comet, Torrentio:
+// "RuTracker.RU", "RuTor", "BitRu", "NoNaMe Club"), any case, -> that of JacRed (lower case); another as it is. Before
+// the repeats of a row are merged, so "rutracker, RuTracker.RU" is one (mel_twin_trackers of the releases too).
+/**
+ * @param string $tr
+ * @return string
+ */
+function mel_tracker_name($tr)
+{
+    $jr = array('rutracker' => 'rutracker', 'rutracker.ru' => 'rutracker', 'rutor' => 'rutor', 'bitru' => 'bitru',
+        'nnmclub' => 'nnmclub', 'noname club' => 'nnmclub');
+    $key = mb_strtolower($tr, 'UTF-8');
+    return isset($jr[$key]) ? $jr[$key] : $tr;
+}
+
 // One playable stream -> row; null for errors, statistics, no http(s) URL
 // unless an infoHash (a P2P stream: played through TorrServer).
 // The row, as Mel::$state['rows'] keeps it (main.php, playback.php, jacred.php,
@@ -623,9 +638,9 @@ function mel_service_name($id)
 //                the file itself, at most 30 of a stream (a row of copies: those of each copy,
 //                mel_row_merge); mel_row_langs confirms them in a row without the languages of
 //                tracks. None on a server without the field
-//   trackers     indexers, each the last segment of an "A|B|Tracker" chain; a repeat
-//                in another case dropped, the first spelling kept; none: those of JacRed of
-//                its infoHash (mel_jacred)
+//   trackers     indexers, each the last segment of an "A|B|Tracker" chain, a tracker of JacRed by its name
+//                there (mel_tracker_name); a repeat in another case dropped, the first spelling kept; none:
+//                those of JacRed of its infoHash (mel_jacred)
 //   addon        streamData.addon: the name of the AIOStreams add-on ("DMM Cast"), at most 60
 //                characters; shown where there are no trackers
 //   addons       add-ons that found the same release (mel_addons, of streamData.sources):
@@ -746,7 +761,7 @@ function mel_row($st, $series)
     foreach (explode(',', mel_str($sd, 'indexer')) as $tr)
     {
         $seg = array_filter(array_map('trim', explode('|', $tr)), 'strlen');
-        $tr = $seg ? strval(end($seg)) : '';
+        $tr = $seg ? mel_tracker_name(strval(end($seg))) : '';
         $key = mb_strtolower($tr, 'UTF-8');
         if ($tr === '' || isset($seen[$key]))
             continue;
