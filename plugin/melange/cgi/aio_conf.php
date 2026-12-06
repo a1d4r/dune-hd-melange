@@ -21,6 +21,9 @@ define('MEL_CONF_TEMPLATE_P2P', 'aio_template_p2p.json');
 // Magnetio: its server; the releases it gives, the best seeded (its default: 10).
 define('MEL_CONF_MAGNETIO_URL', 'https://magnetio.peterdsp.dev');
 define('MEL_CONF_MAGNETIO_LIMIT', 100);
+// Comet: its server in the configs on the servers other than MEL_AIO_SERVER_MELANGE (mel_conf_template);
+// on that one the template has none, the server gives its own (COMET_URL there), as with Torz.
+define('MEL_CONF_COMET_URL', 'https://cometfortheweebs.midnightignite.me');
 
 // A reply of /api/v1/user: 1 MB at most; 20 s a request (POST and PUT took
 // about a second). The page and the quick setup of the plugin.
@@ -135,8 +138,8 @@ function mel_conf_soft_on($c)
 // only; one of P2P (aio_tpl_p2p): the fields of MEL_CONF_TEMPLATE_P2P over,
 // those of an object into it) for the AIOStreams server $base ('' - none: P2P with Magnetio;
 // one of mel_conf_p2p_torznab: P2P with Torznab in the place of Magnetio; the tier
-// "Не подтверждены" on, mel_conf_soft_on, in either mode)
-// as an object, null when unreadable or no such template. No $base on
+// "Не подтверждены" on, mel_conf_soft_on, in either mode; Comet with MEL_CONF_COMET_URL but on
+// MEL_AIO_SERVER_MELANGE) as an object, null when unreadable or no such template. No $base on
 // purpose: the template with Magnetio whatever the server (the patch of a
 // P2P config made with Magnetio, mel_cgi_aio_sync; mel_conf_tpl_of). Such a
 // template has no softMatching: good as the source of a preset only ($tpl_patch
@@ -160,6 +163,9 @@ function mel_conf_template($id = 'addons', $base = '')
         mel_conf_obj($j, $k)->addons = array(mel_conf_jacred_id($j));
     if ($torznab)
         mel_conf_soft_on($j);
+    $x = mel_conf_find($j->presets, 'instanceId', 'comet');
+    if ($x && $base !== MEL_AIO_SERVER_MELANGE)
+        mel_conf_obj($x, 'options')->url = MEL_CONF_COMET_URL;
     if (mel_tpl_p2p($id))
     {
         $o = mel_conf_decode(@file_get_contents(dirname(__FILE__) . '/' . MEL_CONF_TEMPLATE_P2P));
@@ -390,7 +396,7 @@ function mel_conf_patch($c, $tpl, $p)
 // (mel_conf_migrate) and by "Сохранить" (mel_cgi_aio_sync, before
 // mel_conf_patch). The schema a config is at: data_dir/aio_conf_mig, not
 // settings.json (a write there moves saved_at; an import would bring old marks).
-define('MEL_CONF_SCHEMA', 4);
+define('MEL_CONF_SCHEMA', 5);
 define('MEL_CONF_MIG_FILE', 'aio_conf_mig');
 
 // The migrations by the schema each brings a config to: the names of the steps,
@@ -405,7 +411,7 @@ define('MEL_CONF_MIG_FILE', 'aio_conf_mig');
  */
 function mel_conf_migrations()
 {
-    return array(1 => 'dedup', 2 => 'both', 3 => 'library', 4 => 'tier');
+    return array(1 => 'dedup', 2 => 'both', 3 => 'library', 4 => 'tier', 5 => 'comet');
 }
 
 // 1 (0.56.0): a copy of a cached file per service (one service: the same as
@@ -490,6 +496,33 @@ function mel_conf_step_tier($u, $base)
         return false;
     mel_conf_soft_on($u);
     return true;
+}
+
+// 5: no address of Comet (instanceId comet) on MEL_AIO_SERVER_MELANGE only - the server gives its own
+// (COMET_URL there), as with Torz. Only the old address of the template (a trailing slash or not); another
+// one set by hand stays. Elsewhere the template keeps the address (mel_conf_template).
+/**
+ * @param object $u
+ * @param string $base
+ * @return bool
+ */
+function mel_conf_step_comet($u, $base)
+{
+    if ($base !== MEL_AIO_SERVER_MELANGE)
+        return false;
+    $ch = false;
+    foreach (isset($u->presets) && is_array($u->presets) ? $u->presets : array() as $x)
+    {
+        if (is_object($x) && isset($x->instanceId, $x->type, $x->options) && $x->instanceId === 'comet' &&
+            $x->type === 'comet' && is_object($x->options) && isset($x->options->url) && is_string($x->options->url) &&
+            // The address of the template before this migration; frozen, not to follow MEL_CONF_COMET_URL.
+            rtrim($x->options->url, '/') === 'https://cometfortheweebs.midnightignite.me')
+        {
+            unset($x->options->url);
+            $ch = true;
+        }
+    }
+    return $ch;
 }
 
 // The migrations after the schema $from applied to $u in place (a config of

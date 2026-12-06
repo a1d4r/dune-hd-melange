@@ -43,8 +43,7 @@
         "removeTrash": true,
         "scrapeDebridAccountTorrents": false,
         "useMultipleInstances": true,
-        "mediaTypes": [],
-        "url": "https://cometfortheweebs.midnightignite.me"
+        "mediaTypes": []
       }
     },
     {
