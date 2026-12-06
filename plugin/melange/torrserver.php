@@ -642,6 +642,7 @@ function mel_ts_pick($files, $r, $s, $e, $one_season = false, $n = 0)
 }
 
 // The stream URL of file $f of torrent $hash for the player ($what 'play'), or the one of its preload ('preload').
+// To the player only through mel_ts_player_url(), else the login of the TorrServer is lost.
 /**
  * @param string $base
  * @param string $hash

@@ -300,7 +300,7 @@ function mel_play($st, $r, $pos, $ts = null, $lazy = false, $pre = null, $from =
     if ($e > 0)
     {
         // A stream to read only when it is a file: the CDN of Debrid or TorrServer, its URL with &play (else no stream).
-        $mk = mel_markers($mv['imdb'], $s, $e, mel_row_duration($r), $ts || $ready ? $url : '', $ts ? Mel::$settings['ts_auth'] : '');
+        $mk = mel_markers($mv['imdb'], $s, $e, mel_row_duration($r), $ts || $ready ? $url : '', $auth);
         if ($mk)
             $ser[PluginVodSeriesInfo::markers] = $mk;
         mel_cw_note($ser, $mk, $mv['dune_id'], $s, $e);
