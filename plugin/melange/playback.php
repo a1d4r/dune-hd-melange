@@ -1672,7 +1672,8 @@ function mel_release_row($rows, $hash, $s, $e, $n = 0)
 // Row $r of list $st takes the bar of its release (mel_gc_share, mel_gc_bar_update), as the cursor does
 // (mel_release_row: a row with the episode first). A key of mel_nf_key (mel_rel_nf) comes in several rows of one list,
 // the files of one release: the episode, its opening, the extras - of them only those with the episode of the list in
-// the file (mel_has_ep), if any has it; none has: all of them. An infoHash, a movie: every row of it, as before.
+// the file (mel_has_ep), if any has it (the key among its mel_row_rels: a row with an infoHash that absorbed the stream of
+// the episode too); none has: all of them. An infoHash, a movie: every row of it, as before.
 /**
  * @param MelState $st
  * @param MelRow $r
@@ -1688,7 +1689,7 @@ function mel_row_takes_bar($st, $r)
         return true;
     foreach ($st['rows'] as $o)
     {
-        if (mel_has_ep($o, $s, $e, $n) && mel_row_rel($o) === $rel)
+        if (mel_has_ep($o, $s, $e, $n) && in_array($rel, mel_row_rels($o), true))
             return false;
     }
     return true;
@@ -2425,9 +2426,11 @@ function mel_next_pick($in)
     {
         mel_next_prof($in);
         $p = mel_next_params($in);
-        $res = $p ? mel_next_fetch($p[0], $p[1], $p[2]) : array('error' => 'err_list_expired', 'detail' => '');
+        if (!$p)
+            return mel_stop_and(mel_oc_after_stop(mel_error('err_list_expired', ''), ''));
+        $res = mel_next_fetch($p[0], $p[1], $p[2]);
         if (isset($res['error']))
-            return mel_stop_and(mel_oc_after_stop(mel_error($res['error'], $res['detail']), $p ? $p[0] : ''));
+            return mel_stop_and(mel_oc_after_stop(mel_error($res['error'], $res['detail']), $p[0]));
         $st = $res['st'];
     }
     Mel::$next = null;
