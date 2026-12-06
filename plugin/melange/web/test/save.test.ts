@@ -222,6 +222,14 @@ describe("a login and password in the TorrServer address (0.45.0)", () => {
     expect(dirty(page)).toBe("");
   });
 
+  test("https (as http): to their fields, the address without them, its scheme as typed", async () => {
+    const page = open("filled");
+    page.type(ID.ts, "HTTPS://user:p@ss@ts.example.com");
+    page.replies.push(STAY);
+    await save(page);
+    expect([ts(page), dirty(page)]).toEqual([["HTTPS://ts.example.com", "user", "p@ss"], ""]);
+  });
+
   test("none in it, a '/' before the last '@', a failed save: the fields as typed", async () => {
     const page = open("filled");
     page.type(ID.ts, "http://u:p@192.0.2.5:8090/@x");

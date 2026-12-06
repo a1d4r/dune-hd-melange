@@ -775,8 +775,8 @@ function mel_tsl_step($d, $sec, $rg, $j)
 
 // One "get" of run $d, $sec s since its start, and its step (mel_tsl_step); a preload asked there (mel_ts_preload_file)
 // -> play at once or wait for it -> array(what now: play, files, error, wait; the run after it; why; the detail; the
-// files of file_stats; the TorrentStatus). A request of 2 s at most, of the preload 0.3 s: a tick holds php_server no
-// longer. A 404 of "get" (tsl_err_gone of the step): TorrServe Silo there now (mel_ts_silo, one request more, 2 s; an
+// files of file_stats; the TorrentStatus). A request of 2 s at most, of the preload 0.3 s (https: MEL_TS_TLS_S more
+// each): a tick holds php_server no longer. A 404 of "get" (tsl_err_gone of the step): TorrServe Silo there now (mel_ts_silo, one request more, 2 s; an
 // entry of memory or of the copy of the row gets no read of the list, that would say it) - ts_err_silo, the torrent is
 // not gone; a "get" answered 200 gets no ping.
 /**

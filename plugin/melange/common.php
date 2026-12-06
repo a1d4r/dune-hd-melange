@@ -217,9 +217,9 @@ function mel_server_conf($a)
 // "Watch via TorrServer" (0.31.0): no address set -> the TorrServe app of this Dune.
 define('MEL_TS_DEFAULT', 'http://127.0.0.1:8090');
 
-// TorrServer address as typed or stored: [http://]host[:port][/] -> 'http://host:port'
-// (port 8090 when none, as Online movies), '' for empty, null when it does
-// not fit (https, a path, a query, a user).
+// TorrServer address as typed or stored: [http(s)://]host[:port][/] -> 'scheme://host:port'
+// (http when no scheme; port 8090 when none, as Online movies, 443 of https),
+// '' for empty, null when it does not fit (another scheme, a path, a query, a user).
 /**
  * @param mixed $s
  * @return string|null
@@ -231,10 +231,11 @@ function mel_ts_addr($s)
     $s = trim($s, MEL_TRIM);
     if ($s === '')
         return '';
-    if (strlen($s) > 300 || !preg_match('~^(?:(?i)http://)?([A-Za-z0-9.\-]+)(?::([0-9]{1,5}))?/?\z~', $s, $m))
+    if (strlen($s) > 300 || !preg_match('~^(?:((?i)https?)://)?([A-Za-z0-9.\-]+)(?::([0-9]{1,5}))?/?\z~', $s, $m))
         return null;
-    $port = isset($m[2]) ? intval($m[2]) : 8090;
-    return $port >= 1 && $port <= 65535 ? 'http://' . strtolower($m[1]) . ":$port" : null;
+    $scheme = $m[1] !== '' ? strtolower($m[1]) : 'http';
+    $port = isset($m[3]) ? intval($m[3]) : ($scheme === 'https' ? 443 : 8090);
+    return $port >= 1 && $port <= 65535 ? "$scheme://" . strtolower($m[2]) . ":$port" : null;
 }
 
 // The stored address ('' for none) -> the TorrServer to use.
@@ -351,7 +352,7 @@ function mel_ts_auth($user, $pass)
     return $user !== '' ? "$user:$pass" : '';
 }
 
-// An address typed as [http://]login:password@host[:port] -> array(the
+// An address typed as [http(s)://]login:password@host[:port] -> array(the
 // address without them, login, password) as typed (unchecked; no ':' - an
 // empty password); no '@', no login before it (:p@h) or a '/', '?', '#' there
 // (a path, not a login: http://u:p@host/@x) -> array($s, null, null), a bad
@@ -363,7 +364,7 @@ function mel_ts_auth($user, $pass)
 function mel_ts_userinfo($s)
 {
     $at = strrpos($s, '@');
-    $pre = preg_match('~^http://~i', $s) ? 7 : 0;
+    $pre = preg_match('~^https?://~i', $s, $sm) ? strlen($sm[0]) : 0;
     if ($at === false || $at <= $pre)
         return array($s, null, null);
     $ui = substr($s, $pre, $at - $pre);

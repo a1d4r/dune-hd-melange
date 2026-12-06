@@ -19,7 +19,8 @@ define('MEL_TS_TICKS', 60);
 // A start from 0: before the player the preload of its file (mel_ts_preload), the window till
 // MEL_TS_BUF of it in the cache of TorrServer - the player of the Dune waits for as much itself, on a black
 // screen. Or till MEL_TS_BUF_SHARE of a smaller preload_size; none after MEL_TS_PRE_TICKS ticks: the player.
-// The request of the preload waits MEL_TS_PRE_S: it only has to reach TorrServer.
+// The request of the preload waits MEL_TS_PRE_S: it only has to reach TorrServer (https: after the handshake, MEL_TS_TLS_S
+// at most; TorrServer holds the request - the tick takes all MEL_TS_TLS_S + MEL_TS_PRE_S there).
 define('MEL_TS_BUF', 33554432);
 define('MEL_TS_BUF_SHARE', 0.98);
 define('MEL_TS_PRE_TICKS', 5);

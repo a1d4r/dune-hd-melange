@@ -1126,8 +1126,8 @@ function mel_cgi_form($t, $v, $errors, $saved, $imported = 0, $rows = false)
             'Torrents of your config play via TorrServer.') . '</p>' .
             mel_cgi_input($f['ts'], mel_cgi_l('Адрес TorrServer', 'TorrServer address'), $v['ts'],
                 mel_cgi_l('Приложение на этой Дюне', 'The app on this Dune'), mel_cgi_chk('tsb', 'tsr')) .
-            '<p class="hint">' . mel_cgi_l('Пусто — приложение TorrServe на Дюне; свой — http://хост:порт',
-            'Empty - the TorrServe app on the Dune; your own - http://host:port') . '</p>' .
+            '<p class="hint">' . mel_cgi_l('Пусто — приложение TorrServe на Дюне; свой — http(s)://хост:порт',
+            'Empty - the TorrServe app on the Dune; your own - http(s)://host:port') . '</p>' .
             mel_cgi_input($f['ts_user'], mel_cgi_l('Логин', 'Login'), $v['ts_user'], '') .
             mel_cgi_input($f['ts_pass'], mel_cgi_l('Пароль', 'Password'), $v['ts_pass'],
                 mel_cgi_l('Если TorrServer просит вход. Можно и в адресе: логин:пароль@хост:порт',

@@ -160,7 +160,7 @@ class Mel
     // mel_jacred_own_confs(): the own JacRed, chosen or not, for the mask of the log;
     // 'servers' - mel_server_conf() list of "Download to server", 'pw' - their
     // passwords and the keys of the services. Hidden in the log. 'ts' - the
-    // TorrServer to use, http://host:port (mel_ts_base); 'ts_auth' - its
+    // TorrServer to use, http(s)://host:port (mel_ts_base); 'ts_auth' - its
     // "login:password" for Basic auth and the userinfo of the player URL
     // (mel_ts_player_url) ('' none; the password hidden in the log);
     // 'ts_save' - save_to_db of its add (ts_save of the settings). 'markers' -
