@@ -375,8 +375,8 @@ parameters:
         # name · S2 E4 · the episode; '' of a movie); foot, the text under the list.
         MelLibWin: "array{copies: list<MelLibCopy>, at: int, mode: 'first'|'menu', s: int, e: int, cur: string, top: int, share: float, facts: string, foot: string}"
         # The window of the full text over the own card (T2, MelOvl::$st['tw'], view_card_text.php): its title, facts (the line
-        # under it), text (the whole), at (the first line of its page shown), ui (the language), dim (the shade of the record).
-        MelOcText: 'array{title: string, facts: string, text: string, at: int, ui: string, dim: string}'
+        # under it), text (the whole), top (the first line of its page shown), ui (the language), dim (the shade of the record).
+        MelOcText: 'array{title: string, facts: string, text: string, top: int, ui: string, dim: string}'
         # The window of the copies the first tick of the screen of an own card opens over it (MelOcCard lw_auto: "Continue"
         # of the native with a copy to choose, mel_lib_win_card; its mode first): its copies (2+, the best first), s, e the
         # episode (-1 of a movie).

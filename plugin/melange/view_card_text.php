@@ -41,19 +41,17 @@ function mel_oc_text_on($c, $l, $pos)
         'facts' => MelKit::facts_text($l['kit']['d']), 'text' => mel_oc_desc($c), 'cut' => $cut);
 }
 
-// The item of «Действия» of card $c ($key) at place $pos of layout $l (H4): «Описание серии» (of the episode in focus),
-// «Описание сериала», «Описание фильма» with the icon info and the key INFO at its right - only when the text there is
-// cut (mel_oc_text_on); its act card_info, as INFO.
+// The item of «Действия» of card $c ($key) by the text $t of its place (mel_oc_text_on; H4): «Описание серии» (of the
+// episode in focus), «Описание сериала», «Описание фильма» with the icon info and the key INFO at its right - only when
+// that text is cut; its act card_info, as INFO.
 /**
  * @param string $key
  * @param MelOcCard $c
- * @param MelOcNav $l
- * @param MelOcPos $pos
+ * @param array{kind: string, title: string, facts: string, text: string, cut: bool} $t
  * @return list<MelKpItem>
  */
-function mel_oc_text_items($key, $c, $l, $pos)
+function mel_oc_text_items($key, $c, $t)
 {
-    $t = mel_oc_text_on($c, $l, $pos);
     if (!$t['cut'])
         return array();
     return array(array('id' => 'text', 'label' => mel_tr($c['ui'], "card_text_{$t['kind']}"), 'icon' => 'k_icon_info',
@@ -74,7 +72,7 @@ function mel_oc_text_open($key, $c, $l, $pos)
 {
     $scr = mel_oc_scr_of($key, $c, $l, $pos);
     $t = mel_oc_text_on($c, $l, $pos);
-    $tw = array('title' => $t['title'], 'facts' => $t['facts'], 'text' => $t['text'], 'at' => 0, 'ui' => $c['ui'],
+    $tw = array('title' => $t['title'], 'facts' => $t['facts'], 'text' => $t['text'], 'top' => 0, 'ui' => $c['ui'],
         'dim' => isset($scr['dim']) ? $scr['dim'] : '');
     $w = mel_oc_text_box($tw);
     mel_log("card: own $key: the full text of the {$t['kind']}" . ($t['cut'] ? '' : ', not cut') . ', ' .
@@ -90,7 +88,7 @@ function mel_oc_text_open($key, $c, $l, $pos)
 function mel_oc_text_box($tw)
 {
     return MelKit::text_box(array('id' => MEL_OC_TW, 'dim' => $tw['dim'], 'title' => $tw['title'], 'facts' => $tw['facts'],
-        'text' => $tw['text'], 'top' => $tw['at'], 'buttons' => array(array('label' => mel_tr($tw['ui'], 'setup_close'),
+        'text' => $tw['text'], 'top' => $tw['top'], 'buttons' => array(array('label' => mel_tr($tw['ui'], 'setup_close'),
         'icon' => 'k_icon_x', 'state' => 'focus'))));
 }
 
@@ -141,7 +139,7 @@ function mel_oc_text_input($in)
     $w = mel_oc_text_box($tw);
     if ($w[$k] === $w['top'])
         return null;
-    $tw['at'] = $w[$k];
+    $tw['top'] = $w[$k];
     $st['tw'] = $tw;
     mel_ovl_set($st);
     $w = mel_oc_text_box($tw);

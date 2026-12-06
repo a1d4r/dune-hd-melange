@@ -1547,12 +1547,13 @@ class MelKit extends MelKitComp
     // title in 2 lines at most -, the buttons). Under the head by stack:
     //   -s- the facts {id}_facts (MEL_K_PX_SECONDARY, text 2: «S1 E3 · 11 февраля 2008 · 49 мин»; '' or none: no
     //       block), one line cut with «…»;
-    //   -m- the text {id}_text (MEL_K_PX_DESCRIPTION, text 2, MEL_K_STEP_DIALOG_TEXT a line; '' or none: no block),
-    //       wrapped MEL_K_GAP_M short of the right pad (the room of the bar, whatever the length): all of it when it
-    //       fits MEL_K_DIALOG_TEXT_LINES lines (the window as high as the text), else a page of that many from line top
-    //       (pages: kept within them, the last page full) and at the right pad the scroll bar (bar scroll,
-    //       MEL_K_PANEL_SCROLL_W wide, as high as the page; both hung from their tops) with its thumb {id}_thumb at the
-    //       page - every page as high, so a key changes the page by the children of the group.
+    //   -m- the text {id}_text (MEL_K_PX_DESCRIPTION, text 2, MEL_K_STEP_DIALOG_TEXT a line; '', none or blanks
+    //       alone - no line of the wrap: no block), wrapped MEL_K_GAP_M short of the right pad (the room of the bar,
+    //       whatever the length): all of it when it fits MEL_K_DIALOG_TEXT_LINES lines (the window as high as the
+    //       text), else a page of that many from line top (pages: kept within them, the last page full) and at the
+    //       right pad the scroll bar (bar scroll, MEL_K_PANEL_SCROLL_W wide, as high as the page; both hung from their
+    //       tops) with its thumb {id}_thumb at the page - every page as high, so a key changes the page by the children
+    //       of the group.
     // $v: id, dim (see frame), title, facts, text, top, buttons (as dialog). -> it, the window (as dialog); top, the
     // first line shown; up, down: the first line of the page before and after (top itself: none).
     /**
@@ -1574,11 +1575,11 @@ class MelKit extends MelKitComp
         }
         $text = isset($v['text']) ? mel_clean(self::utf8((string) $v['text'])) : '';
         $out = array('top' => 0, 'up' => 0, 'down' => 0);
-        if ($text !== '')
+        $px = MEL_K_PX_DESCRIPTION;
+        $lines = $text !== '' ? self::wrap($text, $px, MEL_K_FACE_REGULAR, $f['tw'] - MEL_K_GAP_M, PHP_INT_MAX) : array();
+        if ($lines)
         {
-            $px = MEL_K_PX_DESCRIPTION;
             $step = MEL_K_STEP_DIALOG_TEXT;
-            $lines = self::wrap($text, $px, MEL_K_FACE_REGULAR, $f['tw'] - MEL_K_GAP_M, PHP_INT_MAX);
             // A line from the top of its capitals to its descenders; the lines a step apart.
             $one = self::text($lines[0], $px, MEL_K_C_TEXT2);
             $lh = $one['bottom'] - $one['top'];

@@ -1371,7 +1371,8 @@ function mel_oc_src_items($key, $c, $l, $pos)
 // The panel "Действия" of card $c ($key) at place $pos of layout $l (owner 27.11.2026), four groups: of what
 // "Смотреть" plays - "Смотреть из" (mel_oc_src_items), "Описание сериала / фильма" of a text cut on the screen
 // (mel_oc_text_items, H4 of round c7b), "Копия на диске" (mel_oc_lib_menu_items); the marks of the episode in focus in
-// the row, after "Описание серии" of its text cut (mel_oc_mark_items; of a movie its mark, mel_oc_movie_mark_items);
+// the row, after "Описание серии" of its text cut (of the kind ep of mel_oc_text_on: the place of the item by the text,
+// not by the zone; mel_oc_mark_items; of a movie its mark, mel_oc_movie_mark_items);
 // "Карточка Дюны" (mel_oc_dune_items); "Настройки Melange". A group of no item is left out (mel_kp_frame).
 /**
  * @param string $key
@@ -1382,8 +1383,9 @@ function mel_oc_src_items($key, $c, $l, $pos)
  */
 function mel_oc_actions($key, $c, $l, $pos)
 {
-    $text = mel_oc_text_items($key, $c, $l, $pos);
-    $ep = $pos['z'] === 'row' ? $text : array();
+    $t = mel_oc_text_on($c, $l, $pos);
+    $text = mel_oc_text_items($key, $c, $t);
+    $ep = $t['kind'] === 'ep' ? $text : array();
     return array('title' => mel_tr($c['ui'], 'gc_actions'), 'groups' => array(
         array_merge(mel_oc_src_items($key, $c, $l, $pos), $ep ? array() : $text, mel_oc_lib_menu_items($key, $c, $l, $pos)),
         array_merge($ep, $l['kind'] === 'movie' ? mel_oc_movie_mark_items($key, $c) :
