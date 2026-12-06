@@ -603,8 +603,9 @@ function mel_service_name($id)
 //   expr         name of the AIOStreams expression the stream matched, at most
 //                60 characters: the first ranked one, else streamExpressionMatched
 //                .name; the list shows it in place of the trackers
-//   network      parsedFile.network: the platform of a WEB-DL or WEBRip ("Netflix"), at most 60 characters; ''
-//                of another quality (the parser takes "Crunchyroll" anywhere in a name, also of a voice studio)
+//   network      parsedFile.network: the platform of a WEB-DL, WEBRip or WEB-DLRip ("Netflix"; the parser of AIOStreams
+//                calls a WEB-DLRip HDRip), at most 60 characters; '' of another quality (the parser takes
+//                "Crunchyroll" anywhere in a name, also of a voice studio)
 //   pack         a season pack: the folder size when it is bigger than the file, else 0.0
 //   rate         bit rate, bit/s, 0.0 for none; rate_approx: the estimate of the
 //                description (shown with "≈"); rate_src: its source, '' for none
@@ -780,7 +781,8 @@ function mel_row($st, $series)
         'subs' => array_values($subs),
         'group' => mel_cut($group, 60),
         'expr' => mel_cut($ranked !== '' ? $ranked : $expr, 60),
-        'network' => in_array(mel_str($pf, 'quality'), array('WEB-DL', 'WEBRip'), true) ?
+        'network' => in_array(mel_str($pf, 'quality'), array('WEB-DL', 'WEBRip'), true) ||
+            (mel_str($pf, 'quality') === 'HDRip' && preg_match('/web[ .\-_]?dl[ .\-_]?rip/i', "$file $folder")) ?
             mel_cut(mel_str($pf, 'network'), 60) : '',
         'pack' => $series && $pack > mel_num($size) * 1.05 ? $pack : 0.0,
         'rate' => $rate,
