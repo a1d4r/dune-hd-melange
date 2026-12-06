@@ -399,7 +399,8 @@ function mel_info_audio($r, $pf)
 
 // Subtitles of row $r, null without any: the label with the count of all,
 // the tracks of parsedFile.subtitleTracks (mel_info_wrap_tracks in the lines
-// of a column), else the languages (JacRed, parsedFile.subtitles) joined by
+// of a column; Russian ones first), then the languages of mel_row_subs none of
+// them has; else the languages (JacRed, parsedFile.subtitles) joined by
 // ", " (mel_row_subs); the lines the middle column gives them at most: all of the tracks,
 // MEL_INF_SUBS_MIN of the languages.
 /**
@@ -415,6 +416,22 @@ function mel_info_subs($r, $pf, $tt)
     // so a track cut at them is whole nowhere. A track is a line at least:
     // past $max + 1 of them none is wrapped.
     $max = mel_info_room(mel_info_col(1, '', array(), MEL_INF_COLS_Y), false);
+    // Tracks of the language of the mark (Russian) first, each part as in the file (the owner 06.12.2026).
+    $mark = mel_subs_mark_lang();
+    $first = array();
+    $rest = array();
+    $have = array();
+    foreach ($all as $t)
+    {
+        $l = mel_str($t, 'lang');
+        $c = $l !== '' ? mel_lang_code($l) : '';
+        $have[$c] = true;
+        if ($c === $mark)
+            $first[] = $t;
+        else
+            $rest[] = $t;
+    }
+    $all = array_merge($first, $rest);
     $out = array();
     foreach (array_slice($all, 0, $max + 1) as $t)
     {
@@ -423,8 +440,13 @@ function mel_info_subs($r, $pf, $tt)
             mel_info_clean(mel_str($t, 'title')), isset($t['default']) && $t['default'] === true);
     }
     $subs = mel_row_subs($r);
-    // The language only the names tell (mel_row_subs) after the tracks too.
-    $more = $out ? array_diff($subs, $r['subs']) : array();
+    // The languages of none of the tracks (of the names, JacRed) after them.
+    $more = array();
+    foreach ($out ? $subs : array() as $c)
+    {
+        if (!isset($have[$c]))
+            $more[] = $c;
+    }
     foreach ($more as $c)
         $out[] = mel_info_track($c, '', '', '', false);
     if (!$out && !$subs)

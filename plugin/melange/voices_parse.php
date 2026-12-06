@@ -302,18 +302,22 @@ function mel_voices_ru_marks($s)
 
 // The subtitle lists of anime releases in names $names ("[Multiple Subtitle] [ENG][POR-BR]…[RUS]", "multisubs:eng,…,rus";
 // "RUS(int)" after one is a voice, not of the list) -> array(their languages: codes of mel_iso_lang of the codes of 3
-// letters, the region dropped - "POR-BR" PT, an unknown code none, one of 2 letters none ("[BD]"); those of them the
-// names tell outside the lists too: a word of 3 letters as a code "ENG", a longer one as a name "English").
+// letters, a region as mel_lang_code has it ("POR-BR" PT-BR, "SPA-LA" LAT, as parsedFile.subtitles), another one
+// dropped ("ENG-US" EN), an unknown code none, one of 2 letters none ("[BD]"); the languages of the lists that are no
+// voices: those codes and the ones without the region (parsedFile.languages has "POR-BR" as Portuguese), but for
+// those the names tell outside the lists too: a word of 3 letters as a code "ENG", a longer one as a name "English").
 /**
  * @param list<string> $names
  * @return array{list<string>, list<string>}
  */
 function mel_voices_subs_langs($names)
 {
+    static $regions = array('por-br' => 'Portuguese (Brazil)', 'spa-la' => 'Latino');
     $tok = '[a-z]{2,3}(?:-[a-z]{2})?';
     $re = '/\[\s*multiple[\s._-]subtitles?\s*\]((?:\s*\[\s*' . $tok . '\s*\])+)|(?<![\p{L}\p{N}])multi[\s._-]?subs?' .
         '[\s:=]*((?:' . $tok . '\s*[,\/.+]\s*)*' . $tok . ')(?![\p{L}\p{N}(])/iu';
     $list = array();
+    $drop = array();
     $rest = '';
     foreach ($names as $s)
     {
@@ -322,26 +326,24 @@ function mel_voices_subs_langs($names)
         foreach ($mm as $m)
         {
             preg_match_all('/(?<![a-z])([a-z]{3})(?:-[a-z]{2})?(?![a-z])/i', implode(' ', array_slice($m, 1)), $t);
-            foreach ($t[1] as $c)
+            foreach ($t[0] as $i => $x)
             {
-                $c = mel_iso_lang($c);
-                if ($c !== '')
-                    $list[$c] = $c;
+                $x = strtolower($x);
+                $p = mel_iso_lang($t[1][$i]);
+                $c = isset($regions[$x]) ? mel_lang_code($regions[$x]) : $p;
+                if ($c === '')
+                    continue;
+                $list[$c] = $drop[$c] = $drop[$p] = $c;
             }
         }
         $rest .= ' ' . preg_replace($re, ' ', $s);
     }
-    $named = array();
     if ($list && preg_match_all('/(?<![A-Za-z])[A-Za-z]{3,}(?![A-Za-z])/', $rest, $w))
     {
         foreach ($w[0] as $x)
-        {
-            $c = strlen($x) === 3 ? mel_iso_lang($x) : mel_lang_code(ucfirst(strtolower($x)));
-            if (isset($list[$c]))
-                $named[$c] = $c;
-        }
+            unset($drop[strlen($x) === 3 ? mel_iso_lang($x) : mel_lang_code(ucfirst(strtolower($x)))]);
     }
-    return array(array_values($list), array_values($named));
+    return array(array_values($list), array_keys($drop));
 }
 
 // "й", "ё", "ї" written with a combining mark ("Яроцкии\xCC\x86"): the PHP of the
@@ -1392,12 +1394,12 @@ function mel_row_voices($r)
     $r['voices'] = mel_voices($p);
     // The languages of the subtitle lists of its names are subtitles; without languages of tracks they leave its
     // languages, but those the names tell elsewhere too (the owner 06.12.2026).
-    list($ls, $named) = mel_voices_subs_langs($names);
+    list($ls, $drop) = mel_voices_subs_langs($names);
     if ($ls)
     {
         $r['subs'] = array_slice(array_values(array_unique(array_merge($r['subs'], $ls))), 0, 30);
         if (!mel_track_langs($r['tracks'], array()))
-            $r['langs'] = array_values(array_diff($r['langs'], array_diff($ls, $named)));
+            $r['langs'] = array_values(array_diff($r['langs'], $drop));
     }
     // BaibaKo's Ukrainian voice: "(УКР.)" in the folder or the file name.
     if (preg_match('/\(УКР\.?\)/u', implode(' ', $names)))
