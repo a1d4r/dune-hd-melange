@@ -21,8 +21,8 @@ define('MEL_CV_FR_URL', 'coll_fr:');
 class MelCvFr
 {
     // By the address of a screen of a franchise, the sel_state its tick (mel_cv_fr_load) put it anew in (of the
-    // collection: a search typed while the data changed, mel_cv_input): the view anew (plugin_replace_path gives none)
-    // takes it once.
+    // collection: a search typed while the data changed, mel_cv_input; its open of a type, mel_cv_open): the view anew
+    // (plugin_replace_path, an open give none) takes it once.
     /** @var array<string, string> */
     public static $load = array();
     // By the address of a screen of a franchise open, the movies of the server its view was built with (mel_cv_fr_hold;

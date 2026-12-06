@@ -13,7 +13,7 @@
 // Needs main.php, catalog.php, catalog_card.php, card_meta.php, view_card.php, view_card_series.php, view_card_lib.php
 // (mel_oc_lib_pick; mel_oc_lib, mel_oc_lib_shown of mel_lib_win_card), view_catalog.php, view_person.php, continue.php
 // (mel_cp_items), view_ts.php (MEL_TSL_URL, mel_tsl_on), ts_row.php (mel_tsr_tiles), disk_row.php (mel_disk_titles,
-// MEL_DISK_URL), source_profiles.php.
+// MEL_DISK_RID), view_coll.php (mel_cv_open), source_profiles.php.
 // PHP 5.3.6, firmware API only. Types in the PHPDoc: phpstan-types.neon of the repository.
 
 // The targets: fn - the handler of the link; id - the fields of an id it takes, exactly one of them given (none: no
@@ -464,8 +464,9 @@ function mel_dl_continue($q)
 
 // to=row: "Show all" (mel_catv_all_open) of row n of tab $q['tab'], counted as the main screen shows them: by the slots
 // of the tab (mel_cat_tab_slots of the saved manifest: those turned off or hidden not there), the row "Continue" when it
-// has tiles of the tab (mel_cp_items), "Мой список" when the list has titles of it, "На диске" when the library has
-// titles of it (mel_disk_titles) - the screens of all of them of the tab (mel_mlv_open of ENTER on their title) -, "На
+// has tiles of the tab (mel_cp_items), "Мой список" when the list has titles of it - the screens of all of them of the
+// tab (mel_mlv_open of ENTER on their title) -, "На диске" when the library has titles of it (mel_disk_titles) -
+// «Коллекция» with the type of the tab picked (mel_cv_open, as its "Show all") -, "На
 // TorrServer" when its copy has torrents and not «Без торрентов» (the section, as ENTER on its title), a row of the
 // server when the screen shows it (mel_catv_shown_rows: on r24 those with tiles in memory, as the last opening of the
 // tab got them). No saved manifest, no such row: null, logged.
@@ -501,7 +502,7 @@ function mel_dl_row($q)
         else if ($s === '@mylist' && mel_mlv_list_cells(array($q['tab']), 1))
             $list[] = MEL_MLV_LIST;
         else if ($s === '@disk' && mel_disk_titles($q['tab']))
-            $list[] = MEL_DISK_URL;
+            $list[] = MEL_DISK_RID;
         else if ($s === '@torrserver' && mel_tsr_shown_tiles())
             $list[] = MEL_TSL_URL;
     }
@@ -517,11 +518,17 @@ function mel_dl_row($q)
         mel_log("open: row {$q['tab']} #$n: " . MEL_TSL_URL);
         return mel_catv_open_act(MEL_TSL_URL, mel_tr(mel_catv_lang(), 'tsl_title'));
     }
+    // "На диске": «Коллекция» of the type of the tab.
+    if ($s === MEL_DISK_RID)
+    {
+        mel_log("open: row {$q['tab']} #$n: " . MEL_CV_URL);
+        return mel_cv_open('', $q['tab']);
+    }
     if (is_string($s))
     {
         $url = $s . ':' . $q['tab'];
         mel_log("open: row {$q['tab']} #$n: $url");
-        $tr = array(MEL_MLV_LIST => 'ml_title', MEL_MLV_CONT => 'cp_row_continue', MEL_DISK_URL => 'disk_row');
+        $tr = array(MEL_MLV_LIST => 'ml_title', MEL_MLV_CONT => 'cp_row_continue');
         return mel_catv_open_act($url, mel_tr(mel_catv_lang(), $tr[$s]));
     }
     $rid = mel_catv_rid($s);

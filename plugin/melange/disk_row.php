@@ -10,64 +10,27 @@
 // for such a tile (MelDisk::$bare).
 // On a main screen of the catalog (mel_disk_row_defs): MEL_CATV_ROW_TILES tiles, then "Show all" past them; no badge
 // "on the disk" on them (the whole row is). ENTER: the own card by its movie_id (mel_disk_enter), POP UP that of a title
-// (mel_catv_tile_menu: no "Скрыть"), the lazy meta of its tiles of a pair (MelCpm::$disk, cp_meta.php). Its screen of
-// all of them (MEL_DISK_URL) is one of the screens of Fav (view_my_list.php), its tiles those of the row; the tab "TV"
+// (mel_catv_tile_menu: no "Скрыть"), the lazy meta of its tiles of a pair (MelCpm::$disk, cp_meta.php). "Show all" and
+// ENTER on its title: «Коллекция» (view_coll.php), of a tab with its type picked (mel_disk_all_act); the tab "TV"
 // (tv_tab.php) and the link of a row (mel_dl_row) have the row as the catalog.
 // Needs library.php (mel_lib_titles, mel_lib_shown), links.php (mel_pg_links, mel_pg_link_now), continue.php
 // (mel_cp_best_tile, mel_cp_tile_map, mel_cp_pair_type, mel_cp_badge), catalog.php (mel_cat_tile), view_catalog.php
 // (mel_catv_id_mode, mel_catv_row_defs, MEL_CATV_ROW_TILES, mel_catv_is_down), card_meta.php (mel_cm_id), view_card.php (mel_oc_enter),
-// progress.php (mel_pg_tile_badge, mel_pg_index), cp_meta.php (mel_cpm_key, mel_cpm_ask_some,
-// mel_cpm_paused), parse.php (mel_one_line), main.php (MEL_DUNE_ID, mel_http_mark). PHP 5.3.6, firmware API only. Types in the
-// PHPDoc: phpstan-types.neon of the repository.
+// progress.php (mel_pg_tile_badge, mel_pg_index), cp_meta.php (mel_cpm_key), view_coll.php (mel_cv_open), parse.php
+// (mel_one_line), main.php (MEL_DUNE_ID, mel_input). PHP 5.3.6, firmware API only. Types in the PHPDoc:
+// phpstan-types.neon of the repository.
 
 // The rid of the row: its tiles are "disk:<movie_id>".
 define('MEL_DISK_RID', 'disk');
-// The screen of all the titles of the row of a tab, "cat_disk[:movie|:series]" (ENTER on the title of the row and on
-// its tile "Show all").
-define('MEL_DISK_URL', 'cat_disk');
 // The tile "Show all" of the row, "disk_all[:movie|:series]".
 define('MEL_DISK_ALL', 'disk_all');
-// The screen of all of them keeps and asks the meta of its first this many tiles alone (mel_mlv_hold), not of
-// MEL_CPM_SCREEN_MAX: a library of ~800 titles would hold ~580 of them in cp_meta.json (~2.6 MB, read at each start of
-// php_server); the tiles past them have the info panel of folder_movies but in the row of the focus (MelDisk::$meta). ~20
-// ticks of an opening of r25 ask about as many (MEL_MLV_TICK_MAX).
-define('MEL_DISK_SCREEN_META', 100);
-// r25: the meta of the tiles past them, of the row of the focus (mel_disk_focus_step), in the memory of php_server alone
-// (MelDisk::$meta, not cp_meta.json): this many titles at most, the oldest asked out first.
-define('MEL_DISK_MEM_MAX', 90);
-// r25: a tick of that screen asks the row of the focus only when the focus stood this many s (MelDisk::$focus_t): while
-// the user scrolls, no request holds the keys.
-define('MEL_DISK_STILL_S', 1.5);
 
 class MelDisk
 {
-    // mel_cpm_key => the tile of its meta (null: a failure, not asked again), the oldest asked first.
-    /** @var array<string, MelCatTile|null> */
-    public static $meta = array();
-    // The movie_id of the tile of the focus (cat_info, mel_catv_info; '' none) and of the last one whose row of the screen
-    // had nothing to ask (not looked at again till the focus moves).
-    /** @var string */
-    public static $focus = '';
-    /** @var string */
-    public static $done = '';
-    // When the last cat_info came (microtime; 0: none).
-    /** @var float */
-    public static $focus_t = 0.0;
-    // Why the last step asked nothing of the row of the focus ('pause', 'server down'; '' none): its line of the log once.
-    /** @var string */
-    public static $why = '';
     // mel_cpm_key => true: a title of no meta whose item has no poster or no name of folder_movies (mel_disk_tiles, as
     // of the tiles it built last): its meta got changes its item (mel_disk_bare).
     /** @var array<string, bool> */
     public static $bare = array();
-    // r25: movie_id => true: a tile whose panel cat_info gave of folder_movies (mel_disk_info_tile: no meta yet). The
-    // shell keeps a panel till its cache is cleared, back to the tile too: the meta got, a tick clears it
-    // (mel_disk_panel_anew).
-    /** @var array<string, bool> */
-    public static $lib_panel = array();
-    // r25: a tick got meta since the last look at them (mel_disk_panel_anew).
-    /** @var bool */
-    public static $meta_got = false;
 }
 
 // The movie_id of an id of a tile of the row ("disk:<movie_id>", with the mode of the screen or without), '' for another.
@@ -158,8 +121,8 @@ function mel_disk_row_ids($type)
 }
 
 // The tile of the title $mid of type $type of the row: of its pair (links.php) the best tile of no request
-// (mel_cp_best_tile: the meta kept, else a tile of a row in memory - $map, mel_cp_tile_map; null: one pass of them; else
-// of MelDisk::$meta), else one of the fields of folder_movies (mel_disk_lib_tile, $bare as it gives it); $rec: the tile
+// (mel_cp_best_tile: the meta kept, else a tile of a row in memory - $map, mel_cp_tile_map; null: one pass of them),
+// else one of the fields of folder_movies (mel_disk_lib_tile, $bare as it gives it); $rec: the tile
 // is of those fields. null: not a tile (mel_cat_tile).
 /**
  * @param string $mid
@@ -177,9 +140,6 @@ function mel_disk_tile($mid, $type, $map = null, &$rec = false, &$bare = false)
     $bare = false;
     list(, $imdb, $tmdb) = mel_disk_ids($mid, $type);
     $t = $imdb !== '' || $tmdb !== '' ? mel_cp_best_tile($type, $imdb, $tmdb, $map) : null;
-    $key = mel_cpm_key($type, $imdb, $tmdb);
-    if (!$t && isset(MelDisk::$meta[$key]))
-        $t = MelDisk::$meta[$key];
     if ($t)
         return $t;
     $rec = true;
@@ -269,8 +229,7 @@ function mel_disk_tiles($tab, $max = MEL_CATV_ROW_TILES, &$miss = null, &$total 
 
 // The cells of the row of tab $tab ('' both), the first $max titles, by "disk:<movie_id>" in its order: the item
 // (mel_disk_item of its tile of the fields of folder_movies, $shown of mel_disk_tiles) and its tile (of the meta first:
-// the panel, the grid of r24, the tiles of the tab "TV"; $miss, $total as mel_disk_tiles gives them). Of the row of a
-// main screen and of its screen of all of them.
+// the panel, the tiles of the tab "TV"; $miss, $total as mel_disk_tiles gives them). Of the row of a main screen.
 /**
  * @param string $tab
  * @param int $max
@@ -289,64 +248,18 @@ function mel_disk_tile_items($tab, $max, &$miss = null, &$total = 0)
 }
 
 // The tile of the title $mid of the row now (mel_catv_tile: ENTER, POP UP, the info panel), of its type in the row
-// (mel_disk_type) as mel_disk_tile gives it ($map, $rec); null: not a title of the row (not in MelLib::$play, a pair
-// none).
+// (mel_disk_type) as mel_disk_tile gives it; null: not a title of the row (not in MelLib::$play, a pair none).
 /**
  * @param string $mid
- * @param array<string, MelCatTile>|null $map
- * @param bool $rec
- * @param-out bool $rec
  * @return MelCatTile|null
  */
-function mel_disk_tile_of($mid, $map = null, &$rec = false)
+function mel_disk_tile_of($mid)
 {
-    $rec = false;
     mel_lib_tile_start();
     $links = mel_pg_links();
     if (!isset(MelLib::$play[$mid]) || isset($links[$mid]['none']))
         return null;
-    return mel_disk_tile($mid, mel_disk_type($mid, MelLib::$play[$mid]), $map, $rec);
-}
-
-// The tile of the title $mid of the row for its info panel (cat_info, mel_catv_tile): as mel_disk_tile_of; one of
-// folder_movies (no meta yet) to MelDisk::$lib_panel (its panel anew when a tick gets its meta, mel_disk_panel_anew),
-// else out of it.
-/**
- * @param string $mid
- * @return MelCatTile|null
- */
-function mel_disk_info_tile($mid)
-{
-    $t = mel_disk_tile_of($mid, null, $rec);
-    if ($t && $rec)
-        MelDisk::$lib_panel[$mid] = true;
-    else
-        unset(MelDisk::$lib_panel[$mid]);
-    return $t;
-}
-
-// r25: the post_action of a tick of the screen of all the titles of the row (mel_mlv_tick) when a tile of
-// MelDisk::$lib_panel has its meta now (a tick got some since the last look, MelDisk::$meta_got):
-// plugin_update_rows_info clear_cache - the shell clears its cache of the panels and asks that of the focus again
-// (cat_info), the others when the focus is back on them; the set empty (cat_info puts them again). null: none.
-/**
- * @return MelAction|null
- */
-function mel_disk_panel_anew()
-{
-    $look = MelDisk::$meta_got && MelDisk::$lib_panel;
-    MelDisk::$meta_got = false;
-    $map = $look ? mel_cp_tile_map() : array();
-    foreach ($look ? array_keys(MelDisk::$lib_panel) : array() as $mid)
-    {
-        if (mel_disk_tile_of(strval($mid), $map, $rec) && !$rec)
-        {
-            MelDisk::$lib_panel = array();
-            return array(GuiAction::handler_string_id => PLUGIN_UPDATE_ROWS_INFO_ACTION_ID,
-                GuiAction::data => array(PluginUpdateRowsInfoActionData::clear_cache => true));
-        }
-    }
-    return null;
+    return mel_disk_tile($mid, mel_disk_type($mid, MelLib::$play[$mid]));
 }
 
 // The badges of the history of tile $t of the title $mid of the row: of its card of the Dune $mid when the history has
@@ -364,8 +277,7 @@ function mel_disk_badge($mid, $t)
 }
 
 // The item of tile $t of the title $mid of the row ("disk:<movie_id>"): its name and poster, the rating, the badges of
-// the history (mel_disk_badge); no badge "on the disk" (the whole row is). Of the row of a main screen and of its screen
-// of all of them.
+// the history (mel_disk_badge); no badge "on the disk" (the whole row is).
 /**
  * @param string $mid
  * @param MelCatTile $t
@@ -380,21 +292,34 @@ function mel_disk_item($mid, $t)
     return $item;
 }
 
-// The screen of all the titles of the row (MEL_DISK_URL[:<tab>]) of its tile "Show all" $id (MEL_DISK_ALL[:<tab>], of
-// any mode), '' for another tile.
+// The type of the tile "Show all" $id of the row (MEL_DISK_ALL[:<tab>], of any mode): 'movie', 'series', '' of a screen
+// of both; null for another tile.
 /**
  * @param string $id
- * @return string
+ * @return string|null
  */
-function mel_disk_all_url($id)
+function mel_disk_all_type($id)
 {
     list(, $id) = mel_catv_id_mode($id);
-    return preg_match('/^' . MEL_DISK_ALL . '(:movie|:series)?$/D', $id, $m) ? MEL_DISK_URL . (isset($m[1]) ? $m[1] : '') : '';
+    return preg_match('/^' . MEL_DISK_ALL . '(?::(movie|series))?$/D', $id, $m) ? (isset($m[1]) ? $m[1] : '') : null;
+}
+
+// "Show all" $id of the row (its tile, ENTER on its title: mel_disk_all_type) on screen $from: «Коллекция» (mel_cv_open),
+// of a tab with its type picked; null for another tile.
+/**
+ * @param string $id
+ * @param string $from
+ * @return MelAction|null
+ */
+function mel_disk_all_act($id, $from)
+{
+    $type = mel_disk_all_type($id);
+    return $type !== null ? mel_cv_open($from, $type) : null;
 }
 
 // The row of tab $tab ('movie', 'series'; '' both) for a screen of rows: its title and its first MEL_CATV_ROW_TILES
-// tiles (mel_disk_tile_items), past them the tile "Show all" (MEL_DISK_ALL); ENTER on its title
-// the same screen of all of them (MEL_DISK_URL); none when it is empty (no library, none Melange plays). $tiles: its
+// tiles (mel_disk_tile_items), past them the tile "Show all" (MEL_DISK_ALL); ENTER on its title the same (cat_all,
+// mel_disk_all_act); none when it is empty (no library, none Melange plays). $tiles: its
 // tiles by "disk:<movie_id>"; $miss: those of the fields of folder_movies with a pair, in its order (the lazy meta of a
 // main screen, MelCpm::$disk). A line of the log: no title, no path.
 /**
@@ -430,7 +355,7 @@ function mel_disk_row_defs($tab, $lang, &$tiles = null, &$miss = null)
     $row = array('key' => MEL_DISK_RID, 'type' => $tab !== '' ? $tab : 'movie', 'id' => MEL_DISK_RID, 'name' => $name,
         'genre' => '', 'home' => false, 'group' => '');
     $defs = mel_catv_row_defs(mel_catv_list(mel_cat_row_state($row), array(), false), $lang, $items, 0, MEL_DISK_RID);
-    $defs[1][PluginRow::show_all_action] = mel_catv_open_act(MEL_DISK_URL . $of, $name);
+    $defs[1][PluginRow::show_all_action] = mel_input('cat_all', array('cat_more' => MEL_DISK_ALL . $of));
     mel_log(sprintf('disk row: %s: %d of %d tiles, %d with no meta, %d with no pair, folder_movies %s',
         $tab !== '' ? $tab : 'all', count($tiles), $total, count($miss) + $bare, $bare, MelLib::$reads > $reads ? 'read' : 'in memory'));
     return $defs;
@@ -478,90 +403,6 @@ function mel_disk_bare($titles)
             $out[] = $m;
     }
     return $out;
-}
-
-// r25: the meta to ask of the row of the focus of the screen of all the titles of tab $tab (mel_disk_focus_step):
-// mel_cpm_key => its type, the focus first; none - the focus done (MelDisk::$done).
-/**
- * @param string $tab
- * @return array<string, string>
- */
-function mel_disk_focus_todo($tab)
-{
-    $titles = MelDisk::$focus !== MelDisk::$done ? mel_disk_titles($tab) : array();
-    $i = -1;
-    foreach ($titles as $k => $e)
-        $i = $i < 0 && $e['mid'] === MelDisk::$focus ? $k : $i;
-    $todo = array();
-    $start = $i - $i % MEL_CATV_ALL_COLS;
-    $row = $i >= 0 && $start + MEL_CATV_ALL_COLS > MEL_DISK_SCREEN_META ? array_slice($titles, $start, MEL_CATV_ALL_COLS) : array();
-    foreach ($row ? array_merge(array($titles[$i]), $row) : array() as $e)
-    {
-        $t = mel_disk_tile($e['mid'], $e['type'], null, $rec);
-        $key = $t && $rec ? mel_cpm_key($t['type'], $t['imdb_id'], $t['_tmdbId']) : '';
-        if ($key !== '' && !array_key_exists($key, MelDisk::$meta))
-            $todo[$key] = $t['type'];
-    }
-    if (!$todo)
-        MelDisk::$done = MelDisk::$focus;
-    return $todo;
-}
-
-// r25: ms till the focus of that screen stood MEL_DISK_STILL_S (MelDisk::$focus_t) when its row has meta to ask
-// (mel_disk_focus_todo); 0: ask now.
-/**
- * @param string $tab
- * @return int
- */
-function mel_disk_focus_wait($tab)
-{
-    $ago = microtime(true) - MelDisk::$focus_t;
-    if ($ago < 0 || $ago >= MEL_DISK_STILL_S || !mel_disk_focus_todo($tab))
-        return 0;
-    return (int) ceil(1000 * (MEL_DISK_STILL_S - $ago));
-}
-
-// r25: a tick of the screen of all the titles of tab $tab (mel_mlv_tick): the meta of the tiles with none (mel_disk_tile:
-// of folder_movies; a failure not again) of the row of MEL_CATV_ALL_COLS of the focus (MelDisk::$focus) that ends past
-// the first MEL_DISK_SCREEN_META, the focus first, in $limit s (mel_cpm_ask_some: a batch of MEL_CPM_STEP_PAR, else $n
-// one by one) to MelDisk::$meta. $asked: how many asked. One line of the log of a step that asked (its path:
-// mel_http_mark), or of the first one that asked none for a pause or the catalog server down. $bare: how many got of
-// them of no poster or no name of folder_movies (MelDisk::$bare: their items change). -> how many got.
-/**
- * @param string $tab
- * @param float $limit
- * @param int $n
- * @param int $asked
- * @param-out int $asked
- * @param int $bare
- * @param-out int $bare
- * @return int
- */
-function mel_disk_focus_step($tab, $limit, $n, &$asked = 0, &$bare = 0)
-{
-    $t0 = microtime(true);
-    $asked = 0;
-    $bare = 0;
-    $todo = mel_disk_focus_todo($tab);
-    if (!$todo)
-        return 0;
-    list($put, $asked, $got, $par) = mel_cpm_ask_some($todo, $t0, $limit, MEL_CPM_STEP_PAR, $n);
-    foreach ($put as $key => $tile)
-    {
-        unset(MelDisk::$meta[$key]);
-        MelDisk::$meta[strval($key)] = $tile;
-        $bare += $tile && isset(MelDisk::$bare[$key]) ? 1 : 0;
-    }
-    MelDisk::$meta = array_slice(MelDisk::$meta, -MEL_DISK_MEM_MAX, null, true);
-    $why = $asked ? '' : (mel_cpm_paused() ? 'pause' : (mel_catv_is_down() ? 'server down' : ''));
-    if ($asked)
-        mel_log(sprintf('disk row: screen: the row of the focus: %d asked, %d got, %.0f ms, %s%s', $asked, $got,
-            (microtime(true) - $t0) * 1000, mel_http_mark($par, $par ? 0 : $asked),
-            MelCpm::$pause > 0 && mel_cpm_paused() ? ', pause' : ''));
-    else if ($why !== '' && $why !== MelDisk::$why)
-        mel_log("disk row: screen: the row of the focus: 0 asked, $why");
-    MelDisk::$why = $why;
-    return $got;
 }
 
 // ENTER on the tile of title $mid of the row: the own card with its card of the Dune $mid (mel_oc_enter: "С диска" of it
