@@ -677,7 +677,6 @@ coll_genre_other = Другое
 coll_chip_rate = IMDb {v}
 coll_chip_old = до {y}-х
 coll_more = +{n}
-coll_fr_line = На диске {n} · смотрел {m}
 coll_continue = Продолжить: {t}
 coll_not_on_disk = Нет на диске
 coll_nothing = Ничего не нашлось

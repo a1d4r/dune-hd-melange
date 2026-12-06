@@ -1,9 +1,9 @@
 <?php
 // The screen of a franchise of «Коллекция» (view_coll.php; spec §1 (г)): "coll_fr:<c_id>" over the collection, opened
 // by ENTER on the tile of a franchise - the same wall (view_coll_wall.php) of its parts by year (mel_coll_fr_view), no
-// column of the marks, no row of the buttons of the collection. The head: the name of the franchise, «На диске N ·
-// смотрел M» (the parts on the disk), the button «Продолжить: <часть>» - the first part by year not watched
-// (mel_coll_fr_next), begun: its bar under the button; all watched: no button, the focus on the wall. The movies of the
+// column of the marks, no row of the buttons of the collection. The head: the button «Продолжить: <часть>» alone (owner
+// 06.12.2026: no name of the franchise, no count of its parts) - the first part by year not watched
+// (mel_coll_fr_next), begun: its bar under the button; all watched: no head, the focus on the wall. The movies of the
 // franchise not on the disk: those of the server (mel_cm_parts of tmdb.collection.<n> of the c_id TheMovieDB_<n> of the
 // index), dim with «Нет на диске» at their places by year; ENTER on one - its own card (mel_card_enter, as a tile of
 // the catalog). Asked as the own card asks its rows of posters: on r24 as the screen opens (MEL_CM_ROW_LIMIT s at most),
@@ -13,7 +13,7 @@
 // view they were drawn of when the memory of mel_cm_more_get is gone), let go by RETURN (mel_cv_close). RETURN: back
 // to the collection, on the tile of the franchise as it was (its screen is under this one).
 // Needs view_coll.php, view_coll_wall.php (mel_cv_desc, mel_cv_title), collection.php (mel_coll_fr_view,
-// mel_coll_fr_next, mel_coll_unwatched), card_more.php (mel_cm_parts, mel_cm_parts_key, mel_cm_more_get), kit.php,
+// mel_coll_fr_next), card_more.php (mel_cm_parts, mel_cm_parts_key, mel_cm_more_get), kit.php,
 // main.php. PHP 5.3.6, firmware API only. Types in the PHPDoc: phpstan-types.neon of the repository.
 
 define('MEL_CV_FR_URL', 'coll_fr:');
@@ -104,7 +104,7 @@ function mel_cv_fr_view($c)
     return mel_coll_fr_view($c, isset(MelCvFr::$srv[$url]) ? MelCvFr::$srv[$url] : array());
 }
 
-// The name of the franchise of view $v of screen state $st (one line, '-' none).
+// The name of the franchise of view $v of screen state $st (one line, '-' none): the caption of its screen.
 /**
  * @param MelCollView $v
  * @param MelCvState $st
@@ -160,8 +160,8 @@ function mel_cv_fr_head_row($v, $st, $lang)
 }
 
 // The blocks of the head of the screen of a franchise of view $v in state $st and their gaps (as mel_cv_head_blocks):
-// its name (cut to the wall) -s- «На диске N · смотрел M» (the parts on the disk; a caption of the kit) -m- the button
-// with its bar (mel_cv_fr_head_row) when there is one, -l-.
+// the button with its bar (mel_cv_fr_head_row) on the top line of the page, where the title of the collection stands,
+// -l-; no button - none, the wall on that line.
 /**
  * @param MelCollView $v
  * @param MelCvState $st
@@ -170,18 +170,8 @@ function mel_cv_fr_head_row($v, $st, $lang)
  */
 function mel_cv_fr_head_blocks($v, $st, $lang)
 {
-    $l = MelKit::wall_list();
-    $seen = 0;
-    foreach (isset($v['fr'][$st['fr']]) ? $v['fr'][$st['fr']]['parts'] : array() as $i)
-        $seen += mel_coll_unwatched($v['seen'], $v['recs'][$i]['mid']) ? 0 : 1;
-    $blocks = array(MelKit::text(mel_cv_fr_title($v, $st), MEL_K_PX_PAGE_TITLE, MEL_K_C_TEXT1, array('w' => $l['w'])),
-        MelKit::text(str_replace(array('{n}', '{m}'), array(strval($v['n']), strval($seen)), mel_tr($lang, 'coll_fr_line')),
-            MEL_K_PX_CAPTION, MEL_K_C_TEXT3, array('id' => 'coll_fr_line')));
     $row = mel_cv_fr_head_row($v, $st, $lang);
-    if ($row === null)
-        return array($blocks, array('s', 'l'));
-    $blocks[] = $row;
-    return array($blocks, array('s', 'm', 'l'));
+    return $row !== null ? array(array($row), array('l')) : array(array(), array());
 }
 
 // The description of the dim tile of movie $t of the server not on the disk (MelKit::poster): its poster, its rating
