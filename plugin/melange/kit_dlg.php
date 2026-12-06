@@ -32,7 +32,8 @@
 //             that does not say so); the window redraws only what changed (the children of its groups), then the
 //             timer again.
 //   Its description (MelWaitDesc): icon, tone, title, facts (the line under the title, of the whole wait: «Джентльмены
-//   (2019) · 4K · Remux · 24.2 ГБ»; '' none), stage, count, share, foot_l, foot_r, foot_tone (as a reply), elapsed (the
+//   (2019) · 4K · Remux · 24.2 ГБ»; '' none), stage, count, share, bar (false: the window with no bar, its share
+//   unused; default true), foot_l, foot_r, foot_tone (as a reply), elapsed (the
 //   time by the title, {sec} the seconds: «прошло {sec} с»; '' none), dim (as of a dialog), buttons (1 to 3, each
 //   array('id', 'label', 'icon', 'act', 'cancel': RETURN presses it)), focus, cancel (run after the close by RETURN with no cancel button,
 //   none: the close only), tick (the name of the function), data, ms (the period of its ticks, default
@@ -223,8 +224,9 @@ function mel_wait_defs($s)
 {
     $k = MelKit::wait_box(array('id' => MEL_WT, 'icon' => $s['icon'], 'tone' => $s['tone'], 'title' => $s['title'],
         'time' => mel_wait_time($s), 'facts' => $s['facts'], 'stage' => $s['stage'], 'count' => $s['count'],
-        'share' => $s['share'], 'foot' => $s['foot'], 'foot_l' => $s['foot_l'], 'foot_r' => $s['foot_r'],
-        'foot_tone' => $s['foot_tone'], 'dim' => $s['dim'], 'buttons' => mel_dlg_btn_views($s)));
+        'share' => $s['share'], 'bar' => $s['bar'], 'foot' => $s['foot'], 'foot_l' => $s['foot_l'],
+        'foot_r' => $s['foot_r'], 'foot_tone' => $s['foot_tone'], 'dim' => $s['dim'],
+        'buttons' => mel_dlg_btn_views($s)));
     return $k['defs'];
 }
 
@@ -407,8 +409,9 @@ function mel_wait_new($w, $ms = MEL_WAIT_TICK_MS)
     return array('icon' => mel_dlg_str($w, 'icon'), 'tone' => mel_dlg_str($w, 'tone'), 'title' => mel_dlg_str($w, 'title'),
         'facts' => mel_dlg_str($w, 'facts'), 'stage' => mel_dlg_str($w, 'stage'), 'count' => mel_dlg_str($w, 'count'),
         'share' => isset($w['share']) && (is_int($w['share']) || is_float($w['share'])) ? (float) $w['share'] : null,
-        'foot' => $foot, 'foot_l' => mel_dlg_str($w, 'foot_l'), 'foot_r' => mel_dlg_str($w, 'foot_r'),
-        'foot_tone' => mel_dlg_str($w, 'foot_tone'), 'dim' => mel_dlg_str($w, 'dim'),
+        'bar' => !isset($w['bar']) || $w['bar'] !== false, 'foot' => $foot, 'foot_l' => mel_dlg_str($w, 'foot_l'),
+        'foot_r' => mel_dlg_str($w, 'foot_r'), 'foot_tone' => mel_dlg_str($w, 'foot_tone'),
+        'dim' => mel_dlg_str($w, 'dim'),
         'elapsed' => mel_dlg_str($w, 'elapsed'), 'buttons' => $bs,
         'cur' => mel_dlg_focus(isset($w['focus']) ? $w['focus'] : 0, count($bs)), 'cancel' => mel_dlg_act($w, 'cancel'),
         'tick' => $tick,

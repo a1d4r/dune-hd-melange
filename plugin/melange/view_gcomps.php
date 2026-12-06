@@ -2459,7 +2459,7 @@ function mel_gc_bar_update($st, $hash)
 
 // The head of live list $st with «Ошибки: N» anew, its place alone, when the count of its errors is not the one drawn
 // (gc_errn): the change, that count noted as drawn, logged "<$what>: errors A -> B, the head redrawn"; else null. Back
-// from the player (mel_gc_bar_update) and the ends of the fallback links over the list (mel_fb_head).
+// from the player (mel_gc_bar_update) and the ends of the fallback links over the list (mel_gc_head_act).
 /**
  * @param MelState $st
  * @param string $what
@@ -2474,6 +2474,23 @@ function mel_gc_head_change($st, $what)
     mel_log("$what: errors {$st['gc_errn']} -> $errn, the head redrawn");
     return mel_gc_kids_change(mel_gc_places(mel_gc_head_blocks($st, mel_gc_text(mel_gc_lang($st)))),
         MelKit::place_id(MEL_GC_PAGE, MEL_GC_HEAD));
+}
+
+// change_gcomps of the head of live list $st anew (mel_gc_head_change, logged as $what) at its last cursor - of the
+// online list when it is the view (lp_on: mel_lpv_pos), else of the list of releases (mel_gc_pos), as
+// mel_gc_scr_live; the count drawn the same: null. The ends of the fallback links over the list (mel_fb_head).
+/**
+ * @param MelState $st
+ * @param string $what
+ * @return MelAction|null
+ */
+function mel_gc_head_act($st, $what)
+{
+    $ch = mel_gc_head_change($st, $what);
+    if (!$ch)
+        return null;
+    list($sel, $top) = !empty($st['lp_on']) && isset($st['lp']) ? mel_lpv_pos($st['lp'], null) : mel_gc_pos($st, null);
+    return mel_gc_changes_act(array($ch), $sel, $top);
 }
 
 // get_folder_view of a live list ($st matches the media_url).

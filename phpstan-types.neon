@@ -394,8 +394,9 @@ parameters:
         # What the builder of a window of the shell with an icon or buttons of its own says of it (Mel::$dlg, main.php:
         # mel_ask) - the description of the dialog of ours whole: icon (k_icon_*), tone ('', warn, err, ok), title, text
         # ('' none), buttons (mel_btn: label, icon, the action after the close, null none), cancel (the action after
-        # the close by RETURN, null none), dim (its shade: dim_strong; none the scrim).
-        MelDlgAsk: 'array{icon: string, tone: string, title: string, text: string, buttons: list<array{label: string, icon: string, act: MelAction|null}>, cancel: MelAction|null}'
+        # the close by RETURN, null none), tip (a paragraph after the text, MelKit::dialog), dim (its shade: dim_strong;
+        # none the scrim).
+        MelDlgAsk: 'array{icon: string, tone: string, title: string, text: string, buttons: list<array{label: string, icon: string, act: MelAction|null}>, cancel: MelAction|null, tip?: string}'
         # The own dialog open (kit_dlg.php): its icon, tone, title, text, its shade (dim: dim_strong, '' the scrim), buttons,
         # the one in focus, the action of RETURN; tip, set: the text a reason and its tip (MelKit::dialog).
         MelDlg: 'array{icon: string, tone: string, title: string, text: string, dim: string, buttons: list<MelDlgButton>, cur: int, cancel: MelAction|null, tip?: string}'
@@ -404,7 +405,7 @@ parameters:
         # of a dialog, elapsed: the time by the title with the seconds sec), the action of RETURN with no cancel button, the function of its ticks and
         # its data, the open time, the period of its ticks (ms), late (null: none or passed) and its time, the text of
         # late (the wait screen of kit_scr.php shows it, the window does not).
-        MelWait: 'array{icon: string, tone: string, title: string, facts: string, stage: string, count: string, share: float|null, foot: bool, foot_l: string, foot_r: string, foot_tone: string, dim: string, elapsed: string, buttons: list<MelDlgButton>, cur: int, cancel: MelAction|null, tick: string, data: mixed, t0: int, sec: int, ms: int, late: array<string, mixed>|null, late_at: int, late_text: string|null}'
+        MelWait: 'array{icon: string, tone: string, title: string, facts: string, stage: string, count: string, share: float|null, bar: bool, foot: bool, foot_l: string, foot_r: string, foot_tone: string, dim: string, elapsed: string, buttons: list<MelDlgButton>, cur: int, cancel: MelAction|null, tick: string, data: mixed, t0: int, sec: int, ms: int, late: array<string, mixed>|null, late_at: int, late_text: string|null}'
         # What a wait closed by a button left to its screen (mel_wt_done): the id of the button, the data of the wait.
         MelWaitDone: 'array{id: string, data: mixed}'
         # The look of an error or a wait screen (kit_scr.php, mel_ks_screen): the card background of the title or ''

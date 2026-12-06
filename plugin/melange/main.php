@@ -2589,22 +2589,26 @@ function mel_btn_ok()
 // $buttons (mel_btn, 1 to 3, the first in focus; RETURN only closes), said once for both its looks - the dialog of the
 // shell, each button closes it, then its act (mel_close_and), and (mel_ask_say) over a screen of ours the dialog of
 // ours with icon $icon (k_icon_*) in tone $tone ('' grey, warn, err, ok), the same buttons with their icons, the act
-// after its close.
+// after its close. $tip: not null - a paragraph of its own after the text in the dialog of ours (as of mel_msg_say),
+// its lines after those of $parts in the dialog of the shell.
 /**
  * @param string $title
  * @param list<string> $parts
  * @param string $icon
  * @param string $tone
  * @param list<array{label: string, icon: string, act: MelAction|null}> $buttons
+ * @param string|null $tip
  * @return MelAction
  */
-function mel_ask($title, $parts, $icon, $tone, $buttons)
+function mel_ask($title, $parts, $icon, $tone, $buttons, $tip = null)
 {
     list($lines, $text) = mel_msg_parts($parts);
+    if ($tip !== null)
+        $lines = array_merge($lines, mel_dialog_lines($tip));
     $shell = array();
     foreach ($buttons as $b)
         $shell[$b['label']] = mel_close_and($b['act']);
-    return mel_ask_say(mel_dialog($title, $lines, $shell), $title, $text, $icon, $tone, $buttons);
+    return mel_ask_say(mel_dialog($title, $lines, $shell), $title, $text, $icon, $tone, $buttons, null, $tip);
 }
 
 // Window $a of the shell, whole as it is returned, is a window with an icon or buttons of its own - said so
@@ -2612,7 +2616,8 @@ function mel_ask($title, $parts, $icon, $tone, $buttons)
 // ('' none), icon $icon (k_icon_*) in tone $tone ('' grey, warn, err, ok) and $buttons (mel_btn, 1 to 3, the first in
 // focus; the act of each after the close). mel_ask, and a window whose look of the shell is not that of mel_ask (its
 // buttons and keys its own). $cancel: what the dialog of ours runs after its close by RETURN (null: it only closes).
-// Its shade is that of the screen under it (mel_dlg_open).
+// $tip: not null - $text and $tip two paragraphs (MelKit::dialog). Its shade is that of the screen under it
+// (mel_dlg_open).
 /**
  * @param MelAction $a
  * @param string $title
@@ -2621,12 +2626,16 @@ function mel_ask($title, $parts, $icon, $tone, $buttons)
  * @param string $tone
  * @param list<array{label: string, icon: string, act: MelAction|null}> $buttons
  * @param MelAction|null $cancel
+ * @param string|null $tip
  * @return MelAction
  */
-function mel_ask_say($a, $title, $text, $icon, $tone, $buttons, $cancel = null)
+function mel_ask_say($a, $title, $text, $icon, $tone, $buttons, $cancel = null, $tip = null)
 {
-    Mel::$dlg = array('shell' => $a, 'desc' => array('icon' => $icon, 'tone' => $tone, 'title' => $title,
-        'text' => $text, 'buttons' => $buttons, 'cancel' => $cancel));
+    $d = array('icon' => $icon, 'tone' => $tone, 'title' => $title, 'text' => $text, 'buttons' => $buttons,
+        'cancel' => $cancel);
+    if ($tip !== null)
+        $d['tip'] = $tip;
+    Mel::$dlg = array('shell' => $a, 'desc' => $d);
     return $a;
 }
 

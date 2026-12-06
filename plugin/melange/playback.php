@@ -626,8 +626,8 @@ function mel_pre_failed($st, $r, $pos, $lazy, $pre, $from)
     {
         // mel_error takes no line more: the same title and log, the dialog with OK.
         mel_log("error: $key" . ($detail !== '' ? " ($detail)" : ''));
-        return mel_ask($named !== null ? $named : mel_tr($lang, $key), array($detail, $refused), 'k_icon_circle-x', 'err',
-            array(mel_btn_ok()));
+        return mel_ask($named !== null ? $named : mel_tr($lang, $key), array($detail), 'k_icon_circle-x', 'err',
+            array(mel_btn_ok()), $refused);
     }
     $offer = array();
     if ($via)
@@ -658,13 +658,14 @@ function mel_pre_failed($st, $r, $pos, $lazy, $pre, $from)
         $parts = array($title, $detail);
         $title = str_replace('{svc}', $r['service'] !== '' ? $r['service'] : $svc, mel_tr($lang, 'pre_svc_failed'));
     }
-    if ($refused !== '')
-        $parts[] = $refused;
+    // The add-ons that refused: a paragraph of its own in the dialog of ours, the last lines in that of the shell.
     if ($own)
     {
         $bs[] = mel_btn_ok();
-        return mel_ask($title, $parts, 'k_icon_circle-x', 'err', $bs);
+        return mel_ask($title, $parts, 'k_icon_circle-x', 'err', $bs, $refused !== '' ? $refused : null);
     }
+    if ($refused !== '')
+        $parts[] = $refused;
     list($lines) = mel_msg_parts($parts);
     $buttons = array();
     foreach ($bs as $b)

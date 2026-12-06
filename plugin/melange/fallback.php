@@ -208,6 +208,18 @@ function mel_fb_params($in)
     return $p;
 }
 
+// Whether the start of list $rid came from it ($from, as of mel_play) and it is the list on screen (Mel::$state of that
+// rid): not from "Continue" (from '') nor under the player (a list of its own rid, not the one on screen).
+/**
+ * @param string $rid
+ * @param string $from
+ * @return bool
+ */
+function mel_fb_on_list($rid, $from)
+{
+    return $from === $rid && Mel::$state && Mel::$state['rid'] === $rid;
+}
+
 // Add-on $addon (raw name) refused on the start of $fb: in its refused. Every refusal is written here (the add-on of
 // the row, mel_fb_open; a fallback link, mel_fb_step). A start of the list on screen (from: its rid; Mel::$state of
 // that rid) - «<add-on>: не отдал видео» in its errors too, seen there after the playback (a link played or none):
@@ -222,8 +234,8 @@ function mel_fb_params($in)
 function mel_fb_refuse(&$fb, $addon)
 {
     $fb['refused'][] = $addon;
-    $rid = $fb['st']['rid'];
-    if ($fb['from'] !== $rid || !Mel::$state || Mel::$state['rid'] !== $rid)
+    // Mel::$state checked by mel_fb_on_list: again for the type.
+    if (!mel_fb_on_list($fb['st']['rid'], $fb['from']) || !Mel::$state)
         return;
     $line = str_replace('{addon}', mel_fb_name($addon), mel_tr(mel_st_lang($fb['st']), 'fb_err_line'));
     mel_errors_add(Mel::$state['errors'], $line);
@@ -262,8 +274,7 @@ function mel_fb_open($st, $r, $pos, $lazy, $pre, $links, $from)
     $p = array('rid' => $st['rid'], 'n' => '0', 't' => strval($t), 'l' => $lazy ? '1' : '0');
     $lang = mel_st_lang($st);
     $line = mel_fb_line($lang, $r['addon'], $links[0]['addon']);
-    $kit = !$lazy && $from === $st['rid'] && Mel::$state && Mel::$state['rid'] === $from ? mel_fb_kit($lang, $line, $p) :
-        null;
+    $kit = !$lazy && mel_fb_on_list($st['rid'], $from) ? mel_fb_kit($lang, $line, $p) : null;
     if ($kit)
         return $kit;
     return mel_ts_wait_open($lang, mel_fb_defs($lang, $line, $p), mel_fb_acts($p), 'fb_wait', MEL_FB_TICK_MS, true);
@@ -272,8 +283,9 @@ function mel_fb_open($st, $r, $pos, $lazy, $pre, $links, $from)
 // The waiting window of ours (mel_wait_open, kit_dlg.php) over the screen of the live list (mel_gc_scr_live, its last
 // cursor: the start came by its input), params $p of the first tick: the title «Запуск через Debrid», line $line as its
 // stage, one button «Отмена» (RETURN presses it) - what the dialog of the shell has (the owner 06.12.2026, decision 2a:
-// no facts of the row, no time); a tick every MEL_FB_TICK_MS (a tick is a check itself). «Отмена» comes after the close
-// (fb_cancel with kit), the params of the last tick kept for the list (mel_wt_done). Not opened: null.
+// no facts of the row, no time; no bar: nothing to measure); a tick every MEL_FB_TICK_MS (a tick is a check itself).
+// «Отмена» comes after the close (fb_cancel with kit), the params of the last tick kept for the list (mel_wt_done). Not
+// opened: null.
 /**
  * @param string $lang
  * @param string $line
@@ -284,7 +296,7 @@ function mel_fb_kit($lang, $line, $p)
 {
     list($scr) = mel_gc_scr_live(Mel::$state, null);
     return mel_wait_open($scr, array('icon' => 'k_icon_monitor-play', 'title' => mel_tr($lang, 'fb_wait'),
-        'stage' => $line, 'tick' => 'mel_fb_kit_tick', 'data' => $p, 'ms' => MEL_FB_TICK_MS,
+        'stage' => $line, 'bar' => false, 'tick' => 'mel_fb_kit_tick', 'data' => $p, 'ms' => MEL_FB_TICK_MS,
         'buttons' => array(array('id' => 'cancel', 'label' => mel_tr($lang, 'fb_cancel'), 'icon' => 'k_icon_x',
             'cancel' => true, 'act' => mel_input('fb_cancel', array('rid' => $p['rid'], 'kit' => '1'))))));
 }
@@ -306,20 +318,16 @@ function mel_fb_kit_tick($p, $sec)
 }
 
 // The head of the list of rid $rid on screen (Mel::$state) with «Ошибки: N» anew when the refusals of the add-ons
-// (mel_fb_refuse) changed the count drawn (mel_gc_head_change): change_gcomps of it at the last cursor of the list;
-// else, or another list, null. The ends over the list that are no playback (back from the player redraws it itself).
+// (mel_fb_refuse) changed the count drawn (mel_gc_head_act); else, or another list, null. The window of ours opens over
+// the list of the start only (mel_fb_open): that list is $rid. The ends over the list that are no playback (back from
+// the player redraws it itself).
 /**
  * @param string $rid
  * @return MelAction|null
  */
 function mel_fb_head($rid)
 {
-    $st = Mel::$state;
-    $ch = $st && $st['rid'] === $rid ? mel_gc_head_change($st, 'fallback') : null;
-    if (!$ch)
-        return null;
-    list($sel, $top) = mel_gc_pos($st, null);
-    return mel_gc_changes_act(array($ch), $sel, $top);
+    return mel_fb_on_list($rid, $rid) ? mel_gc_head_act(Mel::$state, 'fallback') : null;
 }
 
 // One step of the links of Mel::$fb, the tick of a wait window (MelWaitTick, kit_dlg.php; the dialog of the shell by
@@ -397,21 +405,34 @@ function mel_fb_tick($in)
     return mel_ts_wait_again(mel_fb_defs($lang, $r['stage'], $r['data']), mel_fb_acts($r['data']), MEL_FB_TICK_MS);
 }
 
-// «Отмена» or RETURN of the waiting window (fb_cancel): of the start of Mel::$fb (rid, t; n - of this tick or one before:
-// RETURN pressed during a tick comes with the params of the reply before it) - forgotten, the window closed (under the
-// player with its stop, as "Stop"). Else (pressed during the check that ended it: the player started, the dialog of the
-// refusal open) nothing. Of the window of ours (kit, rid: mel_fb_kit) it comes after its close, the params those of
-// its last tick (mel_wt_done of the list); a key pressed during the tick that ended it is none there (kit_dlg.php) -
-// forgotten, then the head of the list anew (mel_fb_head).
+// The params of a tick (mel_fb_params) that «Отмена» of the window of ours (fb_cancel with kit and the rid: mel_fb_kit)
+// comes with: those of its last tick, kept for the list (mel_wt_done). None kept or bad: null.
+/**
+ * @param stdClass $in
+ * @return array<string, string>|null
+ */
+function mel_fb_kit_params($in)
+{
+    if (!is_string($in->rid))
+        return null;
+    $done = mel_wt_done($in->rid);
+    return $done && is_array($done['data']) ? mel_fb_params((object) $done['data']) : null;
+}
+
+// «Отмена» or RETURN of a waiting window (fb_cancel), of the start of Mel::$fb (rid, t; n - of this tick or one
+// before) - forgotten. The dialog of the shell: its params (RETURN pressed during a tick comes with those of the
+// reply before it); the window closed (under the player with its stop, as "Stop"). The window of ours (kit, rid:
+// mel_fb_kit): it comes after the close, the params of its last tick (mel_fb_kit_params; a key pressed during the
+// tick that ended it is none there, kit_dlg.php); then the head of the list anew (mel_fb_head). Not of that start
+// (pressed during the check that ended it: the player started, the dialog of the refusal open): nothing.
 /**
  * @param stdClass $in
  * @return MelAction|null
  */
 function mel_fb_cancel($in)
 {
-    $kit = isset($in->kit, $in->rid) && is_string($in->rid);
-    $done = $kit ? mel_wt_done($in->rid) : null;
-    $p = mel_fb_params($kit ? (object) ($done && is_array($done['data']) ? $done['data'] : array()) : $in);
+    $kit = isset($in->kit, $in->rid);
+    $p = $kit ? mel_fb_kit_params($in) : mel_fb_params($in);
     $fb = Mel::$fb;
     if (!$p || !$fb || $p['rid'] !== $fb['st']['rid'] || intval($p['t']) !== $fb['t'] || intval($p['n']) > $fb['n'])
     {

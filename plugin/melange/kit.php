@@ -1441,7 +1441,8 @@ class MelKit extends MelKitComp
     //       none: no block);
     //   -m- (with no facts -s-) the stage {id}_stage: the stage on the left («Буфер»), the count at the right pad
     //       («28 из 32 МБ»), both MEL_K_PX_DESCRIPTION, text 2; always there, either may be '';
-    //   -xs- the bar {id}_bar (bar wait MEL_K_DIALOG_BAR_H high, done share of it), always there: the empty track at 0;
+    //   -xs- the bar {id}_bar (bar wait MEL_K_DIALOG_BAR_H high, done share of it): the empty track at 0; bar false -
+    //       no block (a wait with no measure of its own: the fallback links, owner 06.12.2026);
     //   -m- the foot {id}_foot: two facts at the edges (MEL_K_PX_SECONDARY), foot_l on the left in the colour of
     //       foot_tone («Скорость 17 Мбит/с, нужно ~69 Мбит/с» in warn), foot_r at the right pad in text 3 («Пиров 9 из
     //       31, сидов 8»); there by foot (bool: what the wait said at its open - a tick with both '' leaves the
@@ -1449,9 +1450,10 @@ class MelKit extends MelKitComp
     //   -m- the buttons (under the bar, with no foot: -l-).
     // Every text is one line: the facts cut with «…» at the width of the content; of two at the edges the right one
     // whole (wider than the content: cut), the left one cut MEL_K_GAP_M before it. $v: id, icon, tone, title, buttons
-    // (as dialog), time, facts, stage, count, share (0..1; none: 0), foot, foot_l, foot_r, foot_tone ('' text 3, warn,
-    // err, ok). The blocks from the title to the right pad, each a group of its id as wide as the content: a tick changes
-    // them by their children, the window whole only when the facts, the foot or a button come or go.
+    // (as dialog), time, facts, stage, count, share (0..1; none: 0), bar (default true), foot, foot_l, foot_r,
+    // foot_tone ('' text 3, warn, err, ok). The blocks from the title to the right pad, each a group of its id as wide
+    // as the content: a tick changes them by their children, the window whole only when the facts, the foot or a
+    // button come or go.
     /**
      * @param array<string, mixed> $v
      * @return MelKitItem
@@ -1474,9 +1476,12 @@ class MelKit extends MelKitComp
         $blocks[] = self::group("{$p}_stage", self::ends(isset($v['stage']) ? (string) $v['stage'] : '',
             isset($v['count']) ? (string) $v['count'] : '', MEL_K_PX_DESCRIPTION, MEL_K_C_TEXT2, MEL_K_C_TEXT2,
             $f['tw'], 'wait stage'));
-        $gaps[] = self::under($blocks[count($blocks) - 1], 's');
-        $blocks[] = self::group("{$p}_bar", self::bar('wait', $f['tw'], MEL_K_DIALOG_BAR_H,
-            isset($v['share']) ? (float) $v['share'] : 0));
+        if (!isset($v['bar']) || $v['bar'])
+        {
+            $gaps[] = self::under($blocks[count($blocks) - 1], 's');
+            $blocks[] = self::group("{$p}_bar", self::bar('wait', $f['tw'], MEL_K_DIALOG_BAR_H,
+                isset($v['share']) ? (float) $v['share'] : 0));
+        }
         $fl = isset($v['foot_l']) ? (string) $v['foot_l'] : '';
         $fr = isset($v['foot_r']) ? (string) $v['foot_r'] : '';
         $foot = isset($v['foot']) ? (bool) $v['foot'] : $fl !== '' || $fr !== '';
