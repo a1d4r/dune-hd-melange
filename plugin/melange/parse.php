@@ -1429,7 +1429,8 @@ function mel_addons_join($a, $b)
 }
 
 // --- One row of a file of several releases (the owner 06.12.2026): the rows of one file - its size in bytes and its
-// episode, whatever its name, the voices of the names agreeing (mel_twin_same) - of other infoHashes, each with a URL
+// episode, whatever its name (of a rounded size, mel_size_round: its name too), the voices of the names agreeing
+// (mel_twin_same) - of other infoHashes, each with a URL
 // of Debrid, are one row (mel_twin_fold). The release on top plays (mel_twin_best), the others fill what it lacks (mel_twin_fill). Such a row keeps its releases in 'releases' (MelRel,
 // the reply order) and the index of the one on top in 'release': the fields of mel_row_release_of of the row are those
 // of that release (mel_row_release), but 'trackers' - of all of them (mel_twin_trackers). The truth is in the flat
@@ -1455,11 +1456,26 @@ function mel_size_blind($file)
     return strtolower(substr($file, -4)) === '.vob';
 }
 
+// Size $size in bytes is a rounded one (the owner 06.12.2026): within a byte of a multiple of 0.01 MiB (2^20 / 100
+// bytes; 0.01 GiB is 1024 of them) - a size of a page in bytes ("2.18 GB": 2340757176 = 2.18 * 2^30, the Russian
+// trackers, JacRed), that of many files. The bytes of a file are there once in ~5000. A float (over 2^31 on PHP 5.3),
+// exact to 2^53. For "one file by the size" (mel_twin_key).
+/**
+ * @param float $size
+ * @return bool
+ */
+function mel_size_round($size)
+{
+    $step = 1048576 / 100;
+    return $size > 0 && abs($size - round($size / $step) * $step) < 1;
+}
+
 // The key of the file of stream $st (mel_twin_same): "<bytes>\0<episode>" - its size and the episode of its
 // parsedFile (none: a movie, a name of no number) - of a stream with an infoHash, an http(s) URL, a file name not of
 // mel_size_blind, a size and one episode at most; '' else: a pack name of a range of episodes tells no file (the size of the
 // pack, of any file of it). The name is not in it: a file of one size and episode is one under other names (another
-// group's renaming, "E014" and "S01E14").
+// group's renaming, "E014" and "S01E14"). A rounded size (mel_size_round) tells no file: "<name>\0<bytes>\0<episode>",
+// the file name as it is (the owner 06.12.2026).
 /**
  * @param array<mixed> $st
  * @return string
@@ -1472,7 +1488,8 @@ function mel_twin_key($st)
         !preg_match('~^https?://~', mel_str($st, 'url')))
         return '';
     $eps = array_unique(mel_twin_pf($st, 'episodes'));
-    return count($eps) > 1 ? '' : sprintf('%.0f', $size) . "\x00" . implode(',', $eps);
+    return count($eps) > 1 ? '' : (mel_size_round($size) ? $file . "\x00" : '') . sprintf('%.0f', $size) . "\x00" .
+        implode(',', $eps);
 }
 
 // The numbers of list $k (episodes, seasons) of the parsedFile of stream $st, sorted; none for none.
