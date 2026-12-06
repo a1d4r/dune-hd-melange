@@ -414,7 +414,7 @@ function mel_badge_text($id)
         'hdr' => 'HDR', 'hlg' => 'HLG', '10bit' => '10bit',
         'dolby-atmos-truehd' => 'TrueHD Atmos', 'dolby-atmos-digital-plus' => 'DD+ Atmos',
         'dolby-atmos' => 'Atmos', 'dolby-truehd' => 'TrueHD', 'dolby-digital-plus' => 'DD+',
-        'dolby-digital' => 'DD', 'dts-x-hd-ma' => 'DTS:X MA', 'dts-x-hd' => 'DTS:X HD', 'dts-x' => 'DTS:X',
+        'dolby-digital' => 'DD', 'dts-x-hd-ma' => 'DTS:X', 'dts-x-hd' => 'DTS:X', 'dts-x' => 'DTS:X',
         'dts-hd-ma' => 'DTS-HD MA', 'dts-hd' => 'DTS-HD', 'dts-es' => 'DTS-ES', 'dts' => 'DTS',
         'flac' => 'FLAC', 'pcm' => 'PCM', 'opus' => 'OPUS', 'aac' => 'AAC');
     return isset($t[$id]) ? $t[$id] : '';
@@ -432,7 +432,7 @@ function mel_row_quality_text($r)
 }
 
 // All audio of a release in words for the card: codecs from the best down
-// in the words of the badges ("TrueHD Atmos · DTS:X MA · DD+"), tags we do not
+// in the words of the badges ("TrueHD Atmos · DTS:X · DD+"), tags we do not
 // know as they are, then every channel layout from the most ("7.1 / 5.1 / 2.0").
 /**
  * @param array<mixed> $pf
@@ -514,7 +514,11 @@ function mel_tracks($pf)
         if (!is_array($t))
             continue;
         $lang = mel_str($t, 'lang');
-        $codec = mel_str($t, 'tag') !== '' ? mel_str($t, 'tag') : strtoupper(mel_str($t, 'codec'));
+        // tags has the format and Atmos or DTS:X, tag only the format: the words of
+        // the card ("TrueHD Atmos", "DTS:X"), joined by spaces (the line splits by " · ").
+        $codec = str_replace(' · ', ' ', mel_audio_text(array('audioTags' => mel_arr($t, 'tags'))));
+        if ($codec === '')
+            $codec = mel_str($t, 'tag') !== '' ? mel_str($t, 'tag') : strtoupper(mel_str($t, 'codec'));
         $ch = mel_str($t, 'channels');
         // "Dub_Bravo": one space; "|" and "/" -> " / ", they split studios
         // ("MVO | LostFilm | Кубик в Кубе"; after the language: "Russian/English" stays).
