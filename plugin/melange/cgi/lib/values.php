@@ -372,7 +372,7 @@ function mel_cgi_check_values($v)
 }
 
 // TorrServer of the form (0.45.0): its address, login and password as
-// posted; a login and password in the address ([http://]login:password@host)
+// posted; a login and password in the address ([http(s)://]login:password@host)
 // go to their fields, before those -> array(address (mel_ts_addr), login,
 // password, null) or array(null, '', '', array(the key of mel_cgi_fields()
 // of the error: the address for those in it, its text)).
@@ -386,8 +386,8 @@ function mel_cgi_ts_parse($ts, $user, $pass)
     $fu = $in ? 'ts' : 'ts_user';
     $fp = $in ? 'ts' : 'ts_pass';
     if (!is_string($a))
-        return array(null, '', '', array('ts', mel_cgi_l('TorrServer: нужен адрес вида http://хост:порт или хост:порт (без https и пути)',
-            'TorrServer: an address like http://host:port or host:port is needed (no https, no path)')));
+        return array(null, '', '', array('ts', mel_cgi_l('TorrServer: нужен адрес вида http(s)://хост:порт или хост:порт без пути',
+            'TorrServer: an address like http(s)://host:port or host:port is needed, no path')));
     if (is_null($u))
         return array(null, '', '', array($fu, mel_cgi_l('TorrServer: логин — до 100 символов, без двоеточия и управляющих символов',
             'TorrServer: login up to 100 characters, no colon or control characters')));

@@ -96,8 +96,12 @@ describe("the main screen", () => {
     // A login and password typed in the address (0.45.0): never on the main screen.
     page.type(ID.ts, "HTTP://user:p@ss@192.0.2.10:8090");
     expect(value("torr")).toEqual(["dot ok", "HTTP://192.0.2.10:8090"]);
+    page.type(ID.ts, "https://user:p@ss@ts.example.com");
+    expect(value("torr")).toEqual(["dot ok", "https://ts.example.com"]);
+    page.type(ID.ts, "Https://u@ts.example.com:8443");
+    expect(value("torr")).toEqual(["dot ok", "Https://ts.example.com:8443"]);
     // No login before the "@" or a "/", "?", "#" there: none (as mel_ts_userinfo), the address as typed (a bad one).
-    for (const typed of ["@h", "http://@h", ":@h", "http://u:p@h:8090/@x", "h:8090?@x", "h#@x"]) {
+    for (const typed of ["@h", "http://@h", "https://@h", ":@h", "http://u:p@h:8090/@x", "https://u:p@h/@x", "h:8090?@x", "h#@x"]) {
       page.type(ID.ts, typed);
       expect(value("torr")).toEqual(["dot ok", typed]);
     }

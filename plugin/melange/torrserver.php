@@ -19,7 +19,8 @@ define('MEL_TS_TICKS', 60);
 // A start from 0: before the player the preload of its file (mel_ts_preload), the window till
 // MEL_TS_BUF of it in the cache of TorrServer - the player of the Dune waits for as much itself, on a black
 // screen. Or till MEL_TS_BUF_SHARE of a smaller preload_size; none after MEL_TS_PRE_TICKS ticks: the player.
-// The request of the preload waits MEL_TS_PRE_S: it only has to reach TorrServer.
+// The request of the preload waits MEL_TS_PRE_S: it only has to reach TorrServer (https: after the handshake, MEL_TS_TLS_S
+// at most; TorrServer holds the request - the tick takes all MEL_TS_TLS_S + MEL_TS_PRE_S there).
 define('MEL_TS_BUF', 33554432);
 define('MEL_TS_BUF_SHARE', 0.98);
 define('MEL_TS_PRE_TICKS', 5);
@@ -642,6 +643,7 @@ function mel_ts_pick($files, $r, $s, $e, $one_season = false, $n = 0)
 }
 
 // The stream URL of file $f of torrent $hash for the player ($what 'play'), or the one of its preload ('preload').
+// To the player only through mel_ts_player_url(), else the login of the TorrServer is lost.
 /**
  * @param string $base
  * @param string $hash
@@ -652,6 +654,26 @@ function mel_ts_pick($files, $r, $s, $e, $one_season = false, $n = 0)
 function mel_ts_url($base, $hash, $f, $what = 'play')
 {
     return "$base/stream/" . rawurlencode(mel_ts_basename($f['path'])) . "?link=$hash&index={$f['id']}&$what";
+}
+
+// Stream URL $url (mel_ts_url) as it goes to the player, $auth the login of the settings (Mel::$settings['ts_auth'],
+// "login:password"; '' none - $url as it is): scheme://login:password@host..., each rawurlencoded. The smart start of
+// the player pauses till TorrServer says the buffer is full, asking its /settings and /cache with the login of the
+// stream URL only: none there - 401, the pause never ends (TorrServer with --httpauth; Dune 06.12.2026). Only in
+// vod_play: the requests of Melange send the login by Basic auth (mel_ts_call), the URLs it keeps and logs have none.
+/**
+ * @param string $url
+ * @param string $auth
+ * @return string
+ */
+function mel_ts_player_url($url, $auth)
+{
+    $c = strpos($auth, ':');
+    $p = strpos($url, '://');
+    if ($auth === '' || $c === false || $p === false)
+        return $url;
+    return substr($url, 0, $p + 3) . rawurlencode(substr($auth, 0, $c)) . ':' . rawurlencode((string) substr($auth, $c + 1)) .
+        '@' . substr($url, $p + 3);
 }
 
 // Episodes of season $s in the pack up to $max, besides $e (the file $chosen):

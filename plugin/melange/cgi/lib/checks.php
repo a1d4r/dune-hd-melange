@@ -360,7 +360,7 @@ function mel_cgi_key_check_post()
 // not 200 (nor 401) or no answer there -> array(true, that, 'warn').
 function mel_cgi_ts_check($base, $auth = '')
 {
-    // mel_ts_call (net.php), 3 s at most a request; errno -1: its options refused.
+    // mel_ts_call (net.php), 3 s at most a request (https: MEL_TS_TLS_S more, mel_ts_wait_s); errno -1: its options refused.
     $r = mel_ts_call("$base/echo", null, 3);
     $err = $r['err'];
     $errno = $r['errno'];
@@ -371,7 +371,8 @@ function mel_cgi_ts_check($base, $auth = '')
         return array(false, mel_cgi_l('Не отвечает (curl не настроен)', 'No answer (curl not set up)'));
     }
     $ok = $err === '';
-    $local = strpos($base, 'http://127.0.0.1:') === 0 || strpos($base, 'http://localhost:') === 0;
+    // The Dune itself by the host, any scheme, as mel_ts_shown_addr of the Dune.
+    $local = in_array(strtolower((string) parse_url($base, PHP_URL_HOST)), array('127.0.0.1', 'localhost'), true);
     mel_cgi_log('ts check: ' . ($ok === false ? "curl $errno" : "HTTP $code"));
     if ($ok === false && $errno === 7)
         return array(false, mel_cgi_l('Не отвечает: соединение отклонено', 'No answer: connection refused') .
@@ -379,9 +380,18 @@ function mel_cgi_ts_check($base, $auth = '')
             ': install and start the TorrServe app on the Dune') :
             mel_cgi_l(' — TorrServer по этому адресу не запущен', ': TorrServer is not running at this address')));
     if ($ok === false && $errno === 28)
-        return array(false, mel_cgi_l('Нет ответа за 3 с', 'No answer within 3 s'));
+        return array(false, sprintf(mel_cgi_l('Нет ответа за %d с', 'No answer within %d s'), mel_ts_wait_s($base, 3)));
+    // https: to the http port, a certificate not taken - as of a server of "Download to server".
+    if ($ok === false && mel_net_http_port($base, $errno, $err))
+        return array(false, mel_cgi_http_port());
+    if ($ok === false && mel_net_cert_errno($errno))
+        return array(false, mel_cgi_l('Сертификат TorrServer не принят: нужен на это имя, с полной цепочкой (fullchain)',
+            'The TorrServer certificate is not accepted: it needs this name and a full chain'));
     if ($ok === false && $errno !== 23)
         return array(false, mel_cgi_l('Не отвечает', 'No answer') . " (curl $errno)");
+    // TorrServer behind nginx or Caddy: https:// is the answer; its own http port - TorrServer with its own https.
+    if (mel_net_https_port($code, $r['body']))
+        return array(false, mel_cgi_https_port() . mel_cgi_l(' или начните адрес с https://', ' or use https://'));
     $v = trim(substr($r['body'], 0, 64));
     $matrix = $code === 200 && preg_match('/^MatriX\.[0-9A-Za-z.\-]{1,20}\z/', $v);
     // Answered, and not by a TorrServer MatriX: TorrServe Silo (mel_ts_silo of net.php, one request more) has its own text.
@@ -517,18 +527,25 @@ function mel_cgi_lp_check_post($dir)
 function mel_cgi_srv_net_line($errno, $srv, $error)
 {
     if (mel_net_http_port($srv['url'], $errno, $error))
-        return $srv['type'] === 'syn' ? mel_cgi_l('Это порт для http: впишите порт для https (у Synology обычно 5001) или ' .
-            'начните адрес с http://', 'This is the http port: put the https port in the address (5001 on Synology by ' .
-            'default) or start it with http://') : mel_cgi_l('Это порт для http: впишите порт для https или начните адрес с ' .
-            'http://', 'This is the http port: put the https port in the address or start it with http://');
+        return mel_cgi_http_port($srv['type'] === 'syn');
     return mel_net_cert_errno($errno) ? mel_cgi_l('Сертификат сервера не принят: включите «Не проверять сертификат» в ' .
         'настройках сервера', 'The server certificate is not accepted: turn on "Do not verify the certificate" in the ' .
         'server settings') : mel_cgi_srv_net($errno);
 }
 
-// Plain http to the https port of a server (mel_net_https_port) -> the line
-// for the page, as srv_err_https_port(_syn) on the Dune; $syn: Synology.
-function mel_cgi_srv_https_port($syn = false)
+// https to the http port (mel_net_http_port) of a server or TorrServer -> the line for the page, as
+// srv_err_http_port(_syn) on the Dune; $syn: Synology.
+function mel_cgi_http_port($syn = false)
+{
+    return $syn ? mel_cgi_l('Это порт для http: впишите порт для https (у Synology обычно 5001) или начните адрес с http://',
+        'This is the http port: put the https port in the address (5001 on Synology by default) or start it with http://') :
+        mel_cgi_l('Это порт для http: впишите порт для https или начните адрес с http://',
+        'This is the http port: put the https port in the address or start it with http://');
+}
+
+// Plain http to the https port (mel_net_https_port) of a server or TorrServer -> the line for the page, as
+// srv_err_https_port(_syn) on the Dune; $syn: Synology.
+function mel_cgi_https_port($syn = false)
 {
     return $syn ? mel_cgi_l('Это порт для https: впишите в адрес порт для http (у Synology обычно 5000)',
         'This is the https port: put the http port in the address (5000 on Synology by default)') :
@@ -556,7 +573,7 @@ function mel_cgi_qbt_check($srv)
         if ($e)
             return array(false, array(mel_cgi_srv_net_line($e, $srv, $r['error'])));
         if (mel_net_https_port($code, $body))
-            return array(false, array(mel_cgi_srv_https_port()));
+            return array(false, array(mel_cgi_https_port()));
         if ($code === 403)
             return array(false, array(mel_cgi_l('qBittorrent временно заблокировал Дюну после неудачных входов — подождите ' .
                 '(по умолчанию до часа)', 'qBittorrent has banned the Dune for a while after failed logins: wait ' .
@@ -584,7 +601,7 @@ function mel_cgi_qbt_check($srv)
         if ($e)
             return array(false, array(mel_cgi_srv_net_line($e, $srv, $r['error'])));
         if (mel_net_https_port($code, $r['body']))
-            return array(false, array(mel_cgi_srv_https_port()));
+            return array(false, array(mel_cgi_https_port()));
         if ($code === 401 || $code === 403)
             return array(false, array(mel_cgi_l('Сервер требует вход: укажите логин и пароль', 'The server requires a login: fill in the login and password')));
         if ($v === '')
@@ -651,7 +668,7 @@ function mel_cgi_trm_check($srv)
     if ($e)
         return array(false, array(mel_cgi_srv_net_line($e, $srv, $r['err'])));
     if (mel_net_https_port($code, $r['body']))
-        return array(false, array(mel_cgi_srv_https_port()));
+        return array(false, array(mel_cgi_https_port()));
     if ($code === 401)
         return array(false, array($srv['user'] === '' ? mel_cgi_l('Сервер требует вход: укажите логин и пароль',
             'The server requires a login: fill in the login and password') : mel_cgi_l('Неверный логин или пароль',
@@ -693,7 +710,7 @@ function mel_cgi_mt_check($srv)
     if ($e)
         return array(false, array(mel_cgi_srv_net_line($e, $srv, $r['err'])));
     if (mel_net_https_port($code, $r['body']))
-        return array(false, array(mel_cgi_srv_https_port()));
+        return array(false, array(mel_cgi_https_port()));
     if ($code === 401)
         return array(false, array($srv['user'] === '' ? mel_cgi_l('Сервер требует вход: укажите логин и пароль',
             'The server requires a login: fill in the login and password') : mel_cgi_l('Неверный логин или пароль',
@@ -724,7 +741,7 @@ function mel_cgi_syn_fail($r, $srv)
     if ($r['err'] !== '')
         return array(false, array(mel_cgi_srv_net_line($r['errno'], $srv, $r['err'])));
     if (mel_net_https_port($r['http'], $r['body']))
-        return array(false, array(mel_cgi_srv_https_port(true)));
+        return array(false, array(mel_cgi_https_port(true)));
     // Not mel_syn_text: the error in the language of the page; a success that is not of Download Station by its HTTP code.
     return array(false, array(sprintf(mel_cgi_l('Ответ не похож на Synology Download Station (%s) — проверьте адрес',
         'The reply does not look like Synology Download Station (%s): check the address'), $r['api_err'] ?

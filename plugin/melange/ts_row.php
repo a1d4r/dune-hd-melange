@@ -20,6 +20,8 @@ define('MEL_TSR_MAX', MEL_CATV_ROW_TILES);
 // known by "get" on OK), its nv and fname are.
 define('MEL_TSR_FILES_MAX', 32768);
 // The total s of the read of the row (its connect 1 s, mel_ts_call: TorrServer down fails in 1 s): a tick of the screen.
+// Over https the connect has 2 s (mel_ts_wait_s), so a host that keeps silent holds the read up to 3 s: once in
+// MEL_TSR_FRESH_S, a failure sets read_t too.
 define('MEL_TSR_TICK_S', 1.0);
 // The copy is fresh this many s after a read of the list (the row or the section).
 define('MEL_TSR_FRESH_S', 60);

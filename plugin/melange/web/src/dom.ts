@@ -316,12 +316,12 @@ export function watchOf(form: HTMLFormElement): string {
 // A value without the spaces around it, as PHP trims it (MEL_TRIM).
 export const trimmed = (value: string): string => value.replace(/^[ \t\r\n\x0B]+|[ \t\r\n\x0B]+$/g, "");
 
-// An address typed as [http://]login:password@host[:port] -> [the address without them, login, password] as typed
+// An address typed as [http(s)://]login:password@host[:port] -> [the address without them, login, password] as typed
 // (no ":" - an empty password); no "@", no login before it or a "/", "?", "#" there -> [s, null, null] (a bad
 // address). As mel_ts_userinfo (common.php): the last "@" ends the password.
 export function tsUserinfo(s: string): [string, string | null, string | null] {
   const at = s.lastIndexOf("@"),
-    pre = /^http:\/\//i.test(s) ? 7 : 0;
+    pre = /^https?:\/\//i.exec(s)?.[0].length ?? 0;
   const ui = s.slice(pre, at);
   const c = ui.indexOf(":"),
     user = c < 0 ? ui : ui.slice(0, c);
