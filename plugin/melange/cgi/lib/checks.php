@@ -380,8 +380,16 @@ function mel_cgi_ts_check($base, $auth = '')
             mel_cgi_l(' — TorrServer по этому адресу не запущен', ': TorrServer is not running at this address')));
     if ($ok === false && $errno === 28)
         return array(false, mel_cgi_l('Нет ответа за 3 с', 'No answer within 3 s'));
+    // https: to the http port, a certificate not taken - as of a server of "Download to server".
+    if ($ok === false && mel_net_http_port($base, $errno, $err))
+        return array(false, mel_cgi_http_port());
+    if ($ok === false && mel_net_cert_errno($errno))
+        return array(false, mel_cgi_l('Сертификат TorrServer не принят: самоподписанный не подойдёт',
+            'The TorrServer certificate is not accepted: a self-signed one will not do'));
     if ($ok === false && $errno !== 23)
         return array(false, mel_cgi_l('Не отвечает', 'No answer') . " (curl $errno)");
+    if (mel_net_https_port($code, $r['body']))
+        return array(false, mel_cgi_srv_https_port());
     $v = trim(substr($r['body'], 0, 64));
     $matrix = $code === 200 && preg_match('/^MatriX\.[0-9A-Za-z.\-]{1,20}\z/', $v);
     // Answered, and not by a TorrServer MatriX: TorrServe Silo (mel_ts_silo of net.php, one request more) has its own text.
@@ -519,11 +527,18 @@ function mel_cgi_srv_net_line($errno, $srv, $error)
     if (mel_net_http_port($srv['url'], $errno, $error))
         return $srv['type'] === 'syn' ? mel_cgi_l('Это порт для http: впишите порт для https (у Synology обычно 5001) или ' .
             'начните адрес с http://', 'This is the http port: put the https port in the address (5001 on Synology by ' .
-            'default) or start it with http://') : mel_cgi_l('Это порт для http: впишите порт для https или начните адрес с ' .
-            'http://', 'This is the http port: put the https port in the address or start it with http://');
+            'default) or start it with http://') : mel_cgi_http_port();
     return mel_net_cert_errno($errno) ? mel_cgi_l('Сертификат сервера не принят: включите «Не проверять сертификат» в ' .
         'настройках сервера', 'The server certificate is not accepted: turn on "Do not verify the certificate" in the ' .
         'server settings') : mel_cgi_srv_net($errno);
+}
+
+// https to the http port (mel_net_http_port) of a server or TorrServer -> the line for the page, as srv_err_http_port
+// on the Dune.
+function mel_cgi_http_port()
+{
+    return mel_cgi_l('Это порт для http: впишите порт для https или начните адрес с http://',
+        'This is the http port: put the https port in the address or start it with http://');
 }
 
 // Plain http to the https port of a server (mel_net_https_port) -> the line

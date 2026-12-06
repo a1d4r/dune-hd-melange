@@ -54,7 +54,8 @@ function mel_net_cert_errno($errno)
     return $errno === 60 || $errno === 51;
 }
 
-// nginx (DSM too) to plain http on its https port: HTTP 400 with this page.
+// nginx (DSM too) to plain http on its https port: HTTP 400 with this page; a server in Go (TorrServer with its own
+// https, Caddy): with this line.
 /**
  * @param int $code
  * @param string $body
@@ -62,7 +63,8 @@ function mel_net_cert_errno($errno)
  */
 function mel_net_https_port($code, $body)
 {
-    return $code === 400 && stripos($body, 'plain HTTP request was sent to HTTPS port') !== false;
+    return $code === 400 && (stripos($body, 'plain HTTP request was sent to HTTPS port') !== false ||
+        stripos($body, 'Client sent an HTTP request to an HTTPS server') !== false);
 }
 
 // https to the plain http port of a server: curl 35 for the address $url of
@@ -456,8 +458,8 @@ if (!function_exists('mel_ts_call'))
 {
     // GET ($post null) or POST of JSON $post to TorrServer -> array(code:
     // HTTP code, body ('' on a transport error), err: the transport error (''
-    // none), errno: curl errno, 0 none, -1 its options refused). http only,
-    // no redirects; the errors of TorrServer have an empty body: the code
+    // none), errno: curl errno, 0 none, -1 its options refused). http and
+    // https (the certificate against MEL_CA_BUNDLE, as of the other clients), no redirects; the errors of TorrServer have an empty body: the code
     // tells. $auth: "login:password" for Basic auth (0.45.0), '' none. The
     // plugin and the check of the settings page. $total (s): a fraction (the preload, MEL_TS_PRE_S) in ms
     // with no signals where curl has them, as mel_http_opts; else whole s, rounded up. $sink: each chunk of the body
@@ -483,8 +485,11 @@ if (!function_exists('mel_ts_call'))
             CURLOPT_TIMEOUT_MS => max(1, intval($total * 1000))) :
             array(CURLOPT_CONNECTTIMEOUT => 1, CURLOPT_TIMEOUT => intval(ceil($total)));
         $opts = $time + array(
-            CURLOPT_PROTOCOLS => CURLPROTO_HTTP,
+            CURLOPT_PROTOCOLS => CURLPROTO_HTTP | CURLPROTO_HTTPS,
             CURLOPT_FOLLOWLOCATION => false,
+            CURLOPT_CAINFO => MEL_CA_BUNDLE,
+            CURLOPT_SSL_VERIFYPEER => true,
+            CURLOPT_SSL_VERIFYHOST => 2,
             CURLOPT_USERAGENT => 'Melange-Dune/' . MEL_VERSION,
             CURLOPT_HTTPHEADER => array('Expect:', 'Content-Type: application/json'),
             CURLOPT_WRITEFUNCTION => function ($ch, $chunk) use (&$body, &$over, &$stop, $sink)
