@@ -1319,8 +1319,7 @@ function mel_row_merge(&$rows, &$mx, $r)
         if ($row['hash'] === '' && $k['hash'] !== '')
         {
             $row['hash'] = $k['hash'];
-            $mx['hash'][$k['hash']][] = $gi;
-            mel_twin_late($mx, $gi, $r['raw']);
+            mel_merge_hashed($mx, $gi, $k['hash'], $r['raw']);
         }
         // A copy of the main list makes the row one of it, as the server tells a file (mel_tier_why).
         if ($row['tier'] && !$r['tier'])
@@ -1403,10 +1402,7 @@ function mel_row_absorb(&$rows, &$mx, $gi, $r, $k)
     if (!$keep)
     {
         if ($row['hash'] === '')
-        {
-            $mx['hash'][$k['hash']][] = $gi;
-            mel_twin_late($mx, $gi, $r['raw']);
-        }
+            mel_merge_hashed($mx, $gi, $k['hash'], $r['raw']);
         $g['keys'][$ci] = $k;
         $mx['g'][$gi] = $g;
         $row = $r;
@@ -1430,6 +1426,21 @@ function mel_row_absorb(&$rows, &$mx, $gi, $r, $k)
         $row['addons'] = $list[0]['addons'];
     $rows[$gi] = $row;
     $mx['absorbed']++;
+}
+
+// Row $gi of $mx (mel_merge_start) of no infoHash got infoHash $hash of stream $st, a copy of it (mel_row_merge,
+// mel_row_absorb): in the index of the infoHashes, noted for the rows of its file (mel_twin_late).
+/**
+ * @param MelMerge $mx
+ * @param int $gi
+ * @param string $hash
+ * @param array<mixed> $st
+ * @return void
+ */
+function mel_merge_hashed(&$mx, $gi, $hash, $st)
+{
+    $mx['hash'][$hash][] = $gi;
+    mel_twin_late($mx, $gi, $st);
 }
 
 // The add-ons of copies $a, then of $b (MelCopy) not among them (names compared ignoring case), MEL_ADDONS_MAX at most;
