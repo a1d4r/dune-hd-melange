@@ -1600,6 +1600,26 @@ function mel_no_errors()
     return array('lines' => array(), 'more' => 0);
 }
 
+// Reason $line added to $errors: a line there already (or counted past MEL_ERRORS_MAX, in 'past') not again; else in
+// 'lines', past MEL_ERRORS_MAX counted in 'more' (and noted in 'past').
+/**
+ * @param MelErrors $errors
+ * @param string $line
+ * @return void
+ */
+function mel_errors_add(&$errors, $line)
+{
+    if (in_array($line, $errors['lines'], true) || isset($errors['past'][$line]))
+        return;
+    if (count($errors['lines']) < MEL_ERRORS_MAX)
+        $errors['lines'][] = $line;
+    else
+    {
+        $errors['more']++;
+        $errors['past'][$line] = true;
+    }
+}
+
 // How many different reasons.
 /**
  * @param MelErrors $errors
@@ -1735,21 +1755,12 @@ function mel_error_streams($streams)
 {
     $n = 0;
     $errors = mel_no_errors();
-    $seen = array();
     foreach ($streams as $st)
     {
         $sd = mel_arr($st, 'streamData');
         if (mel_str($sd, 'type') !== 'error')
             continue;
-        $line = mel_error_line($st, $sd);
-        if (!isset($seen[$line]))
-        {
-            $seen[$line] = true;
-            if (count($errors['lines']) < MEL_ERRORS_MAX)
-                $errors['lines'][] = $line;
-            else
-                $errors['more']++;
-        }
+        mel_errors_add($errors, mel_error_line($st, $sd));
         if (++$n > 3)
             continue;
         $e = mel_arr($sd, 'error');
@@ -1765,6 +1776,8 @@ function mel_error_streams($streams)
     }
     if ($n > 0)
         mel_log("error streams: $n");
+    // The lines past the limit are of this reply alone: not kept (thousands of add-ons failed: the memory of the Dune).
+    unset($errors['past']);
     return $errors;
 }
 
@@ -2966,8 +2979,9 @@ class MelFw extends DunePluginFw
                 $data = mel_dlg_of($in, isset($in->control_id) ? $in->control_id : null, $data);
                 // "next", "lp_next" and "lib_next", a lazy episode under the player (mel_lazy_action): its vod_play
                 // not sooner than MEL_NEXT_MIN (mel_lazy_hold; "lazy_reply" is held already: its reply kept by
-                // mel_lazy_url, anew by mel_lazy_replied); no pf_check of them - the player is on, pf_check passed with
-                // its first start in this session, run_builtin from there not seen on the device.
+                // mel_lazy_url, anew by mel_lazy_replied; a start of "fb_tick" under the player by mel_fb_step); no
+                // pf_check of them - the player is on, pf_check passed with its first start in this session,
+                // run_builtin from there not seen on the device.
                 $c = isset($in->control_id) ? $in->control_id : '';
                 if (in_array($c, array('next', 'lp_next', 'lib_next'), true))
                     $data = mel_lazy_hold($data);

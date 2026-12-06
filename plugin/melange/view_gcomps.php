@@ -2309,6 +2309,21 @@ function mel_gc_from($st, $room)
     return MelKit::row(array($i, $t), MEL_K_KEY_DOT_GAP, 'from');
 }
 
+// The blocks of the place MEL_GC_HEAD of list $st, $tt its words (mel_gc_places): the title (mel_gc_head_row) and the
+// row of the tabs with «Ошибки: N» (mel_gc_tabs_row) - of the full view (mel_gc_window) and of the count of the errors
+// anew back from the player (mel_gc_bar_update).
+/**
+ * @param MelState $st
+ * @param MelGcText $tt
+ * @return array<string, MelKitItem>
+ */
+function mel_gc_head_blocks($st, $tt)
+{
+    list($title, $ep) = mel_gc_title($st);
+    return array(MEL_GC_HEAD => mel_gc_head_row($title, $ep, mel_lpv_note($st)),
+        MEL_GC_TABS => mel_gc_tabs_row($st, $tt));
+}
+
 // The window of list $st with the cursor on line $sel of its lines (mel_gc_lv), $top first on the screen: the dense
 // page MEL_GC_PAGE (its places: mel_gc_places) over the fanart darkened (the shade MEL_K_C_SCRIM, the background of
 // the page), then the slot of the overlay, the last: "Действия" (mel_gc_menu) opens in it.
@@ -2324,12 +2339,9 @@ function mel_gc_window($st, $sel, $top)
     $lv = mel_gc_lv($st);
     $tt = mel_gc_text(mel_gc_lang($st));
     $cols = mel_gc_cols_st($st);
-    list($title, $ep) = mel_gc_title($st);
-    $head = mel_gc_head_row($title, $ep, mel_lpv_note($st));
-    $tabs = mel_gc_tabs_row($st, $tt);
     $foot = mel_gc_foot(mel_gc_hints($st, $lv, $tt, $sel), mel_gc_line_counter($lv, $sel));
-    $page = mel_gc_places(array(MEL_GC_POSTER => $mv['poster'],
-        MEL_GC_CARD => mel_gc_card_group(mel_gc_line_box($st, $lv, $sel)), MEL_GC_HEAD => $head, MEL_GC_TABS => $tabs,
+    $page = mel_gc_places(mel_gc_head_blocks($st, $tt) + array(MEL_GC_POSTER => $mv['poster'],
+        MEL_GC_CARD => mel_gc_card_group(mel_gc_line_box($st, $lv, $sel)),
         MEL_GC_FOOT => $foot, MEL_GC_LIST => mel_gc_lines_box($st, $lv, $sel, $top, $tt, $cols),
         MEL_GC_BAR => mel_gc_bar($top, $lv['l'], MEL_GC_VIS)), '');
     $d = $page['defs'];
@@ -2387,7 +2399,7 @@ function mel_gc_changes_act($ch, $sel, $top)
 // event - one shell log, unverified; mel_wh_seen); the rows on the screen whose share or mark changed redrawn - the
 // release played $hash (mel_row_rel; one may come in several rows: RD and TorBox; mel_row_takes_bar) and the one the
 // mark leaves (a series: the release of the latest record goes to the one played); all of them when the column of the
-// mark comes or goes (mel_gc_cols); else null.
+// mark comes or goes (mel_gc_cols); the head when the count of the errors is not the one drawn (gc_errn); else null.
 /**
  * @param MelState $st
  * @param string $hash
@@ -2438,6 +2450,16 @@ function mel_gc_bar_update($st, $hash)
         if ($cols !== $was_cols || $share != mel_gc_share($old, $r, $st) || $seen !== mel_gc_seen($old, $r, $st))
             $ch[] = mel_gc_line_change($j, mel_gc_row_items($r, $tt, $cols, $j === $sel, $share, $seen));
     }
+    // Errors added during the playback (an add-on that gave no video, mel_fb_refuse): the head with «Ошибки: N» anew,
+    // its place alone.
+    $errn = mel_errors_total($st['errors']);
+    if (isset($st['gc_errn']) && $errn !== $st['gc_errn'])
+    {
+        Mel::$state['gc_errn'] = $errn;
+        mel_log("finish: errors {$st['gc_errn']} -> $errn, the head redrawn");
+        $head = mel_gc_places(mel_gc_head_blocks($st, $tt));
+        $ch[] = mel_gc_kids_change($head, MelKit::place_id(MEL_GC_PAGE, MEL_GC_HEAD));
+    }
     return $ch ? mel_gc_changes_act($ch, $sel, $top) : null;
 }
 
@@ -2460,6 +2482,9 @@ function mel_gc_folder_view($st, $sel_state)
     // The columns too, counted once a full view (mel_gc_cols_st).
     $st['gc_cols'] = Mel::$state['gc_cols'] = mel_gc_cols($st['rows'], mel_gc_text(mel_gc_lang($st)),
         mel_gc_marked($st, $st['gc_prog']));
+    // The count of the errors drawn (mel_gc_tabs_row): back from the player another one redraws the head
+    // (mel_gc_bar_update).
+    Mel::$state['gc_errn'] = mel_errors_total($st['errors']);
     // A view anew under an open panel: its state is not that of this view (the close would put back the old map).
     mel_ovl_drop($st['rid']);
     list($acts) = mel_gc_screen($st, $sel);

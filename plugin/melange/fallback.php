@@ -6,8 +6,8 @@
 // no window: the dialog of the shell takes it by mel_fb_tick, a window of ours may take it by name (MelWaitTick).
 // The URLs carry keys of the Debrid (Torrentio: in the path): in Mel::$fb only, never logged, never in params (the
 // index of the link there).
-// Reads and writes Mel::$fb (MelFb), Mel::$alt (mel_kept_start); reads Mel::$state, Mel::$settings. Functions are
-// global; the require order is in main.php. Types in the PHPDoc: phpstan-types.neon of the repository.
+// Reads and writes Mel::$fb (MelFb), Mel::$alt (mel_kept_start); reads Mel::$state, Mel::$settings, Mel::$t0.
+// Functions are global; the require order is in main.php. Types in the PHPDoc: phpstan-types.neon of the repository.
 
 // --- The links. Upstream AIOStreams has no such field; the patched build gives a url only of a copy of the file on
 // streamData.service.id of the row and other than its url, at most 3, none of P2P rows and with the proxy of the user.
@@ -155,8 +155,10 @@ function mel_fb_line($lang, $addon, $next)
     return str_replace(array('{addon}', '{next}'), array(mel_fb_name($addon), $nx), $line);
 }
 
-// Controls of the window: line $line as labels of mel_dialog_lines (two long names do not fit one line of the dialog,
-// the shell would cut it in the middle), «Отмена» (fb_cancel of params $p).
+// Controls of the window: line $line as two labels of mel_dialog_lines (two long names do not fit one line of the
+// dialog, the shell would cut it in the middle; names cut by mel_pre_addon - two lines at most), the second '' of a
+// line that fits one: as many controls every tick (reset_controls), the height of the window and the place of
+// «Отмена» stay; «Отмена» (fb_cancel of params $p).
 /**
  * @param string $lang
  * @param string $line
@@ -166,7 +168,7 @@ function mel_fb_line($lang, $addon, $next)
 function mel_fb_defs($lang, $line, $p)
 {
     $defs = array();
-    foreach (mel_dialog_lines($line) as $l)
+    foreach (array_pad(array_slice(mel_dialog_lines($line), 0, 2), 2, '') as $l)
         $defs[] = mel_ctl('', GUI_CONTROL_LABEL, array(GuiLabelDef::caption => $l));
     $defs[] = mel_ctl('cancel', GUI_CONTROL_BUTTON, array(GuiButtonDef::caption => mel_tr($lang, 'fb_cancel'),
         GuiButtonDef::width => 300, GuiButtonDef::push_action => mel_input('fb_cancel', $p)));
@@ -209,8 +211,8 @@ function mel_fb_params($in)
 // the row, mel_fb_open; a fallback link, mel_fb_step). A start of the list on screen (from: its rid; Mel::$state of
 // that rid) - «<add-on>: не отдал видео» in its errors too, seen there after the playback (a link played or none):
 // in Mel::$state only, never the copy of $fb (mel_kept_start notes Mel::$state of the rid), a new request of the list
-// has it no more; a line there already (a start again) not twice. Under the player (a list of its own rid) and from
-// "Continue" (from '', Mel::$state of the same rid but no screen of it) nothing.
+// has it no more; a line there already (a start again) not twice (mel_errors_add). Under the player (a list of its own
+// rid) and from "Continue" (from '', Mel::$state of the same rid but no screen of it) nothing.
 /**
  * @param MelFb $fb
  * @param string $addon
@@ -223,19 +225,13 @@ function mel_fb_refuse(&$fb, $addon)
     if ($fb['from'] !== $rid || !Mel::$state || Mel::$state['rid'] !== $rid)
         return;
     $line = str_replace('{addon}', mel_fb_name($addon), mel_tr(mel_st_lang($fb['st']), 'fb_err_line'));
-    $errors = Mel::$state['errors'];
-    if (in_array($line, $errors['lines'], true))
-        return;
-    if (count($errors['lines']) < MEL_ERRORS_MAX)
-        $errors['lines'][] = $line;
-    else
-        $errors['more']++;
-    Mel::$state['errors'] = $errors;
+    mel_errors_add(Mel::$state['errors'], $line);
 }
 
 // The start of row $r of list $st refused by its add-on (check $pre, mel_fb_refused), $links its fallback links (one at
-// least; $pos, $lazy, $from of mel_play): Mel::$fb (the reason of the dialog of all refused ready: mel_fb_reason), the
-// waiting window with the first one named.
+// least; $pos, $lazy, $from of mel_play): Mel::$fb (the reason of the dialog of all refused ready: mel_fb_reason; under
+// the player the start of this operation, Mel::$t0, for mel_lazy_hold of the start), the waiting window with the first
+// one named.
 /**
  * @param MelState $st
  * @param MelRow $r
@@ -251,7 +247,8 @@ function mel_fb_open($st, $r, $pos, $lazy, $pre, $links, $from)
     $t = time();
     $sel = mel_row_index($st, $r);
     $fb = array('st' => $st, 'r' => $r, 'sel' => $sel, 'pos' => $pos, 'lazy' => $lazy, 'from' => $from,
-        'pre' => mel_fb_reason($pre), 'links' => $links, 'n' => 0, 'refused' => array(), 't' => $t);
+        'pre' => mel_fb_reason($pre), 'links' => $links, 'n' => 0, 'refused' => array(), 't' => $t,
+        't0' => $lazy ? floatval(Mel::$t0) : 0.0);
     mel_fb_refuse($fb, $r['addon']);
     Mel::$fb = $fb;
     $more = array();
@@ -269,9 +266,9 @@ function mel_fb_open($st, $r, $pos, $lazy, $pre, $links, $from)
 // One step of the links of Mel::$fb, the tick of a wait window (MelWaitTick, kit_dlg.php; the dialog of the shell by
 // mel_fb_tick), $sec s after its open; data $p as mel_fb_params. Not the start of Mel::$fb (rid, t) or not its next
 // link (n) -> the end, "the list expired" (under the player with its stop). Else the check of link n: no refusal - it
-// plays (mel_kept_start: the copy of the row with its URL); refused, links left - the line of the next one and the
-// data of its tick; the last refused - the dialog of the refusal of the row (mel_pre_failed: its reason, the add-ons
-// refused named). Every end forgets Mel::$fb.
+// plays (mel_kept_start: the copy of the row with its URL; under the player held, mel_lazy_hold); refused, links
+// left - the line of the next one and the data of its tick; the last refused - the dialog of the refusal of the row
+// (mel_pre_failed: its reason, the add-ons refused named). Every end forgets Mel::$fb.
 /**
  * @param array<string, string> $p
  * @param int $sec
@@ -299,7 +296,10 @@ function mel_fb_step($p, $sec)
         $r = $fb['r'];
         $r['url'] = $l['url'];
         Mel::$fb = null;
-        return mel_wait_end(mel_kept_start($fb['st'], $r, $fb['sel'], $fb['pos'], $fb['lazy'], $pre, $fb['from']));
+        $a = mel_kept_start($fb['st'], $r, $fb['sel'], $fb['pos'], $fb['lazy'], $pre, $fb['from']);
+        // Under the player its vod_play not sooner than MEL_NEXT_MIN from the operation that opened the window (a link
+        // that plays at once comes before the native writes the record of the episode stopped): mel_lazy_hold.
+        return mel_wait_end($fb['lazy'] ? mel_lazy_hold($a, $fb['t0']) : $a);
     }
     mel_fb_refuse($fb, $l['addon']);
     if (isset($fb['links'][$n]))

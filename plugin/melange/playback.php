@@ -2028,16 +2028,18 @@ if (!function_exists('mel_lazy_wait'))
 }
 
 // Reply $a of handle_user_input of a lazy episode under the player (next, lp_next, lib_next, lazy_reply anew; the reply
-// kept by mel_lazy_url; not its URL): a vod_play not sooner than MEL_NEXT_MIN from the start of the operation (Mel::$t0),
-// a line; a dialog, Mel::$t0 0 (no start known), an operation longer already - at once. At most MEL_NEXT_MIN: the clock
-// may go back (NTP). -> $a.
+// kept by mel_lazy_url; not its URL): a vod_play not sooner than MEL_NEXT_MIN from the start of the operation (Mel::$t0;
+// $t0 given: that start - the operation that opened the window of the fallback links, mel_fb_step), a line; a dialog,
+// a start 0 (none known), an operation longer already - at once. At most MEL_NEXT_MIN: the clock may go back (NTP).
+// -> $a.
 /**
  * @param mixed $a
+ * @param float|null $t0
  * @return mixed
  */
-function mel_lazy_hold($a)
+function mel_lazy_hold($a, $t0 = null)
 {
-    $t0 = floatval(Mel::$t0);
+    $t0 = floatval($t0 !== null ? $t0 : Mel::$t0);
     if (!is_array($a) || !isset($a[GuiAction::handler_string_id]) ||
         $a[GuiAction::handler_string_id] !== PLUGIN_VOD_PLAY_ACTION_ID || $t0 <= 0)
         return $a;
