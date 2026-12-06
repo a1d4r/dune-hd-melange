@@ -590,8 +590,8 @@ function mel_service_name($id)
 //   audio_full   audio of the card (mel_audio_text); JacRed fills it when ''
 //   tracks       mel_tracks(); JacRed's take their place when they tell a language or a title
 //                (mel_fill_tracks, tracks_jr)
-//   subs         subtitle language codes; JacRed fills them when none, with its tracks in their place
-//                but for those of parsedFile.subtitles
+//   subs         subtitle language codes, those of the subtitle lists of the names too (mel_row_voices); JacRed
+//                fills them when none, with its tracks in place of those of the own tracks but for those of the names
 //   group        release, at most 60 characters: parsedFile.releaseGroup (the
 //                releaser) and the first ranked expression of AIOStreams
 //                (streamData.rankedStreamExpressionsMatched: names of the
@@ -612,7 +612,8 @@ function mel_service_name($id)
 //   quality      parsedFile.quality, capped: the screen wraps it (12 000 characters took seconds)
 //   size         bytes, float: PHP on Dune is 32-bit, sizes over 2 GB do not fit an int
 //   langs        language codes of the audio tracks, else of parsedFile.languages
-//                (mel_track_langs); JacRed replaces them with its tracks
+//                (mel_track_langs) but those only of the subtitle lists of the names (mel_row_voices); JacRed
+//                replaces them with its tracks
 //   probed_langs language codes of parsedFile.probedAudioLanguages: of the audio the server read of
 //                the file itself, at most 30 of a stream (a row of copies: those of each copy,
 //                mel_row_merge); mel_row_langs confirms them in a row without the languages of

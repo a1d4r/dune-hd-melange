@@ -733,9 +733,10 @@ function mel_gc_plural($lang, $n, $key)
 // MEL_GC_LANGS_MAX flags of the skin, a code without a flag as text (MEL_K_PX_CAPTION), the rest as "+N"; one "?"
 // (k_lang_q, in the slot of a flag) for all the guessed ones ('q'); the plate of the subtitles mark
 // (mel_row_subs_mark, k_badge_subs-*) MEL_GC_SUBS_GAP after them, none when the language of the mark is among the
-// confirmed ones (subtitles matter without the voice; the card and INFO keep them, mel_row_subs). Without a language confirmed or guessed the
-// senior service code of 'langs' (mel_gc_service_word) as a small plate in place of "?" (k_lang_multi, ...; the
-// owner 20.11.2026, variant B). With a "+N" (more than MEL_GC_LANGS_MAX, or folded by $width) no "?" (the owner
+// confirmed ones (subtitles matter without the voice; the card and INFO keep them, mel_row_subs); after the plate "+N"
+// of the other languages of the subtitles as the "+N" of the flags (the owner 06.12.2026). Without a language
+// confirmed or guessed the senior service code of 'langs' (mel_gc_service_word) as a small plate in place of "?"
+// (k_lang_multi, ...; the owner 20.11.2026, variant B). With a "+N" (more than MEL_GC_LANGS_MAX, or folded by $width) no "?" (the owner
 // 20.11.2026; the card keeps "RU?"). What does not fit $width: the flags go into the "+N" first, the plate stays.
 // -> array(flag|text|q|subs, value (flag, text, picture, badge id), width).
 /**
@@ -763,7 +764,12 @@ function mel_gc_lang_items($r, $width)
     // A plate b2 (k_badge_subs-*); a mark of no picture: none.
     $w = $m !== '' ? MelKit::badges_w(array("subs-$m")) : 0;
     if ($w > 0)
+    {
         $end[] = $plus_end[] = array('subs', "subs-$m", $w);
+        $more = count(mel_row_subs($r)) - 1;
+        if ($more > 0)
+            $end[] = $plus_end[] = array('text', "+$more", MelKit::w("+$more", MEL_K_PX_CAPTION));
+    }
     $items = array();
     foreach (array_slice($tail, 0, MEL_GC_LANGS_MAX) as $i => $c)
     {

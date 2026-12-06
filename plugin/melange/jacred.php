@@ -386,7 +386,8 @@ function mel_jr_tracks_tell($tracks)
     return false;
 }
 
-// Subtitle languages the name of row $r tells (parsedFile.subtitles, as mel_row reads them).
+// Subtitle languages the names of row $r tell: parsedFile.subtitles, as mel_row reads them, and the subtitle lists of
+// its file and folder (mel_voices_subs_langs).
 /**
  * @param MelRow $r
  * @return list<string>
@@ -394,13 +395,16 @@ function mel_jr_tracks_tell($tracks)
 function mel_jr_name_subs($r)
 {
     $out = array();
-    foreach (mel_arr(mel_arr(mel_arr(mel_arr($r, 'raw'), 'streamData'), 'parsedFile'), 'subtitles') as $l)
+    $raw = mel_arr($r, 'raw');
+    $sd = mel_arr($raw, 'streamData');
+    foreach (mel_arr(mel_arr($sd, 'parsedFile'), 'subtitles') as $l)
     {
         $c = is_string($l) ? mel_lang_code($l) : '';
         if ($c !== '')
             $out[$c] = $c;
     }
-    return array_values($out);
+    list($ls) = mel_voices_subs_langs(array(mel_st_file($raw), mel_str($sd, 'folderName')));
+    return array_values(array_unique(array_merge(array_values($out), $ls)));
 }
 
 // Rows get what $by_hash (infoHash => MelTracks: of JacRed, mel_jacred, or of
@@ -410,8 +414,9 @@ function mel_jr_name_subs($r)
 // the tracks (mel_track_langs), confirmed (mel_row_langs), the audio of the
 // card if none (mel_jr_audio_text). Tracks of JacRed mark the row tracks_jr
 // (the owner 06.12.2026: whole, not matched to the own ones), their subtitles
-// in place of its own, but for the languages of its name; other tracks bring
-// their subtitles to a row of none. The audio badge of the tracks taken or of
+// in place of those of its own tracks, but for the languages of its names; a
+// row of no tracks keeps all its own; other tracks bring their subtitles to a
+// row of none. The audio badge of the tracks taken or of
 // JacRed, its resolution and its trackers whatever the tracks: each when the
 // row has none.
 /**
@@ -437,7 +442,7 @@ function mel_fill_tracks($rows, $by_hash)
             if ($jr)
             {
                 $rows[$i]['subs'] = array_slice(array_values(array_unique(array_merge($m['subs'],
-                    mel_jr_name_subs($r)))), 0, 30);
+                    $r['tracks'] ? mel_jr_name_subs($r) : $r['subs']))), 0, 30);
                 $rows[$i]['tracks_jr'] = true;
             }
             else if (!$r['subs'])
