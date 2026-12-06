@@ -1311,8 +1311,11 @@ function mel_row_merge(&$rows, &$mx, $r)
         if (!isset($row['copies']))
             $row['copies'] = array(mel_row_copy_of($row));
         $row['copies'][] = mel_row_copy_of($r);
-        // The languages read of the file ('probed_langs') of either copy: the file is one.
+        // The languages read of the file ('probed_langs') of either copy: the file is one; so its size, where the row
+        // has none (an add-on gave none).
         $row['probed_langs'] = array_values(array_unique(array_merge($row['probed_langs'], $r['probed_langs'])));
+        if ($row['size'] <= 0)
+            $row['size'] = $r['size'];
         if ($row['hash'] === '' && $k['hash'] !== '')
         {
             $row['hash'] = $k['hash'];
@@ -1358,7 +1361,7 @@ function mel_row_merge(&$rows, &$mx, $r)
 // Row $r (mel_row_merge), key $k, of the file of the copy of its service of row $gi of $rows by the name (mel_merge_find:
 // 'absorb'): one of them of no infoHash (MediaFusion) - another add-on of that copy, the owner 06.12.2026. The one of an
 // infoHash stays: $r of one takes the place of a copy of none (its fields the row's, the other copies kept), else it
-// joins the copy; the add-ons of both (mel_addons_join), the languages of the file and the tier as of a copy.
+// joins the copy; the add-ons of both (mel_addons_join), the languages of the file, its size and the tier as of a copy.
 /**
  * @param list<MelRow> $rows
  * @param MelMerge $mx
@@ -1377,6 +1380,7 @@ function mel_row_absorb(&$rows, &$mx, $gi, $r, $k)
     $tier = $row['tier'] && $r['tier'];
     $mx['untier'] += $row['tier'] && !$r['tier'] ? 1 : 0;
     $probed = array_values(array_unique(array_merge($row['probed_langs'], $r['probed_langs'])));
+    $size = max($row['size'], $r['size']);
     $keep = $k['hash'] === '' || $g['keys'][$ci]['hash'] !== '';
     $list = array();
     foreach ($copies as $i => $c)
@@ -1401,6 +1405,8 @@ function mel_row_absorb(&$rows, &$mx, $gi, $r, $k)
         $row = $r;
     }
     $row['probed_langs'] = $probed;
+    if ($row['size'] <= 0)
+        $row['size'] = $size;
     if (!$tier)
     {
         $row['tier'] = false;
