@@ -11,7 +11,8 @@
 // ~36 MB in a 64-bit PHP 5.3, about half of it on the Dune (MEL_TSL_MEM lets them in), and their read and the build of
 // the screen stay within MEL_TSL_LIST_S.
 define('MEL_TSL_MAX', 1008);
-// The total s of the request of the list (its connect 1 s, mel_ts_call: TorrServer down fails in 1 s); a list cut by it
+// The total s of the request of the list (its connect 1 s, 2 s over https: mel_ts_wait_s;
+// mel_ts_call: TorrServer down fails in that time); a list cut by it
 // shows what came. The parse runs in the callback of curl (MelTslScan::feed), inside this time, and on the ARM of the Dune
 // it is ~2x slower than on a PC: 10 s let a long list in whole.
 define('MEL_TSL_LIST_S', 10);
@@ -775,8 +776,8 @@ function mel_tsl_step($d, $sec, $rg, $j)
 
 // One "get" of run $d, $sec s since its start, and its step (mel_tsl_step); a preload asked there (mel_ts_preload_file)
 // -> play at once or wait for it -> array(what now: play, files, error, wait; the run after it; why; the detail; the
-// files of file_stats; the TorrentStatus). A request of 2 s at most, of the preload 0.3 s: a tick holds php_server no
-// longer. A 404 of "get" (tsl_err_gone of the step): TorrServe Silo there now (mel_ts_silo, one request more, 2 s; an
+// files of file_stats; the TorrentStatus). A request of 2 s at most, of the preload 0.3 s (https: MEL_TS_TLS_S more
+// each): a tick holds php_server no longer. A 404 of "get" (tsl_err_gone of the step): TorrServe Silo there now (mel_ts_silo, one request more, 2 s; an
 // entry of memory or of the copy of the row gets no read of the list, that would say it) - ts_err_silo, the torrent is
 // not gone; a "get" answered 200 gets no ping.
 /**

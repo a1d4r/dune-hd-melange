@@ -149,7 +149,7 @@ function mel_tsl_play_act($d, $files, $why)
     foreach ($items as $it)
         $series[] = array(
             PluginVodSeriesInfo::name => $it['name'],
-            PluginVodSeriesInfo::playback_url => $it['url'],
+            PluginVodSeriesInfo::playback_url => mel_ts_player_url($it['url'], Mel::$settings['ts_auth']),
             PluginVodSeriesInfo::playback_url_is_stream_url => true,
             PluginVodSeriesInfo::recent_uid => $it['uid']);
     $info = array(
