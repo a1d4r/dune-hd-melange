@@ -578,6 +578,8 @@ function mel_service_name($id)
 // Tracker $tr of a row as JacRed names it: a name of the same tracker in another add-on (MediaFusion, Comet, Torrentio:
 // "RuTracker.RU", "RuTor", "BitRu", "NoNaMe Club"), any case, -> that of JacRed (lower case); another as it is. Before
 // the repeats of a row are merged, so "rutracker, RuTracker.RU" is one (mel_twin_trackers of the releases too).
+// Decision of the owner 07.12.2026: a site not of JacRed under its spellings in the add-ons ("NyaaSi", "Nyaa.si",
+// "ThePirateBay", "Ygg API", "knaben") -> as the site names itself; Torrent9 and Torr9 API are two trackers.
 /**
  * @param string $tr
  * @return string
@@ -585,7 +587,9 @@ function mel_service_name($id)
 function mel_tracker_name($tr)
 {
     $jr = array('rutracker' => 'rutracker', 'rutracker.ru' => 'rutracker', 'rutor' => 'rutor', 'bitru' => 'bitru',
-        'nnmclub' => 'nnmclub', 'noname club' => 'nnmclub');
+        'nnmclub' => 'nnmclub', 'noname club' => 'nnmclub', 'nyaa' => 'Nyaa', 'nyaa.si' => 'Nyaa', 'nyaasi' => 'Nyaa',
+        'thepiratebay' => 'The Pirate Bay', 'the pirate bay' => 'The Pirate Bay', 'ygg api' => 'YGGTorrent',
+        'yggtorrent' => 'YGGTorrent', 'knaben' => 'Knaben');
     $key = mb_strtolower($tr, 'UTF-8');
     return isset($jr[$key]) ? $jr[$key] : $tr;
 }
