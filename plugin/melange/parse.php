@@ -1505,28 +1505,39 @@ function mel_twin_pf($st, $k)
     return $a;
 }
 
-// Streams $a, $b are of one file: of one key (mel_twin_key, not ''), their seasons the same or unknown of either (an
-// anime numbered on, "E014", is the "S01E014" of another name), the voices of their names agree (the owner 06.12.2026:
-// one size in bytes of "AlexFilm" and "FoxLife", of "ПМ" and "ДБ"; the voice of the row is of the name of the release
-// on top): the studios the same or none of either, the types the same or none of either (mel_twin_marks).
+// Rows $a, $b of a list (mel_row_voices) are of one file, as mel_fetch tells one by the marks of all its rows
+// (mel_twin_find): their streams on top of one key (mel_twin_key, not ''), their marks agree (mel_twin_agree) - the
+// seasons of those streams (the same or unknown of either: an anime numbered on, "E014", is the "S01E014" of another
+// name), the voices of their names (the owner 06.12.2026: one size in bytes of "AlexFilm" and "FoxLife", of "ПМ" and
+// "ДБ"), of all the releases of a row (a release of no marks on top of a row of LostFilm is of LostFilm).
 /**
- * @param array<mixed> $a
- * @param array<mixed> $b
+ * @param MelRow $a
+ * @param MelRow $b
  * @return bool
  */
 function mel_twin_same($a, $b)
 {
-    $k = mel_twin_key($a);
-    return $k !== '' && $k === mel_twin_key($b) && mel_twin_agree(mel_twin_marks($a), mel_twin_marks($b));
+    $k = mel_twin_key($a['raw']);
+    return $k !== '' && $k === mel_twin_key($b['raw']) && mel_twin_agree(mel_twin_row_marks($a), mel_twin_row_marks($b));
+}
+
+// The marks of row $r (mel_twin_same): of the seasons of its stream on top and its voices (mel_row_voices; a row of
+// none, not of a list: of no voices, agreeing with any).
+/**
+ * @param MelRow $r
+ * @return MelTwinMarks
+ */
+function mel_twin_row_marks($r)
+{
+    return mel_twin_marks_of(mel_twin_pf($r['raw'], 'seasons'), isset($r['voices']) ? $r['voices'] : mel_voices(array()));
 }
 
 // Names parsed by mel_twin_marks at most, then it starts over.
 define('MEL_TWIN_NAMES', 256);
 
-// What tells the file of stream $st apart among those of one key (mel_twin_same): array(its seasons (mel_twin_pf), the
-// keys of the studios of its names (mel_voices_same), the types of their voices), each sorted; the names - its folder
-// and file, as mel_row_voices reads them for the row. A name parsed once in MEL_TWIN_NAMES names (a reply of the same
-// name on many services).
+// The marks of stream $st (mel_twin_find): of its seasons (mel_twin_pf) and the voices of its names - its folder and
+// file, as mel_row_voices reads them for the row. A name parsed once in MEL_TWIN_NAMES names (a reply of the same name
+// on many services).
 /**
  * @param array<mixed> $st
  * @return MelTwinMarks
@@ -1547,14 +1558,28 @@ function mel_twin_marks($st)
             if ($nm !== '' && !isset($p[$nm]))
                 $p[$nm] = mel_voices_parse($nm);
         }
-        $v = mel_voices($p);
-        $s = array_values(array_unique(array_map('mel_voices_same', $v['studios'])));
-        $t = $v['types'];
-        sort($s);
-        sort($t);
-        $memo[$id] = array($s, $t);
+        $memo[$id] = mel_twin_marks_of(array(), mel_voices($p));
     }
-    return array(mel_twin_pf($st, 'seasons'), $memo[$id][0], $memo[$id][1]);
+    $m = $memo[$id];
+    $m[0] = mel_twin_pf($st, 'seasons');
+    return $m;
+}
+
+// What tells a file apart among those of one key (mel_twin_same, mel_twin_find): array(seasons $seasons, the keys of
+// the studios of voices $v (mel_voices; mel_voices_same), the types of them), each sorted.
+/**
+ * @param list<int> $seasons
+ * @param MelVoices $v
+ * @return MelTwinMarks
+ */
+function mel_twin_marks_of($seasons, $v)
+{
+    $s = array_values(array_unique(array_map('mel_voices_same', $v['studios'])));
+    $t = $v['types'];
+    sort($seasons);
+    sort($s);
+    sort($t);
+    return array($seasons, $s, $t);
 }
 
 // Marks $a, $b (mel_twin_marks) agree: each the same or none of either.
