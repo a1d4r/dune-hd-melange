@@ -1382,11 +1382,15 @@ class MelKitLayout
         // of its own (a strip, MelKit::hang), and no other drawn as high: the edges of the row down are that place, not
         // its ink - edge place (the top of the card of a list: the place of its poster; the hint beside the tile of the
         // retry, as high as the line of the seasons).
-        $place = null;
+        // All the items as high are places, and there is one at least.
+        $place = false;
         foreach ($items as $it)
         {
-            if ($it['bottom'] - $it['top'] === $out['bottom'] - $out['top'] && $place !== false)
-                $place = !self::drawn($it['defs']) || (!empty($it['fixed']) && !empty($it['hang']));
+            if ($it['bottom'] - $it['top'] !== $out['bottom'] - $out['top'])
+                continue;
+            $place = !self::drawn($it['defs']) || (!empty($it['fixed']) && !empty($it['hang']));
+            if (!$place)
+                break;
         }
         if ($place)
             $out['edge'] = 'place';
