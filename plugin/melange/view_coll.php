@@ -75,7 +75,8 @@ function mel_cv_on()
 
 // The open of the screen from screen $from: over it, in place of a screen of Fav (as mel_mlv_open). $type ('movie',
 // 'series'; "Show all" of the row "На диске" of a tab, mel_disk_all_act): the screen with that type picked as in
-// «Подобрать» (its chip), the state of its view (MelCvFr::$load: an open gives no sel_state); '' - as it is.
+// «Подобрать» (its chip), the state of its view (MelCvFr::$load: an open gives no sel_state); '' - as it is (the key
+// unset: the open owns it, of no view between two opens).
 /**
  * @param string $from
  * @param string $type
@@ -88,6 +89,8 @@ function mel_cv_open($from, $type = '')
     $i = array_search($type, $f['type']['opts'], true);
     if ($i !== false)
         MelCvFr::$load[MEL_CV_URL] = json_encode(array_merge(mel_cv_state0(), array('f' => array('type' => 1 << $i))));
+    else
+        unset(MelCvFr::$load[MEL_CV_URL]);
     mel_log('collection screen: open' . ($replace ? ' in place' : '') . ($i !== false ? " of $type" : ''));
     $caption = mel_tr(mel_catv_lang(), 'coll_title');
     return $replace ? mel_replace_act(MEL_CV_URL, $caption) : mel_catv_open_act(MEL_CV_URL, $caption);

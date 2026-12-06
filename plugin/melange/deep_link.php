@@ -12,8 +12,8 @@
 // the card of the Dune (mel_sup_card, the supplier aicard).
 // Needs main.php, catalog.php, catalog_card.php, card_meta.php, view_card.php, view_card_series.php, view_card_lib.php
 // (mel_oc_lib_pick; mel_oc_lib, mel_oc_lib_shown of mel_lib_win_card), view_catalog.php, view_person.php, continue.php
-// (mel_cp_items), view_ts.php (MEL_TSL_URL, mel_tsl_on), ts_row.php (mel_tsr_tiles), disk_row.php (mel_disk_titles,
-// MEL_DISK_RID), view_coll.php (mel_cv_open), source_profiles.php.
+// (mel_cp_items), view_ts.php (MEL_TSL_URL, mel_tsl_on), ts_row.php (mel_tsr_tiles), disk_row.php (mel_disk_titles),
+// view_coll.php (mel_cv_open, MEL_CV_URL), source_profiles.php.
 // PHP 5.3.6, firmware API only. Types in the PHPDoc: phpstan-types.neon of the repository.
 
 // The targets: fn - the handler of the link; id - the fields of an id it takes, exactly one of them given (none: no
@@ -502,7 +502,7 @@ function mel_dl_row($q)
         else if ($s === '@mylist' && mel_mlv_list_cells(array($q['tab']), 1))
             $list[] = MEL_MLV_LIST;
         else if ($s === '@disk' && mel_disk_titles($q['tab']))
-            $list[] = MEL_DISK_RID;
+            $list[] = MEL_CV_URL;
         else if ($s === '@torrserver' && mel_tsr_shown_tiles())
             $list[] = MEL_TSL_URL;
     }
@@ -519,7 +519,7 @@ function mel_dl_row($q)
         return mel_catv_open_act(MEL_TSL_URL, mel_tr(mel_catv_lang(), 'tsl_title'));
     }
     // "На диске": «Коллекция» of the type of the tab.
-    if ($s === MEL_DISK_RID)
+    if ($s === MEL_CV_URL)
     {
         mel_log("open: row {$q['tab']} #$n: " . MEL_CV_URL);
         return mel_cv_open('', $q['tab']);
