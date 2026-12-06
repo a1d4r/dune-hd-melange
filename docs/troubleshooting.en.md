@@ -134,6 +134,7 @@ On the Dune, when starting a release:
 |---|---|
 | "Debrid has not downloaded the release yet, try again later" | the release is downloading in Debrid: try again later |
 | "Debrid gave an archive, not a video — pick another release" | the release is a RAR or ZIP archive, and the Dune does not play it: choose another one |
+| The "Starting via Debrid" window: "Comet didn't return the video, trying Torrentio…" | wait: Melange tries the same release from other addons by itself. The error window appears only if none of them returns the video |
 | "Debrid blocked the release: copyright", "Debrid found no matching file in the release — pick another", "Comet didn't return the video — pick another release" (the message may name another addon, AIOStreams or Debrid, instead of Comet) | choose another release |
 | "Debrid limit reached" | the account limit is used up: wait or choose another release |
 | "Debrid is temporarily unavailable — try again later" | the failure is on the Debrid side: try again in a few minutes or choose another release |

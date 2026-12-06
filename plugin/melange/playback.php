@@ -265,9 +265,10 @@ function mel_play($st, $r, $pos, $ts = null, $lazy = false, $pre = null, $from =
     {
         if (!$pre)
             $pre = mel_precheck($url);
-        // Refused, the same file from other add-ons: their links tried in a window (fallback.php). Not under the player
-        // yet (stage 2 of the spec): a placeholder there has its dialog as before.
-        $links = !$lazy && mel_fb_refused($pre) ? mel_fb_links($r) : array();
+        // Refused, the same file from other add-ons: their links tried in a window (fallback.php). Under the player too
+        // (a lazy episode, mel_next; a row not cached with its placeholder of mel_deb_precheck among them): the window
+        // over the player, as its dialogs - the reply kept on r25 (mel_lazy_url), the reply of next below.
+        $links = mel_fb_refused($pre) ? mel_fb_links($r) : array();
         if ($links)
             return mel_fb_open($st, $r, $pos, $lazy, $pre, $links, $from);
         if ($pre['class'] === 'placeholder')
@@ -1854,11 +1855,11 @@ function mel_lazy_run($a)
 // (MEL_OP_BUDGET) -> of the item of its vod_play (a ready link, the uid of the lazy item): array(url), no markers
 // (get_vod_stream_url has no place for them); array(url, markers if any) for get_vod_stream_info (PluginStreamInfo,
 // literals: none in r22).
-// Else (a dialog, a placeholder, the window of TorrServer, markers for get_vod_stream_url, not linked, an episode of
-// another season, an item of no link) the reply kept (Mel::$lazy_reply), held (mel_lazy_hold) from the start of this
-// operation (Mel::$t0): the search is past -> error_action lazy_reply: it gives that reply, no second search. A URL
-// the shell may start from the position of a resumed start (mel_lazy_restart) is that reply too, its vod_play after a
-// stop.
+// Else (a dialog, a placeholder, the window of TorrServer or of the fallback links, markers for get_vod_stream_url,
+// not linked, an episode of another season, an item of no link) the reply kept (Mel::$lazy_reply), held
+// (mel_lazy_hold) from the start of this operation (Mel::$t0): the search is past -> error_action lazy_reply: it gives
+// that reply, no second search. A URL the shell may start from the position of a resumed start (mel_lazy_restart) is
+// that reply too, its vod_play after a stop.
 // The line "play: ... linked=1, playlist N" of mel_play is no sign of a vod_play sent: "lazy: ... -> URL" or
 // "lazy: ... -> stream info" is.
 /**
@@ -2318,7 +2319,8 @@ function mel_next($in)
     if ($found && $found['cached'] !== true)
     {
         $pre = mel_deb_precheck($found);
-        // A placeholder: its dialog (mel_play), not "not in this release".
+        // A placeholder: its dialog or the window of its fallback links (mel_play), not "not in this release". Unclear
+        // (no fallback links tried for it): "not in this release", as before.
         if ($pre['class'] !== 'stream' && $pre['class'] !== 'placeholder')
         {
             mel_log("next: $ep: row $sel not cached, no stream from Debrid");
@@ -2328,7 +2330,8 @@ function mel_next($in)
     if ($found)
     {
         $a = mel_play($st, $found, 0, null, true, $pre, $from);
-        // A placeholder: the list under the player stays that of the episode played.
+        // A placeholder, the window of the fallback links: the list under the player stays that of the episode played
+        // (a fallback link played notes it then, mel_kept_start).
         if ($a[GuiAction::handler_string_id] === PLUGIN_VOD_PLAY_ACTION_ID)
             mel_playing($from, $st, $sel);
         return $a;
