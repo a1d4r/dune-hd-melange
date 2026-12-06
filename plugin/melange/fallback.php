@@ -206,7 +206,11 @@ function mel_fb_params($in)
 }
 
 // Add-on $addon (raw name) refused on the start of $fb: in its refused. Every refusal is written here (the add-on of
-// the row, mel_fb_open; a fallback link, mel_fb_step); stage 3 writes it to the errors of the list here too.
+// the row, mel_fb_open; a fallback link, mel_fb_step). A start of the list on screen (from: its rid; Mel::$state of
+// that rid) - «<add-on>: не отдал видео» in its errors too, seen there after the playback (a link played or none):
+// in Mel::$state only, never the copy of $fb (mel_kept_start notes Mel::$state of the rid), a new request of the list
+// has it no more; a line there already (a start again) not twice. Under the player (a list of its own rid) and from
+// "Continue" (from '', Mel::$state of the same rid but no screen of it) nothing.
 /**
  * @param MelFb $fb
  * @param string $addon
@@ -215,6 +219,18 @@ function mel_fb_params($in)
 function mel_fb_refuse(&$fb, $addon)
 {
     $fb['refused'][] = $addon;
+    $rid = $fb['st']['rid'];
+    if ($fb['from'] !== $rid || !Mel::$state || Mel::$state['rid'] !== $rid)
+        return;
+    $line = str_replace('{addon}', mel_fb_name($addon), mel_tr(mel_st_lang($fb['st']), 'fb_err_line'));
+    $errors = Mel::$state['errors'];
+    if (in_array($line, $errors['lines'], true))
+        return;
+    if (count($errors['lines']) < MEL_ERRORS_MAX)
+        $errors['lines'][] = $line;
+    else
+        $errors['more']++;
+    Mel::$state['errors'] = $errors;
 }
 
 // The start of row $r of list $st refused by its add-on (check $pre, mel_fb_refused), $links its fallback links (one at

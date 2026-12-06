@@ -29,6 +29,7 @@ pre_refused = No video from: {addons}
 fb_wait = Starting via Debrid
 fb_line = {addon} didn't return the video, trying {next}…
 fb_cancel = Cancel
+fb_err_line = {addon}: didn't return the video
 next_no_episode = Episode {ep} is not in this release
 next_sources_failed = Episode {ep}: addon errors, release not found
 next_failed = Episode {ep} failed to load

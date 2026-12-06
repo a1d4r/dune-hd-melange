@@ -29,6 +29,7 @@ pre_refused = Не отдали видео: {addons}
 fb_wait = Запуск через Debrid
 fb_line = {addon} не отдал видео, пробуем {next}…
 fb_cancel = Отмена
+fb_err_line = {addon}: не отдал видео
 next_no_episode = Серии {ep} нет в этой раздаче
 next_sources_failed = Серия {ep}: ошибки аддонов, раздача не найдена
 next_failed = Серия {ep} не загрузилась
