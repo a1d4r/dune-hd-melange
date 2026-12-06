@@ -102,6 +102,7 @@ require_once dirname(__FILE__) . '/view_setup.php';
 require_once dirname(__FILE__) . '/catalog.php';
 require_once dirname(__FILE__) . '/catalog_card.php';
 require_once dirname(__FILE__) . '/view_catalog.php';
+require_once dirname(__FILE__) . '/view_catalog_info.php';
 require_once dirname(__FILE__) . '/view_catalog_rows.php';
 require_once dirname(__FILE__) . '/continue.php';
 require_once dirname(__FILE__) . '/cp_meta.php';
@@ -136,9 +137,12 @@ require_once dirname(__FILE__) . '/card_trailer.php';
 require_once dirname(__FILE__) . '/view_card.php';
 require_once dirname(__FILE__) . '/view_card_lib.php';
 require_once dirname(__FILE__) . '/view_card_libwin.php';
+require_once dirname(__FILE__) . '/view_card_text.php';
 require_once dirname(__FILE__) . '/view_card_series.php';
-require_once dirname(__FILE__) . '/view_card_row.php';
 require_once dirname(__FILE__) . '/view_card_rows.php';
+require_once dirname(__FILE__) . '/view_card_kit.php';
+require_once dirname(__FILE__) . '/view_card_series_kit.php';
+require_once dirname(__FILE__) . '/view_card_rows_kit.php';
 require_once dirname(__FILE__) . '/view_person.php';
 require_once dirname(__FILE__) . '/deep_link.php';
 // The colour keys in a row.
@@ -2149,14 +2153,16 @@ function mel_start_new()
 // the disk (wh_mode local) of a movie: the file (mel_lib_resume), of a series: the file of the episode
 // (mel_lib_resume_ep), before all that - no IMDb, no profile, no network needed; an episode of none on the disk - the
 // list of that episode. "Continue" of a series with episodes stopped in their credits not marked yet: their marks
-// (mel_cw_take), then this play_action again (cw), before any of it.
+// (mel_cw_take), then this play_action again (cw), before any of it. $scr: the record of the own card it is of
+// (mel_oc_watch): the search of Lampac and "Раздач нет" the windows of ours over it; null - those of the shell.
 /**
  * @param stdClass $in
  * @param MelWhPick|MelOcEp|null $hist
  * @param string $src
+ * @param MelOvlScreen|null $scr
  * @return MelAction
  */
-function mel_play_action($in, $hist = null, $src = '')
+function mel_play_action($in, $hist = null, $src = '', $scr = null)
 {
     Mel::$playing = null;
     mel_start_new();
@@ -2272,7 +2278,7 @@ function mel_play_action($in, $hist = null, $src = '')
         return mel_error('err_no_imdb_rel');
     $online = $online || $no_id;
     // "Онлайн" (online_play.php) of the episode chosen: its "Continue", the title of a profile of Lampac.
-    $lp = mel_lpv_play_action($in, $mv, $lang, $s, $e, $resume, $lpk, $online, $src === '' && !$no_id);
+    $lp = mel_lpv_play_action($in, $mv, $lang, $s, $e, $resume, $lpk, $online, $src === '' && !$no_id, $scr);
     if ($lp)
         return $lp;
     if ($no_id)
@@ -2294,7 +2300,7 @@ function mel_play_action($in, $hist = null, $src = '')
         return $only;
     }
     // No releases at all: "Искать в <its source>" (online_play.php).
-    $none = isset($res['error']) ? mel_lpv_no_releases($mv, $s, $e, $lang, $res) : null;
+    $none = isset($res['error']) ? mel_lpv_no_releases($mv, $s, $e, $lang, $res, $scr) : null;
     if ($none)
         return $none;
     if (isset($res['error']))
@@ -2606,6 +2612,7 @@ function mel_ask($title, $parts, $icon, $tone, $buttons)
 // ('' none), icon $icon (k_icon_*) in tone $tone ('' grey, warn, err, ok) and $buttons (mel_btn, 1 to 3, the first in
 // focus; the act of each after the close). mel_ask, and a window whose look of the shell is not that of mel_ask (its
 // buttons and keys its own). $cancel: what the dialog of ours runs after its close by RETURN (null: it only closes).
+// Its shade is that of the screen under it (mel_dlg_open).
 /**
  * @param MelAction $a
  * @param string $title
@@ -2852,6 +2859,8 @@ function mel_handle_user_input($in)
         return mel_kp_input($in);
     if ($control === 'lw_key')
         return mel_lib_win_input($in);
+    if ($control === 'tw_key')
+        return mel_oc_text_input($in);
     if ($control === 'dlg_key' || $control === 'wt_key' || $control === 'wt_tick')
         return mel_dlg_input($in, $control);
     if ($control === 'ks_key' || $control === 'ks_tick')

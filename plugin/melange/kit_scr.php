@@ -228,10 +228,9 @@ function mel_ks_w($what)
 
 // The screen of an error, of «no releases» or of a wait (r6 E1-E3, N1-N3, W1; owner 19.11: the whole screen, a
 // column on the left as the settings and the card; on the grid: spec ui-kit-layout Р4), a wide page (MelKit::page) -
-// two panels, each of the whole screen:
+// its panels, each of the whole screen:
 //   {id}_bg   the background (MelKit::page_bg): of a title (bg, its card/v1 with the logo baked in; nl while it loads
-//             and when it fails) under the mask k_mask_page; none (bg '') that of the screens with no title. With no
-//             logo (bg '' or logo false) the head of Melange with sub («Каталог», the name of the title; '' none);
+//             and when it fails) under the mask k_mask_page; none (bg '') that of the screens with no title;
 //   {id}_col  the column, the columns 1-6 from the line content down (under the logo of card/v1 and under the head
 //             of Melange alike):
 //             the place of the icon {id}_icon (MEL_K_ICON_PAGE; its strokes from the left of the column; no icon:
@@ -245,7 +244,9 @@ function mel_ks_w($what)
 //             -l- the detail {id}_detail (MEL_K_PX_CAPTION, text 3, from the left of the column: «Код ошибки
 //             плеера: 99»). The gaps as named are those of a full column: under a text a gap is a step less than
 //             under the bar or the buttons (the live line under a text -xs-, the buttons under the bar -l-, the detail
-//             under a text -m-). A block '' or none (share null) is not there.
+//             under a text -m-). A block '' or none (share null) is not there;
+//   {id}_brand with no logo (bg '' or logo false): the head of Melange with sub («Каталог», the name of the title;
+//             '' none), the place of MelKit::page_head.
 // $v: id (default MEL_KS); bg, nl (null none), logo (bool), sub; icon (k_icon_*, '' none), tone (as dialog: '' text 2,
 // warn, err, ok); title, text, live, share, detail; buttons (as dialog, 3 at most). Every block is a group of its id
 // as wide as its column (the texts cut within it, a button from its left), so its geometry is of no text, focus or
@@ -309,9 +310,12 @@ function mel_ks_screen($v)
         $col[] = MelKit::group("{$p}_detail", MelKit::text($str['detail'], MEL_K_PX_CAPTION, MEL_K_C_TEXT3,
             array('w' => mel_ks_w('col'))));
     }
-    return MelKit::page('wide', $p, MelKit::page_bg($str['bg'], isset($v['nl']) && is_string($v['nl']) ? $v['nl'] : null,
-        $str['bg'] !== '' && !empty($v['logo']), $str['sub']), array(
-        array('id' => 'col', 'cols' => array(1, 6), 'line' => 'content', 'blocks' => $col, 'gap' => $cg)));
+    $places = array(array('id' => 'col', 'cols' => array(1, 6), 'line' => 'content', 'blocks' => $col, 'gap' => $cg));
+    // The head of Melange l under the line top, unless the logo of the title is baked into its background.
+    if ($str['bg'] === '' || empty($v['logo']))
+        $places[] = MelKit::page_head($str['sub']);
+    return MelKit::page('wide', $p, MelKit::page_bg($str['bg'], isset($v['nl']) && is_string($v['nl']) ? $v['nl'] : null),
+        $places);
 }
 
 // The components of screen $s: mel_ks_screen of its look and of its error or wait. A wait, from the fields of

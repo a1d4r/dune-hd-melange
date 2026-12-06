@@ -1,6 +1,7 @@
 <?php
 // Data of the own card of a title: the meta of the catalog server (meta/<movie|series>/<id>.json),
-// asked when the card opens, parsed to what the card shows and kept in the memory of php_server.
+// asked when the card opens, parsed to what the card shows and kept in the memory of php_server; asked anew, not kept,
+// for the description of an episode whole (its window of the full text: mel_cm_ep_full).
 // What is asked only by an action (a person, similar titles, a franchise): card_more.php. No screens. Needs catalog.php
 // (mel_cat_get), catalog_card.php (mel_card_people, limits), main.php (mel_log, mel_cin_save, mel_cin_load) and
 // cp_meta.php (mel_cpm_of_card).
@@ -24,8 +25,11 @@ define('MEL_CM_TTL_NO_PAIRS', 60);
 define('MEL_CM_DESC_MAX', 3000);
 define('MEL_CM_TAGLINE_MAX', 300);
 define('MEL_CM_EP_TITLE_MAX', 100);
-// The description of an episode: its 3 lines of the head of the card take ~200 at most.
+// The description of an episode: its 3 lines of the head of the card take ~200 at most. Its window of the full text asks
+// the meta anew for a longer one (mel_cm_ep_full), EP_FULL_S s at most: as the rows of posters by an action
+// (MEL_CM_ROW_LIMIT), the screen waits for it.
 define('MEL_CM_EP_DESC_MAX', 400);
+define('MEL_CM_EP_FULL_S', 3);
 define('MEL_CM_EPS_MAX', 3000);
 define('MEL_CM_LIST_MAX', 5);
 // Actors of the own card at most: the server gives up to 30 (aggregate_credits of a series, since
@@ -197,13 +201,14 @@ function mel_cm_ep_title($t)
 // episodes at most, in the order of the server. pairs: of each of them (season => episode =>
 // array(absoluteEpisode, imdbSeason, imdbEpisode)) its number by TMDB with no specials (0 for none) and its
 // pair of Cinemeta the server gives (mel_cm_pairs); 0, 0 for none (no such fields) and for one of season 0
-// (a special of Cinemeta: S0 is not shown).
+// (a special of Cinemeta: S0 is not shown). The description of an episode: $desc_max characters at most.
 /**
  * @param array<mixed> $videos
  * @param int $now
+ * @param int $desc_max
  * @return array{seasons: array<int, list<MelCardEp>>, season_numbers: array<int, int>, pairs: array<int, array<int, array{int, int, int}>>}
  */
-function mel_cm_eps($videos, $now)
+function mel_cm_eps($videos, $now, $desc_max = MEL_CM_EP_DESC_MAX)
 {
     $by = array();
     $pairs = array();
@@ -226,7 +231,7 @@ function mel_cm_eps($videos, $now)
             'title' => mel_cm_ep_title(mel_str($v, 'title')), 'date' => $date,
             'img' => mel_cm_img(mel_str($v, 'thumbnail'), 'background'),
             'min' => mel_cat_runtime_min(mel_str($v, 'runtime')), 'soon' => $soon,
-            'desc' => mel_cut(mel_one_line(mel_str($v, 'overview')), MEL_CM_EP_DESC_MAX));
+            'desc' => mel_cut(mel_one_line(mel_str($v, 'overview')), $desc_max));
         $ps = mel_str($v, 'imdbSeason');
         $pe = mel_str($v, 'imdbEpisode');
         $abs = mel_str($v, 'absoluteEpisode');
@@ -257,7 +262,8 @@ function mel_cm_sorted($by)
 }
 
 // season_numbers of seasons $seasons of the meta (mel_cm_eps): season => its last episode out, a season
-// whose E1 is not out (or none) left out.
+// whose E1 is not out (or none) left out. Not the number of the seasons out: a season numbered on (One Piece: S2 from
+// E63) is left out too, so "N сезонов" of the card counts the seasons of the meta, not these.
 /**
  * @param array<int, list<MelCardEp>> $seasons
  * @return array<int, int>
@@ -302,15 +308,17 @@ function mel_cm_same($m, $id)
 // last opening with them (mel_cin_load: the pair of an episode by its number, mel_cin_pair), as with the pairs;
 // with no file by TMDB. trailer: trailers[] not empty (the button "Трейлер", card_trailer.php). rel_tmdb: the IMDb
 // ID is one Melange's AIOMetadata matched itself, TMDB knows none (mel_cat_rel_tmdb: meta.id "tmdb:<n>" with an IMDb, asked
-// by it or by the tt): the releases by TMDB (mel_rel_id; AIOStreams knows that tt hours later only).
+// by it or by the tt): the releases by TMDB (mel_rel_id; AIOStreams knows that tt hours later only). $ep_max: the
+// description of an episode at most (mel_cm_eps).
 /**
  * @param array<mixed> $m
  * @param string $type
  * @param string $id
  * @param int $now
+ * @param int $ep_max
  * @return MelCardMeta
  */
-function mel_cm_parse($m, $type, $id, $now)
+function mel_cm_parse($m, $type, $id, $now, $ep_max = MEL_CM_EP_DESC_MAX)
 {
     $imdb = $id;
     if (strpos($id, 'tmdb:') === 0)
@@ -329,7 +337,7 @@ function mel_cm_parse($m, $type, $id, $now)
     $coll = preg_match(MEL_CM_COLL_RE, mel_str($coll, 'id')) ?
         array('id' => mel_str($coll, 'id'), 'name' => mel_cut(mel_one_line(mel_str($coll, 'name')), MEL_CAT_NAME_MAX)) :
         array('id' => '', 'name' => '');
-    $eps = $type === 'series' ? mel_cm_eps(mel_arr($m, 'videos'), $now) :
+    $eps = $type === 'series' ? mel_cm_eps(mel_arr($m, 'videos'), $now, $ep_max) :
         array('seasons' => array(), 'season_numbers' => array(), 'pairs' => array());
     $out = array('type' => $type, 'id' => $id, 'imdb' => $imdb, 'tile' => mel_cat_tile($m, $type),
         'original' => mel_cut(mel_one_line(mel_str($m, 'originalTitle')), MEL_CAT_NAME_MAX),
@@ -667,3 +675,37 @@ function mel_cm_get($t)
     return array('err' => '', 'meta' => $m);
 }
 
+// The description of episode $ep of the meta of the series of tile $t whole (the window of the full text): that of the
+// meta kept (mel_cm_get), when it is not cut there (MEL_CM_EP_DESC_MAX at most, mel_cm_eps); else the meta asked anew
+// (MEL_CM_EP_FULL_S s at most), parsed with descriptions of MEL_CM_DESC_MAX (the numbers of the episodes as the card
+// has them: the pairs of Cinemeta, the runs file) and not kept - that of the same episode there. A failure, no such
+// episode, its description empty there, or not starting with that kept (the numbers changed: the meta without the pairs
+// of Cinemeta numbers by TMDB, with them by Cinemeta - another episode there; as mel_oc_desc): that kept.
+/**
+ * @param MelCatTile $t
+ * @param MelCardEp $ep
+ * @return string
+ */
+function mel_cm_ep_full($t, $ep)
+{
+    $id = mel_cm_id($t);
+    if (mb_strlen($ep['desc'], 'UTF-8') <= MEL_CM_EP_DESC_MAX || $id === '' || $t['type'] !== 'series')
+        return $ep['desc'];
+    $g = mel_cat_get("meta/series/$id.json", "meta series:$id for the episode S{$ep['s']}E{$ep['e']} whole", 'meta',
+        MEL_CM_EP_FULL_S, true, MEL_CM_SERIES_BYTES);
+    if ($g['err'] !== '' || !mel_cm_same($g['list'], $id))
+        return $ep['desc'];
+    $m = mel_cm_parse($g['list'], 'series', $id, time(), MEL_CM_DESC_MAX);
+    unset($g);
+    $eps = isset($m['seasons'][$ep['s']]) ? $m['seasons'][$ep['s']] : array();
+    $i = mel_cm_ep_index($eps, $ep['e']);
+    $desc = $i >= 0 ? $eps[$i]['desc'] : '';
+    if ($desc !== '' && strpos($desc, mb_substr($ep['desc'], 0, MEL_CM_EP_DESC_MAX, 'UTF-8')) !== 0)
+    {
+        mel_log("card: the episode S{$ep['s']}E{$ep['e']} of series:$id whole: the text of another episode there, that kept");
+        return $ep['desc'];
+    }
+    mel_log("card: the episode S{$ep['s']}E{$ep['e']} of series:$id whole: " . ($desc !== '' ? mb_strlen($desc, 'UTF-8') .
+        ' characters' : 'none there, that kept'));
+    return $desc !== '' ? $desc : $ep['desc'];
+}

@@ -77,6 +77,9 @@ class MelTv
     public static $tiles = null;
     /** @var string */
     public static $tiles_sig = '';
+    // Of the same file: whether the EPF by id has the strip of the row titles (mel_tv_titles).
+    /** @var array<string, bool> */
+    public static $titles = array();
     // mel_tv_code_sig of this php_server; null: not taken yet.
     /** @var string|null */
     public static $code_sig = null;
@@ -266,20 +269,24 @@ function mel_tv_note_defs($id, $key, $lang)
 // the settings; no row of its tabs with a copy: one tile "Open Melange" ("tv:open"). The mode of the screen
 // of rows before it is back after it: the grid of "Show all" asks for its next tiles without mel_catv_logo_of.
 // With the switch MEL_TV_SUB_OFF only tv.json: the sub-items are not shown, so their files are neither
-// written (the flash wears) nor compared by the timer; those there already are kept.
+// written (the flash wears) nor compared by the timer; those there already are kept. $titles: whether each has the
+// strip of the row titles (mel_catv_rows_titles), by id.
 /**
  * @param string $lang
  * @param array<string, MelCatTile>|null $tiles
  * @param-out array<string, MelCatTile> $tiles
+ * @param array<string, bool>|null $titles
+ * @param-out array<string, bool> $titles
  * @return array<string, array<string, mixed>>
  */
-function mel_tv_views($lang, &$tiles = null)
+function mel_tv_views($lang, &$tiles = null, &$titles = null)
 {
     $logo = MelCat::$logo;
     $rating = MelCat::$rating;
     MelCat::$logo = mel_catv_logo_effective();
     MelCat::$rating = Mel::$settings['cat_rating'];
     $tiles = array();
+    $titles = array();
     $tabs = array();
     $epfs = mel_tv_epfs();
     if (Mel::$settings['ready'])
@@ -350,6 +357,7 @@ function mel_tv_views($lang, &$tiles = null)
         else if (!$defs)
             $defs = mel_tv_note_defs('tv:open', 'tv_open', $lang);
         $view = mel_catv_rows_view($defs, null, MEL_TV_FROM_PREFIX . $epf);
+        $titles[$epf] = mel_catv_rows_titles($defs, MEL_TV_FROM_PREFIX . $epf);
         // No search key of the plugin on the main screen: POP UP has the search (mel_tv_menu). Nor the colour
         // keys: they stay with the main screen.
         unset($view[PluginFolderView::data][PluginRowsFolderView::actions][GUI_EVENT_KEY_SEARCH]);
@@ -377,17 +385,20 @@ function mel_tv_own_names($tabs, $of)
     return array_values(array_unique($out));
 }
 
-// The JSON of each EPF (mel_tv_views) by id; null when one can not be made. $tiles: their tiles.
+// The JSON of each EPF (mel_tv_views) by id; null when one can not be made. $tiles: their tiles, $titles: whether
+// each has the strip of the row titles.
 /**
  * @param string $lang
  * @param array<string, MelCatTile>|null $tiles
  * @param-out array<string, MelCatTile> $tiles
+ * @param array<string, bool>|null $titles
+ * @param-out array<string, bool> $titles
  * @return array<string, string>|null
  */
-function mel_tv_jsons($lang, &$tiles = null)
+function mel_tv_jsons($lang, &$tiles = null, &$titles = null)
 {
     $out = array();
-    foreach (mel_tv_views($lang, $tiles) as $epf => $view)
+    foreach (mel_tv_views($lang, $tiles, $titles) as $epf => $view)
     {
         $json = json_encode($view);
         if (!is_string($json))
@@ -412,15 +423,17 @@ function mel_tv_same($f, $data)
 // The tiles of the EPF to MEL_TV_TILES_FILE (one map: movie.json and series.json hold tiles of tv.json),
 // unless they are there already: 'same', 'new' or 'failed'.
 // Not in plugins_epfs: the shell reads that, and it is no copy of the catalog (data_dir/catalog prunes).
-// With the version of the copies: {"v": MEL_CAT_CACHE_V, "tiles": {"<rid>:<id>": tile}}.
+// With the version of the copies and whether each EPF has the strip of the row titles ($titles, mel_tv_titles):
+// {"v": MEL_CAT_CACHE_V, "tiles": {"<rid>:<id>": tile}, "titles": {"<id of the EPF>": bool}}.
 /**
  * @param array<string, MelCatTile> $tiles
+ * @param array<string, bool> $titles
  * @return string
  */
-function mel_tv_tiles_save($tiles)
+function mel_tv_tiles_save($tiles, $titles)
 {
     $f = mel_data_dir() . '/' . MEL_TV_TILES_FILE;
-    $json = json_encode(array('v' => MEL_CAT_CACHE_V, 'tiles' => (object) $tiles));
+    $json = json_encode(array('v' => MEL_CAT_CACHE_V, 'tiles' => (object) $tiles, 'titles' => (object) $titles));
     if (mel_data_dir() === '' || !is_string($json))
         return 'failed';
     if (mel_tv_same($f, $json))
@@ -428,38 +441,62 @@ function mel_tv_tiles_save($tiles)
     else
         $res = mel_write_file($f, $json) ? 'new' : 'failed';
     MelTv::$tiles = $tiles;
+    MelTv::$titles = $titles;
     MelTv::$tiles_sig = mel_file_sig(MEL_TV_TILES_FILE);
     return $res;
 }
 
-// The tile $id (without the mode, "<rid>:<id>") of tv.json as written (mel_tv_tiles_save): the tab "TV"
-// shows the file, while a screen of Melange may have got its rows anew since, without it. From memory,
-// read again when the file is another one (a restart of php_server: from the disk). null: not in it.
+// MEL_TV_TILES_FILE as written (mel_tv_tiles_save) to MelTv::$tiles and MelTv::$titles: from memory, read again
+// when the file is another one (a restart of php_server: from the disk).
 // As a copy of the catalog (mel_cat_cache_read, mel_cat_page_cached): of a version not read (mel_cat_v_ok) none,
 // each tile made again by mel_cat_tile, so a key MelCatTile got since (an update of the zip) has its value.
+/**
+ * @return void
+ */
+function mel_tv_tiles_read()
+{
+    $sig = mel_file_sig(MEL_TV_TILES_FILE);
+    if (MelTv::$tiles !== null && $sig === MelTv::$tiles_sig)
+        return;
+    $j = $sig === '' ? null : json_decode(strval(file_get_contents(mel_data_dir() . '/' . MEL_TV_TILES_FILE)), true);
+    MelTv::$tiles = array();
+    MelTv::$titles = array();
+    if (is_array($j) && isset($j['v'], $j['tiles']) && mel_cat_v_ok($j['v']) && is_array($j['tiles']))
+    {
+        foreach ($j['tiles'] as $k => $m)
+        {
+            $t = mel_cat_tile($m, mel_str($m, 'type'));
+            if ($t)
+                MelTv::$tiles[strval($k)] = $t;
+        }
+        foreach (isset($j['titles']) && is_array($j['titles']) ? $j['titles'] : array() as $k => $b)
+            MelTv::$titles[strval($k)] = $b === true;
+    }
+    MelTv::$tiles_sig = $sig;
+}
+
+// The tile $id (without the mode, "<rid>:<id>") of tv.json as written (mel_tv_tiles_read): the tab "TV"
+// shows the file, while a screen of Melange may have got its rows anew since, without it. null: not in it.
 /**
  * @param string $id
  * @return MelCatTile|null
  */
 function mel_tv_tile($id)
 {
-    $sig = mel_file_sig(MEL_TV_TILES_FILE);
-    if (MelTv::$tiles === null || $sig !== MelTv::$tiles_sig)
-    {
-        $j = $sig === '' ? null : json_decode(strval(file_get_contents(mel_data_dir() . '/' . MEL_TV_TILES_FILE)), true);
-        MelTv::$tiles = array();
-        if (is_array($j) && isset($j['v'], $j['tiles']) && mel_cat_v_ok($j['v']) && is_array($j['tiles']))
-        {
-            foreach ($j['tiles'] as $k => $m)
-            {
-                $t = mel_cat_tile($m, mel_str($m, 'type'));
-                if ($t)
-                    MelTv::$tiles[strval($k)] = $t;
-            }
-        }
-        MelTv::$tiles_sig = $sig;
-    }
+    mel_tv_tiles_read();
     return isset(MelTv::$tiles[$id]) ? MelTv::$tiles[$id] : null;
+}
+
+// The file of the EPF $epf as written has the strip of the row titles (mel_tv_views; mel_catv_key_titles: the corner of
+// the info panel). Not known (no file of the tiles, one of a zip before it): yes, as before.
+/**
+ * @param string $epf
+ * @return bool
+ */
+function mel_tv_titles($epf)
+{
+    mel_tv_tiles_read();
+    return isset(MelTv::$titles[$epf]) ? MelTv::$titles[$epf] : true;
 }
 
 // folder_key of rows_info (the shell sends "<plugin>:<id of the EPF>") is of an EPF of the tab "TV",
@@ -608,7 +645,7 @@ function mel_tv_write($lang, &$new = null)
         return ': no tmp_dir_path, nothing written';
     if (!mel_tv_selected())
         return ': not the TV application, nothing written';
-    $jsons = mel_tv_jsons($lang, $tiles);
+    $jsons = mel_tv_jsons($lang, $tiles, $titles);
     if ($jsons === null)
         return " $lang: no JSON of the view, nothing written";
     $out = array();
@@ -632,7 +669,7 @@ function mel_tv_write($lang, &$new = null)
     }
     $menu = mel_tv_menu_put($d['flash'], $lang, $subs);
     // The tiles of the files the shell reads first.
-    $ts = $tmp_tv !== 'failed' ? mel_tv_tiles_save($tiles) : 'not written';
+    $ts = $tmp_tv !== 'failed' ? mel_tv_tiles_save($tiles, $titles) : 'not written';
     return sprintf(' %s: %s, menu %s, tiles %d %s', $lang, implode(', ', $out), $menu, count($tiles), $ts);
 }
 

@@ -13,7 +13,9 @@
 //          (change_behaviour), the close puts it back;
 //   timer  the timer of the screen (GuiTimerDef, null none): off while the overlay is open (a tick replacing the screen,
 //          as card_load of the own card, would take the overlay away), back at the close;
-//   sel    the sel_state of the screen, given to every change_gcomps of the overlay.
+//   sel    the sel_state of the screen, given to every change_gcomps of the overlay;
+//   dim    optional: the shade of the dialogs and waits over the screen with none of their own (dim_strong: the own
+//          card, mel_oc_scr_of; none: the scrim).
 // The open: change_behaviour (the map of the overlay, its timer: the ticks of a wait, else none), then change_gcomps of
 // the children of ovl. The close: change_behaviour (the map and the timer of the screen), then the children of ovl
 // none - whatever is in it [device P4].
@@ -218,6 +220,8 @@ function mel_ovl_open($scr, $st, $map, $defs, $post = null, $timer = null)
     }
     /** @var MelOvlScreen $rec */
     $rec = array('owner' => $owner, 'map' => $smap, 'timer' => $stimer, 'sel' => $sel);
+    if (isset($scr['dim']) && is_string($scr['dim']))
+        $rec['dim'] = $scr['dim'];
     $named = false;
     foreach ($smap as $a)
         $named = $named || mel_ovl_names($a, $owner);

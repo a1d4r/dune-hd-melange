@@ -80,14 +80,22 @@ class MelKitLayout
     // (x0, x1, top, bottom, mid; base, null of what has none; ix0, ix1 of what
     // has them: what the raster shows of it; label_base of a button; last and block
     // true of a block of block(), hang true of one of hang(), fixed true of
-    // a block of a size of its own: a group with w, h, a stack with h), what
+    // a block of a size of its own: a group with w, h, a stack with h; edge
+    // place of one whose edges are its place, not its ink: a group with w,
+    // a tab of the seasons, a row of tabs, a row as high as a place in it; ring
+    // of what has a strip in it, the ids of the panels of its rings of the focus
+    // (an outline out of the cells, past its edges); over of the frame of a
+    // cell, the ids of what lies over its picture (a part of the picture, not a
+    // line of text)), what
     // check_align holds to the token. A stack that sets the x of its blocks
     // also has align and x0, x1 of its column; a row with a spring x0, x1,
     // its edges, and spring, how many of its items stand before the spring;
     // a stack of a height with a spring that too. The root of a page
     // (MelKit::page) adds an entry of kind page: grid, the kind of the page,
-    // and places.
-    /** @var list<array{kind: string, name: string, token: int|string|list<int|string>, els: list<array<string, mixed>>, align?: string, x0?: int, x1?: int, spring?: int, grid?: string, places?: list<array<string, mixed>>}>|null */
+    // and places. An exception to D.5 of the spec of the layout (a geometry
+    // that goes by the focus: the line of the seasons, MelKit::seasons) an
+    // entry of kind except: ids, those panels; why, its reason.
+    /** @var list<array{kind: string, name: string, token: int|string|list<int|string>, els: list<array<string, mixed>>, align?: string, x0?: int, x1?: int, spring?: int, grid?: string, places?: list<array<string, mixed>>, ids?: list<string>, why?: string}>|null */
     public static $trace = null;
     /** @var array{wide: string, faces: array<string, array{upem: int, avg: int, w: array<string, int>}>}|null */
     private static $font = null;
@@ -95,6 +103,9 @@ class MelKitLayout
     private static $n = 0;
     /** @var array<string, bool> */
     private static $missed = array();
+    // The gap of the rhythm between "…" and the icon of the full text (text_at's full): the room text_at leaves on the
+    // last line and the gap of the row text() sets them in, so the icon stays within w.
+    const FULL_GAP = 'xs';
 
     // A test trace afresh (a test, a sheet of the showcase): $trace array(),
     // the ids from mk1 again, whatever ran before.
@@ -105,6 +116,22 @@ class MelKitLayout
     {
         self::$n = 0;
         self::$trace = array();
+    }
+
+    // What $f gives of $args built out of the trace of a test ($trace: what is no screen drawn - a step, a block
+    // measured, a cell built once - is not of it; its ids would tell two builds of the same apart).
+    /**
+     * @param callable $f
+     * @param list<mixed> $args
+     * @return mixed
+     */
+    public static function untraced($f, $args)
+    {
+        $t = self::$trace;
+        self::$trace = null;
+        $out = call_user_func_array($f, $args);
+        self::$trace = $t;
+        return $out;
     }
 
     // --- The tables of kit_tokens.php.
@@ -294,13 +321,32 @@ class MelKitLayout
      */
     public static function wrap($s, $px, $face, $w, $n)
     {
+        list($lines) = self::wrapped($s, $px, $face, $w, $n);
+        return $lines;
+    }
+
+    // The lines of wrap() and whether the text was cut there (more than $n lines: the last ends with "…", $room
+    // narrower: the place of what follows "…" on it, text_at's full).
+    /**
+     * @param string $s
+     * @param int $px
+     * @param string $face
+     * @param int $w
+     * @param int $n
+     * @param int $room
+     * @return array{list<string>, bool}
+     */
+    private static function wrapped($s, $px, $face, $w, $n, $room = 0)
+    {
         // Lines and what joins each to the next: ' ' after a space, '' after
         // a separator or inside a word.
         $lines = array();
         $join = array();
         if ($n < 1)
-            return $lines;
-        $s = trim(preg_replace('/\s+/u', ' ', self::utf8($s)));
+            return array($lines, false);
+        // Runs of white space (U+2028, U+3000 too) as one space; a no-break space (U+00A0, «В избранное») stays: no
+        // break there.
+        $s = trim(preg_replace('/[^\S\x{00A0}]+/u', ' ', self::utf8($s)));
         $len = strlen($s);
         // The line so far as is; cw its width without its trailing spaces, ct
         // the width of them.
@@ -369,12 +415,12 @@ class MelKitLayout
             $join[] = ' ';
         }
         if (count($lines) <= $n)
-            return $lines;
+            return array($lines, false);
         // The last line with the start of the next: cut, it ends with "…".
         $last = $lines[$n - 1] . $join[$n - 1] . $lines[$n];
         $lines = array_slice($lines, 0, $n - 1);
-        $lines[] = self::cut($last, $px, $face, $w);
-        return $lines;
+        $lines[] = self::cut($last, $px, $face, $w - $room);
+        return array($lines, true);
     }
 
     // $s (valid UTF-8, see utf8) in lines of $w at most, filled character by character: a line ends where the next
@@ -533,24 +579,29 @@ class MelKitLayout
         return self::$trace === null ? null : 'mk' . ++self::$n . $sfx;
     }
 
-    // The lines of a text $s of text(): one, cut to $o['w'], or wrapped in $n.
+    // The lines of a text $s of text(): one, cut to $o['w'], or wrapped in $n; and whether it was cut there. Cut, the
+    // last line $room narrower (the place of what follows "…": text_at's full).
     /**
      * @param string $s
      * @param int $px
      * @param string $face
      * @param int $n
      * @param array<string, mixed> $o
-     * @return list<string>
+     * @param int $room
+     * @return array{list<string>, bool}
      */
-    private static function lines($s, $px, $face, $n, $o)
+    private static function lines($s, $px, $face, $n, $o, $room = 0)
     {
         if (isset($o['lines']) && !isset($o['w']))
             mel_log("kit: text '" . mb_substr($s, 0, 40, 'UTF-8') . "': lines without w, one line");
         if (!isset($o['w']))
-            return array($s);
+            return array(array($s), false);
         if ($n > 1)
-            return self::wrap($s, $px, $face, (int) $o['w'], $n);
-        return array(self::cut($s, $px, $face, (int) $o['w']));
+            return self::wrapped($s, $px, $face, (int) $o['w'], $n, $room);
+        $one = self::cut($s, $px, $face, (int) $o['w']);
+        if ($one !== $s && $room)
+            $one = self::ell($s, $px, $face, (int) $o['w'] - $room);
+        return array(array($one), $one !== $s);
     }
 
     // A text (valid UTF-8, see utf8) with its line (mid: MEL_K_LINE_MID * $px
@@ -561,6 +612,10 @@ class MelKitLayout
     // line); ls, line_spacing (default 0); id (of a line: id_<n> when
     // lines > 1). $s a list: its lines as given (wrapped by the caller's
     // rule: wrap_items, wrap_groups), each cut to w if given; lines unused.
+    // The item has cut (true) when the text was cut by w or lines. full (a
+    // string $s): array(icon, size, colour) - cut, the last line narrower by
+    // FULL_GAP and the strokes of that icon, so that text() sets the icon
+    // after "…" within w.
     /**
      * @param string|list<string> $s
      * @param int $px
@@ -575,28 +630,29 @@ class MelKitLayout
         $face = isset($o['face']) ? (string) $o['face'] : MEL_K_FACE_REGULAR;
         $n = isset($o['lines']) ? max(1, (int) $o['lines']) : 1;
         $ls = isset($o['ls']) ? (int) $o['ls'] : 0;
+        $fi = !is_array($s) && isset($o['full']) ? $o['full'] : null;
+        $cut = false;
         if (is_array($s))
         {
             $lines = array();
             foreach ($s as $l)
             {
                 $l = mel_clean(self::utf8($l));
-                $lines[] = isset($o['w']) ? self::cut($l, $px, $face, (int) $o['w']) : $l;
+                $one = isset($o['w']) ? self::cut($l, $px, $face, (int) $o['w']) : $l;
+                $lines[] = $one;
+                $cut = $cut || $one !== $l;
             }
         }
         else
-            $lines = self::lines(mel_clean(self::utf8($s)), $px, $face, $n, $o);
+            list($lines, $cut) = self::lines(mel_clean(self::utf8($s)), $px, $face, $n, $o,
+                $fi ? self::gap(self::FULL_GAP, 0, 'text', 'full') + self::icon_w($fi[0], $fi[1]) : 0);
         if (!$lines)
             $lines = array('');
-        // The box: h - px even, so the capitals are centred in it to a pixel.
-        $h = $px + 2 * (int) ceil($px / 4);
-        $caps = mel_k_cap();
-        $cap = isset($caps[$px]) ? $caps[$px] : 0.7135 * $px;
+        $h = self::label_h($px);
+        $cap = self::cap($px);
         $line = MEL_K_LINE_MID * $px;
         $base = (int) round($y + $line);
-        // The box of that baseline, LAYOUT_FIX [device, the probe of the metric]: base = top + (h - px) / 2 +
-        // round((px + cap) / 2).
-        $top = $base - intval(($h - $px) / 2) - (int) round(($px + $cap) / 2);
+        $top = $base - self::label_dy($h, $px);
         $step = $px + $ls;
         $more = $face !== '' ? array(GCompTtfLabelDef::font_face => $face) : array();
         $defs = array();
@@ -612,17 +668,117 @@ class MelKitLayout
             if ($id !== null)
                 $ids[] = $id;
         }
-        return array('kind' => 'text', 'defs' => $defs, 'x0' => $x, 'x1' => $x + $w,
+        $out = array('kind' => 'text', 'defs' => $defs, 'x0' => $x, 'x1' => $x + $w,
             'top' => $base - (int) round($cap),
             'bottom' => $base + (count($lines) - 1) * $step + (int) round(MEL_K_LINE_DESC * $px),
             'mid' => $base - $line, 'cy' => $base - $line, 'caps' => true, 'ids' => $ids,
             'w' => $w, 'px' => $px, 'face' => $face, 'lines' => $lines, 'base' => $base, 'step' => $step,
             'last' => $base + (count($lines) - 1) * $step);
+        // Cut to its width or its lines (ends with "…" where the text goes on): the screen offers the text whole.
+        if ($cut)
+            $out['cut'] = true;
+        return $out;
+    }
+
+    // The height of the capitals of a text of $px (mel_k_cap; a size not in it: by the ratio of 30).
+    /**
+     * @param int $px
+     * @return float
+     */
+    private static function cap($px)
+    {
+        $caps = mel_k_cap();
+        return isset($caps[$px]) ? $caps[$px] : 0.7135 * $px;
+    }
+
+    // The height of the box of a label of $px (text_at): h - px even, so the capitals are centred in it to a pixel.
+    /**
+     * @param int $px
+     * @return int
+     */
+    private static function label_h($px)
+    {
+        return $px + 2 * (int) ceil($px / 4);
+    }
+
+    // From the top of the box (h) of a label of $px to its baseline, LAYOUT_FIX [device, the probe of the metric]:
+    // (h - px) / 2 + round((px + cap) / 2). text_at sets the box by the baseline, bands the baseline by the box.
+    /**
+     * @param int $h
+     * @param int $px
+     * @return int
+     */
+    private static function label_dy($h, $px)
+    {
+        return intval(($h - $px) / 2) + (int) round(($px + self::cap($px)) / 2);
+    }
+
+    // The bands of the lines of item $it, in its coordinates: of each label (a line of text_at) from the top of its box
+    // - the marks over the capitals (Й, Ё) are in it, it starts under the descenders of a line of the same text above -
+    // to the bottom of its descenders, at any depth of its panels (a group, a strip, a place of a page); an empty line
+    // too (a text '' keeps its place). Where an edge of a clip stands over a line and cuts none (the stops of the own
+    // card, C1 of spec/ui-kit-card.md, D.5 1). Of a label the baseline by LAYOUT_FIX, as text_at sets its box (from the
+    // top left of its parent, as move has it); one set by a sibling (base_id, base_to_prev): logged once, none; a box
+    // not of text_at (another h, valign, base_valign: a label not of kit) logged once, its band by the same formula
+    // (off). The labels over pictures (the rating, the initials) are bands too: the lines of a screen are of its places
+    // (cell_bands of a strip), not of its page whole.
+    /**
+     * @param MelKitItem $it
+     * @return list<array{int, int}>
+     */
+    public static function bands($it)
+    {
+        return self::bands_of($it['defs'], 0);
+    }
+
+    // The bands of the labels of $defs whose parent is $oy down (bands).
+    /**
+     * @param list<MelGcComp> $defs
+     * @param int $oy
+     * @return list<array{int, int}>
+     */
+    private static function bands_of($defs, $oy)
+    {
+        $out = array();
+        foreach ($defs as $d)
+        {
+            $g = $d[GComponentDef::geom_def];
+            $a = isset($g[GCompGeometryDef::align_def]) ? $g[GCompGeometryDef::align_def] : array();
+            if (!empty($a[GCompAlignDef::base_id]) || !empty($a[GCompAlignDef::base_to_prev]))
+            {
+                $id = isset($d[GComponentDef::id]) ? (string) $d[GComponentDef::id] : '';
+                self::once("bands $id", "kit: bands: '$id' set by a sibling, none");
+                continue;
+            }
+            $y = $oy + (isset($a[GCompAlignDef::y]) ? (int) $a[GCompAlignDef::y] : 0);
+            if ($d[GComponentDef::kind] === GCOMPONENT_PANEL)
+            {
+                foreach (self::bands_of($d[GComponentDef::specific_def][GCompPanelDef::children], $y) as $b)
+                    $out[] = $b;
+                continue;
+            }
+            if ($d[GComponentDef::kind] !== GCOMPONENT_TTF_LABEL)
+                continue;
+            $px = (int) $d[GComponentDef::specific_def][GCompTtfLabelDef::font_size];
+            $h = (int) $g[GCompGeometryDef::h];
+            if ($h !== self::label_h($px) || !empty($a[GCompAlignDef::valign])
+                || !empty($a[GCompAlignDef::base_valign]))
+            {
+                $id = isset($d[GComponentDef::id]) ? (string) $d[GComponentDef::id] : '';
+                self::once("bands box $id", "kit: bands: '$id' not in a box of text_at (h $h, px $px), its band off");
+            }
+            $out[] = array($y, $y + self::label_dy($h, $px) + (int) round(MEL_K_LINE_DESC * $px));
+        }
+        return $out;
     }
 
     // The text of text_at() where nothing has set it yet: it starts at 0, its
     // line at 0. What a screen builds its texts with - row, stack and the
-    // page (MelKit::page) set them; a coordinate is of text_at alone.
+    // page (MelKit::page) set them; a coordinate is of text_at alone. full
+    // (text_at), cut: the icon set by a row of the text by its last line
+    // (tail) and the icon, FULL_GAP apart - on the line of the last line
+    // after "…", within w; the item stays the text (its line and baseline of
+    // its first line), with the icon in its components and its width.
     /**
      * @param string|list<string> $s
      * @param int $px
@@ -632,7 +788,36 @@ class MelKitLayout
      */
     public static function text($s, $px, $color, $o = array())
     {
-        return self::text_at($s, $px, $color, 0, 0, $o);
+        $t = self::text_at($s, $px, $color, 0, 0, $o);
+        if (empty($t['cut']) || empty($o['full']) || is_array($s))
+            return $t;
+        $fi = $o['full'];
+        $r = self::row(array(self::tail($t), self::icon($fi[0], $fi[1], $fi[2])), self::FULL_GAP, 'more',
+            array('by_text' => true));
+        $t['defs'] = $r['defs'];
+        $t['ids'] = $r['ids'];
+        $t['x1'] = max($t['x1'], $r['x1']);
+        return $t;
+    }
+
+    // The text $it (text_at) as an item of a row by its last line: its line and baseline those of its last line, its
+    // right the end of that line - what follows it in a row stands after the end of its last line, on its line (the
+    // icon after "…" of text's full). Its top stays the top of the capitals of its first line. Not a text: as it is.
+    /**
+     * @param MelKitItem $it
+     * @return MelKitItem
+     */
+    private static function tail($it)
+    {
+        if (!isset($it['lines'], $it['last'], $it['px'], $it['face']) || !$it['lines'])
+            return $it;
+        $lines = $it['lines'];
+        $it['mid'] = $it['last'] - MEL_K_LINE_MID * $it['px'];
+        $it['cy'] = $it['mid'];
+        $it['base'] = $it['last'];
+        $it['x1'] = $it['x0'] + self::w($lines[count($lines) - 1], $it['px'], $it['face']);
+        $it['tail'] = true;
+        return $it;
     }
 
     // A picture of the table (an icon k_icon_*, a key k_key_*, the logo) $size
@@ -1023,12 +1208,27 @@ class MelKitLayout
                 $el['label_base'] = $it['label_base'];
             if (!empty($it['block']))
                 $el += array('block' => true, 'last' => isset($it['last']) ? $it['last'] : $it['bottom']);
-            // A block of a row by its top (hang); a group of a size of its own (group, $o w and h): its edges are of
-            // its panel, not of what it draws.
-            foreach (array('hang', 'fixed') as $k)
+            // A block of a row by its top (hang); a block of a size of its own (fixed: group with $o w or h, a stack
+            // with h): its edges are of its panel, not of what it draws - check_align takes them from the trace, with
+            // the shift of the record. A text by its last line (tail): its line and baseline are of that line.
+            foreach (array('hang', 'fixed', 'tail') as $k)
             {
                 if (!empty($it[$k]))
                     $el[$k] = true;
+            }
+            // Its edges are its place, not its ink (edge place: a tab with no plate, a group with w, a row of tabs, a
+            // row as high as a place in it): a text alone in it stands at the middle of that place, as at the centre
+            // of a plate.
+            if (isset($it['edge']))
+                $el['edge'] = $it['edge'];
+            // The rings of the focus in it (ring: the ids of the panels <id>rg of MelKit::strip, of what has a strip in
+            // it too): an outline out of the cells, legally past its edges, not a part of it. What lies over a picture
+            // (over: the ids of the items over the frame of a cell, MelKit::cell_frame): a part of the picture, not a
+            // line of text.
+            foreach (array('ring', 'over') as $k)
+            {
+                if (!empty($it[$k]))
+                    $el[$k] = $it[$k];
             }
             if (!self::drawn($it['defs']))
                 $el['blank'] = true;
@@ -1228,7 +1428,8 @@ class MelKitLayout
             elseif ($base !== null && isset($it['base']))
                 $dy = $base - $it['base'];
             else
-                $dy = (int) round($line - $it['mid']);
+                // floor(x + 0.5), not round(): a half goes up, not away from 0 (round(-0.5) is -1, a px off).
+                $dy = (int) floor($line - $it['mid'] + 0.5);
             $items[$i] = self::move($it, $at - $it['x0'], $dy);
             $at = $items[$i]['x1'] + $gaps[$i];
         }
@@ -1261,6 +1462,22 @@ class MelKitLayout
             $out['top'] = $texts[0]['top'];
             $out['bottom'] = $texts[count($texts) - 1]['bottom'];
         }
+        // An item as high as the row that draws nothing (a picture with no url, a blank) or is a hung block of a size
+        // of its own (a strip, MelKit::hang), and no other drawn as high: the edges of the row down are that place, not
+        // its ink - edge place (the top of the card of a list: the place of its poster; the hint beside the tile of the
+        // retry, as high as the line of the seasons).
+        // All the items as high are places, and there is one at least.
+        $place = false;
+        foreach ($items as $it)
+        {
+            if ($it['bottom'] - $it['top'] !== $out['bottom'] - $out['top'])
+                continue;
+            $place = !self::drawn($it['defs']) || (!empty($it['fixed']) && !empty($it['hang']));
+            if (!$place)
+                break;
+        }
+        if ($place)
+            $out['edge'] = 'place';
         if (self::$trace !== null)
             self::trace('row', $lead !== null && $lead['ids'] ? array_merge(array($lead), $items) : $items, $gap, $name,
                 $more);
@@ -1475,11 +1692,26 @@ class MelKitLayout
      */
     public static function height($blocks, $gap)
     {
-        $t = self::$trace;
-        self::$trace = null;
-        $s = self::stack($blocks, $gap);
-        self::$trace = $t;
+        /** @var MelKitItem $s */
+        $s = self::untraced(array(__CLASS__, 'stack'), array($blocks, $gap));
         return (isset($s['last']) ? $s['last'] : $s['bottom']) - $s['top'];
+    }
+
+    // What is left of $w for one more item after the row of $items, $gap between them and before it (as of row; a list:
+    // one per pair, the last the gap before that item): how wide a text that ends a row $w wide may be. Less than 0:
+    // they do not fit. Not in the trace.
+    /**
+     * @param int $w
+     * @param list<MelKitItem> $items
+     * @param int|string|list<int|string> $gap
+     * @return int
+     */
+    public static function room($w, $items, $gap)
+    {
+        $items[] = self::blank(0);
+        /** @var MelKitItem $r */
+        $r = self::untraced(array(__CLASS__, 'row'), array($items, $gap));
+        return (int) $w - (int) ($r['x1'] - $r['x0']);
     }
 
     // The items set by their own x as one row (see row): the gaps between
@@ -1596,7 +1828,10 @@ class MelKitLayout
     // wide and high from the top left of $it, whatever it draws - a part
     // whose children change with the focus and their texts (the card of a
     // release of a list) keeps one geometry; its edges then those of the
-    // panel (fixed in the trace).
+    // panel (fixed in the trace; with w, edge place: its edges are its
+    // place, not its ink). With $o['h'] it has no last: its bottom
+    // is that of its height, not of a text, so what stands under it goes by
+    // the step as named (under).
     /**
      * @param string $id
      * @param MelKitItem $it
@@ -1608,9 +1843,15 @@ class MelKitLayout
         if (isset($o['w']) || isset($o['h']))
         {
             if (isset($o['w']))
+            {
                 $it['x1'] = $it['x0'] + max(0, (int) $o['w']);
+                $it['edge'] = 'place';
+            }
             if (isset($o['h']))
+            {
                 $it['bottom'] = $it['top'] + max(0, (int) $o['h']);
+                unset($it['last']);
+            }
             $it['fixed'] = true;
         }
         $in = self::move($it, -$it['x0'], -$it['top']);
@@ -1619,6 +1860,32 @@ class MelKitLayout
         $it['ids'] = array_merge(array($id), $it['ids']);
         $it['kind'] = 'group';
         return $it;
+    }
+
+    // The children of the panel $id among the components of $it at any depth (a group of a row, of a place of a page;
+    // an item or a list of components alone: the cells of a strip, strip_cells): what a step replaces in place by
+    // change_gcomps of that panel, the item built anew for the new state (the row of the buttons of the own card,
+    // mel_oc_kit_btns). No such panel: logged once, none.
+    /**
+     * @param MelKitItem|list<MelGcComp> $it
+     * @param string $id
+     * @return list<MelGcComp>
+     */
+    public static function kids($it, $id)
+    {
+        $todo = isset($it['defs']) ? $it['defs'] : $it;
+        while ($todo)
+        {
+            $d = array_shift($todo);
+            if ($d[GComponentDef::kind] !== GCOMPONENT_PANEL)
+                continue;
+            $in = $d[GComponentDef::specific_def][GCompPanelDef::children];
+            if (isset($d[GComponentDef::id]) && $d[GComponentDef::id] === $id)
+                return $in;
+            $todo = array_merge($todo, $in);
+        }
+        self::once("kids $id", "kit: no panel '$id' for its children, none");
+        return array();
     }
 
     // The items as one: their components in order, the box of their edges.
@@ -1634,12 +1901,19 @@ class MelKitLayout
         $seen = array(0, 0);
         // Of every line of a list on every step of a cursor: by hand, no call a component.
         $first = true;
+        $tr = self::$trace !== null;
         foreach ($items as $it)
         {
             foreach ($it['defs'] as $d)
                 $out['defs'][] = $d;
             if ($it['ids'])
                 $out['ids'] = array_merge($out['ids'], $it['ids']);
+            // The rings of a strip in it and what lies over the picture of a cell in it, for the trace (ring, over).
+            foreach ($tr ? array('ring', 'over') : array() as $k)
+            {
+                if (!empty($it[$k]))
+                    $out[$k] = array_merge(isset($out[$k]) ? $out[$k] : array(), $it[$k]);
+            }
             // What is seen of them: the strokes of a picture at an edge.
             $l = isset($it['ix0']) ? $it['ix0'] : $it['x0'];
             $r = isset($it['ix1']) ? $it['ix1'] : $it['x1'];
@@ -1678,8 +1952,10 @@ class MelKitLayout
     // (the lists). x0, x1: its left and right margins as x of the screen (the right one: where its last column ends); cols
     // columns col wide, gutter apart, from x0 to x1 - a dictionary of widths, no block has to keep to them; lines:
     // its lines down by name, y - top, bottom and, only of a wide page, content (the top of what stands under its
-    // head; a dense page has its title on top), only of a dense one list (the top of the window of the lines of its
-    // list, under the row of its tabs). Another kind: logged once, wide.
+    // head; a dense page has its title on top), logo (the bottom of the logo baked in the background card/v1, and
+    // of the title in its place: MelKit::title_display) and row (the first row of the own card none higher: a place to
+    // it, page), only of a dense one list (the top of the window of the lines
+    // of its list, under the row of its tabs). Another kind: logged once, wide.
     /**
      * @param string $kind
      * @return array{kind: string, x0: int, x1: int, cols: int, col: int, gutter: int, lines: array<string, int>}
@@ -1693,7 +1969,8 @@ class MelKitLayout
         $g = array('kind' => $dense ? 'dense' : 'wide', 'x0' => $dense ? MEL_K_GRID_MARGIN_DENSE : MEL_K_GRID_MARGIN_WIDE,
             'x1' => 0, 'cols' => MEL_K_GRID_COLS, 'col' => MEL_K_GRID_COL,
             'gutter' => $dense ? MEL_K_GRID_GUTTER_DENSE : MEL_K_GRID_GUTTER_WIDE,
-            'lines' => $lines + ($dense ? array('list' => MEL_K_GRID_LIST) : array('content' => MEL_K_GRID_CONTENT)));
+            'lines' => $lines + ($dense ? array('list' => MEL_K_GRID_LIST)
+                : array('logo' => MEL_K_GRID_LOGO, 'content' => MEL_K_GRID_CONTENT, 'row' => MEL_K_GRID_ROW)));
         $g['x1'] = $g['x0'] + $g['cols'] * $g['col'] + ($g['cols'] - 1) * $g['gutter'];
         return $g;
     }
@@ -1739,7 +2016,7 @@ class MelKitLayout
         return array($g['x0'], max(0, $w));
     }
 
-    // The line $name (top, content, list, bottom) of the grid of $kind, y. A page with no such line (content of a
+    // The line $name (top, logo, content, list, bottom) of the grid of $kind, y. A page with no such line (content of a
     // dense one, list of a wide one, another name): logged once, its top.
     /**
      * @param string $kind
