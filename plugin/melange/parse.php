@@ -1493,7 +1493,7 @@ function mel_size_round($size)
     if ($size <= 0 || abs($size - $grid) < 1)
         return $size > 0;
     $f = unpack('f', pack('f', $grid));
-    return $size == $f[1];
+    return is_array($f) && $size == $f[1];
 }
 
 // The key of the file of stream $st (mel_twin_same): "<bytes>\0<episode>" - its size and the episode of its
