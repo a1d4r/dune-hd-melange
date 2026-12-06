@@ -1537,9 +1537,9 @@ function mel_row_subs_mark($r)
 }
 
 // Subtitle languages of row $r for the "Subtitles" of the card and INFO and
-// the "+N" of its mark in the list: 'subs' as they came, the language of its
-// mark (mel_row_subs_mark) at the end when only the names tell it ("Original +
-// Rus Sub").
+// the "+N" of its mark in the list: the language of its mark
+// (mel_row_subs_mark; of 'subs', or of the names alone: "Original + Rus Sub")
+// first, then 'subs' as they came (the owner 06.12.2026).
 /**
  * @param MelRow $r
  * @return list<string>
@@ -1547,5 +1547,5 @@ function mel_row_subs_mark($r)
 function mel_row_subs($r)
 {
     $m = mel_row_subs_mark($r);
-    return $m !== '' && !in_array($m, $r['subs'], true) ? array_merge($r['subs'], array($m)) : $r['subs'];
+    return $m !== '' ? array_merge(array($m), array_values(array_diff($r['subs'], array($m)))) : $r['subs'];
 }
