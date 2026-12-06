@@ -752,10 +752,12 @@ function mel_row($st, $series)
         $seen[$key] = true;
         $trackers[] = $tr;
     }
-    // A movie file name tells the release best; a season pack - its folder.
+    // A movie file name tells the release best; a season pack - its folder, a file of no name of a disc too (the owner
+    // 06.12.2026: "00000.m2ts" of a BDMV, "VTS_01_1.VOB" of a DVD, any case).
     $file = mel_st_file($st);
     $folder = mel_str($sd, 'folderName');
-    $label = $series ? ($folder !== '' ? $folder : $file) : ($file !== '' ? $file : $folder);
+    $label = $series || preg_match('/^(?:\d+\.m2ts|VTS_\d\d_\d\.vob)$/iD', $file) ? ($folder !== '' ? $folder : $file) :
+        ($file !== '' ? $file : $folder);
     $group = mel_str($pf, 'releaseGroup');
     $ranked = mel_arr($sd, 'rankedStreamExpressionsMatched');
     $ranked = isset($ranked[0]) && is_string($ranked[0]) ? trim(mel_utf8($ranked[0])) : '';
