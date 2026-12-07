@@ -55,9 +55,9 @@ class MelCv
     // By the address of a screen of the collection open (its keys tell it: from), the sel_state it was sent last
     // (mel_cv_sent) and the rev of the data (MelColl::$rev) it was built of: a key of another state (a php_server
     // started anew) or of other data - the screen built anew. Closed by RETURN - gone; those here are invalidated after
-    // the player (mel_catv_mains_urls). in: of a view, the sel_state the shell gave it (the state before mel_cv_fit;
+    // the player (mel_catv_mains_urls). given: of a view, the sel_state the shell gave it (the state before mel_cv_fit;
     // null none, and after a change_gcomps) - the shell built anew (r25) sends it with its keys, not the one fitted.
-    /** @var array<string, array{st: string, rev: int, in: string|null}> */
+    /** @var array<string, array{st: string, rev: int, given: string|null}> */
     public static $shown = array();
     // The last search of the collection (mel_cv_search: not ''), the field of its dialog starts with it when no search is
     // on; till php_server starts again.
@@ -624,17 +624,17 @@ function mel_cv_acts($url)
 }
 
 // The state $st sent to screen $url (a view, a change_gcomps): its JSON, kept as the one of that screen
-// (MelCv::$shown); $in - of a view, the sel_state the shell gave it.
+// (MelCv::$shown); $given - of a view, the sel_state the shell gave it.
 /**
  * @param string $url
  * @param MelCvState $st
- * @param string|null $in
+ * @param string|null $given
  * @return string
  */
-function mel_cv_sent($url, $st, $in = null)
+function mel_cv_sent($url, $st, $given = null)
 {
     $json = json_encode($st);
-    MelCv::$shown[$url] = array('st' => $json, 'rev' => MelColl::$rev, 'in' => $in);
+    MelCv::$shown[$url] = array('st' => $json, 'rev' => MelColl::$rev, 'given' => $given);
     return $json;
 }
 
@@ -663,7 +663,7 @@ function mel_cv_view($st)
 function mel_cv_folder_view($url, $sel_state)
 {
     $t = microtime(true);
-    $in = is_string($sel_state) ? $sel_state : null;
+    $given = is_string($sel_state) ? $sel_state : null;
     mel_ovl_drop($url);
     $fr = mel_cv_fr_key($url);
     // Opened from nothing (no sel_state, no state of its tick; left before not by RETURN, Home say): the movies of the
@@ -689,7 +689,7 @@ function mel_cv_folder_view($url, $sel_state)
     $lang = mel_catv_lang();
     $st = mel_cv_fit($v, $st, $lang);
     $win = mel_cv_window($v, $st, $lang);
-    $json = mel_cv_sent($url, $st, $in);
+    $json = mel_cv_sent($url, $st, $given);
     mel_log(sprintf('collection screen: %s%d of %d titles, %d tiles, %d comps, at %d top %d, %.0f ms, %.1f MB',
         $fr !== '' ? 'franchise' . ($timer ? ' (the server by the timer)' : '') . ': ' : '', $v['n'], $v['total'],
         count($v['items']), mel_cv_count($win[GCompWindowDef::comp_defs]), $st['at'], $st['top'],
@@ -1204,20 +1204,24 @@ function mel_cv_menu($url, $st, $v, $lang)
         GuiAction::data => array(ShowPopupMenuActionData::menu_items => mel_catv_menu_join($tile, $screen)));
 }
 
-// Why state $S of an input (null none) is not the one sent last to its screen, $sent (MelCv::$shown; null no screen
-// kept), for the log: the rev of the data (sent -> now), the fields of $S that differ, "<field> <of $S>/<sent>" (the
-// numbers, the zone, the order; the filter, the search, the tile and the franchise by name alone: no title).
+// Why the screen of an input is old: state $S (null none) of its sel_state $raw is not the one sent last to its screen,
+// $sent (MelCv::$shown; null no screen kept), or the data changed since; null - the screen is current. For the log:
+// the rev of the data (sent -> now), the fields of $S that differ, "<field> <of $S>/<sent>" (the numbers, the zone, the
+// order; the filter, the search, the tile and the franchise by name alone: no title).
 /**
- * @param array{st: string, rev: int, in: string|null}|null $sent
+ * @param array{st: string, rev: int, given: string|null}|null $sent
  * @param MelCvState|null $S
- * @return string
+ * @param mixed $raw
+ * @return string|null
  */
-function mel_cv_old_why($sent, $S)
+function mel_cv_old_why($sent, $S, $raw)
 {
     if (!$sent)
         return 'no screen kept';
     if ($S === null)
         return 'no state';
+    if ($sent['st'] === $raw && $sent['rev'] === MelColl::$rev)
+        return null;
     $why = array();
     if ($sent['rev'] !== MelColl::$rev)
         $why[] = "rev {$sent['rev']}->" . MelColl::$rev;
@@ -1277,11 +1281,12 @@ function mel_cv_input($in, $control)
     $raw = $own ? (isset($in->parent_sel_state) ? $in->parent_sel_state : null) : ($sent ? $sent['st'] : null);
     // The sel_state the view of the screen was given, of the same data: the state is the one it sent, fitted (the shell
     // built anew keeps the one before, log of 07.12.2026); the key done of it, its change_gcomps the new state.
-    if ($own && $sent && isset($sent['in']) && $raw === $sent['in'] && $sent['rev'] === MelColl::$rev)
+    if ($own && $sent && isset($sent['given']) && $raw === $sent['given'] && $sent['rev'] === MelColl::$rev)
         $raw = $sent['st'];
     $S = mel_cv_parse($raw);
     $v = mel_cv_view($S !== null ? $S : mel_cv_state0());
-    if ($S === null || !$sent || $sent['st'] !== $raw || $sent['rev'] !== MelColl::$rev)
+    $why = mel_cv_old_why($sent, $S, $raw);
+    if ($why !== null)
     {
         if ($key && $k === 'return')
             return mel_cv_close($url);
@@ -1297,7 +1302,7 @@ function mel_cv_input($in, $control)
                 ($q !== '' ? 'on' : 'off'));
             return mel_replace_act($url, mel_tr(mel_catv_lang(), 'coll_title'));
         }
-        mel_log("collection screen: $control $k: the screen is old (" . mel_cv_old_why($sent, $S) . '), built anew');
+        mel_log("collection screen: $control $k: the screen is old ($why), built anew");
         return mel_catv_invalidate($url);
     }
     $lang = mel_catv_lang();
