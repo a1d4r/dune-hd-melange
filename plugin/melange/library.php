@@ -1743,10 +1743,13 @@ function mel_lib_copies($mid)
 // for mel_lib_tails), each path to play once (one share in two network folders, by the name and by the IP of its
 // server: the first), the best first, as the shell chooses (mel_lib_cmp_copies). Where the shell mounts shares itself
 // (mel_lib_can_mount), the files of a network folder of the settings not mounted now too (the line "С диска" by the
-// index, owner 07.12.2026): url and mnt '', srv - the server of the folder; its share mounted by the start
-// (mel_lib_start, mel_lib_mount), never here; each once by its server, share and path. The id of a copy (cid) - of its
-// URL of the shell (mel_lib_shell_url), not of the path of the mount: the same before its share is mounted and after.
-// Reads the mount list, and the list of the storages for a file of a folder of one.
+// index, owner 07.12.2026): url and mnt '', srv - of a mount of the same server in the mount list its server
+// (mel_lib_nf_srv), else the server of the folder; its share mounted by the start (mel_lib_start, mel_lib_mount),
+// never here. Such a copy is one of a file of a share with no server (mel_lib_share_key: one share in several network
+// folders, by other names or the IP of its server, is not mounted by all of them): none when a copy of a source
+// mounted has that key, else the first of the key. The id of a copy (cid) - of its URL of the shell
+// (mel_lib_shell_url), not of the path of the mount: the same before its share is mounted and after. Reads the mount
+// list, and the list of the storages for a file of a folder of one.
 /**
  * @param list<MelLibFile> $files
  * @return list<MelLibCopy>
@@ -1760,6 +1763,8 @@ function mel_lib_files_copies($files)
     $res = array();
     $mnt = array();
     $urls = array();
+    $shares = array();
+    $off = array();
     $storages = null;
     $can = null;
     foreach ($files as $f)
@@ -1777,34 +1782,80 @@ function mel_lib_files_copies($files)
         }
         if (!isset($mnt[$id]))
             $mnt[$id] = mel_lib_source_mount($folder, MelLib::$nfs, $mounts, $storages === null ? array() : $storages);
-        $nf = null;
-        if ($mnt[$id][0] === '')
+        $nf = mel_lib_source_nf($folder, MelLib::$nfs);
+        $on = $mnt[$id][0] !== '';
+        if (!$on)
         {
             if ($can === null)
                 $can = mel_lib_can_mount();
-            $nf = $can ? mel_lib_source_nf($folder, MelLib::$nfs) : null;
-            if (!$nf)
+            if (!$can || !$nf)
                 continue;
         }
         // A disc folder: its main stream (mel_lib_hrp) - checked (mel_lib_here), its MKV read; played by the shell by
         // the URL of the folder (shell_url, mel_lib_file_shell_url; none - its main stream, vod_play).
         $tail = mel_lib_copy_tail($f, $folder);
-        $url = $nf ? '' : $mnt[$id][0] . $tail;
-        $one = $nf ? "{$nf['type']}://{$nf['server']}/" . ltrim($nf['dir'], '/') . $tail : $url;
-        if (isset($urls[$one]))
+        $url = $on ? $mnt[$id][0] . $tail : '';
+        if ($on && isset($urls[$url]))
             continue;
-        $urls[$one] = 1;
-        $su = mel_lib_shell_url($folder, MelLib::$nfs, mel_lib_rel_path($folder['path'], $f['path']));
-        $c = $f + array('url' => $url, 'mnt' => $nf ? '' : $mnt[$id][0], 'srv' => $nf ? strtolower($nf['server']) :
-            $mnt[$id][1], 'key' => mel_lib_file_key($f),
-            'cid' => mel_lib_cid($su !== null ? $su . (isset($f['hrp']) ? '/' . $f['hrp'] : '') : $url),
-            'caption' => $folder['caption']);
-        if (isset($f['hrp']) && $su !== null)
+        $id_url = mel_lib_shell_url($folder, MelLib::$nfs, $tail);
+        $c = $f + array('url' => $url, 'mnt' => $on ? $mnt[$id][0] : '', 'srv' => $on ? $mnt[$id][1] :
+            mel_lib_nf_srv($nf, $mounts), 'key' => mel_lib_file_key($f),
+            'cid' => mel_lib_cid($id_url !== null ? $id_url : $url), 'caption' => $folder['caption']);
+        $su = mel_lib_file_shell_url($f);
+        if ($su !== null)
             $c['shell_url'] = $su;
+        $share = $nf ? mel_lib_share_key($nf, $tail) : '';
+        if (!$on)
+        {
+            if (!isset($off[$share]))
+                $off[$share] = $c;
+            continue;
+        }
+        $urls[$url] = 1;
+        if ($share !== '')
+            $shares[$share] = 1;
         $res[] = $c;
+    }
+    foreach ($off as $share => $c)
+    {
+        if (!isset($shares[$share]))
+            $res[] = $c;
     }
     usort($res, 'mel_lib_cmp_copies');
     return $res;
+}
+
+// The key of the file of tail $tail (mel_lib_copy_tail) of network folder $nf with no server: its type, its dir as the
+// shell compares it (of SMB the share in lower case, mel_lib_network_folders) with no '/' at its ends, the tail - one
+// file of one share in several network folders of one NAS (by its name, by another name, by its IP, of a subdir of
+// the share) alike. Two NAS with a share of one name and a file of one path in it: one key too.
+/**
+ * @param MelLibNf $nf
+ * @param string $tail
+ * @return string
+ */
+function mel_lib_share_key($nf, $tail)
+{
+    return $nf['type'] . ':' . trim($nf['dir'], '/') . $tail;
+}
+
+// The server of network folder $nf not mounted as srv of its copies (mel_lib_start: a server that does not answer takes
+// its copies out): of a mount of the mount list $mounts of the same server (by its name or its IP) - that of the
+// mounts (mel_lib_mount_for_nf: server_ipaddr, else its name), else the server of the folder in lower case.
+/**
+ * @param MelLibNf $nf
+ * @param list<MelLibMount> $mounts
+ * @return string
+ */
+function mel_lib_nf_srv($nf, $mounts)
+{
+    $s = strtolower($nf['server']);
+    foreach ($mounts as $m)
+    {
+        if (strtolower($m['server']) === $s || $m['server_ipaddr'] === $s)
+            return $m['server_ipaddr'] !== '' ? $m['server_ipaddr'] : strtolower($m['server']);
+    }
+    return $s;
 }
 
 // How many of copies $copies are on a source mounted now (not of a share the start mounts, url ''): for the log.
@@ -2519,13 +2570,30 @@ function mel_lib_title($m, $series)
 // --- The share of a copy mounted.
 
 // The shell mounts the shares of its network folders itself here (HD::with_network_manager of r22-r25: not the APK of
-// Android TV - HD_APK set and HD_FW_APK not; there it takes its files by a path of ExFS, no mount, no network_manager).
+// Android TV - HD_APK set and HD_FW_APK not; there it takes its files by a path of ExFS, no mount, no network_manager),
+// and the dir of the commands of network_manager is there (mel_lib_ipc_dir; none - as before, the copies of the shares
+// mounted only).
 /**
  * @return bool
  */
 function mel_lib_can_mount()
 {
-    return !((bool) getenv('HD_APK') && !(bool) getenv('HD_FW_APK'));
+    return !((bool) getenv('HD_APK') && !(bool) getenv('HD_FW_APK')) && mel_lib_ipc_dir() !== '';
+}
+
+// The dir of the commands of network_manager (MEL_LIB_IPC, on the tmpfs of /tmp/run: made by the daemon at the boot of
+// r25; no share touched), '' none (an old firmware: no copy of a share not mounted, mel_lib_can_mount).
+/**
+ * @return string
+ */
+function mel_lib_ipc_dir()
+{
+    foreach (mel_lib_paths(MEL_LIB_IPC) as $d)
+    {
+        if (is_dir($d))
+            return $d;
+    }
+    return '';
 }
 
 // Copy $copy of a network folder not mounted when its copies were read (url '', mel_lib_files_copies) with its share
@@ -2616,15 +2684,7 @@ function mel_lib_mount_ipc($nf, $until, &$why)
             $late[] = $old;
     }
     MelLib::$ipc_late = array_slice($late, -8);
-    $dir = '';
-    foreach (mel_lib_paths(MEL_LIB_IPC) as $d)
-    {
-        if (is_dir($d))
-        {
-            $dir = $d;
-            break;
-        }
-    }
+    $dir = mel_lib_ipc_dir();
     if ($dir === '')
     {
         $why = 'no dir of the commands';

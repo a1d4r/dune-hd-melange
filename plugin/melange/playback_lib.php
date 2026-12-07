@@ -322,7 +322,8 @@ function mel_lib_start($copies, $first, $first_pos, $pos, $auto, $f_packs = arra
             return array('copy' => $got, 'at' => $at, 'i' => $i, 'n' => count($copies), 'dur' => $dur);
         }
         $slow = $slow || $here === 'slow';
-        // Of a share mounted now: its server by the mount too (its IP), the others of it may be mounted.
+        // Of a share mounted now: its server by the mount too (its IP) - the copies not mounted of a NAS of no mount
+        // when they were read have the server of their folder (mel_lib_nf_srv), its name or its IP.
         foreach ($got && $got['srv'] !== $try['srv'] ? array($try, $got) : array($try) as $x)
         {
             $left = mel_lib_copies_but($left, $x, $here === 'slow');
