@@ -265,7 +265,9 @@ function mel_lib_play_bd($mv, $go, $url)
 // mel_lib_ep_copies) only as $first (chosen in the window, of its record, of a pack F - mel_lib_ep_pick): not among the
 // copies left. A copy of a share not mounted (url '', mel_lib_files_copies): its share mounted first (mel_lib_mount,
 // MEL_LIB_MOUNT_S at most) in the wait of its check (MEL_LIB_HERE_S: the check gets the rest, 1 s at least) - not
-// mounted: as a copy that does not answer (owner 07.12.2026: the disk did not answer, "Повторить").
+// mounted in time or no answer of network_manager: as a copy that does not answer; refused by it (or another fault of
+// the mount, the NAS or network_manager there): the copies of its folder not mounted out only, the others checked;
+// none left - gone 'slow' too (owner 07.12.2026: the disk did not answer, "Повторить").
 /**
  * @param list<MelLibCopy> $copies
  * @param string $first
@@ -284,6 +286,7 @@ function mel_lib_start($copies, $first, $first_pos, $pos, $auto, $f_packs = arra
             'not among ' . count($copies) . ' copies')));
     $at = $first_pos;
     $slow = false;
+    $late = false;
     for (;;)
     {
         if (!$want)
@@ -307,7 +310,7 @@ function mel_lib_start($copies, $first, $first_pos, $pos, $auto, $f_packs = arra
         if ($try['url'] === '')
         {
             $t = microtime(true);
-            $got = mel_lib_mount($try, MEL_LIB_MOUNT_S);
+            $got = mel_lib_mount($try, MEL_LIB_MOUNT_S, $late);
             $wait = max(1.0, MEL_LIB_HERE_S - (microtime(true) - $t));
         }
         $here = $got ? mel_lib_here($got, $mkv, $dur, $wait) : 'slow';
@@ -322,6 +325,12 @@ function mel_lib_start($copies, $first, $first_pos, $pos, $auto, $f_packs = arra
             return array('copy' => $got, 'at' => $at, 'i' => $i, 'n' => count($copies), 'dur' => $dur);
         }
         $slow = $slow || $here === 'slow';
+        if (!$got && !$late)
+        {
+            $left = mel_lib_copies_off($left, $try);
+            $want = mel_lib_copies_off($want, $try);
+            continue;
+        }
         // Of a share mounted now: its server by the mount too (its IP) - the copies not mounted of a NAS of no mount
         // when they were read have the server of their folder (mel_lib_nf_srv), its name or its IP.
         foreach ($got && $got['srv'] !== $try['srv'] ? array($try, $got) : array($try) as $x)
@@ -345,6 +354,24 @@ function mel_lib_copies_but($copies, $try, $slow)
     foreach ($copies as $c)
     {
         if ($c['cid'] !== $try['cid'] && !($slow && $c['srv'] === $try['srv']))
+            $res[] = $c;
+    }
+    return $res;
+}
+
+// The copies $copies but copy $try of a share not mounted (url '') and the others of its folder not mounted: its mount
+// refused.
+/**
+ * @param list<MelLibCopy> $copies
+ * @param MelLibCopy $try
+ * @return list<MelLibCopy>
+ */
+function mel_lib_copies_off($copies, $try)
+{
+    $res = array();
+    foreach ($copies as $c)
+    {
+        if ($c['cid'] !== $try['cid'] && !($c['url'] === '' && $c['folder'] === $try['folder']))
             $res[] = $c;
     }
     return $res;

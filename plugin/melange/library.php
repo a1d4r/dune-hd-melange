@@ -2601,16 +2601,19 @@ function mel_lib_ipc_dir()
 // NFCommon::get_mount_path_by_nf with try_mount_if_needed, r25): mounted now (by the shell, by a start before) - at
 // once; else network_manager asked to mount it (mel_lib_mount_ipc), waited for $wait s at most (its answer, then the
 // mount "mounted" in the mount list) -> the copy with url, mnt and srv of that mount (mel_lib_mount_for_nf); null: not
-// mounted (no network folder of it now, no answer, refused, not mounted in time). Only from the operation of a start
+// mounted (no network folder of it now, no answer, refused, not mounted in time), $late - of no answer or not mounted
+// in time (the NAS may sleep), not of an answer of network_manager or a fault here. Only from the operation of a start
 // (mel_lib_start); php_server waits polling the files of /tmp/run, no share touched. The log: "library: mount folder
 // <id>: mounted in N ms" or why not, no server, share, login or password.
 /**
  * @param MelLibCopy $copy
  * @param float|int $wait
+ * @param bool $late
  * @return MelLibCopy|null
  */
-function mel_lib_mount($copy, $wait)
+function mel_lib_mount($copy, $wait, &$late)
 {
+    $late = false;
     $t = microtime(true);
     $id = $copy['folder'];
     $folder = isset(MelLib::$folders[$id]) ? MelLib::$folders[$id] : null;
@@ -2647,6 +2650,7 @@ function mel_lib_mount($copy, $wait)
             }
             usleep(MEL_LIB_IPC_US);
         }
+        $late = $why === 'no answer' || $why === 'not mounted in time';
         mel_log("library: mount folder $id: " . ($why === '' ? 'mounted' : $why) . ' in ' .
             round((microtime(true) - $t) * 1000) . ' ms');
     }
