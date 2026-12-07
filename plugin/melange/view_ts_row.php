@@ -6,8 +6,8 @@
 // (the icon L2 and mel_tsr_line_text) the last line of its block C1, over the line of the history, the description a
 // line shorter (owner 26.11.2026, (в) of the designer, decision 11); another one is its poster (none - the plate 2E),
 // its panel 2C over the picture of TorrServer (B4 of the designer, owner 26.11.2026). ENTER on the title of the row: the
-// section. Needs ts_row.php, ts_list.php (mel_tsl_poster), view_ts.php, view_catalog.php, continue.php, progress.php,
-// kit.php, main.php. PHP 5.3.6, firmware API only.
+// section. Needs ts_row.php, view_ts.php, view_catalog.php, continue.php, progress.php, kit.php, main.php. PHP 5.3.6,
+// firmware API only.
 
 // The pictures of the panel of a tile not known (the N of tsr<N> goes up when one changes: the shell keeps a picture by
 // its URL; made by experiments/ts-row-placeholder of the kitchen): cat_logo on - the whole screen, our mask in it; off -

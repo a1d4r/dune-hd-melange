@@ -5,6 +5,7 @@
 // What is asked only by an action (a person, similar titles, a franchise): card_more.php. No screens. Needs catalog.php
 // (mel_cat_get), catalog_card.php (mel_card_people, limits), main.php (mel_log, mel_cin_save, mel_cin_load) and
 // cp_meta.php (mel_cpm_of_card).
+// mel_cm_img serves the screen of TorrServer too (view_ts.php: the posters of NUM).
 // Not through mel_catv_load_first: a 429 here must not stop the rows.
 // Types in the PHPDoc (MelCardMeta and others): phpstan-types.neon of the repository.
 

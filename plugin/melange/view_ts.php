@@ -11,8 +11,8 @@
 // (view_ts_play.php) or the screen of its files (view_ts_files.php). POP UP on a torrent: «Удалить с TorrServer» alone
 // (no IMDb, no TMDB: no item of a title), its confirmation, then "rem" (mel_tsl_rem_act); none on another line.
 // Needs ts_list.php, ts_row.php (the copy of the row of the catalog), view_catalog.php, view_my_list.php
-// (mel_mlv_is_screen), kit_scr.php, view_setup.php, view_card.php (mel_oc_day), view_gcomps.php (mel_gc_plural), main.php.
-// PHP 5.3.6, firmware API only.
+// (mel_mlv_is_screen), kit_scr.php, view_setup.php, view_card.php (mel_oc_day), view_gcomps.php (mel_gc_plural),
+// card_meta.php (mel_cm_img: the posters of NUM), main.php. PHP 5.3.6, firmware API only.
 
 // The address of the screen; the rid of its lines of torrents ("tors:<hash>"); the prefix of its other lines: the hint
 // of an empty list, a line of an error of a build of the screen ("tsl:err:<key>").
@@ -33,6 +33,9 @@ define('MEL_TSL_FRESH_S', 10);
 // show_dialog_delay of an open of the section (cat_tsl_open), ms: the read of the list takes up to MEL_TSL_LIST_S,
 // «Подождите» after 1.5 s, not after MEL_DELAY_INPUT (10 s: a still screen till then).
 define('MEL_TSL_DELAY', 1500);
+// The poster of an entry added by NUM: a file of TMDB on its mirror, which answers WebP (not shown by the shell) to a
+// request with no "Accept: image/jpeg"; $1 - the path of TMDB. Its size and file: mel_cm_img alone.
+define('MEL_TSL_NUM_IMG', '~^https?://nmtmdb\.duckdns\.org(/t/p/[^?#]+)$~D');
 
 // The state of the screen (the data: MelTsl of ts_list.php): when the list in memory was read (microtime; 0: none).
 class MelTslView
@@ -199,6 +202,28 @@ function mel_tsl_items($list, $key, $detail, $lang)
     foreach ($list === null ? array() : $list as $e)
         $items[] = mel_tsl_line($e, $lang, $none);
     return $items;
+}
+
+// Poster address $url of an entry as the Dune loads it, with no flag of the cache of the shell (PluginVodInfo::poster_url):
+// one of NUM (MEL_TSL_NUM_IMG) through the cache of the server as a poster of TMDB (mel_cm_img: a JPEG; '' for a path
+// it does not take), another as it is. The entry keeps its address, it may go back to TorrServer.
+/**
+ * @param string $url
+ * @return string
+ */
+function mel_tsl_poster_url($url)
+{
+    return preg_match(MEL_TSL_NUM_IMG, $url, $m) ? mel_cm_img('https://image.tmdb.org' . $m[1], 'w342/poster') : $url;
+}
+
+// The poster of entry $e for the screens (mel_img; '' for none), one of NUM through the cache (mel_tsl_poster_url).
+/**
+ * @param MelTsEntry $e
+ * @return string
+ */
+function mel_tsl_poster($e)
+{
+    return mel_img(mel_tsl_poster_url($e['poster']));
 }
 
 // The line of entry $e in language $lang: its title alone (owner 24.11.2026); the panel: its texts (mel_tsl_texts: the

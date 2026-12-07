@@ -3,7 +3,7 @@
 **English version**
 
 ## Unreleased
-- Fixed: torrents that NUM added to TorrServer had no poster in the "On TorrServer" row and section or on a pack's file screen. NUM saves the poster in a format the Dune can't show; it now loads through the Melange server.
+- Fixed: torrents that NUM added to TorrServer had no poster in the "On TorrServer" row and section, on a pack's file screen, in the player and in Continue Watching. The NUM proxy serves these posters as WebP, which the Dune can't show. Melange now loads them through its own server.
 
 ## 0.77.1 — 07.12.2026
 - Fixed: some movies and series from the disk had a film-strip placeholder instead of a poster in the Collection, the "On disk" row and the info panel, although My Collection showed a poster for them; Melange now shows the same poster as My Collection.
@@ -446,7 +446,7 @@ First public release. What it does:
 **Russian version**
 
 ## Не выпущено
-- Исправлено: у раздач, которые NUM добавил на TorrServer, не было постера в ряду и разделе «На TorrServer» и на экране файлов пака. NUM сохраняет постер в формате, который Дюна не показывает; теперь постер загружается через сервер Melange.
+- Исправлено: у раздач, которые NUM добавил на TorrServer, не было постера в ряду и разделе «На TorrServer», на экране файлов пака, в плеере и в «Продолжить». Прокси NUM отдаёт такие постеры в WebP, а этот формат Дюна не показывает. Теперь Melange загружает их через свой сервер.
 
 ## 0.77.1 — 07.12.2026
 - Исправлено: у части фильмов и сериалов с диска Melange показывал заглушку с киноплёнкой вместо постера в «Коллекции», ряду «На диске» и инфопанели, хотя в «Моей коллекции» постер у них был; теперь постер тот же, что в «Моей коллекции».

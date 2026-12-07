@@ -4,8 +4,8 @@
 // the uid of a start; the
 // run of a start ("get", its step, its playlist); the screen of files of a pack (its groups of
 // folders, its lines, the marks of TorrServer "viewed", the file it opens on); no firmware API. Reads Mel::$settings,
-// writes MelTsl (and the copy of the row of the catalog on a removal, ts_row.php). Needs card_meta.php (mel_cm_img: the
-// posters of NUM). Functions are global; the require order is in main.php.
+// writes MelTsl (and the copy of the row of the catalog on a removal, ts_row.php). Functions are global; the require order
+// is in main.php.
 
 // The lines of the section at most; the read of the list stops at as many entries kept. 1008 entries of 40 files hold
 // ~36 MB in a 64-bit PHP 5.3, about half of it on the Dune (MEL_TSL_MEM lets them in), and their read and the build of
@@ -34,9 +34,6 @@ define('MEL_TSL_REM_S', 8);
 // The prefix of the uid of a start from the section: "aiots:<hash>:<file id>". Not "aio:": that is a release of
 // Melange with a card (mel_cp_ours, mel_wh_ours_all, mel_wh_uid).
 define('MEL_TSL_UID', 'aiots');
-// The poster of an entry added by NUM: a file of TMDB on its mirror, which answers WebP (not shown by the shell) to a
-// request with no "Accept: image/jpeg"; $1 - the path of TMDB.
-define('MEL_TSL_NUM_IMG', '~^https?://nmtmdb\.duckdns\.org(/t/p/[a-z0-9_]+/[A-Za-z0-9]{10,40}\.jpg)$~D');
 
 class MelTsl
 {
@@ -484,28 +481,6 @@ function mel_tsl_entry($x, $stats = null)
     return array('hash' => $hash, 'title' => $title, 'raw_title' => $raw, 'src' => $src,
         'poster' => mel_str($x, 'poster'), 'category' => strtolower(mel_str($x, 'category')), 'added' => $stamp,
         'size' => mel_num(mel_str($x, 'torrent_size')), 'files' => $files, 'lampa' => $lampa);
-}
-
-// Poster address $url of an entry as the Dune loads it: one of NUM (MEL_TSL_NUM_IMG) through the cache of the server as
-// a poster of TMDB (mel_cm_img: a JPEG), another as it is. Only for the screens and the player: the entry keeps its
-// address, it may go back to TorrServer.
-/**
- * @param string $url
- * @return string
- */
-function mel_tsl_num_poster($url)
-{
-    return preg_match(MEL_TSL_NUM_IMG, $url, $m) ? mel_cm_img('https://image.tmdb.org' . $m[1], 'w342/poster') : $url;
-}
-
-// The poster of entry $e for the screens (mel_img; '' for none), one of NUM through the cache (mel_tsl_num_poster).
-/**
- * @param MelTsEntry $e
- * @return string
- */
-function mel_tsl_poster($e)
-{
-    return mel_img(mel_tsl_num_poster($e['poster']));
 }
 
 // $s with no spaces at its ends, no-break ones too.
