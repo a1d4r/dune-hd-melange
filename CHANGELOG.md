@@ -4,6 +4,7 @@
 
 ## Unreleased
 - Fixed: some movies and series from the disk had a film-strip placeholder instead of a poster in the Collection, the "On disk" row and the info panel, although My Collection showed a poster for them; Melange now shows the same poster as My Collection.
+- Fixed: after you came back to the Collection from a title in the third row or lower, the screen stopped responding to the remote. The arrows and ENTER did nothing, and only RETURN left it.
 
 ## 0.77.0 — 07.12.2026
 - **When an addon doesn't return the video, Melange tries the others.** If an addon doesn't return the video of a Debrid release (a placeholder, an error of the addon's server or a timeout), Melange tries the same release from the other addons of the config by itself. The "Starting via Debrid" window says "Comet didn't return the video, trying Torrentio…", and "Cancel" stops the attempts. The error window appears only when none of them returns the video, with "No video from: Comet, Torrentio" under the reason. This works when you start a release from the list, from Continue Watching (for a cached release) and for the next episode during playback, where "Cancel" stops the player. When you start a release from the list, its "Addon errors" then show which addon didn't return the video: "Comet: didn't return the video". The other addons' links come from the Melange server; on other AIOStreams servers everything works as before.
@@ -442,6 +443,7 @@ First public release. What it does:
 
 ## Не выпущено
 - Исправлено: у части фильмов и сериалов с диска Melange показывал заглушку с киноплёнкой вместо постера в «Коллекции», ряду «На диске» и инфопанели, хотя в «Моей коллекции» постер у них был; теперь постер тот же, что в «Моей коллекции».
+- Исправлено: после возврата в «Коллекцию» из тайтла в третьем ряду и ниже экран переставал реагировать на пульт. Стрелки и ENTER не работали, выйти можно было только по RETURN.
 
 ## 0.77.0 — 07.12.2026
 - **Если аддон не отдал видео, Melange пробует другие.** Когда аддон не отдаёт видео раздачи Debrid (заглушка, ошибка сервера аддона или тайм-аут), Melange сам пробует ту же раздачу у других аддонов конфига. Окно «Запуск через Debrid» пишет «Comet не отдал видео, пробуем Torrentio…», кнопка «Отмена» прерывает попытки. Окно ошибки появляется, только если видео не отдал ни один, и под причиной в нём строка «Не отдали видео: Comet, Torrentio». Это работает при запуске из списка раздач, из «Продолжить просмотр» (если раздача в кэше) и для следующей серии во время просмотра; там «Отмена» останавливает плеер. Если раздачу запустили из списка, в его «Ошибках аддонов» потом видно, какой аддон не отдал видео: «Comet: не отдал видео». Ссылки других аддонов отдаёт сервер Melange; на остальных серверах AIOStreams всё как раньше.
