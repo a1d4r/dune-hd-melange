@@ -155,7 +155,7 @@ function mel_tsl_play_act($d, $files, $why)
     $info = array(
         PluginVodInfo::id => MEL_TSL_UID . ':' . $e['hash'],
         PluginVodInfo::name => $e['title'],
-        PluginVodInfo::poster_url => preg_match('~^https?://~i', $e['poster']) ? $e['poster'] : '',
+        PluginVodInfo::poster_url => preg_match('~^https?://~i', $e['poster']) ? mel_tsl_num_poster($e['poster']) : '',
         PluginVodInfo::series => $series,
         PluginVodInfo::initial_series_ndx => $ndx,
         PluginVodInfo::buffering_ms => 3000,

@@ -486,18 +486,26 @@ function mel_tsl_entry($x, $stats = null)
         'size' => mel_num(mel_str($x, 'torrent_size')), 'files' => $files, 'lampa' => $lampa);
 }
 
-// The poster of entry $e for the screens (mel_img; '' for none). One of NUM (MEL_TSL_NUM_IMG) goes through the cache of
-// the server as a poster of TMDB (mel_cm_img: a JPEG). Only here: the entry keeps its address, it may go back to
-// TorrServer.
+// Poster address $url of an entry as the Dune loads it: one of NUM (MEL_TSL_NUM_IMG) through the cache of the server as
+// a poster of TMDB (mel_cm_img: a JPEG), another as it is. Only for the screens and the player: the entry keeps its
+// address, it may go back to TorrServer.
+/**
+ * @param string $url
+ * @return string
+ */
+function mel_tsl_num_poster($url)
+{
+    return preg_match(MEL_TSL_NUM_IMG, $url, $m) ? mel_cm_img('https://image.tmdb.org' . $m[1], 'w342/poster') : $url;
+}
+
+// The poster of entry $e for the screens (mel_img; '' for none), one of NUM through the cache (mel_tsl_num_poster).
 /**
  * @param MelTsEntry $e
  * @return string
  */
 function mel_tsl_poster($e)
 {
-    if (preg_match(MEL_TSL_NUM_IMG, $e['poster'], $m))
-        return mel_cm_img('https://image.tmdb.org' . $m[1], 'w342/poster');
-    return mel_img($e['poster']);
+    return mel_img(mel_tsl_num_poster($e['poster']));
 }
 
 // $s with no spaces at its ends, no-break ones too.
