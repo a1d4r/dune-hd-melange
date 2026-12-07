@@ -2,7 +2,7 @@
 
 **English version**
 
-## Unreleased
+## 0.77.1 — 07.12.2026
 - Fixed: some movies and series from the disk had a film-strip placeholder instead of a poster in the Collection, the "On disk" row and the info panel, although My Collection showed a poster for them; Melange now shows the same poster as My Collection.
 - Fixed: after you came back to the Collection from a title in the third row or lower, the screen stopped responding to the remote. The arrows and ENTER did nothing, and only RETURN left it.
 - Fixed: after the Dune restarted, the Melange card showed a movie from a network folder as if it had no file until you opened the Dune Movies, search or file manager. There was no "From disk" line, and "Watch" led to the releases. Now the "From disk" line is there right away, and on "Watch" Melange connects the network folder itself, as the Dune Movies section does, and plays the file. If the folder doesn't connect (the NAS is off or not answering, a wrong password, the share is gone), the "The disk with the movie is not responding" window opens with "Retry". A share added to the Dune as several network folders now counts as one copy, with no window to choose a copy.
@@ -442,7 +442,7 @@ First public release. What it does:
 
 **Russian version**
 
-## Не выпущено
+## 0.77.1 — 07.12.2026
 - Исправлено: у части фильмов и сериалов с диска Melange показывал заглушку с киноплёнкой вместо постера в «Коллекции», ряду «На диске» и инфопанели, хотя в «Моей коллекции» постер у них был; теперь постер тот же, что в «Моей коллекции».
 - Исправлено: после возврата в «Коллекцию» из тайтла в третьем ряду и ниже экран переставал реагировать на пульт. Стрелки и ENTER не работали, выйти можно было только по RETURN.
 - Исправлено: после перезагрузки Дюны карточка Melange показывала фильм с сетевой папки как без файла, пока не открыть «Фильмы», поиск или файловый менеджер Дюны. Строки «С диска» не было, а «Смотреть» вела к раздачам. Теперь строка «С диска» есть сразу, а по «Смотреть» Melange сам подключает сетевую папку, как родной раздел «Фильмы», и включает файл. Если папка не подключилась (NAS выключен или не отвечает, неверный пароль, шары больше нет), откроется окно «Диск с фильмом не отвечает» с «Повторить». Одна шара, заведённая в Дюне несколькими сетевыми папками, теперь считается одной копией, без окна выбора копии.
