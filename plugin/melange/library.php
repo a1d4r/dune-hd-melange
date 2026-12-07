@@ -6,11 +6,15 @@
 // (storage_list.xml) - and the index of the files of each folder
 // (folder_files.<id>.json), as shell_ext/movies of r25 reads them
 // (data_model.php, nf_common.php, gui_common.php). The copies of a movie (of an
-// episode) are its files whose share is mounted now. Only mel_lib_here touches a
-// share: a test -f of one file (and the read of its first 64 KB) in the
-// background, from the operation of a start only.
-// No login or password of a share is kept, returned or logged; the log has no
-// path, server, share, folder caption or file name: folders by id, files by
+// episode) are its files whose source is mounted now, and, where the shell mounts
+// shares itself (mel_lib_can_mount), those of a network folder not mounted: the
+// start of one asks network_manager to mount its share (mel_lib_mount, as the
+// shell plays a file of its library). Only mel_lib_here touches a share: a test -f
+// of one file (and the read of its first 64 KB) in the background, from the
+// operation of a start only.
+// No login or password of a share is kept, returned or logged (only the command
+// file of network_manager has them, mel_lib_mount_cmd, as of the shell); the log
+// has no path, server, share, folder caption or file name: folders by id, files by
 // their key lib-... (mel_lib_key).
 // Needs main.php (mel_log, mel_num, mel_str), links.php (mel_pg_links, mel_pg_rev, mel_pg_shell_pair, mel_pg_link_put,
 // mel_pg_links_save, mel_pg_tile_cards), torrserver.php (mel_ts_dirname, mel_ts_ep, mel_ts_ep_lead), segments.php (mel_mkv_duration). The
@@ -46,6 +50,18 @@ if (!defined('MEL_LIB_BUDGET_BYTES'))
 define('MEL_LIB_CANDIDATES', 3);
 // The index looked at once in this many s for the badges "on the disk" of the tiles (mel_lib_tile_start): once a screen.
 define('MEL_LIB_TILE_S', 1.0);
+// The dir of the commands of network_manager, the daemon that mounts the shares (AbstractIpc::write_request of the
+// shell, "/tmp/run/ipc__network_manager"; drwxrwxrwx root on the Dune); tests define MEL_LIB_ROOT under it.
+define('MEL_LIB_IPC', '/tmp/run/ipc__network_manager');
+// Seconds a start waits for network_manager to mount the share of a copy (mel_lib_mount: its answer, then the mount
+// "mounted" in the mount list; AbstractIpc::WAIT_RESPONSE_TIMEOUT_SEC of the shell, 10), in the wait of the check of
+// the file (MEL_LIB_HERE_S: the check gets the rest of it); a poll every MEL_LIB_IPC_US.
+if (!defined('MEL_LIB_MOUNT_S'))
+    define('MEL_LIB_MOUNT_S', 10);
+define('MEL_LIB_IPC_US', 50000);
+// The first number of a command of Melange in its name ("mount.<pid>-<n>.R.cmd", as the shell names them): far past the
+// numbers of the shell (1, 2, ... a process), if shell_ext runs in the same php_server.
+define('MEL_LIB_IPC_N0', 100000000);
 // Seconds mel_lib_here waits for its check of a file: a NAS asleep spins its disks up (8 s were short on the Dune, a disk
 // of a NAS asleep 15 min: the check woke it, the next one answered in 65 ms; owner 21.11.2026: 25 s); a share still
 // "mounted" of a NAS off answers only by the timeout of cifs (the check is in the background: php_server does not hang).
@@ -149,6 +165,12 @@ class MelLib
     public static $sl = null;
     /** @var string */
     public static $local = '';
+    // The number of the last command of Melange to network_manager (mel_lib_mount_ipc), 0: none yet.
+    /** @var int */
+    public static $ipc_n = 0;
+    // The answers of commands not answered in time (mel_lib_mount_ipc): removed when they come, by the next command.
+    /** @var list<string> */
+    public static $ipc_late = array();
 }
 
 // --- Reads.
@@ -1704,8 +1726,9 @@ function mel_lib_copies_of($copies, $k)
     return $res;
 }
 
-// The copies of the movie $mid of the index: its files whose source is mounted now (mel_lib_files_copies), the best
-// first. The mount list is read on every call, and only when the movie has files in the index.
+// The copies of the movie $mid of the index: its files whose source is mounted now, and of a network folder not mounted
+// (mel_lib_files_copies), the best first. The mount list is read on every call, and only when the movie has files in
+// the index.
 /**
  * @param string $mid
  * @return list<MelLibCopy>
@@ -1718,8 +1741,12 @@ function mel_lib_copies($mid)
 
 // The copies of the files $files of the index: the ones whose source is mounted now (with the caption of their folder,
 // for mel_lib_tails), each path to play once (one share in two network folders, by the name and by the IP of its
-// server: the first), the best first, as the shell chooses (mel_lib_cmp_copies). Reads the mount list, and the list of
-// the storages for a file of a folder of one.
+// server: the first), the best first, as the shell chooses (mel_lib_cmp_copies). Where the shell mounts shares itself
+// (mel_lib_can_mount), the files of a network folder of the settings not mounted now too (the line "С диска" by the
+// index, owner 07.12.2026): url and mnt '', srv - the server of the folder; its share mounted by the start
+// (mel_lib_start, mel_lib_mount), never here; each once by its server, share and path. The id of a copy (cid) - of its
+// URL of the shell (mel_lib_shell_url), not of the path of the mount: the same before its share is mounted and after.
+// Reads the mount list, and the list of the storages for a file of a folder of one.
 /**
  * @param list<MelLibFile> $files
  * @return list<MelLibCopy>
@@ -1734,6 +1761,7 @@ function mel_lib_files_copies($files)
     $mnt = array();
     $urls = array();
     $storages = null;
+    $can = null;
     foreach ($files as $f)
     {
         $id = $f['folder'];
@@ -1749,24 +1777,62 @@ function mel_lib_files_copies($files)
         }
         if (!isset($mnt[$id]))
             $mnt[$id] = mel_lib_source_mount($folder, MelLib::$nfs, $mounts, $storages === null ? array() : $storages);
+        $nf = null;
         if ($mnt[$id][0] === '')
-            continue;
+        {
+            if ($can === null)
+                $can = mel_lib_can_mount();
+            $nf = $can ? mel_lib_source_nf($folder, MelLib::$nfs) : null;
+            if (!$nf)
+                continue;
+        }
         // A disc folder: its main stream (mel_lib_hrp) - checked (mel_lib_here), its MKV read; played by the shell by
         // the URL of the folder (shell_url, mel_lib_file_shell_url; none - its main stream, vod_play).
-        $rel = mel_lib_rel_path($folder['path'], $f['path']);
-        $url = $mnt[$id][0] . $rel . (isset($f['hrp']) ? '/' . $f['hrp'] : '');
-        if (isset($urls[$url]))
+        $tail = mel_lib_copy_tail($f, $folder);
+        $url = $nf ? '' : $mnt[$id][0] . $tail;
+        $one = $nf ? "{$nf['type']}://{$nf['server']}/" . ltrim($nf['dir'], '/') . $tail : $url;
+        if (isset($urls[$one]))
             continue;
-        $urls[$url] = 1;
-        $c = $f + array('url' => $url, 'mnt' => $mnt[$id][0], 'srv' => $mnt[$id][1],
-            'key' => mel_lib_file_key($f), 'cid' => mel_lib_cid($url), 'caption' => $folder['caption']);
-        $su = mel_lib_file_shell_url($f);
-        if ($su !== null)
+        $urls[$one] = 1;
+        $su = mel_lib_shell_url($folder, MelLib::$nfs, mel_lib_rel_path($folder['path'], $f['path']));
+        $c = $f + array('url' => $url, 'mnt' => $nf ? '' : $mnt[$id][0], 'srv' => $nf ? strtolower($nf['server']) :
+            $mnt[$id][1], 'key' => mel_lib_file_key($f),
+            'cid' => mel_lib_cid($su !== null ? $su . (isset($f['hrp']) ? '/' . $f['hrp'] : '') : $url),
+            'caption' => $folder['caption']);
+        if (isset($f['hrp']) && $su !== null)
             $c['shell_url'] = $su;
         $res[] = $c;
     }
     usort($res, 'mel_lib_cmp_copies');
     return $res;
+}
+
+// How many of copies $copies are on a source mounted now (not of a share the start mounts, url ''): for the log.
+/**
+ * @param list<MelLibCopy> $copies
+ * @return int
+ */
+function mel_lib_mounted($copies)
+{
+    $n = 0;
+    foreach ($copies as $c)
+    {
+        if ($c['url'] !== '')
+            $n++;
+    }
+    return $n;
+}
+
+// The path of file $f of folder $folder of the library under the root of the mount of its source: its path under the
+// root of the source (mel_lib_rel_path), of a disc folder its main stream in it (mel_lib_hrp).
+/**
+ * @param MelLibFile $f
+ * @param MelLibFolder $folder
+ * @return string
+ */
+function mel_lib_copy_tail($f, $folder)
+{
+    return mel_lib_rel_path($folder['path'], $f['path']) . (isset($f['hrp']) ? '/' . $f['hrp'] : '');
 }
 
 // --- Episodes.
@@ -2450,6 +2516,221 @@ function mel_lib_title($m, $series)
         'names' => $names);
 }
 
+// --- The share of a copy mounted.
+
+// The shell mounts the shares of its network folders itself here (HD::with_network_manager of r22-r25: not the APK of
+// Android TV - HD_APK set and HD_FW_APK not; there it takes its files by a path of ExFS, no mount, no network_manager).
+/**
+ * @return bool
+ */
+function mel_lib_can_mount()
+{
+    return !((bool) getenv('HD_APK') && !(bool) getenv('HD_FW_APK'));
+}
+
+// Copy $copy of a network folder not mounted when its copies were read (url '', mel_lib_files_copies) with its share
+// mounted, as the shell before it plays a file of its library (MovieHelper::check_folder_storage_connected ->
+// NFCommon::get_mount_path_by_nf with try_mount_if_needed, r25): mounted now (by the shell, by a start before) - at
+// once; else network_manager asked to mount it (mel_lib_mount_ipc), waited for $wait s at most (its answer, then the
+// mount "mounted" in the mount list) -> the copy with url, mnt and srv of that mount (mel_lib_mount_for_nf); null: not
+// mounted (no network folder of it now, no answer, refused, not mounted in time). Only from the operation of a start
+// (mel_lib_start); php_server waits polling the files of /tmp/run, no share touched. The log: "library: mount folder
+// <id>: mounted in N ms" or why not, no server, share, login or password.
+/**
+ * @param MelLibCopy $copy
+ * @param float|int $wait
+ * @return MelLibCopy|null
+ */
+function mel_lib_mount($copy, $wait)
+{
+    $t = microtime(true);
+    $id = $copy['folder'];
+    $folder = isset(MelLib::$folders[$id]) ? MelLib::$folders[$id] : null;
+    $nf = $folder ? mel_lib_source_nf($folder, MelLib::$nfs) : null;
+    if (!$folder || !$nf)
+    {
+        mel_log("library: mount folder $id: no network folder of it");
+        return null;
+    }
+    $err = '';
+    $m = mel_lib_mount_for_nf($nf, mel_lib_mounts($err));
+    $why = '';
+    if ($m[0] === '')
+    {
+        $mid = mel_lib_mount_ipc($nf, $t + $wait, $why);
+        while ($mid > 0)
+        {
+            $st = mel_lib_mount_state($mid);
+            if ($st === 'mounted')
+            {
+                $m = mel_lib_mount_for_nf($nf, mel_lib_mounts($err));
+                $why = $m[0] === '' ? 'mounted, not of the folder' : '';
+                break;
+            }
+            if ($st !== 'mounting')
+            {
+                $why = 'failed (' . ($st === '' ? 'no mount' : $st) . ')';
+                break;
+            }
+            if (microtime(true) - $t >= $wait)
+            {
+                $why = 'not mounted in time';
+                break;
+            }
+            usleep(MEL_LIB_IPC_US);
+        }
+        mel_log("library: mount folder $id: " . ($why === '' ? 'mounted' : $why) . ' in ' .
+            round((microtime(true) - $t) * 1000) . ' ms');
+    }
+    else
+        mel_log("library: mount folder $id: mounted already");
+    if ($m[0] === '')
+        return null;
+    $copy['url'] = $m[0] . mel_lib_copy_tail($copy, $folder);
+    $copy['mnt'] = $m[0];
+    $copy['srv'] = $m[1];
+    return $copy;
+}
+
+// network_manager asked to mount the share of network folder $nf (Ipc::network_mount of the shell, r25): its command
+// "mount.<pid>-<n>.R.cmd" in MEL_LIB_IPC (mel_lib_mount_cmd), its answer "<the same>.res" polled every MEL_LIB_IPC_US
+// until microtime $until, removed then -> the id of the mount (status ok), 0: none, $why - why (no dir of the commands,
+// not written, no answer, refused). An SMB share: its server and the share alone (the first part of its dir, as
+// NFCommon::get_mount_path_by_nf of r25; the folder may be a subdir of it), NFS: its dir. Not answered in time: the
+// command removed (its password with it) if network_manager has not taken it, its answer by the next command.
+/**
+ * @param MelLibNf $nf
+ * @param float $until
+ * @param string $why
+ * @return int
+ */
+function mel_lib_mount_ipc($nf, $until, &$why)
+{
+    $why = '';
+    $late = array();
+    foreach (MelLib::$ipc_late as $old)
+    {
+        if (is_file($old))
+            unlink($old);
+        else
+            $late[] = $old;
+    }
+    MelLib::$ipc_late = array_slice($late, -8);
+    $dir = '';
+    foreach (mel_lib_paths(MEL_LIB_IPC) as $d)
+    {
+        if (is_dir($d))
+        {
+            $dir = $d;
+            break;
+        }
+    }
+    if ($dir === '')
+    {
+        $why = 'no dir of the commands';
+        return 0;
+    }
+    MelLib::$ipc_n = max(MelLib::$ipc_n + 1, MEL_LIB_IPC_N0);
+    $base = "$dir/mount." . getmypid() . '-' . MelLib::$ipc_n . '.R';
+    $p = $nf['type'] === 'smb' ? strpos($nf['dir'], '/') : false;
+    if (!mel_lib_mount_cmd("$base.cmd", $nf, $p ? substr($nf['dir'], 0, $p) : $nf['dir']))
+    {
+        $why = 'its command not written';
+        return 0;
+    }
+    do
+    {
+        usleep(MEL_LIB_IPC_US);
+        clearstatcache();
+        if (!is_file("$base.res"))
+            continue;
+        $res = array();
+        foreach (explode("\n", strval(file_get_contents("$base.res"))) as $line)
+        {
+            if (preg_match('/^\s*([a-zA-Z_][A-Za-z0-9_\-:.]*) *= *(.*)$/', trim($line), $m))
+                $res[$m[1]] = $m[2];
+        }
+        unlink("$base.res");
+        $st = isset($res['status']) ? $res['status'] : 'err';
+        $mid = isset($res['id']) ? intval($res['id']) : 0;
+        if ($st === 'ok' && $mid > 0)
+            return $mid;
+        $why = $st !== 'ok' ? 'refused (' . (preg_match('/^[a-z_]{1,16}$/D', $st) ? $st : '?') . ')' :
+            'no id of the mount';
+        return 0;
+    }
+    while (microtime(true) < $until);
+    if (is_file("$base.cmd"))
+        unlink("$base.cmd");
+    MelLib::$ipc_late[] = "$base.res";
+    $why = 'no answer';
+    return 0;
+}
+
+// The command "mount" of network folder $nf, the dir $dir of it, to file $path, as AbstractIpc::write_request of the
+// shell (r25): "key = value" lines - type, server, dir, user_name, password, proto (udp, tcp: protocol of the folder,
+// udp by default), with_response 1 - to "$path.tmp", renamed to $path whole. The login, the password and the protocol
+// of the folder read here from network_folders.properties (do_reload_network_folders of the shell), by the id of the
+// folder, and kept nowhere else: not returned, not logged. -> written.
+/**
+ * @param string $path
+ * @param MelLibNf $nf
+ * @param string $dir
+ * @return bool
+ */
+function mel_lib_mount_cmd($path, $nf, $dir)
+{
+    list($doc) = mel_lib_read(MEL_LIB_NF);
+    $p = array();
+    foreach (explode("\n", is_string($doc) ? $doc : '') as $line)
+    {
+        if (preg_match('/^\s*((?:id|user|password|protocol)\.[0-9]+) *= *(.*)$/', $line, $m))
+            $p[$m[1]] = trim($m[2]);
+    }
+    $n = 0;
+    while (isset($p["id.$n"]) && $p["id.$n"] !== $nf['id'])
+        $n++;
+    if (!isset($p["id.$n"]))
+        return false;
+    $proto = isset($p["protocol.$n"]) && intval($p["protocol.$n"]) === 1 ? 'tcp' : 'udp';
+    $lines = array('type' => $nf['type'], 'server' => $nf['server'], 'dir' => $dir,
+        'user_name' => isset($p["user.$n"]) ? $p["user.$n"] : '',
+        'password' => isset($p["password.$n"]) ? $p["password.$n"] : '', 'proto' => $proto, 'with_response' => '1');
+    $s = '';
+    foreach ($lines as $k => $v)
+        $s .= "$k = $v\n";
+    unset($p, $lines, $doc);
+    set_error_handler('mel_lib_err_quiet');
+    $ok = file_put_contents("$path.tmp", $s) === strlen($s) && rename("$path.tmp", $path);
+    restore_error_handler();
+    unset($s);
+    if (!$ok && is_file("$path.tmp"))
+        unlink("$path.tmp");
+    return $ok;
+}
+
+// The status of mount $id in the mount list now ("mounted", "mounting", ...; '' - no such mount, no list), as
+// Ipc::network_mount of the shell polls it (DataModel::get_network_mount_by_id). Only the id and the status read.
+/**
+ * @param int $id
+ * @return string
+ */
+function mel_lib_mount_state($id)
+{
+    list($doc) = mel_lib_read(MEL_LIB_MOUNTS);
+    $list = is_string($doc) && strpos($doc, '<network_mounts') !== false ?
+        mel_lib_xml_elements($doc, 'mount', array('id', 'status')) : false;
+    foreach (is_array($list) ? $list : array() as $m)
+    {
+        if (mel_lib_attr($m, 'id') === strval($id))
+        {
+            $st = mel_lib_attr($m, 'status');
+            return preg_match('/^[a-z_]{1,16}$/D', $st) ? $st : '?';
+        }
+    }
+    return '';
+}
+
 // --- The file of a copy there.
 
 // Is the file of the copy $copy there now: 'yes', 'no' or 'slow' (no answer in MEL_LIB_HERE_S s). Only from the
@@ -2465,15 +2746,16 @@ function mel_lib_title($m, $series)
 // checked (the player tells). $mkv: of a file there, $dur - the length of its MKV (mel_mkv_duration) by its first 64
 // KB, read by the same check past its answer (php_server reads no share), waited for MEL_LIB_MKV_MS more; 0 for none in
 // time, not MKV, no length. The log: "library: mkv lib-... N s in N ms" or "library: mkv lib-... unknown (why) in N
-// ms".
+// ms". $wait: the s of the wait, less than MEL_LIB_HERE_S when its share was mounted first (mel_lib_start).
 /**
  * @param MelLibCopy $copy
  * @param bool $mkv
  * @param float|null $dur
  * @param-out float $dur
+ * @param float|int $wait
  * @return string
  */
-function mel_lib_here($copy, $mkv = false, &$dur = null)
+function mel_lib_here($copy, $mkv = false, &$dur = null, $wait = MEL_LIB_HERE_S)
 {
     $dur = 0.0;
     // The main stream of a disc folder (mel_lib_hrp) is no MKV: its first bytes not read.
@@ -2524,7 +2806,7 @@ function mel_lib_here($copy, $mkv = false, &$dur = null)
         }
         usleep(50000);
     }
-    while (microtime(true) - $t < MEL_LIB_HERE_S);
+    while (microtime(true) - $t < $wait);
     mel_log("library: here {$copy['key']} $ans in " . round((microtime(true) - $t) * 1000) . " ms$mnt" .
         (isset($copy['hrp']) ? '; bd hrp' : ''));
     if ($mkv && $ans === 'yes')

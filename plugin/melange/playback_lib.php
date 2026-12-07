@@ -263,7 +263,9 @@ function mel_lib_play_bd($mv, $go, $url)
 // one wait, not one a share; a mirror on another server is still checked), and no check starts that the operation
 // (MEL_OP_BUDGET) has no time left for (of an episode: and its read). A copy not confirmed of an episode (alt,
 // mel_lib_ep_copies) only as $first (chosen in the window, of its record, of a pack F - mel_lib_ep_pick): not among the
-// copies left.
+// copies left. A copy of a share not mounted (url '', mel_lib_files_copies): its share mounted first (mel_lib_mount,
+// MEL_LIB_MOUNT_S at most) in the wait of its check (MEL_LIB_HERE_S: the check gets the rest, 1 s at least) - not
+// mounted: as a copy that does not answer (owner 07.12.2026: the disk did not answer, "Повторить").
 /**
  * @param list<MelLibCopy> $copies
  * @param string $first
@@ -300,8 +302,16 @@ function mel_lib_start($copies, $first, $first_pos, $pos, $auto, $f_packs = arra
         if (mel_op_total($need, $need, "library: here {$try['key']}") === 0)
             return array('gone' => 'slow');
         $dur = 0.0;
-        $here = mel_lib_here($try, $mkv, $dur);
-        if ($here === 'yes')
+        $wait = MEL_LIB_HERE_S;
+        $got = $try;
+        if ($try['url'] === '')
+        {
+            $t = microtime(true);
+            $got = mel_lib_mount($try, MEL_LIB_MOUNT_S);
+            $wait = max(1.0, MEL_LIB_HERE_S - (microtime(true) - $t));
+        }
+        $here = $got ? mel_lib_here($got, $mkv, $dur, $wait) : 'slow';
+        if ($got && $here === 'yes')
         {
             $i = 0;
             foreach ($copies as $n => $c)
@@ -309,11 +319,15 @@ function mel_lib_start($copies, $first, $first_pos, $pos, $auto, $f_packs = arra
                 if ($c['cid'] === $try['cid'])
                     $i = $n;
             }
-            return array('copy' => $try, 'at' => $at, 'i' => $i, 'n' => count($copies), 'dur' => $dur);
+            return array('copy' => $got, 'at' => $at, 'i' => $i, 'n' => count($copies), 'dur' => $dur);
         }
         $slow = $slow || $here === 'slow';
-        $left = mel_lib_copies_but($left, $try, $here === 'slow');
-        $want = mel_lib_copies_but($want, $try, $here === 'slow');
+        // Of a share mounted now: its server by the mount too (its IP), the others of it may be mounted.
+        foreach ($got && $got['srv'] !== $try['srv'] ? array($try, $got) : array($try) as $x)
+        {
+            $left = mel_lib_copies_but($left, $x, $here === 'slow');
+            $want = mel_lib_copies_but($want, $x, $here === 'slow');
+        }
     }
 }
 

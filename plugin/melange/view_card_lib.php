@@ -86,11 +86,12 @@ function mel_lib_plate_ids($p, $audio = true, $ch = true)
 
 // The copies on the disk of card $c (library.php): the title found in the media library by the movie_str of its
 // start (mel_oc_watch_in, mel_lib_title: the same as play_action looks for it by), Y found once for a movie and a
-// series -> MelOcLib (the keys of nav, and fix): lib - the copies of a movie on the shares mounted now (mel_lib_copies;
-// no share touched), hid - H, the card of its history: of the Dune, else of the index when there are copies, lib_y - Y,
-// the title in the index ('' none); of a series lib_eps, lib_cur - the copies of its episodes and the copy of each OK
-// plays, fix - the files of its episodes for the history (mel_oc_lib_series). A movie: no episodes; another type, no Y,
-// a series with no series in the index (not looked for): none of it.
+// series -> MelOcLib (the keys of nav, and fix): lib - the copies of a movie on the shares mounted now and on those the
+// start mounts (mel_lib_copies; no share touched, none mounted), hid - H, the card of its history: of the Dune, else of
+// the index when there are copies, lib_y - Y, the title in the index ('' none); of a series lib_eps, lib_cur - the
+// copies of its episodes and the copy of each OK plays, fix - the files of its episodes for the history
+// (mel_oc_lib_series). A movie: no episodes; another type, no Y, a series with no series in the index (not looked for):
+// none of it.
 /**
  * @param MelOcCard $c
  * @return MelOcLib
@@ -117,7 +118,7 @@ function mel_oc_lib($c)
         return $res;
     $res['lib'] = mel_lib_copies($y);
     mel_log("card: own movie:" . mel_cm_id($c['tile']) . ": library $y, " . count($res['lib']) . ' copies (' .
-        count(MelLib::$by_mid[$y]) . ' in index)');
+        count(MelLib::$by_mid[$y]) . ' in index), ' . mel_lib_mounted($res['lib']) . ' mounted now');
     if ($res['lib'])
         $res['hid'] = mel_lib_hid($c['dune'], $y);
     return $res;
@@ -141,11 +142,14 @@ function mel_oc_lib_series($c, $res)
     $hid = $eps ? mel_lib_hid($c['dune'], $y) : $c['dune'];
     $cur = array();
     $seasons = array();
+    $n = $on = 0;
     $ctx = $eps ? mel_lib_ep_ctx($hid, $y) : array(array(), array(), false);
     foreach ($eps as $se => $copies)
     {
         list($cur[$se]) = mel_lib_ep_cid($copies, $ctx, $se, true);
         $seasons[$copies[0]['s']] = 1;
+        $n += count($copies);
+        $on += mel_lib_mounted($copies);
     }
     $all = array();
     foreach ($y !== '' && isset(MelLib::$eps[$y]) ? MelLib::$eps[$y] : array() as $r)
@@ -153,7 +157,8 @@ function mel_oc_lib_series($c, $res)
     // No line with no series in the library at all (as a movie with none).
     if ($y !== '' || MelLib::$eps)
         mel_log('card: own series:' . mel_cm_id($c['tile']) . ': library ' . ($y !== '' ? $y : 'none') . ', ' .
-            count($eps) . ' episodes on disk in ' . count($seasons) . ' seasons (' . count($all) . ' in index)');
+            count($eps) . ' episodes on disk in ' . count($seasons) . ' seasons (' . count($all) .
+            " in index), $on of $n copies mounted now");
     return array('hid' => $hid, 'lib_eps' => $eps, 'lib_cur' => $cur, 'fix' => $fix) + $res;
 }
 
