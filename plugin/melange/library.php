@@ -28,6 +28,9 @@ define('MEL_LIB_MOUNTS', '/tmp/run/network_mount_list.xml');
 // the dir of a link /tmp/mnt/storage/<name> of each one mounted (update_local_folders_file.sh of the shell).
 define('MEL_LIB_STORAGES', '/tmp/run/storage_list.xml');
 define('MEL_LIB_STORAGE_LINKS', '/tmp/mnt/storage');
+// The pictures the indexer keeps in custom_mdb/image (as «Моя коллекция» shows them; their source is not known), as
+// icon_url file://<this dir>... of folder_movies; the only local files the screens show as a poster (mel_lib_pic).
+define('MEL_LIB_PICS', 'file:///flashdata/custom_mdb/image/');
 // The source of the internal memory and its root (GuiCommon::get_mount_path_by_source_id).
 define('MEL_LIB_SDCARD_SID', 'sdcard://');
 define('MEL_LIB_SDCARD', '/sdcard');
@@ -2071,6 +2074,14 @@ function mel_lib_movies()
     }
     if ($skipped)
         mel_log("library: folder_movies budget: $skipped folders skipped");
+    // The kinds of the posters of the index, to tell by a log why tiles have the placeholder (mel_lib_pic).
+    $kinds = array('http' => 0, 'custom_mdb' => 0, 'other file' => 0, 'path' => 0, 'empty' => 0);
+    foreach ($show as $f)
+        $kinds[mel_lib_pic_kind($f['poster'])]++;
+    $line = array();
+    foreach ($kinds as $k => $n)
+        $line[] = "$n $k";
+    mel_log('library: index posters: ' . implode(', ', $line));
     MelLib::$movies = $res;
     MelLib::$show = $show;
     MelLib::$movies_sig = $sig;
@@ -2089,6 +2100,34 @@ function mel_lib_shown()
 {
     mel_lib_movies();
     return MelLib::$show;
+}
+
+// $url as it is if it is a picture of «Моя коллекция» (MEL_LIB_PICS, plain characters of a path, no ".."), else ''.
+/**
+ * @param string $url
+ * @return string
+ */
+function mel_lib_pic($url)
+{
+    return strncmp($url, MEL_LIB_PICS, strlen(MEL_LIB_PICS)) === 0 && preg_match('~^[A-Za-z0-9._/:-]+$~D', $url) &&
+        strpos($url, '..') === false ? $url : '';
+}
+
+// The kind of a poster address of folder_movies for the log: http (http(s)), custom_mdb (MEL_LIB_PICS), other file
+// (another file://), empty, path (anything else).
+/**
+ * @param string $url
+ * @return string
+ */
+function mel_lib_pic_kind($url)
+{
+    if ($url === '')
+        return 'empty';
+    if (preg_match('~^https?://~i', $url))
+        return 'http';
+    if (strncmp($url, MEL_LIB_PICS, strlen(MEL_LIB_PICS)) === 0)
+        return 'custom_mdb';
+    return strncasecmp($url, 'file://', 7) === 0 ? 'other file' : 'path';
 }
 
 

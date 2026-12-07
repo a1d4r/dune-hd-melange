@@ -55,13 +55,15 @@ function mel_cv_win($top, $n)
 }
 
 // The picture of a poster of address $url: of http(s) with the cache of the shell (mel_img, as mel_catv_poster), any other
-// (none, file://, plugin_file://, a path) that of the shell.
+// (none, file://, plugin_file://, a path) that of the shell; a picture of «Моя коллекция» (mel_lib_pic) as it is.
 /**
  * @param string $url
  * @return string
  */
 function mel_cv_poster($url)
 {
+    if (mel_lib_pic($url) !== '')
+        return $url;
     $u = mel_img($url);
     return $u !== '' ? $u : MEL_CV_NO_POSTER;
 }

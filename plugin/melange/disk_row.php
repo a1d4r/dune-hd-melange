@@ -148,9 +148,9 @@ function mel_disk_tile($mid, $type, $map = null, &$rec = false, &$bare = false)
 
 // The tile of the title $mid of type $type of the row of the fields of folder_movies (mel_lib_shown: read at the first
 // build, again only when its files changed) - id of the IMDb of its pair, else "tmdb:<TMDB>", else of no pair
-// "dune:<movie_id>" (no ids: ENTER asks the pair), the name title, the poster icon_url, the rating rate_imdb; no poster,
-// no name (no record of it, a file not read, an empty title): those of tile $m (the meta), else none and "-". $bare: no
-// poster or no name of those fields. null: not a tile (mel_cat_tile).
+// "dune:<movie_id>" (no ids: ENTER asks the pair), the name title, the poster icon_url (http(s) or mel_lib_pic), the
+// rating rate_imdb; no poster, no name (no record of it, a file not read, an empty title): those of tile $m (the meta),
+// else none and "-". $bare: no poster or no name of those fields. null: not a tile (mel_cat_tile).
 /**
  * @param string $mid
  * @param string $type
@@ -168,6 +168,8 @@ function mel_disk_lib_tile($mid, $type, $m = null, &$bare = false)
     $t = mel_cat_tile(array('id' => $imdb !== '' ? $imdb : ($tmdb !== '' ? "tmdb:$tmdb" : "dune:$mid"),
         'name' => $named ? $f['title'] : '-', 'type' => $type, 'imdb_id' => $imdb, '_tmdbId' => $tmdb,
         'year' => $f['years'], 'poster' => $f['poster'], 'imdbRating' => $f['rate']), $type);
+    if ($t && mel_lib_pic($f['poster']) !== '')
+        $t['poster'] = $f['poster'];
     $bare = $t && (!$named || $t['poster'] === '');
     if ($t && $m && !$named)
         $t['name'] = $m['name'];

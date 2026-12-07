@@ -438,13 +438,16 @@ function mel_catv_list_restore($rid)
 
 // Never empty. A path (of a picture of the Favorites of the Dune, mel_ml_url) as it is, as the shell has it in its row,
 // if the file is there (PHP of the Dune adds FS_PREFIX itself, as mel_ml_fav_read): taken out of the Favorites of the
-// Dune (its folder gone) or of a backup of another Dune - the usual picture of none.
+// Dune (its folder gone) or of a backup of another Dune - the usual picture of none. A picture of «Моя коллекция»
+// (mel_lib_pic) as it is.
 /**
  * @param MelCatTile $t
  * @return string
  */
 function mel_catv_poster($t)
 {
+    if (mel_lib_pic($t['poster']) !== '')
+        return $t['poster'];
     if (substr($t['poster'], 0, 1) === '/')
         return is_file($t['poster']) ? $t['poster'] : MEL_CATV_ICONS . 'no_movie_poster.png';
     $u = mel_img(str_replace('/poster-cache/poster/', '/poster-cache/w342/poster/', $t['poster']));
