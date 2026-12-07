@@ -347,7 +347,7 @@ function mel_tsf_window($s)
     $sel = $s['sel'];
     $top = $s['top'];
     $c = $s['card'];
-    $poster = mel_img($s['e']['poster']);
+    $poster = mel_tsl_poster($s['e']);
     if ($c !== null)
         $head = $c['head'];
     else

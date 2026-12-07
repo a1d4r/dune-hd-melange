@@ -203,7 +203,7 @@ function mel_tsl_items($list, $key, $detail, $lang)
 
 // The line of entry $e in language $lang: its title alone (owner 24.11.2026); the panel: its texts (mel_tsl_texts: the
 // title, the facts, "Добавлено <день>", the rest of the name last - a long one pushed the lines under it off the panel
-// in 0.2.4) under its poster (mel_img: http(s); none - $none).
+// in 0.2.4) under its poster (mel_tsl_poster; none - $none).
 /**
  * @param MelTsEntry $e
  * @param string $lang
@@ -212,7 +212,7 @@ function mel_tsl_items($list, $key, $detail, $lang)
  */
 function mel_tsl_line($e, $lang, $none)
 {
-    $poster = mel_img($e['poster']);
+    $poster = mel_tsl_poster($e);
     $t = mel_tsl_texts(mel_tsr_tile_of($e, mel_tsl_files_of($e['hash'])), $lang);
     return mel_tsl_item(MEL_TSL_RID . ':' . $e['hash'], $e['title'], $poster !== '' ? $poster : $none,
         array($t['head'], $t['facts'], $t['added'], $t['rest']));

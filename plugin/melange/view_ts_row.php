@@ -6,8 +6,8 @@
 // (the icon L2 and mel_tsr_line_text) the last line of its block C1, over the line of the history, the description a
 // line shorter (owner 26.11.2026, (в) of the designer, decision 11); another one is its poster (none - the plate 2E),
 // its panel 2C over the picture of TorrServer (B4 of the designer, owner 26.11.2026). ENTER on the title of the row: the
-// section. Needs ts_row.php, view_ts.php, view_catalog.php, continue.php, progress.php, kit.php, main.php. PHP 5.3.6,
-// firmware API only.
+// section. Needs ts_row.php, ts_list.php (mel_tsl_poster), view_ts.php, view_catalog.php, continue.php, progress.php,
+// kit.php, main.php. PHP 5.3.6, firmware API only.
 
 // The pictures of the panel of a tile not known (the N of tsr<N> goes up when one changes: the shell keeps a picture by
 // its URL; made by experiments/ts-row-placeholder of the kitchen): cat_logo on - the whole screen, our mask in it; off -
@@ -69,7 +69,7 @@ function mel_tsr_row_defs($tab, $lang, $from, &$miss = null)
     return $defs;
 }
 
-// The tile of entry $e not known: its title, its poster (mel_img: http(s)); none - on r25 the plate with the title (2E),
+// The tile of entry $e not known: its title, its poster (mel_tsl_poster); none - on r25 the plate with the title (2E),
 // on r24 the picture of none of the shell (stickers there not seen).
 /**
  * @param MelTsEntry $e
@@ -77,7 +77,7 @@ function mel_tsr_row_defs($tab, $lang, $from, &$miss = null)
  */
 function mel_tsr_item($e)
 {
-    $poster = mel_img($e['poster']);
+    $poster = mel_tsl_poster($e);
     $item = mel_catv_item(mel_catv_tile_id(MEL_TSL_RID . ':' . $e['hash']), $e['title'], $poster);
     if ($poster === '' && mel_catv_loading_flag())
         $item[PluginRegularItem::stickers] = mel_tsr_plate($e['title']);
