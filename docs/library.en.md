@@ -57,8 +57,8 @@ All movies and series from your disk on one wall of posters, with a filter and a
 ## If it didn't work
 
 - No "From disk" line and no icons: the file isn't in "My Collection" on your Dune. Open the movie in the Dune Movies catalog: if the file isn't there, Melange can't see it either.
-- The poster has a disk icon, but the card has no "From disk" line: the disk isn't connected right now.
+- The poster has a disk icon, but the card has no "From disk" line: the USB drive isn't connected right now.
 - A movie isn't in the Collection: the file has no card in the Dune media library. Link it to one in "My Collection" on your Dune.
-- "The disk with the movie is not responding" or "The disk with the episode is not responding": the NAS or the disk took longer than 25 seconds to wake up. Press "Retry".
+- "The disk with the movie is not responding" or "The disk with the episode is not responding": the NAS or the disk took longer than 25 seconds to wake up, or the network folder couldn't be connected. Press "Retry". If that doesn't help, check the network folder in the Dune settings: the NAS may be off, the password wrong or the share gone.
 
 Next: [Search](search.en.md) · [Contents](README.en.md)
