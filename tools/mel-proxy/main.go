@@ -14,6 +14,7 @@
 package main
 
 import (
+	"context"
 	"crypto/tls"
 	"errors"
 	"flag"
@@ -138,16 +139,24 @@ func cpuTime() time.Duration {
 	return time.Duration(ru.Utime.Nano() + ru.Stime.Nano())
 }
 
-// selftest: GET link (up to mb MiB, at most limit long), one line to stdout: the mode, TLS version and cipher, MiB
-// read, seconds, MiB/s, CPU seconds, MiB per CPU second. -> the exit code.
+// selftest: GET link (up to mb MiB, at most limit long: the whole request, headers and body, under a context with
+// that deadline), one line to stdout: the mode, TLS version and cipher, MiB read, seconds, MiB/s, CPU seconds, MiB per
+// CPU second. -> the exit code.
 func selftest(c *http.Client, link string, allow []string, mb int, limit time.Duration, mode string) int {
 	if _, err := checkLink(link, allow); err != nil {
 		fmt.Printf("selftest %s: error: %s\n", mode, err)
 		return 1
 	}
+	ctx, cancel := context.WithTimeout(context.Background(), limit)
+	defer cancel()
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, link, nil)
+	if err != nil {
+		fmt.Printf("selftest %s: error: %s\n", mode, cleanErr(err))
+		return 1
+	}
 	cpu0 := cpuTime()
 	t0 := time.Now()
-	resp, err := c.Get(link)
+	resp, err := c.Do(req)
 	if err != nil {
 		fmt.Printf("selftest %s: error: %s\n", mode, cleanErr(err))
 		return 1
@@ -167,11 +176,11 @@ func selftest(c *http.Client, link string, allow []string, mb int, limit time.Du
 		if rerr == io.EOF {
 			break
 		}
-		if rerr != nil {
+		if rerr != nil && ctx.Err() == nil {
 			note = ", stopped: " + cleanErr(rerr)
 			break
 		}
-		if time.Since(t0) >= limit {
+		if rerr != nil || time.Since(t0) >= limit {
 			note = fmt.Sprintf(", time limit %s", limit)
 			break
 		}

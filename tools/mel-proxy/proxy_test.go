@@ -15,6 +15,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 )
 
 // A file served the way Real-Debrid does it (09.12.2026): "bytes=-N" -> the start of the file 0-N, "bytes=N-N" ->
@@ -299,5 +300,31 @@ func TestPingAndIdle(t *testing.T) {
 	p.active.Store(1)
 	if p.idleFor() != 0 {
 		t.Errorf("idle with a request in progress")
+	}
+}
+
+// A server silent after the headers: the selftest stops at its limit with what it read.
+func TestSelftestSilentServer(t *testing.T) {
+	done := make(chan struct{})
+	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Length", "1000000")
+		w.Write([]byte("abc"))
+		w.(http.Flusher).Flush()
+		select {
+		case <-done:
+		case <-r.Context().Done():
+		}
+	}))
+	defer srv.Close()
+	defer close(done)
+	u, _ := url.Parse(srv.URL)
+	limit := 500 * time.Millisecond
+	t0 := time.Now()
+	rc := selftest(srv.Client(), srv.URL+"/a.mkv", []string{u.Hostname()}, 0, limit, "aes")
+	if d := time.Since(t0); d > limit+time.Second {
+		t.Errorf("selftest took %s, limit %s", d, limit)
+	}
+	if rc != 0 {
+		t.Errorf("selftest rc %d, want 0 (3 bytes read)", rc)
 	}
 }

@@ -32,10 +32,11 @@ define('MEL_PX_HOSTS', 'real-debrid.com,tb-cdn.st,torbox.app');
 // The id files older than this many s go when a new one is written.
 define('MEL_PX_ID_TTL', 86400);
 // "Проверка прокси": a public https file (30 MB) read whole by the selftest of each TLS mode (at most MEL_PX_TEST_S
-// s each: handle_user_input has 60 s), then played through the proxy.
+// s each, killed 3 s later: handle_user_input has 60 s), then played through the proxy (its host in -allow of the
+// proxy).
 define('MEL_PX_TEST_HOST', 'test-videos.co.uk');
 define('MEL_PX_TEST_URL', 'https://test-videos.co.uk/vids/bigbuckbunny/mkv/1080/Big_Buck_Bunny_1080_10s_30MB.mkv');
-define('MEL_PX_TEST_S', 20);
+define('MEL_PX_TEST_S', 12);
 
 // The folder of the proxy in tmp_dir, made 0700; '' none.
 /**
@@ -248,8 +249,8 @@ function mel_px_timeout($s)
 function mel_px_cmd($dns)
 {
     return 'X=Y SSL_CERT_FILE="$MEL_PX_CA" ' . mel_px_timeout(MEL_PX_KILL_S) . '"$MEL_PX_BIN" -l 127.0.0.1:' . MEL_PX_PORT .
-        ' -dir "$MEL_PX_DIR" -idle ' . MEL_PX_IDLE . ' -allow ' . MEL_PX_HOSTS . ($dns !== '' ? " -dns $dns" : '') .
-        ' >>"$MEL_PX_OUT" 2>&1 </dev/null &';
+        ' -dir "$MEL_PX_DIR" -idle ' . MEL_PX_IDLE . ' -allow ' . MEL_PX_HOSTS . ',' . MEL_PX_TEST_HOST .
+        ($dns !== '' ? " -dns $dns" : '') . ' >>"$MEL_PX_OUT" 2>&1 </dev/null &';
 }
 
 // The proxy started (the binary installed, its log moved aside over MEL_PX_LOG_MAX), waited for its /ping up to
@@ -431,7 +432,7 @@ function mel_px_selftest($mode, $dns, $ip)
 {
     $out = array();
     $rc = -1;
-    @exec('X=Y SSL_CERT_FILE="$MEL_PX_CA" ' . mel_px_timeout(MEL_PX_TEST_S + 10) . '"$MEL_PX_BIN" -selftest ' .
+    @exec('X=Y SSL_CERT_FILE="$MEL_PX_CA" ' . mel_px_timeout(MEL_PX_TEST_S + 3) . '"$MEL_PX_BIN" -selftest ' .
         escapeshellarg(MEL_PX_TEST_URL) . ' -mb 0 -limit ' . MEL_PX_TEST_S . "s -$mode -allow " . MEL_PX_TEST_HOST .
         ($dns !== '' ? " -dns $dns" : '') . ($ip !== '' ? ' -resolve ' . MEL_PX_TEST_HOST . "=$ip" : '') . ' 2>&1', $out, $rc);
     $line = '';
