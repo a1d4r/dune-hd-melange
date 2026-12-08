@@ -152,6 +152,17 @@ function mel_ts_ep_lead($path)
     return preg_match('/^(' . MEL_TS_EP_N . ')(?=[ ._\-])/', mel_ts_basename($path), $m) ? array(null, intval($m[1])) : null;
 }
 
+// The number of an episode by the name of a file, the strong one first: mel_ts_ep, else mel_ts_ep_lead.
+/**
+ * @param string $path
+ * @return array{int|null, int}|null
+ */
+function mel_ts_ep_any($path)
+{
+    $n = mel_ts_ep($path);
+    return $n !== null ? $n : mel_ts_ep_lead($path);
+}
+
 // The weakest: in each folder, the number right after the start common to the
 // names of its videos: "[Group] Title 01 [1080p].mkv". A folder gives none with
 // a letter before the number ("SP01"), a repeated number or a date in a name; a
@@ -502,7 +513,7 @@ function mel_ts_ep_sure($files, $keys, $s)
 
 // The name of file $path, the one AIOStreams chose for S$s E$e of an anime
 // numbered on (its number of the meta $n), names no other episode: no episode in
-// it (mel_ts_ep, mel_ts_ep_lead), S$s E$e, or $n with no season or season 1. Not
+// it (mel_ts_ep_any), S$s E$e, or $n with no season or season 1. Not
 // "One Piece - 032.mkv" for S21E32, the 923rd. A season in the number leading the
 // name (mel_ts_eps_lead_season) is not read here: mel_ts_pick does not ask this of
 // the files it found for the episode by a season in the name, only of the rest.
@@ -515,9 +526,7 @@ function mel_ts_ep_sure($files, $keys, $s)
  */
 function mel_ts_name_ok($path, $s, $e, $n)
 {
-    $ep = mel_ts_ep($path);
-    if (!$ep)
-        $ep = mel_ts_ep_lead($path);
+    $ep = mel_ts_ep_any($path);
     return !$ep || ($ep[0] === $s && $ep[1] === $e) || (($ep[0] === null || $ep[0] === 1) && $ep[1] === $n) ||
         ($ep[0] === null && $ep[1] === $e && mel_ts_one_season(mel_ts_basename(mel_ts_dirname($path))) === $s);
 }

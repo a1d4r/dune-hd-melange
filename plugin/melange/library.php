@@ -17,7 +17,7 @@
 // has no path, server, share, folder caption or file name: folders by id, files by
 // their key lib-... (mel_lib_key).
 // Needs main.php (mel_log, mel_num, mel_str), links.php (mel_pg_links, mel_pg_rev, mel_pg_shell_pair, mel_pg_link_put,
-// mel_pg_links_save, mel_pg_tile_cards), torrserver.php (mel_ts_dirname, mel_ts_ep, mel_ts_ep_lead), segments.php (mel_mkv_duration). The
+// mel_pg_links_save, mel_pg_tile_cards), torrserver.php (mel_ts_dirname, mel_ts_ep_any), segments.php (mel_mkv_duration). The
 // window of the copies: view_card_libwin.php (their paths mel_lib_tails); their start: mel_lib_start (playback_lib.php).
 
 // The files of the shell. PHP on the Dune adds FS_PREFIX to /config,
@@ -1045,8 +1045,8 @@ function mel_lib_ep_file($mid, $f)
 
 // The rules of the numbers of the episode files of one movie_id (as the index has them, mel_lib_folder_index) ->
 // files: the ones taken, their season and episode final (in their order, no mc, no dir: MelLibEpRec); drop: the hashes
-// of the rest; alt: of them the files of rule 5, as the ones taken, each marked alt (true); the counts for the log. A pack: mel_lib_pack. By the name of the file the number (mel_ts_ep, else the
-// number leading the name mel_ts_ep_lead) and the season if any:
+// of the rest; alt: of them the files of rule 5, as the ones taken, each marked alt (true); the counts for the log. A pack: mel_lib_pack. By the name of the file the number (mel_ts_ep_any: mel_ts_ep,
+// else the number leading the name) and the season if any:
 // 1. no number in the name: taken as in the index;
 // 2. the same as the index: taken as in the index - an anchor of its pack;
 // 3. another one, no anchor in its pack (a pack of absolute numbers), or all such files of the pack of one season of
@@ -1072,9 +1072,7 @@ function mel_lib_eps_fix($files)
     $anchor = array();
     foreach ($files as $i => $f)
     {
-        $n = mel_ts_ep($f['path']);
-        if ($n === null)
-            $n = mel_ts_ep_lead($f['path']);
+        $n = mel_ts_ep_any($f['path']);
         $same = $n !== null && $n[1] === $f['e'] && ($n[0] === null || $n[0] === $f['s']);
         $num[$i] = array($n, $same);
         if ($same)
@@ -1191,9 +1189,15 @@ function mel_lib_eps_fix($files)
 }
 
 // The movie files of one movie_id with no episode in the index (MelLib::$by_mid) as its episode files (MelLibEpIn, for
-// mel_lib_eps_fix), the numbers by their names: mel_ts_ep, else mel_ts_ep_lead; no season in the name - 1. Only when
-// each file has a season and an episode of 1 or more and no two have the same ones; else none (a movie, as before;
-// owner 08.12.2026: "01.Title_I.mkv" .. "14.Title_XIV.mkv" of a series the shell gave no numbers). No roman numerals.
+// mel_lib_eps_fix), the numbers by their names (mel_ts_ep_any; no season in the name - 1). Only when all of these hold,
+// else none (a movie, as before; owner 08.12.2026: "01.Title_I.mkv" .. "14.Title_XIV.mkv" of a series the shell gave no
+// numbers):
+// - each file has a number in its name, a season and an episode of 1 or more (no roman numerals);
+// - no file of a Blu-ray folder (hrp, mel_lib_hrp);
+// - no two files of one folder on the disk (mel_lib_pack) of the same season and episode; in two folders they are
+// copies (720p and 1080p, a share and a USB disk: mel_lib_ep_copies);
+// - two different seasons and episodes or more in all ("21.Grams.mkv", "A/300.2006.1080p.mkv" with
+// "B/300.2006.2160p.mkv" are movies).
 /**
  * @param list<MelLibFile> $files
  * @return list<MelLibEpIn>
@@ -1202,22 +1206,23 @@ function mel_lib_name_eps($files)
 {
     $out = array();
     $seen = array();
+    $pairs = array();
     foreach ($files as $f)
     {
-        $n = mel_ts_ep($f['path']);
-        if ($n === null)
-            $n = mel_ts_ep_lead($f['path']);
-        if ($n === null)
+        $n = mel_ts_ep_any($f['path']);
+        if ($n === null || isset($f['hrp']))
             return array();
         $s = $n[0] !== null ? $n[0] : 1;
         $k = mel_lib_se($s, $n[1]);
-        if ($s < 1 || $n[1] < 1 || isset($seen[$k]))
+        $pk = mel_lib_pack($f) . '|' . $k;
+        if ($s < 1 || $n[1] < 1 || isset($seen[$pk]))
             return array();
-        $seen[$k] = true;
+        $seen[$pk] = true;
+        $pairs[$k] = true;
         $out[] = array('folder' => $f['folder'], 'path' => $f['path'], 'hash' => $f['hash'], 'size' => $f['size'],
             'tg' => implode(',', $f['tags']), 's' => $s, 'e' => $n[1], 'dir' => $f['dir'], 'mc' => false);
     }
-    return $out;
+    return count($pairs) >= 2 ? $out : array();
 }
 
 // The signature of the configs: '' when there is no movie_index_config.xml. Not storage_list.xml: the index does not
@@ -1346,13 +1351,12 @@ function mel_lib_index()
     }
     if ($skipped)
         mel_log("library: index budget: $skipped folders skipped");
-    // A title of two movie files or more with no episode in the index: its episodes by the names of its files
-    // (mel_lib_name_eps), through the rules of the numbers as any; they stay its movie files too (a movie card of the
-    // same movie_id). One file is a movie ("21.Grams.mkv").
+    // A title with no episode in the index: its episodes by the names of its files (mel_lib_name_eps: when it takes
+    // them), through the rules of the numbers as any; they stay its movie files too (a movie card of the same movie_id).
     $named = array();
     foreach ($by_mid as $mid => $list)
     {
-        if (count($list) < 2 || !empty($ep_in[$mid]['f']))
+        if (!empty($ep_in[$mid]['f']))
             continue;
         $f = mel_lib_name_eps($list);
         if (!$f)
