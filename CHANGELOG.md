@@ -2,6 +2,9 @@
 
 **English version**
 
+## Unreleased
+- Fixed: a series on the disk whose episode numbers the Dune shell didn't recognise (files like `01.Show_I.mkv`, `02.Show_II.mkv`, with the number at the start of the name) didn't play from the disk in its Melange card. There was no "From disk" line, and OK opened the release list. Now, if the Dune media library has no episodes for a series, Melange takes the number from the file name. Every file must have a number, numbers must not repeat within one folder, and there must be at least two episodes. Blu-ray folders aren't numbered this way.
+
 ## 0.77.2 — 08.12.2026
 - Fixed: torrents that NUM added to TorrServer had no poster in the "On TorrServer" row and section, on a pack's file screen, in the player and in Continue Watching. The NUM proxy serves these posters as WebP, which the Dune can't show. Melange now loads them through its own server.
 
@@ -444,6 +447,9 @@ First public release. What it does:
 ---
 
 **Russian version**
+
+## Не выпущено
+- Исправлено: сериал на диске, у которого оболочка Дюны не распознала номера серий (файлы вроде `01.Show_I.mkv`, `02.Show_II.mkv`, номер в начале имени), в своей карточке Melange не играл с диска. Строки «С диска» не было, OK открывал список раздач. Теперь, если в медиатеке Дюны у сериала нет ни одной серии, Melange берёт номер из имени файла. Номер должен быть у всех файлов и не повторяться внутри одной папки, а серий — не меньше двух. Папки Blu-ray так не нумеруются.
 
 ## 0.77.2 — 08.12.2026
 - Исправлено: у раздач, которые NUM добавил на TorrServer, не было постера в ряду и разделе «На TorrServer», на экране файлов пака, в плеере и в «Продолжить». Прокси NUM отдаёт такие постеры в WebP, а этот формат Дюна не показывает. Теперь Melange загружает их через свой сервер.
