@@ -1190,6 +1190,36 @@ function mel_lib_eps_fix($files)
     return $res;
 }
 
+// The movie files of one movie_id with no episode in the index (MelLib::$by_mid) as its episode files (MelLibEpIn, for
+// mel_lib_eps_fix), the numbers by their names: mel_ts_ep, else mel_ts_ep_lead; no season in the name - 1. Only when
+// each file has a season and an episode of 1 or more and no two have the same ones; else none (a movie, as before;
+// owner 08.12.2026: "01.Title_I.mkv" .. "14.Title_XIV.mkv" of a series the shell gave no numbers). No roman numerals.
+/**
+ * @param list<MelLibFile> $files
+ * @return list<MelLibEpIn>
+ */
+function mel_lib_name_eps($files)
+{
+    $out = array();
+    $seen = array();
+    foreach ($files as $f)
+    {
+        $n = mel_ts_ep($f['path']);
+        if ($n === null)
+            $n = mel_ts_ep_lead($f['path']);
+        if ($n === null)
+            return array();
+        $s = $n[0] !== null ? $n[0] : 1;
+        $k = mel_lib_se($s, $n[1]);
+        if ($s < 1 || $n[1] < 1 || isset($seen[$k]))
+            return array();
+        $seen[$k] = true;
+        $out[] = array('folder' => $f['folder'], 'path' => $f['path'], 'hash' => $f['hash'], 'size' => $f['size'],
+            'tg' => implode(',', $f['tags']), 's' => $s, 'e' => $n[1], 'dir' => $f['dir'], 'mc' => false);
+    }
+    return $out;
+}
+
 // The signature of the configs: '' when there is no movie_index_config.xml. Not storage_list.xml: the index does not
 // depend on it (MelLib::$play by the config; the copies read it each time), and its service may write it often.
 /**
@@ -1316,6 +1346,21 @@ function mel_lib_index()
     }
     if ($skipped)
         mel_log("library: index budget: $skipped folders skipped");
+    // A title of movie files with no episode in the index: its episodes by the names of its files (mel_lib_name_eps),
+    // through the rules of the numbers as any; they stay its movie files too (a movie card of the same movie_id).
+    $named = array();
+    foreach ($by_mid as $mid => $list)
+    {
+        if (!empty($ep_in[$mid]['f']))
+            continue;
+        $f = mel_lib_name_eps($list);
+        if (!$f)
+            continue;
+        if (!isset($ep_in[$mid]))
+            $ep_in[$mid] = array('f' => array(), 'b' => 0);
+        $ep_in[$mid]['f'] = $f;
+        $named[$mid] = count($f);
+    }
     // A title of bonus files only in all the folders (no movie file, no episode, no other record): they are its copies
     // - full movies the hash base of dunemdb marked so, played by the shell as any. Beside a movie file or of a series
     // a bonus stays one.
@@ -1352,7 +1397,8 @@ function mel_lib_index()
             $alt[$mid] = $r['alt'];
         mel_log("library: series $mid: $nf files, {$r['eps']} episodes, " .
             "{$r['fixed']} fixed by name, {$r['index']} by index (no anchors), {$r['name']} dropped (name), " .
-            "{$r['hidden']} unconfirmed hidden, $b skipped (bonus/no number)");
+            "{$r['hidden']} unconfirmed hidden, $b skipped (bonus/no number)" .
+            (isset($named[$mid]) ? ", {$named[$mid]} numbered by name (none in the index)" : ''));
         unset($r);
     }
     // Kept with folders skipped too: they are not read again on each card, only when their files change.
