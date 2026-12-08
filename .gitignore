@@ -3,3 +3,5 @@ dist/
 node_modules/
 *_url.txt
 plugin/melange/build_date.txt
+# Built by build.sh from tools/mel-proxy, only in the zip.
+plugin/melange/bin/mel_proxy
