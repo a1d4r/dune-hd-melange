@@ -29,6 +29,8 @@ require_once dirname(__FILE__) . '/library.php';
 require_once dirname(__FILE__) . '/playback.php';
 // The fallback links of a Debrid row its add-on gave no video of.
 require_once dirname(__FILE__) . '/fallback.php';
+// The local https -> http proxy of the player of Realtek boxes (a probe).
+require_once dirname(__FILE__) . '/proxy.php';
 // The start of the files of the media library of the Dune (the own library).
 require_once dirname(__FILE__) . '/playback_lib.php';
 // Markers of an episode: "Skip intro", "Next episode".
@@ -2970,6 +2972,9 @@ function mel_handle_user_input($in)
     }
     if (is_string($control) && strpos($control, 'setup') === 0)
         return mel_setup_input($in, $control);
+    // "Проверка прокси" of the popup menu of the Applications icon (proxy.php).
+    if ($control === 'px_check')
+        return mel_px_check();
     if (is_string($control) && strpos($control, 'cat_') === 0)
         return mel_catv_input($in, $control);
     if ($control === 'next_stop')
@@ -3087,5 +3092,6 @@ class MelFw extends DunePluginFw
 
 // Once per PHP server: main.php is loaded as it starts.
 mel_log(mel_start_line());
+mel_px_env_log();
 
 DunePluginFw::$instance = new MelFw();

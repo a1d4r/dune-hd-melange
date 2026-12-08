@@ -308,5 +308,16 @@ function mel_cgi_log_download($dir)
         if ($fp)
             mel_cgi_log_lines($fp, $m, true);
     }
+    // The log of the local https proxy of the player (proxy.php: <tmp_dir>/px/proxy.log, tmp_dir of the shell
+    // <FS_PREFIX>/tmp/plugins/melange), when there is one; masked as the shell logs.
+    $px = getenv('FS_PREFIX') . '/tmp/plugins/' . MEL_CGI_NAME . '/px/proxy.log';
+    clearstatcache();
+    if (!is_link($px) && is_file($px))
+    {
+        echo "\n";
+        $fp = mel_cgi_log_open($px, 'mel_proxy.log', MEL_CGI_SHELL_LOG_MAX);
+        if ($fp)
+            mel_cgi_log_lines($fp, $m, true);
+    }
     exit(0);
 }
