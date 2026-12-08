@@ -2,7 +2,7 @@
 
 **English version**
 
-## Unreleased
+## 0.77.2 — 08.12.2026
 - Fixed: torrents that NUM added to TorrServer had no poster in the "On TorrServer" row and section, on a pack's file screen, in the player and in Continue Watching. The NUM proxy serves these posters as WebP, which the Dune can't show. Melange now loads them through its own server.
 
 ## 0.77.1 — 07.12.2026
@@ -445,7 +445,7 @@ First public release. What it does:
 
 **Russian version**
 
-## Не выпущено
+## 0.77.2 — 08.12.2026
 - Исправлено: у раздач, которые NUM добавил на TorrServer, не было постера в ряду и разделе «На TorrServer», на экране файлов пака, в плеере и в «Продолжить». Прокси NUM отдаёт такие постеры в WebP, а этот формат Дюна не показывает. Теперь Melange загружает их через свой сервер.
 
 ## 0.77.1 — 07.12.2026
