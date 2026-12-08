@@ -1346,12 +1346,13 @@ function mel_lib_index()
     }
     if ($skipped)
         mel_log("library: index budget: $skipped folders skipped");
-    // A title of movie files with no episode in the index: its episodes by the names of its files (mel_lib_name_eps),
-    // through the rules of the numbers as any; they stay its movie files too (a movie card of the same movie_id).
+    // A title of two movie files or more with no episode in the index: its episodes by the names of its files
+    // (mel_lib_name_eps), through the rules of the numbers as any; they stay its movie files too (a movie card of the
+    // same movie_id). One file is a movie ("21.Grams.mkv").
     $named = array();
     foreach ($by_mid as $mid => $list)
     {
-        if (!empty($ep_in[$mid]['f']))
+        if (count($list) < 2 || !empty($ep_in[$mid]['f']))
             continue;
         $f = mel_lib_name_eps($list);
         if (!$f)
