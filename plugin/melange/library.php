@@ -17,7 +17,7 @@
 // has no path, server, share, folder caption or file name: folders by id, files by
 // their key lib-... (mel_lib_key).
 // Needs main.php (mel_log, mel_num, mel_str), links.php (mel_pg_links, mel_pg_rev, mel_pg_shell_pair, mel_pg_link_put,
-// mel_pg_links_save, mel_pg_tile_cards), torrserver.php (mel_ts_dirname, mel_ts_ep_any), segments.php (mel_mkv_duration). The
+// mel_pg_links_save, mel_pg_tile_cards), torrserver.php (mel_ts_dirname, mel_ts_basename, mel_ts_ep_any, mel_ts_one_season), segments.php (mel_mkv_duration). The
 // window of the copies: view_card_libwin.php (their paths mel_lib_tails); their start: mel_lib_start (playback_lib.php).
 
 // The files of the shell. PHP on the Dune adds FS_PREFIX to /config,
@@ -1189,15 +1189,17 @@ function mel_lib_eps_fix($files)
 }
 
 // The movie files of one movie_id with no episode in the index (MelLib::$by_mid) as its episode files (MelLibEpIn, for
-// mel_lib_eps_fix), the numbers by their names (mel_ts_ep_any; no season in the name - 1). Only when all of these hold,
+// mel_lib_eps_fix), the numbers by their names (mel_ts_ep_any); the season of the name, else the one season of the
+// folder of the file (mel_ts_one_season: "Season 2/01.Show.mkv"), else 1 - by default. Only when all of these hold,
 // else none (a movie, as before; owner 08.12.2026: "01.Title_I.mkv" .. "14.Title_XIV.mkv" of a series the shell gave no
 // numbers):
 // - each file has a number in its name, a season and an episode of 1 or more (no roman numerals);
 // - no file of a Blu-ray folder (hrp, mel_lib_hrp);
-// - no two files of one folder on the disk (mel_lib_pack) of the same season and episode; in two folders they are
-// copies (720p and 1080p, a share and a USB disk: mel_lib_ep_copies);
-// - two different seasons and episodes or more in all ("21.Grams.mkv", "A/300.2006.1080p.mkv" with
-// "B/300.2006.2160p.mkv" are movies).
+// - no two files of one folder on the disk (mel_lib_pack) of the same season and episode;
+// - the same season and episode in two folders: copies (720p and 1080p, a share and a USB disk: mel_lib_ep_copies)
+// only when the season is of the name or the folder of each file; of a season by default - none (the seasons unknown:
+// "300.2006" in 1080p and 2160p beside "01.300.mkv" is no series);
+// - two different seasons and episodes or more in all ("21.Grams.mkv" is a movie).
 /**
  * @param list<MelLibFile> $files
  * @return list<MelLibEpIn>
@@ -1205,24 +1207,32 @@ function mel_lib_eps_fix($files)
 function mel_lib_name_eps($files)
 {
     $out = array();
-    $seen = array();
-    $pairs = array();
+    // "s:e" => its packs so far; whether its first file has the season by default.
+    $where = array();
+    $def = array();
     foreach ($files as $f)
     {
         $n = mel_ts_ep_any($f['path']);
         if ($n === null || isset($f['hrp']))
             return array();
-        $s = $n[0] !== null ? $n[0] : 1;
+        $s = $n[0] !== null ? $n[0] : mel_ts_one_season(mel_ts_basename($f['dir']));
+        $d = $s === null;
+        if ($d)
+            $s = 1;
         $k = mel_lib_se($s, $n[1]);
-        $pk = mel_lib_pack($f) . '|' . $k;
-        if ($s < 1 || $n[1] < 1 || isset($seen[$pk]))
+        $pack = mel_lib_pack($f);
+        if ($s < 1 || $n[1] < 1)
             return array();
-        $seen[$pk] = true;
-        $pairs[$k] = true;
+        // One folder twice, or two folders of a season by default.
+        if (isset($where[$k]) && (isset($where[$k][$pack]) || $d || $def[$k]))
+            return array();
+        if (!isset($where[$k]))
+            $def[$k] = $d;
+        $where[$k][$pack] = true;
         $out[] = array('folder' => $f['folder'], 'path' => $f['path'], 'hash' => $f['hash'], 'size' => $f['size'],
             'tg' => implode(',', $f['tags']), 's' => $s, 'e' => $n[1], 'dir' => $f['dir'], 'mc' => false);
     }
-    return count($pairs) >= 2 ? $out : array();
+    return count($where) >= 2 ? $out : array();
 }
 
 // The signature of the configs: '' when there is no movie_index_config.xml. Not storage_list.xml: the index does not
