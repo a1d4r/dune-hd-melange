@@ -96,6 +96,8 @@ require dirname(dirname(__FILE__)) . '/common.php';
 require dirname(dirname(__FILE__)) . '/net.php';
 require dirname(dirname(__FILE__)) . '/lampac.php';
 require dirname(__FILE__) . '/aio_conf.php';
+// A check of the page is a request of its own: no mark of a DNS that does not answer set nor read (MelHttp).
+MelHttp::$dns_on = false;
 
 define('MEL_CGI_NAME', 'melange');
 
