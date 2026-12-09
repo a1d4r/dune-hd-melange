@@ -2,6 +2,9 @@
 
 **English version**
 
+## Unreleased
+- **More decades in the Collection filter.** "Years" in "Filter" now goes back to the 1940s, and "Earlier" means before 1940 (it used to mean before 1980). Decades with no titles in your collection are left out of the list. Ticking every decade that has titles turns the years filter off, the same as "Any".
+
 ## 0.77.3 — 08.12.2026
 - Fixed: a series on the disk whose episode numbers the Dune didn't recognise (files like `01.Show_I.mkv`) now plays from the disk in the Melange card. Melange takes the episode number from the file name.
 
@@ -447,6 +450,9 @@ First public release. What it does:
 ---
 
 **Russian version**
+
+## Не выпущено
+- **Больше десятилетий в «Коллекции».** В «Годах» кнопки «Подобрать» теперь есть десятилетия до 1940-х, а «Раньше» означает до 1940 года (было до 1980). Десятилетий, где в вашей коллекции нет ни фильма, ни сериала, в списке нет. Если отметить все десятилетия, где что-то есть, фильтр по годам снимается, как при «Любые».
 
 ## 0.77.3 — 08.12.2026
 - Исправлено: сериал на диске, у которого Дюна не распознала номера серий (файлы вида `01.Show_I.mkv`), теперь играет с диска в карточке Melange. Номер серии Melange берёт из имени файла.
