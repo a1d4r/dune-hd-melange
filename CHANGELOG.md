@@ -2,7 +2,7 @@
 
 **English version**
 
-## Unreleased
+## 0.78.1 — 09.12.2026
 - Fixed: on a Dune that runs as an app on Google TV (Homatics and similar devices), movies and series from your media library on network folders (SMB, NFS) didn't play from the disk in the Melange card. There was no "From disk" line, and **OK** looked for releases on the internet. Now the card has the "From disk" line, the file plays in the Melange player, and the next episode and "Continue" work.
 
 ## 0.78.0 — 09.12.2026
@@ -456,7 +456,7 @@ First public release. What it does:
 
 **Russian version**
 
-## Не выпущено
+## 0.78.1 — 09.12.2026
 - Исправлено: на Дюне в виде приложения на Google TV (Homatics и подобные) фильмы и сериалы из медиатеки на сетевых папках (SMB, NFS) не играли с диска в карточке Melange: строки «С диска» не было, и **OK** искал раздачи в интернете. Теперь в карточке есть строка «С диска», файл играет плеером Melange, работают следующая серия и «Продолжить».
 
 ## 0.78.0 — 09.12.2026
