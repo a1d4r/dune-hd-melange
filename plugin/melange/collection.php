@@ -345,7 +345,8 @@ function mel_coll_fields()
     if ($f === null)
         $f = array('seen' => array('one' => true, 'opts' => array('new', 'begun', 'watched')),
             'genre' => array('one' => false, 'opts' => array_merge(array_values(mel_lib_genres()), array('other'))),
-            'years' => array('one' => false, 'opts' => array('2020', '2010', '2000', '1990', '1980', 'old')),
+            'years' => array('one' => false, 'opts' => array('2020', '2010', '2000', '1990', '1980', '1970', '1960',
+                '1950', '1940', 'old')),
             'rate' => array('one' => true, 'opts' => array('6', '7', '8')),
             'dur' => array('one' => true, 'opts' => array('90', '105', '120', '150')),
             'q' => array('one' => false, 'opts' => array('4k', 'dv', 'hdr10', 'atmos')),

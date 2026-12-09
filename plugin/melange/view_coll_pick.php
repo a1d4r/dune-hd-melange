@@ -79,9 +79,25 @@ function mel_cv_of_line($v, $lang)
     return str_replace(array('{n}', '{m}'), array(strval($v['n']), strval($v['total'])), mel_tr($lang, 'coll_count_of'));
 }
 
+// The options of field years of the collection of view $v with a title of it (all of it, whatever the filter: the lines
+// do not come and go with the other fields) - the mask of their bits (mel_coll_fields).
+/**
+ * @param MelCollView $v
+ * @return int
+ */
+function mel_cv_years_had($v)
+{
+    $p = mel_coll_prep($v['recs']);
+    $m = 0;
+    foreach ($p['ms'][intval(array_search('years', array_keys(mel_coll_fields()), true))] as $x)
+        $m |= $x;
+    return $m;
+}
+
 // The options of field $f of view $v as the check list of its submenu: each its label, its count (of dur «к 23:20 · 32»:
 // the local time it ends, none when not read, mel_coll_until), checked by the filter of the view (its chips), in grey
-// of a count 0; the genres by their count, the first first of equal ones.
+// of a count 0; the genres by their count, the first first of equal ones; of the years none of a decade (or «Раньше»)
+// of no title of the collection (mel_cv_years_had), unless checked.
 /**
  * @param MelCollView $v
  * @param string $f
@@ -98,8 +114,11 @@ function mel_cv_pick_opts($v, $f, $lang)
             $on = array_flip($c[1]);
     }
     $out = $n = $at = array();
+    $had = $f === 'years' ? mel_cv_years_had($v) : -1;
     foreach ($fields[$f]['opts'] as $i => $o)
     {
+        if (!($had & (1 << $i)) && !isset($on[$o]))
+            continue;
         $c = $v['counts'][$f][$i];
         $until = $f === 'dur' ? mel_coll_until(intval($o)) : '';
         $out[] = array('id' => $o, 'label' => mel_cv_opt_label($f, $o, $lang), 'on' => isset($on[$o]), 'dim' => !$c,
