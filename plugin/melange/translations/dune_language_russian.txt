@@ -694,3 +694,4 @@ px_check_speed = Скорость: AES {aes}, ChaCha {chacha} МБ/с
 px_check_fail = Прокси не запустился: {why}
 px_check_log = Подробности — в логе Melange («Скачать лог» на странице настроек)
 px_check_play = Смотреть через прокси
+px_check_exo = Смотреть через ExoPlayer

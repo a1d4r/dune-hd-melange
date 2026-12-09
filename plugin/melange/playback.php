@@ -295,7 +295,8 @@ function mel_play($st, $r, $pos, $ts = null, $lazy = false, $pre = null, $from =
     // A playlist of several: the title in vod_info, "S2 E4 · <episode>" in its items.
     $list = count($plan) > 1;
     // TorrServer: its URLs to the player with the login of the settings (mel_ts_player_url), the markers read as they are.
-    // A file of the CDN of Debrid: through the local proxy on a Realtek box (mel_px_play_url), the markers read the link.
+    // A file of the CDN of Debrid: on a Realtek box with the suffix of ExoPlayer or through the local proxy
+    // (mel_px_play_url), the markers read the link.
     $auth = $ts ? Mel::$settings['ts_auth'] : '';
     $ser = mel_vod_item($mv, $s, $e, $ready ? mel_px_play_url($url) : mel_ts_player_url($url, $auth), $linked ? $rel : '',
         $list);

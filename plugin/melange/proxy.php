@@ -6,9 +6,11 @@
 // its source: tools/mel-proxy of the repository), copied to <tmp_dir>/px (the +x of a zip is lost; /tmp is not noexec)
 // and started by exec in the background, as the pass of links_bg.php; it exits by itself after MEL_PX_IDLE with no
 // request. Anything failed (no binary, chmod, exec, no answer to /ping): a line of the log, the link as it is.
-// On: "https_proxy" of settings.json - "on", "off", "auto" (the default; no field on the settings page): on a
-// firmware of rtd1619 (MEL_PX_PLATFORM). Needs main.php (mel_log, mel_write_file, mel_data_dir, mel_tr, mel_ask),
-// links_bg.php (MEL_PG_BG_BIN: timeout), view_setup.php (mel_setup_rand_hex), card_trailer.php (mel_ct_clip).
+// The mode: "https_proxy" of settings.json (no field on the settings page) - "auto" (the default): "exo" on a firmware
+// of rtd1619 (MEL_PX_PLATFORM), else "off"; "exo": the link as it is with MEL_PX_EXO (ExoPlayer, as Dune HD advise for
+// Realtek, 09.12.2026), no proxy; "on": through the proxy; "off": the link as it is. Needs main.php (mel_log,
+// mel_write_file, mel_data_dir, mel_tr, mel_ask), links_bg.php (MEL_PG_BG_BIN: timeout), view_setup.php
+// (mel_setup_rand_hex), card_trailer.php (mel_ct_clip).
 
 // The port of the proxy on 127.0.0.1. Tests may define it first.
 if (!defined('MEL_PX_PORT'))
@@ -37,6 +39,8 @@ define('MEL_PX_ID_TTL', 86400);
 define('MEL_PX_TEST_HOST', 'test-videos.co.uk');
 define('MEL_PX_TEST_URL', 'https://test-videos.co.uk/vids/bigbuckbunny/mkv/1080/Big_Buck_Bunny_1080_10s_30MB.mkv');
 define('MEL_PX_TEST_S', 12);
+// The suffix of the URL for the player that has it play the file by ExoPlayer (engine:1; engine:2 - VLC).
+define('MEL_PX_EXO', '|||dune_params|||engine:1');
 
 // The folder of the proxy in tmp_dir, made 0700; '' none.
 /**
@@ -64,7 +68,7 @@ function mel_px_platform()
     return trim($l[0]);
 }
 
-// "https_proxy" of settings.json: on, off or auto (none, another value).
+// "https_proxy" of settings.json: on, exo, off or auto (none, another value).
 /**
  * @return string
  */
@@ -75,17 +79,20 @@ function mel_px_setting()
     $j = !is_link($f) && is_file($f) ? json_decode(strval(@file_get_contents($f, false, null, 0, MEL_SETTINGS_MAX)), true) :
         null;
     $v = is_array($j) && isset($j['https_proxy']) ? $j['https_proxy'] : '';
-    return in_array($v, array('on', 'off'), true) ? $v : 'auto';
+    return in_array($v, array('on', 'exo', 'off'), true) ? $v : 'auto';
 }
 
-// Is the proxy on for the links of Debrid: "on", or "auto" on a firmware of rtd1619.
+// The mode for the links of Debrid: "on" (the proxy), "exo" (ExoPlayer) or "off"; "auto" - "exo" on a firmware of
+// rtd1619, else "off".
 /**
- * @return bool
+ * @return string
  */
-function mel_px_on()
+function mel_px_mode()
 {
     $s = mel_px_setting();
-    return $s === 'on' || ($s === 'auto' && strpos(mel_px_platform(), 'rtd1619') === 0);
+    if ($s !== 'auto')
+        return $s;
+    return strpos(mel_px_platform(), 'rtd1619') === 0 ? 'exo' : 'off';
 }
 
 // $url: https, no user or password, its host one of $hosts (a list of MEL_PX_HOSTS) or a subdomain of one.
@@ -354,19 +361,25 @@ function mel_px_local($id, $url)
     return 'http://127.0.0.1:' . MEL_PX_PORT . "/s/$id/" . rawurlencode($name);
 }
 
-// The URL of the player for the file $url of the CDN of Debrid (mel_play): through the proxy when it is on (mel_px_on)
-// and the host is of MEL_PX_HOSTS; anything failed - $url, said in the log.
+// The URL of the player for the file $url of the CDN of Debrid (mel_play), its host of MEL_PX_HOSTS: by mel_px_mode,
+// $url with MEL_PX_EXO ("exo"), through the proxy ("on"; anything failed - $url, said in the log), $url ("off").
+// The markers, the history and the log have $url itself.
 /**
  * @param string $url
  * @return string
  */
 function mel_px_play_url($url)
 {
-    if (!mel_px_host_ok($url, MEL_PX_HOSTS) || !mel_px_on())
+    if (!mel_px_host_ok($url, MEL_PX_HOSTS))
         return $url;
+    $mode = mel_px_mode();
+    $host = strval(parse_url($url, PHP_URL_HOST));
+    if ($mode === 'exo')
+        mel_log("exo: play with engine:1, host $host");
+    if ($mode !== 'on')
+        return $mode === 'exo' ? $url . MEL_PX_EXO : $url;
     $why = '';
     $id = mel_px_ensure($why) ? mel_px_link($url, $why) : '';
-    $host = strval(parse_url($url, PHP_URL_HOST));
     if ($id === '')
     {
         mel_log("proxy: $why; $host played directly");
@@ -376,14 +389,16 @@ function mel_px_play_url($url)
     return mel_px_local($id, $url);
 }
 
-// The lines of the environment for the proxy, once per php_server ("proxy-env: ..."): the CPU, the ABIs, the board,
-// the SDK, the DNS servers, SELinux, the uid, the CPU features, the platform of the firmware and the mode, resolv.conf,
-// /tmp of mount; the binary installed and its -h run. One exec for the commands.
+// The lines of the environment for the proxy, once per php_server ("proxy-env: ..."), only in mode "on" (mel_px_mode):
+// the CPU, the ABIs, the board, the SDK, the DNS servers, SELinux, the uid, the CPU features, the platform of the
+// firmware and the mode, resolv.conf, /tmp of mount; the binary installed and its -h run. One exec for the commands.
 /**
  * @return void
  */
 function mel_px_env_log()
 {
+    if (mel_px_mode() !== 'on')
+        return;
     $q = array('uname -m' => 'uname -m', 'abilist' => 'getprop ro.product.cpu.abilist',
         'board' => 'getprop ro.board.platform', 'sdk' => 'getprop ro.build.version.sdk', 'net.dns1' => 'getprop net.dns1',
         'net.dns2' => 'getprop net.dns2', 'getenforce' => 'getenforce', 'id' => 'id',
@@ -399,9 +414,8 @@ function mel_px_env_log()
         @exec(implode('; ', $cmd), $out);
     foreach ($out as $l)
         mel_log('proxy-env: ' . substr($l, 0, 300));
-    $s = mel_px_setting();
     mel_log('proxy-env: android_platform.txt ' . (mel_px_platform() !== '' ? mel_px_platform() : 'none') .
-        ", https_proxy $s -> " . (mel_px_on() ? 'on' : 'off'));
+        ', https_proxy ' . mel_px_setting() . ' -> on');
     $why = '';
     $bin = mel_px_install($why);
     if ($bin === '')
@@ -447,8 +461,8 @@ function mel_px_selftest($mode, $dns, $ip)
 }
 
 // "Проверка прокси" of the popup menu of the Applications icon: the selftests of the two TLS modes (the log, the
-// speeds in a window), then MEL_PX_TEST_URL through the proxy by a button of the window. On any box, whatever the
-// mode of https_proxy.
+// speeds in a window), then MEL_PX_TEST_URL by a button of the window: straight to ExoPlayer (MEL_PX_EXO; there with
+// the proxy failed too) or through the proxy. On any box, whatever the mode of https_proxy.
 /**
  * @return MelAction
  */
@@ -457,13 +471,15 @@ function mel_px_check()
     $lang = mel_catv_lang();
     $title = mel_tr($lang, 'px_check_title');
     mel_log('proxy: check from the popup menu');
+    $exo = mel_btn(mel_tr($lang, 'px_check_exo'), 'k_icon_play',
+        mel_ct_clip('aio.pxexo', 'Big Buck Bunny', $title, '', MEL_PX_TEST_URL . MEL_PX_EXO));
     $why = '';
     $bin = mel_px_install($why);
     if ($bin === '')
     {
         mel_log("proxy: check: $why");
         return mel_ask($title, array(str_replace('{why}', $why, mel_tr($lang, 'px_check_fail'))), 'k_icon_triangle-alert', 'err',
-            array(mel_btn_ok()));
+            array($exo, mel_btn_ok()));
     }
     mel_px_env($bin);
     $dns = mel_px_dns();
@@ -480,12 +496,12 @@ function mel_px_check()
     $parts = array(str_replace(array('{aes}', '{chacha}'), array($speed['aes'], $speed['chacha']),
         mel_tr($lang, 'px_check_speed')));
     $id = mel_px_ensure($why) ? mel_px_link(MEL_PX_TEST_URL, $why) : '';
-    $buttons = array(mel_btn_ok());
+    $buttons = array($exo, mel_btn_ok());
     if ($id !== '')
     {
         mel_log('proxy: check: the test file via 127.0.0.1:' . MEL_PX_PORT . ', id ' . substr($id, 0, 6));
         $clip = mel_ct_clip('aio.pxcheck', 'Big Buck Bunny', $title, '', mel_px_local($id, MEL_PX_TEST_URL));
-        $buttons = array(mel_btn(mel_tr($lang, 'px_check_play'), 'k_icon_play', $clip), mel_btn_ok());
+        $buttons = array($exo, mel_btn(mel_tr($lang, 'px_check_play'), 'k_icon_play', $clip), mel_btn_ok());
     }
     else
     {
