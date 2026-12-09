@@ -200,7 +200,8 @@ function mel_cv_pick_filter($S, $f, $on, $had)
     return $S;
 }
 
-// coll_pick: a check of field $in->f (its options $in->kp_on; '' - «Сбросить») in the panel of screen $url of state $S:
+// coll_pick: a check of field $in->f (its options $in->kp_on; '' - «Сбросить») in the panel of screen $url of state $S
+// (its view $v, built by the dispatcher):
 // the filter so, the wall from its start behind the panel (the focus of mel_cv_anew: opened from a button or a chip, on
 // it again at the close - gone, the nearest left of it; from the wall on the first tile, none - on «Сбросить фильтр»),
 // the row of the buttons, the column and the panel anew - one change_gcomps; the filter it has, a field not known:
@@ -208,23 +209,23 @@ function mel_cv_pick_filter($S, $f, $on, $had)
 /**
  * @param string $url
  * @param MelCvState $S
+ * @param MelCollView $v
  * @param stdClass $in
  * @param string $lang
  * @return MelAction|null
  */
-function mel_cv_pick($url, $S, $in, $lang)
+function mel_cv_pick($url, $S, $v, $in, $lang)
 {
     $t = microtime(true);
     $f = isset($in->f) && is_string($in->f) ? $in->f : '';
-    $v = mel_cv_view($S);
     $flt = mel_cv_pick_filter($S['f'], $f, isset($in->kp_on) ? $in->kp_on : null, $v['had']);
     if ($flt === null || $flt === $S['f'])
         return null;
-    list($N, $v, $ch) = mel_cv_anew($S, array('f' => $flt), $lang);
+    list($N, $nv, $ch) = mel_cv_anew($S, array('f' => $flt), $lang);
     $json = mel_cv_sent($url, $N);
-    $p = mel_kp_renew($url, mel_cv_pick_desc($url, $v, $lang), $json);
+    $p = mel_kp_renew($url, mel_cv_pick_desc($url, $nv, $lang), $json);
     $ch = array_merge($ch, $p !== null ? $p : array());
-    mel_log(sprintf('collection screen: pick %s: %d of %d, %d changes, %.1f ms', $f !== '' ? $f : 'reset', $v['n'],
-        $v['total'], count($ch), (microtime(true) - $t) * 1000));
+    mel_log(sprintf('collection screen: pick %s: %d of %d, %d changes, %.1f ms', $f !== '' ? $f : 'reset', $nv['n'],
+        $nv['total'], count($ch), (microtime(true) - $t) * 1000));
     return mel_cv_change_act($ch, $json);
 }
