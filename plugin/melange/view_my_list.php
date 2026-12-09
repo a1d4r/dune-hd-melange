@@ -968,7 +968,7 @@ function mel_mlv_fav_ask($mids, $budget, $t0, &$pairs, &$asked)
     while ($i < count($mids))
     {
         $left = $budget - (microtime(true) - $t0);
-        if ($left < 1 || mel_pg_paused())
+        if ($left < 1 || mel_pg_paused() || mel_net_skip('pairs'))
             break;
         $sent = 0;
         $rs = $multi ? mel_pg_link_many(array_slice($mids, $i, MEL_HTTP_PAR), min(MEL_PG_LINK_S, $left), $sent) : null;

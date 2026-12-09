@@ -580,15 +580,67 @@ function mel_ts_silo($base, $total)
 // a cache: 0.2-0.7 s each).
 define('MEL_HTTP_PAR', 5);
 
-// curl_multi failed in this php_server (mel_net_multi): one by one since.
+// s no request by a host name goes after the resolver timed out (mel_net_dns_note). curl of the Dune waits for its
+// resolver thread past its own timeout (getaddrinfo, ~10-50 s with a DNS that does not answer), and php_server with
+// the remote waits too; outages of the DNS of a router last minutes. Past it one request tries again.
+define('MEL_NET_DNS_DOWN_S', 60);
+// s a "could not resolve" (curl 6) took at least to be a timeout of the resolver: an answer "no such name" comes
+// within a second, a DNS that does not answer takes 5 s a try (Android).
+define('MEL_NET_DNS_SLOW_S', 4);
+// err of a request not sent while the DNS is taken for down (mel_net_dns_skip).
+define('MEL_NET_DNS_ERR', 'curl 6: DNS not answering, not asked');
+
+// curl_multi failed in this php_server (mel_net_multi): one by one since. dns_down: time() a host name failed to
+// resolve in time (mel_net_dns_note; 0 none): memory of php_server, as MelCat::$down.
 class MelHttp
 {
     /** @var bool */
     public static $multi_off = false;
+    /** @var int */
+    public static $dns_down = 0;
+}
+
+// The host of $url needs no DNS: an IP address or localhost (TorrServer and the like on the network of the Dune).
+/**
+ * @param string $url
+ * @return bool
+ */
+function mel_net_no_dns($url)
+{
+    $h = strtolower(strval(parse_url($url, PHP_URL_HOST)));
+    return $h === 'localhost' || substr($h, 0, 1) === '[' || preg_match('/^[0-9]+(\.[0-9]+){3}$/D', $h) === 1;
+}
+
+// A request to $url while a host name failed to resolve within MEL_NET_DNS_DOWN_S (the clock set back: not trusted)
+// -> MEL_NET_DNS_ERR: none sent; '' - send it (no such failure, or no DNS needed: mel_net_no_dns).
+/**
+ * @param string $url
+ * @return string
+ */
+function mel_net_dns_skip($url)
+{
+    $ago = time() - MelHttp::$dns_down;
+    return MelHttp::$dns_down > 0 && $ago >= 0 && $ago < MEL_NET_DNS_DOWN_S && !mel_net_no_dns($url) ? MEL_NET_DNS_ERR :
+        '';
+}
+
+// A request failed with $err ("curl <errno>: <text>") in $s s: the resolver timed out (curl 28 "Resolving timed out",
+// or curl 6 of MEL_NET_DNS_SLOW_S and more) - MelHttp::$dns_down now. "No such name" of one host does not.
+/**
+ * @param string $err
+ * @param float $s
+ * @return void
+ */
+function mel_net_dns_note($err, $s)
+{
+    if (strpos($err, 'curl 28: Resolving timed out') === 0 ||
+        (strpos($err, 'curl 6:') === 0 && $err !== MEL_NET_DNS_ERR && $s >= MEL_NET_DNS_SLOW_S))
+        MelHttp::$dns_down = time();
 }
 
 // The requests $reqs (key => array(URL, the options of curl (the body by WRITEFUNCTION), its total s)) at once by
-// curl_multi -> key => array(errno: curl errno (0 none, -1 its options refused, 28 also no reply by the last guard),
+// curl_multi -> key => array(errno: curl errno (0 none, -1 its options refused, 28 also no reply by the last guard, 6 of
+// MEL_NET_DNS_ERR: not sent, mel_net_dns_skip; a timeout of the resolver noted, mel_net_dns_note),
 // err: "curl <errno>: <text>" ('' none), code: HTTP code, connected: a connection was made, t: s it took), in the order
 // of $reqs; null: no curl_multi (old firmware), or it failed now ($why: add, exec <rc>, no result; from then on none in
 // this php_server, MelHttp::$multi_off; '' - none before) - the caller asks one by one and logs $why. The callers keep
@@ -615,6 +667,12 @@ function mel_net_multi($reqs, &$why)
     $wait = 0;
     foreach ($reqs as $k => $q)
     {
+        $skip = mel_net_dns_skip($q[0]);
+        if ($skip !== '')
+        {
+            $res[$k] = array('errno' => 6, 'err' => $skip, 'code' => 0, 'connected' => false, 't' => 0.0);
+            continue;
+        }
         $ch = curl_init($q[0]);
         // PHP 5.3 stops at a refused option: no WRITEFUNCTION, the body would go to stdout.
         if (!curl_setopt_array($ch, $q[1]))
@@ -679,6 +737,7 @@ function mel_net_multi($reqs, &$why)
             // 0 until the TCP connection is made (PHP 5.3 has no CURLINFO_PRIMARY_IP).
             'connected' => curl_getinfo($h, CURLINFO_CONNECT_TIME) > 0,
             't' => isset($done[$k]) ? $done[$k][1] : microtime(true) - $t0);
+        mel_net_dns_note($res[$k]['err'], $res[$k]['t']);
     }
     foreach ($hs as $h)
     {
@@ -821,7 +880,7 @@ if (!function_exists('mel_lp_get'))
     // transport error ('' none; MEL_LP_TOO_BIG over $max), errno: curl errno
     // (0 none, -1 its options refused), hit: the reply came with
     // "X-Invoke-Cache: HIT" (Lampac keeps errors too: no point asking again), loc: its Location header ('' none)).
-    // As mel_lp_opts. No log here: the address and the tokens of a link never
+    // While the DNS is taken for down none sent to a host name (mel_net_dns_skip: errno 6). As mel_lp_opts. No log here: the address and the tokens of a link never
     // go there. The plugin and the check of the settings page. $ua: the
     // User-Agent ('' that of Melange; mel_lp_send).
     /**
@@ -835,6 +894,9 @@ if (!function_exists('mel_lp_get'))
     function mel_lp_get($url, $connect, $total, $max, $ua = '')
     {
         $sink = new MelHttpSink($max);
+        $skip = mel_net_dns_skip($url);
+        if ($skip !== '')
+            return mel_lp_reply_of(0, 6, $skip, $sink);
         $ch = curl_init($url);
         if (!curl_setopt_array($ch, mel_lp_opts($connect, $total, $ua, $sink)))
         {
@@ -842,11 +904,13 @@ if (!function_exists('mel_lp_get'))
             return array('code' => 0, 'body' => '', 'err' => 'curl options refused', 'errno' => -1, 'hit' => false,
                 'loc' => '');
         }
+        $t = microtime(true);
         $ok = curl_exec($ch);
         $errno = curl_errno($ch);
         $r = mel_lp_reply_of(intval(curl_getinfo($ch, CURLINFO_HTTP_CODE)), $errno,
             $ok === false ? "curl $errno: " . curl_error($ch) : '', $sink);
         curl_close($ch);
+        mel_net_dns_note($r['err'], microtime(true) - $t);
         return $r;
     }
 }
