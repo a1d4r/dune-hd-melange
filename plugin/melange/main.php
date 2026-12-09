@@ -1271,10 +1271,14 @@ if (!function_exists('mel_http_get'))
     // -> array(HTTP code, body); $err is set on a transport error, to
     // MEL_HTTP_TOO_BIG (body '') when the decoded body passes $max bytes.
     // $connected: a connection was made (a timeout before it is no slow reply).
-    // $connect, $total: s, as mel_http_opts.
+    // $connect, $total: s, as mel_http_opts. While its host or the DNS is taken for down none sent to a host name, $err
+    // MEL_NET_DNS_ERR (mel_net_dns_skip); a timeout of the resolver noted (mel_net_dns_note).
     function mel_http_get($url, &$err, $connect = 10, $total = 30, $max = 0, &$connected = null)
     {
         $connected = false;
+        $err = mel_net_dns_skip($url);
+        if ($err !== '')
+            return array(0, '');
         $sink = new MelHttpSink($max);
         $ch = curl_init($url);
         $set = curl_setopt_array($ch, mel_http_opts($connect, $total, $sink));
@@ -1285,10 +1289,12 @@ if (!function_exists('mel_http_get'))
             $err = 'curl options refused';
             return array(0, '');
         }
+        $t = microtime(true);
         $ok = curl_exec($ch);
         list($code, $body, $err, $connected) = mel_http_reply($ch, $ok === false ? 'curl ' . curl_errno($ch) . ': ' .
             curl_error($ch) : '', $sink);
         curl_close($ch);
+        mel_net_dns_note($err, microtime(true) - $t, $url);
         return array($code, $body);
     }
 }
@@ -1392,9 +1398,12 @@ if (!function_exists('mel_http_json'))
     // on a transport error, to MEL_HTTP_TOO_BIG (body '') when the decoded body
     // passes $max bytes. As the page sends it (cgi/lib/aio_sync.php): the
     // headers of mel_conf_api_headers, no redirects, the User-Agent of
-    // mel_fetch, gzip.
+    // mel_fetch, gzip. While its host or the DNS is taken for down as mel_http_get.
     function mel_http_json($url, $json, &$err, $connect, $total, $max, $method = 'POST', $auth = null)
     {
+        $err = mel_net_dns_skip($url);
+        if ($err !== '')
+            return array(0, '');
         $body = '';
         $over = false;
         $h = mel_conf_api_headers($json, $auth);
@@ -1432,10 +1441,12 @@ if (!function_exists('mel_http_json'))
             $err = 'curl options refused';
             return array(0, '');
         }
+        $t = microtime(true);
         $ok = curl_exec($ch);
         $code = intval(curl_getinfo($ch, CURLINFO_HTTP_CODE));
         $err = $over ? MEL_HTTP_TOO_BIG : ($ok === false ? 'curl ' . curl_errno($ch) . ': ' . curl_error($ch) : '');
         curl_close($ch);
+        mel_net_dns_note($err, microtime(true) - $t, $url);
         return array($code, $err !== '' ? '' : $body);
     }
 }
@@ -1471,9 +1482,12 @@ if (!function_exists('mel_http_peek'))
     // GET of a stream URL for its status and headers only -> array(HTTP
     // code, Location as sent or '', Content-Type or '', Content-Length or -1).
     // No redirects; the transfer stops at the end of the headers, the body (a
-    // video) is never read. $err is set on a transport error.
+    // video) is never read. $err is set on a transport error. While its host or the DNS is taken for down as mel_http_get.
     function mel_http_peek($url, &$err, $connect = 5, $total = 30)
     {
+        $err = mel_net_dns_skip($url);
+        if ($err !== '')
+            return array(0, '', '', -1);
         $code = 0;
         $loc = '';
         $type = '';
@@ -1524,9 +1538,11 @@ if (!function_exists('mel_http_peek'))
             $err = 'curl options refused';
             return array(0, '', '', -1);
         }
+        $t = microtime(true);
         $ok = curl_exec($ch);
         $err = $ok === false && !$done ? 'curl ' . curl_errno($ch) . ': ' . curl_error($ch) : '';
         curl_close($ch);
+        mel_net_dns_note($err, microtime(true) - $t, $url);
         return $err !== '' ? array(0, '', '', -1) : array($code, $loc, $type, $len);
     }
 }
@@ -1539,9 +1555,12 @@ if (!function_exists('mel_http_range'))
     // the transfer stops at $max all the same. $auth: "login:password" of Basic
     // auth ('' none), no redirects then: curl sends it to another port of the
     // host. $err is set on a transport error, the code and the bytes that came
-    // are returned all the same.
+    // are returned all the same. While its host or the DNS is taken for down as mel_http_get.
     function mel_http_range($url, $max, &$err, $connect, $total, $auth = '')
     {
+        $err = mel_net_dns_skip($url);
+        if ($err !== '')
+            return array(0, '');
         $body = '';
         $full = false;
         $ch = curl_init($url);
@@ -1578,10 +1597,12 @@ if (!function_exists('mel_http_range'))
             $err = 'curl options refused';
             return array(0, '');
         }
+        $t = microtime(true);
         $ok = curl_exec($ch);
         $code = intval(curl_getinfo($ch, CURLINFO_HTTP_CODE));
         $err = $ok === false && !$full ? 'curl ' . curl_errno($ch) . ': ' . curl_error($ch) : '';
         curl_close($ch);
+        mel_net_dns_note($err, microtime(true) - $t, $url);
         return array($code, $body);
     }
 }
@@ -2987,6 +3008,7 @@ class MelFw extends DunePluginFw
         $error_action = null;
         $in = is_object($ctx) && isset($ctx->input_data) && is_object($ctx->input_data) ?
             $ctx->input_data : null;
+        mel_net_call_start($ctx);
         // An opening of a screen (the entry of the plugin: "catalog" of the manifest), its first line, before anything
         // that may fail: "open: catalog, r22". No such line after a press: the shell did not ask the PHP. Only
         // get_folder_view: a screen opened or invalidated, not every key or tick (handle_user_input).
@@ -3069,6 +3091,7 @@ class MelFw extends DunePluginFw
                     $error_action = $r;
             }
         }
+        mel_net_call_end();
 
         $out = array(
             PluginOutputData::has_data => !is_null($data),
