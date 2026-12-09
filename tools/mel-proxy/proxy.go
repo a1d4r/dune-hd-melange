@@ -13,6 +13,7 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"path"
 	"path/filepath"
 	"regexp"
 	"strconv"
@@ -25,6 +26,31 @@ import (
 // The response headers passed to the player as they are; Content-Length is set
 // by the proxy for a 206 (the length of its Content-Range).
 var passHeaders = []string{"Content-Type", "Content-Length", "Content-Range", "Accept-Ranges", "Last-Modified", "ETag"}
+
+// The type by the extension of the path of a link, for an upstream Content-Type that is not video/* or audio/*
+// (Real-Debrid: application/force-download, which the native player of Realtek does not play).
+var extTypes = map[string]string{
+	".mkv":  "video/x-matroska",
+	".mp4":  "video/mp4",
+	".m4v":  "video/mp4",
+	".avi":  "video/x-msvideo",
+	".ts":   "video/mp2t",
+	".m2ts": "video/mp2t",
+	".webm": "video/webm",
+	".mov":  "video/quicktime",
+}
+
+// mediaType: ct if it is video/* or audio/*, else the type by the extension of the path of u, else ct as it is.
+func mediaType(ct string, u *url.URL) string {
+	t := strings.ToLower(strings.TrimSpace(ct))
+	if strings.HasPrefix(t, "video/") || strings.HasPrefix(t, "audio/") || u == nil {
+		return ct
+	}
+	if v, ok := extTypes[strings.ToLower(path.Ext(u.Path))]; ok {
+		return v
+	}
+	return ct
+}
 
 // The request headers passed upstream as they are (Range may be rewritten first).
 var fwdHeaders = []string{"If-Range", "User-Agent"}
@@ -347,6 +373,10 @@ func (p *proxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		if v := resp.Header.Get(h); v != "" {
 			w.Header().Set(h, v)
 		}
+	}
+	// The path of the last link after the redirects.
+	if ct := mediaType(resp.Header.Get("Content-Type"), resp.Request.URL); ct != "" {
+		w.Header().Set("Content-Type", ct)
 	}
 	// Real-Debrid answers "bytes=N-N" with Content-Range N-N and the whole rest of the file: the body cut to the
 	// length of its Content-Range.

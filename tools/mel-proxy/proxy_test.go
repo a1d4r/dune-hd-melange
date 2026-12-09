@@ -328,3 +328,51 @@ func TestSelftestSilentServer(t *testing.T) {
 		t.Errorf("selftest rc %d, want 0 (3 bytes read)", rc)
 	}
 }
+
+func TestMediaType(t *testing.T) {
+	for _, c := range []struct{ ct, link, want string }{
+		{"application/force-download", "https://x.example/f/a.mkv", "video/x-matroska"},
+		{"application/octet-stream", "https://x.example/f/A.MP4", "video/mp4"},
+		{"", "https://x.example/f/a.m2ts?x=1", "video/mp2t"},
+		{"video/mp4", "https://x.example/f/a.mkv", "video/mp4"},
+		{"audio/flac", "https://x.example/f/a.mkv", "audio/flac"},
+		{"application/force-download", "https://x.example/f/a.iso", "application/force-download"},
+		{"application/octet-stream", "https://x.example/f/noext", "application/octet-stream"},
+	} {
+		u, _ := url.Parse(c.link)
+		if got := mediaType(c.ct, u); got != c.want {
+			t.Errorf("mediaType(%q, %s) = %q, want %q", c.ct, c.link, got, c.want)
+		}
+	}
+}
+
+// The type by the extension of the last link after a redirect, the way Real-Debrid answers (force-download).
+func TestContentTypeFixed(t *testing.T) {
+	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/go":
+			http.Redirect(w, r, "/file/Movie.MKV", http.StatusFound)
+			return
+		case "/file/Movie.MKV", "/file/disc.iso":
+			w.Header().Set("Content-Type", "application/force-download")
+		case "/file/clip.mp4":
+			w.Header().Set("Content-Type", "video/mp4")
+		}
+		w.Header().Set("Content-Disposition", "attachment")
+		io.WriteString(w, "data")
+	}))
+	t.Cleanup(srv.Close)
+	p, dir := newTestProxy(t, srv)
+	for _, c := range []struct{ id, path, want string }{
+		{"ctredir000000001", "/go", "video/x-matroska"},
+		{"ctmp400000000001", "/file/clip.mp4", "video/mp4"},
+		{"ctiso00000000001", "/file/disc.iso", "application/force-download"},
+	} {
+		writeID(t, dir, c.id, srv.URL+c.path)
+		w := get(t, p, http.MethodGet, "/s/"+c.id+"/x", "")
+		if w.Code != http.StatusOK || w.Header().Get("Content-Type") != c.want || w.Header().Get("Content-Disposition") != "" {
+			t.Errorf("%s: HTTP %d, Content-Type %q, Content-Disposition %q, want %q", c.path, w.Code,
+				w.Header().Get("Content-Type"), w.Header().Get("Content-Disposition"), c.want)
+		}
+	}
+}

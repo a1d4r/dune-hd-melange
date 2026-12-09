@@ -5,8 +5,9 @@
 // id file <tmp_dir>/px/<id> (0600), never in the address or a log. The proxy is bin/mel_proxy of the zip (Go, armv7;
 // its source: tools/mel-proxy of the repository), copied to <tmp_dir>/px (the +x of a zip is lost; /tmp is not noexec)
 // and started by exec in the background, as the pass of links_bg.php; it exits by itself after MEL_PX_IDLE with no
-// request. Anything failed (no binary, chmod, exec, no answer to /ping): a line of the log, the link as it is.
-// The mode: "https_proxy" of settings.json (no field on the settings page) - "auto" (the default): "exo" on a firmware
+// request. Anything failed (no binary, chmod, exec, no answer to /ping): a line of the log, the link as it is (with
+// MEL_PX_EXO in "auto" on rtd1619: a bare https link does not play there).
+// The mode: "https_proxy" of settings.json (no field on the settings page) - "auto" (the default): "on" on a firmware
 // of rtd1619 (MEL_PX_PLATFORM), else "off"; "exo": the link as it is with MEL_PX_EXO (ExoPlayer, as Dune HD advise for
 // Realtek, 09.12.2026), no proxy; "on": through the proxy; "off": the link as it is. Needs main.php (mel_log,
 // mel_write_file, mel_data_dir, mel_tr, mel_ask), links_bg.php (MEL_PG_BG_BIN: timeout), view_setup.php
@@ -82,7 +83,16 @@ function mel_px_setting()
     return in_array($v, array('on', 'exo', 'off'), true) ? $v : 'auto';
 }
 
-// The mode for the links of Debrid: "on" (the proxy), "exo" (ExoPlayer) or "off"; "auto" - "exo" on a firmware of
+// The firmware is of rtd1619 (the Realtek boxes).
+/**
+ * @return bool
+ */
+function mel_px_rtd()
+{
+    return strpos(mel_px_platform(), 'rtd1619') === 0;
+}
+
+// The mode for the links of Debrid: "on" (the proxy), "exo" (ExoPlayer) or "off"; "auto" - "on" on a firmware of
 // rtd1619, else "off".
 /**
  * @return string
@@ -92,7 +102,18 @@ function mel_px_mode()
     $s = mel_px_setting();
     if ($s !== 'auto')
         return $s;
-    return strpos(mel_px_platform(), 'rtd1619') === 0 ? 'exo' : 'off';
+    return mel_px_rtd() ? 'on' : 'off';
+}
+
+// $url played not through the proxy: with MEL_PX_EXO when https_proxy is "auto" on rtd1619 and $url is https (a bare
+// https link stands there, ExoPlayer plays it), else as it is.
+/**
+ * @param string $url
+ * @return string
+ */
+function mel_px_direct($url)
+{
+    return stripos($url, 'https://') === 0 && mel_px_setting() === 'auto' && mel_px_rtd() ? $url . MEL_PX_EXO : $url;
 }
 
 // $url: https, no user or password, its host one of $hosts (a list of MEL_PX_HOSTS) or a subdomain of one.
@@ -362,18 +383,23 @@ function mel_px_local($id, $url)
 }
 
 // The URL of the player for the file $url of the CDN of Debrid (mel_play), its host of MEL_PX_HOSTS: by mel_px_mode,
-// $url with MEL_PX_EXO ("exo"), through the proxy ("on"; anything failed - $url, said in the log), $url ("off").
-// The markers, the history and the log have $url itself.
+// $url with MEL_PX_EXO ("exo"), through the proxy ("on"; anything failed - mel_px_direct, said in the log), $url
+// ("off"). Another host: mel_px_direct. The markers, the history and the log have $url itself.
 /**
  * @param string $url
  * @return string
  */
 function mel_px_play_url($url)
 {
-    if (!mel_px_host_ok($url, MEL_PX_HOSTS))
-        return $url;
-    $mode = mel_px_mode();
     $host = strval(parse_url($url, PHP_URL_HOST));
+    if (!mel_px_host_ok($url, MEL_PX_HOSTS))
+    {
+        $d = mel_px_direct($url);
+        if ($d !== $url)
+            mel_log("exo: play with engine:1, host $host (not a host of the proxy)");
+        return $d;
+    }
+    $mode = mel_px_mode();
     if ($mode === 'exo')
         mel_log("exo: play with engine:1, host $host");
     if ($mode !== 'on')
@@ -382,8 +408,9 @@ function mel_px_play_url($url)
     $id = mel_px_ensure($why) ? mel_px_link($url, $why) : '';
     if ($id === '')
     {
-        mel_log("proxy: $why; $host played directly");
-        return $url;
+        $d = mel_px_direct($url);
+        mel_log("proxy: $why; $host played " . ($d !== $url ? 'with engine:1' : 'directly'));
+        return $d;
     }
     mel_log('proxy: play via 127.0.0.1:' . MEL_PX_PORT . ', id ' . substr($id, 0, 6) . ", host $host");
     return mel_px_local($id, $url);
