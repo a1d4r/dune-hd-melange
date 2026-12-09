@@ -56,9 +56,9 @@ class MelColl
     /** @var int */
     public static $rev = 0;
     // What is made once of the records of a gen (mel_coll_prep): the franchises, the names of the search, the masks of
-    // the options of the records (of seen: once for the rev, ms_rev), the orders made so far (mel_coll_order). null:
-    // none made yet.
-    /** @var array{gen: int, fr: array<string, MelCollFr>, names: array<string, list<string>>, ms: list<list<int>>, ms_rev: int, o: array<string, list<int|string>>}|null */
+    // the options of the records (of seen: once for the rev, ms_rev), the options of years with a title (had), the orders
+    // made so far (mel_coll_order). null: none made yet.
+    /** @var array{gen: int, fr: array<string, MelCollFr>, names: array<string, list<string>>, ms: list<list<int>>, ms_rev: int, had: int, o: array<string, list<int|string>>}|null */
     public static $prep = null;
     // The last view (mel_coll_view) and what it is of: the filter, the order, the search, the rev.
     /** @var array{k: string, v: MelCollView}|null */
@@ -479,10 +479,11 @@ function mel_coll_int($x)
 // (none last), then the key; the names of each movie_id of the search (MelLib::$movies, normalized there: the first
 // title of it, as MelLib::$show), the name of its collection of TMDB too (c_title, normalized here: a franchise is found
 // by it); the masks of the records by field (mel_coll_fields) - of each the masks by the place
-// of the record (mel_coll_field_masks; of seen none yet: of the badges, mel_coll_view, ms_rev); the orders made so far.
+// of the record (mel_coll_field_masks; of seen none yet: of the badges, mel_coll_view, ms_rev); had: the options of
+// years with a title of them (the mask of their bits); the orders made so far.
 /**
  * @param list<MelCollRec> $recs
- * @return array{gen: int, fr: array<string, MelCollFr>, names: array<string, list<string>>, ms: list<list<int>>, ms_rev: int, o: array<string, list<int|string>>}
+ * @return array{gen: int, fr: array<string, MelCollFr>, names: array<string, list<string>>, ms: list<list<int>>, ms_rev: int, had: int, o: array<string, list<int|string>>}
  */
 function mel_coll_prep($recs)
 {
@@ -513,10 +514,15 @@ function mel_coll_prep($recs)
             $names[$r['mid']][] = $n;
     }
     $ms = array();
+    $had = 0;
     foreach (mel_coll_fields() as $f => $d)
-        $ms[] = $f === 'seen' ? array() : mel_coll_field_masks($f, $d['opts'], $recs);
+    {
+        $ms[] = $col = $f === 'seen' ? array() : mel_coll_field_masks($f, $d['opts'], $recs);
+        foreach ($f === 'years' ? $col : array() as $x)
+            $had |= $x;
+    }
     MelColl::$prep = array('gen' => MelColl::$gen, 'fr' => $fr, 'names' => $names, 'ms' => $ms, 'ms_rev' => -1,
-        'o' => array());
+        'had' => $had, 'o' => array());
     return MelColl::$prep;
 }
 
@@ -703,18 +709,27 @@ function mel_coll_marks($items, $sort, $recs, $fr)
     return $out;
 }
 
-// The options of field years (mel_coll_fields) with a title of the collection (all of it, whatever the filter) by its
-// prep $p (mel_coll_prep) - the mask of their bits.
+// The mask $x of field $f (mel_coll_fields) of a filter as it filters, by the options of years with a title $had
+// (mel_coll_prep): not a number (mel_coll_int) or below 0 - none (but of genre: "other" is bit 31, of the sign on a 32-bit
+// PHP); cut to the options of the field; every one on, of years every one of a title - none (0: the field off; else a
+// title of none of them, no year, no genre, would be left out; the panel of the years shows only those of a title,
+// mel_cv_pick_opts).
 /**
- * @param array{gen: int, fr: array<string, MelCollFr>, names: array<string, list<string>>, ms: list<list<int>>, ms_rev: int, o: array<string, list<int|string>>} $p
+ * @param string $f
+ * @param mixed $x
+ * @param int $had
  * @return int
  */
-function mel_coll_years_had($p)
+function mel_coll_mask($f, $x, $had)
 {
-    $m = 0;
-    foreach ($p['ms'][intval(array_search('years', array_keys(mel_coll_fields()), true))] as $x)
-        $m |= $x;
-    return $m;
+    $fields = mel_coll_fields();
+    // All the options by bits: (1 << 32) - 1 of the 32 genres is 0 on a 32-bit PHP.
+    $all = 0;
+    foreach ($fields[$f]['opts'] as $i => $o)
+        $all |= 1 << $i;
+    $m = mel_coll_int($x);
+    $m = $m < 0 && $f !== 'genre' ? 0 : $m & $all;
+    return $m === $all || ($f === 'years' && ($m & $had) === $had) ? 0 : $m;
 }
 
 // The view of the collection for a screen, all a request needs at once: the records and the badges (mel_coll_recs,
@@ -722,8 +737,7 @@ function mel_coll_years_had($p)
 // mel_coll_fields: some of a field - any of them, the fields - all of them; the screen keeps it), in the order $sort
 // (mel_coll_order; mel_coll_sorts, another - title) of those of the search $q (a word of title or orig starts with it,
 // case and ё not minded, the name of the collection of TMDB of a title too; those whose name starts with it first; ''
-// - none). A mask of a field cut to its options, every option on (of years every one of a title) - none; not a
-// number (mel_coll_int) or below 0 - none (but of genre: "other" is bit 31, of the sign on a 32-bit PHP). By title of no
+// - none). A mask of a field as mel_coll_mask has it. By title of no
 // filter, or of the type alone with no search, the parts of a franchise one item ("c:<c_id>", there when a part of it
 // is shown), else each one. sort, q - the order taken and the search
 // normalized ('' - no search: "!!!" too); items - the places of the records and the franchises shown (their ids:
@@ -753,16 +767,7 @@ function mel_coll_view($state, $sort, $q)
     {
         if ($f === 'seen')
             $js = count($sel);
-        $m = mel_coll_int(isset($state[$f]) ? $state[$f] : 0);
-        // All the options by bits: (1 << 32) - 1 of the 32 genres is 0 on a 32-bit PHP.
-        $all = 0;
-        foreach ($d['opts'] as $i => $o)
-            $all |= 1 << $i;
-        $m = $m < 0 && $f !== 'genre' ? 0 : $m & $all;
-        // Every option on is the field off: else a title of none of them (no year, no genre) would be left out; of the
-        // years every one of a title of the collection (the panel shows only them, mel_cv_pick_opts).
-        $had = $f === 'years' && $m !== 0 ? mel_coll_years_had($p) : -1;
-        $sel[] = $m = $m === $all || ($had >= 0 && ($m & $had) === $had) ? 0 : $m;
+        $sel[] = $m = mel_coll_mask($f, isset($state[$f]) ? $state[$f] : 0, $p['had']);
         $on = array();
         foreach ($d['opts'] as $i => $o)
         {
@@ -876,7 +881,7 @@ function mel_coll_view($state, $sort, $q)
         'n' => count($shown),
         'total' => count($recs), 'counts' => $counts,
         'marks' => $q === '' ? mel_coll_marks($items, $sort, $recs, $p['fr']) : array(), 'chips' => $chips,
-        'srv' => array());
+        'srv' => array(), 'had' => $p['had']);
     MelColl::$view = array('k' => $k, 'v' => $v);
     mel_log(sprintf('collection: filter %d fields%s: %d of %d, %.0f ms; sort %s', count($chips), $q !== '' ? ', search' : '',
         $v['n'], $v['total'], (microtime(true) - $t) * 1000, $sort));
@@ -962,7 +967,7 @@ function mel_coll_fr_view($c, $srv)
     }
     return array('recs' => $recs, 'seen' => $seen, 'fr' => $fr, 'sort' => 'title', 'q' => '', 'items' => $items,
         'n' => count($parts), 'total' => count($recs), 'counts' => array(), 'marks' => array(), 'chips' => array(),
-        'srv' => $more);
+        'srv' => $more, 'had' => $p['had']);
 }
 
 // "Наугад": a title of the items shown of the view $v (mel_coll_view; of a franchise its parts, with a search those found
