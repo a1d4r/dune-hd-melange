@@ -621,7 +621,7 @@ function mel_catv_manifest_tried()
     return MelCat::$manifest_tried > 0 && $since >= 0 && $since < MEL_CAT_MANIFEST_FRESH;
 }
 
-// The refresh of a copy of the manifest in $limit s (mel_cat_manifest_fetch), its time remembered.
+// The refresh of a copy of the manifest in $limit s (mel_catv_manifest_get), its time remembered.
 /**
  * @param int $limit
  * @return array{rows: list<MelCatRow>, err: string}
@@ -629,7 +629,21 @@ function mel_catv_manifest_tried()
 function mel_catv_manifest_refresh($limit)
 {
     MelCat::$manifest_tried = time();
-    return mel_cat_manifest_fetch($limit);
+    return mel_catv_manifest_get($limit);
+}
+
+// The manifest asked in $limit s (mel_cat_manifest_fetch): a failure of the server (mel_cat_err_down) is the server
+// down, as of a row (MelCat::$down): the requests after it wait (the rows, the lazy meta, the timer of "TV").
+/**
+ * @param int $limit
+ * @return array{rows: list<MelCatRow>, err: string}
+ */
+function mel_catv_manifest_get($limit)
+{
+    $new = mel_cat_manifest_fetch($limit);
+    if (mel_cat_err_down($new['err']))
+        MelCat::$down = time();
+    return $new;
 }
 
 // The server failed less than MEL_CATV_DOWN_S ago. The clock going back is not trusted.
@@ -781,7 +795,9 @@ function mel_catv_open($rows, $limit)
     $old = $sorted;
     $start = microtime(true);
     $is_down = false;
-    foreach ($cut + $none + $old + $slow as $rid => $row)
+    // No internet (mel_net_skip): only the rows with no copy asked.
+    $off = $limit >= MEL_CATV_MIN_S && ($cut || $old || $slow) && mel_net_skip('row refresh');
+    foreach ($off ? $none : $cut + $none + $old + $slow as $rid => $row)
     {
         $left = $limit - (microtime(true) - $start);
         if ($left < MEL_CATV_MIN_S)
@@ -794,7 +810,7 @@ function mel_catv_open($rows, $limit)
         if ($is_down)
             break;
     }
-    if ($is_down)
+    if ($is_down || $off)
     {
         foreach ($old + $slow as $rid => $row)
         {
@@ -1069,10 +1085,13 @@ function mel_catv_row_note($row, $lang, $note)
 function mel_catv_row_now($row, $lang, $limit, $timeout_down = true)
 {
     $rid = mel_catv_rid($row);
-    $ready = isset(MelCat::$lists[$rid]) && MelCat::$lists[$rid]['tiles'] && mel_cat_state_fresh(MelCat::$lists[$rid]['st']);
-    if (mel_catv_is_cut($rid) && !mel_catv_is_down())
+    $copy = isset(MelCat::$lists[$rid]) && MelCat::$lists[$rid]['tiles'];
+    $ready = $copy && mel_cat_state_fresh(MelCat::$lists[$rid]['st']);
+    // No internet (mel_net_skip): an old copy or a listing in memory is not asked anew.
+    $hold = mel_catv_is_down() || (!$ready && ($copy || mel_catv_is_cut($rid)) && mel_net_skip('row refresh'));
+    if (mel_catv_is_cut($rid) && !$hold)
         mel_catv_load_next($rid, $limit);
-    else if (!$ready && !mel_catv_is_empty($rid) && !mel_catv_is_down())
+    else if (!$ready && !mel_catv_is_empty($rid) && !$hold)
         mel_catv_load_first($row, $limit, $timeout_down);
     if (isset(MelCat::$lists[$rid]) && MelCat::$lists[$rid]['tiles'])
     {
@@ -1558,14 +1577,14 @@ function mel_catv_main_view($media_url, $sel_state)
     $rows_t0 = $start;
     if (!$rows)
     {
-        $new = mel_cat_manifest_fetch(MEL_CATV_MANIFEST_S);
+        $new = mel_catv_manifest_get(MEL_CATV_MANIFEST_S);
         $rows = $new['rows'];
         $manifest_done = true;
         $rows_t0 = microtime(true);
         if (!$rows)
             return mel_catv_message_view('cat_unavailable', $lang, $media_url);
     }
-    else if (!$loading && !$manifest_done && !mel_catv_is_down())
+    else if (!$loading && !$manifest_done && !mel_catv_is_down() && !mel_net_skip('manifest refresh'))
     {
         $new = mel_catv_manifest_refresh(MEL_CATV_REFRESH_S);
         $manifest_done = true;
@@ -1681,7 +1700,7 @@ function mel_catv_main_view($media_url, $sel_state)
     if ($loading)
     {
         $left = MEL_CATV_OPEN_S - (microtime(true) - $rows_t0);
-        if (!$manifest_done && $left >= 1 && !mel_catv_is_down())
+        if (!$manifest_done && $left >= 1 && !mel_catv_is_down() && !mel_net_skip('manifest refresh'))
             mel_catv_manifest_refresh(min(intval($left), MEL_CATV_REFRESH_S));
     }
     // The lazy pairs: r24 on the time left of the opening; r25 at the tick of the timer of the screen (mel_pg_tick_set).
@@ -1721,6 +1740,11 @@ function mel_catv_first_step()
     {
         MelCat::$first_due = null;
         mel_log('catalog: first row: tick: no request, the server down; the copy stays');
+        return false;
+    }
+    if (mel_net_skip('first row'))
+    {
+        MelCat::$first_due = null;
         return false;
     }
     $rid = mel_catv_rid($row);
