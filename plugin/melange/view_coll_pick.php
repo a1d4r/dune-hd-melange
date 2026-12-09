@@ -47,7 +47,7 @@ function mel_cv_opt_label($f, $o, $lang)
 }
 
 // The label of the chip of field $f of the filter with its options $on (ids) in language $lang: the labels of the
-// options (mel_cv_opt_label) by ", ", of the rating «IMDb от 7», of the years before the oldest decade «до 1980-х»; cut
+// options (mel_cv_opt_label) by ", ", of the rating «IMDb от 7», of the years before the oldest decade «до 1940-х»; cut
 // with "…" to MEL_K_WALL_CHIP_TEXT_W in the text of a chip (MEL_K_PX_BTN_SM; two genres go whole).
 /**
  * @param string $f
@@ -79,25 +79,10 @@ function mel_cv_of_line($v, $lang)
     return str_replace(array('{n}', '{m}'), array(strval($v['n']), strval($v['total'])), mel_tr($lang, 'coll_count_of'));
 }
 
-// The options of field years of the collection of view $v with a title of it (all of it, whatever the filter: the lines
-// do not come and go with the other fields) - the mask of their bits (mel_coll_fields).
-/**
- * @param MelCollView $v
- * @return int
- */
-function mel_cv_years_had($v)
-{
-    $p = mel_coll_prep($v['recs']);
-    $m = 0;
-    foreach ($p['ms'][intval(array_search('years', array_keys(mel_coll_fields()), true))] as $x)
-        $m |= $x;
-    return $m;
-}
-
 // The options of field $f of view $v as the check list of its submenu: each its label, its count (of dur «к 23:20 · 32»:
 // the local time it ends, none when not read, mel_coll_until), checked by the filter of the view (its chips), in grey
 // of a count 0; the genres by their count, the first first of equal ones; of the years none of a decade (or «Раньше»)
-// of no title of the collection (mel_cv_years_had), unless checked.
+// of no title of the collection (mel_coll_years_had), unless checked.
 /**
  * @param MelCollView $v
  * @param string $f
@@ -114,7 +99,7 @@ function mel_cv_pick_opts($v, $f, $lang)
             $on = array_flip($c[1]);
     }
     $out = $n = $at = array();
-    $had = $f === 'years' ? mel_cv_years_had($v) : -1;
+    $had = $f === 'years' ? mel_coll_years_had(mel_coll_prep($v['recs'])) : -1;
     foreach ($fields[$f]['opts'] as $i => $o)
     {
         if (!($had & (1 << $i)) && !isset($on[$o]))

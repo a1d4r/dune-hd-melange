@@ -703,12 +703,26 @@ function mel_coll_marks($items, $sort, $recs, $fr)
     return $out;
 }
 
+// The options of field years (mel_coll_fields) with a title of the collection (all of it, whatever the filter) by its
+// prep $p (mel_coll_prep) - the mask of their bits.
+/**
+ * @param array{gen: int, fr: array<string, MelCollFr>, names: array<string, list<string>>, ms: list<list<int>>, ms_rev: int, o: array<string, list<int|string>>} $p
+ * @return int
+ */
+function mel_coll_years_had($p)
+{
+    $m = 0;
+    foreach ($p['ms'][intval(array_search('years', array_keys(mel_coll_fields()), true))] as $x)
+        $m |= $x;
+    return $m;
+}
+
 // The view of the collection for a screen, all a request needs at once: the records and the badges (mel_coll_recs,
 // mel_coll_seen), the franchises (mel_coll_prep), the titles shown of the filter $state (field => mask of its options,
 // mel_coll_fields: some of a field - any of them, the fields - all of them; the screen keeps it), in the order $sort
 // (mel_coll_order; mel_coll_sorts, another - title) of those of the search $q (a word of title or orig starts with it,
 // case and ё not minded, the name of the collection of TMDB of a title too; those whose name starts with it first; ''
-// - none). A mask of a field cut to its options; not a
+// - none). A mask of a field cut to its options, every option on (of years every one of a title) - none; not a
 // number (mel_coll_int) or below 0 - none (but of genre: "other" is bit 31, of the sign on a 32-bit PHP). By title of no
 // filter, or of the type alone with no search, the parts of a franchise one item ("c:<c_id>", there when a part of it
 // is shown), else each one. sort, q - the order taken and the search
@@ -745,8 +759,10 @@ function mel_coll_view($state, $sort, $q)
         foreach ($d['opts'] as $i => $o)
             $all |= 1 << $i;
         $m = $m < 0 && $f !== 'genre' ? 0 : $m & $all;
-        // Every option on is the field off: else a title of none of them (no year, no genre) would be left out.
-        $sel[] = $m = $m === $all ? 0 : $m;
+        // Every option on is the field off: else a title of none of them (no year, no genre) would be left out; of the
+        // years every one of a title of the collection (the panel shows only them, mel_cv_pick_opts).
+        $had = $f === 'years' && $m !== 0 ? mel_coll_years_had($p) : -1;
+        $sel[] = $m = $m === $all || ($had >= 0 && ($m & $had) === $had) ? 0 : $m;
         $on = array();
         foreach ($d['opts'] as $i => $o)
         {
