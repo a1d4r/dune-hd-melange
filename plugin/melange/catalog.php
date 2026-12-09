@@ -520,23 +520,25 @@ function mel_cat_manifest()
     return array('rows' => $c['rows'], 'stale' => (bool) $c['rows'], 'err' => $new['err']);
 }
 
-// The keys of cat_rows of rows the server moved: old key => new key. The rows of length moved from TMDB discover
-// (with_runtime matches the runtime of any translation: films of 2.5 h in "up to 90 min") to lists of MDBList.
+// The rows of length of movies moved from TMDB discover (with_runtime matches the runtime of any translation: films
+// of 2.5 h in "up to 90 min") to lists of MDBList. The name of such a row by its key of cat_rows: runtime.<x> of
+// movie/tmdb.discover.movie.runtime.<x> and of movie/mdblist.<list>.runtime.<x>, '' for any other key.
 /**
- * @return array<string, string>
+ * @param mixed $key
+ * @return string
  */
-function mel_cat_moved()
+function mel_cat_runtime_name($key)
 {
-    return array(
-        'movie/tmdb.discover.movie.runtime.short' => 'movie/mdblist.254247.runtime.short',
-        'movie/tmdb.discover.movie.runtime.standard' => 'movie/mdblist.254253.runtime.standard',
-        'movie/tmdb.discover.movie.runtime.long' => 'movie/mdblist.254250.runtime.long',
-        'movie/tmdb.discover.movie.runtime.epic' => 'movie/mdblist.254251.runtime.epic');
+    if (is_string($key) && preg_match('~^movie/(?:tmdb\.discover\.movie|mdblist\.[0-9]+)\.(runtime\.(?:short|standard|long|epic))$~', $key, $m))
+        return $m[1];
+    return '';
 }
 
-// cat_rows $chosen by the rows $rows of the manifest: an old key of mel_cat_moved not in $rows, its new one there,
-// is the new one at its place; a key twice then once, at its first place. None moved: $chosen as it is (the server
-// not switched yet, no rows). settings.json keeps the old keys: the server may switch back.
+// cat_rows $chosen by the rows $rows of the manifest: a row of length (mel_cat_runtime_name) not in $rows is the one
+// row of $rows with its name, at its place: old -> new, new -> old (the server went back), list N -> list M (the list
+// made anew). Two rows of the name or none: kept. A key twice then once, at its first place. None moved: $chosen as
+// it is. settings.json is not rewritten on purpose: the server may go back. Remove this only when a version rewrites
+// cat_rows, or when it is decided that the rows of length may go for those who never opened the choice of rows.
 /**
  * @param mixed $chosen
  * @param list<array{key: string}> $rows
@@ -547,17 +549,23 @@ function mel_cat_rows_moved($chosen, $rows)
     if (!is_array($chosen))
         return $chosen;
     $has = array();
+    $named = array();
     foreach ($rows as $r)
+    {
         $has[$r['key']] = true;
-    $map = mel_cat_moved();
+        $n = mel_cat_runtime_name($r['key']);
+        if ($n !== '')
+            $named[$n][$r['key']] = true;
+    }
     $out = array();
     $seen = array();
     $moved = false;
     foreach ($chosen as $k)
     {
-        if (is_string($k) && isset($map[$k]) && !isset($has[$k]) && isset($has[$map[$k]]))
+        $n = mel_cat_runtime_name($k);
+        if ($n !== '' && !isset($has[$k]) && isset($named[$n]) && count($named[$n]) === 1)
         {
-            $k = $map[$k];
+            $k = key($named[$n]);
             $moved = true;
         }
         if (is_string($k) && isset($seen[$k]))
