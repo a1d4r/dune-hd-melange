@@ -338,7 +338,7 @@ export function setupRows(page: Page, api: Api, changed: () => void): void {
     state = "going";
     retry.hidden = true;
     show(status, "hint", [texts.rowsLoading]);
-    api.catRows().then((result) => {
+    api.catRows(field.value).then((result) => {
       state = "none";
       if (result.kind !== "data" || !result.data.ok || !result.data.rows.length) {
         show(status, "err", [result.kind !== "data" ? failureText(texts, result) : texts.rowsNoList]);
@@ -346,13 +346,15 @@ export function setupRows(page: Page, api: Api, changed: () => void): void {
         return;
       }
       state = "here";
-      const { rows, stale } = result.data;
+      // The field by the rows of the server (a row it moved: its new key), the field itself as it is till a change.
+      const { rows, stale } = result.data,
+        value = result.data.chosen ?? field.value;
       for (const row of rows) rowOf.set(row.key, row);
       if (stale) show(status, "warn", [texts.rowsStale]);
       else status.textContent = "";
       for (const tab of TABS) {
         for (const [name, text, on] of OWN) rowOf.set(tab + "/" + name, { key: tab + "/" + name, name: texts[text], group: name, tab: tab, home: on });
-        chosen[tab] = chosenKeys(rows, field.value, tab);
+        chosen[tab] = chosenKeys(rows, value, tab);
         buildGroups(
           rows.filter((row) => row.tab === tab),
           parts[tab].groups,

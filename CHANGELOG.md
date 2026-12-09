@@ -3,6 +3,7 @@
 **English version**
 
 ## Unreleased
+- The rows of the Runtime group in the catalog («До 90 минут», Up to 90 minutes, and the rest) will come from MDBList lists, which count the runtime correctly. Until now, long films turned up in «До 90 минут» too. If you picked these rows, they stay in your set.
 - **More decades in the Collection filter.** "Years" in "Filter" now goes back to the 1940s, and "Earlier" means before 1940 (it used to mean before 1980). Decades with no titles in your collection are left out of the list. Ticking every decade that has titles turns the years filter off, the same as "Any".
 
 ## 0.77.3 — 08.12.2026
@@ -452,6 +453,7 @@ First public release. What it does:
 **Russian version**
 
 ## Не выпущено
+- Ряды группы «Длительность» в каталоге («До 90 минут» и другие) будут браться из списков MDBList: там длительность считается верно. Раньше в «До 90 минут» попадали и длинные фильмы. Если вы выбрали эти ряды, они останутся в вашем наборе.
 - **Больше десятилетий в «Коллекции».** В «Годах» кнопки «Подобрать» теперь есть десятилетия до 1940-х, а «Раньше» означает до 1940 года (было до 1980). Десятилетий, где в вашей коллекции нет ни фильма, ни сериала, в списке нет. Если отметить все десятилетия, где что-то есть, фильтр по годам снимается, как при «Любые».
 
 ## 0.77.3 — 08.12.2026

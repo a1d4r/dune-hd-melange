@@ -59,7 +59,8 @@ function mel_cgi_cat_same($dir, $a, $b)
 
 // JSON {ok: there is a list, stale: it is the last good copy, rows}: of a row only
 // what the screen shows, tab: its part of the screen (mel_cat_row_tab). The UUID of the
-// catalog never goes out, should the server put it in a name.
+// catalog never goes out, should the server put it in a name. cat_rows posted (the field of the
+// page): chosen - its keys by these rows (mel_cat_rows_moved), the page shows them.
 function mel_cgi_cat_rows_post($dir)
 {
     $GLOBALS['MEL_CGI_DATA'] = $dir;
@@ -72,5 +73,8 @@ function mel_cgi_cat_rows_post($dir)
         mel_cgi_log('cat_rows: bad data');
         $rows = array();
     }
-    mel_cgi_json(200, array('ok' => (bool) $rows, 'stale' => $rows && $m['stale'], 'rows' => $rows));
+    $out = array('ok' => (bool) $rows, 'stale' => $rows && $m['stale'], 'rows' => $rows);
+    if (isset($_POST['cat_rows']))
+        $out['chosen'] = implode(' ', mel_cat_rows_moved(explode(' ', mel_cgi_param($_POST, 'cat_rows')), $rows));
+    mel_cgi_json(200, $out);
 }
