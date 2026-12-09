@@ -287,7 +287,7 @@ class Mel
 // The secrets of the settings and of stream URLs hidden, the login and the password of any URL (common.php).
 function mel_mask($s)
 {
-    return mel_mask_secrets(mel_mask_cred(strval($s)), Mel::$settings['base'], Mel::$settings['jrm'], Mel::$settings['pw'],
+    return mel_mask_secrets(strval($s), Mel::$settings['base'], Mel::$settings['jrm'], Mel::$settings['pw'],
         Mel::$settings['aio'], Mel::$settings['hosts']);
 }
 

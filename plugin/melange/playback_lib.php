@@ -310,23 +310,23 @@ function mel_lib_start($copies, $first, $first_pos, $pos, $auto, $f_packs = arra
         $dur = 0.0;
         $wait = MEL_LIB_HERE_S;
         $got = $try;
-        $here = '';
         if ($try['url'] === '' && mel_lib_atv())
         {
             $late = false;
-            $url = isset($try['shell_url']) ? '' : mel_lib_atv_url($try);
-            $got = isset($try['shell_url']) || $url !== '' ? array('url' => $url) + $try : null;
+            $got = mel_lib_atv_url($try);
             $here = $got ? 'yes' : 'no';
             mel_log("library: here {$try['key']} " . ($got ? 'not checked, atv' : 'no network folder, atv'));
         }
-        else if ($try['url'] === '')
+        else
         {
-            $t = microtime(true);
-            $got = mel_lib_mount($try, MEL_LIB_MOUNT_S, $late);
-            $wait = max(1.0, MEL_LIB_HERE_S - (microtime(true) - $t));
-        }
-        if ($here === '')
+            if ($try['url'] === '')
+            {
+                $t = microtime(true);
+                $got = mel_lib_mount($try, MEL_LIB_MOUNT_S, $late);
+                $wait = max(1.0, MEL_LIB_HERE_S - (microtime(true) - $t));
+            }
             $here = $got ? mel_lib_here($got, $mkv, $dur, $wait) : 'slow';
+        }
         if ($got && $here === 'yes')
         {
             $i = 0;

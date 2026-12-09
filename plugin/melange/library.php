@@ -384,7 +384,8 @@ function mel_lib_smb_dir_lower($dir)
 
 // network_folders.properties (do_reload_network_folders of the shell) -> nf
 // id => MelLibNf. Only the keys id, name, type, server and directory are
-// kept: the login and the password of a folder never get into an array.
+// kept: the login and the password of a folder never get into an array. A
+// folder of a protocol not 0 (udp) or 1 (tcp) skipped, as by the shell.
 /**
  * @param string $err
  * @return array<string, MelLibNf>
@@ -401,7 +402,7 @@ function mel_lib_network_folders(&$err)
     $p = array();
     foreach (explode("\n", $doc) as $line)
     {
-        if (preg_match('/^\s*((?:id|name|type|server|directory)\.[0-9]+) *= *(.*)$/', $line, $m))
+        if (preg_match('/^\s*((?:id|name|type|server|directory|protocol)\.[0-9]+) *= *(.*)$/', $line, $m))
             $p[$m[1]] = trim($m[2]);
     }
     $res = array();
@@ -412,7 +413,9 @@ function mel_lib_network_folders(&$err)
         $type = isset($p["type.$n"]) ? intval($p["type.$n"]) : 0;
         $server = isset($p["server.$n"]) ? $p["server.$n"] : '';
         $dir = isset($p["directory.$n"]) ? $p["directory.$n"] : '';
-        if ($id === '' || $name === '' || $server === '' || $dir === '' || ($type !== 0 && $type !== 1))
+        $proto = isset($p["protocol.$n"]) ? intval($p["protocol.$n"]) : 0;
+        if ($id === '' || $name === '' || $server === '' || $dir === '' || ($type !== 0 && $type !== 1) ||
+            ($proto !== 0 && $proto !== 1))
             continue;
         $type = $type === 0 ? 'smb' : 'nfs';
         if ($type === 'smb')
@@ -2865,23 +2868,26 @@ function mel_lib_nf_auth($id)
 // of its source (mel_lib_copy_tail). The server and the share of SMB in lower case (mel_lib_network_folders, as the
 // shell reads them), the login and the password as they are, not encoded (as the shell), read now (mel_lib_nf_auth):
 // only in the copy a start gives to vod_play (mel_lib_start -> mel_lib_play), not kept, not logged (mel_mask_cred hides
-// them in a line of the log anyway). '': no network folder of it now.
+// them in a line of the log anyway). -> the copy with that url, as mel_lib_mount; a disc folder (shell_url, its
+// launch_media_url) as it is; null: no network folder of it now.
 /**
  * @param MelLibCopy $copy
- * @return string
+ * @return MelLibCopy|null
  */
 function mel_lib_atv_url($copy)
 {
+    if (isset($copy['shell_url']))
+        return $copy;
     $folder = isset(MelLib::$folders[$copy['folder']]) ? MelLib::$folders[$copy['folder']] : null;
     $nf = $folder ? mel_lib_source_nf($folder, MelLib::$nfs) : null;
     $a = $nf ? mel_lib_nf_auth($nf['id']) : null;
     if (!$folder || !$nf || !$a)
-        return '';
+        return null;
     $tail = mel_lib_copy_tail($copy, $folder);
     if ($nf['type'] === 'nfs')
-        return '/$nfs://' . $nf['server'] . ($nf['dir'] === '/' ? '' : $nf['dir']) . $tail;
+        return array('url' => '/$nfs://' . $nf['server'] . ($nf['dir'] === '/' ? '' : $nf['dir']) . $tail) + $copy;
     $auth = $a['user'] === '' ? '' : ($a['password'] === '' ? "{$a['user']}@" : "{$a['user']}:{$a['password']}@");
-    return '/$smb://' . $auth . $nf['server'] . '/' . $nf['dir'] . $tail;
+    return array('url' => '/$smb://' . $auth . $nf['server'] . '/' . $nf['dir'] . $tail) + $copy;
 }
 
 // The command "mount" of network folder $nf, the dir $dir of it, to file $path, as AbstractIpc::write_request of the
