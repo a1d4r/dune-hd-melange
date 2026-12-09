@@ -1358,6 +1358,38 @@ function mel_mask_pw($s, $pw)
     return $s;
 }
 
+// The userinfo of every URL of $s -> "***:***@" (a login alone too): <scheme>://<anything up to the last "@" before the
+// next "://" or the end of the line (CR, LF, tab)>@, also JSON-escaped (":\/\/"). The shell encodes no login or
+// password of a share (a path of ExFS on Android TV, mel_lib_atv_url): they may hold "@", ":", "/" and spaces. An "@"
+// after a URL of none on the line ("smb://nas/a@b.mkv") takes its host and path to it too: more hidden, none shown. No
+// regex over the userinfo: one pass by strpos and strrpos, a long line of no separator costs nothing.
+/**
+ * @param string $s
+ * @return string
+ */
+function mel_mask_cred($s)
+{
+    if (strpos($s, '@') === false)
+        return $s;
+    $parts = preg_split('~(:(?:\\\\?/){2})~', $s, -1, PREG_SPLIT_DELIM_CAPTURE);
+    if (!is_array($parts))
+        return $s;
+    // $parts: text, separator, text, ...; the text after a separator is the URL up to the next one.
+    for ($i = 2; $i < count($parts); $i += 2)
+    {
+        $before = $parts[$i - 2];
+        $c = substr($before, -1);
+        if ($c === '' || $c === false || !(ctype_alnum($c) || strpos('+.-', $c) !== false))
+            continue;
+        $seg = $parts[$i];
+        $end = strcspn($seg, "\r\n\t");
+        $at = strrpos(substr($seg, 0, $end), '@');
+        if ($at !== false)
+            $parts[$i] = '***:***@' . substr($seg, $at + 1);
+    }
+    return implode('', $parts);
+}
+
 // A log line with the secrets hidden: the manifest base ($base, '' when not
 // set) and each of its long path segments, the key of the own JacRed (in the
 // forms of mel_mask_pw) and its address as
