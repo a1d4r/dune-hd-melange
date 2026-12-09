@@ -92,10 +92,12 @@ func main() {
 		logf("listen %s: %v", *listen, err)
 		os.Exit(1)
 	}
-	p := &proxy{dir: *dir, allow: list, client: client, hosts: hosts, logf: logf, sizes: map[string]int64{}}
+	p := &proxy{dir: *dir, allow: list, client: client, hosts: hosts, logf: logf, sizes: map[string]int64{},
+		ra: newReadAhead(defaultRA, logf)}
 	p.touch()
-	logf("start: %s, mode %s, dns %s, idle %s, roots %s, %s %s/%s", *listen, mode, orNone(*dns), *idle, roots(),
-		runtime.Version(), runtime.GOOS, runtime.GOARCH)
+	logf("start: %s, mode %s, dns %s, idle %s, roots %s, %s %s/%s, read-ahead %d MiB, back %d MiB, memory %d MiB",
+		*listen, mode, orNone(*dns), *idle, roots(), runtime.Version(), runtime.GOOS, runtime.GOARCH,
+		defaultRA.ahead>>20, defaultRA.back>>20, defaultRA.limit>>20)
 	go func() {
 		tick := min(max(*idle/10, 100*time.Millisecond), 15*time.Second)
 		for range time.Tick(tick) {

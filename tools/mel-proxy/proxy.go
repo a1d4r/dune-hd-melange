@@ -74,6 +74,7 @@ type proxy struct {
 	client *http.Client
 	hosts  *hostMap
 	logf   func(format string, args ...any)
+	ra     *readAhead // nil: every request to upstream as it is
 
 	mu    sync.Mutex
 	sizes map[string]int64 // the size of a link by HEAD, for "bytes=-N"
@@ -349,6 +350,10 @@ func (p *proxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		shown += fmt.Sprintf(" as %q", up)
 	}
 	p.logf("%s %s %s, host %s", short(id), r.Method, shown, u.Hostname())
+	if start, whole, ok := openRange(rng); ok && p.ra != nil && r.Method == http.MethodGet && r.Header.Get("If-Range") == "" {
+		p.serveRA(w, r, id, link, shown, start, whole, t0)
+		return
+	}
 	req, err := http.NewRequestWithContext(r.Context(), r.Method, link, nil)
 	if err != nil {
 		http.Error(w, "bad link", http.StatusBadRequest)
@@ -369,6 +374,13 @@ func (p *proxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer resp.Body.Close()
+	code, sent, cerr := p.relay(w, r, resp)
+	p.logDone(id, r.Method, shown, code, sent, t0, resp, cerr, "")
+}
+
+// relay: the answer resp to the player as it is (the headers of passHeaders, the type by mediaType, the body cut to
+// its Content-Range).
+func (p *proxy) relay(w http.ResponseWriter, r *http.Request, resp *http.Response) (int, int64, error) {
 	for _, h := range passHeaders {
 		if v := resp.Header.Get(h); v != "" {
 			w.Header().Set(h, v)
@@ -397,6 +409,11 @@ func (p *proxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 		sent, cerr = io.Copy(w, body)
 	}
+	return resp.StatusCode, sent, cerr
+}
+
+// logDone: the line of a request relayed.
+func (p *proxy) logDone(id, method, shown string, code int, sent int64, t0 time.Time, resp *http.Response, cerr error, tag string) {
 	secs := time.Since(t0).Seconds()
 	note := ""
 	if cerr != nil {
@@ -406,6 +423,6 @@ func (p *proxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if resp.TLS != nil {
 		cipher = ", " + tls.CipherSuiteName(resp.TLS.CipherSuite)
 	}
-	p.logf("%s %s %s: HTTP %d, %d bytes in %.2f s, %.2f MiB/s%s%s", short(id), r.Method, shown, resp.StatusCode, sent,
-		secs, float64(sent)/1048576/max(secs, 0.001), cipher, note)
+	p.logf("%s %s %s: HTTP %d, %d bytes in %.2f s, %.2f MiB/s%s%s%s", short(id), method, shown, code, sent,
+		secs, float64(sent)/1048576/max(secs, 0.001), tag, cipher, note)
 }
