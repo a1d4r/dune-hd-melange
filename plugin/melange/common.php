@@ -1358,13 +1358,15 @@ function mel_mask_pw($s, $pw)
     return $s;
 }
 
-// The userinfo of every URL of $s -> "***:***@" (a login alone too): <scheme>://<anything up to the last "@" before the
-// next "://" or the end of the line (CR, LF)>@, also JSON-escaped (":\/\/"). The shell encodes no login or password of
-// a share (a path of ExFS on Android TV, mel_lib_atv_url): they may hold "@", ":", "/", spaces and tabs. An "@" after a
-// URL of none on the line ("smb://nas/a@b.mkv") takes its host and path to it too: more hidden, none shown. A password
-// with "://" in it is cut there: its part before it shown. No regex over the userinfo: one pass by strpos and
-// strrpos, a long line of no separator costs nothing. Run last in mel_mask_secrets: a secret of the settings with "@"
-// in it ("apikey=K@y…") hidden whole first. No ctype (the PHP of Android TV may have none).
+// The userinfo of every URL of $s -> "***:***@" (a login alone too), also JSON-escaped (":\/\/"). smb:// and nfs://
+// (with "/$" or not): <anything up to the last "@" before the next "://" or the end of the line (CR, LF)>@. The shell
+// encodes no login or password of a share (a path of ExFS on Android TV, mel_lib_atv_url): they may hold "@", ":",
+// "/", spaces and tabs. An "@" after such a URL of none on the line ("smb://nas/a@b.mkv") takes its host and path to it
+// too: more hidden, none shown. A password with "://" in it is cut there: its part before it shown. Other schemes: the
+// userinfo only before the first "/", "?", "#", "\", space or quote after "://" (RFC 3986: none in it), else the URL
+// as it is: an "@" in a path of TorrServer or a field of JSON after a URL kept. No regex over the userinfo: one pass by
+// strcspn and strrpos, a long line of no separator costs nothing. Run last in mel_mask_secrets: a secret of the
+// settings with "@" in it ("apikey=K@y…") hidden whole first. No ctype (the PHP of Android TV may have none).
 /**
  * @param string $s
  * @return string
@@ -1383,7 +1385,10 @@ function mel_mask_cred($s)
         if (!preg_match('~^[A-Za-z0-9+.\-]$~', (string) substr($before, -1)))
             continue;
         $seg = $parts[$i];
-        $end = strcspn($seg, "\r\n");
+        $sch = strtolower((string) substr($before, -3));
+        $k = strlen($before);
+        $share = ($sch === 'smb' || $sch === 'nfs') && ($k < 4 || !preg_match('~^[A-Za-z0-9+.\-]$~', $before[$k - 4]));
+        $end = strcspn($seg, $share ? "\r\n" : "/?#\\ \t\"'\r\n");
         $at = strrpos(substr($seg, 0, $end), '@');
         if ($at !== false)
             $parts[$i] = '***:***@' . substr($seg, $at + 1);
