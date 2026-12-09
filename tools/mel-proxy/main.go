@@ -24,6 +24,8 @@ import (
 	"net/http"
 	"os"
 	"runtime"
+	"runtime/debug"
+	"strconv"
 	"strings"
 	"syscall"
 	"time"
@@ -92,12 +94,14 @@ func main() {
 		logf("listen %s: %v", *listen, err)
 		os.Exit(1)
 	}
+	// The heap of Go grows to twice what is live (GOGC 100): up to ~100 MiB of RSS for the 48 MiB of read-ahead.
+	debug.SetMemoryLimit(memLimit)
 	p := &proxy{dir: *dir, allow: list, client: client, hosts: hosts, logf: logf, sizes: map[string]int64{},
 		ra: newReadAhead(defaultRA, logf)}
 	p.touch()
-	logf("start: %s, mode %s, dns %s, idle %s, roots %s, %s %s/%s, read-ahead %d MiB, back %d MiB, memory %d MiB",
+	logf("start: %s, mode %s, dns %s, idle %s, roots %s, %s %s/%s, read-ahead %d MiB, back %d MiB, memory %d MiB, Go limit %d MiB",
 		*listen, mode, orNone(*dns), *idle, roots(), runtime.Version(), runtime.GOOS, runtime.GOARCH,
-		defaultRA.ahead>>20, defaultRA.back>>20, defaultRA.limit>>20)
+		defaultRA.ahead>>20, defaultRA.back>>20, defaultRA.limit>>20, memLimit>>20)
 	go func() {
 		tick := min(max(*idle/10, 100*time.Millisecond), 15*time.Second)
 		for range time.Tick(tick) {
@@ -130,6 +134,23 @@ func roots() string {
 		return "SSL_CERT_FILE missing"
 	}
 	return fmt.Sprintf("SSL_CERT_FILE %d bytes", st.Size())
+}
+
+// memLimit: the soft memory limit of Go, the read-ahead (defaultRA.limit) and some room.
+const memLimit = 72 << 20
+
+// rss: the resident memory of this process ("-" where there is no /proc).
+func rss() string {
+	b, err := os.ReadFile("/proc/self/statm")
+	f := strings.Fields(string(b))
+	if err != nil || len(f) < 2 {
+		return "-"
+	}
+	n, err := strconv.ParseInt(f[1], 10, 64)
+	if err != nil {
+		return "-"
+	}
+	return fmt.Sprintf("%.1f MiB", float64(n*int64(os.Getpagesize()))/1048576)
 }
 
 // cpuTime: the user and system CPU time of this process.

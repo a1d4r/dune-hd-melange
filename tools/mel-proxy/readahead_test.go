@@ -6,6 +6,7 @@ package main
 import (
 	"bufio"
 	"bytes"
+	"context"
 	"errors"
 	"fmt"
 	"io"
@@ -31,8 +32,9 @@ func genBytes(off int64, b []byte) {
 }
 
 type upStub struct {
-	srv  *httptest.Server
-	reqs atomic.Int64
+	srv     *httptest.Server
+	reqs    atomic.Int64
+	stallAt int64 // > 0: the first request sends that many bytes, then nothing, the connection open
 }
 
 // upServer: a file of total bytes served the way of Real-Debrid (application/force-download, "bytes=S-" only); every
@@ -63,6 +65,14 @@ func upServer(t *testing.T, total int64, delay time.Duration, rate float64, brea
 		t0 := time.Now()
 		for off := a; off < total; {
 			n := min(int64(len(buf)), total-off)
+			if u.stallAt > 0 && k == 1 && off-a+n > u.stallAt {
+				n = u.stallAt - (off - a)
+				genBytes(off, buf[:n])
+				w.Write(buf[:n])
+				w.(http.Flusher).Flush()
+				<-r.Context().Done()
+				return
+			}
 			if breakAt > 0 && k == 1 && off-a+n > breakAt {
 				n = breakAt - (off - a)
 				genBytes(off, buf[:n])
@@ -310,7 +320,7 @@ func TestReadAheadMemory(t *testing.T) {
 	const total = 1 << 30
 	up := upServer(t, total, 0, 0, 0)
 	cfg := raConfig{ahead: 1 << 20, back: 256 << 10, skip: 256 << 10, limit: 2 << 20, perID: 3, idle: time.Minute,
-		busyWait: 100 * time.Millisecond}
+		busyWait: 100 * time.Millisecond, stall: 10 * time.Second, cold: 2 * time.Second}
 	g := newRARig(t, up, &cfg)
 	ra := g.p.ra
 	for _, at := range []int64{0, 512 << 20} {
@@ -341,7 +351,7 @@ func TestReadAheadSessionsAndIdle(t *testing.T) {
 	const total = 1 << 30
 	up := upServer(t, total, 0, 0, 0)
 	cfg := raConfig{ahead: 128 << 10, back: 256 << 10, skip: 256 << 10, limit: 8 << 20, perID: 2, idle: time.Second,
-		busyWait: 100 * time.Millisecond}
+		busyWait: 100 * time.Millisecond, stall: 10 * time.Second, cold: 2 * time.Second}
 	g := newRARig(t, up, &cfg)
 	ra := g.p.ra
 	for _, at := range []int64{0, 256 << 20, 768 << 20} {
@@ -401,6 +411,111 @@ func TestReadAheadUpstreamBreak(t *testing.T) {
 	}
 	if !broke {
 		t.Errorf("no line of the break in the log: %v", g.log())
+	}
+}
+
+// (e) The upstream sends 1 MiB and goes silent, the connection open: the session closed as stalled, the request on
+// it ends short, the retry of the player from the same place gets the bytes from a new upstream request.
+func TestReadAheadStall(t *testing.T) {
+	const total = 64 << 20
+	up := upServer(t, total, 0, 0, 0)
+	up.stallAt = 1 << 20
+	cfg := defaultRA
+	cfg.stall = 300 * time.Millisecond
+	g := newRARig(t, up, &cfg)
+	// The player gives up on a request after a while and asks again from where it stopped.
+	get := func(start, n int64) ([]byte, error) {
+		req, _ := http.NewRequest(http.MethodGet, g.srv.URL+"/s/abcdef0123456789/Movie.mkv", nil)
+		req.Header.Set("Range", fmt.Sprintf("bytes=%d-", start))
+		tr := &http.Transport{DisableKeepAlives: true}
+		defer tr.CloseIdleConnections()
+		resp, err := (&http.Client{Transport: tr, Timeout: 3 * time.Second}).Do(req)
+		if err != nil {
+			return nil, err
+		}
+		defer resp.Body.Close()
+		return io.ReadAll(io.LimitReader(resp.Body, n))
+	}
+	b, err := get(0, 2<<20)
+	if err == nil || len(b) != 1<<20 {
+		t.Fatalf("over the stall: %d bytes, error %v; want 1 MiB and an error", len(b), err)
+	}
+	b, err = get(1<<20, 300<<10)
+	want := make([]byte, 300<<10)
+	genBytes(1<<20, want)
+	if err != nil || !bytes.Equal(b, want) {
+		t.Fatalf("the retry: %d bytes, error %v; want 300 KiB of the file", len(b), err)
+	}
+	if n := up.reqs.Load(); n != 2 {
+		t.Errorf("upstream requests %d, want 2", n)
+	}
+	if l := strings.Join(g.log(), "\n"); !strings.Contains(l, "s1 closed (stalled") {
+		t.Errorf("no line of the stalled session: %s", l)
+	}
+}
+
+// A request that the player drops before the headers of the upstream (a miss): the upstream request canceled, not
+// left to finish on its own.
+func TestReadAheadMissCanceled(t *testing.T) {
+	gone := make(chan struct{})
+	up := &upStub{}
+	up.srv = httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		up.reqs.Add(1)
+		select {
+		case <-r.Context().Done():
+			close(gone)
+		case <-time.After(10 * time.Second):
+		}
+	}))
+	t.Cleanup(up.srv.Close)
+	g := newRARig(t, up, &defaultRA)
+	ctx, cancel := context.WithTimeout(context.Background(), 200*time.Millisecond)
+	defer cancel()
+	req, _ := http.NewRequestWithContext(ctx, http.MethodGet, g.srv.URL+"/s/abcdef0123456789/Movie.mkv", nil)
+	req.Header.Set("Range", "bytes=0-")
+	if resp, err := (&http.Client{Transport: &http.Transport{DisableKeepAlives: true}}).Do(req); err == nil {
+		resp.Body.Close()
+		t.Fatal("an answer, want the request dropped")
+	}
+	select {
+	case <-gone:
+	case <-time.After(3 * time.Second):
+		t.Fatal("the upstream request not canceled 3 s after the player dropped its request")
+	}
+}
+
+// A session the player left (a seek elsewhere) stops reading ahead after cfg.cold with no request.
+func TestReadAheadCold(t *testing.T) {
+	const total = 256 << 20
+	up := upServer(t, total, 0, 4<<20, 0)
+	cfg := defaultRA
+	cfg.cold = 100 * time.Millisecond
+	g := newRARig(t, up, &cfg)
+	b, resp, err := g.fetch(t, 0, 100<<10)
+	if err != nil {
+		t.Fatal(err)
+	}
+	check(t, b, resp, 0, total)
+	g.settle(t)
+	ra := g.p.ra
+	time.Sleep(300 * time.Millisecond)
+	ra.mu.Lock()
+	end := ra.all[0].end
+	ra.mu.Unlock()
+	time.Sleep(500 * time.Millisecond)
+	ra.mu.Lock()
+	end2 := ra.all[0].end
+	ra.mu.Unlock()
+	if end2 != end || end >= 4<<20 {
+		t.Errorf("read ahead with no request: %d, then %d bytes; want it stopped under 4 MiB", end, end2)
+	}
+	b, resp, err = g.fetch(t, 100<<10, 300<<10)
+	if err != nil {
+		t.Fatal(err)
+	}
+	check(t, b, resp, 100<<10, total)
+	if n := up.reqs.Load(); n != 1 {
+		t.Errorf("upstream requests %d, want 1", n)
 	}
 }
 

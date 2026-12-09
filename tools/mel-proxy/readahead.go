@@ -33,10 +33,12 @@ type raConfig struct {
 	perID    int           // the most sessions of one id (the start and the tail of a file, a seek)
 	idle     time.Duration // close a session with no request this long
 	busyWait time.Duration // a request for a session busy with another request waits this long, then opens its own
+	stall    time.Duration // close a session whose upstream sent no byte this long (while read, not while it waits)
+	cold     time.Duration // a session with no request this long reads no further ahead (left after a seek)
 }
 
 var defaultRA = raConfig{ahead: 16 << 20, back: 4 << 20, skip: 2 << 20, limit: 48 << 20, perID: 3,
-	idle: 30 * time.Second, busyWait: 500 * time.Millisecond}
+	idle: 30 * time.Second, busyWait: 500 * time.Millisecond, stall: 8 * time.Second, cold: 2 * time.Second}
 
 // readAhead: the sessions of the proxy. One mutex and one cond for all of them: a few sessions, a few requests a
 // second.
@@ -60,10 +62,12 @@ type raSession struct {
 	src        io.ReadCloser // the bytes of the file from base on, in order
 	cancel     context.CancelFunc
 	chunks     [][]byte
-	base, end  int64 // the file offsets of the first byte of the chunks and past the last one
-	pos        int64 // where the player is: the end of what the last request sent
-	busy       bool  // a request is being served
-	done       bool  // src ended at total
+	base, end  int64     // the file offsets of the first byte of the chunks and past the last one
+	pos        int64     // where the player is: the end of what the last request sent
+	busy       bool      // a request is being served
+	reading    bool      // fill is in src.Read
+	progress   time.Time // when fill went into src.Read or got bytes from it
+	done       bool      // src ended at total
 	closed     bool
 	t0, last   time.Time
 	reqs       int
@@ -73,11 +77,21 @@ type raSession struct {
 func newReadAhead(cfg raConfig, logf func(string, ...any)) *readAhead {
 	ra := &readAhead{cfg: cfg, logf: logf, stop: make(chan struct{})}
 	ra.cond = sync.NewCond(&ra.mu)
-	go ra.janitor(min(max(cfg.idle/4, 10*time.Millisecond), 5*time.Second))
+	go ra.janitor(min(max(min(cfg.idle, cfg.stall)/4, 10*time.Millisecond), 5*time.Second))
 	return ra
 }
 
-// janitor: closes the sessions with no request for cfg.idle.
+// closeStalledLocked: closes the sessions whose upstream sent nothing for cfg.stall; the requests waiting for their
+// bytes end, the next request from there opens a new upstream request.
+func (ra *readAhead) closeStalledLocked() {
+	for _, s := range append([]*raSession(nil), ra.all...) {
+		if s.reading && time.Since(s.progress) >= ra.cfg.stall {
+			ra.closeLocked(s, fmt.Sprintf("stalled at %d, nothing for %.0f s", s.end, time.Since(s.progress).Seconds()))
+		}
+	}
+}
+
+// janitor: closes the sessions with no request for cfg.idle and the stalled ones.
 func (ra *readAhead) janitor(tick time.Duration) {
 	t := time.NewTicker(tick)
 	defer t.Stop()
@@ -88,6 +102,7 @@ func (ra *readAhead) janitor(tick time.Duration) {
 		case <-t.C:
 		}
 		ra.mu.Lock()
+		ra.closeStalledLocked()
 		for _, s := range append([]*raSession(nil), ra.all...) {
 			if !s.busy && time.Since(s.last) >= ra.cfg.idle {
 				ra.closeLocked(s, "idle")
@@ -150,6 +165,7 @@ func (ra *readAhead) acquire(ctx context.Context, id, link string, start int64) 
 	ra.mu.Lock()
 	defer ra.mu.Unlock()
 	for {
+		ra.closeStalledLocked()
 		var free, buffered *raSession
 		busy := false
 		for _, s := range ra.all {
@@ -228,13 +244,14 @@ func (ra *readAhead) open(id, link string, start, total int64, resp *http.Respon
 }
 
 // fill: reads src into the chunks of s, up to cfg.ahead past the player, within cfg.limit for all the sessions
-// (over it - the oldest idle session goes; none - waits, unless the player waits for the bytes of s).
+// (over it - the oldest idle session goes; none - waits, unless the player waits for the bytes of s); a session
+// with no request for cfg.cold waits for one.
 func (ra *readAhead) fill(s *raSession) {
 	defer s.src.Close()
 	for {
 		ra.mu.Lock()
 		for !s.closed && !s.done {
-			if s.end-s.pos < ra.cfg.ahead {
+			if s.end-s.pos < ra.cfg.ahead && (s.busy || time.Since(s.last) < ra.cfg.cold) {
 				k := len(s.chunks)
 				if (k > 0 && len(s.chunks[k-1]) < raChunk) || ra.held+raChunk <= ra.cfg.limit || (s.busy && s.pos >= s.end) {
 					break
@@ -256,10 +273,12 @@ func (ra *readAhead) fill(s *raSession) {
 			k++
 		}
 		c := s.chunks[k-1]
+		s.reading, s.progress = true, time.Now()
 		ra.mu.Unlock()
 		// Only the bytes past len(c) are written here; the requests read below it.
 		n, err := s.src.Read(c[len(c):cap(c)])
 		ra.mu.Lock()
+		s.reading = false
 		if s.closed {
 			ra.mu.Unlock()
 			return
@@ -327,8 +346,8 @@ func (ra *readAhead) closeLocked(s *raSession, why string) {
 	if !s.busy {
 		ra.releaseLocked(s)
 	}
-	ra.logf("%s s%d closed (%s): %d requests, %.1f MiB to the player, %.1f MiB from upstream in %.0f s", short(s.id),
-		s.n, why, s.reqs, float64(s.sent)/1048576, float64(s.read)/1048576, time.Since(s.t0).Seconds())
+	ra.logf("%s s%d closed (%s): %d requests, %.1f MiB to the player, %.1f MiB from upstream in %.0f s, RSS %s",
+		short(s.id), s.n, why, s.reqs, float64(s.sent)/1048576, float64(s.read)/1048576, time.Since(s.t0).Seconds(), rss())
 	ra.cond.Broadcast()
 }
 
@@ -398,7 +417,9 @@ func (p *proxy) serveRA(w http.ResponseWriter, r *http.Request, id, link, shown 
 	if s != nil {
 		tag = fmt.Sprintf(", hit s%d %+d KiB", s.n, delta/1024)
 	} else {
+		// Until the headers the request is the player's (it drops it - canceled), then the session's.
 		ctx, cancel := context.WithCancel(context.Background())
+		stop := context.AfterFunc(r.Context(), cancel)
 		req, err := http.NewRequestWithContext(ctx, http.MethodGet, link, nil)
 		if err != nil {
 			cancel()
@@ -410,6 +431,10 @@ func (p *proxy) serveRA(w http.ResponseWriter, r *http.Request, id, link, shown 
 			req.Header.Set("User-Agent", v)
 		}
 		resp, err := p.client.Do(req)
+		if !stop() && err == nil {
+			resp.Body.Close()
+			err = r.Context().Err()
+		}
 		if err != nil {
 			cancel()
 			p.logf("%s GET %s: error %s, %.2f s -> 502", short(id), shown, cleanErr(err), time.Since(t0).Seconds())
