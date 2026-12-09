@@ -596,7 +596,8 @@ define('MEL_NET_DNS_ERR', 'curl 6: DNS not answering, not asked');
 // curl_multi failed in this php_server (mel_net_multi): one by one since. The mark of a DNS that does not answer
 // (mel_net_dns_note; memory of php_server, as MelCat::$down): dns_host, dns_host_at - the host whose name did not
 // resolve in time and time() of it (a DNS of its own, a DDNS of JacRed or Lampac; '', 0 none); dns_down - time() a
-// second host did within MEL_NET_DNS_DOWN_S of the first (0 none): no host name asked. dns_on: the mark set and read;
+// second host did within MEL_NET_DNS_DOWN_S of the first, or any within 2 * MEL_NET_DNS_DOWN_S of the last such mark
+// (0 none): no host name asked. dns_on: the mark set and read;
 // the settings page turns it off (a check there is a request of its own, not one of many). Outside the mark (their own
 // curl, servers of the user, mostly by an IP address in his network): mel_ts_call, mel_trm_call, mel_syn_call,
 // mel_mt_call, mel_http_post.
@@ -660,9 +661,23 @@ function mel_net_dns_skip($url)
         (mel_net_dns_fresh(MelHttp::$dns_host_at) && mel_net_host($url) === MelHttp::$dns_host) ? MEL_NET_DNS_ERR : '';
 }
 
+// A mark of time() $t was on at time() $at, or within $win s before it (the clock set back: not trusted; 0 none).
+/**
+ * @param int $t
+ * @param int $at
+ * @param int $win
+ * @return bool
+ */
+function mel_net_dns_was($t, $at, $win)
+{
+    return $t > 0 && $t <= time() && $at - $t < $win;
+}
+
 // A request to $url failed with $err ("curl <errno>: <text>") in $s s: a timeout of the resolver (curl 28 "Resolving
-// timed out" or curl 6, MEL_NET_DNS_SLOW_S and more) marks its host; one of another host within MEL_NET_DNS_DOWN_S of
-// it - every host name (MelHttp::$dns_down). "No such name" of a host does not.
+// timed out" or curl 6, MEL_NET_DNS_SLOW_S and more) marks its host; one of another host sent within MEL_NET_DNS_DOWN_S
+// of it (at its start: curl waits for the resolver up to ~50 s) - every host name (MelHttp::$dns_down), as does any
+// sent within 2 * MEL_NET_DNS_DOWN_S of the last mark of every host name (a DNS still dead past it: one hang a minute,
+// not two). "No such name" of a host does not.
 /**
  * @param string $err
  * @param float $s
@@ -675,7 +690,9 @@ function mel_net_dns_note($err, $s, $url)
         (strpos($err, 'curl 28: Resolving timed out') !== 0 && strpos($err, 'curl 6:') !== 0))
         return;
     $h = mel_net_host($url);
-    if (mel_net_dns_fresh(MelHttp::$dns_host_at) && $h !== MelHttp::$dns_host)
+    $at = time() - (int) $s;
+    if ((mel_net_dns_was(MelHttp::$dns_host_at, $at, MEL_NET_DNS_DOWN_S) && $h !== MelHttp::$dns_host) ||
+        mel_net_dns_was(MelHttp::$dns_down, $at, 2 * MEL_NET_DNS_DOWN_S))
         MelHttp::$dns_down = time();
     else
     {

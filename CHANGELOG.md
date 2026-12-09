@@ -4,7 +4,7 @@
 
 ## Unreleased
 - **More decades in the Collection filter.** "Years" in "Filter" now goes back to the 1940s, and "Earlier" means before 1940 (it used to mean before 1980). Decades with no titles in your collection are left out of the list. Ticking every decade that has titles turns the years filter off, the same as "Any".
-- Fixed: when the router lost internet or DNS, the Dune could ignore the remote for up to a minute after "Stop" in the player or when you opened the catalog. While the Dune reports no internet, Melange now shows the saved catalog rows without updating them. If DNS doesn't answer in time, Melange stops contacting servers on the internet for a minute, and the remote no longer hangs on each request.
+- Fixed: when the router lost internet or DNS, the Dune could ignore the remote for up to a minute after "Stop" in the player or when you opened the catalog. While the Dune reports no internet, Melange now shows the saved catalog rows without updating them. If DNS doesn't answer in time for two different servers, Melange stops contacting servers on the internet for a minute, and the remote no longer hangs on each request. If it fails for one server only (such as your own JacRed or Lampac), Melange skips that server for a minute.
 
 ## 0.77.3 — 08.12.2026
 - Fixed: a series on the disk whose episode numbers the Dune didn't recognise (files like `01.Show_I.mkv`) now plays from the disk in the Melange card. Melange takes the episode number from the file name.
@@ -454,7 +454,7 @@ First public release. What it does:
 
 ## Не выпущено
 - **Больше десятилетий в «Коллекции».** В «Годах» кнопки «Подобрать» теперь есть десятилетия до 1940-х, а «Раньше» означает до 1940 года (было до 1980). Десятилетий, где в вашей коллекции нет ни фильма, ни сериала, в списке нет. Если отметить все десятилетия, где что-то есть, фильтр по годам снимается, как при «Любые».
-- Исправлено: когда у роутера пропадал интернет или DNS, Дюна после «Стоп» в плеере или при открытии каталога до минуты не реагировала на пульт. Пока Дюна сообщает, что интернета нет, Melange теперь показывает сохранённые ряды каталога и не обновляет их. Если DNS не ответил вовремя, Melange минуту не обращается к серверам в интернете, и пульт больше не зависает на каждом запросе.
+- Исправлено: когда у роутера пропадал интернет или DNS, Дюна после «Стоп» в плеере или при открытии каталога до минуты не реагировала на пульт. Пока Дюна сообщает, что интернета нет, Melange теперь показывает сохранённые ряды каталога и не обновляет их. Если DNS вовремя не ответил по двум разным серверам, Melange минуту не обращается к серверам в интернете, и пульт больше не зависает на каждом запросе. Если не ответил только по одному (например, по своему JacRed или Lampac), Melange минуту пропускает только этот сервер.
 
 ## 0.77.3 — 08.12.2026
 - Исправлено: сериал на диске, у которого Дюна не распознала номера серий (файлы вида `01.Show_I.mkv`), теперь играет с диска в карточке Melange. Номер серии Melange берёт из имени файла.
