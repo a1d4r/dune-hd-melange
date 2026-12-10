@@ -179,8 +179,10 @@ function mel_cgi_mask_shell($s)
         array('~(nmblookup got server \')[^\']*~', '$1<host>'),
         array('~(net_scanner I: added \S+ - )[^\r\n]+~', '$1<host>'),
         array('~(Nmap scan report for )(?!<ip>)[^\s(]+~', '$1<host>'),
-        // The raw answer of nmblookup: "\tNAME <00> - B <ACTIVE>".
-        array('~^(\s+)\S[^<\r\n]*?(?=\s*<[0-9A-Fa-f]{2}> )~', '$1<host>'),
+        // The raw answer of nmblookup: "\tNAME <00> - B <ACTIVE>": the name up to its last non-space before the
+        // first "<", if that is "<NN> ". In one pass: a lazy name with a lookahead at each char took seconds on an
+        // indent, a word and 100000+ spaces; a backtracked indent hid a line of an indent of 100000+.
+        array('~^(\s++)(?=\S[^<\r\n]*+\s*+<[0-9A-Fa-f]{2}> )\S(?:[^<\r\n]*[^<\s])?~', '$1<host>'),
         array("~$kv\"[^\"\\r\\n]*\"?~i", '$1"<…>"'),
         array("~$kv'[^'\\r\\n]*'?~i", '$1\'<…>\''),
         array('~((?<![A-Za-z0-9_\-])(?:set-)?cookie|(?<![A-Za-z0-9_\-])(?:proxy-)?authorization)(:[ \t]*)(?!["\']<…>)[^\r\n]+~i',
