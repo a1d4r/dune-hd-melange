@@ -330,18 +330,27 @@ func TestSelftestSilentServer(t *testing.T) {
 }
 
 func TestMediaType(t *testing.T) {
-	for _, c := range []struct{ ct, link, want string }{
-		{"application/force-download", "https://x.example/f/a.mkv", "video/x-matroska"},
-		{"application/octet-stream", "https://x.example/f/A.MP4", "video/mp4"},
-		{"", "https://x.example/f/a.m2ts?x=1", "video/mp2t"},
-		{"video/mp4", "https://x.example/f/a.mkv", "video/mp4"},
-		{"audio/flac", "https://x.example/f/a.mkv", "audio/flac"},
-		{"application/force-download", "https://x.example/f/a.iso", "application/force-download"},
-		{"application/octet-stream", "https://x.example/f/noext", "application/octet-stream"},
+	const tb = `attachment; filename="Drive.2011.2160p.mkv"; filename*=UTF-8''Drive.2011.2160p.mkv`
+	for _, c := range []struct{ ct, link, cd, want string }{
+		{"application/force-download", "https://x.example/f/a.mkv", "attachment", "video/x-matroska"},
+		{"application/octet-stream", "https://x.example/f/A.MP4", "", "video/mp4"},
+		{"", "https://x.example/f/a.m2ts?x=1", "", "video/mp2t"},
+		{"video/mp4", "https://x.example/f/a.mkv", "", "video/mp4"},
+		{"audio/flac", "https://x.example/f/a.mkv", "", "audio/flac"},
+		{"application/force-download", "https://x.example/f/a.iso", "", "application/force-download"},
+		{"application/octet-stream", "https://x.example/f/noext", "", "application/octet-stream"},
+		// TorBox (10.12.2026): no extension in the path, the name of the file in Content-Disposition.
+		{"application/octet-stream", "https://x.example/dld/0a1b2c3d-4e5f?token=T", tb, "video/x-matroska"},
+		{"application/octet-stream", "https://x.example/dld/0a1b2c3d-4e5f", `attachment; filename*=UTF-8''%D0%A4%D0%B8%D0%BB%D1%8C%D0%BC.MP4`, "video/mp4"},
+		{"application/octet-stream", "https://x.example/dld/0a1b2c3d-4e5f", `attachment; filename="a.mkv"`, "video/x-matroska"},
+		{"application/octet-stream", "https://x.example/dld/0a1b2c3d-4e5f", `attachment; filename="disc.iso"`, "application/octet-stream"},
+		{"application/octet-stream", "https://x.example/dld/0a1b2c3d-4e5f", `attachment; filename=`, "application/octet-stream"},
+		{"application/octet-stream", "https://x.example/f/a.mp4", `attachment; filename="a.mkv"`, "video/mp4"},
+		{"video/webm", "https://x.example/dld/0a1b2c3d-4e5f", tb, "video/webm"},
 	} {
 		u, _ := url.Parse(c.link)
-		if got := mediaType(c.ct, u); got != c.want {
-			t.Errorf("mediaType(%q, %s) = %q, want %q", c.ct, c.link, got, c.want)
+		if got := mediaType(c.ct, u, c.cd); got != c.want {
+			t.Errorf("mediaType(%q, %s, %q) = %q, want %q", c.ct, c.link, c.cd, got, c.want)
 		}
 	}
 }
@@ -357,6 +366,11 @@ func TestContentTypeFixed(t *testing.T) {
 			w.Header().Set("Content-Type", "application/force-download")
 		case "/file/clip.mp4":
 			w.Header().Set("Content-Type", "video/mp4")
+		case "/dld/0b1c2d3e-uuid":
+			w.Header().Set("Content-Type", "application/octet-stream")
+			w.Header().Set("Content-Disposition", `attachment; filename="Movie.mkv"; filename*=UTF-8''Movie.mkv`)
+			io.WriteString(w, "data")
+			return
 		}
 		w.Header().Set("Content-Disposition", "attachment")
 		io.WriteString(w, "data")
@@ -367,6 +381,7 @@ func TestContentTypeFixed(t *testing.T) {
 		{"ctredir000000001", "/go", "video/x-matroska"},
 		{"ctmp400000000001", "/file/clip.mp4", "video/mp4"},
 		{"ctiso00000000001", "/file/disc.iso", "application/force-download"},
+		{"cttorbox00000001", "/dld/0b1c2d3e-uuid?token=T", "video/x-matroska"},
 	} {
 		writeID(t, dir, c.id, srv.URL+c.path)
 		w := get(t, p, http.MethodGet, "/s/"+c.id+"/x", "")

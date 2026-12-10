@@ -207,7 +207,7 @@ func (ra *readAhead) open(id, link string, start, total int64, resp *http.Respon
 			hdr.Set(h, v)
 		}
 	}
-	if ct := mediaType(resp.Header.Get("Content-Type"), resp.Request.URL); ct != "" {
+	if ct := respType(resp); ct != "" {
 		hdr.Set("Content-Type", ct)
 	}
 	cipher := ""

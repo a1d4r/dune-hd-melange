@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"mime"
 	"net"
 	"net/http"
 	"net/url"
@@ -40,8 +41,10 @@ var extTypes = map[string]string{
 	".mov":  "video/quicktime",
 }
 
-// mediaType: ct if it is video/* or audio/*, else the type by the extension of the path of u, else ct as it is.
-func mediaType(ct string, u *url.URL) string {
+// mediaType: ct if it is video/* or audio/*, else the type by the extension of the path of u, else by the extension of
+// the name of the file in cd, the Content-Disposition of the answer (TorBox: a path with no extension,
+// application/octet-stream), else ct as it is.
+func mediaType(ct string, u *url.URL, cd string) string {
 	t := strings.ToLower(strings.TrimSpace(ct))
 	if strings.HasPrefix(t, "video/") || strings.HasPrefix(t, "audio/") || u == nil {
 		return ct
@@ -49,7 +52,19 @@ func mediaType(ct string, u *url.URL) string {
 	if v, ok := extTypes[strings.ToLower(path.Ext(u.Path))]; ok {
 		return v
 	}
+	// filename*=UTF-8''... decoded into "filename" too.
+	if _, params, err := mime.ParseMediaType(cd); err == nil {
+		if v, ok := extTypes[strings.ToLower(path.Ext(params["filename"]))]; ok {
+			return v
+		}
+	}
 	return ct
+}
+
+// respType: the type for the player of the answer resp: mediaType by the path of its link (the last one after the
+// redirects) and its Content-Disposition.
+func respType(resp *http.Response) string {
+	return mediaType(resp.Header.Get("Content-Type"), resp.Request.URL, resp.Header.Get("Content-Disposition"))
 }
 
 // The request headers passed upstream as they are (Range may be rewritten first).
@@ -387,7 +402,7 @@ func (p *proxy) relay(w http.ResponseWriter, r *http.Request, resp *http.Respons
 		}
 	}
 	// The path of the last link after the redirects.
-	if ct := mediaType(resp.Header.Get("Content-Type"), resp.Request.URL); ct != "" {
+	if ct := respType(resp); ct != "" {
 		w.Header().Set("Content-Type", ct)
 	}
 	// Real-Debrid answers "bytes=N-N" with Content-Range N-N and the whole rest of the file: the body cut to the
