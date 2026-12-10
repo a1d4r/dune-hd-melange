@@ -115,32 +115,35 @@ function mel_px_mode()
     return mel_px_rtd() ? 'on' : 'off';
 }
 
-// $url played not through the proxy: with MEL_PX_EXO on rtd1619 when https_proxy is not "off" and $url is https (a
-// bare https link stands there, ExoPlayer plays it), else as it is.
+// $url played not through the proxy: with MEL_PX_EXO on rtd1619 when https_proxy is not "off" and $url is https (an
+// http one too with $http: it may redirect to https) - a bare https link stands there, ExoPlayer plays it; else as it is.
 /**
  * @param string $url
+ * @param bool $http
  * @return string
  */
-function mel_px_direct($url)
+function mel_px_direct($url, $http = false)
 {
-    return stripos($url, 'https://') === 0 && mel_px_rtd() && mel_px_setting() !== 'off' ? $url . MEL_PX_EXO : $url;
+    return preg_match($http ? '~^https?://~i' : '~^https://~i', $url) && mel_px_rtd() && mel_px_setting() !== 'off' ?
+        $url . MEL_PX_EXO : $url;
 }
 
-// $url of host $host played not through the proxy, as it failed ($why): mel_px_direct, said in the log.
+// $url of host $host played not through the proxy, as it failed ($why): mel_px_direct (with $http), said in the log.
 /**
  * @param string $url
  * @param string $host
  * @param string $why
+ * @param bool $http
  * @return string
  */
-function mel_px_fallback($url, $host, $why)
+function mel_px_fallback($url, $host, $why, $http = false)
 {
-    $d = mel_px_direct($url);
+    $d = mel_px_direct($url, $http);
     mel_log("proxy: $why; $host played " . ($d !== $url ? 'with engine:1' : 'directly'));
     return $d;
 }
 
-// $url of a row its precheck unclear ($why; no redirect to the CDN seen, the link of AIOStreams): on rtd1619 an https
+// $url of a row its precheck unclear ($why; no redirect to the CDN seen, the link of AIOStreams): on rtd1619 an http(s)
 // one with MEL_PX_EXO (it may redirect to https of Debrid; its host is no host of the proxy), said in the log
 // (mel_px_fallback); else as it is.
 /**
@@ -150,8 +153,8 @@ function mel_px_fallback($url, $host, $why)
  */
 function mel_px_unclear($url, $why)
 {
-    return mel_px_direct($url) === $url ? $url :
-        mel_px_fallback($url, strval(parse_url($url, PHP_URL_HOST)), "precheck unclear ($why)");
+    return mel_px_direct($url, true) === $url ? $url :
+        mel_px_fallback($url, strval(parse_url($url, PHP_URL_HOST)), "precheck unclear ($why)", true);
 }
 
 // $url: https, no user or password, its host one of $hosts (a list of MEL_PX_HOSTS) or a subdomain of one.
