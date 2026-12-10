@@ -143,9 +143,10 @@ function mel_px_fallback($url, $host, $why, $http = false)
     return $d;
 }
 
-// $url of a row its precheck unclear ($why; no redirect to the CDN seen, the link of AIOStreams): on rtd1619 an http(s)
-// one with MEL_PX_EXO (it may redirect to https of Debrid; its host is no host of the proxy), said in the log
-// (mel_px_fallback); else as it is.
+// $url of a row its precheck unclear ($why; no redirect to the CDN seen, the link of AIOStreams): on rtd1619 an https
+// one with MEL_PX_EXO (its host is no host of the proxy), an http one too unless the precheck got a 2xx (no answer or a
+// 3xx: it may redirect to https of Debrid; a 2xx is the body of the host itself, plain http the player of Realtek
+// plays), said in the log (mel_px_fallback); else as it is.
 /**
  * @param string $url
  * @param string $why
@@ -153,8 +154,9 @@ function mel_px_fallback($url, $host, $why, $http = false)
  */
 function mel_px_unclear($url, $why)
 {
-    return mel_px_direct($url, true) === $url ? $url :
-        mel_px_fallback($url, strval(parse_url($url, PHP_URL_HOST)), "precheck unclear ($why)", true);
+    $http = strncmp($why, 'HTTP 2', 6) !== 0;
+    return mel_px_direct($url, $http) === $url ? $url :
+        mel_px_fallback($url, strval(parse_url($url, PHP_URL_HOST)), "precheck unclear ($why)", $http);
 }
 
 // $url: https, no user or password, its host one of $hosts (a list of MEL_PX_HOSTS) or a subdomain of one.
@@ -323,20 +325,22 @@ function mel_px_cmd($dns)
 }
 
 // The proxy started (the binary installed, its log moved aside over MEL_PX_LOG_MAX), waited for its /ping up to
-// MEL_PX_START_MS -> it answers; $why when not. No answer: remembered in MEL_PX_FAILED, no start for MEL_PX_FAIL_S.
+// MEL_PX_START_MS -> it answers; $why when not. No answer: remembered in MEL_PX_FAILED, no start for MEL_PX_FAIL_S
+// (with $retry started anyway: "Проверка прокси").
 /**
  * @param string $why
  * @param-out string $why
+ * @param bool $retry
  * @return bool
  */
-function mel_px_start(&$why)
+function mel_px_start(&$why, $retry = false)
 {
     $t = microtime(true);
     $d = mel_px_tmp();
     $mark = $d !== '' ? "$d/" . MEL_PX_FAILED : '';
     clearstatcache();
     $ago = $mark !== '' && !is_link($mark) && is_file($mark) ? time() - intval(filemtime($mark)) : -1;
-    if ($ago >= 0 && $ago < MEL_PX_FAIL_S)
+    if (!$retry && $ago >= 0 && $ago < MEL_PX_FAIL_S)
     {
         $why = "start failed $ago s ago (" . trim(strval(@file_get_contents($mark, false, null, 0, 300))) .
             '), next try in ' . (MEL_PX_FAIL_S - $ago) . ' s';
@@ -377,16 +381,17 @@ function mel_px_start(&$why)
     return false;
 }
 
-// The proxy answers: it did, or it is started now.
+// The proxy answers: it did, or it is started now (mel_px_start, $retry to it).
 /**
  * @param string $why
  * @param-out string $why
+ * @param bool $retry
  * @return bool
  */
-function mel_px_ensure(&$why)
+function mel_px_ensure(&$why, $retry = false)
 {
     $why = '';
-    return mel_px_ping() || mel_px_start($why);
+    return mel_px_ping() || mel_px_start($why, $retry);
 }
 
 // The id file of $url (its first line; the second - the IP of its host by the resolver of the box, for the proxy to
@@ -609,7 +614,8 @@ function mel_px_check()
     }
     $parts = array(str_replace(array('{aes}', '{chacha}'), array($speed['aes'], $speed['chacha']),
         mel_tr($lang, 'px_check_speed')));
-    $id = mel_px_ensure($why) ? mel_px_link(MEL_PX_TEST_URL, $why) : '';
+    // A start that failed of late does not stop it: the check is to try the proxy now.
+    $id = mel_px_ensure($why, true) ? mel_px_link(MEL_PX_TEST_URL, $why) : '';
     $buttons = array($exo, mel_btn_ok());
     if ($id !== '')
     {
