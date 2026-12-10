@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Aidar Garikhanov
 
-// mel_proxy: a local http -> https proxy for the player of Dune HD boxes on Realtek RTD1619 (Android 9), which plays
-// http files but not https ones. Melange writes the https link of Debrid to the id file <dir>/<id> and gives the
-// player http://127.0.0.1:<port>/s/<id>/<name>; the link (and its token) is never in the address or the log.
+// mel_proxy: a local http -> https proxy for the player of Dune HD boxes on Realtek (rtd* firmware, Android 7 and 9),
+// which plays http files but not https ones. Melange writes the https link of Debrid to the id file <dir>/<id> and
+// gives the player http://127.0.0.1:<port>/s/<id>/<name>; the link (and its token) is never in the address or the log.
 //
 // Build for the box (32-bit userland, armv7):
 //

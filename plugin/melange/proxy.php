@@ -1,22 +1,23 @@
 <?php
-// The local https -> http proxy of the player: the built-in player of the Realtek RTD1619 boxes (Real Vision
-// 4K and others, Android 9) plays http files but not https ones, and Debrid redirects http to https. mel_play gives the
-// player http://127.0.0.1:MEL_PX_PORT/s/<id>/<name> in place of the https link of the CDN of Debrid; the link is in the
-// id file <tmp_dir>/px/<id> (0600), never in the address or a log. The proxy is bin/mel_proxy of the zip (Go, armv7;
-// its source: tools/mel-proxy of the repository), copied to <tmp_dir>/px (the +x of a zip is lost; /tmp is not noexec)
-// and started by exec in the background, as the pass of links_bg.php; it exits by itself after MEL_PX_IDLE with no
-// request. Anything failed (no binary, chmod, exec, no answer to /ping): a line of the log, the link as it is (with
-// MEL_PX_EXO on rtd1619 in any mode but "off": a bare https link does not play there); a start with no answer is not
-// tried again for MEL_PX_FAIL_S.
+// The local https -> http proxy of the player: the built-in player of the Realtek boxes (rtd* firmware: RTD1295,
+// RTD1395, RTD1619, Android 7 and 9) plays http files but not https ones, and Debrid redirects http to https. mel_play
+// gives the player http://127.0.0.1:MEL_PX_PORT/s/<id>/<name> in place of the https link of the CDN of Debrid; the link
+// is in the id file <tmp_dir>/px/<id> (0600), never in the address or a log. The proxy is bin/mel_proxy of the zip (Go,
+// armv7; its source: tools/mel-proxy of the repository), copied to <tmp_dir>/px (the +x of a zip is lost; /tmp is not
+// noexec) and started by exec in the background, as the pass of links_bg.php; it exits by itself after MEL_PX_IDLE with
+// no request. Anything failed (no binary, chmod, exec, no answer to /ping): a line of the log, the link as it is (with
+// MEL_PX_EXO on Realtek (rtd*) in any mode but "off": a bare https link does not play there); a start with no answer is
+// not tried again for MEL_PX_FAIL_S.
 // The mode: "https_proxy" of settings.json (no field on the settings page) - "auto" (the default): "on" on a firmware
-// of rtd1619 (MEL_PX_PLATFORM), else "off"; "exo": the link as it is with MEL_PX_EXO (ExoPlayer, as Dune HD advise for
-// Realtek, 09.12.2026), no proxy; "on": through the proxy; "off": the link as it is. Needs main.php (mel_log,
-// mel_write_file, mel_data_dir), links_bg.php (MEL_PG_BG_BIN: timeout), view_setup.php (mel_setup_rand_hex).
+// of Realtek (rtd*, MEL_PX_PLATFORM), else "off"; "exo": the link as it is with MEL_PX_EXO (ExoPlayer, as Dune HD
+// advise for Realtek, 09.12.2026), no proxy; "on": through the proxy; "off": the link as it is. Needs main.php
+// (mel_log, mel_write_file, mel_data_dir), links_bg.php (MEL_PG_BG_BIN: timeout), view_setup.php (mel_setup_rand_hex).
 
 // The port of the proxy on 127.0.0.1. Tests may define it first.
 if (!defined('MEL_PX_PORT'))
     define('MEL_PX_PORT', 8977);
-// The platform of the firmware, FS_PREFIX in front: "rtd1619_android9" on tv175u/y/j (s905x3_android9, generic on others).
+// The platform of the firmware, FS_PREFIX in front: rtd* on Realtek (rtd1295_android7, rtd1395_android7,
+// rtd1619_android9), s905x3_android9, generic and others elsewhere.
 if (!defined('MEL_PX_PLATFORM'))
     define('MEL_PX_PLATFORM', '/firmware/config/android_platform.txt');
 // The binary in the zip and in <tmp_dir>/px; the folder of the id files and the log of the proxy there.
@@ -86,17 +87,17 @@ function mel_px_setting()
     return in_array($v, array('on', 'exo', 'off'), true) ? $v : 'auto';
 }
 
-// The firmware is of rtd1619 (the Realtek boxes).
+// The firmware is of Realtek (rtd*).
 /**
  * @return bool
  */
 function mel_px_rtd()
 {
-    return strpos(mel_px_platform(), 'rtd1619') === 0;
+    return strpos(mel_px_platform(), 'rtd') === 0;
 }
 
 // The mode for the links of Debrid: "on" (the proxy), "exo" (ExoPlayer) or "off"; "auto" - "on" on a firmware of
-// rtd1619, else "off".
+// Realtek (rtd*), else "off".
 /**
  * @return string
  */
@@ -108,8 +109,9 @@ function mel_px_mode()
     return mel_px_rtd() ? 'on' : 'off';
 }
 
-// $url played not through the proxy: with MEL_PX_EXO on rtd1619 when https_proxy is not "off" and $url is https (an
-// http one too with $http: it may redirect to https) - a bare https link stands there, ExoPlayer plays it; else as it is.
+// $url played not through the proxy: with MEL_PX_EXO on Realtek (rtd*) when https_proxy is not "off" and $url is https
+// (an http one too with $http: it may redirect to https) - a bare https link stands there, ExoPlayer plays it; else as
+// it is.
 /**
  * @param string $url
  * @param bool $http
@@ -136,10 +138,10 @@ function mel_px_fallback($url, $host, $why, $http = false)
     return $d;
 }
 
-// $url of a row its precheck unclear ($why; no redirect to the CDN seen, the link of AIOStreams): on rtd1619 an https
-// one with MEL_PX_EXO (its host is no host of the proxy), an http one too unless the precheck got a 2xx (no answer or a
-// 3xx: it may redirect to https of Debrid; a 2xx is the body of the host itself, plain http the player of Realtek
-// plays), said in the log (mel_px_fallback); else as it is.
+// $url of a row its precheck unclear ($why; no redirect to the CDN seen, the link of AIOStreams): on Realtek (rtd*) an
+// https one with MEL_PX_EXO (its host is no host of the proxy), an http one too unless the precheck got a 2xx (no
+// answer or a 3xx: it may redirect to https of Debrid; a 2xx is the body of the host itself, plain http the player of
+// Realtek plays), said in the log (mel_px_fallback); else as it is.
 /**
  * @param string $url
  * @param string $why
