@@ -185,7 +185,7 @@ describe("Copy the code", () => {
     const label = copy(page).textContent;
     (page.doc as unknown as { execCommand: () => boolean }).execCommand = () => false;
     await sent(page);
-    const expected = [label, [["ok", codeLine(page, "7K3Q-M2")], ["warn", page.init.i18n.logNotCopied]]];
+    const expected: (string | [string, string][])[] = [label, [["ok", codeLine(page, "7K3Q-M2")], ["warn", page.init.i18n.logNotCopied]]];
     await page.click(ID.logCopy);
     expect([copy(page).textContent, result(page)]).toEqual(expected);
     await page.click(ID.logCopy);
