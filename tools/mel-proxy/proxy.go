@@ -99,7 +99,7 @@ type proxy struct {
 	last   atomic.Int64 // unix nano of the last request or ping
 }
 
-// hostMap: host -> IP to dial instead of resolving the host (-resolve, the second line of an id file).
+// hostMap: host -> IP to dial instead of resolving the host (the second line of an id file).
 type hostMap struct{ m sync.Map }
 
 func (h *hostMap) set(host, ip string) { h.m.Store(strings.ToLower(host), ip) }
@@ -111,12 +111,9 @@ func (h *hostMap) get(host string) string {
 	return ""
 }
 
-// tlsConfig: aes - the TLS of Go as it is (TLS 1.3 or 1.2, the server picks the cipher, usually AES-GCM); else
-// TLS 1.2 with ChaCha20-Poly1305 only: on GOARCH=arm Go has no assembly for AES and GHASH, ChaCha costs less CPU.
-func tlsConfig(aes bool) *tls.Config {
-	if aes {
-		return &tls.Config{MinVersion: tls.VersionTLS12}
-	}
+// tlsConfig: TLS 1.2 with ChaCha20-Poly1305 only: on GOARCH=arm Go has no assembly for AES and GHASH, ChaCha costs
+// less CPU.
+func tlsConfig() *tls.Config {
 	return &tls.Config{
 		MinVersion: tls.VersionTLS12,
 		MaxVersion: tls.VersionTLS12,
@@ -129,7 +126,7 @@ func tlsConfig(aes bool) *tls.Config {
 
 // newClient: an HTTP client to the https links. dns ("ip:53", "" none) - the DNS server of the resolver of Go
 // (an Android box has no /etc/resolv.conf); hosts - the IPs to dial first.
-func newClient(aes bool, dns string, hosts *hostMap) *http.Client {
+func newClient(dns string, hosts *hostMap) *http.Client {
 	dialer := &net.Dialer{Timeout: 10 * time.Second, KeepAlive: 30 * time.Second}
 	if dns != "" {
 		dialer.Resolver = &net.Resolver{
@@ -152,7 +149,7 @@ func newClient(aes bool, dns string, hosts *hostMap) *http.Client {
 			}
 			return dialer.DialContext(ctx, network, addr)
 		},
-		TLSClientConfig:       tlsConfig(aes),
+		TLSClientConfig:       tlsConfig(),
 		TLSHandshakeTimeout:   15 * time.Second,
 		ResponseHeaderTimeout: 30 * time.Second,
 		IdleConnTimeout:       90 * time.Second,

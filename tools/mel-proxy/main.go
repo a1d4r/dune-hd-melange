@@ -9,12 +9,11 @@
 //
 //	CGO_ENABLED=0 GOOS=linux GOARCH=arm GOARM=7 go build -trimpath -ldflags='-s -w'
 //
-// Without cgo Go does not see the DNS of Android (no /etc/resolv.conf): -dns ip:53, -resolve host=ip. The roots of
-// TLS: SSL_CERT_FILE (the CA bundle of the firmware).
+// Without cgo Go does not see the DNS of Android (no /etc/resolv.conf): -dns ip:53. The roots of TLS: SSL_CERT_FILE
+// (the CA bundle of the firmware). TLS: 1.2 with ChaCha20-Poly1305 only (tlsConfig).
 package main
 
 import (
-	"errors"
 	"flag"
 	"fmt"
 	"net"
@@ -26,21 +25,6 @@ import (
 	"strings"
 	"time"
 )
-
-// resolveFlag: -resolve host=ip, repeated.
-type resolveFlag struct{ hosts *hostMap }
-
-func (f resolveFlag) String() string { return "" }
-
-func (f resolveFlag) Set(v string) error {
-	h, ip, ok := strings.Cut(v, "=")
-	p := net.ParseIP(strings.TrimSpace(ip))
-	if !ok || h == "" || p == nil {
-		return errors.New("want host=ip")
-	}
-	f.hosts.set(strings.TrimSpace(h), p.String())
-	return nil
-}
 
 func logf(format string, args ...any) {
 	fmt.Fprintf(os.Stderr, "%s mel_proxy: %s\n", time.Now().UTC().Format("2006-01-02 15:04:05.000"),
@@ -54,26 +38,15 @@ func main() {
 	allow := flag.String("allow", "real-debrid.com,tb-cdn.st,torbox.app", "hosts the links may point to, with their subdomains")
 	dns := flag.String("dns", "", "DNS server ip:53 (else /etc/resolv.conf)")
 	idle := flag.Duration("idle", 5*time.Minute, "exit after this long with no request")
-	aes := flag.Bool("aes", false, "TLS of Go as it is (AES-GCM as a rule)")
-	chacha := flag.Bool("chacha", false, "TLS 1.2 with ChaCha20-Poly1305 only (the default)")
-	flag.Var(resolveFlag{hosts}, "resolve", "host=ip to dial instead of resolving host (repeated)")
 	flag.Parse()
-	if *aes && *chacha {
-		fmt.Fprintln(os.Stderr, "-aes or -chacha, not both")
-		os.Exit(2)
-	}
 	if *dns != "" {
 		if _, _, err := net.SplitHostPort(*dns); err != nil {
 			fmt.Fprintln(os.Stderr, "-dns: want ip:port")
 			os.Exit(2)
 		}
 	}
-	mode := "chacha"
-	if *aes {
-		mode = "aes"
-	}
 	list := strings.Split(*allow, ",")
-	client := newClient(*aes, *dns, hosts)
+	client := newClient(*dns, hosts)
 	host, _, err := net.SplitHostPort(*listen)
 	if err != nil || (host != "127.0.0.1" && host != "localhost") {
 		fmt.Fprintln(os.Stderr, "-l: 127.0.0.1:<port> only")
@@ -89,8 +62,8 @@ func main() {
 	p := &proxy{dir: *dir, allow: list, client: client, hosts: hosts, logf: logf, sizes: map[string]int64{},
 		ra: newReadAhead(defaultRA, logf)}
 	p.touch()
-	logf("start: %s, mode %s, dns %s, idle %s, roots %s, %s %s/%s, read-ahead %d MiB, back %d MiB, memory %d MiB, Go limit %d MiB",
-		*listen, mode, orNone(*dns), *idle, roots(), runtime.Version(), runtime.GOOS, runtime.GOARCH,
+	logf("start: %s, mode chacha, dns %s, idle %s, roots %s, %s %s/%s, read-ahead %d MiB, back %d MiB, memory %d MiB, Go limit %d MiB",
+		*listen, orNone(*dns), *idle, roots(), runtime.Version(), runtime.GOOS, runtime.GOARCH,
 		defaultRA.ahead>>20, defaultRA.back>>20, defaultRA.limit>>20, memLimit>>20)
 	go func() {
 		tick := min(max(*idle/10, 100*time.Millisecond), 15*time.Second)
