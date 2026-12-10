@@ -330,7 +330,7 @@ func TestSelftestSilentServer(t *testing.T) {
 }
 
 func TestMediaType(t *testing.T) {
-	const tb = `attachment; filename="Drive.2011.2160p.mkv"; filename*=UTF-8''Drive.2011.2160p.mkv`
+	const tb = `attachment; filename="Movie.2011.2160p.mkv"; filename*=UTF-8''Movie.2011.2160p.mkv`
 	for _, c := range []struct{ ct, link, cd, want string }{
 		{"application/force-download", "https://x.example/f/a.mkv", "attachment", "video/x-matroska"},
 		{"application/octet-stream", "https://x.example/f/A.MP4", "", "video/mp4"},

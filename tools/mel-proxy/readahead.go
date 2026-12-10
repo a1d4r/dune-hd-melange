@@ -357,7 +357,8 @@ var errNoBytes = errors.New("no byte from the session")
 // serve: the answer to the player from s, which acquire or open made busy: 206 from start (200, the whole file, for
 // a request with no Range), the bytes as they come; s idle again after it. The headers go with the first byte: a
 // session that ends with none for start answers nothing (code 0, errNoBytes), the request is left to a new upstream
-// request; a request dropped before it - code 0 and the error of its context.
+// request; a request dropped before it - code 0 and the error of its context. mel_px_check_link of the plugin relies on
+// it: the status of "bytes=0-" is that of the upstream (an error relayed by openRA), sent before the first byte only.
 func (ra *readAhead) serve(w http.ResponseWriter, r *http.Request, s *raSession, start int64, whole bool) (int, int64, error) {
 	defer func() {
 		ra.mu.Lock()

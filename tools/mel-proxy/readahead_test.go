@@ -14,6 +14,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -631,6 +632,35 @@ func TestReadAheadNoRange(t *testing.T) {
 	if err != nil || resp.StatusCode != http.StatusOK || !bytes.Equal(b, want) || resp.Header.Get("Content-Range") != "" ||
 		resp.ContentLength != total || resp.Header.Get("Content-Type") != "video/x-matroska" {
 		t.Fatalf("no Range: HTTP %d, %d bytes, %v, headers %v", resp.StatusCode, len(b), err, resp.Header)
+	}
+}
+
+// An error of the upstream for "bytes=0-" (mel_px_check_link of the plugin asks so before the player): to the player
+// with its code through openRA and relay, no session made.
+func TestReadAheadUpstreamError(t *testing.T) {
+	for _, code := range []int{http.StatusServiceUnavailable, http.StatusNotFound} {
+		up := &upStub{}
+		up.srv = httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			up.reqs.Add(1)
+			http.Error(w, "upstream says no", code)
+		}))
+		t.Cleanup(up.srv.Close)
+		g := newRARig(t, up, &defaultRA)
+		b, resp, err := g.fetch(t, 0, -1)
+		if err != nil || resp.StatusCode != code || !strings.Contains(string(b), "upstream says no") {
+			t.Fatalf("upstream %d: HTTP %d, %q, %v", code, resp.StatusCode, b, err)
+		}
+		g.p.ra.mu.Lock()
+		n := len(g.p.ra.all)
+		g.p.ra.mu.Unlock()
+		if n != 0 || up.reqs.Load() != 1 {
+			t.Errorf("upstream %d: %d sessions, %d upstream requests; want 0 and 1", code, n, up.reqs.Load())
+		}
+		if l := g.log(); !slices.ContainsFunc(l, func(s string) bool {
+			return strings.Contains(s, fmt.Sprintf("HTTP %d", code)) && strings.Contains(s, "no session")
+		}) {
+			t.Errorf("upstream %d: no line of it with \"no session\" in the log: %q", code, l)
+		}
 	}
 }
 
