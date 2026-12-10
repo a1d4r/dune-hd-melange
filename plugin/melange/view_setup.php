@@ -317,16 +317,6 @@ function mel_setup_phone($lang, &$why = null, $ip = null, &$tok = null)
         'mark' => mel_tr($lang, 'setup_bookmark'));
 }
 
-// $url is the media_url of a settings screen (mel_setup_params).
-/**
- * @param mixed $url
- * @return bool
- */
-function mel_setup_is($url)
-{
-    return mel_setup_params($url) !== null;
-}
-
 // The button of key $key of description $v (mel_setup_desc): its index, -1 - it has none such (the buttons changed
 // with the sources, a key of another screen). The one place the focus is told.
 /**
@@ -596,7 +586,7 @@ function mel_setup_scr($url, $v, $i)
         'timer' => array(GuiTimerDef::delay_ms => MEL_SETUP_TICK_MS), 'sel' => $v['buttons'][$i]['key']);
 }
 
-// The settings screen $url (mel_setup_is) with the focus of $sel_state of the shell (none, a fresh open, or a button
+// The settings screen $url (mel_setup_params) with the focus of $sel_state of the shell (none, a fresh open, or a button
 // it has no more: the first button): its description read now (mel_setup_read) and kept as the one shown, the overlay
 // it had gone (mel_ovl_drop: the close would put back the map of the old view), the slot of the overlay last; its
 // timer (mel_setup_tick).
@@ -666,7 +656,7 @@ function mel_setup_shown($url)
 function mel_setup_scr_in($in, $control)
 {
     $url = mel_catv_in($in, 'u');
-    if (!in_array($control, mel_setup_own(), true) || !mel_setup_is($url))
+    if (!in_array($control, mel_setup_own(), true) || mel_setup_params($url) === null)
         return null;
     $kept = mel_setup_shown($url);
     $v = $kept ? $kept['v'] : mel_setup_desc(mel_sources_state(mel_settings_read_logged()), array(), mel_catv_lang());
@@ -1389,7 +1379,7 @@ function mel_setup_input($in, $control)
     if (in_array($control, mel_setup_own(), true))
     {
         $u = mel_catv_in($in, 'u');
-        if (!mel_setup_is($u))
+        if (mel_setup_params($u) === null)
             return null;
         // Sent before the screen was replaced by the catalog, or before the map of its overlay was applied (the
         // gate of the overlay stops the keys and the tick of its map; here the inputs that come after a window too:
