@@ -46,6 +46,9 @@
 //                      mel_cgi_log_src) masked, an attachment;
 //   POST ?t=<token>&a=log_send&ajax=1 (what, from: dune | phone) -> the same log gzipped, sent to the log box of
 //                      Melange (lib/log_send.php), JSON {ok, code, days | err, status, msg}, nothing written;
+//                      days 0: the server sent none; branch on err only, status is for the text, msg shown as is
+//                      (no texts of one's own by err); a reply not JSON (403 text/plain of another token, a PHP
+//                      fatal) - the caller's own error of the connection to the CGI;
 //   GET  ?t=<token>&a=export -> settings.json as read, with web_token (0.51.0), an
 //                      attachment (0.50.0); none saved yet: 404, a text;
 //   POST ?t=<token>&a=import&ajax=1 (settings: the text of an exported file)

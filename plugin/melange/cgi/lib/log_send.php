@@ -38,18 +38,19 @@ function mel_cgi_log_send_msg($err, $status)
         'The Melange server did not accept the log (HTTP %d). Try again later.'), $status);
 }
 
-// The reply of mel_cgi_curl -> array(code, days) of a log taken, else the error: tls (curl 35, 51, 58, 60), net
-// (no reply), limit (429), big (413), server (any other status, a reply not of the box, a code of another form).
+// The reply of mel_cgi_curl -> array(code, days) of a log taken, else the error: limit (429), big (413) - whatever
+// the curl error (Caddy replies 413 in the middle of the upload and closes the connection: curl 55, 56), tls (curl
+// 35, 51, 58, 60), net (no reply), server (any other status, a reply not of the box, a code of another form).
 function mel_cgi_log_send_reply($r)
 {
-    if (in_array($r['errno'], array(35, 51, 58, 60), true))
-        return 'tls';
-    if ($r['errno'] !== 0 || $r['code'] === 0)
-        return 'net';
     if ($r['code'] === 429)
         return 'limit';
     if ($r['code'] === 413)
         return 'big';
+    if (in_array($r['errno'], array(35, 51, 58, 60), true))
+        return 'tls';
+    if ($r['errno'] !== 0 || $r['code'] === 0)
+        return 'net';
     $j = $r['code'] === 201 && !$r['cut'] ? json_decode($r['body'], true) : null;
     if (!is_array($j) || !isset($j['code']) || !is_string($j['code']) ||
         !preg_match('~^[2-9A-HJ-NP-Z]{4}-[2-9A-HJ-NP-Z]{2}$~D', $j['code']))
@@ -63,20 +64,21 @@ function mel_cgi_log_send_reply($r)
 function mel_cgi_log_send($dir, $what, $from)
 {
     $t0 = microtime(true);
-    $fp = @fopen('php://temp/maxmemory:8388608', 'w+b');
-    $n = $fp ? mel_cgi_log_write($dir, $fp) : -1;
+    // In memory up to 16 MB (the log is at most about 7.3 MB), past it a temp file: there may be none on the Dune.
+    $fp = @fopen('php://temp/maxmemory:16777216', 'w+b');
+    if ($fp)
+        mel_cgi_log_write($dir, $fp);
     $log = $fp && rewind($fp) ? stream_get_contents($fp) : false;
     if ($fp)
         fclose($fp);
-    // A write cut short: the log is not whole.
-    $gz = is_string($log) && strlen($log) === $n ? gzencode($log, 6) : false;
+    $gz = is_string($log) ? gzencode($log, 6) : false;
     $line = "log_send: from $from, ";
     if (!is_string($gz))
     {
         mel_cgi_log($line . 'build');
         return array('ok' => false, 'err' => 'build', 'status' => 0, 'msg' => mel_cgi_log_send_msg('build', 0));
     }
-    $line .= sprintf('built %d bytes in %d ms, gz %d, ', $n, (microtime(true) - $t0) * 1000, strlen($gz));
+    $line .= sprintf('built %d bytes in %d ms, gz %d, ', strlen($log), (microtime(true) - $t0) * 1000, strlen($gz));
     if (strlen($gz) > MEL_CGI_LOG_SEND_MAX)
     {
         mel_cgi_log($line . 'big');

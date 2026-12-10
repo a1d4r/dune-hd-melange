@@ -199,14 +199,10 @@ function mel_cgi_mask_shell($s)
     return $s;
 }
 
-// $s written to the stream $out -> the bytes written to any stream by this process so far (mel_cgi_log_write
-// tells its own by the difference; php://output has no position).
+// $s written to the stream $out.
 function mel_cgi_log_put($out, $s)
 {
-    static $n = 0;
-    $w = $s !== '' ? fwrite($out, $s) : 0;
-    $n += is_int($w) ? $w : 0;
-    return $n;
+    fwrite($out, $s);
 }
 
 // $f (not through a symlink: this runs as root) at its last $max bytes from a
@@ -274,11 +270,9 @@ function mel_cgi_log_lines($fp, $m, $shell, $until, $out)
 // mel_cgi_log_run_start), every line through the mask again: PHP notices
 // reach the log past mel_log; then the log of the page (melange_page.log), masked
 // the same; then the tails of shell.log.old and shell.log
-// of the shell (php_server closed, crashes), masked more - all of it written to the open stream $out
-// -> the bytes written.
+// of the shell (php_server closed, crashes), masked more - all of it written to the open stream $out.
 function mel_cgi_log_write($dir, $out)
 {
-    $n0 = mel_cgi_log_put($out, '');
     set_time_limit(300);
     date_default_timezone_set('UTC');
     $s = mel_settings_read($dir);
@@ -332,7 +326,6 @@ function mel_cgi_log_write($dir, $out)
                 mel_cgi_log_lines($fp, $m, true, 0, $out);
         }
     }
-    return mel_cgi_log_put($out, '') - $n0;
 }
 
 // GET a=log: the log (mel_cgi_log_write) as an attachment.
