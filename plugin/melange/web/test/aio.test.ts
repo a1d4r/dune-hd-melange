@@ -383,14 +383,14 @@ describe("Copy the password", () => {
     const writeText = mock((_text: string) => Promise.resolve());
     setGlobal("navigator", { clipboard: { writeText: writeText } });
     (page.doc as unknown as { execCommand: (cmd: string) => boolean }).execCommand = (cmd: string) => {
-      const area = page.doc.querySelector("textarea")!;
+      const area = page.doc.querySelector<HTMLTextAreaElement>("body > textarea")!;
       copied.push(cmd + ":" + area.value.slice(area.selectionStart, area.selectionEnd));
       return true;
     };
     await page.click(ID.copyPass);
     expect(writeText).not.toHaveBeenCalled();
     expect(copied).toEqual(["copy:0123456789abcdef01234567"]);
-    expect(page.doc.querySelector("textarea")).toBeNull();
+    expect(page.doc.querySelector("body > textarea")).toBeNull();
     expect(lines(page.el(ID.copyResult))).toEqual([["ok", page.init.i18n.passCopied]]);
   });
 

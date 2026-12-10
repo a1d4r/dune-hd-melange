@@ -24,6 +24,7 @@ const PLACEHOLDERS: Partial<Record<keyof Texts, string[]>> = {
   changeMany: ["%d"],
   profileDeleteConfirm: ["%s"],
   profileDeleteMain: ["%s"],
+  logCode: ["%s"],
 };
 
 // Made by the script, not by PHP: "Duplicate", the "on" state of an eye, the mark of an error.

@@ -128,6 +128,10 @@ export const TEXT_KEYS = [
   // "Скрытые" (hidden.ts): the line of an empty list, the button of a title.
   "hiddenNone",
   "hiddenReturn",
+  // "Send the log" (sendlog.ts): its button while it goes, the line of the code (%s), "Copy the code" once copied.
+  "logSending",
+  "logCode",
+  "logCopied",
 ] as const;
 
 export type Texts = Record<(typeof TEXT_KEYS)[number], string>;
