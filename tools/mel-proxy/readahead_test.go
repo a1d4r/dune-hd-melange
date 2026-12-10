@@ -34,7 +34,8 @@ func genBytes(off int64, b []byte) {
 type upStub struct {
 	srv     *httptest.Server
 	reqs    atomic.Int64
-	stallAt int64 // > 0: the first request sends that many bytes, then nothing, the connection open
+	stallAt int64         // > 0: the first request sends that many bytes, then nothing, the connection open
+	abort   chan struct{} // closed: the first request stalled at stallAt drops its connection
 }
 
 // upServer: a file of total bytes served the way of Real-Debrid (application/force-download, "bytes=S-" only); every
@@ -70,7 +71,11 @@ func upServer(t *testing.T, total int64, delay time.Duration, rate float64, brea
 				genBytes(off, buf[:n])
 				w.Write(buf[:n])
 				w.(http.Flusher).Flush()
-				<-r.Context().Done()
+				select {
+				case <-r.Context().Done():
+				case <-u.abort:
+					panic(http.ErrAbortHandler)
+				}
 				return
 			}
 			if breakAt > 0 && k == 1 && off-a+n > breakAt {
@@ -454,6 +459,51 @@ func TestReadAheadStall(t *testing.T) {
 	}
 }
 
+// The upstream goes silent or drops its connection right at the end of what a session read, and the player asks from
+// there: not a 206 with no body - the headers wait for the first byte, and a session gone with none for the request
+// leaves it to a new upstream request, in the same answer.
+func TestReadAheadNothingAtEnd(t *testing.T) {
+	for _, drop := range []bool{false, true} {
+		t.Run(map[bool]string{false: "silent", true: "dropped"}[drop], func(t *testing.T) {
+			const total = 64 << 20
+			up := upServer(t, total, 0, 0, 0)
+			up.stallAt = 1 << 20
+			up.abort = make(chan struct{})
+			cfg := defaultRA
+			cfg.stall = 400 * time.Millisecond
+			if drop {
+				cfg.stall = time.Minute
+			}
+			g := newRARig(t, up, &cfg)
+			b, resp, err := g.fetch(t, 0, 1<<20)
+			if err != nil {
+				t.Fatal(err)
+			}
+			check(t, b, resp, 0, total)
+			ra := g.p.ra
+			waitFor(t, ra, "1 MiB in the session", func() bool { return len(ra.all) == 1 && ra.all[0].end == 1<<20 })
+			if drop {
+				time.AfterFunc(200*time.Millisecond, func() { close(up.abort) })
+			}
+			b, resp, err = g.fetch(t, 1<<20, 300<<10)
+			if err != nil || len(b) != 300<<10 {
+				t.Fatalf("from the end of the session: HTTP %d, %d bytes, error %v; want 300 KiB", resp.StatusCode, len(b), err)
+			}
+			check(t, b, resp, 1<<20, total)
+			if n := up.reqs.Load(); n != 2 {
+				t.Errorf("upstream requests %d, want 2", n)
+			}
+			// The line of the request is written when the proxy sees the player drop it.
+			for t0 := time.Now(); !strings.Contains(strings.Join(g.log(), "\n"), "s1 gave nothing, miss s2"); {
+				if time.Since(t0) > 3*time.Second {
+					t.Fatalf("no line of the session with nothing: %v", g.log())
+				}
+				time.Sleep(5 * time.Millisecond)
+			}
+		})
+	}
+}
+
 // A request that the player drops before the headers of the upstream (a miss): the upstream request canceled, not
 // left to finish on its own.
 func TestReadAheadMissCanceled(t *testing.T) {
@@ -482,6 +532,17 @@ func TestReadAheadMissCanceled(t *testing.T) {
 	case <-time.After(3 * time.Second):
 		t.Fatal("the upstream request not canceled 3 s after the player dropped its request")
 	}
+	// Not an error of the upstream in the log: the player dropped it.
+	for t0 := time.Now(); time.Since(t0) < 3*time.Second; time.Sleep(5 * time.Millisecond) {
+		l := strings.Join(g.log(), "\n")
+		if strings.Contains(l, "502") || strings.Contains(l, "error") {
+			t.Fatalf("an error in the log: %s", l)
+		}
+		if strings.Contains(l, "dropped by the player before the upstream headers") {
+			return
+		}
+	}
+	t.Fatalf("no line of the dropped request: %v", g.log())
 }
 
 // A session the player left (a seek elsewhere) stops reading ahead after cfg.cold with no request.

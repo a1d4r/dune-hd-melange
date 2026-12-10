@@ -351,8 +351,13 @@ func (ra *readAhead) closeLocked(s *raSession, why string) {
 	ra.cond.Broadcast()
 }
 
+// errNoBytes: the session ended (its upstream silent or gone) with no byte for the request; no headers sent yet.
+var errNoBytes = errors.New("no byte from the session")
+
 // serve: the answer to the player from s, which acquire or open made busy: 206 from start (200, the whole file, for
-// a request with no Range), the bytes as they come; s idle again after it.
+// a request with no Range), the bytes as they come; s idle again after it. The headers go with the first byte: a
+// session that ends with none for start answers nothing (code 0, errNoBytes), the request is left to a new upstream
+// request; a request dropped before it - code 0 and the error of its context.
 func (ra *readAhead) serve(w http.ResponseWriter, r *http.Request, s *raSession, start int64, whole bool) (int, int64, error) {
 	defer func() {
 		ra.mu.Lock()
@@ -363,6 +368,20 @@ func (ra *readAhead) serve(w http.ResponseWriter, r *http.Request, s *raSession,
 		ra.cond.Broadcast()
 		ra.mu.Unlock()
 	}()
+	ctx := r.Context()
+	defer context.AfterFunc(ctx, func() { ra.mu.Lock(); ra.cond.Broadcast(); ra.mu.Unlock() })()
+	ra.mu.Lock()
+	for start >= s.end && !s.closed && ctx.Err() == nil {
+		ra.cond.Wait()
+	}
+	ready := start < s.end
+	ra.mu.Unlock()
+	if err := ctx.Err(); err != nil {
+		return 0, 0, err
+	}
+	if !ready {
+		return 0, 0, errNoBytes
+	}
 	for k, v := range s.hdr {
 		w.Header()[k] = v
 	}
@@ -374,8 +393,6 @@ func (ra *readAhead) serve(w http.ResponseWriter, r *http.Request, s *raSession,
 	}
 	w.Header().Set("Content-Length", strconv.FormatInt(s.total-start, 10))
 	w.WriteHeader(code)
-	ctx := r.Context()
-	defer context.AfterFunc(ctx, func() { ra.mu.Lock(); ra.cond.Broadcast(); ra.mu.Unlock() })()
 	off := start
 	for off < s.total {
 		ra.mu.Lock()
@@ -410,55 +427,85 @@ func (ra *readAhead) serve(w http.ResponseWriter, r *http.Request, s *raSession,
 
 // serveRA: a GET "bytes=S-" or with no Range through a session: one that can serve from S, else a new upstream
 // request "bytes=S-". An answer that cannot start a session (not 206 from S with the size) goes to the player as it
-// is, the way of relay. One line to the log, as relay, plus hit or miss and the session.
+// is, the way of relay. A session that ends with no byte for the request (serve: errNoBytes) - a new upstream request,
+// once. One line to the log, as relay, plus hit or miss and the session.
 func (p *proxy) serveRA(w http.ResponseWriter, r *http.Request, id, link, shown string, start int64, whole bool, t0 time.Time) {
 	s, delta := p.ra.acquire(r.Context(), id, link, start)
 	tag := ""
 	if s != nil {
 		tag = fmt.Sprintf(", hit s%d %+d KiB", s.n, delta/1024)
-	} else {
-		// Until the headers the request is the player's (it drops it - canceled), then the session's.
-		ctx, cancel := context.WithCancel(context.Background())
-		stop := context.AfterFunc(r.Context(), cancel)
-		req, err := http.NewRequestWithContext(ctx, http.MethodGet, link, nil)
-		if err != nil {
-			cancel()
-			http.Error(w, "bad link", http.StatusBadRequest)
+	} else if s, tag = p.openRA(w, r, id, link, shown, start, t0, ""); s == nil {
+		return
+	}
+	code, sent, err := p.ra.serve(w, r, s, start, whole)
+	if errors.Is(err, errNoBytes) {
+		if s, tag = p.openRA(w, r, id, link, shown, start, t0, fmt.Sprintf("%s, s%d gave nothing", tag, s.n)); s == nil {
 			return
 		}
-		req.Header.Set("Range", fmt.Sprintf("bytes=%d-", start))
-		if v := r.Header.Get("User-Agent"); v != "" {
-			req.Header.Set("User-Agent", v)
-		}
-		resp, err := p.client.Do(req)
-		if !stop() && err == nil {
-			resp.Body.Close()
-			err = r.Context().Err()
-		}
-		if err != nil {
-			cancel()
-			p.logf("%s GET %s: error %s, %.2f s -> 502", short(id), shown, cleanErr(err), time.Since(t0).Seconds())
+		if code, sent, err = p.ra.serve(w, r, s, start, whole); errors.Is(err, errNoBytes) {
+			p.logf("%s GET %s: s%d gave nothing too, %.2f s%s -> 502", short(id), shown, s.n, time.Since(t0).Seconds(), tag)
 			http.Error(w, "upstream failed", http.StatusBadGateway)
 			return
 		}
-		up := time.Since(t0).Seconds()
-		total, ok := sessionTotal(resp, start)
-		if !ok {
-			defer cancel()
-			defer resp.Body.Close()
-			code, sent, cerr := p.relay(w, r, resp)
-			p.logDone(id, r.Method, shown, code, sent, t0, resp, cerr, ", no session")
-			return
-		}
-		s = p.ra.open(id, link, start, total, resp, cancel)
-		tag = fmt.Sprintf(", miss s%d (upstream %.2f s)", s.n, up)
 	}
-	code, sent, err := p.ra.serve(w, r, s, start, whole)
+	secs := time.Since(t0).Seconds()
+	if code == 0 {
+		p.logf("%s GET %s: dropped by the player before the first byte, %.2f s%s%s", short(id), shown, secs, tag, s.cipher)
+		return
+	}
 	note := ""
 	if err != nil {
 		note = ", stopped: " + cleanErr(err)
 	}
-	secs := time.Since(t0).Seconds()
 	p.logf("%s GET %s: HTTP %d, %d bytes in %.2f s, %.2f MiB/s%s%s%s", short(id), shown, code, sent, secs,
 		float64(sent)/1048576/max(secs, 0.001), tag, s.cipher, note)
+}
+
+// openRA: a new upstream request "bytes=start-" and a session (busy) on its answer -> the session and tag plus its
+// miss; nil when the player is answered here (an error, a request dropped, an answer that cannot start a session -
+// relayed), its line in the log with tag.
+func (p *proxy) openRA(w http.ResponseWriter, r *http.Request, id, link, shown string, start int64, t0 time.Time,
+	tag string) (*raSession, string) {
+	t1 := time.Now()
+	// Until the headers the request is the player's (it drops it - canceled), then the session's.
+	ctx, cancel := context.WithCancel(context.Background())
+	stop := context.AfterFunc(r.Context(), cancel)
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, link, nil)
+	if err != nil {
+		cancel()
+		http.Error(w, "bad link", http.StatusBadRequest)
+		return nil, ""
+	}
+	req.Header.Set("Range", fmt.Sprintf("bytes=%d-", start))
+	if v := r.Header.Get("User-Agent"); v != "" {
+		req.Header.Set("User-Agent", v)
+	}
+	resp, err := p.client.Do(req)
+	if !stop() && err == nil {
+		resp.Body.Close()
+		err = r.Context().Err()
+	}
+	if err != nil {
+		cancel()
+		if r.Context().Err() != nil {
+			// Not an error of the upstream: the player went on without this request.
+			p.logf("%s GET %s: dropped by the player before the upstream headers, %.2f s%s", short(id), shown,
+				time.Since(t0).Seconds(), tag)
+			return nil, ""
+		}
+		p.logf("%s GET %s: error %s, %.2f s%s -> 502", short(id), shown, cleanErr(err), time.Since(t0).Seconds(), tag)
+		http.Error(w, "upstream failed", http.StatusBadGateway)
+		return nil, ""
+	}
+	up := time.Since(t1).Seconds()
+	total, ok := sessionTotal(resp, start)
+	if !ok {
+		defer cancel()
+		defer resp.Body.Close()
+		code, sent, cerr := p.relay(w, r, resp)
+		p.logDone(id, r.Method, shown, code, sent, t0, resp, cerr, tag+", no session")
+		return nil, ""
+	}
+	s := p.ra.open(id, link, start, total, resp, cancel)
+	return s, fmt.Sprintf("%s, miss s%d (upstream %.2f s)", tag, s.n, up)
 }
