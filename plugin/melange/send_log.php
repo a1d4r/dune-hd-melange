@@ -134,7 +134,7 @@ function mel_slog_wait_desc($lang)
  */
 function mel_slog_fail_desc($lang, $text)
 {
-    return array('icon' => 'k_icon_triangle-alert', 'tone' => 'err', 'title' => mel_tr($lang, 'slog_err_title'),
+    return array('icon' => 'k_icon_circle-x', 'tone' => 'err', 'title' => mel_tr($lang, 'slog_err_title'),
         'text' => $text, 'buttons' => array(array('label' => 'OK', 'icon' => 'k_icon_check')));
 }
 
