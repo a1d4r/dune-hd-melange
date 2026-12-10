@@ -55,8 +55,9 @@ require_once dirname(__FILE__) . '/online_voices.php';
 require_once dirname(__FILE__) . '/online_play.php';
 // TorrServer in the player: the window of its numbers with INFO.
 require_once dirname(__FILE__) . '/ts_info.php';
-// Rows of a list at most: our own cap, not only the AIOStreams config.
-define('MEL_MAX_ROWS', 100);
+// Rows of a list at most: our own cap, not only the AIOStreams config. Under 1000: the row of an action of a line
+// (gc_info, the menu of TorrServer) is of 3 digits at most.
+define('MEL_MAX_ROWS', 500);
 // A bigger AIOStreams reply (decoded) is cut off while it loads: the tree of
 // json_decode takes ~9.5 MB a MB of it, a 6 MB reply peaks at ~78 MB of the
 // 128 MB limit (64-bit PHP, play_action -> get_folder_view).
