@@ -671,9 +671,11 @@ function mel_ts_url($base, $hash, $f, $what = 'play')
 // stream URL only: none there - 401, the pause never ends (TorrServer with --httpauth; Dune 06.12.2026). Only in
 // vod_play: the requests of Melange send the login by Basic auth (mel_ts_call), the URLs it keeps and logs have none.
 // By https one more segment, /stream/m/<name>?...: the player of r25 takes /stream/<name with no '/'>?link=&index=&play
-// for TorrServer and, before the start, reads it for the hash of OpenSubtitles with its own HTTP client; by https that
-// one hangs in TLS with no timeout, STOP does not end it (r25, 09.12.2026). TorrServer serves /stream/*fname the same,
-// its name unread. By http as it is: the hash works there, with "Онлайн-субтитры" and the smart start of the player.
+// for TorrServer and, before the start, reads it for the hash of OpenSubtitles with its own HTTP client; by https it
+// hung with no timeout (likely in the TLS handshake: no SNI, no timeout), STOP does not end it (r25, 09.12.2026).
+// TorrServer serves /stream/*fname the same, its name unread. By http as it is: the hash works there, with
+// "Онлайн-субтитры" and the smart start of the player. Only a URL of the TorrServer of the settings: mel_play passes any
+// stream URL here, of Debrid or an addon too - as it is.
 /**
  * @param string $url
  * @param string $auth
@@ -681,9 +683,9 @@ function mel_ts_url($base, $hash, $f, $what = 'play')
  */
 function mel_ts_player_url($url, $auth)
 {
-    $s = strrpos($url, '/stream/');
-    if ($s !== false && strncasecmp($url, 'https://', 8) === 0)
-        $url = substr($url, 0, $s + 8) . 'm/' . substr($url, $s + 8);
+    $ts = Mel::$settings['ts'] . '/stream/';
+    if (strncasecmp($ts, 'https://', 8) === 0 && strncmp($url, $ts, strlen($ts)) === 0)
+        $url = $ts . 'm/' . substr($url, strlen($ts));
     $c = strpos($auth, ':');
     $p = strpos($url, '://');
     if ($auth === '' || $c === false || $p === false)
