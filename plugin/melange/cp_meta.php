@@ -649,7 +649,7 @@ function mel_cpm_judge($gets, $types, $limit)
  */
 function mel_cpm_ask_some($todo, $t0, $limit, $par, $n)
 {
-    if (mel_cpm_paused() || mel_catv_is_down())
+    if (mel_cpm_paused() || mel_catv_is_down() || ($todo && mel_net_skip('meta')))
         $todo = array();
     $left = $limit - (microtime(true) - $t0);
     $rs = $todo && $left >= MEL_CPM_MIN_S ? mel_cpm_ask_many(array_slice($todo, 0, $par, true), $left) : null;
@@ -749,7 +749,7 @@ function mel_cpm_fill($tiles, $limit, $map = null)
     while ($todo)
     {
         $left = $limit - (microtime(true) - $t0);
-        if ($left < MEL_CPM_MIN_S || mel_cpm_paused() || mel_catv_is_down())
+        if ($left < MEL_CPM_MIN_S || mel_cpm_paused() || mel_catv_is_down() || mel_net_skip('meta'))
             break;
         $batch = $multi ? array_slice($todo, 0, MEL_HTTP_PAR, true) : array_slice($todo, 0, 1, true);
         $now = microtime(true);

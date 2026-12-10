@@ -267,7 +267,10 @@ function mel_lib_play_bd($mv, $go, $url)
 // MEL_LIB_MOUNT_S at most) in the wait of its check (MEL_LIB_HERE_S: the check gets the rest, 1 s at least) - not
 // mounted in time or no answer of network_manager: as a copy that does not answer; refused by it (or another fault of
 // the mount, the NAS or network_manager there): the copies of its folder not mounted out only, the others checked;
-// none left - gone 'slow' too (owner 07.12.2026: the disk did not answer, "Повторить").
+// none left - gone 'slow' too (owner 07.12.2026: the disk did not answer, "Повторить"). On Android TV (mel_lib_atv) such a
+// copy is not mounted and not checked (nothing there but the player sees ExFS; the shell checks none either): the
+// copy with the path of ExFS of its file (mel_lib_atv_url) at once, of a disc folder as it is (shell_url, its
+// launch_media_url), dur 0; no network folder of it now - as a copy whose mount was refused, gone 'no' when none left.
 /**
  * @param list<MelLibCopy> $copies
  * @param string $first
@@ -307,13 +310,23 @@ function mel_lib_start($copies, $first, $first_pos, $pos, $auto, $f_packs = arra
         $dur = 0.0;
         $wait = MEL_LIB_HERE_S;
         $got = $try;
-        if ($try['url'] === '')
+        if ($try['url'] === '' && mel_lib_atv())
         {
-            $t = microtime(true);
-            $got = mel_lib_mount($try, MEL_LIB_MOUNT_S, $late);
-            $wait = max(1.0, MEL_LIB_HERE_S - (microtime(true) - $t));
+            $late = false;
+            $got = mel_lib_atv_url($try);
+            $here = $got ? 'yes' : 'no';
+            mel_log("library: here {$try['key']} " . ($got ? 'not checked, atv' : 'no network folder, atv'));
         }
-        $here = $got ? mel_lib_here($got, $mkv, $dur, $wait) : 'slow';
+        else
+        {
+            if ($try['url'] === '')
+            {
+                $t = microtime(true);
+                $got = mel_lib_mount($try, MEL_LIB_MOUNT_S, $late);
+                $wait = max(1.0, MEL_LIB_HERE_S - (microtime(true) - $t));
+            }
+            $here = $got ? mel_lib_here($got, $mkv, $dur, $wait) : 'slow';
+        }
         if ($got && $here === 'yes')
         {
             $i = 0;

@@ -737,7 +737,8 @@ function mel_tv_timer_state($lang)
 // (mel_cat_err_down) no more. Fresh copies are not asked: at most a request a row an hour, however often the shell
 // calls. No flag of each copy (MelTv::$quiet), they are counted (MelTv::$new_copies). Each request gets the whole
 // seconds left (curl takes whole ones: rounded up, the last could run past $limit), none begins with less than 1 s.
-// -> for the log.
+// The catalog server down (mel_catv_is_down) or no internet (mel_net_skip): none of the manifest and the rows. -> for
+// the log.
 /**
  * @param float $limit
  * @return string
@@ -748,6 +749,12 @@ function mel_tv_refresh($limit)
     MelTv::$quiet = true;
     MelTv::$new_copies = 0;
     $ts = mel_tv_tsr_read();
+    $held = mel_catv_is_down() ? 'the catalog server down' : (mel_net_skip('TV timer') ? 'no internet' : '');
+    if ($held !== '')
+    {
+        MelTv::$quiet = false;
+        return "{$ts}$held, nothing asked";
+    }
     $copy = mel_cat_manifest_copy();
     $rows = $copy['rows'];
     $man = 'manifest fresh';
@@ -755,7 +762,7 @@ function mel_tv_refresh($limit)
     if (!$copy['rows'] || !mel_cat_is_fresh($copy))
     {
         $secs = intval(min(MEL_CATV_REFRESH_S, floor($limit - (microtime(true) - $start))));
-        $m = $secs >= 1 ? mel_cat_manifest_fetch($secs) : null;
+        $m = $secs >= 1 ? mel_catv_manifest_get($secs) : null;
         $rows = $m && $m['rows'] ? $m['rows'] : $rows;
         $err = $m ? $m['err'] : '';
         $man = $m ? 'manifest asked' . ($err !== '' ? " ($err)" : '') : 'manifest old, no time';

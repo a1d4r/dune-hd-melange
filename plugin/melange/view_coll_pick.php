@@ -47,7 +47,7 @@ function mel_cv_opt_label($f, $o, $lang)
 }
 
 // The label of the chip of field $f of the filter with its options $on (ids) in language $lang: the labels of the
-// options (mel_cv_opt_label) by ", ", of the rating «IMDb от 7», of the years before the oldest decade «до 1980-х»; cut
+// options (mel_cv_opt_label) by ", ", of the rating «IMDb от 7», of the years before the oldest decade «до 1940-х»; cut
 // with "…" to MEL_K_WALL_CHIP_TEXT_W in the text of a chip (MEL_K_PX_BTN_SM; two genres go whole).
 /**
  * @param string $f
@@ -81,7 +81,8 @@ function mel_cv_of_line($v, $lang)
 
 // The options of field $f of view $v as the check list of its submenu: each its label, its count (of dur «к 23:20 · 32»:
 // the local time it ends, none when not read, mel_coll_until), checked by the filter of the view (its chips), in grey
-// of a count 0; the genres by their count, the first first of equal ones.
+// of a count 0; the genres by their count, the first first of equal ones; of the years none of a decade (or «Раньше»)
+// of no title of the collection (had of the view), unless checked.
 /**
  * @param MelCollView $v
  * @param string $f
@@ -100,6 +101,8 @@ function mel_cv_pick_opts($v, $f, $lang)
     $out = $n = $at = array();
     foreach ($fields[$f]['opts'] as $i => $o)
     {
+        if ($f === 'years' && !($v['had'] & (1 << $i)) && !isset($on[$o]))
+            continue;
         $c = $v['counts'][$f][$i];
         $until = $f === 'dur' ? mel_coll_until(intval($o)) : '';
         $out[] = array('id' => $o, 'label' => mel_cv_opt_label($f, $o, $lang), 'on' => isset($on[$o]), 'dim' => !$c,
@@ -168,15 +171,17 @@ function mel_cv_pick_open($url, $json, $v, $lang, $f = '')
 }
 
 // The filter of state $S with field $f its options $on (the ids, kp_on of the kit: JSON), '' - every field off
-// («Сбросить»); none or every option of the field on - the field off, no key (as mel_coll_view has it: no chip); a
-// field not of mel_coll_fields: null.
+// («Сбросить»); the mask of the field by the options of years with a title $had (had of the view) none (mel_coll_mask:
+// none or every option on, of years every one of a title) - the field off, no key (no chip); a field not of
+// mel_coll_fields: null.
 /**
  * @param array<string, int> $S
  * @param string $f
  * @param mixed $on
+ * @param int $had
  * @return array<string, int>|null
  */
-function mel_cv_pick_filter($S, $f, $on)
+function mel_cv_pick_filter($S, $f, $on, $had)
 {
     if ($f === '')
         return array();
@@ -185,18 +190,18 @@ function mel_cv_pick_filter($S, $f, $on)
         return null;
     $ids = is_string($on) ? json_decode($on, true) : null;
     $bit = array_flip($fields[$f]['opts']);
-    $m = $all = 0;
-    foreach ($bit as $i)
-        $all |= 1 << $i;
+    $m = 0;
     foreach (is_array($ids) ? $ids : array() as $id)
         $m |= is_string($id) && isset($bit[$id]) ? 1 << $bit[$id] : 0;
+    $m = mel_coll_mask($f, $m, $had);
     unset($S[$f]);
-    if ($m !== 0 && $m !== $all)
+    if ($m !== 0)
         $S[$f] = $m;
     return $S;
 }
 
-// coll_pick: a check of field $in->f (its options $in->kp_on; '' - «Сбросить») in the panel of screen $url of state $S:
+// coll_pick: a check of field $in->f (its options $in->kp_on; '' - «Сбросить») in the panel of screen $url of state $S
+// (its view $v, built by the dispatcher):
 // the filter so, the wall from its start behind the panel (the focus of mel_cv_anew: opened from a button or a chip, on
 // it again at the close - gone, the nearest left of it; from the wall on the first tile, none - on «Сбросить фильтр»),
 // the row of the buttons, the column and the panel anew - one change_gcomps; the filter it has, a field not known:
@@ -204,22 +209,23 @@ function mel_cv_pick_filter($S, $f, $on)
 /**
  * @param string $url
  * @param MelCvState $S
+ * @param MelCollView $v
  * @param stdClass $in
  * @param string $lang
  * @return MelAction|null
  */
-function mel_cv_pick($url, $S, $in, $lang)
+function mel_cv_pick($url, $S, $v, $in, $lang)
 {
     $t = microtime(true);
     $f = isset($in->f) && is_string($in->f) ? $in->f : '';
-    $flt = mel_cv_pick_filter($S['f'], $f, isset($in->kp_on) ? $in->kp_on : null);
+    $flt = mel_cv_pick_filter($S['f'], $f, isset($in->kp_on) ? $in->kp_on : null, $v['had']);
     if ($flt === null || $flt === $S['f'])
         return null;
-    list($N, $v, $ch) = mel_cv_anew($S, array('f' => $flt), $lang);
+    list($N, $nv, $ch) = mel_cv_anew($S, array('f' => $flt), $lang);
     $json = mel_cv_sent($url, $N);
-    $p = mel_kp_renew($url, mel_cv_pick_desc($url, $v, $lang), $json);
+    $p = mel_kp_renew($url, mel_cv_pick_desc($url, $nv, $lang), $json);
     $ch = array_merge($ch, $p !== null ? $p : array());
-    mel_log(sprintf('collection screen: pick %s: %d of %d, %d changes, %.1f ms', $f !== '' ? $f : 'reset', $v['n'],
-        $v['total'], count($ch), (microtime(true) - $t) * 1000));
+    mel_log(sprintf('collection screen: pick %s: %d of %d, %d changes, %.1f ms', $f !== '' ? $f : 'reset', $nv['n'],
+        $nv['total'], count($ch), (microtime(true) - $t) * 1000));
     return mel_cv_change_act($ch, $json);
 }

@@ -182,7 +182,7 @@ describe("the list", () => {
     expect(page.calls).toEqual([]);
     page.replies.push(LIST);
     await go(page);
-    expect(page.calls).toEqual([{ method: "POST", url: TOKEN + "&a=cat_rows&ajax=1", body: "", contentType: "application/x-www-form-urlencoded" }]);
+    expect(page.calls).toEqual([{ method: "POST", url: TOKEN + "&a=cat_rows&ajax=1", body: "cat_rows=", contentType: "application/x-www-form-urlencoded" }]);
     expect(page.el(ID.rowsBox).hidden).toBe(false);
     await go(page);
     expect(page.calls.length).toBe(1);
@@ -364,6 +364,16 @@ describe("the switch of the parts", () => {
 });
 
 describe("the choice", () => {
+  test("a row the server moved: the field posted, the rows shown by chosen of the answer; the field as it is till a change", async () => {
+    const page = await opened(json({ ok: true, stale: false, rows: ROWS, chosen: "movie/c movie/b" }), "movie/c movie/gone");
+    expect(page.calls[0]!.body).toBe(posted("movie/c movie/gone").slice(0, -1));
+    expect(shownRows(page)).toEqual(["C", "B"]);
+    expect(value(page)).toBe("movie/c movie/gone");
+    expect(page.el(ID.dirty).textContent).toBe("");
+    click(page, groupCheck(page, "A"));
+    expect(value(page)).toBe(withOwn("movie/c movie/b movie/a", "series/a"));
+  });
+
   test("untouched: the field empty, no change for the bar", async () => {
     const page = await opened(LIST);
     expect(value(page)).toBe("");

@@ -5,7 +5,7 @@
 // PHP 5.3: no firmware API, no logging here.
 // Types in the PHPDoc (MelSettings and others): phpstan-types.neon of the repository.
 
-define('MEL_VERSION', '0.77.3');
+define('MEL_VERSION', '0.78.1');
 // HTTPS works only with the firmware CA bundle (curl of the plugin and the page).
 define('MEL_CA_BUNDLE', '/firmware/certs/ca-bundle.crt');
 // In data_dir: written by the settings page and by the plugin (the quick setup, the rows of
@@ -1358,6 +1358,44 @@ function mel_mask_pw($s, $pw)
     return $s;
 }
 
+// The userinfo of every URL of $s -> "***:***@" (a login alone too), also JSON-escaped (":\/\/"). smb:// and nfs://
+// (with "/$" or not): <anything up to the last "@" before the next "://" or the end of the line (CR, LF)>@. The shell
+// encodes no login or password of a share (a path of ExFS on Android TV, mel_lib_atv_url): they may hold "@", ":",
+// "/", spaces and tabs. An "@" after such a URL of none on the line ("smb://nas/a@b.mkv") takes its host and path to it
+// too: more hidden, none shown. A password with "://" in it is cut there: its part before it shown. Other schemes: the
+// userinfo only before the first "/", "?", "#", "\", space or quote after "://" (RFC 3986: none in it), else the URL
+// as it is: an "@" in a path of TorrServer or a field of JSON after a URL kept. No regex over the userinfo: one pass by
+// strcspn and strrpos, a long line of no separator costs nothing. Run last in mel_mask_secrets: a secret of the
+// settings with "@" in it ("apikey=K@y…") hidden whole first. No ctype (the PHP of Android TV may have none).
+/**
+ * @param string $s
+ * @return string
+ */
+function mel_mask_cred($s)
+{
+    if (strpos($s, '@') === false)
+        return $s;
+    $parts = preg_split('~(:(?:\\\\?/){2})~', $s, -1, PREG_SPLIT_DELIM_CAPTURE);
+    if (!is_array($parts))
+        return $s;
+    // $parts: text, separator, text, ...; the text after a separator is the URL up to the next one.
+    for ($i = 2; $i < count($parts); $i += 2)
+    {
+        $before = $parts[$i - 2];
+        if (!preg_match('~^[A-Za-z0-9+.\-]$~', (string) substr($before, -1)))
+            continue;
+        $seg = $parts[$i];
+        $sch = strtolower((string) substr($before, -3));
+        $k = strlen($before);
+        $share = ($sch === 'smb' || $sch === 'nfs') && ($k < 4 || !preg_match('~^[A-Za-z0-9+.\-]$~', $before[$k - 4]));
+        $end = strcspn($seg, $share ? "\r\n" : "/?#\\ \t\"'\r\n");
+        $at = strrpos(substr($seg, 0, $end), '@');
+        if ($at !== false)
+            $parts[$i] = '***:***@' . substr($seg, $at + 1);
+    }
+    return implode('', $parts);
+}
+
 // A log line with the secrets hidden: the manifest base ($base, '' when not
 // set) and each of its long path segments, the key of the own JacRed (in the
 // forms of mel_mask_pw) and its address as
@@ -1368,7 +1406,7 @@ function mel_mask_pw($s, $pw)
 // shorter one would garble the log and never goes there anyway; mel_mask_pw).
 // JSON-escaped slashes ("\/") are covered too, percent-encoded addresses as of mel_mask_host. $aio: the own AIOStreams
 // server (mel_aio_own(), '' for none; a LAN or NAS address) -> "<aio>";
-// $hosts: more such addresses, as mel_settings_hosts().
+// $hosts: more such addresses, as mel_settings_hosts(). Then the login and the password of any URL (mel_mask_cred).
 /**
  * @param string $s
  * @param string $base
@@ -1435,7 +1473,7 @@ function mel_mask_secrets($s, $base, $jrs, $pw = array(), $aio = '', $hosts = ar
     $s = preg_replace('~ey[J][A-Za-z0-9_\\-+=%]+~', '***', $s);
     $s = preg_replace('~[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}~i',
         '***', $s);
-    return mel_mask_pw($s, $pw);
+    return mel_mask_cred((string) mel_mask_pw($s, $pw));
 }
 
 // A network URL of mel_mask_net_steps cut: scheme://host[:port], the user

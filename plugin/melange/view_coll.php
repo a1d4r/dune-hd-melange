@@ -1317,7 +1317,7 @@ function mel_cv_input($in, $control)
     if ($control === 'coll_random')
         return mel_cv_random($v, $lang);
     if ($control === 'coll_pick')
-        return mel_cv_pick($url, $S, $in, $lang);
+        return mel_cv_pick($url, $S, $v, $in, $lang);
     if ($control === 'coll_pick_open')
         return mel_cv_pick_open($url, $raw, $v, $lang);
     if ($control === 'coll_reset')

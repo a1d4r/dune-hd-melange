@@ -9,11 +9,15 @@
 // episode) are its files whose source is mounted now, and, where the shell mounts
 // shares itself (mel_lib_can_mount), those of a network folder not mounted: the
 // start of one asks network_manager to mount its share (mel_lib_mount, as the
-// shell plays a file of its library). Only mel_lib_here touches a share: a test -f
+// shell plays a file of its library). On Android TV (mel_lib_atv) the shell mounts
+// no share: there the copies of its network folders are by the index too, played by
+// the path of ExFS of the file (mel_lib_atv_url), as the shell there plays them, no
+// mount and no check. Only mel_lib_here touches a share: a test -f
 // of one file (and the read of its first 64 KB) in the background, from the
 // operation of a start only.
-// No login or password of a share is kept, returned or logged (only the command
-// file of network_manager has them, mel_lib_mount_cmd, as of the shell); the log
+// No login or password of a share is kept or logged (only the command file of
+// network_manager has them, mel_lib_mount_cmd, as of the shell, and on Android TV
+// the copy a start gives to vod_play, mel_lib_atv_url); the log
 // has no path, server, share, folder caption or file name: folders by id, files by
 // their key lib-... (mel_lib_key).
 // Needs main.php (mel_log, mel_num, mel_str), links.php (mel_pg_links, mel_pg_rev, mel_pg_shell_pair, mel_pg_link_put,
@@ -380,7 +384,8 @@ function mel_lib_smb_dir_lower($dir)
 
 // network_folders.properties (do_reload_network_folders of the shell) -> nf
 // id => MelLibNf. Only the keys id, name, type, server and directory are
-// kept: the login and the password of a folder never get into an array.
+// kept: the login and the password of a folder never get into an array. A
+// folder of a protocol not 0 (udp) or 1 (tcp) skipped, as by the shell.
 /**
  * @param string $err
  * @return array<string, MelLibNf>
@@ -397,7 +402,7 @@ function mel_lib_network_folders(&$err)
     $p = array();
     foreach (explode("\n", $doc) as $line)
     {
-        if (preg_match('/^\s*((?:id|name|type|server|directory)\.[0-9]+) *= *(.*)$/', $line, $m))
+        if (preg_match('/^\s*((?:id|name|type|server|directory|protocol)\.[0-9]+) *= *(.*)$/', $line, $m))
             $p[$m[1]] = trim($m[2]);
     }
     $res = array();
@@ -408,7 +413,9 @@ function mel_lib_network_folders(&$err)
         $type = isset($p["type.$n"]) ? intval($p["type.$n"]) : 0;
         $server = isset($p["server.$n"]) ? $p["server.$n"] : '';
         $dir = isset($p["directory.$n"]) ? $p["directory.$n"] : '';
-        if ($id === '' || $name === '' || $server === '' || $dir === '' || ($type !== 0 && $type !== 1))
+        $proto = isset($p["protocol.$n"]) ? intval($p["protocol.$n"]) : 0;
+        if ($id === '' || $name === '' || $server === '' || $dir === '' || ($type !== 0 && $type !== 1) ||
+            ($proto !== 0 && $proto !== 1))
             continue;
         $type = $type === 0 ? 'smb' : 'nfs';
         if ($type === 'smb')
@@ -722,6 +729,27 @@ function mel_lib_local_line($folders)
     if (!$parts)
         return '';
     return 'library: local folders: ' . implode(', ', $parts) . ($storages === null ? '' : "; storages$list");
+}
+
+// The line of the log of the folders of the library of a network folder on Android TV (mel_lib_atv), '' elsewhere or
+// for none: each by its id, whether its network folder is in network_folders.properties ("nf yes"; "nf no" - no copy
+// of its files, mel_lib_files_copies). No name, server, share or path.
+/**
+ * @param array<int|string, MelLibFolder> $folders
+ * @param array<string, MelLibNf> $nfs
+ * @return string
+ */
+function mel_lib_atv_line($folders, $nfs)
+{
+    if (!mel_lib_atv())
+        return '';
+    $parts = array();
+    foreach ($folders as $id => $f)
+    {
+        if (mel_lib_sid_nf($f['source_id']) !== null)
+            $parts[] = "folder $id nf " . (mel_lib_source_nf($f, $nfs) ? 'yes' : 'no');
+    }
+    return $parts ? 'library: atv, network folders: ' . implode(', ', $parts) : '';
 }
 
 // The network folder of the source of a folder of the library (network_folder_id://<id>, network_folder://<name>),
@@ -1328,6 +1356,9 @@ function mel_lib_index()
     $local = mel_lib_local_line($folders);
     if ($local !== '')
         mel_log($local);
+    $atv = mel_lib_atv_line($folders, $nfs);
+    if ($atv !== '')
+        mel_log($atv);
     MelLib::$sl = $sl;
     MelLib::$local = $local;
     $ids = array_keys($folders);
@@ -1803,10 +1834,12 @@ function mel_lib_copies($mid)
 // The copies of the files $files of the index: the ones whose source is mounted now (with the caption of their folder,
 // for mel_lib_tails), each path to play once (one share in two network folders, by the name and by the IP of its
 // server: the first), the best first, as the shell chooses (mel_lib_cmp_copies). Where the shell mounts shares itself
-// (mel_lib_can_mount), the files of a network folder of the settings not mounted now too (the line "С диска" by the
-// index, owner 07.12.2026): url and mnt '', srv - of a mount of the same server in the mount list its server
-// (mel_lib_nf_srv), else the server of the folder; its share mounted by the start (mel_lib_start, mel_lib_mount),
-// never here. Such a copy is one of a file of a share with no server (mel_lib_share_key: one share in several network
+// (mel_lib_can_mount), and on Android TV (mel_lib_atv: no mount there), the files of a network folder of the settings
+// not mounted now too (the line "С диска" by the index, owner 07.12.2026): url and mnt '', srv - of a mount of the same
+// server in the mount list its server (mel_lib_nf_srv), else the server of the folder; its share mounted by the start
+// (mel_lib_start, mel_lib_mount; Android TV - its path of ExFS, mel_lib_atv_url), never here. A network folder not in
+// network_folders.properties: no copy (Android TV - "nf no" of its line in the log, mel_lib_atv_line). Such a copy is
+// one of a file of a share with no server (mel_lib_share_key: one share in several network
 // folders, by other names or the IP of its server, is not mounted by all of them): none when a copy of a source
 // mounted has that key, else the first of the key. The id of a copy (cid) - of its URL of the shell
 // (mel_lib_shell_url), not of the path of the mount: the same before its share is mounted and after. Reads the mount
@@ -1848,7 +1881,7 @@ function mel_lib_files_copies($files)
         if (!$on)
         {
             if ($can === null)
-                $can = mel_lib_can_mount();
+                $can = mel_lib_can_mount() || mel_lib_atv();
             if (!$can || !$nf)
                 continue;
         }
@@ -2631,15 +2664,25 @@ function mel_lib_title($m, $series)
 // --- The share of a copy mounted.
 
 // The shell mounts the shares of its network folders itself here (HD::with_network_manager of r22-r25: not the APK of
-// Android TV - HD_APK set and HD_FW_APK not; there it takes its files by a path of ExFS, no mount, no network_manager),
-// and the dir of the commands of network_manager is there (mel_lib_ipc_dir; none - as before, the copies of the shares
-// mounted only).
+// Android TV, mel_lib_atv), and the dir of the commands of network_manager is there (mel_lib_ipc_dir; none - as before,
+// the copies of the shares mounted only).
 /**
  * @return bool
  */
 function mel_lib_can_mount()
 {
-    return !((bool) getenv('HD_APK') && !(bool) getenv('HD_FW_APK')) && mel_lib_ipc_dir() !== '';
+    return !mel_lib_atv() && mel_lib_ipc_dir() !== '';
+}
+
+// The APK of Android TV: HD_APK set and HD_FW_APK not (not HD::with_network_manager of the shell). There the shell takes
+// the files of its network folders by a path of ExFS (NFCommon::get_nf_exfs_path of r25), no mount, no network_manager;
+// Melange plays them so too (mel_lib_atv_url).
+/**
+ * @return bool
+ */
+function mel_lib_atv()
+{
+    return (bool) getenv('HD_APK') && !(bool) getenv('HD_FW_APK');
 }
 
 // The dir of the commands of network_manager (MEL_LIB_IPC, on the tmpfs of /tmp/run: made by the daemon at the boot of
@@ -2792,18 +2835,14 @@ function mel_lib_mount_ipc($nf, $until, &$why)
     return 0;
 }
 
-// The command "mount" of network folder $nf, the dir $dir of it, to file $path, as AbstractIpc::write_request of the
-// shell (r25): "key = value" lines - type, server, dir, user_name, password, proto (udp, tcp: protocol of the folder,
-// udp by default), with_response 1 - to "$path.tmp", renamed to $path whole. The login, the password and the protocol
-// of the folder read here from network_folders.properties (do_reload_network_folders of the shell), by the id of the
-// folder, and kept nowhere else: not returned, not logged. -> written.
+// The login, the password and the protocol (udp, tcp: 1; udp by default) of network folder $id, read now from
+// network_folders.properties (do_reload_network_folders of the shell: trimmed), by its id -> array(user, password,
+// proto); null - no such folder. Only for a start (mel_lib_mount_cmd, mel_lib_atv_url): kept by no one, never logged.
 /**
- * @param string $path
- * @param MelLibNf $nf
- * @param string $dir
- * @return bool
+ * @param string $id
+ * @return array{user: string, password: string, proto: string}|null
  */
-function mel_lib_mount_cmd($path, $nf, $dir)
+function mel_lib_nf_auth($id)
 {
     list($doc) = mel_lib_read(MEL_LIB_NF);
     $p = array();
@@ -2812,19 +2851,66 @@ function mel_lib_mount_cmd($path, $nf, $dir)
         if (preg_match('/^\s*((?:id|user|password|protocol)\.[0-9]+) *= *(.*)$/', $line, $m))
             $p[$m[1]] = trim($m[2]);
     }
+    unset($doc);
     $n = 0;
-    while (isset($p["id.$n"]) && $p["id.$n"] !== $nf['id'])
+    while (isset($p["id.$n"]) && $p["id.$n"] !== $id)
         $n++;
     if (!isset($p["id.$n"]))
+        return null;
+    return array('user' => isset($p["user.$n"]) ? $p["user.$n"] : '',
+        'password' => isset($p["password.$n"]) ? $p["password.$n"] : '',
+        'proto' => isset($p["protocol.$n"]) && intval($p["protocol.$n"]) === 1 ? 'tcp' : 'udp');
+}
+
+// The path of ExFS of copy $copy of a network folder not mounted (url '') on Android TV (mel_lib_atv), as the shell
+// there plays the files of its network folders (NFCommon::get_nf_exfs_path of r25, nf_common.php; no mount):
+// /$smb://[user[:password]@]server/dir, /$nfs://server<dir> (dir "/": none), then the path of the file under the root
+// of its source (mel_lib_copy_tail). The server and the share of SMB in lower case (mel_lib_network_folders, as the
+// shell reads them), the login and the password as they are, not encoded (as the shell), read now (mel_lib_nf_auth):
+// only in the copy a start gives to vod_play (mel_lib_start -> mel_lib_play), not kept, not logged (mel_mask_cred hides
+// them in a line of the log anyway). -> the copy with that url, as mel_lib_mount; a disc folder (shell_url, its
+// launch_media_url) as it is; null: no network folder of it now.
+/**
+ * @param MelLibCopy $copy
+ * @return MelLibCopy|null
+ */
+function mel_lib_atv_url($copy)
+{
+    if (isset($copy['shell_url']))
+        return $copy;
+    $folder = isset(MelLib::$folders[$copy['folder']]) ? MelLib::$folders[$copy['folder']] : null;
+    $nf = $folder ? mel_lib_source_nf($folder, MelLib::$nfs) : null;
+    $a = $nf ? mel_lib_nf_auth($nf['id']) : null;
+    if (!$folder || !$nf || !$a)
+        return null;
+    $tail = mel_lib_copy_tail($copy, $folder);
+    if ($nf['type'] === 'nfs')
+        return array('url' => '/$nfs://' . $nf['server'] . ($nf['dir'] === '/' ? '' : $nf['dir']) . $tail) + $copy;
+    $auth = $a['user'] === '' ? '' : ($a['password'] === '' ? "{$a['user']}@" : "{$a['user']}:{$a['password']}@");
+    return array('url' => '/$smb://' . $auth . $nf['server'] . '/' . $nf['dir'] . $tail) + $copy;
+}
+
+// The command "mount" of network folder $nf, the dir $dir of it, to file $path, as AbstractIpc::write_request of the
+// shell (r25): "key = value" lines - type, server, dir, user_name, password, proto (udp, tcp: protocol of the folder,
+// udp by default), with_response 1 - to "$path.tmp", renamed to $path whole. The login, the password and the protocol
+// of the folder read here (mel_lib_nf_auth), and kept nowhere else: not returned, not logged. -> written.
+/**
+ * @param string $path
+ * @param MelLibNf $nf
+ * @param string $dir
+ * @return bool
+ */
+function mel_lib_mount_cmd($path, $nf, $dir)
+{
+    $a = mel_lib_nf_auth($nf['id']);
+    if (!$a)
         return false;
-    $proto = isset($p["protocol.$n"]) && intval($p["protocol.$n"]) === 1 ? 'tcp' : 'udp';
-    $lines = array('type' => $nf['type'], 'server' => $nf['server'], 'dir' => $dir,
-        'user_name' => isset($p["user.$n"]) ? $p["user.$n"] : '',
-        'password' => isset($p["password.$n"]) ? $p["password.$n"] : '', 'proto' => $proto, 'with_response' => '1');
+    $lines = array('type' => $nf['type'], 'server' => $nf['server'], 'dir' => $dir, 'user_name' => $a['user'],
+        'password' => $a['password'], 'proto' => $a['proto'], 'with_response' => '1');
     $s = '';
     foreach ($lines as $k => $v)
         $s .= "$k = $v\n";
-    unset($p, $lines, $doc);
+    unset($a, $lines);
     set_error_handler('mel_lib_err_quiet');
     $ok = file_put_contents("$path.tmp", $s) === strlen($s) && rename("$path.tmp", $path);
     restore_error_handler();

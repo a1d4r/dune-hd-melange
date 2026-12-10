@@ -288,6 +288,9 @@ function mel_cat_group($id)
     // custom.top.kp-top250-movies); a server row gets its group with no new version.
     if (preg_match('/^custom\.([^.]+)\./', $id, $m))
         return $m[1];
+    // A list of MDBList with a group: mdblist.<list>.<group>.<...> (mdblist.254247.runtime.short).
+    if (preg_match('/^mdblist\.[0-9]+\.([^.]+)\./', $id, $m))
+        return $m[1];
     return $id === 'tmdb.trending' || $id === 'tmdb.top' || $id === 'tmdb.top_rated' || strpos($id, 'letterboxd.') === 0 ? 'top' : 'other';
 }
 
@@ -517,12 +520,69 @@ function mel_cat_manifest()
     return array('rows' => $c['rows'], 'stale' => (bool) $c['rows'], 'err' => $new['err']);
 }
 
+// The rows of length of movies moved from TMDB discover (with_runtime matches the runtime of any translation: films
+// of 2.5 h in "up to 90 min") to lists of MDBList. The name of such a row by its key of cat_rows: runtime.<x> of
+// movie/tmdb.discover.movie.runtime.<x> and of movie/mdblist.<list>.runtime.<x>, '' for any other key.
+/**
+ * @param mixed $key
+ * @return string
+ */
+function mel_cat_runtime_name($key)
+{
+    if (is_string($key) && preg_match('~^movie/(?:tmdb\.discover\.movie|mdblist\.[0-9]+)\.(runtime\.(?:short|standard|long|epic))$~', $key, $m))
+        return $m[1];
+    return '';
+}
+
+// cat_rows $chosen by the rows $rows of the manifest: a row of length (mel_cat_runtime_name) not in $rows is the one
+// row of $rows with its name, at its place: old -> new, new -> old (the server went back), list N -> list M (the list
+// made anew). Two rows of the name or none: kept. A key twice then once, at its first place. None moved: $chosen as
+// it is. settings.json is not rewritten on purpose: the server may go back. Remove this only when a version rewrites
+// cat_rows, or when it is decided that the rows of length may go for those who never opened the choice of rows.
+/**
+ * @param mixed $chosen
+ * @param list<array{key: string}> $rows
+ * @return ($chosen is array<mixed> ? array<mixed> : mixed)
+ */
+function mel_cat_rows_moved($chosen, $rows)
+{
+    if (!is_array($chosen))
+        return $chosen;
+    $has = array();
+    $named = array();
+    foreach ($rows as $r)
+    {
+        $has[$r['key']] = true;
+        $n = mel_cat_runtime_name($r['key']);
+        if ($n !== '')
+            $named[$n][$r['key']] = true;
+    }
+    $out = array();
+    $seen = array();
+    $moved = false;
+    foreach ($chosen as $k)
+    {
+        $n = mel_cat_runtime_name($k);
+        if ($n !== '' && !isset($has[$k]) && isset($named[$n]) && count($named[$n]) === 1)
+        {
+            $k = key($named[$n]);
+            $moved = true;
+        }
+        if (is_string($k) && isset($seen[$k]))
+            continue;
+        if (is_string($k))
+            $seen[$k] = true;
+        $out[] = $k;
+    }
+    return $moved ? $out : $chosen;
+}
+
 // The rows of the tab $tab (mel_cat_row_tab) by the choice of the user (Mel::$settings['cat_rows']):
 // the chosen ones of the tab in the order of the user; a key not in the manifest goes, a new row
 // does not come by itself. None of the tab (not a list, nothing chosen, a choice of before 0.54.0
 // with only movies): the start rows of the tab, in the order of the manifest, never an empty tab.
 // Either way the rows of a group together (mel_cat_by_groups): a choice made before may mix them.
-// Only the rows of the server: with those of Melange at their places, mel_cat_tab_slots.
+// Only the rows of the server: with those of Melange at their places, mel_cat_tab_slots. A moved key: mel_cat_rows_moved.
 /**
  * @param list<MelCatRow> $rows
  * @param mixed $chosen
@@ -531,6 +591,7 @@ function mel_cat_manifest()
  */
 function mel_cat_user_rows($rows, $chosen, $tab)
 {
+    $chosen = mel_cat_rows_moved($chosen, $rows);
     $by = array();
     foreach ($rows as $r)
     {
@@ -584,7 +645,7 @@ function mel_cat_pseudo_at($order, $name)
 // group goes where its first row is. <tab>/@<name>:off: hidden. The first key of a name counts, the others of it go.
 // No key of it: shown when on by default, right after the nearest one before it in the canonical order that is shown,
 // none - first (mel_cat_pseudo_at). No row of the server of the tab chosen: the start rows, after those of Melange. The same rule as
-// chosenKeys of web/src/rows.ts.
+// chosenKeys of web/src/rows.ts, which gets $chosen moved (mel_cat_rows_moved) by a=cat_rows of the page.
 /**
  * @param list<MelCatRow> $rows
  * @param mixed $chosen
@@ -593,6 +654,7 @@ function mel_cat_pseudo_at($order, $name)
  */
 function mel_cat_tab_slots($rows, $chosen, $tab)
 {
+    $chosen = mel_cat_rows_moved($chosen, $rows);
     $user = mel_cat_user_rows($rows, $chosen, $tab);
     $block = array();
     foreach ($user as $r)
