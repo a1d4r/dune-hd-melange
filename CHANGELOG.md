@@ -2,6 +2,9 @@
 
 **English version**
 
+## Unreleased
+- Fixed: if TorrServer was set in the Melange settings with an https:// address, video through TorrServer on r25 firmware could fail to start: the player stayed on "Connecting…", didn't respond to "Stop", and the next start failed too. Now video starts with an https address, but the player then has no "Online subtitles" section (OpenSubtitles search in the "Subtitles" OSD). With an http address nothing changes.
+
 ## 0.78.1 — 09.12.2026
 - Fixed: on a Dune that runs as an app on Google TV (Homatics and similar devices), movies and series from your media library on network folders (SMB, NFS) didn't play from the disk in the Melange card. There was no "From disk" line, and **OK** looked for releases on the internet. Now the card has the "From disk" line, the file plays in the Melange player, and the next episode and "Continue" work.
 
@@ -455,6 +458,9 @@ First public release. What it does:
 ---
 
 **Russian version**
+
+## Не выпущено
+- Исправлено: если TorrServer указан в настройках Melange адресом https://, видео через TorrServer на прошивке r25 могло не запуститься: плеер стоял на «Соединение…», не реагировал на «Стоп», и следующий запуск тоже не шёл. Теперь при https-адресе видео запускается, но в плеере тогда нет раздела «Онлайн-субтитры» (поиск OpenSubtitles в OSD «Субтитры»). С http-адресом всё как раньше.
 
 ## 0.78.1 — 09.12.2026
 - Исправлено: на Дюне в виде приложения на Google TV (Homatics и подобные) фильмы и сериалы из медиатеки на сетевых папках (SMB, NFS) не играли с диска в карточке Melange: строки «С диска» не было, и **OK** искал раздачи в интернете. Теперь в карточке есть строка «С диска», файл играет плеером Melange, работают следующая серия и «Продолжить».
