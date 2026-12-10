@@ -337,8 +337,11 @@ function mel_lpv_srcs_apply($st, $c, $scr = null)
     $ns = $st;
     $ns['rid'] = mel_rid();
     $ns['lp'] = mel_lpv_flt_keep($v, $st);
-    // No row left (the sources of the rows off, those on gave none): the yellow line how to turn them on.
-    if (!$ns['lp']['rows'] && !empty($ns['lp']['off']))
+    // No row left (the sources of the rows off, those on gave none): the yellow line how to turn them on; all off: the
+    // state of it in place of the lines (mel_lpv_off_box), no line.
+    if (mel_lpv_all_off($ns['lp']))
+        $ns['lp']['note'] = '';
+    else if (!$ns['lp']['rows'] && !empty($ns['lp']['off']))
         $ns['lp']['note'] = mel_lpv_tr($st['lang'], 'lp_note_off', array('n' => count($ns['lp']['off'])));
     $ns['lp']['gc'] = mel_lpv_put_at($ns['lp'], mel_lpv_lines($ns['lp']), isset($map[$m[0]]) ? array($map[$m[0]], $m[1]) : array(0, false));
     $ns['lp']['gc_new'] = true;

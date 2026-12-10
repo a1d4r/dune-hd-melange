@@ -732,7 +732,7 @@ function mel_lpv_count($L)
 }
 
 // The counter of line $sel of lines $L of view $v (mel_gc_counter): of the lines but "Ещё N" (on it: the last); no
-// line: "0 / 0".
+// line: "0 / 0", of a view whose balancers are all off (mel_lpv_all_off) none.
 /**
  * @param MelLpView $v
  * @param list<MelLpLine> $L
@@ -741,7 +741,39 @@ function mel_lpv_count($L)
  */
 function mel_lpv_counter($v, $L, $sel)
 {
-    return mel_gc_counter($sel + 1, mel_lpv_count($L));
+    return mel_gc_counter(mel_lpv_all_off($v) ? 0 : $sel + 1, mel_lpv_count($L));
+}
+
+// Whether the balancers of view $v are all off: no row, none of its sources on, some found off ("Балансеры").
+/**
+ * @param MelLpView $v
+ * @return bool
+ */
+function mel_lpv_all_off($v)
+{
+    return !$v['rows'] && !$v['sources'] && !empty($v['off']);
+}
+
+// The state in place of the lines of a list whose balancers are all off (mel_lpv_all_off; the owner 11.12.2026), in
+// $lang, as the column of a screen of an error (mel_ks_screen): the place of the icon circle-minus (MEL_K_ICON_PAGE,
+// text 2) -MEL_K_ICON_GAP_PAGE- the stack «Все балансеры выключены» (MEL_K_PX_STATUS_TITLE, text 1) -s- what to do,
+// the item "Балансеры" of "Действия" (MEL_K_PX_DESCRIPTION, text 2), each one line cut at the width of the lines. No
+// coordinate: the place MEL_GC_LIST sets it (mel_gc_places).
+/**
+ * @param string $lang
+ * @return MelKitItem
+ */
+function mel_lpv_off_box($lang)
+{
+    $tw = mel_gc_row_w() - MEL_K_ICON_PAGE - MEL_K_ICON_GAP_PAGE;
+    $how = mel_lpv_tr($lang, 'lp_off_how', array('actions' => mel_tr($lang, 'gc_actions'),
+        'item' => mel_tr($lang, 'lp_srcs_menu')));
+    $texts = array(MelKit::text(mel_tr($lang, 'lp_off_title'), MEL_K_PX_STATUS_TITLE, MEL_K_C_TEXT1, array('w' => $tw)),
+        MelKit::text($how, MEL_K_PX_DESCRIPTION, MEL_K_C_TEXT2, array('w' => $tw)));
+    // The row goes by its texts: its line is that of the title, the icon on it.
+    return MelKit::row(array(MelKit::icon_slot('k_icon_circle-minus', MEL_K_ICON_PAGE, MEL_K_C_TEXT2),
+        MelKit::stack($texts, 's', 'lp off texts', array('align' => 'fill', 'w' => $tw))), MEL_K_ICON_GAP_PAGE, 'lp off',
+        array('by_text' => true));
 }
 
 // A colour key of the online list $st, lines $L, is there at place $at, one for the three places. $key: 'red' the
@@ -1130,7 +1162,7 @@ function mel_lpv_card($st, $v, $i, $q = null)
 // the dense page of the list of releases (MEL_GC_PAGE, mel_gc_places; mel_gc_window) over the fanart darkened - the
 // poster, the card (mel_lpv_card_box), the title with the yellow line of the view (mel_gc_head_row), the row of the
 // tabs (mel_lpv_tabs), the hint line (mel_lpv_screen) with the counter (mel_lpv_counter), the window of the lines
-// (mel_gc_list_box of mel_lpv_line_mk; none with no line) and the scroll bar (mel_gc_bar) - then the slot of the
+// (mel_gc_list_box of mel_lpv_line_mk; none with no line, the balancers all off: mel_lpv_off_box) and the scroll bar (mel_gc_bar) - then the slot of the
 // overlay, the last: the panels of the list (mel_lpv_menu) open in it.
 /**
  * @param MelState $st
@@ -1151,7 +1183,7 @@ function mel_lpv_window($st, $sel, $top)
         MEL_GC_HEAD => mel_gc_head_row($title, $ep, $v['note']), MEL_GC_TABS => mel_lpv_tabs($st, $L),
         MEL_GC_FOOT => mel_gc_foot($hint, mel_lpv_counter($v, $L, $sel)),
         MEL_GC_LIST => $n > 0 ? mel_gc_list_box($n, $sel, $top, mel_lpv_line_mk($v, $L, mel_lpv_cols_st($v, $L), $top,
-            $lang), MEL_GC_VIS) : null,
+            $lang), MEL_GC_VIS) : (mel_lpv_all_off($v) ? mel_lpv_off_box($lang) : null),
         MEL_GC_BAR => mel_gc_bar($top, $n, MEL_GC_VIS)), '');
     $d = $page['defs'];
     $d[] = mel_ovl_slot();
