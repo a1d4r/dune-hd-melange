@@ -44,18 +44,6 @@
               </params>
             </action>
           </menu_item>
-          <!-- The local https proxy of the player (proxy.php, a probe): its selftest and a test file through it. -->
-          <menu_item>
-            <caption>%tr%px_check_menu</caption>
-            <icon_url>gui_skin://small_icons/setup.aai</icon_url>
-            <action>
-              <type>plugin_handle_user_input</type>
-              <params>
-                <handler_id>aio</handler_id>
-                <control_id>px_check</control_id>
-              </params>
-            </action>
-          </menu_item>
         </menu_items>
       </popup_menu>
     </entry_point>

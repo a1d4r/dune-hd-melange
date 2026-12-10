@@ -1,5 +1,5 @@
 <?php
-// The local https -> http proxy of the player (a probe): the built-in player of the Realtek RTD1619 boxes (Real Vision
+// The local https -> http proxy of the player: the built-in player of the Realtek RTD1619 boxes (Real Vision
 // 4K and others, Android 9) plays http files but not https ones, and Debrid redirects http to https. mel_play gives the
 // player http://127.0.0.1:MEL_PX_PORT/s/<id>/<name> in place of the https link of the CDN of Debrid; the link is in the
 // id file <tmp_dir>/px/<id> (0600), never in the address or a log. The proxy is bin/mel_proxy of the zip (Go, armv7;
@@ -11,8 +11,7 @@
 // The mode: "https_proxy" of settings.json (no field on the settings page) - "auto" (the default): "on" on a firmware
 // of rtd1619 (MEL_PX_PLATFORM), else "off"; "exo": the link as it is with MEL_PX_EXO (ExoPlayer, as Dune HD advise for
 // Realtek, 09.12.2026), no proxy; "on": through the proxy; "off": the link as it is. Needs main.php (mel_log,
-// mel_write_file, mel_data_dir, mel_tr, mel_ask), links_bg.php (MEL_PG_BG_BIN: timeout), view_setup.php
-// (mel_setup_rand_hex), card_trailer.php (mel_ct_clip).
+// mel_write_file, mel_data_dir), links_bg.php (MEL_PG_BG_BIN: timeout), view_setup.php (mel_setup_rand_hex).
 
 // The port of the proxy on 127.0.0.1. Tests may define it first.
 if (!defined('MEL_PX_PORT'))
@@ -41,12 +40,6 @@ define('MEL_PX_FAIL_S', 600);
 define('MEL_PX_HOSTS', 'real-debrid.com,tb-cdn.st,torbox.app');
 // The id files older than this many s go when a new one is written.
 define('MEL_PX_ID_TTL', 86400);
-// "Проверка прокси": a public https file (30 MB) read whole by the selftest of each TLS mode (at most MEL_PX_TEST_S
-// s each, killed 3 s later: handle_user_input has 60 s), then played through the proxy (its host in -allow of the
-// proxy).
-define('MEL_PX_TEST_HOST', 'test-videos.co.uk');
-define('MEL_PX_TEST_URL', 'https://test-videos.co.uk/vids/bigbuckbunny/mkv/1080/Big_Buck_Bunny_1080_10s_30MB.mkv');
-define('MEL_PX_TEST_S', 12);
 // Ms for the check of a link through the proxy before the player (mel_px_check_link). Tests may define it first.
 if (!defined('MEL_PX_CHECK_MS'))
     define('MEL_PX_CHECK_MS', 3000);
@@ -320,27 +313,25 @@ function mel_px_timeout($s)
 function mel_px_cmd($dns)
 {
     return 'X=Y SSL_CERT_FILE="$MEL_PX_CA" ' . mel_px_timeout(MEL_PX_KILL_S) . '"$MEL_PX_BIN" -l 127.0.0.1:' . MEL_PX_PORT .
-        ' -dir "$MEL_PX_DIR" -idle ' . MEL_PX_IDLE . ' -allow ' . MEL_PX_HOSTS . ',' . MEL_PX_TEST_HOST .
+        ' -dir "$MEL_PX_DIR" -idle ' . MEL_PX_IDLE . ' -allow ' . MEL_PX_HOSTS .
         ($dns !== '' ? " -dns $dns" : '') . ' >>"$MEL_PX_OUT" 2>&1 </dev/null &';
 }
 
 // The proxy started (the binary installed, its log moved aside over MEL_PX_LOG_MAX), waited for its /ping up to
-// MEL_PX_START_MS -> it answers; $why when not. No answer: remembered in MEL_PX_FAILED, no start for MEL_PX_FAIL_S
-// (with $retry started anyway: "Проверка прокси").
+// MEL_PX_START_MS -> it answers; $why when not. No answer: remembered in MEL_PX_FAILED, no start for MEL_PX_FAIL_S.
 /**
  * @param string $why
  * @param-out string $why
- * @param bool $retry
  * @return bool
  */
-function mel_px_start(&$why, $retry = false)
+function mel_px_start(&$why)
 {
     $t = microtime(true);
     $d = mel_px_tmp();
     $mark = $d !== '' ? "$d/" . MEL_PX_FAILED : '';
     clearstatcache();
     $ago = $mark !== '' && !is_link($mark) && is_file($mark) ? time() - intval(filemtime($mark)) : -1;
-    if (!$retry && $ago >= 0 && $ago < MEL_PX_FAIL_S)
+    if ($ago >= 0 && $ago < MEL_PX_FAIL_S)
     {
         $why = "start failed $ago s ago (" . trim(strval(@file_get_contents($mark, false, null, 0, 300))) .
             '), next try in ' . (MEL_PX_FAIL_S - $ago) . ' s';
@@ -381,17 +372,16 @@ function mel_px_start(&$why, $retry = false)
     return false;
 }
 
-// The proxy answers: it did, or it is started now (mel_px_start, $retry to it).
+// The proxy answers: it did, or it is started now (mel_px_start).
 /**
  * @param string $why
  * @param-out string $why
- * @param bool $retry
  * @return bool
  */
-function mel_px_ensure(&$why, $retry = false)
+function mel_px_ensure(&$why)
 {
     $why = '';
-    return mel_px_ping() || mel_px_start($why, $retry);
+    return mel_px_ping() || mel_px_start($why);
 }
 
 // The id file of $url (its first line; the second - the IP of its host by the resolver of the box, for the proxy to
@@ -551,84 +541,4 @@ function mel_px_env_log()
     }
     mel_log(sprintf('proxy-env: binary %d bytes, chmod ok, -h rc %d: %s', filesize($bin), $rc,
         $out ? substr(trim($out[0]), 0, 200) : '(no output)'));
-}
-
-// The selftest of the proxy in TLS mode $mode (aes, chacha): MEL_PX_TEST_URL read whole (at most MEL_PX_TEST_S s) by
-// $bin (mel_px_env done) -> array(MiB/s or '', the line of the proxy).
-/**
- * @param string $mode
- * @param string $dns
- * @param string $ip
- * @return array{string, string}
- */
-function mel_px_selftest($mode, $dns, $ip)
-{
-    $out = array();
-    $rc = -1;
-    @exec('X=Y SSL_CERT_FILE="$MEL_PX_CA" ' . mel_px_timeout(MEL_PX_TEST_S + 3) . '"$MEL_PX_BIN" -selftest ' .
-        escapeshellarg(MEL_PX_TEST_URL) . ' -mb 0 -limit ' . MEL_PX_TEST_S . "s -$mode -allow " . MEL_PX_TEST_HOST .
-        ($dns !== '' ? " -dns $dns" : '') . ($ip !== '' ? ' -resolve ' . MEL_PX_TEST_HOST . "=$ip" : '') . ' 2>&1', $out, $rc);
-    $line = '';
-    foreach ($out as $l)
-    {
-        if (strpos($l, 'selftest') === 0)
-            $line = trim($l);
-    }
-    if ($line === '')
-        $line = "rc $rc, " . ($out ? substr(trim(implode(' | ', $out)), 0, 300) : 'no output');
-    return array(preg_match('~, ([0-9.]+) MiB/s,~', $line, $m) ? $m[1] : '', $line);
-}
-
-// "Проверка прокси" of the popup menu of the Applications icon: the selftests of the two TLS modes (the log, the
-// speeds in a window), then MEL_PX_TEST_URL by a button of the window: straight to ExoPlayer (MEL_PX_EXO; there with
-// the proxy failed too) or through the proxy. On any box, whatever the mode of https_proxy.
-/**
- * @return MelAction
- */
-function mel_px_check()
-{
-    $lang = mel_catv_lang();
-    $title = mel_tr($lang, 'px_check_title');
-    mel_log('proxy: check from the popup menu');
-    $exo = mel_btn(mel_tr($lang, 'px_check_exo'), 'k_icon_play',
-        mel_ct_clip('aio.pxexo', 'Big Buck Bunny', $title, '', MEL_PX_TEST_URL . MEL_PX_EXO));
-    $why = '';
-    $bin = mel_px_install($why);
-    if ($bin === '')
-    {
-        mel_log("proxy: check: $why");
-        return mel_ask($title, array(str_replace('{why}', $why, mel_tr($lang, 'px_check_fail'))), 'k_icon_triangle-alert', 'err',
-            array($exo, mel_btn_ok()));
-    }
-    mel_px_env($bin);
-    $dns = mel_px_dns();
-    $ip = mel_px_resolve(MEL_PX_TEST_HOST);
-    mel_log('proxy: check: dns ' . ($dns !== '' ? $dns : 'none') . ', ' . MEL_PX_TEST_HOST . ' ' .
-        ($ip !== '' ? 'resolved' : 'not resolved by the box'));
-    $speed = array();
-    foreach (array('aes', 'chacha') as $mode)
-    {
-        list($mb, $line) = mel_px_selftest($mode, $dns, $ip);
-        mel_log("proxy: check $mode: $line");
-        $speed[$mode] = $mb !== '' ? $mb : '—';
-    }
-    $parts = array(str_replace(array('{aes}', '{chacha}'), array($speed['aes'], $speed['chacha']),
-        mel_tr($lang, 'px_check_speed')));
-    // A start that failed of late does not stop it: the check is to try the proxy now.
-    $id = mel_px_ensure($why, true) ? mel_px_link(MEL_PX_TEST_URL, $why) : '';
-    $buttons = array($exo, mel_btn_ok());
-    if ($id !== '')
-    {
-        mel_log('proxy: check: the test file via 127.0.0.1:' . MEL_PX_PORT . ', id ' . substr($id, 0, 6));
-        $clip = mel_ct_clip('aio.pxcheck', 'Big Buck Bunny', $title, '', mel_px_local($id, MEL_PX_TEST_URL));
-        $buttons = array($exo, mel_btn(mel_tr($lang, 'px_check_play'), 'k_icon_play', $clip), mel_btn_ok());
-    }
-    else
-    {
-        mel_log("proxy: check: $why");
-        $parts[] = str_replace('{why}', $why, mel_tr($lang, 'px_check_fail'));
-    }
-    $parts[] = mel_tr($lang, 'px_check_log');
-    return mel_ask($title, $parts, $id !== '' ? 'k_icon_circle-check' : 'k_icon_triangle-alert', $id !== '' ? 'ok' : 'warn',
-        $buttons);
 }

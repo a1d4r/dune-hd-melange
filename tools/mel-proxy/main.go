@@ -14,12 +14,9 @@
 package main
 
 import (
-	"context"
-	"crypto/tls"
 	"errors"
 	"flag"
 	"fmt"
-	"io"
 	"net"
 	"net/http"
 	"os"
@@ -27,7 +24,6 @@ import (
 	"runtime/debug"
 	"strconv"
 	"strings"
-	"syscall"
 	"time"
 )
 
@@ -60,9 +56,6 @@ func main() {
 	idle := flag.Duration("idle", 5*time.Minute, "exit after this long with no request")
 	aes := flag.Bool("aes", false, "TLS of Go as it is (AES-GCM as a rule)")
 	chacha := flag.Bool("chacha", false, "TLS 1.2 with ChaCha20-Poly1305 only (the default)")
-	self := flag.String("selftest", "", "download this https URL, print the speed and exit")
-	mb := flag.Int("mb", 0, "selftest: MiB to read, 0 the whole file")
-	limit := flag.Duration("limit", 20*time.Second, "selftest: stop reading after this long")
 	flag.Var(resolveFlag{hosts}, "resolve", "host=ip to dial instead of resolving host (repeated)")
 	flag.Parse()
 	if *aes && *chacha {
@@ -81,9 +74,6 @@ func main() {
 	}
 	list := strings.Split(*allow, ",")
 	client := newClient(*aes, *dns, hosts)
-	if *self != "" {
-		os.Exit(selftest(client, *self, list, *mb, *limit, mode))
-	}
 	host, _, err := net.SplitHostPort(*listen)
 	if err != nil || (host != "127.0.0.1" && host != "localhost") {
 		fmt.Fprintln(os.Stderr, "-l: 127.0.0.1:<port> only")
@@ -151,78 +141,4 @@ func rss() string {
 		return "-"
 	}
 	return fmt.Sprintf("%.1f MiB", float64(n*int64(os.Getpagesize()))/1048576)
-}
-
-// cpuTime: the user and system CPU time of this process.
-func cpuTime() time.Duration {
-	var ru syscall.Rusage
-	if syscall.Getrusage(syscall.RUSAGE_SELF, &ru) != nil {
-		return 0
-	}
-	return time.Duration(ru.Utime.Nano() + ru.Stime.Nano())
-}
-
-// selftest: GET link (up to mb MiB, at most limit long: the whole request, headers and body, under a context with
-// that deadline), one line to stdout: the mode, TLS version and cipher, MiB read, seconds, MiB/s, CPU seconds, MiB per
-// CPU second. -> the exit code.
-func selftest(c *http.Client, link string, allow []string, mb int, limit time.Duration, mode string) int {
-	if _, err := checkLink(link, allow); err != nil {
-		fmt.Printf("selftest %s: error: %s\n", mode, err)
-		return 1
-	}
-	ctx, cancel := context.WithTimeout(context.Background(), limit)
-	defer cancel()
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, link, nil)
-	if err != nil {
-		fmt.Printf("selftest %s: error: %s\n", mode, cleanErr(err))
-		return 1
-	}
-	cpu0 := cpuTime()
-	t0 := time.Now()
-	resp, err := c.Do(req)
-	if err != nil {
-		fmt.Printf("selftest %s: error: %s\n", mode, cleanErr(err))
-		return 1
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode != http.StatusOK && resp.StatusCode != http.StatusPartialContent {
-		fmt.Printf("selftest %s: error: HTTP %d\n", mode, resp.StatusCode)
-		return 1
-	}
-	want := int64(mb) << 20
-	buf := make([]byte, 64<<10)
-	var got int64
-	note := ""
-	for want == 0 || got < want {
-		n, rerr := resp.Body.Read(buf)
-		got += int64(n)
-		if rerr == io.EOF {
-			break
-		}
-		if rerr != nil && ctx.Err() == nil {
-			note = ", stopped: " + cleanErr(rerr)
-			break
-		}
-		if rerr != nil || time.Since(t0) >= limit {
-			note = fmt.Sprintf(", time limit %s", limit)
-			break
-		}
-	}
-	secs := max(time.Since(t0).Seconds(), 0.001)
-	cpu := (cpuTime() - cpu0).Seconds()
-	tlsv := "no TLS"
-	if resp.TLS != nil {
-		tlsv = tls.VersionName(resp.TLS.Version) + " " + tls.CipherSuiteName(resp.TLS.CipherSuite)
-	}
-	mib := float64(got) / 1048576
-	perCPU := "-"
-	if cpu > 0 {
-		perCPU = fmt.Sprintf("%.1f", mib/cpu)
-	}
-	fmt.Printf("selftest %s: %s, %.1f MiB in %.1f s, %.2f MiB/s, cpu %.2f s, %s MiB per cpu s%s\n", mode, tlsv, mib, secs,
-		mib/secs, cpu, perCPU, note)
-	if got == 0 {
-		return 1
-	}
-	return 0
 }
