@@ -19,6 +19,14 @@ jobs:
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version-file: plugin/melange/web/package.json
+      # bin/mel_proxy of the zip (tools/mel-proxy), built and tested by build.sh: without Go
+      # in CI it fails. The latest stable Go, not the 1.22 of go.mod (only the minimum, out
+      # of support): the proxy is a TLS client, its crypto/tls gets the fixes. No cache: no
+      # dependencies, no go.sum.
+      - uses: actions/setup-go@v7
+        with:
+          go-version: stable
+          cache: false
       - name: Shellcheck, php -l, build
         run: sh build.sh
       # Placeholders, cut out before the check: the address 192.168.1.10 (with a

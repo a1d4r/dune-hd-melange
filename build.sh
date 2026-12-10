@@ -37,13 +37,17 @@ else
 fi
 
 # The local https -> http proxy of the player of Realtek boxes (tools/mel-proxy): bin/mel_proxy of the zip, armv7
-# (their userland is 32-bit), not in git. No Go: the zip goes without it, Melange then plays the links directly.
+# (their userland is 32-bit), not in git. No Go: the zip goes without it, Melange then plays the links directly;
+# in CI (GITHUB_ACTIONS, CI) no Go is an error.
 proxy="$src/bin/mel_proxy"
 rm -f "$proxy"
 if command -v go >/dev/null 2>&1; then
     (cd "$root/tools/mel-proxy" && go test ./... >/dev/null &&
         CGO_ENABLED=0 GOOS=linux GOARCH=arm GOARM=7 go build -trimpath -ldflags='-s -w' -o "$proxy" .) ||
         { echo "mel_proxy: go test or go build failed in tools/mel-proxy" >&2; exit 1; }
+elif [ "${GITHUB_ACTIONS:-}" = true ] || [ -n "${CI:-}" ]; then
+    echo "mel_proxy: no go in CI, the zip would go without bin/mel_proxy (the https proxy of Realtek boxes)" >&2
+    exit 1
 else
     echo "warning: no go, the zip goes without bin/mel_proxy (the https proxy of Realtek boxes)" >&2
 fi
