@@ -2,6 +2,9 @@
 
 **English version**
 
+## Unreleased
+- Fixed: in the Lampac online list of a popular movie, the balancers at the end were missing because the list stopped at 100 rows. Now they are shown.
+
 ## 0.78.2 — 10.12.2026
 - Fixed: if TorrServer was set in the Melange settings with an https:// address, video through TorrServer on r25 firmware could fail to start: the player stayed on "Connecting…", didn't respond to "Stop", and the next start failed too. Now video starts with an https address, but the player then has no "Online subtitles" section (OpenSubtitles search in the "Subtitles" OSD). With an http address nothing changes.
 - Fixed: on Dunes with Realtek chips (Real Vision 4K and its family, Pro 4K II, RealBox 4K, Pro 4K, Max 4K and others), movies and series through Debrid didn't start. The built-in player can't play files over https: it hung on "Connecting…" or crashed, and on r24 the Dune could freeze. On these models Melange now passes such a file to the player through its own small server on the Dune. If that server doesn't start or can't reach Debrid, Melange opens the movie in ExoPlayer, which doesn't show the subtitles built into the file. Other models work as before.
@@ -459,6 +462,9 @@ First public release. What it does:
 ---
 
 **Russian version**
+
+## Не выпущено
+- Исправлено: в онлайн-списке Lampac у популярного фильма не было балансеров из конца списка: список обрезался на 100 строках. Теперь они видны.
 
 ## 0.78.2 — 10.12.2026
 - Исправлено: если TorrServer указан в настройках Melange адресом https://, видео через TorrServer на прошивке r25 могло не запуститься: плеер стоял на «Соединение…», не реагировал на «Стоп», и следующий запуск тоже не шёл. Теперь при https-адресе видео запускается, но в плеере тогда нет раздела «Онлайн-субтитры» (поиск OpenSubtitles в OSD «Субтитры»). С http-адресом всё как раньше.

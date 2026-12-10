@@ -75,8 +75,12 @@ define('MEL_LP_PATH_CHARS', 'A-Za-z0-9_\-');
 define('MEL_LP_KEY_PATH_MAX', 24);
 // Sources of a search kept, at most.
 define('MEL_LP_SOURCES_MAX', 60);
-// Rows of a reply and of the online list, voices of a season, kept at most.
+// Rows of a reply of a balancer kept at most (mel_lp_movie).
 define('MEL_LP_ROWS_MAX', 100);
+// Voices of a season kept at most (mel_lp_season).
+define('MEL_LP_VOICES_MAX', 100);
+// Rows of the online list at most (mel_lp_poll), shared among its balancers (mel_lp_rows_share).
+define('MEL_LP_LIST_MAX', 500);
 // Sources of lampac_sources at most (mel_lp_srcs_ok): those found on this Dune for all titles (Lampac has some
 // tens of balancers), and characters of the name of one: the export of settings.json fits MEL_CGI_BAK_SETTINGS_MAX.
 define('MEL_LP_SEEN_MAX', 60);
@@ -1419,8 +1423,7 @@ function mel_lp_poll($base, $poll, $v, $s)
         }
         $v['why'] = array_merge($why, $rr['why']);
         list($rows, $at) = mel_lp_rows_by_source(array_merge($v['rows'], $rr['rows']), array_merge($poll['at'], $rr['at']));
-        $v['rows'] = array_slice($rows, 0, MEL_LP_ROWS_MAX);
-        $poll['at'] = array_slice($at, 0, MEL_LP_ROWS_MAX);
+        list($v['rows'], $poll['at']) = mel_lp_rows_share($rows, $at);
         $poll['lost'] += $rr['lost'];
         // Those of no answer when asked again: not a third time.
         if ($again)
@@ -1432,8 +1435,11 @@ function mel_lp_poll($base, $poll, $v, $s)
         }
         $poll['held'] = $rr['held'];
     }
-    return array($poll, $v, ($v['next'] >= count($v['sources']) && !$poll['again']) ||
-        mel_lp_poll_left($poll) < MEL_LP_REPLY_MIN);
+    $over = ($v['next'] >= count($v['sources']) && !$poll['again']) || mel_lp_poll_left($poll) < MEL_LP_REPLY_MIN;
+    // The cut once a poll, on its last tick of replies (the rows of all its sources).
+    if ($over && isset($rows) && count($rows) > count($v['rows']))
+        mel_lp_log(sprintf('list: %d rows -> %d, shared among the sources', count($rows), count($v['rows'])), $base);
+    return array($poll, $v, $over);
 }
 
 // Rows $rows in the order of their sources, $at the index of the source of each (-1: a row of before, first), those of
@@ -1455,6 +1461,76 @@ function mel_lp_rows_by_source($rows, $at)
     {
         $out[0][] = $rows[$x[1]];
         $out[1][] = $x[0];
+    }
+    return $out;
+}
+
+// Rows $rows (in the order of their sources, mel_lp_rows_by_source), $at the index of the source of each, cut to $max
+// shared among the sources: each source as many of its first rows as the others, those of fewer rows giving the room
+// they leave to the rest (the last rows of the sources of the most go); the room left over by the division one row
+// more to each of the first such sources. Every source of rows keeps one at least while there are no more of them than
+// $max (MEL_LP_SOURCES_MAX). The rows of before ("Ещё N", -1) a source each run of one path (two sources of one path
+// side by side there are one). A tick cuts the rows of the ticks before again: a source new in it gets its share all
+// the same, and as the share only goes down with more sources, a source cut before keeps what it would of all the rows
+// at once, but for the one row more of the division. Not over $max: as they are. -> array(the rows, their indexes).
+/**
+ * @param list<MelLpRow> $rows
+ * @param list<int> $at
+ * @param int $max
+ * @return array{list<MelLpRow>, list<int>}
+ */
+function mel_lp_rows_share($rows, $at, $max = MEL_LP_LIST_MAX)
+{
+    if (count($rows) <= $max)
+        return array($rows, $at);
+    // The source of each row, its rows so far and its first row (the order of the sources).
+    $of = array();
+    $n = array();
+    $first = array();
+    $run = -1;
+    foreach ($rows as $i => $r)
+    {
+        if ($at[$i] >= 0)
+            $g = 's' . $at[$i];
+        else
+        {
+            // On purpose: the sources of one path side by side ("X ~ 2160p", "X ~ 1080p") one share, as the list groups
+            // its rows by path (mel_lpv_lines); their first rows kept, in their order.
+            if ($i === 0 || $at[$i - 1] >= 0 || $rows[$i - 1]['path'] !== $r['path'])
+                $run++;
+            $g = 'b' . $run;
+        }
+        $of[$i] = $g;
+        if (!isset($n[$g]))
+        {
+            $n[$g] = 0;
+            $first[$g] = $i;
+        }
+        $n[$g]++;
+    }
+    // The fewest rows first (of as many, the later source first: the row more of the division goes to the first ones),
+    // each the room left divided by the sources left, its rows at most.
+    $by = array();
+    foreach ($n as $g => $c)
+        $by[] = array($c, -$first[$g], $g);
+    sort($by);
+    $keep = array();
+    $room = $max;
+    $left = count($by);
+    foreach ($by as $x)
+    {
+        $keep[$x[2]] = min($x[0], (int) floor($room / $left));
+        $room -= $keep[$x[2]];
+        $left--;
+    }
+    $out = array(array(), array());
+    foreach ($rows as $i => $r)
+    {
+        if ($keep[$of[$i]] <= 0)
+            continue;
+        $keep[$of[$i]]--;
+        $out[0][] = $r;
+        $out[1][] = $at[$i];
     }
     return $out;
 }
@@ -1553,7 +1629,7 @@ function mel_lp_season_link($j, $s)
 // Reply $j of a season (type episode) of source $src on Lampac $base, asked by link $url ->
 // MelLpSeason: url ($url), voices (voice[]: name (mel_lp_text), url (its season), active (true
 // strictly, of the first such alone); a voice without a name or a link, or of a name twice, left
-// out; MEL_LP_ROWS_MAX at most; the stub of Filmix (mel_lp_blocked by its name) left out, blocked
+// out; MEL_LP_VOICES_MAX at most; the stub of Filmix (mel_lp_blocked by its name) left out, blocked
 // true), eps (data[]: MelLpEp - s and e (mel_lp_num; -1 s none), name,
 // what mel_lp_item gives; an item of no number e or of s and e twice left out, MEL_LP_EPS_MAX at most, in the order of the reply), quality (maxquality
 // of the reply, else the best of the quality of its episodes (Vibix), else the quality of the source), why and
@@ -1576,7 +1652,7 @@ function mel_lp_season($src, $j, $url, $base = '')
     $active = false;
     foreach (isset($j['voice']) && is_array($j['voice']) ? $j['voice'] : array() as $v)
     {
-        if (!is_array($v) || count($out['voices']) >= MEL_LP_ROWS_MAX)
+        if (!is_array($v) || count($out['voices']) >= MEL_LP_VOICES_MAX)
             continue;
         $name = mel_lp_text(mel_lp_str($v, 'name'));
         if (mel_lp_blocked(array('voice_name' => $name)))
