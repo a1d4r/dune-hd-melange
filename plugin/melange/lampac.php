@@ -1424,8 +1424,6 @@ function mel_lp_poll($base, $poll, $v, $s)
         $v['why'] = array_merge($why, $rr['why']);
         list($rows, $at) = mel_lp_rows_by_source(array_merge($v['rows'], $rr['rows']), array_merge($poll['at'], $rr['at']));
         list($v['rows'], $poll['at']) = mel_lp_rows_share($rows, $at);
-        if (count($rows) > count($v['rows']))
-            mel_lp_log(sprintf('list: %d rows -> %d, shared among the sources', count($rows), count($v['rows'])), $base);
         $poll['lost'] += $rr['lost'];
         // Those of no answer when asked again: not a third time.
         if ($again)
@@ -1437,8 +1435,11 @@ function mel_lp_poll($base, $poll, $v, $s)
         }
         $poll['held'] = $rr['held'];
     }
-    return array($poll, $v, ($v['next'] >= count($v['sources']) && !$poll['again']) ||
-        mel_lp_poll_left($poll) < MEL_LP_REPLY_MIN);
+    $over = ($v['next'] >= count($v['sources']) && !$poll['again']) || mel_lp_poll_left($poll) < MEL_LP_REPLY_MIN;
+    // The cut once a poll, on its last tick of replies (the rows of all its sources).
+    if ($over && isset($rows) && count($rows) > count($v['rows']))
+        mel_lp_log(sprintf('list: %d rows -> %d, shared among the sources', count($rows), count($v['rows'])), $base);
+    return array($poll, $v, $over);
 }
 
 // Rows $rows in the order of their sources, $at the index of the source of each (-1: a row of before, first), those of
@@ -1493,6 +1494,8 @@ function mel_lp_rows_share($rows, $at, $max = MEL_LP_LIST_MAX)
             $g = 's' . $at[$i];
         else
         {
+            // On purpose: the sources of one path side by side ("X ~ 2160p", "X ~ 1080p") one share, as the list groups
+            // its rows by path (mel_lpv_lines); their first rows kept, in their order.
             if ($i === 0 || $at[$i - 1] >= 0 || $rows[$i - 1]['path'] !== $r['path'])
                 $run++;
             $g = 'b' . $run;
