@@ -1,7 +1,7 @@
 // "Send the log" of #log (mel_cgi_log_send_box, sendlog.ts): the box hidden without the script or fetch, shown with
 // them; "What happened" not posted by a save and no change of the bar; a=log_send with what and from=phone; while it
 // goes - the button held and named so; the code (with "Copy the code") or the line of PHP why; the failures of a
-// request; held while a save goes.
+// request; held while a save goes; "Copy the code": Copied, or not - the warning.
 
 import { afterEach, describe, expect, jest, mock, test } from "bun:test";
 import { CLS, ID } from "../src/dom";
@@ -172,12 +172,23 @@ describe("Copy the code", () => {
     expect(writeText.mock.calls[1]).toEqual(["ABCD-EF"]);
   });
 
-  test("not copied: the button as it was, the code stays in the line", async () => {
+  test("over http, execCommand copies: Copied, the line of the code alone", async () => {
+    const page = open("filled");
+    (page.doc as unknown as { execCommand: () => boolean }).execCommand = () => true;
+    await sent(page);
+    await page.click(ID.logCopy);
+    expect([copy(page).textContent, result(page)]).toEqual([page.init.i18n.logCopied, [["ok", codeLine(page, "7K3Q-M2")]]]);
+  });
+
+  test("not copied: the button as it was, the code stays in the line, the warning under it once", async () => {
     const page = open("filled");
     const label = copy(page).textContent;
     (page.doc as unknown as { execCommand: () => boolean }).execCommand = () => false;
     await sent(page);
+    const expected = [label, [["ok", codeLine(page, "7K3Q-M2")], ["warn", page.init.i18n.logNotCopied]]];
     await page.click(ID.logCopy);
-    expect([copy(page).textContent, result(page)]).toEqual([label, [["ok", codeLine(page, "7K3Q-M2")]]]);
+    expect([copy(page).textContent, result(page)]).toEqual(expected);
+    await page.click(ID.logCopy);
+    expect([copy(page).textContent, result(page)]).toEqual(expected);
   });
 });

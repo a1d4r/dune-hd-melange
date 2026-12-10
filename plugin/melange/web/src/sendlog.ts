@@ -7,7 +7,7 @@ import { copyText } from "./clipboard";
 import { byId, ID, type Page } from "./dom";
 import { failureText } from "./i18n";
 import type { Lock } from "./lock";
-import { encodedOr, show } from "./ui";
+import { addLine, encodedOr, show } from "./ui";
 
 export function setupSendLog(page: Page, api: Api, lock: Lock): void {
   const { doc, texts } = page;
@@ -37,15 +37,20 @@ export function setupSendLog(page: Page, api: Api, lock: Lock): void {
       const answer = result.data;
       if (!answer.ok) return show(results, "err", [answer.msg]);
       code = answer.code;
-      show(results, "ok", [texts.logCode.replace("%s", () => code)]);
+      showCode();
       copy.textContent = copyLabel;
       copy.hidden = false;
     });
   });
+  function showCode(): void {
+    show(results, "ok", [texts.logCode.replace("%s", () => code)]);
+  }
   copy.addEventListener("click", () => {
     copyText(doc, code).then((copied) => {
-      // Not copied: the code stays in the line above, to copy by hand.
-      if (copied) copy.textContent = texts.logCopied;
+      if (copied) return void (copy.textContent = texts.logCopied);
+      // Not copied (execCommand refused, the page over http): the code stays in its line, a warning under it, once.
+      showCode();
+      addLine(results, "warn", texts.logNotCopied);
     });
   });
 }
