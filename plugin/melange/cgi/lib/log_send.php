@@ -27,8 +27,8 @@ function mel_cgi_log_send_msg($err, $status)
         return mel_cgi_l('Не удалось проверить сертификат сервера. Проверьте дату и время на Дюне.',
             'Could not check the server certificate. Check the date and time on the Dune.');
     if ($err === 'limit')
-        return mel_cgi_l('Лог недавно уже отправляли. Попробуйте через 10 минут.',
-            'The log was sent a moment ago. Try again in 10 minutes.');
+        return mel_cgi_l('Лог уже отправляли несколько раз. Попробуйте позже.',
+            'The log has already been sent several times. Try again later.');
     if ($err === 'big')
         return mel_cgi_l('Лог слишком большой для отправки. Скачайте его на странице настроек.',
             'The log is too big to send. Download it on the settings page.');
