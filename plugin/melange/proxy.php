@@ -40,6 +40,9 @@ define('MEL_PX_ID_TTL', 86400);
 define('MEL_PX_TEST_HOST', 'test-videos.co.uk');
 define('MEL_PX_TEST_URL', 'https://test-videos.co.uk/vids/bigbuckbunny/mkv/1080/Big_Buck_Bunny_1080_10s_30MB.mkv');
 define('MEL_PX_TEST_S', 12);
+// Ms for the check of a link through the proxy before the player (mel_px_check_link). Tests may define it first.
+if (!defined('MEL_PX_CHECK_MS'))
+    define('MEL_PX_CHECK_MS', 3000);
 // The suffix of the URL for the player that has it play the file by ExoPlayer (engine:1; engine:2 - VLC).
 define('MEL_PX_EXO', '|||dune_params|||engine:1');
 
@@ -382,9 +385,38 @@ function mel_px_local($id, $url)
     return 'http://127.0.0.1:' . MEL_PX_PORT . "/s/$id/" . rawurlencode($name);
 }
 
+// The check of $local, the address of the proxy (mel_px_local), before the player: a GET "bytes=0-" the way the
+// player asks (the proxy -> the CDN), only its status line read, at most MEL_PX_CHECK_MS. The proxy sends its headers
+// with the first byte of the file, and the session of read-ahead it opens from the start of the file is there for the
+// first request of the player. -> '' for 200 or 206, else why not.
+/**
+ * @param string $local
+ * @return string
+ */
+function mel_px_check_link($local)
+{
+    $t = microtime(true);
+    set_error_handler('mel_px_quiet');
+    $fp = fsockopen('127.0.0.1', MEL_PX_PORT, $no, $err, 0.3);
+    restore_error_handler();
+    if (!$fp)
+        return 'no connection';
+    $path = strval(parse_url($local, PHP_URL_PATH));
+    fwrite($fp, "GET $path HTTP/1.1\r\nHost: 127.0.0.1:" . MEL_PX_PORT . "\r\nRange: bytes=0-\r\nConnection: close\r\n\r\n");
+    $left = max(MEL_PX_CHECK_MS / 1000 - (microtime(true) - $t), 0.001);
+    stream_set_timeout($fp, (int) $left, (int) (($left - floor($left)) * 1000000));
+    $line = fgets($fp, 256);
+    $meta = stream_get_meta_data($fp);
+    fclose($fp);
+    if (is_string($line) && preg_match('~^HTTP/1\.[01] ([0-9]{3})~', $line, $m))
+        return $m[1] === '200' || $m[1] === '206' ? '' : "HTTP {$m[1]}";
+    return !empty($meta['timed_out']) ? 'no answer in ' . MEL_PX_CHECK_MS . ' ms' : 'closed with no answer';
+}
+
 // The URL of the player for the file $url of the CDN of Debrid (mel_play), its host of MEL_PX_HOSTS: by mel_px_mode,
-// $url with MEL_PX_EXO ("exo"), through the proxy ("on"; anything failed - mel_px_direct, said in the log), $url
-// ("off"). Another host: mel_px_direct. The markers, the history and the log have $url itself.
+// $url with MEL_PX_EXO ("exo"), through the proxy ("on"; anything failed, the check of the link through it too -
+// mel_px_direct, said in the log), $url ("off"). Another host: mel_px_direct. The markers, the history and the log
+// have $url itself.
 /**
  * @param string $url
  * @return string
@@ -412,8 +444,19 @@ function mel_px_play_url($url)
         mel_log("proxy: $why; $host played " . ($d !== $url ? 'with engine:1' : 'directly'));
         return $d;
     }
+    $local = mel_px_local($id, $url);
+    $t = microtime(true);
+    $bad = mel_px_check_link($local);
+    $ms = (int) round((microtime(true) - $t) * 1000);
+    if ($bad !== '')
+    {
+        $d = mel_px_direct($url);
+        mel_log("proxy: link check failed ($bad, $ms ms); $host played " . ($d !== $url ? 'with engine:1' : 'directly'));
+        return $d;
+    }
+    mel_log("proxy: link check ok in $ms ms");
     mel_log('proxy: play via 127.0.0.1:' . MEL_PX_PORT . ', id ' . substr($id, 0, 6) . ", host $host");
-    return mel_px_local($id, $url);
+    return $local;
 }
 
 // The lines of the environment for the proxy, once per php_server ("proxy-env: ..."), only in mode "on" (mel_px_mode):
