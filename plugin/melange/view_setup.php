@@ -409,8 +409,8 @@ function mel_setup_named($tpl, $name, $what)
 //                 ends with a text);
 //               -m- (under a list that ends with a chip -l-) the buttons one under another from the left of the
 //               column, {id}_b0 -s- {id}_b1 … (button), under a button -s- its caption {id}_c<n> (MEL_K_PX_CAPTION,
-//               text 2, from the left of the column), under a caption the next button -xs-: under a text a gap is a
-//               step less than under a plate, its bottom has the descenders.
+//               text 2, from the left of the column), under a caption the next button -s- too: the gap between two
+//               buttons, a caption or none.
 //               The title, its lines and the note are one line each, cut with «…» at their width;
 //   {id}_phone  the block of the phone, as wide as the code (MEL_K_SETUP_QR), its right on the right margin, from the
 //               line content down: the title {id}_ph_title (MEL_K_PX_STATUS_TITLE, text 1) -xs- the caption
@@ -486,7 +486,8 @@ function mel_setup_screen($v)
     $bs = isset($v['buttons']) && is_array($v['buttons']) ? array_values($v['buttons']) : array();
     foreach ($bs as $i => $b)
     {
-        $cg[] = MelKit::under(end($col), $i ? 's' : 'l');
+        // Between two buttons s, a caption between them or not; under the status the step less under a text.
+        $cg[] = $i ? 's' : MelKit::under(end($col), 'l');
         $col[] = MelKit::group("{$p}_b$i", MelKit::button((string) $b['label'], isset($b['icon']) ? (string) $b['icon']
             : '', isset($b['state']) ? (string) $b['state'] : ''));
         $cap = isset($b['caption']) ? (string) $b['caption'] : '';
