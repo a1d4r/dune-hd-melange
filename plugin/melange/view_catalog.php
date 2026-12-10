@@ -3038,7 +3038,8 @@ function mel_catv_strip_enter($id, $from, $up = false)
 }
 
 // POP UP of the screen $from. A main screen: the parts of the strip, as ENTER on them (cat_part), so
-// the strip is at hand anywhere, with icons of the shell (the search and the setup as on the strip);
+// the strip is at hand anywhere, with icons of the shell (the search and the setup as on the strip), then «Отправить
+// лог» (mel_slog_menu_item);
 // on a header above them "Configure list…" and a separator (mel_catv_rows_menu_items), on a tile of a
 // title its items and a separator (mel_catv_tile_menu). Else (the results of a search, "Show all") the items of a tile
 // alone, no separator; none: nothing.
@@ -3069,6 +3070,7 @@ function mel_catv_menu($in, $from)
     }
     // On a header "Configure list…" and its separator (mel_catv_rows_menu_items), then the parts of the strip.
     $screen = array_merge(mel_catv_rows_menu_items($hid, $tab, $from, $lang), array_values(mel_catv_part_items($from, $lang)));
+    $screen[] = mel_slog_menu_item($from, $lang);
     return array(
         GuiAction::handler_string_id => SHOW_POPUP_MENU_ACTION_ID,
         GuiAction::data => array(ShowPopupMenuActionData::menu_items => mel_catv_menu_join($items, $screen)));
