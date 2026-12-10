@@ -21,8 +21,8 @@
 // of the screen it reads the signature of settings.json alone (one stat; with the code on the screen web_token too:
 // its link may be dead; while it waits for the config of a save, data_dir/aio_fail too: the page could not make it,
 // said by a window, mel_setup_fail) and logs nothing; settings.json itself is read at every operation of the plugin
-// all the same (mel_settings_load). Under another screen (MelSetup::$under) the shell sends the screen no tick; back on top, its
-// tick or a key of it goes on.
+// all the same (mel_settings_load). The shell sends no tick to a folder under another screen; back on top, it starts the
+// count of its timer anew (a tick 1.5 s after the return, r25), a usual one.
 
 // The config of AIOStreams the quick setup makes (mel_conf_create; its request:
 // mel_user_req of main.php): shared with the settings page. Plain PHP, no firmware API.
@@ -61,12 +61,6 @@ class MelSetup
     // record. Memory of php_server only.
     /** @var MelSetupShown|null */
     public static $shown = null;
-    // The settings screens another screen was asked over (mel_setup_view_asked), by media_url. The shell sends no
-    // tick to a folder under another; it keeps the timer and sends one tick when the folder is on top again. That
-    // tick, a key of the screen (Back asks no view) or its view takes it out; the key sets the timer again
-    // (mel_setup_input).
-    /** @var array<string, bool> */
-    public static $under = array();
     // The media_url of the settings screen replaced last by the catalog (mel_setup_apply), '' none: the shell shows
     // the catalog there now, a key or a tick of that screen sent before is not done (mel_setup_input). Its view asked
     // again (the same address, the settings in place of the catalog anew): '' again.
@@ -605,7 +599,6 @@ function mel_setup_folder_view($url, $sel_state = null)
         'fail' => mel_setup_fail_id());
     if (MelSetup::$gone === $url)
         MelSetup::$gone = '';
-    unset(MelSetup::$under[$url]);
     mel_ovl_drop($url);
     $scr = mel_setup_scr($url, $v, $i);
     $defs = mel_setup_defs($v, $i);
@@ -769,40 +762,18 @@ function mel_setup_now($url, $raw, $arm = false)
     return mel_setup_apply($url, $raw, $sig, mel_sources_state(mel_settings_read_logged()), $arm);
 }
 
-// The timer of the settings screen $url of record $kept (MelSetup::$shown) again, then $post (null: nothing else): its
-// map and its timer (the timer of the shell is one-shot), by the sel_state $raw of the shell.
+// The timer of the settings screen $url of record $kept (MelSetup::$shown) again: its map and its timer (the timer of
+// the shell is one-shot), by the sel_state $raw of the shell.
 /**
  * @param string $url
  * @param MelSetupShown $kept
  * @param mixed $raw
- * @param MelAction|null $post
  * @return MelAction
  */
-function mel_setup_arm($url, $kept, $raw, $post = null)
+function mel_setup_arm($url, $kept, $raw)
 {
     $scr = mel_setup_scr($url, $kept['v'], max(0, mel_setup_cur($kept['v'], mel_setup_sel_in($raw))));
-    return mel_ovl_behaviour($scr['map'], $scr['timer'], $post);
-}
-
-// A screen of Melange $url is asked of get_folder_view (mel_folder_view): the settings screen shown is under it from
-// now (MelSetup::$under) - unless it is that screen itself, or the catalog under it (its from: read again by its own
-// tick, mel_setup_apply, the settings still on top).
-/**
- * @param string $url
- * @return void
- */
-function mel_setup_view_asked($url)
-{
-    $kept = MelSetup::$shown;
-    if (!$kept || $kept['url'] === $url || isset(MelSetup::$under[$kept['url']]))
-        return;
-    $p = mel_setup_params($kept['url']);
-    if (isset($p['from']) && $p['from'] === $url)
-        return;
-    // The addresses of the screens left under: a few, the oldest out.
-    if (count(MelSetup::$under) >= 8)
-        array_shift(MelSetup::$under);
-    MelSetup::$under[$kept['url']] = true;
+    return mel_ovl_behaviour($scr['map'], $scr['timer'], null);
 }
 
 // data_dir/aio_fail (the page: mel_cgi_aio_fail) -> array(id: 8 hex, tip: template, later or '' (none; not known
@@ -1391,28 +1362,14 @@ function mel_setup_input($in, $control)
             return null;
         }
         $raw = isset($in->parent_sel_state) ? $in->parent_sel_state : null;
-        $under = isset(MelSetup::$under[$u]);
         if ($control === 'setup_tick')
-        {
-            // A tick: the screen is on top (the shell sends none to a folder under another).
-            unset(MelSetup::$under[$u]);
             return mel_setup_tick($u, $raw);
-        }
         if ($control === 'setup_relink_do')
             return mel_setup_relink_do($u, $raw);
         // The OK of the window of the quick setup done or of a config not made, after its close.
         if ($control === 'setup_refresh')
             return mel_setup_now($u, $raw);
-        // A key: the screen is on top (Back to it asks no view of it).
-        unset(MelSetup::$under[$u]);
-        $a = mel_setup_key($u, $control, $raw, mel_catv_in($in, 'd'));
-        $kept = mel_setup_shown($u);
-        // It was under another screen and has not ticked since: its timer again before the reply. Not for the screen
-        // replaced by the catalog, nor for a window (Mel::$dlg: the dialog of ours over the screen, its close puts the
-        // timer back).
-        if (!$under || !$kept || (Mel::$dlg && $a === Mel::$dlg['shell']))
-            return $a;
-        return mel_setup_arm($u, $kept, $raw, $a);
+        return mel_setup_key($u, $control, $raw, mel_catv_in($in, 'd'));
     }
     // The quick setup from the window of a card: that, and its language.
     if ($control === 'setup_quick' && mel_catv_in($in, 'card') === '1')
