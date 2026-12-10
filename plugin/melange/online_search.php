@@ -640,7 +640,10 @@ function mel_lpv_result($run)
     }
     MelLpv::$redraw = null;
     $rows = $v['rows'];
-    $sel = $run['more'] >= 0 ? $run['more'] : 0;
+    // After "Ещё N": the first new row - after the rows of before the list kept (mel_lp_rows_share may cut them).
+    $sel = 0;
+    foreach ($run['more'] >= 0 ? $run['poll']['at'] : array() as $a)
+        $sel += $a < 0 ? 1 : 0;
     // The row of the key of a record, else the first of its balancer.
     $k = mel_lp_key_parse($run['key']);
     $path = $run['path'] !== '' ? $run['path'] : ($k ? $k[0] : '');
