@@ -380,7 +380,12 @@ function mel_gc_cursor($sel, $n)
 function mel_gc_put_cursor($st, $sel, $was)
 {
     if ($was !== null)
+    {
         $st['tier_open'] = !empty($was['tier_open']);
+        // Its columns for the first view of this one (mel_gc_cols_full: taken if its key is the same - a sort).
+        if (isset($was['gc_cols_memo']))
+            $st['gc_cols_memo'] = $was['gc_cols_memo'];
+    }
     $lv = mel_gc_lv($st);
     if ($sel >= 0 && $sel < $lv['t'] && !$lv['o'])
     {
@@ -959,6 +964,48 @@ function mel_gc_cols_st($st)
 {
     return isset($st['gc_cols']) ? $st['gc_cols'] : mel_gc_cols($st['rows'], mel_gc_text(mel_gc_lang($st)),
         mel_gc_marked($st, isset($st['gc_prog']) ? $st['gc_prog'] : array()));
+}
+
+// The key of what mel_gc_cols counts the columns of list $st with mark $mark of: its language, the mark and, of every
+// row, the fields it reads - mel_gc_seeds, the badges of mel_gc_row_badges, the size, those of mel_gc_lang_items (the
+// voices, the languages, the subtitles and their mark), whether it has a tracker, an expression or an add-on. In no
+// order: a sort keeps it. Another copy or release on top (the main Debrid, mel_row_seeded), the tracks of JacRed:
+// another key. A field mel_gc_cols reads anew goes here too.
+/**
+ * @param MelState $st
+ * @param bool $mark
+ * @return string
+ */
+function mel_gc_cols_key($st, $mark)
+{
+    $k = array();
+    foreach ($st['rows'] as $r)
+    {
+        $b = $r['badges'];
+        $k[] = serialize(array(mel_gc_seeds($r), $b['res'], $b['src'], $b['vis'], $b['audio'] ? $b['audio'][0] : '',
+            $r['size'], mel_row_voice_langs($r), $r['langs'], $r['subs'], !empty($r['voices']['ru_subs']),
+            $r['expr'] !== '' || $r['trackers'] || $r['addon'] !== ''));
+    }
+    sort($k, SORT_STRING);
+    return md5(mel_gc_lang($st) . ($mark ? '1' : '0') . "\n" . implode("\n", $k));
+}
+
+// The columns of a full view of list $st with mark $mark: mel_gc_cols once a list - kept in Mel::$state with their key
+// (gc_cols_memo, mel_gc_cols_key; a list in place of another takes it over, mel_gc_put_cursor), counted again when
+// the key is another. They go over all the rows (about 0.1 ms a row in docker), the key over their fields only.
+/**
+ * @param MelState $st
+ * @param bool $mark
+ * @return MelGcCols
+ */
+function mel_gc_cols_full($st, $mark)
+{
+    $key = mel_gc_cols_key($st, $mark);
+    if (isset($st['gc_cols_memo']) && $st['gc_cols_memo'][0] === $key)
+        return $st['gc_cols_memo'][1];
+    $cols = mel_gc_cols($st['rows'], mel_gc_text(mel_gc_lang($st)), $mark);
+    Mel::$state['gc_cols_memo'] = array($key, $cols);
+    return $cols;
 }
 
 // --- Screen parts.
@@ -2447,7 +2494,7 @@ function mel_gc_bar_update($st, $hash)
     $cols = $was_cols;
     if ($mark !== isset($was_cols['mark']))
     {
-        $cols = Mel::$state['gc_cols'] = mel_gc_cols($st['rows'], $tt, $mark);
+        $cols = Mel::$state['gc_cols'] = mel_gc_cols_full($st, $mark);
         mel_log('finish: the column of the mark ' . ($mark ? 'comes' : 'goes') . ', the rows on the screen redrawn');
     }
     list($sel, $top) = mel_gc_pos($st, null);
@@ -2526,9 +2573,8 @@ function mel_gc_folder_view($st, $sel_state)
     // Progress read anew with every full screen (back from the player too);
     // kept for the rows that gc_move redraws.
     $st['gc_prog'] = Mel::$state['gc_prog'] = mel_wh_seen($st);
-    // The columns too, counted once a full view (mel_gc_cols_st).
-    $st['gc_cols'] = Mel::$state['gc_cols'] = mel_gc_cols($st['rows'], mel_gc_text(mel_gc_lang($st)),
-        mel_gc_marked($st, $st['gc_prog']));
+    // The columns too, for the steps (mel_gc_cols_st): counted once a list (mel_gc_cols_full).
+    $st['gc_cols'] = Mel::$state['gc_cols'] = mel_gc_cols_full($st, mel_gc_marked($st, $st['gc_prog']));
     // The count of the errors drawn (mel_gc_tabs_row): back from the player another one redraws the head
     // (mel_gc_bar_update).
     Mel::$state['gc_errn'] = mel_errors_total($st['errors']);

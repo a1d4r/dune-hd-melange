@@ -343,7 +343,7 @@ parameters:
         # A stream list (Mel::$state, mel_list_state, main.php), rows in the order
         # of sort (mel_sort_keys), reversed by sort_rev; rows may be empty from
         # 0.58.0 (a source profile with no streams, mel_gc_src); gc (sel, top:
-        # the last cursor, of the lines of mel_gc_lv), gc_new, gc_prog, gc_cols, gc_errn (the count of the errors drawn), tier_open (the group "Не подтверждены" unfolded): of view_gcomps.php.
+        # the last cursor, of the lines of mel_gc_lv), gc_new, gc_prog, gc_cols, gc_cols_memo (the columns of the list with their key, mel_gc_cols_full), gc_errn (the count of the errors drawn), tier_open (the group "Не подтверждены" unfolded): of view_gcomps.php.
         # src_errors: the reasons of the last source that failed (mel_src_releases), of "Ошибки аддонов" of its dialog.
         MelState: '''
             array{
@@ -361,6 +361,7 @@ parameters:
                 gc_new?: bool,
                 gc_prog?: MelProgress,
                 gc_cols?: MelGcCols,
+                gc_cols_memo?: array{string, MelGcCols},
                 gc_errn?: int,
                 tier_open?: bool,
                 pack_only?: bool,

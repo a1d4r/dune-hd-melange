@@ -2144,7 +2144,8 @@ function mel_iso_lang($l)
 // the first view of a replaced screen ignores the shell's sel_state; 'gc_prog'
 // - progress of the rows for their redraw; 'tier_open' - the group of the tier unfolded (mel_gc_lv), of
 // this list only: a list of another title opens without it, a new list of this one (mel_relist,
-// mel_finish, the sort, the main Debrid) takes it over (mel_gc_put_cursor). A screen replaced by a new list
+// mel_finish, the sort, the main Debrid) takes it over (mel_gc_put_cursor), 'gc_cols_memo' too - the columns of the
+// rows with their key (mel_gc_cols_full). A screen replaced by a new list
 // sets its cursor only by mel_gc_put_cursor, else 'gc_new' is lost. The one
 // writer outside view_gcomps.php: mel_choose keeps 'gc' before it leaves.
 // mel_ts_pack_state adds 'pack_only' and 'pack_map': the one row, never shown.
