@@ -1416,16 +1416,10 @@ function mel_setup_input($in, $control)
         }
         if ($control === 'setup_relink_do')
             return mel_setup_relink_do($u, $raw);
-        // «Отправить» of the window «Отправить лог», after its close: the start, then the wait of ours over the screen.
+        // «Отправить» of the window «Отправить лог», after its close: the start and the wait over the screen (an own
+        // input of a settings screen, above: it has a record).
         if ($control === 'setup_slog_go')
-        {
-            $err = mel_slog_start('setup');
-            if ($err !== '')
-                return mel_error($err);
-            // An own input of a settings screen (above): it has a record.
-            $scr = mel_setup_scr_in($in, $control);
-            return $scr ? mel_wait_open($scr, mel_slog_wait_desc(mel_catv_lang())) : null;
-        }
+            return mel_slog_go('setup', mel_setup_scr_in($in, $control));
         // The OK of the window of the quick setup done or of a config not made, after its close.
         if ($control === 'setup_refresh')
             return mel_setup_now($u, $raw);

@@ -7,9 +7,10 @@
 // after view_setup.php. PHP 5.3.6, firmware API only; types (MelSlogJob): phpstan-types.neon.
 //
 // The flow: the window that asks (mel_slog_ask: over the settings screen the dialog of ours, over the rows the window
-// of the shell), then the start (mel_slog_start) and the wait (mel_slog_wait_desc: the window of ours over the settings
-// screen, mel_wait_open; the wait screen kscr: from the rows and the tab "TV", mel_ks_wait), its tick (mel_slog_tick)
-// ends with the code or the reason. «Отмена» closes the wait, the job goes on; a start while it goes on shows it.
+// of the shell), then mel_slog_go: the start (mel_slog_start) and the wait (mel_slog_wait_desc: the window of ours over
+// the settings screen, mel_wait_open; the wait screen kscr: from the rows and the tab "TV", mel_ks_wait), its tick
+// (mel_slog_tick) ends with the code (mel_slog_done_desc) or the reason (mel_slog_fail_desc). «Отмена» closes the
+// wait, the job goes on; a start while it goes on shows it.
 // The token of the page goes neither to the command nor to the log: only to the environment of the script and from
 // there to the stdin of curl (-K -). The log: "slog: start from setup|catalog|tv", "slog: done <code> in N s",
 // "slog: failed <err> (HTTP n) in N s", "slog: no answer in N s"; no token, no URL, no text of msg.
@@ -21,12 +22,12 @@ if (!defined('MEL_SLOG_WAIT_S'))
 define('MEL_SLOG_TICK_MS', 1000);
 // The script of the request (sh -c, POSIX), as MEL_LIB_HERE_SH: its watcher kills it at MEL_SLOG_WAIT_S + 10 s (no
 // timeout(1): which one PATH finds is not known), curl bound to MEL_SLOG_WAIT_S too (an orphan of a killed script would
-// go on). $MEL_U, the URL with the token, goes to curl as its config on stdin by printf (a builtin): it is in no
-// command line. The answer to $MEL_O.p, renamed to $MEL_O whole; no answer (no httpd) leaves an empty one there.
+// go on). $MEL_U, the URL with the token, goes to curl as its config on stdin by echo (a builtin of every shell; printf
+// is not one in mksh): it is in no command line. The token is 32 hex (mel_token_ok): no quote, no backslash in it. The answer to $MEL_O.p, renamed to $MEL_O whole; no answer (no httpd) leaves an empty one there.
 if (!defined('MEL_SLOG_SH'))
     define('MEL_SLOG_SH',
         '( for i in ' . implode(' ', range(1, MEL_SLOG_WAIT_S + 10)) . '; do sleep 1; done; kill -9 $$ ) & ' .
-        'w=$!; printf \'url = "%s"\n\' "$MEL_U" | curl -sS -m ' . MEL_SLOG_WAIT_S .
+        'w=$!; echo "url = \"$MEL_U\"" | curl -sS -m ' . MEL_SLOG_WAIT_S .
         ' -X POST -d "from=dune" -K - -o "$MEL_O.p"; : >>"$MEL_O.p"; mv -f "$MEL_O.p" "$MEL_O"; kill $w');
 
 class MelSlog
@@ -66,8 +67,8 @@ function mel_slog_ask($control, $params, $lang)
         mel_btn(mel_tr($lang, 'setup_cancel'), 'k_icon_x')), mel_tr($lang, 'slog_ask_tip'));
 }
 
-// Start the send from $from (setup, catalog, tv) -> '' started (or the job going on, younger than MEL_SLOG_WAIT_S: that
-// one), else the key of the error: slog_err_local (no tmp_dir, no plugin_cgi_url), err_setup_write (no token of the
+// Start the send from $from (setup, catalog, tv) -> '' started (or the job going on - no answer of it yet and younger
+// than MEL_SLOG_WAIT_S: that one; an answer there, read by no tick after a «Отмена», starts a new one), else the key of the error: slog_err_local (no tmp_dir, no plugin_cgi_url), err_setup_write (no token of the
 // page, none could be made).
 /**
  * @param string $from
@@ -76,7 +77,8 @@ function mel_slog_ask($control, $params, $lang)
 function mel_slog_start($from)
 {
     $j = MelSlog::$job;
-    if ($j !== null && time() - $j['t0'] < MEL_SLOG_WAIT_S)
+    clearstatcache();
+    if ($j !== null && !is_file($j['out']) && time() - $j['t0'] < MEL_SLOG_WAIT_S)
     {
         mel_log("slog: start from $from, the job from {$j['from']} goes on");
         return '';
@@ -126,6 +128,20 @@ function mel_slog_wait_desc($lang)
             'cancel' => true, 'log' => 'slog: cancelled, the job goes on')));
 }
 
+// The dialog of a send done (MelDlgDesc): the title «Лог отправлен», «Код: <code>» with its tip (what to do with the code,
+// how long the log is kept), OK.
+/**
+ * @param string $lang
+ * @param string $code
+ * @return array<string, mixed>
+ */
+function mel_slog_done_desc($lang, $code)
+{
+    return array('icon' => 'k_icon_circle-check', 'tone' => 'ok', 'title' => mel_tr($lang, 'slog_done_title'),
+        'text' => str_replace('{code}', $code, mel_tr($lang, 'slog_done_code')), 'tip' => mel_tr($lang, 'slog_done_tip'),
+        'buttons' => array(array('label' => 'OK', 'icon' => 'k_icon_check')));
+}
+
 // The dialog of a send that failed (MelDlgDesc): the title «Лог не отправлен», the reason $text, OK.
 /**
  * @param string $lang
@@ -140,8 +156,9 @@ function mel_slog_fail_desc($lang, $text)
 
 // A tick of the wait of job $data (its id) at $sec s (MelWaitTick, kit_dlg.php): no answer yet - wait on; the time of
 // the job over - slog_err_wait; the answer {ok: true, code} - the dialog with the code; {ok: false, msg} - msg as the
-// reason; anything else (not JSON, empty: the CGI said 403 or 500, httpd did not answer; the job not known: a restart
-// of php_server) - slog_err_local. An answer read: its file removed, the job done.
+// reason; empty 2 s or less before the time of the job is over (curl gave up at -m) - slog_err_wait; anything else (not
+// JSON, empty: the CGI said 403 or 500, httpd did not answer; the job not known: a restart of php_server) -
+// slog_err_local. An answer read: its file removed, the job done.
 /**
  * @param mixed $data
  * @param int $sec
@@ -158,26 +175,29 @@ function mel_slog_tick($data, $sec)
     }
     $n = time() - $j['t0'];
     clearstatcache();
+    $wait = array('dialog' => mel_slog_fail_desc($lang, str_replace('{sec}', strval(MEL_SLOG_WAIT_S),
+        mel_tr($lang, 'slog_err_wait'))));
     if (!is_file($j['out']))
     {
         if ($n < MEL_SLOG_WAIT_S)
             return array();
         MelSlog::$job = null;
         mel_log("slog: no answer in $n s");
-        return array('dialog' => mel_slog_fail_desc($lang, str_replace('{sec}', strval(MEL_SLOG_WAIT_S),
-            mel_tr($lang, 'slog_err_wait'))));
+        return $wait;
     }
     $body = strval(file_get_contents($j['out'], false, null, 0, 65536));
     unlink($j['out']);
     MelSlog::$job = null;
+    if ($body === '' && $n >= MEL_SLOG_WAIT_S - 2)
+    {
+        mel_log("slog: no answer in $n s");
+        return $wait;
+    }
     $r = json_decode($body, true);
     if (is_array($r) && isset($r['ok'], $r['code']) && $r['ok'] === true && is_string($r['code']) && $r['code'] !== '')
     {
         mel_log("slog: done {$r['code']} in $n s");
-        return array('dialog' => array('icon' => 'k_icon_circle-check', 'tone' => 'ok',
-            'title' => mel_tr($lang, 'slog_done_title'),
-            'text' => str_replace('{code}', $r['code'], mel_tr($lang, 'slog_done_code')),
-            'tip' => mel_tr($lang, 'slog_done_tip'), 'buttons' => array(array('label' => 'OK', 'icon' => 'k_icon_check'))));
+        return array('dialog' => mel_slog_done_desc($lang, $r['code']));
     }
     if (is_array($r) && isset($r['ok'], $r['msg']) && $r['ok'] === false && is_string($r['msg']) && trim($r['msg']) !== '')
     {
@@ -190,9 +210,30 @@ function mel_slog_tick($data, $sec)
     return array('dialog' => mel_slog_fail_desc($lang, mel_tr($lang, 'slog_err_local')));
 }
 
+// «Отправить» from $from (setup, catalog, tv; a screen of "TV": tv): the start, then its wait - over the screen of record
+// $scr (MelOvlScreen: the settings screen) the window of ours (mel_wait_open), with none the wait screen kscr: (over
+// the rows, over the main screen of the shell from "TV"; mel_ks_wait). An error of the start is shown as that of a
+// tick: slog_err_title, its text the reason - the dialog of ours over $scr, else the error screen kscr:.
+/**
+ * @param string $from
+ * @param MelOvlScreen|null $scr
+ * @return MelAction|null
+ */
+function mel_slog_go($from, $scr)
+{
+    $lang = mel_catv_lang();
+    $err = mel_slog_start($from);
+    if ($err !== '')
+    {
+        $d = mel_slog_fail_desc($lang, mel_tr($lang, $err));
+        return $scr ? mel_dlg_open($scr, $d) : mel_ks_error($d);
+    }
+    $w = mel_slog_wait_desc($lang);
+    return $scr ? mel_wait_open($scr, $w) : mel_ks_wait($w);
+}
+
 // slog_ask, slog_go of POP UP of a main screen of the catalog or of an EPF of "TV" (from): the window that asks, then
-// the start and the wait screen (mel_ks_wait: over the rows, over the main screen of the shell from "TV"); an error of
-// the start - the window of the shell.
+// mel_slog_go with no screen of record.
 /**
  * @param stdClass $in
  * @param string $control
@@ -201,11 +242,7 @@ function mel_slog_tick($data, $sec)
 function mel_slog_input($in, $control)
 {
     $from = mel_catv_in($in, 'from');
-    $lang = mel_catv_lang();
     if ($control === 'slog_ask')
-        return mel_slog_ask('slog_go', array('from' => $from), $lang);
-    $err = mel_slog_start(mel_tv_is_from($from) ? 'tv' : 'catalog');
-    if ($err !== '')
-        return mel_error($err);
-    return mel_ks_wait(mel_slog_wait_desc($lang));
+        return mel_slog_ask('slog_go', array('from' => $from), mel_catv_lang());
+    return mel_slog_go(mel_tv_is_from($from) ? 'tv' : 'catalog', null);
 }
