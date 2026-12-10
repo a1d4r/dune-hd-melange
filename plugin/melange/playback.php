@@ -296,10 +296,12 @@ function mel_play($st, $r, $pos, $ts = null, $lazy = false, $pre = null, $from =
     $list = count($plan) > 1;
     // TorrServer: its URLs to the player with the login of the settings (mel_ts_player_url), the markers read as they are.
     // A file of the CDN of Debrid: on a Realtek box with the suffix of ExoPlayer or through the local proxy
-    // (mel_px_play_url), the markers read the link.
+    // (mel_px_play_url), the markers read the link. The precheck unclear: the link of the row, on a Realtek box an
+    // https one with the suffix of ExoPlayer (mel_px_unclear).
     $auth = $ts ? Mel::$settings['ts_auth'] : '';
-    $ser = mel_vod_item($mv, $s, $e, $ready ? mel_px_play_url($url) : mel_ts_player_url($url, $auth), $linked ? $rel : '',
-        $list);
+    $play = $ready ? mel_px_play_url($url) : ($ts || !$pre ? mel_ts_player_url($url, $auth) :
+        mel_px_unclear($url, isset($pre['why']) ? $pre['why'] : $pre['class']));
+    $ser = mel_vod_item($mv, $s, $e, $play, $linked ? $rel : '', $list);
     if ($e > 0)
     {
         // A stream to read only when it is a file: the CDN of Debrid or TorrServer, its URL with &play (else no stream).

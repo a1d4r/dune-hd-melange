@@ -6,7 +6,8 @@
 // its source: tools/mel-proxy of the repository), copied to <tmp_dir>/px (the +x of a zip is lost; /tmp is not noexec)
 // and started by exec in the background, as the pass of links_bg.php; it exits by itself after MEL_PX_IDLE with no
 // request. Anything failed (no binary, chmod, exec, no answer to /ping): a line of the log, the link as it is (with
-// MEL_PX_EXO in "auto" on rtd1619: a bare https link does not play there).
+// MEL_PX_EXO on rtd1619 in any mode but "off": a bare https link does not play there); a start with no answer is not
+// tried again for MEL_PX_FAIL_S.
 // The mode: "https_proxy" of settings.json (no field on the settings page) - "auto" (the default): "on" on a firmware
 // of rtd1619 (MEL_PX_PLATFORM), else "off"; "exo": the link as it is with MEL_PX_EXO (ExoPlayer, as Dune HD advise for
 // Realtek, 09.12.2026), no proxy; "on": through the proxy; "off": the link as it is. Needs main.php (mel_log,
@@ -25,11 +26,17 @@ define('MEL_PX_DIR', 'px');
 define('MEL_PX_LOG', 'proxy.log');
 // The log of the proxy over this many bytes: moved to proxy.log.old at its next start.
 define('MEL_PX_LOG_MAX', 1048576);
-// The proxy exits after this long with no request; killed past MEL_PX_KILL_S anyway (timeout of the command).
-define('MEL_PX_IDLE', '5m');
-define('MEL_PX_KILL_S', 43200);
+// The proxy exits after this long with no request (3 h: a long pause in the player); killed past MEL_PX_KILL_S
+// from its start anyway (timeout of the command): set at the start only, "Смотреть" with the proxy alive does not move
+// it, the next "Смотреть" after the kill starts it again (mel_px_ensure).
+define('MEL_PX_IDLE', '3h');
+define('MEL_PX_KILL_S', 86400);
 // Ms to wait for the answer of a proxy just started.
 define('MEL_PX_START_MS', 2000);
+// A start with no answer: its why in this file of the folder of the proxy (tmpfs: gone at a reboot), no new start for
+// MEL_PX_FAIL_S s after it.
+define('MEL_PX_FAILED', 'start.failed');
+define('MEL_PX_FAIL_S', 600);
 // The hosts of the links played through the proxy (and their subdomains): Real-Debrid and TorBox.
 define('MEL_PX_HOSTS', 'real-debrid.com,tb-cdn.st,torbox.app');
 // The id files older than this many s go when a new one is written.
@@ -108,15 +115,43 @@ function mel_px_mode()
     return mel_px_rtd() ? 'on' : 'off';
 }
 
-// $url played not through the proxy: with MEL_PX_EXO when https_proxy is "auto" on rtd1619 and $url is https (a bare
-// https link stands there, ExoPlayer plays it), else as it is.
+// $url played not through the proxy: with MEL_PX_EXO on rtd1619 when https_proxy is not "off" and $url is https (a
+// bare https link stands there, ExoPlayer plays it), else as it is.
 /**
  * @param string $url
  * @return string
  */
 function mel_px_direct($url)
 {
-    return stripos($url, 'https://') === 0 && mel_px_setting() === 'auto' && mel_px_rtd() ? $url . MEL_PX_EXO : $url;
+    return stripos($url, 'https://') === 0 && mel_px_rtd() && mel_px_setting() !== 'off' ? $url . MEL_PX_EXO : $url;
+}
+
+// $url of host $host played not through the proxy, as it failed ($why): mel_px_direct, said in the log.
+/**
+ * @param string $url
+ * @param string $host
+ * @param string $why
+ * @return string
+ */
+function mel_px_fallback($url, $host, $why)
+{
+    $d = mel_px_direct($url);
+    mel_log("proxy: $why; $host played " . ($d !== $url ? 'with engine:1' : 'directly'));
+    return $d;
+}
+
+// $url of a row its precheck unclear ($why; no redirect to the CDN seen, the link of AIOStreams): on rtd1619 an https
+// one with MEL_PX_EXO (it may redirect to https of Debrid; its host is no host of the proxy), said in the log
+// (mel_px_fallback); else as it is.
+/**
+ * @param string $url
+ * @param string $why
+ * @return string
+ */
+function mel_px_unclear($url, $why)
+{
+    return mel_px_direct($url) === $url ? $url :
+        mel_px_fallback($url, strval(parse_url($url, PHP_URL_HOST)), "precheck unclear ($why)");
 }
 
 // $url: https, no user or password, its host one of $hosts (a list of MEL_PX_HOSTS) or a subdomain of one.
@@ -285,7 +320,7 @@ function mel_px_cmd($dns)
 }
 
 // The proxy started (the binary installed, its log moved aside over MEL_PX_LOG_MAX), waited for its /ping up to
-// MEL_PX_START_MS -> it answers; $why when not.
+// MEL_PX_START_MS -> it answers; $why when not. No answer: remembered in MEL_PX_FAILED, no start for MEL_PX_FAIL_S.
 /**
  * @param string $why
  * @param-out string $why
@@ -294,6 +329,16 @@ function mel_px_cmd($dns)
 function mel_px_start(&$why)
 {
     $t = microtime(true);
+    $d = mel_px_tmp();
+    $mark = $d !== '' ? "$d/" . MEL_PX_FAILED : '';
+    clearstatcache();
+    $ago = $mark !== '' && !is_link($mark) && is_file($mark) ? time() - intval(filemtime($mark)) : -1;
+    if ($ago >= 0 && $ago < MEL_PX_FAIL_S)
+    {
+        $why = "start failed $ago s ago (" . trim(strval(@file_get_contents($mark, false, null, 0, 300))) .
+            '), next try in ' . (MEL_PX_FAIL_S - $ago) . ' s';
+        return false;
+    }
     $bin = mel_px_install($why);
     if ($bin === '')
         return false;
@@ -317,11 +362,15 @@ function mel_px_start(&$why)
         if (mel_px_ping())
         {
             mel_log(sprintf('proxy: started in %d ms, dns %s', (microtime(true) - $t) * 1000, $dns !== '' ? $dns : 'none'));
+            if ($ago >= 0)
+                @unlink($mark);
             return true;
         }
     }
     while ((microtime(true) - $t) * 1000 < MEL_PX_START_MS);
     $why = 'no answer in ' . MEL_PX_START_MS . " ms after exec (rc $rc), see " . MEL_PX_LOG;
+    if ($mark !== '')
+        mel_write_file($mark, $why, 0600);
     return false;
 }
 
@@ -415,7 +464,7 @@ function mel_px_check_link($local)
 
 // The URL of the player for the file $url of the CDN of Debrid (mel_play), its host of MEL_PX_HOSTS: by mel_px_mode,
 // $url with MEL_PX_EXO ("exo"), through the proxy ("on"; anything failed, the check of the link through it too -
-// mel_px_direct, said in the log), $url ("off"). Another host: mel_px_direct. The markers, the history and the log
+// mel_px_fallback), $url ("off"). Another host: mel_px_direct. The markers, the history and the log
 // have $url itself.
 /**
  * @param string $url
@@ -439,21 +488,13 @@ function mel_px_play_url($url)
     $why = '';
     $id = mel_px_ensure($why) ? mel_px_link($url, $why) : '';
     if ($id === '')
-    {
-        $d = mel_px_direct($url);
-        mel_log("proxy: $why; $host played " . ($d !== $url ? 'with engine:1' : 'directly'));
-        return $d;
-    }
+        return mel_px_fallback($url, $host, $why);
     $local = mel_px_local($id, $url);
     $t = microtime(true);
     $bad = mel_px_check_link($local);
     $ms = (int) round((microtime(true) - $t) * 1000);
     if ($bad !== '')
-    {
-        $d = mel_px_direct($url);
-        mel_log("proxy: link check failed ($bad, $ms ms); $host played " . ($d !== $url ? 'with engine:1' : 'directly'));
-        return $d;
-    }
+        return mel_px_fallback($url, $host, "link check failed ($bad, $ms ms)");
     mel_log("proxy: link check ok in $ms ms");
     mel_log('proxy: play via 127.0.0.1:' . MEL_PX_PORT . ', id ' . substr($id, 0, 6) . ", host $host");
     return $local;
