@@ -61,8 +61,8 @@ function mel_cgi_log_src()
     return array($run, $name, false);
 }
 
-// The log of dune_plugin_logs/ may keep the runs of php_server before this one (whether the shell appends to it
-// is not known), of other settings the mask of these does not know: the offset of the last start line of Melange
+// The log of dune_plugin_logs/ may keep the runs of php_server before this one (the rotation threshold is known,
+// 3072000 bytes with rotation to .old; whether the shell appends to it between starts is still not known), of other settings the mask of these does not know: the offset of the last start line of Melange
 // in $fp from where it is (mel_start_line, logged once per PHP server), $fp left there; none -> PHP_INT_MAX, all
 // of it taken as of an earlier run.
 function mel_cgi_log_run_start($fp)
