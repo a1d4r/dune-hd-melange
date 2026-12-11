@@ -835,7 +835,7 @@ function mel_cgi_src($v)
         '</button><div id="tbbox">' .
         mel_cgi_input($f['tb'], mel_cgi_l('Ключ TorBox', 'TorBox key'), $v['tb'], mel_cgi_l('Где взять: ', 'Get it at ') .
             mel_cgi_link('https://torbox.app/settings', 'torbox.app/settings'), mel_cgi_chk('tbb', 'tbr')) .
-        mel_cgi_speed_link('tb', mel_cgi_l('Проверить скорость и выбрать сервер ›', 'Check speed and pick a server ›')) . '</div><button type="button" id="rdadd" class="lnk" hidden>' . mel_cgi_l('+ Добавить Real-Debrid', '+ Add Real-Debrid') .
+        mel_cgi_speed_link('tb', mel_cgi_l('Проверить скорость и выбрать сервер ›', 'Check speed and choose a server ›')) . '</div><button type="button" id="rdadd" class="lnk" hidden>' . mel_cgi_l('+ Добавить Real-Debrid', '+ Add Real-Debrid') .
         '</button>' . mel_cgi_debrid_main($v) . mel_cgi_tpl($v, MEL_MODE_DEBRID) . '</div>' .
         '<div id="mp2p" class="xp"><p class="hint">' . mel_cgi_l('Ключ не нужен: фильмы качаются с раздачи и играют через TorrServer.',
         'No key needed: films are fetched from the swarm and play via TorrServer.') . '</p>' . mel_cgi_tpl($v, MEL_MODE_P2P) .
