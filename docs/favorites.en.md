@@ -40,7 +40,7 @@ Melange keeps what you started and what you saved for later in catalog rows, fir
 
 ## If something goes wrong
 
-- A started title is not in Continue Watching: Melange counts a title as started after 2 minutes of watching. Videos under 10 minutes without an episode number (trailers) never get there; short episodes do.
+- A started title is not in Continue Watching: a movie gets there as soon as you start it, an episode once you watch at least 2 minutes or 2 % of it. Videos under 10 minutes without an episode number (trailers) never get there; short episodes do.
 - A title you started long ago is missing from Continue Watching right after the update: Melange pulls in the old history bit by bit and needs a connection to the server.
 - "Nothing new in Dune Favorites": everything from Dune Favorites is already here.
 

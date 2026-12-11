@@ -41,7 +41,7 @@ function mel_cp_ours($w)
 
 // The card $mid of the state $ent (mel_pg_index) in the row, null for none: a movie (no episode in the history, the
 // pair not of a series) by its latest record, of Melange (or of the shell of a disc folder of the library), begun
-// (mel_pg_begun) and not watched, not marked in watched_movies.txt; a series by its latest episode record of Melange and its badge (mel_pg_badge: the episode the
+// (mel_pg_begun_movie) and not watched, not marked in watched_movies.txt; a series by its latest episode record of Melange and its badge (mel_pg_badge: the episode the
 // own card offers after the one watched, by the episodes of the pair out today; begun; watched with no list of them),
 // none when all of them out are watched (all; with the next one announced with a date the series stays, at it) or no
 // episode is watched or begun. -> type, end (of the latest record, the
@@ -65,7 +65,7 @@ function mel_cp_item($mid, $ent)
             !(mel_cp_ours($w) || (isset($w->url) && is_string($w->url) && mel_lib_has_bd_url($mid, $w->url))))
             return null;
         list(, , $pos, $len) = mel_wh_rec($w);
-        return mel_pg_begun($pos, $len) ? array('type' => 'movie', 'end' => $ent['end'], 'w' => $w, 's' => -1, 'e' => -1,
+        return mel_pg_begun_movie($pos, $len) ? array('type' => 'movie', 'end' => $ent['end'], 'w' => $w, 's' => -1, 'e' => -1,
             'b' => mel_pg_badge($ent, false, $mid)) : null;
     }
     $w = $st ? $st[0] : null;
