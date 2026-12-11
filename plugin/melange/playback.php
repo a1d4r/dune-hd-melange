@@ -192,25 +192,27 @@ function mel_lazy_link($mv, $s, $e, $hash)
 
 // What a playlist holds: season $s whole, the episodes of $others (season =>
 // episode => anything, keys only), seasons ascending; after a season, E1 of
-// the next one of season_numbers if it has none. -> list of array(season,
-// episode).
+// the next one of season_numbers if it has none. A special ($s 0): the specials
+// out $sp (mel_specials_valid) alone, no season before or after them (O5 of the
+// owner 11.12.2026). -> list of array(season, episode).
 /**
  * @param array<int, int> $seasons
  * @param int $s
  * @param array<int, array<int, mixed>> $others
+ * @param list<int> $sp
  * @return list<array{int, int}>
  */
-function mel_play_plan($seasons, $s, $others)
+function mel_play_plan($seasons, $s, $others, $sp = array())
 {
-    $all = $others;
-    $all[$s] = array_flip(range(1, $seasons[$s]));
+    $all = $s === 0 ? array() : $others;
+    $all[$s] = array_flip($s === 0 ? $sp : range(1, $seasons[$s]));
     ksort($all);
     $plan = array();
     foreach ($all as $q => $eps)
     {
         foreach (array_keys($eps) as $i)
             $plan[] = array($q, $i);
-        if (isset($seasons[$q + 1]) && !isset($all[$q + 1]))
+        if ($q > 0 && isset($seasons[$q + 1]) && !isset($all[$q + 1]))
             $plan[] = array($q + 1, 1);
     }
     return $plan;
@@ -222,7 +224,8 @@ function mel_play_plan($seasons, $s, $others)
 // with wh_release and wh_mode in supplier_info. Without a dune id or a key of the release
 // (mel_row_rel: the infoHash, else the key of a row of none - through Debrid only): unlinked.
 // A linked episode plays in a playlist of its whole season (by season_numbers),
-// the others lazy, then E1 of the next season; P+/P- and the autoplay work.
+// the others lazy, then E1 of the next season; P+/P- and the autoplay work. A
+// special of the own card: in a playlist of the specials out (specials of the movie).
 // $ts (TorrServer, torrserver.php): array('url' => stream URL, 'eps' =>
 // episode => URL of the other episodes of the season in the pack, 'others' =>
 // season => episode => URL of the other seasons in it); with the markers of
@@ -283,14 +286,15 @@ function mel_play($st, $r, $pos, $ts = null, $lazy = false, $pre = null, $from =
     $rel = $ts ? $r['hash'] : mel_row_rel($r);
     $linked = $mv['dune_id'] !== '' && $rel !== '' && ($ts || $ready || $r['cached'] === true);
     $seasons = $mv['seasons'];
-    $season = $linked && $e > 0 && isset($seasons[$s]) && $e <= $seasons[$s] && $seasons[$s] <= MEL_EPISODES_MAX &&
-        mel_rel_key_ok($rel);
+    $sp = $s === 0 && isset($mv['specials']) ? $mv['specials'] : array();
+    $season = $linked && $e > 0 && ($s === 0 ? in_array($e, $sp, true) && count($sp) <= MEL_EPISODES_MAX :
+        isset($seasons[$s]) && $e <= $seasons[$s] && $seasons[$s] <= MEL_EPISODES_MAX) && mel_rel_key_ok($rel);
     $others = $ts ? $ts['others'] : array();
-    $plan = $season ? mel_play_plan($seasons, $s, $others) : array();
+    $plan = $season ? mel_play_plan($seasons, $s, $others, $sp) : array();
     if (count($plan) > MEL_EPISODES_MAX)
     {
         $others = array();
-        $plan = mel_play_plan($seasons, $s, $others);
+        $plan = mel_play_plan($seasons, $s, $others, $sp);
     }
     // A playlist of several: the title in vod_info, "S2 E4 · <episode>" in its items.
     $list = count($plan) > 1;
@@ -1344,18 +1348,33 @@ function mel_list_replace($ns, $erase = 1)
 // as 0.9.0: the next one of the season, else E1 of the nearest later season;
 // the one before, else the last of the nearest earlier season. No playlist
 // here: no MEL_EPISODES_MAX. An episode past episodes_count (the card lags
-// behind a running series) only goes back. -> array(s, e) or null. Unlike
-// mel_wh_next on purpose: nothing past episodes_count or after the last one.
+// behind a running series) only goes back. A special ($s 0): the one after or
+// before it of the specials out $sp (mel_specials_valid), never a season (O5).
+// -> array(s, e) or null. Unlike mel_wh_next on purpose: nothing past
+// episodes_count or after the last one.
 /**
  * @param array<int, int> $seasons
  * @param int $s
  * @param int $e
  * @param int $dir
+ * @param list<int> $sp
  * @return array{int, int}|null
  */
-function mel_flip_ep($seasons, $s, $e, $dir)
+function mel_flip_ep($seasons, $s, $e, $dir, $sp = array())
 {
     $from = sprintf('S%02dE%02d', $s, $e);
+    if ($s === 0)
+    {
+        $i = array_search($e, $sp, true);
+        if ($i === false || !isset($sp[$i + $dir]))
+        {
+            mel_log("flip: $from, " . ($i === false ? 'not a special out' : ($dir > 0 ? 'the last' : 'the first') .
+                ' special') . ', nothing');
+            return null;
+        }
+        mel_log("flip: $from -> " . sprintf('S00E%02d', $sp[$i + $dir]) . ', specials');
+        return array(0, $sp[$i + $dir]);
+    }
     if (!isset($seasons[$s]))
     {
         mel_log("flip: $from, no data on season $s in season_numbers, nothing");
@@ -1411,7 +1430,8 @@ function mel_flip($in)
         mel_log('flip: a movie, nothing');
         return null;
     }
-    $to = mel_flip_ep($st['movie']['seasons'], $st['s'], $st['e'], $d === 'next' ? 1 : -1);
+    $to = mel_flip_ep($st['movie']['seasons'], $st['s'], $st['e'], $d === 'next' ? 1 : -1,
+        isset($st['movie']['specials']) ? $st['movie']['specials'] : array());
     if (!$to)
         return null;
     list($s, $e) = $to;
@@ -1819,6 +1839,9 @@ function mel_movie_load($key)
     $titles = mel_titles_valid(isset($m['titles']) ? $m['titles'] : null);
     if ($titles)
         $mv['titles'] = $titles;
+    $sp = mel_specials_valid(isset($m['specials']) ? $m['specials'] : null);
+    if ($sp)
+        $mv['specials'] = $sp;
     $r = array('movie' => $mv, 'lang' => mel_str($d, 'lang'));
     Mel::$movies[$key] = $r;
     return $r;
@@ -1846,7 +1869,7 @@ function mel_lazy_action($pb, $op = '')
     // An episode of the disk (mel_lib_lazy_url).
     else if (is_string($pb) && strpos($pb, 'lib_next:') === 0)
         $a = mel_lib_lazy($pb, $here);
-    else if (!is_string($pb) || !preg_match('/^aio_next:(' . MEL_DUNE_ID . '):([1-9][0-9]{0,3}):([1-9][0-9]{0,4}):(' . MEL_REL_RE . '):(debrid|ts)' .
+    else if (!is_string($pb) || !preg_match('/^aio_next:(' . MEL_DUNE_ID . '):(0|[1-9][0-9]{0,3}):([1-9][0-9]{0,4}):(' . MEL_REL_RE . '):(debrid|ts)' .
         '(?::([a-z0-9]{8}))?$/D', $pb, $m) || ($m[5] === 'ts' && mel_rel_nf($m[4])))
     {
         mel_log('lazy: bad playback_url ' . (is_string($pb) ? mel_cut(mel_mask($pb), 100) : gettype($pb)));
@@ -1901,7 +1924,7 @@ function mel_lazy_url($pb, $a, $info = false)
     // season (mel_play_plan) comes with the playlist of its own season, the new vod_play. None (a restart of
     // php_server) - the same. Lampac: a playlist of one season (mel_lpv_ep_play), no such item. The disk: by the key in
     // the link of the item (mel_lib_lazy_key), not by the season.
-    $season = Mel::$playing ? Mel::$playing['st']['s'] : 0;
+    $season = Mel::$playing ? Mel::$playing['st']['s'] : -1;
     // The playlist playing (Mel::$vod), taken now. The vod_play of the handler not noted (false: mel_vod_note): its URL
     // given drops it, a new start notes it below.
     $vod = Mel::$vod;
@@ -1913,7 +1936,7 @@ function mel_lazy_url($pb, $a, $info = false)
     // playlist, an item of no copy; the copy checked there of another key - the uid of another item).
     $rest = $c === 'next' ? $p['h'] : ($c === 'lib_next' ? mel_lib_lazy_key($pb) : $p['key']);
     if ($c === 'next' && intval($p['s']) !== $season)
-        $it = $season > 0 ? 'another season' : 'no playlist known';
+        $it = $season >= 0 ? 'another season' : 'no playlist known';
     else if ($rest === '')
         $it = mel_lazy_why($r, '', $info) === 'a dialog' ? 'a dialog' : 'no link in the item';
     else
@@ -2106,7 +2129,7 @@ function mel_next_prof($in)
         mel_op_use($in->p, Mel::$settings['lp_prof']);
 }
 
-// Params k, s, e, h of next/next_pick -> array(key, s, e, hash: the key of the release, MEL_REL_RE) or null.
+// Params k, s, e, h of next/next_pick -> array(key, s, e, hash: the key of the release, MEL_REL_RE) or null; s 0: a special.
 /**
  * @param stdClass $in
  * @return array{string, int, int, string}|null
@@ -2114,7 +2137,7 @@ function mel_next_prof($in)
 function mel_next_params($in)
 {
     $p = array();
-    foreach (array('k' => '/^' . MEL_DUNE_ID . '$/D', 's' => '/^[1-9][0-9]{0,3}$/D', 'e' => '/^[1-9][0-9]{0,4}$/D',
+    foreach (array('k' => '/^' . MEL_DUNE_ID . '$/D', 's' => '/^(0|[1-9][0-9]{0,3})$/D', 'e' => '/^[1-9][0-9]{0,4}$/D',
         'h' => '/^(?:' . MEL_REL_RE . ')$/D') as $k => $re)
     {
         if (!isset($in->$k) || !is_string($in->$k) || !preg_match($re, $in->$k))

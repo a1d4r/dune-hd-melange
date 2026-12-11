@@ -288,7 +288,8 @@ function mel_cm_sorted($by)
 }
 
 // season_numbers of seasons $seasons of the meta (mel_cm_eps): season => its last episode out, a season
-// whose E1 is not out (or none) and season 0 (specials: no playlist, no next episode of the series) left out. Not
+// whose E1 is not out (or none) and season 0 (specials: a playlist of their own, mel_cm_specials_out; no next episode of
+// the series) left out. Not
 // the number of the seasons out: a season numbered on (One Piece: S2 from E63) is left out too, so "N сезонов" of
 // the card counts the seasons of the meta, not these.
 /**
@@ -307,6 +308,24 @@ function mel_cm_out($seasons)
             if (!$ep['soon'])
                 $out[$s] = $ep['e'];
         }
+    }
+    return $out;
+}
+
+// The specials out of seasons $seasons of the meta (mel_cm_eps): the numbers of season 0 (of Cinemeta, mel_cm_pairs),
+// ascending, with the gaps of its numbering - the playlist of a special and the left and right keys of its list
+// (aio_specials of mel_oc_watch_in). None of no season 0.
+/**
+ * @param array<int, list<MelCardEp>> $seasons
+ * @return list<int>
+ */
+function mel_cm_specials_out($seasons)
+{
+    $out = array();
+    foreach (isset($seasons[0]) ? $seasons[0] : array() as $ep)
+    {
+        if (!$ep['soon'])
+            $out[] = $ep['e'];
     }
     return $out;
 }

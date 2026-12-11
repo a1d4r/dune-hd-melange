@@ -1060,7 +1060,8 @@ function mel_oc_tick($key, $l)
 // (JacRed asks by it): the original title of the meta, else the English one of the tile. The TMDB and Kinopoisk ids
 // for the search of Lampac (mel_lpv_tile_ids). A series:
 // episode $e of season $q as asked (mel_cm_req_s), season_numbers of the meta (the episodes out,
-// mel_cm_eps) for the playlist of the season and the next episode, the runs of the numbering of
+// mel_cm_eps) for the playlist of the season and the next episode, the specials out (aio_specials, mel_cm_specials_out)
+// for the playlist of a special and its left and right keys, the runs of the numbering of
 // Cinemeta of an anime numbered on (aio_cin: the numbers of its episodes, mel_cin_n), the titles of the episodes
 // (aio_titles, mel_cm_titles), aio_own_card; $ep: the episode of the history (mel_oc_pick) when it is this one, null
 // none - the list at its release, the online list at the row of its online record (mel_play_action). The list marked
@@ -1117,6 +1118,9 @@ function mel_oc_watch_in($c, $q = -1, $e = -1)
         $titles = mel_cm_titles($c['meta']);
         if ($titles)
             $mv['aio_titles'] = $titles;
+        $sp = mel_cm_specials_out($c['meta']['seasons']);
+        if ($sp)
+            $mv['aio_specials'] = $sp;
     }
     $in = new stdClass();
     $in->movie_str = json_encode($mv);

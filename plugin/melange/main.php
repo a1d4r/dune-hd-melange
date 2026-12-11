@@ -73,7 +73,7 @@ define('MEL_PLUGIN', 'melange');
 // legacy data kept by the users, so they stay "aio": this supplier id and the
 // handler_id "aio", the uid "aio:..." of the watch history (the shell finds the
 // supplier by the prefix of a uid), the scheme aio_next: and the fields aio_cin,
-// aio_titles, aio_own_card, aio_rel_tmdb of movie_str.
+// aio_titles, aio_own_card, aio_rel_tmdb, aio_specials of movie_str.
 define('MEL_SUP_ID', 'aio');
 // Id of a Dune card in a regex: of the server (24 hex) or a local one of the shell
 // (custom_mdb/user_movie, "m-..."). No ':' or '/': it goes into recent_uid,
@@ -449,6 +449,10 @@ function mel_movie($in)
     $titles = mel_titles_valid(isset($m['aio_titles']) ? $m['aio_titles'] : null);
     if ($titles)
         $mv['titles'] = $titles;
+    // Of the own card only: the specials out (mel_play, mel_flip_ep).
+    $sp = mel_specials_valid(isset($m['aio_specials']) ? $m['aio_specials'] : null);
+    if ($sp)
+        $mv['specials'] = $sp;
     // Of the own card (mel_oc_watch): its lists, the online one too, have no "Выбрать серию".
     if (isset($m['aio_own_card']) && $m['aio_own_card'] === true)
         $mv['own_card'] = true;
@@ -557,6 +561,28 @@ function mel_titles_valid($v)
         $t = is_string($t) ? mel_one_line($t) : '';
         if ($t !== '' && preg_match('/^(0|[1-9][0-9]{0,3}):[1-9][0-9]{0,4}$/D', strval($k)))
             $out[strval($k)] = $t;
+    }
+    return $out;
+}
+
+// The specials out of a list from the own card (aio_specials of movie_str, mel_oc_watch_in; mel_cm_specials_out)
+// checked: their numbers of Cinemeta, ascending, MEL_CM_EPS_MAX at most; anything else: none.
+/**
+ * @param mixed $v
+ * @return list<int>
+ */
+function mel_specials_valid($v)
+{
+    if (!is_array($v) || count($v) > MEL_CM_EPS_MAX)
+        return array();
+    $out = array();
+    $last = 0;
+    foreach ($v as $e)
+    {
+        if (!is_int($e) || $e <= $last || $e > 99999)
+            return array();
+        $out[] = $e;
+        $last = $e;
     }
     return $out;
 }
