@@ -180,8 +180,9 @@ function mel_cgi_speed_measure($urls, $what)
             $n0 = $s['n'];
             list($errno, $code, $c) = mel_cgi_speed_get($get, $left, $s);
             $conn = $conn || $c;
-            // Cut by curl (low speed, timeout) after some body: the silence before it is part of the time.
-            if ($errno !== 0 && !$s['stop'] && $s['t0'] > 0)
+            // Cut by curl (low speed, timeout) after some body of this request: the silence before it is part of
+            // the time. A request with no body (a repeat that never connected) adds no time.
+            if ($errno !== 0 && !$s['stop'] && $s['t0'] > 0 && $s['n'] > $n0)
                 $s['last'] = microtime(true);
         }
         while ($errno === 0 && $s['n'] > $n0);
