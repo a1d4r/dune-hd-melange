@@ -2325,15 +2325,14 @@ function mel_play_action($in, $hist = null, $src = '', $scr = null)
     $rel = $resume && $lpk === '';
     if ($mv['series'] && !$lib_se)
     {
-        // A record of a special (season 0) with no s (the player may write none, the shell gives -1 or 1 then): the
-        // season of its uid.
-        $u = $resume ? mel_wh_uid($resume['uid'], $mv['dune_id']) : null;
-        if ($u && $u[0] === 0 && $u[1] === $resume['e'])
+        // A record of a special (season 0) with no s: the season of its uid (mel_wh_uid_special), whatever its s -
+        // MelResume has no "none", its 1 may be the shell's.
+        if ($resume && mel_wh_uid_special($resume['uid'], $mv['dune_id'], $resume['e']))
             $resume['s'] = 0;
         // Back from "Continue watching" the shell sends season = episode = -1.
         // $resume null after it: watched, no later episode - its list; a special watched - -1, -1, the episode of the
         // history.
-        if ($resume && ($resume['s'] >= 1 || $resume['s'] === 0) && $resume['e'] >= 1)
+        if ($resume && $resume['s'] >= 0 && $resume['e'] >= 1)
             list($resume, $s, $e) = mel_wh_resume_ep($mv, $resume);
         else
         {
@@ -2343,7 +2342,8 @@ function mel_play_action($in, $hist = null, $src = '', $scr = null)
         // From the main card: season = episode = -1 and no supplier_info. Its release even after "Continue". Season 0 is
         // a special of the own card (its list, by the number of Cinemeta) or of "Continue" of its record; asked by a card
         // of the shell, the episode of the history, as before (its numbering of dunemdb).
-        if (($s < 1 && !($s === 0 && ($resume || isset($mv['own_card'])))) || $e < 1)
+        $s_ok = $s >= 1 || ($s === 0 && ($resume || isset($mv['own_card'])));
+        if (!$s_ok || $e < 1)
         {
             $hist = mel_wh_episode($mv);
             $s = $hist['s'];
@@ -2388,6 +2388,13 @@ function mel_play_action($in, $hist = null, $src = '', $scr = null)
     if ($lpk !== '')
         $resume = null;
 
+    // Lampac alone and an episode it has not (a special, mel_lpv_ep_on): "Раздач нет" as of no releases
+    // (mel_lpv_no_rel_kit over the own card, else the error of the shell), not the dialog of a Melange not set.
+    if (Mel::$settings['ready'] && Mel::$settings['base'] === '' && $mv['series'] && !mel_lpv_ep_on($s, $e))
+    {
+        mel_log('lampac: alone, not of this episode -> no releases');
+        return $scr ? mel_lpv_no_rel_kit($scr, $mv, $s, $e, $lang, null) : mel_error('err_no_streams');
+    }
     // No profile ready: Melange not set. No profile of releases (only Lampac, its "Онлайн" not for this one): the same.
     if (!Mel::$settings['ready'] || Mel::$settings['base'] === '')
         return mel_no_address($lang);

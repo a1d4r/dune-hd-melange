@@ -19,34 +19,32 @@ function mel_src_now($st)
     return !empty($st['lp_on']) ? $st['lp_prof'] : $st['prof'];
 }
 
-// The ready profiles of settings.json of the operation (Mel::$settings profiles) in their order; $lp_only - of Lampac
-// only (a title of no IMDb and no TMDB has no releases, mel_rel_id; owner 19.11.2026); $no_lp - none of Lampac (an
-// episode it has not, mel_lpv_ep_on).
+// The ready profiles of settings.json of the operation (Mel::$settings profiles) in their order; $lp: null - of any
+// kind, true - of Lampac only (a title of no IMDb and no TMDB has no releases, mel_rel_id; owner 19.11.2026), false -
+// none of Lampac (an episode it has not, mel_lpv_ep_on).
 /**
- * @param bool $lp_only
- * @param bool $no_lp
+ * @param bool|null $lp
  * @return list<MelSourceState>
  */
-function mel_src_ready($lp_only = false, $no_lp = false)
+function mel_src_ready($lp = null)
 {
     $r = array();
     foreach (Mel::$settings['profiles'] as $p)
     {
-        if ($p['ready'] && (!$lp_only || $p['kind'] === 'lampac') && (!$no_lp || $p['kind'] !== 'lampac'))
+        if ($p['ready'] && ($lp === null || ($p['kind'] === 'lampac') === $lp))
             $r[] = $p;
     }
     return $r;
 }
 
-// "Источник" in MENU of a list: two ready profiles or more, of any kind ($lp_only: of Lampac; $no_lp: none of it).
+// "Источник" in MENU of a list: two ready profiles or more of mel_src_ready($lp).
 /**
- * @param bool $lp_only
- * @param bool $no_lp
+ * @param bool|null $lp
  * @return bool
  */
-function mel_src_in_menu($lp_only = false, $no_lp = false)
+function mel_src_in_menu($lp = null)
 {
-    return count(mel_src_ready($lp_only, $no_lp)) >= 2;
+    return count(mel_src_ready($lp)) >= 2;
 }
 
 // The icon of the kit of a source of kind $kind (mel_profile_kind): the one table of the submenu "Источник" and of the
@@ -62,7 +60,7 @@ function mel_src_icon($kind)
 }
 
 // The submenu "Источник" of a side panel (mel_src_item), as mel_src_popup of a popup menu: the ready profiles in their
-// order ($lp_only: those of Lampac, $no_lp: none of it; mel_src_ready), each by its name with the icon of its kind (mel_profile_kind), to
+// order (of $lp, mel_src_ready), each by its name with the icon of its kind (mel_profile_kind), to
 // $control of $params with p (its id) and n (its name for the dialog); the one of id $now picked ('' none); under the
 // lines where the list is set. Fewer than two ready (mel_src_in_menu): null.
 /**
@@ -70,16 +68,15 @@ function mel_src_icon($kind)
  * @param string $control
  * @param array<string, string> $params
  * @param string $now
- * @param bool $lp_only
- * @param bool $no_lp
+ * @param bool|null $lp
  * @return MelKpSubDesc|null
  */
-function mel_src_panel($lang, $control, $params, $now = '', $lp_only = false, $no_lp = false)
+function mel_src_panel($lang, $control, $params, $now = '', $lp = null)
 {
-    if (!mel_src_in_menu($lp_only, $no_lp))
+    if (!mel_src_in_menu($lp))
         return null;
     $items = array();
-    foreach (mel_src_ready($lp_only, $no_lp) as $p)
+    foreach (mel_src_ready($lp) as $p)
         $items[] = array('id' => 'src_' . $p['id'], 'label' => $p['name'],
             'icon' => mel_src_icon($p['kind']), 'picked' => $p['id'] === $now,
             'act' => mel_input($control, array_merge($params, array('p' => $p['id'], 'n' => $p['name']))));
@@ -94,12 +91,12 @@ function mel_src_panel($lang, $control, $params, $now = '', $lp_only = false, $n
  * @param string $control
  * @param array<string, string> $params
  * @param string $now
- * @param bool $lp_only
+ * @param bool|null $lp
  * @return array{id: string, label: string, icon: string, value: string, menu: MelKpSubDesc}|null
  */
-function mel_src_item($lang, $control, $params, $now = '', $lp_only = false)
+function mel_src_item($lang, $control, $params, $now = '', $lp = null)
 {
-    $menu = mel_src_panel($lang, $control, $params, $now, $lp_only);
+    $menu = mel_src_panel($lang, $control, $params, $now, $lp);
     if (!$menu)
         return null;
     $label = mel_tr($lang, 'src_list');
@@ -110,19 +107,19 @@ function mel_src_item($lang, $control, $params, $now = '', $lp_only = false)
 // The item of the sources of the panel "Действия" of the own card, to $control of $params with p (the id of a profile)
 // and n (its name for the dialog): two ready profiles or more - "Смотреть из" with the submenu of them (mel_src_panel
 // under this title; none picked: no list is open yet); one, of a title with a copy on the disk ($lib: "Смотреть" plays
-// the file; owner 18.11.2026) - "Смотреть из «<name>»", its list at once; else none. $no_lp: the profiles of Lampac
-// left out (an episode it has not, mel_lpv_ep_on).
+// the file; owner 18.11.2026) - "Смотреть из «<name>»", its list at once; else none. The profiles of $lp
+// (mel_src_ready; false - no Lampac: an episode it has not, mel_lpv_ep_on).
 /**
  * @param string $lang
  * @param string $control
  * @param array<string, string> $params
  * @param bool $lib
- * @param bool $no_lp
+ * @param bool|null $lp
  * @return list<MelKpItem>
  */
-function mel_src_watch_kp($lang, $control, $params, $lib, $no_lp = false)
+function mel_src_watch_kp($lang, $control, $params, $lib, $lp = null)
 {
-    $ready = mel_src_ready(false, $no_lp);
+    $ready = mel_src_ready($lp);
     if ($lib && count($ready) === 1)
     {
         $p = $ready[0];
@@ -130,7 +127,7 @@ function mel_src_watch_kp($lang, $control, $params, $lib, $no_lp = false)
             'icon' => 'k_icon_layers',
             'act' => mel_input($control, array_merge($params, array('p' => $p['id'], 'n' => $p['name'])))));
     }
-    $menu = mel_src_panel($lang, $control, $params, '', false, $no_lp);
+    $menu = mel_src_panel($lang, $control, $params, '', $lp);
     if (!$menu)
         return array();
     $menu['title'] = mel_tr($lang, 'src_watch');
@@ -139,20 +136,20 @@ function mel_src_watch_kp($lang, $control, $params, $lib, $no_lp = false)
 
 // The popup menu of the ready profiles in their order, Lampac with its own icon, each to $control of $params with p (its
 // id) and n (its name for the dialog); the one of id $now "<name> · сейчас" and selected ('' none: the first selected);
-// $lp_only - those of Lampac only (mel_src_ready). None ready: null.
+// of $lp (mel_src_ready). None ready: null.
 /**
  * @param string $lang
  * @param string $control
  * @param array<string, string> $params
  * @param string $now
- * @param bool $lp_only
+ * @param bool|null $lp
  * @return MelAction|null
  */
-function mel_src_popup($lang, $control, $params, $now = '', $lp_only = false)
+function mel_src_popup($lang, $control, $params, $now = '', $lp = null)
 {
     $items = array();
     $sel = 0;
-    foreach (mel_src_ready($lp_only) as $p)
+    foreach (mel_src_ready($lp) as $p)
     {
         if ($p['id'] === $now)
             $sel = count($items);
@@ -274,16 +271,19 @@ function mel_gc_errs($in)
 }
 
 // The item "Источник" of "Действия" of live list $st with its submenu (mel_src_item): the sources of its title - of
-// Lampac alone for one of no IMDb and no TMDB (mel_rel_id) -, the one the list shows picked (mel_src_now), gc_src of
-// its rid each. The one rule of it for both lists (mel_gc_actions, mel_lpv_actions) and «Другой источник»
-// (mel_gc_src_menu_act, mel_gc_src_menu). Fewer than two ready: null.
+// Lampac alone for one of no IMDb and no TMDB (mel_rel_id), none of Lampac for an episode it has not (a special,
+// mel_lpv_ep_on) -, the one the list shows picked (mel_src_now), gc_src of its rid each. The one rule of it for both
+// lists (mel_gc_actions, mel_lpv_actions) and «Другой источник» (mel_gc_src_menu_act, mel_gc_src_menu). Fewer than two
+// ready: null.
 /**
  * @param MelState $st
  * @return array{id: string, label: string, icon: string, value: string, menu: MelKpSubDesc}|null
  */
 function mel_gc_src_sub($st)
 {
-    return mel_src_item($st['lang'], 'gc_src', array('rid' => $st['rid']), mel_src_now($st), mel_rel_id($st['movie']) === '');
+    $lp = mel_rel_id($st['movie']) === '' ? true :
+        ($st['movie']['series'] && !mel_lpv_ep_on($st['s'], $st['e']) ? false : null);
+    return mel_src_item($st['lang'], 'gc_src', array('rid' => $st['rid']), mel_src_now($st), $lp);
 }
 
 // The action of gc_src_menu of live list $st, «Другой источник» of a window over it (mel_gc_src_menu); no submenu

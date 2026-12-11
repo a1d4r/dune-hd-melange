@@ -1373,7 +1373,8 @@ function mel_oc_src_items($key, $c, $l, $pos)
     $row = $pos['z'] === 'row';
     if ($row)
         $p += array('s' => strval($pos['s']), 'e' => strval($pos['e']));
-    return mel_src_watch_kp($c['ui'], 'card_src', $p, mel_oc_has_lib($l), $row && !mel_lpv_ep_on($pos['s'], $pos['e']));
+    return mel_src_watch_kp($c['ui'], 'card_src', $p, mel_oc_has_lib($l),
+        $row && !mel_lpv_ep_on($pos['s'], $pos['e']) ? false : null);
 }
 
 // The panel "Действия" of card $c ($key) at place $pos of layout $l (owner 27.11.2026), three groups: of what

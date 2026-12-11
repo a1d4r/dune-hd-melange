@@ -314,8 +314,9 @@ function mel_ts_season_re($n)
     return MEL_TS_SEASON_MARK . '0*' . $n . '(?![0-9])|(?<![0-9])0*' . $n . '[ ._\-]*сезон';
 }
 
-// A folder of the path names season $s ("Season 1", "S01", "1 сезон"; season 0 - "Specials" too); $s
-// null: any season.
+// A folder of the path names season $s ("Season 1", "S01", "1 сезон"); $s null: any season. Season 0: its marks
+// ("S00", "Season 0") in any folder, "Specials" ("Спецвыпуски") in the last one alone - not "Show.Complete.+Specials"
+// over "Season 01"; never a path whose last folder names a season of 1 or more (mel_ts_dir_numbered).
 /**
  * @param string $path
  * @param int|null $s
@@ -323,8 +324,22 @@ function mel_ts_season_re($n)
  */
 function mel_ts_dir_season($path, $s)
 {
-    $re = mel_ts_season_re($s === null ? '[0-9]{1,3}' : strval($s)) . ($s === 0 ? '|(?<![a-z])specials?(?![a-z])' : '');
-    return preg_match('/' . $re . '/iu', mel_ts_dirname($path)) === 1;
+    $dir = mel_ts_dirname($path);
+    if ($s === 0 && mel_ts_dir_numbered($path))
+        return false;
+    if ($s === 0 && preg_match('/(?<![a-z])specials?(?![a-z])|(?<!\pL)спецвыпуски?(?!\pL)/iu', mel_ts_basename($dir)))
+        return true;
+    return preg_match('/' . mel_ts_season_re($s === null ? '[0-9]{1,3}' : strval($s)) . '/iu', $dir) === 1;
+}
+
+// The last folder of the path names a season of 1 or more ("Season 01", "Сезон 1"): no file of season 0 there.
+/**
+ * @param string $path
+ * @return bool
+ */
+function mel_ts_dir_numbered($path)
+{
+    return preg_match('/' . mel_ts_season_re('[1-9][0-9]{0,2}') . '/iu', mel_ts_basename(mel_ts_dirname($path))) === 1;
 }
 
 // The one season the folder name $dir names: "S2", "Season 2", "2 сезон",
@@ -451,7 +466,8 @@ function mel_ts_ep_files($files, $s, $e)
     foreach ($all as $k => $ep)
     {
         $path = $files[$k]['path'];
-        if ($ep[1] !== $e || ($ep[0] !== null && $ep[0] !== $s))
+        if ($ep[1] !== $e || ($ep[0] !== null && $ep[0] !== $s) ||
+            ($s === 0 && $ep[0] === null && mel_ts_dir_numbered($path)))
             continue;
         if ($ep[0] !== null)
             $named[] = $k;

@@ -589,6 +589,21 @@ function mel_wh_uid($uid, $dune_id)
         substr($uid, $n), $m) ? array(intval($m[1]), intval($m[2]), $m[3]) : null;
 }
 
+// Uid $uid of a record of episode $e is ours of card $dune_id and of a special (season 0 in it, mel_wh_uid): the
+// player may write no s of a special, the shell gives -1 or 1 then. The one reading of it for mel_wh_rec and
+// mel_play_action; each asks it where its s may be such.
+/**
+ * @param string $uid
+ * @param string $dune_id
+ * @param int $e
+ * @return bool
+ */
+function mel_wh_uid_special($uid, $dune_id, $e)
+{
+    $u = mel_wh_uid($uid, $dune_id);
+    return $u !== null && $u[0] === 0 && $u[1] === $e;
+}
+
 // The uid of the mark of episode $q:$e (the season as asked, mel_cm_req_s) of the series of card
 // $dune_id that the own card sets (update_watched_marks): "aio:<dune id>:<s>:<e>:m". No record has
 // it ("m" is no infoHash): it stays on every firmware until taken off.
@@ -764,8 +779,8 @@ function mel_wh_rec($w)
     $e = isset($w->e) && is_numeric($w->e) ? intval($w->e) : 1;
     $uid = isset($w->uid) && is_string($w->uid) ? $w->uid : (isset($w->url) && is_string($w->url) ? $w->url : '');
     $s = isset($w->s) && is_numeric($w->s) && intval($w->s) >= 0 ? intval($w->s) : 1;
-    $u = !isset($w->s) && isset($w->movie_id) && is_string($w->movie_id) ? mel_wh_uid($uid, $w->movie_id) : null;
-    if ($u && $u[0] === 0 && $u[1] === $e)
+    // Only with no s: one written is the season (its 1 is not of a special).
+    if (!isset($w->s) && isset($w->movie_id) && is_string($w->movie_id) && mel_wh_uid_special($uid, $w->movie_id, $e))
         $s = 0;
     return array($s, $e,
         isset($w->pos) && is_numeric($w->pos) ? floatval($w->pos) : -1.0,
