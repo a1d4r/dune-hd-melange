@@ -10,7 +10,8 @@ if (!defined('MEL_SPEED_CONNECT'))
 // From the first byte of the body: then the transfer is cut (curl 23, ours).
 if (!defined('MEL_SPEED_WINDOW'))
     define('MEL_SPEED_WINDOW', 6);
-// The whole measurement: CURLOPT_TIMEOUT of each request is what is left of it.
+// The whole measurement: CURLOPT_TIMEOUT of each request is what is left of it, in whole seconds and at least 1 (so
+// up to 1 s over).
 if (!defined('MEL_SPEED_TOTAL'))
     define('MEL_SPEED_TOTAL', 12);
 // The bytes of the body of all the requests of a measurement.
@@ -86,6 +87,18 @@ function mel_cgi_speed_url($url)
 function mel_cgi_speed_st($r)
 {
     return $r['connected'] ? 'cut' : 'off';
+}
+
+// How a request of mel_cgi_curl went: "curl N" (no reply) or "HTTP N" for the log; without $log, "N" for err.
+function mel_cgi_speed_why($r, $log = true)
+{
+    return $r['errno'] ? 'curl ' . $r['errno'] : ($log ? 'HTTP ' : '') . (string) $r['code'];
+}
+
+// A region code of TorBox as the browser and the list give it.
+function mel_cgi_speed_tb_id($n)
+{
+    return is_string($n) && preg_match('/^[a-z]{2,8}\z/', $n) === 1;
 }
 
 // One download of $url into the counters $s (mel_cgi_speed_measure) with $left s to the end -> array(curl errno, HTTP
@@ -167,6 +180,9 @@ function mel_cgi_speed_measure($urls, $what)
             $n0 = $s['n'];
             list($errno, $code, $c) = mel_cgi_speed_get($get, $left, $s);
             $conn = $conn || $c;
+            // Cut by curl (low speed, timeout) after some body: the silence before it is part of the time.
+            if ($errno !== 0 && !$s['stop'] && $s['t0'] > 0)
+                $s['last'] = microtime(true);
         }
         while ($errno === 0 && $s['n'] > $n0);
     }
@@ -178,7 +194,8 @@ function mel_cgi_speed_measure($urls, $what)
         $long = $s['last'] - $s['t0'] >= 3 && $s['last'] > $s['t1'];
         $bytes = $long ? $s['n'] - $s['b1'] : $s['n'];
         $sec = max(0.001, $long ? $s['last'] - $s['t1'] : $s['last'] - $s['t0']);
-        $mbps = (int) round($bytes * 8 / $sec / 1000000);
+        // ok is never 0 Mbps.
+        $mbps = max(1, (int) round($bytes * 8 / $sec / 1000000));
     }
     mel_cgi_log(sprintf('speed: %s: host %s, %.0f B, %d ms, %d req, curl %d, HTTP %d, %s %d Mbps', $what, $host,
         $s['n'], (microtime(true) - $start) * 1000, $req, $errno, $code, $st, $mbps));
@@ -186,8 +203,8 @@ function mel_cgi_speed_measure($urls, $what)
 }
 
 // The test files of TorBox of GET /speedtest (no key) -> array(region => url) in the order of the reply, only those
-// of the whitelist (the first of a region); null: none ($st: off, cut; $why for the log).
-function mel_cgi_speed_tb_list(&$st, &$why)
+// of the whitelist (the first of a region); null: none. $r: that request (mel_cgi_curl).
+function mel_cgi_speed_tb_list(&$r)
 {
     $r = mel_cgi_srv_req(mel_cgi_api_base('tb') . '/speedtest?test_length=short', null, '',
         array('Expect:', 'Accept: application/json'), 65536);
@@ -197,23 +214,18 @@ function mel_cgi_speed_tb_list(&$st, &$why)
     {
         $re = is_array($x) && isset($x['region'], $x['url']) && is_string($x['region']) && is_string($x['url']) ?
             $x['region'] : '';
-        if (preg_match('/^[a-z]{2,8}\z/', $re) && !isset($l[$re]) &&
+        if (mel_cgi_speed_tb_id($re) && !isset($l[$re]) &&
             preg_match('~^https://[a-z0-9-]+\.' . $re . '\.tb-cdn\.[a-z]{2,8}/dld/100MB\.bin\z~', $x['url']))
             $l[$re] = $x['url'];
     }
-    if ($l)
-        return $l;
-    $st = mel_cgi_speed_st($r);
-    $why = $r['errno'] ? 'curl ' . $r['errno'] : 'HTTP ' . $r['code'] . ($r['code'] === 200 ? ', no servers' : '');
-    return null;
+    return $l ? $l : null;
 }
 
 // The probe of 50 MB of Yandex Internetometer (get-probes, no token): the first one of the whitelist and its
-// fallback (when of the whitelist too) -> array of URLs; null: no config ($st as mel_cgi_speed_tb_list).
-function mel_cgi_speed_ya_probe(&$st, &$why)
+// fallback (when of the whitelist too) -> array of URLs; null: no config ($r as mel_cgi_speed_tb_list).
+function mel_cgi_speed_ya_probe(&$r)
 {
-    $base = defined('MEL_CGI_TEST_API') ? MEL_CGI_TEST_API . '/ya' : 'https://yandex.ru';
-    $r = mel_cgi_srv_req($base . '/internet/api/v0/get-probes?nocache=' . sprintf('%.0f', microtime(true) * 1000) .
+    $r = mel_cgi_srv_req(mel_cgi_api_base('ya') . '/internet/api/v0/get-probes?nocache=' . sprintf('%.0f', microtime(true) * 1000) .
         '&from=internet', null, '', array('Expect:', 'Accept: application/json'), 65536);
     $j = !$r['errno'] && $r['code'] === 200 ? json_decode($r['body'], true) : null;
     $re = '~^https://[a-z0-9-]+(\.svc)?\.cdn\.yandex\.net(/[A-Za-z0-9_-][A-Za-z0-9_.-]*)*/probes/50mb(\?[A-Za-z0-9_.=&%-]*)?\z~';
@@ -227,25 +239,24 @@ function mel_cgi_speed_ya_probe(&$st, &$why)
             $urls[] = $p['fallbackUrl'];
         return $urls;
     }
-    $st = mel_cgi_speed_st($r);
-    $why = $r['errno'] ? 'curl ' . $r['errno'] : 'HTTP ' . $r['code'] . ($r['code'] === 200 ? ', no probe' : '');
     return null;
 }
 
 // a=cdn_speed (s: ya, rd, tb; n: the server of rd and tb) -> JSON {ok, st, mbps}; s or n not of the whitelist:
 // {ok: false, bad: "id"}, no request of a file.
-function mel_cgi_speed_post()
+function mel_cgi_cdn_speed_post()
 {
     $s = mel_cgi_param($_POST, 's');
     $n = mel_cgi_param($_POST, 'n');
     $rd = mel_cgi_speed_rd();
     $urls = null;
-    if ($s === 'ya' || ($s === 'tb' && preg_match('/^[a-z]{2,8}\z/', $n)))
+    if ($s === 'ya' || ($s === 'tb' && mel_cgi_speed_tb_id($n)))
     {
-        $l = $s === 'ya' ? mel_cgi_speed_ya_probe($st, $why) : mel_cgi_speed_tb_list($st, $why);
+        $l = $s === 'ya' ? mel_cgi_speed_ya_probe($r) : mel_cgi_speed_tb_list($r);
         if ($l === null)
         {
-            mel_cgi_log("speed: $s: no list, $why, $st");
+            $st = mel_cgi_speed_st($r);
+            mel_cgi_log("speed: $s: no list, " . mel_cgi_speed_why($r) . ", $st");
             mel_cgi_json(200, array('ok' => true, 'st' => $st, 'mbps' => 0));
         }
         $urls = $s === 'ya' ? $l : (isset($l[$n]) ? array($l[$n]) : null);
@@ -277,10 +288,11 @@ function mel_cgi_speed_tb_auth($key)
 // no list: {ok: false, st}. cur: cdn_selection of the account when the list has it, else ''.
 function mel_cgi_tb_servers_post()
 {
-    $l = mel_cgi_speed_tb_list($st, $why);
+    $l = mel_cgi_speed_tb_list($r);
     if ($l === null)
     {
-        mel_cgi_log("speed: tb servers: none, $why, $st");
+        $st = mel_cgi_speed_st($r);
+        mel_cgi_log('speed: tb servers: none, ' . mel_cgi_speed_why($r) . ", $st");
         mel_cgi_json(200, array('ok' => false, 'st' => $st));
     }
     $srv = array();
@@ -288,6 +300,7 @@ function mel_cgi_tb_servers_post()
         $srv[] = array('id' => $id, 'def' => in_array($id, mel_cgi_speed_tb_def(), true));
     $key = mel_cgi_speed_tb_key();
     $kst = 'none';
+    $klog = 'none';
     $cur = '';
     if ($key !== '')
     {
@@ -297,31 +310,32 @@ function mel_cgi_tb_servers_post()
         $ok = is_array($j) && isset($j['success'], $j['data']['settings']) && $j['success'] === true &&
             is_array($j['data']['settings']);
         $kst = $ok ? 'ok' : 'err';
+        $klog = $ok ? 'ok' : 'err ' . mel_cgi_speed_why($r);
         $sel = $ok && isset($j['data']['settings']['cdn_selection']) ? $j['data']['settings']['cdn_selection'] : '';
         $cur = is_string($sel) && isset($l[$sel]) ? $sel : '';
-        if (!$ok)
-            $kst .= $r['errno'] ? ' curl ' . $r['errno'] : ' HTTP ' . $r['code'];
     }
-    mel_cgi_log('speed: tb servers: ' . count($srv) . ", key: $kst, cur: " . ($cur !== '' ? $cur : '-'));
-    mel_cgi_json(200, array('ok' => true, 'srv' => $srv, 'cur' => $cur, 'key' => substr($kst, 0, 3) === 'err' ? 'err' : $kst));
+    mel_cgi_log('speed: tb servers: ' . count($srv) . ", key: $klog, cur: " . ($cur !== '' ? $cur : '-'));
+    mel_cgi_json(200, array('ok' => true, 'srv' => $srv, 'cur' => $cur, 'key' => $kst));
 }
 
 // a=tb_cdn_set (key, n: a region of the fresh list) -> PUT cdn_selection of the account; JSON {ok, err}: err '' (set),
-// the HTTP code, the error code of TorBox or "curl N". n not of the list, no key: {ok: false, bad: "id" | "key"}, no PUT.
+// the HTTP code, the error code of TorBox ("bad_answer": 200 without one) or "curl N"; err "list": the list of 200 not
+// JSON or with no server. n not of the list, no key: {ok: false, bad: "id" | "key"}, no PUT.
 function mel_cgi_tb_cdn_set_post()
 {
     $key = mel_cgi_speed_tb_key();
     $n = mel_cgi_param($_POST, 'n');
-    if ($key === '' || !preg_match('/^[a-z]{2,8}\z/', $n))
+    if ($key === '' || !mel_cgi_speed_tb_id($n))
     {
         mel_cgi_log('speed: tb set: bad ' . ($key === '' ? 'key' : 'id'));
         mel_cgi_json(200, array('ok' => false, 'bad' => $key === '' ? 'key' : 'id'));
     }
-    $l = mel_cgi_speed_tb_list($st, $why);
+    $l = mel_cgi_speed_tb_list($r);
     if ($l === null)
     {
-        mel_cgi_log("speed: tb set $n: no list, $why");
-        mel_cgi_json(200, array('ok' => false, 'err' => substr($why, 0, 5) === 'HTTP ' ? substr($why, 5, 3) : $why));
+        mel_cgi_log("speed: tb set $n: no list, " . mel_cgi_speed_why($r));
+        mel_cgi_json(200, array('ok' => false, 'err' => !$r['errno'] && $r['code'] === 200 ? 'list' :
+            mel_cgi_speed_why($r, false)));
     }
     if (!isset($l[$n]))
     {
@@ -334,16 +348,14 @@ function mel_cgi_tb_cdn_set_post()
         'headers' => array_merge(mel_cgi_speed_tb_auth($key), array('Content-Type: application/json')),
         'max' => 65536));
     $j = !$r['errno'] && $r['code'] === 200 ? json_decode($r['body'], true) : null;
-    if ($r['errno'])
-        $err = 'curl ' . $r['errno'];
-    elseif ($r['code'] !== 200)
-        $err = (string) $r['code'];
+    if ($r['errno'] || $r['code'] !== 200)
+        $err = mel_cgi_speed_why($r, false);
     elseif (is_array($j) && isset($j['success']) && $j['success'] === true)
         $err = '';
     else
         $err = is_array($j) && isset($j['error']) && is_string($j['error']) && preg_match('/^[A-Z0-9_]{1,40}\z/', $j['error']) ?
-            $j['error'] : '200';
-    mel_cgi_log("speed: tb set $n: " . ($r['errno'] ? 'curl ' . $r['errno'] : 'HTTP ' . $r['code']) .
+            $j['error'] : 'bad_answer';
+    mel_cgi_log("speed: tb set $n: " . mel_cgi_speed_why($r) .
         ($err !== '' && !$r['errno'] && $r['code'] === 200 ? ", $err" : ''));
     mel_cgi_json(200, array('ok' => $err === '', 'err' => $err));
 }

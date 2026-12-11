@@ -266,12 +266,12 @@ function mel_cgi_jr_speed_post()
 
 // --- The check of the keys of Real-Debrid, TorBox, TMDB: by the button and on saving.
 
-// The API of the service $what (rd, tb, tmdb). Tests define MEL_CGI_TEST_API
+// The API of the service $what (rd, tb, tmdb; ya - Yandex Internetometer). Tests define MEL_CGI_TEST_API
 // (a stub on 127.0.0.1) before this file: <stub>/<what> instead.
 function mel_cgi_api_base($what)
 {
     $api = array('rd' => 'https://api.real-debrid.com/rest/1.0', 'tb' => 'https://api.torbox.app/v1/api',
-        'tmdb' => 'https://api.themoviedb.org/3');
+        'tmdb' => 'https://api.themoviedb.org/3', 'ya' => 'https://yandex.ru');
     return defined('MEL_CGI_TEST_API') ? MEL_CGI_TEST_API . "/$what" : $api[$what];
 }
 

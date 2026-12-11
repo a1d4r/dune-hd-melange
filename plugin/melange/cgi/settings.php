@@ -81,12 +81,15 @@
 //                      a wrong address, key, id or q: also bad = "format" (no request);
 //   POST ?t=<token>&a=cdn_speed&ajax=1 (s: ya, rd, tb; n: the server of rd and tb) -> a test file of Yandex
 //                      Internetometer, Real-Debrid or TorBox downloaded for some seconds (lib/speed.php: its
-//                      limits), JSON {ok, st, mbps} (st: ok, cut, off); s or n not of the whitelist: {ok: false,
-//                      bad: "id"}, no request of a file; nothing written;
+//                      limits), JSON {ok, st, mbps} (st: ok, cut, off; mbps 1 or more for ok, else 0); s or n
+//                      not of the whitelist: {ok: false, bad: "id"}, no request of a file (for s=tb also a region
+//                      gone from the fresh list: the page shows "Не загружается", the test goes on); nothing written;
 //   POST ?t=<token>&a=tb_servers&ajax=1 (key: may be empty) -> GET /speedtest of TorBox, with a key also its
 //                      server of the account, JSON {ok, srv: [{id, def}], cur, key} | {ok: false, st}; nothing written;
 //   POST ?t=<token>&a=tb_cdn_set&ajax=1 (key, n) -> n checked with a fresh /speedtest, then PUT cdn_selection of
-//                      that account, JSON {ok, err} | {ok: false, bad: "id" | "key"}; nothing written here;
+//                      that account, JSON {ok, err} | {ok: false, bad: "id" | "key"} (err: "" set, the HTTP code,
+//                      the code of TorBox or bad_answer, "curl N", "list" - the list of 200 not JSON or with no
+//                      server); nothing written here;
 //   POST ?t=<token>&a=key_check&ajax=1 (what, key) -> the key checked with
 //                      Real-Debrid, TorBox or TMDB, JSON {ok, level, msg}, nothing written;
 //   POST ?t=<token>&a=cat_rows&ajax=1 -> the rows of the catalog (lib/rows.php),
@@ -394,7 +397,7 @@ if ($method === 'POST' && mel_cgi_param($_GET, 'ajax') === '1')
     if ($a === 'jr_speed')
         mel_cgi_jr_speed_post();
     if ($a === 'cdn_speed')
-        mel_cgi_speed_post();
+        mel_cgi_cdn_speed_post();
     if ($a === 'tb_servers')
         mel_cgi_tb_servers_post();
     if ($a === 'tb_cdn_set')
