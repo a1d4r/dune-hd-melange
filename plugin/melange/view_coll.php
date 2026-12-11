@@ -194,8 +194,8 @@ function mel_cv_fit($v, $st, $lang, $was = array())
     $st['at'] = $at;
     $st['id'] = mel_coll_item_id($v, $v['items'][$at]);
     $row = intval($at / MEL_K_WALL_COLS);
-    if ($st['top'] > mel_cv_max_top($v) || $row < $st['top'] || $row >= $st['top'] + MEL_CV_VIS)
-        $st['top'] = min($row, mel_cv_max_top($v));
+    if ($st['top'] > mel_cv_max_top($v, $st) || $row < $st['top'] || $row >= $st['top'] + mel_cv_vis($st))
+        $st['top'] = min($row, mel_cv_max_top($v, $st));
     $st['base'] = $st['top'];
     return $st;
 }
@@ -477,12 +477,13 @@ function mel_cv_marks_on($v, $st)
 
 // The blocks of the head of the screen of state $st of view $v and their gaps, the last the one before the wall: the
 // title «Коллекция», -m- the row of the buttons (mel_cv_head_row), -xs- the line of the files of no card when there are
-// some (mel_cv_unknown_line: the wall lower by it), -l-; of the screen of a franchise mel_cv_fr_head_blocks.
+// some (mel_cv_unknown_line: the wall lower by it), -l-; of the screen of a franchise mel_cv_fr_head_blocks (from the
+// line content, the panel of the part over the button).
 /**
  * @param MelCollView $v
  * @param MelCvState $st
  * @param string $lang
- * @return array{list<MelKitItem>, list<string>}
+ * @return array{list<MelKitItem>, list<int|string>}
  */
 function mel_cv_head_blocks($v, $st, $lang)
 {
@@ -497,7 +498,8 @@ function mel_cv_head_blocks($v, $st, $lang)
 
 // How high the wall is on the screen of state $st of view $v: from its top to the line bottom of the page
 // (MelKit::room_below of the head; of the head with the line of the files of no card or not, once - a key does not build
-// the head for it) - the column of the marks, the place of no title. The head of a franchise each time (its button, its bar).
+// the head for it) - the column of the marks, the place of no title. Of a franchise its head from the line content (the
+// panel of one height, mel_cv_fr_info_h), once with the button and once without it.
 /**
  * @param MelCollView $v
  * @param MelCvState $st
@@ -507,16 +509,13 @@ function mel_cv_head_blocks($v, $st, $lang)
 function mel_cv_wall_h($v, $st, $lang)
 {
     static $h = array();
-    if ($st['fr'] !== '')
-    {
-        list($blocks, $gaps) = mel_cv_head_blocks($v, $st, $lang);
-        return MelKit::room_below('wide', $blocks, $gaps);
-    }
-    $k = mel_coll_unknown() > 0 ? 'u' : '';
+    $fr = $st['fr'] !== '';
+    $k = $fr ? (mel_cv_fr_btns($v, $st, $lang) ? 'fb' : 'f') : (mel_coll_unknown() > 0 ? 'u' : '');
     if (!isset($h[$k]))
     {
         list($blocks, $gaps) = mel_cv_head_blocks($v, $st, $lang);
-        $h[$k] = MelKit::room_below('wide', $blocks, $gaps);
+        $h[$k] = MelKit::room_below('wide', $blocks, $gaps) -
+            ($fr ? MelKit::grid_line('wide', 'content') - MelKit::grid_line('wide', 'top') : 0);
     }
     return $h[$k];
 }
@@ -540,7 +539,8 @@ function mel_cv_marks($v, $st, $lang)
 
 // The place of the wall of view $v in state $st when the filter left no title (MelKit::wall_note coll_nothing over the
 // wall on the screen, mel_cv_wall_h; empty of a title shown): «Ничего не нашлось» and under it «Сбросить фильтр» (in
-// focus: nothing), in its middle across and down (owner 04.12.2026).
+// focus: nothing), in its middle across and down (owner 04.12.2026). The screen of a franchise of no tile (its parts
+// gone, none of the server): «Нет фильмов франшизы на диске» alone there (review of stage 6), RETURN back.
 /**
  * @param MelCollView $v
  * @param MelCvState $st
@@ -550,16 +550,19 @@ function mel_cv_marks($v, $st, $lang)
 function mel_cv_nothing($v, $st, $lang)
 {
     $blocks = array();
-    if (!$v['items'] && mel_cv_filtered($v))
+    if (!$v['items'] && $st['fr'] !== '')
+        $blocks = array(MelKit::text(mel_tr($lang, 'coll_fr_none'), MEL_K_PX_ROW, MEL_K_C_TEXT2));
+    elseif (!$v['items'] && mel_cv_filtered($v))
         $blocks = array(MelKit::text(mel_tr($lang, 'coll_nothing'), MEL_K_PX_ROW, MEL_K_C_TEXT2),
             MelKit::button(mel_tr($lang, 'coll_reset_filter'), 'k_icon_rotate-ccw', $st['z'] === 'nothing' ? 'focus' : ''));
     return MelKit::wall_note('coll_nothing', $blocks, mel_cv_wall_h($v, $st, $lang));
 }
 
 // The window of the screen of state $st of view $v: on the wide page (MelKit::page) from the left margin the blocks of
-// the head (mel_cv_head_blocks), the wall (MelKit::wall_box of MEL_CV_VIS + 1 rows: the panel of the rows, the ring, the
+// the head (mel_cv_head_blocks), the wall (MelKit::wall_box of mel_cv_vis + 1 rows: the panel of the rows, the ring, the
 // place of no title of the filter (mel_cv_nothing), the column of the marks right of it, mel_cv_marks - none on the
-// screen of a franchise); an empty
+// screen of a franchise; there the head from the line content, over it the place title of the panel of the part and
+// its card the background, mel_cv_fr_pane); an empty
 // collection: the title and «В медиатеке Дюны пока нет фильмов» in the middle, no buttons. Last, the slot of an overlay
 // (mel_ovl_slot: the menu of the orders).
 /**
@@ -571,20 +574,34 @@ function mel_cv_nothing($v, $st, $lang)
 function mel_cv_window($v, $st, $lang)
 {
     $title = MelKit::text(mel_tr($lang, 'coll_title'), MEL_K_PX_PAGE_TITLE, MEL_K_C_TEXT1);
+    $back = null;
     if (!$v['total'])
         $places = array(array('id' => 'head', 'cols' => array(1, 12), 'blocks' => array($title)),
             array('id' => 'empty', 'cols' => array(1, 12), 'align' => 'center', 'line' => 'content',
                 'blocks' => array(MelKit::text(mel_tr($lang, 'coll_empty'), MEL_K_PX_ROW, MEL_K_C_TEXT2))));
     else
     {
-        list($blocks, $gaps) = mel_cv_head_blocks($v, $st, $lang);
-        $blocks[] = MelKit::wall_box(MEL_CV_VIS + 1, array(
+        $fr = $st['fr'] !== '';
+        if ($fr)
+        {
+            list($place, $info, $bg) = mel_cv_fr_pane($v, mel_cv_fr_at($v, $st), $lang);
+            $back = mel_cv_fr_back($bg);
+            list($blocks, $gaps) = mel_cv_fr_head_blocks($v, $st, $lang, $info);
+        }
+        else
+            list($blocks, $gaps) = mel_cv_head_blocks($v, $st, $lang);
+        $blocks[] = MelKit::wall_box(mel_cv_vis($st) + 1, array(
             mel_gc_panel('rows', mel_cv_rows_geom($st), mel_cv_rows($v, $st, $lang)),
             mel_gc_panel('ring', mel_cv_ring_geom($st), mel_cv_ring_kids($v, $st)), mel_cv_nothing($v, $st, $lang)),
-            $st['fr'] !== '' ? null : mel_cv_marks($v, $st, $lang));
+            $fr ? null : mel_cv_marks($v, $st, $lang));
         $places = array(array('id' => 'head', 'cols' => array(1, 12), 'gap' => $gaps, 'blocks' => $blocks));
+        if ($fr)
+        {
+            $places[0]['line'] = 'content';
+            array_unshift($places, $place);
+        }
     }
-    $page = MelKit::page('wide', 'coll', array(), $places);
+    $page = MelKit::page('wide', 'coll', $back !== null ? $back : array(), $places);
     $defs = $page['defs'];
     $defs[] = mel_ovl_slot();
     return array(
@@ -830,7 +847,7 @@ function mel_cv_step($v, $st, $k, $lang, &$do = null)
             $at = $v['marks'][$st['mi']][1];
             $do = 'jump';
             $st = array_merge($st, array('z' => 'wall', 'at' => $at, 'c' => $at % MEL_K_WALL_COLS,
-                'top' => min(intval($at / MEL_K_WALL_COLS), mel_cv_max_top($v)), 'id' => mel_coll_item_id($v, $v['items'][$at])));
+                'top' => min(intval($at / MEL_K_WALL_COLS), mel_cv_max_top($v, $st)), 'id' => mel_coll_item_id($v, $v['items'][$at])));
         }
         return $st;
     }
@@ -891,7 +908,8 @@ function mel_cv_marks_changes($v, $S, $N, $lang)
 }
 
 // The changes from the screen of state $S to that of $N of view $v: those of the wall (mel_cv_wall_changes: $N['base']
-// set, $info), of the column of the marks, of the head, of «Сбросить фильтр» when the focus came onto it or left it.
+// set, $info), of the column of the marks, of the head, of «Сбросить фильтр» when the focus came onto it or left it, of
+// the panel of the part of a franchise (mel_cv_fr_changes).
 /**
  * @param MelCollView $v
  * @param MelCvState $S
@@ -906,7 +924,8 @@ function mel_cv_changes($v, $S, &$N, $lang, &$info = null)
     $ch = mel_cv_wall_changes($v, $S, $N, $lang, $info);
     if (($S['z'] === 'nothing') !== ($N['z'] === 'nothing'))
         $ch[] = mel_cv_nothing_change($v, $N, $lang);
-    return array_merge($ch, mel_cv_marks_changes($v, $S, $N, $lang), mel_cv_head_changes($v, $S, $N, $lang));
+    return array_merge($ch, mel_cv_marks_changes($v, $S, $N, $lang), mel_cv_head_changes($v, $S, $N, $lang),
+        mel_cv_fr_changes($v, $S, $N, $lang));
 }
 
 // The change of the place of no title of the filter to that of state $N of view $v (mel_cv_nothing).
@@ -925,7 +944,7 @@ function mel_cv_nothing_change($v, $N, $lang)
 // The changes of the screen to that of state $N of view $v of other items (another order, filter): the window of the
 // wall anew at the base of its top, no animation ($N['base'] set), the ring, the column of the marks, the row of the
 // buttons always (its counter, labels and chips are of the items too, not of the focus alone as mel_cv_head_changes),
-// the place of no title of the filter.
+// the place of no title of the filter; of a franchise its panel too (mel_cv_fr_changes, all).
 /**
  * @param MelCollView $v
  * @param MelCvState $N
@@ -937,11 +956,12 @@ function mel_cv_anew_changes($v, &$N, $lang)
     $N['base'] = $N['top'];
     $on = mel_cv_on_tile($v, $N) >= 0;
     $m = mel_cv_marks($v, $N, $lang);
-    return array(mel_gc_change('rows', mel_cv_rows_geom($N), GCOMP_TRANSITION_NONE, mel_cv_rows($v, $N, $lang)),
+    $ch = array(mel_gc_change('rows', mel_cv_rows_geom($N), GCOMP_TRANSITION_NONE, mel_cv_rows($v, $N, $lang)),
         mel_gc_change('ring', $on ? mel_cv_ring_geom($N) : null, GCOMP_TRANSITION_NONE, mel_cv_ring_kids($v, $N)),
         mel_gc_change('coll_marks', null, GCOMP_TRANSITION_NONE, $m[GComponentDef::specific_def][GCompPanelDef::children]),
         mel_gc_change('coll_btns', null, GCOMP_TRANSITION_NONE, mel_cv_head_kids($v, $N, $lang)),
         mel_cv_nothing_change($v, $N, $lang));
+    return array_merge($ch, mel_cv_fr_changes($v, $N, $N, $lang, true));
 }
 
 // State $S with $patch (another filter, order) - the wall from its start, the focus as mel_cv_fit has it: on the

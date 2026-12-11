@@ -389,8 +389,9 @@ class MelKitComp extends MelKitLayout
     // MEL_K_WALL_BAR_H high along the bottom; $d['off'] ('' none: a tile not available, «Нет на диске» say) - the poster
     // dimmed under the stickers (MEL_K_C_DIM_STRONG) and that text on a plate of a sticker in its middle, cut to it. Under the
     // poster -s- the title (MEL_K_PX_CAPTION, cut to the
-    // poster; text 2, $on text 1), $on -xs- the facts $d['facts'] (text 3, cut to the poster and a gap each side). Its
-    // top left at 0, 0: a row of the screen sets it, a key changes it by the children of its group.
+    // poster; text 2, $on text 1), $on (or $d['under'], any tile: a second line under each title) -xs- the facts
+    // $d['facts'] (text 3, cut to the poster and a gap each side). Its top left at 0, 0: a row of the screen sets it, a
+    // key changes it by the children of its group.
     /**
      * @param MelKitPoster $d
      * @param bool $on
@@ -439,7 +440,7 @@ class MelKitComp extends MelKitLayout
         }
         $blocks = array(self::box($defs, 0, 0, $W, $H), self::text($d['title'], $px, $on ? MEL_K_C_TEXT1 : MEL_K_C_TEXT2,
             array('w' => $W)));
-        if ($on && $d['facts'] !== '')
+        if (($on || !empty($d['under'])) && $d['facts'] !== '')
             $blocks[] = self::text($d['facts'], $px, MEL_K_C_TEXT3, array('w' => $W + 2 * MEL_K_WALL_GAP));
         return self::stack($blocks, array('s', 'xs'), 'wall tile');
     }

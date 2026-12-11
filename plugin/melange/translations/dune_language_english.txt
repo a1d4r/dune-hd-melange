@@ -697,6 +697,7 @@ coll_chip_old = before {y}s
 coll_more = +{n}
 coll_continue = Continue: {t}
 coll_not_on_disk = Not on disk
+coll_fr_none = No movies of this franchise on the disk
 coll_nothing = Nothing found
 coll_reset_filter = Reset filter
 coll_search = Search the collection

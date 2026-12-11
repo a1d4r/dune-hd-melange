@@ -881,7 +881,7 @@ function mel_coll_view($state, $sort, $q)
         'n' => count($shown),
         'total' => count($recs), 'counts' => $counts,
         'marks' => $q === '' ? mel_coll_marks($items, $sort, $recs, $p['fr']) : array(), 'chips' => $chips,
-        'srv' => array(), 'had' => $p['had']);
+        'srv' => array(), 'own' => array(), 'had' => $p['had']);
     MelColl::$view = array('k' => $k, 'v' => $v);
     mel_log(sprintf('collection: filter %d fields%s: %d of %d, %.0f ms; sort %s', count($chips), $q !== '' ? ', search' : '',
         $v['n'], $v['total'], (microtime(true) - $t) * 1000, $sort));
@@ -909,7 +909,9 @@ function mel_coll_fr_next($v, $c)
 // parts on the disk by the first year (one part, none too: what is left of it), among them by year the movies of the
 // server $srv (mel_cm_parts: by the date out) that are none of them - by the IMDb or TMDB of their pairs (mel_pg_links);
 // of a part of no pair ('' yet, none) the one movie of the server of its year, when there is one, taken for it - each
-// "s:<IMDb or tmdb:n>" (srv: its tile); n the parts on the disk; fr: the franchise of them alone.
+// "s:<IMDb or tmdb:n>" (srv: its tile); own: the movie of the server of each part on the disk (the one matched, or
+// taken for it), by the place of its record - the panel of the part (view_coll_fr.php); n the parts on the disk; fr: the
+// franchise of them alone.
 /**
  * @param string $c
  * @param list<MelCatTile> $srv
@@ -933,27 +935,43 @@ function mel_coll_fr_view($c, $srv)
     foreach ($parts as $i)
     {
         $l = isset($links[$recs[$i]['mid']]) ? $links[$recs[$i]['mid']] : array();
-        $n = count($ids);
+        $ids[$i] = array();
         if (isset($l['imdb']) && $l['imdb'] !== '')
-            $ids[] = $l['imdb'];
+            $ids[$i][] = $l['imdb'];
         if (isset($l['tmdb']) && $l['tmdb'] !== '')
-            $ids[] = 'tmdb:' . $l['tmdb'];
-        if (count($ids) === $n && $recs[$i]['y1'] > 0)
-            $lone[] = $recs[$i]['y1'];
+            $ids[$i][] = 'tmdb:' . $l['tmdb'];
+        if (!$ids[$i] && $recs[$i]['y1'] > 0)
+            $lone[$i] = $recs[$i]['y1'];
     }
-    $more = $of = array();
+    $more = $of = $own = array();
     foreach ($srv as $t)
     {
-        if (mel_cm_id($t) !== '' && !mel_cm_tile_is($t, $ids))
+        if (mel_cm_id($t) === '')
+            continue;
+        $mine = -1;
+        foreach ($ids as $i => $x)
+        {
+            if ($x && mel_cm_tile_is($t, $x))
+            {
+                $mine = $i;
+                break;
+            }
+        }
+        if ($mine >= 0 && !isset($own[$mine]))
+            $own[$mine] = $t;
+        elseif ($mine < 0)
         {
             $more['s:' . mel_cm_id($t)] = $t;
             $of[intval($t['year'])][] = 's:' . mel_cm_id($t);
         }
     }
-    foreach ($lone as $y)
+    foreach ($lone as $i => $y)
     {
-        if (isset($of[$y]) && count($of[$y]) === 1)
+        if (isset($of[$y]) && count($of[$y]) === 1 && isset($more[$of[$y][0]]))
+        {
+            $own[$i] = $more[$of[$y][0]];
             unset($more[$of[$y][0]]);
+        }
     }
     // The two lists by year merged, a part on the disk first of the same year; no year last.
     $items = array();
@@ -967,7 +985,7 @@ function mel_coll_fr_view($c, $srv)
     }
     return array('recs' => $recs, 'seen' => $seen, 'fr' => $fr, 'sort' => 'title', 'q' => '', 'items' => $items,
         'n' => count($parts), 'total' => count($recs), 'counts' => array(), 'marks' => array(), 'chips' => array(),
-        'srv' => $more, 'had' => $p['had']);
+        'srv' => $more, 'own' => $own, 'had' => $p['had']);
 }
 
 // "Наугад": a title of the items shown of the view $v (mel_coll_view; of a franchise its parts, with a search those found
