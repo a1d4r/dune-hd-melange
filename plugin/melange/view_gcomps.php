@@ -627,16 +627,6 @@ function mel_gc_tail_langs($langs)
     return array_merge($out['flag'], $out['text']);
 }
 
-// The service codes of $langs (mel_lang_service), in their order.
-/**
- * @param list<string> $langs
- * @return list<string>
- */
-function mel_gc_service_langs($langs)
-{
-    return array_values(array_intersect($langs, array_keys(mel_lang_service())));
-}
-
 // The senior service code of $langs (MULTI > DUAL > DUB > ORIG), '' none: the one word of the language column.
 /**
  * @param list<string> $langs
@@ -1519,7 +1509,8 @@ function mel_gc_field_lines($k, $v, $n, $alone)
 }
 
 // The field "Языки" of the card of row $r (variant B): the confirmed languages (mel_row_voice_langs), then each
-// guessed one with "?" ("JA, RU?"), then the service codes of 'langs' (MULTI, DUAL, ...) as before.
+// guessed one with "?" ("JA, RU?"), no service code beside them; without a language the senior service code of
+// 'langs' (mel_gc_service_word), as the language column of the row (the owner 11.12.2026).
 /**
  * @param MelRow $r
  * @return string
@@ -1530,7 +1521,7 @@ function mel_gc_langs_text($r)
     $out = $vl['ok'];
     foreach ($vl['q'] as $c)
         $out[] = "$c?";
-    return implode(', ', array_merge($out, mel_gc_service_langs($r['langs'])));
+    return $out ? implode(', ', $out) : mel_gc_service_word($r['langs']);
 }
 
 // The visible bottom of blocks $blocks (texts) stacked from $top MEL_K_GAP_S apart.
