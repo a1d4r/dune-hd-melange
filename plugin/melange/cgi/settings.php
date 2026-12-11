@@ -79,6 +79,14 @@
 //   POST ?t=<token>&a=jr_speed&ajax=1 (b | url, key; q) -> search q of the
 //                      check in that JacRed, JSON {ok, msg, n, ms}, nothing written;
 //                      a wrong address, key, id or q: also bad = "format" (no request);
+//   POST ?t=<token>&a=cdn_speed&ajax=1 (s: ya, rd, tb; n: the server of rd and tb) -> a test file of Yandex
+//                      Internetometer, Real-Debrid or TorBox downloaded for some seconds (lib/speed.php: its
+//                      limits), JSON {ok, st, mbps} (st: ok, cut, off); s or n not of the whitelist: {ok: false,
+//                      bad: "id"}, no request of a file; nothing written;
+//   POST ?t=<token>&a=tb_servers&ajax=1 (key: may be empty) -> GET /speedtest of TorBox, with a key also its
+//                      server of the account, JSON {ok, srv: [{id, def}], cur, key} | {ok: false, st}; nothing written;
+//   POST ?t=<token>&a=tb_cdn_set&ajax=1 (key, n) -> n checked with a fresh /speedtest, then PUT cdn_selection of
+//                      that account, JSON {ok, err} | {ok: false, bad: "id" | "key"}; nothing written here;
 //   POST ?t=<token>&a=key_check&ajax=1 (what, key) -> the key checked with
 //                      Real-Debrid, TorBox or TMDB, JSON {ok, level, msg}, nothing written;
 //   POST ?t=<token>&a=cat_rows&ajax=1 -> the rows of the catalog (lib/rows.php),
@@ -109,6 +117,7 @@ define('MEL_CGI_NAME', 'melange');
 // The parts of the page: functions and their globals, nothing runs.
 require dirname(__FILE__) . '/lib/http.php';
 require dirname(__FILE__) . '/lib/checks.php';
+require dirname(__FILE__) . '/lib/speed.php';
 require dirname(__FILE__) . '/lib/aio_sync.php';
 require dirname(__FILE__) . '/lib/store.php';
 require dirname(__FILE__) . '/lib/log.php';
@@ -384,6 +393,12 @@ if ($method === 'POST' && mel_cgi_param($_GET, 'ajax') === '1')
         mel_cgi_aio_check_post();
     if ($a === 'jr_speed')
         mel_cgi_jr_speed_post();
+    if ($a === 'cdn_speed')
+        mel_cgi_speed_post();
+    if ($a === 'tb_servers')
+        mel_cgi_tb_servers_post();
+    if ($a === 'tb_cdn_set')
+        mel_cgi_tb_cdn_set_post();
     if ($a === 'key_check')
         mel_cgi_key_check_post();
     if ($a === 'aio_sync')

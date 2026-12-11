@@ -1,0 +1,342 @@
+<?php
+// "Скорость интернета" of the settings page: the Dune downloads a test file of Yandex Internetometer, TorBox or
+// Real-Debrid for a few seconds and tells the speed; the list of TorBox, its server of the account (cdn_selection),
+// its change. Only ids come from the browser (s, n) and the key of TorBox; every URL is of the whitelist here.
+// Nothing written. A download is never kept: the body is counted and dropped, cut by time and by bytes.
+
+// The limits of one measurement (one CGI request); tests define small ones first.
+if (!defined('MEL_SPEED_CONNECT'))
+    define('MEL_SPEED_CONNECT', 5);
+// From the first byte of the body: then the transfer is cut (curl 23, ours).
+if (!defined('MEL_SPEED_WINDOW'))
+    define('MEL_SPEED_WINDOW', 6);
+// The whole measurement: CURLOPT_TIMEOUT of each request is what is left of it.
+if (!defined('MEL_SPEED_TOTAL'))
+    define('MEL_SPEED_TOTAL', 12);
+// The bytes of the body of all the requests of a measurement.
+if (!defined('MEL_SPEED_MAX_BYTES'))
+    define('MEL_SPEED_MAX_BYTES', 200000000);
+// Below this many bytes a second for MEL_SPEED_LOW_TIME s: cut (a transfer frozen after 16 KB).
+if (!defined('MEL_SPEED_LOW'))
+    define('MEL_SPEED_LOW', 131072);
+if (!defined('MEL_SPEED_LOW_TIME'))
+    define('MEL_SPEED_LOW_TIME', 3);
+// Less body than this: "Не загружается".
+if (!defined('MEL_SPEED_MIN_BODY'))
+    define('MEL_SPEED_MIN_BODY', 65536);
+// Downloads of the file in one measurement (a small file again and again).
+if (!defined('MEL_SPEED_MAX_REQ'))
+    define('MEL_SPEED_MAX_REQ', 8);
+
+// The test files of Real-Debrid (those of real-debrid.com/speedtest): 10 GiB each, no Range.
+function mel_cgi_speed_rd()
+{
+    return array('ams' => 'https://45.download.real-debrid.com/speedtest/testDefault.rar',
+        'rbx' => 'https://rbx.download.real-debrid.com/speedtest/test.rar',
+        'cf' => 'https://45.download.real-debrid.cloud/speedtest/testCloudflare.rar');
+}
+
+// The regions of TorBox measured by default, when the list has them.
+function mel_cgi_speed_tb_def()
+{
+    return array('ceur', 'weur', 'neur', 'nord', 'seur', 'hare', 'erth');
+}
+
+// The names of the servers: rd - by id, tb - by region (one not here: its code in capitals).
+function mel_cgi_speed_names($what)
+{
+    if ($what === 'rd')
+        return array('ams' => mel_cgi_l('Амстердам', 'Amsterdam'), 'rbx' => mel_cgi_l('OVH, Франция', 'OVH, France'),
+            'cf' => 'Cloudflare');
+    return array('ceur' => mel_cgi_l('Центральная Европа', 'Central Europe'),
+        'weur' => mel_cgi_l('Западная Европа', 'Western Europe'),
+        'neur' => mel_cgi_l('Северная Европа', 'Northern Europe'),
+        'nord' => mel_cgi_l('Скандинавия', 'Nordics'),
+        'seur' => mel_cgi_l('Южная Европа', 'Southern Europe'),
+        'hare' => mel_cgi_l('Bunny, по всему миру', 'Bunny, worldwide'),
+        'erth' => mel_cgi_l('Cloudflare, по всему миру', 'Cloudflare, worldwide'),
+        'enam' => mel_cgi_l('Восток Северной Америки', 'North America, East'),
+        'ecan' => mel_cgi_l('Восточная Канада', 'Eastern Canada'),
+        'cnam' => mel_cgi_l('Центр Северной Америки', 'North America, Central'),
+        'snam' => mel_cgi_l('Юг Северной Америки', 'North America, South'),
+        'wnam' => mel_cgi_l('Запад Северной Америки', 'North America, West'),
+        'latm' => mel_cgi_l('Латинская Америка', 'Latin America'),
+        'indi' => mel_cgi_l('Индия', 'India'),
+        'zafr' => mel_cgi_l('Южная Африка', 'South Africa'),
+        'apac' => mel_cgi_l('Азия', 'Asia'),
+        'japn' => mel_cgi_l('Япония', 'Japan'));
+}
+
+// A URL of the whitelist as requested: tests (MEL_CGI_TEST_API) - <stub>/dl/<host><path>, or under MEL_CGI_TEST_DL.
+function mel_cgi_speed_url($url)
+{
+    if (!defined('MEL_CGI_TEST_API'))
+        return $url;
+    return (defined('MEL_CGI_TEST_DL') ? MEL_CGI_TEST_DL : MEL_CGI_TEST_API . '/dl') . '/' . substr($url, strlen('https://'));
+}
+
+// The status of a JSON request of mel_cgi_curl that gave nothing: off - no connection, cut - one.
+function mel_cgi_speed_st($r)
+{
+    return $r['connected'] ? 'cut' : 'off';
+}
+
+// One download of $url into the counters $s (mel_cgi_speed_measure) with $left s to the end -> array(curl errno, HTTP
+// code, connected). The body is counted, never kept; the counters stop it (0 to curl: errno 23).
+function mel_cgi_speed_get($url, $left, &$s)
+{
+    $opt = array(
+        CURLOPT_WRITEFUNCTION => function ($ch, $data) use (&$s)
+        {
+            $code = intval(curl_getinfo($ch, CURLINFO_HTTP_CODE));
+            // No file: nothing to count.
+            if ($code !== 200 && $code !== 206)
+                return 0;
+            $now = microtime(true);
+            $len = strlen($data);
+            if ($s['t0'] == 0)
+                $s['t0'] = $now;
+            $s['n'] += $len;
+            $s['last'] = $now;
+            // The bytes and the time of the speed-up (the first second), cut off for the speed.
+            if ($now <= $s['t0'] + 1)
+            {
+                $s['b1'] = $s['n'];
+                $s['t1'] = $now;
+            }
+            if ($s['n'] >= MEL_SPEED_MAX_BYTES || $now - $s['t0'] >= MEL_SPEED_WINDOW)
+            {
+                $s['stop'] = true;
+                return 0;
+            }
+            return $len;
+        },
+        CURLOPT_FOLLOWLOCATION => false,
+        CURLOPT_PROTOCOLS => defined('MEL_CGI_TEST_API') ? CURLPROTO_HTTP | CURLPROTO_HTTPS : CURLPROTO_HTTPS,
+        CURLOPT_CONNECTTIMEOUT => MEL_SPEED_CONNECT,
+        CURLOPT_TIMEOUT => max(1, (int) round($left)),
+        CURLOPT_LOW_SPEED_LIMIT => MEL_SPEED_LOW,
+        CURLOPT_LOW_SPEED_TIME => MEL_SPEED_LOW_TIME,
+        CURLOPT_USERAGENT => 'Melange-Dune/' . MEL_VERSION,
+        CURLOPT_HTTPHEADER => array('Expect:')) + mel_net_tls(false);
+    $ch = curl_init($url);
+    if (!curl_setopt_array($ch, $opt))
+    {
+        curl_close($ch);
+        return array(-1, 0, false);
+    }
+    $ok = curl_exec($ch);
+    $r = array($ok === false ? curl_errno($ch) : 0, intval(curl_getinfo($ch, CURLINFO_HTTP_CODE)),
+        curl_getinfo($ch, CURLINFO_CONNECT_TIME) > 0);
+    curl_close($ch);
+    return $r;
+}
+
+// The measurement of the first of $urls; the next one (the fallback of Yandex) only when it gave no connection. A
+// file that ended before the window and the byte limit is downloaded again, the count goes on. $what: the start of
+// the log line. -> array(st: ok, cut (connected, too little body), off (no connection); mbps).
+function mel_cgi_speed_measure($urls, $what)
+{
+    $s = array('n' => 0, 't0' => 0.0, 'b1' => 0, 't1' => 0.0, 'last' => 0.0, 'stop' => false);
+    $start = microtime(true);
+    $end = $start + MEL_SPEED_TOTAL;
+    $req = 0;
+    $conn = false;
+    $errno = 0;
+    $code = 0;
+    $host = '';
+    foreach ($urls as $url)
+    {
+        if ($conn)
+            break;
+        $host = (string) parse_url($url, PHP_URL_HOST);
+        $get = mel_cgi_speed_url($url);
+        do
+        {
+            $left = $end - microtime(true);
+            if ($left <= 0 || $req >= MEL_SPEED_MAX_REQ || $s['stop'])
+                break 2;
+            $req++;
+            $n0 = $s['n'];
+            list($errno, $code, $c) = mel_cgi_speed_get($get, $left, $s);
+            $conn = $conn || $c;
+        }
+        while ($errno === 0 && $s['n'] > $n0);
+    }
+    $st = !$conn ? 'off' : ($s['n'] < MEL_SPEED_MIN_BODY ? 'cut' : 'ok');
+    $mbps = 0;
+    if ($st === 'ok')
+    {
+        // 3 s or more: without the first second (the speed-up); less: all of it.
+        $long = $s['last'] - $s['t0'] >= 3 && $s['last'] > $s['t1'];
+        $bytes = $long ? $s['n'] - $s['b1'] : $s['n'];
+        $sec = max(0.001, $long ? $s['last'] - $s['t1'] : $s['last'] - $s['t0']);
+        $mbps = (int) round($bytes * 8 / $sec / 1000000);
+    }
+    mel_cgi_log(sprintf('speed: %s: host %s, %.0f B, %d ms, %d req, curl %d, HTTP %d, %s %d Mbps', $what, $host,
+        $s['n'], (microtime(true) - $start) * 1000, $req, $errno, $code, $st, $mbps));
+    return array($st, $mbps);
+}
+
+// The test files of TorBox of GET /speedtest (no key) -> array(region => url) in the order of the reply, only those
+// of the whitelist (the first of a region); null: none ($st: off, cut; $why for the log).
+function mel_cgi_speed_tb_list(&$st, &$why)
+{
+    $r = mel_cgi_srv_req(mel_cgi_api_base('tb') . '/speedtest?test_length=short', null, '',
+        array('Expect:', 'Accept: application/json'), 65536);
+    $j = !$r['errno'] && $r['code'] === 200 ? json_decode($r['body'], true) : null;
+    $l = array();
+    foreach (is_array($j) && isset($j['data']) && is_array($j['data']) ? $j['data'] : array() as $x)
+    {
+        $re = is_array($x) && isset($x['region'], $x['url']) && is_string($x['region']) && is_string($x['url']) ?
+            $x['region'] : '';
+        if (preg_match('/^[a-z]{2,8}\z/', $re) && !isset($l[$re]) &&
+            preg_match('~^https://[a-z0-9-]+\.' . $re . '\.tb-cdn\.[a-z]{2,8}/dld/100MB\.bin\z~', $x['url']))
+            $l[$re] = $x['url'];
+    }
+    if ($l)
+        return $l;
+    $st = mel_cgi_speed_st($r);
+    $why = $r['errno'] ? 'curl ' . $r['errno'] : 'HTTP ' . $r['code'] . ($r['code'] === 200 ? ', no servers' : '');
+    return null;
+}
+
+// The probe of 50 MB of Yandex Internetometer (get-probes, no token): the first one of the whitelist and its
+// fallback (when of the whitelist too) -> array of URLs; null: no config ($st as mel_cgi_speed_tb_list).
+function mel_cgi_speed_ya_probe(&$st, &$why)
+{
+    $base = defined('MEL_CGI_TEST_API') ? MEL_CGI_TEST_API . '/ya' : 'https://yandex.ru';
+    $r = mel_cgi_srv_req($base . '/internet/api/v0/get-probes?nocache=' . sprintf('%.0f', microtime(true) * 1000) .
+        '&from=internet', null, '', array('Expect:', 'Accept: application/json'), 65536);
+    $j = !$r['errno'] && $r['code'] === 200 ? json_decode($r['body'], true) : null;
+    $re = '~^https://[a-z0-9-]+(\.svc)?\.cdn\.yandex\.net(/[A-Za-z0-9_-][A-Za-z0-9_.-]*)*/probes/50mb(\?[A-Za-z0-9_.=&%-]*)?\z~';
+    foreach (is_array($j) && isset($j['download']['probes']) && is_array($j['download']['probes']) ?
+        $j['download']['probes'] : array() as $p)
+    {
+        if (!is_array($p) || !isset($p['url']) || !is_string($p['url']) || !preg_match($re, $p['url']))
+            continue;
+        $urls = array($p['url']);
+        if (isset($p['fallbackUrl']) && is_string($p['fallbackUrl']) && preg_match($re, $p['fallbackUrl']))
+            $urls[] = $p['fallbackUrl'];
+        return $urls;
+    }
+    $st = mel_cgi_speed_st($r);
+    $why = $r['errno'] ? 'curl ' . $r['errno'] : 'HTTP ' . $r['code'] . ($r['code'] === 200 ? ', no probe' : '');
+    return null;
+}
+
+// a=cdn_speed (s: ya, rd, tb; n: the server of rd and tb) -> JSON {ok, st, mbps}; s or n not of the whitelist:
+// {ok: false, bad: "id"}, no request of a file.
+function mel_cgi_speed_post()
+{
+    $s = mel_cgi_param($_POST, 's');
+    $n = mel_cgi_param($_POST, 'n');
+    $rd = mel_cgi_speed_rd();
+    $urls = null;
+    if ($s === 'ya' || ($s === 'tb' && preg_match('/^[a-z]{2,8}\z/', $n)))
+    {
+        $l = $s === 'ya' ? mel_cgi_speed_ya_probe($st, $why) : mel_cgi_speed_tb_list($st, $why);
+        if ($l === null)
+        {
+            mel_cgi_log("speed: $s: no list, $why, $st");
+            mel_cgi_json(200, array('ok' => true, 'st' => $st, 'mbps' => 0));
+        }
+        $urls = $s === 'ya' ? $l : (isset($l[$n]) ? array($l[$n]) : null);
+    }
+    elseif ($s === 'rd' && isset($rd[$n]))
+        // As the page of Real-Debrid: past a cache.
+        $urls = array($rd[$n] . '/0.' . mt_rand(100000000, 999999999) . mt_rand(100000000, 999999999));
+    if ($urls === null)
+    {
+        mel_cgi_log('speed: bad id');
+        mel_cgi_json(200, array('ok' => false, 'bad' => 'id'));
+    }
+    list($st, $mbps) = mel_cgi_speed_measure($urls, $s === 'ya' ? 'ya' : "$s $n");
+    mel_cgi_json(200, array('ok' => true, 'st' => $st, 'mbps' => $mbps));
+}
+
+// The posted key of TorBox ('' none or not of its format) and its headers.
+function mel_cgi_speed_tb_key()
+{
+    return mel_key_ok('tb', trim(mel_cgi_param($_POST, 'key'), MEL_TRIM));
+}
+
+function mel_cgi_speed_tb_auth($key)
+{
+    return array('Expect:', 'Accept: application/json', "Authorization: Bearer $key");
+}
+
+// a=tb_servers (key: the field of the page, may be empty) -> JSON {ok, srv: [{id, def}], cur, key: none, ok, err};
+// no list: {ok: false, st}. cur: cdn_selection of the account when the list has it, else ''.
+function mel_cgi_tb_servers_post()
+{
+    $l = mel_cgi_speed_tb_list($st, $why);
+    if ($l === null)
+    {
+        mel_cgi_log("speed: tb servers: none, $why, $st");
+        mel_cgi_json(200, array('ok' => false, 'st' => $st));
+    }
+    $srv = array();
+    foreach (array_keys($l) as $id)
+        $srv[] = array('id' => $id, 'def' => in_array($id, mel_cgi_speed_tb_def(), true));
+    $key = mel_cgi_speed_tb_key();
+    $kst = 'none';
+    $cur = '';
+    if ($key !== '')
+    {
+        $r = mel_cgi_srv_req(mel_cgi_api_base('tb') . '/user/me?settings=true', null, '', mel_cgi_speed_tb_auth($key),
+            65536);
+        $j = !$r['errno'] && $r['code'] === 200 ? json_decode($r['body'], true) : null;
+        $ok = is_array($j) && isset($j['success'], $j['data']['settings']) && $j['success'] === true &&
+            is_array($j['data']['settings']);
+        $kst = $ok ? 'ok' : 'err';
+        $sel = $ok && isset($j['data']['settings']['cdn_selection']) ? $j['data']['settings']['cdn_selection'] : '';
+        $cur = is_string($sel) && isset($l[$sel]) ? $sel : '';
+        if (!$ok)
+            $kst .= $r['errno'] ? ' curl ' . $r['errno'] : ' HTTP ' . $r['code'];
+    }
+    mel_cgi_log('speed: tb servers: ' . count($srv) . ", key: $kst, cur: " . ($cur !== '' ? $cur : '-'));
+    mel_cgi_json(200, array('ok' => true, 'srv' => $srv, 'cur' => $cur, 'key' => substr($kst, 0, 3) === 'err' ? 'err' : $kst));
+}
+
+// a=tb_cdn_set (key, n: a region of the fresh list) -> PUT cdn_selection of the account; JSON {ok, err}: err '' (set),
+// the HTTP code, the error code of TorBox or "curl N". n not of the list, no key: {ok: false, bad: "id" | "key"}, no PUT.
+function mel_cgi_tb_cdn_set_post()
+{
+    $key = mel_cgi_speed_tb_key();
+    $n = mel_cgi_param($_POST, 'n');
+    if ($key === '' || !preg_match('/^[a-z]{2,8}\z/', $n))
+    {
+        mel_cgi_log('speed: tb set: bad ' . ($key === '' ? 'key' : 'id'));
+        mel_cgi_json(200, array('ok' => false, 'bad' => $key === '' ? 'key' : 'id'));
+    }
+    $l = mel_cgi_speed_tb_list($st, $why);
+    if ($l === null)
+    {
+        mel_cgi_log("speed: tb set $n: no list, $why");
+        mel_cgi_json(200, array('ok' => false, 'err' => substr($why, 0, 5) === 'HTTP ' ? substr($why, 5, 3) : $why));
+    }
+    if (!isset($l[$n]))
+    {
+        mel_cgi_log("speed: tb set $n: bad id");
+        mel_cgi_json(200, array('ok' => false, 'bad' => 'id'));
+    }
+    // TorBox takes any value (it is not checked there): only one of the list goes.
+    $r = mel_cgi_curl(mel_cgi_api_base('tb') . '/user/settings/editsettings', array('method' => 'PUT',
+        'body' => json_encode(array('cdn_selection' => $n)),
+        'headers' => array_merge(mel_cgi_speed_tb_auth($key), array('Content-Type: application/json')),
+        'max' => 65536));
+    $j = !$r['errno'] && $r['code'] === 200 ? json_decode($r['body'], true) : null;
+    if ($r['errno'])
+        $err = 'curl ' . $r['errno'];
+    elseif ($r['code'] !== 200)
+        $err = (string) $r['code'];
+    elseif (is_array($j) && isset($j['success']) && $j['success'] === true)
+        $err = '';
+    else
+        $err = is_array($j) && isset($j['error']) && is_string($j['error']) && preg_match('/^[A-Z0-9_]{1,40}\z/', $j['error']) ?
+            $j['error'] : '200';
+    mel_cgi_log("speed: tb set $n: " . ($r['errno'] ? 'curl ' . $r['errno'] : 'HTTP ' . $r['code']) .
+        ($err !== '' && !$r['errno'] && $r['code'] === 200 ? ", $err" : ''));
+    mel_cgi_json(200, array('ok' => $err === '', 'err' => $err));
+}
