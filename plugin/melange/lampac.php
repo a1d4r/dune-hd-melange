@@ -1836,7 +1836,7 @@ function mel_lp_season_of($src, $j, $url, $base, $s)
 // Season link $url of source $src (mel_lp_season_link, a link of voice[]) on Lampac $base, asked
 // in up to $total s (MEL_LP_REPLY_MAX at most) -> mel_lp_season_reply; down when no answer. A list of
 // seasons by it for $s > 0 and $list (Rezka: a link of voice[] has no s, 11.12.2026) - season $s of it
-// (mel_lp_serial: its link of that voice, asked once more, never again a list).
+// (mel_lp_serial: its link of that voice, asked once more, never again a list), via $url (mel_lp_voice_season).
 /**
  * @param string $base
  * @param MelLpSource $src
@@ -1861,7 +1861,9 @@ function mel_lp_season_get($base, $src, $url, $total = MEL_LP_REPLY_MAX, $s = 0,
         if (isset($j['type']) && $j['type'] === 'season')
         {
             mel_lp_log("season: {$src['path']}, a list of seasons by the link -> season $s", $base);
-            return mel_lp_serial($base, $src, $j, $url, $s, $total - (mel_lp_now() - $t0));
+            $out = mel_lp_serial($base, $src, $j, $url, $s, $total - (mel_lp_now() - $t0));
+            $out['via'] = $url;
+            return $out;
         }
         $out = $r['err'] !== '' ? mel_lp_season_no($src, $url, 'down', $r['err']) :
             mel_lp_season_reply($src, $r['code'], $r['body'], $url, $base, $s);
@@ -2142,7 +2144,8 @@ function mel_lp_not_found($why, $detail, $voice = '')
 
 // Season $sea of source $src (s $s) in the voice of key $key (mel_lp_season_key): its row of
 // mel_lp_season_rows and the season of that voice - $sea when its episodes are of it (the active
-// voice of the reply; no voices: the one row), else the link of the voice asked in up to $total s.
+// voice of the reply; no voices: the one row), else the link of the voice asked in up to $total s (not when $sea
+// is season $s of the list of seasons by that link, via: just asked).
 // The active voice of a reply may be another than that of its link: Lampac makes another one active
 // after its cache of 10 min. -> array(the row or null, the season; why no_voice: not in voice[]
 // (detail: the number of voices) or another voice active by its link (detail: "active <name>")).
@@ -2172,7 +2175,7 @@ function mel_lp_voice_season($base, $src, $key, $sea, $s, $total)
     if ($row === null)
         return array(null, $sea);
     $other = mel_lp_voice_other($sea, $row);
-    if ($row['url'] !== $sea['url'])
+    if ($row['url'] !== $sea['url'] && !(isset($sea['via']) && $sea['via'] === $row['url']))
     {
         $sea = mel_lp_season_get($base, $src, $row['url'], $total - (mel_lp_now() - $t0), $s);
         $other = $sea['why'] === '' ? mel_lp_voice_other($sea, $row) : '';
