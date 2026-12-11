@@ -106,7 +106,8 @@ function mel_gc_text($lang)
         'sort_date' => mel_tr($lang, 'gc_sort_date'), 'errors' => mel_tr($lang, 'gc_errors'),
         'tier' => mel_tr($lang, 'gc_tier'), 'tier_card' => mel_tr($lang, 'gc_tier_card'),
         'tier_show' => mel_tr($lang, 'gc_tier_show'), 'tier_hide' => mel_tr($lang, 'gc_tier_hide'),
-        'check' => mel_tr($lang, 'gc_tier_check'));
+        'check' => mel_tr($lang, 'gc_tier_check'), 'nm' => mel_tr($lang, 'gc_nm'),
+        'nm_card' => mel_tr($lang, 'gc_nm_card'), 'nm_why' => mel_tr($lang, 'gc_nm_why'));
 }
 
 // The cache status of row $r: "В кэше <service>" (a file cached on several:
@@ -1378,8 +1379,8 @@ function mel_gc_row($i, $r, $tt, $c, $on = false, $share = 0)
     return mel_gc_line($i, mel_gc_row_items($r, $tt, $c, $on, $share));
 }
 
-// The label of group $g of mel_gc_lv by words $tt: of the tier "Не подтверждены"; of the rows not of the film a
-// placeholder for now, not translated.
+// The label of group $g of mel_gc_lv by words $tt: of the tier "Не подтверждены", of the rows not of the film
+// "Трейлеры и доп. материалы".
 /**
  * @param MelGcGroup $g
  * @param MelGcText $tt
@@ -1387,12 +1388,12 @@ function mel_gc_row($i, $r, $tt, $c, $on = false, $share = 0)
  */
 function mel_gc_group_label($g, $tt)
 {
-    return $g['k'] === 'tier' ? $tt['tier'] : 'Trailers and extras';
+    return $g['k'] === 'tier' ? $tt['tier'] : $tt['nm'];
 }
 
 // Children of the line of group $gi of lines $lv: MelKit::group_line from the left of the first column of the plates
-// (an empty cell of the icon column first, as in a row: mel_gc_row_items), "Не подтверждены" and "4 раздачи", on the
-// line of the row.
+// (an empty cell of the icon column first, as in a row: mel_gc_row_items), its label (mel_gc_group_label) and count
+// (mel_gc_group_count: "4 раздачи", "3 видео"), on the line of the row.
 /**
  * @param MelGcLv $lv
  * @param int $gi
@@ -1405,7 +1406,7 @@ function mel_gc_group_items($lv, $gi, $tt, $c, $on)
 {
     $gr = $lv['g'][$gi];
     $g = MelKit::list_line(array(MelKit::cell(null, $c['icon'][1]), MelKit::group_line(mel_gc_group_label($gr, $tt),
-        mel_gc_tier_count($tt, $gr['c']), $gr['o'], $on)), 's', 'group line', array('step' => MEL_GC_ROW_H,
+        mel_gc_group_count($tt, $gr['k'], $gr['c']), $gr['o'], $on)), 's', 'group line', array('step' => MEL_GC_ROW_H,
         'pad' => MEL_GC_LINE_PAD, 'px' => MEL_K_PX_ROW));
     return $g['defs'];
 }
@@ -1450,21 +1451,26 @@ function mel_gc_line_mk($st, $lv, $tt, $c, $prog)
     };
 }
 
-// The rules of the group of the tier of lines $lv in panel 'rows' (MelKit::list_rule: MEL_GC_PAD from the ends of a
-// line): folded, under the line of the group; unfolded, none under it, after its last row when rows follow
-// (the frames D1, E1a, C1, E2a of the owner). On the top edge of the line under it, above the plate of the focus of
-// that line.
+// The rules of the groups of lines $lv in panel 'rows' (MelKit::list_rule: MEL_GC_PAD from the ends of a line), one
+// after each group ('rule0', 'rule1'): folded, under the line of the group; unfolded, none under it, after its last
+// row; none when no line follows (the frames D1, E1a, C1, E2a of the owner; top_1_open of not-movie-group: two folded,
+// two rules). On the top edge of the line under it, above the plate of the focus of that line.
 /**
  * @param MelGcLv $lv
  * @return list<MelGcComp>
  */
 function mel_gc_rules($lv)
 {
-    // One rule at most, of the tier: none without it or unfolded with no row after it.
-    if (!$lv['g'] || $lv['g'][0]['k'] !== 'tier' || ($lv['g'][0]['o'] && $lv['g'][0]['c'] === $lv['n']))
-        return array();
-    $r = MelKit::list_rule(mel_gc_list(), 'rule0', mel_gc_line_of($lv, $lv['g'][0]['c']));
-    return $r['defs'];
+    $out = array();
+    foreach ($lv['g'] as $gi => $g)
+    {
+        $j = $g['h'] + 1 + ($g['o'] ? $g['c'] : 0);
+        if ($j >= $lv['l'])
+            continue;
+        $r = MelKit::list_rule(mel_gc_list(), "rule$gi", $j);
+        $out = array_merge($out, $r['defs']);
+    }
+    return $out;
 }
 
 // Share of the release of row $r (mel_row_rel) of list $st watched before (mel_wh_progress) - of a row of several
@@ -1617,10 +1623,10 @@ function mel_gc_stack_end($top, $blocks)
 }
 
 // The fields of the card under the name, from $top (the top of their capitals), in the order of priority: "Сверка"
-// of a row of the tier ($check, mel_tier_text, in amber; '' none), video, audio, voices (of the audio tracks and the
-// name), subtitles, languages, trackers (without them the add-on, unless $addon_side: beside the poster), each up to
-// 2 lines (the voices MEL_GC_VOICES_LINES), MEL_K_GAP_S apart; the bottom of the last at $bottom at most. Video and audio
-// are always there (a dash), the others only with data. What does not fit: the last field by priority goes whole
+// of a row of the tier or not of the film ($check, mel_tier_text or gc_nm_why, in amber; '' none), video, audio, voices
+// (of the audio tracks and the name), subtitles, languages, trackers (without them the add-on, unless $addon_side:
+// beside the poster), each up to 2 lines (the voices MEL_GC_VOICES_LINES), MEL_K_GAP_S apart; the bottom of the last at
+// $bottom at most. Video and audio are always there (a dash), the others only with data. What does not fit: the last field by priority goes whole
 // (trackers or add-on, then languages), then the subtitles lose lines; "Сверка", video, audio and voices are never
 // left out so (their lines only on a card that could not hold them at all). -> list of the blocks, not yet stacked.
 /**
@@ -1794,8 +1800,10 @@ function mel_gc_card_box($st, $sel)
         $name = rtrim(mb_substr($name, 0, MEL_GC_NAME_MAX, 'UTF-8')) . "\xE2\x80\xA6";
     $blocks = array($top, MelKit::text($name, MEL_K_PX_SECONDARY, MEL_K_C_TEXT1,
         array('w' => $w, 'lines' => MEL_GC_NAME_LINES, 'ls' => MEL_GC_NAME_LH - MEL_K_PX_SECONDARY)));
+    // "Сверка": of a row of the tier its reason; of one not of the film (its group) the word of its file name.
     $check = !empty($r['tier']) && is_array($r['tier_why']) ?
-        mel_tier_text($r['tier_why'], (bool) $st['movie']['series'], $tt['lang']) : '';
+        mel_tier_text($r['tier_why'], (bool) $st['movie']['series'], $tt['lang']) :
+        ($r['nm'] !== '' ? str_replace('{w}', $r['nm'], $tt['nm_why']) : '');
     $blocks = array_merge($blocks, mel_gc_fields($r, $tt, $addon_side, $top['bottom'] - $top['top'] + MEL_K_GAP_M +
         $blocks[1]['bottom'] - $blocks[1]['top'] + MEL_K_GAP_S, MEL_GC_CARD_H - MEL_K_GAP_XS, $check));
     $gaps = array('m');
@@ -1865,20 +1873,22 @@ function mel_gc_card_group($it)
         array('w' => mel_gc_cw(), 'h' => MEL_GC_CARD_H));
 }
 
-// "4 раздачи", "13 releases": $n rows of the tier.
+// The count of $n rows of a group of kind $k (a 'k' of mel_gc_lv): of the tier "4 раздачи", "13 releases"; of the
+// rows not of the film "3 видео", "3 videos" (files, often of a release of the film: not releases).
 /**
  * @param MelGcText $tt
+ * @param string $k
  * @param int $n
  * @return string
  */
-function mel_gc_tier_count($tt, $n)
+function mel_gc_group_count($tt, $k, $n)
 {
-    return "$n " . mel_gc_plural($tt['lang'], $n, 'gc_rel');
+    return "$n " . mel_gc_plural($tt['lang'], $n, $k === 'tier' ? 'gc_rel' : 'gc_vid');
 }
 
 // The card on the line of group $gi of lines $lv (mel_gc_lv) of list $st, beside the poster as the card of a
-// release (mel_gc_card_top; MEL_K_GAP_S apart): "4 раздачи" in the place of the size (MEL_K_PX_LIST_LEAD, text 1),
-// "не подтверждены" in that of the status (MEL_K_PX_ROW, text 2; of the rows not of the film a placeholder for now),
+// release (mel_gc_card_top; MEL_K_GAP_S apart): "4 раздачи" ("3 видео", mel_gc_group_count) in the place of the size
+// (MEL_K_PX_LIST_LEAD, text 1), "не подтверждены" ("не фильм") in that of the status (MEL_K_PX_ROW, text 2),
 // "ENTER — показать" (unfolded: "ENTER — свернуть"; MEL_K_PX_SECONDARY, text 2) - none when ENTER does nothing there
 // (the group always unfolded, mel_gc_fixed). Nothing under the poster.
 /**
@@ -1893,8 +1903,8 @@ function mel_gc_group_box($st, $lv, $gi)
     $g = $lv['g'][$gi];
     $poster = mel_img($st['movie']['poster']) !== '';
     $o = array('w' => mel_gc_side_w($poster));
-    $b = array(MelKit::text(mel_gc_tier_count($tt, $g['c']), MEL_K_PX_LIST_LEAD, MEL_K_C_TEXT1, $o),
-        MelKit::text($g['k'] === 'tier' ? $tt['tier_card'] : 'not the film', MEL_K_PX_ROW, MEL_K_C_TEXT2, $o));
+    $b = array(MelKit::text(mel_gc_group_count($tt, $g['k'], $g['c']), MEL_K_PX_LIST_LEAD, MEL_K_C_TEXT1, $o),
+        MelKit::text($g['k'] === 'tier' ? $tt['tier_card'] : $tt['nm_card'], MEL_K_PX_ROW, MEL_K_C_TEXT2, $o));
     if (!mel_gc_fixed($lv, $gi))
         $b[] = MelKit::text($g['o'] ? $tt['tier_hide'] : $tt['tier_show'], MEL_K_PX_SECONDARY, MEL_K_C_TEXT2, $o);
     return mel_gc_card_top($poster, MelKit::stack($b, 's', 'side'));
@@ -2297,7 +2307,7 @@ function mel_gc_list_box($n, $sel, $top, $mk, $vis, $more = array())
 }
 
 // The window of the lines of list $st with the cursor on line $sel of its lines $lv, $top first on the screen, $tt its
-// words, $cols its columns (mel_gc_list_box: its lines mel_gc_line_mk, the rules of the group mel_gc_rules after them).
+// words, $cols its columns (mel_gc_list_box: its lines mel_gc_line_mk, the rules of the groups mel_gc_rules after them).
 // An empty list (the source of a profile has no streams, mel_gc_src): the error on its first line (the panel empty: no
 // line, no cursor), MEL_GC_PAD from the left.
 /**

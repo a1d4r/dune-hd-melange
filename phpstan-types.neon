@@ -566,7 +566,8 @@ parameters:
                 video: string, audio: string, voices: string, subs: string, langs: string,
                 trackers: string, addon: string, flip: string, actions: string, details: string,
                 sort_aio: string, sort_seeds: string, sort_cached: string, sort_size: string, sort_date: string, errors: string,
-                tier: string, tier_card: string, tier_show: string, tier_hide: string, check: string
+                tier: string, tier_card: string, tier_show: string, tier_hide: string, check: string,
+                nm: string, nm_card: string, nm_why: string
             }
         '''
         # The lines of the list screen over its rows (mel_gc_lv, view_gcomps.php): the groups at the top with rows, in
