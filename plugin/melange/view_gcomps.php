@@ -2103,17 +2103,32 @@ function mel_gc_scr_in($in, $control)
     return $scr;
 }
 
-// The hint line, as wide as the column of the list (MEL_GC_LW) from its left: the hints $items (MelKit::hint; of the
+// The hint line, $w wide (the column of the list, MEL_GC_LW) from its left: the hints $items (MelKit::hint; of the
 // list: mel_gc_hints) at its left, the counter $counter (mel_gc_counter) at its right - one row with a spring. No
-// coordinate: the root of the page sets it (mel_gc_places).
+// coordinate: the root of the page sets it (mel_gc_places, mel_gc_foot_page).
+/**
+ * @param list<array{string, string}> $items
+ * @param MelKitItem $counter
+ * @param int $w
+ * @return MelKitItem
+ */
+function mel_gc_foot($items, $counter, $w = MEL_GC_LW)
+{
+    return MelKit::row(array(MelKit::hint($items), MelKit::spring(), $counter), 'm', 'foot', array('w' => $w));
+}
+
+// The hint line alone (mel_gc_foot of $items and $counter) on the line bottom across the whole dense grid: a page of
+// MEL_GC_PAGE with the place MEL_GC_FOOT only - the hint line of a screen not on the kit (INFO, mel_info_window).
 /**
  * @param list<array{string, string}> $items
  * @param MelKitItem $counter
  * @return MelKitItem
  */
-function mel_gc_foot($items, $counter)
+function mel_gc_foot_page($items, $counter)
 {
-    return MelKit::row(array(MelKit::hint($items), MelKit::spring(), $counter), 'm', 'foot', array('w' => MEL_GC_LW));
+    list(, $w) = MelKit::span('dense', 1, MEL_K_GRID_COLS);
+    return MelKit::page('dense', MEL_GC_PAGE, array(), array(array('id' => MEL_GC_FOOT, 'cols' => array(1, MEL_K_GRID_COLS),
+        'align' => 'fill', 'line' => 'bottom', 'blocks' => array(mel_gc_foot($items, $counter, $w)))));
 }
 
 // The dense page of a list (MelKit::page of MEL_GC_PAGE: mel_gc_window, mel_lpv_window), its places in the order they

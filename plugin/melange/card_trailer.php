@@ -97,7 +97,7 @@ function mel_ct_url_ok($url)
     return strlen($url) <= MEL_CT_LOC_MAX && preg_match('~^https?://[\x21-\x2e\x30-\x7b\x7d\x7e]+/[\x21-\x7b\x7d\x7e]*$~iD', $url) === 1;
 }
 
-// "Трейлер не нашёлся", with OK.
+// "Трейлер не нашёлся", with Close.
 /**
  * @param MelOcCard $c
  * @return MelAction

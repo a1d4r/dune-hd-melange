@@ -546,7 +546,7 @@ function mel_lpv_resume($mv, $r, $lang, $s = -1, $e = -1)
     {
         mel_log("resume: lampac $path$ep, no such episode");
         return mel_msg(mel_lpv_tr($lang, 'lp_failed', array('src' => $path !== '' ? ucfirst($path) : 'Lampac')),
-            array(mel_lpv_why($lang, 'no_episode', '')));
+            array(mel_lpv_why($lang, 'no_episode', '')), null, $lang);
     }
     $base = Mel::$settings['lp'];
     $deadline = mel_lp_now() + MEL_LPV_RESUME_MAX;

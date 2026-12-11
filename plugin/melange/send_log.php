@@ -129,7 +129,7 @@ function mel_slog_wait_desc($lang)
 }
 
 // The dialog of a send done (MelDlgDesc): the title «Лог отправлен», «Код: <code>» with its tip (what to do with the code,
-// how long the log is kept), OK.
+// how long the log is kept), Close.
 /**
  * @param string $lang
  * @param string $code
@@ -139,10 +139,10 @@ function mel_slog_done_desc($lang, $code)
 {
     return array('icon' => 'k_icon_circle-check', 'tone' => 'ok', 'title' => mel_tr($lang, 'slog_done_title'),
         'text' => str_replace('{code}', $code, mel_tr($lang, 'slog_done_code')), 'tip' => mel_tr($lang, 'slog_done_tip'),
-        'buttons' => array(array('label' => 'OK', 'icon' => 'k_icon_check')));
+        'buttons' => array(array('label' => mel_tr($lang, 'lp_close'), 'icon' => 'k_icon_x')));
 }
 
-// The dialog of a send that failed (MelDlgDesc): the title «Лог не отправлен», the reason $text, OK.
+// The dialog of a send that failed (MelDlgDesc): the title «Лог не отправлен», the reason $text, Close.
 /**
  * @param string $lang
  * @param string $text
@@ -151,7 +151,7 @@ function mel_slog_done_desc($lang, $code)
 function mel_slog_fail_desc($lang, $text)
 {
     return array('icon' => 'k_icon_circle-x', 'tone' => 'err', 'title' => mel_tr($lang, 'slog_err_title'),
-        'text' => $text, 'buttons' => array(array('label' => 'OK', 'icon' => 'k_icon_check')));
+        'text' => $text, 'buttons' => array(array('label' => mel_tr($lang, 'lp_close'), 'icon' => 'k_icon_x')));
 }
 
 // A tick of the wait of job $data (its id) at $sec s (MelWaitTick, kit_dlg.php): no answer yet - wait on; the time of

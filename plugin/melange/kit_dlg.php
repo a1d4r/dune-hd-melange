@@ -345,7 +345,7 @@ function mel_dlg_open($scr, $d, $post = null)
 }
 
 // The description (MelDlgDesc) of the simple dialog of an error on our screen: the title $title, the reason $text
-// ('' none), one button $ok (k_icon_check); it and RETURN close it, then $act (null none). Tone $tone: err - the
+// ('' none), one button $ok (k_icon_x: it closes, lp_close); it and RETURN close it, then $act (null none). Tone $tone: err - the
 // icon circle-x (r6 D3), warn - triangle-alert (r6 D2); null: err with a reason, warn without.
 /**
  * @param string $ok
@@ -361,7 +361,7 @@ function mel_dlg_error_desc($ok, $title, $text = '', $act = null, $tone = null)
         $tone = $text !== '' ? 'err' : 'warn';
     return array('icon' => $tone === 'err' ? 'k_icon_circle-x' : 'k_icon_triangle-alert',
         'tone' => $tone, 'title' => $title, 'text' => $text,
-        'buttons' => array(array('label' => $ok, 'icon' => 'k_icon_check', 'act' => $act)), 'cancel' => $act);
+        'buttons' => array(array('label' => $ok, 'icon' => 'k_icon_x', 'act' => $act)), 'cancel' => $act);
 }
 
 // The timer of a wait and its map: the keys (wt_key) and the tick (wt_tick, show_dialog_delay MEL_WAIT_DELAY) of the
