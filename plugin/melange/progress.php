@@ -8,7 +8,7 @@
 
 // The state is checked against the files once a second at most: r25 asks ~28 rows a screen.
 define('MEL_PG_SIG_S', 1.0);
-// Begun: this many s or % of it watched, as the row "Continue".
+// Begun, of an episode: this many s or % of it watched (mel_pg_begun); a movie is begun at any place (mel_pg_begun_movie).
 define('MEL_PG_BEGUN_S', 120);
 define('MEL_PG_BEGUN_PCT', 2);
 // A record with no number of an episode of a video shorter than this many s (a trailer, a clip of 30 s under the id of
@@ -465,7 +465,7 @@ function mel_cw_visit($w, $arg, &$acc)
     return true;
 }
 
-// Begun by the row "Continue": MEL_PG_BEGUN_S or MEL_PG_BEGUN_PCT of $len watched.
+// Begun, of an episode (the badge, the row "Continue"): MEL_PG_BEGUN_S or MEL_PG_BEGUN_PCT of $len watched.
 /**
  * @param float $pos
  * @param float $len
@@ -476,13 +476,25 @@ function mel_pg_begun($pos, $len)
     return $len > 0 && ($pos >= MEL_PG_BEGUN_S || $pos * 100 >= MEL_PG_BEGUN_PCT * $len);
 }
 
+// Begun, of a movie: any place past its start, as the row "Continue" of the Dune (decision of the owner 11.12.2026); of no
+// length (0, none) not, the bar has nothing to go by. An episode goes by mel_pg_begun: the badge passes over those under it.
+/**
+ * @param float $pos
+ * @param float $len
+ * @return bool
+ */
+function mel_pg_begun_movie($pos, $len)
+{
+    return $len > 0 && $pos > 0;
+}
+
 // What the badges and the line of the panel show of the state $ent of a card, as add_movie_ritem of
 // movie_helper.php r25 for a card not of "My collection": marks of the own card made after the latest episode
 // record watched or begun ends - the last of them by S/E watched (mel_wh_mark_last); a tile of a series ($series,
 // by the type of the tile, not of the card of the Dune: a film in two parts is a card "series") or the latest
 // record an episode: the latest episode record watched or begun (ep), the episodes under the threshold passed over,
 // for a tile of a series whatever the latest record (a file or a trailer with no S/E); none such: a tile of a
-// series none, else the latest record with no S/E as of a movie, watched (by itself) or begun (mel_pg_begun). An
+// series none, else the latest record with no S/E as of a movie, watched (by itself) or begun (mel_pg_begun_movie). An
 // episode watched, $mid (the card) given: the next one by the pair (mel_pg_badge_next). The card marked in
 // watched_movies.txt: watched; a series (episodes in the history, or $series: the tile is one) - all of it, no episode,
 // unless its episodes watched and the list of them (the pair) give the next one and it is over the mark
@@ -515,7 +527,7 @@ function mel_pg_badge($ent, $series = false, $mid = '')
     else if ($w && !$ep && !$series)
     {
         list(, , $pos, $len) = mel_wh_rec($w);
-        if ($ent['seen'] || mel_pg_begun($pos, $len))
+        if ($ent['seen'] || mel_pg_begun_movie($pos, $len))
             $b = array('pos' => max(0.0, $pos), 'len' => $len, 'watched' => $ent['seen'], 's' => -1, 'e' => -1, 'all' => false, 'next' => false);
     }
     $nb = $b && $mid !== '' && $st && $b['e'] >= 0 && $b['watched'] ? mel_pg_badge_next($b, $st, $mid) : $b;
