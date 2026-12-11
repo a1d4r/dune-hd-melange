@@ -51,6 +51,8 @@ require_once dirname(__FILE__) . '/online_search.php';
 require_once dirname(__FILE__) . '/online_sources.php';
 // "Озвучка" of the online list: the dialog of the filter by voices.
 require_once dirname(__FILE__) . '/online_voices.php';
+// "Онлайн": the episodes of the voices of the online list, the background.
+require_once dirname(__FILE__) . '/online_eps.php';
 // "Онлайн": its start, "Continue", play_action of a card with it.
 require_once dirname(__FILE__) . '/online_play.php';
 // TorrServer in the player: the window of its numbers with INFO.

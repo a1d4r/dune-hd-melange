@@ -896,7 +896,8 @@ function mel_net_multi_off($bad, &$why)
 define('MEL_LP_TOO_BIG', 'reply over the size limit');
 
 // The body of a GET (mel_http_get, mel_http_get_many of main.php; mel_lp_get, mel_lp_get_many): its WRITEFUNCTION,
-// $max bytes at most (0: no limit); hit - the reply came with "X-Invoke-Cache: HIT", loc - its Location ('' none; its
+// $max bytes at most (0: no limit); hit - the reply came with "X-Invoke-Cache: HIT", miss - with "X-Invoke-Cache: MISS"
+// (neither: no such header - ALPAC, some balancers of Lampac), loc - its Location ('' none; its
 // HEADERFUNCTION, of Lampac only: lampac.php follows its own redirects). Its own object a request: inside curl_multi the callback of r25 gets another handle as its first argument
 // (multi.c of its libphp5 built for another php_curl), so the handle there is never used.
 class MelHttpSink
@@ -907,6 +908,8 @@ class MelHttpSink
     public $over = false;
     /** @var bool */
     public $hit = false;
+    /** @var bool */
+    public $miss = false;
     /** @var string */
     public $loc = '';
     /** @var int */
@@ -947,9 +950,11 @@ class MelHttpSink
     {
         // A status line starts a response (also after "100 Continue").
         if (preg_match('~^HTTP/\S+\s+[0-9]{3}~', $line))
-            list($this->hit, $this->loc) = array(false, '');
+            list($this->hit, $this->miss, $this->loc) = array(false, false, '');
         else if (preg_match('/^X-Invoke-Cache:[ \t]*HIT[ \t\r\n]*$/i', $line))
             $this->hit = true;
+        else if (preg_match('/^X-Invoke-Cache:[ \t]*MISS[ \t\r\n]*$/i', $line))
+            $this->miss = true;
         else if (preg_match('/^Location:[ \t]*(\S*)[ \t\r\n]*$/i', $line, $m))
             $this->loc = $m[1];
         return strlen($line);
@@ -958,20 +963,25 @@ class MelHttpSink
 
 // The options of a GET of Lampac (mel_lp_get) with its body to $sink: http and https, no redirects (an address of the
 // page: its /version without type sends to another site; those to Lampac itself mel_lp_ask of lampac.php follows), gzip. $ua: the User-Agent ('' that of Melange; mel_lp_send).
+// $connect, $total: s; a fraction (the episodes of the voices in the background, online_eps.php; what is left after a
+// redirect) in ms where curl has them, with no signals, as mel_http_opts; else whole s.
 /**
- * @param int $connect
- * @param int $total
+ * @param int|float $connect
+ * @param int|float $total
  * @param string $ua
  * @param MelHttpSink $sink
  * @return array<int, mixed>
  */
 function mel_lp_opts($connect, $total, $ua, $sink)
 {
-    return array(
+    $ms = ($connect != floor($connect) || $total != floor($total)) && defined('CURLOPT_TIMEOUT_MS') &&
+        defined('CURLOPT_CONNECTTIMEOUT_MS') && defined('CURLOPT_NOSIGNAL');
+    $time = $ms ? array(CURLOPT_NOSIGNAL => true, CURLOPT_CONNECTTIMEOUT_MS => max(1, intval($connect * 1000)),
+        CURLOPT_TIMEOUT_MS => max(1, intval($total * 1000))) :
+        array(CURLOPT_CONNECTTIMEOUT => intval($connect), CURLOPT_TIMEOUT => intval($total));
+    return $time + array(
         CURLOPT_FOLLOWLOCATION => false,
         CURLOPT_PROTOCOLS => CURLPROTO_HTTP | CURLPROTO_HTTPS,
-        CURLOPT_CONNECTTIMEOUT => $connect,
-        CURLOPT_TIMEOUT => $total,
         CURLOPT_CAINFO => MEL_CA_BUNDLE,
         CURLOPT_SSL_VERIFYPEER => true,
         CURLOPT_SSL_VERIFYHOST => 2,
@@ -995,7 +1005,7 @@ function mel_lp_reply_of($code, $errno, $fail, $sink)
 {
     $err = $sink->over ? MEL_LP_TOO_BIG : $fail;
     return array('code' => $code, 'body' => $err !== '' ? '' : $sink->body, 'err' => $err,
-        'errno' => $sink->over ? 0 : $errno, 'hit' => $sink->hit, 'loc' => $sink->loc);
+        'errno' => $sink->over ? 0 : $errno, 'hit' => $sink->hit, 'miss' => $sink->miss, 'loc' => $sink->loc);
 }
 
 // Tests define their own mel_lp_get().
@@ -1005,14 +1015,15 @@ if (!function_exists('mel_lp_get'))
     // the body ('' on a transport error or over $max bytes), err: the
     // transport error ('' none; MEL_LP_TOO_BIG over $max), errno: curl errno
     // (0 none, -1 its options refused), hit: the reply came with
-    // "X-Invoke-Cache: HIT" (Lampac keeps errors too: no point asking again), loc: its Location header ('' none)).
+    // "X-Invoke-Cache: HIT" (Lampac keeps errors too: no point asking again), miss: with "X-Invoke-Cache: MISS"
+    // (neither: no such header), loc: its Location header ('' none)).
     // While its host or the DNS is taken for down none sent to a host name (mel_net_dns_skip: errno 6). As mel_lp_opts. No log here: the address and the tokens of a link never
     // go there. The plugin and the check of the settings page. $ua: the
     // User-Agent ('' that of Melange; mel_lp_send).
     /**
      * @param string $url
-     * @param int $connect
-     * @param int $total
+     * @param int|float $connect
+     * @param int|float $total
      * @param int $max
      * @param string $ua
      * @return MelLpReply
@@ -1028,7 +1039,7 @@ if (!function_exists('mel_lp_get'))
         {
             curl_close($ch);
             return array('code' => 0, 'body' => '', 'err' => 'curl options refused', 'errno' => -1, 'hit' => false,
-                'loc' => '');
+                'miss' => false, 'loc' => '');
         }
         $t = microtime(true);
         $ok = curl_exec($ch);
@@ -1048,7 +1059,7 @@ if (!function_exists('mel_lp_get_many'))
     // array(the reply as of mel_lp_get, s it took), in the order of $reqs; null: no curl_multi ($why as mel_net_multi):
     // the caller asks one by one (mel_lp_get).
     /**
-     * @param array<array-key, array{string, int, int, int, string}> $reqs
+     * @param array<array-key, array{string, int|float, int|float, int, string}> $reqs
      * @param string $why
      * @return array<array-key, array{MelLpReply, float}>|null
      */
