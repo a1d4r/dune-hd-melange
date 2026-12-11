@@ -283,7 +283,7 @@ function mel_cv_fr_info_h()
 // The panel of the part of item $it of view $v (null: none - an empty place) in language $lang, as the info panel of
 // the catalog shows its tile (mel_catv_info): array(the place title of the page - the title with no logo and the
 // English name under it, none when the card has the logo -, the group fr_info - the block C1 (mel_catv_c1; MelKit::facts)
-// with the line of the plates of the disk at its bottom of a part on the disk (mel_lib_tile_file, mel_lib_disk_line, as
+// with the line of the plates of the disk at its bottom of a part on the disk (mel_catv_disk_c1, as
 // the catalog: owner 04.12.2026, the line wherever the disk is; none of a movie not on the disk) -s- the line of the
 // history of a part on the disk watched or begun (mel_catv_hist_row), mel_cv_fr_info_h high -, the picture of the card
 // of the background fr_bg, 1920 x 1080 with no stand-in, black while it loads (owner, probe fr_bg_probe 05.12.2026), ''
@@ -299,11 +299,9 @@ function mel_cv_fr_pane($v, $it, $lang)
     list($t, $b) = $it !== null ? mel_cv_fr_part($v, $it, $lang) : array(null, null);
     list($bg, $logo) = mel_cv_fr_card($t);
     $under = $b ? mel_catv_hist_row($b, $lang) : null;
-    $file = $t && is_int($it) ? mel_lib_tile_file($t, $v['recs'][$it]['mid'], $b) : null;
     $places = mel_catv_c1_places($t ? $t['name'] : '', $t ? $t['englishTitle'] : '', $logo,
-        MelKit::facts('info_facts', $t ? mel_catv_c1($t, $lang, $file ?
-            array('disk' => mel_lib_disk_line($lang, $file[0], $file[1], 'disk_copies')) : array()) : array()),
-        $under ? array(array('s', $under)) : array());
+        MelKit::facts('info_facts', $t ? mel_catv_disk_c1($t, is_int($it) ? $v['recs'][$it]['mid'] : null, $b, $lang) :
+        array()), $under ? array(array('s', $under)) : array());
     $info = MelKit::group('fr_info', MelKit::stack($places[1]['blocks'], $places[1]['gap'], 'franchise info'),
         array('w' => MEL_K_CARD_TEXT_W, 'h' => mel_cv_fr_info_h()));
     return array($places[0], $info, $bg);
@@ -378,8 +376,8 @@ function mel_cv_fr_desc($t, $lang)
 }
 
 // The tick of the screen of franchise $url in state $S (sel_state $raw): the movies of the server asked
-// (mel_cv_fr_srv), some not on the disk - the screen anew of memory in that state (MelCvFr::$load; the focus by the id
-// of its tile), else nothing. A line of the log: the counts and the time, no title.
+// (mel_cv_fr_srv), some not on the disk or some of the parts on the disk (their panels: mel_cv_fr_pane) - the screen
+// anew of memory in that state (MelCvFr::$load; the focus by the id of its tile), else nothing. A line of the log: the counts and the time, no title.
 /**
  * @param string $url
  * @param MelCvState $S
@@ -393,7 +391,7 @@ function mel_cv_fr_load($url, $S, $raw)
     $v = mel_coll_fr_view($S['fr'], $srv !== null ? $srv : array());
     mel_log(sprintf('collection screen: franchise: %d movies of the server, %d not on the disk, %.0f ms',
         $srv !== null ? count($srv) : 0, count($v['srv']), (microtime(true) - $t) * 1000));
-    if (!$v['srv'])
+    if (!$v['srv'] && !$v['own'])
         return null;
     MelCvFr::$load[$url] = $raw;
     return mel_replace_act($url, mel_cv_fr_title($v, $S));

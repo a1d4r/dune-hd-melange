@@ -44,6 +44,24 @@ function mel_catv_hist_row($b, $lang, $tail = '')
     return MelKit::row($items, $gaps, 'history');
 }
 
+// The facts of block C1 (mel_catv_c1) of tile $t in language $lang with the line of the plates of the disk at its
+// bottom of a title on the disk (mel_lib_tile_file by its movie $mid and badge $b of the history, mel_lib_disk_line;
+// owner 04.12.2026) - the info panel of the catalog and the panel of a part of a franchise (mel_cv_fr_pane); $mid null
+// - no line (a movie of the server not on the disk).
+/**
+ * @param MelCatTile $t
+ * @param string|null $mid
+ * @param MelPgBadge|null $b
+ * @param string $lang
+ * @return MelKitFacts
+ */
+function mel_catv_disk_c1($t, $mid, $b, $lang)
+{
+    $file = $mid !== null ? mel_lib_tile_file($t, $mid, $b) : null;
+    return mel_catv_c1($t, $lang, $file ? array('disk' => mel_lib_disk_line($lang, $file[0], $file[1], 'disk_copies')) :
+        array());
+}
+
 // The places of the block C1 on a wide page (MelKit::page) - of the info panel and of the first screen of the own card
 // alike, so nothing jumps on the way from one to the other (stage 9, round c6): title, the title $name with no logo
 // (MelKit::title_display) and under it $sub (the English name, the rest of the name of a torrent; MEL_K_PX_SECONDARY,
@@ -149,9 +167,8 @@ function mel_catv_info($in)
         $sub = $t['englishTitle'];
         // The line of the disk (owner 04.12 and 11.12.2026, B2b) of a title on the disk, the tab "TV" too: not of a tile
         // of "На TorrServer" (the line of TorrServer in its place, the panel as it was).
-        $file = $tsr ? null : mel_lib_tile_file($t, $mid !== '' ? $mid : $disk, $b);
-        $d = mel_catv_c1($t, $lang, $tsr ? array('foot' => mel_tsr_line_text($tsr, $lang), 'foot_icon' => MEL_TSR_LINE_ICON)
-            : ($file ? array('disk' => mel_lib_disk_line($lang, $file[0], $file[1], 'disk_copies')) : array()));
+        $d = $tsr ? mel_catv_c1($t, $lang, array('foot' => mel_tsr_line_text($tsr, $lang), 'foot_icon' => MEL_TSR_LINE_ICON))
+            : mel_catv_disk_c1($t, $mid !== '' ? $mid : $disk, $b, $lang);
     }
     // "Show all" of the row "На диске" (mel_disk_all_type): the name of the row, no listing of it.
     else if ($more || mel_disk_all_type($id) !== null)

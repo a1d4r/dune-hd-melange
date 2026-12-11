@@ -150,6 +150,21 @@ function mel_cv_desc($v, $it, $lang)
  */
 function mel_cv_tile($v, $j, $on, $lang, $fr = false)
 {
+    return MelKit::group("t$j", MelKit::poster(mel_cv_tile_desc($v, $j, $lang, $fr), $on),
+        array('w' => MEL_K_WALL_POSTER_W, 'h' => MEL_K_WALL_STEP));
+}
+
+// The description of the poster of tile $j of view $v (mel_cv_desc); $fr (the screen of a franchise): the title and
+// the year under the poster, of a part on the disk its year alone (mel_cv_tile).
+/**
+ * @param MelCollView $v
+ * @param int $j
+ * @param string $lang
+ * @param bool $fr
+ * @return MelKitPoster
+ */
+function mel_cv_tile_desc($v, $j, $lang, $fr)
+{
     $it = $v['items'][$j];
     $d = mel_cv_desc($v, $it, $lang);
     if ($fr)
@@ -158,7 +173,7 @@ function mel_cv_tile($v, $j, $on, $lang, $fr = false)
         if (is_int($it))
             $d['facts'] = $v['recs'][$it]['y1'] > 0 ? strval($v['recs'][$it]['y1']) : '';
     }
-    return MelKit::group("t$j", MelKit::poster($d, $on), array('w' => MEL_K_WALL_POSTER_W, 'h' => MEL_K_WALL_STEP));
+    return $d;
 }
 
 // The children of the panel of item $it (a group: its one component).

@@ -950,9 +950,10 @@ function mel_coll_fr_next($v, $c)
 // The screen of the franchise $c ("c:<c_id>") as a view of its own (as mel_coll_view, no filter, no marks): the items its
 // parts on the disk by the first year (one part, none too: what is left of it), among them by year the movies of the
 // server $srv (mel_cm_parts: by the date out) that are none of them - by the IMDb or TMDB of their pairs (mel_pg_links);
-// of a part of no pair ('' yet, none) the one movie of the server of its year, when there is one, taken for it - each
-// "s:<IMDb or tmdb:n>" (srv: its tile); own: the movie of the server of each part on the disk (the one matched, or
-// taken for it), by the place of its record - the panel of the part (view_coll_fr.php); n the parts on the disk; fr: the
+// of a part of no pair ('' yet, none) the one movie of the server of its year, when there is one and the part is the
+// one of no pair of that year, taken for it - each "s:<IMDb or tmdb:n>" (srv: its tile); own: the movie of the server
+// of each part on the disk (the one matched - each part of that IMDb or TMDB -, or taken for it), by the place of its
+// record - the panel of the part (view_coll_fr.php); n the parts on the disk; fr: the
 // franchise of them alone.
 /**
  * @param string $c
@@ -990,26 +991,27 @@ function mel_coll_fr_view($c, $srv)
     {
         if (mel_cm_id($t) === '')
             continue;
-        $mine = -1;
+        $mine = array();
         foreach ($ids as $i => $x)
         {
             if ($x && mel_cm_tile_is($t, $x))
-            {
-                $mine = $i;
-                break;
-            }
+                $mine[] = $i;
         }
-        if ($mine >= 0 && !isset($own[$mine]))
-            $own[$mine] = $t;
-        elseif ($mine < 0)
+        foreach ($mine as $i)
+        {
+            if (!isset($own[$i]))
+                $own[$i] = $t;
+        }
+        if (!$mine)
         {
             $more['s:' . mel_cm_id($t)] = $t;
             $of[intval($t['year'])][] = 's:' . mel_cm_id($t);
         }
     }
+    $years = array_count_values($lone);
     foreach ($lone as $i => $y)
     {
-        if (isset($of[$y]) && count($of[$y]) === 1 && isset($more[$of[$y][0]]))
+        if ($years[$y] === 1 && isset($of[$y]) && count($of[$y]) === 1 && isset($more[$of[$y][0]]))
         {
             $own[$i] = $more[$of[$y][0]];
             unset($more[$of[$y][0]]);

@@ -516,9 +516,20 @@ function mel_cv_wall_h($v, $st, $lang)
     {
         list($blocks, $gaps) = mel_cv_head_blocks($v, $st, $lang);
         $h[$k] = MelKit::room_below('wide', $blocks, $gaps) -
-            ($fr ? MelKit::grid_line('wide', 'content') - MelKit::grid_line('wide', 'top') : 0);
+            (MelKit::grid_line('wide', mel_cv_head_line($st)) - MelKit::grid_line('wide', 'top'));
     }
     return $h[$k];
+}
+
+// The line of the grid the place head of the page of state $st begins at (mel_cv_window): of a franchise "content", under
+// the place title of its part (mel_cv_fr_pane), else "top" (as a place of no line).
+/**
+ * @param MelCvState $st
+ * @return string
+ */
+function mel_cv_head_line($st)
+{
+    return $st['fr'] !== '' ? 'content' : 'top';
 }
 
 // The column of the marks of view $v in state $st (MelKit::marks, the panel coll_marks): the labels of the marks
@@ -595,12 +606,10 @@ function mel_cv_window($v, $st, $lang)
             mel_gc_panel('rows', mel_cv_rows_geom($st), mel_cv_rows($v, $st, $lang)),
             mel_gc_panel('ring', mel_cv_ring_geom($st), mel_cv_ring_kids($v, $st)), mel_cv_nothing($v, $st, $lang)),
             $fr ? null : mel_cv_marks($v, $st, $lang));
-        $places = array(array('id' => 'head', 'cols' => array(1, 12), 'gap' => $gaps, 'blocks' => $blocks));
+        $places = array(array('id' => 'head', 'cols' => array(1, 12), 'line' => mel_cv_head_line($st), 'gap' => $gaps,
+            'blocks' => $blocks));
         if ($fr)
-        {
-            $places[0]['line'] = 'content';
             array_unshift($places, $place);
-        }
     }
     $page = MelKit::page('wide', 'coll', $back !== null ? $back : array(), $places);
     $defs = $page['defs'];
