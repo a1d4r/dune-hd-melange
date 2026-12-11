@@ -579,10 +579,10 @@ function mel_st_lang($st)
 // kept in Mel::$alt till then (rel: the release of the row refused, tried: the services refused of that release, bad:
 // the infoHashes refused, both on this start). A row of one copy without the button: the
 // error as before 0.56.0 (mel_error, mel_next_failed); with it, a dialog of the
-// same text. OK, under the player "Stop", closes it. Over the list it was started
+// same text. Close, under the player "Stop", closes it. Over the list it was started
 // from: the dialog of ours (mel_ask), the buttons in a line with their icons.
 // refused of $pre: the add-ons that gave no video, the row's first (its fallback links tried, fallback.php) - the line
-// «Не отдали видео: …» under the reason; then a row of one copy without the button has a dialog with OK too (mel_ask).
+// «Не отдали видео: …» under the reason; then a row of one copy without the button has a dialog with Close too (mel_ask).
 // The language: mel_st_lang.
 /**
  * @param MelState $st
@@ -632,10 +632,10 @@ function mel_pre_failed($st, $r, $pos, $lazy, $pre, $from)
         return mel_error($key, $detail, false, true, $named);
     if (!$copies && $twin < 0)
     {
-        // mel_error takes no line more: the same title and log, the dialog with OK.
+        // mel_error takes no line more: the same title and log, the dialog with Close.
         mel_log("error: $key" . ($detail !== '' ? " ($detail)" : ''));
         return mel_ask($named !== null ? $named : mel_tr($lang, $key), array($detail), 'k_icon_circle-x', 'err',
-            array(mel_btn_ok()), $refused);
+            array(mel_btn_close($lang)), $refused);
     }
     $offer = array();
     if ($via)
@@ -670,7 +670,7 @@ function mel_pre_failed($st, $r, $pos, $lazy, $pre, $from)
     // The add-ons that refused: a paragraph of its own in the dialog of ours, the last lines in that of the shell.
     if ($own)
     {
-        $bs[] = mel_btn_ok();
+        $bs[] = mel_btn_close($lang);
         return mel_ask($title, $parts, 'k_icon_circle-x', 'err', $bs, $refused !== '' ? $refused : null);
     }
     if ($refused !== '')
@@ -686,7 +686,7 @@ function mel_pre_failed($st, $r, $pos, $lazy, $pre, $from)
         return mel_dialog(mel_tr($lang, 'next_failed', $ep),
             array_merge($copies ? array($title) : mel_dialog_lines($title), $lines), $buttons);
     }
-    $buttons['OK'] = mel_close_and(null);
+    $buttons[mel_tr($lang, 'close')] = mel_close_and(null);
     return mel_dialog($title, $lines, $buttons);
 }
 
@@ -1700,7 +1700,7 @@ function mel_row_takes_bar($st, $r)
     return true;
 }
 
-// The dialog of a failed mel_relist: the error, its detail, OK; a reply of error
+// The dialog of a failed mel_relist: the error, its detail, Close; a reply of error
 // streams only: their window instead.
 /**
  * @param string $title
@@ -1713,7 +1713,7 @@ function mel_relist_dialog($title, $lang, $res)
     $only = mel_errors_only_dialog($lang, $res);
     if ($only)
         return $only;
-    return mel_msg($title, array(mel_tr($lang, $res['error']), $res['detail']));
+    return mel_msg($lang, $title, array(mel_tr($lang, $res['error']), $res['detail']));
 }
 
 // The list of S$s E$e of the card of live list $st anew (mel_relist, cursor
@@ -2320,6 +2320,8 @@ function mel_next($in)
     $errors = $res['errors'];
     if (isset($res['error']))
     {
+        // The error form: PHPStan widens the union of the two forms.
+        /** @var array{error: string, detail: string, lang: string, errors: MelErrors} $res */
         $lang = $res['lang'] !== '' ? $res['lang'] : $lang;
         return mel_next_failed($lang, mel_se($s, $e), $res['error'] === 'err_no_streams' && $errors['lines'] ? 'err_sources_failed' : $res['error'],
             $res['detail'], mel_errors_labels($lang, $errors));

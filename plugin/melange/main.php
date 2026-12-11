@@ -351,7 +351,7 @@ function mel_error_act($key, $detail = '', $stop = false, $title = null)
 
 // The error of key $key with detail $detail (mel_error_act; $title: its title a text, not the key). It says what it
 // is (Mel::$dlg): the title, the detail whole its text (the lines of the window of the shell are cut for its width;
-// the dialog of ours wraps and cuts its own), OK - over a screen of ours the dialog of ours in tone $tone (err, warn;
+// the dialog of ours wraps and cuts its own), Close (close) - over a screen of ours the dialog of ours in tone $tone (err, warn;
 // null: err with a detail, warn without); one that stops the player ($stop) stays the window of the shell.
 // $log false: an action shown later, if ever (not logged now).
 /**
@@ -369,7 +369,7 @@ function mel_error($key, $detail = '', $stop = false, $log = true, $title = null
         mel_log("error: $key" . ($detail !== '' ? " ($detail)" : ''));
     $a = mel_error_act($key, $detail, $stop, $title);
     Mel::$dlg = array('shell' => $a, 'desc' => $stop ? null : array('key' => $title !== null ? '' : $key,
-        'title' => strval($title), 'text' => trim(strval($detail)), 'tone' => $tone, 'ok' => 'OK', 'act' => null));
+        'title' => strval($title), 'text' => trim(strval($detail)), 'tone' => $tone, 'ok' => mel_tr(mel_catv_lang(), 'close'), 'act' => null));
     return $a;
 }
 
@@ -2534,7 +2534,7 @@ define('MEL_MSG_SEP', ' — ');
 
 // Dialog over the stopped player or a screen: text lines and buttons
 // (caption => action, named btn0, btn1, ...). A window of the shell everywhere (Mel::$dlg: no message said of it);
-// the message with OK that is the dialog of ours over a screen of ours: mel_msg.
+// the message with Close that is the dialog of ours over a screen of ours: mel_msg.
 function mel_dialog($title, $lines, $buttons)
 {
     $defs = array();
@@ -2550,21 +2550,24 @@ function mel_dialog($title, $lines, $buttons)
 }
 
 // A message that says one thing and only closes: title $title, the paragraphs $parts of its text (the reason, then
-// its detail; '' none) and OK - the dialog of the shell of their lines (mel_dialog_lines of each: cut for its width).
+// its detail; '' none) and Close (close) - the dialog of the shell of their lines (mel_dialog_lines of each: cut for its width).
 // It says what it is (Mel::$dlg): over a screen of ours the dialog of ours in tone $tone (err, warn; null: err with a
 // text, warn without), its text the paragraphs whole, MEL_MSG_SEP between them (MelKit::dialog has one text of 3
-// lines and no line break in it; it wraps and cuts its own). Another icon, more buttons: mel_ask.
+// lines and no line break in it; it wraps and cuts its own). Another icon, more buttons: mel_ask. Close in language
+// $lang, that of the title.
 /**
+ * @param string $lang
  * @param string $title
  * @param list<string> $parts
  * @param string|null $tone
  * @return MelAction
  */
-function mel_msg($title, $parts = array(), $tone = null)
+function mel_msg($lang, $title, $parts = array(), $tone = null)
 {
     list($lines, $text) = mel_msg_parts($parts);
-    $a = mel_dialog($title, $lines, array('OK' => mel_close_and(null)));
-    return mel_msg_say($a, $title, $text, 'OK', $tone);
+    $close = mel_tr($lang, 'close');
+    $a = mel_dialog($title, $lines, array($close => mel_close_and(null)));
+    return mel_msg_say($a, $title, $text, $close, $tone);
 }
 
 // The paragraphs $parts of the text of a message for both its looks: the lines of the dialog of the shell
@@ -2625,13 +2628,14 @@ function mel_btn($label, $icon, $act = null)
     return array('label' => $label, 'icon' => $icon, 'act' => $act);
 }
 
-// The button OK of a window that asks: it only closes.
+// The button Close (close in language $lang, the icon x) of a window that asks: it only closes.
 /**
+ * @param string $lang
  * @return array{label: string, icon: string, act: MelAction|null}
  */
-function mel_btn_ok()
+function mel_btn_close($lang)
 {
-    return mel_btn('OK', 'k_icon_check');
+    return mel_btn(mel_tr($lang, 'close'), 'k_icon_x');
 }
 
 // A window with an icon or buttons of its own: title $title, the paragraphs $parts of its text (as mel_msg) and
@@ -2703,7 +2707,7 @@ function mel_dialog_act($title, $defs, $more = array())
 
 // The window of the reasons: up to MEL_ERRORS_MAX + 1 rows do not fit a dialog of
 // labels (they get no focus, no key scrolls them), so left-aligned buttons of plain
-// look, as "C" of knowledge/platform/dialog-scroll.md: ENTER on a row, OK and
+// look, as "C" of knowledge/platform/dialog-scroll.md: ENTER on a row, Close and
 // RETURN close it. A caption of smart_label is markup: without <text> the row is
 // empty, a bare "<" empties it too.
 /**
@@ -2718,7 +2722,7 @@ function mel_errors_dialog($title, $lang, $errors)
     $defs = array();
     foreach (mel_errors_rows($lang, $errors, MEL_ERRORS_MAX) as $i => $row)
         $defs[] = mel_row_button("row$i", $row, $close);
-    $defs[] = mel_ctl('ok', GUI_CONTROL_BUTTON, array(GuiButtonDef::caption => 'OK',
+    $defs[] = mel_ctl('ok', GUI_CONTROL_BUTTON, array(GuiButtonDef::caption => mel_tr($lang, 'close'),
         GuiButtonDef::width => 500, GuiButtonDef::push_action => $close));
     return mel_rows_dialog($title, $defs);
 }
@@ -2731,7 +2735,7 @@ define('MEL_ROW_LINE', 68);
 // The width of a row of a window of rows, px.
 define('MEL_ROW_WIDTH', 1450);
 
-// A window of rows $defs (mel_row_button; a button OK after them, maybe) with title $title: 1500 px wide, scrolled
+// A window of rows $defs (mel_row_button; a button Close after them, maybe) with title $title: 1500 px wide, scrolled
 // (max_height, P+/P- by 11 rows), the cursor on row $sel (null: the shell's, the first).
 /**
  * @param string $title
@@ -3045,7 +3049,7 @@ class MelFw extends DunePluginFw
                 $type = PLUGIN_OUT_DATA_GUI_ACTION;
                 Mel::$dlg = null;
                 $data = mel_handle_user_input($in);
-                // An error or a message with OK over a screen of ours: its own dialog (mel_dlg_of).
+                // An error or a message with Close over a screen of ours: its own dialog (mel_dlg_of).
                 $data = mel_dlg_of($in, isset($in->control_id) ? $in->control_id : null, $data);
                 // "next", "lp_next" and "lib_next", a lazy episode under the player (mel_lazy_action): its vod_play
                 // not sooner than MEL_NEXT_MIN (mel_lazy_hold; "lazy_reply" is held already: its reply kept by

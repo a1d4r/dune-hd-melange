@@ -879,7 +879,10 @@ function mel_mlv_import_ask($from)
     $s = mel_mlv_import_s($n);
     mel_log(sprintf('my list: import: %d in the Favorites, %d new%s', count($favs), $n, $n ? ", $s s" : ''));
     if (!$n)
-        return mel_dialog(mel_tr(mel_catv_lang(), 'ml_import_none'), array(), array('OK' => mel_close_and(null)));
+    {
+        $lang = mel_catv_lang();
+        return mel_dialog(mel_tr($lang, 'ml_import_none'), array(), array(mel_tr($lang, 'close') => mel_close_and(null)));
+    }
     return mel_input('cat_ml_import_go', array('from' => $from, 's' => strval($s - MEL_MLV_IMPORT_TAIL_S)), MEL_CARD_DELAY,
         $s * 1000);
 }
@@ -1103,6 +1106,6 @@ function mel_mlv_import($from, $budget = null)
     if ($why === 'full')
         $lines = array_merge($lines, mel_dialog_lines(mel_tr($lang, 'ml_err_full')));
     $title = $n === 0 && !$lines ? mel_tr($lang, 'ml_import_none') : sprintf(mel_tr($lang, 'ml_import_n'), $n);
-    $msg = mel_dialog($title, $lines, array('OK' => mel_close_and(null)));
+    $msg = mel_dialog($title, $lines, array(mel_tr($lang, 'close') => mel_close_and(null)));
     return $n === 0 ? $msg : mel_ml_changed($from, $msg, 'my list import');
 }

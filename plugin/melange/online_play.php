@@ -545,7 +545,7 @@ function mel_lpv_resume($mv, $r, $lang, $s = -1, $e = -1)
     if ($mv['series'] && ($s < 1 || $e < 1))
     {
         mel_log("resume: lampac $path$ep, no such episode");
-        return mel_msg(mel_lpv_tr($lang, 'lp_failed', array('src' => $path !== '' ? ucfirst($path) : 'Lampac')),
+        return mel_msg($lang, mel_lpv_tr($lang, 'lp_failed', array('src' => $path !== '' ? ucfirst($path) : 'Lampac')),
             array(mel_lpv_why($lang, 'no_episode', '')));
     }
     $base = Mel::$settings['lp'];
@@ -641,7 +641,7 @@ function mel_lpv_no_releases($mv, $s, $e, $lang, $res, $scr = null)
         return mel_lpv_no_rel_kit($scr, $mv, $s, $e, $lang, $st);
     return mel_dialog(mel_tr($lang, 'lp_no_releases'), array(), array(
         mel_lpv_src_tr($lang, 'lp_find', $st['lp_prof'], array(), MEL_DIALOG_BTN_W) => mel_close_and(mel_gc_act('lp_find', $st['rid'])),
-        mel_tr($lang, 'lp_close') => mel_close_and(null)));
+        mel_tr($lang, 'close') => mel_close_and(null)));
 }
 
 // "Раздач нет" over the own card of record $scr (round c7, the owner 04.12.2026: frames norel_movie, norel_series), said
@@ -665,7 +665,7 @@ function mel_lpv_no_rel_kit($scr, $mv, $s, $e, $lang, $st)
 {
     $src = mel_src_name(Mel::$settings['prof']);
     $src = $src !== '' ? $src : 'AIOStreams';
-    $close = mel_btn(mel_tr($lang, 'lp_close'), 'k_icon_x');
+    $close = mel_btn(mel_tr($lang, 'close'), 'k_icon_x');
     if (!$st)
         $text = str_replace('{src}', $src, mel_tr($lang, $mv['series'] ? 'ks_no_rel_episode_bare' : 'ks_no_rel_bare',
             $mv['series'] ? mel_se($s, $e) : ''));

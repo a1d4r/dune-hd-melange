@@ -320,7 +320,7 @@ function mel_lpv_msg($run)
 function mel_lpv_end_msg($run, $title, $shell, $parts, $icon, $tone, $first)
 {
     $sid = $run['sid'];
-    $close = mel_tr($run['st']['lang'], 'lp_close');
+    $close = mel_tr($run['st']['lang'], 'close');
     list($lines, $text) = mel_msg_parts($parts);
     $redraw = MelLpv::$redraw && MelLpv::$redraw['sid'] === $sid ? mel_input('lp_redraw', array('sid' => $sid)) : null;
     $buttons = array(mel_btn($close, 'k_icon_x', $redraw));
@@ -600,7 +600,8 @@ function mel_lpv_close_act($sid)
 // asked: «Вариантов нет», no count), then
 // what Lampac said of its login (accsdb), «Другой источник» of the run (its 'other_src'; none: no such button) and
 // «Закрыть» (a title with releases, back: those with the yellow line). All the sources found turned off in
-// "Источники…" (not back): the list of no row all the same, with the yellow line of it - MENU there turns them on.
+// "Источники…" (not back): the list of no row all the same, with the state of it (mel_lpv_off_box) - MENU there turns
+// them on.
 /**
  * @param MelLpRun $run
  * @return MelAction
@@ -613,7 +614,7 @@ function mel_lpv_result($run)
     $v = $run['v'];
     $left = count($v['sources']) - $v['next'];
     // A title with releases (back): those with the yellow line of nothing online, as before.
-    $off = !$v['sources'] && !empty($v['off']) && !$run['back'] ? count($v['off']) : 0;
+    $off = !$run['back'] && mel_lpv_all_off($v) ? count($v['off']) : 0;
     $tag = "lampac: window {$run['sid']}: " . count($v['sources']) . ' sources, ' . count($v['rows']) . " rows, $left left" .
         ($off > 0 ? ", all $off found off" : '');
     if (!$v['rows'] && $left <= 0 && $off === 0)
@@ -675,8 +676,9 @@ function mel_lpv_result($run)
         $note = mel_lpv_tr($lang, $run['fail'] === '' ? 'lp_note_gone' : ($run['fail'] === 'down' ? 'lp_note_no_answer' :
             'lp_note_no_video'), array('src' => $label));
     }
+    // All off: the state of it in place of the lines (mel_lpv_off_box), no line in the row of the title.
     if ($off > 0)
-        $note = mel_lpv_tr($lang, 'lp_note_off', array('n' => $off));
+        $note = '';
     $v['left'] = max(0, $left);
     $v['note'] = $note;
     unset($v['flt_gone']);

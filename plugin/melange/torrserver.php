@@ -872,11 +872,11 @@ function mel_ts_shown_addr()
         in_array(strtolower($u['host']), array('127.0.0.1', 'localhost'), true));
 }
 
-// "Could not open via TorrServer": the reason, its detail, OK; over the
+// "Could not open via TorrServer": the reason, its detail, Close; over the
 // stopped player of a lazy episode ($lazy) - "Stop", as mel_next_failed. No answer (ts_err_down; owner 27.11.2026):
 // "TorrServer is not responding", what to do - the app TorrServe "on the Dune" when the address is the Dune itself -
 // and the address (mel_ts_shown_addr; none to show: the text of its own, ts_down_noaddr), the detail of curl in the log alone; with $retry (the start again, run after the
-// close; null: nothing to start again) - "Повторить" first and "Отмена", else OK.
+// close; null: nothing to start again) - "Повторить" first and "Отмена", else Close.
 /**
  * @param string $lang
  * @param string $key
@@ -905,7 +905,7 @@ function mel_ts_fail($lang, $key, $detail = '', $lazy = false, $retry = null)
     if ($retry)
         return mel_ask($title, $parts, 'k_icon_circle-x', 'err', array(
             mel_btn(mel_tr($lang, 'cat_retry'), 'k_icon_refresh-cw', $retry), mel_btn(mel_tr($lang, 'ks_cancel'), 'k_icon_x')));
-    return mel_msg($title, $parts);
+    return mel_msg($lang, $title, $parts);
 }
 
 // "No torrents" and a row of a list opened before it was set: this dialog, nothing
@@ -917,7 +917,7 @@ function mel_ts_fail($lang, $key, $detail = '', $lazy = false, $retry = null)
 function mel_torrents_off($lang)
 {
     mel_log('no torrents: -> dialog');
-    return mel_msg(mel_tr($lang, 'ts_err_off'));
+    return mel_msg($lang, mel_tr($lang, 'ts_err_off'));
 }
 
 // 401 of TorrServer: no login set -> it asks for one, else it refused ours.

@@ -663,7 +663,7 @@ function mel_srv_push($in)
 function mel_srv_outcome($lang, $srv, $status, $key, $detail)
 {
     $key = mel_srv_http_port_key($srv, $key, $detail);
-    $ok = array(mel_btn_ok());
+    $ok = array(mel_btn_close($lang));
     if ($status === 'dup')
     {
         mel_log('server: there already');
@@ -672,7 +672,7 @@ function mel_srv_outcome($lang, $srv, $status, $key, $detail)
     if ($status !== 'added')
     {
         mel_log("server: not added: $key" . ($detail !== '' ? " ($detail)" : ''));
-        return mel_msg(str_replace('{srv}', $srv['name'], mel_tr($lang, $status === 'maybe' ? 'srv_maybe' : 'srv_failed')),
+        return mel_msg($lang, str_replace('{srv}', $srv['name'], mel_tr($lang, $status === 'maybe' ? 'srv_maybe' : 'srv_failed')),
             array(mel_tr($lang, $key), mel_srv_detail_log_only($key) ? '' : $detail), $status === 'maybe' ? 'warn' : null);
     }
     mel_log('server: added');

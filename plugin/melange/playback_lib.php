@@ -793,7 +793,7 @@ function mel_lib_resume_go($mv, $copies, $first, $first_pos, $pos, $lang, $ep = 
 }
 
 // What a start says when the file of a movie is not there and no other copy is (C5, owner 19.11.2026: a message with
-// OK, the card stays): $why 'slow' - the disk did not answer in time, else the file is gone. Of episode S$q E$e ($e >=
+// Close, the card stays): $why 'slow' - the disk did not answer in time, else the file is gone. Of episode S$q E$e ($e >=
 // 1, "Continue" of the native): the same of the episode, in the words of the dialog of lib_next. 'slow' with $retry (the
 // own card: its start again; "Continue": its play_action again) - a dialog of the same text, "Повторить" ($retry after
 // the dialog closed) first, then "Отмена" (owner 21.11.2026: the check wakes a disk asleep; 27.11.2026: over the own
