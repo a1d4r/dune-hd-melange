@@ -11,6 +11,7 @@
 - When all balancers are off, the Lampac online list no longer shows an empty screen with a small orange line in the title row. In place of the list it says "All balancers are off" and where to turn them on: "Actions", item "Balancers". The "0 / 0" counter is gone.
 - In "Actions" of the Melange card, "Dune card" and "Melange settings" are now one group, with no line between them.
 - In the release list, the Lampac online list and the file screen of a torrent, the size in the left column (and the balancer name, "4 releases", the size of the torrent) is smaller now, so the movie title is the only large heading on the screen. A movie without a poster has the column start at the top, with no empty space where the poster would be. In the online list, the column no longer repeats the quality and "Via Lampac".
+- Fixed: "Languages" in "Details" showed service codes next to the languages, for example "RU, DUB". It now lists only the languages. A release with no known language shows one word (MULTI, DUAL, DUB or ORIG), as the language column of the list does.
 
 ## 0.78.2 — 10.12.2026
 - Fixed: if TorrServer was set in the Melange settings with an https:// address, video through TorrServer on r25 firmware could fail to start: the player stayed on "Connecting…", didn't respond to "Stop", and the next start failed too. Now video starts with an https address, but the player then has no "Online subtitles" section (OpenSubtitles search in the "Subtitles" OSD). With an http address nothing changes.
@@ -479,6 +480,7 @@ First public release. What it does:
 - Когда все балансеры выключены, онлайн-список Lampac больше не показывает пустой экран с мелкой оранжевой строкой в заголовке. На месте списка написано «Все балансеры выключены» и где их включить: «Действия», пункт «Балансеры». Счётчика «0 / 0» больше нет.
 - В «Действиях» карточки Melange «Карточка Дюны» и «Настройки Melange» теперь одной группой, без черты между ними.
 - В списке раздач, онлайн-списке Lampac и на экране файлов торрента размер в левой колонке (и имя балансера, «4 раздачи», размер торрента) стал мельче, и крупным заголовком на экране осталось только название фильма. У фильма без постера колонка начинается сверху, без пустого места там, где был бы постер. В онлайн-списке колонка больше не повторяет качество и «Через Lampac».
+- Исправлено: в «Сведениях» в поле «Языки» рядом с языками стояли служебные коды, например «RU, DUB». Теперь там только языки. Если язык раздачи неизвестен, показывается одно слово (MULTI, DUAL, DUB или ORIG), как в столбце языков списка.
 
 ## 0.78.2 — 10.12.2026
 - Исправлено: если TorrServer указан в настройках Melange адресом https://, видео через TorrServer на прошивке r25 могло не запуститься: плеер стоял на «Соединение…», не реагировал на «Стоп», и следующий запуск тоже не шёл. Теперь при https-адресе видео запускается, но в плеере тогда нет раздела «Онлайн-субтитры» (поиск OpenSubtitles в OSD «Субтитры»). С http-адресом всё как раньше.
