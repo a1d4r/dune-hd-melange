@@ -1427,6 +1427,9 @@ class MelKitComp extends MelKitLayout
     //             of TorrServer of a known torrent (owner 26.11.2026, decision 11: over the line of the history, the
     //             description a line shorter; owner 04.12.2026: xs lower, so it does not read as the description
     //             going on - about 17 under the description, 16 over the line of the history); '' none.
+    //   more      px the group is higher than c1_h (0 or none: c1_h): the place of the line of the history under
+    //             it with no such line (owner 11.12.2026) - the description the lines of MEL_K_STEP_CARD_DESC that fit in
+    //             it more, the line of the disk and the foot that much lower.
     // Edges: the group, its top the top of its first block (the plates; else the capitals of the first line). Blocks
     // higher than the group (c1_h) - more lines than its places (lines) -
     // are logged once an id: what is under the group goes over what stands under it. cut (true): the description ends
@@ -1466,6 +1469,7 @@ class MelKitComp extends MelKitLayout
             $blocks[] = self::row($parts, MEL_K_CAST_GAP, 'people');
         }
         $desc = isset($d['desc']) ? trim((string) $d['desc']) : '';
+        $more = isset($d['more']) ? max(0, (int) $d['more']) : 0;
         $disk = isset($d['disk']) ? $d['disk'] : null;
         $foot = $disk ? null : self::foot($d);
         $gaps = array();
@@ -1476,7 +1480,8 @@ class MelKitComp extends MelKitLayout
         {
             if ($blocks)
                 $gaps[] = 'm';
-            $blocks[] = self::card_desc($desc, ($names ? 3 : 4) - ($foot || $disk ? 1 : 0), $w, !empty($d['full']));
+            $blocks[] = self::card_desc($desc, ($names ? 3 : 4) - ($foot || $disk ? 1 : 0) +
+                (int) floor($more / MEL_K_STEP_CARD_DESC), $w, !empty($d['full']));
             $cut = !empty($blocks[count($blocks) - 1]['cut']);
         }
         $o = array();
@@ -1491,14 +1496,14 @@ class MelKitComp extends MelKitLayout
             $gaps[] = 'xs';
             $blocks[] = self::spring();
             $blocks[] = $last;
-            $o['h'] = $disk ? self::c1_h() : self::c1_three() + MEL_K_GAP_XS;
+            $o['h'] = ($disk ? self::c1_h() : self::c1_three() + MEL_K_GAP_XS) + $more;
         }
         $st = $blocks ? self::stack($blocks, $gaps, 'facts', $o) : self::image('', $w, 0);
-        $room = self::c1_h();
+        $room = self::c1_h() + $more;
         if ($st['bottom'] - $st['top'] > $room)
             self::once("facts high $id", "kit: facts '$id': the blocks " . ($st['bottom'] - $st['top']) .
                 " px high, more than $room, under the group");
-        $out = self::group($id, $st, array('w' => $w, 'h' => self::c1_h()));
+        $out = self::group($id, $st, array('w' => $w, 'h' => $room));
         $out['kind'] = 'facts';
         if ($cut)
             $out['cut'] = true;

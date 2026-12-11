@@ -25,7 +25,8 @@
 // to the collection, on the tile of the franchise as it was (its screen is under this one).
 // Needs view_coll.php, view_coll_wall.php (mel_cv_desc, mel_cv_title), collection.php (mel_coll_fr_view,
 // mel_coll_fr_next), card_more.php (mel_cm_parts, mel_cm_parts_key, mel_cm_more_get), view_catalog_info.php
-// (mel_catv_c1_places, mel_catv_hist_row), view_catalog.php (mel_catv_c1, mel_catv_card), catalog.php (mel_cat_tile),
+// (mel_catv_c1_places, mel_catv_hist_row, mel_catv_hist_slot), view_catalog.php (mel_catv_c1, mel_catv_card),
+// catalog.php (mel_cat_tile),
 // view_coll_pick.php (mel_cv_genre_label), library.php (mel_lib_genres, mel_lib_tile_file), view_card_lib.php
 // (mel_lib_disk_line), kit.php, main.php. PHP 5.3.6, firmware API only. Types in the PHPDoc: phpstan-types.neon of the repository.
 
@@ -257,27 +258,14 @@ function mel_cv_fr_card($t)
     return $c && $c['bg'] !== $c['nl'] ? array($c['bg'], $c['logo']) : array('', false);
 }
 
-// How high the group fr_info is: the block C1 (MelKit::c1_h) -s- the highest line of the history (mel_catv_hist_row of
-// a movie begun, of one watched: its tick) - one height whatever the part, so the wall under it never moves (review of
-// stage 7). Measured once, out of the trace.
+// How high the group fr_info is: the block C1 (MelKit::c1_h) and the place of the line of the history under it
+// (mel_catv_hist_slot) - one height whatever the part, so the wall under it never moves (review of stage 7).
 /**
  * @return int
  */
 function mel_cv_fr_info_h()
 {
-    static $h = 0;
-    if ($h > 0)
-        return $h;
-    $hist = 0;
-    foreach (array(false, true) as $w)
-    {
-        /** @var MelKitItem $row */
-        $row = MelKit::untraced('mel_catv_hist_row', array(array('pos' => 1.0, 'len' => 2.0, 'watched' => $w, 's' => -1,
-            'e' => -1, 'all' => false, 'next' => false), 'en'));
-        $hist = max($hist, $row['bottom'] - $row['top']);
-    }
-    $h = MelKit::c1_h() + MEL_K_GAP_S + $hist;
-    return $h;
+    return MelKit::c1_h() + mel_catv_hist_slot();
 }
 
 // The panel of the part of item $it of view $v (null: none - an empty place) in language $lang, as the info panel of
@@ -285,7 +273,8 @@ function mel_cv_fr_info_h()
 // English name under it, none when the card has the logo -, the group fr_info - the block C1 (mel_catv_c1; MelKit::facts)
 // with the line of the plates of the disk at its bottom of a part on the disk (mel_catv_disk_c1, as
 // the catalog: owner 04.12.2026, the line wherever the disk is; none of a movie not on the disk) -s- the line of the
-// history of a part on the disk watched or begun (mel_catv_hist_row), mel_cv_fr_info_h high -, the picture of the card
+// history of a part on the disk watched or begun (mel_catv_hist_row; none - the block C1 takes its place, the
+// description longer, as the catalog: owner 11.12.2026), mel_cv_fr_info_h high -, the picture of the card
 // of the background fr_bg, 1920 x 1080 with no stand-in, black while it loads (owner, probe fr_bg_probe 05.12.2026), ''
 // of no card).
 /**
@@ -299,9 +288,11 @@ function mel_cv_fr_pane($v, $it, $lang)
     list($t, $b) = $it !== null ? mel_cv_fr_part($v, $it, $lang) : array(null, null);
     list($bg, $logo) = mel_cv_fr_card($t);
     $under = $b ? mel_catv_hist_row($b, $lang) : null;
+    $d = $t ? mel_catv_disk_c1($t, is_int($it) ? $v['recs'][$it]['mid'] : null, $b, $lang) : array();
+    if (!$under)
+        $d['more'] = mel_catv_hist_slot();
     $places = mel_catv_c1_places($t ? $t['name'] : '', $t ? $t['englishTitle'] : '', $logo,
-        MelKit::facts('info_facts', $t ? mel_catv_disk_c1($t, is_int($it) ? $v['recs'][$it]['mid'] : null, $b, $lang) :
-        array()), $under ? array(array('s', $under)) : array());
+        MelKit::facts('info_facts', $d), $under ? array(array('s', $under)) : array());
     $info = MelKit::group('fr_info', MelKit::stack($places[1]['blocks'], $places[1]['gap'], 'franchise info'),
         array('w' => MEL_K_CARD_TEXT_W, 'h' => mel_cv_fr_info_h()));
     return array($places[0], $info, $bg);

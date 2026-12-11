@@ -44,6 +44,29 @@ function mel_catv_hist_row($b, $lang, $tail = '')
     return MelKit::row($items, $gaps, 'history');
 }
 
+// The place of the line of the history under the block C1 (mel_catv_hist_row): -s- and the highest such line (of a
+// movie begun, of one watched: its tick), the same whatever the tile. Of a tile with no such line the description takes
+// it (MelKit::facts, more; owner 11.12.2026). Measured once, out of the trace.
+/**
+ * @return int
+ */
+function mel_catv_hist_slot()
+{
+    static $h = 0;
+    if ($h > 0)
+        return $h;
+    $hist = 0;
+    foreach (array(false, true) as $w)
+    {
+        /** @var MelKitItem $row */
+        $row = MelKit::untraced('mel_catv_hist_row', array(array('pos' => 1.0, 'len' => 2.0, 'watched' => $w, 's' => -1,
+            'e' => -1, 'all' => false, 'next' => false), 'en'));
+        $hist = max($hist, $row['bottom'] - $row['top']);
+    }
+    $h = MEL_K_GAP_S + $hist;
+    return $h;
+}
+
 // The facts of block C1 (mel_catv_c1) of tile $t in language $lang with the line of the plates of the disk at its
 // bottom of a title on the disk (mel_lib_tile_file by its movie $mid and badge $b of the history, mel_lib_disk_line;
 // owner 04.12.2026) - the info panel of the catalog and the panel of a part of a franchise (mel_cv_fr_pane); $mid null
@@ -70,7 +93,8 @@ function mel_catv_disk_c1($t, $mid, $b, $lang)
 // logo in its place, mel_catv_card); c1, from the line content block C1 $block (the group of one height of the block
 // C1, MelKit::facts - info_facts of the info panel, MEL_OC_C1 of the own card, there of a series the head of the
 // episode in focus in its place, mel_oc_c1_block) and under it the blocks of $tail, each array(its gap to the block
-// over it, the block or MelKit::spring, its gap none) - the line of the history -s- under C1 (none: its place empty),
+// over it, the block or MelKit::spring, its gap none) - the line of the history -s- under C1 (none: the block C1 takes
+// its place, mel_catv_hist_slot - the description longer, the line of the disk lower; owner 11.12.2026),
 // of the own card the copy on the disk, the buttons, the head of the first row (mel_oc_kit_page); $to a line of the
 // grid the place c1 goes down to at least, or array(line, gap) (MelKit::page, to; '' none). The column of both: 6
 // columns from the first (MEL_K_CARD_TEXT_W).
@@ -118,7 +142,9 @@ function mel_catv_c1_places($name, $sub, $logo, $block, $tail = array(), $to = '
 // title on the disk (mel_lib_tile_file, mel_lib_disk_line; owner 04.12 and 11.12.2026, B2b; none of a tile of "На
 // TorrServer"); -s- under it (owner 11.12.2026: s, not m - 4 px lower than before the line of the disk)
 // the line of the history of a card watched or begun (mel_catv_hist_row; a title of "Мой список" with " · В избранном"
-// at its end, one not watched with these words alone), none - its place empty. Not a tile of a title:
+// at its end, one not watched with these words alone); none - the block C1 takes its place (mel_catv_hist_slot: the
+// description the lines that fit there more, the line of the disk that much lower; owner 11.12.2026). Not a tile of a
+// title:
 // - a tile of "На TorrServer" not known by the history (2C, mel_tsr_info): its title, the rest of its name under it,
 //   «3 файла · 61.3 ГБ» and «Добавлено 3 октября», the picture of TorrServer; a known one is the tile of its movie with
 //   the line of TorrServer (the icon L2, mel_tsr_line_text) the foot of its block C1, over the line of the history
@@ -194,6 +220,8 @@ function mel_catv_info($in)
         $under = mel_catv_hist_row($b, $lang, $ml !== '' ? " · $ml" : '');
     else if ($ml !== '')
         $under = MelKit::text($ml, MEL_K_PX_SECONDARY, MEL_K_C_TEXT2, array('w' => MEL_K_CARD_TEXT_W));
+    if (!$under)
+        $d['more'] = mel_catv_hist_slot();
     $places = mel_catv_c1_places($name, $sub, $card['logo'], MelKit::facts('info_facts', $d),
         $under ? array(array('s', $under)) : array());
     $page = MelKit::page('wide', 'info', array(), $places, mel_catv_pane_at(mel_catv_key_titles(mel_catv_in($in,
