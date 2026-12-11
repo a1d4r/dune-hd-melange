@@ -700,5 +700,7 @@ coll_not_on_disk = Not on disk
 coll_fr_none = No movies of this franchise on the disk
 coll_nothing = Nothing found
 coll_reset_filter = Reset filter
+coll_fold_parts = Franchises as separate films
+coll_fold_one = Franchises as one tile
 coll_search = Search the collection
 coll_chip_search = Search: {q}

@@ -700,5 +700,7 @@ coll_not_on_disk = Нет на диске
 coll_fr_none = Нет фильмов франшизы на диске
 coll_nothing = Ничего не нашлось
 coll_reset_filter = Сбросить фильтр
+coll_fold_parts = Франшизы по частям
+coll_fold_one = Франшизы одной плиткой
 coll_search = Поиск по коллекции
 coll_chip_search = Поиск: {q}

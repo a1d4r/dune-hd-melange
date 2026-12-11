@@ -7,8 +7,8 @@
 // No screen here. Needs library.php (mel_lib_titles, mel_lib_shown, mel_lib_years, mel_lib_tags, mel_lib_res,
 // mel_lib_quality, mel_lib_read_index, mel_lib_sig_files, MelLib), links.php (mel_pg_links), progress.php
 // (mel_pg_index, mel_pg_badge, MelPg), disk_row.php (mel_disk_type), card_meta.php (mel_cm_id), card_more.php
-// (mel_cm_tile_is: the movies of a franchise on the server). PHP 5.3.6, firmware API only. Types in the PHPDoc:
-// phpstan-types.neon of the repository.
+// (mel_cm_tile_is: the movies of a franchise on the server), main.php (mel_data_dir, mel_write_file). PHP 5.3.6,
+// firmware API only. Types in the PHPDoc: phpstan-types.neon of the repository.
 
 // The flags of the quality of a title (MelCollRec q): of the media tags of any of its movie files or episodes.
 define('MEL_COLL_Q_4K', 1);
@@ -60,7 +60,7 @@ class MelColl
     // made so far (mel_coll_order). null: none made yet.
     /** @var array{gen: int, fr: array<string, MelCollFr>, names: array<string, list<string>>, ms: list<list<int>>, ms_rev: int, had: int, o: array<string, list<int|string>>}|null */
     public static $prep = null;
-    // The last view (mel_coll_view) and what it is of: the filter, the order, the search, the rev.
+    // The last view (mel_coll_view) and what it is of: the filter, the order, the search, the fold, the rev.
     /** @var array{k: string, v: MelCollView}|null */
     public static $view = null;
     // The movie_ids of the last titles of "Наугад" (mel_coll_random), the newest last; till php_server starts again.
@@ -69,6 +69,9 @@ class MelColl
     // The offset of the local time from UTC in s (mel_coll_tz_off: date +%z; null - not read) and when it was read.
     /** @var array{t: int, off: int|null}|null */
     public static $tz = null;
+    // The franchises folded where they can be (mel_coll_fold; the owner's choice of POP UP), null not read yet.
+    /** @var bool|null */
+    public static $fold = null;
 }
 
 // The title without the spaces, quotes and brackets in front.
@@ -737,13 +740,12 @@ function mel_coll_mask($f, $x, $had)
 // mel_coll_fields: some of a field - any of them, the fields - all of them; the screen keeps it), in the order $sort
 // (mel_coll_order; mel_coll_sorts, another - title) of those of the search $q (a word of title or orig starts with it,
 // case and ё not minded, the name of the collection of TMDB of a title too; those whose name starts with it first; ''
-// - none). A mask of a field as mel_coll_mask has it. By title of no
-// filter, or of the type alone with no search, the parts of a franchise one item ("c:<c_id>", there when a part of it
-// is shown), else each one. sort, q - the order taken and the search
-// normalized ('' - no search: "!!!" too); items - the places of the records and the franchises shown (their ids:
-// mel_coll_item_id); n - the titles shown, total - all; counts - of
-// each option of each field the titles shown if it were the one of its field (one pass: of no field failed - to all its
-// options, of one - to its options of that field); marks - mel_coll_marks, none with a search (its order is not by
+// - none). A mask of a field as mel_coll_mask has it. Where the franchises fold (mel_coll_foldable) and they are folded
+// (mel_coll_fold), the parts of a franchise one item ("c:<c_id>", there when a part of it is shown), else each one.
+// sort, q - the order taken and the search normalized ('' - no search: "!!!" too); items - the places of the records
+// and the franchises shown (their ids: mel_coll_item_id); n - the titles shown, total - all; counts - of each option
+// of each field the titles shown if it were the one of its field (one pass: of no field failed - to all its options,
+// of one - to its options of that field); marks - mel_coll_marks, none with a search (its order is not by
 // them: lead 04.12.2026); chips - the fields on and their options (the
 // line "what is shown"). The same filter, order, search, data and month (the marks by date) as the last - the last view;
 // else a line of the log of the counts and the time.
@@ -777,7 +779,7 @@ function mel_coll_view($state, $sort, $q)
         if ($on)
             $chips[] = array($f, $on);
     }
-    $k = serialize(array($sel, $sort, $q, gmdate('Y-m'))) . '#' . MelColl::$rev;
+    $k = serialize(array($sel, $sort, $q, gmdate('Y-m'), mel_coll_fold())) . '#' . MelColl::$rev;
     if (MelColl::$view && MelColl::$view['k'] === $k)
         return MelColl::$view['v'];
     $t = microtime(true);
@@ -800,8 +802,7 @@ function mel_coll_view($state, $sort, $q)
         foreach ($d['opts'] as $o)
             $counts[$f][] = 0;
     }
-    // By title the franchises folded of no field on or of the type alone, with no search then (owner 06.12.2026).
-    $fold = $sort === 'title' && (!$chips || ($chips[0][0] === 'type' && count($chips) === 1 && $q === ''));
+    $fold = mel_coll_fold() && mel_coll_foldable($sort, $chips, $q);
     // The places of the bits of each byte.
     static $bits = null;
     if ($bits === null)
@@ -886,6 +887,47 @@ function mel_coll_view($state, $sort, $q)
     mel_log(sprintf('collection: filter %d fields%s: %d of %d, %.0f ms; sort %s', count($chips), $q !== '' ? ', search' : '',
         $v['n'], $v['total'], (microtime(true) - $t) * 1000, $sort));
     return $v;
+}
+
+// Whether the franchises fold in a view (mel_coll_view) of order $sort, the fields on $chips (its chips) and search $q
+// (normalized): by title, of no field on or of the type alone, with no search then (owner 06.12.2026). Folded there or
+// not - mel_coll_fold.
+/**
+ * @param string $sort
+ * @param list<array{string, list<string>}> $chips
+ * @param string $q
+ * @return bool
+ */
+function mel_coll_foldable($sort, $chips, $q)
+{
+    return $sort === 'title' && (!$chips || ($chips[0][0] === 'type' && count($chips) === 1 && $q === ''));
+}
+
+// The franchises folded where they fold (mel_coll_foldable): the choice of POP UP of the screen (owner 11.12.2026),
+// kept in data_dir/coll_fold - "parts" by parts, none or else folded; read once (MelColl::$fold).
+/**
+ * @return bool
+ */
+function mel_coll_fold()
+{
+    if (MelColl::$fold === null)
+    {
+        $f = mel_data_dir() . '/' . MEL_COLL_FOLD_FILE;
+        MelColl::$fold = !(mel_data_dir() !== '' && is_file($f) &&
+            trim((string) @file_get_contents($f, false, null, 0, 16), MEL_TRIM) === 'parts');
+    }
+    return MelColl::$fold;
+}
+
+// The franchises folded $on or by parts from now on; false - not kept in data_dir (the caller logs it).
+/**
+ * @param bool $on
+ * @return bool
+ */
+function mel_coll_fold_set($on)
+{
+    MelColl::$fold = $on;
+    return mel_data_dir() !== '' && mel_write_file(mel_data_dir() . '/' . MEL_COLL_FOLD_FILE, $on ? 'one' : 'parts');
 }
 
 // The next part of the franchise $c ("c:<c_id>") of the view $v (mel_coll_view) to watch: the first by year not
