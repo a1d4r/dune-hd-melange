@@ -1961,7 +1961,7 @@ function mel_lp_episode($sea, $s, $e)
     sort($have);
     if ($hit === null)
     {
-        $no = mel_lp_no_ep($have, $e);
+        $no = mel_lp_ep_why($have, $e);
         return array('ep' => null, 'why' => $no['why'], 'detail' => $no['detail'], 'have' => $have);
     }
     if ($hit['why'] !== '')
@@ -1978,7 +1978,7 @@ function mel_lp_episode($sea, $s, $e)
  * @param int $e
  * @return array{why: string, detail: string}
  */
-function mel_lp_no_ep($have, $e)
+function mel_lp_ep_why($have, $e)
 {
     if (!$have)
         return array('why' => 'no_episodes', 'detail' => strval($e));
