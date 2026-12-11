@@ -216,9 +216,9 @@ function mel_src_watch_pick($in, $lang)
         array('error' => 'src_changed', 'detail' => '')));
 }
 
-// The dialog of a source that failed (mel_gc_src): $title, the error, its detail, OK. With the reasons of the error
+// The dialog of a source that failed (mel_gc_src): $title, the error, its detail, Close. With the reasons of the error
 // streams (owner 27.11.2026): one - it is the text; two and more with $more (the action of
-// "Ошибки аддонов": the panel of them over the list under the window, mel_gc_errs) - the error, OK and that button
+// "Ошибки аддонов": the panel of them over the list under the window, mel_gc_errs) - the error, Close and that button
 // after it; with no $more (nowhere to open the panel) - a line each, a window of the shell (the dialog of ours has one
 // text of 3 lines).
 /**
@@ -232,14 +232,14 @@ function mel_gc_src_dialog($title, $lang, $res, $more = null)
 {
     $why = isset($res['errors']) ? mel_errors_labels($lang, $res['errors']) : array();
     if (!$why)
-        return mel_msg($title, array(mel_tr($lang, $res['error']), $res['detail']));
+        return mel_msg($lang, $title, array(mel_tr($lang, $res['error']), $res['detail']));
     if (mel_errors_total($res['errors']) === 1)
-        return mel_msg($title, array($res['errors']['lines'][0]));
+        return mel_msg($lang, $title, array($res['errors']['lines'][0]));
     if ($more)
-        return mel_ask($title, array(mel_tr($lang, $res['error'])), 'k_icon_circle-x', 'err', array(mel_btn_ok(),
+        return mel_ask($title, array(mel_tr($lang, $res['error'])), 'k_icon_circle-x', 'err', array(mel_btn_close($lang),
             mel_btn(mel_tr($lang, 'errors_menu'), 'k_icon_triangle-alert', $more)));
     list($lines) = mel_msg_parts(array(mel_tr($lang, $res['error']), $res['detail']));
-    return mel_dialog($title, array_merge($lines, $why), array('OK' => mel_close_and(null)));
+    return mel_dialog($title, array_merge($lines, $why), array(mel_tr($lang, 'close') => mel_close_and(null)));
 }
 
 // gc_src_errs ("Ошибки аддонов" of the dialog of a source that failed, mel_gc_src_dialog) of a live list: the panel of the

@@ -732,7 +732,7 @@ function mel_lpv_count($L)
 }
 
 // The counter of line $sel of lines $L of view $v (mel_gc_counter): of the lines but "Ещё N" (on it: the last); no
-// line: "0 / 0".
+// line: "0 / 0", of a view whose balancers are all off (mel_lpv_all_off) none.
 /**
  * @param MelLpView $v
  * @param list<MelLpLine> $L
@@ -741,7 +741,40 @@ function mel_lpv_count($L)
  */
 function mel_lpv_counter($v, $L, $sel)
 {
-    return mel_gc_counter($sel + 1, mel_lpv_count($L));
+    return mel_gc_counter(mel_lpv_all_off($v) ? 0 : $sel + 1, mel_lpv_count($L));
+}
+
+// Whether the balancers of view $v are all off: no row, none of its sources on, some found off ("Балансеры"), none
+// turned on there not asked yet (its 'unasked': mel_lpv_srcs_view, the search anew cancelled).
+/**
+ * @param MelLpView $v
+ * @return bool
+ */
+function mel_lpv_all_off($v)
+{
+    return !$v['rows'] && !$v['sources'] && !empty($v['off']) && empty($v['unasked']);
+}
+
+// The state in place of the lines of a list whose balancers are all off (mel_lpv_all_off; the owner 11.12.2026), in
+// $lang, as the column of a screen of an error (mel_ks_screen): the place of the icon circle-minus (MEL_K_ICON_PAGE,
+// text 2) -MEL_K_ICON_GAP_PAGE- the stack «Все балансеры выключены» (MEL_K_PX_STATUS_TITLE, text 1) -s- what to do,
+// the item "Балансеры" of "Действия" (MEL_K_PX_DESCRIPTION, text 2), each one line cut at the width of the lines. No
+// coordinate: the place MEL_GC_LIST sets it (mel_gc_places).
+/**
+ * @param string $lang
+ * @return MelKitItem
+ */
+function mel_lpv_off_box($lang)
+{
+    $tw = mel_gc_row_w() - MEL_K_ICON_PAGE - MEL_K_ICON_GAP_PAGE;
+    $how = mel_lpv_tr($lang, 'lp_off_how', array('actions' => mel_tr($lang, 'gc_actions'),
+        'item' => mel_tr($lang, 'lp_srcs_menu')));
+    $texts = array(MelKit::text(mel_tr($lang, 'lp_off_title'), MEL_K_PX_STATUS_TITLE, MEL_K_C_TEXT1, array('w' => $tw)),
+        MelKit::text($how, MEL_K_PX_DESCRIPTION, MEL_K_C_TEXT2, array('w' => $tw)));
+    // The row goes by its texts: its line is that of the title, the icon on it.
+    return MelKit::row(array(MelKit::icon_slot('k_icon_circle-minus', MEL_K_ICON_PAGE, MEL_K_C_TEXT2),
+        MelKit::stack($texts, 's', 'lp off texts', array('align' => 'fill', 'w' => $tw))), MEL_K_ICON_GAP_PAGE, 'lp off',
+        array('by_text' => true));
 }
 
 // A colour key of the online list $st, lines $L, is there at place $at, one for the three places. $key: 'red' the
@@ -1083,11 +1116,11 @@ function mel_lpv_card_box($st, $v, $L, $j)
 }
 
 // The card of row $i (of the list, not of the screen) of view $v, stacks of the kit as the card of a release
-// (mel_gc_card_box): beside the poster (mel_gc_card_top, its column MEL_GC_PH high) the balancer (MEL_K_PX_LIST_LEAD)
-// and "до 2160p"; under it (-m-) the fields (mel_gc_field, -s- apart): the voice, the quality ("до 2160p", else
-// "источник не сообщает"), the subtitles that do not go to the player, "Через: Lampac из настроек". Of the line of a
-// balancer (its first row $i; $q its best quality, '' none): no voice, no subtitles. The row "Ещё N" and none: no
-// card, null.
+// (mel_gc_card_box): beside the poster (mel_gc_card_top, its column mel_gc_side_h high: without a poster as high as
+// it) the balancer (MEL_K_PX_LIST_LEAD) and "до 2160p"; under it (-m-) the fields (mel_gc_field, -s- apart): the
+// voice, the subtitles that do not go to the player. The quality and the profile of Lampac are not there: the line
+// under the balancer and the source in the head say them (owner 11.12.2026). Of the line of a balancer (its first row
+// $i; $q its best quality, '' none): no fields. The row "Ещё N" and none: no card, null.
 /**
  * @param MelState $st
  * @param MelLpView $v
@@ -1108,16 +1141,12 @@ function mel_lpv_card($st, $v, $i, $q = null)
     $side = array(MelKit::text($r['src'], MEL_K_PX_LIST_LEAD, MEL_K_C_TEXT1, $so));
     if ($q !== '')
         $side[] = MelKit::text(mel_lpv_tr($lang, 'lp_side_q', array('q' => $q)), MEL_K_PX_ROW, MEL_K_C_TEXT2, $so);
-    // Under the poster's place even without a poster.
-    $blocks = array(mel_gc_card_top($poster, MelKit::stack($side, 's', 'side', array('h' => MEL_GC_PH))));
+    // Under the top (the poster, else the column).
+    $blocks = array(mel_gc_card_top($poster, MelKit::stack($side, 's', 'side', array('h' => mel_gc_side_h($poster)))));
     $gaps = array();
     $fields = $bal ? array() : array(array('lp_card_voice', mel_lpv_voice_text($v, $r, $lang)));
-    $fields[] = array('lp_card_quality', $q !== '' ? mel_lpv_tr($lang, 'lp_side_q', array('q' => $q)) :
-        mel_tr($lang, 'lp_card_q_none'));
     if ($r['subs'] > 0 && !$bal)
         $fields[] = array('lp_card_subs', mel_tr($lang, 'lp_card_subs_v'));
-    // The profile of Lampac of the list (v2: one of several).
-    $fields[] = array('lp_card_via', mel_lpv_src_name($st['lp_prof']));
     foreach ($fields as $f)
     {
         $blocks[] = mel_gc_field(mel_tr($lang, $f[0]), $f[1], MEL_GC_LH);
@@ -1130,7 +1159,7 @@ function mel_lpv_card($st, $v, $i, $q = null)
 // the dense page of the list of releases (MEL_GC_PAGE, mel_gc_places; mel_gc_window) over the fanart darkened - the
 // poster, the card (mel_lpv_card_box), the title with the yellow line of the view (mel_gc_head_row), the row of the
 // tabs (mel_lpv_tabs), the hint line (mel_lpv_screen) with the counter (mel_lpv_counter), the window of the lines
-// (mel_gc_list_box of mel_lpv_line_mk; none with no line) and the scroll bar (mel_gc_bar) - then the slot of the
+// (mel_gc_list_box of mel_lpv_line_mk; none with no line, the balancers all off: mel_lpv_off_box) and the scroll bar (mel_gc_bar) - then the slot of the
 // overlay, the last: the panels of the list (mel_lpv_menu) open in it.
 /**
  * @param MelState $st
@@ -1151,7 +1180,7 @@ function mel_lpv_window($st, $sel, $top)
         MEL_GC_HEAD => mel_gc_head_row($title, $ep, $v['note']), MEL_GC_TABS => mel_lpv_tabs($st, $L),
         MEL_GC_FOOT => mel_gc_foot($hint, mel_lpv_counter($v, $L, $sel)),
         MEL_GC_LIST => $n > 0 ? mel_gc_list_box($n, $sel, $top, mel_lpv_line_mk($v, $L, mel_lpv_cols_st($v, $L), $top,
-            $lang), MEL_GC_VIS) : null,
+            $lang), MEL_GC_VIS) : (mel_lpv_all_off($v) ? mel_lpv_off_box($lang) : null),
         MEL_GC_BAR => mel_gc_bar($top, $n, MEL_GC_VIS)), '');
     $d = $page['defs'];
     $d[] = mel_ovl_slot();
@@ -1490,9 +1519,9 @@ function mel_lpv_refresh($st, $scr = null)
     if ($wait > 0)
     {
         mel_log("lampac: refresh in $wait s");
-        // Not an error (owner 27.11.2026): the hourglass in grey, OK.
+        // Not an error (owner 27.11.2026): the hourglass in grey, Close.
         return mel_ask(mel_lpv_tr($st['lang'], 'lp_refresh_wait', array('n' => $wait)), array(), 'k_icon_hourglass', '',
-            array(mel_btn_ok()));
+            array(mel_btn_close($st['lang'])));
     }
     return mel_lpv_search_open($st, 'replace', array('scr' => $scr, 'retry' => mel_gc_act('lp_refresh', $st['rid']),
         'other_src' => mel_gc_src_menu_act($st)));
@@ -1628,7 +1657,7 @@ function mel_lpv_no_ep($st, $r, $f)
     $s = $st['e'] > 0 ? $st['s'] : 0;
     $e = max(0, $st['e']);
     mel_log("lampac: {$r['path']}: no " . mel_ep_tag($st) . " in the voice ({$f['detail']})");
-    return mel_msg(mel_lpv_tr($st['lang'], 'lp_no_ep_title', array('se' => "S{$s}E{$e}")),
+    return mel_msg($st['lang'], mel_lpv_tr($st['lang'], 'lp_no_ep_title', array('se' => "S{$s}E{$e}")),
         array(mel_lpv_no_ep_text($st['lang'], $r['src'], $r['voice'], $s, $e, $f['why'], $f['have'])));
 }
 
@@ -1663,7 +1692,7 @@ function mel_lpv_no_ep_text($lang, $src, $voice, $s, $e, $why, $have)
 function mel_lpv_failed($lang, $r, $why, $detail)
 {
     mel_log("lampac: {$r['path']}: no link to play ($why)");
-    return mel_msg(mel_lpv_tr($lang, 'lp_failed', array('src' => $r['src'])), array(mel_lpv_why($lang, $why, $detail)));
+    return mel_msg($lang, mel_lpv_tr($lang, 'lp_failed', array('src' => $r['src'])), array(mel_lpv_why($lang, $why, $detail)));
 }
 
 // --- The episodes of the online list: the left and right keys, "Выбрать серию".

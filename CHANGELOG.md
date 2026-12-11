@@ -3,6 +3,10 @@
 **English version**
 
 ## Unreleased
+- Error and message windows now have "Close" with a cross instead of "OK", like the windows over the card. On the INFO screen of a release, the "P+ P−" hint and the page counter look the same as in the release list.
+- When all balancers are off, the Lampac online list no longer shows an empty screen with a small orange line in the title row. In place of the list it says "All balancers are off" and where to turn them on: "Actions", item "Balancers". The "0 / 0" counter is gone.
+- In "Actions" of the Melange card, "Dune card" and "Melange settings" are now one group, with no line between them.
+- In the release list, the Lampac online list and the file screen of a torrent, the size in the left column (and the balancer name, "4 releases", the size of the torrent) is smaller now, so the movie title is the only large heading on the screen. A movie without a poster has the column start at the top, with no empty space where the poster would be. In the online list, the column no longer repeats the quality and "Via Lampac".
 - **Disk details in the info panel.** When a movie or series is on your disk, the info panel of the catalog shows a line of plates under the description: the disk icon with the resolution, the source, HDR, the audio with its channels, the file size and the number of copies. For a movie you started, the line describes the copy that "Watch" plays; for a series, the episode that "Continue" plays. The description then takes two lines. The line appears on every tile with the disk icon, including the "TV" tab; the "On TorrServer" row doesn't show it. The disk line in the Melange card now looks the same: a disk icon instead of the words "From disk", with the size and "2 copies — MENU" at the end.
 
 ## 0.79.0 — 11.12.2026
@@ -471,6 +475,10 @@ First public release. What it does:
 **Russian version**
 
 ## Не выпущено
+- В окнах ошибок и сообщений вместо «OK» теперь «Закрыть» с крестиком, как в окнах над карточкой. На экране INFO раздачи подсказка «P+ P−» и счётчик страниц выглядят так же, как в списке раздач.
+- Когда все балансеры выключены, онлайн-список Lampac больше не показывает пустой экран с мелкой оранжевой строкой в заголовке. На месте списка написано «Все балансеры выключены» и где их включить: «Действия», пункт «Балансеры». Счётчика «0 / 0» больше нет.
+- В «Действиях» карточки Melange «Карточка Дюны» и «Настройки Melange» теперь одной группой, без черты между ними.
+- В списке раздач, онлайн-списке Lampac и на экране файлов торрента размер в левой колонке (и имя балансера, «4 раздачи», размер торрента) стал мельче, и крупным заголовком на экране осталось только название фильма. У фильма без постера колонка начинается сверху, без пустого места там, где был бы постер. В онлайн-списке колонка больше не повторяет качество и «Через Lampac».
 - **Плашки диска в инфопанели.** Если фильм или сериал есть на диске, в инфопанели каталога под описанием стоит строка плашек: значок диска с разрешением, источник, HDR, звук с каналами, размер файла и число копий. У начатого фильма строка описывает копию, которую включит «Смотреть», у сериала — серию, которую включит «Продолжить». Описание тогда занимает две строки. Строка есть на всех плитках со значком диска, в том числе на вкладке «ТВ»; в ряду «На TorrServer» её нет. Строка «С диска» в карточке Melange теперь такого же вида: значок диска вместо слов «С диска», в конце размер и «2 копии — MENU».
 
 ## 0.79.0 — 11.12.2026
