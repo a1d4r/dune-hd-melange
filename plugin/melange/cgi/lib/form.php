@@ -831,11 +831,11 @@ function mel_cgi_src($v)
         '<button type="button" data-k="tb" aria-pressed="false">TorBox</button></div><div id="rdbox">' .
         mel_cgi_input($f['rd'], mel_cgi_l('Ключ Real-Debrid', 'Real-Debrid key'), $v['rd'], mel_cgi_l('Где взять: ', 'Get it at ') .
             mel_cgi_link('https://real-debrid.com/apitoken', 'real-debrid.com/apitoken'), mel_cgi_chk('rdb', 'rdr')) .
-        '</div><button type="button" id="tbadd" class="lnk" hidden>' . mel_cgi_l('+ Добавить TorBox', '+ Add TorBox') .
+        mel_cgi_speed_link('rd', mel_cgi_l('Проверить скорость Real-Debrid ›', 'Check Real-Debrid speed ›')) . '</div><button type="button" id="tbadd" class="lnk" hidden>' . mel_cgi_l('+ Добавить TorBox', '+ Add TorBox') .
         '</button><div id="tbbox">' .
         mel_cgi_input($f['tb'], mel_cgi_l('Ключ TorBox', 'TorBox key'), $v['tb'], mel_cgi_l('Где взять: ', 'Get it at ') .
             mel_cgi_link('https://torbox.app/settings', 'torbox.app/settings'), mel_cgi_chk('tbb', 'tbr')) .
-        '</div><button type="button" id="rdadd" class="lnk" hidden>' . mel_cgi_l('+ Добавить Real-Debrid', '+ Add Real-Debrid') .
+        mel_cgi_speed_link('tb', mel_cgi_l('Проверить скорость и выбрать сервер ›', 'Check speed and pick a server ›')) . '</div><button type="button" id="rdadd" class="lnk" hidden>' . mel_cgi_l('+ Добавить Real-Debrid', '+ Add Real-Debrid') .
         '</button>' . mel_cgi_debrid_main($v) . mel_cgi_tpl($v, MEL_MODE_DEBRID) . '</div>' .
         '<div id="mp2p" class="xp"><p class="hint">' . mel_cgi_l('Ключ не нужен: фильмы качаются с раздачи и играют через TorrServer.',
         'No key needed: films are fetched from the swarm and play via TorrServer.') . '</p>' . mel_cgi_tpl($v, MEL_MODE_P2P) .
@@ -924,7 +924,8 @@ function mel_cgi_css()
 // Messages go in by textContent; #init has the texts (i18n), the defaults,
 // the configs of the servers by mode (confs) and the template for a new
 // config of each mode (tplNew), the source profiles (profiles: mel_cgi_profiles_data), the hidden titles (hidden:
-// mel_cgi_ht_data of $v['hidden'], settings.php puts it; none - an empty list); the script is
+// mel_cgi_ht_data of $v['hidden'], settings.php puts it; none - an empty list), the names of the servers of the speed
+// tests (speed: mel_cgi_speed_init); the script is
 // cgi/settings.js, built from web/ (none readable:
 // the page without it).
 function mel_cgi_js($v)
@@ -1008,7 +1009,22 @@ function mel_cgi_js($v)
         'logSending' => mel_cgi_l('Отправляю…', 'Sending…'),
         'logCode' => mel_cgi_l('Код: %s. Сообщите его разработчику.', 'Code: %s. Give it to the developer.'),
         'logCopied' => mel_cgi_l('Скопировано', 'Copied'),
-        'logNotCopied' => mel_cgi_l('Не скопировалось: перепишите код выше', 'Not copied: copy the code above by hand')) +
+        'logNotCopied' => mel_cgi_l('Не скопировалось: перепишите код выше', 'Not copied: copy the code above by hand'),
+        // "Скорость интернета" (web/src/speed.ts): the button while a test goes (%d of %d: the requests of a service), the
+        // time left, "Проверить снова"; the speed (a no-break space before the unit) and what it is enough for (the
+        // scale: from 100, 25, 10 Mbps, less); the answers of Yandex Internetometer.
+        'speedChecking' => mel_cgi_l('Проверка', 'Checking'),
+        'speedCheckingOf' => mel_cgi_l('Проверка: %d из %d', 'Checking: %d of %d'),
+        'speedLeft' => mel_cgi_l('Осталось около %d с', 'About %d s left'),
+        'speedAgain' => mel_cgi_l('Проверить снова', 'Check again'),
+        'speedMbps' => mel_cgi_l("%d\xc2\xa0Мбит/с", "%d\xc2\xa0Mbps"),
+        'speedRemux' => mel_cgi_l('Хватит для 4K Remux', 'Enough for 4K Remux'),
+        'speedWebdl' => mel_cgi_l('Хватит для 4K WEB-DL и 1080p Remux', 'Enough for 4K WEB-DL and 1080p Remux'),
+        'speedHd' => mel_cgi_l('Хватит для 1080p', 'Enough for 1080p'),
+        'speedLow' => mel_cgi_l('Мало для 1080p', 'Not enough for 1080p'),
+        'speedNet' => mel_cgi_l('Скорость интернета: %s', 'Internet speed: %s'),
+        'speedOffline' => mel_cgi_l('Нет подключения к интернету', 'No internet connection'),
+        'speedYaCut' => mel_cgi_l('Серверы Яндекса не загружаются', 'Yandex servers aren\'t loading')) +
         // The lines of the main screen (mel_cgi_rows), the source profiles (lib/profiles.php).
         mel_cgi_home_texts() + mel_cgi_profile_texts();
     $js = dirname(dirname(__FILE__)) . '/settings.js';
@@ -1017,7 +1033,8 @@ function mel_cgi_js($v)
         return '';
     $init = json_encode(array('i18n' => $t, 'jacredDefault' => MEL_JACRED_DEFAULT,
         'tplNew' => array(MEL_MODE_DEBRID => $v['tpl_new'], MEL_MODE_P2P => $v['tpl_p2p_new']), 'confs' => mel_cgi_aio_confs($v),
-        'profiles' => $v['prof'], 'hidden' => isset($v['hidden']) ? $v['hidden'] : mel_cgi_ht_data('')));
+        'profiles' => $v['prof'], 'hidden' => isset($v['hidden']) ? $v['hidden'] : mel_cgi_ht_data(''),
+        'speed' => mel_cgi_speed_init()));
     // JSON_HEX_TAG for "<" (PHP 5.3 has none): no "</script>" or "<!--" in the element; "<" is only in strings.
     return '<script type="application/json" id="init">' . str_replace('<', '\\u003c', $init) . '</script><script>' .
         $js . '</script>';
@@ -1070,6 +1087,48 @@ function mel_cgi_saved_on_dune($n = 0)
 function mel_cgi_rows_later()
 {
     return mel_cgi_l('Ряды обновятся при следующем открытии каталога.', 'The rows change the next time the catalog opens.');
+}
+
+// The link under the key of Debrid $k (rd, tb) on #src to its speed test (#<k>speed): hidden, the script shows it.
+function mel_cgi_speed_link($k, $text)
+{
+    return '<p class="hint" id="' . $k . 'sk" hidden><a href="#' . $k . 'speed">' . $text . '</a></p>';
+}
+
+// A speed test $k (ya, tb, rd; lib/speed.php measures, web/src/speed.ts runs it): the phrase before it (#<k>sp), the
+// box of its answer (#<k>so), its button (#<k>sb; hidden, the script shows it: no test without the script), the time
+// left while it goes (#<k>sl).
+function mel_cgi_speed_test($k, $sub, $button)
+{
+    return '<p class="sub" id="' . $k . 'sp">' . $sub . '</p><div id="' . $k . 'so" aria-live="polite"></div>' .
+        '<button type="button" id="' . $k . 'sb" class="btn" hidden>' . $button . '</button><p class="hint c" id="' . $k .
+        'sl" hidden></p>';
+}
+
+// "Скорость интернета" (#speed, in "Ещё" of the main screen) and its three tests, each back to it: the lines of the
+// tests (#r<screen>, its dot #d<screen>, its value #v<screen>: before a test, how long it takes; the script writes the
+// result there, only till the page reloads).
+function mel_cgi_speed_screens()
+{
+    $check = mel_cgi_l('Проверить', 'Check');
+    $rows = array('yaspeed' => array(mel_cgi_l('Яндекс Интернетометр', 'Yandex Internetometer'),
+        mel_cgi_l('Около 10 секунд', 'About 10 seconds')),
+        'tbspeed' => array('TorBox', mel_cgi_l('Выбор сервера · около минуты', 'Server choice · about a minute')),
+        'rdspeed' => array('Real-Debrid', mel_cgi_l('3 сервера · около 30 секунд', '3 servers · about 30 seconds')));
+    $list = '';
+    foreach ($rows as $id => $x)
+        $list .= '<a class="row" id="r' . $id . '" href="#' . $id . '"><span class="dot none" id="d' . $id . '"></span>' .
+            '<span class="rt"><span class="t">' . $x[0] . '</span><span class="v" id="v' . $id . '">' . $x[1] . '</span></span>' .
+            '<span class="chev">›</span></a>';
+    return mel_cgi_screen('speed', '<p class="sub">' . mel_cgi_l('Проверка идёт на Дюне.', 'The test runs on the Dune.') . '</p>' .
+            '<div class="list">' . $list . '</div>') .
+        mel_cgi_screen('yaspeed', mel_cgi_speed_test('ya', mel_cgi_l('Скорость загрузки с серверов Яндекса. Займёт около 10 секунд.',
+            'Download speed from Yandex servers. Takes about 10 seconds.'), $check), 'speed') .
+        mel_cgi_screen('tbspeed', mel_cgi_speed_test('tb', mel_cgi_l('Скорость загрузки с серверов TorBox в Европе, Bunny и ' .
+            'Cloudflare. Займёт около минуты.', 'Download speed from TorBox servers in Europe, Bunny and Cloudflare. Takes about ' .
+            'a minute.'), mel_cgi_l('Проверить серверы', 'Check servers')), 'speed') .
+        mel_cgi_screen('rdspeed', mel_cgi_speed_test('rd', mel_cgi_l('Скорость загрузки с серверов Real-Debrid. Займёт около 30 секунд.',
+            'Download speed from Real-Debrid servers. Takes about 30 seconds.'), $check), 'speed');
 }
 
 // "Отправить лог" of the screen #log under "Скачать лог": hidden, the script (sendlog.ts) shows it, posts a=log_send.
@@ -1159,7 +1218,7 @@ function mel_cgi_form($t, $v, $errors, $saved, $imported = 0, $rows = false)
         mel_cgi_screen('dl', '<p class="sub">' . mel_cgi_l('На Дюне в списке раздач и в списке Lampac: Меню → «Скачать на сервер».',
             'On the Dune, in the list of releases and the Lampac list: Menu → "Download to server".') . '</p>' . mel_cgi_servers($v['servers'])) .
         mel_cgi_screen('adv', mel_cgi_toggle_cards('no_torrents', 'xt') . mel_cgi_markers_block($v) . mel_cgi_toggle_block('no_color_keys', $v)) .
-        mel_cgi_screen('bak', mel_cgi_backup($t, $v)) .
+        mel_cgi_screen('bak', mel_cgi_backup($t, $v)) . mel_cgi_speed_screens() .
         mel_cgi_screen('log', '<p class="sub">' . mel_cgi_l('С последнего включения Дюны; адреса и ключи скрыты — можно переслать разработчику.',
             'Since the Dune was last switched on; addresses and keys hidden: fine to send to the developer.') . '</p>' .
             '<a class="btn ghost" href="settings?t=' . mel_cgi_h($t) . '&amp;a=log">' . mel_cgi_l('Скачать лог', 'Download the log') . '</a>' .

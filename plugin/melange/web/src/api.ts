@@ -6,6 +6,8 @@ export type Check = { ok: boolean; level: string; msg: string };
 export type SrvCheck = { ok: boolean; msg: string; lines: string[] };
 // count: of releases found (n), as shown; badFormat: the address, key or id is of a wrong form (bad: "format").
 export type JrSpeed = { ok: boolean; msg: string; count: string; ms: number; badFormat?: true };
+// a=cdn_speed: st - ok (downloaded), cut (a connection, too little data), off (no connection); mbps - whole Mbps, 0 but ok.
+export type CdnSpeed = { st: "ok" | "cut" | "off"; mbps: number };
 
 export type SaveNote = { level: string; msg: string };
 // field: the name= of the form field the error is about (s<n>_url: of server block n; of a pair, the first one), null: none.
@@ -97,6 +99,12 @@ function parseJrSpeed(json: Json): JrSpeed | null {
   const speed: JrSpeed = { ok: json.ok, msg: String(json.msg), count: String(json.n), ms: Number(json.ms) };
   if (json.bad === "format") speed.badFormat = true;
   return speed;
+}
+
+// ok false (s or n not of the whitelist: none the page sends) or another shape: no answer.
+function parseCdnSpeed(json: Json): CdnSpeed | null {
+  if (json.ok !== true || (json.st !== "ok" && json.st !== "cut" && json.st !== "off") || typeof json.mbps !== "number") return null;
+  return { st: json.st, mbps: json.st === "ok" ? json.mbps : 0 };
 }
 
 // The items of a list that are objects, each through parse (others skipped).
@@ -280,6 +288,8 @@ export function createApi(base: string | null, hooks: ApiHooks) {
     srvCheck: (fields: string) => post("&a=srv_check&ajax=1", fields, parseSrvCheck),
     // target: b=<id> or b=&url=…&key=…; probe: 0..2.
     jrSpeed: (target: string, probe: number) => post("&a=jr_speed&ajax=1", target + "&q=" + probe, parseJrSpeed),
+    // A test file of the service s (ya, rd, tb) downloaded by the Dune for some seconds; n: the server of rd and tb.
+    cdnSpeed: (s: "ya" | "rd" | "tb", n = "") => post("&a=cdn_speed&ajax=1", "s=" + s + (n !== "" ? "&n=" + encodeURIComponent(n) : ""), parseCdnSpeed),
     // chosen: the field cat_rows, the answer gives it back by the rows of the server (chosen).
     catRows: (chosen: string) => post("&a=cat_rows&ajax=1", "cat_rows=" + encodeURIComponent(chosen), parseCatRows),
     // hold=1: a changed Debrid key of a source with a config is not written by it ("held" of the answer).

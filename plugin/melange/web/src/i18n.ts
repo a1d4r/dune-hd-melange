@@ -134,6 +134,22 @@ export const TEXT_KEYS = [
   "logCode",
   "logCopied",
   "logNotCopied",
+  // "Internet speed" (speed.ts): the button and the line on #speed while a test goes (%d of %d: of the requests of a
+  // service), the time left (%d: seconds), the button after it.
+  "speedChecking",
+  "speedCheckingOf",
+  "speedLeft",
+  "speedAgain",
+  // A speed: %d Mbps; what it is enough for - from 100, 25, 10 Mbps, less (speedScale).
+  "speedMbps",
+  "speedRemux",
+  "speedWebdl",
+  "speedHd",
+  "speedLow",
+  // The answers of Yandex Internetometer: the speed (%s: speedMbps), no connection at all, no data from its servers.
+  "speedNet",
+  "speedOffline",
+  "speedYaCut",
 ] as const;
 
 export type Texts = Record<(typeof TEXT_KEYS)[number], string>;

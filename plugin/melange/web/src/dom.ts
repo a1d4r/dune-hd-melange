@@ -131,8 +131,18 @@ export const EDITOR = {
 } as const;
 
 // The screens with a line on the main screen: #r<id>, its dot #d<id>, its value #v<id>; in the order of the page.
-export const ROWS = ["src", "cfg", "voices", "torr", "rows", "look", "hide", "dl", "adv", "bak", "log", "about"] as const;
+export const ROWS = ["src", "cfg", "voices", "torr", "rows", "look", "hide", "dl", "adv", "bak", "speed", "log", "about"] as const;
 export type Row = (typeof ROWS)[number];
+
+// "Internet speed" (#speed, speed.ts): the test of each service - its screen (back to #speed; its line there is
+// #r<screen>, its dot #d<screen>, its value #v<screen>), the phrase before it, the box of its answer, its button, the
+// time left; the link to it under the key of the service on #src (none: Yandex). In the order of the page.
+export const SPEED = {
+  ya: { screen: "yaspeed", phrase: "yasp", out: "yaso", button: "yasb", left: "yasl", link: null },
+  tb: { screen: "tbspeed", phrase: "tbsp", out: "tbso", button: "tbsb", left: "tbsl", link: "tbsk" },
+  rd: { screen: "rdspeed", phrase: "rdsp", out: "rdso", button: "rdsb", left: "rdsl", link: "rdsk" },
+} as const;
+export type SpeedKey = keyof typeof SPEED;
 
 export const CLS = {
   save: "save",
@@ -174,6 +184,14 @@ export const CLS = {
   chevron: "chev",
   // A box of results (aria-live).
   result: "res",
+  // The link back of a screen (its first one), a big button (its quiet look), a plate of a state (#state; the answer of a
+  // speed test) and its dot (also of a row), red: of an error (made by the script).
+  back: "back",
+  button: "btn",
+  ghost: "ghost",
+  state: "state",
+  dot: "dot",
+  no: "no",
 } as const;
 
 // The data- attributes the page has for the script.

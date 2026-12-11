@@ -22,10 +22,12 @@ import { setupSave } from "./save";
 import { bindEyes, maskSecrets } from "./secrets";
 import { setupSendLog } from "./sendlog";
 import { setupServerChecks, setupServers } from "./servers";
+import { setupSpeed } from "./speed";
 
 // Written by mel_cgi_js(). i18n and jacredDefault: always written, checked by isInit() (else #init is broken);
 // confs: {<mode>: {<value of a server option>: {cfg, login, pass, tpl, url?}}}, tplNew: the template for a new config;
-// both checked by createConfs(); profiles: the sources (parseProfiles); hidden: the hidden titles (parseHidden).
+// both checked by createConfs(); profiles: the sources (parseProfiles); hidden: the hidden titles (parseHidden); speed:
+// the names of the servers of the speed tests (rd: [[id, name]...], tb: {region: name}; for speedsrv.ts).
 export interface Init {
   i18n: Texts;
   jacredDefault: string;
@@ -33,6 +35,7 @@ export interface Init {
   confs?: unknown;
   profiles?: unknown;
   hidden?: unknown;
+  speed?: unknown;
 }
 
 function isInit(json: unknown): json is Init {
@@ -76,6 +79,7 @@ function setupForm(page: Page, init: Init): void {
   setupChecks(page, api, lock);
   setupServerChecks(page, api, lock);
   setupJacredSpeed(page, api, lock);
+  setupSpeed(page, api, lock);
   profiles = setupProfiles(page, api, lock, bar, init.profiles);
   setupSave(page, api, lock, aio, setupMarks(page, servers, debrid), bar, home, changed, profiles);
   setupRows(page, api, changed);

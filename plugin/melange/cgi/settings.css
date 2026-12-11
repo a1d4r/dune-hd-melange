@@ -31,6 +31,7 @@ h2{font-size:22px;font-weight:500;margin:2px 0 6px}
 .dot.ok{background:var(--ok)}
 .dot.warn{background:var(--warn)}
 .dot.none{background:none}
+.dot.no{background:var(--err)}
 .state{display:flex;gap:10px;align-items:flex-start;padding:12px 16px;border-radius:14px;font-size:15px}
 .state p{margin:0}
 .state b{font-weight:500}
@@ -39,6 +40,8 @@ h2{font-size:22px;font-weight:500;margin:2px 0 6px}
 .state.ok .dot{background:var(--ok)}
 .state.warn{background:var(--warnbg)}
 .state.warn .dot{background:var(--warn)}
+.state.err .dot{background:var(--err)}
+#yaspeed .state,#tbspeed .state,#rdspeed .state{margin:16px 0 0}
 .choice{display:grid;gap:8px;margin:10px 0 0}
 .opt{display:flex;gap:12px;align-items:center;margin:0;padding:12px 16px;background:var(--surf);border:1.5px solid var(--line);border-radius:14px;color:var(--ink);cursor:pointer}
 .opt .r{flex:none;width:20px;height:20px;border:2px solid var(--mute);border-radius:50%}
@@ -72,6 +75,7 @@ textarea:focus{border-color:var(--acc)}
 select{width:100%;padding:12px;font-size:16px;border:1px solid var(--line);border-radius:10px;background:var(--surf);color:var(--ink)}
 .hint{margin:6px 4px 0;font-size:13px;color:var(--mute)}
 .hint.wn,.v.wn,.badge.wn{color:var(--warn)}
+.v.no,.rv.no{color:var(--err)}
 .hint.c{text-align:center}
 .res p{margin:6px 0 0}
 #msg p,.res .err,.res .ok,.res .warn{padding:10px;border-radius:10px}

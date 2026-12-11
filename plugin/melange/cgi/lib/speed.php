@@ -28,12 +28,12 @@ if (!defined('MEL_SPEED_MIN_BODY'))
 if (!defined('MEL_SPEED_MAX_REQ'))
     define('MEL_SPEED_MAX_REQ', 8);
 
-// The test files of Real-Debrid (those of real-debrid.com/speedtest): 10 GiB each, no Range.
+// The test files of Real-Debrid (those of real-debrid.com/speedtest): 10 GiB each, no Range; id => array(URL, name).
 function mel_cgi_speed_rd()
 {
-    return array('ams' => 'https://45.download.real-debrid.com/speedtest/testDefault.rar',
-        'rbx' => 'https://rbx.download.real-debrid.com/speedtest/test.rar',
-        'cf' => 'https://45.download.real-debrid.cloud/speedtest/testCloudflare.rar');
+    return array('ams' => array('https://45.download.real-debrid.com/speedtest/testDefault.rar', mel_cgi_l('Амстердам', 'Amsterdam')),
+        'rbx' => array('https://rbx.download.real-debrid.com/speedtest/test.rar', mel_cgi_l('OVH, Франция', 'OVH, France')),
+        'cf' => array('https://45.download.real-debrid.cloud/speedtest/testCloudflare.rar', 'Cloudflare'));
 }
 
 // The regions of TorBox measured by default, when the list has them.
@@ -42,12 +42,19 @@ function mel_cgi_speed_tb_def()
     return array('ceur', 'weur', 'neur', 'nord', 'seur', 'hare', 'erth');
 }
 
-// The names of the servers: rd - by id, tb - by region (one not here: its code in capitals).
-function mel_cgi_speed_names($what)
+// #init.speed of the page (mel_cgi_js): rd - [[id, name]...] in the order of the test, tb - region => name (one not
+// here: the script shows its code in capitals). The default set of TorBox is def of tb_servers.
+function mel_cgi_speed_init()
 {
-    if ($what === 'rd')
-        return array('ams' => mel_cgi_l('Амстердам', 'Amsterdam'), 'rbx' => mel_cgi_l('OVH, Франция', 'OVH, France'),
-            'cf' => 'Cloudflare');
+    $rd = array();
+    foreach (mel_cgi_speed_rd() as $id => $x)
+        $rd[] = array($id, $x[1]);
+    return array('rd' => $rd, 'tb' => mel_cgi_speed_tb_names());
+}
+
+// The names of the regions of TorBox.
+function mel_cgi_speed_tb_names()
+{
     return array('ceur' => mel_cgi_l('Центральная Европа', 'Central Europe'),
         'weur' => mel_cgi_l('Западная Европа', 'Western Europe'),
         'neur' => mel_cgi_l('Северная Европа', 'Northern Europe'),
@@ -245,7 +252,7 @@ function mel_cgi_speed_post()
     }
     elseif ($s === 'rd' && isset($rd[$n]))
         // As the page of Real-Debrid: past a cache.
-        $urls = array($rd[$n] . '/0.' . mt_rand(100000000, 999999999) . mt_rand(100000000, 999999999));
+        $urls = array($rd[$n][0] . '/0.' . mt_rand(100000000, 999999999) . mt_rand(100000000, 999999999));
     if ($urls === null)
     {
         mel_cgi_log('speed: bad id');
