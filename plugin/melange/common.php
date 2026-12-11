@@ -26,6 +26,8 @@ define('MEL_SORT_FILE', 'list_sort');
 define('MEL_LP_SORT_FILE', 'lampac_sort');
 // In data_dir: the franchises of «Коллекция» folded or by parts (mel_coll_fold); written by the plugin only.
 define('MEL_COLL_FOLD_FILE', 'coll_fold');
+// In data_dir: the last choice of the screen "Что посмотреть" (mel_pick_state of pick.php); written by the plugin only.
+define('MEL_PICK_FILE', 'pick.json');
 // In data_dir: the main Debrid service (mel_debrid_main_read, 0.56.0); written by the
 // plugin (MENU of a list) and by the settings page, not in settings.json.
 define('MEL_DEBRID_MAIN_FILE', 'debrid_main');

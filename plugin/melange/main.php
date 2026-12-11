@@ -136,6 +136,8 @@ require_once dirname(__FILE__) . '/view_coll_wall.php';
 require_once dirname(__FILE__) . '/view_coll.php';
 require_once dirname(__FILE__) . '/view_coll_pick.php';
 require_once dirname(__FILE__) . '/view_coll_fr.php';
+// The screen "Что посмотреть": its fields, the state of the filter and its file, the blob of the address.
+require_once dirname(__FILE__) . '/pick.php';
 // "Скрыть" and the age: the file of the hidden titles, the filter of the rows.
 require_once dirname(__FILE__) . '/hidden_titles.php';
 // The tab "TV" of the main screen.
