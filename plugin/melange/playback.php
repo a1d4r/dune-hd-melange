@@ -1626,7 +1626,7 @@ function mel_relist($st, $s, $e, $hash)
     else
     {
         list($id, $cin) = mel_stream_ask($mv, $s, $e);
-        $res = mel_fetch(Mel::$settings['base'], $id, $mv['series'], $cin, array($mv['title'], $mv['native']));
+        $res = mel_fetch(Mel::$settings['base'], $id, $mv['series'], $cin, mel_mv_titles($mv));
     }
     if (isset($res['error']))
         return $res;
