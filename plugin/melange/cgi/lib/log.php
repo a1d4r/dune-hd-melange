@@ -180,8 +180,12 @@ function mel_cgi_mask_shell($s)
         array('~(nmblookup got server \')[^\']*~', '$1<host>'),
         array('~(net_scanner I: added \S+ - )[^\r\n]+~', '$1<host>'),
         array('~(Nmap scan report for )(?!<ip>)[^\s(]+~', '$1<host>'),
-        // The raw answer of nmblookup: "\tNAME <00> - B <ACTIVE>".
-        array('~^(\s+)\S[^<\r\n]*?(?=\s*<[0-9A-Fa-f]{2}> )~', '$1<host>'),
+        // The raw answer of nmblookup: "\tNAME <00> - B <ACTIVE>": the name up to its last non-space before the
+        // first "<", if that is "<NN> " (\s*+ for a \r or \n before it). All possessive, and the trailing spaces
+        // of the name go back in mel_cgi_mask_nmb: a backtracked or repeated group was quadratic, hit
+        // pcre.backtrack_limit (the line hidden) or overflowed the stack on a long line. Checked by "logmask: %d
+        // lines of 1 MB of spaces" of melange_logmask_test.php.
+        array('~^(\s++)(\S[^<\r\n]*+)(?=\s*+<[0-9A-Fa-f]{2}> )~', 'mel_cgi_mask_nmb'),
         array("~$kv\"[^\"\\r\\n]*\"?~i", '$1"<…>"'),
         array("~$kv'[^'\\r\\n]*'?~i", '$1\'<…>\''),
         array('~((?<![A-Za-z0-9_\-])(?:set-)?cookie|(?<![A-Za-z0-9_\-])(?:proxy-)?authorization)(:[ \t]*)(?!["\']<…>)[^\r\n]+~i',
@@ -192,11 +196,18 @@ function mel_cgi_mask_shell($s)
     {
         if (isset($st[2]) && preg_match($st[2], $s) === 0)
             continue;
-        $s = $st[1] === 'mel_mask_url' ? preg_replace_callback($st[0], $st[1], $s) : preg_replace($st[0], $st[1], $s);
+        $s = in_array($st[1], array('mel_mask_url', 'mel_cgi_mask_nmb'), true) ? preg_replace_callback($st[0], $st[1], $s) : preg_replace($st[0], $st[1], $s);
         if (!is_string($s))
             return "(line hidden)\n";
     }
     return $s;
+}
+
+// A name of nmblookup (mel_cgi_mask_shell): "<host>" and its trailing spaces (\s of PCRE, read from the end).
+function mel_cgi_mask_nmb($m)
+{
+    preg_match('~^\s*+~', strrev($m[2]), $t);
+    return $m[1] . '<host>' . strrev($t[0]);
 }
 
 // $s written to the stream $out.
