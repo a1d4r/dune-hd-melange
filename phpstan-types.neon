@@ -574,9 +574,8 @@ parameters:
         # res, src, vis, audio, size, langs, tracker, mark): PHPStan sums the
         # values of all shapes in a union and generalizes it past 256, and
         # MelState (gc_cols) is close to it: first the @return of
-        # mel_next_fetch. The shape weighs 27 of MelState (probe:
-        # phpstan-melstate-cap-probe.md). Bring the shape back only with
-        # MelState made lighter.
+        # mel_next_fetch. The shape weighs 27 of MelState. Bring the shape
+        # back only with MelState made lighter.
         MelGcCols: 'array<string, array{int, int}>'
         # GComps of the shell (gcomps.php). GCompAlignDef: its non-zero
         # fields only (mel_gc_align).
