@@ -2017,9 +2017,8 @@ function mel_fetch($base, $id, $series, $cin = null, $titles = array())
     {
         $r['ord'] = $i;
         $rows[$i] = mel_row_voices($r);
-        $tn += $r['tier'] ? 1 : 0;
-        // Of the tier: counted there.
-        $nn += !$r['tier'] && $r['nm'] !== '' ? 1 : 0;
+        $tn += mel_row_part($r) === 0 ? 1 : 0;
+        $nn += mel_row_part($r) === 1 ? 1 : 0;
     }
     mel_log(sprintf('streams: %d, listed: %d%s%s%s%s, memory peak %.1f MB', count($j['streams']), count($rows),
         $tn ? ", unconfirmed: $tn" : '', $nn ? ", not the film: $nn" : '', $hidden ? ", P2P hidden: $hidden" : '',

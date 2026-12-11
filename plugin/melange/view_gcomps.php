@@ -303,10 +303,10 @@ function mel_gc_lv($st)
 {
     $n = count($st['rows']);
     $t = 0;
-    while ($t < $n && !empty($st['rows'][$t]['tier']))
+    while ($t < $n && mel_row_part($st['rows'][$t]) === 0)
         $t++;
     $m = $t;
-    while ($m < $n && !empty($st['rows'][$m]['nm']))
+    while ($m < $n && mel_row_part($st['rows'][$m]) === 1)
         $m++;
     $g = array();
     $l = 0;

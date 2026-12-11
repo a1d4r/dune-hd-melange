@@ -2214,6 +2214,18 @@ function mel_rows_debrid($rows)
     return false;
 }
 
+// The part of the list row $r goes to, in this order: 0 the tier "Не подтверждены" (tier), 1 not the film (nm, not of
+// the tier), 2 the main list. The one rule of the order of the parts: mel_rows_sort, the groups of the screen
+// (mel_gc_lv), the row of a release (mel_release_row), the log of mel_fetch.
+/**
+ * @param MelRow $r
+ * @return int
+ */
+function mel_row_part($r)
+{
+    return !empty($r['tier']) ? 0 : (!empty($r['nm']) ? 1 : 2);
+}
+
 // Rows in the order of sort $key, by default descending: more seeders (a
 // Debrid list: the cached rows, then the rest), bigger, newer (smaller age);
 // 'aio' (or an unknown key) the order of the reply (ord). $rev: the other way, the
@@ -2235,7 +2247,7 @@ function mel_rows_sort($rows, $key, $rev = false)
     $part = $miss = $val = $ord = $pos = array();
     foreach ($rows as $i => $r)
     {
-        $part[] = !empty($r['tier']) ? 0 : (!empty($r['nm']) ? 1 : 2);
+        $part[] = mel_row_part($r);
         if ($key === 'seeds')
             $v = $deb ? ($r['cached'] === true ? 1 : 0) : $r['seeders'];
         else if ($key === 'size')

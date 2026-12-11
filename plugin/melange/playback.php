@@ -1663,7 +1663,7 @@ function mel_release_row($rows, $hash, $s, $e, $n = 0)
         if ($hash === '' || !in_array($hash, mel_row_rels($r), true))
             continue;
         $ep = $e < 1 || mel_has_ep($r, $s, $e, $n);
-        $rank = ($ep ? 2 : 0) + (empty($r['tier']) && empty($r['nm']) ? 1 : 0);
+        $rank = ($ep ? 2 : 0) + (mel_row_part($r) === 2 ? 1 : 0);
         if ($rank <= $best)
             continue;
         $best = $rank;
