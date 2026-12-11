@@ -2006,16 +2006,18 @@ function mel_gc_hints($st, $lv, $tt, $sel)
 
 // The record of the screen of the list of rid $rid under an overlay (MelOvlScreen, kit_ovl.php), of its full view too
 // (mel_gc_folder_view): owner the rid, its action map $acts (mel_gc_screen) with the keys Fav 2, Fav 1 and search
-// mel_mlv_keys adds (the close puts the map back whole by change_behaviour; no RETURN), no timer, its sel_state $sel.
+// mel_mlv_keys adds (the close puts the map back whole by change_behaviour; no RETURN), its timer $timer (null none;
+// the online list: mel_lpv_screen), its sel_state $sel.
 /**
  * @param string $rid
  * @param array<string, MelAction> $acts
  * @param string|null $sel
+ * @param array<string, int>|null $timer
  * @return MelOvlScreen
  */
-function mel_gc_scr($rid, $acts, $sel)
+function mel_gc_scr($rid, $acts, $sel, $timer = null)
 {
-    return array('owner' => $rid, 'map' => $acts + mel_mlv_key_acts("streams:$rid"), 'timer' => null, 'sel' => $sel);
+    return array('owner' => $rid, 'map' => $acts + mel_mlv_key_acts("streams:$rid"), 'timer' => $timer, 'sel' => $sel);
 }
 
 // The record (mel_gc_scr) of live list $st as its view has it - the online list (lp_on: mel_lpv_screen), else the list
@@ -2031,12 +2033,13 @@ function mel_gc_scr($rid, $acts, $sel)
  */
 function mel_gc_scr_live($st, $raw, $keep = false)
 {
+    $timer = null;
     if (!empty($st['lp_on']) && isset($st['lp']))
     {
         list($sel, $top) = mel_lpv_pos($st['lp'], $raw);
         if ($keep)
             Mel::$state['lp']['gc'] = array($sel, $top);
-        list($acts) = mel_lpv_screen($st, mel_lpv_lines($st['lp']));
+        list($acts, , $timer) = mel_lpv_screen($st, mel_lpv_lines($st['lp']));
     }
     else
     {
@@ -2045,7 +2048,7 @@ function mel_gc_scr_live($st, $raw, $keep = false)
             Mel::$state['gc'] = array($sel, $top);
         list($acts) = mel_gc_screen($st, $sel);
     }
-    return array(mel_gc_scr($st['rid'], $acts, mel_gc_state($sel, $top)), $sel, $top);
+    return array(mel_gc_scr($st['rid'], $acts, mel_gc_state($sel, $top), $timer), $sel, $top);
 }
 
 // The record (mel_gc_scr) of the screen of a list gone (replaced, php_server restarted) by its rid $rid: the keys every

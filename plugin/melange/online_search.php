@@ -707,7 +707,7 @@ function mel_lpv_result($run)
     unset($ns['lp_note']);
     mel_log("$tag -> the list, the cursor on row $sel of the list" .
         ($pin >= 0 ? ', ' . ($rows[$pin]['key'] === $run['key'] ? 'the row of the record' : 'the balancer of the record') .
-        (mel_lpv_no_e($v, $v['rows'][$pin]) ? ' (hidden: no episode, near it)' : '') : ''));
+        (mel_lpv_no_e($v, $v['rows'][$pin], mel_lpv_eps_done($v)) ? ' (hidden: no episode, near it)' : '') : ''));
     if ($run['how'] === 'open')
         return mel_lpv_open($ns);
     return mel_list_replace($ns, $run['how'] === 'chosen' ? 3 : 1);
