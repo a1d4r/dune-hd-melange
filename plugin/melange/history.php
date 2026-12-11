@@ -158,7 +158,9 @@ function mel_wh_last($dune_id)
  */
 function mel_wh_last_visit($w, $dune_id, &$acc)
 {
-    list($s) = mel_wh_match($w, $dune_id) ? mel_wh_rec($w) : array(0);
+    if (!mel_wh_match($w, $dune_id))
+        return false;
+    list($s) = mel_wh_rec($w);
     if ($s > 0)
         $acc[] = $w;
     return (bool)$acc;
