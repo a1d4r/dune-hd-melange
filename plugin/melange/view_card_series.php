@@ -35,7 +35,7 @@ function mel_oc_prog($c, $prog, $ep)
 
 // The episode to offer of a series card (mel_wh_pick of its history and its marks by the episodes
 // of the meta, those not out too; without the meta as play_action without season_numbers): q, e - as
-// asked, s - the season of the meta (0: none has it); hash, key, prof (the profile of the record, v2), kind of
+// asked, s - the season of the meta (-1: none has it; 0 the specials); hash, key, prof (the profile of the record, v2), kind of
 // mel_wh_pick. The history of the card $hid (H of its copies on the disk, mel_oc_lib: else the card of the Dune), the
 // native records of the files of the library by their episodes $fix (mel_oc_lib_eps, mel_wh_fix_se) - both given by
 // every caller (mel_oc_lib_pick for a card with no layout): the screen, "Смотреть из…" and the link offer one episode.
@@ -52,9 +52,9 @@ function mel_oc_pick($c, $fix, $hid)
     $h = $hid;
     $st = $h !== '' ? mel_wh_series($h, mel_wh_marked_set(), $fix) : array(null, array(), array());
     $p = mel_wh_pick($st, $h, $m ? mel_cm_lists($m) : array());
-    $s = $m ? mel_cm_season_of($m, $p['s'], $p['e']) : 0;
+    $s = $m ? mel_cm_season_of($m, $p['s'], $p['e']) : -1;
     mel_log('card: own series: ' . ($p['rec'] !== '' ? "{$p['rec']}, " : '') . "S{$p['s']}E{$p['e']}, {$p['why']}" .
-        ($m && $s !== $p['s'] ? ", season $s of the meta" : ''));
+        ($m && $s !== $p['s'] ? ($s < 0 ? ', not in the meta' : ", season $s of the meta") : ''));
     return array(array('q' => $p['s'], 'e' => $p['e'], 's' => $s, 'hash' => $p['hash'], 'key' => $p['key'],
         'prof' => $p['prof'], 'kind' => $p['kind']), $st[1]);
 }
