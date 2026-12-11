@@ -252,6 +252,8 @@ parameters:
         # voice_langs: mel_row_langs of a row of a list (mel_list_state, main.php).
         # tracks_jr: its tracks are those of JacRed, its subtitles too but for the languages of its name (mel_fill_tracks, jacred.php).
         # tier, tier_why: a row of the tier "Не подтверждены" and its reason (mel_row).
+        # nm: of a movie not the film, the word of its file name that tells it, '' none (mel_nm_word, parse.php); nm_known:
+        # false - a name of no video extension, nm unknown (mel_row_keep_marks, parse.php).
         MelRow: '''
             array{
                 url: string,
@@ -295,7 +297,9 @@ parameters:
                 nf_rels?: list<string>,
                 tracks_jr?: bool,
                 tier: bool,
-                tier_why: MelTierWhy|null
+                tier_why: MelTierWhy|null,
+                nm: string,
+                nm_known: bool
             }
         '''
         # The card of play_action (mel_movie, main.php); own_card: of a list opened from the own card (aio_own_card of movie_str, mel_oc_watch); cin: the
@@ -303,7 +307,8 @@ parameters:
         # episodes of a list from the own card, "s:e" => title (mel_titles_valid); tmdb: the digits of its TMDB (a series: of
         # tmdbtv_id), the releases of a card of no IMDb (mel_rel_id); of "Continue" of a copy on the disk that of the title of
         # the index (mel_lib_resume, mel_lib_resume_ep), the own card of its copies by it (mel_lib_win_card); rel_tmdb: an
-        # IMDb the catalog matched, the releases by tmdb (mel_rel_id).
+        # IMDb the catalog matched, the releases by tmdb (mel_rel_id); en: the English title of the tile of the own card
+        # (aio_en_title), a title of the card for the rows not of the film (mel_mv_titles).
         MelMovie: '''
             array{
                 series: bool,
@@ -321,7 +326,8 @@ parameters:
                 rel_tmdb?: bool,
                 lpv_key?: string,
                 cin: list<array{int, int, int}>,
-                titles?: array<string, string>
+                titles?: array<string, string>,
+                en?: string
             }
         '''
         # The state of a series by its history (mel_wh_series, history.php): the latest
@@ -350,7 +356,7 @@ parameters:
         # A stream list (Mel::$state, mel_list_state, main.php), rows in the order
         # of sort (mel_sort_keys), reversed by sort_rev; rows may be empty from
         # 0.58.0 (a source profile with no streams, mel_gc_src); gc (sel, top:
-        # the last cursor, of the lines of mel_gc_lv), gc_new, gc_prog, gc_cols, gc_errn (the count of the errors drawn), tier_open (the group "Не подтверждены" unfolded): of view_gcomps.php.
+        # the last cursor, of the lines of mel_gc_lv), gc_new, gc_prog, gc_cols, gc_errn (the count of the errors drawn), tier_open (the group "Не подтверждены" unfolded), nm_open (the group of the rows not of the film unfolded): of view_gcomps.php.
         # src_errors: the reasons of the last source that failed (mel_src_releases), of "Ошибки аддонов" of its dialog.
         MelState: '''
             array{
@@ -370,6 +376,7 @@ parameters:
                 gc_cols?: MelGcCols,
                 gc_errn?: int,
                 tier_open?: bool,
+                nm_open?: bool,
                 pack_only?: bool,
                 pack_map?: array<int, array<int, int>>,
                 lp?: MelLpView,
@@ -567,12 +574,15 @@ parameters:
                 video: string, audio: string, voices: string, subs: string, langs: string,
                 trackers: string, addon: string, flip: string, actions: string, details: string,
                 sort_aio: string, sort_seeds: string, sort_cached: string, sort_size: string, sort_date: string, errors: string,
-                tier: string, tier_card: string, tier_show: string, tier_hide: string, check: string
+                tier: string, tier_card: string, tier_show: string, tier_hide: string, check: string,
+                nm: string, nm_card: string, nm_why: string
             }
         '''
-        # The lines of the list screen over its rows (mel_gc_lv, view_gcomps.php): rows of the tier (first in the
-        # rows), the group of them unfolded, rows, lines.
-        MelGcLv: 'array{t: int, o: bool, n: int, l: int}'
+        # The lines of the list screen over its rows (mel_gc_lv, view_gcomps.php): the groups at the top with rows, in
+        # order (MelGcGroup), the first row of the main list, rows, lines.
+        MelGcLv: 'array{g: list<MelGcGroup>, m: int, n: int, l: int}'
+        # A group of mel_gc_lv: the tier or the rows not of the film, its first row, its rows, unfolded, its line.
+        MelGcGroup: 'array{k: string, r: int, c: int, o: bool, h: int}'
         # Columns of the list (mel_gc_cols, view_gcomps.php): x and width;
         # an empty column is not there; mark: of the history icon.
         # A general array, not a shape of the 9 columns (icon always there;

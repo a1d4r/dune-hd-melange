@@ -9,8 +9,9 @@
 // remote with them), the name of the source at the right; under the list the hint line (P+ P-, <- ->, MENU
 // "Actions", INFO "Details") and "1 / 60" at the right. The plugin draws and moves the selection (the blue plate
 // row_on) itself with change_gcomps; the position travels in sel_state {"sel":N,"top":T}, N and T of the lines of
-// the screen (mel_gc_lv): the rows of the tier "Не подтверждены" (first in the rows) under a line of their group
-// at the top, shown when it is unfolded; every action takes its row of the rows by mel_gc_row_of.
+// the screen (mel_gc_lv): the rows of the tier "Не подтверждены" (first in the rows), then those not of the film,
+// each under a line of their group at the top, shown when it is unfolded; every action takes its row of the rows by
+// mel_gc_row_of.
 // Reads Mel (state, settings), writes the cursor keys of Mel::$state;
 // mel_gc_sort replaces it by the list sorted anew.
 // PHP 5.3.6, firmware API only.
@@ -105,7 +106,8 @@ function mel_gc_text($lang)
         'sort_date' => mel_tr($lang, 'gc_sort_date'), 'errors' => mel_tr($lang, 'gc_errors'),
         'tier' => mel_tr($lang, 'gc_tier'), 'tier_card' => mel_tr($lang, 'gc_tier_card'),
         'tier_show' => mel_tr($lang, 'gc_tier_show'), 'tier_hide' => mel_tr($lang, 'gc_tier_hide'),
-        'check' => mel_tr($lang, 'gc_tier_check'));
+        'check' => mel_tr($lang, 'gc_tier_check'), 'nm' => mel_tr($lang, 'gc_nm'),
+        'nm_card' => mel_tr($lang, 'gc_nm_card'), 'nm_why' => mel_tr($lang, 'gc_nm_why'));
 }
 
 // The cache status of row $r: "В кэше <service>" (a file cached on several:
@@ -271,7 +273,7 @@ function mel_gc_pos($st, $raw)
     return $p ? $p : mel_gc_cursor(mel_gc_first($lv), $lv['l']);
 }
 
-// The row of $st['rows'] under the cursor of list $st (mel_gc_pos of sel_state $raw), -1 on the line of the group.
+// The row of $st['rows'] under the cursor of list $st (mel_gc_pos of sel_state $raw), -1 on the line of a group.
 /**
  * @param MelState $st
  * @param mixed $raw
@@ -283,12 +285,16 @@ function mel_gc_row_now($st, $raw)
     return mel_gc_row_of(mel_gc_lv($st), $sel);
 }
 
-// --- The tier "Не подтверждены": the lines of the screen over the rows.
+// --- The groups at the top of the list: the tier "Не подтверждены", then the rows not of the film; the lines of the
+// screen over the rows.
 
-// The lines of list $st: its rows of the tier come first (mel_rows_sort), so their number is enough; with one the first
-// line is that of their group, its rows under it when it is unfolded, then the rows of the main list. Unfolded:
-// 'tier_open' of the state (ENTER on the line of the group, mel_gc_put_cursor of a row of it); always without a row of
-// the main list. -> array(t: rows of the tier, o: unfolded, n: rows, l: lines).
+// The lines of list $st: its rows of the groups come first, in their order (mel_rows_sort): those of the tier, then
+// those not of the film ('nm', not of the tier); so their numbers are enough. A group with rows has a line of its own,
+// its rows under it when it is unfolded; then the rows of the main list. Unfolded: 'tier_open' or 'nm_open' of the
+// state (ENTER on the line of the group, mel_gc_put_cursor of a row of it); always the first group without a row of the
+// main list (the tier, else the rows not of the film; mel_gc_fixed). -> array(g: the groups with rows, in order - k:
+// 'tier' or 'nm', r: their first row, c: their rows, o: unfolded, h: the line of the group; m: the first row of the
+// main list, n: rows, l: lines).
 /**
  * @param MelState $st
  * @return MelGcLv
@@ -297,13 +303,36 @@ function mel_gc_lv($st)
 {
     $n = count($st['rows']);
     $t = 0;
-    while ($t < $n && !empty($st['rows'][$t]['tier']))
+    while ($t < $n && mel_row_part($st['rows'][$t]) === 0)
         $t++;
-    $o = $t > 0 && ($t === $n || !empty($st['tier_open']));
-    return array('t' => $t, 'o' => $o, 'n' => $n, 'l' => $t === 0 ? $n : 1 + ($o ? $n : $n - $t));
+    $m = $t;
+    while ($m < $n && mel_row_part($st['rows'][$m]) === 1)
+        $m++;
+    $g = array();
+    $l = 0;
+    foreach (array(array('tier', 0, $t, !empty($st['tier_open'])), array('nm', $t, $m - $t, !empty($st['nm_open']))) as $x)
+    {
+        if ($x[2] === 0)
+            continue;
+        $o = $x[3] || ($m === $n && !$g);
+        $g[] = array('k' => $x[0], 'r' => $x[1], 'c' => $x[2], 'o' => $o, 'h' => $l);
+        $l += 1 + ($o ? $x[2] : 0);
+    }
+    return array('g' => $g, 'm' => $m, 'n' => $n, 'l' => $l + $n - $m);
 }
 
-// The row of $st['rows'] of line $j of lines $lv (mel_gc_lv), -1 the line of the group or none.
+// Whether group $gi of lines $lv (mel_gc_lv) is unfolded always: the first one without a row of the main list.
+/**
+ * @param MelGcLv $lv
+ * @param int $gi
+ * @return bool
+ */
+function mel_gc_fixed($lv, $gi)
+{
+    return $gi === 0 && $lv['m'] === $lv['n'];
+}
+
+// The row of $st['rows'] of line $j of lines $lv (mel_gc_lv), -1 the line of a group or none.
 /**
  * @param MelGcLv $lv
  * @param int $j
@@ -311,14 +340,19 @@ function mel_gc_lv($st)
  */
 function mel_gc_row_of($lv, $j)
 {
-    if ($lv['t'] === 0)
-        return $j >= 0 && $j < $lv['n'] ? $j : -1;
-    if ($j <= 0 || $j >= $lv['l'])
+    if ($j < 0 || $j >= $lv['l'])
         return -1;
-    return $lv['o'] ? $j - 1 : $lv['t'] + $j - 1;
+    foreach ($lv['g'] as $g)
+    {
+        if ($j === $g['h'])
+            return -1;
+        if ($g['o'] && $j <= $g['h'] + $g['c'])
+            return $g['r'] + $j - $g['h'] - 1;
+    }
+    return $j - $lv['l'] + $lv['n'];
 }
 
-// The line of row $i of lines $lv; a row of the group folded: the line of the group.
+// The line of row $i of lines $lv; a row of a group folded: the line of the group.
 /**
  * @param MelGcLv $lv
  * @param int $i
@@ -326,33 +360,56 @@ function mel_gc_row_of($lv, $j)
  */
 function mel_gc_line_of($lv, $i)
 {
-    if ($lv['t'] === 0)
-        return $i;
-    if ($lv['o'])
-        return $i + 1;
-    return $i < $lv['t'] ? 0 : $i - $lv['t'] + 1;
+    foreach ($lv['g'] as $g)
+    {
+        if ($i >= $g['r'] && $i < $g['r'] + $g['c'])
+            return $g['o'] ? $g['h'] + 1 + $i - $g['r'] : $g['h'];
+    }
+    return $i + $lv['l'] - $lv['n'];
 }
 
-// Whether line $j of lines $lv (mel_gc_lv) is that of the group of the tier.
+// The group of lines $lv (mel_gc_lv) whose line line $j is: its index in $lv['g'], -1 none.
 /**
  * @param MelGcLv $lv
  * @param int $j
- * @return bool
+ * @return int
  */
-function mel_gc_on_group($lv, $j)
+function mel_gc_group_of($lv, $j)
 {
-    return $lv['t'] > 0 && $j === 0;
+    foreach ($lv['g'] as $gi => $g)
+    {
+        if ($g['h'] === $j)
+            return $gi;
+    }
+    return -1;
 }
 
-// The line a list of lines $lv opens on: the first row of the main list (the group folded above it, or unfolded:
-// after its rows); none: the first row of the tier (the group unfolded, the line under it); no tier: the first line.
+// The line a list of lines $lv opens on: the first row of the main list (the groups folded above it, or unfolded:
+// after their rows); none: the first row of the first group (always unfolded, the line under it); no group: the first
+// line.
 /**
  * @param MelGcLv $lv
  * @return int
  */
 function mel_gc_first($lv)
 {
-    return mel_gc_line_of($lv, $lv['t'] < $lv['n'] ? $lv['t'] : 0);
+    return mel_gc_line_of($lv, $lv['m'] < $lv['n'] ? $lv['m'] : 0);
+}
+
+// List state $st with group $k ('tier', 'nm': a 'k' of mel_gc_lv) unfolded or not ($open).
+/**
+ * @param MelState $st
+ * @param string $k
+ * @param bool $open
+ * @return MelState
+ */
+function mel_gc_open_set($st, $k, $open)
+{
+    if ($k === 'tier')
+        $st['tier_open'] = $open;
+    else
+        $st['nm_open'] = $open;
+    return $st;
 }
 
 // Position of a list put in with row $sel of $n selected: the row in the
@@ -367,10 +424,11 @@ function mel_gc_cursor($sel, $n)
     return array($sel, max(0, min($sel - intval(MEL_GC_VIS / 2), $n - MEL_GC_VIS)));
 }
 
-// List state $st put in with row $sel of $st['rows'] selected (mel_finish, mel_relist): a row of the tier unfolds
-// its group ('tier_open'); -1 (or no such row): the line the list opens on (mel_gc_first). $was: the list it replaces
-// (of the same title: another episode, the request anew, the sort), its group folded or not taken over first, before
-// the lines are counted; null: none (a list opened anew, its own flag). The cursor on its line as mel_gc_cursor, and its first view ignores the shell's sel_state.
+// List state $st put in with row $sel of $st['rows'] selected (mel_finish, mel_relist): a row of a folded group
+// unfolds that group alone ('tier_open', 'nm_open'); -1 (or no such row): the line the list opens on (mel_gc_first).
+// $was: the list it replaces (of the same title: another episode, the request anew, the sort), its groups folded or
+// not taken over first, before the lines are counted; null: none (a list opened anew, its own flags). The cursor on
+// its line as mel_gc_cursor, and its first view ignores the shell's sel_state.
 /**
  * @param MelState $st
  * @param int $sel
@@ -380,12 +438,18 @@ function mel_gc_cursor($sel, $n)
 function mel_gc_put_cursor($st, $sel, $was)
 {
     if ($was !== null)
-        $st['tier_open'] = !empty($was['tier_open']);
-    $lv = mel_gc_lv($st);
-    if ($sel >= 0 && $sel < $lv['t'] && !$lv['o'])
     {
-        $st['tier_open'] = true;
-        $lv = mel_gc_lv($st);
+        $st['tier_open'] = !empty($was['tier_open']);
+        $st['nm_open'] = !empty($was['nm_open']);
+    }
+    $lv = mel_gc_lv($st);
+    foreach ($lv['g'] as $g)
+    {
+        if ($sel >= $g['r'] && $sel < $g['r'] + $g['c'] && !$g['o'])
+        {
+            $st = mel_gc_open_set($st, $g['k'], true);
+            $lv = mel_gc_lv($st);
+        }
     }
     $st['gc'] = mel_gc_cursor($sel >= 0 && $sel < $lv['n'] ? mel_gc_line_of($lv, $sel) : mel_gc_first($lv), $lv['l']);
     $st['gc_new'] = true;
@@ -1315,25 +1379,43 @@ function mel_gc_row($i, $r, $tt, $c, $on = false, $share = 0)
     return mel_gc_line($i, mel_gc_row_items($r, $tt, $c, $on, $share));
 }
 
-// Children of the line of the group of lines $lv: MelKit::group_line from the left of the first column of the plates
-// (an empty cell of the icon column first, as in a row: mel_gc_row_items), "Не подтверждены" and "4 раздачи", on the
-// line of the row.
+// The words of a group of kind $k (a 'k' of mel_gc_lv) by words $tt -> array(the label of its line, the word of its
+// card, the key of the plural of its count for mel_gc_plural, the prefix of its log): of the tier "Не подтверждены",
+// "не подтверждены", releases, "tier: "; of the rows not of the film "Трейлеры и доп. материалы", "не фильм", videos
+// (files, often of a release of the film: not releases), "not film: ".
+/**
+ * @param string $k
+ * @param MelGcText $tt
+ * @return array{string, string, string, string}
+ */
+function mel_gc_group_words($k, $tt)
+{
+    return $k === 'tier' ? array($tt['tier'], $tt['tier_card'], 'gc_rel', 'tier: ') :
+        array($tt['nm'], $tt['nm_card'], 'gc_vid', 'not film: ');
+}
+
+// Children of the line of group $gi of lines $lv: MelKit::group_line from the left of the first column of the plates
+// (an empty cell of the icon column first, as in a row: mel_gc_row_items), its label (mel_gc_group_words) and count
+// (mel_gc_group_count: "4 раздачи", "3 видео"), on the line of the row.
 /**
  * @param MelGcLv $lv
+ * @param int $gi
  * @param MelGcText $tt
  * @param MelGcCols $c
  * @param bool $on
  * @return list<MelGcComp>
  */
-function mel_gc_group_items($lv, $tt, $c, $on)
+function mel_gc_group_items($lv, $gi, $tt, $c, $on)
 {
-    $g = MelKit::list_line(array(MelKit::cell(null, $c['icon'][1]), MelKit::group_line($tt['tier'],
-        mel_gc_tier_count($tt, $lv['t']), $lv['o'], $on)), 's', 'group line', array('step' => MEL_GC_ROW_H,
+    $gr = $lv['g'][$gi];
+    list($label) = mel_gc_group_words($gr['k'], $tt);
+    $g = MelKit::list_line(array(MelKit::cell(null, $c['icon'][1]), MelKit::group_line($label,
+        mel_gc_group_count($tt, $gr['k'], $gr['c']), $gr['o'], $on)), 's', 'group line', array('step' => MEL_GC_ROW_H,
         'pad' => MEL_GC_LINE_PAD, 'px' => MEL_K_PX_ROW));
     return $g['defs'];
 }
 
-// Children of the panel of line $j (mel_gc_line) of lines $lv of list $st: the group (mel_gc_group_items) or its row
+// Children of the panel of line $j (mel_gc_line) of lines $lv of list $st: a group (mel_gc_group_items) or its row
 // (mel_gc_row_items, the share of mel_gc_share and the mark of mel_gc_seen of progress $prog).
 /**
  * @param MelState $st
@@ -1347,8 +1429,9 @@ function mel_gc_group_items($lv, $tt, $c, $on)
  */
 function mel_gc_line_items($st, $lv, $j, $tt, $c, $on, $prog)
 {
-    if (mel_gc_on_group($lv, $j))
-        return mel_gc_group_items($lv, $tt, $c, $on);
+    $gi = mel_gc_group_of($lv, $j);
+    if ($gi >= 0)
+        return mel_gc_group_items($lv, $gi, $tt, $c, $on);
     $i = mel_gc_row_of($lv, $j);
     $r = $st['rows'][$i];
     return mel_gc_row_items($r, $tt, $c, $on, mel_gc_share($prog, $r, $st), mel_gc_seen($prog, $r, $st));
@@ -1372,21 +1455,26 @@ function mel_gc_line_mk($st, $lv, $tt, $c, $prog)
     };
 }
 
-// The rules of the group of lines $lv in panel 'rows' (MelKit::list_rule: MEL_GC_PAD from the ends of a line):
-// folded, under the line of the group; unfolded, none under it, after its last row when rows of the main list follow
-// (the frames D1, E1a, C1, E2a of the owner). On the top edge of the line under it, above the plate of the focus of
-// that line.
+// The rules of the groups of lines $lv in panel 'rows' (MelKit::list_rule: MEL_GC_PAD from the ends of a line), one
+// after each group ('rule0', 'rule1'): folded, under the line of the group; unfolded, none under it, after its last
+// row; none when no line follows (the frames D1, E1a, C1, E2a of the owner; top_1_open of not-movie-group: two folded,
+// two rules). On the top edge of the line under it, above the plate of the focus of that line.
 /**
  * @param MelGcLv $lv
  * @return list<MelGcComp>
  */
 function mel_gc_rules($lv)
 {
-    // One rule at most: none without the tier or unfolded with no row of the main list.
-    if ($lv['t'] === 0 || ($lv['o'] && $lv['t'] === $lv['n']))
-        return array();
-    $r = MelKit::list_rule(mel_gc_list(), 'rule0', mel_gc_line_of($lv, $lv['t']));
-    return $r['defs'];
+    $out = array();
+    foreach ($lv['g'] as $gi => $g)
+    {
+        $j = $g['h'] + 1 + ($g['o'] ? $g['c'] : 0);
+        if ($j >= $lv['l'])
+            continue;
+        $r = MelKit::list_rule(mel_gc_list(), "rule$gi", $j);
+        $out = array_merge($out, $r['defs']);
+    }
+    return $out;
 }
 
 // Share of the release of row $r (mel_row_rel) of list $st watched before (mel_wh_progress) - of a row of several
@@ -1539,10 +1627,10 @@ function mel_gc_stack_end($top, $blocks)
 }
 
 // The fields of the card under the name, from $top (the top of their capitals), in the order of priority: "Сверка"
-// of a row of the tier ($check, mel_tier_text, in amber; '' none), video, audio, voices (of the audio tracks and the
-// name), subtitles, languages, trackers (without them the add-on, unless $addon_side: beside the poster), each up to
-// 2 lines (the voices MEL_GC_VOICES_LINES), MEL_K_GAP_S apart; the bottom of the last at $bottom at most. Video and audio
-// are always there (a dash), the others only with data. What does not fit: the last field by priority goes whole
+// of a row of the tier or not of the film ($check, mel_tier_text or gc_nm_why, in amber; '' none), video, audio, voices
+// (of the audio tracks and the name), subtitles, languages, trackers (without them the add-on, unless $addon_side:
+// beside the poster), each up to 2 lines (the voices MEL_GC_VOICES_LINES), MEL_K_GAP_S apart; the bottom of the last at
+// $bottom at most. Video and audio are always there (a dash), the others only with data. What does not fit: the last field by priority goes whole
 // (trackers or add-on, then languages), then the subtitles lose lines; "Сверка", video, audio and voices are never
 // left out so (their lines only on a card that could not hold them at all). -> list of the blocks, not yet stacked.
 /**
@@ -1716,8 +1804,10 @@ function mel_gc_card_box($st, $sel)
         $name = rtrim(mb_substr($name, 0, MEL_GC_NAME_MAX, 'UTF-8')) . "\xE2\x80\xA6";
     $blocks = array($top, MelKit::text($name, MEL_K_PX_SECONDARY, MEL_K_C_TEXT1,
         array('w' => $w, 'lines' => MEL_GC_NAME_LINES, 'ls' => MEL_GC_NAME_LH - MEL_K_PX_SECONDARY)));
+    // "Сверка": of a row of the tier its reason; of one not of the film (its group) the word of its file name.
     $check = !empty($r['tier']) && is_array($r['tier_why']) ?
-        mel_tier_text($r['tier_why'], (bool) $st['movie']['series'], $tt['lang']) : '';
+        mel_tier_text($r['tier_why'], (bool) $st['movie']['series'], $tt['lang']) :
+        ($r['nm'] !== '' ? str_replace('{w}', $r['nm'], $tt['nm_why']) : '');
     $blocks = array_merge($blocks, mel_gc_fields($r, $tt, $addon_side, $top['bottom'] - $top['top'] + MEL_K_GAP_M +
         $blocks[1]['bottom'] - $blocks[1]['top'] + MEL_K_GAP_S, MEL_GC_CARD_H - MEL_K_GAP_XS, $check));
     $gaps = array('m');
@@ -1787,40 +1877,46 @@ function mel_gc_card_group($it)
         array('w' => mel_gc_cw(), 'h' => MEL_GC_CARD_H));
 }
 
-// "4 раздачи", "13 releases": $n rows of the tier.
+// The count of $n rows of a group of kind $k (a 'k' of mel_gc_lv; mel_gc_group_words): of the tier "4 раздачи",
+// "13 releases"; of the rows not of the film "3 видео", "3 videos".
 /**
  * @param MelGcText $tt
+ * @param string $k
  * @param int $n
  * @return string
  */
-function mel_gc_tier_count($tt, $n)
+function mel_gc_group_count($tt, $k, $n)
 {
-    return "$n " . mel_gc_plural($tt['lang'], $n, 'gc_rel');
+    list(, , $pk) = mel_gc_group_words($k, $tt);
+    return "$n " . mel_gc_plural($tt['lang'], $n, $pk);
 }
 
-// The card on the line of the group of lines $lv (mel_gc_lv) of list $st, beside the poster as the card of a
-// release (mel_gc_card_top; MEL_K_GAP_S apart): "4 раздачи" in the place of the size (MEL_K_PX_LIST_LEAD, text 1),
-// "не подтверждены" in that of the status (MEL_K_PX_ROW, text 2), "ENTER — показать" (unfolded: "ENTER — свернуть";
-// MEL_K_PX_SECONDARY, text 2) - none when ENTER does nothing there (no row of the main list: the group always
-// unfolded). Nothing under the poster.
+// The card on the line of group $gi of lines $lv (mel_gc_lv) of list $st, beside the poster as the card of a
+// release (mel_gc_card_top; MEL_K_GAP_S apart): "4 раздачи" ("3 видео", mel_gc_group_count) in the place of the size
+// (MEL_K_PX_LIST_LEAD, text 1), "не подтверждены" ("не фильм") in that of the status (MEL_K_PX_ROW, text 2),
+// "ENTER — показать" (unfolded: "ENTER — свернуть"; MEL_K_PX_SECONDARY, text 2) - none when ENTER does nothing there
+// (the group always unfolded, mel_gc_fixed). Nothing under the poster.
 /**
  * @param MelState $st
  * @param MelGcLv $lv
+ * @param int $gi
  * @return MelKitItem
  */
-function mel_gc_group_box($st, $lv)
+function mel_gc_group_box($st, $lv, $gi)
 {
     $tt = mel_gc_text(mel_gc_lang($st));
+    $g = $lv['g'][$gi];
     $poster = mel_img($st['movie']['poster']) !== '';
     $o = array('w' => mel_gc_side_w($poster));
-    $b = array(MelKit::text(mel_gc_tier_count($tt, $lv['t']), MEL_K_PX_LIST_LEAD, MEL_K_C_TEXT1, $o),
-        MelKit::text($tt['tier_card'], MEL_K_PX_ROW, MEL_K_C_TEXT2, $o));
-    if ($lv['t'] < $lv['n'])
-        $b[] = MelKit::text($lv['o'] ? $tt['tier_hide'] : $tt['tier_show'], MEL_K_PX_SECONDARY, MEL_K_C_TEXT2, $o);
+    list(, $card) = mel_gc_group_words($g['k'], $tt);
+    $b = array(MelKit::text(mel_gc_group_count($tt, $g['k'], $g['c']), MEL_K_PX_LIST_LEAD, MEL_K_C_TEXT1, $o),
+        MelKit::text($card, MEL_K_PX_ROW, MEL_K_C_TEXT2, $o));
+    if (!mel_gc_fixed($lv, $gi))
+        $b[] = MelKit::text($g['o'] ? $tt['tier_hide'] : $tt['tier_show'], MEL_K_PX_SECONDARY, MEL_K_C_TEXT2, $o);
     return mel_gc_card_top($poster, MelKit::stack($b, 's', 'side'));
 }
 
-// The card of line $j of lines $lv of list $st: of the group mel_gc_group_box, of a row mel_gc_card_box.
+// The card of line $j of lines $lv of list $st: of a group mel_gc_group_box, of a row mel_gc_card_box.
 /**
  * @param MelState $st
  * @param MelGcLv $lv
@@ -1829,7 +1925,8 @@ function mel_gc_group_box($st, $lv)
  */
 function mel_gc_line_box($st, $lv, $j)
 {
-    return mel_gc_on_group($lv, $j) ? mel_gc_group_box($st, $lv) : mel_gc_card_box($st, mel_gc_row_of($lv, $j));
+    $gi = mel_gc_group_of($lv, $j);
+    return $gi >= 0 ? mel_gc_group_box($st, $lv, $gi) : mel_gc_card_box($st, mel_gc_row_of($lv, $j));
 }
 
 // Bit rate: "59 Мбит/с", "≈ 7.4 Mbps" (one decimal under 10).
@@ -1847,8 +1944,8 @@ function mel_gc_rate($bps, $approx, $lang)
         mel_tr($lang, 'rate_mbps');
 }
 
-// Line $j of lines $lv -> array(its place from 1 among the releases on the screen, their number): the lines but that
-// of the group (the group folded: those of the main list). The counter (mel_gc_counter) and the caption of INFO
+// Line $j of lines $lv -> array(its place from 1 among the releases on the screen, their number): the lines but those
+// of the groups (a group folded: none of its rows). The counter (mel_gc_counter) and the caption of INFO
 // (mel_info_open).
 /**
  * @param MelGcLv $lv
@@ -1857,8 +1954,11 @@ function mel_gc_rate($bps, $approx, $lang)
  */
 function mel_gc_place($lv, $j)
 {
-    $k = $lv['t'] > 0 ? 1 : 0;
-    return array($j - $k + 1, $lv['l'] - $k);
+    // The lines of the groups up to $j.
+    $k = 0;
+    foreach ($lv['g'] as $g)
+        $k += $g['h'] <= $j ? 1 : 0;
+    return array($j - $k + 1, $lv['l'] - count($lv['g']));
 }
 
 // The counter (mel_gc_counter) on line $j of lines $lv: its place among the releases (mel_gc_place); on the line of
@@ -1871,7 +1971,7 @@ function mel_gc_place($lv, $j)
 function mel_gc_line_counter($lv, $j)
 {
     list($p, $n) = mel_gc_place($lv, $j);
-    return mel_gc_counter(mel_gc_on_group($lv, $j) ? 0 : $p, $n);
+    return mel_gc_counter(mel_gc_group_of($lv, $j) >= 0 ? 0 : $p, $n);
 }
 
 // The width of the counter of a list of $n lines (mel_gc_counter): that of its widest counter ("88 / 60": its digits
@@ -1971,7 +2071,7 @@ function mel_gc_keys($rid, $flip)
 
 // The keys of list $st (mel_gc_keys) and the items of its hint line (MelKit::hint) with the cursor on line $sel of its
 // lines (mel_gc_lv), one for both: «P+ P−» "Прокрутка" with more lines than the screen; an episode: left and right,
-// "Серии"; MENU "Действия"; INFO "Сведения" not on the line of the group, where it does nothing.
+// "Серии"; MENU "Действия"; INFO "Сведения" not on the line of a group, where it does nothing.
 // -> array(actions, hint items).
 /**
  * @param MelState $st
@@ -1999,7 +2099,7 @@ function mel_gc_hints($st, $lv, $tt, $sel)
     if ($st['e'] > 0)
         $hint[] = array('lr', $tt['flip']);
     $hint[] = array('k_icon_menu', $tt['actions']);
-    if (!mel_gc_on_group($lv, $sel))
+    if (mel_gc_group_of($lv, $sel) < 0)
         $hint[] = array('k_key_info', $tt['details']);
     return $hint;
 }
@@ -2216,7 +2316,7 @@ function mel_gc_list_box($n, $sel, $top, $mk, $vis, $more = array())
 }
 
 // The window of the lines of list $st with the cursor on line $sel of its lines $lv, $top first on the screen, $tt its
-// words, $cols its columns (mel_gc_list_box: its lines mel_gc_line_mk, the rules of the group mel_gc_rules after them).
+// words, $cols its columns (mel_gc_list_box: its lines mel_gc_line_mk, the rules of the groups mel_gc_rules after them).
 // An empty list (the source of a profile has no streams, mel_gc_src): the error on its first line (the panel empty: no
 // line, no cursor), MEL_GC_PAD from the left.
 /**
@@ -2628,7 +2728,7 @@ function mel_sort_tag($k, $rev)
 // order, by default descending (mel_rows_sort); the key of the list's sort
 // again: the other way round. The sort kept for new lists (mel_sort_set;
 // not written: this list only); the screen replaced as by mel_refresh (a new
-// rid), the group of the tier folded or not as it was, the cursor on the line a list opens on (mel_gc_first). A bad
+// rid), the groups folded or not as they were, the cursor on the line a list opens on (mel_gc_first). A bad
 // key, a list not live: nothing.
 /**
  * @param stdClass $in
@@ -2783,8 +2883,8 @@ function mel_gc_main_menu($st, $now)
     return array('title' => mel_tr($st['lang'], 'main_title'), 'groups' => array($items));
 }
 
-// The panel "Действия" of live list $st with the cursor on row $row of its rows (-1: the line of the group of the
-// tier, no item of a release), three groups:
+// The panel "Действия" of live list $st with the cursor on row $row of its rows (-1: the line of a group, no item of
+// a release), three groups:
 //   of the release under the cursor: with mel_gc_keys_in_menu "Сведения о раздаче" (as INFO); a row with infoHash, not
 //     with "no torrents": "Смотреть через TorrServer" (mel_ts_menu), "Открыть в приложении" (mel_download) and, with a
 //     server in the settings, "Скачать на сервер" (a submenu, mel_srv_panel); 'i' of those is the row;
@@ -2863,36 +2963,41 @@ function mel_gc_menu($in)
             array('title' => $tt['actions'], 'groups' => array(array(mel_setup_item($lang)))));
     }
     list($scr, $sel) = mel_gc_scr_live($st, $raw, true);
-    // The items of a release take its row; on the line of the group (-1) none of them.
+    // The items of a release take its row; on the line of a group (-1) none of them.
     return mel_kp_open($scr, mel_gc_actions($st, mel_gc_row_of(mel_gc_lv($st), $sel)));
 }
 
-// ENTER on the line of the group of the tier of list $st (lines $lv): folded - unfolded, the cursor on its first row;
-// unfolded - folded, the cursor on its line. With no row of the main list it is always unfolded: nothing. The screen
+// ENTER on the line of group $gi of list $st (lines $lv): folded - unfolded, the cursor on its first row; unfolded -
+// folded, the cursor on its line; the other group as it was. Always unfolded (mel_gc_fixed): nothing. The screen
 // replaced from the state (a new rid), no request, as a balancer of the online list (mel_lpv_fold).
 /**
  * @param MelState $st
  * @param MelGcLv $lv
+ * @param int $gi
  * @return MelAction|null
  */
-function mel_gc_fold($st, $lv)
+function mel_gc_fold($st, $lv, $gi)
 {
-    if ($lv['t'] === $lv['n'])
+    if (mel_gc_fixed($lv, $gi))
         return null;
-    $ns = $st;
+    $g = $lv['g'][$gi];
+    $ns = mel_gc_open_set($st, $g['k'], !$g['o']);
     $ns['rid'] = mel_rid();
-    $ns['tier_open'] = !$lv['o'];
-    // Folded: the line of the group; unfolded: that of its first row.
-    $ns['gc'] = array(mel_gc_line_of(mel_gc_lv($ns), 0), 0);
+    // Folded: the line of the group; unfolded: that of its first row (the groups before it as they were: its line the
+    // same).
+    $nl = mel_gc_lv($ns);
+    $ns['gc'] = mel_gc_cursor($g['h'] + ($g['o'] ? 0 : 1), $nl['l']);
     $ns['gc_new'] = true;
-    mel_log('tier: ' . ($lv['o'] ? 'folded' : 'unfolded') . ", {$lv['t']} rows, screen replaced");
+    list(, , , $pre) = mel_gc_group_words($g['k'], mel_gc_text(mel_gc_lang($st)));
+    mel_log($pre . ($g['o'] ? 'folded' : 'unfolded') .
+        ", {$g['c']} rows, screen replaced");
     return mel_list_replace($ns);
 }
 
 // gc_move -> change_gcomps (null at an edge); gc_pick -> playback; gc_info ->
 // the details screen (back on this one, mel_gc_pos finds the line in 'gc'); from MENU
 // (mel_gc_menu) gc_info has the row in 'i', a row not in the list: outdated. All by the lines of the screen
-// (mel_gc_lv): a release by its row of $st['rows']; on the line of the group ENTER folds or unfolds it (mel_gc_fold),
+// (mel_gc_lv): a release by its row of $st['rows']; on the line of a group ENTER folds or unfolds it (mel_gc_fold),
 // INFO nothing. Under the open overlay of the list no key of its map comes here (the gate, kit_ovl.php).
 /**
  * @param stdClass $in
@@ -2924,8 +3029,9 @@ function mel_gc_input($in)
                 list($sel, $top) = mel_gc_cursor(mel_gc_line_of($lv, $i), $lv['l']);
         }
         Mel::$state['gc'] = array($sel, $top);
-        if (mel_gc_on_group($lv, $sel))
-            return $in->control_id === 'gc_pick' ? mel_gc_fold($st, $lv) : null;
+        $gi = mel_gc_group_of($lv, $sel);
+        if ($gi >= 0)
+            return $in->control_id === 'gc_pick' ? mel_gc_fold($st, $lv, $gi) : null;
         $row = mel_gc_row_of($lv, $sel);
         if ($in->control_id === 'gc_info')
             return mel_info_open($st, $row);

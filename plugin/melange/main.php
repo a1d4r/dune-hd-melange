@@ -452,7 +452,25 @@ function mel_movie($in)
     // Of the own card (mel_oc_watch): its lists, the online one too, have no "Выбрать серию".
     if (isset($m['aio_own_card']) && $m['aio_own_card'] === true)
         $mv['own_card'] = true;
+    // Of the own card: the English title of its tile (mel_oc_watch_in), a title for the rows not of the film.
+    $en = mel_str($m, 'aio_en_title');
+    if ($en !== '')
+        $mv['en'] = $en;
     return $mv;
+}
+
+// The titles of card $mv a word of which is not one of a row not of the film (mel_fetch, mel_nm_word): its title, its
+// native one, of the own card the English one of the tile.
+/**
+ * @param MelMovie $mv
+ * @return list<string>
+ */
+function mel_mv_titles($mv)
+{
+    $t = array($mv['title'], $mv['native']);
+    if (isset($mv['en']))
+        $t[] = $mv['en'];
+    return $t;
 }
 
 // The runs file of the series of IMDb $imdb in data_dir (mel_cin_save), '' without data_dir.
@@ -1904,15 +1922,17 @@ function mel_mig_run()
 // array('error' => key, 'detail' => text) - err_no_streams: no row of either; 'errors':
 // the reasons of the error streams of the reply (mel_error_streams), with the
 // rows and with err_no_streams. Asked by the numbering of Cinemeta ($cin of
-// mel_stream_ask): the rows of a wrong file of a pack (mel_cin_wrong) left out.
+// mel_stream_ask): the rows of a wrong file of a pack (mel_cin_wrong) left out. $titles: those of the card, a word of
+// them never makes a row of a movie not the film (mel_row: nm).
 /**
  * @param string $base
  * @param string $id
  * @param bool $series
  * @param array{int, int, int}|null $cin
+ * @param list<string> $titles
  * @return MelFetch
  */
-function mel_fetch($base, $id, $series, $cin = null)
+function mel_fetch($base, $id, $series, $cin = null, $titles = array())
 {
     mel_mig_run();
     $url = $base . 'stream/' . ($series ? 'series' : 'movie') . "/$id.json";
@@ -1959,7 +1979,7 @@ function mel_fetch($base, $id, $series, $cin = null)
         if ($cut)
         {
             $k = is_array($st) ? mel_merge_sized($mx, mel_merge_key($st, $mx['series'])) : null;
-            $r = ($k && mel_merge_find($mx, $k)) || $twin >= 0 ? mel_row($st, $series) : null;
+            $r = ($k && mel_merge_find($mx, $k)) || $twin >= 0 ? mel_row($st, $series, $titles) : null;
             if ($r && !mel_cin_wrong($r, $cin) && !mel_row_merge($rows, $mx, $r) && $twin >= 0)
             {
                 mel_twin_add($mx, count($rows), $st, $twin);
@@ -1968,7 +1988,7 @@ function mel_fetch($base, $id, $series, $cin = null)
             }
             continue;
         }
-        $r = is_array($st) ? mel_row($st, $series) : null;
+        $r = is_array($st) ? mel_row($st, $series, $titles) : null;
         if ($r && mel_cin_wrong($r, $cin))
         {
             $wrong++;
@@ -2006,16 +2026,17 @@ function mel_fetch($base, $id, $series, $cin = null)
             $main[] = $r;
     }
     $rows = array_slice(array_merge($main, $low), 0, MEL_MAX_ROWS);
-    $tn = 0;
+    $tn = $nn = 0;
     foreach ($rows as $i => $r)
     {
         $r['ord'] = $i;
         $rows[$i] = mel_row_voices($r);
-        $tn += $r['tier'] ? 1 : 0;
+        $tn += mel_row_part($r) === 0 ? 1 : 0;
+        $nn += mel_row_part($r) === 1 ? 1 : 0;
     }
-    mel_log(sprintf('streams: %d, listed: %d%s%s%s, memory peak %.1f MB', count($j['streams']), count($rows),
-        $tn ? ", unconfirmed: $tn" : '', $hidden ? ", P2P hidden: $hidden" : '', $wrong ? ", wrong files of packs: $wrong" : '',
-        memory_get_peak_usage() / 1048576));
+    mel_log(sprintf('streams: %d, listed: %d%s%s%s%s, memory peak %.1f MB', count($j['streams']), count($rows),
+        $tn ? ", unconfirmed: $tn" : '', $nn ? ", not the film: $nn" : '', $hidden ? ", P2P hidden: $hidden" : '',
+        $wrong ? ", wrong files of packs: $wrong" : '', memory_get_peak_usage() / 1048576));
     if ($mx['by_hash'] + $mx['by_name'] > 0)
         mel_log(sprintf('merged copies of a file on another service: %d (by infoHash %d, by name and size %d)',
             $mx['by_hash'] + $mx['by_name'], $mx['by_hash'], $mx['by_name']));
@@ -2140,9 +2161,9 @@ function mel_iso_lang($l)
 // card): a list sorted anew keeps them.
 // view_gcomps.php adds 'gc' - array(sel, top), the last cursor; 'gc_new' -
 // the first view of a replaced screen ignores the shell's sel_state; 'gc_prog'
-// - progress of the rows for their redraw; 'tier_open' - the group of the tier unfolded (mel_gc_lv), of
-// this list only: a list of another title opens without it, a new list of this one (mel_relist,
-// mel_finish, the sort, the main Debrid) takes it over (mel_gc_put_cursor). A screen replaced by a new list
+// - progress of the rows for their redraw; 'tier_open', 'nm_open' - the group of the tier, of the rows not
+// of the film unfolded (mel_gc_lv), of this list only: a list of another title opens without them, a new
+// list of this one (mel_relist, mel_finish, the sort, the main Debrid) takes them over (mel_gc_put_cursor). A screen replaced by a new list
 // sets its cursor only by mel_gc_put_cursor, else 'gc_new' is lost. The one
 // writer outside view_gcomps.php: mel_choose keeps 'gc' before it leaves.
 // mel_ts_pack_state adds 'pack_only' and 'pack_map': the one row, never shown.
@@ -2338,7 +2359,7 @@ function mel_play_action($in, $hist = null, $src = '', $scr = null)
         return mel_no_address($lang);
 
     list($id, $cin) = mel_stream_ask($mv, $s, $e);
-    $res = mel_fetch(Mel::$settings['base'], $id, $mv['series'], $cin);
+    $res = mel_fetch(Mel::$settings['base'], $id, $mv['series'], $cin, mel_mv_titles($mv));
     $only = isset($res['error']) ? mel_errors_only_dialog($lang, $res) : null;
     if ($only)
     {
