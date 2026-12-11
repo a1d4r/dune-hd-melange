@@ -738,6 +738,7 @@ function mel_gc_plural($lang, $n, $key)
 // (k_lang_multi, ...; the owner 20.11.2026, variant B). With a "+N" (more than MEL_GC_LANGS_MAX, or folded by $width) no "?" (the owner
 // 20.11.2026; the card keeps "RU?"). What does not fit $width: the flags go into the "+N" first, the plate stays.
 // -> array(flag|text|q|subs, value (flag, text, picture, badge id), width).
+// A field of the row read here goes into mel_gc_cols_key too (mel_gc_cols counts the column of the languages by it).
 /**
  * @param MelRow $r
  * @param int $width
@@ -892,6 +893,7 @@ function mel_gc_facts($st, $i)
 // the trackers get the rest if it is at least MEL_GC_TRACKER_MIN. $mark (a row of the list marked watched,
 // mel_gc_marked): the column of the history icon MEL_K_ICON_LIST_HISTORY at the right end, -s- before it (variant C of
 // the owner 04.12.2026), the rest end there.
+// A field of a row read here goes into mel_gc_cols_key too: the columns kept by it (mel_gc_cols_full) stay right.
 /**
  * @param list<MelRow> $rows
  * @param MelGcText $tt
@@ -949,23 +951,24 @@ function mel_gc_cols($rows, $tt, $mark = false)
     return $cols;
 }
 
-// The columns of list $st: those of its last full view (gc_cols, mel_gc_folder_view), else counted (mel_gc_cols) -
-// they go over all the rows, the most of a step of the cursor before.
+// The columns of list $st: those of its last full view (gc_cols, mel_gc_folder_view), else those of a full view
+// (mel_gc_cols_full) - they go over all the rows, the most of a step of the cursor before.
 /**
  * @param MelState $st
  * @return MelGcCols
  */
 function mel_gc_cols_st($st)
 {
-    return isset($st['gc_cols']) ? $st['gc_cols'] : mel_gc_cols($st['rows'], mel_gc_text(mel_gc_lang($st)),
-        mel_gc_marked($st, isset($st['gc_prog']) ? $st['gc_prog'] : array()));
+    return isset($st['gc_cols']) ? $st['gc_cols'] :
+        mel_gc_cols_full($st, mel_gc_marked($st, isset($st['gc_prog']) ? $st['gc_prog'] : array()));
 }
 
 // The key of what mel_gc_cols counts the columns of list $st with mark $mark of: its language, the mark and, of every
-// row, the fields it reads - mel_gc_seeds, the badges of mel_gc_row_badges, the size, those of mel_gc_lang_items (the
-// voices, the languages, the subtitles and their mark), whether it has a tracker, an expression or an add-on. In no
-// order: a sort keeps it. Another copy or release on top (the main Debrid, mel_row_seeded), the tracks of JacRed:
-// another key. A field mel_gc_cols reads anew goes here too.
+// row, the fields it reads - mel_gc_seeds, the badges of mel_gc_row_badges (the ids it takes them of: by it the key
+// costs 3 times as much), the size, those of mel_gc_lang_items (the voices, the languages, the subtitles and their
+// mark), whether it has a tracker, an expression or an add-on. In no order: a sort keeps it. Another copy or release
+// on top (the main Debrid, mel_row_seeded), the tracks of JacRed: another key. A field mel_gc_cols reads anew goes
+// here too.
 /**
  * @param MelState $st
  * @param bool $mark
