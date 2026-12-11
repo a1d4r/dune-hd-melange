@@ -24,6 +24,8 @@ define('MEL_LP_UID_FILE', 'lampac_uid');
 define('MEL_SORT_FILE', 'list_sort');
 // In data_dir: the order of the balancers of the online list (mel_lpv_qsort); written by the plugin only.
 define('MEL_LP_SORT_FILE', 'lampac_sort');
+// In data_dir: the franchises of «Коллекция» folded or by parts (mel_coll_fold); written by the plugin only.
+define('MEL_COLL_FOLD_FILE', 'coll_fold');
 // In data_dir: the main Debrid service (mel_debrid_main_read, 0.56.0); written by the
 // plugin (MENU of a list) and by the settings page, not in settings.json.
 define('MEL_DEBRID_MAIN_FILE', 'debrid_main');

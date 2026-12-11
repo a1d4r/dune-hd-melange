@@ -1666,6 +1666,26 @@ class MelKitBuild extends MelKitComp
         return $back['defs'];
     }
 
+    // The background of a page cut at line $line of the grid of $kind (the $back of page(); the screen of a franchise
+    // of «Коллекция»: the card of the part over the top, black under the line row): the clip "{$id}c", the screen wide,
+    // from its top down to that line, in it the panel $id of the whole screen and in it picture $url of the whole
+    // screen, no stand-in - black while it loads ('' none). A step changes the picture by the children of $id (kids of
+    // this).
+    /**
+     * @param string $id
+     * @param string $kind
+     * @param string $line
+     * @param string $url
+     * @return list<MelGcComp>
+     */
+    public static function page_cut_bg($id, $kind, $line, $url)
+    {
+        $full = mel_gc_at(1920, 1080, 0, 0);
+        $pic = $url !== '' ? array(mel_gc_image($full, $url)) : array();
+        return array(mel_gc_panel("{$id}c", mel_gc_at(1920, self::grid_line($kind, $line), 0, 0),
+            array(mel_gc_panel($id, $full, $pic)), 0));
+    }
+
     // The head of Melange on a wide page with no logo of a title (the screen of an error or a wait, the settings
     // screen): the place brand of page() ({id}_brand), the columns 1-6 l under the line top, its one block the logo by
     // what is painted of it -m- the name and $sub (MEL_K_PX_CAPTION, text 3, cut to what the logo leaves of those
