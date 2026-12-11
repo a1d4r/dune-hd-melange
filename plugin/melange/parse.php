@@ -670,12 +670,17 @@ function mel_tracker_name($tr)
 //   tier         a row of the tier "Не подтверждены" (streamData.unconfirmed of the
 //                fork of AIOStreams: a check of the title would have removed it); false:
 //                of the main list. tier_why: its reason (mel_tier_why), null when not tier
+//   nm           of a movie, not the film (a trailer, a sample, an extra): the word of its file name that tells it
+//                (mel_nm_word; none in $titles, those of the card), as the name has it; '' the film, any row of a
+//                series. A row of copies or releases: only if each has one (mel_row_merge, mel_row_absorb,
+//                mel_twin_row). A row of the tier keeps it, yet is of the tier
 /**
  * @param array<mixed> $st
  * @param bool $series
+ * @param list<string> $titles
  * @return MelRow|null
  */
-function mel_row($st, $series)
+function mel_row($st, $series, $titles = array())
 {
     $url = mel_str($st, 'url');
     $sd = mel_arr($st, 'streamData');
@@ -833,7 +838,53 @@ function mel_row($st, $series)
         'raw' => $st,
         'ord' => 0,
         'tier' => $why !== null,
-        'tier_why' => $why);
+        'tier_why' => $why,
+        'nm' => $series ? '' : mel_nm_word($file, $titles));
+}
+
+// The words of a file that is not the film (the owner 11.12.2026), a regular expression of each word: its spellings in
+// one (trailer / трейлер / трэйлер / TLR, teaser / тизер), the English with a plural "s", the Russian with the endings
+// of the cases, the words of two with one separator.
+/**
+ * @return array<string, string>
+ */
+function mel_nm_dict()
+{
+    $ru = '(?:ами|ам|ах|ов|ом|а|у|е|ы)?';
+    return array('trailer' => "trailers?|тр[еэ]йлер$ru|tlr", 'teaser' => "teasers?|тизер$ru",
+        'sample' => 'samples?', 'preview' => 'previews?', 'featurette' => 'featurettes?', 'making' => 'making[ ._-]of',
+        'deleted' => 'deleted[ ._-]scenes', 'qa' => 'q(?:&|and|[ ._-](?:&|and)[ ._-])a');
+}
+
+// The first word of mel_nm_dict in file name $file, whole (no letter nor digit on either side), any case, as the name
+// has it; a word of which any spelling is a whole word of one of $titles (of the card) never counts. '' none.
+/**
+ * @param string $file
+ * @param list<string> $titles
+ * @return string
+ */
+function mel_nm_word($file, $titles)
+{
+    $dict = mel_nm_dict();
+    $whole = '/(?<![\p{L}\p{N}])(?:%s)(?![\p{L}\p{N}])/iu';
+    // Most names have none: one match of all the words.
+    if ($file === '' || !preg_match_all(sprintf($whole, implode('|', $dict)), $file, $m))
+        return '';
+    foreach ($m[0] as $hit)
+    {
+        foreach ($dict as $re)
+        {
+            if (!preg_match('/^(?:' . $re . ')$/iuD', $hit))
+                continue;
+            foreach ($titles as $t)
+            {
+                if (preg_match(sprintf($whole, $re), $t))
+                    continue 3;
+            }
+            return $hit;
+        }
+    }
+    return '';
 }
 
 // The years of streamData.unconfirmed believed: of four digits (the screen has room for them).
@@ -1284,8 +1335,9 @@ function mel_merge_find($mx, $k)
 // Else false: $r is the next row of $rows, the caller puts it there; $mx
 // (mel_merge_start) notes it. Not merged: not cached, P2P, a copy of the same
 // service (but another add-on of it by the name: mel_row_absorb, true), a row of MEL_MERGE_MAX copies. A row of the
-// tier with a copy of the main list (either first): of the main list, counted in $mx['untier']. The size of every row
-// looked at, by its name, noted for a copy of none after it (mel_merge_sized).
+// tier with a copy of the main list (either first): of the main list, counted in $mx['untier']; so a row not of the
+// film (nm) with a copy of the film. The size of every row looked at, by its name, noted for a copy of none after it
+// (mel_merge_sized).
 /**
  * @param list<MelRow> $rows
  * @param MelMerge $mx
@@ -1332,6 +1384,9 @@ function mel_row_merge(&$rows, &$mx, $r)
             $row['tier_why'] = null;
             $mx['untier']++;
         }
+        // Not the film only if each copy is not.
+        if ($r['nm'] === '')
+            $row['nm'] = '';
         $rows[$gi] = mel_row_use($row, 0);
         $g = $mx['g'][$gi];
         $g['svcs'][] = $k['svc'];
@@ -1364,8 +1419,8 @@ function mel_row_merge(&$rows, &$mx, $r)
 // Row $r (mel_row_merge), key $k, of the file of the copy of its service of row $gi of $rows by the name (mel_merge_find:
 // 'absorb'): one of them of no infoHash (MediaFusion) - another add-on of that copy, the owner 06.12.2026. The one of an
 // infoHash stays: $r of one takes the place of a copy of none (its fields the row's, the other copies kept), else it
-// joins the copy; the add-ons of both (mel_addons_join), the languages of the file, its size and the tier as of a copy;
-// the key of the stream of no infoHash of the copy that goes in 'nf_rels' (mel_row_nf_rels).
+// joins the copy; the add-ons of both (mel_addons_join), the languages of the file, its size, the tier and nm as of a
+// copy; the key of the stream of no infoHash of the copy that goes in 'nf_rels' (mel_row_nf_rels).
 /**
  * @param list<MelRow> $rows
  * @param MelMerge $mx
@@ -1382,6 +1437,7 @@ function mel_row_absorb(&$rows, &$mx, $gi, $r, $k)
     $copies = isset($row['copies']) ? $row['copies'] : array(mel_row_copy_of($row));
     $mine = mel_row_copy_of($r);
     $tier = $row['tier'] && $r['tier'];
+    $nm = $row['nm'] !== '' && $r['nm'] !== '';
     $mx['untier'] += $row['tier'] && !$r['tier'] ? 1 : 0;
     $probed = array_values(array_unique(array_merge($row['probed_langs'], $r['probed_langs'])));
     $size = max($row['size'], $r['size']);
@@ -1421,6 +1477,8 @@ function mel_row_absorb(&$rows, &$mx, $gi, $r, $k)
         $row['tier'] = false;
         $row['tier_why'] = null;
     }
+    if (!$nm)
+        $row['nm'] = '';
     if (count($list) > 1)
     {
         $row['copies'] = $list;
@@ -1809,7 +1867,7 @@ function mel_row_hash($r)
 // cached, else its first row, what it lacks of the other rows of the infoHash (mel_twin_fill: those not cached, or of
 // a service there, mel_row_merge did not join). The row: the release of mel_twin_best ($main: the main Debrid), what it
 // lacks of the others in their order (mel_twin_fill), the trackers of all (mel_twin_trackers), the keys of the streams
-// of no infoHash of all (mel_row_nf_rels); of the main list if one of the rows is.
+// of no infoHash of all (mel_row_nf_rels); of the main list if one of the rows is, the film (nm '') too.
 /**
  * @param non-empty-list<MelRow> $m
  * @param string $main
@@ -1853,6 +1911,8 @@ function mel_twin_row($m, $main)
             $row['tier'] = false;
             $row['tier_why'] = null;
         }
+        if ($x['nm'] === '')
+            $row['nm'] = '';
         $nf = array_merge($nf, mel_row_nf_rels($x));
     }
     if ($nf)
@@ -2161,8 +2221,8 @@ function mel_rows_debrid($rows)
 // reply backwards. Stable either way: equal values keep the order of
 // AIOStreams (ord); rows without the value (no seeders, size 0, no age) go to
 // the end in that order. The rows of the tier (tier) first by any key, $rev
-// or not, then those of the main list, each part in that order: the screen
-// shows the tier as a group of its own at the top (view_gcomps.php, mel_gc_lv).
+// or not, then those not of the film (nm, not of the tier), then those of the main list, each part in that order:
+// the screen shows the tier as a group of its own at the top (view_gcomps.php, mel_gc_lv).
 /**
  * @param list<MelRow> $rows
  * @param string $key
@@ -2172,10 +2232,10 @@ function mel_rows_debrid($rows)
 function mel_rows_sort($rows, $key, $rev = false)
 {
     $deb = mel_rows_debrid($rows);
-    $tier = $miss = $val = $ord = $pos = array();
+    $part = $miss = $val = $ord = $pos = array();
     foreach ($rows as $i => $r)
     {
-        $tier[] = empty($r['tier']) ? 1 : 0;
+        $part[] = !empty($r['tier']) ? 0 : (!empty($r['nm']) ? 1 : 2);
         if ($key === 'seeds')
             $v = $deb ? ($r['cached'] === true ? 1 : 0) : $r['seeders'];
         else if ($key === 'size')
@@ -2191,7 +2251,7 @@ function mel_rows_sort($rows, $key, $rev = false)
         $pos[] = $i;
     }
     $dir = $rev ? SORT_ASC : SORT_DESC;
-    array_multisort($tier, SORT_ASC, $miss, SORT_ASC, $val, $dir, $ord, SORT_ASC, $pos, SORT_ASC, $rows);
+    array_multisort($part, SORT_ASC, $miss, SORT_ASC, $val, $dir, $ord, SORT_ASC, $pos, SORT_ASC, $rows);
     return $rows;
 }
 

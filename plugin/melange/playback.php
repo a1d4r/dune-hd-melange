@@ -1626,7 +1626,7 @@ function mel_relist($st, $s, $e, $hash)
     else
     {
         list($id, $cin) = mel_stream_ask($mv, $s, $e);
-        $res = mel_fetch(Mel::$settings['base'], $id, $mv['series'], $cin);
+        $res = mel_fetch(Mel::$settings['base'], $id, $mv['series'], $cin, array($mv['title'], $mv['native']));
     }
     if (isset($res['error']))
         return $res;
@@ -1643,7 +1643,8 @@ function mel_relist($st, $s, $e, $hash)
 // first (mel_has_ep, by its number $n too), as mel_next (a release not in the cache has its hash in every reply,
 // even a pack of another season), else any of it, else -1 (mel_gc_put_cursor: the line a list opens on); of rows
 // alike a row of the main list before one of the tier (a copy of the release there, which the rows put first, would
-// unfold the group). Found in the rows as the list has them: sorted. -> array(row, why that row)
+// unfold the group), of a row of the film before one not (nm: a sample of the release). Found in the rows as the list
+// has them: sorted. -> array(row, why that row)
 /**
  * @param list<MelRow> $rows
  * @param string $hash
@@ -1662,7 +1663,7 @@ function mel_release_row($rows, $hash, $s, $e, $n = 0)
         if ($hash === '' || !in_array($hash, mel_row_rels($r), true))
             continue;
         $ep = $e < 1 || mel_has_ep($r, $s, $e, $n);
-        $rank = ($ep ? 2 : 0) + (empty($r['tier']) ? 1 : 0);
+        $rank = ($ep ? 2 : 0) + (empty($r['tier']) && empty($r['nm']) ? 1 : 0);
         if ($rank <= $best)
             continue;
         $best = $rank;
@@ -2180,7 +2181,9 @@ function mel_has_ep($r, $s, $e, $n = 0)
 // one, else the first; 'rows' rows of the release, 'cached' of them cached with
 // a URL. First: in the order of
 // AIOStreams (ord), not of the sorted list, so that a sort never changes the
-// row (copies of a release from several add-ons). The check of a row not cached
+// row (copies of a release from several add-ons). A row not of the film (nm: a
+// sample of the release) only if the release has no row of the film; 'rows' and
+// 'cached' count it still. The check of a row not cached
 // (mel_deb_precheck) and TorrServer are the caller's, by the mode (mel_play_action
 // resume, mel_next).
 /**
@@ -2201,22 +2204,28 @@ function mel_release_pick($rows, $hash, $s, $e, $n = 0)
         $pos[] = $i;
     }
     array_multisort($ord, SORT_ASC, $pos, SORT_ASC);
+    $film = false;
+    foreach ($rows as $r)
+        $film = $film || (empty($r['nm']) && in_array($hash, mel_row_rels($r), true));
     foreach ($pos as $i)
     {
         $r = $rows[$i];
         if (!in_array($hash, mel_row_rels($r), true))
             continue;
         $p['rows']++;
-        if ($p['ts'] < 0)
+        $skip = $film && !empty($r['nm']);
+        if ($p['ts'] < 0 && !$skip)
             $p['ts'] = $i;
         if (mel_is_p2p($r))
         {
-            if ($p['p2p'] < 0)
+            if ($p['p2p'] < 0 && !$skip)
                 $p['ts'] = $p['p2p'] = $i;
             continue;
         }
         if ($r['cached'] === true)
             $p['cached']++;
+        if ($skip)
+            continue;
         if (($e < 1 || mel_has_ep($r, $s, $e, $n)) &&
             ($p['deb'] < 0 || ($r['cached'] === true && $rows[$p['deb']]['cached'] !== true)))
             $p['deb'] = $i;
