@@ -487,7 +487,7 @@ function mel_lpv_played($mv, $s, $e, $a)
         array('rid' => $st['rid'], 's' => $s, 'e' => $e) : null;
     // No tick of the background of that list under the player (mel_lpv_eps_tick).
     if (MelLpv::$played)
-        MelLpvEps::$play = true;
+        MelLpvEps::$play = $st['rid'];
     return $a;
 }
 
@@ -543,8 +543,10 @@ function mel_lpv_resume($mv, $r, $lang, $s = -1, $e = -1)
     $k = mel_lp_key_parse($r['hash']);
     $path = $k ? $k[0] : '';
     $ep = $s >= 0 ? sprintf(' S%02dE%02d', $s, $e) : '';
-    // A list of before must not take the player back to its episode (as mel_lpv_pick).
+    // A list of before must not take the player back to its episode (as mel_lpv_pick), nor keep its flag of the player:
+    // the finish of this one may come to another screen (mel_lpv_played, MelLpvEps::$play).
     MelLpv::$played = null;
+    MelLpvEps::$play = null;
     if ($mv['series'] && ($s < 1 || $e < 1))
     {
         mel_log("resume: lampac $path$ep, no such episode");

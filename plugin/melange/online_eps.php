@@ -55,10 +55,11 @@ class MelLpvEps
     // the queue of the shell meanwhile is dropped (mel_lpv_eps_stale). null none. Memory only.
     /** @var array{string, string}|null */
     public static $swap = null;
-    // The online list started the player (mel_lpv_pick, mel_lpv_played): no tick till back from it (mel_lpv_finish) - a
-    // new screen under the player would not be the one it goes back to. Memory only.
-    /** @var bool */
-    public static $play = false;
+    // The rid of the online list that started the player (mel_lpv_pick, mel_lpv_played): no tick of it till back from it
+    // (mel_lpv_finish) - a new screen under the player would not be the one it goes back to; a list of another rid (the
+    // finish came to another screen, the flag left) ticks as ever. null none. Memory only.
+    /** @var string|null */
+    public static $play = null;
 }
 
 // Row $r of view $v is of a voice known to have no episode of the view (its eps, mel_lp_season_rows, mel_lp_eps_put; e,
@@ -504,7 +505,7 @@ function mel_lpv_eps_tick($in)
         mel_log('lampac: eps: a tick of no live list, the timer off');
         return null;
     }
-    if (MelLpvEps::$play)
+    if (MelLpvEps::$play === $st['rid'])
     {
         mel_log('lampac: eps: under the player, the timer off');
         return null;

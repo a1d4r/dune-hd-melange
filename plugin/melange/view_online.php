@@ -1419,8 +1419,8 @@ function mel_lpv_finish($st)
 {
     $p = MelLpv::$played;
     MelLpv::$played = null;
-    $bg = MelLpvEps::$play;
-    MelLpvEps::$play = false;
+    $bg = MelLpvEps::$play !== null;
+    MelLpvEps::$play = null;
     if ($p && $p['rid'] === $st['rid'] && $p['s'] === $st['s'] && $p['e'] !== $st['e'])
     {
         $ns = mel_lpv_ep_state($st, $p['s'], $p['e']);
@@ -1649,7 +1649,7 @@ function mel_lpv_pick($in, $st)
     if (isset($a[0]))
         return mel_lpv_failed($st['lang'], $r, $a[0], $a[1]);
     MelLpv::$played = null;
-    MelLpvEps::$play = true;
+    MelLpvEps::$play = $st['rid'];
     return $a;
 }
 
@@ -1920,6 +1920,8 @@ function mel_lpv_input($in, $control)
     $st = Mel::$state;
     if (mel_lpv_eps_stale($in, $st))
     {
+        // Still a key: the quiet window of the new screen from now.
+        mel_lpv_eps_key();
         mel_log("lampac: $control of the screen the background replaced, not done");
         return null;
     }
