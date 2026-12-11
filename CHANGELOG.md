@@ -2,7 +2,7 @@
 
 **English version**
 
-## Unreleased
+## 0.80.0 — 11.12.2026
 - Error and message windows now have "Close" with a cross instead of "OK", like the windows over the card. On the INFO screen of a release, the "P+ P−" hint and the page counter look the same as in the release list.
 - When all balancers are off, the Lampac online list no longer shows an empty screen with a small orange line in the title row. In place of the list it says "All balancers are off" and where to turn them on: "Actions", item "Balancers". The "0 / 0" counter is gone.
 - In "Actions" of the Melange card, "Dune card" and "Melange settings" are now one group, with no line between them.
@@ -11,6 +11,7 @@
 - **Disk details in the info panel.** When a movie or series is on your disk, the info panel of the catalog shows a line of plates under the description: the disk icon with the resolution, the source, HDR, the audio with its channels, the file size and the number of copies. For a movie you started, the line describes the copy that "Watch" plays; for a series, the episode that "Continue" plays. The description then takes two lines. The line appears on every tile with the disk icon, including the "TV" tab; the "On TorrServer" row doesn't show it. The disk line in the Melange card now looks the same: a disk icon instead of the words "From disk", with the size and "2 copies — MENU" at the end.
 - In the Lampac online list, an episode no longer shows the voices known not to have it, and a balancer with no voices left disappears from the list. While the list is open, Melange checks the other voices of every balancer in the background and, once a balancer is checked, hides its voices that don't have the episode. The "N streams" counter counts only what is left. If no balancer has the episode, in place of the list it says, for example, "No source has S3 E11; the latest is E10". If the episode has none of the voices picked in the "Voice" filter, the list shows all voices with a yellow line about it, and the filter works again on episodes that have them.
 - Fixed: in the Lampac online list, ENTER, "Continue" and the next episode gave the error "no such season" on a Rezka voice other than the one the balancer shows first. The link of such a voice leads to a list of its seasons, and Melange now takes the right season from it.
+- Fixed: a movie watched for less than 2 minutes (and under 2 %) didn't get into Continue Watching in Melange, though the Dune's own row had it. Now a movie gets there as soon as you start it, as on the Dune. An episode still needs 2 minutes or 2 %.
 - **The part in focus on the franchise screen.** Above the parts of a franchise there is now a panel, as in the catalog: the logo or title, ratings, year, runtime, genres, description, the disk line and the backdrop of the part in focus. The tiles have the title and year under them. The franchise name and the line counting parts on the disk and watched are gone.
 - **Franchises as separate films.** The POP UP menu of the Collection has a new item, "Franchises as separate films": the parts of franchises go on the wall as separate tiles, and "Franchises as one tile" puts them back together. Your choice is remembered. The item is there when franchises fold into one tile: in title order, with no filter or with only movies or series picked.
 
