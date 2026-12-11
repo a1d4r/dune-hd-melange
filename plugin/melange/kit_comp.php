@@ -666,7 +666,13 @@ class MelKitComp extends MelKitLayout
             if ($g['url'] === '')
                 continue;
             $img = self::image($g['url'], $g['w'], $g['h']);
-            $img['defs'][0][GComponentDef::specific_def][GCompImageDef::alpha] = self::COPY_ALPHA;
+            $defs = array();
+            foreach ($img['defs'] as $c)
+            {
+                $c[GComponentDef::specific_def][GCompImageDef::alpha] = self::COPY_ALPHA;
+                $defs[] = $c;
+            }
+            $img['defs'] = $defs;
             // Seen: the glyph, its pads out (the row sets an item by its x0).
             $img['x0'] = MEL_K_PLATE_PAD;
             $img['x1'] = $g['w'] - MEL_K_PLATE_PAD;

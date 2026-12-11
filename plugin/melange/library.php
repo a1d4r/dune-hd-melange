@@ -2564,7 +2564,7 @@ function mel_lib_tile_file($t, $mid, $b)
             if ($rec && mel_lib_file_key($f) === $rec['key'] && ($cur === null || mel_lib_cmp_copies($f, $cur) < 0))
                 $cur = $f;
         }
-        return $best ? array($cur ? $cur : $best, count($keys)) : null;
+        return array($cur ? $cur : $best, count($keys));
     }
     if (empty(MelLib::$eps[$y]))
         return null;
