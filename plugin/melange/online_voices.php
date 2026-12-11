@@ -65,7 +65,9 @@ function mel_lpv_flt_open($in, $st)
 
 // lp_flt_done: "Готово" of the panel "Озвучка" of the online list $st (the panel itself or its submenu left with
 // another choice) with choice $c of it (mel_kp_done; none: nothing). The voices checked (an id of no voice now goes) the
-// filter, none or all of them no filter; the same as before: nothing. Else the list with it (mel_lpv_flt_set).
+// filter, none or all of them no filter; the voices of the filter before not in the panel (without the episode,
+// mel_lpv_no_e) stay in it, for the episodes they have (all checked with them: all of the panel and them). The same as
+// before and no filter held: nothing. Else the list with it (mel_lpv_flt_set).
 /**
  * @param MelState $st
  * @param MelKpChoice|null $c
@@ -86,16 +88,23 @@ function mel_lpv_flt_apply($st, $c)
         if (isset($on[mel_lpv_flt_id($x['k'])]))
             $set[$x['k']] = $x['name'];
     }
-    if (count($set) === count($g))
+    $in = array();
+    foreach ($g as $x)
+        $in[$x['k']] = true;
+    $hid = isset($st['lp']['flt']) ? array_diff_key($st['lp']['flt'], $in) : array();
+    if (count($set) === count($g) && !$hid)
     {
         mel_log('lampac: voices: all checked, no filter');
         $set = array();
     }
+    if ($set)
+        $set += $hid;
     $a = array_keys($set);
     $b = isset($st['lp']['flt']) ? array_keys($st['lp']['flt']) : array();
     sort($a);
     sort($b);
-    if ($a === $b)
+    // A filter held (mel_lpv_flt_keep): "Все озвучки" too a choice, the one held forgotten.
+    if ($a === $b && !isset($st['lp']['flt_held']))
     {
         mel_log('lampac: voices: the same');
         return null;
@@ -104,8 +113,8 @@ function mel_lpv_flt_apply($st, $c)
 }
 
 // The online list $st with filter $set (mel_lpv_voices key => name; none: all; some: all the balancers unfolded): the screen
-// replaced (a new rid), the yellow line gone; the cursor on its row (on the line of a balancer: of it) when shown, else the
-// first.
+// replaced (a new rid), the yellow line gone, a filter held (mel_lpv_flt_keep) forgotten; the cursor on its row (on the line
+// of a balancer: of it) when shown, else the first.
 /**
  * @param MelState $st
  * @param array<string, string> $set
@@ -117,7 +126,7 @@ function mel_lpv_flt_set($st, $set)
     $m = mel_lpv_mark(mel_lpv_lines($st['lp']), $sel);
     $ns = $st;
     $ns['rid'] = mel_rid();
-    unset($ns['lp']['flt']);
+    unset($ns['lp']['flt'], $ns['lp']['flt_held'], $ns['lp']['flt_held_e']);
     // A filter: the rows of its voices shown, all unfolded.
     if ($set)
     {
