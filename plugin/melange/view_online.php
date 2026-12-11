@@ -744,14 +744,15 @@ function mel_lpv_counter($v, $L, $sel)
     return mel_gc_counter(mel_lpv_all_off($v) ? 0 : $sel + 1, mel_lpv_count($L));
 }
 
-// Whether the balancers of view $v are all off: no row, none of its sources on, some found off ("Балансеры").
+// Whether the balancers of view $v are all off: no row, none of its sources on, some found off ("Балансеры"), none
+// turned on there not asked yet (its 'back': mel_lpv_srcs_view, the search anew cancelled).
 /**
  * @param MelLpView $v
  * @return bool
  */
 function mel_lpv_all_off($v)
 {
-    return !$v['rows'] && !$v['sources'] && !empty($v['off']);
+    return !$v['rows'] && !$v['sources'] && !empty($v['off']) && empty($v['back']);
 }
 
 // The state in place of the lines of a list whose balancers are all off (mel_lpv_all_off; the owner 11.12.2026), in

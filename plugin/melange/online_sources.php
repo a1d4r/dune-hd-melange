@@ -215,8 +215,8 @@ function mel_lpv_srcs_panel($st)
 
 // View $v by choice $choice (lampac_sources after "Балансеры"), no request: its sources and rows of those turned
 // off out, the others in the order of the choice (the rows of a source in their order), those asked before those
-// not ("Ещё N"), the reasons of those off out. -> array(the view; the paths of its sources turned on that were off
-// in its search: not asked, a search anew; a row of $v => its row now).
+// not ("Ещё N"), the reasons of those off out, those on but not asked in its 'back'. -> array(the view; the paths of
+// its sources turned on that were off in its search: not asked, a search anew; a row of $v => its row now).
 /**
  * @param MelLpView $v
  * @param list<MelLpChoice> $choice
@@ -239,6 +239,18 @@ function mel_lpv_srcs_view($v, $choice)
         else
             $off[] = $p;
     }
+    // Those on and not asked in the view (mel_lpv_all_off): these and those of before still on; turned off - off.
+    $on = $back;
+    foreach (isset($v['back']) ? $v['back'] : array() as $p)
+    {
+        if (isset($now[$p]) && $now[$p])
+            $on[] = $p;
+        else
+            $off[] = $p;
+    }
+    unset($v['back']);
+    if ($on)
+        $v['back'] = array_values(array_unique($on));
     $a = array();
     $u = array();
     $pos = array();
