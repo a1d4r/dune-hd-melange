@@ -845,14 +845,15 @@ function mel_row($st, $series, $titles = array())
 
 // The words of a file that is not the film (the owner 11.12.2026), a regular expression of each word: its spellings in
 // one (trailer / трейлер / трэйлер / TLR, teaser / тизер), the English with a plural "s", the Russian with the endings
-// of the cases, the words of two with one separator.
+// of the cases, the words of two with one separator. "й" either way: as one letter or decomposed, "и" and U+0306 (NFD,
+// names of macOS; no Normalizer in the PHP of the Dune); no word has "ё".
 /**
  * @return array<string, string>
  */
 function mel_nm_dict()
 {
     $ru = '(?:ами|ам|ах|ов|ом|а|у|е|ы)?';
-    return array('trailer' => "trailers?|тр[еэ]йлер$ru|tlr", 'teaser' => "teasers?|тизер$ru",
+    return array('trailer' => "trailers?|тр[еэ](?:й|и\x{0306})лер$ru|tlr", 'teaser' => "teasers?|тизер$ru",
         'sample' => 'samples?', 'preview' => 'previews?', 'featurette' => 'featurettes?', 'making' => 'making[ ._-]of',
         'deleted' => 'deleted[ ._-]scenes', 'qa' => 'q(?:&|and|[ ._-](?:&|and)[ ._-])a');
 }
