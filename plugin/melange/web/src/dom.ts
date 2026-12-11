@@ -104,6 +104,13 @@ export const ID = {
   // "Скрытые" of "Фильтр каталога" (#hide, hidden.ts): the list (a row of each title with "Unhide"), its lines.
   hiddenList: "htl",
   hiddenResult: "htr",
+  // "Send the log" of #log (sendlog.ts): the box (hidden without the script), "What happened" (no name=: not posted by
+  // a save, no change of the bar), the button, its results, "Copy the code" (hidden till a code came).
+  logSendBox: "lsb",
+  logWhat: "lsw",
+  logSend: "lss",
+  logSendResult: "lsr",
+  logCopy: "lsc",
 } as const;
 
 // The editor of the sources (v2, profiles.ts) on #src: the block at its top (always), the list of the sources and the
