@@ -380,12 +380,7 @@ function mel_gc_cursor($sel, $n)
 function mel_gc_put_cursor($st, $sel, $was)
 {
     if ($was !== null)
-    {
         $st['tier_open'] = !empty($was['tier_open']);
-        // Its columns for the first view of this one (mel_gc_cols_full: taken if its key is the same - a sort).
-        if (isset($was['gc_cols_memo']))
-            $st['gc_cols_memo'] = $was['gc_cols_memo'];
-    }
     $lv = mel_gc_lv($st);
     if ($sel >= 0 && $sel < $lv['t'] && !$lv['o'])
     {
@@ -990,9 +985,9 @@ function mel_gc_cols_key($st, $mark)
     return md5(mel_gc_lang($st) . ($mark ? '1' : '0') . "\n" . implode("\n", $k));
 }
 
-// The columns of a full view of list $st with mark $mark: mel_gc_cols once a list - kept in Mel::$state with their key
-// (gc_cols_memo, mel_gc_cols_key; a list in place of another takes it over, mel_gc_put_cursor), counted again when
-// the key is another. They go over all the rows (about 0.1 ms a row in docker), the key over their fields only.
+// The columns of a full view of list $st with mark $mark: mel_gc_cols once a list - kept with their key
+// (Mel::$gc_cols_memo, mel_gc_cols_key; a list in place of another of the same key takes them - a sort), counted again
+// when the key is another. They go over all the rows (about 0.1 ms a row in docker), the key over their fields only.
 /**
  * @param MelState $st
  * @param bool $mark
@@ -1001,10 +996,10 @@ function mel_gc_cols_key($st, $mark)
 function mel_gc_cols_full($st, $mark)
 {
     $key = mel_gc_cols_key($st, $mark);
-    if (isset($st['gc_cols_memo']) && $st['gc_cols_memo'][0] === $key)
-        return $st['gc_cols_memo'][1];
+    if (Mel::$gc_cols_memo !== null && Mel::$gc_cols_memo[0] === $key)
+        return Mel::$gc_cols_memo[1];
     $cols = mel_gc_cols($st['rows'], mel_gc_text(mel_gc_lang($st)), $mark);
-    Mel::$state['gc_cols_memo'] = array($key, $cols);
+    Mel::$gc_cols_memo = array($key, $cols);
     return $cols;
 }
 
