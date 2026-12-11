@@ -1316,7 +1316,7 @@ function mel_lp_replies($base, $srcs, $q, $total = MEL_LP_REPLIES_MAX, $s = 0, $
                 $t2 = mel_lp_now();
                 $sea = mel_lp_serial($base, $src, (array) mel_lp_json($r['body']), $url, $s,
                     min(MEL_LP_REPLY_MAX, $cap - (mel_lp_now() - $t0)));
-                $p['rows'] = $sea['why'] === '' ? mel_lp_season_rows($src, $sea) : array();
+                $p['rows'] = $sea['why'] === '' ? mel_lp_season_rows($src, $sea, $s) : array();
                 $p['why'] = $sea['why'] === '' ? array() : array(mel_lp_why($src, $sea['why'], $sea['detail']));
                 // The stub of Filmix among the voices of the season: the other voices rows, it the reason.
                 if ($sea['why'] === '' && !empty($sea['blocked']))
@@ -1905,16 +1905,20 @@ function mel_lp_serial($base, $src, $j, $url, $s, $total = MEL_LP_REPLY_MAX)
 
 // The rows of the online list of season $sea of source $src (spec §5.2): one a voice of voice[],
 // the active first, then in the order of Lampac; a balancer without voices (Collaps, AniDub) - one,
-// voice '' (the voice of the season, mel_lp_season), the tracks of the episodes with it (tracks_by; tracks of one episode: mel_lpv_ep_tracks). A row (MelLpRow) of method "season": url is the link of the season in that voice (of
+// voice '' (the voice of the season, mel_lp_season), the tracks of the episodes with it (tracks_by; tracks of one episode: mel_lpv_of_ep). A row (MelLpRow) of method "season": url is the link of the season in that voice (of
 // the active one, the first alone, $sea['url'], the link asked), no stream, qual or subs, quality of the season, key
 // mel_lp_season_key (one for each episode of the voice). Its episode by ENTER: the season of url
-// (mel_lp_season_get), mel_lp_episode, mel_lp_ep_row.
+// (mel_lp_season_get), mel_lp_episode, mel_lp_ep_row. Of season $s > 0 the row of the active voice (its episodes are
+// those of the reply) has eps: the numbers of its episodes of $s (mel_lp_episode: have; array() none), eps_t the time of
+// the reply (mel_lp_now) - the list hides a voice without the episode (mel_lpv_no_e), not after MEL_LPV_EPS_FRESH
+// (mel_lpv_of_ep); a reply of MEL_LP_EPS_MAX episodes may be cut: none.
 /**
  * @param MelLpSource $src
  * @param MelLpSeason $sea
+ * @param int $s
  * @return list<MelLpRow>
  */
-function mel_lp_season_rows($src, $sea)
+function mel_lp_season_rows($src, $sea, $s = 0)
 {
     $voices = $sea['voices'] ? $sea['voices'] : array(array('name' => isset($sea['voice']) ? $sea['voice'] : '',
         'url' => $sea['url'], 'active' => true));
@@ -1928,6 +1932,12 @@ function mel_lp_season_rows($src, $sea)
             'subs' => 0, 'key' => mel_lp_season_key($src['path'], $v['name']));
         if (!$sea['voices'] && !empty($sea['tracks']))
             $row['tracks_by'] = $sea['tracks'];
+        if ($on && $s > 0 && count($sea['eps']) < MEL_LP_EPS_MAX)
+        {
+            $f = mel_lp_episode($sea, $s, 0);
+            $row['eps'] = $f['have'];
+            $row['eps_t'] = mel_lp_now();
+        }
         if ($on)
             $first[] = $row;
         else
@@ -1960,13 +1970,32 @@ function mel_lp_episode($sea, $s, $e)
             $hit = $x;
     }
     sort($have);
-    if (!$have)
-        return array('ep' => null, 'why' => 'no_episodes', 'detail' => strval($e), 'have' => $have);
     if ($hit === null)
-        return array('ep' => null, 'why' => 'no_episode', 'detail' => "$e, have " . mel_lp_ranges($have), 'have' => $have);
+    {
+        $no = mel_lp_ep_why($have, $e);
+        return array('ep' => null, 'why' => $no['why'], 'detail' => $no['detail'], 'have' => $have);
+    }
     if ($hit['why'] !== '')
         return array('ep' => null, 'why' => $hit['why'], 'detail' => $hit['detail'], 'have' => $have);
     return array('ep' => $hit, 'why' => '', 'detail' => '', 'have' => $have);
+}
+
+// Episode $e among the numbers $have of the episodes of a season (in order; mel_lp_episode: have) -> array(why: ''
+// there, no_episode (detail "<e>, have <its numbers>", mel_lp_ranges), no_episodes (none at all: detail "<e>"); detail).
+// One rule for the reply of a season (mel_lp_episode) and the episodes of a voice kept on its row (eps: the list,
+// mel_lpv_no_e, mel_lpv_episode).
+/**
+ * @param list<int> $have
+ * @param int $e
+ * @return array{why: string, detail: string}
+ */
+function mel_lp_ep_why($have, $e)
+{
+    if (!$have)
+        return array('why' => 'no_episodes', 'detail' => strval($e));
+    if (!in_array($e, $have, true))
+        return array('why' => 'no_episode', 'detail' => "$e, have " . mel_lp_ranges($have));
+    return array('why' => '', 'detail' => '');
 }
 
 // Numbers $n (in order) as ranges: "1–7, 9, 11–12" (an en dash); '' for none; up to $len
