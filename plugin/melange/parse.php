@@ -839,7 +839,8 @@ function mel_row($st, $series, $titles = array())
         'ord' => 0,
         'tier' => $why !== null,
         'tier_why' => $why,
-        'nm' => $series ? '' : mel_nm_word($file, $titles));
+        // Of a file only: a name of no video extension is that of the release (JacRed, Comet, StremThru Torz).
+        'nm' => $series || !mel_ts_video($file) ? '' : mel_nm_word($file, $titles));
 }
 
 // The words of a file that is not the film (the owner 11.12.2026), a regular expression of each word: its spellings in
