@@ -2320,6 +2320,8 @@ function mel_next($in)
     $errors = $res['errors'];
     if (isset($res['error']))
     {
+        // The error form: PHPStan widens the union of the two forms.
+        /** @var array{error: string, detail: string, lang: string, errors: MelErrors} $res */
         $lang = $res['lang'] !== '' ? $res['lang'] : $lang;
         return mel_next_failed($lang, mel_se($s, $e), $res['error'] === 'err_no_streams' && $errors['lines'] ? 'err_sources_failed' : $res['error'],
             $res['detail'], mel_errors_labels($lang, $errors));
