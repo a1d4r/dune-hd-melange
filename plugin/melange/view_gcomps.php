@@ -1379,20 +1379,23 @@ function mel_gc_row($i, $r, $tt, $c, $on = false, $share = 0)
     return mel_gc_line($i, mel_gc_row_items($r, $tt, $c, $on, $share));
 }
 
-// The label of group $g of mel_gc_lv by words $tt: of the tier "Не подтверждены", of the rows not of the film
-// "Трейлеры и доп. материалы".
+// The words of a group of kind $k (a 'k' of mel_gc_lv) by words $tt -> array(the label of its line, the word of its
+// card, the key of the plural of its count for mel_gc_plural, the prefix of its log): of the tier "Не подтверждены",
+// "не подтверждены", releases, "tier: "; of the rows not of the film "Трейлеры и доп. материалы", "не фильм", videos
+// (files, often of a release of the film: not releases), "not film: ".
 /**
- * @param MelGcGroup $g
+ * @param string $k
  * @param MelGcText $tt
- * @return string
+ * @return array{string, string, string, string}
  */
-function mel_gc_group_label($g, $tt)
+function mel_gc_group_words($k, $tt)
 {
-    return $g['k'] === 'tier' ? $tt['tier'] : $tt['nm'];
+    return $k === 'tier' ? array($tt['tier'], $tt['tier_card'], 'gc_rel', 'tier: ') :
+        array($tt['nm'], $tt['nm_card'], 'gc_vid', 'not film: ');
 }
 
 // Children of the line of group $gi of lines $lv: MelKit::group_line from the left of the first column of the plates
-// (an empty cell of the icon column first, as in a row: mel_gc_row_items), its label (mel_gc_group_label) and count
+// (an empty cell of the icon column first, as in a row: mel_gc_row_items), its label (mel_gc_group_words) and count
 // (mel_gc_group_count: "4 раздачи", "3 видео"), on the line of the row.
 /**
  * @param MelGcLv $lv
@@ -1405,7 +1408,8 @@ function mel_gc_group_label($g, $tt)
 function mel_gc_group_items($lv, $gi, $tt, $c, $on)
 {
     $gr = $lv['g'][$gi];
-    $g = MelKit::list_line(array(MelKit::cell(null, $c['icon'][1]), MelKit::group_line(mel_gc_group_label($gr, $tt),
+    list($label) = mel_gc_group_words($gr['k'], $tt);
+    $g = MelKit::list_line(array(MelKit::cell(null, $c['icon'][1]), MelKit::group_line($label,
         mel_gc_group_count($tt, $gr['k'], $gr['c']), $gr['o'], $on)), 's', 'group line', array('step' => MEL_GC_ROW_H,
         'pad' => MEL_GC_LINE_PAD, 'px' => MEL_K_PX_ROW));
     return $g['defs'];
@@ -1873,8 +1877,8 @@ function mel_gc_card_group($it)
         array('w' => mel_gc_cw(), 'h' => MEL_GC_CARD_H));
 }
 
-// The count of $n rows of a group of kind $k (a 'k' of mel_gc_lv): of the tier "4 раздачи", "13 releases"; of the
-// rows not of the film "3 видео", "3 videos" (files, often of a release of the film: not releases).
+// The count of $n rows of a group of kind $k (a 'k' of mel_gc_lv; mel_gc_group_words): of the tier "4 раздачи",
+// "13 releases"; of the rows not of the film "3 видео", "3 videos".
 /**
  * @param MelGcText $tt
  * @param string $k
@@ -1883,7 +1887,8 @@ function mel_gc_card_group($it)
  */
 function mel_gc_group_count($tt, $k, $n)
 {
-    return "$n " . mel_gc_plural($tt['lang'], $n, $k === 'tier' ? 'gc_rel' : 'gc_vid');
+    list(, , $pk) = mel_gc_group_words($k, $tt);
+    return "$n " . mel_gc_plural($tt['lang'], $n, $pk);
 }
 
 // The card on the line of group $gi of lines $lv (mel_gc_lv) of list $st, beside the poster as the card of a
@@ -1903,8 +1908,9 @@ function mel_gc_group_box($st, $lv, $gi)
     $g = $lv['g'][$gi];
     $poster = mel_img($st['movie']['poster']) !== '';
     $o = array('w' => mel_gc_side_w($poster));
+    list(, $card) = mel_gc_group_words($g['k'], $tt);
     $b = array(MelKit::text(mel_gc_group_count($tt, $g['k'], $g['c']), MEL_K_PX_LIST_LEAD, MEL_K_C_TEXT1, $o),
-        MelKit::text($g['k'] === 'tier' ? $tt['tier_card'] : $tt['nm_card'], MEL_K_PX_ROW, MEL_K_C_TEXT2, $o));
+        MelKit::text($card, MEL_K_PX_ROW, MEL_K_C_TEXT2, $o));
     if (!mel_gc_fixed($lv, $gi))
         $b[] = MelKit::text($g['o'] ? $tt['tier_hide'] : $tt['tier_show'], MEL_K_PX_SECONDARY, MEL_K_C_TEXT2, $o);
     return mel_gc_card_top($poster, MelKit::stack($b, 's', 'side'));
@@ -2979,7 +2985,8 @@ function mel_gc_fold($st, $lv, $gi)
     $nl = mel_gc_lv($ns);
     $ns['gc'] = mel_gc_cursor($g['h'] + ($g['o'] ? 0 : 1), $nl['l']);
     $ns['gc_new'] = true;
-    mel_log(($g['k'] === 'tier' ? 'tier: ' : 'not film: ') . ($g['o'] ? 'folded' : 'unfolded') .
+    list(, , , $pre) = mel_gc_group_words($g['k'], mel_gc_text(mel_gc_lang($st)));
+    mel_log($pre . ($g['o'] ? 'folded' : 'unfolded') .
         ", {$g['c']} rows, screen replaced");
     return mel_list_replace($ns);
 }
