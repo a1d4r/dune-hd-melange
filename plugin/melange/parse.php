@@ -1379,14 +1379,8 @@ function mel_row_merge(&$rows, &$mx, $r)
         }
         // A copy of the main list makes the row one of it, as the server tells a file (mel_tier_why).
         if ($row['tier'] && !$r['tier'])
-        {
-            $row['tier'] = false;
-            $row['tier_why'] = null;
             $mx['untier']++;
-        }
-        // Not the film only if each copy is not.
-        if ($r['nm'] === '')
-            $row['nm'] = '';
+        $row = mel_row_keep_marks($row, $r);
         $rows[$gi] = mel_row_use($row, 0);
         $g = $mx['g'][$gi];
         $g['svcs'][] = $k['svc'];
@@ -1416,6 +1410,26 @@ function mel_row_merge(&$rows, &$mx, $r)
     return false;
 }
 
+// Row $row of a file with copy $x of it joined (mel_row_merge, mel_row_absorb; a release of it, mel_twin_row): a mark
+// stays only if each copy has it - the tier "Не подтверждены" (tier, tier_why) and not the film (nm). The count of the
+// rows the tier leaves (untier) is the caller's.
+/**
+ * @param MelRow $row
+ * @param MelRow $x
+ * @return MelRow
+ */
+function mel_row_keep_marks($row, $x)
+{
+    if (empty($x['tier']))
+    {
+        $row['tier'] = false;
+        $row['tier_why'] = null;
+    }
+    if ($x['nm'] === '')
+        $row['nm'] = '';
+    return $row;
+}
+
 // Row $r (mel_row_merge), key $k, of the file of the copy of its service of row $gi of $rows by the name (mel_merge_find:
 // 'absorb'): one of them of no infoHash (MediaFusion) - another add-on of that copy, the owner 06.12.2026. The one of an
 // infoHash stays: $r of one takes the place of a copy of none (its fields the row's, the other copies kept), else it
@@ -1436,8 +1450,7 @@ function mel_row_absorb(&$rows, &$mx, $gi, $r, $k)
     $ci = (int) array_search($k['svc'], $g['svcs'], true);
     $copies = isset($row['copies']) ? $row['copies'] : array(mel_row_copy_of($row));
     $mine = mel_row_copy_of($r);
-    $tier = $row['tier'] && $r['tier'];
-    $nm = $row['nm'] !== '' && $r['nm'] !== '';
+    $was = $row;
     $mx['untier'] += $row['tier'] && !$r['tier'] ? 1 : 0;
     $probed = array_values(array_unique(array_merge($row['probed_langs'], $r['probed_langs'])));
     $size = max($row['size'], $r['size']);
@@ -1472,13 +1485,7 @@ function mel_row_absorb(&$rows, &$mx, $gi, $r, $k)
         $row['nf_rels'] = $nf;
     if ($row['size'] <= 0)
         $row['size'] = $size;
-    if (!$tier)
-    {
-        $row['tier'] = false;
-        $row['tier_why'] = null;
-    }
-    if (!$nm)
-        $row['nm'] = '';
+    $row = mel_row_keep_marks(mel_row_keep_marks($row, $was), $r);
     if (count($list) > 1)
     {
         $row['copies'] = $list;
@@ -1906,13 +1913,7 @@ function mel_twin_row($m, $main)
     $nf = array();
     foreach ($m as $x)
     {
-        if (!$x['tier'])
-        {
-            $row['tier'] = false;
-            $row['tier_why'] = null;
-        }
-        if ($x['nm'] === '')
-            $row['nm'] = '';
+        $row = mel_row_keep_marks($row, $x);
         $nf = array_merge($nf, mel_row_nf_rels($x));
     }
     if ($nf)
