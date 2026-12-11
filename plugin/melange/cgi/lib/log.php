@@ -1,7 +1,8 @@
 <?php
 // The settings page (cgi/settings.php): the log download - the header (Melange,
 // the servers, the device, the files), melange.log (of the run dir or of
-// dune_plugin_logs/), the log of the page and the tails of the shell logs, masked.
+// dune_plugin_logs/), the log of the page and the tails of the shell logs, masked;
+// written to a stream (mel_cgi_log_write): the reply of a=log, the body of a=log_send (log_send.php).
 
 // The log download: at most the last 3 MB of melange.log and 1 MB of each
 // shell log.
@@ -200,16 +201,22 @@ function mel_cgi_mask_shell($s)
     return $s;
 }
 
+// $s written to the stream $out.
+function mel_cgi_log_put($out, $s)
+{
+    fwrite($out, $s);
+}
+
 // $f (not through a symlink: this runs as root) at its last $max bytes from a
-// whole line, "<name>: N bytes" and the cut printed -> the handle; no file
-// (a symlink, a dir) -> $none printed (default "<name>: нет файла"), not
+// whole line, "<name>: N bytes" and the cut written to $out -> the handle; no file
+// (a symlink, a dir) -> $none written (null: "<name>: нет файла"), not
 // readable -> "<name>: не читается"; false for both.
-function mel_cgi_log_open($f, $name, $max, $none = null)
+function mel_cgi_log_open($f, $name, $max, $none, $out)
 {
     clearstatcache();
     if (is_link($f) || !is_file($f))
     {
-        echo $none !== null ? $none : $name . ': ' . mel_cgi_l('нет файла', 'no file') . "\n";
+        mel_cgi_log_put($out, $none !== null ? $none : $name . ': ' . mel_cgi_l('нет файла', 'no file') . "\n");
         return false;
     }
     $fp = @fopen($f, 'rb');
@@ -219,7 +226,7 @@ function mel_cgi_log_open($f, $name, $max, $none = null)
     {
         if ($fp)
             fclose($fp);
-        echo $name . ': ' . mel_cgi_l('не читается', 'cannot be read') . "\n";
+        mel_cgi_log_put($out, $name . ': ' . mel_cgi_l('не читается', 'cannot be read') . "\n");
         return false;
     }
     $size = $st['size'];
@@ -233,26 +240,29 @@ function mel_cgi_log_open($f, $name, $max, $none = null)
         $cut = $first === false || substr($first, -1) !== "\n" ? "(log cut: no line break in the last $mb)\n" :
             "(log cut: last $mb, the first partial line skipped)\n";
     }
-    echo "$name: $size bytes\n$cut\n";
+    mel_cgi_log_put($out, "$name: $size bytes\n$cut\n");
     return $fp;
 }
 
 // The lines of $fp, each through the mask again ($m: the arguments of
 // mel_mask_secrets; $shell: mel_cgi_mask_shell too, also for a line that starts
 // before the offset $until), the last one ended. A line the mask lost (a regex
-// failed: '' for a line not empty) is said so. Streamed.
-function mel_cgi_log_lines($fp, $m, $shell, $until = 0)
+// failed: '' for a line not empty) is said so. Streamed to $out.
+function mel_cgi_log_lines($fp, $m, $shell, $until, $out)
 {
     $n = 0;
     while (($at = ftell($fp)) !== false && ($line = fgets($fp)) !== false)
     {
-        $out = mel_mask_secrets($line, $m['base'], $m['jrs'], $m['pw'], $m['aio'], $m['hosts']);
-        if ((string) $out === '')
-            $out = "(line hidden)\n";
-        $out = $shell || $at < $until ? mel_cgi_mask_shell($out) : $out;
-        echo substr($out, -1) === "\n" ? $out : "$out\n";
+        $s = mel_mask_secrets($line, $m['base'], $m['jrs'], $m['pw'], $m['aio'], $m['hosts']);
+        if ((string) $s === '')
+            $s = "(line hidden)\n";
+        $s = $shell || $at < $until ? mel_cgi_mask_shell($s) : $s;
+        mel_cgi_log_put($out, substr($s, -1) === "\n" ? $s : "$s\n");
         if (++$n % 500 === 0)
+        {
+            fflush($out);
             flush();
+        }
     }
     fclose($fp);
 }
@@ -262,8 +272,8 @@ function mel_cgi_log_lines($fp, $m, $shell, $until = 0)
 // mel_cgi_log_run_start), every line through the mask again: PHP notices
 // reach the log past mel_log; then the log of the page (melange_page.log), masked
 // the same; then the tails of shell.log.old and shell.log
-// of the shell (php_server closed, crashes), masked more.
-function mel_cgi_log_download($dir)
+// of the shell (php_server closed, crashes), masked more - all of it written to the open stream $out.
+function mel_cgi_log_write($dir, $out)
 {
     set_time_limit(300);
     date_default_timezone_set('UTC');
@@ -271,17 +281,11 @@ function mel_cgi_log_download($dir)
     $m = mel_cgi_log_mask($s);
     $base = $m['base'];
     $hosts = $m['hosts'];
-    mel_cgi_headers(200, 'text/plain');
-    header('Content-Disposition: attachment; filename="' . MEL_CGI_NAME . '-' . gmdate('Ymd-Hi') . '.log"');
-    header('X-Content-Type-Options: nosniff');
-    // Streamed, so no Content-Length: the downloader of Android (a browser on the Dune) gives up on a
-    // body of no known end; busybox httpd closes the connection after the CGI anyway.
-    header('Connection: close');
     $host = $base !== '' ? (string) parse_url($base, PHP_URL_HOST) : '';
     $own = $s['aio_own_url'] !== '' ? (string) parse_url($s['aio_own_url'], PHP_URL_HOST) : '';
     // The host of an own config hidden in the lines (v2: a profile, mel_settings_hosts) - here too.
     $hid = isset($hosts[strtolower(strval(preg_replace('~^([^:]*://[^/]*).*\z~s', '$1', $base)))]);
-    echo 'Melange ' . MEL_VERSION . ', ' . gmdate('Y-m-d H:i:s') . " UTC\n" .
+    mel_cgi_log_put($out, 'Melange ' . MEL_VERSION . ', ' . gmdate('Y-m-d H:i:s') . " UTC\n" .
         // Another server never by its address (a LAN or NAS one), an own
         // config on it neither.
         'AIOStreams: ' . ($host === '' ? 'not set' : ($s['source'] === 'made' && $s['aio_server'] === 'own' ? 'own' :
@@ -292,23 +296,23 @@ function mel_cgi_log_download($dir)
         'Servers: ' . count($s['servers']) . "\n" .
         // The own one never by its address.
         'TorrServer: ' . (isset($hosts[$s['ts_url']]) ? '<ts>' : MEL_TS_DEFAULT) . "\n" .
-        mel_cgi_device() . "\n" . mel_cgi_files($dir) . "\n";
+        mel_cgi_device() . "\n" . mel_cgi_files($dir) . "\n");
     $src = mel_cgi_log_src();
     $fp = mel_cgi_log_open($src[0], $src[1], MEL_CGI_LOG_MAX,
         "\n" . mel_cgi_l('Лог пуст: после перезагрузки Дюны он начинается заново',
-        'The log is empty: it starts over when the Dune restarts') . "\n");
+        'The log is empty: it starts over when the Dune restarts') . "\n", $out);
     if ($fp)
-        mel_cgi_log_lines($fp, $m, false, $src[2] ? mel_cgi_log_run_start($fp) : 0);
-    echo "\n";
-    $fp = mel_cgi_log_open(mel_cgi_run_path(MEL_CGI_PAGE_LOG), MEL_CGI_PAGE_LOG, MEL_CGI_LOG_MAX);
+        mel_cgi_log_lines($fp, $m, false, $src[2] ? mel_cgi_log_run_start($fp) : 0, $out);
+    mel_cgi_log_put($out, "\n");
+    $fp = mel_cgi_log_open(mel_cgi_run_path(MEL_CGI_PAGE_LOG), MEL_CGI_PAGE_LOG, MEL_CGI_LOG_MAX, null, $out);
     if ($fp)
-        mel_cgi_log_lines($fp, $m, false);
+        mel_cgi_log_lines($fp, $m, false, 0, $out);
     foreach (array('shell.log.old', 'shell.log') as $name)
     {
-        echo "\n";
-        $fp = mel_cgi_log_open(mel_cgi_run_path($name), $name, MEL_CGI_SHELL_LOG_MAX);
+        mel_cgi_log_put($out, "\n");
+        $fp = mel_cgi_log_open(mel_cgi_run_path($name), $name, MEL_CGI_SHELL_LOG_MAX, null, $out);
         if ($fp)
-            mel_cgi_log_lines($fp, $m, true);
+            mel_cgi_log_lines($fp, $m, true, 0, $out);
     }
     // The logs of the local https proxy of the player (proxy.php: <tmp_dir>/px/proxy.log, proxy.log.old before it,
     // tmp_dir of the shell <FS_PREFIX>/tmp/plugins/melange), those there are; masked as the shell logs.
@@ -318,11 +322,25 @@ function mel_cgi_log_download($dir)
         clearstatcache();
         if (!is_link($px) && is_file($px))
         {
-            echo "\n";
-            $fp = mel_cgi_log_open($px, "mel_$name", MEL_CGI_SHELL_LOG_MAX);
+            mel_cgi_log_put($out, "\n");
+            $fp = mel_cgi_log_open($px, "mel_$name", MEL_CGI_SHELL_LOG_MAX, null, $out);
             if ($fp)
-                mel_cgi_log_lines($fp, $m, true);
+                mel_cgi_log_lines($fp, $m, true, 0, $out);
         }
     }
+}
+
+// GET a=log: the log (mel_cgi_log_write) as an attachment.
+function mel_cgi_log_download($dir)
+{
+    // php-cgi has no date.timezone: before gmdate of the name.
+    date_default_timezone_set('UTC');
+    mel_cgi_headers(200, 'text/plain');
+    header('Content-Disposition: attachment; filename="' . MEL_CGI_NAME . '-' . gmdate('Ymd-Hi') . '.log"');
+    header('X-Content-Type-Options: nosniff');
+    // Streamed, so no Content-Length: the downloader of Android (a browser on the Dune) gives up on a
+    // body of no known end; busybox httpd closes the connection after the CGI anyway.
+    header('Connection: close');
+    mel_cgi_log_write($dir, fopen('php://output', 'wb'));
     exit(0);
 }

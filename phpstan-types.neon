@@ -379,6 +379,9 @@ parameters:
         # A config the page could not make, as the settings screen reads it (data_dir/aio_fail, mel_setup_fail_read of
         # view_setup.php): its id, tip (template, later, '' none), the code of AIOStreams, the reason for the screen, the line for the log.
         MelSetupFail: 'array{id: string, tip: string, code: string, msg: string, log: string}'
+        # The send of the log going on (MelSlog::$job, send_log.php): its id, the answer file of the CGI, time() of the
+        # start, where it was asked (setup, catalog, tv).
+        MelSlogJob: 'array{id: string, out: string, t0: int, from: string}'
         # The record of a GComps screen under an overlay (kit_ovl.php): its owner, action map, timer and sel_state; the shade
         # of the dialogs and waits over it with none of their own (dim_strong: the own card).
         MelOvlScreen: 'array{owner: string, map: array<string, MelAction>, timer: array<string, int>|null, sel: string|null, dim?: string}'

@@ -44,6 +44,11 @@
 //                      profiles: those of the file after it);
 //   GET  ?t=<token>&a=log -> <FS_PREFIX>/tmp/run/melange.log (or the one of dune_plugin_logs/ it names:
 //                      mel_cgi_log_src) masked, an attachment;
+//   POST ?t=<token>&a=log_send&ajax=1 (what, from: dune | phone) -> the same log gzipped, sent to the log box of
+//                      Melange (lib/log_send.php), JSON {ok, code, days | err, status, msg}, nothing written;
+//                      days 0: the server sent none; branch on err only, status is for the text, msg shown as is
+//                      (no texts of one's own by err); a reply not JSON (403 text/plain of another token, a PHP
+//                      fatal) - the caller's own error of the connection to the CGI;
 //   GET  ?t=<token>&a=export -> settings.json as read, with web_token (0.51.0), an
 //                      attachment (0.50.0); none saved yet: 404, a text;
 //   POST ?t=<token>&a=import&ajax=1 (settings: the text of an exported file)
@@ -396,6 +401,11 @@ if ($method === 'POST' && mel_cgi_param($_GET, 'ajax') === '1')
         mel_cgi_profile_post($dir, $a);
     if ($a === 'title_unhide')
         mel_cgi_ht_unhide_post($dir);
+    if ($a === 'log_send')
+    {
+        require dirname(__FILE__) . '/lib/log_send.php';
+        mel_cgi_log_send_post($dir);
+    }
 }
 // Any other POST with an action is never a save: "Проверить" of a tab opened
 // before 0.31.1 posts the whole form with a=ts_check. 303 to the page, nothing written.
