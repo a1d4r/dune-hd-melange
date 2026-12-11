@@ -234,6 +234,7 @@ size_gb = ГБ
 size_mb = МБ
 rate_mbps = Мбит/с
 voices_dub = Дубляж
+voices_dub_mark = дубляж
 voices_orig = оригинал
 voices_subs = субтитры
 voices_ru = русская
