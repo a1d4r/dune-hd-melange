@@ -54,8 +54,9 @@ function mel_lpv_search_open($st, $how, $opt = array())
     }
     else
     {
-        // The filter and the folding of the list of the title before ("Обновить", another season).
-        foreach (array('flt', 'open') as $k)
+        // The filter and the folding of the list of the title before ("Обновить", another season); a filter held
+        // (mel_lpv_flt_keep) too, not to another season.
+        foreach ($how === 'chosen' ? array('flt', 'open') : array('flt', 'flt_held', 'flt_held_e', 'open') as $k)
         {
             if (isset($st['lp'][$k]))
                 $v[$k] = $st['lp'][$k];

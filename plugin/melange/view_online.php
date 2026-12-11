@@ -433,10 +433,11 @@ function mel_lpv_of_ep($v, $e)
 
 // View $v of list $st with its filter when a row has a voice of it (those there shown); else none, the yellow line
 // "В S1 E5 нет LostFilm — показаны все", of more voices "В S1 E5 нет выбранных озвучек — показаны все" (flt_gone: the
-// line is of it), the filter kept in flt_held: a filter gone so comes back of itself on an episode with a row of it (←/→
-// of the season, "Ещё N"; the yellow line gone - the callers drop the one of flt_gone); a new search, a filter chosen
-// (mel_lpv_flt_set) or dropped for a row (mel_lpv_flt_show) forget it. No row on the screen without it either (no voice
-// has the episode, mel_lpv_none_ep): kept, for the episodes its voices have.
+// line is of it), the filter kept in flt_held (flt_held_e: the episode it went): a filter gone so comes back of itself on
+// an episode with a row of it (←/→ of the season, "Ещё N", "Обновить"; the yellow line gone - the callers drop the one of
+// flt_gone), the yellow line only on the episode it went (held and none of it on another: all shown, no line); a search
+// of another season, a filter chosen (mel_lpv_flt_set) or dropped for a row (mel_lpv_flt_show) forget it. No row on the
+// screen without it either (no voice has the episode, mel_lpv_none_ep): kept, for the episodes its voices have.
 /**
  * @param MelLpView $v
  * @param MelState $st
@@ -444,26 +445,34 @@ function mel_lpv_of_ep($v, $e)
  */
 function mel_lpv_flt_keep($v, $st)
 {
-    if (!isset($v['flt']) && isset($v['flt_held']))
+    $held = !isset($v['flt']) && isset($v['flt_held']);
+    $at = isset($v['flt_held_e']) ? $v['flt_held_e'] : $st['e'];
+    if ($held)
     {
         $v['flt'] = $v['flt_held'];
         mel_log('lampac: the filter ' . implode(', ', array_keys($v['flt'])) . ' held, tried on ' . mel_ep_tag($st));
     }
-    unset($v['flt_held']);
+    unset($v['flt_held'], $v['flt_held_e']);
     if (!isset($v['flt']) || mel_lpv_shown($v))
         return $v;
     $any = $v;
     unset($any['flt']);
     if (!mel_lpv_shown($any))
         return $v;
-    if (count($v['flt']) === 1)
+    $v['flt_held'] = $v['flt'];
+    unset($v['flt']);
+    $v['flt_held_e'] = $held ? $at : $st['e'];
+    if ($held && $at !== $st['e'])
+    {
+        mel_log('lampac: no voice of the filter held in ' . mel_ep_tag($st) . ', all shown, held still, no yellow line');
+        return $v;
+    }
+    if (count($v['flt_held']) === 1)
         $key = $st['e'] > 0 ? 'lp_flt_gone' : 'lp_flt_gone_movie';
     else
         $key = $st['e'] > 0 ? 'lp_flt_gone_many' : 'lp_flt_gone_many_movie';
-    $v['note'] = mel_lpv_tr($st['lang'], $key, array('se' => "S{$st['s']} E{$st['e']}", 'voice' => reset($v['flt'])));
+    $v['note'] = mel_lpv_tr($st['lang'], $key, array('se' => "S{$st['s']} E{$st['e']}", 'voice' => reset($v['flt_held'])));
     mel_log('lampac: no voice of the filter in ' . mel_ep_tag($st) . ', all shown, the filter held');
-    $v['flt_held'] = $v['flt'];
-    unset($v['flt']);
     $v['flt_gone'] = true;
     return $v;
 }
@@ -482,7 +491,7 @@ function mel_lpv_flt_show($v, $i)
         mel_lpv_no_e($v, $v['rows'][$i]))
         return $v;
     mel_log("lampac: row $i not of the filter " . implode(', ', array_keys($v['flt'])) . ', all shown');
-    unset($v['flt'], $v['flt_gone'], $v['flt_held']);
+    unset($v['flt'], $v['flt_gone'], $v['flt_held'], $v['flt_held_e']);
     return $v;
 }
 
