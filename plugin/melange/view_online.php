@@ -16,6 +16,10 @@
 
 // Seconds between two searches of "Обновить": a poll of all balancers often gets the IP banned.
 define('MEL_LPV_REFRESH', 30);
+// Seconds the episodes of a voice from a reply of its season are known (eps_t of a row, mel_lpv_of_ep): Lampac keeps the
+// reply in its cache about 10 min - an episode new since (an ongoing series; the next episode of the player found it) is in
+// a reply after that; older - not known, the row shown, ENTER asks.
+define('MEL_LPV_EPS_FRESH', 600);
 // Width of the column of the balancers at most, px.
 define('MEL_LPV_SRC_W', 320);
 // A row under the header of its balancer: its voice indented, px.
@@ -234,8 +238,8 @@ function mel_lpv_row_voices($r)
     return $out;
 }
 
-// The voices of the rows of view $v for the menu of the filter: k (the key), name (of the first row, a dub of no
-// studio "Дубляж"), n (its balancers); by n, else in the order of Lampac.
+// The voices of the rows of view $v for the menu of the filter (not of a voice without the episode, mel_lpv_no_e): k (the
+// key), name (of the first row, a dub of no studio "Дубляж"), n (its balancers); by n, else in the order of Lampac.
 /**
  * @param MelLpView $v
  * @param string $lang
@@ -246,6 +250,9 @@ function mel_lpv_voices($v, $lang)
     $g = array();
     foreach ($v['rows'] as $r)
     {
+        // A voice without the episode: not on the screen, not in the menu.
+        if (mel_lpv_no_e($v, $r))
+            continue;
         foreach (mel_lpv_row_voices($r) as $k => $name)
         {
             if (!isset($g[$k]))
@@ -263,21 +270,62 @@ function mel_lpv_voices($v, $lang)
     return $out;
 }
 
-// The rows of view $v the screen shows: of a voice of its filter (a row of tracks: one of them), else all; by quality
-// (mel_lpv_qsort, mel_lpv_by_quality) or as the rows are.
+// The rows of view $v the screen shows, in its order, in one pass: those of a voice of its filter (mel_lpv_flt_has) and not
+// of a voice without the episode (mel_lpv_no_e; the owner 11.12.2026), by balancer - its path (the rows of one path apart
+// in the rows, "X ~ 2160p" and "X ~ 1080p" of "Ещё N", one balancer, as 'open' and the filter take them), a balancer of
+// none such none; the rows of a balancer in their order; the balancers in the order of their first rows, or by quality
+// (mel_lpv_qsort: the best of its rows shown first - mel_lp_q_num, what its line shows, mel_lpv_lines -, of none, "1080" too,
+// last, of one quality in the order of the first rows). The rows stay as they are. $all: all the rows so (the filter and the
+// episode not looked at; mel_lpv_line_at).
 /**
  * @param MelLpView $v
+ * @param bool $all
  * @return list<int>
  */
-function mel_lpv_shown($v)
+function mel_lpv_shown($v, $all = false)
 {
-    $out = array();
+    $by = array();
     foreach ($v['rows'] as $i => $r)
     {
-        if (!isset($v['flt']) || array_intersect_key(mel_lpv_row_voices($r), $v['flt']))
-            $out[] = $i;
+        if (!$all && (!mel_lpv_flt_has($v, $r) || mel_lpv_no_e($v, $r)))
+            continue;
+        $p = $r['path'];
+        if (!isset($by[$p]))
+            $by[$p] = array(0, count($by), array());
+        $by[$p][0] = min($by[$p][0], -mel_lp_q_num($r['quality']));
+        $by[$p][2][] = $i;
     }
-    return mel_lpv_qsort() ? mel_lpv_by_quality($v, $out) : $out;
+    // By the quality, then by the first place: the rows never compared.
+    if (mel_lpv_qsort())
+        sort($by);
+    $out = array();
+    foreach ($by as $b)
+        $out = array_merge($out, $b[2]);
+    return $out;
+}
+
+// Row $r is of a voice of the filter of view $v (none: all; a row of tracks: one of them).
+/**
+ * @param MelLpView $v
+ * @param MelLpRow $r
+ * @return bool
+ */
+function mel_lpv_flt_has($v, $r)
+{
+    return !isset($v['flt']) || (bool) array_intersect_key(mel_lpv_row_voices($r), $v['flt']);
+}
+
+// Row $r of view $v is of a voice known to have no episode of the view (its eps, mel_lp_season_rows; e, mel_lpv_of_ep -
+// eps older than MEL_LPV_EPS_FRESH gone there, not known): not on the screen, nor its balancer of such rows only
+// (mel_lpv_shown).
+/**
+ * @param MelLpView $v
+ * @param MelLpRow $r
+ * @return bool
+ */
+function mel_lpv_no_e($v, $r)
+{
+    return isset($r['eps']) && !empty($v['e']) && !in_array($v['e'], $r['eps'], true);
 }
 
 // --- The order of the balancers (the yellow key, MENU "Сортировать по качеству" / "Порядок как в Балансерах"): as the rows
@@ -308,33 +356,6 @@ function mel_lpv_qsort_set($on)
 {
     MelLpv::$qsort = $on;
     return mel_data_dir() !== '' && mel_write_file(mel_data_dir() . '/' . MEL_LP_SORT_FILE, $on ? 'quality' : 'sources');
-}
-
-// Rows $ids of view $v by the quality of their balancers: the best of its rows there (mel_lp_q_num, what its line shows,
-// mel_lpv_lines) first, of none ("1080" too) last, of one quality in the order of $ids; the rows of a balancer in their
-// order, one after another.
-/**
- * @param MelLpView $v
- * @param list<int> $ids
- * @return list<int>
- */
-function mel_lpv_by_quality($v, $ids)
-{
-    $by = array();
-    foreach ($ids as $i)
-    {
-        $p = $v['rows'][$i]['path'];
-        if (!isset($by[$p]))
-            $by[$p] = array(0, count($by), array());
-        $by[$p][0] = min($by[$p][0], -mel_lp_q_num($v['rows'][$i]['quality']));
-        $by[$p][2][] = $i;
-    }
-    // By the quality, then by the first place: the rows never compared.
-    sort($by);
-    $out = array();
-    foreach ($by as $b)
-        $out = array_merge($out, $b[2]);
-    return $out;
 }
 
 // lp_qsort of the online list $st: the balancers by quality or as the rows are, for all the lists (mel_lpv_qsort_set); the
@@ -380,26 +401,43 @@ function mel_lpv_voice_text($v, $r, $lang)
     return $tr ? mel_lpv_tr($lang, 'lp_tracks', array('n' => count($tr))) : "\xE2\x80\x94";
 }
 
-// View $v with the tracks of its rows (Collaps: tracks_by, mel_lp_season_rows) of episode $e, none of an episode
-// not there.
+// View $v as of episode $e (e; 0: a movie): the rows of a voice without it hidden (mel_lpv_no_e), the episodes of a voice
+// got more than MEL_LPV_EPS_FRESH s ago (eps_t) not known any more (no eps: the row shown, ENTER asks); the tracks of its
+// rows (Collaps: tracks_by, mel_lp_season_rows) of that episode, none of an episode not there. Every path that changes
+// $st['e'] of a list kept ($st['lp']: the end of a search, mel_lpv_result; ←/→, "Выбрать серию" of the season, back
+// from the player with another episode, mel_lpv_ep_state) must go through it: the screen does not look at the clock.
 /**
  * @param MelLpView $v
  * @param int $e
  * @return MelLpView
  */
-function mel_lpv_ep_tracks($v, $e)
+function mel_lpv_of_ep($v, $e)
 {
+    $v['e'] = max(0, $e);
+    $now = mel_lp_now();
+    $old = 0;
     foreach ($v['rows'] as $i => $r)
     {
         if (isset($r['tracks_by']))
             $v['rows'][$i]['tracks'] = isset($r['tracks_by'][$e]) ? $r['tracks_by'][$e] : array();
+        if (isset($r['eps_t']) && $now - $r['eps_t'] > MEL_LPV_EPS_FRESH)
+        {
+            unset($v['rows'][$i]['eps'], $v['rows'][$i]['eps_t']);
+            $old++;
+        }
     }
+    if ($old > 0)
+        mel_log("lampac: the episodes of $old voices older than " . MEL_LPV_EPS_FRESH . ' s, not known');
     return $v;
 }
 
 // View $v of list $st with its filter when a row has a voice of it (those there shown); else none, the yellow line
 // "В S1 E5 нет LostFilm — показаны все", of more voices "В S1 E5 нет выбранных озвучек — показаны все" (flt_gone: the
-// line is of it).
+// line is of it), the filter kept in flt_held (flt_held_e: the episode it went): a filter gone so comes back of itself on
+// an episode with a row of it (←/→ of the season, "Ещё N", "Обновить"; the yellow line gone - the callers drop the one of
+// flt_gone), the yellow line only on the episode it went (held and none of it on another: all shown, no line); a search
+// of another season, a filter chosen (mel_lpv_flt_set) or dropped for a row (mel_lpv_flt_show) forget it. No row on the
+// screen without it either (no voice has the episode, mel_lpv_none_ep): kept, for the episodes its voices have.
 /**
  * @param MelLpView $v
  * @param MelState $st
@@ -407,20 +445,41 @@ function mel_lpv_ep_tracks($v, $e)
  */
 function mel_lpv_flt_keep($v, $st)
 {
+    $held = !isset($v['flt']) && isset($v['flt_held']);
+    $at = isset($v['flt_held_e']) ? $v['flt_held_e'] : $st['e'];
+    if ($held)
+    {
+        $v['flt'] = $v['flt_held'];
+        mel_log('lampac: the filter ' . implode(', ', array_keys($v['flt'])) . ' held, tried on ' . mel_ep_tag($st));
+    }
+    unset($v['flt_held'], $v['flt_held_e']);
     if (!isset($v['flt']) || mel_lpv_shown($v))
         return $v;
-    if (count($v['flt']) === 1)
+    $any = $v;
+    unset($any['flt']);
+    if (!mel_lpv_shown($any))
+        return $v;
+    $v['flt_held'] = $v['flt'];
+    unset($v['flt']);
+    $v['flt_held_e'] = $held ? $at : $st['e'];
+    if ($held && $at !== $st['e'])
+    {
+        mel_log('lampac: no voice of the filter held in ' . mel_ep_tag($st) . ', all shown, held still, no yellow line');
+        return $v;
+    }
+    if (count($v['flt_held']) === 1)
         $key = $st['e'] > 0 ? 'lp_flt_gone' : 'lp_flt_gone_movie';
     else
         $key = $st['e'] > 0 ? 'lp_flt_gone_many' : 'lp_flt_gone_many_movie';
-    $v['note'] = mel_lpv_tr($st['lang'], $key, array('se' => "S{$st['s']} E{$st['e']}", 'voice' => reset($v['flt'])));
-    mel_log('lampac: no voice of the filter in ' . mel_ep_tag($st) . ', all shown');
-    unset($v['flt']);
+    $v['note'] = mel_lpv_tr($st['lang'], $key, array('se' => "S{$st['s']} E{$st['e']}", 'voice' => reset($v['flt_held'])));
+    mel_log('lampac: no voice of the filter in ' . mel_ep_tag($st) . ', all shown, the filter held');
     $v['flt_gone'] = true;
     return $v;
 }
 
-// View $v with its row $i on screen: the filter dropped when it hides that one (all shown, no yellow line of it).
+// View $v with its row $i on screen: the filter dropped when it hides that one (all shown, no yellow line of it, the
+// filter held by mel_lpv_flt_keep forgotten). A row of a voice without the episode (mel_lpv_no_e) is hidden with the
+// filter or without it: the filter stays (the cursor near the row: mel_lpv_line_at).
 /**
  * @param MelLpView $v
  * @param int $i
@@ -428,15 +487,16 @@ function mel_lpv_flt_keep($v, $st)
  */
 function mel_lpv_flt_show($v, $i)
 {
-    if (!isset($v['flt']) || in_array($i, mel_lpv_shown($v), true))
+    if (!isset($v['flt']) || !isset($v['rows'][$i]) || mel_lpv_flt_has($v, $v['rows'][$i]) ||
+        mel_lpv_no_e($v, $v['rows'][$i]))
         return $v;
     mel_log("lampac: row $i not of the filter " . implode(', ', array_keys($v['flt'])) . ', all shown');
-    unset($v['flt'], $v['flt_gone']);
+    unset($v['flt'], $v['flt_gone'], $v['flt_held'], $v['flt_held_e']);
     return $v;
 }
 
-// The name of the filter of view $v: its first voice (cut to $w px of the hints; 0: whole), "+N" of the others
-// ("LostFilm +2"); none "все".
+// The name of the filter of view $v: its first voice on the screen (mel_lpv_flt_seen; cut to $w px of the hints; 0:
+// whole), "+N" of the others there ("LostFilm +2"); none "все".
 /**
  * @param MelLpView $v
  * @param string $lang
@@ -447,20 +507,41 @@ function mel_lpv_flt_name($v, $lang, $w = 0)
 {
     if (!isset($v['flt']))
         return mel_tr($lang, 'lp_flt_any');
+    $n = count(mel_lpv_flt_seen($v));
     $name = mel_lpv_flt_first($v);
     if ($w > 0)
         $name = MelKit::cut($name, MEL_K_PX_ROW, '', $w);
-    return count($v['flt']) > 1 ? mel_lpv_tr($lang, 'lp_flt_more', array('name' => $name, 'n' => count($v['flt']) - 1)) : $name;
+    return $n > 1 ? mel_lpv_tr($lang, 'lp_flt_more', array('name' => $name, 'n' => $n - 1)) : $name;
 }
 
-// The first voice of the filter of view $v (mel_lpv_flt_name: the name of the filter), '' none.
+// The first voice of the filter of view $v on the screen (mel_lpv_flt_seen; mel_lpv_flt_name: the name of the filter), ''
+// none.
 /**
  * @param MelLpView $v
  * @return string
  */
 function mel_lpv_flt_first($v)
 {
-    return isset($v['flt']) ? strval(reset($v['flt'])) : '';
+    $on = mel_lpv_flt_seen($v);
+    return $on ? strval(reset($on)) : '';
+}
+
+// The voices of the filter of view $v the screen has (those of mel_lpv_voices: not a voice without the episode,
+// mel_lpv_no_e - it stays in the filter for the episodes it has), in the order of the filter; none of them there (no
+// voice has the episode, mel_lpv_none_ep): all of the filter. No filter: none.
+/**
+ * @param MelLpView $v
+ * @return array<string, string>
+ */
+function mel_lpv_flt_seen($v)
+{
+    if (!isset($v['flt']))
+        return array();
+    $on = array();
+    foreach (mel_lpv_voices($v, 'en') as $x)
+        $on[$x['k']] = true;
+    $out = array_intersect_key($v['flt'], $on);
+    return $out ? $out : $v['flt'];
 }
 
 // The row of the tabs of the online list $st, lines $L, MEL_GC_LW wide (mel_gc_tabs_line; MelKit::tabs in its group
@@ -528,7 +609,8 @@ function mel_lpv_tabs($st, $L)
 // after a line of it, shown under it when it is unfolded ('open' of the view: its path), else none; a row alone as one line; "Ещё N
 // источников" last. A line: k (head: of a balancer unfolded; shut: folded; row: under a head; one: alone; more), i (the row; of a
 // head and shut its first; of more the number of rows), n (of a head and shut its rows), q (the quality it shows: of a head and
-// shut the best of its rows, of a row under it only another one, '' none).
+// shut the best of its rows, of a row under it only another one, '' none). A balancer is a run of rows of one path here: right as
+// mel_lpv_shown puts the rows of one path together (the rows of a path apart in the rows too).
 /**
  * @param MelLpView $v
  * @return list<MelLpLine>
@@ -569,11 +651,12 @@ function mel_lpv_lines($v)
     return $out;
 }
 
-// The line of lines $L of view $v of row $i: its line (of a balancer folded: that one), else the line of the first row after
-// it in the list (or "Ещё N"), else the last. Of the lines but the heads: A the one of the least row $i or after, P the one
-// of the greatest row before $i of the path of row $i; A of row $i, else P of a balancer folded (its row then), else A; no
-// A - the last. Not by the order of the lines: by quality (mel_lpv_qsort) a balancer later in the list comes first, and
-// the runs of one path apart in the rows are one balancer.
+// The line of lines $L of view $v of row $i: its line (of a balancer folded: that one); a row not on the screen (of no voice
+// of the filter, of a voice without the episode: mel_lpv_no_e) - the line of the nearest row of its balancer there (the
+// one after it first), none - of the balancer after it, else of the one before, in the order of all the rows
+// (mel_lpv_shown, $all; the owner 11.12.2026: the cursor on a row hidden by ←/→ goes to its neighbour, the balancer gone -
+// to the next); a row past the rows "Ещё N", else the last line. Not by the numbers of the rows: by quality (mel_lpv_qsort)
+// a balancer later in the rows comes first.
 /**
  * @param MelLpView $v
  * @param list<MelLpLine> $L
@@ -582,23 +665,38 @@ function mel_lpv_lines($v)
  */
 function mel_lpv_line_at($v, $L, $i)
 {
-    $path = isset($v['rows'][$i]) ? $v['rows'][$i]['path'] : null;
-    $a = -1;
-    $p = -1;
+    // The line of each row and of each balancer folded ("p:" its path).
+    $at = array();
+    $more = count($L) - 1;
     foreach ($L as $j => $l)
     {
-        if ($l['k'] === 'head')
-            continue;
-        if ($l['i'] >= $i && ($a < 0 || $l['i'] < $L[$a]['i']))
-            $a = $j;
-        if ($l['i'] < $i && $l['k'] !== 'more' && $v['rows'][$l['i']]['path'] === $path && ($p < 0 || $l['i'] > $L[$p]['i']))
-            $p = $j;
+        if ($l['k'] === 'more')
+            $more = $j;
+        else if ($l['k'] !== 'head')
+            $at[$l['k'] === 'shut' ? 'p:' . $v['rows'][$l['i']]['path'] : $l['i']] = $j;
     }
-    if ($a >= 0 && $L[$a]['i'] === $i)
-        return $a;
-    if ($p >= 0 && $L[$p]['k'] === 'shut')
-        return $p;
-    return $a >= 0 ? $a : count($L) - 1;
+    if (!isset($v['rows'][$i]))
+        return $more;
+    $all = mel_lpv_shown($v, true);
+    $k = (int) array_search($i, $all, true);
+    $path = $v['rows'][$i]['path'];
+    $own = array();
+    $rest = array();
+    foreach (array_merge(array_slice($all, $k + 1), array_reverse(array_slice($all, 0, $k))) as $c)
+    {
+        if ($v['rows'][$c]['path'] === $path)
+            $own[] = $c;
+        else
+            $rest[] = $c;
+    }
+    foreach (array_merge(array($i), $own, $rest) as $c)
+    {
+        if (isset($at[$c]))
+            return $at[$c];
+        if (isset($at['p:' . $v['rows'][$c]['path']]))
+            return $at['p:' . $v['rows'][$c]['path']];
+    }
+    return $more;
 }
 
 // The row of line $j of lines $L, -1 for "Ещё N" and a line of a balancer.
@@ -732,7 +830,8 @@ function mel_lpv_count($L)
 }
 
 // The counter of line $sel of lines $L of view $v (mel_gc_counter): of the lines but "Ещё N" (on it: the last); no
-// line: "0 / 0", of a view whose balancers are all off (mel_lpv_all_off) none.
+// line: "0 / 0", of a view whose balancers are all off (mel_lpv_all_off) or of an episode no voice has (mel_lpv_none_ep)
+// none.
 /**
  * @param MelLpView $v
  * @param list<MelLpLine> $L
@@ -741,7 +840,7 @@ function mel_lpv_count($L)
  */
 function mel_lpv_counter($v, $L, $sel)
 {
-    return mel_gc_counter(mel_lpv_all_off($v) ? 0 : $sel + 1, mel_lpv_count($L));
+    return mel_gc_counter(mel_lpv_all_off($v) || mel_lpv_none_ep($v) ? 0 : $sel + 1, mel_lpv_count($L));
 }
 
 // Whether the balancers of view $v are all off: no row, none of its sources on, some found off ("Балансеры"), none
@@ -755,31 +854,77 @@ function mel_lpv_all_off($v)
     return !$v['rows'] && !$v['sources'] && !empty($v['off']) && empty($v['unasked']);
 }
 
+// Whether no row of view $v of an episode is on the screen as its voices are all without the episode (mel_lpv_no_e)
+// and no source is left to ask ("Ещё N").
+/**
+ * @param MelLpView $v
+ * @return bool
+ */
+function mel_lpv_none_ep($v)
+{
+    return !empty($v['e']) && $v['rows'] && $v['left'] <= 0 && !mel_lpv_shown($v);
+}
+
 // The state in place of the lines of a list whose balancers are all off (mel_lpv_all_off; the owner 11.12.2026), in
-// $lang, as the column of a screen of an error (mel_ks_screen): the place of the icon circle-minus (MEL_K_ICON_PAGE,
-// text 2) -MEL_K_ICON_GAP_PAGE- the stack «Все балансеры выключены» (MEL_K_PX_STATUS_TITLE, text 1) -s- what to do,
-// the item "Балансеры" of "Действия" (MEL_K_PX_DESCRIPTION, text 2), each one line cut at the width of the lines. No
-// coordinate: the place MEL_GC_LIST sets it (mel_gc_places).
+// $lang (mel_lpv_state_box): the icon circle-minus, «Все балансеры выключены», what to do - the item "Балансеры" of
+// "Действия".
 /**
  * @param string $lang
  * @return MelKitItem
  */
 function mel_lpv_off_box($lang)
 {
-    $tw = mel_gc_row_w() - MEL_K_ICON_PAGE - MEL_K_ICON_GAP_PAGE;
     $how = mel_lpv_tr($lang, 'lp_off_how', array('actions' => mel_tr($lang, 'gc_actions'),
         'item' => mel_tr($lang, 'lp_srcs_menu')));
-    $texts = array(MelKit::text(mel_tr($lang, 'lp_off_title'), MEL_K_PX_STATUS_TITLE, MEL_K_C_TEXT1, array('w' => $tw)),
-        MelKit::text($how, MEL_K_PX_DESCRIPTION, MEL_K_C_TEXT2, array('w' => $tw)));
+    return mel_lpv_state_box('k_icon_circle-minus', mel_tr($lang, 'lp_off_title'), $how, 'lp off');
+}
+
+// The state in place of the lines of the online list $st of an episode no voice has (mel_lpv_none_ep; the owner
+// 11.12.2026), in $lang, as that of the balancers all off (mel_lpv_state_box): the icon search-x, «S3E11 нет ни в одном
+// источнике, последняя — E10» (the last episode of the voices hidden; none of them has one: «S3E11 нет ни в одном
+// источнике»).
+/**
+ * @param MelState $st
+ * @param string $lang
+ * @return MelKitItem
+ */
+function mel_lpv_none_box($st, $lang)
+{
+    $last = 0;
+    foreach ($st['lp']['rows'] as $r)
+        $last = max($last, isset($r['eps']) && $r['eps'] ? max($r['eps']) : 0);
+    $se = "S{$st['s']}E{$st['e']}";
+    $t = $last > 0 ? mel_lpv_tr($lang, 'lp_ep_none', array('se' => $se, 'e' => $last)) :
+        mel_lpv_tr($lang, 'lp_ep_none_bare', array('se' => $se));
+    return mel_lpv_state_box('k_icon_search-x', $t, '', 'lp none');
+}
+
+// A state in place of the lines of a list ($id the ids of its items), as the column of a screen of an error
+// (mel_ks_screen): the place of icon $icon (MEL_K_ICON_PAGE, text 2) -MEL_K_ICON_GAP_PAGE- the stack of $title
+// (MEL_K_PX_STATUS_TITLE, text 1) -s- $how ('': none; MEL_K_PX_DESCRIPTION, text 2), each one line cut at the width of
+// the lines. No coordinate: the place MEL_GC_LIST sets it (mel_gc_places).
+/**
+ * @param string $icon
+ * @param string $title
+ * @param string $how
+ * @param string $id
+ * @return MelKitItem
+ */
+function mel_lpv_state_box($icon, $title, $how, $id)
+{
+    $tw = mel_gc_row_w() - MEL_K_ICON_PAGE - MEL_K_ICON_GAP_PAGE;
+    $texts = array(MelKit::text($title, MEL_K_PX_STATUS_TITLE, MEL_K_C_TEXT1, array('w' => $tw)));
+    if ($how !== '')
+        $texts[] = MelKit::text($how, MEL_K_PX_DESCRIPTION, MEL_K_C_TEXT2, array('w' => $tw));
     // The row goes by its texts: its line is that of the title, the icon on it.
-    return MelKit::row(array(MelKit::icon_slot('k_icon_circle-minus', MEL_K_ICON_PAGE, MEL_K_C_TEXT2),
-        MelKit::stack($texts, 's', 'lp off texts', array('align' => 'fill', 'w' => $tw))), MEL_K_ICON_GAP_PAGE, 'lp off',
+    return MelKit::row(array(MelKit::icon_slot($icon, MEL_K_ICON_PAGE, MEL_K_C_TEXT2),
+        MelKit::stack($texts, 's', "$id texts", array('align' => 'fill', 'w' => $tw))), MEL_K_ICON_GAP_PAGE, $id,
         array('by_text' => true));
 }
 
 // A colour key of the online list $st, lines $L, is there at place $at, one for the three places. $key: 'red' the
 // filter by voices (a list with voices), 'green' all folded or unfolded (a line of a balancer of 2 rows), 'yellow' the
-// order by quality (a list with rows). $at: 'key' the key is bound (mel_lpv_screen); 'tab' its tab is shown
+// order by quality (a list with rows on the screen). $at: 'key' the key is bound (mel_lpv_screen); 'tab' its tab is shown
 // (mel_lpv_tabs) - the green one with the colour keys only, the yellow one without them only on (by quality); 'menu'
 // its item of the panel "Действия" (mel_lpv_actions) - always, with the colour keys too.
 /**
@@ -796,7 +941,7 @@ function mel_lpv_can($st, $L, $key, $at)
     else if ($key === 'green')
         $can = mel_lpv_fold_state($L) !== '';
     else
-        $can = (bool) $st['lp']['rows'];
+        $can = mel_lpv_count($L) > 0;
     if ($at === 'tab' && $key === 'green')
         return $can && mel_gc_color_keys();
     if ($at === 'tab' && $key === 'yellow')
@@ -1159,7 +1304,8 @@ function mel_lpv_card($st, $v, $i, $q = null)
 // the dense page of the list of releases (MEL_GC_PAGE, mel_gc_places; mel_gc_window) over the fanart darkened - the
 // poster, the card (mel_lpv_card_box), the title with the yellow line of the view (mel_gc_head_row), the row of the
 // tabs (mel_lpv_tabs), the hint line (mel_lpv_screen) with the counter (mel_lpv_counter), the window of the lines
-// (mel_gc_list_box of mel_lpv_line_mk; none with no line, the balancers all off: mel_lpv_off_box) and the scroll bar (mel_gc_bar) - then the slot of the
+// (mel_gc_list_box of mel_lpv_line_mk; none with no line, the balancers all off: mel_lpv_off_box, no voice of the
+// episode: mel_lpv_none_box) and the scroll bar (mel_gc_bar) - then the slot of the
 // overlay, the last: the panels of the list (mel_lpv_menu) open in it.
 /**
  * @param MelState $st
@@ -1180,7 +1326,8 @@ function mel_lpv_window($st, $sel, $top)
         MEL_GC_HEAD => mel_gc_head_row($title, $ep, $v['note']), MEL_GC_TABS => mel_lpv_tabs($st, $L),
         MEL_GC_FOOT => mel_gc_foot($hint, mel_lpv_counter($v, $L, $sel)),
         MEL_GC_LIST => $n > 0 ? mel_gc_list_box($n, $sel, $top, mel_lpv_line_mk($v, $L, mel_lpv_cols_st($v, $L), $top,
-            $lang), MEL_GC_VIS) : (mel_lpv_all_off($v) ? mel_lpv_off_box($lang) : null),
+            $lang), MEL_GC_VIS) : (mel_lpv_all_off($v) ? mel_lpv_off_box($lang) :
+            (mel_lpv_none_ep($v) ? mel_lpv_none_box($st, $lang) : null)),
         MEL_GC_BAR => mel_gc_bar($top, $n, MEL_GC_VIS)), '');
     $d = $page['defs'];
     $d[] = mel_ovl_slot();
@@ -1597,6 +1744,15 @@ function mel_lpv_episode($base, $v, $r, $s, $e, $deadline)
     }
     if ($src === null || $s < 1 || $e < 1)
         return mel_lp_not_found('bad_key', '', $r['voice']);
+    // The episodes of the voice known (the reply of the list, mel_lp_season_rows), none of $e: no request.
+    $no = isset($r['eps']) ? mel_lp_ep_why($r['eps'], $e) : array('why' => '', 'detail' => '');
+    if (isset($r['eps']) && $no['why'] !== '')
+    {
+        mel_log("lampac: {$r['path']}: the episodes of the voice known, no request");
+        $f = mel_lp_not_found($no['why'], $no['detail'], $r['voice']);
+        $f['have'] = $r['eps'];
+        return $f;
+    }
     $total = min(2 * MEL_LP_REPLY_MAX, $deadline - mel_lp_now() - MEL_LPV_CHECK_MIN);
     $t0 = mel_lp_now();
     $sea = mel_lp_season_get($base, $src, $r['url'], $total, $s);
@@ -1606,7 +1762,7 @@ function mel_lpv_episode($base, $v, $r, $s, $e, $deadline)
 // Row $i of the online list $st as an action of the panel "Действия" on it takes it ("Открыть в приложении", "Скачать на
 // сервер"), before deadline $deadline: a row of no line shown (the panel older than the list) - the window "список
 // устарел"; a row of a season - its episode first, as ENTER (mel_lpv_episode; the windows of no episode, mel_lpv_no_ep,
-// and of no season, mel_lpv_failed), with the tracks of the row on screen (mel_lpv_ep_tracks: its voice,
+// and of no season, mel_lpv_failed), with the tracks of the row on screen (mel_lpv_of_ep: its voice,
 // mel_lp_row_voice) -> array(the row, null) or array(null, the window).
 /**
  * @param MelState $st
@@ -1698,7 +1854,8 @@ function mel_lpv_failed($lang, $r, $why, $detail)
 // --- The episodes of the online list: the left and right keys, "Выбрать серию".
 
 // List $st as of episode $e of season $s, its rows the same (of the season): a new rid, the cursor
-// kept (on its row when the lines change: the tracks of Collaps of the episode, the filter gone), the folding too; the
+// kept (on its row when the lines change: the tracks of Collaps of the episode, the filter gone; its row hidden, a voice
+// without the episode - near it, mel_lpv_line_at), the folding too; the
 // releases, of another episode, asked anew when chosen (lp_only).
 /**
  * @param MelState $st
@@ -1722,7 +1879,7 @@ function mel_lpv_ep_state($st, $s, $e)
         if (!empty($ns['lp']['flt_gone']))
             $ns['lp']['note'] = '';
         unset($ns['lp']['flt_gone']);
-        $ns['lp'] = mel_lpv_flt_keep(mel_lpv_ep_tracks($ns['lp'], $e), $ns);
+        $ns['lp'] = mel_lpv_flt_keep(mel_lpv_of_ep($ns['lp'], $e), $ns);
     }
     if (isset($st['lp']['gc']))
     {

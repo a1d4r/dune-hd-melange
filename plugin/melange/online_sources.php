@@ -351,6 +351,10 @@ function mel_lpv_srcs_apply($st, $c, $scr = null)
     $m = mel_lpv_mark(mel_lpv_lines($st['lp']), $sel);
     $ns = $st;
     $ns['rid'] = mel_rid();
+    // The yellow line of a filter gone: of the filter as it goes now.
+    if (!empty($v['flt_gone']))
+        $v['note'] = '';
+    unset($v['flt_gone']);
     $ns['lp'] = mel_lpv_flt_keep($v, $st);
     // No row left (the sources of the rows off, those on gave none): the yellow line how to turn them on; all off: the
     // state of it in place of the lines (mel_lpv_off_box), no line.
