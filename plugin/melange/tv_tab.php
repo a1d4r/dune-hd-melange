@@ -1039,7 +1039,8 @@ function mel_tv_rows_saved($rows, $was, $now)
 // POP UP in the EPF, as on a main screen of the catalog (mel_catv_menu): on a tile of a title its items first
 // (mel_catv_tile_menu), on the header of a row "Configure list…" (mel_catv_rows_menu_items) of its tab
 // (mel_tv_rows_tab), its dialogs from "tv:<tab>"; then the parts of the strip (mel_catv_part_items; each a screen of
-// Melange over the main screen, mel_catv_strip_enter) with "Open Melange" (the catalog) before the settings. The search
+// Melange over the main screen, mel_catv_strip_enter) with "Open Melange" (the catalog) before the settings, then
+// «Отправить лог» last, as on a main screen of the catalog (mel_slog_menu_item). The search
 // key is not the plugin's there: the main screen has its own (mel_tv_views).
 /**
  * @param stdClass $in
@@ -1063,6 +1064,7 @@ function mel_tv_menu($in)
         GuiMenuItemDef::icon_url => MEL_CATV_ICONS . 'movies_small.png',
         GuiMenuItemDef::action => mel_tv_catalog_act());
     $parts['tab_setup'] = $setup;
+    $parts['slog'] = mel_slog_menu_item($from, $lang);
     return array(
         GuiAction::handler_string_id => SHOW_POPUP_MENU_ACTION_ID,
         GuiAction::data => array(ShowPopupMenuActionData::menu_items => mel_catv_menu_join($items, array_merge($screen, array_values($parts)))));

@@ -1,4 +1,4 @@
-// "Copy" of the password of the config.
+// "Copy" of the password of the config; copyText for the others ("Copy the code" of sendlog.ts).
 
 import { byId, CLS, DATA, ID, type Page, query } from "./dom";
 import { setMasked } from "./secrets";
@@ -24,6 +24,13 @@ function copyByCommand(doc: Document, text: string): boolean {
   return copied;
 }
 
+// text copied: by the clipboard API on a secure page (HTTPS, localhost), else by the command; false - not copied.
+export function copyText(doc: Document, text: string): Promise<boolean> {
+  const byCommand = () => copyByCommand(doc, text);
+  if (navigator.clipboard && window.isSecureContext) return navigator.clipboard.writeText(text).then(() => true, byCommand);
+  return Promise.resolve(byCommand());
+}
+
 export function setupClipboard(page: Page): void {
   const { doc, texts } = page;
   byId(doc, ID.copyPass).addEventListener("click", () => {
@@ -36,8 +43,6 @@ export function setupClipboard(page: Page): void {
       }
       show(byId(doc, ID.copyResult), copied ? "ok" : "warn", [copied ? texts.passCopied : texts.passNotCopied]);
     }
-    const byCommand = () => done(copyByCommand(doc, pass.value));
-    if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(pass.value).then(() => done(true), byCommand);
-    else byCommand();
+    copyText(doc, pass.value).then(done);
   });
 }
