@@ -7,7 +7,7 @@
 // server refuses [] for a record such as credentials). Plain PHP 5.3, no
 // firmware API, no request of its own: mel_conf_create sends by the function
 // of its caller. Shared by the page (cgi/lib/aio_sync.php) and the plugin
-// (main.php: the migrations; view_setup.php: the quick setup).
+// (main.php: the migrations; setup_quick.php: the quick setup).
 
 // instanceIds of the JacRed presets of the templates (mel_conf_patch puts
 // the chosen JacRed in that of a template): Torznab of AIOStreams (Debrid;

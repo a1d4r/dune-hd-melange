@@ -101,6 +101,8 @@ require_once dirname(__FILE__) . '/kit_dlg.php';
 require_once dirname(__FILE__) . '/kit_scr.php';
 require_once dirname(__FILE__) . '/view_info.php';
 require_once dirname(__FILE__) . '/view_setup.php';
+// "Quick setup: torrents" of the settings screen and of the window "No config" of play_action.
+require_once dirname(__FILE__) . '/setup_quick.php';
 // «Отправить лог»: the send of the log through the CGI of the page, its window, wait and items of POP UP.
 require_once dirname(__FILE__) . '/send_log.php';
 // The catalog: client, ENTER on a tile, its screens.
