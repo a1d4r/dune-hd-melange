@@ -2020,12 +2020,12 @@ function mel_catv_fact_parts($t, $lang)
 // runtime (year, len), the genres and the country of mel_catv_genre_parts;
 // «В ролях» and the cast of the tile; its description. $over: what the caller knows better, over these (the own card:
 // the seasons, the countries and the cast of its meta), or adds (the panel of a known torrent: the line of TorrServer,
-// foot and foot_icon).
+// foot and foot_icon; of a title on the disk: the line of the disk, disk).
 /**
  * @param MelCatTile $t
  * @param string $lang
  * @param array<string, mixed> $over
- * @return array{ratings?: list<array{string, string, string}>, age?: string, facts?: list<string>, genres?: list<string>, countries?: list<string>, lines?: list<string>, people_label?: string, people?: list<string>, desc?: string, full?: bool, foot?: string, foot_icon?: string}
+ * @return MelKitFacts
  */
 function mel_catv_c1($t, $lang, $over = array())
 {
