@@ -52,7 +52,7 @@ All movies and series from your disk on one wall of posters, with a filter and a
 
 6. The parts of a franchise are one tile with the number of parts. **ENTER** on it opens its parts by year, with the details of the part in focus above them, as in the catalog. "Continue" plays the first part you haven't watched; parts that aren't on the disk are dim, with "Not on disk". To see the parts as separate tiles on the wall, pick "Franchises as separate films" in POP UP.
 
-   <!-- frame: the franchise screen, a dim part with Not on disk -->
+   <img src="../screenshots/library-collection-franchise.jpg" alt="The Terminator franchise screen: focus on Terminator 2: Judgment Day, the button Continue: Terminator above the wall, the third part dim with Not on disk" width="100%">
 
 ## If it didn't work
 
