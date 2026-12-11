@@ -1028,9 +1028,24 @@ function mel_cv_change_act($ch, $json)
         ChangeGCompsActionData::sel_state => $json));
 }
 
+// The Dune knows no IMDb and no TMDB of title $mid: a pair none, or a pair of no id of its type (mel_cm_id of its tile
+// of the row '': a movie of the library made by hand, owner 12.12.2026). No pair yet: not known, false. No request.
+/**
+ * @param string $mid
+ * @return bool
+ */
+function mel_cv_no_ids($mid)
+{
+    $links = mel_pg_links();
+    if (isset($links[$mid]['none']))
+        return true;
+    $t = mel_disk_pair($mid) ? mel_disk_tile_of($mid) : null;
+    return $t !== null && mel_cm_id($t) === '';
+}
+
 // ENTER on the tile of title $mid: the own card of its pair (mel_disk_enter of the row "На диске": no pair yet - of the
-// shell, else one request now); the Dune knows no IMDb and no TMDB of it (a pair none, of before or of that request) -
-// the card of the Dune (mel_card_open), not the error of the row.
+// shell, else one request now); the Dune knows no IMDb and no TMDB of it (mel_cv_no_ids, before or after that request)
+// - the card of the Dune (mel_card_open), not the error of the row.
 /**
  * @param string $mid
  * @param string $lang
@@ -1038,10 +1053,8 @@ function mel_cv_change_act($ch, $json)
  */
 function mel_cv_enter($mid, $lang)
 {
-    $links = mel_pg_links();
-    $a = isset($links[$mid]['none']) ? null : mel_disk_enter($mid, $lang);
-    $links = mel_pg_links();
-    if (isset($links[$mid]['none']))
+    $a = mel_cv_no_ids($mid) ? null : mel_disk_enter($mid, $lang);
+    if (mel_cv_no_ids($mid))
     {
         mel_log('collection screen: ENTER: the card of the Dune (no IMDb, no TMDB)');
         return mel_card_open($mid);
@@ -1253,8 +1266,8 @@ function mel_cv_random($v, $lang)
 // screen - «Подобрать» (its panel), «Сортировка ›» (the menu of the orders), «Наугад» (not on an empty wall), «Поиск по
 // коллекции» (its dialog), «Сбросить фильтр» (mel_cv_filtered: the search too), then where the franchises fold
 // (mel_coll_foldable) and there is one - «Франшизы по частям» when they are folded, else «Франшизы одной плиткой»
-// (mel_cv_fold); on a franchise, a title of no IMDb and no TMDB (its tile of the row none:
-// mel_disk_tile_of), the buttons and the chips, «Сбросить фильтр» of no title, the column: those of the screen alone.
+// (mel_cv_fold); on a franchise, a title of no IMDb and no TMDB (mel_cv_no_ids: a pair none, a pair of no id of its
+// type), the buttons and the chips, «Сбросить фильтр» of no title, the column: those of the screen alone.
 // An empty collection (no buttons, no panel on the screen): none. The screen of a franchise: mel_cv_fr_menu.
 /**
  * @param string $url
@@ -1274,7 +1287,8 @@ function mel_cv_menu($url, $st, $v, $lang)
         return mel_cv_fr_menu($url, $st, $v, $lang);
     $at = mel_cv_on_tile($v, $st);
     $it = $at >= 0 ? $v['items'][$at] : null;
-    $tile = is_int($it) ? mel_catv_tile_menu(MEL_DISK_RID . ':' . $v['recs'][$it]['mid'], $url, $lang) : array();
+    $tile = is_int($it) && !mel_cv_no_ids($v['recs'][$it]['mid']) ?
+        mel_catv_tile_menu(MEL_DISK_RID . ':' . $v['recs'][$it]['mid'], $url, $lang) : array();
     $screen = array(array(GuiMenuItemDef::caption => mel_tr($lang, 'coll_pick'),
         GuiMenuItemDef::action => mel_input('coll_pick_open', array('from' => $url))),
         array(GuiMenuItemDef::caption => mel_tr($lang, 'coll_sort_menu'),
