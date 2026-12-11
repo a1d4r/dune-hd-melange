@@ -55,8 +55,9 @@ require_once dirname(__FILE__) . '/online_voices.php';
 require_once dirname(__FILE__) . '/online_play.php';
 // TorrServer in the player: the window of its numbers with INFO.
 require_once dirname(__FILE__) . '/ts_info.php';
-// Rows of a list at most: our own cap, not only the AIOStreams config.
-define('MEL_MAX_ROWS', 100);
+// Rows of a list at most: our own cap, not only the AIOStreams config. Under 1000: the row of an action of a line
+// (gc_info, the menu of TorrServer) is of 3 digits at most.
+define('MEL_MAX_ROWS', 500);
 // A bigger AIOStreams reply (decoded) is cut off while it loads: the tree of
 // json_decode takes ~9.5 MB a MB of it, a 6 MB reply peaks at ~78 MB of the
 // 128 MB limit (64-bit PHP, play_action -> get_folder_view).
@@ -251,6 +252,10 @@ class Mel
     // on screen (a lazy episode, mel_next): its timer finds it by rid.
     /** @var MelState|null */
     public static $tswait = null;
+    // The columns of the list of releases counted last, with their key (mel_gc_cols_full, mel_gc_cols_key): a full
+    // view of a list of the same key takes them. Not in MelState: a key more there and PHPStan generalizes its unions.
+    /** @var array{string, MelGcCols}|null */
+    public static $gc_cols_memo = null;
     // The row and the map "episode -> file" of the last start through TorrServer:
     // the episodes of the map go without AIOStreams (mel_ts_pack_state). Memory of
     // php_server only: the magnet of a private tracker carries a passkey.
