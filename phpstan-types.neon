@@ -571,19 +571,13 @@ parameters:
         MelGcLv: 'array{t: int, o: bool, n: int, l: int}'
         # Columns of the list (mel_gc_cols, view_gcomps.php): x and width;
         # an empty column is not there; mark: of the history icon.
-        MelGcCols: '''
-            array{
-                icon: array{int, int},
-                res?: array{int, int},
-                src?: array{int, int},
-                vis?: array{int, int},
-                audio?: array{int, int},
-                size?: array{int, int},
-                langs?: array{int, int},
-                tracker?: array{int, int},
-                mark?: array{int, int}
-            }
-        '''
+        # A general array, not a shape of the 9 columns (icon always there;
+        # res, src, vis, audio, size, langs, tracker, mark): PHPStan sums the
+        # values of all shapes in a union and generalizes it past 256, and
+        # MelState (gc_cols) is close to it: first the @return of
+        # mel_next_fetch. The shape weighs 27 of MelState. Bring the shape
+        # back only with MelState made lighter.
+        MelGcCols: 'array<string, array{int, int}>'
         # GComps of the shell (gcomps.php). GCompAlignDef: its non-zero
         # fields only (mel_gc_align).
         MelGcAlign: 'array<string, bool|int|string>'

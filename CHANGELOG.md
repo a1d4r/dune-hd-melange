@@ -3,14 +3,16 @@
 **English version**
 
 ## Unreleased
-- Fixed: the release list stopped at 100 releases, and the ones after them were not shown, even those cached in Debrid. Now the list shows up to 500.
-- Fixed: in the Lampac online list of a popular movie, the balancers at the end were missing because the list stopped at 100 rows. Now they are shown.
-- **"Send the log" button.** It sends the Melange log to the developer in one step and shows a short code to give to the developer. The log is kept for 30 days; addresses, keys and passwords in it are hidden. The button is on the Melange settings screen on the Dune, in the POP UP menu of the catalog and of the "TV" tab, and on the "Log" screen of the settings page on the phone, next to "Download the log".
-- Fixed: in "Voices", when a release had no audio track info, the studios from its name came as one list under "Dub", multi-voice ones included. Now "Dub:" lists only the dub studios and the others follow without a label. If the name or a track says dub without a studio and other studios are listed, "dub" comes after them, like "original". Ukrainian studios from the name are marked (UA).
 - Error and message windows now have "Close" with a cross instead of "OK", like the windows over the card. On the INFO screen of a release, the "P+ P−" hint and the page counter look the same as in the release list.
 - When all balancers are off, the Lampac online list no longer shows an empty screen with a small orange line in the title row. In place of the list it says "All balancers are off" and where to turn them on: "Actions", item "Balancers". The "0 / 0" counter is gone.
 - In "Actions" of the Melange card, "Dune card" and "Melange settings" are now one group, with no line between them.
 - In the release list, the Lampac online list and the file screen of a torrent, the size in the left column (and the balancer name, "4 releases", the size of the torrent) is smaller now, so the movie title is the only large heading on the screen. A movie without a poster has the column start at the top, with no empty space where the poster would be. In the online list, the column no longer repeats the quality and "Via Lampac".
+
+## 0.79.0 — 11.12.2026
+- Fixed: the release list stopped at 100 releases, and the ones after them were not shown, even those cached in Debrid. Now the list shows up to 500.
+- Fixed: in the Lampac online list of a popular movie, the balancers at the end were missing because the list stopped at 100 rows. Now they are shown.
+- **"Send the log" button.** It sends the Melange log to the developer in one step and shows a short code to give to the developer. The log is kept for 30 days; addresses, keys and passwords in it are hidden. The button is on the Melange settings screen on the Dune, in the POP UP menu of the catalog and of the "TV" tab, and on the "Log" screen of the settings page on the phone, next to "Download the log".
+- Fixed: in "Voices", when a release had no audio track info, the studios from its name came as one list under "Dub", multi-voice ones included. Now "Dub:" lists only the dub studios and the others follow without a label. If the name or a track says dub without a studio and other studios are listed, "dub" comes after them, like "original". Ukrainian studios from the name are marked (UA).
 - Fixed: "Languages" in "Details" showed service codes next to the languages, for example "RU, DUB". It now lists only the languages. A release with no known language shows one word (MULTI, DUAL, DUB or ORIG), as the language column of the list does.
 
 ## 0.78.2 — 10.12.2026
@@ -472,14 +474,16 @@ First public release. What it does:
 **Russian version**
 
 ## Не выпущено
-- Исправлено: список раздач обрывался на сотой раздаче, и дальше не было видно ни одной, даже в кэше Debrid. Теперь в списке до 500 раздач.
-- Исправлено: в онлайн-списке Lampac у популярного фильма не было балансеров из конца списка: список обрезался на 100 строках. Теперь они видны.
-- **Кнопка «Отправить лог».** Отправляет лог Melange разработчику в один шаг и показывает короткий код: его нужно сообщить разработчику. Лог хранится 30 дней, адреса, ключи и пароли в нём скрыты. Кнопка есть на экране настроек Melange на Дюне, в меню POP UP каталога и вкладки «ТВ» и на странице настроек с телефона (экран «Лог», рядом с кнопкой «Скачать лог»).
-- Исправлено: в «Озвучках», когда у раздачи не было данных о звуковых дорожках, все студии из её названия, и многоголосые тоже, шли одним списком под «Дубляж». Теперь после «Дубляж:» идут только студии дубляжа, остальные следом без подписи. Если в названии или дорожке указан дубляж без студии, а другие студии есть, «дубляж» стоит после них, как «оригинал». Украинские студии из названия помечены (UA).
 - В окнах ошибок и сообщений вместо «OK» теперь «Закрыть» с крестиком, как в окнах над карточкой. На экране INFO раздачи подсказка «P+ P−» и счётчик страниц выглядят так же, как в списке раздач.
 - Когда все балансеры выключены, онлайн-список Lampac больше не показывает пустой экран с мелкой оранжевой строкой в заголовке. На месте списка написано «Все балансеры выключены» и где их включить: «Действия», пункт «Балансеры». Счётчика «0 / 0» больше нет.
 - В «Действиях» карточки Melange «Карточка Дюны» и «Настройки Melange» теперь одной группой, без черты между ними.
 - В списке раздач, онлайн-списке Lampac и на экране файлов торрента размер в левой колонке (и имя балансера, «4 раздачи», размер торрента) стал мельче, и крупным заголовком на экране осталось только название фильма. У фильма без постера колонка начинается сверху, без пустого места там, где был бы постер. В онлайн-списке колонка больше не повторяет качество и «Через Lampac».
+
+## 0.79.0 — 11.12.2026
+- Исправлено: список раздач обрывался на сотой раздаче, и дальше не было видно ни одной, даже в кэше Debrid. Теперь в списке до 500 раздач.
+- Исправлено: в онлайн-списке Lampac у популярного фильма не было балансеров из конца списка: список обрезался на 100 строках. Теперь они видны.
+- **Кнопка «Отправить лог».** Отправляет лог Melange разработчику в один шаг и показывает короткий код: его нужно сообщить разработчику. Лог хранится 30 дней, адреса, ключи и пароли в нём скрыты. Кнопка есть на экране настроек Melange на Дюне, в меню POP UP каталога и вкладки «ТВ» и на странице настроек с телефона (экран «Лог», рядом с кнопкой «Скачать лог»).
+- Исправлено: в «Озвучках», когда у раздачи не было данных о звуковых дорожках, все студии из её названия, и многоголосые тоже, шли одним списком под «Дубляж». Теперь после «Дубляж:» идут только студии дубляжа, остальные следом без подписи. Если в названии или дорожке указан дубляж без студии, а другие студии есть, «дубляж» стоит после них, как «оригинал». Украинские студии из названия помечены (UA).
 - Исправлено: в «Сведениях» в поле «Языки» рядом с языками стояли служебные коды, например «RU, DUB». Теперь там только языки. Если язык раздачи неизвестен, показывается одно слово (MULTI, DUAL, DUB или ORIG), как в столбце языков списка.
 
 ## 0.78.2 — 10.12.2026
