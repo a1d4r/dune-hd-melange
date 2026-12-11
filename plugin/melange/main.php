@@ -178,9 +178,10 @@ class Mel
     // 'debrid_main' - the main Debrid service (mel_debrid_main_read): of a file cached on
     // several, the copy of it plays (mel_list_state, mel_play); '' - the first in the reply.
     // 'profiles' - the source profiles (v2) in their order for MENU of a list: the list of mel_sources_state (id, name,
-    // kind, ready...). 'prof', 'lp_prof' - the ids of the pair of profiles of the operation (mel_profile_pair: of
-    // releases, of Lampac; '' none): 'base' and the rest are of the first, 'lp' and 'lp_src' of the second. 'main' - the
-    // id of the main profile ('' none), 'ready' - a profile ready there. 'made' - the config of Melange in use: array('base', 'mode', 'conf' - MelConf),
+    // kind, main - bool, this one is the main profile; ready...). 'prof', 'lp_prof' - the ids of the pair of profiles of
+    // the operation (mel_profile_pair: of releases, of Lampac; '' none): 'base' and the rest are of the first, 'lp' and
+    // 'lp_src' of the second. 'main' - the id of the main profile ('' none; not the bool 'main' of a profile in
+    // 'profiles'), 'ready' - a profile ready there. 'made' - the config of Melange in use: array('base', 'mode', 'conf' - MelConf),
     // null for none or the own one (the migrations of mel_mig_run). 'lp' - the Lampac of "Онлайн"
     // (mel_lp_base, view_online.php), '' off; its host "<lampac>" in the log ('hosts'). 'lp_src' - lampac_sources
     // of the settings: the sources of the online list found and the choice of them (mel_lpv_srcs_pick). 'lp_auth' - the
