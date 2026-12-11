@@ -2299,17 +2299,25 @@ function mel_play_action($in, $hist = null, $src = '', $scr = null)
     $rel = $resume && $lpk === '';
     if ($mv['series'] && !$lib_se)
     {
+        // A record of a special (season 0) with no s (the player may write none, the shell gives -1 or 1 then): the
+        // season of its uid.
+        $u = $resume ? mel_wh_uid($resume['uid'], $mv['dune_id']) : null;
+        if ($u && $u[0] === 0 && $u[1] === $resume['e'])
+            $resume['s'] = 0;
         // Back from "Continue watching" the shell sends season = episode = -1.
-        // $resume null after it: watched, no later episode - its list.
-        if ($resume && $resume['s'] >= 1 && $resume['e'] >= 1)
+        // $resume null after it: watched, no later episode - its list; a special watched - -1, -1, the episode of the
+        // history.
+        if ($resume && ($resume['s'] >= 1 || $resume['s'] === 0) && $resume['e'] >= 1)
             list($resume, $s, $e) = mel_wh_resume_ep($mv, $resume);
         else
         {
             $s = mel_int($in, 'season', -1);
             $e = mel_int($in, 'episode', -1);
         }
-        // From the main card: season = episode = -1 and no supplier_info. Its release even after "Continue".
-        if ($s < 1 || $e < 1)
+        // From the main card: season = episode = -1 and no supplier_info. Its release even after "Continue". Season 0 is
+        // a special of the own card (its list, by the number of Cinemeta) or of "Continue" of its record; asked by a card
+        // of the shell, the episode of the history, as before (its numbering of dunemdb).
+        if (($s < 1 && !($s === 0 && ($resume || isset($mv['own_card'])))) || $e < 1)
         {
             $hist = mel_wh_episode($mv);
             $s = $hist['s'];
