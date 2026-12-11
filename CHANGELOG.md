@@ -2,7 +2,7 @@
 
 **English version**
 
-## Unreleased
+## 0.79.0 — 11.12.2026
 - Fixed: the release list stopped at 100 releases, and the ones after them were not shown, even those cached in Debrid. Now the list shows up to 500.
 - Fixed: in the Lampac online list of a popular movie, the balancers at the end were missing because the list stopped at 100 rows. Now they are shown.
 - **"Send the log" button.** It sends the Melange log to the developer in one step and shows a short code to give to the developer. The log is kept for 30 days; addresses, keys and passwords in it are hidden. The button is on the Melange settings screen on the Dune, in the POP UP menu of the catalog and of the "TV" tab, and on the "Log" screen of the settings page on the phone, next to "Download the log".
@@ -468,7 +468,7 @@ First public release. What it does:
 
 **Russian version**
 
-## Не выпущено
+## 0.79.0 — 11.12.2026
 - Исправлено: список раздач обрывался на сотой раздаче, и дальше не было видно ни одной, даже в кэше Debrid. Теперь в списке до 500 раздач.
 - Исправлено: в онлайн-списке Lampac у популярного фильма не было балансеров из конца списка: список обрезался на 100 строках. Теперь они видны.
 - **Кнопка «Отправить лог».** Отправляет лог Melange разработчику в один шаг и показывает короткий код: его нужно сообщить разработчику. Лог хранится 30 дней, адреса, ключи и пароли в нём скрыты. Кнопка есть на экране настроек Melange на Дюне, в меню POP UP каталога и вкладки «ТВ» и на странице настроек с телефона (экран «Лог», рядом с кнопкой «Скачать лог»).
