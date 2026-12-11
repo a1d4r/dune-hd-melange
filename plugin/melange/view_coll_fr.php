@@ -390,7 +390,7 @@ function mel_cv_fr_load($url, $S, $raw)
 
 // POP UP of the screen of a franchise of view $v in state $st (screen $url): on a part on the disk of a pair the items
 // of a title of the catalog (mel_catv_tile_menu, as on the wall of the collection), none of the screen; on a movie not
-// on the disk, a part of no pair, the button: none.
+// on the disk, a part of no pair, one of no IMDb and no TMDB (mel_disk_no_ids, as on the wall), the button: none.
 /**
  * @param string $url
  * @param MelCvState $st
@@ -402,7 +402,8 @@ function mel_cv_fr_menu($url, $st, $v, $lang)
 {
     $at = mel_cv_on_tile($v, $st);
     $it = $at >= 0 ? $v['items'][$at] : null;
-    $tile = is_int($it) ? mel_catv_tile_menu(MEL_DISK_RID . ':' . $v['recs'][$it]['mid'], $url, $lang) : array();
+    $tile = is_int($it) && !mel_disk_no_ids($v['recs'][$it]['mid']) ?
+        mel_catv_tile_menu(MEL_DISK_RID . ':' . $v['recs'][$it]['mid'], $url, $lang) : array();
     mel_log(sprintf('collection screen: franchise: POP UP, %d items of the title', count($tile)));
     return $tile ? array(GuiAction::handler_string_id => SHOW_POPUP_MENU_ACTION_ID,
         GuiAction::data => array(ShowPopupMenuActionData::menu_items => $tile)) : null;

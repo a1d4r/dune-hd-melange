@@ -12,7 +12,7 @@
 // the last column (and the last tile) onto the mark of the tile in focus, ↑/↓ (P+/P- by 5) along the marks, ENTER - the
 // wall to the first title of the mark, ← too when the mark is another than the one of the tile, else back to that tile,
 // the wall as it was (no jump on each ↑/↓: a new window costs 0.25-0.6 s of posters on the Dune). ENTER on a
-// tile: the own card of its pair, of a title of no IMDb and no TMDB the card of the Dune (mel_cv_enter); on the order -
+// tile: the own card of its pair, of a title of no IMDb and no TMDB the card of the Dune (mel_disk_enter); on the order -
 // the menu of the orders (the side panel of the kit, mel_cv_sort_menu: the wall from its start in the order chosen); on
 // «Наугад» - the card of a title of the wall not watched (mel_coll_random); on «Подобрать» - its panel
 // (view_coll_pick.php: the filter, the wall behind it anew on each check); on a franchise - its screen
@@ -40,7 +40,7 @@
 // mel_catv_invalidate, mel_catv_tile_menu, mel_catv_menu_join), view_coll_pick.php (mel_cv_pick_open, mel_cv_pick,
 // mel_cv_of_line, mel_cv_chip_label), view_my_list.php (mel_mlv_is_screen, mel_mlv_key_acts), view_coll_fr.php (the screen of a
 // franchise), disk_row.php
-// (mel_disk_enter, MEL_DISK_RID), catalog_card.php (mel_card_open, MEL_CARD_DELAY), links.php (mel_pg_links), view_gcomps.php
+// (mel_disk_enter, mel_disk_no_ids, MEL_DISK_RID), catalog_card.php (MEL_CARD_DELAY), view_gcomps.php
 // (mel_gc_plural), kit_ovl.php (mel_ovl_slot, mel_ovl_drop), kit_panel.php (mel_kp_open), catalog.php (mel_cat_query),
 // playback.php (mel_replace_act), main.php. PHP 5.3.6, firmware API only. Types in the PHPDoc: phpstan-types.neon of the repository.
 
@@ -1028,40 +1028,6 @@ function mel_cv_change_act($ch, $json)
         ChangeGCompsActionData::sel_state => $json));
 }
 
-// The Dune knows no IMDb and no TMDB of title $mid: a pair none, or a pair of no id of its type (mel_cm_id of its tile
-// of the row '': a movie of the library made by hand, owner 12.12.2026). No pair yet: not known, false. No request.
-/**
- * @param string $mid
- * @return bool
- */
-function mel_cv_no_ids($mid)
-{
-    $links = mel_pg_links();
-    if (isset($links[$mid]['none']))
-        return true;
-    $t = mel_disk_pair($mid) ? mel_disk_tile_of($mid) : null;
-    return $t !== null && mel_cm_id($t) === '';
-}
-
-// ENTER on the tile of title $mid: the own card of its pair (mel_disk_enter of the row "На диске": no pair yet - of the
-// shell, else one request now); the Dune knows no IMDb and no TMDB of it (mel_cv_no_ids, before or after that request)
-// - the card of the Dune (mel_card_open), not the error of the row.
-/**
- * @param string $mid
- * @param string $lang
- * @return MelAction
- */
-function mel_cv_enter($mid, $lang)
-{
-    $a = mel_cv_no_ids($mid) ? null : mel_disk_enter($mid, $lang);
-    if (mel_cv_no_ids($mid))
-    {
-        mel_log('collection screen: ENTER: the card of the Dune (no IMDb, no TMDB)');
-        return mel_card_open($mid);
-    }
-    return $a;
-}
-
 // RETURN back from screen $url: closed, no longer open (MelCv::$shown: not invalidated after the player); of a
 // franchise the movies of the server it kept and the state its tick left let go (MelCvFr: opened again - anew).
 /**
@@ -1248,7 +1214,7 @@ function mel_cv_search($url, $S, $q, $lang)
 }
 
 // «Наугад» on the wall of view $v: the card of a title of it not watched (mel_coll_random: the last ones not again, of
-// a franchise a part), opened as ENTER on its tile (mel_cv_enter); an empty wall - nothing.
+// a franchise a part), opened as ENTER on its tile (mel_disk_enter); an empty wall - nothing.
 /**
  * @param MelCollView $v
  * @param string $lang
@@ -1258,7 +1224,7 @@ function mel_cv_random($v, $lang)
 {
     $i = mel_coll_random($v);
     mel_log('collection screen: random' . ($i < 0 ? ': none' : ''));
-    return $i < 0 ? null : mel_cv_enter($v['recs'][$i]['mid'], $lang);
+    return $i < 0 ? null : mel_disk_enter($v['recs'][$i]['mid'], $lang);
 }
 
 // POP UP of screen $url of state $st of view $v: on a tile of a title of a pair (not none) the items of a title of the
@@ -1266,7 +1232,7 @@ function mel_cv_random($v, $lang)
 // screen - «Подобрать» (its panel), «Сортировка ›» (the menu of the orders), «Наугад» (not on an empty wall), «Поиск по
 // коллекции» (its dialog), «Сбросить фильтр» (mel_cv_filtered: the search too), then where the franchises fold
 // (mel_coll_foldable) and there is one - «Франшизы по частям» when they are folded, else «Франшизы одной плиткой»
-// (mel_cv_fold); on a franchise, a title of no IMDb and no TMDB (mel_cv_no_ids: a pair none, a pair of no id of its
+// (mel_cv_fold); on a franchise, a title of no IMDb and no TMDB (mel_disk_no_ids: a pair none, a pair of no id of its
 // type), the buttons and the chips, «Сбросить фильтр» of no title, the column: those of the screen alone.
 // An empty collection (no buttons, no panel on the screen): none. The screen of a franchise: mel_cv_fr_menu.
 /**
@@ -1287,7 +1253,7 @@ function mel_cv_menu($url, $st, $v, $lang)
         return mel_cv_fr_menu($url, $st, $v, $lang);
     $at = mel_cv_on_tile($v, $st);
     $it = $at >= 0 ? $v['items'][$at] : null;
-    $tile = is_int($it) && !mel_cv_no_ids($v['recs'][$it]['mid']) ?
+    $tile = is_int($it) && !mel_disk_no_ids($v['recs'][$it]['mid']) ?
         mel_catv_tile_menu(MEL_DISK_RID . ':' . $v['recs'][$it]['mid'], $url, $lang) : array();
     $screen = array(array(GuiMenuItemDef::caption => mel_tr($lang, 'coll_pick'),
         GuiMenuItemDef::action => mel_input('coll_pick_open', array('from' => $url))),
@@ -1471,13 +1437,13 @@ function mel_cv_input($in, $control)
             mel_log('collection screen: ENTER on a franchise, its screen');
             return mel_catv_open_act(MEL_CV_FR_URL . substr($it, 2), mel_cv_title($v['fr'][$it]['title']));
         }
-        return mel_cv_enter($v['recs'][$it]['mid'], $lang);
+        return mel_disk_enter($v['recs'][$it]['mid'], $lang);
     }
     if ($do === 'continue')
     {
         $i = mel_coll_fr_next($v, $S['fr']);
         mel_log('collection screen: franchise: «Продолжить»' . ($i < 0 ? ': none' : ''));
-        return $i < 0 ? null : mel_cv_enter($v['recs'][$i]['mid'], $lang);
+        return $i < 0 ? null : mel_disk_enter($v['recs'][$i]['mid'], $lang);
     }
     if ($do === 'sort')
         return mel_cv_sort_menu($url, $S, $raw, $lang);

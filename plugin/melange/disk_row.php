@@ -17,8 +17,8 @@
 // (mel_cp_best_tile, mel_cp_tile_map, mel_cp_pair_type, mel_cp_badge), catalog.php (mel_cat_tile), view_catalog.php
 // (mel_catv_id_mode, mel_catv_row_defs, MEL_CATV_ROW_TILES, mel_catv_is_down), card_meta.php (mel_cm_id), view_card.php (mel_oc_enter),
 // progress.php (mel_pg_tile_badge, mel_pg_index), cp_meta.php (mel_cpm_key), view_coll.php (mel_cv_open), parse.php
-// (mel_one_line), main.php (MEL_DUNE_ID, mel_input). PHP 5.3.6, firmware API only. Types in the PHPDoc:
-// phpstan-types.neon of the repository.
+// (mel_one_line), catalog_card.php (mel_card_open), main.php (MEL_DUNE_ID, mel_input). PHP 5.3.6, firmware API only.
+// Types in the PHPDoc: phpstan-types.neon of the repository.
 
 // The rid of the row: its tiles are "disk:<movie_id>".
 define('MEL_DISK_RID', 'disk');
@@ -264,6 +264,22 @@ function mel_disk_tile_of($mid)
     return mel_disk_tile($mid, mel_disk_type($mid, MelLib::$play[$mid]));
 }
 
+// The Dune knows no IMDb and no TMDB of title $mid: a pair none, or a pair of no id of its type (mel_cm_id of its tile
+// of the row '': a movie of the library made by hand, owner 12.12.2026). No pair yet: not known, false. No request.
+// Of the row, the tab "TV" and «Коллекция» alike: ENTER the card of the Dune (mel_disk_enter), POP UP no item of an id.
+/**
+ * @param string $mid
+ * @return bool
+ */
+function mel_disk_no_ids($mid)
+{
+    $links = mel_pg_links();
+    if (isset($links[$mid]['none']))
+        return true;
+    $t = mel_disk_pair($mid) ? mel_disk_tile_of($mid) : null;
+    return $t !== null && mel_cm_id($t) === '';
+}
+
 // The badges of the history of tile $t of the title $mid of the row: of its card of the Dune $mid when the history has
 // it (mel_cp_badge) - the card "Отметить просмотренным" marks (mel_cp_mark: by mel_catv_card_mid), so the badge and the
 // mark are of one card; else of the first card of its pair in the history (mel_pg_tile_badge). null: none.
@@ -407,10 +423,11 @@ function mel_disk_bare($titles)
     return $out;
 }
 
-// ENTER on the tile of title $mid of the row: the own card with its card of the Dune $mid (mel_oc_enter: "С диска" of it
-// at once). No pair yet: the card of the shell, else one request of it now (mel_pg_link_now, kept for good); failed -
-// the message cp_err_link; the card has no IMDb and no TMDB (a pair none, an id of neither) - err_no_imdb. Not a title
-// of the row now (gone from the library): the screen is old.
+// ENTER on the tile of title $mid of the row (of «Коллекция» too): the own card with its card of the Dune $mid
+// (mel_oc_enter: "С диска" of it at once). No pair yet: the card of the shell, else one request of it now
+// (mel_pg_link_now, kept for good); failed - the message cp_err_link; the Dune knows no IMDb and no TMDB of it
+// (mel_disk_no_ids: a pair none, of no id of its type; of before or of that request) - the card of the Dune
+// (mel_card_open), owner 12.12.2026. Not a title of the row now (gone from the library): the screen is old.
 /**
  * @param string $mid
  * @param string $lang
@@ -427,17 +444,16 @@ function mel_disk_enter($mid, $lang)
         if ($r['st'] === 'fail')
             return mel_error('cp_err_link');
     }
+    if (mel_disk_no_ids($mid))
+    {
+        mel_log('disk row: ENTER: the card of the Dune (no IMDb, no TMDB)');
+        return mel_card_open($mid);
+    }
     $t = mel_disk_tile_of($mid);
     if (!$t)
     {
-        // The Dune knows no IMDb and no TMDB of it (the pair none, of now or of before).
-        $links = mel_pg_links();
-        if (isset($links[$mid]['none']))
-            return mel_error('err_no_imdb');
         mel_log('disk row: ENTER: not a title of the row');
         return mel_error('cat_outdated');
     }
-    if (mel_cm_id($t) === '')
-        return mel_error('err_no_imdb');
     return mel_oc_enter($t, $lang, $mid);
 }

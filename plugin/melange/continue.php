@@ -7,7 +7,8 @@
 // mel_write_file, MEL_SUP_ID), catalog.php (mel_cat_tile, mel_cat_row_state), catalog_card.php (mel_card_open,
 // mel_card_id, mel_card_local_imdb), card_meta.php (mel_cm_id, mel_cm_get), view_card_series.php (mel_cm_eps_before),
 // view_catalog.php (mel_catv_*), view_card.php (mel_oc_enter), cp_meta.php (mel_cpm_tile, MelCpm), view_my_list.php
-// (mel_ml_changed), library.php (mel_lib_has_bd_url, mel_lib_tile_start).
+// (mel_ml_changed), library.php (mel_lib_has_bd_url, mel_lib_tile_start), disk_row.php (mel_disk_mid_of,
+// mel_disk_no_ids).
 // PHP 5.3.6, firmware API only. Types in the PHPDoc: phpstan-types.neon of the repository.
 
 // The rid of the row: its tiles are "continue:<movie_id>" (mel_catv_tile), its rows "items:continue", "title:continue".
@@ -549,8 +550,9 @@ function mel_cp_card_of($t, $mid)
 
 // The items of POP UP of tile $id of screen $from (a main screen of the catalog, an EPF of "TV") of the row "Continue"
 // and the marks (mel_catv_tile_menu puts them first): on the row "Continue" "Убрать из «Продолжить»", then "Отметить
-// просмотренным" / "Снять отметку" (mel_pg_mark_kind; the card not known yet: "Отметить", asked at it). None but on a
-// tile of a title (mel_catv_tile).
+// просмотренным" / "Снять отметку" (mel_pg_mark_kind; the card not known yet: "Отметить", asked at it); no "Отметить" of
+// a series of the row "На диске" the Dune knows no IMDb and no TMDB of (mel_disk_no_ids: its episodes need the meta,
+// mel_cp_mark would say err_no_imdb). None but on a tile of a title (mel_catv_tile).
 /**
  * @param string $id
  * @param string $from
@@ -569,6 +571,9 @@ function mel_cp_menu_items($id, $from, $lang)
         $items[] = array(GuiMenuItemDef::caption => mel_tr($lang, 'cp_hide'), GuiMenuItemDef::icon_url => MEL_CATV_ICONS . 'cancel_small.png',
             GuiMenuItemDef::action => mel_input('cat_hide', $p));
     $w = mel_pg_mark_kind(mel_cp_card_known($t, mel_catv_card_mid($id)), $t['type']);
+    $disk = mel_disk_mid_of($id);
+    if ($w === 'on' && $t['type'] === 'series' && $disk !== '' && mel_disk_no_ids($disk))
+        $w = '';
     if ($w !== '')
         $items[] = array(GuiMenuItemDef::caption => mel_tr($lang, $w === 'on' ? 'cp_mark_on' : 'card_mark_off'),
             GuiMenuItemDef::icon_url => MEL_CATV_ICONS . 'watched_small.png',
