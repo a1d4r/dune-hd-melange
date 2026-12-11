@@ -2523,11 +2523,13 @@ function mel_lib_tile_mid($t, $mid = '')
     return '';
 }
 
-// The file of the library the info panel of tile $t tells of (the line of the disk, mel_catv_disk_line; owner
+// The file of the library the info panel of tile $t tells of (the line of the disk, mel_lib_disk_line; owner
 // 04.12.2026), of its title of mel_lib_tile_mid ($mid as there) -> array(file, copies), null none. A movie (a tile of
-// no type: of movie files, else of episodes): of its movie files the best, as the shell chooses (mel_lib_cmp_copies),
-// copies - how many files of other hashes it has (by the index, as the badge: no mount looked at; mirrors of one
-// hash one copy). A series: the best file of the episode its "Продолжить" plays - that of badge $b of its history
+// no type: of movie files, else of episodes): the one "Смотреть" of its own card plays (owner 11.12.2026, as
+// mel_oc_movie_kit by mel_oc_lib_cur) - of its movie files those of the key of the latest record of a copy
+// (mel_wh_lib_last) of the first card of the history that has one ($mid, the cards of the pairs of the tile, the
+// title), the best of them, else the best of all, as the shell chooses (mel_lib_cmp_copies); copies - how many files
+// of other hashes it has (by the index, as the badge: no mount looked at; mirrors of one hash one copy). A series: the best file of the episode its "Продолжить" plays - that of badge $b of its history
 // (mel_pg_badge: begun, or the next one), of none (no history, the series watched, the next one not out yet, no file of
 // that episode on the disk) its first episode on the disk; copies 1 (no count of the copies of an episode). Only a look
 // in memory (MelLib::$by_mid, MelLib::$eps), the files of that title alone.
@@ -2544,15 +2546,25 @@ function mel_lib_tile_file($t, $mid, $b)
         return null;
     if ($t['type'] !== 'series' && !empty(MelLib::$by_mid[$y]))
     {
+        $rec = null;
+        foreach (array_merge(array($mid), mel_pg_tile_cards($t), array($y)) as $h)
+        {
+            $rec = $h !== '' ? mel_wh_lib_last($h) : null;
+            if ($rec)
+                break;
+        }
         $best = null;
+        $cur = null;
         $keys = array();
         foreach (MelLib::$by_mid[$y] as $f)
         {
             $keys[$f['hash']] = true;
             if ($best === null || mel_lib_cmp_copies($f, $best) < 0)
                 $best = $f;
+            if ($rec && mel_lib_file_key($f) === $rec['key'] && ($cur === null || mel_lib_cmp_copies($f, $cur) < 0))
+                $cur = $f;
         }
-        return $best ? array($best, count($keys)) : null;
+        return $best ? array($cur ? $cur : $best, count($keys)) : null;
     }
     if (empty(MelLib::$eps[$y]))
         return null;

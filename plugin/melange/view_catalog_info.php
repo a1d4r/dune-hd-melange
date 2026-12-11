@@ -98,7 +98,7 @@ function mel_catv_c1_places($name, $sub, $logo, $block, $tail = array(), $to = '
 // of a title not in English, as those of the catalog are in any interface); the block C1 of the tile (mel_catv_c1)
 // from the line content, of one height whatever the tile, with the line of the plates of the disk at its bottom of a
 // title on the disk (mel_lib_tile_file, mel_lib_disk_line; owner 04.12 and 11.12.2026, B2b; none of a tile of "На
-// TorrServer" and in the tab "TV"); -s- under it (owner 11.12.2026: s, not m - 4 px lower than before the line of the disk)
+// TorrServer"); -s- under it (owner 11.12.2026: s, not m - 4 px lower than before the line of the disk)
 // the line of the history of a card watched or begun (mel_catv_hist_row; a title of "Мой список" with " · В избранном"
 // at its end, one not watched with these words alone), none - its place empty. Not a tile of a title:
 // - a tile of "На TorrServer" not known by the history (2C, mel_tsr_info): its title, the rest of its name under it,
@@ -116,7 +116,6 @@ function mel_catv_c1_places($name, $sub, $logo, $block, $tail = array(), $to = '
 function mel_catv_info($in)
 {
     $id = mel_catv_in($in, 'item_id');
-    $tv = mel_tv_is_key(mel_catv_in($in, 'folder_key'));
     // A tile of "На TorrServer" (view_ts_row.php): its tile of the copy, the card of its movie by the history.
     $hash = mel_tsl_hash_of($id);
     if ($hash !== '')
@@ -129,7 +128,7 @@ function mel_catv_info($in)
     {
         $tsr = null;
         $mid = mel_cp_mid_of($id);
-        $t = mel_catv_tile($id, $tv);
+        $t = mel_catv_tile($id, mel_tv_is_key(mel_catv_in($in, 'folder_key')));
     }
     // A tile of "На TorrServer" not known by the history.
     $ts_plain = $hash !== '' && !$t;
@@ -148,9 +147,9 @@ function mel_catv_info($in)
     {
         $name = $t['name'];
         $sub = $t['englishTitle'];
-        // The line of the disk (owner 04.12 and 11.12.2026, B2b) of a title on the disk: not of a tile of "На TorrServer"
-        // (the line of TorrServer in its place, the panel as it was), not in the tab "TV".
-        $file = $tsr || $tv ? null : mel_lib_tile_file($t, $mid !== '' ? $mid : $disk, $b);
+        // The line of the disk (owner 04.12 and 11.12.2026, B2b) of a title on the disk, the tab "TV" too: not of a tile
+        // of "На TorrServer" (the line of TorrServer in its place, the panel as it was).
+        $file = $tsr ? null : mel_lib_tile_file($t, $mid !== '' ? $mid : $disk, $b);
         $d = mel_catv_c1($t, $lang, $tsr ? array('foot' => mel_tsr_line_text($tsr, $lang), 'foot_icon' => MEL_TSR_LINE_ICON)
             : ($file ? array('disk' => mel_lib_disk_line($lang, $file[0], $file[1], 'disk_copies')) : array()));
     }
