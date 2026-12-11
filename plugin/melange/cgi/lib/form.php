@@ -1026,7 +1026,37 @@ function mel_cgi_js($v)
         'speedNet' => mel_cgi_l('Скорость интернета: %s', 'Internet speed: %s'),
         'speedOffline' => mel_cgi_l('Нет подключения к интернету', 'No internet connection'),
         'speedYaCut' => mel_cgi_l('Серверы Яндекса не загружаются', 'Yandex servers aren\'t loading'),
-        'speedNoDune' => mel_cgi_l('Нет связи с Дюной', 'No connection to the Dune')) +
+        'speedNoDune' => mel_cgi_l('Нет связи с Дюной', 'No connection to the Dune'),
+        // The tests of TorBox and Real-Debrid (web/src/speedsrv.ts): the line of Yandex in them, a server not loading or
+        // not responding; TorBox - the fastest server, the one of the account, "Выбрать этот сервер" (while it goes, done,
+        // its error: an HTTP code, a code of TorBox, curl N), no key; the others, "Проверить все серверы" (the phrase:
+        // %d - of the servers left, ...One - the form of 1, 21...); no server loading, no list; Real-Debrid - its speed,
+        // some servers not loading (%d of %d).
+        'speedNetOf' => mel_cgi_l("Скорость интернета: %s (Яндекс\xc2\xa0Интернетометр)", "Internet speed: %s (Yandex\xc2\xa0Internetometer)"),
+        'speedCut' => mel_cgi_l('Не загружается', 'Not loading'),
+        'speedOff' => mel_cgi_l('Сервер не отвечает', 'Server not responding'),
+        'speedFastest' => mel_cgi_l('Самый быстрый сервер', 'Fastest server'),
+        'speedCurrent' => mel_cgi_l('Текущий: %s', 'Current: %s'),
+        'speedCurMark' => mel_cgi_l('· текущий', '· current'),
+        'speedChoose' => mel_cgi_l('Выбрать этот сервер', 'Choose this server'),
+        'speedSaving' => mel_cgi_l('Сохранение', 'Saving'),
+        'speedChanged' => mel_cgi_l('Сервер изменён', 'Server changed'),
+        'speedSetErr' => mel_cgi_l('Не удалось выбрать сервер (ошибка %s)', 'Couldn\'t choose the server (error %s)'),
+        'speedNoKey' => mel_cgi_l('Чтобы выбрать сервер, введите ключ TorBox.', 'To choose a server, enter your TorBox key.'),
+        'speedEnterKey' => mel_cgi_l('Ввести ключ ›', 'Enter your key ›'),
+        'speedOthers' => mel_cgi_l('Остальные серверы (%d)', 'Other servers (%d)'),
+        'speedAll' => mel_cgi_l('Проверить все серверы', 'Check all servers'),
+        'speedAllTime' => mel_cgi_l('· около минуты', '· about a minute'),
+        'speedTbAll' => mel_cgi_l('Скорость загрузки с остальных %d серверов TorBox. Займёт около минуты.',
+            'Download speed from the other %d TorBox servers. Takes about a minute.'),
+        'speedTbAllOne' => mel_cgi_l('Скорость загрузки с остальных %d сервера TorBox. Займёт около минуты.',
+            'Download speed from the other %d TorBox server. Takes about a minute.'),
+        'speedTbCut' => mel_cgi_l('Серверы TorBox не загружаются', 'TorBox servers aren\'t loading'),
+        'speedRdCut' => mel_cgi_l('Серверы Real-Debrid не загружаются', 'Real-Debrid servers aren\'t loading'),
+        'speedTbNoList' => mel_cgi_l('TorBox не отвечает', 'TorBox isn\'t responding'),
+        'speedRange' => mel_cgi_l('Скорость: %s', 'Speed: %s'),
+        'speedRdPartOne' => mel_cgi_l('%d сервер из %d не загружается', '%d of %d servers isn\'t loading'),
+        'speedRdPart' => mel_cgi_l('%d сервера из %d не загружаются', '%d of %d servers aren\'t loading')) +
         // The lines of the main screen (mel_cgi_rows), the source profiles (lib/profiles.php).
         mel_cgi_home_texts() + mel_cgi_profile_texts();
     $js = dirname(dirname(__FILE__)) . '/settings.js';

@@ -8,6 +8,15 @@ export type SrvCheck = { ok: boolean; msg: string; lines: string[] };
 export type JrSpeed = { ok: boolean; msg: string; count: string; ms: number; badFormat?: true };
 // a=cdn_speed: st - ok (downloaded), cut (a connection, too little data), off (no connection); mbps - whole Mbps, 0 but ok.
 export type CdnSpeed = { st: "ok" | "cut" | "off"; mbps: number };
+// a=tb_servers: the regions of TorBox in the order of its API, def - of the default set; cur - the server of the account
+// ("" none: no key, not read, not of the list); key - none (no key of its format), ok (read), err (not read). No list:
+// ok false, st of that request.
+export type TbServers =
+  | { ok: true; srv: { id: string; def: boolean }[]; cur: string; key: "none" | "ok" | "err" }
+  | { ok: false; st: CdnSpeed["st"] };
+// a=tb_cdn_set: err - "" (set), an HTTP code, a code of TorBox, "bad_answer", "curl N", "list" (no list of servers);
+// bad - "id" (not of the fresh list), "key" (no key of its format), "" none; no request to TorBox then.
+export type TbSet = { ok: boolean; err: string; bad: string };
 
 export type SaveNote = { level: string; msg: string };
 // field: the name= of the form field the error is about (s<n>_url: of server block n; of a pair, the first one), null: none.
@@ -105,6 +114,29 @@ function parseJrSpeed(json: Json): JrSpeed | null {
 function parseCdnSpeed(json: Json): CdnSpeed | null {
   if (json.ok !== true || (json.st !== "ok" && json.st !== "cut" && json.st !== "off") || typeof json.mbps !== "number") return null;
   return { st: json.st, mbps: json.st === "ok" ? json.mbps : 0 };
+}
+
+// s=tb: bad "id" is also a region gone from the fresh list of TorBox - that server is not loading, the test goes on.
+function parseTbSpeed(json: Json): CdnSpeed | null {
+  return json.ok === false && json.bad === "id" ? { st: "cut", mbps: 0 } : parseCdnSpeed(json);
+}
+
+const isSt = (st: unknown): st is CdnSpeed["st"] => st === "ok" || st === "cut" || st === "off";
+
+function parseTbServers(json: Json): TbServers | null {
+  if (json.ok === false) return isSt(json.st) ? { ok: false, st: json.st } : null;
+  if (json.ok !== true || !Array.isArray(json.srv)) return null;
+  return {
+    ok: true,
+    srv: parseItems(json.srv, (srv) => ({ id: String(srv.id), def: srv.def === true })),
+    cur: typeof json.cur === "string" ? json.cur : "",
+    key: json.key === "ok" || json.key === "err" ? json.key : "none",
+  };
+}
+
+function parseTbSet(json: Json): TbSet | null {
+  if (typeof json.ok !== "boolean") return null;
+  return { ok: json.ok, err: typeof json.err === "string" ? json.err : "", bad: typeof json.bad === "string" ? json.bad : "" };
 }
 
 // The items of a list that are objects, each through parse (others skipped).
@@ -289,7 +321,13 @@ export function createApi(base: string | null, hooks: ApiHooks) {
     // target: b=<id> or b=&url=…&key=…; probe: 0..2.
     jrSpeed: (target: string, probe: number) => post("&a=jr_speed&ajax=1", target + "&q=" + probe, parseJrSpeed),
     // A test file of the service s (ya, rd, tb) downloaded by the Dune for some seconds; n: the server of rd and tb.
-    cdnSpeed: (s: "ya" | "rd" | "tb", n = "") => post("&a=cdn_speed&ajax=1", "s=" + s + (n !== "" ? "&n=" + encodeURIComponent(n) : ""), parseCdnSpeed),
+    cdnSpeed: (s: "ya" | "rd" | "tb", n = "") =>
+      post("&a=cdn_speed&ajax=1", "s=" + s + (n !== "" ? "&n=" + encodeURIComponent(n) : ""), s === "tb" ? parseTbSpeed : parseCdnSpeed),
+    // The servers of TorBox and, with the key (the field as typed, only in the body), the server of the account.
+    tbServers: (key: string) => post("&a=tb_servers&ajax=1", "key=" + encodeURIComponent(key), parseTbServers),
+    // The server n made the one of the account of key.
+    tbCdnSet: (key: string, n: string) =>
+      post("&a=tb_cdn_set&ajax=1", "key=" + encodeURIComponent(key) + "&n=" + encodeURIComponent(n), parseTbSet),
     // chosen: the field cat_rows, the answer gives it back by the rows of the server (chosen).
     catRows: (chosen: string) => post("&a=cat_rows&ajax=1", "cat_rows=" + encodeURIComponent(chosen), parseCatRows),
     // hold=1: a changed Debrid key of a source with a config is not written by it ("held" of the answer).

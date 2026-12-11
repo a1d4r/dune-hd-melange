@@ -191,6 +191,19 @@ export const CLS = {
   state: "state",
   dot: "dot",
   no: "no",
+  // A big button, a label over a block, a list of rows, a line of a hint, a link-like button.
+  button: "btn",
+  list: "list",
+  label: "lbl",
+  hint: "hint",
+  link: "lnk",
+  // The value on the right of a row (a speed).
+  rowValue: "rv",
+  // The tests of the services (speedsrv.ts, made by the script): the list while one goes, "Other servers" of TorBox
+  // (not "srv": that is a server block), the list of Real-Debrid under its plate.
+  runList: "run",
+  others: "oth",
+  gap: "mt",
 } as const;
 
 // The data- attributes the page has for the script.

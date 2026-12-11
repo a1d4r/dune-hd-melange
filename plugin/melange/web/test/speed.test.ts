@@ -27,10 +27,10 @@ function screen(page: Page, key: keyof typeof SPEED = "ya") {
 const row = (page: Page, key: keyof typeof SPEED = "ya") => [page.el("d" + SPEED[key].screen).className, page.el("v" + SPEED[key].screen).textContent];
 
 describe("shown", () => {
-  test("with fetch: the line on the main screen, the links under the keys, the button of Yandex; those of the services wait for their stage", () => {
+  test("with fetch: the line on the main screen, the links under the keys, the buttons of the three tests", () => {
     const page = open("filled");
     expect([page.el("rspeed").hidden, page.el(SPEED.rd.link).hidden, page.el(SPEED.tb.link).hidden]).toEqual([false, false, false]);
-    expect([button(page).hidden, button(page, "tb").hidden, button(page, "rd").hidden]).toEqual([false, true, true]);
+    expect([button(page).hidden, button(page, "tb").hidden, button(page, "rd").hidden]).toEqual([false, false, false]);
   });
 
   test("no fetch: nothing of it", () => {
@@ -204,6 +204,9 @@ describe("the common run (for the services)", () => {
       return true;
     });
     expect(during).toBe(was!);
+    // Not answered: the phrase of the page back, shown.
+    await speed.run("tb", async () => false, "Other servers");
+    expect([phrase(), page.el(SPEED.tb.phrase).hidden]).toEqual([was, false]);
   });
 
   test("hold: another button of a test disabled while any test goes, and by the lock (a save, a 403)", async () => {

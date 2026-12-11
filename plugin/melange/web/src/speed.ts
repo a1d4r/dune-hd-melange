@@ -1,7 +1,7 @@
 // "Internet speed" (#speed): the tests of Yandex Internetometer, TorBox and Real-Debrid. The Dune downloads (a=cdn_speed,
 // lib/speed.php), the page shows. One test at a time, its requests in turn; it goes on off its screen and through a save
 // (the settings are not of it), a 403 stops it. Its answer is on its screen and in its line on #speed till the page
-// reloads. Here: the common run, the section, the way back, the test of Yandex; the services come in speedsrv.ts.
+// reloads. Here: the common run, the section, the way back, the test of Yandex; the services are in speedsrv.ts.
 
 import type { Api } from "./api";
 import { byId, CLS, make, type Page, query, SPEED, type SpeedKey } from "./dom";
@@ -11,7 +11,7 @@ import type { Lock } from "./lock";
 // The seconds a request of a test takes, as the page says it (the window of the measure, lib/speed.php).
 const STEP = 6;
 // The internet speed below it: a warning (Yandex).
-const NET_LOW = 25;
+export const NET_LOW = 25;
 
 // The dot of a line on #speed: none (before a test, while it goes), ok, warn, no (red: an error).
 export type SpeedDot = "none" | "ok" | "warn" | typeof CLS.no;
@@ -40,16 +40,18 @@ export function plate(out: HTMLElement, cls: "ok" | "warn" | "err", title: strin
 export interface Speed {
   // The run of test key from its button: nothing if another one goes, a save goes or the link expired. Else its phrase
   // shown (phrase, else the one of the page), its answer cleared, then body: true - it answered ("Check again", the
-  // phrase hidden), false or thrown - as before the test, its line too; after a 403 the same.
+  // phrase hidden), false or thrown - as before the test (the phrase of the page), its line too; after a 403 the same.
   run(key: SpeedKey, body: () => Promise<boolean>, phrase?: string): Promise<void>;
   // Holds another button that starts a test (the lock: disabled while a save goes, after a 403): disabled while any
   // test goes.
   hold(button: HTMLButtonElement): void;
   // How far it goes: done of total requests left; count - the button says "i of N" (i: the one going now), else only
-  // "Checking". The same on its line on #speed, the time left under the button.
+  // "Checking". The same on its line on #speed, the time left under the button (total 0: not known yet, none).
   progress(key: SpeedKey, done: number, total: number, count: boolean): void;
   // The line of the test on #speed.
   line(key: SpeedKey, dot: SpeedDot, text: string): void;
+  // A test goes (a button that reloads the page waits: it would cut the test off).
+  going(): boolean;
 }
 
 const KEYS = Object.keys(SPEED) as SpeedKey[];
@@ -88,6 +90,7 @@ export function createSpeed(page: Page, lock: Lock): Speed {
     running = null;
     el(key, "left").hidden = true;
     el(key, "phrase").hidden = answered;
+    if (!answered) el(key, "phrase").textContent = sub[key];
     button(key).textContent = answered ? texts.speedAgain : label[key];
     button(key).classList.toggle(CLS.ghost, answered);
     if (!answered) line(key, "none", idle[key]);
@@ -111,10 +114,11 @@ export function createSpeed(page: Page, lock: Lock): Speed {
       button(key).textContent = text;
       const left = el(key, "left");
       left.textContent = texts.speedLeft.replace("%d", String((total - done) * STEP));
-      left.hidden = false;
+      left.hidden = total === 0;
       line(key, "none", text);
     },
     line: line,
+    going: () => running !== null,
   };
 }
 
@@ -168,7 +172,7 @@ function setupYandex(page: Page, api: Api, lock: Lock, speed: Speed): void {
 }
 
 // With fetch only (else no test): the line on the main screen, the links under the keys, the button of Yandex shown.
-// The buttons of the services stay hidden till speedsrv.ts runs them.
+// The buttons of the services: setupSpeedServices (speedsrv.ts).
 export function setupSpeed(page: Page, api: Api, lock: Lock): Speed {
   const doc = page.doc;
   const speed = createSpeed(page, lock);

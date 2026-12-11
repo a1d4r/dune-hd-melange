@@ -29,10 +29,19 @@ const PLACEHOLDERS: Partial<Record<keyof Texts, string[]>> = {
   speedLeft: ["%d"],
   speedMbps: ["%d"],
   speedNet: ["%s"],
+  speedNetOf: ["%s"],
+  speedCurrent: ["%s"],
+  speedSetErr: ["%s"],
+  speedOthers: ["%d"],
+  speedTbAll: ["%d"],
+  speedTbAllOne: ["%d"],
+  speedRange: ["%s"],
+  speedRdPartOne: ["%d", "%d"],
+  speedRdPart: ["%d", "%d"],
 };
 
 // Made by the script, not by PHP: "Duplicate", the "on" state of an eye, the mark of an error, the red of an error (speed).
-const SCRIPT_CLASSES: string[] = [CLS.serverDup, CLS.on, CLS.bad, CLS.no];
+const SCRIPT_CLASSES: string[] = [CLS.serverDup, CLS.on, CLS.bad, CLS.no, CLS.runList, CLS.others, CLS.gap];
 // Made by PHP only on a page with errors of a save (#msg): the own fields with one shown.
 const ERROR_CLASSES: string[] = [CLS.ownOpen];
 

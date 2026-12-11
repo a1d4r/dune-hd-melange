@@ -152,6 +152,38 @@ export const TEXT_KEYS = [
   "speedYaCut",
   // The line of a test on #speed when the Dune did not answer (its screen says why: failureText).
   "speedNoDune",
+  // The tests of TorBox and Real-Debrid (speedsrv.ts). The line of Yandex in them (%s: speedMbps); a server not loading,
+  // not responding.
+  "speedNetOf",
+  "speedCut",
+  "speedOff",
+  // TorBox: the fastest server, the one of the account (%s: its name) and its mark after a name; "Choose this server",
+  // while it goes, done, its error (%s: an HTTP code, a code of TorBox, curl N); instead of it with no key (and the
+  // link to #src).
+  "speedFastest",
+  "speedCurrent",
+  "speedCurMark",
+  "speedChoose",
+  "speedSaving",
+  "speedChanged",
+  "speedSetErr",
+  "speedNoKey",
+  "speedEnterKey",
+  // The others (%d: how many), "Check all servers" and its time, the phrase while it goes (%d: of the servers left;
+  // ...One: the form of 1, 21... in Russian, of 1 in English).
+  "speedOthers",
+  "speedAll",
+  "speedAllTime",
+  "speedTbAll",
+  "speedTbAllOne",
+  // No server of the service loading; no list of TorBox.
+  "speedTbCut",
+  "speedRdCut",
+  "speedTbNoList",
+  // Real-Debrid: its speed (%s: N Mbps or N–M Mbps); some servers not loading (%d of %d; ...One: of one).
+  "speedRange",
+  "speedRdPartOne",
+  "speedRdPart",
 ] as const;
 
 export type Texts = Record<(typeof TEXT_KEYS)[number], string>;
