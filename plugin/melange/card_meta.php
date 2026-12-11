@@ -212,15 +212,15 @@ function mel_cm_ep_title($t)
 }
 
 // videos of the meta of a series -> seasons: season => its episodes by number, ascending, season 0
-// (specials) left out; season_numbers: season => the last episode out by $now (released, UTC), as
+// (specials) last (mel_cm_sorted); season_numbers: season => the last episode out by $now (released, UTC), as
 // mel_seasons of play_action: the episodes are 1..N there (the playlist, the next episode). So a
 // season whose E1 is not out is left out, numbered on from the last season too (One Piece: S2 is
 // E62-E77): no playlist and no next episode for it. An episode not out (later or no date) is there
-// with soon and its date. Repeats of an episode and numbers not 1 and up are dropped; MEL_CM_EPS_MAX
-// episodes at most, in the order of the server. pairs: of each of them (season => episode =>
+// with soon and its date. Repeats of an episode, seasons not 0 and up and episodes not 1 and up are dropped;
+// MEL_CM_EPS_MAX episodes at most, in the order of the server. pairs: of each of them (season => episode =>
 // array(absoluteEpisode, imdbSeason, imdbEpisode)) its number by TMDB with no specials (0 for none) and its
-// pair of Cinemeta the server gives (mel_cm_pairs); 0, 0 for none (no such fields) and for one of season 0
-// (a special of Cinemeta: S0 is not shown). The description of an episode: $desc_max characters at most.
+// pair of Cinemeta the server gives (mel_cm_pairs; season 0 too); 0, 0 for none (no such fields). The description of an
+// episode: $desc_max characters at most.
 /**
  * @param array<mixed> $videos
  * @param int $now
@@ -242,7 +242,7 @@ function mel_cm_eps($videos, $now, $desc_max = MEL_CM_EP_DESC_MAX)
             continue;
         $s = intval($s);
         $e = intval($e);
-        if ($s < 1 || $e < 1 || isset($by[$s][$e]))
+        if ($e < 1 || isset($by[$s][$e]))
             continue;
         list($t, $date) = mel_cm_time(mel_str($v, 'released'));
         $soon = $t === 0 || $t > $now;
@@ -254,7 +254,7 @@ function mel_cm_eps($videos, $now, $desc_max = MEL_CM_EP_DESC_MAX)
         $ps = mel_str($v, 'imdbSeason');
         $pe = mel_str($v, 'imdbEpisode');
         $abs = mel_str($v, 'absoluteEpisode');
-        $ok = preg_match('/^[1-9][0-9]{0,3}$/D', $ps) && preg_match('/^[1-9][0-9]{0,4}$/D', $pe);
+        $ok = preg_match('/^(0|[1-9][0-9]{0,3})$/D', $ps) && preg_match('/^[1-9][0-9]{0,4}$/D', $pe);
         $pairs[$s][$e] = array(preg_match('/^[1-9][0-9]{0,4}$/D', $abs) ? intval($abs) : 0, $ok ? intval($ps) : 0,
             $ok ? intval($pe) : 0);
         $n++;
@@ -263,7 +263,8 @@ function mel_cm_eps($videos, $now, $desc_max = MEL_CM_EP_DESC_MAX)
     return array('seasons' => $seasons, 'season_numbers' => mel_cm_out($seasons), 'pairs' => $pairs);
 }
 
-// Episodes by season and number (season => episode => it) -> seasons of the meta: ascending, a list each.
+// Episodes by season and number (season => episode => it) -> seasons of the meta: ascending, season 0 (specials) last
+// (the tab after the seasons), a list each.
 /**
  * @param array<int, array<int, MelCardEp>> $by
  * @return array<int, list<MelCardEp>>
@@ -271,6 +272,12 @@ function mel_cm_eps($videos, $now, $desc_max = MEL_CM_EP_DESC_MAX)
 function mel_cm_sorted($by)
 {
     ksort($by);
+    if (isset($by[0]))
+    {
+        $sp = $by[0];
+        unset($by[0]);
+        $by[0] = $sp;
+    }
     $out = array();
     foreach ($by as $s => $eps)
     {
@@ -281,8 +288,9 @@ function mel_cm_sorted($by)
 }
 
 // season_numbers of seasons $seasons of the meta (mel_cm_eps): season => its last episode out, a season
-// whose E1 is not out (or none) left out. Not the number of the seasons out: a season numbered on (One Piece: S2 from
-// E63) is left out too, so "N сезонов" of the card counts the seasons of the meta, not these.
+// whose E1 is not out (or none) and season 0 (specials: no playlist, no next episode of the series) left out. Not
+// the number of the seasons out: a season numbered on (One Piece: S2 from E63) is left out too, so "N сезонов" of
+// the card counts the seasons of the meta, not these.
 /**
  * @param array<int, list<MelCardEp>> $seasons
  * @return array<int, int>
@@ -292,7 +300,7 @@ function mel_cm_out($seasons)
     $out = array();
     foreach ($seasons as $s => $eps)
     {
-        if (!$eps || $eps[0]['e'] !== 1 || $eps[0]['soon'])
+        if ($s === 0 || !$eps || $eps[0]['e'] !== 1 || $eps[0]['soon'])
             continue;
         foreach ($eps as $ep)
         {
@@ -325,10 +333,10 @@ function mel_cm_same($m, $id)
 // Cinemeta (by_cin: imdbPairs of the meta true, mel_cm_pairs; cin: the runs of an anime numbered on, none for
 // any other). With no pairs (imdbPairs not true) an anime numbered on by TMDB goes by the runs file of its
 // last opening with them (mel_cin_load: the pair of an episode by its number, mel_cin_pair), as with the pairs;
-// with no file by TMDB. trailer: trailers[] not empty (the button "Трейлер", card_trailer.php). rel_tmdb: the IMDb
-// ID is one Melange's AIOMetadata matched itself, TMDB knows none (mel_cat_rel_tmdb: meta.id "tmdb:<n>" with an IMDb, asked
-// by it or by the tt): the releases by TMDB (mel_rel_id; AIOStreams knows that tt hours later only). $ep_max: the
-// description of an episode at most (mel_cm_eps).
+// with no file by TMDB. Season 0 (specials) only with the pairs: of S0 of Cinemeta. trailer: trailers[] not empty
+// (the button "Трейлер", card_trailer.php). rel_tmdb: the IMDb ID is one Melange's AIOMetadata matched itself, TMDB
+// knows none (mel_cat_rel_tmdb: meta.id "tmdb:<n>" with an IMDb, asked by it or by the tt): the releases by TMDB
+// (mel_rel_id; AIOStreams knows that tt hours later only). $ep_max: the description of an episode at most (mel_cm_eps).
 /**
  * @param array<mixed> $m
  * @param string $type
@@ -374,6 +382,7 @@ function mel_cm_parse($m, $type, $id, $now, $ep_max = MEL_CM_EP_DESC_MAX)
         return $out;
     if (isset($m['imdbPairs']) && $m['imdbPairs'] === true)
         return mel_cm_pairs($out, $eps['pairs'], 'pairs');
+    unset($out['seasons'][0]);
     $runs = $imdb !== '' && mel_cm_numbered_on($out) ? mel_cin_load($imdb) : array();
     return $runs ? mel_cm_pairs($out, mel_cm_run_pairs($out, $runs), 'runs file') : $out;
 }
@@ -404,7 +413,8 @@ function mel_cm_run_pairs($m, $runs)
 // Meta $m of a series by TMDB numbered by the pairs of Cinemeta $pairs of its episodes (mel_cm_eps: the server
 // paired them, imdbPairs), as the native card of the Dune has it and AIOStreams asks: the seasons of Cinemeta, s
 // and e of an episode its pair; an episode of no pair left out (One Piece E590, a special of Cinemeta; a new
-// one Cinemeta has not yet), season_numbers anew (mel_cm_out), by_cin set. An anime numbered on by TMDB
+// one Cinemeta has not yet), season 0 too, a special kept only with its pair in S0 of Cinemeta (no runs of it),
+// season_numbers anew (mel_cm_out), by_cin set. An anime numbered on by TMDB
 // (mel_cm_numbered_on: One Piece S21E923) also cin: the runs of its numbers by the pairs (mel_cm_cin_runs; 923
 // of S21E32, absoluteEpisode). One line of the log, of $what: where the pairs are from.
 /**
@@ -426,15 +436,15 @@ function mel_cm_pairs($m, $pairs, $what)
         foreach ($eps as $ep)
         {
             list($n, $ps, $pe) = $pairs[$s][$ep['e']];
-            if ($n > 0)
+            if ($n > 0 && $s > 0)
                 $abs[$n] = $n;
-            if ($ps === 0 || isset($by[$ps][$pe]))
+            if ($pe === 0 || ($ps === 0) !== ($s === 0) || isset($by[$ps][$pe]))
             {
                 $none++;
                 continue;
             }
             $by[$ps][$pe] = array_merge($ep, array('s' => $ps, 'e' => $pe));
-            if ($n > 0)
+            if ($n > 0 && $s > 0)
                 $map[$n] = array($ps, $pe);
         }
     }
@@ -444,15 +454,16 @@ function mel_cm_pairs($m, $pairs, $what)
     $m['season_numbers'] = mel_cm_out($m['seasons']);
     $m['by_cin'] = true;
     $m['cin'] = $runs;
-    mel_log(sprintf('card: %s %s: %d seasons, %d out, %d episodes of no pair left out, %d runs', $what, $m['id'],
-        count($m['seasons']), count($m['season_numbers']), $none, count($runs)));
+    $sp = isset($by[0]) ? count($by[0]) : 0;
+    mel_log(sprintf('card: %s %s: %d seasons, %d specials, %d out, %d episodes of no pair left out, %d runs', $what,
+        $m['id'], count($m['seasons']) - ($sp > 0 ? 1 : 0), $sp, count($m['season_numbers']), $none, count($runs)));
     return $m;
 }
 
 // The season the streams of season $s of meta $m are asked by: $s of the seasons of Cinemeta (by_cin); by TMDB
 // 1 for one numbered on from season 1 (its first episode the last of the season before + 1, and so each season
 // back to 1: One Piece S2 is E62-E77 after E1-E61, asked as :1:62, the episode as the absolute number), else
-// $s. The history of such an episode is written so too.
+// $s (season 0 too). The history of such an episode is written so too.
 /**
  * @param MelCardMeta $m
  * @param int $s
@@ -460,7 +471,7 @@ function mel_cm_pairs($m, $pairs, $what)
  */
 function mel_cm_req_s($m, $s)
 {
-    if ($m['by_cin'])
+    if ($m['by_cin'] || $s < 1)
         return $s;
     for ($t = $s; $t > 1; $t--)
     {
@@ -487,7 +498,8 @@ function mel_cm_hkey($m, $s, $e)
 }
 
 // The episodes of meta $m, those not out too, by the season they are asked by (mel_cm_req_s):
-// season => episode numbers, ascending (mel_wh_pick: the next one in this order).
+// season => episode numbers, ascending (mel_wh_pick: the next one in this order). No season 0: the next episode of
+// the series is never a special.
 /**
  * @param MelCardMeta $m
  * @return array<int, list<int>>
@@ -497,6 +509,8 @@ function mel_cm_lists($m)
     $out = array();
     foreach ($m['seasons'] as $s => $eps)
     {
+        if ($s === 0)
+            continue;
         $q = mel_cm_req_s($m, $s);
         foreach ($eps as $ep)
             $out[$q][] = $ep['e'];
@@ -532,7 +546,7 @@ function mel_cm_titles($m)
 }
 
 // Episode $e of season $q as asked (mel_cm_req_s) -> its season of meta $m: $q if it has it, else
-// the one numbered on from the season before that has it; 0 for none.
+// the one numbered on from the season before that has it; -1 for none (0 is the season of the specials).
 /**
  * @param MelCardMeta $m
  * @param int $q
@@ -546,7 +560,7 @@ function mel_cm_season_of($m, $q, $e)
         if (($s === $q || ($q === 1 && mel_cm_req_s($m, $s) === 1)) && mel_cm_ep_index($eps, $e) >= 0)
             return $s;
     }
-    return 0;
+    return -1;
 }
 
 // The index of episode $e in $eps (a season of the meta), -1 for none.
@@ -582,15 +596,18 @@ function mel_cm_eps_count($m)
 
 // Meta $m of a series by TMDB has seasons after the first, each numbered on from season 1 (mel_cm_req_s: One
 // Piece S2 is E62-E77, S23 E1156-E1180): an anime whose numbers (absoluteEpisode) the list and the own card show.
+// Season 0 (specials) not counted.
 /**
  * @param MelCardMeta $m
  * @return bool
  */
 function mel_cm_numbered_on($m)
 {
-    if (count($m['seasons']) < 2)
+    $seasons = $m['seasons'];
+    unset($seasons[0]);
+    if (count($seasons) < 2)
         return false;
-    foreach (array_keys($m['seasons']) as $s)
+    foreach (array_keys($seasons) as $s)
     {
         if (mel_cm_req_s($m, $s) !== 1)
             return false;

@@ -541,8 +541,8 @@ function mel_cin_valid($v)
 }
 
 // The titles of the episodes of a list from the own card (aio_titles of movie_str, mel_oc_watch) checked:
-// "<season>:<episode>" as the list asks them => one line, not empty, MEL_CM_EPS_MAX at most; anything else
-// left out.
+// "<season>:<episode>" as the list asks them (season 0: a special) => one line, not empty, MEL_CM_EPS_MAX at most;
+// anything else left out.
 /**
  * @param mixed $v
  * @return array<string, string>
@@ -555,7 +555,7 @@ function mel_titles_valid($v)
     foreach ($v as $k => $t)
     {
         $t = is_string($t) ? mel_one_line($t) : '';
-        if ($t !== '' && preg_match('/^[1-9][0-9]{0,3}:[1-9][0-9]{0,4}$/D', strval($k)))
+        if ($t !== '' && preg_match('/^(0|[1-9][0-9]{0,3}):[1-9][0-9]{0,4}$/D', strval($k)))
             $out[strval($k)] = $t;
     }
     return $out;
