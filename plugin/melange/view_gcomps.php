@@ -374,7 +374,7 @@ function mel_gc_line_of($lv, $i)
  * @param int $j
  * @return int
  */
-function mel_gc_on_group($lv, $j)
+function mel_gc_group_of($lv, $j)
 {
     foreach ($lv['g'] as $gi => $g)
     {
@@ -1425,7 +1425,7 @@ function mel_gc_group_items($lv, $gi, $tt, $c, $on)
  */
 function mel_gc_line_items($st, $lv, $j, $tt, $c, $on, $prog)
 {
-    $gi = mel_gc_on_group($lv, $j);
+    $gi = mel_gc_group_of($lv, $j);
     if ($gi >= 0)
         return mel_gc_group_items($lv, $gi, $tt, $c, $on);
     $i = mel_gc_row_of($lv, $j);
@@ -1919,7 +1919,7 @@ function mel_gc_group_box($st, $lv, $gi)
  */
 function mel_gc_line_box($st, $lv, $j)
 {
-    $gi = mel_gc_on_group($lv, $j);
+    $gi = mel_gc_group_of($lv, $j);
     return $gi >= 0 ? mel_gc_group_box($st, $lv, $gi) : mel_gc_card_box($st, mel_gc_row_of($lv, $j));
 }
 
@@ -1965,7 +1965,7 @@ function mel_gc_place($lv, $j)
 function mel_gc_line_counter($lv, $j)
 {
     list($p, $n) = mel_gc_place($lv, $j);
-    return mel_gc_counter(mel_gc_on_group($lv, $j) >= 0 ? 0 : $p, $n);
+    return mel_gc_counter(mel_gc_group_of($lv, $j) >= 0 ? 0 : $p, $n);
 }
 
 // The width of the counter of a list of $n lines (mel_gc_counter): that of its widest counter ("88 / 60": its digits
@@ -2093,7 +2093,7 @@ function mel_gc_hints($st, $lv, $tt, $sel)
     if ($st['e'] > 0)
         $hint[] = array('lr', $tt['flip']);
     $hint[] = array('k_icon_menu', $tt['actions']);
-    if (mel_gc_on_group($lv, $sel) < 0)
+    if (mel_gc_group_of($lv, $sel) < 0)
         $hint[] = array('k_key_info', $tt['details']);
     return $hint;
 }
@@ -3019,7 +3019,7 @@ function mel_gc_input($in)
                 list($sel, $top) = mel_gc_cursor(mel_gc_line_of($lv, $i), $lv['l']);
         }
         Mel::$state['gc'] = array($sel, $top);
-        $gi = mel_gc_on_group($lv, $sel);
+        $gi = mel_gc_group_of($lv, $sel);
         if ($gi >= 0)
             return $in->control_id === 'gc_pick' ? mel_gc_fold($st, $lv, $gi) : null;
         $row = mel_gc_row_of($lv, $sel);
