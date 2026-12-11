@@ -248,7 +248,8 @@ parameters:
         # voice_langs: mel_row_langs of a row of a list (mel_list_state, main.php).
         # tracks_jr: its tracks are those of JacRed, its subtitles too but for the languages of its name (mel_fill_tracks, jacred.php).
         # tier, tier_why: a row of the tier "Не подтверждены" and its reason (mel_row).
-        # nm: of a movie not the film, the word of its file name that tells it, '' none (mel_nm_word, parse.php).
+        # nm: of a movie not the film, the word of its file name that tells it, '' none (mel_nm_word, parse.php); nm_known:
+        # false - a name of no video extension, nm unknown (mel_row_keep_marks, parse.php).
         MelRow: '''
             array{
                 url: string,
@@ -293,7 +294,8 @@ parameters:
                 tracks_jr?: bool,
                 tier: bool,
                 tier_why: MelTierWhy|null,
-                nm: string
+                nm: string,
+                nm_known: bool
             }
         '''
         # The card of play_action (mel_movie, main.php); own_card: of a list opened from the own card (aio_own_card of movie_str, mel_oc_watch); cin: the

@@ -673,7 +673,9 @@ function mel_tracker_name($tr)
 //   nm           of a movie, not the film (a trailer, a sample, an extra): the word of its file name that tells it
 //                (mel_nm_word; none in $titles, those of the card), as the name has it; '' the film, any row of a
 //                series. A row of copies or releases: only if each has one (mel_row_merge, mel_row_absorb,
-//                mel_twin_row). A row of the tier keeps it, yet is of the tier
+//                mel_twin_row). A row of the tier keeps it, yet is of the tier. nm_known: false - a name of no video
+//                extension (the name of the release, a file named without it, none), nm '': such a copy neither
+//                takes nm off a row nor gives it (mel_row_keep_marks)
 /**
  * @param array<mixed> $st
  * @param bool $series
@@ -840,7 +842,8 @@ function mel_row($st, $series, $titles = array())
         'tier' => $why !== null,
         'tier_why' => $why,
         // Of a file only: a name of no video extension is that of the release (JacRed, Comet, StremThru Torz).
-        'nm' => $series || !mel_ts_video($file) ? '' : mel_nm_word($file, $titles));
+        'nm' => $series || !mel_ts_video($file) ? '' : mel_nm_word($file, $titles),
+        'nm_known' => $series || mel_ts_video($file));
 }
 
 // The words of a file that is not the film (the owner 11.12.2026), a regular expression of each word: its spellings in
@@ -1413,8 +1416,9 @@ function mel_row_merge(&$rows, &$mx, $r)
 }
 
 // Row $row of a file with copy $x of it joined (mel_row_merge, mel_row_absorb; a release of it, mel_twin_row): a mark
-// stays only if each copy has it - the tier "Не подтверждены" (tier, tier_why) and not the film (nm). The count of the
-// rows the tier leaves (untier) is the caller's.
+// stays only if each copy has it - the tier "Не подтверждены" (tier, tier_why) and not the film (nm; a copy of no
+// nm_known is of none: the row takes the nm of $x of it where it has none). The count of the rows the tier leaves
+// (untier) is the caller's.
 /**
  * @param MelRow $row
  * @param MelRow $x
@@ -1427,7 +1431,12 @@ function mel_row_keep_marks($row, $x)
         $row['tier'] = false;
         $row['tier_why'] = null;
     }
-    if ($x['nm'] === '')
+    if (!$row['nm_known'])
+    {
+        $row['nm'] = $x['nm'];
+        $row['nm_known'] = $x['nm_known'];
+    }
+    elseif ($x['nm_known'] && $x['nm'] === '')
         $row['nm'] = '';
     return $row;
 }
