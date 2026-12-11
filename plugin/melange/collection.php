@@ -6,9 +6,9 @@
 // changes only them); the count of the files of no card (unknown_files) and the folders being indexed beside them.
 // No screen here. Needs library.php (mel_lib_titles, mel_lib_shown, mel_lib_years, mel_lib_tags, mel_lib_res,
 // mel_lib_quality, mel_lib_read_index, mel_lib_sig_files, MelLib), links.php (mel_pg_links), progress.php
-// (mel_pg_index, mel_pg_badge, MelPg), disk_row.php (mel_disk_type), card_meta.php (mel_cm_id), card_more.php
-// (mel_cm_tile_is: the movies of a franchise on the server), main.php (mel_data_dir, mel_write_file). PHP 5.3.6,
-// firmware API only. Types in the PHPDoc: phpstan-types.neon of the repository.
+// (mel_pg_index, mel_pg_badge, MelPg), disk_row.php (mel_disk_type), card_meta.php (mel_cm_id), main.php
+// (mel_data_dir, mel_write_file). PHP 5.3.6, firmware API only. Types in the PHPDoc: phpstan-types.neon of the
+// repository.
 
 // The flags of the quality of a title (MelCollRec q): of the media tags of any of its movie files or episodes.
 define('MEL_COLL_Q_4K', 1);
@@ -952,9 +952,9 @@ function mel_coll_fr_next($v, $c)
 // server $srv (mel_cm_parts: by the date out) that are none of them - by the IMDb or TMDB of their pairs (mel_pg_links);
 // of a part of no pair ('' yet, none) the one movie of the server of its year, when there is one and the part is the
 // one of no pair of that year, taken for it - each "s:<IMDb or tmdb:n>" (srv: its tile); own: the movie of the server
-// of each part on the disk (the one matched - each part of that IMDb or TMDB -, or taken for it), by the place of its
-// record - the panel of the part (view_coll_fr.php); n the parts on the disk; fr: the
-// franchise of them alone.
+// of each part on the disk (the one matched - by the IMDb each part of it, by the TMDB a part of none yet unless both
+// have an IMDb -, or taken for it), by the place of its record - the panel of the part (view_coll_fr.php); n the parts
+// on the disk; fr: the franchise of them alone.
 /**
  * @param string $c
  * @param list<MelCatTile> $srv
@@ -986,23 +986,36 @@ function mel_coll_fr_view($c, $srv)
         if (!$ids[$i] && $recs[$i]['y1'] > 0)
             $lone[$i] = $recs[$i]['y1'];
     }
-    $more = $of = $own = array();
-    foreach ($srv as $t)
+    // Two passes: by the IMDb a movie of the server to each part of it; then by the TMDB only to a part with none
+    // yet, and not when both the part and the movie have an IMDb (so a movie taken by its IMDb never by the TMDB to a
+    // part of another IMDb).
+    $more = $of = $own = $took = array();
+    foreach ($srv as $k => $t)
+    {
+        foreach ($ids as $i => $x)
+        {
+            if (mel_cm_id($t) !== '' && $t['imdb_id'] !== '' && in_array($t['imdb_id'], $x, true))
+            {
+                $took[$k] = true;
+                if (!isset($own[$i]))
+                    $own[$i] = $t;
+            }
+        }
+    }
+    foreach ($srv as $k => $t)
     {
         if (mel_cm_id($t) === '')
             continue;
-        $mine = array();
         foreach ($ids as $i => $x)
         {
-            if ($x && mel_cm_tile_is($t, $x))
-                $mine[] = $i;
-        }
-        foreach ($mine as $i)
-        {
-            if (!isset($own[$i]))
+            if (!isset($own[$i]) && $t['_tmdbId'] !== '' && in_array('tmdb:' . $t['_tmdbId'], $x, true) &&
+                ($t['imdb_id'] === '' || strpos($x[0], 'tmdb:') === 0))
+            {
+                $took[$k] = true;
                 $own[$i] = $t;
+            }
         }
-        if (!$mine)
+        if (!isset($took[$k]))
         {
             $more['s:' . mel_cm_id($t)] = $t;
             $of[intval($t['year'])][] = 's:' . mel_cm_id($t);
