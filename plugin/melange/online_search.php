@@ -320,7 +320,7 @@ function mel_lpv_msg($run)
 function mel_lpv_end_msg($run, $title, $shell, $parts, $icon, $tone, $first)
 {
     $sid = $run['sid'];
-    $close = mel_tr($run['st']['lang'], 'lp_close');
+    $close = mel_tr($run['st']['lang'], 'close');
     list($lines, $text) = mel_msg_parts($parts);
     $redraw = MelLpv::$redraw && MelLpv::$redraw['sid'] === $sid ? mel_input('lp_redraw', array('sid' => $sid)) : null;
     $buttons = array(mel_btn($close, 'k_icon_x', $redraw));
@@ -614,7 +614,7 @@ function mel_lpv_result($run)
     $v = $run['v'];
     $left = count($v['sources']) - $v['next'];
     // A title with releases (back): those with the yellow line of nothing online, as before.
-    $off = !$v['sources'] && !empty($v['off']) && !$run['back'] ? count($v['off']) : 0;
+    $off = !$run['back'] && mel_lpv_all_off($v) ? count($v['off']) : 0;
     $tag = "lampac: window {$run['sid']}: " . count($v['sources']) . ' sources, ' . count($v['rows']) . " rows, $left left" .
         ($off > 0 ? ", all $off found off" : '');
     if (!$v['rows'] && $left <= 0 && $off === 0)

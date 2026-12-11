@@ -232,14 +232,14 @@ function mel_gc_src_dialog($title, $lang, $res, $more = null)
 {
     $why = isset($res['errors']) ? mel_errors_labels($lang, $res['errors']) : array();
     if (!$why)
-        return mel_msg($title, array(mel_tr($lang, $res['error']), $res['detail']), null, $lang);
+        return mel_msg($lang, $title, array(mel_tr($lang, $res['error']), $res['detail']));
     if (mel_errors_total($res['errors']) === 1)
-        return mel_msg($title, array($res['errors']['lines'][0]), null, $lang);
+        return mel_msg($lang, $title, array($res['errors']['lines'][0]));
     if ($more)
-        return mel_ask($title, array(mel_tr($lang, $res['error'])), 'k_icon_circle-x', 'err', array(mel_btn_ok($lang),
+        return mel_ask($title, array(mel_tr($lang, $res['error'])), 'k_icon_circle-x', 'err', array(mel_btn_close($lang),
             mel_btn(mel_tr($lang, 'errors_menu'), 'k_icon_triangle-alert', $more)));
     list($lines) = mel_msg_parts(array(mel_tr($lang, $res['error']), $res['detail']));
-    return mel_dialog($title, array_merge($lines, $why), array(mel_tr($lang, 'lp_close') => mel_close_and(null)));
+    return mel_dialog($title, array_merge($lines, $why), array(mel_tr($lang, 'close') => mel_close_and(null)));
 }
 
 // gc_src_errs ("Ошибки аддонов" of the dialog of a source that failed, mel_gc_src_dialog) of a live list: the panel of the

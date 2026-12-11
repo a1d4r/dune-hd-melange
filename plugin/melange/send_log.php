@@ -139,7 +139,7 @@ function mel_slog_done_desc($lang, $code)
 {
     return array('icon' => 'k_icon_circle-check', 'tone' => 'ok', 'title' => mel_tr($lang, 'slog_done_title'),
         'text' => str_replace('{code}', $code, mel_tr($lang, 'slog_done_code')), 'tip' => mel_tr($lang, 'slog_done_tip'),
-        'buttons' => array(array('label' => mel_tr($lang, 'lp_close'), 'icon' => 'k_icon_x')));
+        'buttons' => array(array('label' => mel_tr($lang, 'close'), 'icon' => 'k_icon_x')));
 }
 
 // The dialog of a send that failed (MelDlgDesc): the title «Лог не отправлен», the reason $text, Close.
@@ -151,7 +151,7 @@ function mel_slog_done_desc($lang, $code)
 function mel_slog_fail_desc($lang, $text)
 {
     return array('icon' => 'k_icon_circle-x', 'tone' => 'err', 'title' => mel_tr($lang, 'slog_err_title'),
-        'text' => $text, 'buttons' => array(array('label' => mel_tr($lang, 'lp_close'), 'icon' => 'k_icon_x')));
+        'text' => $text, 'buttons' => array(array('label' => mel_tr($lang, 'close'), 'icon' => 'k_icon_x')));
 }
 
 // A tick of the wait of job $data (its id) at $sec s (MelWaitTick, kit_dlg.php): no answer yet - wait on; the time of

@@ -143,7 +143,7 @@ function mel_oc_soon_msg($ep, $lang, $to = null)
     $t = $ep['date'] !== '' ? str_replace('{d}', mel_oc_day($ep['date'], $lang, false, substr($ep['date'], 0, 4) !== gmdate('Y')),
         mel_tr($lang, 'card_ep_soon')) : mel_tr($lang, 'card_ep_soon_nodate');
     mel_log('card: ' . ($to !== null ? "own {$to['c']}: " : '') . "S{$ep['s']}E{$ep['e']} not out yet, the message");
-    $buttons = array(mel_btn_ok($lang));
+    $buttons = array(mel_btn_close($lang));
     if ($to !== null)
         $buttons[] = mel_btn(mel_tr($lang, 'card_ep_anyway'), 'k_icon_search',
             mel_input('card_anyway', $to + array('s' => strval($ep['s']), 'e' => strval($ep['e']))));

@@ -215,8 +215,9 @@ function mel_lpv_srcs_panel($st)
 
 // View $v by choice $choice (lampac_sources after "Балансеры"), no request: its sources and rows of those turned
 // off out, the others in the order of the choice (the rows of a source in their order), those asked before those
-// not ("Ещё N"), the reasons of those off out, those on but not asked in its 'back'. -> array(the view; the paths of
-// its sources turned on that were off in its search: not asked, a search anew; a row of $v => its row now).
+// not ("Ещё N"), the reasons of those off out, those on but not asked in its 'unasked'. -> array(the view; the paths
+// of its sources on that were off in its search or are in its 'unasked': not asked, a search anew; a row of $v => its
+// row now).
 /**
  * @param MelLpView $v
  * @param list<MelLpChoice> $choice
@@ -239,18 +240,19 @@ function mel_lpv_srcs_view($v, $choice)
         else
             $off[] = $p;
     }
-    // Those on and not asked in the view (mel_lpv_all_off): these and those of before still on; turned off - off.
-    $on = $back;
-    foreach (isset($v['back']) ? $v['back'] : array() as $p)
+    // Those on and not asked in the view (mel_lpv_all_off): these and those of before still on, all asked by the
+    // search anew; turned off - off.
+    foreach (isset($v['unasked']) ? $v['unasked'] : array() as $p)
     {
         if (isset($now[$p]) && $now[$p])
-            $on[] = $p;
+            $back[] = $p;
         else
             $off[] = $p;
     }
-    unset($v['back']);
-    if ($on)
-        $v['back'] = array_values(array_unique($on));
+    $back = array_values(array_unique($back));
+    unset($v['unasked']);
+    if ($back)
+        $v['unasked'] = $back;
     $a = array();
     $u = array();
     $pos = array();
@@ -294,7 +296,8 @@ function mel_lpv_srcs_view($v, $choice)
 // lp_srcs_done: "Готово" of the panel "Балансеры" of the online list $st (left with another choice) with choice $c of
 // it (mel_kp_done; none: nothing). The sources in the order of its lines, each on or off, into lampac_sources (one the
 // panel did not have, found meanwhile: after them, as it is); none on, the same: nothing written; not written: an
-// error. Then the list at once: a source turned on that was off in its search - the search anew (it was not asked);
+// error. Then the list at once: a source on that was off in its search or is in its 'unasked' - the search anew (it
+// was not asked);
 // else the list of what it has (mel_lpv_srcs_view), the cursor on its row if still shown, else the first. $scr: the
 // record of the screen of $st, for the wait window of the search over it.
 /**

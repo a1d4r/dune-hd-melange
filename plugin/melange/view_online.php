@@ -745,14 +745,14 @@ function mel_lpv_counter($v, $L, $sel)
 }
 
 // Whether the balancers of view $v are all off: no row, none of its sources on, some found off ("Балансеры"), none
-// turned on there not asked yet (its 'back': mel_lpv_srcs_view, the search anew cancelled).
+// turned on there not asked yet (its 'unasked': mel_lpv_srcs_view, the search anew cancelled).
 /**
  * @param MelLpView $v
  * @return bool
  */
 function mel_lpv_all_off($v)
 {
-    return !$v['rows'] && !$v['sources'] && !empty($v['off']) && empty($v['back']);
+    return !$v['rows'] && !$v['sources'] && !empty($v['off']) && empty($v['unasked']);
 }
 
 // The state in place of the lines of a list whose balancers are all off (mel_lpv_all_off; the owner 11.12.2026), in
@@ -1521,7 +1521,7 @@ function mel_lpv_refresh($st, $scr = null)
         mel_log("lampac: refresh in $wait s");
         // Not an error (owner 27.11.2026): the hourglass in grey, Close.
         return mel_ask(mel_lpv_tr($st['lang'], 'lp_refresh_wait', array('n' => $wait)), array(), 'k_icon_hourglass', '',
-            array(mel_btn_ok($st['lang'])));
+            array(mel_btn_close($st['lang'])));
     }
     return mel_lpv_search_open($st, 'replace', array('scr' => $scr, 'retry' => mel_gc_act('lp_refresh', $st['rid']),
         'other_src' => mel_gc_src_menu_act($st)));
@@ -1657,8 +1657,8 @@ function mel_lpv_no_ep($st, $r, $f)
     $s = $st['e'] > 0 ? $st['s'] : 0;
     $e = max(0, $st['e']);
     mel_log("lampac: {$r['path']}: no " . mel_ep_tag($st) . " in the voice ({$f['detail']})");
-    return mel_msg(mel_lpv_tr($st['lang'], 'lp_no_ep_title', array('se' => "S{$s}E{$e}")),
-        array(mel_lpv_no_ep_text($st['lang'], $r['src'], $r['voice'], $s, $e, $f['why'], $f['have'])), null, $st['lang']);
+    return mel_msg($st['lang'], mel_lpv_tr($st['lang'], 'lp_no_ep_title', array('se' => "S{$s}E{$e}")),
+        array(mel_lpv_no_ep_text($st['lang'], $r['src'], $r['voice'], $s, $e, $f['why'], $f['have'])));
 }
 
 // The words of no episode $e of season $s ($why no_episode: of those $have; no_episodes: none at all)
@@ -1692,7 +1692,7 @@ function mel_lpv_no_ep_text($lang, $src, $voice, $s, $e, $why, $have)
 function mel_lpv_failed($lang, $r, $why, $detail)
 {
     mel_log("lampac: {$r['path']}: no link to play ($why)");
-    return mel_msg(mel_lpv_tr($lang, 'lp_failed', array('src' => $r['src'])), array(mel_lpv_why($lang, $why, $detail)), null, $lang);
+    return mel_msg($lang, mel_lpv_tr($lang, 'lp_failed', array('src' => $r['src'])), array(mel_lpv_why($lang, $why, $detail)));
 }
 
 // --- The episodes of the online list: the left and right keys, "Выбрать серию".

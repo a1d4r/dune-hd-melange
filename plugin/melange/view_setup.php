@@ -127,7 +127,7 @@ function mel_no_address($lang)
         mel_tr($lang, 'setup_quick') => mel_close_and(mel_input('setup_quick',
             array('card' => '1', 'lang' => $lang === 'ru' ? 'ru' : 'en'), 0)),
         mel_tr($lang, 'setup_open') => mel_close_and(mel_setup_open_act()),
-        mel_tr($lang, 'setup_close') => mel_close_and(null)));
+        mel_tr($lang, 'close') => mel_close_and(null)));
 }
 
 // What keeps a source from being watched by, by its code st of mel_sources_state -> the keys of translations/ of its
@@ -857,7 +857,7 @@ function mel_setup_fail($url, $kept, $r)
     $tip = $r['tip'] === '' ? '' : mel_tr($lang, 'err_setup_tip_' . $r['tip']);
     list($lines) = mel_msg_parts(array($r['msg'], $tip));
     $after = mel_input('setup_refresh', array('u' => $url));
-    $close = mel_tr($lang, 'lp_close');
+    $close = mel_tr($lang, 'close');
     // The dialog of ours: the reason and its tip, two paragraphs (MelKit::dialog).
     return mel_msg_say(mel_dialog($title, $lines, array($close => mel_close_and($after))), $title, $r['msg'], $close, 'err',
         $after, $tip);
@@ -1290,7 +1290,7 @@ function mel_quick_done($p, $ts, $silo, $raw = null)
     $lines = $ts ? array() : mel_dialog_lines(mel_tr($lang, $silo ? 'ts_err_silo' : 'quick_no_ts'));
     if ($card)
         return mel_dialog(mel_tr($lang, 'quick_done'), array_merge($lines, mel_dialog_lines(mel_tr($lang, 'quick_again'))),
-            array(mel_tr($lang, 'lp_close') => mel_close_and(null)));
+            array(mel_tr($lang, 'close') => mel_close_and(null)));
     $url = isset($p['u']) ? $p['u'] : '';
     if ($ts)
         return mel_setup_now($url, $raw);
@@ -1299,7 +1299,7 @@ function mel_quick_done($p, $ts, $silo, $raw = null)
     // the same, after its Back the next tick of the screen does it.
     $title = mel_tr($lang, 'quick_done');
     $after = mel_input('setup_refresh', array('u' => $url));
-    $close = mel_tr($lang, 'lp_close');
+    $close = mel_tr($lang, 'close');
     return mel_msg_say(mel_dialog($title, $lines, array($close => mel_close_and($after))), $title,
         mel_tr($lang, $silo ? 'ts_err_silo' : 'quick_no_ts'), $close, 'warn', $after);
 }

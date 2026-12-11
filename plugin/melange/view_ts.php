@@ -495,7 +495,7 @@ function mel_tsl_rem_ask($hash, $from)
     if ($e === null)
     {
         mel_log("ts section: rem $hash: not in the list, -> dialog: tsl_err_gone, the screen anew");
-        return mel_tsl_anew($from, mel_tsr_drop($hash), mel_dialog(mel_tr($lang, 'tsl_err_gone'), array(), array(mel_tr($lang, 'lp_close') => mel_close_and(null))),
+        return mel_tsl_anew($from, mel_tsr_drop($hash), mel_dialog(mel_tr($lang, 'tsl_err_gone'), array(), array(mel_tr($lang, 'close') => mel_close_and(null))),
             'after a torrent gone');
     }
     list($head) = mel_tsl_split($e['title']);
@@ -589,5 +589,5 @@ function mel_tsl_rem_fail($lang, $key, $detail)
     $lines = mel_dialog_lines(mel_tr($lang, $key));
     if ($key === 'ts_err_down' || $key === 'tsl_rem_bad')
         $lines[] = mel_tsl_addr($lang, $detail);
-    return mel_dialog(mel_tr($lang, 'tsl_rem_failed'), $lines, array(mel_tr($lang, 'lp_close') => mel_close_and(null)));
+    return mel_dialog(mel_tr($lang, 'tsl_rem_failed'), $lines, array(mel_tr($lang, 'close') => mel_close_and(null)));
 }

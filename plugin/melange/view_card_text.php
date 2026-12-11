@@ -107,7 +107,7 @@ function mel_oc_text_open($key, $c, $l, $pos)
 function mel_oc_text_box($tw)
 {
     return MelKit::text_box(array('id' => MEL_OC_TW, 'dim' => $tw['dim'], 'title' => $tw['title'], 'facts' => $tw['facts'],
-        'text' => $tw['text'], 'top' => $tw['top'], 'buttons' => array(array('label' => mel_tr($tw['ui'], 'setup_close'),
+        'text' => $tw['text'], 'top' => $tw['top'], 'buttons' => array(array('label' => mel_tr($tw['ui'], 'close'),
         'icon' => 'k_icon_x', 'state' => 'focus'))));
 }
 

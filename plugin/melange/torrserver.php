@@ -905,7 +905,7 @@ function mel_ts_fail($lang, $key, $detail = '', $lazy = false, $retry = null)
     if ($retry)
         return mel_ask($title, $parts, 'k_icon_circle-x', 'err', array(
             mel_btn(mel_tr($lang, 'cat_retry'), 'k_icon_refresh-cw', $retry), mel_btn(mel_tr($lang, 'ks_cancel'), 'k_icon_x')));
-    return mel_msg($title, $parts, null, $lang);
+    return mel_msg($lang, $title, $parts);
 }
 
 // "No torrents" and a row of a list opened before it was set: this dialog, nothing
@@ -917,7 +917,7 @@ function mel_ts_fail($lang, $key, $detail = '', $lazy = false, $retry = null)
 function mel_torrents_off($lang)
 {
     mel_log('no torrents: -> dialog');
-    return mel_msg(mel_tr($lang, 'ts_err_off'), array(), null, $lang);
+    return mel_msg($lang, mel_tr($lang, 'ts_err_off'));
 }
 
 // 401 of TorrServer: no login set -> it asks for one, else it refused ours.

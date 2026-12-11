@@ -351,7 +351,7 @@ function mel_error_act($key, $detail = '', $stop = false, $title = null)
 
 // The error of key $key with detail $detail (mel_error_act; $title: its title a text, not the key). It says what it
 // is (Mel::$dlg): the title, the detail whole its text (the lines of the window of the shell are cut for its width;
-// the dialog of ours wraps and cuts its own), Close (lp_close) - over a screen of ours the dialog of ours in tone $tone (err, warn;
+// the dialog of ours wraps and cuts its own), Close (close) - over a screen of ours the dialog of ours in tone $tone (err, warn;
 // null: err with a detail, warn without); one that stops the player ($stop) stays the window of the shell.
 // $log false: an action shown later, if ever (not logged now).
 /**
@@ -369,7 +369,7 @@ function mel_error($key, $detail = '', $stop = false, $log = true, $title = null
         mel_log("error: $key" . ($detail !== '' ? " ($detail)" : ''));
     $a = mel_error_act($key, $detail, $stop, $title);
     Mel::$dlg = array('shell' => $a, 'desc' => $stop ? null : array('key' => $title !== null ? '' : $key,
-        'title' => strval($title), 'text' => trim(strval($detail)), 'tone' => $tone, 'ok' => mel_tr(mel_catv_lang(), 'lp_close'), 'act' => null));
+        'title' => strval($title), 'text' => trim(strval($detail)), 'tone' => $tone, 'ok' => mel_tr(mel_catv_lang(), 'close'), 'act' => null));
     return $a;
 }
 
@@ -2550,22 +2550,22 @@ function mel_dialog($title, $lines, $buttons)
 }
 
 // A message that says one thing and only closes: title $title, the paragraphs $parts of its text (the reason, then
-// its detail; '' none) and Close (lp_close) - the dialog of the shell of their lines (mel_dialog_lines of each: cut for its width).
+// its detail; '' none) and Close (close) - the dialog of the shell of their lines (mel_dialog_lines of each: cut for its width).
 // It says what it is (Mel::$dlg): over a screen of ours the dialog of ours in tone $tone (err, warn; null: err with a
 // text, warn without), its text the paragraphs whole, MEL_MSG_SEP between them (MelKit::dialog has one text of 3
 // lines and no line break in it; it wraps and cuts its own). Another icon, more buttons: mel_ask. Close in language
-// $lang, that of the title (null: of the Dune, mel_catv_lang).
+// $lang, that of the title.
 /**
+ * @param string $lang
  * @param string $title
  * @param list<string> $parts
  * @param string|null $tone
- * @param string|null $lang
  * @return MelAction
  */
-function mel_msg($title, $parts = array(), $tone = null, $lang = null)
+function mel_msg($lang, $title, $parts = array(), $tone = null)
 {
     list($lines, $text) = mel_msg_parts($parts);
-    $close = mel_tr($lang !== null ? $lang : mel_catv_lang(), 'lp_close');
+    $close = mel_tr($lang, 'close');
     $a = mel_dialog($title, $lines, array($close => mel_close_and(null)));
     return mel_msg_say($a, $title, $text, $close, $tone);
 }
@@ -2628,14 +2628,14 @@ function mel_btn($label, $icon, $act = null)
     return array('label' => $label, 'icon' => $icon, 'act' => $act);
 }
 
-// The button Close (lp_close in language $lang, the icon x) of a window that asks: it only closes.
+// The button Close (close in language $lang, the icon x) of a window that asks: it only closes.
 /**
  * @param string $lang
  * @return array{label: string, icon: string, act: MelAction|null}
  */
-function mel_btn_ok($lang)
+function mel_btn_close($lang)
 {
-    return mel_btn(mel_tr($lang, 'lp_close'), 'k_icon_x');
+    return mel_btn(mel_tr($lang, 'close'), 'k_icon_x');
 }
 
 // A window with an icon or buttons of its own: title $title, the paragraphs $parts of its text (as mel_msg) and
@@ -2722,7 +2722,7 @@ function mel_errors_dialog($title, $lang, $errors)
     $defs = array();
     foreach (mel_errors_rows($lang, $errors, MEL_ERRORS_MAX) as $i => $row)
         $defs[] = mel_row_button("row$i", $row, $close);
-    $defs[] = mel_ctl('ok', GUI_CONTROL_BUTTON, array(GuiButtonDef::caption => mel_tr($lang, 'lp_close'),
+    $defs[] = mel_ctl('ok', GUI_CONTROL_BUTTON, array(GuiButtonDef::caption => mel_tr($lang, 'close'),
         GuiButtonDef::width => 500, GuiButtonDef::push_action => $close));
     return mel_rows_dialog($title, $defs);
 }

@@ -635,7 +635,7 @@ function mel_pre_failed($st, $r, $pos, $lazy, $pre, $from)
         // mel_error takes no line more: the same title and log, the dialog with Close.
         mel_log("error: $key" . ($detail !== '' ? " ($detail)" : ''));
         return mel_ask($named !== null ? $named : mel_tr($lang, $key), array($detail), 'k_icon_circle-x', 'err',
-            array(mel_btn_ok($lang)), $refused);
+            array(mel_btn_close($lang)), $refused);
     }
     $offer = array();
     if ($via)
@@ -670,7 +670,7 @@ function mel_pre_failed($st, $r, $pos, $lazy, $pre, $from)
     // The add-ons that refused: a paragraph of its own in the dialog of ours, the last lines in that of the shell.
     if ($own)
     {
-        $bs[] = mel_btn_ok($lang);
+        $bs[] = mel_btn_close($lang);
         return mel_ask($title, $parts, 'k_icon_circle-x', 'err', $bs, $refused !== '' ? $refused : null);
     }
     if ($refused !== '')
@@ -686,7 +686,7 @@ function mel_pre_failed($st, $r, $pos, $lazy, $pre, $from)
         return mel_dialog(mel_tr($lang, 'next_failed', $ep),
             array_merge($copies ? array($title) : mel_dialog_lines($title), $lines), $buttons);
     }
-    $buttons[mel_tr($lang, 'lp_close')] = mel_close_and(null);
+    $buttons[mel_tr($lang, 'close')] = mel_close_and(null);
     return mel_dialog($title, $lines, $buttons);
 }
 
@@ -1713,7 +1713,7 @@ function mel_relist_dialog($title, $lang, $res)
     $only = mel_errors_only_dialog($lang, $res);
     if ($only)
         return $only;
-    return mel_msg($title, array(mel_tr($lang, $res['error']), $res['detail']), null, $lang);
+    return mel_msg($lang, $title, array(mel_tr($lang, $res['error']), $res['detail']));
 }
 
 // The list of S$s E$e of the card of live list $st anew (mel_relist, cursor
