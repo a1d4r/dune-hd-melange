@@ -18,8 +18,9 @@
 // (view_coll_pick.php: the filter, the wall behind it anew on each check); on a franchise - its screen
 // (view_coll_fr.php: "coll_fr:<c_id>", the same wall of its parts, the state of this screen with fr set). POP UP: on
 // a tile of a pair the items of a title of the catalog (mel_catv_tile_menu), then those of the screen - «Сортировка ›»,
-// «Наугад» (mel_cv_menu). RETURN: a search on - it off; from the wall not at its start - the wall to its start, the
-// focus on «Подобрать»; else back to the catalog.
+// «Наугад», «Франшизы по частям» / «Франшизы одной плиткой» where the franchises fold (mel_cv_menu, mel_cv_fold: kept
+// across the opens, mel_coll_fold). RETURN: a search on - it off; from the wall not at its start - the wall to its
+// start, the focus on «Подобрать»; else back to the catalog.
 // A filter on: after «Наугад» in the row of the buttons a chip of each field on (a small outline button, MelKit::button
 // line, size sm, on the middle of the row: «Фантастика», «IMDb от 7»), as many as fit before the counter, the rest one
 // chip «+N» (mel_cv_chips); ENTER on a chip - the panel «Подобрать» on the options of its field, on «+N» - on the
@@ -57,7 +58,8 @@ class MelCv
     // started anew) or of other data - the screen built anew. Closed by RETURN - gone; those here are invalidated after
     // the player (mel_catv_mains_urls). given: of a view, the sel_state the shell gave it (the state before mel_cv_fit;
     // null none, and after a change_gcomps) - the shell built anew (r25) sends it with its keys, not the one fitted.
-    /** @var array<string, array{st: string, rev: int, given: string|null}> */
+    // fold: the franchises folded or not (mel_coll_fold) it was built with - of another screen switched since, old.
+    /** @var array<string, array{st: string, rev: int, given: string|null, fold: bool}> */
     public static $shown = array();
     // The last search of the collection (mel_cv_search: not ''), the field of its dialog starts with it when no search is
     // on; till php_server starts again.
@@ -194,8 +196,8 @@ function mel_cv_fit($v, $st, $lang, $was = array())
     $st['at'] = $at;
     $st['id'] = mel_coll_item_id($v, $v['items'][$at]);
     $row = intval($at / MEL_K_WALL_COLS);
-    if ($st['top'] > mel_cv_max_top($v) || $row < $st['top'] || $row >= $st['top'] + MEL_CV_VIS)
-        $st['top'] = min($row, mel_cv_max_top($v));
+    if ($st['top'] > mel_cv_max_top($v, $st) || $row < $st['top'] || $row >= $st['top'] + mel_cv_vis($st))
+        $st['top'] = min($row, mel_cv_max_top($v, $st));
     $st['base'] = $st['top'];
     return $st;
 }
@@ -477,7 +479,8 @@ function mel_cv_marks_on($v, $st)
 
 // The blocks of the head of the screen of state $st of view $v and their gaps, the last the one before the wall: the
 // title «Коллекция», -m- the row of the buttons (mel_cv_head_row), -xs- the line of the files of no card when there are
-// some (mel_cv_unknown_line: the wall lower by it), -l-; of the screen of a franchise mel_cv_fr_head_blocks.
+// some (mel_cv_unknown_line: the wall lower by it), -l-; of the screen of a franchise mel_cv_fr_head_blocks (from the
+// line content, the panel of the part over the button).
 /**
  * @param MelCollView $v
  * @param MelCvState $st
@@ -497,7 +500,8 @@ function mel_cv_head_blocks($v, $st, $lang)
 
 // How high the wall is on the screen of state $st of view $v: from its top to the line bottom of the page
 // (MelKit::room_below of the head; of the head with the line of the files of no card or not, once - a key does not build
-// the head for it) - the column of the marks, the place of no title. The head of a franchise each time (its button, its bar).
+// the head for it) - the column of the marks, the place of no title. Of a franchise its head from the line content (the
+// panel of one height, mel_cv_fr_info_h), once with the button and once without it.
 /**
  * @param MelCollView $v
  * @param MelCvState $st
@@ -507,18 +511,26 @@ function mel_cv_head_blocks($v, $st, $lang)
 function mel_cv_wall_h($v, $st, $lang)
 {
     static $h = array();
-    if ($st['fr'] !== '')
-    {
-        list($blocks, $gaps) = mel_cv_head_blocks($v, $st, $lang);
-        return MelKit::room_below('wide', $blocks, $gaps);
-    }
-    $k = mel_coll_unknown() > 0 ? 'u' : '';
+    $fr = $st['fr'] !== '';
+    $k = $fr ? (mel_cv_fr_btns($v, $st, $lang) ? 'fb' : 'f') : (mel_coll_unknown() > 0 ? 'u' : '');
     if (!isset($h[$k]))
     {
         list($blocks, $gaps) = mel_cv_head_blocks($v, $st, $lang);
-        $h[$k] = MelKit::room_below('wide', $blocks, $gaps);
+        $h[$k] = MelKit::room_below('wide', $blocks, $gaps) -
+            (MelKit::grid_line('wide', mel_cv_head_line($st)) - MelKit::grid_line('wide', 'top'));
     }
     return $h[$k];
+}
+
+// The line of the grid the place head of the page of state $st begins at (mel_cv_window): of a franchise "content", under
+// the place title of its part (mel_cv_fr_pane), else "top" (as a place of no line).
+/**
+ * @param MelCvState $st
+ * @return string
+ */
+function mel_cv_head_line($st)
+{
+    return $st['fr'] !== '' ? 'content' : 'top';
 }
 
 // The column of the marks of view $v in state $st (MelKit::marks, the panel coll_marks): the labels of the marks
@@ -540,7 +552,8 @@ function mel_cv_marks($v, $st, $lang)
 
 // The place of the wall of view $v in state $st when the filter left no title (MelKit::wall_note coll_nothing over the
 // wall on the screen, mel_cv_wall_h; empty of a title shown): «Ничего не нашлось» and under it «Сбросить фильтр» (in
-// focus: nothing), in its middle across and down (owner 04.12.2026).
+// focus: nothing), in its middle across and down (owner 04.12.2026). The screen of a franchise of no tile (its parts
+// gone, none of the server): «Нет фильмов франшизы на диске» alone there (review of stage 6), RETURN back.
 /**
  * @param MelCollView $v
  * @param MelCvState $st
@@ -550,16 +563,19 @@ function mel_cv_marks($v, $st, $lang)
 function mel_cv_nothing($v, $st, $lang)
 {
     $blocks = array();
-    if (!$v['items'] && mel_cv_filtered($v))
+    if (!$v['items'] && $st['fr'] !== '')
+        $blocks = array(MelKit::text(mel_tr($lang, 'coll_fr_none'), MEL_K_PX_ROW, MEL_K_C_TEXT2));
+    elseif (!$v['items'] && mel_cv_filtered($v))
         $blocks = array(MelKit::text(mel_tr($lang, 'coll_nothing'), MEL_K_PX_ROW, MEL_K_C_TEXT2),
             MelKit::button(mel_tr($lang, 'coll_reset_filter'), 'k_icon_rotate-ccw', $st['z'] === 'nothing' ? 'focus' : ''));
     return MelKit::wall_note('coll_nothing', $blocks, mel_cv_wall_h($v, $st, $lang));
 }
 
 // The window of the screen of state $st of view $v: on the wide page (MelKit::page) from the left margin the blocks of
-// the head (mel_cv_head_blocks), the wall (MelKit::wall_box of MEL_CV_VIS + 1 rows: the panel of the rows, the ring, the
+// the head (mel_cv_head_blocks), the wall (MelKit::wall_box of mel_cv_vis + 1 rows: the panel of the rows, the ring, the
 // place of no title of the filter (mel_cv_nothing), the column of the marks right of it, mel_cv_marks - none on the
-// screen of a franchise); an empty
+// screen of a franchise; there the head from the line content, over it the place title of the panel of the part and
+// its card the background, mel_cv_fr_pane); an empty
 // collection: the title and «В медиатеке Дюны пока нет фильмов» in the middle, no buttons. Last, the slot of an overlay
 // (mel_ovl_slot: the menu of the orders).
 /**
@@ -571,20 +587,32 @@ function mel_cv_nothing($v, $st, $lang)
 function mel_cv_window($v, $st, $lang)
 {
     $title = MelKit::text(mel_tr($lang, 'coll_title'), MEL_K_PX_PAGE_TITLE, MEL_K_C_TEXT1);
+    $back = null;
     if (!$v['total'])
         $places = array(array('id' => 'head', 'cols' => array(1, 12), 'blocks' => array($title)),
             array('id' => 'empty', 'cols' => array(1, 12), 'align' => 'center', 'line' => 'content',
                 'blocks' => array(MelKit::text(mel_tr($lang, 'coll_empty'), MEL_K_PX_ROW, MEL_K_C_TEXT2))));
     else
     {
-        list($blocks, $gaps) = mel_cv_head_blocks($v, $st, $lang);
-        $blocks[] = MelKit::wall_box(MEL_CV_VIS + 1, array(
+        $fr = $st['fr'] !== '';
+        if ($fr)
+        {
+            list($place, $info, $bg) = mel_cv_fr_pane($v, mel_cv_fr_at($v, $st), $lang);
+            $back = mel_cv_fr_back($bg);
+            list($blocks, $gaps) = mel_cv_fr_head_blocks($v, $st, $lang, $info);
+        }
+        else
+            list($blocks, $gaps) = mel_cv_head_blocks($v, $st, $lang);
+        $blocks[] = MelKit::wall_box(mel_cv_vis($st) + 1, array(
             mel_gc_panel('rows', mel_cv_rows_geom($st), mel_cv_rows($v, $st, $lang)),
             mel_gc_panel('ring', mel_cv_ring_geom($st), mel_cv_ring_kids($v, $st)), mel_cv_nothing($v, $st, $lang)),
-            $st['fr'] !== '' ? null : mel_cv_marks($v, $st, $lang));
-        $places = array(array('id' => 'head', 'cols' => array(1, 12), 'gap' => $gaps, 'blocks' => $blocks));
+            $fr ? null : mel_cv_marks($v, $st, $lang));
+        $places = array(array('id' => 'head', 'cols' => array(1, 12), 'line' => mel_cv_head_line($st), 'gap' => $gaps,
+            'blocks' => $blocks));
+        if ($fr)
+            array_unshift($places, $place);
     }
-    $page = MelKit::page('wide', 'coll', array(), $places);
+    $page = MelKit::page('wide', 'coll', $back !== null ? $back : array(), $places);
     $defs = $page['defs'];
     $defs[] = mel_ovl_slot();
     return array(
@@ -634,7 +662,7 @@ function mel_cv_acts($url)
 function mel_cv_sent($url, $st, $given = null)
 {
     $json = json_encode($st);
-    MelCv::$shown[$url] = array('st' => $json, 'rev' => MelColl::$rev, 'given' => $given);
+    MelCv::$shown[$url] = array('st' => $json, 'rev' => MelColl::$rev, 'given' => $given, 'fold' => mel_coll_fold());
     return $json;
 }
 
@@ -830,7 +858,7 @@ function mel_cv_step($v, $st, $k, $lang, &$do = null)
             $at = $v['marks'][$st['mi']][1];
             $do = 'jump';
             $st = array_merge($st, array('z' => 'wall', 'at' => $at, 'c' => $at % MEL_K_WALL_COLS,
-                'top' => min(intval($at / MEL_K_WALL_COLS), mel_cv_max_top($v)), 'id' => mel_coll_item_id($v, $v['items'][$at])));
+                'top' => min(intval($at / MEL_K_WALL_COLS), mel_cv_max_top($v, $st)), 'id' => mel_coll_item_id($v, $v['items'][$at])));
         }
         return $st;
     }
@@ -891,7 +919,8 @@ function mel_cv_marks_changes($v, $S, $N, $lang)
 }
 
 // The changes from the screen of state $S to that of $N of view $v: those of the wall (mel_cv_wall_changes: $N['base']
-// set, $info), of the column of the marks, of the head, of «Сбросить фильтр» when the focus came onto it or left it.
+// set, $info), of the column of the marks, of the head, of «Сбросить фильтр» when the focus came onto it or left it, of
+// the panel of the part of a franchise (mel_cv_fr_changes).
 /**
  * @param MelCollView $v
  * @param MelCvState $S
@@ -906,7 +935,8 @@ function mel_cv_changes($v, $S, &$N, $lang, &$info = null)
     $ch = mel_cv_wall_changes($v, $S, $N, $lang, $info);
     if (($S['z'] === 'nothing') !== ($N['z'] === 'nothing'))
         $ch[] = mel_cv_nothing_change($v, $N, $lang);
-    return array_merge($ch, mel_cv_marks_changes($v, $S, $N, $lang), mel_cv_head_changes($v, $S, $N, $lang));
+    return array_merge($ch, mel_cv_marks_changes($v, $S, $N, $lang), mel_cv_head_changes($v, $S, $N, $lang),
+        mel_cv_fr_changes($v, $S, $N, $lang));
 }
 
 // The change of the place of no title of the filter to that of state $N of view $v (mel_cv_nothing).
@@ -925,7 +955,7 @@ function mel_cv_nothing_change($v, $N, $lang)
 // The changes of the screen to that of state $N of view $v of other items (another order, filter): the window of the
 // wall anew at the base of its top, no animation ($N['base'] set), the ring, the column of the marks, the row of the
 // buttons always (its counter, labels and chips are of the items too, not of the focus alone as mel_cv_head_changes),
-// the place of no title of the filter.
+// the place of no title of the filter; of a franchise its panel too (mel_cv_fr_changes, all).
 /**
  * @param MelCollView $v
  * @param MelCvState $N
@@ -937,11 +967,12 @@ function mel_cv_anew_changes($v, &$N, $lang)
     $N['base'] = $N['top'];
     $on = mel_cv_on_tile($v, $N) >= 0;
     $m = mel_cv_marks($v, $N, $lang);
-    return array(mel_gc_change('rows', mel_cv_rows_geom($N), GCOMP_TRANSITION_NONE, mel_cv_rows($v, $N, $lang)),
+    $ch = array(mel_gc_change('rows', mel_cv_rows_geom($N), GCOMP_TRANSITION_NONE, mel_cv_rows($v, $N, $lang)),
         mel_gc_change('ring', $on ? mel_cv_ring_geom($N) : null, GCOMP_TRANSITION_NONE, mel_cv_ring_kids($v, $N)),
         mel_gc_change('coll_marks', null, GCOMP_TRANSITION_NONE, $m[GComponentDef::specific_def][GCompPanelDef::children]),
         mel_gc_change('coll_btns', null, GCOMP_TRANSITION_NONE, mel_cv_head_kids($v, $N, $lang)),
         mel_cv_nothing_change($v, $N, $lang));
+    return array_merge($ch, mel_cv_fr_changes($v, $N, $N, $lang, true));
 }
 
 // State $S with $patch (another filter, order) - the wall from its start, the focus as mel_cv_fit has it: on the
@@ -1088,6 +1119,61 @@ function mel_cv_reset($url, $S, $lang)
     return mel_cv_change_act($ch, mel_cv_sent($url, $N));
 }
 
+// «Франшизы по частям» / «Франшизы одной плиткой» (POP UP) on screen $url of state $S of view $v: the franchises by
+// parts when they were folded, else folded (mel_coll_fold_set: kept in data_dir), the wall anew as by a new order
+// (mel_cv_anew_changes) but the focus on the same title (mel_cv_fit: by its id; on the buttons it stays there, from the
+// column onto the wall): of the tile of a franchise by parts its first part by year shown, of a part folded the tile of
+// its franchise. Where the franchises do not fold (mel_coll_foldable), the screen of a franchise - nothing.
+/**
+ * @param string $url
+ * @param MelCvState $S
+ * @param MelCollView $v
+ * @param string $lang
+ * @return MelAction|null
+ */
+function mel_cv_fold($url, $S, $v, $lang)
+{
+    if ($S['fr'] !== '' || !mel_coll_foldable($v['sort'], $v['chips'], $v['q']))
+        return null;
+    $on = !mel_coll_fold();
+    if (!mel_coll_fold_set($on))
+        mel_log('collection screen: the fold not kept in data_dir');
+    $nv = mel_cv_view($S);
+    $ids = array();
+    foreach ($nv['items'] as $it)
+        $ids[mel_coll_item_id($nv, $it)] = true;
+    $id = $S['id'];
+    if ($on)
+    {
+        // Folded now: of a part, the tile of its franchise when the new wall has it.
+        foreach ($v['recs'] as $r)
+        {
+            if ($r['mid'] !== $id)
+                continue;
+            if ($r['c_id'] !== '' && isset($ids['c:' . $r['c_id']]))
+                $id = 'c:' . $r['c_id'];
+            break;
+        }
+    }
+    elseif (isset($v['fr'][$id]))
+    {
+        // By parts now: of the tile of a franchise, its first part by year the new wall shows.
+        foreach ($v['fr'][$id]['parts'] as $i)
+        {
+            if (isset($ids[$v['recs'][$i]['mid']]))
+            {
+                $id = $v['recs'][$i]['mid'];
+                break;
+            }
+        }
+    }
+    /** @var MelCvState $N */
+    $N = array_merge($S, array('id' => $id, 'mi' => 0, 'z' => $S['z'] === 'btn' ? 'btn' : 'wall'));
+    $N = mel_cv_fit($nv, $N, $lang);
+    mel_log(sprintf('collection screen: the franchises %s, %d tiles', $on ? 'folded' : 'by parts', count($nv['items'])));
+    return mel_cv_change_act(mel_cv_anew_changes($nv, $N, $lang), mel_cv_sent($url, $N));
+}
+
 // The dialog of the search of screen $url of state $S in language $lang (SEARCH, POP UP, ENTER on the magnifier or on
 // the chip of the search): the field of the keyboard of the Dune with the search on (as typed), none on - the last one
 // (MelCv::$last_q); its apply closes it and goes on as coll_search with the field coll_q (as mel_catv_search_ask).
@@ -1165,7 +1251,9 @@ function mel_cv_random($v, $lang)
 // POP UP of screen $url of state $st of view $v: on a tile of a title of a pair (not none) the items of a title of the
 // catalog (mel_catv_tile_menu by its tile of the row "На диске", "disk:<movie_id>"), a separator, then those of the
 // screen - «Подобрать» (its panel), «Сортировка ›» (the menu of the orders), «Наугад» (not on an empty wall), «Поиск по
-// коллекции» (its dialog), «Сбросить фильтр» (mel_cv_filtered: the search too); on a franchise, a title of no IMDb and no TMDB (its tile of the row none:
+// коллекции» (its dialog), «Сбросить фильтр» (mel_cv_filtered: the search too), then where the franchises fold
+// (mel_coll_foldable) and there is one - «Франшизы по частям» when they are folded, else «Франшизы одной плиткой»
+// (mel_cv_fold); on a franchise, a title of no IMDb and no TMDB (its tile of the row none:
 // mel_disk_tile_of), the buttons and the chips, «Сбросить фильтр» of no title, the column: those of the screen alone.
 // An empty collection (no buttons, no panel on the screen): none. The screen of a franchise: mel_cv_fr_menu.
 /**
@@ -1199,17 +1287,21 @@ function mel_cv_menu($url, $st, $v, $lang)
     if (mel_cv_filtered($v))
         $screen[] = array(GuiMenuItemDef::caption => mel_tr($lang, 'coll_reset_filter'),
             GuiMenuItemDef::action => mel_input('coll_reset', array('from' => $url)));
+    if ($v['fr'] && mel_coll_foldable($v['sort'], $v['chips'], $v['q']))
+        $screen[] = array(GuiMenuItemDef::caption => mel_tr($lang, mel_coll_fold() ? 'coll_fold_parts' : 'coll_fold_one'),
+            GuiMenuItemDef::action => mel_input('coll_fold', array('from' => $url)));
     mel_log(sprintf('collection screen: POP UP, %d items of the title', count($tile)));
     return array(GuiAction::handler_string_id => SHOW_POPUP_MENU_ACTION_ID,
         GuiAction::data => array(ShowPopupMenuActionData::menu_items => mel_catv_menu_join($tile, $screen)));
 }
 
 // Why the screen of an input is old: state $S (null none) of its sel_state $raw is not the one sent last to its screen,
-// $sent (MelCv::$shown; null no screen kept), or the data changed since; null - the screen is current. For the log:
-// the rev of the data (sent -> now), the fields of $S that differ, "<field> <of $S>/<sent>" (the numbers, the zone, the
+// $sent (MelCv::$shown; null no screen kept), or the data or the fold of the franchises (mel_coll_fold: switched on
+// another screen) changed since; null - the screen is current. For the log: the rev of the data (sent -> now), the
+// fold (sent -> now), the fields of $S that differ, "<field> <of $S>/<sent>" (the numbers, the zone, the
 // order; the filter, the search, the tile and the franchise by name alone: no title).
 /**
- * @param array{st: string, rev: int, given: string|null}|null $sent
+ * @param array{st: string, rev: int, given: string|null, fold: bool}|null $sent
  * @param MelCvState|null $S
  * @param mixed $raw
  * @return string|null
@@ -1220,11 +1312,14 @@ function mel_cv_old_why($sent, $S, $raw)
         return 'no screen kept';
     if ($S === null)
         return 'no state';
-    if ($sent['st'] === $raw && $sent['rev'] === MelColl::$rev)
+    $fold = mel_coll_fold();
+    if ($sent['st'] === $raw && $sent['rev'] === MelColl::$rev && $sent['fold'] === $fold)
         return null;
     $why = array();
     if ($sent['rev'] !== MelColl::$rev)
         $why[] = "rev {$sent['rev']}->" . MelColl::$rev;
+    if ($sent['fold'] !== $fold)
+        $why[] = 'fold ' . ($sent['fold'] ? 'one' : 'parts') . '->' . ($fold ? 'one' : 'parts');
     $W = mel_cv_parse($sent['st']);
     $d = array();
     foreach ($S as $f => $x)
@@ -1238,20 +1333,19 @@ function mel_cv_old_why($sent, $S, $raw)
 }
 
 // The input $control of screen $in->from: coll_key ($in->k) and coll_menu (POP UP) of its map, with parent_sel_state;
-// coll_sort_open, coll_random, coll_pick_open, coll_reset, coll_search_open (items of POP UP; the last the search key
-// too), coll_sort ($in->s, an item of the menu of the orders, after its close), coll_search ($in->coll_q, the field of
-// the dialog of the search after its close; coll_search_apply closes it first), coll_pick (a check of the panel
-// «Подобрать», live of the kit) and coll_load (the tick of the screen of a franchise, mel_cv_fr_load) with no
-// sel_state of the shell - of the
-// state sent last to that screen (MelCv::$shown). A state another than the one sent last to that screen (the sel_state
+// coll_sort_open, coll_random, coll_pick_open, coll_reset, coll_fold, coll_search_open (items of POP UP; the last the
+// search key too), coll_sort ($in->s, an item of the menu of the orders, after its close), coll_search ($in->coll_q,
+// the field of the dialog of the search after its close; coll_search_apply closes it first), coll_pick (a check of the
+// panel «Подобрать», live of the kit) and coll_load (the tick of the screen of a franchise, mel_cv_fr_load) with no
+// sel_state of the shell - of the state sent last to that screen (MelCv::$shown). A state another than the one sent last to that screen (the sel_state
 // its view was given: the one sent), or the data changed since: the screen built anew, the input not done (RETURN:
 // back), a line of the log of why (mel_cv_old_why). Else the view taken once: a key - its step,
 // its changes in one change_gcomps (ENTER on a tile its card, on a franchise its screen, on a movie of the server not on
 // the disk its own card, on «Продолжить» the card of its part; on a button what it does, RETURN back - close_and_run);
 // POP UP - mel_cv_menu; the menu of the orders, the order, «Наугад», «Подобрать» (of a chip on the options of its
-// field) and a check of it (mel_cv_pick), «Сбросить фильтр» (mel_cv_reset), the dialog of the search (on the magnifier,
-// the chip of the search; mel_cv_search_ask) and the search (mel_cv_search: RETURN with it on - off; an empty collection
-// - none, as POP UP). The screen of a franchise has no search: the search key there is that of the catalog
+// field) and a check of it (mel_cv_pick), «Сбросить фильтр» (mel_cv_reset), the franchises folded or not (mel_cv_fold),
+// the dialog of the search (on the magnifier, the chip of the search; mel_cv_search_ask) and the search (mel_cv_search:
+// RETURN with it on - off; an empty collection - none, as POP UP). The screen of a franchise has no search: the search key there is that of the catalog
 // (mel_cv_acts), coll_search_open and coll_search nothing. The query of coll_search is kept (MelCv::$last_q) before
 // the check of the screen; a screen old by the data alone is built anew with it (plugin_replace_path).
 // A line of the log of a key: the key, the places, the changes, the time and the memory, no title.
@@ -1266,7 +1360,8 @@ function mel_cv_input($in, $control)
     $key = $control === 'coll_key';
     if (($key && !in_array($k, array('up', 'down', 'left', 'right', 'pgup', 'pgdn', 'enter', 'return'), true)) ||
         !in_array($control, array('coll_key', 'coll_menu', 'coll_sort_open', 'coll_sort', 'coll_random', 'coll_pick',
-        'coll_pick_open', 'coll_reset', 'coll_load', 'coll_search_open', 'coll_search_apply', 'coll_search'), true))
+        'coll_pick_open', 'coll_reset', 'coll_fold', 'coll_load', 'coll_search_open', 'coll_search_apply', 'coll_search'),
+        true))
         return null;
     $t = microtime(true);
     $url = isset($in->from) && is_string($in->from) && $in->from !== '' ? $in->from : MEL_CV_URL;
@@ -1322,6 +1417,8 @@ function mel_cv_input($in, $control)
         return mel_cv_pick_open($url, $raw, $v, $lang);
     if ($control === 'coll_reset')
         return mel_cv_reset($url, $S, $lang);
+    if ($control === 'coll_fold')
+        return mel_cv_fold($url, $S, $v, $lang);
     if (($control === 'coll_search_open' || $control === 'coll_search') && $S['fr'] !== '')
     {
         mel_log("collection screen: franchise: $control, no search");
