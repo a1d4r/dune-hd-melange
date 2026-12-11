@@ -13,9 +13,10 @@ class MelKitComp extends MelKitLayout
     const CAST_MAX = 3;
     // The alpha of the glyphs of the line of a copy on the disk (copy_line; Q1 of round c6: white 200 on card_surface).
     const COPY_ALPHA = 200;
-    // How much lower than its line the texts of the line of a copy on the disk stand (copy_line; round c6: the bottom
-    // of their letters on row 27 of their plate, on the line 26; the disk and the glyphs stay where they are).
-    const COPY_TEXT_DY = 1;
+    // How much lower than its line the texts of the line of a copy on the disk stand (copy_line; the owner 04.12.2026:
+    // one line of the letters of the texts and the glyphs - the bottom of their letters on row 29 of their plate, as
+    // the capitals of the glyphs, kit_png/badges.py; their line 26; the disk and the glyphs stay where they are).
+    const COPY_TEXT_DY = 3;
 
     // --- Components on a plate.
 
@@ -608,35 +609,70 @@ class MelKitComp extends MelKitLayout
         return self::on('badge_text', $p, $t);
     }
 
-    // The line of a copy on the disk (the line «С диска» of the own card, Q1 of round c2 and c6, F1 of
-    // spec/ui-kit-card.md): every part a plate rating (card_surface, MEL_K_PLATE_H high) MEL_K_PLATE_GAP apart, so the
-    // line has one top and one bottom whatever it shows. The bottom of the capitals of the glyphs on row 29 of their
-    // plate (kit_png/badges.py); the texts COPY_TEXT_DY under their line (copy_text), the bottom of their letters on
-    // row 27 - as round c6, 2 px over the glyphs; the disk centred on its plate (rows 11..28 of its strokes, as c6):
-    // $head - the disk k_icon_hard-drive (MEL_K_ICON_COPY) -xs- the text (MEL_K_PX_COPY), text 1 -, the glyphs of
-    // $ids (b2 on that plate, alpha COPY_ALPHA), $tail (text 2), MEL_K_PLATE_PAD in from the edges of their plates; ''
-    // and none: no plate of it. Its left at 0, its line the middle of the plates at 0.
+    // The line of a copy on the disk (the line of the own card, Q1 of F1 of spec/ui-kit-card.md, and of the info panel of
+    // the catalog; the owner 04.12 and 11.12.2026, B2b): every plate a plate rating (card_surface, MEL_K_PLATE_H high)
+    // MEL_K_PLATE_GAP apart, so the line has one top and one bottom whatever it shows - $plates in their order, each a
+    // list of its parts (parts_plate: 'disk' the disk k_icon_hard-drive, else the id of a glyph b2, alpha COPY_ALPHA;
+    // one glyph alone: its plate b2 on that plate; an unknown id out, a plate with nothing left none), then $tail (text
+    // 2, MEL_K_PX_COPY) on its plate ('' none). The bottom of the letters of the texts and of the capitals of the glyphs
+    // on row 29 of their plates (copy_text, kit_png/badges.py), the disk centred on its plate. Nothing: no plate. Its
+    // left at 0, its line the middle of the plates at 0.
     /**
-     * @param string $head
-     * @param list<string> $ids
+     * @param list<list<string>> $plates
      * @param string $tail
      * @return MelKitItem
      */
-    public static function copy_line($head, $ids, $tail)
+    public static function copy_line($plates, $tail)
     {
         $items = array();
-        if ($head !== '')
-            $items[] = self::rating_plate('copy', self::row(array(self::icon('k_icon_hard-drive', MEL_K_ICON_COPY,
-                MEL_K_C_TEXT1), self::copy_text($head, MEL_K_C_TEXT1)), 'xs', 'copy_head'));
-        foreach ($ids as $id)
+        foreach ($plates as $parts)
         {
-            $b = self::b2($id, 0, 'rating', self::COPY_ALPHA);
-            if ($b['defs'])
+            if (count($parts) === 1 && $parts[0] !== 'disk')
+            {
+                $b = self::b2($parts[0], 0, 'rating', self::COPY_ALPHA);
+                if ($b['defs'])
+                    $items[] = $b;
+                continue;
+            }
+            $b = self::parts_plate($parts);
+            if ($b)
                 $items[] = $b;
         }
         if ($tail !== '')
             $items[] = self::rating_plate('copy', self::copy_text($tail, MEL_K_C_TEXT2));
         return $items ? self::row($items, MEL_K_PLATE_GAP, 'copy') : self::blank(0);
+    }
+
+    // A plate of parts of copy_line (B2b of the owner 11.12.2026: «[диск 4K]», «[Atmos 7.1]»): the parts $parts xs
+    // apart on one plate rating, MEL_K_PLATE_PAD from its edges to what is seen of them - 'disk' the disk
+    // k_icon_hard-drive (MEL_K_ICON_COPY, text 1), else the glyph k_glyph_<id> (alpha COPY_ALPHA, its picture as tall as
+    // the plate and MEL_K_PLATE_PAD wider than the glyph a side, kit_png/badges.py: those pads under the gaps and the
+    // pads of the plate). An unknown id: out (pic logs it); nothing left: null.
+    /**
+     * @param list<string> $parts
+     * @return MelKitItem|null
+     */
+    private static function parts_plate($parts)
+    {
+        $items = array();
+        foreach ($parts as $p)
+        {
+            if ($p === 'disk')
+            {
+                $items[] = self::icon('k_icon_hard-drive', MEL_K_ICON_COPY, MEL_K_C_TEXT1);
+                continue;
+            }
+            $g = self::pic("k_glyph_$p");
+            if ($g['url'] === '')
+                continue;
+            $img = self::image($g['url'], $g['w'], $g['h']);
+            $img['defs'][0][GComponentDef::specific_def][GCompImageDef::alpha] = self::COPY_ALPHA;
+            $img = self::move($img, -MEL_K_PLATE_PAD, 0);
+            $img['x0'] = 0;
+            $img['x1'] = $g['w'] - 2 * MEL_K_PLATE_PAD;
+            $items[] = $img;
+        }
+        return $items ? self::rating_plate('copy', self::row($items, 'xs', 'copy_parts')) : null;
     }
 
     // A text of copy_line, MEL_K_PX_COPY in $color, COPY_TEXT_DY under its line - its line (mid) where it was, so the
@@ -655,11 +691,11 @@ class MelKitComp extends MelKitLayout
         return $t;
     }
 
-    // $c (a text, a row of texts or of an icon and a text) on the plate rating (card_surface, MEL_K_PLATE_H high) as
+    // $c (a text, a row of texts, of icons and glyphs) on the plate rating (card_surface, MEL_K_PLATE_H high) as
     // wide as what is seen of it and MEL_K_PLATE_PAD a side, the plate from 0 and centred on the line of $c at 0, $c
     // from MEL_K_PLATE_PAD (rating, copy_line): an item $kind, its line the middle of the plate (as b2: the plates of a
     // row of one top). The line of $c at that middle to a pixel (round): the bottom of the letters of MEL_K_PX_RATING
-    // on row 27 of the plate, as round c6 (the texts of copy_line come a pixel lower, copy_text). $plate: another of
+    // on row 27 of the plate, as round c6 (the texts of copy_line come lower, on row 29: copy_text). $plate: another of
     // mel_k_corner() (badge: the rating over a poster).
     /**
      * @param string $kind
@@ -1354,7 +1390,8 @@ class MelKitComp extends MelKitLayout
     // text 2) -s- the line of the cast (its label text 3 -MEL_K_CAST_GAP- the names text 2) -m- the description
     // (MEL_K_PX_CARD_DESC, text 2, MEL_K_STEP_CARD_DESC a line). What has no data is not there and what follows goes up
     // (before the description always m, else s). All of it in the column MEL_K_CARD_TEXT_W, and the block is the group
-    // $id that wide and always as high as with the cast and three lines of description (c1_h): what stands under it
+    // $id that wide and always as high as its fullest content (c1_h: the cast and three lines of description, or two
+    // and the line of the disk under them): what stands under it
     // (the line of the history, the buttons) has one place whatever the tile - there is no jump on the way from the
     // info panel to the card, and change_gcomps replaces the children of $id alone. The strings are taken after
     // mel_clean, the empty ones dropped. $d (the parts of mel_catv_fact_parts and the tile, the words of the screen):
@@ -1369,22 +1406,27 @@ class MelKitComp extends MelKitLayout
     //   lines     more lines of text 2 under the line of facts, s apart, each cut with "…" to the column (the panel 2C
     //             of a torrent: «Добавлено 3 октября» under «3 файла · 61.3 ГБ»);
     //   desc      the description (card_desc): 3 lines with the cast, 4 without (the owner), "…" on the last; a line
-    //             less with a foot;
+    //             less with a foot or the line of the disk;
     //   full      true: the screen offers the description whole by INFO (the own card, not the info panel) - cut,
     //             the icon of card_desc after "…";
-    //   foot, foot_icon  the last line of the block, its bottom xs under the bottom of the group (out of it - the
-    //             group keeps its height): the picture foot_icon (MEL_K_ICON_HISTORY a side, as the clock of the line
+    //   disk      the line of the plates of the copy on the disk of the tile (mel_lib_disk_line: copy_line, the owner
+    //             04.12 and 11.12.2026, B2b), the last line of the block: its bottom the bottom of the group, xs at least
+    //             under the description (c1_h holds two lines of it, xs and a plate); none - null or not there. Not with
+    //             a foot (the panel of a tile of "На TorrServer" has none): the foot is left out then;
+    //   foot, foot_icon  the last line of the block, its bottom xs under where the bottom of the group was before
+    //             the line of the disk (c1_three: under the third line of the description; within the group now, which
+    //             is 12 px higher - the line keeps its place under the description): the picture foot_icon (MEL_K_ICON_HISTORY a side, as the clock of the line
     //             of the history under it; '' none) -s- the text foot (text 2, cut with "…" to the column) - the line
     //             of TorrServer of a known torrent (owner 26.11.2026, decision 11: over the line of the history, the
     //             description a line shorter; owner 04.12.2026: xs lower, so it does not read as the description
     //             going on - about 17 under the description, 16 over the line of the history); '' none.
     // Edges: the group, its top the top of its first block (the plates; else the capitals of the first line). Blocks
-    // higher than the group (c1_h; with a foot xs more: it is out of the group) - more lines than its places (lines) -
+    // higher than the group (c1_h) - more lines than its places (lines) -
     // are logged once an id: what is under the group goes over what stands under it. cut (true): the description ends
     // with "…" (the own card offers it whole: INFO, «Описание …» of «Действия»).
     /**
      * @param string $id
-     * @param array{ratings?: list<array{string, string, string}>, age?: string, facts?: list<string>, genres?: list<string>, countries?: list<string>, lines?: list<string>, people_label?: string, people?: list<string>, desc?: string, full?: bool, foot?: string, foot_icon?: string} $d
+     * @param array{ratings?: list<array{string, string, string}>, age?: string, facts?: list<string>, genres?: list<string>, countries?: list<string>, lines?: list<string>, people_label?: string, people?: list<string>, desc?: string, full?: bool, foot?: string, foot_icon?: string, disk?: MelKitItem|null} $d
      * @return MelKitItem
      */
     public static function facts($id, $d)
@@ -1417,7 +1459,8 @@ class MelKitComp extends MelKitLayout
             $blocks[] = self::row($parts, MEL_K_CAST_GAP, 'people');
         }
         $desc = isset($d['desc']) ? trim((string) $d['desc']) : '';
-        $foot = self::foot($d);
+        $disk = isset($d['disk']) ? $d['disk'] : null;
+        $foot = $disk ? null : self::foot($d);
         $gaps = array();
         for ($i = 1; $i < count($blocks); $i++)
             $gaps[] = 's';
@@ -1426,23 +1469,25 @@ class MelKitComp extends MelKitLayout
         {
             if ($blocks)
                 $gaps[] = 'm';
-            $blocks[] = self::card_desc($desc, ($names ? 3 : 4) - ($foot ? 1 : 0), $w, !empty($d['full']));
+            $blocks[] = self::card_desc($desc, ($names ? 3 : 4) - ($foot || $disk ? 1 : 0), $w, !empty($d['full']));
             $cut = !empty($blocks[count($blocks) - 1]['cut']);
         }
         $o = array();
-        // The foot xs under the bottom of the group: a spring before it in a stack xs higher than the group (xs at
-        // least before it: the description a line shorter leaves a step of it, 36, for the foot, 27 high).
-        if ($foot)
+        // The line of the disk at the bottom of the group, the foot xs under the third line of the description: a
+        // spring before it in a stack that high (xs at least before it: the description a line shorter leaves a step
+        // of it, 36, and c1_h 12 more for the plate, 40; for the foot, 27 high, the step).
+        $last = $disk ? $disk : $foot;
+        if ($last)
         {
             if (!$blocks)
                 $blocks[] = self::image('', $w, 0);
             $gaps[] = 'xs';
             $blocks[] = self::spring();
-            $blocks[] = $foot;
-            $o['h'] = self::c1_h() + MEL_K_GAP_XS;
+            $blocks[] = $last;
+            $o['h'] = $disk ? self::c1_h() : self::c1_three() + MEL_K_GAP_XS;
         }
         $st = $blocks ? self::stack($blocks, $gaps, 'facts', $o) : self::image('', $w, 0);
-        $room = self::c1_h() + ($foot ? MEL_K_GAP_XS : 0);
+        $room = self::c1_h();
         if ($st['bottom'] - $st['top'] > $room)
             self::once("facts high $id", "kit: facts '$id': the blocks " . ($st['bottom'] - $st['top']) .
                 " px high, more than $room, under the group");
@@ -1493,12 +1538,25 @@ class MelKitComp extends MelKitLayout
         return $row;
     }
 
-    // How high the block C1 is (facts): the plates -s- a line of facts -s- the line of the cast -m- three lines of
-    // description, by the edges a text has (text_at: the top of its capitals rounded, its descenders).
+    // How high the block C1 is (facts), by its fullest content (owner 04.12.2026, B2: the line of the disk under two
+    // lines of the description): c1_three, or the same with two lines of description -xs- a plate (MEL_K_PLATE_H) in
+    // place of the third line - the higher of the two (the second: 12 px more).
     /**
      * @return int
      */
     public static function c1_h()
+    {
+        $three = self::c1_three();
+        return max($three, $three - MEL_K_STEP_CARD_DESC + MEL_K_GAP_XS + MEL_K_PLATE_H);
+    }
+
+    // The plates -s- a line of facts -s- the line of the cast -m- three lines of description, by the edges a text has
+    // (text_at: the top of its capitals rounded, its descenders): how high the block C1 was before the line of the
+    // disk, where the foot of facts still ends (xs under it).
+    /**
+     * @return int
+     */
+    private static function c1_three()
     {
         $cap = mel_k_cap();
         $px = MEL_K_PX_SECONDARY;

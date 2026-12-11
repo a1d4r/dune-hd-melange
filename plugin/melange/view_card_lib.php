@@ -1,7 +1,7 @@
 <?php
-// The copies on the disk in the own card: the line "С диска" of a copy of a movie over the buttons on its first screen
-// and of an episode in its head on the kit (mel_oc_copy_line, stage 9 К2б, К3б) - the badges the plates b2 of the list
-// of releases (MelKit::b2).
+// The copies on the disk in the own card: the line of a copy of a movie over the buttons on its first screen and of an
+// episode in its head on the kit (mel_oc_copy_line, stage 9 К2б, К3б; the same line in the info panel of the catalog:
+// mel_lib_disk_line) - the badges the plates b2 of the list of releases (MelKit::b2).
 // And the copies of the card: found (mel_oc_lib), the current one (mel_oc_lib_cur, of an episode mel_oc_lib_ep_cur),
 // "Копия на диске…" of MENU, the start (mel_oc_lib_start, of an episode mel_oc_lib_start_ep; mel_oc_lib_input). The window of the copies W2 over the card:
 // view_card_libwin.php.
@@ -13,9 +13,10 @@
 // them (owner 20.11.2026, spec §15: a plate in the own library, the list of releases writes them): ch-71 of 7.1 / 2.0
 // (k_glyph_ch-71) - each layout of the tags of the indexer has its glyph in the kit (9.1 7.1 6.1 5.1 4.1 4.0 2.1 2.0
 // 1.0); another one (5.0: not a tag of the indexer) none, not a plate of another layout and not text by the plates;
-// size - mel_size_str ('' none).
+// size - mel_size_str ('' none); res, audio - the ids of the resolution and of the audio alone ('' none). A file of the
+// index (the info panel) as a copy.
 /**
- * @param MelLibCopy $copy
+ * @param MelLibFile $copy
  * @param string $lang
  * @return MelLibParts
  */
@@ -29,17 +30,13 @@ function mel_lib_copy_parts($copy, $lang)
     $ch = $ch ? 'ch-' . str_replace('.', '', $ch[0]) : '';
     $pics = mel_k_pic();
     return array('quiet' => $quiet, 'ids' => $cols['audio'] !== '' ? array_merge($quiet, array($cols['audio'])) : $quiet,
-        'ch' => isset($pics["k_glyph_$ch"]) ? $ch : '', 'size' => $copy['size'] > 0 ? mel_size_str($copy['size'], $lang) : '');
+        'ch' => isset($pics["k_glyph_$ch"]) ? $ch : '', 'size' => $copy['size'] > 0 ? mel_size_str($copy['size'], $lang) : '',
+        'res' => $cols['res'], 'audio' => $cols['audio']);
 }
 
-// The line "С диска" of copy $copy of a movie of $n copies on its first screen on the kit (stage 9 К2б, Q1 of F1 of
-// spec/ui-kit-card.md; mel_oc_kit_page sets it): a group "lib" MEL_K_CARD_TEXT_W wide, MelKit::copy_line of
-// "С диска" (lib_from_disk), the badges (mel_lib_copy_parts), the plate of the channels after them and one plate of the
-// size and with two copies or more the tail "2 копии — MENU" (lib_copies, owner 20.11.2026). Wider than the column:
-// whole plates out - the size, then of the size and the tail the one that fits (owner 20.11.2026: the tail stays longer
-// than the size), then neither, the plate of the channels, the audio (owner 19.11.2026); the resolution and the picture
-// stay. $room: the
-// width it fits in (a test: narrower).
+// The line of copy $copy of a movie of $n copies on its first screen on the kit (stage 9 К2б, Q1 of F1 of
+// spec/ui-kit-card.md; mel_oc_kit_page sets it): a group "lib" MEL_K_CARD_TEXT_W wide of mel_lib_disk_line with the
+// tail "2 копии — MENU" (lib_copies, owner 20.11.2026). $room: the width it fits in (a test: narrower).
 /**
  * @param string $lang
  * @param MelLibCopy $copy
@@ -49,8 +46,28 @@ function mel_lib_copy_parts($copy, $lang)
  */
 function mel_oc_copy_line($lang, $copy, $n, $room = MEL_K_CARD_TEXT_W)
 {
+    return MelKit::group('lib', mel_lib_disk_line($lang, $copy, $n, 'lib_copies', $room), array('w' => MEL_K_CARD_TEXT_W));
+}
+
+// The line of the plates of copy $copy (a file of the index too: the info panel) of a title of $n copies, of the own
+// card and of the info panel of the catalog alike (the owner 04.12 and 11.12.2026, B2b: «[диск 4K] [BluRay] [Vision]
+// [dts-hd 7.1] [181.4 ГБ · 2 копии]», no word «С диска»): MelKit::copy_line of the plates of mel_lib_plate_parts and
+// one plate of the size and with two copies or more the tail of the plural $key («2 копии — MENU» of the card:
+// lib_copies; «2 копии» of the panel: disk_copies). Wider than $room: whole parts out - the size, then of the size and
+// the tail the one that fits (owner 20.11.2026: the tail stays longer than the size), then neither, the channels, the
+// audio (owner 19.11.2026); the disk, the resolution and the picture stay.
+/**
+ * @param string $lang
+ * @param MelLibFile $copy
+ * @param int $n
+ * @param string $key
+ * @param int $room
+ * @return MelKitItem
+ */
+function mel_lib_disk_line($lang, $copy, $n, $key, $room = MEL_K_CARD_TEXT_W)
+{
     $p = mel_lib_copy_parts($copy, $lang);
-    $more = $n > 1 ? str_replace('{n}', strval($n), mel_gc_plural($lang, $n, 'lib_copies')) : '';
+    $more = $n > 1 ? str_replace('{n}', strval($n), mel_gc_plural($lang, $n, $key)) : '';
     $on = array('more' => $more !== '', 'size' => true, 'ch' => true, 'audio' => true);
     $line = null;
     // One copy: no tail, so no step of the size and the tail.
@@ -60,11 +77,35 @@ function mel_oc_copy_line($lang, $copy, $n, $room = MEL_K_CARD_TEXT_W)
     {
         $on = array_merge($on, $st);
         $tail = implode(' · ', array_filter(array($on['size'] ? $p['size'] : '', $on['more'] ? $more : ''), 'strlen'));
-        $line = MelKit::copy_line(mel_tr($lang, 'lib_from_disk'), mel_lib_plate_ids($p, $on['audio'], $on['ch']), $tail);
+        $line = MelKit::copy_line(mel_lib_plate_parts($p, $on['audio'], $on['ch']), $tail);
         if ($line['x1'] - $line['x0'] <= $room)
             break;
     }
-    return MelKit::group('lib', $line, array('w' => MEL_K_CARD_TEXT_W));
+    return $line;
+}
+
+// The plates of copy_line of the data $p of a copy (mel_lib_copy_parts; B2b of the owner 11.12.2026): the disk with
+// the resolution on its plate («[диск 4K]»; no resolution: the disk alone), the source and the picture each on its
+// own, the audio with the channels on one («[dts-hd 7.1]»; either alone on its own) - no audio with $audio false, no
+// channels with $ch false.
+/**
+ * @param MelLibParts $p
+ * @param bool $audio
+ * @param bool $ch
+ * @return list<list<string>>
+ */
+function mel_lib_plate_parts($p, $audio = true, $ch = true)
+{
+    $out = array($p['res'] !== '' ? array('disk', $p['res']) : array('disk'));
+    foreach ($p['quiet'] as $id)
+    {
+        if ($id !== $p['res'])
+            $out[] = array($id);
+    }
+    $snd = array_values(array_filter(array($audio ? $p['audio'] : '', $ch ? $p['ch'] : ''), 'strlen'));
+    if ($snd)
+        $out[] = $snd;
+    return $out;
 }
 
 // The ids of the plates b2 of the data $p of a copy (mel_lib_copy_parts) in their order, one for all its lines (the line

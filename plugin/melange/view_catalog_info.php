@@ -52,7 +52,7 @@ function mel_catv_hist_row($b, $lang, $tail = '')
 // logo in its place, mel_catv_card); c1, from the line content block C1 $block (the group of one height of the block
 // C1, MelKit::facts - info_facts of the info panel, MEL_OC_C1 of the own card, there of a series the head of the
 // episode in focus in its place, mel_oc_c1_block) and under it the blocks of $tail, each array(its gap to the block
-// over it, the block or MelKit::spring, its gap none) - the line of the history -m- under C1 (none: its place empty),
+// over it, the block or MelKit::spring, its gap none) - the line of the history -s- under C1 (none: its place empty),
 // of the own card the copy on the disk, the buttons, the head of the first row (mel_oc_kit_page); $to a line of the
 // grid the place c1 goes down to at least, or array(line, gap) (MelKit::page, to; '' none). The column of both: 6
 // columns from the first (MEL_K_CARD_TEXT_W).
@@ -96,7 +96,9 @@ function mel_catv_c1_places($name, $sub, $logo, $block, $tail = array(), $to = '
 // of the tile), the places of mel_catv_c1_places: the title with no logo on the line logo (none when the background
 // has the logo in its place, mel_catv_card), the English name of the tile under it (native_title of dunemdb_cache.php:
 // of a title not in English, as those of the catalog are in any interface); the block C1 of the tile (mel_catv_c1)
-// from the line content, of one height whatever the tile; -m- under it
+// from the line content, of one height whatever the tile, with the line of the plates of the disk at its bottom of a
+// title on the disk (mel_lib_tile_file, mel_lib_disk_line; owner 04.12 and 11.12.2026, B2b; none of a tile of "На
+// TorrServer" and in the tab "TV"); -s- under it (owner 11.12.2026: s, not m - 4 px lower than before the line of the disk)
 // the line of the history of a card watched or begun (mel_catv_hist_row; a title of "Мой список" with " · В избранном"
 // at its end, one not watched with these words alone), none - its place empty. Not a tile of a title:
 // - a tile of "На TorrServer" not known by the history (2C, mel_tsr_info): its title, the rest of its name under it,
@@ -114,6 +116,7 @@ function mel_catv_c1_places($name, $sub, $logo, $block, $tail = array(), $to = '
 function mel_catv_info($in)
 {
     $id = mel_catv_in($in, 'item_id');
+    $tv = mel_tv_is_key(mel_catv_in($in, 'folder_key'));
     // A tile of "На TorrServer" (view_ts_row.php): its tile of the copy, the card of its movie by the history.
     $hash = mel_tsl_hash_of($id);
     if ($hash !== '')
@@ -126,7 +129,7 @@ function mel_catv_info($in)
     {
         $tsr = null;
         $mid = mel_cp_mid_of($id);
-        $t = mel_catv_tile($id, mel_tv_is_key(mel_catv_in($in, 'folder_key')));
+        $t = mel_catv_tile($id, $tv);
     }
     // A tile of "На TorrServer" not known by the history.
     $ts_plain = $hash !== '' && !$t;
@@ -134,6 +137,10 @@ function mel_catv_info($in)
     $more = $more_url !== '' ? mel_catv_all_list($more_url, false) : null;
     $lang = mel_catv_ui_lang();
     $sub = '';
+    // The badge of the history of the tile; of a tile of the row "На диске": of the card its tile has (mel_disk_badge).
+    $disk = $t && $mid === '' ? mel_disk_mid_of($id) : '';
+    $b = $t ? ($mid !== '' ? mel_cp_badge($mid, $t['type']) : ($disk !== '' ? mel_disk_badge($disk, $t) :
+        mel_pg_tile_badge($t))) : null;
     // Not known: 2C (mel_tsr_info), the picture of TorrServer; no history, no "Мой список".
     if ($ts_plain)
         list($name, $sub, $d) = mel_tsr_info($tsr, $lang);
@@ -141,8 +148,11 @@ function mel_catv_info($in)
     {
         $name = $t['name'];
         $sub = $t['englishTitle'];
+        // The line of the disk (owner 04.12 and 11.12.2026, B2b) of a title on the disk: not of a tile of "На TorrServer"
+        // (the line of TorrServer in its place, the panel as it was), not in the tab "TV".
+        $file = $tsr || $tv ? null : mel_lib_tile_file($t, $mid !== '' ? $mid : $disk, $b);
         $d = mel_catv_c1($t, $lang, $tsr ? array('foot' => mel_tsr_line_text($tsr, $lang), 'foot_icon' => MEL_TSR_LINE_ICON)
-            : array());
+            : ($file ? array('disk' => mel_lib_disk_line($lang, $file[0], $file[1], 'disk_copies')) : array()));
     }
     // "Show all" of the row "На диске" (mel_disk_all_type): the name of the row, no listing of it.
     else if ($more || mel_disk_all_type($id) !== null)
@@ -161,10 +171,7 @@ function mel_catv_info($in)
     list($on) = mel_catv_id_mode($id);
     $card = $ts_plain ? mel_tsr_card($on) : mel_catv_card($t, $on);
     // A title of "Мой список": " · В избранном" after the line of its history; in the list with no history the words
-    // alone there. A tile of the row "На диске": of the card its tile has (mel_disk_badge).
-    $disk = $t && $mid === '' ? mel_disk_mid_of($id) : '';
-    $b = $t ? ($mid !== '' ? mel_cp_badge($mid, $t['type']) : ($disk !== '' ? mel_disk_badge($disk, $t) :
-        mel_pg_tile_badge($t))) : null;
+    // alone there.
     $ml = $t && mel_ml_in($t, $mid) !== '' ? mel_tr($lang, 'ml_in') : '';
     $under = null;
     if ($b)
@@ -172,7 +179,7 @@ function mel_catv_info($in)
     else if ($ml !== '')
         $under = MelKit::text($ml, MEL_K_PX_SECONDARY, MEL_K_C_TEXT2, array('w' => MEL_K_CARD_TEXT_W));
     $places = mel_catv_c1_places($name, $sub, $card['logo'], MelKit::facts('info_facts', $d),
-        $under ? array(array('m', $under)) : array());
+        $under ? array(array('s', $under)) : array());
     $page = MelKit::page('wide', 'info', array(), $places, mel_catv_pane_at(mel_catv_key_titles(mel_catv_in($in,
         'folder_key')), $on));
     $info = array(
