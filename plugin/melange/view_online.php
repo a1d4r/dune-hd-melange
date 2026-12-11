@@ -1309,11 +1309,11 @@ function mel_lpv_keys($rid)
 // yellow key, the order of the balancers, of a list with rows (its tab, mel_lpv_tabs); the red key, the filter by
 // voices, of a list with voices (mel_lpv_can); an episode: left and right flip the episodes of the season
 // (mel_lpv_flip), "Серии"; the tick of its timer while voices are left to ask in the background (mel_lpv_eps_timer:
-// lp_eps, online_eps.php). -> array(actions, hint items).
+// lp_eps, online_eps.php). -> array(actions, hint items, that timer: GuiTimerDef or null - the one place of both).
 /**
  * @param MelState $st
  * @param list<MelLpLine> $L
- * @return array{array<string, MelAction>, list<array{string, string}>}
+ * @return array{array<string, MelAction>, list<array{string, string}>, array<string, int>|null}
  */
 function mel_lpv_screen($st, $L)
 {
@@ -1333,10 +1333,11 @@ function mel_lpv_screen($st, $L)
         $acts[GUI_EVENT_KEY_RIGHT] = mel_gc_act('lp_flip', $rid, array('d' => 'next'));
         $hint[] = array('lr', $tt['flip']);
     }
-    if (mel_lpv_eps_timer($st))
+    $timer = mel_lpv_eps_timer($st);
+    if ($timer)
         $acts[GUI_EVENT_TIMER] = mel_input('lp_eps', array('rid' => $rid), MEL_WAIT_DELAY);
     $hint[] = array('k_icon_menu', $tt['actions']);
-    return array($acts, $hint);
+    return array($acts, $hint, $timer);
 }
 
 // get_folder_view of the online list of $st (lp_on).
@@ -1357,8 +1358,8 @@ function mel_lpv_folder_view($st, $sel_state)
     $st['lp']['gc_cols'] = Mel::$state['lp']['gc_cols'] = mel_lpv_cols($st['lp'], $L);
     // A view anew under an open panel: its state is not that of this view (the close would put back the old map).
     mel_ovl_drop($st['rid']);
-    list($acts) = mel_lpv_screen($st, $L);
-    $scr = mel_gc_scr($st['rid'], $acts, mel_gc_state($sel, $top), mel_lpv_eps_timer($st));
+    list($acts, , $timer) = mel_lpv_screen($st, $L);
+    $scr = mel_gc_scr($st['rid'], $acts, mel_gc_state($sel, $top), $timer);
     return array(
         PluginFolderView::multiple_views_supported => false,
         PluginFolderView::archive => null,
@@ -1407,7 +1408,9 @@ function mel_lpv_move($in, $st)
 
 // Back from the player (mel_finish): lazy episodes played another episode of the season of the list
 // (MelLpv::$played) - the list of that one, its rows and cursor kept (as mel_finish of the releases);
-// else the lines on the screen whose share or mark (mel_lpv_seen) changed, else nothing.
+// else the lines on the screen whose share or mark (mel_lpv_seen) changed, else nothing; the player started by the
+// list (MelLpvEps::$play: no tick of the background under it) - the timer of the background again with them, while
+// voices are left to ask (mel_lpv_eps_arm).
 /**
  * @param MelState $st
  * @return MelAction|null
@@ -1416,6 +1419,8 @@ function mel_lpv_finish($st)
 {
     $p = MelLpv::$played;
     MelLpv::$played = null;
+    $bg = MelLpvEps::$play;
+    MelLpvEps::$play = false;
     if ($p && $p['rid'] === $st['rid'] && $p['s'] === $st['s'] && $p['e'] !== $st['e'])
     {
         $ns = mel_lpv_ep_state($st, $p['s'], $p['e']);
@@ -1444,9 +1449,8 @@ function mel_lpv_finish($st)
             $ch[] = mel_gc_line_change($j, mel_lpv_row_items($v, $L, $j, $c, $j === $sel, $top, $lang));
     }
     mel_log('lampac: finish, ' . count($ch) . ' rows redrawn');
-    if (!$ch)
-        return null;
-    return mel_gc_changes_act($ch, $sel, $top);
+    $a = $ch ? mel_gc_changes_act($ch, $sel, $top) : null;
+    return $bg ? mel_lpv_eps_arm(null, $a) : $a;
 }
 
 // --- "Действия" of the online list: the side panel of the kit (kit_panel.php) over it, opened by MENU.
@@ -1645,6 +1649,7 @@ function mel_lpv_pick($in, $st)
     if (isset($a[0]))
         return mel_lpv_failed($st['lang'], $r, $a[0], $a[1]);
     MelLpv::$played = null;
+    MelLpvEps::$play = true;
     return $a;
 }
 
@@ -1812,14 +1817,14 @@ function mel_lpv_ep_state($st, $s, $e)
     $ns['rows'] = array();
     $ns['errors'] = mel_no_errors();
     $ns['lp_only'] = true;
-    // The same season: the tracks of the episode (Collaps), the filter of them, the cursor (mel_lpv_eps_put).
+    // The same season: the tracks of the episode (Collaps), the filter of them, the cursor (mel_lpv_at_ep).
     if ($s === $st['s'])
     {
         // The yellow line of a filter gone of the episode before: not of this one.
         if (!empty($ns['lp']['flt_gone']))
             $ns['lp']['note'] = '';
         unset($ns['lp']['flt_gone']);
-        return mel_lpv_eps_put($st, $ns, $e);
+        return mel_lpv_at_ep($st, $ns, $e);
     }
     if (isset($st['lp']['gc']))
         $ns['lp']['gc_new'] = true;
@@ -1913,6 +1918,11 @@ function mel_lpv_input($in, $control)
         return mel_close_and(mel_lpv_redraw($in));
     }
     $st = Mel::$state;
+    if (mel_lpv_eps_stale($in, $st))
+    {
+        mel_log("lampac: $control of the screen the background replaced, not done");
+        return null;
+    }
     if (!$st || !isset($in->rid) || $in->rid !== $st['rid'])
     {
         mel_log("lampac: $control of no live list");

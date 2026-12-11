@@ -3,26 +3,29 @@
 // gives the episodes of its active voice only (mel_lp_season_rows); those of the other voices the list asks in the
 // background, by the timer of its screen (lp_eps, mel_lpv_eps_tick). A voice known to have no episode of the list is not
 // on the screen, a balancer of such voices only neither (mel_lpv_no_e; the owner 11.12.2026: hidden).
-// The state of a row (MelLpRow, mel_lp_eps_put): eps - its episodes known (eps_t: the time of the reply; older than
-// MEL_LPV_EPS_FRESH - not known, mel_lpv_of_ep), eps_why - asked, not known (a reason: down, rch, accsdb, http, no_voice -
-// a reply of another voice, cut - a list maybe cut; the row shown, ENTER asks), neither - not asked. No state "asked
-// now": a batch is asked whole within one tick.
+// The state of a row (MelLpRow, mel_lp_eps_put, mel_lp_eps_drop): eps - its episodes known (eps_t: the time of the
+// reply; older than MEL_LPV_EPS_FRESH - not known, mel_lpv_of_ep), eps_why - asked, not known (a reason: down, rch,
+// accsdb, http, no_voice - a reply of another voice, cut - a list maybe cut; the row shown, ENTER asks), neither - not
+// asked. No state "asked now": a batch is asked whole within one tick.
 // The background:
 //   - the order: the balancers unfolded first, then the others, in the order of the list (mel_lpv_eps_order);
 //   - a tick asks one batch at once (mel_lp_ask_many): MEL_LPV_EPS_BATCH requests at most (a voice whose link gives a
-//     list of seasons costs two: its season is asked after it), the first MEL_LPV_EPS_ONE voices of a balancer one a tick
-//     (a batch while Lampac fills its cache may come all MISS), each request MEL_LPV_EPS_MAX_S s at most; the next tick
-//     MEL_LPV_EPS_TICK_MS after the reply: ~4 requests a second at most (Lampac answers 429 from ~10);
-//   - a balancer out of the background till the end of the check of the list (eps_src out: its rows shown as not
+//     list of seasons costs two: its season is asked after it; the first voice of a balancer, not known yet, two too),
+//     the first MEL_LPV_EPS_ONE voices of a balancer one a tick (a batch while Lampac fills its cache may come all
+//     MISS), each request MEL_LPV_EPS_MAX_S s at most; the next tick MEL_LPV_EPS_TICK_MS after the reply: ~4 requests a
+//     second at most (Lampac answers 429 from ~10);
+//   - a balancer out of the background till the end of the check of the list (eps_bal out: its rows shown as not
 //     known, ENTER asks): MEL_LPV_EPS_MISS voices in a row with "X-Invoke-Cache: MISS" (each voice a request to its
 //     site), or no answer in MEL_LPV_EPS_MAX_S s (down). A reply with no such header (ALPAC, some balancers of Lampac)
 //     is not known, not a MISS. No rule by the name or the path of a balancer (the owner 11.12.2026);
 //   - a row asked hidden only when its balancer is checked - no row of it left to ask (mel_lpv_eps_done; out too): one
-//     new screen for the balancer, the cursor with its row (mel_lpv_eps_put); the row of the active voice (the reply
-//     of the season) hidden at once;
+//     new screen for the balancer, the cursor with its row (mel_lpv_at_ep); a key of the screen replaced that waited
+//     meanwhile - nothing (mel_lpv_eps_stale); the row of the active voice (the reply of the season) hidden at once;
 //   - the timer only while a row is left to ask (mel_lpv_eps_timer); no tick under an overlay of the screen (the gate,
 //     kit_ovl.php: the tick is of the map of the screen) nor within MEL_LPV_EPS_QUIET s after a key of the list
-//     (mel_lpv_eps_key): the remote is not held up by a request. The timer of the shell is one-shot: a tick arms it again.
+//     (mel_lpv_eps_key): the remote is not held up by a request; a search over the list - none, the timer again;
+//     under the player the list started (MelLpvEps::$play) - none, the timer off, back from it on again
+//     (mel_lpv_finish, mel_lpv_eps_arm). The timer of the shell is one-shot: a tick arms it again.
 // ←/→ in the season keep the rows (mel_lpv_ep_state): the episodes known go with them, no request.
 // PHP 5.3.6, firmware API only. Types (MelLpView, MelLpRow): phpstan-types.neon.
 
@@ -48,6 +51,14 @@ class MelLpvEps
     // The time of the last key of the live online list (mel_lp_now), 0 none. Memory only.
     /** @var float */
     public static $key = 0.0;
+    // The rid of the screen a tick replaced last (mel_list_replace) and its new one: a key of the old one that waited in
+    // the queue of the shell meanwhile is dropped (mel_lpv_eps_stale). null none. Memory only.
+    /** @var array{string, string}|null */
+    public static $swap = null;
+    // The online list started the player (mel_lpv_pick, mel_lpv_played): no tick till back from it (mel_lpv_finish) - a
+    // new screen under the player would not be the one it goes back to. Memory only.
+    /** @var bool */
+    public static $play = false;
 }
 
 // Row $r of view $v is of a voice known to have no episode of the view (its eps, mel_lp_season_rows, mel_lp_eps_put; e,
@@ -66,12 +77,12 @@ function mel_lpv_no_e($v, $r, $done)
         (empty($r['eps_bg']) || isset($done[$r['path']]));
 }
 
-// View $v as of episode $e (e; 0: a movie): the rows of a voice without it hidden (mel_lpv_no_e), the episodes of a voice
-// got more than MEL_LPV_EPS_FRESH s ago (eps_t) not known any more (no eps: the row shown, ENTER asks; asked again in the
-// background); the tracks of its rows (Collaps: tracks_by, mel_lp_season_rows) of that episode, none of an episode not
-// there. Every path that changes $st['e'] of a list kept ($st['lp']: the end of a search, mel_lpv_result; ←/→, "Выбрать
-// серию" of the season, back from the player with another episode, mel_lpv_ep_state) must go through it: the screen does
-// not look at the clock.
+// View $v as of episode $e (e; 0: a movie): the rows of a voice without it hidden (mel_lpv_no_e), the episodes of a
+// voice got more than MEL_LPV_EPS_FRESH s ago (eps_t) not known any more (no eps: the row shown, ENTER asks; asked
+// again in the background, its balancer as a new one: eps_bal); the tracks of its rows (Collaps: tracks_by,
+// mel_lp_season_rows) of that episode, none of an episode not there. Every path that changes $st['e'] of a list kept
+// ($st['lp']: the end of a search, mel_lpv_result; ←/→, "Выбрать серию" of the season, back from the player with
+// another episode, mel_lpv_ep_state) must go through it: the screen does not look at the clock.
 /**
  * @param MelLpView $v
  * @param int $e
@@ -88,7 +99,9 @@ function mel_lpv_of_ep($v, $e)
             $v['rows'][$i]['tracks'] = isset($r['tracks_by'][$e]) ? $r['tracks_by'][$e] : array();
         if (isset($r['eps_t']) && $now - $r['eps_t'] > MEL_LPV_EPS_FRESH)
         {
-            unset($v['rows'][$i]['eps'], $v['rows'][$i]['eps_t'], $v['rows'][$i]['eps_why'], $v['rows'][$i]['eps_bg']);
+            $v['rows'][$i] = mel_lp_eps_drop($r);
+            // Its balancer anew too: the cache of Lampac cold again, its first voices one a tick.
+            unset($v['eps_bal'][$r['path']]);
             $old++;
         }
     }
@@ -140,7 +153,7 @@ function mel_lpv_none_box($st, $lang)
 function mel_lpv_eps_ask($v, $r)
 {
     return !empty($v['e']) && $r['method'] === 'season' && $r['url'] !== '' && !isset($r['eps']) &&
-        !isset($r['eps_why']) && !(isset($v['eps_src'][$r['path']]) && $v['eps_src'][$r['path']]['out'] !== '');
+        !isset($r['eps_why']) && !(isset($v['eps_bal'][$r['path']]) && $v['eps_bal'][$r['path']]['out'] !== '');
 }
 
 // The paths of the balancers of view $v checked: no row of them left to ask (mel_lpv_eps_ask; a balancer out: all) ->
@@ -198,20 +211,21 @@ function mel_lpv_eps_order($v)
     return $open + $shut;
 }
 
-// The record of the background of balancer $path of view $v (eps_src), a new one none asked yet.
+// The record of the background of balancer $path of view $v (eps_bal), a new one none asked yet.
 /**
  * @param MelLpView $v
  * @param string $path
  * @return array{n: int, miss: int, two: bool, out: string}
  */
-function mel_lpv_eps_src($v, $path)
+function mel_lpv_eps_bal($v, $path)
 {
-    return isset($v['eps_src'][$path]) ? $v['eps_src'][$path] : array('n' => 0, 'miss' => 0, 'two' => false, 'out' => '');
+    return isset($v['eps_bal'][$path]) ? $v['eps_bal'][$path] : array('n' => 0, 'miss' => 0, 'two' => false, 'out' => '');
 }
 
-// The batch of a tick of view $v (mel_lpv_eps_order): the rows to ask, MEL_LPV_EPS_BATCH requests at most (a voice of
-// a balancer that gave a list of seasons, two), of a balancer of fewer than MEL_LPV_EPS_ONE voices asked one; a row of
-// the key and the link of another one of the batch not again (mel_lpv_eps_set gives it the same).
+// The batch of a tick of view $v (mel_lpv_eps_order): the rows to ask, MEL_LPV_EPS_BATCH requests at most (a voice of a
+// balancer that gave a list of seasons, two; of one none asked yet - not known, two too), of a balancer of fewer than
+// MEL_LPV_EPS_ONE voices asked one; a row of the key and the link of another one of the batch not again
+// (mel_lpv_eps_set gives it the same).
 /**
  * @param MelLpView $v
  * @return list<int>
@@ -223,15 +237,15 @@ function mel_lpv_eps_pick($v)
     $seen = array();
     foreach (mel_lpv_eps_order($v) as $p => $ids)
     {
-        $src = mel_lpv_eps_src($v, $p);
-        $each = $src['two'] ? 2 : 1;
+        $bal = mel_lpv_eps_bal($v, $p);
+        $each = $bal['two'] || $bal['n'] === 0 ? 2 : 1;
         $n = 0;
         foreach ($ids as $i)
         {
             $r = $v['rows'][$i];
             if (!mel_lpv_eps_ask($v, $r) || isset($seen[$r['key'] . "\n" . $r['url']]))
                 continue;
-            if ($cost + $each > MEL_LPV_EPS_BATCH || ($n > 0 && $src['n'] < MEL_LPV_EPS_ONE))
+            if ($cost + $each > MEL_LPV_EPS_BATCH || ($n > 0 && $bal['n'] < MEL_LPV_EPS_ONE))
                 break;
             $seen[$r['key'] . "\n" . $r['url']] = true;
             $out[] = $i;
@@ -264,42 +278,6 @@ function mel_lpv_eps_get($base, $urls)
     return array($k => array($r, mel_lp_now() - $t0));
 }
 
-// Link $url with rjson=true (a link of Lampac has it or not; mel_lp_season_get).
-/**
- * @param string $url
- * @return string
- */
-function mel_lpv_eps_json($url)
-{
-    return preg_match('/[?&]rjson=/i', $url) ? $url : mel_lp_url($url, 'rjson=true');
-}
-
-// Reply $rep of link $url of source $src on Lampac $base as the season $s of a voice -> array(MelLpSeason, ''): no answer
-// down (its detail), else mel_lp_season_reply; array(null, the link of season $s) - a list of seasons with it, when
-// $list (Rezka: a link of voice[] has no s; mel_lp_season_get); no such season - no_season.
-/**
- * @param string $base
- * @param MelLpSource $src
- * @param string $url
- * @param MelLpReply $rep
- * @param int $s
- * @param bool $list
- * @return array{MelLpSeason|null, string}
- */
-function mel_lpv_eps_sea($base, $src, $url, $rep, $s, $list)
-{
-    if ($rep['err'] !== '')
-        return array(mel_lp_season_no($src, $url, 'down', $rep['err']), '');
-    $j = $list && $rep['code'] === 200 ? mel_lp_json($rep['body']) : null;
-    if (isset($j['type']) && $j['type'] === 'season')
-    {
-        $link = mel_lp_season_link($j, $s);
-        return $link !== '' ? array(null, mel_lpv_eps_json($link)) :
-            array(mel_lp_season_no($src, $url, 'no_season', strval($s)), '');
-    }
-    return array(mel_lp_season_reply($src, $rep['code'], $rep['body'], $url, $base, $s), '');
-}
-
 // The cache of Lampac of reply $rep: 1 "X-Invoke-Cache: MISS", 0 HIT, -1 not known (no such header).
 /**
  * @param MelLpReply $rep
@@ -311,7 +289,7 @@ function mel_lpv_eps_miss($rep)
 }
 
 // Row $r with the episodes of season $s of its voice by season $sea asked by its link: known only from a reply of that
-// voice active (mel_lp_voice_other: Lampac may make another one active) - eps (mel_lp_eps_put; eps_bg), else not known
+// voice active (mel_lp_voice_own: Lampac may make another one active) - eps (mel_lp_eps_put; eps_bg), else not known
 // (mel_lpv_eps_why): the reason of the season, no_voice (another voice or none active), cut (mel_lp_eps_known).
 /**
  * @param MelLpRow $r
@@ -323,10 +301,7 @@ function mel_lpv_eps_row($r, $sea, $s)
 {
     if ($sea['why'] !== '')
         return mel_lpv_eps_why($r, $sea['why']);
-    $own = false;
-    foreach ($sea['voices'] as $x)
-        $own = $own || ($x['active'] && $x['name'] === $r['voice']);
-    if (!$own || mel_lp_voice_other($sea, $r) !== '')
+    if (!mel_lp_voice_own($sea, $r))
         return mel_lpv_eps_why($r, 'no_voice');
     $r = mel_lp_eps_put($r, $sea, $s);
     $r['eps_bg'] = true;
@@ -341,7 +316,7 @@ function mel_lpv_eps_row($r, $sea, $s)
  */
 function mel_lpv_eps_why($r, $why)
 {
-    unset($r['eps'], $r['eps_bg']);
+    $r = mel_lp_eps_drop($r);
     $r['eps_why'] = $why;
     $r['eps_t'] = mel_lp_now();
     return $r;
@@ -356,23 +331,22 @@ function mel_lpv_eps_why($r, $why)
  */
 function mel_lpv_eps_set($v, $r)
 {
-    $f = array_intersect_key($r, array('eps' => 1, 'eps_t' => 1, 'eps_why' => 1, 'eps_bg' => 1));
+    $f = array_diff_key($r, mel_lp_eps_drop($r));
     foreach ($v['rows'] as $j => $x)
     {
-        if ($x['key'] !== $r['key'] || $x['url'] !== $r['url'])
-            continue;
-        unset($x['eps'], $x['eps_t'], $x['eps_why'], $x['eps_bg']);
-        $v['rows'][$j] = $x + $f;
+        if ($x['key'] === $r['key'] && $x['url'] === $r['url'])
+            $v['rows'][$j] = mel_lp_eps_drop($x) + $f;
     }
     return $v;
 }
 
 // Rows $ids of view $v of season $s asked at once (mel_lpv_eps_get; a list of seasons by the link of a voice - the link
-// of season $s of it asked after, at once too), their episodes on them (mel_lpv_eps_row, mel_lpv_eps_set), the record of
-// each balancer (eps_src): n voices asked, miss - MISS in a row (a voice MISS when one of its requests is; HIT ends a
-// run; a reply not known neither), two - its voice gave a list of seasons, out - down (no answer in MEL_LPV_EPS_MAX_S
-// s), miss (MEL_LPV_EPS_MISS in a row). A row of no reply (no curl_multi: not asked) as it was. -> array(the view, the
-// line of the log: the balancers, no link).
+// of season $s of it asked after, at once too, MEL_LPV_EPS_BATCH requests of the tick at most: a row over them as not
+// asked), their episodes on them (mel_lpv_eps_row, mel_lpv_eps_set), the record of each balancer (eps_bal): n voices
+// asked, miss - MISS in a row (a voice MISS when one of its requests is; HIT ends a run; a reply not known neither),
+// two - its voice gave a list of seasons, out - down (no answer in MEL_LPV_EPS_MAX_S s), miss (MEL_LPV_EPS_MISS in a
+// row). A row of no reply (no curl_multi: not asked) as it was. -> array(the view, the line of the log: the balancers,
+// no link).
 /**
  * @param MelLpView $v
  * @param list<int> $ids
@@ -393,25 +367,36 @@ function mel_lpv_eps_run($v, $ids, $s)
         else
         {
             $srcs[$i] = $src;
-            $urls[$i] = mel_lpv_eps_json($v['rows'][$i]['url']);
+            $urls[$i] = mel_lp_rjson($v['rows'][$i]['url']);
         }
     }
     $seas = array();
     $miss = array();
     $more = array();
-    foreach ($urls ? mel_lpv_eps_get($base, $urls) : array() as $i => $x)
+    $got = $urls ? mel_lpv_eps_get($base, $urls) : array();
+    foreach ($got as $i => $x)
     {
         $miss[$i] = mel_lpv_eps_miss($x[0]);
-        list($sea, $link) = mel_lpv_eps_sea($base, $srcs[$i], $urls[$i], $x[0], $s, true);
+        list($sea, $link) = mel_lp_season_rep($base, $srcs[$i], $urls[$i], $x[0], $s, true);
         if ($sea !== null)
             $seas[$i] = $sea;
         else
             $more[$i] = $link;
     }
+    // A list of seasons of a voice of a balancer taken for one of none (eps_bal two): no more requests than the batch -
+    // the rows over it as not asked, their balancer two from now (the next tick asks them two each).
+    $cut = array_slice($more, max(0, MEL_LPV_EPS_BATCH - count($got)), null, true);
+    $more = array_diff_key($more, $cut);
+    foreach (array_keys($cut) as $i)
+    {
+        $bal = mel_lpv_eps_bal($v, $v['rows'][$i]['path']);
+        $bal['two'] = true;
+        $v['eps_bal'][$v['rows'][$i]['path']] = $bal;
+    }
     foreach ($more ? mel_lpv_eps_get($base, $more) : array() as $i => $x)
     {
         $miss[$i] = max($miss[$i], mel_lpv_eps_miss($x[0]));
-        list($sea) = mel_lpv_eps_sea($base, $srcs[$i], $more[$i], $x[0], $s, false);
+        list($sea) = mel_lp_season_rep($base, $srcs[$i], $more[$i], $x[0], $s, false);
         if ($sea !== null)
             $seas[$i] = $sea;
     }
@@ -423,17 +408,17 @@ function mel_lpv_eps_run($v, $ids, $s)
             continue;
         $r = $v['rows'][$i];
         $p = $r['path'];
-        $src = mel_lpv_eps_src($v, $p);
-        $src['n']++;
-        $src['two'] = $src['two'] || isset($more[$i]);
+        $bal = mel_lpv_eps_bal($v, $p);
+        $bal['n']++;
+        $bal['two'] = $bal['two'] || isset($more[$i]);
         if ($miss[$i] >= 0)
-            $src['miss'] = $miss[$i] > 0 ? $src['miss'] + 1 : 0;
-        if ($src['out'] === '' && ($seas[$i]['why'] === 'down' || $src['miss'] >= MEL_LPV_EPS_MISS))
+            $bal['miss'] = $miss[$i] > 0 ? $bal['miss'] + 1 : 0;
+        if ($bal['out'] === '' && ($seas[$i]['why'] === 'down' || $bal['miss'] >= MEL_LPV_EPS_MISS))
         {
-            $src['out'] = $seas[$i]['why'] === 'down' ? 'down' : 'miss';
-            $went[] = "$p ({$src['out']})";
+            $bal['out'] = $seas[$i]['why'] === 'down' ? 'down' : 'miss';
+            $went[] = "$p ({$bal['out']})";
         }
-        $v['eps_src'][$p] = $src;
+        $v['eps_bal'][$p] = $bal;
         $nr = mel_lpv_eps_row($r, $seas[$i], $s);
         $v = mel_lpv_eps_set($v, $nr);
         $log[] = $p . ' ' . (isset($nr['eps']) ? (in_array($v['e'], $nr['eps'], true) ? 'has' : 'no') . " E{$v['e']}" :
@@ -453,7 +438,7 @@ function mel_lpv_eps_run($v, $ids, $s)
  * @param int $e
  * @return MelState
  */
-function mel_lpv_eps_put($st, $ns, $e)
+function mel_lpv_at_ep($st, $ns, $e)
 {
     $ns['lp'] = mel_lpv_flt_keep(mel_lpv_of_ep($ns['lp'], $e), $ns);
     if (isset($st['lp']['gc']))
@@ -474,23 +459,38 @@ function mel_lpv_eps_key()
 }
 
 // The timer of the live online list again (one-shot in the shell): its map and its timer (mel_gc_scr_live, by the
-// sel_state $raw of the shell); no row left to ask - null, the timer off.
+// sel_state $raw of the shell), then $post; no row left to ask - $post, the timer off.
 /**
  * @param mixed $raw
+ * @param MelAction|null $post
  * @return MelAction|null
  */
-function mel_lpv_eps_arm($raw)
+function mel_lpv_eps_arm($raw, $post = null)
 {
     list($scr) = mel_gc_scr_live(Mel::$state, $raw);
-    return $scr['timer'] !== null ? mel_ovl_behaviour($scr['map'], $scr['timer'], null) : null;
+    return $scr['timer'] !== null ? mel_ovl_behaviour($scr['map'], $scr['timer'], $post) : $post;
 }
 
-// lp_eps, the tick of the timer of the online list (rid): a list gone, a search over it of the dialog of the shell or the
-// window of "Балансеры" (the list goes) - nothing, the timer off; within MEL_LPV_EPS_QUIET s after a key - the timer
-// again; else one batch (mel_lpv_eps_pick, mel_lpv_eps_run) - a balancer checked by it and the lines other (a row hidden,
-// the yellow line of the filter): a new screen (mel_list_replace, a new rid, the cursor with its row: mel_lpv_eps_put),
-// else the rows kept, the screen as it is, the timer again (none left to ask: off). The gate of the overlay
-// (mel_ovl_under) takes the tick under an overlay of the screen before it comes here.
+// Whether $in, an action of the online list, is of the screen the last tick replaced (MelLpvEps::$swap) and $st that
+// new one: a key that waited in the queue of the shell meanwhile - not done (its line is of the old screen), no window.
+/**
+ * @param stdClass $in
+ * @param MelState|null $st
+ * @return bool
+ */
+function mel_lpv_eps_stale($in, $st)
+{
+    $w = MelLpvEps::$swap;
+    return $w !== null && $st && isset($in->rid) && $in->rid === $w[0] && $st['rid'] === $w[1];
+}
+
+// lp_eps, the tick of the timer of the online list (rid): a list gone or under the player it started (MelLpvEps::$play)
+// - nothing, the timer off; a search over it of the dialog of the shell or the window of "Балансеры", within
+// MEL_LPV_EPS_QUIET s after a key - no request, the timer again; else one batch (mel_lpv_eps_pick, mel_lpv_eps_run) - a
+// balancer checked by it and the lines other (a row hidden, the yellow line of the filter): a new screen
+// (mel_list_replace, a new rid noted in MelLpvEps::$swap, the cursor with its row: mel_lpv_at_ep), else the rows kept,
+// the screen as it is, the timer again (none left to ask: off). The gate of the overlay (mel_ovl_under) takes the tick
+// under an overlay of the screen before it comes here.
 /**
  * @param stdClass $in
  * @return MelAction|null
@@ -504,10 +504,15 @@ function mel_lpv_eps_tick($in)
         mel_log('lampac: eps: a tick of no live list, the timer off');
         return null;
     }
+    if (MelLpvEps::$play)
+    {
+        mel_log('lampac: eps: under the player, the timer off');
+        return null;
+    }
     if (MelLpv::$run || MelLpv::$redraw)
     {
-        mel_log('lampac: eps: a search over the list, the timer off');
-        return null;
+        mel_log('lampac: eps: a search over the list, the timer again');
+        return mel_lpv_eps_arm($raw);
     }
     $quiet = mel_lp_now() - MelLpvEps::$key;
     if ($quiet >= 0 && $quiet < MEL_LPV_EPS_QUIET)
@@ -524,11 +529,12 @@ function mel_lpv_eps_tick($in)
     $new = array_diff_key(mel_lpv_eps_done($v), $was);
     if ($new)
     {
-        $ns = mel_lpv_eps_put($st, $ns, $st['e']);
+        $ns = mel_lpv_at_ep($st, $ns, $st['e']);
         $log .= '; checked: ' . implode(', ', array_keys($new));
         if (mel_lpv_lines($ns['lp']) !== mel_lpv_lines($st['lp']) || $ns['lp']['note'] !== $st['lp']['note'])
         {
             $ns['rid'] = mel_rid();
+            MelLpvEps::$swap = array($st['rid'], $ns['rid']);
             mel_log("lampac: eps: $log -> screen replaced");
             return mel_list_replace($ns);
         }

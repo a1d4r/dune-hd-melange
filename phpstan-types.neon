@@ -83,9 +83,9 @@ parameters:
         # off - the paths of the sources of the search turned off in "Источники…" (mel_lpv_srcs_pick), not asked; unasked - those of them turned on
         # there, still not asked (mel_lpv_srcs_view: the search anew cancelled); open - the paths of the
         # balancers unfolded (mel_lpv_lines; none: all folded); e - the episode of its rows (mel_lpv_of_ep; none, 0: a movie);
-        # eps_src - the balancers asked in the background by path: n voices asked, miss - MISS in a row, two - its voice
+        # eps_bal - the balancers asked in the background by path: n voices asked, miss - MISS in a row, two - its voice
         # gave a list of seasons, out - why out of the background ('' in it; online_eps.php).
-        MelLpView: 'array{title: MelLpTitle, q: string, sources: list<MelLpSource>, hidden: array{show: int, bad: int}, rows: list<MelLpRow>, why: list<MelLpWhy>, next: int, left: int, t: float, note: string, gc?: array{int, int}, gc_new?: bool, gc_prog?: MelProgress, gc_cols?: array{int, int, int}, flt?: non-empty-array<string, string>, flt_gone?: bool, flt_held?: non-empty-array<string, string>, flt_held_e?: int, off?: list<string>, unasked?: non-empty-list<string>, open?: array<string, bool>, e?: int, eps_src?: array<string, array{n: int, miss: int, two: bool, out: string}>}'
+        MelLpView: 'array{title: MelLpTitle, q: string, sources: list<MelLpSource>, hidden: array{show: int, bad: int}, rows: list<MelLpRow>, why: list<MelLpWhy>, next: int, left: int, t: float, note: string, gc?: array{int, int}, gc_new?: bool, gc_prog?: MelProgress, gc_cols?: array{int, int, int}, flt?: non-empty-array<string, string>, flt_gone?: bool, flt_held?: non-empty-array<string, string>, flt_held_e?: int, off?: list<string>, unasked?: non-empty-list<string>, open?: array<string, bool>, e?: int, eps_bal?: array<string, array{n: int, miss: int, two: bool, out: string}>}'
         # A line of the online list on screen (mel_lpv_lines, view_online.php): k its kind, i its row, n the rows of a
         # balancer, q its quality.
         MelLpLine: "array{k: 'head'|'shut'|'row'|'one'|'more', i: int, n: int, q: string}"

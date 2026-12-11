@@ -485,6 +485,9 @@ function mel_lpv_played($mv, $s, $e, $a)
     $st = Mel::$state;
     MelLpv::$played = $st && !empty($st['lp_on']) && $st['movie']['dune_id'] === $mv['dune_id'] ?
         array('rid' => $st['rid'], 's' => $s, 'e' => $e) : null;
+    // No tick of the background of that list under the player (mel_lpv_eps_tick).
+    if (MelLpv::$played)
+        MelLpvEps::$play = true;
     return $a;
 }
 

@@ -961,10 +961,27 @@ class MelHttpSink
     }
 }
 
+// The timeouts of curl of $connect, $total s (mel_http_opts, mel_lp_opts): whole s as they are; a fraction (the lazy meta
+// in what is left of a tick, cp_meta.php; the episodes of the voices in the background, online_eps.php; what is left of
+// it after a redirect) in ms where curl has them (r25), with no signals: by the alarm of the resolver one under 1 s fails
+// at once; else whole s, rounded up.
+/**
+ * @param int|float $connect
+ * @param int|float $total
+ * @return array<int, mixed>
+ */
+function mel_net_time_opts($connect, $total)
+{
+    $ms = ($connect != floor($connect) || $total != floor($total)) && defined('CURLOPT_TIMEOUT_MS') &&
+        defined('CURLOPT_CONNECTTIMEOUT_MS') && defined('CURLOPT_NOSIGNAL');
+    return $ms ? array(CURLOPT_NOSIGNAL => true, CURLOPT_CONNECTTIMEOUT_MS => max(1, intval($connect * 1000)),
+        CURLOPT_TIMEOUT_MS => max(1, intval($total * 1000))) :
+        array(CURLOPT_CONNECTTIMEOUT => intval(ceil($connect)), CURLOPT_TIMEOUT => intval(ceil($total)));
+}
+
 // The options of a GET of Lampac (mel_lp_get) with its body to $sink: http and https, no redirects (an address of the
 // page: its /version without type sends to another site; those to Lampac itself mel_lp_ask of lampac.php follows), gzip. $ua: the User-Agent ('' that of Melange; mel_lp_send).
-// $connect, $total: s; a fraction (the episodes of the voices in the background, online_eps.php; what is left after a
-// redirect) in ms where curl has them, with no signals, as mel_http_opts; else whole s.
+// $connect, $total: s (mel_net_time_opts).
 /**
  * @param int|float $connect
  * @param int|float $total
@@ -974,12 +991,7 @@ class MelHttpSink
  */
 function mel_lp_opts($connect, $total, $ua, $sink)
 {
-    $ms = ($connect != floor($connect) || $total != floor($total)) && defined('CURLOPT_TIMEOUT_MS') &&
-        defined('CURLOPT_CONNECTTIMEOUT_MS') && defined('CURLOPT_NOSIGNAL');
-    $time = $ms ? array(CURLOPT_NOSIGNAL => true, CURLOPT_CONNECTTIMEOUT_MS => max(1, intval($connect * 1000)),
-        CURLOPT_TIMEOUT_MS => max(1, intval($total * 1000))) :
-        array(CURLOPT_CONNECTTIMEOUT => intval($connect), CURLOPT_TIMEOUT => intval($total));
-    return $time + array(
+    return mel_net_time_opts($connect, $total) + array(
         CURLOPT_FOLLOWLOCATION => false,
         CURLOPT_PROTOCOLS => CURLPROTO_HTTP | CURLPROTO_HTTPS,
         CURLOPT_CAINFO => MEL_CA_BUNDLE,
