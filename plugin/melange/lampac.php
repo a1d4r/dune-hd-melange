@@ -222,28 +222,34 @@ function mel_lp_redirect($url, $r)
 
 // Reply $r of link $url, the $hop-th of a request of $total s from $t0 (mel_lp_now) on Lampac $base -> array(the link of
 // its redirect to follow (mel_lp_redirect, MEL_LP_HOPS at most; logged: its code and path, no query - the title, the
-// tokens) and its seconds, the time left; '' and 0: none, the reply is the one; the reply: $r, or down "no time" when
-// less than MEL_LP_REPLY_MIN s are left for its redirect (mel_lp_timed_out: asked again as one of no answer in time)).
+// tokens) and its seconds, the time left (of a whole $total whole s, as ever; of a fraction - the background,
+// online_eps.php - a fraction, mel_net_time_opts); '' and 0: none, the reply is the one; the reply: $r, or down "no time"
+// when less than MEL_LP_REPLY_MIN s are left for its redirect (of a fraction $total: a third of it, MEL_LP_REPLY_MIN at
+// most) (mel_lp_timed_out: asked again as one of no answer in time)).
 /**
  * @param string $url
  * @param MelLpReply $r
  * @param int $hop
- * @param int $total
+ * @param int|float $total
  * @param float $t0
  * @param string $base
- * @return array{string, int, MelLpReply}
+ * @return array{string, int|float, MelLpReply}
  */
 function mel_lp_hop_to($url, $r, $hop, $total, $t0, $base)
 {
     $to = $hop < MEL_LP_HOPS ? mel_lp_redirect($url, $r) : '';
     if ($to === '')
         return array('', 0, $r);
-    $left = (int) floor($total - (mel_lp_now() - $t0));
+    $whole = $total == floor($total);
+    $left = $total - (mel_lp_now() - $t0);
+    if ($whole)
+        $left = (int) floor($left);
     $log = "redirect {$r['code']}: " . (string) parse_url($to, PHP_URL_PATH);
-    if ($left < MEL_LP_REPLY_MIN)
+    if ($left < ($whole ? MEL_LP_REPLY_MIN : min(MEL_LP_REPLY_MIN, $total / 3)))
     {
         mel_lp_log("$log, no time", $base);
-        return array('', 0, array('code' => 0, 'body' => '', 'err' => 'no time', 'errno' => 0, 'hit' => false, 'loc' => ''));
+        return array('', 0, array('code' => 0, 'body' => '', 'err' => 'no time', 'errno' => 0, 'hit' => false,
+            'miss' => false, 'loc' => ''));
     }
     mel_lp_log($log, $base);
     return array($to, $left, $r);
@@ -254,8 +260,8 @@ function mel_lp_hop_to($url, $r, $hop, $total, $t0, $base)
 /**
  * @param string $base
  * @param string $url
- * @param int $connect
- * @param int $total
+ * @param int|float $connect
+ * @param int|float $total
  * @param int $max
  * @return MelLpReply
  */
@@ -281,8 +287,8 @@ function mel_lp_ask($base, $url, $connect, $total, $max)
 /**
  * @param string $base
  * @param array<int, string> $urls
- * @param int $connect
- * @param int $total
+ * @param int|float $connect
+ * @param int|float $total
  * @param int $max
  * @param string $why
  * @return array<int, array{MelLpReply, float}>|null
@@ -1833,6 +1839,43 @@ function mel_lp_season_of($src, $j, $url, $base, $s)
     return $out;
 }
 
+// Link $url with rjson=true (a link of Lampac has it or not): mel_lp_season_get, the background (online_eps.php).
+/**
+ * @param string $url
+ * @return string
+ */
+function mel_lp_rjson($url)
+{
+    return preg_match('/[?&]rjson=/i', $url) ? $url : mel_lp_url($url, 'rjson=true');
+}
+
+// Reply $rep of link $url of source $src on Lampac $base as the season $s of a voice -> array(MelLpSeason, ''): no answer
+// down (its detail), else mel_lp_season_reply; array(null, the link of season $s, mel_lp_rjson) - a list of seasons with
+// it, when $list (Rezka: a link of voice[] has no s); no such season - no_season. mel_lp_season_get (its list of seasons
+// its own: mel_lp_serial), the background (online_eps.php).
+/**
+ * @param string $base
+ * @param MelLpSource $src
+ * @param string $url
+ * @param MelLpReply $rep
+ * @param int $s
+ * @param bool $list
+ * @return array{MelLpSeason|null, string}
+ */
+function mel_lp_season_rep($base, $src, $url, $rep, $s, $list)
+{
+    if ($rep['err'] !== '')
+        return array(mel_lp_season_no($src, $url, 'down', $rep['err']), '');
+    $j = $list && $rep['code'] === 200 ? mel_lp_json($rep['body']) : null;
+    if (isset($j['type']) && $j['type'] === 'season')
+    {
+        $link = mel_lp_season_link($j, $s);
+        return $link !== '' ? array(null, mel_lp_rjson($link)) :
+            array(mel_lp_season_no($src, $url, 'no_season', strval($s)), '');
+    }
+    return array(mel_lp_season_reply($src, $rep['code'], $rep['body'], $url, $base, $s), '');
+}
+
 // Season link $url of source $src (mel_lp_season_link, a link of voice[]) on Lampac $base, asked
 // in up to $total s (MEL_LP_REPLY_MAX at most) -> mel_lp_season_reply; down when no answer. A list of
 // seasons by it for $s > 0 and $list (Rezka: a link of voice[] has no s, 11.12.2026) - season $s of it
@@ -1850,8 +1893,7 @@ function mel_lp_season_get($base, $src, $url, $total = MEL_LP_REPLY_MAX, $s = 0,
 {
     $t0 = mel_lp_now();
     $each = (int) min(MEL_LP_REPLY_MAX, floor($total));
-    if (!preg_match('/[?&]rjson=/i', $url))
-        $url = mel_lp_url($url, 'rjson=true');
+    $url = mel_lp_rjson($url);
     if ($each < MEL_LP_REPLY_MIN)
         $out = mel_lp_season_no($src, $url, 'down', 'no time');
     else
@@ -1865,8 +1907,7 @@ function mel_lp_season_get($base, $src, $url, $total = MEL_LP_REPLY_MAX, $s = 0,
             $out['via'] = $url;
             return $out;
         }
-        $out = $r['err'] !== '' ? mel_lp_season_no($src, $url, 'down', $r['err']) :
-            mel_lp_season_reply($src, $r['code'], $r['body'], $url, $base, $s);
+        list($out) = mel_lp_season_rep($base, $src, $url, $r, $s, false);
     }
     mel_lp_log(sprintf('season: %s, %d voices, %d episodes%s, %.2f s', $src['path'], count($out['voices']),
         count($out['eps']), $out['why'] !== '' ? ", {$out['why']}" . mel_lp_log_detail($out['why'], $out['detail'], ' (%s)') :
@@ -1911,7 +1952,8 @@ function mel_lp_serial($base, $src, $j, $url, $s, $total = MEL_LP_REPLY_MAX)
 // (mel_lp_season_get), mel_lp_episode, mel_lp_ep_row. Of season $s > 0 the row of the active voice (its episodes are
 // those of the reply) has eps: the numbers of its episodes of $s (mel_lp_episode: have; array() none), eps_t the time of
 // the reply (mel_lp_now) - the list hides a voice without the episode (mel_lpv_no_e), not after MEL_LPV_EPS_FRESH
-// (mel_lpv_of_ep); a reply of MEL_LP_EPS_MAX episodes may be cut: none.
+// (mel_lpv_of_ep); of a reply that may be cut (mel_lp_eps_known) eps_why cut instead, eps_t: not known, not asked again in
+// the background (online_eps.php).
 /**
  * @param MelLpSource $src
  * @param MelLpSeason $sea
@@ -1932,18 +1974,61 @@ function mel_lp_season_rows($src, $sea, $s = 0)
             'subs' => 0, 'key' => mel_lp_season_key($src['path'], $v['name']));
         if (!$sea['voices'] && !empty($sea['tracks']))
             $row['tracks_by'] = $sea['tracks'];
-        if ($on && $s > 0 && count($sea['eps']) < MEL_LP_EPS_MAX)
-        {
-            $f = mel_lp_episode($sea, $s, 0);
-            $row['eps'] = $f['have'];
-            $row['eps_t'] = mel_lp_now();
-        }
+        if ($on && $s > 0)
+            $row = mel_lp_eps_put($row, $sea, $s);
         if ($on)
             $first[] = $row;
         else
             $rest[] = $row;
     }
     return array_merge($first, $rest);
+}
+
+// The episodes of season $s > 0 in season $sea of a voice are known: not a reply of MEL_LP_EPS_MAX episodes - Lampac may
+// have more, cut by mel_lp_season.
+/**
+ * @param MelLpSeason $sea
+ * @param int $s
+ * @return bool
+ */
+function mel_lp_eps_known($sea, $s)
+{
+    return $s > 0 && count($sea['eps']) < MEL_LP_EPS_MAX;
+}
+
+// Row $r with the episodes of season $s of its voice from season $sea (that voice's: active in it) as of now (eps_t,
+// mel_lp_now): eps, the numbers (mel_lp_episode: have) when known (mel_lp_eps_known), else eps_why cut. The row of the
+// active voice of a list (mel_lp_season_rows) and a row asked in the background (online_eps.php).
+/**
+ * @param MelLpRow $r
+ * @param MelLpSeason $sea
+ * @param int $s
+ * @return MelLpRow
+ */
+function mel_lp_eps_put($r, $sea, $s)
+{
+    $r = mel_lp_eps_drop($r);
+    if (mel_lp_eps_known($sea, $s))
+    {
+        $f = mel_lp_episode($sea, $s, 0);
+        $r['eps'] = $f['have'];
+    }
+    else
+        $r['eps_why'] = 'cut';
+    $r['eps_t'] = mel_lp_now();
+    return $r;
+}
+
+// Row $r with no state of its episodes (mel_lp_eps_put; online_eps.php): eps, eps_t, eps_why, eps_bg gone. The one place
+// that knows these fields.
+/**
+ * @param MelLpRow $r
+ * @return MelLpRow
+ */
+function mel_lp_eps_drop($r)
+{
+    unset($r['eps'], $r['eps_t'], $r['eps_why'], $r['eps_bg']);
+    return $r;
 }
 
 // Episode $e of season $s (0: any) in season $sea of a voice (mel_lp_season_reply) -> array(ep: the
@@ -2232,6 +2317,21 @@ function mel_lp_voice_other($sea, $row)
             return $v['name'];
     }
     return '';
+}
+
+// Whether season $sea is of the voice of row $row: that voice active in it, no other one (mel_lp_voice_other) - the
+// episodes of the reply are of that voice (the background, online_eps.php).
+/**
+ * @param MelLpSeason $sea
+ * @param MelLpRow $row
+ * @return bool
+ */
+function mel_lp_voice_own($sea, $row)
+{
+    $own = false;
+    foreach ($sea['voices'] as $v)
+        $own = $own || ($v['active'] && $v['name'] === $row['voice']);
+    return $own && mel_lp_voice_other($sea, $row) === '';
 }
 
 // --- "call" and the link.

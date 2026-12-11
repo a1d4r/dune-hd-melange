@@ -51,6 +51,8 @@ require_once dirname(__FILE__) . '/online_search.php';
 require_once dirname(__FILE__) . '/online_sources.php';
 // "Озвучка" of the online list: the dialog of the filter by voices.
 require_once dirname(__FILE__) . '/online_voices.php';
+// "Онлайн": the episodes of the voices of the online list, the background.
+require_once dirname(__FILE__) . '/online_eps.php';
 // "Онлайн": its start, "Continue", play_action of a card with it.
 require_once dirname(__FILE__) . '/online_play.php';
 // TorrServer in the player: the window of its numbers with INFO.
@@ -1214,9 +1216,8 @@ function mel_debrid_main_write($svc)
 
 // --- AIOStreams.
 
-// The options of a GET of mel_http_get and mel_http_get_many with its body to $sink. $connect, $total: s; whole s as
-// they are, a fraction (the lazy meta in what is left of a tick, cp_meta.php) in ms where curl has them (r25), with no
-// signals: by the alarm of the resolver one under 1 s fails at once; else whole s, rounded up.
+// The options of a GET of mel_http_get and mel_http_get_many with its body to $sink. $connect, $total: s
+// (mel_net_time_opts of net.php).
 /**
  * @param float|int $connect
  * @param float|int $total
@@ -1225,12 +1226,7 @@ function mel_debrid_main_write($svc)
  */
 function mel_http_opts($connect, $total, $sink)
 {
-    $ms = ($connect != floor($connect) || $total != floor($total)) && defined('CURLOPT_TIMEOUT_MS') &&
-        defined('CURLOPT_CONNECTTIMEOUT_MS') && defined('CURLOPT_NOSIGNAL');
-    $time = $ms ? array(CURLOPT_NOSIGNAL => true, CURLOPT_CONNECTTIMEOUT_MS => max(1, intval($connect * 1000)),
-        CURLOPT_TIMEOUT_MS => max(1, intval($total * 1000))) :
-        array(CURLOPT_CONNECTTIMEOUT => intval(ceil($connect)), CURLOPT_TIMEOUT => intval(ceil($total)));
-    return $time + array(
+    return mel_net_time_opts($connect, $total) + array(
         CURLOPT_FOLLOWLOCATION => true,
         CURLOPT_MAXREDIRS => 3,
         // http(s) only, redirects too (as the settings page).
