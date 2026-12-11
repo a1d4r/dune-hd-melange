@@ -1116,11 +1116,11 @@ function mel_lpv_card_box($st, $v, $L, $j)
 }
 
 // The card of row $i (of the list, not of the screen) of view $v, stacks of the kit as the card of a release
-// (mel_gc_card_box): beside the poster (mel_gc_card_top, its column MEL_GC_PH high) the balancer (MEL_K_PX_LIST_LEAD)
-// and "до 2160p"; under it (-m-) the fields (mel_gc_field, -s- apart): the voice, the quality ("до 2160p", else
-// "источник не сообщает"), the subtitles that do not go to the player, "Через: Lampac из настроек". Of the line of a
-// balancer (its first row $i; $q its best quality, '' none): no voice, no subtitles. The row "Ещё N" and none: no
-// card, null.
+// (mel_gc_card_box): beside the poster (mel_gc_card_top, its column mel_gc_side_h high: without a poster as high as
+// it) the balancer (MEL_K_PX_LIST_LEAD) and "до 2160p"; under it (-m-) the fields (mel_gc_field, -s- apart): the
+// voice, the subtitles that do not go to the player. The quality and the profile of Lampac are not there: the line
+// under the balancer and the source in the head say them (owner 11.12.2026). Of the line of a balancer (its first row
+// $i; $q its best quality, '' none): no fields. The row "Ещё N" and none: no card, null.
 /**
  * @param MelState $st
  * @param MelLpView $v
@@ -1141,16 +1141,12 @@ function mel_lpv_card($st, $v, $i, $q = null)
     $side = array(MelKit::text($r['src'], MEL_K_PX_LIST_LEAD, MEL_K_C_TEXT1, $so));
     if ($q !== '')
         $side[] = MelKit::text(mel_lpv_tr($lang, 'lp_side_q', array('q' => $q)), MEL_K_PX_ROW, MEL_K_C_TEXT2, $so);
-    // Under the poster's place even without a poster.
-    $blocks = array(mel_gc_card_top($poster, MelKit::stack($side, 's', 'side', array('h' => MEL_GC_PH))));
+    // Under the top (the poster, else the column).
+    $blocks = array(mel_gc_card_top($poster, MelKit::stack($side, 's', 'side', array('h' => mel_gc_side_h($poster)))));
     $gaps = array();
     $fields = $bal ? array() : array(array('lp_card_voice', mel_lpv_voice_text($v, $r, $lang)));
-    $fields[] = array('lp_card_quality', $q !== '' ? mel_lpv_tr($lang, 'lp_side_q', array('q' => $q)) :
-        mel_tr($lang, 'lp_card_q_none'));
     if ($r['subs'] > 0 && !$bal)
         $fields[] = array('lp_card_subs', mel_tr($lang, 'lp_card_subs_v'));
-    // The profile of Lampac of the list (v2: one of several).
-    $fields[] = array('lp_card_via', mel_lpv_src_name($st['lp_prof']));
     foreach ($fields as $f)
     {
         $blocks[] = mel_gc_field(mel_tr($lang, $f[0]), $f[1], MEL_GC_LH);
