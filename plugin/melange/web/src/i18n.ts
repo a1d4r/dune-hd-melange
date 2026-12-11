@@ -150,6 +150,8 @@ export const TEXT_KEYS = [
   "speedNet",
   "speedOffline",
   "speedYaCut",
+  // The line of a test on #speed when the Dune did not answer (its screen says why: failureText).
+  "speedNoDune",
 ] as const;
 
 export type Texts = Record<(typeof TEXT_KEYS)[number], string>;

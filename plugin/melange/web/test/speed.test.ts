@@ -96,14 +96,15 @@ describe("Yandex Internetometer", () => {
     expect([screen(page), row(page)]).toEqual([{ phrase: false, button: [t.speedAgain, false, true], left: null, plate: ["state err", t[text], null] }, ["dot no", t[text]]]);
   });
 
-  test("no answer of the Dune: why, red (no connection, not JSON, an answer not of the endpoint)", async () => {
+  test("no answer of the Dune: why on the screen, red; in short on the line (no connection, not JSON, an answer not of the endpoint)", async () => {
     const page = open("filled");
     const t = page.init.i18n;
     page.replies.push(NET, { text: "oops", status: 500 }, json({ ok: false, bad: "id" }));
     for (const text of [t.noConnection, t.httpError.replace("%d", "500"), t.httpError.replace("%d", "200")]) {
       await page.click(SPEED.ya.button);
-      expect([screen(page).plate, row(page)]).toEqual([["state err", text, null], ["dot no", text]]);
+      expect([screen(page).plate, row(page)]).toEqual([["state err", text, null], ["dot no", t.speedNoDune]]);
     }
+    expect(t.speedNoDune).toBe("Нет связи с Дюной");
   });
 
   test("a 403: the banner, the screen and its line as before the test, the button disabled", async () => {
@@ -137,19 +138,86 @@ describe("Yandex Internetometer", () => {
 });
 
 describe("the common run (for the services)", () => {
-  test("progress: i of N from the requests done, the time left; Checking alone before the count; one test at a time", () => {
+  const made = () => {
     const page = open("filled", { start: false });
     const t = page.init.i18n;
-    const speed = createSpeed({ doc: page.doc, form: page.form, texts: t }, createLock({ doc: page.doc, form: page.form, texts: t }));
-    expect(speed.start("tb")).toBe(true);
-    expect(speed.start("ya")).toBe(false);
+    return { page, t, speed: createSpeed({ doc: page.doc, form: page.form, texts: t }, createLock({ doc: page.doc, form: page.form, texts: t })) };
+  };
+  // A body that goes till go() (then: answered).
+  const waiting = () => {
+    let go = () => {};
+    const done = new Promise<void>((resolve) => (go = resolve));
+    return { go: () => go(), body: async () => (await done, true) };
+  };
+
+  test("progress: i of N from the requests done, the time left; Checking alone before the count; one test at a time", async () => {
+    const { page, t, speed } = made();
+    const tb = waiting(),
+      other: string[] = [];
+    const run = speed.run("tb", tb.body);
+    await speed.run("ya", async () => {
+      other.push("ya");
+      return true;
+    });
+    expect(other).toEqual([]);
     speed.progress("tb", 0, 7, false);
     expect([screen(page, "tb").button, screen(page, "tb").left, row(page, "tb")]).toEqual([[t.speedChecking, true, false], t.speedLeft.replace("%d", "42"), ["dot none", t.speedChecking]]);
     speed.progress("tb", 2, 7, true);
     const text = t.speedCheckingOf.replace("%d", "3").replace("%d", "7");
     expect([screen(page, "tb").button, screen(page, "tb").left, row(page, "tb"), button(page).disabled]).toEqual([[text, true, false], t.speedLeft.replace("%d", "30"), ["dot none", text], true]);
-    speed.end("tb", true);
-    expect([screen(page, "tb").button, screen(page, "tb").phrase, button(page).disabled, speed.start("ya")]).toEqual([[t.speedAgain, false, true], false, false, true]);
+    tb.go();
+    await run;
+    expect([screen(page, "tb").button, screen(page, "tb").phrase, button(page).disabled]).toEqual([[t.speedAgain, false, true], false, false]);
+    await speed.run("ya", async () => {
+      other.push("ya");
+      return true;
+    });
+    expect(other).toEqual(["ya"]);
+  });
+
+  test("body threw or said no answer: as before the test, the line too; the other tests free again", async () => {
+    const { page, speed } = made();
+    const label = button(page, "tb").textContent,
+      idle = row(page, "tb");
+    const run = speed.run("tb", async () => {
+      speed.progress("tb", 1, 7, true);
+      throw new Error("bug");
+    });
+    await expect(run).rejects.toThrow("bug");
+    expect([screen(page, "tb"), row(page, "tb"), button(page).disabled]).toEqual([{ phrase: true, button: [label, false, false], left: null, plate: null }, idle, false]);
+    await speed.run("tb", async () => false);
+    expect([screen(page, "tb").button, row(page, "tb")]).toEqual([[label, false, false], idle]);
+  });
+
+  test("a phrase of its own while it goes; after it the phrase of the page again", async () => {
+    const { page, speed } = made();
+    const phrase = () => page.el(SPEED.tb.phrase).textContent;
+    const was = phrase();
+    let during = "";
+    await speed.run("tb", async () => {
+      during = phrase()!;
+      return true;
+    }, "Other servers");
+    expect([during, page.el(SPEED.tb.phrase).hidden]).toEqual(["Other servers", true]);
+    await speed.run("tb", async () => {
+      during = phrase()!;
+      return true;
+    });
+    expect(during).toBe(was!);
+  });
+
+  test("hold: another button of a test disabled while any test goes, and by the lock (a save, a 403)", async () => {
+    const { page, speed } = made();
+    const other = page.doc.createElement("button");
+    page.el(SPEED.tb.screen).appendChild(other);
+    speed.hold(other);
+    expect(other.disabled).toBe(false);
+    const ya = waiting();
+    const run = speed.run("ya", ya.body);
+    expect(other.disabled).toBe(true);
+    ya.go();
+    await run;
+    expect(other.disabled).toBe(false);
   });
 });
 

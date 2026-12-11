@@ -220,12 +220,8 @@ function mel_cgi_home($v)
             if ($id === 'adv')
                 $val = '<span class="xn xt">' . mel_cgi_l('Торренты выключены', 'Torrents are off') . '</span>';
             $cls = array('cfg' => ' xm', 'voices' => ' xr');
-            $out .= '<a class="row' . (isset($cls[$id]) ? $cls[$id] : '') . '" id="r' . $id . '" href="#' . $id . '"' .
-                ($id === 'speed' ? ' hidden' : '') . '><span class="dot' .
-                ($rows[$id][0] !== '' ? ' ' . $rows[$id][0] : '') . '" id="d' . $id . '"></span><span class="rt"><span class="t">' .
-                $scr[$id] . '</span><span class="v" id="v' . $id . '"' . ($id === 'src' && mel_cgi_src_more($v) !== '' ?
-                ' data-fixed="1"' : '') . '>' . $val .
-                '</span></span><span class="chev">›</span></a>';
+            $out .= mel_cgi_row($id, $rows[$id][0], $scr[$id], $val, $id === 'speed' ? ' hidden' : '',
+                isset($cls[$id]) ? $cls[$id] : '', $id === 'src' && mel_cgi_src_more($v) !== '' ? ' data-fixed="1"' : '');
         }
         $out .= '</div>';
     }
@@ -276,6 +272,15 @@ function mel_cgi_about($v)
         mel_cgi_about_row(mel_cgi_l('Подписка TorBox', 'TorBox subscription'), '',
             'https://torbox.app/subscription?referral=2339fa70-a03e-41f0-a414-9c96f0791bb1') .
         '</div>';
+}
+
+// A line of a list leading to screen $id (#r<id>, its dot #d<id> of class $dot, '' none; its value #v<id>): the title and
+// the value as HTML; $attr more attributes of the link, $cls more classes of it (' xm'), $vattr more of the value.
+function mel_cgi_row($id, $dot, $title, $val, $attr = '', $cls = '', $vattr = '')
+{
+    return '<a class="row' . $cls . '" id="r' . $id . '" href="#' . $id . '"' . $attr . '><span class="dot' .
+        ($dot !== '' ? ' ' . $dot : '') . '" id="d' . $id . '"></span><span class="rt"><span class="t">' . $title .
+        '</span><span class="v" id="v' . $id . '"' . $vattr . '>' . $val . '</span></span><span class="chev">›</span></a>';
 }
 
 // A screen of the page: shown by :target (the CSS), back to $back (another screen: by its title; the tests of #speed

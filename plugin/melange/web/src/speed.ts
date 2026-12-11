@@ -14,7 +14,7 @@ const STEP = 6;
 const NET_LOW = 25;
 
 // The dot of a line on #speed: none (before a test, while it goes), ok, warn, no (red: an error).
-export type SpeedDot = "none" | "ok" | "warn" | "no";
+export type SpeedDot = "none" | "ok" | "warn" | typeof CLS.no;
 
 // "303 Mbps" (a no-break space before the unit).
 export const mbps = (texts: Texts, n: number): string => texts.speedMbps.replace("%d", String(n));
@@ -38,15 +38,16 @@ export function plate(out: HTMLElement, cls: "ok" | "warn" | "err", title: strin
 }
 
 export interface Speed {
-  // The run of test key from its button: false - another one goes, a save goes or the link expired (nothing started).
-  // Its phrase shown, its answer cleared.
-  start(key: SpeedKey): boolean;
+  // The run of test key from its button: nothing if another one goes, a save goes or the link expired. Else its phrase
+  // shown (phrase, else the one of the page), its answer cleared, then body: true - it answered ("Check again", the
+  // phrase hidden), false or thrown - as before the test, its line too; after a 403 the same.
+  run(key: SpeedKey, body: () => Promise<boolean>, phrase?: string): Promise<void>;
+  // Holds another button that starts a test (the lock: disabled while a save goes, after a 403): disabled while any
+  // test goes.
+  hold(button: HTMLButtonElement): void;
   // How far it goes: done of total requests left; count - the button says "i of N" (i: the one going now), else only
   // "Checking". The same on its line on #speed, the time left under the button.
   progress(key: SpeedKey, done: number, total: number, count: boolean): void;
-  // The run over: answered - "Check again" and the phrase hidden (the answer is there), else (a 403) as before the
-  // test, its line too.
-  end(key: SpeedKey, answered: boolean): void;
   // The line of the test on #speed.
   line(key: SpeedKey, dot: SpeedDot, text: string): void;
 }
@@ -57,9 +58,10 @@ export function createSpeed(page: Page, lock: Lock): Speed {
   const { doc, texts } = page;
   const el = (key: SpeedKey, part: "phrase" | "out" | "button" | "left") => byId(doc, SPEED[key][part]);
   const button = (key: SpeedKey) => el(key, "button") as HTMLButtonElement;
-  // As the page came: the label of each button, the value of each line.
+  // As the page came: the label of each button, the value of each line, the phrase of each test.
   const label = {} as Record<SpeedKey, string>,
-    idle = {} as Record<SpeedKey, string>;
+    idle = {} as Record<SpeedKey, string>,
+    sub = {} as Record<SpeedKey, string>;
   let running: SpeedKey | null = null;
   function line(key: SpeedKey, dot: SpeedDot, text: string): void {
     byId(doc, "d" + SPEED[key].screen).className = CLS.dot + " " + dot;
@@ -68,18 +70,41 @@ export function createSpeed(page: Page, lock: Lock): Speed {
   for (const key of KEYS) {
     label[key] = button(key).textContent || "";
     idle[key] = byId(doc, "v" + SPEED[key].screen).textContent || "";
+    sub[key] = el(key, "phrase").textContent || "";
     // One test at a time: the others wait.
     lock.hold(button(key), () => running !== null && running !== key);
   }
+  function start(key: SpeedKey, phrase: string): boolean {
+    if (running !== null || !lock.free(button(key))) return false;
+    running = key;
+    el(key, "phrase").textContent = phrase;
+    el(key, "phrase").hidden = false;
+    el(key, "out").textContent = "";
+    button(key).classList.remove(CLS.ghost);
+    lock.run(button(key), true);
+    return true;
+  }
+  function end(key: SpeedKey, answered: boolean): void {
+    running = null;
+    el(key, "left").hidden = true;
+    el(key, "phrase").hidden = answered;
+    button(key).textContent = answered ? texts.speedAgain : label[key];
+    button(key).classList.toggle(CLS.ghost, answered);
+    if (!answered) line(key, "none", idle[key]);
+    lock.run(button(key), false);
+  }
   return {
-    start(key: SpeedKey): boolean {
-      if (running !== null || !lock.free(button(key))) return false;
-      running = key;
-      el(key, "phrase").hidden = false;
-      el(key, "out").textContent = "";
-      button(key).classList.remove(CLS.ghost);
-      lock.run(button(key), true);
-      return true;
+    async run(key: SpeedKey, body: () => Promise<boolean>, phrase?: string): Promise<void> {
+      if (!start(key, phrase === undefined ? sub[key] : phrase)) return;
+      let answered = false;
+      try {
+        answered = await body();
+      } finally {
+        end(key, answered && !lock.expired());
+      }
+    },
+    hold(other: HTMLButtonElement): void {
+      lock.hold(other, () => running !== null);
     },
     progress(key: SpeedKey, done: number, total: number, count: boolean): void {
       const text = count ? texts.speedCheckingOf.replace("%d", String(done + 1)).replace("%d", String(total)) : texts.speedChecking;
@@ -88,15 +113,6 @@ export function createSpeed(page: Page, lock: Lock): Speed {
       left.textContent = texts.speedLeft.replace("%d", String((total - done) * STEP));
       left.hidden = false;
       line(key, "none", text);
-    },
-    end(key: SpeedKey, answered: boolean): void {
-      running = null;
-      el(key, "left").hidden = true;
-      el(key, "phrase").hidden = answered;
-      button(key).textContent = answered ? texts.speedAgain : label[key];
-      button(key).classList.toggle(CLS.ghost, answered);
-      if (!answered) line(key, "none", idle[key]);
-      lock.run(button(key), false);
     },
     line: line,
   };
@@ -124,30 +140,29 @@ function setupBack(doc: Document): void {
 }
 
 // Yandex Internetometer: one request; the speed (warn below 25 Mbps) and what it is enough for, no connection at all
-// (off), no data (cut), no answer of the Dune.
+// (off), no data (cut), no answer of the Dune (why on the screen, in short on its line).
 function setupYandex(page: Page, api: Api, lock: Lock, speed: Speed): void {
   const { doc, texts } = page;
   const out = byId(doc, SPEED.ya.out);
   byId(doc, SPEED.ya.button).addEventListener("click", () => {
-    if (!speed.start("ya")) return;
-    speed.progress("ya", 0, 1, false);
-    api.cdnSpeed("ya").then((result) => {
-      if (lock.expired()) return speed.end("ya", false);
+    void speed.run("ya", async () => {
+      speed.progress("ya", 0, 1, false);
+      const result = await api.cdnSpeed("ya");
+      if (lock.expired()) return false;
       if (result.kind !== "data") {
-        const text = failureText(texts, result);
-        plate(out, "err", text);
-        speed.line("ya", "no", text);
+        plate(out, "err", failureText(texts, result));
+        speed.line("ya", CLS.no, texts.speedNoDune);
       } else if (result.data.st !== "ok") {
         const text = result.data.st === "off" ? texts.speedOffline : texts.speedYaCut;
         plate(out, "err", text);
-        speed.line("ya", "no", text);
+        speed.line("ya", CLS.no, text);
       } else {
         const n = result.data.mbps,
           cls = n >= NET_LOW ? "ok" : "warn";
         plate(out, cls, texts.speedNet.replace("%s", mbps(texts, n)), speedScale(texts, n));
         speed.line("ya", cls, mbps(texts, n) + " · " + speedScale(texts, n));
       }
-      speed.end("ya", true);
+      return true;
     });
   });
 }

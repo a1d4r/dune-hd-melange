@@ -1012,7 +1012,8 @@ function mel_cgi_js($v)
         'logNotCopied' => mel_cgi_l('Не скопировалось: перепишите код выше', 'Not copied: copy the code above by hand'),
         // "Скорость интернета" (web/src/speed.ts): the button while a test goes (%d of %d: the requests of a service), the
         // time left, "Проверить снова"; the speed (a no-break space before the unit) and what it is enough for (the
-        // scale: from 100, 25, 10 Mbps, less); the answers of Yandex Internetometer.
+        // scale: from 100, 25, 10 Mbps, less); the answers of Yandex Internetometer; the line of a test on #speed when
+        // the Dune did not answer.
         'speedChecking' => mel_cgi_l('Проверка', 'Checking'),
         'speedCheckingOf' => mel_cgi_l('Проверка: %d из %d', 'Checking: %d of %d'),
         'speedLeft' => mel_cgi_l('Осталось около %d с', 'About %d s left'),
@@ -1024,7 +1025,8 @@ function mel_cgi_js($v)
         'speedLow' => mel_cgi_l('Мало для 1080p', 'Not enough for 1080p'),
         'speedNet' => mel_cgi_l('Скорость интернета: %s', 'Internet speed: %s'),
         'speedOffline' => mel_cgi_l('Нет подключения к интернету', 'No internet connection'),
-        'speedYaCut' => mel_cgi_l('Серверы Яндекса не загружаются', 'Yandex servers aren\'t loading')) +
+        'speedYaCut' => mel_cgi_l('Серверы Яндекса не загружаются', 'Yandex servers aren\'t loading'),
+        'speedNoDune' => mel_cgi_l('Нет связи с Дюной', 'No connection to the Dune')) +
         // The lines of the main screen (mel_cgi_rows), the source profiles (lib/profiles.php).
         mel_cgi_home_texts() + mel_cgi_profile_texts();
     $js = dirname(dirname(__FILE__)) . '/settings.js';
@@ -1117,9 +1119,7 @@ function mel_cgi_speed_screens()
         'rdspeed' => array('Real-Debrid', mel_cgi_l('3 сервера · около 30 секунд', '3 servers · about 30 seconds')));
     $list = '';
     foreach ($rows as $id => $x)
-        $list .= '<a class="row" id="r' . $id . '" href="#' . $id . '"><span class="dot none" id="d' . $id . '"></span>' .
-            '<span class="rt"><span class="t">' . $x[0] . '</span><span class="v" id="v' . $id . '">' . $x[1] . '</span></span>' .
-            '<span class="chev">›</span></a>';
+        $list .= mel_cgi_row($id, 'none', $x[0], $x[1]);
     return mel_cgi_screen('speed', '<p class="sub">' . mel_cgi_l('Проверка идёт на Дюне.', 'The test runs on the Dune.') . '</p>' .
             '<div class="list">' . $list . '</div>') .
         mel_cgi_screen('yaspeed', mel_cgi_speed_test('ya', mel_cgi_l('Скорость загрузки с серверов Яндекса. Займёт около 10 секунд.',

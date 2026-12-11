@@ -184,10 +184,9 @@ export const CLS = {
   chevron: "chev",
   // A box of results (aria-live).
   result: "res",
-  // The link back of a screen (its first one), a big button (its quiet look), a plate of a state (#state; the answer of a
-  // speed test) and its dot (also of a row), red: of an error (made by the script).
+  // The link back of a screen (its first one), the quiet look of a big button, a plate of a state (#state; the answer of
+  // a speed test) and its dot (also of a row), red: of an error (made by the script).
   back: "back",
-  button: "btn",
   ghost: "ghost",
   state: "state",
   dot: "dot",
