@@ -751,8 +751,8 @@ function mel_ts_episodes($files, $parsed, $s, $e, $chosen, $max)
 }
 
 // The map of a start, file $k of row $r: season => episode => id of the file,
-// the one source of the files of the playlist. Season $st['s']: mel_ts_episodes,
-// the other seasons: mel_ts_pack_map, only if the file has the season asked for;
+// the one source of the files of the playlist. Season $st['s']: mel_ts_episodes
+// (a special: up to the last of the specials out, those alone), the other seasons: mel_ts_pack_map, only if the file has the season asked for;
 // no season known: the season alone. Kept (Mel::$ts_pack) only if the file has the
 // number and that season, or no season at all: else a lazy episode asks AIOStreams.
 // The file of an anime numbered on by its number of the meta (mel_cin_n: "923"
@@ -777,9 +777,15 @@ function mel_ts_map_start($st, $r, $files, $k)
     $abs = mel_cin_n($st['movie']['cin'], $s, $e);
     if ($abs > 0 && isset($all[$k]) && $all[$k][1] === $abs && ($all[$k][0] === null || $all[$k][0] === 1))
         return mel_ts_map_abs($st, $r, $files, $all, $k);
+    // A special: the specials out (the numbers of Cinemeta, as the one started); season_numbers has no season 0.
+    $sp = $s === 0 && isset($st['movie']['specials']) ? array_slice($st['movie']['specials'], 0, MEL_EPISODES_MAX) : array();
+    $max = $s === 0 ? ($sp ? $sp[count($sp) - 1] : 0) : (isset($seasons[$s]) ? min($seasons[$s], MEL_EPISODES_MAX) : 0);
     $map = array();
-    foreach (mel_ts_episodes($files, $parsed, $s, $e, $k, isset($seasons[$s]) ? min($seasons[$s], MEL_EPISODES_MAX) : 0) as $n => $f)
-        $map[$s][$n] = $files[$f]['id'];
+    foreach (mel_ts_episodes($files, $parsed, $s, $e, $k, $max) as $n => $f)
+    {
+        if ($s !== 0 || in_array($n, $sp, true))
+            $map[$s][$n] = $files[$f]['id'];
+    }
     if (!isset($all[$k]) || $all[$k][1] !== $e)
         return $map;
     $fs = mel_ts_file_season($files[$k]['path'], $all[$k]);

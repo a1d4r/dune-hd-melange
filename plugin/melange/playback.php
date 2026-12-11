@@ -204,15 +204,21 @@ function mel_lazy_link($mv, $s, $e, $hash)
  */
 function mel_play_plan($seasons, $s, $others, $sp = array())
 {
-    $all = $s === 0 ? array() : $others;
-    $all[$s] = array_flip($s === 0 ? $sp : range(1, $seasons[$s]));
-    ksort($all);
     $plan = array();
+    if ($s === 0)
+    {
+        foreach ($sp as $i)
+            $plan[] = array(0, $i);
+        return $plan;
+    }
+    $all = $others;
+    $all[$s] = array_flip(range(1, $seasons[$s]));
+    ksort($all);
     foreach ($all as $q => $eps)
     {
         foreach (array_keys($eps) as $i)
             $plan[] = array($q, $i);
-        if ($q > 0 && isset($seasons[$q + 1]) && !isset($all[$q + 1]))
+        if (isset($seasons[$q + 1]) && !isset($all[$q + 1]))
             $plan[] = array($q + 1, 1);
     }
     return $plan;
@@ -286,7 +292,7 @@ function mel_play($st, $r, $pos, $ts = null, $lazy = false, $pre = null, $from =
     $rel = $ts ? $r['hash'] : mel_row_rel($r);
     $linked = $mv['dune_id'] !== '' && $rel !== '' && ($ts || $ready || $r['cached'] === true);
     $seasons = $mv['seasons'];
-    $sp = $s === 0 && isset($mv['specials']) ? $mv['specials'] : array();
+    $sp = isset($mv['specials']) ? $mv['specials'] : array();
     $season = $linked && $e > 0 && ($s === 0 ? in_array($e, $sp, true) && count($sp) <= MEL_EPISODES_MAX :
         isset($seasons[$s]) && $e <= $seasons[$s] && $seasons[$s] <= MEL_EPISODES_MAX) && mel_rel_key_ok($rel);
     $others = $ts ? $ts['others'] : array();

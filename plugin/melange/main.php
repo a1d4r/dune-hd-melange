@@ -2388,12 +2388,14 @@ function mel_play_action($in, $hist = null, $src = '', $scr = null)
     if ($lpk !== '')
         $resume = null;
 
-    // Lampac alone and an episode it has not (a special, mel_lpv_ep_on): "Раздач нет" as of no releases
-    // (mel_lpv_no_rel_kit over the own card, else the error of the shell), not the dialog of a Melange not set.
+    // Lampac alone and an episode it has not (a special, mel_lpv_ep_on): "Раздач нет", «<its name> не показывает
+    // спецвыпуски» (the owner 12.12.2026; no AIOStreams asked) - over the own card the window of ours
+    // (mel_lpv_no_rel_kit), else the error of the shell; not the dialog of a Melange not set.
     if (Mel::$settings['ready'] && Mel::$settings['base'] === '' && $mv['series'] && !mel_lpv_ep_on($s, $e))
     {
         mel_log('lampac: alone, not of this episode -> no releases');
-        return $scr ? mel_lpv_no_rel_kit($scr, $mv, $s, $e, $lang, null) : mel_error('err_no_streams');
+        $text = str_replace('{name}', mel_lpv_src_name(Mel::$settings['lp_prof']), mel_tr($lang, 'ks_no_rel_special_lp'));
+        return $scr ? mel_lpv_no_rel_kit($scr, $mv, $s, $e, $lang, null, $text) : mel_error('lp_no_releases', $text);
     }
     // No profile ready: Melange not set. No profile of releases (only Lampac, its "Онлайн" not for this one): the same.
     if (!Mel::$settings['ready'] || Mel::$settings['base'] === '')
