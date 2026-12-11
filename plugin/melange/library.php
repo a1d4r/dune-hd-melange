@@ -1919,6 +1919,29 @@ function mel_lib_files_copies($files)
     return $res;
 }
 
+// How many copies files $files of the index give (mel_lib_files_copies) with no mount looked at (the line of the disk
+// of the info panel, mel_lib_tile_file): a file of a folder of the library one, one file of one share in several network
+// folders one (mel_lib_share_key), mirrors of one hash in two places two. The own card counts no more of them: of a
+// source not mounted it shows those of the shares it can mount only.
+/**
+ * @param list<MelLibFile> $files
+ * @return int
+ */
+function mel_lib_copies_n($files)
+{
+    $n = array();
+    foreach ($files as $f)
+    {
+        if (!isset(MelLib::$folders[$f['folder']]))
+            continue;
+        $folder = MelLib::$folders[$f['folder']];
+        $nf = mel_lib_source_nf($folder, MelLib::$nfs);
+        $tail = mel_lib_copy_tail($f, $folder);
+        $n[$nf ? mel_lib_share_key($nf, $tail) : $f['folder'] . '|' . $tail] = 1;
+    }
+    return count($n);
+}
+
 // The key of the file of tail $tail (mel_lib_copy_tail) of network folder $nf with no server: its type, its dir as the
 // shell compares it (of SMB the share in lower case, mel_lib_network_folders) with no '/' at its ends, the tail - one
 // file of one share in several network folders of one NAS (by its name, by another name, by its IP, of a subdir of
@@ -2524,15 +2547,19 @@ function mel_lib_tile_mid($t, $mid = '')
 }
 
 // The file of the library the info panel of tile $t tells of (the line of the disk, mel_lib_disk_line; owner
-// 04.12.2026), of its title of mel_lib_tile_mid ($mid as there) -> array(file, copies), null none. A movie (a tile of
-// no type: of movie files, else of episodes): the one "Смотреть" of its own card plays (owner 11.12.2026, as
-// mel_oc_movie_kit by mel_oc_lib_cur) - of its movie files those of the key of the latest record of a copy
-// (mel_wh_lib_last) of the first card of the history that has one ($mid, the cards of the pairs of the tile, the
-// title), the best of them, else the best of all, as the shell chooses (mel_lib_cmp_copies); copies - how many files
-// of other hashes it has (by the index, as the badge: no mount looked at; mirrors of one hash one copy). A series: the best file of the episode its "Продолжить" plays - that of badge $b of its history
-// (mel_pg_badge: begun, or the next one), of none (no history, the series watched, the next one not out yet, no file of
-// that episode on the disk) its first episode on the disk; copies 1 (no count of the copies of an episode). Only a look
-// in memory (MelLib::$by_mid, MelLib::$eps), the files of that title alone.
+// 04.12.2026), of its title of mel_lib_tile_mid ($mid as there) -> array(file, copies), null none: the copy "Смотреть"
+// or "Продолжить" of its own card plays (owner 11.12.2026), by the rules of the card and the start. H, the card of the
+// history, as mel_lib_hid takes it: the card of the Dune - the first of $mid and the cards of the pairs of the tile -
+// else the title. A movie (a tile of no type: of movie files, else of episodes): of its movie files the best of those
+// of the key of the latest record of a copy of H (mel_wh_lib_last, as mel_oc_lib_cur), else the best of all, as the
+// shell chooses (mel_lib_cmp_copies); copies - as many as the own card counts (mel_lib_copies_n: by the index, no
+// mount looked at). A series: of the episode its "Продолжить" plays - that of badge $b of
+// its history (mel_pg_badge: begun, or the next one; its season as asked is "s" of the index by the invariant of the
+// numberings, mel_lib_ep_same), of none (no history, the series watched, the next one not out yet, no file of that
+// episode on the disk) its first episode on the disk - the copy mel_lib_ep_cid takes ($auto, by mel_lib_ep_ctx of H,
+// as the line of the card), of the files of the episode in the index (each a copy, its id its key; the ones not
+// confirmed after the others), else the best; copies 1 (no count of the copies of an episode). Only a look in memory
+// (MelLib::$by_mid, MelLib::$eps, the history), the files of that title alone.
 /**
  * @param MelCatTile $t
  * @param string $mid
@@ -2544,56 +2571,59 @@ function mel_lib_tile_file($t, $mid, $b)
     $y = mel_lib_tile_mid($t, $mid);
     if ($y === '')
         return null;
+    $dune = '';
+    foreach (array_merge(array($mid), mel_pg_tile_cards($t)) as $h)
+    {
+        if ($h !== '' && $dune === '')
+            $dune = $h;
+    }
+    $hid = mel_lib_hid($dune, $y);
     if ($t['type'] !== 'series' && !empty(MelLib::$by_mid[$y]))
     {
-        $rec = null;
-        foreach (array_merge(array($mid), mel_pg_tile_cards($t), array($y)) as $h)
-        {
-            $rec = $h !== '' ? mel_wh_lib_last($h) : null;
-            if ($rec)
-                break;
-        }
+        $rec = mel_wh_lib_last($hid);
         $best = null;
         $cur = null;
-        $keys = array();
         foreach (MelLib::$by_mid[$y] as $f)
         {
-            $keys[$f['hash']] = true;
             if ($best === null || mel_lib_cmp_copies($f, $best) < 0)
                 $best = $f;
             if ($rec && mel_lib_file_key($f) === $rec['key'] && ($cur === null || mel_lib_cmp_copies($f, $cur) < 0))
                 $cur = $f;
         }
-        return array($cur ? $cur : $best, count($keys));
+        return array($cur ? $cur : $best, mel_lib_copies_n(MelLib::$by_mid[$y]));
     }
     if (empty(MelLib::$eps[$y]))
         return null;
-    $want = $b && !$b['all'] && !isset($b['soon']) && $b['e'] >= 1 ? array($b['s'], $b['e']) : null;
-    $pick = array();
-    $first = array();
+    $se = $b && !$b['all'] && !isset($b['soon']) && $b['e'] >= 1 ? mel_lib_se($b['s'], $b['e']) : '';
+    $files = array(array(), array());
+    $first = '';
     $at = null;
-    foreach (MelLib::$eps[$y] as $r)
+    foreach (array(MelLib::$eps[$y], isset(MelLib::$eps_alt[$y]) ? MelLib::$eps_alt[$y] : array()) as $alt => $list)
     {
-        if ($want && $r['s'] === $want[0] && $r['e'] === $want[1])
-            $pick[] = $r;
-        // The first episode: of the least season, the specials (season 0) after the others.
-        $k = array($r['s'] > 0 ? $r['s'] : PHP_INT_MAX, $r['e']);
-        if ($at === null || $k < $at)
+        foreach ($list as $r)
         {
-            $at = $k;
-            $first = array();
+            $files[$alt][mel_lib_se($r['s'], $r['e'])][] = mel_lib_ep_file($y, $r);
+            // The first episode: of the least season, the specials (season 0) after the others.
+            $k = array($r['s'] > 0 ? $r['s'] : PHP_INT_MAX, $r['e']);
+            if (!$alt && ($at === null || $k < $at))
+                list($at, $first) = array($k, mel_lib_se($r['s'], $r['e']));
         }
-        if ($k === $at)
-            $first[] = $r;
     }
-    $best = null;
-    foreach ($pick ? $pick : $first as $r)
+    if (!isset($files[0][$se]))
+        $se = $first;
+    $copies = array();
+    foreach (array(0, 1) as $alt)
     {
-        $f = mel_lib_ep_file($y, $r);
-        if ($best === null || mel_lib_cmp_copies($f, $best) < 0)
-            $best = $f;
+        $of = isset($files[$alt][$se]) ? $files[$alt][$se] : array();
+        usort($of, 'mel_lib_cmp_copies');
+        foreach ($of as $f)
+            $copies[] = $f + array('url' => '', 'mnt' => '', 'srv' => '', 'key' => mel_lib_file_key($f),
+                'cid' => mel_lib_file_key($f), 'caption' => '');
     }
-    return $best ? array($best, 1) : null;
+    $ctx = mel_lib_ep_ctx($hid, $y);
+    list($cid) = mel_lib_ep_cid($copies, $ctx, $se, true);
+    $of = mel_lib_ep_of($copies, $cid, $ctx[1]);
+    return array($of ? $of[0] : $copies[0], 1);
 }
 
 // The titles of the library Melange can play (MelLib::$play: those of the badge "on the disk") of the type $type ('' all;

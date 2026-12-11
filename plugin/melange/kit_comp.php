@@ -1432,7 +1432,7 @@ class MelKitComp extends MelKitLayout
     // with "…" (the own card offers it whole: INFO, «Описание …» of «Действия»).
     /**
      * @param string $id
-     * @param array{ratings?: list<array{string, string, string}>, age?: string, facts?: list<string>, genres?: list<string>, countries?: list<string>, lines?: list<string>, people_label?: string, people?: list<string>, desc?: string, full?: bool, foot?: string, foot_icon?: string, disk?: MelKitItem|null} $d
+     * @param MelKitFacts $d
      * @return MelKitItem
      */
     public static function facts($id, $d)
@@ -1524,7 +1524,7 @@ class MelKitComp extends MelKitLayout
 
     // The foot of the block C1 (facts) of $d: the row of foot_icon and foot, its bottom what ends it - the descenders of
     // the text or the picture, whichever is lower (no baseline of its own: the spring of facts sets that bottom xs
-    // under the bottom of the group). No text: null.
+    // under c1_three, where the bottom of the group was before the line of the disk). No text: null.
     /**
      * @param array<string, mixed> $d
      * @return MelKitItem|null

@@ -10,7 +10,7 @@ Movies and series from the disk appear in the On disk row of the catalog, newest
 
 1. Open the movie card in Melange. If the file is on the disk, a line with a disk icon appears under the description.
 
-   <img src="../screenshots/library-film.jpg" alt="Melange card for Interstellar: a progress bar and time left, below them the badges From disk, 4K, Vision, TrueHD, 5.1, 71.8 GB, focus on Continue" width="100%">
+   <img src="../screenshots/library-film.jpg" alt="Melange card for Interstellar: a progress bar and time left, below them the badges: a disk icon with 4K, Vision, TrueHD, 5.1, 71.8 GB, focus on Continue" width="100%">
 
 2. Press "Watch". The movie plays from the disk, from where you stopped.
 
@@ -20,7 +20,7 @@ Movies and series from the disk appear in the On disk row of the catalog, newest
 
 1. Open the series card. Episodes on the disk have a disk icon.
 
-   <img src="../screenshots/library-series.jpg" alt="Melange card for House of the Dragon, season 3: focus on episode 4, above it the badges From disk, 4K, Vision, Atmos, 5.1, 9.1 GB and Continue S3 E7, 8 episodes · 8 on disk next to the seasons, disk icons under the episode thumbnails" width="100%">
+   <img src="../screenshots/library-series.jpg" alt="Melange card for House of the Dragon, season 3: focus on episode 4, above it the badges: a disk icon with 4K, Vision, Atmos, 5.1, 9.1 GB and Continue S3 E7, 8 episodes · 8 on disk next to the seasons, disk icons under the episode thumbnails" width="100%">
 
 2. Press **ENTER** on an episode or on "Continue". The episode plays from the disk, and the next ones follow, including from the next season's folder.
 

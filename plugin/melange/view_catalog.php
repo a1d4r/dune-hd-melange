@@ -2025,7 +2025,7 @@ function mel_catv_fact_parts($t, $lang)
  * @param MelCatTile $t
  * @param string $lang
  * @param array<string, mixed> $over
- * @return array{ratings?: list<array{string, string, string}>, age?: string, facts?: list<string>, genres?: list<string>, countries?: list<string>, lines?: list<string>, people_label?: string, people?: list<string>, desc?: string, full?: bool, foot?: string, foot_icon?: string, disk?: MelKitItem|null}
+ * @return MelKitFacts
  */
 function mel_catv_c1($t, $lang, $over = array())
 {

@@ -108,9 +108,8 @@ function mel_lib_plate_parts($p, $audio = true, $ch = true)
     return $out;
 }
 
-// The ids of the plates b2 of the data $p of a copy (mel_lib_copy_parts) in their order, one for all its lines (the line
-// "С диска", the head of an episode, the window of the copies): the badges (without the audio: not $audio), then the
-// plate of the channels after the audio (spec §15; none: not $ch).
+// The ids of the plates b2 of the data $p of a copy (mel_lib_copy_parts) in their order, of the window of the copies:
+// the badges (without the audio: not $audio), then the plate of the channels after the audio (spec §15; none: not $ch).
 /**
  * @param MelLibParts $p
  * @param bool $audio

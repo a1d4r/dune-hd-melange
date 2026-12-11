@@ -639,6 +639,8 @@ parameters:
                 cut?: bool
             }
         '''
+        # The data of block C1 (MelKit::facts), of mel_catv_c1.
+        MelKitFacts: 'array{ratings?: list<array{string, string, string}>, age?: string, facts?: list<string>, genres?: list<string>, countries?: list<string>, lines?: list<string>, people_label?: string, people?: list<string>, desc?: string, full?: bool, foot?: string, foot_icon?: string, disk?: MelKitItem|null}'
         # A list of lines of a screen as MelKit::list_* take it (mel_gc_list, view_gcomps.php; panel_lines, kit.php): w, step - its lines that wide and high; inset - the bar and the rules that far from both ends of a line.
         MelKitList: 'array{w: int, step: int, inset: int}'
         # A tile of the wall of «Коллекция» as MelKit::poster takes it (mel_cv_desc, view_coll.php): url - its poster; rate - the rating ('' none); parts - of a franchise its parts on the disk (0: none); watched - the tick; ep - the episode ("S1 E3", '' none); share - the bar (0..1, below 0 none); soon - the clock of a next episode not out yet; title; facts - under the title in focus ('' none); off - a tile not available: the poster dimmed, this text in its middle ('' none; «Нет на диске», say).
