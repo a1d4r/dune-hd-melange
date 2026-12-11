@@ -58,7 +58,8 @@ class MelCv
     // started anew) or of other data - the screen built anew. Closed by RETURN - gone; those here are invalidated after
     // the player (mel_catv_mains_urls). given: of a view, the sel_state the shell gave it (the state before mel_cv_fit;
     // null none, and after a change_gcomps) - the shell built anew (r25) sends it with its keys, not the one fitted.
-    /** @var array<string, array{st: string, rev: int, given: string|null}> */
+    // fold: the franchises folded or not (mel_coll_fold) it was built with - of another screen switched since, old.
+    /** @var array<string, array{st: string, rev: int, given: string|null, fold: bool}> */
     public static $shown = array();
     // The last search of the collection (mel_cv_search: not ''), the field of its dialog starts with it when no search is
     // on; till php_server starts again.
@@ -661,7 +662,7 @@ function mel_cv_acts($url)
 function mel_cv_sent($url, $st, $given = null)
 {
     $json = json_encode($st);
-    MelCv::$shown[$url] = array('st' => $json, 'rev' => MelColl::$rev, 'given' => $given);
+    MelCv::$shown[$url] = array('st' => $json, 'rev' => MelColl::$rev, 'given' => $given, 'fold' => mel_coll_fold());
     return $json;
 }
 
@@ -1142,8 +1143,21 @@ function mel_cv_fold($url, $S, $v, $lang)
     foreach ($nv['items'] as $it)
         $ids[mel_coll_item_id($nv, $it)] = true;
     $id = $S['id'];
-    if (isset($v['fr'][$id]))
+    if ($on)
     {
+        // Folded now: of a part, the tile of its franchise when the new wall has it.
+        foreach ($v['recs'] as $r)
+        {
+            if ($r['mid'] !== $id)
+                continue;
+            if ($r['c_id'] !== '' && isset($ids['c:' . $r['c_id']]))
+                $id = 'c:' . $r['c_id'];
+            break;
+        }
+    }
+    elseif (isset($v['fr'][$id]))
+    {
+        // By parts now: of the tile of a franchise, its first part by year the new wall shows.
         foreach ($v['fr'][$id]['parts'] as $i)
         {
             if (isset($ids[$v['recs'][$i]['mid']]))
@@ -1152,14 +1166,6 @@ function mel_cv_fold($url, $S, $v, $lang)
                 break;
             }
         }
-    }
-    foreach ($on ? $v['recs'] : array() as $r)
-    {
-        if ($r['mid'] !== $id)
-            continue;
-        if ($r['c_id'] !== '' && isset($ids['c:' . $r['c_id']]))
-            $id = 'c:' . $r['c_id'];
-        break;
     }
     /** @var MelCvState $N */
     $N = array_merge($S, array('id' => $id, 'mi' => 0, 'z' => $S['z'] === 'btn' ? 'btn' : 'wall'));
@@ -1290,11 +1296,12 @@ function mel_cv_menu($url, $st, $v, $lang)
 }
 
 // Why the screen of an input is old: state $S (null none) of its sel_state $raw is not the one sent last to its screen,
-// $sent (MelCv::$shown; null no screen kept), or the data changed since; null - the screen is current. For the log:
-// the rev of the data (sent -> now), the fields of $S that differ, "<field> <of $S>/<sent>" (the numbers, the zone, the
+// $sent (MelCv::$shown; null no screen kept), or the data or the fold of the franchises (mel_coll_fold: switched on
+// another screen) changed since; null - the screen is current. For the log: the rev of the data (sent -> now), the
+// fold (sent -> now), the fields of $S that differ, "<field> <of $S>/<sent>" (the numbers, the zone, the
 // order; the filter, the search, the tile and the franchise by name alone: no title).
 /**
- * @param array{st: string, rev: int, given: string|null}|null $sent
+ * @param array{st: string, rev: int, given: string|null, fold: bool}|null $sent
  * @param MelCvState|null $S
  * @param mixed $raw
  * @return string|null
@@ -1305,11 +1312,14 @@ function mel_cv_old_why($sent, $S, $raw)
         return 'no screen kept';
     if ($S === null)
         return 'no state';
-    if ($sent['st'] === $raw && $sent['rev'] === MelColl::$rev)
+    $fold = mel_coll_fold();
+    if ($sent['st'] === $raw && $sent['rev'] === MelColl::$rev && $sent['fold'] === $fold)
         return null;
     $why = array();
     if ($sent['rev'] !== MelColl::$rev)
         $why[] = "rev {$sent['rev']}->" . MelColl::$rev;
+    if ($sent['fold'] !== $fold)
+        $why[] = 'fold ' . ($sent['fold'] ? 'one' : 'parts') . '->' . ($fold ? 'one' : 'parts');
     $W = mel_cv_parse($sent['st']);
     $d = array();
     foreach ($S as $f => $x)
