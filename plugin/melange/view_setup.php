@@ -127,7 +127,7 @@ function mel_no_address($lang)
         mel_tr($lang, 'setup_quick') => mel_close_and(mel_input('setup_quick',
             array('card' => '1', 'lang' => $lang === 'ru' ? 'ru' : 'en'), 0)),
         mel_tr($lang, 'setup_open') => mel_close_and(mel_setup_open_act()),
-        mel_tr($lang, 'setup_close') => mel_close_and(null)));
+        mel_tr($lang, 'close') => mel_close_and(null)));
 }
 
 // What keeps a source from being watched by, by its code st of mel_sources_state -> the keys of translations/ of its
@@ -619,7 +619,7 @@ function mel_setup_folder_view($url, $sel_state = null)
 }
 
 // The controls of the own inputs of the settings screen (mel_setup_scr_in): the keys and the tick of its map,
-// «Сменить» of its window «Сменить ссылку», «Отправить» of its window «Отправить лог» and the OK of the window of its
+// «Сменить» of its window «Сменить ссылку», «Отправить» of its window «Отправить лог» and the Close of the window of its
 // quick setup or of a config not made (after the close). Each carries u, the media_url of the screen.
 /**
  * @return list<string>
@@ -831,7 +831,7 @@ function mel_setup_fail_new($kept)
 // The page could not make the config the settings screen $url of record $kept waits for: the wait over, the failure
 // $r (mel_setup_fail_new) removed and remembered as shown, its line logged, the window with its reason and under it,
 // a paragraph of its own, the tip the page chose (none: the reason alone) - as the other messages of the screen
-// (mel_quick_done): the dialog of ours over it (mel_dlg_of), its OK
+// (mel_quick_done): the dialog of ours over it (mel_dlg_of), its Close
 // or RETURN brings the screen to the settings as they are (setup_refresh); the screen under it not touched till then.
 /**
  * @param string $url
@@ -857,8 +857,9 @@ function mel_setup_fail($url, $kept, $r)
     $tip = $r['tip'] === '' ? '' : mel_tr($lang, 'err_setup_tip_' . $r['tip']);
     list($lines) = mel_msg_parts(array($r['msg'], $tip));
     $after = mel_input('setup_refresh', array('u' => $url));
+    $close = mel_tr($lang, 'close');
     // The dialog of ours: the reason and its tip, two paragraphs (MelKit::dialog).
-    return mel_msg_say(mel_dialog($title, $lines, array('OK' => mel_close_and($after))), $title, $r['msg'], 'OK', 'err',
+    return mel_msg_say(mel_dialog($title, $lines, array($close => mel_close_and($after))), $title, $r['msg'], $close, 'err',
         $after, $tip);
 }
 
@@ -1289,17 +1290,18 @@ function mel_quick_done($p, $ts, $silo, $raw = null)
     $lines = $ts ? array() : mel_dialog_lines(mel_tr($lang, $silo ? 'ts_err_silo' : 'quick_no_ts'));
     if ($card)
         return mel_dialog(mel_tr($lang, 'quick_done'), array_merge($lines, mel_dialog_lines(mel_tr($lang, 'quick_again'))),
-            array('OK' => mel_close_and(null)));
+            array(mel_tr($lang, 'close') => mel_close_and(null)));
     $url = isset($p['u']) ? $p['u'] : '';
     if ($ts)
         return mel_setup_now($url, $raw);
-    // OK or Back of the dialog of ours over the settings screen (mel_dlg_of: set up, with a warning): the screen
-    // brought to the new settings after its close. The window of the shell (the dialog of ours not opened): its OK
+    // Close or Back of the dialog of ours over the settings screen (mel_dlg_of: set up, with a warning): the screen
+    // brought to the new settings after its close. The window of the shell (the dialog of ours not opened): its Close
     // the same, after its Back the next tick of the screen does it.
     $title = mel_tr($lang, 'quick_done');
     $after = mel_input('setup_refresh', array('u' => $url));
-    return mel_msg_say(mel_dialog($title, $lines, array('OK' => mel_close_and($after))), $title,
-        mel_tr($lang, $silo ? 'ts_err_silo' : 'quick_no_ts'), 'OK', 'warn', $after);
+    $close = mel_tr($lang, 'close');
+    return mel_msg_say(mel_dialog($title, $lines, array($close => mel_close_and($after))), $title,
+        mel_tr($lang, $silo ? 'ts_err_silo' : 'quick_no_ts'), $close, 'warn', $after);
 }
 
 // «Сменить ссылку» of the settings screen $url asks first, in the language of the Dune: the old bookmarks stop
@@ -1376,7 +1378,7 @@ function mel_setup_input($in, $control)
         // input of a settings screen, above: it has a record).
         if ($control === 'setup_slog_go')
             return mel_slog_go('setup', mel_setup_scr_in($in, $control));
-        // The OK of the window of the quick setup done or of a config not made, after its close.
+        // The Close of the window of the quick setup done or of a config not made, after its close.
         if ($control === 'setup_refresh')
             return mel_setup_now($u, $raw);
         return mel_setup_key($u, $control, $raw, mel_catv_in($in, 'd'));

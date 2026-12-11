@@ -2,6 +2,12 @@
 
 **English version**
 
+## Unreleased
+- Error and message windows now have "Close" with a cross instead of "OK", like the windows over the card. On the INFO screen of a release, the "P+ P−" hint and the page counter look the same as in the release list.
+- When all balancers are off, the Lampac online list no longer shows an empty screen with a small orange line in the title row. In place of the list it says "All balancers are off" and where to turn them on: "Actions", item "Balancers". The "0 / 0" counter is gone.
+- In "Actions" of the Melange card, "Dune card" and "Melange settings" are now one group, with no line between them.
+- In the release list, the Lampac online list and the file screen of a torrent, the size in the left column (and the balancer name, "4 releases", the size of the torrent) is smaller now, so the movie title is the only large heading on the screen. A movie without a poster has the column start at the top, with no empty space where the poster would be. In the online list, the column no longer repeats the quality and "Via Lampac".
+
 ## 0.79.0 — 11.12.2026
 - Fixed: the release list stopped at 100 releases, and the ones after them were not shown, even those cached in Debrid. Now the list shows up to 500.
 - Fixed: in the Lampac online list of a popular movie, the balancers at the end were missing because the list stopped at 100 rows. Now they are shown.
@@ -466,6 +472,12 @@ First public release. What it does:
 ---
 
 **Russian version**
+
+## Не выпущено
+- В окнах ошибок и сообщений вместо «OK» теперь «Закрыть» с крестиком, как в окнах над карточкой. На экране INFO раздачи подсказка «P+ P−» и счётчик страниц выглядят так же, как в списке раздач.
+- Когда все балансеры выключены, онлайн-список Lampac больше не показывает пустой экран с мелкой оранжевой строкой в заголовке. На месте списка написано «Все балансеры выключены» и где их включить: «Действия», пункт «Балансеры». Счётчика «0 / 0» больше нет.
+- В «Действиях» карточки Melange «Карточка Дюны» и «Настройки Melange» теперь одной группой, без черты между ними.
+- В списке раздач, онлайн-списке Lampac и на экране файлов торрента размер в левой колонке (и имя балансера, «4 раздачи», размер торрента) стал мельче, и крупным заголовком на экране осталось только название фильма. У фильма без постера колонка начинается сверху, без пустого места там, где был бы постер. В онлайн-списке колонка больше не повторяет качество и «Через Lampac».
 
 ## 0.79.0 — 11.12.2026
 - Исправлено: список раздач обрывался на сотой раздаче, и дальше не было видно ни одной, даже в кэше Debrid. Теперь в списке до 500 раздач.

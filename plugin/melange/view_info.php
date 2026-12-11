@@ -20,7 +20,6 @@ define('MEL_INF_CW', 563);      // three columns, 40 px apart
 define('MEL_INF_CGAP', 40);
 define('MEL_INF_Y', 116);       // the pages: under the title, down to y 962
 define('MEL_INF_H', 846);
-define('MEL_INF_HINT_Y', 990);  // the P+/P- hint and the counter, as the vendor hint row
 define('MEL_INF_COLS_Y', 84);   // page 1: the columns at y 200, under a name of 2 lines
 define('MEL_INF_HEAD_H', 40);   // page 1: column heads, 28 px
 define('MEL_INF_LH', 32);       // page 1: labels 24 px, values 26 px
@@ -1103,18 +1102,6 @@ function mel_info_pages_geom($page, $n)
     return mel_gc_at(MEL_INF_W, $n * MEL_INF_H, 0, -$page * MEL_INF_H);
 }
 
-// Children of 'icount' (under the pages, at the right): "1 / 4".
-/**
- * @param int $page
- * @param int $n
- * @return list<MelGcComp>
- */
-function mel_info_counter($page, $n)
-{
-    return array(mel_gc_cut(null, mel_gc_at(300, 50, 0, 0), ($page + 1) . " / $n", 36, MEL_GC_TEXT2,
-        array(GCompTtfLabelDef::halign => HALIGN_RIGHT)));
-}
-
 // sel_state -> page, 0 when it does not fit $n pages.
 /**
  * @param mixed $s
@@ -1156,14 +1143,11 @@ function mel_info_window($st, $n, $pages, $page)
         $in[] = mel_gc_panel("ip$i", mel_gc_at(MEL_INF_W, MEL_INF_H, 0, $i * MEL_INF_H), $p);
     $d[] = mel_gc_panel('iview', mel_gc_at(MEL_INF_W, MEL_INF_H, MEL_INF_X, MEL_INF_Y),
         array(mel_gc_panel('ipages', mel_info_pages_geom($page, count($pages)), $in, 0)), 0);
-    // The vendor hint of P+/P- and "Страницы", the counter at the right.
-    $d[] = mel_gc_image(mel_gc_at(114, 50, MEL_INF_X, MEL_INF_HINT_Y),
-        'plugin_file://%shell_ext%/icons/p_plus_p_minus.png');
-    $hint = mel_tr($tt['lang'], 'info_pages');
-    $d[] = mel_gc_cut(null, mel_gc_at(mel_gc_w($hint, 36), 50, MEL_INF_X + 126, MEL_INF_HINT_Y), $hint, 36,
-        MEL_GC_TEXT2);
-    $d[] = mel_gc_panel('icount', mel_gc_at(300, 50, MEL_INF_X + MEL_INF_W - 300, MEL_INF_HINT_Y),
-        mel_info_counter($page, count($pages)));
+    // The hint line of a list across the grid (mel_gc_foot_page): «P+ P−» "Страницы", the counter "1 / 4" at the right
+    // (mel_gc_counter, its group 'counter').
+    $foot = mel_gc_foot_page(array(array('pp', mel_tr($tt['lang'], 'info_pages'))),
+        mel_gc_counter($page + 1, count($pages)));
+    $d = array_merge($d, $foot['defs']);
     $fanart = mel_img($mv['fanart']);
     // Same key set as vendor GCompsFactory::get_window_def().
     return array(
@@ -1234,7 +1218,7 @@ function mel_info_input($in)
         GuiAction::data => array(
             ChangeGCompsActionData::change_defs => array(
                 mel_gc_change('ipages', mel_info_pages_geom($np, $n), GCOMP_TRANSITION_DEFAULT),
-                mel_gc_change('icount', null, GCOMP_TRANSITION_NONE, mel_info_counter($np, $n))),
+                mel_gc_kids_change(mel_gc_counter($np + 1, $n), 'counter')),
             ChangeGCompsActionData::num_steps => MEL_GC_STEPS,
             ChangeGCompsActionData::sel_state => json_encode(array('page' => $np))));
 }

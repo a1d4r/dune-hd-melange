@@ -1631,8 +1631,9 @@ function mel_gc_fields($r, $tt, $addon_side, $top, $bottom, $check = '')
 // rate and the size of a season pack (MEL_K_PX_SECONDARY, text 2), the cache status with its icon (MEL_K_PX_ROW, in
 // the colour of the status), the release group and the source (platform of a WEB-DL, WEBRip or WEB-DLRip), labels
 // MEL_K_PX_CAPTION in text 3; at the poster's bottom the add-on when it fits (a spring of the column, MEL_GC_PH high).
-// Under the poster (-m-, from the same line without one): the name (up to MEL_GC_NAME_LINES lines by fact, step
-// MEL_GC_NAME_LH), then the fields (mel_gc_fields) -s- apart, above the bottom of the card (MEL_GC_CARD_H).
+// Without a poster the column is as high as its facts, the add-on -s- under them (mel_gc_side_h). Under the column
+// (-m-): the name (up to MEL_GC_NAME_LINES lines by fact, step MEL_GC_NAME_LH), then the fields (mel_gc_fields) -s-
+// apart, above the bottom of the card (MEL_GC_CARD_H).
 /**
  * @param MelState $st
  * @param int $sel
@@ -1700,16 +1701,16 @@ function mel_gc_card_box($st, $sel)
     {
         $a = MelKit::stack(array(MelKit::text($tt['addon'], MEL_K_PX_CAPTION, MEL_K_C_TEXT3),
             MelKit::text($addon, MEL_K_PX_ROW, MEL_K_C_TEXT2, array('w' => $sw))), 'xs', 'addon');
-        $addon_side = MelKit::height(array_merge($side, array($a)), array_merge($gaps, array('s'))) <= MEL_GC_PH;
+        $addon_side = !$poster || MelKit::height(array_merge($side, array($a)), array_merge($gaps, array('s'))) <= MEL_GC_PH;
         if ($addon_side)
         {
             array_push($side, MelKit::spring(), $a);
             $gaps[] = 's';
         }
     }
-    $top = mel_gc_card_top($poster, MelKit::stack($side, $gaps, 'side', array('h' => MEL_GC_PH)));
+    $top = mel_gc_card_top($poster, MelKit::stack($side, $gaps, 'side', array('h' => mel_gc_side_h($poster))));
 
-    // Under the poster's place even without a poster: the name and the fields below it.
+    // Under the top (the poster, else the column): the name and the fields below it.
     $name = mel_clean($r['label']);
     if (mb_strlen($name, 'UTF-8') > MEL_GC_NAME_MAX)
         $name = rtrim(mb_substr($name, 0, MEL_GC_NAME_MAX, 'UTF-8')) . "\xE2\x80\xA6";
@@ -1717,8 +1718,8 @@ function mel_gc_card_box($st, $sel)
         array('w' => $w, 'lines' => MEL_GC_NAME_LINES, 'ls' => MEL_GC_NAME_LH - MEL_K_PX_SECONDARY)));
     $check = !empty($r['tier']) && is_array($r['tier_why']) ?
         mel_tier_text($r['tier_why'], (bool) $st['movie']['series'], $tt['lang']) : '';
-    $blocks = array_merge($blocks, mel_gc_fields($r, $tt, $addon_side, MEL_GC_PH + MEL_K_GAP_M + $blocks[1]['bottom'] -
-        $blocks[1]['top'] + MEL_K_GAP_S, MEL_GC_CARD_H - MEL_K_GAP_XS, $check));
+    $blocks = array_merge($blocks, mel_gc_fields($r, $tt, $addon_side, $top['bottom'] - $top['top'] + MEL_K_GAP_M +
+        $blocks[1]['bottom'] - $blocks[1]['top'] + MEL_K_GAP_S, MEL_GC_CARD_H - MEL_K_GAP_XS, $check));
     $gaps = array('m');
     for ($k = 2; $k < count($blocks); $k++)
         $gaps[] = 's';
@@ -1761,6 +1762,17 @@ function mel_gc_cw()
 function mel_gc_side_w($has_poster)
 {
     return mel_gc_cw() - ($has_poster ? MEL_GC_PW + MEL_K_GAP_M : 0);
+}
+
+// The height of that column (MelKit::stack $o['h']): as the poster beside it; without one ($has_poster false) 0, as
+// high as what is in it - one stack from the top, no hole in the place of the poster (owner 11.12.2026).
+/**
+ * @param bool $has_poster
+ * @return int
+ */
+function mel_gc_side_h($has_poster)
+{
+    return $has_poster ? MEL_GC_PH : 0;
 }
 
 // The group 'card' of card $it (mel_gc_card_box, mel_gc_group_box; null: none, the group empty): mel_gc_cw() x
@@ -2094,17 +2106,32 @@ function mel_gc_scr_in($in, $control)
     return $scr;
 }
 
-// The hint line, as wide as the column of the list (MEL_GC_LW) from its left: the hints $items (MelKit::hint; of the
+// The hint line, $w wide (the column of the list, MEL_GC_LW) from its left: the hints $items (MelKit::hint; of the
 // list: mel_gc_hints) at its left, the counter $counter (mel_gc_counter) at its right - one row with a spring. No
-// coordinate: the root of the page sets it (mel_gc_places).
+// coordinate: the root of the page sets it (mel_gc_places, mel_gc_foot_page).
+/**
+ * @param list<array{string, string}> $items
+ * @param MelKitItem $counter
+ * @param int $w
+ * @return MelKitItem
+ */
+function mel_gc_foot($items, $counter, $w = MEL_GC_LW)
+{
+    return MelKit::row(array(MelKit::hint($items), MelKit::spring(), $counter), 'm', 'foot', array('w' => $w));
+}
+
+// The hint line alone (mel_gc_foot of $items and $counter) on the line bottom across the whole dense grid: a page of
+// MEL_GC_PAGE with the place MEL_GC_FOOT only - the hint line of a screen not on the kit (INFO, mel_info_window).
 /**
  * @param list<array{string, string}> $items
  * @param MelKitItem $counter
  * @return MelKitItem
  */
-function mel_gc_foot($items, $counter)
+function mel_gc_foot_page($items, $counter)
 {
-    return MelKit::row(array(MelKit::hint($items), MelKit::spring(), $counter), 'm', 'foot', array('w' => MEL_GC_LW));
+    list(, $w) = MelKit::span('dense', 1, MEL_K_GRID_COLS);
+    return MelKit::page('dense', MEL_GC_PAGE, array(), array(array('id' => MEL_GC_FOOT, 'cols' => array(1, MEL_K_GRID_COLS),
+        'align' => 'fill', 'line' => 'bottom', 'blocks' => array(mel_gc_foot($items, $counter, $w)))));
 }
 
 // The dense page of a list (MelKit::page of MEL_GC_PAGE: mel_gc_window, mel_lpv_window), its places in the order they
