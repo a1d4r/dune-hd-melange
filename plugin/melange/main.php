@@ -86,11 +86,12 @@ define('MEL_DELAY_INPUT', 10000);
 require_once dirname(__FILE__) . '/voices.php';
 require_once dirname(__FILE__) . '/voices_parse.php';
 require_once dirname(__FILE__) . '/view_gcomps.php';
-// The UI kit over gcomps.php, one class MelKit in three files: its layout core (text, icon, row, stack), its components
-// and the builders of the screens.
+// The UI kit over gcomps.php, one class MelKit in four files: its layout core (text, icon, row, stack), its components,
+// the builders of the screens and its windows.
 require_once dirname(__FILE__) . '/kit_layout.php';
 require_once dirname(__FILE__) . '/kit_comp.php';
 require_once dirname(__FILE__) . '/kit.php';
+require_once dirname(__FILE__) . '/kit_win.php';
 // The overlay of a GComps screen (the side panel, a dialog, a wait of our own): its open, close and state.
 require_once dirname(__FILE__) . '/kit_ovl.php';
 // The side panel on the right of a GComps screen: its keys, state and changes over the builders of kit.php.
