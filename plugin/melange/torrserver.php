@@ -314,7 +314,7 @@ function mel_ts_season_re($n)
     return MEL_TS_SEASON_MARK . '0*' . $n . '(?![0-9])|(?<![0-9])0*' . $n . '[ ._\-]*сезон';
 }
 
-// A folder of the path names season $s ("Season 1", "S01", "1 сезон"); $s
+// A folder of the path names season $s ("Season 1", "S01", "1 сезон"; season 0 - "Specials" too); $s
 // null: any season.
 /**
  * @param string $path
@@ -323,7 +323,8 @@ function mel_ts_season_re($n)
  */
 function mel_ts_dir_season($path, $s)
 {
-    return preg_match('/' . mel_ts_season_re($s === null ? '[0-9]{1,3}' : strval($s)) . '/iu', mel_ts_dirname($path)) === 1;
+    $re = mel_ts_season_re($s === null ? '[0-9]{1,3}' : strval($s)) . ($s === 0 ? '|(?<![a-z])specials?(?![a-z])' : '');
+    return preg_match('/' . $re . '/iu', mel_ts_dirname($path)) === 1;
 }
 
 // The one season the folder name $dir names: "S2", "Season 2", "2 сезон",

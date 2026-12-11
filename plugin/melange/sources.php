@@ -20,30 +20,33 @@ function mel_src_now($st)
 }
 
 // The ready profiles of settings.json of the operation (Mel::$settings profiles) in their order; $lp_only - of Lampac
-// only (a title of no IMDb and no TMDB has no releases, mel_rel_id; owner 19.11.2026).
+// only (a title of no IMDb and no TMDB has no releases, mel_rel_id; owner 19.11.2026); $no_lp - none of Lampac (an
+// episode it has not, mel_lpv_ep_on).
 /**
  * @param bool $lp_only
+ * @param bool $no_lp
  * @return list<MelSourceState>
  */
-function mel_src_ready($lp_only = false)
+function mel_src_ready($lp_only = false, $no_lp = false)
 {
     $r = array();
     foreach (Mel::$settings['profiles'] as $p)
     {
-        if ($p['ready'] && (!$lp_only || $p['kind'] === 'lampac'))
+        if ($p['ready'] && (!$lp_only || $p['kind'] === 'lampac') && (!$no_lp || $p['kind'] !== 'lampac'))
             $r[] = $p;
     }
     return $r;
 }
 
-// "Источник" in MENU of a list: two ready profiles or more, of any kind ($lp_only: of Lampac).
+// "Источник" in MENU of a list: two ready profiles or more, of any kind ($lp_only: of Lampac; $no_lp: none of it).
 /**
  * @param bool $lp_only
+ * @param bool $no_lp
  * @return bool
  */
-function mel_src_in_menu($lp_only = false)
+function mel_src_in_menu($lp_only = false, $no_lp = false)
 {
-    return count(mel_src_ready($lp_only)) >= 2;
+    return count(mel_src_ready($lp_only, $no_lp)) >= 2;
 }
 
 // The icon of the kit of a source of kind $kind (mel_profile_kind): the one table of the submenu "Источник" and of the
@@ -59,7 +62,7 @@ function mel_src_icon($kind)
 }
 
 // The submenu "Источник" of a side panel (mel_src_item), as mel_src_popup of a popup menu: the ready profiles in their
-// order ($lp_only: those of Lampac, mel_src_ready), each by its name with the icon of its kind (mel_profile_kind), to
+// order ($lp_only: those of Lampac, $no_lp: none of it; mel_src_ready), each by its name with the icon of its kind (mel_profile_kind), to
 // $control of $params with p (its id) and n (its name for the dialog); the one of id $now picked ('' none); under the
 // lines where the list is set. Fewer than two ready (mel_src_in_menu): null.
 /**
@@ -68,14 +71,15 @@ function mel_src_icon($kind)
  * @param array<string, string> $params
  * @param string $now
  * @param bool $lp_only
+ * @param bool $no_lp
  * @return MelKpSubDesc|null
  */
-function mel_src_panel($lang, $control, $params, $now = '', $lp_only = false)
+function mel_src_panel($lang, $control, $params, $now = '', $lp_only = false, $no_lp = false)
 {
-    if (!mel_src_in_menu($lp_only))
+    if (!mel_src_in_menu($lp_only, $no_lp))
         return null;
     $items = array();
-    foreach (mel_src_ready($lp_only) as $p)
+    foreach (mel_src_ready($lp_only, $no_lp) as $p)
         $items[] = array('id' => 'src_' . $p['id'], 'label' => $p['name'],
             'icon' => mel_src_icon($p['kind']), 'picked' => $p['id'] === $now,
             'act' => mel_input($control, array_merge($params, array('p' => $p['id'], 'n' => $p['name']))));
@@ -106,17 +110,19 @@ function mel_src_item($lang, $control, $params, $now = '', $lp_only = false)
 // The item of the sources of the panel "Действия" of the own card, to $control of $params with p (the id of a profile)
 // and n (its name for the dialog): two ready profiles or more - "Смотреть из" with the submenu of them (mel_src_panel
 // under this title; none picked: no list is open yet); one, of a title with a copy on the disk ($lib: "Смотреть" plays
-// the file; owner 18.11.2026) - "Смотреть из «<name>»", its list at once; else none.
+// the file; owner 18.11.2026) - "Смотреть из «<name>»", its list at once; else none. $no_lp: the profiles of Lampac
+// left out (an episode it has not, mel_lpv_ep_on).
 /**
  * @param string $lang
  * @param string $control
  * @param array<string, string> $params
  * @param bool $lib
+ * @param bool $no_lp
  * @return list<MelKpItem>
  */
-function mel_src_watch_kp($lang, $control, $params, $lib)
+function mel_src_watch_kp($lang, $control, $params, $lib, $no_lp = false)
 {
-    $ready = mel_src_ready();
+    $ready = mel_src_ready(false, $no_lp);
     if ($lib && count($ready) === 1)
     {
         $p = $ready[0];
@@ -124,7 +130,7 @@ function mel_src_watch_kp($lang, $control, $params, $lib)
             'icon' => 'k_icon_layers',
             'act' => mel_input($control, array_merge($params, array('p' => $p['id'], 'n' => $p['name'])))));
     }
-    $menu = mel_src_panel($lang, $control, $params);
+    $menu = mel_src_panel($lang, $control, $params, '', false, $no_lp);
     if (!$menu)
         return array();
     $menu['title'] = mel_tr($lang, 'src_watch');

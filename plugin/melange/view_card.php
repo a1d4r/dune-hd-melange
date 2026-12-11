@@ -1351,6 +1351,7 @@ function mel_oc_mark_post($key, $c)
 // "Смотреть из" of "Действия" of card $c ($key) at place $pos of layout $l (mel_src_watch_kp: two ready profiles or
 // more - its submenu of them): card_src of the card with the profile, of an episode in focus in the row its s and e;
 // none without "Смотреть" (mel_oc_can_watch) and on a strip of posters or of the cast (the title there is another one).
+// Of an episode Lampac has not (a special, mel_lpv_ep_on) no profile of Lampac.
 // A movie with a copy on the disk, a series with one of an episode (C4: "Смотреть" may play a file): of one ready
 // profile too, "Смотреть из «<name>»" to its list at once.
 /**
@@ -1365,9 +1366,10 @@ function mel_oc_src_items($key, $c, $l, $pos)
     if (!mel_oc_can_watch($c) || mel_oc_strip_on($l, $pos) !== '')
         return array();
     $p = array('c' => $key);
-    if ($pos['z'] === 'row')
+    $row = $pos['z'] === 'row';
+    if ($row)
         $p += array('s' => strval($pos['s']), 'e' => strval($pos['e']));
-    return mel_src_watch_kp($c['ui'], 'card_src', $p, mel_oc_has_lib($l));
+    return mel_src_watch_kp($c['ui'], 'card_src', $p, mel_oc_has_lib($l), $row && !mel_lpv_ep_on($pos['s'], $pos['e']));
 }
 
 // The panel "Действия" of card $c ($key) at place $pos of layout $l (owner 27.11.2026), three groups: of what

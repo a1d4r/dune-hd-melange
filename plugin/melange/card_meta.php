@@ -693,8 +693,11 @@ function mel_cm_get($t)
         mel_cin_save($m['imdb'], $m['cin']);
     mel_cpm_of_card($t, $m['tile']);
     $eps = mel_cm_eps_count($m);
-    mel_log(sprintf('card: meta %s: imdb %s, %d seasons, %d episodes, %d seasons out, %d actors, %d directors, %d writers, %d creators, collection %s',
-        $key, $m['imdb'] !== '' ? $m['imdb'] : 'none', count($m['seasons']), $eps, count($m['season_numbers']),
+    // Seasons with no season 0, its episodes apart (as the log of the pairs, mel_cm_pairs).
+    $sp = isset($m['seasons'][0]) ? count($m['seasons'][0]) : 0;
+    mel_log(sprintf('card: meta %s: imdb %s, %d seasons, %d specials, %d episodes, %d seasons out, %d actors, %d directors, %d writers, %d creators, collection %s',
+        $key, $m['imdb'] !== '' ? $m['imdb'] : 'none', count($m['seasons']) - ($sp > 0 ? 1 : 0), $sp, $eps,
+        count($m['season_numbers']),
         count($m['cast']), count($m['directors']), count($m['writers']), count($m['creators']),
         $m['collection']['id'] !== '' ? $m['collection']['id'] : 'none'));
     if ($eps > MEL_CM_KEEP_EPS)
