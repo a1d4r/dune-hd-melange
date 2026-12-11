@@ -221,20 +221,34 @@ On the Dune:
 
 ## Log
 
-The log shows what went wrong; attach it to an Issue.
+The log shows the developer what went wrong. Send it **before** rebooting the Dune: after a reboot the log starts over.
 
-On the main screen of the settings page, open **"Log"** and press **"Download the log"**. Download it **before** rebooting the Dune: after a reboot the log starts over.
+1. Open **"Apps"** → **"Melange"** (or the gear in the catalog) and press **"Send the log"**. In the catalog and the TV tab the same item is also the last one in the **POP UP** menu.
 
-<img src="../screenshots/troubleshooting-log.jpg" alt="Log screen of the settings page: Download the log button" width="300">
+   <img src="../screenshots/troubleshooting-log-dune.jpg" alt="Melange settings screen on the Dune, focus on Send the log" width="100%">
+
+2. Press **"Send"**.
+
+   <img src="../screenshots/troubleshooting-log-confirm.jpg" alt="Send the log to the developer? window with Send and Cancel buttons" width="100%">
+
+3. In a few seconds a code appears. Give it to the developer ([Where to write](#where-to-write)).
+
+   <img src="../screenshots/troubleshooting-log-code.jpg" alt="The log is sent window with the code" width="100%">
+
+From a phone: on the settings page open **"Log"**, write what happened if you like, and press **"Send the log"**; the code appears under the button. If you need the file itself, press **"Download the log"**.
+
+<img src="../screenshots/troubleshooting-log.jpg" alt="Log screen of the settings page: Download the log, the What happened field and the Send the log button" width="300">
+
+The log is kept for 30 days; only the developer can read it by the code.
 
 **What is in the log:** the Melange version, the Dune model and firmware, the selected AIOStreams, JacRed and TorrServer servers, what Melange did since the Dune was last switched on (which movies were opened, how many releases came, errors) and the end of the Dune shell log.
 
 **What is hidden:** the serial number, MAC and IP addresses, names of computers on your home network, keys, passwords, tokens, the logins of network folders (SMB), the addresses of AIOStreams configs and of your own servers (JacRed, AIOStreams, TorrServer, torrent clients), playback links with Debrid tokens. Other links keep only the server.
 
-Before sending, look the file over: it has the titles of the movies and episodes you opened, and the shell log also has the names of your favorites shortcuts, the list of installed plugins and apps, and catalog movie IDs.
+**What is not hidden:** the titles of the movies and episodes you opened, and in the shell log also your Favorites shortcuts, the list of installed plugins and apps, and catalog movie IDs. To look it over first, download the log from a phone and attach the file.
 
 ## Where to write
 
-- Bugs: open an Issue on GitHub: https://github.com/a1d4r/dune-hd-melange/issues. Describe what you did and what went wrong, and attach the log.
+- Bugs: open an Issue on GitHub: https://github.com/a1d4r/dune-hd-melange/issues. Describe what you did and what went wrong, and give the log code (or attach the log file).
 
 Next: [Known limitations](limitations.en.md) · [Contents](README.en.md)

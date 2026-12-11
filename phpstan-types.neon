@@ -102,7 +102,9 @@ parameters:
         # A source profile (mel_profile_ok, source_profiles.php; v2): a config of Melange (Debrid, Торренты) with its keys, an own config, each with its JacRed, or Lampac.
         MelProfile: 'array{id: string, name: string, base: string, mode: string, tpl: string, jacred: string, jacred_own_url: string, jacred_own_key: string, conf: MelConf|null, rd_key: string, tb_key: string}|array{id: string, name: string, url: string, jacred: string, jacred_own_url: string, jacred_own_key: string}|array{id: string, name: string, lampac_url: string, lampac_token: string, lampac_as_lampa: bool, lampac_sources: list<MelLpChoice>}'
         # The sources with their state (mel_sources_state, source_profiles.php).
-        MelSourcesState: "array{list: list<array{id: string, name: string, kind: string, main: bool, st: 'ok'|'key'|'conf', ready: bool}>, order: list<int>, ready: bool, now: int}"
+        # A source with its state (mel_sources_state, source_profiles.php; the profiles of MelOpSettings).
+        MelSourceState: "array{id: string, name: string, kind: string, main: bool, st: 'ok'|'key'|'conf', ready: bool}"
+        MelSourcesState: 'array{list: list<MelSourceState>, order: list<int>, ready: bool, now: int}'
         # settings.json as read (mel_settings_read, common.php).
         MelSettings: '''
             array{
@@ -173,7 +175,7 @@ parameters:
                 cat_imdb_movie: int|null,
                 cat_imdb_series: int|null,
                 debrid_main: string,
-                profiles: list<array{id: string, name: string, kind: string, ready: bool}>,
+                profiles: list<MelSourceState>,
                 prof: string,
                 lp_prof: string,
                 main: string,
@@ -380,6 +382,9 @@ parameters:
         # A config the page could not make, as the settings screen reads it (data_dir/aio_fail, mel_setup_fail_read of
         # view_setup.php): its id, tip (template, later, '' none), the code of AIOStreams, the reason for the screen, the line for the log.
         MelSetupFail: 'array{id: string, tip: string, code: string, msg: string, log: string}'
+        # The send of the log going on (MelSlog::$job, send_log.php): its id, the answer file of the CGI, time() of the
+        # start, where it was asked (setup, catalog, tv).
+        MelSlogJob: 'array{id: string, out: string, t0: int, from: string}'
         # The record of a GComps screen under an overlay (kit_ovl.php): its owner, action map, timer and sel_state; the shade
         # of the dialogs and waits over it with none of their own (dim_strong: the own card).
         MelOvlScreen: 'array{owner: string, map: array<string, MelAction>, timer: array<string, int>|null, sel: string|null, dim?: string}'

@@ -55,8 +55,9 @@ require_once dirname(__FILE__) . '/online_voices.php';
 require_once dirname(__FILE__) . '/online_play.php';
 // TorrServer in the player: the window of its numbers with INFO.
 require_once dirname(__FILE__) . '/ts_info.php';
-// Rows of a list at most: our own cap, not only the AIOStreams config.
-define('MEL_MAX_ROWS', 100);
+// Rows of a list at most: our own cap, not only the AIOStreams config. Under 1000: the row of an action of a line
+// (gc_info, the menu of TorrServer) is of 3 digits at most.
+define('MEL_MAX_ROWS', 500);
 // A bigger AIOStreams reply (decoded) is cut off while it loads: the tree of
 // json_decode takes ~9.5 MB a MB of it, a 6 MB reply peaks at ~78 MB of the
 // 128 MB limit (64-bit PHP, play_action -> get_folder_view).
@@ -100,6 +101,8 @@ require_once dirname(__FILE__) . '/kit_dlg.php';
 require_once dirname(__FILE__) . '/kit_scr.php';
 require_once dirname(__FILE__) . '/view_info.php';
 require_once dirname(__FILE__) . '/view_setup.php';
+// «Отправить лог»: the send of the log through the CGI of the page, its window, wait and items of POP UP.
+require_once dirname(__FILE__) . '/send_log.php';
 // The catalog: client, ENTER on a tile, its screens.
 require_once dirname(__FILE__) . '/catalog.php';
 require_once dirname(__FILE__) . '/catalog_card.php';
@@ -177,10 +180,11 @@ class Mel
     // same: mel_ht_now; 'cat_imdb_movie', 'cat_imdb_series' too.
     // 'debrid_main' - the main Debrid service (mel_debrid_main_read): of a file cached on
     // several, the copy of it plays (mel_list_state, mel_play); '' - the first in the reply.
-    // 'profiles' - the source profiles (v2) in their order for MENU of a list: id, name, kind (mel_profile_kind), ready
-    // (mel_profile_ready). 'prof', 'lp_prof' - the ids of the pair of profiles of the operation (mel_profile_pair: of
-    // releases, of Lampac; '' none): 'base' and the rest are of the first, 'lp' and 'lp_src' of the second. 'main' - the
-    // id of the main profile ('' none), 'ready' - a profile ready there. 'made' - the config of Melange in use: array('base', 'mode', 'conf' - MelConf),
+    // 'profiles' - the source profiles (v2) in their order for MENU of a list: the list of mel_sources_state (id, name,
+    // kind, main - bool, this one is the main profile; ready...). 'prof', 'lp_prof' - the ids of the pair of profiles of
+    // the operation (mel_profile_pair: of releases, of Lampac; '' none): 'base' and the rest are of the first, 'lp' and
+    // 'lp_src' of the second. 'main' - the id of the main profile ('' none; not the bool 'main' of a profile in
+    // 'profiles'), 'ready' - a profile ready there. 'made' - the config of Melange in use: array('base', 'mode', 'conf' - MelConf),
     // null for none or the own one (the migrations of mel_mig_run). 'lp' - the Lampac of "Онлайн"
     // (mel_lp_base, view_online.php), '' off; its host "<lampac>" in the log ('hosts'). 'lp_src' - lampac_sources
     // of the settings: the sources of the online list found and the choice of them (mel_lpv_srcs_pick). 'lp_auth' - the
@@ -249,6 +253,10 @@ class Mel
     // on screen (a lazy episode, mel_next): its timer finds it by rid.
     /** @var MelState|null */
     public static $tswait = null;
+    // The columns of the list of releases counted last, with their key (mel_gc_cols_full, mel_gc_cols_key): a full
+    // view of a list of the same key takes them. Not in MelState: a key more there and PHPStan generalizes its unions.
+    /** @var array{string, MelGcCols}|null */
+    public static $gc_cols_memo = null;
     // The row and the map "episode -> file" of the last start through TorrServer:
     // the episodes of the map go without AIOStreams (mel_ts_pack_state). Memory of
     // php_server only: the magnet of a private tracker carries a passkey.
@@ -1002,14 +1010,7 @@ function mel_op_settings($s, $rel = '', $lp = '')
     list($sort, $rev) = mel_sort_read();
     $conf = $v['source'] === 'own' ? null : mel_settings_conf($v);
     $lpb = mel_lp_base($v);
-    $profiles = array();
-    $ready = false;
-    foreach ($s['profiles'] as $p)
-    {
-        $profiles[] = array('id' => $p['id'], 'name' => $p['name'], 'kind' => mel_profile_kind($p),
-            'ready' => (bool) mel_profile_ready($p));
-        $ready = $ready || mel_profile_ready($p);
-    }
+    $state = mel_sources_state($s);
     $m = mel_profile_main($s);
     return array(
         // The stream URL is <base>/stream/...: the base keeps its trailing slash.
@@ -1037,11 +1038,11 @@ function mel_op_settings($s, $rel = '', $lp = '')
         'cat_imdb_movie' => $s['cat_imdb_movie'],
         'cat_imdb_series' => $s['cat_imdb_series'],
         'debrid_main' => mel_debrid_main_read(mel_data_dir()),
-        'profiles' => $profiles,
+        'profiles' => $state['list'],
         'prof' => $rel >= 0 ? $s['profiles'][$rel]['id'] : '',
         'lp_prof' => $lp >= 0 ? $s['profiles'][$lp]['id'] : '',
         'main' => $m >= 0 ? $s['profiles'][$m]['id'] : '',
-        'ready' => $ready,
+        'ready' => $state['ready'],
         'made' => $conf ? array('base' => mel_settings_base($v), 'mode' => $v['aio_mode'], 'conf' => $conf) : null,
         'lp' => $lpb,
         'lp_src' => $v['lampac_sources'],
@@ -2065,8 +2066,6 @@ function mel_folder_view($media_url, $sel_state)
     // none: the main screen under it keeps its own, its ticks wait for those of that screen (mel_pg_tick).
     mel_pg_view_asked($media_url);
     mel_mlv_view_asked($media_url);
-    // The settings screen shown is under this one from now: no ticks of it (mel_setup_view_asked).
-    mel_setup_view_asked($media_url);
     // The settings screen by its address (mel_setup_params); a first run: the settings in place of the catalog until
     // a source is ready (v2: Lampac alone too).
     $setup = mel_setup_params($media_url);
@@ -2924,6 +2923,8 @@ function mel_handle_user_input($in)
         return mel_dlg_input($in, $control);
     if ($control === 'ks_key' || $control === 'ks_tick')
         return mel_ks_input($in, $control);
+    if ($control === 'slog_ask' || $control === 'slog_go')
+        return mel_slog_input($in, $control);
     if ($control === 'info_page')
         return mel_info_input($in);
     if ($control === 'next')

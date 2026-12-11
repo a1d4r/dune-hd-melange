@@ -9,7 +9,7 @@
 //
 // The keys of the screen (mel_setup_scr; RETURN is the shell's): UP and DOWN move the focus among the buttons
 // (setup_move), ENTER presses the one in focus (setup_enter, mel_setup_press). The focus is the key of its button
-// (open, relink, quick), the sel_state of the screen: the buttons change with the state of the sources. The screen has
+// (open, relink, quick, slog), the sel_state of the screen: the buttons change with the state of the sources. The screen has
 // an overlay (kit_ovl.php; its owner is its media_url, the param u of every input of its own, mel_setup_own): its
 // errors and messages are the dialogs of ours over it (mel_dlg_of, main.php), «Сменить ссылку» asks in one (mel_ask)
 // and then changes the code and the address in place.
@@ -21,8 +21,8 @@
 // of the screen it reads the signature of settings.json alone (one stat; with the code on the screen web_token too:
 // its link may be dead; while it waits for the config of a save, data_dir/aio_fail too: the page could not make it,
 // said by a window, mel_setup_fail) and logs nothing; settings.json itself is read at every operation of the plugin
-// all the same (mel_settings_load). Under another screen (MelSetup::$under) the shell sends the screen no tick; back on top, its
-// tick or a key of it goes on.
+// all the same (mel_settings_load). The shell sends no tick to a folder under another screen; back on top, it starts the
+// count of its timer anew (a tick 1.5 s after the return, r25), a usual one.
 
 // The config of AIOStreams the quick setup makes (mel_conf_create; its request:
 // mel_user_req of main.php): shared with the settings page. Plain PHP, no firmware API.
@@ -61,12 +61,6 @@ class MelSetup
     // record. Memory of php_server only.
     /** @var MelSetupShown|null */
     public static $shown = null;
-    // The settings screens another screen was asked over (mel_setup_view_asked), by media_url. The shell sends no
-    // tick to a folder under another; it keeps the timer and sends one tick when the folder is on top again. That
-    // tick, a key of the screen (Back asks no view) or its view takes it out; the key sets the timer again
-    // (mel_setup_input).
-    /** @var array<string, bool> */
-    public static $under = array();
     // The media_url of the settings screen replaced last by the catalog (mel_setup_apply), '' none: the shell shows
     // the catalog there now, a key or a tick of that screen sent before is not done (mel_setup_input). Its view asked
     // again (the same address, the settings in place of the catalog anew): '' again.
@@ -163,8 +157,8 @@ function mel_setup_st_keys($st)
 // shown that lacks a key. The name of a source in a line of the status and in the note is cut to leave the rest of
 // the text whole (mel_setup_named). The buttons, each with its key
 // 'key' (what ENTER on it does: mel_setup_press) and no state (the focus: mel_setup_cur, mel_setup_defs): a ready
-// source - open, «Открыть каталог», and relink, «Сменить ссылку»; none ready - quick, «Быстрая настройка: торренты»,
-// alone.
+// source - open, «Открыть каталог», and relink, «Сменить ссылку»; none ready - quick, «Быстрая настройка: торренты»;
+// either way slog, «Отправить лог» (send_log.php), last.
 /**
  * @param MelSourcesState $state
  * @param array<string, mixed> $phone
@@ -221,6 +215,7 @@ function mel_setup_desc($state, $phone, $lang)
     else
         $v['buttons'] = array(array('key' => 'quick', 'label' => mel_tr($lang, 'setup_quick'), 'icon' => 'k_icon_zap',
             'caption' => mel_tr($lang, 'setup_quick_hint')));
+    $v['buttons'][] = array('key' => 'slog', 'label' => mel_tr($lang, 'slog_item'), 'icon' => 'k_icon_files');
     $v['phone'] = $phone;
     return $v;
 }
@@ -317,16 +312,6 @@ function mel_setup_phone($lang, &$why = null, $ip = null, &$tok = null)
         'mark' => mel_tr($lang, 'setup_bookmark'));
 }
 
-// $url is the media_url of a settings screen (mel_setup_params).
-/**
- * @param mixed $url
- * @return bool
- */
-function mel_setup_is($url)
-{
-    return mel_setup_params($url) !== null;
-}
-
 // The button of key $key of description $v (mel_setup_desc): its index, -1 - it has none such (the buttons changed
 // with the sources, a key of another screen). The one place the focus is told.
 /**
@@ -345,7 +330,8 @@ function mel_setup_cur($v, $key)
 }
 
 // sel_state $raw of the shell -> the key of the button in focus (the sel_state of the screen is that key alone: the
-// sets of its buttons, open and relink or quick, share none); not one: ''.
+// sets of its buttons, open and relink or quick, share slog alone - the focus on it stays when the set changes); not
+// one: ''.
 /**
  * @param mixed $raw
  * @return string
@@ -407,8 +393,8 @@ function mel_setup_named($tpl, $name, $what)
 //                 ends with a text);
 //               -m- (under a list that ends with a chip -l-) the buttons one under another from the left of the
 //               column, {id}_b0 -s- {id}_b1 … (button), under a button -s- its caption {id}_c<n> (MEL_K_PX_CAPTION,
-//               text 2, from the left of the column), under a caption the next button -xs-: under a text a gap is a
-//               step less than under a plate, its bottom has the descenders.
+//               text 2, from the left of the column), under a caption the next button -s- too: the gap between two
+//               buttons, a caption or none.
 //               The title, its lines and the note are one line each, cut with «…» at their width;
 //   {id}_phone  the block of the phone, as wide as the code (MEL_K_SETUP_QR), its right on the right margin, from the
 //               line content down: the title {id}_ph_title (MEL_K_PX_STATUS_TITLE, text 1) -xs- the caption
@@ -484,7 +470,8 @@ function mel_setup_screen($v)
     $bs = isset($v['buttons']) && is_array($v['buttons']) ? array_values($v['buttons']) : array();
     foreach ($bs as $i => $b)
     {
-        $cg[] = MelKit::under(end($col), $i ? 's' : 'l');
+        // Between two buttons s, a caption between them or not; under the status the step less under a text.
+        $cg[] = $i ? 's' : MelKit::under(end($col), 'l');
         $col[] = MelKit::group("{$p}_b$i", MelKit::button((string) $b['label'], isset($b['icon']) ? (string) $b['icon']
             : '', isset($b['state']) ? (string) $b['state'] : ''));
         $cap = isset($b['caption']) ? (string) $b['caption'] : '';
@@ -571,8 +558,8 @@ function mel_setup_defs($v, $i)
 
 // The record of the settings screen $url of description $v with the focus on button $i (MelOvlScreen, kit_ovl.php),
 // of its view and of what opens over it alike: owner its media_url; its action map - UP and DOWN (setup_move), ENTER
-// (setup_enter: "Please wait" of the shell at once when it is the quick setup, a request to the internet; that button
-// is the only one of its state), the tick of its timer (setup_tick; its show_dialog_delay over any tick, as of a
+// (setup_enter: "Please wait" of the shell at once when the focus is on the quick setup, a request to the internet: the
+// map changes with the focus, mel_setup_redraw), the tick of its timer (setup_tick; its show_dialog_delay over any tick, as of a
 // wait: no "Please wait" when it makes a code), each with u, its media_url (the gate of the overlay knows the keys and
 // the tick of the screen by it), the keys Fav 2, Fav 1 and search mel_mlv_keys adds, no RETURN (the shell leaves the
 // screen by it), no colour keys; its timer, off while an overlay is open; its sel_state, the key of the button in
@@ -586,7 +573,7 @@ function mel_setup_defs($v, $i)
 function mel_setup_scr($url, $v, $i)
 {
     $k = array('u' => $url);
-    $quick = mel_setup_cur($v, 'quick') >= 0;
+    $quick = $v['buttons'][$i]['key'] === 'quick';
     $map = array(
         GUI_EVENT_KEY_UP => mel_input('setup_move', $k + array('d' => 'up')),
         GUI_EVENT_KEY_DOWN => mel_input('setup_move', $k + array('d' => 'down')),
@@ -596,7 +583,7 @@ function mel_setup_scr($url, $v, $i)
         'timer' => array(GuiTimerDef::delay_ms => MEL_SETUP_TICK_MS), 'sel' => $v['buttons'][$i]['key']);
 }
 
-// The settings screen $url (mel_setup_is) with the focus of $sel_state of the shell (none, a fresh open, or a button
+// The settings screen $url (mel_setup_params) with the focus of $sel_state of the shell (none, a fresh open, or a button
 // it has no more: the first button): its description read now (mel_setup_read) and kept as the one shown, the overlay
 // it had gone (mel_ovl_drop: the close would put back the map of the old view), the slot of the overlay last; its
 // timer (mel_setup_tick).
@@ -615,7 +602,6 @@ function mel_setup_folder_view($url, $sel_state = null)
         'fail' => mel_setup_fail_id());
     if (MelSetup::$gone === $url)
         MelSetup::$gone = '';
-    unset(MelSetup::$under[$url]);
     mel_ovl_drop($url);
     $scr = mel_setup_scr($url, $v, $i);
     $defs = mel_setup_defs($v, $i);
@@ -633,14 +619,14 @@ function mel_setup_folder_view($url, $sel_state = null)
 }
 
 // The controls of the own inputs of the settings screen (mel_setup_scr_in): the keys and the tick of its map,
-// «Сменить» of its window «Сменить ссылку» and the OK of the window of its quick setup or of a config not made (after
-// the close). Each carries u, the media_url of the screen.
+// «Сменить» of its window «Сменить ссылку», «Отправить» of its window «Отправить лог» and the OK of the window of its
+// quick setup or of a config not made (after the close). Each carries u, the media_url of the screen.
 /**
  * @return list<string>
  */
 function mel_setup_own()
 {
-    return array('setup_move', 'setup_enter', 'setup_tick', 'setup_relink_do', 'setup_refresh');
+    return array('setup_move', 'setup_enter', 'setup_tick', 'setup_relink_do', 'setup_refresh', 'setup_slog_go');
 }
 
 // The record kept of the settings screen $url as it is shown (MelSetup::$shown), null: none of this screen
@@ -666,7 +652,7 @@ function mel_setup_shown($url)
 function mel_setup_scr_in($in, $control)
 {
     $url = mel_catv_in($in, 'u');
-    if (!in_array($control, mel_setup_own(), true) || !mel_setup_is($url))
+    if (!in_array($control, mel_setup_own(), true) || mel_setup_params($url) === null)
         return null;
     $kept = mel_setup_shown($url);
     $v = $kept ? $kept['v'] : mel_setup_desc(mel_sources_state(mel_settings_read_logged()), array(), mel_catv_lang());
@@ -779,40 +765,18 @@ function mel_setup_now($url, $raw, $arm = false)
     return mel_setup_apply($url, $raw, $sig, mel_sources_state(mel_settings_read_logged()), $arm);
 }
 
-// The timer of the settings screen $url of record $kept (MelSetup::$shown) again, then $post (null: nothing else): its
-// map and its timer (the timer of the shell is one-shot), by the sel_state $raw of the shell.
+// The timer of the settings screen $url of record $kept (MelSetup::$shown) again: its map and its timer (the timer of
+// the shell is one-shot), by the sel_state $raw of the shell.
 /**
  * @param string $url
  * @param MelSetupShown $kept
  * @param mixed $raw
- * @param MelAction|null $post
  * @return MelAction
  */
-function mel_setup_arm($url, $kept, $raw, $post = null)
+function mel_setup_arm($url, $kept, $raw)
 {
     $scr = mel_setup_scr($url, $kept['v'], max(0, mel_setup_cur($kept['v'], mel_setup_sel_in($raw))));
-    return mel_ovl_behaviour($scr['map'], $scr['timer'], $post);
-}
-
-// A screen of Melange $url is asked of get_folder_view (mel_folder_view): the settings screen shown is under it from
-// now (MelSetup::$under) - unless it is that screen itself, or the catalog under it (its from: read again by its own
-// tick, mel_setup_apply, the settings still on top).
-/**
- * @param string $url
- * @return void
- */
-function mel_setup_view_asked($url)
-{
-    $kept = MelSetup::$shown;
-    if (!$kept || $kept['url'] === $url || isset(MelSetup::$under[$kept['url']]))
-        return;
-    $p = mel_setup_params($kept['url']);
-    if (isset($p['from']) && $p['from'] === $url)
-        return;
-    // The addresses of the screens left under: a few, the oldest out.
-    if (count(MelSetup::$under) >= 8)
-        array_shift(MelSetup::$under);
-    MelSetup::$under[$kept['url']] = true;
+    return mel_ovl_behaviour($scr['map'], $scr['timer'], null);
 }
 
 // data_dir/aio_fail (the page: mel_cgi_aio_fail) -> array(id: 8 hex, tip: template, later or '' (none; not known
@@ -971,7 +935,8 @@ function mel_setup_tick($url, $raw)
 // ENTER on the button of key $key of the settings screen $url ($raw: the sel_state of the shell): open - over a
 // catalog ("setup::<catalog>") back to it, as RETURN does (close_and_run), else (the icon, a card or "TV": none
 // under the screen; a first run) the catalog opened, as the icon of Melange does; relink - the window that asks
-// (mel_setup_relink); quick - the quick setup (mel_setup_quick), in this very input: the settings read again first -
+// (mel_setup_relink); slog - the window that asks before the send of the log (mel_slog_ask), «Отправить» then
+// setup_slog_go; quick - the quick setup (mel_setup_quick), in this very input: the settings read again first -
 // a source ready already (saved on the page, the screen not redrawn yet) - nothing added, the screen brought to them
 // (mel_setup_apply).
 /**
@@ -990,6 +955,8 @@ function mel_setup_press($url, $key, $raw)
             mel_catv_open_act('catalog', '%tr%plugin_caption');
     if ($key === 'relink')
         return mel_setup_relink($url);
+    if ($key === 'slog')
+        return mel_slog_ask('setup_slog_go', array('u' => $url), mel_catv_lang());
     if ($key !== 'quick')
         return null;
     $sig = mel_settings_sig();
@@ -1389,7 +1356,7 @@ function mel_setup_input($in, $control)
     if (in_array($control, mel_setup_own(), true))
     {
         $u = mel_catv_in($in, 'u');
-        if (!mel_setup_is($u))
+        if (mel_setup_params($u) === null)
             return null;
         // Sent before the screen was replaced by the catalog, or before the map of its overlay was applied (the
         // gate of the overlay stops the keys and the tick of its map; here the inputs that come after a window too:
@@ -1401,28 +1368,18 @@ function mel_setup_input($in, $control)
             return null;
         }
         $raw = isset($in->parent_sel_state) ? $in->parent_sel_state : null;
-        $under = isset(MelSetup::$under[$u]);
         if ($control === 'setup_tick')
-        {
-            // A tick: the screen is on top (the shell sends none to a folder under another).
-            unset(MelSetup::$under[$u]);
             return mel_setup_tick($u, $raw);
-        }
         if ($control === 'setup_relink_do')
             return mel_setup_relink_do($u, $raw);
+        // «Отправить» of the window «Отправить лог», after its close: the start and the wait over the screen (an own
+        // input of a settings screen, above: it has a record).
+        if ($control === 'setup_slog_go')
+            return mel_slog_go('setup', mel_setup_scr_in($in, $control));
         // The OK of the window of the quick setup done or of a config not made, after its close.
         if ($control === 'setup_refresh')
             return mel_setup_now($u, $raw);
-        // A key: the screen is on top (Back to it asks no view of it).
-        unset(MelSetup::$under[$u]);
-        $a = mel_setup_key($u, $control, $raw, mel_catv_in($in, 'd'));
-        $kept = mel_setup_shown($u);
-        // It was under another screen and has not ticked since: its timer again before the reply. Not for the screen
-        // replaced by the catalog, nor for a window (Mel::$dlg: the dialog of ours over the screen, its close puts the
-        // timer back).
-        if (!$under || !$kept || (Mel::$dlg && $a === Mel::$dlg['shell']))
-            return $a;
-        return mel_setup_arm($u, $kept, $raw, $a);
+        return mel_setup_key($u, $control, $raw, mel_catv_in($in, 'd'));
     }
     // The quick setup from the window of a card: that, and its language.
     if ($control === 'setup_quick' && mel_catv_in($in, 'card') === '1')

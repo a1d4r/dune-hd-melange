@@ -1003,7 +1003,12 @@ function mel_cgi_js($v)
         'importTooBig' => mel_cgi_import_big(),
         'importUnread' => mel_cgi_l('Файл не прочитался — выберите его ещё раз', 'The file could not be read: choose it again'),
         // "Скрытые" of "Фильтр каталога" (lib/hidden.php): the line of an empty list, the button of a title.
-        'hiddenNone' => mel_cgi_l('Скрытых нет.', 'Nothing hidden.'), 'hiddenReturn' => mel_cgi_l('Вернуть', 'Unhide')) +
+        'hiddenNone' => mel_cgi_l('Скрытых нет.', 'Nothing hidden.'), 'hiddenReturn' => mel_cgi_l('Вернуть', 'Unhide'),
+        // "Отправить лог" of #log (mel_cgi_log_send_box): while it goes, the line of the code (%s), the copy done or not.
+        'logSending' => mel_cgi_l('Отправляю…', 'Sending…'),
+        'logCode' => mel_cgi_l('Код: %s. Сообщите его разработчику.', 'Code: %s. Give it to the developer.'),
+        'logCopied' => mel_cgi_l('Скопировано', 'Copied'),
+        'logNotCopied' => mel_cgi_l('Не скопировалось: перепишите код выше', 'Not copied: copy the code above by hand')) +
         // The lines of the main screen (mel_cgi_rows), the source profiles (lib/profiles.php).
         mel_cgi_home_texts() + mel_cgi_profile_texts();
     $js = dirname(dirname(__FILE__)) . '/settings.js';
@@ -1065,6 +1070,22 @@ function mel_cgi_saved_on_dune($n = 0)
 function mel_cgi_rows_later()
 {
     return mel_cgi_l('Ряды обновятся при следующем открытии каталога.', 'The rows change the next time the catalog opens.');
+}
+
+// "Отправить лог" of the screen #log under "Скачать лог": hidden, the script (sendlog.ts) shows it, posts a=log_send.
+// "Что случилось" has no name=: never posted by a save, never a change of the bar.
+function mel_cgi_log_send_box()
+{
+    return '<div id="lsb" hidden><label for="lsw">' . mel_cgi_l('Что случилось (необязательно)', 'What happened (optional)') .
+        '</label><textarea id="lsw" rows="3" maxlength="500" autocapitalize="sentences" placeholder="' .
+        mel_cgi_l('Например: сериал не открывается через TorrServer', 'E.g. a series won\'t start via TorrServer') . '"></textarea>' .
+        '<p class="hint">' . mel_cgi_l('Уйдёт вместе с логом. Сервер Melange хранит лог 30&nbsp;дней.',
+        'Sent with the log. The Melange server keeps the log for 30&nbsp;days.') . '</p>' .
+        '<p class="hint">' . mel_cgi_l('В логе — названия фильмов, ярлыки избранного и список приложений.',
+        'The log has titles you opened, Favorites shortcuts and the list of apps.') . '</p>' .
+        '<button type="button" id="lss" class="btn">' . mel_cgi_l('Отправить лог', 'Send the log') . '</button>' .
+        '<div id="lsr" class="res" aria-live="polite"></div><button type="button" id="lsc" class="chk" hidden>' .
+        mel_cgi_l('Скопировать код', 'Copy the code') . '</button></div>';
 }
 
 // $v: mel_cgi_values() or mel_cgi_posted() (first: no saved_at yet, not
@@ -1141,7 +1162,8 @@ function mel_cgi_form($t, $v, $errors, $saved, $imported = 0, $rows = false)
         mel_cgi_screen('bak', mel_cgi_backup($t, $v)) .
         mel_cgi_screen('log', '<p class="sub">' . mel_cgi_l('С последнего включения Дюны; адреса и ключи скрыты — можно переслать разработчику.',
             'Since the Dune was last switched on; addresses and keys hidden: fine to send to the developer.') . '</p>' .
-            '<a class="btn" href="settings?t=' . mel_cgi_h($t) . '&amp;a=log">' . mel_cgi_l('Скачать лог', 'Download the log') . '</a>') .
+            '<a class="btn ghost" href="settings?t=' . mel_cgi_h($t) . '&amp;a=log">' . mel_cgi_l('Скачать лог', 'Download the log') . '</a>' .
+            mel_cgi_log_send_box()) .
         mel_cgi_screen('about', mel_cgi_about($v)) .
         '<section id="home" class="scr">' . mel_cgi_home($v) . '</section>' .
         '<div id="bar"><div id="sr" class="res" aria-live="polite"></div><button type="button" id="srx" class="lnk" hidden>' .

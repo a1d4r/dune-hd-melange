@@ -20,6 +20,7 @@ import { type Profiles, setupProfiles } from "./profiles";
 import { setupRows } from "./rows";
 import { setupSave } from "./save";
 import { bindEyes, maskSecrets } from "./secrets";
+import { setupSendLog } from "./sendlog";
 import { setupServerChecks, setupServers } from "./servers";
 
 // Written by mel_cgi_js(). i18n and jacredDefault: always written, checked by isInit() (else #init is broken);
@@ -80,6 +81,7 @@ function setupForm(page: Page, init: Init): void {
   setupRows(page, api, changed);
   setupBackup(page, api, lock);
   setupHidden(page, api, lock, init.hidden);
+  setupSendLog(page, api, lock);
 }
 
 // saved=1 of the address after a save, with rows=1 when the rows changed, imported=1 or 2 after an import (the lines of

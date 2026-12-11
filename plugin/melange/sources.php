@@ -23,7 +23,7 @@ function mel_src_now($st)
 // only (a title of no IMDb and no TMDB has no releases, mel_rel_id; owner 19.11.2026).
 /**
  * @param bool $lp_only
- * @return list<array{id: string, name: string, kind: string, ready: bool}>
+ * @return list<MelSourceState>
  */
 function mel_src_ready($lp_only = false)
 {
