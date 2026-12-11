@@ -237,7 +237,8 @@ function mel_ks_w($what)
 //             empty) -MEL_K_ICON_GAP_PAGE- the texts, a stack on the line of the text (the rhythm goes by it, the
 //             icon on the line of the title):
 //               the title {id}_head (MEL_K_PX_PAGE_TITLE, text 1, one line cut with «…» at its width);
-//               -xs- the text {id}_text (MEL_K_PX_DESCRIPTION, text 2, 3 lines a step MEL_K_STEP_DIALOG_TEXT);
+//               -xs- the text {id}_text (MEL_K_PX_DESCRIPTION, text 2, 3 lines a step MEL_K_STEP_DIALOG_TEXT; with a
+//               tip, as the dialog's: the text 2 lines at most, then the tip from a line of its own, in the lines left);
 //               -s- the bar {id}_bar (bar wait MEL_K_DIALOG_BAR_H high, mel_ks_w bar wide, done share of it);
 //               -s- the live line {id}_live (MEL_K_PX_SECONDARY, text 3: «прошло 25 с»);
 //             -m- the buttons {id}_b0, {id}_b1, … (button, MEL_K_DIALOG_BTN_GAP apart, from the left of the column)
@@ -248,7 +249,8 @@ function mel_ks_w($what)
 //   {id}_brand with no logo (bg '' or logo false): the head of Melange with sub («Каталог», the name of the title;
 //             '' none), the place of MelKit::page_head.
 // $v: id (default MEL_KS); bg, nl (null none), logo (bool), sub; icon (k_icon_*, '' none), tone (as dialog: '' text 2,
-// warn, err, ok); title, text, live, share, detail; buttons (as dialog, 3 at most). Every block is a group of its id
+// warn, err, ok); title, text, tip (as dialog: set, '' too - the text a reason, the tip its own paragraph), live, share,
+// detail; buttons (as dialog, 3 at most). Every block is a group of its id
 // as wide as its column (the texts cut within it, a button from its left), so its geometry is of no text, focus or
 // tick: a key or a tick changes a block by its children (mel_dlg_diff of {id}_col); the place of the icon alone goes
 // by the strokes of its icon.
@@ -267,10 +269,19 @@ function mel_ks_screen($v)
         array('w' => $tw))));
     $tg = array();
     // The gaps: the step of the place, a step less under a block that ends with a text (MelKit::under).
-    if ($str['text'] !== '')
+    $text = $str['text'];
+    if (isset($v['tip']))
+    {
+        // The column is not made wider for the tip, as the window is: the tip wraps in the lines left of the three.
+        $text = MelKit::wrap(mel_clean($text), MEL_K_PX_DESCRIPTION, MEL_K_FACE_REGULAR, $tw, 2);
+        if ((string) $v['tip'] !== '')
+            $text = array_merge($text, MelKit::wrap(mel_clean((string) $v['tip']), MEL_K_PX_DESCRIPTION,
+                MEL_K_FACE_REGULAR, $tw, 3 - count($text)));
+    }
+    if ($text !== '' && $text !== array())
     {
         $tg[] = MelKit::under(end($texts), 's');
-        $texts[] = MelKit::group("{$p}_text", MelKit::text($str['text'], MEL_K_PX_DESCRIPTION, MEL_K_C_TEXT2,
+        $texts[] = MelKit::group("{$p}_text", MelKit::text($text, MEL_K_PX_DESCRIPTION, MEL_K_C_TEXT2,
             array('w' => $tw, 'lines' => 3, 'ls' => MEL_K_STEP_DIALOG_TEXT - MEL_K_PX_DESCRIPTION)));
     }
     if (isset($v['share']))
@@ -318,7 +329,7 @@ function mel_ks_screen($v)
         $places);
 }
 
-// The components of screen $s: mel_ks_screen of its look and of its error or wait. A wait, from the fields of
+// The components of screen $s: mel_ks_screen of its look and of its error (its tip too) or wait. A wait, from the fields of
 // the wait window (MelWait): its text the stage and the count (past the late time the text of late), its live line the
 // time and the two facts of the foot; the bar when share is not null; the facts of the title are not shown (the look
 // of the screen names it).
@@ -341,6 +352,8 @@ function mel_ks_defs($s)
         $e = $s['dlg'];
         $v = $e === null ? array() : array('icon' => $e['icon'], 'tone' => $e['tone'], 'title' => $e['title'],
             'text' => $e['text'], 'detail' => $s['detail'], 'buttons' => mel_dlg_btn_views($e));
+        if (isset($e['tip']))
+            $v['tip'] = $e['tip'];
     }
     $k = mel_ks_screen(array_merge($s['look'], $v, array('id' => MEL_KS)));
     return $k['defs'];

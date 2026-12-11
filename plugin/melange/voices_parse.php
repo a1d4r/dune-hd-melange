@@ -583,12 +583,13 @@ function mel_voices($names)
 // Words of the voices on the screens.
 /**
  * @param string $lang
- * @return array{dub: string, orig: string, subs: string, ru: string}
+ * @return array{dub: string, dub_mark: string, orig: string, subs: string, ru: string}
  */
 function mel_voices_words($lang)
 {
-    return array('dub' => mel_tr($lang, 'voices_dub'), 'orig' => mel_tr($lang, 'voices_orig'),
-        'subs' => mel_tr($lang, 'voices_subs'), 'ru' => mel_tr($lang, 'voices_ru'));
+    return array('dub' => mel_tr($lang, 'voices_dub'), 'dub_mark' => mel_tr($lang, 'voices_dub_mark'),
+        'orig' => mel_tr($lang, 'voices_orig'), 'subs' => mel_tr($lang, 'voices_subs'),
+        'ru' => mel_tr($lang, 'voices_ru'));
 }
 
 // Lower case, ё -> е, words joined by a space: the key of voices.php.
@@ -1170,10 +1171,12 @@ function mel_voices_name_extra($s)
 }
 
 // The voices of a row, in order (mel_voices_struct_text makes the text):
-// array('groups' => type => studios (dub, mvo, dvo, avo; only with a track of
-// a type and a studio), 'types' => types without studios, 'studios' =>
-// studios without a type, 'orig' => '' | 'orig' | 'jap', 'subs' => bool of
-// the name, 'ru' => "RUS(int)", "RUS(ext)" of the name: 'int' | 'ext' | '').
+// array('groups' => type => studios (dub, mvo, dvo, avo; of the tracks, and
+// of the name by the type it gives them: "2x Dub (Пифагор, Кравец)"),
+// 'types' => types without studios, 'studios' => studios without a type,
+// 'orig' => '' | 'orig' | 'jap', 'subs' => bool of the name, 'ru' =>
+// "RUS(int)", "RUS(ext)" of the name: 'int' | 'ext' | ''). A studio of a
+// foreign track with its language, " (UA)"; a Ukrainian one of the name too.
 /**
  * @param MelRow $r
  * @return MelVoicesStruct
@@ -1248,10 +1251,6 @@ function mel_row_voices_struct($r)
     $nv['studios'] = $keep;
     $orig = $orig !== '' ? $orig : $nv['orig'];
     $ru = isset($nv['ru']) ? $nv['ru'] : '';
-    // No voice from the tracks: the types and studios of the name, no groups.
-    if (!$groups && !$types)
-        return mel_voices_by_tracker(array('groups' => array(), 'types' => $nv['types'], 'studios' => $nv['studios'],
-            'orig' => $orig, 'subs' => $nv['subs'], 'ru' => $ru), $r);
     // Without a type: no studio of a type, nor one of the name in the tracks.
     $bare = array();
     foreach (isset($groups['']) ? $groups[''] : array() as $k => $st)
@@ -1262,16 +1261,22 @@ function mel_row_voices_struct($r)
         if (!$typed)
             $bare[$k] = $st;
     }
+    // The studios of the name not in the tracks: by the type the name gives
+    // them, else without one. A Ukrainian one is marked as of a UA track
+    // ("UATeam (UA)") and is that one, also of a track without a language.
+    $lang = mel_voices_lang();
     foreach ($nv['studios'] as $st)
     {
         $k = mel_voices_same($st);
-        if (isset($seen[$k]) || isset($bare[$k]))
+        $ua = isset($lang[$st]) && $lang[$st] === 'UA' ? ':UA' : '';
+        if (isset($seen[$k]) || isset($bare[$k]) || isset($seen[$k . $ua]))
             continue;
+        $name = $st . ($ua !== '' ? ' (UA)' : '');
         if (isset($nst[$k]))
-            $groups[$nst[$k]][$k] = $st;
+            $groups[$nst[$k]][$k . $ua] = $name;
         else
-            $bare[$k] = $st;
-        $seen[$k] = true;
+            $bare[$k . $ua] = $name;
+        $seen[$k . $ua] = true;
     }
     $out = array();
     foreach (array('dub', 'mvo', 'dvo', 'avo') as $type)
@@ -1320,9 +1325,11 @@ function mel_voices_by_tracker($v, $r)
 
 // mel_row_voices_struct() for the screens: of the types only the dub, "Дубляж:
 // Red Head Sound · LostFilm, HDRezka, Ю. Сербин · оригинал JAP · субтитры"
-// ("Дубляж" alone without its studios); the other studios in one list, groups
-// in order, then those without a type, no repeats ("русская" of "RUS(int)",
-// "RUS(ext)" in place of none); bare types (ПМ, АП) not shown. '' if empty.
+// ("Дубляж" alone without its studios and no others; beside others a mark
+// after them: "LostFilm · дубляж · оригинал"); the other studios in one list,
+// groups in order, then those without a type, no repeats ("русская" of
+// "RUS(int)", "RUS(ext)" in place of none); bare types (ПМ, АП) not shown. ''
+// if empty.
 // Past $max characters cut with "..." (the card); 0: whole (INFO, the bottom
 // of its column cuts).
 /**
@@ -1344,8 +1351,7 @@ function mel_voices_struct_text($v, $lang, $subs = true, $max = MEL_TEXT_MAX)
         foreach ($v['groups']['dub'] as $st)
             $seen[$st] = true;
     }
-    else if (in_array('dub', $v['types'], true))
-        $p[] = $w['dub'];
+    $bare = empty($v['groups']['dub']) && in_array('dub', $v['types'], true);
     $rest = array();
     foreach ($v['groups'] as $list)
     {
@@ -1359,10 +1365,14 @@ function mel_voices_struct_text($v, $lang, $subs = true, $max = MEL_TEXT_MAX)
             $list[] = $st;
         $seen[$st] = true;
     }
+    if ($bare && !$list)
+        $p[] = $w['dub'];
     // "RUS(int)", "RUS(ext)" with no dub nor studio to show: "русская".
     if (!$p && !$list && $v['ru'] !== '')
         $list[] = $w['ru'];
     $p[] = implode(', ', $list);
+    if ($bare && $list)
+        $p[] = $w['dub_mark'];
     if ($v['orig'] !== '')
         $p[] = $w['orig'] . ($v['orig'] === 'jap' ? ' JAP' : '');
     if ($v['subs'] && $subs)
@@ -1372,14 +1382,15 @@ function mel_voices_struct_text($v, $lang, $subs = true, $max = MEL_TEXT_MAX)
 }
 
 // The text of $v (mel_voices_struct_text) starts with the dub: "Дубляж: …"
-// or "Дубляж" alone (mel_gc_wrap_voices puts it on lines of its own).
+// or "Дубляж" alone, with no other studio (mel_gc_wrap_voices puts it on lines
+// of its own).
 /**
  * @param MelVoicesStruct $v
  * @return bool
  */
 function mel_voices_dub_first($v)
 {
-    return !empty($v['groups']['dub']) || in_array('dub', $v['types'], true);
+    return !empty($v['groups']['dub']) || (in_array('dub', $v['types'], true) && !$v['groups'] && !$v['studios']);
 }
 
 // Voices of the names of a row, the languages of their subtitle lists

@@ -49,6 +49,9 @@ export type HiddenItem = { k: string; name: string; line: string };
 export type Hidden = { items: HiddenItem[]; msg: string };
 export type UnhideAnswer = { ok: boolean; msg: string; items: HiddenItem[] | null };
 
+// a=log_send: the code of the log the server took, else msg - why not (the text of PHP, in the language of the page).
+export type LogSent = { ok: true; code: string } | { ok: false; msg: string };
+
 // a=import: next - the page again (its values imported), msg - why nothing was written.
 export type Import = { ok: true; next: string } | { ok: false; msg: string };
 
@@ -122,6 +125,11 @@ function parseSave(json: Json): Save | null {
 
 // The body of a=import: as the page posts it, its length checked against data-max of the file input.
 export const importBody = (text: string): string => "settings=" + encodeURIComponent(text);
+
+function parseLogSent(json: Json): LogSent | null {
+  if (json.ok === true && typeof json.code === "string") return { ok: true, code: json.code };
+  return json.ok === false && typeof json.msg === "string" ? { ok: false, msg: json.msg } : null;
+}
 
 function parseImport(json: Json): Import | null {
   if (json.ok === true && typeof json.next === "string") return { ok: true, next: json.next };
@@ -291,6 +299,10 @@ export function createApi(base: string | null, hooks: ApiHooks) {
     profileDel: (id: string) => save("&a=profile_del&ajax=1", "i=" + encodeURIComponent(id), parseProfileAnswer),
     // "Unhide" of a hidden title (k: its key): a write as a save is.
     titleUnhide: (k: string) => save("&a=title_unhide&ajax=1", "k=" + encodeURIComponent(k), parseUnhide),
+    // "Send the log" (what: "What happened" as typed, "" - none): no write. 150 s: the log built (up to ~5 MB masked
+    // line by line), gzipped and sent with a limit of 60 s (lib/log_send.php), and room.
+    logSend: (what: string) =>
+      call("POST", "&a=log_send&ajax=1", "what=" + encodeURIComponent(what) + "&from=phone", parseLogSent, 150000),
   };
 }
 

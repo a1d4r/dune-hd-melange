@@ -100,6 +100,8 @@ require_once dirname(__FILE__) . '/kit_dlg.php';
 require_once dirname(__FILE__) . '/kit_scr.php';
 require_once dirname(__FILE__) . '/view_info.php';
 require_once dirname(__FILE__) . '/view_setup.php';
+// «Отправить лог»: the send of the log through the CGI of the page, its window, wait and items of POP UP.
+require_once dirname(__FILE__) . '/send_log.php';
 // The catalog: client, ENTER on a tile, its screens.
 require_once dirname(__FILE__) . '/catalog.php';
 require_once dirname(__FILE__) . '/catalog_card.php';
@@ -2916,6 +2918,8 @@ function mel_handle_user_input($in)
         return mel_dlg_input($in, $control);
     if ($control === 'ks_key' || $control === 'ks_tick')
         return mel_ks_input($in, $control);
+    if ($control === 'slog_ask' || $control === 'slog_go')
+        return mel_slog_input($in, $control);
     if ($control === 'info_page')
         return mel_info_input($in);
     if ($control === 'next')
