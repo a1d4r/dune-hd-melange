@@ -483,7 +483,7 @@ function mel_cv_marks_on($v, $st)
  * @param MelCollView $v
  * @param MelCvState $st
  * @param string $lang
- * @return array{list<MelKitItem>, list<int|string>}
+ * @return array{list<MelKitItem>, list<string>}
  */
 function mel_cv_head_blocks($v, $st, $lang)
 {
