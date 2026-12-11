@@ -222,6 +222,7 @@ size_gb = GB
 size_mb = MB
 rate_mbps = Mbps
 voices_dub = Dub
+voices_dub_mark = dub
 voices_orig = original
 voices_subs = subtitles
 voices_ru = Russian

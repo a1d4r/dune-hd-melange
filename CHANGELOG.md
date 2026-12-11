@@ -4,6 +4,7 @@
 
 ## Unreleased
 - Fixed: in the Lampac online list of a popular movie, the balancers at the end were missing because the list stopped at 100 rows. Now they are shown.
+- Fixed: in "Voices", when a release had no audio track info, the studios from its name came as one list under "Dub", multi-voice ones included. Now "Dub:" lists only the dub studios and the others follow without a label. If the name or a track says dub without a studio and other studios are listed, "dub" comes after them, like "original". Ukrainian studios from the name are marked (UA).
 
 ## 0.78.2 — 10.12.2026
 - Fixed: if TorrServer was set in the Melange settings with an https:// address, video through TorrServer on r25 firmware could fail to start: the player stayed on "Connecting…", didn't respond to "Stop", and the next start failed too. Now video starts with an https address, but the player then has no "Online subtitles" section (OpenSubtitles search in the "Subtitles" OSD). With an http address nothing changes.
