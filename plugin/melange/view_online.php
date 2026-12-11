@@ -264,20 +264,48 @@ function mel_lpv_voices($v, $lang)
 }
 
 // The rows of view $v the screen shows: of a voice of its filter (a row of tracks: one of them), else all; by quality
-// (mel_lpv_qsort, mel_lpv_by_quality) or as the rows are.
+// (mel_lpv_qsort, mel_lpv_by_quality) or as the rows are; in a run of the rows of a balancer those of a voice without the
+// episode (mel_lpv_no_e) last, in their order (the owner 11.12.2026).
 /**
  * @param MelLpView $v
  * @return list<int>
  */
 function mel_lpv_shown($v)
 {
-    $out = array();
+    $ids = array();
     foreach ($v['rows'] as $i => $r)
     {
         if (!isset($v['flt']) || array_intersect_key(mel_lpv_row_voices($r), $v['flt']))
-            $out[] = $i;
+            $ids[] = $i;
     }
-    return mel_lpv_qsort() ? mel_lpv_by_quality($v, $out) : $out;
+    $ids = mel_lpv_qsort() ? mel_lpv_by_quality($v, $ids) : $ids;
+    $out = array();
+    $c = count($ids);
+    for ($a = 0; $a < $c; $a = $b)
+    {
+        $no = array();
+        for ($b = $a; $b < $c && $v['rows'][$ids[$b]]['path'] === $v['rows'][$ids[$a]]['path']; $b++)
+        {
+            if (mel_lpv_no_e($v, $v['rows'][$ids[$b]]))
+                $no[] = $ids[$b];
+            else
+                $out[] = $ids[$b];
+        }
+        $out = array_merge($out, $no);
+    }
+    return $out;
+}
+
+// Row $r of view $v is of a voice known to have no episode of the view (its eps, mel_lp_season_rows; e, mel_lpv_ep_tracks):
+// dimmed, last of its balancer, ENTER the window of no episode with no request (mel_lpv_episode).
+/**
+ * @param MelLpView $v
+ * @param MelLpRow $r
+ * @return bool
+ */
+function mel_lpv_no_e($v, $r)
+{
+    return isset($r['eps']) && !empty($v['e']) && !in_array($v['e'], $r['eps'], true);
 }
 
 // --- The order of the balancers (the yellow key, MENU "Сортировать по качеству" / "Порядок как в Балансерах"): as the rows
@@ -380,8 +408,8 @@ function mel_lpv_voice_text($v, $r, $lang)
     return $tr ? mel_lpv_tr($lang, 'lp_tracks', array('n' => count($tr))) : "\xE2\x80\x94";
 }
 
-// View $v with the tracks of its rows (Collaps: tracks_by, mel_lp_season_rows) of episode $e, none of an episode
-// not there.
+// View $v of episode $e (e: the rows of a voice without it dimmed, mel_lpv_no_e) with the tracks of its rows (Collaps:
+// tracks_by, mel_lp_season_rows) of that episode, none of an episode not there.
 /**
  * @param MelLpView $v
  * @param int $e
@@ -389,6 +417,7 @@ function mel_lpv_voice_text($v, $r, $lang)
  */
 function mel_lpv_ep_tracks($v, $e)
 {
+    $v['e'] = max(0, $e);
     foreach ($v['rows'] as $i => $r)
     {
         if (isset($r['tracks_by']))
@@ -973,12 +1002,17 @@ function mel_lpv_row_items($v, $L, $j, $c, $on, $top, $lang)
         $it[] = MelKit::cell($b !== '' ? MelKit::b2($b, $c[2]) : null, $c[0] - MEL_GC_PAD - MEL_K_GAP_M);
         $gaps[] = 'm';
     }
-    // "до 2160p" at the right only of no plate (8K, a quality not known): the plate says it, the card too.
+    // "до 2160p" at the right only of no plate (8K, a quality not known): the plate says it, the card too. A row of a voice
+    // without the episode (mel_lpv_no_e) dimmed, its last episode there instead ("до E10", "нет серий"): the card has the quality.
     $qt = null;
     $room = $w;
-    if ($l['q'] !== '' && $b === '')
+    $no = ($l['k'] === 'row' || $l['k'] === 'one') && mel_lpv_no_e($v, $r);
+    if ($no)
+        $fg = $fg3;
+    if ($no || ($l['q'] !== '' && $b === ''))
     {
-        $qt = MelKit::text(mel_lpv_tr($lang, 'lp_side_q', array('q' => $l['q'])), MEL_K_PX_ROW, $fg);
+        $qt = MelKit::text(!$no ? mel_lpv_tr($lang, 'lp_side_q', array('q' => $l['q'])) : ($r['eps'] ?
+            mel_lpv_tr($lang, 'lp_side_ep', array('e' => max($r['eps']))) : mel_tr($lang, 'lp_side_no_eps')), MEL_K_PX_ROW, $fg);
         $room -= $qt['x1'] - $qt['x0'] + MEL_K_GAP_M;
     }
     $seen = mel_lpv_seen($v, $l);
@@ -1568,6 +1602,15 @@ function mel_lpv_episode($base, $v, $r, $s, $e, $deadline)
     }
     if ($src === null || $s < 1 || $e < 1)
         return mel_lp_not_found('bad_key', '', $r['voice']);
+    // The episodes of the voice known (the reply of the list, mel_lp_season_rows), none of $e: no request.
+    if (isset($r['eps']) && !in_array($e, $r['eps'], true))
+    {
+        mel_log("lampac: {$r['path']}: the episodes of the voice known, no request");
+        $f = mel_lp_not_found($r['eps'] ? 'no_episode' : 'no_episodes', $r['eps'] ? "$e, have " . mel_lp_ranges($r['eps']) :
+            strval($e), $r['voice']);
+        $f['have'] = $r['eps'];
+        return $f;
+    }
     $total = min(2 * MEL_LP_REPLY_MAX, $deadline - mel_lp_now() - MEL_LPV_CHECK_MIN);
     $t0 = mel_lp_now();
     $sea = mel_lp_season_get($base, $src, $r['url'], $total, $s);

@@ -1316,7 +1316,7 @@ function mel_lp_replies($base, $srcs, $q, $total = MEL_LP_REPLIES_MAX, $s = 0, $
                 $t2 = mel_lp_now();
                 $sea = mel_lp_serial($base, $src, (array) mel_lp_json($r['body']), $url, $s,
                     min(MEL_LP_REPLY_MAX, $cap - (mel_lp_now() - $t0)));
-                $p['rows'] = $sea['why'] === '' ? mel_lp_season_rows($src, $sea) : array();
+                $p['rows'] = $sea['why'] === '' ? mel_lp_season_rows($src, $sea, $s) : array();
                 $p['why'] = $sea['why'] === '' ? array() : array(mel_lp_why($src, $sea['why'], $sea['detail']));
                 // The stub of Filmix among the voices of the season: the other voices rows, it the reason.
                 if ($sea['why'] === '' && !empty($sea['blocked']))
@@ -1897,13 +1897,16 @@ function mel_lp_serial($base, $src, $j, $url, $s, $total = MEL_LP_REPLY_MAX)
 // voice '' (the voice of the season, mel_lp_season), the tracks of the episodes with it (tracks_by; tracks of one episode: mel_lpv_ep_tracks). A row (MelLpRow) of method "season": url is the link of the season in that voice (of
 // the active one, the first alone, $sea['url'], the link asked), no stream, qual or subs, quality of the season, key
 // mel_lp_season_key (one for each episode of the voice). Its episode by ENTER: the season of url
-// (mel_lp_season_get), mel_lp_episode, mel_lp_ep_row.
+// (mel_lp_season_get), mel_lp_episode, mel_lp_ep_row. Of season $s > 0 the row of the active voice (its episodes are
+// those of the reply) has eps: the numbers of its episodes of $s (mel_lp_episode: have; array() none) - the list dims
+// a voice without the episode (mel_lpv_no_e); a reply of MEL_LP_EPS_MAX episodes may be cut: none.
 /**
  * @param MelLpSource $src
  * @param MelLpSeason $sea
+ * @param int $s
  * @return list<MelLpRow>
  */
-function mel_lp_season_rows($src, $sea)
+function mel_lp_season_rows($src, $sea, $s = 0)
 {
     $voices = $sea['voices'] ? $sea['voices'] : array(array('name' => isset($sea['voice']) ? $sea['voice'] : '',
         'url' => $sea['url'], 'active' => true));
@@ -1917,6 +1920,11 @@ function mel_lp_season_rows($src, $sea)
             'subs' => 0, 'key' => mel_lp_season_key($src['path'], $v['name']));
         if (!$sea['voices'] && !empty($sea['tracks']))
             $row['tracks_by'] = $sea['tracks'];
+        if ($on && $s > 0 && count($sea['eps']) < MEL_LP_EPS_MAX)
+        {
+            $f = mel_lp_episode($sea, $s, 0);
+            $row['eps'] = $f['have'];
+        }
         if ($on)
             $first[] = $row;
         else
