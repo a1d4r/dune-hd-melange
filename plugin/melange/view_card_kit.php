@@ -96,9 +96,10 @@ function mel_oc_kit_btns($c, $l, $lit, $pre = '')
 
 // The first screen of layout $l on the kit (stage 9 К2а, c6 movie*; К3б, c6 series*), a wide page "card": the places of the
 // info panel (mel_catv_c1_places: the title with no logo, its English name, the block C1 - nothing jumps on the way from
-// the catalog) and -m- under C1 the line of the history, -s- that of the copy on the disk, or the line why at the place
-// of the line of the history (owner 04.12.2026: over the buttons, as in 0.74.0; MEL_K_PX_SECONDARY text 2 as that line,
-// cut to the column), -l- the buttons (mel_oc_kit_btns, $lit in focus) - the first of them m under C1 -, and with
+// the catalog) and -s- under C1 (owner 11.12.2026: s, as the info panel puts the line of the history - 4 px lower than
+// before the line of the disk there) the line of the history, -s- that of the copy on the disk, or the line why at the
+// place of the line of the history (owner 04.12.2026: over the buttons, as in 0.74.0; MEL_K_PX_SECONDARY text 2 as
+// that line, cut to the column), -l- the buttons (mel_oc_kit_btns, $lit in focus) - the first of them s under C1 -, and with
 // something below -l- the head of the first row (MelKit::row_head, columns 1-12, wider than the column) s over the line
 // row at least (to: a spring over it) - the bottom of the place c1, s under it the top of the row (origins,
 // mel_oc_kit_row_y). A series: under the buttons the blocks of mel_oc_series_blocks at place $pos (null: that of the
@@ -118,13 +119,12 @@ function mel_oc_kit_page($c, $l, $lit, $pos = null)
     $k = $l['kit'];
     $tail = array();
     if ($k['under'])
-        $tail[] = array('m', $k['under']);
+        $tail[] = array('s', $k['under']);
     if ($k['lib'])
-        $tail[] = array($tail ? 's' : 'm', $k['lib']);
+        $tail[] = array('s', $k['lib']);
     if ($k['why'] !== '')
-        $tail[] = array($tail ? 's' : 'm', MelKit::text($k['why'], MEL_K_PX_SECONDARY, MEL_K_C_TEXT2,
-            array('w' => MEL_K_CARD_TEXT_W)));
-    $tail[] = array($tail ? 'l' : 'm', mel_oc_kit_btns($c, $l, $lit));
+        $tail[] = array('s', MelKit::text($k['why'], MEL_K_PX_SECONDARY, MEL_K_C_TEXT2, array('w' => MEL_K_CARD_TEXT_W)));
+    $tail[] = array($tail ? 'l' : 's', mel_oc_kit_btns($c, $l, $lit));
     $to = '';
     if ($c['tile']['type'] === 'series')
     {
