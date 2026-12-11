@@ -9,8 +9,8 @@
 // the edge of a box; across - the advances of a text, the plate, the size of
 // an icon (its place, whatever is drawn in it). The grid of a page (grid,
 // span, grid_line): the arithmetic of its tokens, no component.
-// The base of the classes of the kit (MelKitComp of kit_comp.php, MelKit of
-// kit.php), which the callers name as MelKit::; it calls no component and no
+// The base of the classes of the kit (MelKitComp of kit_comp.php, MelKitBuild of
+// kit.php, MelKit of kit_win.php), which the callers name as MelKit::; it calls no component and no
 // builder of a screen. Required by kit_comp.php; calls mel_log (main.php), mel_clean
 // and mel_utf8 (parse.php), mel_gc_word_end (gcomps.php, bytes only: the
 // width is the kit's own, never mel_gc_w and its kin). PHP 5.3.6, firmware

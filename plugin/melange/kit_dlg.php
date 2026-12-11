@@ -1,6 +1,6 @@
 <?php
 // The own dialog and the wait window over a GComps screen (UI kit, stage 6b-1): their keys, their state and the ticks
-// of a wait. The view is the builders of kit.php (MelKit::dialog, MelKit::wait_box); the open, the close and the stale
+// of a wait. The view is the builders of kit_win.php (MelKit::dialog, MelKit::wait_box); the open, the close and the stale
 // screen are those of the overlay (kit_ovl.php): a dialog and a wait are what it shows, one at a time. Required by
 // main.php after kit_ovl.php. PHP 5.3.6, firmware API only; types (MelDlgDesc, MelDlgButton, MelWaitDesc, MelDlg,
 // MelWait): phpstan-types.neon.
