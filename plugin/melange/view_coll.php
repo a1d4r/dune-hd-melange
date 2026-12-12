@@ -312,6 +312,19 @@ function mel_cv_chips($v, $fixed, $lang, $q = '')
         $room -= mel_cv_btn_w($b) + MEL_K_GAP_S;
         $q_chip[] = $b;
     }
+    return array_merge($q_chip, mel_cv_fit_more($bs, $room, $lang));
+}
+
+// The chips $bs that fit in $room (each with MEL_K_GAP_S after it), the rest one chip «+N» last (it fits with those
+// before it): of the row of «Коллекция» (mel_cv_chips) and of «Что посмотреть» (mel_pk_btns).
+/**
+ * @param list<MelCvBtn> $bs
+ * @param int|float $room
+ * @param string $lang
+ * @return list<MelCvBtn>
+ */
+function mel_cv_fit_more($bs, $room, $lang)
+{
     $n = count($bs);
     $out = array();
     foreach ($bs as $i => $b)
@@ -323,7 +336,7 @@ function mel_cv_chips($v, $fixed, $lang, $q = '')
     }
     if (count($out) < $n)
         $out[] = mel_cv_more($n - count($out), $lang);
-    return array_merge($q_chip, $out);
+    return $out;
 }
 
 // The label of the chip of the search $q (as typed): «Поиск: ин», the query cut with "…" to MEL_K_WALL_CHIP_TEXT_W in
@@ -751,24 +764,22 @@ function mel_cv_count($defs)
     return $n;
 }
 
-// The button of the row over column $col of the wall of view $v: the one nearest to the middle of its poster
-// (mel_cv_buttons, the chips too, their gap s).
+// The button of the row $bs (mel_cv_btns, the chips too, their gap s; mel_pk_btns of «Что посмотреть») over column $col
+// of the wall: the one nearest to the middle of its poster.
 /**
- * @param MelCollView $v
- * @param MelCvState $st
+ * @param list<MelCvBtn> $bs
  * @param int $col
- * @param string $lang
  * @return int
  */
-function mel_cv_btn_over($v, $st, $col, $lang)
+function mel_cv_btn_over($bs, $col)
 {
     $mid = $col * (MEL_K_WALL_POSTER_W + MEL_K_WALL_GAP) + MEL_K_WALL_POSTER_W / 2;
     $x = 0;
     $best = 1e9;
     $out = 0;
-    foreach (mel_cv_buttons($v, $st, $lang) as $i => $b)
+    foreach ($bs as $i => $b)
     {
-        $w = $b['x1'] - $b['x0'];
+        $w = mel_cv_btn_w($b);
         if (abs($x + $w / 2 - $mid) < $best)
             list($best, $out) = array(abs($x + $w / 2 - $mid), $i);
         $x += $w + MEL_K_GAP_S;
@@ -877,7 +888,7 @@ function mel_cv_step($v, $st, $k, $lang, &$do = null)
     if ($w === 'up')
     {
         $col = $st['at'] % MEL_K_WALL_COLS;
-        return array_merge($st, array('z' => 'btn', 'b' => mel_cv_btn_over($v, $st, $col, $lang), 'c' => $col));
+        return array_merge($st, array('z' => 'btn', 'b' => mel_cv_btn_over(mel_cv_btns($v, $st, $lang), $col), 'c' => $col));
     }
     // The edge right: onto the mark of the tile in the column.
     if (is_string($w))

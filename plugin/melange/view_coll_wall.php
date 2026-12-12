@@ -146,8 +146,8 @@ function mel_cv_badge($d, $b)
 }
 
 // The description of the poster of tile $t of the catalog (the wall of «Что посмотреть», view_pick.php) in language
-// $lang, as in the rows of the catalog: its poster (mel_catv_poster), the rating IMDb when the catalog shows it
-// (mel_catv_rating_on), the badges of the history of its card (mel_pg_tile_badge); the facts - the year and the length.
+// $lang, as in the rows of the catalog: its poster (mel_catv_poster), the rating IMDb by cat_rating of the settings now
+// (as mel_oc_poster_cell; not MelCat::$rating, kept of the last screen of rows), the badges of the history of its card (mel_pg_tile_badge); the facts - the year and the length.
 /**
  * @param MelCatTile $t
  * @param string $lang
@@ -155,7 +155,7 @@ function mel_cv_badge($d, $b)
  */
 function mel_cv_cat_desc($t, $lang)
 {
-    $d = array('url' => mel_catv_poster($t), 'rate' => mel_catv_rating_on() ? mel_catv_rate_text($t['imdbRating']) : '',
+    $d = array('url' => mel_catv_poster($t), 'rate' => Mel::$settings['cat_rating'] ? mel_catv_rate_text($t['imdbRating']) : '',
         'parts' => 0, 'watched' => false, 'ep' => '', 'share' => -1.0, 'soon' => false, 'title' => mel_cv_title($t['name']),
         'facts' => implode(" \xC2\xB7 ", array_filter(array($t['year'], mel_catv_runtime($t['runtime'], $lang)), 'strlen')),
         'off' => '');
