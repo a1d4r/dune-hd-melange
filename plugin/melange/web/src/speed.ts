@@ -169,14 +169,14 @@ function setupBack(doc: Document): void {
 
 // Yandex Internetometer: one request; the speed (warn below 25 Mbps) and what it is enough for, no connection at all
 // (off), no data (cut), no answer of the Dune (why on the screen, in short on its line).
-function setupYandex(page: Page, api: Api, lock: Lock, speed: Speed): void {
+function setupYandex(page: Page, api: Api, speed: Speed): void {
   const { doc, texts } = page;
   const out = byId(doc, SPEED.ya.out);
   byId(doc, SPEED.ya.button).addEventListener("click", () => {
     void speed.run("ya", async () => {
       speed.progress("ya", 0, 1, false);
       const data = await speed.ask("ya", api.cdnSpeed("ya"));
-      if (!data) return !lock.expired();
+      if (!data) return true;
       if (data.st !== "ok") {
         const text = data.st === "off" ? texts.speedOffline : texts.speedYaCut;
         plate(out, "err", text);
@@ -204,6 +204,6 @@ export function setupSpeed(page: Page, api: Api, lock: Lock): Speed {
   }
   byId(doc, SPEED.ya.button).hidden = false;
   setupBack(doc);
-  setupYandex(page, api, lock, speed);
+  setupYandex(page, api, speed);
   return speed;
 }
