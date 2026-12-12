@@ -151,16 +151,12 @@ function setupTorBox(page: Page, api: Api, lock: Lock, speed: Speed, names: Name
     button = byId<HTMLButtonElement>(doc, SPEED.tb.button),
     field = byId<HTMLInputElement>(doc, ID.tbKey);
   const name = (id: string) => names.tb[id] || id.toUpperCase();
-  // Of the last test: the servers of the list, the one of the account, the state of the key, Yandex, a server chosen;
-  // gen - the count of the tests (an answer of "Choose" after a new one is dropped); picking - "Choose" goes (no test
-  // starts meanwhile).
+  // Of the last test: the servers of the list, the one of the account, the state of the key, Yandex, a server chosen.
   let srv: { id: string; def: boolean }[] = [],
     cur = "",
     keyState: "none" | "ok" | "err" = "none",
     ya: CdnSpeed | null = null,
-    chosen = false,
-    gen = 0,
-    picking = false;
+    chosen = false;
   const test = createTest(page, lock, speed, "tb", (id) => name(id) + (id === cur ? " " + texts.speedCurMark : ""), bySpeed, true);
   // The key of the field as typed (one that can't be sent: none).
   const typedKey = (): string => {
@@ -219,7 +215,7 @@ function setupTorBox(page: Page, api: Api, lock: Lock, speed: Speed, names: Name
         all = hint.appendChild(make(doc, "button", CLS.link, texts.speedAll));
       all.type = "button";
       hint.appendChild(doc.createTextNode(" " + texts.speedAllTime));
-      speed.hold(all, () => picking);
+      speed.hold(all);
       all.addEventListener("click", () => checkAll(left));
     }
     netLine(texts, out, ya);
@@ -233,14 +229,10 @@ function setupTorBox(page: Page, api: Api, lock: Lock, speed: Speed, names: Name
     speed.hold(pick);
     pick.addEventListener("click", () => {
       if (!lock.free(pick)) return;
-      const was = gen;
-      picking = true;
       lock.run(pick, true);
       pick.textContent = texts.speedSaving;
       result.textContent = "";
-      void api.tbCdnSet(typedKey(), id).then((saved) => {
-        picking = false;
-        if (was !== gen) return;
+      void speed.request(api.tbCdnSet(typedKey(), id)).then((saved) => {
         lock.run(pick, false);
         pick.textContent = texts.speedChoose;
         if (lock.expired()) return;
@@ -267,7 +259,6 @@ function setupTorBox(page: Page, api: Api, lock: Lock, speed: Speed, names: Name
   function checkAll(left: string[]): void {
     const one = pluralForm(doc.documentElement.lang, left.length) === "one";
     void speed.run("tb", async () => {
-      gen++;
       chosen = false;
       test.reset(test.state.done.slice(), false);
       if (!(await test.servers(api, left))) return test.stopped();
@@ -277,12 +268,8 @@ function setupTorBox(page: Page, api: Api, lock: Lock, speed: Speed, names: Name
   }
 
   button.hidden = false;
-  // Instead of the holds of speed.ts (another test going; its own going - lock.run disables it): and while "Choose"
-  // goes, the buttons of Yandex and Real-Debrid too (one request to the Dune at a time).
-  for (const other of [button, byId<HTMLButtonElement>(doc, SPEED.ya.button), byId<HTMLButtonElement>(doc, SPEED.rd.button)]) speed.hold(other, () => picking);
   button.addEventListener("click", () => {
     void speed.run("tb", async () => {
-      gen++;
       chosen = false;
       ya = null;
       [srv, cur, keyState] = [[], "", "none"];

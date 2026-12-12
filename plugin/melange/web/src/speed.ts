@@ -42,8 +42,11 @@ export interface Speed {
   // phrase hidden), false or thrown - as before the test (the phrase of the page), its line too; after a 403 the same.
   run(key: SpeedKey, body: () => Promise<boolean>, phrase?: string): Promise<void>;
   // Holds another button that starts a test or a request (the lock: disabled while a save goes, after a 403): disabled
-  // while any test goes and while its off() says so.
-  hold(button: HTMLButtonElement, off?: () => boolean): void;
+  // while any test or request goes.
+  hold(button: HTMLButtonElement): void;
+  // A request to the Dune besides the tests ("Choose this server"): while it goes no test starts and the buttons held
+  // wait (one request to the Dune at a time).
+  request<T>(request: Promise<T>): Promise<T>;
   // How far it goes: done of total requests left; count - the button says "i of N" (i: the one going now), else only
   // "Checking". The same on its line on #speed, the time left under the button (total 0: not known yet, none).
   progress(key: SpeedKey, done: number, total: number, count: boolean): void;
@@ -52,7 +55,7 @@ export interface Speed {
   // A request of test key: its data; null - a 403 (the lock says it) or no answer of the Dune (why on its screen, a red
   // plate; in short on its line, red).
   ask<T>(key: SpeedKey, request: Promise<Result<T>>): Promise<T | null>;
-  // A test goes (a button that reloads the page waits: it would cut the test off).
+  // A test or a request goes (a button that reloads the page waits: it would cut it off).
   going(): boolean;
 }
 
@@ -66,7 +69,8 @@ export function createSpeed(page: Page, lock: Lock): Speed {
   const label = {} as Record<SpeedKey, string>,
     idle = {} as Record<SpeedKey, string>,
     sub = {} as Record<SpeedKey, string>;
-  let running: SpeedKey | null = null;
+  let running: SpeedKey | null = null,
+    busy = false;
   function line(key: SpeedKey, dot: SpeedDot, text: string): void {
     byId(doc, "d" + SPEED[key].screen).className = CLS.dot + " " + dot;
     byId(doc, "v" + SPEED[key].screen).textContent = text;
@@ -76,7 +80,7 @@ export function createSpeed(page: Page, lock: Lock): Speed {
     idle[key] = byId(doc, "v" + SPEED[key].screen).textContent || "";
     sub[key] = el(key, "phrase").textContent || "";
     // One test at a time: the others wait.
-    lock.hold(button(key), () => running !== null && running !== key);
+    lock.hold(button(key), () => busy || (running !== null && running !== key));
   }
   function start(key: SpeedKey, phrase: string): boolean {
     if (running !== null || !lock.free(button(key))) return false;
@@ -108,8 +112,18 @@ export function createSpeed(page: Page, lock: Lock): Speed {
         end(key, answered && !lock.expired());
       }
     },
-    hold(other: HTMLButtonElement, off?: () => boolean): void {
-      lock.hold(other, () => running !== null || (!!off && off()));
+    hold(other: HTMLButtonElement): void {
+      lock.hold(other, () => running !== null || busy);
+    },
+    async request<T>(request: Promise<T>): Promise<T> {
+      busy = true;
+      lock.render();
+      try {
+        return await request;
+      } finally {
+        busy = false;
+        lock.render();
+      }
     },
     progress(key: SpeedKey, done: number, total: number, count: boolean): void {
       const text = count ? texts.speedCheckingOf.replace("%d", String(done + 1)).replace("%d", String(total)) : texts.speedChecking;
@@ -128,7 +142,7 @@ export function createSpeed(page: Page, lock: Lock): Speed {
       line(key, CLS.no, texts.speedNoDune);
       return null;
     },
-    going: () => running !== null,
+    going: () => running !== null || busy,
   };
 }
 
