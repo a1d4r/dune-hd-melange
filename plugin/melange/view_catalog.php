@@ -2092,7 +2092,8 @@ function mel_catv_grid_item($rid, $t, $lang)
             ViewItemParams::item_detailed_info => mel_clean($t['name']) . '|' . mel_clean($text)));
 }
 
-// The row of a rid from the saved manifest, or null.
+// The row of a rid from the saved manifest, or the row of the pick chosen last (mel_pick_state: pick.json after a restart
+// of php_server; its wall restored from the copy of its first page, mel_catv_list_restore), or null.
 /**
  * @param string $rid
  * @return MelCatRow|null
@@ -2105,7 +2106,8 @@ function mel_catv_row_by_rid($rid)
         if (mel_catv_rid($row) === $rid)
             return $row;
     }
-    return null;
+    $row = mel_pick_row_of(mel_pick_state());
+    return $row && mel_catv_rid($row) === $rid ? $row : null;
 }
 
 // New tiles to the listing. The listing begun anew (mel_cat_more: reset): the shell

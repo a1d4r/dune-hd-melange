@@ -1,8 +1,9 @@
 <?php
 // The data of the screen "Что посмотреть" (a filter of the catalog on the server, the service custom.pick of
 // AIOMetadata): the tables of its fields, the state of the filter (MelPickState), the file data_dir/pick.json of the
-// last choice, the type on the way in, the change of type, the reset, the blob of the address. No screen here. Needs
-// main.php (mel_data_dir, mel_write_file, mel_log). PHP 5.3.6, firmware API only. Types in the PHPDoc:
+// last choice, the type on the way in, the change of type, the reset, the blob of the address, the row of a blob and the
+// listing of the screen (one in MelCat::$lists). No screen here. Needs main.php (mel_data_dir, mel_write_file, mel_log),
+// catalog.php and view_catalog.php (mel_cat_more, MelCat). PHP 5.3.6, firmware API only. Types in the PHPDoc:
 // phpstan-types.neon of the repository.
 
 // The version of pick.json (MEL_PICK_FILE of common.php); a file of another one is not taken.
@@ -316,4 +317,104 @@ function mel_pick_save($st)
     if (!$ok)
         mel_log('pick: ' . MEL_PICK_FILE . ' not written, the choice kept in memory');
     return $ok;
+}
+
+// --- The row and its listing.
+
+// The row of the pick $blob (mel_pick_blob) of the type of the address $type (movie, series): id custom.pick.<type>, the
+// blob its genre (mel_cat_page_path: genre=<blob>&skip=N); a rid of its own for every blob (sid, mel_catv_rid) and a copy
+// of its first page only (page1, mel_cat_more): each change of the filter is a new blob, its pages further on would push
+// the copies of the rows out of MEL_CAT_CACHE_FILES. null: another type, a blob not of [a-z0-9.-].
+/**
+ * @param string $type
+ * @param string $blob
+ * @return MelCatRow|null
+ */
+function mel_pick_row($type, $blob)
+{
+    if (($type !== 'movie' && $type !== 'series') || !preg_match('/^[a-z0-9.-]{1,200}$/D', $blob))
+        return null;
+    $row = mel_cat_row($type, "custom.pick.$type", '', $blob, false, false);
+    if ($row)
+    {
+        $row['sid'] = $blob;
+        $row['page1'] = true;
+    }
+    return $row;
+}
+
+// The row of the filter $st (mel_pick_row of its type of the address and its blob).
+/**
+ * @param MelPickState $st
+ * @return MelCatRow|null
+ */
+function mel_pick_row_of($st)
+{
+    return mel_pick_row(mel_pick_addr($st['type']), mel_pick_blob($st));
+}
+
+// The listing of the row of a pick $row (mel_pick_row) in MelCat::$lists, loaded to $want tiles or its end within
+// MEL_CATV_GRID_S from $start (one operation of the screen; the requests by what is left, none under MEL_CATV_MIN_S). It
+// is the one listing of a pick there: that of another blob goes. $anew (the wall from its start): a listing of a copy
+// (restored after a restart of php_server, mel_catv_list_restore, or of a failure, stale) older than MEL_CAT_FRESH begins
+// anew, its tiles to MelCat::$on_screen for the screen built of them. -> rid: of the listing; err: '' (all asked for, or
+// the end), of mel_cat_more (none got: a failure; got from the copy: stale of the listing) or 'out of time'. Nothing
+// found (an empty reply, a blob not canonical, the filter took all): no tile, the end, no err. A line of the log of
+// the blob, no titles.
+/**
+ * @param MelCatRow $row
+ * @param int $want
+ * @param float $start
+ * @param bool $anew
+ * @return array{rid: string, err: string}
+ */
+function mel_pick_load($row, $want, $start, $anew = false)
+{
+    $rid = mel_catv_rid($row);
+    foreach (MelCat::$lists as $r => $l)
+    {
+        if ($r !== $rid && isset($l['st']['row']['sid']) && $l['st']['row']['id'] === 'custom.pick.' . $l['st']['row']['type'])
+            unset(MelCat::$lists[$r]);
+    }
+    $list = isset(MelCat::$lists[$rid]) ? MelCat::$lists[$rid] : null;
+    if ($list && $anew && (!empty($list['restored']) || $list['stale']) && !mel_cat_state_fresh($list['st']))
+    {
+        MelCat::$on_screen[$rid] = $list['tiles'];
+        $list = null;
+    }
+    if (!$list)
+        $list = mel_catv_list(mel_cat_row_state($row), array(), false);
+    $t = microtime(true);
+    $skip = $list['st']['skip'];
+    $had = count($list['tiles']);
+    $asked = false;
+    $err = '';
+    $copy = false;
+    while (count($list['tiles']) < $want && $list['st']['end'] === '')
+    {
+        $left = MEL_CATV_GRID_S - (microtime(true) - $start);
+        if ($left < MEL_CATV_MIN_S)
+        {
+            $err = 'out of time';
+            break;
+        }
+        $asked = true;
+        $res = mel_cat_more($list['st'], $left);
+        mel_catv_add($list, $res);
+        $copy = $res['stale'];
+        $list['stale'] = $list['stale'] || $copy;
+        // Page by page: a repeat of a call cancelled is at once.
+        MelCat::$lists[$rid] = $list;
+        if ($res['err'] !== '')
+        {
+            $err = $res['err'];
+            break;
+        }
+    }
+    MelCat::$lists[$rid] = $list;
+    if ($asked || $err !== '')
+        mel_log(sprintf('pick: %s skip=%d: %d tiles, %.0f ms%s%s%s', $row['genre'], $skip, count($list['tiles']) - $had,
+            (microtime(true) - $t) * 1000, $list['st']['end'] !== '' ? ", end: {$list['st']['end']}" : '',
+            $err !== '' ? ", failed: $err" : '', $copy ? ', the copy' : ''));
+    return array('rid' => $rid, 'err' => $err);
 }
