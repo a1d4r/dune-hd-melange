@@ -1029,7 +1029,7 @@ function mel_cgi_js($v)
         'speedNoDune' => mel_cgi_l('Нет связи с Дюной', 'No connection to the Dune'),
         // The tests of TorBox and Real-Debrid (web/src/speedsrv.ts): the line of Yandex in them, a server not loading or
         // not responding; TorBox - the fastest server, the one of the account, "Выбрать этот сервер" (while it goes, done,
-        // its error: an HTTP code, a code of TorBox, curl N), no key; the others, "Проверить все серверы" (the phrase:
+        // its error: an HTTP code, a code of TorBox, curl N; ...Fail - none of them), no key; the others, "Проверить все серверы" (the phrase:
         // %d - of the servers left, ...One - the form of 1, 21...); no server loading, no list; Real-Debrid - its speed,
         // some servers not loading (%d of %d).
         'speedNetOf' => mel_cgi_l("Скорость интернета: %s (Яндекс\xc2\xa0Интернетометр)", "Internet speed: %s (Yandex\xc2\xa0Internetometer)"),
@@ -1042,6 +1042,7 @@ function mel_cgi_js($v)
         'speedSaving' => mel_cgi_l('Сохранение', 'Saving'),
         'speedChanged' => mel_cgi_l('Сервер изменён', 'Server changed'),
         'speedSetErr' => mel_cgi_l('Не удалось выбрать сервер (ошибка %s)', 'Couldn\'t choose the server (error %s)'),
+        'speedSetFail' => mel_cgi_l('Не удалось выбрать сервер', 'Couldn\'t choose the server'),
         'speedNoKey' => mel_cgi_l('Чтобы выбрать сервер, введите ключ TorBox.', 'To choose a server, enter your TorBox key.'),
         'speedEnterKey' => mel_cgi_l('Ввести ключ ›', 'Enter your key ›'),
         'speedOthers' => mel_cgi_l('Остальные серверы (%d)', 'Other servers (%d)'),

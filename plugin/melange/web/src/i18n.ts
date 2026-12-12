@@ -158,7 +158,7 @@ export const TEXT_KEYS = [
   "speedCut",
   "speedOff",
   // TorBox: the fastest server, the one of the account (%s: its name) and its mark after a name; "Choose this server",
-  // while it goes, done, its error (%s: an HTTP code, a code of TorBox, curl N); instead of it with no key (and the
+  // while it goes, done, its error (%s: an HTTP code, a code of TorBox, curl N; ...Fail: none of them); instead of it with no key (and the
   // link to #src).
   "speedFastest",
   "speedCurrent",
@@ -167,6 +167,7 @@ export const TEXT_KEYS = [
   "speedSaving",
   "speedChanged",
   "speedSetErr",
+  "speedSetFail",
   "speedNoKey",
   "speedEnterKey",
   // The others (%d: how many), "Check all servers" and its time, the phrase while it goes (%d: of the servers left;

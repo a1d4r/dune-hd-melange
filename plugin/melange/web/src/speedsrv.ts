@@ -164,13 +164,14 @@ function setupTorBox(page: Page, api: Api, lock: Lock, speed: Speed, names: Name
     field = byId<HTMLInputElement>(doc, ID.tbKey);
   const name = (id: string) => names.tb[id] || id.toUpperCase();
   // Of the last run: the servers of the list, the one of the account, the key, Yandex, a server chosen; gen - the count
-  // of the runs (an answer of "Choose" after a new one is dropped).
+  // of the runs (an answer of "Choose" after a new one is dropped); picking - "Choose" goes (no test starts meanwhile).
   let srv: { id: string; def: boolean }[] = [],
     cur = "",
     key: "none" | "ok" | "err" = "none",
     ya: CdnSpeed | null = null,
     chosen = false,
-    gen = 0;
+    gen = 0,
+    picking = false;
   const run = createRun(page, lock, speed, "tb", (id) => name(id) + (id === cur ? " " + texts.speedCurMark : ""), bySpeed, true);
   // The key of the field as typed (one that can't be sent: none).
   const typedKey = (): string => {
@@ -197,13 +198,7 @@ function setupTorBox(page: Page, api: Api, lock: Lock, speed: Speed, names: Name
       ok = bySpeed(done).filter((x) => x.st === "ok");
     const best = ok[0];
     if (offline(ya, done)) return error(texts.speedOffline, false);
-    // None loading: the plate alone (spec debrid-speedtest §1.3, no frame).
-    if (!best) {
-      run.answer();
-      weakNet(texts, out, ya);
-      plateBox(out, "err", texts.speedTbCut);
-      return speed.line("tb", CLS.no, texts.speedTbCut);
-    }
+    if (!best) return error(texts.speedTbCut, true);
     run.answer();
     weakNet(texts, out, ya);
     const mark = (id: string) => (id === cur ? " " + texts.speedCurMark : "");
@@ -235,7 +230,7 @@ function setupTorBox(page: Page, api: Api, lock: Lock, speed: Speed, names: Name
         all = hint.appendChild(make(doc, "button", CLS.link, texts.speedAll));
       all.type = "button";
       hint.appendChild(doc.createTextNode(" " + texts.speedAllTime));
-      speed.hold(all);
+      speed.hold(all, () => picking);
       all.addEventListener("click", () => checkAll(left));
     }
     netLine(texts, out, ya);
@@ -246,14 +241,16 @@ function setupTorBox(page: Page, api: Api, lock: Lock, speed: Speed, names: Name
     const pick = out.appendChild(make(doc, "button", CLS.button, texts.speedChoose)),
       result = out.appendChild(make(doc, "div", CLS.result));
     pick.type = "button";
-    lock.hold(pick);
+    speed.hold(pick);
     pick.addEventListener("click", () => {
       if (!lock.free(pick)) return;
       const was = gen;
+      picking = true;
       lock.run(pick, true);
       pick.textContent = texts.speedSaving;
       result.textContent = "";
       void api.tbCdnSet(typedKey(), id).then((set) => {
+        picking = false;
         if (was !== gen) return;
         lock.run(pick, false);
         pick.textContent = texts.speedChoose;
@@ -267,11 +264,13 @@ function setupTorBox(page: Page, api: Api, lock: Lock, speed: Speed, names: Name
         }
         // The field emptied or changed since the test: as with no key.
         if (set.data.bad === "key") {
-          key = "none";
+          [key, cur] = ["none", ""];
           return answer(open);
         }
-        const code = set.data.err || set.data.bad;
-        show(result, "err", [code === "list" ? texts.speedTbNoList : texts.speedSetErr.replace("%s", () => code)]);
+        // In brackets only a code to look up: HTTP, of TorBox, curl N; none, a region gone (bad id), bad_answer - without.
+        const code = set.data.err;
+        if (code === "list") return show(result, "err", [texts.speedTbNoList]);
+        show(result, "err", [code && code !== "bad_answer" ? texts.speedSetErr.replace("%s", () => code) : texts.speedSetFail]);
       });
     });
   }
@@ -290,6 +289,8 @@ function setupTorBox(page: Page, api: Api, lock: Lock, speed: Speed, names: Name
   }
 
   button.hidden = false;
+  // Instead of the hold of speed.ts (another test going; its own going - lock.run disables it): and while "Choose" goes.
+  speed.hold(button, () => picking);
   button.addEventListener("click", () => {
     void speed.run("tb", async () => {
       gen++;
@@ -300,9 +301,11 @@ function setupTorBox(page: Page, api: Api, lock: Lock, speed: Speed, names: Name
       speed.progress("tb", 0, 0, false);
       const list = await run.ask(api.tbServers(typedKey()));
       if (!list) return run.stopped();
-      // The default set in the order of the list, the one of the account last when not of it.
-      const set = list.ok ? list.srv.filter((s) => s.def).map((s) => s.id) : [];
+      // The default set in the order of the list, the one of the account last when not of it; none of the set: the
+      // whole list (as "Check all servers").
+      let set = list.ok ? list.srv.filter((s) => s.def).map((s) => s.id) : [];
       if (list.ok && list.cur && set.indexOf(list.cur) < 0) set.push(list.cur);
+      if (list.ok && !set.length) set = list.srv.map((s) => s.id);
       if (list.ok) [srv, cur, key] = [list.srv, list.cur, list.key];
       ya = await run.yandex(api, set.length + 1);
       if (!ya) return run.stopped();

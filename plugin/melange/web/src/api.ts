@@ -1,6 +1,8 @@
 // The endpoints of settings.php (all under the action of the form, ?t=<token>) and their answers.
 // An answer is checked here: a caller gets typed data or why there is none.
 
+import type { SpeedKey } from "./dom";
+
 // ts_check, aio_check, aio_status, key_check. level: "ok" | "warn" | "err" (not all send it), else "".
 export type Check = { ok: boolean; level: string; msg: string };
 export type SrvCheck = { ok: boolean; msg: string; lines: string[] };
@@ -321,7 +323,7 @@ export function createApi(base: string | null, hooks: ApiHooks) {
     // target: b=<id> or b=&url=…&key=…; probe: 0..2.
     jrSpeed: (target: string, probe: number) => post("&a=jr_speed&ajax=1", target + "&q=" + probe, parseJrSpeed),
     // A test file of the service s (ya, rd, tb) downloaded by the Dune for some seconds; n: the server of rd and tb.
-    cdnSpeed: (s: "ya" | "rd" | "tb", n = "") =>
+    cdnSpeed: (s: SpeedKey, n = "") =>
       post("&a=cdn_speed&ajax=1", "s=" + s + (n !== "" ? "&n=" + encodeURIComponent(n) : ""), s === "tb" ? parseTbSpeed : parseCdnSpeed),
     // The servers of TorBox and, with the key (the field as typed, only in the body), the server of the account.
     tbServers: (key: string) => post("&a=tb_servers&ajax=1", "key=" + encodeURIComponent(key), parseTbServers),

@@ -31,7 +31,7 @@ const pageOf = (action: string, p: string, from = "") =>
   action + "&p=" + encodeURIComponent(p) + (from ? "&from=" + encodeURIComponent(from) : "") + "#src";
 
 // null: no editor on the page (a page of before v2).
-export function setupProfiles(page: Page, api: Api, lock: Lock, bar: Bar, data: unknown, testing: () => boolean = () => false): Profiles | null {
+export function setupProfiles(page: Page, api: Api, lock: Lock, bar: Bar, data: unknown, testing: () => boolean): Profiles | null {
   const { doc, form, texts } = page;
   if (!doc.getElementById(EDITOR.block)) return null;
   // The list (with its buttons) or the box of "+ Add source" alone: PHP made the one of the page.

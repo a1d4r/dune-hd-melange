@@ -42,9 +42,9 @@ export interface Speed {
   // shown (phrase, else the one of the page), its answer cleared, then body: true - it answered ("Check again", the
   // phrase hidden), false or thrown - as before the test (the phrase of the page), its line too; after a 403 the same.
   run(key: SpeedKey, body: () => Promise<boolean>, phrase?: string): Promise<void>;
-  // Holds another button that starts a test (the lock: disabled while a save goes, after a 403): disabled while any
-  // test goes.
-  hold(button: HTMLButtonElement): void;
+  // Holds another button that starts a test or a request (the lock: disabled while a save goes, after a 403): disabled
+  // while any test goes and while its off() says so.
+  hold(button: HTMLButtonElement, off?: () => boolean): void;
   // How far it goes: done of total requests left; count - the button says "i of N" (i: the one going now), else only
   // "Checking". The same on its line on #speed, the time left under the button (total 0: not known yet, none).
   progress(key: SpeedKey, done: number, total: number, count: boolean): void;
@@ -106,8 +106,8 @@ export function createSpeed(page: Page, lock: Lock): Speed {
         end(key, answered && !lock.expired());
       }
     },
-    hold(other: HTMLButtonElement): void {
-      lock.hold(other, () => running !== null);
+    hold(other: HTMLButtonElement, off?: () => boolean): void {
+      lock.hold(other, () => running !== null || (!!off && off()));
     },
     progress(key: SpeedKey, done: number, total: number, count: boolean): void {
       const text = count ? texts.speedCheckingOf.replace("%d", String(done + 1)).replace("%d", String(total)) : texts.speedChecking;

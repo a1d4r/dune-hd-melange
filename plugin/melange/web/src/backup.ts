@@ -22,7 +22,7 @@ function otherLink(text: string, action: string | null): boolean {
   return typeof token === "string" && /^[0-9a-f]{32}$/.test(token) && action !== "settings?t=" + token;
 }
 
-export function setupBackup(page: Page, api: Api, lock: Lock, testing: () => boolean = () => false): void {
+export function setupBackup(page: Page, api: Api, lock: Lock, testing: () => boolean): void {
   const { doc, texts } = page;
   if (typeof FileReader !== "function") return;
   const button = byId<HTMLButtonElement>(doc, ID.backupButton),
