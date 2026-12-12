@@ -17,7 +17,9 @@
 //            lists of items (MelKpItem), an item array('id', 'label', 'icon', 'detail', 'value', 'key', 'picked', 'way', and
 //            'menu' - the description of a submenu, it takes the place of the panel - or 'act' - an action run after
 //            the close: plugin_open_folder of a screen, a handle_user_input of the screen - or 'live' - a
-//            handle_user_input of the screen ENTER sends with the panel left open: «Сбросить»);
+//            handle_user_input of the screen ENTER sends with the panel left open: «Сбросить»), shut (optional: a
+//            handle_user_input of the screen, the post_action of the close by RETURN on the panel itself - the screen
+//            learns of the close; a close by an item with act or by a check list with its choice gives none);
 //   a check list  title, sub, dim, cur (optional: the id of the item the cursor opens on), all (the label of the line
 //            «all», '' none: checked when no item is - no choice is all of them; ENTER on it unchecks the items),
 //            all_mode (optional, of a list with «all»: 'every' - the line «all» is checked when every item is, ENTER
@@ -30,7 +32,11 @@
 //            live (optional: the call of the screen on each change - a handle_user_input of the screen, sent as the
 //            post_action of the change of the check with kp_on, the JSON of the ids checked; the screen answers with
 //            its changes and those of mel_kp_renew - the counts, the head, the wall behind in the same change_gcomps;
-//            LEFT and RETURN then only leave it, the choice is the screen's already, no «Готово»).
+//            LEFT and RETURN then only leave it, the choice is the screen's already, no «Готово»),
+//            back (optional, of a submenu one with live: ENTER on a line checks it alone, on «all» none, and goes back
+//            to the panel on the item that opened it - the call live the post_action of that change; on the line
+//            checked already back with no change and no call; a check list opened itself as with no back - one
+//            put over the panel by open is a submenu).
 //   a text   title, dim, text: a list of texts (the reasons of the errors), each wrapped in 2 lines, with no cursor
 //            and no action: UP and DOWN turn its page (MelKit::panel_text: the texts that fit whole, the scroll bar
 //            when more than a page), LEFT and RETURN as of a menu, ENTER and RIGHT nothing.
@@ -555,12 +561,14 @@ function mel_kp_input($in)
 //   enter       a menu item: its submenu in the place of the panel, else its action after the close; a check line:
 //               its check (and «all» and the count; one: it alone, or none); «all»: the check lines unchecked (it
 //               alone checked; all_mode 'every': all of them checked); «Готово»: as return; a check changed of a list
-//               with live: its call after the change; an item with live: its action, the panel left open;
+//               with live: its call after the change; an item with live: its action, the panel left open; a check
+//               line of a submenu with back: it alone checked (a checked one stays), «all»: none, and back to the
+//               panel on the same item, the call live after the change when the checks changed;
 //   right       an item with a submenu: as enter; a check line of a list with move: taken (⇅);
 //   left        a submenu: as return;
-//   return      a submenu: back to the panel on the same item; a menu or a check list itself: the close; a check
-//               list with its choice changed (not as it opened), a submenu too: the close with the choice, then its
-//               act (with live: as with its choice as it opened);
+//   return      a submenu: back to the panel on the same item; a menu or a check list itself: the close, then its
+//               shut; a check list with its choice changed (not as it opened), a submenu too: the close with the
+//               choice, then its act (with live: as with its choice as it opened);
 //   a line taken: enter, right, left and return put it (and nothing else).
 /**
  * @param string $k
@@ -620,7 +628,7 @@ function mel_kp_key($k)
         return mel_kp_put($kp, $was);
     }
     elseif ($k === 'return' || ($check && $back && $k !== 'left'))
-        return mel_ovl_close();
+        return mel_ovl_close($k === 'return' && isset($f['desc']['shut']) ? $f['desc']['shut'] : null);
     elseif ($l[0] === 'item' && ($k === 'enter' || $k === 'right'))
     {
         $it = $f['its'][$l[1]];
@@ -641,14 +649,21 @@ function mel_kp_key($k)
         mel_log("kit panel: item {$l[1]}, closed");
         return mel_ovl_close($it['act']);
     }
-    elseif ($k === 'enter' && $l[0] === 'all')
-        $f['on'] = array_fill_keys(array_keys($f['on']), mel_kp_all_every($f));
-    elseif ($k === 'enter' && $l[0] === 'check')
+    elseif ($k === 'enter' && ($l[0] === 'all' || $l[0] === 'check'))
     {
-        $was_on = $f['on'][$l[1]];
-        if (!empty($f['desc']['one']))
-            $f['on'] = array_fill_keys(array_keys($f['on']), false);
-        $f['on'][$l[1]] = !$was_on;
+        $was_on = $l[0] === 'check' && $f['on'][$l[1]];
+        if ($l[0] === 'all' || !empty($f['desc']['one']))
+            $f['on'] = array_fill_keys(array_keys($f['on']), $l[0] === 'all' && mel_kp_all_every($f));
+        // A submenu with back: a checked line stays checked, ENTER goes back to the panel on its item.
+        $ret = $n > 0 && !empty($f['desc']['back']);
+        if ($l[0] === 'check')
+            $f['on'][$l[1]] = !$was_on || $ret;
+        if ($ret)
+        {
+            $kp['stack'] = array_slice($kp['stack'], 0, $n);
+            return mel_kp_put($kp, $was, isset($f['desc']['live']) && $f['on'] !== $was['on'] ?
+                mel_kp_live_act($f) : null);
+        }
     }
     elseif ($k === 'right' && $l[0] === 'check' && isset($f['desc']['move']) && $f['desc']['move'] !== '')
         $f['move'] = true;
@@ -703,11 +718,12 @@ function mel_kp_renew($owner, $d, $sel)
         return null;
     }
     $stack = array();
-    foreach ($was as $k => $old)
+    // The frame put last (the one under the next): PHPStan loses the list of $stack by index.
+    $p = null;
+    foreach ($was as $old)
     {
-        if ($k)
+        if ($p !== null)
         {
-            $p = $stack[$k - 1];
             $l = mel_kp_lines($p);
             $id = isset($l[$p['cur']]) ? $l[$p['cur']][1] : '';
             if (!isset($p['its'][$id]['menu']))
@@ -717,10 +733,9 @@ function mel_kp_renew($owner, $d, $sel)
         $f = mel_kp_frame($d);
         $f['cur'] = max(0, min($old['cur'], count(mel_kp_lines($f)) - 1));
         $f['top'] = $old['top'];
-        $stack[] = mel_kp_window($f);
+        $p = mel_kp_window($f);
+        $stack[] = $p;
     }
-    if (!$stack)
-        return null;
     $st['kp']['stack'] = $stack;
     $st['scr']['sel'] = $sel;
     mel_ovl_set($st);
@@ -729,13 +744,14 @@ function mel_kp_renew($owner, $d, $sel)
 }
 
 // State $kp (a submenu in or out) kept, its panel on screen in the place of that of frame $was: the children of kp_pnl
-// and, when its shade is another (dim, dim_strong), of kp_dim - what a build of it whole gives.
+// and, when its shade is another (dim, dim_strong), of kp_dim - what a build of it whole gives; then $post.
 /**
  * @param MelKp $kp
  * @param MelKpFrame $was
+ * @param MelAction|null $post
  * @return MelAction|null
  */
-function mel_kp_put($kp, $was)
+function mel_kp_put($kp, $was, $post = null)
 {
     $st = mel_ovl_st();
     if (!$st)
@@ -749,5 +765,5 @@ function mel_kp_put($kp, $was)
             $defs[MEL_KP . '_dim'][GComponentDef::specific_def][GCompPanelDef::children]);
     $ch[] = mel_gc_change(MEL_KP . '_pnl', null, GCOMP_TRANSITION_NONE,
         $defs[MEL_KP . '_pnl'][GComponentDef::specific_def][GCompPanelDef::children]);
-    return mel_ovl_change($ch, $st['scr']['sel']);
+    return mel_ovl_change($ch, $st['scr']['sel'], $post);
 }

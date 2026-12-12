@@ -473,7 +473,9 @@ parameters:
                 move?: string,
                 done?: array{label: string, count?: string, count_all?: string, act?: MelAction},
                 one?: bool,
-                live?: MelAction
+                back?: bool,
+                live?: MelAction,
+                shut?: MelAction
             }
         '''
         # The description of a submenu (MelKpItem menu): as MelKpDesc, its items with no submenu of their own.
@@ -492,6 +494,7 @@ parameters:
                 move?: string,
                 done?: array{label: string, count?: string, count_all?: string, act?: MelAction},
                 one?: bool,
+                back?: bool,
                 live?: MelAction
             }
         '''
