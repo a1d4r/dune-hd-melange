@@ -41,6 +41,15 @@ function mel_cgi_speed_rd()
         'cf' => array('https://45.download.real-debrid.cloud/speedtest/testCloudflare.rar', 'Cloudflare'));
 }
 
+// The key of mel_cgi_speed_rd() the mode of the account goes by ("CDN Servers Selection" of the site; the API neither
+// shows nor sets it), by the host of a link: cf (Cloudflare: N.download.real-debrid.cloud), ams (the main servers:
+// N-4.download.real-debrid.com, N.download...), '' any other.
+function mel_cgi_speed_rd_host_id($host)
+{
+    return preg_match('/^[0-9]+(-[0-9]+)?\.download\.real-debrid\.(cloud|com)\z/', strtolower($host), $m) ?
+        ($m[2] === 'cloud' ? 'cf' : 'ams') : '';
+}
+
 // The regions of TorBox measured by default, when the list has them.
 function mel_cgi_speed_tb_def()
 {
@@ -283,13 +292,13 @@ function mel_cgi_cdn_speed_post()
     mel_cgi_json(200, array('ok' => true, 'st' => $st, 'mbps' => $mbps));
 }
 
-// The posted key of TorBox ('' none or not of its format) and its headers.
-function mel_cgi_speed_tb_key()
+// The posted key of a service ('tb', 'rd'; '' none or not of its format) and its headers.
+function mel_cgi_speed_key($what)
 {
-    return mel_key_ok('tb', trim(mel_cgi_param($_POST, 'key'), MEL_TRIM));
+    return mel_key_ok($what, trim(mel_cgi_param($_POST, 'key'), MEL_TRIM));
 }
 
-function mel_cgi_speed_tb_auth($key)
+function mel_cgi_speed_auth($key)
 {
     return array('Expect:', 'Accept: application/json', "Authorization: Bearer $key");
 }
@@ -308,13 +317,13 @@ function mel_cgi_tb_servers_post()
     $srv = array();
     foreach (array_keys($l) as $id)
         $srv[] = array('id' => $id, 'def' => in_array($id, mel_cgi_speed_tb_def(), true));
-    $key = mel_cgi_speed_tb_key();
+    $key = mel_cgi_speed_key('tb');
     $kst = 'none';
     $klog = 'none';
     $cur = '';
     if ($key !== '')
     {
-        $r = mel_cgi_srv_req(mel_cgi_api_base('tb') . '/user/me?settings=true', null, '', mel_cgi_speed_tb_auth($key),
+        $r = mel_cgi_srv_req(mel_cgi_api_base('tb') . '/user/me?settings=true', null, '', mel_cgi_speed_auth($key),
             65536);
         $j = !$r['errno'] && $r['code'] === 200 ? json_decode($r['body'], true) : null;
         $ok = is_array($j) && isset($j['success'], $j['data']['settings']) && $j['success'] === true &&
@@ -328,35 +337,25 @@ function mel_cgi_tb_servers_post()
     mel_cgi_json(200, array('ok' => true, 'srv' => $srv, 'cur' => $cur, 'key' => $kst));
 }
 
-// The server of the test of Real-Debrid its mode of the account goes by ("CDN Servers Selection" of the site; the API
-// neither shows nor sets it), by the host of a link: cf (Cloudflare: N.download.real-debrid.cloud), ams (the main
-// servers: N-4.download.real-debrid.com, N.download...), '' any other.
-function mel_cgi_speed_rd_cur($host)
-{
-    return preg_match('/^[0-9]+(-[0-9]+)?\.download\.real-debrid\.(cloud|com)\z/', strtolower($host), $m) ?
-        ($m[2] === 'cloud' ? 'cf' : 'ams') : '';
-}
-
 // a=rd_cur (key: the field of the page, may be empty) -> JSON {ok: true, cur, key: none, ok, err}: cur - by the host of
 // the last link of the account (GET /downloads?limit=1; it may be older than a change of the mode), '' none (no key, an
 // error, no link, a host of no line). No key of its format: no request.
 function mel_cgi_rd_cur_post()
 {
-    $key = mel_key_ok('rd', trim(mel_cgi_param($_POST, 'key'), MEL_TRIM));
+    $key = mel_cgi_speed_key('rd');
     $kst = 'none';
     $klog = 'none';
     $cur = '';
     if ($key !== '')
     {
-        $r = mel_cgi_srv_req(mel_cgi_api_base('rd') . '/downloads?limit=1', null, '',
-            array('Expect:', 'Accept: application/json', "Authorization: Bearer $key"), 65536);
+        $r = mel_cgi_srv_req(mel_cgi_api_base('rd') . '/downloads?limit=1', null, '', mel_cgi_speed_auth($key), 65536);
         $j = !$r['errno'] && $r['code'] === 200 ? json_decode($r['body'], true) : null;
         // No link yet: 204 (no body) or [].
         $ok = !$r['errno'] && ($r['code'] === 204 || (is_array($j) && ($j === array() || isset($j[0]))));
         $kst = $ok ? 'ok' : 'err';
         $klog = $ok ? 'ok' : 'err ' . mel_cgi_speed_why($r);
         if ($ok && isset($j[0]['download']) && is_string($j[0]['download']))
-            $cur = mel_cgi_speed_rd_cur((string) parse_url($j[0]['download'], PHP_URL_HOST));
+            $cur = mel_cgi_speed_rd_host_id((string) parse_url($j[0]['download'], PHP_URL_HOST));
     }
     mel_cgi_log("speed: rd cur: key $klog, cur: " . ($cur !== '' ? $cur : '-'));
     mel_cgi_json(200, array('ok' => true, 'cur' => $cur, 'key' => $kst));
@@ -367,7 +366,7 @@ function mel_cgi_rd_cur_post()
 // JSON or with no server. n not of the list, no key: {ok: false, bad: "id" | "key"}, no PUT.
 function mel_cgi_tb_cdn_set_post()
 {
-    $key = mel_cgi_speed_tb_key();
+    $key = mel_cgi_speed_key('tb');
     $n = mel_cgi_param($_POST, 'n');
     if ($key === '' || !mel_cgi_speed_tb_id($n))
     {
@@ -389,7 +388,7 @@ function mel_cgi_tb_cdn_set_post()
     // TorBox takes any value (it is not checked there): only one of the list goes.
     $r = mel_cgi_curl(mel_cgi_api_base('tb') . '/user/settings/editsettings', array('method' => 'PUT',
         'body' => json_encode(array('cdn_selection' => $n)),
-        'headers' => array_merge(mel_cgi_speed_tb_auth($key), array('Content-Type: application/json')),
+        'headers' => array_merge(mel_cgi_speed_auth($key), array('Content-Type: application/json')),
         'max' => 65536));
     $j = !$r['errno'] && $r['code'] === 200 ? json_decode($r['body'], true) : null;
     if ($r['errno'] || $r['code'] !== 200)
