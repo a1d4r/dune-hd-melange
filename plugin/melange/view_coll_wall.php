@@ -181,7 +181,12 @@ function mel_cv_tile($v, $j, $on, $lang, $fr = false)
     $W = MEL_K_WALL_POSTER_W;
     $H = MEL_K_WALL_POSTER_H;
     if (isset($v['cat']) && !isset($v['cat'][$v['items'][$j]]))
+    {
+        // Its line through the middle of the frame, as that of a poster (its box): in a row of posters it stands at
+        // their top, not with its top on their line.
         $it = MelKit::cell_frame('frame', '', $W, $H);
+        $it['mid'] = $it['cy'] = $H / 2;
+    }
     else
         $it = MelKit::poster(isset($v['cat']) ? mel_cv_cat_desc($v['cat'][$v['items'][$j]], $lang) :
             mel_cv_tile_desc($v, $j, $lang, $fr), $on);
