@@ -29,7 +29,7 @@ function mel_pk_fields($ps)
 
 // The panel «Подобрать» of screen $url of the choice $d (the draft) in language $lang (tag pick_pick: mel_kp_renew
 // renews only it): the fields (mel_pk_fields), each its value - the labels of the options on in the order of the list,
-// else «любой» of the field - and its list with live pick_live of the field, the cursor on its first option on (A3); «Сбросить» with act pick_panel_reset;
+// else «любой» of the field (en «Any», with a capital) - and its list with live pick_live of the field, the cursor on its first option on (A3); «Сбросить» with act pick_panel_reset;
 // RETURN on the fields - pick_shut.
 /**
  * @param string $url
@@ -66,8 +66,10 @@ function mel_pk_desc($url, $d, $lang)
             $menu['note'] = str_replace('{t}', $what, mel_tr($lang, "pick_note_$f"));
         else
             $menu += array('one' => true, 'back' => true);
+        if ($lang === 'ru')
+            $any = mb_strtolower($any, 'UTF-8');
         $items[] = array('id' => "f_$f", 'label' => $label,
-            'value' => MelKit::panel_value($label, $names ? implode(', ', $names) : mb_strtolower($any, 'UTF-8')),
+            'value' => MelKit::panel_value($label, $names ? implode(', ', $names) : $any),
             'menu' => $menu);
     }
     $reset = array('id' => 'reset', 'label' => mel_tr($lang, 'coll_reset'), 'icon' => 'k_icon_rotate-ccw',

@@ -9,7 +9,7 @@
 // 2 rows, draws the window anew at the new base, with no animation.
 // The state is that of the screen (MelCvState: at, top, base, z), the data its view (MelCollView, mel_coll_view).
 // Needs collection.php (mel_coll_unwatched, mel_coll_item_id), view_coll_fr.php (mel_cv_fr_desc), kit.php, view_catalog.php (mel_catv_rate_text,
-// mel_catv_runtime, mel_catv_poster, mel_catv_rating_on), progress.php (mel_pg_tile_badge), parse.php (mel_img, mel_one_line), main.php. PHP 5.3.6, firmware API only. Types in the PHPDoc:
+// mel_catv_runtime, mel_catv_poster, mel_catv_rating_on), progress.php (mel_pg_tile_badge), library.php (mel_lib_tile_has, mel_lib_tile_start), parse.php (mel_img, mel_one_line), main.php. PHP 5.3.6, firmware API only. Types in the PHPDoc:
 // phpstan-types.neon of the repository.
 
 define('MEL_CV_NO_POSTER', 'plugin_file://%shell_ext%/icons/no_movie_poster.png');
@@ -147,7 +147,9 @@ function mel_cv_badge($d, $b)
 
 // The description of the poster of tile $t of the catalog (the wall of «Что посмотреть», view_pick.php) in language
 // $lang, as in the rows of the catalog: its poster (mel_catv_poster), the rating IMDb by cat_rating of the settings now
-// (as mel_oc_poster_cell; not MelCat::$rating, kept of the last screen of rows), the badges of the history of its card (mel_pg_tile_badge); the facts - the year and the length.
+// (as mel_oc_poster_cell; not MelCat::$rating, kept of the last screen of rows), the badge "on the disk" (mel_lib_tile_has:
+// a look in memory, mel_lib_tile_start once a row, mel_cv_row; owner 12.12.2026), the badges of the history of its card
+// (mel_pg_tile_badge); the facts - the year and the length.
 /**
  * @param MelCatTile $t
  * @param string $lang
@@ -158,7 +160,7 @@ function mel_cv_cat_desc($t, $lang)
     $d = array('url' => mel_catv_poster($t), 'rate' => Mel::$settings['cat_rating'] ? mel_catv_rate_text($t['imdbRating']) : '',
         'parts' => 0, 'watched' => false, 'ep' => '', 'share' => -1.0, 'soon' => false, 'title' => mel_cv_title($t['name']),
         'facts' => implode(" \xC2\xB7 ", array_filter(array($t['year'], mel_catv_runtime($t['runtime'], $lang)), 'strlen')),
-        'off' => '');
+        'off' => '', 'disk' => mel_lib_tile_has($t));
     $b = mel_pg_tile_badge($t);
     return $b ? mel_cv_badge($d, $b) : $d;
 }
@@ -236,7 +238,8 @@ function mel_cv_on_tile($v, $st)
     return $st['z'] === 'wall' && $v['items'] ? $st['at'] : -1;
 }
 
-// The panel "r<k>" of row $k of the wall of view $v in state $st, at its line from the base (MEL_CV_R above it).
+// The panel "r<k>" of row $k of the wall of view $v in state $st, at its line from the base (MEL_CV_R above it). Tiles of
+// the catalog (cat): the index of the library ready for their badges "on the disk" once a row, as a row of the catalog.
 /**
  * @param MelCollView $v
  * @param MelCvState $st
@@ -247,6 +250,8 @@ function mel_cv_on_tile($v, $st)
 function mel_cv_row($v, $st, $k, $lang)
 {
     $on = mel_cv_on_tile($v, $st);
+    if (isset($v['cat']))
+        mel_lib_tile_start();
     $tiles = array();
     for ($j = $k * MEL_K_WALL_COLS; $j < min(count($v['items']), ($k + 1) * MEL_K_WALL_COLS); $j++)
         $tiles[] = mel_cv_tile($v, $j, $j === $on, $lang, $st['fr'] !== '');
