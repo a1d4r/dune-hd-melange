@@ -53,8 +53,12 @@ function mel_list_key_put($st, $cur)
         'lp_prof' => $st['lp_prof'], 'lp' => !empty($st['lp_on']) && isset($st['lp']), 'cur' => $cur);
     unset(Mel::$list_keys[$rid]);
     Mel::$list_keys[$rid] = $k;
+    // Not array_shift: a rid of digits only is an int key on 64-bit PHP, array_shift would number such keys anew.
     while (count(Mel::$list_keys) > MEL_LIST_KEYS)
-        array_shift(Mel::$list_keys);
+    {
+        reset(Mel::$list_keys);
+        unset(Mel::$list_keys[key(Mel::$list_keys)]);
+    }
     $path = mel_list_key_path($rid);
     if ($path === '' || (!is_dir(dirname($path)) && !mkdir(dirname($path), 0755, true)) ||
         file_put_contents($path, json_encode($k)) === false)
@@ -65,12 +69,15 @@ function mel_list_key_put($st, $cur)
     $all = glob(dirname($path) . '/list_*.json');
     if (!is_array($all) || count($all) <= MEL_LIST_KEYS)
         return;
-    // The oldest first; this one never (a second of mtime holds several).
+    // The oldest first; this one never. A second of mtime holds several: among them those of no record in memory first,
+    // then by the order of Mel::$list_keys.
+    $pos = array_flip(array_map('strval', array_keys(Mel::$list_keys)));
     $t = array();
     foreach ($all as $f)
     {
+        $r = substr(basename($f, '.json'), 5);
         if ($f !== $path)
-            $t[$f] = intval(filemtime($f));
+            $t[$f] = array(intval(filemtime($f)), isset($pos[$r]) ? $pos[$r] : -1);
     }
     asort($t);
     foreach (array_slice(array_keys($t), 0, count($all) - MEL_LIST_KEYS) as $f)
@@ -166,7 +173,7 @@ function mel_list_gone($in)
 // No record: the error as before.
 /**
  * @param stdClass $in
- * @return MelAction|null
+ * @return MelAction
  */
 function mel_list_reopen($in)
 {
@@ -184,7 +191,7 @@ function mel_list_reopen($in)
     $tag = "reopen: $rid, " . mel_ep_tag($st);
     if ($k['lp'])
     {
-        $wait = MelLpv::$searched !== null ? (int) ceil(MEL_LPV_REFRESH - (mel_lp_now() - MelLpv::$searched)) : 0;
+        $wait = mel_lpv_refresh_wait(null);
         if ($wait > 0)
         {
             mel_log("$tag, online: a search of Lampac $wait s ago at most, not yet");
@@ -239,7 +246,6 @@ function mel_list_set($ns, $how, $gone = '')
         if ($how === 'replace')
             mel_list_key_drop($st['rid']);
         Mel::$shown = '';
-        Mel::$arm = '';
     }
     if ($how === 'reopen')
         mel_list_key_drop($gone);
@@ -248,14 +254,13 @@ function mel_list_set($ns, $how, $gone = '')
     Mel::$state = $ns;
 }
 
-// The list of rid $rid remembered (Mel::$lists) made the live one, the live one remembered (mel_list_set); $arm: by a
-// key of its screen (mel_lists_arm). Not remembered or live already: nothing.
+// The list of rid $rid remembered (Mel::$lists) made the live one, the live one remembered (mel_list_set). Not
+// remembered or live already: nothing.
 /**
  * @param string $rid
- * @param bool $arm
  * @return void
  */
-function mel_list_take($rid, $arm)
+function mel_list_take($rid)
 {
     if (!isset(Mel::$lists[$rid]) || (Mel::$state && Mel::$state['rid'] === $rid))
         return;
@@ -271,7 +276,6 @@ function mel_list_take($rid, $arm)
     /** @var MelState $st */
     mel_list_set($st, 'take');
     Mel::$shown = $rid;
-    Mel::$arm = $arm ? $rid : '';
     mel_log(sprintf('list: %s from LRU, %d bytes, %d ms', $rid, strlen($s), round((microtime(true) - $t) * 1000)));
 }
 
@@ -297,16 +301,23 @@ function mel_lists_flush()
 }
 
 // The oldest of Mel::$lists dropped while there are MEL_LISTS_MAX with the live one, or memory_get_usage() is over
-// MEL_LISTS_MEM - the newest too: a list alone over it is not kept.
+// MEL_LISTS_MEM - the newest too: a list alone over it is not kept. $fetch (mel_play_action, before mel_fetch): instead
+// while memory_get_usage() is over memory_limit less 12 MEL_MAX_BYTES - room for the tree of a reply (main.php; the
+// decision of the lead 12.12.2026); no memory_limit (-1): nothing.
 /**
+ * @param bool $fetch
  * @return void
  */
-function mel_lists_trim()
+function mel_lists_trim($fetch = false)
 {
+    $lim = $fetch ? mel_mem_limit() : 0.0;
     while (Mel::$lists)
     {
-        $why = count(Mel::$lists) >= MEL_LISTS_MAX ? 'over ' . MEL_LISTS_MAX . ' lists' :
-            (memory_get_usage() > MEL_LISTS_MEM ? 'memory' : '');
+        if ($fetch)
+            $why = $lim > 0 && memory_get_usage() > $lim - 12 * MEL_MAX_BYTES ? 'before fetch' : '';
+        else
+            $why = count(Mel::$lists) >= MEL_LISTS_MAX ? 'over ' . MEL_LISTS_MAX . ' lists' :
+                (memory_get_usage() > MEL_LISTS_MEM ? 'memory' : '');
         if ($why === '')
             return;
         reset(Mel::$lists);
@@ -317,12 +328,23 @@ function mel_lists_trim()
     }
 }
 
+// memory_limit of PHP in bytes ("128M", "512K", "1G" or bytes, ini_get); 0 none (-1, empty, not such).
+/**
+ * @return float
+ */
+function mel_mem_limit()
+{
+    $mul = array('' => 1, 'K' => 1024, 'M' => 1048576, 'G' => 1073741824);
+    return preg_match('/^([0-9]+)([KMG]?)$/Di', trim(strval(ini_get('memory_limit'))), $m) ?
+        (float) $m[1] * $mul[strtoupper($m[2])] : 0.0;
+}
+
 // The list of the screen of input $in of operation $op made live (mel_list_take), before anything reads Mel::$state
 // (mel_op_of_screen: the pair of profiles of that list): get_folder_view of "streams:<rid>" or "info:<rid>:<row>", an
-// own input of a list screen (mel_gc_own; its first key arms the timer of the background) and the returns to it - finish
-// of the player, gc_chosen and lp_chosen of the screens of the seasons - by their rid. Not the ticks (lp_eps, ts_tick,
-// fb_tick, lp_tick, wt_tick): a screen not on top would make its list live under another one; lp_eps of a list not live
-// puts its timer off (mel_lpv_eps_tick).
+// own input of a list screen (mel_gc_own) and the returns to it - finish of the player, gc_chosen and lp_chosen of the
+// screens of the seasons - by their rid. Not the ticks (lp_eps, ts_tick, fb_tick, lp_tick, wt_tick): a screen not on top
+// would make its list live under another one; lp_eps of a list not live puts its timer off (mel_lpv_eps_tick), its
+// first own key arms it again (mel_lists_arm).
 /**
  * @param string $op
  * @param stdClass $in
@@ -335,30 +357,8 @@ function mel_list_in($op, $in)
     $url = isset($in->media_url) && is_string($in->media_url) ? $in->media_url : '';
     $c = isset($in->control_id) ? $in->control_id : '';
     if ($op === PLUGIN_OP_GET_FOLDER_VIEW && preg_match('/^(?:streams:([0-9a-f]+)|info:([0-9a-f]+):[0-9]+)$/D', $url, $m))
-        mel_list_take($m[1] !== '' ? $m[1] : $m[2], $m[1] === '');
+        mel_list_take($m[1] !== '' ? $m[1] : $m[2]);
     else if ($op === PLUGIN_OP_HANDLE_USER_INPUT && isset($in->rid) && is_string($in->rid) &&
         (in_array($c, mel_gc_own(), true) || in_array($c, array('finish', 'gc_chosen', 'lp_chosen'), true)))
-        mel_list_take($in->rid, $c !== 'finish');
-}
-
-// Reply $a to input $in: the first own input of an online list made live by it or by its details (Mel::$arm) - the
-// timer of its background again with it (mel_lpv_eps_arm; the decision of the lead 12.12.2026), while voices are left
-// to ask and the list is not under the player it started.
-/**
- * @param stdClass $in
- * @param MelAction|null $a
- * @return MelAction|null
- */
-function mel_lists_arm($in, $a)
-{
-    $rid = Mel::$arm;
-    if ($rid === '' || !isset($in->rid, $in->control_id) || $in->rid !== $rid || !in_array($in->control_id, mel_gc_own(), true))
-        return $a;
-    Mel::$arm = '';
-    $st = Mel::$state;
-    if (!$st || $st['rid'] !== $rid || empty($st['lp_on']) || !isset($st['lp']) || MelLpvEps::$play === $rid ||
-        !mel_lpv_eps_timer($st))
-        return $a;
-    mel_log("lists: $rid, the timer of the background again");
-    return mel_lpv_eps_arm(isset($in->parent_sel_state) ? $in->parent_sel_state : null, $a);
+        mel_list_take($in->rid);
 }

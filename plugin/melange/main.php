@@ -182,9 +182,6 @@ class Mel
     // rows of a reply read gone by then. null none.
     /** @var MelState|null */
     public static $park = null;
-    // The rid of an online list made live by a key of its screen (mel_list_take): that key arms its timer of the
-    // background again, stopped while the list was not live (mel_lists_arm). '' none.
-    public static $arm = '';
     // The records of the lists for «Обновить» of their screens gone (lists.php): rid => MelListKey, the oldest first, at
     // most MEL_LIST_KEYS; the same in tmp_dir. No rows, no links.
     /** @var array<string, MelListKey> */
@@ -2430,6 +2427,8 @@ function mel_play_action($in, $hist = null, $src = '', $scr = null)
         return mel_no_address($lang);
 
     list($id, $cin) = mel_stream_ask($mv, $s, $e);
+    // The lists remembered of the oldest go while the tree of a reply would not fit memory_limit (lists.php).
+    mel_lists_trim(true);
     $res = mel_fetch(Mel::$settings['base'], $id, $mv['series'], $cin, mel_mv_titles($mv));
     $only = isset($res['error']) ? mel_errors_only_dialog($lang, $res) : null;
     if ($only)

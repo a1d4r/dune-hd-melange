@@ -54,8 +54,8 @@ class MelLpv
     // The balancers by quality (mel_lpv_qsort), null not read yet.
     /** @var bool|null */
     public static $qsort = null;
-    // mel_lp_now() of the last search of php_server (mel_lpv_search_open), null none: «Обновить» of a list not live
-    // (mel_list_reopen) not within MEL_LPV_REFRESH s of it.
+    // mel_lp_now() of the last search of php_server (mel_lpv_search_open), null none: «Обновить» of a list, live
+    // (mel_lpv_refresh) or not (mel_list_reopen), not within MEL_LPV_REFRESH s of it (mel_lpv_refresh_wait).
     /** @var float|null */
     public static $searched = null;
 }
@@ -1599,9 +1599,9 @@ function mel_lpv_errors_of($st)
 
 // --- MENU and the keys of the lists.
 
-// lp_refresh ("Обновить") of the online list $st: a new search, not within MEL_LPV_REFRESH s of
-// the last one (a message then); $scr, the record of its screen: the wait window of ours over it (mel_lpv_search_open;
-// "Повторить" of its window of no answer: lp_refresh again).
+// lp_refresh ("Обновить") of the online list $st: a new search, not within MEL_LPV_REFRESH s of its search nor of the
+// last one of php_server (mel_lpv_refresh_wait; a message then); $scr, the record of its screen: the wait window of ours
+// over it (mel_lpv_search_open; "Повторить" of its window of no answer: lp_refresh again).
 /**
  * @param MelState $st
  * @param MelOvlScreen|null $scr
@@ -1609,7 +1609,7 @@ function mel_lpv_errors_of($st)
  */
 function mel_lpv_refresh($st, $scr = null)
 {
-    $wait = (int) ceil(MEL_LPV_REFRESH - (mel_lp_now() - $st['lp']['t']));
+    $wait = mel_lpv_refresh_wait($st['lp']['t']);
     if ($wait > 0)
     {
         mel_log("lampac: refresh in $wait s");
@@ -1619,6 +1619,19 @@ function mel_lpv_refresh($st, $scr = null)
     }
     return mel_lpv_search_open($st, 'replace', array('scr' => $scr, 'retry' => mel_gc_act('lp_refresh', $st['rid']),
         'other_src' => mel_gc_src_menu_act($st)));
+}
+
+// Seconds till «Обновить» of an online list may search again: MEL_LPV_REFRESH from the later of its search ($t, null
+// none: the list not live, its record only) and the last search of php_server (MelLpv::$searched; a search of another
+// list since - RETURN to this one); 0 or less: now.
+/**
+ * @param float|null $t
+ * @return int
+ */
+function mel_lpv_refresh_wait($t)
+{
+    $last = MelLpv::$searched !== null && ($t === null || MelLpv::$searched > $t) ? MelLpv::$searched : $t;
+    return $last !== null ? (int) ceil(MEL_LPV_REFRESH - (mel_lp_now() - $last)) : 0;
 }
 
 // lp_pick (ENTER) of the online list $st: the line of a balancer - folded or unfolded (mel_lpv_fold); the row "Ещё N" - the
