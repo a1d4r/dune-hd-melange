@@ -1,12 +1,12 @@
 // The tests of TorBox and Real-Debrid (speedsrv.ts): the order of the requests, the list while it goes, the answer
 // (the fastest, the current one, "Choose this server", the others, "Check all servers"), Real-Debrid and its plate, a
-// 403 in the middle, the buttons that reload the page held while a test goes.
+// 403 or no answer of the Dune in the middle, the buttons that reload the page held while a test goes.
 
 import { afterEach, describe, expect, test } from "bun:test";
 import { readFileSync } from "fs";
 import { CLS, EDITOR, ID, SPEED } from "../src/dom";
 import type { Texts } from "../src/i18n";
-import { cleanup, json, later, open, type Page, setGlobal, TOKEN } from "./harness";
+import { cleanup, json, later, NET, open, type Page, setGlobal, TOKEN } from "./harness";
 
 afterEach(cleanup);
 
@@ -26,8 +26,16 @@ const plates = (box: Element) => Array.from(box.querySelectorAll("." + CLS.state
 const last = <T>(list: T[]): T => list[list.length - 1]!;
 const mb = (page: Page, n: number) => page.init.i18n.speedMbps.replace("%d", String(n));
 const tick = () => new Promise((r) => setTimeout(r, 0));
-// The name of a region (#init.speed of the fixture), the title of a screen.
+// The list while a test goes, the box of the fastest, Check all servers, the list of Real-Debrid, a hint, a result.
+const RUN = "." + CLS.list + "." + CLS.runList,
+  TOP = "." + CLS.label + " + ." + CLS.list,
+  ALL = "button." + CLS.link,
+  RD_LIST = "." + CLS.list + "." + CLS.gap,
+  HINT = "p." + CLS.hint,
+  RES = "." + CLS.result;
+// The name of a region of TorBox, of a server of Real-Debrid (#init.speed of the fixture), the title of a screen.
 const region = (page: Page, id: string) => (page.init.speed as { tb: Record<string, string> }).tb[id]!;
+const rdName = (page: Page, id: string) => (page.init.speed as { rd: [string, string][] }).rd.find(([x]) => x === id)![1];
 const title = (page: Page, id: string) => page.el(id).querySelector("h2")!.textContent;
 // The texts speed* of en as form.php has them (mel_cgi_l: ru, en).
 function enTexts(): Texts {
@@ -59,8 +67,8 @@ describe("TorBox", () => {
     await page.click(SPEED.tb.button);
     // Yandex going: Checking with no count, (3 + 1) x 6 s, its row.
     expect([page.el(SPEED.tb.button).textContent, page.el(SPEED.tb.left).textContent]).toEqual([t.speedChecking, t.speedLeft.replace("%d", "24")]);
-    const list = page.el(SPEED.tb.screen).querySelector<HTMLElement>(".list.run")!;
-    expect(rows(list)).toEqual([["none", "Скорость интернета", t.speedChecking, "…"]]);
+    const list = page.el(SPEED.tb.screen).querySelector<HTMLElement>(RUN)!;
+    expect(rows(list)).toEqual([["none", title(page, "speed"), t.speedChecking, "…"]]);
     const s1 = later();
     page.replies.push(s1.reply);
     y.resolve(speed("ok", 303));
@@ -77,17 +85,17 @@ describe("TorBox", () => {
       ["cdn_speed", "s=tb&n=wnam"],
     ]);
     const out = page.el(SPEED.tb.out);
-    const top = out.querySelector(".lbl + .list")!;
+    const top = out.querySelector(TOP)!;
     expect(rows(top)).toEqual([
-      ["ok", "Центральная Европа", t.speedRemux, mb(page, 159)],
-      ["none", t.speedCurrent.replace("%s", "Запад Северной Америки"), "", mb(page, 22)],
+      ["ok", region(page, "ceur"), t.speedRemux, mb(page, 159)],
+      ["none", t.speedCurrent.replace("%s", region(page, "wnam")), "", mb(page, 22)],
     ]);
     expect(out.querySelector("." + CLS.button)!.textContent).toBe(t.speedChoose);
     expect(out.querySelector("summary")!.textContent).toBe(t.speedOthers.replace("%d", "2"));
-    expect(rows(out.querySelector("details")!)[1]).toEqual(["none", "Запад Северной Америки " + t.speedCurMark, t.speedHd, mb(page, 22)]);
-    expect(out.querySelector("button.lnk")!.textContent).toBe(t.speedAll);
+    expect(rows(out.querySelector("details")!)[1]).toEqual(["none", region(page, "wnam") + " " + t.speedCurMark, t.speedHd, mb(page, 22)]);
+    expect(out.querySelector(ALL)!.textContent).toBe(t.speedAll);
     expect(out.lastElementChild!.textContent).toBe(t.speedNetOf.replace("%s", mb(page, 303)));
-    expect([page.el("dtbspeed").className, page.el("vtbspeed").textContent]).toEqual(["dot ok", "Центральная Европа · " + mb(page, 159)]);
+    expect([page.el("dtbspeed").className, page.el("vtbspeed").textContent]).toEqual(["dot ok", region(page, "ceur") + " · " + mb(page, 159)]);
     expect([list.hidden, page.el(SPEED.tb.button).textContent]).toEqual([true, t.speedAgain]);
 
     // Choose: Saving, then Server changed, the mark on the fastest.
@@ -100,16 +108,16 @@ describe("TorBox", () => {
     set.resolve(json({ ok: true, err: "" }));
     await new Promise((r) => setTimeout(r, 0));
     expect(last(calls(page))).toEqual(["tb_cdn_set", "key=tbtest-0000000000000000001&n=ceur"]);
-    expect(rows(out.querySelector(".lbl + .list")!)).toEqual([["ok", "Центральная Европа " + t.speedCurMark, t.speedRemux, mb(page, 159)]]);
-    expect(out.querySelector(".res .ok")!.textContent).toBe(t.speedChanged);
+    expect(rows(out.querySelector(TOP)!)).toEqual([["ok", region(page, "ceur") + " " + t.speedCurMark, t.speedRemux, mb(page, 159)]]);
+    expect(out.querySelector(RES + " .ok")!.textContent).toBe(t.speedChanged);
 
     // Check all servers: the one left only, no Yandex, its phrase; then no link.
     page.replies.push(speed("cut", 0));
-    out.querySelector<HTMLButtonElement>("button.lnk")!.click();
+    out.querySelector<HTMLButtonElement>(ALL)!.click();
     await new Promise((r) => setTimeout(r, 0));
     expect(last(calls(page))).toEqual(["cdn_speed", "s=tb&n=japn"]);
-    expect([out.querySelector("summary")!.textContent, out.querySelector("button.lnk")]).toEqual([t.speedOthers.replace("%d", "3"), null]);
-    expect(last(rows(out.querySelector("details")!))).toEqual([CLS.no, "Япония", t.speedCut, ""]);
+    expect([out.querySelector("summary")!.textContent, out.querySelector(ALL)]).toEqual([t.speedOthers.replace("%d", "3"), null]);
+    expect(last(rows(out.querySelector("details")!))).toEqual([CLS.no, region(page, "japn"), t.speedCut, ""]);
   });
 
   test("no key: the hint with the link to #src instead of the button; a region gone (bad id): not loading, the test goes on", async () => {
@@ -122,9 +130,9 @@ describe("TorBox", () => {
     const out = page.el(SPEED.tb.out);
     expect(calls(page)[0]).toEqual(["tb_servers", "key="]);
     expect(plates(out)[0]).toEqual(["state warn", t.speedNet.replace("%s", mb(page, 14))]);
-    expect(rows(out.querySelector(".lbl + .list")!)).toEqual([["warn", "Скандинавия", t.speedLow, mb(page, 9)]]);
-    expect([out.querySelector("." + CLS.button), out.querySelector("p.hint a")!.getAttribute("href")]).toEqual([null, "#src"]);
-    expect(rows(out.querySelector("details")!)).toEqual([[CLS.no, "Центральная Европа", t.speedCut, ""]]);
+    expect(rows(out.querySelector(TOP)!)).toEqual([["warn", region(page, "nord"), t.speedLow, mb(page, 9)]]);
+    expect([out.querySelector("." + CLS.button), out.querySelector(HINT + " a")!.getAttribute("href")]).toEqual([null, "#src"]);
+    expect(rows(out.querySelector("details")!)).toEqual([[CLS.no, region(page, "ceur"), t.speedCut, ""]]);
   });
 
   test("no list, Yandex fine: TorBox not responding with the line of Yandex; all off: no internet connection", async () => {
@@ -134,7 +142,7 @@ describe("TorBox", () => {
     await page.click(SPEED.tb.button);
     await new Promise((r) => setTimeout(r, 0));
     const out = page.el(SPEED.tb.out);
-    expect([plates(out), out.querySelector("p.hint")!.textContent]).toEqual([[["state err", t.speedTbNoList]], t.speedNetOf.replace("%s", mb(page, 303))]);
+    expect([plates(out), out.querySelector(HINT)!.textContent]).toEqual([[["state err", t.speedTbNoList]], t.speedNetOf.replace("%s", mb(page, 303))]);
     page.replies.push(json({ ok: false, st: "off" }), speed("off", 0));
     await page.click(SPEED.tb.button);
     await new Promise((r) => setTimeout(r, 0));
@@ -147,8 +155,8 @@ describe("TorBox", () => {
     page.replies.push(servers("nord"), speed("ok", 303), speed("ok", 159), { text: "403", status: 403 });
     await page.click(SPEED.tb.button);
     await new Promise((r) => setTimeout(r, 0));
-    const list = page.el(SPEED.tb.screen).querySelector<HTMLElement>(".list.run")!;
-    expect(rows(list).map((row) => row[1])).toEqual(["Скорость интернета", "Центральная Европа"]);
+    const list = page.el(SPEED.tb.screen).querySelector<HTMLElement>(RUN)!;
+    expect(rows(list).map((row) => row[1])).toEqual([title(page, "speed"), region(page, "ceur")]);
     expect([list.hidden, page.el(SPEED.tb.button).textContent, page.el<HTMLButtonElement>(SPEED.tb.button).disabled, page.el(SPEED.tb.left).hidden]).toEqual([
       false,
       label,
@@ -175,8 +183,8 @@ describe("TorBox", () => {
     await tick();
     expect(calls(page).slice(2).map((call) => call[1])).toEqual(["s=tb&n=ceur", "s=tb&n=nord", "s=tb&n=wnam"]);
     const out = page.el(SPEED.tb.out);
-    expect(rows(out.querySelector(".lbl + .list")!)[0]![1]).toBe(region(page, "ceur"));
-    expect(out.querySelector("button.lnk")).toBeNull();
+    expect(rows(out.querySelector(TOP)!)[0]![1]).toBe(region(page, "ceur"));
+    expect(out.querySelector(ALL)).toBeNull();
   });
 
   test("the line of the test on #speed while it goes: Checking: i of N, no dot", async () => {
@@ -196,7 +204,7 @@ describe("TorBox", () => {
     await page.click(SPEED.tb.button);
     await tick();
     const out = page.el(SPEED.tb.out),
-      all = out.querySelector<HTMLButtonElement>("button.lnk")!,
+      all = out.querySelector<HTMLButtonElement>(ALL)!,
       again = page.el<HTMLButtonElement>(SPEED.tb.button);
     const set = later();
     page.replies.push(set.reply);
@@ -210,9 +218,9 @@ describe("TorBox", () => {
     expect(page.calls.length).toBe(made);
     set.resolve(json({ ok: true, err: "" }));
     await tick();
-    expect(rows(out.querySelector(".lbl + .list")!)).toEqual([["ok", region(page, "ceur") + " " + t.speedCurMark, t.speedRemux, mb(page, 159)]]);
-    expect([out.querySelector(".res .ok")!.textContent, out.querySelector("." + CLS.button), again.disabled]).toEqual([t.speedChanged, null, false]);
-    expect(out.querySelector<HTMLButtonElement>("button.lnk")!.disabled).toBe(false);
+    expect(rows(out.querySelector(TOP)!)).toEqual([["ok", region(page, "ceur") + " " + t.speedCurMark, t.speedRemux, mb(page, 159)]]);
+    expect([out.querySelector(RES + " .ok")!.textContent, out.querySelector("." + CLS.button), again.disabled]).toEqual([t.speedChanged, null, false]);
+    expect(out.querySelector<HTMLButtonElement>(ALL)!.disabled).toBe(false);
   });
 
   test("Choose this server disabled while another test goes (Yandex, Real-Debrid)", async () => {
@@ -246,9 +254,9 @@ describe("TorBox", () => {
     const out = page.el(SPEED.tb.out);
     out.querySelector<HTMLButtonElement>("." + CLS.button)!.click();
     await tick();
-    expect(rows(out.querySelector(".lbl + .list")!).map((row) => row[1])).toEqual([region(page, "ceur")]);
+    expect(rows(out.querySelector(TOP)!).map((row) => row[1])).toEqual([region(page, "ceur")]);
     expect(rows(out.querySelector("details")!).map((row) => row[1])).toEqual([region(page, "nord"), region(page, "wnam")]);
-    expect([out.querySelector("." + CLS.button), out.querySelector("p.hint a")!.textContent]).toEqual([null, t.speedEnterKey]);
+    expect([out.querySelector("." + CLS.button), out.querySelector(HINT + " a")!.textContent]).toEqual([null, t.speedEnterKey]);
   });
 
   test("Choose: an error - in brackets only a code (HTTP, of TorBox); none, a region gone, bad_answer - without; list - TorBox not responding", async () => {
@@ -264,7 +272,7 @@ describe("TorBox", () => {
       page.replies.push(json(answer));
       pick.click();
       await tick();
-      seen.push(out.querySelector(".res .err")!.textContent!);
+      seen.push(out.querySelector(RES + " .err")!.textContent!);
       expect([pick.disabled, pick.textContent]).toEqual([false, t.speedChoose]);
     }
     expect(seen).toEqual([
@@ -284,7 +292,7 @@ describe("TorBox", () => {
     await page.click(SPEED.tb.button);
     await tick();
     const out = page.el(SPEED.tb.out);
-    expect(rows(out.querySelector(".lbl + .list")!).map((row) => row[1])).toEqual([region(page, "ceur")]);
+    expect(rows(out.querySelector(TOP)!).map((row) => row[1])).toEqual([region(page, "ceur")]);
     expect(out.querySelector("." + CLS.button)!.textContent).toBe(t.speedChoose);
     expect(out.textContent!.includes(t.speedCurMark)).toBe(false);
   });
@@ -296,8 +304,8 @@ describe("TorBox", () => {
     await page.click(SPEED.tb.button);
     await tick();
     const out = page.el(SPEED.tb.out);
-    expect(rows(out.querySelector(".lbl + .list")!)).toEqual([["ok", region(page, "ceur") + " " + t.speedCurMark, t.speedRemux, mb(page, 159)]]);
-    expect([out.querySelector("." + CLS.button), out.querySelector(".res")]).toEqual([null, null]);
+    expect(rows(out.querySelector(TOP)!)).toEqual([["ok", region(page, "ceur") + " " + t.speedCurMark, t.speedRemux, mb(page, 159)]]);
+    expect([out.querySelector("." + CLS.button), out.querySelector(RES)]).toEqual([null, null]);
   });
 
   test("Yandex not loading: its row red while it goes; the answer with no plate and no line of it", async () => {
@@ -307,14 +315,14 @@ describe("TorBox", () => {
     page.replies.push(servers("nord"), speed("cut", 0), s1.reply);
     await page.click(SPEED.tb.button);
     await tick();
-    const list = page.el(SPEED.tb.screen).querySelector<HTMLElement>(".list.run")!;
+    const list = page.el(SPEED.tb.screen).querySelector<HTMLElement>(RUN)!;
     expect(rows(list)[0]).toEqual([CLS.no, title(page, "speed"), t.speedCut, ""]);
     page.replies.push(speed("ok", 74));
     s1.resolve(speed("ok", 159));
     await tick();
     const out = page.el(SPEED.tb.out);
     // The only hint: Check all servers.
-    const hints = Array.from(out.querySelectorAll("p.hint"), (p) => p.textContent);
+    const hints = Array.from(out.querySelectorAll(HINT), (p) => p.textContent);
     expect([plates(out), hints, page.el("vtbspeed").textContent]).toEqual([[], [t.speedAll + " " + t.speedAllTime], region(page, "ceur") + " · " + mb(page, 159)]);
   });
 
@@ -325,11 +333,11 @@ describe("TorBox", () => {
     await page.click(SPEED.tb.button);
     await tick();
     const out = page.el(SPEED.tb.out);
-    expect([plates(out), out.querySelector("p.hint")!.textContent]).toEqual([[["state err", t.speedTbCut]], t.speedNetOf.replace("%s", mb(page, 303))]);
+    expect([plates(out), out.querySelector(HINT)!.textContent]).toEqual([[["state err", t.speedTbCut]], t.speedNetOf.replace("%s", mb(page, 303))]);
     page.replies.push(servers("nord"), speed("ok", 14), speed("cut", 0), speed("off", 0));
     await page.click(SPEED.tb.button);
     await tick();
-    expect([plates(out), out.querySelector("p.hint")]).toEqual([[["state warn", t.speedNet.replace("%s", mb(page, 14))], ["state err", t.speedTbCut]], null]);
+    expect([plates(out), out.querySelector(HINT)]).toEqual([[["state warn", t.speedNet.replace("%s", mb(page, 14))], ["state err", t.speedTbCut]], null]);
     expect([page.el("dtbspeed").className, page.el("vtbspeed").textContent]).toEqual(["dot no", t.speedTbCut]);
   });
 
@@ -350,7 +358,7 @@ describe("TorBox", () => {
     await tick();
     const going = later();
     page.replies.push(going.reply);
-    page.el(SPEED.tb.out).querySelector<HTMLButtonElement>("button.lnk")!.click();
+    page.el(SPEED.tb.out).querySelector<HTMLButtonElement>(ALL)!.click();
     await tick();
     expect(page.el(SPEED.tb.phrase).textContent).toBe(t[form].replace("%d", String(n)));
   });
@@ -363,17 +371,17 @@ describe("TorBox", () => {
     await tick();
     const out = page.el(SPEED.tb.out),
       mbEn = (n: number) => en.speedMbps.replace("%d", String(n));
-    expect(rows(out.querySelector(".lbl + .list")!)).toEqual([
+    expect(rows(out.querySelector(TOP)!)).toEqual([
       ["ok", region(page, "ceur"), en.speedRemux, mbEn(159)],
       ["none", en.speedCurrent.replace("%s", region(page, "wnam")), "", mbEn(22)],
     ]);
-    expect([out.querySelector(".lbl")!.textContent, out.querySelector("." + CLS.button)!.textContent, out.querySelector("summary")!.textContent]).toEqual([
+    expect([out.querySelector("." + CLS.label)!.textContent, out.querySelector("." + CLS.button)!.textContent, out.querySelector("summary")!.textContent]).toEqual([
       en.speedFastest,
       en.speedChoose,
       en.speedOthers.replace("%d", "2"),
     ]);
     expect(rows(out.querySelector("details")!)[1]).toEqual(["none", region(page, "wnam") + " " + en.speedCurMark, en.speedHd, mbEn(22)]);
-    expect([out.querySelector("button.lnk")!.textContent, out.lastElementChild!.textContent]).toEqual([en.speedAll, en.speedNetOf.replace("%s", mbEn(303))]);
+    expect([out.querySelector(ALL)!.textContent, out.lastElementChild!.textContent]).toEqual([en.speedAll, en.speedNetOf.replace("%s", mbEn(303))]);
     expect(page.el(SPEED.tb.button).textContent).toBe(en.speedAgain);
   });
 
@@ -385,12 +393,85 @@ describe("TorBox", () => {
     await page.click(SPEED.tb.button);
     await tick();
     page.replies.push(speed("ok", 22), { text: "403", status: 403 });
-    page.el(SPEED.tb.out).querySelector<HTMLButtonElement>("button.lnk")!.click();
+    page.el(SPEED.tb.out).querySelector<HTMLButtonElement>(ALL)!.click();
     await tick();
-    const list = page.el(SPEED.tb.screen).querySelector<HTMLElement>(".list.run")!;
+    const list = page.el(SPEED.tb.screen).querySelector<HTMLElement>(RUN)!;
     expect(rows(list).map((row) => row[1])).toEqual([region(page, "ceur"), region(page, "nord") + " " + t.speedCurMark, region(page, "wnam")]);
     expect([list.hidden, page.el(SPEED.tb.button).textContent, page.el<HTMLButtonElement>(SPEED.tb.button).disabled]).toEqual([false, label, true]);
     expect(page.el(ID.message).textContent).toBe(t.linkExpired);
+  });
+  test("no answer of the Dune in the middle: the servers done stay, the one going gone; the red plate above, the line red; Check again starts over", async () => {
+    const page = open("filled");
+    const t = page.init.i18n;
+    page.replies.push(servers("nord"), speed("ok", 303), speed("ok", 159), NET);
+    await page.click(SPEED.tb.button);
+    await tick();
+    const list = page.el(SPEED.tb.screen).querySelector<HTMLElement>(RUN)!,
+      out = page.el(SPEED.tb.out),
+      button = page.el<HTMLButtonElement>(SPEED.tb.button);
+    expect([list.hidden, rows(list).map((row) => row[1])]).toEqual([false, [title(page, "speed"), region(page, "ceur")]]);
+    expect([plates(out), Boolean(out.compareDocumentPosition(list) & 4)]).toEqual([[["state err", t.noConnection]], true]);
+    expect([page.el("dtbspeed").className, page.el("vtbspeed").textContent]).toEqual(["dot " + CLS.no, t.speedNoDune]);
+    expect([button.textContent, button.disabled, page.el(SPEED.tb.left).hidden]).toEqual([t.speedAgain, false, true]);
+    // Check again: from the start (tb_servers, the list of the new test only).
+    const list2 = later();
+    page.replies.push(list2.reply);
+    await page.click(SPEED.tb.button);
+    expect([plates(out), rows(list), last(calls(page))[0]]).toEqual([[], [["none", title(page, "speed"), t.speedChecking, "…"]], "tb_servers"]);
+  });
+
+  test("no answer of the Dune in Check all servers: the servers measured before and after stay, the red plate", async () => {
+    const page = open("filled");
+    const t = page.init.i18n;
+    page.replies.push(servers("nord"), speed("ok", 303), speed("ok", 159), speed("ok", 74));
+    await page.click(SPEED.tb.button);
+    await tick();
+    page.replies.push(speed("ok", 22), NET);
+    page.el(SPEED.tb.out).querySelector<HTMLButtonElement>(ALL)!.click();
+    await tick();
+    const list = page.el(SPEED.tb.screen).querySelector<HTMLElement>(RUN)!;
+    expect([list.hidden, rows(list).map((row) => row[1])]).toEqual([false, [region(page, "ceur"), region(page, "nord") + " " + t.speedCurMark, region(page, "wnam")]]);
+    expect([plates(page.el(SPEED.tb.out)), page.el("vtbspeed").textContent, page.el(SPEED.tb.button).textContent]).toEqual([
+      [["state err", t.noConnection]],
+      t.speedNoDune,
+      t.speedAgain,
+    ]);
+  });
+
+  test("Choose going: the buttons of Yandex and Real-Debrid disabled, no request of theirs (one request to the Dune at a time)", async () => {
+    const page = open("filled");
+    page.replies.push(servers("wnam"), speed("ok", 303), speed("ok", 159), speed("ok", 74), speed("ok", 22));
+    await page.click(SPEED.tb.button);
+    await tick();
+    const set = later();
+    page.replies.push(set.reply);
+    page.el(SPEED.tb.out).querySelector<HTMLButtonElement>("." + CLS.button)!.click();
+    await tick();
+    const buttons = (["ya", "rd"] as const).map((key) => page.el<HTMLButtonElement>(SPEED[key].button));
+    expect(buttons.map((b) => b.disabled)).toEqual([true, true]);
+    const made = page.calls.length;
+    for (const b of buttons) b.click();
+    await tick();
+    expect(page.calls.length).toBe(made);
+    set.resolve(json({ ok: true, err: "" }));
+    await tick();
+    expect(buttons.map((b) => b.disabled)).toEqual([false, false]);
+  });
+
+  test("no server of the default set, the one of the account in the list: the whole list measured, it marked", async () => {
+    const page = open("filled");
+    const t = page.init.i18n;
+    page.replies.push(
+      json({ ok: true, srv: ["ceur", "nord", "wnam"].map((id) => ({ id: id, def: false })), cur: "nord", key: "ok" }),
+      speed("ok", 303),
+      speed("ok", 159),
+      speed("ok", 74),
+      speed("ok", 22),
+    );
+    await page.click(SPEED.tb.button);
+    await tick();
+    expect(calls(page).slice(2).map((call) => call[1])).toEqual(["s=tb&n=ceur", "s=tb&n=nord", "s=tb&n=wnam"]);
+    expect(rows(page.el(SPEED.tb.out).querySelector("details")!).map((row) => row[1])).toEqual([region(page, "nord") + " " + t.speedCurMark, region(page, "wnam")]);
   });
 });
 
@@ -405,17 +486,17 @@ describe("Real-Debrid", () => {
     const out = page.el(SPEED.rd.out);
     const range = "122–" + mb(page, 263);
     expect(plates(out)).toEqual([["state ok", t.speedRange.replace("%s", range)]]);
-    expect(rows(out.querySelector(".list.mt")!)).toEqual([
-      ["none", "Амстердам", "", mb(page, 122)],
-      ["none", "OVH, Франция", "", mb(page, 160)],
-      ["none", "Cloudflare", "", mb(page, 263)],
+    expect(rows(out.querySelector(RD_LIST)!)).toEqual([
+      ["none", rdName(page, "ams"), "", mb(page, 122)],
+      ["none", rdName(page, "rbx"), "", mb(page, 160)],
+      ["none", rdName(page, "cf"), "", mb(page, 263)],
     ]);
     expect([page.el("drdspeed").className, page.el("vrdspeed").textContent]).toEqual(["dot ok", range]);
     page.replies.push(speed("ok", 303), speed("cut", 0), speed("ok", 160), speed("ok", 263));
     await page.click(SPEED.rd.button);
     await new Promise((r) => setTimeout(r, 0));
     expect(plates(out)).toEqual([["state warn", t.speedRdPartOne.replace("%d", "1").replace("%d", "3")]]);
-    expect(rows(out.querySelector(".list.mt")!)[0]).toEqual([CLS.no, "Амстердам", t.speedCut, ""]);
+    expect(rows(out.querySelector(RD_LIST)!)[0]).toEqual([CLS.no, rdName(page, "ams"), t.speedCut, ""]);
     page.replies.push(speed("ok", 303), speed("cut", 0), speed("off", 0), speed("cut", 0));
     await page.click(SPEED.rd.button);
     await new Promise((r) => setTimeout(r, 0));
@@ -433,7 +514,7 @@ describe("Real-Debrid", () => {
       ["state warn", t.speedNet.replace("%s", mb(page, 14))],
       ["state ok", t.speedRange.replace("%s", mb(page, 12))],
     ]);
-    expect([out.querySelector("p.hint"), page.el("vrdspeed").textContent]).toEqual([null, mb(page, 12)]);
+    expect([out.querySelector(HINT), page.el("vrdspeed").textContent]).toEqual([null, mb(page, 12)]);
   });
 
   test("no connection (Yandex and every server not responding): No internet connection; some not loading: the line yellow", async () => {
@@ -448,6 +529,21 @@ describe("Real-Debrid", () => {
     await page.click(SPEED.rd.button);
     await tick();
     expect([page.el("drdspeed").className, page.el("vrdspeed").textContent]).toEqual(["dot warn", "122–" + mb(page, 263)]);
+  });
+  test("no answer of the Dune in the middle: the servers done stay, the one going gone; the red plate, the line red", async () => {
+    const page = open("filled");
+    const t = page.init.i18n;
+    page.replies.push(speed("ok", 303), speed("ok", 122), { text: "oops", status: 500 });
+    await page.click(SPEED.rd.button);
+    await tick();
+    const list = page.el(SPEED.rd.screen).querySelector<HTMLElement>(RUN)!;
+    expect([list.hidden, rows(list).map((row) => row[1])]).toEqual([false, [title(page, "speed"), rdName(page, "ams")]]);
+    expect([plates(page.el(SPEED.rd.out)), page.el("drdspeed").className, page.el("vrdspeed").textContent]).toEqual([
+      [["state err", t.httpError.replace("%d", "500")]],
+      "dot " + CLS.no,
+      t.speedNoDune,
+    ]);
+    expect([page.el(SPEED.rd.button).textContent, page.el(SPEED.rd.left).hidden]).toEqual([t.speedAgain, true]);
   });
 });
 

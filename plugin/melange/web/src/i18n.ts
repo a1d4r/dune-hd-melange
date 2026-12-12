@@ -197,13 +197,18 @@ export function failureText(texts: Texts, failure: Failure): string {
   return texts.httpError.replace("%d", String(failure.status));
 }
 
-// The form of the count n of the changes: Russian has three (1, 2-4, 5-20 and 11-14), English two.
-export function plural(texts: Texts, lang: string, n: number): string {
+// The form of a count n in language lang: Russian has three (1, 2-4, 5-20 and 11-14), English two (one, many).
+export function pluralForm(lang: string, n: number): "one" | "few" | "many" {
   const ten = n % 10,
     hundred = n % 100;
-  let key: "changeOne" | "changeFew" | "changeMany" = "changeMany";
-  if (lang !== "ru") key = n === 1 ? "changeOne" : "changeMany";
-  else if (ten === 1 && hundred !== 11) key = "changeOne";
-  else if (ten >= 2 && ten <= 4 && (hundred < 12 || hundred > 14)) key = "changeFew";
-  return texts[key].replace("%d", String(n));
+  if (lang !== "ru") return n === 1 ? "one" : "many";
+  if (ten === 1 && hundred !== 11) return "one";
+  if (ten >= 2 && ten <= 4 && (hundred < 12 || hundred > 14)) return "few";
+  return "many";
+}
+
+// The form of the count n of the changes.
+export function plural(texts: Texts, lang: string, n: number): string {
+  const form = pluralForm(lang, n);
+  return texts[form === "one" ? "changeOne" : form === "few" ? "changeFew" : "changeMany"].replace("%d", String(n));
 }

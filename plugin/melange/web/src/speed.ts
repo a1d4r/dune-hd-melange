@@ -3,7 +3,7 @@
 // (the settings are not of it), a 403 stops it. Its answer is on its screen and in its line on #speed till the page
 // reloads. Here: the common run, the section, the way back, the test of Yandex; the services are in speedsrv.ts.
 
-import type { Api } from "./api";
+import type { Api, Result } from "./api";
 import { byId, CLS, make, type Page, query, SPEED, type SpeedKey } from "./dom";
 import { failureText, type Texts } from "./i18n";
 import type { Lock } from "./lock";
@@ -24,10 +24,9 @@ export function speedScale(texts: Texts, n: number): string {
   return n >= 100 ? texts.speedRemux : n >= 25 ? texts.speedWebdl : n >= 10 ? texts.speedHd : texts.speedLow;
 }
 
-// A plate of an answer into out (only it there): the dot, the title, the line under it if any.
+// A plate of an answer at the end of out: the dot, the title, the line under it if any.
 export function plate(out: HTMLElement, cls: "ok" | "warn" | "err", title: string, line?: string): void {
   const doc = out.ownerDocument;
-  out.textContent = "";
   const box = make(doc, "div", CLS.state + " " + cls),
     text = make(doc, "p", "");
   box.appendChild(make(doc, "span", CLS.dot));
@@ -50,6 +49,9 @@ export interface Speed {
   progress(key: SpeedKey, done: number, total: number, count: boolean): void;
   // The line of the test on #speed.
   line(key: SpeedKey, dot: SpeedDot, text: string): void;
+  // A request of test key: its data; null - a 403 (the lock says it) or no answer of the Dune (why on its screen, a red
+  // plate; in short on its line, red).
+  ask<T>(key: SpeedKey, request: Promise<Result<T>>): Promise<T | null>;
   // A test goes (a button that reloads the page waits: it would cut the test off).
   going(): boolean;
 }
@@ -118,6 +120,14 @@ export function createSpeed(page: Page, lock: Lock): Speed {
       line(key, "none", text);
     },
     line: line,
+    async ask<T>(key: SpeedKey, request: Promise<Result<T>>): Promise<T | null> {
+      const result = await request;
+      if (lock.expired()) return null;
+      if (result.kind === "data") return result.data;
+      plate(el(key, "out"), "err", failureText(texts, result));
+      line(key, CLS.no, texts.speedNoDune);
+      return null;
+    },
     going: () => running !== null,
   };
 }
@@ -151,17 +161,14 @@ function setupYandex(page: Page, api: Api, lock: Lock, speed: Speed): void {
   byId(doc, SPEED.ya.button).addEventListener("click", () => {
     void speed.run("ya", async () => {
       speed.progress("ya", 0, 1, false);
-      const result = await api.cdnSpeed("ya");
-      if (lock.expired()) return false;
-      if (result.kind !== "data") {
-        plate(out, "err", failureText(texts, result));
-        speed.line("ya", CLS.no, texts.speedNoDune);
-      } else if (result.data.st !== "ok") {
-        const text = result.data.st === "off" ? texts.speedOffline : texts.speedYaCut;
+      const data = await speed.ask("ya", api.cdnSpeed("ya"));
+      if (!data) return !lock.expired();
+      if (data.st !== "ok") {
+        const text = data.st === "off" ? texts.speedOffline : texts.speedYaCut;
         plate(out, "err", text);
         speed.line("ya", CLS.no, text);
       } else {
-        const n = result.data.mbps,
+        const n = data.mbps,
           cls = n >= NET_LOW ? "ok" : "warn";
         plate(out, cls, texts.speedNet.replace("%s", mbps(texts, n)), speedScale(texts, n));
         speed.line("ya", cls, mbps(texts, n) + " · " + speedScale(texts, n));
