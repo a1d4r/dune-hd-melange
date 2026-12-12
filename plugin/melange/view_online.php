@@ -54,8 +54,9 @@ class MelLpv
     // The balancers by quality (mel_lpv_qsort), null not read yet.
     /** @var bool|null */
     public static $qsort = null;
-    // mel_lp_now() of the last search of php_server (mel_lpv_search_open), null none: «Обновить» of a list, live
-    // (mel_lpv_refresh) or not (mel_list_reopen), not within MEL_LPV_REFRESH s of it (mel_lpv_refresh_wait).
+    // mel_lp_now() of the start of the last search of php_server that put in a list (mel_lpv_result), null none:
+    // «Обновить» of a list, live (mel_lpv_refresh) or not (mel_list_reopen), not within MEL_LPV_REFRESH s of it
+    // (mel_lpv_refresh_wait).
     /** @var float|null */
     public static $searched = null;
 }

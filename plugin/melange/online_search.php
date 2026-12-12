@@ -34,8 +34,8 @@ define('MEL_LPV_FOUND_S', 15);
 // this search, again; «Другой источник» of nothing found - the submenu "Источник" over the list,
 // mel_gc_src_menu_act; none: «Закрыть» alone. Kept with the run whatever its window: the buttons are of the dialog of
 // ours alone, mel_lpv_end_msg - the window of the shell has «Закрыть» alone), gone (with 'replace': the rid of the list
-// not live whose screen it replaces, mel_list_reopen; none - the live one). A search, not "Ещё N": its time
-// MelLpv::$searched.
+// not live whose screen it replaces, mel_list_reopen; none - the live one). A search, not "Ещё N", that puts in a
+// list: its time MelLpv::$searched (mel_lpv_result).
 /**
  * @param MelState $st
  * @param string $how
@@ -80,8 +80,6 @@ function mel_lpv_search_open($st, $how, $opt = array())
         $run['card'] = true;
     if (!empty($opt['gone']))
         $run['gone'] = $opt['gone'];
-    if (!$more)
-        MelLpv::$searched = mel_lp_now();
     // A window of before closed by RETURN of the shell (no lp_cancel): its end.
     mel_lpv_run_end();
     MelLpv::$redraw = !empty($opt['redraw']) ? array('sid' => $sid, 'st' => $st) : null;
@@ -706,6 +704,10 @@ function mel_lpv_result($run)
         $sel = $L[0]['i'];
     $v['gc'] = mel_lpv_put($v, $L, $sel);
     $v['gc_new'] = true;
+    // A search that puts in a list (no answer, nothing found: none; «Повторить» then searches at once): its start, the
+    // last search for «Обновить» (mel_lpv_refresh_wait). "Ещё N" is no search.
+    if ($run['more'] < 0)
+        MelLpv::$searched = $v['t'];
     $ns = $st;
     $ns['rid'] = mel_rid();
     $ns['lp'] = $v;
