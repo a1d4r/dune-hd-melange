@@ -2,7 +2,8 @@
 // servers of the service one by one (speed.ts runs them: one test at a time). While it goes, a list under the button:
 // Yandex, the servers done, the one going. Then the answer above the button. TorBox: the fastest server, the one of the
 // account, "Choose this server" (with the key of the field #tb), the others, "Check all servers" (those not measured,
-// no Yandex again). Real-Debrid: the range of its three servers in the order of the page.
+// no Yandex again). Real-Debrid: the range of its three servers in the order of the page, the one of the account marked
+// (with the key of the field #rd).
 
 import type { Api, CdnSpeed, Result } from "./api";
 import { byId, CLS, ID, make, type Page, query, SPEED, trimmed } from "./dom";
@@ -53,6 +54,17 @@ function doneRow(doc: Document, texts: Texts, name: string, done: CdnSpeed, scal
   const low = done.mbps < SRV_LOW;
   if (!scale) return row(doc, "none", name, "", "", mbps(texts, done.mbps));
   return row(doc, low ? "warn" : "none", name, speedScale(texts, done.mbps), low ? CLS.warn : "", mbps(texts, done.mbps));
+}
+
+// The key of a field as typed (one that can't be sent: none).
+function typedKey(field: HTMLInputElement): string {
+  const typed = trimmed(field.value);
+  try {
+    encodeURIComponent(typed);
+    return typed;
+  } catch (e) {
+    return "";
+  }
 }
 
 // By speed, those not loading last (in the order they came).
@@ -156,16 +168,6 @@ function setupTorBox(page: Page, api: Api, lock: Lock, speed: Speed, names: Name
     ya: CdnSpeed | null = null,
     chosen = false;
   const test = createTest(page, speed, "tb", (id) => name(id) + (id === cur ? " " + texts.speedCurMark : ""), bySpeed, true);
-  // The key of the field as typed (one that can't be sent: none).
-  const typedKey = (): string => {
-    const typed = trimmed(field.value);
-    try {
-      encodeURIComponent(typed);
-      return typed;
-    } catch (e) {
-      return "";
-    }
-  };
 
   // The answer is an error (net: with what Yandex adds).
   function error(text: string, net: boolean): void {
@@ -230,7 +232,7 @@ function setupTorBox(page: Page, api: Api, lock: Lock, speed: Speed, names: Name
       lock.run(pick, true);
       pick.textContent = texts.speedSaving;
       result.textContent = "";
-      void speed.request(api.tbCdnSet(typedKey(), id)).then((saved) => {
+      void speed.request(api.tbCdnSet(typedKey(field), id)).then((saved) => {
         lock.run(pick, false);
         pick.textContent = texts.speedChoose;
         if (lock.expired()) return;
@@ -273,7 +275,7 @@ function setupTorBox(page: Page, api: Api, lock: Lock, speed: Speed, names: Name
       [srv, cur, keyState] = [[], "", "none"];
       test.reset([], true);
       speed.progress("tb", 0, 0, false);
-      const list = await test.ask(api.tbServers(typedKey()));
+      const list = await test.ask(api.tbServers(typedKey(field)));
       if (!list) return true;
       // The default set in the order of the list, the one of the account last when not of it; none of the set: the
       // whole list (as "Check all servers"; the one of the account in it).
@@ -298,10 +300,15 @@ function setupTorBox(page: Page, api: Api, lock: Lock, speed: Speed, names: Name
 function setupRealDebrid(page: Page, api: Api, speed: Speed, names: Names): void {
   const { doc, texts } = page;
   const out = byId(doc, SPEED.rd.out),
-    button = byId<HTMLButtonElement>(doc, SPEED.rd.button);
+    button = byId<HTMLButtonElement>(doc, SPEED.rd.button),
+    field = byId<HTMLInputElement>(doc, ID.rdKey);
   const ids = names.rd.map(([id]) => id),
     name = (id: string) => (names.rd.find(([x]) => x === id) || [id, id])[1];
-  const test = createTest(page, speed, "rd", name, (list) => list, false);
+  // The server of the account (rd_cur of the last test; "" none) and the tests so far: the answer of an old one is dropped.
+  let cur = "",
+    runs = 0;
+  const marked = (id: string) => name(id) + (id === cur ? " " + texts.speedCurMark : "");
+  const test = createTest(page, speed, "rd", marked, (list) => list, false);
 
   // The answer: the range of those loading (by the slowest: green from 10 Mbps); some not loading - a yellow plate, none -
   // red; the servers in the order of the page.
@@ -327,7 +334,7 @@ function setupRealDebrid(page: Page, api: Api, speed: Speed, names: Names): void
       plate(out, cls, part.replace("%d", String(bad)).replace("%d", String(done.length)), texts.speedRange.replace("%s", range));
     } else plate(out, cls, texts.speedRange.replace("%s", range), speedScale(texts, lo));
     const list = out.appendChild(make(doc, "div", CLS.list + " " + CLS.gap));
-    for (const x of done) list.appendChild(doneRow(doc, texts, name(x.id), x, false));
+    for (const x of done) list.appendChild(doneRow(doc, texts, marked(x.id), x, false));
     netLine(texts, out, ya);
     speed.line("rd", cls === "err" ? CLS.no : cls, text);
   }
@@ -335,9 +342,19 @@ function setupRealDebrid(page: Page, api: Api, speed: Speed, names: Names): void
   button.hidden = false;
   button.addEventListener("click", () => {
     void speed.run("rd", async () => {
+      const run = ++runs,
+        key = typedKey(field);
+      cur = "";
       test.reset([], true);
+      // With a key: the server of the account along with Yandex (marked from the next row drawn); an error - no mark.
+      const asked = key
+        ? api.rdCur(key).then((data) => {
+            if (run === runs && data.kind === "data") cur = data.data.cur;
+          })
+        : null;
       const ya = await test.yandex(api, ids.length + 1);
       if (!ya || !(await test.servers(api, ids))) return true;
+      await asked;
       answer(ya);
       return true;
     });

@@ -13,6 +13,8 @@ afterEach(cleanup);
 const speed = (st: string, mbps: number) => json({ ok: true, st: st, mbps: mbps });
 const servers = (cur: string, key = "ok") =>
   json({ ok: true, srv: [{ id: "ceur", def: true }, { id: "nord", def: true }, { id: "wnam", def: false }, { id: "japn", def: false }], cur: cur, key: key });
+// a=rd_cur: the server of Real-Debrid of the account ("" none).
+const rdCur = (cur: string) => json({ ok: true, cur: cur, key: "ok" });
 const calls = (page: Page) => page.calls.map((call) => [call.url.replace(TOKEN + "&a=", "").replace("&ajax=1", ""), call.body]);
 // The rows of a box: [dot, title, line, value].
 const rows = (box: Element) =>
@@ -230,6 +232,8 @@ describe("TorBox", () => {
     const pick = (await measured(page)).querySelector<HTMLButtonElement>("." + CLS.button)!;
     for (const key of ["ya", "rd"] as const) {
       const y = later();
+      // Real-Debrid with the key of the fixture: rd_cur first, along with Yandex.
+      if (key === "rd") page.replies.push(rdCur(""));
       page.replies.push(y.reply);
       await page.click(SPEED[key].button);
       expect(pick.disabled).toBe(true);
@@ -453,10 +457,10 @@ describe("Real-Debrid", () => {
   test("Yandex, then its servers in the order of the page; the range by the slowest; one not loading: the yellow plate", async () => {
     const page = open("filled");
     const t = page.init.i18n;
-    page.replies.push(speed("ok", 303), speed("ok", 122), speed("ok", 160), speed("ok", 263));
+    page.replies.push(rdCur(""), speed("ok", 303), speed("ok", 122), speed("ok", 160), speed("ok", 263));
     await page.click(SPEED.rd.button);
     await tick();
-    expect(calls(page).map((call) => call[1])).toEqual(["s=ya", "s=rd&n=ams", "s=rd&n=rbx", "s=rd&n=cf"]);
+    expect(calls(page).slice(1).map((call) => call[1])).toEqual(["s=ya", "s=rd&n=ams", "s=rd&n=rbx", "s=rd&n=cf"]);
     const out = page.el(SPEED.rd.out);
     const range = "122–" + mb(page, 263);
     expect(plates(out)).toEqual([["state ok", t.speedRange.replace("%s", range)]]);
@@ -466,12 +470,12 @@ describe("Real-Debrid", () => {
       ["none", rdName(page, "cf"), "", mb(page, 263)],
     ]);
     expect([page.el("drdspeed").className, page.el("vrdspeed").textContent]).toEqual(["dot ok", range]);
-    page.replies.push(speed("ok", 303), speed("cut", 0), speed("ok", 160), speed("ok", 263));
+    page.replies.push(rdCur(""), speed("ok", 303), speed("cut", 0), speed("ok", 160), speed("ok", 263));
     await page.click(SPEED.rd.button);
     await tick();
     expect(plates(out)).toEqual([["state warn", t.speedRdPartOne.replace("%d", "1").replace("%d", "3")]]);
     expect(rows(out.querySelector(RD_LIST)!)[0]).toEqual([CLS.no, rdName(page, "ams"), t.speedCut, ""]);
-    page.replies.push(speed("ok", 303), speed("cut", 0), speed("off", 0), speed("cut", 0));
+    page.replies.push(rdCur(""), speed("ok", 303), speed("cut", 0), speed("off", 0), speed("cut", 0));
     await page.click(SPEED.rd.button);
     await tick();
     expect([plates(out), page.el("drdspeed").className]).toEqual([[["state err", t.speedRdCut]], "dot no"]);
@@ -480,7 +484,7 @@ describe("Real-Debrid", () => {
   test("Yandex below 25: the yellow plate on top, no grey line; one speed of all: one number, no range", async () => {
     const page = open("filled");
     const t = page.init.i18n;
-    page.replies.push(speed("ok", 14), speed("ok", 12), speed("ok", 12), speed("ok", 12));
+    page.replies.push(rdCur(""), speed("ok", 14), speed("ok", 12), speed("ok", 12), speed("ok", 12));
     await page.click(SPEED.rd.button);
     await tick();
     const out = page.el(SPEED.rd.out);
@@ -494,12 +498,12 @@ describe("Real-Debrid", () => {
   test("no connection (Yandex and every server not responding): No internet connection; some not loading: the line yellow", async () => {
     const page = open("filled");
     const t = page.init.i18n;
-    page.replies.push(speed("off", 0), speed("off", 0), speed("off", 0), speed("off", 0));
+    page.replies.push(rdCur(""), speed("off", 0), speed("off", 0), speed("off", 0), speed("off", 0));
     await page.click(SPEED.rd.button);
     await tick();
     const out = page.el(SPEED.rd.out);
     expect([plates(out), page.el("drdspeed").className, page.el("vrdspeed").textContent]).toEqual([[["state err", t.speedOffline]], "dot no", t.speedOffline]);
-    page.replies.push(speed("ok", 303), speed("ok", 122), speed("cut", 0), speed("ok", 263));
+    page.replies.push(rdCur(""), speed("ok", 303), speed("ok", 122), speed("cut", 0), speed("ok", 263));
     await page.click(SPEED.rd.button);
     await tick();
     expect([page.el("drdspeed").className, page.el("vrdspeed").textContent]).toEqual(["dot warn", "122–" + mb(page, 263)]);
@@ -507,7 +511,7 @@ describe("Real-Debrid", () => {
   test("no answer of the Dune in the middle: the servers done stay, the one going gone; the red plate, the line red", async () => {
     const page = open("filled");
     const t = page.init.i18n;
-    page.replies.push(speed("ok", 303), speed("ok", 122), { text: "oops", status: 500 });
+    page.replies.push(rdCur(""), speed("ok", 303), speed("ok", 122), { text: "oops", status: 500 });
     await page.click(SPEED.rd.button);
     await tick();
     const list = page.el(SPEED.rd.screen).querySelector<HTMLElement>(RUN)!;
@@ -518,6 +522,62 @@ describe("Real-Debrid", () => {
       t.speedNoDune,
     ]);
     expect([page.el(SPEED.rd.button).textContent, page.el(SPEED.rd.left).hidden]).toEqual([t.speedAgain, true]);
+  });
+
+  test("the key of the field: rd_cur with it once, along with Yandex; the server of the account marked while it goes and in the answer", async () => {
+    const page = open("filled");
+    const t = page.init.i18n;
+    const key = page.el<HTMLInputElement>(ID.rdKey).value;
+    const cf = later();
+    page.replies.push(rdCur("cf"), speed("ok", 303), speed("ok", 122), speed("ok", 160), cf.reply);
+    await page.click(SPEED.rd.button);
+    await tick();
+    expect(calls(page)).toEqual([
+      ["rd_cur", "key=" + key],
+      ["cdn_speed", "s=ya"],
+      ["cdn_speed", "s=rd&n=ams"],
+      ["cdn_speed", "s=rd&n=rbx"],
+      ["cdn_speed", "s=rd&n=cf"],
+    ]);
+    const marked = rdName(page, "cf") + " " + t.speedCurMark;
+    expect(rows(page.el(SPEED.rd.screen).querySelector(RUN)!).map((row) => row[1])).toEqual([title(page, "speed"), rdName(page, "ams"), rdName(page, "rbx"), marked]);
+    cf.resolve(speed("ok", 263));
+    await tick();
+    expect(rows(page.el(SPEED.rd.out).querySelector(RD_LIST)!)).toEqual([
+      ["none", rdName(page, "ams"), "", mb(page, 122)],
+      ["none", rdName(page, "rbx"), "", mb(page, 160)],
+      ["none", marked, "", mb(page, 263)],
+    ]);
+    expect(page.el("vrdspeed").textContent).toBe("122–" + mb(page, 263));
+    // Check again: rd_cur again, its answer now; ams the one of the account.
+    page.replies.push(rdCur("ams"), speed("ok", 303), speed("ok", 122), speed("ok", 160), speed("ok", 263));
+    await page.click(SPEED.rd.button);
+    await tick();
+    expect(calls(page).slice(5).map((call) => call[0])).toEqual(["rd_cur", "cdn_speed", "cdn_speed", "cdn_speed", "cdn_speed"]);
+    expect(rows(page.el(SPEED.rd.out).querySelector(RD_LIST)!).map((row) => row[1])).toEqual([
+      rdName(page, "ams") + " " + t.speedCurMark,
+      rdName(page, "rbx"),
+      rdName(page, "cf"),
+    ]);
+  });
+
+  test("no mark: cur empty, rd_cur failing (the test goes on, no error shown), no key in the field (no rd_cur)", async () => {
+    const page = open("filled");
+    const names = () => rows(page.el(SPEED.rd.out).querySelector(RD_LIST)!).map((row) => row[1]);
+    const plain = [rdName(page, "ams"), rdName(page, "rbx"), rdName(page, "cf")];
+    for (const cur of [rdCur(""), { text: "oops", status: 500 }]) {
+      page.replies.push(cur, speed("ok", 303), speed("ok", 122), speed("ok", 160), speed("ok", 263));
+      await page.click(SPEED.rd.button);
+      await tick();
+      expect([names(), plates(page.el(SPEED.rd.out)).map((p) => p[0]), page.el("drdspeed").className]).toEqual([plain, ["state ok"], "dot ok"]);
+    }
+    page.el<HTMLInputElement>(ID.rdKey).value = "  ";
+    const made = page.calls.length;
+    page.replies.push(speed("ok", 303), speed("ok", 122), speed("ok", 160), speed("ok", 263));
+    await page.click(SPEED.rd.button);
+    await tick();
+    expect(calls(page).slice(made).map((call) => call[1])).toEqual(["s=ya", "s=rd&n=ams", "s=rd&n=rbx", "s=rd&n=cf"]);
+    expect(names()).toEqual(plain);
   });
 });
 

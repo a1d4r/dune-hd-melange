@@ -90,6 +90,9 @@
 //                      that account, JSON {ok, err} | {ok: false, bad: "id" | "key"} (err: "" set, the HTTP code,
 //                      the code of TorBox or bad_answer, "curl N", "list" - the list of 200 not JSON or with no
 //                      server); nothing written here;
+//   POST ?t=<token>&a=rd_cur&ajax=1 (key: may be empty) -> with a key GET /downloads?limit=1 of Real-Debrid, JSON
+//                      {ok: true, cur, key} (cur: ams, cf - the server of the test the mode of the account goes by,
+//                      by the host of its last link; "" none); nothing written;
 //   POST ?t=<token>&a=key_check&ajax=1 (what, key) -> the key checked with
 //                      Real-Debrid, TorBox or TMDB, JSON {ok, level, msg}, nothing written;
 //   POST ?t=<token>&a=cat_rows&ajax=1 -> the rows of the catalog (lib/rows.php),
@@ -402,6 +405,8 @@ if ($method === 'POST' && mel_cgi_param($_GET, 'ajax') === '1')
         mel_cgi_tb_servers_post();
     if ($a === 'tb_cdn_set')
         mel_cgi_tb_cdn_set_post();
+    if ($a === 'rd_cur')
+        mel_cgi_rd_cur_post();
     if ($a === 'key_check')
         mel_cgi_key_check_post();
     if ($a === 'aio_sync')

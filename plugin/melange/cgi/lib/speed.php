@@ -1,7 +1,8 @@
 <?php
 // "Скорость интернета" of the settings page: the Dune downloads a test file of Yandex Internetometer, TorBox or
 // Real-Debrid for a few seconds and tells the speed; the list of TorBox, its server of the account (cdn_selection),
-// its change. Only ids come from the browser (s, n) and the key of TorBox; every URL is of the whitelist here.
+// its change; the server of Real-Debrid of the account. Only ids come from the browser (s, n) and the keys of TorBox
+// and Real-Debrid; every URL is of the whitelist here.
 // Nothing written. A download is never kept: the body is counted and dropped, cut by time and by bytes.
 
 // The limits of one measurement (one CGI request); tests define small ones first.
@@ -325,6 +326,40 @@ function mel_cgi_tb_servers_post()
     }
     mel_cgi_log('speed: tb servers: ' . count($srv) . ", key: $klog, cur: " . ($cur !== '' ? $cur : '-'));
     mel_cgi_json(200, array('ok' => true, 'srv' => $srv, 'cur' => $cur, 'key' => $kst));
+}
+
+// The server of the test of Real-Debrid its mode of the account goes by ("CDN Servers Selection" of the site; the API
+// neither shows nor sets it), by the host of a link: cf (Cloudflare: N.download.real-debrid.cloud), ams (the main
+// servers: N-4.download.real-debrid.com, N.download...), '' any other.
+function mel_cgi_speed_rd_cur($host)
+{
+    return preg_match('/^[0-9]+(-[0-9]+)?\.download\.real-debrid\.(cloud|com)\z/', strtolower($host), $m) ?
+        ($m[2] === 'cloud' ? 'cf' : 'ams') : '';
+}
+
+// a=rd_cur (key: the field of the page, may be empty) -> JSON {ok: true, cur, key: none, ok, err}: cur - by the host of
+// the last link of the account (GET /downloads?limit=1; it may be older than a change of the mode), '' none (no key, an
+// error, no link, a host of no line). No key of its format: no request.
+function mel_cgi_rd_cur_post()
+{
+    $key = mel_key_ok('rd', trim(mel_cgi_param($_POST, 'key'), MEL_TRIM));
+    $kst = 'none';
+    $klog = 'none';
+    $cur = '';
+    if ($key !== '')
+    {
+        $r = mel_cgi_srv_req(mel_cgi_api_base('rd') . '/downloads?limit=1', null, '',
+            array('Expect:', 'Accept: application/json', "Authorization: Bearer $key"), 65536);
+        $j = !$r['errno'] && $r['code'] === 200 ? json_decode($r['body'], true) : null;
+        // No link yet: 204 (no body) or [].
+        $ok = !$r['errno'] && ($r['code'] === 204 || (is_array($j) && ($j === array() || isset($j[0]))));
+        $kst = $ok ? 'ok' : 'err';
+        $klog = $ok ? 'ok' : 'err ' . mel_cgi_speed_why($r);
+        if ($ok && isset($j[0]['download']) && is_string($j[0]['download']))
+            $cur = mel_cgi_speed_rd_cur((string) parse_url($j[0]['download'], PHP_URL_HOST));
+    }
+    mel_cgi_log("speed: rd cur: key $klog, cur: " . ($cur !== '' ? $cur : '-'));
+    mel_cgi_json(200, array('ok' => true, 'cur' => $cur, 'key' => $kst));
 }
 
 // a=tb_cdn_set (key, n: a region of the fresh list) -> PUT cdn_selection of the account; JSON {ok, err}: err '' (set),
