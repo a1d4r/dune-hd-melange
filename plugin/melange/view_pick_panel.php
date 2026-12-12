@@ -4,7 +4,7 @@
 // value and its list - Тип, Годы, Рейтинг one option (one + back: ENTER checks it and goes back to the fields), Жанр and
 // Страна checks (a note under the list); each change calls the screen (live: pick_live) - the choice in the draft of the
 // screen (MelPk::$draft, no request), the values of the fields anew (mel_kp_renew); the wall, the title and the chips
-// behind it as they were. RETURN on the fields closes it (pick_shut), «Сбросить» (pick_reset of the panel) closes it with
+// behind it as they were. RETURN on the fields closes it (pick_shut), «Сбросить» (pick_panel_reset) closes it with
 // the conditions off: a new pick through mel_pk_apply (the same filter as the wall: nothing). The choice of a panel left
 // open (another screen, out of the plugin) is lost: the screen built anew drops it. «Сортировка»: the orders, the one
 // of now marked; another one (pick_sort) - a new pick. Needs view_pick.php (MelPk, mel_pk_acts, mel_pk_apply,
@@ -29,7 +29,7 @@ function mel_pk_fields($ps)
 
 // The panel «Подобрать» of screen $url of the choice $d (the draft) in language $lang (tag pick_pick: mel_kp_renew
 // renews only it): the fields (mel_pk_fields), each its value - the labels of the options on in the order of the list,
-// else «любой» of the field - and its list with live pick_live of the field, the cursor on its first option on (A3); «Сбросить» with act pick_reset of the panel;
+// else «любой» of the field - and its list with live pick_live of the field, the cursor on its first option on (A3); «Сбросить» with act pick_panel_reset;
 // RETURN on the fields - pick_shut.
 /**
  * @param string $url
@@ -71,7 +71,7 @@ function mel_pk_desc($url, $d, $lang)
             'menu' => $menu);
     }
     $reset = array('id' => 'reset', 'label' => mel_tr($lang, 'coll_reset'), 'icon' => 'k_icon_rotate-ccw',
-        'act' => mel_input('pick_reset', array('from' => $url, 'panel' => 1)));
+        'act' => mel_input('pick_panel_reset', array('from' => $url)));
     return array('title' => mel_tr($lang, 'coll_pick'), 'tag' => 'pick_pick', 'groups' => array($items, array($reset)),
         'shut' => mel_input('pick_shut', array('from' => $url)));
 }
@@ -144,14 +144,13 @@ function mel_pk_draft_set($d, $f, $ids)
     return $d;
 }
 
-// The inputs of the panels of screen $url of state $S (its state $p, mel_pk_parse; its sel_state $json; the filter of
+// The inputs of the panels of screen $url of state $p (mel_pk_parse; its sel_state $json; the filter of
 // now $ps): pick_live - a change of field $in->f of «Подобрать» ($in->kp_on): the draft so, the values of the fields
-// anew (mel_kp_renew), no request; pick_shut - the panel closed: its draft (none: $ps); pick_reset of the panel - the
+// anew (mel_kp_renew), no request; pick_shut - the panel closed: its draft (none: $ps); pick_panel_reset - the
 // draft with no condition, the type and the order kept; pick_sort - the order $in->s (not of mel_pick_opts: nothing),
-// the focus on its button. The last three through mel_pk_apply (the same filter as the wall: nothing), the draft gone.
+// the focus on its button (by its id). The last three through mel_pk_apply (the same filter as the wall: nothing), the draft gone.
 /**
  * @param string $url
- * @param MelCvState $S
  * @param array{MelCvState, string, string} $p
  * @param string $json
  * @param MelPickState $ps
@@ -160,7 +159,7 @@ function mel_pk_draft_set($d, $f, $ids)
  * @param string $lang
  * @return MelAction|null
  */
-function mel_pk_panel_input($url, $S, $p, $json, $ps, $in, $control, $lang)
+function mel_pk_panel_input($url, $p, $json, $ps, $in, $control, $lang)
 {
     $d = isset(MelPk::$draft[$url]) ? MelPk::$draft[$url] : null;
     if ($control === 'pick_live')
@@ -180,16 +179,18 @@ function mel_pk_panel_input($url, $S, $p, $json, $ps, $in, $control, $lang)
     }
     unset(MelPk::$draft[$url]);
     if ($control === 'pick_shut')
-        return mel_pk_apply($url, $S, $p, $d !== null ? $d : $ps, array(), $lang, 'the panel closed');
-    if ($control === 'pick_reset')
-        return mel_pk_apply($url, $S, $p, mel_pick_reset($d !== null ? $d : $ps), array(), $lang, 'the panel reset');
+        return mel_pk_apply($url, $p, $d !== null ? $d : $ps, array(), $lang, 'the panel closed');
+    if ($control === 'pick_panel_reset')
+        return mel_pk_apply($url, $p, mel_pick_reset($d !== null ? $d : $ps), array(), $lang, 'the panel reset');
     if ($control === 'pick_sort')
     {
         $s = isset($in->s) && is_string($in->s) ? $in->s : '';
         $o = mel_pick_opts();
         if (!in_array($s, $o['s'], true))
             return null;
-        return mel_pk_apply($url, $S, $p, array_merge($ps, array('s' => $s)), array('z' => 'btn', 'b' => 1), $lang,
+        // The focus on the button of the order: its place in the row of now, mel_pk_busy finds it by id in the new one.
+        $b = mel_cv_btn_keep(0, array('sort'), mel_pk_btn_ids($ps, $lang));
+        return mel_pk_apply($url, $p, array_merge($ps, array('s' => $s)), array('z' => 'btn', 'b' => $b), $lang,
             "order {$ps['s']} -> $s");
     }
     return null;

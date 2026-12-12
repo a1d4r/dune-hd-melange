@@ -48,9 +48,9 @@ class MelPk
     /** @var array<string, MelPickState> */
     public static $draft = array();
     // By the address of the screen, its view of the first way in built (no pick.json till then): its post_action
-    // pick_first opens the panel «Подобрать» on «Жанр».
+    // pick_first opens the panel «Подобрать» on «Жанр» (MelPick::$first: pick.json not read).
     /** @var array<string, bool> */
-    public static $first = array();
+    public static $panel_on_open = array();
 }
 
 // The open of the screen from screen $from: over it, in place of a screen of Fav (as mel_cv_open). The first way in (no
@@ -236,6 +236,20 @@ function mel_pk_btns($ps, $lang)
     foreach ($out as $b)
         $room -= mel_cv_btn_w($b) + MEL_K_GAP_S;
     return array_merge($out, mel_cv_fit_more(mel_pk_chips($ps, $lang), $room, $lang));
+}
+
+// The ids of the buttons of the filter $ps in their order (mel_pk_btns).
+/**
+ * @param MelPickState $ps
+ * @param string $lang
+ * @return list<string>
+ */
+function mel_pk_btn_ids($ps, $lang)
+{
+    $ids = array();
+    foreach (mel_pk_btns($ps, $lang) as $b)
+        $ids[] = $b['id'];
+    return $ids;
 }
 
 // The row of the buttons (mel_pk_btns) of the filter $ps, the one of $st['b'] in focus when the focus is on them: the
@@ -444,7 +458,7 @@ function mel_pk_folder_view($url, $sel_state)
     if (MelPick::$first)
     {
         mel_pick_save($ps);
-        MelPk::$first[$url] = true;
+        MelPk::$panel_on_open[$url] = true;
     }
     $p = mel_pk_parse($sel_state);
     $anew = $p === null || !mel_pk_same($p, $ps);
@@ -605,30 +619,17 @@ function mel_pk_busy($url, $S, $ps, $patch, $lang, $why, $was = array())
 {
     /** @var MelCvState $N */
     $N = array_merge($S, array('id' => '', 'at' => 0, 'top' => 0, 'c' => 0), $patch);
-    $ids = array();
-    foreach (mel_pk_btns($ps, $lang) as $b)
-        $ids[] = $b['id'];
-    for ($i = min($N['b'], count($was) - 1); $i >= 0; $i--)
-    {
-        $k = array_search($was[$i], $ids, true);
-        if (is_int($k))
-        {
-            $N['b'] = $k;
-            break;
-        }
-    }
-    $N['b'] = max(0, min($N['b'], count($ids) - 1));
+    $N['b'] = mel_cv_btn_keep($N['b'], $was, mel_pk_btn_ids($ps, $lang));
     $ch = mel_pk_anew_changes(mel_pk_view(''), $N, 'busy', $ps, $lang, true);
     mel_log("pick screen: $why: " . mel_pick_blob($ps) . ', searching');
     return mel_cv_change_act($ch, mel_pk_sent($url, $N, $ps), mel_input('pick_load', array('from' => $url)));
 }
 
-// The filter $new chosen on screen $url of state $S (its state $p, mel_pk_parse; $why for the log): of the same type and
+// The filter $new chosen on screen $url of state $p (mel_pk_parse; $why for the log): of the same type and
 // blob as the wall (mel_pk_same) - nothing; else saved (mel_pick_save) and a new pick (mel_pk_busy, $patch; the
 // buttons of the filter of the wall its row before).
 /**
  * @param string $url
- * @param MelCvState $S
  * @param array{MelCvState, string, string} $p
  * @param MelPickState $new
  * @param array<string, mixed> $patch
@@ -636,18 +637,16 @@ function mel_pk_busy($url, $S, $ps, $patch, $lang, $why, $was = array())
  * @param string $why
  * @return MelAction|null
  */
-function mel_pk_apply($url, $S, $p, $new, $patch, $lang, $why)
+function mel_pk_apply($url, $p, $new, $patch, $lang, $why)
 {
     if (mel_pk_same($p, $new))
     {
         mel_log("pick screen: $why, the same filter");
         return null;
     }
-    $was = array();
-    foreach (mel_pk_btns(mel_pick_state(), $lang) as $b)
-        $was[] = $b['id'];
+    $was = mel_pk_btn_ids(mel_pick_state(), $lang);
     mel_pick_save($new);
-    return mel_pk_busy($url, $S, $new, $patch, $lang, $why, $was);
+    return mel_pk_busy($url, $p[0], $new, $patch, $lang, $why, $was);
 }
 
 // POP UP of screen $url in state $st of view $v (the listing $rid, the filter $ps): on a tile the items of a title of
@@ -724,9 +723,9 @@ function mel_pk_old_why($sent, $p, $raw, $ps, $rid, $v, $busy = false)
 }
 
 // The input $control of screen $in->from: pick_key ($in->k) and pick_menu (POP UP) of its map, with parent_sel_state;
-// of the state sent last (MelPk::$shown): pick_reset («Сбросить фильтр» of POP UP; with $in->panel «Сбросить» of the
-// panel), pick_open and pick_sort_open (the items of POP UP), pick_first (the post_action of the open of the first way
-// in), pick_live, pick_shut, pick_sort (of the panels), pick_load (the post_action of «Ищу…»: the first page, the wall
+// of the state sent last (MelPk::$shown): pick_reset («Сбросить фильтр» of POP UP), pick_open and pick_sort_open (the
+// items of POP UP), pick_first (the post_action of the open of the first way in), pick_live, pick_shut, pick_sort,
+// pick_panel_reset («Сбросить» of «Подобрать») of the panels, pick_load (the post_action of «Ищу…»: the first page, the wall
 // from its start), pick_more (the post_action of the frames: the next page in their place). An old screen
 // (mel_pk_old_why): built anew, the input not done (RETURN: back; pick_first: nothing). Else a key - its step, its
 // changes in one change_gcomps; a step down to the row before the last loaded, the end not known: the frames of the
@@ -746,7 +745,7 @@ function mel_pk_input($in, $control)
     $key = $control === 'pick_key';
     if (($key && !in_array($k, array('up', 'down', 'left', 'right', 'pgup', 'pgdn', 'enter', 'return'), true)) ||
         !in_array($control, array('pick_key', 'pick_menu', 'pick_reset', 'pick_shut', 'pick_sort', 'pick_load',
-        'pick_more', 'pick_live', 'pick_first', 'pick_open', 'pick_sort_open'), true))
+        'pick_more', 'pick_live', 'pick_first', 'pick_open', 'pick_sort_open', 'pick_panel_reset'), true))
         return null;
     $t = microtime(true);
     $url = isset($in->from) && is_string($in->from) && $in->from !== '' ? $in->from : MEL_PK_URL;
@@ -767,6 +766,7 @@ function mel_pk_input($in, $control)
             return mel_pk_close($url);
         if ($control === 'pick_first')
         {
+            unset(MelPk::$panel_on_open[$url]);
             mel_log("pick screen: pick_first: the screen is old ($why), no panel");
             return null;
         }
@@ -787,14 +787,13 @@ function mel_pk_input($in, $control)
     }
     if ($control === 'pick_first')
     {
-        $first = isset(MelPk::$first[$url]);
-        unset(MelPk::$first[$url]);
+        $first = isset(MelPk::$panel_on_open[$url]);
+        unset(MelPk::$panel_on_open[$url]);
         mel_log('pick screen: pick_first' . ($first ? '' : ': not the first way in, no panel'));
         return $first ? mel_pk_panel($url, strval($raw), $ps, $lang, 'pick', 'g', false) : null;
     }
-    if (in_array($control, array('pick_shut', 'pick_sort', 'pick_live'), true) ||
-        ($control === 'pick_reset' && !empty($in->panel)))
-        return mel_pk_panel_input($url, $S, $p, strval($raw), $ps, $in, $control, $lang);
+    if (in_array($control, array('pick_shut', 'pick_sort', 'pick_live', 'pick_panel_reset'), true))
+        return mel_pk_panel_input($url, $p, strval($raw), $ps, $in, $control, $lang);
     if ($control === 'pick_open' || $control === 'pick_sort_open')
         return mel_pk_panel($url, strval($raw), $ps, $lang, $control === 'pick_open' ? 'pick' : 'sort');
     $do = $control === 'pick_reset' ? 'reset' : '';
@@ -808,7 +807,7 @@ function mel_pk_input($in, $control)
         return $tile ? mel_card_enter($tile, $lang) : null;
     }
     if ($do === 'reset')
-        return mel_pk_apply($url, $S, $p, mel_pick_reset($ps), array(), $lang, 'reset');
+        return mel_pk_apply($url, $p, mel_pick_reset($ps), array(), $lang, 'reset');
     if ($do === 'retry')
         return mel_pk_busy($url, $S, $ps, array(), $lang, 'retry');
     if ($do === 'pick' || $do === 'sort' || $do === 'more')

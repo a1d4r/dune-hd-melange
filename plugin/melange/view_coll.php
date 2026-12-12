@@ -154,6 +154,25 @@ function mel_cv_filtered($v)
     return $v['chips'] || $v['q'] !== '';
 }
 
+// The button in focus in the row of the ids $ids, it at place $b of the row before of the ids $was: the one of the same
+// id, gone - the nearest left of it there is; no $was - place $b, at most the last (mel_cv_fit, mel_pk_busy).
+/**
+ * @param int $b
+ * @param list<string> $was
+ * @param list<string> $ids
+ * @return int
+ */
+function mel_cv_btn_keep($b, $was, $ids)
+{
+    for ($i = min($b, count($was) - 1); $i >= 0; $i--)
+    {
+        $k = array_search($was[$i], $ids, true);
+        if (is_int($k))
+            return $k;
+    }
+    return max(0, min($b, count($ids) - 1));
+}
+
 // State $st fitted to view $v in language $lang - the one place of the focus of a view anew (get_folder_view, the order,
 // a check of the panel, the reset: the same state and view, the same focus). The button: of the row $was the focus was
 // on (the ids of mel_cv_btns of the view before) the one of the same id, gone - the nearest left of it there is (a chip
@@ -175,16 +194,7 @@ function mel_cv_fit($v, $st, $lang, $was = array())
     $ids = array();
     foreach (mel_cv_btns($v, $st, $lang) as $b)
         $ids[] = $b['id'];
-    for ($i = min($st['b'], count($was) - 1); $i >= 0; $i--)
-    {
-        $k = array_search($was[$i], $ids, true);
-        if (is_int($k))
-        {
-            $st['b'] = $k;
-            break;
-        }
-    }
-    $st['b'] = max(0, min($st['b'], count($ids) - 1));
+    $st['b'] = mel_cv_btn_keep($st['b'], $was, $ids);
     // No button (the screen of a franchise all watched): the focus on the wall.
     $st['z'] = !$ids && $st['z'] === 'btn' ? 'wall' : $st['z'];
     $st['mi'] = max(0, min($st['mi'], count($v['marks']) - 1));
