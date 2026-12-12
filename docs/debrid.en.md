@@ -6,7 +6,7 @@ You need: a Real-Debrid or TorBox subscription and a phone on the same network a
 
 No subscription yet? Get one through the author's link to support Melange: [Real-Debrid](https://real-debrid.com/?id=20188550), [TorBox](https://torbox.app/subscription?referral=2339fa70-a03e-41f0-a414-9c96f0791bb1).
 
-You can check TorBox and Real-Debrid speed on your Dune before you buy, and with a TorBox key, choose the fastest server: [Internet speed](phone-page.en.md#internet-speed).
+You can check TorBox and Real-Debrid speed on your Dune before you subscribe, and with a TorBox key, choose the fastest server: [Internet speed](phone-page.en.md#internet-speed).
 
 1. In the Melange catalog, open the plugin settings (the gear on the bar at the top) and point your phone's camera at the code on the settings screen. On the first Melange launch this screen opens by itself: do not press "Quick setup: torrents".
 

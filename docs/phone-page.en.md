@@ -28,7 +28,7 @@ You need: a phone on the same home network as the Dune.
 
 ## Internet speed
 
-The test shows how fast the Dune downloads from the internet and from TorBox and Real-Debrid servers. No key is needed, so you can check Debrid before you buy it. The Dune does the downloading, and the phone shows the result.
+The test shows how fast the Dune downloads from the internet and from TorBox and Real-Debrid servers. No key is needed, so you can check Debrid before you subscribe. The Dune does the downloading, and the phone shows the result.
 
 1. On the home screen of the page, under "More", open "Internet speed" and pick a test.
 
