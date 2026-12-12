@@ -1348,7 +1348,7 @@ function mel_list_replace($ns, $erase = 1, $gone = '')
 {
     // In place of the screen of $gone the live list stays under it, as when a list opens (mel_list_set).
     if ($gone !== '')
-        mel_list_key_drop($gone);
+        mel_list_rec_drop($gone);
     mel_list_set($ns, $gone !== '' ? 'open' : 'replace');
     return mel_replace_act("streams:{$ns['rid']}", mel_ep_name($ns['movie'], $ns['s'], $ns['e']), $erase);
 }
@@ -1835,7 +1835,7 @@ function mel_movie_load($key)
     return $r;
 }
 
-// Card $m as a file of tmp_dir has it (mel_movie_save, mel_list_key_put) -> the card (MelMovie) of series $series, its
+// Card $m as a file of tmp_dir has it (mel_movie_save, mel_list_rec_put) -> the card (MelMovie) of series $series, its
 // fields checked, lpv_key as mel_movie makes it; else null (a bad IMDb, TMDB or card of the Dune).
 /**
  * @param array<mixed> $m

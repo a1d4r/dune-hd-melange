@@ -1,20 +1,20 @@
 <?php
 // "Список устарел" with «Обновить» (spec lampac-stale-list, stage 2): the screen of a list that is not live any more -
 // dropped from the lists remembered (Mel::$lists, main.php), php_server restarted - finds its releases or its online
-// rows anew in its place. What it takes for that is the record of the list (MelListKey): its card, episode, view, pair
+// rows anew in its place. What it takes for that is the record of the list (MelListRec): its card, episode, view, pair
 // of profiles and the release or row under the cursor - no rows and no links (their tokens are of the memory only).
-// Memory (Mel::$list_keys) and tmp_dir (list_<rid>.json: a restarted php_server finds it; a reboot clears it, and the
-// screens of the shell with it). PHP 5.3.6, firmware API only. Types (MelListKey): phpstan-types.neon.
+// Memory (Mel::$list_recs) and tmp_dir (list_<rid>.json: a restarted php_server finds it; a reboot clears it, and the
+// screens of the shell with it). PHP 5.3.6, firmware API only. Types (MelListRec): phpstan-types.neon.
 
 // The records kept, in memory and in tmp_dir, the newest ones.
-define('MEL_LIST_KEYS', 20);
+define('MEL_LIST_RECS', 20);
 
 // The file of the record of the list of rid $rid in tmp_dir; '' none (no tmp_dir, not a rid).
 /**
  * @param string $rid
  * @return string
  */
-function mel_list_key_path($rid)
+function mel_list_rec_path($rid)
 {
     $dir = isset(DuneSystem::$properties['tmp_dir_path']) ? strval(DuneSystem::$properties['tmp_dir_path']) : '';
     return $dir !== '' && preg_match('/^[0-9a-f]{12}$/D', $rid) ? rtrim($dir, '/') . "/list_$rid.json" : '';
@@ -26,7 +26,7 @@ function mel_list_key_path($rid)
  * @param MelState $st
  * @return string
  */
-function mel_list_key_cur($st)
+function mel_list_rec_cur($st)
 {
     if (!empty($st['lp_on']) && isset($st['lp']))
     {
@@ -39,28 +39,28 @@ function mel_list_key_cur($st)
 }
 
 // The record of list $st, the newest one, in memory and in its file of tmp_dir: when its screen opens or replaces another
-// one (mel_list_set) and, when its cursor is on another row, when another list becomes live (mel_list_key_moved). One
-// rule for both: a record that falls out of the newest MEL_LIST_KEYS of memory goes with its file (mel_list_key_drop);
-// past MEL_LIST_KEYS files, the oldest by mtime of those of no record in memory go (left by a php_server before).
+// one (mel_list_set) and, when its cursor is on another row, when another list becomes live (mel_list_rec_moved). One
+// rule for both: a record that falls out of the newest MEL_LIST_RECS of memory goes with its file (mel_list_rec_drop);
+// past MEL_LIST_RECS files, the oldest by mtime of those of no record in memory go (left by a php_server before).
 /**
  * @param MelState $st
  * @param string $cur
  * @return void
  */
-function mel_list_key_put($st, $cur)
+function mel_list_rec_put($st, $cur)
 {
     $rid = $st['rid'];
     $k = array('movie' => $st['movie'], 's' => $st['s'], 'e' => $st['e'], 'lang' => $st['lang'], 'prof' => $st['prof'],
         'lp_prof' => $st['lp_prof'], 'lp' => !empty($st['lp_on']) && isset($st['lp']), 'cur' => $cur);
-    unset(Mel::$list_keys[$rid]);
-    Mel::$list_keys[$rid] = $k;
+    unset(Mel::$list_recs[$rid]);
+    Mel::$list_recs[$rid] = $k;
     // Not array_shift: a rid of digits only is an int key on 64-bit PHP, array_shift would number such keys anew.
-    while (count(Mel::$list_keys) > MEL_LIST_KEYS)
+    while (count(Mel::$list_recs) > MEL_LIST_RECS)
     {
-        reset(Mel::$list_keys);
-        mel_list_key_drop(strval(key(Mel::$list_keys)));
+        reset(Mel::$list_recs);
+        mel_list_rec_drop(strval(key(Mel::$list_recs)));
     }
-    $path = mel_list_key_path($rid);
+    $path = mel_list_rec_path($rid);
     if ($path === '' || (!is_dir(dirname($path)) && !mkdir(dirname($path), 0755, true)) ||
         file_put_contents($path, json_encode($k)) === false)
     {
@@ -68,45 +68,45 @@ function mel_list_key_put($st, $cur)
         return;
     }
     $all = glob(dirname($path) . '/list_*.json');
-    if (!is_array($all) || count($all) <= MEL_LIST_KEYS)
+    if (!is_array($all) || count($all) <= MEL_LIST_RECS)
         return;
     $t = array();
     foreach ($all as $f)
     {
-        if (!isset(Mel::$list_keys[substr(basename($f, '.json'), 5)]))
+        if (!isset(Mel::$list_recs[substr(basename($f, '.json'), 5)]))
             $t[$f] = intval(filemtime($f));
     }
     asort($t);
-    foreach (array_slice(array_keys($t), 0, count($all) - MEL_LIST_KEYS) as $f)
+    foreach (array_slice(array_keys($t), 0, count($all) - MEL_LIST_RECS) as $f)
         unlink($f);
 }
 
-// List $st, live till now, its cursor (mel_list_key_cur) on another row than its record has: the record anew. No record
+// List $st, live till now, its cursor (mel_list_rec_cur) on another row than its record has: the record anew. No record
 // of it in memory: nothing.
 /**
  * @param MelState $st
  * @return void
  */
-function mel_list_key_moved($st)
+function mel_list_rec_moved($st)
 {
     $rid = $st['rid'];
-    if (!isset(Mel::$list_keys[$rid]))
+    if (!isset(Mel::$list_recs[$rid]))
         return;
-    $cur = mel_list_key_cur($st);
-    if ($cur !== Mel::$list_keys[$rid]['cur'])
-        mel_list_key_put($st, $cur);
+    $cur = mel_list_rec_cur($st);
+    if ($cur !== Mel::$list_recs[$rid]['cur'])
+        mel_list_rec_put($st, $cur);
 }
 
-// The record of the list of rid $rid gone with its screen (replaced in place) or the oldest past MEL_LIST_KEYS: from
+// The record of the list of rid $rid gone with its screen (replaced in place) or the oldest past MEL_LIST_RECS: from
 // memory and tmp_dir.
 /**
  * @param string $rid
  * @return void
  */
-function mel_list_key_drop($rid)
+function mel_list_rec_drop($rid)
 {
-    unset(Mel::$list_keys[$rid]);
-    $path = mel_list_key_path($rid);
+    unset(Mel::$list_recs[$rid]);
+    $path = mel_list_rec_path($rid);
     if ($path !== '' && is_file($path))
         unlink($path);
 }
@@ -114,13 +114,13 @@ function mel_list_key_drop($rid)
 // The record of the list of rid $rid: of memory, else of its file (php_server restarted), its fields checked; null none.
 /**
  * @param string $rid
- * @return MelListKey|null
+ * @return MelListRec|null
  */
-function mel_list_key_get($rid)
+function mel_list_rec_get($rid)
 {
-    if (isset(Mel::$list_keys[$rid]))
-        return Mel::$list_keys[$rid];
-    $path = mel_list_key_path($rid);
+    if (isset(Mel::$list_recs[$rid]))
+        return Mel::$list_recs[$rid];
+    $path = mel_list_rec_path($rid);
     $d = $path !== '' && is_file($path) ? json_decode(strval(file_get_contents($path)), true) : null;
     $m = is_array($d) && isset($d['movie']) && is_array($d['movie']) ? $d['movie'] : null;
     $mv = $m && isset($m['series']) && is_bool($m['series']) ? mel_movie_valid($m, $m['series']) : null;
@@ -131,12 +131,12 @@ function mel_list_key_get($rid)
         $cur = '';
     $k = array('movie' => $mv, 's' => $d['s'], 'e' => $d['e'], 'lang' => mel_str($d, 'lang'), 'prof' => mel_str($d, 'prof'),
         'lp_prof' => mel_str($d, 'lp_prof'), 'lp' => $d['lp'], 'cur' => $cur);
-    Mel::$list_keys[$rid] = $k;
+    Mel::$list_recs[$rid] = $k;
     return $k;
 }
 
 // An own input $in of a list screen (mel_gc_own) whose list is not live (replaced, dropped from the lists remembered,
-// php_server restarted): with a record of it (mel_list_key_get) the window "Список устарел", «Раздачи найдутся заново»,
+// php_server restarted): with a record of it (mel_list_rec_get) the window "Список устарел", «Раздачи найдутся заново»,
 // «Обновить» (in focus: gc_reopen, of the online list lp_reopen) and «Закрыть» (the owner 12.12.2026); none - the error
 // as before, Close alone.
 /**
@@ -146,7 +146,7 @@ function mel_list_key_get($rid)
 function mel_list_gone($in)
 {
     $rid = isset($in->rid) && is_string($in->rid) ? $in->rid : '';
-    $k = $rid !== '' ? mel_list_key_get($rid) : null;
+    $k = $rid !== '' ? mel_list_rec_get($rid) : null;
     if (!$k)
         return mel_error('err_list_expired');
     $lang = $k['lang'];
@@ -170,7 +170,7 @@ function mel_list_gone($in)
 function mel_list_reopen($in)
 {
     $rid = isset($in->rid) && is_string($in->rid) ? $in->rid : '';
-    $k = $rid !== '' ? mel_list_key_get($rid) : null;
+    $k = $rid !== '' ? mel_list_rec_get($rid) : null;
     if (!$k)
     {
         mel_log("reopen: $rid, no record");
@@ -220,7 +220,7 @@ function mel_list_reopen($in)
 // back on its screen (mel_list_take): the list before is remembered if its screen was shown (Mel::$shown;
 // mel_lists_flush), its record (lists.php) anew if its cursor moved; 'replace' - in place of the screen of the list
 // before (mel_list_replace): that one is gone, its rid outdated, its record dropped. The same rid: only written. A
-// screen opened or replaced: the record of $ns (mel_list_key_put).
+// screen opened or replaced: the record of $ns (mel_list_rec_put).
 /**
  * @param MelState $ns
  * @param string $how
@@ -233,16 +233,16 @@ function mel_list_set($ns, $how)
     {
         if ($how !== 'replace' && Mel::$shown === $st['rid'])
         {
-            mel_list_key_moved($st);
+            mel_list_rec_moved($st);
             mel_lists_flush();
             Mel::$park = $st;
         }
         if ($how === 'replace')
-            mel_list_key_drop($st['rid']);
+            mel_list_rec_drop($st['rid']);
         Mel::$shown = '';
     }
     if ($how === 'open' || $how === 'replace')
-        mel_list_key_put($ns, mel_list_key_cur($ns));
+        mel_list_rec_put($ns, mel_list_rec_cur($ns));
     Mel::$state = $ns;
 }
 

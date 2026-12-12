@@ -182,10 +182,10 @@ class Mel
     // rows of a reply read gone by then. null none.
     /** @var MelState|null */
     public static $park = null;
-    // The records of the lists for «Обновить» of their screens gone (lists.php): rid => MelListKey, the oldest first, at
-    // most MEL_LIST_KEYS; the same in tmp_dir. No rows, no links.
-    /** @var array<string, MelListKey> */
-    public static $list_keys = array();
+    // The records of the lists for «Обновить» of their screens gone (lists.php): rid => MelListRec, the oldest first, at
+    // most MEL_LIST_RECS; the same in tmp_dir. No rows, no links.
+    /** @var array<string, MelListRec> */
+    public static $list_recs = array();
     // Settings of the operation (mel_settings_load): 'base' - base URL of the
     // manifest (the own config, else the config made on the chosen server), '' when none; 'jrs' - mel_jacred_list(): the chosen JacRed,
     // then MEL_JACRED_DEFAULT (keys of mel_jacred_conf() + 'builtin'); 'jrm' -
