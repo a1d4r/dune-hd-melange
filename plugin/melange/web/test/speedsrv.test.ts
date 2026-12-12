@@ -44,9 +44,9 @@ const RUN = "." + CLS.list + "." + CLS.runList,
 const region = (page: Page, id: string) => (page.init.speed as { tb: Record<string, string> }).tb[id]!;
 const rdName = (page: Page, id: string) => (page.init.speed as { rd: [string, string][] }).rd.find(([x]) => x === id)![1];
 const title = (page: Page, id: string) => page.el(id).querySelector("h2")!.textContent;
-// The texts speed* of en as form.php has them (mel_cgi_l: ru, en).
+// The texts speed* of en as speed.php has them (mel_cgi_l: ru, en).
 function enTexts(): Texts {
-  const php = readFileSync(import.meta.dir + "/../../cgi/lib/form.php", "utf8"),
+  const php = readFileSync(import.meta.dir + "/../../cgi/lib/speed.php", "utf8"),
     str = String.raw`('(?:[^'\\]|\\.)*'|"(?:[^"\\]|\\.)*")`,
     texts: Record<string, string> = {};
   const unquote = (q: string) =>

@@ -28,6 +28,9 @@ if (!defined('MEL_SPEED_MIN_BODY'))
 // Downloads of the file in one measurement (a small file again and again).
 if (!defined('MEL_SPEED_MAX_REQ'))
     define('MEL_SPEED_MAX_REQ', 8);
+// The regions of TorBox taken of its list at most (today 17): "Проверить все серверы" measures each.
+if (!defined('MEL_SPEED_TB_MAX'))
+    define('MEL_SPEED_TB_MAX', 32);
 
 // The test files of Real-Debrid (those of real-debrid.com/speedtest): 10 GiB each, no Range; id => array(URL, name).
 function mel_cgi_speed_rd()
@@ -204,7 +207,7 @@ function mel_cgi_speed_measure($urls, $what)
 }
 
 // The test files of TorBox of GET /speedtest (no key) -> array(region => url) in the order of the reply, only those
-// of the whitelist (the first of a region); null: none. $r: that request (mel_cgi_curl).
+// of the whitelist (the first of a region), at most MEL_SPEED_TB_MAX; null: none. $r: that request (mel_cgi_curl).
 function mel_cgi_speed_tb_list(&$r)
 {
     $r = mel_cgi_srv_req(mel_cgi_api_base('tb') . '/speedtest?test_length=short', null, '',
@@ -219,6 +222,11 @@ function mel_cgi_speed_tb_list(&$r)
             preg_match('~^https://[a-z0-9-]+\.' . $re . '\.tb-cdn\.[a-z]{2,8}/dld/100MB\.bin\z~', $x['url']))
             $l[$re] = $x['url'];
     }
+    // Over MEL_SPEED_TB_MAX: all of the default set, then the others in the order of the reply; that order kept.
+    $n = MEL_SPEED_TB_MAX - count(array_intersect(array_keys($l), mel_cgi_speed_tb_def()));
+    foreach (array_keys($l) as $re)
+        if (!in_array($re, mel_cgi_speed_tb_def(), true) && $n-- <= 0)
+            unset($l[$re]);
     return $l ? $l : null;
 }
 
@@ -359,4 +367,98 @@ function mel_cgi_tb_cdn_set_post()
     mel_cgi_log("speed: tb set $n: " . mel_cgi_speed_why($r) .
         ($err !== '' && !$r['errno'] && $r['code'] === 200 ? ", $err" : ''));
     mel_cgi_json(200, array('ok' => $err === '', 'err' => $err));
+}
+
+// The texts speed* of the script (#init.i18n of mel_cgi_js).
+function mel_cgi_speed_texts()
+{
+    return array(
+        // "Скорость интернета" (web/src/speed.ts): the button while a test goes (%d of %d: the requests of a service), the
+        // time left, "Проверить снова"; the speed (a no-break space before the unit) and what it is enough for (the
+        // scale: from 100, 25, 10 Mbps, less); the answers of Yandex Internetometer; the line of a test on #speed when
+        // the Dune did not answer.
+        'speedChecking' => mel_cgi_l('Проверка', 'Checking'),
+        'speedCheckingOf' => mel_cgi_l('Проверка: %d из %d', 'Checking: %d of %d'),
+        'speedLeft' => mel_cgi_l('Осталось около %d с', 'About %d s left'),
+        'speedAgain' => mel_cgi_l('Проверить снова', 'Check again'),
+        'speedMbps' => mel_cgi_l("%d\xc2\xa0Мбит/с", "%d\xc2\xa0Mbps"),
+        'speedRemux' => mel_cgi_l('Хватит для 4K Remux', 'Enough for 4K Remux'),
+        'speedWebdl' => mel_cgi_l('Хватит для 4K WEB-DL и 1080p Remux', 'Enough for 4K WEB-DL and 1080p Remux'),
+        'speedHd' => mel_cgi_l('Хватит для 1080p', 'Enough for 1080p'),
+        'speedLow' => mel_cgi_l('Мало для 1080p', 'Not enough for 1080p'),
+        'speedNet' => mel_cgi_l('Скорость интернета: %s', 'Internet speed: %s'),
+        'speedOffline' => mel_cgi_l('Нет подключения к интернету', 'No internet connection'),
+        'speedYaCut' => mel_cgi_l('Серверы Яндекса не загружаются', 'Yandex servers aren\'t loading'),
+        'speedNoDune' => mel_cgi_l('Нет связи с Дюной', 'No connection to the Dune'),
+        // The tests of TorBox and Real-Debrid (web/src/speedsrv.ts): the line of Yandex in them, a server not loading or
+        // not responding; TorBox - the fastest server, the one of the account, "Выбрать этот сервер" (while it goes, done,
+        // its error: an HTTP code, a code of TorBox, curl N; ...Fail - none of them), no key; the others, "Проверить все серверы" (the phrase:
+        // %d - of the servers left, ...One - the form of 1, 21...); no server loading, no list; Real-Debrid - its speed,
+        // some servers not loading (%d of %d).
+        'speedNetOf' => mel_cgi_l("Скорость интернета: %s (Яндекс\xc2\xa0Интернетометр)", "Internet speed: %s (Yandex\xc2\xa0Internetometer)"),
+        'speedCut' => mel_cgi_l('Не загружается', 'Not loading'),
+        'speedOff' => mel_cgi_l('Сервер не отвечает', 'Server not responding'),
+        'speedFastest' => mel_cgi_l('Самый быстрый сервер', 'Fastest server'),
+        'speedCurrent' => mel_cgi_l('Текущий: %s', 'Current: %s'),
+        'speedCurMark' => mel_cgi_l('· текущий', '· current'),
+        'speedChoose' => mel_cgi_l('Выбрать этот сервер', 'Choose this server'),
+        'speedSaving' => mel_cgi_l('Сохранение', 'Saving'),
+        'speedChanged' => mel_cgi_l('Сервер изменён', 'Server changed'),
+        'speedSetErr' => mel_cgi_l('Не удалось выбрать сервер (ошибка %s)', 'Couldn\'t choose the server (error %s)'),
+        'speedSetFail' => mel_cgi_l('Не удалось выбрать сервер', 'Couldn\'t choose the server'),
+        'speedNoKey' => mel_cgi_l('Чтобы выбрать сервер, введите ключ TorBox.', 'To choose a server, enter your TorBox key.'),
+        'speedEnterKey' => mel_cgi_l('Ввести ключ ›', 'Enter your key ›'),
+        'speedOthers' => mel_cgi_l('Остальные серверы (%d)', 'Other servers (%d)'),
+        'speedAll' => mel_cgi_l('Проверить все серверы', 'Check all servers'),
+        'speedAllTime' => mel_cgi_l('· около минуты', '· about a minute'),
+        'speedTbAll' => mel_cgi_l('Скорость загрузки с остальных %d серверов TorBox. Займёт около минуты.',
+            'Download speed from the other %d TorBox servers. Takes about a minute.'),
+        'speedTbAllOne' => mel_cgi_l('Скорость загрузки с остальных %d сервера TorBox. Займёт около минуты.',
+            'Download speed from the other %d TorBox server. Takes about a minute.'),
+        'speedTbCut' => mel_cgi_l('Серверы TorBox не загружаются', 'TorBox servers aren\'t loading'),
+        'speedRdCut' => mel_cgi_l('Серверы Real-Debrid не загружаются', 'Real-Debrid servers aren\'t loading'),
+        'speedTbNoList' => mel_cgi_l('TorBox не отвечает', 'TorBox isn\'t responding'),
+        'speedRange' => mel_cgi_l('Скорость: %s', 'Speed: %s'),
+        'speedRdPartOne' => mel_cgi_l('%d сервер из %d не загружается', '%d of %d servers isn\'t loading'),
+        'speedRdPart' => mel_cgi_l('%d сервера из %d не загружаются', '%d of %d servers aren\'t loading'));
+}
+
+// The link under the key of Debrid $k (rd, tb) on #src to its speed test (#<k>speed): hidden, the script shows it.
+function mel_cgi_speed_link($k, $text)
+{
+    return '<p class="hint" id="' . $k . 'sk" hidden><a href="#' . $k . 'speed">' . $text . '</a></p>';
+}
+
+// A speed test $k (ya, tb, rd; lib/speed.php measures, web/src/speed.ts runs it): the phrase before it (#<k>sp), the
+// box of its answer (#<k>so), its button (#<k>sb; hidden, the script shows it: no test without the script), the time
+// left while it goes (#<k>sl).
+function mel_cgi_speed_test($k, $sub, $button)
+{
+    return '<p class="sub" id="' . $k . 'sp">' . $sub . '</p><div id="' . $k . 'so" aria-live="polite"></div>' .
+        '<button type="button" id="' . $k . 'sb" class="btn" hidden>' . $button . '</button><p class="hint c" id="' . $k .
+        'sl" hidden></p>';
+}
+
+// "Скорость интернета" (#speed, in "Ещё" of the main screen) and its three tests, each back to it: the lines of the
+// tests (#r<screen>, its dot #d<screen>, its value #v<screen>: before a test, how long it takes; the script writes the
+// result there, only till the page reloads).
+function mel_cgi_speed_screens()
+{
+    $check = mel_cgi_l('Проверить', 'Check');
+    $rows = array('yaspeed' => array(mel_cgi_l('Яндекс Интернетометр', 'Yandex Internetometer'),
+        mel_cgi_l('Около 10 секунд', 'About 10 seconds')),
+        'tbspeed' => array('TorBox', mel_cgi_l('Выбор сервера · около минуты', 'Server choice · about a minute')),
+        'rdspeed' => array('Real-Debrid', mel_cgi_l('3 сервера · около 30 секунд', '3 servers · about 30 seconds')));
+    $list = '';
+    foreach ($rows as $id => $x)
+        $list .= mel_cgi_row($id, 'none', $x[0], $x[1]);
+    return mel_cgi_screen('speed', '<p class="sub">' . mel_cgi_l('Проверка идёт на Дюне.', 'The test runs on the Dune.') . '</p>' .
+            '<div class="list">' . $list . '</div>') .
+        mel_cgi_screen('yaspeed', mel_cgi_speed_test('ya', mel_cgi_l('Скорость загрузки с серверов Яндекса. Займёт около 10 секунд.',
+            'Download speed from Yandex servers. Takes about 10 seconds.'), $check), 'speed') .
+        mel_cgi_screen('tbspeed', mel_cgi_speed_test('tb', mel_cgi_l('Скорость загрузки с серверов TorBox в Европе, Bunny и ' .
+            'Cloudflare. Займёт около минуты.', 'Download speed from TorBox servers in Europe, Bunny and Cloudflare. Takes about ' .
+            'a minute.'), mel_cgi_l('Проверить серверы', 'Check servers')), 'speed') .
+        mel_cgi_screen('rdspeed', mel_cgi_speed_test('rd', mel_cgi_l('Скорость загрузки с серверов Real-Debrid. Займёт около 30 секунд.',
+            'Download speed from Real-Debrid servers. Takes about 30 seconds.'), $check), 'speed');
 }
