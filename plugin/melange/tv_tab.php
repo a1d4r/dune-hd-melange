@@ -745,7 +745,7 @@ function mel_tv_timer_state($lang)
  */
 function mel_tv_refresh($limit)
 {
-    $start = microtime(true);
+    $start = mel_now();
     MelTv::$quiet = true;
     MelTv::$new_copies = 0;
     $ts = mel_tv_tsr_read();
@@ -761,7 +761,7 @@ function mel_tv_refresh($limit)
     $err = '';
     if (!$copy['rows'] || !mel_cat_is_fresh($copy))
     {
-        $secs = intval(min(MEL_CATV_REFRESH_S, floor($limit - (microtime(true) - $start))));
+        $secs = intval(min(MEL_CATV_REFRESH_S, floor($limit - (mel_now() - $start))));
         $m = $secs >= 1 ? mel_catv_manifest_get($secs) : null;
         $rows = $m && $m['rows'] ? $m['rows'] : $rows;
         $err = $m ? $m['err'] : '';
@@ -827,7 +827,7 @@ function mel_tv_ask($rows, $start, $limit, $err = '')
     $asked = 0;
     foreach ($rows as $row)
     {
-        $secs = floor($limit - (microtime(true) - $start));
+        $secs = floor($limit - (mel_now() - $start));
         if (mel_cat_err_down($err) || $secs < 1)
             break;
         $st = mel_cat_row_state($row);
@@ -1008,7 +1008,7 @@ function mel_tv_rows_tab($from, $hid)
  */
 function mel_tv_rows_saved($rows, $was, $now)
 {
-    $start = microtime(true);
+    $start = mel_now();
     $before = mel_catv_lcfg_keys(mel_tv_rows($rows, $was));
     $none = array();
     foreach (mel_tv_rows($rows, $now) as $row)
@@ -1028,7 +1028,7 @@ function mel_tv_rows_saved($rows, $was, $now)
     if ($a)
         $a[GuiAction::data][PluginInvalidateFoldersActionData::media_urls] = $new;
     mel_log(sprintf('tv: rows: %d chosen anew with no copy, %d asked; written%s; %s, %.0f ms', count($none), $asked, $res,
-        $new ? 'invalidate ' . implode(', ', $new) : 'no invalidate', (microtime(true) - $start) * 1000));
+        $new ? 'invalidate ' . implode(', ', $new) : 'no invalidate', (mel_now() - $start) * 1000));
     if (!$a)
         mel_tv_flag('the rows chosen');
     // settings.json written here seen: no flag of it again at the next operation (mel_tv_settings_seen).
