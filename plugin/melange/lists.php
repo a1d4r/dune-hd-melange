@@ -208,3 +208,157 @@ function mel_list_reopen($in)
         microtime(true) - Mel::$t0));
     return mel_list_replace($r['st'], 1, $rid);
 }
+
+// --- The lists remembered (Mel::$lists): back on the screen of a list opened before another one, its keys work as
+// on the live list.
+
+// List $ns the live one (Mel::$state): the one place of a new rid there. $how - how its screen comes: 'open' over that
+// of the list live before (mel_open_list, mel_lpv_open), 'none' - no screen (mel_play_action before "Continue",
+// mel_lpv_no_releases), 'take' - remembered, back on its screen (mel_list_take): the list before is remembered if its
+// screen was shown (Mel::$shown; mel_lists_flush), its record (lists.php) anew if its cursor moved; 'replace' - in
+// place of the screen of the list before (mel_list_replace): that one is gone, its rid outdated, its record dropped;
+// 'reopen' - in place of the screen of list $gone not live (mel_list_reopen): that record dropped, the list before as
+// by 'open'. The same rid: only written. A screen opened or replaced: the record of $ns (mel_list_key_put).
+/**
+ * @param MelState $ns
+ * @param string $how
+ * @param string $gone
+ * @return void
+ */
+function mel_list_set($ns, $how, $gone = '')
+{
+    $st = Mel::$state;
+    if ($st && $st['rid'] !== $ns['rid'])
+    {
+        if ($how !== 'replace' && Mel::$shown === $st['rid'])
+        {
+            mel_list_key_moved($st);
+            mel_lists_flush();
+            Mel::$park = $st;
+        }
+        if ($how === 'replace')
+            mel_list_key_drop($st['rid']);
+        Mel::$shown = '';
+        Mel::$arm = '';
+    }
+    if ($how === 'reopen')
+        mel_list_key_drop($gone);
+    if (in_array($how, array('open', 'replace', 'reopen'), true) && !isset(Mel::$list_keys[$ns['rid']]))
+        mel_list_key_put($ns, mel_list_key_cur($ns));
+    Mel::$state = $ns;
+}
+
+// The list of rid $rid remembered (Mel::$lists) made the live one, the live one remembered (mel_list_set); $arm: by a
+// key of its screen (mel_lists_arm). Not remembered or live already: nothing.
+/**
+ * @param string $rid
+ * @param bool $arm
+ * @return void
+ */
+function mel_list_take($rid, $arm)
+{
+    if (!isset(Mel::$lists[$rid]) || (Mel::$state && Mel::$state['rid'] === $rid))
+        return;
+    $t = microtime(true);
+    $s = Mel::$lists[$rid];
+    unset(Mel::$lists[$rid]);
+    $st = unserialize($s);
+    if (!is_array($st) || !isset($st['rid']) || $st['rid'] !== $rid)
+    {
+        mel_log("lists: $rid not read, dropped");
+        return;
+    }
+    /** @var MelState $st */
+    mel_list_set($st, 'take');
+    Mel::$shown = $rid;
+    Mel::$arm = $arm ? $rid : '';
+    mel_log(sprintf('list: %s from LRU, %d bytes, %d ms', $rid, strlen($s), round((microtime(true) - $t) * 1000)));
+}
+
+// The list live before (Mel::$park) remembered as the newest of Mel::$lists, then mel_lists_trim. At the end of every
+// call (MelFw::call_plugin) and before another one is parked.
+/**
+ * @return void
+ */
+function mel_lists_flush()
+{
+    $st = Mel::$park;
+    if (!$st)
+        return;
+    Mel::$park = null;
+    $t = microtime(true);
+    $rid = $st['rid'];
+    $s = serialize($st);
+    unset($st);
+    unset(Mel::$lists[$rid]);
+    Mel::$lists[$rid] = $s;
+    mel_log(sprintf('lists: %s kept, %d bytes, %d ms', $rid, strlen($s), round((microtime(true) - $t) * 1000)));
+    mel_lists_trim();
+}
+
+// The oldest of Mel::$lists dropped while there are MEL_LISTS_MAX with the live one, or memory_get_usage() is over
+// MEL_LISTS_MEM - the newest too: a list alone over it is not kept.
+/**
+ * @return void
+ */
+function mel_lists_trim()
+{
+    while (Mel::$lists)
+    {
+        $why = count(Mel::$lists) >= MEL_LISTS_MAX ? 'over ' . MEL_LISTS_MAX . ' lists' :
+            (memory_get_usage() > MEL_LISTS_MEM ? 'memory' : '');
+        if ($why === '')
+            return;
+        reset(Mel::$lists);
+        $rid = strval(key(Mel::$lists));
+        unset(Mel::$lists[$rid]);
+        mel_log(sprintf('lists: %s dropped (%s), %d kept, memory %.1f MB', $rid, $why, count(Mel::$lists),
+            memory_get_usage() / 1048576));
+    }
+}
+
+// The list of the screen of input $in of operation $op made live (mel_list_take), before anything reads Mel::$state
+// (mel_op_of_screen: the pair of profiles of that list): get_folder_view of "streams:<rid>" or "info:<rid>:<row>", an
+// own input of a list screen (mel_gc_own; its first key arms the timer of the background) and the returns to it - finish
+// of the player, gc_chosen and lp_chosen of the screens of the seasons - by their rid. Not the ticks (lp_eps, ts_tick,
+// fb_tick, lp_tick, wt_tick): a screen not on top would make its list live under another one; lp_eps of a list not live
+// puts its timer off (mel_lpv_eps_tick).
+/**
+ * @param string $op
+ * @param stdClass $in
+ * @return void
+ */
+function mel_list_in($op, $in)
+{
+    if (!Mel::$lists)
+        return;
+    $url = isset($in->media_url) && is_string($in->media_url) ? $in->media_url : '';
+    $c = isset($in->control_id) ? $in->control_id : '';
+    if ($op === PLUGIN_OP_GET_FOLDER_VIEW && preg_match('/^(?:streams:([0-9a-f]+)|info:([0-9a-f]+):[0-9]+)$/D', $url, $m))
+        mel_list_take($m[1] !== '' ? $m[1] : $m[2], $m[1] === '');
+    else if ($op === PLUGIN_OP_HANDLE_USER_INPUT && isset($in->rid) && is_string($in->rid) &&
+        (in_array($c, mel_gc_own(), true) || in_array($c, array('finish', 'gc_chosen', 'lp_chosen'), true)))
+        mel_list_take($in->rid, $c !== 'finish');
+}
+
+// Reply $a to input $in: the first own input of an online list made live by it or by its details (Mel::$arm) - the
+// timer of its background again with it (mel_lpv_eps_arm; the decision of the lead 12.12.2026), while voices are left
+// to ask and the list is not under the player it started.
+/**
+ * @param stdClass $in
+ * @param MelAction|null $a
+ * @return MelAction|null
+ */
+function mel_lists_arm($in, $a)
+{
+    $rid = Mel::$arm;
+    if ($rid === '' || !isset($in->rid, $in->control_id) || $in->rid !== $rid || !in_array($in->control_id, mel_gc_own(), true))
+        return $a;
+    Mel::$arm = '';
+    $st = Mel::$state;
+    if (!$st || $st['rid'] !== $rid || empty($st['lp_on']) || !isset($st['lp']) || MelLpvEps::$play === $rid ||
+        !mel_lpv_eps_timer($st))
+        return $a;
+    mel_log("lists: $rid, the timer of the background again");
+    return mel_lpv_eps_arm(isset($in->parent_sel_state) ? $in->parent_sel_state : null, $a);
+}
