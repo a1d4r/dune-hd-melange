@@ -156,6 +156,21 @@ function mel_list_gone($in)
         mel_btn_close($lang)));
 }
 
+// An own input $in of a list screen (mel_gc_own) whose list is not live that did nothing there before the owner
+// 13.12.2026 (the arrows, the colour keys of the releases, the items of its panel, the buttons of windows over it): a
+// rid as mel_rid makes it - mel_list_gone; another one (no screen sends it) - nothing.
+/**
+ * @param stdClass $in
+ * @return MelAction|null
+ */
+function mel_list_gone_key($in)
+{
+    if (isset($in->rid) && is_string($in->rid) && preg_match('/^[0-9a-f]{12}$/D', $in->rid))
+        return mel_list_gone($in);
+    mel_log('list: not live, no rid of a screen, nothing');
+    return null;
+}
+
 // gc_reopen, lp_reopen («Обновить» of mel_list_gone) of the screen of list $rid not live: its list anew by its record,
 // in its place (mel_list_replace of that rid: the live list, its screen under this one, remembered), the cursor on its
 // release or row - the releases at once (mel_relist, an error: the dialog of «Обновить» of MENU, the screen kept), the

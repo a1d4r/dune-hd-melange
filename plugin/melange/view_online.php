@@ -1962,9 +1962,9 @@ function mel_lpv_input($in, $control)
     if (!$st || !isset($in->rid) || $in->rid !== $st['rid'])
     {
         mel_log("lampac: $control of no live list");
-        // The arrows say nothing, as on the list of releases (the owner 12.12.2026).
+        // The arrows too (the owner 13.12.2026), as gc_move; lp_wt_done is no key, it is done above.
         if ($control === 'lp_move' || $control === 'lp_flip')
-            return null;
+            return mel_list_gone_key($in);
         return in_array($control, mel_gc_own(), true) ? mel_list_gone($in) : mel_error('err_list_expired');
     }
     // A key of the list: no tick of the background in the quiet window after it.

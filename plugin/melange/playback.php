@@ -1422,7 +1422,8 @@ function mel_flip_ep($seasons, $s, $e, $dir, $sp = array())
 // episode before or after it replaces the screen, as mel_finish does: "Back"
 // goes to the card, the old rid is outdated. Cursor on the release of the
 // current row (with the episode first), else on the line a list opens on; the group of the tier as it was.
-// An error: a dialog, the screen and the state stay as they were.
+// An error: a dialog, the screen and the state stay as they were. A list not live: the window "Список устарел"
+// (mel_list_gone_key).
 /**
  * @param stdClass $in
  * @return MelAction|null
@@ -1431,9 +1432,14 @@ function mel_flip($in)
 {
     $st = Mel::$state;
     $d = isset($in->d) && is_string($in->d) ? $in->d : '';
-    if (!$st || !isset($in->rid) || $in->rid !== $st['rid'] || ($d !== 'prev' && $d !== 'next'))
+    if (!$st || !isset($in->rid) || $in->rid !== $st['rid'])
     {
-        mel_log('flip: not a live list or a bad key, nothing');
+        mel_log('flip: not a live list');
+        return mel_list_gone_key($in);
+    }
+    if ($d !== 'prev' && $d !== 'next')
+    {
+        mel_log('flip: a bad key, nothing');
         return null;
     }
     if ($st['e'] < 1)
@@ -1455,7 +1461,7 @@ function mel_flip($in)
 // gc_refresh (MENU "Refresh") of a live list, a movie or an episode: the same
 // request anew, the screen replaced as by mel_flip, cursor on the same
 // release, else the line a list opens on; the group of the tier as it was. An error: a dialog, the screen and the state
-// stay as they were.
+// stay as they were. A list not live: the window "Список устарел" (mel_list_gone_key).
 /**
  * @param stdClass $in
  * @return MelAction|null
@@ -1465,8 +1471,8 @@ function mel_refresh($in)
     $st = Mel::$state;
     if (!$st || !isset($in->rid) || $in->rid !== $st['rid'])
     {
-        mel_log('refresh: not a live list, nothing');
-        return null;
+        mel_log('refresh: not a live list');
+        return mel_list_gone_key($in);
     }
     $cur = mel_gc_row_now($st, isset($in->parent_sel_state) ? $in->parent_sel_state : null);
     return mel_relist_screen($st, $st['s'], $st['e'], $cur, 'refresh: ' . mel_ep_tag($st), true,
