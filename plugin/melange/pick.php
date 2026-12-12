@@ -324,8 +324,7 @@ function mel_pick_save($st)
 // The row of the pick $blob (mel_pick_blob) of the type of the address $type (movie, series): id custom.pick.<type>, the
 // blob its genre (mel_cat_page_path: genre=<blob>&skip=N); a rid of its own for every blob (sid, mel_catv_rid) and a copy
 // of its first page only (page1, mel_cat_more): each change of the filter is a new blob, its pages further on would push
-// the copies of the rows out of MEL_CAT_CACHE_FILES. The server pages by MEL_CAT_PICK_PAGE (page20): a shorter page
-// is the end. null: another type, a blob not of [a-z0-9.-].
+// the copies of the rows out of MEL_CAT_CACHE_FILES. null: another type, a blob not of [a-z0-9.-].
 /**
  * @param string $type
  * @param string $blob
@@ -340,7 +339,6 @@ function mel_pick_row($type, $blob)
     {
         $row['sid'] = $blob;
         $row['page1'] = true;
-        $row['page20'] = true;
     }
     return $row;
 }
