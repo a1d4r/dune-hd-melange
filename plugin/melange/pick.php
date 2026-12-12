@@ -82,7 +82,27 @@ function mel_pick_state0()
     return array('type' => 'movie', 'g' => array(), 'y' => '', 'r' => '', 'c' => array(), 's' => 'rate');
 }
 
-// Of the list $have only what $opts has, once each, in the order of $have.
+// The value of the table $opts that $x is (int or string, compared as strings: kp_on of the kit gives the ids as JSON
+// strings or numbers), null none.
+/**
+ * @template T of int|string
+ * @param mixed $x
+ * @param list<T> $opts
+ * @return T|null
+ */
+function mel_pick_one($x, $opts)
+{
+    if (!is_int($x) && !is_string($x))
+        return null;
+    foreach ($opts as $o)
+    {
+        if (strval($o) === strval($x))
+            return $o;
+    }
+    return null;
+}
+
+// Of the list $have only what $opts has (mel_pick_one: the value of the table), once each, in the order of $have.
 /**
  * @template T of int|string
  * @param mixed $have
@@ -96,9 +116,9 @@ function mel_pick_pick($have, $opts)
         return $out;
     foreach ($have as $x)
     {
-        $i = array_search($x, $opts, true);
-        if ($i !== false && !in_array($opts[$i], $out, true))
-            $out[] = $opts[$i];
+        $o = mel_pick_one($x, $opts);
+        if ($o !== null && !in_array($o, $out, true))
+            $out[] = $o;
     }
     return $out;
 }
@@ -118,8 +138,9 @@ function mel_pick_norm($j, &$dropped)
     $j = is_array($j) ? $j : array();
     $bad = array();
     $types = mel_pick_types();
-    if (isset($j['type']) && is_string($j['type']) && isset($types[$j['type']]))
-        $st['type'] = $j['type'];
+    $t = isset($j['type']) ? mel_pick_one($j['type'], array_keys($types)) : null;
+    if ($t !== null)
+        $st['type'] = $t;
     elseif (array_key_exists('type', $j))
         $bad[] = 'type';
     if (array_key_exists('g', $j))
@@ -138,8 +159,9 @@ function mel_pick_norm($j, &$dropped)
     {
         if (!array_key_exists($k, $j))
             continue;
-        if (is_string($j[$k]) && (($j[$k] === '' && $k !== 's') || in_array($j[$k], $o[$k], true)))
-            $st[$k] = $j[$k];
+        $x = $j[$k] === '' && $k !== 's' ? '' : mel_pick_one($j[$k], $o[$k]);
+        if ($x !== null)
+            $st[$k] = $x;
         else
             $bad[] = $k;
     }
@@ -196,16 +218,19 @@ function mel_pick_blob($st)
     sort($g, SORT_NUMERIC);
     if ($g)
         $f[] = 'g' . implode('-', $g);
-    if (in_array($st['y'], $o['y'], true))
-        $f[] = 'y' . $st['y'];
-    if (in_array($st['r'], $o['r'], true))
-        $f[] = 'r' . $st['r'];
+    $y = mel_pick_one($st['y'], $o['y']);
+    if ($y !== null)
+        $f[] = 'y' . $y;
+    $r = mel_pick_one($st['r'], $o['r']);
+    if ($r !== null)
+        $f[] = 'r' . $r;
     $c = mel_pick_pick($st['c'], $o['c']);
     sort($c, SORT_STRING);
     if ($c)
         $f[] = 'c' . implode('-', $c);
-    if ($st['s'] === 'pop' || $st['s'] === 'new')
-        $f[] = 's' . $st['s'];
+    $s = mel_pick_one($st['s'], $o['s']);
+    if ($s === 'pop' || $s === 'new')
+        $f[] = 's' . $s;
     return implode('.', $f);
 }
 
@@ -246,7 +271,8 @@ function mel_pick_state()
         elseif (!is_array($j) || $j === array_values($j))
             $why = 'not JSON';
         elseif (!isset($j['v']) || $j['v'] !== MEL_PICK_V)
-            $why = 'v ' . (isset($j['v']) && is_scalar($j['v']) ? strval($j['v']) : '?');
+            // json_encode: "1" and true are not 1; a float marked, json_encode of PHP 5.3 gives 1.0 as 1.
+            $why = 'v ' . (!isset($j['v']) ? '?' : (is_float($j['v']) ? 'float ' : '') . json_encode($j['v']));
     }
     MelPick::$first = $why !== '';
     if ($why !== '')
