@@ -67,6 +67,11 @@ function typedKey(field: HTMLInputElement): string {
   }
 }
 
+// The mark of the server of the account after its name (id the one of cur), else "".
+function curMark(texts: Texts, id: string, cur: string): string {
+  return id === cur ? " " + texts.speedCurMark : "";
+}
+
 // By speed, those not loading last (in the order they came).
 const bySpeed = (list: Done[]): Done[] => list.slice().sort((a, b) => Number(b.st === "ok") - Number(a.st === "ok") || b.mbps - a.mbps);
 
@@ -167,7 +172,7 @@ function setupTorBox(page: Page, api: Api, lock: Lock, speed: Speed, names: Name
     keyState: "none" | "ok" | "err" = "none",
     ya: CdnSpeed | null = null,
     chosen = false;
-  const test = createTest(page, speed, "tb", (id) => name(id) + (id === cur ? " " + texts.speedCurMark : ""), bySpeed, true);
+  const test = createTest(page, speed, "tb", (id) => name(id) + curMark(texts, id, cur), bySpeed, true);
 
   // The answer is an error (net: with what Yandex adds).
   function error(text: string, net: boolean): void {
@@ -186,11 +191,10 @@ function setupTorBox(page: Page, api: Api, lock: Lock, speed: Speed, names: Name
     if (!best) return error(texts.speedTbCut, true);
     test.clear();
     weakNet(texts, out, ya);
-    const mark = (id: string) => (id === cur ? " " + texts.speedCurMark : "");
     out.appendChild(make(doc, "p", CLS.label, texts.speedFastest));
     const top = out.appendChild(make(doc, "div", CLS.list));
     const dot = best.mbps >= SRV_LOW ? "ok" : "warn";
-    top.appendChild(row(doc, dot, name(best.id) + mark(best.id), speedScale(texts, best.mbps), "", mbps(texts, best.mbps)));
+    top.appendChild(row(doc, dot, name(best.id) + curMark(texts, best.id, cur), speedScale(texts, best.mbps), "", mbps(texts, best.mbps)));
     const now = cur !== best.id ? done.find((x) => x.id === cur) : undefined;
     if (now) top.appendChild(doneRow(doc, texts, texts.speedCurrent.replace("%s", () => name(now.id)), now, false));
     if (chosen) show(out.appendChild(make(doc, "div", CLS.result)), "ok", [texts.speedChanged]);
@@ -206,7 +210,7 @@ function setupTorBox(page: Page, api: Api, lock: Lock, speed: Speed, names: Name
         list = make(doc, "div", CLS.list);
       more.open = open;
       more.appendChild(make(doc, "summary", "", texts.speedOthers.replace("%d", String(rest.length))));
-      for (const x of rest) list.appendChild(doneRow(doc, texts, name(x.id) + mark(x.id), x, true));
+      for (const x of rest) list.appendChild(doneRow(doc, texts, name(x.id) + curMark(texts, x.id, cur), x, true));
       more.appendChild(list);
     }
     const left = srv.filter((s) => !done.some((x) => x.id === s.id)).map((s) => s.id);
@@ -307,7 +311,7 @@ function setupRealDebrid(page: Page, api: Api, speed: Speed, names: Names): void
   // The server of the account (rd_cur of the last test; "" none) and the tests so far: the answer of an old one is dropped.
   let cur = "",
     runs = 0;
-  const marked = (id: string) => name(id) + (id === cur ? " " + texts.speedCurMark : "");
+  const marked = (id: string) => name(id) + curMark(texts, id, cur);
   const test = createTest(page, speed, "rd", marked, (list) => list, false);
 
   // The answer: the range of those loading (by the slowest: green from 10 Mbps); some not loading - a yellow plate, none -
