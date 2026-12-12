@@ -73,7 +73,7 @@ define('MEL_PLUGIN', 'melange');
 // legacy data kept by the users, so they stay "aio": this supplier id and the
 // handler_id "aio", the uid "aio:..." of the watch history (the shell finds the
 // supplier by the prefix of a uid), the scheme aio_next: and the fields aio_cin,
-// aio_titles, aio_own_card, aio_rel_tmdb of movie_str.
+// aio_titles, aio_own_card, aio_rel_tmdb, aio_specials of movie_str.
 define('MEL_SUP_ID', 'aio');
 // Id of a Dune card in a regex: of the server (24 hex) or a local one of the shell
 // (custom_mdb/user_movie, "m-..."). No ':' or '/': it goes into recent_uid,
@@ -449,6 +449,10 @@ function mel_movie($in)
     $titles = mel_titles_valid(isset($m['aio_titles']) ? $m['aio_titles'] : null);
     if ($titles)
         $mv['titles'] = $titles;
+    // Of the own card only: the specials out (mel_play, mel_flip_ep).
+    $sp = mel_specials_valid(isset($m['aio_specials']) ? $m['aio_specials'] : null);
+    if ($sp)
+        $mv['specials'] = $sp;
     // Of the own card (mel_oc_watch): its lists, the online one too, have no "Выбрать серию".
     if (isset($m['aio_own_card']) && $m['aio_own_card'] === true)
         $mv['own_card'] = true;
@@ -541,8 +545,8 @@ function mel_cin_valid($v)
 }
 
 // The titles of the episodes of a list from the own card (aio_titles of movie_str, mel_oc_watch) checked:
-// "<season>:<episode>" as the list asks them => one line, not empty, MEL_CM_EPS_MAX at most; anything else
-// left out.
+// "<season>:<episode>" as the list asks them (season 0: a special) => one line, not empty, MEL_CM_EPS_MAX at most;
+// anything else left out.
 /**
  * @param mixed $v
  * @return array<string, string>
@@ -555,8 +559,30 @@ function mel_titles_valid($v)
     foreach ($v as $k => $t)
     {
         $t = is_string($t) ? mel_one_line($t) : '';
-        if ($t !== '' && preg_match('/^[1-9][0-9]{0,3}:[1-9][0-9]{0,4}$/D', strval($k)))
+        if ($t !== '' && preg_match('/^(0|[1-9][0-9]{0,3}):[1-9][0-9]{0,4}$/D', strval($k)))
             $out[strval($k)] = $t;
+    }
+    return $out;
+}
+
+// The specials out of a list from the own card (aio_specials of movie_str, mel_oc_watch_in; mel_cm_specials_out)
+// checked: their numbers of Cinemeta, ascending, MEL_CM_EPS_MAX at most; anything else: none.
+/**
+ * @param mixed $v
+ * @return list<int>
+ */
+function mel_specials_valid($v)
+{
+    if (!is_array($v) || count($v) > MEL_CM_EPS_MAX)
+        return array();
+    $out = array();
+    $last = 0;
+    foreach ($v as $e)
+    {
+        if (!is_int($e) || $e <= $last || $e > 99999)
+            return array();
+        $out[] = $e;
+        $last = $e;
     }
     return $out;
 }
@@ -2299,17 +2325,25 @@ function mel_play_action($in, $hist = null, $src = '', $scr = null)
     $rel = $resume && $lpk === '';
     if ($mv['series'] && !$lib_se)
     {
+        // A record of a special (season 0) with no s: the season of its uid (mel_wh_uid_special), whatever its s -
+        // MelResume has no "none", its 1 may be the shell's.
+        if ($resume && mel_wh_uid_special($resume['uid'], $mv['dune_id'], $resume['e']))
+            $resume['s'] = 0;
         // Back from "Continue watching" the shell sends season = episode = -1.
-        // $resume null after it: watched, no later episode - its list.
-        if ($resume && $resume['s'] >= 1 && $resume['e'] >= 1)
+        // $resume null after it: watched, no later episode - its list; a special watched - -1, -1, the episode of the
+        // history.
+        if ($resume && $resume['s'] >= 0 && $resume['e'] >= 1)
             list($resume, $s, $e) = mel_wh_resume_ep($mv, $resume);
         else
         {
             $s = mel_int($in, 'season', -1);
             $e = mel_int($in, 'episode', -1);
         }
-        // From the main card: season = episode = -1 and no supplier_info. Its release even after "Continue".
-        if ($s < 1 || $e < 1)
+        // From the main card: season = episode = -1 and no supplier_info. Its release even after "Continue". Season 0 is
+        // a special of the own card (its list, by the number of Cinemeta) or of "Continue" of its record; asked by a card
+        // of the shell, the episode of the history, as before (its numbering of dunemdb).
+        $s_ok = $s >= 1 || ($s === 0 && ($resume || isset($mv['own_card'])));
+        if (!$s_ok || $e < 1)
         {
             $hist = mel_wh_episode($mv);
             $s = $hist['s'];
@@ -2354,6 +2388,15 @@ function mel_play_action($in, $hist = null, $src = '', $scr = null)
     if ($lpk !== '')
         $resume = null;
 
+    // Lampac alone and an episode it has not (a special, mel_lpv_ep_on): "Раздач нет", «<its name> не показывает
+    // спецвыпуски» (the owner 12.12.2026; no AIOStreams asked) - over the own card the window of ours
+    // (mel_lpv_no_rel_kit), else the error of the shell; not the dialog of a Melange not set.
+    if (Mel::$settings['ready'] && Mel::$settings['base'] === '' && $mv['series'] && !mel_lpv_ep_on($s, $e))
+    {
+        mel_log('lampac: alone, not of this episode -> no releases');
+        $text = str_replace('{name}', mel_lpv_src_name(Mel::$settings['lp_prof']), mel_tr($lang, 'ks_no_rel_special_lp'));
+        return $scr ? mel_lpv_no_rel_kit($scr, $mv, $s, $e, $lang, null, $text) : mel_error('lp_no_releases', $text);
+    }
     // No profile ready: Melange not set. No profile of releases (only Lampac, its "Онлайн" not for this one): the same.
     if (!Mel::$settings['ready'] || Mel::$settings['base'] === '')
         return mel_no_address($lang);

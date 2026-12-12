@@ -260,7 +260,7 @@ function mel_oc_make($tile, $meta, $dune, $lang, $posters)
     if ($dune === '')
         $dune = mel_card_local_find($tile);
     return array('tile' => $tile, 'meta' => $meta, 'imdb' => $imdb, 'dune' => $dune, 'lang' => $lang,
-        'ui' => mel_catv_ui_lang(), 'pos' => array('z' => 'btn', 'b' => 0, 'p' => 0, 's' => 0, 'e' => 0, 'r' => array()),
+        'ui' => mel_catv_ui_lang(), 'pos' => array('z' => 'btn', 'b' => 0, 'p' => 0, 's' => -1, 'e' => 0, 'r' => array()),
         'n' => $meta ? mel_cm_eps_count($meta) : 0, 'posters' => $posters);
 }
 
@@ -476,7 +476,7 @@ function mel_oc_buttons($c, $ep, $lib = false, $begun = false)
         $b[] = array('watch', mel_tr($ui, $begun ? 'card_continue_movie' : 'card_watch'), 'k_icon_play');
     else if ($can)
     {
-        $name = mel_se($ep['s'] > 0 ? $ep['s'] : $ep['q'], $ep['e']);
+        $name = mel_se($ep['s'] >= 0 ? $ep['s'] : $ep['q'], $ep['e']);
         $x = mel_oc_ep($c, $ep['s'], $ep['e']);
         if ($x && $x['soon'])
         {
@@ -635,7 +635,7 @@ function mel_oc_bg($c, $z)
 // A place on the card, MelOcPos, in MelOc::$cards and as sel_state alike: z the zone ("btn" the
 // buttons, "pill" the tabs of the seasons, "row" the episodes, "down" the page below them), b the
 // button (kept in every zone: UP comes back to it), p the stop of the page (0 but in "down"), s
-// and e the season and the episode of the row of a series (0 for none, not in sel_state), r the
+// and e the season and the episode of the row of a series (s -1 for none, not in sel_state; 0 the specials), r the
 // item of each row by its id (MEL_OC_ROW_IDS; kept in every zone: a row comes back to it, LEFT and
 // RIGHT at its stop; kept for a row the layout has not now too). A new zone or field is one more
 // line in mel_oc_pos and mel_oc_next. In sel_state also rs: the ids of the rows of layout $l by their
@@ -648,7 +648,7 @@ function mel_oc_bg($c, $z)
 function mel_oc_state($pos, $l)
 {
     $j = array('z' => $pos['z'], 'b' => $pos['b'], 'p' => $pos['p'], 'rs' => implode(',', $l['rows']));
-    if ($pos['s'] > 0)
+    if ($pos['s'] >= 0)
         $j += array('s' => $pos['s'], 'e' => $pos['e']);
     // An object even with no rows: {} as the card has them.
     $j['r'] = (object) $pos['r'];
@@ -730,9 +730,11 @@ function mel_oc_place($c, $l, $raw)
         $z = 'btn';
     if (!mel_oc_eps($c, $s))
     {
-        $s = $l['ep'] && mel_oc_eps($c, $l['ep']['s']) ? $l['ep']['s'] : 0;
-        if ($s === 0 && $c['meta'] && $c['meta']['seasons'])
-            $s = key($c['meta']['seasons']);
+        $s = $l['ep'] && mel_oc_eps($c, $l['ep']['s']) ? $l['ep']['s'] : -1;
+        // None to offer: the first season of the meta, the specials last (never first but alone).
+        $ks = $s < 0 && $c['meta'] ? array_keys($c['meta']['seasons']) : array();
+        if ($ks)
+            $s = $ks[0];
         $e = 0;
     }
     if (mel_cm_ep_index(mel_oc_eps($c, $s), $e) < 0)
@@ -901,7 +903,7 @@ function mel_oc_folder_view($media_url, $sel_state)
     MelOc::$cards[$key]['nav'] = $nav;
     MelOc::$cards[$key]['hid'] = $l['hid'];
     mel_log("card: own $key: screen, " . count($l['btns']) . ' buttons, ' . count($l['scroll']['stops']) . " stops, at {$pos['z']} " .
-        "{$pos['b']}, {$pos['p']}" . ($pos['s'] > 0 ? ", S{$pos['s']}E{$pos['e']}" : '') . mel_oc_rows_log($pos) .
+        "{$pos['b']}, {$pos['p']}" . ($pos['s'] >= 0 ? ", S{$pos['s']}E{$pos['e']}" : '') . mel_oc_rows_log($pos) .
         ($kept ? ', the place of the start' : ''));
     list($acts, $timer) = mel_oc_acts($key, $c, $nav);
     return array(
@@ -1058,7 +1060,8 @@ function mel_oc_tick($key, $l)
 // (JacRed asks by it): the original title of the meta, else the English one of the tile. The TMDB and Kinopoisk ids
 // for the search of Lampac (mel_lpv_tile_ids). A series:
 // episode $e of season $q as asked (mel_cm_req_s), season_numbers of the meta (the episodes out,
-// mel_cm_eps) for the playlist of the season and the next episode, the runs of the numbering of
+// mel_cm_eps) for the playlist of the season and the next episode, the specials out (aio_specials, mel_cm_specials_out)
+// for the playlist of a special and its left and right keys, the runs of the numbering of
 // Cinemeta of an anime numbered on (aio_cin: the numbers of its episodes, mel_cin_n), the titles of the episodes
 // (aio_titles, mel_cm_titles), aio_own_card; $ep: the episode of the history (mel_oc_pick) when it is this one, null
 // none - the list at its release, the online list at the row of its online record (mel_play_action). The list marked
@@ -1115,6 +1118,9 @@ function mel_oc_watch_in($c, $q = -1, $e = -1)
         $titles = mel_cm_titles($c['meta']);
         if ($titles)
             $mv['aio_titles'] = $titles;
+        $sp = mel_cm_specials_out($c['meta']['seasons']);
+        if ($sp)
+            $mv['aio_specials'] = $sp;
     }
     $in = new stdClass();
     $in->movie_str = json_encode($mv);
@@ -1349,6 +1355,7 @@ function mel_oc_mark_post($key, $c)
 // "Смотреть из" of "Действия" of card $c ($key) at place $pos of layout $l (mel_src_watch_kp: two ready profiles or
 // more - its submenu of them): card_src of the card with the profile, of an episode in focus in the row its s and e;
 // none without "Смотреть" (mel_oc_can_watch) and on a strip of posters or of the cast (the title there is another one).
+// Of an episode Lampac has not (a special, mel_lpv_ep_on) no profile of Lampac.
 // A movie with a copy on the disk, a series with one of an episode (C4: "Смотреть" may play a file): of one ready
 // profile too, "Смотреть из «<name>»" to its list at once.
 /**
@@ -1363,9 +1370,11 @@ function mel_oc_src_items($key, $c, $l, $pos)
     if (!mel_oc_can_watch($c) || mel_oc_strip_on($l, $pos) !== '')
         return array();
     $p = array('c' => $key);
-    if ($pos['z'] === 'row')
+    $row = $pos['z'] === 'row';
+    if ($row)
         $p += array('s' => strval($pos['s']), 'e' => strval($pos['e']));
-    return mel_src_watch_kp($c['ui'], 'card_src', $p, mel_oc_has_lib($l));
+    return mel_src_watch_kp($c['ui'], 'card_src', $p, mel_oc_has_lib($l),
+        $row && !mel_lpv_ep_on($pos['s'], $pos['e']) ? false : null);
 }
 
 // The panel "Действия" of card $c ($key) at place $pos of layout $l (owner 27.11.2026), three groups: of what
@@ -1592,7 +1601,10 @@ function mel_oc_anyway($key, $c, $l, $in)
         if ($src === '' || $err)
             return $err;
     }
-    $x = mel_oc_ep($c, intval(mel_catv_in($in, 's')), intval(mel_catv_in($in, 'e')));
+    $s = mel_catv_in($in, 's');
+    $e = mel_catv_in($in, 'e');
+    // No s is no season 0 (the specials).
+    $x = preg_match('/^[0-9]{1,5}$/D', $s) && preg_match('/^[0-9]{1,5}$/D', $e) ? mel_oc_ep($c, intval($s), intval($e)) : null;
     if (!$x)
     {
         mel_log("card: own $key: anyway: no such episode in the meta, nothing");

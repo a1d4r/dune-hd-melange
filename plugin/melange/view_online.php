@@ -57,7 +57,7 @@ class MelLpv
 }
 
 // "Онлайн" for card $mv, episode $e of season $s (-1: none): a Lampac in the settings; of a series
-// an episode (its season asked).
+// an episode Lampac has (mel_lpv_ep_on).
 /**
  * @param MelMovie $mv
  * @param int $s
@@ -66,7 +66,19 @@ class MelLpv
  */
 function mel_lpv_on($mv, $s = -1, $e = -1)
 {
-    return Mel::$settings['lp'] !== '' && (!$mv['series'] || ($s >= 1 && $e >= 1));
+    return Mel::$settings['lp'] !== '' && (!$mv['series'] || mel_lpv_ep_on($s, $e));
+}
+
+// Lampac has episode $e of season $s of a series: an episode of a numbered season (its season asked; the balancers have
+// no season 0 - a special plays the releases alone, spec own-card-specials Л7).
+/**
+ * @param int $s
+ * @param int $e
+ * @return bool
+ */
+function mel_lpv_ep_on($s, $e)
+{
+    return $s >= 1 && $e >= 1;
 }
 
 // --- The title.
