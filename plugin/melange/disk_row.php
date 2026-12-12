@@ -424,10 +424,11 @@ function mel_disk_bare($titles)
 }
 
 // ENTER on the tile of title $mid of the row (of «Коллекция» too): the own card with its card of the Dune $mid
-// (mel_oc_enter: "С диска" of it at once). No pair yet: the card of the shell, else one request of it now
-// (mel_pg_link_now, kept for good); failed - the message cp_err_link; the Dune knows no IMDb and no TMDB of it
-// (mel_disk_no_ids: a pair none, of no id of its type; of before or of that request) - the card of the Dune
-// (mel_card_open), owner 12.12.2026. Not a title of the row now (gone from the library): the screen is old.
+// (mel_oc_enter: "С диска" of it at once). Gone from the library (not in MelLib::$play: a tile of an old screen) - the
+// screen is old, first: no request, not the card of the Dune of a movie_id gone. No pair yet: the card of the shell,
+// else one request of it now (mel_pg_link_now, kept for good); failed - the message cp_err_link; the Dune knows no IMDb
+// and no TMDB of it (mel_disk_no_ids: a pair none, of no id of its type; of before or of that request) - the card of
+// the Dune (mel_card_open), owner 12.12.2026.
 /**
  * @param string $mid
  * @param string $lang
@@ -435,6 +436,12 @@ function mel_disk_bare($titles)
  */
 function mel_disk_enter($mid, $lang)
 {
+    mel_lib_tile_start();
+    if (!isset(MelLib::$play[$mid]))
+    {
+        mel_log('disk row: ENTER: not a title of the library');
+        return mel_error('cat_outdated');
+    }
     $links = mel_pg_links();
     $l = isset($links[$mid]) ? $links[$mid] : null;
     if (!$l || isset($l['fail']))

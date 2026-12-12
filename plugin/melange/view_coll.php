@@ -40,7 +40,7 @@
 // mel_catv_invalidate, mel_catv_tile_menu, mel_catv_menu_join), view_coll_pick.php (mel_cv_pick_open, mel_cv_pick,
 // mel_cv_of_line, mel_cv_chip_label), view_my_list.php (mel_mlv_is_screen, mel_mlv_key_acts), view_coll_fr.php (the screen of a
 // franchise), disk_row.php
-// (mel_disk_enter, mel_disk_no_ids, MEL_DISK_RID), catalog_card.php (MEL_CARD_DELAY), view_gcomps.php
+// (mel_disk_enter, MEL_DISK_RID), catalog_card.php (MEL_CARD_DELAY), view_gcomps.php
 // (mel_gc_plural), kit_ovl.php (mel_ovl_slot, mel_ovl_drop), kit_panel.php (mel_kp_open), catalog.php (mel_cat_query),
 // playback.php (mel_replace_act), main.php. PHP 5.3.6, firmware API only. Types in the PHPDoc: phpstan-types.neon of the repository.
 
@@ -1227,13 +1227,14 @@ function mel_cv_random($v, $lang)
     return $i < 0 ? null : mel_disk_enter($v['recs'][$i]['mid'], $lang);
 }
 
-// POP UP of screen $url of state $st of view $v: on a tile of a title of a pair (not none) the items of a title of the
-// catalog (mel_catv_tile_menu by its tile of the row "На диске", "disk:<movie_id>"), a separator, then those of the
-// screen - «Подобрать» (its panel), «Сортировка ›» (the menu of the orders), «Наугад» (not on an empty wall), «Поиск по
-// коллекции» (its dialog), «Сбросить фильтр» (mel_cv_filtered: the search too), then where the franchises fold
-// (mel_coll_foldable) and there is one - «Франшизы по частям» when they are folded, else «Франшизы одной плиткой»
-// (mel_cv_fold); on a franchise, a title of no IMDb and no TMDB (mel_disk_no_ids: a pair none, a pair of no id of its
-// type), the buttons and the chips, «Сбросить фильтр» of no title, the column: those of the screen alone.
+// POP UP of screen $url of state $st of view $v: on a tile of a title the items of a title of the catalog
+// (mel_catv_tile_menu by its tile of the row "На диске", "disk:<movie_id>"; of no IMDb and no TMDB those of the row,
+// mel_disk_no_ids, owner 12.12.2026; a pair none: none), a separator, then those of the screen - «Подобрать» (its
+// panel), «Сортировка ›» (the menu of the orders), «Наугад» (not on an empty wall), «Поиск по коллекции» (its dialog),
+// «Сбросить фильтр» (mel_cv_filtered: the search too), then where the franchises fold (mel_coll_foldable) and there is
+// one - «Франшизы по частям» when they are folded, else «Франшизы одной плиткой» (mel_cv_fold); on a franchise, a
+// title of no item of a title, the buttons and the chips, «Сбросить фильтр» of no title, the column: those of the
+// screen alone.
 // An empty collection (no buttons, no panel on the screen): none. The screen of a franchise: mel_cv_fr_menu.
 /**
  * @param string $url
@@ -1253,8 +1254,7 @@ function mel_cv_menu($url, $st, $v, $lang)
         return mel_cv_fr_menu($url, $st, $v, $lang);
     $at = mel_cv_on_tile($v, $st);
     $it = $at >= 0 ? $v['items'][$at] : null;
-    $tile = is_int($it) && !mel_disk_no_ids($v['recs'][$it]['mid']) ?
-        mel_catv_tile_menu(MEL_DISK_RID . ':' . $v['recs'][$it]['mid'], $url, $lang) : array();
+    $tile = is_int($it) ? mel_catv_tile_menu(MEL_DISK_RID . ':' . $v['recs'][$it]['mid'], $url, $lang) : array();
     $screen = array(array(GuiMenuItemDef::caption => mel_tr($lang, 'coll_pick'),
         GuiMenuItemDef::action => mel_input('coll_pick_open', array('from' => $url))),
         array(GuiMenuItemDef::caption => mel_tr($lang, 'coll_sort_menu'),
