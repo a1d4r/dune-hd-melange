@@ -19,6 +19,9 @@ export type TbServers =
 // a=tb_cdn_set: err - "" (set), an HTTP code, a code of TorBox, "bad_answer", "curl N", "list" (no list of servers);
 // bad - "id" (not of the fresh list), "key" (no key of its format), "" none; no request to TorBox then.
 export type TbSet = { ok: boolean; err: string; bad: string };
+// a=rd_cur: cur - the server of the test of Real-Debrid the mode of the account goes by, by the host of its last link
+// ("" none: no key, not read, no link, a host of no server).
+export type RdCur = { cur: string };
 
 export type SaveNote = { level: string; msg: string };
 // field: the name= of the form field the error is about (s<n>_url: of server block n; of a pair, the first one), null: none.
@@ -121,6 +124,11 @@ function parseCdnSpeed(json: Json): CdnSpeed | null {
 // s=tb: bad "id" is also a region gone from the fresh list of TorBox - that server is not loading, the test goes on.
 function parseTbSpeed(json: Json): CdnSpeed | null {
   return json.ok === false && json.bad === "id" ? { st: "cut", mbps: 0 } : parseCdnSpeed(json);
+}
+
+function parseRdCur(json: Json): RdCur | null {
+  if (json.ok !== true) return null;
+  return { cur: typeof json.cur === "string" ? json.cur : "" };
 }
 
 const isSt = (st: unknown): st is CdnSpeed["st"] => st === "ok" || st === "cut" || st === "off";
@@ -330,6 +338,8 @@ export function createApi(base: string | null, hooks: ApiHooks) {
     // The server n made the one of the account of key.
     tbCdnSet: (key: string, n: string) =>
       post("&a=tb_cdn_set&ajax=1", "key=" + encodeURIComponent(key) + "&n=" + encodeURIComponent(n), parseTbSet),
+    // The server of Real-Debrid of the account of key (the field as typed, only in the body).
+    rdCur: (key: string) => post("&a=rd_cur&ajax=1", "key=" + encodeURIComponent(key), parseRdCur),
     // chosen: the field cat_rows, the answer gives it back by the rows of the server (chosen).
     catRows: (chosen: string) => post("&a=cat_rows&ajax=1", "cat_rows=" + encodeURIComponent(chosen), parseCatRows),
     // hold=1: a changed Debrid key of a source with a config is not written by it ("held" of the answer).
