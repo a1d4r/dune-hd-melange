@@ -134,26 +134,26 @@ function mel_pick_pick($have, $opts)
  */
 function mel_pick_norm($j, &$dropped)
 {
-    $st = mel_pick_state0();
+    $ps = mel_pick_state0();
     $o = mel_pick_opts();
     $j = is_array($j) ? $j : array();
     $bad = array();
     $types = mel_pick_types();
     $t = isset($j['type']) ? mel_pick_one($j['type'], array_keys($types)) : null;
     if ($t !== null)
-        $st['type'] = $t;
+        $ps['type'] = $t;
     elseif (array_key_exists('type', $j))
         $bad[] = 'type';
     if (array_key_exists('g', $j))
     {
-        $st['g'] = mel_pick_pick($j['g'], mel_pick_genres(mel_pick_addr($st['type'])));
-        if (!is_array($j['g']) || count($st['g']) !== count($j['g']))
+        $ps['g'] = mel_pick_pick($j['g'], mel_pick_genres(mel_pick_addr($ps['type'])));
+        if (!is_array($j['g']) || count($ps['g']) !== count($j['g']))
             $bad[] = 'g';
     }
     if (array_key_exists('c', $j))
     {
-        $st['c'] = mel_pick_pick($j['c'], $o['c']);
-        if (!is_array($j['c']) || count($st['c']) !== count($j['c']))
+        $ps['c'] = mel_pick_pick($j['c'], $o['c']);
+        if (!is_array($j['c']) || count($ps['c']) !== count($j['c']))
             $bad[] = 'c';
     }
     foreach (array('y', 'r', 's') as $k)
@@ -162,74 +162,74 @@ function mel_pick_norm($j, &$dropped)
             continue;
         $x = $j[$k] === '' && $k !== 's' ? '' : mel_pick_one($j[$k], $o[$k]);
         if ($x !== null)
-            $st[$k] = $x;
+            $ps[$k] = $x;
         else
             $bad[] = $k;
     }
     $dropped = implode(', ', $bad);
-    return $st;
+    return $ps;
 }
 
-// The state $st of the type $type (mel_pick_types; another - $st as it is): of another type of the address the genres
+// The state $ps of the type $type (mel_pick_types; another - $ps as it is): of another type of the address the genres
 // not in its table go; the years, the rating, the countries and the order stay.
 /**
- * @param MelPickState $st
+ * @param MelPickState $ps
  * @param string $type
  * @return MelPickState
  */
-function mel_pick_retype($st, $type)
+function mel_pick_retype($ps, $type)
 {
     $types = mel_pick_types();
     if (!isset($types[$type]))
-        return $st;
-    $st['type'] = $type;
-    $st['g'] = mel_pick_pick($st['g'], mel_pick_genres($types[$type]['addr']));
-    return $st;
+        return $ps;
+    $ps['type'] = $type;
+    $ps['g'] = mel_pick_pick($ps['g'], mel_pick_genres($types[$type]['addr']));
+    return $ps;
 }
 
-// The state $st with no condition (the genres, the years, the rating, the countries); the type and the order stay.
+// The state $ps with no condition (the genres, the years, the rating, the countries); the type and the order stay.
 /**
- * @param MelPickState $st
+ * @param MelPickState $ps
  * @return MelPickState
  */
-function mel_pick_reset($st)
+function mel_pick_reset($ps)
 {
-    $st['g'] = array();
-    $st['y'] = '';
-    $st['r'] = '';
-    $st['c'] = array();
-    return $st;
+    $ps['g'] = array();
+    $ps['y'] = '';
+    $ps['r'] = '';
+    $ps['c'] = array();
+    return $ps;
 }
 
-// The canonical blob of the filter $st (the contract of custom.pick): the kind, g - the genres by number up, y - the
+// The canonical blob of the filter $ps (the contract of custom.pick): the kind, g - the genres by number up, y - the
 // years, r - the rating, c - the countries by code up, s - the order (none: by rating), by "." in this order, an empty
 // field left out; only of the tables here (a value not in them dropped), once each. Another spelling the server gives
 // as an empty list with no error.
 /**
- * @param MelPickState $st
+ * @param MelPickState $ps
  * @return string
  */
-function mel_pick_blob($st)
+function mel_pick_blob($ps)
 {
     $types = mel_pick_types();
-    $t = isset($types[$st['type']]) ? $types[$st['type']] : $types['movie'];
+    $t = isset($types[$ps['type']]) ? $types[$ps['type']] : $types['movie'];
     $o = mel_pick_opts();
     $f = array($t['kind']);
-    $g = mel_pick_pick($st['g'], mel_pick_genres($t['addr']));
+    $g = mel_pick_pick($ps['g'], mel_pick_genres($t['addr']));
     sort($g, SORT_NUMERIC);
     if ($g)
         $f[] = 'g' . implode('-', $g);
-    $y = mel_pick_one($st['y'], $o['y']);
+    $y = mel_pick_one($ps['y'], $o['y']);
     if ($y !== null)
         $f[] = 'y' . $y;
-    $r = mel_pick_one($st['r'], $o['r']);
+    $r = mel_pick_one($ps['r'], $o['r']);
     if ($r !== null)
         $f[] = 'r' . $r;
-    $c = mel_pick_pick($st['c'], $o['c']);
+    $c = mel_pick_pick($ps['c'], $o['c']);
     sort($c, SORT_STRING);
     if ($c)
         $f[] = 'c' . implode('-', $c);
-    $s = mel_pick_one($st['s'], $o['s']);
+    $s = mel_pick_one($ps['s'], $o['s']);
     if ($s === 'pop' || $s === 'new')
         $f[] = 's' . $s;
     return implode('.', $f);
@@ -290,29 +290,29 @@ function mel_pick_state()
     return MelPick::$state;
 }
 
-// The text of pick.json of the state $st; '' if json_encode failed.
+// The text of pick.json of the state $ps; '' if json_encode failed.
 /**
- * @param MelPickState $st
+ * @param MelPickState $ps
  * @return string
  */
-function mel_pick_json($st)
+function mel_pick_json($ps)
 {
-    $j = json_encode(array_merge(array('v' => MEL_PICK_V), $st));
+    $j = json_encode(array_merge(array('v' => MEL_PICK_V), $ps));
     return is_string($j) ? $j : '';
 }
 
-// The state $st chosen: in memory (MelPick::$state, no longer the first way in) and in pick.json; false - not written
+// The state $ps chosen: in memory (MelPick::$state, no longer the first way in) and in pick.json; false - not written
 // (logged), the choice lives in memory till php_server starts again.
 /**
- * @param MelPickState $st
+ * @param MelPickState $ps
  * @return bool
  */
-function mel_pick_save($st)
+function mel_pick_save($ps)
 {
-    MelPick::$state = $st;
+    MelPick::$state = $ps;
     MelPick::$first = false;
     $path = mel_pick_path();
-    $data = mel_pick_json($st);
+    $data = mel_pick_json($ps);
     $ok = $path !== '' && $data !== '' && mel_write_file($path, $data);
     if (!$ok)
         mel_log('pick: ' . MEL_PICK_FILE . ' not written, the choice kept in memory');
@@ -343,14 +343,14 @@ function mel_pick_row($type, $blob)
     return $row;
 }
 
-// The row of the filter $st (mel_pick_row of its type of the address and its blob).
+// The row of the filter $ps (mel_pick_row of its type of the address and its blob).
 /**
- * @param MelPickState $st
+ * @param MelPickState $ps
  * @return MelCatRow|null
  */
-function mel_pick_row_of($st)
+function mel_pick_row_of($ps)
 {
-    return mel_pick_row(mel_pick_addr($st['type']), mel_pick_blob($st));
+    return mel_pick_row(mel_pick_addr($ps['type']), mel_pick_blob($ps));
 }
 
 // The listing of the row of a pick $row (mel_pick_row) in MelCat::$lists, loaded to $want tiles or its end within
