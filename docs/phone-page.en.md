@@ -26,6 +26,20 @@ You need: a phone on the same home network as the Dune.
 
 5. Bookmark the page on your phone: the link is permanent, so next time you won't need the QR code. Don't send it to anyone.
 
+## Internet speed
+
+The test shows how fast the Dune downloads from the internet and from TorBox and Real-Debrid servers. No key is needed, so you can check Debrid before you buy it. The Dune does the downloading, and the phone shows the result.
+
+1. On the home screen of the page, under "More", open "Internet speed" and pick a test.
+
+   <img src="../screenshots/phone-speed-en.jpg" alt="Internet speed screen: The test runs on the Dune, below it the tests Yandex Internetometer, TorBox and Real-Debrid" width="300">
+
+2. Press "Check" ("Check servers" for TorBox) and wait for the result.
+
+   If you've entered a TorBox key, "Choose this server" sets the fastest server in your account right away, and TorBox movies then come from it.
+
+   <img src="../screenshots/phone-speed-torbox-en.jpg" alt="TorBox speed screen: fastest server Central Europe, 159 Mbps, below it Current: Nordics, 74 Mbps, and a Choose this server button" width="300">
+
 ## If it didn't work
 
 - "No connection to the Dune": check that the phone is on the same network as the Dune and try again.
