@@ -303,6 +303,23 @@ class Mel
     public static $dlg = null;
 }
 
+// The clock of the budgets of an operation (the opening of the catalog, the ticks, the timer of "TV", the check of the
+// history, the reply kept of a lazy episode, the seconds of a wait window): microtime. Tests define their own mel_now():
+// a clock of their own, moved by the replies of their HTTP, whatever the load of the machine.
+// A budget spent by mel_http_get* asks is on it along the whole chain that takes its rest, never half on microtime.
+// A wait of usleep till mel_now() reaches a moment stays on microtime: under a test clock it never ends (only the
+// replies move it). Not in code shared with the CGI (lampac.php, loaded by cgi/settings.php with no main.php).
+if (!function_exists('mel_now'))
+{
+    /**
+     * @return float
+     */
+    function mel_now()
+    {
+        return microtime(true);
+    }
+}
+
 // --- Log: /tmp/run/melange.log (stdout of php_server).
 
 // The secrets of the settings and of stream URLs hidden, the login and the password of any URL (common.php).

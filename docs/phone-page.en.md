@@ -36,7 +36,7 @@ The test shows how fast the Dune downloads from the internet and from TorBox and
 
 2. Press "Check" ("Check servers" for TorBox) and wait for the result.
 
-   If you've entered a TorBox key, "Choose this server" sets the fastest server in your account right away.
+   If you've entered a TorBox key, "Choose this server" sets the fastest server in your account right away. If you've entered a Real-Debrid key, the server your account downloads through is marked "current".
 
    <img src="../screenshots/phone-speed-torbox-en.jpg" alt="TorBox speed screen: fastest server Central Europe, 159 Mbps, below it Current: Nordics, 74 Mbps, and a Choose this server button" width="300">
 

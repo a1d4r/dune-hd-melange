@@ -793,13 +793,13 @@ function mel_catv_open($rows, $limit)
     foreach (mel_cat_oldest_first(array_keys($old), $old_t) as $rid)
         $sorted[$rid] = $old[$rid];
     $old = $sorted;
-    $start = microtime(true);
+    $start = mel_now();
     $is_down = false;
     // No internet (mel_net_skip): only the rows with no copy asked.
     $off = $limit >= MEL_CATV_MIN_S && ($cut || $old || $slow) && mel_net_skip('row refresh');
     foreach ($off ? $none : $cut + $none + $old + $slow as $rid => $row)
     {
-        $left = $limit - (microtime(true) - $start);
+        $left = $limit - (mel_now() - $start);
         if ($left < MEL_CATV_MIN_S)
             break;
         $res = isset($cut[$rid]) ? mel_catv_load_next($rid, $left) : mel_catv_load_first($row, $left, false);
@@ -1555,7 +1555,7 @@ function mel_catv_message_view($key, $lang, $from)
  */
 function mel_catv_main_view($media_url, $sel_state)
 {
-    $start = microtime(true);
+    $start = mel_now();
     MelCat::$on_screen = array();
     MelCat::$mains = array_values(array_diff(MelCat::$mains, array($media_url)));
     MelCat::$mains[] = $media_url;
@@ -1582,7 +1582,7 @@ function mel_catv_main_view($media_url, $sel_state)
         $new = mel_catv_manifest_get(MEL_CATV_MANIFEST_S);
         $rows = $new['rows'];
         $manifest_done = true;
-        $rows_t0 = microtime(true);
+        $rows_t0 = mel_now();
         if (!$rows)
             return mel_catv_message_view('cat_unavailable', $lang, $media_url);
     }
@@ -1622,7 +1622,7 @@ function mel_catv_main_view($media_url, $sel_state)
     $names = mel_cat_slot_names($slots);
     $under = mel_mlv_under($media_url);
     mel_cpm_build($tab, $under !== '' || $anew ? 0.0 : ($loading ? MEL_CPM_BUILD_S :
-        max(0.0, min(MEL_CPM_BUILD_S, MEL_CATV_OPEN_S - (microtime(true) - $rows_t0) - MEL_CATV_OPEN_ROW_S))), $names);
+        max(0.0, min(MEL_CPM_BUILD_S, MEL_CATV_OPEN_S - (mel_now() - $rows_t0) - MEL_CATV_OPEN_ROW_S))), $names);
     $own = array();
     $miss = array();
     $ml_miss = array();
@@ -1643,7 +1643,7 @@ function mel_catv_main_view($media_url, $sel_state)
     MelCpm::$ts = $ts_miss;
     MelCpm::$disk = $disk_miss;
     MelCat::$own = $names;
-    $now = microtime(true);
+    $now = mel_now();
     $net = mel_catv_open($shown, $loading ? 0 : min(MEL_CATV_OPEN_S - ($now - $rows_t0), MEL_CATV_OPEN_MAX_S - ($now - $start)));
     if (!$loading)
         $shown = mel_catv_shown_rows($shown, $loading);
@@ -1682,7 +1682,7 @@ function mel_catv_main_view($media_url, $sel_state)
         }
         else if ($loading && count($defs) === 0)
         {
-            $limit = max(MEL_CATV_MIN_S, min(MEL_CATV_ROW_S, MEL_CATV_OPEN_MAX_S - (microtime(true) - $start)));
+            $limit = max(MEL_CATV_MIN_S, min(MEL_CATV_ROW_S, MEL_CATV_OPEN_MAX_S - (mel_now() - $start)));
             $defs = array_merge($defs, mel_catv_row_now($row, $lang, $limit, false));
         }
         else if (isset(MelCat::$lists[$rid]) && MelCat::$lists[$rid]['tiles'])
@@ -1701,14 +1701,14 @@ function mel_catv_main_view($media_url, $sel_state)
     }
     if ($loading)
     {
-        $left = MEL_CATV_OPEN_S - (microtime(true) - $rows_t0);
+        $left = MEL_CATV_OPEN_S - (mel_now() - $rows_t0);
         if (!$manifest_done && $left >= 1 && !mel_catv_is_down() && !mel_net_skip('manifest refresh'))
             mel_catv_manifest_refresh(min(intval($left), MEL_CATV_REFRESH_S));
     }
     // The lazy pairs: r24 on the time left of the opening; r25 at the tick of the timer of the screen (mel_pg_tick_set).
     if (!$loading)
-        mel_pg_screen_built(MEL_CATV_OPEN_S - (microtime(true) - $rows_t0), $net, $tab);
-    mel_log(sprintf('catalog: screen: %s: %d rows of %d, %.0f ms%s', $tab, count($defs) / 2, count($rows), (microtime(true) - $start) * 1000,
+        mel_pg_screen_built(MEL_CATV_OPEN_S - (mel_now() - $rows_t0), $net, $tab);
+    mel_log(sprintf('catalog: screen: %s: %d rows of %d, %.0f ms%s', $tab, count($defs) / 2, count($rows), (mel_now() - $start) * 1000,
         $under !== '' ? ", under $under: no requests of the meta" : ''));
     if (MelCat::$inv_t > 0)
     {

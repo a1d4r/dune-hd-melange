@@ -415,7 +415,7 @@ function mel_wait_new($w, $ms = MEL_WAIT_TICK_MS)
         'elapsed' => mel_dlg_str($w, 'elapsed'), 'buttons' => $bs,
         'cur' => mel_dlg_focus(isset($w['focus']) ? $w['focus'] : 0, count($bs)), 'cancel' => mel_dlg_act($w, 'cancel'),
         'tick' => $tick,
-        'data' => isset($w['data']) ? $w['data'] : null, 't0' => time(), 'sec' => 0,
+        'data' => isset($w['data']) ? $w['data'] : null, 't0' => (int) mel_now(), 'sec' => 0,
         'ms' => isset($w['ms']) && is_int($w['ms']) && $w['ms'] > 0 ? $w['ms'] : $ms, 'late' => $late,
         'late_at' => $late && isset($late['sec']) && is_int($late['sec']) ? $late['sec'] : MEL_WAIT_LATE,
         'late_text' => null);
@@ -492,8 +492,8 @@ function mel_wait_step($s)
 {
     // Checked at the open (mel_wait_new): is_callable for the type.
     $f = $s['tick'];
-    $r = is_callable($f) ? call_user_func($f, $s['data'], max(0, time() - $s['t0'])) : null;
-    $s['sec'] = max(0, time() - $s['t0']);
+    $r = is_callable($f) ? call_user_func($f, $s['data'], max(0, (int) mel_now() - $s['t0'])) : null;
+    $s['sec'] = max(0, (int) mel_now() - $s['t0']);
     if (is_array($r) && isset($r['post']) && is_array($r['post']))
         return array($s, array('post' => $r['post']));
     if (is_array($r) && isset($r['dialog']) && is_array($r['dialog']))

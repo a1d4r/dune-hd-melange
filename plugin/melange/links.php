@@ -175,13 +175,13 @@ function mel_pg_screen_built($left, $net, $tab = '')
             mel_tsr_step($tab, $left);
         return;
     }
-    $t = microtime(true);
+    $t = mel_now();
     $limit = min($left, MEL_PG_LINK_S);
     $rounds = 0;
     $pairs = 0;
     mel_pg_link_step($limit, false, $rounds, $pairs, null, mel_cp_row_mids($tab));
-    mel_cpm_step($limit - (microtime(true) - $t), MEL_CPM_N - $rounds);
-    mel_tsr_step($tab, $left - (microtime(true) - $t));
+    mel_cpm_step($limit - (mel_now() - $t), MEL_CPM_N - $rounds);
+    mel_tsr_step($tab, $left - (mel_now() - $t));
 }
 
 // r25: the main screen of rows $url is made: the step goes to the ticks of its timer (MEL_PG_TICK_MS, then again while
@@ -279,22 +279,22 @@ function mel_pg_tick($url)
         mel_log('link: tick: no step, rows are loading');
     else
     {
-        $t = microtime(true);
+        $t = mel_now();
         // A heavy step (a request of 1 s and more) after the first goes only with its limit still left of MEL_CPM_TICK_S,
         // as mel_pg_link_step, else at the next tick: a key pressed now waits no longer. One screen anew a tick.
         $first = mel_catv_first_step();
         $tab = mel_catv_tab($url);
-        $ts = mel_tsr_step($tab, MEL_CPM_TICK_S - (microtime(true) - $t));
+        $ts = mel_tsr_step($tab, MEL_CPM_TICK_S - (mel_now() - $t));
         $rounds = 0;
         $pairs = 0;
         $was = mel_pg_links();
-        mel_pg_link_step(min(MEL_PG_LINK_S, MEL_CPM_TICK_S - (microtime(true) - $t)), true, $rounds, $pairs, null,
+        mel_pg_link_step(min(MEL_PG_LINK_S, MEL_CPM_TICK_S - (mel_now() - $t)), true, $rounds, $pairs, null,
             mel_cp_row_mids($tab));
         if ($pairs && in_array('@continue', MelCat::$own, true))
             MelCpm::$miss = mel_cp_row_miss($tab);
         $mine = mel_cpm_queue(mel_cpm_rows(false));
-        $got = mel_cpm_step(MEL_CPM_TICK_S - (microtime(true) - $t), MEL_CPM_N - $rounds, true);
-        $left = min(MEL_PG_LIB_TICK_S, MEL_CPM_TICK_S - (microtime(true) - $t));
+        $got = mel_cpm_step(MEL_CPM_TICK_S - (mel_now() - $t), MEL_CPM_N - $rounds, true);
+        $left = min(MEL_PG_LIB_TICK_S, MEL_CPM_TICK_S - (mel_now() - $t));
         if ($left > 0)
             mel_pg_lib_work($left * 1000);
         // New pairs (of the history or of the library): the tiles of the row "На диске" of a pair with no meta again,
