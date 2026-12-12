@@ -140,6 +140,8 @@ require_once dirname(__FILE__) . '/view_coll_fr.php';
 require_once dirname(__FILE__) . '/pick.php';
 // Its screen: the title, the buttons and the chips, the wall of the listing.
 require_once dirname(__FILE__) . '/view_pick.php';
+// Its panels «Подобрать» and «Сортировка».
+require_once dirname(__FILE__) . '/view_pick_panel.php';
 // "Скрыть" and the age: the file of the hidden titles, the filter of the rows.
 require_once dirname(__FILE__) . '/hidden_titles.php';
 // The tab "TV" of the main screen.
