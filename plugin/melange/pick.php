@@ -324,7 +324,8 @@ function mel_pick_save($st)
 // The row of the pick $blob (mel_pick_blob) of the type of the address $type (movie, series): id custom.pick.<type>, the
 // blob its genre (mel_cat_page_path: genre=<blob>&skip=N); a rid of its own for every blob (sid, mel_catv_rid) and a copy
 // of its first page only (page1, mel_cat_more): each change of the filter is a new blob, its pages further on would push
-// the copies of the rows out of MEL_CAT_CACHE_FILES. null: another type, a blob not of [a-z0-9.-].
+// the copies of the rows out of MEL_CAT_CACHE_FILES. The server pages by MEL_CAT_PICK_PAGE (page20): a shorter page
+// is the end. null: another type, a blob not of [a-z0-9.-].
 /**
  * @param string $type
  * @param string $blob
@@ -339,6 +340,7 @@ function mel_pick_row($type, $blob)
     {
         $row['sid'] = $blob;
         $row['page1'] = true;
+        $row['page20'] = true;
     }
     return $row;
 }
@@ -355,12 +357,13 @@ function mel_pick_row_of($st)
 
 // The listing of the row of a pick $row (mel_pick_row) in MelCat::$lists, loaded to $want tiles or its end within
 // MEL_CATV_GRID_S from $start (one operation of the screen; the requests by what is left, none under MEL_CATV_MIN_S). It
-// is the one listing of a pick there: that of another blob goes. $anew (the wall from its start): a listing of a copy
-// (restored after a restart of php_server, mel_catv_list_restore, or of a failure, stale) older than MEL_CAT_FRESH begins
-// anew, its tiles to MelCat::$on_screen for the screen built of them. -> rid: of the listing; err: '' (all asked for, or
-// the end), of mel_cat_more (none got: a failure; got from the copy: stale of the listing) or 'out of time'. Nothing
-// found (an empty reply, a blob not canonical, the filter took all): no tile, the end, no err. A line of the log of
-// the blob, no titles.
+// is the one listing of a pick there: that of another blob goes. $anew (the wall from its start): a listing older than
+// MEL_CAT_FRESH (in memory, restored after a restart of php_server, mel_catv_list_restore, or of a copy after a failure)
+// or ended empty (a failure of the server is an empty reply too, a page in the middle as well) begins anew, its tiles
+// to MelCat::$on_screen for the screen built of them. -> rid: of the listing; err: '' (all asked for, or the end), of
+// mel_cat_more (none got: a failure; got from the copy: stale of the listing) or 'out of time'. Nothing found (an empty
+// reply, a blob not canonical, the filter took all): no tile, the end, no err. A line of the log of the blob, no
+// titles.
 /**
  * @param MelCatRow $row
  * @param int $want
@@ -373,11 +376,13 @@ function mel_pick_load($row, $want, $start, $anew = false)
     $rid = mel_catv_rid($row);
     foreach (MelCat::$lists as $r => $l)
     {
-        if ($r !== $rid && isset($l['st']['row']['sid']) && $l['st']['row']['id'] === 'custom.pick.' . $l['st']['row']['type'])
+        // A rid of digits only is a number as a key.
+        if (strval($r) !== $rid && isset($l['st']['row']['sid']) &&
+            $l['st']['row']['id'] === 'custom.pick.' . $l['st']['row']['type'])
             unset(MelCat::$lists[$r]);
     }
     $list = isset(MelCat::$lists[$rid]) ? MelCat::$lists[$rid] : null;
-    if ($list && $anew && (!empty($list['restored']) || $list['stale']) && !mel_cat_state_fresh($list['st']))
+    if ($list && $anew && ($list['st']['end'] === 'empty' || !mel_cat_state_fresh($list['st'])))
     {
         MelCat::$on_screen[$rid] = $list['tiles'];
         $list = null;

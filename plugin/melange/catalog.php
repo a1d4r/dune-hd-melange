@@ -33,6 +33,10 @@ define('MEL_CAT_STATE_TTL', 18000);
 // mel_ht_off) takes all their new tiles; then the listing ends (end "filter"): a strict age would page a row of trends
 // to the limit of skip.
 define('MEL_CAT_FILTER_PAGES', 3);
+// The page of the service of a pick (a row of page20, mel_pick_row): its contract pages by PAGE = 20 and sends a
+// shorter page only at the end, so a page of fewer items as got (n before mel_cat_tiles and mel_ht_off; a copy keeps
+// it) ends the row (end "short", mel_cat_take); a page of 20 with tiles hidden does not.
+define('MEL_CAT_PICK_PAGE', 20);
 // skip of a search goes by pages: the server asks its engine for page
 // ceil(skip / size) + 1 and sends what of it passed the filters, so skip by the tiles
 // got would ask for the same page again. 20 is the smallest page of the search engines
@@ -1038,9 +1042,9 @@ function mel_cat_result()
 }
 
 // A page taken into the listing: new tiles to $res, skip counts all $n got (of a
-// search: MEL_CAT_SEARCH_PAGE a page), end set at its limits. A new tile the filter does not
-// show (mel_ht_off: hidden, the age, the IMDb rating) is seen, not taken; a search (a row with q) is not filtered
-// (the owner 26.11.2026: it shows all it finds). -> the number of new tiles.
+// search: MEL_CAT_SEARCH_PAGE a page), end set at its limits and at a short page of a row of page20. A new tile the
+// filter does not show (mel_ht_off: hidden, the age, the IMDb rating) is seen, not taken; a search (a row with q) is not
+// filtered (the owner 26.11.2026: it shows all it finds). -> the number of new tiles.
 /**
  * @param MelCatState $st
  * @param MelCatResult $res
@@ -1067,6 +1071,8 @@ function mel_cat_take(&$st, &$res, $n, $tiles)
     $st['skip'] += isset($st['row']['q']) ? MEL_CAT_SEARCH_PAGE : $n;
     if ($st['skip'] >= MEL_CAT_SKIP_MAX)
         $st['end'] = 'skip';
+    elseif (!empty($st['row']['page20']) && $n < MEL_CAT_PICK_PAGE)
+        $st['end'] = 'short';
     $res['end'] = $st['end'] !== '';
     return $new;
 }
@@ -1103,7 +1109,7 @@ function mel_cat_page_key($row, $skip)
 // for; err: why it failed ('' none; mel_cat_get, or empty: a first page came empty
 // though the row had tiles); stale: tiles from the last good copy. On a failure the
 // state stays for a retry, unless the copy moved it on: a failure is never the end of
-// a row. A short page or a page of repeats is not the end either.
+// a row. A short page (but of a row of page20: MEL_CAT_PICK_PAGE) or a page of repeats is not the end either.
 // $limit: s for this call, no next request after it, requests cut to what is left of it.
 // $pages: pages past the first of this call whose new tiles the filter took all (mel_cat_take) asked at most, then
 // the end (filter; the tab "TV" asks only first pages for their copies: 0). $past: s from the start of this call
