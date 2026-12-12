@@ -28,6 +28,11 @@ define('MEL_PG_BAR_LINE', '#FF000000');
 define('MEL_PG_TICK', 'plugin_file://%shell_ext%/icons/watched_poster.png');
 // r24 and older have no watched_poster.png: the small tick of the same look.
 define('MEL_PG_TICK_OLD', 'plugin_file://%shell_ext%/icons/watched_small.png');
+// The tick: this wide and high, this many px in from the right edge and over the bar (the wall of MelKit::poster too).
+define('MEL_PG_TICK_W', 41);
+define('MEL_PG_TICK_H', 31);
+define('MEL_PG_TICK_IN', 12);
+define('MEL_PG_TICK_OVER', 5);
 define('MEL_PG_EP_DARK', '#E6000000');
 define('MEL_PG_EP_H', 32);
 define('MEL_PG_EP_PAD', 8);
@@ -675,9 +680,8 @@ function mel_pg_stickers($b)
     }
     if ($b['all'] || ($b['watched'] && !$ep))
     {
-        $r = mel_fw_r();
-        $out[] = array(PluginRegularSticker::r => mel_pg_r(MEL_PG_W - 53, $bar - 36, 41, 31),
-            PluginRegularSticker::icon_url => $r > 0 && $r < 25 ? MEL_PG_TICK_OLD : MEL_PG_TICK);
+        $out[] = array(PluginRegularSticker::r => mel_pg_r(MEL_PG_W - MEL_PG_TICK_IN - MEL_PG_TICK_W,
+            $bar - MEL_PG_TICK_OVER - MEL_PG_TICK_H, MEL_PG_TICK_W, MEL_PG_TICK_H), PluginRegularSticker::icon_url => mel_pg_tick_url());
     }
     if ($ep && isset($b['soon']))
         $out[] = array(PluginRegularSticker::r => mel_pg_r(MEL_PG_W - MEL_PG_SOON_W, MEL_PG_H - MEL_PG_EP_H, MEL_PG_SOON_W, MEL_PG_EP_H),
@@ -692,6 +696,16 @@ function mel_pg_stickers($b)
             PluginRegularSticker::color => MEL_PG_BAR_OFF);
     $out[] = array(PluginRegularSticker::r => mel_pg_r(0, $bar - 1, MEL_PG_W, 1), PluginRegularSticker::color => MEL_PG_BAR_LINE);
     return $out;
+}
+
+// The picture of the tick of a watched poster: the shell's of this firmware.
+/**
+ * @return string
+ */
+function mel_pg_tick_url()
+{
+    $r = mel_fw_r();
+    return $r > 0 && $r < 25 ? MEL_PG_TICK_OLD : MEL_PG_TICK;
 }
 
 // The text of the line of the panel of badge $b: "Просмотрено" (a movie, a series watched whole), "S1 E10

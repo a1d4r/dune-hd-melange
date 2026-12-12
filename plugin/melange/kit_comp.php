@@ -384,10 +384,11 @@ class MelKitComp extends MelKitLayout
     // stickers of a poster of the catalog, drawn: top left, on a plate MEL_K_C_BADGE MEL_K_WALL_BADGE_H high
     // MEL_K_WALL_BADGE_INSET in, the rating $d['rate'] ('' none) - of a franchise the icon layers and its parts
     // $d['parts'] (0: none) in its place; top right the badge "on the disk" of $d['disk'] (the wall of «Что посмотреть»:
-    // the picture rate_disk of the rows of the catalog, as mel_catv_disk_stickers, MEL_K_WALL_BADGE_INSET in) and the
-    // tick of $d['watched'] on a square plate (with the badge: left of it, an inset between); bottom left the
-    // episode $d['ep'] ("S1 E3", '' none) on a plate over the bar, bottom right the clock of $d['soon'] (the next episode
-    // not out yet, as mel_pg_stickers) on a square plate; the bar of the share watched $d['share'] (0..1; below 0 none)
+    // the picture rate_disk of the rows of the catalog, as mel_catv_disk_stickers, MEL_K_WALL_BADGE_INSET in); bottom
+    // left the episode $d['ep'] ("S1 E3", '' none) on a plate over the bar, bottom right the tick of $d['watched'] (the
+    // picture of the shell with no plate, as mel_pg_stickers: MEL_PG_TICK_W x _H, MEL_PG_TICK_IN in, MEL_PG_TICK_OVER over
+    // the bar or the bottom edge; owner 13.12.2026) and the clock of $d['soon'] (the next episode not out yet, as
+    // mel_pg_stickers) on a square plate; the bar of the share watched $d['share'] (0..1; below 0 none)
     // MEL_K_WALL_BAR_H high along the bottom; $d['off'] ('' none: a tile not available, «Нет на диске» say) - the poster
     // dimmed under the stickers (MEL_K_C_DIM_STRONG) and that text on a plate of a sticker in its middle, cut to it. Under the
     // poster -s- the title (MEL_K_PX_CAPTION, cut to the
@@ -419,17 +420,19 @@ class MelKitComp extends MelKitLayout
             $tag = array(self::text($d['rate'], $px, MEL_K_C_TEXT1));
         if ($tag)
             $defs = array_merge($defs, self::sticker(self::row_at($tag, 'xs', $in + MEL_K_WALL_BADGE_PAD, $in + $bh / 2), $in));
-        $right = $W - $in;
+        $bottom = $d['share'] >= 0 ? $H - MEL_K_WALL_BAR_H : $H;
+        // The pictures in the corners, as the stickers of the rows: url, w, h, x, y.
+        $pics = array();
         if (!empty($d['disk']))
         {
             $p = self::pic('rate_disk');
-            $right -= $p['w'];
-            $defs[] = mel_gc_image(mel_gc_at($p['w'], $p['h'], $right, $in), $p['url']);
-            $right -= $in;
+            $pics[] = array($p['url'], $p['w'], $p['h'], $W - $in - $p['w'], $in);
         }
         if ($d['watched'])
-            $defs = array_merge($defs, self::badge_square('k_icon_check', $right - $bh, $in));
-        $bottom = $d['share'] >= 0 ? $H - MEL_K_WALL_BAR_H : $H;
+            $pics[] = array(mel_pg_tick_url(), MEL_PG_TICK_W, MEL_PG_TICK_H, $W - MEL_PG_TICK_IN - MEL_PG_TICK_W,
+                $bottom - MEL_PG_TICK_OVER - MEL_PG_TICK_H);
+        foreach ($pics as $q)
+            $defs[] = mel_gc_image(mel_gc_at($q[1], $q[2], $q[3], $q[4]), $q[0]);
         if ($d['ep'] !== '')
             $defs = array_merge($defs, self::sticker(self::text_at($d['ep'], $px, MEL_K_C_TEXT1, MEL_K_WALL_BADGE_PAD,
                 $bottom - $bh / 2), $bottom - $bh, 0));
