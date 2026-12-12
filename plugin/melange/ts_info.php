@@ -5,7 +5,8 @@
 // every MEL_TSI_TICK_MS while it is open. The key goes on to the player
 // (run_default), so its INFO opens and closes as ever; the keys that close
 // that INFO (mel_tsi_close_keys) close ours too, and so does a start of the
-// playback anew (mel_tsi_end_state). update_osd draws it, change_behaviour
+// playback anew (mel_tsi_end_state); while the player buffers
+// (mel_tsi_buffering) INFO opens its window only. update_osd draws it, change_behaviour
 // arms the next tick (the timer of the player fires once).
 // The map of the player (actions and timer of vod_info) belongs to this file
 // whole: mel_tsi_vod gives vod_info its INFO, and each change_behaviour here
@@ -181,6 +182,35 @@ function mel_tsi_end_state($in)
             return $e['state'];
     }
     return '';
+}
+
+// Whether the player buffers: "playback_is_buffering = 1" in ext_command.state
+// of the shell (<FS_PREFIX>/tmp/run, "key = value" lines; an empty FS_PREFIX:
+// /tmp/run). No file, no key, another value: false. Read in short pieces, that
+// key only at the start of a line: playback_url there holds a link with a token.
+/**
+ * @return bool
+ */
+function mel_tsi_buffering()
+{
+    $f = getenv('FS_PREFIX') . '/tmp/run/ext_command.state';
+    clearstatcache();
+    $fp = is_file($f) ? @fopen($f, 'rb') : false;
+    if (!$fp)
+        return false;
+    $on = false;
+    $start = true;
+    for ($n = 0; $n < 256 && ($s = fgets($fp, 256)) !== false; $n++)
+    {
+        if ($start && preg_match('~^playback_is_buffering\s*=\s*(\S*)\s*$~', $s, $m))
+        {
+            $on = $m[1] === '1';
+            break;
+        }
+        $start = substr($s, -1) === "\n";
+    }
+    fclose($fp);
+    return $on;
 }
 
 // Width of a row of the window, px.
@@ -477,7 +507,7 @@ function mel_tsi_default($key, $post)
 
 // tsi_open (INFO to the player, then the window with the name of the release,
 // its numbers with the first tick in MEL_TSI_TICK_FIRST_MS: no "get" before
-// INFO), tsi_tick (the window drawn anew, the next tick armed: in
+// INFO; the player buffering: INFO to it only, no window), tsi_tick (the window drawn anew, the next tick armed: in
 // MEL_TSI_TICK_ERR_MS after an error), tsi_close (the window gone, the key of
 // 'k' to the player, INFO opens it again, no timer; as in osd_probe 0.2.1 on
 // r25), tsi_state (the playback started anew: the window gone, nothing to the
@@ -520,6 +550,13 @@ function mel_tsi_input($in, $control)
     }
     if ($control === 'tsi_open')
     {
+        // The player buffering (the pause of the smart start of r25 among them): INFO to it only, the map as it was.
+        // The shell drops its INFO window when the picture starts and sends us only "playing": ours would stay alone.
+        if (mel_tsi_buffering())
+        {
+            mel_log('tsi: player buffering, INFO to the player only');
+            return mel_tsi_default($key, null);
+        }
         mel_log("tsi: open, TorrServer, hash={$p['h']}");
         $p['e'] = '0';
         return mel_tsi_default($key, mel_tsi_osd(mel_tsi_comps(mel_tsi_rows_blank($p['n'], $p['l'])),
