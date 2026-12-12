@@ -16,8 +16,9 @@ New here? Start with Quick start.
 2. [Watching](watch.en.md): play a movie and resume where you stopped
 3. [Movies and series from your disk](library.en.md): play a file from your NAS or USB drive from the Melange card, and the Collection screen
 4. [Search](search.en.md): find a movie by typing or by voice
-5. [Continue Watching and Favorites](favorites.en.md): started and saved movies
-6. [Your own catalog rows](catalog-rows.en.md): pick rows and their order, hide titles
+5. [Discover](discover.en.md): find a movie by genre, years, rating and country
+6. [Continue Watching and Favorites](favorites.en.md): started and saved movies
+7. [Your own catalog rows](catalog-rows.en.md): pick rows and their order, hide titles
 
 **Settings**
 
