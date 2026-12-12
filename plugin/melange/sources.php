@@ -247,8 +247,8 @@ function mel_gc_src_dialog($title, $lang, $res, $more = null)
 
 // gc_src_errs ("Ошибки аддонов" of the dialog of a source that failed, mel_gc_src_dialog) of a live list: the panel of the
 // reasons of that reply (kept with the list, src_errors) over it - the one of "Ошибки аддонов" of "Действия", itself
-// the panel. A list not live, no reasons kept: nothing; an overlay open over the list (a dialog, a panel, a wait - the
-// button sends it after the close of its dialog alone): nothing.
+// the panel. A list not live: the window "Список устарел" (mel_list_gone_key); no reasons kept: nothing; an overlay open
+// over the list (a dialog, a panel, a wait - the button sends it after the close of its dialog alone): nothing.
 /**
  * @param stdClass $in
  * @return MelAction|null
@@ -256,9 +256,14 @@ function mel_gc_src_dialog($title, $lang, $res, $more = null)
 function mel_gc_errs($in)
 {
     $st = Mel::$state;
-    if (!$st || !isset($in->rid) || $in->rid !== $st['rid'] || !isset($st['src_errors']))
+    if (!$st || !isset($in->rid) || $in->rid !== $st['rid'])
     {
-        mel_log('source: errors: not a live list or no reasons kept, nothing');
+        mel_log('source: errors: not a live list');
+        return mel_list_gone_key($in);
+    }
+    if (!isset($st['src_errors']))
+    {
+        mel_log('source: errors: no reasons kept, nothing');
         return null;
     }
     if (mel_ovl_open_on($st['rid']))
@@ -298,9 +303,9 @@ function mel_gc_src_menu_act($st)
 }
 
 // gc_src_menu («Другой источник» of the window of a search with nothing found, mel_lpv_result) of a live list: the
-// submenu "Источник" of its "Действия" (mel_gc_src_sub) over it, itself the panel. A list not live, no such submenu:
-// nothing; an overlay open over the list (a dialog, a panel, a wait - the button sends it after the close of its
-// dialog alone): nothing.
+// submenu "Источник" of its "Действия" (mel_gc_src_sub) over it, itself the panel. A list not live: the window "Список
+// устарел" (mel_list_gone_key); no such submenu: nothing; an overlay open over the list (a dialog, a panel, a wait - the
+// button sends it after the close of its dialog alone): nothing.
 /**
  * @param stdClass $in
  * @return MelAction|null
@@ -308,10 +313,15 @@ function mel_gc_src_menu_act($st)
 function mel_gc_src_menu($in)
 {
     $st = Mel::$state;
-    $src = $st && isset($in->rid) && $in->rid === $st['rid'] ? mel_gc_src_sub($st) : null;
-    if (!$st || !$src)
+    if (!$st || !isset($in->rid) || $in->rid !== $st['rid'])
     {
-        mel_log('source: menu: not a live list or no choice of sources, nothing');
+        mel_log('source: menu: not a live list');
+        return mel_list_gone_key($in);
+    }
+    $src = mel_gc_src_sub($st);
+    if (!$src)
+    {
+        mel_log('source: menu: no choice of sources, nothing');
         return null;
     }
     if (mel_ovl_open_on($st['rid']))
@@ -327,7 +337,7 @@ function mel_gc_src_menu($in)
 // that profile on this screen only (spec v2 §2.2, nothing written). The one of the screen: nothing; of the releases
 // with the yellow line - the line gone. A profile of releases: mel_src_releases; of Lampac: mel_src_lampac. The profile
 // gone or not ready (the page changed them since the menu): the dialog "Источник не сменился: <name>" (src_changed), no
-// request. A list not live, no id: nothing.
+// request. No id: nothing; a list not live: the window "Список устарел" (mel_list_gone_key).
 /**
  * @param stdClass $in
  * @return MelAction|null
@@ -336,9 +346,14 @@ function mel_gc_src($in)
 {
     $st = Mel::$state;
     $id = isset($in->p) && is_string($in->p) ? $in->p : '';
-    if (!$st || !isset($in->rid) || $in->rid !== $st['rid'] || !mel_profile_id_ok($id))
+    if (!$st || !isset($in->rid) || $in->rid !== $st['rid'])
     {
-        mel_log('source: not a live list or no profile, nothing');
+        mel_log('source: not a live list');
+        return mel_list_gone_key($in);
+    }
+    if (!mel_profile_id_ok($id))
+    {
+        mel_log('source: no profile, nothing');
         return null;
     }
     $name = isset($in->n) && is_string($in->n) ? $in->n : '';

@@ -2151,9 +2151,10 @@ function mel_gc_scr_live($st, $raw, $keep = false)
     return array(mel_gc_scr($st['rid'], $acts, mel_gc_state($sel, $top), $timer), $sel, $top);
 }
 
-// The record (mel_gc_scr) of the screen of a list gone (replaced, php_server restarted) by its rid $rid: the keys every
-// list has, without those of an episode (they do nothing there) - of the online list when control $control of the
-// input is its own (lp_) -, the sel_state $raw the shell sent.
+// The record (mel_gc_scr) of the screen of a list gone (replaced, php_server restarted) by its rid $rid: every key a
+// list of its kind may have - of the online list when control $control of the input is its own (lp_): its colour keys,
+// left and right of an episode too -, the sel_state $raw the shell sent. Each gives the window "Список устарел"
+// (mel_list_gone; the owner 13.12.2026): back on the screen after its close, under it - gated (kit_ovl.php).
 /**
  * @param string $rid
  * @param string $control
@@ -2162,8 +2163,13 @@ function mel_gc_scr_live($st, $raw, $keep = false)
  */
 function mel_gc_scr_gone($rid, $control, $raw)
 {
-    return mel_gc_scr($rid, strpos($control, 'lp_') === 0 ? mel_lpv_keys($rid) : mel_gc_keys($rid, false),
-        is_string($raw) ? $raw : null);
+    $keys = mel_gc_keys($rid, true);
+    if (strpos($control, 'lp_') === 0)
+        $keys = mel_lpv_keys($rid) + array(GUI_EVENT_KEY_A_RED => mel_gc_act('lp_flt_menu', $rid),
+            GUI_EVENT_KEY_B_GREEN => mel_gc_act('lp_fold', $rid), GUI_EVENT_KEY_C_YELLOW => mel_gc_act('lp_qsort', $rid),
+            GUI_EVENT_KEY_LEFT => mel_gc_act('lp_flip', $rid, array('d' => 'prev')),
+            GUI_EVENT_KEY_RIGHT => mel_gc_act('lp_flip', $rid, array('d' => 'next')));
+    return mel_gc_scr($rid, $keys, is_string($raw) ? $raw : null);
 }
 
 // The controls of the own inputs of the screen of a list (mel_gc_scr_in): the keys of its map, the actions of the
@@ -2180,9 +2186,9 @@ function mel_gc_scr_gone($rid, $control, $raw)
 function mel_gc_own()
 {
     return array('gc_move', 'gc_pick', 'gc_info', 'gc_menu', 'gc_flip', 'gc_sort', 'gc_refresh', 'gc_main', 'gc_src',
-        'gc_choose', 'gc_dl', 'gc_push', 'gc_ts', 'gc_via', 'gc_twin', 'gc_src_errs', 'gc_src_menu', 'lp_move', 'lp_pick', 'lp_menu', 'lp_flt_menu', 'lp_flt_done', 'lp_fold',
+        'gc_choose', 'gc_dl', 'gc_push', 'gc_ts', 'gc_via', 'gc_twin', 'gc_src_errs', 'gc_src_menu', 'gc_reopen', 'lp_move', 'lp_pick', 'lp_menu', 'lp_flt_menu', 'lp_flt_done', 'lp_fold',
         'lp_qsort', 'lp_flip', 'lp_choose', 'lp_refresh', 'lp_srcs_done', 'lp_wt_done', 'lp_push',
-        'lp_dl');
+        'lp_dl', 'lp_reopen');
 }
 
 // The record of the screen (mel_gc_scr) of the list of releases or the online list whose own input $in of control
@@ -2729,7 +2735,7 @@ function mel_sort_tag($k, $rev)
 // again: the other way round. The sort kept for new lists (mel_sort_set;
 // not written: this list only); the screen replaced as by mel_refresh (a new
 // rid), the groups folded or not as they were, the cursor on the line a list opens on (mel_gc_first). A bad
-// key, a list not live: nothing.
+// key: nothing; a list not live: the window "Список устарел" (mel_list_gone_key).
 /**
  * @param stdClass $in
  * @return MelAction|null
@@ -2738,9 +2744,14 @@ function mel_gc_sort($in)
 {
     $st = Mel::$state;
     $k = isset($in->k) && is_string($in->k) ? $in->k : '';
-    if (!$st || !isset($in->rid) || $in->rid !== $st['rid'] || !in_array($k, mel_sort_keys(), true))
+    if (!$st || !isset($in->rid) || $in->rid !== $st['rid'])
     {
-        mel_log('sort: not a live list or a bad key, nothing');
+        mel_log('sort: not a live list');
+        return mel_list_gone_key($in);
+    }
+    if (!in_array($k, mel_sort_keys(), true))
+    {
+        mel_log('sort: a bad key, nothing');
         return null;
     }
     $rev = $k === $st['sort'] && !$st['sort_rev'];
@@ -2795,8 +2806,8 @@ function mel_gc_main_pair($st)
 // gc_main (k: an id of mel_debrid_mains, a line of the menu "Main Debrid", mel_gc_main_menu) of a live
 // list: k the main Debrid at once (mel_debrid_main_write), the copies of k on
 // top, the screen replaced (a new rid), the cursor kept. Not written (the next
-// operation reads the file again: the old one would play), a bad id, a list
-// not live, k the main one of the list already (mel_gc_main_pair): nothing.
+// operation reads the file again: the old one would play), a bad id, k the main one of the list already
+// (mel_gc_main_pair): nothing; a list not live: the window "Список устарел" (mel_list_gone_key).
 /**
  * @param stdClass $in
  * @return MelAction|null
@@ -2805,9 +2816,14 @@ function mel_gc_main($in)
 {
     $st = Mel::$state;
     $k = isset($in->k) && is_string($in->k) ? $in->k : '';
-    if (!$st || !isset($in->rid) || $in->rid !== $st['rid'] || !array_key_exists($k, mel_debrid_mains()))
+    if (!$st || !isset($in->rid) || $in->rid !== $st['rid'])
     {
-        mel_log('debrid main: not a live list or a bad service, nothing');
+        mel_log('debrid main: not a live list');
+        return mel_list_gone_key($in);
+    }
+    if (!array_key_exists($k, mel_debrid_mains()))
+    {
+        mel_log('debrid main: a bad service, nothing');
         return null;
     }
     // The main one of the list chosen in its menu again (mel_gc_main_menu).
@@ -2943,8 +2959,8 @@ function mel_gc_actions($st, $row)
 
 // gc_menu (MENU) of a list -> the panel "Действия" over its screen (mel_kp_open; mel_gc_actions), built for the row
 // under the cursor, the cursor kept as the last one of the list (the actions of the items come with no sel_state of
-// the shell). A screen of a lost list (replaced, php_server restarted): "Настройки Melange" only, in the language of
-// the live list, else of the shell; the record of that screen by its rid (mel_gc_scr_gone). No rid: nothing.
+// the shell). A screen of a list not live (replaced, php_server restarted): the window "Список устарел", as ENTER
+// (mel_list_gone; the owner 12.12.2026). No rid (no screen sends it): nothing.
 /**
  * @param stdClass $in
  * @return MelAction|null
@@ -2953,14 +2969,15 @@ function mel_gc_menu($in)
 {
     $st = Mel::$state;
     $raw = isset($in->parent_sel_state) ? $in->parent_sel_state : null;
-    if (!$st || !isset($in->rid) || $in->rid !== $st['rid'])
+    if (!isset($in->rid) || !is_string($in->rid) || $in->rid === '')
     {
-        mel_log('menu: list outdated, settings only');
-        $lang = $st ? $st['lang'] : mel_catv_lang();
-        $rid = isset($in->rid) && is_string($in->rid) ? $in->rid : '';
-        $tt = mel_gc_text($lang === 'ru' ? 'ru' : 'en');
-        return mel_kp_open(mel_gc_scr_gone($rid, 'gc_menu', $raw),
-            array('title' => $tt['actions'], 'groups' => array(array(mel_setup_item($lang)))));
+        mel_log('menu: no rid, nothing');
+        return null;
+    }
+    if (!$st || $in->rid !== $st['rid'])
+    {
+        mel_log('menu: list outdated');
+        return mel_list_gone($in);
     }
     list($scr, $sel) = mel_gc_scr_live($st, $raw, true);
     // The items of a release take its row; on the line of a group (-1) none of them.
@@ -2998,7 +3015,8 @@ function mel_gc_fold($st, $lv, $gi)
 // the details screen (back on this one, mel_gc_pos finds the line in 'gc'); from MENU
 // (mel_gc_menu) gc_info has the row in 'i', a row not in the list: outdated. All by the lines of the screen
 // (mel_gc_lv): a release by its row of $st['rows']; on the line of a group ENTER folds or unfolds it (mel_gc_fold),
-// INFO nothing. Under the open overlay of the list no key of its map comes here (the gate, kit_ovl.php).
+// INFO nothing. A list not live: the window "Список устарел" (mel_list_gone; of gc_move mel_list_gone_key). Under the
+// open overlay of the list no key of its map comes here (the gate, kit_ovl.php).
 /**
  * @param stdClass $in
  * @return MelAction|null
@@ -3011,7 +3029,7 @@ function mel_gc_input($in)
     if ($in->control_id === 'gc_pick' || $in->control_id === 'gc_info')
     {
         if (!$live)
-            return mel_error('err_list_expired');
+            return mel_list_gone($in);
         // An empty list (mel_gc_src): no row to play or to show.
         if (!$st['rows'])
             return null;
@@ -3052,8 +3070,11 @@ function mel_gc_input($in)
         return $a;
     }
 
+    // The arrows of a list gone: the window "Список устарел", as ENTER (the owner 13.12.2026).
+    if (!$live)
+        return mel_list_gone_key($in);
     $key = mel_gc_key($in);
-    if (!$live || $key === null)
+    if ($key === null)
         return null;
     $lv = mel_gc_lv($st);
     $n = $lv['l'];

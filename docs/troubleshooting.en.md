@@ -78,6 +78,7 @@ On the Dune, when opening a movie:
 | "No IMDb or TMDB ID: no releases" | the title has neither an IMDb ID nor a TMDB id, and releases are found only by them. If Lampac is among your [sources](profiles.en.md), the movie opens there. Lampac searches by title and year, so the list may include other movies with the same title ([Known limitations](limitations.en.md)) |
 | "This title has no IMDb ID" | the title has neither an IMDb ID nor a TMDB id: Melange cannot find it ([Known limitations](limitations.en.md)) |
 | "Releases cannot be found: no Dune card, IMDb or TMDB ID" | the movie has no Dune card, and its poster has neither an IMDb ID nor a TMDB id: Melange cannot find releases for it ([Known limitations](limitations.en.md)) |
+| "The list is outdated" with a "Refresh" button | press "Refresh" |
 | "The list is outdated, open it again", "This screen is outdated: open the catalog again" | open the movie or the catalog again |
 
 To look into an error, move to a release and press **INFO**: after the release details, P+ / P− show everything the server sent. If your remote has no colour buttons or INFO, turn on "Remote without colour buttons" ([Advanced](advanced-options.en.md)).

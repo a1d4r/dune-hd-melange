@@ -60,6 +60,10 @@ class MelLpvEps
     // finish came to another screen, the flag left) ticks as ever. null none. Memory only.
     /** @var string|null */
     public static $play = null;
+    // The rid of the online list whose tick put its timer off as not live (mel_lpv_eps_tick): its first own key, the
+    // list live again, arms it again (mel_lists_arm). null none. Memory only.
+    /** @var string|null */
+    public static $off = null;
 }
 
 // Row $r of view $v is of a voice known to have no episode of the view (its eps, mel_lp_season_rows, mel_lp_eps_put; e,
@@ -472,6 +476,28 @@ function mel_lpv_eps_arm($raw, $post = null)
     return $scr['timer'] !== null ? mel_ovl_behaviour($scr['map'], $scr['timer'], $post) : $post;
 }
 
+// Reply $a to input $in: an own input (mel_gc_own) of the online list whose timer a tick put off as not live
+// (MelLpvEps::$off), the list live again (mel_list_take) - the timer of its background again with it (mel_lpv_eps_arm;
+// the decision of the lead 12.12.2026), while voices are left to ask and the list is not under the player it started.
+/**
+ * @param stdClass $in
+ * @param MelAction|null $a
+ * @return MelAction|null
+ */
+function mel_lists_arm($in, $a)
+{
+    $rid = MelLpvEps::$off;
+    if ($rid === null || !isset($in->rid, $in->control_id) || $in->rid !== $rid || !in_array($in->control_id, mel_gc_own(), true))
+        return $a;
+    MelLpvEps::$off = null;
+    $st = Mel::$state;
+    if (!$st || $st['rid'] !== $rid || empty($st['lp_on']) || !isset($st['lp']) || MelLpvEps::$play === $rid ||
+        !mel_lpv_eps_timer($st))
+        return $a;
+    mel_log("lists: $rid, the timer of the background again");
+    return mel_lpv_eps_arm(isset($in->parent_sel_state) ? $in->parent_sel_state : null, $a);
+}
+
 // Whether $in, an action of the online list, is of the screen the last tick replaced (MelLpvEps::$swap) and $st that
 // new one: a key that waited in the queue of the shell meanwhile - not done (its line is of the old screen), no window.
 /**
@@ -486,12 +512,12 @@ function mel_lpv_eps_stale($in, $st)
 }
 
 // lp_eps, the tick of the timer of the online list (rid): a list gone or under the player it started (MelLpvEps::$play)
-// - nothing, the timer off; a search over it of the dialog of the shell or the window of "Балансеры", within
-// MEL_LPV_EPS_QUIET s after a key - no request, the timer again; else one batch (mel_lpv_eps_pick, mel_lpv_eps_run) - a
-// balancer checked by it and the lines other (a row hidden, the yellow line of the filter): a new screen
-// (mel_list_replace, a new rid noted in MelLpvEps::$swap, the cursor with its row: mel_lpv_at_ep), else the rows kept,
-// the screen as it is, the timer again (none left to ask: off). The gate of the overlay (mel_ovl_under) takes the tick
-// under an overlay of the screen before it comes here.
+// - nothing, the timer off (of a list not live its rid in MelLpvEps::$off: mel_lists_arm); a search over it of the
+// dialog of the shell or the window of "Балансеры", within MEL_LPV_EPS_QUIET s after a key - no request, the timer
+// again; else one batch (mel_lpv_eps_pick, mel_lpv_eps_run) - a balancer checked by it and the lines other (a row
+// hidden, the yellow line of the filter): a new screen (mel_list_replace, a new rid noted in MelLpvEps::$swap, the
+// cursor with its row: mel_lpv_at_ep), else the rows kept, the screen as it is, the timer again (none left to ask:
+// off). The gate of the overlay (mel_ovl_under) takes the tick under an overlay of the screen before it comes here.
 /**
  * @param stdClass $in
  * @return MelAction|null
@@ -503,6 +529,8 @@ function mel_lpv_eps_tick($in)
     if (!$st || !isset($in->rid) || $in->rid !== $st['rid'] || empty($st['lp_on']) || !isset($st['lp']))
     {
         mel_log('lampac: eps: a tick of no live list, the timer off');
+        if (isset($in->rid) && is_string($in->rid))
+            MelLpvEps::$off = $in->rid;
         return null;
     }
     if (MelLpvEps::$play === $st['rid'])
