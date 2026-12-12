@@ -2011,7 +2011,7 @@ function mel_lazy_url($pb, $a, $info = false)
     // waited for, then the vod_play from the item: the shell writes its record (next_probe S, Dune 24.11.2026).
     if ($stop !== '')
         $r = mel_stop_then($r);
-    Mel::$lazy_reply = array('pb' => $pb, 't' => microtime(true), 'a' => $r);
+    Mel::$lazy_reply = array('pb' => $pb, 't' => mel_now(), 'a' => $r);
     return mel_input('lazy_reply', array('pb' => $pb, 'ep' => $ep));
 }
 
@@ -2073,7 +2073,7 @@ function mel_lazy_replied($in)
     Mel::$lazy_reply = null;
     $pb = isset($in->pb) && is_string($in->pb) ? $in->pb : '';
     $ep = isset($in->ep) && is_string($in->ep) ? mel_cut($in->ep, 12) : '?';
-    $ago = $k ? microtime(true) - $k['t'] : 0;
+    $ago = $k ? mel_now() - $k['t'] : 0;
     if ($k && $k['pb'] === $pb && abs($ago) <= MEL_LAZY_REPLY_MAX)
     {
         mel_log(sprintf('lazy: the reply kept, %s, %.1f s ago', $ep, $ago));
