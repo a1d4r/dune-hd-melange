@@ -653,6 +653,7 @@ function mel_mlv_tick($url)
     MelMlv::$tick_url = '';
     $n = ++MelMlv::$ticks;
     $t = microtime(true);
+    $t0 = mel_now();
     $rounds = 0;
     $pairs = 0;
     if (MelMlv::$cards)
@@ -660,7 +661,7 @@ function mel_mlv_tick($url)
     // A card paired: its tile has ids now, its meta to ask (the tiles of no meta again, MelMlv::$miss).
     if ($pairs)
         mel_mlv_cells($url);
-    $got = mel_cpm_step(MEL_CPM_TICK_S - (microtime(true) - $t), MEL_CPM_N - $rounds, true, MelMlv::$miss);
+    $got = mel_cpm_step(MEL_CPM_TICK_S - (mel_now() - $t0), MEL_CPM_N - $rounds, true, MelMlv::$miss);
     MelMlv::$tick_t = microtime(true);
     MelMlv::$ticked = $url;
     $why = $n >= MEL_MLV_TICK_MAX ? 'limit' : mel_mlv_why();

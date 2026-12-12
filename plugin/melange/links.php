@@ -175,13 +175,13 @@ function mel_pg_screen_built($left, $net, $tab = '')
             mel_tsr_step($tab, $left);
         return;
     }
-    $t = microtime(true);
+    $t = mel_now();
     $limit = min($left, MEL_PG_LINK_S);
     $rounds = 0;
     $pairs = 0;
     mel_pg_link_step($limit, false, $rounds, $pairs, null, mel_cp_row_mids($tab));
-    mel_cpm_step($limit - (microtime(true) - $t), MEL_CPM_N - $rounds);
-    mel_tsr_step($tab, $left - (microtime(true) - $t));
+    mel_cpm_step($limit - (mel_now() - $t), MEL_CPM_N - $rounds);
+    mel_tsr_step($tab, $left - (mel_now() - $t));
 }
 
 // r25: the main screen of rows $url is made: the step goes to the ticks of its timer (MEL_PG_TICK_MS, then again while

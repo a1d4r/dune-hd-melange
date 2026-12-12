@@ -1008,7 +1008,7 @@ function mel_tv_rows_tab($from, $hid)
  */
 function mel_tv_rows_saved($rows, $was, $now)
 {
-    $start = microtime(true);
+    $start = mel_now();
     $before = mel_catv_lcfg_keys(mel_tv_rows($rows, $was));
     $none = array();
     foreach (mel_tv_rows($rows, $now) as $row)
@@ -1028,7 +1028,7 @@ function mel_tv_rows_saved($rows, $was, $now)
     if ($a)
         $a[GuiAction::data][PluginInvalidateFoldersActionData::media_urls] = $new;
     mel_log(sprintf('tv: rows: %d chosen anew with no copy, %d asked; written%s; %s, %.0f ms', count($none), $asked, $res,
-        $new ? 'invalidate ' . implode(', ', $new) : 'no invalidate', (microtime(true) - $start) * 1000));
+        $new ? 'invalidate ' . implode(', ', $new) : 'no invalidate', (mel_now() - $start) * 1000));
     if (!$a)
         mel_tv_flag('the rows chosen');
     // settings.json written here seen: no flag of it again at the next operation (mel_tv_settings_seen).
