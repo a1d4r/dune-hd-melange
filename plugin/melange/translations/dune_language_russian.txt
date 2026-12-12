@@ -726,6 +726,7 @@ pick_title_anime = Что посмотреть: аниме
 pick_sort_pop = Популярные
 pick_sort_new = Сначала новые
 pick_chip_r = Рейтинг {v}
+pick_busy = Ищу…
 pick_y_1 = Этот год
 pick_y_3 = Последние 3 года
 pick_y_5 = Последние 5 лет

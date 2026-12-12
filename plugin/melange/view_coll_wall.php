@@ -166,7 +166,8 @@ function mel_cv_cat_desc($t, $lang)
 // The tile $j (a place of the items) of view $v, in focus $on: the group "t<j>" of its poster, as wide as the poster and
 // as high as a row - a key changes its children. $fr (the screen of a franchise; owner 04.12.2026): under the title of
 // each tile its year alone, the facts of the part in focus are in the panel. A view of tiles of the catalog (cat, the
-// wall of «Что посмотреть»): the tile of its item there (mel_cv_cat_desc).
+// wall of «Что посмотреть»): the tile of its item there (mel_cv_cat_desc); an item not there - the frame of a tile of
+// a page coming (the empty frame of a cell, MelKit::cell_frame: a grey poster, no title).
 /**
  * @param MelCollView $v
  * @param int $j
@@ -177,8 +178,14 @@ function mel_cv_cat_desc($t, $lang)
  */
 function mel_cv_tile($v, $j, $on, $lang, $fr = false)
 {
-    $d = isset($v['cat']) ? mel_cv_cat_desc($v['cat'][$v['items'][$j]], $lang) : mel_cv_tile_desc($v, $j, $lang, $fr);
-    return MelKit::group("t$j", MelKit::poster($d, $on), array('w' => MEL_K_WALL_POSTER_W, 'h' => MEL_K_WALL_STEP));
+    $W = MEL_K_WALL_POSTER_W;
+    $H = MEL_K_WALL_POSTER_H;
+    if (isset($v['cat']) && !isset($v['cat'][$v['items'][$j]]))
+        $it = MelKit::cell_frame('frame', '', $W, $H);
+    else
+        $it = MelKit::poster(isset($v['cat']) ? mel_cv_cat_desc($v['cat'][$v['items'][$j]], $lang) :
+            mel_cv_tile_desc($v, $j, $lang, $fr), $on);
+    return MelKit::group("t$j", $it, array('w' => $W, 'h' => MEL_K_WALL_STEP));
 }
 
 // The description of the poster of tile $j of view $v (mel_cv_desc); $fr (the screen of a franchise): the title and
@@ -356,7 +363,8 @@ function mel_cv_wall_step($v, $st, $k)
 // log. The top moved within the window: the rows that leave removed, those that come put in after the rows kept, the
 // rows moved with the animation; farther (a jump of more than mel_cv_vis rows, past MEL_CV_R from the base): the window
 // anew at the base of the new top, no animation. Then the tiles out of focus and in focus (a row put in is built so),
-// the ring.
+// the ring. $had (-1: all of $v): the items on the screen of $S, the first of $v - the rows past them put in as those
+// that come, the last row of them in part built anew (the frames of a page coming after it, view_pick.php).
 /**
  * @param MelCollView $v
  * @param MelCvState $S
@@ -364,17 +372,19 @@ function mel_cv_wall_step($v, $st, $k)
  * @param string $lang
  * @param string|null $info
  * @param-out string $info
+ * @param int $had
  * @return list<MelGcChange>
  */
-function mel_cv_wall_changes($v, $S, &$N, $lang, &$info = null)
+function mel_cv_wall_changes($v, $S, &$N, $lang, &$info = null, $had = -1)
 {
     $ch = array();
     $info = '';
     $nr = mel_cv_nrows($v);
+    $had = $had < 0 ? count($v['items']) : $had;
     $N['base'] = $S['base'];
     $full = abs($N['top'] - $S['top']) > mel_cv_vis($N) || $N['top'] - MEL_CV_UP < $N['base'] - MEL_CV_R ||
         $N['top'] + MEL_CV_DOWN > $N['base'] + MEL_CV_R + MEL_CV_UP + MEL_CV_DOWN + 1;
-    list($olo, $ohi) = mel_cv_win($S['top'], $nr);
+    list($olo, $ohi) = mel_cv_win($S['top'], (int) ceil($had / MEL_K_WALL_COLS));
     list($lo, $hi) = mel_cv_win($N['top'], $nr);
     if ($full)
     {
@@ -383,7 +393,7 @@ function mel_cv_wall_changes($v, $S, &$N, $lang, &$info = null)
         $info = 'redraw';
         $olo = $ohi = -1;
     }
-    elseif ($N['top'] !== $S['top'])
+    elseif ($N['top'] !== $S['top'] || $had !== count($v['items']))
     {
         $add = array();
         for ($k = $olo; $k < $ohi; $k++)
@@ -400,6 +410,13 @@ function mel_cv_wall_changes($v, $S, &$N, $lang, &$info = null)
             if ($k < $olo || $k >= $ohi)
                 $add[] = mel_cv_row($v, $N, $k, $lang);
         }
+        $k = intval($had / MEL_K_WALL_COLS);
+        $part = $had % MEL_K_WALL_COLS !== 0 && $had < count($v['items']) && $k >= max($lo, $olo) && $k < min($hi, $ohi);
+        if ($part)
+        {
+            $r = mel_cv_row($v, $N, $k, $lang);
+            $ch[] = mel_gc_change("r$k", null, GCOMP_TRANSITION_NONE, $r[GComponentDef::specific_def][GCompPanelDef::children]);
+        }
         $x = mel_gc_change('rows', mel_cv_rows_geom($N), GCOMP_TRANSITION_DEFAULT, $add ? $add : null);
         if ($add)
         {
@@ -409,7 +426,7 @@ function mel_cv_wall_changes($v, $S, &$N, $lang, &$info = null)
             $x[ChangeGCompDef::children_insert_after_id] = 'r' . (min($hi, $ohi) - 1);
         }
         $ch[] = $x;
-        $info = sprintf('rows -%d +%d', count($ch) - 1, count($add));
+        $info = sprintf('rows -%d +%d', count($ch) - 1 - ($part ? 1 : 0), count($add));
     }
     $oon = mel_cv_on_tile($v, $S);
     $non = mel_cv_on_tile($v, $N);

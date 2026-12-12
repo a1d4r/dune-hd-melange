@@ -1025,18 +1025,22 @@ function mel_cv_anew_st($S, $patch, $lang)
     return array(mel_cv_fit($v, $N, $lang, $was), $v);
 }
 
-// The change_gcomps of changes $ch to the state of JSON $json (mel_cv_sent).
+// The change_gcomps of changes $ch to the state of JSON $json (mel_cv_sent), then $post (null none).
 /**
  * @param list<MelGcChange> $ch
  * @param string $json
+ * @param MelAction|null $post
  * @return MelAction
  */
-function mel_cv_change_act($ch, $json)
+function mel_cv_change_act($ch, $json, $post = null)
 {
-    return array(GuiAction::handler_string_id => CHANGE_GCOMPS_ACTION_ID, GuiAction::data => array(
+    $a = array(GuiAction::handler_string_id => CHANGE_GCOMPS_ACTION_ID, GuiAction::data => array(
         ChangeGCompsActionData::change_defs => $ch,
         ChangeGCompsActionData::num_steps => MEL_CV_STEPS,
         ChangeGCompsActionData::sel_state => $json));
+    if ($post !== null)
+        $a[GuiAction::data][ChangeGCompsActionData::post_action] = $post;
+    return $a;
 }
 
 // RETURN back from screen $url: closed, no longer open (MelCv::$shown: not invalidated after the player); of a

@@ -9,7 +9,13 @@
 // The first page is loaded by get_folder_view of the screen within MEL_CATV_GRID_S (mel_pick_load, a fresh copy of
 // it with no request), the shell shows «Подключение…» meanwhile (probe 12.12.2026). No tile: in the middle of the place
 // of the wall «Ничего не нашлось» and «Сбросить фильтр» (no condition: no button), or after a failure with no copy «Не
-// загрузилось» and «Повторить» - both the screen anew by the way of the open.
+// загрузилось» and «Повторить». A new pick (another order, «Повторить», «Сбросить фильтр», the panel «Подобрать» closed
+// with another choice) in two steps (probe 12.12.2026): a change with «Ищу…» in the place of the wall, then in its
+// post_action the first page (pick_load: the whole MEL_CATV_GRID_S, at most MEL_PK_PAGE tiles) and the wall from its
+// start. A step down to the row before the last loaded, the end not known: the frames of the next page after the tiles
+// and the focus moved at once, the page in the post_action of that change (pick_more), its tiles in place of the
+// frames; it failed - the frames gone, the next step down asks it again. The keys pressed meanwhile wait for the end
+// of the post_action. «Подобрать» and the order open the side panels of the kit (their fields: stage 5).
 // Keys: the wall as that of «Коллекция» (mel_cv_wall_step), ↑ from its first row onto the button over the column;
 // ENTER on a tile - its card (mel_card_enter), POP UP on it the items of a title of the catalog (mel_catv_tile_menu),
 // then «Сбросить фильтр» with conditions; RETURN from the wall not at its start - to its start, the focus on
@@ -19,7 +25,7 @@
 // Needs pick.php, view_coll_wall.php, view_coll.php (mel_cv_state0, mel_cv_parse, mel_cv_btn_item, mel_cv_btn_w,
 // mel_cv_fit_more, mel_cv_btn_over, mel_cv_change_act), view_catalog.php, view_my_list.php (mel_mlv_is_screen,
 // mel_mlv_key_acts), catalog_card.php (mel_card_enter, MEL_CARD_DELAY), playback.php (mel_replace_act), kit.php,
-// main.php. PHP 5.3.6, firmware API only. Types in the PHPDoc: phpstan-types.neon of the repository.
+// kit_ovl.php, kit_panel.php (mel_kp_open), main.php. PHP 5.3.6, firmware API only. Types in the PHPDoc: phpstan-types.neon of the repository.
 
 define('MEL_PK_URL', 'pick');
 // The icon of the strip and of its item of POP UP: Lucide sliders-horizontal in the grey of the icons of the strip,
@@ -34,6 +40,10 @@ class MelPk
     // (given; null none): another state - the screen built anew.
     /** @var array<string, array{st: string, given: string|null}> */
     public static $shown = array();
+    // By the address of the screen, the filter of its panel «Подобрать» open (the fields: stage 5), the one of the
+    // wall at the open: another at the close (shut) - a new pick.
+    /** @var array<string, MelPickState> */
+    public static $draft = array();
 }
 
 // The open of the screen from screen $from: over it, in place of a screen of Fav (as mel_cv_open).
@@ -217,6 +227,18 @@ function mel_pk_head_row($ps, $st, $lang)
     return MelKit::group('pick_btns', MelKit::row($items, 's', 'pick buttons', array('w' => $l['w'])));
 }
 
+// The title of the filter $ps by its type («Что посмотреть: фильмы»): the group pick_title.
+/**
+ * @param MelPickState $ps
+ * @param string $lang
+ * @return MelKitItem
+ */
+function mel_pk_title($ps, $lang)
+{
+    return MelKit::group('pick_title', MelKit::text(mel_tr($lang, 'pick_title_' . $ps['type']), MEL_K_PX_PAGE_TITLE,
+        MEL_K_C_TEXT1));
+}
+
 // The blocks of the head of the filter $ps in state $st: the title by its type («Что посмотреть: фильмы»), the row of
 // the buttons; and how high the wall is on the screen under them (MelKit::room_below).
 /**
@@ -227,14 +249,13 @@ function mel_pk_head_row($ps, $st, $lang)
  */
 function mel_pk_head($ps, $st, $lang)
 {
-    $blocks = array(MelKit::text(mel_tr($lang, 'pick_title_' . $ps['type']), MEL_K_PX_PAGE_TITLE, MEL_K_C_TEXT1),
-        mel_pk_head_row($ps, $st, $lang));
+    $blocks = array(mel_pk_title($ps, $lang), mel_pk_head_row($ps, $st, $lang));
     return array($blocks, MelKit::room_below('wide', $blocks, array('m', 'l')));
 }
 
 // The place of the wall of no tile, $h high (MelKit::wall_note pick_note): of the note $note «Не загрузилось» and
 // «Повторить», «Ничего не нашлось» and «Сбросить фильтр» (no condition of $ps: the text alone), the button in focus
-// when the focus is there (nothing); of tiles empty.
+// when the focus is there (nothing), of busy «Ищу…»; of tiles empty.
 /**
  * @param string $note
  * @param MelPickState $ps
@@ -246,8 +267,9 @@ function mel_pk_head($ps, $st, $lang)
 function mel_pk_note($note, $ps, $st, $h, $lang)
 {
     $blocks = array();
+    $texts = array('fail' => 'cat_row_failed', 'empty' => 'coll_nothing', 'busy' => 'pick_busy');
     if ($note !== '')
-        $blocks[] = MelKit::text(mel_tr($lang, $note === 'fail' ? 'cat_row_failed' : 'coll_nothing'), MEL_K_PX_ROW, MEL_K_C_TEXT2);
+        $blocks[] = MelKit::text(mel_tr($lang, $texts[$note]), MEL_K_PX_ROW, MEL_K_C_TEXT2);
     if (mel_pk_note_btn($note, $ps))
         $blocks[] = MelKit::button(mel_tr($lang, $note === 'fail' ? 'cat_retry' : 'coll_reset_filter'),
             $note === 'fail' ? 'k_icon_refresh-cw' : 'k_icon_rotate-ccw', $st['z'] === 'nothing' ? 'focus' : '');
@@ -256,7 +278,7 @@ function mel_pk_note($note, $ps, $st, $h, $lang)
 
 // The window of the screen of the filter $ps in state $st of view $v (the note of no tile $note): on the wide page from
 // the left margin the head (mel_pk_head) and the wall (MelKit::wall_box of MEL_CV_VIS + 1 rows: the rows, the ring, the
-// note).
+// note); the slot of the overlay last (mel_ovl_slot: the panels).
 /**
  * @param MelPickState $ps
  * @param MelCvState $st
@@ -273,6 +295,7 @@ function mel_pk_window($ps, $st, $v, $note, $lang)
         mel_gc_panel('ring', mel_cv_ring_geom($st), mel_cv_ring_kids($v, $st)), mel_pk_note($note, $ps, $st, $h, $lang)));
     $page = MelKit::page('wide', 'pick', array(), array(array('id' => 'head', 'cols' => array(1, 12), 'line' => 'top',
         'gap' => array('m', 'l'), 'blocks' => $blocks)));
+    $page['defs'][] = mel_ovl_slot();
     return array(
         GCompWindowDef::background_color => 'rgb(0,0,0)',
         GCompWindowDef::background_url => null,
@@ -343,10 +366,41 @@ function mel_pk_fit($v, $st, $note, $ps, $lang)
     return $st;
 }
 
+// The listing of the filter $ps loaded to $want tiles or its end within MEL_CATV_GRID_S from $t (mel_pick_load; $anew
+// the wall from its start), its view and note, state $st fitted to them (mel_pk_fit) and sent to screen $url
+// (mel_pk_sent, $given). A line of the log ($what before it): the blob, the tiles, the place, the time; no title.
+// -> array(the state, the view, the note, its JSON).
+/**
+ * @param string $url
+ * @param MelPickState $ps
+ * @param MelCvState $st
+ * @param int $want
+ * @param float $t
+ * @param bool $anew
+ * @param string $lang
+ * @param string $what
+ * @param string|null $given
+ * @return array{MelCvState, MelCollView, string, string}
+ */
+function mel_pk_build($url, $ps, $st, $want, $t, $anew, $lang, $what = '', $given = null)
+{
+    $blob = mel_pick_blob($ps);
+    $row = mel_pick_row_of($ps);
+    $r = $row ? mel_pick_load($row, $want, $t, $anew) : array('rid' => '', 'err' => 'no row');
+    $v = mel_pk_view($r['rid']);
+    $note = mel_pk_note_of($r['rid']);
+    $st = mel_pk_fit($v, $st, $note, $ps, $lang);
+    $json = mel_pk_sent($url, $st, $blob, $given);
+    mel_log(sprintf('pick screen: %s%s: %d tiles%s%s, %s at %d top %d, %.0f ms', $what, $blob, count($v['items']),
+        $note !== '' ? ", $note" : '', $r['err'] !== '' ? ", {$r['err']}" : '', $st['z'], $st['at'], $st['top'],
+        (microtime(true) - $t) * 1000));
+    return array($st, $v, $note, $json);
+}
+
 // get_folder_view of screen $url: the filter of now (mel_pick_state); the state of its sel_state $sel_state of the same
-// blob (back from a card: the same tile), else the wall from its start, the listing loaded to the tile in focus within
-// MEL_CATV_GRID_S from now (mel_pick_load: at most the first page from the start, its fresh copy with no request), fitted
-// (mel_pk_fit). A line of the log: the blob, the tiles, the place, the time; no title.
+// blob (back from a card: the same tile), else the wall from its start, the listing loaded to the tile in focus
+// (mel_pk_build: at most the first page from the start, its fresh copy with no request); a panel of the screen before
+// gone (mel_ovl_drop).
 /**
  * @param string $url
  * @param mixed $sel_state
@@ -355,22 +409,14 @@ function mel_pk_fit($v, $st, $note, $ps, $lang)
 function mel_pk_folder_view($url, $sel_state)
 {
     $t = microtime(true);
-    $given = is_string($sel_state) ? $sel_state : null;
+    mel_ovl_drop($url);
     $ps = mel_pick_state();
-    $blob = mel_pick_blob($ps);
     $p = mel_pk_parse($sel_state);
-    $anew = $p === null || $p[1] !== $blob;
+    $anew = $p === null || $p[1] !== mel_pick_blob($ps);
     $st = $anew ? mel_cv_state0() : $p[0];
-    $row = mel_pick_row_of($ps);
-    $r = $row ? mel_pick_load($row, max(MEL_PK_PAGE, $st['at'] + 1), $t, $anew) : array('rid' => '', 'err' => 'no row');
-    $v = mel_pk_view($r['rid']);
-    $note = mel_pk_note_of($r['rid']);
     $lang = mel_catv_lang();
-    $st = mel_pk_fit($v, $st, $note, $ps, $lang);
-    $json = mel_pk_sent($url, $st, $blob, $given);
-    mel_log(sprintf('pick screen: %s: %d tiles%s%s, %s at %d top %d, %.0f ms', $blob, count($v['items']),
-        $note !== '' ? ", $note" : '', $r['err'] !== '' ? ", {$r['err']}" : '', $st['z'], $st['at'], $st['top'],
-        (microtime(true) - $t) * 1000));
+    list($st, $v, $note, $json) = mel_pk_build($url, $ps, $st, max(MEL_PK_PAGE, $st['at'] + 1), $t, $anew, $lang, '',
+        is_string($sel_state) ? $sel_state : null);
     return array(
         PluginFolderView::multiple_views_supported => false,
         PluginFolderView::archive => null,
@@ -472,6 +518,77 @@ function mel_pk_changes($v, $S, &$N, $note, $ps, $lang, &$info = null)
     return $ch;
 }
 
+// The changes of the screen to state $N of view $v of a new pick or of a page more (the note $note, the filter $ps): the
+// window of the wall anew at the base of its top, no animation ($N['base'] set), the ring, the note, the row of the
+// buttons; $title the title too (another type).
+/**
+ * @param MelCollView $v
+ * @param MelCvState $N
+ * @param string $note
+ * @param MelPickState $ps
+ * @param string $lang
+ * @param bool $title
+ * @return list<MelGcChange>
+ */
+function mel_pk_anew_changes($v, &$N, $note, $ps, $lang, $title = false)
+{
+    $N['base'] = $N['top'];
+    list(, $h) = mel_pk_head($ps, $N, $lang);
+    $p = mel_pk_note($note, $ps, $N, $h, $lang);
+    $ch = array(mel_gc_change('rows', mel_cv_rows_geom($N), GCOMP_TRANSITION_NONE, mel_cv_rows($v, $N, $lang)),
+        mel_gc_change('ring', mel_cv_on_tile($v, $N) >= 0 ? mel_cv_ring_geom($N) : null, GCOMP_TRANSITION_NONE,
+            mel_cv_ring_kids($v, $N)),
+        mel_gc_change('pick_note', null, GCOMP_TRANSITION_NONE, $p[GComponentDef::specific_def][GCompPanelDef::children]),
+        mel_gc_change('pick_btns', null, GCOMP_TRANSITION_NONE, mel_cv_kids(mel_pk_head_row($ps, $N, $lang))));
+    if ($title)
+        $ch[] = mel_gc_change('pick_title', null, GCOMP_TRANSITION_NONE, mel_cv_kids(mel_pk_title($ps, $lang)));
+    return $ch;
+}
+
+// A new pick of the filter $ps (chosen, saved) on screen $url of state $S ($why for the log), the first step: the title,
+// the buttons and «Ищу…» in the place of the wall in one change_gcomps, the state $S with $patch at the start of the
+// wall (the focus where it was: of the wall and of the note none meanwhile), its post_action pick_load the second.
+/**
+ * @param string $url
+ * @param MelCvState $S
+ * @param MelPickState $ps
+ * @param array<string, mixed> $patch
+ * @param string $lang
+ * @param string $why
+ * @return MelAction
+ */
+function mel_pk_busy($url, $S, $ps, $patch, $lang, $why)
+{
+    /** @var MelCvState $N */
+    $N = array_merge($S, array('id' => '', 'at' => 0, 'top' => 0, 'c' => 0), $patch);
+    $N['b'] = max(0, min($N['b'], count(mel_pk_btns($ps, $lang)) - 1));
+    $ch = mel_pk_anew_changes(mel_pk_view(''), $N, 'busy', $ps, $lang, true);
+    mel_log("pick screen: $why: " . mel_pick_blob($ps) . ', searching');
+    return mel_cv_change_act($ch, mel_pk_sent($url, $N, mel_pick_blob($ps)), mel_input('pick_load', array('from' => $url)));
+}
+
+// The panel $id of screen $url of sel_state $json, the filter $ps: «Подобрать» (pick; the filter of the wall its draft,
+// MelPk::$draft; RETURN closes it with pick_shut) or «Сортировка» (sort), the side panel of the kit over the screen
+// (mel_kp_open). No field yet (stage 5).
+/**
+ * @param string $url
+ * @param string $json
+ * @param MelPickState $ps
+ * @param string $lang
+ * @param string $id
+ * @return MelAction|null
+ */
+function mel_pk_panel($url, $json, $ps, $lang, $id)
+{
+    $d = array('title' => mel_tr($lang, $id === 'sort' ? 'sort_menu' : 'coll_pick'), 'tag' => "pick_$id", 'groups' => array());
+    if ($id === 'pick')
+    {
+        MelPk::$draft[$url] = $ps;
+        $d['shut'] = mel_input('pick_shut', array('from' => $url));
+    }
+    return mel_kp_open(array('owner' => $url, 'map' => mel_pk_acts($url), 'timer' => null, 'sel' => $json), $d);
+}
+
 // POP UP of screen $url in state $st of view $v (the listing $rid, the filter $ps): on a tile the items of a title of
 // the catalog (mel_catv_tile_menu), a separator, then those of the screen - «Сбросить фильтр» with a condition; none
 // of them: nothing.
@@ -515,7 +632,8 @@ function mel_pk_close($url)
 // sent last to it ($sent, MelPk::$shown; null no screen kept), of another blob than the filter of now $blob (chosen on
 // another screen), its listing $rid is not in memory (a screen of another pick took its place), or the tile at its
 // place in the view of the listing $v is not that of its id (a title out of the listing under the screen, a hidden one
-// on r24: mel_catv_drop_title; the place past the tiles); null - current.
+// on r24: mel_catv_drop_title; the place past the tiles); null - current. $busy (the post_action of «Ищу…»): no listing
+// or another one is as it should be.
 /**
  * @param array{st: string, given: string|null}|null $sent
  * @param array{MelCvState, string}|null $p
@@ -523,9 +641,10 @@ function mel_pk_close($url)
  * @param string $blob
  * @param string $rid
  * @param MelCollView $v
+ * @param bool $busy
  * @return string|null
  */
-function mel_pk_old_why($sent, $p, $raw, $blob, $rid, $v)
+function mel_pk_old_why($sent, $p, $raw, $blob, $rid, $v, $busy = false)
 {
     if (!$sent)
         return 'no screen kept';
@@ -535,16 +654,21 @@ function mel_pk_old_why($sent, $p, $raw, $blob, $rid, $v)
         return 'the state';
     if ($p[1] !== $blob)
         return 'another blob';
+    if ($busy)
+        return null;
     if (!isset(MelCat::$lists[$rid]))
         return 'no listing';
     return mel_pk_id($v, $p[0]) === $p[0]['id'] ? null : 'another tile';
 }
 
 // The input $control of screen $in->from: pick_key ($in->k) and pick_menu (POP UP) of its map, with parent_sel_state;
-// pick_reset («Сбросить фильтр» of POP UP) of the state sent last (MelPk::$shown). An old screen (mel_pk_old_why): built
-// anew, the input not done (RETURN: back). Else a key - its step, its changes in one change_gcomps; ENTER on a tile its
-// card, «Повторить» the screen anew by the way of the open (mel_replace_act: its view asks the first page again),
-// «Сбросить фильтр» the conditions off (mel_pick_save) and the screen anew so; «Подобрать», the order and the chips:
+// of the state sent last (MelPk::$shown): pick_reset («Сбросить фильтр» of POP UP), pick_shut (the panel «Подобрать»
+// closed by RETURN), pick_sort (the order $in->s), pick_load (the post_action of «Ищу…»: the first page, the wall from
+// its start), pick_more (the post_action of the frames: the next page in their place). An old screen (mel_pk_old_why):
+// built anew, the input not done (RETURN: back). Else a key - its step, its changes in one change_gcomps; a step down
+// to the row before the last loaded, the end not known: the frames of the next page with it, pick_more after; ENTER on
+// a tile its card, «Повторить», «Сбросить фильтр» (the conditions off, mel_pick_save), another order and the panel
+// closed with another filter: «Ищу…» (mel_pk_busy); «Подобрать» and the order: their panels (mel_pk_panel); the chips:
 // not yet (stage 5). A line of the log of a key: the key, the places, the changes, the time; no title.
 /**
  * @param stdClass $in
@@ -556,12 +680,14 @@ function mel_pk_input($in, $control)
     $k = isset($in->k) && is_string($in->k) ? $in->k : '';
     $key = $control === 'pick_key';
     if (($key && !in_array($k, array('up', 'down', 'left', 'right', 'pgup', 'pgdn', 'enter', 'return'), true)) ||
-        !in_array($control, array('pick_key', 'pick_menu', 'pick_reset'), true))
+        !in_array($control, array('pick_key', 'pick_menu', 'pick_reset', 'pick_shut', 'pick_sort', 'pick_load',
+        'pick_more'), true))
         return null;
     $t = microtime(true);
     $url = isset($in->from) && is_string($in->from) && $in->from !== '' ? $in->from : MEL_PK_URL;
     $sent = isset(MelPk::$shown[$url]) ? MelPk::$shown[$url] : null;
-    $raw = $control === 'pick_reset' ? ($sent ? $sent['st'] : null) : (isset($in->parent_sel_state) ? $in->parent_sel_state : null);
+    $own = $key || $control === 'pick_menu';
+    $raw = $own ? (isset($in->parent_sel_state) ? $in->parent_sel_state : null) : ($sent ? $sent['st'] : null);
     // The sel_state the view was given: the state it sent (the shell built anew keeps the one before, as mel_cv_input).
     if ($sent && isset($sent['given']) && $raw === $sent['given'])
         $raw = $sent['st'];
@@ -569,7 +695,7 @@ function mel_pk_input($in, $control)
     $ps = mel_pick_state();
     $rid = mel_pk_rid($ps);
     $v = mel_pk_view($rid);
-    $why = mel_pk_old_why($sent, $p, $raw, mel_pick_blob($ps), $rid, $v);
+    $why = mel_pk_old_why($sent, $p, $raw, mel_pick_blob($ps), $rid, $v, $control === 'pick_load');
     if ($why !== null || $p === null)
     {
         if ($key && $k === 'return')
@@ -582,6 +708,34 @@ function mel_pk_input($in, $control)
     $note = mel_pk_note_of($rid);
     if ($control === 'pick_menu')
         return mel_pk_menu($url, $S, $v, $rid, $ps, $lang);
+    if ($control === 'pick_load' || $control === 'pick_more')
+    {
+        $load = $control === 'pick_load';
+        list($N, $w, $note, $json) = mel_pk_build($url, $ps, $S, $load ? MEL_PK_PAGE : count($v['items']) + MEL_PK_PAGE,
+            $t, $load, $lang, $load ? 'searching: ' : 'more: ');
+        return mel_cv_change_act(mel_pk_anew_changes($w, $N, $note, $ps, $lang), $json);
+    }
+    if ($control === 'pick_shut')
+    {
+        $d = isset(MelPk::$draft[$url]) ? MelPk::$draft[$url] : $ps;
+        unset(MelPk::$draft[$url]);
+        if ($d['type'] === $ps['type'] && mel_pick_blob($d) === $p[1])
+        {
+            mel_log('pick screen: the panel closed, the same filter');
+            return null;
+        }
+        mel_pick_save($d);
+        return mel_pk_busy($url, $S, $d, array(), $lang, 'the panel closed');
+    }
+    if ($control === 'pick_sort')
+    {
+        $s = isset($in->s) && is_string($in->s) ? $in->s : '';
+        $o = mel_pick_opts();
+        if ($s === $ps['s'] || !in_array($s, $o['s'], true))
+            return null;
+        mel_pick_save(array_merge($ps, array('s' => $s)));
+        return mel_pk_busy($url, $S, MelPick::$state, array('z' => 'btn', 'b' => 1), $lang, "order {$ps['s']} -> $s");
+    }
     $do = $control === 'pick_reset' ? 'reset' : '';
     $N = $key ? mel_pk_step($v, $S, $k, $note, $ps, $lang, $do) : $S;
     if ($do === 'close')
@@ -592,24 +746,36 @@ function mel_pk_input($in, $control)
         mel_log('pick screen: ENTER on a tile' . ($tile ? '' : ', none in memory'));
         return $tile ? mel_card_enter($tile, $lang) : null;
     }
+    if ($do === 'reset' && !mel_pk_has_cond($ps))
+        return null;
+    if ($do === 'reset')
+        mel_pick_save(mel_pick_reset($ps));
     if ($do === 'retry' || $do === 'reset')
-    {
-        if ($do === 'reset' && !mel_pk_has_cond($ps))
-            return null;
-        if ($do === 'reset')
-            mel_pick_save(mel_pick_reset($ps));
-        mel_log("pick screen: $do, the screen anew");
-        return mel_replace_act($url, mel_tr($lang, 'pick_title'));
-    }
+        return mel_pk_busy($url, $S, MelPick::$state, array(), $lang, $do);
+    if ($do === 'pick' || $do === 'sort')
+        return mel_pk_panel($url, strval($raw), $ps, $lang, $do);
     if ($do !== '')
     {
         mel_log("pick screen: ENTER on $do: not yet");
         return null;
     }
     $N['id'] = mel_pk_id($v, $N);
-    $ch = mel_pk_changes($v, $S, $N, $note, $ps, $lang, $info);
+    $info = '';
+    $more = ($k === 'down' || $k === 'pgdn') && $N['z'] === 'wall' && MelCat::$lists[$rid]['st']['end'] === '' &&
+        intval($N['at'] / MEL_K_WALL_COLS) >= mel_cv_nrows($v) - 2;
+    if ($more)
+    {
+        // The frames of the next page after the tiles: items not in cat (mel_cv_tile).
+        $vf = $v;
+        for ($i = 0; $i < MEL_PK_PAGE; $i++)
+            $vf['items'][] = "~$i";
+        $ch = mel_cv_wall_changes($vf, $S, $N, $lang, $info, count($v['items']));
+    }
+    else
+        $ch = mel_pk_changes($v, $S, $N, $note, $ps, $lang, $info);
     $json = mel_pk_sent($url, $N, $p[1]);
-    mel_log(sprintf('pick screen: key %s: %s at %d->%d top %d->%d%s, %d changes, %.1f ms', $k, $N['z'], $S['at'], $N['at'],
-        $S['top'], $N['top'], $info !== '' ? ", $info" : '', count($ch), (microtime(true) - $t) * 1000));
-    return mel_cv_change_act($ch, $json);
+    mel_log(sprintf('pick screen: key %s: %s at %d->%d top %d->%d%s%s, %d changes, %.1f ms', $k, $N['z'], $S['at'], $N['at'],
+        $S['top'], $N['top'], $info !== '' ? ", $info" : '', $more ? ', the frames of the next page' : '', count($ch),
+        (microtime(true) - $t) * 1000));
+    return mel_cv_change_act($ch, $json, $more ? mel_input('pick_more', array('from' => $url)) : null);
 }

@@ -726,6 +726,7 @@ pick_title_anime = Discover anime
 pick_sort_pop = Popular
 pick_sort_new = Newest first
 pick_chip_r = Rating {v}
+pick_busy = Searching…
 pick_y_1 = This year
 pick_y_3 = Last 3 years
 pick_y_5 = Last 5 years
