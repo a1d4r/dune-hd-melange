@@ -298,8 +298,8 @@ class Mel
 }
 
 // The clock of the budgets of an operation (the opening of the catalog, the ticks, the timer of "TV", the check of the
-// history, the reply kept of a lazy episode): microtime. Tests define their own mel_now(): a clock of their own, moved
-// by the replies of their HTTP, whatever the load of the machine.
+// history, the reply kept of a lazy episode, the seconds of a wait window): microtime. Tests define their own mel_now():
+// a clock of their own, moved by the replies of their HTTP, whatever the load of the machine.
 if (!function_exists('mel_now'))
 {
     /**
