@@ -389,8 +389,8 @@ function mel_cv_fr_load($url, $S, $raw)
 }
 
 // POP UP of the screen of a franchise of view $v in state $st (screen $url): on a part on the disk of a pair the items
-// of a title of the catalog (mel_catv_tile_menu, as on the wall of the collection), none of the screen; on a movie not
-// on the disk, a part of no pair, the button: none.
+// of a title of the catalog (mel_catv_tile_menu, as on the wall of the collection: of no IMDb and no TMDB those of the
+// row), none of the screen; on a movie not on the disk, a part of no item of a title (a pair none), the button: none.
 /**
  * @param string $url
  * @param MelCvState $st

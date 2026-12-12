@@ -12,7 +12,7 @@
 // the last column (and the last tile) onto the mark of the tile in focus, ↑/↓ (P+/P- by 5) along the marks, ENTER - the
 // wall to the first title of the mark, ← too when the mark is another than the one of the tile, else back to that tile,
 // the wall as it was (no jump on each ↑/↓: a new window costs 0.25-0.6 s of posters on the Dune). ENTER on a
-// tile: the own card of its pair, of a title of no IMDb and no TMDB the card of the Dune (mel_cv_enter); on the order -
+// tile: the own card of its pair, of a title of no IMDb and no TMDB the card of the Dune (mel_disk_enter); on the order -
 // the menu of the orders (the side panel of the kit, mel_cv_sort_menu: the wall from its start in the order chosen); on
 // «Наугад» - the card of a title of the wall not watched (mel_coll_random); on «Подобрать» - its panel
 // (view_coll_pick.php: the filter, the wall behind it anew on each check); on a franchise - its screen
@@ -40,7 +40,7 @@
 // mel_catv_invalidate, mel_catv_tile_menu, mel_catv_menu_join), view_coll_pick.php (mel_cv_pick_open, mel_cv_pick,
 // mel_cv_of_line, mel_cv_chip_label), view_my_list.php (mel_mlv_is_screen, mel_mlv_key_acts), view_coll_fr.php (the screen of a
 // franchise), disk_row.php
-// (mel_disk_enter, MEL_DISK_RID), catalog_card.php (mel_card_open, MEL_CARD_DELAY), links.php (mel_pg_links), view_gcomps.php
+// (mel_disk_enter, MEL_DISK_RID), catalog_card.php (MEL_CARD_DELAY), view_gcomps.php
 // (mel_gc_plural), kit_ovl.php (mel_ovl_slot, mel_ovl_drop), kit_panel.php (mel_kp_open), catalog.php (mel_cat_query),
 // playback.php (mel_replace_act), main.php. PHP 5.3.6, firmware API only. Types in the PHPDoc: phpstan-types.neon of the repository.
 
@@ -1028,27 +1028,6 @@ function mel_cv_change_act($ch, $json)
         ChangeGCompsActionData::sel_state => $json));
 }
 
-// ENTER on the tile of title $mid: the own card of its pair (mel_disk_enter of the row "На диске": no pair yet - of the
-// shell, else one request now); the Dune knows no IMDb and no TMDB of it (a pair none, of before or of that request) -
-// the card of the Dune (mel_card_open), not the error of the row.
-/**
- * @param string $mid
- * @param string $lang
- * @return MelAction
- */
-function mel_cv_enter($mid, $lang)
-{
-    $links = mel_pg_links();
-    $a = isset($links[$mid]['none']) ? null : mel_disk_enter($mid, $lang);
-    $links = mel_pg_links();
-    if (isset($links[$mid]['none']))
-    {
-        mel_log('collection screen: ENTER: the card of the Dune (no IMDb, no TMDB)');
-        return mel_card_open($mid);
-    }
-    return $a;
-}
-
 // RETURN back from screen $url: closed, no longer open (MelCv::$shown: not invalidated after the player); of a
 // franchise the movies of the server it kept and the state its tick left let go (MelCvFr: opened again - anew).
 /**
@@ -1235,7 +1214,7 @@ function mel_cv_search($url, $S, $q, $lang)
 }
 
 // «Наугад» on the wall of view $v: the card of a title of it not watched (mel_coll_random: the last ones not again, of
-// a franchise a part), opened as ENTER on its tile (mel_cv_enter); an empty wall - nothing.
+// a franchise a part), opened as ENTER on its tile (mel_disk_enter); an empty wall - nothing.
 /**
  * @param MelCollView $v
  * @param string $lang
@@ -1245,16 +1224,17 @@ function mel_cv_random($v, $lang)
 {
     $i = mel_coll_random($v);
     mel_log('collection screen: random' . ($i < 0 ? ': none' : ''));
-    return $i < 0 ? null : mel_cv_enter($v['recs'][$i]['mid'], $lang);
+    return $i < 0 ? null : mel_disk_enter($v['recs'][$i]['mid'], $lang);
 }
 
-// POP UP of screen $url of state $st of view $v: on a tile of a title of a pair (not none) the items of a title of the
-// catalog (mel_catv_tile_menu by its tile of the row "На диске", "disk:<movie_id>"), a separator, then those of the
-// screen - «Подобрать» (its panel), «Сортировка ›» (the menu of the orders), «Наугад» (not on an empty wall), «Поиск по
-// коллекции» (its dialog), «Сбросить фильтр» (mel_cv_filtered: the search too), then where the franchises fold
-// (mel_coll_foldable) and there is one - «Франшизы по частям» when they are folded, else «Франшизы одной плиткой»
-// (mel_cv_fold); on a franchise, a title of no IMDb and no TMDB (its tile of the row none:
-// mel_disk_tile_of), the buttons and the chips, «Сбросить фильтр» of no title, the column: those of the screen alone.
+// POP UP of screen $url of state $st of view $v: on a tile of a title the items of a title of the catalog
+// (mel_catv_tile_menu by its tile of the row "На диске", "disk:<movie_id>"; of no IMDb and no TMDB those of the row,
+// mel_disk_no_ids, owner 12.12.2026; a pair none: none), a separator, then those of the screen - «Подобрать» (its
+// panel), «Сортировка ›» (the menu of the orders), «Наугад» (not on an empty wall), «Поиск по коллекции» (its dialog),
+// «Сбросить фильтр» (mel_cv_filtered: the search too), then where the franchises fold (mel_coll_foldable) and there is
+// one - «Франшизы по частям» when they are folded, else «Франшизы одной плиткой» (mel_cv_fold); on a franchise, a
+// title of no item of a title, the buttons and the chips, «Сбросить фильтр» of no title, the column: those of the
+// screen alone.
 // An empty collection (no buttons, no panel on the screen): none. The screen of a franchise: mel_cv_fr_menu.
 /**
  * @param string $url
@@ -1457,13 +1437,13 @@ function mel_cv_input($in, $control)
             mel_log('collection screen: ENTER on a franchise, its screen');
             return mel_catv_open_act(MEL_CV_FR_URL . substr($it, 2), mel_cv_title($v['fr'][$it]['title']));
         }
-        return mel_cv_enter($v['recs'][$it]['mid'], $lang);
+        return mel_disk_enter($v['recs'][$it]['mid'], $lang);
     }
     if ($do === 'continue')
     {
         $i = mel_coll_fr_next($v, $S['fr']);
         mel_log('collection screen: franchise: «Продолжить»' . ($i < 0 ? ': none' : ''));
-        return $i < 0 ? null : mel_cv_enter($v['recs'][$i]['mid'], $lang);
+        return $i < 0 ? null : mel_disk_enter($v['recs'][$i]['mid'], $lang);
     }
     if ($do === 'sort')
         return mel_cv_sort_menu($url, $S, $raw, $lang);
