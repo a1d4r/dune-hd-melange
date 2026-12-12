@@ -1336,15 +1336,20 @@ function mel_replace_act($media_url, $caption, $erase = 1)
 }
 
 // List $ns becomes the live one (Mel::$state), its screen "streams:<rid>"
-// replaces the list screen ($erase: as mel_replace_act).
+// replaces the list screen ($erase: as mel_replace_act) - that of the live list, of list $gone not live (its «Обновить»,
+// mel_list_reopen) when not ''.
 /**
  * @param MelState $ns
  * @param int $erase
+ * @param string $gone
  * @return MelAction
  */
-function mel_list_replace($ns, $erase = 1)
+function mel_list_replace($ns, $erase = 1, $gone = '')
 {
-    Mel::$state = $ns;
+    // In place of the screen of $gone the live list stays under it, as when a list opens (mel_list_set).
+    if ($gone !== '')
+        mel_list_rec_drop($gone);
+    mel_list_set($ns, $gone !== '' ? 'open' : 'replace');
     return mel_replace_act("streams:{$ns['rid']}", mel_ep_name($ns['movie'], $ns['s'], $ns['e']), $erase);
 }
 
@@ -1417,7 +1422,8 @@ function mel_flip_ep($seasons, $s, $e, $dir, $sp = array())
 // episode before or after it replaces the screen, as mel_finish does: "Back"
 // goes to the card, the old rid is outdated. Cursor on the release of the
 // current row (with the episode first), else on the line a list opens on; the group of the tier as it was.
-// An error: a dialog, the screen and the state stay as they were.
+// An error: a dialog, the screen and the state stay as they were. A list not live: the window "Список устарел"
+// (mel_list_gone_key).
 /**
  * @param stdClass $in
  * @return MelAction|null
@@ -1426,9 +1432,14 @@ function mel_flip($in)
 {
     $st = Mel::$state;
     $d = isset($in->d) && is_string($in->d) ? $in->d : '';
-    if (!$st || !isset($in->rid) || $in->rid !== $st['rid'] || ($d !== 'prev' && $d !== 'next'))
+    if (!$st || !isset($in->rid) || $in->rid !== $st['rid'])
     {
-        mel_log('flip: not a live list or a bad key, nothing');
+        mel_log('flip: not a live list');
+        return mel_list_gone_key($in);
+    }
+    if ($d !== 'prev' && $d !== 'next')
+    {
+        mel_log('flip: a bad key, nothing');
         return null;
     }
     if ($st['e'] < 1)
@@ -1450,7 +1461,7 @@ function mel_flip($in)
 // gc_refresh (MENU "Refresh") of a live list, a movie or an episode: the same
 // request anew, the screen replaced as by mel_flip, cursor on the same
 // release, else the line a list opens on; the group of the tier as it was. An error: a dialog, the screen and the state
-// stay as they were.
+// stay as they were. A list not live: the window "Список устарел" (mel_list_gone_key).
 /**
  * @param stdClass $in
  * @return MelAction|null
@@ -1460,8 +1471,8 @@ function mel_refresh($in)
     $st = Mel::$state;
     if (!$st || !isset($in->rid) || $in->rid !== $st['rid'])
     {
-        mel_log('refresh: not a live list, nothing');
-        return null;
+        mel_log('refresh: not a live list');
+        return mel_list_gone_key($in);
     }
     $cur = mel_gc_row_now($st, isset($in->parent_sel_state) ? $in->parent_sel_state : null);
     return mel_relist_screen($st, $st['s'], $st['e'], $cur, 'refresh: ' . mel_ep_tag($st), true,
@@ -1486,7 +1497,7 @@ function mel_choose($in)
     if (!$st || !isset($in->rid) || $in->rid !== $st['rid'])
     {
         mel_log('choose: not a live list');
-        return mel_error('err_list_expired');
+        return mel_list_gone($in);
     }
     if ($st['e'] < 1)
     {
@@ -1585,7 +1596,7 @@ function mel_download($in)
     if (!$st || !isset($in->rid) || $in->rid !== $st['rid'])
     {
         mel_log('download: not a live list');
-        return mel_error('err_list_expired');
+        return mel_list_gone($in);
     }
     if (Mel::$settings['no_torrents'])
         return mel_torrents_off($st['lang']);
@@ -1652,6 +1663,8 @@ function mel_relist($st, $s, $e, $hash)
     else
     {
         list($id, $cin) = mel_stream_ask($mv, $s, $e);
+        // A reply of releases as that of play_action: room for its tree first (mel_lists_trim, lists.php).
+        mel_lists_trim(true);
         $res = mel_fetch(Mel::$settings['base'], $id, $mv['series'], $cin, mel_mv_titles($mv));
     }
     if (isset($res['error']))
@@ -1820,13 +1833,31 @@ function mel_movie_load($key)
     $path = mel_movie_path($key);
     $d = $path !== '' && is_file($path) ? json_decode(strval(file_get_contents($path)), true) : null;
     $m = is_array($d) && isset($d['movie']) && is_array($d['movie']) ? $d['movie'] : null;
+    $mv = $m && $key !== '' && mel_str($m, 'dune_id') === $key ? mel_movie_valid($m, true) : null;
+    if (!$mv)
+        return null;
+    $r = array('movie' => $mv, 'lang' => mel_str($d, 'lang'));
+    Mel::$movies[$key] = $r;
+    return $r;
+}
+
+// Card $m as a file of tmp_dir has it (mel_movie_save, mel_list_rec_put) -> the card (MelMovie) of series $series, its
+// fields checked, lpv_key as mel_movie makes it; else null (a bad IMDb, TMDB or card of the Dune).
+/**
+ * @param array<mixed> $m
+ * @param bool $series
+ * @return MelMovie|null
+ */
+function mel_movie_valid($m, $series)
+{
     // No IMDb: a card of its TMDB (mel_rel_id) or of Lampac only (mel_play_action), of its card of the Dune.
     $imdb = mel_str($m, 'imdb');
     $tmdb = mel_str($m, 'tmdb');
-    if (!$m || $key === '' || mel_str($m, 'dune_id') !== $key || ($imdb !== '' && !preg_match('/^tt[0-9]{1,10}$/D', $imdb)) ||
-        ($tmdb !== '' && !preg_match('/^[0-9]{1,10}$/D', $tmdb)))
+    $dune_id = mel_str($m, 'dune_id');
+    if (($imdb !== '' && !preg_match('/^tt[0-9]{1,10}$/D', $imdb)) || ($tmdb !== '' && !preg_match('/^[0-9]{1,10}$/D', $tmdb)) ||
+        ($dune_id !== '' && !preg_match('/^' . MEL_DUNE_ID . '$/D', $dune_id)))
         return null;
-    $mv = array('series' => true, 'seasons' => array());
+    $mv = array('series' => $series, 'seasons' => array());
     foreach (array('imdb', 'dune_id', 'title', 'native', 'year', 'poster', 'fanart', 'rate_imdb') as $f)
         $mv[$f] = mel_str($m, $f);
     if ($tmdb !== '')
@@ -1848,9 +1879,13 @@ function mel_movie_load($key)
     $sp = mel_specials_valid(isset($m['specials']) ? $m['specials'] : null);
     if ($sp)
         $mv['specials'] = $sp;
-    $r = array('movie' => $mv, 'lang' => mel_str($d, 'lang'));
-    Mel::$movies[$key] = $r;
-    return $r;
+    $en = mel_str($m, 'en');
+    if ($en !== '')
+        $mv['en'] = $en;
+    // No card of the Dune and no IMDb: the key of the card of its TMDB (mel_movie).
+    if ($imdb === '' && $dune_id === '' && $tmdb !== '')
+        $mv['lpv_key'] = ($series ? 'tmdbtv:' : 'tmdb:') . $tmdb;
+    return $mv;
 }
 
 // Operation $op (get_vod_stream_url, get_vod_stream_info; '' - lazy_reply anew, mel_lazy_replied) of lazy episode $pb
@@ -2175,6 +2210,8 @@ function mel_next_fetch($key, $s, $e)
         return array('error' => Mel::$settings['own'] ? 'err_set_address_own' : 'err_set_address', 'detail' => '',
             'lang' => $saved['lang'], 'errors' => mel_no_errors());
     list($id, $cin) = mel_stream_ask($mv, $s, $e);
+    // A reply of releases as that of play_action: room for its tree first (mel_lists_trim, lists.php).
+    mel_lists_trim(true);
     $res = mel_fetch(Mel::$settings['base'], $id, true, $cin);
     if (isset($res['error']))
         return array('error' => $res['error'], 'detail' => $res['detail'], 'lang' => $saved['lang'],

@@ -64,6 +64,10 @@ define('MEL_MAX_ROWS', 500);
 // json_decode takes ~9.5 MB a MB of it, a 6 MB reply peaks at ~78 MB of the
 // 128 MB limit (64-bit PHP, play_action -> get_folder_view).
 define('MEL_MAX_BYTES', 6291456);
+// The lists remembered (Mel::$lists) with the live one at most, and memory_get_usage() over which the oldest of them go
+// sooner (the owner 12.12.2026).
+define('MEL_LISTS_MAX', 5);
+define('MEL_LISTS_MEM', 64 * 1048576);
 // $err of mel_http_get for a reply over its $max bytes.
 define('MEL_HTTP_TOO_BIG', 'reply over the size limit');
 define('MEL_PLUGIN', 'melange');
@@ -157,13 +161,31 @@ require_once dirname(__FILE__) . '/view_person.php';
 require_once dirname(__FILE__) . '/deep_link.php';
 // The colour keys in a row.
 require_once dirname(__FILE__) . '/egg.php';
+// The lists remembered and the records of the lists: «Обновить» of the window "Список устарел".
+require_once dirname(__FILE__) . '/lists.php';
 
 class Mel
 {
-    // The last stream list. Memory of php_server only: stream URLs carry
-    // tokens and never go to a file. After a server restart the list expires.
+    // The live stream list: that of the screen of the last input of a list (mel_list_in). Memory of php_server only:
+    // stream URLs carry tokens and never go to a file. After a server restart the list expires.
     /** @var MelState|null */
     public static $state = null;
+    // The other lists whose screens the shell may still keep (RETURN to one of them makes it live, mel_list_take):
+    // rid => serialize() of its MelState, the oldest first (mel_lists_flush, mel_lists_trim). Strings, not arrays: a
+    // list of 500 rows is ~20 MB as an array, ~2.6 MB as a string. Memory of php_server only, as Mel::$state.
+    /** @var array<string, string> */
+    public static $lists = array();
+    // The rid of the live list whose screen get_folder_view showed: only such a list is remembered when another one
+    // becomes live (mel_list_set). '' none.
+    public static $shown = '';
+    // The list live before, remembered at the end of the call (mel_lists_flush): serialized after the reply, the
+    // rows of a reply read gone by then. null none.
+    /** @var MelState|null */
+    public static $park = null;
+    // The records of the lists for «Обновить» of their screens gone (lists.php): rid => MelListRec, the oldest first, at
+    // most MEL_LIST_RECS; the same in tmp_dir. No rows, no links.
+    /** @var array<string, MelListRec> */
+    public static $list_recs = array();
     // Settings of the operation (mel_settings_load): 'base' - base URL of the
     // manifest (the own config, else the config made on the chosen server), '' when none; 'jrs' - mel_jacred_list(): the chosen JacRed,
     // then MEL_JACRED_DEFAULT (keys of mel_jacred_conf() + 'builtin'); 'jrm' -
@@ -2150,7 +2172,10 @@ function mel_folder_view($media_url, $sel_state)
         return mel_cv_folder_view($media_url, $sel_state);
     $st = Mel::$state;
     if ($st && $media_url === 'streams:' . $st['rid'])
+    {
+        Mel::$shown = $st['rid'];
         return !empty($st['lp_on']) && isset($st['lp']) ? mel_lpv_folder_view($st, $sel_state) : mel_gc_folder_view($st, $sel_state);
+    }
     mel_log('folder view: list outdated');
     return mel_lines_view(array(mel_expired_item()));
 }
@@ -2419,6 +2444,8 @@ function mel_play_action($in, $hist = null, $src = '', $scr = null)
         return mel_no_address($lang);
 
     list($id, $cin) = mel_stream_ask($mv, $s, $e);
+    // The lists remembered of the oldest go while the tree of a reply would not fit memory_limit (lists.php).
+    mel_lists_trim(true);
     $res = mel_fetch(Mel::$settings['base'], $id, $mv['series'], $cin, mel_mv_titles($mv));
     $only = isset($res['error']) ? mel_errors_only_dialog($lang, $res) : null;
     if ($only)
@@ -2434,7 +2461,8 @@ function mel_play_action($in, $hist = null, $src = '', $scr = null)
         return mel_error($res['error'], $res['detail']);
 
     $st = mel_list_state($mv, $s, $e, $res['rows'], $lang, $res['errors']);
-    Mel::$state = $st;
+    // No screen yet: "Continue" may play it at once (the list then is not remembered); else mel_open_list.
+    mel_list_set($st, 'none');
 
     if ($resume)
     {
@@ -2509,7 +2537,7 @@ function mel_list_cursor($st, $hash)
 // Opens the list of $st.
 function mel_open_list($st)
 {
-    Mel::$state = $st;
+    mel_list_set($st, 'open');
     if (MEL_JACRED)
     {
         $st['rows'] = mel_jacred($st['rows'], $st['movie'], $st['s'], $st['e']);
@@ -3033,6 +3061,8 @@ function mel_handle_user_input($in)
         return mel_flip($in);
     if ($control === 'gc_refresh')
         return mel_refresh($in);
+    if ($control === 'gc_reopen')
+        return mel_list_reopen($in);
     if ($control === 'gc_sort')
         return mel_gc_sort($in);
     if ($control === 'gc_main')
@@ -3107,6 +3137,8 @@ class MelFw extends DunePluginFw
         if ($in && isset($ctx->op_type_code))
         {
             Mel::$t0 = microtime(true);
+            // The list of the screen of the input live first: back on a list opened before another one.
+            mel_list_in($ctx->op_type_code, $in);
             // Every focus move on the rows: memory only.
             if (!isset($in->control_id) || $in->control_id !== 'cat_info')
             {
@@ -3131,6 +3163,7 @@ class MelFw extends DunePluginFw
                 $data = mel_handle_user_input($in);
                 // An error or a message with Close over a screen of ours: its own dialog (mel_dlg_of).
                 $data = mel_dlg_of($in, isset($in->control_id) ? $in->control_id : null, $data);
+                $data = mel_lists_arm($in, $data);
                 // "next", "lp_next" and "lib_next", a lazy episode under the player (mel_lazy_action): its vod_play
                 // not sooner than MEL_NEXT_MIN (mel_lazy_hold; "lazy_reply" is held already: its reply kept by
                 // mel_lazy_url, anew by mel_lazy_replied; a start of "fb_tick" under the player by mel_fb_step); no
@@ -3179,6 +3212,7 @@ class MelFw extends DunePluginFw
             }
         }
         mel_net_call_end();
+        mel_lists_flush();
 
         $out = array(
             PluginOutputData::has_data => !is_null($data),

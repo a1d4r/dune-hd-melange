@@ -54,6 +54,11 @@ class MelLpv
     // The balancers by quality (mel_lpv_qsort), null not read yet.
     /** @var bool|null */
     public static $qsort = null;
+    // mel_lp_now() of the start of the last search of php_server that put in a list (mel_lpv_result), null none:
+    // «Обновить» of a list, live (mel_lpv_refresh) or not (mel_list_reopen), not within MEL_LPV_REFRESH s of it
+    // (mel_lpv_refresh_wait).
+    /** @var float|null */
+    public static $searched = null;
 }
 
 // "Онлайн" for card $mv, episode $e of season $s (-1: none): a Lampac in the settings; of a series
@@ -1595,9 +1600,9 @@ function mel_lpv_errors_of($st)
 
 // --- MENU and the keys of the lists.
 
-// lp_refresh ("Обновить") of the online list $st: a new search, not within MEL_LPV_REFRESH s of
-// the last one (a message then); $scr, the record of its screen: the wait window of ours over it (mel_lpv_search_open;
-// "Повторить" of its window of no answer: lp_refresh again).
+// lp_refresh ("Обновить") of the online list $st: a new search, not within MEL_LPV_REFRESH s of its search nor of the
+// last one of php_server (mel_lpv_refresh_wait; a message then); $scr, the record of its screen: the wait window of ours
+// over it (mel_lpv_search_open; "Повторить" of its window of no answer: lp_refresh again).
 /**
  * @param MelState $st
  * @param MelOvlScreen|null $scr
@@ -1605,16 +1610,31 @@ function mel_lpv_errors_of($st)
  */
 function mel_lpv_refresh($st, $scr = null)
 {
-    $wait = (int) ceil(MEL_LPV_REFRESH - (mel_lp_now() - $st['lp']['t']));
-    if ($wait > 0)
-    {
-        mel_log("lampac: refresh in $wait s");
-        // Not an error (owner 27.11.2026): the hourglass in grey, Close.
-        return mel_ask(mel_lpv_tr($st['lang'], 'lp_refresh_wait', array('n' => $wait)), array(), 'k_icon_hourglass', '',
-            array(mel_btn_close($st['lang'])));
-    }
+    $wait = mel_lpv_refresh_wait($st['lang'], $st['lp']['t']);
+    if ($wait !== null)
+        return $wait;
     return mel_lpv_search_open($st, 'replace', array('scr' => $scr, 'retry' => mel_gc_act('lp_refresh', $st['rid']),
         'other_src' => mel_gc_src_menu_act($st)));
+}
+
+// «Обновить» of an online list, live (mel_lpv_refresh) or not (mel_list_reopen), within MEL_LPV_REFRESH s of the later
+// of its search ($since, null none: the list not live, its record only) and the last search of php_server
+// (MelLpv::$searched; a search of another list since - RETURN to this one): the window «Обновить можно через N с» in
+// language $lang - not an error (owner 27.11.2026): the hourglass in grey, Close; null: it may search now.
+/**
+ * @param string $lang
+ * @param float|null $since
+ * @return MelAction|null
+ */
+function mel_lpv_refresh_wait($lang, $since)
+{
+    $last = MelLpv::$searched !== null && ($since === null || MelLpv::$searched > $since) ? MelLpv::$searched : $since;
+    $wait = $last !== null ? (int) ceil(MEL_LPV_REFRESH - (mel_lp_now() - $last)) : 0;
+    if ($wait <= 0)
+        return null;
+    mel_log("lampac: refresh in $wait s");
+    return mel_ask(mel_lpv_tr($lang, 'lp_refresh_wait', array('n' => $wait)), array(), 'k_icon_hourglass', '',
+        array(mel_btn_close($lang)));
 }
 
 // lp_pick (ENTER) of the online list $st: the line of a balancer - folded or unfolded (mel_lpv_fold); the row "Ещё N" - the
@@ -1937,10 +1957,15 @@ function mel_lpv_input($in, $control)
         mel_log("lampac: $control of the screen the background replaced, not done");
         return null;
     }
+    if ($control === 'lp_reopen')
+        return mel_list_reopen($in);
     if (!$st || !isset($in->rid) || $in->rid !== $st['rid'])
     {
         mel_log("lampac: $control of no live list");
-        return $control === 'lp_move' ? null : mel_error('err_list_expired');
+        // The arrows too (the owner 13.12.2026), as gc_move; lp_wt_done is no key, it is done above.
+        if ($control === 'lp_move' || $control === 'lp_flip')
+            return mel_list_gone_key($in);
+        return in_array($control, mel_gc_own(), true) ? mel_list_gone($in) : mel_error('err_list_expired');
     }
     // A key of the list: no tick of the background in the quiet window after it.
     mel_lpv_eps_key();

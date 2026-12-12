@@ -92,7 +92,7 @@ parameters:
         # The search window between its ticks (MelLpv::$run, mel_lpv_search_open, online_search.php).
         # The view of the search so far in v, the poll of its replies (mel_lp_poll), more: the rows before "Ещё N" (-1: a new search);
         # card: true - the run of the wait window of ours over the own card (mel_lpv_wait_kit), its dialogs over it too.
-        MelLpRun: 'array{sid: string, st: MelState, base: string, how: string, back: bool, path: string, key: string, fail: string, phase: string, search: MelLpSearch|null, v: MelLpView, poll: MelLpPoll, more: int, retry: MelAction|null, other_src: MelAction|null, card?: bool}'
+        MelLpRun: 'array{sid: string, st: MelState, base: string, how: string, back: bool, path: string, key: string, fail: string, phase: string, search: MelLpSearch|null, v: MelLpView, poll: MelLpPoll, more: int, retry: MelAction|null, other_src: MelAction|null, card?: bool, gone?: string}'
         # What the search of a run shows (mel_lpv_search_view): the fields of a wait window (MelWaitTick) and the two lines
         # of the dialog of the shell.
         MelLpSearchView: 'array{stage: string, count: string, share: float, late: bool, shell_lines: array{string, string}}'
@@ -522,6 +522,10 @@ parameters:
         # The card of a playlist with lazy episodes (Mel::$movies,
         # mel_movie_save, mel_movie_load, playback.php).
         MelLazyMovie: 'array{movie: MelMovie, lang: string}'
+        # The record of a list for «Обновить» of its screen not live (Mel::$list_recs, mel_list_rec_put, lists.php): its
+        # card, episode, language, pair of profiles, the online list (lp) or the releases, the release (mel_row_rel) or the
+        # key of the online row under the cursor ('' none). No rows, no links.
+        MelListRec: 'array{movie: MelMovie, s: int, e: int, lang: string, prof: string, lp_prof: string, lp: bool, cur: string}'
         # The reply of a lazy episode kept for its lazy_reply (Mel::$lazy_reply,
         # mel_lazy_url, playback.php): its playback_url, microtime, the start of its
         # get_vod_stream_url (Mel::$t0, mel_lazy_hold), the action.

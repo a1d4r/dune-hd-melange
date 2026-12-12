@@ -33,11 +33,13 @@ define('MEL_LPV_FOUND_S', 15);
 // of ours a search ends by with no list, each run after the close: «Повторить» of no answer - the input that started
 // this search, again; «Другой источник» of nothing found - the submenu "Источник" over the list,
 // mel_gc_src_menu_act; none: «Закрыть» alone. Kept with the run whatever its window: the buttons are of the dialog of
-// ours alone, mel_lpv_end_msg - the window of the shell has «Закрыть» alone).
+// ours alone, mel_lpv_end_msg - the window of the shell has «Закрыть» alone), gone (with 'replace': the rid of the list
+// not live whose screen it replaces, mel_list_reopen; none - the live one). A search, not "Ещё N", that puts in a
+// list: its time MelLpv::$searched (mel_lpv_result).
 /**
  * @param MelState $st
  * @param string $how
- * @param array{back?: bool, path?: string, key?: string, fail?: string, more?: bool, redraw?: bool, scr?: MelOvlScreen|null, card?: bool, retry?: MelAction|null, other_src?: MelAction|null} $opt
+ * @param array{back?: bool, path?: string, key?: string, fail?: string, more?: bool, redraw?: bool, scr?: MelOvlScreen|null, card?: bool, retry?: MelAction|null, other_src?: MelAction|null, gone?: string} $opt
  * @return MelAction
  */
 function mel_lpv_search_open($st, $how, $opt = array())
@@ -76,6 +78,8 @@ function mel_lpv_search_open($st, $how, $opt = array())
         'other_src' => isset($opt['other_src']) ? $opt['other_src'] : null);
     if (!empty($opt['card']))
         $run['card'] = true;
+    if (!empty($opt['gone']))
+        $run['gone'] = $opt['gone'];
     // A window of before closed by RETURN of the shell (no lp_cancel): its end.
     mel_lpv_run_end();
     MelLpv::$redraw = !empty($opt['redraw']) ? array('sid' => $sid, 'st' => $st) : null;
@@ -700,6 +704,10 @@ function mel_lpv_result($run)
         $sel = $L[0]['i'];
     $v['gc'] = mel_lpv_put($v, $L, $sel);
     $v['gc_new'] = true;
+    // A search that puts in a list (no answer, nothing found: none; «Повторить» then searches at once): its start, the
+    // last search for «Обновить» (mel_lpv_refresh_wait). "Ещё N" is no search.
+    if ($run['more'] < 0)
+        MelLpv::$searched = $v['t'];
     $ns = $st;
     $ns['rid'] = mel_rid();
     $ns['lp'] = $v;
@@ -710,7 +718,7 @@ function mel_lpv_result($run)
         (mel_lpv_no_e($v, $v['rows'][$pin], mel_lpv_eps_done($v)) ? ' (hidden: no episode, near it)' : '') : ''));
     if ($run['how'] === 'open')
         return mel_lpv_open($ns);
-    return mel_list_replace($ns, $run['how'] === 'chosen' ? 3 : 1);
+    return mel_list_replace($ns, $run['how'] === 'chosen' ? 3 : 1, isset($run['gone']) ? $run['gone'] : '');
 }
 
 // List $ns the live one, its screen opened (over a card).
@@ -720,7 +728,7 @@ function mel_lpv_result($run)
  */
 function mel_lpv_open($ns)
 {
-    Mel::$state = $ns;
+    mel_list_set($ns, 'open');
     return array(
         GuiAction::handler_string_id => PLUGIN_OPEN_FOLDER_ACTION_ID,
         GuiAction::plugin_name => MEL_PLUGIN,
