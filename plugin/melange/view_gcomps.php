@@ -2180,9 +2180,9 @@ function mel_gc_scr_gone($rid, $control, $raw)
 function mel_gc_own()
 {
     return array('gc_move', 'gc_pick', 'gc_info', 'gc_menu', 'gc_flip', 'gc_sort', 'gc_refresh', 'gc_main', 'gc_src',
-        'gc_choose', 'gc_dl', 'gc_push', 'gc_ts', 'gc_via', 'gc_twin', 'gc_src_errs', 'gc_src_menu', 'lp_move', 'lp_pick', 'lp_menu', 'lp_flt_menu', 'lp_flt_done', 'lp_fold',
+        'gc_choose', 'gc_dl', 'gc_push', 'gc_ts', 'gc_via', 'gc_twin', 'gc_src_errs', 'gc_src_menu', 'gc_reopen', 'lp_move', 'lp_pick', 'lp_menu', 'lp_flt_menu', 'lp_flt_done', 'lp_fold',
         'lp_qsort', 'lp_flip', 'lp_choose', 'lp_refresh', 'lp_srcs_done', 'lp_wt_done', 'lp_push',
-        'lp_dl');
+        'lp_dl', 'lp_reopen');
 }
 
 // The record of the screen (mel_gc_scr) of the list of releases or the online list whose own input $in of control
@@ -2943,8 +2943,8 @@ function mel_gc_actions($st, $row)
 
 // gc_menu (MENU) of a list -> the panel "Действия" over its screen (mel_kp_open; mel_gc_actions), built for the row
 // under the cursor, the cursor kept as the last one of the list (the actions of the items come with no sel_state of
-// the shell). A screen of a lost list (replaced, php_server restarted): "Настройки Melange" only, in the language of
-// the live list, else of the shell; the record of that screen by its rid (mel_gc_scr_gone). No rid: nothing.
+// the shell). A screen of a list not live (replaced, php_server restarted): the window "Список устарел", as ENTER
+// (mel_list_gone; the owner 12.12.2026). No rid (no screen sends it): nothing.
 /**
  * @param stdClass $in
  * @return MelAction|null
@@ -2953,14 +2953,15 @@ function mel_gc_menu($in)
 {
     $st = Mel::$state;
     $raw = isset($in->parent_sel_state) ? $in->parent_sel_state : null;
-    if (!$st || !isset($in->rid) || $in->rid !== $st['rid'])
+    if (!isset($in->rid) || !is_string($in->rid) || $in->rid === '')
     {
-        mel_log('menu: list outdated, settings only');
-        $lang = $st ? $st['lang'] : mel_catv_lang();
-        $rid = isset($in->rid) && is_string($in->rid) ? $in->rid : '';
-        $tt = mel_gc_text($lang === 'ru' ? 'ru' : 'en');
-        return mel_kp_open(mel_gc_scr_gone($rid, 'gc_menu', $raw),
-            array('title' => $tt['actions'], 'groups' => array(array(mel_setup_item($lang)))));
+        mel_log('menu: no rid, nothing');
+        return null;
+    }
+    if (!$st || $in->rid !== $st['rid'])
+    {
+        mel_log('menu: list outdated');
+        return mel_list_gone($in);
     }
     list($scr, $sel) = mel_gc_scr_live($st, $raw, true);
     // The items of a release take its row; on the line of a group (-1) none of them.
@@ -3011,7 +3012,7 @@ function mel_gc_input($in)
     if ($in->control_id === 'gc_pick' || $in->control_id === 'gc_info')
     {
         if (!$live)
-            return mel_error('err_list_expired');
+            return mel_list_gone($in);
         // An empty list (mel_gc_src): no row to play or to show.
         if (!$st['rows'])
             return null;

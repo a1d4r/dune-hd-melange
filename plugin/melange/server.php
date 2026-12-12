@@ -625,7 +625,9 @@ function mel_srv_push($in)
     if (is_null($i) || !isset($servers[$k]) || $servers[$k]['type'] === 'mt')
     {
         mel_log('server: push of no live row or no such server');
-        return mel_error('err_list_expired');
+        $st = Mel::$state;
+        // The list not live (no row of it): «Обновить»; a server gone - the error alone.
+        return !$st || !isset($in->rid) || $in->rid !== $st['rid'] ? mel_list_gone($in) : mel_error('err_list_expired');
     }
     $st = Mel::$state;
     if (Mel::$settings['no_torrents'])

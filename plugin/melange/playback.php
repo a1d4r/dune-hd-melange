@@ -1336,15 +1336,17 @@ function mel_replace_act($media_url, $caption, $erase = 1)
 }
 
 // List $ns becomes the live one (Mel::$state), its screen "streams:<rid>"
-// replaces the list screen ($erase: as mel_replace_act).
+// replaces the list screen ($erase: as mel_replace_act) - that of the live list, of list $gone not live (its «Обновить»,
+// mel_list_reopen) when not ''.
 /**
  * @param MelState $ns
  * @param int $erase
+ * @param string $gone
  * @return MelAction
  */
-function mel_list_replace($ns, $erase = 1)
+function mel_list_replace($ns, $erase = 1, $gone = '')
 {
-    mel_list_set($ns, 'replace');
+    mel_list_set($ns, $gone !== '' ? 'reopen' : 'replace', $gone);
     return mel_replace_act("streams:{$ns['rid']}", mel_ep_name($ns['movie'], $ns['s'], $ns['e']), $erase);
 }
 
@@ -1486,7 +1488,7 @@ function mel_choose($in)
     if (!$st || !isset($in->rid) || $in->rid !== $st['rid'])
     {
         mel_log('choose: not a live list');
-        return mel_error('err_list_expired');
+        return mel_list_gone($in);
     }
     if ($st['e'] < 1)
     {
@@ -1585,7 +1587,7 @@ function mel_download($in)
     if (!$st || !isset($in->rid) || $in->rid !== $st['rid'])
     {
         mel_log('download: not a live list');
-        return mel_error('err_list_expired');
+        return mel_list_gone($in);
     }
     if (Mel::$settings['no_torrents'])
         return mel_torrents_off($st['lang']);
@@ -1820,13 +1822,29 @@ function mel_movie_load($key)
     $path = mel_movie_path($key);
     $d = $path !== '' && is_file($path) ? json_decode(strval(file_get_contents($path)), true) : null;
     $m = is_array($d) && isset($d['movie']) && is_array($d['movie']) ? $d['movie'] : null;
+    $mv = $m && $key !== '' && mel_str($m, 'dune_id') === $key ? mel_movie_valid($m, true) : null;
+    if (!$mv)
+        return null;
+    $r = array('movie' => $mv, 'lang' => mel_str($d, 'lang'));
+    Mel::$movies[$key] = $r;
+    return $r;
+}
+
+// Card $m as a file of tmp_dir has it (mel_movie_save, mel_list_key_put) -> the card (MelMovie) of series $series, its
+// fields checked: no en, no lpv_key; else null.
+/**
+ * @param array<mixed> $m
+ * @param bool $series
+ * @return MelMovie|null
+ */
+function mel_movie_valid($m, $series)
+{
     // No IMDb: a card of its TMDB (mel_rel_id) or of Lampac only (mel_play_action), of its card of the Dune.
     $imdb = mel_str($m, 'imdb');
     $tmdb = mel_str($m, 'tmdb');
-    if (!$m || $key === '' || mel_str($m, 'dune_id') !== $key || ($imdb !== '' && !preg_match('/^tt[0-9]{1,10}$/D', $imdb)) ||
-        ($tmdb !== '' && !preg_match('/^[0-9]{1,10}$/D', $tmdb)))
+    if (($imdb !== '' && !preg_match('/^tt[0-9]{1,10}$/D', $imdb)) || ($tmdb !== '' && !preg_match('/^[0-9]{1,10}$/D', $tmdb)))
         return null;
-    $mv = array('series' => true, 'seasons' => array());
+    $mv = array('series' => $series, 'seasons' => array());
     foreach (array('imdb', 'dune_id', 'title', 'native', 'year', 'poster', 'fanart', 'rate_imdb') as $f)
         $mv[$f] = mel_str($m, $f);
     if ($tmdb !== '')
@@ -1848,9 +1866,7 @@ function mel_movie_load($key)
     $sp = mel_specials_valid(isset($m['specials']) ? $m['specials'] : null);
     if ($sp)
         $mv['specials'] = $sp;
-    $r = array('movie' => $mv, 'lang' => mel_str($d, 'lang'));
-    Mel::$movies[$key] = $r;
-    return $r;
+    return $mv;
 }
 
 // Operation $op (get_vod_stream_url, get_vod_stream_info; '' - lazy_reply anew, mel_lazy_replied) of lazy episode $pb

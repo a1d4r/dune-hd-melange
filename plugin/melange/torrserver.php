@@ -1589,7 +1589,12 @@ function mel_ts_menu($in)
 {
     $st = Mel::$state;
     $i = isset($in->i) && is_string($in->i) && preg_match('/^[0-9]{1,3}$/D', $in->i) ? intval($in->i) : -1;
-    if (!$st || !isset($in->rid) || $in->rid !== $st['rid'] || !isset($st['rows'][$i]) || $st['rows'][$i]['hash'] === '')
+    if (!$st || !isset($in->rid) || $in->rid !== $st['rid'])
+    {
+        mel_log('ts: menu of no live list');
+        return mel_list_gone($in);
+    }
+    if (!isset($st['rows'][$i]) || $st['rows'][$i]['hash'] === '')
     {
         mel_log('ts: menu of no live row with infoHash');
         return mel_error('err_list_expired');

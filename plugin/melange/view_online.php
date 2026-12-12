@@ -54,6 +54,10 @@ class MelLpv
     // The balancers by quality (mel_lpv_qsort), null not read yet.
     /** @var bool|null */
     public static $qsort = null;
+    // mel_lp_now() of the last search of php_server (mel_lpv_search_open), null none: «Обновить» of a list not live
+    // (mel_list_reopen) not within MEL_LPV_REFRESH s of it.
+    /** @var float|null */
+    public static $searched = null;
 }
 
 // "Онлайн" for card $mv, episode $e of season $s (-1: none): a Lampac in the settings; of a series
@@ -1937,10 +1941,14 @@ function mel_lpv_input($in, $control)
         mel_log("lampac: $control of the screen the background replaced, not done");
         return null;
     }
+    if ($control === 'lp_reopen')
+        return mel_list_reopen($in);
     if (!$st || !isset($in->rid) || $in->rid !== $st['rid'])
     {
         mel_log("lampac: $control of no live list");
-        return $control === 'lp_move' ? null : mel_error('err_list_expired');
+        if ($control === 'lp_move')
+            return null;
+        return in_array($control, mel_gc_own(), true) ? mel_list_gone($in) : mel_error('err_list_expired');
     }
     // A key of the list: no tick of the background in the quiet window after it.
     mel_lpv_eps_key();

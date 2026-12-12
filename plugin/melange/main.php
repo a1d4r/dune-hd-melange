@@ -161,6 +161,8 @@ require_once dirname(__FILE__) . '/view_person.php';
 require_once dirname(__FILE__) . '/deep_link.php';
 // The colour keys in a row.
 require_once dirname(__FILE__) . '/egg.php';
+// The records of the lists: «Обновить» of the window "Список устарел".
+require_once dirname(__FILE__) . '/lists.php';
 
 class Mel
 {
@@ -183,6 +185,10 @@ class Mel
     // The rid of an online list made live by a key of its screen (mel_list_take): that key arms its timer of the
     // background again, stopped while the list was not live (mel_lists_arm). '' none.
     public static $arm = '';
+    // The records of the lists for «Обновить» of their screens gone (lists.php): rid => MelListKey, the oldest first, at
+    // most MEL_LIST_KEYS; the same in tmp_dir. No rows, no links.
+    /** @var array<string, MelListKey> */
+    public static $list_keys = array();
     // Settings of the operation (mel_settings_load): 'base' - base URL of the
     // manifest (the own config, else the config made on the chosen server), '' when none; 'jrs' - mel_jacred_list(): the chosen JacRed,
     // then MEL_JACRED_DEFAULT (keys of mel_jacred_conf() + 'builtin'); 'jrm' -
@@ -2535,27 +2541,37 @@ function mel_open_list($st)
 
 // List $ns the live one (Mel::$state): the one place of a new rid there. $how - how its screen comes: 'open' over that
 // of the list live before (mel_open_list, mel_lpv_open), 'none' - no screen (mel_play_action before "Continue",
-// mel_lpv_no_releases): the list before is remembered if its screen was shown (Mel::$shown; mel_lists_flush);
-// 'replace' - in place of the screen of the list before (mel_list_replace): that one is gone, its rid outdated. The
-// same rid: only written.
+// mel_lpv_no_releases), 'take' - remembered, back on its screen (mel_list_take): the list before is remembered if its
+// screen was shown (Mel::$shown; mel_lists_flush), its record (lists.php) anew if its cursor moved; 'replace' - in
+// place of the screen of the list before (mel_list_replace): that one is gone, its rid outdated, its record dropped;
+// 'reopen' - in place of the screen of list $gone not live (mel_list_reopen): that record dropped, the list before as
+// by 'open'. The same rid: only written. A screen opened or replaced: the record of $ns (mel_list_key_put).
 /**
  * @param MelState $ns
  * @param string $how
+ * @param string $gone
  * @return void
  */
-function mel_list_set($ns, $how)
+function mel_list_set($ns, $how, $gone = '')
 {
     $st = Mel::$state;
     if ($st && $st['rid'] !== $ns['rid'])
     {
         if ($how !== 'replace' && Mel::$shown === $st['rid'])
         {
+            mel_list_key_moved($st);
             mel_lists_flush();
             Mel::$park = $st;
         }
+        if ($how === 'replace')
+            mel_list_key_drop($st['rid']);
         Mel::$shown = '';
         Mel::$arm = '';
     }
+    if ($how === 'reopen')
+        mel_list_key_drop($gone);
+    if (in_array($how, array('open', 'replace', 'reopen'), true) && !isset(Mel::$list_keys[$ns['rid']]))
+        mel_list_key_put($ns, mel_list_key_cur($ns));
     Mel::$state = $ns;
 }
 
@@ -2580,7 +2596,7 @@ function mel_list_take($rid, $arm)
         return;
     }
     /** @var MelState $st */
-    mel_list_set($st, 'open');
+    mel_list_set($st, 'take');
     Mel::$shown = $rid;
     Mel::$arm = $arm ? $rid : '';
     mel_log(sprintf('list: %s from LRU, %d bytes, %d ms', $rid, strlen($s), round((microtime(true) - $t) * 1000)));
@@ -3183,6 +3199,8 @@ function mel_handle_user_input($in)
         return mel_flip($in);
     if ($control === 'gc_refresh')
         return mel_refresh($in);
+    if ($control === 'gc_reopen')
+        return mel_list_reopen($in);
     if ($control === 'gc_sort')
         return mel_gc_sort($in);
     if ($control === 'gc_main')
