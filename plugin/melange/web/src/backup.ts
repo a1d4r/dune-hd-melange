@@ -1,7 +1,7 @@
 // The backup of the settings (#bak): "Save to a file" is a link of PHP (a=export, an attachment). "Load from a file"
 // reads the file here (FileReader: no upload, $_FILES is not proven on the Dune), asks, posts its text (a=import) and
 // opens the page again with the values imported - by the link of the file if it holds another one (web_token, 0.51.0).
-// No FileReader: the box stays hidden.
+// No FileReader: the box stays hidden. "Load from a file" waits while a speed test goes (testing): the page goes anew.
 
 import { type Api, importBody, isObject } from "./api";
 import { byId, DATA, ID, type Page } from "./dom";
@@ -22,7 +22,7 @@ function otherLink(text: string, action: string | null): boolean {
   return typeof token === "string" && /^[0-9a-f]{32}$/.test(token) && action !== "settings?t=" + token;
 }
 
-export function setupBackup(page: Page, api: Api, lock: Lock): void {
+export function setupBackup(page: Page, api: Api, lock: Lock, testing: () => boolean): void {
   const { doc, texts } = page;
   if (typeof FileReader !== "function") return;
   const button = byId<HTMLButtonElement>(doc, ID.backupButton),
@@ -30,7 +30,7 @@ export function setupBackup(page: Page, api: Api, lock: Lock): void {
     results = byId(doc, ID.backupResult);
   const max = Number(input.getAttribute(DATA.max)) || 0;
   byId(doc, ID.backupImport).hidden = false;
-  lock.hold(button);
+  lock.hold(button, testing);
 
   function send(text: string): void {
     const body = importBody(text);

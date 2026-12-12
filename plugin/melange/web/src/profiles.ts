@@ -5,7 +5,7 @@
 // while there are fewer than max, else the line of the sources full; one source alone - "+ Add source" only, at the end
 // of #src. A link is followed always, the changes not saved are lost then. "Make it the main one" (a=profile_main; not
 // of the main one) and "Delete" (a=profile_del, asked first; not of the last one) - of a saved source only, disabled
-// while the form has something to save; done - the page anew (of it; deleted - of the main one). After a save that
+// while the form has something to save or a speed test goes (testing); done - the page anew (of it; deleted - of the main one). After a save that
 // stayed on the page: the id of the answer in the fields of the save (prof, prof_from) and the address, the list of
 // the answer; after the config of the server (aio_sync) - its list.
 
@@ -31,7 +31,7 @@ const pageOf = (action: string, p: string, from = "") =>
   action + "&p=" + encodeURIComponent(p) + (from ? "&from=" + encodeURIComponent(from) : "") + "#src";
 
 // null: no editor on the page (a page of before v2).
-export function setupProfiles(page: Page, api: Api, lock: Lock, bar: Bar, data: unknown): Profiles | null {
+export function setupProfiles(page: Page, api: Api, lock: Lock, bar: Bar, data: unknown, testing: () => boolean): Profiles | null {
   const { doc, form, texts } = page;
   if (!doc.getElementById(EDITOR.block)) return null;
   // The list (with its buttons) or the box of "+ Add source" alone: PHP made the one of the page.
@@ -113,7 +113,7 @@ export function setupProfiles(page: Page, api: Api, lock: Lock, bar: Bar, data: 
   if (buttons) {
     const main = byId<HTMLButtonElement>(doc, EDITOR.main),
       del = byId<HTMLButtonElement>(doc, EDITOR.del);
-    for (const button of [main, del]) lock.hold(button, () => bar.pending());
+    for (const button of [main, del]) lock.hold(button, () => bar.pending() || testing());
     main.addEventListener("click", () => {
       const p = current();
       if (p) act(main, () => api.profileMain(p.id), () => pageOf(action, p.id));

@@ -2,7 +2,7 @@
 
 import { afterEach, describe, expect, test } from "bun:test";
 import { readdirSync, readFileSync } from "fs";
-import { AIO_SERVER_RADIOS, CLS, DATA, EDITOR, ID, JACRED_RADIOS, NAME, RADIO_GROUP, ROWS, SERVER_BLOCK, SERVER_CHECK_FIELD, SERVER_FIELD, VALUE } from "../src/dom";
+import { AIO_SERVER_RADIOS, CLS, DATA, EDITOR, ID, JACRED_RADIOS, NAME, RADIO_GROUP, ROWS, SERVER_BLOCK, SERVER_CHECK_FIELD, SERVER_FIELD, SPEED, VALUE } from "../src/dom";
 import { TEXT_KEYS, type Texts } from "../src/i18n";
 import { cleanup, FIXTURES, open } from "./harness";
 
@@ -25,10 +25,23 @@ const PLACEHOLDERS: Partial<Record<keyof Texts, string[]>> = {
   profileDeleteConfirm: ["%s"],
   profileDeleteMain: ["%s"],
   logCode: ["%s"],
+  speedCheckingOf: ["%d", "%d"],
+  speedLeft: ["%d"],
+  speedMbps: ["%d"],
+  speedNet: ["%s"],
+  speedNetOf: ["%s"],
+  speedCurrent: ["%s"],
+  speedSetErr: ["%s"],
+  speedOthers: ["%d"],
+  speedTbAll: ["%d"],
+  speedTbAllOne: ["%d"],
+  speedRange: ["%s"],
+  speedRdPartOne: ["%d", "%d"],
+  speedRdPart: ["%d", "%d"],
 };
 
-// Made by the script, not by PHP: "Duplicate", the "on" state of an eye, the mark of an error.
-const SCRIPT_CLASSES: string[] = [CLS.serverDup, CLS.on, CLS.bad];
+// Made by the script, not by PHP: "Duplicate", the "on" state of an eye, the mark of an error, the red of an error (speed).
+const SCRIPT_CLASSES: string[] = [CLS.serverDup, CLS.on, CLS.bad, CLS.no, CLS.runList, CLS.others, CLS.gap];
 // Made by PHP only on a page with errors of a save (#msg): the own fields with one shown.
 const ERROR_CLASSES: string[] = [CLS.ownOpen];
 
@@ -232,6 +245,26 @@ describe.each([...FIXTURES])("%s", (name) => {
     expect(doc.querySelectorAll("." + CLS.eye + "[" + DATA.eyeFor + "=" + ID.confPass + "]").length).toBe(1);
   });
 
+  test("speed: the line of each test on #speed, the parts of each test on its screen; the line on the main screen, the buttons and the links under the keys (in the box of the key) hidden without the script; #init.speed - the names of the servers", () => {
+    const { doc, init } = open(name, { start: false });
+    expect(doc.getElementById("rspeed")!.hidden).toBe(true);
+    for (const test of Object.values(SPEED)) {
+      expect(doc.querySelectorAll("section#speed a.row#r" + test.screen + "[href='#" + test.screen + "'] #d" + test.screen + ".dot.none").length).toBe(1);
+      expect(doc.querySelectorAll("#r" + test.screen + " #v" + test.screen).length).toBe(1);
+      for (const id of [test.phrase, test.out, test.button, test.left])
+        expect([id, doc.querySelectorAll("#" + id).length, doc.getElementById(id)!.closest("section")!.id]).toEqual([id, 1, test.screen]);
+      expect([doc.getElementById(test.button)!.tagName, doc.getElementById(test.button)!.hidden, doc.getElementById(test.left)!.hidden]).toEqual(["BUTTON", true, true]);
+      if (test.link) {
+        const link = doc.getElementById(test.link)!;
+        expect([link.hidden, link.parentElement!.id, link.querySelector("a")!.getAttribute("href")]).toEqual([true, test.link === SPEED.rd.link ? ID.rdBox : ID.tbBox, "#" + test.screen]);
+      }
+    }
+    const speed = init.speed as { rd: [string, string][]; tb: Record<string, string> };
+    expect(speed.rd.map(([id]) => id)).toEqual(["ams", "rbx", "cf"]);
+    expect(Object.keys(speed.tb).length).toBe(17);
+    expect([...speed.rd.map(([, n]) => n), ...Object.values(speed.tb)].every((n) => typeof n === "string" && n !== "")).toBe(true);
+  });
+
   test("the values of VALUE: own of the answer, the server and JacRed; none a mark of the template", () => {
     const { doc, form } = open(name, { start: false });
     expect([
@@ -246,7 +279,7 @@ describe.each([...FIXTURES])("%s", (name) => {
   test("every box the script writes a result or a message into: aria-live polite (a screen reader says it)", () => {
     const { doc } = open(name, { start: false });
     const ids = [ID.tsResult, ID.manifestResult, ID.aioOwnResult, ID.rdResult, ID.tbResult, ID.tmdbResult, ID.copyResult,
-      ID.jacredResult, ID.jacredSpeed, ID.saveResult, ID.message];
+      ID.jacredResult, ID.jacredSpeed, ID.saveResult, ID.message, ...Object.values(SPEED).map((test) => test.out)];
     const boxes = [...ids.map((id) => doc.getElementById(id)!), ...Array.from(doc.querySelectorAll("." + CLS.serverResult))];
     expect(boxes.length).toBe(ids.length + 5);
     for (const box of boxes) expect([box.id || box.className, box.getAttribute("aria-live")]).toEqual([box.id || box.className, "polite"]);
@@ -314,11 +347,13 @@ describe.each([...FIXTURES])("%s", (name) => {
     expect(hidden(doc.getElementById("mrk1")!.nextElementSibling!.closest(".choice")!)).toBe(false);
   });
 
-  test("the screens: each a section with a link back to #home, #home last, the bar after it", () => {
+  test("the screens: each a section with a link back to #home (the speed tests, right after #speed: to it), #home last, the bar after it", () => {
     const { doc, form } = open(name, { start: false });
     const screens = Array.from(form.querySelectorAll("section." + CLS.screen));
-    expect(screens.map((screen) => screen.id)).toEqual([...ROWS, "home"]);
-    for (const screen of screens.slice(0, -1)) expect(screen.querySelectorAll(":scope > a.back[href='#home']").length).toBe(1);
+    const tests: string[] = Object.values(SPEED).map((test) => test.screen);
+    expect(screens.map((screen) => screen.id)).toEqual([...ROWS.flatMap((row) => (row === "speed" ? [row, ...tests] : [row])), "home"]);
+    for (const screen of screens.slice(0, -1))
+      expect([screen.id, screen.querySelectorAll(":scope > a.back[href='#" + (tests.includes(screen.id) ? "speed" : "home") + "']").length]).toEqual([screen.id, 1]);
     expect(screens[screens.length - 1]!.nextElementSibling!.id).toBe(ID.bar);
     // The message of PHP above the form.
     expect(doc.getElementById(ID.message)!.nextElementSibling).toBe(form);

@@ -831,11 +831,11 @@ function mel_cgi_src($v)
         '<button type="button" data-k="tb" aria-pressed="false">TorBox</button></div><div id="rdbox">' .
         mel_cgi_input($f['rd'], mel_cgi_l('Ключ Real-Debrid', 'Real-Debrid key'), $v['rd'], mel_cgi_l('Где взять: ', 'Get it at ') .
             mel_cgi_link('https://real-debrid.com/apitoken', 'real-debrid.com/apitoken'), mel_cgi_chk('rdb', 'rdr')) .
-        '</div><button type="button" id="tbadd" class="lnk" hidden>' . mel_cgi_l('+ Добавить TorBox', '+ Add TorBox') .
+        mel_cgi_speed_link('rd', mel_cgi_l('Проверить скорость Real-Debrid ›', 'Check Real-Debrid speed ›')) . '</div><button type="button" id="tbadd" class="lnk" hidden>' . mel_cgi_l('+ Добавить TorBox', '+ Add TorBox') .
         '</button><div id="tbbox">' .
         mel_cgi_input($f['tb'], mel_cgi_l('Ключ TorBox', 'TorBox key'), $v['tb'], mel_cgi_l('Где взять: ', 'Get it at ') .
             mel_cgi_link('https://torbox.app/settings', 'torbox.app/settings'), mel_cgi_chk('tbb', 'tbr')) .
-        '</div><button type="button" id="rdadd" class="lnk" hidden>' . mel_cgi_l('+ Добавить Real-Debrid', '+ Add Real-Debrid') .
+        mel_cgi_speed_link('tb', mel_cgi_l('Проверить скорость и выбрать сервер ›', 'Check speed and choose a server ›')) . '</div><button type="button" id="rdadd" class="lnk" hidden>' . mel_cgi_l('+ Добавить Real-Debrid', '+ Add Real-Debrid') .
         '</button>' . mel_cgi_debrid_main($v) . mel_cgi_tpl($v, MEL_MODE_DEBRID) . '</div>' .
         '<div id="mp2p" class="xp"><p class="hint">' . mel_cgi_l('Ключ не нужен: фильмы качаются с раздачи и играют через TorrServer.',
         'No key needed: films are fetched from the swarm and play via TorrServer.') . '</p>' . mel_cgi_tpl($v, MEL_MODE_P2P) .
@@ -924,7 +924,8 @@ function mel_cgi_css()
 // Messages go in by textContent; #init has the texts (i18n), the defaults,
 // the configs of the servers by mode (confs) and the template for a new
 // config of each mode (tplNew), the source profiles (profiles: mel_cgi_profiles_data), the hidden titles (hidden:
-// mel_cgi_ht_data of $v['hidden'], settings.php puts it; none - an empty list); the script is
+// mel_cgi_ht_data of $v['hidden'], settings.php puts it; none - an empty list), the names of the servers of the speed
+// tests (speed: mel_cgi_speed_init); the script is
 // cgi/settings.js, built from web/ (none readable:
 // the page without it).
 function mel_cgi_js($v)
@@ -1009,15 +1010,17 @@ function mel_cgi_js($v)
         'logCode' => mel_cgi_l('Код: %s. Сообщите его разработчику.', 'Code: %s. Give it to the developer.'),
         'logCopied' => mel_cgi_l('Скопировано', 'Copied'),
         'logNotCopied' => mel_cgi_l('Не скопировалось: перепишите код выше', 'Not copied: copy the code above by hand')) +
-        // The lines of the main screen (mel_cgi_rows), the source profiles (lib/profiles.php).
-        mel_cgi_home_texts() + mel_cgi_profile_texts();
+        // The texts of "Скорость интернета" (lib/speed.php), the lines of the main screen (mel_cgi_rows), the source
+        // profiles (lib/profiles.php).
+        mel_cgi_speed_texts() + mel_cgi_home_texts() + mel_cgi_profile_texts();
     $js = dirname(dirname(__FILE__)) . '/settings.js';
     $js = is_readable($js) ? file_get_contents($js) : false;
     if (!is_string($js))
         return '';
     $init = json_encode(array('i18n' => $t, 'jacredDefault' => MEL_JACRED_DEFAULT,
         'tplNew' => array(MEL_MODE_DEBRID => $v['tpl_new'], MEL_MODE_P2P => $v['tpl_p2p_new']), 'confs' => mel_cgi_aio_confs($v),
-        'profiles' => $v['prof'], 'hidden' => isset($v['hidden']) ? $v['hidden'] : mel_cgi_ht_data('')));
+        'profiles' => $v['prof'], 'hidden' => isset($v['hidden']) ? $v['hidden'] : mel_cgi_ht_data(''),
+        'speed' => mel_cgi_speed_init()));
     // JSON_HEX_TAG for "<" (PHP 5.3 has none): no "</script>" or "<!--" in the element; "<" is only in strings.
     return '<script type="application/json" id="init">' . str_replace('<', '\\u003c', $init) . '</script><script>' .
         $js . '</script>';
@@ -1159,7 +1162,7 @@ function mel_cgi_form($t, $v, $errors, $saved, $imported = 0, $rows = false)
         mel_cgi_screen('dl', '<p class="sub">' . mel_cgi_l('На Дюне в списке раздач и в списке Lampac: Меню → «Скачать на сервер».',
             'On the Dune, in the list of releases and the Lampac list: Menu → "Download to server".') . '</p>' . mel_cgi_servers($v['servers'])) .
         mel_cgi_screen('adv', mel_cgi_toggle_cards('no_torrents', 'xt') . mel_cgi_markers_block($v) . mel_cgi_toggle_block('no_color_keys', $v)) .
-        mel_cgi_screen('bak', mel_cgi_backup($t, $v)) .
+        mel_cgi_screen('bak', mel_cgi_backup($t, $v)) . mel_cgi_speed_screens() .
         mel_cgi_screen('log', '<p class="sub">' . mel_cgi_l('С последнего включения Дюны; адреса и ключи скрыты — можно переслать разработчику.',
             'Since the Dune was last switched on; addresses and keys hidden: fine to send to the developer.') . '</p>' .
             '<a class="btn ghost" href="settings?t=' . mel_cgi_h($t) . '&amp;a=log">' . mel_cgi_l('Скачать лог', 'Download the log') . '</a>' .

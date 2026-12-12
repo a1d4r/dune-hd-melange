@@ -40,8 +40,11 @@ function mel_cgi_screens()
         'rows' => mel_cgi_l('Ряды каталога', 'Catalog rows'),
         'look' => mel_cgi_l('Внешний вид', 'Appearance'),
         'hide' => mel_cgi_l('Фильтр каталога', 'Catalog filter'),
-        'cfg' => 'AIOStreams', 'bak' => mel_cgi_l('Резервная копия', 'Backup'), 'log' => mel_cgi_l('Лог', 'Log'),
-        'about' => mel_cgi_l('О Melange', 'About Melange'));
+        'cfg' => 'AIOStreams', 'bak' => mel_cgi_l('Резервная копия', 'Backup'),
+        'speed' => mel_cgi_l('Скорость интернета', 'Internet speed'),
+        'yaspeed' => mel_cgi_l('Яндекс Интернетометр', 'Yandex Internetometer'),
+        'tbspeed' => mel_cgi_l('Скорость TorBox', 'TorBox speed'), 'rdspeed' => mel_cgi_l('Скорость Real-Debrid', 'Real-Debrid speed'),
+        'log' => mel_cgi_l('Лог', 'Log'), 'about' => mel_cgi_l('О Melange', 'About Melange'));
 }
 
 // The screen of the field name= $field of an error (mel_cgi_err): its scr
@@ -136,6 +139,7 @@ function mel_cgi_rows($v)
         // The age and the IMDb ratings (lib/hidden.php): their short names; a form back with a wrong value - all, any.
         'hide' => array('none', mel_cgi_hide_line($v['cat_age'], $v['cat_imdb_movie'], $v['cat_imdb_series'])),
         'bak' => array('none', mel_cgi_l('Настройки в файл и из файла', 'Settings to a file and back')),
+        'speed' => array('none', mel_cgi_l('Яндекс Интернетометр, TorBox, Real-Debrid', 'Yandex Internetometer, TorBox, Real-Debrid')),
         'log' => array('none', mel_cgi_l('С последнего включения Дюны', 'Since the Dune was switched on')),
         'about' => array('none', MEL_VERSION . ' · ' . mel_cgi_l('поддержать автора', 'support the author')));
 }
@@ -176,7 +180,8 @@ function mel_cgi_src_more($v)
 // shows it instead after the first save); else the state (#state, its
 // data-st: mel_cgi_state, one <p data-st> shown); then the lines of the
 // screens (#r<id>: the dot #d<id>, the value #v<id>; the line of #cfg, the
-// server, right under that of #src - class xm: not for the own config).
+// server, right under that of #src - class xm: not for the own config; that of
+// #speed hidden: the tests are by the script only, web/src/speed.ts shows it).
 function mel_cgi_home($v)
 {
     $scr = mel_cgi_screens();
@@ -205,7 +210,7 @@ function mel_cgi_home($v)
     $rows = mel_cgi_rows($v);
     $groups = array(mel_cgi_l('Просмотр', 'Watching') => array('src', 'cfg', 'voices', 'torr'),
         mel_cgi_l('Каталог', 'Catalog') => array('rows', 'look', 'hide'),
-        mel_cgi_l('Ещё', 'More') => array('dl', 'adv', 'bak', 'log', 'about'));
+        mel_cgi_l('Ещё', 'More') => array('dl', 'adv', 'bak', 'speed', 'log', 'about'));
     foreach ($groups as $h => $ids)
     {
         $out .= '<h3 class="gh">' . $h . '</h3><div class="list">';
@@ -215,11 +220,8 @@ function mel_cgi_home($v)
             if ($id === 'adv')
                 $val = '<span class="xn xt">' . mel_cgi_l('Торренты выключены', 'Torrents are off') . '</span>';
             $cls = array('cfg' => ' xm', 'voices' => ' xr');
-            $out .= '<a class="row' . (isset($cls[$id]) ? $cls[$id] : '') . '" id="r' . $id . '" href="#' . $id . '"><span class="dot' .
-                ($rows[$id][0] !== '' ? ' ' . $rows[$id][0] : '') . '" id="d' . $id . '"></span><span class="rt"><span class="t">' .
-                $scr[$id] . '</span><span class="v" id="v' . $id . '"' . ($id === 'src' && mel_cgi_src_more($v) !== '' ?
-                ' data-fixed="1"' : '') . '>' . $val .
-                '</span></span><span class="chev">›</span></a>';
+            $out .= mel_cgi_row($id, $rows[$id][0], $scr[$id], $val, $id === 'speed' ? ' hidden' : '',
+                isset($cls[$id]) ? $cls[$id] : '', $id === 'src' && mel_cgi_src_more($v) !== '' ? ' data-fixed="1"' : '');
         }
         $out .= '</div>';
     }
@@ -272,10 +274,21 @@ function mel_cgi_about($v)
         '</div>';
 }
 
-// A screen of the page: shown by :target (the CSS), back to #home.
-function mel_cgi_screen($id, $body)
+// A line of a list leading to screen $id (#r<id>, its dot #d<id> of class $dot, '' none; its value #v<id>): the title and
+// the value as HTML; $attr more attributes of the link, $cls more classes of it (' xm'), $vattr more of the value.
+function mel_cgi_row($id, $dot, $title, $val, $attr = '', $cls = '', $vattr = '')
+{
+    return '<a class="row' . $cls . '" id="r' . $id . '" href="#' . $id . '"' . $attr . '><span class="dot' .
+        ($dot !== '' ? ' ' . $dot : '') . '" id="d' . $id . '"></span><span class="rt"><span class="t">' . $title .
+        '</span><span class="v" id="v' . $id . '"' . $vattr . '>' . $val . '</span></span><span class="chev">›</span></a>';
+}
+
+// A screen of the page: shown by :target (the CSS), back to $back (another screen: by its title; the tests of #speed
+// back to it, web/src/speed.ts may lead TorBox and Real-Debrid back to #src).
+function mel_cgi_screen($id, $body, $back = 'home')
 {
     $scr = mel_cgi_screens();
-    return '<section id="' . $id . '" class="scr"><a class="back" href="#home">' . mel_cgi_l('‹ Настройки', '‹ Settings') .
-        '</a><h2>' . $scr[$id] . '</h2>' . $body . '</section>';
+    return '<section id="' . $id . '" class="scr"><a class="back" href="#' . $back . '">' .
+        ($back === 'home' ? mel_cgi_l('‹ Настройки', '‹ Settings') : '‹ ' . $scr[$back]) . '</a><h2>' . $scr[$id] . '</h2>' .
+        $body . '</section>';
 }

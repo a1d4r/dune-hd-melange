@@ -134,6 +134,57 @@ export const TEXT_KEYS = [
   "logCode",
   "logCopied",
   "logNotCopied",
+  // "Internet speed" (speed.ts): the button and the line on #speed while a test goes (%d of %d: of the requests of a
+  // service), the time left (%d: seconds), the button after it.
+  "speedChecking",
+  "speedCheckingOf",
+  "speedLeft",
+  "speedAgain",
+  // A speed: %d Mbps; what it is enough for - from 100, 25, 10 Mbps, less (speedScale).
+  "speedMbps",
+  "speedRemux",
+  "speedWebdl",
+  "speedHd",
+  "speedLow",
+  // The answers of Yandex Internetometer: the speed (%s: speedMbps), no connection at all, no data from its servers.
+  "speedNet",
+  "speedOffline",
+  "speedYaCut",
+  // The line of a test on #speed when the Dune did not answer (its screen says why: failureText).
+  "speedNoDune",
+  // The tests of TorBox and Real-Debrid (speedsrv.ts). The line of Yandex in them (%s: speedMbps); a server not loading,
+  // not responding.
+  "speedNetOf",
+  "speedCut",
+  "speedOff",
+  // TorBox: the fastest server, the one of the account (%s: its name) and its mark after a name; "Choose this server",
+  // while it goes, done, its error (%s: an HTTP code, a code of TorBox, curl N; ...Fail: none of them); instead of it with no key (and the
+  // link to #src).
+  "speedFastest",
+  "speedCurrent",
+  "speedCurMark",
+  "speedChoose",
+  "speedSaving",
+  "speedChanged",
+  "speedSetErr",
+  "speedSetFail",
+  "speedNoKey",
+  "speedEnterKey",
+  // The others (%d: how many), "Check all servers" and its time, the phrase while it goes (%d: of the servers left;
+  // ...One: the form of 1, 21... in Russian, of 1 in English).
+  "speedOthers",
+  "speedAll",
+  "speedAllTime",
+  "speedTbAll",
+  "speedTbAllOne",
+  // No server of the service loading; no list of TorBox.
+  "speedTbCut",
+  "speedRdCut",
+  "speedTbNoList",
+  // Real-Debrid: its speed (%s: N Mbps or N–M Mbps); some servers not loading (%d of %d; ...One: of one).
+  "speedRange",
+  "speedRdPartOne",
+  "speedRdPart",
 ] as const;
 
 export type Texts = Record<(typeof TEXT_KEYS)[number], string>;
@@ -146,13 +197,18 @@ export function failureText(texts: Texts, failure: Failure): string {
   return texts.httpError.replace("%d", String(failure.status));
 }
 
-// The form of the count n of the changes: Russian has three (1, 2-4, 5-20 and 11-14), English two.
-export function plural(texts: Texts, lang: string, n: number): string {
+// The form of a count n in language lang: Russian has three (1, 2-4, 5-20 and 11-14), English two (one, many).
+export function pluralForm(lang: string, n: number): "one" | "few" | "many" {
   const ten = n % 10,
     hundred = n % 100;
-  let key: "changeOne" | "changeFew" | "changeMany" = "changeMany";
-  if (lang !== "ru") key = n === 1 ? "changeOne" : "changeMany";
-  else if (ten === 1 && hundred !== 11) key = "changeOne";
-  else if (ten >= 2 && ten <= 4 && (hundred < 12 || hundred > 14)) key = "changeFew";
-  return texts[key].replace("%d", String(n));
+  if (lang !== "ru") return n === 1 ? "one" : "many";
+  if (ten === 1 && hundred !== 11) return "one";
+  if (ten >= 2 && ten <= 4 && (hundred < 12 || hundred > 14)) return "few";
+  return "many";
+}
+
+// The form of the count n of the changes.
+export function plural(texts: Texts, lang: string, n: number): string {
+  const form = pluralForm(lang, n);
+  return texts[form === "one" ? "changeOne" : form === "few" ? "changeFew" : "changeMany"].replace("%d", String(n));
 }
