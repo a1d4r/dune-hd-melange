@@ -720,7 +720,7 @@ function mel_lpv_result($run)
  */
 function mel_lpv_open($ns)
 {
-    Mel::$state = $ns;
+    mel_list_set($ns, 'open');
     return array(
         GuiAction::handler_string_id => PLUGIN_OPEN_FOLDER_ACTION_ID,
         GuiAction::plugin_name => MEL_PLUGIN,

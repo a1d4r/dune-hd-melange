@@ -64,6 +64,10 @@ define('MEL_MAX_ROWS', 500);
 // json_decode takes ~9.5 MB a MB of it, a 6 MB reply peaks at ~78 MB of the
 // 128 MB limit (64-bit PHP, play_action -> get_folder_view).
 define('MEL_MAX_BYTES', 6291456);
+// The lists remembered (Mel::$lists) with the live one at most, and memory_get_usage() over which the oldest of them go
+// sooner (the owner 12.12.2026).
+define('MEL_LISTS_MAX', 5);
+define('MEL_LISTS_MEM', 64 * 1048576);
 // $err of mel_http_get for a reply over its $max bytes.
 define('MEL_HTTP_TOO_BIG', 'reply over the size limit');
 define('MEL_PLUGIN', 'melange');
@@ -160,10 +164,25 @@ require_once dirname(__FILE__) . '/egg.php';
 
 class Mel
 {
-    // The last stream list. Memory of php_server only: stream URLs carry
-    // tokens and never go to a file. After a server restart the list expires.
+    // The live stream list: that of the screen of the last input of a list (mel_list_in). Memory of php_server only:
+    // stream URLs carry tokens and never go to a file. After a server restart the list expires.
     /** @var MelState|null */
     public static $state = null;
+    // The other lists whose screens the shell may still keep (RETURN to one of them makes it live, mel_list_take):
+    // rid => serialize() of its MelState, the oldest first (mel_lists_flush, mel_lists_trim). Strings, not arrays: a
+    // list of 500 rows is ~20 MB as an array, ~2.6 MB as a string. Memory of php_server only, as Mel::$state.
+    /** @var array<string, string> */
+    public static $lists = array();
+    // The rid of the live list whose screen get_folder_view showed: only such a list is remembered when another one
+    // becomes live (mel_list_set). '' none.
+    public static $shown = '';
+    // The list live before, remembered at the end of the call (mel_lists_flush): serialized after the reply, the
+    // rows of a reply read gone by then. null none.
+    /** @var MelState|null */
+    public static $park = null;
+    // The rid of an online list made live by a key of its screen (mel_list_take): that key arms its timer of the
+    // background again, stopped while the list was not live (mel_lists_arm). '' none.
+    public static $arm = '';
     // Settings of the operation (mel_settings_load): 'base' - base URL of the
     // manifest (the own config, else the config made on the chosen server), '' when none; 'jrs' - mel_jacred_list(): the chosen JacRed,
     // then MEL_JACRED_DEFAULT (keys of mel_jacred_conf() + 'builtin'); 'jrm' -
@@ -2133,7 +2152,10 @@ function mel_folder_view($media_url, $sel_state)
         return mel_cv_folder_view($media_url, $sel_state);
     $st = Mel::$state;
     if ($st && $media_url === 'streams:' . $st['rid'])
+    {
+        Mel::$shown = $st['rid'];
         return !empty($st['lp_on']) && isset($st['lp']) ? mel_lpv_folder_view($st, $sel_state) : mel_gc_folder_view($st, $sel_state);
+    }
     mel_log('folder view: list outdated');
     return mel_lines_view(array(mel_expired_item()));
 }
@@ -2417,7 +2439,8 @@ function mel_play_action($in, $hist = null, $src = '', $scr = null)
         return mel_error($res['error'], $res['detail']);
 
     $st = mel_list_state($mv, $s, $e, $res['rows'], $lang, $res['errors']);
-    Mel::$state = $st;
+    // No screen yet: "Continue" may play it at once (the list then is not remembered); else mel_open_list.
+    mel_list_set($st, 'none');
 
     if ($resume)
     {
@@ -2492,7 +2515,7 @@ function mel_list_cursor($st, $hash)
 // Opens the list of $st.
 function mel_open_list($st)
 {
-    Mel::$state = $st;
+    mel_list_set($st, 'open');
     if (MEL_JACRED)
     {
         $st['rows'] = mel_jacred($st['rows'], $st['movie'], $st['s'], $st['e']);
@@ -2505,6 +2528,150 @@ function mel_open_list($st)
         GuiAction::data => array(
             PluginOpenFolderActionData::media_url => "streams:{$st['rid']}",
             PluginOpenFolderActionData::caption => mel_ep_name($st['movie'], $st['s'], $st['e'])));
+}
+
+// --- The lists remembered (Mel::$lists): back on the screen of a list opened before another one, its keys work as
+// on the live list.
+
+// List $ns the live one (Mel::$state): the one place of a new rid there. $how - how its screen comes: 'open' over that
+// of the list live before (mel_open_list, mel_lpv_open), 'none' - no screen (mel_play_action before "Continue",
+// mel_lpv_no_releases): the list before is remembered if its screen was shown (Mel::$shown; mel_lists_flush);
+// 'replace' - in place of the screen of the list before (mel_list_replace): that one is gone, its rid outdated. The
+// same rid: only written.
+/**
+ * @param MelState $ns
+ * @param string $how
+ * @return void
+ */
+function mel_list_set($ns, $how)
+{
+    $st = Mel::$state;
+    if ($st && $st['rid'] !== $ns['rid'])
+    {
+        if ($how !== 'replace' && Mel::$shown === $st['rid'])
+        {
+            mel_lists_flush();
+            Mel::$park = $st;
+        }
+        Mel::$shown = '';
+        Mel::$arm = '';
+    }
+    Mel::$state = $ns;
+}
+
+// The list of rid $rid remembered (Mel::$lists) made the live one, the live one remembered (mel_list_set); $arm: by a
+// key of its screen (mel_lists_arm). Not remembered or live already: nothing.
+/**
+ * @param string $rid
+ * @param bool $arm
+ * @return void
+ */
+function mel_list_take($rid, $arm)
+{
+    if (!isset(Mel::$lists[$rid]) || (Mel::$state && Mel::$state['rid'] === $rid))
+        return;
+    $t = microtime(true);
+    $s = Mel::$lists[$rid];
+    unset(Mel::$lists[$rid]);
+    $st = unserialize($s);
+    if (!is_array($st) || !isset($st['rid']) || $st['rid'] !== $rid)
+    {
+        mel_log("lists: $rid not read, dropped");
+        return;
+    }
+    /** @var MelState $st */
+    mel_list_set($st, 'open');
+    Mel::$shown = $rid;
+    Mel::$arm = $arm ? $rid : '';
+    mel_log(sprintf('list: %s from LRU, %d bytes, %d ms', $rid, strlen($s), round((microtime(true) - $t) * 1000)));
+}
+
+// The list live before (Mel::$park) remembered as the newest of Mel::$lists, then mel_lists_trim. At the end of every
+// call (MelFw::call_plugin) and before another one is parked.
+/**
+ * @return void
+ */
+function mel_lists_flush()
+{
+    $st = Mel::$park;
+    if (!$st)
+        return;
+    Mel::$park = null;
+    $t = microtime(true);
+    $rid = $st['rid'];
+    $s = serialize($st);
+    unset($st);
+    unset(Mel::$lists[$rid]);
+    Mel::$lists[$rid] = $s;
+    mel_log(sprintf('lists: %s kept, %d bytes, %d ms', $rid, strlen($s), round((microtime(true) - $t) * 1000)));
+    mel_lists_trim();
+}
+
+// The oldest of Mel::$lists dropped while there are MEL_LISTS_MAX with the live one, or memory_get_usage() is over
+// MEL_LISTS_MEM - the newest too: a list alone over it is not kept.
+/**
+ * @return void
+ */
+function mel_lists_trim()
+{
+    while (Mel::$lists)
+    {
+        $why = count(Mel::$lists) >= MEL_LISTS_MAX ? 'over ' . MEL_LISTS_MAX . ' lists' :
+            (memory_get_usage() > MEL_LISTS_MEM ? 'memory' : '');
+        if ($why === '')
+            return;
+        reset(Mel::$lists);
+        $rid = strval(key(Mel::$lists));
+        unset(Mel::$lists[$rid]);
+        mel_log(sprintf('lists: %s dropped (%s), %d kept, memory %.1f MB', $rid, $why, count(Mel::$lists),
+            memory_get_usage() / 1048576));
+    }
+}
+
+// The list of the screen of input $in of operation $op made live (mel_list_take), before anything reads Mel::$state
+// (mel_op_of_screen: the pair of profiles of that list): get_folder_view of "streams:<rid>" or "info:<rid>:<row>", an
+// own input of a list screen (mel_gc_own; its first key arms the timer of the background) and the returns to it - finish
+// of the player, gc_chosen and lp_chosen of the screens of the seasons - by their rid. Not the ticks (lp_eps, ts_tick,
+// fb_tick, lp_tick, wt_tick): a screen not on top would make its list live under another one; lp_eps of a list not live
+// puts its timer off (mel_lpv_eps_tick).
+/**
+ * @param string $op
+ * @param stdClass $in
+ * @return void
+ */
+function mel_list_in($op, $in)
+{
+    if (!Mel::$lists)
+        return;
+    $url = isset($in->media_url) && is_string($in->media_url) ? $in->media_url : '';
+    $c = isset($in->control_id) ? $in->control_id : '';
+    if ($op === PLUGIN_OP_GET_FOLDER_VIEW && preg_match('/^(?:streams:([0-9a-f]+)|info:([0-9a-f]+):[0-9]+)$/D', $url, $m))
+        mel_list_take($m[1] !== '' ? $m[1] : $m[2], $m[1] === '');
+    else if ($op === PLUGIN_OP_HANDLE_USER_INPUT && isset($in->rid) && is_string($in->rid) &&
+        (in_array($c, mel_gc_own(), true) || in_array($c, array('finish', 'gc_chosen', 'lp_chosen'), true)))
+        mel_list_take($in->rid, $c !== 'finish');
+}
+
+// Reply $a to input $in: the first own input of an online list made live by it or by its details (Mel::$arm) - the
+// timer of its background again with it (mel_lpv_eps_arm; the decision of the lead 12.12.2026), while voices are left
+// to ask and the list is not under the player it started.
+/**
+ * @param stdClass $in
+ * @param MelAction|null $a
+ * @return MelAction|null
+ */
+function mel_lists_arm($in, $a)
+{
+    $rid = Mel::$arm;
+    if ($rid === '' || !isset($in->rid, $in->control_id) || $in->rid !== $rid || !in_array($in->control_id, mel_gc_own(), true))
+        return $a;
+    Mel::$arm = '';
+    $st = Mel::$state;
+    if (!$st || $st['rid'] !== $rid || empty($st['lp_on']) || !isset($st['lp']) || MelLpvEps::$play === $rid ||
+        !mel_lpv_eps_timer($st))
+        return $a;
+    mel_log("lists: $rid, the timer of the background again");
+    return mel_lpv_eps_arm(isset($in->parent_sel_state) ? $in->parent_sel_state : null, $a);
 }
 
 // --- Texts, actions and dialogs.
@@ -3090,6 +3257,8 @@ class MelFw extends DunePluginFw
         if ($in && isset($ctx->op_type_code))
         {
             Mel::$t0 = microtime(true);
+            // The list of the screen of the input live first: back on a list opened before another one.
+            mel_list_in($ctx->op_type_code, $in);
             // Every focus move on the rows: memory only.
             if (!isset($in->control_id) || $in->control_id !== 'cat_info')
             {
@@ -3114,6 +3283,7 @@ class MelFw extends DunePluginFw
                 $data = mel_handle_user_input($in);
                 // An error or a message with Close over a screen of ours: its own dialog (mel_dlg_of).
                 $data = mel_dlg_of($in, isset($in->control_id) ? $in->control_id : null, $data);
+                $data = mel_lists_arm($in, $data);
                 // "next", "lp_next" and "lib_next", a lazy episode under the player (mel_lazy_action): its vod_play
                 // not sooner than MEL_NEXT_MIN (mel_lazy_hold; "lazy_reply" is held already: its reply kept by
                 // mel_lazy_url, anew by mel_lazy_replied; a start of "fb_tick" under the player by mel_fb_step); no
@@ -3162,6 +3332,7 @@ class MelFw extends DunePluginFw
             }
         }
         mel_net_call_end();
+        mel_lists_flush();
 
         $out = array(
             PluginOutputData::has_data => !is_null($data),

@@ -1344,7 +1344,7 @@ function mel_replace_act($media_url, $caption, $erase = 1)
  */
 function mel_list_replace($ns, $erase = 1)
 {
-    Mel::$state = $ns;
+    mel_list_set($ns, 'replace');
     return mel_replace_act("streams:{$ns['rid']}", mel_ep_name($ns['movie'], $ns['s'], $ns['e']), $erase);
 }
 

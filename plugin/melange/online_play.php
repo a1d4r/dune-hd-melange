@@ -640,7 +640,7 @@ function mel_lpv_no_releases($mv, $s, $e, $lang, $res, $scr = null)
     if (!$on)
         return null;
     $st = mel_list_state($mv, $s, $e, array(), $lang, mel_no_errors());
-    Mel::$state = $st;
+    mel_list_set($st, 'none');
     mel_log('lampac: no releases -> the window with the search');
     if ($scr)
         return mel_lpv_no_rel_kit($scr, $mv, $s, $e, $lang, $st);
