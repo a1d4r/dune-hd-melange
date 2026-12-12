@@ -164,7 +164,7 @@ function mel_pg_say($what, $line)
  */
 function mel_pg_index()
 {
-    $now = microtime(true);
+    $now = mel_now();
     if (MelPg::$sig_t > 0 && $now - MelPg::$sig_t >= 0 && $now - MelPg::$sig_t < MEL_PG_SIG_S)
         return MelPg::$idx;
     MelPg::$sig_t = $now;
@@ -210,7 +210,7 @@ function mel_pg_index()
     }
     MelPg::$sig = $sig;
     MelPg::$idx = $idx;
-    mel_pg_say($idx ? '' : '0 cards', sprintf('progress: %d cards, %.0f ms', count($idx), (microtime(true) - $now) * 1000));
+    mel_pg_say($idx ? '' : '0 cards', sprintf('progress: %d cards, %.0f ms', count($idx), (mel_now() - $now) * 1000));
     return $idx;
 }
 

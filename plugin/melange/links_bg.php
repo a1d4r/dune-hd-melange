@@ -155,7 +155,9 @@ function mel_pg_bg_state()
 function mel_pg_bg_alive($pid)
 {
     $f = "/proc/$pid/cmdline";
-    return $pid > 0 && is_file($f) && strpos(strval(file_get_contents($f)), MEL_PG_BG_SCRIPT) !== false;
+    // The pass may end between is_file and the read: no file then, not a warning.
+    $s = $pid > 0 && is_file($f) ? @file_get_contents($f) : false;
+    return is_string($s) && strpos($s, MEL_PG_BG_SCRIPT) !== false;
 }
 
 // The folders of the cards of the shell for the pass: with FS_PREFIX in front first (php-cgi may not add it as PHP of
