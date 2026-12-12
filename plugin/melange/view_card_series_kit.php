@@ -52,8 +52,9 @@ function mel_oc_series_kit($c, $more)
 }
 
 // The line of seasons $seasons of card $c (MelKit::seasons_line $id, $w wide from the left of the word: the columns 1-12
-// of the page): the word "Сезон", their numbers, the count of each (mel_oc_count_text, the episodes on the disk of the
-// copies of episodes $lib_eps). $seasons: of the layout (MelOcNav seasons, the keys of the seasons of the meta) - the
+// of the page): the word "Сезон", their numbers - of season 0 "Спецвыпуски" (card_specials, last in the meta) -, the
+// count of each (mel_oc_count_text, the episodes on the disk of the copies of episodes $lib_eps). The specials alone: no
+// word ("Спецвыпуски · 4 выпуска"). $seasons: of the layout (MelOcNav seasons, the keys of the seasons of the meta) - the
 // numbers by its tabs (mel_oc_season_k).
 /**
  * @param MelOcCard $c
@@ -69,14 +70,14 @@ function mel_oc_seasons_line($c, $seasons, $lib_eps, $w, $id = 'sn')
     $counts = array();
     foreach ($seasons as $s)
     {
-        $labels[] = strval($s);
+        $labels[] = $s === 0 ? mel_tr($c['ui'], 'card_specials') : strval($s);
         $counts[] = mel_oc_count_text($c, $s, $lib_eps);
     }
-    return MelKit::seasons_line($id, mel_tr($c['ui'], 'card_season'), $labels, $counts, $w);
+    return MelKit::seasons_line($id, $seasons === array(0) ? '' : mel_tr($c['ui'], 'card_season'), $labels, $counts, $w);
 }
 
-// The count of season $s: "13 серий"; with episodes on the disk (of the copies of episodes $lib_eps, nav lib_eps; spec
-// §7.4) " · 4 на диске" after it (card_on_disk).
+// The count of season $s: "13 серий", of the specials (season 0) "4 выпуска"; with episodes on the disk (of the copies of
+// episodes $lib_eps, nav lib_eps; spec §7.4) " · 4 на диске" after it (card_on_disk).
 /**
  * @param MelOcCard $c
  * @param int $s
@@ -86,7 +87,7 @@ function mel_oc_seasons_line($c, $seasons, $lib_eps, $w, $id = 'sn')
 function mel_oc_count_text($c, $s, $lib_eps)
 {
     $n = count(mel_oc_eps($c, $s));
-    $t = $n . ' ' . mel_gc_plural($c['ui'], $n, 'card_eps');
+    $t = $n . ' ' . mel_gc_plural($c['ui'], $n, $s === 0 ? 'card_specials' : 'card_eps');
     $k = mel_oc_lib_on_disk($lib_eps, $s);
     return $k > 0 ? $t . ' · ' . str_replace('{n}', strval($k), mel_tr($c['ui'], 'card_on_disk')) : $t;
 }

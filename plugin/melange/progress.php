@@ -71,7 +71,7 @@ function mel_pg_slim($w)
 
 // The records of the history, the latest first, into $acc by movie_id: the latest record of any kind
 // (w, with its end and whether it is watched by itself), the state of a series of its episode records
-// as mel_wh_series_visit makes it, the latest episode record watched or begun (ep: the record, seen:
+// as mel_wh_series_visit makes it, the latest episode record of the main seasons watched or begun (ep: the record, seen:
 // watched, mel_wh_ep_watched; null: none). A record of no episode of a video under MEL_PG_SHORT_S is passed over, as if
 // none.
 // $arg: array(mel_wh_marked_set(), the marks of the own card by movie_id).
@@ -108,12 +108,13 @@ function mel_pg_visit($w, $arg, &$acc)
             $st['last'] = mel_pg_slim($st['last']);
         $acc[$mid]['st'] = $st;
         // An episode under the threshold, not watched, is passed over (15 s of the next one after a
-        // watched one: the badge of the watched one).
+        // watched one: the badge of the watched one); a special (season 0) too, as by the own card (decision 3 of the
+        // owner 11.12.2026).
         if ($acc[$mid]['ep'] === null)
         {
-            list(, , $pos, $len) = mel_wh_rec($w);
+            list($s, , $pos, $len) = mel_wh_rec($w);
             $seen = mel_wh_ep_watched($w, $arg[0], $marks);
-            if ($seen || mel_pg_begun($pos, $len))
+            if ($s > 0 && ($seen || mel_pg_begun($pos, $len)))
                 $acc[$mid]['ep'] = array('w' => mel_pg_slim($w), 'seen' => $seen);
         }
     }
@@ -186,8 +187,9 @@ function mel_pg_index()
         $st = $a['st'];
         $last = isset($st['last']) && $st['last'] instanceof stdClass ? $st['last'] : null;
         unset($st['last']);
+        // Episodes of specials alone: a series of no latest record (mel_wh_series_visit), not a movie.
         $idx[strval($mid)] = array('w' => $a['w'], 'end' => $a['end'], 'seen' => $a['seen'], 'movie_mark' => false,
-            'series' => $last ? array($last, $st, isset($own[$mid]) ? $own[$mid] : array()) : null, 'ep' => $a['ep']);
+            'series' => $last || $st ? array($last, $st, isset($own[$mid]) ? $own[$mid] : array()) : null, 'ep' => $a['ep']);
     }
     // The marks of the own card with no record of their series, as mel_wh_series.
     foreach ($own as $mid => $marks)

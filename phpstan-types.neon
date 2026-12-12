@@ -327,6 +327,7 @@ parameters:
                 lpv_key?: string,
                 cin: list<array{int, int, int}>,
                 titles?: array<string, string>,
+                specials?: list<int>,
                 en?: string
             }
         '''

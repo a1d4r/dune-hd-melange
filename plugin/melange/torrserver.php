@@ -314,8 +314,9 @@ function mel_ts_season_re($n)
     return MEL_TS_SEASON_MARK . '0*' . $n . '(?![0-9])|(?<![0-9])0*' . $n . '[ ._\-]*сезон';
 }
 
-// A folder of the path names season $s ("Season 1", "S01", "1 сезон"); $s
-// null: any season.
+// A folder of the path names season $s ("Season 1", "S01", "1 сезон"); $s null: any season. Season 0: its marks
+// ("S00", "Season 0") in any folder, "Specials" ("Спецвыпуски") in the last one alone - not "Show.Complete.+Specials"
+// over "Season 01"; never a path whose last folder names a season of 1 or more (mel_ts_dir_numbered).
 /**
  * @param string $path
  * @param int|null $s
@@ -323,7 +324,22 @@ function mel_ts_season_re($n)
  */
 function mel_ts_dir_season($path, $s)
 {
-    return preg_match('/' . mel_ts_season_re($s === null ? '[0-9]{1,3}' : strval($s)) . '/iu', mel_ts_dirname($path)) === 1;
+    $dir = mel_ts_dirname($path);
+    if ($s === 0 && mel_ts_dir_numbered($path))
+        return false;
+    if ($s === 0 && preg_match('/(?<![a-z])specials?(?![a-z])|(?<!\pL)спецвыпуски?(?!\pL)/iu', mel_ts_basename($dir)))
+        return true;
+    return preg_match('/' . mel_ts_season_re($s === null ? '[0-9]{1,3}' : strval($s)) . '/iu', $dir) === 1;
+}
+
+// The last folder of the path names a season of 1 or more ("Season 01", "Сезон 1"): no file of season 0 there.
+/**
+ * @param string $path
+ * @return bool
+ */
+function mel_ts_dir_numbered($path)
+{
+    return preg_match('/' . mel_ts_season_re('[1-9][0-9]{0,2}') . '/iu', mel_ts_basename(mel_ts_dirname($path))) === 1;
 }
 
 // The one season the folder name $dir names: "S2", "Season 2", "2 сезон",
@@ -450,7 +466,8 @@ function mel_ts_ep_files($files, $s, $e)
     foreach ($all as $k => $ep)
     {
         $path = $files[$k]['path'];
-        if ($ep[1] !== $e || ($ep[0] !== null && $ep[0] !== $s))
+        if ($ep[1] !== $e || ($ep[0] !== null && $ep[0] !== $s) ||
+            ($s === 0 && $ep[0] === null && mel_ts_dir_numbered($path)))
             continue;
         if ($ep[0] !== null)
             $named[] = $k;
@@ -734,8 +751,8 @@ function mel_ts_episodes($files, $parsed, $s, $e, $chosen, $max)
 }
 
 // The map of a start, file $k of row $r: season => episode => id of the file,
-// the one source of the files of the playlist. Season $st['s']: mel_ts_episodes,
-// the other seasons: mel_ts_pack_map, only if the file has the season asked for;
+// the one source of the files of the playlist. Season $st['s']: mel_ts_episodes
+// (a special: up to the last of the specials out, those alone), the other seasons: mel_ts_pack_map, only if the file has the season asked for;
 // no season known: the season alone. Kept (Mel::$ts_pack) only if the file has the
 // number and that season, or no season at all: else a lazy episode asks AIOStreams.
 // The file of an anime numbered on by its number of the meta (mel_cin_n: "923"
@@ -760,9 +777,15 @@ function mel_ts_map_start($st, $r, $files, $k)
     $abs = mel_cin_n($st['movie']['cin'], $s, $e);
     if ($abs > 0 && isset($all[$k]) && $all[$k][1] === $abs && ($all[$k][0] === null || $all[$k][0] === 1))
         return mel_ts_map_abs($st, $r, $files, $all, $k);
+    // A special: the specials out (the numbers of Cinemeta, as the one started); season_numbers has no season 0.
+    $sp = $s === 0 && isset($st['movie']['specials']) ? array_slice($st['movie']['specials'], 0, MEL_EPISODES_MAX) : array();
+    $max = $s === 0 ? ($sp ? $sp[count($sp) - 1] : 0) : (isset($seasons[$s]) ? min($seasons[$s], MEL_EPISODES_MAX) : 0);
     $map = array();
-    foreach (mel_ts_episodes($files, $parsed, $s, $e, $k, isset($seasons[$s]) ? min($seasons[$s], MEL_EPISODES_MAX) : 0) as $n => $f)
-        $map[$s][$n] = $files[$f]['id'];
+    foreach (mel_ts_episodes($files, $parsed, $s, $e, $k, $max) as $n => $f)
+    {
+        if ($s !== 0 || in_array($n, $sp, true))
+            $map[$s][$n] = $files[$f]['id'];
+    }
     if (!isset($all[$k]) || $all[$k][1] !== $e)
         return $map;
     $fs = mel_ts_file_season($files[$k]['path'], $all[$k]);

@@ -2,6 +2,9 @@
 
 **English version**
 
+## Unreleased
+- **Specials in the Melange card.** In the card of a series, a "Specials" pill now follows the last season, with a counter like the seasons have: "4 specials". Its row has the season 0 episodes that Cinemeta also has; a series with none has no pill. Specials play as their own playlist: when one ends, the next starts, and P+/P− and ← → in the release list go through specials only. "Continue" and the main button of the card skip specials, but a special you stopped halfway resumes from the same place in the Dune's Continue Watching. Lampac doesn't show specials; if it is your only source, a window says "Lampac does not show specials. Other sources are added on the Melange settings page." TorrServer finds specials in a pack by the "Specials" folder and by S00Exx.
+
 ## 0.80.0 — 11.12.2026
 - Error and message windows now have "Close" with a cross instead of "OK", like the windows over the card. On the INFO screen of a release, the "P+ P−" hint and the page counter look the same as in the release list.
 - When all balancers are off, the Lampac online list no longer shows an empty screen with a small orange line in the title row. In place of the list it says "All balancers are off" and where to turn them on: "Actions", item "Balancers". The "0 / 0" counter is gone.
@@ -481,6 +484,9 @@ First public release. What it does:
 **Russian version**
 
 ## Не выпущено
+- **Спецвыпуски в карточке Melange.** В карточке сериала после последнего сезона появилась таблетка «Спецвыпуски» со счётчиком, как у сезонов: «4 выпуска». В её ряду — выпуски сезона 0, которые есть и в Cinemeta; у сериала без таких таблетки нет. Спецвыпуски идут своим плейлистом: после одного начинается следующий, а P+/P− и ← → в списке раздач листают только спецвыпуски. «Продолжить» и главная кнопка карточки спецвыпуски пропускают, но недосмотренный спецвыпуск в «Продолжить просмотр» Дюны продолжится с того же места. Lampac спецвыпусков не показывает; если других источников нет, появится окно «Lampac не показывает спецвыпуски. Другие источники добавляются на странице настроек Melange.» TorrServer находит спецвыпуски в паке по папке Specials и по S00Exx.
+
+## 0.80.0 — 11.12.2026
 - В окнах ошибок и сообщений вместо «OK» теперь «Закрыть» с крестиком, как в окнах над карточкой. На экране INFO раздачи подсказка «P+ P−» и счётчик страниц выглядят так же, как в списке раздач.
 - Когда все балансеры выключены, онлайн-список Lampac больше не показывает пустой экран с мелкой оранжевой строкой в заголовке. На месте списка написано «Все балансеры выключены» и где их включить: «Действия», пункт «Балансеры». Счётчика «0 / 0» больше нет.
 - В «Действиях» карточки Melange «Карточка Дюны» и «Настройки Melange» теперь одной группой, без черты между ними.

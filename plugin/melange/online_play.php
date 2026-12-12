@@ -656,7 +656,8 @@ function mel_lpv_no_releases($mv, $s, $e, $lang, $res, $scr = null)
 // «Искать в <the Lampac of the pair>» (the globe, in focus; card_lp_find of the card and of the empty list $st live: the
 // search the wait window of ours over the card) and «Закрыть». $st null - no Lampac set: ks_no_rel_bare of a movie,
 // ks_no_rel_episode_bare of an episode, «Закрыть» alone. The window of the shell of the same: its lines cut as the text
-// of ours (mel_dialog_lines, as mel_msg_parts), «Искать в …» cut for its button (MEL_DIALOG_BTN_W).
+// of ours (mel_dialog_lines, as mel_msg_parts), «Искать в …» cut for its button (MEL_DIALOG_BTN_W). $text: the text of
+// the window as it is, «Закрыть» alone (a special with Lampac alone: ks_no_rel_special_lp).
 /**
  * @param MelOvlScreen $scr
  * @param MelMovie $mv
@@ -664,14 +665,17 @@ function mel_lpv_no_releases($mv, $s, $e, $lang, $res, $scr = null)
  * @param int $e
  * @param string $lang
  * @param MelState|null $st
+ * @param string|null $text
  * @return MelAction
  */
-function mel_lpv_no_rel_kit($scr, $mv, $s, $e, $lang, $st)
+function mel_lpv_no_rel_kit($scr, $mv, $s, $e, $lang, $st, $text = null)
 {
     $src = mel_src_name(Mel::$settings['prof']);
     $src = $src !== '' ? $src : 'AIOStreams';
     $close = mel_btn(mel_tr($lang, 'close'), 'k_icon_x');
-    if (!$st)
+    if ($text !== null)
+        $st = null;
+    else if (!$st)
         $text = str_replace('{src}', $src, mel_tr($lang, $mv['series'] ? 'ks_no_rel_episode_bare' : 'ks_no_rel_bare',
             $mv['series'] ? mel_se($s, $e) : ''));
     else if ($mv['series'])
