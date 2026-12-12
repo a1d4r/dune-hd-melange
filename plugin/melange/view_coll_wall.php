@@ -363,7 +363,7 @@ function mel_cv_wall_step($v, $st, $k)
 // log. The top moved within the window: the rows that leave removed, those that come put in after the rows kept, the
 // rows moved with the animation; farther (a jump of more than mel_cv_vis rows, past MEL_CV_R from the base): the window
 // anew at the base of the new top, no animation. Then the tiles out of focus and in focus (a row put in is built so),
-// the ring. $had (-1: all of $v): the items on the screen of $S, the first of $v - the rows past them put in as those
+// the ring. $shown_n (-1: all of $v): the items on the screen of $S, the first of $v - the rows past them put in as those
 // that come, the last row of them in part built anew (the frames of a page coming after it, view_pick.php).
 /**
  * @param MelCollView $v
@@ -372,19 +372,19 @@ function mel_cv_wall_step($v, $st, $k)
  * @param string $lang
  * @param string|null $info
  * @param-out string $info
- * @param int $had
+ * @param int $shown_n
  * @return list<MelGcChange>
  */
-function mel_cv_wall_changes($v, $S, &$N, $lang, &$info = null, $had = -1)
+function mel_cv_wall_changes($v, $S, &$N, $lang, &$info = null, $shown_n = -1)
 {
     $ch = array();
     $info = '';
     $nr = mel_cv_nrows($v);
-    $had = $had < 0 ? count($v['items']) : $had;
+    $shown_n = $shown_n < 0 ? count($v['items']) : $shown_n;
     $N['base'] = $S['base'];
     $full = abs($N['top'] - $S['top']) > mel_cv_vis($N) || $N['top'] - MEL_CV_UP < $N['base'] - MEL_CV_R ||
         $N['top'] + MEL_CV_DOWN > $N['base'] + MEL_CV_R + MEL_CV_UP + MEL_CV_DOWN + 1;
-    list($olo, $ohi) = mel_cv_win($S['top'], (int) ceil($had / MEL_K_WALL_COLS));
+    list($olo, $ohi) = mel_cv_win($S['top'], (int) ceil($shown_n / MEL_K_WALL_COLS));
     list($lo, $hi) = mel_cv_win($N['top'], $nr);
     if ($full)
     {
@@ -393,7 +393,7 @@ function mel_cv_wall_changes($v, $S, &$N, $lang, &$info = null, $had = -1)
         $info = 'redraw';
         $olo = $ohi = -1;
     }
-    elseif ($N['top'] !== $S['top'] || $had !== count($v['items']))
+    elseif ($N['top'] !== $S['top'] || $shown_n !== count($v['items']))
     {
         $add = array();
         for ($k = $olo; $k < $ohi; $k++)
@@ -410,8 +410,8 @@ function mel_cv_wall_changes($v, $S, &$N, $lang, &$info = null, $had = -1)
             if ($k < $olo || $k >= $ohi)
                 $add[] = mel_cv_row($v, $N, $k, $lang);
         }
-        $k = intval($had / MEL_K_WALL_COLS);
-        $part = $had % MEL_K_WALL_COLS !== 0 && $had < count($v['items']) && $k >= max($lo, $olo) && $k < min($hi, $ohi);
+        $k = intval($shown_n / MEL_K_WALL_COLS);
+        $part = $shown_n % MEL_K_WALL_COLS !== 0 && $shown_n < count($v['items']) && $k >= max($lo, $olo) && $k < min($hi, $ohi);
         if ($part)
         {
             $r = mel_cv_row($v, $N, $k, $lang);

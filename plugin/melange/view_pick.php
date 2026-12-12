@@ -400,7 +400,7 @@ function mel_pk_build($url, $ps, $st, $want, $t, $anew, $lang, $what = '', $give
 // get_folder_view of screen $url: the filter of now (mel_pick_state); the state of its sel_state $sel_state of the same
 // blob (back from a card: the same tile), else the wall from its start, the listing loaded to the tile in focus
 // (mel_pk_build: at most the first page from the start, its fresh copy with no request); a panel of the screen before
-// gone (mel_ovl_drop).
+// gone (mel_ovl_drop) and its draft (MelPk::$draft).
 /**
  * @param string $url
  * @param mixed $sel_state
@@ -410,6 +410,7 @@ function mel_pk_folder_view($url, $sel_state)
 {
     $t = microtime(true);
     mel_ovl_drop($url);
+    unset(MelPk::$draft[$url]);
     $ps = mel_pick_state();
     $p = mel_pk_parse($sel_state);
     $anew = $p === null || $p[1] !== mel_pick_blob($ps);
@@ -492,7 +493,8 @@ function mel_pk_step($v, $st, $k, $note, $ps, $lang, &$do = null)
 
 // The changes from the screen of state $S to that of $N of view $v (the note $note, the filter $ps): those of the wall
 // (mel_cv_wall_changes: $N['base'] set, $info), of the note when the focus came onto it or left it, of the row of the
-// buttons when the focus came onto them, left them or moved along them.
+// buttons when the focus came onto them, left them or moved along them. $shown_n (-1: all of $v): the tiles of $v on the
+// screen of $S, the frames of the next page put in after them (items not in cat: mel_cv_tile).
 /**
  * @param MelCollView $v
  * @param MelCvState $S
@@ -502,11 +504,17 @@ function mel_pk_step($v, $st, $k, $note, $ps, $lang, &$do = null)
  * @param string $lang
  * @param string|null $info
  * @param-out string $info
+ * @param int $shown_n
  * @return list<MelGcChange>
  */
-function mel_pk_changes($v, $S, &$N, $note, $ps, $lang, &$info = null)
+function mel_pk_changes($v, $S, &$N, $note, $ps, $lang, &$info = null, $shown_n = -1)
 {
-    $ch = mel_cv_wall_changes($v, $S, $N, $lang, $info);
+    if ($shown_n >= 0)
+    {
+        for ($i = 0; $i < MEL_PK_PAGE; $i++)
+            $v['items'][] = "~$i";
+    }
+    $ch = mel_cv_wall_changes($v, $S, $N, $lang, $info, $shown_n);
     if (($S['z'] === 'nothing') !== ($N['z'] === 'nothing'))
     {
         list(, $h) = mel_pk_head($ps, $N, $lang);
@@ -733,8 +741,9 @@ function mel_pk_input($in, $control)
         $o = mel_pick_opts();
         if ($s === $ps['s'] || !in_array($s, $o['s'], true))
             return null;
-        mel_pick_save(array_merge($ps, array('s' => $s)));
-        return mel_pk_busy($url, $S, MelPick::$state, array('z' => 'btn', 'b' => 1), $lang, "order {$ps['s']} -> $s");
+        $d = array_merge($ps, array('s' => $s));
+        mel_pick_save($d);
+        return mel_pk_busy($url, $S, $d, array('z' => 'btn', 'b' => 1), $lang, "order {$ps['s']} -> $s");
     }
     $do = $control === 'pick_reset' ? 'reset' : '';
     $N = $key ? mel_pk_step($v, $S, $k, $note, $ps, $lang, $do) : $S;
@@ -749,9 +758,12 @@ function mel_pk_input($in, $control)
     if ($do === 'reset' && !mel_pk_has_cond($ps))
         return null;
     if ($do === 'reset')
-        mel_pick_save(mel_pick_reset($ps));
+    {
+        $ps = mel_pick_reset($ps);
+        mel_pick_save($ps);
+    }
     if ($do === 'retry' || $do === 'reset')
-        return mel_pk_busy($url, $S, MelPick::$state, array(), $lang, $do);
+        return mel_pk_busy($url, $S, $ps, array(), $lang, $do);
     if ($do === 'pick' || $do === 'sort')
         return mel_pk_panel($url, strval($raw), $ps, $lang, $do);
     if ($do !== '')
@@ -763,16 +775,7 @@ function mel_pk_input($in, $control)
     $info = '';
     $more = ($k === 'down' || $k === 'pgdn') && $N['z'] === 'wall' && MelCat::$lists[$rid]['st']['end'] === '' &&
         intval($N['at'] / MEL_K_WALL_COLS) >= mel_cv_nrows($v) - 2;
-    if ($more)
-    {
-        // The frames of the next page after the tiles: items not in cat (mel_cv_tile).
-        $vf = $v;
-        for ($i = 0; $i < MEL_PK_PAGE; $i++)
-            $vf['items'][] = "~$i";
-        $ch = mel_cv_wall_changes($vf, $S, $N, $lang, $info, count($v['items']));
-    }
-    else
-        $ch = mel_pk_changes($v, $S, $N, $note, $ps, $lang, $info);
+    $ch = mel_pk_changes($v, $S, $N, $note, $ps, $lang, $info, $more ? count($v['items']) : -1);
     $json = mel_pk_sent($url, $N, $p[1]);
     mel_log(sprintf('pick screen: key %s: %s at %d->%d top %d->%d%s%s, %d changes, %.1f ms', $k, $N['z'], $S['at'], $N['at'],
         $S['top'], $N['top'], $info !== '' ? ", $info" : '', $more ? ', the frames of the next page' : '', count($ch),
