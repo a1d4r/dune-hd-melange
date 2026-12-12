@@ -579,6 +579,41 @@ describe("Real-Debrid", () => {
     expect(calls(page).slice(made).map((call) => call[1])).toEqual(["s=ya", "s=rd&n=ams", "s=rd&n=rbx", "s=rd&n=cf"]);
     expect(names()).toEqual(plain);
   });
+
+  test("rd_cur after the last server: the answer waits for it, then marked", async () => {
+    const page = open("filled");
+    const cur = later();
+    page.replies.push(cur.reply, speed("ok", 303), speed("ok", 122), speed("ok", 160), speed("ok", 263));
+    await page.click(SPEED.rd.button);
+    await tick();
+    expect(page.el(SPEED.rd.out).querySelectorAll(RD_LIST).length).toBe(0);
+    cur.resolve(rdCur("cf"));
+    await tick();
+    expect(rows(page.el(SPEED.rd.out).querySelector(RD_LIST)!).map((row) => row[1])).toEqual([
+      rdName(page, "ams"),
+      rdName(page, "rbx"),
+      rdName(page, "cf") + " " + page.init.i18n.speedCurMark,
+    ]);
+  });
+
+  test("rd_cur of a test cut short answering in the next one: dropped, no mark", async () => {
+    const page = open("filled");
+    const old = later(),
+      ya = later();
+    page.replies.push(old.reply, { text: "oops", status: 500 });
+    await page.click(SPEED.rd.button);
+    await tick();
+    expect(page.el(SPEED.rd.button).textContent).toBe(page.init.i18n.speedAgain);
+    page.replies.push(rdCur(""), ya.reply, speed("ok", 122), speed("ok", 160), speed("ok", 263));
+    await page.click(SPEED.rd.button);
+    await tick();
+    old.resolve(rdCur("cf"));
+    await tick();
+    ya.resolve(speed("ok", 303));
+    await tick();
+    const plain = [rdName(page, "ams"), rdName(page, "rbx"), rdName(page, "cf")];
+    expect(rows(page.el(SPEED.rd.out).querySelector(RD_LIST)!).map((row) => row[1])).toEqual(plain);
+  });
 });
 
 describe("the buttons that reload the page", () => {
