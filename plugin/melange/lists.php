@@ -38,9 +38,10 @@ function mel_list_key_cur($st)
     return isset($st['rows'][$i]) ? mel_row_rel($st['rows'][$i]) : '';
 }
 
-// The record of list $st, the newest one, in memory and in its file of tmp_dir (the oldest past MEL_LIST_KEYS dropped
-// from both): when its screen opens or replaces another one (mel_list_set) and, when its cursor is on another row, when
-// another list becomes live (mel_list_key_moved).
+// The record of list $st, the newest one, in memory and in its file of tmp_dir: when its screen opens or replaces another
+// one (mel_list_set) and, when its cursor is on another row, when another list becomes live (mel_list_key_moved). One
+// rule for both: a record that falls out of the newest MEL_LIST_KEYS of memory goes with its file (mel_list_key_drop);
+// past MEL_LIST_KEYS files, the oldest by mtime of those of no record in memory go (left by a php_server before).
 /**
  * @param MelState $st
  * @param string $cur
@@ -57,7 +58,7 @@ function mel_list_key_put($st, $cur)
     while (count(Mel::$list_keys) > MEL_LIST_KEYS)
     {
         reset(Mel::$list_keys);
-        unset(Mel::$list_keys[key(Mel::$list_keys)]);
+        mel_list_key_drop(strval(key(Mel::$list_keys)));
     }
     $path = mel_list_key_path($rid);
     if ($path === '' || (!is_dir(dirname($path)) && !mkdir(dirname($path), 0755, true)) ||
@@ -69,15 +70,11 @@ function mel_list_key_put($st, $cur)
     $all = glob(dirname($path) . '/list_*.json');
     if (!is_array($all) || count($all) <= MEL_LIST_KEYS)
         return;
-    // The oldest first; this one never. A second of mtime holds several: among them those of no record in memory first,
-    // then by the order of Mel::$list_keys.
-    $pos = array_flip(array_map('strval', array_keys(Mel::$list_keys)));
     $t = array();
     foreach ($all as $f)
     {
-        $r = substr(basename($f, '.json'), 5);
-        if ($f !== $path)
-            $t[$f] = array(intval(filemtime($f)), isset($pos[$r]) ? $pos[$r] : -1);
+        if (!isset(Mel::$list_keys[substr(basename($f, '.json'), 5)]))
+            $t[$f] = intval(filemtime($f));
     }
     asort($t);
     foreach (array_slice(array_keys($t), 0, count($all) - MEL_LIST_KEYS) as $f)
@@ -100,7 +97,8 @@ function mel_list_key_moved($st)
         mel_list_key_put($st, $cur);
 }
 
-// The record of the list of rid $rid gone with its screen (replaced in place): from memory and tmp_dir.
+// The record of the list of rid $rid gone with its screen (replaced in place) or the oldest past MEL_LIST_KEYS: from
+// memory and tmp_dir.
 /**
  * @param string $rid
  * @return void
@@ -126,18 +124,11 @@ function mel_list_key_get($rid)
     $d = $path !== '' && is_file($path) ? json_decode(strval(file_get_contents($path)), true) : null;
     $m = is_array($d) && isset($d['movie']) && is_array($d['movie']) ? $d['movie'] : null;
     $mv = $m && isset($m['series']) && is_bool($m['series']) ? mel_movie_valid($m, $m['series']) : null;
-    if (!$mv || !isset($d['s'], $d['e'], $d['lp']) || !is_int($d['s']) || !is_int($d['e']) || !is_bool($d['lp']) ||
-        ($mv['dune_id'] !== '' && !preg_match('/^' . MEL_DUNE_ID . '$/D', $mv['dune_id'])))
+    if (!$mv || !isset($d['s'], $d['e'], $d['lp']) || !is_int($d['s']) || !is_int($d['e']) || !is_bool($d['lp']))
         return null;
     $cur = mel_str($d, 'cur');
     if ($cur !== '' && !($d['lp'] ? mel_lp_key_parse($cur) : preg_match('/^(?:' . MEL_REL_RE . ')$/D', $cur)))
         $cur = '';
-    $en = mel_str($m, 'en');
-    if ($en !== '')
-        $mv['en'] = $en;
-    // No card of the Dune and no IMDb: the key of the card of its TMDB (mel_movie).
-    if ($mv['imdb'] === '' && $mv['dune_id'] === '' && isset($mv['tmdb']))
-        $mv['lpv_key'] = ($mv['series'] ? 'tmdbtv:' : 'tmdb:') . $mv['tmdb'];
     $k = array('movie' => $mv, 's' => $d['s'], 'e' => $d['e'], 'lang' => mel_str($d, 'lang'), 'prof' => mel_str($d, 'prof'),
         'lp_prof' => mel_str($d, 'lp_prof'), 'lp' => $d['lp'], 'cur' => $cur);
     Mel::$list_keys[$rid] = $k;
@@ -169,8 +160,9 @@ function mel_list_gone($in)
 // in its place (mel_list_replace of that rid: the live list, its screen under this one, remembered), the cursor on its
 // release or row - the releases at once (mel_relist, an error: the dialog of «Обновить» of MENU, the screen kept), the
 // online list by the wait window of ours over the screen (mel_lpv_search_open; «Повторить» of no answer - this input
-// again), not within MEL_LPV_REFRESH s of the last search of Lampac of php_server (MelLpv::$searched; a message then).
-// No record: the error as before.
+// again), not within MEL_LPV_REFRESH s of the last search of Lampac of php_server (mel_lpv_refresh_wait; a message
+// then). The online list and no Lampac for it now (removed from the settings since, mel_lpv_on): the releases of its
+// film or episode instead, no search (the decision of the lead 12.12.2026). No record: the error as before.
 /**
  * @param stdClass $in
  * @return MelAction
@@ -189,14 +181,16 @@ function mel_list_reopen($in)
     $st = mel_list_state($k['movie'], $k['s'], $k['e'], array(), $lang, mel_no_errors());
     $st['rid'] = $rid;
     $tag = "reopen: $rid, " . mel_ep_tag($st);
-    if ($k['lp'])
+    $lp = $k['lp'] && mel_lpv_on($k['movie'], $k['s'], $k['e']);
+    if ($k['lp'] && !$lp)
+        mel_log("$tag, online: no Lampac for it now -> the releases");
+    if ($lp)
     {
-        $wait = mel_lpv_refresh_wait(null);
-        if ($wait > 0)
+        $wait = mel_lpv_refresh_wait($lang, null);
+        if ($wait !== null)
         {
-            mel_log("$tag, online: a search of Lampac $wait s ago at most, not yet");
-            return mel_ask(mel_lpv_tr($lang, 'lp_refresh_wait', array('n' => $wait)), array(), 'k_icon_hourglass', '',
-                array(mel_btn_close($lang)));
+            mel_log("$tag, online: not yet");
+            return $wait;
         }
         // The releases of another episode asked anew when chosen (mel_lpv_ep_state).
         $st['lp_only'] = true;
@@ -205,7 +199,8 @@ function mel_list_reopen($in)
             'scr' => mel_gc_scr_gone($rid, 'lp_reopen', isset($in->parent_sel_state) ? $in->parent_sel_state : null),
             'retry' => mel_gc_act('lp_reopen', $rid)));
     }
-    $r = mel_relist($st, $k['s'], $k['e'], $k['cur']);
+    // The key of an online row is no release.
+    $r = mel_relist($st, $k['s'], $k['e'], $k['lp'] ? '' : $k['cur']);
     if (isset($r['error']))
     {
         mel_log(sprintf('%s failed: %s, %.2f s, the screen kept', $tag, $r['error'], microtime(true) - Mel::$t0));
@@ -220,19 +215,18 @@ function mel_list_reopen($in)
 // on the live list.
 
 // List $ns the live one (Mel::$state): the one place of a new rid there. $how - how its screen comes: 'open' over that
-// of the list live before (mel_open_list, mel_lpv_open), 'none' - no screen (mel_play_action before "Continue",
-// mel_lpv_no_releases), 'take' - remembered, back on its screen (mel_list_take): the list before is remembered if its
-// screen was shown (Mel::$shown; mel_lists_flush), its record (lists.php) anew if its cursor moved; 'replace' - in
-// place of the screen of the list before (mel_list_replace): that one is gone, its rid outdated, its record dropped;
-// 'reopen' - in place of the screen of list $gone not live (mel_list_reopen): that record dropped, the list before as
-// by 'open'. The same rid: only written. A screen opened or replaced: the record of $ns (mel_list_key_put).
+// of the list live before (mel_open_list, mel_lpv_open; in place of the screen of a list not live, mel_list_replace of
+// its «Обновить»), 'none' - no screen (mel_play_action before "Continue", mel_lpv_no_releases), 'take' - remembered,
+// back on its screen (mel_list_take): the list before is remembered if its screen was shown (Mel::$shown;
+// mel_lists_flush), its record (lists.php) anew if its cursor moved; 'replace' - in place of the screen of the list
+// before (mel_list_replace): that one is gone, its rid outdated, its record dropped. The same rid: only written. A
+// screen opened or replaced: the record of $ns (mel_list_key_put).
 /**
  * @param MelState $ns
  * @param string $how
- * @param string $gone
  * @return void
  */
-function mel_list_set($ns, $how, $gone = '')
+function mel_list_set($ns, $how)
 {
     $st = Mel::$state;
     if ($st && $st['rid'] !== $ns['rid'])
@@ -247,9 +241,7 @@ function mel_list_set($ns, $how, $gone = '')
             mel_list_key_drop($st['rid']);
         Mel::$shown = '';
     }
-    if ($how === 'reopen')
-        mel_list_key_drop($gone);
-    if (in_array($how, array('open', 'replace', 'reopen'), true) && !isset(Mel::$list_keys[$ns['rid']]))
+    if ($how === 'open' || $how === 'replace')
         mel_list_key_put($ns, mel_list_key_cur($ns));
     Mel::$state = $ns;
 }
@@ -301,9 +293,9 @@ function mel_lists_flush()
 }
 
 // The oldest of Mel::$lists dropped while there are MEL_LISTS_MAX with the live one, or memory_get_usage() is over
-// MEL_LISTS_MEM - the newest too: a list alone over it is not kept. $fetch (mel_play_action, before mel_fetch): instead
-// while memory_get_usage() is over memory_limit less 12 MEL_MAX_BYTES - room for the tree of a reply (main.php; the
-// decision of the lead 12.12.2026); no memory_limit (-1): nothing.
+// MEL_LISTS_MEM - the newest too: a list alone over it is not kept. $fetch (before mel_fetch: mel_play_action,
+// mel_relist, mel_next_fetch): instead while memory_get_usage() is over memory_limit less 12 MEL_MAX_BYTES - room for
+// the tree of a reply (main.php; the decision of the lead 12.12.2026); no memory_limit (-1): nothing.
 /**
  * @param bool $fetch
  * @return void

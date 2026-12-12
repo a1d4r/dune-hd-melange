@@ -1346,7 +1346,10 @@ function mel_replace_act($media_url, $caption, $erase = 1)
  */
 function mel_list_replace($ns, $erase = 1, $gone = '')
 {
-    mel_list_set($ns, $gone !== '' ? 'reopen' : 'replace', $gone);
+    // In place of the screen of $gone the live list stays under it, as when a list opens (mel_list_set).
+    if ($gone !== '')
+        mel_list_key_drop($gone);
+    mel_list_set($ns, $gone !== '' ? 'open' : 'replace');
     return mel_replace_act("streams:{$ns['rid']}", mel_ep_name($ns['movie'], $ns['s'], $ns['e']), $erase);
 }
 
@@ -1654,6 +1657,8 @@ function mel_relist($st, $s, $e, $hash)
     else
     {
         list($id, $cin) = mel_stream_ask($mv, $s, $e);
+        // A reply of releases as that of play_action: room for its tree first (mel_lists_trim, lists.php).
+        mel_lists_trim(true);
         $res = mel_fetch(Mel::$settings['base'], $id, $mv['series'], $cin, mel_mv_titles($mv));
     }
     if (isset($res['error']))
@@ -1831,7 +1836,7 @@ function mel_movie_load($key)
 }
 
 // Card $m as a file of tmp_dir has it (mel_movie_save, mel_list_key_put) -> the card (MelMovie) of series $series, its
-// fields checked: no en, no lpv_key; else null.
+// fields checked, lpv_key as mel_movie makes it; else null (a bad IMDb, TMDB or card of the Dune).
 /**
  * @param array<mixed> $m
  * @param bool $series
@@ -1842,7 +1847,9 @@ function mel_movie_valid($m, $series)
     // No IMDb: a card of its TMDB (mel_rel_id) or of Lampac only (mel_play_action), of its card of the Dune.
     $imdb = mel_str($m, 'imdb');
     $tmdb = mel_str($m, 'tmdb');
-    if (($imdb !== '' && !preg_match('/^tt[0-9]{1,10}$/D', $imdb)) || ($tmdb !== '' && !preg_match('/^[0-9]{1,10}$/D', $tmdb)))
+    $dune_id = mel_str($m, 'dune_id');
+    if (($imdb !== '' && !preg_match('/^tt[0-9]{1,10}$/D', $imdb)) || ($tmdb !== '' && !preg_match('/^[0-9]{1,10}$/D', $tmdb)) ||
+        ($dune_id !== '' && !preg_match('/^' . MEL_DUNE_ID . '$/D', $dune_id)))
         return null;
     $mv = array('series' => $series, 'seasons' => array());
     foreach (array('imdb', 'dune_id', 'title', 'native', 'year', 'poster', 'fanart', 'rate_imdb') as $f)
@@ -1866,6 +1873,12 @@ function mel_movie_valid($m, $series)
     $sp = mel_specials_valid(isset($m['specials']) ? $m['specials'] : null);
     if ($sp)
         $mv['specials'] = $sp;
+    $en = mel_str($m, 'en');
+    if ($en !== '')
+        $mv['en'] = $en;
+    // No card of the Dune and no IMDb: the key of the card of its TMDB (mel_movie).
+    if ($imdb === '' && $dune_id === '' && $tmdb !== '')
+        $mv['lpv_key'] = ($series ? 'tmdbtv:' : 'tmdb:') . $tmdb;
     return $mv;
 }
 
@@ -2191,6 +2204,8 @@ function mel_next_fetch($key, $s, $e)
         return array('error' => Mel::$settings['own'] ? 'err_set_address_own' : 'err_set_address', 'detail' => '',
             'lang' => $saved['lang'], 'errors' => mel_no_errors());
     list($id, $cin) = mel_stream_ask($mv, $s, $e);
+    // A reply of releases as that of play_action: room for its tree first (mel_lists_trim, lists.php).
+    mel_lists_trim(true);
     $res = mel_fetch(Mel::$settings['base'], $id, true, $cin);
     if (isset($res['error']))
         return array('error' => $res['error'], 'detail' => $res['detail'], 'lang' => $saved['lang'],

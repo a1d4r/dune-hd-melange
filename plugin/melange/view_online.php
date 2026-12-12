@@ -1610,29 +1610,31 @@ function mel_lpv_errors_of($st)
  */
 function mel_lpv_refresh($st, $scr = null)
 {
-    $wait = mel_lpv_refresh_wait($st['lp']['t']);
-    if ($wait > 0)
-    {
-        mel_log("lampac: refresh in $wait s");
-        // Not an error (owner 27.11.2026): the hourglass in grey, Close.
-        return mel_ask(mel_lpv_tr($st['lang'], 'lp_refresh_wait', array('n' => $wait)), array(), 'k_icon_hourglass', '',
-            array(mel_btn_close($st['lang'])));
-    }
+    $wait = mel_lpv_refresh_wait($st['lang'], $st['lp']['t']);
+    if ($wait !== null)
+        return $wait;
     return mel_lpv_search_open($st, 'replace', array('scr' => $scr, 'retry' => mel_gc_act('lp_refresh', $st['rid']),
         'other_src' => mel_gc_src_menu_act($st)));
 }
 
-// Seconds till «Обновить» of an online list may search again: MEL_LPV_REFRESH from the later of its search ($t, null
-// none: the list not live, its record only) and the last search of php_server (MelLpv::$searched; a search of another
-// list since - RETURN to this one); 0 or less: now.
+// «Обновить» of an online list, live (mel_lpv_refresh) or not (mel_list_reopen), within MEL_LPV_REFRESH s of the later
+// of its search ($since, null none: the list not live, its record only) and the last search of php_server
+// (MelLpv::$searched; a search of another list since - RETURN to this one): the window «Обновить можно через N с» in
+// language $lang - not an error (owner 27.11.2026): the hourglass in grey, Close; null: it may search now.
 /**
- * @param float|null $t
- * @return int
+ * @param string $lang
+ * @param float|null $since
+ * @return MelAction|null
  */
-function mel_lpv_refresh_wait($t)
+function mel_lpv_refresh_wait($lang, $since)
 {
-    $last = MelLpv::$searched !== null && ($t === null || MelLpv::$searched > $t) ? MelLpv::$searched : $t;
-    return $last !== null ? (int) ceil(MEL_LPV_REFRESH - (mel_lp_now() - $last)) : 0;
+    $last = MelLpv::$searched !== null && ($since === null || MelLpv::$searched > $since) ? MelLpv::$searched : $since;
+    $wait = $last !== null ? (int) ceil(MEL_LPV_REFRESH - (mel_lp_now() - $last)) : 0;
+    if ($wait <= 0)
+        return null;
+    mel_log("lampac: refresh in $wait s");
+    return mel_ask(mel_lpv_tr($lang, 'lp_refresh_wait', array('n' => $wait)), array(), 'k_icon_hourglass', '',
+        array(mel_btn_close($lang)));
 }
 
 // lp_pick (ENTER) of the online list $st: the line of a balancer - folded or unfolded (mel_lpv_fold); the row "Ещё N" - the
@@ -1960,7 +1962,8 @@ function mel_lpv_input($in, $control)
     if (!$st || !isset($in->rid) || $in->rid !== $st['rid'])
     {
         mel_log("lampac: $control of no live list");
-        if ($control === 'lp_move')
+        // The arrows say nothing, as on the list of releases (the owner 12.12.2026).
+        if ($control === 'lp_move' || $control === 'lp_flip')
             return null;
         return in_array($control, mel_gc_own(), true) ? mel_list_gone($in) : mel_error('err_list_expired');
     }
