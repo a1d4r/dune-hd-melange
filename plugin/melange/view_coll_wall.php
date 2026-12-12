@@ -9,7 +9,7 @@
 // 2 rows, draws the window anew at the new base, with no animation.
 // The state is that of the screen (MelCvState: at, top, base, z), the data its view (MelCollView, mel_coll_view).
 // Needs collection.php (mel_coll_unwatched, mel_coll_item_id), view_coll_fr.php (mel_cv_fr_desc), kit.php, view_catalog.php (mel_catv_rate_text,
-// mel_catv_runtime), parse.php (mel_img, mel_one_line), main.php. PHP 5.3.6, firmware API only. Types in the PHPDoc:
+// mel_catv_runtime, mel_catv_poster, mel_catv_rating_on), progress.php (mel_pg_tile_badge), parse.php (mel_img, mel_one_line), main.php. PHP 5.3.6, firmware API only. Types in the PHPDoc:
 // phpstan-types.neon of the repository.
 
 define('MEL_CV_NO_POSTER', 'plugin_file://%shell_ext%/icons/no_movie_poster.png');
@@ -124,22 +124,49 @@ function mel_cv_desc($v, $it, $lang)
     $facts = $r['type'] === 'series' ? array(mel_tr($lang, 'coll_series'), $years) :
         array($years, $r['dur'] > 0 ? mel_catv_runtime($r['dur'] . 'min', $lang) : '');
     $d['facts'] = implode(" \xC2\xB7 ", array_filter($facts, 'strlen'));
-    if (isset($v['seen'][$r['mid']]))
-    {
-        $b = $v['seen'][$r['mid']]['b'];
-        $ep = $b['e'] >= 0 && !$b['all'];
-        $d['ep'] = $ep ? "S{$b['s']} E{$b['e']}" : '';
-        $d['soon'] = $ep && isset($b['soon']);
-        $d['watched'] = $b['all'] || ($b['watched'] && !$ep);
-        if (!$ep || (!$b['watched'] && !$b['next']))
-            $d['share'] = $b['watched'] || $b['all'] ? 1.0 : ($b['len'] > 0 ? min($b['pos'], $b['len']) / $b['len'] : 0.0);
-    }
+    return isset($v['seen'][$r['mid']]) ? mel_cv_badge($d, $v['seen'][$r['mid']]['b']) : $d;
+}
+
+// The description $d of a tile with the badge of the history $b, as the stickers of the catalog (mel_pg_stickers): the
+// episode, the clock of a next episode not out yet, the tick, the bar.
+/**
+ * @param MelKitPoster $d
+ * @param MelPgBadge $b
+ * @return MelKitPoster
+ */
+function mel_cv_badge($d, $b)
+{
+    $ep = $b['e'] >= 0 && !$b['all'];
+    $d['ep'] = $ep ? "S{$b['s']} E{$b['e']}" : '';
+    $d['soon'] = $ep && isset($b['soon']);
+    $d['watched'] = $b['all'] || ($b['watched'] && !$ep);
+    if (!$ep || (!$b['watched'] && !$b['next']))
+        $d['share'] = $b['watched'] || $b['all'] ? 1.0 : ($b['len'] > 0 ? min($b['pos'], $b['len']) / $b['len'] : 0.0);
     return $d;
+}
+
+// The description of the poster of tile $t of the catalog (the wall of «Что посмотреть», view_pick.php) in language
+// $lang, as in the rows of the catalog: its poster (mel_catv_poster), the rating IMDb when the catalog shows it
+// (mel_catv_rating_on), the badges of the history of its card (mel_pg_tile_badge); the facts - the year and the length.
+/**
+ * @param MelCatTile $t
+ * @param string $lang
+ * @return MelKitPoster
+ */
+function mel_cv_cat_desc($t, $lang)
+{
+    $d = array('url' => mel_catv_poster($t), 'rate' => mel_catv_rating_on() ? mel_catv_rate_text($t['imdbRating']) : '',
+        'parts' => 0, 'watched' => false, 'ep' => '', 'share' => -1.0, 'soon' => false, 'title' => mel_cv_title($t['name']),
+        'facts' => implode(" \xC2\xB7 ", array_filter(array($t['year'], mel_catv_runtime($t['runtime'], $lang)), 'strlen')),
+        'off' => '');
+    $b = mel_pg_tile_badge($t);
+    return $b ? mel_cv_badge($d, $b) : $d;
 }
 
 // The tile $j (a place of the items) of view $v, in focus $on: the group "t<j>" of its poster, as wide as the poster and
 // as high as a row - a key changes its children. $fr (the screen of a franchise; owner 04.12.2026): under the title of
-// each tile its year alone, the facts of the part in focus are in the panel.
+// each tile its year alone, the facts of the part in focus are in the panel. A view of tiles of the catalog (cat, the
+// wall of «Что посмотреть»): the tile of its item there (mel_cv_cat_desc).
 /**
  * @param MelCollView $v
  * @param int $j
@@ -150,8 +177,8 @@ function mel_cv_desc($v, $it, $lang)
  */
 function mel_cv_tile($v, $j, $on, $lang, $fr = false)
 {
-    return MelKit::group("t$j", MelKit::poster(mel_cv_tile_desc($v, $j, $lang, $fr), $on),
-        array('w' => MEL_K_WALL_POSTER_W, 'h' => MEL_K_WALL_STEP));
+    $d = isset($v['cat']) ? mel_cv_cat_desc($v['cat'][$v['items'][$j]], $lang) : mel_cv_tile_desc($v, $j, $lang, $fr);
+    return MelKit::group("t$j", MelKit::poster($d, $on), array('w' => MEL_K_WALL_POSTER_W, 'h' => MEL_K_WALL_STEP));
 }
 
 // The description of the poster of tile $j of view $v (mel_cv_desc); $fr (the screen of a franchise): the title and
