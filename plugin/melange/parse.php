@@ -2241,16 +2241,16 @@ function mel_rows_debrid($rows)
     return false;
 }
 
-// The part of the list row $r goes to, in this order: 0 the tier "Не подтверждены" (tier), 1 not the film (nm, not of
-// the tier), 2 the main list. The one rule of the order of the parts: mel_rows_sort, the groups of the screen
-// (mel_gc_lv), the row of a release (mel_release_row), the log of mel_fetch.
+// The part of the list row $r goes to, in this order: 0 the group "Не подтверждены" (of the tier, tier, or not the
+// film, nm), 1 the main list. The one rule of the order of the parts: mel_rows_sort, the group of the screen
+// (mel_gc_lv), the row of a release (mel_release_row).
 /**
  * @param MelRow $r
  * @return int
  */
 function mel_row_part($r)
 {
-    return !empty($r['tier']) ? 0 : (!empty($r['nm']) ? 1 : 2);
+    return !empty($r['tier']) || !empty($r['nm']) ? 0 : 1;
 }
 
 // Rows in the order of sort $key, by default descending: more seeders (a
@@ -2259,9 +2259,9 @@ function mel_row_part($r)
 // value only: fewer seeders (not cached first), smaller, older; 'aio' the
 // reply backwards. Stable either way: equal values keep the order of
 // AIOStreams (ord); rows without the value (no seeders, size 0, no age) go to
-// the end in that order. The rows of the tier (tier) first by any key, $rev
-// or not, then those not of the film (nm, not of the tier), then those of the main list, each part in that order:
-// the screen shows the tier as a group of its own at the top (view_gcomps.php, mel_gc_lv).
+// the end in that order. The rows of the group "Не подтверждены" (mel_row_part: of the tier and those not of the
+// film) first by any key, $rev or not, then those of the main list, each part in that order: the screen shows the
+// group at the top (view_gcomps.php, mel_gc_lv).
 /**
  * @param list<MelRow> $rows
  * @param string $key
