@@ -2,6 +2,9 @@
 
 **English version**
 
+## Unreleased
+- In the release list of a movie, the "Unconfirmed" group now also gets rows whose file is another part of the same collection, whole packs that do not name the file (Torrentio), and Torrentio rows without the film's title in the name. The "Check" line in the card on the left gives the reason: "another part — <title>", "a pack, no file given", "the name lacks the film's title". Only on the Melange server with a config Melange created; when a film has a long list, some of these rows go missing with its end.
+
 ## 0.81.0 — 13.12.2026
 - **Specials in the Melange card.** In the card of a series, a "Specials" pill now follows the last season, with a counter like the seasons have: "4 specials". Its row has the season 0 episodes that Cinemeta also has; a series with none has no pill. Specials play as their own playlist: when one ends, the next starts, and P+/P− and ← → in the release list go through specials only. "Continue" and the main button of the card skip specials, but a special you stopped halfway resumes from the same place in the Dune's Continue Watching. Lampac doesn't show specials; if it is your only source, a window says "Lampac does not show specials. Other sources are added on the Melange settings page." TorrServer finds specials in a pack by the "Specials" folder and by S00Exx.
 - **Internet speed test.** The settings page on the phone has a new "Internet speed" item under "More", with three tests: Yandex Internetometer, TorBox and Real-Debrid. The Dune does the downloading and the phone shows the speed. No key is needed, so you can check Debrid before you subscribe. With a TorBox key, "Choose this server" sets the fastest server in your account. Under the TorBox and Real-Debrid key fields, links go straight to the test of that service. With a Real-Debrid key, the test marks the server your account downloads through as "current".
@@ -487,6 +490,9 @@ First public release. What it does:
 ---
 
 **Russian version**
+
+## Не выпущено
+- В группу «Не подтверждены» списка раздач фильма теперь попадают и строки, где в файле другая часть того же цикла, целые паки без указанного файла (Torrentio) и строки Torrentio без названия фильма в имени. Строка «Сверка» в карточке слева показывает причину: «другая часть — <название>», «пак, файл не указан», «в имени нет названия фильма». Работает на сервере Melange с конфигом, который создал Melange; у фильма с большим списком часть таких строк пропадает вместе с концом списка.
 
 ## 0.81.0 — 13.12.2026
 - **Спецвыпуски в карточке Melange.** В карточке сериала после последнего сезона появилась таблетка «Спецвыпуски» со счётчиком, как у сезонов: «4 выпуска». В её ряду — выпуски сезона 0, которые есть и в Cinemeta; у сериала без таких таблетки нет. Спецвыпуски идут своим плейлистом: после одного начинается следующий, а P+/P− и ← → в списке раздач листают только спецвыпуски. «Продолжить» и главная кнопка карточки спецвыпуски пропускают, но недосмотренный спецвыпуск в «Продолжить просмотр» Дюны продолжится с того же места. Lampac спецвыпусков не показывает; если других источников нет, появится окно «Lampac не показывает спецвыпуски. Другие источники добавляются на странице настроек Melange.» TorrServer находит спецвыпуски в паке по папке Specials и по S00Exx.
