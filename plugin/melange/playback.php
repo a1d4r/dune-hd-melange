@@ -1682,7 +1682,8 @@ function mel_relist($st, $s, $e, $hash)
 // first (mel_has_ep, by its number $n too), as mel_next (a release not in the cache has its hash in every reply,
 // even a pack of another season), else any of it, else -1 (mel_gc_put_cursor: the line a list opens on); of rows
 // alike a row of the main list before one of the group "Не подтверждены" (mel_row_part: a copy of the release of the
-// tier, which the rows put first, would unfold the group; a row not of the film, nm: a sample of the release). Found
+// tier, which the rows put first, would unfold the group; a row not of the film, nm: a sample of the release), and in
+// the group a row of the film before one not of it (a trailer of the release of the tier). Found
 // in the rows as the list has them: sorted. -> array(row, why that row)
 /**
  * @param list<MelRow> $rows
@@ -1702,13 +1703,13 @@ function mel_release_row($rows, $hash, $s, $e, $n = 0)
         if ($hash === '' || !in_array($hash, mel_row_rels($r), true))
             continue;
         $ep = $e < 1 || mel_has_ep($r, $s, $e, $n);
-        $rank = ($ep ? 2 : 0) + (mel_row_part($r) === 1 ? 1 : 0);
+        $rank = ($ep ? 4 : 0) + (mel_row_part($r) === 1 ? 2 : 0) + (empty($r['nm']) ? 1 : 0);
         if ($rank <= $best)
             continue;
         $best = $rank;
         $sel = $i;
         $by = $e < 1 ? 'same release' : ($ep ? 'same release with the episode' : 'same release, episode not in its file');
-        if ($rank === 3)
+        if ($rank === 7)
             break;
     }
     return array($sel, $by);

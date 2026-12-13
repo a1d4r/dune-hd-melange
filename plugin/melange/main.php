@@ -2033,7 +2033,9 @@ function mel_fetch($base, $id, $series, $cin = null, $titles = array())
     // be a copy of one there (mel_merge_find) or another row of its file (mel_twin_find),
     // the rest is not looked at. The rows of a file of other releases take no place (mel_twin_free): they
     // are folded into its first row after the reply (mel_twin_fold). The voices
-    // (mel_row_voices) of the rows kept only.
+    // (mel_row_voices) of the rows kept only. A row not of the film (nm) without the tier takes a place of the main
+    // list here, though the screen shows it in the group "Не подтверждены" (mel_row_part): nm is known only from
+    // mel_row, and the cut is decided before it, on the raw stream. It tells only in a list over MEL_MAX_ROWS rows.
     $rows = array();
     $tiered = 0;
     $hidden = 0;

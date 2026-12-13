@@ -286,6 +286,9 @@ function mel_gc_row_now($st, $raw)
 }
 
 // --- The group "Не подтверждены": the lines of the screen over the rows.
+// "tier" in the names of the screen and the state (tier_open, mel_gc_tier_count, MelGcLv['t'], $tt['tier_*']) is this
+// group, mel_row_part 0: the rows of the tier and those not of the film (nm) alike; $r['tier'] of a row is the mark of
+// the server only.
 
 // The lines of list $st: its rows of the group come first (mel_row_part 0: of the tier and those not of the film;
 // mel_rows_sort), so their number is enough; with one the first line is that of their group, its rows under it when it
