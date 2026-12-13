@@ -243,8 +243,9 @@ parameters:
         MelTwinMarks: 'array{list<int>, list<string>, list<string>}'
         MelMerge: 'array{g: array<int, array{keys: list<MelMergeKey>, svcs: list<string>}>, hash: array<string, list<int>>, name: array<string, list<int>>, sizes: array<string, list<float>>, by_hash: int, by_name: int, absorbed: int, untier: int, series: bool, tw: array<string, list<int>>, tw_h: array<int, list<string>>, tw_m: array<int, list<int>>, tw_v: array<int, MelTwinMarks>, twin_of: array<int, int>}'
         # The reason of a row of the tier (mel_tier_why, parse.php): the code of the server ('' not of
-        # letters), the years of the release, of the title and the end of those of the title (null: none).
-        MelTierWhy: 'array{code: string, ry: int|null, ty: int|null, te: int|null}'
+        # letters), the years of the release, of the title and the end of those of the title (null: none); part_ru,
+        # part_en: the titles of the other part of reason part, ru and en ('' none).
+        MelTierWhy: 'array{code: string, ry: int|null, ty: int|null, te: int|null, part_ru: string, part_en: string}'
         # A row of the stream list (mel_row, parse.php). names: its folder and file, of a file of several releases
         # those of all (mel_twin_fill), until mel_row_voices (voices_parse.php) puts voices in its place. copies,
         # copy: a file cached on several services (mel_row_merge, parse.php). releases, release: a file of several releases
