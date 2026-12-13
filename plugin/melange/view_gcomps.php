@@ -62,6 +62,7 @@ define('MEL_GC_NAME_LH', 32);
 define('MEL_GC_VOICES_LH', 32);
 define('MEL_GC_NAME_LINES', 3);    // the name in the card: up to 3 lines by fact
 define('MEL_GC_VOICES_LINES', 5);  // lines of the voices in the card, at most
+define('MEL_GC_CHECK_LINES', 3);   // lines of "Сверка" in the card, at most (the owner 13.12.2026)
 define('MEL_GC_CARD_BOTTOM', 1040);   // the card ends above this y on any data
 define('MEL_GC_CARD_H', MEL_GC_CARD_BOTTOM - MEL_K_GRID_TOP);
 define('MEL_GC_LANGS_MAX', 2);     // language flags of a row, the rest as "+N" (the owner 20.11.2026)
@@ -1629,7 +1630,7 @@ function mel_gc_stack_end($top, $blocks)
 // The fields of the card under the name, from $top (the top of their capitals), in the order of priority: "Сверка"
 // of a row of the tier or not of the film ($check, mel_tier_text or gc_nm_why, in amber; '' none), video, audio, voices
 // (of the audio tracks and the name), subtitles, languages, trackers (without them the add-on, unless $addon_side:
-// beside the poster), each up to 2 lines (the voices MEL_GC_VOICES_LINES), MEL_K_GAP_S apart; the bottom of the last at
+// beside the poster), each up to 2 lines (the voices MEL_GC_VOICES_LINES, "Сверка" MEL_GC_CHECK_LINES), MEL_K_GAP_S apart; the bottom of the last at
 // $bottom at most. Video and audio are always there (a dash), the others only with data. What does not fit: the last field by priority goes whole
 // (trackers or add-on, then languages), then the subtitles lose lines; "Сверка", video, audio and voices are never
 // left out so (their lines only on a card that could not hold them at all). -> list of the blocks, not yet stacked.
@@ -1671,7 +1672,7 @@ function mel_gc_fields($r, $tt, $addon_side, $top, $bottom, $check = '')
             continue;
         $v = $v !== '' ? $v : "\xE2\x80\x94";
         $lh = $f[0] === 'voices' ? MEL_GC_VOICES_LH : MEL_GC_LH;
-        $max = $f[0] === 'voices' ? MEL_GC_VOICES_LINES : 2;
+        $max = $f[0] === 'voices' ? MEL_GC_VOICES_LINES : ($f[0] === 'check' ? MEL_GC_CHECK_LINES : 2);
         if ($ess)
         {
             // As many lines as fit, by the height of the field itself (no estimate of it here).

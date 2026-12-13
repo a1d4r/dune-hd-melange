@@ -903,8 +903,8 @@ define('MEL_TIER_PART_MAX', 100);
 // "year", "releaseYear": 2006, "titleYear": 2011[, "titleYearEnd": 2013]}; {"reason": "part", "partTitles":
 // {"ru": "…", "en": "…"}}) -> array(code: the reason, ry, ty, te: the year of the release, of the title, the end
 // of the years of the title - an int of four digits, else null; part_ru, part_en: the titles of the other part
-// of reason part, one line of at most MEL_TIER_PART_MAX characters, '' when not a string or of another code;
-// both kept, the language of the screen is not known here); the dates of reason date are not kept. null: no
+// of reason part, one line of at most MEL_TIER_PART_MAX characters, '' when not a string, nothing visible or of
+// another code; both kept, the language of the screen is not known here); the dates of reason date are not kept. null: no
 // mark - none, or not an object with a string reason (true, a string, {}): a row of the main list, as of a
 // server without the tier.
 /**
@@ -923,7 +923,8 @@ function mel_tier_why($sd)
     $pt = array();
     foreach (array('ru', 'en') as $l)
     {
-        $t = isset($p[$l]) && is_string($p[$l]) ? mel_clean(mel_one_line($p[$l])) : '';
+        // Invisible characters at the ends go too (mel_addon_name): of only those no title.
+        $t = isset($p[$l]) && is_string($p[$l]) ? mel_addon_name(mel_clean(mel_one_line($p[$l]))) : '';
         $pt[$l] = mb_strlen($t, 'UTF-8') > MEL_TIER_PART_MAX ?
             rtrim(mb_substr($t, 0, MEL_TIER_PART_MAX - 1, 'UTF-8')) . "\xE2\x80\xA6" : $t;
     }
