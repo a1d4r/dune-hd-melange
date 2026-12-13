@@ -22,4 +22,4 @@ You can also search in the Dune **Movies** catalog and choose **Play...** → "M
 
 - The microphone button starts Google Assistant: open search with the magnifier or via **POP UP** ([Troubleshooting](troubleshooting.en.md#catalog-and-the-tv-tab)).
 
-Next: [Continue Watching and Favorites](favorites.en.md) · [Contents](README.en.md)
+Next: [Discover](discover.en.md) · [Contents](README.en.md)

@@ -9,7 +9,7 @@
 // 2 rows, draws the window anew at the new base, with no animation.
 // The state is that of the screen (MelCvState: at, top, base, z), the data its view (MelCollView, mel_coll_view).
 // Needs collection.php (mel_coll_unwatched, mel_coll_item_id), view_coll_fr.php (mel_cv_fr_desc), kit.php, view_catalog.php (mel_catv_rate_text,
-// mel_catv_runtime), parse.php (mel_img, mel_one_line), main.php. PHP 5.3.6, firmware API only. Types in the PHPDoc:
+// mel_catv_runtime, mel_catv_poster, mel_catv_rating_on), progress.php (mel_pg_tile_badge), library.php (mel_lib_tile_has, mel_lib_tile_start), parse.php (mel_img, mel_one_line), main.php. PHP 5.3.6, firmware API only. Types in the PHPDoc:
 // phpstan-types.neon of the repository.
 
 define('MEL_CV_NO_POSTER', 'plugin_file://%shell_ext%/icons/no_movie_poster.png');
@@ -124,22 +124,52 @@ function mel_cv_desc($v, $it, $lang)
     $facts = $r['type'] === 'series' ? array(mel_tr($lang, 'coll_series'), $years) :
         array($years, $r['dur'] > 0 ? mel_catv_runtime($r['dur'] . 'min', $lang) : '');
     $d['facts'] = implode(" \xC2\xB7 ", array_filter($facts, 'strlen'));
-    if (isset($v['seen'][$r['mid']]))
-    {
-        $b = $v['seen'][$r['mid']]['b'];
-        $ep = $b['e'] >= 0 && !$b['all'];
-        $d['ep'] = $ep ? "S{$b['s']} E{$b['e']}" : '';
-        $d['soon'] = $ep && isset($b['soon']);
-        $d['watched'] = $b['all'] || ($b['watched'] && !$ep);
-        if (!$ep || (!$b['watched'] && !$b['next']))
-            $d['share'] = $b['watched'] || $b['all'] ? 1.0 : ($b['len'] > 0 ? min($b['pos'], $b['len']) / $b['len'] : 0.0);
-    }
+    return isset($v['seen'][$r['mid']]) ? mel_cv_badge($d, $v['seen'][$r['mid']]['b']) : $d;
+}
+
+// The description $d of a tile with the badge of the history $b, as the stickers of the catalog (mel_pg_stickers): the
+// episode, the clock of a next episode not out yet, the tick, the bar.
+/**
+ * @param MelKitPoster $d
+ * @param MelPgBadge $b
+ * @return MelKitPoster
+ */
+function mel_cv_badge($d, $b)
+{
+    $ep = $b['e'] >= 0 && !$b['all'];
+    $d['ep'] = $ep ? "S{$b['s']} E{$b['e']}" : '';
+    $d['soon'] = $ep && isset($b['soon']);
+    $d['watched'] = $b['all'] || ($b['watched'] && !$ep);
+    if (!$ep || (!$b['watched'] && !$b['next']))
+        $d['share'] = $b['watched'] || $b['all'] ? 1.0 : ($b['len'] > 0 ? min($b['pos'], $b['len']) / $b['len'] : 0.0);
     return $d;
+}
+
+// The description of the poster of tile $t of the catalog (the wall of «Что посмотреть», view_pick.php) in language
+// $lang, as in the rows of the catalog: its poster (mel_catv_poster), the rating IMDb by cat_rating of the settings now
+// (as mel_oc_poster_cell; not MelCat::$rating, kept of the last screen of rows), the badge "on the disk" (mel_lib_tile_has:
+// a look in memory, mel_lib_tile_start once a row, mel_cv_row; owner 12.12.2026), the badges of the history of its card
+// (mel_pg_tile_badge); the facts - the year and the length.
+/**
+ * @param MelCatTile $t
+ * @param string $lang
+ * @return MelKitPoster
+ */
+function mel_cv_cat_desc($t, $lang)
+{
+    $d = array('url' => mel_catv_poster($t), 'rate' => Mel::$settings['cat_rating'] ? mel_catv_rate_text($t['imdbRating']) : '',
+        'parts' => 0, 'watched' => false, 'ep' => '', 'share' => -1.0, 'soon' => false, 'title' => mel_cv_title($t['name']),
+        'facts' => implode(" \xC2\xB7 ", array_filter(array($t['year'], mel_catv_runtime($t['runtime'], $lang)), 'strlen')),
+        'off' => '', 'disk' => mel_lib_tile_has($t));
+    $b = mel_pg_tile_badge($t);
+    return $b ? mel_cv_badge($d, $b) : $d;
 }
 
 // The tile $j (a place of the items) of view $v, in focus $on: the group "t<j>" of its poster, as wide as the poster and
 // as high as a row - a key changes its children. $fr (the screen of a franchise; owner 04.12.2026): under the title of
-// each tile its year alone, the facts of the part in focus are in the panel.
+// each tile its year alone, the facts of the part in focus are in the panel. A view of tiles of the catalog (cat, the
+// wall of «Что посмотреть»): the tile of its item there (mel_cv_cat_desc); an item not there - the frame of a tile of
+// a page coming (the empty frame of a cell, MelKit::cell_frame: a grey poster, no title).
 /**
  * @param MelCollView $v
  * @param int $j
@@ -150,8 +180,19 @@ function mel_cv_desc($v, $it, $lang)
  */
 function mel_cv_tile($v, $j, $on, $lang, $fr = false)
 {
-    return MelKit::group("t$j", MelKit::poster(mel_cv_tile_desc($v, $j, $lang, $fr), $on),
-        array('w' => MEL_K_WALL_POSTER_W, 'h' => MEL_K_WALL_STEP));
+    $W = MEL_K_WALL_POSTER_W;
+    $H = MEL_K_WALL_POSTER_H;
+    if (isset($v['cat']) && !isset($v['cat'][$v['items'][$j]]))
+    {
+        // Its line through the middle of the frame, as that of a poster (its box): in a row of posters it stands at
+        // their top, not with its top on their line.
+        $it = MelKit::cell_frame('frame', '', $W, $H);
+        $it['mid'] = $it['cy'] = $H / 2;
+    }
+    else
+        $it = MelKit::poster(isset($v['cat']) ? mel_cv_cat_desc($v['cat'][$v['items'][$j]], $lang) :
+            mel_cv_tile_desc($v, $j, $lang, $fr), $on);
+    return MelKit::group("t$j", $it, array('w' => $W, 'h' => MEL_K_WALL_STEP));
 }
 
 // The description of the poster of tile $j of view $v (mel_cv_desc); $fr (the screen of a franchise): the title and
@@ -197,7 +238,8 @@ function mel_cv_on_tile($v, $st)
     return $st['z'] === 'wall' && $v['items'] ? $st['at'] : -1;
 }
 
-// The panel "r<k>" of row $k of the wall of view $v in state $st, at its line from the base (MEL_CV_R above it).
+// The panel "r<k>" of row $k of the wall of view $v in state $st, at its line from the base (MEL_CV_R above it). Tiles of
+// the catalog (cat): the index of the library ready for their badges "on the disk" once a row, as a row of the catalog.
 /**
  * @param MelCollView $v
  * @param MelCvState $st
@@ -208,6 +250,8 @@ function mel_cv_on_tile($v, $st)
 function mel_cv_row($v, $st, $k, $lang)
 {
     $on = mel_cv_on_tile($v, $st);
+    if (isset($v['cat']))
+        mel_lib_tile_start();
     $tiles = array();
     for ($j = $k * MEL_K_WALL_COLS; $j < min(count($v['items']), ($k + 1) * MEL_K_WALL_COLS); $j++)
         $tiles[] = mel_cv_tile($v, $j, $j === $on, $lang, $st['fr'] !== '');
@@ -329,7 +373,8 @@ function mel_cv_wall_step($v, $st, $k)
 // log. The top moved within the window: the rows that leave removed, those that come put in after the rows kept, the
 // rows moved with the animation; farther (a jump of more than mel_cv_vis rows, past MEL_CV_R from the base): the window
 // anew at the base of the new top, no animation. Then the tiles out of focus and in focus (a row put in is built so),
-// the ring.
+// the ring. $shown_n (-1: all of $v): the items on the screen of $S, the first of $v - the rows past them put in as those
+// that come, the last row of them in part built anew (the frames of a page coming after it, view_pick.php).
 /**
  * @param MelCollView $v
  * @param MelCvState $S
@@ -337,17 +382,19 @@ function mel_cv_wall_step($v, $st, $k)
  * @param string $lang
  * @param string|null $info
  * @param-out string $info
+ * @param int $shown_n
  * @return list<MelGcChange>
  */
-function mel_cv_wall_changes($v, $S, &$N, $lang, &$info = null)
+function mel_cv_wall_changes($v, $S, &$N, $lang, &$info = null, $shown_n = -1)
 {
     $ch = array();
     $info = '';
     $nr = mel_cv_nrows($v);
+    $shown_n = $shown_n < 0 ? count($v['items']) : $shown_n;
     $N['base'] = $S['base'];
     $full = abs($N['top'] - $S['top']) > mel_cv_vis($N) || $N['top'] - MEL_CV_UP < $N['base'] - MEL_CV_R ||
         $N['top'] + MEL_CV_DOWN > $N['base'] + MEL_CV_R + MEL_CV_UP + MEL_CV_DOWN + 1;
-    list($olo, $ohi) = mel_cv_win($S['top'], $nr);
+    list($olo, $ohi) = mel_cv_win($S['top'], (int) ceil($shown_n / MEL_K_WALL_COLS));
     list($lo, $hi) = mel_cv_win($N['top'], $nr);
     if ($full)
     {
@@ -356,7 +403,7 @@ function mel_cv_wall_changes($v, $S, &$N, $lang, &$info = null)
         $info = 'redraw';
         $olo = $ohi = -1;
     }
-    elseif ($N['top'] !== $S['top'])
+    elseif ($N['top'] !== $S['top'] || $shown_n !== count($v['items']))
     {
         $add = array();
         for ($k = $olo; $k < $ohi; $k++)
@@ -373,6 +420,13 @@ function mel_cv_wall_changes($v, $S, &$N, $lang, &$info = null)
             if ($k < $olo || $k >= $ohi)
                 $add[] = mel_cv_row($v, $N, $k, $lang);
         }
+        $k = intval($shown_n / MEL_K_WALL_COLS);
+        $part = $shown_n % MEL_K_WALL_COLS !== 0 && $shown_n < count($v['items']) && $k >= max($lo, $olo) && $k < min($hi, $ohi);
+        if ($part)
+        {
+            $r = mel_cv_row($v, $N, $k, $lang);
+            $ch[] = mel_gc_change("r$k", null, GCOMP_TRANSITION_NONE, $r[GComponentDef::specific_def][GCompPanelDef::children]);
+        }
         $x = mel_gc_change('rows', mel_cv_rows_geom($N), GCOMP_TRANSITION_DEFAULT, $add ? $add : null);
         if ($add)
         {
@@ -382,7 +436,7 @@ function mel_cv_wall_changes($v, $S, &$N, $lang, &$info = null)
             $x[ChangeGCompDef::children_insert_after_id] = 'r' . (min($hi, $ohi) - 1);
         }
         $ch[] = $x;
-        $info = sprintf('rows -%d +%d', count($ch) - 1, count($add));
+        $info = sprintf('rows -%d +%d', count($ch) - 1 - ($part ? 1 : 0), count($add));
     }
     $oon = mel_cv_on_tile($v, $S);
     $non = mel_cv_on_tile($v, $N);

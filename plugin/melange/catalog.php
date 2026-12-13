@@ -1147,9 +1147,9 @@ function mel_cat_more(&$st, $limit, $pages = MEL_CAT_FILTER_PAGES, $past = null)
             // Empty though the row had tiles: more likely a trouble of the server.
             if ($page['err'] === '' && $page['n'] === 0 && $first)
                 $page['err'] = 'empty';
-            // Of a search the first page only: its pages further on would push the
-            // copies of the first pages of rows out of MEL_CAT_CACHE_FILES.
-            if ($tiles && ($skip === 0 || !isset($row['q'])))
+            // Of a search and of a row of page1 (a pick, mel_pick_row) the first page only: their pages further on
+            // would push the copies of the first pages of rows out of MEL_CAT_CACHE_FILES.
+            if ($tiles && ($skip === 0 || (!isset($row['q']) && empty($row['page1']))))
                 mel_cat_cache_write(mel_cat_page_key($row, $skip), $page['n'], $tiles);
         }
         if ($page['err'] !== '')

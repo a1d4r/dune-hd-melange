@@ -154,6 +154,25 @@ function mel_cv_filtered($v)
     return $v['chips'] || $v['q'] !== '';
 }
 
+// The button in focus in the row of the ids $ids, it at place $b of the row before of the ids $was: the one of the same
+// id, gone - the nearest left of it there is; no $was - place $b, at most the last (mel_cv_fit, mel_pk_busy).
+/**
+ * @param int $b
+ * @param list<string> $was
+ * @param list<string> $ids
+ * @return int
+ */
+function mel_cv_btn_keep($b, $was, $ids)
+{
+    for ($i = min($b, count($was) - 1); $i >= 0; $i--)
+    {
+        $k = array_search($was[$i], $ids, true);
+        if (is_int($k))
+            return $k;
+    }
+    return max(0, min($b, count($ids) - 1));
+}
+
 // State $st fitted to view $v in language $lang - the one place of the focus of a view anew (get_folder_view, the order,
 // a check of the panel, the reset: the same state and view, the same focus). The button: of the row $was the focus was
 // on (the ids of mel_cv_btns of the view before) the one of the same id, gone - the nearest left of it there is (a chip
@@ -175,16 +194,7 @@ function mel_cv_fit($v, $st, $lang, $was = array())
     $ids = array();
     foreach (mel_cv_btns($v, $st, $lang) as $b)
         $ids[] = $b['id'];
-    for ($i = min($st['b'], count($was) - 1); $i >= 0; $i--)
-    {
-        $k = array_search($was[$i], $ids, true);
-        if (is_int($k))
-        {
-            $st['b'] = $k;
-            break;
-        }
-    }
-    $st['b'] = max(0, min($st['b'], count($ids) - 1));
+    $st['b'] = mel_cv_btn_keep($st['b'], $was, $ids);
     // No button (the screen of a franchise all watched): the focus on the wall.
     $st['z'] = !$ids && $st['z'] === 'btn' ? 'wall' : $st['z'];
     $st['mi'] = max(0, min($st['mi'], count($v['marks']) - 1));
@@ -312,6 +322,19 @@ function mel_cv_chips($v, $fixed, $lang, $q = '')
         $room -= mel_cv_btn_w($b) + MEL_K_GAP_S;
         $q_chip[] = $b;
     }
+    return array_merge($q_chip, mel_cv_fit_more($bs, $room, $lang));
+}
+
+// The chips $bs that fit in $room (each with MEL_K_GAP_S after it), the rest one chip «+N» last (it fits with those
+// before it): of the row of «Коллекция» (mel_cv_chips) and of «Что посмотреть» (mel_pk_btns).
+/**
+ * @param list<MelCvBtn> $bs
+ * @param int|float $room
+ * @param string $lang
+ * @return list<MelCvBtn>
+ */
+function mel_cv_fit_more($bs, $room, $lang)
+{
     $n = count($bs);
     $out = array();
     foreach ($bs as $i => $b)
@@ -323,7 +346,7 @@ function mel_cv_chips($v, $fixed, $lang, $q = '')
     }
     if (count($out) < $n)
         $out[] = mel_cv_more($n - count($out), $lang);
-    return array_merge($q_chip, $out);
+    return $out;
 }
 
 // The label of the chip of the search $q (as typed): «Поиск: ин», the query cut with "…" to MEL_K_WALL_CHIP_TEXT_W in
@@ -751,24 +774,22 @@ function mel_cv_count($defs)
     return $n;
 }
 
-// The button of the row over column $col of the wall of view $v: the one nearest to the middle of its poster
-// (mel_cv_buttons, the chips too, their gap s).
+// The button of the row $bs (mel_cv_btns, the chips too, their gap s; mel_pk_btns of «Что посмотреть») over column $col
+// of the wall: the one nearest to the middle of its poster.
 /**
- * @param MelCollView $v
- * @param MelCvState $st
+ * @param list<MelCvBtn> $bs
  * @param int $col
- * @param string $lang
  * @return int
  */
-function mel_cv_btn_over($v, $st, $col, $lang)
+function mel_cv_btn_over($bs, $col)
 {
     $mid = $col * (MEL_K_WALL_POSTER_W + MEL_K_WALL_GAP) + MEL_K_WALL_POSTER_W / 2;
     $x = 0;
     $best = 1e9;
     $out = 0;
-    foreach (mel_cv_buttons($v, $st, $lang) as $i => $b)
+    foreach ($bs as $i => $b)
     {
-        $w = $b['x1'] - $b['x0'];
+        $w = mel_cv_btn_w($b);
         if (abs($x + $w / 2 - $mid) < $best)
             list($best, $out) = array(abs($x + $w / 2 - $mid), $i);
         $x += $w + MEL_K_GAP_S;
@@ -877,7 +898,7 @@ function mel_cv_step($v, $st, $k, $lang, &$do = null)
     if ($w === 'up')
     {
         $col = $st['at'] % MEL_K_WALL_COLS;
-        return array_merge($st, array('z' => 'btn', 'b' => mel_cv_btn_over($v, $st, $col, $lang), 'c' => $col));
+        return array_merge($st, array('z' => 'btn', 'b' => mel_cv_btn_over(mel_cv_btns($v, $st, $lang), $col), 'c' => $col));
     }
     // The edge right: onto the mark of the tile in the column.
     if (is_string($w))
@@ -1014,18 +1035,22 @@ function mel_cv_anew_st($S, $patch, $lang)
     return array(mel_cv_fit($v, $N, $lang, $was), $v);
 }
 
-// The change_gcomps of changes $ch to the state of JSON $json (mel_cv_sent).
+// The change_gcomps of changes $ch to the state of JSON $json (mel_cv_sent), then $post (null none).
 /**
  * @param list<MelGcChange> $ch
  * @param string $json
+ * @param MelAction|null $post
  * @return MelAction
  */
-function mel_cv_change_act($ch, $json)
+function mel_cv_change_act($ch, $json, $post = null)
 {
-    return array(GuiAction::handler_string_id => CHANGE_GCOMPS_ACTION_ID, GuiAction::data => array(
+    $a = array(GuiAction::handler_string_id => CHANGE_GCOMPS_ACTION_ID, GuiAction::data => array(
         ChangeGCompsActionData::change_defs => $ch,
         ChangeGCompsActionData::num_steps => MEL_CV_STEPS,
         ChangeGCompsActionData::sel_state => $json));
+    if ($post !== null)
+        $a[GuiAction::data][ChangeGCompsActionData::post_action] = $post;
+    return $a;
 }
 
 // RETURN back from screen $url: closed, no longer open (MelCv::$shown: not invalidated after the player); of a

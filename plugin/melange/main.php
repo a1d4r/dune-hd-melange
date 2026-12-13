@@ -140,6 +140,12 @@ require_once dirname(__FILE__) . '/view_coll_wall.php';
 require_once dirname(__FILE__) . '/view_coll.php';
 require_once dirname(__FILE__) . '/view_coll_pick.php';
 require_once dirname(__FILE__) . '/view_coll_fr.php';
+// The screen "Что посмотреть": its fields, the state of the filter and its file, the blob of the address.
+require_once dirname(__FILE__) . '/pick.php';
+// Its screen: the title, the buttons and the chips, the wall of the listing.
+require_once dirname(__FILE__) . '/view_pick.php';
+// Its panels «Подобрать» and «Сортировка».
+require_once dirname(__FILE__) . '/view_pick_panel.php';
 // "Скрыть" and the age: the file of the hidden titles, the filter of the rows.
 require_once dirname(__FILE__) . '/hidden_titles.php';
 // The tab "TV" of the main screen.
@@ -2170,6 +2176,8 @@ function mel_folder_view($media_url, $sel_state)
         return mel_tsf_folder_view($media_url, $sel_state);
     if ($media_url === MEL_CV_URL || mel_cv_fr_key($media_url) !== '')
         return mel_cv_folder_view($media_url, $sel_state);
+    if ($media_url === MEL_PK_URL)
+        return mel_pk_folder_view($media_url, $sel_state);
     $st = Mel::$state;
     if ($st && $media_url === 'streams:' . $st['rid'])
     {
@@ -2566,7 +2574,8 @@ function mel_tr($lang, $key, $ep = '')
         $path = dirname(__FILE__) . "/translations/dune_language_$file.txt";
         foreach (is_file($path) ? file($path) : array() as $line)
         {
-            if (preg_match('/^([a-z_]+) = (.*)$/', rtrim($line, "\r\n"), $m))
+            // Digits too: the genres of TMDB by id, pick_g_878 (view_pick.php).
+            if (preg_match('/^([a-z0-9_]+) = (.*)$/', rtrim($line, "\r\n"), $m))
                 $t[$file][$m[1]] = $m[2];
         }
     }
@@ -3021,6 +3030,8 @@ function mel_handle_user_input($in)
         return mel_pp_input($in, $control);
     if (is_string($control) && strpos($control, 'coll_') === 0)
         return mel_cv_input($in, $control);
+    if (is_string($control) && strpos($control, 'pick_') === 0)
+        return mel_pk_input($in, $control);
     if ($control === 'open')
         return mel_dl_open($in);
     if ($control === 'gc_move' || $control === 'gc_pick' || $control === 'gc_info')

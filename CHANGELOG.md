@@ -8,6 +8,8 @@
 - Fixed: if you pressed INFO in the first seconds of a movie played via TorrServer, before the picture appeared, the TorrServer window stayed on the screen; now, while the video is buffering, INFO opens only the Dune's own INFO window.
 - Fixed: an AIOStreams release list or a Lampac online list that you went back to with RETURN after another movie did not work: the arrows did nothing, and OK and MENU showed "The list is outdated, open it again". Now the last five lists work as when first opened. On an older list, or after the plugin restarts, any button opens a "The list is outdated" window with "Refresh", which searches for releases of the same movie or episode again and keeps the cursor on the same release.
 
+- **Discover.** A new screen picks movies, cartoons, series, animated series or anime by genre, years, TMDB rating and country, sorted "By rating", "Popular" or "Newest first". Open it with the slider icon on the top bar of Movies and Series, or with "Discover" in POP UP of the catalog and of the "TV" tab. Your choice is remembered. Titles on your disk have the disk icon, and watched ones have the tick.
+- In the Collection, the "Watched" tick on the wall is now at the bottom right of the poster, as in the catalog rows.
 ## 0.80.0 — 11.12.2026
 - Error and message windows now have "Close" with a cross instead of "OK", like the windows over the card. On the INFO screen of a release, the "P+ P−" hint and the page counter look the same as in the release list.
 - When all balancers are off, the Lampac online list no longer shows an empty screen with a small orange line in the title row. In place of the list it says "All balancers are off" and where to turn them on: "Actions", item "Balancers". The "0 / 0" counter is gone.
@@ -492,6 +494,8 @@ First public release. What it does:
 - Исправлено: если в первые секунды фильма через TorrServer, до появления картинки, нажать INFO, окно TorrServer оставалось на экране; теперь, пока видео буферизуется, INFO открывает только штатное окно INFO Дюны.
 - Исправлено: список раздач AIOStreams или онлайн-список Lampac, к которому вы вернулись по RETURN после другого фильма, не работал: стрелки ничего не делали, а OK и MENU показывали «Список устарел, откройте его заново». Теперь пять последних списков работают как при первом открытии. На более старом списке или после перезапуска плагина любая кнопка открывает окно «Список устарел» с кнопкой «Обновить»: раздачи того же фильма или серии найдутся заново, курсор останется на той же раздаче.
 
+- **Что посмотреть.** Новый экран подбирает фильмы, мультфильмы, сериалы, мультсериалы или аниме по жанру, годам, рейтингу TMDB и стране; сортировка — «По рейтингу», «Популярные» или «Сначала новые». Открывается значком с ползунками на полосе «Фильмов» и «Сериалов» или пунктом «Что посмотреть» в POP UP каталога и вкладки «ТВ». Выбор запоминается. У фильмов с диска — значок диска, у просмотренных — галочка.
+- В «Коллекции» галочка «Просмотрено» на стене теперь внизу справа на постере, как в рядах каталога.
 ## 0.80.0 — 11.12.2026
 - В окнах ошибок и сообщений вместо «OK» теперь «Закрыть» с крестиком, как в окнах над карточкой. На экране INFO раздачи подсказка «P+ P−» и счётчик страниц выглядят так же, как в списке раздач.
 - Когда все балансеры выключены, онлайн-список Lampac больше не показывает пустой экран с мелкой оранжевой строкой в заголовке. На месте списка написано «Все балансеры выключены» и где их включить: «Действия», пункт «Балансеры». Счётчика «0 / 0» больше нет.
