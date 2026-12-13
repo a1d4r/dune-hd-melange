@@ -2,7 +2,9 @@
 // HTTP clients shared by the plugin (php_server) and the settings page
 // (cgi/settings.php, php-cgi as root): TorrServer, the Transmission RPC,
 // the Web API of Synology Download Station, MeTube, Lampac, the loop of curl_multi (mel_net_multi: mel_http_get_many of
-// main.php, mel_lp_get_many), the mark of a DNS that does not answer (MelHttp) and the body of a GET (MelHttpSink).
+// main.php, mel_lp_get_many), the mark of a DNS that does not answer (MelHttp), the body of a GET (MelHttpSink), the
+// options and the reply of a GET of mel_http_get (mel_http_opts, mel_http_reply_of: main.php and the GET below) and one
+// GET to a file in a process of its own (mel_net_get_file of bg/pick_get.php, php-cgi started by php_server).
 // Plain PHP 5.3: no firmware API, no logging here but at the end of a call of php_server (mel_net_call_end).
 // Needs common.php (MEL_VERSION, MEL_CA_BUNDLE); tests define their own
 // mel_ts_call(), mel_trm_call(), mel_syn_call(), mel_mt_call(), mel_lp_get() and mel_lp_get_many().
@@ -894,6 +896,8 @@ function mel_net_multi_off($bad, &$why)
 
 // err of mel_lp_get for a reply over its $max bytes.
 define('MEL_LP_TOO_BIG', 'reply over the size limit');
+// $err of mel_http_get (main.php; that of the settings page, cgi/lib/rows.php) for a reply over its $max bytes.
+define('MEL_HTTP_TOO_BIG', 'reply over the size limit');
 
 // The body of a GET (mel_http_get, mel_http_get_many of main.php; mel_lp_get, mel_lp_get_many): its WRITEFUNCTION,
 // $max bytes at most (0: no limit); hit - the reply came with "X-Invoke-Cache: HIT", miss - with "X-Invoke-Cache: MISS"
@@ -1092,4 +1096,84 @@ if (!function_exists('mel_lp_get_many'))
             $out[$k] = array(mel_lp_reply_of($x['code'], $x['errno'], $x['err'], $sinks[$k]), $x['t']);
         return $out;
     }
+}
+
+// The options of a GET of mel_http_get and mel_http_get_many of main.php and of mel_net_get_file with its body to
+// $sink. $connect, $total: s (mel_net_time_opts).
+/**
+ * @param float|int $connect
+ * @param float|int $total
+ * @param MelHttpSink $sink
+ * @return array<int, mixed>
+ */
+function mel_http_opts($connect, $total, $sink)
+{
+    return mel_net_time_opts($connect, $total) + array(
+        CURLOPT_FOLLOWLOCATION => true,
+        CURLOPT_MAXREDIRS => 3,
+        // http(s) only, redirects too (as the settings page).
+        CURLOPT_PROTOCOLS => CURLPROTO_HTTP | CURLPROTO_HTTPS,
+        CURLOPT_REDIR_PROTOCOLS => CURLPROTO_HTTP | CURLPROTO_HTTPS,
+        // HTTPS works only with the firmware CA bundle.
+        CURLOPT_CAINFO => MEL_CA_BUNDLE,
+        CURLOPT_SSL_VERIFYPEER => true,
+        CURLOPT_SSL_VERIFYHOST => 2,
+        CURLOPT_ENCODING => '',
+        // A User-Agent starting with "AIOStreams" makes it add streamData.
+        CURLOPT_USERAGENT => 'AIOStreams-DuneClient/' . MEL_VERSION,
+        CURLOPT_HTTPHEADER => array('Accept: application/json'),
+        CURLOPT_WRITEFUNCTION => array($sink, 'write'));
+}
+
+// The reply of a GET done (HTTP $code, $connected: a connection made, $fail: its curl error as "curl <errno>: <text>",
+// '' none) with its body in $sink -> array(HTTP code, body, err, connected) as mel_http_reply of main.php.
+/**
+ * @param int $code
+ * @param bool $connected
+ * @param string $fail
+ * @param MelHttpSink $sink
+ * @return array{int, string, string, bool}
+ */
+function mel_http_reply_of($code, $connected, $fail, $sink)
+{
+    // Over $max with an error status: that HTTP error, not "too big".
+    $err = $sink->over ? ($code === 200 ? MEL_HTTP_TOO_BIG : '') : $fail;
+    return array($code, $err !== '' || $sink->over ? '' : $sink->body, $err, $connected);
+}
+
+// One GET of $url in a process of its own (bg/pick_get.php: the next page of «Что посмотреть», pick.php), as mel_http_get
+// of the plugin asks it (mel_http_opts: the timeouts $connect, $total, $max bytes of the body at most; no mark of the
+// DNS: that is of php_server), its reply to file $path: a line of JSON (v 2, code, err: as mel_http_reply_of - the curl
+// error as "curl <errno>: <text>", MEL_HTTP_TOO_BIG of a 200 past $max, '' none; connected, s it took), then the body
+// ('' with an err or past $max). Written to $path.part, then renamed (whole for php_server). -> written.
+/**
+ * @param string $url
+ * @param float|int $connect
+ * @param float|int $total
+ * @param int $max
+ * @param string $path
+ * @return bool
+ */
+function mel_net_get_file($url, $connect, $total, $max, $path)
+{
+    $t = microtime(true);
+    $sink = new MelHttpSink($max);
+    $ch = curl_init($url);
+    // PHP 5.3 stops at a refused option: no WRITEFUNCTION, the body would go to stdout.
+    if (!curl_setopt_array($ch, mel_http_opts($connect, $total, $sink)))
+        $fail = 'curl options refused';
+    else
+        $fail = curl_exec($ch) === false ? 'curl ' . curl_errno($ch) . ': ' . curl_error($ch) : '';
+    $r = mel_http_reply_of(intval(curl_getinfo($ch, CURLINFO_HTTP_CODE)), curl_getinfo($ch, CURLINFO_CONNECT_TIME) > 0,
+        $fail, $sink);
+    curl_close($ch);
+    unset($sink);
+    $head = json_encode(array('v' => 2, 'code' => $r[0], 'err' => $r[2], 'connected' => $r[3],
+        's' => round(microtime(true) - $t, 3)));
+    $data = $head . "\n" . $r[1];
+    unset($r);
+    $ok = is_string($head) && @file_put_contents("$path.part", $data) === strlen($data) && rename("$path.part", $path);
+    if (!$ok && is_file("$path.part"))
+        unlink("$path.part");
+    return $ok;
 }

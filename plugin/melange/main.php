@@ -68,8 +68,6 @@ define('MEL_MAX_BYTES', 6291456);
 // sooner (the owner 12.12.2026).
 define('MEL_LISTS_MAX', 5);
 define('MEL_LISTS_MEM', 64 * 1048576);
-// $err of mel_http_get for a reply over its $max bytes.
-define('MEL_HTTP_TOO_BIG', 'reply over the size limit');
 define('MEL_PLUGIN', 'melange');
 // Names: mel_ / MEL_ / Mel is the prefix of the code of Melange. An "aio" left is
 // AIOStreams almost everywhere (aio_server, aio_mode, aio_tpl*, aio_confs,
@@ -1287,33 +1285,6 @@ function mel_debrid_main_write($svc)
 
 // --- AIOStreams.
 
-// The options of a GET of mel_http_get and mel_http_get_many with its body to $sink. $connect, $total: s
-// (mel_net_time_opts of net.php).
-/**
- * @param float|int $connect
- * @param float|int $total
- * @param MelHttpSink $sink
- * @return array<int, mixed>
- */
-function mel_http_opts($connect, $total, $sink)
-{
-    return mel_net_time_opts($connect, $total) + array(
-        CURLOPT_FOLLOWLOCATION => true,
-        CURLOPT_MAXREDIRS => 3,
-        // http(s) only, redirects too (as the settings page).
-        CURLOPT_PROTOCOLS => CURLPROTO_HTTP | CURLPROTO_HTTPS,
-        CURLOPT_REDIR_PROTOCOLS => CURLPROTO_HTTP | CURLPROTO_HTTPS,
-        // HTTPS works only with the firmware CA bundle.
-        CURLOPT_CAINFO => MEL_CA_BUNDLE,
-        CURLOPT_SSL_VERIFYPEER => true,
-        CURLOPT_SSL_VERIFYHOST => 2,
-        CURLOPT_ENCODING => '',
-        // A User-Agent starting with "AIOStreams" makes it add streamData.
-        CURLOPT_USERAGENT => 'AIOStreams-DuneClient/' . MEL_VERSION,
-        CURLOPT_HTTPHEADER => array('Accept: application/json'),
-        CURLOPT_WRITEFUNCTION => array($sink, 'write'));
-}
-
 // The reply of a GET done on handle $ch (mel_http_opts, its body in $sink), $fail: its curl error as
 // "curl <errno>: <text>" ('' none) -> array(HTTP code, body, err, connected) as mel_http_get.
 /**
@@ -1327,21 +1298,6 @@ function mel_http_reply($ch, $fail, $sink)
     // 0 until the TCP connection is made (PHP 5.3 has no CURLINFO_PRIMARY_IP).
     return mel_http_reply_of(intval(curl_getinfo($ch, CURLINFO_HTTP_CODE)), curl_getinfo($ch, CURLINFO_CONNECT_TIME) > 0,
         $fail, $sink);
-}
-
-// The reply of a GET done (HTTP $code, $connected, $fail as mel_http_reply) with its body in $sink -> as mel_http_reply.
-/**
- * @param int $code
- * @param bool $connected
- * @param string $fail
- * @param MelHttpSink $sink
- * @return array{int, string, string, bool}
- */
-function mel_http_reply_of($code, $connected, $fail, $sink)
-{
-    // Over $max with an error status: that HTTP error, not "too big".
-    $err = $sink->over ? ($code === 200 ? MEL_HTTP_TOO_BIG : '') : $fail;
-    return array($code, $err !== '' || $sink->over ? '' : $sink->body, $err, $connected);
 }
 
 // The path of the requests of a step for its line of the log: "par <n>" (mel_http_get_many, $par at most at once),

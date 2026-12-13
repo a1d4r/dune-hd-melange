@@ -92,8 +92,8 @@ function mel_pg_lib_work($ms)
     mel_pg_lib_step($ms, $q);
 }
 
-// Can php_server start the pass: '' yes, else why not (no exec, no tmp_dir, no php-cgi, no script). Looked at once in
-// php_server; a line of the log of why not.
+// Can php_server start the pass: '' yes, else why not (mel_pg_bg_can). Looked at once in php_server; a line of the log
+// of why not.
 /**
  * @return string
  */
@@ -101,22 +101,33 @@ function mel_pg_bg_why()
 {
     if (MelPgBg::$why !== null)
         return MelPgBg::$why;
-    $tmp = mel_pg_bg_tmp();
-    $off = array_map('trim', explode(',', strval(ini_get('disable_functions'))));
-    if (!function_exists('exec') || in_array('exec', $off, true))
-        $why = 'no exec';
-    else if ($tmp === '' || (!is_dir($tmp) && !mkdir($tmp, 0755, true)))
-        $why = 'no tmp_dir';
-    else if (!is_file(MEL_PG_BG_PHP))
-        $why = 'no php-cgi';
-    else if (!is_file(MEL_PG_BG_DIR . '/' . MEL_PG_BG_SCRIPT) || !is_file(MEL_PG_BG_DIR . '/php.ini'))
-        $why = 'no script';
-    else
-        $why = '';
+    $why = mel_pg_bg_can(MEL_PG_BG_SCRIPT);
     MelPgBg::$why = $why;
     if ($why !== '')
         mel_log("library: bg map: off, $why; the step instead");
     return $why;
+}
+
+// Can php_server start php-cgi with script $script of MEL_PG_BG_DIR (the pass here, the page of pick.php): '' yes, else
+// why not - no exec, no tmp_dir, no php-cgi, no script (or no php.ini of the folder). No log, nothing kept: those are of
+// the caller.
+/**
+ * @param string $script
+ * @return string
+ */
+function mel_pg_bg_can($script)
+{
+    $tmp = mel_pg_bg_tmp();
+    $off = array_map('trim', explode(',', strval(ini_get('disable_functions'))));
+    if (!function_exists('exec') || in_array('exec', $off, true))
+        return 'no exec';
+    if ($tmp === '' || (!is_dir($tmp) && !mkdir($tmp, 0755, true)))
+        return 'no tmp_dir';
+    if (!is_file(MEL_PG_BG_PHP))
+        return 'no php-cgi';
+    if (!is_file(MEL_PG_BG_DIR . '/' . $script) || !is_file(MEL_PG_BG_DIR . '/php.ini'))
+        return 'no script';
+    return '';
 }
 
 // The pass now: 'done' (its result there), 'running', 'died' (its progress old and its pid gone, or no progress
@@ -176,18 +187,19 @@ function mel_pg_bg_dirs()
     return array_values(array_unique($out));
 }
 
-// The command of the pass (exec of mel_pg_bg_start): nice 19 (php_server is at -10, its child too) and timeout KILL of
-// the folder $bin, each only when there (with no nice the pass lowers itself, proc_nice; 19 over the -10 of php_server:
+// The command of the pass (exec of mel_pg_bg_start; the page of pick.php too): nice 19 (php_server is at -10, its child
+// too) and timeout KILL past $kill s of the folder $bin, each only when there (with no nice the pass lowers itself, proc_nice; 19 over the -10 of php_server:
 // 9 in all, device r25); the paths in the environment (escapeshellarg of PHP 5.3 in the locale C drops
 // the bytes of a Cyrillic path); stdin, stdout and stderr redirected and one '&', no $! nor $(...): exec does not wait.
 /**
  * @param string $bin
+ * @param int $kill
  * @return string
  */
-function mel_pg_bg_cmd($bin = MEL_PG_BG_BIN)
+function mel_pg_bg_cmd($bin = MEL_PG_BG_BIN, $kill = MEL_PG_BG_KILL_S)
 {
     return 'X=Y ' . (is_file("$bin/nice") ? "$bin/nice -n 19 " : '') .
-        (is_file("$bin/timeout") ? "$bin/timeout -s KILL " . MEL_PG_BG_KILL_S . ' ' : '') .
+        (is_file("$bin/timeout") ? "$bin/timeout -s KILL " . $kill . ' ' : '') .
         '"$MEL_BG_PHP" -q -c "$MEL_BG_INI" "$MEL_BG_SCRIPT" >>"$MEL_BG_OUT" 2>&1 </dev/null &';
 }
 
@@ -217,13 +229,7 @@ function mel_pg_bg_start($q)
     }
     $env = array('MEL_BG_TMP' => $tmp, 'MEL_BG_PHP' => MEL_PG_BG_PHP, 'MEL_BG_INI' => MEL_PG_BG_DIR,
         'MEL_BG_SCRIPT' => MEL_PG_BG_DIR . '/' . MEL_PG_BG_SCRIPT, 'MEL_BG_OUT' => $out);
-    foreach ($env as $k => $v)
-        putenv("$k=$v");
-    $lines = array();
-    $rc = -1;
-    exec(mel_pg_bg_cmd(), $lines, $rc);
-    foreach (array_keys($env) as $k)
-        putenv($k);
+    $rc = mel_pg_bg_exec($env);
     if ($rc !== 0)
     {
         MelPgBg::$why = 'exec failed';
@@ -240,6 +246,25 @@ function mel_pg_bg_start($q)
     mel_log(sprintf('library: bg map: start %d titles, %.0f ms%s', count($q), (microtime(true) - $t) * 1000,
         $no ? ', ' . implode(', ', $no) : ''));
     return true;
+}
+
+// The command of mel_pg_bg_cmd (timeout KILL past $kill s) run by exec with $env (name => value: the paths, the request)
+// in the environment for it only -> the exit code of the shell (0: started; it does not wait).
+/**
+ * @param array<string, string> $env
+ * @param int $kill
+ * @return int
+ */
+function mel_pg_bg_exec($env, $kill = MEL_PG_BG_KILL_S)
+{
+    foreach ($env as $k => $v)
+        putenv("$k=$v");
+    $lines = array();
+    $rc = -1;
+    exec(mel_pg_bg_cmd(MEL_PG_BG_BIN, $kill), $lines, $rc);
+    foreach (array_keys($env) as $k)
+        putenv($k);
+    return $rc;
 }
 
 // The result of the pass taken, its files out: the pairs (mel_pg_link_put, as the step: one save, MelPgLinks::$rev
@@ -342,14 +367,16 @@ function mel_pg_bg_died()
         $n['s'], $n['done'], $n['total']) : 'library: bg map: died, no progress; the step instead') . mel_pg_bg_out_tail());
 }
 
-// The last MEL_PG_BG_OUT_TAIL bytes of the output of php-cgi (MEL_PG_BG_OUT), its lines joined by " | ", for a line of
-// the log -> '; out: ...', '' for none. No titles there: the errors of PHP and of timeout, the paths of the plugin.
+// The last MEL_PG_BG_OUT_TAIL bytes of the output of php-cgi (file $name of tmp_dir: MEL_PG_BG_OUT of the pass, that of
+// the page of pick.php), its lines joined by " | ", for a line of the log -> '; out: ...', '' for none. No titles
+// there: the errors of PHP and of timeout, the paths of the plugin.
 /**
+ * @param string $name
  * @return string
  */
-function mel_pg_bg_out_tail()
+function mel_pg_bg_out_tail($name = MEL_PG_BG_OUT)
 {
-    $f = mel_pg_bg_tmp() . '/' . MEL_PG_BG_OUT;
+    $f = mel_pg_bg_tmp() . '/' . $name;
     $size = is_file($f) ? intval(filesize($f)) : 0;
     $tail = $size > 0 ? strval(file_get_contents($f, false, null, max(0, $size - MEL_PG_BG_OUT_TAIL))) : '';
     $tail = strval(preg_replace('/\s*[\r\n]+\s*/', ' | ', trim($tail)));

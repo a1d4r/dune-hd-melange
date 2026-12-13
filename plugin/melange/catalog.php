@@ -83,6 +83,8 @@ define('MEL_CAT_TMDB', 'https://image\.tmdb\.org/t/p/[a-z0-9_]+/');
 define('MEL_CAT_GENRES_MAX', 8);
 define('MEL_CAT_CAST_MAX', 3);
 define('MEL_CAT_QUERY_MAX', 100);
+// err of mel_cat_more with the replies ready ($ready) for a page not among them: not asked.
+define('MEL_CAT_WAIT', 'wait');
 
 class MelCatCopies
 {
@@ -1071,6 +1073,18 @@ function mel_cat_take(&$st, &$res, $n, $tiles)
     return $new;
 }
 
+// Listing $st past MEL_CAT_STATE_TTL (the clock going back is not trusted either): mel_cat_more begins it anew from
+// skip=0 at its next call.
+/**
+ * @param MelCatState $st
+ * @return bool
+ */
+function mel_cat_expired($st)
+{
+    $now = time();
+    return $st['t0'] > 0 && ($now < $st['t0'] || $now - $st['t0'] >= MEL_CAT_STATE_TTL);
+}
+
 // The cached copy of a page -> array(t, n, tiles) or null.
 /**
  * @param MelCatRow $row
@@ -1108,16 +1122,19 @@ function mel_cat_page_key($row, $skip)
 // $pages: pages past the first of this call whose new tiles the filter took all (mel_cat_take) asked at most, then
 // the end (filter; the tab "TV" asks only first pages for their copies: 0). $past: s from the start of this call
 // after which no page past its first one is asked (not the end: the next call goes on; null - $limit; a search:
-// what is left of MEL_CAT_SEARCH_WAIT).
+// what is left of MEL_CAT_SEARCH_WAIT). $ready: the replies of GETs done elsewhere (the next page of «Что посмотреть»
+// got by a process of its own, pick.php) by the path of mel_cat_get - none asked then, a page there taken from it
+// (once), one not there fails with MEL_CAT_WAIT (its caller asks it its own way); null - the requests as usual.
 /**
  * @param MelCatState $st
  * @param float $limit
  * @param int $pages
  * @param float|null $past
+ * @param array<string, array{int, string, string, bool, float}>|null $ready
  * @param-out MelCatState $st
  * @return MelCatResult
  */
-function mel_cat_more(&$st, $limit, $pages = MEL_CAT_FILTER_PAGES, $past = null)
+function mel_cat_more(&$st, $limit, $pages = MEL_CAT_FILTER_PAGES, $past = null, $ready = null)
 {
     $row = $st['row'];
     $res = mel_cat_result();
@@ -1125,9 +1142,7 @@ function mel_cat_more(&$st, $limit, $pages = MEL_CAT_FILTER_PAGES, $past = null)
     $cut = 0;
     while (true)
     {
-        $now = time();
-        // The clock going back is not trusted either.
-        $expired = $st['t0'] > 0 && ($now < $st['t0'] || $now - $st['t0'] >= MEL_CAT_STATE_TTL);
+        $expired = mel_cat_expired($st);
         if ($st['end'] !== '' && !$expired)
         {
             $res['end'] = true;
@@ -1141,7 +1156,16 @@ function mel_cat_more(&$st, $limit, $pages = MEL_CAT_FILTER_PAGES, $past = null)
         {
             // curl takes whole seconds.
             $left = max(1, intval(ceil($limit - (microtime(true) - $start))));
-            $g = mel_cat_get(mel_cat_page_path($row, $skip), "{$row['key']} skip=$skip", 'metas', $left);
+            $path = mel_cat_page_path($row, $skip);
+            if ($ready === null)
+                $g = mel_cat_get($path, "{$row['key']} skip=$skip", 'metas', $left);
+            else if (isset($ready[$path]))
+            {
+                $g = mel_cat_reply($ready[$path], "{$row['key']} skip=$skip", 'metas', false);
+                unset($ready[$path]);
+            }
+            else
+                $g = array('err' => MEL_CAT_WAIT, 'list' => array(), 'curl28' => false);
             $tiles = mel_cat_tiles($g['list'], $row['type']);
             $page = array('err' => $g['err'], 'n' => count($g['list']), 't' => time(), 'tiles' => $tiles);
             // Empty though the row had tiles: more likely a trouble of the server.
@@ -1156,7 +1180,8 @@ function mel_cat_more(&$st, $limit, $pages = MEL_CAT_FILTER_PAGES, $past = null)
         {
             // The tiles of the caller stay: a copy of the position it is at, not of the first page.
             $res['err'] = $page['err'];
-            $c = mel_cat_page_cached($row, $st['skip']);
+            // Not asked ($ready): no failure, no copy.
+            $c = $page['err'] !== MEL_CAT_WAIT ? mel_cat_page_cached($row, $st['skip']) : null;
             if (!$c)
                 return $res;
             $res['stale'] = true;
