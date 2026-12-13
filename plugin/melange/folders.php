@@ -3,7 +3,8 @@
 // docs/pick.md of melange-vps, "format v2"): its request, the copy data_dir/catalog/folders.json, its parse. No screen
 // here. Needs main.php (mel_http_get, mel_log, mel_write_file), parse.php (mel_str, mel_arr), catalog.php
 // (mel_http_get_req, mel_cat_cache_dir, MEL_CAT_TMDB). PHP 5.3.6, firmware API only. Types in the PHPDoc
-// (MelFoldGroup and others): phpstan-types.neon of the repository.
+// (MelFoldGroup and others): phpstan-types.neon of the repository. Loaded lazily by its callers (require_once), not by
+// main.php: its 130 KB would leave a big reply of streams no room under memory_limit (melange_main_test.php).
 
 define('MEL_FOLD_URL', 'https://aiometadata.kompotik.com/folders/v2.json');
 // The copy is not asked again for 1 h: the set of the server changes seldom.

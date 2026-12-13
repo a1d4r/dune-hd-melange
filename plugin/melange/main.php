@@ -144,8 +144,6 @@ require_once dirname(__FILE__) . '/pick.php';
 require_once dirname(__FILE__) . '/view_pick.php';
 // Its panels «Подобрать» and «Сортировка».
 require_once dirname(__FILE__) . '/view_pick_panel.php';
-// The tab "Подборки" of the catalog: the file of the folders of the server, its copy, its parse.
-require_once dirname(__FILE__) . '/folders.php';
 // "Скрыть" and the age: the file of the hidden titles, the filter of the rows.
 require_once dirname(__FILE__) . '/hidden_titles.php';
 // The tab "TV" of the main screen.
