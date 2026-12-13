@@ -2102,8 +2102,8 @@ function mel_fetch($base, $id, $series, $cin = null, $titles = array())
     {
         $r['ord'] = $i;
         $rows[$i] = mel_row_voices($r);
-        $tn += mel_row_part($r) === 0 ? 1 : 0;
-        $nn += mel_row_part($r) === 1 ? 1 : 0;
+        $tn += $r['tier'] ? 1 : 0;
+        $nn += !$r['tier'] && $r['nm'] !== '' ? 1 : 0;
     }
     mel_log(sprintf('streams: %d, listed: %d%s%s%s%s, memory peak %.1f MB', count($j['streams']), count($rows),
         $tn ? ", unconfirmed: $tn" : '', $nn ? ", not the film: $nn" : '', $hidden ? ", P2P hidden: $hidden" : '',
@@ -2237,9 +2237,9 @@ function mel_iso_lang($l)
 // card): a list sorted anew keeps them.
 // view_gcomps.php adds 'gc' - array(sel, top), the last cursor; 'gc_new' -
 // the first view of a replaced screen ignores the shell's sel_state; 'gc_prog'
-// - progress of the rows for their redraw; 'tier_open', 'nm_open' - the group of the tier, of the rows not
-// of the film unfolded (mel_gc_lv), of this list only: a list of another title opens without them, a new
-// list of this one (mel_relist, mel_finish, the sort, the main Debrid) takes them over (mel_gc_put_cursor). A screen replaced by a new list
+// - progress of the rows for their redraw; 'tier_open' - the group "Не подтверждены" unfolded (mel_gc_lv), of
+// this list only: a list of another title opens without it, a new list of this one (mel_relist, mel_finish, the
+// sort, the main Debrid) takes it over (mel_gc_put_cursor). A screen replaced by a new list
 // sets its cursor only by mel_gc_put_cursor, else 'gc_new' is lost. The one
 // writer outside view_gcomps.php: mel_choose keeps 'gc' before it leaves.
 // mel_ts_pack_state adds 'pack_only' and 'pack_map': the one row, never shown.
