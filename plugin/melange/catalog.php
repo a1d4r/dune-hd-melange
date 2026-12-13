@@ -83,17 +83,8 @@ define('MEL_CAT_TMDB', 'https://image\.tmdb\.org/t/p/[a-z0-9_]+/');
 define('MEL_CAT_GENRES_MAX', 8);
 define('MEL_CAT_CAST_MAX', 3);
 define('MEL_CAT_QUERY_MAX', 100);
-// err of mel_cat_get with the replies ready (MelCatReady::$by) for a path not among them: not asked.
+// err of mel_cat_more with the replies ready ($ready) for a page not among them: not asked.
 define('MEL_CAT_WAIT', 'wait');
-
-// The replies of GETs done elsewhere (the next page of «Что посмотреть» got by a process of its own, pick.php), by the
-// path of mel_cat_get: null - the requests as usual; an array - none at all, a path there taken from it (once), a path
-// not there fails with MEL_CAT_WAIT (its caller asks it its own way). Set only around one call of mel_cat_more.
-class MelCatReady
-{
-    /** @var array<string, array{int, string, string, bool, float}>|null */
-    public static $by = null;
-}
 
 class MelCatCopies
 {
@@ -143,8 +134,7 @@ function mel_cat_url($path)
 // the request may take at most (a fraction too: mel_http_get), 0 for the usual timeouts; over
 // MEL_CAT_TOTAL (15 s) it is cut to that, silently. $one: $field holds one
 // object (the meta of a title), not a list; null or a list there is bad. $max: bytes of the
-// decoded reply at most (big over it). The replies ready (MelCatReady::$by): that of $path from there, else
-// MEL_CAT_WAIT, no request.
+// decoded reply at most (big over it).
 /**
  * @param string $path
  * @param string $what
@@ -156,14 +146,6 @@ function mel_cat_url($path)
  */
 function mel_cat_get($path, $what, $field, $limit = 0, $one = false, $max = MEL_CAT_MAX_BYTES)
 {
-    if (MelCatReady::$by !== null)
-    {
-        if (!isset(MelCatReady::$by[$path]))
-            return array('err' => MEL_CAT_WAIT, 'list' => array(), 'curl28' => false);
-        $r = MelCatReady::$by[$path];
-        unset(MelCatReady::$by[$path]);
-        return mel_cat_reply($r, $what, $field, $one);
-    }
     return mel_cat_reply(mel_http_get_req(mel_cat_req($path, $limit, $max)), $what, $field, $one);
 }
 
@@ -1140,16 +1122,19 @@ function mel_cat_page_key($row, $skip)
 // $pages: pages past the first of this call whose new tiles the filter took all (mel_cat_take) asked at most, then
 // the end (filter; the tab "TV" asks only first pages for their copies: 0). $past: s from the start of this call
 // after which no page past its first one is asked (not the end: the next call goes on; null - $limit; a search:
-// what is left of MEL_CAT_SEARCH_WAIT).
+// what is left of MEL_CAT_SEARCH_WAIT). $ready: the replies of GETs done elsewhere (the next page of «Что посмотреть»
+// got by a process of its own, pick.php) by the path of mel_cat_get - none asked then, a page there taken from it
+// (once), one not there fails with MEL_CAT_WAIT (its caller asks it its own way); null - the requests as usual.
 /**
  * @param MelCatState $st
  * @param float $limit
  * @param int $pages
  * @param float|null $past
+ * @param array<string, array{int, string, string, bool, float}>|null $ready
  * @param-out MelCatState $st
  * @return MelCatResult
  */
-function mel_cat_more(&$st, $limit, $pages = MEL_CAT_FILTER_PAGES, $past = null)
+function mel_cat_more(&$st, $limit, $pages = MEL_CAT_FILTER_PAGES, $past = null, $ready = null)
 {
     $row = $st['row'];
     $res = mel_cat_result();
@@ -1171,7 +1156,16 @@ function mel_cat_more(&$st, $limit, $pages = MEL_CAT_FILTER_PAGES, $past = null)
         {
             // curl takes whole seconds.
             $left = max(1, intval(ceil($limit - (microtime(true) - $start))));
-            $g = mel_cat_get(mel_cat_page_path($row, $skip), "{$row['key']} skip=$skip", 'metas', $left);
+            $path = mel_cat_page_path($row, $skip);
+            if ($ready === null)
+                $g = mel_cat_get($path, "{$row['key']} skip=$skip", 'metas', $left);
+            else if (isset($ready[$path]))
+            {
+                $g = mel_cat_reply($ready[$path], "{$row['key']} skip=$skip", 'metas', false);
+                unset($ready[$path]);
+            }
+            else
+                $g = array('err' => MEL_CAT_WAIT, 'list' => array(), 'curl28' => false);
             $tiles = mel_cat_tiles($g['list'], $row['type']);
             $page = array('err' => $g['err'], 'n' => count($g['list']), 't' => time(), 'tiles' => $tiles);
             // Empty though the row had tiles: more likely a trouble of the server.
@@ -1186,7 +1180,7 @@ function mel_cat_more(&$st, $limit, $pages = MEL_CAT_FILTER_PAGES, $past = null)
         {
             // The tiles of the caller stay: a copy of the position it is at, not of the first page.
             $res['err'] = $page['err'];
-            // Not asked (MelCatReady): no failure, no copy.
+            // Not asked ($ready): no failure, no copy.
             $c = $page['err'] !== MEL_CAT_WAIT ? mel_cat_page_cached($row, $st['skip']) : null;
             if (!$c)
                 return $res;

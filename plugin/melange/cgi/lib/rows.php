@@ -6,7 +6,6 @@
 // manifest older than MEL_CAT_MANIFEST_FRESH is asked again and not kept (mel_cat_cache_dir).
 
 define('MEL_CAT_READ_ONLY', true);
-define('MEL_HTTP_TOO_BIG', 'reply over the size limit');
 require dirname(dirname(dirname(__FILE__))) . '/parse.php';
 require dirname(dirname(dirname(__FILE__))) . '/catalog.php';
 

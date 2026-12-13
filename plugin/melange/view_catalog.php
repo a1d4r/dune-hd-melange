@@ -2599,7 +2599,7 @@ function mel_catv_all_rows($url, $ids)
     $list = mel_catv_all_list($url, false);
     // Restored from a copy older than MEL_CAT_STATE_TTL: mel_cat_more would begin it anew, its first page
     // after the tiles on the screen, the titles again. As with no listing.
-    if ($list && !empty($list['restored']) && ($list['st']['t0'] > time() || time() - $list['st']['t0'] >= MEL_CAT_STATE_TTL))
+    if ($list && !empty($list['restored']) && mel_cat_expired($list['st']))
         $list = null;
     $asked = array();
     $bad = array();
