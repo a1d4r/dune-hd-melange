@@ -81,7 +81,8 @@ function mel_pk_desc($url, $d, $lang)
 // The panel $id of screen $url of sel_state $json, the filter $ps: «Подобрать» (pick; the filter of the wall its draft,
 // MelPk::$draft; $f a field: the cursor on it, $open its list over the panel at once) or «Сортировка» (sort: the orders,
 // the one of $ps marked, the cursor on it; another one pick_sort after the close), the side panel of the kit over the
-// screen (mel_kp_open).
+// screen (mel_kp_open; the timer of the screen while a page is on its way in its record: off under the panel, back at
+// the close).
 /**
  * @param string $url
  * @param string $json
@@ -112,7 +113,8 @@ function mel_pk_panel($url, $json, $ps, $lang, $id, $f = '', $open = true)
             'groups' => array($items));
     }
     mel_log("pick screen: the panel $id" . ($f !== '' ? " on $f" : ''));
-    return mel_kp_open(array('owner' => $url, 'map' => mel_pk_acts($url), 'timer' => null, 'sel' => $json), $d);
+    return mel_kp_open(array('owner' => $url, 'map' => mel_pk_acts($url), 'timer' => mel_pk_timer($url, mel_pk_rid($ps)),
+        'sel' => $json), $d);
 }
 
 // The draft $d with field $f the options $ids (kp_on of the kit, decoded; those of its list alone): the type - its

@@ -421,3 +421,279 @@ function mel_pick_load($row, $want, $start, $anew = false)
             $err !== '' ? ", failed: $err" : '', $copy ? ', the copy' : ''));
     return array('rid' => $rid, 'err' => $err);
 }
+
+// --- The next page in the background.
+
+// The next page of the listing of the screen in a process of its own (bg/pick_get.php: php-cgi of the firmware started
+// by php_server with exec, as the pass of links_bg.php: nice 19, timeout KILL, the paths in the environment, one '&'),
+// its reply in a file of tmp_dir taken by a tick of the screen (mel_pick_bg_poll), so the keys do not wait for the
+// request (probe 13.12.2026: exec 8-19 ms, the file in ~0.4 s). With no php-cgi, no exec, or after a process that died:
+// the page in pick_more as before (view_pick.php).
+// The script and the file names of tmp_dir: the reply of a job (with the pid of php_server and its number: that of a
+// job let go is never taken for another one; those before cleared at each start), the output of php-cgi and of
+// timeout (of the last job only). Tests may define the script first.
+if (!defined('MEL_PICK_BG_SCRIPT'))
+    define('MEL_PICK_BG_SCRIPT', 'pick_get.php');
+define('MEL_PICK_BG_RES', 'pick_bg_');
+define('MEL_PICK_BG_OUT', 'pick_bg.log');
+// The process is killed past this many s (its curl gives up within MEL_CATV_GRID_S); no reply this long after the
+// start - it died.
+define('MEL_PICK_BG_KILL_S', 10);
+define('MEL_PICK_BG_DEAD_S', 12);
+// A bigger reply file is not read: the body is cut at MEL_CAT_MAX_BYTES, its line before it is short.
+define('MEL_PICK_BG_RES_MAX', 1052672);
+
+class MelPickBg
+{
+    // Why the background is not used in this php_server: null not known yet, '' it is (mel_pick_bg_why); 'exec
+    // failed', 'died' after a job that failed so.
+    /** @var string|null */
+    public static $why = null;
+    // The jobs this php_server started: the number of the file of the next one.
+    /** @var int */
+    public static $gen = 0;
+    // The page on its way, null none (one at a time: the listing of a pick is one): of the screen url, the listing
+    // rid at skip, its path (mel_cat_page_path), the file of the reply, started t0 (microtime), the frames of its tiles on
+    // the screen (frames: view_pick.php), the pages in a row before it the filter took all of (cut).
+    /** @var array{url: string, rid: string, skip: int, path: string, file: string, t0: float, frames: bool, cut: int}|null */
+    public static $job = null;
+}
+
+// Can php_server start the job: '' yes, else why not (no exec, no tmp_dir, no php-cgi, no script; then 'exec failed',
+// 'died'). Looked at once in php_server; a line of the log of why not.
+/**
+ * @return string
+ */
+function mel_pick_bg_why()
+{
+    if (MelPickBg::$why !== null)
+        return MelPickBg::$why;
+    $tmp = mel_pg_bg_tmp();
+    $off = array_map('trim', explode(',', strval(ini_get('disable_functions'))));
+    if (!function_exists('exec') || in_array('exec', $off, true))
+        $why = 'no exec';
+    else if ($tmp === '' || (!is_dir($tmp) && !mkdir($tmp, 0755, true)))
+        $why = 'no tmp_dir';
+    else if (!is_file(MEL_PG_BG_PHP))
+        $why = 'no php-cgi';
+    else if (!is_file(MEL_PG_BG_DIR . '/' . MEL_PICK_BG_SCRIPT) || !is_file(MEL_PG_BG_DIR . '/php.ini'))
+        $why = 'no script';
+    else
+        $why = '';
+    MelPickBg::$why = $why;
+    if ($why !== '')
+        mel_log("pick: bg: off, $why; the pages in pick_more");
+    return $why;
+}
+
+// The command of a job (exec of mel_pick_bg_start), as mel_pg_bg_cmd: nice 19 and timeout KILL of MEL_PICK_BG_KILL_S of
+// the folder $bin, each only when there; the paths and the request in the environment; stdin, stdout and stderr
+// redirected and one '&': exec does not wait.
+/**
+ * @param string $bin
+ * @return string
+ */
+function mel_pick_bg_cmd($bin = MEL_PG_BG_BIN)
+{
+    return 'X=Y ' . (is_file("$bin/nice") ? "$bin/nice -n 19 " : '') .
+        (is_file("$bin/timeout") ? "$bin/timeout -s KILL " . MEL_PICK_BG_KILL_S . ' ' : '') .
+        '"$MEL_BG_PHP" -q -c "$MEL_BG_INI" "$MEL_BG_SCRIPT" >>"$MEL_BG_OUT" 2>&1 </dev/null &';
+}
+
+// The next page of listing $rid of screen $url started in the background (MelPickBg::$job, $cut: the pages in a row
+// before it the filter took all of): the files of the jobs before out, exec of mel_pick_bg_cmd with the request of
+// mel_cat_req (within MEL_CATV_GRID_S, as a page of mel_pick_load). No listing, its end, a job on its way, no
+// background (mel_pick_bg_why): nothing. exec failed: none in this php_server from now. A line of the log: the blob,
+// skip, the ms of the start; no URL. -> started.
+/**
+ * @param string $url
+ * @param string $rid
+ * @param int $cut
+ * @return bool
+ */
+function mel_pick_bg_start($url, $rid, $cut = 0)
+{
+    $t = microtime(true);
+    if (MelPickBg::$job || !isset(MelCat::$lists[$rid]) || MelCat::$lists[$rid]['st']['end'] !== '' ||
+        mel_pick_bg_why() !== '')
+        return false;
+    $st = MelCat::$lists[$rid]['st'];
+    $tmp = mel_pg_bg_tmp();
+    $old = glob("$tmp/" . MEL_PICK_BG_RES . '*');
+    foreach (array_merge(is_array($old) ? $old : array(), array("$tmp/" . MEL_PICK_BG_OUT)) as $f)
+    {
+        if (is_file($f))
+            unlink($f);
+    }
+    $file = "$tmp/" . MEL_PICK_BG_RES . getmypid() . '_' . ++MelPickBg::$gen;
+    $path = mel_cat_page_path($st['row'], $st['skip']);
+    $q = mel_cat_req($path, MEL_CATV_GRID_S, MEL_CAT_MAX_BYTES);
+    $env = array('MEL_BG_URL' => $q[0], 'MEL_BG_CONNECT' => strval($q[1]), 'MEL_BG_TOTAL' => strval($q[2]),
+        'MEL_BG_MAX' => strval($q[3]), 'MEL_BG_RES' => $file, 'MEL_BG_PHP' => MEL_PG_BG_PHP, 'MEL_BG_INI' => MEL_PG_BG_DIR,
+        'MEL_BG_SCRIPT' => MEL_PG_BG_DIR . '/' . MEL_PICK_BG_SCRIPT, 'MEL_BG_OUT' => "$tmp/" . MEL_PICK_BG_OUT);
+    foreach ($env as $k => $v)
+        putenv("$k=$v");
+    $lines = array();
+    $rc = -1;
+    exec(mel_pick_bg_cmd(), $lines, $rc);
+    foreach (array_keys($env) as $k)
+        putenv($k);
+    if ($rc !== 0)
+    {
+        MelPickBg::$why = 'exec failed';
+        mel_log("pick: bg: off, exec rc $rc; the pages in pick_more");
+        return false;
+    }
+    MelPickBg::$job = array('url' => $url, 'rid' => $rid, 'skip' => $st['skip'], 'path' => $path, 'file' => $file,
+        't0' => microtime(true), 'frames' => false, 'cut' => $cut);
+    mel_log(sprintf('pick: bg: %s skip=%d asked, %.0f ms', $st['row']['genre'], $st['skip'], (microtime(true) - $t) * 1000));
+    return true;
+}
+
+// The job on its way let go ($why for the log): its reply is never taken (the next start clears its file); the
+// process ends by itself.
+/**
+ * @param string $why
+ * @return void
+ */
+function mel_pick_bg_forget($why)
+{
+    if (!MelPickBg::$job)
+        return;
+    mel_log(sprintf('pick: bg: skip=%d let go, %s', MelPickBg::$job['skip'], $why));
+    MelPickBg::$job = null;
+}
+
+// The job on its way not of listing $rid at its skip now (another filter, the listing begun anew, at its end, gone): let
+// go. -> a job of it on its way.
+/**
+ * @param string $rid
+ * @return bool
+ */
+function mel_pick_bg_check($rid)
+{
+    $job = MelPickBg::$job;
+    if (!$job)
+        return false;
+    if ($job['rid'] === $rid && isset(MelCat::$lists[$rid]) && MelCat::$lists[$rid]['st']['skip'] === $job['skip'] &&
+        MelCat::$lists[$rid]['st']['end'] === '')
+        return true;
+    mel_pick_bg_forget($job['rid'] === $rid ? 'the listing moved on' : 'another listing');
+    return false;
+}
+
+// The reply in file $file of a job (mel_net_get_file), the file out -> array(HTTP code, body, err, connected, s) as a
+// reply of mel_http_get_req (past the limit of the body: MEL_HTTP_TOO_BIG of a 200, as mel_http_reply_of); null not
+// read (too big, no line of the reply).
+/**
+ * @param string $file
+ * @return array{int, string, string, bool, float}|null
+ */
+function mel_pick_bg_reply($file)
+{
+    $size = intval(filesize($file));
+    $raw = $size > 0 && $size <= MEL_PICK_BG_RES_MAX ? strval(file_get_contents($file)) : '';
+    unlink($file);
+    $nl = strpos($raw, "\n");
+    $h = $nl !== false ? json_decode(substr($raw, 0, $nl), true) : null;
+    if (!is_array($h) || !isset($h['v'], $h['code'], $h['fail'], $h['over'], $h['connected'], $h['s']) || $h['v'] !== 1 ||
+        !is_int($h['code']) || !is_string($h['fail']))
+        return null;
+    $err = $h['over'] ? ($h['code'] === 200 ? MEL_HTTP_TOO_BIG : '') : $h['fail'];
+    $body = $err !== '' || $h['over'] ? '' : strval(substr($raw, $nl + 1));
+    unset($raw);
+    return array($h['code'], $body, $err, (bool) $h['connected'], floatval($h['s']));
+}
+
+// The page of reply $reply of path $path (mel_pick_bg_reply) into listing $rid, as a page of mel_pick_load: mel_cat_more
+// with the reply ready (MelCatReady: no request; the cache, the filter of the hidden, the end as of any page). A line
+// of the log of the blob, no titles. -> n: the new tiles; err: of mel_cat_more, MEL_CAT_WAIT - the filter took all of
+// the page, the next one not asked.
+/**
+ * @param string $rid
+ * @param string $path
+ * @param array{int, string, string, bool, float} $reply
+ * @return array{n: int, err: string}
+ */
+function mel_pick_take($rid, $path, $reply)
+{
+    $list = MelCat::$lists[$rid];
+    $had = count($list['tiles']);
+    $skip = $list['st']['skip'];
+    MelCatReady::$by = array($path => $reply);
+    unset($reply);
+    $res = mel_cat_more($list['st'], MEL_CATV_GRID_S);
+    MelCatReady::$by = null;
+    mel_catv_add($list, $res);
+    $list['stale'] = $list['stale'] || $res['stale'];
+    MelCat::$lists[$rid] = $list;
+    $n = count($list['tiles']) - $had;
+    mel_log(sprintf('pick: %s skip=%d (bg): %d tiles%s%s', $list['st']['row']['genre'], $skip, $n,
+        $list['st']['end'] !== '' ? ", end: {$list['st']['end']}" : '',
+        $res['err'] !== '' ? ($res['err'] === MEL_CAT_WAIT ? ', the filter took all' : ", failed: {$res['err']}") : ''));
+    return array('n' => $n, 'err' => $res['err']);
+}
+
+// The job of listing $rid now -> array(how, the new tiles, err): none (no job of it: mel_pick_bg_check); wait (no reply yet; a page the filter took all of: the next one asked at once,
+// as mel_cat_more, the end "filter" past MEL_CAT_FILTER_PAGES of them in a row); died (no reply MEL_PICK_BG_DEAD_S after
+// the start: none in this php_server from now, a line with the output of php-cgi); took - the reply into the listing
+// (mel_pick_take; err '' - tiles or the end, else a failure: of the page, bad - not read, wait - the next not started).
+/**
+ * @param string $rid
+ * @return array{string, int, string}
+ */
+function mel_pick_bg_poll($rid)
+{
+    $job = MelPickBg::$job;
+    if (!$job || !mel_pick_bg_check($rid))
+        return array('none', 0, '');
+    clearstatcache();
+    if (!is_file($job['file']))
+    {
+        $ago = microtime(true) - $job['t0'];
+        if ($ago >= 0 && $ago < MEL_PICK_BG_DEAD_S)
+            return array('wait', 0, '');
+        MelPickBg::$job = null;
+        MelPickBg::$why = 'died';
+        $out = mel_pg_bg_tmp() . '/' . MEL_PICK_BG_OUT;
+        $tail = is_file($out) ? trim(strval(file_get_contents($out, false, null, 0, MEL_PG_BG_OUT_TAIL))) : '';
+        mel_log(sprintf('pick: bg: skip=%d no reply in %d s (died?); the pages in pick_more%s', $job['skip'],
+            MEL_PICK_BG_DEAD_S, $tail !== '' ? '; out: ' . preg_replace('/\s*[\r\n]+\s*/', ' | ', $tail) : ''));
+        return array('died', 0, '');
+    }
+    MelPickBg::$job = null;
+    $reply = mel_pick_bg_reply($job['file']);
+    if ($reply === null)
+    {
+        mel_log(sprintf('pick: bg: skip=%d a reply not read', $job['skip']));
+        return array('took', 0, 'bad');
+    }
+    $r = mel_pick_take($rid, $job['path'], $reply);
+    if ($r['err'] !== MEL_CAT_WAIT)
+        return array('took', $r['n'], $r['err']);
+    if ($job['cut'] + 1 > MEL_CAT_FILTER_PAGES)
+    {
+        // As mel_cat_more: past so many pages the filter took all of, the end for this filter.
+        MelCat::$lists[$rid]['st']['end'] = 'filter';
+        mel_log(sprintf('pick: bg: the filter took %d pages in a row, end: filter', $job['cut'] + 1));
+        return array('took', $r['n'], '');
+    }
+    if (!mel_pick_bg_start($job['url'], $rid, $job['cut'] + 1))
+        return array('took', $r['n'], MEL_CAT_WAIT);
+    mel_pick_bg_frames($job['frames']);
+    return array('wait', $r['n'], '');
+}
+
+// The frames of the page on its way on the screen ($on) or not (MelPickBg::$job frames; none on its way: nothing).
+/**
+ * @param bool $on
+ * @return void
+ */
+function mel_pick_bg_frames($on)
+{
+    $job = MelPickBg::$job;
+    if (!$job)
+        return;
+    $job['frames'] = $on;
+    MelPickBg::$job = $job;
+}

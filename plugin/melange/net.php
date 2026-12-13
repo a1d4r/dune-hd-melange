@@ -2,7 +2,8 @@
 // HTTP clients shared by the plugin (php_server) and the settings page
 // (cgi/settings.php, php-cgi as root): TorrServer, the Transmission RPC,
 // the Web API of Synology Download Station, MeTube, Lampac, the loop of curl_multi (mel_net_multi: mel_http_get_many of
-// main.php, mel_lp_get_many), the mark of a DNS that does not answer (MelHttp) and the body of a GET (MelHttpSink).
+// main.php, mel_lp_get_many), the mark of a DNS that does not answer (MelHttp), the body of a GET (MelHttpSink) and one
+// GET to a file in a process of its own (mel_net_get_file of bg/pick_get.php, php-cgi started by php_server).
 // Plain PHP 5.3: no firmware API, no logging here but at the end of a call of php_server (mel_net_call_end).
 // Needs common.php (MEL_VERSION, MEL_CA_BUNDLE); tests define their own
 // mel_ts_call(), mel_trm_call(), mel_syn_call(), mel_mt_call(), mel_lp_get() and mel_lp_get_many().
@@ -1092,4 +1093,50 @@ if (!function_exists('mel_lp_get_many'))
             $out[$k] = array(mel_lp_reply_of($x['code'], $x['errno'], $x['err'], $sinks[$k]), $x['t']);
         return $out;
     }
+}
+
+// One GET of $url in a process of its own (bg/pick_get.php: the next page of «Что посмотреть», pick.php), as mel_http_get
+// of the plugin asks it (its options: the timeouts $connect, $total of mel_net_time_opts, redirects of http(s), gzip,
+// the User-Agent, the certificate by mel_net_tls; the body to a MelHttpSink of $max bytes; no mark of the DNS: that is
+// of php_server), its reply to file $path: a line of JSON (v 1, code, fail: the curl error as "curl <errno>: <text>",
+// '' none; over: the body passed $max; connected, s it took), then the body ('' on a failure or past $max). Written to
+// $path.part, then renamed (whole for php_server). -> written.
+/**
+ * @param string $url
+ * @param float|int $connect
+ * @param float|int $total
+ * @param int $max
+ * @param string $path
+ * @return bool
+ */
+function mel_net_get_file($url, $connect, $total, $max, $path)
+{
+    $t = microtime(true);
+    $sink = new MelHttpSink($max);
+    $ch = curl_init($url);
+    $opts = mel_net_time_opts($connect, $total) + array(
+        CURLOPT_FOLLOWLOCATION => true,
+        CURLOPT_MAXREDIRS => 3,
+        CURLOPT_PROTOCOLS => CURLPROTO_HTTP | CURLPROTO_HTTPS,
+        CURLOPT_REDIR_PROTOCOLS => CURLPROTO_HTTP | CURLPROTO_HTTPS,
+        CURLOPT_ENCODING => '',
+        CURLOPT_USERAGENT => 'AIOStreams-DuneClient/' . MEL_VERSION,
+        CURLOPT_HTTPHEADER => array('Accept: application/json'),
+        CURLOPT_WRITEFUNCTION => array($sink, 'write')) + mel_net_tls(false);
+    // PHP 5.3 stops at a refused option: no WRITEFUNCTION, the body would go to stdout.
+    if (!curl_setopt_array($ch, $opts))
+        $fail = 'curl options refused';
+    else
+        $fail = curl_exec($ch) === false ? 'curl ' . curl_errno($ch) . ': ' . curl_error($ch) : '';
+    $code = intval(curl_getinfo($ch, CURLINFO_HTTP_CODE));
+    $connected = curl_getinfo($ch, CURLINFO_CONNECT_TIME) > 0;
+    curl_close($ch);
+    $head = json_encode(array('v' => 1, 'code' => $code, 'fail' => $fail, 'over' => $sink->over,
+        'connected' => $connected, 's' => round(microtime(true) - $t, 3)));
+    $data = $head . "\n" . ($fail !== '' || $sink->over ? '' : $sink->body);
+    unset($sink);
+    $ok = is_string($head) && file_put_contents("$path.part", $data) === strlen($data) && rename("$path.part", $path);
+    if (!$ok && is_file("$path.part"))
+        unlink("$path.part");
+    return $ok;
 }
