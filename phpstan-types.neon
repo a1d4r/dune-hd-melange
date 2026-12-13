@@ -856,6 +856,18 @@ parameters:
         MelPickType: 'array{kind: string, addr: string}'
         # The state of the filter of the screen "Что посмотреть" (pick.php, its pick.json): type - of mel_pick_types; g - the genres of TMDB of the table of its address (mel_pick_genres); y, r - the years, the rating of mel_pick_opts ('' none); c - the countries of mel_pick_opts; s - the order (rate, pop, new).
         MelPickState: 'array{type: string, g: list<int>, y: string, r: string, c: list<string>, s: string}'
+        # A text of the file of the folders (folders.php): both languages, not empty; the screen takes the one of the interface.
+        MelFoldText: 'array{ru: string, en: string}'
+        # A franchise of the file of the folders (mel_fold_fr_one, folders.php): blob - f… of custom.pick.movie; subtitle null none; poster - of TMDB through poster-cache; background '' none.
+        MelFoldFr: 'array{blob: string, title: MelFoldText, subtitle: MelFoldText|null, poster: string, background: string}'
+        # A row of a folder (mel_fold_row, mel_fold_fr_row, folders.php): a row of a pick - type (movie, series) and its blob as in the file, fr empty; a row of franchises - type and blob '', fr its franchises.
+        MelFoldRow: 'array{title: MelFoldText, type: string, blob: string, fr: list<MelFoldFr>}'
+        # An item of a group (folders.php): a folder (mel_fold_folder: id, rows; cover, logo, background '' none; blob, poster '') or a franchise (mel_fold_fr: blob, poster, background as of MelFoldFr; id, cover, logo '', about null, rows empty); subtitle, about null none.
+        MelFoldItem: 'array{id: string, blob: string, title: MelFoldText, subtitle: MelFoldText|null, about: MelFoldText|null, cover: string, logo: string, poster: string, background: string, rows: list<MelFoldRow>}'
+        # A group of the file of the folders, a row of the tab "Подборки" (mel_fold_group, folders.php).
+        MelFoldGroup: 'array{id: string, title: MelFoldText, items: list<MelFoldItem>}'
+        # The file of the folders to show (mel_fold_get, folders.php): ok false - none (no copy and a failure).
+        MelFolders: 'array{ok: bool, groups: list<MelFoldGroup>}'
         # A title whose files are looked for in the media library (mel_lib_mid, library.php): its card of the Dune, IMDb, TMDB (of a series its TMDB of series), type (movie, series), year, names (of the tile, English, original).
         MelLibTitle: 'array{dune: string, imdb: string, tmdb: string, type: string, year: string, names: list<string>}'
         # The copy the check before a start found there (mel_lib_start, mel_lib_play, playback_lib.php): at - the place in s, i of n - which copy, for the log, dur - the length of its MKV (of an episode), 0 unknown.
