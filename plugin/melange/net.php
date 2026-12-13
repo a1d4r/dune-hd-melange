@@ -1135,7 +1135,7 @@ function mel_net_get_file($url, $connect, $total, $max, $path)
         'connected' => $connected, 's' => round(microtime(true) - $t, 3)));
     $data = $head . "\n" . ($fail !== '' || $sink->over ? '' : $sink->body);
     unset($sink);
-    $ok = is_string($head) && file_put_contents("$path.part", $data) === strlen($data) && rename("$path.part", $path);
+    $ok = is_string($head) && @file_put_contents("$path.part", $data) === strlen($data) && rename("$path.part", $path);
     if (!$ok && is_file("$path.part"))
         unlink("$path.part");
     return $ok;

@@ -953,7 +953,8 @@ function mel_pk_input($in, $control)
 
 // pick_tick, the tick of the timer of screen $url in state $S ($raw its sel_state, current: mel_pk_input) of view $v
 // (the listing $rid, the filter $ps), from $t: the page on its way (mel_pick_bg_poll) - none: nothing, the timer off; no
-// reply yet: the timer again; the reply taken (or the process died) - its tiles in place of the frames, the rows of the
+// reply yet: the timer again; the listing to begin anew (its reply not taken): the timer off, the frames on the screen
+// kept with pick_more after; the reply taken (or the process died) - its tiles in place of the frames, the rows of the
 // window as the view now is (mel_pk_tick_changes), the state of the screen sent with them (the id of the tile at the
 // place of a frame; the one before it kept: MelPk::$shown was), the next page in the background when the focus is near
 // the end of those loaded (mel_pk_bg_next; at its last rows its frames at once), the timer while one is on its way. A
@@ -980,6 +981,19 @@ function mel_pk_tick($url, $S, $v, $rid, $ps, $lang, $raw, $t)
     }
     if ($how === 'wait')
         return mel_ovl_behaviour(mel_pk_acts($url), mel_pk_timer($url, $rid), null);
+    if ($how === 'anew')
+    {
+        // The frames on the screen stay, their page in pick_more (as with no background); none - only the timer off.
+        $frames = count($v['items']) > mel_pk_loaded($rid);
+        $N = $S;
+        $N['id'] = mel_pk_id(mel_pk_view($rid), $N);
+        $json = mel_pk_sent($url, $N, $ps);
+        MelPk::$shown[$url]['was'] = $raw;
+        mel_log(sprintf('pick screen: a tick: the listing anew, %s, %.1f ms', $frames ? 'the frames - pick_more' :
+            'no frames', (microtime(true) - $t) * 1000));
+        return mel_ovl_behaviour(mel_pk_acts($url), null, mel_cv_change_act(array(), $json,
+            $frames ? mel_input('pick_more', array('from' => $url)) : null));
+    }
     $next = $how === 'took' && $err === '' && mel_pk_bg_next($url, $rid, $S);
     if ($next && $S['z'] === 'wall' && mel_pk_near($S, mel_pk_loaded($rid), MEL_PK_FRAMES_ROWS))
         mel_pick_bg_frames(true);

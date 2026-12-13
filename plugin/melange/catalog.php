@@ -1091,6 +1091,18 @@ function mel_cat_take(&$st, &$res, $n, $tiles)
     return $new;
 }
 
+// Listing $st past MEL_CAT_STATE_TTL (the clock going back is not trusted either): mel_cat_more begins it anew from
+// skip=0 at its next call.
+/**
+ * @param MelCatState $st
+ * @return bool
+ */
+function mel_cat_expired($st)
+{
+    $now = time();
+    return $st['t0'] > 0 && ($now < $st['t0'] || $now - $st['t0'] >= MEL_CAT_STATE_TTL);
+}
+
 // The cached copy of a page -> array(t, n, tiles) or null.
 /**
  * @param MelCatRow $row
@@ -1145,9 +1157,7 @@ function mel_cat_more(&$st, $limit, $pages = MEL_CAT_FILTER_PAGES, $past = null)
     $cut = 0;
     while (true)
     {
-        $now = time();
-        // The clock going back is not trusted either.
-        $expired = $st['t0'] > 0 && ($now < $st['t0'] || $now - $st['t0'] >= MEL_CAT_STATE_TTL);
+        $expired = mel_cat_expired($st);
         if ($st['end'] !== '' && !$expired)
         {
             $res['end'] = true;

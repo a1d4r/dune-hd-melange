@@ -500,10 +500,23 @@ function mel_pick_bg_cmd($bin = MEL_PG_BG_BIN)
         '"$MEL_BG_PHP" -q -c "$MEL_BG_INI" "$MEL_BG_SCRIPT" >>"$MEL_BG_OUT" 2>&1 </dev/null &';
 }
 
+// Listing $rid asks its first page anew at the next mel_cat_more: past MEL_CAT_STATE_TTL (mel_cat_expired) with no fresh
+// copy of the first page. A reply of the page at its skip is not taken then (mel_cat_more asks skip=0: MEL_CAT_WAIT,
+// as if the filter took all): such a page in pick_more, the listing anew there.
+/**
+ * @param string $rid
+ * @return bool
+ */
+function mel_pick_bg_anew($rid)
+{
+    $st = MelCat::$lists[$rid]['st'];
+    return mel_cat_expired($st) && !mel_cat_is_fresh(mel_cat_page_cached($st['row'], 0));
+}
+
 // The next page of listing $rid of screen $url started in the background (MelPickBg::$job, $cut: the pages in a row
 // before it the filter took all of): the files of the jobs before out, exec of mel_pick_bg_cmd with the request of
-// mel_cat_req (within MEL_CATV_GRID_S, as a page of mel_pick_load). No listing, its end, a job on its way, no
-// background (mel_pick_bg_why): nothing. exec failed: none in this php_server from now. A line of the log: the blob,
+// mel_cat_req (within MEL_CATV_GRID_S, as a page of mel_pick_load). No listing, its end, a job on its way, the listing
+// to begin anew (mel_pick_bg_anew), no background (mel_pick_bg_why): nothing. exec failed: none in this php_server from now. A line of the log: the blob,
 // skip, the ms of the start; no URL. -> started.
 /**
  * @param string $url
@@ -515,7 +528,7 @@ function mel_pick_bg_start($url, $rid, $cut = 0)
 {
     $t = microtime(true);
     if (MelPickBg::$job || !isset(MelCat::$lists[$rid]) || MelCat::$lists[$rid]['st']['end'] !== '' ||
-        mel_pick_bg_why() !== '')
+        mel_pick_bg_anew($rid) || mel_pick_bg_why() !== '')
         return false;
     $st = MelCat::$lists[$rid]['st'];
     $tmp = mel_pg_bg_tmp();
@@ -634,8 +647,10 @@ function mel_pick_take($rid, $path, $reply)
     return array('n' => $n, 'err' => $res['err']);
 }
 
-// The job of listing $rid now -> array(how, the new tiles, err): none (no job of it: mel_pick_bg_check); wait (no reply yet; a page the filter took all of: the next one asked at once,
-// as mel_cat_more, the end "filter" past MEL_CAT_FILTER_PAGES of them in a row); died (no reply MEL_PICK_BG_DEAD_S after
+// The job of listing $rid now -> array(how, the new tiles, err): none (no job of it: mel_pick_bg_check); anew (the
+// listing to begin anew, mel_pick_bg_anew: the job let go, its reply not taken; the page in pick_more); wait (no reply
+// yet; a page the filter took all of: the next one asked at once, as mel_cat_more, the end "filter" past
+// MEL_CAT_FILTER_PAGES of them in a row); died (no reply MEL_PICK_BG_DEAD_S after
 // the start: none in this php_server from now, a line with the output of php-cgi); took - the reply into the listing
 // (mel_pick_take; err '' - tiles or the end, else a failure: of the page, bad - not read, wait - the next not started).
 /**
@@ -647,6 +662,11 @@ function mel_pick_bg_poll($rid)
     $job = MelPickBg::$job;
     if (!$job || !mel_pick_bg_check($rid))
         return array('none', 0, '');
+    if (mel_pick_bg_anew($rid))
+    {
+        mel_pick_bg_forget('the listing past MEL_CAT_STATE_TTL, anew in pick_more');
+        return array('anew', 0, '');
+    }
     clearstatcache();
     if (!is_file($job['file']))
     {
