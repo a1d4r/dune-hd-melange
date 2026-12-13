@@ -19,7 +19,7 @@
 // (mel_pk_tick_changes), the window not drawn anew. A step down to the row before the last loaded (MEL_PK_FRAMES_ROWS),
 // the end not known: the frames of the next page after the tiles at once, the focus may go onto them; the tick puts the
 // tiles in their place; the reply failed (not read, not 200, an error of curl: mel_pick_bg_poll) - the page in
-// pick_more, got there: the background off in this php_server; a 200 not taken (not the JSON expected) - the frames
+// pick_more, got there after a failure of transport (not of a status): the background off in this php_server; a 200 not taken (not the JSON expected) - the frames
 // gone, the next step down asks it again. With no background (no php-cgi, no exec, a process that died): as before - the frames with that step, the page in the post_action of that
 // change (pick_more), the keys pressed meanwhile wait for its end. «Подобрать» and the order open the side panels of the kit (view_pick_panel.php): the fields
 // chosen with no request, the pick at the close; a chip - the panel on the list of its field, «+N» on the fields. The

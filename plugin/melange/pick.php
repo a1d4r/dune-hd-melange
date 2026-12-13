@@ -449,7 +449,8 @@ define('MEL_PICK_BG_RES_MAX', 1052672);
 class MelPickBg
 {
     // Why the background is not used in this php_server: null not known yet, '' it is (mel_pick_bg_why); 'exec
-    // failed', 'died' after a job that failed so; 'failed' - a reply failed and pick_more got its page (mel_pick_bg_more).
+    // failed', 'died' after a job that failed so; 'failed' - a reply failed in transport and pick_more got its page
+    // (mel_pick_bg_more).
     /** @var string|null */
     public static $why = null;
     // The jobs this php_server started: the number of the file of the next one.
@@ -460,10 +461,11 @@ class MelPickBg
     // the screen (frames: view_pick.php), the pages in a row before it the filter took all of (cut).
     /** @var array{url: string, rid: string, skip: int, path: string, file: string, t0: float, frames: bool, cut: int}|null */
     public static $job = null;
-    // The reply of the last job failed (mel_pick_bg_poll: failed): no job till the page is asked by pick_more
-    // (mel_pick_bg_more) or the job let go (mel_pick_bg_forget).
-    /** @var bool */
-    public static $failed = false;
+    // The reply of the last job failed (mel_pick_bg_poll: failed), '' none: 'transport' - not read, an error of curl
+    // (no connection, its CA, past the limit), 'http' - the server answered with a status not 200. No job till the page
+    // is asked by pick_more (mel_pick_bg_more) or the job let go (mel_pick_bg_forget).
+    /** @var string */
+    public static $failed = '';
 }
 
 // Can php_server start the job: '' yes, else why not (mel_pg_bg_can of links_bg.php: no exec, no tmp_dir, no php-cgi,
@@ -510,7 +512,7 @@ function mel_pick_bg_anew($rid)
 function mel_pick_bg_start($url, $rid, $cut = 0)
 {
     $t = microtime(true);
-    if (MelPickBg::$job || MelPickBg::$failed || !isset(MelCat::$lists[$rid]) ||
+    if (MelPickBg::$job || MelPickBg::$failed !== '' || !isset(MelCat::$lists[$rid]) ||
         MelCat::$lists[$rid]['st']['end'] !== '' || mel_pick_bg_anew($rid) || mel_pick_bg_why() !== '')
         return false;
     $st = MelCat::$lists[$rid]['st'];
@@ -550,7 +552,7 @@ function mel_pick_bg_start($url, $rid, $cut = 0)
  */
 function mel_pick_bg_forget($why)
 {
-    MelPickBg::$failed = false;
+    MelPickBg::$failed = '';
     $job = MelPickBg::$job;
     if (!$job)
         return;
@@ -638,9 +640,9 @@ function mel_pick_take($rid, $path, $reply, $pages)
 // listing to begin anew, mel_pick_bg_anew: the job let go, its reply not taken; the page in pick_more); wait (no reply
 // yet; a page the filter took all of: the next one asked at once, as mel_cat_more, MEL_CAT_FILTER_PAGES of them in a
 // row past the first at most - then the end "filter" of mel_cat_more); died (no reply MEL_PICK_BG_DEAD_S after the
-// start: none in this php_server from now, a line with the output of php-cgi); failed (the reply not read, not 200 or
-// with an error of curl - the background in php-cgi may not reach the server where php_server does: not taken, the
-// page in pick_more, MelPickBg::$failed; err: why); took - the reply into the listing (mel_pick_take; err '' - tiles or
+// start: none in this php_server from now, a line with the output of php-cgi); failed (the reply not read, with an
+// error of curl - the background in php-cgi may not reach the server where php_server does -, or not 200: not taken,
+// the page in pick_more, MelPickBg::$failed; err: why); took - the reply into the listing (mel_pick_take; err '' - tiles or
 // the end, else a failure of the page; wait - the next not started).
 /**
  * @param string $rid
@@ -673,7 +675,7 @@ function mel_pick_bg_poll($rid)
     $err = $reply === null ? 'bad' : ($reply[2] !== '' ? $reply[2] : ($reply[0] !== 200 ? "HTTP {$reply[0]}" : ''));
     if ($reply === null || $err !== '')
     {
-        MelPickBg::$failed = true;
+        MelPickBg::$failed = $reply === null || $reply[2] !== '' ? 'transport' : 'http';
         mel_log(sprintf('pick: bg: skip=%d failed (%s); the page in pick_more', $job['skip'],
             $reply === null ? 'a reply not read' : $err));
         return array('failed', 0, $err);
@@ -688,21 +690,23 @@ function mel_pick_bg_poll($rid)
 }
 
 // The page asked by pick_more after a reply of the background that failed (MelPickBg::$failed; $err of mel_pick_load,
-// '' got): got - the background off in this php_server (its process does not reach what php_server does: curl, its CA,
-// the network), a line of the log; not got either - the background stays (the next page with it again). None failed:
-// nothing.
+// '' got): got after a failure of transport - the background off in this php_server (its process does not reach what
+// php_server does: curl, its CA, the network), a line of the log; after a status of the server (a 502, a 429 once: the
+// lead 13.12.2026), not got either - the background stays (the next page with it again). None failed: nothing.
 /**
  * @param string $err
  * @return void
  */
 function mel_pick_bg_more($err)
 {
-    if (!MelPickBg::$failed)
+    $failed = MelPickBg::$failed;
+    if ($failed === '')
         return;
-    MelPickBg::$failed = false;
-    if ($err !== '')
+    MelPickBg::$failed = '';
+    if ($err !== '' || $failed !== 'transport')
     {
-        mel_log("pick: bg: pick_more failed too ($err), the background stays");
+        mel_log($err !== '' ? "pick: bg: pick_more failed too ($err), the background stays" :
+            'pick: bg: pick_more got the page of a status of the server, the background stays');
         return;
     }
     MelPickBg::$why = 'failed';
