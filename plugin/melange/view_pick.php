@@ -269,7 +269,7 @@ function mel_pk_note_of($rid)
  */
 function mel_pk_has_cond($ps)
 {
-    return $ps['g'] || $ps['y'] !== '' || $ps['r'] !== '' || $ps['c'];
+    return $ps['g'] || $ps['y'] || $ps['r'] !== '' || $ps['c'];
 }
 
 // The note $note (mel_pk_note_of) of the filter $ps has a button: «Повторить», «Сбросить фильтр» with a condition.
@@ -299,8 +299,9 @@ function mel_pk_label($f, $o, $lang)
 }
 
 // The chips of the conditions of the filter $ps in language $lang, in the order of the fields (genres, years, rating,
-// countries): the options on in the order of their table (not of the checks) by ", ", of the rating «Рейтинг 7+»; cut
-// with "…" to MEL_K_WALL_CHIP_TEXT_W in the text of a chip (as mel_cv_chip_label).
+// countries): the options on in the order of their table (not of the checks; the years from the earliest: «1990-е,
+// 2000-е», mel_pick_y_up) by ", ", of the rating «Рейтинг 7+»; cut with "…" to MEL_K_WALL_CHIP_TEXT_W in the text of
+// a chip (as mel_cv_chip_label).
 /**
  * @param MelPickState $ps
  * @param string $lang
@@ -310,7 +311,8 @@ function mel_pk_chips($ps, $lang)
 {
     $o = mel_pick_opts();
     $out = array();
-    foreach (array('g' => mel_pick_genres(mel_pick_addr($ps['type'])), 'y' => $o['y'], 'r' => $o['r'], 'c' => $o['c']) as $f => $opts)
+    foreach (array('g' => mel_pick_genres(mel_pick_addr($ps['type'])), 'y' => array_reverse($o['y']), 'r' => $o['r'],
+        'c' => $o['c']) as $f => $opts)
     {
         $on = array_map('strval', is_array($ps[$f]) ? $ps[$f] : array($ps[$f]));
         $l = array();

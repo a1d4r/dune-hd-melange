@@ -1,13 +1,13 @@
 <?php
 // The panels of the screen "Что посмотреть" (view_pick.php): «Подобрать» and «Сортировка», the side panels of the kit
 // over the screen (mel_kp_open), and their inputs. «Подобрать»: the fields Тип, Жанр, Годы, Рейтинг, Страна, each its
-// value and its list - Тип, Годы, Рейтинг one option (one + back: ENTER checks it and goes back to the fields), Жанр and
-// Страна checks (a note under the list); each change calls the screen (live: pick_live) - the choice in the draft of the
-// screen (MelPk::$draft, no request), the values of the fields anew (mel_kp_renew); the wall, the title and the chips
-// behind it as they were. RETURN on the fields closes it (pick_shut), «Сбросить» (pick_panel_reset) closes it with
-// the conditions off: a new pick through mel_pk_apply (the same filter as the wall: nothing). The choice of a panel left
-// open (another screen, out of the plugin) is lost: the screen built anew drops it. «Сортировка»: the orders, the one
-// of now marked; another one (pick_sort) - a new pick. Needs view_pick.php (MelPk, mel_pk_acts, mel_pk_apply,
+// value and its list - Тип, Рейтинг one option (one + back: ENTER checks it and goes back to the fields), Жанр, Годы and
+// Страна checks (a note under the list; of Годы only of several, the span they make: mel_pk_y_note); each change calls
+// the screen (live: pick_live) - the choice in the draft of the screen (MelPk::$draft, no request), the values of the
+// fields anew (mel_kp_renew); the wall, the title and the chips behind it as they were. RETURN on the fields closes it
+// (pick_shut), «Сбросить» (pick_panel_reset) closes it with the conditions off: a new pick through mel_pk_apply (the
+// same filter as the wall: nothing). The choice of a panel left open (another screen, out of the plugin) is lost: the
+// screen built anew drops it. «Сортировка»: the orders, the one of now marked; another one (pick_sort) - a new pick. Needs view_pick.php (MelPk, mel_pk_acts, mel_pk_apply,
 // mel_pk_label), view_coll.php (mel_cv_change_act), pick.php, kit_panel.php (mel_kp_open, mel_kp_renew), kit.php,
 // main.php. PHP 5.3.6, firmware API only. Types in the PHPDoc: phpstan-types.neon of the repository.
 
@@ -27,10 +27,47 @@ function mel_pk_fields($ps)
         'c' => array('pick_f_c', 'pick_any_c', $o['c']));
 }
 
+// The note under the list «Годы» of the years $ys checked in language $lang, $what the type in words («фильмы»): of
+// several the one span they make (mel_pick_y_up, as the blob) - pick_note_y: from the first year of a decade to the
+// last of another ({a}, {b}; with a decade not checked between: pick_note_y_gap); _before: from «Раньше 1940», before
+// the decade after the last ({c}); _from: to «этот год», «последние 3» or «5 лет», from {a} to now (their start by the
+// year of now, UTC as on the server); _all: from «Раньше 1940» to them. '' one or none.
+/**
+ * @param list<string> $ys
+ * @param string $what
+ * @param string $lang
+ * @return string
+ */
+function mel_pk_y_note($ys, $what, $lang)
+{
+    $y = mel_pick_y_up($ys);
+    $n = count($y);
+    if ($n < 2)
+        return '';
+    $back = array('1' => 0, '3' => 2, '5' => 4);
+    $a = $y[0];
+    $b = $y[$n - 1];
+    $from = isset($back[$a]) ? intval(gmdate('Y')) - $back[$a] : intval(substr($a, 0, 4));
+    $to = intval(substr($b, 0, 4)) + 9;
+    if (isset($back[$b]))
+        $k = $a === 'old' ? 'all' : 'from';
+    elseif ($a === 'old')
+        $k = 'before';
+    else
+    {
+        $o = mel_pick_opts();
+        $up = array_reverse($o['y']);
+        $k = array_search($b, $up, true) - array_search($a, $up, true) + 1 > $n ? 'gap' : '';
+    }
+    return str_replace(array('{t}', '{a}', '{b}', '{c}'), array($what, strval($from), strval($to), strval($to + 1)),
+        mel_tr($lang, 'pick_note_y' . ($k !== '' ? "_$k" : '')));
+}
+
 // The panel «Подобрать» of screen $url of the choice $d (the draft) in language $lang (tag pick_pick: mel_kp_renew
-// renews only it): the fields (mel_pk_fields), each its value - the labels of the options on in the order of the list,
-// else «любой» of the field (en «Any», with a capital) - and its list with live pick_live of the field, the cursor on its first option on (A3); «Сбросить» with act pick_panel_reset;
-// RETURN on the fields - pick_shut.
+// renews only it): the fields (mel_pk_fields), each its value - the labels of the options on in the order of the list
+// (the years from the earliest, as the chip), else «любой» of the field (en «Any», with a capital) - and its list with
+// live pick_live of the field, the cursor on its first option on (A3); «Сбросить» with act pick_panel_reset; RETURN on
+// the fields - pick_shut.
 /**
  * @param string $url
  * @param MelPickState $d
@@ -64,6 +101,11 @@ function mel_pk_desc($url, $d, $lang)
             $menu['cur'] = $ids[0];
         if ($f === 'g' || $f === 'c')
             $menu['note'] = str_replace('{t}', $what, mel_tr($lang, "pick_note_$f"));
+        elseif ($f === 'y')
+        {
+            $menu['note'] = mel_pk_y_note($d['y'], $what, $lang);
+            $names = array_reverse($names);
+        }
         else
             $menu += array('one' => true, 'back' => true);
         if ($lang === 'ru')
@@ -117,9 +159,9 @@ function mel_pk_panel($url, $json, $ps, $lang, $id, $f = '', $open = true)
         'sel' => $json), $d);
 }
 
-// The draft $d with field $f the options $ids (kp_on of the kit, decoded; those of its list alone): the type - its
-// genres by the table of its type of the address (mel_pick_retype), the years or the rating - one or none, the genres
-// or the countries - those on. null: a field not of the panel, a type not of the list.
+// The draft $d with field $f the options $ids (kp_on of the kit, decoded; those of its list alone) through
+// mel_pick_norm: the type - its genres by the table of its type of the address, the rating - one or none, the genres,
+// the years or the countries - those on. null: a field not of the panel, a type not of the list.
 /**
  * @param MelPickState $d
  * @param string $f
@@ -128,24 +170,13 @@ function mel_pk_panel($url, $json, $ps, $lang, $id, $f = '', $open = true)
  */
 function mel_pk_draft_set($d, $f, $ids)
 {
-    $o = mel_pick_opts();
-    $first = is_array($ids) && $ids ? reset($ids) : null;
-    if ($f === 'type')
-    {
-        $t = mel_pick_one($first, array_keys(mel_pick_types()));
-        return $t !== null ? mel_pick_retype($d, $t) : null;
-    }
-    if ($f === 'g')
-        $d['g'] = mel_pick_pick($ids, mel_pick_genres(mel_pick_addr($d['type'])));
-    elseif ($f === 'c')
-        $d['c'] = mel_pick_pick($ids, $o['c']);
-    elseif ($f === 'y')
-        $d['y'] = strval(mel_pick_one($first, $o['y']));
-    elseif ($f === 'r')
-        $d['r'] = strval(mel_pick_one($first, $o['r']));
-    else
+    $fields = mel_pk_fields($d);
+    if (!isset($fields[$f]))
         return null;
-    return $d;
+    $first = is_array($ids) && $ids ? reset($ids) : '';
+    $dropped = '';
+    $n = mel_pick_norm(array_merge($d, array($f => $f === 'type' || $f === 'r' ? $first : $ids)), $dropped);
+    return $f !== 'type' || $n['type'] === $first ? $n : null;
 }
 
 // The inputs of the panels of screen $url of state $p (mel_pk_parse; its sel_state $json; the filter of
