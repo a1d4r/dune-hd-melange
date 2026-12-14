@@ -854,8 +854,8 @@ parameters:
         MelCvState: 'array{f: array<string, int>, s: string, q: string, id: string, at: int, z: string, b: int, c: int, top: int, base: int, mi: int, fr: string}'
         # A type of the field "Тип" of the screen "Что посмотреть" (mel_pick_types, pick.php): kind - of the blob (live, toon, anime), addr - the type of the address (movie, series).
         MelPickType: 'array{kind: string, addr: string}'
-        # The state of the filter of the screen "Что посмотреть" (pick.php, its pick.json): type - of mel_pick_types; g - the genres of TMDB of the table of its address (mel_pick_genres); y, r - the years, the rating of mel_pick_opts ('' none); c - the countries of mel_pick_opts; s - the order (rate, pop, new).
-        MelPickState: 'array{type: string, g: list<int>, y: string, r: string, c: list<string>, s: string}'
+        # The state of the filter of the screen "Что посмотреть" (pick.php, its pick.json): type - of mel_pick_types; g - the genres of TMDB of the table of its address (mel_pick_genres); y - the years of mel_pick_opts checked (several: one span, mel_pick_y_up); r - the rating of mel_pick_opts ('' none); c - the countries of mel_pick_opts; s - the order (rate, pop, new).
+        MelPickState: 'array{type: string, g: list<int>, y: list<string>, r: string, c: list<string>, s: string}'
         # A title whose files are looked for in the media library (mel_lib_mid, library.php): its card of the Dune, IMDb, TMDB (of a series its TMDB of series), type (movie, series), year, names (of the tile, English, original).
         MelLibTitle: 'array{dune: string, imdb: string, tmdb: string, type: string, year: string, names: list<string>}'
         # The copy the check before a start found there (mel_lib_start, mel_lib_play, playback_lib.php): at - the place in s, i of n - which copy, for the log, dur - the length of its MKV (of an episode), 0 unknown.
