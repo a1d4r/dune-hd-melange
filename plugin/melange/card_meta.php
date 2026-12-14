@@ -220,7 +220,8 @@ function mel_cm_ep_title($t)
 // with soon and its date. Repeats of an episode, seasons not 0 and up and episodes not 1 and up are dropped;
 // MEL_CM_EPS_MAX episodes at most, in the order of the server. pairs: of each of them (season => episode =>
 // array(absoluteEpisode, imdbSeason, imdbEpisode)) its number by TMDB with no specials (0 for none) and its
-// pair of Cinemeta the server gives (mel_cm_pairs; season 0 too); 0, 0 for none (no such fields). tails: of an episode
+// pair of Cinemeta the server gives (mel_cm_pairs; season 0 too); 0, 0 for none (no such fields or bad ones: by its
+// number of TMDB in the tail of a season or a new one, else left out, mel_cm_unpaired). tails: of an episode
 // of no such pair the pair the server gives in another title of IMDb (TMDB took it from there: Bleach TYBW), season =>
 // episode => "<tt>:<s>:<e>" (tailImdbId, not $imdb of the card; tailImdbSeason, tailImdbEpisode from 1). The description
 // of an episode: $desc_max characters at most.
@@ -360,8 +361,8 @@ function mel_cm_same($m, $id)
 // catalog (mel_cat_tile), the card of a title no row keeps (php_server restarted); null without a
 // name. collection: the franchise of a movie (belongsToCollection: tmdb.collection.<n>, its name),
 // id '' for none. A series also seasons and season_numbers (mel_cm_eps): by TMDB, or by the pairs of
-// Cinemeta (by_cin: imdbPairs of the meta true, mel_cm_pairs; cin: the runs of an anime numbered on, none for
-// any other). With no pairs (imdbPairs not true) an anime numbered on by TMDB goes by the runs file of its
+// Cinemeta (by_cin: imdbPairs of the meta true, mel_cm_pairs: an episode of no pair by TMDB only in the tail of a season
+// or a new season; cin: the runs of an anime numbered on, none for any other). With no pairs (imdbPairs not true) an anime numbered on by TMDB goes by the runs file of its
 // last opening with them (mel_cin_load: the pair of an episode by its number, mel_cin_pair), as with the pairs;
 // with no file by TMDB. Season 0 (specials) only with the pairs: of S0 of Cinemeta. trailer: trailers[] not empty
 // (the button "Трейлер", card_trailer.php). rel_tmdb: the IMDb ID is one Melange's AIOMetadata matched itself, TMDB
@@ -443,15 +444,16 @@ function mel_cm_run_pairs($m, $runs)
 
 // Meta $m of a series by TMDB numbered by the pairs of Cinemeta $pairs of its episodes (mel_cm_eps: the server
 // paired them, imdbPairs), as the native card of the Dune has it and AIOStreams asks: the seasons of Cinemeta, s
-// and e of an episode its pair; an episode of no pair left out (One Piece E590, a special of Cinemeta; a new
-// one Cinemeta has not yet), season 0 too, a special kept only with its pair in S0 of Cinemeta (no runs of it),
-// season_numbers anew (mel_cm_out), by_cin set. An anime numbered on by TMDB
+// and e of an episode its pair; one of a pair of another kind (One Piece E590 of S0E39 of Cinemeta) or of a pair taken
+// left out, season 0 too, a special kept only with its pair in S0 of Cinemeta (no runs of it), season_numbers anew
+// (mel_cm_out), by_cin set. An episode of no pair (not 0, not of the tail) by its number of TMDB only as mel_cm_unpaired
+// has it, never by the runs file (left out). An anime numbered on by TMDB
 // (mel_cm_numbered_on: One Piece S21E923) also cin: the runs of its numbers by the pairs (mel_cm_cin_runs; 923
 // of S21E32, absoluteEpisode). The episodes of the tail of another title $tails (mel_cm_eps; the owner 14.12.2026,
 // variant A): the season the last of Cinemeta of the title + the place of its season of TMDB among those of the tail
 // (Bleach TMDB S2 is S17), the episode its number of TMDB; tail: "q:e" of them => their pair "<tt>:<s>:<e>", the streams
 // are asked by it (mel_stream_ask). A special of TMDB of the tail left out. One line of the log, of $what: where the pairs
-// are from.
+// are from; the episodes of no pair shown by TMDB and those left out in it.
 /**
  * @param MelCardMeta $m
  * @param array<int, array<int, array{int, int, int}>> $pairs
@@ -468,6 +470,9 @@ function mel_cm_pairs($m, $pairs, $what, $tails = array())
     $map = array();
     $none = 0;
     $tail = array();
+    // Of a season of TMDB (not 0): its episodes of no pair; its last episode with a pair (any) and the season of the pair.
+    $unp = array();
+    $last = array();
     foreach ($m['seasons'] as $s => $eps)
     {
         foreach ($eps as $ep)
@@ -481,6 +486,14 @@ function mel_cm_pairs($m, $pairs, $what, $tails = array())
             list($n, $ps, $pe) = $pairs[$s][$ep['e']];
             if ($n > 0 && $s > 0)
                 $abs[$n] = $n;
+            if ($s > 0 && $pe > 0)
+                $last[$s] = array($ep['e'], $ps);
+            if ($s > 0 && $pe === 0)
+            {
+                $unp[$s][$ep['e']] = $ep;
+                continue;
+            }
+            // $pe === 0: S0 only here (S1 and up of no pair in $unp)
             if ($pe === 0 || ($ps === 0) !== ($s === 0) || isset($by[$ps][$pe]))
             {
                 $none++;
@@ -496,13 +509,25 @@ function mel_cm_pairs($m, $pairs, $what, $tails = array())
     ksort($abs);
     $runs = $map && $on ? mel_cm_cin_runs(array_values($abs), $map) : array();
     list($m['tail'], $log) = mel_cm_tail_seasons($by, $tail, $tails, $cin_max);
+    // The runs file (mel_cm_parse): all of no pair left out, mel_cm_unpaired not for it.
+    $shown = 0;
+    if ($what === 'runs file')
+    {
+        foreach ($unp as $eps)
+            $none += count($eps);
+    }
+    else
+    {
+        list($shown, $left) = mel_cm_unpaired($by, $unp, $last, $tail, $on);
+        $none += $left;
+    }
     $m['seasons'] = mel_cm_sorted($by);
     $m['season_numbers'] = mel_cm_out($m['seasons']);
     $m['by_cin'] = true;
     $m['cin'] = $runs;
     $sp = isset($by[0]) ? count($by[0]) : 0;
-    mel_log(sprintf('card: %s %s: %d seasons, %d specials, %d out, %d episodes of no pair left out, %d runs', $what,
-        $m['id'], count($m['seasons']) - ($sp > 0 ? 1 : 0), $sp, count($m['season_numbers']), $none, count($runs)) .
+    mel_log(sprintf('card: %s %s: %d seasons, %d specials, %d out, %d shown by TMDB, %d of no pair left out, %d runs', $what,
+        $m['id'], count($m['seasons']) - ($sp > 0 ? 1 : 0), $sp, count($m['season_numbers']), $shown, $none, count($runs)) .
         $log);
     return $m;
 }
@@ -537,6 +562,57 @@ function mel_cm_tail_seasons(&$by, $tail, $tails, $cin_max)
         $log[] = sprintf('S%d: %d episodes of %s', $q, count($eps), $tt[0]);
     }
     return array($out, $log ? ', tail ' . implode(', ', $log) : '');
+}
+
+// The episodes of no pair of Cinemeta $unp (mel_cm_pairs: TMDB season, not 0 => episode => the episode; not of the tail)
+// put in $by (with the pairs and the tail) by their numbers of TMDB, after the tail, in two cases only (the owner
+// 14.12.2026, variant B): the tail of its season (its last episode with a pair, $last: season => array(its number of
+// TMDB, the season of Cinemeta of the pair), is of the same season of Cinemeta, the episode is after that one and next to
+// the last number of that season of $by, as Cinemeta lags: S9E4-E5 after S9E1-E3) and a new season (none of its season
+// of TMDB has a pair or is of the tail $tail, $by has no such season; its episodes from E1 on with no gap: S2 E1, E3 shows
+// E1 only, S2 E5-E6 none; not for an anime numbered on $on, as One Piece S24 E1181 of no pair is no season of
+// Cinemeta). Else left out: One Piece E590 (S0E39 of Cinemeta), a gap, a number taken, a season of Cinemeta of other
+// episodes (Bleach TYBW, TMDB S2). Asked by it as by a pair (mel_stream_ask), an episode not out a tile "soon" as with a
+// pair. Not for the runs file (mel_cm_parse, no pairs; mel_cm_pairs leaves its episodes of no pair out): a number after
+// the last run goes on in it (a pair), and one of no pair (a run of season 0, before the first run) of an anime numbered
+// on by TMDB in S1 has its number of Cinemeta there (a special of TMDB S1E4 after S1E1-E3 would show as S1E4).
+// -> array(shown, left out).
+/**
+ * @param array<int, array<int, MelCardEp>> $by
+ * @param array<int, array<int, MelCardEp>> $unp
+ * @param array<int, array{int, int}> $last
+ * @param array<int, array<int, MelCardEp>> $tail
+ * @param bool $on
+ * @return array{int, int}
+ */
+function mel_cm_unpaired(&$by, $unp, $last, $tail, $on)
+{
+    $shown = 0;
+    $left = 0;
+    foreach ($unp as $s => $eps)
+    {
+        ksort($eps);
+        $new = !$on && !isset($last[$s]) && !isset($tail[$s]) && !isset($by[$s]);
+        $cin_top = !empty($by[$s]) ? max(array_keys($by[$s])) : 0;
+        foreach ($eps as $e => $ep)
+        {
+            $ok = $new;
+            if (isset($last[$s]))
+            {
+                list($le, $ls) = $last[$s];
+                $ok = $ls === $s && $e > $le;
+            }
+            if (!$ok || $e !== $cin_top + 1)
+            {
+                $left++;
+                continue;
+            }
+            $by[$s][$e] = $ep;
+            $cin_top = $e;
+            $shown++;
+        }
+    }
+    return array($shown, $left);
 }
 
 // The season the streams of season $s of meta $m are asked by: $s of the seasons of Cinemeta (by_cin); by TMDB
