@@ -705,9 +705,10 @@ class MelKitBuild extends MelKitComp
 
     // The note in the place of the wall when it shows nothing (a text and a button under it): the panel $id at the top
     // left of the wall (a kid of wall_box), as wide as the wall and $h high (the room of the wall on the screen), its
-    // $blocks stacked m apart, each centred on the wall, the stack in the middle of $h (what is seen of it: the top of
-    // the first block to the bottom of the last, height); no block - the panel empty (a change of its children fills
-    // it).
+    // $blocks stacked m apart, each centred on the wall, the stack in the middle of $h as a text and a button MEL_K_BTN_H
+    // high are (the top of the first block to the bottom of the button, height) - a text alone stands where it stands
+    // over its button, so «Ищу…» and «Не загрузилось» are on one line (owner 14.12.2026); no block - the panel empty (a
+    // change of its children fills it).
     /**
      * @param string $id
      * @param list<MelKitItem> $blocks
@@ -717,8 +718,8 @@ class MelKitBuild extends MelKitComp
     public static function wall_note($id, $blocks, $h)
     {
         $l = self::wall_list();
-        $s = $blocks ? self::stack_at($blocks, 'm', (int) round(($h - self::height($blocks, 'm')) / 2), 'wall note',
-            array('align' => 'center', 'x' => 0, 'w' => $l['w'])) : null;
+        $s = $blocks ? self::stack_at($blocks, 'm', (int) round(($h - self::height(array($blocks[0],
+            self::blank(MEL_K_BTN_H)), 'm')) / 2), 'wall note', array('align' => 'center', 'x' => 0, 'w' => $l['w'])) : null;
         return mel_gc_panel($id, mel_gc_at($l['w'], $h, 0, 0), $s !== null ? $s['defs'] : array());
     }
 
