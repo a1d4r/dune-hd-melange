@@ -1050,6 +1050,8 @@ function mel_coll_fr_view($c, $srv)
             array_shift($keys);
         }
     }
+    // The titles of the field the tiles show (mel_cv_desc: the record's title; mel_cv_fr_desc: the server's name), so the
+    // captions follow it if the source changes.
     $titles = $sub = array();
     foreach ($items as $it)
         $titles[] = mel_one_line(is_int($it) ? $recs[$it]['title'] : $more[$it]['name']);

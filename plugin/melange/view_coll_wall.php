@@ -13,12 +13,12 @@
 // phpstan-types.neon of the repository.
 
 define('MEL_CV_NO_POSTER', 'plugin_file://%shell_ext%/icons/no_movie_poster.png');
-// The rows the window may go from its base before it is drawn anew (2 x 36 + 8 rows of 381, MEL_K_WALL_STEP: 30 480 px;
-// 8 = MEL_CV_UP + MEL_CV_DOWN + 1).
-define('MEL_CV_R', 36);
 // The rows the window holds over the top and from it down (top-2 .. top+4).
 define('MEL_CV_UP', 2);
 define('MEL_CV_DOWN', 5);
+// The rows the window may go from its base before it is drawn anew: of the step of the wall (MEL_K_WALL_STEP), so the
+// rows 2 x MEL_CV_R and those of the window (MEL_CV_UP + MEL_CV_DOWN + 1) stay under 31 000 px.
+define('MEL_CV_R', intval((31000 / MEL_K_WALL_STEP - MEL_CV_UP - MEL_CV_DOWN - 1) / 2));
 // The rows of the wall on the screen the focus moves in (G1; of the screen of a franchise one, mel_cv_vis); the window
 // of the wall is a row more (the facts under the second row, the third cut); a step of more rows draws the window anew.
 define('MEL_CV_VIS', 2);

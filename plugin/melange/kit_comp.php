@@ -908,8 +908,9 @@ class MelKitComp extends MelKitLayout
             $c = self::untraced(array(__CLASS__, 'person_full'), array($frame, $px, $o));
             $ch = $c['bottom'] - $c['top'];
         }
-        $name = self::wrap(mel_clean(isset($d['name']) ? (string) $d['name'] : ''), $px, '', $w, 2);
-        $role = self::wrap(mel_clean(isset($d['role']) ? (string) $d['role'] : ''), $px, '', $w, 2);
+        // A word wider than the cell cut with "…" on its line, as the caption of a poster (owner 14.12.2026).
+        $name = self::wrap(mel_clean(isset($d['name']) ? (string) $d['name'] : ''), $px, '', $w, 2, true);
+        $role = self::wrap(mel_clean(isset($d['role']) ? (string) $d['role'] : ''), $px, '', $w, 2, true);
         $out = self::stack(array($frame, self::text($name ? $name : array(''), $px, MEL_K_C_TEXT1, $o),
             self::text($role ? $role : array(''), $px, MEL_K_C_TEXT3, $o)), array('s', 'xs'), 'person',
             array('align' => 'left', 'w' => $w, 'h' => $ch));
