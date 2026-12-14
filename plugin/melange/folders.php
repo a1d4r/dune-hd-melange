@@ -7,7 +7,7 @@
 // (mel_pick_row, mel_pick_genres). PHP 5.3.6, firmware API only. Types in the PHPDoc
 // (MelFoldGroup and others): phpstan-types.neon of the repository. Loaded lazily by view_folders.php (the one entry of its callers,
 // require_once), not by main.php: loaded, it takes some 250 KB of memory (view_folders.php some 112 KB more; PHP of 64 bits)
-// that would leave a big reply of streams no room under memory_limit (melange_main_test.php).
+// that would leave a big reply of streams no room under memory_limit (melange_gccap_test.php, melange_main3_test.php).
 
 define('MEL_FOLD_URL', 'https://aiometadata.kompotik.com/folders/v2.json');
 // A bigger reply is a failure: 82 KB on 13.12.2026.
