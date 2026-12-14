@@ -2,7 +2,7 @@
 
 **English version**
 
-## Unreleased
+## 0.82.0 — 14.12.2026
 - In the release list of a movie, the "Unconfirmed" group now also gets rows whose file is another part of the same collection, whole packs that do not name the file (Torrentio), and Torrentio rows without the film's title in the name. The "Check" line in the card on the left gives the reason: "another part — <title>", "a pack, no file given", "the name lacks the film's title". Only on the Melange server with a config Melange created; when a film has a long list, some of these rows go missing with its end.
 - In the release list of a movie, trailers, samples and extras now go to "Unconfirmed" instead of a separate "Trailers and extras" group. The "Check" line says "not the film, file name has: <word>". With no confirmed releases, the group is open from the start.
 - On the Discover wall, the next pages now load while you scroll. The wall moves as soon as you press a button, and the posters are usually there before you reach them. If you get to the end of what has loaded before the rest arrives, grey frames stand in for the missing posters. The first page loads as before.
@@ -498,7 +498,7 @@ First public release. What it does:
 
 **Russian version**
 
-## Не выпущено
+## 0.82.0 — 14.12.2026
 - В группу «Не подтверждены» списка раздач фильма теперь попадают и строки, где в файле другая часть того же цикла, целые паки без указанного файла (Torrentio) и строки Torrentio без названия фильма в имени. Строка «Сверка» в карточке слева показывает причину: «другая часть — <название>», «пак, файл не указан», «в имени нет названия фильма». Работает на сервере Melange с конфигом, который создал Melange; у фильма с большим списком часть таких строк пропадает вместе с концом списка.
 - Трейлеры, сэмплы и доп. материалы в списке раздач фильма теперь попадают в «Не подтверждены», отдельной группы «Трейлеры и доп. материалы» больше нет. Строка «Сверка» показывает «не фильм, в имени файла: <слово>». Если подтверждённых раздач нет, группа сразу открыта.
 - На стене «Что посмотреть» следующие страницы теперь подгружаются, пока вы листаете. Стена сдвигается сразу по нажатию, а постеры обычно приходят раньше, чем до них дойдёт курсор. Если курсор дошёл до конца загруженного раньше, на месте ещё не пришедших постеров видны серые рамки. Первая страница загружается как раньше.
