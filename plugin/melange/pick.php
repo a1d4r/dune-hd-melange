@@ -130,7 +130,7 @@ function mel_pick_pick($have, $opts)
 // The state of $j (pick.json decoded, any value): each field of its own - a value not of its table dropped (a genre,
 // a country, a year), the default of the field (a type not of the five - the movies, an order - by rating); the genres
 // by the table of the type of the address; the years of a pick.json before their checks (one code, '' none) a list of
-// one, of none. $dropped: the fields not taken as they were, for the log ('' none).
+// one, of none, those of a list one span (mel_pick_y_fill: the middle filled). $dropped: the fields not taken as they were, for the log ('' none).
 /**
  * @param mixed $j
  * @param string $dropped
@@ -163,7 +163,7 @@ function mel_pick_norm($j, &$dropped)
     if (array_key_exists('y', $j))
     {
         $y = is_string($j['y']) ? ($j['y'] === '' ? array() : array($j['y'])) : $j['y'];
-        $ps['y'] = mel_pick_pick($y, $o['y']);
+        $ps['y'] = mel_pick_y_fill($y);
         if (!is_array($y) || count($ps['y']) !== count($y))
             $bad[] = 'y';
     }
@@ -210,6 +210,67 @@ function mel_pick_reset($ps)
     $ps['r'] = '';
     $ps['c'] = array();
     return $ps;
+}
+
+// The years $ys (those of mel_pick_opts alone) made one span, as the list of the screen always has them (owner
+// 14.12.2026): the lines from the first one on to the last one on, the middle filled, in the order of the list; none -
+// none.
+/**
+ * @param mixed $ys
+ * @return list<string>
+ */
+function mel_pick_y_fill($ys)
+{
+    $o = mel_pick_opts();
+    $at = array_keys(array_intersect($o['y'], mel_pick_pick($ys, $o['y'])));
+    return $at ? array_slice($o['y'], $at[0], $at[count($at) - 1] - $at[0] + 1) : array();
+}
+
+// The years of the list after a change of its checks from the span $was to $now (kp_on of the kit): one line off in
+// the middle or at the bottom of the span - it and all the lines below it (the older ones) off; else the span of those
+// on (mel_pick_y_fill): a line checked out of the span checks all those between, the top one off narrows it, «Любые»
+// none.
+/**
+ * @param list<string> $was
+ * @param mixed $now
+ * @return list<string>
+ */
+function mel_pick_y_check($was, $now)
+{
+    $o = mel_pick_opts();
+    $was = mel_pick_y_fill($was);
+    $now = mel_pick_pick($now, $o['y']);
+    $off = array_values(array_diff($was, $now));
+    if (count($off) === 1 && !array_diff($now, $was) && $off[0] !== $was[0])
+        return array_slice($was, 0, intval(array_search($off[0], $was, true)));
+    return mel_pick_y_fill($now);
+}
+
+// The years of the span of the codes $ys (mel_pick_y_up: the first and the last of it) - array(from, to), the first
+// and the last year in it: a decade from its first year to its last, «Раньше 1940» to 1939 (the contract: yold to
+// 1939-12-31) with no start (from null), «этот год», «последние 3» and «5 лет» from the year of now (UTC, as on the
+// server), 2 and 4 years before it, with no end (to null). null: no code, or one not of the list.
+/**
+ * @param list<string> $ys
+ * @return array{int|null, int|null}|null
+ */
+function mel_pick_y_years($ys)
+{
+    $o = mel_pick_opts();
+    foreach ($ys as $x)
+    {
+        if (mel_pick_one($x, $o['y']) === null)
+            return null;
+    }
+    $y = mel_pick_y_up($ys);
+    if (!$y)
+        return null;
+    $back = array('1' => 0, '3' => 2, '5' => 4);
+    $a = $y[0];
+    $b = $y[count($y) - 1];
+    $from = $a === 'old' ? null : (isset($back[$a]) ? intval(gmdate('Y')) - $back[$a] : intval(substr($a, 0, 4)));
+    $to = isset($back[$b]) ? null : ($b === 'old' ? 1939 : intval(substr($b, 0, 4)) + 9);
+    return array($from, $to);
 }
 
 // The years $ys checked (those of mel_pick_opts alone, once each) from the earliest to the latest: in the order of the

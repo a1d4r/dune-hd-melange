@@ -311,7 +311,7 @@ function mel_pk_chips($ps, $lang)
 {
     $o = mel_pick_opts();
     $out = array();
-    foreach (array('g' => mel_pick_genres(mel_pick_addr($ps['type'])), 'y' => array_reverse($o['y']), 'r' => $o['r'],
+    foreach (array('g' => mel_pick_genres(mel_pick_addr($ps['type'])), 'y' => mel_pick_y_up($ps['y']), 'r' => $o['r'],
         'c' => $o['c']) as $f => $opts)
     {
         $on = array_map('strval', is_array($ps[$f]) ? $ps[$f] : array($ps[$f]));
