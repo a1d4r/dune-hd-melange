@@ -1457,8 +1457,7 @@ function mel_cat_cache_write($key, $n, $data)
 }
 
 // Removes what is left of an interrupted write and files over MEL_CAT_KEEP, then the
-// oldest while over the limits. The manifest goes only by age: rows need it. The copy of the file of the folders
-// (MEL_FOLD_FILE of folders.php) never: on a failure a copy of any age is shown.
+// oldest while over the limits. The manifest goes only by age: rows need it.
 /**
  * @param string $dir
  * @return void
@@ -1471,8 +1470,6 @@ function mel_cat_cache_prune($dir)
     $sizes = array();
     foreach ($list ? $list : array() as $f)
     {
-        if (basename($f) === 'folders.json')
-            continue;
         $m = intval(filemtime($f));
         if (substr($f, -5) !== '.json' || time() - $m >= MEL_CAT_KEEP)
         {
