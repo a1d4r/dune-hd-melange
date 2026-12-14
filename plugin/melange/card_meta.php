@@ -472,14 +472,15 @@ function mel_cm_pairs($m, $pairs, $what, $tails = array())
     {
         foreach ($eps as $ep)
         {
-            list($n, $ps, $pe) = $pairs[$s][$ep['e']];
-            if ($n > 0 && $s > 0)
-                $abs[$n] = $n;
+            // The tail apart first: its numbers are not of the title, no runs of them (mel_cm_cin_runs).
             if ($s > 0 && isset($tails[$s][$ep['e']]))
             {
                 $tail[$s][$ep['e']] = $ep;
                 continue;
             }
+            list($n, $ps, $pe) = $pairs[$s][$ep['e']];
+            if ($n > 0 && $s > 0)
+                $abs[$n] = $n;
             if ($pe === 0 || ($ps === 0) !== ($s === 0) || isset($by[$ps][$pe]))
             {
                 $none++;
@@ -490,24 +491,11 @@ function mel_cm_pairs($m, $pairs, $what, $tails = array())
                 $map[$n] = array($ps, $pe);
         }
     }
+    // In this order: the pairs, the tail after the last season of Cinemeta of them, then anything else put in $by.
+    $cin_max = $by ? max(array_keys($by)) : 0;
     ksort($abs);
     $runs = $map && $on ? mel_cm_cin_runs(array_values($abs), $map) : array();
-    $q = $by ? max(array_keys($by)) : 0;
-    ksort($tail);
-    $log = array();
-    $m['tail'] = array();
-    foreach ($tail as $s => $eps)
-    {
-        $q++;
-        foreach ($eps as $e => $ep)
-        {
-            $by[$q][$e] = array_merge($ep, array('s' => $q));
-            $m['tail']["$q:$e"] = $tails[$s][$e];
-        }
-        $first = array_keys($eps);
-        $tt = explode(':', $tails[$s][$first[0]]);
-        $log[] = sprintf('S%d: %d episodes of %s', $q, count($eps), $tt[0]);
-    }
+    list($m['tail'], $log) = mel_cm_tail_seasons($by, $tail, $tails, $cin_max);
     $m['seasons'] = mel_cm_sorted($by);
     $m['season_numbers'] = mel_cm_out($m['seasons']);
     $m['by_cin'] = true;
@@ -515,8 +503,40 @@ function mel_cm_pairs($m, $pairs, $what, $tails = array())
     $sp = isset($by[0]) ? count($by[0]) : 0;
     mel_log(sprintf('card: %s %s: %d seasons, %d specials, %d out, %d episodes of no pair left out, %d runs', $what,
         $m['id'], count($m['seasons']) - ($sp > 0 ? 1 : 0), $sp, count($m['season_numbers']), $none, count($runs)) .
-        ($log ? ', tail ' . implode(', ', $log) : ''));
+        $log);
     return $m;
+}
+
+// The episodes of the tail of another title $tail (mel_cm_pairs: TMDB season => episode => the episode) put in $by: a
+// season each, by the order of TMDB, from $cin_max + 1 ($cin_max the last season of Cinemeta of the title), the episode
+// its number of TMDB. -> array(tail: "q:e" => its pair "<tt>:<s>:<e>" of $tails, the end of the log line of the pairs:
+// ", tail S17: 50 episodes of tt14986406", "" for none).
+/**
+ * @param array<int, array<int, MelCardEp>> $by
+ * @param array<int, array<int, MelCardEp>> $tail
+ * @param array<int, array<int, string>> $tails
+ * @param int $cin_max
+ * @return array{array<string, string>, string}
+ */
+function mel_cm_tail_seasons(&$by, $tail, $tails, $cin_max)
+{
+    ksort($tail);
+    $q = $cin_max;
+    $out = array();
+    $log = array();
+    foreach ($tail as $s => $eps)
+    {
+        $q++;
+        foreach ($eps as $e => $ep)
+        {
+            $by[$q][$e] = array_merge($ep, array('s' => $q));
+            $out["$q:$e"] = $tails[$s][$e];
+        }
+        $first = array_keys($eps);
+        $tt = explode(':', $tails[$s][$first[0]]);
+        $log[] = sprintf('S%d: %d episodes of %s', $q, count($eps), $tt[0]);
+    }
+    return array($out, $log ? ', tail ' . implode(', ', $log) : '');
 }
 
 // The season the streams of season $s of meta $m are asked by: $s of the seasons of Cinemeta (by_cin); by TMDB
