@@ -3192,7 +3192,8 @@ function mel_catv_menu($in, $from)
 }
 
 // The parts of the strip as items of POP UP of the screen $from, each as ENTER on it (cat_part, mel_catv_strip_enter):
-// the tabs with icons of their own, then the icons of the strip (mel_catv_strip_icons) -> part id => item.
+// the tabs with icons of their own ("Подборки" the grey folder of the shell), then the icons of the strip
+// (mel_catv_strip_icons) -> part id => item.
 /**
  * @param string $from
  * @param string $lang
@@ -3202,7 +3203,8 @@ function mel_catv_part_items($from, $lang)
 {
     $parts = array_merge(
         array('tab_movie' => array('cat_part_movies', MEL_CATV_ICONS . 'movies_small.png'),
-            'tab_series' => array('cat_part_series', MEL_CATV_ICONS . 'tv_small.png')),
+            'tab_series' => array('cat_part_series', MEL_CATV_ICONS . 'tv_small.png'),
+            'tab_folders' => array('cat_part_folders', MEL_CATV_ICONS . 'menu_folder_small.png')),
         mel_catv_strip_icons());
     $out = array();
     foreach ($parts as $id => $p)

@@ -324,6 +324,7 @@ function mel_k_pic()
         'ml_hint_en' => array('url' => 'plugin_file://img/ml1_hint_en.png', 'w' => 200, 'h' => 300, 'mid' => null, 'ink' => null),
         'tv_sub_movie' => array('url' => 'plugin_file://img/tv_sub_movie.png', 'w' => 100, 'h' => 100, 'mid' => null, 'ink' => null),
         'tv_sub_series' => array('url' => 'plugin_file://img/tv_sub_series.png', 'w' => 100, 'h' => 100, 'mid' => null, 'ink' => null),
+        'tv_sub_folders' => array('url' => 'plugin_file://img/tv_sub_folders.png', 'w' => 100, 'h' => 100, 'mid' => null, 'ink' => null),
         'k_corner_r4_bar_wait_tl' => array('url' => 'plugin_file://img/k_corner_r4_bar_wait_tl.77b3b3b8.png', 'w' => 4, 'h' => 4, 'mid' => null, 'ink' => null),
         'k_corner_r4_bar_wait_tr' => array('url' => 'plugin_file://img/k_corner_r4_bar_wait_tr.645571c4.png', 'w' => 4, 'h' => 4, 'mid' => null, 'ink' => null),
         'k_corner_r4_bar_wait_bl' => array('url' => 'plugin_file://img/k_corner_r4_bar_wait_bl.9359eaa4.png', 'w' => 4, 'h' => 4, 'mid' => null, 'ink' => null),

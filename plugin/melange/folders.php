@@ -4,7 +4,7 @@
 // catalog of the folders and the franchises, their rids, their listings in memory, the blob with a genre. No screen here.
 // Needs main.php (mel_http_get, mel_log, mel_write_file, mel_data_dir, mel_tr), parse.php (mel_str, mel_arr, mel_cut),
 // catalog.php (mel_http_get_req, mel_cat_fresh_since, MEL_CAT_TMDB), view_catalog.php (MelCat, mel_catv_rid), pick.php
-// (mel_pick_row, mel_pick_genres). PHP 5.3.6, firmware API only. Types in the PHPDoc
+// (mel_pick_row, mel_pick_genres), tv_tab.php (mel_tv_fold_saved). PHP 5.3.6, firmware API only. Types in the PHPDoc
 // (MelFoldGroup and others): phpstan-types.neon of the repository. Loaded lazily by view_folders.php (the one entry of its callers,
 // require_once), not by main.php: loaded, it takes some 250 KB of memory (view_folders.php some 112 KB more; PHP of 64 bits)
 // that would leave a big reply of streams no room under memory_limit (melange_gccap_test.php, melange_main3_test.php).
@@ -133,7 +133,8 @@ function mel_fold_why($code, $err, $connected)
     return $code === 429 ? 'rate' : ($code === 404 ? 'notfound' : ($code >= 500 ? 'server' : 'http'));
 }
 
-// The file from the server, its line of the log: a good one saved as the copy (the reply as it is) -> its groups (as
+// The file from the server, its line of the log: a good one saved as the copy (the reply as it is; for the EPF of "TV",
+// mel_tv_fold_saved) -> its groups (as
 // mel_fold_parse, the drops logged) and err ''; a failure: groups null, err of mel_fold_why (503: no file on the
 // server - nofile) or bad (not JSON, version not 2). $limit: as of mel_fold_get.
 /**
@@ -152,8 +153,13 @@ function mel_fold_fetch($limit)
     mel_log(sprintf('folders: %s, %d bytes, %d groups, %.0f ms%s', $err !== '' ? $err : "HTTP $code", strlen($body),
         $g ? count($g) : 0, $s * 1000, $why !== '' ? ", failed: $why" : ''));
     $f = mel_fold_path();
-    if ($g !== null && $f !== '' && !mel_write_file($f, $body))
-        mel_log('folders: not saved: write failed');
+    if ($g !== null && $f !== '')
+    {
+        if (mel_write_file($f, $body))
+            mel_tv_fold_saved();
+        else
+            mel_log('folders: not saved: write failed');
+    }
     return array('groups' => $g, 'err' => $why);
 }
 

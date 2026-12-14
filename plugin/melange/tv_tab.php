@@ -8,10 +8,10 @@
 // manifest (mel_tv_update) and by "Configure list…" from the EPF (mel_tv_rows_saved: it has the shell read them
 // anew at once, no flag then), from the copies on the device: the rows of the tab "Movies", then those of "Series"
 // (mel_catv_tab_copy_defs), no request.
-// The same for movie.json and series.json, the rows of one tab each: the sub-items "Movies" and "Series"
-// under "TV" (rows_menu_config.json of the flash directory, topmenu_enabled of the manifest); with them
-// "TV" shows the first sub-item, tv.json is shown without them (the switch data_dir/tv_sub_off, a firmware
-// older than MEL_TV_SUB_MIN_R or unknown).
+// The same for movie.json and series.json, the rows of one tab each, and folders.json, the groups of the copy of the file
+// of the folders (view_folders.php): the sub-items "Movies", "Series" and "Подборки" under "TV" (rows_menu_config.json of
+// the flash directory, topmenu_enabled of the manifest); with them "TV" shows the first sub-item, tv.json is shown
+// without them (the switch data_dir/tv_sub_off, a firmware older than MEL_TV_SUB_MIN_R or unknown).
 // The shell later moves the file of tmp_dir to the flash (the same bytes there: it only removes it;
 // code of the shell r25).
 // Fresh: the shell calls it again on the flag <tmp_dir>/update_epfs_if_needed_flag (mel_tv_flag), set
@@ -26,6 +26,8 @@
 // the library or a pair of it changed.
 
 define('MEL_TV_EPF', 'tv');
+// The EPF of the sub-item "Подборки": of no tab of the catalog, the groups of the file of the folders (mel_fv_tv_defs).
+define('MEL_TV_FOLDERS', 'folders');
 // "from" of the actions of each EPF: this and its id (mel_tv_is_from): no screen of Melange is under them.
 define('MEL_TV_FROM_PREFIX', 'tv:');
 // The sub-items under "TV" in the flash directory (mel_tv_menu_put), and the switch in data_dir that
@@ -98,13 +100,15 @@ function mel_tv_dirs()
 }
 
 // The EPF of the tab "TV" by id, each with the tabs of the catalog it shows: tv.json both (the item
-// "TV" itself), movie.json and series.json one (its sub-items). Their tiles have the same ids.
+// "TV" itself), movie.json and series.json one (its sub-items), folders.json none (the sub-item "Подборки"). The tiles of
+// the first three have the same ids.
 /**
  * @return array<string, list<string>>
  */
 function mel_tv_epfs()
 {
-    return array(MEL_TV_EPF => array('movie', 'series'), 'movie' => array('movie'), 'series' => array('series'));
+    return array(MEL_TV_EPF => array('movie', 'series'), 'movie' => array('movie'), 'series' => array('series'),
+        MEL_TV_FOLDERS => array());
 }
 
 // Melange is the TV application: the line "shell_ext:tv = melange" of epf_mapping.txt, which the
@@ -200,7 +204,7 @@ function mel_tv_copy_saved($key)
 }
 
 // The copy of the row "На TorrServer" written anew (mel_tsr_put, the row shown): saved by the timer (mel_tv_tsr_read) -
-// counted, no flag; else the flag, as mel_tv_copy_saved.
+// counted, no flag; else the flag, as mel_tv_copy_saved. So the copy of the file of the folders (mel_tv_fold_saved).
 /**
  * @return void
  */
@@ -209,6 +213,20 @@ function mel_tv_tsr_saved()
     if (MelTv::$quiet)
         MelTv::$new_copies++;
     mel_tv_flag('the TorrServer copy');
+}
+
+// The copy of the file of the folders saved (mel_fold_fetch) while the sub-item "Подборки" is shown (mel_tv_sub_off): saved
+// by the timer (mel_tv_refresh) - counted, no flag; else (the tab "Подборки" asked it) the flag, as mel_tv_tsr_saved.
+/**
+ * @return void
+ */
+function mel_tv_fold_saved()
+{
+    if (mel_tv_sub_off())
+        return;
+    if (MelTv::$quiet)
+        MelTv::$new_copies++;
+    mel_tv_flag('the folders copy');
 }
 
 // At the start of an operation (settings.json read): a new one (the settings page or Melange wrote it) -
@@ -268,6 +286,8 @@ function mel_tv_note_defs($id, $key, $lang)
 // Each tab built once. No source ready (Lampac too): one tile "Set up Melange" ("tv:setup"), as the catalog opens
 // the settings; no row of its tabs with a copy: one tile "Open Melange" ("tv:open"). The mode of the screen
 // of rows before it is back after it: the grid of "Show all" asks for its next tiles without mel_catv_logo_of.
+// folders.json (MEL_TV_FOLDERS): the groups of the copy of the file of the folders of any age (mel_fv_tv_defs, no request),
+// their tiles 16:9 by the template of the tab "Подборки"; no copy: "Open Melange".
 // With the switch MEL_TV_SUB_OFF only tv.json: the sub-items are not shown, so their files are neither
 // written (the flash wears) nor compared by the timer; those there already are kept. $titles: whether each has the
 // strip of the row titles (mel_catv_rows_titles), by id.
@@ -352,11 +372,21 @@ function mel_tv_views($lang, &$tiles = null, &$titles = null)
                 }
             }
         }
+        // The sub-item "Подборки" (view_folders.php, loaded for it only).
+        $fold = $epf === MEL_TV_FOLDERS && Mel::$settings['ready'];
+        if ($fold)
+        {
+            require_once dirname(__FILE__) . '/view_folders.php';
+            $defs = mel_fv_tv_defs($lang);
+        }
         if (!Mel::$settings['ready'])
             $defs = mel_tv_note_defs('tv:setup', 'tv_setup', $lang);
         else if (!$defs)
             $defs = mel_tv_note_defs('tv:open', 'tv_open', $lang);
         $view = mel_catv_rows_view($defs, null, MEL_TV_FROM_PREFIX . $epf);
+        if ($fold)
+            $view[PluginFolderView::data][PluginRowsFolderView::pane][PluginRowsPane::regular_item_params_templates][MEL_FV_TPL] =
+                mel_fv_tpl();
         $titles[$epf] = mel_catv_rows_titles($defs, MEL_TV_FROM_PREFIX . $epf);
         // No search key of the plugin on the main screen: POP UP has the search (mel_tv_menu). Nor the colour
         // keys: they stay with the main screen.
@@ -541,8 +571,8 @@ function mel_tv_status()
     return array(GuiAction::handler_string_id => STATUS_ACTION_ID, GuiAction::data => array(StatusActionData::status => 0));
 }
 
-// The JSON of rows_menu_config.json: the sub-items "Movies" and "Series" under "TV", the EPF of their tab
-// each, the captions of the tabs of the catalog. Only items of type plugin with our name and a non-empty
+// The JSON of rows_menu_config.json: the sub-items "Movies", "Series" and "Подборки" under "TV", the EPF of their tab
+// each (folders.json), the captions of the tabs of the catalog. Only items of type plugin with our name and a non-empty
 // epf_id: an item of plugin_action_id alone next to one of epf_id crashed the shell r25 at every start
 // (knowledge base rows-menu c024-c030). '' when it can not be made.
 /**
@@ -552,7 +582,7 @@ function mel_tv_status()
 function mel_tv_menu_json($lang)
 {
     $items = array();
-    foreach (array('movie' => 'cat_movies', 'series' => 'cat_series') as $epf => $key)
+    foreach (array('movie' => 'cat_movies', 'series' => 'cat_series', MEL_TV_FOLDERS => 'cat_part_folders') as $epf => $key)
     {
         $items[] = array(
             'type' => 'plugin',
@@ -567,7 +597,7 @@ function mel_tv_menu_json($lang)
     return is_string($json) ? $json : '';
 }
 
-// rows_menu_config.json of the flash directory $flash, after movie.json and series.json there ($epfs:
+// rows_menu_config.json of the flash directory $flash, after movie.json, series.json and folders.json there ($epfs:
 // written or the same): 'new', 'same', 'failed'; 'not written' when one of them failed. With the switch
 // MEL_TV_SUB_OFF in data_dir never written, removed: 'off', 'off, removed', 'off, not removed'; 'off r22' and so on
 // when the firmware turns them off (mel_tv_sub_off).
@@ -729,7 +759,9 @@ function mel_tv_timer_state($lang)
 
 // The timer: first the list of TorrServer for the row "На TorrServer" (mel_tv_tsr_read, MEL_TSR_TICK_S of $limit), then
 // the copy of the manifest older than MEL_CAT_FRESH asked anew (not MEL_CAT_MANIFEST_FRESH:
-// the timer comes every 10 min), then the first pages
+// the timer comes every 10 min), then the copy of the file of the folders when the sub-item "Подборки" is shown
+// (mel_tv_sub_off) and the server is not down (the same host; mel_fold_refresh: a fresh one not asked, none in the log),
+// then the first pages
 // of the rows of the file without a copy or with one older than MEL_CAT_FRESH, one by one in $limit s: those
 // without a copy first, then the oldest copy (of the same time in the order of the file), each part a movie and a
 // series in turn (mel_tv_in_turn); then the rows that timed out before (MelCat::$slow, as mel_catv_open: one slow
@@ -766,6 +798,17 @@ function mel_tv_refresh($limit)
         $rows = $m && $m['rows'] ? $m['rows'] : $rows;
         $err = $m ? $m['err'] : '';
         $man = $m ? 'manifest asked' . ($err !== '' ? " ($err)" : '') : 'manifest old, no time';
+    }
+    if (!mel_tv_sub_off() && !mel_cat_err_down($err))
+    {
+        require_once dirname(__FILE__) . '/view_folders.php';
+        $f = mel_fold_refresh(intval(min(MEL_CATV_REFRESH_S, floor($limit - (mel_now() - $start)))));
+        $man .= $f['log'] !== 'folders fresh' ? ", {$f['log']}" : '';
+        if (mel_cat_err_down($f['err']))
+        {
+            MelCat::$down = time();
+            $err = $f['err'];
+        }
     }
     $tv_rows = mel_tv_rows($rows, Mel::$settings['cat_rows']);
     $none = array();
@@ -974,7 +1017,7 @@ function mel_tv_tab_of($from)
 
 // The tab of the rows "Configure list…" edits from the EPF $from, on the header $hid: of movie.json, series.json theirs;
 // of tv.json (both) the tab of the row of the header in the copy of the manifest, else (the rows "Continue" and "Мой
-// список" of both, a note) the first one, the movies.
+// список" of both, a note) the first one, the movies; of an EPF of no tab (folders.json: the file sets its rows) none, ''.
 /**
  * @param string $from
  * @param string $hid
@@ -983,11 +1026,11 @@ function mel_tv_tab_of($from)
 function mel_tv_rows_tab($from, $hid)
 {
     $tab = mel_tv_tab_of($from);
-    if ($tab !== '')
+    $epfs = mel_tv_epfs();
+    if ($tab !== '' || (mel_tv_is_from($from) && !$epfs[strval(substr($from, strlen(MEL_TV_FROM_PREFIX)))]))
         return $tab;
     $rid = mel_catv_header_rid($hid);
     $row = $rid !== '' ? mel_catv_row_by_rid($rid) : null;
-    $epfs = mel_tv_epfs();
     return $row ? mel_cat_row_tab($row) : $epfs[MEL_TV_EPF][0];
 }
 
@@ -1038,7 +1081,7 @@ function mel_tv_rows_saved($rows, $was, $now)
 
 // POP UP in the EPF, as on a main screen of the catalog (mel_catv_menu): on a tile of a title its items first
 // (mel_catv_tile_menu), on the header of a row "Configure list…" (mel_catv_rows_menu_items) of its tab
-// (mel_tv_rows_tab), its dialogs from "tv:<tab>"; then the parts of the strip (mel_catv_part_items; each a screen of
+// (mel_tv_rows_tab; none in folders.json), its dialogs from "tv:<tab>"; then the parts of the strip (mel_catv_part_items; each a screen of
 // Melange over the main screen, mel_catv_strip_enter) with "Open Melange" (the catalog) before the settings, then
 // «Отправить лог» last, as on a main screen of the catalog (mel_slog_menu_item). The search
 // key is not the plugin's there: the main screen has its own (mel_tv_views).
@@ -1055,7 +1098,7 @@ function mel_tv_menu($in)
     // On a tile (no header in focus), as mel_catv_menu.
     $items = $hid === '' ? mel_catv_tile_menu(mel_catv_in($in, 'selected_item_id'), $from, $lang) : array();
     $tab = mel_tv_rows_tab($from, $hid);
-    $screen = mel_catv_rows_menu_items($hid, $tab, MEL_TV_FROM_PREFIX . $tab, $lang);
+    $screen = $tab !== '' ? mel_catv_rows_menu_items($hid, $tab, MEL_TV_FROM_PREFIX . $tab, $lang) : array();
     $parts = mel_catv_part_items($from, $lang);
     $setup = $parts['tab_setup'];
     unset($parts['tab_setup']);

@@ -163,8 +163,27 @@ function mel_fv_tab_view($sel_state)
     if (!is_string($sel_state) || $sel_state === '')
         $sel_state = mel_catv_strip_sel('tab_folders');
     $groups = mel_fv_groups();
+    $defs = mel_fv_group_defs($groups ? $groups : array(), $lang);
+    if (!$defs)
+        $defs = mel_fv_note('folders', mel_tr($lang, 'cat_part_folders'), 'cat_row_failed', $lang);
+    mel_log(sprintf('folders: screen: %d groups, %.0f ms', $groups ? count($groups) : 0, (mel_now() - $start) * 1000));
+    $view = mel_catv_rows_view($defs, $sel_state, MEL_CATV_FOLDERS);
+    $view[PluginFolderView::data][PluginRowsFolderView::pane][PluginRowsPane::regular_item_params_templates][MEL_FV_TPL] =
+        mel_fv_tpl();
+    return $view;
+}
+
+// The rows of the groups $groups of the file, in its order: a row a group, its title over it; a row by the kind of its first
+// item (a folder: 16:9, a franchise: a poster), the items of the other kind in it the same.
+/**
+ * @param list<MelFoldGroup> $groups
+ * @param string $lang
+ * @return list<array<string, mixed>>
+ */
+function mel_fv_group_defs($groups, $lang)
+{
     $defs = array();
-    foreach ($groups ? $groups : array() as $grp)
+    foreach ($groups as $grp)
     {
         $items = array();
         foreach ($grp['items'] as $it)
@@ -177,13 +196,20 @@ function mel_fv_tab_view($sel_state)
             $defs = array_merge($defs, mel_fv_defs("folders/{$grp['id']}", mel_fold_tr($grp['title'], $lang), $items,
                 $grp['items'][0]['kind'] === 'folder', $lang));
     }
-    if (!$defs)
-        $defs = mel_fv_note('folders', mel_tr($lang, 'cat_part_folders'), 'cat_row_failed', $lang);
-    mel_log(sprintf('folders: screen: %d groups, %.0f ms', $groups ? count($groups) : 0, (mel_now() - $start) * 1000));
-    $view = mel_catv_rows_view($defs, $sel_state, MEL_CATV_FOLDERS);
-    $view[PluginFolderView::data][PluginRowsFolderView::pane][PluginRowsPane::regular_item_params_templates][MEL_FV_TPL] =
-        mel_fv_tpl();
-    return $view;
+    return $defs;
+}
+
+// The rows of the EPF of the sub-item "Подборки" of "TV" (tv_tab.php, mel_tv_views): the groups of the copy of the file of
+// any age (mel_fold_copy), as on the tab with no strip; no request, the network may be down. No copy, none to show: none.
+/**
+ * @param string $lang
+ * @return list<array<string, mixed>>
+ */
+function mel_fv_tv_defs($lang)
+{
+    $c = mel_fold_copy();
+    $groups = $c ? mel_fold_parse($c['body']) : null;
+    return mel_fv_group_defs($groups ? $groups : array(), $lang);
 }
 
 // The row of a pick $row of a folder on its screen, as a row of a main screen (mel_catv_main_view): r25 ($loading) the
