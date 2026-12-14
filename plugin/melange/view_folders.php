@@ -186,6 +186,9 @@ function mel_fv_tab_view($sel_state)
 function mel_fv_row_defs($row, $lang, $loading, $first, $start)
 {
     $rid = mel_catv_rid($row);
+    // r25: come empty within the hour - hidden, the first row too: the next one is the first (mel_catv_shown_rows).
+    if ($loading && mel_catv_is_empty($rid))
+        return array();
     if ($loading && $first)
         return mel_catv_row_now($row, $lang, max(MEL_CATV_MIN_S, min(MEL_CATV_ROW_S, MEL_CATV_OPEN_MAX_S - (mel_now() - $start))), false);
     if (isset(MelCat::$lists[$rid]) && MelCat::$lists[$rid]['tiles'])
@@ -196,7 +199,7 @@ function mel_fv_row_defs($row, $lang, $loading, $first, $start)
         return mel_catv_row_defs(MelCat::$lists[$rid], $lang, null, $flag);
     }
     if ($loading)
-        return mel_catv_is_empty($rid) ? array() : mel_catv_row_note($row, $lang, '');
+        return mel_catv_row_note($row, $lang, '');
     return mel_catv_row_note($row, $lang, mel_catv_is_empty($rid) ? 'cat_row_empty' : 'cat_row_failed');
 }
 
@@ -285,5 +288,6 @@ function mel_fv_enter($id, $from)
         return mel_error('cat_outdated');
     if ($from === MEL_CATV_FOLDERS)
         mel_fold_opened(MEL_FOLD_FR . $row['genre'], array($rid));
-    return mel_catv_all_open("cat_grid:$rid");
+    // Named after the franchise: its listing is not in memory yet (mel_catv_all_open would name it "Каталог").
+    return mel_catv_open_act("cat_grid:$rid", $row['name']);
 }
