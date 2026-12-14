@@ -163,7 +163,7 @@ function mel_catv_info($in)
     $id = mel_catv_in($in, 'item_id');
     // A folder "fold:<id>" or a franchise "fr:<rid>" of the tab "Подборки" (view_folders.php, loaded for them only).
     list(, $bare) = mel_catv_id_mode($id);
-    if (preg_match('/^(?:fold|fr):/', $bare))
+    if (mel_catv_is_fold_tile($bare))
     {
         require_once dirname(__FILE__) . '/view_folders.php';
         return mel_fv_info($in, $id);

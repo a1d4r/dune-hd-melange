@@ -736,7 +736,7 @@ function mel_fold_genre_ok($row)
  */
 function mel_fold_genre_row($row, $gid, $lang)
 {
-    if (!isset($row['fold']) || !mel_fold_genre_ok($row))
+    if (!mel_fold_genre_ok($row))
         return null;
     $blob = mel_fold_genre_blob($row['type'], $row['genre'], $gid);
     $new = $blob !== null ? mel_fold_pick_row($row['type'], $blob, MEL_FOLD_GSID . $blob,

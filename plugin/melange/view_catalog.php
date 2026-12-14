@@ -1553,6 +1553,17 @@ function mel_catv_is_fold_screen($media_url)
     return $media_url === MEL_CATV_FOLDERS || strpos($media_url, MEL_CATV_FOLD) === 0;
 }
 
+// $id (no mode, mel_catv_id_mode) is a tile of the tab "Подборки" or of a folder (view_folders.php, not loaded here):
+// a folder "fold:<id>", a franchise "fr:<rid>".
+/**
+ * @param string $id
+ * @return bool
+ */
+function mel_catv_is_fold_tile($id)
+{
+    return preg_match('/^(?:fold|fr):/', $id) === 1;
+}
+
 /**
  * @param string $media_url
  * @param mixed $sel_state
@@ -3227,7 +3238,7 @@ function mel_catv_enter($in)
         return null;
     // A tile of the tab "Подборки" or of a folder (view_folders.php): a folder "fold:<id>", a franchise "fr:<rid>".
     list(, $bare) = mel_catv_id_mode($id);
-    if (preg_match('/^(?:fold|fr):/', $bare))
+    if (mel_catv_is_fold_tile($bare))
     {
         require_once dirname(__FILE__) . '/view_folders.php';
         return mel_fv_enter($bare, mel_catv_in($in, 'from'));

@@ -309,13 +309,25 @@ function mel_fv_enter($id, $from)
         return mel_catv_open_act(MEL_CATV_FOLD . $f['id'], mel_fold_tr($f['title'], mel_catv_ui_lang()));
     }
     $rid = strval(substr($id, strlen('fr:')));
-    $row = mel_catv_is_fold_rid($rid) ? mel_fold_row_by_rid($rid) : null;
-    if (!$row || !isset($row['fold']) || $row['fold'] !== MEL_FOLD_FR)
+    $row = mel_fv_fr_row($rid);
+    if (!$row)
         return mel_error('cat_outdated');
     if (strpos($from, MEL_CATV_FOLD) !== 0)
         mel_fold_opened(MEL_FOLD_FR . $row['genre'], array($rid));
     // Named after the franchise: its listing is not in memory yet (mel_catv_all_open would name it "Каталог").
     return mel_catv_open_act("cat_grid:$rid", $row['name']);
+}
+
+// The row of the franchise of tile "fr:<rid>" by $rid (mel_fold_row_by_rid). null: not a rid of a folder, no such row, or a
+// row of a folder that is not a franchise.
+/**
+ * @param string $rid
+ * @return MelCatRow|null
+ */
+function mel_fv_fr_row($rid)
+{
+    $row = mel_catv_is_fold_rid($rid) ? mel_fold_row_by_rid($rid) : null;
+    return $row && isset($row['fold']) && $row['fold'] === MEL_FOLD_FR ? $row : null;
 }
 
 // The info panel of tile $id (with the mode of the screen, mel_catv_id_mode) of the input $in (cat_info), of the copy of
@@ -345,8 +357,8 @@ function mel_fv_info($in, $id)
     else
     {
         $rid = strval(substr($bare, strlen('fr:')));
-        $row = mel_catv_is_fold_rid($rid) ? mel_fold_row_by_rid($rid) : null;
-        $x = $row && isset($row['fold']) && $row['fold'] === MEL_FOLD_FR ? mel_fold_fr_by_blob($row['genre']) : null;
+        $row = mel_fv_fr_row($rid);
+        $x = $row ? mel_fold_fr_by_blob($row['genre']) : null;
         if (!$x)
             return null;
         $head = null;
