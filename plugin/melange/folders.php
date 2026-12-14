@@ -544,7 +544,7 @@ function mel_fold_rids($lang)
             foreach ($rows as $row)
             {
                 $rid = $row ? mel_catv_rid($row) : '';
-                if ($row && !isset($out[$rid]))
+                if ($row && isset($row['fold']) && !isset($out[$rid]))
                     $out[$rid] = "{$row['type']}\n{$row['genre']}\n{$row['fold']}\n{$row['name']}";
             }
         }
