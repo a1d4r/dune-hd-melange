@@ -517,7 +517,7 @@ function mel_cm_pairs($m, $pairs, $what, $tails = array())
     foreach ($unp as $s => $eps)
     {
         $new = !isset($last[$s]) && !isset($tail[$s]) && !isset($by[$s]);
-        $top = isset($by[$s]) ? max(array_keys($by[$s])) : 0;
+        $top = !empty($by[$s]) ? max(array_keys($by[$s])) : 0;
         foreach ($eps as $e => $ep)
         {
             if (!$new && !(isset($last[$s]) && $last[$s][1] === $s && $e > $last[$s][0] && $e === $top + 1))
