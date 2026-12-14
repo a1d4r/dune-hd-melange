@@ -1065,7 +1065,10 @@ function mel_coll_fr_view($c, $srv)
 // The captions of the parts of a franchise of titles $titles (one line each; owner 14.12.2026, variant «г» of
 // design-coll-tile-caption.md of the kitchen): a title "head<sep>tail" (sep the first of ": ", ". ", " - ", " — ") is
 // its tail, the first letter capital, when another title has the same head or is that head (case aside) and the tail
-// has a letter («Чудо-женщина: 1984» would read as a year); else the title whole. The rule of the text alone, no names.
+// has a letter («Чудо-женщина: 1984» would read as a year); else the title whole. No head: one of less than 3 letters
+// (an abbreviation, «Dr. Dolittle 2»), nor one word whose titles all go on with the same word («Mission: Impossible
+// II», «... - Fallout»: the separator inside the name; «Звёздные войны: Эпизод ...» two words, cut). The rule of the
+// text alone, no names.
 /**
  * @param list<string> $titles
  * @return list<string>
@@ -1080,10 +1083,19 @@ function mel_coll_fr_subs($titles)
         $heads[] = mb_strtolower($split[count($split) - 1][0], 'UTF-8');
     }
     $n = array_count_values($heads);
+    // By head the first word all its tails start with (case aside); false when they differ or a title is the head.
+    $next = array();
+    foreach ($split as $j => $p)
+    {
+        $w = preg_match('/^[\pL\pN\'\x{2019}]+/u', $p[1], $m) ? mb_strtolower($m[0], 'UTF-8') : false;
+        $next[$heads[$j]] = isset($next[$heads[$j]]) && $next[$heads[$j]] !== $w ? false : $w;
+    }
     $out = array();
     foreach ($split as $j => $p)
     {
-        $out[] = $p[1] !== '' && $n[$heads[$j]] > 1 && preg_match('/\pL/u', $p[1]) ?
+        $h = $heads[$j];
+        $out[] = $p[1] !== '' && $n[$h] > 1 && preg_match('/\pL/u', $p[1]) && mb_strlen($h, 'UTF-8') >= 3 &&
+            ($next[$h] === false || strpos($h, ' ') !== false) ?
             mb_strtoupper(mb_substr($p[1], 0, 1, 'UTF-8'), 'UTF-8') . mb_substr($p[1], 1, mb_strlen($p[1], 'UTF-8'), 'UTF-8') :
             $titles[$j];
     }
