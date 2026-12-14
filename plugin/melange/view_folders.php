@@ -35,9 +35,9 @@ function mel_fv_tpl()
 {
     $big = array(PluginRegularItemVariableParams::caption_font_size => 32);
     return array(
-        PluginRegularItemParams::def => array_merge(mel_catv_item_vars(350, MEL_FV_ROW_H, 0, 320, 180, 6, -110, '#FFAFAFA0'), $big),
-        PluginRegularItemParams::sel => array_merge(mel_catv_item_vars(350, MEL_FV_ROW_H, 0, 340, 191, 0, -110, '#FFFFFFE0'), $big),
-        PluginRegularItemParams::inactive => mel_catv_item_vars(270, MEL_FV_ROW_H_OFF, 0, 250, 141, 0, 0, '#00000000'),
+        PluginRegularItemParams::def => array_merge(mel_catv_item_vars(350, MEL_FV_ROW_H, 0, 320, 180, 6, -110, MEL_CATV_TEXT_COLOR), $big),
+        PluginRegularItemParams::sel => array_merge(mel_catv_item_vars(350, MEL_FV_ROW_H, 0, 340, 191, 0, -110, MEL_CATV_TITLE_COLOR), $big),
+        PluginRegularItemParams::inactive => mel_catv_item_vars(270, MEL_FV_ROW_H_OFF, 0, 250, 141, 0, 0, MEL_K_C_NONE),
         PluginRegularItemParams::loading_url => MEL_CATV_ICONS . 'loading_movie_poster.png',
         PluginRegularItemParams::load_failed_url => MEL_CATV_ICONS . 'no_movie_poster.png',
         PluginRegularItemParams::caption_max_num_lines => 2,
