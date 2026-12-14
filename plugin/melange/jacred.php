@@ -275,9 +275,11 @@ function mel_jacred($rows, $mv, $s, $e)
         mel_log('jacred: no address in the settings, skipped');
         return $rows;
     }
+    // Numbered on or of the tail: a number of its own (mel_ep_want).
+    list(, , $own) = mel_ep_want($mv, $s, $e);
     $q = array('title' => $mv['title'], 'title_original' => $mv['native'],
         'year' => preg_match('/^[0-9]{4}$/', $mv['year']) ? $mv['year'] : '', 'is_serial' => $mv['series'] ? '2' : '1',
-        'season' => $mv['series'] && mel_cin_n($mv['cin'], $s, $e) === 0 && !isset($mv['tail']["$s:$e"]) ? strval($s) : '');
+        'season' => $mv['series'] && $own === 0 ? strval($s) : '');
     $path = '/api/v2.0/indexers/all/results?';
     foreach ($q as $k => $v)
     {
