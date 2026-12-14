@@ -94,7 +94,8 @@ function mel_fold_refresh($limit)
 }
 
 // Why a reply (array(HTTP code, err, connected) of mel_http_get) failed, '' not: the words of mel_cat_reply of
-// catalog.php (big, timeout, net, rate, notfound, server, http).
+// catalog.php (big, timeout, net, rate, notfound, server, http) and nofile: 503 is no file on the server by the
+// contract, not the server down (mel_cat_err_down false: the rows of the catalog, on the same host, still asked).
 /**
  * @param int $code
  * @param string $err
@@ -109,12 +110,14 @@ function mel_fold_why($code, $err, $connected)
         return strpos($err, 'curl 28:') === 0 && $connected ? 'timeout' : 'net';
     if ($code === 200)
         return '';
+    if ($code === 503)
+        return 'nofile';
     return $code === 429 ? 'rate' : ($code === 404 ? 'notfound' : ($code >= 500 ? 'server' : 'http'));
 }
 
 // The file from the server, its line of the log: a good one saved as the copy (the reply as it is) -> its groups (as
 // mel_fold_parse, the drops logged) and err ''; a failure: groups null, err of mel_fold_why (503: no file on the
-// server - server) or bad (not JSON, version not 2). $limit: as of mel_fold_get.
+// server - nofile) or bad (not JSON, version not 2). $limit: as of mel_fold_get.
 /**
  * @param float|int $limit
  * @return array{groups: list<MelFoldGroup>|null, err: string}
@@ -342,11 +345,11 @@ function mel_fold_franchise($x, $where)
 }
 
 // A row of a pick of a folder $r ($where: its place) -> kind pick, title, type (movie, series), blob (as it is: the
-// fields past the kind are not parsed here), no franchises; null dropped.
+// fields past the kind are not parsed here); null dropped.
 /**
  * @param mixed $r
  * @param string $where
- * @return MelFoldRow|null
+ * @return MelFoldPickRow|null
  */
 function mel_fold_row($r, $where)
 {
@@ -359,15 +362,15 @@ function mel_fold_row($r, $where)
     $blob = mel_str($r, 'blob');
     if (!preg_match('/^[a-z0-9.-]{1,200}$/D', $blob))
         return mel_fold_drop("row $where", 'blob');
-    return array('kind' => 'pick', 'title' => $title, 'type' => $type, 'blob' => $blob, 'fr' => array());
+    return array('kind' => 'pick', 'title' => $title, 'type' => $type, 'blob' => $blob);
 }
 
-// A row of franchises of a folder $r ({title, franchises}; $where: its place) -> kind fr, title, its franchises (type
-// and blob ''): a bad one dropped by itself, the row with none left too; null dropped.
+// A row of franchises of a folder $r ({title, franchises}; $where: its place) -> kind fr, title, its franchises (fr): a
+// bad one dropped by itself, the row with none left too; null dropped.
 /**
  * @param array<mixed> $r
  * @param string $where
- * @return MelFoldRow|null
+ * @return MelFoldFrRow|null
  */
 function mel_fold_fr_row($r, $where)
 {
@@ -386,5 +389,5 @@ function mel_fold_fr_row($r, $where)
     }
     if (!$fr)
         return mel_fold_drop("row $where", 'no franchises');
-    return array('kind' => 'fr', 'title' => $title, 'type' => '', 'blob' => '', 'fr' => $fr);
+    return array('kind' => 'fr', 'title' => $title, 'fr' => $fr);
 }
