@@ -778,15 +778,49 @@ function mel_stream_ask($mv, $s, $e)
     $id = mel_rel_id($mv);
     if (!$mv['series'])
         return array($id, null);
-    if (isset($mv['tail']["$s:$e"]))
+    $tail = mel_tail_pair($mv, $s, $e);
+    if ($tail)
     {
-        mel_log(sprintf('tail: S%02dE%02d is %s', $s, $e, $mv['tail']["$s:$e"]));
-        return array($mv['tail']["$s:$e"], null);
+        $tid = implode(':', $tail);
+        mel_log(sprintf('tail: S%02dE%02d is %s', $s, $e, $tid));
+        return array($tid, null);
     }
     $n = mel_cin_n($mv['cin'], $s, $e);
     if ($n > 0)
         mel_log(sprintf('cinemeta: S%02dE%02d is the episode %d', $s, $e, $n));
     return array("$id:$s:$e", $n > 0 ? array($n, $s, $e) : null);
+}
+
+// The pair of S$s E$e of $mv in the tail of another title (tail of mel_movie, mel_tail_valid) -> array(its IMDb, season,
+// episode); null: not an episode of the tail.
+/**
+ * @param MelMovie $mv
+ * @param int $s
+ * @param int $e
+ * @return array{string, int, int}|null
+ */
+function mel_tail_pair($mv, $s, $e)
+{
+    if (!isset($mv['tail']["$s:$e"]))
+        return null;
+    $p = explode(':', $mv['tail']["$s:$e"]);
+    return array($p[0], intval($p[1]), intval($p[2]));
+}
+
+// The episode S$s E$e of $mv as the file of a row names it (mel_has_ep, mel_release_pick, mel_release_row) -> array(season,
+// episode, number). An episode of the tail of another title: its pair there (mel_tail_pair: S17E30 of Bleach is S3E4 of
+// Bleach: Thousand-Year Blood War), the number the negative of the episode of the card, its number through the tail
+// (-30: "- 30" of a pack of it); else S$s E$e and its number of the meta of an anime numbered on (mel_cin_n), 0 none.
+/**
+ * @param MelMovie $mv
+ * @param int $s
+ * @param int $e
+ * @return array{int, int, int}
+ */
+function mel_ep_want($mv, $s, $e)
+{
+    $tail = mel_tail_pair($mv, $s, $e);
+    return $tail ? array($tail[1], $tail[2], -$e) : array($s, $e, mel_cin_n($mv['cin'], $s, $e));
 }
 
 // Row $r of a reply of an episode of an anime numbered on ($cin of mel_stream_ask) has a wrong file of a pack:
@@ -2511,13 +2545,15 @@ function mel_play_action($in, $hist = null, $src = '', $scr = null)
         // file: the reply is of the episode watched; the next one: only with it.
         $mode = $resume['mode'];
         $tag = "resume: release {$resume['hash']} mode=" . ($mode !== '' ? $mode : 'none');
-        $pick = $resume['next'] ? mel_release_pick($st['rows'], $resume['hash'], $s, $e, mel_cin_n($mv['cin'], $s, $e)) :
+        // The episode as the files name it (mel_ep_want: the pair of the tail of another title).
+        list($ws, $we, $wn) = mel_ep_want($mv, $s, $e);
+        $pick = $resume['next'] ? mel_release_pick($st['rows'], $resume['hash'], $ws, $we, $wn) :
             mel_release_pick($st['rows'], $resume['hash'], -1, -1);
         // A key of a row of no infoHash: several files of its release come as rows of it (mel_row_takes_bar) - the one
         // with the episode, if any.
         if (!$resume['next'] && $e > 0 && mel_rel_nf($resume['hash']))
         {
-            $ep = mel_release_pick($st['rows'], $resume['hash'], $s, $e, mel_cin_n($mv['cin'], $s, $e));
+            $ep = mel_release_pick($st['rows'], $resume['hash'], $ws, $we, $wn);
             $pick = $ep['deb'] >= 0 ? $ep : $pick;
         }
         $deb = $mode !== 'ts' && $pick['deb'] >= 0 ? $st['rows'][$pick['deb']] : null;
@@ -2566,7 +2602,8 @@ function mel_play_action($in, $hist = null, $src = '', $scr = null)
  */
 function mel_list_cursor($st, $hash)
 {
-    list($sel, $by) = mel_release_row($st['rows'], $hash, $st['s'], $st['e'], mel_cin_n($st['movie']['cin'], $st['s'], $st['e']));
+    list($s, $e, $n) = mel_ep_want($st['movie'], $st['s'], $st['e']);
+    list($sel, $by) = mel_release_row($st['rows'], $hash, $s, $e, $n);
     mel_log("list: cursor on row $sel of " . count($st['rows']) . ", $by");
     return mel_gc_put_cursor($st, $sel, null);
 }
