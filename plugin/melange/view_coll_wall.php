@@ -13,12 +13,12 @@
 // phpstan-types.neon of the repository.
 
 define('MEL_CV_NO_POSTER', 'plugin_file://%shell_ext%/icons/no_movie_poster.png');
-// The rows the window may go from its base before it is drawn anew (2 x 40 + 8 rows of 350: 30 800 px; 8 = MEL_CV_UP +
-// MEL_CV_DOWN + 1).
-define('MEL_CV_R', 40);
 // The rows the window holds over the top and from it down (top-2 .. top+4).
 define('MEL_CV_UP', 2);
 define('MEL_CV_DOWN', 5);
+// The rows the window may go from its base before it is drawn anew: of the step of the wall (MEL_K_WALL_STEP), so the
+// rows 2 x MEL_CV_R and those of the window (MEL_CV_UP + MEL_CV_DOWN + 1) stay under 31 000 px.
+define('MEL_CV_R', intval((31000 / MEL_K_WALL_STEP - MEL_CV_UP - MEL_CV_DOWN - 1) / 2));
 // The rows of the wall on the screen the focus moves in (G1; of the screen of a franchise one, mel_cv_vis); the window
 // of the wall is a row more (the facts under the second row, the third cut); a step of more rows draws the window anew.
 define('MEL_CV_VIS', 2);
@@ -195,8 +195,9 @@ function mel_cv_tile($v, $j, $on, $lang, $fr = false)
     return MelKit::group("t$j", $it, array('w' => $W, 'h' => MEL_K_WALL_STEP));
 }
 
-// The description of the poster of tile $j of view $v (mel_cv_desc); $fr (the screen of a franchise): the title and
-// the year under the poster, of a part on the disk its year alone (mel_cv_tile).
+// The description of the poster of tile $j of view $v (mel_cv_desc); $fr (the screen of a franchise): the caption of
+// the part (sub of the view, mel_coll_fr_subs: no head the parts share) and the year under the poster, of a part on
+// the disk its year alone (mel_cv_tile).
 /**
  * @param MelCollView $v
  * @param int $j
@@ -211,6 +212,8 @@ function mel_cv_tile_desc($v, $j, $lang, $fr)
     if ($fr)
     {
         $d['under'] = true;
+        if (isset($v['sub'][$it]))
+            $d['title'] = mel_cv_title($v['sub'][$it]);
         if (is_int($it))
             $d['facts'] = $v['recs'][$it]['y1'] > 0 ? strval($v['recs'][$it]['y1']) : '';
     }

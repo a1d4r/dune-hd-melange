@@ -391,8 +391,10 @@ class MelKitComp extends MelKitLayout
     // mel_pg_stickers) on a square plate; the bar of the share watched $d['share'] (0..1; below 0 none)
     // MEL_K_WALL_BAR_H high along the bottom; $d['off'] ('' none: a tile not available, «Нет на диске» say) - the poster
     // dimmed under the stickers (MEL_K_C_DIM_STRONG) and that text on a plate of a sticker in its middle, cut to it. Under the
-    // poster -s- the title (MEL_K_PX_CAPTION, cut to the
-    // poster; text 2, $on text 1), $on (or $d['under'], any tile: a second line under each title) -xs- the facts
+    // poster -s- the title (MEL_K_PX_CAPTION, wrapped in 2 lines of the step MEL_K_STEP_PANEL_NOTE, the second cut with "…",
+    // to the width of the poster, a word wider than it cut with "…" on its line, not by characters; text 2, $on text 1; owner 14.12.2026, design-coll-tile-caption.md of the kitchen: a row
+    // of the wall, MEL_K_WALL_STEP, has room for 2 lines whatever the title), $on (or $d['under'], any tile: a line
+    // under each title) -xs- the facts under its last line
     // $d['facts'] (text 3, cut to the poster and a gap each side). Its top left at 0, 0: a row of the screen sets it, a
     // key changes it by the children of its group.
     /**
@@ -452,7 +454,7 @@ class MelKitComp extends MelKitLayout
             $defs[] = mel_gc_rect(mel_gc_at($W - $x1, MEL_K_WALL_BAR_H, $x1, $bottom), MEL_K_C_BAR_REST);
         }
         $blocks = array(self::box($defs, 0, 0, $W, $H), self::text($d['title'], $px, $on ? MEL_K_C_TEXT1 : MEL_K_C_TEXT2,
-            array('w' => $W)));
+            array('w' => $W, 'lines' => 2, 'ls' => MEL_K_STEP_PANEL_NOTE - $px, 'whole' => true)));
         if (($on || !empty($d['under'])) && $d['facts'] !== '')
             $blocks[] = self::text($d['facts'], $px, MEL_K_C_TEXT3, array('w' => $W + 2 * MEL_K_WALL_GAP));
         return self::stack($blocks, array('s', 'xs'), 'wall tile');
@@ -906,8 +908,9 @@ class MelKitComp extends MelKitLayout
             $c = self::untraced(array(__CLASS__, 'person_full'), array($frame, $px, $o));
             $ch = $c['bottom'] - $c['top'];
         }
-        $name = self::wrap(mel_clean(isset($d['name']) ? (string) $d['name'] : ''), $px, '', $w, 2);
-        $role = self::wrap(mel_clean(isset($d['role']) ? (string) $d['role'] : ''), $px, '', $w, 2);
+        // A word wider than the cell cut with "…" on its line, as the caption of a poster (owner 14.12.2026).
+        $name = self::wrap(mel_clean(isset($d['name']) ? (string) $d['name'] : ''), $px, '', $w, 2, true);
+        $role = self::wrap(mel_clean(isset($d['role']) ? (string) $d['role'] : ''), $px, '', $w, 2, true);
         $out = self::stack(array($frame, self::text($name ? $name : array(''), $px, MEL_K_C_TEXT1, $o),
             self::text($role ? $role : array(''), $px, MEL_K_C_TEXT3, $o)), array('s', 'xs'), 'person',
             array('align' => 'left', 'w' => $w, 'h' => $ch));
