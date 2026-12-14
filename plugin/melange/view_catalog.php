@@ -50,11 +50,9 @@ define('MEL_CATV_ALL_AHEAD', 9);
 define('MEL_CATV_ALL_TICK_MS', 1500);
 // The searches kept in memory: Back to the results of an older one, its tiles and "Show all" work.
 define('MEL_CATV_SEARCHES', 3);
-// A row of a folder of the tab "Подборки" (folders.php): its sid fold.<blob> (a row of a pick of a folder, a franchise) or
-// fold+<blob> (a row of a folder with a genre), its rid MEL_CATV_FOLD_RID and 7 hex digits (not a hex digit: no rid of
-// another row has it). By this form alone mel_catv_row_by_rid loads folders.php: an operation of a row of the catalog
-// does not.
-define('MEL_CATV_FOLD_SID_RE', '/^fold[.+]/');
+// A row of a folder of the tab "Подборки" (folders.php; the field fold of the row): its rid MEL_CATV_FOLD_RID and 7 hex
+// digits (not a hex digit: no rid of another row has it). By this form alone mel_catv_row_by_rid loads folders.php: an
+// operation of a row of the catalog does not.
 define('MEL_CATV_FOLD_RID', 'p');
 // The screens of rows whose cat_logo of the opening is kept (mel_catv_logo_of).
 define('MEL_CATV_SCREENS', 16);
@@ -277,11 +275,11 @@ function mel_catv_in($in, $k)
  */
 function mel_catv_rid($row)
 {
-    // A row of a search: a rid of its own for every search (sid), the key is one for all. A row of a folder (sid
-    // MEL_CATV_FOLD_SID...): a rid of its own form, mel_catv_is_fold_rid.
+    // A row of a search: a rid of its own for every search (sid), the key is one for all. A row of a folder (fold): a
+    // rid of its own form, mel_catv_is_fold_rid.
     $sid = isset($row['sid']) ? $row['sid'] : null;
     $h = md5($row['key'] . ($sid !== null ? ":$sid" : ''));
-    return $sid !== null && preg_match(MEL_CATV_FOLD_SID_RE, $sid) ? MEL_CATV_FOLD_RID . substr($h, 0, 7) : substr($h, 0, 8);
+    return isset($row['fold']) ? MEL_CATV_FOLD_RID . substr($h, 0, 7) : substr($h, 0, 8);
 }
 
 // $rid is of the form of mel_catv_rid (a row of the manifest, of a search, of a folder), not "more", "stub", "continue"
@@ -3205,6 +3203,16 @@ function mel_catv_retry($from)
     return mel_replace_act(mel_catv_main_url($tab !== '' ? $tab : 'movie', substr(mel_rid(), 0, 8)), mel_tr(mel_catv_lang(), 'cat_title'));
 }
 
+// The listing of rid $rid out of memory, the marks of its "Show all" with it.
+/**
+ * @param string $rid
+ * @return void
+ */
+function mel_catv_list_drop($rid)
+{
+    unset(MelCat::$lists[$rid], MelCat::$all_failed[$rid], MelCat::$all_stubs[$rid]);
+}
+
 // The search $sid out of memory, its listings and the flags of their screens with it.
 /**
  * @param string $sid
@@ -3215,7 +3223,7 @@ function mel_catv_search_drop($sid)
     if (!isset(MelCat::$searches[$sid]))
         return;
     foreach (MelCat::$searches[$sid] as $r)
-        unset(MelCat::$lists[$r], MelCat::$all_failed[$r], MelCat::$all_stubs[$r]);
+        mel_catv_list_drop($r);
     unset(MelCat::$searches[$sid], MelCat::$at_once[$sid]);
 }
 

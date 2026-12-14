@@ -18,9 +18,12 @@ define('MEL_FOLD_FILE', 'folders.json');
 // The lines of the drops of one parse at most, then one line of the rest.
 define('MEL_FOLD_DROP_LOG', 20);
 // The sid of a row of a pick of a folder and of a franchise (fold.<blob>), of a row of a folder with a genre
-// (fold+<blob>): of the form of MEL_CATV_FOLD_SID_RE, their rids of the form of mel_catv_is_fold_rid.
+// (fold+<blob>): not those of a pick of the same blob (mel_pick_row: the blob), nor of one another.
 define('MEL_FOLD_SID', 'fold.');
 define('MEL_FOLD_GSID', 'fold+');
+// The field fold of the row of a franchise (of a folder: its id): not of the grammar of an id (mel_fold_id), a folder fr
+// is no franchise.
+define('MEL_FOLD_FR', '-fr');
 // The folders whose rows keep their listings in memory: the last this many opened (as MEL_CATV_SEARCHES).
 define('MEL_FOLD_SCREENS', 3);
 
@@ -32,7 +35,7 @@ class MelFold
     public static $log = false;
     /** @var int */
     public static $drops = 0;
-    // The folders opened last (mel_fold_opened), the oldest first: by id, the rids of their rows.
+    // The screens of the folders opened last (mel_fold_opened), the oldest first: by id, the rids of their rows.
     /** @var array<string, list<string>> */
     public static $open = array();
     // The row of a folder with a genre (mel_fold_genre_row): one, in memory only; null none.
@@ -411,8 +414,8 @@ function mel_fold_fr_row($r, $where)
 // The row of the catalog of blob $blob of the type of the address $type (mel_pick_row: custom.pick.<type>, genre=<blob>,
 // the copy of its first page only) of a folder: sid $sid (MEL_FOLD_SID or MEL_FOLD_GSID and the blob: a rid of its own,
 // mel_catv_rid - not the listing of the screen "Что посмотреть" of the same blob; the copy of the first page is one,
-// mel_cat_page_key by the genre), name $name, fold $fold (the id of the folder, fr of a franchise). null: not a row of a
-// pick (mel_pick_row).
+// mel_cat_page_key by the genre), name $name, fold $fold (the id of the folder, MEL_FOLD_FR of a franchise; its rid of
+// the form of a folder, mel_catv_rid). null: not a row of a pick (mel_pick_row).
 /**
  * @param string $type
  * @param string $blob
@@ -455,7 +458,7 @@ function mel_fold_cat_row($fid, $r, $lang)
     return mel_fold_pick_row($r['type'], $r['blob'], MEL_FOLD_SID . $r['blob'], mel_fold_tr($r['title'], $lang), $fid);
 }
 
-// The row of the catalog of franchise $fr (its "Show all": the movies in release order), fold fr, its title in the
+// The row of the catalog of franchise $fr (its "Show all": the movies in release order), fold MEL_FOLD_FR, its title in the
 // language $lang.
 /**
  * @param MelFoldFr $fr
@@ -464,7 +467,7 @@ function mel_fold_cat_row($fid, $r, $lang)
  */
 function mel_fold_fr_cat_row($fr, $lang)
 {
-    return mel_fold_pick_row('movie', $fr['blob'], MEL_FOLD_SID . $fr['blob'], mel_fold_tr($fr['title'], $lang), 'fr');
+    return mel_fold_pick_row('movie', $fr['blob'], MEL_FOLD_SID . $fr['blob'], mel_fold_tr($fr['title'], $lang), MEL_FOLD_FR);
 }
 
 // The rows of the catalog of folder $f in the language $lang: of its rows of a pick and of the franchises of its rows of
@@ -508,9 +511,31 @@ function mel_fold_row_by_rid($rid)
 {
     if (MelFold::$genre && mel_catv_rid(MelFold::$genre) === $rid)
         return MelFold::$genre;
+    $rows = mel_fold_rids(mel_catv_ui_lang());
+    if (!isset($rows[$rid]))
+        return null;
+    $r = explode("\n", $rows[$rid], 4);
+    return mel_fold_pick_row($r[0], $r[1], MEL_FOLD_SID . $r[1], $r[3], $r[2]);
+}
+
+// The rows of the folders and the franchises of the copy of the file in the language $lang by rid, each "<type>\n<blob>\n
+// <fold>\n<name>" (mel_fold_pick_row of it; a string, not the row: ~60 KB in memory of 64 bits): the copy parsed once
+// (82 KB, 254 rows, ~7 ms on a Mac) while its mtime, size and the language are the same, not at each rid not in memory.
+/**
+ * @param string $lang
+ * @return array<string, string>
+ */
+function mel_fold_rids($lang)
+{
+    static $memo = array('key' => '', 'rows' => array());
+    $f = mel_fold_path();
+    clearstatcache();
+    $key = $f !== '' && is_file($f) ? filemtime($f) . ' ' . filesize($f) . " $lang" : '';
+    if ($key === $memo['key'])
+        return $memo['rows'];
     $c = mel_fold_copy();
     $groups = $c ? mel_fold_parse($c['body']) : null;
-    $lang = mel_catv_ui_lang();
+    $out = array();
     foreach ($groups ? $groups : array() as $grp)
     {
         foreach ($grp['items'] as $it)
@@ -518,47 +543,51 @@ function mel_fold_row_by_rid($rid)
             $rows = $it['kind'] === 'folder' ? mel_fold_cat_rows($it, $lang) : array(mel_fold_fr_cat_row($it, $lang));
             foreach ($rows as $row)
             {
-                if ($row && mel_catv_rid($row) === $rid)
-                    return $row;
+                $rid = $row ? mel_catv_rid($row) : '';
+                if ($row && !isset($out[$rid]))
+                    $out[$rid] = "{$row['type']}\n{$row['genre']}\n{$row['fold']}\n{$row['name']}";
             }
         }
     }
-    return null;
+    $memo = array('key' => $key, 'rows' => $out);
+    return $out;
 }
 
-// Folder $f opened (its screen): the last of MelFold::$open. The listings of the rows of the folders before the last
-// MEL_FOLD_SCREENS go out of MelCat::$lists, with the marks of their "Show all" (as mel_catv_search_drop), but those of
-// a row of a folder still there; back in such a folder, its rows come again of the copies of their first pages
-// (mel_catv_open, mel_catv_list_restore by mel_catv_row_by_rid).
+// The screen $id opened with the rows of rids $rids: of a folder (its id; the rids of mel_fold_cat_rows) or of a franchise
+// of the tab (MEL_FOLD_FR and its blob, out of the grammar of the id of a folder; its one rid), the last of
+// MelFold::$open; those before the last MEL_FOLD_SCREENS go. Then every listing of a row of a folder in MelCat::$lists
+// (mel_catv_is_fold_rid) of none of these screens goes, with the marks of its "Show all" (mel_catv_list_drop): of a
+// screen gone, restored of its copy (Back, mel_catv_list_restore), of a franchise; not the row with a genre in memory
+// (MelFold::$genre). Back in such a screen, its rows come again of the copies of their first pages (mel_catv_open,
+// mel_catv_list_restore by mel_catv_row_by_rid).
 /**
- * @param MelFoldFolder $f
+ * @param string $id
+ * @param list<string> $rids
  * @return void
  */
-function mel_fold_opened($f)
+function mel_fold_opened($id, $rids)
 {
-    $rids = array();
-    foreach (mel_fold_cat_rows($f, 'ru') as $row)
-        $rids[] = mel_catv_rid($row);
-    unset(MelFold::$open[$f['id']]);
-    MelFold::$open[$f['id']] = $rids;
+    unset(MelFold::$open[$id]);
+    MelFold::$open[$id] = $rids;
     // Not array_shift: an id of digits only is a key of int, it would renumber it.
     while (count(MelFold::$open) > MEL_FOLD_SCREENS)
     {
         reset(MelFold::$open);
-        $old = strval(key(MelFold::$open));
-        $gone = MelFold::$open[$old];
-        unset(MelFold::$open[$old]);
-        $keep = array();
-        foreach (MelFold::$open as $list)
-            $keep = array_merge($keep, $list);
-        foreach (array_diff($gone, $keep) as $rid)
-            unset(MelCat::$lists[$rid], MelCat::$all_failed[$rid], MelCat::$all_stubs[$rid]);
+        unset(MelFold::$open[key(MelFold::$open)]);
+    }
+    $keep = MelFold::$genre ? array(mel_catv_rid(MelFold::$genre) => true) : array();
+    foreach (MelFold::$open as $list)
+        $keep += array_fill_keys($list, true);
+    foreach (array_keys(MelCat::$lists + MelCat::$all_failed + MelCat::$all_stubs) as $rid)
+    {
+        if (!isset($keep[$rid]) && mel_catv_is_fold_rid(strval($rid)))
+            mel_catv_list_drop(strval($rid));
     }
 }
 
 // --- The blob with a genre.
 
-// The start of blob $blob of a row of a folder by the contract («Грамматика blob»): the kind (live, toon, anime; none
+// The start of blob $blob of a row of a folder by the contract («Грамматика blob»): the kind (of mel_pick_types; none
 // may be), then g, then x; the rest past them is not parsed (a new field of the server needs no change here). -> f: the
 // fields (by "."), at: the place of g (of a new one: past the kind), has: g there, g and x: their ids. null: a franchise
 // (f…: by itself only), g or x not of digits by "-".
@@ -571,7 +600,9 @@ function mel_fold_blob_head($blob)
     if ($blob === '' || $blob[0] === 'f')
         return null;
     $f = explode('.', $blob);
-    $at = in_array($f[0], array('live', 'toon', 'anime'), true) ? 1 : 0;
+    $at = 0;
+    foreach (mel_pick_types() as $t)
+        $at = $t['kind'] === $f[0] ? 1 : $at;
     $ids = array('g' => array(), 'x' => array());
     $i = $at;
     foreach (array('g', 'x') as $k)
@@ -589,7 +620,7 @@ function mel_fold_blob_head($blob)
 // Blob $blob of a row of a folder of the type of the address $type (movie, series) with genre $gid: g in its place (past
 // the kind), of a g there the id added (by number up, once each); the rest as it was. null: no such genre (not of
 // mel_pick_genres of the type, in g or x of the row already: an empty row), a franchise, a start not of the contract
-// (mel_fold_blob_head), longer than a blob of mel_pick_row (200).
+// (mel_fold_blob_head), not a blob of mel_pick_row (longer).
 /**
  * @param string $type
  * @param string $blob
@@ -607,7 +638,7 @@ function mel_fold_genre_blob($type, $blob, $gid)
     $f = $h['f'];
     array_splice($f, $h['at'], $h['has'] ? 1 : 0, array('g' . implode('-', $g)));
     $out = implode('.', $f);
-    return strlen($out) <= 200 ? $out : null;
+    return mel_pick_row($type, $out) ? $out : null;
 }
 
 // The genres to choose for a row of a folder of blob $blob of the type of the address $type, in the order of the table
@@ -640,7 +671,7 @@ function mel_fold_genres($type, $blob)
  */
 function mel_fold_genre_row($row, $gid, $lang)
 {
-    if (!isset($row['fold']) || $row['fold'] === 'fr')
+    if (!isset($row['fold']) || $row['fold'] === MEL_FOLD_FR)
         return null;
     $blob = mel_fold_genre_blob($row['type'], $row['genre'], $gid);
     $new = $blob !== null ? mel_fold_pick_row($row['type'], $blob, MEL_FOLD_GSID . $blob,
@@ -650,7 +681,7 @@ function mel_fold_genre_row($row, $gid, $lang)
     $rid = mel_catv_rid($new);
     $old = MelFold::$genre ? mel_catv_rid(MelFold::$genre) : '';
     if ($old !== '' && $old !== $rid)
-        unset(MelCat::$lists[$old], MelCat::$all_failed[$old], MelCat::$all_stubs[$old]);
+        mel_catv_list_drop($old);
     MelFold::$genre = $new;
     return $new;
 }

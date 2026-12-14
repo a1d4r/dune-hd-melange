@@ -356,8 +356,8 @@ function mel_pick_row_of($ps)
 
 // The listing of the row of a pick $row (mel_pick_row) in MelCat::$lists, loaded to $want tiles or its end within
 // MEL_CATV_GRID_S from $start (one operation of the screen; the requests by what is left, none under MEL_CATV_MIN_S). It
-// is the one listing of a pick there: that of another blob goes, not those of the rows of folders (fold, folders.php: they
-// are of the same id custom.pick.<type>). $anew (the wall from its start): a listing older than
+// is the one listing of a pick there: that of another blob goes (mel_catv_list_drop), not those of the rows of folders
+// (fold, folders.php: they are of the same id custom.pick.<type>). $anew (the wall from its start): a listing older than
 // MEL_CAT_FRESH (in memory, restored after a restart of php_server, mel_catv_list_restore, or of a copy after a failure)
 // or ended empty (a failure of the server is an empty reply too, a page in the middle as well) begins anew, its tiles
 // to MelCat::$on_screen for the screen built of them. -> rid: of the listing; err: '' (all asked for, or the end), of
@@ -379,7 +379,7 @@ function mel_pick_load($row, $want, $start, $anew = false)
         // A rid of digits only is a number as a key.
         if (strval($r) !== $rid && isset($l['st']['row']['sid']) && !isset($l['st']['row']['fold']) &&
             $l['st']['row']['id'] === 'custom.pick.' . $l['st']['row']['type'])
-            unset(MelCat::$lists[$r]);
+            mel_catv_list_drop(strval($r));
     }
     $list = isset(MelCat::$lists[$rid]) ? MelCat::$lists[$rid] : null;
     if ($list && $anew && ($list['st']['end'] === 'empty' || !mel_cat_state_fresh($list['st'])))
