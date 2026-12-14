@@ -4,7 +4,7 @@
 // franchises as posters "fr:<rid>"), a folder MEL_CATV_FOLD<id> over it (its rows in the order of the file: of a pick as
 // the rows of the catalog, of franchises as posters); ENTER on a folder and a franchise. Data: folders.php.
 // The one entry of the callers (view_catalog.php): each requires this file before a call (require_once, not main.php:
-// mel_catv_row_by_rid, mel_catv_folder_view, mel_catv_enter); it requires folders.php.
+// mel_catv_row_by_rid, mel_catv_folder_view, mel_catv_enter, mel_catv_key_titles); it requires folders.php.
 require_once dirname(__FILE__) . '/folders.php';
 
 // The template of the tiles 16:9 of a folder (mel_fv_tpl) and the heights of their row, active and inactive.
