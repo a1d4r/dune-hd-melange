@@ -290,6 +290,18 @@ function mel_fv_folder_view($id, $sel_state)
     return mel_catv_rows_view($defs, $sel_state, MEL_CATV_FOLD . $id);
 }
 
+// The screen of folder $id (MEL_CATV_FOLD<id>), its title the caption: ENTER on its tile, the link to=folder
+// (deep_link.php). Of the copy of the file (any age, no request: mel_fold_by_id); null - not in it, or no copy.
+/**
+ * @param string $id
+ * @return MelAction|null
+ */
+function mel_fv_fold_act($id)
+{
+    $f = mel_fold_by_id($id);
+    return $f ? mel_catv_open_act(MEL_CATV_FOLD . $f['id'], mel_fold_tr($f['title'], mel_catv_ui_lang())) : null;
+}
+
 // ENTER on tile $id (no mode, mel_catv_id_mode) of the tab or a folder $from: "fold:<id>" - the screen of the folder over
 // it (RETURN: back on the same tile); "fr:<rid>" - the "Show all" of the franchise (mel_catv_all_open). A franchise not of
 // a folder (the tab, any other entry) is a screen of its own (mel_fold_opened by MEL_FOLD_FR and its blob); one of a
@@ -302,12 +314,7 @@ function mel_fv_folder_view($id, $sel_state)
 function mel_fv_enter($id, $from)
 {
     if (strpos($id, 'fold:') === 0)
-    {
-        $f = mel_fold_by_id(strval(substr($id, strlen('fold:'))));
-        if (!$f)
-            return mel_error('cat_outdated');
-        return mel_catv_open_act(MEL_CATV_FOLD . $f['id'], mel_fold_tr($f['title'], mel_catv_ui_lang()));
-    }
+        return mel_fv_fold_act(strval(substr($id, strlen('fold:')))) ?: mel_error('cat_outdated');
     $rid = strval(substr($id, strlen('fr:')));
     $row = mel_fv_fr_row($rid);
     if (!$row)

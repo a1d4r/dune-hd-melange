@@ -8,7 +8,7 @@
 // of a search of the catalog by the text, no dialog; tab - the catalog at a tab; row - "Show all" of a row of a tab by
 // its number on the screen; coll - «Коллекция», of a type picked if given (as "Show all" of the row "На диске");
 // coll_fr - the screen of the franchise of a collection of TMDB, as ENTER on its tile; pick - «Что посмотреть»; folders -
-// the tab "Подборки" of the catalog; folder - the screen of a folder of it by its id, as ENTER on its tile. A value
+// the tab "Подборки" of the catalog; folder - the screen of a folder of it by its id (fold), as ENTER on its tile. A value
 // off its pattern, a field the target does not take, one it lacks: a line of the log, no screen. Each call: a line of
 // the log with the target and the ids. The same card of the ids for "Continue" of the native with a copy on the disk to
 // choose (mel_lib_win_card, playback_lib.php), and for "Melange" of "Play..." of the card of the Dune (mel_sup_card,
@@ -18,7 +18,7 @@
 // (mel_cp_items), view_ts.php (MEL_TSL_URL, mel_tsl_on), ts_row.php (mel_tsr_tiles), disk_row.php (mel_disk_titles),
 // view_coll.php (mel_cv_open, MEL_CV_URL), view_coll_fr.php (mel_cv_fr_of_tmdb, mel_cv_fr_open,
 // mel_cv_fr_title), collection.php (mel_coll_fr_view), view_pick.php (mel_pk_open), source_profiles.php; view_folders.php
-// (folders.php: mel_fv_groups, mel_fold_by_id, mel_fold_tr) by its require_once in the handler: main.php does not load it.
+// (mel_fv_fold_act) by its require_once in the handler: main.php does not load it.
 // PHP 5.3.6, firmware API only. Types in the PHPDoc: phpstan-types.neon of the repository.
 
 // The targets: fn - the handler of the link; id - the fields of an id it takes, exactly one of them given (none: no
@@ -44,15 +44,15 @@ function mel_dl_targets()
         'coll_fr' => array('fn' => 'mel_dl_coll_fr', 'id' => array('tmdb'), 'need' => array(), 'may' => array(), 'se' => false),
         'pick' => array('fn' => 'mel_dl_pick', 'id' => array(), 'need' => array(), 'may' => array(), 'se' => false),
         'folders' => array('fn' => 'mel_dl_folders', 'id' => array(), 'need' => array(), 'may' => array(), 'se' => false),
-        'folder' => array('fn' => 'mel_dl_folder', 'id' => array('id'), 'need' => array(), 'may' => array(), 'se' => false));
+        'folder' => array('fn' => 'mel_dl_folder', 'id' => array(), 'need' => array('fold'), 'may' => array(), 'se' => false));
 }
 
 // The fields of $in of a link (the others not read) -> array(why it is wrong: "<field>" (off its pattern), "<field>:
 // none" (lacking), "<field>: not taken" (by the target), '' for none; the fields, '' for one not given). No value
 // logged. q, the text of a search: 1-MEL_CAT_QUERY_MAX characters of UTF-8, no control ones, not blank. src, a source:
 // the id or the name of a profile (mel_dl_src), of UTF-8, no control characters, room for spaces at the ends; empty -
-// not given. tmdb of coll_fr, a collection: no leading 0 (mel_cv_fr_of_tmdb; "010" - another franchise, none). id of
-// folder: the grammar of the id of a folder of the file (mel_fold_id).
+// not given. tmdb of coll_fr, a collection: no leading 0 (mel_cv_fr_of_tmdb; "010" - another franchise, none). fold,
+// the id of a folder: the grammar of the id of a folder of the file (mel_fold_id).
 /**
  * @param stdClass $in
  * @return array{string, MelDlLink}
@@ -61,7 +61,7 @@ function mel_dl_parse($in)
 {
     $re = array('to' => '/^[a-z_]{1,20}$/D', 'type' => '/^(movie|series)$/D', 'imdb' => '/^tt[0-9]{1,10}$/D',
         'tmdb' => '/^[0-9]{1,9}$/D', 's' => '/^[0-9]{1,9}$/D', 'e' => '/^[0-9]{1,9}$/D', 'tab' => '/^(movie|series)$/D',
-        'n' => '/^[1-9][0-9]{0,8}$/D', 'id' => '/^[a-z0-9][a-z0-9-]{0,39}$/D',
+        'n' => '/^[1-9][0-9]{0,8}$/D', 'fold' => '/^[a-z0-9][a-z0-9-]{0,39}$/D',
         'q' => '/^[^\x00-\x1F\x7F\x{0085}\x{2028}\x{2029}]{1,' . MEL_CAT_QUERY_MAX . '}$/uD',
         'src' => '/^[^\x00-\x1F\x7F\x{0085}\x{2028}\x{2029}]{0,' . 2 * MEL_PROFILE_NAME_MAX . '}$/uD');
     $q = array_fill_keys(array_keys($re), '');
@@ -115,7 +115,7 @@ function mel_dl_open($in)
         return null;
     }
     $tag = array($q['to']);
-    foreach (array('type' => '', 'imdb' => '', 'tmdb' => 'tmdb:', 'tab' => '', 'n' => '#', 'id' => '') as $k => $pre)
+    foreach (array('type' => '', 'imdb' => '', 'tmdb' => 'tmdb:', 'tab' => '', 'n' => '#', 'fold' => '') as $k => $pre)
     {
         if ($q[$k] !== '')
             $tag[] = $pre . $q[$k];
@@ -521,10 +521,9 @@ function mel_dl_folders($q)
     return mel_catv_open_act(MEL_CATV_FOLDERS, '%tr%plugin_caption');
 }
 
-// to=folder: the screen of folder id (MEL_CATV_FOLD<id>), as ENTER on its tile of the tab opens it (mel_fv_enter). Not in
-// the copy of the file of the folders (or no copy): the file as the tab gets it (mel_fv_groups: asked when the copy is
-// not fresh, not when the server is down or no internet), then the copy again. Still none (no such folder, no file):
-// the tab "Подборки" (to=folders; its tile "did not load" with no file), logged.
+// to=folder: the screen of folder fold (MEL_CATV_FOLD<id>), as ENTER on its tile of the tab opens it (mel_fv_fold_act: of
+// the copy of the file of the folders, any age). The file not asked: not in the copy, or no copy - the tab "Подборки"
+// (to=folders; it asks the file itself, once), logged.
 /**
  * @param MelDlLink $q
  * @return MelAction
@@ -532,15 +531,11 @@ function mel_dl_folders($q)
 function mel_dl_folder($q)
 {
     require_once dirname(__FILE__) . '/view_folders.php';
-    $f = mel_fold_by_id($q['id']);
-    if (!$f && mel_fv_groups() !== null)
-        $f = mel_fold_by_id($q['id']);
-    if (!$f)
-    {
-        mel_log("open: folder {$q['id']}: none, the tab");
-        return mel_dl_folders($q);
-    }
-    return mel_catv_open_act(MEL_CATV_FOLD . $f['id'], mel_fold_tr($f['title'], mel_catv_ui_lang()));
+    $a = mel_fv_fold_act($q['fold']);
+    if ($a)
+        return $a;
+    mel_log("open: folder {$q['fold']}: none, the tab");
+    return mel_dl_folders($q);
 }
 
 // to=row: "Show all" (mel_catv_all_open) of row n of tab $q['tab'], counted as the main screen shows them: by the slots
