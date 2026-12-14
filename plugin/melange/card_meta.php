@@ -19,8 +19,9 @@ define('MEL_CM_KEEP', 8);
 define('MEL_CM_KEEP_EPS', 3000);
 define('MEL_CM_TTL', 3600);
 // A meta of a series without the pairs of Cinemeta (imdbPairs there and not true: Cinemeta did not answer in 3 s
-// or does not know the title) is kept for this long, s: once the server pairs it, the card and the history go by
-// the pairs and not by TMDB or an old runs file (mel_cm_parse).
+// or does not know the title) or with its tail late (imdbTail "late": the pairs of the tail did not make the wait of the
+// server) is kept for this long, s: once the server pairs it, the card and the history go by the pairs and not by TMDB
+// or an old runs file (mel_cm_parse).
 define('MEL_CM_TTL_NO_PAIRS', 60);
 // Limits of the texts, characters; episodes of a title at most (One Piece: 1180).
 define('MEL_CM_DESC_MAX', 3000);
@@ -219,18 +220,22 @@ function mel_cm_ep_title($t)
 // with soon and its date. Repeats of an episode, seasons not 0 and up and episodes not 1 and up are dropped;
 // MEL_CM_EPS_MAX episodes at most, in the order of the server. pairs: of each of them (season => episode =>
 // array(absoluteEpisode, imdbSeason, imdbEpisode)) its number by TMDB with no specials (0 for none) and its
-// pair of Cinemeta the server gives (mel_cm_pairs; season 0 too); 0, 0 for none (no such fields). The description of an
-// episode: $desc_max characters at most.
+// pair of Cinemeta the server gives (mel_cm_pairs; season 0 too); 0, 0 for none (no such fields). tails: of an episode
+// of no such pair the pair the server gives in another title of IMDb (TMDB took it from there: Bleach TYBW), season =>
+// episode => "<tt>:<s>:<e>" (tailImdbId, not $imdb of the card; tailImdbSeason, tailImdbEpisode from 1). The description
+// of an episode: $desc_max characters at most.
 /**
  * @param array<mixed> $videos
  * @param int $now
  * @param int $desc_max
- * @return array{seasons: array<int, list<MelCardEp>>, season_numbers: array<int, int>, pairs: array<int, array<int, array{int, int, int}>>}
+ * @param string $imdb
+ * @return array{seasons: array<int, list<MelCardEp>>, season_numbers: array<int, int>, pairs: array<int, array<int, array{int, int, int}>>, tails: array<int, array<int, string>>}
  */
-function mel_cm_eps($videos, $now, $desc_max = MEL_CM_EP_DESC_MAX)
+function mel_cm_eps($videos, $now, $desc_max = MEL_CM_EP_DESC_MAX, $imdb = '')
 {
     $by = array();
     $pairs = array();
+    $tails = array();
     $n = 0;
     foreach ($videos as $v)
     {
@@ -257,10 +262,16 @@ function mel_cm_eps($videos, $now, $desc_max = MEL_CM_EP_DESC_MAX)
         $ok = preg_match('/^(0|[1-9][0-9]{0,3})$/D', $ps) && preg_match('/^[1-9][0-9]{0,4}$/D', $pe);
         $pairs[$s][$e] = array(preg_match('/^[1-9][0-9]{0,4}$/D', $abs) ? intval($abs) : 0, $ok ? intval($ps) : 0,
             $ok ? intval($pe) : 0);
+        $tt = mel_str($v, 'tailImdbId');
+        $ts = mel_str($v, 'tailImdbSeason');
+        $te = mel_str($v, 'tailImdbEpisode');
+        if (!$ok && $tt !== $imdb && preg_match('/^tt[0-9]{1,10}$/D', $tt) && preg_match('/^[1-9][0-9]{0,3}$/D', $ts) &&
+            preg_match('/^[1-9][0-9]{0,4}$/D', $te))
+            $tails[$s][$e] = "$tt:$ts:$te";
         $n++;
     }
     $seasons = mel_cm_sorted($by);
-    return array('seasons' => $seasons, 'season_numbers' => mel_cm_out($seasons), 'pairs' => $pairs);
+    return array('seasons' => $seasons, 'season_numbers' => mel_cm_out($seasons), 'pairs' => $pairs, 'tails' => $tails);
 }
 
 // Episodes by season and number (season => episode => it) -> seasons of the meta: ascending, season 0 (specials) last
@@ -355,7 +366,8 @@ function mel_cm_same($m, $id)
 // with no file by TMDB. Season 0 (specials) only with the pairs: of S0 of Cinemeta. trailer: trailers[] not empty
 // (the button "Трейлер", card_trailer.php). rel_tmdb: the IMDb ID is one Melange's AIOMetadata matched itself, TMDB
 // knows none (mel_cat_rel_tmdb: meta.id "tmdb:<n>" with an IMDb, asked by it or by the tt): the releases by TMDB
-// (mel_rel_id; AIOStreams knows that tt hours later only). $ep_max: the description of an episode at most (mel_cm_eps).
+// (mel_rel_id; AIOStreams knows that tt hours later only). tail: the episodes of the tail of another title (mel_cm_pairs),
+// none for none. $ep_max: the description of an episode at most (mel_cm_eps).
 /**
  * @param array<mixed> $m
  * @param string $type
@@ -383,8 +395,8 @@ function mel_cm_parse($m, $type, $id, $now, $ep_max = MEL_CM_EP_DESC_MAX)
     $coll = preg_match(MEL_CM_COLL_RE, mel_str($coll, 'id')) ?
         array('id' => mel_str($coll, 'id'), 'name' => mel_cut(mel_one_line(mel_str($coll, 'name')), MEL_CAT_NAME_MAX)) :
         array('id' => '', 'name' => '');
-    $eps = $type === 'series' ? mel_cm_eps(mel_arr($m, 'videos'), $now, $ep_max) :
-        array('seasons' => array(), 'season_numbers' => array(), 'pairs' => array());
+    $eps = $type === 'series' ? mel_cm_eps(mel_arr($m, 'videos'), $now, $ep_max, $imdb) :
+        array('seasons' => array(), 'season_numbers' => array(), 'pairs' => array(), 'tails' => array());
     $out = array('type' => $type, 'id' => $id, 'imdb' => $imdb, 'tile' => mel_cat_tile($m, $type),
         'original' => mel_cut(mel_one_line(mel_str($m, 'originalTitle')), MEL_CAT_NAME_MAX),
         'description' => mel_cut(mel_one_line(mel_str($m, 'description')), MEL_CM_DESC_MAX),
@@ -395,12 +407,12 @@ function mel_cm_parse($m, $type, $id, $now, $ep_max = MEL_CM_EP_DESC_MAX)
         'countries' => mel_cm_names($countries, MEL_CARD_COUNTRIES_MAX), 'cast' => $people['cast'],
         'directors' => $people['directors'], 'writers' => $people['writers'], 'creators' => $people['creators'],
         'collection' => $coll, 'seasons' => $eps['seasons'], 'season_numbers' => $eps['season_numbers'],
-        'trailer' => count(mel_arr($m, 'trailers')) > 0, 'by_cin' => false, 'cin' => array(),
+        'trailer' => count(mel_arr($m, 'trailers')) > 0, 'by_cin' => false, 'cin' => array(), 'tail' => array(),
         'rel_tmdb' => $imdb !== '' && strpos(mel_str($m, 'id'), 'tmdb:') === 0);
     if ($type !== 'series')
         return $out;
     if (isset($m['imdbPairs']) && $m['imdbPairs'] === true)
-        return mel_cm_pairs($out, $eps['pairs'], 'pairs');
+        return mel_cm_pairs($out, $eps['pairs'], 'pairs', $eps['tails']);
     unset($out['seasons'][0]);
     $runs = $imdb !== '' && mel_cm_numbered_on($out) ? mel_cin_load($imdb) : array();
     return $runs ? mel_cm_pairs($out, mel_cm_run_pairs($out, $runs), 'runs file') : $out;
@@ -435,14 +447,19 @@ function mel_cm_run_pairs($m, $runs)
 // one Cinemeta has not yet), season 0 too, a special kept only with its pair in S0 of Cinemeta (no runs of it),
 // season_numbers anew (mel_cm_out), by_cin set. An anime numbered on by TMDB
 // (mel_cm_numbered_on: One Piece S21E923) also cin: the runs of its numbers by the pairs (mel_cm_cin_runs; 923
-// of S21E32, absoluteEpisode). One line of the log, of $what: where the pairs are from.
+// of S21E32, absoluteEpisode). The episodes of the tail of another title $tails (mel_cm_eps; the owner 14.12.2026,
+// variant A): the season the last of Cinemeta of the title + the place of its season of TMDB among those of the tail
+// (Bleach TMDB S2 is S17), the episode its number of TMDB; tail: "q:e" of them => their pair "<tt>:<s>:<e>", the streams
+// are asked by it (mel_stream_ask). A special of TMDB of the tail left out. One line of the log, of $what: where the pairs
+// are from.
 /**
  * @param MelCardMeta $m
  * @param array<int, array<int, array{int, int, int}>> $pairs
  * @param string $what
+ * @param array<int, array<int, string>> $tails
  * @return MelCardMeta
  */
-function mel_cm_pairs($m, $pairs, $what)
+function mel_cm_pairs($m, $pairs, $what, $tails = array())
 {
     // Of the seasons of TMDB: before they and by_cin change (mel_cm_req_s with by_cin gives the season as it is).
     $on = mel_cm_numbered_on($m);
@@ -450,6 +467,7 @@ function mel_cm_pairs($m, $pairs, $what)
     $abs = array();
     $map = array();
     $none = 0;
+    $tail = array();
     foreach ($m['seasons'] as $s => $eps)
     {
         foreach ($eps as $ep)
@@ -457,6 +475,11 @@ function mel_cm_pairs($m, $pairs, $what)
             list($n, $ps, $pe) = $pairs[$s][$ep['e']];
             if ($n > 0 && $s > 0)
                 $abs[$n] = $n;
+            if ($s > 0 && isset($tails[$s][$ep['e']]))
+            {
+                $tail[$s][$ep['e']] = $ep;
+                continue;
+            }
             if ($pe === 0 || ($ps === 0) !== ($s === 0) || isset($by[$ps][$pe]))
             {
                 $none++;
@@ -469,13 +492,30 @@ function mel_cm_pairs($m, $pairs, $what)
     }
     ksort($abs);
     $runs = $map && $on ? mel_cm_cin_runs(array_values($abs), $map) : array();
+    $q = $by ? max(array_keys($by)) : 0;
+    ksort($tail);
+    $log = array();
+    $m['tail'] = array();
+    foreach ($tail as $s => $eps)
+    {
+        $q++;
+        foreach ($eps as $e => $ep)
+        {
+            $by[$q][$e] = array_merge($ep, array('s' => $q));
+            $m['tail']["$q:$e"] = $tails[$s][$e];
+        }
+        $first = array_keys($eps);
+        $tt = explode(':', $tails[$s][$first[0]]);
+        $log[] = sprintf('S%d: %d episodes of %s', $q, count($eps), $tt[0]);
+    }
     $m['seasons'] = mel_cm_sorted($by);
     $m['season_numbers'] = mel_cm_out($m['seasons']);
     $m['by_cin'] = true;
     $m['cin'] = $runs;
     $sp = isset($by[0]) ? count($by[0]) : 0;
     mel_log(sprintf('card: %s %s: %d seasons, %d specials, %d out, %d episodes of no pair left out, %d runs', $what,
-        $m['id'], count($m['seasons']) - ($sp > 0 ? 1 : 0), $sp, count($m['season_numbers']), $none, count($runs)));
+        $m['id'], count($m['seasons']) - ($sp > 0 ? 1 : 0), $sp, count($m['season_numbers']), $none, count($runs)) .
+        ($log ? ', tail ' . implode(', ', $log) : ''));
     return $m;
 }
 
@@ -663,14 +703,15 @@ function mel_cm_cin_runs($a, $map)
 }
 
 // The meta of tile $t for its card: from memory if parsed less than MEL_CM_TTL ago (a series without the pairs
-// of Cinemeta: MEL_CM_TTL_NO_PAIRS), else asked.
+// of Cinemeta or with its tail late: MEL_CM_TTL_NO_PAIRS), else asked.
 // -> err: '' or why there is none: noid (nothing to ask by), the errors of mel_cat_get (net,
 // timeout, big, rate, server, notfound, http, bad), other (the meta of another title); meta: the
 // parsed one or null. Only a parsed meta is kept: a failure is asked again at the next opening.
 // Kept: MEL_CM_KEEP titles and MEL_CM_KEEP_EPS episodes in all at most, the oldest go. The runs of an anime
 // numbered on (cin, mel_cm_pairs) to their file too (mel_cin_save): the ways in of the native card number its
 // episodes by them. The tile of an asked meta of a title of the history to the meta of the row "Continue"
-// (mel_cpm_of_card, cp_meta.php).
+// (mel_cpm_of_card, cp_meta.php). The pairs of the tail of another title (tail, mel_cm_pairs) to their file too
+// (mel_tail_save), for the same ways in.
 /**
  * @param MelCatTile $t
  * @return array{err: string, meta: MelCardMeta|null}
@@ -705,11 +746,14 @@ function mel_cm_get($t)
         return array('err' => 'other', 'meta' => null);
     }
     $m = mel_cm_parse($g['list'], $type, $id, $now);
-    $no = $series && isset($g['list']['imdbPairs']) && $g['list']['imdbPairs'] !== true;
+    $no = $series && ((isset($g['list']['imdbPairs']) && $g['list']['imdbPairs'] !== true) ||
+        mel_str($g['list'], 'imdbTail') === 'late');
     $ttl = $no ? MEL_CM_TTL_NO_PAIRS : MEL_CM_TTL;
     unset($g);
     if ($m['cin'])
         mel_cin_save($m['imdb'], $m['cin']);
+    if ($m['tail'])
+        mel_tail_save($m['imdb'], $m['tail']);
     mel_cpm_of_card($t, $m['tile']);
     $eps = mel_cm_eps_count($m);
     // Seasons with no season 0, its episodes apart (as the log of the pairs, mel_cm_pairs).

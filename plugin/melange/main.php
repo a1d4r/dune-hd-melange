@@ -75,7 +75,7 @@ define('MEL_PLUGIN', 'melange');
 // legacy data kept by the users, so they stay "aio": this supplier id and the
 // handler_id "aio", the uid "aio:..." of the watch history (the shell finds the
 // supplier by the prefix of a uid), the scheme aio_next: and the fields aio_cin,
-// aio_titles, aio_own_card, aio_rel_tmdb, aio_specials of movie_str.
+// aio_titles, aio_own_card, aio_rel_tmdb, aio_specials, aio_tail of movie_str.
 define('MEL_SUP_ID', 'aio');
 // Id of a Dune card in a regex: of the server (24 hex) or a local one of the shell
 // (custom_mdb/user_movie, "m-..."). No ':' or '/': it goes into recent_uid,
@@ -488,6 +488,12 @@ function mel_movie($in)
     if (!$cin && $series && $mv['imdb'] !== '')
         $cin = mel_cin_load($mv['imdb']);
     $mv['cin'] = $cin;
+    // The pairs of the tail of another title: of the own card, else of its file (as the runs).
+    $tail = mel_tail_valid(isset($m['aio_tail']) ? $m['aio_tail'] : null);
+    if (!$tail && $series && $mv['imdb'] !== '')
+        $tail = mel_tail_load($mv['imdb']);
+    if ($tail)
+        $mv['tail'] = $tail;
     // Of the own card only: the titles of its episodes (mel_ser_name).
     $titles = mel_titles_valid(isset($m['aio_titles']) ? $m['aio_titles'] : null);
     if ($titles)
@@ -583,6 +589,66 @@ function mel_cin_valid($v)
             return array();
         $out[] = array($r[0], $r[1], $r[2]);
         $last = $r[0];
+    }
+    return $out;
+}
+
+// The file of the pairs of the tail of the series of IMDb $imdb in data_dir (mel_tail_save), '' without data_dir.
+/**
+ * @param string $imdb
+ * @return string
+ */
+function mel_tail_path($imdb)
+{
+    return mel_data_dir() !== '' && preg_match('/^tt[0-9]{1,10}$/D', $imdb) ? mel_data_dir() . "/tail_$imdb.json" : '';
+}
+
+// The pairs of the tail of another title $tail of the series of IMDb $imdb (tail of mel_cm_pairs: Bleach S17E30 is
+// tt14986406:3:4) to their file in data_dir (written again only when they change): the ways in of the native card and
+// "Continue" ask the streams of such an episode by them with no meta (mel_movie, mel_stream_ask). Logged when written.
+/**
+ * @param string $imdb
+ * @param array<string, string> $tail
+ * @return void
+ */
+function mel_tail_save($imdb, $tail)
+{
+    $path = mel_tail_path($imdb);
+    $data = json_encode($tail);
+    if ($path === '' || !$tail || (is_file($path) && file_get_contents($path) === $data))
+        return;
+    mel_log("tail: of $imdb " . (mel_write_file($path, $data) ? 'saved' : 'not saved'));
+}
+
+// The pairs of the tail of the series of IMDb $imdb from its file (mel_tail_save), none for none or a bad one.
+/**
+ * @param string $imdb
+ * @return array<string, string>
+ */
+function mel_tail_load($imdb)
+{
+    $path = mel_tail_path($imdb);
+    $size = $path !== '' && is_file($path) ? filesize($path) : 0;
+    return $size > 0 && $size <= 262144 ? mel_tail_valid(json_decode(strval(file_get_contents($path)), true)) : array();
+}
+
+// The pairs of the tail of a list (aio_tail of movie_str, mel_oc_watch_in; its file, mel_tail_load) checked: "<season>:
+// <episode>" of the card => "<tt>:<season>:<episode>" of the other title, MEL_CM_EPS_MAX at most; anything else: none.
+/**
+ * @param mixed $v
+ * @return array<string, string>
+ */
+function mel_tail_valid($v)
+{
+    if (!is_array($v) || count($v) > MEL_CM_EPS_MAX)
+        return array();
+    $out = array();
+    foreach ($v as $k => $p)
+    {
+        if (!is_string($p) || !preg_match('/^[1-9][0-9]{0,3}:[1-9][0-9]{0,4}$/D', strval($k)) ||
+            !preg_match('/^tt[0-9]{1,10}:[1-9][0-9]{0,3}:[1-9][0-9]{0,4}$/D', $p))
+            return array();
+        $out[strval($k)] = $p;
     }
     return $out;
 }
@@ -698,9 +764,9 @@ function mel_rel_id($mv)
     return $tmdb !== '' ? "tmdb:$tmdb" : '';
 }
 
-// The id of the streams of S$s E$e of $mv (mel_rel_id; a movie: the id alone): "<id>:<s>:<e>". -> array(id, for
-// mel_fetch: array(its number of the meta, season, episode) for a list of an anime numbered on (mel_cin_n; logged),
-// else null).
+// The id of the streams of S$s E$e of $mv (mel_rel_id; a movie: the id alone): "<id>:<s>:<e>"; an episode of the tail of
+// another title (tail of mel_movie) its pair there, "<tt>:<s>:<e>" (logged). -> array(id, for mel_fetch: array(its number
+// of the meta, season, episode) for a list of an anime numbered on (mel_cin_n; logged), else null).
 /**
  * @param MelMovie $mv
  * @param int $s
@@ -712,6 +778,11 @@ function mel_stream_ask($mv, $s, $e)
     $id = mel_rel_id($mv);
     if (!$mv['series'])
         return array($id, null);
+    if (isset($mv['tail']["$s:$e"]))
+    {
+        mel_log(sprintf('tail: S%02dE%02d is %s', $s, $e, $mv['tail']["$s:$e"]));
+        return array($mv['tail']["$s:$e"], null);
+    }
     $n = mel_cin_n($mv['cin'], $s, $e);
     if ($n > 0)
         mel_log(sprintf('cinemeta: S%02dE%02d is the episode %d', $s, $e, $n));

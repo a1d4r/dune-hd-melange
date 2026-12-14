@@ -1874,6 +1874,9 @@ function mel_movie_valid($m, $series)
     if (isset($m['own_card']) && $m['own_card'] === true)
         $mv['own_card'] = true;
     $mv['cin'] = mel_cin_valid(isset($m['cin']) ? $m['cin'] : null);
+    $tail = mel_tail_valid(isset($m['tail']) ? $m['tail'] : null);
+    if ($tail)
+        $mv['tail'] = $tail;
     $titles = mel_titles_valid(isset($m['titles']) ? $m['titles'] : null);
     if ($titles)
         $mv['titles'] = $titles;
