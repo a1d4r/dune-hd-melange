@@ -28,7 +28,8 @@
 //            (the label of the hint «› Переместить»: RIGHT takes a line; '' none), done (none: no line «Готово»):
 //            array('label', 'count' - «Выбрано: {n} из {m}», 'count_all' - optional, of a list with «all»: the count
 //            with no item checked, «Выбрано: все», 'act' - run after the close, its choice by mel_kp_done),
-//            one (optional: ENTER checks its line alone, on a checked one none checked - one choice or none),
+//            one (optional: ENTER checks its line alone, on a checked one none checked - one choice or none; its
+//            lines with no square, the check at the right of the one checked, as the picked item of a menu: tick),
 //            live (optional: the call of the screen on each change - a handle_user_input of the screen, sent as the
 //            post_action of the change of the check with kp_on, the JSON of the ids checked; the screen answers with
 //            its changes and those of mel_kp_renew - the counts, the head, the wall behind in the same change_gcomps;
@@ -256,14 +257,21 @@ function mel_kp_all_every($f)
  */
 function mel_kp_row($f, $l, $st, $all)
 {
+    // A list of one choice marks a line by the check at its right (tick), not by a square.
+    $one = !empty($f['desc']['one']);
     if ($l[0] === 'all')
-        return array('id' => MEL_KP . '_all', 'label' => isset($f['desc']['all']) ? (string) $f['desc']['all'] : '',
-            'state' => $st, 'check' => $all);
+    {
+        $r = array('id' => MEL_KP . '_all', 'label' => isset($f['desc']['all']) ? (string) $f['desc']['all'] : '',
+            'state' => $st);
+        return $one ? $r + array('tick' => $all) : $r + array('check' => $all);
+    }
     $it = $f['its'][$l[1]];
     $r = array('id' => mel_kp_row_id($l[1]), 'label' => (string) $it['label'], 'state' => $st);
     if ($l[0] === 'check')
-        return $r + array('check' => $f['on'][$l[1]], 'count' => isset($it['count']) ? (string) $it['count'] : '',
-            'dim' => !empty($it['dim']));
+    {
+        $r = $one ? $r + array('tick' => $f['on'][$l[1]]) : $r + array('check' => $f['on'][$l[1]]);
+        return $r + array('count' => isset($it['count']) ? (string) $it['count'] : '', 'dim' => !empty($it['dim']));
+    }
     foreach (array('icon', 'detail', 'value', 'key', 'way') as $o)
     {
         if (isset($it[$o]))
