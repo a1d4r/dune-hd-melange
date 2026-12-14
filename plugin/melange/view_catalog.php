@@ -54,6 +54,10 @@ define('MEL_CATV_SEARCHES', 3);
 // digits (not a hex digit: no rid of another row has it). By this form alone mel_catv_row_by_rid loads folders.php: an
 // operation of a row of the catalog does not.
 define('MEL_CATV_FOLD_RID', 'p');
+// The screens of the tab "Подборки" (view_folders.php, loaded by its callers here only for them): the tab under the
+// strip, its third part (tab_folders); a folder over it, "cat_fold:<id of the folder>".
+define('MEL_CATV_FOLDERS', 'cat_folders');
+define('MEL_CATV_FOLD', 'cat_fold:');
 // The screens of rows whose cat_logo of the opening is kept (mel_catv_logo_of).
 define('MEL_CATV_SCREENS', 16);
 // The main screens of rows the catalog keeps the addresses of (MelCat::$mains): of the two tabs and a new address.
@@ -112,7 +116,7 @@ define('MEL_CATV_DISK_WH', 32);
 // after a release of the plugin = v2 in the path and in card.ts.
 define('MEL_CATV_CARD', 'poster-cache/card/v1/');
 // The strip on top of the main screen, as the native top menu: the tabs "Movies" and "Series"
-// (rows by their type), the icons of search and settings of the shell. The id of its row; the
+// (rows by their type) and "Подборки" (its screen MEL_CATV_FOLDERS), the icons of search and settings of the shell. The id of its row; the
 // ids of its parts are "tab_<x>", no ':' (an id with one is a tile). A part in focus far right
 // scrolls the whole strip: on the device a part at 1606-1670 did not (its frame on the part), one
 // at 1640-1704 did. So the gear ends at 1660 and its frame, with the margins, at 1670.
@@ -1293,7 +1297,7 @@ function mel_catv_strip_rows($tab, $lang)
     // A label of 38 px is 38 high, the caps from 6 down to the baseline at 33: the baseline at
     // 83, ~150 of the screen as the native menu. "Series" 46 px right of the box of "Movies",
     // the words ~50 apart as in the native menu, in any language.
-    foreach (array('movie' => 'cat_tab_movies', 'series' => 'cat_tab_series') as $type => $key)
+    foreach (array('movie' => 'cat_tab_movies', 'series' => 'cat_tab_series', 'folders' => 'cat_tab_folders') as $type => $key)
     {
         $id = "tab_$type";
         $caption = mel_tr($lang, $key);
@@ -1350,6 +1354,17 @@ function mel_catv_strip_rows($tab, $lang)
         array(PluginRow::type => PLUGIN_ROW_TYPE_VGAP, PluginRow::height => 20, PluginRow::inactive_height => 50));
 }
 
+// The tab of the strip of a screen $from: of a main screen its type (mel_catv_tab), of the tab "Подборки" 'folders'; '':
+// a screen with no strip.
+/**
+ * @param string $from
+ * @return string
+ */
+function mel_catv_strip_tab($from)
+{
+    return $from === MEL_CATV_FOLDERS ? 'folders' : mel_catv_tab($from);
+}
+
 // The focus on the part $id of the strip, as the shell takes it after a switch of the tab.
 /**
  * @param string $id
@@ -1360,8 +1375,8 @@ function mel_catv_strip_sel($id)
     return "1\n0\n" . MEL_CATV_STRIP_HEADER . "\n" . MEL_CATV_STRIP . "\n$id\npri:1\n$id\n1\n1\n";
 }
 
-// The screen of the rows $defs from $from (mel_catv_rows_view) has the strip of the row titles (device r25): a main
-// screen, else two groups and more (a title of a row each): a search, an EPF of "TV" (mel_tv_views).
+// The screen of the rows $defs from $from (mel_catv_rows_view) has the strip of the row titles (device r25): a screen with
+// the strip (mel_catv_strip_tab), else two groups and more (a title of a row each): a search, an EPF of "TV" (mel_tv_views).
 /**
  * @param list<array<string, mixed>> $defs
  * @param string $from
@@ -1369,7 +1384,7 @@ function mel_catv_strip_sel($id)
  */
 function mel_catv_rows_titles($defs, $from)
 {
-    if (mel_catv_tab($from) !== '')
+    if (mel_catv_strip_tab($from) !== '')
         return true;
     $groups = 0;
     foreach ($defs as $def)
@@ -1378,7 +1393,7 @@ function mel_catv_rows_titles($defs, $from)
 }
 
 // The screen of the rows $defs. The key set of RowsFactory::pane r25, nulls too;
-// row_dup_map: a literal, the r24 API has no such constant. A main screen ($from): the strip
+// row_dup_map: a literal, the r24 API has no such constant. A screen with the strip ($from, mel_catv_strip_tab): the strip
 // first, above min_row_index_for_y2 (laid out from the top, the rows right under it while it
 // has the focus; under it the rows as before, the focused one on screen_y2).
 /**
@@ -1391,7 +1406,7 @@ function mel_catv_rows_titles($defs, $from)
 function mel_catv_rows_view($defs, $sel_state, $from, $tick = false)
 {
     $rows = array(array(PluginRow::type => PLUGIN_ROW_TYPE_VGAP, PluginRow::height => 10, PluginRow::inactive_height => 10));
-    $tab = mel_catv_tab($from);
+    $tab = mel_catv_strip_tab($from);
     if ($tab !== '')
         $rows = array_merge($rows, mel_catv_strip_rows($tab, mel_catv_ui_lang()));
     // The first title of the rows.
@@ -1495,7 +1510,8 @@ function mel_catv_screen_of($from)
 function mel_catv_is_screen($media_url)
 {
     return mel_catv_is_main($media_url) || strpos($media_url, 'cat_grid:') === 0 || strpos($media_url, 'cat_search:') === 0 ||
-        mel_mlv_is_screen($media_url) || $media_url === MEL_TSL_URL;
+        mel_mlv_is_screen($media_url) || $media_url === MEL_TSL_URL || $media_url === MEL_CATV_FOLDERS ||
+        strpos($media_url, MEL_CATV_FOLD) === 0;
 }
 
 /**
@@ -1514,6 +1530,11 @@ function mel_catv_folder_view($media_url, $sel_state)
         return mel_mlv_view($media_url, $sel_state);
     if ($media_url === MEL_TSL_URL)
         return mel_tsl_view();
+    if ($media_url === MEL_CATV_FOLDERS || strpos($media_url, MEL_CATV_FOLD) === 0)
+    {
+        require_once dirname(__FILE__) . '/view_folders.php';
+        return mel_fv_view($media_url, $sel_state);
+    }
     return mel_catv_main_view($media_url, $sel_state);
 }
 
@@ -2115,7 +2136,7 @@ function mel_catv_grid_item($rid, $t, $lang)
 
 // The row of a rid from the saved manifest, or the row of the pick chosen last (mel_pick_state: pick.json after a restart
 // of php_server; its wall restored from the copy of its first page, mel_catv_list_restore), or null. A rid of a row of a
-// folder (mel_catv_is_fold_rid): of folders.php (mel_fold_row_by_rid), loaded here for it only.
+// folder (mel_catv_is_fold_rid): of folders.php (mel_fold_row_by_rid), loaded here (by view_folders.php) for it only.
 /**
  * @param string $rid
  * @return MelCatRow|null
@@ -2124,7 +2145,7 @@ function mel_catv_row_by_rid($rid)
 {
     if (mel_catv_is_fold_rid($rid))
     {
-        require_once dirname(__FILE__) . '/folders.php';
+        require_once dirname(__FILE__) . '/view_folders.php';
         return mel_fold_row_by_rid($rid);
     }
     $copy = mel_cat_manifest_copy();
@@ -3031,10 +3052,11 @@ function mel_catv_all_open($url)
     return mel_catv_open_act($url, $list ? $list['st']['row']['name'] : mel_tr(mel_catv_lang(), 'cat_title'));
 }
 
-// ENTER on the part $id of the strip of the main screen $from. A tab not active: the screen of its
-// type in place of this one (erase_count 1: Back does not grow), the active one: nothing; $up (its
-// item of POP UP, mel_catv_menu): the active one too, the focus up on it. From an EPF of the tab "TV" (POP UP
-// there, mel_tv_menu) the main screen of the tab over the main screen of the shell: no screen of Melange under it.
+// ENTER on the part $id of the strip of the screen $from (mel_catv_strip_tab: a main screen, the tab "Подборки"). A tab
+// not active: its screen (of its type; "Подборки" MEL_CATV_FOLDERS) in place of this one (erase_count 1: Back does not
+// grow), the active one: nothing; $up (its item of POP UP, mel_catv_menu): the active one too, the focus up on it. From
+// an EPF of the tab "TV" (POP UP there, mel_tv_menu) the screen of the tab over the main screen of the shell: no screen of
+// Melange under it.
 // The icons: the dialog of a search, the settings screen and the screens "Продолжить", "Мой список", «Коллекция»,
 // «Что посмотреть»; "На TorrServer" by its input of its own (mel_tsl_open_act: «Подождите» sooner); each over an EPF too.
 /**
@@ -3060,19 +3082,22 @@ function mel_catv_strip_enter($id, $from, $up = false)
     if ($id === 'tab_pick')
         return mel_pk_open($from);
     $tab = strval(substr($id, strlen('tab_')));
-    if ($tab !== 'movie' && $tab !== 'series')
+    if (!in_array($tab, array('movie', 'series', 'folders'), true))
         return null;
+    $url = $tab === 'folders' ? MEL_CATV_FOLDERS : mel_catv_main_url($tab);
     if (mel_tv_is_from($from))
-        return mel_catv_open_act(mel_catv_main_url($tab), '%tr%plugin_caption');
-    if (!mel_catv_is_main($from) || (!$up && $tab === mel_catv_tab($from)))
+        return mel_catv_open_act($url, '%tr%plugin_caption');
+    $on = mel_catv_strip_tab($from);
+    if ($on === '' || (!$up && $tab === $on))
         return null;
-    return mel_replace_act(mel_catv_main_url($tab), '%tr%plugin_caption');
+    return mel_replace_act($url, '%tr%plugin_caption');
 }
 
-// POP UP of the screen $from. A main screen: the parts of the strip, as ENTER on them (cat_part), so
-// the strip is at hand anywhere, with icons of the shell (the search and the setup as on the strip), then «Отправить
-// лог» (mel_slog_menu_item);
-// on a header above them "Configure list…" and a separator (mel_catv_rows_menu_items), on a tile of a
+// POP UP of the screen $from. A screen with the strip (mel_catv_strip_tab): the parts of the strip, as ENTER on them
+// (cat_part), so the strip is at hand anywhere, with icons of the shell (the search and the setup as on the strip), then
+// «Отправить лог» (mel_slog_menu_item);
+// on a header of a main screen above them "Configure list…" and a separator (mel_catv_rows_menu_items; not on the tab
+// "Подборки": the file of the folders sets its rows), on a tile of a
 // title its items and a separator (mel_catv_tile_menu). Else (the results of a search, "Show all") the items of a tile
 // alone, no separator; none: nothing.
 /**
@@ -3094,14 +3119,15 @@ function mel_catv_menu($in, $from)
         $item = mel_catv_in($in, 'selected_media_url');
     // A header in focus: no tile (on the screen "Мой список" the import still).
     $items = mel_catv_tile_menu($hid === '' ? $item : '', $from, $lang);
-    if ($tab === '')
+    if (mel_catv_strip_tab($from) === '')
     {
         return $items ? array(
             GuiAction::handler_string_id => SHOW_POPUP_MENU_ACTION_ID,
             GuiAction::data => array(ShowPopupMenuActionData::menu_items => $items)) : null;
     }
     // On a header "Configure list…" and its separator (mel_catv_rows_menu_items), then the parts of the strip.
-    $screen = array_merge(mel_catv_rows_menu_items($hid, $tab, $from, $lang), array_values(mel_catv_part_items($from, $lang)));
+    $screen = array_merge($tab !== '' ? mel_catv_rows_menu_items($hid, $tab, $from, $lang) : array(),
+        array_values(mel_catv_part_items($from, $lang)));
     $screen[] = mel_slog_menu_item($from, $lang);
     return array(
         GuiAction::handler_string_id => SHOW_POPUP_MENU_ACTION_ID,
@@ -3153,6 +3179,13 @@ function mel_catv_enter($in)
     // A stub of "Show all": row<k>.<j>.
     if (strpos($id, 'stub:') === 0 || strpos($id, 'empty:') === 0 || mel_mlv_is_hint($id) || preg_match('/^row[0-9]+\.[0-9]+$/D', $id))
         return null;
+    // A tile of the tab "Подборки" or of a folder (view_folders.php): a folder "fold:<id>", a franchise "fr:<rid>".
+    list(, $bare) = mel_catv_id_mode($id);
+    if (preg_match('/^(?:fold|fr):/', $bare))
+    {
+        require_once dirname(__FILE__) . '/view_folders.php';
+        return mel_fv_enter($bare, mel_catv_in($in, 'from'));
+    }
     // A tile of "На TorrServer": not a title of the catalog; its errors over the screen of it.
     if (mel_tsl_is_tile($id))
         return mel_tsl_enter($id, mel_catv_in($in, 'from'));

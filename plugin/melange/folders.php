@@ -5,8 +5,8 @@
 // Needs main.php (mel_http_get, mel_log, mel_write_file, mel_data_dir, mel_tr), parse.php (mel_str, mel_arr, mel_cut),
 // catalog.php (mel_http_get_req, mel_cat_fresh_since, MEL_CAT_TMDB), view_catalog.php (MelCat, mel_catv_rid), pick.php
 // (mel_pick_row, mel_pick_genres). PHP 5.3.6, firmware API only. Types in the PHPDoc
-// (MelFoldGroup and others): phpstan-types.neon of the repository. Loaded lazily by its callers (require_once), not by
-// main.php: its 130 KB would leave a big reply of streams no room under memory_limit (melange_main_test.php).
+// (MelFoldGroup and others): phpstan-types.neon of the repository. Loaded lazily by view_folders.php (the one entry of its callers,
+// require_once), not by main.php: its 130 KB would leave a big reply of streams no room under memory_limit (melange_main_test.php).
 
 define('MEL_FOLD_URL', 'https://aiometadata.kompotik.com/folders/v2.json');
 // A bigger reply is a failure: 82 KB on 13.12.2026.
@@ -516,6 +516,27 @@ function mel_fold_row_by_rid($rid)
         return null;
     $r = explode("\n", $rows[$rid], 4);
     return mel_fold_pick_row($r[0], $r[1], MEL_FOLD_SID . $r[1], $r[3], $r[2]);
+}
+
+// The folder $id of the copy of the file (of any age, no request; the first of the id), null none: the screen of a folder
+// "cat_fold:<id>" (view_folders.php), ENTER on its tile.
+/**
+ * @param string $id
+ * @return MelFoldFolder|null
+ */
+function mel_fold_by_id($id)
+{
+    $c = mel_fold_copy();
+    $groups = $c ? mel_fold_parse($c['body']) : null;
+    foreach ($groups ? $groups : array() as $grp)
+    {
+        foreach ($grp['items'] as $it)
+        {
+            if ($it['kind'] === 'folder' && $it['id'] === $id)
+                return $it;
+        }
+    }
+    return null;
 }
 
 // The rows of the folders and the franchises of the copy of the file in the language $lang by rid, each "<type>\n<blob>\n
