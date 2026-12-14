@@ -12,16 +12,16 @@
 // alone (no meta asked a step). No name of the franchise, no count of its parts (owner 04.12 and 06.12.2026). No
 // button: the wall l under the panel (owner 14.12.2026: the button «Продолжить» went to the first part by year, the
 // panel showed another); opened anew, the focus on the tile of the first part by year not watched (mel_coll_fr_next,
-// begun too), all watched - on the first tile. No tile at all: «Нет фильмов франшизы на диске» in the place of the wall (mel_cv_nothing), RETURN back. The
-// movies of the
-// franchise not on the disk: those of the server (mel_cm_parts of tmdb.collection.<n> of the c_id TheMovieDB_<n> of the
-// index), dim with «Нет на диске» at their places by year; ENTER on one - its own card (mel_card_enter, as a tile of
-// the catalog). Asked as the own card asks its rows of posters: on r24 as the screen opens (MEL_CM_ROW_LIMIT s at most),
-// from r25 by the timer of the screen (MEL_OC_TICK_MS after it is shown, then the screen anew of memory, the same
-// focus); in memory (a failure too, for its ttl) - at once, no timer. No reply: the parts on the disk alone, a line of
-// the log. The movies of the server a screen was built with are kept for its life (MelCvFr::$srv: the keys see the
-// view they were drawn of when the memory of mel_cm_more_get is gone), let go by RETURN (mel_cv_close). RETURN: back
-// to the collection, on the tile of the franchise as it was (its screen is under this one).
+// begun too), all watched - on the first tile. No tile at all: «Нет фильмов франшизы на диске» in the place of the wall
+// (mel_cv_nothing), RETURN back. The movies of the franchise not on the disk: those of the server (mel_cm_parts of
+// tmdb.collection.<n> of the c_id TheMovieDB_<n> of the index), dim with «Нет на диске» at their places by year; ENTER
+// on one - its own card (mel_card_enter, as a tile of the catalog). Asked as the own card asks its rows of posters: on
+// r24 as the screen opens (MEL_CM_ROW_LIMIT s at most), from r25 by the timer of the screen (MEL_OC_TICK_MS after it is
+// shown, then the screen anew of memory, the same focus); in memory (a failure too, for its ttl) - at once, no timer.
+// No reply: the parts on the disk alone, a line of the log. The movies of the server a screen was built with are kept
+// for its life (MelCvFr::$srv: the keys see the view they were drawn of when the memory of mel_cm_more_get is gone),
+// let go by RETURN (mel_cv_close). RETURN: back to the collection, on the tile of the franchise as it was (its screen
+// is under this one).
 // Needs view_coll.php, view_coll_wall.php (mel_cv_desc, mel_cv_title), collection.php (mel_coll_fr_view),
 // card_more.php (mel_cm_parts, mel_cm_parts_key, mel_cm_more_get), view_catalog_info.php
 // (mel_catv_c1_places, mel_catv_hist_row, mel_catv_hist_slot), view_catalog.php (mel_catv_c1, mel_catv_card),

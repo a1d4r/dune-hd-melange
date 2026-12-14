@@ -502,7 +502,7 @@ function mel_cv_marks_on($v, $st)
 // The blocks of the head of the screen of state $st of view $v and their gaps, the last the one before the wall: the
 // title «Коллекция», -m- the row of the buttons (mel_cv_head_row), -xs- the line of the files of no card when there are
 // some (mel_cv_unknown_line: the wall lower by it), -l-; of the screen of a franchise mel_cv_fr_head_blocks (from the
-// line content, the panel of the part over the button).
+// line content, the panel of the part over the wall, no button).
 /**
  * @param MelCollView $v
  * @param MelCvState $st
