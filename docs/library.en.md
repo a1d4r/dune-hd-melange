@@ -50,9 +50,9 @@ All movies and series from your disk on one wall of posters, with a filter and a
 
    <img src="../screenshots/library-collection-search.jpg" alt="Collection with the chip Search: star: 15 of 832, Stardust, Star Wars, Star Trek on the wall" width="100%">
 
-6. The parts of a franchise are one tile with the number of parts. **ENTER** on it opens its parts by year, with the details of the part in focus above them, as in the catalog. "Continue" plays the first part you haven't watched; parts that aren't on the disk are dim, with "Not on disk". To see the parts as separate tiles on the wall, pick "Franchises as separate films" in POP UP.
+6. The parts of a franchise are one tile with the number of parts. **ENTER** on it opens its parts by year, with the details of the part in focus above them, as in the catalog. The cursor starts on the first part you haven't watched. Parts that aren't on the disk are dim, with "Not on disk". To see the parts as separate tiles on the wall, pick "Franchises as separate films" in POP UP.
 
-   <img src="../screenshots/library-collection-franchise.jpg" alt="The Terminator franchise screen: focus on Terminator 2: Judgment Day, the button Continue: Terminator above the wall, the third part dim with Not on disk" width="100%">
+   <img src="../screenshots/library-collection-franchise.jpg" alt="The Terminator franchise screen: focus on Terminator 2: Judgment Day with its details above the parts, titles of up to two lines and years under the tiles, the third part dim with Not on disk" width="100%">
 
 ## If it didn't work
 

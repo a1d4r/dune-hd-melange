@@ -309,24 +309,27 @@ class MelKitLayout
     // "Show.S01.2160p.WEB-DL" wraps at its dots and dashes; an address cut to
     // its host or a host alone (mel_short_urls: "(https://host/…):", "url=HTTPS://host")
     // is not broken; a dash " — " does not start a line; a word wider than
-    // a line by characters. A line has no spaces at its ends. More than $n
-    // lines: the last ends with "…".
+    // a line by characters ($whole: a line of its own, cut with "…" - the
+    // caption of a poster, owner 14.12.2026: «Неприкасаем…», not «Неприкасаемы /
+    // е»). A line has no spaces at its ends. More than $n lines: the last ends
+    // with "…".
     /**
      * @param string $s
      * @param int $px
      * @param string $face
      * @param int $w
      * @param int $n
+     * @param bool $whole
      * @return list<string>
      */
-    public static function wrap($s, $px, $face, $w, $n)
+    public static function wrap($s, $px, $face, $w, $n, $whole = false)
     {
-        list($lines) = self::wrapped($s, $px, $face, $w, $n);
+        list($lines) = self::wrapped($s, $px, $face, $w, $n, 0, $whole);
         return $lines;
     }
 
     // The lines of wrap() and whether the text was cut there (more than $n lines: the last ends with "…", $room
-    // narrower: the place of what follows "…" on it, text_at's full).
+    // narrower: the place of what follows "…" on it, text_at's full; $whole: a word wider than a line cut on its line).
     /**
      * @param string $s
      * @param int $px
@@ -334,14 +337,18 @@ class MelKitLayout
      * @param int $w
      * @param int $n
      * @param int $room
+     * @param bool $whole
      * @return array{list<string>, bool}
      */
-    private static function wrapped($s, $px, $face, $w, $n, $room = 0)
+    private static function wrapped($s, $px, $face, $w, $n, $room = 0, $whole = false)
     {
         // Lines and what joins each to the next: ' ' after a space, '' after
         // a separator or inside a word.
         $lines = array();
         $join = array();
+        $cut = false;
+        // The lines of a word cut ($whole): their places.
+        $words = array();
         if ($n < 1)
             return array($lines, false);
         // Runs of white space (U+2028, U+3000 too) as one space; a no-break space (U+00A0, «В избранное») stays: no
@@ -393,6 +400,14 @@ class MelKitLayout
                 $join[] = $ct > 0 ? ' ' : '';
                 $cur = '';
             }
+            if ($whole && $vw > $w)
+            {
+                $lines[] = self::ell($vis, $px, $face, $w);
+                $join[] = ' ';
+                $cut = $words[count($lines) - 1] = true;
+                $cw = $ct = 0;
+                continue;
+            }
             while ($vw > $w && count($lines) <= $n)
             {
                 $c = self::chars($vis);
@@ -415,11 +430,12 @@ class MelKitLayout
             $join[] = ' ';
         }
         if (count($lines) <= $n)
-            return array($lines, false);
-        // The last line with the start of the next: cut, it ends with "…".
-        $last = $lines[$n - 1] . $join[$n - 1] . $lines[$n];
+            return array($lines, $cut);
+        // The last line with the start of the next: cut, it ends with "…" (a word cut there: the word alone).
+        $last = isset($words[$n - 1]) ? mb_substr($lines[$n - 1], 0, -1, 'UTF-8') :
+            $lines[$n - 1] . $join[$n - 1] . $lines[$n];
         $lines = array_slice($lines, 0, $n - 1);
-        $lines[] = self::cut($last, $px, $face, $w - $room);
+        $lines[] = isset($words[$n - 1]) ? self::ell($last, $px, $face, $w - $room) : self::cut($last, $px, $face, $w - $room);
         return array($lines, true);
     }
 
@@ -597,7 +613,7 @@ class MelKitLayout
         if (!isset($o['w']))
             return array(array($s), false);
         if ($n > 1)
-            return self::wrapped($s, $px, $face, (int) $o['w'], $n, $room);
+            return self::wrapped($s, $px, $face, (int) $o['w'], $n, $room, !empty($o['whole']));
         $one = self::cut($s, $px, $face, (int) $o['w']);
         if ($one !== $s && $room)
             $one = self::ell($s, $px, $face, (int) $o['w'] - $room);
@@ -609,8 +625,9 @@ class MelKitLayout
     // to a pixel of the baseline, starting at $x. $o: face (MEL_K_FACE_*, default regular); w, the width
     // it may take (cut with "…"; with lines, wrapped); lines, the most lines
     // (default 1: a label each, the step $px + ls; without w logged, one
-    // line); ls, line_spacing (default 0); id (of a line: id_<n> when
-    // lines > 1). $s a list: its lines as given (wrapped by the caller's
+    // line); ls, line_spacing (default 0); whole (with lines > 1: a word
+    // wider than w cut with "…" on its line, not by characters, wrap's
+    // $whole); id (of a line: id_<n> when lines > 1). $s a list: its lines as given (wrapped by the caller's
     // rule: wrap_items, wrap_groups), each cut to w if given; lines unused.
     // The item has cut (true) when the text was cut by w or lines. full (a
     // string $s): array(icon, size, colour) - cut, the last line narrower by
