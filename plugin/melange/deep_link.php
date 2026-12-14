@@ -15,8 +15,8 @@
 // Needs main.php, catalog.php, catalog_card.php, card_meta.php, view_card.php, view_card_series.php, view_card_lib.php
 // (mel_oc_lib_pick; mel_oc_lib, mel_oc_lib_shown of mel_lib_win_card), view_catalog.php, view_person.php, continue.php
 // (mel_cp_items), view_ts.php (MEL_TSL_URL, mel_tsl_on), ts_row.php (mel_tsr_tiles), disk_row.php (mel_disk_titles),
-// view_coll.php (mel_cv_open, MEL_CV_URL), view_coll_fr.php (MEL_CV_FR_URL), view_coll_wall.php (mel_cv_title),
-// collection.php (mel_coll_fr_view), view_pick.php (mel_pk_open), source_profiles.php.
+// view_coll.php (mel_cv_open, MEL_CV_URL), view_coll_fr.php (mel_cv_fr_of_tmdb, mel_cv_fr_open,
+// mel_cv_fr_title), collection.php (mel_coll_fr_view), view_pick.php (mel_pk_open), source_profiles.php.
 // PHP 5.3.6, firmware API only. Types in the PHPDoc: phpstan-types.neon of the repository.
 
 // The targets: fn - the handler of the link; id - the fields of an id it takes, exactly one of them given (none: no
@@ -47,7 +47,7 @@ function mel_dl_targets()
 // none" (lacking), "<field>: not taken" (by the target), '' for none; the fields, '' for one not given). No value
 // logged. q, the text of a search: 1-MEL_CAT_QUERY_MAX characters of UTF-8, no control ones, not blank. src, a source:
 // the id or the name of a profile (mel_dl_src), of UTF-8, no control characters, room for spaces at the ends; empty -
-// not given.
+// not given. tmdb of coll_fr, a collection: no leading 0 (mel_cv_fr_of_tmdb; "010" - another franchise, none).
 /**
  * @param stdClass $in
  * @return array{string, MelDlLink}
@@ -90,6 +90,8 @@ function mel_dl_parse($in)
         if ($q[$k] === '')
             return array("$k: none", $q);
     }
+    if ($q['to'] === 'coll_fr' && $q['tmdb'][0] === '0')
+        return array('tmdb', $q);
     return array('', $q);
 }
 
@@ -479,20 +481,18 @@ function mel_dl_coll($q)
     return mel_cv_open('', $q['type']);
 }
 
-// to=coll_fr: the screen of the franchise of the collection of TMDB tmdb, "coll_fr:TheMovieDB_<tmdb>" (the c_id the
-// index of the Dune has), as ENTER on its tile of «Коллекция» opens it: the caption its name when the collection has
-// it (mel_coll_fr_view of no movies of the server), else of the plugin; none on the disk - the screen says so
-// (coll_fr_none).
+// to=coll_fr: the screen of the franchise of the collection of TMDB tmdb (mel_cv_fr_of_tmdb), as ENTER on its tile of
+// «Коллекция» opens it (mel_cv_fr_open): the caption its name when the collection has it (mel_coll_fr_view of no movies
+// of the server), else of the plugin. None on the disk - the movies of the franchise of the server; none of them
+// either - the screen says so (coll_fr_none).
 /**
  * @param MelDlLink $q
  * @return MelAction
  */
 function mel_dl_coll_fr($q)
 {
-    $c = "c:TheMovieDB_{$q['tmdb']}";
-    $v = mel_coll_fr_view($c, array());
-    return mel_catv_open_act(MEL_CV_FR_URL . substr($c, 2),
-        isset($v['fr'][$c]) ? mel_cv_title($v['fr'][$c]['title']) : '%tr%plugin_caption');
+    $c = mel_cv_fr_of_tmdb($q['tmdb']);
+    return mel_cv_fr_open($c, mel_cv_fr_title(mel_coll_fr_view($c, array()), $c));
 }
 
 // to=pick: «Что посмотреть» (mel_pk_open), as its part of the strip opens it (the first way in - the panel «Подобрать»).

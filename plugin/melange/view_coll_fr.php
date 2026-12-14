@@ -67,6 +67,39 @@ function mel_cv_fr_coll($c)
     return preg_match('/^c:TheMovieDB_([1-9][0-9]{0,9})$/D', $c, $m) ? mel_cm_parts_key("tmdb.collection.$m[1]") : '';
 }
 
+// The franchise ("c:<c_id>") of the collection of TMDB $n (digits, no leading 0): the c_id TheMovieDB_<n> the index of
+// the Dune has, as mel_cv_fr_coll reads it.
+/**
+ * @param string $n
+ * @return string
+ */
+function mel_cv_fr_of_tmdb($n)
+{
+    return "c:TheMovieDB_$n";
+}
+
+// The address of the screen of franchise $c ("c:<c_id>" -> "coll_fr:<c_id>"; mel_cv_fr_key the other way).
+/**
+ * @param string $c
+ * @return string
+ */
+function mel_cv_fr_url($c)
+{
+    return MEL_CV_FR_URL . substr($c, 2);
+}
+
+// The open of the screen of franchise $c over the one in focus, caption $title (mel_cv_fr_title): ENTER on its tile
+// of the collection, the link to=coll_fr.
+/**
+ * @param string $c
+ * @param string $title
+ * @return MelAction
+ */
+function mel_cv_fr_open($c, $title)
+{
+    return mel_catv_open_act(mel_cv_fr_url($c), $title);
+}
+
 // The movies of franchise $c on the server (mel_cm_parts: by the date out, the filter of the catalog, MEL_CM_PARTS_MAX
 // at most): of memory, or asked now when $ask (MEL_CM_ROW_LIMIT s); not in memory and not asked - null (the timer asks
 // them); no id on the server - none. A failure: none, a line of the log.
@@ -114,19 +147,20 @@ function mel_cv_fr_hold($url, $c, $ask)
  */
 function mel_cv_fr_view($c)
 {
-    $url = MEL_CV_FR_URL . substr($c, 2);
+    $url = mel_cv_fr_url($c);
     return mel_coll_fr_view($c, isset(MelCvFr::$srv[$url]) ? MelCvFr::$srv[$url] : array());
 }
 
-// The name of the franchise of view $v of screen state $st (one line, '-' none): the caption of its screen.
+// The caption of the screen of franchise $c of view $v: its name (one line, mel_cv_title) when $v has the franchise,
+// else (none of it on the disk: the movies of the server alone, or none) that of the plugin.
 /**
  * @param MelCollView $v
- * @param MelCvState $st
+ * @param string $c
  * @return string
  */
-function mel_cv_fr_title($v, $st)
+function mel_cv_fr_title($v, $c)
 {
-    return mel_cv_title(isset($v['fr'][$st['fr']]) ? $v['fr'][$st['fr']]['title'] : '');
+    return isset($v['fr'][$c]) ? mel_cv_title($v['fr'][$c]['title']) : '%tr%plugin_caption';
 }
 
 // The blocks of the head of the screen of a franchise of view $v in state $st and their gaps (as mel_cv_head_blocks),
@@ -340,7 +374,7 @@ function mel_cv_fr_load($url, $S, $raw)
     if (!$v['srv'] && !$v['own'])
         return null;
     MelCvFr::$load[$url] = $raw;
-    return mel_replace_act($url, mel_cv_fr_title($v, $S));
+    return mel_replace_act($url, mel_cv_fr_title($v, $S['fr']));
 }
 
 // POP UP of the screen of a franchise of view $v in state $st (screen $url): on a part on the disk of a pair the items

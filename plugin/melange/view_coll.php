@@ -1464,7 +1464,7 @@ function mel_cv_input($in, $control)
         if (is_string($it))
         {
             mel_log('collection screen: ENTER on a franchise, its screen');
-            return mel_catv_open_act(MEL_CV_FR_URL . substr($it, 2), mel_cv_title($v['fr'][$it]['title']));
+            return mel_cv_fr_open($it, mel_cv_fr_title($v, $it));
         }
         return mel_disk_enter($v['recs'][$it]['mid'], $lang);
     }
