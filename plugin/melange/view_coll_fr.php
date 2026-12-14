@@ -9,11 +9,10 @@
 // and that line in the group fr_info of one height whatever the part (mel_cv_fr_info_h: the wall under it does not
 // move), the card of the server of the part (fanart and logo, mel_catv_card) the background of
 // the top of the screen (mel_cv_fr_back) - a step changes these three (mel_cv_fr_changes), of the data of the view
-// alone (no meta asked a step). No name of the franchise, no count of its parts (owner 04.12 and 06.12.2026). Under the
-// panel the button «Продолжить: <часть>» (xs under the panel, s over the wall; the owner 04.12.2026: s each side - the
-// wall within the line bottom) - the first part by year not watched (mel_coll_fr_next), the panel on it while the
-// focus is on the button (its bar and «Осталось» in the line of the history); all watched: no button, the focus on the
-// wall. No tile at all: «Нет фильмов франшизы на диске» in the place of the wall (mel_cv_nothing), RETURN back. The
+// alone (no meta asked a step). No name of the franchise, no count of its parts (owner 04.12 and 06.12.2026). No
+// button: the wall l under the panel (owner 14.12.2026: the button «Продолжить» went to the first part by year, the
+// panel showed another); opened anew, the focus on the tile of the first part by year not watched (mel_coll_fr_next,
+// begun too), all watched - on the first tile. No tile at all: «Нет фильмов франшизы на диске» in the place of the wall (mel_cv_nothing), RETURN back. The
 // movies of the
 // franchise not on the disk: those of the server (mel_cm_parts of tmdb.collection.<n> of the c_id TheMovieDB_<n> of the
 // index), dim with «Нет на диске» at their places by year; ENTER on one - its own card (mel_card_enter, as a tile of
@@ -23,8 +22,8 @@
 // the log. The movies of the server a screen was built with are kept for its life (MelCvFr::$srv: the keys see the
 // view they were drawn of when the memory of mel_cm_more_get is gone), let go by RETURN (mel_cv_close). RETURN: back
 // to the collection, on the tile of the franchise as it was (its screen is under this one).
-// Needs view_coll.php, view_coll_wall.php (mel_cv_desc, mel_cv_title), collection.php (mel_coll_fr_view,
-// mel_coll_fr_next), card_more.php (mel_cm_parts, mel_cm_parts_key, mel_cm_more_get), view_catalog_info.php
+// Needs view_coll.php, view_coll_wall.php (mel_cv_desc, mel_cv_title), collection.php (mel_coll_fr_view),
+// card_more.php (mel_cm_parts, mel_cm_parts_key, mel_cm_more_get), view_catalog_info.php
 // (mel_catv_c1_places, mel_catv_hist_row, mel_catv_hist_slot), view_catalog.php (mel_catv_c1, mel_catv_card),
 // catalog.php (mel_cat_tile),
 // view_coll_pick.php (mel_cv_genre_label), library.php (mel_lib_genres, mel_lib_tile_file), view_card_lib.php
@@ -129,48 +128,9 @@ function mel_cv_fr_title($v, $st)
     return mel_cv_title(isset($v['fr'][$st['fr']]) ? $v['fr'][$st['fr']]['title'] : '');
 }
 
-// The button of the screen of a franchise in language $lang: «Продолжить: <часть>» of the part to watch of view $v
-// (mel_coll_fr_next), the label cut with "…" to the width of the wall; all watched - none.
-/**
- * @param MelCollView $v
- * @param MelCvState $st
- * @param string $lang
- * @return list<MelCvBtn>
- */
-function mel_cv_fr_btns($v, $st, $lang)
-{
-    $i = mel_coll_fr_next($v, $st['fr']);
-    if ($i < 0)
-        return array();
-    $l = MelKit::wall_list();
-    $label = str_replace('{t}', mel_cv_title($v['recs'][$i]['title']), mel_tr($lang, 'coll_continue'));
-    // The room of the label: the wall less the button of a label 'x' with the width of 'x' back.
-    $b = array('id' => 'continue', 'label' => 'x', 'icon' => 'k_icon_play', 'line' => false);
-    $room = $l['w'] - mel_cv_btn_w($b) + MelKit::w('x', MEL_K_PX_ROW);
-    $b['label'] = MelKit::cut($label, MEL_K_PX_ROW, MEL_K_FACE_REGULAR, $room);
-    return array($b);
-}
-
-// The group coll_btns of the screen of a franchise of view $v in state $st: the button (mel_cv_fr_btns; in focus when
-// the focus is on it), no bar under it (owner 04.12.2026: the panel has the bar of its part); no button - null.
-/**
- * @param MelCollView $v
- * @param MelCvState $st
- * @param string $lang
- * @return MelKitItem|null
- */
-function mel_cv_fr_head_row($v, $st, $lang)
-{
-    $btns = mel_cv_fr_btns($v, $st, $lang);
-    return $btns ? MelKit::group('coll_btns', mel_cv_btn_item($btns[0], $st['z'] === 'btn' ? 'focus' : '')) : null;
-}
-
 // The blocks of the head of the screen of a franchise of view $v in state $st and their gaps (as mel_cv_head_blocks),
-// from the line content: the group fr_info of the panel ($info; null - that of the part of $st, mel_cv_fr_pane), -xs-
-// the button (mel_cv_fr_head_row), -s- the posters of the wall (owner 04.12.2026: s, not m, round the button; xs over
-// it since the panel of the part is there - the titles and years under the posters within the line bottom, spec §1
-// (г); gaps of the rhythm alone, the ring of the focus in the gap under the button); no button: the wall l under the
-// panel (the ring m from it at least).
+// from the line content: the group fr_info of the panel ($info; null - that of the part of $st, mel_cv_fr_pane), -l-
+// the posters of the wall (the ring m from it at least).
 /**
  * @param MelCollView $v
  * @param MelCvState $st
@@ -182,12 +142,11 @@ function mel_cv_fr_head_blocks($v, $st, $lang, $info = null)
 {
     if ($info === null)
         list(, $info) = mel_cv_fr_pane($v, mel_cv_fr_at($v, $st), $lang);
-    $row = mel_cv_fr_head_row($v, $st, $lang);
-    return $row !== null ? array(array($info, $row), array('xs', 's')) : array(array($info), array('l'));
+    return array(array($info), array('l'));
 }
 
-// The item of view $v whose part the panel of the screen of a franchise in state $st shows: on the button the part it
-// goes on with (mel_coll_fr_next), on the wall the tile in focus; none (no tile) - null.
+// The item of view $v whose part the panel of the screen of a franchise in state $st shows: the tile in focus; none (no
+// tile) - null.
 /**
  * @param MelCollView $v
  * @param MelCvState $st
@@ -195,11 +154,6 @@ function mel_cv_fr_head_blocks($v, $st, $lang, $info = null)
  */
 function mel_cv_fr_at($v, $st)
 {
-    if ($st['z'] === 'btn')
-    {
-        $i = mel_coll_fr_next($v, $st['fr']);
-        return $i >= 0 ? $i : null;
-    }
     $at = mel_cv_on_tile($v, $st);
     return $at >= 0 ? $v['items'][$at] : null;
 }
@@ -390,7 +344,7 @@ function mel_cv_fr_load($url, $S, $raw)
 
 // POP UP of the screen of a franchise of view $v in state $st (screen $url): on a part on the disk of a pair the items
 // of a title of the catalog (mel_catv_tile_menu, as on the wall of the collection: of no IMDb and no TMDB those of the
-// row), none of the screen; on a movie not on the disk, a part of no item of a title (a pair none), the button: none.
+// row), none of the screen; on a movie not on the disk, a part of no item of a title (a pair none): none.
 /**
  * @param string $url
  * @param MelCvState $st
