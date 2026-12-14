@@ -6,14 +6,17 @@
 // as its "Watch" or ENTER on an episode (mel_oc_watch), nothing started, of source src if given (as "Смотреть из…");
 // dune_card - the card of the Dune (file_movie); person - the page of a person (view_person.php); search - the results
 // of a search of the catalog by the text, no dialog; tab - the catalog at a tab; row - "Show all" of a row of a tab by
-// its number on the screen. A value off its pattern, a field the target does not take, one it lacks: a line of the
-// log, no screen. Each call: a line of the log with the target and the ids. The same card of the ids for "Continue" of
-// the native with a copy on the disk to choose (mel_lib_win_card, playback_lib.php), and for "Melange" of "Play..." of
-// the card of the Dune (mel_sup_card, the supplier aicard).
+// its number on the screen; coll - «Коллекция», of a type picked if given (as "Show all" of the row "На диске");
+// coll_fr - the screen of the franchise of a collection of TMDB, as ENTER on its tile; pick - «Что посмотреть». A value
+// off its pattern, a field the target does not take, one it lacks: a line of the log, no screen. Each call: a line of
+// the log with the target and the ids. The same card of the ids for "Continue" of the native with a copy on the disk to
+// choose (mel_lib_win_card, playback_lib.php), and for "Melange" of "Play..." of the card of the Dune (mel_sup_card,
+// the supplier aicard).
 // Needs main.php, catalog.php, catalog_card.php, card_meta.php, view_card.php, view_card_series.php, view_card_lib.php
 // (mel_oc_lib_pick; mel_oc_lib, mel_oc_lib_shown of mel_lib_win_card), view_catalog.php, view_person.php, continue.php
 // (mel_cp_items), view_ts.php (MEL_TSL_URL, mel_tsl_on), ts_row.php (mel_tsr_tiles), disk_row.php (mel_disk_titles),
-// view_coll.php (mel_cv_open, MEL_CV_URL), source_profiles.php.
+// view_coll.php (mel_cv_open, MEL_CV_URL), view_coll_fr.php (MEL_CV_FR_URL), view_coll_wall.php (mel_cv_title),
+// collection.php (mel_coll_fr_view), view_pick.php (mel_pk_open), source_profiles.php.
 // PHP 5.3.6, firmware API only. Types in the PHPDoc: phpstan-types.neon of the repository.
 
 // The targets: fn - the handler of the link; id - the fields of an id it takes, exactly one of them given (none: no
@@ -34,7 +37,10 @@ function mel_dl_targets()
         'tab' => array('fn' => 'mel_dl_tab', 'id' => array(), 'need' => array('tab'), 'may' => array(), 'se' => false),
         'row' => array('fn' => 'mel_dl_row', 'id' => array(), 'need' => array('tab', 'n'), 'may' => array(), 'se' => false),
         'mylist' => array('fn' => 'mel_dl_mylist', 'id' => array(), 'need' => array(), 'may' => array(), 'se' => false),
-        'continue' => array('fn' => 'mel_dl_continue', 'id' => array(), 'need' => array(), 'may' => array(), 'se' => false));
+        'continue' => array('fn' => 'mel_dl_continue', 'id' => array(), 'need' => array(), 'may' => array(), 'se' => false),
+        'coll' => array('fn' => 'mel_dl_coll', 'id' => array(), 'need' => array(), 'may' => array('type'), 'se' => false),
+        'coll_fr' => array('fn' => 'mel_dl_coll_fr', 'id' => array('tmdb'), 'need' => array(), 'may' => array(), 'se' => false),
+        'pick' => array('fn' => 'mel_dl_pick', 'id' => array(), 'need' => array(), 'may' => array(), 'se' => false));
 }
 
 // The fields of $in of a link (the others not read) -> array(why it is wrong: "<field>" (off its pattern), "<field>:
@@ -460,6 +466,43 @@ function mel_dl_mylist($q)
 function mel_dl_continue($q)
 {
     return mel_mlv_open('continue', '');
+}
+
+// to=coll: «Коллекция» (mel_cv_open), as its part of the strip opens it; type given - with that type picked, as "Show
+// all" of the row "На диске" of a tab.
+/**
+ * @param MelDlLink $q
+ * @return MelAction
+ */
+function mel_dl_coll($q)
+{
+    return mel_cv_open('', $q['type']);
+}
+
+// to=coll_fr: the screen of the franchise of the collection of TMDB tmdb, "coll_fr:TheMovieDB_<tmdb>" (the c_id the
+// index of the Dune has), as ENTER on its tile of «Коллекция» opens it: the caption its name when the collection has
+// it (mel_coll_fr_view of no movies of the server), else of the plugin; none on the disk - the screen says so
+// (coll_fr_none).
+/**
+ * @param MelDlLink $q
+ * @return MelAction
+ */
+function mel_dl_coll_fr($q)
+{
+    $c = "c:TheMovieDB_{$q['tmdb']}";
+    $v = mel_coll_fr_view($c, array());
+    return mel_catv_open_act(MEL_CV_FR_URL . substr($c, 2),
+        isset($v['fr'][$c]) ? mel_cv_title($v['fr'][$c]['title']) : '%tr%plugin_caption');
+}
+
+// to=pick: «Что посмотреть» (mel_pk_open), as its part of the strip opens it (the first way in - the panel «Подобрать»).
+/**
+ * @param MelDlLink $q
+ * @return MelAction
+ */
+function mel_dl_pick($q)
+{
+    return mel_pk_open('');
 }
 
 // to=row: "Show all" (mel_catv_all_open) of row n of tab $q['tab'], counted as the main screen shows them: by the slots
