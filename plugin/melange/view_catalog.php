@@ -50,6 +50,12 @@ define('MEL_CATV_ALL_AHEAD', 9);
 define('MEL_CATV_ALL_TICK_MS', 1500);
 // The searches kept in memory: Back to the results of an older one, its tiles and "Show all" work.
 define('MEL_CATV_SEARCHES', 3);
+// A row of a folder of the tab "Подборки" (folders.php): its sid fold.<blob> (a row of a pick of a folder, a franchise) or
+// fold+<blob> (a row of a folder with a genre), its rid MEL_CATV_FOLD_RID and 7 hex digits (not a hex digit: no rid of
+// another row has it). By this form alone mel_catv_row_by_rid loads folders.php: an operation of a row of the catalog
+// does not.
+define('MEL_CATV_FOLD_SID_RE', '/^fold[.+]/');
+define('MEL_CATV_FOLD_RID', 'p');
 // The screens of rows whose cat_logo of the opening is kept (mel_catv_logo_of).
 define('MEL_CATV_SCREENS', 16);
 // The main screens of rows the catalog keeps the addresses of (MelCat::$mains): of the two tabs and a new address.
@@ -271,18 +277,33 @@ function mel_catv_in($in, $k)
  */
 function mel_catv_rid($row)
 {
-    // A row of a search: a rid of its own for every search (sid), the key is one for all.
-    return substr(md5($row['key'] . (isset($row['sid']) ? ':' . $row['sid'] : '')), 0, 8);
+    // A row of a search: a rid of its own for every search (sid), the key is one for all. A row of a folder (sid
+    // MEL_CATV_FOLD_SID...): a rid of its own form, mel_catv_is_fold_rid.
+    $sid = isset($row['sid']) ? $row['sid'] : null;
+    $h = md5($row['key'] . ($sid !== null ? ":$sid" : ''));
+    return $sid !== null && preg_match(MEL_CATV_FOLD_SID_RE, $sid) ? MEL_CATV_FOLD_RID . substr($h, 0, 7) : substr($h, 0, 8);
 }
 
-// $rid is of the form of mel_catv_rid (a row of the manifest or of a search), not "more", "stub", "continue" and the like.
+// $rid is of the form of mel_catv_rid (a row of the manifest, of a search, of a folder), not "more", "stub", "continue"
+// and the like.
 /**
  * @param string $rid
  * @return bool
  */
 function mel_catv_is_row_rid($rid)
 {
-    return preg_match('/^[0-9a-f]{8}$/D', $rid) === 1;
+    return preg_match('/^[0-9a-f' . MEL_CATV_FOLD_RID . '][0-9a-f]{7}$/D', $rid) === 1;
+}
+
+// $rid is of the form of the rid of a row of a folder (mel_catv_rid: MEL_CATV_FOLD_RID and 7 hex digits): only such a
+// rid needs folders.php (mel_catv_row_by_rid).
+/**
+ * @param string $rid
+ * @return bool
+ */
+function mel_catv_is_fold_rid($rid)
+{
+    return preg_match('/^' . MEL_CATV_FOLD_RID . '[0-9a-f]{7}$/D', $rid) === 1;
 }
 
 // A listing and all its tiles so far, by the id of a tile. stale: of a copy, a request failed.
@@ -983,8 +1004,8 @@ function mel_catv_row_defs($list, $lang, $items = null, $options = 0, $rid = '')
             $items[] = mel_catv_title_item($rid, $t);
         if (mel_catv_list_more($list))
         {
-            // Of a search: and its id, as in cat_grid:.
-            $more = mel_catv_tile_id(isset($row['sid']) ? "more:$rid:{$row['sid']}" : "more:$rid");
+            // Of a search: and its id, as in cat_grid:. A search by its query: a row of a pick or of a folder has a sid too.
+            $more = mel_catv_tile_id(isset($row['q'], $row['sid']) ? "more:$rid:{$row['sid']}" : "more:$rid");
             $items[] = mel_catv_item($more, mel_tr($lang, 'cat_more'), MEL_CATV_ICONS . 'more.png');
         }
     }
@@ -2095,13 +2116,19 @@ function mel_catv_grid_item($rid, $t, $lang)
 }
 
 // The row of a rid from the saved manifest, or the row of the pick chosen last (mel_pick_state: pick.json after a restart
-// of php_server; its wall restored from the copy of its first page, mel_catv_list_restore), or null.
+// of php_server; its wall restored from the copy of its first page, mel_catv_list_restore), or null. A rid of a row of a
+// folder (mel_catv_is_fold_rid): of folders.php (mel_fold_row_by_rid), loaded here for it only.
 /**
  * @param string $rid
  * @return MelCatRow|null
  */
 function mel_catv_row_by_rid($rid)
 {
+    if (mel_catv_is_fold_rid($rid))
+    {
+        require_once dirname(__FILE__) . '/folders.php';
+        return mel_fold_row_by_rid($rid);
+    }
     $copy = mel_cat_manifest_copy();
     foreach ($copy['rows'] as $row)
     {

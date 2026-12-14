@@ -1,8 +1,10 @@
 <?php
 // The file of the folders of the tab "Подборки" (a set of the server: groups of folders and franchises, its contract
-// docs/pick.md of melange-vps, "format v2"): its request, the copy data_dir/folders.json, its parse. No screen here.
-// Needs main.php (mel_http_get, mel_log, mel_write_file, mel_data_dir), parse.php (mel_str, mel_arr), catalog.php
-// (mel_http_get_req, mel_cat_fresh_since, MEL_CAT_TMDB). PHP 5.3.6, firmware API only. Types in the PHPDoc
+// docs/pick.md of melange-vps, "format v2"): its request, the copy data_dir/folders.json, its parse; the rows of the
+// catalog of the folders and the franchises, their rids, their listings in memory, the blob with a genre. No screen here.
+// Needs main.php (mel_http_get, mel_log, mel_write_file, mel_data_dir, mel_tr), parse.php (mel_str, mel_arr, mel_cut),
+// catalog.php (mel_http_get_req, mel_cat_fresh_since, MEL_CAT_TMDB), view_catalog.php (MelCat, mel_catv_rid), pick.php
+// (mel_pick_row, mel_pick_genres). PHP 5.3.6, firmware API only. Types in the PHPDoc
 // (MelFoldGroup and others): phpstan-types.neon of the repository. Loaded lazily by its callers (require_once), not by
 // main.php: its 130 KB would leave a big reply of streams no room under memory_limit (melange_main_test.php).
 
@@ -15,6 +17,12 @@ define('MEL_FOLD_MAX_BYTES', 524288);
 define('MEL_FOLD_FILE', 'folders.json');
 // The lines of the drops of one parse at most, then one line of the rest.
 define('MEL_FOLD_DROP_LOG', 20);
+// The sid of a row of a pick of a folder and of a franchise (fold.<blob>), of a row of a folder with a genre
+// (fold+<blob>): of the form of MEL_CATV_FOLD_SID_RE, their rids of the form of mel_catv_is_fold_rid.
+define('MEL_FOLD_SID', 'fold.');
+define('MEL_FOLD_GSID', 'fold+');
+// The folders whose rows keep their listings in memory: the last this many opened (as MEL_CATV_SEARCHES).
+define('MEL_FOLD_SCREENS', 3);
 
 class MelFold
 {
@@ -24,6 +32,12 @@ class MelFold
     public static $log = false;
     /** @var int */
     public static $drops = 0;
+    // The folders opened last (mel_fold_opened), the oldest first: by id, the rids of their rows.
+    /** @var array<string, list<string>> */
+    public static $open = array();
+    // The row of a folder with a genre (mel_fold_genre_row): one, in memory only; null none.
+    /** @var MelCatRow|null */
+    public static $genre = null;
 }
 
 // The path of the copy, '' with no data_dir.
@@ -390,4 +404,253 @@ function mel_fold_fr_row($r, $where)
     if (!$fr)
         return mel_fold_drop("row $where", 'no franchises');
     return array('kind' => 'fr', 'title' => $title, 'fr' => $fr);
+}
+
+// --- The rows of the catalog of the folders.
+
+// The row of the catalog of blob $blob of the type of the address $type (mel_pick_row: custom.pick.<type>, genre=<blob>,
+// the copy of its first page only) of a folder: sid $sid (MEL_FOLD_SID or MEL_FOLD_GSID and the blob: a rid of its own,
+// mel_catv_rid - not the listing of the screen "Что посмотреть" of the same blob; the copy of the first page is one,
+// mel_cat_page_key by the genre), name $name, fold $fold (the id of the folder, fr of a franchise). null: not a row of a
+// pick (mel_pick_row).
+/**
+ * @param string $type
+ * @param string $blob
+ * @param string $sid
+ * @param string $name
+ * @param string $fold
+ * @return MelCatRow|null
+ */
+function mel_fold_pick_row($type, $blob, $sid, $name, $fold)
+{
+    $row = mel_pick_row($type, $blob);
+    if (!$row)
+        return null;
+    $row['sid'] = $sid;
+    $row['name'] = mel_cut(mel_one_line($name), MEL_CAT_NAME_MAX);
+    $row['fold'] = $fold;
+    return $row;
+}
+
+// The text $t of the file in the language $lang (en, else ru).
+/**
+ * @param MelFoldText $t
+ * @param string $lang
+ * @return string
+ */
+function mel_fold_tr($t, $lang)
+{
+    return $lang === 'en' ? $t['en'] : $t['ru'];
+}
+
+// The row of the catalog of row $r of a pick of folder $fid, its title in the language $lang.
+/**
+ * @param string $fid
+ * @param MelFoldPickRow $r
+ * @param string $lang
+ * @return MelCatRow|null
+ */
+function mel_fold_cat_row($fid, $r, $lang)
+{
+    return mel_fold_pick_row($r['type'], $r['blob'], MEL_FOLD_SID . $r['blob'], mel_fold_tr($r['title'], $lang), $fid);
+}
+
+// The row of the catalog of franchise $fr (its "Show all": the movies in release order), fold fr, its title in the
+// language $lang.
+/**
+ * @param MelFoldFr $fr
+ * @param string $lang
+ * @return MelCatRow|null
+ */
+function mel_fold_fr_cat_row($fr, $lang)
+{
+    return mel_fold_pick_row('movie', $fr['blob'], MEL_FOLD_SID . $fr['blob'], mel_fold_tr($fr['title'], $lang), 'fr');
+}
+
+// The rows of the catalog of folder $f in the language $lang: of its rows of a pick and of the franchises of its rows of
+// franchises, in its order.
+/**
+ * @param MelFoldFolder $f
+ * @param string $lang
+ * @return list<MelCatRow>
+ */
+function mel_fold_cat_rows($f, $lang)
+{
+    $out = array();
+    foreach ($f['rows'] as $r)
+    {
+        $rows = array();
+        if ($r['kind'] === 'pick')
+            $rows[] = mel_fold_cat_row($f['id'], $r, $lang);
+        else
+        {
+            foreach ($r['fr'] as $fr)
+                $rows[] = mel_fold_fr_cat_row($fr, $lang);
+        }
+        foreach ($rows as $row)
+        {
+            if ($row)
+                $out[] = $row;
+        }
+    }
+    return $out;
+}
+
+// The row of rid $rid of a folder (mel_catv_is_fold_rid; of mel_catv_row_by_rid): the row with a genre in memory
+// (MelFold::$genre), else a row of a pick of a folder or a franchise (of a group or of a row of franchises) of the copy
+// of the file, of any age, no request; its title in the language of the interface (mel_catv_ui_lang). null: none - a
+// row with a genre after a restart of php_server too (it is in memory only: "outdated").
+/**
+ * @param string $rid
+ * @return MelCatRow|null
+ */
+function mel_fold_row_by_rid($rid)
+{
+    if (MelFold::$genre && mel_catv_rid(MelFold::$genre) === $rid)
+        return MelFold::$genre;
+    $c = mel_fold_copy();
+    $groups = $c ? mel_fold_parse($c['body']) : null;
+    $lang = mel_catv_ui_lang();
+    foreach ($groups ? $groups : array() as $grp)
+    {
+        foreach ($grp['items'] as $it)
+        {
+            $rows = $it['kind'] === 'folder' ? mel_fold_cat_rows($it, $lang) : array(mel_fold_fr_cat_row($it, $lang));
+            foreach ($rows as $row)
+            {
+                if ($row && mel_catv_rid($row) === $rid)
+                    return $row;
+            }
+        }
+    }
+    return null;
+}
+
+// Folder $f opened (its screen): the last of MelFold::$open. The listings of the rows of the folders before the last
+// MEL_FOLD_SCREENS go out of MelCat::$lists, with the marks of their "Show all" (as mel_catv_search_drop), but those of
+// a row of a folder still there; back in such a folder, its rows come again of the copies of their first pages
+// (mel_catv_open, mel_catv_list_restore by mel_catv_row_by_rid).
+/**
+ * @param MelFoldFolder $f
+ * @return void
+ */
+function mel_fold_opened($f)
+{
+    $rids = array();
+    foreach (mel_fold_cat_rows($f, 'ru') as $row)
+        $rids[] = mel_catv_rid($row);
+    unset(MelFold::$open[$f['id']]);
+    MelFold::$open[$f['id']] = $rids;
+    // Not array_shift: an id of digits only is a key of int, it would renumber it.
+    while (count(MelFold::$open) > MEL_FOLD_SCREENS)
+    {
+        reset(MelFold::$open);
+        $old = strval(key(MelFold::$open));
+        $gone = MelFold::$open[$old];
+        unset(MelFold::$open[$old]);
+        $keep = array();
+        foreach (MelFold::$open as $list)
+            $keep = array_merge($keep, $list);
+        foreach (array_diff($gone, $keep) as $rid)
+            unset(MelCat::$lists[$rid], MelCat::$all_failed[$rid], MelCat::$all_stubs[$rid]);
+    }
+}
+
+// --- The blob with a genre.
+
+// The start of blob $blob of a row of a folder by the contract («Грамматика blob»): the kind (live, toon, anime; none
+// may be), then g, then x; the rest past them is not parsed (a new field of the server needs no change here). -> f: the
+// fields (by "."), at: the place of g (of a new one: past the kind), has: g there, g and x: their ids. null: a franchise
+// (f…: by itself only), g or x not of digits by "-".
+/**
+ * @param string $blob
+ * @return array{f: list<string>, at: int, has: bool, g: list<int>, x: list<int>}|null
+ */
+function mel_fold_blob_head($blob)
+{
+    if ($blob === '' || $blob[0] === 'f')
+        return null;
+    $f = explode('.', $blob);
+    $at = in_array($f[0], array('live', 'toon', 'anime'), true) ? 1 : 0;
+    $ids = array('g' => array(), 'x' => array());
+    $i = $at;
+    foreach (array('g', 'x') as $k)
+    {
+        if (!isset($f[$i]) || substr($f[$i], 0, 1) !== $k)
+            continue;
+        if (!preg_match('/^' . $k . '[0-9]+(?:-[0-9]+)*$/D', $f[$i]))
+            return null;
+        $ids[$k] = array_map('intval', explode('-', substr($f[$i], 1)));
+        $i++;
+    }
+    return array('f' => $f, 'at' => $at, 'has' => $ids['g'] !== array(), 'g' => $ids['g'], 'x' => $ids['x']);
+}
+
+// Blob $blob of a row of a folder of the type of the address $type (movie, series) with genre $gid: g in its place (past
+// the kind), of a g there the id added (by number up, once each); the rest as it was. null: no such genre (not of
+// mel_pick_genres of the type, in g or x of the row already: an empty row), a franchise, a start not of the contract
+// (mel_fold_blob_head), longer than a blob of mel_pick_row (200).
+/**
+ * @param string $type
+ * @param string $blob
+ * @param int $gid
+ * @return string|null
+ */
+function mel_fold_genre_blob($type, $blob, $gid)
+{
+    $h = mel_fold_blob_head($blob);
+    if (!$h || !in_array($gid, mel_pick_genres($type), true) || in_array($gid, $h['g'], true) ||
+        in_array($gid, $h['x'], true))
+        return null;
+    $g = array_merge($h['g'], array($gid));
+    sort($g, SORT_NUMERIC);
+    $f = $h['f'];
+    array_splice($f, $h['at'], $h['has'] ? 1 : 0, array('g' . implode('-', $g)));
+    $out = implode('.', $f);
+    return strlen($out) <= 200 ? $out : null;
+}
+
+// The genres to choose for a row of a folder of blob $blob of the type of the address $type, in the order of the table
+// of the pick (mel_pick_genres): those mel_fold_genre_blob takes. None of a franchise.
+/**
+ * @param string $type
+ * @param string $blob
+ * @return list<int>
+ */
+function mel_fold_genres($type, $blob)
+{
+    $out = array();
+    foreach (mel_fold_blob_head($blob) ? mel_pick_genres($type) : array() as $gid)
+    {
+        if (mel_fold_genre_blob($type, $blob, $gid) !== null)
+            $out[] = $gid;
+    }
+    return $out;
+}
+
+// The row with genre $gid of row $row of a folder (of mel_fold_cat_row; a franchise, a row not of a folder - none),
+// named "<the row> · <the genre>" (pick_g_<id> in the language $lang), of the same folder; sid MEL_FOLD_GSID: not the
+// listing of a row of a folder of the same blob. It is the one in memory (MelFold::$genre): the listing of the one before
+// goes out of MelCat::$lists, as that of a pick (mel_pick_load). null: no such genre (mel_fold_genre_blob).
+/**
+ * @param MelCatRow $row
+ * @param int $gid
+ * @param string $lang
+ * @return MelCatRow|null
+ */
+function mel_fold_genre_row($row, $gid, $lang)
+{
+    if (!isset($row['fold']) || $row['fold'] === 'fr')
+        return null;
+    $blob = mel_fold_genre_blob($row['type'], $row['genre'], $gid);
+    $new = $blob !== null ? mel_fold_pick_row($row['type'], $blob, MEL_FOLD_GSID . $blob,
+        $row['name'] . ' · ' . mel_tr($lang, "pick_g_$gid"), $row['fold']) : null;
+    if (!$new)
+        return null;
+    $rid = mel_catv_rid($new);
+    $old = MelFold::$genre ? mel_catv_rid(MelFold::$genre) : '';
+    if ($old !== '' && $old !== $rid)
+        unset(MelCat::$lists[$old], MelCat::$all_failed[$old], MelCat::$all_stubs[$old]);
+    MelFold::$genre = $new;
+    return $new;
 }
