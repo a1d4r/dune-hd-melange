@@ -927,16 +927,19 @@ class MelKitLayout
     // from (0, 0), its line through its middle and no component: a line of a
     // screen in the state that has no icon - its text starts where it starts
     // after an icon (a row whose rhythm must not change with the icon goes by
-    // its text: $o['by_text'] of row).
+    // its text: $o['by_text'] of row). $h: its height (none: $size; 0 - a place across alone, of no height: a row
+    // keeps its edges, those of what is drawn).
     /**
      * @param int $size
+     * @param int|null $h
      * @return MelKitItem
      */
-    public static function blank($size)
+    public static function blank($size, $h = null)
     {
         $size = max(0, (int) $size);
-        return array('kind' => 'icon', 'defs' => array(), 'x0' => 0, 'x1' => $size, 'top' => 0, 'bottom' => $size,
-            'mid' => $size / 2, 'cy' => $size / 2, 'caps' => false, 'ids' => array());
+        $h = $h === null ? $size : max(0, (int) $h);
+        return array('kind' => 'icon', 'defs' => array(), 'x0' => 0, 'x1' => $size, 'top' => 0, 'bottom' => $h,
+            'mid' => $h / 2, 'cy' => $h / 2, 'caps' => false, 'ids' => array());
     }
 
     // A picture that is not of the table (the code of the settings page, a
