@@ -1457,7 +1457,11 @@ function mel_cat_cache_write($key, $n, $data)
 }
 
 // Removes what is left of an interrupted write and files over MEL_CAT_KEEP, then the
-// oldest while over the limits. The manifest goes only by age: rows need it.
+// oldest while over the limits. The manifest goes only by age: rows need it. The first
+// pages of the rows of the tabs (mel_cat_user_rows of the copy of the manifest) go only
+// when the others are gone, the oldest first: the tab "TV" is built of them
+// (mel_catv_tab_copy_defs), the copies of the rows of the folders (folders.php, ~70 KB
+// each) would push them out.
 /**
  * @param string $dir
  * @return void
@@ -1482,15 +1486,28 @@ function mel_cat_cache_prune($dir)
     asort($times);
     $total = array_sum($sizes);
     $count = count($times);
-    foreach ($times as $f => $m)
+    if ($total <= MEL_CAT_CACHE_BYTES && $count <= MEL_CAT_CACHE_FILES)
+        return;
+    $tabs = array();
+    $copy = mel_cat_manifest_copy();
+    foreach (mel_cat_tabs() as $tab)
     {
-        if ($total <= MEL_CAT_CACHE_BYTES && $count <= MEL_CAT_CACHE_FILES)
-            break;
-        if (basename($f) === MEL_CAT_MANIFEST_KEY . '.json')
-            continue;
-        unlink($f);
-        $total -= $sizes[$f];
-        $count--;
+        foreach (mel_cat_user_rows($copy['rows'], Mel::$settings['cat_rows'], $tab) as $row)
+            $tabs[md5(mel_cat_page_key($row, 0)) . '.json'] = true;
+    }
+    foreach (array(false, true) as $last)
+    {
+        foreach ($times as $f => $m)
+        {
+            if ($total <= MEL_CAT_CACHE_BYTES && $count <= MEL_CAT_CACHE_FILES)
+                return;
+            $b = basename($f);
+            if ($b === MEL_CAT_MANIFEST_KEY . '.json' || isset($tabs[$b]) !== $last)
+                continue;
+            unlink($f);
+            $total -= $sizes[$f];
+            $count--;
+        }
     }
 }
 
