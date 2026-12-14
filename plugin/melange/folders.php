@@ -540,6 +540,33 @@ function mel_fold_by_id($id)
     return null;
 }
 
+// The franchise of blob $blob of the copy of the file (of any age, no request; the first of the blob: of a group or of a
+// row of franchises of a folder), null none: the info panel of its tile "fr:<rid>" (view_folders.php).
+/**
+ * @param string $blob
+ * @return MelFoldFr|null
+ */
+function mel_fold_fr_by_blob($blob)
+{
+    $c = mel_fold_copy();
+    $groups = $c ? mel_fold_parse($c['body']) : null;
+    foreach ($groups ? $groups : array() as $grp)
+    {
+        foreach ($grp['items'] as $it)
+        {
+            $frs = $it['kind'] === 'fr' ? array($it) : array();
+            foreach ($it['kind'] === 'folder' ? $it['rows'] : array() as $r)
+                $frs = array_merge($frs, $r['kind'] === 'fr' ? $r['fr'] : array());
+            foreach ($frs as $fr)
+            {
+                if ($fr['blob'] === $blob)
+                    return $fr;
+            }
+        }
+    }
+    return null;
+}
+
 // The rows of the folders and the franchises of the copy of the file in the language $lang by rid, each "<type>\n<blob>\n
 // <fold>\n<name>" (mel_fold_pick_row of it; a string, not the row: ~60 KB in memory of 64 bits): the copy parsed once
 // (82 KB, 254 rows, ~7 ms on a Mac) while its mtime, size and the language are the same, not at each rid not in memory.
@@ -684,7 +711,20 @@ function mel_fold_genres($type, $blob)
     return $out;
 }
 
-// The row with genre $gid of row $row of a folder (of mel_fold_cat_row; a franchise, a row not of a folder - none),
+// Row $row takes a genre (mel_fold_genre_row, «Жанр ›» of POP UP): a row of a pick of a folder (mel_fold_cat_row); not a
+// franchise, a row not of a folder, a row with a genre already (MEL_FOLD_GSID: its genre would put the row it came of out
+// of memory - Back "outdated" - and name it "… · Комедия · Боевик").
+/**
+ * @param MelCatRow $row
+ * @return bool
+ */
+function mel_fold_genre_ok($row)
+{
+    return isset($row['fold']) && $row['fold'] !== MEL_FOLD_FR && !(isset($row['sid']) &&
+        strpos($row['sid'], MEL_FOLD_GSID) === 0);
+}
+
+// The row with genre $gid of row $row of a folder (mel_fold_genre_ok; none of another),
 // named "<the row> · <the genre>" (pick_g_<id> in the language $lang), of the same folder; sid MEL_FOLD_GSID: not the
 // listing of a row of a folder of the same blob. It is the one in memory (MelFold::$genre): the listing of the one before
 // goes out of MelCat::$lists, as that of a pick (mel_pick_load). null: no such genre (mel_fold_genre_blob).
@@ -696,7 +736,7 @@ function mel_fold_genres($type, $blob)
  */
 function mel_fold_genre_row($row, $gid, $lang)
 {
-    if (!isset($row['fold']) || $row['fold'] === MEL_FOLD_FR)
+    if (!isset($row['fold']) || !mel_fold_genre_ok($row))
         return null;
     $blob = mel_fold_genre_blob($row['type'], $row['genre'], $gid);
     $new = $blob !== null ? mel_fold_pick_row($row['type'], $blob, MEL_FOLD_GSID . $blob,

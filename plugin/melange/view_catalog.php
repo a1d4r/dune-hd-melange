@@ -482,13 +482,14 @@ function mel_catv_poster($t)
     return $u !== '' ? $u : MEL_CATV_ICONS . 'no_movie_poster.png';
 }
 
+// The fanart $bg of a tile (of a folder, a franchise: mel_catv_bg_card) in the size of the panel; none: bg0.jpg.
 /**
- * @param MelCatTile $t
+ * @param string $bg
  * @return string
  */
-function mel_catv_background($t)
+function mel_catv_background($bg)
 {
-    $u = mel_img(strval(preg_replace('~/t/p/[a-z0-9_]+/~', '/t/p/' . MEL_CATV_BG_SIZE . '/', $t['background'])));
+    $u = mel_img(strval(preg_replace('~/t/p/[a-z0-9_]+/~', '/t/p/' . MEL_CATV_BG_SIZE . '/', $bg)));
     return $u !== '' ? $u : MEL_CATV_ICONS . 'bg0.jpg';
 }
 
@@ -636,14 +637,26 @@ function mel_catv_key_titles($key)
  */
 function mel_catv_card($t, $on)
 {
+    return mel_catv_bg_card($t ? $t['background'] : '', $t ? $t['logo'] : '', $on);
+}
+
+// mel_catv_card of fanart $bg ('': none) and logo $logo ('': none) - of a tile, of a folder or a franchise of the tab
+// "Подборки" (mel_fv_info).
+/**
+ * @param string $bg
+ * @param string $logo
+ * @param bool $on
+ * @return array{bg: string, nl: string|null, mask: string|null, logo: bool}
+ */
+function mel_catv_bg_card($bg, $logo, $on)
+{
     if (!$on)
-        return array('bg' => $t ? mel_catv_background($t) : MEL_CATV_ICONS . 'bg0.jpg', 'nl' => null, 'mask' => MEL_CATV_IMG . 'mask.png',
-            'logo' => false);
+        return array('bg' => mel_catv_background($bg), 'nl' => null, 'mask' => MEL_CATV_IMG . 'mask.png', 'logo' => false);
     $none = MEL_CATV_IMG . 'card0.jpg';
-    if (!$t || !preg_match('~^(https?://[^\s?#]+?)/poster-cache/background/' . MEL_CAT_TMDB . '([A-Za-z0-9]{10,40}\.jpg)$~D',
-        $t['background'], $f))
+    if (!preg_match('~^(https?://[^\s?#]+?)/poster-cache/background/' . MEL_CAT_TMDB . '([A-Za-z0-9]{10,40}\.jpg)$~D',
+        $bg, $f))
         return array('bg' => $none, 'nl' => $none, 'mask' => null, 'logo' => false);
-    $logo = $t['logo'] !== '' ? basename($t['logo']) : '';
+    $logo = $logo !== '' ? basename($logo) : '';
     $path = $logo !== '' ? "n/$logo/$f[2]" : $f[2];
     return array('bg' => mel_img("$f[1]/" . MEL_CATV_CARD . $path), 'nl' => $none, 'mask' => null, 'logo' => $logo !== '');
 }
@@ -3125,7 +3138,8 @@ function mel_catv_strip_enter($id, $from, $up = false)
 // on a header of a main screen above them "Configure list…" and a separator (mel_catv_rows_menu_items; not on the tab
 // "Подборки": the file of the folders sets its rows), on a tile of a
 // title its items and a separator (mel_catv_tile_menu). Else (the results of a search, "Show all") the items of a tile
-// alone, no separator; none: nothing.
+// alone, no separator; on the screen of a folder after them a separator and «Жанр ›» of a row of a pick
+// (mel_fv_genre_items), on its header that alone; none: nothing.
 /**
  * @param stdClass $in
  * @param string $from
@@ -3145,6 +3159,12 @@ function mel_catv_menu($in, $from)
         $item = mel_catv_in($in, 'selected_media_url');
     // A header in focus: no tile (on the screen "Мой список" the import still).
     $items = mel_catv_tile_menu($hid === '' ? $item : '', $from, $lang);
+    // The screen of a folder: «Жанр ›» on a tile and the header of a row of a pick (view_folders.php, loaded for it only).
+    if (strpos($from, MEL_CATV_FOLD) === 0)
+    {
+        require_once dirname(__FILE__) . '/view_folders.php';
+        $items = mel_catv_menu_join($items, mel_fv_genre_items($hid, $hid === '' ? $item : '', $from, $lang));
+    }
     if (mel_catv_strip_tab($from) === '')
     {
         return $items ? array(
@@ -3415,6 +3435,13 @@ function mel_catv_input($in, $control)
         return mel_catv_search_run(mel_catv_in($in, 'cat_q'), $from);
     if ($control === 'cat_menu')
         return mel_tv_is_from($from) ? mel_tv_menu($in) : mel_catv_menu($in, $from);
+    // «Жанр ›» of POP UP of a row of a folder (mel_fv_genre_items): its genres, then the "Show all" of one.
+    if ($control === 'cat_fold_genres' || $control === 'cat_fold_genre')
+    {
+        require_once dirname(__FILE__) . '/view_folders.php';
+        return $control === 'cat_fold_genres' ? mel_fv_genre_menu($from, mel_catv_in($in, 'rid')) :
+            mel_fv_genre_open(mel_catv_in($in, 'rid'), mel_catv_in($in, 'g'));
+    }
     if ($control === 'cat_src_menu')
         return mel_src_popup(mel_catv_lang(), 'cat_src', array('from' => $from, 'item' => mel_catv_in($in, 'item')));
     if ($control === 'cat_src')

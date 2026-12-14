@@ -2,15 +2,20 @@
 // The screens of the tab "Подборки" of the catalog: the tab MEL_CATV_FOLDERS (the strip, its third part tab_folders,
 // then the rows of the groups of the file of the folders in its order: the folders as tiles 16:9 "fold:<id>", the
 // franchises as posters "fr:<rid>"), a folder MEL_CATV_FOLD<id> over it (its rows in the order of the file: of a pick as
-// the rows of the catalog, of franchises as posters); ENTER on a folder and a franchise. Data: folders.php.
-// The one entry of the callers (view_catalog.php): each requires this file before a call (require_once, not main.php:
-// mel_catv_row_by_rid, mel_catv_folder_view, mel_catv_enter, mel_catv_key_titles); it requires folders.php.
+// the rows of the catalog, of franchises as posters); ENTER on a folder and a franchise; their info panel; «Жанр ›» of
+// POP UP of a row of a pick of a folder. Data: folders.php.
+// The one entry of the callers (view_catalog.php, view_catalog_info.php): each requires this file before a call
+// (require_once, not main.php: mel_catv_row_by_rid, mel_catv_folder_view, mel_catv_enter, mel_catv_key_titles,
+// mel_catv_info, mel_catv_menu, mel_catv_input); it requires folders.php.
 require_once dirname(__FILE__) . '/folders.php';
 
 // The template of the tiles 16:9 of a folder (mel_fv_tpl) and the heights of their row, active and inactive.
 define('MEL_FV_TPL', 'fold');
 define('MEL_FV_ROW_H', 212);
 define('MEL_FV_ROW_H_OFF', 160);
+// The box of the logo of a folder in its info panel, in place of its name (the picture in it, its aspect kept).
+define('MEL_FV_LOGO_W', 480);
+define('MEL_FV_LOGO_H', 120);
 
 // The screen $media_url of the tab: MEL_CATV_FOLDERS or MEL_CATV_FOLD<id>.
 /**
@@ -311,4 +316,124 @@ function mel_fv_enter($id, $from)
         mel_fold_opened(MEL_FOLD_FR . $row['genre'], array($rid));
     // Named after the franchise: its listing is not in memory yet (mel_catv_all_open would name it "Каталог").
     return mel_catv_open_act("cat_grid:$rid", $row['name']);
+}
+
+// The info panel of tile $id (with the mode of the screen, mel_catv_id_mode) of the input $in (cat_info), of the copy of
+// the file (not of the listings; of any age, no request): a folder "fold:<id>" - its logo (none: its name, 48), its
+// subtitle (30, text 2), what is in it (about: 26, text 3), the background its picture; a franchise "fr:<rid>" - its
+// name, its subtitle («Франшиза · 4 фильма, 2012–2019»), «Фильмы по порядку выхода», the background its picture. No
+// field: what there is, no empty line. null: not in the copy any more.
+/**
+ * @param stdClass $in
+ * @param string $id
+ * @return MelAction|null
+ */
+function mel_fv_info($in, $id)
+{
+    list($on, $bare) = mel_catv_id_mode($id);
+    $lang = mel_catv_ui_lang();
+    if (strpos($bare, 'fold:') === 0)
+    {
+        $f = mel_fold_by_id(strval(substr($bare, strlen('fold:'))));
+        if (!$f)
+            return null;
+        $head = $f['logo'] !== '' ? MelKit::image(mel_img($f['logo']), MEL_FV_LOGO_W, MEL_FV_LOGO_H) : null;
+        $lines = array($f['subtitle'] ? mel_fold_tr($f['subtitle'], $lang) : '',
+            $f['about'] ? mel_fold_tr($f['about'], $lang) : '');
+        $x = $f;
+    }
+    else
+    {
+        $rid = strval(substr($bare, strlen('fr:')));
+        $row = mel_catv_is_fold_rid($rid) ? mel_fold_row_by_rid($rid) : null;
+        $x = $row && isset($row['fold']) && $row['fold'] === MEL_FOLD_FR ? mel_fold_fr_by_blob($row['genre']) : null;
+        if (!$x)
+            return null;
+        $head = null;
+        $lines = array($x['subtitle'] ? mel_fold_tr($x['subtitle'], $lang) : '', mel_tr($lang, 'cat_fr_order'));
+    }
+    if (!$head)
+        $head = MelKit::text(mel_fold_tr($x['title'], $lang), MEL_K_PX_PAGE_TITLE, MEL_K_C_TEXT1,
+            array('w' => MEL_K_CARD_TEXT_W, 'lines' => 2));
+    $places = array(array('id' => 'title', 'cols' => array(1, 6), 'line' => 'logo', 'gap' => 's', 'blocks' => array($head)));
+    $blocks = array();
+    foreach ($lines as $k => $s)
+    {
+        if ($s !== '')
+            $blocks[] = $k ? MelKit::text($s, MEL_K_PX_SECONDARY, MEL_K_C_TEXT3, array('w' => MEL_K_CARD_TEXT_W, 'lines' => 3)) :
+                MelKit::text($s, MEL_K_PX_DESCRIPTION, MEL_K_C_TEXT2, array('w' => MEL_K_CARD_TEXT_W, 'lines' => 2));
+    }
+    if ($blocks)
+        $places[] = array('id' => 'c1', 'cols' => array(1, 6), 'line' => 'content', 'gap' => 's', 'blocks' => $blocks);
+    return mel_catv_info_act($in, $id, $places, mel_catv_bg_card($x['background'], '', $on), $on);
+}
+
+// The row of a pick of a folder of rid $rid that takes a genre (mel_fold_genre_ok) and has one to choose
+// (mel_fold_genres), null none: «Жанр ›» of POP UP (not of a franchise, a row with a genre already).
+/**
+ * @param string $rid
+ * @return MelCatRow|null
+ */
+function mel_fv_genre_row_of($rid)
+{
+    $row = mel_catv_is_fold_rid($rid) ? mel_fold_row_by_rid($rid) : null;
+    return $row && mel_fold_genre_ok($row) && mel_fold_genres($row['type'], $row['genre']) ? $row : null;
+}
+
+// «Жанр ›» of POP UP of the screen of a folder $from (mel_catv_menu): on header $hid of a row ("h:<rid>") or, none, on
+// tile $item ("<rid>:<id>") of a row of a pick of it (mel_fv_genre_row_of); none on another (a franchise, "Show all").
+/**
+ * @param string $hid
+ * @param string $item
+ * @param string $from
+ * @param string $lang
+ * @return list<array<string, mixed>>
+ */
+function mel_fv_genre_items($hid, $item, $from, $lang)
+{
+    list(, $bare) = mel_catv_id_mode($item);
+    $p = explode(':', $bare, 2);
+    $rid = $hid !== '' ? mel_catv_header_rid($hid) : (count($p) === 2 ? $p[0] : '');
+    if ($rid === '' || !mel_fv_genre_row_of($rid))
+        return array();
+    return array(array(GuiMenuItemDef::caption => mel_tr($lang, 'cat_fold_genre'),
+        GuiMenuItemDef::action => mel_input('cat_fold_genres', array('from' => $from, 'rid' => $rid))));
+}
+
+// The second POP UP of «Жанр ›» of row $rid: its genres (mel_fold_genres: of the table of the pick of its type, in its
+// order, none of its x and g), each cat_fold_genre. The row gone: outdated.
+/**
+ * @param string $from
+ * @param string $rid
+ * @return MelAction
+ */
+function mel_fv_genre_menu($from, $rid)
+{
+    $row = mel_fv_genre_row_of($rid);
+    if (!$row)
+        return mel_error('cat_outdated');
+    $lang = mel_catv_ui_lang();
+    $items = array();
+    foreach (mel_fold_genres($row['type'], $row['genre']) as $g)
+        $items[] = array(GuiMenuItemDef::caption => mel_tr($lang, "pick_g_$g"),
+            GuiMenuItemDef::action => mel_input('cat_fold_genre', array('from' => $from, 'rid' => $rid, 'g' => strval($g))));
+    return array(GuiAction::handler_string_id => SHOW_POPUP_MENU_ACTION_ID,
+        GuiAction::data => array(ShowPopupMenuActionData::menu_items => $items));
+}
+
+// Genre $g of the second POP UP of «Жанр ›» of row $rid: the "Show all" of its row with the genre (mel_fold_genre_row:
+// the one in memory), named "<the row> · <the genre>"; empty - as any "Show all" (mel_catv_all_*). The row gone, no
+// such genre: outdated.
+/**
+ * @param string $rid
+ * @param string $g
+ * @return MelAction
+ */
+function mel_fv_genre_open($rid, $g)
+{
+    $row = mel_fv_genre_row_of($rid);
+    $new = $row && ctype_digit($g) ? mel_fold_genre_row($row, intval($g), mel_catv_ui_lang()) : null;
+    if (!$new)
+        return mel_error('cat_outdated');
+    return mel_catv_open_act('cat_grid:' . mel_catv_rid($new), $new['name']);
 }

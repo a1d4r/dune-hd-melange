@@ -150,7 +150,8 @@ function mel_catv_c1_places($name, $sub, $logo, $block, $tail = array(), $to = '
 //   the line of TorrServer (the icon L2, mel_tsr_line_text) the foot of its block C1, over the line of the history
 //   (owner 26.11.2026, decision 11);
 // - "Show all": the name of the row, «Показать все» its line of facts;
-// - the hint of an empty "Мой список": its name and what it is for, the description.
+// - the hint of an empty "Мой список": its name and what it is for, the description;
+// - a folder or a franchise of the tab "Подборки": of the copy of the file of the folders (mel_fv_info).
 // null without a tile (mel_catv_tile) or a row in memory or a copy (mel_catv_all_list: a stub, a message). No label
 // with an empty text: whether the shell takes one is not known (MelKit::facts leaves out what is empty).
 /**
@@ -160,6 +161,13 @@ function mel_catv_c1_places($name, $sub, $logo, $block, $tail = array(), $to = '
 function mel_catv_info($in)
 {
     $id = mel_catv_in($in, 'item_id');
+    // A folder "fold:<id>" or a franchise "fr:<rid>" of the tab "Подборки" (view_folders.php, loaded for them only).
+    list(, $bare) = mel_catv_id_mode($id);
+    if (preg_match('/^(?:fold|fr):/', $bare))
+    {
+        require_once dirname(__FILE__) . '/view_folders.php';
+        return mel_fv_info($in, $id);
+    }
     // A tile of "На TorrServer" (view_ts_row.php): its tile of the copy, the card of its movie by the history.
     $hash = mel_tsl_hash_of($id);
     if ($hash !== '')
@@ -224,6 +232,21 @@ function mel_catv_info($in)
         $d['more'] = mel_catv_hist_slot();
     $places = mel_catv_c1_places($name, $sub, $card['logo'], MelKit::facts('info_facts', $d),
         $under ? array(array('s', $under)) : array());
+    return mel_catv_info_act($in, $id, $places, $card, $on);
+}
+
+// The info panel of tile $id of the input $in (cat_info): the page of places $places (MelKit::page) at its corner of the
+// screen of its folder_key (mel_catv_pane_at in the mode $on of the id), the background $card (mel_catv_card).
+/**
+ * @param stdClass $in
+ * @param string $id
+ * @param list<array<string, mixed>> $places
+ * @param array{bg: string, nl: string|null, mask: string|null, logo: bool} $card
+ * @param bool $on
+ * @return MelAction
+ */
+function mel_catv_info_act($in, $id, $places, $card, $on)
+{
     $page = MelKit::page('wide', 'info', array(), $places, mel_catv_pane_at(mel_catv_key_titles(mel_catv_in($in,
         'folder_key')), $on));
     $info = array(
