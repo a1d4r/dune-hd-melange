@@ -1062,7 +1062,8 @@ function mel_oc_tick($key, $l)
 // episode $e of season $q as asked (mel_cm_req_s), season_numbers of the meta (the episodes out,
 // mel_cm_eps) for the playlist of the season and the next episode, the specials out (aio_specials, mel_cm_specials_out)
 // for the playlist of a special and its left and right keys, the runs of the numbering of
-// Cinemeta of an anime numbered on (aio_cin: the numbers of its episodes, mel_cin_n), the titles of the episodes
+// Cinemeta of an anime numbered on (aio_cin: the numbers of its episodes, mel_cin_n), the pairs of the episodes of the
+// tail of another title (aio_tail: their streams asked by them, mel_stream_ask), the titles of the episodes
 // (aio_titles, mel_cm_titles), aio_own_card; $ep: the episode of the history (mel_oc_pick) when it is this one, null
 // none - the list at its release, the online list at the row of its online record (mel_play_action). The list marked
 // own (its online list too): its MENU has no "Choose episode" (choose_season_episode would give the seasons of the
@@ -1115,6 +1116,8 @@ function mel_oc_watch_in($c, $q = -1, $e = -1)
         $mv['season_numbers'] = $sn;
         if ($c['meta']['cin'])
             $mv['aio_cin'] = $c['meta']['cin'];
+        if ($c['meta']['tail'])
+            $mv['aio_tail'] = $c['meta']['tail'];
         $titles = mel_cm_titles($c['meta']);
         if ($titles)
             $mv['aio_titles'] = $titles;

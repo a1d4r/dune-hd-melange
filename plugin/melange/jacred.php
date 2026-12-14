@@ -243,8 +243,9 @@ function mel_jacred_ask($conf, $path, $connect, $total)
 // trackers of JacRed when they have none: one card search, after the AIOStreams reply,
 // in the chosen JacRed, else MEL_JACRED_DEFAULT (mel_jacred_list), by season $s of a series; an
 // episode $e of an anime numbered on with a number of its own (mel_cin_n) by none: its packs of the
-// numbers ("1-990 серии") have no season of Cinemeta, JacRed would leave them out. Any failure
-// leaves the rows as they are. Mel::$t0: start of the operation.
+// numbers ("1-990 серии") have no season of Cinemeta, JacRed would leave them out; an episode of the tail of
+// another title (tail of mel_movie: Bleach S17) by none too - its releases name the parts of that title ("04x01"),
+// not S17. Any failure leaves the rows as they are. Mel::$t0: start of the operation.
 /**
  * @param list<MelRow> $rows
  * @param MelMovie $mv
@@ -274,9 +275,11 @@ function mel_jacred($rows, $mv, $s, $e)
         mel_log('jacred: no address in the settings, skipped');
         return $rows;
     }
+    // Numbered on or of the tail: a number of its own (mel_ep_want).
+    list(, , $own) = mel_ep_want($mv, $s, $e);
     $q = array('title' => $mv['title'], 'title_original' => $mv['native'],
         'year' => preg_match('/^[0-9]{4}$/', $mv['year']) ? $mv['year'] : '', 'is_serial' => $mv['series'] ? '2' : '1',
-        'season' => $mv['series'] && mel_cin_n($mv['cin'], $s, $e) === 0 ? strval($s) : '');
+        'season' => $mv['series'] && $own === 0 ? strval($s) : '');
     $path = '/api/v2.0/indexers/all/results?';
     foreach ($q as $k => $v)
     {

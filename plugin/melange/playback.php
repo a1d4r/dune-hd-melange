@@ -1673,7 +1673,8 @@ function mel_relist($st, $s, $e, $hash)
     if (MEL_JACRED)
         $rows = mel_jacred($rows, $mv, $s, $e);
     $ns = mel_list_state($mv, $s, $e, $rows, $st['lang'], $res['errors']);
-    list($sel, $by) = mel_release_row($ns['rows'], $hash, $s, $e, mel_cin_n($mv['cin'], $s, $e));
+    list($ws, $we, $wn) = mel_ep_want($mv, $s, $e);
+    list($sel, $by) = mel_release_row($ns['rows'], $hash, $ws, $we, $wn);
     return array('st' => mel_gc_put_cursor($ns, $sel, $st), 'sel' => $sel, 'by' => $by);
 }
 
@@ -1728,9 +1729,7 @@ function mel_release_row($rows, $hash, $s, $e, $n = 0)
 function mel_row_takes_bar($st, $r)
 {
     $rel = mel_row_rel($r);
-    $s = $st['s'];
-    $e = $st['e'];
-    $n = mel_cin_n($st['movie']['cin'], $s, $e);
+    list($s, $e, $n) = mel_ep_want($st['movie'], $st['s'], $st['e']);
     if ($e < 1 || !mel_rel_nf($rel) || mel_has_ep($r, $s, $e, $n))
         return true;
     foreach ($st['rows'] as $o)
@@ -1874,6 +1873,9 @@ function mel_movie_valid($m, $series)
     if (isset($m['own_card']) && $m['own_card'] === true)
         $mv['own_card'] = true;
     $mv['cin'] = mel_cin_valid(isset($m['cin']) ? $m['cin'] : null);
+    $tail = mel_tail_valid(isset($m['tail']) ? $m['tail'] : null);
+    if ($tail)
+        $mv['tail'] = $tail;
     $titles = mel_titles_valid(isset($m['titles']) ? $m['titles'] : null);
     if ($titles)
         $mv['titles'] = $titles;
@@ -2224,7 +2226,9 @@ function mel_next_fetch($key, $s, $e)
 // The file of the row has the episode. Seasons may be absent (not parsed). An episode of an anime numbered on, its
 // number of the meta $n (mel_cin_n; 923 for S21E32 of One Piece): its season in the name with its episode
 // (a file with no season and number 32 is of another episode, mel_cin_wrong), or that number with no season or
-// season 1 (a pack "1-990", "S01E923").
+// season 1 (a pack "1-990", "S01E923"). An episode of the tail of another title (mel_ep_want: $n < 0, the pair S$s E$e):
+// the pair with its season or none ("03x04", "- 04" of a pack of the part), or the number -$n with no season or season 1
+// ("- 30" of a pack of the title).
 /**
  * @param MelRow $r
  * @param int $s
@@ -2234,6 +2238,8 @@ function mel_next_fetch($key, $s, $e)
  */
 function mel_has_ep($r, $s, $e, $n = 0)
 {
+    if ($n < 0)
+        return mel_has_ep($r, $s, $e) || mel_has_ep($r, 1, -$n);
     if ($n > 0)
         return ($r['pf_seasons'] !== null && in_array($s, $r['pf_seasons'], true) && in_array($e, $r['pf_episodes'], true)) ||
             (in_array($n, $r['pf_episodes'], true) && ($r['pf_seasons'] === null || in_array(1, $r['pf_seasons'], true)));
@@ -2335,8 +2341,12 @@ function mel_next_fetch_retry($key, $s, $e, $hash, $mode)
     {
         $res = mel_next_fetch($key, $s, $e);
         $errors = $res['errors'];
-        $pick = isset($res['error']) ? null : mel_release_pick($res['st']['rows'], $hash, $s, $e,
-            mel_cin_n($res['st']['movie']['cin'], $s, $e));
+        $pick = null;
+        if (!isset($res['error']))
+        {
+            list($ws, $we, $wn) = mel_ep_want($res['st']['movie'], $s, $e);
+            $pick = mel_release_pick($res['st']['rows'], $hash, $ws, $we, $wn);
+        }
         $none = $pick ? $pick[$mode === 'ts' ? 'ts' : 'deb'] < 0 : $res['error'] === 'err_no_streams';
         if (!$first || !$none || !$errors['lines'] || !mel_op_total($retry, $retry, "next: $ep: retry"))
             return array($res, $pick, $none);
