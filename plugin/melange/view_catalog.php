@@ -181,6 +181,11 @@ class MelCat
     // screen built before still find them. It builds no row; the next main screen empties it.
     /** @var array<string, array<int|string, MelCatTile>> */
     public static $on_screen = array();
+    // The screens of a folder (MEL_CATV_FOLD<id>) by their address: whether the one built last has the strip of the row
+    // titles (mel_catv_rows_titles as mel_fv_folder_view built it; r25 hides the rows come empty within the hour), for the
+    // corner of its info panel (mel_catv_key_titles; not built since a start of php_server: of the copy of the file).
+    /** @var array<string, bool> */
+    public static $fold_titles = array();
     // The rows of Melange the main screen built last shows, in its order (mel_cat_slot_names of mel_cat_tab_slots; the
     // names of mel_cat_pseudo; none before one): one hidden is not built, the titles of its tiles not asked (mel_cpm_queue,
     // mel_pg_tick).
@@ -579,8 +584,9 @@ function mel_catv_pane_at($titles, $on)
 
 // The screen of rows of folder_key $key of rows_info ("melange:<media_url>"; mel_tv_is_key: an EPF of "TV") has the
 // strip of the row titles, as mel_catv_rows_view sets it: a main screen, the results of a search of two groups and more
-// (its rows in memory: a group each), an EPF of "TV" of two groups and more (mel_tv_titles: as its file was written).
-// Another screen, no key: none.
+// (its rows in memory: a group each), an EPF of "TV" of two groups and more (mel_tv_titles: as its file was written), the
+// tab "Подборки" (its strip), a folder as it was built last (MelCat::$fold_titles; not built since a restart of
+// php_server: of two rows and more of the copy of the file, mel_fold_by_id). Another screen, no key: none.
 /**
  * @param string $key
  * @return bool
@@ -591,8 +597,19 @@ function mel_catv_key_titles($key)
     if (mel_tv_is_key($key))
         return mel_tv_titles(strval(substr($key, $n)));
     $url = substr($key, 0, $n) === MEL_PLUGIN . ':' ? strval(substr($key, $n)) : '';
-    if (mel_catv_is_main($url))
+    if (mel_catv_strip_tab($url) !== '')
         return true;
+    if (strpos($url, MEL_CATV_FOLD) === 0)
+    {
+        // Not built since a restart of php_server, the shell still shows it: its rows of the copy of the file.
+        if (!isset(MelCat::$fold_titles[$url]))
+        {
+            require_once dirname(__FILE__) . '/view_folders.php';
+            $f = mel_fold_by_id(strval(substr($url, strlen(MEL_CATV_FOLD))));
+            MelCat::$fold_titles[$url] = $f !== null && count($f['rows']) > 1;
+        }
+        return MelCat::$fold_titles[$url];
+    }
     if (strpos($url, 'cat_search:') !== 0)
         return false;
     $sid = strval(substr($url, strlen('cat_search:')));
@@ -1510,8 +1527,17 @@ function mel_catv_screen_of($from)
 function mel_catv_is_screen($media_url)
 {
     return mel_catv_is_main($media_url) || strpos($media_url, 'cat_grid:') === 0 || strpos($media_url, 'cat_search:') === 0 ||
-        mel_mlv_is_screen($media_url) || $media_url === MEL_TSL_URL || $media_url === MEL_CATV_FOLDERS ||
-        strpos($media_url, MEL_CATV_FOLD) === 0;
+        mel_mlv_is_screen($media_url) || $media_url === MEL_TSL_URL || mel_catv_is_fold_screen($media_url);
+}
+
+// $media_url is a screen of the tab "Подборки" (view_folders.php, not loaded here): the tab or a folder.
+/**
+ * @param string $media_url
+ * @return bool
+ */
+function mel_catv_is_fold_screen($media_url)
+{
+    return $media_url === MEL_CATV_FOLDERS || strpos($media_url, MEL_CATV_FOLD) === 0;
 }
 
 /**
@@ -1530,7 +1556,7 @@ function mel_catv_folder_view($media_url, $sel_state)
         return mel_mlv_view($media_url, $sel_state);
     if ($media_url === MEL_TSL_URL)
         return mel_tsl_view();
-    if ($media_url === MEL_CATV_FOLDERS || strpos($media_url, MEL_CATV_FOLD) === 0)
+    if (mel_catv_is_fold_screen($media_url))
     {
         require_once dirname(__FILE__) . '/view_folders.php';
         return mel_fv_view($media_url, $sel_state);

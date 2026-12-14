@@ -64,12 +64,12 @@ class MelSetup
     public static $gone = '';
 }
 
-// The settings screen; $from: the screen of the catalog it is opened over,
-// "setup::<from>", so a save reads that one again (mel_setup_apply), and its
+// The settings screen; $from: the screen of the catalog with the strip it is opened over (a main one, the tab "Подборки";
+// mel_catv_strip_tab), "setup::<from>", so a save reads that one again (mel_setup_apply), and its
 // caption is "Settings" (the path is "Melange > Settings", not "Melange > Melange").
 function mel_setup_open_act($from = '')
 {
-    $cat = mel_catv_is_main($from);
+    $cat = mel_catv_strip_tab($from) !== '';
     return array(
         GuiAction::handler_string_id => PLUGIN_OPEN_FOLDER_ACTION_ID,
         GuiAction::plugin_name => MEL_PLUGIN,
@@ -90,7 +90,7 @@ function mel_setup_item($lang)
 }
 
 // The one grammar of the address of a settings screen: media_url $url -> its params, null - not one. "setup": none;
-// "setup::<catalog>" (mel_setup_open_act): 'from', the main screen of the catalog under it, read again after a save; a
+// "setup::<catalog>" (mel_setup_open_act): 'from', the screen of the catalog with the strip under it, read again after a save; a
 // main screen of the catalog: 'from' it and 'first' - the screen is that catalog itself (a first run: it shows the
 // settings while no source is ready, mel_folder_view). By the address alone: a restart of php_server under the
 // screen loses nothing.
@@ -107,7 +107,7 @@ function mel_setup_params($url)
     if ($url === 'setup')
         return array();
     $from = strpos($url, 'setup::') === 0 ? strval(substr($url, 7)) : '';
-    return mel_catv_is_main($from) ? array('from' => $from) : null;
+    return mel_catv_strip_tab($from) !== '' ? array('from' => $from) : null;
 }
 
 // play_action without a config: none made on the chosen server, or no link
@@ -724,7 +724,9 @@ function mel_setup_apply($url, $raw, $sig, $state, $arm = false)
         if (mel_setup_shown($url))
             MelSetup::$shown = null;
         MelSetup::$gone = $url;
-        return mel_replace_act(mel_catv_main_url(mel_catv_tab($from), substr(mel_rid(), 0, 8)), '%tr%plugin_caption',
+        // From the tab "Подборки" (no type): the movies, the main screen that shows the settings.
+        $tab = mel_catv_tab($from);
+        return mel_replace_act(mel_catv_main_url($tab !== '' ? $tab : 'movie', substr(mel_rid(), 0, 8)), '%tr%plugin_caption',
             $first ? 1 : 2);
     }
     $kept = mel_setup_shown($url);

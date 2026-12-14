@@ -6,7 +6,8 @@
 // catalog.php (mel_http_get_req, mel_cat_fresh_since, MEL_CAT_TMDB), view_catalog.php (MelCat, mel_catv_rid), pick.php
 // (mel_pick_row, mel_pick_genres). PHP 5.3.6, firmware API only. Types in the PHPDoc
 // (MelFoldGroup and others): phpstan-types.neon of the repository. Loaded lazily by view_folders.php (the one entry of its callers,
-// require_once), not by main.php: its 130 KB would leave a big reply of streams no room under memory_limit (melange_main_test.php).
+// require_once), not by main.php: loaded, it takes some 250 KB of memory (view_folders.php some 112 KB more; PHP of 64 bits)
+// that would leave a big reply of streams no room under memory_limit (melange_main_test.php).
 
 define('MEL_FOLD_URL', 'https://aiometadata.kompotik.com/folders/v2.json');
 // A bigger reply is a failure: 82 KB on 13.12.2026.
@@ -575,12 +576,12 @@ function mel_fold_rids($lang)
 }
 
 // The screen $id opened with the rows of rids $rids: of a folder (its id; the rids of mel_fold_cat_rows) or of a franchise
-// of the tab (MEL_FOLD_FR and its blob, out of the grammar of the id of a folder; its one rid), the last of
+// not of a folder (MEL_FOLD_FR and its blob, out of the grammar of the id of a folder; its one rid), the last of
 // MelFold::$open; those before the last MEL_FOLD_SCREENS go. Then every listing of a row of a folder in MelCat::$lists
-// (mel_catv_is_fold_rid) of none of these screens goes, with the marks of its "Show all" (mel_catv_list_drop): of a
-// screen gone, restored of its copy (Back, mel_catv_list_restore), of a franchise; not the row with a genre in memory
-// (MelFold::$genre). Back in such a screen, its rows come again of the copies of their first pages (mel_catv_open,
-// mel_catv_list_restore by mel_catv_row_by_rid).
+// (mel_catv_is_fold_rid) of none of these screens goes, with the marks of its "Show all" (mel_catv_list_drop) and its
+// tiles kept for the screen (MelCat::$on_screen): of a screen gone, restored of its copy (Back, mel_catv_list_restore),
+// of a franchise; not the row with a genre in memory (MelFold::$genre). Back in such a screen, its rows come again of the
+// copies of their first pages (mel_catv_open, mel_catv_list_restore by mel_catv_row_by_rid).
 /**
  * @param string $id
  * @param list<string> $rids
@@ -599,10 +600,13 @@ function mel_fold_opened($id, $rids)
     $keep = MelFold::$genre ? array(mel_catv_rid(MelFold::$genre) => true) : array();
     foreach (MelFold::$open as $list)
         $keep += array_fill_keys($list, true);
-    foreach (array_keys(MelCat::$lists + MelCat::$all_failed + MelCat::$all_stubs) as $rid)
+    foreach (array_keys(MelCat::$lists + MelCat::$all_failed + MelCat::$all_stubs + MelCat::$on_screen) as $rid)
     {
         if (!isset($keep[$rid]) && mel_catv_is_fold_rid(strval($rid)))
+        {
             mel_catv_list_drop(strval($rid));
+            unset(MelCat::$on_screen[$rid]);
+        }
     }
 }
 

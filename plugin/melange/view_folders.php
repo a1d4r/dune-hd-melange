@@ -111,8 +111,18 @@ function mel_fv_note($key, $name, $note, $lang)
 function mel_fv_fr_item($fr, $lang)
 {
     $row = mel_fold_fr_cat_row($fr, $lang);
-    if (!$row)
-        return null;
+    return $row ? mel_fv_fr_tile($fr, $row, $lang) : null;
+}
+
+// The tile of franchise $fr of its row of the catalog $row (mel_fold_fr_cat_row), in the language $lang.
+/**
+ * @param MelFoldFr $fr
+ * @param MelCatRow $row
+ * @param string $lang
+ * @return array<string, string>
+ */
+function mel_fv_fr_tile($fr, $row, $lang)
+{
     return mel_catv_item(mel_catv_tile_id('fr:' . mel_catv_rid($row)), mel_fold_tr($fr['title'], $lang),
         mel_img(str_replace('/poster-cache/poster/', '/poster-cache/w342/poster/', $fr['poster'])));
 }
@@ -224,50 +234,61 @@ function mel_fv_folder_view($id, $sel_state)
         mel_log('folders: folder screen outdated');
         return mel_lines_view(array(mel_expired_item()));
     }
+    // One pass over the rows of the file: the rows of a pick, the tiles of the franchises, the rids of both.
     $rids = array();
-    foreach (mel_fold_cat_rows($f, $lang) as $row)
-        $rids[] = mel_catv_rid($row);
-    mel_fold_opened($id, $rids);
     $picks = array();
-    foreach ($f['rows'] as $n => $r)
-    {
-        $row = $r['kind'] === 'pick' ? mel_fold_cat_row($id, $r, $lang) : null;
-        if ($row)
-            $picks[$n] = $row;
-    }
-    $loading = mel_catv_loading_flag();
-    $net = mel_catv_open(array_values($picks), $loading ? 0.0 : MEL_CATV_OPEN_MAX_S - (mel_now() - $start));
-    $defs = array();
+    $frs = array();
     foreach ($f['rows'] as $n => $r)
     {
         if ($r['kind'] === 'pick')
         {
-            if (isset($picks[$n]))
-                $defs = array_merge($defs, mel_fv_row_defs($picks[$n], $lang, $loading, !$defs, $start));
+            $row = mel_fold_cat_row($id, $r, $lang);
+            if (!$row)
+                continue;
+            $rids[] = mel_catv_rid($row);
+            $picks[$n] = $row;
             continue;
         }
         $items = array();
         foreach ($r['fr'] as $fr)
         {
-            $item = mel_fv_fr_item($fr, $lang);
-            if ($item)
-                $items[] = $item;
+            $row = mel_fold_fr_cat_row($fr, $lang);
+            if (!$row)
+                continue;
+            $rids[] = mel_catv_rid($row);
+            $items[] = mel_fv_fr_tile($fr, $row, $lang);
         }
         if ($items)
-            $defs = array_merge($defs, mel_fv_defs("folders/$id/$n", mel_fold_tr($r['title'], $lang), $items, false, $lang));
+            $frs[$n] = $items;
+    }
+    mel_fold_opened($id, $rids);
+    $loading = mel_catv_loading_flag();
+    $net = mel_catv_open(array_values($picks), $loading ? 0.0 : MEL_CATV_OPEN_MAX_S - (mel_now() - $start));
+    // The rows in the order of the file.
+    $order = $picks + $frs;
+    ksort($order);
+    $defs = array();
+    foreach (array_keys($order) as $n)
+    {
+        if (isset($picks[$n]))
+            $defs = array_merge($defs, mel_fv_row_defs($picks[$n], $lang, $loading, !$defs, $start));
+        else
+            $defs = array_merge($defs, mel_fv_defs("folders/$id/$n", mel_fold_tr($f['rows'][$n]['title'], $lang), $frs[$n],
+                false, $lang));
     }
     mel_log(sprintf('folders: folder %s: %d rows of %d, %.0f ms%s', $id, count($defs) / 2, count($f['rows']),
         (mel_now() - $start) * 1000, $net ? ', asked' : ''));
     // r25: every row came empty within the hour.
     if (!$defs)
         $defs = mel_fv_note("folders/$id", mel_fold_tr($f['title'], $lang), 'cat_row_empty', $lang);
+    MelCat::$fold_titles[MEL_CATV_FOLD . $id] = mel_catv_rows_titles($defs, MEL_CATV_FOLD . $id);
     return mel_catv_rows_view($defs, $sel_state, MEL_CATV_FOLD . $id);
 }
 
 // ENTER on tile $id (no mode, mel_catv_id_mode) of the tab or a folder $from: "fold:<id>" - the screen of the folder over
-// it (RETURN: back on the same tile); "fr:<rid>" - the "Show all" of the franchise (mel_catv_all_open). A franchise of the
-// tab is a screen of its own (mel_fold_opened by MEL_FOLD_FR and its blob); one of a folder is not: the folder under it
-// keeps its place, its listings stay. Not in the copy of the file any more: outdated.
+// it (RETURN: back on the same tile); "fr:<rid>" - the "Show all" of the franchise (mel_catv_all_open). A franchise not of
+// a folder (the tab, any other entry) is a screen of its own (mel_fold_opened by MEL_FOLD_FR and its blob); one of a
+// folder is not: the folder under it keeps its place, its listings stay. Not in the copy of the file any more: outdated.
 /**
  * @param string $id
  * @param string $from
@@ -286,7 +307,7 @@ function mel_fv_enter($id, $from)
     $row = mel_catv_is_fold_rid($rid) ? mel_fold_row_by_rid($rid) : null;
     if (!$row || !isset($row['fold']) || $row['fold'] !== MEL_FOLD_FR)
         return mel_error('cat_outdated');
-    if ($from === MEL_CATV_FOLDERS)
+    if (strpos($from, MEL_CATV_FOLD) !== 0)
         mel_fold_opened(MEL_FOLD_FR . $row['genre'], array($rid));
     // Named after the franchise: its listing is not in memory yet (mel_catv_all_open would name it "Каталог").
     return mel_catv_open_act("cat_grid:$rid", $row['name']);
