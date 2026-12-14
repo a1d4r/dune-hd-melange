@@ -2,9 +2,10 @@
 // The screen of a franchise of «Коллекция» (view_coll.php; spec §1 (г)): "coll_fr:<c_id>" over the collection, opened
 // by ENTER on the tile of a franchise - the same wall (view_coll_wall.php) of its parts by year (mel_coll_fr_view), no
 // column of the marks, no row of the buttons of the collection, one row of the wall whole on the screen (mel_cv_vis);
-// under each tile its title and its year (owner 04.12.2026). Over the wall the panel of the part in focus, view A «как
-// у Дюны» (owner 04.12.2026, design-franchise-panel.md of the kitchen): the places of the info panel of the catalog
-// (mel_catv_c1_places - the title with no logo on the line logo, the block C1 and the line of the history from the
+// under each tile its title and its year (owner 04.12.2026), the title with no head the parts share (mel_coll_fr_subs:
+// «Сундук мертвеца» of «Пираты Карибского моря: Сундук мертвеца»; owner 14.12.2026). Over the wall the panel of the
+// part in focus, view A «как у Дюны» (owner 04.12.2026, design-franchise-panel.md of the kitchen): the places of the
+// info panel of the catalog (mel_catv_c1_places - the title with no logo on the line logo, the block C1 and the line of the history from the
 // line content), the block C1 (of a part on the disk the line of the plates of its copy at its bottom, as the catalog)
 // and that line in the group fr_info of one height whatever the part (mel_cv_fr_info_h: the wall under it does not
 // move), the card of the server of the part (fanart and logo, mel_catv_card) the background of

@@ -954,7 +954,8 @@ function mel_coll_fr_next($v, $c)
 // one of no pair of that year, taken for it - each "s:<IMDb or tmdb:n>" (srv: its tile); own: the movie of the server
 // of each part on the disk (the one matched - by the IMDb each part of it, by the TMDB a part of none yet unless both
 // have an IMDb -, or taken for it), by the place of its record - the panel of the part (view_coll_fr.php); n the parts
-// on the disk; fr: the franchise of them alone.
+// on the disk; fr: the franchise of them alone; sub: by item the caption under its tile (mel_coll_fr_subs of the titles
+// of all the items, those of the server too).
 /**
  * @param string $c
  * @param list<MelCatTile> $srv
@@ -1040,9 +1041,42 @@ function mel_coll_fr_view($c, $srv)
         $ys = $keys ? (intval($more[$keys[0]]['year']) > 0 ? intval($more[$keys[0]]['year']) : 9999) : PHP_INT_MAX;
         $items[] = $yd <= $ys ? array_shift($disk) : array_shift($keys);
     }
+    $titles = $sub = array();
+    foreach ($items as $it)
+        $titles[] = mel_one_line(is_int($it) ? $recs[$it]['title'] : $more[$it]['name']);
+    foreach (mel_coll_fr_subs($titles) as $j => $t)
+        $sub[$items[$j]] = $t;
     return array('recs' => $recs, 'seen' => $seen, 'fr' => $fr, 'sort' => 'title', 'q' => '', 'items' => $items,
         'n' => count($parts), 'total' => count($recs), 'counts' => array(), 'marks' => array(), 'chips' => array(),
-        'srv' => $more, 'own' => $own, 'had' => $p['had']);
+        'srv' => $more, 'own' => $own, 'had' => $p['had'], 'sub' => $sub);
+}
+
+// The captions of the parts of a franchise of titles $titles (one line each; owner 14.12.2026, variant «г» of
+// design-coll-tile-caption.md of the kitchen): a title "head<sep>tail" (sep the first of ": ", ". ", " - ", " — ") is
+// its tail, the first letter capital, when another title has the same head or is that head (case aside) and the tail
+// has a letter («Чудо-женщина: 1984» would read as a year); else the title whole. The rule of the text alone, no names.
+/**
+ * @param list<string> $titles
+ * @return list<string>
+ */
+function mel_coll_fr_subs($titles)
+{
+    $split = $heads = array();
+    foreach ($titles as $t)
+    {
+        $p = preg_split('/: |\. | - | \x{2014} /u', $t, 2);
+        $split[] = $p !== false && count($p) === 2 && $p[1] !== '' ? $p : array($t, '');
+        $heads[] = mb_strtolower($split[count($split) - 1][0], 'UTF-8');
+    }
+    $n = array_count_values($heads);
+    $out = array();
+    foreach ($split as $j => $p)
+    {
+        $out[] = $p[1] !== '' && $n[$heads[$j]] > 1 && preg_match('/\pL/u', $p[1]) ?
+            mb_strtoupper(mb_substr($p[1], 0, 1, 'UTF-8'), 'UTF-8') . mb_substr($p[1], 1, mb_strlen($p[1], 'UTF-8'), 'UTF-8') :
+            $titles[$j];
+    }
+    return $out;
 }
 
 // "Наугад": a title of the items shown of the view $v (mel_coll_view; of a franchise its parts, with a search those found
