@@ -1039,7 +1039,16 @@ function mel_coll_fr_view($c, $srv)
     {
         $yd = $disk ? ($recs[$disk[0]]['y1'] > 0 ? $recs[$disk[0]]['y1'] : 9999) : PHP_INT_MAX;
         $ys = $keys ? (intval($more[$keys[0]]['year']) > 0 ? intval($more[$keys[0]]['year']) : 9999) : PHP_INT_MAX;
-        $items[] = $yd <= $ys ? array_shift($disk) : array_shift($keys);
+        if ($yd <= $ys)
+        {
+            $items[] = $disk[0];
+            array_shift($disk);
+        }
+        else
+        {
+            $items[] = $keys[0];
+            array_shift($keys);
+        }
     }
     $titles = $sub = array();
     foreach ($items as $it)
