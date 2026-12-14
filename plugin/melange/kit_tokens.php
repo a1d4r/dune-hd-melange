@@ -176,7 +176,7 @@ define('MEL_K_KEY_DOT_GAP', 12);
 define('MEL_K_WALL_POSTER_W', 180);
 define('MEL_K_WALL_POSTER_H', 270);
 define('MEL_K_WALL_GAP', 22);
-define('MEL_K_WALL_STEP', 350);
+define('MEL_K_WALL_STEP', 381);
 define('MEL_K_WALL_COLS', 8);
 define('MEL_K_WALL_BADGE_H', 32);
 define('MEL_K_WALL_BADGE_PAD', 10);
