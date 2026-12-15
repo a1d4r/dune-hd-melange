@@ -18,6 +18,9 @@ define('MEL_FOLD_MAX_BYTES', 524288);
 define('MEL_FOLD_FILE', 'folders.json');
 // The lines of the drops of one parse at most, then one line of the rest.
 define('MEL_FOLD_DROP_LOG', 20);
+// The characters of an overview at most (mel_fold_overview): its lines are laid out on the focus of a tile, a text of a
+// file under MEL_FOLD_MAX_BYTES with no space in it would take the memory there; the server has some 700 at most.
+define('MEL_FOLD_OVERVIEW_MAX', 2000);
 // The sid of a row of a pick of a folder and of a franchise (fold.<blob>), of a row of a folder with a genre
 // (fold+<blob>): not those of a pick of the same blob (mel_pick_row: the blob), nor of one another.
 define('MEL_FOLD_SID', 'fold.');
@@ -250,6 +253,21 @@ function mel_fold_text($x, $k)
     return $ru !== '' && $en !== '' ? array('ru' => $ru, 'en' => $en) : null;
 }
 
+// The overview of $x (mel_fold_text) cut to MEL_FOLD_OVERVIEW_MAX characters in each language, null none.
+/**
+ * @param mixed $x
+ * @return MelFoldText|null
+ */
+function mel_fold_overview($x)
+{
+    $t = mel_fold_text($x, 'overview');
+    if (!$t)
+        return null;
+    foreach ($t as $k => $s)
+        $t[$k] = mb_substr($s, 0, MEL_FOLD_OVERVIEW_MAX, 'UTF-8');
+    return $t;
+}
+
 // The picture $k of $x by its form: cover (covers of the server), poster (a poster of TMDB through poster-cache),
 // fr_bg (the background of a franchise or a folder: a backdrop of TMDB through poster-cache or covers) -> the URL, ''
 // none, null not of the form.
@@ -357,7 +375,7 @@ function mel_fold_folder($x, $where)
     if (!$rows)
         return mel_fold_drop("item $where", 'no rows');
     return array('kind' => 'folder', 'id' => $id, 'title' => $title, 'subtitle' => mel_fold_text($x, 'subtitle'),
-        'about' => mel_fold_text($x, 'about'), 'overview' => mel_fold_text($x, 'overview'), 'cover' => $cover,
+        'about' => mel_fold_text($x, 'about'), 'overview' => mel_fold_overview($x), 'cover' => $cover,
         'logo' => strval($img['logo']), 'background' => strval($img['background']), 'rows' => $rows);
 }
 
@@ -385,7 +403,7 @@ function mel_fold_franchise($x, $where)
     if ($bg === null)
         return mel_fold_drop("franchise $where", 'background');
     return array('kind' => 'fr', 'blob' => $blob, 'title' => $title, 'subtitle' => mel_fold_text($x, 'subtitle'),
-        'overview' => mel_fold_text($x, 'overview'), 'poster' => $poster, 'background' => $bg);
+        'overview' => mel_fold_overview($x), 'poster' => $poster, 'background' => $bg);
 }
 
 // A row of a pick of a folder $r ($where: its place) -> kind pick, title, type (movie, series), blob (as it is: the

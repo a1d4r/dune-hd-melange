@@ -585,7 +585,7 @@ function mel_fv_lines($x, $lang)
 // How many lines of the overview $s (MelKit::card_desc) fit under $blocks of the info panel ($gaps between them, the last
 // the one before it): from the line content down to the bottom of the block C1 of a movie with the line of its history
 // under it (MelKit::c1_h + mel_catv_hist_slot) - the overview of a franchise and the description of a movie of its
-// folder end on one line. One at least. Not in the trace (mel_fv_info: MelKit::untraced).
+// folder end on one line. One at least. Measured out of the trace (MelKit::untraced).
 /**
  * @param list<MelKitItem> $blocks
  * @param list<string> $gaps
@@ -593,6 +593,20 @@ function mel_fv_lines($x, $lang)
  * @return int
  */
 function mel_fv_desc_lines($blocks, $gaps, $s)
+{
+    /** @var int $n */
+    $n = MelKit::untraced('mel_fv_desc_fit', array($blocks, $gaps, $s));
+    return $n;
+}
+
+// The count of mel_fv_desc_lines, measured in the trace (mel_fv_desc_lines takes it out).
+/**
+ * @param list<MelKitItem> $blocks
+ * @param list<string> $gaps
+ * @param string $s
+ * @return int
+ */
+function mel_fv_desc_fit($blocks, $gaps, $s)
 {
     $room = MelKit::c1_h() + mel_catv_hist_slot();
     for ($n = (int) floor($room / MEL_K_STEP_CARD_DESC); $n > 1; $n--)
@@ -607,7 +621,7 @@ function mel_fv_desc_lines($blocks, $gaps, $s)
 // The info panel of tile $id (with the mode of the screen, mel_catv_id_mode) of the input $in (cat_info), of the copy of
 // the file (mel_fv_texts): a folder "fold:<id>" - its logo (none: its name, 48), its subtitle (30, text 2), what is in it
 // (about: 26, text 3), the background its picture; a franchise "fr:<rid>" - its name, its subtitle («Франшиза · 4
-// фильма, 2012–2019»), «Фильмы по порядку выхода», the background its picture; either with an overview - it m under the
+// фильма, 2012–2019»), «Фильмы по порядку выхода», the background its picture; either with an overview - it is under the
 // subtitle in place of what is in it (owner 15.12.2026, variant A): as the description of a movie (MelKit::card_desc: 26,
 // text 2, its step), in the lines left to the bottom of the block C1 (mel_fv_desc_lines), "…" on the last; "Show all"
 // of a group "fgrp:<id>" - as the one of a row of the catalog (mel_catv_info): the name of the group, «Показать все», no
@@ -653,8 +667,7 @@ function mel_fv_info($in, $id)
     {
         if ($blocks)
             $gaps[] = 'm';
-        $n = MelKit::untraced('mel_fv_desc_lines', array($blocks, $gaps, $lines[2]));
-        $blocks[] = MelKit::card_desc($lines[2], intval($n), MEL_K_CARD_TEXT_W);
+        $blocks[] = MelKit::card_desc($lines[2], mel_fv_desc_lines($blocks, $gaps, $lines[2]), MEL_K_CARD_TEXT_W);
     }
     if ($blocks)
         $places[] = array('id' => 'c1', 'cols' => array(1, 6), 'line' => 'content', 'gap' => $gaps ? $gaps : 's',
