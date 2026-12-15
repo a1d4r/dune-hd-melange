@@ -7,7 +7,7 @@
 // before a dialog opens and read back when it closes; only the keys of that tab change. The rows
 // of a group stay together (mel_cat_by_groups): "Group order" moves the groups and the rows of
 // Melange (mel_cat_pseudo: "Продолжить", "Избранное", "На диске", "На TorrServer"), the dialog of a group its rows.
-// A dialog closed: the menu again (mel_catv_rows_back).
+// A dialog closed: the menu again but on an error (mel_catv_rows_back).
 
 // The groups of the menu: those of the page (mel_cat_groups) in its order, the keys of their names.
 /**
@@ -255,15 +255,18 @@ function mel_catv_lcfg_text($ids, $on, $order)
 // The file $text of a dialog over its items $ids, its checked_ids $checked (mel_catv_lcfg_dialog)
 // -> the state of every item: by its line (the last line of an item wins), an item with no line
 // as $checked; the place of an item in the order after "---" (its first line); whether there is
-// "---" (the shell writes it after "Move" only); the count of the lines "+" and "-" of items.
-// Lines not of an item go: the id of the group "All" of the dialog of a group too, if the shell writes it.
+// "---" (the shell writes it after "Move" only); the count of the lines "+" and "-" of items; whether
+// the line of the group "All" $all_id ('': none, "Group order") gave the state. Lines not of an item go;
+// the line "+$all_id"/"-$all_id" (its last) checks or unchecks every item only with no line of an item in
+// the file (the shell may write it alone after the toggle "All"), else it goes too.
 /**
  * @param string $text
  * @param list<string> $ids
  * @param array<string, bool> $checked
- * @return array{array<string, bool>, array<string, int>, bool, int, int}
+ * @param string $all_id
+ * @return array{array<string, bool>, array<string, int>, bool, int, int, bool}
  */
-function mel_catv_lcfg_read($text, $ids, $checked)
+function mel_catv_lcfg_read($text, $ids, $checked, $all_id = '')
 {
     $known = array_flip($ids);
     $state = $checked;
@@ -271,6 +274,7 @@ function mel_catv_lcfg_read($text, $ids, $checked)
     $in_order = false;
     $plus = 0;
     $minus = 0;
+    $by_all = null;
     foreach (explode("\n", $text) as $line)
     {
         $line = trim($line);
@@ -294,25 +298,35 @@ function mel_catv_lcfg_read($text, $ids, $checked)
             $plus += $line[0] === '+' ? 1 : 0;
             $minus += $line[0] === '-' ? 1 : 0;
         }
+        elseif (($line[0] === '+' || $line[0] === '-') && $all_id !== '' && $k === $all_id)
+            $by_all = $line[0] === '+';
     }
-    return array($state, $rank, $in_order, $plus, $minus);
+    $by_all = $by_all !== null && $plus + $minus === 0 ? $by_all : null;
+    if ($by_all !== null)
+    {
+        foreach ($ids as $id)
+            $state[$id] = $by_all;
+    }
+    return array($state, $rank, $in_order, $plus, $minus, $by_all !== null);
 }
 
 // All items after a dialog over $ids, its checked_ids $checked, the order shown when it opened
 // $shown: in the order of the file after "---"; no "---" but lines "+"/"-" (checks, no "Move"), in
 // the order of $shown; neither ("Reset to defaults", no file), in the order of $ids (all_items). An
-// item with no place in that order after, in the order of $ids. -> array(ids, id => checked).
+// item with no place in that order after, in the order of $ids. The line of the group "All" $all_id as
+// lines "+"/"-" (mel_catv_lcfg_read). -> array(ids, id => checked).
 /**
  * @param string $text
  * @param list<string> $ids
  * @param array<string, bool> $checked
  * @param list<string> $shown
+ * @param string $all_id
  * @return array{list<string>, array<string, bool>}
  */
-function mel_catv_lcfg_sorted($text, $ids, $checked, $shown)
+function mel_catv_lcfg_sorted($text, $ids, $checked, $shown, $all_id = '')
 {
-    list($state, $rank, $has_order, $plus, $minus) = mel_catv_lcfg_read($text, $ids, $checked);
-    if (!$has_order && $plus + $minus > 0)
+    list($state, $rank, $has_order, $plus, $minus, $by_all) = mel_catv_lcfg_read($text, $ids, $checked, $all_id);
+    if (!$has_order && ($plus + $minus > 0 || $by_all))
         $rank = array_flip($shown);
     $pos = array();
     $n = count($rank);
@@ -332,11 +346,12 @@ function mel_catv_lcfg_sorted($text, $ids, $checked, $shown)
  * @param list<string> $ids
  * @param array<string, bool> $checked
  * @param list<string> $shown
+ * @param string $all_id
  * @return list<string>|null
  */
-function mel_catv_lcfg_order($text, $ids, $checked, $shown)
+function mel_catv_lcfg_order($text, $ids, $checked, $shown, $all_id = '')
 {
-    list($all, $state) = mel_catv_lcfg_sorted($text, $ids, $checked, $shown);
+    list($all, $state) = mel_catv_lcfg_sorted($text, $ids, $checked, $shown, $all_id);
     $out = array();
     foreach ($all as $id)
     {
@@ -547,15 +562,15 @@ function mel_catv_rows_menu_items($hid, $tab, $from, $lang)
 // "Configure list…" of the main screen $from, the row $sel ('': none) -> the second menu, as the
 // MENU item "Download to server" (mel_srv_panel): "Group order" (with chosen rows of the tab), a
 // separator, the groups of the tab in the order of the page with "N of M" (chosen, all of the tab);
-// a group with no row of the tab not there. The cursor on the item of the dialog $at ('': "Group order"; none: the
+// a group with no row of the tab not there. The cursor on the item of the dialog $back_g, the group left ('': the
 // first item).
 /**
  * @param string $from
  * @param string $sel
- * @param string $at
+ * @param string $back_g
  * @return MelAction|null
  */
-function mel_catv_rows_menu($from, $sel, $at = '')
+function mel_catv_rows_menu($from, $sel, $back_g = '')
 {
     $tab = mel_catv_rows_tab($from);
     if ($tab === '')
@@ -590,7 +605,7 @@ function mel_catv_rows_menu($from, $sel, $at = '')
         if (!isset($all[$g]))
             continue;
         $of = str_replace(array('{n}', '{m}'), array(strval($n[$g]), strval($all[$g])), mel_tr($lang, 'cat_rows_of'));
-        if ($g === $at)
+        if ($g === $back_g)
             $cur = count($items);
         $items[] = array(
             GuiMenuItemDef::caption => mel_tr($lang, $name) . "  $of",
@@ -605,7 +620,8 @@ function mel_catv_rows_menu($from, $sel, $at = '')
 
 // After the dialog $g of the main screen $from closed (mel_catv_rows_apply), the row $sel: the menu of the groups again
 // (mel_catv_rows_menu: "N of M" anew, the cursor on the item of $g), as the post_action of $a (the screens read again,
-// invalidate_folders); $a null: the menu alone.
+// invalidate_folders); $a null: the menu alone. The post_action of $a is empty (mel_catv_invalidate,
+// mel_tv_rows_saved): replaced.
 /**
  * @param string $from
  * @param string $sel
@@ -687,9 +703,9 @@ function mel_catv_rows_edit($from, $sel, $g)
 
 // post_action of the dialog $g (as mel_catv_rows_edit) of the main screen $from, the row $sel, at every close;
 // the shell has written its file by then; none: as an empty one (list_utils.php r25: no file, no
-// change against checked_ids); there but not read: an error, nothing written. Changed: "Group order"
-// gives the groups and the rows of Melange of the tab in their order (mel_catv_lcfg_order_apply); a
-// group gives its rows in its place, those of Melange as they were (mel_catv_lcfg_group_keys); no row
+// change against checked_ids); there but not read, or not a file, too big: an error, nothing written. Changed: "Group order"
+// gives the groups and the rows of Melange of the tab in their order (mel_catv_lcfg_order_apply), none checked: an
+// error; a group gives its rows in its place, those of Melange as they were (mel_catv_lcfg_group_keys); no row
 // of the server left on the tab (only those of Melange checked): an error, nothing written. The rows
 // go to cat_rows in place of those of the tab, settings.json read again and written as the quick
 // setup does (mel_settings_write), the screen read again in place (invalidate: the shell keeps the
@@ -719,7 +735,7 @@ function mel_catv_rows_apply($in, $from)
     if ($no === 'bad')
     {
         mel_log("catalog: rows: $at: $what: the file of the dialog not a file or too big, nothing changed");
-        return mel_catv_rows_back($from, $sel, $g, null);
+        return mel_error('cat_rows_not_saved');
     }
     if ($no === 'none')
         mel_log("catalog: rows: $at: $what: no file of the dialog, the defaults");
@@ -730,15 +746,16 @@ function mel_catv_rows_apply($in, $from)
     }
     $copy = mel_cat_manifest_copy();
     $d = mel_catv_lcfg_dialog($copy['rows'], $tab, $g, mel_catv_lang());
-    list(, , $has_order, $plus, $minus) = mel_catv_lcfg_read($text, $d['ids'], $d['checked']);
-    mel_log("catalog: rows: $at: $what: the file: " . ($has_order ? 'an order' : 'no order') . ", $plus on, $minus off");
-    $got = mel_catv_lcfg_order($text, $d['ids'], $d['checked'], $d['order']);
+    list($state, , $has_order, $plus, $minus, $by_all) = mel_catv_lcfg_read($text, $d['ids'], $d['checked'], $g);
+    mel_log("catalog: rows: $at: $what: the file: " . ($has_order ? 'an order' : 'no order') . ", $plus on, $minus off" .
+        ($by_all ? ', the line of "All": all ' . (in_array(true, $state, true) ? 'on' : 'off') : ''));
+    $got = mel_catv_lcfg_order($text, $d['ids'], $d['checked'], $d['order'], $g);
     if ($g === '')
     {
         if (!$got)
         {
             mel_log("catalog: rows: $at: $what: none chosen in the file, nothing changed");
-            return mel_catv_rows_back($from, $sel, $g, null);
+            return mel_error('cat_rows_empty');
         }
         $keys = mel_catv_lcfg_order_apply($got, $d, $tab);
     }
