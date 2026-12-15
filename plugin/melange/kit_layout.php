@@ -106,6 +106,8 @@ class MelKitLayout
     // The gap of the rhythm between "…" and the icon of the full text (text_at's full): the room text_at leaves on the
     // last line and the gap of the row text() sets them in, so the icon stays within w.
     const FULL_GAP = 'xs';
+    // The lines a word of wrap() is read for when $n is larger (all the lines: a text that scrolls).
+    const WRAP_WORD_LINES = 20;
 
     // A test trace afresh (a test, a sheet of the showcase): $trace array(),
     // the ids from mk1 again, whatever ran before.
@@ -364,6 +366,11 @@ class MelKitLayout
         $ct = 0;
         // No address in the text: its regex below is not run on every word.
         $url = strpos($s, '://') !== false;
+        // A word is read up to $most characters: of 1 px at least each, more than $n + 1 lines hold, so the lines
+        // kept are those of the whole word, and the work goes by $n and $w, not by the length of the text (an
+        // "about" of one word of 200 000 characters took the memory). $n over WRAP_WORD_LINES counts as that; a word
+        // cut there ends with "…". Glyphs of no width (U+202A) are not counted: a run of them past $most is cut.
+        $most = (min($n, self::WRAP_WORD_LINES) + 2) * max(1, $w + 1);
         for ($p = 0, $e = 0; $p < $len; $p = $e)
         {
             // Past $n + 1 lines the rest is not read: the last is cut anyway.
@@ -371,9 +378,16 @@ class MelKitLayout
                 break;
             $e = mel_gc_word_end($s, $p, ' _-/,)].', $len);
             // No break at a hyphen with 1 or 2 letters or digits on a side of it ("2007-м", "из-за", "sci-fi",
-            // "coming-of-age"): the word goes on past it, unless it is then wider than a line (broken as before).
-            for ($g = $e; $g < $len && $s[$g - 1] === '-' && self::tight($s, $g - 1); )
-                $g = mel_gc_word_end($s, $g, ' _-/,)].', $len);
+            // "coming-of-age"): the word goes on past it, unless it is then wider than a line (broken as before). The
+            // chain is read while it fits a line ($gw, its width so far), not to its end from each of its words.
+            $g = $e;
+            if ($s[$e - 1] === '-')
+                for ($gw = self::w(substr($s, $p, $e - $p), $px, $face); $g < $len && $gw <= $w && $s[$g - 1] === '-' &&
+                    self::tight($s, $g - 1); $g = $h)
+                {
+                    $h = mel_gc_word_end($s, $g, ' _-/,)].', $len);
+                    $gw += self::w(substr($s, $g, $h - $g), $px, $face);
+                }
             if ($g > $e && self::w(trim(substr($s, $p, $g - $p)), $px, $face) <= $w)
                 $e = $g;
             // An address cut to its host, or a host alone (mel_short_urls), is one word with what sticks to it up to
@@ -386,6 +400,11 @@ class MelKitLayout
             if ($d > 0 && substr($s, $d, 3) === "\xE2\x80\x94" && ($d + 3 === $len || $s[$d + 3] === ' '))
                 $e = min($len, $d + 4);
             $word = (string) substr($s, $p, $e - $p);
+            if ($e - $p > $most && mb_strlen($word, 'UTF-8') > $most)
+            {
+                $word = mb_substr($word, 0, $most, 'UTF-8') . "\xE2\x80\xA6" . ($s[$e - 1] === ' ' ? ' ' : '');
+                $cut = true;
+            }
             if ($cur === '')
                 $word = ltrim($word, ' ');
             $vis = rtrim($word, ' ');
@@ -416,17 +435,21 @@ class MelKitLayout
                 $cw = $ct = 0;
                 continue;
             }
-            while ($vw > $w && count($lines) <= $n)
+            if ($vw > $w && count($lines) <= $n)
             {
+                // By characters, measured once (not the rest again for each line).
                 $c = self::chars($vis);
                 $a = self::advances($c, $px, $face);
-                for ($k = 0, $sum = 0; $k < count($c) && $sum + $a[$k] <= $w; $k++)
-                    $sum += $a[$k];
-                $k = max(1, $k);
-                $lines[] = implode('', array_slice($c, 0, $k));
-                $join[] = '';
-                $vis = implode('', array_slice($c, $k));
-                $vw = self::w($vis, $px, $face);
+                for ($i = 0; $vw > $w && count($lines) <= $n; $i = $k)
+                {
+                    for ($k = $i, $sum = 0; $k < count($c) && $sum + $a[$k] <= $w; $k++)
+                        $sum += $a[$k];
+                    $k = max($i + 1, $k);
+                    $lines[] = implode('', array_slice($c, $i, $k - $i));
+                    $join[] = '';
+                    $vw -= array_sum(array_slice($a, $i, $k - $i));
+                }
+                $vis = implode('', array_slice($c, $i));
             }
             $cur = $vis !== '' ? $vis . substr($word, strlen(rtrim($word, ' '))) : '';
             $cw = $vw;
@@ -448,7 +471,7 @@ class MelKitLayout
     }
 
     // Whether the hyphen at byte $h of $s (valid UTF-8) has letters or digits on both sides of it, 1 or 2 on one side
-    // at least. Looks at 16 bytes around it only: a text of many hyphens stays linear.
+    // at least. Looks at 16 bytes around it only (a chain of such hyphens: wrapped reads it while it fits a line).
     /**
      * @param string $s
      * @param int $h
