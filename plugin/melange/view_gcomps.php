@@ -48,7 +48,8 @@ define('MEL_GC_BAR', 'bar');
 define('MEL_GC_SCROLL_W', 6);      // the scroll bar of the list, its track and its thumb
 define('MEL_GC_PAD', 16);      // row padding left and right: the rule, the bar of a row, the end of its trackers
 define('MEL_GC_LINE_PAD', 12); // the cells of a line from its left: the icon column (mel_gc_cols)
-// "rutracker +3" with a margin; less room: no tracker column (the card has them).
+// "rutracker +3" with a margin; kept before the languages (mel_gc_cols); less room after the badges and the size:
+// no tracker column (the card has them).
 define('MEL_GC_TRACKER_MIN', 145);
 define('MEL_GC_FLAG', 36);         // a flag of the skin, square
 define('MEL_GC_FLAG_GAP', 6);
@@ -733,7 +734,9 @@ function mel_gc_plural($lang, $n, $key)
 // of the other languages of the subtitles as the "+N" of the flags (the owner 06.12.2026). Without a language
 // confirmed or guessed the senior service code of 'langs' (mel_gc_service_word) as a small plate in place of "?"
 // (k_lang_multi, ...; the owner 20.11.2026, variant B). With a "+N" (more than MEL_GC_LANGS_MAX, or folded by $width) no "?" (the owner
-// 20.11.2026; the card keeps "RU?"). What does not fit $width: the flags go into the "+N" first, the plate stays.
+// 20.11.2026; the card keeps "RU?"). What does not fit $width: the flags go into the "+N" first; that too wide, the
+// items go from its end - the "+N" of the subtitles, their plate, then the "+N" of the flags or "?" (the owner
+// 15.12.2026; the card and INFO keep them all).
 // -> array(flag|text|q|subs, value (flag, text, picture, badge id), width).
 // A field of the row read here goes into mel_gc_cols_key too (mel_gc_cols counts the column of the languages by it).
 /**
@@ -781,9 +784,12 @@ function mel_gc_lang_items($r, $width)
     }
     $rest = count($tail) - count($items);
     if ($rest <= 0)
-        return array_merge($items, $end);
-    $items[] = array('text', "+$rest", MelKit::w("+$rest", MEL_K_PX_CAPTION));
-    return array_merge($items, $plus_end);
+        $items = array_merge($items, $end);
+    else
+        $items = array_merge($items, array(array('text', "+$rest", MelKit::w("+$rest", MEL_K_PX_CAPTION))), $plus_end);
+    while ($items && mel_gc_items_w($items) > $width)
+        array_pop($items);
+    return $items;
 }
 
 // The gap before language item $it of a row (mel_gc_lang_items): MEL_GC_SUBS_GAP before the plate of the
@@ -883,11 +889,10 @@ function mel_gc_facts($st, $i)
 // what the trackers have left of the line (MEL_GC_PAD before its right end); empty columns take no room; the icon
 // column as wide as the plate of the cache, wider only for wider seeders. A column of the badges for each part (the plate of every
 // row as wide as the column, the glyph in its middle: the owner 20.11.2026,
-// variant C), the size keep their width; the languages
-// get what is left but MEL_GC_TRACKER_MIN of the trackers (or the expression
-// name, or the add-on): their flags fold into "+N" first, the plate of the
-// subtitles stays (the owner 19.11.2026; with a "+N" no "?": mel_gc_lang_items);
-// the trackers get the rest if it is at least MEL_GC_TRACKER_MIN. $mark (a row of the list marked watched,
+// variant C), the size keep their width; MEL_GC_TRACKER_MIN of the trackers (or the expression name, or the
+// add-on) is kept first, whatever the rows: the languages get at most what is left before it, a row too wide for
+// that gives up its languages by mel_gc_lang_items (the owner 15.12.2026); the trackers get the rest.
+// $mark (a row of the list marked watched,
 // mel_gc_marked): the column of the history icon MEL_K_ICON_LIST_HISTORY at the right end, -s- before it (variant C of
 // the owner 04.12.2026), the rest end there.
 // A field of a row read here goes into mel_gc_cols_key too: the columns kept by it (mel_gc_cols_full) stay right.
@@ -901,8 +906,6 @@ function mel_gc_cols($rows, $tt, $mark = false)
 {
     $max = array('res' => 0, 'src' => 0, 'vis' => 0, 'audio' => 0, 'size' => 0);
     $langs = 0;
-    // The narrowest the languages go: all flags in "+N" (mel_gc_lang_items at no width).
-    $lmin = 0;
     $any_tracker = false;
     $p = MelKit::pic('k_icon_cached');
     $icon = $p['w'];
@@ -916,7 +919,6 @@ function mel_gc_cols($rows, $tt, $mark = false)
         $max['size'] = max($max['size'], $r['size'] > 0 ?
             min(180, MelKit::w(mel_size_str($r['size'], $tt['lang']), MEL_K_PX_ROW)) : 0);
         $langs = max($langs, min(260, mel_gc_items_w(mel_gc_lang_items($r, PHP_INT_MAX))));
-        $lmin = max($lmin, min(260, mel_gc_items_w(mel_gc_lang_items($r, 0))));
         $any_tracker = $any_tracker || $r['expr'] !== '' || $r['trackers'] || $r['addon'] !== '';
     }
     $cols = array('icon' => array(MEL_GC_LINE_PAD, $icon));
@@ -936,11 +938,12 @@ function mel_gc_cols($rows, $tt, $mark = false)
         $cols['mark'] = array($end, MEL_K_ICON_LIST_HISTORY);
         $end -= MEL_K_GAP_S;
     }
-    // One flag at least, else no languages.
-    if ($langs > 0 && $end - $x >= MEL_GC_FLAG)
+    // The trackers first: the languages get the room left after MEL_GC_TRACKER_MIN of them; one flag at least, else
+    // no languages.
+    $room = $end - $x - ($any_tracker ? MEL_K_GAP_S + MEL_GC_TRACKER_MIN : 0);
+    if ($langs > 0 && $room >= MEL_GC_FLAG)
     {
-        $room = $end - $x - ($any_tracker ? MEL_K_GAP_S + MEL_GC_TRACKER_MIN : 0);
-        $cols['langs'] = array($x, min($langs, $end - $x, max($room, $lmin, MEL_GC_FLAG)));
+        $cols['langs'] = array($x, min($langs, $room));
         $x += $cols['langs'][1] + MEL_K_GAP_S;
     }
     if ($any_tracker && $end - $x >= MEL_GC_TRACKER_MIN)

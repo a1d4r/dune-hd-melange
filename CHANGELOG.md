@@ -2,6 +2,9 @@
 
 **English version**
 
+## Unreleased
+- In the release list, the trackers column no longer disappears from every row when the languages and subtitles of one row are too wide. That row now shows only some of them in the list; the card and INFO list them all.
+
 ## 0.83.0 — 15.12.2026
 - **Browse.** The catalog bar has a third tab now: "MOVIES · SERIES · BROWSE". Its rows are Services, Studios, Franchises and Themes. A folder opens a screen of rows, and a franchise opens its movies in release order. On a row inside a folder, POP UP has "Genre ›", which shows the same row for one genre. The "Show all" tile at the end of a row opens the whole group as a grid. The info panel shows a description of the folder or franchise in focus. "Browse" is also a third sub-item under "TV" and an item in POP UP of the catalog and of the "TV" tab. The folders come from the Melange server, so new ones appear without a plugin update.
 - Text in the interface no longer breaks a hyphenated word where one side has only one or two letters or digits: "2007-м", "из-за" and "sci-fi" move to the next line whole. A word wider than the line breaks as before. This covers descriptions in the Melange card and the info panel, names and roles in the cast row, and message windows.
@@ -502,6 +505,9 @@ First public release. What it does:
 ---
 
 **Russian version**
+
+## Не выпущено
+- В списке раздач столбец трекеров больше не пропадает у всех строк, если языки и субтитры одной строки занимают много места. В списке такая строка теперь показывает только часть из них, в карточке и INFO они есть целиком.
 
 ## 0.83.0 — 15.12.2026
 - **Подборки.** В строке каталога теперь третья вкладка: «ФИЛЬМЫ · СЕРИАЛЫ · ПОДБОРКИ». В ней ряды «Сервисы», «Студии», «Франшизы» и «Темы». Папка открывает экран с рядами, франшиза — свои фильмы по порядку выхода. На ряду внутри папки в POP UP есть «Жанр ›»: тот же ряд, но одного жанра. Плитка «Показать все» в конце ряда открывает всю группу сеткой. В инфопанели — описание папки или франшизы в фокусе. «Подборки» есть и третьим подпунктом под «ТВ», и пунктом в POP UP каталога и вкладки «ТВ». Папки приходят с сервера Melange, новые появляются без обновления плагина.
