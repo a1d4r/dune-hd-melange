@@ -1458,15 +1458,17 @@ function mel_oc_scr_lost($key, $raw)
 // The controls of the own inputs of the screen of the own card (mel_oc_scr_in): the keys of its map, the actions of
 // the items of its panel and of the window of the copies, the trailer ENTER asks for, "Всё равно искать" of the
 // message of an episode not out yet, the buttons of the wait window of the search of Lampac over it (card_lp_done) and
-// «Искать в <its source>» of its dialog "Раздач нет" (card_lp_find), INFO and «Описание …» of the panel (card_info).
-// Each is one the screen sends (as mel_gc_own).
+// «Искать в <its source>» of its dialog "Раздач нет" (card_lp_find), INFO and «Описание …» of the panel (card_info),
+// «Повторить» and «Другой источник» of the window of AIOStreams not answering and the items of its panel (card_again,
+// card_down_src). Each is one the screen sends (as mel_gc_own).
 /**
  * @return list<string>
  */
 function mel_oc_own()
 {
     return array('card_move', 'card_enter', 'card_menu', 'card_trailer', 'card_src', 'card_anyway', 'card_mark',
-        'card_mark_movie', 'card_lib_copies', 'card_lib_copy', 'card_lp_done', 'card_lp_find', 'card_info');
+        'card_mark_movie', 'card_lib_copies', 'card_lib_copy', 'card_lp_done', 'card_lp_find', 'card_info', 'card_again',
+        'card_down_src');
 }
 
 // The record of the screen of the own card whose own input $in of control $control is: a key of its map, the action
@@ -1582,6 +1584,54 @@ function mel_oc_src($key, $c, $l, $in)
     $x = $s !== '' ? mel_oc_ep($c, intval($s), intval(mel_catv_in($in, 'e'))) : null;
     return mel_oc_watch_from($c, $l['ep'], $x, $src,
         array('c' => $key, 'p' => $src, 'n' => mel_catv_in($in, 'n')), mel_oc_scr_in($in, 'card_src'));
+}
+
+// card_again («Повторить» of the window of AIOStreams not answering over card $c of layout $l, mel_aio_down; an item of
+// its «Другой источник», mel_oc_down_src: q, e of the episode asked, p, n of a profile - none: the one of the record or
+// the main one): that list asked again (mel_oc_watch), the cursor on the release of the history of the episode the card
+// offers when it is that one (as mel_oc_ep_list); the profile gone or not ready: its dialog (mel_src_watch_pick).
+/**
+ * @param MelOcCard $c
+ * @param MelOcNav $l
+ * @param stdClass $in
+ * @return MelAction|null
+ */
+function mel_oc_again($c, $l, $in)
+{
+    $src = '';
+    if (mel_catv_in($in, 'p') !== '')
+    {
+        list($src, $err) = mel_src_watch_pick($in, $c['ui']);
+        if ($src === '' || $err)
+            return $err;
+    }
+    $q = intval(mel_catv_in($in, 'q'));
+    $e = intval(mel_catv_in($in, 'e'));
+    $ep = $l['ep'] && $l['ep']['q'] === $q && $l['ep']['e'] === $e ? $l['ep'] : null;
+    return mel_oc_watch($c, $q, $e, $ep, $src, mel_oc_scr_in($in, 'card_again'));
+}
+
+// card_down_src («Другой источник» of the window of AIOStreams not answering over card $c, mel_aio_down: q, e of the
+// episode asked, x the host that did not answer, l 0 - no Lampac) -> the panel of the ready profiles not on that host
+// (mel_src_off_host) over the card, each to card_again of that episode. None now: nothing.
+/**
+ * @param MelOcCard $c
+ * @param stdClass $in
+ * @return MelAction|null
+ */
+function mel_oc_down_src($c, $in)
+{
+    $p = array('c' => mel_catv_in($in, 'c'), 'q' => mel_catv_in($in, 'q'), 'e' => mel_catv_in($in, 'e'));
+    $list = mel_src_off_host(mel_catv_in($in, 'x'), mel_catv_in($in, 'l') === '0' ? false : null);
+    $menu = mel_src_panel($c['ui'], 'card_again', $p, '', null, $list);
+    if (!$menu)
+    {
+        mel_log('card: own: other sources: none, nothing');
+        return null;
+    }
+    $menu['title'] = mel_tr($c['ui'], 'src_watch');
+    $scr = mel_oc_scr_in($in, 'card_down_src');
+    return $scr ? mel_kp_open($scr, $menu) : null;
 }
 
 // card_anyway ("Всё равно искать" of the message of an episode not out yet, mel_oc_soon_msg: s, e of the episode; p, n
@@ -1720,7 +1770,8 @@ function mel_oc_input($in, $control)
     if ($control === 'card_menu' && !$c)
         return mel_oc_menu_lost($key, isset($in->parent_sel_state) ? $in->parent_sel_state : null);
     if (!$c)
-        return in_array($control, array('card_enter', 'card_trailer', 'card_src', 'card_anyway'), true) ? mel_error('cat_outdated') : null;
+        return in_array($control, array('card_enter', 'card_trailer', 'card_src', 'card_anyway', 'card_again', 'card_down_src'),
+            true) ? mel_error('cat_outdated') : null;
     if ($control === 'card_mark')
         return mel_oc_mark($key, $c, $in);
     if ($control === 'card_mark_movie')
@@ -1740,6 +1791,10 @@ function mel_oc_input($in, $control)
         return mel_oc_src($key, $c, $l, $in);
     if ($control === 'card_anyway')
         return mel_oc_anyway($key, $c, $l, $in);
+    if ($control === 'card_again')
+        return mel_oc_again($c, $l, $in);
+    if ($control === 'card_down_src')
+        return mel_oc_down_src($c, $in);
     if ($control === 'card_lib_copies' || $control === 'card_lib_copy')
         return mel_oc_lib_input($key, $c, $l, $in, $control);
     $raw = isset($in->parent_sel_state) ? $in->parent_sel_state : null;
