@@ -167,7 +167,19 @@ function mel_fv_tab_view($sel_state)
     if (!$defs)
         $defs = mel_fv_note('folders', mel_tr($lang, 'cat_part_folders'), 'cat_row_failed', $lang);
     mel_log(sprintf('folders: screen: %d groups, %.0f ms', $groups ? count($groups) : 0, (mel_now() - $start) * 1000));
-    $view = mel_catv_rows_view($defs, $sel_state, MEL_CATV_FOLDERS);
+    return mel_fv_rows_view($defs, $sel_state, MEL_CATV_FOLDERS);
+}
+
+// A screen of rows (mel_catv_rows_view) with the template of the tiles 16:9 (MEL_FV_TPL): the tab "Подборки" and its EPF.
+/**
+ * @param list<array<string, mixed>> $defs
+ * @param mixed $sel_state
+ * @param string $from
+ * @return array<string, mixed>
+ */
+function mel_fv_rows_view($defs, $sel_state, $from)
+{
+    $view = mel_catv_rows_view($defs, $sel_state, $from);
     $view[PluginFolderView::data][PluginRowsFolderView::pane][PluginRowsPane::regular_item_params_templates][MEL_FV_TPL] =
         mel_fv_tpl();
     return $view;

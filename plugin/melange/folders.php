@@ -93,8 +93,8 @@ function mel_fold_get($limit = 0)
     return array('ok' => $g !== null, 'groups' => $g !== null ? $g : array(), 'err' => $new['err']);
 }
 
-// The copy asked again if it is not fresh (or there is none), of the timer of "TV" in its budget -> log: "folders
-// fresh", "folders old, no time", "folders asked", "folders asked (<err>)"; err of mel_fold_fetch, '' none asked or a
+// The copy asked again if it is not fresh (or there is none), of the timer of "TV" in its budget -> log: '' fresh,
+// "folders old, no time", "folders asked", "folders asked (<err>)"; err of mel_fold_fetch, '' none asked or a
 // good reply.
 /**
  * @param float|int $limit s the request may take at most; under 1 none asked (as mel_tv_refresh)
@@ -104,7 +104,7 @@ function mel_fold_refresh($limit)
 {
     $c = mel_fold_copy();
     if ($c && mel_cat_fresh_since($c['t']))
-        return array('log' => 'folders fresh', 'err' => '');
+        return array('log' => '', 'err' => '');
     if ($limit < 1)
         return array('log' => 'folders old, no time', 'err' => '');
     $new = mel_fold_fetch($limit);

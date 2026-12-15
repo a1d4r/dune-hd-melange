@@ -383,10 +383,8 @@ function mel_tv_views($lang, &$tiles = null, &$titles = null)
             $defs = mel_tv_note_defs('tv:setup', 'tv_setup', $lang);
         else if (!$defs)
             $defs = mel_tv_note_defs('tv:open', 'tv_open', $lang);
-        $view = mel_catv_rows_view($defs, null, MEL_TV_FROM_PREFIX . $epf);
-        if ($fold)
-            $view[PluginFolderView::data][PluginRowsFolderView::pane][PluginRowsPane::regular_item_params_templates][MEL_FV_TPL] =
-                mel_fv_tpl();
+        $view = $fold ? mel_fv_rows_view($defs, null, MEL_TV_FROM_PREFIX . $epf) :
+            mel_catv_rows_view($defs, null, MEL_TV_FROM_PREFIX . $epf);
         $titles[$epf] = mel_catv_rows_titles($defs, MEL_TV_FROM_PREFIX . $epf);
         // No search key of the plugin on the main screen: POP UP has the search (mel_tv_menu). Nor the colour
         // keys: they stay with the main screen.
@@ -803,7 +801,7 @@ function mel_tv_refresh($limit)
     {
         require_once dirname(__FILE__) . '/view_folders.php';
         $f = mel_fold_refresh(intval(min(MEL_CATV_REFRESH_S, floor($limit - (mel_now() - $start)))));
-        $man .= $f['log'] !== 'folders fresh' ? ", {$f['log']}" : '';
+        $man .= $f['log'] !== '' ? ", {$f['log']}" : '';
         if (mel_cat_err_down($f['err']))
         {
             MelCat::$down = time();
@@ -1025,10 +1023,9 @@ function mel_tv_tab_of($from)
  */
 function mel_tv_rows_tab($from, $hid)
 {
-    $tab = mel_tv_tab_of($from);
+    if ($from !== MEL_TV_FROM_PREFIX . MEL_TV_EPF)
+        return mel_tv_tab_of($from);
     $epfs = mel_tv_epfs();
-    if ($tab !== '' || (mel_tv_is_from($from) && !$epfs[strval(substr($from, strlen(MEL_TV_FROM_PREFIX)))]))
-        return $tab;
     $rid = mel_catv_header_rid($hid);
     $row = $rid !== '' ? mel_catv_row_by_rid($rid) : null;
     return $row ? mel_cat_row_tab($row) : $epfs[MEL_TV_EPF][0];
