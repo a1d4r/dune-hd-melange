@@ -14,11 +14,11 @@ Show Melange catalog rows right on the Dune home screen, in the TV tab. [← Con
 
 3. Under TV, the "Movies" and "Series" sub-items appear right away, with the catalog rows, in the same order as in the catalog, and "Browse" ([Browse](collections.en.md)).
 
-   <img src="../screenshots/tv-tab-rows.jpg" alt="TV tab, Movies sub-item: Melange rows Continue Watching, Favorites and others on the left" width="100%">
+   <img src="../screenshots/tv-tab-rows.jpg" alt="TV tab, sub-items Movies, Series and Browse, focus on Movies: Melange rows Continue Watching, Favorites, On disk, On TorrServer and others on the left" width="100%">
 
 4. On a poster, press **POP UP**: it has the same items as in the catalog ([Continue Watching and Favorites](favorites.en.md)), plus Open Melange. On a row name the menu also has **Configure List...**. Rows you turn on there appear in TV usually a few seconds later.
 
-   <img src="../screenshots/tv-tab-poster.jpg" alt="POP UP menu on a poster in the TV tab: Watch from, Remove from Continue Watching, Mark as watched, Add to Favorites, Movies, Series, Continue Watching, Favorites, On TorrServer, Search, Open Melange, Settings" width="100%">
+   <img src="../screenshots/tv-tab-poster.jpg" alt="POP UP menu on a poster in the TV tab: Watch from, Remove from Continue Watching, Mark as watched, Add to Favorites, Movies, Series, Browse, Continue Watching, Favorites, On TorrServer, Collection, Discover, Search, Open Melange, Settings, Send the log" width="100%">
 
 ## If it did not work
 
