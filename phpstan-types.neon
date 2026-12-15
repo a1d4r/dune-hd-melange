@@ -860,16 +860,16 @@ parameters:
         MelPickState: 'array{type: string, g: list<int>, y: list<string>, r: string, c: list<string>, s: string}'
         # A text of the file of the folders (folders.php): both languages, not empty; the screen takes the one of the interface.
         MelFoldText: 'array{ru: string, en: string}'
-        # A franchise of the file of the folders (mel_fold_franchise, folders.php), an item of a group or of a row of franchises: blob - f… of custom.pick.movie; subtitle null none; poster - of TMDB through poster-cache; background '' none.
-        MelFoldFr: "array{kind: 'fr', blob: string, title: MelFoldText, subtitle: MelFoldText|null, poster: string, background: string}"
+        # A franchise of the file of the folders (mel_fold_franchise, folders.php), an item of a group or of a row of franchises: blob - f… of custom.pick.movie; subtitle, overview (what it is, the info panel) null none; poster - of TMDB through poster-cache; background '' none.
+        MelFoldFr: "array{kind: 'fr', blob: string, title: MelFoldText, subtitle: MelFoldText|null, overview: MelFoldText|null, poster: string, background: string}"
         # A row of a pick of a folder (mel_fold_row, folders.php): type (movie, series) and its blob as in the file.
         MelFoldPickRow: "array{kind: 'pick', title: MelFoldText, type: string, blob: string}"
         # A row of franchises of a folder (mel_fold_fr_row, folders.php): fr its franchises.
         MelFoldFrRow: "array{kind: 'fr', title: MelFoldText, fr: list<MelFoldFr>}"
         # A row of a folder, by its kind: pick or fr.
         MelFoldRow: 'MelFoldPickRow|MelFoldFrRow'
-        # A folder, an item of a group (mel_fold_folder, folders.php): cover a URL or by language (mel_fold_cover), cover, logo, background '' none; subtitle, about null none.
-        MelFoldFolder: "array{kind: 'folder', id: string, title: MelFoldText, subtitle: MelFoldText|null, about: MelFoldText|null, cover: string|MelFoldText, logo: string, background: string, rows: list<MelFoldRow>}"
+        # A folder, an item of a group (mel_fold_folder, folders.php): cover a URL or by language (mel_fold_cover), cover, logo, background '' none; subtitle, about, overview (what it is, the info panel) null none.
+        MelFoldFolder: "array{kind: 'folder', id: string, title: MelFoldText, subtitle: MelFoldText|null, about: MelFoldText|null, overview: MelFoldText|null, cover: string|MelFoldText, logo: string, background: string, rows: list<MelFoldRow>}"
         # An item of a group (mel_fold_group, folders.php), by its kind: folder or fr (a franchise).
         MelFoldItem: 'MelFoldFolder|MelFoldFr'
         # A group of the file of the folders, a row of the tab "Подборки" (mel_fold_group, folders.php).

@@ -310,7 +310,8 @@ function mel_fv_group_view($id, $sel_state)
 
 // r24: the grid of group $grp (mel_fv_group_view; its items, no other read of the file), 16:9 ($wide) or posters, of
 // screen $url: a cell a tile of an item (mel_fv_item; one with none left out), the panel of the grid its picture, its
-// name and the lines of its info panel (mel_fv_lines) in one, "·" between them.
+// name and the lines of its info panel (mel_fv_lines; the overview cut as the description of a movie of the grid of the
+// catalog, MEL_CATV_DESC_CHARS) in one, "·" between them.
 /**
  * @param MelFoldGroup $grp
  * @param bool $wide
@@ -328,6 +329,8 @@ function mel_fv_grid($grp, $wide, $url, $lang)
             continue;
         $name = mel_fold_tr($it['title'], $lang);
         $icon = $item[PluginRegularItem::icon_url];
+        $lines = mel_fv_lines($it, $lang);
+        $lines[2] = mel_error_cut($lines[2], MEL_CATV_DESC_CHARS);
         $grid[] = array(
             PluginRegularFolderItem::media_url => $item[PluginRegularItem::id],
             PluginRegularFolderItem::caption => $name,
@@ -335,7 +338,7 @@ function mel_fv_grid($grp, $wide, $url, $lang)
                 ViewItemParams::icon_path => $icon,
                 ViewItemParams::item_detailed_icon_path => $icon,
                 ViewItemParams::item_detailed_info => mel_clean($name) . '|' .
-                    mel_clean(implode(' · ', array_filter(mel_fv_lines($it, $lang), 'strlen')))));
+                    mel_clean(implode(' · ', array_filter($lines, 'strlen')))));
     }
     $view = mel_catv_grid_pane(array(
         PluginRegularFolderRange::total => count($grid),
@@ -547,7 +550,7 @@ function mel_fv_fr_row($rid)
 /**
  * @param string $bare
  * @param string $lang
- * @return array{MelFoldItem, array{string, string}}|null
+ * @return array{MelFoldItem, array{string, string, string}}|null
  */
 function mel_fv_texts($bare, $lang)
 {
@@ -561,27 +564,54 @@ function mel_fv_texts($bare, $lang)
     return $x ? array($x, mel_fv_lines($x, $lang)) : null;
 }
 
-// The lines of the info panel of item $x in the language $lang: a folder - its subtitle and what is in it (about); a
-// franchise - its subtitle and «Фильмы по порядку выхода»; '' a field it has not.
+// The lines of the info panel of item $x in the language $lang: its subtitle; what is in it - of a folder its about, of a
+// franchise «Фильмы по порядку выхода» - none with an overview (what it is says more; its rows are seen on ENTER, owner
+// 15.12.2026); its overview. '' a field it has not.
 /**
  * @param MelFoldItem $x
  * @param string $lang
- * @return array{string, string}
+ * @return array{string, string, string}
  */
 function mel_fv_lines($x, $lang)
 {
     $sub = $x['subtitle'] ? mel_fold_tr($x['subtitle'], $lang) : '';
+    if ($x['overview'])
+        return array($sub, '', mel_fold_tr($x['overview'], $lang));
     if ($x['kind'] === 'fr')
-        return array($sub, mel_tr($lang, 'cat_fr_order'));
-    return array($sub, $x['about'] ? mel_fold_tr($x['about'], $lang) : '');
+        return array($sub, mel_tr($lang, 'cat_fr_order'), '');
+    return array($sub, $x['about'] ? mel_fold_tr($x['about'], $lang) : '', '');
+}
+
+// How many lines of the overview $s (MelKit::card_desc) fit under $blocks of the info panel ($gaps between them, the last
+// the one before it): from the line content down to the bottom of the block C1 of a movie with the line of its history
+// under it (MelKit::c1_h + mel_catv_hist_slot) - the overview of a franchise and the description of a movie of its
+// folder end on one line. One at least. Not in the trace (mel_fv_info: MelKit::untraced).
+/**
+ * @param list<MelKitItem> $blocks
+ * @param list<string> $gaps
+ * @param string $s
+ * @return int
+ */
+function mel_fv_desc_lines($blocks, $gaps, $s)
+{
+    $room = MelKit::c1_h() + mel_catv_hist_slot();
+    for ($n = (int) floor($room / MEL_K_STEP_CARD_DESC); $n > 1; $n--)
+    {
+        $st = MelKit::stack(array_merge($blocks, array(MelKit::card_desc($s, $n, MEL_K_CARD_TEXT_W))), $gaps);
+        if ($st['bottom'] - $st['top'] <= $room)
+            break;
+    }
+    return $n;
 }
 
 // The info panel of tile $id (with the mode of the screen, mel_catv_id_mode) of the input $in (cat_info), of the copy of
 // the file (mel_fv_texts): a folder "fold:<id>" - its logo (none: its name, 48), its subtitle (30, text 2), what is in it
 // (about: 26, text 3), the background its picture; a franchise "fr:<rid>" - its name, its subtitle («Франшиза · 4
-// фильма, 2012–2019»), «Фильмы по порядку выхода», the background its picture; "Show all" of a group "fgrp:<id>" - as
-// the one of a row of the catalog (mel_catv_info): the name of the group, «Показать все», no background. No field: what
-// there is, no empty line. null: not in the copy any more.
+// фильма, 2012–2019»), «Фильмы по порядку выхода», the background its picture; either with an overview - it m under the
+// subtitle in place of what is in it (owner 15.12.2026, variant A): as the description of a movie (MelKit::card_desc: 26,
+// text 2, its step), in the lines left to the bottom of the block C1 (mel_fv_desc_lines), "…" on the last; "Show all"
+// of a group "fgrp:<id>" - as the one of a row of the catalog (mel_catv_info): the name of the group, «Показать все», no
+// background. No field: what there is, no empty line. null: not in the copy any more.
 /**
  * @param stdClass $in
  * @param string $id
@@ -609,14 +639,26 @@ function mel_fv_info($in, $id)
         MelKit::text(mel_fold_tr($x['title'], $lang), MEL_K_PX_PAGE_TITLE, MEL_K_C_TEXT1, array('w' => MEL_K_CARD_TEXT_W, 'lines' => 2));
     $places = array(array('id' => 'title', 'cols' => array(1, 6), 'line' => 'logo', 'gap' => 's', 'blocks' => array($head)));
     $blocks = array();
-    foreach ($lines as $k => $s)
+    $gaps = array();
+    foreach (array_slice($lines, 0, 2) as $k => $s)
     {
-        if ($s !== '')
-            $blocks[] = $k ? MelKit::text($s, MEL_K_PX_SECONDARY, MEL_K_C_TEXT3, array('w' => MEL_K_CARD_TEXT_W, 'lines' => 3)) :
-                MelKit::text($s, MEL_K_PX_DESCRIPTION, MEL_K_C_TEXT2, array('w' => MEL_K_CARD_TEXT_W, 'lines' => 2));
+        if ($s === '')
+            continue;
+        if ($blocks)
+            $gaps[] = 's';
+        $blocks[] = $k ? MelKit::text($s, MEL_K_PX_SECONDARY, MEL_K_C_TEXT3, array('w' => MEL_K_CARD_TEXT_W, 'lines' => 3)) :
+            MelKit::text($s, MEL_K_PX_DESCRIPTION, MEL_K_C_TEXT2, array('w' => MEL_K_CARD_TEXT_W, 'lines' => 2));
+    }
+    if ($lines[2] !== '')
+    {
+        if ($blocks)
+            $gaps[] = 'm';
+        $n = MelKit::untraced('mel_fv_desc_lines', array($blocks, $gaps, $lines[2]));
+        $blocks[] = MelKit::card_desc($lines[2], intval($n), MEL_K_CARD_TEXT_W);
     }
     if ($blocks)
-        $places[] = array('id' => 'c1', 'cols' => array(1, 6), 'line' => 'content', 'gap' => 's', 'blocks' => $blocks);
+        $places[] = array('id' => 'c1', 'cols' => array(1, 6), 'line' => 'content', 'gap' => $gaps ? $gaps : 's',
+            'blocks' => $blocks);
     return mel_catv_info_act($in, $id, $places, mel_catv_bg_card($x['background'], '', $on), $on);
 }
 

@@ -236,7 +236,7 @@ function mel_fold_id($x)
     return preg_match('/^[a-z0-9][a-z0-9-]{0,39}$/D', $id) ? $id : '';
 }
 
-// The text $k of $x ({ru, en}, both not empty; title, subtitle, about), null none or not of the form.
+// The text $k of $x ({ru, en}, both not empty; title, subtitle, about, overview), null none or not of the form.
 /**
  * @param mixed $x
  * @param string $k
@@ -357,12 +357,12 @@ function mel_fold_folder($x, $where)
     if (!$rows)
         return mel_fold_drop("item $where", 'no rows');
     return array('kind' => 'folder', 'id' => $id, 'title' => $title, 'subtitle' => mel_fold_text($x, 'subtitle'),
-        'about' => mel_fold_text($x, 'about'), 'cover' => $cover, 'logo' => strval($img['logo']),
-        'background' => strval($img['background']), 'rows' => $rows);
+        'about' => mel_fold_text($x, 'about'), 'overview' => mel_fold_text($x, 'overview'), 'cover' => $cover,
+        'logo' => strval($img['logo']), 'background' => strval($img['background']), 'rows' => $rows);
 }
 
 // A franchise $x (an item of a group or of a row of franchises; $where: its place) -> kind fr, blob (f…), title,
-// subtitle, poster, background; null dropped.
+// subtitle, overview, poster, background; null dropped.
 /**
  * @param mixed $x
  * @param string $where
@@ -385,7 +385,7 @@ function mel_fold_franchise($x, $where)
     if ($bg === null)
         return mel_fold_drop("franchise $where", 'background');
     return array('kind' => 'fr', 'blob' => $blob, 'title' => $title, 'subtitle' => mel_fold_text($x, 'subtitle'),
-        'poster' => $poster, 'background' => $bg);
+        'overview' => mel_fold_text($x, 'overview'), 'poster' => $poster, 'background' => $bg);
 }
 
 // A row of a pick of a folder $r ($where: its place) -> kind pick, title, type (movie, series), blob (as it is: the
