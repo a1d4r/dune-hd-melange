@@ -55,9 +55,11 @@ define('MEL_CATV_SEARCHES', 3);
 // operation of a row of the catalog does not.
 define('MEL_CATV_FOLD_RID', 'p');
 // The screens of the tab "Подборки" (view_folders.php, loaded by its callers here only for them): the tab under the
-// strip, its third part (tab_folders); a folder over it, "cat_fold:<id of the folder>".
+// strip, its third part (tab_folders); a folder over it, "cat_fold:<id of the folder>"; the grid of a group of it over it
+// (its "Show all"), "cat_fgrp:<id of the group>".
 define('MEL_CATV_FOLDERS', 'cat_folders');
 define('MEL_CATV_FOLD', 'cat_fold:');
+define('MEL_CATV_FGRP', 'cat_fgrp:');
 // The screens of rows whose cat_logo of the opening is kept (mel_catv_logo_of).
 define('MEL_CATV_SCREENS', 16);
 // The main screens of rows the catalog keeps the addresses of (MelCat::$mains): of the two tabs and a new address.
@@ -1543,25 +1545,25 @@ function mel_catv_is_screen($media_url)
         mel_mlv_is_screen($media_url) || $media_url === MEL_TSL_URL || mel_catv_is_fold_screen($media_url);
 }
 
-// $media_url is a screen of the tab "Подборки" (view_folders.php, not loaded here): the tab or a folder.
+// $media_url is a screen of the tab "Подборки" (view_folders.php, not loaded here): the tab, a folder or the grid of a group.
 /**
  * @param string $media_url
  * @return bool
  */
 function mel_catv_is_fold_screen($media_url)
 {
-    return $media_url === MEL_CATV_FOLDERS || strpos($media_url, MEL_CATV_FOLD) === 0;
+    return $media_url === MEL_CATV_FOLDERS || strpos($media_url, MEL_CATV_FOLD) === 0 || strpos($media_url, MEL_CATV_FGRP) === 0;
 }
 
 // $id (no mode, mel_catv_id_mode) is a tile of the tab "Подборки" or of a folder (view_folders.php, not loaded here):
-// a folder "fold:<id>", a franchise "fr:<rid>".
+// a folder "fold:<id>", a franchise "fr:<rid>", "Show all" of a group "fgrp:<id>".
 /**
  * @param string $id
  * @return bool
  */
 function mel_catv_is_fold_tile($id)
 {
-    return preg_match('/^(?:fold|fr):/', $id) === 1;
+    return preg_match('/^(?:fold|fr|fgrp):/', $id) === 1;
 }
 
 /**
@@ -3238,7 +3240,8 @@ function mel_catv_enter($in)
     // A stub of "Show all": row<k>.<j>.
     if (strpos($id, 'stub:') === 0 || strpos($id, 'empty:') === 0 || mel_mlv_is_hint($id) || preg_match('/^row[0-9]+\.[0-9]+$/D', $id))
         return null;
-    // A tile of the tab "Подборки" or of a folder (view_folders.php): a folder "fold:<id>", a franchise "fr:<rid>".
+    // A tile of the tab "Подборки" or of a folder (view_folders.php): a folder "fold:<id>", a franchise "fr:<rid>", "Show
+    // all" of a group "fgrp:<id>".
     list(, $bare) = mel_catv_id_mode($id);
     if (mel_catv_is_fold_tile($bare))
     {
@@ -3416,12 +3419,19 @@ function mel_catv_input($in, $control)
         return mel_catv_info($in);
     if ($control === 'cat_enter')
         return mel_tv_is_from($from) ? mel_tv_enter($in) : mel_catv_enter($in);
-    // show_all_action of a row: cat_more is the id of its tile "Show all"; of the row "На диске" «Коллекция».
+    // show_all_action of a row: cat_more is the id of its tile "Show all"; of the row "На диске" «Коллекция»; of a group
+    // of "Подборки" its grid, as ENTER on its tile (mel_fv_enter).
     if ($control === 'cat_all')
     {
         $all = mel_disk_all_act(mel_catv_in($in, 'cat_more'), $from);
         if ($all)
             return $all;
+        list(, $bare) = mel_catv_id_mode(mel_catv_in($in, 'cat_more'));
+        if (mel_catv_is_fold_tile($bare))
+        {
+            require_once dirname(__FILE__) . '/view_folders.php';
+            return mel_fv_enter($bare, $from);
+        }
         $url = mel_catv_more_url(mel_catv_in($in, 'cat_more'));
         return $url !== '' ? mel_catv_all_open($url) : null;
     }

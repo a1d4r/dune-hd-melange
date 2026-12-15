@@ -1,9 +1,10 @@
 <?php
 // The screens of the tab "Подборки" of the catalog: the tab MEL_CATV_FOLDERS (the strip, its third part tab_folders,
 // then the rows of the groups of the file of the folders in its order: the folders as tiles 16:9 "fold:<id>", the
-// franchises as posters "fr:<rid>"), a folder MEL_CATV_FOLD<id> over it (its rows in the order of the file: of a pick as
-// the rows of the catalog, of franchises as posters); ENTER on a folder and a franchise; their info panel; «Жанр ›» of
-// POP UP of a row of a pick of a folder. Data: folders.php.
+// franchises as posters "fr:<rid>", "Show all" "fgrp:<id>" last), a folder MEL_CATV_FOLD<id> over it (its rows in the
+// order of the file: of a pick as the rows of the catalog, of franchises as posters), the grid of a group
+// MEL_CATV_FGRP<id> over it (its "Show all"); ENTER on a folder, a franchise and "Show all"; their info panel; «Жанр ›»
+// of POP UP of a row of a pick of a folder. Data: folders.php.
 // The one entry of the callers (view_catalog.php, view_catalog_info.php): each requires this file before a call
 // (require_once, not main.php: mel_catv_row_by_rid, mel_catv_folder_view, mel_catv_enter, mel_catv_key_titles,
 // mel_catv_info, mel_catv_menu, mel_catv_input); it requires folders.php.
@@ -16,8 +17,17 @@ define('MEL_FV_ROW_H_OFF', 160);
 // The box of the logo of a folder in its info panel, in place of its name (the picture in it, its aspect kept).
 define('MEL_FV_LOGO_W', 480);
 define('MEL_FV_LOGO_H', 120);
+// The grid of a group of folders (MEL_CATV_FGRP): r25 the tiles 16:9 a row (the width of the MEL_CATV_ALL_COLS posters
+// of "Show all"); r24 the columns and the rows of the grid, the picture of a cell and of the panel of the grid.
+define('MEL_FV_ALL_COLS', 5);
+define('MEL_FV_GRID_COLS', 4);
+define('MEL_FV_GRID_ROWS', 3);
+define('MEL_FV_GRID_W', 288);
+define('MEL_FV_GRID_H', 162);
+define('MEL_FV_GRID_INFO_W', 400);
+define('MEL_FV_GRID_INFO_H', 225);
 
-// The screen $media_url of the tab: MEL_CATV_FOLDERS or MEL_CATV_FOLD<id>.
+// The screen $media_url of the tab: MEL_CATV_FOLDERS, MEL_CATV_FOLD<id> or MEL_CATV_FGRP<id>.
 /**
  * @param string $media_url
  * @param mixed $sel_state
@@ -27,6 +37,8 @@ function mel_fv_view($media_url, $sel_state)
 {
     if ($media_url === MEL_CATV_FOLDERS)
         return mel_fv_tab_view($sel_state);
+    if (strpos($media_url, MEL_CATV_FGRP) === 0)
+        return mel_fv_group_view(strval(substr($media_url, strlen(MEL_CATV_FGRP))), $sel_state);
     return mel_fv_folder_view(strval(substr($media_url, strlen(MEL_CATV_FOLD))), $sel_state);
 }
 
@@ -69,7 +81,8 @@ function mel_fv_groups()
 }
 
 // A row of tiles $items of our own (a group of the tab, a row of franchises of a folder) by the key $key and the title
-// $name: the title and the row (mel_catv_row_defs), no "Show all"; $wide: the tiles 16:9 (MEL_FV_TPL), else posters.
+// $name: the title and the row (mel_catv_row_defs), no "Show all" (a group: mel_fv_group_defs); $wide: the tiles 16:9
+// (MEL_FV_TPL), else posters.
 /**
  * @param string $key
  * @param string $name
@@ -187,7 +200,9 @@ function mel_fv_rows_view($defs, $sel_state, $from)
 }
 
 // The rows of the groups $groups of the file, in its order: a row a group, its title over it; a row by the kind of its first
-// item (a folder: 16:9, a franchise: a poster), the items of the other kind in it the same.
+// item (a folder: 16:9, a franchise: a poster), the items of the other kind in it the same; last the tile "Show all"
+// "fgrp:<id>", ENTER on the title of the row the same (show_all_action, cat_all): the grid of the group (mel_fv_enter),
+// as a row of the catalog and the rows of the genres of the Dune (genre_rows_screen.php r24 and r25: both).
 /**
  * @param list<MelFoldGroup> $groups
  * @param string $lang
@@ -198,18 +213,151 @@ function mel_fv_group_defs($groups, $lang)
     $defs = array();
     foreach ($groups as $grp)
     {
-        $items = array();
-        foreach ($grp['items'] as $it)
-        {
-            $item = mel_fv_item($it, $lang);
-            if ($item)
-                $items[] = $item;
-        }
-        if ($items)
-            $defs = array_merge($defs, mel_fv_defs("folders/{$grp['id']}", mel_fold_tr($grp['title'], $lang), $items,
-                $grp['items'][0]['kind'] === 'folder', $lang));
+        $items = mel_fv_group_items($grp, $lang);
+        if (!$items)
+            continue;
+        $all = mel_catv_tile_id("fgrp:{$grp['id']}");
+        $items[] = mel_catv_item($all, mel_tr($lang, 'cat_more'), MEL_CATV_ICONS . 'more.png');
+        $row = mel_fv_defs("folders/{$grp['id']}", mel_fold_tr($grp['title'], $lang), $items,
+            $grp['items'][0]['kind'] === 'folder', $lang);
+        $row[1][PluginRow::show_all_action] = mel_input('cat_all', array('cat_more' => $all));
+        $defs = array_merge($defs, $row);
     }
     return $defs;
+}
+
+// The tiles of the items of group $grp in its order (mel_fv_item; a franchise with no row left out).
+/**
+ * @param MelFoldGroup $grp
+ * @param string $lang
+ * @return list<array<string, string>>
+ */
+function mel_fv_group_items($grp, $lang)
+{
+    $items = array();
+    foreach ($grp['items'] as $it)
+    {
+        $item = mel_fv_item($it, $lang);
+        if ($item)
+            $items[] = $item;
+    }
+    return $items;
+}
+
+// The group $id of the copy of the file (of any age, no request), null none.
+/**
+ * @param string $id
+ * @return MelFoldGroup|null
+ */
+function mel_fv_group($id)
+{
+    $c = mel_fold_copy();
+    $groups = $c ? mel_fold_parse($c['body']) : null;
+    foreach ($groups ? $groups : array() as $grp)
+    {
+        if ($grp['id'] === $id)
+            return $grp;
+    }
+    return null;
+}
+
+// The grid of group $id (MEL_CATV_FGRP<id>; of the copy of the file, mel_fv_group; none: outdated), as "Show all" of the
+// catalog: all its tiles of the tab (mel_fv_group_items: their ids, ENTER and the panel the same) in its order, of the
+// kind of its first item (a folder: 16:9, a franchise: a poster). r25: rows of MEL_FV_ALL_COLS tiles 16:9 (the template
+// fold with no inactive one, as the template of movie_list_screen.php r25) or of MEL_CATV_ALL_COLS posters, in the pane
+// of "Show all" (mel_catv_all_pane: the info panel, ENTER, POP UP); r24: the grid of "Show all" (mel_catv_grid_pane),
+// of 16:9 its cells and pictures (ViewItemParams::icon_width, icon_height: of any size, five_lines_screen.php r24 has
+// square ones). No request.
+/**
+ * @param string $id
+ * @param mixed $sel_state
+ * @return array<string, mixed>
+ */
+function mel_fv_group_view($id, $sel_state)
+{
+    $lang = mel_catv_lang();
+    MelCat::$lang = $lang;
+    $grp = mel_fv_group($id);
+    $items = $grp ? mel_fv_group_items($grp, $lang) : array();
+    if (!$grp || !$items)
+    {
+        mel_log('folders: group screen outdated');
+        return mel_lines_view(array(mel_expired_item()));
+    }
+    $wide = $grp['items'][0]['kind'] === 'folder';
+    $url = MEL_CATV_FGRP . $id;
+    mel_log(sprintf('folders: group %s: %d tiles', $id, count($items)));
+    if (!mel_catv_all_ok())
+        return mel_fv_grid($items, $wide, $url, $lang);
+    $rows = array();
+    foreach (array_chunk($items, $wide ? MEL_FV_ALL_COLS : MEL_CATV_ALL_COLS) as $k => $part)
+    {
+        $row = mel_catv_all_def("row$k", $part);
+        if ($wide)
+        {
+            $row[PluginRow::data][PluginRegularRow::item_params_template_id] = MEL_FV_TPL;
+            $row[PluginRow::height] = MEL_FV_ROW_H;
+        }
+        $rows[] = $row;
+    }
+    $view = mel_catv_all_pane($rows, null, $sel_state, $url);
+    if ($wide)
+    {
+        $tpl = mel_fv_tpl();
+        unset($tpl[PluginRegularItemParams::inactive]);
+        $view[PluginFolderView::data][PluginRowsFolderView::pane][PluginRowsPane::regular_item_params_templates][MEL_FV_TPL] = $tpl;
+    }
+    return $view;
+}
+
+// r24: the grid of a group (mel_fv_group_view) of the tiles $items, 16:9 ($wide) or posters, of screen $url: a cell a tile,
+// the panel of the grid its picture, its name and the lines of its info panel (mel_fv_texts) in one, "·" between them.
+/**
+ * @param list<array<string, string>> $items
+ * @param bool $wide
+ * @param string $url
+ * @param string $lang
+ * @return array<string, mixed>
+ */
+function mel_fv_grid($items, $wide, $url, $lang)
+{
+    $grid = array();
+    foreach ($items as $item)
+    {
+        list(, $bare) = mel_catv_id_mode($item[PluginRegularItem::id]);
+        $t = mel_fv_texts($bare, $lang);
+        $name = $t ? mel_fold_tr($t[0]['title'], $lang) : $item[PluginRegularItem::caption];
+        $icon = $item[PluginRegularItem::icon_url];
+        $grid[] = array(
+            PluginRegularFolderItem::media_url => $item[PluginRegularItem::id],
+            PluginRegularFolderItem::caption => $name,
+            PluginRegularFolderItem::view_item_params => array(
+                ViewItemParams::icon_path => $icon,
+                ViewItemParams::item_detailed_icon_path => $icon,
+                ViewItemParams::item_detailed_info => mel_clean($name) . '|' .
+                    mel_clean(implode(' · ', array_filter($t ? $t[1] : array(), 'strlen')))));
+    }
+    $view = mel_catv_grid_pane(array(
+        PluginRegularFolderRange::total => count($grid),
+        PluginRegularFolderRange::more_items_available => false,
+        PluginRegularFolderRange::from_ndx => 0,
+        PluginRegularFolderRange::count => count($grid),
+        PluginRegularFolderRange::items => $grid),
+        array(GUI_EVENT_KEY_ENTER => mel_input('cat_enter', array('from' => $url))) + mel_egg_acts());
+    if (!$wide)
+        return $view;
+    $d = &$view[PluginFolderView::data];
+    $d[PluginRegularFolderView::view_params] = array_merge($d[PluginRegularFolderView::view_params], array(
+        ViewParams::num_cols => MEL_FV_GRID_COLS,
+        ViewParams::num_rows => MEL_FV_GRID_ROWS,
+        ViewParams::icon_selection_box_width => intval(MEL_FV_GRID_W * 1.125),
+        ViewParams::icon_selection_box_height => intval(MEL_FV_GRID_H * 1.125)));
+    $d[PluginRegularFolderView::base_view_item_params] = array_merge($d[PluginRegularFolderView::base_view_item_params], array(
+        ViewItemParams::icon_width => MEL_FV_GRID_W,
+        ViewItemParams::icon_height => MEL_FV_GRID_H,
+        ViewItemParams::item_detailed_icon_width => MEL_FV_GRID_INFO_W,
+        ViewItemParams::item_detailed_icon_height => MEL_FV_GRID_INFO_H));
+    return $view;
 }
 
 // The rows of the EPF of the sub-item "Подборки" of "TV" (tv_tab.php, mel_tv_views): the groups of the copy of the file of
@@ -341,10 +489,25 @@ function mel_fv_fold_act($id)
     return $f ? mel_catv_open_act(MEL_CATV_FOLD . $f['id'], mel_fold_tr($f['title'], mel_catv_ui_lang())) : null;
 }
 
-// ENTER on tile $id (no mode, mel_catv_id_mode) of the tab or a folder $from: "fold:<id>" - the screen of the folder over
-// it (RETURN: back on the same tile); "fr:<rid>" - the "Show all" of the franchise (mel_catv_all_open). A franchise not of
-// a folder (the tab, any other entry) is a screen of its own (mel_fold_opened by MEL_FOLD_FR and its blob); one of a
-// folder is not: the folder under it keeps its place, its listings stay. Not in the copy of the file any more: outdated.
+// The grid of group $id (MEL_CATV_FGRP<id>), its title the caption: ENTER on its tile "Show all" and on the title of its
+// row, the link to=group (deep_link.php). Of the copy of the file (any age, no request: mel_fv_group); null - not in it,
+// or no copy.
+/**
+ * @param string $id
+ * @return MelAction|null
+ */
+function mel_fv_group_act($id)
+{
+    $g = mel_fv_group($id);
+    return $g ? mel_catv_open_act(MEL_CATV_FGRP . $g['id'], mel_fold_tr($g['title'], mel_catv_ui_lang())) : null;
+}
+
+// ENTER on tile $id (no mode, mel_catv_id_mode) of the tab, a folder or the grid of a group $from: "fold:<id>" - the screen
+// of the folder over it (RETURN: back on the same tile); "fr:<rid>" - the "Show all" of the franchise (mel_catv_all_open);
+// "fgrp:<id>" - the grid of the group over it, named after it (mel_fv_group_view; ENTER on the title of its row too,
+// cat_all). A franchise not of a folder (the tab, the grid, any other entry) is a screen of its own (mel_fold_opened by
+// MEL_FOLD_FR and its blob); one of a folder is not: the folder under it keeps its place, its listings stay. Not in the
+// copy of the file any more: outdated.
 /**
  * @param string $id
  * @param string $from
@@ -354,6 +517,8 @@ function mel_fv_enter($id, $from)
 {
     if (strpos($id, 'fold:') === 0)
         return mel_fv_fold_act(strval(substr($id, strlen('fold:')))) ?: mel_error('cat_outdated');
+    if (strpos($id, 'fgrp:') === 0)
+        return mel_fv_group_act(strval(substr($id, strlen('fgrp:')))) ?: mel_error('cat_outdated');
     $rid = strval(substr($id, strlen('fr:')));
     $row = mel_fv_fr_row($rid);
     if (!$row)
@@ -376,11 +541,33 @@ function mel_fv_fr_row($rid)
     return $row && isset($row['fold']) && $row['fold'] === MEL_FOLD_FR ? $row : null;
 }
 
+// The texts of tile $bare (no mode, mel_catv_id_mode) of the copy of the file (not of the listings; of any age, no
+// request): a folder "fold:<id>" - it, its subtitle and what is in it (about); a franchise "fr:<rid>" - it, its subtitle
+// and «Фильмы по порядку выхода»; '' a field it has not. null: not in the copy any more.
+/**
+ * @param string $bare
+ * @param string $lang
+ * @return array{MelFoldItem, array{string, string}}|null
+ */
+function mel_fv_texts($bare, $lang)
+{
+    if (strpos($bare, 'fold:') === 0)
+    {
+        $f = mel_fold_by_id(strval(substr($bare, strlen('fold:'))));
+        return $f ? array($f, array($f['subtitle'] ? mel_fold_tr($f['subtitle'], $lang) : '',
+            $f['about'] ? mel_fold_tr($f['about'], $lang) : '')) : null;
+    }
+    $row = mel_fv_fr_row(strval(substr($bare, strlen('fr:'))));
+    $x = $row ? mel_fold_fr_by_blob($row['genre']) : null;
+    return $x ? array($x, array($x['subtitle'] ? mel_fold_tr($x['subtitle'], $lang) : '', mel_tr($lang, 'cat_fr_order'))) : null;
+}
+
 // The info panel of tile $id (with the mode of the screen, mel_catv_id_mode) of the input $in (cat_info), of the copy of
-// the file (not of the listings; of any age, no request): a folder "fold:<id>" - its logo (none: its name, 48), its
-// subtitle (30, text 2), what is in it (about: 26, text 3), the background its picture; a franchise "fr:<rid>" - its
-// name, its subtitle («Франшиза · 4 фильма, 2012–2019»), «Фильмы по порядку выхода», the background its picture. No
-// field: what there is, no empty line. null: not in the copy any more.
+// the file (mel_fv_texts): a folder "fold:<id>" - its logo (none: its name, 48), its subtitle (30, text 2), what is in it
+// (about: 26, text 3), the background its picture; a franchise "fr:<rid>" - its name, its subtitle («Франшиза · 4
+// фильма, 2012–2019»), «Фильмы по порядку выхода», the background its picture; "Show all" of a group "fgrp:<id>" - as
+// the one of a row of the catalog (mel_catv_info): the name of the group, «Показать все», no background. No field: what
+// there is, no empty line. null: not in the copy any more.
 /**
  * @param stdClass $in
  * @param string $id
@@ -390,29 +577,22 @@ function mel_fv_info($in, $id)
 {
     list($on, $bare) = mel_catv_id_mode($id);
     $lang = mel_catv_ui_lang();
-    if (strpos($bare, 'fold:') === 0)
+    if (strpos($bare, 'fgrp:') === 0)
     {
-        $f = mel_fold_by_id(strval(substr($bare, strlen('fold:'))));
-        if (!$f)
+        $g = mel_fv_group(strval(substr($bare, strlen('fgrp:'))));
+        if (!$g)
             return null;
-        $head = $f['logo'] !== '' ? MelKit::image(mel_img($f['logo']), MEL_FV_LOGO_W, MEL_FV_LOGO_H) : null;
-        $lines = array($f['subtitle'] ? mel_fold_tr($f['subtitle'], $lang) : '',
-            $f['about'] ? mel_fold_tr($f['about'], $lang) : '');
-        $x = $f;
+        $card = mel_catv_card(null, $on);
+        $d = array('facts' => array(mel_tr($lang, 'cat_more')), 'more' => mel_catv_hist_slot());
+        return mel_catv_info_act($in, $id, mel_catv_c1_places(mel_fold_tr($g['title'], $lang), '', $card['logo'],
+            MelKit::facts('info_facts', $d)), $card, $on);
     }
-    else
-    {
-        $rid = strval(substr($bare, strlen('fr:')));
-        $row = mel_fv_fr_row($rid);
-        $x = $row ? mel_fold_fr_by_blob($row['genre']) : null;
-        if (!$x)
-            return null;
-        $head = null;
-        $lines = array($x['subtitle'] ? mel_fold_tr($x['subtitle'], $lang) : '', mel_tr($lang, 'cat_fr_order'));
-    }
-    if (!$head)
-        $head = MelKit::text(mel_fold_tr($x['title'], $lang), MEL_K_PX_PAGE_TITLE, MEL_K_C_TEXT1,
-            array('w' => MEL_K_CARD_TEXT_W, 'lines' => 2));
+    $t = mel_fv_texts($bare, $lang);
+    if (!$t)
+        return null;
+    list($x, $lines) = $t;
+    $head = $x['kind'] === 'folder' && $x['logo'] !== '' ? MelKit::image(mel_img($x['logo']), MEL_FV_LOGO_W, MEL_FV_LOGO_H) :
+        MelKit::text(mel_fold_tr($x['title'], $lang), MEL_K_PX_PAGE_TITLE, MEL_K_C_TEXT1, array('w' => MEL_K_CARD_TEXT_W, 'lines' => 2));
     $places = array(array('id' => 'title', 'cols' => array(1, 6), 'line' => 'logo', 'gap' => 's', 'blocks' => array($head)));
     $blocks = array();
     foreach ($lines as $k => $s)
