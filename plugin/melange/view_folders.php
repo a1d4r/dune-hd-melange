@@ -132,7 +132,7 @@ function mel_fv_fr_tile($fr, $row, $lang)
         mel_img(str_replace('/poster-cache/poster/', '/poster-cache/w342/poster/', $fr['poster'])));
 }
 
-// The tile of item $it of a group: a folder "fold:<id>", its cover (none: no_movie_poster.png of the shell, mel_catv_item),
+// The tile of item $it of a group: a folder "fold:<id>", its cover in the language $lang (none: no_movie_poster.png of the shell, mel_catv_item),
 // or a franchise (mel_fv_fr_item).
 /**
  * @param MelFoldItem $it
@@ -143,8 +143,9 @@ function mel_fv_item($it, $lang)
 {
     if ($it['kind'] === 'fr')
         return mel_fv_fr_item($it, $lang);
+    $cover = is_array($it['cover']) ? mel_fold_tr($it['cover'], $lang) : $it['cover'];
     return mel_catv_item(mel_catv_tile_id("fold:{$it['id']}"), mel_fold_tr($it['title'], $lang),
-        $it['cover'] !== '' ? mel_img($it['cover']) : '');
+        $cover !== '' ? mel_img($cover) : '');
 }
 
 // The tab "Подборки": the strip (the focus on its part "ПОДБОРКИ" at an opening: the shell brings no sel_state), then a row a

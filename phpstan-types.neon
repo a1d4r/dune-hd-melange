@@ -868,8 +868,8 @@ parameters:
         MelFoldFrRow: "array{kind: 'fr', title: MelFoldText, fr: list<MelFoldFr>}"
         # A row of a folder, by its kind: pick or fr.
         MelFoldRow: 'MelFoldPickRow|MelFoldFrRow'
-        # A folder, an item of a group (mel_fold_folder, folders.php): cover, logo, background '' none; subtitle, about null none.
-        MelFoldFolder: "array{kind: 'folder', id: string, title: MelFoldText, subtitle: MelFoldText|null, about: MelFoldText|null, cover: string, logo: string, background: string, rows: list<MelFoldRow>}"
+        # A folder, an item of a group (mel_fold_folder, folders.php): cover a URL or by language (mel_fold_cover), cover, logo, background '' none; subtitle, about null none.
+        MelFoldFolder: "array{kind: 'folder', id: string, title: MelFoldText, subtitle: MelFoldText|null, about: MelFoldText|null, cover: string|MelFoldText, logo: string, background: string, rows: list<MelFoldRow>}"
         # An item of a group (mel_fold_group, folders.php), by its kind: folder or fr (a franchise).
         MelFoldItem: 'MelFoldFolder|MelFoldFr'
         # A group of the file of the folders, a row of the tab "Подборки" (mel_fold_group, folders.php).

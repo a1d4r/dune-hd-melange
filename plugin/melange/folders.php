@@ -271,6 +271,23 @@ function mel_fold_img($x, $k, $form)
         'fr_bg' => "{$host}poster-cache/background/$tmdb|$cover");
     return is_string($u) && preg_match('~^(?:' . $re[$form] . ')$~D', $u) ? $u : null;
 }
+// The cover of folder $x: a URL of covers/ or an object of them by language {ru, en}, as title (one language alone: the
+// other the same) -> the URL or {ru, en}, '' none, null not of the form.
+/**
+ * @param array<mixed> $x
+ * @return string|MelFoldText|null
+ */
+function mel_fold_cover($x)
+{
+    if (!isset($x['cover']) || !is_array($x['cover']))
+        return mel_fold_img($x, 'cover', 'cover');
+    $ru = mel_fold_img($x['cover'], 'ru', 'cover');
+    $en = mel_fold_img($x['cover'], 'en', 'cover');
+    if ($ru === null || $en === null || $ru . $en === '')
+        return null;
+    return array('ru' => $ru !== '' ? $ru : $en, 'en' => $en !== '' ? $en : $ru);
+}
+
 // A group $g ($where: its place, for the log) -> id, title, items; null dropped.
 /**
  * @param mixed $g
@@ -317,8 +334,11 @@ function mel_fold_folder($x, $where)
     $title = mel_fold_text($x, 'title');
     if (!$title)
         return mel_fold_drop("item $where", 'title');
+    $cover = mel_fold_cover($x);
+    if ($cover === null)
+        return mel_fold_drop("item $where", 'cover');
     $img = array();
-    foreach (array('cover', 'logo', 'background') as $k)
+    foreach (array('logo', 'background') as $k)
     {
         $img[$k] = mel_fold_img($x, $k, 'cover');
         if ($img[$k] === null)
@@ -337,7 +357,7 @@ function mel_fold_folder($x, $where)
     if (!$rows)
         return mel_fold_drop("item $where", 'no rows');
     return array('kind' => 'folder', 'id' => $id, 'title' => $title, 'subtitle' => mel_fold_text($x, 'subtitle'),
-        'about' => mel_fold_text($x, 'about'), 'cover' => strval($img['cover']), 'logo' => strval($img['logo']),
+        'about' => mel_fold_text($x, 'about'), 'cover' => $cover, 'logo' => strval($img['logo']),
         'background' => strval($img['background']), 'rows' => $rows);
 }
 
