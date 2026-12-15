@@ -251,8 +251,8 @@ function mel_fold_text($x, $k)
 }
 
 // The picture $k of $x by its form: cover (covers of the server), poster (a poster of TMDB through poster-cache),
-// fr_bg (the background of a franchise: a backdrop of TMDB through poster-cache or covers) -> the URL, '' none, null
-// not of the form.
+// fr_bg (the background of a franchise or a folder: a backdrop of TMDB through poster-cache or covers) -> the URL, ''
+// none, null not of the form.
 /**
  * @param mixed $x
  * @param string $k
@@ -340,7 +340,7 @@ function mel_fold_folder($x, $where)
     $img = array();
     foreach (array('logo', 'background') as $k)
     {
-        $img[$k] = mel_fold_img($x, $k, 'cover');
+        $img[$k] = mel_fold_img($x, $k, $k === 'background' ? 'fr_bg' : 'cover');
         if ($img[$k] === null)
             return mel_fold_drop("item $where", $k);
     }
