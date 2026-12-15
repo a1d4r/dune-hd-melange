@@ -12,17 +12,17 @@ Keep the collections you need in the catalog, put them in order and hide the tit
 
    <img src="../screenshots/rows-groups.jpg" alt="Menu: Group order and groups with N of M, focus on Genres 16 of 18" width="100%">
 
-3. Tick the rows you want to see: **ENTER** sets and clears (x). New ones go to the end of the group.
+3. Tick the rows you want to see: **ENTER** sets and clears (x). "All" sets and clears (x) for every row of the group. New ones go to the end of the group.
    The order of the rows in the group is set here too: move to a row and press **▶** ("Move"). Put the row in its new place with the arrows and press **▶** ("Apply").
 
-   <img src="../screenshots/rows-group-genres.jpg" alt="Genres window: ticked rows with (x), focus on the unticked Western" width="100%">
+   <img src="../screenshots/rows-group-genres.jpg" alt="Genres window: Close, below it [x] All in focus, rows with (x)" width="100%">
 
 4. To rearrange the groups, open "Group order" and move a group the same way. Clear the (x) of a group to remove all its rows.
    The same list has Continue Watching, Favorites, On disk and On TorrServer: you can move or hide them too.
 
    <img src="../screenshots/rows-move.jpg" alt="Group order: Continue is selected for moving, Apply and Cancel at the bottom" width="100%">
 
-5. Close the window with "Close" at the top of the list, and the catalog shows the new set at once.
+5. Close the window with "Close" at the top of the list. In the group menu, open the next group or press **RETURN**: the catalog shows the new set.
 
 Series rows are set up the same way, on the "Series" tab.
 
