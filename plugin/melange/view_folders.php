@@ -14,6 +14,9 @@ require_once dirname(__FILE__) . '/folders.php';
 define('MEL_FV_TPL', 'fold');
 define('MEL_FV_ROW_H', 212);
 define('MEL_FV_ROW_H_OFF', 160);
+// The picture of "Show all" of a row 16:9: more.png of the shell (a poster) on its plate widened to 16:9, the arrow not
+// stretched (img/README.md).
+define('MEL_FV_MORE', 'plugin_file://img/fold1_more.png');
 // The box of the logo of a folder in its info panel, in place of its name (the picture in it, its aspect kept).
 define('MEL_FV_LOGO_W', 480);
 define('MEL_FV_LOGO_H', 120);
@@ -202,7 +205,8 @@ function mel_fv_rows_view($defs, $sel_state, $from)
 // The rows of the groups $groups of the file, in its order: a row a group, its title over it; a row by the kind of its first
 // item (a folder: 16:9, a franchise: a poster), the items of the other kind in it the same; last the tile "Show all"
 // "fgrp:<id>", ENTER on the title of the row the same (show_all_action, cat_all): the grid of the group (mel_fv_enter),
-// as a row of the catalog and the rows of the genres of the Dune (genre_rows_screen.php r24 and r25: both).
+// as a row of the catalog and the rows of the genres of the Dune (genre_rows_screen.php r24 and r25: both). Its picture:
+// of posters more.png of the shell; of 16:9 MEL_FV_MORE with no caption (the template fold puts it on the plate).
 /**
  * @param list<MelFoldGroup> $groups
  * @param string $lang
@@ -217,9 +221,10 @@ function mel_fv_group_defs($groups, $lang)
         if (!$items)
             continue;
         $all = mel_catv_tile_id("fgrp:{$grp['id']}");
-        $items[] = mel_catv_item($all, mel_tr($lang, 'cat_more'), MEL_CATV_ICONS . 'more.png');
-        $row = mel_fv_defs("folders/{$grp['id']}", mel_fold_tr($grp['title'], $lang), $items, mel_fv_group_wide($grp),
-            $lang);
+        $wide = mel_fv_group_wide($grp);
+        $items[] = $wide ? mel_catv_item($all, '', MEL_FV_MORE) :
+            mel_catv_item($all, mel_tr($lang, 'cat_more'), MEL_CATV_ICONS . 'more.png');
+        $row = mel_fv_defs("folders/{$grp['id']}", mel_fold_tr($grp['title'], $lang), $items, $wide, $lang);
         $row[1][PluginRow::show_all_action] = mel_input('cat_all', array('cat_more' => $all));
         $defs = array_merge($defs, $row);
     }
