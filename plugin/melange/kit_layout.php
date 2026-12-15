@@ -379,13 +379,17 @@ class MelKitLayout
             $e = mel_gc_word_end($s, $p, ' _-/,)].', $len);
             // No break at a hyphen with 1 or 2 letters or digits on a side of it ("2007-м", "из-за", "sci-fi",
             // "coming-of-age"): the word goes on past it, unless it is then wider than a line (broken as before). The
-            // chain is read while it fits a line ($gw, its width so far), not to its end from each of its words.
+            // chain is read while it fits a line ($gw, its width so far), not to its end from each of its words. A part
+            // of more than $most bytes is wider than a line anyway (1 px a character at least): not measured, the
+            // chain stops before it (a word of 300 000 characters after "a-" took the memory).
             $g = $e;
-            if ($s[$e - 1] === '-')
+            if ($s[$e - 1] === '-' && $e - $p <= $most)
                 for ($gw = self::w(substr($s, $p, $e - $p), $px, $face); $g < $len && $gw <= $w && $s[$g - 1] === '-' &&
                     self::tight($s, $g - 1); $g = $h)
                 {
                     $h = mel_gc_word_end($s, $g, ' _-/,)].', $len);
+                    if ($h - $g > $most)
+                        break;
                     $gw += self::w(substr($s, $g, $h - $g), $px, $face);
                 }
             if ($g > $e && self::w(trim(substr($s, $p, $g - $p)), $px, $face) <= $w)

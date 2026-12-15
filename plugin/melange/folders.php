@@ -21,6 +21,9 @@ define('MEL_FOLD_DROP_LOG', 20);
 // The characters of an overview at most (mel_fold_overview): its lines are laid out on the focus of a tile, a text of a
 // file under MEL_FOLD_MAX_BYTES with no space in it would take the memory there; the server has some 700 at most.
 define('MEL_FOLD_OVERVIEW_MAX', 2000);
+// The characters of a title, a subtitle, an about at most (mel_fold_text): a title is measured whole on the info panel
+// (MelKit::title_display), one of 300 000 took the memory; the server has some 190 at most (an about), 4 times that.
+define('MEL_FOLD_TEXT_MAX', 800);
 // The sid of a row of a pick of a folder and of a franchise (fold.<blob>), of a row of a folder with a genre
 // (fold+<blob>): not those of a pick of the same blob (mel_pick_row: the blob), nor of one another.
 define('MEL_FOLD_SID', 'fold.');
@@ -239,18 +242,22 @@ function mel_fold_id($x)
     return preg_match('/^[a-z0-9][a-z0-9-]{0,39}$/D', $id) ? $id : '';
 }
 
-// The text $k of $x ({ru, en}, both not empty; title, subtitle, about, overview), null none or not of the form.
+// The text $k of $x ({ru, en}, both not empty; title, subtitle, about, overview) cut to $max characters in each
+// language, null none or not of the form.
 /**
  * @param mixed $x
  * @param string $k
+ * @param int $max
  * @return MelFoldText|null
  */
-function mel_fold_text($x, $k)
+function mel_fold_text($x, $k, $max = MEL_FOLD_TEXT_MAX)
 {
     $t = mel_arr($x, $k);
     $ru = mel_str($t, 'ru');
     $en = mel_str($t, 'en');
-    return $ru !== '' && $en !== '' ? array('ru' => $ru, 'en' => $en) : null;
+    if ($ru === '' || $en === '')
+        return null;
+    return array('ru' => mb_substr($ru, 0, $max, 'UTF-8'), 'en' => mb_substr($en, 0, $max, 'UTF-8'));
 }
 
 // The overview of $x (mel_fold_text) cut to MEL_FOLD_OVERVIEW_MAX characters in each language, null none.
@@ -260,12 +267,7 @@ function mel_fold_text($x, $k)
  */
 function mel_fold_overview($x)
 {
-    $t = mel_fold_text($x, 'overview');
-    if (!$t)
-        return null;
-    foreach ($t as $k => $s)
-        $t[$k] = mb_substr($s, 0, MEL_FOLD_OVERVIEW_MAX, 'UTF-8');
-    return $t;
+    return mel_fold_text($x, 'overview', MEL_FOLD_OVERVIEW_MAX);
 }
 
 // The picture $k of $x by its form: cover (covers of the server), poster (a poster of TMDB through poster-cache),
