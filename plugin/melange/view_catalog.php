@@ -2919,6 +2919,8 @@ function mel_catv_src($in)
     $k = mel_mlv_key_of($id);
     $e = $k !== null ? mel_mlv_entry($k) : null;
     $dune = $e && $e['dune_id'] !== '' ? $e['dune_id'] : mel_cp_card_known($t, mel_catv_card_mid($id));
+    // «Повторить» and «Другой источник» of AIOStreams not answering: this input again (mel_aio_down).
+    Mel::$again = array('cat_src', array('from' => mel_catv_in($in, 'from'), 'item' => $id));
     return mel_oc_tile_watch($t, $lang, $dune, $src);
 }
 
