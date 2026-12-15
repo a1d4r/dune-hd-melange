@@ -2,8 +2,8 @@
 // The button "Трейлер" of the own card (stage 8 of 2.0): shown when the meta has trailers[]. ENTER asks
 // the resolver of the catalog server (trailer/<movie|series>/<tt...|tmdb:N>) itself, without following
 // its redirect, and plays the HLS of its Location full screen by vod_play: the player of the Dune
-// waits for a slow reply on every Range request. 404, 503/504, a timeout, the network: the window
-// "Трейлер не нашёлся". The trailer is not linked to the card: no recent_uid, recent_plugin, mdb_info
+// waits for a slow reply on every Range request. 404: the window "Трейлер не нашёлся"; a timeout, the
+// network, 5xx, another reply: "Сервер не отвечает". The trailer is not linked to the card: no recent_uid, recent_plugin, mdb_info
 // (the history of the Dune skips such a vod_play), no markers, nothing of Mel::$state or
 // Mel::$playing: no history, no marks, no "Continue". The card screen has no playback_finish: after
 // the player the shell shows it as it was, the focus on the button.
@@ -54,18 +54,23 @@ function mel_ct_enter($key)
     return mel_input('card_trailer', array('c' => $key), MEL_CARD_DELAY);
 }
 
-// The trailer of card $c: the resolver asked -> vod_play of its m3u8, else the window. One log line.
+// The trailer of card $c: the resolver asked -> vod_play of its m3u8; 404 - «Трейлер не нашёлся» (mel_ct_none), no
+// reply or another one - «Сервер не отвечает» (mel_ct_down). One log line. $u: the url of a clip of the window
+// «Трейлеры» (ENTER on its line, view_card_trailers.php), asked the same way; one not at the resolver (MEL_CT_BASE,
+// mel_ct_url_ok): «Трейлер не нашёлся», no request.
 /**
  * @param MelOcCard $c
+ * @param string $u
  * @return MelAction
  */
-function mel_ct_play($c)
+function mel_ct_play($c, $u = '')
 {
-    $url = mel_ct_url($c);
-    $tag = 'card: trailer ' . $c['tile']['type'] . ' ' . mel_cm_id($c['tile']);
-    if (!mel_ct_has($c))
+    $url = $u !== '' ? $u : mel_ct_url($c);
+    $tag = 'card: trailer ' . $c['tile']['type'] . ' ' . mel_cm_id($c['tile']) .
+        ($u !== '' && preg_match('~/([a-z]{2}/[0-9A-Za-z]{1,64})$~D', $u, $m) ? " {$m[1]}" : '');
+    if (!mel_ct_has($c) || ($u !== '' && (strpos($u, MEL_CT_BASE) !== 0 || !mel_ct_url_ok($u))))
     {
-        mel_log("$tag: fail, no trailer");
+        mel_log("$tag: fail, " . (mel_ct_has($c) ? 'not a clip of the resolver' : 'no trailer'));
         return mel_ct_none($c);
     }
     $err = '';
@@ -75,7 +80,7 @@ function mel_ct_play($c)
     if ($err !== '')
     {
         mel_log("$tag: fail $err, $ms ms");
-        return mel_ct_none($c);
+        return mel_ct_down($c);
     }
     if ($code === 302 && mel_ct_url_ok($loc))
     {
@@ -83,7 +88,7 @@ function mel_ct_play($c)
         return mel_ct_vod($c, $loc);
     }
     mel_log($code === 302 ? "$tag: fail 302 without a URL, $ms ms" : "$tag: $code $ms ms");
-    return mel_ct_none($c);
+    return $code === 404 ? mel_ct_none($c) : mel_ct_down($c);
 }
 
 // $url fits as a stream URL of a reply: http(s), a host and a path, no space, control character or '|',
@@ -105,6 +110,16 @@ function mel_ct_url_ok($url)
 function mel_ct_none($c)
 {
     return mel_error('card_trailer_none', '', false, false, mel_tr($c['ui'], 'card_trailer_none'));
+}
+
+// "Сервер не отвечает" (the resolver: no reply, 5xx or a reply not of a trailer), with Close.
+/**
+ * @param MelOcCard $c
+ * @return MelAction
+ */
+function mel_ct_down($c)
+{
+    return mel_error('card_trailer_down', '', false, false, mel_tr($c['ui'], 'card_trailer_down'));
 }
 
 // vod_play of the trailer of card $c at $url (mel_ct_clip).
