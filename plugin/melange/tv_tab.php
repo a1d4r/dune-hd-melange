@@ -3,6 +3,8 @@
 // TV -> Configure... -> Other application...), the tab shows its EPF, a ready view of rows in a
 // file the shell reads without PHP (embeddable_plugin_folders of the manifest, mapping tv -> tv.json).
 // Focus on a tile asks rows_info of Melange, ENTER opens a screen of Melange.
+// The same files serve an item of the top menu of another plugin mapped to Melange by a line "<item key> = melange" of
+// epf_mapping.txt (mel_tv_mapped).
 // The file: <tmp_dir>/epfs/tv.json, read first by the shell, and $FS_PREFIX/flashdata/plugins_epfs/melange/tv.json,
 // kept over a reboot, with tv.no_internet.json there. Written (mel_tv_write) by the update_action of the
 // manifest (mel_tv_update) and by "Configure list…" from the EPF (mel_tv_rows_saved: it has the shell read them
@@ -56,11 +58,11 @@ define('MEL_TV_TIMER_FILE', 'tv_timer_state');
 
 class MelTv
 {
-    // mel_tv_selected of the operation that started at Mel::$t0 ($selected_t0); null: not read yet.
+    // mel_tv_mapped of the operation that started at Mel::$t0 ($mapped_t0); null: not read yet.
     /** @var bool|null */
-    public static $selected = null;
+    public static $mapped = null;
     /** @var float */
-    public static $selected_t0 = -1.0;
+    public static $mapped_t0 = -1.0;
     // The flag set in the operation that started at Mel::$t0: not again in it.
     /** @var float */
     public static $flagged_t0 = -1.0;
@@ -111,27 +113,30 @@ function mel_tv_epfs()
         MEL_TV_FOLDERS => array());
 }
 
-// Melange is the TV application: the line "shell_ext:tv = melange" of epf_mapping.txt, which the
-// shell writes before it calls the update_action of the chosen plugin (device r25, tvtab_probe).
+// An item of the top menu is mapped to Melange: a line "<key> = melange" of epf_mapping.txt, any key. The shell
+// writes "shell_ext:tv = melange" before it calls the update_action of the TV application chosen (device r25,
+// tvtab_probe); another plugin may map an item of its own the same way. The shell calls the update_action (at its
+// start, on the flag) of the plugin any item of the top menu is mapped to, and the timer of the one "TV" is mapped
+// to or one an item names, the sub-items of Melange under its item too (code of the shell r25, the same calls in r24).
 // Read once an operation: each copy saved asks it (mel_tv_copy_saved).
 /**
  * @return bool
  */
-function mel_tv_selected()
+function mel_tv_mapped()
 {
-    if (MelTv::$selected !== null && MelTv::$selected_t0 === Mel::$t0)
-        return MelTv::$selected;
+    if (MelTv::$mapped !== null && MelTv::$mapped_t0 === Mel::$t0)
+        return MelTv::$mapped;
     $d = mel_tv_dirs();
     $f = dirname($d['flash']) . '/epf_mapping.txt';
     $text = is_file($f) ? strval(file_get_contents($f, false, null, 0, 65536)) : '';
-    MelTv::$selected = preg_match('/^[ \t]*shell_ext:tv[ \t]*=[ \t]*' . MEL_PLUGIN . '[ \t]*\r?$/m', $text) === 1;
-    MelTv::$selected_t0 = Mel::$t0;
-    return MelTv::$selected;
+    MelTv::$mapped = preg_match('/^[ \t]*[^=\s][^=\r\n]*=[ \t]*' . MEL_PLUGIN . '[ \t]*\r?$/m', $text) === 1;
+    MelTv::$mapped_t0 = Mel::$t0;
+    return MelTv::$mapped;
 }
 
 // The flag for the shell to call the update_action again (mel_tv_update): <tmp_dir>/update_epfs_if_needed_flag
 // with time() + 10, as the shell writes it for its own EPF (movie_helper.php; Global TV writes it empty).
-// Only if Melange is the TV application, once an operation, never while the timer asks its copies.
+// Only if an item is mapped to Melange (mel_tv_mapped), once an operation, never while the timer asks its copies.
 // Never from mel_tv_update: the shell would call it again and again.
 /**
  * @param string $why
@@ -139,7 +144,7 @@ function mel_tv_selected()
  */
 function mel_tv_flag($why)
 {
-    if (MelTv::$quiet || MelTv::$flagged_t0 === Mel::$t0 || !mel_tv_selected())
+    if (MelTv::$quiet || MelTv::$flagged_t0 === Mel::$t0 || !mel_tv_mapped())
         return;
     $d = mel_tv_dirs();
     if ($d['tmp'] === '' || !is_dir(dirname($d['tmp'])))
@@ -190,7 +195,7 @@ function mel_tv_copy_saved($key)
     $first = $key === MEL_CAT_MANIFEST_KEY || substr($key, -2) === '|0';
     if (MelTv::$quiet)
         MelTv::$new_copies += $first ? 1 : 0;
-    if (MelTv::$quiet || MelTv::$flagged_t0 === Mel::$t0 || !$first || !mel_tv_selected())
+    if (MelTv::$quiet || MelTv::$flagged_t0 === Mel::$t0 || !$first || !mel_tv_mapped())
         return;
     $hit = $key === MEL_CAT_MANIFEST_KEY;
     if (!$hit)
@@ -633,7 +638,7 @@ function mel_tv_lang_log($in)
 // application): each EPF (mel_tv_views) to both directories, its .no_internet.json (the same rows: they
 // need no network) to the flash one, then rows_menu_config.json there (mel_tv_menu_put), each only if
 // it changed. Never the flag update_epfs_if_needed_flag here: the shell would call this again and again.
-// The answer status. Not the TV application: nothing written.
+// The answer status. No item mapped to Melange (mel_tv_mapped): nothing written.
 /**
  * @param stdClass $in
  * @return MelAction
@@ -656,7 +661,7 @@ function mel_tv_update($in)
 // Each EPF (mel_tv_views) of $lang to both directories of mel_tv_dirs (tmp_dir one there), its .no_internet.json (the
 // same rows: they need no network) to the flash one, then rows_menu_config.json there (mel_tv_menu_put) and the tiles
 // (mel_tv_tiles_save), each only if it changed: a file written anew has a newer mtime, the shell takes no other one
-// ("already up-to-date"). No tmp_dir or not the TV application: nothing written. -> for the log after the name of the
+// ("already up-to-date"). No tmp_dir or no item mapped to Melange: nothing written. -> for the log after the name of the
 // caller: " <lang>: <what written>", or ": <why nothing written>" (" <lang>: …" when no JSON of a view). $new: the ids
 // of the EPF with other bytes now.
 /**
@@ -671,8 +676,8 @@ function mel_tv_write($lang, &$new = null)
     $d = mel_tv_dirs();
     if ($d['tmp'] === '')
         return ': no tmp_dir_path, nothing written';
-    if (!mel_tv_selected())
-        return ': not the TV application, nothing written';
+    if (!mel_tv_mapped())
+        return ': not in epf_mapping.txt, nothing written';
     $jsons = mel_tv_jsons($lang, $tiles, $titles);
     if ($jsons === null)
         return " $lang: no JSON of the view, nothing written";
@@ -903,7 +908,7 @@ function mel_tv_in_turn($tv_rows, $list)
 // (mel_tv_shown_same; not the one of tmp_dir alone: the shell takes it away, the timer would find it
 // changed each time): any one another - the flag, the shell calls the update_action, which writes them.
 // Else nothing built: most ticks ask nothing, php_server is not held up for it. The state written only
-// when another (the flash wears). Not the TV application: nothing asked, nothing written.
+// when another (the flash wears). No item mapped to Melange: nothing asked, nothing written.
 /**
  * @param stdClass $in
  * @return MelAction
@@ -913,9 +918,9 @@ function mel_tv_timer($in)
     $t0 = microtime(true);
     $what = 'tv: timer' . mel_tv_lang_log($in);
     $d = mel_tv_dirs();
-    if ($d['tmp'] === '' || !mel_tv_selected())
+    if ($d['tmp'] === '' || !mel_tv_mapped())
     {
-        mel_log("$what: " . ($d['tmp'] === '' ? 'no tmp_dir_path' : 'not the TV application') . ', nothing asked');
+        mel_log("$what: " . ($d['tmp'] === '' ? 'no tmp_dir_path' : 'not in epf_mapping.txt') . ', nothing asked');
         return mel_tv_status();
     }
     // Before the requests: Mel::$settings are of the start of the operation, the page may save meanwhile.
@@ -1038,8 +1043,8 @@ function mel_tv_rows_tab($from, $hid)
 // the focus in the rows too (as DUNE-HD.TV from POP UP of its EPF: update_tv_epf, invalidate_folders of its id; device
 // r25). No flag then: the update_action it calls writes tmp_dir again, and the shell postpones the same view until the
 // focus leaves the rows (code r25, knowledge epf-pending-apply). Nothing written anew (nothing changed, not written,
-// not the TV application): null, as no screen of Melange is under the EPF, and the flag (mel_tv_flag sets none when
-// not the TV application). No flag of each copy (MelTv::$quiet) nor of the new settings.json.
+// no item mapped to Melange): null, as no screen of Melange is under the EPF, and the flag (mel_tv_flag sets none when
+// no item mapped). No flag of each copy (MelTv::$quiet) nor of the new settings.json.
 /**
  * @param list<MelCatRow> $rows
  * @param mixed $was
