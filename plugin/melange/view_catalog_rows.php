@@ -7,6 +7,7 @@
 // before a dialog opens and read back when it closes; only the keys of that tab change. The rows
 // of a group stay together (mel_cat_by_groups): "Group order" moves the groups and the rows of
 // Melange (mel_cat_pseudo: "Продолжить", "Избранное", "На диске", "На TorrServer"), the dialog of a group its rows.
+// A dialog closed: the menu again (mel_catv_rows_back).
 
 // The groups of the menu: those of the page (mel_cat_groups) in its order, the keys of their names.
 /**
@@ -255,7 +256,7 @@ function mel_catv_lcfg_text($ids, $on, $order)
 // -> the state of every item: by its line (the last line of an item wins), an item with no line
 // as $checked; the place of an item in the order after "---" (its first line); whether there is
 // "---" (the shell writes it after "Move" only); the count of the lines "+" and "-" of items.
-// Lines not of an item go.
+// Lines not of an item go: the id of the group "All" of the dialog of a group too, if the shell writes it.
 /**
  * @param string $text
  * @param list<string> $ids
@@ -546,13 +547,15 @@ function mel_catv_rows_menu_items($hid, $tab, $from, $lang)
 // "Configure list…" of the main screen $from, the row $sel ('': none) -> the second menu, as the
 // MENU item "Download to server" (mel_srv_panel): "Group order" (with chosen rows of the tab), a
 // separator, the groups of the tab in the order of the page with "N of M" (chosen, all of the tab);
-// a group with no row of the tab not there. The cursor on the first item.
+// a group with no row of the tab not there. The cursor on the item of the dialog $at ('': "Group order"; none: the
+// first item).
 /**
  * @param string $from
  * @param string $sel
+ * @param string $at
  * @return MelAction|null
  */
-function mel_catv_rows_menu($from, $sel)
+function mel_catv_rows_menu($from, $sel, $at = '')
 {
     $tab = mel_catv_rows_tab($from);
     if ($tab === '')
@@ -574,6 +577,7 @@ function mel_catv_rows_menu($from, $sel)
         return null;
     $lang = mel_catv_lang();
     $items = array();
+    $cur = 0;
     if ($chosen)
     {
         $items[] = array(
@@ -586,6 +590,8 @@ function mel_catv_rows_menu($from, $sel)
         if (!isset($all[$g]))
             continue;
         $of = str_replace(array('{n}', '{m}'), array(strval($n[$g]), strval($all[$g])), mel_tr($lang, 'cat_rows_of'));
+        if ($g === $at)
+            $cur = count($items);
         $items[] = array(
             GuiMenuItemDef::caption => mel_tr($lang, $name) . "  $of",
             GuiMenuItemDef::action => mel_input('cat_rows_edit', array('from' => $from, 'sel' => $sel, 'g' => $g)));
@@ -594,15 +600,34 @@ function mel_catv_rows_menu($from, $sel)
         GuiAction::handler_string_id => SHOW_POPUP_MENU_ACTION_ID,
         GuiAction::data => array(
             ShowPopupMenuActionData::menu_items => $items,
-            ShowPopupMenuActionData::selected_menu_item_index => 0));
+            ShowPopupMenuActionData::selected_menu_item_index => $cur));
+}
+
+// After the dialog $g of the main screen $from closed (mel_catv_rows_apply), the row $sel: the menu of the groups again
+// (mel_catv_rows_menu: "N of M" anew, the cursor on the item of $g), as the post_action of $a (the screens read again,
+// invalidate_folders); $a null: the menu alone.
+/**
+ * @param string $from
+ * @param string $sel
+ * @param string $g
+ * @param MelAction|null $a
+ * @return MelAction|null
+ */
+function mel_catv_rows_back($from, $sel, $g, $a)
+{
+    $m = mel_catv_rows_menu($from, $sel, $g);
+    if ($a === null)
+        return $m;
+    $a[GuiAction::data][PluginInvalidateFoldersActionData::post_action] = $m;
+    return $a;
 }
 
 // The dialog $g of the tab of the main screen $from ('': "Group order", else of the group $g), as
 // mel_catv_lcfg_dialog; selected: the row $sel ('': none) if in it, in "Group order" its group.
-// "Group order" has no options (no empty set, as on the page), a group ALLOW_EMPTY. No groups of
-// the shell. Its file written from cat_rows first (the order shown after "---"); not written: an
-// error, no dialog (its close would write the last state of the shell over cat_rows of the tab). No
-// close_item_params, dialog_params or params of items: r22 has none.
+// "Group order" has no options (no empty set, as on the page), a group ALLOW_EMPTY and one group of the shell over
+// its rows, "All" (its toggle checks or unchecks them all; "Move" stays within it, the whole list). Its file written
+// from cat_rows first (the order shown after "---"); not written: an error, no dialog (its close would write the last
+// state of the shell over cat_rows of the tab). No close_item_params, dialog_params or params of items: r22 has none.
 /**
  * @param string $from
  * @param string $sel
@@ -632,27 +657,35 @@ function mel_catv_rows_edit($from, $sel, $g)
     }
     $items = array();
     foreach ($d['ids'] as $id)
-        $items[] = array(GuiItem::id => $id, GuiItem::caption => mel_catv_lcfg_caption($d['captions'][$id]));
-    $sel = isset($d['item'][$sel]) ? $d['item'][$sel] : '';
+    {
+        $x = array(GuiItem::id => $id, GuiItem::caption => mel_catv_lcfg_caption($d['captions'][$id]));
+        if ($g !== '')
+            $x[GuiItem::group_id] = $g;
+        $items[] = $x;
+    }
+    $item = isset($d['item'][$sel]) ? $d['item'][$sel] : '';
     $checked = array_keys(array_filter($d['checked']));
     $data = array(
         EditListConfigActionData::config_id => mel_catv_lcfg_id($tab, $g),
         EditListConfigActionData::title => mel_tr($lang, $g === '' ? 'cat_rows_group_order' : $names[$g]),
         EditListConfigActionData::all_items => $items,
-        EditListConfigActionData::post_action => mel_input('cat_rows_apply', array('from' => $from, 'g' => $g)));
+        EditListConfigActionData::post_action => mel_input('cat_rows_apply', array('from' => $from, 'sel' => $sel, 'g' => $g)));
     if ($checked)
         $data[EditListConfigActionData::checked_ids] = $checked;
     if ($g !== '')
+    {
         $data[EditListConfigActionData::options] = EDIT_LIST_CONFIG_OPT_ALLOW_EMPTY;
-    if (isset($d['checked'][$sel]))
-        $data[EditListConfigActionData::sel_id] = $sel;
+        $data[EditListConfigActionData::groups] = array(array(GuiItem::id => $g, GuiItem::caption => mel_tr($lang, 'cat_rows_all')));
+    }
+    if (isset($d['checked'][$item]))
+        $data[EditListConfigActionData::sel_id] = $item;
     $n_pseudo = $g === '' ? count(mel_catv_lcfg_pseudo()) : 0;
     mel_log("catalog: rows: $at: $what: dialog, " . ($g === '' ? (count($items) - $n_pseudo) . " groups, $n_pseudo rows of Melange" :
         count($items) . ' rows, ' . count($d['on']) . ' chosen'));
     return array(GuiAction::handler_string_id => EDIT_LIST_CONFIG_ACTION_ID, GuiAction::data => $data);
 }
 
-// post_action of the dialog $g (as mel_catv_rows_edit) of the main screen $from, at every close;
+// post_action of the dialog $g (as mel_catv_rows_edit) of the main screen $from, the row $sel, at every close;
 // the shell has written its file by then; none: as an empty one (list_utils.php r25: no file, no
 // change against checked_ids); there but not read: an error, nothing written. Changed: "Group order"
 // gives the groups and the rows of Melange of the tab in their order (mel_catv_lcfg_order_apply); a
@@ -660,7 +693,7 @@ function mel_catv_rows_edit($from, $sel, $g)
 // of the server left on the tab (only those of Melange checked): an error, nothing written. The rows
 // go to cat_rows in place of those of the tab, settings.json read again and written as the quick
 // setup does (mel_settings_write), the screen read again in place (invalidate: the shell keeps the
-// focus by sel_state). Anything else: nothing written. Back to the second menu: no.
+// focus by sel_state). Anything else: nothing written. Then, but on an error, the second menu again (mel_catv_rows_back).
 /**
  * @param stdClass $in
  * @param string $from
@@ -670,6 +703,7 @@ function mel_catv_rows_apply($in, $from)
 {
     $tab = mel_catv_rows_tab($from);
     $g = mel_catv_in($in, 'g');
+    $sel = mel_catv_in($in, 'sel');
     $names = mel_catv_lcfg_groups();
     $changed = isset($in->list_config_changed) && is_scalar($in->list_config_changed) ? strval($in->list_config_changed) : '';
     if ($tab === '' || ($g !== '' && !isset($names[$g])) || mel_catv_in($in, 'list_config_id') !== mel_catv_lcfg_id($tab, $g))
@@ -679,13 +713,13 @@ function mel_catv_rows_apply($in, $from)
     if ($changed !== '1')
     {
         mel_log("catalog: rows: $at: $what: dialog closed, no change");
-        return null;
+        return mel_catv_rows_back($from, $sel, $g, null);
     }
     list($text, $no) = mel_catv_lcfg_load(mel_catv_lcfg_path($tab, $g));
     if ($no === 'bad')
     {
         mel_log("catalog: rows: $at: $what: the file of the dialog not a file or too big, nothing changed");
-        return null;
+        return mel_catv_rows_back($from, $sel, $g, null);
     }
     if ($no === 'none')
         mel_log("catalog: rows: $at: $what: no file of the dialog, the defaults");
@@ -704,7 +738,7 @@ function mel_catv_rows_apply($in, $from)
         if (!$got)
         {
             mel_log("catalog: rows: $at: $what: none chosen in the file, nothing changed");
-            return null;
+            return mel_catv_rows_back($from, $sel, $g, null);
         }
         $keys = mel_catv_lcfg_order_apply($got, $d, $tab);
     }
@@ -727,7 +761,7 @@ function mel_catv_rows_apply($in, $from)
     if ($rows === $s['cat_rows'])
     {
         mel_log("catalog: rows: $at: the same rows");
-        return null;
+        return mel_catv_rows_back($from, $sel, $g, null);
     }
     $was = $s['cat_rows'];
     $s['cat_rows'] = $rows;
@@ -740,5 +774,6 @@ function mel_catv_rows_apply($in, $from)
     Mel::$settings['cat_rows'] = $rows;
     mel_log("catalog: rows: $at: " . mel_catv_lcfg_rows_n($keys) . ' chosen, saved');
     // From "TV": no screen of Melange under the EPF to read again, the files built anew (mel_tv_rows_saved).
-    return mel_tv_is_from($from) ? mel_tv_rows_saved($copy['rows'], $was, $rows) : mel_catv_invalidate($from);
+    $a = mel_tv_is_from($from) ? mel_tv_rows_saved($copy['rows'], $was, $rows) : mel_catv_invalidate($from);
+    return mel_catv_rows_back($from, $sel, $g, $a);
 }
