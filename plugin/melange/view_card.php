@@ -1400,7 +1400,8 @@ function mel_oc_actions($key, $c, $l, $pos)
     $text = mel_oc_text_items($key, $c, $t);
     $ep = $t['kind'] === 'ep' ? $text : array();
     return array('title' => mel_tr($c['ui'], 'gc_actions'), 'groups' => array(
-        array_merge(mel_oc_src_items($key, $c, $l, $pos), $ep ? array() : $text, mel_oc_lib_menu_items($key, $c, $l, $pos)),
+        array_merge(mel_oc_src_items($key, $c, $l, $pos), mel_ct_win_items($key, $c), $ep ? array() : $text,
+            mel_oc_lib_menu_items($key, $c, $l, $pos)),
         array_merge($ep, $l['kind'] === 'movie' ? mel_oc_movie_mark_items($key, $c) :
             mel_oc_mark_items($key, $c, $l['prog'], $pos)),
         array_merge(mel_oc_dune_items($c), array(mel_setup_item($c['ui'])))));
@@ -1466,7 +1467,7 @@ function mel_oc_scr_lost($key, $raw)
  */
 function mel_oc_own()
 {
-    return array('card_move', 'card_enter', 'card_menu', 'card_trailer', 'card_src', 'card_anyway', 'card_mark',
+    return array('card_move', 'card_enter', 'card_menu', 'card_trailer', 'card_trailers', 'card_src', 'card_anyway', 'card_mark',
         'card_mark_movie', 'card_lib_copies', 'card_lib_copy', 'card_lp_done', 'card_lp_find', 'card_info', 'card_again',
         'card_down_src');
 }
@@ -1770,7 +1771,7 @@ function mel_oc_input($in, $control)
     if ($control === 'card_menu' && !$c)
         return mel_oc_menu_lost($key, isset($in->parent_sel_state) ? $in->parent_sel_state : null);
     if (!$c)
-        return in_array($control, array('card_enter', 'card_trailer', 'card_src', 'card_anyway', 'card_again', 'card_down_src'),
+        return in_array($control, array('card_enter', 'card_trailer', 'card_trailers', 'card_src', 'card_anyway', 'card_again', 'card_down_src'),
             true) ? mel_error('cat_outdated') : null;
     if ($control === 'card_mark')
         return mel_oc_mark($key, $c, $in);
@@ -1780,7 +1781,7 @@ function mel_oc_input($in, $control)
         return $w === 'on' || $w === 'off' ? mel_oc_mark_movie($key, $c, $w === 'on') : null;
     }
     if ($control === 'card_trailer')
-        return mel_ct_play($c);
+        return mel_ct_play($c, mel_catv_in($in, 'u'));
     if ($control === 'card_finish')
     {
         mel_ovl_drop($key);
@@ -1810,8 +1811,12 @@ function mel_oc_input($in, $control)
         return mel_replace_act("card:$key", $c['tile']['name']);
     }
     // After the rows of the screen: the close of the panel writes a sel_state by this layout.
+    // MENU on the button «Трейлер»: the window «Трейлеры» (view_card_trailers.php), «Действия» when the list fails.
     if ($control === 'card_menu')
-        return mel_oc_menu_open($key, $c, $l, $pos);
+        return $pos['z'] === 'btn' && isset($l['btns'][$pos['b']]) && $l['btns'][$pos['b']][0] === 'trailer' ?
+            mel_ct_win_ask($key, 'btn') : mel_oc_menu_open($key, $c, $l, $pos);
+    if ($control === 'card_trailers')
+        return mel_ct_win_open($key, $c, $l, $pos, mel_catv_in($in, 'from'));
     if ($control === 'card_info')
         return mel_oc_text_open($key, $c, $l, $pos);
     $new = $pos;

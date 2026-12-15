@@ -54,18 +54,22 @@ function mel_ct_enter($key)
     return mel_input('card_trailer', array('c' => $key), MEL_CARD_DELAY);
 }
 
-// The trailer of card $c: the resolver asked -> vod_play of its m3u8, else the window. One log line.
+// The trailer of card $c: the resolver asked -> vod_play of its m3u8, else the window. One log line. $u: the url of a
+// clip of the window «Трейлеры» (ENTER on its line, view_card_trailers.php), asked the same way; one not at the
+// resolver (MEL_CT_BASE, mel_ct_url_ok): the window, no request.
 /**
  * @param MelOcCard $c
+ * @param string $u
  * @return MelAction
  */
-function mel_ct_play($c)
+function mel_ct_play($c, $u = '')
 {
-    $url = mel_ct_url($c);
-    $tag = 'card: trailer ' . $c['tile']['type'] . ' ' . mel_cm_id($c['tile']);
-    if (!mel_ct_has($c))
+    $url = $u !== '' ? $u : mel_ct_url($c);
+    $tag = 'card: trailer ' . $c['tile']['type'] . ' ' . mel_cm_id($c['tile']) .
+        ($u !== '' && preg_match('~/([a-z]{2}/[0-9A-Za-z]{1,64})$~D', $u, $m) ? " {$m[1]}" : '');
+    if (!mel_ct_has($c) || ($u !== '' && (strpos($u, MEL_CT_BASE) !== 0 || !mel_ct_url_ok($u))))
     {
-        mel_log("$tag: fail, no trailer");
+        mel_log("$tag: fail, " . (mel_ct_has($c) ? 'not a clip of the resolver' : 'no trailer'));
         return mel_ct_none($c);
     }
     $err = '';

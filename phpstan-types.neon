@@ -405,7 +405,7 @@ parameters:
         # The overlay of a screen, by owner (MelOvl::$st in hand, MelOvl::$rest, kit_ovl.php): the record of the screen, shown or
         # not; the side panel open, the choice of the check list that closed it last (the panel itself or a submenu of
         # it), given once by mel_kp_done; the window of the copies of the own card open (lw).
-        MelOvlState: 'array{scr: MelOvlScreen, open: bool, kp?: MelKp, kp_done?: MelKpChoice, dlg?: MelDlg, wt?: MelWait, wt_done?: MelWaitDone, lw?: MelLibWin, tw?: MelOcText}'
+        MelOvlState: 'array{scr: MelOvlScreen, open: bool, kp?: MelKp, kp_done?: MelKpChoice, dlg?: MelDlg, wt?: MelWait, wt_done?: MelWaitDone, lw?: MelLibWin, tw?: MelOcText, ct?: MelCtWin}'
         # The window of the copies on the disk over the own card (W2, MelOvl::$st['lw'], view_card_libwin.php): copies, its
         # lines (the best first); at, the line of the cursor; mode, first (the first "Смотреть") or menu (MENU "Копия на
         # диске…"); s, e, the episode (-1 of a movie); cur, the cid of the copy "· сейчас" ('' none); top, the first line
@@ -415,6 +415,8 @@ parameters:
         # The window of the full text over the own card (T2, MelOvl::$st['tw'], view_card_text.php): its title, facts (the line
         # under it), text (the whole), top (the first line of its page shown), ui (the language), dim (the shade of the record).
         MelOcText: 'array{title: string, facts: string, text: string, top: int, ui: string, dim: string}'
+        MelCtItem: 'array{lang: string, name: string, season: int|null, source: string, quality: string, bw: int|null, url: string}'
+        MelCtWin: 'array{items: list<MelCtItem>, at: int, top: int, ui: string, facts: string, w: int}'
         # The window of the copies the first tick of the screen of an own card opens over it (MelOcCard lw_auto: "Continue"
         # of the native with a copy to choose, mel_lib_win_card; its mode first): its copies (2+, the best first), s, e the
         # episode (-1 of a movie).
