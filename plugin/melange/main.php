@@ -324,9 +324,9 @@ class Mel
     // The input that opens the title of this input again, of a caller of mel_play_action whose input of play_action is
     // not that of the shell (cat_src: a tile of the own card with no screen): its control and params, p and n of a
     // profile to be added - «Повторить» and «Другой источник» of the window of AIOStreams not answering (mel_aio_down).
-    // null: play_src of the fields of play_action. Off at the start of every handle_user_input.
+    // null: play of the fields of play_action. Off at the start of every handle_user_input.
     /** @var array{string, array<string, string>}|null */
-    public static $again = null;
+    public static $reopen = null;
 }
 
 // The clock of the budgets of an operation (the opening of the catalog, the ticks, the timer of "TV", the check of the
@@ -2398,8 +2398,7 @@ function mel_play_action($in, $hist = null, $src = '', $scr = null)
     }
     // This play_action again, of its fields read here: "Повторить" of the disk that did not answer (mel_lib_gone), and
     // after the marks of the episodes stopped in their credits (mel_cw_take; cw: they are made, never twice).
-    $again = $resume ? array_filter(array_intersect_key(get_object_vars($in), array_flip(array('movie_str', 'series_type',
-        'lang', 'supplier_info', 'selected_control_id'))), 'is_string') : array();
+    $again = $resume ? mel_play_fields($in) : array();
     $retry = $resume ? mel_input('play', $again) : null;
     // "Continue" of a series: those marks first, so the episode is chosen by them (mel_wh_resume_ep: the marks of the own
     // card), as if the own card was opened.
@@ -2610,9 +2609,9 @@ function mel_play_action($in, $hist = null, $src = '', $scr = null)
 // again, «Другой источник» - the ready profiles not on that host (mel_src_off_host; none: no such button), the one
 // chosen opens this title once, nothing remembered; «Закрыть». Over the own card the dialog of ours (mel_ask: the
 // dispatcher opens it, mel_dlg_of), its buttons card_again and card_down_src of the card (mel_oc_again,
-// mel_oc_down_src); else the window of the shell, its buttons the input of Mel::$again (none: play and play_src of the
-// fields of $in, mel_play_fields) - «Другой источник» the popup of the profiles. An own card with no screen and no
-// Mel::$again (a link): null - its window as before.
+// mel_oc_down_src); else the window of the shell, its buttons the input of Mel::$reopen (none: play of the fields of $in,
+// mel_play_fields) with p and n of the profile - «Другой источник» the popup of the profiles. An own card with no screen
+// and no Mel::$reopen (a link): null - its window as before.
 /**
  * @param stdClass $in
  * @param MelMovie $mv
@@ -2627,7 +2626,7 @@ function mel_play_action($in, $hist = null, $src = '', $scr = null)
 function mel_aio_down($in, $mv, $res, $lang, $s, $e, $src, $scr)
 {
     $err = $res['error'];
-    if (($err !== 'err_network' && $err !== 'err_http') || (!$scr && !Mel::$again && isset($mv['own_card'])))
+    if (($err !== 'err_network' && $err !== 'err_http') || (!$scr && !Mel::$reopen && isset($mv['own_card'])))
         return null;
     $host = mel_net_host(Mel::$settings['base']);
     $lp = $mv['series'] && !mel_lpv_ep_on($s, $e) ? false : null;
@@ -2642,9 +2641,9 @@ function mel_aio_down($in, $mv, $res, $lang, $s, $e, $src, $scr)
     }
     else
     {
-        list($control, $p) = Mel::$again ? Mel::$again : array('play_src', mel_play_fields($in));
-        $retry = $control === 'play_src' && $src === '' ? mel_input('play', $p) : mel_input($control, $p + $pn);
-        $more = mel_src_popup($lang, $control, $p, '', $lp, $other);
+        list($control, $p) = Mel::$reopen ? Mel::$reopen : array('play', mel_play_fields($in));
+        $retry = mel_input($control, $p + $pn);
+        $more = $other ? mel_src_popup($lang, $control, $p, '', null, $other) : null;
     }
     $buttons = array(mel_btn(mel_tr($lang, 'cat_retry'), 'k_icon_refresh-cw', $retry));
     if ($other)
@@ -2670,9 +2669,9 @@ function mel_play_fields($in)
     return $f;
 }
 
-// play_src (the fields of play_action, p and n of a profile; «Повторить» and «Другой источник» of the window of the
-// shell of mel_aio_down): that play_action from the profile (mel_play_action), nothing remembered; the profile gone or
-// not ready: its dialog (mel_src_watch_pick), no request. Not logged: its name.
+// play with p and n of a profile («Повторить» and «Другой источник» of the window of the shell of mel_aio_down): that
+// play_action from the profile (mel_play_action), nothing remembered; the profile gone or not ready: its dialog
+// (mel_src_watch_pick), no request. Not logged: its name.
 /**
  * @param stdClass $in
  * @return MelAction|null
@@ -3180,9 +3179,7 @@ function mel_handle_user_input($in)
     if ($control === 'egg')
         return null;
     if ($control === 'play')
-        return mel_play_action($in);
-    if ($control === 'play_src')
-        return mel_play_src($in);
+        return isset($in->p) ? mel_play_src($in) : mel_play_action($in);
     // "Melange" of "Play..." of the card of the Dune (the supplier aicard): the own card (deep_link.php).
     if ($control === 'card')
         return mel_sup_card($in);
@@ -3337,7 +3334,7 @@ class MelFw extends DunePluginFw
             {
                 $type = PLUGIN_OUT_DATA_GUI_ACTION;
                 Mel::$dlg = null;
-                Mel::$again = null;
+                Mel::$reopen = null;
                 $data = mel_handle_user_input($in);
                 // An error or a message with Close over a screen of ours: its own dialog (mel_dlg_of).
                 $data = mel_dlg_of($in, isset($in->control_id) ? $in->control_id : null, $data);

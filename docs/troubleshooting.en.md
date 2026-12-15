@@ -72,7 +72,7 @@ On the Dune, when opening a movie:
 |---|---|
 | "No releases", "AIOStreams found no streams" | this movie or episode has no releases at all, not even unconfirmed ones. If this happens with every movie, see [No releases or few](#no-releases-or-few) |
 | "The link to your own AIOStreams config is not set", "Set the config link: Setup → Apps → Melange" | your own config is selected, but there is no link: paste it in "Where to get films" ([Settings page on a phone](phone-page.en.md)) |
-| "AIOStreams is not responding", "AIOStreams returned an error", "Unexpected reply from AIOStreams" | a server or network failure: try again later. If this happens as a movie opens, the window has "Retry" and "Another source". Details are in the [log](#log) |
+| "AIOStreams is not responding", "AIOStreams returned an error", "Unexpected reply from AIOStreams" | a server or network failure: try again later. If "not responding" or "returned an error" appears as a movie opens, the window has "Retry" and sometimes "Another source". Details are in the [log](#log) |
 | "Addons returned errors" | the AIOStreams addons did not answer. The reasons are in this window or behind its "Addon errors" button. Try again later |
 | "Reply too large: lower the result limit in the AIOStreams settings" | the server reply is over 6 MB. Lower the result limit in the web settings of the config ([AIOStreams and your own config](aiostreams.en.md)) |
 | "No IMDb or TMDB ID: no releases" | the title has neither an IMDb ID nor a TMDB id, and releases are found only by them. If Lampac is among your [sources](profiles.en.md), the movie opens there. Lampac searches by title and year, so the list may include other movies with the same title ([Known limitations](limitations.en.md)) |

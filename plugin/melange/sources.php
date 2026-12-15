@@ -171,7 +171,7 @@ function mel_src_watch_kp($lang, $control, $params, $lib, $lp = null)
 
 // The popup menu of the ready profiles in their order, Lampac with its own icon, each to $control of $params with p (its
 // id) and n (its name for the dialog); the one of id $now "<name> · сейчас" and selected ('' none: the first selected);
-// of $lp (mel_src_ready; $list: these, mel_src_off_host). None ready: null.
+// of $lp (mel_src_ready). $list (mel_src_off_host) overrides $lp: these profiles, $lp not read. None: null.
 /**
  * @param string $lang
  * @param string $control
