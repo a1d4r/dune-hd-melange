@@ -3419,21 +3419,15 @@ function mel_catv_input($in, $control)
         return mel_catv_info($in);
     if ($control === 'cat_enter')
         return mel_tv_is_from($from) ? mel_tv_enter($in) : mel_catv_enter($in);
-    // show_all_action of a row: cat_more is the id of its tile "Show all"; of the row "На диске" «Коллекция»; of a group
-    // of "Подборки" its grid, as ENTER on its tile (mel_fv_enter).
+    // show_all_action of a row: cat_more is the id of its tile "Show all", as ENTER on it (mel_catv_enter): of a row of
+    // the catalog its "Show all", of the row "На диске" «Коллекция», of a group of "Подборки" its grid. Another id
+    // (none of a "Show all"): nothing.
     if ($control === 'cat_all')
     {
-        $all = mel_disk_all_act(mel_catv_in($in, 'cat_more'), $from);
-        if ($all)
-            return $all;
-        list(, $bare) = mel_catv_id_mode(mel_catv_in($in, 'cat_more'));
-        if (mel_catv_is_fold_tile($bare))
-        {
-            require_once dirname(__FILE__) . '/view_folders.php';
-            return mel_fv_enter($bare, $from);
-        }
-        $url = mel_catv_more_url(mel_catv_in($in, 'cat_more'));
-        return $url !== '' ? mel_catv_all_open($url) : null;
+        $id = mel_catv_in($in, 'cat_more');
+        list(, $bare) = mel_catv_id_mode($id);
+        return mel_catv_more_url($id) !== '' || mel_disk_all_type($id) !== null || mel_catv_is_fold_tile($bare) ?
+            mel_catv_enter((object) array('selected_item_id' => $id, 'from' => $from)) : null;
     }
     // The tick of the timer of the main screen: the lazy step; more to ask - the timer again (as mel_catv_all_tick); some
     // meta got - the screen built again with it (mel_pg_tick_anew), its view sets the timer; else nothing in the reply.

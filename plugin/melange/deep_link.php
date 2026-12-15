@@ -61,10 +61,10 @@ function mel_dl_targets()
  */
 function mel_dl_parse($in)
 {
+    $id = '/^[a-z0-9][a-z0-9-]{0,39}$/D';
     $re = array('to' => '/^[a-z_]{1,20}$/D', 'type' => '/^(movie|series)$/D', 'imdb' => '/^tt[0-9]{1,10}$/D',
         'tmdb' => '/^[0-9]{1,9}$/D', 's' => '/^[0-9]{1,9}$/D', 'e' => '/^[0-9]{1,9}$/D', 'tab' => '/^(movie|series)$/D',
-        'n' => '/^[1-9][0-9]{0,8}$/D', 'fold' => '/^[a-z0-9][a-z0-9-]{0,39}$/D',
-        'grp' => '/^[a-z0-9][a-z0-9-]{0,39}$/D',
+        'n' => '/^[1-9][0-9]{0,8}$/D', 'fold' => $id, 'grp' => $id,
         'q' => '/^[^\x00-\x1F\x7F\x{0085}\x{2028}\x{2029}]{1,' . MEL_CAT_QUERY_MAX . '}$/uD',
         'src' => '/^[^\x00-\x1F\x7F\x{0085}\x{2028}\x{2029}]{0,' . 2 * MEL_PROFILE_NAME_MAX . '}$/uD');
     $q = array_fill_keys(array_keys($re), '');

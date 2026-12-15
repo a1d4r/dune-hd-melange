@@ -566,6 +566,24 @@ function mel_fold_by_id($id)
     return null;
 }
 
+// The group $id of the copy of the file (of any age, no request; the first of the id), null none: the grid of a group
+// "cat_fgrp:<id>", its tile "Show all" (view_folders.php).
+/**
+ * @param string $id
+ * @return MelFoldGroup|null
+ */
+function mel_fold_group_by_id($id)
+{
+    $c = mel_fold_copy();
+    $groups = $c ? mel_fold_parse($c['body']) : null;
+    foreach ($groups ? $groups : array() as $grp)
+    {
+        if ($grp['id'] === $id)
+            return $grp;
+    }
+    return null;
+}
+
 // The franchise of blob $blob of the copy of the file (of any age, no request; the first of the blob: of a group or of a
 // row of franchises of a folder), null none: the info panel of its tile "fr:<rid>" (view_folders.php).
 /**
