@@ -20,4 +20,4 @@ Find a movie or series by genre, years, rating and country. [← Contents](READM
 
 - "Nothing found": uncheck some conditions in "Filter" or press "Reset filter".
 
-Next: [Continue Watching and Favorites](favorites.en.md) · [Contents](README.en.md)
+Next: [Browse](collections.en.md) · [Contents](README.en.md)

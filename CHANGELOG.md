@@ -2,6 +2,10 @@
 
 **English version**
 
+## Unreleased
+- **Browse.** The catalog bar has a third tab now: "MOVIES · SERIES · BROWSE". Its rows are Services, Studios, Franchises and Themes. A folder opens a screen of rows, and a franchise opens its movies in release order. On a row inside a folder, POP UP has "Genre ›", which shows the same row for one genre. The "Show all" tile at the end of a row opens the whole group as a grid. The info panel shows a description of the folder or franchise in focus. "Browse" is also a third sub-item under "TV" and an item in POP UP of the catalog and of the "TV" tab. The folders come from the Melange server, so new ones appear without a plugin update.
+- Text in the interface no longer breaks a hyphenated word where one side has only one or two letters or digits: "2007-м", "из-за" and "sci-fi" move to the next line whole. A word wider than the line breaks as before. This covers descriptions in the Melange card and the info panel, names and roles in the cast row, and message windows.
+
 ## 0.82.0 — 14.12.2026
 - In the release list of a movie, the "Unconfirmed" group now also gets rows whose file is another part of the same collection, whole packs that do not name the file (Torrentio), and Torrentio rows without the film's title in the name. The "Check" line in the card on the left gives the reason: "another part — <title>", "a pack, no file given", "the name lacks the film's title". Only on the Melange server with a config Melange created; when a film has a long list, some of these rows go missing with its end.
 - In the release list of a movie, trailers, samples and extras now go to "Unconfirmed" instead of a separate "Trailers and extras" group. The "Check" line says "not the film, file name has: <word>". With no confirmed releases, the group is open from the start.
