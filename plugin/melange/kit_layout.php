@@ -306,7 +306,9 @@ class MelKitLayout
     // $s (valid UTF-8, its runs of spaces one) in lines of $w at most, broken
     // after spaces and after the separators of mel_gc_word_end (_ - / , ) ] .,
     // a dot not before a digit: "5.1" stays whole), so the name of a torrent
-    // "Show.S01.2160p.WEB-DL" wraps at its dots and dashes; an address cut to
+    // "Show.S01.2160p.WEB-DL" wraps at its dots and dashes (not at a hyphen with
+    // 1-2 letters or digits on a side, "2007-м", "из-за", but in a word wider
+    // than a line); an address cut to
     // its host or a host alone (mel_short_urls: "(https://host/…):", "url=HTTPS://host")
     // is not broken; a dash " — " does not start a line; a word wider than
     // a line by characters ($whole: a line of its own, cut with "…" - the
@@ -368,6 +370,12 @@ class MelKitLayout
             if (count($lines) > $n)
                 break;
             $e = mel_gc_word_end($s, $p, ' _-/,)].', $len);
+            // No break at a hyphen with 1 or 2 letters or digits on a side of it ("2007-м", "из-за", "sci-fi",
+            // "coming-of-age"): the word goes on past it, unless it is then wider than a line (broken as before).
+            for ($g = $e; $g < $len && $s[$g - 1] === '-' && self::tight($s, $g - 1); )
+                $g = mel_gc_word_end($s, $g, ' _-/,)].', $len);
+            if ($g > $e && self::w(trim(substr($s, $p, $g - $p)), $px, $face) <= $w)
+                $e = $g;
             // An address cut to its host, or a host alone (mel_short_urls), is one word with what sticks to it up to
             // the spaces: quotes, brackets, "=".
             if ($url && preg_match('~\G\S*?[a-z][a-z0-9+.\-]*://[^\s/]*+(?:/\xE2\x80\xA6|(?!/))\S* ?~i', $s, $m, 0, $p))
@@ -437,6 +445,26 @@ class MelKitLayout
         $lines = array_slice($lines, 0, $n - 1);
         $lines[] = isset($words[$n - 1]) ? self::ell($last, $px, $face, $w - $room) : self::cut($last, $px, $face, $w - $room);
         return array($lines, true);
+    }
+
+    // Whether the hyphen at byte $h of $s (valid UTF-8) has letters or digits on both sides of it, 1 or 2 on one side
+    // at least. Looks at 16 bytes around it only: a text of many hyphens stays linear.
+    /**
+     * @param string $s
+     * @param int $h
+     * @return bool
+     */
+    private static function tight($s, $h)
+    {
+        $a = max(0, $h - 16);
+        while ($a < $h && (ord($s[$a]) & 0xC0) === 0x80)
+            $a++;
+        $b = min(strlen($s), $h + 17);
+        while ($b < strlen($s) && (ord($s[$b]) & 0xC0) === 0x80)
+            $b--;
+        $l = preg_match('/[\p{L}\p{N}]{1,3}$/u', (string) substr($s, $a, $h - $a), $m) ? mb_strlen($m[0], 'UTF-8') : 0;
+        $r = preg_match('/^[\p{L}\p{N}]{1,3}/u', (string) substr($s, $h + 1, $b - $h - 1), $m) ? mb_strlen($m[0], 'UTF-8') : 0;
+        return $l > 0 && $r > 0 && min($l, $r) < 3;
     }
 
     // $s (valid UTF-8, see utf8) in lines of $w at most, filled character by character: a line ends where the next
