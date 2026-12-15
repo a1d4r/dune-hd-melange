@@ -297,6 +297,7 @@ card_watch = Watch
 card_dune = Dune card
 card_trailer = Trailer
 card_trailer_none = Trailer not found
+card_trailer_down = Server is not responding
 ct_menu = Trailers
 ct_win_title = Trailers
 ct_win_of = {n} of {m}

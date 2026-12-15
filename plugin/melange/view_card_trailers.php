@@ -5,9 +5,10 @@
 // window of its clips over the card, one line a clip: the plate of its quality, «<language> · <name>», at the right its
 // season «S1» and «<source> · <bit rate>». ENTER on a line: the clip as the button plays one (card_trailer of its url,
 // mel_ct_play), RETURN: the close, the card as it was. The list is not kept: asked at every open.
-// Needs card_trailer.php (MEL_CT_BASE, MEL_CT_CONNECT, MEL_CT_TOTAL, mel_ct_url, mel_ct_has, mel_ct_url_ok, mel_ct_none),
-// view_card.php (mel_oc_scr_of, mel_oc_menu_open), kit_win.php (MelKit::pick), kit_ovl.php, catalog_card.php
-// (MEL_CARD_DELAY), view_catalog.php (mel_catv_in, mel_catv_ui_lang), main.php (mel_http_get, mel_input, mel_log, mel_tr).
+// Needs card_trailer.php (MEL_CT_BASE, MEL_CT_CONNECT, MEL_CT_TOTAL, mel_ct_url, mel_ct_has, mel_ct_url_ok, mel_ct_none,
+// mel_ct_down), view_card.php (mel_oc_scr_of, mel_oc_menu_open), kit_win.php (MelKit::pick), kit_ovl.php, catalog_card.php
+// (MEL_CARD_DELAY), view_catalog.php (mel_catv_in, mel_catv_ui_lang), parse.php (mel_clean, mel_one_line), main.php
+// (mel_http_get, mel_input, mel_log, mel_tr).
 // PHP 5.3.6, firmware API only. Types in the PHPDoc (MelCtItem, MelCtWin): phpstan-types.neon of the repository.
 
 // The prefix of the ids of the window: ct_dim, ct_win, ct_list, ct_rows, ct_r<i> (a line), ct_thumb, ct_foot.
@@ -16,6 +17,10 @@ define('MEL_CT_WIN', 'ct');
 define('MEL_CT_WIN_VIS', 10);
 // A longer reply of the list is not read (29 clips are ~6 KB).
 define('MEL_CT_LIST_MAX', 262144);
+// The clips of a list taken at most, the first ones (the most of the corpus: 29).
+define('MEL_CT_LIST_N', 100);
+// A bandwidth of a clip taken under it, bit/s (an int of a 32-bit PHP; 1 Gbit/s is none of a trailer).
+define('MEL_CT_BW_MAX', 1e9);
 
 // The address of the list of the clips of card $c (trailer/list/<type>/<id>, mel_ct_url); '' none.
 /**
@@ -28,11 +33,12 @@ function mel_ct_list_url($c)
     return $url === '' ? '' : MEL_CT_BASE . 'list/' . substr($url, strlen(MEL_CT_BASE));
 }
 
-// The reply $body of the list -> its clips in its order (items[0]: the one the button plays), null: not a reply of the
-// list (no JSON, no items[]). A clip is taken only with its url at the resolver (MEL_CT_BASE, mel_ct_url_ok); an
-// unknown value of a field (null too) is none of it: lang dub, ru, sub, orig, else ''; source kp, rt, else ''; quality
-// 4K, FHD, HD, SD - the id of its plate b2 (k_glyph_4k, 1080p, 720p, 576p), else ''; season a number, else null;
-// bandwidth a number over 0 (bit/s), else null; name '' - «Трейлер».
+// The reply $body of the list -> its clips in its order (items[0]: the one the button plays), the first MEL_CT_LIST_N;
+// null: not a reply of the list (no JSON, no items[]). A clip is taken only with its url at the resolver (MEL_CT_BASE,
+// mel_ct_url_ok); an unknown value of a field (null too) is none of it: lang dub, ru, sub, orig, else ''; source kp, rt,
+// else ''; quality 4K, FHD, HD, SD - the id of its plate b2 (k_glyph_4k, 1080p, 720p, 576p), else ''; season a number,
+// else null; bandwidth a number over 0 and under MEL_CT_BW_MAX (bit/s), else null; name one line (mel_one_line), ''
+// - «Трейлер».
 /**
  * @param string $body
  * @param string $lang
@@ -47,20 +53,22 @@ function mel_ct_list_parse($body, $lang)
     $out = array();
     foreach ($j['items'] as $it)
     {
+        if (count($out) >= MEL_CT_LIST_N)
+            break;
         $url = is_array($it) && isset($it['url']) && is_string($it['url']) ? $it['url'] : '';
         if (strpos($url, MEL_CT_BASE) !== 0 || !mel_ct_url_ok($url))
             continue;
         $v = $it + array('lang' => null, 'name' => null, 'season' => null, 'source' => null, 'quality' => null,
             'bandwidth' => null);
-        $name = is_string($v['name']) ? mel_clean($v['name']) : '';
+        $name = is_string($v['name']) ? mel_clean(mel_one_line($v['name'])) : '';
+        $bw = $v['bandwidth'];
         $out[] = array(
             'lang' => in_array($v['lang'], array('dub', 'ru', 'sub', 'orig'), true) ? $v['lang'] : '',
             'name' => $name !== '' ? $name : mel_tr($lang, 'card_trailer'),
             'season' => is_int($v['season']) && $v['season'] >= 0 && $v['season'] < 1000 ? $v['season'] : null,
             'source' => in_array($v['source'], array('kp', 'rt'), true) ? $v['source'] : '',
             'quality' => is_string($v['quality']) && isset($q[$v['quality']]) ? $q[$v['quality']] : '',
-            'bw' => (is_int($v['bandwidth']) || is_float($v['bandwidth'])) && $v['bandwidth'] > 0 ?
-                intval($v['bandwidth']) : null,
+            'bw' => (is_int($bw) || is_float($bw)) && $bw > 0 && $bw < MEL_CT_BW_MAX ? intval($bw) : null,
             'url' => $url);
     }
     return $out;
@@ -135,8 +143,8 @@ function mel_ct_win_items($key, $c)
 
 // card_trailers of card $c ($key) at place $pos of layout $l, from $from (mel_ct_win_ask): the list asked
 // (mel_ct_list_ask); clips - the window of them over the screen of the card (by its record at that place,
-// mel_oc_scr_of), the cursor on the first; none - «Трейлер не нашёлся» (mel_ct_none); fail - of MENU on the button
-// «Действия» as MENU gave them before (mel_oc_menu_open), of the item «Трейлер не нашёлся».
+// mel_oc_scr_of), the cursor on the first. No clip: of MENU on the button «Действия» as MENU gave them before
+// (mel_oc_menu_open); of the item none - «Трейлер не нашёлся» (mel_ct_none), fail - «Сервер не отвечает» (mel_ct_down).
 /**
  * @param string $key
  * @param MelOcCard $c
@@ -148,29 +156,15 @@ function mel_ct_win_items($key, $c)
 function mel_ct_win_open($key, $c, $l, $pos, $from)
 {
     list($res, $items) = mel_ct_list_ask($c);
-    if ($res === 'fail' && $from === 'btn')
+    if ($res !== 'ok' && $from === 'btn')
         return mel_oc_menu_open($key, $c, $l, $pos);
     if ($res !== 'ok')
-        return mel_ct_none($c);
+        return $res === 'fail' ? mel_ct_down($c) : mel_ct_none($c);
+    $col = mel_ct_win_col($items);
     $cw = array('items' => $items, 'at' => 0, 'top' => 0, 'ui' => $c['ui'], 'facts' => mel_clean($c['tile']['name']),
-        'w' => mel_ct_win_w($items, $c['ui']));
-    return mel_ovl_open(mel_oc_scr_of($key, $c, $l, $pos), array('ct' => $cw), mel_ct_win_map($key),
+        'col' => $col, 'w' => mel_ct_win_w($items, $col, $c['ui']));
+    return mel_ovl_open(mel_oc_scr_of($key, $c, $l, $pos), array('ct' => $cw), mel_ovl_pick_map('ct_key', $key),
         mel_ct_win_defs($cw));
-}
-
-// The action map of the open window of the trailers of the screen of owner $owner: UP, DOWN, ENTER, RETURN to ct_key,
-// the other keys none (the card under it does not move).
-/**
- * @param string $owner
- * @return array<string, MelAction>
- */
-function mel_ct_win_map($owner)
-{
-    $map = array();
-    foreach (array(GUI_EVENT_KEY_UP => 'up', GUI_EVENT_KEY_DOWN => 'down', GUI_EVENT_KEY_ENTER => 'enter',
-        GUI_EVENT_KEY_RETURN => 'return') as $ev => $k)
-        $map[$ev] = mel_ovl_input('ct_key', $owner, array('k' => $k));
-    return $map;
 }
 
 // The list of the window of state $cw (MelKit::pick_list): its width, a line MEL_K_STEP_PANEL high, as the lines of a
@@ -184,16 +178,16 @@ function mel_ct_win_list($cw)
     return MelKit::pick_list($cw['w'], MEL_K_STEP_PANEL);
 }
 
-// The width of the window of clips $items in language $lang (MelKit::pick_w): the widest of their lines whole
-// (mel_ct_win_parts with no room: the name not cut).
+// The width of the window of clips $items, their column of plates $col wide (mel_ct_win_col), in language $lang
+// (MelKit::pick_w): the widest of their lines whole (mel_ct_win_parts with no room: the name not cut).
 /**
  * @param list<MelCtItem> $items
+ * @param int $col
  * @param string $lang
  * @return int
  */
-function mel_ct_win_w($items, $lang)
+function mel_ct_win_w($items, $col, $lang)
 {
-    $col = mel_ct_win_col($items);
     $fit = 0;
     foreach ($items as $it)
     {
@@ -223,7 +217,7 @@ function mel_ct_win_col($items)
 // The parts of the line of clip $it in language $lang, the column of plates $col wide (0: none), on the focus $on:
 //   left, lgap   the plate of its quality b2 (none: an empty place as wide; no column: none) -m- its language
 //                (MEL_K_PX_ROW, text 1; none: no text) -a space- «· <name>» (text 2; no language: the name, -m- after
-//                the plate), the name cut with «…» to $room when $room > 0;
+//                the plate), the name cut with «…» to $room when $room > 0, its tail « №N» kept;
 //   right, rgap  its season «S1» (MEL_K_PX_ROW, text 2) -m- «<source> · <bit rate>» (MEL_K_PX_SECONDARY, text 3:
 //                «Кинопоиск · 8,8 Мбит/с»), either left out when unknown.
 // On the focus every text on_accent.
@@ -253,6 +247,8 @@ function mel_ct_win_parts($it, $col, $lang, $on, $room)
         $name = "\xC2\xB7 $name";
     }
     $o = $room > 0 ? array('w' => $room) : array();
+    if ($room > 0 && preg_match('/^(.+)( №[0-9]+)$/Du', $name, $m) && MelKit::w($name, MEL_K_PX_ROW) > $room)
+        $name = MelKit::cut($m[1], MEL_K_PX_ROW, '', $room - MelKit::w($m[2], MEL_K_PX_ROW)) . $m[2];
     $left[] = MelKit::text($name, MEL_K_PX_ROW, $on ? MEL_K_C_ON_ACCENT : MEL_K_C_TEXT2, $o);
     $right = array();
     if ($it['season'] !== null)
@@ -289,8 +285,8 @@ function mel_ct_win_line($cw, $i, $l)
 {
     $it = $cw['items'][$i];
     $on = $i === $cw['at'];
-    $col = mel_ct_win_col($cw['items']);
-    $tw = MelKit::pick_text_w($cw['w']);
+    $col = $cw['col'];
+    $tw = MelKit::pick_text_w($l);
     $p = mel_ct_win_parts($it, $col, $cw['ui'], $on, 0);
     $gaps = mel_ct_win_gaps($p);
     // The room of the name, the last of the left: the line less the other parts and every gap (the one before it too).
@@ -340,8 +336,8 @@ function mel_ct_win_box($cw)
     foreach (array_keys($cw['items']) as $i)
         $lines[] = mel_ct_win_line($cw, $i, $l);
     return MelKit::pick(array('id' => MEL_CT_WIN, 'dim' => 'dim_strong', 'title' => mel_tr($cw['ui'], 'ct_win_title'),
-        'facts' => $cw['facts'], 'lines' => $lines, 'top' => $cw['top'], 'vis' => MEL_CT_WIN_VIS, 'w' => $cw['w'],
-        'step' => $l['step'], 'bar' => true, 'foot' => mel_ct_win_foot($cw)));
+        'facts' => $cw['facts'], 'lines' => $lines, 'top' => $cw['top'], 'vis' => MEL_CT_WIN_VIS, 'list' => $l,
+        'bar' => true, 'foot' => mel_ct_win_foot($cw)));
 }
 
 // «N из M» of window $cw, N the line of the cursor: only when its lines scroll (more than MEL_CT_WIN_VIS), else ''.
@@ -403,39 +399,32 @@ function mel_ct_win_key($k)
         return mel_ovl_close(mel_input('card_trailer', array('c' => $owner, 'u' => $cw['items'][$cw['at']]['url']),
             MEL_CARD_DELAY));
     }
-    if ($k !== 'up' && $k !== 'down')
+    $n = count($cw['items']);
+    $s = mel_ovl_pick_step($cw['at'], $cw['top'], $n, MEL_CT_WIN_VIS, $k);
+    if ($s === null)
         return null;
     $was = $cw;
-    $n = count($cw['items']);
-    $to = $cw['at'] + ($k === 'up' ? -1 : 1);
-    if ($to < 0 || $to >= $n)
-        return null;
-    $cw['at'] = $to;
-    if ($to < $cw['top'])
-        $cw['top'] = $to;
-    elseif ($to >= $cw['top'] + MEL_CT_WIN_VIS)
-        $cw['top'] = $to - MEL_CT_WIN_VIS + 1;
+    list($cw['at'], $cw['top']) = $s;
     $st['ct'] = $cw;
     mel_ovl_set($st);
     $l = mel_ct_win_list($cw);
     $ch = array();
-    foreach (array($was['at'], $to) as $i)
+    foreach (array($was['at'], $cw['at']) as $i)
     {
         $ln = mel_ct_win_line($cw, $i, $l);
         $ch[] = mel_gc_change(MEL_CT_WIN . "_r$i", null, GCOMP_TRANSITION_NONE, $ln['defs']);
     }
     if ($n > MEL_CT_WIN_VIS)
     {
-        $vis = min($n, MEL_CT_WIN_VIS);
         if ($cw['top'] !== $was['top'])
         {
             $ch[] = mel_gc_change(MEL_CT_WIN . '_rows', MelKit::pick_scroll($n, $cw['top'], $l), GCOMP_TRANSITION_DEFAULT);
-            $ch[] = mel_gc_change(MEL_CT_WIN . '_thumb', MelKit::pick_thumb($l, $n, $vis, $cw['top']),
+            $ch[] = mel_gc_change(MEL_CT_WIN . '_thumb', MelKit::pick_thumb($l, $n, MEL_CT_WIN_VIS, $cw['top']),
                 GCOMP_TRANSITION_DEFAULT);
         }
         // «N из M» of the window with no line built: the children of its group are of its text alone.
         $ch[] = mel_gc_change(MEL_CT_WIN . '_foot', null, GCOMP_TRANSITION_NONE, MelKit::kids(MelKit::pick(array(
-            'id' => MEL_CT_WIN, 'w' => $cw['w'], 'foot' => mel_ct_win_foot($cw))), MEL_CT_WIN . '_foot'));
+            'id' => MEL_CT_WIN, 'list' => $l, 'foot' => mel_ct_win_foot($cw))), MEL_CT_WIN . '_foot'));
     }
     return mel_ovl_change($ch, $st['scr']['sel']);
 }

@@ -142,20 +142,20 @@ class MelKit extends MelKitBuild
     //       texts of its lines on the line of the text of the window;
     //   -m- the foot {id}_foot (MEL_K_PX_CAPTION, text 3; '' or none: no block), one line - l from the plate of the
     //       focus of the last line (its line ends MEL_K_GAP_XS under it, pick_line).
-    // $v: id, dim (see frame), title, facts, lines (list of MelKitItem), top, vis (default all), foot; w, the width of
-    // the window (pick_w: as wide as a line needs, up to MEL_K_PICK_W_MAX; none: MEL_K_DIALOG_W) and step, the height of
-    // a line (none: MEL_K_DIALOG_ROW_H) - the lines built by pick_line of the list of both (pick_list); bar (bool): more
-    // lines than vis - the scroll bar (pick_bar) at the right of the list, its thumb {id}_thumb at top.
+    // $v: id, dim (see frame), title, facts, lines (list of MelKitItem), top, vis (default all), foot; list, the list
+    // of the window (pick_list of its width - pick_w: as wide as a line needs, up to MEL_K_PICK_W_MAX - and of the
+    // height of a line), the one the lines are built by (pick_line); bar (bool): more lines than vis - the scroll bar
+    // (pick_bar) at the right of the list, its thumb {id}_thumb at top.
     /**
      * @param array<string, mixed> $v
      * @return MelKitItem
      */
     public static function pick($v)
     {
-        $W = isset($v['w']) ? (int) $v['w'] : 0;
-        $f = $W > 0 ? self::frame($v, 1, '', $W - 2 * MEL_K_DIALOG_PAD, MEL_K_PICK_W_MAX) : self::frame($v, 1);
+        /** @var MelKitList $l */
+        $l = $v['list'];
+        $f = self::frame($v, 1, '', $l['w'] + 2 * (MEL_K_DIALOG_INSET - MEL_K_DIALOG_PAD), MEL_K_PICK_W_MAX);
         $p = $f['p'];
-        $l = self::pick_list($f['W'], isset($v['step']) ? (int) $v['step'] : MEL_K_DIALOG_ROW_H);
         $blocks = array();
         $gaps = array();
         $facts = isset($v['facts']) ? (string) $v['facts'] : '';
@@ -176,7 +176,7 @@ class MelKit extends MelKitBuild
         $top = isset($v['top']) ? (int) $v['top'] : 0;
         $bar = !empty($v['bar']) && $n > $vis ? self::pick_bar($l, $n, $vis, $top, "{$p}_thumb") : null;
         $list = self::list_box($l, $vis, mel_gc_panel("{$p}_rows", self::pick_scroll($n, $top, $l), $in), "{$p}_list",
-            $bar ? $bar['defs'] : array(), $bar ? MEL_K_DIALOG_INSET - MEL_K_GAP_XS : 0);
+            $bar ? $bar['defs'] : array(), $bar ? $bar['x1'] - $l['w'] : 0);
         $list['fixed'] = true;
         $blocks[] = $list;
         $foot = isset($v['foot']) ? (string) $v['foot'] : '';
@@ -244,15 +244,15 @@ class MelKit extends MelKitBuild
         return array('it' => self::framed($f, $blocks, $gaps)) + $out;
     }
 
-    // The list of the window pick $W wide (pick_w; MEL_K_DIALOG_W the window of the copies): its lines $step high, as
-    // wide as the window less MEL_K_DIALOG_INSET a side (the plate of the focus); their texts and the bar from the line
-    // of the text of the window (inset: MEL_K_DIALOG_PAD from the edge of the window).
+    // The list of the window pick $W wide (pick_w): its lines $step high, as wide as the window less MEL_K_DIALOG_INSET
+    // a side (the plate of the focus); their texts and the bar from the line of the text of the window (inset:
+    // MEL_K_DIALOG_PAD from the edge of the window).
     /**
      * @param int $W
      * @param int $step
      * @return MelKitList
      */
-    public static function pick_list($W = MEL_K_DIALOG_W, $step = MEL_K_DIALOG_ROW_H)
+    public static function pick_list($W, $step)
     {
         return array('w' => $W - 2 * MEL_K_DIALOG_INSET, 'step' => $step, 'inset' => MEL_K_DIALOG_PAD - MEL_K_DIALOG_INSET);
     }
@@ -268,34 +268,33 @@ class MelKit extends MelKitBuild
         return max(MEL_K_DIALOG_W, min(MEL_K_PICK_W_MAX, $fit + 2 * MEL_K_DIALOG_PAD));
     }
 
-    // The width of a text of a line of the window pick $W wide: the line less its inset a side (pick_list).
+    // The width of a text of a line of list $l of the window pick (pick_list): the line less its inset a side.
     /**
-     * @param int $W
+     * @param MelKitList $l
      * @return int
      */
-    public static function pick_text_w($W = MEL_K_DIALOG_W)
+    public static function pick_text_w($l)
     {
-        $l = self::pick_list($W);
         return $l['w'] - 2 * $l['inset'];
     }
 
-    // The geometry of the panel {id}_rows of the $n lines of the window pick (its list $l, none: pick_list()) from line
-    // $top up: of a full view and of a step that scrolls.
+    // The geometry of the panel {id}_rows of the $n lines of list $l of the window pick from line $top up: of a full
+    // view and of a step that scrolls.
     /**
      * @param int $n
      * @param int $top
-     * @param MelKitList|null $l
+     * @param MelKitList $l
      * @return MelGcGeom
      */
-    public static function pick_scroll($n, $top, $l = null)
+    public static function pick_scroll($n, $top, $l)
     {
-        return self::list_place($l !== null ? $l : self::pick_list(), $n, $top);
+        return self::list_place($l, $n, $top);
     }
 
     // The scroll bar of the list $l of the window pick, $n lines, $vis of them shown from line $top (bar scroll, its
-    // thumb $id): MEL_K_PANEL_SCROLL_W wide, MEL_K_GAP_XS from the right edge of the window (in the inset at the right of
-    // the plate of the focus, as the bar of a side panel), from the top of the plate of the focus of the first line shown
-    // to the bottom of that of the last - in the coordinates of the clip of the list (list_box).
+    // thumb $id, as panel_scroll): MEL_K_PANEL_SCROLL_W wide, MEL_K_GAP_XS from the right edge of the window (in the
+    // inset at the right of the plate of the focus, as the bar of a side panel), from the top of the plate of the focus
+    // of the first line shown to the bottom of that of the last - in the coordinates of the clip of the list (list_box).
     /**
      * @param MelKitList $l
      * @param int $n
@@ -306,37 +305,29 @@ class MelKit extends MelKitBuild
      */
     public static function pick_bar($l, $n, $vis, $top, $id)
     {
-        list($share, $part) = self::pick_bar_at($n, $vis, $top);
+        list($share, $part) = $n > $vis ? array(max(0, min($top, $n - $vis)) / ($n - $vis), $vis / $n) : array(0, 1);
         return self::bar_at('scroll', $l['w'] + MEL_K_DIALOG_INSET - MEL_K_GAP_XS - MEL_K_PANEL_SCROLL_W, 0,
             MEL_K_PANEL_SCROLL_W, $vis * $l['step'] - MEL_K_GAP_XS, $share, array('part' => $part, 'id' => $id));
     }
 
-    // The geometry of the thumb of the scroll bar of pick_bar at line $top: what a step that scrolls moves it to.
+    // The geometry of the thumb of the scroll bar of pick_bar at line $top, taken from that bar: what a step that
+    // scrolls moves it to (null: none).
     /**
      * @param MelKitList $l
      * @param int $n
      * @param int $vis
      * @param int $top
-     * @return MelGcGeom
+     * @return MelGcGeom|null
      */
     public static function pick_thumb($l, $n, $vis, $top)
     {
-        list($share, $part) = self::pick_bar_at($n, $vis, $top);
-        return self::thumb_geom($l['w'] + MEL_K_DIALOG_INSET - MEL_K_GAP_XS - MEL_K_PANEL_SCROLL_W, 0,
-            MEL_K_PANEL_SCROLL_W, $vis * $l['step'] - MEL_K_GAP_XS, $share, $part);
-    }
-
-    // The thumb of the scroll bar of $n lines, $vis shown from line $top: array(its place, its size), shares of the
-    // track (as panel_scroll).
-    /**
-     * @param int $n
-     * @param int $vis
-     * @param int $top
-     * @return array{float|int, float|int}
-     */
-    private static function pick_bar_at($n, $vis, $top)
-    {
-        return $n > $vis ? array(max(0, min($top, $n - $vis)) / ($n - $vis), $vis / $n) : array(0, 1);
+        $bar = self::pick_bar($l, $n, $vis, $top, 'thumb');
+        foreach ($bar['defs'] as $d)
+        {
+            if (isset($d[GComponentDef::id]) && $d[GComponentDef::id] === 'thumb')
+                return $d[GComponentDef::geom_def];
+        }
+        return null;
     }
 
     // A line of the window pick (pick_list), in its coordinates: the place of the plate of the focus at its top, the line
@@ -345,19 +336,17 @@ class MelKit extends MelKitBuild
     // the line less its inset a side), the top of $head that of a plate b2 on its line whatever it shows (a place with no
     // ink, MEL_K_PLATE_H) - one place of the texts in every line; $share > 0 the bar progress (MEL_K_LIST_BAR_H)
     // at the bottom of the place, from the inset to as far from the right end. $under null: $head alone, one line (the
-    // window «Трейлеры»). $l: the list of the window (pick_list), none: pick_list().
+    // window «Трейлеры»). $l: the list of the window (pick_list).
     /**
      * @param MelKitItem $head
      * @param MelKitItem|null $under
      * @param bool $on
      * @param float|int $share
-     * @param MelKitList|null $l
+     * @param MelKitList $l
      * @return MelKitItem
      */
-    public static function pick_line($head, $under, $on, $share = 0, $l = null)
+    public static function pick_line($head, $under, $on, $share, $l)
     {
-        if ($l === null)
-            $l = self::pick_list();
         $h = $l['step'] - MEL_K_GAP_XS;
         $items = array();
         if ($on)

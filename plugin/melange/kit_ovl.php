@@ -161,6 +161,41 @@ function mel_ovl_input($control, $owner, $params = array())
     return mel_input($control, array_merge(array('o' => $owner), $params));
 }
 
+// The action map of an open window of a list (MelKit::pick: the copies, the trailers) over the screen of owner $owner:
+// UP, DOWN, ENTER, RETURN to input $control, k the key; the other keys none (the screen under it does not move).
+/**
+ * @param string $control
+ * @param string $owner
+ * @return array<string, MelAction>
+ */
+function mel_ovl_pick_map($control, $owner)
+{
+    $map = array();
+    foreach (array(GUI_EVENT_KEY_UP => 'up', GUI_EVENT_KEY_DOWN => 'down', GUI_EVENT_KEY_ENTER => 'enter',
+        GUI_EVENT_KEY_RETURN => 'return') as $ev => $k)
+        $map[$ev] = mel_ovl_input($control, $owner, array('k' => $k));
+    return $map;
+}
+
+// A step of the cursor of a window of a list by key $k: $n lines, the cursor at $at, $vis shown from line $top -> up,
+// down: array(the new cursor, the new top: the lines scroll with it), null at the first and the last (no wrap) and of
+// another key.
+/**
+ * @param int $at
+ * @param int $top
+ * @param int $n
+ * @param int $vis
+ * @param string $k
+ * @return array{int, int}|null
+ */
+function mel_ovl_pick_step($at, $top, $n, $vis, $k)
+{
+    $to = $at + ($k === 'up' ? -1 : ($k === 'down' ? 1 : 0));
+    if ($to === $at || $to < 0 || $to >= $n)
+        return null;
+    return array($to, $to < $top ? $to : ($to >= $top + $vis ? $to - $vis + 1 : $top));
+}
+
 // change_gcomps of changes $ch with the sel_state of the screen $sel, then $post.
 /**
  * @param list<MelGcChange|array<string, mixed>> $ch

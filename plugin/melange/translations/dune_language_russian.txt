@@ -297,6 +297,7 @@ card_watch = Смотреть
 card_dune = Карточка Дюны
 card_trailer = Трейлер
 card_trailer_none = Трейлер не нашёлся
+card_trailer_down = Сервер не отвечает
 ct_menu = Трейлеры
 ct_win_title = Трейлеры
 ct_win_of = {n} из {m}
