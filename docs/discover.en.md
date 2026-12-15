@@ -4,7 +4,7 @@ Find a movie or series by genre, years, rating and country. [← Contents](READM
 
 1. On the Movies or Series tab, open "Discover" (the slider icon on the bar at the top) or choose "Discover" in **POP UP**. It is also in **POP UP** on the "TV" tab.
 
-   <img src="../screenshots/discover-strip.jpg" alt="Melange catalog, «Фильмы» (Movies) tab: focus on the slider icon in the top bar" width="100%">
+   <img src="../screenshots/discover-strip.jpg" alt="Melange catalog, «Фильмы» (Movies) tab: on the bar with the «Фильмы», «Сериалы», «Подборки» (Movies, Series, Browse) tabs and icons, focus on the slider icon" width="100%">
 
 2. In the "Filter" panel, choose the type (movies, cartoons, series, animated series, anime), then the genre, years, rating and country. You can check several genres and countries. On your first visit the panel is already open.
 
