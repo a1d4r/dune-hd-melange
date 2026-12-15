@@ -2,10 +2,10 @@
 
 **English version**
 
-## Unreleased
+## 0.83.0 — 15.12.2026
 - **Browse.** The catalog bar has a third tab now: "MOVIES · SERIES · BROWSE". Its rows are Services, Studios, Franchises and Themes. A folder opens a screen of rows, and a franchise opens its movies in release order. On a row inside a folder, POP UP has "Genre ›", which shows the same row for one genre. The "Show all" tile at the end of a row opens the whole group as a grid. The info panel shows a description of the folder or franchise in focus. "Browse" is also a third sub-item under "TV" and an item in POP UP of the catalog and of the "TV" tab. The folders come from the Melange server, so new ones appear without a plugin update.
 - Text in the interface no longer breaks a hyphenated word where one side has only one or two letters or digits: "2007-м", "из-за" and "sci-fi" move to the next line whole. A word wider than the line breaks as before. This covers descriptions in the Melange card and the info panel, names and roles in the cast row, and message windows.
-- When AIOStreams does not respond or returns an error while a title opens, the window now shows the server's host and has "Retry", "Another source" and "Close". "Another source" lists the ready source profiles that are not on that server and opens the title from the one you pick, this time only; with no such profiles, the button is not there. This works in the Melange card and when a title opens from the Dune's "Movies" card or Continue Watching.
+- When AIOStreams does not respond or returns an error while a title opens, the window now shows the server's host and has "Retry", "Another source" and "Close". "Another source" lists the ready source profiles that are not on that server and opens the title from the one you pick, for this time only. Without such profiles, the button is not shown. The window works the same in the Melange card and when a title opens from the Dune's "Movies" card or Continue Watching.
 
 ## 0.82.0 — 14.12.2026
 - In the release list of a movie, the "Unconfirmed" group now also gets rows whose file is another part of the same collection, whole packs that do not name the file (Torrentio), and Torrentio rows without the film's title in the name. The "Check" line in the card on the left gives the reason: "another part — <title>", "a pack, no file given", "the name lacks the film's title". Only on the Melange server with a config Melange created; when a film has a long list, some of these rows go missing with its end.
@@ -503,10 +503,10 @@ First public release. What it does:
 
 **Russian version**
 
-## Не выпущено
+## 0.83.0 — 15.12.2026
 - **Подборки.** В строке каталога теперь третья вкладка: «ФИЛЬМЫ · СЕРИАЛЫ · ПОДБОРКИ». В ней ряды «Сервисы», «Студии», «Франшизы» и «Темы». Папка открывает экран с рядами, франшиза — свои фильмы по порядку выхода. На ряду внутри папки в POP UP есть «Жанр ›»: тот же ряд, но одного жанра. Плитка «Показать все» в конце ряда открывает всю группу сеткой. В инфопанели — описание папки или франшизы в фокусе. «Подборки» есть и третьим подпунктом под «ТВ», и пунктом в POP UP каталога и вкладки «ТВ». Папки приходят с сервера Melange, новые появляются без обновления плагина.
 - Текст в интерфейсе больше не переносит слово по дефису, если с одной стороны всего одна-две буквы или цифры: «2007-м», «из-за» и «sci-fi» уходят на следующую строку целиком. Слово шире строки переносится как раньше. Это касается описаний в карточке Melange и инфопанели, имён и ролей в ряду актёров и окон сообщений.
-- Если при открытии тайтла AIOStreams не отвечает или возвращает ошибку, в окне теперь виден хост сервера и кнопки «Повторить», «Другой источник» и «Закрыть». «Другой источник» показывает готовые профили источников не на этом сервере и открывает тайтл из выбранного, только в этот раз; таких профилей нет — нет и кнопки. Так в карточке Melange и при открытии из карточки «Фильмы» Дюны или «Продолжить просмотр».
+- Если при открытии тайтла AIOStreams не отвечает или возвращает ошибку, в окне теперь виден хост сервера и кнопки «Повторить», «Другой источник» и «Закрыть». «Другой источник» показывает готовые профили источников не на этом сервере и открывает тайтл из выбранного, только в этот раз. Если таких профилей нет, кнопки тоже нет. Окно такое же в карточке Melange и при открытии из карточки «Фильмы» Дюны или «Продолжить просмотр».
 
 ## 0.82.0 — 14.12.2026
 - В группу «Не подтверждены» списка раздач фильма теперь попадают и строки, где в файле другая часть того же цикла, целые паки без указанного файла (Torrentio) и строки Torrentio без названия фильма в имени. Строка «Сверка» в карточке слева показывает причину: «другая часть — <название>», «пак, файл не указан», «в имени нет названия фильма». Работает на сервере Melange с конфигом, который создал Melange; у фильма с большим списком часть таких строк пропадает вместе с концом списка.
