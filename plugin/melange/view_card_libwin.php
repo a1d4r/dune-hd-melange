@@ -10,10 +10,20 @@
 // playback.php (mel_se), continue.php (mel_cp_badge), view_catalog.php (mel_catv_ui_lang), main.php.
 // PHP 5.3.6, firmware API only. Types in the PHPDoc: phpstan-types.neon of the repository.
 
+// The list of the window of the copies (MelKit::pick_list): the window MEL_K_DIALOG_W wide, a line MEL_K_DIALOG_ROW_H
+// high.
+/**
+ * @return MelKitList
+ */
+function mel_lib_win_list()
+{
+    return MelKit::pick_list(MEL_K_DIALOG_W, MEL_K_DIALOG_ROW_H);
+}
+
 // The path of a line of the window of the copies (W2, spec §8.2): its text WIN_PATH_PX, its width WIN_PATH_W at most -
 // the text of a line of MelKit::pick (pick_text_w).
 define('MEL_LIB_WIN_PATH_PX', MEL_K_PX_CAPTION);
-define('MEL_LIB_WIN_PATH_W', MelKit::pick_text_w());
+define('MEL_LIB_WIN_PATH_W', MelKit::pick_text_w(mel_lib_win_list()));
 
 // The length of the common start of two paths, whole parts only (PathUtils::get_common_path_prefix_len of the shell).
 /**
@@ -268,22 +278,7 @@ function mel_lib_win_open($key, $copies, $mode, $s = -1, $e = -1, $cur = null)
         'facts' => $facts, 'foot' => $foot);
     mel_log("card: own $key: the window of " . count($copies) . " copies ($mode" . ($e >= 1 ? ", S{$s}E{$e}" : '') .
         ')' . ($cur !== '' ? ', the current one at ' . ($at + 1) : ''));
-    return mel_ovl_open($scr, array('lw' => $lw), mel_lib_win_map($key), mel_lib_win_defs($lw, $c['ui']));
-}
-
-// The action map of the open window of the copies of the screen of owner $owner: UP, DOWN, ENTER, RETURN to lw_key,
-// the other keys none (the card under it does not move).
-/**
- * @param string $owner
- * @return array<string, MelAction>
- */
-function mel_lib_win_map($owner)
-{
-    $map = array();
-    foreach (array(GUI_EVENT_KEY_UP => 'up', GUI_EVENT_KEY_DOWN => 'down', GUI_EVENT_KEY_ENTER => 'enter',
-        GUI_EVENT_KEY_RETURN => 'return') as $ev => $k)
-        $map[$ev] = mel_ovl_input('lw_key', $owner, array('k' => $k));
-    return $map;
+    return mel_ovl_open($scr, array('lw' => $lw), mel_ovl_pick_map('lw_key', $key), mel_lib_win_defs($lw, $c['ui']));
 }
 
 // The components of window $lw in language $lang, the children of the slot of the overlay: the shade lw_dim and the
@@ -300,7 +295,8 @@ function mel_lib_win_defs($lw, $lang)
     foreach (array_keys($lw['copies']) as $i)
         $lines[] = mel_lib_win_line($lw, $i, $paths, $lang);
     $w = MelKit::pick(array('id' => MEL_LIB_WIN, 'dim' => 'dim_strong', 'title' => mel_tr($lang, 'lib_win_title'),
-        'facts' => $lw['facts'], 'lines' => $lines, 'top' => $lw['top'], 'vis' => MEL_LIB_WIN_VIS, 'foot' => $lw['foot']));
+        'facts' => $lw['facts'], 'lines' => $lines, 'top' => $lw['top'], 'vis' => MEL_LIB_WIN_VIS, 'foot' => $lw['foot'],
+        'list' => mel_lib_win_list()));
     return $w['defs'];
 }
 
@@ -358,7 +354,7 @@ function mel_lib_win_line($lw, $i, $paths, $lang)
     $top = MelKit::row($items, $gaps, 'lw top', array('w' => MEL_LIB_WIN_PATH_W));
     $path = MelKit::text(isset($paths[$cp['cid']]) ? $paths[$cp['cid']] : '', MEL_LIB_WIN_PATH_PX,
         $on ? MEL_K_C_ON_ACCENT : MEL_K_C_TEXT3, array('w' => MEL_LIB_WIN_PATH_W));
-    return MelKit::pick_line($top, $path, $on, $now ? $lw['share'] : 0);
+    return MelKit::pick_line($top, $path, $on, $now ? $lw['share'] : 0, mel_lib_win_list());
 }
 
 // lw_key: a key of the open window of the copies. A stale screen: close_and_run (mel_ovl_stale). A live one with no
@@ -411,29 +407,23 @@ function mel_lib_win_key($k)
         mel_log("card: own $owner: the copy at " . ($lw['at'] + 1) . ' of the window of the copies');
         return mel_ovl_close(mel_input('card_lib_copy', $p));
     }
-    if ($k !== 'up' && $k !== 'down')
+    $s = mel_ovl_pick_step($lw['at'], $lw['top'], count($lw['copies']), MEL_LIB_WIN_VIS, $k);
+    if ($s === null)
         return null;
     $was = $lw;
-    $to = $lw['at'] + ($k === 'up' ? -1 : 1);
-    if ($to < 0 || $to >= count($lw['copies']))
-        return null;
-    $lw['at'] = $to;
-    if ($to < $lw['top'])
-        $lw['top'] = $to;
-    elseif ($to >= $lw['top'] + MEL_LIB_WIN_VIS)
-        $lw['top'] = $to - MEL_LIB_WIN_VIS + 1;
+    list($lw['at'], $lw['top']) = $s;
     $st['lw'] = $lw;
     mel_ovl_set($st);
     $lang = isset(MelOc::$cards[$owner]) ? MelOc::$cards[$owner]['ui'] : mel_catv_ui_lang();
     $paths = mel_lib_win_paths($lw['copies'], $lw['e'] >= 1);
     $ch = array();
-    foreach (array($was['at'], $to) as $i)
+    foreach (array($was['at'], $lw['at']) as $i)
     {
         $ln = mel_lib_win_line($lw, $i, $paths, $lang);
         $ch[] = mel_gc_change(MEL_LIB_WIN . "_r$i", null, GCOMP_TRANSITION_NONE, $ln['defs']);
     }
     if ($lw['top'] !== $was['top'])
-        $ch[] = mel_gc_change(MEL_LIB_WIN . '_rows', MelKit::pick_scroll(count($lw['copies']), $lw['top']),
-            GCOMP_TRANSITION_DEFAULT);
+        $ch[] = mel_gc_change(MEL_LIB_WIN . '_rows', MelKit::pick_scroll(count($lw['copies']), $lw['top'],
+            mel_lib_win_list()), GCOMP_TRANSITION_DEFAULT);
     return mel_ovl_change($ch, $st['scr']['sel']);
 }

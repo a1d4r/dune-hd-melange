@@ -596,18 +596,22 @@ class MelKitBuild extends MelKitComp
 
     // The window of list $l as a block of a page: the clipping panel $id, its lines wide and $n of them high, its top
     // left that of the block, the panel of its lines $rows in it (list_place: its lines, the plate of the focus, the
-    // rules; a step moves it).
+    // rules; a step moves it). $side: the clip that much wider at the right, for $more, components of it after the
+    // lines (the scroll bar of the window pick, pick_bar) - the block is as wide as the lines all the same.
     /**
      * @param MelKitList $l
      * @param int $n
      * @param MelGcComp $rows
      * @param string $id
+     * @param list<MelGcComp> $more
+     * @param int $side
      * @return MelKitItem
      */
-    public static function list_box($l, $n, $rows, $id = 'list')
+    public static function list_box($l, $n, $rows, $id = 'list', $more = array(), $side = 0)
     {
         $h = $n * $l['step'];
-        $out = self::area($l['w'], $h, array(mel_gc_panel($id, mel_gc_at($l['w'], $h, 0, 0), array($rows), 0)));
+        $out = self::area($l['w'], $h, array(mel_gc_panel($id, mel_gc_at($l['w'] + $side, $h, 0, 0),
+            array_merge(array($rows), $more), 0)));
         $out['kind'] = 'list';
         return $out;
     }
