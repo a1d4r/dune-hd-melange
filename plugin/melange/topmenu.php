@@ -6,8 +6,10 @@
 // (line 1) and of the firmware menu it was made of (line 2). Another md5 of the file now: the file of another writer
 // (a plugin, a person; the firmware writes none), our item only put into it and cut from it.
 // Every top-level item is a line of its own, ours never the first one and starting with MEL_TM_LINE: bin/uninstall.sh
-// and mel_tm_remove cut it as that line. No file is written that does not parse back with our item once (none after a
-// cut) and an epf_id in every plugin item (an item without one crashes the shell r25 261101 at every start). The switch
+// and mel_tm_remove cut it as that line, only when the line is our item alone (MEL_TM_LINE, no '}' up to the one that
+// ends it, "\r" at most after it: our item has no nested object), not with an item of another writer put after it. No
+// file is written that does not parse back with our item once (none after a cut) and an epf_id in every plugin item (an
+// item without one crashes the shell r25 261101 at every start). The switch
 // MEL_TM_OFF in data_dir (mel_tm_off): our item not wanted whatever the settings (a way back if the shell fails on it;
 // the owner makes it by hand); the caller reads it, mel_tm_add does not.
 // mel_tm_add and mel_tm_remove ('new', 'same', 'failed' as mel_tv_put) are called only where the answer sends
@@ -322,8 +324,9 @@ function mel_tm_add()
 }
 
 // Our item out of the menu file: our file removed with the mark; from a file of another writer our line cut as
-// bin/uninstall.sh does, the other bytes as they were (not when no item would be left); what is left the copy of the
-// firmware menu (our file, its mark lost) - the file removed. 'new', 'same' or 'failed' as mel_tm_add.
+// bin/uninstall.sh does, the other bytes as they were (not when no item would be left nor when an item of another writer
+// is on our line: 'failed'); what is left the copy of the firmware menu (our file, its mark lost) - the file removed.
+// 'new', 'same' or 'failed' as mel_tm_add.
 /**
  * @return string
  */
@@ -352,10 +355,13 @@ function mel_tm_remove()
         return 'same';
     if ($n === count($menu->rows_menu_items))
         return mel_tm_fail('remove foreign: no item would be left');
-    $cut = (string) preg_replace('/\n' . preg_quote(MEL_TM_LINE, '/') . '[^\n]*/', '', $text);
+    $cut = (string) preg_replace('/\n' . preg_quote(MEL_TM_LINE, '/') . '[^}\n]*}\r?(?=\n)/', '', $text);
     $bad = mel_tm_check($cut, 0);
     if ($bad !== '')
         return mel_tm_fail("remove foreign: $bad");
+    $left = mel_tm_decode($cut);
+    if (is_string($left) || count($left->rows_menu_items) !== count($menu->rows_menu_items) - $n)
+        return mel_tm_fail('remove foreign: not only our items cut');
     $fw = mel_tm_read(mel_tm_path('fw'));
     if (!is_string($fw) && json_encode(json_decode($cut)) === json_encode(json_decode(mel_tm_text($fw))))
     {
