@@ -72,7 +72,7 @@ function mel_tm_read($path)
     if (!is_file($path))
         return 'no file';
     $j = json_decode((string) file_get_contents($path));
-    if (!is_object($j) || !isset($j->rows_menu_items) || !is_array($j->rows_menu_items))
+    if (!($j instanceof stdClass) || !isset($j->rows_menu_items) || !is_array($j->rows_menu_items))
         return 'not a menu';
     return $j->rows_menu_items ? $j : 'no items';
 }
@@ -153,7 +153,7 @@ function mel_tm_no_epf($items)
 function mel_tm_check($text, $ours)
 {
     $j = json_decode($text);
-    if (!is_object($j) || !isset($j->rows_menu_items) || !is_array($j->rows_menu_items) || !$j->rows_menu_items)
+    if (!($j instanceof stdClass) || !isset($j->rows_menu_items) || !is_array($j->rows_menu_items) || !$j->rows_menu_items)
         return 'not a menu with items';
     if (mel_tm_count($j) !== $ours || substr_count($text, "\n" . MEL_TM_LINE) !== $ours)
         return "our item not $ours times on a line of its own";
