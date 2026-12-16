@@ -318,7 +318,7 @@ if (!defined('MEL_CW_SLACK'))
  */
 function mel_cw_path()
 {
-    $tmp = isset(DuneSystem::$properties['tmp_dir_path']) ? rtrim(strval(DuneSystem::$properties['tmp_dir_path']), '/') : '';
+    $tmp = mel_pg_bg_tmp();
     return $tmp !== '' ? "$tmp/" . MEL_CW_FILE : '';
 }
 

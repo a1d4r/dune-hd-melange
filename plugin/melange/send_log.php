@@ -2,9 +2,9 @@
 // «Отправить лог» on the Dune: the button of the settings screen and the last item of POP UP of the main screens of the
 // catalog and of the tab "TV". The log is built, masked and sent by the CGI of the settings page (a=log_send, root: it
 // reads the log of the page too), the same action as the phone; the plugin asks it by HTTP on 127.0.0.1
-// (plugin_cgi_url) in the background and only waits for its JSON in tmp_dir: {ok: true, code, days} or {ok: false,
-// err, status, msg} (msg: the text of the failure in the language of the Dune, said as it is). Required by main.php
-// after view_setup.php. PHP 5.3.6, firmware API only; types (MelSlogJob): phpstan-types.neon.
+// (plugin_cgi_url) in the background and only waits for its JSON in tmp_dir (the contract: a=log_send in the head of
+// cgi/settings.php). Required by main.php after view_setup.php and links_bg.php (mel_sh_bounded, mel_sh_bg). PHP 5.3.6,
+// firmware API only; types (MelSlogJob): phpstan-types.neon.
 //
 // The flow: the window that asks (mel_slog_ask: over the settings screen the dialog of ours, over the rows the window
 // of the shell), then mel_slog_go: the start (mel_slog_start) and the wait (mel_slog_wait_desc: the window of ours over
@@ -20,15 +20,14 @@ if (!defined('MEL_SLOG_WAIT_S'))
     define('MEL_SLOG_WAIT_S', 150);
 // The period of the ticks of the wait, ms: a tick is one stat of the answer file.
 define('MEL_SLOG_TICK_MS', 1000);
-// The script of the request (sh -c, POSIX), as MEL_LIB_HERE_SH: its watcher kills it at MEL_SLOG_WAIT_S + 10 s (no
-// timeout(1): which one PATH finds is not known), curl bound to MEL_SLOG_WAIT_S too (an orphan of a killed script would
-// go on). $MEL_U, the URL with the token, goes to curl as its config on stdin by echo (a builtin of every shell; printf
-// is not one in mksh): it is in no command line. The token is 32 hex (mel_token_ok): no quote, no backslash in it. The answer to $MEL_O.p, renamed to $MEL_O whole; no answer (no httpd) leaves an empty one there.
+// The script of the request (sh -c, POSIX), as MEL_LIB_HERE_SH: its watcher kills it at MEL_SLOG_WAIT_S + 10 s
+// (mel_sh_bounded), curl bound to MEL_SLOG_WAIT_S too (an orphan of a killed script would go on). $MEL_U, the URL with
+// the token, goes to curl as its config on stdin by echo (a builtin of every shell; printf is not one in mksh): it is
+// in no command line. The token is 32 hex (mel_token_ok): no quote, no backslash in it. The answer to $MEL_O.p, renamed
+// to $MEL_O whole; no answer (no httpd) leaves an empty one there.
 if (!defined('MEL_SLOG_SH'))
-    define('MEL_SLOG_SH',
-        '( for i in ' . implode(' ', range(1, MEL_SLOG_WAIT_S + 10)) . '; do sleep 1; done; kill -9 $$ ) & ' .
-        'w=$!; echo "url = \"$MEL_U\"" | curl -sS -m ' . MEL_SLOG_WAIT_S .
-        ' -X POST -d "from=dune" -K - -o "$MEL_O.p"; : >>"$MEL_O.p"; mv -f "$MEL_O.p" "$MEL_O"; kill $w');
+    define('MEL_SLOG_SH', mel_sh_bounded(MEL_SLOG_WAIT_S + 10, 'echo "url = \"$MEL_U\"" | curl -sS -m ' .
+        MEL_SLOG_WAIT_S . ' -X POST -d "from=dune" -K - -o "$MEL_O.p"; : >>"$MEL_O.p"; mv -f "$MEL_O.p" "$MEL_O"'));
 
 class MelSlog
 {
@@ -83,7 +82,7 @@ function mel_slog_start($from)
         mel_log("slog: start from $from, the job from {$j['from']} goes on");
         return '';
     }
-    $tmp = isset(DuneSystem::$properties['tmp_dir_path']) ? rtrim(strval(DuneSystem::$properties['tmp_dir_path']), '/') : '';
+    $tmp = mel_pg_bg_tmp();
     $cgi = isset(DuneSystem::$properties['plugin_cgi_url']) ? strval(DuneSystem::$properties['plugin_cgi_url']) : '';
     if ($tmp === '' || $cgi === '' || (!is_dir($tmp) && !mkdir($tmp, 0755, true)))
     {
@@ -103,18 +102,15 @@ function mel_slog_start($from)
     }
     $id = getmypid() . '_' . str_replace('.', '', uniqid('', true));
     $out = "$tmp/slog_$id";
-    putenv('MEL_U=' . rtrim($cgi, '/') . "/settings?t=$tok&a=log_send&ajax=1");
-    putenv('MEL_O=' . $out);
-    exec('sh -c ' . escapeshellarg(MEL_SLOG_SH) . ' </dev/null >/dev/null 2>&1 &');
-    putenv('MEL_U');
-    putenv('MEL_O');
+    mel_sh_bg(MEL_SLOG_SH, array('MEL_U' => rtrim($cgi, '/') . "/settings?t=$tok&a=log_send&ajax=1", 'MEL_O' => $out));
     MelSlog::$job = array('id' => $id, 'out' => $out, 't0' => time(), 'from' => $from);
     mel_log("slog: start from $from");
     return '';
 }
 
 // The description of the wait of the job going on (MelWaitDesc, kit_dlg.php): hourglass, «Отправляю лог», the time by
-// the title, no bar, «Отмена» (RETURN presses it: the close, the job goes on, its answer shown to nobody).
+// the title from the start of the job (a wait opened again after «Отмена» goes on counting it, as the time of the job
+// does), no bar, «Отмена» (RETURN presses it: the close, the job goes on, its answer shown to nobody).
 /**
  * @param string $lang
  * @return array<string, mixed>
@@ -124,21 +120,26 @@ function mel_slog_wait_desc($lang)
     return array('icon' => 'k_icon_hourglass', 'tone' => '', 'title' => mel_tr($lang, 'slog_wait'), 'bar' => false,
         'elapsed' => mel_tr($lang, 'ks_wait_elapsed'), 'tick' => 'mel_slog_tick', 'ms' => MEL_SLOG_TICK_MS,
         'data' => MelSlog::$job !== null ? MelSlog::$job['id'] : '',
+        't0' => MelSlog::$job !== null ? MelSlog::$job['t0'] : null,
         'buttons' => array(array('id' => 'cancel', 'label' => mel_tr($lang, 'setup_cancel'), 'icon' => 'k_icon_x',
             'cancel' => true, 'log' => 'slog: cancelled, the job goes on')));
 }
 
-// The dialog of a send done (MelDlgDesc): the title «Лог отправлен», «Код: <code>» with its tip (what to do with the code,
-// how long the log is kept), Close.
+// The dialog of a send done (MelDlgDesc): the title «Лог отправлен», «Код: <code>» with its tip (what to do with the code;
+// how long the log is kept, $days of the answer of the server - none of it for 0: the server sent none), Close.
 /**
  * @param string $lang
  * @param string $code
+ * @param int $days
  * @return array<string, mixed>
  */
-function mel_slog_done_desc($lang, $code)
+function mel_slog_done_desc($lang, $code, $days)
 {
+    $tip = mel_tr($lang, 'slog_done_tip');
+    if ($days > 0)
+        $tip .= ' ' . str_replace('{days}', strval($days), mel_gc_plural($lang, $days, 'slog_done_days'));
     return array('icon' => 'k_icon_circle-check', 'tone' => 'ok', 'title' => mel_tr($lang, 'slog_done_title'),
-        'text' => str_replace('{code}', $code, mel_tr($lang, 'slog_done_code')), 'tip' => mel_tr($lang, 'slog_done_tip'),
+        'text' => str_replace('{code}', $code, mel_tr($lang, 'slog_done_code')), 'tip' => $tip,
         'buttons' => array(array('label' => mel_tr($lang, 'close'), 'icon' => 'k_icon_x')));
 }
 
@@ -155,10 +156,10 @@ function mel_slog_fail_desc($lang, $text)
 }
 
 // A tick of the wait of job $data (its id) at $sec s (MelWaitTick, kit_dlg.php): no answer yet - wait on; the time of
-// the job over - slog_err_wait; the answer {ok: true, code} - the dialog with the code; {ok: false, msg} - msg as the
-// reason; empty 2 s or less before the time of the job is over (curl gave up at -m) - slog_err_wait; anything else (not
-// JSON, empty: the CGI said 403 or 500, httpd did not answer; the job not known: a restart of php_server) -
-// slog_err_local. An answer read: its file removed, the job done.
+// the job over - slog_err_wait; the answer {ok: true, code, days} - the dialog with the code and the days; {ok: false,
+// msg} - msg as the reason; empty 2 s or less before the time of the job is over (curl gave up at -m) - slog_err_wait;
+// anything else (not JSON, empty: the CGI said 403 or 500, httpd did not answer; the job not known: a restart of
+// php_server) - slog_err_local. An answer read: its file removed, the job done.
 /**
  * @param mixed $data
  * @param int $sec
@@ -197,7 +198,8 @@ function mel_slog_tick($data, $sec)
     if (is_array($r) && isset($r['ok'], $r['code']) && $r['ok'] === true && is_string($r['code']) && $r['code'] !== '')
     {
         mel_log("slog: done {$r['code']} in $n s");
-        return array('dialog' => mel_slog_done_desc($lang, $r['code']));
+        return array('dialog' => mel_slog_done_desc($lang, $r['code'],
+            isset($r['days']) && is_int($r['days']) && $r['days'] > 0 ? $r['days'] : 0));
     }
     if (is_array($r) && isset($r['ok'], $r['msg']) && $r['ok'] === false && is_string($r['msg']) && trim($r['msg']) !== '')
     {
