@@ -184,7 +184,8 @@ function mel_cgi_pstore_file($dir, $name, $kind, $max, $m, $out)
     $hdr = $kind === 'dmesg' && preg_match('~^(?:Panic|Oops|Emergency|Restart|Halt|Poweroff)#[0-9]{1,4} Part[0-9]{1,4}\z~',
         trim($first)) ? trim($first) . '; ' : '';
     $kb = round(min(MEL_CGI_PSTORE_TAIL, $max) / 1024) . ' KB';
-    $lines = (count($head) + count($tail)) . " lines, $bytes bytes; memory dumps left out";
+    $nl = count($head) + count($tail);
+    $lines = $nl . ($nl === 1 ? ' line' : ' lines') . ", $bytes bytes; memory dumps left out";
     $why = $kind === 'pmsg' ? "the last $kb" : ($kind === 'console' ? "the last $kb, memory dumps left out" :
         ($start_line ? "the panic from line $start_line of $n" . ($cut1 ? ' in the last ' .
         round(MEL_CGI_SHELL_LOG_MAX / 1048576) . ' MB' : '') . ", $lines" : "no panic lines; the last $kb, $lines"));
