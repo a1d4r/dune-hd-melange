@@ -11,11 +11,18 @@
 # The item MELANGE of the top menu (topmenu.php) out of $FS_PREFIX/config/rows_menu_config.json: our file (its md5 in
 # line 1 of the mark topmenu_own of data_dir) removed; from a file of another writer only our line cut (topmenu.php
 # writes every item on a line of its own, ours never first, with its ','), not when no item would be left. The shell
-# reads the firmware menu anew at once; the mark stays (data_dir is the shell's to remove).
+# reads the firmware menu anew at once; the mark stays (data_dir is the shell's to remove). data_dir: the first of
+# persistfs, flashdata, config that has plugins_data/melange, as bin/plugin_env.sh of the SDK finds it. What a write cut
+# short left beside the menu file (here: .tmp; mel_write_file of PHP: .<8>.tmp) goes first.
 
 cfg="$FS_PREFIX/config/rows_menu_config.json"
+rm -f "$cfg.tmp" "$cfg".*.tmp
 if [ -f "$cfg" ]; then
-    m=$(head -n 1 "$FS_PREFIX/flashdata/plugins_data/melange/topmenu_own" 2>/dev/null)
+    for d in persistfs flashdata config; do
+        data="$FS_PREFIX/$d/plugins_data/melange"
+        [ -d "$data" ] && break
+    done
+    m=$(head -n 1 "$data/topmenu_own" 2>/dev/null)
     sum=$(md5sum <"$cfg" | cut -d' ' -f1)
     ours='^,{"type":"plugin","name":"melange","epf_id":"tv"'
     if [ -n "$m" ] && [ "$m" = "$sum" ]; then

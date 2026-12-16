@@ -910,3 +910,5 @@ parameters:
         MelCardEp: 'array{s: int, e: int, title: string, date: string, img: string, min: int, soon: bool, desc: string}'
         # lcfg_topmenu.txt of "Configure list…" of the top menu (mel_tm_lcfg, topmenu.php): the marks "+id"/"-id", the ids in the order of the user.
         MelTmLcfg: 'array{flags: list<string>, order: list<string>}'
+        # What mel_tm_add would do (mel_tm_state, topmenu.php): same, own, foreign or failed; why (failed), where our item went and the text to write (own, foreign), the md5 of the firmware menu (own).
+        MelTmState: 'array{state: string, why: string, where: string, text: string, fw: string}'

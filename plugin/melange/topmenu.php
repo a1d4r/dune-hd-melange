@@ -6,9 +6,15 @@
 // (line 1) and of the firmware menu it was made of (line 2). Another md5 of the file now: the file of another writer
 // (a plugin, a person; the firmware writes none), our item only put into it and cut from it.
 // Every top-level item is a line of its own, ours never the first one and starting with MEL_TM_LINE: bin/uninstall.sh
-// cuts it with grep. No file is written that does not parse back with our item once and an epf_id in every plugin item
-// (an item without one crashes the shell r25 261101 at every start). The switch MEL_TM_OFF in data_dir: our item taken
-// away and never written again (a way back if the shell fails on it; the owner makes it by hand).
+// and mel_tm_remove cut it as that line. No file is written that does not parse back with our item once (none after a
+// cut) and an epf_id in every plugin item (an item without one crashes the shell r25 261101 at every start). The switch
+// MEL_TM_OFF in data_dir (mel_tm_off): our item not wanted whatever the settings (a way back if the shell fails on it;
+// the owner makes it by hand); the caller reads it, mel_tm_add does not.
+// mel_tm_add and mel_tm_remove ('new', 'same', 'failed' as mel_tv_put) are called only where the answer sends
+// reload_topmenu at once: the shell reads the menu file only then. They need main.php (mel_data_dir, mel_write_file,
+// mel_log). The settings page (CGI, no main.php nor tv_tab.php, data_dir its own) has the rest, which log and write
+// nothing: mel_tm_path, mel_tm_lcfg, mel_tm_mark, mel_tm_own, mel_tm_off, mel_tm_read, mel_tm_count, mel_tm_state.
+// PHP 5.3.6. Types in the PHPDoc: phpstan-types.neon of the repository.
 
 define('MEL_TM_OWN', 'topmenu_own');
 define('MEL_TM_OFF', 'topmenu_off');
@@ -19,7 +25,7 @@ define('MEL_TM_LINE', ',{"type":"plugin","name":"melange","epf_id":"tv"');
 // The files of the shell from FS_PREFIX ('' on old Android: from the root, as bin/uninstall.sh): 'cfg' the menu file,
 // 'fw' the firmware menu, 'lcfg' the order and the marks of "Configure list…".
 /**
- * @param string $what
+ * @param 'cfg'|'fw'|'lcfg' $what
  * @return string
  */
 function mel_tm_path($what)
@@ -30,13 +36,14 @@ function mel_tm_path($what)
     return $fs . $paths[$what];
 }
 
-// Our item: no plugin_action_id (ENTER goes to the sub-items), the caption not translated.
+// Our item: the EPF "tv" (MEL_TV_EPF of tv_tab.php), no plugin_action_id (ENTER goes to the sub-items), the caption not
+// translated.
 /**
  * @return stdClass
  */
 function mel_tm_item()
 {
-    return (object) array('type' => 'plugin', 'name' => 'melange', 'epf_id' => MEL_TV_EPF, 'caption' => 'Melange',
+    return (object) array('type' => 'plugin', 'name' => 'melange', 'epf_id' => 'tv', 'caption' => 'Melange',
         'icon_url' => 'plugin_file://%melange%/icons/logo.png', 'left' => 50, 'sub_height' => 180,
         'sub_small_icon_height' => 100, 'sub_small_icon_scale_factor' => 1.33, 'sub_caption_with_small_icon' => true);
 }
@@ -47,7 +54,7 @@ function mel_tm_item()
  */
 function mel_tm_is_ours($it)
 {
-    return is_object($it) && isset($it->name, $it->epf_id) && $it->name === 'melange' && $it->epf_id === MEL_TV_EPF;
+    return is_object($it) && isset($it->name, $it->epf_id) && $it->name === 'melange' && $it->epf_id === 'tv';
 }
 
 /**
@@ -62,19 +69,26 @@ function mel_tm_count($menu)
     return $n;
 }
 
-// A menu decoded into objects ({} and keys of its own kept) with a non-empty list rows_menu_items, else why not.
+// $text decoded into objects ({} and keys of its own kept), a menu with a non-empty list rows_menu_items, else why not.
+/**
+ * @param string $text
+ * @return stdClass|string
+ */
+function mel_tm_decode($text)
+{
+    $j = json_decode($text);
+    if (!($j instanceof stdClass) || !isset($j->rows_menu_items) || !is_array($j->rows_menu_items))
+        return 'not a menu';
+    return $j->rows_menu_items ? $j : 'no items';
+}
+
 /**
  * @param string $path
  * @return stdClass|string
  */
 function mel_tm_read($path)
 {
-    if (!is_file($path))
-        return 'no file';
-    $j = json_decode((string) file_get_contents($path));
-    if (!($j instanceof stdClass) || !isset($j->rows_menu_items) || !is_array($j->rows_menu_items))
-        return 'not a menu';
-    return $j->rows_menu_items ? $j : 'no items';
+    return is_file($path) ? mel_tm_decode((string) file_get_contents($path)) : 'no file';
 }
 
 // The text of a menu: its other keys as they are, every item a line of its own, items after the first with ',' first.
@@ -152,8 +166,8 @@ function mel_tm_no_epf($items)
  */
 function mel_tm_check($text, $ours)
 {
-    $j = json_decode($text);
-    if (!($j instanceof stdClass) || !isset($j->rows_menu_items) || !is_array($j->rows_menu_items) || !$j->rows_menu_items)
+    $j = mel_tm_decode($text);
+    if (is_string($j))
         return 'not a menu with items';
     if (mel_tm_count($j) !== $ours || substr_count($text, "\n" . MEL_TM_LINE) !== $ours)
         return "our item not $ours times on a line of its own";
@@ -161,33 +175,82 @@ function mel_tm_check($text, $ours)
     return $bad === null ? '' : "plugin item $bad without epf_id";
 }
 
-// The mark: array(md5 of our file, md5 of the firmware menu it was made of), null if none.
+// The mark in data_dir $dir: array(md5 of our file, md5 of the firmware menu it was made of), null if none.
 /**
+ * @param string $dir
  * @return array{0: string, 1: string}|null
  */
-function mel_tm_mark()
+function mel_tm_mark($dir)
 {
-    $f = mel_data_dir() . '/' . MEL_TM_OWN;
-    $l = mel_data_dir() !== '' && is_file($f) ? explode("\n", (string) file_get_contents($f)) : array();
+    $f = "$dir/" . MEL_TM_OWN;
+    $l = $dir !== '' && is_file($f) ? explode("\n", (string) file_get_contents($f)) : array();
     return count($l) >= 2 && trim($l[0]) !== '' ? array(trim($l[0]), trim($l[1])) : null;
 }
 
-// The menu file is ours: its md5 is that of the mark.
+// The menu file is ours: its md5 is that of the mark in data_dir $dir.
 /**
+ * @param string $dir
  * @return bool
  */
-function mel_tm_own()
+function mel_tm_own($dir)
 {
-    $m = mel_tm_mark();
+    $m = mel_tm_mark($dir);
     return $m !== null && is_file(mel_tm_path('cfg')) && md5_file(mel_tm_path('cfg')) === $m[0];
 }
 
 /**
+ * @param string $dir
  * @return bool
  */
-function mel_tm_off()
+function mel_tm_off($dir)
 {
-    return mel_data_dir() !== '' && file_exists(mel_data_dir() . '/' . MEL_TM_OFF);
+    return $dir !== '' && file_exists("$dir/" . MEL_TM_OFF);
+}
+
+// What mel_tm_add would do with the mark in data_dir $dir, nothing written nor logged. state: 'same' (our item is
+// there: our file of this firmware menu, or a file of another writer with it), 'own' (our file to be made of the
+// firmware menu: none or ours of another firmware menu), 'foreign' (our item to be put into a file of another writer),
+// 'failed' (why: the reason); text: the file to write and where: where our item went (own, foreign); fw: the md5 of
+// the firmware menu (own).
+/**
+ * @param string $dir
+ * @return MelTmState
+ */
+function mel_tm_state($dir)
+{
+    if ($dir === '')
+        return mel_tm_failed('add: no data_dir for the mark');
+    $fw = mel_tm_path('fw');
+    $fw_md5 = is_file($fw) ? strval(md5_file($fw)) : '';
+    $mark = mel_tm_mark($dir);
+    $own = mel_tm_own($dir);
+    $same = array('state' => 'same', 'why' => '', 'where' => '', 'text' => '', 'fw' => '');
+    if ($own && $mark !== null && $mark[1] === $fw_md5)
+        return $same;
+    $who = $own || !is_file(mel_tm_path('cfg')) ? 'own' : 'foreign';
+    $menu = mel_tm_read($who === 'own' ? $fw : mel_tm_path('cfg'));
+    if (is_string($menu))
+        return mel_tm_failed("add $who: " . ($who === 'own' ? 'firmware menu' : 'menu file') . " $menu");
+    $bad = mel_tm_no_epf($menu->rows_menu_items);
+    if ($bad !== null)
+        return mel_tm_failed("add $who: plugin item $bad without epf_id");
+    if ($who === 'foreign' && mel_tm_count($menu) > 0)
+        return $same;
+    $where = mel_tm_insert($menu);
+    $text = mel_tm_text($menu);
+    $bad = mel_tm_check($text, 1);
+    if ($bad !== '')
+        return mel_tm_failed("add $who: $bad");
+    return array('state' => $who, 'why' => '', 'where' => $where, 'text' => $text, 'fw' => $who === 'own' ? $fw_md5 : '');
+}
+
+/**
+ * @param string $why
+ * @return MelTmState
+ */
+function mel_tm_failed($why)
+{
+    return array('state' => 'failed', 'why' => $why, 'where' => '', 'text' => '', 'fw' => '');
 }
 
 // $text to the menu file, the shell reads it (0644); false on a failure.
@@ -197,88 +260,114 @@ function mel_tm_off()
  */
 function mel_tm_write($text)
 {
+    mel_tm_tmp_clean();
     return mel_write_file(mel_tm_path('cfg'), $text, 0644);
 }
 
-// Our item in the menu file: our file made of the firmware menu (again if that changed), or our item put into a file of
-// another writer. 'changed' (the shell is to read the menu anew), 'same' (nothing written), 'fail' (nothing written,
-// why in the log). With MEL_TM_OFF: mel_tm_remove.
+// What a write cut short left beside the menu file: <file>.<8>.tmp of mel_write_file, <file>.tmp of bin/uninstall.sh.
+/**
+ * @return void
+ */
+function mel_tm_tmp_clean()
+{
+    $cfg = mel_tm_path('cfg');
+    foreach (array_merge(glob("$cfg.*.tmp") ?: array(), glob("$cfg.tmp") ?: array()) as $f)
+        unlink($f);
+}
+
+// The menu file removed, with the mark in data_dir $dir if there is one; false if the file stays.
+/**
+ * @param string $dir
+ * @return bool
+ */
+function mel_tm_drop($dir)
+{
+    mel_tm_tmp_clean();
+    if (!unlink(mel_tm_path('cfg')))
+        return false;
+    if ($dir !== '' && is_file("$dir/" . MEL_TM_OWN))
+        unlink("$dir/" . MEL_TM_OWN);
+    return true;
+}
+
+// Our item in the menu file (mel_tm_state): our file made of the firmware menu (again if that changed), or our item put
+// into a file of another writer. Our file of another firmware menu that no copy can be made of: our file removed with
+// the mark (our item gone, the menu of the firmware whole). 'new' (the shell is to read the menu anew), 'same' (nothing
+// written), 'failed' (nothing written, why in the log).
 /**
  * @return string
  */
 function mel_tm_add()
 {
-    if (mel_tm_off())
-        return mel_tm_remove();
-    if (mel_data_dir() === '')
-        return mel_tm_fail('add: no data_dir for the mark');
-    $fw = mel_tm_path('fw');
-    $fw_md5 = is_file($fw) ? md5_file($fw) : '';
-    $mark = mel_tm_mark();
-    $own = mel_tm_own();
-    if ($own && $mark !== null && $mark[1] === $fw_md5)
+    $dir = mel_data_dir();
+    $s = mel_tm_state($dir);
+    if ($s['state'] === 'same')
         return 'same';
-    $who = $own || !is_file(mel_tm_path('cfg')) ? 'own' : 'foreign';
-    $menu = mel_tm_read($who === 'own' ? $fw : mel_tm_path('cfg'));
-    if (is_string($menu))
-        return mel_tm_fail("add $who: " . ($who === 'own' ? 'firmware menu' : 'menu file') . " $menu");
-    $bad = mel_tm_no_epf($menu->rows_menu_items);
-    if ($bad !== null)
-        return mel_tm_fail("add $who: plugin item $bad without epf_id");
-    if ($who === 'foreign' && mel_tm_count($menu) > 0)
-        return 'same';
-    $where = mel_tm_insert($menu);
-    $text = mel_tm_text($menu);
-    $bad = mel_tm_check($text, 1);
-    if ($bad !== '')
-        return mel_tm_fail("add $who: $bad");
-    if (!mel_tm_write($text))
+    if ($s['state'] === 'failed')
+    {
+        if (!mel_tm_own($dir))
+            return mel_tm_fail($s['why']);
+        if (!mel_tm_drop($dir))
+            return mel_tm_fail($s['why'] . ', our file not removed');
+        mel_log("topmenu: {$s['why']}, our file removed");
+        return 'new';
+    }
+    $who = $s['state'];
+    if (!mel_tm_write($s['text']))
         return mel_tm_fail("add $who: not written");
     // The mark after the file: without it the file counts as another writer's, our item in it all the same.
-    $marked = $who === 'own' && mel_write_file(mel_data_dir() . '/' . MEL_TM_OWN, md5($text) . "\n$fw_md5\n");
-    mel_log("topmenu: add $who, $where" . ($who === 'own' && !$marked ? ', mark not written: the file counts as foreign' : ''));
-    return 'changed';
+    $marked = $who === 'own' && mel_write_file("$dir/" . MEL_TM_OWN, md5($s['text']) . "\n{$s['fw']}\n");
+    mel_log("topmenu: add $who, {$s['where']}" . ($who === 'own' && !$marked ? ', mark not written: the file counts as foreign' : ''));
+    return 'new';
 }
 
-// Our item out of the menu file: our file removed with the mark, our line cut from a file of another writer (not when
-// no item would be left). 'changed', 'same' or 'fail' as mel_tm_add.
+// Our item out of the menu file: our file removed with the mark; from a file of another writer our line cut as
+// bin/uninstall.sh does, the other bytes as they were (not when no item would be left); what is left the copy of the
+// firmware menu (our file, its mark lost) - the file removed. 'new', 'same' or 'failed' as mel_tm_add.
 /**
  * @return string
  */
 function mel_tm_remove()
 {
+    $dir = mel_data_dir();
     $cfg = mel_tm_path('cfg');
-    if (mel_tm_own())
+    if (mel_tm_own($dir))
     {
-        if (!unlink($cfg))
+        if (!mel_tm_drop($dir))
             return mel_tm_fail('remove own: not removed');
-        unlink(mel_data_dir() . '/' . MEL_TM_OWN);
         mel_log('topmenu: remove own');
-        return 'changed';
+        return 'new';
     }
     if (!is_file($cfg))
         return 'same';
-    $menu = mel_tm_read($cfg);
+    $text = (string) file_get_contents($cfg);
+    $menu = mel_tm_decode($text);
     if (is_string($menu))
         return $menu === 'no items' ? 'same' : mel_tm_fail("remove foreign: menu file $menu");
     $bad = mel_tm_no_epf($menu->rows_menu_items);
     if ($bad !== null)
         return mel_tm_fail("remove foreign: plugin item $bad without epf_id");
-    $keep = array();
-    foreach ($menu->rows_menu_items as $it)
-        if (!mel_tm_is_ours($it))
-            $keep[] = $it;
-    if (count($keep) === count($menu->rows_menu_items))
+    $n = mel_tm_count($menu);
+    if ($n === 0)
         return 'same';
-    if (!$keep)
+    if ($n === count($menu->rows_menu_items))
         return mel_tm_fail('remove foreign: no item would be left');
-    $menu->rows_menu_items = $keep;
-    $text = mel_tm_text($menu);
-    $bad = mel_tm_check($text, 0);
-    if ($bad !== '' || !mel_tm_write($text))
-        return mel_tm_fail('remove foreign: ' . ($bad !== '' ? $bad : 'not written'));
+    $cut = (string) preg_replace('/\n' . preg_quote(MEL_TM_LINE, '/') . '[^\n]*/', '', $text);
+    $bad = mel_tm_check($cut, 0);
+    if ($bad !== '')
+        return mel_tm_fail("remove foreign: $bad");
+    $fw = mel_tm_read(mel_tm_path('fw'));
+    if (!is_string($fw) && json_encode(json_decode($cut)) === json_encode(json_decode(mel_tm_text($fw))))
+    {
+        if (!mel_tm_drop($dir))
+            return mel_tm_fail('remove foreign: the firmware menu left, not removed');
+        mel_log('topmenu: remove foreign: the firmware menu left, removed');
+        return 'new';
+    }
+    if (!mel_tm_write($cut))
+        return mel_tm_fail('remove foreign: not written');
     mel_log('topmenu: remove foreign, cut');
-    return 'changed';
+    return 'new';
 }
 
 /**
@@ -288,7 +377,7 @@ function mel_tm_remove()
 function mel_tm_fail($why)
 {
     mel_log("topmenu: $why, nothing written");
-    return 'fail';
+    return 'failed';
 }
 
 // lcfg_topmenu.txt of "Configure list…": null without the file, else the marks ("+id" shown, "-id" hidden) and the ids
