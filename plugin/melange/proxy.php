@@ -342,8 +342,7 @@ function mel_px_start(&$why)
     $bin = mel_px_install($why);
     if ($bin === '')
         return false;
-    $off = array_map('trim', explode(',', strval(ini_get('disable_functions'))));
-    if (!function_exists('exec') || in_array('exec', $off, true))
+    if (!mel_can_exec())
     {
         $why = 'no exec';
         return false;
@@ -518,8 +517,7 @@ function mel_px_env_log()
     $cmd = array();
     foreach ($q as $k => $c)
         $cmd[] = "echo \"$k: \$( { $c; } 2>&1 )\"";
-    $off = array_map('trim', explode(',', strval(ini_get('disable_functions'))));
-    $exec = function_exists('exec') && !in_array('exec', $off, true);
+    $exec = mel_can_exec();
     $out = array();
     if ($exec)
         @exec(implode('; ', $cmd), $out);

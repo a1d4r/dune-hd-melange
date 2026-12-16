@@ -118,8 +118,7 @@ function mel_pg_bg_why()
 function mel_pg_bg_can($script)
 {
     $tmp = mel_pg_bg_tmp();
-    $off = array_map('trim', explode(',', strval(ini_get('disable_functions'))));
-    if (!function_exists('exec') || in_array('exec', $off, true))
+    if (!mel_can_exec())
         return 'no exec';
     if ($tmp === '' || (!is_dir($tmp) && !mkdir($tmp, 0755, true)))
         return 'no tmp_dir';

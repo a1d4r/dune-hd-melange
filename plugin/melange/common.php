@@ -1631,6 +1631,16 @@ class MelFirmware
     public static $r = null;
 }
 
+// exec() may be called: it exists and is not in disable_functions of php.ini.
+/**
+ * @return bool
+ */
+function mel_can_exec()
+{
+    $off = array_map('trim', explode(',', strval(ini_get('disable_functions'))));
+    return function_exists('exec') && !in_array('exec', $off, true);
+}
+
 // versions.txt of the shell (<FS_PREFIX>/tmp/run; an empty FS_PREFIX on older
 // models: /tmp/run), its first 4 KB, '' if none. Not through a symlink: the
 // settings page reads it as root.
