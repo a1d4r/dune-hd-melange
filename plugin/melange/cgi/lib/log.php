@@ -145,7 +145,7 @@ function mel_cgi_boot()
 }
 
 // The private in the log download, three masks one over another:
-// - mel_mask_secrets (common.php), every line of every section: what Melange knows of its settings (the address and
+// - mel_mask_secrets (mask.php), every line of every section: what Melange knows of its settings (the address and
 //   the key of the AIOStreams config, of JacRed, of TorrServer, passwords; the secrets of the stream URLs);
 // - mel_cgi_mask_shell (below), over it: the logs of the shell, of the proxy and pstore - the home network and the
 //   box (serial, MACs, IPs, URLs, LAN hosts, logins and passwords, values of keys);
@@ -158,7 +158,7 @@ function mel_cgi_boot()
 //
 // A line of shell.log, after mel_mask_secrets, with the home network and the
 // box hidden: the serial number of the Dune, MACs, network URLs
-// and IPs (mel_mask_net_steps of common.php: IPv6 but ::1, IPv4 but 127.0.0.1), names of LAN hosts of
+// and IPs (mel_mask_net_steps of mask.php: IPv6 but ::1, IPv4 but 127.0.0.1), names of LAN hosts of
 // the net scanner, values of auth/serial/token/password/key/cookie in k=v,
 // k: v, "k": "v" (a quoted one whole, of a cookie or authorization the rest of
 // the line), the SMB logins and Wi-Fi passwords of the firmware to the end of

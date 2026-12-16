@@ -5,7 +5,7 @@
 // steps of a window's ticks, the replies of the balancers -> rows, "call" of a
 // row, the link -> what to play, the key of a row in the watch history. No
 // firmware API, no screens: the plugin and the settings page call it. Needs
-// common.php (mel_mask_host) and net.php (mel_lp_get, mel_lp_get_many, MEL_HTTP_PAR); mel_lp_check also
+// mask.php (mel_mask_host) and net.php (mel_lp_get, mel_lp_get_many, MEL_HTTP_PAR); mel_lp_check also
 // mel_http_range of main.php. A log line only through mel_log, if there is one.
 // PHP 5.3.6. Types in the PHPDoc (MelLpSearch and others): phpstan-types.neon.
 //
