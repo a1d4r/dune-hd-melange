@@ -198,6 +198,8 @@ function mel_cgi_mask_shell($s)
         'auto applying wifi password ',
         'DEBUG wcfg_password: ',
         'setting wifi network \(',
+        // PPPoE: init_network.sh, auth '<login>:<password>'.
+        '(?<![A-Za-z0-9_])auth \'',
     );
     // A step: the regex, the replacement and, if any, a regex the line must match for the step to run.
     $steps = array_merge(array(
@@ -210,9 +212,11 @@ function mel_cgi_mask_shell($s)
         // "'…' &" is it or before it: an apostrophe in a name before it moves nothing.
         array('~ \'[^\'\r\n]*+\' &[^\r\n]*+~', ' <…>', '~nf_wake_and_wait~'),
         // smb://login:password@server/… (browse url '%s', mrl %s, not connected: '%s'; the path not encoded): the
-        // password up to the last @ in 255 chars before another URL (it may have / # ? @ quotes spaces). No colon
-        // before the first "/" or "@": no password, the URL left to its rule.
-        array('~(smb:(?:\\\\?/){2})[^:@/\r\n]{0,255}+:(?:[^:\r\n]|:(?!(?:\\\\?/){2})){0,255}@~i', '$1<…>@'),
+        // password up to the last @ in 255 chars before another URL (it may have / # ? @ quotes spaces), the login up
+        // to the first ":" (an "@" in it: an account of Microsoft). No colon before the first "/", or a port after it
+        // ("smb://nas:445/a@2020.mkv"): no password, the URL left to its rule.
+        array('~(smb:(?:\\\\?/){2})[^:/\r\n]{0,255}+:(?![0-9]{1,5}(?:\\\\?/|[\s"\']|$))' .
+            '(?:[^:\r\n]|:(?!(?:\\\\?/){2})){0,255}@~i', '$1<…>@'),
         array('~[0-9A-Fa-f]{4}(?:-[0-9A-Fa-f]{4}){5}-[0-9A-Fa-f]+~', '<serial>'),
         array('~(?<![0-9A-Fa-f:\-])[0-9A-Fa-f]{2}([:\-])[0-9A-Fa-f]{2}(?:\1[0-9A-Fa-f]{2}){4}(?![0-9A-Fa-f:\-])~', '<mac>'),
     ), mel_mask_net_steps(), array(
