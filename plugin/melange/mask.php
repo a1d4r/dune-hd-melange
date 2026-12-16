@@ -27,14 +27,17 @@ function mel_addr_host($u)
 }
 
 // The address $aio (scheme://host[:port]) and its host in $s -> $tag; also
-// percent-encoded, once or twice ("http%3A%2F%2Fnas%3A3000", "%252F", "%40").
+// percent-encoded, once or twice ("http%3A%2F%2Fnas%3A3000", "%252F", "%40"). $exact: only the forms with its own port
+// (the address, "host:port", "host port N" of curl; none for an address of no port): two servers on one host (a NAS:
+// its JacRed and AIOStreams) each by its own port first, mel_mask_secrets.
 /**
  * @param string $s
  * @param string $aio
  * @param string $tag
+ * @param bool $exact
  * @return string
  */
-function mel_mask_host($s, $aio, $tag)
+function mel_mask_host($s, $aio, $tag, $exact = false)
 {
     // Only as a whole host: not "aio" of "aio sync", not the start of
     // "aiostreams.example" (a host "aiostreams"). In any case: a host of a link
@@ -42,9 +45,12 @@ function mel_mask_host($s, $aio, $tag)
     $end = '(?![A-Za-z0-9\\-]|\\.[A-Za-z0-9])';
     $h = mel_addr_host($aio);
     $hq = preg_quote($h, '~');
+    $port = preg_match('~:([0-9]+)\z~', $aio, $pm) ? $pm[1] : '';
+    if ($exact && $port === '')
+        return $s;
     // Its own port only as a whole ("nas:30000" keeps ":30000"); the colon also encoded.
     $c = '(?::|%(?:25)?3A)';
-    $pp = preg_match('~:([0-9]+)\z~', $aio, $pm) ? '(?:' . $c . $pm[1] . '(?![0-9]))?' : '(?:' . $c . '[0-9]+)?';
+    $pp = $port !== '' ? '(?:' . $c . $port . '(?![0-9]))' . ($exact ? '' : '?') : '(?:' . $c . '[0-9]+)?';
     $all = array();
     foreach (array($aio, str_replace('/', '\\/', $aio), rawurlencode($aio), rawurlencode(rawurlencode($aio))) as $a)
         $all[] = preg_quote($a, '~');
@@ -58,8 +64,8 @@ function mel_mask_host($s, $aio, $tag)
         $end . '~i', $tag, $s);
     // Alone in curl errors: "resolve host: nas", "connect to nas port 3000",
     // "target host name 'nas'".
-    return preg_replace('~(?:(?<=host: |host |host name \')' . $hq . '|(?<![A-Za-z0-9.\\-])' . $hq . '(?= port [0-9]))' . $end . '~i',
-        $tag, $s);
+    return preg_replace('~(?:' . ($exact ? '' : '(?<=host: |host |host name \')' . $hq . '|') . '(?<![A-Za-z0-9.\\-])' . $hq .
+        '(?= port ' . ($exact ? $port . '(?![0-9])' : '[0-9]') . '))' . $end . '~i', $tag, $s);
 }
 
 // The secrets $pw of 4+ bytes in $s -> "***", each character of them in any of its forms, mixed as they come: as
@@ -142,14 +148,15 @@ function mel_mask_pw($s, $pw)
 }
 
 // The userinfo of every URL of $s -> "***:***@" (a login alone too), also JSON-escaped (":\/\/"). smb:// and nfs://
-// (with "/$" or not): <anything up to the last "@" before the next "://" or the end of the line (CR, LF)>@. The shell
+// (with "/$" or not): <anything up to the last "@" before another URL or the end of the line (CR, LF)>@. The shell
 // encodes no login or password of a share (a path of ExFS on Android TV, mel_lib_atv_url): they may hold "@", ":",
-// "/", spaces and tabs. An "@" after such a URL of none on the line ("smb://nas/a@b.mkv") takes its host and path to it
-// too: more hidden, none shown. A password with "://" in it is cut there: its part before it shown. Other schemes: the
-// userinfo only before the first "/", "?", "#", "\", space or quote after "://" (RFC 3986: none in it), else the URL
-// as it is: an "@" in a path of TorrServer or a field of JSON after a URL kept. No regex over the userinfo: one pass by
-// strcspn and strrpos, a long line of no separator costs nothing. Run last in mel_mask_secrets: a secret of the
-// settings with "@" in it ("apikey=K@y…") hidden whole first. No ctype (the PHP of Android TV may have none).
+// "/", "://", spaces and tabs. Another URL: a "://" after a scheme after a space, a tab, a quote, a bracket, "=", ",",
+// ";" or "|". An "@" after such a URL of none on the line ("smb://nas/a@b.mkv") takes its host and path to it too:
+// more hidden, none shown. Other schemes: the userinfo only before the first "/", "?", "#", "\", space or quote after
+// "://" (RFC 3986: none in it), else the URL as it is: an "@" in a path of TorrServer or a field of JSON after a URL
+// kept. No regex over the userinfo: one pass by strcspn and strrpos, a long line of no separator costs nothing. Run
+// last in mel_mask_secrets: a secret of the settings with "@" in it ("apikey=K@y…") hidden whole first. No ctype (the
+// PHP of Android TV may have none).
 /**
  * @param string $s
  * @return string
@@ -162,7 +169,8 @@ function mel_mask_cred($s)
     if (!is_array($parts))
         return $s;
     // $parts: text, separator, text, ...; the text after a separator is the URL up to the next one.
-    for ($i = 2; $i < count($parts); $i += 2)
+    $cnt = count($parts);
+    for ($i = 2; $i < $cnt; $i += 2)
     {
         $before = $parts[$i - 2];
         if (!preg_match('~^[A-Za-z0-9+.\-]$~', (string) substr($before, -1)))
@@ -171,10 +179,27 @@ function mel_mask_cred($s)
         $sch = strtolower((string) substr($before, -3));
         $k = strlen($before);
         $share = ($sch === 'smb' || $sch === 'nfs') && ($k < 4 || !preg_match('~^[A-Za-z0-9+.\-]$~', $before[$k - 4]));
-        $end = strcspn($seg, $share ? "\r\n" : "/?#\\ \t\"'\r\n");
+        // A share: the next texts joined to it ($j: the last one) while no line ends and no scheme of another URL ends
+        // the text before a separator. Each text looked at once.
+        $p = $seg;
+        $j = $i;
+        while ($share && $j + 2 < $cnt && strpbrk($p, "\r\n") === false)
+        {
+            $t = rtrim($p, 'A..Za..z0..9+.-');
+            if ($t !== $p && $t !== '' && strpos(" \t\"'<>([{=,;|", substr($t, -1)) !== false &&
+                preg_match('~^[A-Za-z]~', (string) substr($p, strlen($t))))
+                break;
+            $p = $parts[$j + 2];
+            $seg .= $parts[$j + 1] . $p;
+            $parts[$j] = $parts[$j + 1] = '';
+            $j += 2;
+        }
+        // A share at "host:port" ("smb://nas:445/a@2020.mkv"): no userinfo, the URL left to the rules of the addresses.
+        $end = $share && preg_match('~^[^:@/\\\\\r\n]*+:[0-9]{1,5}(?=\\\\?/|[\s"\']|\z)~', $seg) ? 0 :
+            strcspn($seg, $share ? "\r\n" : "/?#\\ \t\"'\r\n");
         $at = strrpos(substr($seg, 0, $end), '@');
-        if ($at !== false)
-            $parts[$i] = '***:***@' . substr($seg, $at + 1);
+        $parts[$j] = $at !== false ? '***:***@' . substr($seg, $at + 1) : $seg;
+        $i = $j;
     }
     return implode('', $parts);
 }
@@ -242,21 +267,48 @@ function mel_mask_secrets($s, $base, $jrs, $pw = array(), $aio = '', $hosts = ar
     }
     if ($first)
         $s = mel_mask_pw($s, $first);
+    // The addresses by mel_mask_host, the own JacRed too, in this order. Those on one host (a NAS with its JacRed and
+    // AIOStreams) each by its own port first: "connect to <host> port <its port>" of the one that did not answer goes
+    // by its own tag; then by the host with any port or none.
+    $addrs = array();
     foreach ($own as $jr)
-        $s = preg_replace('~' . ($q = preg_quote($jr['host'], '~')) . mel_mask_alone($q) . '(?![A-Za-z0-9\\-])~',
-            '<jacred>', str_replace($jr['base'], '<jacred>', $s));
+        $addrs[] = array($jr['base'], '<jacred>');
     if ($aio !== '')
-        $s = mel_mask_host($s, $aio, '<aio>');
+        $addrs[] = array($aio, '<aio>');
     foreach ($hosts as $u => $tag)
-        $s = mel_mask_host($s, $u, $tag);
+        $addrs[] = array($u, $tag);
+    $on = array();
+    foreach ($addrs as $a)
+        $on[] = strtolower(mel_addr_host($a[0]));
+    $n = array_count_values($on);
+    foreach ($addrs as $i => $a)
+    {
+        if ($n[$on[$i]] > 1)
+            $s = mel_mask_host($s, $a[0], $a[1], true);
+    }
+    foreach ($addrs as $a)
+        $s = mel_mask_host($s, $a[0], $a[1]);
     $s = preg_replace('~(\\\\?/(?:playback|torz)\\\\?/)[^/\\\\\\s"?#&]+~', '$1***', $s);
-    // A picture of dunemdb (the Favorites of the Dune, "Мой список"): auth=<the outside IP>-<a hash>.
-    $s = preg_replace('~([?&]auth=)[^&\\s"\\\\]+~', '$1***', $s);
+    // A key in the query of any URL (apikey=, token=…: an addon in a reply of a server), auth= of a picture of dunemdb
+    // (the Favorites of the Dune, "Мой список": <the outside IP>-<a hash>).
+    $s = preg_replace_callback('~([?&](?:auth|api[_-]?key|key|token|access_token|secret|pass(?:word|wd)?|pwd)=)' .
+        '([^&\\s"\\\\]+)~i', 'mel_mask_query', $s);
     // Base64 of JSON: it starts with the encoding of '{"'.
     $s = preg_replace('~ey[J][A-Za-z0-9_\\-+=%]+~', '***', $s);
     $s = preg_replace('~[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}~i',
         '***', $s);
     return mel_mask_cred((string) mel_mask_pw($s, $pw));
+}
+
+// A key of the query of mel_mask_secrets: its value -> "***"; the punctuation that ends it (")", "]", ">", ",", ".",
+// ";", ":") is of the text around the URL and stays, as in mel_url_short.
+/**
+ * @param array<int, string> $m
+ * @return string
+ */
+function mel_mask_query($m)
+{
+    return $m[1] . '***' . substr($m[2], strlen(rtrim($m[2], ')]>,.;:')));
 }
 
 // A network URL of mel_mask_net_steps cut: scheme://host[:port], the user
