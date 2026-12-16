@@ -257,8 +257,8 @@ function mel_cgi_log_put($out, $s)
 
 // $f opened, not through a symlink (this runs as root), at its last $max bytes from a whole line -> array(the
 // handle, the size of the file opened, the cut: 0 none, 1 the first partial line skipped, 2 no line break in the
-// last $max bytes); no file (a symlink, a dir, a FIFO; or another file at the path once opened: a symlink put there
-// after lstat) -> array(null, 0, 0); not readable -> array(false, 0, 0).
+// last $max bytes); no file (a symlink, a dir, a FIFO; or another file at the path once opened: a symlink or a FIFO
+// put there after lstat) -> array(null, 0, 0); not readable -> array(false, 0, 0).
 function mel_cgi_log_fopen($f, $max)
 {
     clearstatcache();
@@ -266,7 +266,12 @@ function mel_cgi_log_fopen($f, $max)
     $ls = is_link($f) || !is_file($f) ? false : @lstat($f);
     if ($ls === false || ($ls['mode'] & 0170000) !== 0100000)
         return array(null, 0, 0);
-    $fp = @fopen($f, 'rb');
+    // 'r+', not 'rb': open(2) of a FIFO for reading waits for a writer (the page would hang on a FIFO put at the path
+    // after lstat), for reading and writing it does not. Nothing is written to $f. No right to write (not root, a
+    // read-only fs) -> 'rb'.
+    $fp = @fopen($f, 'r+');
+    if (!$fp)
+        $fp = @fopen($f, 'rb');
     // The size of the file opened: the shell may rotate it in between.
     $st = $fp ? fstat($fp) : false;
     if (!$st)
@@ -275,7 +280,7 @@ function mel_cgi_log_fopen($f, $max)
             fclose($fp);
         return array(false, 0, 0);
     }
-    if ($st['dev'] !== $ls['dev'] || $st['ino'] !== $ls['ino'])
+    if (($st['mode'] & 0170000) !== 0100000 || $st['dev'] !== $ls['dev'] || $st['ino'] !== $ls['ino'])
     {
         fclose($fp);
         return array(null, 0, 0);
