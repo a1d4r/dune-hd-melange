@@ -1,13 +1,20 @@
 <?php
 // The settings page (cgi/settings.php): the log download - the header (Melange,
-// the servers, the device, the files), melange.log (of the run dir or of
-// dune_plugin_logs/), the log of the page and the tails of the shell logs, masked;
+// the servers, the device, the files, the last boot), melange.log (of the run dir or of
+// dune_plugin_logs/), the log of the page, the tails of the shell logs and pstore, masked;
 // written to a stream (mel_cgi_log_write): the reply of a=log, the body of a=log_send (log_send.php).
 
 // The log download: at most the last 3 MB of melange.log and 1 MB of each
 // shell log.
 define('MEL_CGI_LOG_MAX', 3145728);
 define('MEL_CGI_SHELL_LOG_MAX', 1048576);
+// pstore of the last boot (<run>/pstore, copied there by init of the firmware), at most: the panic block of a
+// dmesg-ramoops-N.log; the tail of console-ramoops-0.log, of pmsg.log, of a dmesg with no panic; all the dmesg
+// files together; the dmesg files read.
+define('MEL_CGI_PSTORE_BLOCK', 16384);
+define('MEL_CGI_PSTORE_TAIL', 4096);
+define('MEL_CGI_PSTORE_ALL', 32768);
+define('MEL_CGI_PSTORE_FILES', 4);
 
 // stdout of php_server.
 function mel_cgi_log_path()
@@ -115,6 +122,32 @@ function mel_cgi_files($dir)
             sprintf('uid %d %04o', $st['uid'], $st['mode'] & 07777)));
     }
     return 'Files: ' . implode(', ', $out);
+}
+
+// "Boot reason: …\nBoot history: …\n": getprop of the reason of the last boot and of its history, each line of
+// [A-Za-z0-9_,.:-] (128 at most; else left out), 8 lines at most joined by " | "; none (exec off, no getprop, the
+// property not given to the app) -> "unknown".
+function mel_cgi_boot()
+{
+    $off = array_map('trim', explode(',', strval(ini_get('disable_functions'))));
+    $exec = function_exists('exec') && !in_array('exec', $off, true);
+    $r = '';
+    foreach (array('Boot reason' => 'sys.boot.reason', 'Boot history' => 'persist.sys.boot.reason.history') as $k => $p)
+    {
+        $o = array();
+        // stderr away: "getprop: not found" is no value, nor a line of the log of the page.
+        if ($exec)
+            @exec("getprop $p 2>/dev/null", $o);
+        $v = array();
+        foreach ($o as $l)
+        {
+            $l = trim($l);
+            if (count($v) < 8 && preg_match('~^[A-Za-z0-9_,.:-]{1,128}\z~', $l))
+                $v[] = $l;
+        }
+        $r .= "$k: " . ($v ? implode(' | ', $v) : 'unknown') . "\n";
+    }
+    return $r;
 }
 
 // A line of shell.log, after mel_mask_secrets, with the home network and the
@@ -253,19 +286,24 @@ function mel_cgi_log_open($f, $name, $max, $none, $out)
     return $fp;
 }
 
-// The lines of $fp, each through the mask again ($m: the arguments of
-// mel_mask_secrets; $shell: mel_cgi_mask_shell too, also for a line that starts
-// before the offset $until), the last one ended. A line the mask lost (a regex
-// failed: '' for a line not empty) is said so. Streamed to $out.
+// A line of a log through the mask again ($m: the arguments of mel_mask_secrets; $shell: mel_cgi_mask_shell too).
+// A line the mask lost (a regex failed: '' for a line not empty) is said so.
+function mel_cgi_log_mask_line($line, $m, $shell)
+{
+    $s = mel_mask_secrets($line, $m['base'], $m['jrs'], $m['pw'], $m['aio'], $m['hosts']);
+    if ((string) $s === '')
+        $s = "(line hidden)\n";
+    return $shell ? mel_cgi_mask_shell($s) : $s;
+}
+
+// The lines of $fp, each through the mask again (mel_cgi_log_mask_line; $shell: mel_cgi_mask_shell too, also for a
+// line that starts before the offset $until), the last one ended. Streamed to $out.
 function mel_cgi_log_lines($fp, $m, $shell, $until, $out)
 {
     $n = 0;
     while (($at = ftell($fp)) !== false && ($line = fgets($fp)) !== false)
     {
-        $s = mel_mask_secrets($line, $m['base'], $m['jrs'], $m['pw'], $m['aio'], $m['hosts']);
-        if ((string) $s === '')
-            $s = "(line hidden)\n";
-        $s = $shell || $at < $until ? mel_cgi_mask_shell($s) : $s;
+        $s = mel_cgi_log_mask_line($line, $m, $shell || $at < $until);
         mel_cgi_log_put($out, substr($s, -1) === "\n" ? $s : "$s\n");
         if (++$n % 500 === 0)
         {
@@ -276,12 +314,215 @@ function mel_cgi_log_lines($fp, $m, $shell, $until, $out)
     fclose($fp);
 }
 
-// A header (Melange, the servers, the device, the files), then melange.log (mel_cgi_log_src; its last
+// The text of a line of pstore after its time: "<4>[ 3446.788322@0]  " of dmesg, "[ 3446.960125@0] <4> " of the
+// console; a line without one (a continuation line of the console) whole.
+function mel_cgi_pstore_text($line)
+{
+    return preg_match('~^(?:<[0-7]>)?\[[ 0-9.@]{1,32}\] ?(?:<[0-7]> ?)?\s*+~', $line, $mm) ?
+        (string) substr($line, strlen($mm[0])) : $line;
+}
+
+// The text of a line of the kernel (mel_cgi_pstore_text) starts a panic: an oops, a BUG (not "TM1628_DEBUG: ", so a
+// word boundary before it; "watchdog: BUG: soft lockup" too), a hard lockup, an SError. "WARNING: CPU:" does not:
+// warnings come with no crash.
+function mel_cgi_pstore_start($t)
+{
+    return (strpos($t, 'BUG') !== false || strpos($t, 'Unable') !== false || strpos($t, 'Internal') !== false ||
+        strpos($t, 'panic') !== false || strpos($t, 'LOCKUP') !== false || strpos($t, 'SError') !== false) &&
+        preg_match('~Unable to handle kernel|Internal error: |Kernel panic - |kernel BUG at |(?<![A-Za-z_])BUG: |' .
+        'Watchdog detected hard LOCKUP|SError Interrupt~', $t) === 1;
+}
+
+// The text of a line of the kernel is left out: a line of a memory dump (an offset and 8 words, ******** unmapped),
+// its header ("X19: 0x…:"), a register with its PFN (Amlogic), a blank one, a line of lsof at the power off (the
+// paths of the files open, a film on a network drive among them). Bytes of the memory are any data of the kernel
+// (packets, keys): no mask sees them.
+function mel_cgi_pstore_drop($t)
+{
+    return trim($t) === '' || strncmp($t, 'lsof: ', 6) === 0 ||
+        preg_match('~^(?:[0-9a-f]{4}  (?:[0-9a-f*]{8} ){7}[0-9a-f*]{8}\s*+$|' .
+        '(?:PC|LR|SP|FAR|X[0-9]{1,2}|R[0-9]{1,2}): 0x[0-9a-f]{8,16}:\s*+$|(?:PC|LR|SP|FAR|R[0-9]{1,2}) {0,8}: [0-9a-f]{16}, PFN:)~',
+        $t) === 1;
+}
+
+// A line of pstore through the mask of the shell logs (mel_cgi_log_mask_line) and the rules of pstore: the rest of
+// the line after "ssid" hidden; of pmsg.log (logcat; $pmsg) also the network of NetworkState of the shell
+// ("wifi 1 (<its name>, 2, 3)" - no "ssid" in it), the paths on the network drives (/tmp/mnt/smb/…, /tmp/mnt/nfs/…)
+// and e-mails. A regex that fails -> the line hidden.
+function mel_cgi_pstore_mask($line, $m, $pmsg)
+{
+    $s = mel_cgi_log_mask_line($line, $m, true);
+    $steps = array(array('~(ssid)[^\r\n]*+~i', '$1 <…>'));
+    if ($pmsg)
+        $steps = array_merge($steps, array(
+            array('~(wifi [0-9]{1,3} \()[^\r\n]*+~', '$1<…>'),
+            array('~(/tmp/mnt/(?:smb|nfs)/)[^\r\n]*+~', '$1<…>'),
+            array('~(?<![A-Za-z0-9._%+-])[A-Za-z0-9._%+-]{1,64}+@(?:[A-Za-z0-9-]{1,63}+\.){1,8}[A-Za-z]{2,24}+(?![A-Za-z0-9-])~',
+                '<email>'),
+        ));
+    foreach ($steps as $st)
+    {
+        $s = preg_replace($st[0], $st[1], $s);
+        if (!is_string($s))
+            return "(line hidden)\n";
+    }
+    return $s;
+}
+
+// The lines of the file of pstore $fp to the log: $filter - the lines of mel_cgi_pstore_drop left out; $panic - from
+// the first start of a panic (mel_cgi_pstore_start) to the end, $max bytes at most (its first half and the rest from
+// its end, the bytes between counted); no panic (or !$panic) - the last min(MEL_CGI_PSTORE_TAIL, $max) bytes. A line
+// longer than the room left is cut to it. -> array(the lines of the head, the bytes left out between, the lines of
+// the tail, the line of the start (0: none), the lines read, the first line read).
+function mel_cgi_pstore_read($fp, $filter, $panic, $max)
+{
+    $half = (int) ($max / 2);
+    $head = array();
+    $hb = 0;
+    $full = false;
+    $tail = array();
+    $tb = 0;
+    $cut = 0;
+    $at = 0;
+    $n = 0;
+    $first = '';
+    while (($line = fgets($fp)) !== false)
+    {
+        if (++$n === 1)
+            $first = $line;
+        $t = $filter ? mel_cgi_pstore_text($line) : '';
+        if ($filter && mel_cgi_pstore_drop($t))
+            continue;
+        if ($panic && !$at && mel_cgi_pstore_start($t))
+        {
+            $at = $n;
+            $tail = array();
+            $tb = 0;
+        }
+        $len = strlen($line);
+        if ($at && !$full)
+        {
+            if ($hb + $len <= $half || !$head)
+            {
+                $head[] = $hb + $len <= $half ? $line : substr($line, 0, $half - $hb);
+                $cut += max(0, $hb + $len - $half);
+                $hb = min($half, $hb + $len);
+                continue;
+            }
+            $full = true;
+        }
+        $tail[] = $line;
+        $tb += $len;
+        $lim = $at ? $max - $hb : min(MEL_CGI_PSTORE_TAIL, $max);
+        while ($tb > $lim && count($tail) > 1)
+        {
+            $x = array_shift($tail);
+            $tb -= strlen($x);
+            $cut += $at ? strlen($x) : 0;
+        }
+    }
+    $lim = $at ? $max - $hb : min(MEL_CGI_PSTORE_TAIL, $max);
+    if ($tb > $lim)
+    {
+        $cut += $at ? $tb - $lim : 0;
+        $tail[0] = substr($tail[0], 0, max(0, $lim));
+    }
+    return array($head, $cut, $tail, $at, $n, $first);
+}
+
+// The section of the file $name of pstore ($dir), not through a symlink (this runs as root), at most its last
+// MEL_CGI_SHELL_LOG_MAX bytes from a whole line: "pstore/<name>: N bytes", the line of what is taken (of dmesg: the
+// header of the record of ramoops, "Panic#2 Part1", if any; where the panic starts), a blank one, the lines
+// (mel_cgi_pstore_read; $kind dmesg, console or pmsg), masked (mel_cgi_pstore_mask); no file -> "pstore/<name>: нет
+// файла", not readable -> "… не читается". -> the bytes of the lines taken (before the mask).
+function mel_cgi_pstore_file($dir, $name, $kind, $max, $m, $out)
+{
+    $f = "$dir/$name";
+    clearstatcache();
+    $fp = is_link($f) || !is_file($f) ? null : @fopen($f, 'rb');
+    $st = $fp ? fstat($fp) : false;
+    if (!$st)
+    {
+        if ($fp)
+            fclose($fp);
+        mel_cgi_log_put($out, "\npstore/$name: " . ($fp === null ? mel_cgi_l('нет файла', 'no file') :
+            mel_cgi_l('не читается', 'cannot be read')) . "\n");
+        return 0;
+    }
+    if ($st['size'] > MEL_CGI_SHELL_LOG_MAX)
+    {
+        fseek($fp, -MEL_CGI_SHELL_LOG_MAX, SEEK_END);
+        // The first line is cut: a secret cut in it would pass the mask.
+        fgets($fp);
+    }
+    list($head, $cut, $tail, $at, $n, $first) = mel_cgi_pstore_read($fp, $kind !== 'pmsg', $kind === 'dmesg', $max);
+    fclose($fp);
+    $lines = array_merge($head, $tail);
+    $bytes = strlen(implode('', $lines));
+    $hdr = $kind === 'dmesg' && preg_match('~^(?:Panic|Oops|Emergency|Restart|Halt|Poweroff)#[0-9]{1,4} Part[0-9]{1,4}\z~',
+        trim(substr($first, 0, 64))) ? trim($first) . '; ' : '';
+    $kb = round(min(MEL_CGI_PSTORE_TAIL, $max) / 1024) . ' KB';
+    $why = $kind === 'pmsg' ? "the last $kb" : ($kind === 'console' ? "the last $kb, memory dumps left out" :
+        ($at ? "the panic from line $at of $n, memory dumps left out: " . count($lines) . " lines, $bytes bytes" :
+        "no panic lines; the last $kb, memory dumps left out"));
+    mel_cgi_log_put($out, "\npstore/$name: {$st['size']} bytes\n($hdr$why)\n\n");
+    foreach ($lines as $i => $line)
+    {
+        if ($i === count($head) && $cut > 0 && $at)
+            mel_cgi_log_put($out, "(… $cut bytes left out …)\n");
+        $s = mel_cgi_pstore_mask($line, $m, $kind === 'pmsg');
+        mel_cgi_log_put($out, substr($s, -1) === "\n" ? $s : "$s\n");
+    }
+    return $bytes;
+}
+
+// The sections of pstore of the last boot (copied to <run>/pstore by init of the firmware; none on ATV): each
+// dmesg-ramoops-N.log by its number (MEL_CGI_PSTORE_FILES at most; MEL_CGI_PSTORE_ALL bytes of them at most: with
+// less than MEL_CGI_PSTORE_TAIL left, the rest by its size only), console-ramoops-0.log, pmsg.log
+// (mel_cgi_pstore_file); no file of them -> "pstore: нет файлов" (looked at, not forgotten).
+function mel_cgi_log_pstore($m, $out)
+{
+    $dir = mel_cgi_run_path('pstore');
+    clearstatcache();
+    $dmesg = array();
+    foreach (!is_link($dir) && is_dir($dir) ? (array) @scandir($dir) : array() as $f)
+    {
+        if (preg_match('~^dmesg-ramoops-([0-9]{1,3})\.log\z~', (string) $f, $mm))
+            $dmesg[intval($mm[1])] = $f;
+    }
+    ksort($dmesg);
+    $dmesg = array_slice($dmesg, 0, MEL_CGI_PSTORE_FILES);
+    $any = $dmesg || (!is_link($dir) && is_dir($dir) &&
+        (@lstat("$dir/console-ramoops-0.log") !== false || @lstat("$dir/pmsg.log") !== false));
+    if (!$any)
+    {
+        mel_cgi_log_put($out, "\npstore: " . mel_cgi_l('нет файлов', 'no files') . "\n");
+        return;
+    }
+    $used = 0;
+    foreach ($dmesg as $f)
+    {
+        // Less than a tail left: no section of a few lines.
+        if (MEL_CGI_PSTORE_ALL - $used < MEL_CGI_PSTORE_TAIL)
+        {
+            $st = @lstat("$dir/$f");
+            mel_cgi_log_put($out, "\npstore/$f: " . ($st ? $st['size'] : 0) . ' bytes, left out (' .
+                round(MEL_CGI_PSTORE_ALL / 1024) . " KB of pstore reached)\n");
+            continue;
+        }
+        $used += mel_cgi_pstore_file($dir, $f, 'dmesg', min(MEL_CGI_PSTORE_BLOCK, MEL_CGI_PSTORE_ALL - $used), $m, $out);
+    }
+    mel_cgi_pstore_file($dir, 'console-ramoops-0.log', 'console', MEL_CGI_PSTORE_TAIL, $m, $out);
+    mel_cgi_pstore_file($dir, 'pmsg.log', 'pmsg', MEL_CGI_PSTORE_TAIL, $m, $out);
+}
+
+// A header (Melange, the servers, the device, the files, the last boot), then melange.log (mel_cgi_log_src; its last
 // MEL_CGI_LOG_MAX bytes; of dune_plugin_logs/: the lines of earlier runs masked as the shell logs,
 // mel_cgi_log_run_start), every line through the mask again: PHP notices
 // reach the log past mel_log; then the log of the page (melange_page.log), masked
 // the same; then the tails of shell.log.old and shell.log
-// of the shell (php_server closed, crashes), masked more - all of it written to the open stream $out.
+// of the shell (php_server closed, crashes), masked more; the logs of the proxy; pstore of the last boot
+// (mel_cgi_log_pstore: a panic of the kernel) - all of it written to the open stream $out.
 function mel_cgi_log_write($dir, $out)
 {
     set_time_limit(300);
@@ -305,7 +546,7 @@ function mel_cgi_log_write($dir, $out)
         'Servers: ' . count($s['servers']) . "\n" .
         // The own one never by its address.
         'TorrServer: ' . (isset($hosts[$s['ts_url']]) ? '<ts>' : MEL_TS_DEFAULT) . "\n" .
-        mel_cgi_device() . "\n" . mel_cgi_files($dir) . "\n");
+        mel_cgi_device() . "\n" . mel_cgi_files($dir) . "\n" . mel_cgi_boot());
     $src = mel_cgi_log_src();
     $fp = mel_cgi_log_open($src[0], $src[1], MEL_CGI_LOG_MAX,
         "\n" . mel_cgi_l('Лог пуст: после перезагрузки Дюны он начинается заново',
@@ -337,6 +578,7 @@ function mel_cgi_log_write($dir, $out)
                 mel_cgi_log_lines($fp, $m, true, 0, $out);
         }
     }
+    mel_cgi_log_pstore($m, $out);
 }
 
 // GET a=log: the log (mel_cgi_log_write) as an attachment.
