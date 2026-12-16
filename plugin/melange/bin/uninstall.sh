@@ -8,6 +8,26 @@
 # (melange_lp_sources, melange_lp_voices: dialogs of the versions before the side panel), which live outside the
 # plugin's dirs, and the
 # directory of its files of the tab "TV" (tv_tab.php), named by the plugin: the shell keeps it.
+# The item MELANGE of the top menu (topmenu.php) out of $FS_PREFIX/config/rows_menu_config.json: our file (its md5 in
+# line 1 of the mark topmenu_own of data_dir) removed; from a file of another writer only our line cut (topmenu.php
+# writes every item on a line of its own, ours never first, with its ','), not when no item would be left. The shell
+# reads the firmware menu anew at once; the mark stays (data_dir is the shell's to remove).
+
+cfg="$FS_PREFIX/config/rows_menu_config.json"
+if [ -f "$cfg" ]; then
+    m=$(head -n 1 "$FS_PREFIX/flashdata/plugins_data/melange/topmenu_own" 2>/dev/null)
+    sum=$(md5sum <"$cfg" | cut -d' ' -f1)
+    ours='^,{"type":"plugin","name":"melange","epf_id":"tv"'
+    if [ -n "$m" ] && [ "$m" = "$sum" ]; then
+        rm -f "$cfg"
+    elif grep -q "$ours" "$cfg"; then
+        if grep -v "$ours" "$cfg" >"$cfg.tmp" && ! tr -d ' \t\r\n' <"$cfg.tmp" | grep -q '"rows_menu_items":\[\]'; then
+            mv -f "$cfg.tmp" "$cfg"
+        else
+            rm -f "$cfg.tmp"
+        fi
+    fi
+fi
 
 for id in aicard aio; do
     f=${MELANGE_TMP:-$FS_PREFIX/tmp}/movie_suppliers/$id

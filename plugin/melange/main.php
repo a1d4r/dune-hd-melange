@@ -148,6 +148,8 @@ require_once dirname(__FILE__) . '/view_pick_panel.php';
 require_once dirname(__FILE__) . '/hidden_titles.php';
 // The tab "TV" of the main screen.
 require_once dirname(__FILE__) . '/tv_tab.php';
+// The item MELANGE of the top menu: the menu file.
+require_once dirname(__FILE__) . '/topmenu.php';
 // The own card of a title: its meta, its screen; the page of a person.
 require_once dirname(__FILE__) . '/card_meta.php';
 require_once dirname(__FILE__) . '/card_more.php';
