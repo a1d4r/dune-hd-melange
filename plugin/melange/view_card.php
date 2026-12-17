@@ -312,7 +312,8 @@ function mel_oc_pair_meta($t, $dune)
 // IMDb $imdb of a pair of TMDB $tmdb taken for the own card with no meta (mel_oc_pair_meta; review 18.12.2026, R1: the
 // releases and "Смотреть" by it, as before 17.12.2026): one the meta by that TMDB had not is dropped of the pair already
 // (imdb_no, mel_pg_link_meta), one not asked by it yet (the bug of 0.83.0: the IMDb of an anthology) - not when a tile
-// of it known with no request (mel_cm_mem_ids, mel_cpm_tile) is of another TMDB.
+// of it known with no request (mel_cm_mem_ids, mel_cpm_tile, the card of it in memory, mel_oc_title) is of another
+// TMDB.
 /**
  * @param string $imdb
  * @param string $tmdb
@@ -325,6 +326,9 @@ function mel_oc_pair_imdb_ok($imdb, $tmdb)
     $k = mel_cm_mem_ids('series', $imdb, '');
     if (!$k)
         $k = mel_cpm_tile('series', $imdb, '');
+    $c = $k ? null : mel_oc_title("series:$imdb");
+    if ($c)
+        $k = $c['tile'];
     return !$k || $k['_tmdbId'] === '' || $k['_tmdbId'] === $tmdb;
 }
 
