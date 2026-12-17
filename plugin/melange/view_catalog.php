@@ -1282,7 +1282,42 @@ function mel_catv_actions($from)
  */
 function mel_catv_strip_tab($from)
 {
-    return $from === MEL_CATV_FOLDERS ? 'folders' : mel_catv_tab($from);
+    return mel_catv_is_folders($from) ? 'folders' : mel_catv_tab($from);
+}
+
+// $from is the tab "Подборки": MEL_CATV_FOLDERS, or "catalog" with "Подборки" the first tab shown (mel_catv_entry_tab).
+/**
+ * @param string $from
+ * @return bool
+ */
+function mel_catv_is_folders($from)
+{
+    return $from === MEL_CATV_FOLDERS || ($from === 'catalog' && mel_catv_entry_tab() === 'folders');
+}
+
+// The tab the entry "catalog" opens: the first tab shown of the strip (cat_strip), "movie", "series" or "folders".
+/**
+ * @return string
+ */
+function mel_catv_entry_tab()
+{
+    $shown = mel_catv_strip_tabs_shown();
+    return $shown ? strval(substr($shown[0], strlen('tab_'))) : 'movie';
+}
+
+// The tab of rows of $from, of "Подборки" (no type) the first shown of "Фильмы" and "Сериалы", both hidden the movies:
+// a new screen of rows in place of $from (mel_catv_retry, mel_setup_apply).
+/**
+ * @param string $from
+ * @return string
+ */
+function mel_catv_anew_tab($from)
+{
+    $tab = mel_catv_tab($from);
+    if ($tab !== '')
+        return $tab;
+    $rows = array_values(array_diff(mel_catv_strip_tabs_shown(), array('tab_folders')));
+    return $rows ? strval(substr($rows[0], strlen('tab_'))) : 'movie';
 }
 
 // The focus on the tab $id of the strip, as the shell takes it after a switch of the tab. The tab hidden (cat_strip; opened
@@ -1375,17 +1410,22 @@ function mel_catv_rows_view($defs, $sel_state, $from, $tick = false)
 
 // --- Screens.
 
-// The tab of a screen of the rows (mel_catv_main_url): 'movie' of "catalog" (the entry),
-// "catalog:<n>" and "cat_tab:movie"; the type of "cat_tab:<type>", "cat_tab:<type>:<n>". '': not
-// such a screen. "catalog" and "cat_tab:movie" are the same screen, only the focus at the opening
-// differs: on the panel, on the tab.
+// The tab of a screen of the rows (mel_catv_main_url): of "catalog" (the entry) its first tab shown (mel_catv_entry_tab;
+// "Подборки": '', mel_catv_is_folders); 'movie' of "catalog:<n>" and "cat_tab:movie"; the type of "cat_tab:<type>",
+// "cat_tab:<type>:<n>". '': not such a screen. "catalog" and "cat_tab:<its tab>" are the same screen, only the focus at
+// the opening differs: on the panel, on the tab.
 /**
  * @param string $media_url
  * @return string
  */
 function mel_catv_tab($media_url)
 {
-    if ($media_url === 'catalog' || strpos($media_url, 'catalog:') === 0)
+    if ($media_url === 'catalog')
+    {
+        $tab = mel_catv_entry_tab();
+        return $tab === 'folders' ? '' : $tab;
+    }
+    if (strpos($media_url, 'catalog:') === 0)
         return 'movie';
     return preg_match('/^cat_tab:(movie|series)(?::|$)/', $media_url, $m) ? $m[1] : '';
 }
@@ -1444,7 +1484,7 @@ function mel_catv_is_screen($media_url)
  */
 function mel_catv_is_fold_screen($media_url)
 {
-    return $media_url === MEL_CATV_FOLDERS || strpos($media_url, MEL_CATV_FOLD) === 0 || strpos($media_url, MEL_CATV_FGRP) === 0;
+    return mel_catv_is_folders($media_url) || strpos($media_url, MEL_CATV_FOLD) === 0 || strpos($media_url, MEL_CATV_FGRP) === 0;
 }
 
 // $id (no mode, mel_catv_id_mode) is a tile of the tab "Подборки" or of a folder (view_folders.php, not loaded here):
@@ -3169,8 +3209,7 @@ function mel_catv_retry($from)
     MelCat::$empty = array();
     // MelCat::$slow stays: the order of the requests alone (mel_catv_open).
     MelCat::$down = 0;
-    $tab = mel_catv_tab($from);
-    return mel_replace_act(mel_catv_main_url($tab !== '' ? $tab : 'movie', substr(mel_rid(), 0, 8)), mel_tr(mel_catv_lang(), 'cat_title'));
+    return mel_replace_act(mel_catv_main_url(mel_catv_anew_tab($from), substr(mel_rid(), 0, 8)), mel_tr(mel_catv_lang(), 'cat_title'));
 }
 
 // The listing of rid $rid out of memory, the marks of its "Show all" with it.
