@@ -63,8 +63,9 @@ function mel_pick_genres($addr)
 
 // The options of the fields but the type and the genres, in the order of their lists: y - the years (this one, the last
 // 3, the last 5, the decades, before 1940; backwards the order of the span of the contract, mel_pick_y_up), r - the
-// rating of TMDB from (75: 7.5), c - the countries (nordic: DK, FI, IS, NO, SE), s - the order (by rating, popular, new
-// first).
+// rating of TMDB from (75: 7.5), c - the countries (nordic: DK, FI, IS, NO, SE), s - the orders (by rating, popular,
+// by box office, new first, old first: the order of the panel «Сортировка», owner 17.12.2026; those of a type -
+// mel_pick_sorts).
 /**
  * @return array{y: list<string>, r: list<string>, c: list<string>, s: list<string>}
  */
@@ -74,7 +75,19 @@ function mel_pick_opts()
         '1940s', 'old'),
         'r' => array('6', '7', '75', '8'),
         'c' => array('us', 'gb', 'ru', 'fr', 'de', 'it', 'es', 'kr', 'jp', 'cn', 'in', 'ca', 'au', 'tr', 'nordic'),
-        's' => array('rate', 'pop', 'new'));
+        's' => array('rate', 'pop', 'rev', 'new', 'old'));
+}
+
+// The orders of the type $type (mel_pick_types; another - the movies) in the order of the panel: by box office (rev) of
+// the type of the address movie alone (the movies, the cartoons; owner 14.12.2026).
+/**
+ * @param string $type
+ * @return list<string>
+ */
+function mel_pick_sorts($type)
+{
+    $o = mel_pick_opts();
+    return mel_pick_addr($type) === 'movie' ? $o['s'] : array_values(array_diff($o['s'], array('rev')));
 }
 
 // The state of the first way in (no pick.json): the movies, no condition, by rating.
@@ -128,8 +141,8 @@ function mel_pick_pick($have, $opts)
 }
 
 // The state of $j (pick.json decoded, any value): each field of its own - a value not of its table dropped (a genre,
-// a country, a year), the default of the field (a type not of the five - the movies, an order - by rating); the genres
-// by the table of the type of the address; the years of a pick.json before their checks (one code, '' none) a list of
+// a country, a year), the default of the field (a type not of the five - the movies, an order - by rating, by box
+// office of a series type too: mel_pick_sorts); the genres by the table of the type of the address; the years of a pick.json before their checks (one code, '' none) a list of
 // one, of none, those of a list one span (mel_pick_y_fill: the middle filled). $dropped: the fields not taken as they were, for the log ('' none).
 /**
  * @param mixed $j
@@ -171,7 +184,7 @@ function mel_pick_norm($j, &$dropped)
     {
         if (!array_key_exists($k, $j))
             continue;
-        $x = $j[$k] === '' && $k !== 's' ? '' : mel_pick_one($j[$k], $o[$k]);
+        $x = $j[$k] === '' && $k !== 's' ? '' : mel_pick_one($j[$k], $k === 's' ? mel_pick_sorts($ps['type']) : $o[$k]);
         if ($x !== null)
             $ps[$k] = $x;
         else
@@ -182,7 +195,8 @@ function mel_pick_norm($j, &$dropped)
 }
 
 // The state $ps of the type $type (mel_pick_types; another - $ps as it is): of another type of the address the genres
-// not in its table go; the years, the rating, the countries and the order stay.
+// not in its table go, an order not of the type (by box office of a series type, mel_pick_sorts) is by rating (owner
+// 14.12.2026: by rating back at the movies too); the years, the rating, the countries and another order stay.
 /**
  * @param MelPickState $ps
  * @param string $type
@@ -195,6 +209,8 @@ function mel_pick_retype($ps, $type)
         return $ps;
     $ps['type'] = $type;
     $ps['g'] = mel_pick_pick($ps['g'], mel_pick_genres($types[$type]['addr']));
+    if (!in_array($ps['s'], mel_pick_sorts($type), true))
+        $ps['s'] = 'rate';
     return $ps;
 }
 
@@ -287,7 +303,8 @@ function mel_pick_y_up($ys)
 
 // The canonical blob of the filter $ps (the contract of custom.pick): the kind, g - the genres by number up, y - the
 // years (one: its code; several: the span y<first>-<last> by mel_pick_y_up, the middle not sent), r - the rating, c - the
-// countries by code up, s - the order (none: by rating), by "." in this order, an empty field left out; only of the
+// countries by code up, s - the order (none: by rating; s<key>: spop, srev, snew, sold; one not of the type,
+// mel_pick_sorts, none), by "." in this order, an empty field left out; only of the
 // tables here (a value not in them dropped), once each. Another spelling the server gives as an empty list with no
 // error.
 /**
@@ -314,8 +331,8 @@ function mel_pick_blob($ps)
     sort($c, SORT_STRING);
     if ($c)
         $f[] = 'c' . implode('-', $c);
-    $s = mel_pick_one($ps['s'], $o['s']);
-    if ($s === 'pop' || $s === 'new')
+    $s = mel_pick_one($ps['s'], mel_pick_sorts($ps['type']));
+    if ($s !== null && $s !== 'rate')
         $f[] = 's' . $s;
     return implode('.', $f);
 }
