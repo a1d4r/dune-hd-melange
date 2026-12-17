@@ -1937,6 +1937,91 @@ function mel_lib_copies_n($files)
     return count($n);
 }
 
+// The title of movie_id $y or $dune ('' none) has a record in the index read (MelLib::$fresh: any kind - a movie, an
+// episode, a bonus, a season 0, one dropped by the rules of the numbers): the item "Файлы на диске" of the own card, no
+// read of the index.
+/**
+ * @param string $y
+ * @param string $dune
+ * @return bool
+ */
+function mel_lib_title_has($y, $dune)
+{
+    mel_lib_index();
+    return ($y !== '' && isset(MelLib::$fresh[$y])) || ($dune !== '' && isset(MelLib::$fresh[$dune]));
+}
+
+// All the files of the title of movie_id $y or $dune ('' none) in the index, of any kind (movie files, episodes,
+// bonuses, a season 0, those the rules of the numbers dropped or left unconfirmed): the window "Файлы на диске" of the
+// own card. The index of every folder read anew (mel_lib_read_index, the budget of mel_lib_index; a rare path, its
+// data not kept), a record taken as mel_lib_folder_index takes one (a path, a hash not of zeros, an id; the first of a
+// path of a folder); the copies of them (mel_lib_files_copies: mounted now or of a share the start mounts, the mirrors
+// of one path to play once), in the natural order of "<caption of the folder>/<path>". Each a MelLibCopy (s, e -1: the
+// numbers of the index are not those of the card) and name - its file name (the last part of its path).
+// path: the path in the folder of the library, as of a copy; size: bytes, a float (mel_num: an int of the 32-bit Dune
+// holds 2 GB); hash: of the index, as of the copies of the card (lib, lib_eps).
+/**
+ * @param string $y
+ * @param string $dune
+ * @return list<MelCfFile>
+ */
+function mel_lib_title_files($y, $dune)
+{
+    mel_lib_index();
+    $ids = array();
+    foreach (array($y, $dune) as $id)
+    {
+        if ($id !== '')
+            $ids[$id] = 1;
+    }
+    $files = array();
+    $left = MEL_LIB_BUDGET_BYTES;
+    foreach ($ids ? array_keys(MelLib::$folders) : array() as $fid)
+    {
+        list($list) = mel_lib_read_index($fid, 'files', $left);
+        $seen = array();
+        foreach ($list ? $list : array() as $f)
+        {
+            if (!is_array($f) || !isset($f['path'], $f['hash'], $f['id']) || !is_string($f['path']) ||
+                !is_scalar($f['hash']) || preg_match('/^0*$/D', strval($f['hash'])) || !is_scalar($f['id']) ||
+                isset($seen[$f['path']]))
+                continue;
+            $seen[$f['path']] = 1;
+            if (!isset($ids[strval($f['id'])]))
+                continue;
+            $tags = mel_lib_tags(isset($f['tags']) && is_string($f['tags']) ? $f['tags'] : '');
+            $file = array('folder' => strval($fid), 'path' => $f['path'], 'mid' => strval($f['id']),
+                'hash' => strval($f['hash']), 'size' => mel_num(isset($f['size']) ? $f['size'] : 0), 'tags' => $tags,
+                'res' => mel_lib_res($tags, $f['path']), 's' => -1, 'e' => -1, 'dir' => mel_ts_dirname($f['path']));
+            $hrp = mel_lib_hrp($f);
+            if ($hrp !== '')
+                $file['hrp'] = $hrp;
+            $files[] = $file;
+        }
+        unset($list, $seen);
+    }
+    $out = array();
+    foreach (mel_lib_files_copies($files) as $cp)
+        $out[] = $cp + array('name' => mel_ts_basename($cp['path']));
+    usort($out, 'mel_lib_cmp_paths');
+    return $out;
+}
+
+// usort of the files of a title (mel_lib_title_files): "<caption of the folder>/<path>" in the natural order, no case;
+// then the id of the folder, then the id of the copy.
+/**
+ * @param MelCfFile $a
+ * @param MelCfFile $b
+ * @return int
+ */
+function mel_lib_cmp_paths($a, $b)
+{
+    $r = strnatcasecmp($a['caption'] . '/' . $a['path'], $b['caption'] . '/' . $b['path']);
+    if ($r === 0)
+        $r = strcmp($a['folder'], $b['folder']);
+    return $r !== 0 ? $r : strcmp($a['cid'], $b['cid']);
+}
+
 // The key of the file of tail $tail (mel_lib_copy_tail) of network folder $nf with no server: its type, its dir as the
 // shell compares it (of SMB the share in lower case, mel_lib_network_folders) with no '/' at its ends, the tail - one
 // file of one share in several network folders of one NAS (by its name, by another name, by its IP, of a subdir of

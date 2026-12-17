@@ -124,14 +124,16 @@ function mel_lib_win_paths($copies, $series)
 // Path $s at $px (the font of the kit, MelKit::w) wider than $w cut in the middle: its start up to the first "/" (its
 // folder) kept, "…", then of its end as much as fits (mock_library_v4.py cut_mid); no "/" - "…" and the end. A start
 // to the first "/" wider than half of $w (with "…"): no start kept by "/" - of the start as much as fits half of $w, "…",
-// of the end the rest. Never wider than $w. Not wider: as it is.
+// of the end the rest. Never wider than $w. Not wider: as it is. $mid: no start kept by "/" either - half of $w of the
+// start, "…", the end (a file name alone: its title and its end both seen, the window of the files).
 /**
  * @param string $s
  * @param int $px
  * @param int $w
+ * @param bool $mid
  * @return string
  */
-function mel_lib_cut_mid($s, $px, $w)
+function mel_lib_cut_mid($s, $px, $w, $mid = false)
 {
     $s = preg_match('//u', $s) ? $s : mel_utf8($s);
     if (MelKit::w($s, $px) <= $w)
@@ -140,7 +142,7 @@ function mel_lib_cut_mid($s, $px, $w)
     $head = $i === false ? '' : substr($s, 0, $i + 1);
     // The width of a line is the sum of those of its glyphs (MelKit::w): the start grows from its first one, the end
     // from its last one.
-    if (MelKit::w($head . '…', $px) * 2 > $w)
+    if ($mid || MelKit::w($head . '…', $px) * 2 > $w)
     {
         $half = intval(($w - MelKit::w('…', $px)) / 2);
         $head = '';

@@ -407,7 +407,7 @@ parameters:
         # The overlay of a screen, by owner (MelOvl::$st in hand, MelOvl::$rest, kit_ovl.php): the record of the screen, shown or
         # not; the side panel open, the choice of the check list that closed it last (the panel itself or a submenu of
         # it), given once by mel_kp_done; the window of the copies of the own card open (lw).
-        MelOvlState: 'array{scr: MelOvlScreen, open: bool, kp?: MelKp, kp_done?: MelKpChoice, dlg?: MelDlg, wt?: MelWait, wt_done?: MelWaitDone, lw?: MelLibWin, tw?: MelOcText, ct?: MelCtWin}'
+        MelOvlState: 'array{scr: MelOvlScreen, open: bool, kp?: MelKp, kp_done?: MelKpChoice, dlg?: MelDlg, wt?: MelWait, wt_done?: MelWaitDone, lw?: MelLibWin, tw?: MelOcText, ct?: MelCtWin, cf?: MelCfWin}'
         # The window of the copies on the disk over the own card (W2, MelOvl::$st['lw'], view_card_libwin.php): copies, its
         # lines (the best first); at, the line of the cursor; mode, first (the first "Смотреть") or menu (MENU "Копия на
         # диске…"); s, e, the episode (-1 of a movie); cur, the cid of the copy "· сейчас" ('' none); top, the first line
@@ -419,6 +419,12 @@ parameters:
         MelOcText: 'array{title: string, facts: string, text: string, top: int, ui: string, dim: string}'
         MelCtItem: 'array{lang: string, name: string, season: int|null, source: string, quality: string, bw: int|null, url: string}'
         MelCtWin: 'array{items: list<MelCtItem>, at: int, top: int, ui: string, facts: string, col: int, w: int}'
+        # A file of the title of the own card on the disk (mel_lib_title_files, library.php): the fields of a copy (MelLibCopy; s, e -1) and name, its file name.
+        MelCfFile: 'array{folder: string, path: string, mid: string, hash: string, size: float, tags: list<string>, res: string, s: int, e: int, dir: string, hrp?: string, alt?: true, shell_url?: string, url: string, mnt: string, srv: string, key: string, cid: string, caption: string, name: string}'
+        # A line of the window «Файлы на диске» (mel_cf_win_items, view_card_files.php): f, the file; kind, ep (an episode of the card) | movie (a copy of the movie of the card) | file (any other, played alone); s, e, the episode of ep (-1 else); k, the id of the copy OK plays; done, the episode watched; share, the part of it played (0 none); dir, its folder shown when the files are in several.
+        MelCfItem: 'array{f: MelCfFile, kind: string, s: int, e: int, k: string, done: bool, share: float, dir: string}'
+        # The window «Файлы на диске» over the own card (MelOvl::$st['cf'], view_card_files.php): items, its lines; at, the line of the cursor; top, the first shown; ui, the language; facts, «<title> · N файлов»; multi, the files in several folders (the facts: the folder of the file of the cursor); col, the width of the column of the plates (0 none); se_w, of the column «S1 E3» (0 none); marked, a line has the check (its column); w, the width of the window.
+        MelCfWin: 'array{items: list<MelCfItem>, at: int, top: int, ui: string, facts: string, multi: bool, col: int, se_w: int, marked: bool, w: int}'
         # The window of the copies the first tick of the screen of an own card opens over it (MelOcCard lw_auto: "Continue"
         # of the native with a copy to choose, mel_lib_win_card; its mode first): its copies (2+, the best first), s, e the
         # episode (-1 of a movie).

@@ -1,0 +1,461 @@
+<?php
+// The window «Файлы на диске» over the own card (owner 17.12.2026, the window of the kit MelKit::pick, as «Трейлеры»):
+// the item of «Действия» (card_lib_files) whenever the title has a record in the index (mel_lib_title_has), the window
+// of all its files on the disk (mel_lib_title_files: read anew at the open), one line a file: the check "watched"
+// in a column at the left (the column only when a line has one), the plate of its quality, its file name (cut in the
+// middle), «S1 E3» of a file of an episode of the card, its size; the bar of the progress under the line of an episode
+// begun. ENTER on a line: a file of an episode of the card plays as that episode (card_lib_copy of its copy: the
+// history, «Продолжить», the playlist, the markers, the next ones of its folder), a copy of the movie of the card as
+// that copy; any other file (a bonus, a file of no number, a movie file on the card of a series) alone, from its start,
+// not linked to the card (card_lib_files with its copy: no recent_uid). RETURN: the close, the card as it was.
+// Needs library.php (mel_lib_title_has, mel_lib_title_files, mel_lib_start, mel_lib_se), playback_lib.php
+// (mel_lib_play, mel_lib_gone), view_card.php (mel_oc_scr_of, mel_oc_strip_on, mel_oc_watch_in, mel_oc_layout),
+// view_card_lib.php (mel_lib_copy_parts, mel_oc_lib_ep_cur), view_card_libwin.php (mel_lib_tails, mel_lib_cut_mid),
+// view_card_series.php (mel_oc_ep, mel_oc_prog, mel_oc_def_e), kit_win.php (MelKit::pick), kit_ovl.php, view_gcomps.php
+// (mel_gc_plural), main.php (mel_input, mel_log, mel_tr, mel_movie).
+// PHP 5.3.6, firmware API only. Types in the PHPDoc (MelCfFile, MelCfItem, MelCfWin): phpstan-types.neon of the
+// repository.
+
+// The prefix of the ids of the window: cf_dim, cf_win, cf_facts, cf_list, cf_rows, cf_r<i> (a line), cf_thumb, cf_foot.
+define('MEL_CF_WIN', 'cf');
+// The lines shown; more scroll with the cursor, the scroll bar and «N из M» under them.
+define('MEL_CF_WIN_VIS', 10);
+
+// The item «Файлы на диске» of «Действия» of card $c ($key) at place $pos of layout $l, after «Копия на диске»: a movie
+// or a series whose title (Y of the screen, else the card of the Dune) has a record in the index, of any kind
+// (mel_lib_title_has: no read of the index); none on a strip of posters or of the cast.
+/**
+ * @param string $key
+ * @param MelOcCard $c
+ * @param MelOcNav $l
+ * @param MelOcPos $pos
+ * @return list<MelKpItem>
+ */
+function mel_cf_menu_items($key, $c, $l, $pos)
+{
+    $type = $c['tile']['type'];
+    if (($type !== 'movie' && $type !== 'series') || mel_oc_strip_on($l, $pos) !== '' ||
+        !mel_lib_title_has($l['lib_y'], $c['dune']))
+        return array();
+    return array(array('id' => 'lib_files', 'label' => mel_tr($c['ui'], 'lib_files_menu'), 'icon' => 'k_icon_hard-drive',
+        'act' => mel_input('card_lib_files', array('c' => $key))));
+}
+
+// The lines of the window of card $c ($key): all the files of its title on the disk (mel_lib_title_files of Y of its
+// layout and of its card of the Dune; their order), each a MelCfItem:
+//   f      the file (MelCfFile);
+//   kind   ep - a file of an episode of the card (its hash among the copies of lib_eps of the layout: the invariant of
+//          the numberings), movie - of the movie of a movie card (among lib), file - any other;
+//   s, e   the episode of ep (-1 else);
+//   k      the id of the copy OK plays: of ep and movie the copy of the card of that id, else of that hash (one of
+//          mirrors), of file its own;
+//   done   ep watched (mel_oc_prog of the history of the card, prog of the layout); share - ep begun, not watched: the
+//          part played (0 none);
+//   dir    its folder to show when the files are in several: the folder of its path less the start common to them all
+//          (mel_lib_tails), none left - the name of its folder, at the root of the folder of the library its caption.
+// The layout: nav of the card, else made (mel_oc_layout). Logged: the count.
+/**
+ * @param string $key
+ * @param MelOcCard $c
+ * @return list<MelCfItem>
+ */
+function mel_cf_win_items($key, $c)
+{
+    $l = isset($c['nav']) ? $c['nav'] : mel_oc_layout($c);
+    $files = mel_lib_title_files($l['lib_y'], $c['dune']);
+    // hash => array(s, e, the cids of that copy of the card by hash and their first) of the copies of the card.
+    $eps = array();
+    foreach ($l['lib_eps'] as $se => $copies)
+    {
+        list($s, $e) = array_map('intval', explode(':', strval($se)));
+        foreach ($copies as $cp)
+        {
+            if (!isset($eps[$cp['hash']]))
+                $eps[$cp['hash']] = array($s, $e, array(), $cp['cid']);
+            if ($eps[$cp['hash']][0] === $s && $eps[$cp['hash']][1] === $e)
+                $eps[$cp['hash']][2][$cp['cid']] = 1;
+        }
+    }
+    $mov = array();
+    foreach ($c['tile']['type'] === 'movie' ? $l['lib'] : array() as $cp)
+    {
+        if (!isset($mov[$cp['hash']]))
+            $mov[$cp['hash']] = array(-1, -1, array(), $cp['cid']);
+        $mov[$cp['hash']][2][$cp['cid']] = 1;
+    }
+    $tails = mel_lib_tails($files, false);
+    $out = array();
+    foreach ($files as $f)
+    {
+        $kind = 'file';
+        $s = $e = -1;
+        $k = $f['cid'];
+        $x = isset($eps[$f['hash']]) ? $eps[$f['hash']] : (isset($mov[$f['hash']]) ? $mov[$f['hash']] : null);
+        if ($x)
+        {
+            $kind = $x[1] >= 1 ? 'ep' : 'movie';
+            list($s, $e) = $x;
+            $k = isset($x[2][$k]) ? $k : $x[3];
+        }
+        $done = false;
+        $share = 0.0;
+        $ep = $kind === 'ep' ? mel_oc_ep($c, $s, $e) : null;
+        $pr = $ep ? mel_oc_prog($c, $l['prog'], $ep) : null;
+        if ($pr)
+        {
+            $done = $pr[2];
+            $share = !$done && $pr[0] > 0 && $pr[1] > 0 ? min(1.0, $pr[0] / $pr[1]) : 0.0;
+        }
+        $dir = mel_ts_dirname($tails[$f['cid']]);
+        if ($dir === '')
+            $dir = $f['dir'] !== '' ? mel_ts_basename($f['dir']) : $f['caption'];
+        $out[] = array('f' => $f, 'kind' => $kind, 's' => $s, 'e' => $e, 'k' => $k, 'done' => $done,
+            'share' => (float) $share, 'dir' => $dir);
+    }
+    $n = array('ep' => 0, 'movie' => 0, 'file' => 0);
+    foreach ($out as $it)
+        $n[$it['kind']]++;
+    mel_log("card: own $key: files on the disk: " . count($out) . " ({$n['ep']} episodes, {$n['movie']} of the movie, " .
+        "{$n['file']} alone)");
+    return $out;
+}
+
+// card_lib_files of card $c ($key) at place $pos of layout $l: the files of its title read anew (mel_cf_win_items);
+// some - the window of them over the screen of the card (by its record at that place, mel_oc_scr_of), the cursor on the
+// file of the episode the card offers (mel_cf_win_at); none now - the message of a copy gone (mel_lib_gone).
+/**
+ * @param string $key
+ * @param MelOcCard $c
+ * @param MelOcNav $l
+ * @param MelOcPos $pos
+ * @return MelAction|null
+ */
+function mel_cf_win_open($key, $c, $l, $pos)
+{
+    $items = mel_cf_win_items($key, $c);
+    if (!$items)
+        return mel_lib_gone('no', $c['ui']);
+    $dirs = array();
+    $col = $sew = 0;
+    $marked = false;
+    foreach ($items as $it)
+    {
+        $dirs[$it['f']['folder'] . '|' . $it['f']['dir']] = 1;
+        $p = mel_lib_copy_parts($it['f'], $c['ui']);
+        if ($p['res'] !== '')
+            $col = max($col, MelKit::b2_w($p['res']));
+        if ($it['kind'] === 'ep')
+            $sew = max($sew, MelKit::w(mel_se($it['s'], $it['e']), MEL_K_PX_ROW));
+        $marked = $marked || $it['done'];
+    }
+    $n = count($items);
+    $at = mel_cf_win_at($c, $l, $items);
+    $cw = array('items' => $items, 'at' => $at, 'top' => $at < MEL_CF_WIN_VIS ? 0 : min($at - intval(MEL_CF_WIN_VIS / 2),
+        $n - MEL_CF_WIN_VIS), 'ui' => $c['ui'], 'facts' => mel_clean($c['tile']['name']) . " \xC2\xB7 " .
+        str_replace('{n}', strval($n), mel_gc_plural($c['ui'], $n, 'lib_files_count')), 'multi' => count($dirs) > 1,
+        'col' => $col, 'se_w' => $sew, 'marked' => $marked, 'w' => 0);
+    $cw['w'] = mel_cf_win_w($cw);
+    mel_log("card: own $key: the window of the files, " . ($cw['multi'] ? count($dirs) . ' folders' : 'one folder') .
+        ', the cursor at ' . ($at + 1));
+    return mel_ovl_open(mel_oc_scr_of($key, $c, $l, $pos), array('cf' => $cw), mel_ovl_pick_map('cf_key', $key),
+        mel_cf_win_defs($cw));
+}
+
+// The line of the cursor at the open of the window of lines $items of card $c of layout $l: of a series the file of the
+// episode the card offers (the button «▶»: of season s of ep of the layout the episode of mel_oc_def_e) - the copy of
+// it OK plays (mel_oc_lib_ep_cur), else another file of that episode; none such - the first line.
+/**
+ * @param MelOcCard $c
+ * @param MelOcNav $l
+ * @param list<MelCfItem> $items
+ * @return int
+ */
+function mel_cf_win_at($c, $l, $items)
+{
+    if (!$l['ep'] || $l['ep']['s'] < 0)
+        return 0;
+    $s = $l['ep']['s'];
+    $e = mel_oc_def_e($c, $l, $s);
+    $cur = mel_oc_lib_ep_cur($l, $s, $e);
+    $at = -1;
+    foreach ($items as $i => $it)
+    {
+        if ($it['kind'] !== 'ep' || $it['s'] !== $s || $it['e'] !== $e)
+            continue;
+        if ($cur && $it['f']['cid'] === $cur['cid'])
+            return $i;
+        if ($at < 0)
+            $at = $i;
+    }
+    return max(0, $at);
+}
+
+// The list of the window of state $cw (MelKit::pick_list): its width, a line MEL_K_STEP_PANEL high, as «Трейлеры».
+/**
+ * @param MelCfWin $cw
+ * @return MelKitList
+ */
+function mel_cf_win_list($cw)
+{
+    return MelKit::pick_list($cw['w'], MEL_K_STEP_PANEL);
+}
+
+// The width of the window of state $cw (MelKit::pick_w): the widest of its lines whole (mel_cf_win_parts with the name
+// not cut).
+/**
+ * @param MelCfWin $cw
+ * @return int
+ */
+function mel_cf_win_w($cw)
+{
+    $fit = 0;
+    foreach ($cw['items'] as $it)
+    {
+        $p = mel_cf_win_parts($cw, $it, false, 0);
+        $fit = max($fit, -MelKit::room(0, array_merge($p['left'], array($p['name']), $p['right']),
+            array_merge($p['gaps'], array(0))));
+    }
+    return MelKit::pick_w($fit);
+}
+
+// The parts of the line of $it in window $cw, on the focus $on:
+//   left   the check "watched" (k_icon_check MEL_K_ICON_BUTTON, text 2) in a cell MEL_K_CHECK_W wide - only when the
+//          window has one (marked; the line not watched: an empty cell) -0- the plate of its quality b2 in the column
+//          col (none: an empty place as wide; no column: none);
+//   name   its file name (MEL_K_PX_ROW, text 1), cut in the middle to $room when $room > 0 (mel_lib_cut_mid, mid);
+//   right  «S1 E3» of an episode (MEL_K_PX_ROW, text 2) in a cell se_w wide at its left (another line: an empty cell;
+//          no episode in the window: none) -m- its size (MEL_K_PX_SECONDARY, text 3; none unknown);
+//   gaps   one per pair of them in order: m after the plate, m from the name to the right ones (the least the spring
+//          leaves), m between those.
+// On the focus every text and the check on_accent.
+/**
+ * @param MelCfWin $cw
+ * @param MelCfItem $it
+ * @param bool $on
+ * @param int $room
+ * @return array{left: list<MelKitItem>, name: MelKitItem, right: list<MelKitItem>, gaps: list<int|string>}
+ */
+function mel_cf_win_parts($cw, $it, $on, $room)
+{
+    $c2 = $on ? MEL_K_C_ON_ACCENT : MEL_K_C_TEXT2;
+    $p = mel_lib_copy_parts($it['f'], $cw['ui']);
+    $left = array();
+    $gaps = array();
+    if ($cw['marked'])
+    {
+        $left[] = MelKit::cell($it['done'] ? MelKit::icon_slot('k_icon_check', MEL_K_ICON_BUTTON, $c2) : null,
+            MEL_K_CHECK_W);
+        $gaps[] = 0;
+    }
+    if ($cw['col'] > 0)
+    {
+        $left[] = $p['res'] !== '' ? MelKit::b2($p['res'], $cw['col']) : MelKit::image('', $cw['col'], MEL_K_PLATE_H);
+        $gaps[] = 'm';
+    }
+    $name = $it['f']['name'];
+    if ($room > 0)
+        $name = mel_lib_cut_mid($name, MEL_K_PX_ROW, $room, true);
+    $text = MelKit::text($name, MEL_K_PX_ROW, $on ? MEL_K_C_ON_ACCENT : MEL_K_C_TEXT1);
+    $right = array();
+    if ($cw['se_w'] > 0)
+        $right[] = MelKit::cell($it['kind'] === 'ep' ? MelKit::text(mel_se($it['s'], $it['e']), MEL_K_PX_ROW, $c2) : null,
+            $cw['se_w']);
+    if ($p['size'] !== '')
+        $right[] = MelKit::text($p['size'], MEL_K_PX_SECONDARY, $on ? MEL_K_C_ON_ACCENT : MEL_K_C_TEXT3);
+    if ($right)
+        $gaps[] = 'm';
+    if (count($right) > 1)
+        $gaps[] = 'm';
+    return array('left' => $left, 'name' => $text, 'right' => $right, 'gaps' => $gaps);
+}
+
+// Line $i of window $cw, a line of MelKit::pick (pick_line, one line) of its list $l: the parts of its file
+// (mel_cf_win_parts) in a row as wide as the text of a line - the left ones and the name from its start, the right ones
+// at its end (a spring between); the name cut to what the rest leaves; the focus - the plate of the line; the bar of
+// the progress under an episode begun (share).
+/**
+ * @param MelCfWin $cw
+ * @param int $i
+ * @param MelKitList $l
+ * @return MelKitItem
+ */
+function mel_cf_win_line($cw, $i, $l)
+{
+    $it = $cw['items'][$i];
+    $on = $i === $cw['at'];
+    $tw = MelKit::pick_text_w($l);
+    $p = mel_cf_win_parts($cw, $it, $on, 0);
+    $rest = MelKit::room($tw, array_merge($p['left'], $p['right']), $p['gaps'] ? $p['gaps'] : 0);
+    if ($p['name']['x1'] - $p['name']['x0'] > $rest)
+        $p = mel_cf_win_parts($cw, $it, $on, max(1, $rest));
+    return MelKit::pick_line(MelKit::row(array_merge($p['left'], array($p['name'], MelKit::spring()), $p['right']),
+        $p['gaps'] ? $p['gaps'] : 0, 'cf line', array('w' => $tw)), null, $on, $it['share'], $l);
+}
+
+// The line under the title of window $cw: the files in one folder - «<title> · 14 файлов»; in several - the folder of
+// the file of the cursor (dir of its line).
+/**
+ * @param MelCfWin $cw
+ * @return string
+ */
+function mel_cf_win_facts($cw)
+{
+    return $cw['multi'] ? $cw['items'][$cw['at']]['dir'] : $cw['facts'];
+}
+
+// The components of window $cw, the children of the slot of the overlay: the shade cf_dim and the window cf_win of
+// MelKit::pick - the title lib_files_title, the facts under it (mel_cf_win_facts), the lines of the files from line
+// top, MEL_CF_WIN_VIS of them shown; more - the scroll bar and «N из M» of the line of the cursor under them.
+/**
+ * @param MelCfWin $cw
+ * @return list<MelGcComp>
+ */
+function mel_cf_win_defs($cw)
+{
+    $l = mel_cf_win_list($cw);
+    $lines = array();
+    foreach (array_keys($cw['items']) as $i)
+        $lines[] = mel_cf_win_line($cw, $i, $l);
+    $w = MelKit::pick(array('id' => MEL_CF_WIN, 'dim' => 'dim_strong', 'title' => mel_tr($cw['ui'], 'lib_files_title'),
+        'facts' => mel_cf_win_facts($cw), 'lines' => $lines, 'top' => $cw['top'], 'vis' => MEL_CF_WIN_VIS, 'list' => $l,
+        'bar' => true, 'foot' => mel_cf_win_foot($cw)));
+    return $w['defs'];
+}
+
+// «N из M» of window $cw, N the line of the cursor: only when its lines scroll (more than MEL_CF_WIN_VIS), else ''.
+/**
+ * @param MelCfWin $cw
+ * @return string
+ */
+function mel_cf_win_foot($cw)
+{
+    $n = count($cw['items']);
+    return $n > MEL_CF_WIN_VIS ? str_replace(array('{n}', '{m}'), array(strval($cw['at'] + 1), strval($n)),
+        mel_tr($cw['ui'], 'ct_win_of')) : '';
+}
+
+// cf_key: a key of the open window of the files. A stale screen: close_and_run (mel_ovl_stale). A live one with no
+// window (a key that came after the close, before its map was applied): none. Else mel_cf_win_key.
+/**
+ * @param stdClass $in
+ * @return MelAction|null
+ */
+function mel_cf_win_input($in)
+{
+    $a = mel_ovl_stale($in);
+    if ($a)
+        return $a;
+    if (!mel_ovl_shown('cf'))
+    {
+        mel_log('card: the window of the files: a key after the close, none');
+        return null;
+    }
+    return mel_cf_win_key(isset($in->k) && is_string($in->k) ? $in->k : '');
+}
+
+// Key $k of the open window of the files (MelOvl::$st['cf']) -> the reply, null for none:
+//   up, down  the cursor a line, to the first and the last (no wrap); the lines scroll with it, MEL_CF_WIN_VIS shown:
+//             the two lines redrawn by their children, when it scrolls cf_rows and the thumb moved, «N из M» anew; the
+//             files in several folders - the folder of the file of the cursor anew (cf_facts);
+//   enter     the close, then of the file of the cursor: ep - card_lib_copy of its copy and episode (k, s, e; from
+//             files), the card plays the episode (mel_oc_lib_input); movie - card_lib_copy of its copy; file -
+//             card_lib_files of its copy (k: mel_cf_play, alone, not linked);
+//   return    the close, nothing played.
+/**
+ * @param string $k
+ * @return MelAction|null
+ */
+function mel_cf_win_key($k)
+{
+    $st = mel_ovl_st();
+    if (!$st || !isset($st['cf']))
+        return null;
+    $cw = $st['cf'];
+    $owner = $st['scr']['owner'];
+    if ($k === 'return')
+    {
+        mel_log("card: own $owner: the window of the files closed, nothing played");
+        return mel_ovl_close();
+    }
+    $n = count($cw['items']);
+    if ($k === 'enter')
+    {
+        $it = $cw['items'][$cw['at']];
+        mel_log("card: own $owner: the file at " . ($cw['at'] + 1) . " of $n, {$it['kind']}" . ($it['kind'] === 'ep' ?
+            " S{$it['s']}E{$it['e']}" : ''));
+        $p = array('c' => $owner, 'k' => $it['k']);
+        if ($it['kind'] === 'file')
+            return mel_ovl_close(mel_input('card_lib_files', $p));
+        $p['from'] = 'files';
+        if ($it['kind'] === 'ep')
+            $p += array('s' => strval($it['s']), 'e' => strval($it['e']));
+        return mel_ovl_close(mel_input('card_lib_copy', $p));
+    }
+    $s = mel_ovl_pick_step($cw['at'], $cw['top'], $n, MEL_CF_WIN_VIS, $k);
+    if ($s === null)
+        return null;
+    $was = $cw;
+    list($cw['at'], $cw['top']) = $s;
+    $st['cf'] = $cw;
+    mel_ovl_set($st);
+    $l = mel_cf_win_list($cw);
+    $ch = array();
+    foreach (array($was['at'], $cw['at']) as $i)
+    {
+        $ln = mel_cf_win_line($cw, $i, $l);
+        $ch[] = mel_gc_change(MEL_CF_WIN . "_r$i", null, GCOMP_TRANSITION_NONE, $ln['defs']);
+    }
+    if ($n > MEL_CF_WIN_VIS)
+    {
+        if ($cw['top'] !== $was['top'])
+        {
+            $ch[] = mel_gc_change(MEL_CF_WIN . '_rows', MelKit::pick_scroll($n, $cw['top'], $l), GCOMP_TRANSITION_DEFAULT);
+            $ch[] = mel_gc_change(MEL_CF_WIN . '_thumb', MelKit::pick_thumb($l, $n, MEL_CF_WIN_VIS, $cw['top']),
+                GCOMP_TRANSITION_DEFAULT);
+        }
+        // «N из M» of the window with no line built: the children of its group are of its text alone.
+        $ch[] = mel_gc_change(MEL_CF_WIN . '_foot', null, GCOMP_TRANSITION_NONE, MelKit::kids(MelKit::pick(array(
+            'id' => MEL_CF_WIN, 'list' => $l, 'foot' => mel_cf_win_foot($cw))), MEL_CF_WIN . '_foot'));
+    }
+    $facts = mel_cf_win_facts($cw);
+    if ($facts !== mel_cf_win_facts($was))
+        $ch[] = mel_gc_change(MEL_CF_WIN . '_facts', null, GCOMP_TRANSITION_NONE, MelKit::kids(MelKit::pick(array(
+            'id' => MEL_CF_WIN, 'list' => $l, 'facts' => $facts)), MEL_CF_WIN . '_facts'));
+    return mel_ovl_change($ch, $st['scr']['sel']);
+}
+
+// card_lib_files with the copy $k (mel_cf_win_key: a file of no episode and no copy of the card) of card $c ($key) of
+// layout $l: of the files of its title read anew (mel_lib_title_files) that copy alone, from its start, not linked
+// to the card (mel_lib_play with no card of the Dune: no recent_uid, no record of the card, no «Продолжить»), checked
+// and its share mounted as any copy (mel_lib_start); not there - the message of a copy gone (mel_lib_gone: the disk did
+// not answer - with «Повторить», this again). A bad id, no movie of the card: nothing.
+/**
+ * @param string $key
+ * @param MelOcCard $c
+ * @param MelOcNav $l
+ * @param string $k
+ * @return MelAction|null
+ */
+function mel_cf_play($key, $c, $l, $k)
+{
+    if (!mel_lib_cid_ok($k))
+        return null;
+    $mv = mel_movie(mel_oc_watch_in($c));
+    if (!$mv)
+        return null;
+    $mv['dune_id'] = '';
+    $copies = array();
+    foreach (mel_lib_title_files($l['lib_y'], $c['dune']) as $f)
+    {
+        if ($f['cid'] === $k)
+            $copies[] = $f;
+    }
+    mel_log("card: own $key: a file alone, " . ($copies ? $copies[0]['key'] : "$k not on the disk now"));
+    if (!$copies)
+        return mel_lib_gone('no', $c['ui']);
+    $go = mel_lib_start($copies, $k, 0, 0, false);
+    if (isset($go['copy']))
+        return mel_lib_play($mv, $go, $c['ui']);
+    return mel_lib_gone(isset($go['gone']) ? $go['gone'] : 'no', $c['ui'], -1, -1,
+        mel_input('card_lib_files', array('c' => $key, 'k' => $k)));
+}
