@@ -65,7 +65,7 @@ function mel_tsl_open_act($from)
  */
 function mel_tsl_open($from)
 {
-    list($list, $key, $detail, $code) = mel_tsl_read();
+    list($list, $key, , $code) = mel_tsl_read();
     if ($list === null)
         return mel_tsl_error($key, $code, $from);
     if ($from === MEL_TSL_URL)
@@ -94,9 +94,10 @@ function mel_tsl_read()
 }
 
 // The title (the cause) and the text (what to do) of error $key of the list (mel_tsl_load) in language $lang (4B, 4C of
-// the designer); of tsl_err_bad with its detail $detail (the code, "not a list") its line of the address after the text
-// (mel_tsl_addr, the code $code of a reply not 200, 0 none), none of another error (no answer: the error of curl).
-// TorrServe Silo there (ts_err_silo): the title of tsl_err_bad, the text of ts_err_silo.
+// the designer); of tsl_err_bad with its detail $detail ("not a list", "memory") or a reply not 200 (its code $code,
+// 0 none) its line of the address after the text (mel_tsl_addr: the HTTP code comes from the code alone), none of
+// another error (no answer: the error of curl). TorrServe Silo there (ts_err_silo): the title of tsl_err_bad, the text
+// of ts_err_silo.
 /**
  * @param string $key
  * @param string $lang
@@ -113,7 +114,7 @@ function mel_tsl_err_texts($key, $lang, $detail, $code = 0)
     $n = isset($names[$key]) ? $names[$key] : 'bad';
     $text = mel_tr($lang, "tsl_{$n}_text");
     return array(mel_tr($lang, "tsl_{$n}_title"),
-        $n === 'bad' && ($detail !== '' || $code > 0) ? "$text " . mel_tsl_addr($lang, $code) : $text);
+        $n === 'bad' && ($code > 0 || $detail !== '') ? "$text " . mel_tsl_addr($lang, $code) : $text);
 }
 
 // The line of the address of TorrServer under an error of the list: «Адрес: <url>», of a reply not 200 (its code $code,
@@ -378,7 +379,7 @@ function mel_tsl_enter($id, $from)
     $hash = mel_tsl_hash_of($id);
     if ($hash === '')
         return null;
-    list($e, $key, $detail, $code) = mel_tsl_find($hash);
+    list($e, $key, , $code) = mel_tsl_find($hash);
     if ($key !== '')
         return mel_tsl_error($key, $code, $from);
     if ($e === null)
@@ -437,7 +438,7 @@ function mel_tsl_rem_ask($hash, $from)
     if (!mel_tsl_is_hash($hash))
         return null;
     $lang = mel_catv_lang();
-    list($e, $key, $detail, $code) = mel_tsl_find($hash);
+    list($e, $key, , $code) = mel_tsl_find($hash);
     if ($key !== '')
         return mel_tsl_error($key, $code, $from);
     if ($e === null)
@@ -472,7 +473,7 @@ function mel_tsl_rem_act($hash, $from)
     if (!mel_tsl_is_hash($hash))
         return null;
     $lang = mel_catv_lang();
-    list($key, $detail, $i, $dropped, $code) = mel_tsl_rem($hash);
+    list($key, , $i, $dropped, $code) = mel_tsl_rem($hash);
     if ($key !== '')
         return mel_tsl_rem_fail($lang, $key, $code);
     if ($from !== MEL_TSL_URL)

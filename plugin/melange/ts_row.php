@@ -306,8 +306,9 @@ function mel_tsr_put($tiles)
     return $ok ? 'new' : 'failed';
 }
 
-// The copy by read $r of the list (mel_tsl_fetch: the entries or null, the key of the error, its detail): the entries
-// read (none: an empty list); no answer (ts_err_down) - the copy stays (the row of it, owner 26.11.2026), and so when the
+// The copy by read $r of the list (mel_tsl_fetch: the entries or null, the key of the error, its detail, the code of a
+// reply not 200): the entries read (none: an empty list); no answer (ts_err_down) - the copy stays (the row of it, owner
+// 26.11.2026), and so when the
 // guard of memory stopped the read short of MEL_TSR_MAX entries (detail 'memory': a big list of the section in memory,
 // not the list of TorrServer); 401, a bad reply - empty (no row). The time of the read kept (mel_tsr_due). The row not
 // shown (mel_tsr_any): nothing. -> the copy written anew (mel_tsr_put 'new'; not written - the screen stays).

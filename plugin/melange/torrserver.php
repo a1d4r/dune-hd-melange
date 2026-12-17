@@ -952,6 +952,24 @@ function mel_ts_auth_err()
     return Mel::$settings['ts_auth'] === '' ? 'ts_err_auth' : 'ts_err_auth_bad';
 }
 
+// The error of reply $r of TorrServer with no transport error (401 - the login; another code not 200 - $bad, $bad '' none;
+// 200 - none) -> array('key' => the key of the error ('' none), 'detail' => '', 'code' => the code of a reply not 200,
+// 0 none). The HTTP code is apart from the detail: the text of the error and the line of the address (mel_tsl_err_texts,
+// mel_tsl_addr) take it from the code alone.
+/**
+ * @param MelTsReply $r
+ * @param string $bad
+ * @return array{key: string, detail: string, code: int}
+ */
+function mel_ts_reply_err($r, $bad = 'tsl_err_bad')
+{
+    if ($r['code'] === 401)
+        return array('key' => mel_ts_auth_err(), 'detail' => '', 'code' => 401);
+    if ($r['code'] !== 200 && $bad !== '')
+        return array('key' => $bad, 'detail' => '', 'code' => $r['code']);
+    return array('key' => '', 'detail' => '', 'code' => 0);
+}
+
 // "add" of link $link (a magnet) to TorrServer with title $title and poster $poster ('' none), saved as the setting says
 // -> its reply (5 s).
 /**
@@ -1377,9 +1395,9 @@ function mel_ts_wait_err($rg, $out, $gone)
 {
     if ($rg['err'] === '')
     {
-        list($key, $detail) = mel_tsl_reply_err($rg, '');
-        if ($key !== '')
-            return array($key, $detail);
+        $e = mel_ts_reply_err($rg, '');
+        if ($e['key'] !== '')
+            return array($e['key'], $e['detail']);
         if ($rg['code'] === 404)
             return array($gone, '');
     }

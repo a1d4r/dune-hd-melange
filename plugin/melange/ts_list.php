@@ -315,26 +315,11 @@ function mel_tsl_load()
     return $r;
 }
 
-// The error of reply $r of TorrServer with no transport error (401 - the login; another code not 200 - $bad with
-// "HTTP <code>", $bad '' none; 200 - none) -> array(the key of the error ('' none), its detail).
-/**
- * @param MelTsReply $r
- * @param string $bad
- * @return array{string, string}
- */
-function mel_tsl_reply_err($r, $bad = 'tsl_err_bad')
-{
-    if ($r['code'] === 401)
-        return array(mel_ts_auth_err(), '');
-    if ($r['code'] !== 200 && $bad !== '')
-        return array($bad, "HTTP {$r['code']}");
-    return array('', '');
-}
-
 // "list" of the TorrServer of the settings, as it comes (MelTslScan), $total s, up to $max entries kept or
 // MelTsl::$mem_max of memory, the newest (TorrServer sends them first); a line of the log of tag $tag (the section, the
 // row of the catalog) -> array(the entries in their order or null on an error, the key of the error ('' none), its
-// detail: 'memory' with the entries too when the guard stopped the read, the code of a reply not 200 (0 none)). Cut (its
+// detail: 'memory' with the entries too when the guard stopped the read, the error of curl for ts_err_down, '' for a
+// reply not 200; the code of a reply not 200 (0 none) apart). Cut (its
 // time out, a break) - the entries read, none - ts_err_down; 401 - the login (mel_ts_auth_err). Not 200, not an array,
 // every element not JSON, cut with no entry, the guard of memory before any entry: tsl_err_bad; an element not JSON or
 // over MEL_TSL_ENTRY_MAX is skipped. Not «Без торрентов»: the caller checks it.
@@ -362,8 +347,8 @@ function mel_tsl_fetch($tag, $max, $total)
     if ($r['code'] !== 200)
     {
         mel_log($head . sprintf('HTTP %d, %.0f ms', $r['code'], $ms));
-        list($key, $detail) = mel_tsl_reply_err($r);
-        return array(null, $key, $detail, $r['code']);
+        $e = mel_ts_reply_err($r);
+        return array(null, $e['key'], $e['detail'], $e['code']);
     }
     $v = $scan->verdict();
     $out = (bool) $scan->out;
@@ -405,10 +390,10 @@ function mel_tsl_fetch($tag, $max, $total)
 }
 
 // "rem" of torrent $hash on the TorrServer of the settings (POP UP of the section, owner 24.11.2026) -> array(the key of
-// the error, '' removed; its detail; the index of its entry in MelTsl::$list before, -1 none there or an error; it was
-// in the copy of the row, mel_tsr_drop; the code of a reply not 200, 0 none): no
-// answer - ts_err_down (the error of curl), 401 - the login (mel_ts_auth_err), another code - tsl_rem_bad ("HTTP
-// <code>"). No answer in MEL_TSL_REM_S (curl 28): TorrServer answers once the cache is off its disk and DLNA restarted,
+// the error, '' removed; its detail (the error of curl, '' for a reply not 200); the index of its entry in MelTsl::$list
+// before, -1 none there or an error; it was in the copy of the row, mel_tsr_drop; the code of a reply not 200, 0 none):
+// no answer - ts_err_down (the error of curl), 401 - the login (mel_ts_auth_err), another code - tsl_rem_bad (its code
+// apart). No answer in MEL_TSL_REM_S (curl 28): TorrServer answers once the cache is off its disk and DLNA restarted,
 // it may take longer - "rem" once again, 200: removed, else ts_err_down. Not "get": RemTorrent takes it off the DB last,
 // a "get" before that reads it from the DB back into memory (NewTorrent), and it is in the list again; a "rem" of one
 // no more in memory takes it off the DB and its cache off the disk only. Removed: out of
@@ -444,8 +429,8 @@ function mel_tsl_rem($hash)
         mel_log($head . "HTTP {$r['code']}");
         if ($r['code'] !== 200)
         {
-            list($key, $detail) = mel_tsl_reply_err($r, 'tsl_rem_bad');
-            return array($key, $detail, -1, false, $r['code']);
+            $e = mel_ts_reply_err($r, 'tsl_rem_bad');
+            return array($e['key'], $e['detail'], -1, false, $e['code']);
         }
     }
     $i = MelTsl::$list === null ? false : array_search($hash, array_keys(MelTsl::$list), true);

@@ -183,8 +183,8 @@ function mel_tsl_play_act($d, $files, $why)
 // The entry of torrent $hash: in memory, else in the copy of the row of the catalog with its files (mel_tsr_tile; kept
 // as of a file_stats, mel_tsl_files_keep), else the list read once (a restart of php_server, an old screen; a tile of
 // the copy with no files - a big pack, a record of Lampa - too: "get" or the screen of its files needs them) ->
-// array(the entry or null: not in the list; the key of an error of the list, '' none; its detail; the code of a reply
-// not 200, 0 none).
+// array(the entry or null: not in the list; the key of an error of the list, '' none; its detail (no HTTP code); the code
+// of a reply not 200, 0 none).
 /**
  * @param string $hash
  * @return array{MelTsEntry|null, string, string, int}
@@ -239,7 +239,7 @@ function mel_tsl_recent($in)
         mel_tsf_card_add($c);
         return mel_tsl_start($c['e'], $f, $pos, '');
     }
-    list($e, $key, $detail, $code) = mel_tsl_find($h);
+    list($e, $key, $detail) = mel_tsl_find($h);
     $bare = $key === 'tsl_err_bad';
     if ($key !== '' && !$bare)
         return $key === 'ts_err_off' ? mel_torrents_off(mel_catv_lang()) : mel_ts_fail(mel_catv_lang(), $key, $detail);
