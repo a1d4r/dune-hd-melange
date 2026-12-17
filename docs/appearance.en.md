@@ -4,7 +4,7 @@ Turn on the movie logo in place of the title, ratings on posters. [← Contents]
 
 1. On the settings page ([Settings page on a phone](phone-page.en.md)), open "Appearance".
 
-   <img src="../screenshots/appearance-screen.jpg" alt="Appearance screen: Film logo in place of the title, IMDb rating on posters" width="300">
+   <img src="../screenshots/appearance-screen.jpg" alt="Appearance screen: Film logo in place of the title, IMDb rating on posters, a note that logo and rating change the next time the catalog opens, Melange tab in the top menu" width="300">
 
 2. "Film logo in place of the title" (r25): leave it "On". If the catalog is slow or cards take long to load, choose "Off". The logo shows in the panel at the top when you are on a poster.
 
