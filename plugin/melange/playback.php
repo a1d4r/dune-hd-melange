@@ -1799,8 +1799,8 @@ function mel_relist_screen($st, $s, $e, $cur, $tag, $log_old, $title, $erase)
  */
 function mel_movie_path($key)
 {
-    $dir = isset(DuneSystem::$properties['tmp_dir_path']) ? strval(DuneSystem::$properties['tmp_dir_path']) : '';
-    return $dir !== '' ? rtrim($dir, '/') . "/movie_$key.json" : '';
+    $dir = mel_tmp_dir();
+    return $dir !== '' ? "$dir/movie_$key.json" : '';
 }
 
 // Card data of a playlist with lazy episodes: memory and tmp_dir (RAM,

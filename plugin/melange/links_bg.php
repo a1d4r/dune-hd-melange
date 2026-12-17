@@ -8,6 +8,8 @@
 // php_server: needs links.php, library.php (mel_lib_index via mel_pg_lib_queue), main.php (mel_log, mel_write_file).
 // php-cgi (bg/lib_map.php): mel_pg_bg_run only, with parse.php (mel_str) and links.php (mel_pg_shell_text,
 // mel_pg_lib_pair: the reading of the step); no DuneSystem, no hd_print there.
+// Also here, shared by all of Melange: tmp_dir of php_server (mel_tmp_dir) and a shell in the background (mel_sh_bounded,
+// mel_exec_env, mel_sh_bg). Not in common.php: DuneSystem is not there in the CGI of the settings page.
 
 // The files of tmp_dir: the job (php_server: the queue, movie_id => type, and the folders of the cards), the progress
 // (the pass: its pid, how far, at most every MEL_PG_BG_PROGRESS_S s), the result (the pass: the pairs, the titles of
@@ -53,16 +55,67 @@ class MelPgBg
     public static $start = 0;
 }
 
-// --- php_server.
+// --- tmp_dir (php_server).
 
-// tmp_dir, '' none.
+// tmp_dir of php_server, no '/' at its end; '' none. The one way to it of every file of Melange there.
 /**
  * @return string
  */
-function mel_pg_bg_tmp()
+function mel_tmp_dir()
 {
     return isset(DuneSystem::$properties['tmp_dir_path']) ? rtrim(strval(DuneSystem::$properties['tmp_dir_path']), '/') : '';
 }
+
+// --- A shell in the background (the pass here, the check of a file of library.php, the send of send_log.php).
+
+// Script $body (sh -c, POSIX) with its lifetime bound inside, with no timeout(1) (that of busybox before 1.30 takes
+// "-t N", toybox "-s KILL N"; which one PATH finds is not known): a watcher in the background kills the script (kill -9
+// at $s s, by steps of sleep 1); the script done, it kills the watcher (no kill of a pid reused later). The sleep 1 of
+// the watcher of that moment is left, 1 s at most (a kill of a sleep of its own would miss the one forked but not
+// started yet). A process $body waits for is not killed: an orphan then, done by itself.
+/**
+ * @param int $s
+ * @param string $body
+ * @return string
+ */
+function mel_sh_bounded($s, $body)
+{
+    return '( for i in ' . implode(' ', range(1, $s)) . '; do sleep 1; done; kill -9 $$ ) & w=$!; ' . $body . '; kill $w';
+}
+
+// Command $cmd run by exec with $env (name => value: the paths, the request) in the environment for it only (putenv,
+// taken out after exec()): not in the command, where escapeshellarg of PHP 5.3 in the locale C drops the bytes of a
+// Cyrillic path, and a secret not in the command line -> the exit code of the shell.
+/**
+ * @param string $cmd
+ * @param array<string, string> $env
+ * @return int
+ */
+function mel_exec_env($cmd, $env)
+{
+    foreach ($env as $k => $v)
+        putenv("$k=$v");
+    $lines = array();
+    $rc = -1;
+    exec($cmd, $lines, $rc);
+    foreach (array_keys($env) as $k)
+        putenv($k);
+    return $rc;
+}
+
+// Script $sh by sh -c in the background with $env (mel_exec_env): stdin, stdout and stderr redirected, one '&' - exec()
+// does not wait for it -> the exit code of the shell (0: started).
+/**
+ * @param string $sh
+ * @param array<string, string> $env
+ * @return int
+ */
+function mel_sh_bg($sh, $env)
+{
+    return mel_exec_env('sh -c ' . escapeshellarg($sh) . ' </dev/null >/dev/null 2>&1 &', $env);
+}
+
+// --- The pass (php_server).
 
 // The titles of the library at an opening of a screen of rows (r24, r25) or at a tick of the main one (r25): the result
 // of a pass taken (mel_pg_bg_take); a pass running - nothing; else, with a queue (mel_pg_lib_queue), a pass started
@@ -117,9 +170,8 @@ function mel_pg_bg_why()
  */
 function mel_pg_bg_can($script)
 {
-    $tmp = mel_pg_bg_tmp();
-    $off = array_map('trim', explode(',', strval(ini_get('disable_functions'))));
-    if (!function_exists('exec') || in_array('exec', $off, true))
+    $tmp = mel_tmp_dir();
+    if (!mel_can_exec())
         return 'no exec';
     if ($tmp === '' || (!is_dir($tmp) && !mkdir($tmp, 0755, true)))
         return 'no tmp_dir';
@@ -137,7 +189,7 @@ function mel_pg_bg_can($script)
  */
 function mel_pg_bg_state()
 {
-    $tmp = mel_pg_bg_tmp();
+    $tmp = mel_tmp_dir();
     if ($tmp === '')
         return 'idle';
     clearstatcache();
@@ -213,7 +265,7 @@ function mel_pg_bg_cmd($bin = MEL_PG_BG_BIN, $kill = MEL_PG_BG_KILL_S)
 function mel_pg_bg_start($q)
 {
     $t = microtime(true);
-    $tmp = mel_pg_bg_tmp();
+    $tmp = mel_tmp_dir();
     foreach (array(MEL_PG_BG_RES, MEL_PG_BG_PROG, MEL_PG_BG_OUT) as $f)
     {
         if (is_file("$tmp/$f"))
@@ -257,14 +309,7 @@ function mel_pg_bg_start($q)
  */
 function mel_pg_bg_exec($env, $kill = MEL_PG_BG_KILL_S)
 {
-    foreach ($env as $k => $v)
-        putenv("$k=$v");
-    $lines = array();
-    $rc = -1;
-    exec(mel_pg_bg_cmd(MEL_PG_BG_BIN, $kill), $lines, $rc);
-    foreach (array_keys($env) as $k)
-        putenv($k);
-    return $rc;
+    return mel_exec_env(mel_pg_bg_cmd(MEL_PG_BG_BIN, $kill), $env);
 }
 
 // The result of the pass taken, its files out: the pairs (mel_pg_link_put, as the step: one save, MelPgLinks::$rev
@@ -276,7 +321,7 @@ function mel_pg_bg_exec($env, $kill = MEL_PG_BG_KILL_S)
  */
 function mel_pg_bg_take()
 {
-    $tmp = mel_pg_bg_tmp();
+    $tmp = mel_tmp_dir();
     $f = "$tmp/" . MEL_PG_BG_RES;
     $size = is_file($f) ? filesize($f) : 0;
     $raw = $size > 0 && $size <= MEL_PG_BG_RES_MAX ? strval(file_get_contents($f)) : '';
@@ -350,7 +395,7 @@ function mel_pg_bg_take()
  */
 function mel_pg_bg_died()
 {
-    $tmp = mel_pg_bg_tmp();
+    $tmp = mel_tmp_dir();
     $prog = "$tmp/" . MEL_PG_BG_PROG;
     $p = is_file($prog) ? json_decode(strval(file_get_contents($prog)), true) : null;
     foreach (array(MEL_PG_BG_PROG, MEL_PG_BG_JOB) as $x)
@@ -376,7 +421,7 @@ function mel_pg_bg_died()
  */
 function mel_pg_bg_out_tail($name = MEL_PG_BG_OUT)
 {
-    $f = mel_pg_bg_tmp() . '/' . $name;
+    $f = mel_tmp_dir() . '/' . $name;
     $size = is_file($f) ? intval(filesize($f)) : 0;
     $tail = $size > 0 ? strval(file_get_contents($f, false, null, max(0, $size - MEL_PG_BG_OUT_TAIL))) : '';
     $tail = strval(preg_replace('/\s*[\r\n]+\s*/', ' | ', trim($tail)));

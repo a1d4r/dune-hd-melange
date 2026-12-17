@@ -18,10 +18,11 @@
 // - a wait, mel_wait_open($scr, $w): the wait window (MelKit::wait_box: the time by the title, the facts, the stage
 //   and its count over the bar, two facts under it) and the timer of its ticks. Every MEL_WAIT_TICK_MS the tick (wt_tick; its show_dialog_delay MEL_WAIT_DELAY is over any tick,
 //   so the shell never shows its «Подключение…» over the window [device, gcomps_overlay_probe]) calls the function of the
-//   screen tick($data, $sec): $data as the last tick left it, $sec since the open. It does a piece of the work and
+//   screen tick($data, $sec): $data as the last tick left it, $sec since its start (t0). It does a piece of the work and
 //   replies (MelWaitTick), one of:
 //     post    the work is done: the close, then post (the player, plugin_open_folder of a screen);
-//     dialog  it failed: the dialog (MelDlgDesc) in the place of the window, the screen stays under the shade; shell
+//     dialog  it ended in a dialog (MelDlgDesc; of the tone ok the log says done, else failed) in the place of the
+//             window, the screen stays under the shade; shell
 //             with it: the same message as a window of the shell, shown after the close if the dialog did not open;
 //             then with it (the overlay only): an action after the open of the dialog (a change_gcomps of the screen
 //             under it: «Ошибки: N» of a list anew, fallback.php);
@@ -36,7 +37,9 @@
 //   unused; default true), foot_l, foot_r, foot_tone (as a reply), elapsed (the
 //   time by the title, {sec} the seconds: «прошло {sec} с»; '' none), dim (as of a dialog), buttons (1 to 3, each
 //   array('id', 'label', 'icon', 'act', 'cancel': RETURN presses it)), focus, cancel (run after the close by RETURN with no cancel button,
-//   none: the close only), tick (the name of the function), data, ms (the period of its ticks, default
+//   none: the close only), tick (the name of the function), data, t0 (the start of the time by the title and of the
+//   seconds of the ticks, of the clock of mel_now; none: the open - a job that goes on past a close gives its own),
+//   ms (the period of its ticks, default
 //   MEL_WAIT_TICK_MS: a tick that is a request itself comes sooner; the time by the title and late are by the clock,
 //   not by the ticks), late: at late['sec'] s (default MEL_WAIT_LATE),
 //   once, its icon, tone, buttons («Показать найденное» after «Отмена») and focus (default: the button of the same id,
@@ -406,6 +409,7 @@ function mel_wait_new($w, $ms = MEL_WAIT_TICK_MS)
     $bs = mel_dlg_buttons(isset($w['buttons']) ? $w['buttons'] : null, 'wait');
     $late = isset($w['late']) && is_array($w['late']) ? $w['late'] : null;
     $foot = !empty($w['foot']) || mel_dlg_str($w, 'foot_l') !== '' || mel_dlg_str($w, 'foot_r') !== '';
+    $t0 = isset($w['t0']) && is_int($w['t0']) ? $w['t0'] : (int) mel_now();
     return array('icon' => mel_dlg_str($w, 'icon'), 'tone' => mel_dlg_str($w, 'tone'), 'title' => mel_dlg_str($w, 'title'),
         'facts' => mel_dlg_str($w, 'facts'), 'stage' => mel_dlg_str($w, 'stage'), 'count' => mel_dlg_str($w, 'count'),
         'share' => isset($w['share']) && (is_int($w['share']) || is_float($w['share'])) ? (float) $w['share'] : null,
@@ -415,7 +419,7 @@ function mel_wait_new($w, $ms = MEL_WAIT_TICK_MS)
         'elapsed' => mel_dlg_str($w, 'elapsed'), 'buttons' => $bs,
         'cur' => mel_dlg_focus(isset($w['focus']) ? $w['focus'] : 0, count($bs)), 'cancel' => mel_dlg_act($w, 'cancel'),
         'tick' => $tick,
-        'data' => isset($w['data']) ? $w['data'] : null, 't0' => (int) mel_now(), 'sec' => 0,
+        'data' => isset($w['data']) ? $w['data'] : null, 't0' => $t0, 'sec' => max(0, (int) mel_now() - $t0),
         'ms' => isset($w['ms']) && is_int($w['ms']) && $w['ms'] > 0 ? $w['ms'] : $ms, 'late' => $late,
         'late_at' => $late && isset($late['sec']) && is_int($late['sec']) ? $late['sec'] : MEL_WAIT_LATE,
         'late_text' => null);
@@ -478,15 +482,16 @@ function mel_wait_late($s)
     return $s;
 }
 
-// One tick of wait $s: the function of the screen called with its data and the seconds since the open -> array(the
-// wait after it, what it asks): array('post' => MelAction), done; array('dialog' => MelDlgDesc, 'shell' => the same
-// message as a window of the shell, null none, 'then' => the action after the dialog, null none), failed (the wait as
-// it was but its seconds); null, still at work: its data, stage, count, share and foot taken (see above), at late_at s
-// the late ones (mel_wait_late) unless the reply holds them (late false). The seconds of the wait (its time, late) are counted after the function: it may take its
-// time (a request, a sleep). The caller does the rest: the overlay (mel_wait_tick), the wait screen (kit_scr.php).
+// One tick of wait $s: the function of the screen called with its data and the seconds since its start (t0) ->
+// array(the wait after it, what it asks): array('post' => MelAction), done; array('dialog' => MelDlgDesc, 'shell' =>
+// the same message as a window of the shell, null none, 'then' => the action after the dialog, null none, 'ok' => the
+// dialog in the tone ok: done, else failed), the end in a dialog (the wait as it was but its seconds); null, still at
+// work: its data, stage, count, share and foot taken (see above), at late_at s the late ones (mel_wait_late) unless
+// the reply holds them (late false). The seconds of the wait (its time, late) are counted after the function: it may
+// take its time (a request, a sleep). The caller does the rest: the overlay (mel_wait_tick), the wait screen (kit_scr.php).
 /**
  * @param MelWait $s
- * @return array{0: MelWait, 1: array{post?: MelAction, dialog?: array<string, mixed>, shell?: MelAction|null, then?: MelAction|null}|null}
+ * @return array{0: MelWait, 1: array{post?: MelAction, dialog?: array<string, mixed>, shell?: MelAction|null, then?: MelAction|null, ok?: bool}|null}
  */
 function mel_wait_step($s)
 {
@@ -499,7 +504,8 @@ function mel_wait_step($s)
     if (is_array($r) && isset($r['dialog']) && is_array($r['dialog']))
         return array($s, array('dialog' => $r['dialog'],
             'shell' => isset($r['shell']) && is_array($r['shell']) ? $r['shell'] : null,
-            'then' => isset($r['then']) && is_array($r['then']) ? $r['then'] : null));
+            'then' => isset($r['then']) && is_array($r['then']) ? $r['then'] : null,
+            'ok' => isset($r['dialog']['tone']) && $r['dialog']['tone'] === 'ok'));
     if (!is_array($r))
     {
         mel_log('kit wait: the tick gave no reply, the window as it was');
@@ -537,7 +543,7 @@ function mel_wait_tick()
     }
     if (isset($r['dialog']))
     {
-        mel_log("kit wait: failed, {$s['sec']} s");
+        mel_log('kit wait: ' . (!empty($r['ok']) ? 'done, a dialog' : 'failed') . ", {$s['sec']} s");
         $a = mel_dlg_open($st['scr'], $r['dialog'], isset($r['then']) ? $r['then'] : null);
         // Not opened: the message is not lost - its window of the shell, if the tick gave one.
         return $a ? $a : mel_ovl_close(isset($r['shell']) ? $r['shell'] : null);

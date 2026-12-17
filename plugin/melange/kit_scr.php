@@ -96,7 +96,8 @@ function mel_ks_put($s, $caption)
             PluginOpenFolderActionData::caption => $caption));
 }
 
-// The error screen of description $d (see above) -> plugin_open_folder of it.
+// The error screen of description $d (see above) -> plugin_open_folder of it. Logged by its tone: ok (a success, «Лог
+// отправлен») as "kit done screen", else "kit error screen".
 /**
  * @param array<string, mixed> $d
  * @param string $caption
@@ -105,7 +106,8 @@ function mel_ks_put($s, $caption)
 function mel_ks_error($d, $caption = '')
 {
     $dlg = mel_dlg_new($d, 'error screen');
-    mel_log('kit error screen: «' . $dlg['title'] . '», ' . count($dlg['buttons']) . ' buttons');
+    $what = $dlg['tone'] === 'ok' ? 'done' : 'error';
+    mel_log("kit $what screen: «" . $dlg['title'] . '», ' . count($dlg['buttons']) . ' buttons');
     return mel_ks_put(array('look' => mel_ks_look($d), 'detail' => mel_dlg_str($d, 'detail'), 'dlg' => $dlg, 'wt' => null,
         'end' => null), $caption !== '' ? $caption : $dlg['title']);
 }
@@ -437,7 +439,8 @@ function mel_ks_leave($id, $end, $act)
         GuiAction::data => array(CloseAndRunActionData::post_action => $act));
 }
 
-// The reply of a wait screen $id that goes on: its map and its timer again, then $post (null none).
+// The reply of a wait screen $id that goes on: its map and its timer again, then $post (null none). The map whole, as
+// get_folder_view gave it: with the keys Fav 2, Fav 1 and search (mel_mlv_key_acts; change_behaviour replaces it all).
 /**
  * @param string $id
  * @param MelAction|null $post
@@ -446,7 +449,7 @@ function mel_ks_leave($id, $end, $act)
 function mel_ks_again($id, $post)
 {
     $ms = isset(MelKs::$scr[$id]['wt']) ? MelKs::$scr[$id]['wt']['ms'] : MEL_KS_TICK_MS;
-    return mel_ovl_behaviour(mel_ks_map($id, true), mel_wait_timer($ms), $post);
+    return mel_ovl_behaviour(mel_ks_map($id, true) + mel_mlv_key_acts(MEL_KS_URL . $id), mel_wait_timer($ms), $post);
 }
 
 // A tick of wait screen $id (a wait): mel_wait_step, then its reply (see above).
@@ -468,7 +471,8 @@ function mel_ks_tick($id)
     }
     if (isset($r['dialog']))
     {
-        mel_log("kit wait screen: failed, the error screen, {$now['sec']} s");
+        mel_log('kit wait screen: ' . (!empty($r['ok']) ? 'done, the screen of a dialog' : 'failed, the error screen') .
+            ", {$now['sec']} s");
         return mel_ks_leave($id, 'done', mel_ks_error(array_merge($s['look'], $r['dialog'])));
     }
     $after = $s;

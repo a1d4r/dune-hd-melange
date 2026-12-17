@@ -4,7 +4,7 @@
 // last choice, the type on the way in, the change of type, the reset, the blob of the address, the row of a blob and the
 // listing of the screen (one in MelCat::$lists). No screen here. Needs main.php (mel_data_dir, mel_write_file, mel_log),
 // catalog.php and view_catalog.php (mel_cat_more, MelCat), links_bg.php (the start of php-cgi: mel_pg_bg_can,
-// mel_pg_bg_exec, mel_pg_bg_tmp, mel_pg_bg_out_tail). PHP 5.3.6, firmware API only. Types in the PHPDoc:
+// mel_pg_bg_exec, mel_tmp_dir, mel_pg_bg_out_tail). PHP 5.3.6, firmware API only. Types in the PHPDoc:
 // phpstan-types.neon of the repository.
 
 // The version of pick.json (MEL_PICK_FILE of common.php); a file of another one is not taken.
@@ -606,7 +606,7 @@ function mel_pick_bg_start($url, $rid, $cut = 0, $rep = 0)
         MelCat::$lists[$rid]['st']['end'] !== '' || mel_pick_bg_anew($rid) || mel_pick_bg_why() !== '')
         return false;
     $st = MelCat::$lists[$rid]['st'];
-    $tmp = mel_pg_bg_tmp();
+    $tmp = mel_tmp_dir();
     $old = glob("$tmp/" . MEL_PICK_BG_RES . '*');
     foreach (array_merge(is_array($old) ? $old : array(), array("$tmp/" . MEL_PICK_BG_OUT)) as $f)
     {

@@ -82,21 +82,16 @@ if (!defined('MEL_LIB_MKV_MS'))
 // there whole; of no file with $MEL_M set (the root of the mount of a storage), two more digits: test -d and test -r of
 // it (builtins: no process more); with $MEL_B set, of a file there then its first 64 KB to $MEL_R.b (dd: head -c is not
 // POSIX), renamed there whole too, an empty $MEL_R.b for a read failed (dd or mv); the paths only in the environment.
-// Its lifetime bound inside, with no timeout(1) (that of busybox before 1.30 of old boxes takes "-t N", toybox "-s KILL
-// N"; which one PATH finds is not known): a watcher in the background kills the script (kill -9 at MEL_LIB_HERE_S + 2
-// s, by steps of sleep 1) - not a dd it waits for, a process of its own: that one an orphan then, done by itself, its
-// $MEL_R.b.p removed by the next check. The script done, it kills the watcher (no kill of a pid reused later); the
-// sleep 1 of the watcher of that moment is left, 1 s at most (a kill of a sleep of its own would miss the one forked
-// but not started yet).
-define('MEL_LIB_HERE_SH',
-    '( for i in ' . implode(' ', range(1, MEL_LIB_HERE_S + 2)) . '; do sleep 1; done; kill -9 $$ ) & ' .
-    'w=$!; ' . MEL_LIB_HERE_TEST . 'if test -f "$MEL_P"; then r=1; else r=0; if test -n "$MEL_M"; then ' .
+// Its lifetime bound inside (mel_sh_bounded, links_bg.php): its watcher kills it at MEL_LIB_HERE_S + 2 s - not a dd it
+// waits for: that one an orphan then, done by itself, its $MEL_R.b.p removed by the next check.
+define('MEL_LIB_HERE_SH', mel_sh_bounded(MEL_LIB_HERE_S + 2,
+    MEL_LIB_HERE_TEST . 'if test -f "$MEL_P"; then r=1; else r=0; if test -n "$MEL_M"; then ' .
     'if test -d "$MEL_M"; then r=${r}1; else r=${r}0; fi; ' .
     'if test -r "$MEL_M"; then r=${r}1; else r=${r}0; fi; fi; fi; ' .
     'echo $r >"$MEL_R.p" && mv -f "$MEL_R.p" "$MEL_R"; ' .
     'if test $r = 1 && test -n "$MEL_B"; then ' .
     '{ dd if="$MEL_P" of="$MEL_R.b.p" bs=4096 count=16 2>/dev/null && mv -f "$MEL_R.b.p" "$MEL_R.b"; } || ' .
-    ': >"$MEL_R.b"; fi; kill $w');
+    ': >"$MEL_R.b"; fi'));
 
 // The library in the memory of php_server, until its files change (mel_lib_index).
 class MelLib
@@ -3062,10 +3057,10 @@ function mel_lib_mount_state($id)
 // Is the file of the copy $copy there now: 'yes', 'no' or 'slow' (no answer in MEL_LIB_HERE_S s). Only from the
 // operation of a start (OK, play_action), never while a card is laid out: a share of a NAS off may stay "mounted", a
 // stat on it hangs until the timeout of cifs, and the keys and the operation with it if php_server did it itself. So
-// MEL_LIB_HERE_SH in the background, killed by its own watcher 2 s past the wait (stdin, stdout and stderr redirected,
-// one '&': exec() does not wait for it), its answer polled every 50 ms in a file of tmp_dir, removed then (and those of
-// checks answered too late). The paths only in the environment of the check (putenv, taken out after exec()): not in
-// the command, where escapeshellarg of PHP 5.3 in the locale C drops the bytes of a Cyrillic path. The log: "library:
+// MEL_LIB_HERE_SH in the background (mel_sh_bg), killed by its own watcher 2 s past the wait, its answer polled every
+// 50 ms in a file of tmp_dir, removed then (and those of checks answered too late). The paths only in the environment
+// of the check (mel_sh_bg): not in the command, where escapeshellarg of PHP 5.3 in the locale C drops the bytes of a
+// Cyrillic path. The log: "library:
 // here lib-... yes|no|slow in N ms"; a copy of a storage or of the internal memory not there: "...; mount dir yes|no,
 // readable yes|no" of the root of its mount (a wrong path apart from no access), no path; of a disc folder (its main
 // stream checked, mel_lib_hrp) "...; bd hrp", its first bytes not read. No tmp_dir: 'yes', not
@@ -3088,8 +3083,7 @@ function mel_lib_here($copy, $mkv = false, &$dur = null, $wait = MEL_LIB_HERE_S)
     if (isset($copy['hrp']))
         $mkv = false;
     $t = microtime(true);
-    $tmp = isset(DuneSystem::$properties['tmp_dir_path']) ?
-        rtrim(strval(DuneSystem::$properties['tmp_dir_path']), '/') : '';
+    $tmp = mel_tmp_dir();
     if ($tmp === '' || (!is_dir($tmp) && !mkdir($tmp, 0755, true)))
     {
         mel_log("library: here {$copy['key']} not checked, no tmp_dir");
@@ -3103,19 +3097,12 @@ function mel_lib_here($copy, $mkv = false, &$dur = null, $wait = MEL_LIB_HERE_S)
     $res = "$tmp/lib_here_" . getmypid() . '_' . str_replace('.', '', uniqid('', true));
     $local = isset(MelLib::$folders[$copy['folder']]) &&
         mel_lib_sid_nf(MelLib::$folders[$copy['folder']]['source_id']) === null;
-    putenv('MEL_P=' . $copy['url']);
-    putenv('MEL_R=' . $res);
+    $env = array('MEL_P' => $copy['url'], 'MEL_R' => $res);
     if ($mkv)
-        putenv('MEL_B=1');
+        $env['MEL_B'] = '1';
     if ($local)
-        putenv('MEL_M=' . $copy['mnt']);
-    exec('sh -c ' . escapeshellarg(MEL_LIB_HERE_SH) . ' </dev/null >/dev/null 2>&1 &');
-    putenv('MEL_P');
-    putenv('MEL_R');
-    if ($mkv)
-        putenv('MEL_B');
-    if ($local)
-        putenv('MEL_M');
+        $env['MEL_M'] = $copy['mnt'];
+    mel_sh_bg(MEL_LIB_HERE_SH, $env);
     $ans = 'slow';
     $mnt = '';
     do

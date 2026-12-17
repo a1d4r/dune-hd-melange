@@ -16,8 +16,8 @@ define('MEL_LIST_RECS', 20);
  */
 function mel_list_rec_path($rid)
 {
-    $dir = isset(DuneSystem::$properties['tmp_dir_path']) ? strval(DuneSystem::$properties['tmp_dir_path']) : '';
-    return $dir !== '' && preg_match('/^[0-9a-f]{12}$/D', $rid) ? rtrim($dir, '/') . "/list_$rid.json" : '';
+    $dir = mel_tmp_dir();
+    return $dir !== '' && preg_match('/^[0-9a-f]{12}$/D', $rid) ? "$dir/list_$rid.json" : '';
 }
 
 // The release (mel_row_rel) or the key of the online row (MelLpRow key) under the cursor of list $st, '' none (the line

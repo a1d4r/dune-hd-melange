@@ -105,7 +105,7 @@ class MelTv
  */
 function mel_tv_dirs()
 {
-    $tmp = isset(DuneSystem::$properties['tmp_dir_path']) ? rtrim(strval(DuneSystem::$properties['tmp_dir_path']), '/') : '';
+    $tmp = mel_tmp_dir();
     return array('tmp' => $tmp === '' ? '' : "$tmp/epfs", 'flash' => getenv('FS_PREFIX') . '/flashdata/plugins_epfs/' . MEL_PLUGIN);
 }
 

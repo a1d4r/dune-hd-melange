@@ -1098,7 +1098,7 @@ function mel_qr_png_side($png)
  */
 function mel_qr_file($group, $list, $text, $scale, $max_side, $mask, $tag, $quiet = 4)
 {
-    $tmp = isset(DuneSystem::$properties['tmp_dir_path']) ? rtrim(strval(DuneSystem::$properties['tmp_dir_path']), '/') : '';
+    $tmp = mel_tmp_dir();
     if ($tmp === '' || !function_exists(Mel::$zlib) || (!is_dir($tmp) && !mkdir($tmp, 0755, true)))
         return null;
     $png = "$tmp/$group$list" . md5($text) . '.png';
@@ -2023,7 +2023,7 @@ function mel_mig_run()
 {
     $m = Mel::$settings['made'];
     $dir = mel_data_dir();
-    $tmp = isset(DuneSystem::$properties['tmp_dir_path']) ? rtrim(strval(DuneSystem::$properties['tmp_dir_path']), '/') : '';
+    $tmp = mel_tmp_dir();
     if (!$m || $dir === '' || $tmp === '')
         return;
     $from = mel_conf_mig_of(mel_conf_mig_read($dir), $m['conf']['uuid']);

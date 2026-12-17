@@ -224,7 +224,7 @@ On the Dune:
 
 ## Log
 
-The log shows the developer what went wrong. Send it **before** rebooting the Dune: after a reboot the log starts over.
+The log shows the developer what went wrong. Send it **before** rebooting the Dune: after a reboot the log starts over. If the Dune rebooted by itself, send the log right after it starts up: the log will then show why it rebooted.
 
 1. Open **"Apps"** → **"Melange"** (or the gear in the catalog) and press **"Send the log"**. In the catalog and the MELANGE tab the same item is also the last one in the **POP UP** menu.
 
@@ -244,7 +244,7 @@ From a phone: on the settings page open **"Log"**, write what happened if you li
 
 The log is kept for 30 days; only the developer can read it by the code.
 
-**What is in the log:** the Melange version, the Dune model and firmware, the selected AIOStreams, JacRed and TorrServer servers, what Melange did since the Dune was last switched on (which movies were opened, how many releases came, errors) and the end of the Dune shell log.
+**What is in the log:** the Melange version, the Dune model and firmware, the selected AIOStreams, JacRed and TorrServer servers, what Melange did since the Dune was last switched on (which movies were opened, how many releases came, errors), the end of the Dune shell log, and why the Dune last rebooted, with the kernel's message about the crash if there was one.
 
 **What is hidden:** the serial number, MAC and IP addresses, names of computers on your home network, keys, passwords, tokens, the logins of network folders (SMB), the addresses of AIOStreams configs and of your own servers (JacRed, AIOStreams, TorrServer, torrent clients), playback links with Debrid tokens. Other links keep only the server.
 
