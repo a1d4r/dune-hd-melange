@@ -66,6 +66,9 @@ class MelTv
     // Of the same reading: the line "melange:tv = melange", our item of the top menu (topmenu.php) mapped.
     /** @var bool */
     public static $tm = false;
+    // Of the same reading: the line "shell_ext:tv = melange", Melange the TV application.
+    /** @var bool */
+    public static $app = false;
     // The flag set in the operation that started at Mel::$t0: not again in it.
     /** @var float */
     public static $flagged_t0 = -1.0;
@@ -135,6 +138,7 @@ function mel_tv_mapped()
     MelTv::$mapped = preg_match('/^[ \t]*[^=\s][^=\r\n]*=[ \t]*' . MEL_PLUGIN . '[ \t]*\r?$/m', $text) === 1;
     MelTv::$tm = preg_match('/^[ \t]*' . MEL_PLUGIN . ':' . MEL_TV_EPF . '[ \t]*=[ \t]*' . MEL_PLUGIN . '[ \t]*\r?$/m',
         $text) === 1;
+    MelTv::$app = preg_match('/^[ \t]*shell_ext:' . MEL_TV_EPF . '[ \t]*=[ \t]*' . MEL_PLUGIN . '[ \t]*\r?$/m', $text) === 1;
     MelTv::$mapped_t0 = Mel::$t0;
     return MelTv::$mapped;
 }
@@ -148,6 +152,16 @@ function mel_tv_tm_mapped()
 {
     mel_tv_mapped();
     return MelTv::$tm;
+}
+
+// Melange the TV application: the line "shell_ext:tv = melange" of the reading of mel_tv_mapped.
+/**
+ * @return bool
+ */
+function mel_tv_app()
+{
+    mel_tv_mapped();
+    return MelTv::$app;
 }
 
 // The flag for the shell to call the update_action again (mel_tv_update): <tmp_dir>/update_epfs_if_needed_flag
@@ -654,8 +668,8 @@ function mel_tv_lang_log($in)
 // application): each EPF (mel_tv_views) to both directories, its .no_internet.json (the same rows: they
 // need no network) to the flash one, then rows_menu_config.json there (mel_tv_menu_put), each only if
 // it changed. Never the flag update_epfs_if_needed_flag here: the shell would call this again and again.
-// The answer status, the chain of the item MELANGE of the top menu before it when it wants an action (mel_tm_sync). No
-// item mapped to Melange (mel_tv_mapped): nothing written.
+// The answer status, the chain of the item MELANGE of the top menu before it when it wants an action (mel_tm_sync); the
+// move out of "TV" due (mel_tm_mig_go): its action instead. No item mapped to Melange (mel_tv_mapped): nothing written.
 /**
  * @param stdClass $in
  * @return MelAction
@@ -673,7 +687,8 @@ function mel_tv_update($in)
     mel_log(sprintf('%s%s, %.0f ms', $what, mel_tv_write($lang), (microtime(true) - $t0) * 1000));
     // The shell takes rows_menu_config.json of the sub-items by its mtime, as of Global TV: no menu read anew for them. The
     // item MELANGE of the top menu (the switch, topmenu.php): its chain before status, only when it wants an action.
-    return mel_tm_sync($status, 'update', $in, mel_tm_want());
+    $move = mel_tm_mig_go();
+    return $move !== null ? $move : mel_tm_sync($status, 'update', $in, mel_tm_want());
 }
 
 // Each EPF (mel_tv_views) of $lang to both directories of mel_tv_dirs (tmp_dir one there), its .no_internet.json (the
@@ -943,6 +958,9 @@ function mel_tv_timer($in)
         mel_log("$what: " . ($d['tmp'] === '' ? 'no tmp_dir_path' : 'not in epf_mapping.txt') . ', nothing asked');
         return mel_tv_status();
     }
+    // The move out of "TV" due (topmenu_sw.php): the update_action does it, the flag only from here.
+    if (mel_tm_mig_due())
+        mel_tv_flag('topmenu: move');
     // Before the requests: Mel::$settings are of the start of the operation, the page may save meanwhile.
     $lang = mel_tv_lang($in);
     $state = mel_tv_timer_state($lang);

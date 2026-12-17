@@ -8,6 +8,11 @@
 // --- The switch of the plugin: the places are an input of Melange after a save (mel_tm_input, the tick of the settings
 // screen with it), the update_action (mel_tv_update: each call, the firmware menu by its hash) and the timer (mel_tv_timer:
 // at a change of its state only the flag, mel_tm_need).
+// The move out of "TV" once (mel_tm_mig_*, below): Melange the TV application before this version goes to its item.
+
+// The mark of the move in data_dir, one word: no (none), due (the next update_action moves), sent (the action of shell_ext
+// went, mel_tm_mig_go), done (its callback came, mel_tm_mig_done).
+define('MEL_TM_MIG', 'topmenu_migrate');
 
 class MelTm
 {
@@ -23,6 +28,9 @@ class MelTm
     // The key "done already" went to the log for: once a key.
     /** @var string|null */
     public static $told = null;
+    // The word of MEL_TM_MIG as known in this php_server (mel_tm_mig_seen); null: not read yet.
+    /** @var string|null */
+    public static $mig = null;
 }
 
 // The settings screen opened: its first tick checks whatever the settings (mel_tm_input).
@@ -270,4 +278,153 @@ function mel_tm_vod($a)
             return true;
     }
     return false;
+}
+
+// --- The move out of "TV" (decision 4 of the spec): Melange the TV application before the update goes to its item MELANGE,
+// "TV" left empty ("Press ENTER to choose a TV application"), once. Then never "TV" unset again: chosen there again, the
+// rows are in both.
+
+// At the start of an operation (main.php): the mark MEL_TM_MIG read once a php_server, nothing more then; none - the
+// decision, the mark written. due: the line "shell_ext:tv = melange" (mel_tv_app) and MEL_TV_TILES_FILE in data_dir
+// (written by each update_action of 0.59.0 or newer while Melange is the TV application, so before this version: a new
+// install chose "TV" with no such file), our item can be shown (mel_tm_can), wanted (no topmenu_off) and put in
+// (mel_tm_state not failed: "TV" unset with no item would lose Melange of both). Else no, the line of the log only
+// for the TV application. sent read from the file: the callback never came, a line of the log.
+/**
+ * @return void
+ */
+function mel_tm_mig_seen()
+{
+    if (MelTm::$mig !== null)
+        return;
+    $dir = mel_data_dir();
+    if ($dir === '')
+        return;
+    $f = "$dir/" . MEL_TM_MIG;
+    clearstatcache();
+    if (is_file($f))
+    {
+        MelTm::$mig = trim(strval(file_get_contents($f, false, null, 0, 16)));
+        if (MelTm::$mig === 'sent')
+            mel_log('topmenu: move: sent, no callback came, none again');
+        return;
+    }
+    if (!mel_tv_app())
+    {
+        mel_tm_mig_put('no', '');
+        return;
+    }
+    $why = '';
+    if (!mel_tm_can())
+        $why = 'firmware r' . mel_fw_r();
+    else if (!is_file("$dir/" . MEL_TV_TILES_FILE))
+        $why = 'no ' . MEL_TV_TILES_FILE . ': chosen with this version';
+    else if (mel_tm_off($dir))
+        $why = MEL_TM_OFF;
+    else
+    {
+        $s = mel_tm_state($dir);
+        if ($s['state'] === 'failed')
+            $why = "the item can not be put in: {$s['why']}";
+    }
+    mel_tm_mig_put($why === '' ? 'due' : 'no', $why === '' ? 'the TV application before the update' : $why);
+}
+
+// The mark $word, in memory whatever the file; $why: the line of the log ('' none).
+/**
+ * @param string $word
+ * @param string $why
+ * @return void
+ */
+function mel_tm_mig_put($word, $why)
+{
+    MelTm::$mig = $word;
+    $ok = mel_write_file(mel_data_dir() . '/' . MEL_TM_MIG, $word);
+    if ($why !== '' || !$ok)
+        mel_log("topmenu: move: $word" . ($why !== '' ? ", $why" : '') . ($ok ? '' : ', the mark not written'));
+}
+
+/**
+ * @return bool
+ */
+function mel_tm_mig_due()
+{
+    return MelTm::$mig === 'due';
+}
+
+// The update_action when due: our item in (mel_tm_add; the EPF the update wrote already), topmenu true in
+// settings.json, the mark sent, then the action of shell_ext (mel_tm_unset). null - no move (the mark no; "TV" not
+// Melange now, no item, the settings or the mark not written: "TV" kept), the answer of the switch then.
+/**
+ * @return MelAction|null
+ */
+function mel_tm_mig_go()
+{
+    if (!mel_tm_mig_due())
+        return null;
+    $dir = mel_data_dir();
+    $why = !mel_tm_can() ? 'firmware r' . mel_fw_r() : (!mel_tv_app() ? 'not the TV application now' :
+        (mel_tm_off($dir) ? MEL_TM_OFF : ''));
+    $file = $why === '' ? mel_tm_add() : '';
+    if ($why === '' && ($file === 'failed' || !mel_tm_has()))
+        $why = "our item not put in ($file)";
+    $s = $why === '' ? mel_settings_read($dir, $why) : null;
+    if ($s !== null && $why === '')
+    {
+        $s['topmenu'] = true;
+        $why = mel_settings_write($s) ? '' : 'settings.json not written';
+    }
+    if ($why !== '')
+    {
+        mel_tm_mig_put('no', $why . ', "TV" kept');
+        return null;
+    }
+    // In memory too: the operation goes on with them, its settings.json seen (no flag of it, mel_tv_settings_seen).
+    Mel::$settings['topmenu'] = true;
+    MelTv::$sig = mel_settings_sig();
+    if (!mel_write_file("$dir/" . MEL_TM_MIG, 'sent'))
+    {
+        MelTm::$mig = 'no';
+        mel_log('topmenu: move: no, the mark sent not written, "TV" kept');
+        return null;
+    }
+    MelTm::$mig = 'sent';
+    mel_log("topmenu: move: sent, item $file, topmenu saved, apply_tv_configuration _unset of shell_ext");
+    return mel_tm_unset();
+}
+
+// "TV" unset as by its dialog ("Not set"): the public action apply_tv_configuration of shell_ext, its params strings.
+// shell_ext runs next_action as the post_action of its own answer, so in its name (main_entry_handler.php r25
+// apply_tv_configuration): a plugin_update_epf_mapping there would be "shell_ext:tv" - only our callback topmenu_done,
+// which maps our item (as the probe on the device, experiments/topmenu_probe).
+/**
+ * @return MelAction
+ */
+function mel_tm_unset()
+{
+    $done = array(GuiAction::handler_string_id => PLUGIN_HANDLE_USER_INPUT_ACTION_ID, GuiAction::caption => null,
+        GuiAction::data => null, GuiAction::plugin_name => MEL_PLUGIN,
+        GuiAction::params => array('handler_id' => 'aio', 'control_id' => 'topmenu_done'));
+    return array(GuiAction::handler_string_id => PLUGIN_HANDLE_USER_INPUT_ACTION_ID, GuiAction::caption => null,
+        GuiAction::data => null, GuiAction::plugin_name => 'shell_ext',
+        GuiAction::params => array('handler_id' => 'entry', 'control_id' => 'apply_tv_configuration', 'tv_supplier' => '_unset',
+            'next_action' => strval(json_encode($done))));
+}
+
+// The callback topmenu_done after "TV" unset: the mark done, then the switch (mel_tm_sync: epf_mapping tv -> melange,
+// reload_topmenu, status) - a new try whatever was sent before. Not sent: status.
+/**
+ * @param stdClass $in
+ * @return MelAction
+ */
+function mel_tm_mig_done($in)
+{
+    if (MelTm::$mig !== 'sent')
+    {
+        mel_log('topmenu: move: topmenu_done, the mark ' . (MelTm::$mig === null ? 'none' : MelTm::$mig) . ', none');
+        return mel_tv_status();
+    }
+    mel_tm_mig_put('done', '"TV" ' . (mel_tv_app() ? 'still Melange' : 'unset'));
+    MelTm::$done = null;
+    return mel_tm_sync(mel_tv_status(), 'move', $in, mel_tm_want());
 }

@@ -3193,6 +3193,8 @@ function mel_handle_user_input($in)
         return mel_tv_update($in);
     if ($control === 'tv_timer')
         return mel_tv_timer($in);
+    if ($control === 'topmenu_done')
+        return mel_tm_mig_done($in);
     if (is_string($control) && strpos($control, 'card_') === 0)
         return mel_oc_input($in, $control);
     if (is_string($control) && strpos($control, 'person_') === 0)
@@ -3327,6 +3329,8 @@ class MelFw extends DunePluginFw
                 mel_settings_load();
                 mel_op_of_screen($in);
                 mel_tv_settings_seen($in);
+                // The move out of "TV": decided once (no mark), then nothing.
+                mel_tm_mig_seen();
                 mel_catv_filter_seen($in);
             }
             $op = $ctx->op_type_code;
