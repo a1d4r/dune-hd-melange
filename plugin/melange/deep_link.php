@@ -261,7 +261,10 @@ function mel_lib_win_card($mv, $left, $s, $e)
 // the card offers; one the meta has not - the place of a card opened from the catalog (mel_oc_pos). No card to open - no movie_str, no IMDb
 // and no TMDB, an id off its form, no meta and none in memory: the play_action of "Melange - watch" as it is
 // (mel_play_action: the list, else its message; no screen of an error of its own). Started by the shell with no window
-// (mel_sup_direct): that play_action too, logged so.
+// (mel_sup_direct): that play_action too, logged so. A series of a card of the Dune by its pair (mel_sup_pair; owner
+// 17.12.2026: the TMDB of the Dune, not an IMDb the parts of an anthology share): its own card by_dune
+// (mel_oc_enter_key, a key of its card of the Dune); not found on the server - the window of it, OK closes, the card
+// of the Dune under it (mel_oc_pair_ask); its meta failed - as above.
 /**
  * @param stdClass $in
  * @return MelAction
@@ -280,7 +283,19 @@ function mel_sup_card($in)
         mel_log("$tag: started with no window (play_default_directly) -> the play_action of the list");
         return mel_play_action($in);
     }
-    if (!$mv || $id === '')
+    $p = $mv ? mel_sup_pair($mv) : null;
+    if ($p && mel_oc_pair_none($p['why']))
+    {
+        mel_log("$tag: not found on the server ({$p['why']}) -> the window, the card of the Dune under it");
+        return mel_oc_pair_ask($mv['dune_id'], false);
+    }
+    if ($p && $p['why'] === '')
+    {
+        $key = mel_oc_enter_key($p['tile'], mel_catv_lang(), $mv['dune_id'], $p['g'], true);
+        $kc = array($key, MelOc::$cards[$key]);
+        mel_log("$tag: own $key by the pair of the card of the Dune");
+    }
+    else if (!$mv || $id === '')
         $kc = !$mv ? 'no movie_str' : 'no IMDb, no TMDB';
     else
         $kc = mel_dl_card_of($type, $id, $tag, $mv['dune_id'], false);
@@ -296,6 +311,33 @@ function mel_sup_card($in)
         MelOc::$cards[$key] = $card;
     }
     return mel_dl_card_open($key, $card);
+}
+
+// The series of supplier input $mv by the pair of its card of the Dune (mel_oc_pair_meta): the TMDB of the pair, else
+// the tmdbtv_id of movie_str; the IMDb of the pair, else that of movie_str when not the one the pair dropped (imdb_no).
+// A TMDB of movie_str the meta took: to the pair, before the card writes its meta there (mel_pg_link_meta drops an IMDb
+// of the pair not of that TMDB only by a TMDB of the pair). -> null: not a series, no card of the Dune, no id; else as
+// mel_oc_pair_meta.
+/**
+ * @param MelMovie $mv
+ * @return array{tile: MelCatTile, g: array{err: string, meta: MelCardMeta|null}, why: string}|null
+ */
+function mel_sup_pair($mv)
+{
+    $dune = $mv['dune_id'];
+    if (!$mv['series'] || $dune === '')
+        return null;
+    $links = mel_pg_links();
+    $l = isset($links[$dune]) ? $links[$dune] : array();
+    unset($links);
+    $tmdb = isset($l['tmdbtv']) ? $l['tmdbtv'] : (isset($mv['tmdb']) ? $mv['tmdb'] : '');
+    $imdb = isset($l['imdb']) ? $l['imdb'] : (isset($l['imdb_no']) && $l['imdb_no'] === $mv['imdb'] ? '' : $mv['imdb']);
+    $t = mel_oc_id_tile('series', $tmdb !== '' ? "tmdb:$tmdb" : $imdb);
+    $r = $t ? mel_oc_pair_meta($t, $dune, array($imdb, $tmdb)) : null;
+    if ($r && $r['why'] === '' && $tmdb !== '' && !isset($l['tmdbtv']) &&
+        mel_pg_link_put($dune, array('imdb' => $imdb, 'tmdbtv' => $tmdb, 'type' => 'series')))
+        mel_log("progress: the pair of $dune: tmdb:$tmdb of movie_str");
+    return $r;
 }
 
 // Whether the shell started the supplier with no window of "Play...": r25 plays the first item of it so (PLAY on a
