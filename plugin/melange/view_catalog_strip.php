@@ -99,6 +99,18 @@ function mel_catv_strip_tabs_shown()
     return array_values(array_diff(array_intersect(mel_catv_strip_order(), mel_cat_strip_tabs()), mel_catv_strip_off()));
 }
 
+// The types of the tabs the strip shows, in its order (mel_catv_strip_tabs_shown): "movie", "series", "folders".
+/**
+ * @return list<string>
+ */
+function mel_catv_strip_types()
+{
+    $types = array();
+    foreach (mel_catv_strip_tabs_shown() as $id)
+        $types[] = strval(substr($id, strlen('tab_')));
+    return $types;
+}
+
 // The parts the strip shows, in its order: array(the tabs, mel_catv_strip_tabs_shown; the icons, id => as of
 // mel_catv_strip_icons). Not shown: those hidden (cat_strip) and the icons not on the strip now; those keep their place
 // in the order.
@@ -441,8 +453,8 @@ function mel_catv_strip_apply($in, $from)
         return mel_error('cat_strip_not_saved');
     }
     mel_log("catalog: strip: saved ($what)");
-    $shown = mel_catv_strip_tabs_shown();
-    if (!in_array("tab_$tab", $shown, true))
-        $tab = strval(substr($shown[0], strlen('tab_')));
+    $types = mel_catv_strip_types();
+    if (!in_array($tab, $types, true))
+        $tab = $types[0];
     return mel_replace_act($tab === 'folders' ? MEL_CATV_FOLDERS : mel_catv_main_url($tab), '%tr%plugin_caption');
 }

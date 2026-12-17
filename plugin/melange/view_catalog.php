@@ -1301,8 +1301,8 @@ function mel_catv_is_folders($from)
  */
 function mel_catv_entry_tab()
 {
-    $shown = mel_catv_strip_tabs_shown();
-    return $shown ? strval(substr($shown[0], strlen('tab_'))) : 'movie';
+    $types = mel_catv_strip_types();
+    return $types ? $types[0] : 'movie';
 }
 
 // The tab of rows of $from, of "Подборки" (no type) the first shown of "Фильмы" and "Сериалы", both hidden the movies:
@@ -1311,13 +1311,13 @@ function mel_catv_entry_tab()
  * @param string $from
  * @return string
  */
-function mel_catv_anew_tab($from)
+function mel_catv_first_rows_tab($from)
 {
     $tab = mel_catv_tab($from);
     if ($tab !== '')
         return $tab;
-    $rows = array_values(array_diff(mel_catv_strip_tabs_shown(), array('tab_folders')));
-    return $rows ? strval(substr($rows[0], strlen('tab_'))) : 'movie';
+    $rows = array_values(array_diff(mel_catv_strip_types(), array('folders')));
+    return $rows ? $rows[0] : 'movie';
 }
 
 // The focus on the tab $id of the strip, as the shell takes it after a switch of the tab. The tab hidden (cat_strip; opened
@@ -3209,7 +3209,7 @@ function mel_catv_retry($from)
     MelCat::$empty = array();
     // MelCat::$slow stays: the order of the requests alone (mel_catv_open).
     MelCat::$down = 0;
-    return mel_replace_act(mel_catv_main_url(mel_catv_anew_tab($from), substr(mel_rid(), 0, 8)), mel_tr(mel_catv_lang(), 'cat_title'));
+    return mel_replace_act(mel_catv_main_url(mel_catv_first_rows_tab($from), substr(mel_rid(), 0, 8)), mel_tr(mel_catv_lang(), 'cat_title'));
 }
 
 // The listing of rid $rid out of memory, the marks of its "Show all" with it.
