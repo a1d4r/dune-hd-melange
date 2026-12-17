@@ -199,12 +199,13 @@ function mel_cgi_mask_shell($s)
         'auto applying wifi password ',
         'DEBUG wcfg_password: ',
         'setting wifi network \(',
-        // PPPoE: init_network.sh, auth '<login>:<password>'.
-        '(?<![A-Za-z0-9_])auth \'',
     );
     $steps = array_merge(array(
         // First: a long login leaves a short line to the steps below.
         array('~(' . implode('|', $login) . ')[^\r\n]++~', '$1<…>'),
+        // PPPoE: init_network.sh, auth '<login>:<password>'. Apart from $login, on a line with "auth '" only (one more
+        // alternative there cost every line); the rest of a line goes in both, so the result is the same.
+        array('~((?<![A-Za-z0-9_])auth \')[^\r\n]++~', '$1<…>', '~auth \'~'),
         // smbtree and smbclient (r22 "DEBUG ==> starting command '%s'", r24/r25 "smb D: (%s) %s", nf_check.sh):
         // -U login%password at any place of the arguments.
         array('~ -U [^\r\n]++~', ' -U <…>', '~smbtree|smbclient~'),
