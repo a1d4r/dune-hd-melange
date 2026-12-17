@@ -229,7 +229,8 @@ function mel_tm_input($in, $a)
 // over it - the ticks and buttons of the waits, the end of the player, the next episode and its choice): the settings
 // screen (setup*, its tick too), the catalog (cat_*: not the focus move cat_info nor its tick), "Что посмотреть" (pick_*:
 // not its tick), the own card (card_*: not card_finish, GUI_EVENT_MENU_PLAYBACK_FINISH of mel_oc_acts - back from the
-// player; the only card_* of an event of the player), "Подборки" (coll_*), a person (person_*), the own inputs of a list
+// player, the only card_* of an event of the player; nor its tick card_load: whether it ticks under the player is not
+// seen on the device; of the ticks only setup_tick, kept off under an overlay by kit_ovl), "Подборки" (coll_*), a person (person_*), the own inputs of a list
 // (mel_gc_own) and its screen of the seasons (gc_chosen, lp_chosen). Not the update_action and the timer: their own.
 /**
  * @param string $c
@@ -244,7 +245,7 @@ function mel_tm_input_of($c)
     if (strpos($c, 'pick_') === 0)
         return $c !== 'pick_tick';
     if (strpos($c, 'card_') === 0)
-        return $c !== 'card_finish';
+        return $c !== 'card_finish' && $c !== 'card_load';
     if (strpos($c, 'coll_') === 0 || strpos($c, 'person_') === 0)
         return true;
     return in_array($c, array_merge(mel_gc_own(), array('gc_chosen', 'lp_chosen')), true);
