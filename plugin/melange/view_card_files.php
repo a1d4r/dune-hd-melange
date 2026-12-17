@@ -4,13 +4,13 @@
 // of all its files on the disk (mel_lib_title_files: read anew at the open), one line a file: the check "watched"
 // in a column at the left (the column only when a line has one), the plate of its quality, its file name (cut in the
 // middle), «S1 E3» of a file of an episode of the card, its size; the bar of the progress under the line of an episode
-// begun. ENTER on a line: a file of an episode of the card plays as that episode (card_lib_copy of its copy: the
+// begun and of the current copy of the movie begun. ENTER on a line: a file of an episode of the card plays as that episode (card_lib_copy of its copy: the
 // history, «Продолжить», the playlist, the markers, the next ones of its folder), a copy of the movie of the card as
 // that copy; any other file (a bonus, a file of no number, a movie file on the card of a series) alone, from its start,
 // not linked to the card (card_lib_files with its copy: no recent_uid). RETURN: the close, the card as it was.
 // Needs library.php (mel_lib_title_has, mel_lib_title_files, mel_lib_start, mel_lib_se), playback_lib.php
 // (mel_lib_play, mel_lib_gone), view_card.php (mel_oc_scr_of, mel_oc_strip_on, mel_oc_watch_in, mel_oc_layout),
-// view_card_lib.php (mel_lib_copy_parts, mel_oc_lib_ep_cur), view_card_libwin.php (mel_lib_tails, mel_lib_cut_mid),
+// view_card_lib.php (mel_lib_copy_parts, mel_oc_lib_ep_cur, mel_oc_lib_cur), continue.php (mel_cp_badge), view_card_libwin.php (mel_lib_tails, mel_lib_cut_mid),
 // view_card_series.php (mel_oc_ep, mel_oc_prog, mel_oc_def_e), kit_win.php (MelKit::pick), kit_ovl.php, view_gcomps.php
 // (mel_gc_plural), view_ts_files.php (MEL_TSF_CHECK_W), main.php (mel_input, mel_log, mel_tr, mel_movie).
 // PHP 5.3.6, firmware API only. Types in the PHPDoc (MelCfFile, MelCfItem, MelCfWin): phpstan-types.neon of the
@@ -49,8 +49,10 @@ function mel_cf_menu_items($key, $c, $l, $pos)
 //   s, e   the episode of ep (-1 else);
 //   k      the id of the copy OK plays: of ep and movie the copy of the card of that id, else of that hash (one of
 //          mirrors), of file its own;
-//   done   ep watched (mel_oc_prog of the history of the card, prog of the layout); share - ep begun, not watched: the
-//          part played (0 none);
+//   done   ep watched (mel_oc_prog of the history of the card, prog of the layout), movie - the movie watched; share -
+//          ep begun, not watched: the part played (0 none); movie - only the current copy (mel_oc_lib_cur: of the latest
+//          record of a copy) of the movie begun: as the window of the copies (mel_lib_win_open: the badge of the history
+//          by hid of the layout, mel_cp_badge);
 //   dir    its folder to show when the files are in several: the folder of its path less the start common to them all
 //          (mel_lib_tails), none left - the name of its folder, at the root of the folder of the library its caption.
 // The layout: nav of the card, else made (mel_oc_layout). Logged: the count.
@@ -83,6 +85,18 @@ function mel_cf_win_items($key, $c)
             $mov[$cp['hash']] = array(-1, -1, array(), $cp['cid']);
         $mov[$cp['hash']][2][$cp['cid']] = 1;
     }
+    $mdone = false;
+    $mshare = 0.0;
+    $mcur = '';
+    if ($mov)
+    {
+        $b = mel_cp_badge($l['hid'], 'movie');
+        $mdone = $b && $b['watched'] && $b['e'] < 0;
+        if ($b && !$b['watched'] && !$b['next'] && $b['e'] < 0 && $b['len'] > 0)
+            $mshare = min(1.0, $b['pos'] / $b['len']);
+        $cp = mel_oc_lib_cur($l['lib'], $l['hid']);
+        $mcur = $cp ? $cp['cid'] : '';
+    }
     $tails = mel_lib_tails($files, false);
     $out = array();
     foreach ($files as $f)
@@ -105,6 +119,11 @@ function mel_cf_win_items($key, $c)
         {
             $done = $pr[2];
             $share = !$done && $pr[0] > 0 && $pr[1] > 0 ? min(1.0, $pr[0] / $pr[1]) : 0.0;
+        }
+        if ($kind === 'movie')
+        {
+            $done = $mdone;
+            $share = $k === $mcur ? $mshare : 0.0;
         }
         $dir = mel_ts_dirname($tails[$f['cid']]);
         if ($dir === '')
