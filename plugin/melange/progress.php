@@ -318,7 +318,7 @@ if (!defined('MEL_CW_SLACK'))
  */
 function mel_cw_path()
 {
-    $tmp = mel_pg_bg_tmp();
+    $tmp = mel_tmp_dir();
     return $tmp !== '' ? "$tmp/" . MEL_CW_FILE : '';
 }
 

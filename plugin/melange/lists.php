@@ -16,7 +16,7 @@ define('MEL_LIST_RECS', 20);
  */
 function mel_list_rec_path($rid)
 {
-    $dir = mel_pg_bg_tmp();
+    $dir = mel_tmp_dir();
     return $dir !== '' && preg_match('/^[0-9a-f]{12}$/D', $rid) ? "$dir/list_$rid.json" : '';
 }
 

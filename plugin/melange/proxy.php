@@ -53,7 +53,7 @@ define('MEL_PX_EXO', '|||dune_params|||engine:1');
  */
 function mel_px_tmp()
 {
-    $tmp = mel_pg_bg_tmp();
+    $tmp = mel_tmp_dir();
     if ($tmp === '')
         return '';
     $d = "$tmp/" . MEL_PX_DIR;

@@ -1799,7 +1799,7 @@ function mel_relist_screen($st, $s, $e, $cur, $tag, $log_old, $title, $erase)
  */
 function mel_movie_path($key)
 {
-    $dir = mel_pg_bg_tmp();
+    $dir = mel_tmp_dir();
     return $dir !== '' ? "$dir/movie_$key.json" : '';
 }
 

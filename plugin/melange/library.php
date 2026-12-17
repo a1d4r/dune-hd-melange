@@ -3083,7 +3083,7 @@ function mel_lib_here($copy, $mkv = false, &$dur = null, $wait = MEL_LIB_HERE_S)
     if (isset($copy['hrp']))
         $mkv = false;
     $t = microtime(true);
-    $tmp = mel_pg_bg_tmp();
+    $tmp = mel_tmp_dir();
     if ($tmp === '' || (!is_dir($tmp) && !mkdir($tmp, 0755, true)))
     {
         mel_log("library: here {$copy['key']} not checked, no tmp_dir");

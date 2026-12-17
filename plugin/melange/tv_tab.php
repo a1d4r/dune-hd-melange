@@ -95,7 +95,7 @@ class MelTv
  */
 function mel_tv_dirs()
 {
-    $tmp = mel_pg_bg_tmp();
+    $tmp = mel_tmp_dir();
     return array('tmp' => $tmp === '' ? '' : "$tmp/epfs", 'flash' => getenv('FS_PREFIX') . '/flashdata/plugins_epfs/' . MEL_PLUGIN);
 }
 

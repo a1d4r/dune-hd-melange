@@ -82,7 +82,7 @@ function mel_slog_start($from)
         mel_log("slog: start from $from, the job from {$j['from']} goes on");
         return '';
     }
-    $tmp = mel_pg_bg_tmp();
+    $tmp = mel_tmp_dir();
     $cgi = isset(DuneSystem::$properties['plugin_cgi_url']) ? strval(DuneSystem::$properties['plugin_cgi_url']) : '';
     if ($tmp === '' || $cgi === '' || (!is_dir($tmp) && !mkdir($tmp, 0755, true)))
     {
