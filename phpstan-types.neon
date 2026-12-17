@@ -109,6 +109,8 @@ parameters:
         # A source with its state (mel_sources_state, source_profiles.php; the profiles of MelOpSettings).
         MelSourceState: "array{id: string, name: string, kind: string, main: bool, st: 'ok'|'key'|'conf', ready: bool}"
         MelSourcesState: 'array{list: list<MelSourceState>, order: list<int>, ready: bool, now: int}'
+        # The choice of the strip on top of the catalog, cat_strip of the settings (mel_cat_strip_ok, common.php).
+        MelStrip: 'array{order: list<string>, off: list<string>}'
         # settings.json as read (mel_settings_read, common.php).
         MelSettings: '''
             array{
@@ -141,6 +143,7 @@ parameters:
                 cat_imdb_series: int|null,
                 cat_rows: list<string>|null,
                 topmenu: bool,
+                cat_strip: MelStrip|null,
                 lampac_url: string,
                 lampac_token: string,
                 lampac_as_lampa: bool,
@@ -180,6 +183,7 @@ parameters:
                 cat_imdb_movie: int|null,
                 cat_imdb_series: int|null,
                 topmenu: bool,
+                cat_strip: MelStrip|null,
                 debrid_main: string,
                 profiles: list<MelSourceState>,
                 prof: string,

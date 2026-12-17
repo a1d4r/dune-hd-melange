@@ -300,6 +300,8 @@ function mel_cgi_save($dir, $t)
     $data['lampac_sources'] = array();
     // "Профили источников" of before v2 (no field now): as stored; mel_settings_json sets it for a version of before.
     $data['src_profiles'] = $cur['src_profiles'];
+    // The strip of the catalog (cat_strip): set on the Dune only, no field - as stored.
+    $data['cat_strip'] = $cur['cat_strip'];
     // The rows not changed on the page (posted as it came, cat_rows_was): the stored ones stay, the
     // dialog of the rows on the Dune may have changed them since. No cat_rows_was: a form of before.
     if (isset($_POST[$f['cat_rows_was']['name']]) && $v['cat_rows'] === $v['cat_rows_was'])

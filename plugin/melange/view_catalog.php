@@ -1312,11 +1312,55 @@ function mel_catv_strip_icons()
         'tab_setup' => array('setup_menu', MEL_CATV_ICONS . MEL_CATV_ICON_SETUP, 232));
 }
 
+// All the parts of the strip in the order of the choice of the user (cat_strip; none: the factory one, mel_cat_strip_ids):
+// a part not in it (one of a new version) right after the part before it in the factory order, the first one first.
+/**
+ * @return list<string>
+ */
+function mel_catv_strip_order()
+{
+    $ids = mel_cat_strip_ids();
+    $s = Mel::$settings['cat_strip'];
+    if ($s === null)
+        return $ids;
+    $out = $s['order'];
+    foreach ($ids as $k => $id)
+    {
+        if (!in_array($id, $out, true))
+            array_splice($out, $k > 0 ? intval(array_search($ids[$k - 1], $out, true)) + 1 : 0, 0, array($id));
+    }
+    return $out;
+}
+
+// The parts the strip shows, in its order (mel_catv_strip_order): array(the tabs, the icons). Not shown: those hidden
+// (cat_strip) and the icons not on the strip now (mel_catv_strip_icons); those keep their place in the order.
+/**
+ * @return array{list<string>, list<string>}
+ */
+function mel_catv_strip_layout()
+{
+    $tabs = array_slice(mel_cat_strip_ids(), 0, 3);
+    $icons = mel_catv_strip_icons();
+    $off = Mel::$settings['cat_strip'] !== null ? Mel::$settings['cat_strip']['off'] : array();
+    $out = array(array(), array());
+    foreach (mel_catv_strip_order() as $id)
+    {
+        if (in_array($id, $off, true))
+            continue;
+        if (in_array($id, $tabs, true))
+            $out[0][] = $id;
+        elseif (isset($icons[$id]))
+            $out[1][] = $id;
+    }
+    return $out;
+}
+
 // The strip of the main screen of the tab $tab: its title row, a focusable row of GComps and a
 // gap. With the panel of titles on, a row without a title before the rows with one hangs the
-// screen, so the strip has a title and a group as a row of posters. Its parts: the tabs as text,
-// the open one underlined, and the icons of the shell, all focusable; the margins of the frame
-// leave ~15 px at the sides of a word or a glyph and 7-9 px above and below.
+// screen, so the strip has a title and a group as a row of posters. Its parts (those shown, in the order of
+// mel_catv_strip_layout): the tabs as text from the left, the open one underlined, and the icons of the shell to the
+// right edge, all focusable; the margins of the frame leave ~15 px at the sides of a word or a glyph and 7-9 px above
+// and below.
 /**
  * @param string $tab
  * @param string $lang
@@ -1326,25 +1370,31 @@ function mel_catv_strip_rows($tab, $lang)
 {
     $defs = array();
     $items = array();
+    list($shown, $shown_icons) = mel_catv_strip_layout();
+    $keys = array('tab_movie' => 'cat_tab_movies', 'tab_series' => 'cat_tab_series', 'tab_folders' => 'cat_tab_folders');
     // A label of 38 px is 38 high, the caps from 6 down to the baseline at 33: the baseline at
-    // 83, ~150 of the screen as the native menu. "Series" 46 px right of the box of "Movies",
-    // the words ~50 apart as in the native menu, in any language.
-    foreach (array('movie' => 'cat_tab_movies', 'series' => 'cat_tab_series', 'folders' => 'cat_tab_folders') as $type => $key)
+    // 83, ~150 of the screen as the native menu. The first tab at 128, the next 46 px right of the box of the one
+    // before, the words ~50 apart as in the native menu, in any language.
+    foreach ($shown as $k => $id)
     {
-        $id = "tab_$type";
-        $caption = mel_tr($lang, $key);
-        $geom = $type === 'movie' ? mel_gc_at(-1, -1, 128, 50) : mel_gc_geom(-1, -1, mel_gc_next_right(46));
-        $def = mel_gc_ttf($id, $geom, $caption, MEL_CATV_TAB_PX, $type === $tab ? MEL_CATV_TITLE_COLOR : MEL_CATV_TEXT_COLOR);
+        $caption = mel_tr($lang, $keys[$id]);
+        $geom = $k === 0 ? mel_gc_at(-1, -1, 128, 50) : mel_gc_geom(-1, -1, mel_gc_next_right(46));
+        $def = mel_gc_ttf($id, $geom, $caption, MEL_CATV_TAB_PX, $id === "tab_$tab" ? MEL_CATV_TITLE_COLOR : MEL_CATV_TEXT_COLOR);
         $def[GComponentDef::focusable_def] = mel_catv_strip_focusable(array(16, 4, 16, 8));
         $defs[] = $def;
         $items[] = array(GCompItemDef::type => GCOMP_ITEM_REGULAR, GCompItemDef::id => $id,
             GCompItemDef::caption => $caption, GCompItemDef::icon_url => null);
     }
-    // The line under the open tab: as wide as its word, 3 px under the baseline, inside the frame.
-    $defs[] = mel_gc_rect(mel_gc_geom(0, 4, mel_gc_align(0, 36, true, false, 0, 0, 0, 0, "tab_$tab")), MEL_CATV_UNDERLINE);
-    // The icons (mel_catv_strip_icons) 75 apart as the native ones, from the right: the gear
+    // The line under the open tab: as wide as its word, 3 px under the baseline, inside the frame. The open tab hidden:
+    // none (an align to an id of no part was never seen on the shell).
+    if (in_array("tab_$tab", $shown, true))
+        $defs[] = mel_gc_rect(mel_gc_geom(0, 4, mel_gc_align(0, 36, true, false, 0, 0, 0, 0, "tab_$tab")), MEL_CATV_UNDERLINE);
+    // The icons (mel_catv_strip_icons) 75 apart as the native ones, from the right: the last one
     // ends at 1660, its frame at 1670.
-    $icons = mel_catv_strip_icons();
+    $all = mel_catv_strip_icons();
+    $icons = array();
+    foreach ($shown_icons as $id)
+        $icons[$id] = $all[$id];
     $i = 0;
     $n = count($icons);
     foreach ($icons as $id => $t)

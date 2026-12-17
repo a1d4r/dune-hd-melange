@@ -214,6 +214,7 @@ class Mel
     // 'cat_rows' - the rows of the catalog chosen on the page, the argument of mel_cat_user_rows.
     // 'cat_logo' - the same of the settings, as stored. 'cat_rating' - the same: mel_catv_title_item. 'cat_age' - the
     // same: mel_ht_now; 'cat_imdb_movie', 'cat_imdb_series' too. 'topmenu' - the same: mel_tm_want.
+    // 'cat_strip' - the same: mel_catv_strip_layout.
     // 'debrid_main' - the main Debrid service (mel_debrid_main_read): of a file cached on
     // several, the copy of it plays (mel_list_state, mel_play); '' - the first in the reply.
     // 'profiles' - the source profiles (v2) in their order for MENU of a list: the list of mel_sources_state (id, name,
@@ -230,6 +231,7 @@ class Mel
         'pw' => array(), 'ts' => MEL_TS_DEFAULT, 'ts_auth' => '', 'ts_save' => false, 'markers' => true, 'markers_exact' => false, 'no_color_keys' => false, 'no_torrents' => false, 'aio' => '', 'own' => false,
         'hosts' => array(), 'sort' => 'aio', 'sort_rev' => false, 'cat_rows' => null, 'cat_logo' => true,
         'cat_rating' => false, 'cat_age' => null, 'cat_imdb_movie' => null, 'cat_imdb_series' => null, 'topmenu' => false,
+        'cat_strip' => null,
         'debrid_main' => '', 'profiles' => array(), 'prof' => '', 'lp_prof' => '', 'main' => '', 'ready' => false, 'made' => null, 'lp' => '',
         'lp_src' => array(),
         'lp_auth' => array('token' => '', 'lampa' => false, 'uid' => ''));
@@ -1247,6 +1249,7 @@ function mel_op_settings($s, $rel = '', $lp = '')
         'cat_imdb_movie' => $s['cat_imdb_movie'],
         'cat_imdb_series' => $s['cat_imdb_series'],
         'topmenu' => $s['topmenu'],
+        'cat_strip' => $s['cat_strip'],
         'debrid_main' => mel_debrid_main_read(mel_data_dir()),
         'profiles' => $state['list'],
         'prof' => $rel >= 0 ? $s['profiles'][$rel]['id'] : '',
