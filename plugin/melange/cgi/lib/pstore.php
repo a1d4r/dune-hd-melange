@@ -49,10 +49,13 @@ function mel_cgi_pstore_is_noise($t)
 // BtGatt, bt_) the names of networks and devices: the value of id_str=, what is in quotes "…" or URL-encoded ones
 // (%22…%22, %5C%22…%5C%22), the name after "name" (Bluetooth); the name of a film of a magnet or a URL (dn=);
 // //host/share and \\host\share; a key after apikey, token, key, secret, password and a space (8 chars at least,
-// a digit and a letter in it). A regex that fails -> the line hidden (mel_cgi_mask_run).
+// a digit and a letter in it; before the mask of the shell logs: it sees the tag "TokenManager:" as k: v and takes
+// the key word for its value). A regex that fails -> the line hidden (mel_cgi_mask_run).
 function mel_cgi_pstore_mask($line, $m, $pmsg)
 {
-    $s = mel_cgi_log_mask_line($line, $m, true);
+    $s = mel_cgi_log_mask_line(!$pmsg ? $line : mel_cgi_mask_run($line, array(array(
+        '~((?<![A-Za-z0-9_\-])(?:api[_-]?key|token|key|secret|passw(?:or)?d)[ \t]++)' .
+        '(?=[A-Za-z0-9_.\-]{0,200}[0-9])(?=[A-Za-z0-9_.\-]{0,200}[A-Za-z])[A-Za-z0-9_.\-]{8,}+~i', '$1<…>'))), $m, true);
     $steps = array(array('~(ssid)[^\r\n]*+~i', '$1 <…>'));
     $net = '~wifi|wpa_supplicant|ConnectivityService|NetworkInfo|ClientModeImpl|NetworkMonitor|Bluetooth|BtGatt|bt_~i';
     if ($pmsg)
@@ -69,8 +72,6 @@ function mel_cgi_pstore_mask($line, $m, $pmsg)
                 '~Bluetooth|BtGatt|bt_~i'),
             array('~((?<![A-Za-z0-9_])dn=)[^&\s"\']++~i', '$1<…>'),
             array('~(?<![A-Za-z0-9+.:/\\\\-])(//|\\\\\\\\)[A-Za-z0-9][^\s/\\\\]{0,253}+[/\\\\][^\r\n]*+~', '$1<…>'),
-            array('~((?<![A-Za-z0-9_\-])(?:api[_-]?key|token|key|secret|passw(?:or)?d)[ \t]++)' .
-                '(?=[A-Za-z0-9_.\-]{0,200}[0-9])(?=[A-Za-z0-9_.\-]{0,200}[A-Za-z])[A-Za-z0-9_.\-]{8,}+~i', '$1<…>'),
         ));
     return mel_cgi_mask_run($s, $steps);
 }
@@ -159,8 +160,9 @@ function mel_cgi_pstore_read($fp, $filter, $panic, $max)
 
 // The section of the file $name of pstore ($dir), opened by mel_cgi_log_fopen at its last MEL_CGI_SHELL_LOG_MAX bytes:
 // "pstore/<name>: N bytes", the line of what is taken (of dmesg: the header of the record of ramoops, "Panic#2 Part1",
-// the first line of the file, if any; where the panic starts, "in the last 1 MB" of a file cut), a blank one, the
-// lines (mel_cgi_pstore_read; $kind dmesg, console or pmsg), masked (mel_cgi_pstore_mask); no file ->
+// the first line of the file, if any; where the panic starts or that there is none, "in the last 1 MB" of a file cut,
+// "no line break in the last 1 MB"), a blank one, the lines (mel_cgi_pstore_read; $kind dmesg, console or pmsg),
+// masked (mel_cgi_pstore_mask); no file ->
 // "pstore/<name>: нет файла", not readable -> "… не читается". -> the bytes of the lines taken (before the mask).
 function mel_cgi_pstore_file($dir, $name, $kind, $max, $m, $out)
 {
@@ -181,6 +183,7 @@ function mel_cgi_pstore_file($dir, $name, $kind, $max, $m, $out)
     $hdr = $kind === 'dmesg' && preg_match('~^(?:Panic|Oops|Emergency|Restart|Halt|Poweroff)#[0-9]{1,4} Part[0-9]{1,4}\z~',
         trim($first)) ? trim($first) . '; ' : '';
     $kb = round(mel_cgi_pstore_tail_max($max) / 1024) . ' KB';
+    $mb = round(MEL_CGI_SHELL_LOG_MAX / 1048576) . ' MB';
     $nl = count($head) + count($tail);
     $lines = $nl . ($nl === 1 ? ' line' : ' lines') . ", $bytes bytes; memory dumps left out";
     if ($kind === 'pmsg')
@@ -188,10 +191,10 @@ function mel_cgi_pstore_file($dir, $name, $kind, $max, $m, $out)
     elseif ($kind === 'console')
         $why = "the last $kb, memory dumps left out";
     elseif ($start_line)
-        $why = "the panic from line $start_line of $n" .
-            ($cut1 ? ' in the last ' . round(MEL_CGI_SHELL_LOG_MAX / 1048576) . ' MB' : '') . ", $lines";
+        $why = "the panic from line $start_line of $n" . ($cut1 ? " in the last $mb" : '') . ", $lines";
     else
-        $why = "no panic lines; the last $kb, $lines";
+        $why = ($cut1 === 2 ? "no line break in the last $mb" : 'no panic lines' . ($cut1 ? " in the last $mb" : '')) .
+            "; the last $kb, $lines";
     mel_cgi_log_put($out, "\npstore/$name: $size bytes\n($hdr$why)\n\n");
     foreach ($head as $line)
         mel_cgi_log_line_put($out, mel_cgi_pstore_mask($line, $m, $kind === 'pmsg'));

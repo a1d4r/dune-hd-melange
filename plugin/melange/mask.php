@@ -198,7 +198,10 @@ function mel_mask_cred($s)
             $j += 2;
         }
         // A share at "host:port" ("smb://nas:445/a@2020.mkv"): no userinfo, the URL left to the rules of the addresses.
-        $end = $share && preg_match('~^[^:@/\\\\\r\n]*+:[0-9]{1,5}(?=\\\\?/|[\s"\']|\z)~', $seg) ? 0 :
+        // Not a port: up to 5 digits, a "/", then an "@" with a server and a "/" after it ("smb://john:1234/x@nas/a"):
+        // a password with a "/".
+        $end = $share && preg_match('~^[^:@/\\\\\r\n]*+:[0-9]{1,5}(?=[\s"\']|\z|\\\\?/' .
+            '(?![^\s"\'\r\n]{0,255}?@[^\s"\'@/\\\\\r\n]{0,255}+\\\\?/))~', $seg) ? 0 :
             strcspn($seg, $share ? "\r\n" : "/?#\\ \t\"'\r\n");
         $at = strrpos(substr($seg, 0, $end), '@');
         $parts[$j] = $at !== false ? '***:***@' . substr($seg, $at + 1) : $seg;

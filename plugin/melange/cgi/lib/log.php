@@ -160,10 +160,10 @@ function mel_cgi_boot()
 // A line of shell.log, after mel_mask_secrets, with the home network and the
 // box hidden: the serial number of the Dune, MACs, network URLs
 // and IPs (mel_mask_net_steps of mask.php: IPv6 but ::1, IPv4 but 127.0.0.1), names of LAN hosts of
-// the net scanner, values of auth/serial/token/password/key/cookie in k=v,
+// the net scanner, values of auth/serial/token/password/key/cookie/psk in k=v,
 // k: v, "k": "v" (a quoted one whole, of a cookie or authorization the rest of
-// the line), the SMB logins and Wi-Fi passwords of the firmware to the end of
-// the line (a password may have spaces, quotes, brackets; the formats in $login
+// the line), a token after "Bearer ", the SMB logins and Wi-Fi passwords of
+// the firmware to the end of the line (a password may have spaces, quotes, brackets; the formats in $login
 // below, smbtree/smbclient -U, the last argument of nf_wake_and_wait.sh), the
 // login:password of smb:// URLs.
 // The events (pid, time, module, errors) stay. A regex that fails -> the line
@@ -172,7 +172,7 @@ function mel_cgi_mask_shell($s)
 {
     // pcre.backtrack_limit (100000 in PHP 5.3) on a long word: possessive, no
     // backtracking over it; the name before the keyword is at most 200 chars.
-    $kv = '((?<![A-Za-z0-9_\-])(?=[A-Za-z0-9_\-]++"?[=:])(?:[A-Za-z0-9_\-]{0,200}(?:auth|serial|token|secret|passw(?:or)?d|cookie|key)[A-Za-z0-9_\-]*+|pass|pwd)' .
+    $kv = '((?<![A-Za-z0-9_\-])(?=[A-Za-z0-9_\-]++"?[=:])(?:[A-Za-z0-9_\-]{0,200}(?:auth|serial|token|secret|passw(?:or)?d|cookie|key|psk)[A-Za-z0-9_\-]*+|pass|pwd)' .
         '"?(?:=|:[ \t]*))';
     // The lines of the firmware with an SMB login or a Wi-Fi password: the rest
     // of the line after the prefix goes. A part before the login is bounded: no
@@ -214,8 +214,10 @@ function mel_cgi_mask_shell($s)
         // smb://login:password@server/… (browse url '%s', mrl %s, not connected: '%s'; the path not encoded): the
         // password up to the last @ in 255 chars before another URL (it may have / # ? @ quotes spaces), the login up
         // to the first ":" (an "@" in it: an account of Microsoft). No colon before the first "/", or a port after it
-        // ("smb://nas:445/a@2020.mkv"): no password, the URL left to its rule.
-        array('~(smb:(?:\\\\?/){2})[^:/\r\n]{0,255}+:(?![0-9]{1,5}(?:\\\\?/|[\s"\']|$))' .
+        // ("smb://nas:445/a@2020.mkv"): no password, the URL left to its rule. Not a port: up to 5 digits, a "/", then
+        // an "@" with a server and a "/" after it ("smb://john:1234/x@nas/media"): a password with a "/".
+        array('~(smb:(?:\\\\?/){2})[^:/\r\n]{0,255}+:(?![0-9]{1,5}(?:[\s"\']|$|\\\\?/' .
+            '(?![^\s"\'\r\n]{0,255}?@[^\s"\'@/\\\\\r\n]{0,255}+\\\\?/)))' .
             '(?:[^:\r\n]|:(?!(?:\\\\?/){2})){0,255}@~i', '$1<…>@'),
         array('~[0-9A-Fa-f]{4}(?:-[0-9A-Fa-f]{4}){5}-[0-9A-Fa-f]+~', '<serial>'),
         array('~(?<![0-9A-Fa-f:\-])[0-9A-Fa-f]{2}([:\-])[0-9A-Fa-f]{2}(?:\1[0-9A-Fa-f]{2}){4}(?![0-9A-Fa-f:\-])~', '<mac>'),
@@ -234,6 +236,8 @@ function mel_cgi_mask_shell($s)
         array('~((?<![A-Za-z0-9_\-])(?:set-)?cookie|(?<![A-Za-z0-9_\-])(?:proxy-)?authorization)(:[ \t]*)(?!["\']<…>)[^\r\n]+~i',
             '$1$2<…>'),
         array("~$kv(?:Bearer |Basic )?[^\\s&\"',;]+~i", '$1<…>'),
+        // A Bearer token with no Authorization before it (JSON, a header in a message); "bearer" of a phrase stays.
+        array('~((?<![A-Za-z0-9_\-])Bearer[ \t]++)[^\s"\',;]++~', '$1<…>'),
     ));
     return mel_cgi_mask_run($s, $steps);
 }
