@@ -10,7 +10,7 @@ Find a movie or series by genre, years, rating and country. [← Contents](READM
 
    <img src="../screenshots/discover-panel.jpg" alt="«Подобрать» (Filter) panel, «Жанр» (Genre) list: «Боевик» (Action) and «Фантастика» (Sci-Fi) checked, the movie wall behind it" width="100%">
 
-3. Press **RETURN** to close the panel. The wall shows the matching titles, with your choices above it. The sort button next to "Filter" orders the wall by rating, by popularity or newest first.
+3. Press **RETURN** to close the panel. The wall shows the matching titles, with your choices above it. The sort button next to "Filter" orders the wall by rating, by popularity, by box office (movies and cartoons only), newest first or oldest first.
 
    <img src="../screenshots/discover-wall.jpg" alt="«Что посмотреть: фильмы» (Discover movies) wall: «Боевик, Фантастика» (Action, Sci-Fi) and «2010-е» (2010s) above it, focus on «Начало» (Inception)" width="100%">
 
