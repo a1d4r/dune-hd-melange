@@ -3,6 +3,16 @@
 // strip (view_catalog_strip.php): the captions of its items, its file <FS_PREFIX>/config/lcfg_<config_id>.txt
 // (list_utils.php) written before it opens and read after it closes. PHP 5.3.6, firmware API only.
 
+// The file of the window of the config_id $id.
+/**
+ * @param string $id
+ * @return string
+ */
+function mel_catv_lcfg_path($id)
+{
+    return getenv('FS_PREFIX') . '/config/lcfg_' . $id . '.txt';
+}
+
 // The caption of an item of a dialog from $s. The shell puts it into JSON as is ({"type":"text","text":"%s"}, r24, r25):
 // a " or \ breaks it, the row empty. So " -> « and » in turn, \ -> /, control characters -> a space; not \" (a shell
 // that escapes it itself would show \").

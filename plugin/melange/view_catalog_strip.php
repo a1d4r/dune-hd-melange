@@ -221,15 +221,6 @@ function mel_catv_part_items($from, $lang)
     return $out;
 }
 
-// The file of the window "Меню" (as mel_catv_lcfg_path).
-/**
- * @return string
- */
-function mel_catv_strip_lcfg_path()
-{
-    return getenv('FS_PREFIX') . '/config/lcfg_' . MEL_CATV_STRIP_LCFG . '.txt';
-}
-
 // The window "Меню" over the parts on the strip now (mel_catv_strip_icons: TorrServer and «Коллекция» only when there),
 // its captions in the language $lang -> ids: its items in the factory order (all_items: "Reset to defaults" gives it
 // back); group: id => 'tabs' or 'icons'; captions: id => that of POP UP (mel_catv_part_items); order: the ids in the
@@ -297,7 +288,7 @@ function mel_catv_strip_edit($from, $sel)
         return mel_error('cat_rows_no_dialog');
     $lang = mel_catv_lang();
     $d = mel_catv_strip_dialog($lang);
-    if (!mel_write_file(mel_catv_strip_lcfg_path(), mel_catv_lcfg_text($d['ids'], $d['on'], $d['order']), 0644))
+    if (!mel_write_file(mel_catv_lcfg_path(MEL_CATV_STRIP_LCFG), mel_catv_lcfg_text($d['ids'], $d['on'], $d['order']), 0644))
     {
         mel_log('catalog: strip: the file of the dialog not written');
         return mel_error('cat_strip_not_opened');
@@ -419,7 +410,7 @@ function mel_catv_strip_apply($in, $from)
         mel_log('catalog: strip: dialog closed, no change');
         return null;
     }
-    list($text, $no) = mel_catv_lcfg_load(mel_catv_strip_lcfg_path());
+    list($text, $no) = mel_catv_lcfg_load(mel_catv_lcfg_path(MEL_CATV_STRIP_LCFG));
     if ($no === 'bad' || $no === 'unread')
     {
         mel_log('catalog: strip: the file of the dialog ' . ($no === 'bad' ? 'not a file or too big' : 'not read') . ', nothing changed');

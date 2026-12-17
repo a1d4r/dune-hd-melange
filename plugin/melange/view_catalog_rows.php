@@ -33,16 +33,6 @@ function mel_catv_lcfg_id($tab, $g)
     return $g === '' ? "melange_rows_{$tab}_order" : "melange_rows_{$tab}_g_$g";
 }
 
-/**
- * @param string $tab
- * @param string $g
- * @return string
- */
-function mel_catv_lcfg_path($tab, $g)
-{
-    return getenv('FS_PREFIX') . '/config/lcfg_' . mel_catv_lcfg_id($tab, $g) . '.txt';
-}
-
 // The chosen rows of the tab $tab of the manifest $rows (mel_cat_user_rows), in their order, those
 // of a group together.
 /**
@@ -529,7 +519,7 @@ function mel_catv_rows_edit($from, $sel, $g)
     $what = $g === '' ? 'order' : "group $g";
     // From "TV": its EPF in the log, the dialog opened over the main screen of the shell.
     $at = mel_tv_is_from($from) ? "$tab, $from" : $tab;
-    if (!mel_write_file(mel_catv_lcfg_path($tab, $g), mel_catv_lcfg_text($d['ids'], $d['on'], $d['order']), 0644))
+    if (!mel_write_file(mel_catv_lcfg_path(mel_catv_lcfg_id($tab, $g)), mel_catv_lcfg_text($d['ids'], $d['on'], $d['order']), 0644))
     {
         mel_log("catalog: rows: $at: $what: the file of the dialog not written");
         return mel_error('cat_rows_not_opened');
@@ -594,7 +584,7 @@ function mel_catv_rows_apply($in, $from)
         mel_log("catalog: rows: $at: $what: dialog closed, no change");
         return mel_catv_rows_back($from, $sel, $g, null);
     }
-    list($text, $no) = mel_catv_lcfg_load(mel_catv_lcfg_path($tab, $g));
+    list($text, $no) = mel_catv_lcfg_load(mel_catv_lcfg_path(mel_catv_lcfg_id($tab, $g)));
     if ($no === 'bad')
     {
         mel_log("catalog: rows: $at: $what: the file of the dialog not a file or too big, nothing changed");
