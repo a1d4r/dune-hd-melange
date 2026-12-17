@@ -295,11 +295,11 @@ function mel_catv_strip_menu_items($in, $from, $lang)
     return array(mel_catv_strip_menu_item($from, mel_catv_in($in, 'selected_item_id'), $lang));
 }
 
-// The window "Меню" of the screen $from (mel_catv_strip_tab), the cursor on the part $sel if in it: two groups of the
-// shell, the tabs and the icons ("Move" stays within a group), every item checked by default, no options (a tab at
-// least is kept after the close: mel_catv_strip_apply; no item by default: the first tab shown opens Melange). Its file
-// written from cat_strip first; not written: an error, no window (its close would write the last state of the shell over
-// cat_strip).
+// The window "Меню" of the screen $from (mel_catv_strip_tab) or of an EPF of "TV" (mel_tv_is_from), the cursor on the
+// part $sel if in it: two groups of the shell, the tabs and the icons ("Move" stays within a group), every item checked
+// by default, no options (a tab at least is kept after the close: mel_catv_strip_apply; no item by default: the first
+// tab shown opens Melange). Its file written from cat_strip first; not written: an error, no window (its close would
+// write the last state of the shell over cat_strip).
 /**
  * @param string $from
  * @param string $sel
@@ -307,7 +307,7 @@ function mel_catv_strip_menu_items($in, $from, $lang)
  */
 function mel_catv_strip_edit($from, $sel)
 {
-    if (mel_catv_strip_tab($from) === '')
+    if (mel_catv_strip_tab($from) === '' && !mel_tv_is_from($from))
         return null;
     if (!class_exists('EditListConfigActionData') || !defined('EDIT_LIST_CONFIG_ACTION_ID'))
         return mel_error('cat_rows_no_dialog');
@@ -415,8 +415,10 @@ function mel_catv_strip_got($text, $d)
 // post_action of the window "Меню" of the screen $from at every close; the shell has written its file by then (none or
 // empty after "Reset to defaults": the factory strip). Changed: cat_strip of the file (mel_catv_strip_got) to
 // settings.json as the rows (mel_settings_put), the screen replaced by its tab (cat_tab:<type>, cat_folders: the focus
-// on its name, mel_catv_strip_sel), by the first tab shown if its tab is hidden now. No tab left, the file not read or the
-// settings not written: an error, nothing written. Not changed or the same choice: nothing, the focus stays.
+// on its name, mel_catv_strip_sel), by the first tab shown if its tab is hidden now; the next operation flags "TV"
+// (mel_tv_settings_seen), its update writes the sub-items. Of an EPF of "TV" ($from "tv:<epf>"): the sub-items written
+// at once (mel_tv_write; the EPF the same), no flag, null: no screen of Melange under the EPF. No tab left, the file not
+// read or the settings not written: an error, nothing written. Not changed or the same choice: nothing, the focus stays.
 /**
  * @param stdClass $in
  * @param string $from
@@ -425,7 +427,8 @@ function mel_catv_strip_got($text, $d)
 function mel_catv_strip_apply($in, $from)
 {
     $tab = mel_catv_strip_tab($from);
-    if ($tab === '' || mel_catv_in($in, 'list_config_id') !== MEL_CATV_STRIP_LCFG)
+    $tv = mel_tv_is_from($from);
+    if (($tab === '' && !$tv) || mel_catv_in($in, 'list_config_id') !== MEL_CATV_STRIP_LCFG)
         return null;
     $changed = isset($in->list_config_changed) && is_scalar($in->list_config_changed) ? strval($in->list_config_changed) : '';
     if ($changed !== '1')
@@ -460,12 +463,17 @@ function mel_catv_strip_apply($in, $from)
         return null;
     }
     $s['cat_strip'] = $v;
-    if (!mel_settings_put($s, 'cat_strip', false))
+    if (!mel_settings_put($s, 'cat_strip', $tv))
     {
         mel_log('catalog: strip: settings.json not written');
         return mel_error('cat_strip_not_saved');
     }
     mel_log("catalog: strip: saved ($what)");
+    if ($tv)
+    {
+        mel_log('tv: strip: written' . mel_tv_write(mel_catv_lang()));
+        return null;
+    }
     $types = mel_catv_strip_types();
     if (!in_array($tab, $types, true))
         $tab = $types[0];

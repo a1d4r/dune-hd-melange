@@ -606,8 +606,9 @@ function mel_tv_status()
     return array(GuiAction::handler_string_id => STATUS_ACTION_ID, GuiAction::data => array(StatusActionData::status => 0));
 }
 
-// The JSON of rows_menu_config.json: the sub-items "Movies", "Series" and "Подборки" under "TV", the EPF of their tab
-// each (folders.json), the captions of the tabs in POP UP of the catalog (mel_catv_strip_tabs). Only items of type plugin with our name and a non-empty
+// The JSON of rows_menu_config.json: the sub-items "Movies", "Series" and "Подборки" under "TV" in the order of the tabs
+// of the strip, none of a hidden one (mel_catv_strip_types, cat_strip), the EPF of their tab each (folders.json), the
+// captions of the tabs in POP UP of the catalog (mel_catv_strip_tabs). Only items of type plugin with our name and a non-empty
 // epf_id: an item of plugin_action_id alone next to one of epf_id crashed the shell r25 at every start
 // (knowledge base rows-menu c024-c030). '' when it can not be made.
 /**
@@ -618,7 +619,7 @@ function mel_tv_menu_json($lang)
 {
     $items = array();
     $tabs = mel_catv_strip_tabs();
-    foreach (array('movie', 'series', MEL_TV_FOLDERS) as $epf)
+    foreach (mel_catv_strip_types() as $epf)
     {
         $items[] = array(
             'type' => 'plugin',
@@ -1126,10 +1127,11 @@ function mel_tv_rows_saved($rows, $was, $now)
 
 // POP UP in the EPF, as on a main screen of the catalog (mel_catv_menu): on a tile of a title its items first
 // (mel_catv_tile_menu), on the header of a row "Configure list…" (mel_catv_rows_menu_items) of its tab
-// (mel_tv_rows_tab; none in folders.json), its dialogs from "tv:<tab>"; then the parts of the strip (mel_catv_part_items; each a screen of
-// Melange over the main screen, mel_catv_strip_enter) with "Open Melange" (the catalog) before the settings, then
-// «Отправить лог» last, as on a main screen of the catalog (mel_slog_menu_item). The search
-// key is not the plugin's there: the main screen has its own (mel_tv_views).
+// (mel_tv_rows_tab; none in folders.json), its dialogs from "tv:<tab>"; "Configure menu..." of the strip
+// (mel_catv_strip_menu_item: the sub-items follow its tabs) from the EPF, a separator; then the parts of the strip
+// (mel_catv_part_items; each a screen of Melange over the main screen, mel_catv_strip_enter) with "Open Melange" (the
+// catalog) before the settings, then «Отправить лог» last, as on a main screen of the catalog (mel_slog_menu_item). The
+// search key is not the plugin's there: the main screen has its own (mel_tv_views).
 /**
  * @param stdClass $in
  * @return MelAction
@@ -1144,6 +1146,7 @@ function mel_tv_menu($in)
     $items = $hid === '' ? mel_catv_tile_menu(mel_catv_in($in, 'selected_item_id'), $from, $lang) : array();
     $tab = mel_tv_rows_tab($from, $hid);
     $screen = $tab !== '' ? mel_catv_rows_menu_items($hid, $tab, MEL_TV_FROM_PREFIX . $tab, $lang) : array();
+    $screen[] = mel_catv_strip_menu_item($from, '', $lang);
     $parts = mel_catv_part_items($from, $lang);
     $setup = $parts['tab_setup'];
     unset($parts['tab_setup']);
