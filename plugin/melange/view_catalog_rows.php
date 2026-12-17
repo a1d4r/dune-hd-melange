@@ -359,8 +359,8 @@ function mel_catv_rows_tab($from)
     return mel_tv_is_from($from) ? mel_tv_tab_of($from) : mel_catv_tab($from);
 }
 
-// "Configure list…" and a separator for the POP UP of the main screen $from of the tab $tab, on the
-// header $hid (selected_header_id, in the panel of the headers; genre_rows_screen.php r25): on any
+// "Configure list…" for the POP UP of the main screen $from of the tab $tab (the caller puts a separator after it,
+// mel_catv_menu_join), on the header $hid (selected_header_id, in the panel of the headers; genre_rows_screen.php r25): on any
 // h:* header or MEL_CATV_STRIP_HEADER the menu of the rows of the tab (mel_catv_rows_menu), the row
 // selected if it is in the copy, on "Продолжить", "Избранное", "На диске", "На TorrServer" theirs; none if the copy has no row
 // of the tab. Else (a tile) none.
@@ -392,12 +392,10 @@ function mel_catv_rows_menu_items($hid, $tab, $from, $lang)
     }
     if (!$any)
         return array();
-    return array(
-        array(
-            GuiMenuItemDef::caption => mel_tr($lang, 'cat_rows_edit'),
-            GuiMenuItemDef::icon_url => MEL_CATV_ICONS . 'playlist_small.png',
-            GuiMenuItemDef::action => mel_input('cat_rows_menu', array('from' => $from, 'sel' => strval($sel)))),
-        array(GuiMenuItemDef::is_separator => true));
+    return array(array(
+        GuiMenuItemDef::caption => mel_tr($lang, 'cat_rows_edit'),
+        GuiMenuItemDef::icon_url => MEL_CATV_ICONS . 'playlist_small.png',
+        GuiMenuItemDef::action => mel_input('cat_rows_menu', array('from' => $from, 'sel' => strval($sel)))));
 }
 
 // "Configure list…" of the main screen $from, the row $sel ('': none) -> the second menu, as the

@@ -3125,13 +3125,12 @@ function mel_catv_menu($in, $from)
     // (mel_catv_rows_menu_items), a separator after them, then the parts of the strip.
     $strip = mel_catv_strip_menu_items($in, $from, $lang);
     $rows = $tab !== '' ? mel_catv_rows_menu_items($hid, $tab, $from, $lang) : array();
-    if ($strip && !$rows)
-        $strip[] = array(GuiMenuItemDef::is_separator => true);
-    $screen = array_merge($strip, $rows, array_values(mel_catv_part_items($from, $lang)));
-    $screen[] = mel_slog_menu_item($from, $lang);
+    $parts = array_values(mel_catv_part_items($from, $lang));
+    $parts[] = mel_slog_menu_item($from, $lang);
     return array(
         GuiAction::handler_string_id => SHOW_POPUP_MENU_ACTION_ID,
-        GuiAction::data => array(ShowPopupMenuActionData::menu_items => mel_catv_menu_join($items, $screen)));
+        GuiAction::data => array(ShowPopupMenuActionData::menu_items => mel_catv_menu_join($items,
+            mel_catv_menu_join(array_merge($strip, $rows), $parts))));
 }
 
 // ENTER on a tile: selected_item_id on the rows, selected_media_url on the grid.

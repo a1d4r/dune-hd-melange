@@ -1184,5 +1184,6 @@ function mel_tv_menu($in)
     $parts['slog'] = mel_slog_menu_item($from, $lang);
     return array(
         GuiAction::handler_string_id => SHOW_POPUP_MENU_ACTION_ID,
-        GuiAction::data => array(ShowPopupMenuActionData::menu_items => mel_catv_menu_join($items, array_merge($screen, array_values($parts)))));
+        GuiAction::data => array(ShowPopupMenuActionData::menu_items => mel_catv_menu_join($items, mel_catv_menu_join($screen,
+            array_values($parts)))));
 }
