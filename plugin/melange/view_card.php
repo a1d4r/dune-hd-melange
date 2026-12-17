@@ -548,8 +548,9 @@ function mel_oc_eps_sum()
 // ":s<hex>", "<type>:<id>:d<movie_id>"): those screens may be in the stack too. null: a bad key, no meta - nothing
 // noted then (a key of no title would put out those of the screens in the stack). A key of a screen opened by the pair
 // of a card of the Dune (mel_oc_key_dune): by that pair (mel_oc_pair_meta: the tile, the IMDb of the card as at its
-// ENTER), by_dune; the series not taken by it now, or another title of it now (the pair changed since: an id not that
-// of the key) - none.
+// ENTER), by_dune; the series not taken by it now, or another title of it now (the pair changed since: neither its id
+// nor its TMDB that of the key - a key of the TMDB of a card opened with no meta, its meta of an IMDb now, is of the same
+// title) - none.
 /**
  * @param string $key
  * @return MelOcCard|null
@@ -565,8 +566,8 @@ function mel_oc_get($key)
     $dune = mel_oc_key_dune($key);
     $p = $t && $dune !== '' ? mel_oc_pair_meta($t, $dune) : null;
     if ($p)
-        $card = $p['why'] === '' && mel_cm_id($p['tile']) === $m[2] ? mel_oc_build($key, $p['tile'], $p['g']['meta'],
-            mel_card_id_known($dune), mel_catv_lang()) : null;
+        $card = $p['why'] === '' && (mel_cm_id($p['tile']) === $m[2] || "tmdb:{$p['tile']['_tmdbId']}" === $m[2]) ?
+            mel_oc_build($key, $p['tile'], $p['g']['meta'], mel_card_id_known($dune), mel_catv_lang()) : null;
     else
     {
         $r = $t ? mel_oc_of_meta($key, $t, $dune) : null;
