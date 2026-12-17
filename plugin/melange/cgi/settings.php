@@ -114,6 +114,8 @@
 require dirname(dirname(__FILE__)) . '/common.php';
 require dirname(dirname(__FILE__)) . '/net.php';
 require dirname(dirname(__FILE__)) . '/lampac.php';
+// The tab MELANGE of the top menu: its state for the page, read only (mel_cgi_tm_warn).
+require dirname(dirname(__FILE__)) . '/topmenu.php';
 require dirname(__FILE__) . '/aio_conf.php';
 // A check of the page is a request of its own: no mark of a DNS that does not answer set nor read (MelHttp).
 MelHttp::$dns_on = false;
@@ -161,6 +163,7 @@ function mel_cgi_page_values($dir, $p, $from)
     $v['debrid_main_was'] = $v['debrid_main'];
     $v['first'] = !$s['saved_once'];
     $v['hidden'] = mel_cgi_ht_data($dir);
+    $v['tm_warn'] = mel_cgi_tm_warn($dir, $s['topmenu']);
     return $v;
 }
 
@@ -242,6 +245,7 @@ function mel_cgi_save($dir, $t)
     }
     // "Скрытые" of a form back (lib/hidden.php).
     $v['hidden'] = mel_cgi_ht_data(mel_cgi_dir_ok($dir) ? $dir : '');
+    $v['tm_warn'] = mel_cgi_tm_warn(mel_cgi_dir_ok($dir) ? $dir : '', $cur['topmenu']);
     // '' is a choice here (none made), only no field at all means an older form.
     if (!isset($_POST['cat_rows']))
         $v['cat_rows'] = mel_cgi_cat_rows_of($cur['cat_rows']);

@@ -83,6 +83,8 @@ function mel_cgi_fields()
         'cat_rating' => array('id' => 'rti', 'name' => 'cat_rating', 'set' => 'cat_rating', 'max' => 0, 'type' => 'radio', 'scr' => 'look'),
         // "Логотип фильма вместо названия" (0.55.0).
         'cat_logo' => array('id' => 'clg', 'name' => 'cat_logo', 'set' => 'cat_logo', 'max' => 0, 'type' => 'radio', 'scr' => 'look'),
+        // "Вкладка Melange в верхнем меню" (topmenu.php): on #look of the firmware r24 or newer only (mel_tm_fw_ok).
+        'topmenu' => array('id' => 'tpm', 'name' => 'topmenu', 'set' => 'topmenu', 'max' => 0, 'type' => 'radio', 'scr' => 'look'),
         // "Возраст" of "Фильтр каталога" (0.65.0, lib/hidden.php; a list since 0.70.0): mel_cgi_cat_ages().
         'cat_age' => array('id' => 'cag', 'name' => 'cat_age', 'set' => 'cat_age', 'max' => 0, 'type' => 'select', 'scr' => 'hide'),
         // "Рейтинг IMDb: фильмы", "...: сериалы" of "Фильтр каталога" (0.70.0, lib/hidden.php): mel_cgi_cat_imdbs().
@@ -419,6 +421,14 @@ function mel_cgi_toggles()
             'on' => array(mel_cgi_l('Включён', 'On'), mel_cgi_l(
                 'Цифра IMDb в углу постера: в рядах каталога и в карточке.',
                 'The IMDb number in the corner of a poster: in the catalog rows and in the card.'))), 'on'),
+        // On #look of r24 or newer (mel_cgi_look_screen); the plugin adds the tab (topmenu_sw.php), the page writes nothing else.
+        'topmenu' => array(mel_cgi_l('Вкладка Melange в верхнем меню', 'Melange tab in the top menu'), array(
+            'off' => array(mel_cgi_l('Выключена', 'Off'), mel_cgi_l(
+                'Melange — в «Приложениях» и во «ТВ», если выбран ТВ-приложением.',
+                'Melange is in Apps, and in TV if chosen as the TV app.')),
+            'on' => array(mel_cgi_l('Включена', 'On'), mel_cgi_l(
+                'Вкладка MELANGE в меню главного экрана с рядами каталога и подпунктами.',
+                'A MELANGE tab in the main screen menu with catalog rows and sub-items.'))), 'on'),
         // Under "Токен провайдера" of Lampac on #src: the User-Agent of Lampa and the uid of the Dune (mel_lp_send of lampac.php).
         'lp_lampa' => array(mel_cgi_l('Представляться приложением Lampa', 'Present as the Lampa app'), array(
             'off' => array(mel_cgi_l('Выключено', 'Off'), mel_cgi_l(
@@ -480,16 +490,40 @@ function mel_cgi_lampac_block($v)
 // The screen #look (a value of the form: '' or another one - none checked). Under the logo:
 // on r24, older or an unknown firmware (mel_fw_vod_r) a warning that it needs r25, the catalog
 // shows the title as text whatever is chosen; else when to turn it off. "Своя карточка" is gone (0.70.0: always on; a
-// cat_card of an older settings.json is not read).
+// cat_card of an older settings.json is not read). Last, on r24 or newer (mel_tm_fw_ok), "Вкладка Melange в верхнем меню"
+// with the warning of $v['tm_warn'] under it (mel_cgi_tm_warn; none: no warning).
 function mel_cgi_look_screen($v)
 {
-    return '<p class="sub">' . mel_cgi_l('Действует со следующего открытия каталога.', 'Takes effect the next time the catalog opens.') .
-        '</p>' . mel_cgi_toggle_block('cat_logo', $v) .
+    $w = isset($v['tm_warn']) ? $v['tm_warn'] : '';
+    return mel_cgi_toggle_block('cat_logo', $v) .
         (mel_fw_vod_r() ? '<p class="hint">' . mel_cgi_l('Выключите, если каталог тормозит или карточки грузятся долго.',
         'Turn off if the catalog lags or the cards take long to load.') : '<p class="hint wn">' .
         mel_cgi_l('Логотип работает с прошивки r25. На этой Дюне — название текстом.',
         'The logo needs firmware r25 or newer; this Dune shows the title as text.')) . '</p>' .
-        mel_cgi_toggle_block('cat_rating', $v);
+        mel_cgi_toggle_block('cat_rating', $v) . '<p class="hint">' . mel_cgi_l(
+        'Логотип и рейтинг меняются со следующего открытия каталога.', 'The logo and rating change the next time the catalog opens.') .
+        '</p>' . (mel_tm_fw_ok() ? mel_cgi_toggle_block('topmenu', $v) . ($w !== '' ? '<p class="hint wn">' . mel_cgi_h($w) . '</p>' : '') : '');
+}
+
+// The warning under "Вкладка Melange в верхнем меню" of "Включена" saved ($on) on r24 or newer, '' none: our tab not
+// added for a plugin item without epf_id in the menu file of another app (mel_tm_state), else hidden in "Configure
+// list…" of the Dune, else at the end of the menu (an order of the user there without our id). One at most: a tab not
+// added is neither hidden nor at the end. $dir: the data dir (the mark of our menu file). Reads only (topmenu.php).
+function mel_cgi_tm_warn($dir, $on)
+{
+    if (!$on || !mel_tm_fw_ok())
+        return '';
+    $s = mel_tm_state($dir);
+    if ($s['state'] === 'failed' && preg_match('/^add foreign: plugin item .* without epf_id$/s', $s['why']))
+        return mel_cgi_l('Другое приложение изменило меню главного экрана, вкладка не добавлена.',
+            'Another app changed the main screen menu; the tab was not added.');
+    $l = mel_tm_lcfg();
+    if ($l !== null && in_array('-' . MEL_TM_ID, $l['flags'], true))
+        return mel_cgi_l('Вкладка скрыта в «Настройке списка» на Дюне.', 'The tab is hidden in "List Configuration" on the Dune.');
+    if ($l !== null && $l['order'] && !in_array(MEL_TM_ID, $l['order'], true))
+        return mel_cgi_l('Вкладка встала в конец меню. Переставить можно в «Настройке списка» на Дюне.',
+            'The tab is at the end of the menu. Move it in "List Configuration" on the Dune.');
+    return '';
 }
 
 // The value of the form of cat_rows of the settings (mel_cat_rows_ok): keys by spaces, none in a key.

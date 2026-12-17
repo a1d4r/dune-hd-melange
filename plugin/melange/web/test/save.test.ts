@@ -46,6 +46,8 @@ const FILLED: [string, string][] = [
   ["cat_rows", ""], ["cat_rows_was", ""],
   ["cat_logo", "on"],
   ["cat_rating", "off"],
+  // "Melange tab in the top menu" (on #look of r24 or newer; the fixtures are of r25): off by default.
+  ["topmenu", "off"],
   // The age of "What not to show" (0.65.0): "Up to 12+" of filled.html.
   ["cat_age", "12"],
   // The IMDb ratings there (0.70.0): movies from 6.5 of filled.html, series any.
