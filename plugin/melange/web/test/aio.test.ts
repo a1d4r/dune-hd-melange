@@ -27,8 +27,8 @@ const conf = (page: Page) => ({
 const choiceOf = (page: Page, mode: "debrid" | "p2p") => ({
   value: templateOf(page, mode),
   seen: page.el<HTMLInputElement>(mode === "p2p" ? ID.templateP2pShown : ID.templateShown).value,
-  marks: Array.from(page.el(mode === "p2p" ? ID.templateP2pMarks : ID.templateMarks).querySelectorAll("[" + DATA.mark + "]:not([hidden])"), (line) =>
-    line.getAttribute(DATA.mark),
+  marks: Array.from(page.el(mode === "p2p" ? ID.templateP2pMarks : ID.templateMarks).querySelectorAll("[" + DATA.tplMark + "]:not([hidden])"), (line) =>
+    line.getAttribute(DATA.tplMark),
   ),
 });
 const template = (page: Page) => choiceOf(page, "debrid");

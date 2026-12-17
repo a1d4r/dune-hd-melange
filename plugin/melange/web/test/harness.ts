@@ -242,6 +242,6 @@ export function templateOf(page: Page, mode: "debrid" | "p2p"): string | null {
   const radio = Array.from(page.doc.querySelectorAll<HTMLInputElement>("input[name=" + (p2p ? NAME.templateP2p : NAME.template) + "]")).find(
     (one) => one.checked,
   );
-  const mark = page.el(p2p ? ID.templateP2pMarks : ID.templateMarks).querySelector("[" + DATA.mark + "]:not([hidden])");
-  return radio ? radio.value : mark ? mark.getAttribute(DATA.mark) : null;
+  const mark = page.el(p2p ? ID.templateP2pMarks : ID.templateMarks).querySelector("[" + DATA.tplMark + "]:not([hidden])");
+  return radio ? radio.value : mark ? mark.getAttribute(DATA.tplMark) : null;
 }

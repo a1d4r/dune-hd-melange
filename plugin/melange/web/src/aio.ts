@@ -14,9 +14,9 @@ export interface Aio {
   hasConf(): boolean;
   // The host of the server chosen ("" - none chosen, own one without the host of an address).
   serverHost(): string;
-  // The template of the config of the server in the mode chosen is not known yet (the mark "none"): a save finds it.
+  // The template of the config of the server in the mode chosen is not known yet (the tplmark "none"): a save finds it.
   templateUnknown(): boolean;
-  // The short name of the template of the mode (the main screen): of the card checked, else of the mark shown; null:
+  // The short name of the template of the mode (the main screen): of the card checked, else of the tplmark shown; null:
   // neither.
   templateShort(mode: string): string | null;
   // The config of the server (of the mode synced) after aio_sync; then render().
@@ -30,12 +30,12 @@ export interface Aio {
 }
 
 // The template choice of a mode (0.44.0: one each): the name of its radios, the one shown (posted as seen), the
-// lines of its marks; key - the config it shows, by "<server> <config>" (undefined: as the page came).
+// lines of its tplmarks; key - the config it shows, by "<server> <config>" (undefined: as the page came).
 interface Choice {
   mode: string;
   name: string;
   shown: HTMLInputElement;
-  marks: HTMLElement;
+  tplMarks: HTMLElement;
   key: string | null | undefined;
 }
 
@@ -46,11 +46,11 @@ export function setupAio(page: Page, confs: Confs, lock: Lock): Aio {
     rdKey = byId<HTMLInputElement>(doc, ID.rdKey),
     tbKey = byId<HTMLInputElement>(doc, ID.tbKey),
     saveButton = query<HTMLButtonElement>(form, "." + CLS.save);
-  const choice = (mode: string, name: string, shown: string, marks: string): Choice => ({
+  const choice = (mode: string, name: string, shown: string, tplMarks: string): Choice => ({
     mode: mode,
     name: name,
     shown: byId<HTMLInputElement>(doc, shown),
-    marks: byId(doc, marks),
+    tplMarks: byId(doc, tplMarks),
     key: undefined,
   });
   const choices = [
@@ -58,7 +58,7 @@ export function setupAio(page: Page, confs: Confs, lock: Lock): Aio {
     choice(VALUE.p2p, NAME.templateP2p, ID.templateP2pShown, ID.templateP2pMarks),
   ];
   const radiosOf = (c: Choice) => form.querySelectorAll<HTMLInputElement>("input[name=" + c.name + "]");
-  // The template chosen; null: none (a mark shown), nothing posted.
+  // The template chosen; null: none (a tplmark shown), nothing posted.
   const picked = (c: Choice) => checkedValue(form, c.name);
 
   // The radio of the server chosen (none: as a form back with another value came).
@@ -97,12 +97,12 @@ export function setupAio(page: Page, confs: Confs, lock: Lock): Aio {
   function chosen(): Choice | null {
     return noConf() ? null : choices.find((c) => c.mode === mode())!;
   }
-  // The line of the mark shown (as PHP): only while no card is checked.
-  function renderMarks(c: Choice): void {
+  // The line of the tplmark shown (as PHP): only while no card is checked.
+  function renderTplMarks(c: Choice): void {
     const none = picked(c) === null;
-    c.marks.querySelectorAll<HTMLElement>("[" + DATA.mark + "]").forEach((line) => (line.hidden = !none || line.getAttribute(DATA.mark) !== c.shown.value));
+    c.tplMarks.querySelectorAll<HTMLElement>("[" + DATA.tplMark + "]").forEach((line) => (line.hidden = !none || line.getAttribute(DATA.tplMark) !== c.shown.value));
   }
-  // The template of the config of its mode ("none": not known yet), else the one for a new config; a mark: no card
+  // The template of the config of its mode ("none": not known yet), else the one for a new config; a tplmark: no card
   // checked, its line shown.
   function renderTemplate(c: Choice): void {
     const conf = currentConf(c.mode);
@@ -110,7 +110,7 @@ export function setupAio(page: Page, confs: Confs, lock: Lock): Aio {
     radiosOf(c).forEach((radio) => (radio.checked = radio.value === shown));
     // A missing tplNew assigns null, as a missing data-new did.
     c.shown.value = shown!;
-    renderMarks(c);
+    renderTplMarks(c);
   }
   // The link, login and password of the config (a missing one: empty).
   function renderConf(conf: KnownConf): void {
@@ -174,7 +174,7 @@ export function setupAio(page: Page, confs: Confs, lock: Lock): Aio {
   const jacreds = form.querySelectorAll<HTMLInputElement>(JACRED_RADIOS);
   for (let i = 0; i < jacreds.length; i++) jacreds[i]!.addEventListener("change", render);
   render();
-  for (const c of choices) radiosOf(c).forEach((radio) => radio.addEventListener("change", () => renderMarks(c)));
+  for (const c of choices) radiosOf(c).forEach((radio) => radio.addEventListener("change", () => renderTplMarks(c)));
 
   return {
     render: render,
@@ -190,7 +190,7 @@ export function setupAio(page: Page, confs: Confs, lock: Lock): Aio {
       if (!c) return null;
       const el =
         form.querySelector("input[name=" + c.name + "]:checked") ||
-        Array.from(c.marks.querySelectorAll("[" + DATA.mark + "]")).find((line) => line.getAttribute(DATA.mark) === c.shown.value);
+        Array.from(c.tplMarks.querySelectorAll("[" + DATA.tplMark + "]")).find((line) => line.getAttribute(DATA.tplMark) === c.shown.value);
       return el ? el.getAttribute(DATA.short) : null;
     },
     applySync(sync: Sync, reset: boolean): void {

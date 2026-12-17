@@ -218,8 +218,8 @@ describe.each([...FIXTURES])("%s", (name) => {
           true,
         ]),
       );
-      const lines = doc.querySelectorAll("#" + marks + " [" + DATA.mark + "]");
-      expect(Array.from(lines, (line) => [line.getAttribute(DATA.mark), !!line.getAttribute(DATA.short)])).toEqual([["custom", true], [VALUE.none, true]]);
+      const lines = doc.querySelectorAll("#" + marks + " [" + DATA.tplMark + "]");
+      expect(Array.from(lines, (line) => [line.getAttribute(DATA.tplMark), !!line.getAttribute(DATA.short)])).toEqual([["custom", true], [VALUE.none, true]]);
     }
     const jrp = doc.getElementById(ID.jacredText)!;
     expect([jrp.hasAttribute(DATA.made), jrp.hasAttribute(DATA.own)]).toEqual([true, true]);
@@ -282,8 +282,8 @@ describe.each([...FIXTURES])("%s", (name) => {
       form.querySelectorAll("input[type=radio][name=" + NAME.watch + "][value=" + VALUE.own + "]").length,
       form.querySelectorAll(AIO_SERVER_RADIOS + "[type=radio][value=" + VALUE.own + "]").length,
       form.querySelectorAll(JACRED_RADIOS + "[type=radio][value=" + VALUE.own + "]").length,
-      doc.querySelectorAll("#" + ID.templateMarks + " [" + DATA.mark + "=" + VALUE.none + "]").length,
-      doc.querySelectorAll("#" + ID.templateP2pMarks + " [" + DATA.mark + "=" + VALUE.none + "]").length,
+      doc.querySelectorAll("#" + ID.templateMarks + " [" + DATA.tplMark + "=" + VALUE.none + "]").length,
+      doc.querySelectorAll("#" + ID.templateP2pMarks + " [" + DATA.tplMark + "=" + VALUE.none + "]").length,
     ]).toEqual([1, 1, 1, 1, 1]);
   });
 
