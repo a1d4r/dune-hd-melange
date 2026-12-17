@@ -364,8 +364,8 @@ describe("the switch of the parts", () => {
 });
 
 describe("the choice", () => {
-  test("a row the server moved: the field posted, the rows shown by chosen of the answer; the field as it is till a change", async () => {
-    const page = await opened(json({ ok: true, stale: false, rows: ROWS, chosen: "movie/c movie/b" }), "movie/c movie/gone");
+  test("a row the server moved: the field posted, the rows shown by value of the answer; the field as it is till a change", async () => {
+    const page = await opened(json({ ok: true, stale: false, rows: ROWS, value: "movie/c movie/b" }), "movie/c movie/gone");
     expect(page.calls[0]!.body).toBe(posted("movie/c movie/gone").slice(0, -1));
     expect(shownRows(page)).toEqual(["C", "B"]);
     expect(value(page)).toBe("movie/c movie/gone");

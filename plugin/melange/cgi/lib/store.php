@@ -150,10 +150,25 @@ function mel_cgi_write($dir, $data, $name = MEL_SETTINGS_FILE)
     return $why;
 }
 
+// Any write of settings.json clears the previous failure (data_dir/aio_fail) before it: the settings screen of the
+// Dune reads aio_fail as soon as the signature of settings.json changed. A fresh failure is written only after the last
+// write of settings.json in the request (mel_cgi_aio_fail in aio_sync.php returns right after it).
+function mel_cgi_clear_aio_fail($dir)
+{
+    $f = "$dir/" . MEL_AIO_FAIL_FILE;
+    clearstatcache();
+    if (mel_cgi_dir_ok($dir) && (is_link($f) || is_file($f)))
+        unlink($f);
+}
+
 // settings.json of mel_settings_json (common.php: the main profile copied to the top), the keys of $data in the order of
-// mel_settings_read (those it does not know after them) -> '' or the reason (for the log).
+// mel_settings_read (those it does not know after them) -> '' or the reason (for the log). Any write clears the failure
+// of before (mel_cgi_clear_aio_fail) before the write.
 function mel_cgi_store($dir, $data)
 {
     $json = mel_settings_json(array_merge(array_intersect_key(mel_settings_parse(array()), $data), $data));
-    return $json !== '' ? mel_cgi_write($dir, $json) : 'json_encode failed';
+    if ($json === '')
+        return 'json_encode failed';
+    mel_cgi_clear_aio_fail($dir);
+    return mel_cgi_write($dir, $json);
 }

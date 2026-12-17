@@ -16,7 +16,7 @@ function mel_cgi_h($s)
 // settings.json ('' - none), maxlength (0 - none), type: sec - masked
 // (mel_cgi_field), plain - text (mel_cgi_plain), select, radio (an id by
 // option; of the template choices aio_tpl, aio_tpl_p2p the id is the prefix
-// of those of their cards and #<id>h of their marks), hidden; scr - its
+// of those of their cards and #<id>m of their tplmarks), hidden; scr - its
 // screen (mel_cgi_screens; of a radio, that of its cards), the link of an
 // error of it without the script (mel_cgi_err_screen); raw - posted as
 // typed, not trimmed (mel_cgi_posted).
@@ -746,9 +746,9 @@ function mel_cgi_aio_confs($v)
     return (object) $r;
 }
 
-// The marks of the template choice only shown, never chosen (0.40.0): id
+// The tplmarks of the template choice only shown, never chosen (0.40.0): id
 // (mel_cgi_tpl_shown) => array as mel_cgi_tpls().
-function mel_cgi_tpl_marks()
+function mel_cgi_tplmarks()
 {
     return array(
         'custom' => array(mel_cgi_l('Свой набор аддонов (изменён в AIOStreams)', 'Custom set of addons (changed in AIOStreams)'),
@@ -767,7 +767,7 @@ function mel_cgi_tpl_sel($v, $m)
     $k = $tk['field'];
     $new = $v[$tk['new']];
     $shown = mel_cgi_tpl_shown($m, mel_cgi_aio_base($v['aio_server'], $v['aio_own']), $v['confs'], $new);
-    $all = $tk['tpls'] + mel_cgi_tpl_marks();
+    $all = $tk['tpls'] + mel_cgi_tplmarks();
     return isset($tk['tpls'][$v[$k]]) ? $v[$k] : (isset($all[$shown]) ? $shown : $new);
 }
 
@@ -775,9 +775,9 @@ function mel_cgi_tpl_sel($v, $m)
 // P2P: one each): a card of the radio aio_tpl / aio_tpl_p2p each (its name
 // and hint; data-short: its name on the main screen), the chosen one: that of
 // the config of the mode of the chosen server, else the one for a new config
-// (tpl_new, tpl_p2p_new), unless one is chosen in a form back. A mark
-// (mel_cgi_tpl_marks) is no card: none checked, so nothing posted, its name
-// and hint above them (#<id>h, a line of each mark with its data-short, the
+// (tpl_new, tpl_p2p_new), unless one is chosen in a form back. A tplmark
+// (mel_cgi_tplmarks) is no card: none checked, so nothing posted, its name
+// and hint above them (#<id>m, a line of each tplmark with its data-short, the
 // one not shown hidden; the one for a new config: #init.tplNew); aio_tpl_seen,
 // aio_tpl_p2p_seen: the one the page shows (another one on "Сохранить"
 // resets the config there; changed by another tab since: the save is
@@ -791,9 +791,9 @@ function mel_cgi_tpl($v, $m)
     $seen = $tk['seen'];
     $shown = mel_cgi_tpl_shown($m, mel_cgi_aio_base($v['aio_server'], $v['aio_own']), $v['confs'], $v[$tk['new']]);
     $sel = mel_cgi_tpl_sel($v, $m);
-    $out = '<p class="lbl">' . mel_cgi_l('Где искать раздачи', 'Where to look for releases') . '</p><div id="' . $id . 'h">';
-    foreach (mel_cgi_tpl_marks() as $mk => $x)
-        $out .= '<p class="mark" data-mark="' . $mk . '" data-short="' . mel_cgi_h($x['short']) . '"' . ($mk === $sel ? '' : ' hidden') . '>' .
+    $out = '<p class="lbl">' . mel_cgi_l('Где искать раздачи', 'Where to look for releases') . '</p><div id="' . $id . 'm">';
+    foreach (mel_cgi_tplmarks() as $mk => $x)
+        $out .= '<p class="tplmark" data-tplmark="' . $mk . '" data-short="' . mel_cgi_h($x['short']) . '"' . ($mk === $sel ? '' : ' hidden') . '>' .
             '<span class="t">' . mel_cgi_h($x[0]) .
             '</span><span class="v">' . mel_cgi_h($x[1]) . '</span></p>';
     return $out . '</div>' . mel_cgi_choice($f[$k], $tk['tpls'], $sel) . mel_cgi_hidden($f[$seen], $shown);
