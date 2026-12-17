@@ -291,7 +291,7 @@ function mel_tv_settings_seen($in)
 // (mel_tv_settings_seen) - the caller sets it or needs none. -> success.
 /**
  * @param MelSettings $s
- * @param 'topmenu'|'cat_rows' $key
+ * @param 'topmenu'|'cat_rows'|'cat_strip' $key
  * @param bool $seen
  * @return bool
  */
@@ -302,9 +302,11 @@ function mel_tv_settings_put($s, $key, $seen)
     $j = mel_data_dir() !== '' && is_file($f) ? json_decode(strval(file_get_contents($f, false, null, 0, MEL_SETTINGS_MAX)), true) : null;
     if (!mel_settings_write($s, is_array($j) && isset($j['saved_at']) && is_int($j['saved_at']) ? $j['saved_at'] : false))
         return false;
-    // By name: the two keys are of other types.
+    // By name: the keys are of other types.
     if ($key === 'topmenu')
         Mel::$settings['topmenu'] = $s['topmenu'];
+    elseif ($key === 'cat_strip')
+        Mel::$settings['cat_strip'] = $s['cat_strip'];
     else
         Mel::$settings['cat_rows'] = $s['cat_rows'];
     if ($seen)
