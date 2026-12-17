@@ -164,9 +164,9 @@ function mel_fv_item($it, $lang)
         $cover !== '' ? mel_img($cover) : '');
 }
 
-// The tab "Подборки": the strip (the focus on its part "ПОДБОРКИ" at an opening: the shell brings no sel_state), then a row a
-// group in the order of the file, its title over it; a row by the kind of its first item (a folder: 16:9, a franchise:
-// a poster), the items of the other kind in it the same. No file: one tile "did not load" (fail:<rid>, ENTER asks again,
+// The tab "Подборки": the strip (the focus on its part "ПОДБОРКИ" at an opening: the shell brings no sel_state; hidden - on
+// the first tab shown, mel_catv_strip_sel), then a row a group in the order of the file, its title over it; a row by the
+// kind of its first item (a folder: 16:9, a franchise: a poster), the items of the other kind in it the same. No file: one tile "did not load" (fail:<rid>, ENTER asks again,
 // mel_catv_enter). No request of a row: the tiles are of the file.
 /**
  * @param mixed $sel_state

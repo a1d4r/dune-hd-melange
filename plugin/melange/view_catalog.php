@@ -1551,7 +1551,8 @@ function mel_catv_main_view($media_url, $sel_state)
     // (mel_pg_tick_set).
     $anew = mel_pg_anew_take($media_url);
     // A switch of the tab (mel_catv_strip_enter): the shell brings no sel_state, the focus goes
-    // to the tab pressed. Else none of ours: at an opening the focus is on the panel.
+    // to the tab pressed (hidden: the first tab shown, mel_catv_strip_sel). Else none of ours: at an opening the focus is
+    // on the panel.
     if ((!is_string($sel_state) || $sel_state === '') && $media_url === mel_catv_main_url($tab))
         $sel_state = mel_catv_strip_sel("tab_$tab");
     $loading = mel_catv_loading_flag();
