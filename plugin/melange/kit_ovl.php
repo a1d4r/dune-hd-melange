@@ -196,6 +196,87 @@ function mel_ovl_pick_step($at, $top, $n, $vis, $k)
     return array($to, $to < $top ? $to : ($to >= $top + $vis ? $to - $vis + 1 : $top));
 }
 
+// «N из M» of a window of a list (MelKit::pick) of $n lines in language $lang, N the line of the cursor $at: only when
+// its lines scroll (more than $vis), else ''.
+/**
+ * @param string $lang
+ * @param int $at
+ * @param int $n
+ * @param int $vis
+ * @return string
+ */
+function mel_ovl_pick_of($lang, $at, $n, $vis)
+{
+    return $n > $vis ? str_replace(array('{n}', '{m}'), array(strval($at + 1), strval($n)), mel_tr($lang, 'win_of')) : '';
+}
+
+// The changes of a step of the cursor (mel_ovl_pick_step) of the window of a list of prefix $id (MelKit::pick, its list
+// $l, $n lines, $vis shown) from $was to $cw (at, the cursor; top): the lines of the old cursor and of the new one
+// redrawn by their children (when in the window of lines of the old top and of the new one, MelKit::pick_span); when
+// it scrolls - those that leave that window removed, {id}_rows moved with those that come in (after the last line
+// kept: the place among the children is not that on the screen, each line has its own; a step is a line, the windows
+// meet), its thumb {id}_thumb moved; $foot, «N из M» of the window (mel_ovl_pick_of), anew in {id}_foot. $foot '': a
+// window with no scroll bar and no «N из M» (its lines fit, or the copies: none of them). $line_fn: k -> line k of the
+// state $cw (pick_line).
+/**
+ * @param string $id
+ * @param array{at: int, top: int} $was
+ * @param array{at: int, top: int} $cw
+ * @param int $n
+ * @param int $vis
+ * @param MelKitList $l
+ * @param callable(int): MelKitItem $line_fn
+ * @param string $foot
+ * @return list<MelGcChange>
+ */
+function mel_ovl_pick_moved($id, $was, $cw, $n, $vis, $l, $line_fn, $foot)
+{
+    list($olo, $ohi) = MelKit::pick_span($was['top'], $n, $vis);
+    list($lo, $hi) = MelKit::pick_span($cw['top'], $n, $vis);
+    $ch = array();
+    foreach (array($was['at'], $cw['at']) as $i)
+    {
+        if ($i >= max($lo, $olo) && $i < min($hi, $ohi))
+        {
+            $ln = call_user_func($line_fn, $i);
+            $ch[] = mel_gc_change("{$id}_r$i", null, GCOMP_TRANSITION_NONE, $ln['defs']);
+        }
+    }
+    if ($cw['top'] !== $was['top'])
+    {
+        for ($j = $olo; $j < $ohi; $j++)
+        {
+            if ($j < $lo || $j >= $hi)
+            {
+                $x = mel_gc_change("{$id}_r$j", null, GCOMP_TRANSITION_NONE);
+                $x[ChangeGCompDef::remove] = true;
+                $ch[] = $x;
+            }
+        }
+        $add = array();
+        for ($j = $lo; $j < $hi; $j++)
+        {
+            if ($j < $olo || $j >= $ohi)
+                $add[] = MelKit::pick_row($id, $l, $j, call_user_func($line_fn, $j));
+        }
+        $x = mel_gc_change("{$id}_rows", MelKit::pick_scroll($n, $cw['top'], $l), GCOMP_TRANSITION_DEFAULT,
+            $add ? $add : null);
+        if ($add)
+        {
+            $x[ChangeGCompDef::children_merge_mode] = true;
+            $x[ChangeGCompDef::children_insert_after_id] = "{$id}_r" . (min($hi, $ohi) - 1);
+        }
+        $ch[] = $x;
+        if ($foot !== '')
+            $ch[] = mel_gc_change("{$id}_thumb", MelKit::pick_thumb($l, $n, $vis, $cw['top']), GCOMP_TRANSITION_DEFAULT);
+    }
+    // «N из M» of the window with no line built: the children of its group are of its text alone.
+    if ($foot !== '')
+        $ch[] = mel_gc_change("{$id}_foot", null, GCOMP_TRANSITION_NONE, MelKit::kids(MelKit::pick(array('id' => $id,
+            'list' => $l, 'foot' => $foot)), "{$id}_foot"));
+    return $ch;
+}
+
 // change_gcomps of changes $ch with the sel_state of the screen $sel, then $post.
 /**
  * @param list<MelGcChange|array<string, mixed>> $ch

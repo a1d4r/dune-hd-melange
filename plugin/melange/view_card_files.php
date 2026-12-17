@@ -159,7 +159,7 @@ function mel_cf_win_open($key, $c, $l, $pos)
     if (!$items)
         return mel_lib_gone('no', $c['ui'], -1, -1, null, true);
     $dirs = array();
-    $col = $sew = 0;
+    $col = $sew = $fit = 0;
     $marked = false;
     foreach ($items as $it)
     {
@@ -170,6 +170,11 @@ function mel_cf_win_open($key, $c, $l, $pos)
         if ($it['kind'] === 'ep')
             $sew = max($sew, MelKit::w(mel_se($it['s'], $it['e']), MEL_K_PX_ROW));
         $marked = $marked || $it['done'];
+        // The name and the size whole, the parts of a line of a width of their own (mel_cf_win_w), measured as the
+        // texts of mel_cf_win_parts are, none built.
+        $fit = max($fit, MelKit::w(mel_clean(mel_utf8(mel_ts_basename($it['f']['path']))), MEL_K_PX_ROW,
+            MEL_K_FACE_REGULAR) + ($p['size'] !== '' ? MEL_K_GAP_M + MelKit::w($p['size'], MEL_K_PX_SECONDARY,
+            MEL_K_FACE_REGULAR) : 0));
     }
     $n = count($items);
     $at = mel_cf_win_at($c, $l, $items);
@@ -177,7 +182,7 @@ function mel_cf_win_open($key, $c, $l, $pos)
         $n - MEL_CF_WIN_VIS), 'ui' => $c['ui'], 'facts' => mel_clean($c['tile']['name']) . " \xC2\xB7 " .
         str_replace('{n}', strval($n), mel_gc_plural($c['ui'], $n, 'lib_files_count')), 'multi' => count($dirs) > 1,
         'col' => $col, 'se_w' => $sew, 'marked' => $marked, 'w' => 0);
-    $cw['w'] = mel_cf_win_w($cw);
+    $cw['w'] = mel_cf_win_w($cw, $fit);
     mel_log("card: own $key: the window of the files, " . ($cw['multi'] ? count($dirs) . ' folders' : 'one folder') .
         ', the cursor at ' . ($at + 1));
     return mel_ovl_open(mel_oc_scr_of($key, $c, $l, $pos), array('cf' => $cw), mel_ovl_pick_map('cf_key', $key),
@@ -240,21 +245,17 @@ function mel_cf_win_list($cw)
 }
 
 // The width of the window of state $cw (MelKit::pick_w): the widest of its lines whole (mel_cf_win_parts with the name
-// not cut).
+// not cut) - the parts as wide in every line, by the columns of the window, and $fit, the widest name with its size
+// (the size m after it; none unknown).
 /**
  * @param MelCfWin $cw
+ * @param int $fit
  * @return int
  */
-function mel_cf_win_w($cw)
+function mel_cf_win_w($cw, $fit)
 {
-    $fit = 0;
-    foreach ($cw['items'] as $it)
-    {
-        $p = mel_cf_win_parts($cw, $it, false, 0);
-        $fit = max($fit, -MelKit::room(0, array_merge($p['left'], array($p['name']), $p['right']),
-            array_merge($p['gaps'], array(0))));
-    }
-    return MelKit::pick_w($fit);
+    return MelKit::pick_w(($cw['marked'] ? MEL_K_CHECK_W : 0) + ($cw['col'] > 0 ? $cw['col'] + MEL_K_GAP_M : 0) + $fit +
+        ($cw['se_w'] > 0 ? MEL_K_GAP_M + $cw['se_w'] : 0));
 }
 
 // The parts of the line of $it in window $cw, on the focus $on:
@@ -345,7 +346,8 @@ function mel_cf_win_facts($cw)
 
 // The components of window $cw, the children of the slot of the overlay: the shade cf_dim and the window cf_win of
 // MelKit::pick - the title lib_files_title, the facts under it (mel_cf_win_facts), the lines of the files from line
-// top, MEL_CF_WIN_VIS of them shown; more - the scroll bar and «N из M» of the line of the cursor under them.
+// top (those of its window of lines, MelKit::pick_span), MEL_CF_WIN_VIS of them shown; more - the scroll bar and
+// «N из M» of the line of the cursor under them (mel_ovl_pick_of).
 /**
  * @param MelCfWin $cw
  * @return list<MelGcComp>
@@ -353,25 +355,26 @@ function mel_cf_win_facts($cw)
 function mel_cf_win_defs($cw)
 {
     $l = mel_cf_win_list($cw);
-    $lines = array();
-    foreach (array_keys($cw['items']) as $i)
-        $lines[] = mel_cf_win_line($cw, $i, $l);
+    $n = count($cw['items']);
     $w = MelKit::pick(array('id' => MEL_CF_WIN, 'dim' => 'dim_strong', 'title' => mel_tr($cw['ui'], 'lib_files_title'),
-        'facts' => mel_cf_win_facts($cw), 'lines' => $lines, 'top' => $cw['top'], 'vis' => MEL_CF_WIN_VIS, 'list' => $l,
-        'bar' => true, 'foot' => mel_cf_win_foot($cw)));
+        'facts' => mel_cf_win_facts($cw), 'n' => $n, 'line' => mel_cf_win_line_fn($cw, $l), 'top' => $cw['top'],
+        'vis' => MEL_CF_WIN_VIS, 'list' => $l, 'bar' => true,
+        'foot' => mel_ovl_pick_of($cw['ui'], $cw['at'], $n, MEL_CF_WIN_VIS)));
     return $w['defs'];
 }
 
-// «N из M» of window $cw, N the line of the cursor: only when its lines scroll (more than MEL_CF_WIN_VIS), else ''.
+// The builder of a line of window $cw of list $l (MelKit::pick, mel_ovl_pick_moved): k -> line k (mel_cf_win_line).
 /**
  * @param MelCfWin $cw
- * @return string
+ * @param MelKitList $l
+ * @return callable(int): MelKitItem
  */
-function mel_cf_win_foot($cw)
+function mel_cf_win_line_fn($cw, $l)
 {
-    $n = count($cw['items']);
-    return $n > MEL_CF_WIN_VIS ? str_replace(array('{n}', '{m}'), array(strval($cw['at'] + 1), strval($n)),
-        mel_tr($cw['ui'], 'ct_win_of')) : '';
+    return function ($k) use ($cw, $l)
+    {
+        return mel_cf_win_line($cw, $k, $l);
+    };
 }
 
 // cf_key: a key of the open window of the files. A stale screen: close_and_run (mel_ovl_stale). A live one with no
@@ -394,9 +397,10 @@ function mel_cf_win_input($in)
 }
 
 // Key $k of the open window of the files (MelOvl::$st['cf']) -> the reply, null for none:
-//   up, down  the cursor a line, to the first and the last (no wrap); the lines scroll with it, MEL_CF_WIN_VIS shown:
-//             the two lines redrawn by their children, when it scrolls cf_rows and the thumb moved, «N из M» anew; the
-//             files in several folders - the folder of the file of the cursor anew (cf_facts);
+//   up, down  the cursor a line, to the first and the last (no wrap); the lines scroll with it, MEL_CF_WIN_VIS shown
+//             (mel_ovl_pick_moved: the two lines redrawn by their children, when it scrolls cf_rows and the thumb
+//             moved, the lines of the window of lines in and out, «N из M» anew); the files in several folders - the
+//             folder of the file of the cursor anew (cf_facts);
 //   enter     the close, then of the file of the cursor: ep - card_lib_copy of its copy and episode (k, s, e; from
 //             files), the card plays the episode (mel_oc_lib_input); movie - card_lib_copy of its copy; file -
 //             card_lib_file of its copy (k: mel_cf_play, alone, not linked);
@@ -439,24 +443,8 @@ function mel_cf_win_key($k)
     $st['cf'] = $cw;
     mel_ovl_set($st);
     $l = mel_cf_win_list($cw);
-    $ch = array();
-    foreach (array($was['at'], $cw['at']) as $i)
-    {
-        $ln = mel_cf_win_line($cw, $i, $l);
-        $ch[] = mel_gc_change(MEL_CF_WIN . "_r$i", null, GCOMP_TRANSITION_NONE, $ln['defs']);
-    }
-    if ($n > MEL_CF_WIN_VIS)
-    {
-        if ($cw['top'] !== $was['top'])
-        {
-            $ch[] = mel_gc_change(MEL_CF_WIN . '_rows', MelKit::pick_scroll($n, $cw['top'], $l), GCOMP_TRANSITION_DEFAULT);
-            $ch[] = mel_gc_change(MEL_CF_WIN . '_thumb', MelKit::pick_thumb($l, $n, MEL_CF_WIN_VIS, $cw['top']),
-                GCOMP_TRANSITION_DEFAULT);
-        }
-        // «N из M» of the window with no line built: the children of its group are of its text alone.
-        $ch[] = mel_gc_change(MEL_CF_WIN . '_foot', null, GCOMP_TRANSITION_NONE, MelKit::kids(MelKit::pick(array(
-            'id' => MEL_CF_WIN, 'list' => $l, 'foot' => mel_cf_win_foot($cw))), MEL_CF_WIN . '_foot'));
-    }
+    $ch = mel_ovl_pick_moved(MEL_CF_WIN, $was, $cw, $n, MEL_CF_WIN_VIS, $l, mel_cf_win_line_fn($cw, $l),
+        mel_ovl_pick_of($cw['ui'], $cw['at'], $n, MEL_CF_WIN_VIS));
     $facts = mel_cf_win_facts($cw);
     if ($facts !== mel_cf_win_facts($was))
         $ch[] = mel_gc_change(MEL_CF_WIN . '_facts', null, GCOMP_TRANSITION_NONE, MelKit::kids(MelKit::pick(array(

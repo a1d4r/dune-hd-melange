@@ -135,14 +135,16 @@ class MelKit extends MelKitBuild
     //   -s- the facts {id}_facts (MEL_K_PX_SECONDARY, text 2: «Во все тяжкие · S1 E3 · …и мешок в реке»; '' or none:
     //       no block), one line cut with «…»;
     //   -m- the list {id}_list (list_box of pick_list), vis of its lines shown: the panel {id}_rows of them all from line
-    //       top (pick_scroll: a step moves it), in it each line {id}_r<k> at its place (list_line_place: one geometry in
-    //       every state, a step changes it by its children) of the items lines (pick_line: the plate of the focus at
-    //       the top of a line, so the gap above the list is to it); a block of a size of its
+    //       top (pick_scroll: a step moves it), in it the lines of the window of lines round the top (pick_span: not
+    //       all of a long list), each line {id}_r<k> at its place (pick_row: one geometry in every state, a step
+    //       changes it by its children) of the item line(k) gives (pick_line: the plate of the focus at the top of a
+    //       line, so the gap above the list is to it); a block of a size of its
     //       own on the line of the plate of the focus, MEL_K_DIALOG_INSET from the edges of the window (framed) - the
     //       texts of its lines on the line of the text of the window;
     //   -m- the foot {id}_foot (MEL_K_PX_CAPTION, text 3; '' or none: no block), one line - l from the plate of the
     //       focus of the last line (its line ends MEL_K_GAP_XS under it, pick_line).
-    // $v: id, dim (see frame), title, facts, lines (list of MelKitItem), top, vis (default all), foot; list, the list
+    // $v: id, dim (see frame), title, facts, n (the lines; default none), line (callable: k -> MelKitItem, line k), top,
+    // vis (default all), foot; list, the list
     // of the window (pick_list of its width - pick_w: as wide as a line needs, up to MEL_K_PICK_W_MAX - and of the
     // height of a line), the one the lines are built by (pick_line); bar (bool): more lines than vis - the scroll bar
     // (pick_bar) at the right of the list, its thumb {id}_thumb at top.
@@ -165,15 +167,14 @@ class MelKit extends MelKitBuild
                 array('w' => $f['tw'])));
             $gaps[] = self::under($f['head'], 'm');
         }
-        /** @var list<MelKitItem> $lines */
-        $lines = isset($v['lines']) && is_array($v['lines']) ? array_values($v['lines']) : array();
-        $n = count($lines);
-        $in = array();
-        foreach ($lines as $k => $it)
-            $in[] = mel_gc_panel("{$p}_r$k", self::list_line_place($l, $k), $it['defs']);
-        $gaps[] = self::under($blocks ? $blocks[0] : $f['head'], 'l');
+        $n = isset($v['n']) ? (int) $v['n'] : 0;
         $vis = min($n, isset($v['vis']) ? max(1, (int) $v['vis']) : $n);
         $top = isset($v['top']) ? (int) $v['top'] : 0;
+        $in = array();
+        list($lo, $hi) = self::pick_span($top, $n, $vis);
+        for ($k = $lo; $k < $hi; $k++)
+            $in[] = self::pick_row($p, $l, $k, call_user_func($v['line'], $k));
+        $gaps[] = self::under($blocks ? $blocks[0] : $f['head'], 'l');
         $bar = !empty($v['bar']) && $n > $vis ? self::pick_bar($l, $n, $vis, $top, "{$p}_thumb") : null;
         $list = self::list_box($l, $vis, mel_gc_panel("{$p}_rows", self::pick_scroll($n, $top, $l), $in), "{$p}_list",
             $bar ? $bar['defs'] : array(), $bar ? $bar['x1'] - $l['w'] : 0);
@@ -276,6 +277,38 @@ class MelKit extends MelKitBuild
     public static function pick_text_w($l)
     {
         return $l['w'] - 2 * $l['inset'];
+    }
+
+    // The window of lines of the window pick of $n lines, $vis shown from line $top, that it holds: array(first, past the
+    // last). A step costs the shell by all the components of the screen and a long list (the files of an anime, 1000) is
+    // long to build, so not all the lines (as mel_gc_rows_span): those shown and a page above and below them, so that a
+    // line that scrolls out is still there while it slides; the window moves by $vis lines, 3 pages in all. Of the top
+    // alone.
+    /**
+     * @param int $top
+     * @param int $n
+     * @param int $vis
+     * @return array{int, int}
+     */
+    public static function pick_span($top, $n, $vis)
+    {
+        $vis = max(1, $vis);
+        $b = $top - $top % $vis;
+        return array(max(0, $b - $vis), min($n, $b + 2 * $vis));
+    }
+
+    // Line $k of list $l of the window pick of prefix $p, the item $it (pick_line): the panel {p}_r<k> at its place among
+    // the lines (list_line_place: one geometry in every state, a step changes it by its children).
+    /**
+     * @param string $p
+     * @param MelKitList $l
+     * @param int $k
+     * @param MelKitItem $it
+     * @return MelGcComp
+     */
+    public static function pick_row($p, $l, $k, $it)
+    {
+        return mel_gc_panel("{$p}_r$k", self::list_line_place($l, $k), $it['defs']);
     }
 
     // The geometry of the panel {id}_rows of the $n lines of list $l of the window pick from line $top up: of a full

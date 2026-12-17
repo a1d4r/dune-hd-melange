@@ -303,14 +303,26 @@ function mel_lib_win_open($key, $copies, $mode, $s = -1, $e = -1, $cur = null)
  */
 function mel_lib_win_defs($lw, $lang)
 {
-    $paths = mel_lib_win_paths($lw['copies'], $lw['e'] >= 1);
-    $lines = array();
-    foreach (array_keys($lw['copies']) as $i)
-        $lines[] = mel_lib_win_line($lw, $i, $paths, $lang);
     $w = MelKit::pick(array('id' => MEL_LIB_WIN, 'dim' => 'dim_strong', 'title' => mel_tr($lang, 'lib_win_title'),
-        'facts' => $lw['facts'], 'lines' => $lines, 'top' => $lw['top'], 'vis' => MEL_LIB_WIN_VIS, 'foot' => $lw['foot'],
-        'list' => mel_lib_win_list()));
+        'facts' => $lw['facts'], 'n' => count($lw['copies']), 'line' => mel_lib_win_line_fn($lw, $lang),
+        'top' => $lw['top'], 'vis' => MEL_LIB_WIN_VIS, 'foot' => $lw['foot'], 'list' => mel_lib_win_list()));
     return $w['defs'];
+}
+
+// The builder of a line of window $lw in language $lang (MelKit::pick, mel_ovl_pick_moved): k -> line k
+// (mel_lib_win_line).
+/**
+ * @param MelLibWin $lw
+ * @param string $lang
+ * @return callable(int): MelKitItem
+ */
+function mel_lib_win_line_fn($lw, $lang)
+{
+    $paths = mel_lib_win_paths($lw['copies'], $lw['e'] >= 1);
+    return function ($k) use ($lw, $paths, $lang)
+    {
+        return mel_lib_win_line($lw, $k, $paths, $lang);
+    };
 }
 
 // Line $i of window $lw (the copy $lw['copies'][$i], its path of $paths by cid) in language $lang, a line of
@@ -390,8 +402,9 @@ function mel_lib_win_input($in)
 }
 
 // Key $k of the open window of the copies (MelOvl::$st['lw']) -> the reply, null for none:
-//   up, down  the cursor a line, to the first and the last (no wrap); the lines scroll with it, WIN_VIS shown: the two
-//             lines redrawn by their children, lw_rows moved when it scrolls;
+//   up, down  the cursor a line, to the first and the last (no wrap); the lines scroll with it, WIN_VIS shown
+//             (mel_ovl_pick_moved: the two lines redrawn by their children, lw_rows moved when it scrolls, the lines of
+//             the window of lines in and out);
 //   enter     the close, then card_lib_copy of the card (k: the id of the copy, from: the mode; of an episode s, e) -
 //             the card plays it (mel_oc_lib_input);
 //   return    the close, nothing played.
@@ -428,15 +441,7 @@ function mel_lib_win_key($k)
     $st['lw'] = $lw;
     mel_ovl_set($st);
     $lang = isset(MelOc::$cards[$owner]) ? MelOc::$cards[$owner]['ui'] : mel_catv_ui_lang();
-    $paths = mel_lib_win_paths($lw['copies'], $lw['e'] >= 1);
-    $ch = array();
-    foreach (array($was['at'], $lw['at']) as $i)
-    {
-        $ln = mel_lib_win_line($lw, $i, $paths, $lang);
-        $ch[] = mel_gc_change(MEL_LIB_WIN . "_r$i", null, GCOMP_TRANSITION_NONE, $ln['defs']);
-    }
-    if ($lw['top'] !== $was['top'])
-        $ch[] = mel_gc_change(MEL_LIB_WIN . '_rows', MelKit::pick_scroll(count($lw['copies']), $lw['top'],
-            mel_lib_win_list()), GCOMP_TRANSITION_DEFAULT);
-    return mel_ovl_change($ch, $st['scr']['sel']);
+    // No scroll bar, no «N из M»: the foot of the window is its hint, as it was.
+    return mel_ovl_change(mel_ovl_pick_moved(MEL_LIB_WIN, $was, $lw, count($lw['copies']), MEL_LIB_WIN_VIS,
+        mel_lib_win_list(), mel_lib_win_line_fn($lw, $lang), ''), $st['scr']['sel']);
 }
