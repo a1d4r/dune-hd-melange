@@ -1285,13 +1285,17 @@ function mel_catv_strip_tab($from)
     return $from === MEL_CATV_FOLDERS ? 'folders' : mel_catv_tab($from);
 }
 
-// The focus on the part $id of the strip, as the shell takes it after a switch of the tab.
+// The focus on the tab $id of the strip, as the shell takes it after a switch of the tab. The tab hidden (cat_strip; opened
+// from POP UP or a link): on the first tab shown, its rows stay on the screen (no line: mel_catv_strip_rows).
 /**
  * @param string $id
  * @return string
  */
 function mel_catv_strip_sel($id)
 {
+    $shown = mel_catv_strip_tabs_shown();
+    if ($shown && !in_array($id, $shown, true))
+        $id = $shown[0];
     return "1\n0\n" . MEL_CATV_STRIP_HEADER . "\n" . MEL_CATV_STRIP . "\n$id\npri:1\n$id\n1\n1\n";
 }
 
