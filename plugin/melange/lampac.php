@@ -767,16 +767,15 @@ function mel_lp_sources($list, $have, $gone)
 }
 
 // The reason and detail of a reply of Lampac refused: an error object of its JSON $j (rch, accsdb), HTTP $code not
-// 200, $j not JSON (detail $json; '' none) -> array(why, detail), null: none of these. $rch: rch is a reason of its
+// 200, $j not JSON (detail 'not JSON') -> array(why, detail), null: none of these. $rch: rch is a reason of its
 // own (events: not).
 /**
  * @param int $code
  * @param array<mixed>|null $j
- * @param string $json
  * @param bool $rch
  * @return array{string, string}|null
  */
-function mel_lp_fail($code, $j, $json = 'not JSON', $rch = true)
+function mel_lp_fail($code, $j, $rch = true)
 {
     if ($rch && is_array($j) && !empty($j['rch']))
         return array('rch', '');
@@ -785,7 +784,7 @@ function mel_lp_fail($code, $j, $json = 'not JSON', $rch = true)
     if ($code !== 200)
         return array('http', strval($code));
     if ($j === null)
-        return array('not_lampac', $json);
+        return array('not_lampac', 'not JSON');
     return null;
 }
 
@@ -817,7 +816,7 @@ function mel_lp_events_why($r, $j)
         return array('down', $r['err']);
     if ($r['code'] === 403)
         return array('forbidden', '');
-    $f = mel_lp_fail($r['code'], $j, 'not JSON', false);
+    $f = mel_lp_fail($r['code'], $j, false);
     return $f !== null ? $f : array('not_lampac', 'no list');
 }
 
@@ -1084,7 +1083,7 @@ function mel_lp_reply($src, $code, $body, $base = '')
 {
     $j = mel_lp_json($body);
     $out = array('kind' => 'skip', 'rows' => array(), 'why' => array(), 'j' => $j);
-    $f = mel_lp_fail($code, $j, '');
+    $f = mel_lp_fail($code, $j);
     if ($f !== null)
         $out['why'][] = mel_lp_why($src, $f[0], $f[1]);
     else if (!$j || !isset($j['type']) || !isset($j['data']) || !is_array($j['data']) || !$j['data'])
@@ -1338,7 +1337,11 @@ function mel_lp_replies($base, $srcs, $q, $total = MEL_LP_REPLIES_MAX, $s = 0, $
             }
             $p = mel_lp_reply($src, $r['code'], $r['body'], $base);
             if ($p['kind'] === 'movie' && $s > 0)
-                $p = array('kind' => 'skip', 'rows' => array(), 'why' => array(mel_lp_why($src, 'movie')), 'j' => $p['j']);
+            {
+                $p['kind'] = 'skip';
+                $p['rows'] = array();
+                $p['why'] = array(mel_lp_why($src, 'movie'));
+            }
             if ($p['kind'] === 'serial' && $s > 0)
             {
                 // No time of the part left for its season: when a next call of the poll has time, the reply kept for
@@ -1813,7 +1816,21 @@ function mel_lp_q_num($q)
  */
 function mel_lp_season_reply($src, $code, $body, $url, $base = '', $s = 0)
 {
-    $p = mel_lp_reply($src, $code, $body, $base);
+    return mel_lp_season_parsed($src, mel_lp_reply($src, $code, $body, $base), $url, $base, $s);
+}
+
+// The season of source $src (link $url) from the reply $p of mel_lp_reply -> MelLpSeason, why '' or the reason
+// (as mel_lp_season_reply).
+/**
+ * @param MelLpSource $src
+ * @param MelLpParsed $p
+ * @param string $url
+ * @param string $base
+ * @param int $s
+ * @return MelLpSeason
+ */
+function mel_lp_season_parsed($src, $p, $url, $base, $s)
+{
     if ($p['kind'] !== 'serial' || !is_array($p['j']))
     {
         list($why, $detail) = mel_lp_parsed_why($p);
@@ -1886,7 +1903,7 @@ function mel_lp_rjson($url)
 }
 
 // Reply $rep of link $url of source $src on Lampac $base as the season $s of a voice -> array(MelLpSeason, ''): no answer
-// down (its detail), else mel_lp_season_reply; array(null, the link of season $s, mel_lp_rjson) - a list of seasons with
+// down (its detail), else mel_lp_season_parsed; array(null, the link of season $s, mel_lp_rjson) - a list of seasons with
 // it, when $list (Rezka: a link of voice[] has no s); no such season - no_season. mel_lp_season_get (its list of seasons
 // its own: mel_lp_serial), the background (online_eps.php).
 /**
@@ -1902,14 +1919,15 @@ function mel_lp_season_rep($base, $src, $url, $rep, $s, $list)
 {
     if ($rep['err'] !== '')
         return array(mel_lp_season_no($src, $url, 'down', $rep['err']), '');
-    $j = $list && $rep['code'] === 200 ? mel_lp_json($rep['body']) : null;
+    $p = mel_lp_reply($src, $rep['code'], $rep['body'], $base);
+    $j = $list && $rep['code'] === 200 ? $p['j'] : null;
     if (isset($j['type']) && $j['type'] === 'season')
     {
         $link = mel_lp_season_link($j, $s);
         return $link !== '' ? array(null, mel_lp_rjson($link)) :
             array(mel_lp_season_no($src, $url, 'no_season', strval($s)), '');
     }
-    return array(mel_lp_season_reply($src, $rep['code'], $rep['body'], $url, $base, $s), '');
+    return array(mel_lp_season_parsed($src, $p, $url, $base, $s), '');
 }
 
 // Season link $url of source $src (mel_lp_season_link, a link of voice[]) on Lampac $base, asked
@@ -1935,15 +1953,21 @@ function mel_lp_season_get($base, $src, $url, $total = MEL_LP_REPLY_MAX, $s = 0,
     else
     {
         $r = mel_lp_ask($base, $url, min(MEL_LP_CONNECT, $each), $each, MEL_LP_MAX_BYTES);
-        $j = $list && $s > 0 && $r['err'] === '' && $r['code'] === 200 ? mel_lp_json($r['body']) : null;
-        if (isset($j['type']) && $j['type'] === 'season')
+        if ($r['err'] !== '')
+            $out = mel_lp_season_no($src, $url, 'down', $r['err']);
+        else
         {
-            mel_lp_log("season: {$src['path']}, a list of seasons by the link -> season $s", $base);
-            $out = mel_lp_serial($base, $src, $j, $url, $s, $total - (mel_lp_now() - $t0));
-            $out['via'] = $url;
-            return $out;
+            $p = mel_lp_reply($src, $r['code'], $r['body'], $base);
+            $j = $list && $s > 0 && $r['code'] === 200 ? $p['j'] : null;
+            if (isset($j['type']) && $j['type'] === 'season')
+            {
+                mel_lp_log("season: {$src['path']}, a list of seasons by the link -> season $s", $base);
+                $out = mel_lp_serial($base, $src, $j, $url, $s, $total - (mel_lp_now() - $t0));
+                $out['via'] = $url;
+                return $out;
+            }
+            $out = mel_lp_season_parsed($src, $p, $url, $base, $s);
         }
-        list($out) = mel_lp_season_rep($base, $src, $url, $r, $s, false);
     }
     mel_lp_log(sprintf('season: %s, %d voices, %d episodes%s, %.2f s', $src['path'], count($out['voices']),
         count($out['eps']), $out['why'] !== '' ? ", {$out['why']}" . mel_lp_log_detail($out['why'], $out['detail'], ' (%s)') :
