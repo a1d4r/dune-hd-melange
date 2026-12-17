@@ -149,6 +149,7 @@ define('MEL_K_DIALOG_INSET', 16);
 define('MEL_K_DIALOG_ROW_H', 116);
 define('MEL_K_DIALOG_TEXT_LINES', 12);
 define('MEL_K_LIST_BAR_H', 4);
+define('MEL_K_CHECK_W', 44);
 define('MEL_K_CAST_GAP', 10);
 define('MEL_K_CARD_TEXT_W', 820);
 define('MEL_K_SEASON_TAB_GAP', 8);

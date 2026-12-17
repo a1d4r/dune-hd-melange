@@ -124,16 +124,16 @@ function mel_lib_win_paths($copies, $series)
 // Path $s at $px (the font of the kit, MelKit::w) wider than $w cut in the middle: its start up to the first "/" (its
 // folder) kept, "…", then of its end as much as fits (mock_library_v4.py cut_mid); no "/" - "…" and the end. A start
 // to the first "/" wider than half of $w (with "…"): no start kept by "/" - of the start as much as fits half of $w, "…",
-// of the end the rest. Never wider than $w. Not wider: as it is. $mid: no start kept by "/" either - half of $w of the
-// start, "…", the end (a file name alone: its title and its end both seen, the window of the files).
+// of the end the rest. Never wider than $w. Not wider: as it is. $no_head: no start kept by "/" either - half of $w of
+// the start, "…", the end (a file name alone: its title and its end both seen, the window of the files).
 /**
  * @param string $s
  * @param int $px
  * @param int $w
- * @param bool $mid
+ * @param bool $no_head
  * @return string
  */
-function mel_lib_cut_mid($s, $px, $w, $mid = false)
+function mel_lib_cut_mid($s, $px, $w, $no_head = false)
 {
     $s = preg_match('//u', $s) ? $s : mel_utf8($s);
     if (MelKit::w($s, $px) <= $w)
@@ -142,7 +142,7 @@ function mel_lib_cut_mid($s, $px, $w, $mid = false)
     $head = $i === false ? '' : substr($s, 0, $i + 1);
     // The width of a line is the sum of those of its glyphs (MelKit::w): the start grows from its first one, the end
     // from its last one.
-    if ($mid || MelKit::w($head . '…', $px) * 2 > $w)
+    if ($no_head || MelKit::w($head . '…', $px) * 2 > $w)
     {
         $half = intval(($w - MelKit::w('…', $px)) / 2);
         $head = '';
@@ -176,6 +176,19 @@ function mel_lib_cut_mid($s, $px, $w, $mid = false)
 define('MEL_LIB_WIN_VIS', 5);
 // The prefix of the ids of the window: lw_dim, lw_win, lw_list, lw_rows, lw_r<i> (a line).
 define('MEL_LIB_WIN', 'lw');
+
+// The part played of the movie of the history H $hid begun, not watched (the badge of the history, mel_cp_badge: of the
+// movie, not its next one), 0 none: the bar of its current copy in the window of the copies and in the window of the
+// files (view_card_files.php).
+/**
+ * @param string $hid
+ * @return float
+ */
+function mel_oc_movie_share($hid)
+{
+    $b = mel_cp_badge($hid, 'movie');
+    return $b && !$b['watched'] && !$b['next'] && $b['e'] < 0 && $b['len'] > 0 ? min(1.0, $b['pos'] / $b['len']) : 0.0;
+}
 
 // The copy "· сейчас" of the window of the copies $copies of card $key (spec §8.3): of a movie the copy of the latest
 // record of a copy of the card (mel_oc_lib_cur); of episode $s, $e the copy OK plays (решение лида 5 (а): of the folder
@@ -264,9 +277,7 @@ function mel_lib_win_open($key, $copies, $mode, $s = -1, $e = -1, $cur = null)
     }
     else
     {
-        $b = mel_cp_badge($l['hid'], 'movie');
-        if ($b && !$b['watched'] && !$b['next'] && $b['e'] < 0 && $b['len'] > 0)
-            $share = min(1.0, $b['pos'] / $b['len']);
+        $share = mel_oc_movie_share($l['hid']);
         if ($mode === 'menu')
         {
             list(, , $pos) = mel_lib_place($l['hid'], $copies, '');

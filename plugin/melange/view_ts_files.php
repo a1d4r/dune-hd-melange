@@ -26,9 +26,9 @@
 define('MEL_TSF_URL', 'tsf:');
 // The step of the lines of the texts of the card (the day, the name, the values of the fields).
 define('MEL_TSF_FIELD_LH', 32);
-// A file in a group after its line; the room of the check when the pack has one; from the name to the size.
+// A file in a group after its line; from the name to the size. The room of the check when the pack has one -
+// MEL_K_CHECK_W.
 define('MEL_TSF_INDENT', 46);
-define('MEL_TSF_CHECK_W', 44);
 define('MEL_TSF_SIZE_GAP', 40);
 // The label of a group at most, px.
 define('MEL_TSF_GROUP_W', 700);
@@ -549,8 +549,8 @@ function mel_tsf_line_items($s, $j, $on, $lang)
     if ($s['marked'])
     {
         $seen = isset($s['seen'][$f['id']]) ? MelKit::icon_slot('k_icon_check', MEL_K_ICON_BUTTON, $c2) : null;
-        $it[] = MelKit::cell($seen, MEL_TSF_CHECK_W);
-        $room -= MEL_TSF_CHECK_W;
+        $it[] = MelKit::cell($seen, MEL_K_CHECK_W);
+        $room -= MEL_K_CHECK_W;
     }
     $it[] = MelKit::text(mel_ts_basename($f['path']), MEL_K_PX_ROW, $on ? MEL_K_C_ON_ACCENT : MEL_K_C_TEXT1,
         array('w' => $room));

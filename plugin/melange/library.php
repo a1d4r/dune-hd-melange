@@ -116,9 +116,14 @@ class MelLib
     public static $eps_drop = array();
     // The date of each movie_id of the index: the newest mtime of all its records (movie, bonus, episode files, those
     // the rules of the numbers dropped, of a season 0 too; 0: none has one) - the order of the row "На диске"
-    // (mel_lib_titles).
+    // (mel_lib_titles). Its folders - MelLib::$in.
     /** @var array<string, int> */
     public static $fresh = array();
+    // The folders of each movie_id of the index (any kind of record, as $fresh): the ids of the folders of the library
+    // with a record of it, one string, by a space, in the order read - the item "Файлы на диске" of the own card
+    // (mel_lib_title_has: a folder of them Melange plays now). A string, not a list: tens of thousands of titles.
+    /** @var array<string, string> */
+    public static $in = array();
     // The episode files not confirmed of an episode with a confirmed one (rule 5 of mel_lib_eps_fix), by their movie_id:
     // not in $eps, their hashes in $eps_drop - only a copy to choose in the window of the copies (mel_lib_ep_copies);
     // each marked alt (true), its key by it (mel_lib_file_key).
@@ -953,7 +958,8 @@ function mel_lib_read_index($id, $kind, &$left)
 // to, by movie_id, its bonus files of no season and episode (ass_type 2, s and
 // e < 0) as movie files, counted in b too: mel_lib_index takes them for a
 // title of no other record. $fresh: by movie_id, the newest mtime of its records taken (any kind; a record of no
-// mtime 0), of the folders before kept if newer.
+// mtime 0), of the folders before kept if newer. $in: by movie_id, the folder added to the ids of its folders
+// (MelLib::$in) at its first record here. A record taken - mel_lib_rec_ok, a movie file of it - mel_lib_rec_file.
 /**
  * @param int|string $folder_id
  * @param string $info
@@ -964,9 +970,11 @@ function mel_lib_read_index($id, $kind, &$left)
  * @param-out array<string, list<MelLibFile>> $bonus
  * @param array<string, int>|null $fresh
  * @param-out array<string, int> $fresh
+ * @param array<string, string>|null $in
+ * @param-out array<string, string> $in
  * @return list<MelLibFile>
  */
-function mel_lib_folder_index($folder_id, &$info, &$left, &$ep_in = null, &$bonus = null, &$fresh = null)
+function mel_lib_folder_index($folder_id, &$info, &$left, &$ep_in = null, &$bonus = null, &$fresh = null, &$in = null)
 {
     if ($ep_in === null)
         $ep_in = array();
@@ -974,6 +982,8 @@ function mel_lib_folder_index($folder_id, &$info, &$left, &$ep_in = null, &$bonu
         $bonus = array();
     if ($fresh === null)
         $fresh = array();
+    if ($in === null)
+        $in = array();
     list($list, $info) = mel_lib_read_index($folder_id, 'files', $left);
     if ($list === null)
         return array();
@@ -983,12 +993,8 @@ function mel_lib_folder_index($folder_id, &$info, &$left, &$ep_in = null, &$bonu
     $seen = array();
     foreach ($list as $f)
     {
-        // A hash of zeros: none, as the shell skips it (data_model.php r25).
-        if (!is_array($f) || !isset($f['path'], $f['hash'], $f['id']) || !is_string($f['path']) ||
-            !is_scalar($f['hash']) || preg_match('/^0*$/D', strval($f['hash'])) || !is_scalar($f['id']) ||
-            isset($seen[$f['path']]))
+        if (!mel_lib_rec_ok($f, $seen))
             continue;
-        $seen[$f['path']] = 1;
         // Strings in the index.
         $s = isset($f['s']) && is_numeric($f['s']) ? intval($f['s']) : -1;
         $e = isset($f['e']) && is_numeric($f['e']) ? intval($f['e']) : -1;
@@ -998,6 +1004,11 @@ function mel_lib_folder_index($folder_id, &$info, &$left, &$ep_in = null, &$bonu
         $mt = isset($f['mtime']) && is_numeric($f['mtime']) ? max(0, intval($f['mtime'])) : 0;
         if (!isset($fresh[$mid]) || $mt > $fresh[$mid])
             $fresh[$mid] = $mt;
+        // The folders before are read whole: of this one, it is the last of the string.
+        if (!isset($in[$mid]))
+            $in[$mid] = $fid;
+        else if ($in[$mid] !== $fid && substr($in[$mid], -strlen($fid) - 1) !== " $fid")
+            $in[$mid] .= " $fid";
         $ep = $ass === 0 && $s >= 1 && $e >= 1;
         if (!$ep && ($ass !== 0 || $s >= 0 || $e >= 0))
         {
@@ -1007,10 +1018,6 @@ function mel_lib_folder_index($folder_id, &$info, &$left, &$ep_in = null, &$bonu
             if ($ass !== 2 || $s >= 0 || $e >= 0)
                 continue;
         }
-        $tg = isset($f['tags']) && is_string($f['tags']) ? $f['tags'] : '';
-        // The folder of the file in the folder of the library ('' at its root), for the path of a copy shown and the
-        // packs of the episodes.
-        $dir = mel_ts_dirname($f['path']);
         if ($ep)
         {
             if (!isset($ep_in[$mid]))
@@ -1018,26 +1025,12 @@ function mel_lib_folder_index($folder_id, &$info, &$left, &$ep_in = null, &$bonu
             // The tags as the index has them (mel_lib_ep_file reads them for a copy); match_confirmed: only for the
             // rule of the confirmed (mel_lib_eps_fix), not in the file taken.
             $ep_in[$mid]['f'][] = array('folder' => $fid, 'path' => $f['path'], 'hash' => strval($f['hash']),
-                'size' => mel_num(isset($f['size']) ? $f['size'] : 0), 'tg' => $tg, 's' => $s, 'e' => $e,
-                'dir' => $dir, 'mc' => isset($f['match_confirmed']) && $f['match_confirmed'] === 'yes');
+                'size' => mel_num(isset($f['size']) ? $f['size'] : 0),
+                'tg' => isset($f['tags']) && is_string($f['tags']) ? $f['tags'] : '', 's' => $s, 'e' => $e,
+                'dir' => mel_ts_dirname($f['path']), 'mc' => isset($f['match_confirmed']) && $f['match_confirmed'] === 'yes');
             continue;
         }
-        // The media tags of the indexer ("MKV,4K,23.976,DV,HEVC,16:9,Atmos,7.1"), read once (mel_lib_tags).
-        $tags = mel_lib_tags($tg);
-        $file = array(
-            'folder' => $fid,
-            'path' => $f['path'],
-            'mid' => $mid,
-            'hash' => strval($f['hash']),
-            'size' => mel_num(isset($f['size']) ? $f['size'] : 0),
-            'tags' => $tags,
-            'res' => mel_lib_res($tags, $f['path']),
-            's' => -1,
-            'e' => -1,
-            'dir' => $dir);
-        $hrp = mel_lib_hrp($f);
-        if ($hrp !== '')
-            $file['hrp'] = $hrp;
+        $file = mel_lib_rec_file($fid, $f);
         if ($ass === 0)
             $files[] = $file;
         else
@@ -1046,6 +1039,46 @@ function mel_lib_folder_index($folder_id, &$info, &$left, &$ep_in = null, &$bonu
     $info = count($list) . ' records, ' . count($files) . ' files';
     unset($list, $seen);
     return $files;
+}
+
+// Record $f of the index of a folder is taken (mel_lib_folder_index, mel_lib_title_files), as load_index_for_folder of
+// the shell takes one: an array with a path (a string), a hash not of zeros (none, as the shell skips it: data_model.php
+// r25) and an id, the first of its path in the folder ($seen: the paths of the folder taken, added to).
+/**
+ * @param mixed $f
+ * @param array<string, int> $seen
+ * @return bool
+ * @phpstan-assert-if-true array{path: string, hash: scalar, id: scalar, ...} $f
+ */
+function mel_lib_rec_ok($f, &$seen)
+{
+    if (!is_array($f) || !isset($f['path'], $f['hash'], $f['id']) || !is_string($f['path']) ||
+        !is_scalar($f['hash']) || preg_match('/^0*$/D', strval($f['hash'])) || !is_scalar($f['id']) ||
+        isset($seen[$f['path']]))
+        return false;
+    $seen[$f['path']] = 1;
+    return true;
+}
+
+// The file (MelLibFile, s and e -1) of record $f taken (mel_lib_rec_ok) of folder $fid: its media tags of the indexer
+// ("MKV,4K,23.976,DV,HEVC,16:9,Atmos,7.1") read once (mel_lib_tags), its resolution by them, else by the name; its folder
+// in the folder of the library ('' at its root: the path of a copy shown, the packs of the episodes); size - bytes, a
+// float (mel_num: an int of the 32-bit Dune holds 2 GB); hrp of a disc folder (mel_lib_hrp).
+/**
+ * @param string $fid
+ * @param array{path: string, hash: scalar, id: scalar, ...} $f
+ * @return MelLibFile
+ */
+function mel_lib_rec_file($fid, $f)
+{
+    $tags = mel_lib_tags(isset($f['tags']) && is_string($f['tags']) ? $f['tags'] : '');
+    $file = array('folder' => $fid, 'path' => $f['path'], 'mid' => strval($f['id']), 'hash' => strval($f['hash']),
+        'size' => mel_num(isset($f['size']) ? $f['size'] : 0), 'tags' => $tags, 'res' => mel_lib_res($tags, $f['path']),
+        's' => -1, 'e' => -1, 'dir' => mel_ts_dirname($f['path']));
+    $hrp = mel_lib_hrp($f);
+    if ($hrp !== '')
+        $file['hrp'] = $hrp;
+    return $file;
 }
 
 // The file of a copy (MelLibFile) of the episode file $f of the series $mid kept (MelLib::$eps): its tags read, its
@@ -1321,6 +1354,7 @@ function mel_lib_index()
             MelLib::$eps_drop = array();
             MelLib::$eps_alt = array();
             MelLib::$fresh = array();
+            MelLib::$in = array();
             MelLib::$play = array();
             MelLib::$found = array();
             MelLib::$busy = 0;
@@ -1363,6 +1397,7 @@ function mel_lib_index()
     $ep_in = array();
     $bonus = array();
     $fresh = array();
+    $in = array();
     $n = 0;
     // The episode files of the folders read so far.
     $ne = 0;
@@ -1371,7 +1406,7 @@ function mel_lib_index()
     foreach ($ids as $id)
     {
         $info = '';
-        $files = mel_lib_folder_index($id, $info, $left, $ep_in, $bonus, $fresh);
+        $files = mel_lib_folder_index($id, $info, $left, $ep_in, $bonus, $fresh, $in);
         $ne0 = $ne;
         $ne = 0;
         foreach ($ep_in as $x)
@@ -1451,6 +1486,7 @@ function mel_lib_index()
     MelLib::$eps_drop = $drop;
     MelLib::$eps_alt = $alt;
     MelLib::$fresh = $fresh;
+    MelLib::$in = $in;
     MelLib::$busy = $busy;
     MelLib::$play = mel_lib_play_map($folders, $nfs, $by_mid, $eps);
     MelLib::$found = array();
@@ -1826,6 +1862,27 @@ function mel_lib_copies($mid)
     return empty(MelLib::$by_mid[$mid]) ? array() : mel_lib_files_copies(MelLib::$by_mid[$mid]);
 }
 
+// The mount of the source of folder $folder now (mel_lib_source_mount of MelLib::$nfs, the mount list $mounts): of a
+// storage by the list of the storages, read at the first such folder into $storages (null: not yet) and kept for the
+// rest of the caller.
+/**
+ * @param MelLibFolder $folder
+ * @param list<MelLibMount> $mounts
+ * @param array<string, MelLibStorage>|null $storages
+ * @return array{string, string}
+ */
+function mel_lib_folder_mount($folder, $mounts, &$storages)
+{
+    if ($storages === null && mel_lib_storage_name($folder) !== null)
+    {
+        $err = $d = '';
+        $storages = mel_lib_storages($err, $d);
+        if ($err !== '')
+            mel_log("library: storages: $err");
+    }
+    return mel_lib_source_mount($folder, MelLib::$nfs, $mounts, $storages === null ? array() : $storages);
+}
+
 // The copies of the files $files of the index: the ones whose source is mounted now (with the caption of their folder,
 // for mel_lib_tails), each path to play once (one share in two network folders, by the name and by the IP of its
 // server: the first), the best first, as the shell chooses (mel_lib_cmp_copies). Where the shell mounts shares itself
@@ -1862,15 +1919,8 @@ function mel_lib_files_copies($files)
         if (!isset(MelLib::$folders[$id]))
             continue;
         $folder = MelLib::$folders[$id];
-        if ($storages === null && mel_lib_storage_name($folder) !== null)
-        {
-            $d = '';
-            $storages = mel_lib_storages($err, $d);
-            if ($err !== '')
-                mel_log("library: storages: $err");
-        }
         if (!isset($mnt[$id]))
-            $mnt[$id] = mel_lib_source_mount($folder, MelLib::$nfs, $mounts, $storages === null ? array() : $storages);
+            $mnt[$id] = mel_lib_folder_mount($folder, $mounts, $storages);
         $nf = mel_lib_source_nf($folder, MelLib::$nfs);
         $on = $mnt[$id][0] !== '';
         if (!$on)
@@ -1937,9 +1987,13 @@ function mel_lib_copies_n($files)
     return count($n);
 }
 
-// The title of movie_id $y or $dune ('' none) has a record in the index read (MelLib::$fresh: any kind - a movie, an
-// episode, a bonus, a season 0, one dropped by the rules of the numbers): the item "Файлы на диске" of the own card, no
-// read of the index.
+// The title of movie_id $y or $dune ('' none) has a record in the index read (any kind - a movie, an episode, a bonus, a
+// season 0, one dropped by the rules of the numbers) in a folder Melange plays a file of now (MelLib::$in), as
+// mel_lib_files_copies takes a copy: its source mounted (mel_lib_folder_mount), else a network folder of the settings
+// where the shell mounts shares (mel_lib_can_mount) or on Android TV - the item "Файлы на диске" of the own card, no read
+// of the index. Of a USB disk taken out, a source not known: none, as the line of the disk of the card. Reads what the
+// check of the source needs only: of a network folder the dir of network_manager, where the shell mounts none the mount
+// list too; of a storage the list of the storages.
 /**
  * @param string $y
  * @param string $dune
@@ -1948,22 +2002,50 @@ function mel_lib_copies_n($files)
 function mel_lib_title_has($y, $dune)
 {
     mel_lib_index();
-    return ($y !== '' && isset(MelLib::$fresh[$y])) || ($dune !== '' && isset(MelLib::$fresh[$dune]));
+    $ids = array();
+    foreach (array($y, $dune) as $mid)
+    {
+        if ($mid !== '' && isset(MelLib::$in[$mid]))
+            $ids += array_flip(explode(' ', MelLib::$in[$mid]));
+    }
+    $mounts = $storages = $can = null;
+    foreach (array_keys($ids) as $fid)
+    {
+        if (!isset(MelLib::$folders[$fid]))
+            continue;
+        $folder = MelLib::$folders[$fid];
+        $nf = mel_lib_source_nf($folder, MelLib::$nfs);
+        if ($nf)
+        {
+            if ($can === null)
+                $can = mel_lib_can_mount() || mel_lib_atv();
+            if ($can)
+                return true;
+            if ($mounts === null)
+            {
+                $err = '';
+                $mounts = mel_lib_mounts($err);
+                if ($err !== '')
+                    mel_log("library: mounts: $err");
+            }
+        }
+        $m = mel_lib_folder_mount($folder, $nf ? $mounts : array(), $storages);
+        if ($m[0] !== '')
+            return true;
+    }
+    return false;
 }
 
 // All the files of the title of movie_id $y or $dune ('' none) in the index, of any kind (movie files, episodes,
 // bonuses, a season 0, those the rules of the numbers dropped or left unconfirmed): the window "Файлы на диске" of the
 // own card. The index of every folder read anew (mel_lib_read_index, the budget of mel_lib_index; a rare path, its
-// data not kept), a record taken as mel_lib_folder_index takes one (a path, a hash not of zeros, an id; the first of a
-// path of a folder); the copies of them (mel_lib_files_copies: mounted now or of a share the start mounts, the mirrors
-// of one path to play once), in the natural order of "<caption of the folder>/<path>". Each a MelLibCopy (s, e -1: the
-// numbers of the index are not those of the card) and name - its file name (the last part of its path).
-// path: the path in the folder of the library, as of a copy; size: bytes, a float (mel_num: an int of the 32-bit Dune
-// holds 2 GB); hash: of the index, as of the copies of the card (lib, lib_eps).
+// data not kept), a record taken as mel_lib_folder_index takes one (mel_lib_rec_ok, mel_lib_rec_file); the copies of
+// them (mel_lib_files_copies: mounted now or of a share the start mounts, the mirrors of one path to play once), in the
+// natural order of "<caption of the folder>/<path>". s, e -1: the numbers of the index are not those of the card.
 /**
  * @param string $y
  * @param string $dune
- * @return list<MelCfFile>
+ * @return list<MelLibCopy>
  */
 function mel_lib_title_files($y, $dune)
 {
@@ -1978,31 +2060,17 @@ function mel_lib_title_files($y, $dune)
     $left = MEL_LIB_BUDGET_BYTES;
     foreach ($ids ? array_keys(MelLib::$folders) : array() as $fid)
     {
+        $fid = strval($fid);
         list($list) = mel_lib_read_index($fid, 'files', $left);
         $seen = array();
         foreach ($list ? $list : array() as $f)
         {
-            if (!is_array($f) || !isset($f['path'], $f['hash'], $f['id']) || !is_string($f['path']) ||
-                !is_scalar($f['hash']) || preg_match('/^0*$/D', strval($f['hash'])) || !is_scalar($f['id']) ||
-                isset($seen[$f['path']]))
-                continue;
-            $seen[$f['path']] = 1;
-            if (!isset($ids[strval($f['id'])]))
-                continue;
-            $tags = mel_lib_tags(isset($f['tags']) && is_string($f['tags']) ? $f['tags'] : '');
-            $file = array('folder' => strval($fid), 'path' => $f['path'], 'mid' => strval($f['id']),
-                'hash' => strval($f['hash']), 'size' => mel_num(isset($f['size']) ? $f['size'] : 0), 'tags' => $tags,
-                'res' => mel_lib_res($tags, $f['path']), 's' => -1, 'e' => -1, 'dir' => mel_ts_dirname($f['path']));
-            $hrp = mel_lib_hrp($f);
-            if ($hrp !== '')
-                $file['hrp'] = $hrp;
-            $files[] = $file;
+            if (mel_lib_rec_ok($f, $seen) && isset($ids[strval($f['id'])]))
+                $files[] = mel_lib_rec_file($fid, $f);
         }
         unset($list, $seen);
     }
-    $out = array();
-    foreach (mel_lib_files_copies($files) as $cp)
-        $out[] = $cp + array('name' => mel_ts_basename($cp['path']));
+    $out = mel_lib_files_copies($files);
     usort($out, 'mel_lib_cmp_paths');
     return $out;
 }
@@ -2010,8 +2078,8 @@ function mel_lib_title_files($y, $dune)
 // usort of the files of a title (mel_lib_title_files): "<caption of the folder>/<path>" in the natural order, no case;
 // then the id of the folder, then the id of the copy.
 /**
- * @param MelCfFile $a
- * @param MelCfFile $b
+ * @param MelLibCopy $a
+ * @param MelLibCopy $b
  * @return int
  */
 function mel_lib_cmp_paths($a, $b)

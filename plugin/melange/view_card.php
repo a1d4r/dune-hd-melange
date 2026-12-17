@@ -1469,8 +1469,8 @@ function mel_oc_scr_lost($key, $raw)
 function mel_oc_own()
 {
     return array('card_move', 'card_enter', 'card_menu', 'card_trailer', 'card_trailers', 'card_src', 'card_anyway', 'card_mark',
-        'card_mark_movie', 'card_lib_copies', 'card_lib_copy', 'card_lib_files', 'card_lp_done', 'card_lp_find', 'card_info',
-        'card_again', 'card_down_src');
+        'card_mark_movie', 'card_lib_copies', 'card_lib_copy', 'card_lib_files', 'card_lib_file', 'card_lp_done', 'card_lp_find',
+        'card_info', 'card_again', 'card_down_src');
 }
 
 // The record of the screen of the own card whose own input $in of control $control is: a key of its map, the action
@@ -1799,8 +1799,8 @@ function mel_oc_input($in, $control)
         return mel_oc_down_src($c, $in);
     if ($control === 'card_lib_copies' || $control === 'card_lib_copy')
         return mel_oc_lib_input($key, $c, $l, $in, $control);
-    // A file of the window «Файлы на диске» alone (view_card_files.php); without k the window, below.
-    if ($control === 'card_lib_files' && mel_catv_in($in, 'k') !== '')
+    // A file of the window «Файлы на диске» alone (view_card_files.php); the window - card_lib_files, below.
+    if ($control === 'card_lib_file')
         return mel_cf_play($key, $c, $l, mel_catv_in($in, 'k'));
     $raw = isset($in->parent_sel_state) ? $in->parent_sel_state : null;
     $pos = mel_oc_pos($c, $l, $raw);
