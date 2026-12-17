@@ -247,21 +247,10 @@ function mel_catv_lcfg_order_apply($got, $d, $tab)
 {
     $ids = array_flip($d['ids']);
     $was = array_keys($d['blocks']);
-    foreach ($was as $i => $b)
+    foreach ($was as $b)
     {
-        if (isset($ids[$b]))
-            continue;
-        $at = 0;
-        for ($j = $i - 1; $j >= 0; $j--)
-        {
-            $k = array_search($was[$j], $got, true);
-            if ($k !== false)
-            {
-                $at = intval($k) + 1;
-                break;
-            }
-        }
-        array_splice($got, $at, 0, array(strval($b)));
+        if (!isset($ids[$b]))
+            array_splice($got, mel_cat_pseudo_at($got, $b, $was), 0, array(strval($b)));
     }
     $keys = array();
     foreach ($got as $b)

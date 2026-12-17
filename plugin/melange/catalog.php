@@ -621,16 +621,17 @@ function mel_cat_user_rows($rows, $chosen, $tab)
 
 // Where the row of Melange $name (mel_cat_pseudo) goes in the order $order of the slots of a tab or of the items of
 // "Group order" (mel_catv_lcfg_dialog): right after the nearest one before it in the canonical order that is in $order,
-// none - first. -> the index to put it at.
+// none - first. -> the index to put it at. $canon: another canonical order with $name in it (null: mel_cat_pseudo).
 /**
  * @param list<string> $order
  * @param string $name
+ * @param list<string>|null $canon
  * @return int
  */
-function mel_cat_pseudo_at($order, $name)
+function mel_cat_pseudo_at($order, $name, $canon = null)
 {
     $at = 0;
-    foreach (array_keys(mel_cat_pseudo()) as $p)
+    foreach ($canon !== null ? $canon : array_keys(mel_cat_pseudo()) as $p)
     {
         if ($p === $name)
             break;

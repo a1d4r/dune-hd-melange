@@ -72,10 +72,10 @@ function mel_catv_strip_order()
     if ($s === null)
         return $ids;
     $out = $s['order'];
-    foreach ($ids as $k => $id)
+    foreach ($ids as $id)
     {
         if (!in_array($id, $out, true))
-            array_splice($out, $k > 0 ? intval(array_search($ids[$k - 1], $out, true)) + 1 : 0, 0, array($id));
+            array_splice($out, mel_cat_pseudo_at($out, $id, $ids), 0, array($id));
     }
     return $out;
 }
@@ -368,17 +368,10 @@ function mel_catv_strip_got($text, $d)
         }
     }
     $was = mel_catv_strip_order();
-    foreach ($was as $i => $id)
+    foreach ($was as $id)
     {
-        if (isset($d['group'][$id]))
-            continue;
-        $at = 0;
-        for ($j = $i - 1; $j >= 0 && $at === 0; $j--)
-        {
-            $k = array_search($was[$j], $order, true);
-            $at = $k !== false ? intval($k) + 1 : 0;
-        }
-        array_splice($order, $at, 0, array($id));
+        if (!isset($d['group'][$id]))
+            array_splice($order, mel_cat_pseudo_at($order, $id, $was), 0, array($id));
     }
     $off = array();
     foreach ($order as $id)
