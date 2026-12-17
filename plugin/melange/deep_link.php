@@ -292,19 +292,22 @@ function mel_sup_card($in)
     if ($p && $p['why'] === '')
     {
         $key = mel_oc_enter_key($p['tile'], mel_catv_lang(), $mv['dune_id'], $p['g'], true);
-        $kc = array($key, MelOc::$cards[$key]);
+        $card = MelOc::$cards[$key];
         mel_log("$tag: own $key by the pair of the card of the Dune");
     }
-    else if (!$mv || $id === '')
-        $kc = !$mv ? 'no movie_str' : 'no IMDb, no TMDB';
     else
-        $kc = mel_dl_card_of($type, $id, $tag, $mv['dune_id'], false);
-    if (!is_array($kc))
     {
-        mel_log("$tag: no own card ($kc) -> the play_action of the list");
-        return mel_play_action($in);
+        if (!$mv || $id === '')
+            $kc = !$mv ? 'no movie_str' : 'no IMDb, no TMDB';
+        else
+            $kc = mel_dl_card_of($type, $id, $tag, $mv['dune_id'], false);
+        if (!is_array($kc))
+        {
+            mel_log("$tag: no own card ($kc) -> the play_action of the list");
+            return mel_play_action($in);
+        }
+        list($key, $card) = $kc;
     }
-    list($key, $card) = $kc;
     if ($s >= 1)
     {
         $card['pos'] = mel_oc_pos_ep($card['pos'], $s, $e);
