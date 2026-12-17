@@ -10,10 +10,10 @@ export const ID = {
   aioOwnResult: "aor",
   // The template choice (its radios: NAME.template): the one shown (posted as seen), the lines of its tplmarks.
   templateShown: "ats",
-  templateMarks: "atm",
+  templateTplMarks: "atm",
   // The same two of "Torrents" (0.44.0: a template choice of each mode).
   templateP2pShown: "atps",
-  templateP2pMarks: "atpm",
+  templateP2pTplMarks: "atpm",
   // Debrid: the switch of the service (both keys empty), the box of each key and the link opening the other one.
   debridSwitch: "dseg",
   rdBox: "rdbox",

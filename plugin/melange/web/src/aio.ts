@@ -54,8 +54,8 @@ export function setupAio(page: Page, confs: Confs, lock: Lock): Aio {
     key: undefined,
   });
   const choices = [
-    choice(VALUE.debrid, NAME.template, ID.templateShown, ID.templateMarks),
-    choice(VALUE.p2p, NAME.templateP2p, ID.templateP2pShown, ID.templateP2pMarks),
+    choice(VALUE.debrid, NAME.template, ID.templateShown, ID.templateTplMarks),
+    choice(VALUE.p2p, NAME.templateP2p, ID.templateP2pShown, ID.templateP2pTplMarks),
   ];
   const radiosOf = (c: Choice) => form.querySelectorAll<HTMLInputElement>("input[name=" + c.name + "]");
   // The template chosen; null: none (a tplmark shown), nothing posted.

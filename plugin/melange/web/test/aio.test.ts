@@ -22,12 +22,12 @@ const conf = (page: Page) => ({
   login: page.el<HTMLInputElement>(ID.confLogin).value,
   pass: page.el<HTMLInputElement>(ID.confPass).value,
 });
-// The template choice of a mode: the card checked, else the mark shown (templateOf), the one shown (posted as seen),
-// the lines of the marks shown.
+// The template choice of a mode: the card checked, else the tplmark shown (templateOf), the one shown (posted as seen),
+// the lines of the tplmarks shown.
 const choiceOf = (page: Page, mode: "debrid" | "p2p") => ({
   value: templateOf(page, mode),
   seen: page.el<HTMLInputElement>(mode === "p2p" ? ID.templateP2pShown : ID.templateShown).value,
-  marks: Array.from(page.el(mode === "p2p" ? ID.templateP2pMarks : ID.templateMarks).querySelectorAll("[" + DATA.tplMark + "]:not([hidden])"), (line) =>
+  tplMarks: Array.from(page.el(mode === "p2p" ? ID.templateP2pTplMarks : ID.templateTplMarks).querySelectorAll("[" + DATA.tplMark + "]:not([hidden])"), (line) =>
     line.getAttribute(DATA.tplMark),
   ),
 });
@@ -155,17 +155,17 @@ describe("server", () => {
 describe("template", () => {
   test("by the config of the server: its template, a mark (custom, none) only while shown, else the one for a new config", () => {
     const page = open("ownconf");
-    expect(template(page)).toEqual({ value: "none", seen: "none", marks: ["none"] });
+    expect(template(page)).toEqual({ value: "none", seen: "none", tplMarks: ["none"] });
     server(page, ATB);
-    expect(template(page)).toEqual({ value: "custom", seen: "custom", marks: ["custom"] });
+    expect(template(page)).toEqual({ value: "custom", seen: "custom", tplMarks: ["custom"] });
     server(page, "https://aiostreams.stremio.ru");
-    expect(template(page)).toEqual({ value: "addons", seen: "addons", marks: [] });
+    expect(template(page)).toEqual({ value: "addons", seen: "addons", tplMarks: [] });
     server(page, "own");
     expect(template(page).value).toBe("none");
     // The same server and config again: the choice kept (a card checked: no line of the mark).
     page.choose(NAME.template, "jacred");
     page.type(ID.rdKey, "x");
-    expect(template(page)).toEqual({ value: "jacred", seen: "none", marks: [] });
+    expect(template(page)).toEqual({ value: "jacred", seen: "none", tplMarks: [] });
   });
 
   test("at the start the choice of the page stays (a form restored by the browser)", () => {
@@ -176,7 +176,7 @@ describe("template", () => {
   test("change of the template: only the card checked", () => {
     const page = open("filled");
     page.choose(NAME.template, "jacred");
-    expect(template(page)).toEqual({ value: "jacred", seen: "addons", marks: [] });
+    expect(template(page)).toEqual({ value: "jacred", seen: "addons", tplMarks: [] });
   });
 });
 
@@ -223,9 +223,9 @@ describe("mode", () => {
 
   test("the template choice of P2P: of the config of P2P of the server, else the one for a new config (p2p_jacred); apart from Debrid", () => {
     const page = open("p2p");
-    expect(templateP2p(page)).toEqual({ value: "p2p", seen: "p2p", marks: [] });
+    expect(templateP2p(page)).toEqual({ value: "p2p", seen: "p2p", tplMarks: [] });
     server(page, ATB);
-    expect([templateP2p(page), template(page).value]).toEqual([{ value: "p2p_jacred", seen: "p2p_jacred", marks: [] }, "addons"]);
+    expect([templateP2p(page), template(page).value]).toEqual([{ value: "p2p_jacred", seen: "p2p_jacred", tplMarks: [] }, "addons"]);
     page.choose("watch", "debrid");
     server(page, WIZ);
     expect([templateP2p(page).value, template(page).value]).toEqual(["p2p_jacred", "custom"]);
@@ -234,15 +234,15 @@ describe("mode", () => {
     // Changed: the same server and config again keep the choice.
     page.choose(NAME.templateP2p, "p2p_jacred");
     page.choose("watch", "p2p");
-    expect([templateP2p(page), template(page).value]).toEqual([{ value: "p2p_jacred", seen: "p2p", marks: [] }, "addons"]);
+    expect([templateP2p(page), template(page).value]).toEqual([{ value: "p2p_jacred", seen: "p2p", tplMarks: [] }, "addons"]);
   });
 
   test("the template choice of P2P, configs of 0.42 (ownconf.html): custom of P2P shown, a mark", () => {
     const page = open("ownconf");
     server(page, WIZ);
-    expect(templateP2p(page)).toEqual({ value: "custom", seen: "custom", marks: ["custom"] });
+    expect(templateP2p(page)).toEqual({ value: "custom", seen: "custom", tplMarks: ["custom"] });
     server(page, ATB);
-    expect(templateP2p(page).marks).toEqual([]);
+    expect(templateP2p(page).tplMarks).toEqual([]);
   });
 
   test("configs of 0.42 (ownconf.html): each in the cell of its mode, custom of P2P only in P2P", () => {

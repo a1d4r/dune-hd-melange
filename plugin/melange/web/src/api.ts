@@ -340,8 +340,8 @@ export function createApi(base: string | null, hooks: ApiHooks) {
       post("&a=tb_cdn_set&ajax=1", "key=" + encodeURIComponent(key) + "&n=" + encodeURIComponent(n), parseTbSet),
     // The server of Real-Debrid of the account of key (the field as typed, only in the body).
     rdCur: (key: string) => post("&a=rd_cur&ajax=1", "key=" + encodeURIComponent(key), parseRdCur),
-    // chosen: the field cat_rows, the answer gives it back by the rows of the server (value).
-    catRows: (chosen: string) => post("&a=cat_rows&ajax=1", "cat_rows=" + encodeURIComponent(chosen), parseCatRows),
+    // value: the field cat_rows, the answer gives it back by the rows of the server.
+    catRows: (value: string) => post("&a=cat_rows&ajax=1", "cat_rows=" + encodeURIComponent(value), parseCatRows),
     // hold=1: a changed Debrid key of a source with a config is not written by it ("held" of the answer).
     save: (form: string) => save("&ajax=1", form + "&hold=1", parseSave),
     // prof: the source of the config (its id; null - the main one). keys: the fields the save held, as posted (a key
