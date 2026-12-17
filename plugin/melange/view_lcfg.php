@@ -48,7 +48,7 @@ function mel_catv_lcfg_text($ids, $on, $order)
 // The file $text of a dialog over its items $ids, its checked_ids $checked (mel_catv_lcfg_dialog)
 // -> the state of every item: by its line (the last line of an item wins), an item with no line
 // as $checked; the place of an item in the order after "---" (its first line); whether there is
-// "---" (the shell writes it after "Move" only); the count of the lines "+" and "-" of items; whether
+// "---" (the shell writes it with an order only: none after "Reset to defaults"); the count of the lines "+" and "-" of items; whether
 // the line of the group "All" $all_id ('': none, "Group order") gave the state. Lines not of an item go;
 // the line "+$all_id"/"-$all_id" (its last) checks or unchecks every item only with no line of an item in
 // the file (the shell may write it alone after the toggle "All"), else it goes too.
@@ -103,24 +103,20 @@ function mel_catv_lcfg_read($text, $ids, $checked, $all_id = '')
     return array($state, $rank, $in_order, $plus, $minus, $by_all !== null);
 }
 
-// All items after a dialog over $ids, its checked_ids $checked, the order shown when it opened
-// $shown: in the order of the file after "---"; no "---" but lines "+"/"-" (checks, no "Move"), in
-// the order of $shown; neither ("Reset to defaults", no file), in the order of $ids (all_items). An
-// item with no place in that order after, in the order of $ids. The line of the group "All" $all_id as
-// lines "+"/"-" (mel_catv_lcfg_read). -> array(ids, id => checked).
+// All items after a dialog over $ids, its checked_ids $checked: in the order of the file after "---"; no "---"
+// ("Reset to defaults" cleared the order, checks after it or not; no file), in the order of $ids (all_items), not that
+// shown when it opened. An item with no place in that order after, in the order of $ids. The line of the group "All"
+// $all_id as lines "+"/"-" (mel_catv_lcfg_read). -> array(ids, id => checked).
 /**
  * @param string $text
  * @param list<string> $ids
  * @param array<string, bool> $checked
- * @param list<string> $shown
  * @param string $all_id
  * @return array{list<string>, array<string, bool>}
  */
-function mel_catv_lcfg_sorted($text, $ids, $checked, $shown, $all_id = '')
+function mel_catv_lcfg_sorted($text, $ids, $checked, $all_id = '')
 {
-    list($state, $rank, $has_order, $plus, $minus, $by_all) = mel_catv_lcfg_read($text, $ids, $checked, $all_id);
-    if (!$has_order && ($plus + $minus > 0 || $by_all))
-        $rank = array_flip($shown);
+    list($state, $rank) = mel_catv_lcfg_read($text, $ids, $checked, $all_id);
     $pos = array();
     $n = count($rank);
     foreach ($ids as $i => $id)

@@ -216,13 +216,12 @@ function mel_catv_lcfg_dialog($rows, $tab, $g, $lang)
  * @param string $text
  * @param list<string> $ids
  * @param array<string, bool> $checked
- * @param list<string> $shown
  * @param string $all_id
  * @return list<string>|null
  */
-function mel_catv_lcfg_order($text, $ids, $checked, $shown, $all_id = '')
+function mel_catv_lcfg_order($text, $ids, $checked, $all_id = '')
 {
-    list($all, $state) = mel_catv_lcfg_sorted($text, $ids, $checked, $shown, $all_id);
+    list($all, $state) = mel_catv_lcfg_sorted($text, $ids, $checked, $all_id);
     $out = array();
     foreach ($all as $id)
     {
@@ -591,7 +590,7 @@ function mel_catv_rows_apply($in, $from)
     list($state, , $has_order, $plus, $minus, $by_all) = mel_catv_lcfg_read($text, $d['ids'], $d['checked'], $g);
     mel_log("catalog: rows: $at: $what: the file: " . ($has_order ? 'an order' : 'no order') . ", $plus on, $minus off" .
         ($by_all ? ', the line of "All": all ' . (in_array(true, $state, true) ? 'on' : 'off') : ''));
-    $got = mel_catv_lcfg_order($text, $d['ids'], $d['checked'], $d['order'], $g);
+    $got = mel_catv_lcfg_order($text, $d['ids'], $d['checked'], $g);
     if ($g === '')
     {
         if (!$got)

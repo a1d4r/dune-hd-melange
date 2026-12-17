@@ -348,7 +348,8 @@ function mel_catv_strip_lcfg_groups($text, $group)
 // cat_strip after the window $d (mel_catv_strip_dialog) wrote $text: its items in the order of the file
 // (mel_catv_lcfg_sorted; the order may go through both groups, each group by the place of its ids), the tabs first; a part
 // not in the window (an icon not on the strip now) right after the part before it in the order of before (none: first),
-// hidden as it was -> MelStrip; null: the factory strip.
+// hidden as it was -> MelStrip; null: the factory strip. An empty file or none ("Reset to defaults" and no change after
+// it): null, the parts not in the window too.
 /**
  * @param string $text
  * @param array{ids: list<string>, group: array<string, string>, captions: array<string, string>, order: list<string>, on: array<string, true>} $d
@@ -356,8 +357,9 @@ function mel_catv_strip_lcfg_groups($text, $group)
  */
 function mel_catv_strip_got($text, $d)
 {
-    list($all, $state) = mel_catv_lcfg_sorted(mel_catv_strip_lcfg_groups($text, $d['group']), $d['ids'], array_fill_keys($d['ids'], true),
-        $d['order']);
+    if (trim($text) === '')
+        return null;
+    list($all, $state) = mel_catv_lcfg_sorted(mel_catv_strip_lcfg_groups($text, $d['group']), $d['ids'], array_fill_keys($d['ids'], true));
     $order = array();
     foreach (array('tabs', 'icons') as $g)
     {
