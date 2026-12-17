@@ -6,7 +6,7 @@
 // Needs progress.php, links.php, history.php, main.php (mel_tr, mel_log, mel_error, mel_data_dir, mel_file_sig,
 // mel_write_file, MEL_SUP_ID), catalog.php (mel_cat_tile, mel_cat_row_state), catalog_card.php (mel_card_open,
 // mel_card_id, mel_card_local_imdb), card_meta.php (mel_cm_id, mel_cm_get), view_card_series.php (mel_cm_eps_before),
-// view_catalog.php (mel_catv_*), view_card.php (mel_oc_enter), cp_meta.php (mel_cpm_tile, MelCpm), view_my_list.php
+// view_catalog.php (mel_catv_*), view_card.php (mel_oc_pair_enter), cp_meta.php (mel_cpm_tile, MelCpm), view_my_list.php
 // (mel_ml_changed), library.php (mel_lib_has_bd_url, mel_lib_tile_start), disk_row.php (mel_disk_mid_of,
 // mel_disk_no_ids).
 // PHP 5.3.6, firmware API only. Types in the PHPDoc: phpstan-types.neon of the repository.
@@ -385,7 +385,8 @@ function mel_cp_row_defs($tab, $lang, &$tiles = null, &$miss = null)
     return $defs;
 }
 
-// ENTER on the tile of card $mid of the row: the own card (mel_oc_enter, the card of the Dune known, its rating of
+// ENTER on the tile of card $mid of the row: the own card (mel_oc_pair_enter: a series that of the TMDB of its pair, else
+// the card of the Dune; the card of the Dune known, its rating of
 // Kinopoisk not: asked as of a card not in memory). No pair: one request of it now (mel_pg_link_now, kept for good); failed (no connection, no dune_auth) - the
 // message cp_err_link; the card has no IMDb and no TMDB - err_no_imdb. No record of it: the screen is old.
 /**
@@ -412,7 +413,7 @@ function mel_cp_enter($mid, $lang)
     }
     if (mel_cm_id($t) === '')
         return mel_error('err_no_imdb');
-    return mel_oc_enter($t, $lang, $mid);
+    return mel_oc_pair_enter($t, $lang, $mid);
 }
 
 // --- "Убрать из «Продолжить»": the history is not touched (the shell has no way to delete a record of it).

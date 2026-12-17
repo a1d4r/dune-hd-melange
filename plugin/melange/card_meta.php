@@ -342,6 +342,18 @@ function mel_cm_specials_out($seasons)
     return $out;
 }
 
+// The TMDB of meta $m (mel_cm_parse): of the id it was asked by (tmdb:<n>), else of its tile; '' none.
+/**
+ * @param MelCardMeta $m
+ * @return string
+ */
+function mel_cm_tmdb($m)
+{
+    if (preg_match('/^tmdb:([0-9]{1,10})$/D', $m['id'], $x))
+        return $x[1];
+    return $m['tile'] ? $m['tile']['_tmdbId'] : '';
+}
+
 // The meta $m of the title asked as $id is of it: IMDb in imdb_id or id, tmdb:<n> in _tmdbId or id.
 /**
  * @param array<mixed> $m

@@ -166,22 +166,84 @@ function mel_oc_title($base)
 // (mel_card_id; none: an old local card m-melange-..., none is written now; $dune: known, of the row "Continue",
 // no request of it, its rating of Kinopoisk not known: mel_oc_fill asks it), the meta (mel_cm_get; a failure: the
 // card of the tile), the card of them (mel_oc_build) under the key of a new screen (mel_oc_new_key) -> the card screen
-// (mel_oc_open_act).
+// (mel_oc_open_act). $g: the meta asked already (mel_oc_pair_enter), as mel_cm_get gives it; null - asked here.
 /**
  * @param MelCatTile $tile
  * @param string $lang
  * @param string $dune
+ * @param array{err: string, meta: MelCardMeta|null}|null $g
  * @return MelAction
  */
-function mel_oc_enter($tile, $lang, $dune = '')
+function mel_oc_enter($tile, $lang, $dune = '', $g = null)
 {
     $c = $dune !== '' ? mel_card_id_known($dune) : mel_card_id($tile);
-    $g = mel_cm_get($tile);
+    if ($g === null)
+        $g = mel_cm_get($tile);
     $key = mel_oc_new_key($tile['type'] . ':' . mel_cm_id($tile));
     $card = mel_oc_build($key, $tile, $g['meta'], $c, $lang);
     mel_log("card: own $key: card " . ($card['dune'] !== '' ? $card['dune'] : 'none') . ', meta ' .
         ($g['err'] !== '' ? "failed ({$g['err']})" : 'ok') . ', imdb ' . ($card['imdb'] !== '' ? $card['imdb'] : 'none'));
     return mel_oc_open_act($key, $tile['name']);
+}
+
+// ENTER on tile $t of card $dune of the Dune by its pair (links.php): the row «На диске» (its «Коллекция» and the tab
+// "TV" too, mel_disk_enter) and the row "Continue" (mel_cp_enter). A series is that of the pair, not of an IMDb the
+// parts of an anthology share (Monster: tt13207736 of all four, its meta of the last part; owner 17.12.2026): the meta
+// by the TMDB of the pair (mel_cm_get takes only one of that TMDB, mel_cm_same), with none by its IMDb - taken then of
+// the year of the library alone (mel_oc_pair_year). The tile of the card: $t when of the TMDB of that meta, else the
+// tile of the meta ($t may be of the meta of another part). Its IMDb: that of the meta when the pair has that one or
+// none; else none - the releases by the TMDB (mel_rel_id; an IMDb of the meta not that of the pair: rel_tmdb). No meta
+// or another title: the card of the Dune (mel_card_open), no own card; another title - the seasons of a meta dropped
+// from the pair (mel_pg_link_unmeta). A movie, a pair of no id: mel_oc_enter of $t.
+/**
+ * @param MelCatTile $t
+ * @param string $lang
+ * @param string $dune
+ * @return MelAction
+ */
+function mel_oc_pair_enter($t, $lang, $dune)
+{
+    $links = mel_pg_links();
+    $imdb = isset($links[$dune]['imdb']) ? $links[$dune]['imdb'] : '';
+    $tmdb = isset($links[$dune]['tmdbtv']) ? $links[$dune]['tmdbtv'] : '';
+    $ids = mel_oc_id_tile('series', $tmdb !== '' ? "tmdb:$tmdb" : $imdb);
+    if ($t['type'] !== 'series' || !$ids || mel_cm_id($ids) === '')
+        return mel_oc_enter($t, $lang, $dune);
+    $g = mel_cm_get($ids);
+    $m = $g['meta'];
+    $why = !$m ? $g['err'] : (!$m['tile'] ? 'tile' : ($tmdb === '' && !mel_oc_pair_year($dune, $m) ? 'year' : ''));
+    if (!$m || !$m['tile'] || $why !== '')
+    {
+        mel_log("card: own of the Dune $dune by " . mel_cm_id($ids) . ": no meta of it ($why) -> the card of the Dune");
+        if ($why === 'other' || $why === 'year')
+            mel_pg_link_unmeta($dune);
+        return mel_card_open($dune);
+    }
+    $own = $m['imdb'] !== '' && ($imdb === '' || $m['imdb'] === $imdb);
+    $tile = $t['_tmdbId'] === $m['tile']['_tmdbId'] ? $t : $m['tile'];
+    $tile['type'] = 'series';
+    $tile['imdb_id'] = $own ? $m['imdb'] : '';
+    if (!$own && $m['imdb'] !== '')
+        $m['rel_tmdb'] = true;
+    if (!$own && $imdb !== '')
+        mel_log("card: own of the Dune $dune: $imdb of the pair not of tmdb:{$tile['_tmdbId']} - the releases by the TMDB");
+    return mel_oc_enter($tile, $lang, $dune, array('err' => '', 'meta' => $m));
+}
+
+// Meta $m asked by the IMDb of the pair of card $dune of the Dune (it has no TMDB) is of the year of that title of the
+// library (the first of folder_movies, mel_lib_shown) one off at most (MEL_CARD_YEAR_DIFF, as mel_card_pick). A year
+// not known (a title not of the library: of the row "Continue"; none in the meta) - taken.
+/**
+ * @param string $dune
+ * @param MelCardMeta $m
+ * @return bool
+ */
+function mel_oc_pair_year($dune, $m)
+{
+    $show = mel_lib_shown();
+    list($y) = mel_lib_years(isset($show[$dune]) ? $show[$dune]['years'] : '');
+    $my = intval($m['tile'] && $m['tile']['year'] !== '' ? $m['tile']['year'] : substr($m['released'], 0, 4));
+    return $y <= 0 || $my <= 0 || abs($y - $my) <= MEL_CARD_YEAR_DIFF;
 }
 
 // The screen "card:<key>" of the own card of key $key, its caption $caption: plugin_open_folder (mel_oc_enter,

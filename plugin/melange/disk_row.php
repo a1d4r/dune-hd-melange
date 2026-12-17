@@ -15,7 +15,7 @@
 // (tv_tab.php) and the link of a row (mel_dl_row) have the row as the catalog.
 // Needs library.php (mel_lib_titles, mel_lib_shown), links.php (mel_pg_links, mel_pg_link_now), continue.php
 // (mel_cp_best_tile, mel_cp_tile_map, mel_cp_pair_type, mel_cp_badge), catalog.php (mel_cat_tile), view_catalog.php
-// (mel_catv_id_mode, mel_catv_row_defs, MEL_CATV_ROW_TILES, mel_catv_is_down), card_meta.php (mel_cm_id), view_card.php (mel_oc_enter),
+// (mel_catv_id_mode, mel_catv_row_defs, MEL_CATV_ROW_TILES, mel_catv_is_down), card_meta.php (mel_cm_id), view_card.php (mel_oc_pair_enter),
 // progress.php (mel_pg_tile_badge, mel_pg_index), cp_meta.php (mel_cpm_key), view_coll.php (mel_cv_open), parse.php
 // (mel_one_line), catalog_card.php (mel_card_open), main.php (MEL_DUNE_ID, mel_input). PHP 5.3.6, firmware API only.
 // Types in the PHPDoc: phpstan-types.neon of the repository.
@@ -424,7 +424,7 @@ function mel_disk_bare($titles)
 }
 
 // ENTER on the tile of title $mid of the row (of «Коллекция» too): the own card with its card of the Dune $mid
-// (mel_oc_enter: "С диска" of it at once). Gone from the library (not in MelLib::$play: a tile of an old screen) - the
+// (mel_oc_pair_enter: a series that of the TMDB of its pair, else the card of the Dune; "С диска" of it at once). Gone from the library (not in MelLib::$play: a tile of an old screen) - the
 // screen is old, first: no request, not the card of the Dune of a movie_id gone. No pair yet: the card of the shell,
 // else one request of it now (mel_pg_link_now, kept for good); failed - the message cp_err_link; the Dune knows no IMDb
 // and no TMDB of it (mel_disk_no_ids: a pair none, of no id of its type; of before or of that request) - the card of
@@ -462,5 +462,5 @@ function mel_disk_enter($mid, $lang)
         mel_log('disk row: ENTER: not a title of the row');
         return mel_error('cat_outdated');
     }
-    return mel_oc_enter($t, $lang, $mid);
+    return mel_oc_pair_enter($t, $lang, $mid);
 }

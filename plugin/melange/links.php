@@ -756,7 +756,10 @@ function mel_pg_link_movie($mv)
 // "s:e" of those not out => the date ('' none). An anime numbered on whole (mel_cm_numbered_on: One Piece S2 E62-E77,
 // asked as S1 E62): the episodes of each season by their place in it, on (mel_pg_eps numbers them on in season 1, as
 // the own card asks them). None: a season asked by another number but not all of them, a season numbered not 1 and up
-// (numbered on: not on from the season before).
+// (numbered on: not on from the season before). A meta of a TMDB (mel_cm_tmdb) not that of the pair: another title (an
+// anthology of one IMDb, Monster) - none (owner 17.12.2026). A meta asked by the TMDB of the pair with no IMDb: the IMDb of
+// the pair dropped, not kept by the merge of mel_pg_link_put (that of another part: MelPgLinks::$rev would give the
+// files of this card to the tiles of that part).
 /**
  * @param string $id
  * @param MelCardMeta $m
@@ -764,6 +767,16 @@ function mel_pg_link_movie($mv)
  */
 function mel_pg_link_meta($id, $m)
 {
+    $links = mel_pg_links();
+    $old = isset($links[$id]) ? $links[$id] : array();
+    unset($links);
+    $tmdb = mel_cm_tmdb($m);
+    if (isset($old['tmdbtv']) && $tmdb !== '' && $tmdb !== $old['tmdbtv'])
+    {
+        mel_log("progress: the meta of tmdb:$tmdb not of the pair (tmdb:{$old['tmdbtv']}): not written");
+        return;
+    }
+    $drop = $m['imdb'] === '' && isset($old['imdb'], $old['tmdbtv']) && $m['id'] === "tmdb:{$old['tmdbtv']}";
     $on = mel_cm_numbered_on($m);
     $seasons = array();
     $soon = array();
@@ -794,8 +807,32 @@ function mel_pg_link_meta($id, $m)
     // No IMDb (a series of Lampac only): the pair by its TMDB.
     if ($m['imdb'] === '' && preg_match('/^tmdb:([0-9]{1,10})$/D', $m['id'], $x))
         $l['tmdbtv'] = $x[1];
-    if ($seasons && mel_pg_link_put($id, $l))
-        mel_log('progress: the episodes of the meta' . ($on ? ', numbered on' : ''));
+    $put = $seasons && mel_pg_link_put($id, $l, false, false, false);
+    if ($drop)
+        unset(MelPgLinks::$links[$id]['imdb']);
+    if (!$put && !$drop)
+        return;
+    mel_pg_rev_build();
+    mel_pg_links_save();
+    mel_log(($put ? 'progress: the episodes of the meta' . ($on ? ', numbered on' : '') : 'progress: the meta') .
+        ($drop ? ", the IMDb of the pair not its own: dropped" : ''));
+}
+
+// The seasons of a meta (src meta, mel_pg_link_meta) dropped from the pair of card $mid of the Dune: of another title
+// (the TMDB of the pair asks another one, mel_oc_pair_enter); written. None there: nothing.
+/**
+ * @param string $mid
+ * @return void
+ */
+function mel_pg_link_unmeta($mid)
+{
+    mel_pg_links();
+    if (!isset(MelPgLinks::$links[$mid]['src']))
+        return;
+    foreach (array('seasons', 'soon', 'on', 'src') as $k)
+        unset(MelPgLinks::$links[$mid][$k]);
+    mel_pg_links_save();
+    mel_log('progress: the episodes of the meta of another title dropped');
 }
 
 // The pair of the card $id found for tile $t (mel_card_id): its IMDb, its TMDB by its type.
