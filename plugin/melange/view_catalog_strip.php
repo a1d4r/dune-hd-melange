@@ -3,7 +3,7 @@
 // cat_strip of the settings (mel_cat_strip_ok), its rows, its parts as items of POP UP, the window "Меню" of the shell
 // that sets cat_strip (edit_list_config, as that of the rows: view_catalog_rows.php). The moves between the parts
 // (mel_catv_strip_tab, mel_catv_strip_sel, mel_catv_strip_enter) stay in view_catalog.php. Needs view_catalog.php,
-// view_gcomps.php, view_catalog_rows.php, main.php. PHP 5.3.6, firmware API only. Types in the PHPDoc: phpstan-types.neon.
+// view_gcomps.php, view_lcfg.php, main.php. PHP 5.3.6, firmware API only. Types in the PHPDoc: phpstan-types.neon.
 
 // The config_id of the window "Меню"; bin/uninstall.sh removes its file.
 define('MEL_CATV_STRIP_LCFG', 'melange_strip');
