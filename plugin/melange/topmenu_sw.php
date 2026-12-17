@@ -228,7 +228,9 @@ function mel_tm_input($in, $a)
 // An input of Melange the chain may come before (decision 8 of the spec: not under the player nor a window of the shell
 // over it - the ticks and buttons of the waits, the end of the player, the next episode and its choice): the settings
 // screen (setup*, its tick too), the catalog (cat_*: not the focus move cat_info nor its tick), "Что посмотреть" (pick_*:
-// not its tick), the own inputs of a list (mel_gc_own). Not the update_action and the timer: their own.
+// not its tick), the own card (card_*: not card_finish, GUI_EVENT_MENU_PLAYBACK_FINISH of mel_oc_acts - back from the
+// player; the only card_* of an event of the player), "Подборки" (coll_*), a person (person_*), the own inputs of a list
+// (mel_gc_own) and its screen of the seasons (gc_chosen, lp_chosen). Not the update_action and the timer: their own.
 /**
  * @param string $c
  * @return bool
@@ -241,7 +243,11 @@ function mel_tm_input_of($c)
         return $c !== 'cat_info' && $c !== 'cat_tick';
     if (strpos($c, 'pick_') === 0)
         return $c !== 'pick_tick';
-    return in_array($c, mel_gc_own(), true);
+    if (strpos($c, 'card_') === 0)
+        return $c !== 'card_finish';
+    if (strpos($c, 'coll_') === 0 || strpos($c, 'person_') === 0)
+        return true;
+    return in_array($c, array_merge(mel_gc_own(), array('gc_chosen', 'lp_chosen')), true);
 }
 
 /**
