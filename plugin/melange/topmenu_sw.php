@@ -368,11 +368,12 @@ function mel_tm_mig_go()
     $file = $why === '' ? mel_tm_add() : '';
     if ($why === '' && ($file === 'failed' || !mel_tm_has()))
         $why = "our item not put in ($file)";
-    $s = $why === '' ? mel_settings_read($dir, $why) : null;
-    if ($s !== null && $why === '')
+    if ($why === '')
     {
+        $s = mel_settings_read($dir, $why);
         $s['topmenu'] = true;
-        $why = mel_settings_write($s) ? '' : 'settings.json not written';
+        if ($why === '' && !mel_settings_write($s))
+            $why = 'settings.json not written';
     }
     if ($why !== '')
     {
