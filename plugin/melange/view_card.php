@@ -167,20 +167,24 @@ function mel_oc_title($base)
 // no request of it, its rating of Kinopoisk not known: mel_oc_fill asks it), the meta (mel_cm_get; a failure: the
 // card of the tile), the card of them (mel_oc_build) under the key of a new screen (mel_oc_new_key) -> the card screen
 // (mel_oc_open_act). $g: the meta asked already (mel_oc_pair_enter), as mel_cm_get gives it; null - asked here.
+// $by_dune: opened by the Dune ID $dune (mel_oc_pair_enter) - the card by_dune (the episode to start at, mel_oc_start).
 /**
  * @param MelCatTile $tile
  * @param string $lang
  * @param string $dune
  * @param array{err: string, meta: MelCardMeta|null}|null $g
+ * @param bool $by_dune
  * @return MelAction
  */
-function mel_oc_enter($tile, $lang, $dune = '', $g = null)
+function mel_oc_enter($tile, $lang, $dune = '', $g = null, $by_dune = false)
 {
     $c = $dune !== '' ? mel_card_id_known($dune) : mel_card_id($tile);
     if ($g === null)
         $g = mel_cm_get($tile);
     $key = mel_oc_new_key($tile['type'] . ':' . mel_cm_id($tile));
     $card = mel_oc_build($key, $tile, $g['meta'], $c, $lang);
+    if ($by_dune)
+        MelOc::$cards[$key]['by_dune'] = true;
     mel_log("card: own $key: card " . ($card['dune'] !== '' ? $card['dune'] : 'none') . ', meta ' .
         ($g['err'] !== '' ? "failed ({$g['err']})" : 'ok') . ', imdb ' . ($card['imdb'] !== '' ? $card['imdb'] : 'none'));
     return mel_oc_open_act($key, $tile['name']);
@@ -194,7 +198,7 @@ function mel_oc_enter($tile, $lang, $dune = '', $g = null)
 // tile of the meta ($t may be of the meta of another part). Its IMDb: that of the meta when the pair has that one or
 // none; else none - the releases by the TMDB (mel_rel_id; an IMDb of the meta not that of the pair: rel_tmdb). No meta
 // or another title: the card of the Dune (mel_card_open), no own card; another title - the seasons of a meta dropped
-// from the pair (mel_pg_link_unmeta). A movie, a pair of no id: mel_oc_enter of $t.
+// from the pair (mel_pg_link_unmeta). A movie, a pair of no id: mel_oc_enter of $t. The card by_dune (mel_oc_start).
 /**
  * @param MelCatTile $t
  * @param string $lang
@@ -208,7 +212,7 @@ function mel_oc_pair_enter($t, $lang, $dune)
     $tmdb = isset($links[$dune]['tmdbtv']) ? $links[$dune]['tmdbtv'] : '';
     $ids = mel_oc_id_tile('series', $tmdb !== '' ? "tmdb:$tmdb" : $imdb);
     if ($t['type'] !== 'series' || !$ids || mel_cm_id($ids) === '')
-        return mel_oc_enter($t, $lang, $dune);
+        return mel_oc_enter($t, $lang, $dune, null, true);
     $g = mel_cm_get($ids);
     $m = $g['meta'];
     $why = !$m ? $g['err'] : (!$m['tile'] ? 'tile' : ($tmdb === '' && !mel_oc_pair_year($dune, $m) ? 'year' : ''));
@@ -227,7 +231,7 @@ function mel_oc_pair_enter($t, $lang, $dune)
         $m['rel_tmdb'] = true;
     if (!$own && $imdb !== '')
         mel_log("card: own of the Dune $dune: $imdb of the pair not of tmdb:{$tile['_tmdbId']} - the releases by the TMDB");
-    return mel_oc_enter($tile, $lang, $dune, array('err' => '', 'meta' => $m));
+    return mel_oc_enter($tile, $lang, $dune, array('err' => '', 'meta' => $m), true);
 }
 
 // Meta $m asked by the IMDb of the pair of card $dune of the Dune (it has no TMDB) is of the year of that title of the
@@ -591,7 +595,7 @@ function mel_oc_layout($c, $raw = null)
     $prog = array();
     $ol = mel_oc_lib($c);
     if ($series)
-        list($ep, $prog) = mel_oc_pick($c, $ol['fix'], $ol['hid']);
+        list($ep, $prog) = mel_oc_pick($c, $ol['fix'], $ol['hid'], $ol['lib_eps']);
     $hb = $series ? null : mel_oc_hist_badge($c, $ol['lib'], $ol['hid']);
     $btns = mel_oc_buttons($c, $ep, (bool) $ol['lib'], $hb && !$hb['watched'] && $hb['pos'] > 0);
     $kit = $series ? mel_oc_series_kit($c, $down || $cast || $posters) : mel_oc_movie_kit($c, $ol, $hb, $rows,

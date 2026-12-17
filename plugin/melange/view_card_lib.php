@@ -300,7 +300,7 @@ function mel_oc_lib_native_uids($c, $keys = array())
 function mel_oc_lib_pick($c)
 {
     $ol = mel_oc_lib($c);
-    return mel_oc_pick($c, $ol['fix'], $ol['hid']);
+    return mel_oc_pick($c, $ol['fix'], $ol['hid'], $ol['lib_eps']);
 }
 
 // The copy of copies $lib of the latest record of a copy of the card of history $hid (mel_wh_lib_last), there; null
