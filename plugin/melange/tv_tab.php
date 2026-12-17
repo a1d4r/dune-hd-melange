@@ -636,7 +636,7 @@ function mel_tv_status()
 // The JSON of rows_menu_config.json: the sub-items "Movies", "Series" and "Подборки" under "TV", the EPF of their tab
 // each (folders.json), the captions of the tabs of the catalog. Only items of type plugin with our name and a non-empty
 // epf_id: an item of plugin_action_id alone next to one of epf_id crashed the shell r25 at every start
-// (knowledge base rows-menu c024-c030). '' when it can not be made. The tabs: those of the strip, mel_catv_strip_tabs.
+// (knowledge base rows-menu c024-c030). '' when it can not be made.
 /**
  * @param string $lang
  * @return string

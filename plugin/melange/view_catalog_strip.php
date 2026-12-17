@@ -76,6 +76,15 @@ function mel_catv_strip_order()
     return $out;
 }
 
+// The parts hidden by the choice of the user (cat_strip; none: the factory strip).
+/**
+ * @return list<string>
+ */
+function mel_catv_strip_off()
+{
+    return Mel::$settings['cat_strip'] !== null ? Mel::$settings['cat_strip']['off'] : array();
+}
+
 // The tabs the strip shows, in its order (mel_catv_strip_order): not those hidden (cat_strip). No icon read
 // (mel_catv_strip_icons reads the index of the library).
 /**
@@ -83,8 +92,7 @@ function mel_catv_strip_order()
  */
 function mel_catv_strip_tabs_shown()
 {
-    $s = Mel::$settings['cat_strip'];
-    return array_values(array_diff(array_intersect(mel_catv_strip_order(), mel_cat_strip_tabs()), $s !== null ? $s['off'] : array()));
+    return array_values(array_diff(array_intersect(mel_catv_strip_order(), mel_cat_strip_tabs()), mel_catv_strip_off()));
 }
 
 // The parts the strip shows, in its order: array(the tabs, mel_catv_strip_tabs_shown; the icons, id => as of
@@ -96,7 +104,7 @@ function mel_catv_strip_tabs_shown()
 function mel_catv_strip_layout()
 {
     $all = mel_catv_strip_icons();
-    $off = Mel::$settings['cat_strip'] !== null ? Mel::$settings['cat_strip']['off'] : array();
+    $off = mel_catv_strip_off();
     $icons = array();
     foreach (mel_catv_strip_order() as $id)
     {
