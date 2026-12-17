@@ -1,8 +1,12 @@
 <?php
 // The strip on top of the main screens of the catalog (view_catalog.php): its parts, their order and those hidden by
-// cat_strip of the settings (mel_cat_strip_ok), its rows, its parts as items of POP UP. The moves between the parts
+// cat_strip of the settings (mel_cat_strip_ok), its rows, its parts as items of POP UP, the window "Меню" of the shell
+// that sets cat_strip (edit_list_config, as that of the rows: view_catalog_rows.php). The moves between the parts
 // (mel_catv_strip_tab, mel_catv_strip_sel, mel_catv_strip_enter) stay in view_catalog.php. Needs view_catalog.php,
-// view_gcomps.php, main.php. PHP 5.3.6, firmware API only. Types in the PHPDoc: phpstan-types.neon.
+// view_gcomps.php, view_catalog_rows.php, main.php. PHP 5.3.6, firmware API only. Types in the PHPDoc: phpstan-types.neon.
+
+// The config_id of the window "Меню"; bin/uninstall.sh removes its file.
+define('MEL_CATV_STRIP_LCFG', 'melange_strip');
 
 // The focusable_def of a part of the strip. $m: sel_margins, left, top, right, bottom; the frame of
 // the shell is a 5 px line across the edges of the part grown by them, with a glow of ~6 px.
@@ -215,4 +219,241 @@ function mel_catv_part_items($from, $lang)
             GuiMenuItemDef::action => mel_input('cat_part', array('from' => $from, 'part' => $id)));
     }
     return $out;
+}
+
+// The file of the window "Меню" (as mel_catv_lcfg_path).
+/**
+ * @return string
+ */
+function mel_catv_strip_lcfg_path()
+{
+    return getenv('FS_PREFIX') . '/config/lcfg_' . MEL_CATV_STRIP_LCFG . '.txt';
+}
+
+// The window "Меню" over the parts on the strip now (mel_catv_strip_icons: TorrServer and «Коллекция» only when there),
+// its captions in the language $lang -> ids: its items in the factory order (all_items: "Reset to defaults" gives it
+// back); group: id => 'tabs' or 'icons'; captions: id => that of POP UP (mel_catv_part_items); order: the ids in the
+// order of the strip, the tabs first; on: those not hidden (id => true).
+/**
+ * @param string $lang
+ * @return array{ids: list<string>, group: array<string, string>, captions: array<string, string>, order: list<string>, on: array<string, true>}
+ */
+function mel_catv_strip_dialog($lang)
+{
+    $d = array('ids' => array(), 'group' => array(), 'captions' => array(), 'order' => array(), 'on' => array());
+    $off = mel_catv_strip_off();
+    foreach (mel_catv_part_items('', $lang) as $id => $x)
+    {
+        $d['ids'][] = $id;
+        $d['group'][$id] = in_array($id, mel_cat_strip_tabs(), true) ? 'tabs' : 'icons';
+        $d['captions'][$id] = strval($x[GuiMenuItemDef::caption]);
+        if (!in_array($id, $off, true))
+            $d['on'][$id] = true;
+    }
+    foreach (array('tabs', 'icons') as $g)
+    {
+        foreach (mel_catv_strip_order() as $id)
+        {
+            if (isset($d['group'][$id]) && $d['group'][$id] === $g)
+                $d['order'][] = $id;
+        }
+    }
+    return $d;
+}
+
+// "Configure menu..." of POP UP of the screen $from (one with the strip) on a part of the strip (selected_row_id) or on
+// its header in the panel (selected_header_id H0); the cursor of the window on the part in focus. Else none.
+/**
+ * @param stdClass $in
+ * @param string $from
+ * @param string $lang
+ * @return list<array<string, mixed>>
+ */
+function mel_catv_strip_menu_items($in, $from, $lang)
+{
+    if (mel_catv_in($in, 'selected_header_id') !== MEL_CATV_STRIP_HEADER && mel_catv_in($in, 'selected_row_id') !== MEL_CATV_STRIP)
+        return array();
+    return array(array(
+        GuiMenuItemDef::caption => mel_tr($lang, 'cat_strip_edit'),
+        GuiMenuItemDef::icon_url => MEL_CATV_ICONS . 'menu_small.png',
+        GuiMenuItemDef::action => mel_input('cat_strip_edit', array('from' => $from, 'sel' => mel_catv_in($in, 'selected_item_id')))));
+}
+
+// The window "Меню" of the screen $from (mel_catv_strip_tab), the cursor on the part $sel if in it: two groups of the
+// shell, the tabs and the icons ("Move" stays within a group), every item checked by default, no options (a tab at
+// least is kept after the close: mel_catv_strip_apply; no item by default: the first tab shown opens Melange). Its file
+// written from cat_strip first; not written: an error, no window (its close would write the last state of the shell over
+// cat_strip).
+/**
+ * @param string $from
+ * @param string $sel
+ * @return MelAction|null
+ */
+function mel_catv_strip_edit($from, $sel)
+{
+    if (mel_catv_strip_tab($from) === '')
+        return null;
+    if (!class_exists('EditListConfigActionData') || !defined('EDIT_LIST_CONFIG_ACTION_ID'))
+        return mel_error('cat_rows_no_dialog');
+    $lang = mel_catv_lang();
+    $d = mel_catv_strip_dialog($lang);
+    if (!mel_write_file(mel_catv_strip_lcfg_path(), mel_catv_lcfg_text($d['ids'], $d['on'], $d['order']), 0644))
+    {
+        mel_log('catalog: strip: the file of the dialog not written');
+        return mel_error('cat_strip_not_opened');
+    }
+    $items = array();
+    foreach ($d['ids'] as $id)
+        $items[] = array(GuiItem::id => $id, GuiItem::caption => mel_catv_lcfg_caption($d['captions'][$id]), GuiItem::group_id => $d['group'][$id]);
+    $data = array(
+        EditListConfigActionData::config_id => MEL_CATV_STRIP_LCFG,
+        EditListConfigActionData::title => mel_tr($lang, 'cat_tab_menu'),
+        EditListConfigActionData::all_items => $items,
+        EditListConfigActionData::groups => array(
+            array(GuiItem::id => 'tabs', GuiItem::caption => mel_tr($lang, 'cat_strip_tabs')),
+            array(GuiItem::id => 'icons', GuiItem::caption => mel_tr($lang, 'cat_strip_icons'))),
+        EditListConfigActionData::checked_ids => $d['ids'],
+        EditListConfigActionData::post_action => mel_input('cat_strip_apply', array('from' => $from)));
+    if (isset($d['group'][$sel]))
+        $data[EditListConfigActionData::sel_id] = $sel;
+    mel_log('catalog: strip: dialog, ' . count($d['ids']) . ' parts, ' . (count($d['ids']) - count($d['on'])) . ' hidden');
+    return array(GuiAction::handler_string_id => EDIT_LIST_CONFIG_ACTION_ID, GuiAction::data => $data);
+}
+
+// The file $text of the window with the line of a group ("+tabs", "-icons"; the shell may write it after the toggle of
+// the group, not seen) as the lines of its items $group (id => group), only with no line of an item of that group in
+// the file, as the line "All" of the rows (mel_catv_lcfg_read); the last line of a group counts.
+/**
+ * @param string $text
+ * @param array<string, string> $group
+ * @return string
+ */
+function mel_catv_strip_lcfg_groups($text, $group)
+{
+    $by = array();
+    $has = array();
+    foreach (explode("\n", $text) as $line)
+    {
+        $line = trim($line);
+        if (strpos($line, '---') === 0)
+            break;
+        if ($line === '' || ($line[0] !== '+' && $line[0] !== '-'))
+            continue;
+        $k = strval(substr($line, 1));
+        if ($k === 'tabs' || $k === 'icons')
+            $by[$k] = $line[0];
+        elseif (isset($group[$k]))
+            $has[$group[$k]] = true;
+    }
+    $add = '';
+    foreach ($by as $g => $sign)
+    {
+        foreach ($group as $id => $of)
+            $add .= $of === $g && !isset($has[$g]) ? "$sign$id\n" : '';
+    }
+    return $add . $text;
+}
+
+// cat_strip after the window $d (mel_catv_strip_dialog) wrote $text: its items in the order of the file
+// (mel_catv_lcfg_sorted; the order may go through both groups, each group by the place of its ids), the tabs first; a part
+// not in the window (an icon not on the strip now) right after the part before it in the order of before (none: first),
+// hidden as it was -> MelStrip; null: the factory strip.
+/**
+ * @param string $text
+ * @param array{ids: list<string>, group: array<string, string>, captions: array<string, string>, order: list<string>, on: array<string, true>} $d
+ * @return MelStrip|null
+ */
+function mel_catv_strip_got($text, $d)
+{
+    list($all, $state) = mel_catv_lcfg_sorted(mel_catv_strip_lcfg_groups($text, $d['group']), $d['ids'], array_fill_keys($d['ids'], true),
+        $d['order']);
+    $order = array();
+    foreach (array('tabs', 'icons') as $g)
+    {
+        foreach ($all as $id)
+        {
+            if ($d['group'][$id] === $g)
+                $order[] = $id;
+        }
+    }
+    $was = mel_catv_strip_order();
+    foreach ($was as $i => $id)
+    {
+        if (isset($d['group'][$id]))
+            continue;
+        $at = 0;
+        for ($j = $i - 1; $j >= 0 && $at === 0; $j--)
+        {
+            $k = array_search($was[$j], $order, true);
+            $at = $k !== false ? intval($k) + 1 : 0;
+        }
+        array_splice($order, $at, 0, array($id));
+    }
+    $off = array();
+    foreach ($order as $id)
+    {
+        if (isset($d['group'][$id]) ? !$state[$id] : in_array($id, mel_catv_strip_off(), true))
+            $off[] = $id;
+    }
+    return $order === mel_cat_strip_ids() && !$off ? null : array('order' => $order, 'off' => $off);
+}
+
+// post_action of the window "Меню" of the screen $from at every close; the shell has written its file by then (none or
+// empty after "Reset to defaults": the factory strip). Changed: cat_strip of the file (mel_catv_strip_got) to
+// settings.json as the rows (mel_tv_settings_put), the screen replaced by its tab (cat_tab:<type>, cat_folders: the focus
+// on its name, mel_catv_strip_sel), by the first tab shown if its tab is hidden now. No tab left, the file not read or the
+// settings not written: an error, nothing written. Not changed or the same choice: nothing, the focus stays.
+/**
+ * @param stdClass $in
+ * @param string $from
+ * @return MelAction|null
+ */
+function mel_catv_strip_apply($in, $from)
+{
+    $tab = mel_catv_strip_tab($from);
+    if ($tab === '' || mel_catv_in($in, 'list_config_id') !== MEL_CATV_STRIP_LCFG)
+        return null;
+    $changed = isset($in->list_config_changed) && is_scalar($in->list_config_changed) ? strval($in->list_config_changed) : '';
+    if ($changed !== '1')
+    {
+        mel_log('catalog: strip: dialog closed, no change');
+        return null;
+    }
+    list($text, $no) = mel_catv_lcfg_load(mel_catv_strip_lcfg_path());
+    if ($no === 'bad' || $no === 'unread')
+    {
+        mel_log('catalog: strip: the file of the dialog ' . ($no === 'bad' ? 'not a file or too big' : 'not read') . ', nothing changed');
+        return mel_error('cat_strip_not_saved');
+    }
+    $v = mel_catv_strip_got($text, mel_catv_strip_dialog(mel_catv_lang()));
+    if ($v !== null && !mel_cat_strip_has_tab($v))
+    {
+        mel_log('catalog: strip: no tab left, nothing changed');
+        return mel_error('cat_strip_empty');
+    }
+    $dir = mel_data_dir();
+    $why = 'no data_dir';
+    $s = $dir !== '' ? mel_settings_read($dir, $why) : null;
+    if (!$s || $why !== '')
+    {
+        mel_log('catalog: strip: settings.json not read, not written');
+        return mel_error('cat_strip_not_saved');
+    }
+    $what = $v === null ? 'the factory one' : implode(' ', $v['order']) . ', hidden: ' . ($v['off'] ? implode(' ', $v['off']) : 'none');
+    if ($s['cat_strip'] === $v)
+    {
+        mel_log("catalog: strip: the same ($what)");
+        return null;
+    }
+    $s['cat_strip'] = $v;
+    if (!mel_tv_settings_put($s, 'cat_strip', false))
+    {
+        mel_log('catalog: strip: settings.json not written');
+        return mel_error('cat_strip_not_saved');
+    }
+    mel_log("catalog: strip: saved ($what)");
+    $shown = mel_catv_strip_tabs_shown();
+    if (!in_array("tab_$tab", $shown, true))
+        $tab = strval(substr($shown[0], strlen('tab_')));
+    return mel_replace_act($tab === 'folders' ? MEL_CATV_FOLDERS : mel_catv_main_url($tab), '%tr%plugin_caption');
 }

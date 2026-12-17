@@ -3044,8 +3044,9 @@ function mel_catv_strip_enter($id, $from, $up = false)
 // POP UP of the screen $from. A screen with the strip (mel_catv_strip_tab): the parts of the strip, as ENTER on them
 // (cat_part), so the strip is at hand anywhere, with icons of the shell (the search and the setup as on the strip), then
 // «Отправить лог» (mel_slog_menu_item);
-// on a header of a main screen above them "Configure list…" and a separator (mel_catv_rows_menu_items; not on the tab
-// "Подборки": the file of the folders sets its rows), on a tile of a
+// above them on the strip or its header "Configure menu..." (mel_catv_strip_menu_items), on a header of a main screen
+// "Configure list…" (mel_catv_rows_menu_items; not on the tab "Подборки": the file of the folders sets its rows), a
+// separator after them; on a tile of a
 // title its items and a separator (mel_catv_tile_menu). Else (the results of a search, "Show all") the items of a tile
 // alone, no separator; on the screen of a folder after them a separator and «Жанр ›» of a row of a pick
 // (mel_fv_genre_items), on its header that alone; none: nothing.
@@ -3080,9 +3081,13 @@ function mel_catv_menu($in, $from)
             GuiAction::handler_string_id => SHOW_POPUP_MENU_ACTION_ID,
             GuiAction::data => array(ShowPopupMenuActionData::menu_items => $items)) : null;
     }
-    // On a header "Configure list…" and its separator (mel_catv_rows_menu_items), then the parts of the strip.
-    $screen = array_merge($tab !== '' ? mel_catv_rows_menu_items($hid, $tab, $from, $lang) : array(),
-        array_values(mel_catv_part_items($from, $lang)));
+    // On the strip or its header "Configure menu..." (mel_catv_strip_menu_items), on a header "Configure list…"
+    // (mel_catv_rows_menu_items), a separator after them, then the parts of the strip.
+    $strip = mel_catv_strip_menu_items($in, $from, $lang);
+    $rows = $tab !== '' ? mel_catv_rows_menu_items($hid, $tab, $from, $lang) : array();
+    if ($strip && !$rows)
+        $strip[] = array(GuiMenuItemDef::is_separator => true);
+    $screen = array_merge($strip, $rows, array_values(mel_catv_part_items($from, $lang)));
     $screen[] = mel_slog_menu_item($from, $lang);
     return array(
         GuiAction::handler_string_id => SHOW_POPUP_MENU_ACTION_ID,
@@ -3341,6 +3346,10 @@ function mel_catv_input($in, $control)
         return mel_catv_rows_edit($from, mel_catv_in($in, 'sel'), mel_catv_in($in, 'g'));
     if ($control === 'cat_rows_apply')
         return mel_catv_rows_apply($in, $from);
+    if ($control === 'cat_strip_edit')
+        return mel_catv_strip_edit($from, mel_catv_in($in, 'sel'));
+    if ($control === 'cat_strip_apply')
+        return mel_catv_strip_apply($in, $from);
     if ($control === 'cat_hide')
         return mel_cp_hide_act($in);
     if ($control === 'cat_unhide')
