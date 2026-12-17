@@ -211,7 +211,7 @@ class Mel
     // 'sort', 'sort_rev' - the sort of a new list and its direction (mel_sort_read).
     // 'cat_rows' - the rows of the catalog chosen on the page, the argument of mel_cat_user_rows.
     // 'cat_logo' - the same of the settings, as stored. 'cat_rating' - the same: mel_catv_title_item. 'cat_age' - the
-    // same: mel_ht_now; 'cat_imdb_movie', 'cat_imdb_series' too.
+    // same: mel_ht_now; 'cat_imdb_movie', 'cat_imdb_series' too. 'topmenu' - the same: mel_tm_plan.
     // 'debrid_main' - the main Debrid service (mel_debrid_main_read): of a file cached on
     // several, the copy of it plays (mel_list_state, mel_play); '' - the first in the reply.
     // 'profiles' - the source profiles (v2) in their order for MENU of a list: the list of mel_sources_state (id, name,
@@ -227,8 +227,8 @@ class Mel
     public static $settings = array('base' => '', 'jrs' => array(), 'jrm' => array(), 'servers' => array(),
         'pw' => array(), 'ts' => MEL_TS_DEFAULT, 'ts_auth' => '', 'ts_save' => false, 'markers' => true, 'markers_exact' => false, 'no_color_keys' => false, 'no_torrents' => false, 'aio' => '', 'own' => false,
         'hosts' => array(), 'sort' => 'aio', 'sort_rev' => false, 'cat_rows' => null, 'cat_logo' => true,
-        'cat_rating' => false, 'cat_age' => null, 'cat_imdb_movie' => null, 'cat_imdb_series' => null, 'debrid_main' => '',
-        'profiles' => array(), 'prof' => '', 'lp_prof' => '', 'main' => '', 'ready' => false, 'made' => null, 'lp' => '',
+        'cat_rating' => false, 'cat_age' => null, 'cat_imdb_movie' => null, 'cat_imdb_series' => null, 'topmenu' => false,
+        'debrid_main' => '', 'profiles' => array(), 'prof' => '', 'lp_prof' => '', 'main' => '', 'ready' => false, 'made' => null, 'lp' => '',
         'lp_src' => array(),
         'lp_auth' => array('token' => '', 'lampa' => false, 'uid' => ''));
     // settings.json as read at the start of the operation (mel_settings_load): another pair of its profiles takes its
@@ -1243,6 +1243,7 @@ function mel_op_settings($s, $rel = '', $lp = '')
         'cat_age' => $s['cat_age'],
         'cat_imdb_movie' => $s['cat_imdb_movie'],
         'cat_imdb_series' => $s['cat_imdb_series'],
+        'topmenu' => $s['topmenu'],
         'debrid_main' => mel_debrid_main_read(mel_data_dir()),
         'profiles' => $state['list'],
         'prof' => $rel >= 0 ? $s['profiles'][$rel]['id'] : '',
@@ -3348,12 +3349,13 @@ class MelFw extends DunePluginFw
                 // not sooner than MEL_NEXT_MIN (mel_lazy_hold; "lazy_reply" is held already: its reply kept by
                 // mel_lazy_url, anew by mel_lazy_replied; a start of "fb_tick" under the player by mel_fb_step); no
                 // pf_check of them - the player is on, pf_check passed with its first start in this session,
-                // run_builtin from there not seen on the device.
+                // run_builtin from there not seen on the device. Others: the first one after a save, the chain of the item
+                // MELANGE of the top menu before the answer when the switch wants an action (mel_tm_input).
                 $c = isset($in->control_id) ? $in->control_id : '';
                 if (in_array($c, array('next', 'lp_next', 'lib_next'), true))
                     $data = mel_lazy_hold($data);
                 else if ($c !== 'lazy_reply')
-                    $data = mel_pf_check($data);
+                    $data = mel_pf_check(mel_tm_input($in, $data));
             }
             else if ($op === PLUGIN_OP_GET_REGULAR_FOLDER_ITEMS)
             {

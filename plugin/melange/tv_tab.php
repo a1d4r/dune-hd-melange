@@ -63,6 +63,9 @@ class MelTv
     public static $mapped = null;
     /** @var float */
     public static $mapped_t0 = -1.0;
+    // Of the same reading: the line "melange:tv = melange", our item of the top menu (topmenu.php) mapped.
+    /** @var bool */
+    public static $tm = false;
     // The flag set in the operation that started at Mel::$t0: not again in it.
     /** @var float */
     public static $flagged_t0 = -1.0;
@@ -130,8 +133,21 @@ function mel_tv_mapped()
     $f = dirname($d['flash']) . '/epf_mapping.txt';
     $text = is_file($f) ? strval(file_get_contents($f, false, null, 0, 65536)) : '';
     MelTv::$mapped = preg_match('/^[ \t]*[^=\s][^=\r\n]*=[ \t]*' . MEL_PLUGIN . '[ \t]*\r?$/m', $text) === 1;
+    MelTv::$tm = preg_match('/^[ \t]*' . MEL_PLUGIN . ':' . MEL_TV_EPF . '[ \t]*=[ \t]*' . MEL_PLUGIN . '[ \t]*\r?$/m',
+        $text) === 1;
     MelTv::$mapped_t0 = Mel::$t0;
     return MelTv::$mapped;
+}
+
+// The item MELANGE of the top menu (topmenu.php) mapped to Melange: the line "melange:tv = melange" the shell writes on
+// plugin_update_epf_mapping of Melange; of the reading of mel_tv_mapped.
+/**
+ * @return bool
+ */
+function mel_tv_tm_mapped()
+{
+    mel_tv_mapped();
+    return MelTv::$tm;
 }
 
 // The flag for the shell to call the update_action again (mel_tv_update): <tmp_dir>/update_epfs_if_needed_flag
@@ -638,7 +654,8 @@ function mel_tv_lang_log($in)
 // application): each EPF (mel_tv_views) to both directories, its .no_internet.json (the same rows: they
 // need no network) to the flash one, then rows_menu_config.json there (mel_tv_menu_put), each only if
 // it changed. Never the flag update_epfs_if_needed_flag here: the shell would call this again and again.
-// The answer status. No item mapped to Melange (mel_tv_mapped): nothing written.
+// The answer status, the chain of the item MELANGE of the top menu before it when it wants an action (mel_tm_sync). No
+// item mapped to Melange (mel_tv_mapped): nothing written.
 /**
  * @param stdClass $in
  * @return MelAction
@@ -654,29 +671,32 @@ function mel_tv_update($in)
     // Not set back: the info panel of the tiles of the file (rows_info, mel_catv_ui_lang) speaks its language.
     MelCat::$lang = $lang;
     mel_log(sprintf('%s%s, %.0f ms', $what, mel_tv_write($lang), (microtime(true) - $t0) * 1000));
-    // The shell takes rows_menu_config.json by its mtime, as of Global TV: no menu read anew here.
-    return $status;
+    // The shell takes rows_menu_config.json of the sub-items by its mtime, as of Global TV: no menu read anew for them. The
+    // item MELANGE of the top menu (the switch, topmenu.php): its chain before status, only when it wants an action.
+    return mel_tm_sync($status, 'update', $in);
 }
 
 // Each EPF (mel_tv_views) of $lang to both directories of mel_tv_dirs (tmp_dir one there), its .no_internet.json (the
 // same rows: they need no network) to the flash one, then rows_menu_config.json there (mel_tv_menu_put) and the tiles
 // (mel_tv_tiles_save), each only if it changed: a file written anew has a newer mtime, the shell takes no other one
-// ("already up-to-date"). No tmp_dir or no item mapped to Melange: nothing written. -> for the log after the name of the
-// caller: " <lang>: <what written>", or ": <why nothing written>" (" <lang>: …" when no JSON of a view). $new: the ids
-// of the EPF with other bytes now.
+// ("already up-to-date"). No tmp_dir or no item mapped to Melange (not when $any: the item MELANGE of the top menu put in,
+// its line not there yet, mel_tm_sync): nothing written. -> for the log after the name of the caller: " <lang>: <what
+// written>", or ": <why nothing written>" (" <lang>: …" when no JSON of a view). $new: the ids of the EPF with other bytes
+// now.
 /**
  * @param string $lang
  * @param list<string>|null $new
  * @param-out list<string> $new
+ * @param bool $any
  * @return string
  */
-function mel_tv_write($lang, &$new = null)
+function mel_tv_write($lang, &$new = null, $any = false)
 {
     $new = array();
     $d = mel_tv_dirs();
     if ($d['tmp'] === '')
         return ': no tmp_dir_path, nothing written';
-    if (!mel_tv_mapped())
+    if (!$any && !mel_tv_mapped())
         return ': not in epf_mapping.txt, nothing written';
     $jsons = mel_tv_jsons($lang, $tiles, $titles);
     if ($jsons === null)
@@ -955,6 +975,11 @@ function mel_tv_timer($in)
         $changed ? 'changed (' . implode(', ', $changed) . ')' : 'the same', (microtime(true) - $t0) * 1000));
     if ($changed)
         mel_tv_flag('the timer');
+    // The settings saved (the state of the timer has their signature) or another one: the item MELANGE of the top menu
+    // (topmenu.php) wants an action - the update_action does it. Not the chain from here: whether the shell does the
+    // actions of the answer of the timer is not proven.
+    else if ($state !== $was && mel_tm_need())
+        mel_tv_flag('topmenu');
     return mel_tv_status();
 }
 
