@@ -330,8 +330,6 @@ function mel_oc_retry($key, $c)
         return mel_error('cat_row_failed', $g['err']);
     $card = mel_oc_build($key, $p ? $p['tile'] : $c['tile'], $g['meta'], mel_card_id_known($c['dune']), $c['lang']);
     MelOc::$cards[$key]['pos'] = array_merge($card['pos'], array('z' => 'row', 'b' => $c['pos']['b']));
-    if (!empty($c['by_dune']))
-        MelOc::$cards[$key]['by_dune'] = true;
     mel_log("card: own $key: meta again, the screen anew");
     return mel_replace_act("card:$key", $c['tile']['name']);
 }

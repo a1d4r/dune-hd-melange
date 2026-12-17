@@ -200,8 +200,8 @@ function mel_oc_enter($tile, $lang, $dune = '', $g = null, $by_dune = false)
 
 // The card of mel_oc_enter (mel_oc_build) under the key of a new screen (mel_oc_new_key), logged -> that key. $g: the
 // meta asked already (mel_oc_pair_meta), as mel_cm_get gives it; null - asked here. $by_dune: opened by the Dune ID
-// $dune (mel_oc_pair_enter, mel_sup_card) - the card by_dune (the episode to start at, mel_oc_start), a series of a key
-// of $dune (MEL_OC_DUNE_PRE: made anew by its pair, mel_oc_get).
+// $dune (mel_oc_pair_enter, mel_sup_card) - a series of a key of $dune (MEL_OC_DUNE_PRE: the card by_dune,
+// mel_oc_keep - the episode to start at, mel_oc_start; made anew by its pair, mel_oc_get).
 /**
  * @param MelCatTile $tile
  * @param string $lang
@@ -217,8 +217,6 @@ function mel_oc_enter_key($tile, $lang, $dune = '', $g = null, $by_dune = false)
         $g = mel_cm_get($tile);
     $key = mel_oc_new_key($tile['type'] . ':' . mel_cm_id($tile), $by_dune && $tile['type'] === 'series' ? $dune : '');
     $card = mel_oc_build($key, $tile, $g['meta'], $c, $lang);
-    if ($by_dune)
-        MelOc::$cards[$key]['by_dune'] = true;
     mel_log("card: own $key: card " . ($card['dune'] !== '' ? $card['dune'] : 'none') . ', meta ' .
         ($g['err'] !== '' ? "failed ({$g['err']})" : 'ok') . ', imdb ' . ($card['imdb'] !== '' ? $card['imdb'] : 'none'));
     return $key;
@@ -245,35 +243,30 @@ function mel_oc_pair_enter($t, $lang, $dune)
     return mel_oc_enter($r['tile'], $lang, $dune, $r['g'], true);
 }
 
-// The series of tile $t of card $dune of the Dune by its pair (links.php; $ids: array(IMDb, TMDB) of it given,
-// mel_sup_card; null - of the pair), not of an IMDb the parts of an anthology share (Monster: tt13207736 of all four,
-// its meta of the last part; owner 17.12.2026): the meta by the TMDB of the pair (mel_cm_get takes only one of that
-// TMDB, mel_cm_same), with none by its IMDb - taken then of the year of the library alone (mel_oc_pair_year). No reply of
-// the server (net, timeout, rate, server; owner 17.12.2026, decision 8): asked again once. The tile of the card: $t when
-// of the TMDB of that meta and named, else the tile of the meta ($t may be of the meta of another part); its IMDb that of the meta
-// (one the meta by the TMDB of the pair gives is its own: the releases by it, the pair takes it, mel_pg_link_meta),
-// none - the releases by the TMDB (mel_rel_id). Another title (other, year) - the seasons of a meta dropped from the
-// pair (mel_pg_link_unmeta); another title or none (meta null, 404; not a failure of the net) - the pair asked again of
-// the Dune (mel_pg_link_recheck).
-// -> null: not a series of a pair of an id (a movie, a pair of none); else array(tile: of the card, of the meta or with
-// none of the ids of the pair (the name of $t when of that TMDB or of none); g: the meta as mel_cm_get gives it; why: ''
-// taken, else why none - not found on the server (mel_oc_pair_none) or a failure).
+// The series of tile $t of card $dune of the Dune by its pair (links.php), not of an IMDb the parts of an anthology
+// share (Monster: tt13207736 of all four, its meta of the last part; owner 17.12.2026): the meta by the TMDB of the
+// pair (mel_cm_get takes only one of that TMDB, mel_cm_same), with none by its IMDb - taken then of the year of the
+// library alone (mel_oc_pair_year). No reply of the server (net, timeout, rate, server; owner 17.12.2026, decision 8):
+// asked again once. The tile of the card: $t when of the TMDB of that meta and named, else the tile of the meta ($t may
+// be of the meta of another part); its IMDb that of the meta (one the meta by the TMDB of the pair gives is its own:
+// the releases by it, the pair takes it, mel_pg_link_meta), none - the releases by the TMDB (mel_rel_id). Another title
+// (other, year) - the seasons of a meta dropped from the pair (mel_pg_link_unmeta); another title or none (meta null,
+// 404; not a failure of the net) - the pair asked again of the Dune (mel_pg_link_recheck). -> null: not a series of a
+// pair of an id (a movie, a pair of none); else array(tile: of the card, of the meta or with none of the ids of the
+// pair (the name of $t when of that TMDB or of none, else of the card of the Dune, mel_oc_dune_named; the IMDb of the
+// pair, as before 17.12.2026, when not known of another TMDB, mel_oc_pair_imdb_ok); g: the meta as mel_cm_get gives it;
+// why: '' taken, else why none - not found on the server (mel_oc_pair_none) or a failure).
 /**
  * @param MelCatTile $t
  * @param string $dune
- * @param array{string, string}|null $ids
  * @return array{tile: MelCatTile, g: array{err: string, meta: MelCardMeta|null}, why: string}|null
  */
-function mel_oc_pair_meta($t, $dune, $ids = null)
+function mel_oc_pair_meta($t, $dune)
 {
-    if ($ids === null)
-    {
-        $links = mel_pg_links();
-        $ids = array(isset($links[$dune]['imdb']) ? $links[$dune]['imdb'] : '',
-            isset($links[$dune]['tmdbtv']) ? $links[$dune]['tmdbtv'] : '');
-        unset($links);
-    }
-    list($imdb, $tmdb) = $ids;
+    $links = mel_pg_links();
+    $imdb = isset($links[$dune]['imdb']) ? $links[$dune]['imdb'] : '';
+    $tmdb = isset($links[$dune]['tmdbtv']) ? $links[$dune]['tmdbtv'] : '';
+    unset($links);
     $q = mel_oc_id_tile('series', $tmdb !== '' ? "tmdb:$tmdb" : $imdb);
     if ($t['type'] !== 'series' || !$q || mel_cm_id($q) === '')
         return null;
@@ -295,10 +288,13 @@ function mel_oc_pair_meta($t, $dune, $ids = null)
             mel_pg_link_unmeta($dune);
         if (in_array($why, array('other', 'year', 'bad', 'notfound'), true))
             mel_pg_link_recheck($dune);
-        $tile = $t['_tmdbId'] === '' || $t['_tmdbId'] === $tmdb || $tmdb === '' ? $t : $q;
+        $own = $t['_tmdbId'] === '' || $t['_tmdbId'] === $tmdb || $tmdb === '';
+        $tile = $own ? $t : $q;
         $tile['type'] = 'series';
-        $tile['imdb_id'] = $tmdb !== '' ? '' : $imdb;
+        $tile['imdb_id'] = $tmdb === '' || ($own && mel_oc_pair_imdb_ok($imdb, $tmdb)) ? $imdb : '';
         $tile['_tmdbId'] = $tmdb !== '' ? $tmdb : $tile['_tmdbId'];
+        if ($tile['name'] === '')
+            $tile = mel_oc_dune_named($tile, $dune);
         return array('tile' => $tile, 'g' => array('err' => $why, 'meta' => null), 'why' => $why);
     }
     $tile = $t['_tmdbId'] === $m['tile']['_tmdbId'] && $t['name'] !== '' ? $t : $m['tile'];
@@ -308,6 +304,46 @@ function mel_oc_pair_meta($t, $dune, $ids = null)
         mel_log("card: own of the Dune $dune: $imdb of the pair not of tmdb:{$tile['_tmdbId']} - " .
             ($m['imdb'] !== '' ? "{$m['imdb']} of its meta" : 'the releases by the TMDB'));
     return array('tile' => $tile, 'g' => array('err' => '', 'meta' => $m), 'why' => '');
+}
+
+// IMDb $imdb of a pair of TMDB $tmdb taken for the own card with no meta (mel_oc_pair_meta; review 18.12.2026, R1: the
+// releases and "Смотреть" by it, as before 17.12.2026): one the meta by that TMDB had not is dropped of the pair already
+// (imdb_no, mel_pg_link_meta), one not asked by it yet (the bug of 0.83.0: the IMDb of an anthology) - not when a tile
+// of it known with no request (mel_cm_mem_ids, mel_cpm_tile) is of another TMDB.
+/**
+ * @param string $imdb
+ * @param string $tmdb
+ * @return bool
+ */
+function mel_oc_pair_imdb_ok($imdb, $tmdb)
+{
+    if ($imdb === '')
+        return false;
+    $k = mel_cm_mem_ids('series', $imdb, '');
+    if (!$k)
+        $k = mel_cpm_tile('series', $imdb, '');
+    return !$k || $k['_tmdbId'] === '' || $k['_tmdbId'] === $tmdb;
+}
+
+// Tile $tile of no name of card $dune of the Dune (mel_oc_pair_meta with no meta; review 18.12.2026, R5) with the name
+// and the poster of that card: of the library (folder_movies, mel_disk_lib_tile), else of its latest record of the
+// history (as mel_cp_tile); none - as it is.
+/**
+ * @param MelCatTile $tile
+ * @param string $dune
+ * @return MelCatTile
+ */
+function mel_oc_dune_named($tile, $dune)
+{
+    $d = mel_disk_lib_tile($dune, 'series');
+    if ($d && $d['name'] !== '-')
+        return array_merge($tile, array('name' => $d['name'], 'poster' => $d['poster']));
+    $idx = mel_pg_index();
+    $ent = isset($idx[$dune]) ? $idx[$dune] : null;
+    $w = $ent ? ($ent['series'] && $ent['series'][0] ? $ent['series'][0] : $ent['w']) : null;
+    if ($w && isset($w->title) && mel_one_line($w->title) !== '')
+        $tile = array_merge($tile, array('name' => $w->title, 'poster' => isset($w->icon) ? $w->icon : ''));
+    return $tile;
 }
 
 // Why $why of mel_oc_pair_meta is the series not found on the server: another title (other, year) or no meta of it
@@ -453,9 +489,11 @@ function mel_oc_build($key, $tile, $meta, $c, $lang)
     mel_oc_keep($key, $card);
     if ($meta && $c['id'] !== '' && $tile['type'] === 'series')
         mel_pg_link_meta($c['id'], $meta);
-    return $card;
+    return MelOc::$cards[$key];
 }
 
+// Card $card kept under key $key of its screen, the key noted (mel_oc_key_mark); by_dune of the key alone (a key of the
+// pair of a card of the Dune, mel_oc_key_dune: set; else none).
 /**
  * @param string $key
  * @param MelOcCard $card
@@ -463,7 +501,9 @@ function mel_oc_build($key, $tile, $meta, $c, $lang)
  */
 function mel_oc_keep($key, $card)
 {
-    unset(MelOc::$cards[$key]);
+    unset(MelOc::$cards[$key], $card['by_dune']);
+    if (mel_oc_key_dune($key) !== '')
+        $card['by_dune'] = true;
     MelOc::$cards[$key] = $card;
     mel_oc_key_mark($key);
     // The card just kept stays, however many episodes it has.
@@ -488,11 +528,13 @@ function mel_oc_eps_sum()
 
 // The card of the screen of key $key ("<type>:<id>", ":s<hex>" after it of a screen not the first of its title,
 // mel_oc_new_key) from memory; none there (php_server restarted): made from the meta of the id anew (its tile, the
-// rating of Kinopoisk of the card of the Dune), kept under the same key (so noted, mel_oc_keep), the key of the title
-// noted with it (mel_oc_key_mark): its first screen may be in the stack too. null: a bad key, no meta - nothing noted
-// then (a key of no title would put out those of the screens in the stack). A key of a screen opened by the pair of a
-// card of the Dune (mel_oc_key_dune): by that pair (mel_oc_pair_meta: the tile, the IMDb of the card as at its ENTER),
-// by_dune; the series not taken by it now - none.
+// rating of Kinopoisk of the card of the Dune), kept under the same key (so noted, mel_oc_keep), the keys of the first
+// screens of the title noted with it (mel_oc_key_mark: "<type>:<id>" and, of a key of a pair, the key without
+// ":s<hex>", "<type>:<id>:d<movie_id>"): those screens may be in the stack too. null: a bad key, no meta - nothing
+// noted then (a key of no title would put out those of the screens in the stack). A key of a screen opened by the pair
+// of a card of the Dune (mel_oc_key_dune): by that pair (mel_oc_pair_meta: the tile, the IMDb of the card as at its
+// ENTER), by_dune; the series not taken by it now, or another title of it now (the pair changed since: an id not that
+// of the key) - none.
 /**
  * @param string $key
  * @return MelOcCard|null
@@ -508,20 +550,24 @@ function mel_oc_get($key)
     $dune = mel_oc_key_dune($key);
     $p = $t && $dune !== '' ? mel_oc_pair_meta($t, $dune) : null;
     if ($p)
-        $r = $p['why'] === '' ? array('card' => mel_oc_build($key, $p['tile'], $p['g']['meta'], mel_card_id_known($dune),
-            mel_catv_lang())) : null;
+        $card = $p['why'] === '' && mel_cm_id($p['tile']) === $m[2] ? mel_oc_build($key, $p['tile'], $p['g']['meta'],
+            mel_card_id_known($dune), mel_catv_lang()) : null;
     else
+    {
         $r = $t ? mel_oc_of_meta($key, $t, $dune) : null;
-    if ($r && $r['card'] && $dune !== '')
-        $r['card'] = MelOc::$cards[$key] = $r['card'] + array('by_dune' => true);
-    if (!$r || !$r['card'])
+        $card = $r ? $r['card'] : null;
+    }
+    if (!$card)
     {
         mel_log("card: own $key not in memory, no meta: outdated");
         return null;
     }
     mel_oc_key_mark($base);
+    $first = strval(preg_replace('/(?:' . MEL_OC_SUF_RE . ')$/D', '', $key));
+    if ($first !== $base)
+        mel_oc_key_mark($first);
     mel_log("card: own $key made anew from its meta");
-    return $r['card'];
+    return MelOc::$cards[$key];
 }
 
 // The tile of id $id of the meta (tt..., tmdb:<n>, mel_cm_id) of type $type alone, no name; null for a wrong id.
