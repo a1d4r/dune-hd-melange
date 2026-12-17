@@ -261,12 +261,10 @@ function mel_cp_ids($mid, $series)
 function mel_cp_tile($mid, $map = null, &$rec = false)
 {
     $rec = false;
-    $idx = mel_pg_index();
-    $ent = isset($idx[$mid]) ? $idx[$mid] : null;
-    $w = $ent ? ($ent['series'] && $ent['series'][0] ? $ent['series'][0] : $ent['w']) : null;
+    $w = mel_cp_rec($mid, $series);
     if (!$w)
         return null;
-    list($type, $imdb, $tmdb) = mel_cp_ids($mid, $ent['series'] ? true : false);
+    list($type, $imdb, $tmdb) = mel_cp_ids($mid, $series);
     $t = mel_cp_best_tile($type, $imdb, $tmdb, $map);
     if ($t)
         return $t;
@@ -274,6 +272,22 @@ function mel_cp_tile($mid, $map = null, &$rec = false)
     $id = $imdb !== '' ? $imdb : ($tmdb !== '' ? "tmdb:$tmdb" : "dune:$mid");
     return mel_cat_tile(array('id' => $id, 'name' => isset($w->title) ? $w->title : '-', 'type' => $type, 'imdb_id' => $imdb,
         '_tmdbId' => $tmdb, 'poster' => isset($w->icon) ? $w->icon : ''), $type);
+}
+
+// The latest record of card $mid of the history (of a series that of its latest episode, else of the card), null for
+// none; $series: a series of the history.
+/**
+ * @param string $mid
+ * @param bool $series
+ * @param-out bool $series
+ * @return stdClass|null
+ */
+function mel_cp_rec($mid, &$series = false)
+{
+    $idx = mel_pg_index();
+    $ent = isset($idx[$mid]) ? $idx[$mid] : null;
+    $series = $ent && $ent['series'];
+    return $ent ? ($ent['series'] && $ent['series'][0] ? $ent['series'][0] : $ent['w']) : null;
 }
 
 // The badge of card $mid of the history (mel_pg_badge by the type of its tile), null for none.

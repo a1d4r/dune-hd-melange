@@ -329,8 +329,8 @@ function mel_oc_pair_imdb_ok($imdb, $tmdb)
 }
 
 // Tile $tile of no name of card $dune of the Dune (mel_oc_pair_meta with no meta; review 18.12.2026, R5) with the name
-// and the poster of that card: of the library (folder_movies, mel_disk_lib_tile), else of its latest record of the
-// history (as mel_cp_tile); none - as it is.
+// and the poster of that card: of the library (a title of folder_movies, mel_lib_shown; mel_disk_lib_tile), else of its
+// latest record of the history (mel_cp_rec, as mel_cp_tile); none - as it is.
 /**
  * @param MelCatTile $tile
  * @param string $dune
@@ -338,12 +338,11 @@ function mel_oc_pair_imdb_ok($imdb, $tmdb)
  */
 function mel_oc_dune_named($tile, $dune)
 {
-    $d = mel_disk_lib_tile($dune, 'series');
-    if ($d && $d['name'] !== '-')
+    $show = mel_lib_shown();
+    $d = isset($show[$dune]) && mel_one_line($show[$dune]['title']) !== '' ? mel_disk_lib_tile($dune, 'series') : null;
+    if ($d)
         return array_merge($tile, array('name' => $d['name'], 'poster' => $d['poster']));
-    $idx = mel_pg_index();
-    $ent = isset($idx[$dune]) ? $idx[$dune] : null;
-    $w = $ent ? ($ent['series'] && $ent['series'][0] ? $ent['series'][0] : $ent['w']) : null;
+    $w = mel_cp_rec($dune);
     if ($w && isset($w->title) && mel_one_line($w->title) !== '')
         $tile = array_merge($tile, array('name' => $w->title, 'poster' => isset($w->icon) ? $w->icon : ''));
     return $tile;
