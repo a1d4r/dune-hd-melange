@@ -182,7 +182,8 @@ function mel_cf_win_open($key, $c, $l, $pos)
 
 // The line of the cursor at the open of the window of lines $items of card $c of layout $l: of a series the file of the
 // episode the card offers (the button «▶»: of season s of ep of the layout the episode of mel_oc_def_e) - the copy of
-// it OK plays (mel_oc_lib_ep_cur), else another file of that episode; none such - the first line.
+// it OK plays (mel_oc_lib_ep_cur), else another file of that episode; of a movie the current copy (mel_oc_lib_cur, as
+// the window of the copies), else the first copy of the movie (not a bonus above it); none such - the first line.
 /**
  * @param MelOcCard $c
  * @param MelOcNav $l
@@ -191,6 +192,21 @@ function mel_cf_win_open($key, $c, $l, $pos)
  */
 function mel_cf_win_at($c, $l, $items)
 {
+    if ($c['tile']['type'] === 'movie')
+    {
+        $cur = mel_oc_lib_cur($l['lib'], $l['hid']);
+        $at = -1;
+        foreach ($items as $i => $it)
+        {
+            if ($it['kind'] !== 'movie')
+                continue;
+            if ($cur && $it['k'] === $cur['cid'])
+                return $i;
+            if ($at < 0)
+                $at = $i;
+        }
+        return max(0, $at);
+    }
     if (!$l['ep'] || $l['ep']['s'] < 0)
         return 0;
     $s = $l['ep']['s'];
