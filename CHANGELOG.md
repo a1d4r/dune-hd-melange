@@ -3,6 +3,7 @@
 **English version**
 
 ## Unreleased
+- Discover has two new sort orders, "Oldest first" and "By box office". Only movies and cartoons have "By box office". If "By box office" is on and you switch the type to series, animated series or anime, the order becomes "By rating" and stays so when you go back to movies or cartoons.
 - In the Melange card, MENU on "Trailer" and the new "Trailers" item in "Actions" open a list of the title's trailers. Each row shows its language, quality, source (Kinopoisk or RuTube) and bit rate, and for a series the season. ENTER plays the trailer in that row.
 - In the release list, the trackers column no longer disappears from every row when the languages and subtitles of one row are too wide. That row now shows only some of them in the list; the card and INFO list them all.
 - **MELANGE tab.** Melange can now have its own tab in the Dune's top menu, with the catalog rows under "Movies", "Series" and "Browse". Turn it on in "Appearance" on the settings page. It is off by default and needs firmware r24 or newer.
@@ -512,6 +513,7 @@ First public release. What it does:
 **Russian version**
 
 ## Не выпущено
+- В «Что посмотреть» две новые сортировки: «Сначала старые» и «По сборам». «По сборам» есть только у фильмов и мультфильмов. Если сменить тип на сериалы, мультсериалы или аниме, когда выбрано «По сборам», сортировка станет «По рейтингу» и останется такой после возврата к фильмам или мультфильмам.
 - В карточке Melange MENU на «Трейлере» и новый пункт «Трейлеры» в «Действиях» открывают список трейлеров тайтла. В строке указаны язык, качество, источник (Кинопоиск или RuTube) и битрейт, у сериала ещё сезон. ENTER запускает трейлер из этой строки.
 - В списке раздач столбец трекеров больше не пропадает у всех строк, если языки и субтитры одной строки занимают много места. В списке такая строка теперь показывает только часть из них, в карточке и INFO они есть целиком.
 - **Вкладка MELANGE.** У Melange теперь может быть своя вкладка в верхнем меню Дюны, с рядами каталога в подпунктах «Фильмы», «Сериалы» и «Подборки». Включается во «Внешнем виде» на странице настроек. По умолчанию выключена, нужна прошивка r24 или новее.
