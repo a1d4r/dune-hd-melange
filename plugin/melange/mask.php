@@ -52,7 +52,7 @@ function mel_mask_host($s, $aio, $tag, $exact = false)
     // (JSON-escaped, encoded once or twice): no host in $s, nothing to mask. An IPv6 or another host - the regexes.
     if (preg_match('~^[A-Za-z0-9.\-]++\z~', $h) && stripos($s, $h) === false)
         return $s;
-    $port =preg_match('~:([0-9]+)\z~', $aio, $pm) ? $pm[1] : '';
+    $port = preg_match('~:([0-9]+)\z~', $aio, $pm) ? $pm[1] : '';
     if ($exact && $port === '')
         return $s;
     // Its own port only as a whole ("nas:30000" keeps ":30000"); the colon also encoded.
