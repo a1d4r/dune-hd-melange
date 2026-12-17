@@ -360,7 +360,9 @@ function mel_cm_same($m, $id)
 // '' for another. released: "Y-m-d" (UTC). original: originalTitle. tile: the meta as a tile of the
 // catalog (mel_cat_tile), the card of a title no row keeps (php_server restarted); null without a
 // name. collection: the franchise of a movie (belongsToCollection: tmdb.collection.<n>, its name),
-// id '' for none. A series also seasons and season_numbers (mel_cm_eps): by TMDB, or by the pairs of
+// id '' for none. anime: the franchise of an anime, a series or a movie (animeFranchise: the tt to ask its row by - not
+// always that of its first part -, the name of the server: of the title itself at times), id '' for none.
+// A series also seasons and season_numbers (mel_cm_eps): by TMDB, or by the pairs of
 // Cinemeta (by_cin: imdbPairs of the meta true, mel_cm_pairs: an episode of no pair by TMDB only in the tail of a season
 // or a new season; cin: the runs of an anime numbered on, none for any other). With no pairs (imdbPairs not true) an anime numbered on by TMDB goes by the runs file of its
 // last opening with them (mel_cin_load: the pair of an episode by its number, mel_cin_pair), as with the pairs;
@@ -396,6 +398,10 @@ function mel_cm_parse($m, $type, $id, $now, $ep_max = MEL_CM_EP_DESC_MAX)
     $coll = preg_match(MEL_CM_COLL_RE, mel_str($coll, 'id')) ?
         array('id' => mel_str($coll, 'id'), 'name' => mel_cut(mel_one_line(mel_str($coll, 'name')), MEL_CAT_NAME_MAX)) :
         array('id' => '', 'name' => '');
+    $af = mel_arr($m, 'animeFranchise');
+    $af = preg_match('/^tt[0-9]{1,10}$/D', mel_str($af, 'id')) ?
+        array('id' => mel_str($af, 'id'), 'name' => mel_cut(mel_one_line(mel_str($af, 'name')), MEL_CAT_NAME_MAX)) :
+        array('id' => '', 'name' => '');
     $eps = $type === 'series' ? mel_cm_eps(mel_arr($m, 'videos'), $now, $ep_max, $imdb) :
         array('seasons' => array(), 'season_numbers' => array(), 'pairs' => array(), 'tails' => array());
     $out = array('type' => $type, 'id' => $id, 'imdb' => $imdb, 'tile' => mel_cat_tile($m, $type),
@@ -407,7 +413,7 @@ function mel_cm_parse($m, $type, $id, $now, $ep_max = MEL_CM_EP_DESC_MAX)
         'status' => $status === 'Returning Series' ? 'on' : ($status === 'Ended' ? 'ended' : ''),
         'countries' => mel_cm_names($countries, MEL_CARD_COUNTRIES_MAX), 'cast' => $people['cast'],
         'directors' => $people['directors'], 'writers' => $people['writers'], 'creators' => $people['creators'],
-        'collection' => $coll, 'seasons' => $eps['seasons'], 'season_numbers' => $eps['season_numbers'],
+        'collection' => $coll, 'anime' => $af, 'seasons' => $eps['seasons'], 'season_numbers' => $eps['season_numbers'],
         'trailer' => count(mel_arr($m, 'trailers')) > 0, 'by_cin' => false, 'cin' => array(), 'tail' => array(),
         'rel_tmdb' => $imdb !== '' && strpos(mel_str($m, 'id'), 'tmdb:') === 0);
     if ($type !== 'series')
@@ -854,11 +860,12 @@ function mel_cm_get($t)
     $eps = mel_cm_eps_count($m);
     // Seasons with no season 0, its episodes apart (as the log of the pairs, mel_cm_pairs).
     $sp = isset($m['seasons'][0]) ? count($m['seasons'][0]) : 0;
-    mel_log(sprintf('card: meta %s: imdb %s, %d seasons, %d specials, %d episodes, %d seasons out, %d actors, %d directors, %d writers, %d creators, collection %s',
+    mel_log(sprintf('card: meta %s: imdb %s, %d seasons, %d specials, %d episodes, %d seasons out, %d actors, %d directors, %d writers, %d creators, collection %s, anime %s',
         $key, $m['imdb'] !== '' ? $m['imdb'] : 'none', count($m['seasons']) - ($sp > 0 ? 1 : 0), $sp, $eps,
         count($m['season_numbers']),
         count($m['cast']), count($m['directors']), count($m['writers']), count($m['creators']),
-        $m['collection']['id'] !== '' ? $m['collection']['id'] : 'none'));
+        $m['collection']['id'] !== '' ? $m['collection']['id'] : 'none',
+        $m['anime']['id'] !== '' ? $m['anime']['id'] : 'none'));
     if ($eps > MEL_CM_KEEP_EPS)
         return array('err' => '', 'meta' => $m);
     MelCm::$cache[$key] = array('t' => $now, 'ttl' => $ttl, 'n' => $eps, 'm' => $m);
