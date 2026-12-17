@@ -236,6 +236,9 @@ function mel_cgi_save($dir, $t)
         if ($v[$k] === '')
             $v[$k] = mel_cgi_toggle_of($k, $view[$f[$k]['set']]);
     }
+    // None posted: the stored one for a form back (the radio of it as posted or stored, as above).
+    if ($v['topmenu_was'] === '')
+        $v['topmenu_was'] = mel_cgi_toggle_of('topmenu', $view['topmenu']);
     if ($v['cat_age'] === '')
         $v['cat_age'] = mel_cgi_cat_age_of($cur['cat_age']);
     foreach (array('cat_imdb_movie', 'cat_imdb_series') as $k)
@@ -301,6 +304,10 @@ function mel_cgi_save($dir, $t)
     // dialog of the rows on the Dune may have changed them since. No cat_rows_was: a form of before.
     if (isset($_POST[$f['cat_rows_was']['name']]) && $v['cat_rows'] === $v['cat_rows_was'])
         $data[$f['cat_rows']['set']] = $cur['cat_rows'];
+    // The same of the tab in the top menu (topmenu_was): the move out of "TV" may have turned it on since. None posted: a
+    // form of before or of a firmware without the block.
+    if (isset($_POST[$f['topmenu_was']['name']]) && $v['topmenu'] === $v['topmenu_was'])
+        $data[$f['topmenu']['set']] = $cur['topmenu'];
     // The sources of the file (the Dune writes the balancers of Lampac), the one of the editor saved over them; the main
     // one as stored (a=profile_main, a=profile_del change it; the first source saved is it).
     list($data, $prof) = mel_cgi_editor_check($ed, $data, $cur, $t, $v);

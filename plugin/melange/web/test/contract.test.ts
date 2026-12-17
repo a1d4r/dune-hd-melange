@@ -169,12 +169,16 @@ describe.each([...FIXTURES])("%s", (name) => {
     for (const radio of ratings)
       expect(doc.querySelector("label[for=" + radio.id + "]")!.closest(RADIO_GROUP)!.closest("section")!.id).toBe("look");
     // Melange tab in the top menu (topmenu; the fixtures are of r25, the block is of r24 or newer): two radios "off" (by
-    // default), "on" with their cards last on #look; the script needs no name of them.
+    // default), "on" with their cards last on #look, then topmenu_was (hidden: the answer as the page came); the script
+    // needs no name of the radios.
     const tabs = Array.from(form.querySelectorAll<HTMLInputElement>("input[name=topmenu]"));
     expect(tabs.map((radio) => [radio.type, radio.value, radio.checked])).toEqual([["radio", "off", true], ["radio", "on", false]]);
     for (const radio of tabs)
       expect(doc.querySelector("label[for=" + radio.id + "]")!.closest(RADIO_GROUP)!.closest("section")!.id).toBe("look");
-    expect(doc.querySelector("#look")!.lastElementChild).toBe(doc.querySelector("label[for=" + tabs[1]!.id + "]")!.closest(RADIO_GROUP));
+    const tabWas = doc.getElementById(ID.topmenuWas) as HTMLInputElement;
+    expect([tabWas.type, tabWas.name, tabWas.value]).toEqual(["hidden", "topmenu_was", "off"]);
+    expect([doc.querySelector("#look")!.lastElementChild === tabWas,
+      tabWas.previousElementSibling === doc.querySelector("label[for=" + tabs[1]!.id + "]")!.closest(RADIO_GROUP)]).toEqual([true, true]);
     // Own card (cat_card, 0.59.0-0.69.1): gone in 0.70.0, the own card is always on; no field of it, none of its "was".
     expect(form.querySelectorAll("input[name=cat_card], input[name=cat_card_was]").length).toBe(0);
     // The age, the IMDb ratings of movies and series of What not to show (cat_age 0.65.0, the ratings 0.70.0): a list each

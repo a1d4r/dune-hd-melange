@@ -16,7 +16,7 @@
 // reload_topmenu at once: the shell reads the menu file only then. They need main.php (mel_data_dir, mel_write_file,
 // mel_log). The settings page (CGI, no main.php nor tv_tab.php, data_dir its own) has the rest, which log and write
 // nothing: mel_tm_path, mel_tm_lcfg, mel_tm_mark, mel_tm_own, mel_tm_off, mel_tm_read, mel_tm_count, mel_tm_state,
-// mel_tm_fw_ok (it needs mel_fw_r of common.php).
+// mel_tm_hint, mel_tm_fw_ok (it needs mel_fw_r of common.php).
 // The switch of the plugin: topmenu_sw.php.
 // PHP 5.3.6. Types in the PHPDoc: phpstan-types.neon of the repository.
 
@@ -411,6 +411,29 @@ function mel_tm_lcfg()
             $out[$k][] = $line;
     }
     return $out;
+}
+
+// The hint of the settings page under the switch (cgi/lib/form.php has its text), the files read, nothing written: 'alien'
+// - our item can not go into the menu file of another writer (mel_tm_state failed of a file not ours: a plugin item
+// without epf_id, broken, no items), else 'hidden' ("-plugin:melange:tv" in lcfg_topmenu.txt), else 'end' (an order of the
+// user there without our id: our item at the end), else ''. No data_dir or no firmware menu: never 'alien'.
+/**
+ * @param string $dir
+ * @return 'alien'|'hidden'|'end'|''
+ */
+function mel_tm_hint($dir)
+{
+    // Not ours and there: mel_tm_state puts our item into it (foreign), its failure is of that file.
+    if ($dir !== '' && is_file(mel_tm_path('fw')) && is_file(mel_tm_path('cfg')) && !mel_tm_own($dir))
+    {
+        $s = mel_tm_state($dir);
+        if ($s['state'] === 'failed')
+            return 'alien';
+    }
+    $l = mel_tm_lcfg();
+    if ($l !== null && in_array('-' . MEL_TM_ID, $l['flags'], true))
+        return 'hidden';
+    return $l !== null && $l['order'] && !in_array(MEL_TM_ID, $l['order'], true) ? 'end' : '';
 }
 
 // The firmware can show our item at once (MEL_TM_MIN_R; unknown - no): the switch of the plugin and the field of the page.

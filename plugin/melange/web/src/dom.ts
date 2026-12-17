@@ -82,6 +82,9 @@ export const ID = {
   // that stayed on it); posted back the same, the save keeps the stored one (the dialog of the rows on the Dune).
   rowsValue: "crv",
   rowsWas: "crw",
+  // The answer of "Melange tab in the top menu" as the page came (or the last save that stayed on it), as rowsWas; none
+  // on a firmware older than r24 (no block).
+  topmenuWas: "tpw",
   rowsStatus: "crs",
   rowsRetry: "crr",
   rowsBox: "crb",
