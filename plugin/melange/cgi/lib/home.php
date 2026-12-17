@@ -106,7 +106,7 @@ function mel_cgi_rows($v)
     if ($w !== 'own' && $w !== 'lampac')
     {
         $tk = mel_cgi_tpl_keys($w);
-        $all = $tk['tpls'] + mel_cgi_tpl_marks();
+        $all = $tk['tpls'] + mel_cgi_tplmarks();
         $tpl = mel_cgi_tpl_sel($v, $w);
         $src .= isset($all[$tpl]) ? ' · ' . $all[$tpl]['short'] : '';
     }

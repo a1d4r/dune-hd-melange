@@ -195,9 +195,6 @@ function mel_cgi_key_hold($data, $pk, $prof, $cur, $src, $on)
 // written, said in "notes" of the JSON (lost without JS: 303 to the page).
 function mel_cgi_save($dir, $t)
 {
-    // The failure of the save before is not of this one (the settings screen of the Dune shows a new one). Of any
-    // source: a lost failure only ends the wait by time.
-    mel_cgi_aio_fail_clear($dir);
     // In the query: a body over post_max_size is dropped.
     $ajax = mel_cgi_param($_GET, 'ajax') === '1';
     $hold = mel_cgi_param($_POST, 'hold') === '1';
