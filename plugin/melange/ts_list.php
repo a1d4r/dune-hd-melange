@@ -9,7 +9,8 @@
 
 // The lines of the section at most; the read of the list stops at as many entries kept. 1008 entries of 40 files hold
 // ~36 MB in a 64-bit PHP 5.3, about half of it on the Dune (MEL_TSL_MEM lets them in), and their read and the build of
-// the screen stay within MEL_TSL_LIST_S.
+// the screen stay within MEL_TSL_LIST_S. A reply not the list (TorrServe Silo, the ping of 2 s) adds those 2 s:
+// MEL_TSL_LIST_S + 2 s in the worst case.
 define('MEL_TSL_MAX', 1008);
 // The total s of the request of the list (its connect 1 s, 2 s over https: mel_ts_wait_s;
 // mel_ts_call: TorrServer down fails in that time); a list cut by it
@@ -283,12 +284,13 @@ class MelTslScan
     }
 }
 // The list of the TorrServer of the settings -> array(entries in the order of the section or null on an error,
-// the key of the error ('' none), its detail); kept in MelTsl when read, none kept on an error. Every open of the
-// section reads it anew (mel_tsl_fetch): up to MEL_TSL_MAX entries, in MEL_TSL_LIST_S. A reply that is not the list
-// of a TorrServer (tsl_err_bad of a code not 200): TorrServe Silo there (mel_ts_silo, one request more, 2 s as of a
-// start) - ts_err_silo, no detail. Here, not in mel_tsl_fetch: the row of the catalog reads by it at every tick.
+// the key of the error ('' none), its detail, the code of a reply not 200 (0 none)); kept in MelTsl when read, none kept
+// on an error. Every open of the section reads it anew (mel_tsl_fetch): up to MEL_TSL_MAX entries, in MEL_TSL_LIST_S.
+// A reply that is not the list of a TorrServer (tsl_err_bad of a code not 200, its code): TorrServe Silo there
+// (mel_ts_silo, one request more, 2 s as of a start) - ts_err_silo, no detail. Here, not in mel_tsl_fetch: the row of
+// the catalog reads by it at every tick.
 /**
- * @return array{list<MelTsEntry>|null, string, string}
+ * @return array{list<MelTsEntry>|null, string, string, int}
  */
 function mel_tsl_load()
 {
@@ -296,13 +298,13 @@ function mel_tsl_load()
     if (Mel::$settings['no_torrents'])
     {
         mel_log('ts section: list: no torrents');
-        return array(null, 'ts_err_off', '');
+        return array(null, 'ts_err_off', '', 0);
     }
     $r = mel_tsl_fetch('ts section', MEL_TSL_MAX, MEL_TSL_LIST_S);
-    if ($r[1] === 'tsl_err_bad' && strpos($r[2], 'HTTP ') === 0 && mel_ts_silo(Mel::$settings['ts'], 2))
+    if ($r[1] === 'tsl_err_bad' && $r[3] > 0 && mel_ts_silo(Mel::$settings['ts'], 2))
     {
         mel_log('ts section: list: silo');
-        return array(null, 'ts_err_silo', '');
+        return array(null, 'ts_err_silo', '', 0);
     }
     if ($r[0] === null)
         return $r;
@@ -313,18 +315,34 @@ function mel_tsl_load()
     return $r;
 }
 
+// The error of reply $r of TorrServer with no transport error (401 - the login; another code not 200 - $bad with
+// "HTTP <code>", $bad '' none; 200 - none) -> array(the key of the error ('' none), its detail).
+/**
+ * @param MelTsReply $r
+ * @param string $bad
+ * @return array{string, string}
+ */
+function mel_tsl_reply_err($r, $bad = 'tsl_err_bad')
+{
+    if ($r['code'] === 401)
+        return array(mel_ts_auth_err(), '');
+    if ($r['code'] !== 200 && $bad !== '')
+        return array($bad, "HTTP {$r['code']}");
+    return array('', '');
+}
+
 // "list" of the TorrServer of the settings, as it comes (MelTslScan), $total s, up to $max entries kept or
 // MelTsl::$mem_max of memory, the newest (TorrServer sends them first); a line of the log of tag $tag (the section, the
 // row of the catalog) -> array(the entries in their order or null on an error, the key of the error ('' none), its
-// detail: 'memory' with the entries too when the guard stopped the read). Cut (its time out, a break) - the entries read,
-// none - ts_err_down; 401 - the login (mel_ts_auth_err). Not 200, not an array, every element not JSON, cut with no
-// entry, the guard of memory before any entry: tsl_err_bad; an element not JSON or over MEL_TSL_ENTRY_MAX is skipped.
-// Not «Без торрентов»: the caller checks it.
+// detail: 'memory' with the entries too when the guard stopped the read, the code of a reply not 200 (0 none)). Cut (its
+// time out, a break) - the entries read, none - ts_err_down; 401 - the login (mel_ts_auth_err). Not 200, not an array,
+// every element not JSON, cut with no entry, the guard of memory before any entry: tsl_err_bad; an element not JSON or
+// over MEL_TSL_ENTRY_MAX is skipped. Not «Без торрентов»: the caller checks it.
 /**
  * @param string $tag
  * @param int $max
  * @param int|float $total
- * @return array{list<MelTsEntry>|null, string, string}
+ * @return array{list<MelTsEntry>|null, string, string, int}
  */
 function mel_tsl_fetch($tag, $max, $total)
 {
@@ -336,30 +354,44 @@ function mel_tsl_fetch($tag, $max, $total)
     $ms = (microtime(true) - $t) * 1000 - $scan->ms;
     $head = sprintf('%s: list %s: ', $tag, $url);
     $cut = $r['err'] !== '';
-    if ($cut && ($r['code'] !== 200 || !$scan->out))
+    if ($cut && $r['code'] !== 200)
     {
         mel_log($head . sprintf('%s, %d bytes, %.0f ms', $r['err'], $scan->bytes, $ms));
-        return array(null, 'ts_err_down', $r['err']);
+        return array(null, 'ts_err_down', $r['err'], 0);
     }
     if ($r['code'] !== 200)
     {
         mel_log($head . sprintf('HTTP %d, %.0f ms', $r['code'], $ms));
-        return $r['code'] === 401 ? array(null, mel_ts_auth_err(), '') : array(null, 'tsl_err_bad', "HTTP {$r['code']}");
+        list($key, $detail) = mel_tsl_reply_err($r);
+        return array(null, $key, $detail, $r['code']);
+    }
+    $v = $scan->verdict();
+    $out = (bool) $scan->out;
+    // The verdict of the scan, a cut of the request and entries kept -> what the read is: '' - the entries read (the
+    // whole or a cut one), 'down' - ts_err_down, 'not' - tsl_err_bad "not a list", 'memory' - tsl_err_bad "memory".
+    $table = array(
+        'not' => array(0 => array(0 => 'not', 1 => 'not'), 1 => array(0 => 'down', 1 => 'not')),
+        'open' => array(0 => array(0 => 'not', 1 => ''), 1 => array(0 => 'down', 1 => '')),
+        'memory' => array(0 => array(0 => 'memory', 1 => ''), 1 => array(0 => 'down', 1 => '')),
+        'max' => array(0 => array(0 => '', 1 => ''), 1 => array(0 => 'down', 1 => '')),
+        'end' => array(0 => array(0 => '', 1 => ''), 1 => array(0 => 'down', 1 => '')));
+    $what = isset($table[$v][$cut ? 1 : 0][$out ? 1 : 0]) ? $table[$v][$cut ? 1 : 0][$out ? 1 : 0] : '';
+    if ($what === 'down')
+    {
+        mel_log($head . sprintf('%s, %d bytes, %.0f ms', $r['err'], $scan->bytes, $ms));
+        return array(null, 'ts_err_down', $r['err'], 0);
     }
     $line = $head . sprintf('HTTP 200, %d bytes, %.0f ms, parse %.0f ms, ', $scan->bytes, $ms, $scan->ms);
-    $v = $scan->verdict();
-    if ($v === 'not' || ($v === 'open' && !$cut && !$scan->out))
-    {
-        mel_log($line . sprintf('%d entries, %d bad, not a list', $scan->n, $scan->bad));
-        return array(null, 'tsl_err_bad', 'not a list');
-    }
     $why = array('max' => 'stopped at ' . $max, 'memory' => sprintf('stopped at memory %.1f MB',
         MelTsl::$mem_max / 1048576));
-    // Stopped by the guard before any entry: nothing to show, an error - not an empty section.
-    if ($v === 'memory' && !$scan->out)
+    if ($what === 'not' || $what === 'memory')
     {
-        mel_log($line . sprintf('%d entries, %d bad, %s, no entry', $scan->n, $scan->bad, $why['memory']));
-        return array(null, 'tsl_err_bad', 'memory');
+        $detail = $what === 'not' ? 'not a list' : 'memory';
+        if ($what === 'not')
+            mel_log($line . sprintf('%d entries, %d bad, not a list', $scan->n, $scan->bad));
+        else
+            mel_log($line . sprintf('%d entries, %d bad, %s, no entry', $scan->n, $scan->bad, $why['memory']));
+        return array(null, 'tsl_err_bad', $detail, 0);
     }
     if (isset($why[$v]))
         $how = $why[$v];
@@ -369,12 +401,12 @@ function mel_tsl_fetch($tag, $max, $total)
     mel_log($line . sprintf('%d entries, %d kept, ', $scan->n, count($list)) . ($scan->bad ? "{$scan->bad} bad, " : '') .
         ($scan->big ? "{$scan->big} too long, " : '') .
         sprintf('%s, peak %.1f MB', $how, memory_get_peak_usage() / 1048576));
-    return array($list, '', $v === 'memory' ? 'memory' : '');
+    return array($list, '', $v === 'memory' ? 'memory' : '', 0);
 }
 
 // "rem" of torrent $hash on the TorrServer of the settings (POP UP of the section, owner 24.11.2026) -> array(the key of
 // the error, '' removed; its detail; the index of its entry in MelTsl::$list before, -1 none there or an error; it was
-// in the copy of the row, mel_tsr_drop): no
+// in the copy of the row, mel_tsr_drop; the code of a reply not 200, 0 none): no
 // answer - ts_err_down (the error of curl), 401 - the login (mel_ts_auth_err), another code - tsl_rem_bad ("HTTP
 // <code>"). No answer in MEL_TSL_REM_S (curl 28): TorrServer answers once the cache is off its disk and DLNA restarted,
 // it may take longer - "rem" once again, 200: removed, else ts_err_down. Not "get": RemTorrent takes it off the DB last,
@@ -384,7 +416,7 @@ function mel_tsl_fetch($tag, $max, $total)
 // stay; out of the copy of the row of the catalog (mel_tsr_drop).
 /**
  * @param string $hash
- * @return array{string, string, int, bool}
+ * @return array{string, string, int, bool, int}
  */
 function mel_tsl_rem($hash)
 {
@@ -400,26 +432,28 @@ function mel_tsl_rem($hash)
         mel_log($head . $r['err'] . ', rem again: ' . ($r2['err'] !== '' ? $r2['err'] : "HTTP {$r2['code']}") .
             ($gone ? ', removed' : ''));
         if (!$gone)
-            return array('ts_err_down', $r['err'], -1, false);
+            return array('ts_err_down', $r['err'], -1, false, 0);
     }
     else if ($r['err'] !== '')
     {
         mel_log($head . $r['err']);
-        return array('ts_err_down', $r['err'], -1, false);
+        return array('ts_err_down', $r['err'], -1, false, 0);
     }
     else
     {
         mel_log($head . "HTTP {$r['code']}");
         if ($r['code'] !== 200)
-            return $r['code'] === 401 ? array(mel_ts_auth_err(), '', -1, false) :
-                array('tsl_rem_bad', "HTTP {$r['code']}", -1, false);
+        {
+            list($key, $detail) = mel_tsl_reply_err($r, 'tsl_rem_bad');
+            return array($key, $detail, -1, false, $r['code']);
+        }
     }
     $i = MelTsl::$list === null ? false : array_search($hash, array_keys(MelTsl::$list), true);
     if ($i !== false)
         unset(MelTsl::$list[$hash]);
     unset(MelTsl::$files[$hash]);
     $dropped = mel_tsr_drop($hash);
-    return array('', '', $i === false ? -1 : $i, $dropped);
+    return array('', '', $i === false ? -1 : $i, $dropped, 0);
 }
 
 /**
@@ -430,6 +464,16 @@ function mel_tsl_rem($hash)
 function mel_tsl_cmp($a, $b)
 {
     return $a[0] !== $b[0] ? ($a[0] > $b[0] ? -1 : 1) : $a[1] - $b[1];
+}
+
+// Whether $hash is an infoHash of a torrent: 40 lower-case hex digits.
+/**
+ * @param mixed $hash
+ * @return bool
+ */
+function mel_tsl_is_hash($hash)
+{
+    return is_string($hash) && preg_match('/^[0-9a-f]{40}$/D', $hash) === 1;
 }
 
 // A TorrentStatus of the list -> its entry, null: not kept (MelTslScan). title: the title of TorrServer with
@@ -447,7 +491,7 @@ function mel_tsl_entry($x, $stats = null)
 {
     $hash = strtolower(mel_str($x, 'hash'));
     $data = mel_str($x, 'data');
-    if (!preg_match('/^[0-9a-f]{40}$/D', $hash) || (mel_ts_int($x, 'stat') !== 5 && $data === ''))
+    if (!mel_tsl_is_hash($hash) || (mel_ts_int($x, 'stat') !== 5 && $data === ''))
         return null;
     $d = $data !== '' ? mel_ts_decode($data) : null;
     $files = null;
@@ -475,7 +519,7 @@ function mel_tsl_entry($x, $stats = null)
             if (mel_ts_video($f['path']) && ($big === null || $f['size'] > $big['size']))
                 $big = $f;
         }
-        $title = $big !== null ? mel_tsl_file_name($big) : substr($hash, 0, 8);
+        $title = $big !== null ? mel_tsl_file_name($big) : (string) substr($hash, 0, 8);
     }
     $stamp = isset($x['timestamp']) && is_numeric($x['timestamp']) ? intval($x['timestamp']) : 0;
     return array('hash' => $hash, 'title' => $title, 'raw_title' => $raw, 'src' => $src,
@@ -547,15 +591,14 @@ function mel_tsl_split($title)
     return array(trim(substr($body, 0, $m[0][1])), trim(trim($lead) . ' ' . $rest));
 }
 
-// The name of a torrent by its files $files (null: none known) for the panel: the folder all of them are in, else the
-// name of its one file in the root with no extension (mel_tsl_file_name); '' - files in the root with no folder of
-// them all, none known, or the name is head $head (no case, no ".", "_", spaces).
+// The name of a torrent by its files $files (null: none known): the folder all of them are in, else the name of its one
+// file in the root with no extension (mel_tsl_file_name); '' - files in the root with no folder of them all, or none
+// known.
 /**
  * @param list<MelTsFile>|null $files
- * @param string $head
  * @return string
  */
-function mel_tsl_name($files, $head)
+function mel_tsl_files_name($files)
 {
     if (!$files)
         return '';
@@ -566,7 +609,19 @@ function mel_tsl_name($files, $head)
         $dir = $p ? (string) substr($f['path'], 0, $p) : '';
         $top = $top === null || $top === $dir ? $dir : '';
     }
-    $name = mel_tsl_trim(mel_one_line($top !== '' ? $top : (count($files) === 1 ? mel_tsl_file_name($files[0]) : '')));
+    return mel_tsl_trim(mel_one_line($top !== '' ? $top : (count($files) === 1 ? mel_tsl_file_name($files[0]) : '')));
+}
+
+// The name of a torrent by its files $files (null: none known) for the panel: mel_tsl_files_name; '' - none, or the name
+// is head $head (no case, no ".", "_", spaces).
+/**
+ * @param list<MelTsFile>|null $files
+ * @param string $head
+ * @return string
+ */
+function mel_tsl_name($files, $head)
+{
+    $name = mel_tsl_files_name($files);
     $key = '/[._\s\x{00A0}]+/u';
     if ($name === '' || mb_strtolower((string) preg_replace($key, '', $name), 'UTF-8') ===
         mb_strtolower((string) preg_replace($key, '', $head), 'UTF-8'))
@@ -661,7 +716,8 @@ function mel_tsl_uid($hash, $id)
  */
 function mel_tsl_uid_parse($uid)
 {
-    if (!is_string($uid) || !preg_match('/^' . MEL_TSL_UID . ':([0-9a-f]{40}):([1-9][0-9]{0,5})$/D', $uid, $m))
+    if (!is_string($uid) || !preg_match('/^' . MEL_TSL_UID . ':([^:]+):([1-9][0-9]{0,5})$/D', $uid, $m) ||
+        !mel_tsl_is_hash($m[1]))
         return null;
     return array($m[1], intval($m[2]));
 }
@@ -726,18 +782,19 @@ function mel_tsl_file_of($files, $id)
 }
 
 // One step of run $d, $sec s since its start, after its "get" (n already counted): reply $rg, its TorrentStatus $j ->
-// array(what now, the run after it, why (play: the reason; error: the key of its text), the detail of an error, the
-// files of file_stats). What now: 'play' - file f of the run; 'preload' - ask the preload of file f, then play or
-// wait (mel_tsl_advance); 'files' - two video files and more and no file chosen: the screen of files; 'error'; 'wait'.
-// The errors as a start from the list of releases (mel_ts_tick): no answer to the first "get" (later ones wait on),
-// 401, 404 (TorrServer has it no more), no file_stats in MEL_TS_WAIT s or MEL_TS_TICKS "get", no video file or not the
-// file chosen. No firmware API, no request: the ticks of the waiting dialog run it (mel_tsl_tick).
+// array('what' => what now, 'd' => the run after it, 'why' => why (play: the reason; error: the key of its text),
+// 'detail' => the detail of an error, 'files' => the files of file_stats). What now: 'play' - file f of the run;
+// 'preload' - ask the preload of file f, then play or wait (mel_tsl_advance); 'files' - two video files and more and no
+// file chosen: the screen of files; 'error'; 'wait'. The errors as a start from the list of releases (mel_ts_tick), the
+// rules of the wait: mel_ts_wait_err: no answer to the first "get" (later ones wait on), 401, 404 (TorrServer has it no
+// more), no file_stats in MEL_TS_WAIT s or MEL_TS_TICKS "get", no video file or not the file chosen. No firmware API, no
+// request: the ticks of the waiting dialog run it (mel_tsl_tick).
 /**
  * @param MelTslRun $d
  * @param int $sec
  * @param MelTsReply $rg
  * @param array<mixed>|null $j
- * @return array{string, MelTslRun, string, string, list<MelTsFile>}
+ * @return array{what: string, d: MelTslRun, why: string, detail: string, files: list<MelTsFile>}
  */
 function mel_tsl_step($d, $sec, $rg, $j)
 {
@@ -751,39 +808,37 @@ function mel_tsl_step($d, $sec, $rg, $j)
         {
             $kind = mel_tsl_kind($v);
             if ($kind !== 'movie')
-                return array($kind === 'pack' ? 'files' : 'error', $d, $kind === 'pack' ? '' : 'ts_err_no_video', '', $files);
+                return array('what' => $kind === 'pack' ? 'files' : 'error', 'd' => $d,
+                    'why' => $kind === 'pack' ? '' : 'ts_err_no_video', 'detail' => '', 'files' => $files);
             $d['f'] = $v[0]['id'];
         }
         if (mel_tsl_file_of($v, $d['f']) === null)
-            return array('error', $d, 'ts_err_no_video', '', $files);
+            return array('what' => 'error', 'd' => $d, 'why' => 'ts_err_no_video', 'detail' => '', 'files' => $files);
         if ($d['pos'] > 0)
-            return array('play', $d, 'a position', '', $files);
+            return array('what' => 'play', 'd' => $d, 'why' => 'a position', 'detail' => '', 'files' => $files);
         if ($d['b'] < 0)
-            return array($out ? 'play' : 'preload', $d, $out ? 'the time out' : '', '', $files);
+            return array('what' => $out ? 'play' : 'preload', 'd' => $d, 'why' => $out ? 'the time out' : '', 'detail' => '',
+                'files' => $files);
         $why = $out ? 'the time out' : mel_ts_buf_done($j, $d['n'] - $d['b']);
-        return array($why !== '' ? 'play' : 'wait', $d, $why, '', $files);
+        return array('what' => $why !== '' ? 'play' : 'wait', 'd' => $d, 'why' => $why, 'detail' => '', 'files' => $files);
     }
     if ($err !== '' && $d['n'] <= 1)
-        return array('error', $d, 'ts_err_down', $err, $files);
-    if ($err === '' && $rg['code'] === 401)
-        return array('error', $d, mel_ts_auth_err(), '', $files);
-    if ($err === '' && $rg['code'] === 404)
-        return array('error', $d, 'tsl_err_gone', '', $files);
-    if ($out)
-        return array('error', $d, 'ts_err_timeout', $err, $files);
-    return array('wait', $d, '', '', $files);
+        return array('what' => 'error', 'd' => $d, 'why' => 'ts_err_down', 'detail' => $err, 'files' => $files);
+    list($key, $detail) = mel_ts_wait_err($rg, $out, 'tsl_err_gone');
+    return array('what' => $key !== '' ? 'error' : 'wait', 'd' => $d, 'why' => $key, 'detail' => $detail, 'files' => $files);
 }
 
 // One "get" of run $d, $sec s since its start, and its step (mel_tsl_step); a preload asked there (mel_ts_preload_file)
-// -> play at once or wait for it -> array(what now: play, files, error, wait; the run after it; why; the detail; the
-// files of file_stats; the TorrentStatus). A request of 2 s at most, of the preload 0.3 s (https: MEL_TS_TLS_S more
-// each): a tick holds php_server no longer. A 404 of "get" (tsl_err_gone of the step): TorrServe Silo there now (mel_ts_silo, one request more, 2 s; an
-// entry of memory or of the copy of the row gets no read of the list, that would say it) - ts_err_silo, the torrent is
-// not gone; a "get" answered 200 gets no ping.
+// -> play at once or wait for it -> array('what' => what now: play, files, error, wait, 'd' => the run after it,
+// 'why' => why, 'detail' => the detail, 'files' => the files of file_stats, 'j' => the TorrentStatus). A request of
+// 2 s at most, of the preload 0.3 s (https: MEL_TS_TLS_S more each): a tick holds php_server no longer. A 404 of "get"
+// (tsl_err_gone of the step): TorrServe Silo there now (mel_ts_silo, one request more, 2 s; an entry of memory or of the
+// copy of the row gets no read of the list, that would say it) - ts_err_silo, the torrent is not gone; a "get" answered
+// 200 gets no ping.
 /**
  * @param MelTslRun $d
  * @param int $sec
- * @return array{string, MelTslRun, string, string, list<MelTsFile>, array<mixed>|null}
+ * @return array{what: string, d: MelTslRun, why: string, detail: string, files: list<MelTsFile>, j: array<mixed>|null}
  */
 function mel_tsl_advance($d, $sec)
 {
@@ -792,7 +847,12 @@ function mel_tsl_advance($d, $sec)
     list($rg, $j) = mel_ts_get($hash);
     if ($d['g'] && $rg['err'] === '' && $rg['code'] === 200 && is_array($j))
         $d['e'] = mel_tsl_got($hash, $j);
-    list($what, $d, $why, $detail, $files) = mel_tsl_step($d, $sec, $rg, $j);
+    $step = mel_tsl_step($d, $sec, $rg, $j);
+    $what = $step['what'];
+    $d = $step['d'];
+    $why = $step['why'];
+    $detail = $step['detail'];
+    $files = $step['files'];
     if ($what === 'error' && $why === 'tsl_err_gone' && mel_ts_silo(Mel::$settings['ts'], 2))
         $why = 'ts_err_silo';
     mel_log(sprintf('ts section: %s get %d, %d s: %s, stat %s, peers %d/%d, seeders %d, %d files', $hash, $d['n'], $sec,
@@ -815,7 +875,7 @@ function mel_tsl_advance($d, $sec)
     }
     if ($what === 'error')
         mel_log("ts section: $hash -> error $why" . ($detail !== '' ? " ($detail)" : ''));
-    return array($what, $d, $why, $detail, $files, $j);
+    return array('what' => $what, 'd' => $d, 'why' => $why, 'detail' => $detail, 'files' => $files, 'j' => $j);
 }
 
 // The playlist of a start of file $id of entry $e among $files (those of file_stats, or of its data: the screen of
@@ -963,15 +1023,16 @@ function mel_tsl_next_file($v, $seen)
 }
 
 // The files of torrent $hash marked viewed by TorrServer (POST /viewed {"action":"list"}, the address and the login of the
-// list, MEL_TSL_VIEWED_S s) -> their ids => true; an error, not a list, «Без торрентов» - none (a line of the log).
+// list, MEL_TSL_VIEWED_S s) -> their ids => true; null on an error, not a list, «Без торрентов» (a line of the log; the
+// screen of files keeps its marks then); an empty list - none.
 /**
  * @param string $hash
- * @return array<int, bool>
+ * @return array<int, bool>|null
  */
 function mel_tsl_viewed($hash)
 {
     if (Mel::$settings['no_torrents'])
-        return array();
+        return null;
     $t = microtime(true);
     $r = mel_ts_call(Mel::$settings['ts'] . '/viewed', (string) json_encode(array('action' => 'list', 'hash' => $hash)),
         MEL_TSL_VIEWED_S, Mel::$settings['ts_auth']);
@@ -980,11 +1041,11 @@ function mel_tsl_viewed($hash)
     if ($r['err'] !== '' || $r['code'] !== 200)
     {
         mel_log($head . sprintf('%s, %.0f ms, no marks', $r['err'] !== '' ? $r['err'] : "HTTP {$r['code']}", $ms));
-        return array();
+        return null;
     }
     $seen = mel_tsl_viewed_parse($r['body'], $hash);
     mel_log($head . ($seen === null ? 'not a list, no marks' : sprintf('%d marks, %.0f ms', count($seen), $ms)));
-    return $seen === null ? array() : $seen;
+    return $seen;
 }
 
 // The body of a reply of /viewed list -> the file ids (file_index, from 1) of torrent $hash in it => true; JSON null

@@ -2406,6 +2406,78 @@ function mel_catv_grid_pane($range, $actions)
             PluginRegularFolderView::initial_range => $range));
 }
 
+// The view of lines $items: the preset of the list of "Фильмы" of the shell (movies/movie_list_screen.php of shell_ext:
+// its get_view_params(1, 11, ..., true, true) over GuiHelper::get_common_regular_params; its lines of 48 px, the caption
+// from the left, 1150 wide; the poster of the panel 310x465, movies/l.php), the texts of the panel normal (not large as
+// the vendor, small was too small: owner 24.11.2026), broken in lines; $range the lines of the screen, $from the screen
+// of cat_enter/cat_menu, $icon the icon of the lines, $bg the background over the one of the skin (optimize_full_screen_background
+// off: on, the shell does not paint that one, SDK plugins.txt, and a skin with no images/bg.jpg would be black); ENTER
+// and POP UP as the grid of "Show all" of r24 (cat_enter, cat_menu from the screen).
+/**
+ * @param array<string, mixed> $range
+ * @param string $from
+ * @param string $icon
+ * @param string $bg
+ * @return array<string, mixed>
+ */
+function mel_catv_list_pane($range, $from, $icon, $bg)
+{
+    $p = array('from' => $from);
+    return array(
+        PluginFolderView::multiple_views_supported => false,
+        PluginFolderView::view_kind => PLUGIN_FOLDER_VIEW_REGULAR,
+        PluginFolderView::data => array(
+            PluginRegularFolderView::view_params => array(
+                ViewParams::background_path => $bg,
+                ViewParams::background_order => 0,
+                ViewParams::paint_path_box => true,
+                ViewParams::paint_widget => true,
+                ViewParams::paint_widget_background => true,
+                ViewParams::paint_content_box_background => false,
+                ViewParams::paint_path_box_background => false,
+                ViewParams::paint_details_box_background => false,
+                ViewParams::paint_help_line => true,
+                ViewParams::optimize_full_screen_background => false,
+                ViewParams::num_cols => 1,
+                ViewParams::num_rows => 11,
+                ViewParams::paint_details => true,
+                ViewParams::scroll_animation_enabled => true,
+                ViewParams::item_detailed_info_font_size => FONT_SIZE_NORMAL,
+                ViewParams::item_detailed_info_auto_line_break => true,
+                ViewParams::max_icon_width => 288,
+                ViewParams::max_icon_height => 432,
+                ViewParams::item_detailed_info_use_main_icon => false,
+                ViewParams::content_box_x => 100,
+                ViewParams::content_box_width => 1300,
+                ViewParams::content_box_padding_right => 20,
+                ViewParams::content_box_padding_left => 0),
+            PluginRegularFolderView::base_view_item_params => array(
+                ViewItemParams::item_padding_top => 0,
+                ViewItemParams::item_padding_bottom => 0,
+                ViewItemParams::icon_valign => VALIGN_CENTER,
+                ViewItemParams::item_paint_caption => true,
+                ViewItemParams::icon_width => 48,
+                ViewItemParams::icon_height => 48,
+                ViewItemParams::icon_scale_factor => 1.0,
+                ViewItemParams::icon_sel_scale_factor => 1.0,
+                ViewItemParams::item_detailed_icon_width => 310,
+                ViewItemParams::item_detailed_icon_height => 465,
+                ViewItemParams::icon_dx => 13,
+                ViewItemParams::item_layout => HALIGN_LEFT,
+                ViewItemParams::item_caption_width => 1150),
+            PluginRegularFolderView::not_loaded_view_item_params => array(
+                ViewItemParams::icon_path => $icon,
+                ViewItemParams::item_detailed_icon_path => MEL_CATV_ICONS . 'loading_movie_poster.png'),
+            PluginRegularFolderView::load_failed_view_item_params => array(
+                ViewItemParams::icon_path => MEL_CATV_ICONS . 'no_movie_poster.png'),
+            PluginRegularFolderView::async_icon_loading => true,
+            PluginRegularFolderView::async_icon_loading_interrupt_enabled => true,
+            PluginRegularFolderView::actions => array(
+                GUI_EVENT_KEY_ENTER => mel_input('cat_enter', $p, MEL_CARD_DELAY),
+                GUI_EVENT_KEY_POPUP_MENU => mel_input('cat_menu', $p)) + mel_egg_acts(),
+            PluginRegularFolderView::initial_range => $range));
+}
+
 // --- r25 "Show all": as the expanded row of the Dune (movies/movie_list_screen.php), rows
 // "row<k>" of 9 with the info panel, all of them in the view; the shell asks for the tiles.
 

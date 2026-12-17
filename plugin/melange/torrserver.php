@@ -1007,21 +1007,24 @@ function mel_ts_open($st, $i, $pos, $from, $scr = null, $lazy = false, $alive = 
         mel_log(sprintf('ts: %s: %s echo: %s, %.2f s', $tag, $base, $err !== '' ? $err : "HTTP $code \"$ver\"",
             microtime(true) - $t));
         $matrix = $err === '' && $code === 200 && strpos($ver, 'MatriX.') === 0;
-        // Answered, and not by a TorrServer MatriX: TorrServe Silo (mel_ts_silo) has its own text, no detail.
-        if (!$matrix && $err === '')
-        {
-            $t = microtime(true);
-            $silo = mel_ts_silo($base, 2);
-            mel_log(sprintf('ts: %s: %s ping: %s, %.2f s', $tag, $base, $silo ? 'silo' : 'no', microtime(true) - $t));
-            if ($silo)
-                return mel_ts_fail($lang, 'ts_err_silo', '', $lazy);
-        }
-        // "Повторить" over the list the start is from ($scr): gc_ts of the row - this start again.
-        if ($err !== '' || $code !== 200)
-            return mel_ts_fail($lang, 'ts_err_down', $err !== '' ? $err : "HTTP $code", $lazy,
-                $scr ? mel_gc_act('gc_ts', $st['rid'], array('i' => strval($i))) : null);
         if (!$matrix)
+        {
+            // Answered, and not by a TorrServer MatriX: TorrServe Silo (mel_ts_silo) has its own text, no detail.
+            if ($err === '')
+            {
+                $t = microtime(true);
+                $silo = mel_ts_silo($base, 2);
+                mel_log(sprintf('ts: %s: %s ping: %s, %.2f s', $tag, $base, $silo ? 'silo' : 'no', microtime(true) - $t));
+                if ($silo)
+                    return mel_ts_fail($lang, 'ts_err_silo', '', $lazy);
+            }
+            // No answer (its curl error or a code not 200); "Повторить" over the list the start is from ($scr): gc_ts of
+            // the row - this start again. Answered by another MatriX? - an old TorrServer.
+            if ($err !== '' || $code !== 200)
+                return mel_ts_fail($lang, 'ts_err_down', $err !== '' ? $err : "HTTP $code", $lazy,
+                    $scr ? mel_gc_act('gc_ts', $st['rid'], array('i' => strval($i))) : null);
             return mel_ts_fail($lang, 'ts_err_old', $ver, $lazy);
+        }
     }
     else
         mel_log("ts: $tag: $base answered just now");
@@ -1360,6 +1363,31 @@ function mel_ts_wait_st($rid)
     return Mel::$state && Mel::$state['rid'] === $rid ? Mel::$state : Mel::$tswait;
 }
 
+// The error of a step of the wait of a start through TorrServer with no files yet, by reply $rg, the time out $out and
+// the key $gone of a torrent TorrServer has no more (ts_err_gone; tsl_err_gone of the section) -> array(key, detail):
+// 401 - the login, 404 - $gone, the time out - ts_err_timeout with the error of curl ('' none); '' none. The first "get"
+// without an answer is the error of the caller (mel_tsl_step of the section; the list of releases asks /echo before).
+/**
+ * @param MelTsReply $rg
+ * @param bool $out
+ * @param string $gone
+ * @return array{string, string}
+ */
+function mel_ts_wait_err($rg, $out, $gone)
+{
+    if ($rg['err'] === '')
+    {
+        list($key, $detail) = mel_tsl_reply_err($rg, '');
+        if ($key !== '')
+            return array($key, $detail);
+        if ($rg['code'] === 404)
+            return array($gone, '');
+    }
+    if ($out)
+        return array('ts_err_timeout', $rg['err']);
+    return array('', '');
+}
+
 // One step of the wait of a start through TorrServer, the tick of a wait window (MelWaitTick, kit_dlg.php: the window
 // of ours over the list calls it by name; the dialog of the shell by mel_ts_tick), $sec s after its open. Its data
 // $p, strings as the params of a tick of the shell: rid and i, the row of the list; pos; f, from; l: 1 lazy, 2
@@ -1398,7 +1426,6 @@ function mel_ts_wait_tick($p, $sec)
         is_array($j) && isset($j['connected_seeders']) ? json_encode($j['connected_seeders']) : '-', count($files)) .
         ($p['b'] !== '' ? sprintf(', preloaded %.0f of %.0f', mel_num(mel_str($j, 'preloaded_bytes')),
         mel_num(mel_str($j, 'preload_size'))) : ''));
-    // The same rules of the wait (401, 404, the time out) for a start from the section: mel_tsl_step (ts_list.php).
     $out = $sec >= MEL_TS_WAIT || intval($p['n']) >= MEL_TS_TICKS;
     $play = '';
     if ($files && $p['b'] === '')
@@ -1416,13 +1443,11 @@ function mel_ts_wait_tick($p, $sec)
             mel_log("ts: -> the player: $play");
         return mel_wait_end(mel_ts_play($st, $i, $files, intval($p['pos']), $p['f'], $p['l'] === '1', $p['l'] === '2'));
     }
-    if ($err === '' && $code === 401)
-        return mel_wait_end(mel_ts_fail($lang, mel_ts_auth_err(), '', $p['l'] === '1'));
-    // 404: TorrServer has it neither in memory nor in its DB (closed).
-    if ($err === '' && $code === 404)
-        return mel_wait_end(mel_ts_fail($lang, 'ts_err_gone', '', $p['l'] === '1'));
-    if ($out)
-        return mel_wait_end(mel_ts_fail($lang, 'ts_err_timeout', $err !== '' ? $err : '', $p['l'] === '1'));
+    // The same rules of the wait (401, 404, the time out) as the section: mel_ts_wait_err; 404: TorrServer has it
+    // neither in memory nor in its DB (closed).
+    $w = mel_ts_wait_err($rg, $out, 'ts_err_gone');
+    if ($w[0] !== '')
+        return mel_wait_end(mel_ts_fail($lang, $w[0], $w[1], $p['l'] === '1'));
     $v = mel_ts_wait_view($lang, $r['rate'], $j, $p['b'] !== '');
     $v['data'] = $p;
     return $v;
