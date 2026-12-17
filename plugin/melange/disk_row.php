@@ -90,7 +90,9 @@ function mel_disk_titles($tab)
 }
 
 // The ids of the title $mid of type $type of the row by its pair (links.php): array(type, IMDb, TMDB - of a series its
-// TMDB of series; '' none); no pair (none yet, none for good) - no ids.
+// TMDB of series; '' none); no pair (none yet, none for good) - no ids. A series with a TMDB in the pair: no IMDb - its
+// tile, the lazy meta (asked, kept and found by the key of mel_cpm_key) and the tile of a row in memory by that TMDB
+// alone, as the own card of the row (mel_oc_pair_enter: an IMDb parts of an anthology share gives the meta of another).
 /**
  * @param string $mid
  * @param string $type
@@ -100,7 +102,8 @@ function mel_disk_ids($mid, $type)
 {
     $l = mel_disk_pair($mid);
     $k = $type === 'series' ? 'tmdbtv' : 'tmdb';
-    return array($type, isset($l['imdb']) ? $l['imdb'] : '', isset($l[$k]) ? $l[$k] : '');
+    $tmdb = isset($l[$k]) ? $l[$k] : '';
+    return array($type, isset($l['imdb']) && ($type !== 'series' || $tmdb === '') ? $l['imdb'] : '', $tmdb);
 }
 
 // The ids (mel_disk_ids) of the first MEL_CATV_ROW_TILES titles of the row of type $type of a pair, in its order: the

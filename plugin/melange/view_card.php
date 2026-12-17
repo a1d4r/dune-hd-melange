@@ -198,7 +198,8 @@ function mel_oc_enter($tile, $lang, $dune = '', $g = null, $by_dune = false)
 // tile of the meta ($t may be of the meta of another part). Its IMDb: that of the meta when the pair has that one or
 // none; else none - the releases by the TMDB (mel_rel_id; an IMDb of the meta not that of the pair: rel_tmdb). No meta
 // or another title: the card of the Dune (mel_card_open), no own card; another title - the seasons of a meta dropped
-// from the pair (mel_pg_link_unmeta). A movie, a pair of no id: mel_oc_enter of $t. The card by_dune (mel_oc_start).
+// from the pair (mel_pg_link_unmeta); another title or none (meta null, 404; not a failure of the net) - the pair
+// asked again of the Dune (mel_pg_link_recheck). A movie, a pair of no id: mel_oc_enter of $t. The card by_dune (mel_oc_start).
 /**
  * @param MelCatTile $t
  * @param string $lang
@@ -221,6 +222,8 @@ function mel_oc_pair_enter($t, $lang, $dune)
         mel_log("card: own of the Dune $dune by " . mel_cm_id($ids) . ": no meta of it ($why) -> the card of the Dune");
         if ($why === 'other' || $why === 'year')
             mel_pg_link_unmeta($dune);
+        if (in_array($why, array('other', 'year', 'bad', 'notfound'), true))
+            mel_pg_link_recheck($dune);
         return mel_card_open($dune);
     }
     $own = $m['imdb'] !== '' && ($imdb === '' || $m['imdb'] === $imdb);

@@ -346,7 +346,7 @@ parameters:
         # What the badges show of it (mel_pg_badge, progress.php).
         MelPgBadge: 'array{pos: float, len: float, watched: bool, s: int, e: int, all: bool, next: bool, soon?: string}'
         # A pair of a card of the Dune (mel_pg_links, links.php): its ids, or none / fail with a time.
-        MelPgLink: 'array{imdb?: string, tmdb?: string, tmdbtv?: string, type?: string, seasons?: array<int, int>, soon?: array<string, string>, src?: string, on?: int, sq?: int, none?: int, fail?: int}'
+        MelPgLink: 'array{imdb?: string, imdb_no?: string, tmdb?: string, tmdbtv?: string, type?: string, seasons?: array<int, int>, soon?: array<string, string>, src?: string, on?: int, sq?: int, none?: int, fail?: int}'
         # The meta of a tile of the row "Continue" kept (mel_cpm_read, cp_meta.php): when written, its tile (null: a failure).
         MelCpmEntry: 'array{t: int, tile: MelCatTile|null}'
         # "Continue watching" of play_action (mel_resume, main.php; next:

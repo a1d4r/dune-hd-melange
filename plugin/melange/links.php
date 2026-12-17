@@ -73,6 +73,9 @@ class MelPgLinks
     // movie_ids whose card of the shell was looked at since the start of php_server.
     /** @var array<string, bool> */
     public static $shell_seen = array();
+    // movie_ids whose pair is asked again of the dunemdb API, not of the card of the shell (mel_pg_link_recheck).
+    /** @var array<string, bool> */
+    public static $recheck = array();
     // movie_ids of the library whose card of the shell gave no pair (no card, no ids; mel_pg_lib_step) => when; looked
     // at again after MEL_PG_FAIL_S or when the index changes (MelLib::$sig, the one of them: $lib_sig).
     /** @var array<string, int> */
@@ -417,7 +420,8 @@ function mel_pg_tick_why($titles = null, $mids = null)
 
 // The pairs movie_id => imdb, tmdb (of a movie), tmdbtv (of a series), type (movie, series, ''), seasons
 // (season_numbers: season => episodes), soon, src (meta: the seasons are of the meta of the own card, mel_pg_link_meta),
-// on (1: of the meta of an anime numbered on, mel_cm_numbered_on), sq (a series with no seasons: the time a request
+// on (1: of the meta of an anime numbered on, mel_cm_numbered_on), imdb_no (an IMDb the meta by the TMDB of the pair
+// had not: not taken into it again, mel_pg_link_meta, mel_pg_link_put), sq (a series with no seasons: the time a request
 // for them gave none, asked again after MEL_PG_FAIL_S, mel_pg_link_queue); or none (the time it was found there is no
 // pair: for good) or fail (the time of a failed request: asked again after MEL_PG_FAIL_S; of no reply of the server,
 // fail and sq set MEL_PG_FAIL_S - MEL_PG_PAUSE_S back: after MEL_PG_PAUSE_S, mel_pg_link_got). Read once from data_dir.
@@ -467,6 +471,9 @@ function mel_pg_link_clean($l)
     }
     if (!$out)
         return null;
+    $no = mel_str($l, 'imdb_no');
+    if (preg_match('/^tt[0-9]{1,10}$/D', $no))
+        $out['imdb_no'] = $no;
     $type = mel_str($l, 'type');
     if ($type === 'movie' || $type === 'series')
         $out['type'] = $type;
@@ -646,7 +653,9 @@ function mel_pg_links_save()
 }
 
 // The pair of movie_id $mid set to $l (mel_pg_link_clean): the fields of a pair it has not kept; a pair
-// over none or fail; none or fail only over none or fail. Over a pair the seasons: of the meta (src) replace those of
+// over none or fail; none or fail only over none or fail. Over a pair not its IMDb of imdb_no of the pair, of any
+// source (the meta by the TMDB of the pair had not that one: an IMDb of another part of an anthology, play_action, ENTER
+// would give it back - and MelPgLinks::$rev the files of this card to the tiles of that part). Over a pair the seasons: of the meta (src) replace those of
 // the pair whole, soon and on with them (the records of Melange are numbered by the own card: the Dune may have S1 of
 // 20 where Cinemeta has S1 and S2 of 10); those of the card of the shell (numbered by the Dune) do not touch those of
 // the meta but add the seasons after its last one with their soon (not to an anime numbered on: on; not when a season
@@ -677,6 +686,8 @@ function mel_pg_link_put($mid, $l, $save = true, $undated = false, $rev = true)
     $old_pair = $old && !isset($old['none']) && !isset($old['fail']);
     if ($old_pair && !$pair)
         return false;
+    if (isset($old['imdb_no'], $l['imdb']) && $l['imdb'] === $old['imdb_no'])
+        unset($l['imdb']);
     $new = $pair && $old_pair ? array_merge($old, array_filter($l)) : $l;
     if ($pair && $old_pair && isset($l['seasons']) && isset($old['src']) && !isset($l['src']))
     {
@@ -757,9 +768,10 @@ function mel_pg_link_movie($mv)
 // asked as S1 E62): the episodes of each season by their place in it, on (mel_pg_eps numbers them on in season 1, as
 // the own card asks them). None: a season asked by another number but not all of them, a season numbered not 1 and up
 // (numbered on: not on from the season before). A meta of a TMDB (mel_cm_tmdb) not that of the pair: another title (an
-// anthology of one IMDb, Monster) - none (owner 17.12.2026). A meta asked by the TMDB of the pair with no IMDb: the IMDb of
-// the pair dropped, not kept by the merge of mel_pg_link_put (that of another part: MelPgLinks::$rev would give the
-// files of this card to the tiles of that part).
+// anthology of one IMDb, Monster) - none (owner 17.12.2026). A meta asked by the TMDB of the pair with no IMDb, its
+// seasons written or none: the IMDb of the pair dropped and kept as imdb_no (not taken again by mel_pg_link_put: that of
+// another part, MelPgLinks::$rev would give the files of this card to the tiles of that part); with no seasons written
+// the seasons of a meta of the pair too (of the meta of that IMDb).
 /**
  * @param string $id
  * @param MelCardMeta $m
@@ -776,7 +788,9 @@ function mel_pg_link_meta($id, $m)
         mel_log("progress: the meta of tmdb:$tmdb not of the pair (tmdb:{$old['tmdbtv']}): not written");
         return;
     }
-    $drop = $m['imdb'] === '' && isset($old['imdb'], $old['tmdbtv']) && $m['id'] === "tmdb:{$old['tmdbtv']}";
+    // Asked by a TMDB: that of the pair when it has one (above).
+    $by_tmdb = strpos($m['id'], 'tmdb:') === 0;
+    $drop = $by_tmdb && $m['imdb'] === '' && isset($old['imdb'], $old['tmdbtv']);
     $on = mel_cm_numbered_on($m);
     $seasons = array();
     $soon = array();
@@ -785,14 +799,15 @@ function mel_pg_link_meta($id, $m)
     {
         if ($s < 1 || !$eps)
             continue;
-        if (!$on && mel_cm_req_s($m, $s) !== $s)
-            return;
         $list = array();
         foreach ($eps as $ep)
             $list[] = $ep['e'];
         $from = $on ? $first : 1;
-        if ($list !== range($from, $from + count($list) - 1))
-            return;
+        if ((!$on && mel_cm_req_s($m, $s) !== $s) || $list !== range($from, $from + count($list) - 1))
+        {
+            $seasons = array();
+            break;
+        }
         $first = $from + count($list);
         $seasons[$s] = count($list);
         foreach ($eps as $i => $ep)
@@ -805,17 +820,22 @@ function mel_pg_link_meta($id, $m)
     if ($on)
         $l['on'] = 1;
     // No IMDb (a series of Lampac only): the pair by its TMDB.
-    if ($m['imdb'] === '' && preg_match('/^tmdb:([0-9]{1,10})$/D', $m['id'], $x))
-        $l['tmdbtv'] = $x[1];
+    if ($m['imdb'] === '' && $by_tmdb)
+        $l['tmdbtv'] = $tmdb;
     $put = $seasons && mel_pg_link_put($id, $l, false, false, false);
+    $unmeta = $drop && !$put && isset($old['src']);
     if ($drop)
-        unset(MelPgLinks::$links[$id]['imdb']);
+    {
+        foreach ($unmeta ? array('imdb', 'seasons', 'soon', 'on', 'src') : array('imdb') as $k)
+            unset(MelPgLinks::$links[$id][$k]);
+        MelPgLinks::$links[$id]['imdb_no'] = $old['imdb'];
+    }
     if (!$put && !$drop)
         return;
     mel_pg_rev_build();
     mel_pg_links_save();
     mel_log(($put ? 'progress: the episodes of the meta' . ($on ? ', numbered on' : '') : 'progress: the meta') .
-        ($drop ? ", the IMDb of the pair not its own: dropped" : ''));
+        ($drop ? ", the IMDb of the pair not its own: dropped" . ($unmeta ? ', the episodes of its meta too' : '') : ''));
 }
 
 // The seasons of a meta (src meta, mel_pg_link_meta) dropped from the pair of card $mid of the Dune: of another title
@@ -835,7 +855,9 @@ function mel_pg_link_unmeta($mid)
     mel_log('progress: the episodes of the meta of another title dropped');
 }
 
-// The pair of the card $id found for tile $t (mel_card_id): its IMDb, its TMDB by its type.
+// The pair of the card $id found for tile $t (mel_card_id): its IMDb, its TMDB by its type. A pair with another TMDB of
+// that type (of the Dune) is not of the tile: the card found by its signs is of another title (a part of an anthology of
+// another year, owner 17.12.2026) - nothing of it written, the TMDB of the pair not replaced.
 /**
  * @param string $id
  * @param MelCatTile $t
@@ -844,8 +866,15 @@ function mel_pg_link_unmeta($mid)
 function mel_pg_link_tile($id, $t)
 {
     $l = array('imdb' => $t['imdb_id'], 'type' => $t['type']);
+    $k = $t['type'] === 'series' ? 'tmdbtv' : 'tmdb';
     if ($t['_tmdbId'] !== '' && ($t['type'] === 'movie' || $t['type'] === 'series'))
-        $l[$t['type'] === 'series' ? 'tmdbtv' : 'tmdb'] = $t['_tmdbId'];
+        $l[$k] = $t['_tmdbId'];
+    $links = mel_pg_links();
+    if (isset($l[$k], $links[$id][$k]) && $links[$id][$k] !== $l[$k])
+    {
+        mel_log("progress: ENTER: the pair of $id of $k {$links[$id][$k]}, the tile of {$l[$k]}: not written");
+        return;
+    }
     if ($id !== '' && mel_pg_link_put($id, $l))
         mel_log('progress: a pair of ENTER');
 }
@@ -1343,9 +1372,9 @@ function mel_pg_link_many($mids, $total = MEL_PG_LINK_S, &$sent = 0)
     return $out;
 }
 
-// mel_pg_link_now of $mid before its request -> done: its result with no request (the card of the shell, not an id
-// of the server, no time or no dune_auth), else null and req: array(URL, connect, total, max) of mel_http_get; need:
-// a series with no seasons asks for them.
+// mel_pg_link_now of $mid before its request -> done: its result with no request (the card of the shell - not of a pair
+// to ask again, mel_pg_link_recheck; not an id of the server, no time or no dune_auth), else null and req: array(URL,
+// connect, total, max) of mel_http_get; need: a series with no seasons asks for them.
 /**
  * @param string $mid
  * @param float $total
@@ -1356,7 +1385,7 @@ function mel_pg_link_pre($mid, $total)
     $links = mel_pg_links();
     $need = mel_pg_no_seasons(isset($links[$mid]) ? $links[$mid] : null);
     $out = array('done' => null, 'need' => $need, 'req' => array('', 0, 0, 0));
-    $l = isset(MelPgLinks::$shell_seen[$mid]) ? null : mel_pg_shell_pair($mid);
+    $l = isset(MelPgLinks::$shell_seen[$mid]) || isset(MelPgLinks::$recheck[$mid]) ? null : mel_pg_shell_pair($mid);
     if ($l)
     {
         mel_pg_link_put($mid, $l);
@@ -1377,8 +1406,8 @@ function mel_pg_link_pre($mid, $total)
 }
 
 // The reply $r (array(HTTP code, body, err, connected, s it took) of mel_http_get) of the request of mel_pg_link_now
-// of $mid ($need: of mel_pg_link_pre): parsed, kept, its pause (if $pause: mel_pg_link_down) and its line of the log
-// -> array(st, link).
+// of $mid ($need: of mel_pg_link_pre): parsed, kept, its pause (if $pause: mel_pg_link_down) and its line of the log; a
+// pair to ask again (mel_pg_link_recheck) asked, but of no reply of the server -> array(st, link).
 /**
  * @param string $mid
  * @param bool $need
@@ -1407,6 +1436,8 @@ function mel_pg_link_got($mid, $need, $r, $pause = true)
     $net = mel_pg_link_down($code, $err);
     $at = $net ? time() - MEL_PG_FAIL_S + MEL_PG_PAUSE_S : time();
     $down = $pause && $net;
+    if (!$net)
+        unset(MelPgLinks::$recheck[$mid]);
     if ($down)
         MelPgLinks::$pause = time() + MEL_PG_PAUSE_S;
     // Only the number of curl: its text may hold the address.
@@ -1452,8 +1483,26 @@ function mel_pg_paused()
     return $left > 0 && $left <= MEL_PG_PAUSE_S ? $left : 0;
 }
 
-// The cards a step asks for (mel_pg_link_step): of mel_pg_wanted, the latest first, records that ended within
-// MEL_PG_LINK_AGE_S, a failure older than MEL_PG_FAIL_S (sq of a series with no seasons too; set back for no reply of
+// The pair of card $mid of the Dune asked again of the dunemdb API by the step (mel_pg_link_queue), not of the card of
+// the shell (mel_pg_link_pre): an ENTER by it found no meta of its title or another one (mel_oc_pair_enter: a TMDB of the
+// pair dead or of another title, the Dune may know the right one now). Only a pair (none, fail: asked as they are) of an
+// id of the server; in memory of php_server, till a reply of the server (mel_pg_link_got). No row waits for it.
+/**
+ * @param string $mid
+ * @return void
+ */
+function mel_pg_link_recheck($mid)
+{
+    $links = mel_pg_links();
+    if (!isset($links[$mid]) || isset($links[$mid]['none']) || isset($links[$mid]['fail']) ||
+        !preg_match('/^[0-9a-f]{24}$/D', $mid) || isset(MelPgLinks::$recheck[$mid]))
+        return;
+    MelPgLinks::$recheck[$mid] = true;
+    mel_log("progress: the pair of $mid to ask again");
+}
+
+// The cards a step asks for (mel_pg_link_step): the pairs to ask again (mel_pg_link_recheck) first, then of
+// mel_pg_wanted, the latest first, records that ended within MEL_PG_LINK_AGE_S, a failure older than MEL_PG_FAIL_S (sq of a series with no seasons too; set back for no reply of
 // the server, mel_pg_link_got), ids of the Dune; of $mids alone (the cards of a screen; null: all); those of $first
 // before the others, in its order (the tiles of the row "Continue" of the main screen, mel_cp_row_mids). -> movie_ids.
 /**
@@ -1467,11 +1516,16 @@ function mel_pg_link_queue($mids = null, $first = array())
     $links = mel_pg_links();
     $only = $mids !== null ? array_flip($mids) : null;
     $out = array();
+    foreach (MelPgLinks::$recheck as $mid => $x)
+    {
+        if ($only === null || isset($only[$mid]))
+            $out[] = strval($mid);
+    }
     foreach (mel_pg_wanted() as $mid => $end)
     {
         $mid = strval($mid);
         if ($end <= 0 || $now - $end > MEL_PG_LINK_AGE_S || !preg_match('/^[0-9a-f]{24}$/D', $mid) ||
-            ($only !== null && !isset($only[$mid])))
+            ($only !== null && !isset($only[$mid])) || isset(MelPgLinks::$recheck[$mid]))
             continue;
         $t = isset($links[$mid]['fail']) ? $links[$mid]['fail'] : (isset($links[$mid]['sq']) ? $links[$mid]['sq'] : null);
         if ($t !== null && $now - $t >= 0 && $now - $t < MEL_PG_FAIL_S)
