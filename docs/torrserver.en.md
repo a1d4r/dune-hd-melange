@@ -50,7 +50,7 @@ To remove a torrent from TorrServer, press **POP UP** on it in the list, choose 
 
 ## On TorrServer row
 
-These torrents can also sit in a catalog row, newest on the left. The row is the same on Movies and Series and is also in the TV tab.
+These torrents can also sit in a catalog row, newest on the left. The row is the same on Movies and Series and is also in the MELANGE tab.
 
 1. Turn the row on: check "On TorrServer" in "Group order" on the Dune or in "Catalog rows" on the phone ([Your own catalog rows](catalog-rows.en.md)). It goes after Favorites, at once or the next time you open the catalog.
 

@@ -30,7 +30,7 @@ New here? Start with Quick start.
 - [Sources](profiles.en.md): Debrid, torrents and your own configs, picked on the Dune
 - [Download to your server](download-server.en.md): a release or Lampac online to a NAS or computer
 - [Appearance](appearance.en.md): logo, ratings on posters
-- [Melange in the TV tab](tv-tab.en.md): Melange rows on the Dune home screen
+- [The MELANGE tab](tv-tab.en.md): Melange rows on the Dune home screen
 - [Advanced](advanced-options.en.md): intro skipping, remote without color buttons
 - [Backup](backup.en.md): save settings and move them to another Dune
 

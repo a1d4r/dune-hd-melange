@@ -2,7 +2,7 @@
 
 Open the movies and series of one service, studio, franchise or theme. [← Contents](README.en.md)
 
-1. In the catalog, go to "BROWSE" on the bar at the top and press **ENTER**. "Browse" is also in **POP UP** of the catalog and of the "TV" tab.
+1. In the catalog, go to "BROWSE" on the bar at the top and press **ENTER**. "Browse" is also in **POP UP** of the catalog and of the MELANGE tab.
 
    <img src="../screenshots/collections-tab.jpg" alt="Melange catalog, bar «ФИЛЬМЫ · СЕРИАЛЫ · ПОДБОРКИ» (MOVIES · SERIES · BROWSE), focus on «ПОДБОРКИ», the «Сервисы» (Services), «Студии» (Studios) and «Франшизы» (Franchises) rows with covers below" width="100%">
 

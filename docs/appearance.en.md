@@ -34,4 +34,4 @@ Turn on the movie logo in place of the title, ratings on posters. [← Contents]
 
 - No logo although it is on: see [Known limitations](limitations.en.md).
 
-Next: [Melange in the TV tab](tv-tab.en.md) · [Contents](README.en.md)
+Next: [The MELANGE tab](tv-tab.en.md) · [Contents](README.en.md)

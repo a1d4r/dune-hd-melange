@@ -2,7 +2,7 @@
 
 Find a movie or series by genre, years, rating and country. [← Contents](README.en.md)
 
-1. On the Movies or Series tab, open "Discover" (the slider icon on the bar at the top) or choose "Discover" in **POP UP**. It is also in **POP UP** on the "TV" tab.
+1. On the Movies or Series tab, open "Discover" (the slider icon on the bar at the top) or choose "Discover" in **POP UP**. It is also in **POP UP** on the MELANGE tab.
 
    <img src="../screenshots/discover-strip.jpg" alt="Melange catalog, «Фильмы» (Movies) tab: on the bar with the «Фильмы», «Сериалы», «Подборки» (Movies, Series, Browse) tabs and icons, focus on the slider icon" width="100%">
 
