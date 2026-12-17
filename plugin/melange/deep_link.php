@@ -166,8 +166,9 @@ function mel_dl_card_of($type, $id, $tag = 'open', $dune = '', $bare = true, $er
         return 'an id off its form';
     $base = $type . ':' . mel_cm_id($tile);
     $key = mel_oc_new_key($base);
-    $r = $err === '' ? mel_oc_of_meta($key, $tile, $dune) : array('card' => null, 'err' => $err);
-    $card = $r['card'];
+    $r = $err === '' ? mel_oc_of_meta($key, $tile, $dune) : null;
+    $card = $r ? $r['card'] : null;
+    $err = $r ? $r['err'] : $err;
     $old = $card ? null : mel_oc_title($base);
     $was = $old !== null;
     if ($old)
@@ -176,11 +177,11 @@ function mel_dl_card_of($type, $id, $tag = 'open', $dune = '', $bare = true, $er
         mel_oc_keep($key, $card);
     }
     if (!$card && !$bare)
-        return "meta failed: {$r['err']}, none in memory";
+        return "meta failed: $err, none in memory";
     if (!$card)
         $card = mel_oc_build($key, $tile, null, mel_card_id($tile), mel_catv_lang());
     mel_log("$tag: own $key: card " . ($card['dune'] !== '' ? $card['dune'] : 'none') . ', meta ' .
-        ($r['err'] !== '' ? "failed ({$r['err']})" . ($was ? ', the card in memory' : '') : 'ok') . ', imdb ' .
+        ($err !== '' ? "failed ($err)" . ($was ? ', the card in memory' : '') : 'ok') . ', imdb ' .
         ($card['imdb'] !== '' ? $card['imdb'] : 'none'));
     return array($key, $card);
 }
