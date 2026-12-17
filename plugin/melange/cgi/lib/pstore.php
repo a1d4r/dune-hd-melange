@@ -49,13 +49,19 @@ function mel_cgi_pstore_is_noise($t)
 // BtGatt, bt_) the names of networks and devices: the value of id_str=, what is in quotes "…" or URL-encoded ones
 // (%22…%22, %5C%22…%5C%22), the name after "name" (Bluetooth); the name of a film of a magnet or a URL (dn=);
 // //host/share and \\host\share; a key after apikey, token, key, secret, password and a space (8 chars at least,
-// a digit and a letter in it; before the mask of the shell logs: it sees the tag "TokenManager:" as k: v and takes
-// the key word for its value). A regex that fails -> the line hidden (mel_cgi_mask_run).
+// a digit and a letter in it; after mel_mask_secrets: a secret of the settings with other chars in it hidden whole
+// first; before the mask of the shell logs: it sees the tag "TokenManager:" as k: v and takes the key word for its
+// value). A regex that fails -> the line hidden (mel_cgi_mask_run).
 function mel_cgi_pstore_mask($line, $m, $pmsg)
 {
-    $s = mel_cgi_log_mask_line(!$pmsg ? $line : mel_cgi_mask_run($line, array(array(
-        '~((?<![A-Za-z0-9_\-])(?:api[_-]?key|token|key|secret|passw(?:or)?d)[ \t]++)' .
-        '(?=[A-Za-z0-9_.\-]{0,200}[0-9])(?=[A-Za-z0-9_.\-]{0,200}[A-Za-z])[A-Za-z0-9_.\-]{8,}+~i', '$1<…>'))), $m, true);
+    $s = mel_cgi_log_mask_line($line, $m, false);
+    if ($pmsg)
+    {
+        $s = mel_cgi_mask_run($s, array(array(
+            '~((?<![A-Za-z0-9_\-])(?:api[_-]?key|token|key|secret|passw(?:or)?d)[ \t]++)' .
+            '(?=[A-Za-z0-9_.\-]{0,200}[0-9])(?=[A-Za-z0-9_.\-]{0,200}[A-Za-z])[A-Za-z0-9_.\-]{8,}+~i', '$1<…>')));
+    }
+    $s = mel_cgi_mask_shell($s);
     $steps = array(array('~(ssid)[^\r\n]*+~i', '$1 <…>'));
     $net = '~wifi|wpa_supplicant|ConnectivityService|NetworkInfo|ClientModeImpl|NetworkMonitor|Bluetooth|BtGatt|bt_~i';
     if ($pmsg)

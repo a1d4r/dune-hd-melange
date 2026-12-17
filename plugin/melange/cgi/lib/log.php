@@ -164,8 +164,8 @@ function mel_cgi_boot()
 // k: v, "k": "v" (a quoted one whole, of a cookie or authorization the rest of
 // the line), of psk also after a space, a token after "Bearer ", the SMB logins and Wi-Fi passwords of
 // the firmware to the end of the line (a password may have spaces, quotes, brackets; the formats in $login
-// below, smbtree/smbclient -U, the last argument of nf_wake_and_wait.sh), the
-// login:password of smb:// URLs.
+// below, smbtree/smbclient -U, the last argument of nf_wake_and_wait.sh). The login:password of smb:// URLs is hidden
+// before, by mel_mask_cred in mel_mask_secrets.
 // The events (pid, time, module, errors) stay. A regex that fails -> the line
 // hidden (mel_cgi_mask_run).
 function mel_cgi_mask_shell($s)
@@ -211,15 +211,6 @@ function mel_cgi_mask_shell($s)
         // nf_wake_and_wait.sh '%s' … '%s' &: its last argument is base64 of login%password. The first
         // "'…' &" is it or before it: an apostrophe in a name before it moves nothing.
         array('~ \'[^\'\r\n]*+\' &[^\r\n]*+~', ' <…>', '~nf_wake_and_wait~'),
-        // smb://login:password@server/… (browse url '%s', mrl %s, not connected: '%s'; the path not encoded): the
-        // password up to the last @ in 255 chars before another URL (it may have / # ? @ quotes spaces), the login up
-        // to the first ":" (an "@" in it: an account of Microsoft). No colon before the first "/", or a port after it
-        // and no "@" after that up to a space or a quote ("smb://nas:445/share"): no password, the URL left to its
-        // rule. Up to 5 digits, a "/" and an "@" after it: a password with a "/" ("smb://john:1234/x@nas"), or a port
-        // and an "@" in a name ("smb://nas:445/a@2020.mkv") - not told apart, hidden as a password.
-        array('~(smb:(?:\\\\?/){2})[^:/\r\n]{0,255}+:(?![0-9]{1,5}(?:[\s"\']|$|\\\\?/' .
-            '(?![^\s"\'\r\n]{0,255}?@)))' .
-            '(?:[^:\r\n]|:(?!(?:\\\\?/){2})){0,255}@~i', '$1<…>@'),
         array('~[0-9A-Fa-f]{4}(?:-[0-9A-Fa-f]{4}){5}-[0-9A-Fa-f]+~', '<serial>'),
         array('~(?<![0-9A-Fa-f:\-])[0-9A-Fa-f]{2}([:\-])[0-9A-Fa-f]{2}(?:\1[0-9A-Fa-f]{2}){4}(?![0-9A-Fa-f:\-])~', '<mac>'),
     ), mel_mask_net_steps(), array(
@@ -239,9 +230,10 @@ function mel_cgi_mask_shell($s)
         array("~$kv(?:Bearer |Basic )?[^\\s&\"',;]+~i", '$1<…>'),
         // A Bearer token with no Authorization before it (JSON, a header in a message); "bearer" of a phrase stays.
         array('~((?<![A-Za-z0-9_\-])Bearer[ \t]++)[^\s"\',;]++~', '$1<…>'),
-        // The Wi-Fi key after a space (wpa_cli set_network N psk "…"): in quotes whole (spaces in it), else a word.
+        // The Wi-Fi key after a space (wpa_cli set_network N psk "…" or '"…"'): in quotes whole (spaces in it), else
+        // a word.
         // Lower case only: "PSK" of Android is a word of a phrase ("WPA PSK mode").
-        array('~((?<![A-Za-z0-9_\-])psk[ \t]++)(?:"[^"\r\n]*+"?|[^\s"\',;]++)~', '$1<…>'),
+        array('~((?<![A-Za-z0-9_\-])psk[ \t]++)(?:"[^"\r\n]*+"?|\'[^\'\r\n]*+\'?|[^\s"\',;]++)~', '$1<…>'),
     ));
     return mel_cgi_mask_run($s, $steps);
 }
