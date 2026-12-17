@@ -150,6 +150,17 @@ function mel_cgi_write($dir, $data, $name = MEL_SETTINGS_FILE)
     return $why;
 }
 
+// The keys of settings.json with no field on the page: a save writes them as stored (mel_cgi_save). src_profiles -
+// "Профили источников" of before v2 (mel_settings_json sets it for a version of before); cat_strip - the strip of the
+// catalog, set on the Dune only.
+/**
+ * @return list<string>
+ */
+function mel_cgi_kept_keys()
+{
+    return array('src_profiles', 'cat_strip');
+}
+
 // settings.json of mel_settings_json (common.php: the main profile copied to the top), the keys of $data in the order of
 // mel_settings_read (those it does not know after them) -> '' or the reason (for the log).
 function mel_cgi_store($dir, $data)
