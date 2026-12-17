@@ -599,7 +599,7 @@ function mel_setup_folder_view($url, $sel_state = null)
     if (MelSetup::$gone === $url)
         MelSetup::$gone = '';
     // Its first tick checks the item MELANGE of the top menu whatever the settings (mel_tm_input).
-    MelTm::$seen = null;
+    mel_tm_recheck();
     mel_ovl_drop($url);
     $scr = mel_setup_scr($url, $v, $i);
     $defs = mel_setup_defs($v, $i);

@@ -213,7 +213,7 @@ class Mel
     // 'sort', 'sort_rev' - the sort of a new list and its direction (mel_sort_read).
     // 'cat_rows' - the rows of the catalog chosen on the page, the argument of mel_cat_user_rows.
     // 'cat_logo' - the same of the settings, as stored. 'cat_rating' - the same: mel_catv_title_item. 'cat_age' - the
-    // same: mel_ht_now; 'cat_imdb_movie', 'cat_imdb_series' too. 'topmenu' - the same: mel_tm_plan.
+    // same: mel_ht_now; 'cat_imdb_movie', 'cat_imdb_series' too. 'topmenu' - the same: mel_tm_want.
     // 'debrid_main' - the main Debrid service (mel_debrid_main_read): of a file cached on
     // several, the copy of it plays (mel_list_state, mel_play); '' - the first in the reply.
     // 'profiles' - the source profiles (v2) in their order for MENU of a list: the list of mel_sources_state (id, name,

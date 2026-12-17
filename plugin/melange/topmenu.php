@@ -15,12 +15,15 @@
 // mel_tm_add and mel_tm_remove ('new', 'same', 'failed' as mel_tv_put) are called only where the answer sends
 // reload_topmenu at once: the shell reads the menu file only then. They need main.php (mel_data_dir, mel_write_file,
 // mel_log). The settings page (CGI, no main.php nor tv_tab.php, data_dir its own) has the rest, which log and write
-// nothing: mel_tm_path, mel_tm_lcfg, mel_tm_mark, mel_tm_own, mel_tm_off, mel_tm_read, mel_tm_count, mel_tm_state.
+// nothing: mel_tm_path, mel_tm_lcfg, mel_tm_mark, mel_tm_own, mel_tm_off, mel_tm_read, mel_tm_count, mel_tm_state,
+// mel_tm_fw_ok (it needs mel_fw_r of common.php).
 // The switch of the plugin: topmenu_sw.php.
 // PHP 5.3.6. Types in the PHPDoc: phpstan-types.neon of the repository.
 
 define('MEL_TM_OWN', 'topmenu_own');
 define('MEL_TM_OFF', 'topmenu_off');
+// The firmware our item can be shown on at once (reload_topmenu of plugin_update_rows_menu, none in r22): r24 or newer.
+define('MEL_TM_MIN_R', 24);
 // The id of our item in "Configure list…" of the top menu (lcfg_topmenu.txt).
 define('MEL_TM_ID', 'plugin:melange:tv');
 define('MEL_TM_LINE', ',{"type":"plugin","name":"melange","epf_id":"tv"');
@@ -408,4 +411,13 @@ function mel_tm_lcfg()
             $out[$k][] = $line;
     }
     return $out;
+}
+
+// The firmware can show our item at once (MEL_TM_MIN_R; unknown - no): the switch of the plugin and the field of the page.
+/**
+ * @return bool
+ */
+function mel_tm_fw_ok()
+{
+    return mel_fw_r() >= MEL_TM_MIN_R;
 }

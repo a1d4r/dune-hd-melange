@@ -673,13 +673,13 @@ function mel_tv_update($in)
     mel_log(sprintf('%s%s, %.0f ms', $what, mel_tv_write($lang), (microtime(true) - $t0) * 1000));
     // The shell takes rows_menu_config.json of the sub-items by its mtime, as of Global TV: no menu read anew for them. The
     // item MELANGE of the top menu (the switch, topmenu.php): its chain before status, only when it wants an action.
-    return mel_tm_sync($status, 'update', $in);
+    return mel_tm_sync($status, 'update', $in, mel_tm_want());
 }
 
 // Each EPF (mel_tv_views) of $lang to both directories of mel_tv_dirs (tmp_dir one there), its .no_internet.json (the
 // same rows: they need no network) to the flash one, then rows_menu_config.json there (mel_tv_menu_put) and the tiles
 // (mel_tv_tiles_save), each only if it changed: a file written anew has a newer mtime, the shell takes no other one
-// ("already up-to-date"). No tmp_dir or no item mapped to Melange (not when $any: the item MELANGE of the top menu put in,
+// ("already up-to-date"). No tmp_dir or no item mapped to Melange (not when $unmapped_ok: the item MELANGE of the top menu put in,
 // its line not there yet, mel_tm_sync): nothing written. -> for the log after the name of the caller: " <lang>: <what
 // written>", or ": <why nothing written>" (" <lang>: …" when no JSON of a view). $new: the ids of the EPF with other bytes
 // now.
@@ -687,16 +687,16 @@ function mel_tv_update($in)
  * @param string $lang
  * @param list<string>|null $new
  * @param-out list<string> $new
- * @param bool $any
+ * @param bool $unmapped_ok
  * @return string
  */
-function mel_tv_write($lang, &$new = null, $any = false)
+function mel_tv_write($lang, &$new = null, $unmapped_ok = false)
 {
     $new = array();
     $d = mel_tv_dirs();
     if ($d['tmp'] === '')
         return ': no tmp_dir_path, nothing written';
-    if (!$any && !mel_tv_mapped())
+    if (!$unmapped_ok && !mel_tv_mapped())
         return ': not in epf_mapping.txt, nothing written';
     $jsons = mel_tv_jsons($lang, $tiles, $titles);
     if ($jsons === null)
@@ -978,7 +978,7 @@ function mel_tv_timer($in)
     // The settings saved (the state of the timer has their signature) or another one: the item MELANGE of the top menu
     // (topmenu.php) wants an action - the update_action does it. Not the chain from here: whether the shell does the
     // actions of the answer of the timer is not proven.
-    else if ($state !== $was && mel_tm_need())
+    else if ($state !== $was && mel_tm_need(mel_tm_want()))
         mel_tv_flag('topmenu');
     return mel_tv_status();
 }

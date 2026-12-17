@@ -15,20 +15,43 @@ class MelTm
     // of php_server or the opening of the settings screen (its first tick checks).
     /** @var string|null */
     public static $seen = null;
-    // mel_settings_sig and the md5 of the firmware menu of the last action (mel_tm_sync): none again for them in this
-    // php_server - a chain the shell did not do is not sent at every tick.
+    // The key of the last action (mel_tm_key: the settings, the firmware menu, the plan): none again for it in this
+    // php_server - a chain the shell did not do is not sent at every tick. Forgotten when nothing is to do (mel_tm_pending):
+    // a new difference (our line cut out by another writer) gets one try.
     /** @var string|null */
     public static $done = null;
+    // The key "done already" went to the log for: once a key.
+    /** @var string|null */
+    public static $told = null;
 }
 
-// Our item can be shown at once: r24 or newer (MEL_TV_SUB_MIN_R, as the sub-items) and reload_topmenu in the API (none in
-// r22). Else the switch does nothing.
+// The settings screen opened: its first tick checks whatever the settings (mel_tm_input).
+/**
+ * @return void
+ */
+function mel_tm_recheck()
+{
+    MelTm::$seen = null;
+}
+
+// The item wanted: topmenu of the settings of the operation and no switch topmenu_off in data_dir. The callers pass it to
+// mel_tm_need and mel_tm_sync.
+/**
+ * @return bool
+ */
+function mel_tm_want()
+{
+    return Mel::$settings['topmenu'] && !mel_tm_off(mel_data_dir());
+}
+
+// Our item can be shown at once: the firmware (mel_tm_fw_ok) and reload_topmenu in the API (none in r22). Else the switch
+// does nothing.
 /**
  * @return bool
  */
 function mel_tm_can()
 {
-    return mel_fw_r() >= MEL_TV_SUB_MIN_R && defined('PluginUpdateRowsMenuActionData::reload_topmenu');
+    return mel_tm_fw_ok() && defined('PluginUpdateRowsMenuActionData::reload_topmenu');
 }
 
 // Our line in the menu file (ours always has it).
@@ -42,17 +65,19 @@ function mel_tm_has()
     return is_file($f) && strpos((string) file_get_contents($f), "\n" . MEL_TM_LINE) !== false;
 }
 
-// What is wanted against what is, nothing written: null - nothing to do; else want (topmenu of the settings, no
-// topmenu_off), map (the line of epf_mapping.txt to be added, wanted, with our item there or to be put in; to go, not
-// wanted), file (mel_tm_add: our item to be put in, our file made anew of another firmware menu or removed when no copy
-// can be made; mel_tm_remove: our line in the file, not wanted). A file of another writer our item can not go into: none.
+// What is wanted ($want, mel_tm_want) against what is, nothing written: null - nothing to do; else want, map (the line
+// of epf_mapping.txt to be added, wanted, with our item there or to be put in; to go, not wanted), file (mel_tm_add: our
+// item to be put in, our file made anew of another firmware menu or removed when no copy can be made; mel_tm_remove: our
+// line in the file, not wanted), state (of mel_tm_state, 'off' not wanted). A file of another writer our item can not go
+// into: none.
 /**
- * @return array{want: bool, map: bool, file: bool}|null
+ * @param bool $want
+ * @return array{want: bool, map: bool, file: bool, state: string}|null
  */
-function mel_tm_plan()
+function mel_tm_plan($want)
 {
     $dir = mel_data_dir();
-    $want = Mel::$settings['topmenu'] && !mel_tm_off($dir);
+    $st = 'off';
     $mapped = mel_tv_tm_mapped();
     if ($want)
     {
@@ -66,43 +91,75 @@ function mel_tm_plan()
         $map = $mapped;
         $file = mel_tm_has();
     }
-    return $map || $file ? array('want' => $want, 'map' => $map, 'file' => $file) : null;
+    return $map || $file ? array('want' => $want, 'map' => $map, 'file' => $file, 'state' => $st) : null;
 }
 
-// An action wanted (the timer sets the flag for the update_action then).
+// The plan of $want (mel_tm_plan); nothing to do - the key of the last action forgotten (MelTm::$done).
 /**
+ * @param bool $want
+ * @return array{want: bool, map: bool, file: bool, state: string}|null
+ */
+function mel_tm_pending($want)
+{
+    $p = mel_tm_plan($want);
+    if ($p === null)
+        MelTm::$done = MelTm::$told = null;
+    return $p;
+}
+
+// The key of an action of the plan $p: the settings, the md5 of the firmware menu, the plan.
+/**
+ * @param array{want: bool, map: bool, file: bool, state: string} $p
+ * @return string
+ */
+function mel_tm_key($p)
+{
+    $fw = mel_tm_path('fw');
+    return mel_settings_sig() . ' ' . (is_file($fw) ? md5_file($fw) : '') . ' ' . ($p['want'] ? 1 : 0) . ($p['map'] ? 1 : 0) .
+        ($p['file'] ? 1 : 0) . ' ' . $p['state'];
+}
+
+// An action of $want (mel_tm_want) wanted and not done already (MelTm::$done): the timer sets the flag for the
+// update_action then.
+/**
+ * @param bool $want
  * @return bool
  */
-function mel_tm_need()
+function mel_tm_need($want)
 {
-    return mel_tm_can() && mel_tm_plan() !== null;
+    if (!mel_tm_can())
+        return false;
+    $p = mel_tm_pending($want);
+    return $p !== null && mel_tm_key($p) !== MelTm::$done;
 }
 
 // $post, the answer of the place $where (for the log), after the action the switch wants (mel_tm_plan): on - the EPF of
 // the item when no item is mapped to Melange yet (mel_tv_write in the language of $in, mel_tv_lang: the first show of the
 // item is not empty), our item (mel_tm_add), the chain epf_mapping tv -> melange (when the line is not there) ->
 // reload_topmenu -> $post; off - our item out (mel_tm_remove), epf_mapping tv -> '' (when the line is there) ->
-// reload_topmenu -> $post. Nothing changed (our item not added, nothing removed): $post. Once for the settings and the
-// firmware menu (MelTm::$done).
+// reload_topmenu -> $post. Nothing changed (our item not added, nothing removed): $post. $want: mel_tm_want of the caller.
+// Once a key (mel_tm_key: the settings, the firmware menu, the plan; MelTm::$done), "done already" to the log once.
 /**
  * @param mixed $post
  * @param string $where
  * @param stdClass $in
+ * @param bool $want
  * @return mixed
  */
-function mel_tm_sync($post, $where, $in)
+function mel_tm_sync($post, $where, $in, $want)
 {
     if (!mel_tm_can())
         return $post;
-    $p = mel_tm_plan();
+    $p = mel_tm_pending($want);
     if ($p === null)
         return $post;
-    $fw = mel_tm_path('fw');
-    $key = mel_settings_sig() . ' ' . (is_file($fw) ? md5_file($fw) : '');
+    $key = mel_tm_key($p);
     $on = $p['want'] ? 'on' : 'off';
     if (MelTm::$done === $key)
     {
-        mel_log("topmenu: $where: $on, done already for these settings, none");
+        if (MelTm::$told !== $key)
+            mel_log("topmenu: $where: $on, done already for these settings, none");
+        MelTm::$told = $key;
         return $post;
     }
     MelTm::$done = $key;
@@ -151,9 +208,8 @@ function mel_tm_chain($map, $post)
 
 // The answer $a of the input $in of Melange (handle_user_input) after the action of the switch (mel_tm_sync), when the
 // settings are others than at the input checked last (MelTv::$sig of mel_tv_settings_seen: no file read here) - saved
-// with the settings screen of the Dune closed, the first input after it (ENTER, POP UP; the tick of the settings screen
-// too). Not the update_action and the timer (their own), a focus move (cat_info), the next episode, the end of the player
-// nor an answer that starts the player (a vod_play in it anywhere): the input after them.
+// with the settings screen of the Dune closed, the first input of Melange after it (mel_tm_input_of: ENTER, POP UP; the
+// tick of the settings screen too). Not an answer that starts the player (a vod_play in it anywhere): the input after it.
 /**
  * @param stdClass $in
  * @param mixed $a
@@ -162,12 +218,30 @@ function mel_tm_chain($map, $post)
 function mel_tm_input($in, $a)
 {
     $c = isset($in->control_id) && is_string($in->control_id) ? $in->control_id : '';
-    if (!isset($in->handler_id) || $in->handler_id !== 'aio' || MelTv::$sig === MelTm::$seen || in_array($c,
-        array('tv_update', 'tv_timer', 'cat_info', 'next', 'lp_next', 'lib_next', 'lazy_reply', 'finish'), true) ||
+    if (!isset($in->handler_id) || $in->handler_id !== 'aio' || MelTv::$sig === MelTm::$seen || !mel_tm_input_of($c) ||
         mel_tm_vod($a))
         return $a;
     MelTm::$seen = MelTv::$sig;
-    return mel_tm_sync($a, 'input ' . substr((string) preg_replace('/[^0-9A-Za-z_]/', '', $c), 0, 20), $in);
+    return mel_tm_sync($a, 'input ' . substr((string) preg_replace('/[^0-9A-Za-z_]/', '', $c), 0, 20), $in, mel_tm_want());
+}
+
+// An input of Melange the chain may come before (decision 8 of the spec: not under the player nor a window of the shell
+// over it - the ticks and buttons of the waits, the end of the player, the next episode and its choice): the settings
+// screen (setup*, its tick too), the catalog (cat_*: not the focus move cat_info nor its tick), "Что посмотреть" (pick_*:
+// not its tick), the own inputs of a list (mel_gc_own). Not the update_action and the timer: their own.
+/**
+ * @param string $c
+ * @return bool
+ */
+function mel_tm_input_of($c)
+{
+    if (strpos($c, 'setup') === 0)
+        return true;
+    if (strpos($c, 'cat_') === 0)
+        return $c !== 'cat_info' && $c !== 'cat_tick';
+    if (strpos($c, 'pick_') === 0)
+        return $c !== 'pick_tick';
+    return in_array($c, mel_gc_own(), true);
 }
 
 /**
