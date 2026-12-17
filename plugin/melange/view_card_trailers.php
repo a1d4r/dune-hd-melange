@@ -332,26 +332,25 @@ function mel_ct_win_defs($cw)
  */
 function mel_ct_win_box($cw)
 {
-    $l = mel_ct_win_list($cw);
-    $n = count($cw['items']);
-    return MelKit::pick(array('id' => MEL_CT_WIN, 'dim' => 'dim_strong', 'title' => mel_tr($cw['ui'], 'ct_win_title'),
-        'facts' => $cw['facts'], 'n' => $n, 'line' => mel_ct_win_line_fn($cw, $l), 'top' => $cw['top'],
-        'vis' => MEL_CT_WIN_VIS, 'list' => $l, 'bar' => true,
-        'foot' => mel_ovl_pick_of($cw['ui'], $cw['at'], $n, MEL_CT_WIN_VIS)));
+    return MelKit::pick(mel_ct_win_v($cw));
 }
 
-// The builder of a line of window $cw of list $l (MelKit::pick, mel_ovl_pick_moved): k -> line k (mel_ct_win_line).
+// The window of state $cw as MelKit::pick takes it (mel_ct_win_box) and mel_ovl_pick_moved redraws a step of it
+// (mel_ct_win_key): line k - mel_ct_win_line.
 /**
  * @param MelCtWin $cw
- * @param MelKitList $l
- * @return callable(int): MelKitItem
+ * @return MelKitPick
  */
-function mel_ct_win_line_fn($cw, $l)
+function mel_ct_win_v($cw)
 {
-    return function ($k) use ($cw, $l)
-    {
-        return mel_ct_win_line($cw, $k, $l);
-    };
+    $l = mel_ct_win_list($cw);
+    $n = count($cw['items']);
+    return array('id' => MEL_CT_WIN, 'dim' => 'dim_strong', 'title' => mel_tr($cw['ui'], 'ct_win_title'),
+        'facts' => $cw['facts'], 'n' => $n, 'line' => function ($k) use ($cw, $l)
+        {
+            return mel_ct_win_line($cw, $k, $l);
+        }, 'top' => $cw['top'], 'vis' => MEL_CT_WIN_VIS, 'list' => $l, 'bar' => true,
+        'foot' => mel_ovl_pick_of($cw['ui'], $cw['at'], $n, MEL_CT_WIN_VIS));
 }
 
 // ct_key: a key of the open window of the trailers. A stale screen: close_and_run (mel_ovl_stale). A live one with no
@@ -410,7 +409,5 @@ function mel_ct_win_key($k)
     list($cw['at'], $cw['top']) = $s;
     $st['ct'] = $cw;
     mel_ovl_set($st);
-    $l = mel_ct_win_list($cw);
-    return mel_ovl_change(mel_ovl_pick_moved(MEL_CT_WIN, $was, $cw, $n, MEL_CT_WIN_VIS, $l, mel_ct_win_line_fn($cw, $l),
-        mel_ovl_pick_of($cw['ui'], $cw['at'], $n, MEL_CT_WIN_VIS)), $st['scr']['sel']);
+    return mel_ovl_change(mel_ovl_pick_moved(mel_ct_win_v($cw), $was, $cw['at']), $st['scr']['sel']);
 }

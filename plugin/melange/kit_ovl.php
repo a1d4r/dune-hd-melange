@@ -210,27 +210,28 @@ function mel_ovl_pick_of($lang, $at, $n, $vis)
     return $n > $vis ? str_replace(array('{n}', '{m}'), array(strval($at + 1), strval($n)), mel_tr($lang, 'win_of')) : '';
 }
 
-// The changes of a step of the cursor (mel_ovl_pick_step) of the window of a list of prefix $id (MelKit::pick, its list
-// $l, $n lines, $vis shown) from $was to $cw (at, the cursor; top): the lines of the old cursor and of the new one
+// The changes of a step of the cursor (mel_ovl_pick_step) of the window $v of a list (MelKit::pick, of the state after
+// the step: its top; $at, the cursor) from $was (at, the cursor; top): the lines of the old cursor and of the new one
 // redrawn by their children (when in the window of lines of the old top and of the new one, MelKit::pick_span); when
 // it scrolls - those that leave that window removed, {id}_rows moved with those that come in (after the last line
 // kept: the place among the children is not that on the screen, each line has its own; a step is a line, the windows
-// meet), its thumb {id}_thumb moved; $foot, «N из M» of the window (mel_ovl_pick_of), anew in {id}_foot. $foot '': a
-// window with no scroll bar and no «N из M» (its lines fit, or the copies: none of them). $line_fn: k -> line k of the
-// state $cw (pick_line).
+// meet), its thumb {id}_thumb moved. A window with the scroll bar (the rule of MelKit::pick: bar, more lines than
+// vis) - its foot, «N из M» (mel_ovl_pick_of), anew in {id}_foot; with none its foot is not touched.
 /**
- * @param string $id
+ * @param MelKitPick $v
  * @param array{at: int, top: int} $was
- * @param array{at: int, top: int} $cw
- * @param int $n
- * @param int $vis
- * @param MelKitList $l
- * @param callable(int): MelKitItem $line_fn
- * @param string $foot
+ * @param int $at
  * @return list<MelGcChange>
  */
-function mel_ovl_pick_moved($id, $was, $cw, $n, $vis, $l, $line_fn, $foot)
+function mel_ovl_pick_moved($v, $was, $at)
 {
+    $id = $v['id'];
+    $n = $v['n'];
+    $vis = $v['vis'];
+    $l = $v['list'];
+    $line_fn = $v['line'];
+    $cw = array('at' => $at, 'top' => $v['top']);
+    $bar = !empty($v['bar']) && $n > $vis;
     list($olo, $ohi) = MelKit::pick_span($was['top'], $n, $vis);
     list($lo, $hi) = MelKit::pick_span($cw['top'], $n, $vis);
     $ch = array();
@@ -267,13 +268,13 @@ function mel_ovl_pick_moved($id, $was, $cw, $n, $vis, $l, $line_fn, $foot)
             $x[ChangeGCompDef::children_insert_after_id] = "{$id}_r" . (min($hi, $ohi) - 1);
         }
         $ch[] = $x;
-        if ($foot !== '')
+        if ($bar)
             $ch[] = mel_gc_change("{$id}_thumb", MelKit::pick_thumb($l, $n, $vis, $cw['top']), GCOMP_TRANSITION_DEFAULT);
     }
     // «N из M» of the window with no line built: the children of its group are of its text alone.
-    if ($foot !== '')
+    if ($bar)
         $ch[] = mel_gc_change("{$id}_foot", null, GCOMP_TRANSITION_NONE, MelKit::kids(MelKit::pick(array('id' => $id,
-            'list' => $l, 'foot' => $foot)), "{$id}_foot"));
+            'list' => $l, 'foot' => $v['foot'])), "{$id}_foot"));
     return $ch;
 }
 

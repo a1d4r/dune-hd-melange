@@ -145,7 +145,7 @@ function mel_cf_win_items($key, $c, $l)
 
 // card_lib_files of card $c ($key) at place $pos of layout $l: the files of its title read anew (mel_cf_win_items);
 // some - the window of them over the screen of the card (by its record at that place, mel_oc_scr_of), the cursor on the
-// file of the episode the card offers (mel_cf_win_at); none now - the message of a file gone (mel_lib_gone, of a file).
+// file of the episode the card offers (mel_cf_win_at); none now - the message of a file gone (mel_cf_gone).
 /**
  * @param string $key
  * @param MelOcCard $c
@@ -157,7 +157,7 @@ function mel_cf_win_open($key, $c, $l, $pos)
 {
     $items = mel_cf_win_items($key, $c, $l);
     if (!$items)
-        return mel_lib_gone('no', $c['ui'], -1, -1, null, true);
+        return mel_cf_gone('no', $c['ui']);
     $dirs = array();
     $col = $sew = $fit = 0;
     $marked = false;
@@ -354,27 +354,26 @@ function mel_cf_win_facts($cw)
  */
 function mel_cf_win_defs($cw)
 {
-    $l = mel_cf_win_list($cw);
-    $n = count($cw['items']);
-    $w = MelKit::pick(array('id' => MEL_CF_WIN, 'dim' => 'dim_strong', 'title' => mel_tr($cw['ui'], 'lib_files_title'),
-        'facts' => mel_cf_win_facts($cw), 'n' => $n, 'line' => mel_cf_win_line_fn($cw, $l), 'top' => $cw['top'],
-        'vis' => MEL_CF_WIN_VIS, 'list' => $l, 'bar' => true,
-        'foot' => mel_ovl_pick_of($cw['ui'], $cw['at'], $n, MEL_CF_WIN_VIS)));
+    $w = MelKit::pick(mel_cf_win_v($cw));
     return $w['defs'];
 }
 
-// The builder of a line of window $cw of list $l (MelKit::pick, mel_ovl_pick_moved): k -> line k (mel_cf_win_line).
+// The window of state $cw as MelKit::pick takes it (mel_cf_win_defs) and mel_ovl_pick_moved redraws a step of it
+// (mel_cf_win_key): line k - mel_cf_win_line.
 /**
  * @param MelCfWin $cw
- * @param MelKitList $l
- * @return callable(int): MelKitItem
+ * @return MelKitPick
  */
-function mel_cf_win_line_fn($cw, $l)
+function mel_cf_win_v($cw)
 {
-    return function ($k) use ($cw, $l)
-    {
-        return mel_cf_win_line($cw, $k, $l);
-    };
+    $l = mel_cf_win_list($cw);
+    $n = count($cw['items']);
+    return array('id' => MEL_CF_WIN, 'dim' => 'dim_strong', 'title' => mel_tr($cw['ui'], 'lib_files_title'),
+        'facts' => mel_cf_win_facts($cw), 'n' => $n, 'line' => function ($k) use ($cw, $l)
+        {
+            return mel_cf_win_line($cw, $k, $l);
+        }, 'top' => $cw['top'], 'vis' => MEL_CF_WIN_VIS, 'list' => $l, 'bar' => true,
+        'foot' => mel_ovl_pick_of($cw['ui'], $cw['at'], $n, MEL_CF_WIN_VIS));
 }
 
 // cf_key: a key of the open window of the files. A stale screen: close_and_run (mel_ovl_stale). A live one with no
@@ -442,20 +441,18 @@ function mel_cf_win_key($k)
     list($cw['at'], $cw['top']) = $s;
     $st['cf'] = $cw;
     mel_ovl_set($st);
-    $l = mel_cf_win_list($cw);
-    $ch = mel_ovl_pick_moved(MEL_CF_WIN, $was, $cw, $n, MEL_CF_WIN_VIS, $l, mel_cf_win_line_fn($cw, $l),
-        mel_ovl_pick_of($cw['ui'], $cw['at'], $n, MEL_CF_WIN_VIS));
-    $facts = mel_cf_win_facts($cw);
-    if ($facts !== mel_cf_win_facts($was))
+    $v = mel_cf_win_v($cw);
+    $ch = mel_ovl_pick_moved($v, $was, $cw['at']);
+    if ($v['facts'] !== mel_cf_win_facts($was))
         $ch[] = mel_gc_change(MEL_CF_WIN . '_facts', null, GCOMP_TRANSITION_NONE, MelKit::kids(MelKit::pick(array(
-            'id' => MEL_CF_WIN, 'list' => $l, 'facts' => $facts)), MEL_CF_WIN . '_facts'));
+            'id' => MEL_CF_WIN, 'list' => $v['list'], 'facts' => $v['facts'])), MEL_CF_WIN . '_facts'));
     return mel_ovl_change($ch, $st['scr']['sel']);
 }
 
 // card_lib_file of the copy $k (mel_cf_win_key: a file of no episode and no copy of the card) of card $c ($key) of
 // layout $l: of the files of its title read anew (mel_lib_title_files) that copy alone, from its start, not linked
 // to the card (mel_lib_play with no card of the Dune: no recent_uid, no record of the card, no «Продолжить»), checked
-// and its share mounted as any copy (mel_lib_start); not there - the message of a file gone (mel_lib_gone, of a file:
+// and its share mounted as any copy (mel_lib_start); not there - the message of a file gone (mel_cf_gone:
 // the disk did not answer - with «Повторить», this again). A bad id, no movie of the card: nothing.
 /**
  * @param string $key
@@ -480,10 +477,23 @@ function mel_cf_play($key, $c, $l, $k)
     }
     mel_log("card: own $key: a file alone, " . ($copies ? $copies[0]['key'] : "$k not on the disk now"));
     if (!$copies)
-        return mel_lib_gone('no', $c['ui'], -1, -1, null, true);
+        return mel_cf_gone('no', $c['ui']);
     $go = mel_lib_start($copies, $k, 0, 0, false);
     if (isset($go['copy']))
         return mel_lib_play($mv, $go, $c['ui']);
-    return mel_lib_gone(isset($go['gone']) ? $go['gone'] : 'no', $c['ui'], -1, -1,
-        mel_input('card_lib_file', array('c' => $key, 'k' => $k)), true);
+    return mel_cf_gone(isset($go['gone']) ? $go['gone'] : 'no', $c['ui'],
+        mel_input('card_lib_file', array('c' => $key, 'k' => $k)));
+}
+
+// The message of a file of the window gone (mel_lib_gone of a file, the words of no movie): $why 'slow' with $retry -
+// with «Повторить».
+/**
+ * @param string $why
+ * @param string $lang
+ * @param MelAction|null $retry
+ * @return MelAction
+ */
+function mel_cf_gone($why, $lang, $retry = null)
+{
+    return mel_lib_gone($why, $lang, -1, -1, $retry, true);
 }

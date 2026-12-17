@@ -303,26 +303,26 @@ function mel_lib_win_open($key, $copies, $mode, $s = -1, $e = -1, $cur = null)
  */
 function mel_lib_win_defs($lw, $lang)
 {
-    $w = MelKit::pick(array('id' => MEL_LIB_WIN, 'dim' => 'dim_strong', 'title' => mel_tr($lang, 'lib_win_title'),
-        'facts' => $lw['facts'], 'n' => count($lw['copies']), 'line' => mel_lib_win_line_fn($lw, $lang),
-        'top' => $lw['top'], 'vis' => MEL_LIB_WIN_VIS, 'foot' => $lw['foot'], 'list' => mel_lib_win_list()));
+    $w = MelKit::pick(mel_lib_win_v($lw, $lang));
     return $w['defs'];
 }
 
-// The builder of a line of window $lw in language $lang (MelKit::pick, mel_ovl_pick_moved): k -> line k
-// (mel_lib_win_line).
+// Window $lw in language $lang as MelKit::pick takes it (mel_lib_win_defs) and mel_ovl_pick_moved redraws a step of it
+// (mel_lib_win_key): line k - mel_lib_win_line; no scroll bar, no «N из M»: its foot is its hint.
 /**
  * @param MelLibWin $lw
  * @param string $lang
- * @return callable(int): MelKitItem
+ * @return MelKitPick
  */
-function mel_lib_win_line_fn($lw, $lang)
+function mel_lib_win_v($lw, $lang)
 {
     $paths = mel_lib_win_paths($lw['copies'], $lw['e'] >= 1);
-    return function ($k) use ($lw, $paths, $lang)
-    {
-        return mel_lib_win_line($lw, $k, $paths, $lang);
-    };
+    return array('id' => MEL_LIB_WIN, 'dim' => 'dim_strong', 'title' => mel_tr($lang, 'lib_win_title'),
+        'facts' => $lw['facts'], 'n' => count($lw['copies']), 'line' => function ($k) use ($lw, $paths, $lang)
+        {
+            return mel_lib_win_line($lw, $k, $paths, $lang);
+        }, 'top' => $lw['top'], 'vis' => MEL_LIB_WIN_VIS, 'list' => mel_lib_win_list(), 'bar' => false,
+        'foot' => $lw['foot']);
 }
 
 // Line $i of window $lw (the copy $lw['copies'][$i], its path of $paths by cid) in language $lang, a line of
@@ -441,7 +441,5 @@ function mel_lib_win_key($k)
     $st['lw'] = $lw;
     mel_ovl_set($st);
     $lang = isset(MelOc::$cards[$owner]) ? MelOc::$cards[$owner]['ui'] : mel_catv_ui_lang();
-    // No scroll bar, no «N из M»: the foot of the window is its hint, as it was.
-    return mel_ovl_change(mel_ovl_pick_moved(MEL_LIB_WIN, $was, $lw, count($lw['copies']), MEL_LIB_WIN_VIS,
-        mel_lib_win_list(), mel_lib_win_line_fn($lw, $lang), ''), $st['scr']['sel']);
+    return mel_ovl_change(mel_ovl_pick_moved(mel_lib_win_v($lw, $lang), $was, $lw['at']), $st['scr']['sel']);
 }
