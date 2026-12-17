@@ -75,7 +75,7 @@ function mel_catv_strip_order()
     foreach ($ids as $id)
     {
         if (!in_array($id, $out, true))
-            array_splice($out, mel_cat_pseudo_at($out, $id, $ids), 0, array($id));
+            array_splice($out, mel_cat_place_at($out, $id, $ids), 0, array($id));
     }
     return $out;
 }
@@ -373,7 +373,7 @@ function mel_catv_strip_got($text, $d)
     foreach ($was as $id)
     {
         if (!isset($d['group'][$id]))
-            array_splice($order, mel_cat_pseudo_at($order, $id, $was), 0, array($id));
+            array_splice($order, mel_cat_place_at($order, $id, $was), 0, array($id));
     }
     $off = array();
     foreach ($order as $id)

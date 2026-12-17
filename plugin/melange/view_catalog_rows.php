@@ -132,7 +132,7 @@ function mel_catv_lcfg_keys($rows)
 // "Group order": the rows of Melange (mel_catv_lcfg_pseudo) in their canonical order, then the
 // groups with chosen rows in the order of the page (mel_cat_groups): all_items. checked_ids: the
 // groups and the rows of Melange on by default. Chosen: the groups, the rows of Melange shown. The
-// order: theirs on the tab, a row of Melange hidden where it goes when checked (mel_cat_pseudo_at, as
+// order: theirs on the tab, a row of Melange hidden where it goes when checked (mel_cat_place_at, as
 // mel_cat_tab_slots: right after the nearest one before it in the canonical order, none - first). A group: its rows in the
 // order of the manifest, checked_ids its start rows (showInHome); shown: its chosen rows in their
 // order, then the others in the order of the manifest. checked_ids are also the state of an id with no line in the file
@@ -186,7 +186,7 @@ function mel_catv_lcfg_dialog($rows, $tab, $g, $lang)
         foreach (array_keys($pseudo) as $p)
         {
             if (!isset($d['on'][$p]))
-                array_splice($d['order'], mel_cat_pseudo_at($d['order'], $p), 0, array($p));
+                array_splice($d['order'], mel_cat_place_at($d['order'], $p, array_keys(mel_cat_pseudo())), 0, array($p));
         }
         foreach ($rows as $r)
         {
@@ -249,7 +249,7 @@ function mel_catv_lcfg_order_apply($got, $d, $tab)
     foreach ($was as $b)
     {
         if (!isset($ids[$b]))
-            array_splice($got, mel_cat_pseudo_at($got, $b, $was), 0, array(strval($b)));
+            array_splice($got, mel_cat_place_at($got, $b, $was), 0, array(strval($b)));
     }
     $keys = array();
     foreach ($got as $b)
