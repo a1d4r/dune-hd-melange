@@ -717,7 +717,8 @@ function mel_track_voice($title, $lang = '')
         $parts[$i] = '|';
     }
     $list = array();
-    foreach (preg_split('~\s*[|,;/()\[\]{}"\x{00AB}\x{00BB}]+\s*~u', implode('', $parts)) as $p)
+    $s = preg_replace('/["\x{00AB}\x{00BB}]+/u', ' ', implode('', $parts));
+    foreach (preg_split('~\s*[|,;/()\[\]{}]+\s*~u', $s) as $p)
         $list = array_merge($list, mel_voices_names($p));
     foreach ($list as $p)
     {
@@ -955,7 +956,7 @@ function mel_voices_noise()
         'hdrip' => 1, 'источник' => 1, 'online' => 1, 'kb' => 1, 'кбит' => 1, 'кбитс' => 1, 'поздний' => 1,
         'ранний' => 1, 'old' => 1, 'без' => 1, 'цензуры' => 1, 'express' => 1, 'proper' => 1, 'prorer' => 1,
         'repack' => 1, 'uhd' => 1, 'eur' => 1, 'fixed' => 1, 'corrected' => 1, 'cin' => 1, 'aka' => 1, 'surround' => 1,
-        'channels' => 1, 'channel' => 1, 'new' => 1, 'mov' => 1, 'ukranian' => 1,
+        'channels' => 1, 'new' => 1, 'mov' => 1, 'ukranian' => 1,
         // Sources, encoders, trackers (release names checked 07.10.2026).
         'itunes' => 1, 'vhs' => 1, 'dvd' => 1, 'dvd9' => 1, 'dvd5' => 1, 'r5' => 1, 'censor' => 1, 'korsars' => 1,
         'rgb' => 1, 'miramax' => 1, 'rusatmos' => 1, 'atmos' => 1, 'atmosphere' => 1, 'dolby' => 1,
@@ -994,8 +995,7 @@ function mel_voices_own()
         'twister' => 'Twister', 'octopus' => 'Octopus', 'мосфильм' => 'Мосфильм',
         'союзмультфильм' => 'Союзмультфильм', 'пятница' => 'Пятница', 'тв 3' => 'ТВ-3', 'тв3' => 'ТВ-3',
         'tv3' => 'ТВ-3', 'tb 3' => 'ТВ-3', 'tb3' => 'ТВ-3', 'че' => 'Че!', 'телеканал че' => 'Че!',
-        'королева' => 'И. Королёва', 'инна королева' => 'И. Королёва', 'и королева' => 'И. Королёва',
-        'i koroleva' => 'И. Королёва', 'koroleva' => 'И. Королёва', 'казакова' => 'Т. Казакова',
+        'королева' => 'И. Королёва', 'i koroleva' => 'И. Королёва', 'казакова' => 'Т. Казакова',
         'т казакова' => 'Т. Казакова', 't kazakova' => 'Т. Казакова', 'гоблина' => 'Д. Пучков');
     return $own;
 }
