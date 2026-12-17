@@ -12,7 +12,7 @@
 // (mel_lib_play, mel_lib_gone), view_card.php (mel_oc_scr_of, mel_oc_strip_on, mel_oc_watch_in, mel_oc_layout),
 // view_card_lib.php (mel_lib_copy_parts, mel_oc_lib_ep_cur), view_card_libwin.php (mel_lib_tails, mel_lib_cut_mid),
 // view_card_series.php (mel_oc_ep, mel_oc_prog, mel_oc_def_e), kit_win.php (MelKit::pick), kit_ovl.php, view_gcomps.php
-// (mel_gc_plural), main.php (mel_input, mel_log, mel_tr, mel_movie).
+// (mel_gc_plural), view_ts_files.php (MEL_TSF_CHECK_W), main.php (mel_input, mel_log, mel_tr, mel_movie).
 // PHP 5.3.6, firmware API only. Types in the PHPDoc (MelCfFile, MelCfItem, MelCfWin): phpstan-types.neon of the
 // repository.
 
@@ -219,7 +219,7 @@ function mel_cf_win_w($cw)
 }
 
 // The parts of the line of $it in window $cw, on the focus $on:
-//   left   the check "watched" (k_icon_check MEL_K_ICON_BUTTON, text 2) in a cell MEL_K_CHECK_W wide - only when the
+//   left   the check "watched" (k_icon_check MEL_K_ICON_BUTTON, text 2) in a cell MEL_TSF_CHECK_W wide - only when the
 //          window has one (marked; the line not watched: an empty cell) -0- the plate of its quality b2 in the column
 //          col (none: an empty place as wide; no column: none);
 //   name   its file name (MEL_K_PX_ROW, text 1), cut in the middle to $room when $room > 0 (mel_lib_cut_mid, mid);
@@ -244,7 +244,7 @@ function mel_cf_win_parts($cw, $it, $on, $room)
     if ($cw['marked'])
     {
         $left[] = MelKit::cell($it['done'] ? MelKit::icon_slot('k_icon_check', MEL_K_ICON_BUTTON, $c2) : null,
-            MEL_K_CHECK_W);
+            MEL_TSF_CHECK_W);
         $gaps[] = 0;
     }
     if ($cw['col'] > 0)

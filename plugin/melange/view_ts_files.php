@@ -28,7 +28,7 @@ define('MEL_TSF_URL', 'tsf:');
 define('MEL_TSF_FIELD_LH', 32);
 // A file in a group after its line; the room of the check when the pack has one; from the name to the size.
 define('MEL_TSF_INDENT', 46);
-define('MEL_TSF_CHECK_W', MEL_K_CHECK_W);
+define('MEL_TSF_CHECK_W', 44);
 define('MEL_TSF_SIZE_GAP', 40);
 // The label of a group at most, px.
 define('MEL_TSF_GROUP_W', 700);
