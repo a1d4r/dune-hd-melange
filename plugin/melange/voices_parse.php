@@ -1045,10 +1045,16 @@ function mel_voices_as_written($p)
         $dict = mel_voices_dict();
     }
     $w = explode(' ', mel_voices_key($p));
-    for ($i = count($w) - 1; $i > 0; $i--)
+    $n = count($w);
+    for ($i = 0; $i < $n; $i++)
     {
-        if (isset($dict["{$w[$i - 1]} {$w[$i]}"]) && $dict["{$w[$i - 1]} {$w[$i]}"] === '')
-            return false;
+        $k = $w[$i];
+        for ($j = $i + 1; $j < $n && $j - $i < MEL_VOICES_NGRAM; $j++)
+        {
+            $k .= ' ' . $w[$j];
+            if (isset($dict[$k]) && $dict[$k] === '')
+                return false;
+        }
     }
     if (preg_match('/^(?:(\p{Lu}\p{Ll}+)\s+)?\p{Lu}\p{Ll}+(?:ович|евич|ьич|овна|евна|ична)$/u', trim($p), $m) &&
         (!isset($m[1]) || isset($first[mb_strtolower(str_replace('ё', 'е', $m[1]), 'UTF-8')])))
