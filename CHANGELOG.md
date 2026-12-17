@@ -3,6 +3,7 @@
 **English version**
 
 ## Unreleased
+- Discover has two new sort orders, "Oldest first" and "By box office". Only movies and cartoons have "By box office". If you switch the type to series, animated series or anime while it is chosen, the order changes to "By rating" and stays that way when you go back to movies.
 - In the Melange card, MENU on "Trailer" and the new "Trailers" item in "Actions" open a list of the title's trailers. Each row shows its language, quality, source (Kinopoisk or RuTube) and bit rate, and for a series the season. ENTER plays the trailer in that row.
 - In the release list, the trackers column no longer disappears from every row when the languages and subtitles of one row are too wide. That row now shows only some of them in the list; the card and INFO list them all.
 - **MELANGE tab.** Melange can now have its own tab in the Dune's top menu, with the catalog rows under "Movies", "Series" and "Browse". Turn it on in "Appearance" on the settings page. It is off by default and needs firmware r24 or newer.
