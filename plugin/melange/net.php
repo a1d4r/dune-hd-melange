@@ -1008,6 +1008,34 @@ function mel_lp_opts($connect, $total, $ua, $sink)
         CURLOPT_WRITEFUNCTION => array($sink, 'write'));
 }
 
+// A reply of Lampac (MelLpReply) with its fields (mel_lp_get, mel_lp_reply_of).
+/**
+ * @param int $code
+ * @param string $body
+ * @param string $err
+ * @param int $errno
+ * @param bool $hit
+ * @param bool $miss
+ * @param string $loc
+ * @return MelLpReply
+ */
+function mel_lp_reply_new($code, $body, $err = '', $errno = 0, $hit = false, $miss = false, $loc = '')
+{
+    return array('code' => $code, 'body' => $body, 'err' => $err, 'errno' => $errno, 'hit' => $hit, 'miss' => $miss,
+        'loc' => $loc);
+}
+
+// A reply of Lampac of no answer $err (curl $errno): code 0, no body, no cache nor Location (MelLpReply).
+/**
+ * @param string $err
+ * @param int $errno
+ * @return MelLpReply
+ */
+function mel_lp_reply_fail($err, $errno)
+{
+    return mel_lp_reply_new(0, '', $err, $errno);
+}
+
 // The reply of a GET of Lampac done (HTTP $code, curl $errno, its error $fail: '' none) with its body in $sink ->
 // MelLpReply (mel_lp_get).
 /**
@@ -1020,8 +1048,8 @@ function mel_lp_opts($connect, $total, $ua, $sink)
 function mel_lp_reply_of($code, $errno, $fail, $sink)
 {
     $err = $sink->over ? MEL_LP_TOO_BIG : $fail;
-    return array('code' => $code, 'body' => $err !== '' ? '' : $sink->body, 'err' => $err,
-        'errno' => $sink->over ? 0 : $errno, 'hit' => $sink->hit, 'miss' => $sink->miss, 'loc' => $sink->loc);
+    return mel_lp_reply_new($code, $err !== '' ? '' : $sink->body, $err, $sink->over ? 0 : $errno, $sink->hit,
+        $sink->miss, $sink->loc);
 }
 
 // Tests define their own mel_lp_get().
@@ -1054,8 +1082,7 @@ if (!function_exists('mel_lp_get'))
         if (!curl_setopt_array($ch, mel_lp_opts($connect, $total, $ua, $sink)))
         {
             curl_close($ch);
-            return array('code' => 0, 'body' => '', 'err' => 'curl options refused', 'errno' => -1, 'hit' => false,
-                'miss' => false, 'loc' => '');
+            return mel_lp_reply_fail('curl options refused', -1);
         }
         $t = microtime(true);
         $ok = curl_exec($ch);

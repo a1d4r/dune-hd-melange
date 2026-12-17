@@ -405,7 +405,8 @@ function mel_oc_lib_menu_items($key, $c, $l, $pos)
 // its mirrors the first there; none - the copies by mel_lib_start: one plays, several - the window W2 of them over the
 // screen, mode first (mel_lib_win_open; none - no screen of the card shown: nothing, logged there), none
 // there - mel_lib_gone; the disk did not answer - with "Повторить": this start again, card_enter of the card or
-// card_lib_copy of the copy). Played (card_finish after the player) only when its file starts, as of an episode.
+// card_lib_copy of the copy; a network folder to wake first - the wake, then the same). Played (card_finish after the
+// player) only when its file starts, as of an episode.
 /**
  * @param string $key
  * @param MelOcCard $c
@@ -422,7 +423,9 @@ function mel_oc_lib_start($key, $c, $l, $k = '')
     $copies = mel_lib_copies($l['lib'][0]['mid']);
     mel_log("card: own $key: watch a copy on the disk");
     list($first, $first_pos, $pos) = mel_lib_place($l['hid'], $copies, $k);
-    $go = mel_lib_start($copies, $first, $first_pos, $pos, false);
+    $go = mel_lib_start($copies, $first, $first_pos, $pos, false, array(), mel_oc_lib_retry_act($key, $k));
+    if (isset($go['wake']))
+        return $go['wake'];
     if (isset($go['copy']))
     {
         MelOc::$cards[$key]['played'] = true;
@@ -462,8 +465,8 @@ function mel_oc_lib_retry_act($key, $k, $s = -1, $e = -1)
 // season (mel_lib_play), played (card_finish after the player); several left or none to take - the window of the copies
 // of the episode over the screen (mel_lib_win_open, mode first; its "· сейчас" mel_lib_win_cur; none - no
 // screen of the card shown: nothing, logged there); none there - mel_lib_gone of the episode (the disk did not answer - with
-// "Повторить", mel_oc_lib_retry_act). No episode on the disk now: as
-// none there. No movie of the card: null.
+// "Повторить", mel_oc_lib_retry_act); a network folder to wake first - the wake, then the same. No episode on the
+// disk now: as none there. No movie of the card: null.
 /**
  * @param string $key
  * @param MelOcCard $c
@@ -490,7 +493,9 @@ function mel_oc_lib_start_ep($key, $c, $l, $s, $e, $k = '')
         list($first, $first_pos, $pos) = mel_lib_place($hid, $copies, $k, $s, $e, $fix);
     else
         list($first, $first_pos, $pos) = mel_lib_ep_place($hid, $copies, $s, $e, $ctx, $fix);
-    $go = mel_lib_start($copies, $first, $first_pos, $pos, false, $ctx[1]);
+    $go = mel_lib_start($copies, $first, $first_pos, $pos, false, $ctx[1], mel_oc_lib_retry_act($key, $k, $s, $e));
+    if (isset($go['wake']))
+        return $go['wake'];
     if (isset($go['copy']))
     {
         MelOc::$cards[$key]['played'] = true;
