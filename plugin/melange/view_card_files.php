@@ -240,7 +240,7 @@ function mel_cf_win_w($cw)
 // The parts of the line of $it in window $cw, on the focus $on:
 //   left   the check "watched" (k_icon_check MEL_K_ICON_BUTTON, text 2) in a cell MEL_TSF_CHECK_W wide - only when the
 //          window has one (marked; the line not watched: an empty cell) -0- the plate of its quality b2 in the column
-//          col (none: an empty place as wide; no column: none);
+//          col (none: an empty cell as wide, MelKit::cell; no column: none);
 //   name   its file name (MEL_K_PX_ROW, text 1), cut in the middle to $room when $room > 0 (mel_lib_cut_mid, mid);
 //   right  «S1 E3» of an episode (MEL_K_PX_ROW, text 2) in a cell se_w wide at its left (another line: an empty cell;
 //          no episode in the window: none) -m- its size (MEL_K_PX_SECONDARY, text 3; none unknown);
@@ -268,7 +268,7 @@ function mel_cf_win_parts($cw, $it, $on, $room)
     }
     if ($cw['col'] > 0)
     {
-        $left[] = $p['res'] !== '' ? MelKit::b2($p['res'], $cw['col']) : MelKit::image('', $cw['col'], MEL_K_PLATE_H);
+        $left[] = $p['res'] !== '' ? MelKit::b2($p['res'], $cw['col']) : MelKit::cell(null, $cw['col']);
         $gaps[] = 'm';
     }
     $name = $it['f']['name'];
