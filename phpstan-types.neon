@@ -804,8 +804,9 @@ parameters:
         # A card of the own card screen in memory (MelOc::$cards, view_card.php); lw_auto - the window of the copies its
         # first tick opens (mel_lib_win_card, mel_oc_tick).
         MelOcCard: 'array{tile: MelCatTile, meta: MelCardMeta|null, imdb: string, dune: string, lang: string, ui: string, pos: MelOcPos, n: int, posters: MelCmPosters, nav?: MelOcNav, hid?: string, played?: bool, stopped?: bool, lw_auto?: MelLibAuto}'
-        # The rows of posters of an own card (mel_cm_posters, card_more.php): similar titles, the movies of a franchise; what is
-        # left to ask (wait), how each went (st), the time of the asks (ms).
+        # The rows of posters of an own card (mel_cm_posters, card_more.php): similar titles, the parts of a franchise (a
+        # collection of TMDB or an anime) and coll - its name for the title of the row; what is left to ask (wait), how each
+        # went (st), the time of the asks (ms).
         MelCmPosters: 'array{sim: list<MelCatTile>, parts: list<MelCatTile>, cur: int, coll: string, wait: list<string>, st: array<string, string>, ms: int}'
         # The copies on the disk of an own card (mel_oc_lib, view_card_lib.php): the keys of MelOcNav, and the files of the episodes for the history.
         MelOcLib: 'array{lib: list<MelLibCopy>, hid: string, lib_eps: array<string, list<MelLibCopy>>, lib_y: string, lib_cur: array<string, string>, fix: array<string, array{int, int}|string>}'

@@ -326,7 +326,8 @@ function mel_cm_person_shown($p)
 }
 
 // Tiles of a row of the server asked by an action: from memory if asked less than MEL_CM_TTL ago
-// (an empty row, a failure: MEL_CM_EMPTY_TTL; no reply in time, the net, 5xx: MEL_CM_LATER_TTL),
+// (an empty row, a failure: MEL_CM_EMPTY_TTL; no reply in time, the net, 5xx, an empty row of an anime franchise - the
+// server sheds it under load, and its field says the family has other titles: MEL_CM_LATER_TTL),
 // MEL_CM_ROWS_KEEP of a kind, else in $limit s at most, parsed by $parse (mel_cat_tiles,
 // mel_cm_parts_tiles), only those the own card opens (an id of mel_cm_id: not mal:...), no repeats; the filter
 // ("Скрыть", the age) is of the callers, on the way out of memory, so a change of it shows at once.
@@ -363,7 +364,8 @@ function mel_cm_more_row($kind, $key, $path, $limit, $type, $parse)
         }
     }
     $r = array('err' => $g['err'] !== '' ? mel_cm_err_kind($g['err']) : '', 'tiles' => $tiles);
-    $ttl = in_array($g['err'], array('timeout', 'net', 'server'), true) ? MEL_CM_LATER_TTL : MEL_CM_EMPTY_TTL;
+    $ttl = in_array($g['err'], array('timeout', 'net', 'server'), true) || ($kind === 'anime' && $g['err'] === '') ?
+        MEL_CM_LATER_TTL : MEL_CM_EMPTY_TTL;
     unset($g);
     mel_cm_more_put($kind, $key, $r, $tiles ? MEL_CM_TTL : $ttl, MEL_CM_ROWS_KEEP);
     return $r;
@@ -503,6 +505,22 @@ function mel_cm_parts_key($coll)
     return preg_match(MEL_CM_COLL_RE, $coll) ? $coll : '';
 }
 
+// The franchise of the own card of $tile with meta $meta (mel_cm_posters_*): array(kind, key) of memory (MelCmMore) -
+// ('anime', its id) of an anime (a series too, its id right, mel_cm_anime_key), else ('parts', collection) of a movie
+// (mel_cm_parts_key), else ('', '').
+/**
+ * @param MelCatTile $tile
+ * @param MelCardMeta $meta
+ * @return array{string, string}
+ */
+function mel_cm_franchise($tile, $meta)
+{
+    if (mel_cm_anime_key($meta['anime']['id']) !== '')
+        return array('anime', $meta['anime']['id']);
+    $coll = $tile['type'] === 'movie' ? mel_cm_parts_key($meta['collection']['id']) : '';
+    return $coll !== '' ? array('parts', $coll) : array('', '');
+}
+
 // The rows of posters of the own card of $tile with meta $meta, none asked yet: wait - what to ask, in
 // order: the parts of the franchise (parts: of an anime, a series too, its id right, mel_cm_anime_key; else of the
 // collection of a movie, mel_cm_parts_key), then the similar titles (sim); nothing without the meta (the server is not
@@ -520,8 +538,9 @@ function mel_cm_posters_new($tile, $meta, $sync = false)
     $wait = array();
     if ($meta && mel_cm_id($tile) !== '')
     {
-        $anime = mel_cm_anime_key($meta['anime']['id']) !== '';
-        if ($anime || ($tile['type'] === 'movie' && mel_cm_parts_key($meta['collection']['id']) !== ''))
+        list($kind) = mel_cm_franchise($tile, $meta);
+        $anime = $kind === 'anime';
+        if ($kind !== '')
             $wait[] = 'parts';
         if ($sync && $anime)
             array_unshift($wait, 'sim');
@@ -545,10 +564,8 @@ function mel_cm_posters_kept($tile, $meta, $p)
 {
     if (!$p['wait'] || !$meta)
         return false;
-    if ($p['wait'][0] === 'parts' && mel_cm_anime_key($meta['anime']['id']) !== '')
-        list($kind, $key) = array('anime', $meta['anime']['id']);
-    elseif ($p['wait'][0] === 'parts')
-        list($kind, $key) = array('parts', mel_cm_parts_key($meta['collection']['id']));
+    if ($p['wait'][0] === 'parts')
+        list($kind, $key) = mel_cm_franchise($tile, $meta);
     else
         list($kind, $key) = array('similar', mel_cm_similar_key($tile['type'], mel_cm_id($tile)));
     return $key === '' || mel_cm_more_get($kind, $key) !== null;
@@ -578,16 +595,15 @@ function mel_cm_posters_step($key, $tile, $meta, $p, $limit, $timer)
     $sim = $p['sim'];
     if (array_shift($p['wait']) === 'parts')
     {
-        $anime = mel_cm_anime_key($meta['anime']['id']) !== '';
-        $coll = $meta['collection'];
-        $r = $anime ? mel_cm_anime($meta['anime']['id'], $tile['type'], $ids, $limit) :
-            mel_cm_parts($coll['id'], $ids, $limit);
+        list($kind, $fk) = mel_cm_franchise($tile, $meta);
+        $anime = $kind === 'anime';
+        $r = $anime ? mel_cm_anime($fk, $tile['type'], $ids, $limit) : mel_cm_parts($fk, $ids, $limit);
         $p['st']['parts'] = $r['err'] !== '' ? $r['err'] : 'ok';
         if (count($r['tiles']) >= 2)
             $p = array_merge($p, array('parts' => array_slice($r['tiles'], 0, MEL_CM_PARTS_MAX),
                 'cur' => $r['current'] < MEL_CM_PARTS_MAX ? $r['current'] : -1,
                 'coll' => $anime ? $meta['anime']['name'] :
-                    trim(strval(preg_replace('/\s*\((?:Коллекция|Collection)\)$/u', '', $coll['name'])))));
+                    trim(strval(preg_replace('/\s*\((?:Коллекция|Collection)\)$/u', '', $meta['collection']['name'])))));
     }
     else
     {
@@ -622,17 +638,20 @@ function mel_cm_posters_log($key, $p, $timer)
         count($p['parts']), $p['st']['parts'], $p['ms'], $timer ? ', timer' : ''));
 }
 
-// The limit of the first of wait of rows $p of a title with meta $meta, s: ANIME_LIMIT of the franchise of an anime,
-// else ROW_LIMIT.
+// The limit of the first of wait of rows $p of $tile with meta $meta, s: ANIME_LIMIT of the franchise of an anime
+// (mel_cm_franchise), else ROW_LIMIT.
 /**
+ * @param MelCatTile $tile
  * @param MelCardMeta|null $meta
  * @param MelCmPosters $p
  * @return int
  */
-function mel_cm_posters_limit($meta, $p)
+function mel_cm_posters_limit($tile, $meta, $p)
 {
-    return $meta && $p['wait'] && $p['wait'][0] === 'parts' && mel_cm_anime_key($meta['anime']['id']) !== '' ?
-        MEL_CM_ANIME_LIMIT : MEL_CM_ROW_LIMIT;
+    if (!$meta || !$p['wait'] || $p['wait'][0] !== 'parts')
+        return MEL_CM_ROW_LIMIT;
+    list($kind) = mel_cm_franchise($tile, $meta);
+    return $kind === 'anime' ? MEL_CM_ANIME_LIMIT : MEL_CM_ROW_LIMIT;
 }
 
 // The rows of posters of the own card $key of $tile with meta $meta as it opens (mel_cm_posters_new):
@@ -649,12 +668,13 @@ function mel_cm_posters_limit($meta, $p)
 function mel_cm_posters($key, $tile, $meta, $sync)
 {
     $p = mel_cm_posters_new($tile, $meta, $sync);
-    $total = $meta && mel_cm_anime_key($meta['anime']['id']) !== '' ? MEL_CM_ANIME_LIMIT : MEL_CM_POSTERS_TOTAL;
+    list($kind) = $meta ? mel_cm_franchise($tile, $meta) : array('');
+    $total = $kind === 'anime' ? MEL_CM_ANIME_LIMIT : MEL_CM_POSTERS_TOTAL;
     $t = mel_now();
     while ($p['wait'] && ($sync || mel_cm_posters_kept($tile, $meta, $p)))
     {
         // Whole seconds (mel_cat_get): the time left rounded, half a second more at most.
-        $limit = mel_cm_posters_limit($meta, $p);
+        $limit = mel_cm_posters_limit($tile, $meta, $p);
         $left = $sync ? min($limit, intval(round($total - (mel_now() - $t)))) : $limit;
         if ($left < 1)
         {
