@@ -361,7 +361,8 @@ function mel_oc_pair_none($why)
 // The window of a series of card $dune of the Dune by its pair not found on the server (mel_oc_pair_none; owner
 // 17.12.2026: the card of the Dune with no word is not clear): "Melange не нашёл этот сериал на сервере" and what comes
 // - $open: the card of the Dune opens (OK: mel_card_open); else its card is under (the supplier, mel_sup_card: OK
-// closes). RETURN only closes.
+// closes). The files on the disk told only when the library has those of $dune (not a title of "Continue" not of it, nor
+// a card of the Dune of the supplier online). RETURN only closes.
 /**
  * @param string $dune
  * @param bool $open
@@ -370,7 +371,9 @@ function mel_oc_pair_none($why)
 function mel_oc_pair_ask($dune, $open)
 {
     $lang = mel_catv_lang();
-    return mel_ask(mel_tr($lang, 'card_pair_none'), array(mel_tr($lang, $open ? 'card_pair_none_open' : 'card_pair_none_here')),
+    mel_lib_index();
+    $text = ($open ? 'card_pair_none_open' : 'card_pair_none_here') . (mel_lib_has($dune, 'series') ? '' : '_bare');
+    return mel_ask(mel_tr($lang, 'card_pair_none'), array(mel_tr($lang, $text)),
         'k_icon_info', '', array(mel_btn(mel_tr($lang, 'ok'), 'k_icon_check', $open ? mel_card_open($dune) : null)));
 }
 
