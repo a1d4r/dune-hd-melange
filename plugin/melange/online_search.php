@@ -690,28 +690,27 @@ function mel_lpv_result($run)
     $v = mel_lpv_flt_keep(mel_lpv_of_ep($v, $st['e']), $st);
     if ($pin >= 0)
         $v = mel_lpv_flt_show($v, $pin);
-    // A filter: the balancers new to the list unfolded (as mel_lpv_flt_set), those folded by hand kept. "Ещё N": the
-    // balancers the new rows came to unfolded (a group folded by hand shows its new rows, the cursor on them).
+    // A filter: the balancers new to the list unfolded (as mel_lpv_flt_set), those folded by hand kept; a filter
+    // held (flt_held: no voice of it in the episode, all shown) counts as one. Only the shown rows (mel_lpv_flt_has,
+    // mel_lpv_no_e): a new row hidden by them does not unfold a balancer folded by hand. "Ещё N": the balancers the
+    // new rows came to unfolded (a group folded by hand shows its new rows, the cursor on them).
     $new = array();
+    $done = mel_lpv_eps_done($v);
     if ($run['more'] >= 0)
     {
         foreach ($run['poll']['at'] as $i => $a)
         {
-            if ($a >= 0 && isset($rows[$i]))
-                $new[$rows[$i]['path']] = true;
+            if ($a >= 0 && isset($v['rows'][$i]) && mel_lpv_flt_has($v, $v['rows'][$i]) &&
+                !mel_lpv_no_e($v, $v['rows'][$i], $done))
+                $new[$v['rows'][$i]['path']] = true;
         }
     }
-    else if (isset($v['flt']))
+    else if (isset($v['flt']) || isset($v['flt_held']))
     {
-        $old = array();
-        if (isset($st['lp']['rows']))
+        $old = isset($st['lp']['rows']) ? mel_lpv_open_all($st['lp']) : array();
+        foreach ($v['rows'] as $r)
         {
-            foreach ($st['lp']['rows'] as $r)
-                $old[$r['path']] = true;
-        }
-        foreach ($rows as $r)
-        {
-            if (!isset($old[$r['path']]))
+            if (!isset($old[$r['path']]) && mel_lpv_flt_has($v, $r) && !mel_lpv_no_e($v, $r, $done))
                 $new[$r['path']] = true;
         }
     }
@@ -725,12 +724,7 @@ function mel_lpv_result($run)
     }
     // Paths of balancers gone from the rows (of searches before) dropped.
     if (isset($v['open']))
-    {
-        $have = array();
-        foreach ($rows as $r)
-            $have[$r['path']] = true;
-        $v['open'] = array_intersect_key($v['open'], $have);
-    }
+        $v['open'] = array_intersect_key($v['open'], mel_lpv_open_all($v));
     $L = mel_lpv_lines($v);
     // No row of a record nor "Ещё N": on the first line (by quality, mel_lpv_qsort, not the first row).
     if ($pin < 0 && $run['more'] < 0 && $L)
