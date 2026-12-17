@@ -304,8 +304,7 @@ function mel_sup_card($in)
         if (!$mv || $id === '')
             $kc = !$mv ? 'no movie_str' : 'no IMDb, no TMDB';
         else
-            $kc = mel_dl_card_of($type, $id, $tag, $mv['dune_id'], false,
-                $p && in_array($p['why'], array('timeout', 'net'), true) ? $p['why'] : '');
+            $kc = mel_dl_card_of($type, $id, $tag, $mv['dune_id'], false, $p && $p['late'] ? $p['why'] : '');
         if (!is_array($kc))
         {
             mel_log("$tag: no own card ($kc) -> the play_action of the list");
@@ -327,7 +326,7 @@ function mel_sup_card($in)
 // not a series, no card of the Dune, no id; else as mel_oc_pair_meta.
 /**
  * @param MelMovie $mv
- * @return array{tile: MelCatTile, g: array{err: string, meta: MelCardMeta|null}, why: string}|null
+ * @return array{tile: MelCatTile, g: array{err: string, meta: MelCardMeta|null}, why: string, late: bool}|null
  */
 function mel_sup_pair($mv)
 {

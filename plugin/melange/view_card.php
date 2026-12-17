@@ -255,11 +255,12 @@ function mel_oc_pair_enter($t, $lang, $dune)
 // pair of an id (a movie, a pair of none); else array(tile: of the card, of the meta or with none of the ids of the
 // pair (the name of $t when of that TMDB or of none, else of the card of the Dune, mel_oc_dune_named; the IMDb of the
 // pair, as before 17.12.2026, when not known of another TMDB, mel_oc_pair_imdb_ok); g: the meta as mel_cm_get gives it;
-// why: '' taken, else why none - not found on the server (mel_oc_pair_none) or a failure).
+// why: '' taken, else why none - not found on the server (mel_oc_pair_none) or a failure; late: a request of them of no
+// reply in time, mel_err_no_reply - the caller asks no more of the limit of handle_user_input, review 18.12.2026, R3).
 /**
  * @param MelCatTile $t
  * @param string $dune
- * @return array{tile: MelCatTile, g: array{err: string, meta: MelCardMeta|null}, why: string}|null
+ * @return array{tile: MelCatTile, g: array{err: string, meta: MelCardMeta|null}, why: string, late: bool}|null
  */
 function mel_oc_pair_meta($t, $dune)
 {
@@ -272,10 +273,12 @@ function mel_oc_pair_meta($t, $dune)
         return null;
     $id = mel_cm_id($q);
     $g = mel_cm_get($q);
+    $late = mel_err_no_reply($g['err']);
     if (in_array($g['err'], array('net', 'timeout', 'rate', 'server'), true))
     {
         mel_log("card: own of the Dune $dune by $id: no meta ({$g['err']}), asked again");
         $g = mel_cm_get($q);
+        $late = $late || mel_err_no_reply($g['err']);
     }
     $m = $g['meta'];
     if (!$m || !$m['tile'] || ($tmdb === '' && !mel_oc_pair_year($dune, $m)))
@@ -295,7 +298,7 @@ function mel_oc_pair_meta($t, $dune)
         $tile['_tmdbId'] = $tmdb !== '' ? $tmdb : $tile['_tmdbId'];
         if ($tile['name'] === '')
             $tile = mel_oc_dune_named($tile, $dune);
-        return array('tile' => $tile, 'g' => array('err' => $why, 'meta' => null), 'why' => $why);
+        return array('tile' => $tile, 'g' => array('err' => $why, 'meta' => null), 'why' => $why, 'late' => $late);
     }
     $tile = $t['_tmdbId'] === $m['tile']['_tmdbId'] && $t['name'] !== '' ? $t : $m['tile'];
     $tile['type'] = 'series';
@@ -303,7 +306,7 @@ function mel_oc_pair_meta($t, $dune)
     if ($imdb !== '' && $m['imdb'] !== $imdb)
         mel_log("card: own of the Dune $dune: $imdb of the pair not of tmdb:{$tile['_tmdbId']} - " .
             ($m['imdb'] !== '' ? "{$m['imdb']} of its meta" : 'the releases by the TMDB'));
-    return array('tile' => $tile, 'g' => array('err' => '', 'meta' => $m), 'why' => '');
+    return array('tile' => $tile, 'g' => array('err' => '', 'meta' => $m), 'why' => '', 'late' => $late);
 }
 
 // IMDb $imdb of a pair of TMDB $tmdb taken for the own card with no meta (mel_oc_pair_meta; review 18.12.2026, R1: the
@@ -356,6 +359,16 @@ function mel_oc_dune_named($tile, $dune)
 function mel_oc_pair_none($why)
 {
     return in_array($why, array('other', 'year', 'bad', 'notfound', 'tile'), true);
+}
+
+// Why $why of a request (mel_cm_get) is no reply in time: a timeout or no connection (net).
+/**
+ * @param string $why
+ * @return bool
+ */
+function mel_err_no_reply($why)
+{
+    return $why === 'timeout' || $why === 'net';
 }
 
 // The window of a series of card $dune of the Dune by its pair not found on the server (mel_oc_pair_none; owner
