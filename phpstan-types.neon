@@ -58,8 +58,8 @@ parameters:
         # The episodes of its voice in the season of the list (mel_lp_eps_put): eps - known, eps_why - asked, not known (a
         # reason), eps_t - when; eps_bg - asked in the background (online_eps.php: hidden with its balancer checked).
         MelLpRow: 'array{path: string, src: string, voice: string, quality: string, method: string, url: string, stream: string, qual: array<string, string>, subs: int, key: string, tracks?: list<string>, tracks_by?: array<int, list<string>>, eps?: list<int>, eps_t?: float, eps_why?: string, eps_bg?: bool}'
-        # A reply of a balancer (mel_lp_reply, lampac.php).
-        MelLpParsed: 'array{kind: string, rows: list<MelLpRow>, why: list<MelLpWhy>}'
+        # A reply of a balancer (mel_lp_reply, lampac.php); j: its JSON, null not JSON.
+        MelLpParsed: 'array{kind: string, rows: list<MelLpRow>, why: list<MelLpWhy>, j: array<mixed>|null}'
         # The replies of the sources (mel_lp_replies, lampac.php).
         MelLpReplies: 'array{rows: list<MelLpRow>, at: list<int>, why: list<MelLpWhy>, done: int, left: int, similar: int, serial: int, asked: int, lost: float, again: list<int>, held: array<int, MelLpReply>}'
         # The poll of the replies of a search tick by tick (mel_lp_poll_start, lampac.php).
