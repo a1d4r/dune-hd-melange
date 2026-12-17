@@ -114,6 +114,7 @@ require_once dirname(__FILE__) . '/send_log.php';
 require_once dirname(__FILE__) . '/catalog.php';
 require_once dirname(__FILE__) . '/catalog_card.php';
 require_once dirname(__FILE__) . '/view_catalog.php';
+require_once dirname(__FILE__) . '/view_catalog_strip.php';
 require_once dirname(__FILE__) . '/view_catalog_info.php';
 require_once dirname(__FILE__) . '/view_catalog_rows.php';
 require_once dirname(__FILE__) . '/continue.php';
