@@ -623,7 +623,7 @@ function mel_catv_rows_apply($in, $from)
     $s['cat_rows'] = $rows;
     // In memory too: the files of "TV" are built of it in this operation (mel_tv_rows_saved); seen from "TV" (it flags or
     // invalidates itself), from the catalog the next operation flags "TV" (mel_tv_settings_seen).
-    if (!mel_tv_settings_put($s, 'cat_rows', mel_tv_is_from($from)))
+    if (!mel_settings_put($s, 'cat_rows', mel_tv_is_from($from)))
     {
         mel_log("catalog: rows: $at: settings.json not written");
         return mel_error('cat_rows_not_saved');

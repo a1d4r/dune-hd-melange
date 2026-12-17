@@ -80,8 +80,8 @@ class MelTv
     /** @var int */
     public static $new_copies = 0;
     // mel_settings_sig at the last operation (mel_tv_settings_seen), or of the settings.json the plugin wrote itself
-    // (mel_tv_settings_put: the flag of it set already or not needed; none again at the next operation); null: none since
-    // a start of php_server.
+    // (mel_settings_put of main.php: the flag of it set already or not needed; none again at the next operation); null:
+    // none since a start of php_server.
     /** @var string|null */
     public static $sig = null;
     // The tiles of MEL_TV_TILES_FILE as read ($tiles_sig: 'ino:mtime:size' of the file then); null: not read.
@@ -283,35 +283,6 @@ function mel_tv_settings_seen($in)
     $c = isset($in->control_id) ? $in->control_id : '';
     if ($was !== null && $sig !== $was && $c !== 'tv_update' && $c !== 'tv_timer')
         mel_tv_flag('settings.json changed');
-}
-
-// settings.json of $s written by the plugin, not the page (mel_settings_write): saved_at as in the file (none stays none:
-// the page asks where the films come from until it saves once, cgi/lib/home.php), $s[$key] in memory too (Mel::$settings:
-// the operation goes on with it); $seen: the file seen by this operation (MelTv::$sig), no flag of it at the next one
-// (mel_tv_settings_seen) - the caller sets it or needs none. -> success.
-/**
- * @param MelSettings $s
- * @param 'topmenu'|'cat_rows'|'cat_strip' $key
- * @param bool $seen
- * @return bool
- */
-function mel_tv_settings_put($s, $key, $seen)
-{
-    $f = mel_data_dir() . '/' . MEL_SETTINGS_FILE;
-    clearstatcache();
-    $j = mel_data_dir() !== '' && is_file($f) ? json_decode(strval(file_get_contents($f, false, null, 0, MEL_SETTINGS_MAX)), true) : null;
-    if (!mel_settings_write($s, is_array($j) && isset($j['saved_at']) && is_int($j['saved_at']) ? $j['saved_at'] : false))
-        return false;
-    // By name: the keys are of other types.
-    if ($key === 'topmenu')
-        Mel::$settings['topmenu'] = $s['topmenu'];
-    elseif ($key === 'cat_strip')
-        Mel::$settings['cat_strip'] = $s['cat_strip'];
-    else
-        Mel::$settings['cat_rows'] = $s['cat_rows'];
-    if ($seen)
-        MelTv::$sig = mel_settings_sig();
-    return true;
 }
 
 // ru or en of interface_language the shell sends with the update_action ("russian" as in

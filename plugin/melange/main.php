@@ -1149,6 +1149,35 @@ function mel_settings_write($s, $at = null)
     return true;
 }
 
+// settings.json of $s written by the plugin, not the page (mel_settings_write): saved_at as in the file (none stays none:
+// the page asks where the films come from until it saves once, cgi/lib/home.php), $s[$key] in memory too (Mel::$settings:
+// the operation goes on with it); $seen: the file seen by this operation (MelTv::$sig of tv_tab.php), no flag of it at
+// the next one (mel_tv_settings_seen) - the caller sets it or needs none. -> success.
+/**
+ * @param MelSettings $s
+ * @param 'topmenu'|'cat_rows'|'cat_strip' $key
+ * @param bool $seen
+ * @return bool
+ */
+function mel_settings_put($s, $key, $seen)
+{
+    $f = mel_data_dir() . '/' . MEL_SETTINGS_FILE;
+    clearstatcache();
+    $j = mel_data_dir() !== '' && is_file($f) ? json_decode(strval(file_get_contents($f, false, null, 0, MEL_SETTINGS_MAX)), true) : null;
+    if (!mel_settings_write($s, is_array($j) && isset($j['saved_at']) && is_int($j['saved_at']) ? $j['saved_at'] : false))
+        return false;
+    // By name: the keys are of other types.
+    if ($key === 'topmenu')
+        Mel::$settings['topmenu'] = $s['topmenu'];
+    elseif ($key === 'cat_strip')
+        Mel::$settings['cat_strip'] = $s['cat_strip'];
+    else
+        Mel::$settings['cat_rows'] = $s['cat_rows'];
+    if ($seen)
+        MelTv::$sig = mel_settings_sig();
+    return true;
+}
+
 // data_dir/settings.json, read at the start of every operation, before its
 // first log line (the values are masked there). Not cached: the page writes
 // it while php_server runs. Mel::$settings - of the pair of the main profile

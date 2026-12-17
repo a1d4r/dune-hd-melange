@@ -1239,7 +1239,7 @@ function mel_settings_unread($f)
 // mel_settings_read, its order; not saved_once: read only) with saved_at
 // $at (null: now; false: none), the main profile copied to the top (mel_settings_top); '' if json_encode
 // failed. Written by the page (mel_cgi_store), its export (a=export) and the
-// plugin (mel_settings_write: the quick setup, the rows, the balancers; mel_tv_settings_put).
+// plugin (mel_settings_write: the quick setup, the rows, the balancers; mel_settings_put).
 /**
  * @param array<string, mixed> $data
  * @param int|false|null $at

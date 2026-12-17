@@ -414,7 +414,7 @@ function mel_catv_strip_got($text, $d)
 
 // post_action of the window "Меню" of the screen $from at every close; the shell has written its file by then (none or
 // empty after "Reset to defaults": the factory strip). Changed: cat_strip of the file (mel_catv_strip_got) to
-// settings.json as the rows (mel_tv_settings_put), the screen replaced by its tab (cat_tab:<type>, cat_folders: the focus
+// settings.json as the rows (mel_settings_put), the screen replaced by its tab (cat_tab:<type>, cat_folders: the focus
 // on its name, mel_catv_strip_sel), by the first tab shown if its tab is hidden now. No tab left, the file not read or the
 // settings not written: an error, nothing written. Not changed or the same choice: nothing, the focus stays.
 /**
@@ -460,7 +460,7 @@ function mel_catv_strip_apply($in, $from)
         return null;
     }
     $s['cat_strip'] = $v;
-    if (!mel_tv_settings_put($s, 'cat_strip', false))
+    if (!mel_settings_put($s, 'cat_strip', false))
     {
         mel_log('catalog: strip: settings.json not written');
         return mel_error('cat_strip_not_saved');
