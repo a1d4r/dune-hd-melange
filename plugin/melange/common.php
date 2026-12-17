@@ -1191,15 +1191,16 @@ function mel_cat_strip_has_tab($s)
 }
 
 // cat_strip of settings.json -> the choice of the strip: order - ids of mel_cat_strip_ids in the order chosen (an id not
-// in it: at its factory place, mel_catv_strip_order), off - the hidden ones of them. null - the factory strip: none, or
-// any id unknown or twice, a hidden one not in the order, or no tab left (the strip keeps one at least).
+// in it: at its factory place, mel_catv_strip_order), off - the hidden ones of them. An id unknown (of a version after
+// this one), not a string or twice is dropped, the rest kept. null - the factory strip: no order or off, the order empty
+// after that, or no tab left (mel_cat_strip_has_tab).
 /**
  * @param mixed $v
  * @return MelStrip|null
  */
 function mel_cat_strip_ok($v)
 {
-    if (!is_array($v) || !isset($v['order'], $v['off']) || !is_array($v['order']) || !is_array($v['off']) || !$v['order'])
+    if (!is_array($v) || !isset($v['order'], $v['off']) || !is_array($v['order']) || !is_array($v['off']))
         return null;
     $ids = mel_cat_strip_ids();
     $out = array('order' => array(), 'off' => array());
@@ -1207,13 +1208,11 @@ function mel_cat_strip_ok($v)
     {
         foreach ($v[$k] as $id)
         {
-            if (!is_string($id) || !in_array($id, $ids, true) || in_array($id, $out[$k], true) ||
-                ($k === 'off' && !in_array($id, $out['order'], true)))
-                return null;
-            $out[$k][] = $id;
+            if (is_string($id) && in_array($id, $ids, true) && !in_array($id, $out[$k], true))
+                $out[$k][] = $id;
         }
     }
-    return mel_cat_strip_has_tab($out) ? $out : null;
+    return $out['order'] && mel_cat_strip_has_tab($out) ? $out : null;
 }
 
 // Why the settings.json at $f is not read, '' if it is: not readable - with
