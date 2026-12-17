@@ -895,6 +895,8 @@ require_once dirname(__FILE__) . '/source_profiles.php';
 // (another value - null),
 // 'no_torrents' => bool, "Без торрентов" (0.49.0; not a bool - false; what it
 // does: mel_no_torrents),
+// 'topmenu' => bool, "Вкладка Melange в верхнем меню": the item MELANGE of the top menu of the main screen (topmenu.php,
+// mel_tm_sync; not a bool - false),
 // 'aio_confs' => base of a server => mode => mel_aio_conf(); a config of
 // 0.42 or older (one per server, base => config) is read into the cell of
 // its mode (mel_mode_of), written back so by the next save),
@@ -982,7 +984,7 @@ function mel_settings_parse($j)
         'aio_mode' => MEL_MODE_DEBRID, 'aio_tpl' => key($tpls), 'aio_tpl_p2p' => $tpls_p2p[0], 'tmdb_key' => '',
         'no_torrents' => false, 'servers' => array(), 'ts_url' => '', 'ts_user' => '', 'ts_pass' => '', 'ts_save' => false,
         'markers' => true, 'markers_exact' => false, 'no_color_keys' => false, 'cat_rating' => false, 'cat_logo' => true, 'cat_age' => null, 'cat_imdb_movie' => null,
-        'cat_imdb_series' => null, 'cat_rows' => null) + mel_lp_keys() + array('aio_confs' => array(), 'src_profiles' => false,
+        'cat_imdb_series' => null, 'cat_rows' => null, 'topmenu' => false) + mel_lp_keys() + array('aio_confs' => array(), 'src_profiles' => false,
         'profiles' => array(), 'src_main' => '', 'saved_once' => false, 'mig_lost' => array());
     $r['saved_once'] = isset($j['saved_at']);
     if (isset($j['manifest_url']))
@@ -1060,6 +1062,8 @@ function mel_settings_parse($j)
         $r['no_torrents'] = $j['no_torrents'];
     if (isset($j['cat_rows']))
         $r['cat_rows'] = mel_cat_rows_ok($j['cat_rows']);
+    if (isset($j['topmenu']) && is_bool($j['topmenu']))
+        $r['topmenu'] = $j['topmenu'];
     if (isset($j['src_profiles']) && is_bool($j['src_profiles']))
         $r['src_profiles'] = $j['src_profiles'];
     $r = array_merge($r, mel_lp_fields($j));
@@ -1174,17 +1178,19 @@ function mel_settings_unread($f)
 
 // The JSON of settings.json v MEL_SETTINGS_V of $data (keys of
 // mel_settings_read, its order; not saved_once: read only) with saved_at
-// now, the main profile copied to the top (mel_settings_top); '' if json_encode
+// $at (null: now; false: none), the main profile copied to the top (mel_settings_top); '' if json_encode
 // failed. Written by the page (mel_cgi_store), its export (a=export) and the
-// plugin (mel_settings_write: the quick setup, the rows, the balancers).
+// plugin (mel_settings_write: the quick setup, the rows, the balancers; mel_tv_settings_put).
 /**
  * @param array<string, mixed> $data
+ * @param int|false|null $at
  * @return string
  */
-function mel_settings_json($data)
+function mel_settings_json($data, $at = null)
 {
     unset($data['saved_once'], $data['mig_lost']);
-    $data = array_merge(array('v' => MEL_SETTINGS_V), mel_settings_top($data), array('saved_at' => time()));
+    $data = array_merge(array('v' => MEL_SETTINGS_V), mel_settings_top($data),
+        $at === false ? array() : array('saved_at' => $at === null ? time() : $at));
     $json = json_encode($data);
     // PHP 5.3 turns a value that is not UTF-8 into null, not an error.
     return is_string($json) && json_decode($json, true) === $data ? $json : '';

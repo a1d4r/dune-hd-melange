@@ -46,6 +46,8 @@ const FILLED: [string, string][] = [
   ["cat_rows", ""], ["cat_rows_was", ""],
   ["cat_logo", "on"],
   ["cat_rating", "off"],
+  // "Melange tab in the top menu" (on #look of r24 or newer; the fixtures are of r25): off by default.
+  ["topmenu", "off"], ["topmenu_was", "off"],
   // The age of "What not to show" (0.65.0): "Up to 12+" of filled.html.
   ["cat_age", "12"],
   // The IMDb ratings there (0.70.0): movies from 6.5 of filled.html, series any.
@@ -324,6 +326,26 @@ describe("Skip intro and credits (markers, 0.49.1)", () => {
     page.replies.push(json({ ok: true, next: NEXT, aio: "", notes: [{ level: "ok", msg: "Fine" }] }));
     await save(page);
     expect(pairs(page.calls[0]!.body).filter((p) => p[0] === "markers")).toEqual([["markers", "on"]]);
+  });
+});
+
+describe("Melange tab in the top menu as the page came (topmenu_was): the save keeps the stored one when it is posted back", () => {
+  const was = (page: Page) => page.field("topmenu_was").value;
+  const posted = (page: Page, n: number) => pairs(page.calls[n]!.body).filter((p) => (p[0] ?? "").indexOf("topmenu") === 0);
+
+  test("a save that stays: the answer posted is now the one the page came with; a failed one: as it was", async () => {
+    const page = open("filled");
+    page.choose("topmenu", "on");
+    page.replies.push(json({ ok: false, errors: [{ msg: "No", field: null }] }));
+    await save(page);
+    expect([posted(page, 0), was(page)]).toEqual([[["topmenu", "on"], ["topmenu_was", "off"]], "off"]);
+    page.replies.push(json({ ok: true, next: NEXT, aio: "", notes: [{ level: "ok", msg: "Fine" }] }));
+    await save(page);
+    expect(was(page)).toBe("on");
+    page.choose("topmenu", "off");
+    page.replies.push(json({ ok: true, next: NEXT, aio: "", notes: [{ level: "ok", msg: "Fine" }] }));
+    await save(page);
+    expect([posted(page, 2), was(page)]).toEqual([[["topmenu", "off"], ["topmenu_was", "on"]], "off"]);
   });
 });
 

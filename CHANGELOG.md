@@ -5,6 +5,8 @@
 ## Unreleased
 - In the Melange card, MENU on "Trailer" and the new "Trailers" item in "Actions" open a list of the title's trailers. Each row shows its language, quality, source (Kinopoisk or RuTube) and bit rate, and for a series the season. ENTER plays the trailer in that row.
 - In the release list, the trackers column no longer disappears from every row when the languages and subtitles of one row are too wide. That row now shows only some of them in the list; the card and INFO list them all.
+- **MELANGE tab.** Melange can now have its own tab in the Dune's top menu, with the catalog rows under "Movies", "Series" and "Browse". Turn it on in "Appearance" on the settings page. It is off by default and needs firmware r24 or newer.
+- Melange no longer lives in the TV tab. If it was your TV app, after the update it moves to the MELANGE tab once, and TV stays empty until you choose an app there.
 - The log ("Send log" on the Dune and on the phone, "Download log") now shows why the Dune last restarted and a short history of earlier restarts. If the Dune restarted on its own after a crash, the end of the log has the kernel's crash message and the end of the system log from the boot before. To learn the cause of such a restart, send the log right after it; this used to need a computer. These parts are masked like the rest of the log, and the Wi-Fi network name is hidden in them too.
 - The log hides more: the Wi-Fi password, Bearer tokens, the PPPoE password, network folder passwords in SMB addresses with a port or with "@" in the login, keys in the addresses of other add-ons, and the address of your own JacRed, which now follows the same rules as AIOStreams and TorrServer, also when they share a host.
 
@@ -512,6 +514,8 @@ First public release. What it does:
 ## Не выпущено
 - В карточке Melange MENU на «Трейлере» и новый пункт «Трейлеры» в «Действиях» открывают список трейлеров тайтла. В строке указаны язык, качество, источник (Кинопоиск или RuTube) и битрейт, у сериала ещё сезон. ENTER запускает трейлер из этой строки.
 - В списке раздач столбец трекеров больше не пропадает у всех строк, если языки и субтитры одной строки занимают много места. В списке такая строка теперь показывает только часть из них, в карточке и INFO они есть целиком.
+- **Вкладка MELANGE.** У Melange теперь может быть своя вкладка в верхнем меню Дюны, с рядами каталога в подпунктах «Фильмы», «Сериалы» и «Подборки». Включается во «Внешнем виде» на странице настроек. По умолчанию выключена, нужна прошивка r24 или новее.
+- Melange больше не живёт во вкладке «ТВ». Если он был там ТВ-приложением, после обновления он один раз переедет во вкладку MELANGE, а «ТВ» останется пустой, пока не выберете в ней приложение.
 - Лог («Отправить лог» на Дюне и с телефона, «Скачать лог») теперь показывает причину последней перезагрузки Дюны и несколько прошлых. Если Дюна перезагрузилась сама после сбоя, в конце лога есть сообщение ядра о сбое и конец системного журнала прошлой загрузки. Чтобы узнать причину такой перезагрузки, отправьте лог сразу после неё; раньше для этого нужен был компьютер. В этих частях скрыто то же, что в остальном логе, и ещё имя сети Wi-Fi.
 - В логе скрыто больше: пароль Wi-Fi, токены Bearer, пароль PPPoE, пароли сетевых папок в адресах SMB с портом или с «@» в логине, ключи в адресах чужих аддонов, адрес своего JacRed (теперь по тем же правилам, что AIOStreams и TorrServer, в том числе на одном хосте).
 

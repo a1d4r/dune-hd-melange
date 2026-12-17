@@ -114,6 +114,8 @@
 require dirname(dirname(__FILE__)) . '/common.php';
 require dirname(dirname(__FILE__)) . '/net.php';
 require dirname(dirname(__FILE__)) . '/lampac.php';
+// The tab MELANGE of the top menu: its state for the page, read only (mel_cgi_tm_warn).
+require dirname(dirname(__FILE__)) . '/topmenu.php';
 require dirname(__FILE__) . '/aio_conf.php';
 // A check of the page is a request of its own: no mark of a DNS that does not answer set nor read (MelHttp).
 MelHttp::$dns_on = false;
@@ -161,6 +163,7 @@ function mel_cgi_page_values($dir, $p, $from)
     $v['debrid_main_was'] = $v['debrid_main'];
     $v['first'] = !$s['saved_once'];
     $v['hidden'] = mel_cgi_ht_data($dir);
+    $v['tm_warn'] = mel_cgi_tm_warn($dir, $s['topmenu']);
     return $v;
 }
 
@@ -233,6 +236,9 @@ function mel_cgi_save($dir, $t)
         if ($v[$k] === '')
             $v[$k] = mel_cgi_toggle_of($k, $view[$f[$k]['set']]);
     }
+    // None posted: the stored one for a form back (the radio of it as posted or stored, as above).
+    if ($v['topmenu_was'] === '')
+        $v['topmenu_was'] = mel_cgi_toggle_of('topmenu', $view['topmenu']);
     if ($v['cat_age'] === '')
         $v['cat_age'] = mel_cgi_cat_age_of($cur['cat_age']);
     foreach (array('cat_imdb_movie', 'cat_imdb_series') as $k)
@@ -242,6 +248,7 @@ function mel_cgi_save($dir, $t)
     }
     // "Скрытые" of a form back (lib/hidden.php).
     $v['hidden'] = mel_cgi_ht_data(mel_cgi_dir_ok($dir) ? $dir : '');
+    $v['tm_warn'] = mel_cgi_tm_warn(mel_cgi_dir_ok($dir) ? $dir : '', $cur['topmenu']);
     // '' is a choice here (none made), only no field at all means an older form.
     if (!isset($_POST['cat_rows']))
         $v['cat_rows'] = mel_cgi_cat_rows_of($cur['cat_rows']);
@@ -297,6 +304,10 @@ function mel_cgi_save($dir, $t)
     // dialog of the rows on the Dune may have changed them since. No cat_rows_was: a form of before.
     if (isset($_POST[$f['cat_rows_was']['name']]) && $v['cat_rows'] === $v['cat_rows_was'])
         $data[$f['cat_rows']['set']] = $cur['cat_rows'];
+    // The same of the tab in the top menu (topmenu_was): the move out of "TV" may have turned it on since. None posted: a
+    // form of before or of a firmware without the block.
+    if (isset($_POST[$f['topmenu_was']['name']]) && $v['topmenu'] === $v['topmenu_was'])
+        $data[$f['topmenu']['set']] = $cur['topmenu'];
     // The sources of the file (the Dune writes the balancers of Lampac), the one of the editor saved over them; the main
     // one as stored (a=profile_main, a=profile_del change it; the first source saved is it).
     list($data, $prof) = mel_cgi_editor_check($ed, $data, $cur, $t, $v);

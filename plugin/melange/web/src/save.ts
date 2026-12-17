@@ -118,6 +118,8 @@ export function setupSave(page: Page, api: Api, lock: Lock, aio: Aio, marks: Mar
     bar.rebase(moveTsUserinfo(posted), held);
     // The rows posted are now those the page came with: posted back unchanged, the next save keeps the stored ones.
     byId<HTMLInputElement>(doc, ID.rowsWas).value = posted.cat_rows ?? "";
+    const topmenuWas = doc.getElementById(ID.topmenuWas) as HTMLInputElement | null;
+    if (topmenuWas && posted.topmenu !== undefined) topmenuWas.value = posted.topmenu;
     const savedLine = addLine(results(), "ok", texts.saved);
     if (answer.rows) addLine(results(), "ok", texts.rowsLater);
     for (const note of answer.notes) addLine(results(), note.level === "ok" ? "ok" : "warn", note.msg);

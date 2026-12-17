@@ -140,6 +140,7 @@ parameters:
                 cat_imdb_movie: int|null,
                 cat_imdb_series: int|null,
                 cat_rows: list<string>|null,
+                topmenu: bool,
                 lampac_url: string,
                 lampac_token: string,
                 lampac_as_lampa: bool,
@@ -178,6 +179,7 @@ parameters:
                 cat_age: int|null,
                 cat_imdb_movie: int|null,
                 cat_imdb_series: int|null,
+                topmenu: bool,
                 debrid_main: string,
                 profiles: list<MelSourceState>,
                 prof: string,
@@ -908,3 +910,7 @@ parameters:
         MelDlLink: 'array{to: string, type: string, imdb: string, tmdb: string, s: string, e: string, tab: string, n: string, fold: string, grp: string, q: string, src: string}'
         # An episode of the own card (mel_cm_eps, card_meta.php).
         MelCardEp: 'array{s: int, e: int, title: string, date: string, img: string, min: int, soon: bool, desc: string}'
+        # lcfg_topmenu.txt of "Configure list…" of the top menu (mel_tm_lcfg, topmenu.php): the marks "+id"/"-id", the ids in the order of the user.
+        MelTmLcfg: 'array{flags: list<string>, order: list<string>}'
+        # What mel_tm_add would do (mel_tm_state, topmenu.php): same, own, foreign or failed; why (failed), where our item went and the text to write (own, foreign), the md5 of the firmware menu (own).
+        MelTmState: 'array{state: string, why: string, where: string, text: string, fw: string}'

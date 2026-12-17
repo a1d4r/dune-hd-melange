@@ -12,7 +12,7 @@ What Melange cannot do, or does with caveats. [← Contents](README.en.md)
 - [Skipping intros and credits](#skipping-intros-and-credits)
 - [Sources](#sources)
 - [Backup and two Dunes](#backup-and-two-dunes)
-- [TV tab](#tv-tab)
+- [The MELANGE and TV tabs](#the-melange-and-tv-tabs)
 - [Removing Melange](#removing-melange)
 
 ## Devices and firmware
@@ -89,10 +89,10 @@ What Melange cannot do, or does with caveats. [← Contents](README.en.md)
 - Along with the settings, the file brings back links to AIOStreams configs that already exist; no new ones are created. After the transfer, both Dunes use one config: changes on one show on the other.
 - "Load from a file" replaces settings and sources completely and merges config links: for the server and mode present in the file, the config from the file is taken; the rest stay from this Dune.
 
-## TV tab
+## The MELANGE and TV tabs
 
-- There is one slot: after you choose Melange, the TV tab no longer shows DUNE-HD.TV channels or another IPTV app.
-- Until Melange is set up, the TV tab has one tile, "Set up Melange".
+- The MELANGE tab needs firmware r24 or newer. On older firmware the settings page has no "Melange tab in the top menu" block.
+- Until Melange is set up, the MELANGE tab has one tile, "Set up Melange".
 - If you remove Melange while it is selected in the TV tab, the tab becomes empty. Your previous app does not come back by itself: choose it again ([Troubleshooting](troubleshooting.en.md)).
 
 ## Removing Melange

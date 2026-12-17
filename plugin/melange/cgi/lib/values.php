@@ -35,6 +35,7 @@ function mel_cgi_values($s)
     $v['markers'] = mel_cgi_markers_of($s['markers'], $s['markers_exact']);
     foreach (mel_cgi_toggles() as $k => $x)
         $v[$k] = mel_cgi_toggle_of($k, $v[$k]);
+    $v['topmenu_was'] = $v['topmenu'];
     $v['cat_age'] = mel_cgi_cat_age_of($s['cat_age']);
     $v['cat_imdb_movie'] = mel_cgi_cat_imdb_of($s['cat_imdb_movie']);
     $v['cat_imdb_series'] = mel_cgi_cat_imdb_of($s['cat_imdb_series']);
