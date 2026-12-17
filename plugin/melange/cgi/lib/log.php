@@ -8,6 +8,8 @@
 // shell log (and file of pstore).
 define('MEL_CGI_LOG_MAX', 3145728);
 define('MEL_CGI_SHELL_LOG_MAX', 1048576);
+// A line in place of one a mask lost (mel_cgi_mask_run, mel_cgi_log_mask_line).
+define('MEL_CGI_LINE_HIDDEN', "(line hidden)\n");
 // pstore of the last boot at the end of the log (mel_cgi_log_pstore).
 require_once dirname(__FILE__) . '/pstore.php';
 
@@ -149,9 +151,8 @@ function mel_cgi_boot()
 //   the key of the AIOStreams config, of JacRed, of TorrServer, passwords; the secrets of the stream URLs);
 // - mel_cgi_mask_shell (below), over it: the logs of the shell, of the proxy and pstore - the home network and the
 //   box (serial, MACs, IPs, URLs, LAN hosts, logins and passwords, values of keys);
-// - mel_cgi_pstore_mask (pstore.php), over both: pstore - the rest after "ssid"; of pmsg.log, logcat of all the apps
-//   of the last boot, also the names of Wi-Fi networks and Bluetooth devices, paths on network drives and USB,
-//   e-mails, film names of magnets, //host/share, keys after a space.
+// - mel_cgi_pstore_mask (pstore.php), over both: pstore, more of pmsg.log (logcat of all the apps of the last boot);
+//   its rules there.
 // E-mails and the paths on network drives stay in shell.log: the shell writes them of what the user did with the
 // Dune (the film played and its share), what a bug report needs. pmsg.log is of apps Melange knows nothing of, its
 // tail is for the reason of a reboot only: there they go.
@@ -165,8 +166,8 @@ function mel_cgi_boot()
 // the line (a password may have spaces, quotes, brackets; the formats in $login
 // below, smbtree/smbclient -U, the last argument of nf_wake_and_wait.sh), the
 // login:password of smb:// URLs.
-// The events (pid, time, module, errors) stay. A regex that fails
-// (pcre.backtrack_limit on a long token) -> the line hidden, not lost unseen.
+// The events (pid, time, module, errors) stay. A regex that fails -> the line
+// hidden (mel_cgi_mask_run).
 function mel_cgi_mask_shell($s)
 {
     // pcre.backtrack_limit (100000 in PHP 5.3) on a long word: possessive, no
@@ -201,7 +202,6 @@ function mel_cgi_mask_shell($s)
         // PPPoE: init_network.sh, auth '<login>:<password>'.
         '(?<![A-Za-z0-9_])auth \'',
     );
-    // A step: the regex, the replacement and, if any, a regex the line must match for the step to run.
     $steps = array_merge(array(
         // First: a long login leaves a short line to the steps below.
         array('~(' . implode('|', $login) . ')[^\r\n]++~', '$1<…>'),
@@ -235,13 +235,21 @@ function mel_cgi_mask_shell($s)
             '$1$2<…>'),
         array("~$kv(?:Bearer |Basic )?[^\\s&\"',;]+~i", '$1<…>'),
     ));
+    return mel_cgi_mask_run($s, $steps);
+}
+
+// $s through the steps $steps, in order. A step: the regex, the replacement (a string, or the callback mel_mask_url or
+// mel_cgi_mask_nmb) and, if any, a regex the line must match for the step to run. A regex that fails
+// (pcre.backtrack_limit on a long token) -> the line hidden (MEL_CGI_LINE_HIDDEN), not lost unseen.
+function mel_cgi_mask_run($s, $steps)
+{
     foreach ($steps as $st)
     {
         if (isset($st[2]) && preg_match($st[2], $s) === 0)
             continue;
         $s = in_array($st[1], array('mel_mask_url', 'mel_cgi_mask_nmb'), true) ? preg_replace_callback($st[0], $st[1], $s) : preg_replace($st[0], $st[1], $s);
         if (!is_string($s))
-            return "(line hidden)\n";
+            return MEL_CGI_LINE_HIDDEN;
     }
     return $s;
 }
@@ -257,6 +265,19 @@ function mel_cgi_mask_nmb($m)
 function mel_cgi_log_put($out, $s)
 {
     fwrite($out, $s);
+}
+
+// A line $s written to $out, ended.
+function mel_cgi_log_line_put($out, $s)
+{
+    mel_cgi_log_put($out, substr($s, -1) === "\n" ? $s : "$s\n");
+}
+
+// The line of a file mel_cgi_log_fopen did not open ($fp of it): null "<name>: нет файла", false "<name>: не читается".
+function mel_cgi_log_nofile($name, $fp)
+{
+    return $name . ': ' . ($fp === null ? mel_cgi_l('нет файла', 'no file') : mel_cgi_l('не читается', 'cannot be read')) .
+        "\n";
 }
 
 // $f opened, not through a symlink (this runs as root), at its last $max bytes from a whole line -> array(the
@@ -308,8 +329,7 @@ function mel_cgi_log_open($f, $name, $max, $none, $out)
     list($fp, $size, $cut) = mel_cgi_log_fopen($f, $max);
     if (!$fp)
     {
-        mel_cgi_log_put($out, $fp === null ? ($none !== null ? $none : $name . ': ' . mel_cgi_l('нет файла', 'no file') .
-            "\n") : $name . ': ' . mel_cgi_l('не читается', 'cannot be read') . "\n");
+        mel_cgi_log_put($out, $fp === null && $none !== null ? $none : mel_cgi_log_nofile($name, $fp));
         return false;
     }
     $mb = round($max / 1048576) . ' MB';
@@ -325,7 +345,7 @@ function mel_cgi_log_mask_line($line, $m, $shell)
 {
     $s = mel_mask_secrets($line, $m['base'], $m['jrs'], $m['pw'], $m['aio'], $m['hosts']);
     if ((string) $s === '')
-        $s = "(line hidden)\n";
+        $s = MEL_CGI_LINE_HIDDEN;
     return $shell ? mel_cgi_mask_shell($s) : $s;
 }
 
@@ -336,8 +356,7 @@ function mel_cgi_log_lines($fp, $m, $shell, $until, $out)
     $n = 0;
     while (($at = ftell($fp)) !== false && ($line = fgets($fp)) !== false)
     {
-        $s = mel_cgi_log_mask_line($line, $m, $shell || $at < $until);
-        mel_cgi_log_put($out, substr($s, -1) === "\n" ? $s : "$s\n");
+        mel_cgi_log_line_put($out, mel_cgi_log_mask_line($line, $m, $shell || $at < $until));
         if (++$n % 500 === 0)
         {
             fflush($out);

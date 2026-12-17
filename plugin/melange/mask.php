@@ -2,8 +2,11 @@
 // The mask of the log: the secrets of the settings (mel_mask_secrets), the logins and passwords of URLs (mel_mask_cred),
 // the network addresses of a text (mel_mask_net_steps, mel_mask_reply), the URLs of a message cut (mel_short_urls).
 // Shared by the plugin and the settings page (cgi/lib/log.php: mel_cgi_mask_shell over it); required by common.php
-// (MEL_MASK_RE and MEL_MASK_SEGMENT are there). Plain PHP 5.3, as common.php: no firmware API, no mbstring.
+// (MEL_MASK_SEGMENT). Plain PHP 5.3, as common.php: no firmware API, no mbstring.
 // Types in the PHPDoc (MelJacred): phpstan-types.neon of the repository.
+
+// The longest regex of the secrets of mel_mask_pw, bytes of its text.
+define('MEL_MASK_RE', 8192);
 
 // A look back over the host $hq just matched (preg_quote, '~'): it stands alone - not after a letter, digit, "." or
 // "-", or right after a %XX escape (either case), also encoded twice ("%2F", "%2f", "%252F").

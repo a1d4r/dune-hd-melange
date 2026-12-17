@@ -44,8 +44,6 @@ define('MEL_TRIM', " \t\r\n\x0B");
 // Path segments of the manifest base this long or longer are hidden in the
 // log wherever they are (UUID and config password of a public instance).
 define('MEL_MASK_SEGMENT', 16);
-// The longest regex of the secrets of mel_mask_pw, bytes of its text.
-define('MEL_MASK_RE', 8192);
 
 // AIOStreams manifest address as typed or stored -> the URL to use, or ''
 // when it does not fit: http(s)://host[:port]/path/manifest.json, printable

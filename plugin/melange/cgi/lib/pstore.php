@@ -49,12 +49,11 @@ function mel_cgi_pstore_is_noise($t)
 // BtGatt, bt_) the names of networks and devices: the value of id_str=, what is in quotes "…" or URL-encoded ones
 // (%22…%22, %5C%22…%5C%22), the name after "name" (Bluetooth); the name of a film of a magnet or a URL (dn=);
 // //host/share and \\host\share; a key after apikey, token, key, secret, password and a space (8 chars at least,
-// a digit and a letter in it). A regex that fails -> the line hidden.
+// a digit and a letter in it). A regex that fails -> the line hidden (mel_cgi_mask_run).
 function mel_cgi_pstore_mask($line, $m, $pmsg)
 {
     $s = mel_cgi_log_mask_line($line, $m, true);
     $steps = array(array('~(ssid)[^\r\n]*+~i', '$1 <…>'));
-    // A step: the regex, the replacement and, if any, a regex the line must match for the step to run.
     $net = '~wifi|wpa_supplicant|ConnectivityService|NetworkInfo|ClientModeImpl|NetworkMonitor|Bluetooth|BtGatt|bt_~i';
     if ($pmsg)
         $steps = array_merge($steps, array(
@@ -73,15 +72,13 @@ function mel_cgi_pstore_mask($line, $m, $pmsg)
             array('~((?<![A-Za-z0-9_\-])(?:api[_-]?key|token|key|secret|passw(?:or)?d)[ \t]++)' .
                 '(?=[A-Za-z0-9_.\-]{0,200}[0-9])(?=[A-Za-z0-9_.\-]{0,200}[A-Za-z])[A-Za-z0-9_.\-]{8,}+~i', '$1<…>'),
         ));
-    foreach ($steps as $st)
-    {
-        if (isset($st[2]) && preg_match($st[2], $s) === 0)
-            continue;
-        $s = preg_replace($st[0], $st[1], $s);
-        if (!is_string($s))
-            return "(line hidden)\n";
-    }
-    return $s;
+    return mel_cgi_mask_run($s, $steps);
+}
+
+// The bytes of the tail of a file of pstore with no panic (or not looked for), of $max bytes at most.
+function mel_cgi_pstore_tail_max($max)
+{
+    return min(MEL_CGI_PSTORE_TAIL, $max);
 }
 
 // The first $n bytes of $line, a word cut at their end left out too: a part of a MAC or an e-mail would pass the mask.
@@ -94,12 +91,13 @@ function mel_cgi_pstore_cut($line, $n)
 // The lines of the file of pstore $fp from where it is to the log: $filter - the lines of mel_cgi_pstore_is_noise
 // left out; $panic - from the first start of a panic (mel_cgi_pstore_is_panic_start) to the end, $max bytes at most
 // (its first half and the rest from its end, the bytes between counted); no panic (or !$panic) - the last
-// min(MEL_CGI_PSTORE_TAIL, $max) bytes. A line longer than the room left is cut to it (mel_cgi_pstore_cut). ->
+// mel_cgi_pstore_tail_max($max) bytes. A line longer than the room left is cut to it (mel_cgi_pstore_cut). ->
 // array(the lines of the head, the bytes of the block left out, the lines of the tail, the line of the start counted
 // from where $fp was (0: none), the lines read).
 function mel_cgi_pstore_read($fp, $filter, $panic, $max)
 {
     $half = (int) ($max / 2);
+    $tail_max = mel_cgi_pstore_tail_max($max);
     $head = array();
     $head_bytes = 0;
     $head_full = false;
@@ -141,7 +139,7 @@ function mel_cgi_pstore_read($fp, $filter, $panic, $max)
         }
         $tail[] = $line;
         $tail_bytes += $len;
-        $lim = $start_line ? $max - $head_bytes : min(MEL_CGI_PSTORE_TAIL, $max);
+        $lim = $start_line ? $max - $head_bytes : $tail_max;
         while ($tail_bytes > $lim && count($tail) > 1)
         {
             $x = array_shift($tail);
@@ -149,7 +147,7 @@ function mel_cgi_pstore_read($fp, $filter, $panic, $max)
             $cut += $start_line ? strlen($x) : 0;
         }
     }
-    $lim = $start_line ? $max - $head_bytes : min(MEL_CGI_PSTORE_TAIL, $max);
+    $lim = $start_line ? $max - $head_bytes : $tail_max;
     if ($tail_bytes > $lim)
     {
         $x = mel_cgi_pstore_cut($tail[0], max(0, $lim));
@@ -169,8 +167,7 @@ function mel_cgi_pstore_file($dir, $name, $kind, $max, $m, $out)
     list($fp, $size, $cut1) = mel_cgi_log_fopen("$dir/$name", MEL_CGI_SHELL_LOG_MAX);
     if (!$fp)
     {
-        mel_cgi_log_put($out, "\npstore/$name: " . ($fp === null ? mel_cgi_l('нет файла', 'no file') :
-            mel_cgi_l('не читается', 'cannot be read')) . "\n");
+        mel_cgi_log_put($out, "\n" . mel_cgi_log_nofile("pstore/$name", $fp));
         return 0;
     }
     // The header of the record: the first line of the file, also of one cut to its last 1 MB.
@@ -183,26 +180,26 @@ function mel_cgi_pstore_file($dir, $name, $kind, $max, $m, $out)
     $bytes = strlen(implode('', $head) . implode('', $tail));
     $hdr = $kind === 'dmesg' && preg_match('~^(?:Panic|Oops|Emergency|Restart|Halt|Poweroff)#[0-9]{1,4} Part[0-9]{1,4}\z~',
         trim($first)) ? trim($first) . '; ' : '';
-    $kb = round(min(MEL_CGI_PSTORE_TAIL, $max) / 1024) . ' KB';
+    $kb = round(mel_cgi_pstore_tail_max($max) / 1024) . ' KB';
     $nl = count($head) + count($tail);
     $lines = $nl . ($nl === 1 ? ' line' : ' lines') . ", $bytes bytes; memory dumps left out";
-    $why = $kind === 'pmsg' ? "the last $kb" : ($kind === 'console' ? "the last $kb, memory dumps left out" :
-        ($start_line ? "the panic from line $start_line of $n" . ($cut1 ? ' in the last ' .
-        round(MEL_CGI_SHELL_LOG_MAX / 1048576) . ' MB' : '') . ", $lines" : "no panic lines; the last $kb, $lines"));
+    if ($kind === 'pmsg')
+        $why = "the last $kb";
+    elseif ($kind === 'console')
+        $why = "the last $kb, memory dumps left out";
+    elseif ($start_line)
+        $why = "the panic from line $start_line of $n" .
+            ($cut1 ? ' in the last ' . round(MEL_CGI_SHELL_LOG_MAX / 1048576) . ' MB' : '') . ", $lines";
+    else
+        $why = "no panic lines; the last $kb, $lines";
     mel_cgi_log_put($out, "\npstore/$name: $size bytes\n($hdr$why)\n\n");
     foreach ($head as $line)
-        mel_cgi_pstore_put($out, mel_cgi_pstore_mask($line, $m, $kind === 'pmsg'));
+        mel_cgi_log_line_put($out, mel_cgi_pstore_mask($line, $m, $kind === 'pmsg'));
     if ($cut > 0)
         mel_cgi_log_put($out, "(… $cut bytes left out …)\n");
     foreach ($tail as $line)
-        mel_cgi_pstore_put($out, mel_cgi_pstore_mask($line, $m, $kind === 'pmsg'));
+        mel_cgi_log_line_put($out, mel_cgi_pstore_mask($line, $m, $kind === 'pmsg'));
     return $bytes;
-}
-
-// A line $s to $out, ended.
-function mel_cgi_pstore_put($out, $s)
-{
-    mel_cgi_log_put($out, substr($s, -1) === "\n" ? $s : "$s\n");
 }
 
 // The sections of pstore of the last boot (copied to <run>/pstore by init of the firmware; none on ATV): each
