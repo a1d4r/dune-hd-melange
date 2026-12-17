@@ -39,9 +39,9 @@ function mel_cgi_aio_req($base, $method, $json, $auth, $what = 'user', $total = 
     return array(0, $r['code'], $r['cut'] ? null : mel_conf_decode($r['body']));
 }
 
-// A refused or failed request -> array(the reason for the page, the error
-// code of AIOStreams or '', the reason for the window of the settings screen
-// of the Dune (mel_cgi_aio_fail cuts it), the tip of that window).
+// A refused or failed request -> array('why' => the reason for the page, 'ec' => the error code of AIOStreams or '',
+// 'win' => the reason for the window of the settings screen of the Dune (mel_cgi_aio_fail cuts it), 'tip' => the tip
+// of that window).
 // The window: the message of the server alone when it gave one, else the reason of the page - its first letter a
 // capital unless the address of the server starts it. The tip (owner 30.11.2026): template - the server refused
 // with a message (another template may do); later - no answer, or one that says nothing; '' - "later" would not
@@ -59,19 +59,19 @@ function mel_cgi_aio_why($r, $host, $own = false)
     {
         $why = "$host: " . mel_cgi_l('сертификат сервера не принят (самоподписанный?) — попробуйте http://',
             'the server certificate is not accepted (self-signed?): try http://');
-        return array($why, '', $why, '');
+        return array('why' => $why, 'ec' => '', 'win' => $why, 'tip' => '');
     }
     if ($e)
     {
         $why = "$host: " . mel_cgi_srv_net($e, 'AIOStreams');
-        return array($why, '', $why, $e === 6 || $e === -1 ? '' : 'later');
+        return array('why' => $why, 'ec' => '', 'win' => $why, 'tip' => $e === 6 || $e === -1 ? '' : 'later');
     }
     // A pair: the line of the page, then the reason of the window with its capital - change both.
     if ($code === 429)
-        return array(sprintf(mel_cgi_l('лимит запросов сервера %s, повторите через минуту',
-            'server %s request limit reached, try again in a minute'), $host), $ec,
-            sprintf(mel_cgi_l('Лимит запросов сервера %s, повторите через минуту',
-            'Server %s request limit reached, try again in a minute'), $host), '');
+        return array('why' => sprintf(mel_cgi_l('лимит запросов сервера %s, повторите через минуту',
+            'server %s request limit reached, try again in a minute'), $host), 'ec' => $ec,
+            'win' => sprintf(mel_cgi_l('Лимит запросов сервера %s, повторите через минуту',
+            'Server %s request limit reached, try again in a minute'), $host), 'tip' => '');
     if ($msg !== '')
     {
         $msg = mel_short_urls($msg);
@@ -80,12 +80,13 @@ function mel_cgi_aio_why($r, $host, $own = false)
         $win = preg_match('~^[a-z]~', $msg) &&
             !preg_match('~^(?:[a-z0-9+.\-]*://|[a-z0-9\-]+(?:\.[a-z0-9\-]+)*\.[a-z]{2,}(?![a-z0-9\-]|\.[a-z0-9]))~i', $msg) ?
             ucfirst($msg) : $msg;
-        return array(sprintf(mel_cgi_l('%s ответил: %s', '%s answered: %s'), $host, $m[0]), $ec, $win, 'template');
+        return array('why' => sprintf(mel_cgi_l('%s ответил: %s', '%s answered: %s'), $host, $m[0]), 'ec' => $ec, 'win' => $win,
+            'tip' => 'template');
     }
     $why = $code >= 200 && $code < 300 ? sprintf(mel_cgi_l('%s: неожиданный ответ сервера',
         '%s: unexpected reply from the server'), $host) : sprintf(mel_cgi_l('%s ответил HTTP %d', '%s answered HTTP %d'),
         $host, $code);
-    return array($why, $ec, $why, 'later');
+    return array('why' => $why, 'ec' => $ec, 'win' => $why, 'tip' => 'later');
 }
 
 // The message of the server in the reply $r (mel_conf_err; none: nothing) for
@@ -126,21 +127,10 @@ function mel_cgi_aio_main_now($dir, $prof)
     return $k >= 0 && $s['profiles'][$k]['id'] === $prof;
 }
 
-// data_dir/aio_fail gone: a new save, the config made, another main source, a backup loaded. The callers clear it
-// before they write settings.json: the screen of the Dune reads aio_fail as soon as the signature of settings.json
-// changed, a clear after the write would show it the failure of before.
-function mel_cgi_aio_fail_clear($dir)
-{
-    $f = "$dir/" . MEL_AIO_FAIL_FILE;
-    clearstatcache();
-    if (mel_cgi_dir_ok($dir) && (is_link($f) || is_file($f)))
-        unlink($f);
-}
-
 // The config was not made: data_dir/aio_fail (written as settings.json) for the settings screen of the Dune, which
 // shows it in a window in place of its silent wait (mel_setup_tick, mel_setup_fail of view_setup.php). JSON: id - new each
 // time (the Dune tells a new failure by it, not by the clock); msg - the reason $msg for its window, at most 300
-// characters; tip - $tip, the tip under it (template, later, '' none), both decided here alone (the 3rd and 4th of
+// characters; tip - $tip, the tip under it (template, later, '' none), both decided here alone ('win' and 'tip' of
 // mel_cgi_aio_why; /status of the own server: mel_cgi_aio_status); code - of AIOStreams
 // or '' (for the log of the Dune); log - the line for melange.log, masked and cut already (mel_cgi_aio_reply_log).
 // Called for the main source only (the screen waits for no other). A failure only logged: the wait of the screen ends
@@ -155,11 +145,11 @@ function mel_cgi_aio_fail($dir, $msg, $tip, $code, $log)
 }
 
 // GET /api/v1/status of the server $base (no limit of /user there) ->
-// array(ok, version or the reason (mel_cgi_aio_why), it has TMDB of its own,
-// refused by its request limit (429), not ok: the reason for a log - its message as
-// logged, else its code; the reason and the tip for the window of the Dune (mel_cgi_aio_fail) - a message of the
-// server with the host, as the page has it, and only "later": no template was sent yet, another one would not
-// help). $s: the settings (mel_settings_read,
+// array('ok' => bool, 'why' => version or the reason (mel_cgi_aio_why), 'tmdbs' => it has TMDB of its own,
+// 'busy' => refused by its request limit (429), 'log' => not ok: the reason for a log - its message as
+// logged, else its code; 'win' => the reason and 'tip' => the tip for the window of the Dune (mel_cgi_aio_fail) - a
+// message of the server with the host, as the page has it, and only "later": no template was sent yet, another one
+// would not help). $s: the settings (mel_settings_read,
 // whole), $more (secrets not in them) and $base itself (maybe not saved yet) for the mask of its message in the log
 // (mel_cgi_aio_reply_log).
 function mel_cgi_aio_status($base, $s, $more = array())
@@ -176,16 +166,20 @@ function mel_cgi_aio_status($base, $s, $more = array())
         if ($r[0] || !mel_conf_ok($r))
         {
             $log = mel_cgi_aio_reply_log('aio status', $r, $s, $more, $base);
-            list($why, , $win, $tip) = mel_cgi_aio_why($r, (string) parse_url($base, PHP_URL_HOST), true);
+            $w = mel_cgi_aio_why($r, (string) parse_url($base, PHP_URL_HOST), true);
+            $win = $w['win'];
+            $tip = $w['tip'];
             if ($tip === 'template')
-                list($win, $tip) = array($why, 'later');
-            return array(false, $why, false, !$r[0] && $r[1] === 429, $log, $win, $tip);
+                list($win, $tip) = array($w['why'], 'later');
+            return array('ok' => false, 'why' => $w['why'], 'tmdbs' => false, 'busy' => !$r[0] && $r[1] === 429, 'log' => $log,
+                'win' => $win, 'tip' => $tip);
         }
         $why = mel_cgi_l('Ответ не похож на AIOStreams', 'The reply does not look like AIOStreams');
-        return array(false, $why, false, false, 'not AIOStreams', $why, '');
+        return array('ok' => false, 'why' => $why, 'tmdbs' => false, 'busy' => false, 'log' => 'not AIOStreams', 'win' => $why,
+            'tip' => '');
     }
-    return array(true, $v, $t && ((isset($t->accessToken) && $t->accessToken === true) ||
-        (isset($t->apiKey) && $t->apiKey === true)), false, '', '', '');
+    return array('ok' => true, 'why' => $v, 'tmdbs' => $t && ((isset($t->accessToken) && $t->accessToken === true) ||
+        (isset($t->apiKey) && $t->apiKey === true)), 'busy' => false, 'log' => '', 'win' => '', 'tip' => '');
 }
 
 // a=aio_status: the own server of the posted field (url), nothing written. -> JSON {ok, level, msg}.
@@ -196,9 +190,9 @@ function mel_cgi_aio_status_post($dir)
         mel_cgi_json(200, array('ok' => false, 'level' => 'err', 'msg' => mel_cgi_l(
             'Нужен адрес вида http(s)://хост[:порт] без пути', 'An address like http(s)://host[:port] without a path is needed')));
     $r = mel_cgi_aio_status($base, mel_settings_read($dir));
-    if (!$r[0])
-        mel_cgi_json(200, array('ok' => false, 'level' => 'err', 'msg' => $r[1]));
-    mel_cgi_json(200, array('ok' => true, 'level' => $r[2] ? 'ok' : 'warn', 'msg' => "AIOStreams $r[1] · " . ($r[2] ?
+    if (!$r['ok'])
+        mel_cgi_json(200, array('ok' => false, 'level' => 'err', 'msg' => $r['why']));
+    mel_cgi_json(200, array('ok' => true, 'level' => $r['tmdbs'] ? 'ok' : 'warn', 'msg' => 'AIOStreams ' . $r['why'] . ' · ' . ($r['tmdbs'] ?
         mel_cgi_l('свой TMDB есть', 'TMDB of its own') : mel_cgi_l('своего TMDB нет: сверка названий — только с ключом TMDB',
         'no TMDB of its own: titles are matched only with a TMDB key'))));
 }
@@ -444,14 +438,15 @@ function mel_cgi_aio_sync($dir, $reset = false, $prof = '', $over = array())
     $tmdbs = null;
     if ($choice === 'own')
     {
-        list($ok, $why, $tmdbs, $busy, $log, $win, $tip) = mel_cgi_aio_status($base, $all, array_values($keys));
+        $st = mel_cgi_aio_status($base, $all, array_values($keys));
+        $tmdbs = $st['tmdbs'];
         // No config yet: the settings screen of the Dune waits for it.
-        if (!$ok && !$conf && mel_cgi_aio_main_now($dir, $prof))
-            mel_cgi_aio_fail($dir, $win, $tip, '', $log);
-        if ($busy)
-            return array_merge($res, array('msg' => $fail . $why . $tail, 'conf' => mel_cgi_aio_show($conf)));
-        if (!$ok)
-            return array_merge($res, array('msg' => $fail . $why . $tail, 'conf' => mel_cgi_aio_show($conf),
+        if (!$st['ok'] && !$conf && mel_cgi_aio_main_now($dir, $prof))
+            mel_cgi_aio_fail($dir, $st['win'], $st['tip'], '', $st['log']);
+        if ($st['busy'])
+            return array_merge($res, array('msg' => $fail . $st['why'] . $tail, 'conf' => mel_cgi_aio_show($conf)));
+        if (!$st['ok'])
+            return array_merge($res, array('msg' => $fail . $st['why'] . $tail, 'conf' => mel_cgi_aio_show($conf),
                 'field' => $f['aio_own']['name']));
     }
     if (!$conf)
@@ -461,18 +456,18 @@ function mel_cgi_aio_sync($dir, $reset = false, $prof = '', $over = array())
         mel_cgi_log('aio sync: create: ' . mel_cgi_aio_code_log($r) . ($new ? ', made' : ''));
         if (!$new)
         {
-            list($why, $ec, $win, $tip) = mel_cgi_aio_why($r, $host, $choice === 'own');
+            $w = mel_cgi_aio_why($r, $host, $choice === 'own');
+            $why = $w['why'];
+            $ec = $w['ec'];
             if ($ec !== '')
                 mel_cgi_log("aio sync: $ec");
             // The reply goes to the log of the page whichever source this is.
             $log = mel_cgi_aio_reply_log('aio sync', $r, $all, array_values($keys));
             // For the settings screen of the Dune.
             if (mel_cgi_aio_main_now($dir, $prof))
-                mel_cgi_aio_fail($dir, $win, $tip, $ec, $log);
+                mel_cgi_aio_fail($dir, $w['win'], $w['tip'], $ec, $log);
             return array_merge($res, array('msg' => $fail . $why));
         }
-        if (mel_cgi_aio_main_now($dir, $prof))
-            mel_cgi_aio_fail_clear($dir);
         $w = mel_cgi_aio_keep($dir, $base, $mode, $new, $prof);
         if ($w !== '')
         {
@@ -551,7 +546,9 @@ function mel_cgi_aio_sync($dir, $reset = false, $prof = '', $over = array())
     $done = $u && (mel_conf_ok($r) || mel_cgi_aio_took($base, $auth, $r, $on, $check, $reset ? $id : '', $mode));
     if (!$done)
     {
-        list($why, $ec) = mel_cgi_aio_why($r, $host, $choice === 'own');
+        $w = mel_cgi_aio_why($r, $host, $choice === 'own');
+        $why = $w['why'];
+        $ec = $w['ec'];
         if ($ec !== '')
             mel_cgi_log("aio sync: $ec");
         mel_cgi_aio_reply_log('aio sync', $r, $all, array_values($keys));

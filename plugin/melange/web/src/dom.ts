@@ -8,12 +8,12 @@ export const ID = {
   aioOwnUrl: "ao",
   aioOwnCheck: "aob",
   aioOwnResult: "aor",
-  // The template choice (its radios: NAME.template): the one shown (posted as seen), the lines of its marks.
+  // The template choice (its radios: NAME.template): the one shown (posted as seen), the lines of its tplmarks.
   templateShown: "ats",
-  templateMarks: "ath",
+  templateTplMarks: "atm",
   // The same two of "Torrents" (0.44.0: a template choice of each mode).
   templateP2pShown: "atps",
-  templateP2pMarks: "atph",
+  templateP2pTplMarks: "atpm",
   // Debrid: the switch of the service (both keys empty), the box of each key and the link opening the other one.
   debridSwitch: "dseg",
   rdBox: "rdbox",
@@ -227,8 +227,8 @@ export const DATA = {
   jacredOf: "data-jr",
   // A radio of the template choice or a line of its mark, of the age: its name on the main screen.
   short: "data-short",
-  // A line of a mark of the template choice (the template of the config not a template to choose): its value.
-  mark: "data-mark",
+  // A line of a tplmark of the template choice (the template of the config not a template to choose): its value.
+  tplMark: "data-tplmark",
   // A button of #dseg: rd, tb; of #crt: movie, series.
   key: "data-k",
   // The file input of the backup: the longest body of the import (post_max_size of the page).

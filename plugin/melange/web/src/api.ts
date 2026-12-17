@@ -47,8 +47,8 @@ export type Save =
 // A row of the catalog (a=cat_rows). ok false: no list at all; stale: the last good copy of it.
 // tab: its tab of the catalog (mel_cat_row_tab), anime on "series".
 export type CatRow = { key: string; name: string; group: string; home: boolean; tab: "movie" | "series" };
-// chosen: the field cat_rows as posted, its keys by these rows (mel_cat_rows_moved: a row the server moved); null - none.
-export type CatRows = { ok: boolean; stale: boolean; rows: CatRow[]; chosen: string | null };
+// value: the field cat_rows as posted, its keys by these rows (mel_cat_rows_moved: a row the server moved); null - none.
+export type CatRows = { ok: boolean; stale: boolean; rows: CatRow[]; value: string | null };
 
 // The sources (lib/profiles.php, v2): each in order - its id, name, the line under it (kind, host, JacRed), the main
 // one, its config made (ready); max - the most there can be.
@@ -231,7 +231,7 @@ function parseCatRows(json: Json): CatRows | null {
     home: row.home === true,
     tab: row.tab === "movie" ? "movie" : "series",
   });
-  return { ok: json.ok, stale: json.stale === true, rows: parseItems(json.rows, parseRow), chosen: typeof json.chosen === "string" ? json.chosen : null };
+  return { ok: json.ok, stale: json.stale === true, rows: parseItems(json.rows, parseRow), value: typeof json.value === "string" ? json.value : null };
 }
 
 function parseSync(json: Json): Sync | null {
@@ -340,8 +340,8 @@ export function createApi(base: string | null, hooks: ApiHooks) {
       post("&a=tb_cdn_set&ajax=1", "key=" + encodeURIComponent(key) + "&n=" + encodeURIComponent(n), parseTbSet),
     // The server of Real-Debrid of the account of key (the field as typed, only in the body).
     rdCur: (key: string) => post("&a=rd_cur&ajax=1", "key=" + encodeURIComponent(key), parseRdCur),
-    // chosen: the field cat_rows, the answer gives it back by the rows of the server (chosen).
-    catRows: (chosen: string) => post("&a=cat_rows&ajax=1", "cat_rows=" + encodeURIComponent(chosen), parseCatRows),
+    // value: the field cat_rows, the answer gives it back by the rows of the server.
+    catRows: (value: string) => post("&a=cat_rows&ajax=1", "cat_rows=" + encodeURIComponent(value), parseCatRows),
     // hold=1: a changed Debrid key of a source with a config is not written by it ("held" of the answer).
     save: (form: string) => save("&ajax=1", form + "&hold=1", parseSave),
     // prof: the source of the config (its id; null - the main one). keys: the fields the save held, as posted (a key
