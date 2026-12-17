@@ -264,8 +264,24 @@ function mel_catv_strip_dialog($lang)
     return $d;
 }
 
-// "Configure menu..." of POP UP of the screen $from (one with the strip) on a part of the strip (selected_row_id) or on
-// its header in the panel (selected_header_id H0); the cursor of the window on the part in focus. Else none.
+// The item "Configure menu..." of POP UP of $from: the window "Меню" (mel_catv_strip_edit), its cursor on the part $sel.
+/**
+ * @param string $from
+ * @param string $sel
+ * @param string $lang
+ * @return array<string, mixed>
+ */
+function mel_catv_strip_menu_item($from, $sel, $lang)
+{
+    return array(
+        GuiMenuItemDef::caption => mel_tr($lang, 'cat_strip_edit'),
+        GuiMenuItemDef::icon_url => MEL_CATV_ICONS . 'menu_small.png',
+        GuiMenuItemDef::action => mel_input('cat_strip_edit', array('from' => $from, 'sel' => $sel)));
+}
+
+// "Configure menu..." (mel_catv_strip_menu_item) of POP UP of the screen $from (one with the strip) on a part of the
+// strip (selected_row_id) or on its header in the panel (selected_header_id H0); the cursor of the window on the part in
+// focus. Else none.
 /**
  * @param stdClass $in
  * @param string $from
@@ -276,10 +292,7 @@ function mel_catv_strip_menu_items($in, $from, $lang)
 {
     if (mel_catv_in($in, 'selected_header_id') !== MEL_CATV_STRIP_HEADER && mel_catv_in($in, 'selected_row_id') !== MEL_CATV_STRIP)
         return array();
-    return array(array(
-        GuiMenuItemDef::caption => mel_tr($lang, 'cat_strip_edit'),
-        GuiMenuItemDef::icon_url => MEL_CATV_ICONS . 'menu_small.png',
-        GuiMenuItemDef::action => mel_input('cat_strip_edit', array('from' => $from, 'sel' => mel_catv_in($in, 'selected_item_id')))));
+    return array(mel_catv_strip_menu_item($from, mel_catv_in($in, 'selected_item_id'), $lang));
 }
 
 // The window "Меню" of the screen $from (mel_catv_strip_tab), the cursor on the part $sel if in it: two groups of the
