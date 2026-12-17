@@ -1126,16 +1126,17 @@ function mel_qr_file($group, $list, $text, $scale, $max_side, $mask, $tag, $quie
 }
 
 // settings.json of the settings $s (mel_settings_read) as the page writes
-// it (mel_settings_json: whole, saved_at now), by php_server: a fresh file of
+// it (mel_settings_json: whole, saved_at $at - null now), by php_server: a fresh file of
 // its uid, 0600, renamed over (mel_write_file). The page reads it as root and
 // gives a file it writes to the owner of web_token, php_server too. -> success.
 /**
  * @param MelSettings $s
+ * @param int|false|null $at
  * @return bool
  */
-function mel_settings_write($s)
+function mel_settings_write($s, $at = null)
 {
-    $json = mel_settings_json($s);
+    $json = mel_settings_json($s, $at);
     if ($json === '' || mel_data_dir() === '' || !mel_write_file(mel_data_dir() . '/' . MEL_SETTINGS_FILE, $json))
         return false;
     // The file of the operation is this one now: another pair of its profiles (mel_op_use) takes it.

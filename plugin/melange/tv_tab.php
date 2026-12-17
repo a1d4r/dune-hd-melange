@@ -66,7 +66,8 @@ class MelTv
     // Of the same reading: the line "melange:tv = melange", our item of the top menu (topmenu.php) mapped.
     /** @var bool */
     public static $tm = false;
-    // Of the same reading: the line "shell_ext:tv = melange", Melange the TV application.
+    // Of the same reading: the line "shell_ext:tv = melange", Melange the TV application; only the move
+    // (topmenu_sw.php mel_tm_mig_*).
     /** @var bool */
     public static $app = false;
     // The flag set in the operation that started at Mel::$t0: not again in it.
@@ -78,8 +79,9 @@ class MelTv
     // The copies the timer saved meanwhile (the manifest, first pages of rows of the file).
     /** @var int */
     public static $new_copies = 0;
-    // mel_settings_sig at the last operation (mel_tv_settings_seen), or of the settings.json mel_tv_rows_saved wrote itself
-    // (it has set the flag of it already: none again at the next operation); null: none since a start of php_server.
+    // mel_settings_sig at the last operation (mel_tv_settings_seen), or of the settings.json the plugin wrote itself
+    // (mel_tv_settings_put: the flag of it set already or not needed; none again at the next operation); null: none since
+    // a start of php_server.
     /** @var string|null */
     public static $sig = null;
     // The tiles of MEL_TV_TILES_FILE as read ($tiles_sig: 'ino:mtime:size' of the file then); null: not read.
@@ -281,6 +283,33 @@ function mel_tv_settings_seen($in)
     $c = isset($in->control_id) ? $in->control_id : '';
     if ($was !== null && $sig !== $was && $c !== 'tv_update' && $c !== 'tv_timer')
         mel_tv_flag('settings.json changed');
+}
+
+// settings.json of $s written by the plugin, not the page (mel_settings_write): saved_at as in the file (none stays none:
+// the page asks where the films come from until it saves once, cgi/lib/home.php), $s[$key] in memory too (Mel::$settings:
+// the operation goes on with it); $seen: the file seen by this operation (MelTv::$sig), no flag of it at the next one
+// (mel_tv_settings_seen) - the caller sets it or needs none. -> success.
+/**
+ * @param MelSettings $s
+ * @param 'topmenu'|'cat_rows' $key
+ * @param bool $seen
+ * @return bool
+ */
+function mel_tv_settings_put($s, $key, $seen)
+{
+    $f = mel_data_dir() . '/' . MEL_SETTINGS_FILE;
+    clearstatcache();
+    $j = mel_data_dir() !== '' && is_file($f) ? json_decode(strval(file_get_contents($f, false, null, 0, MEL_SETTINGS_MAX)), true) : null;
+    if (!mel_settings_write($s, is_array($j) && isset($j['saved_at']) && is_int($j['saved_at']) ? $j['saved_at'] : false))
+        return false;
+    // By name: the two keys are of other types.
+    if ($key === 'topmenu')
+        Mel::$settings['topmenu'] = $s['topmenu'];
+    else
+        Mel::$settings['cat_rows'] = $s['cat_rows'];
+    if ($seen)
+        MelTv::$sig = mel_settings_sig();
+    return true;
 }
 
 // ru or en of interface_language the shell sends with the update_action ("russian" as in
@@ -1119,8 +1148,6 @@ function mel_tv_rows_saved($rows, $was, $now)
         $new ? 'invalidate ' . implode(', ', $new) : 'no invalidate', (mel_now() - $start) * 1000));
     if (!$a)
         mel_tv_flag('the rows chosen');
-    // settings.json written here seen: no flag of it again at the next operation (mel_tv_settings_seen).
-    MelTv::$sig = mel_settings_sig();
     return $a;
 }
 

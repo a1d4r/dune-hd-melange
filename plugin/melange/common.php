@@ -1180,17 +1180,19 @@ function mel_settings_unread($f)
 
 // The JSON of settings.json v MEL_SETTINGS_V of $data (keys of
 // mel_settings_read, its order; not saved_once: read only) with saved_at
-// now, the main profile copied to the top (mel_settings_top); '' if json_encode
+// $at (null: now; false: none), the main profile copied to the top (mel_settings_top); '' if json_encode
 // failed. Written by the page (mel_cgi_store), its export (a=export) and the
-// plugin (mel_settings_write: the quick setup, the rows, the balancers).
+// plugin (mel_settings_write: the quick setup, the rows, the balancers; mel_tv_settings_put).
 /**
  * @param array<string, mixed> $data
+ * @param int|false|null $at
  * @return string
  */
-function mel_settings_json($data)
+function mel_settings_json($data, $at = null)
 {
     unset($data['saved_once'], $data['mig_lost']);
-    $data = array_merge(array('v' => MEL_SETTINGS_V), mel_settings_top($data), array('saved_at' => time()));
+    $data = array_merge(array('v' => MEL_SETTINGS_V), mel_settings_top($data),
+        $at === false ? array() : array('saved_at' => $at === null ? time() : $at));
     $json = json_encode($data);
     // PHP 5.3 turns a value that is not UTF-8 into null, not an error.
     return is_string($json) && json_decode($json, true) === $data ? $json : '';
