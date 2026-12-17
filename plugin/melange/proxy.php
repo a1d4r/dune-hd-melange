@@ -53,7 +53,7 @@ define('MEL_PX_EXO', '|||dune_params|||engine:1');
  */
 function mel_px_tmp()
 {
-    $tmp = isset(DuneSystem::$properties['tmp_dir_path']) ? rtrim(strval(DuneSystem::$properties['tmp_dir_path']), '/') : '';
+    $tmp = mel_pg_bg_tmp();
     if ($tmp === '')
         return '';
     $d = "$tmp/" . MEL_PX_DIR;
