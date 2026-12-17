@@ -782,13 +782,13 @@ function mel_catv_rows_apply($in, $from)
     }
     $was = $s['cat_rows'];
     $s['cat_rows'] = $rows;
-    if (!mel_settings_write($s))
+    // In memory too: the files of "TV" are built of it in this operation (mel_tv_rows_saved); seen from "TV" (it flags or
+    // invalidates itself), from the catalog the next operation flags "TV" (mel_tv_settings_seen).
+    if (!mel_tv_settings_put($s, 'cat_rows', mel_tv_is_from($from)))
     {
         mel_log("catalog: rows: $at: settings.json not written");
         return mel_error('cat_rows_not_saved');
     }
-    // In memory too: the files of "TV" are built of it in this operation (mel_tv_rows_saved).
-    Mel::$settings['cat_rows'] = $rows;
     mel_log("catalog: rows: $at: " . mel_catv_lcfg_rows_n($keys) . ' chosen, saved');
     // From "TV": no screen of Melange under the EPF to read again, the files built anew (mel_tv_rows_saved).
     $a = mel_tv_is_from($from) ? mel_tv_rows_saved($copy['rows'], $was, $rows) : mel_catv_invalidate($from);

@@ -13,7 +13,7 @@ A message or symptom and what to do. [← Contents](README.en.md)
 - [Does not start via Debrid](#does-not-start-via-debrid)
 - [Download to your server](#download-to-your-server)
 - [Sources](#sources)
-- [Catalog and the TV tab](#catalog-and-the-tv-tab)
+- [Catalog, the MELANGE and TV tabs](#catalog-the-melange-and-tv-tabs)
 - [Log](#log)
 - [Where to write](#where-to-write)
 
@@ -210,21 +210,23 @@ On the Dune:
 | "Source not changed: …" | the source did not answer. Try again later or choose another one |
 | "Sources changed on the page, the source is kept" | the source was changed on the page while the panel was open: open "Source" again |
 
-## Catalog and the TV tab
+## Catalog, the MELANGE and TV tabs
 
 - **"The Dune firmware does not support this dialog"** on "Configure List...": set up the rows from a phone ([Your own catalog rows](catalog-rows.en.md)).
 - **Row names in the catalog cannot be selected**: the "Navigation panel on the left" is turned off in the Dune settings. Turn it on or set up the rows from a phone.
 - **"The catalog did not load. Check the network and retry"**, **"Search failed: the server does not answer. Try later"**: check the internet and try again.
 - **The microphone button on the remote starts Google Assistant**: open search with the magnifier on the top bar or via **POP UP** → "Search" ([Search](search.en.md)).
-- **The TV tab is empty.** Most likely Melange was removed while it was chosen for TV. On the home screen, move to TV, press **POP UP** → «TV section Setup» and choose your previous TV app (for example, DUNE-HD.TV), or Melange again if you reinstalled it ([Melange in the TV tab](tv-tab.en.md)).
-- **TV has a single "Set up Melange" tile**: Melange is not set up yet. Press it ([Quick start](start.en.md)).
+- **TV is empty after the Melange update** (it asks to press ENTER to choose a TV app). Melange moved to the MELANGE tab in the top menu. You can choose another app for TV ([The MELANGE tab](tv-tab.en.md#what-happened-to-tv)).
+- **"Another app changed the main screen menu; the tab was not added."** on the settings page: another app has already changed the menu, and Melange leaves it alone. Melange opens from Apps ([Quick start](start.en.md)).
+- **TV is empty after Melange was removed**: Melange was chosen for TV. On the home screen, move to TV, press **POP UP** → «TV section Setup» and choose your previous TV app (for example, DUNE-HD.TV) ([The MELANGE tab](tv-tab.en.md#what-happened-to-tv)).
+- **The MELANGE or TV tab has a single "Set up Melange" tile**: Melange is not set up yet. Press it ([Quick start](start.en.md)).
 - **"Open in an app" always opens the same app**: "Always" was once chosen in the Android window. Clear the default choice in the Android settings of that app.
 
 ## Log
 
 The log shows the developer what went wrong. Send it **before** rebooting the Dune: after a reboot the log starts over.
 
-1. Open **"Apps"** → **"Melange"** (or the gear in the catalog) and press **"Send the log"**. In the catalog and the TV tab the same item is also the last one in the **POP UP** menu.
+1. Open **"Apps"** → **"Melange"** (or the gear in the catalog) and press **"Send the log"**. In the catalog and the MELANGE tab the same item is also the last one in the **POP UP** menu.
 
    <img src="../screenshots/troubleshooting-log-dune.jpg" alt="Melange settings screen on the Dune, focus on Send the log" width="100%">
 

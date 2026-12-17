@@ -5,6 +5,8 @@
 ## Unreleased
 - In the Melange card, MENU on "Trailer" and the new "Trailers" item in "Actions" open a list of the title's trailers. Each row shows its language, quality, source (Kinopoisk or RuTube) and bit rate, and for a series the season. ENTER plays the trailer in that row.
 - In the release list, the trackers column no longer disappears from every row when the languages and subtitles of one row are too wide. That row now shows only some of them in the list; the card and INFO list them all.
+- **MELANGE tab.** Melange can now have its own tab in the Dune's top menu, with the catalog rows under "Movies", "Series" and "Browse". Turn it on in "Appearance" on the settings page. It is off by default and needs firmware r24 or newer.
+- Melange no longer lives in the TV tab. If it was your TV app, after the update it moves to the MELANGE tab once, and TV stays empty until you choose an app there.
 
 ## 0.83.0 — 15.12.2026
 - **Browse.** The catalog bar has a third tab now: "MOVIES · SERIES · BROWSE". Its rows are Services, Studios, Franchises and Themes. A folder opens a screen of rows, and a franchise opens its movies in release order. On a row inside a folder, POP UP has "Genre ›", which shows the same row for one genre. The "Show all" tile at the end of a row opens the whole group as a grid. The info panel shows a description of the folder or franchise in focus. "Browse" is also a third sub-item under "TV" and an item in POP UP of the catalog and of the "TV" tab. The folders come from the Melange server, so new ones appear without a plugin update.
@@ -510,6 +512,8 @@ First public release. What it does:
 ## Не выпущено
 - В карточке Melange MENU на «Трейлере» и новый пункт «Трейлеры» в «Действиях» открывают список трейлеров тайтла. В строке указаны язык, качество, источник (Кинопоиск или RuTube) и битрейт, у сериала ещё сезон. ENTER запускает трейлер из этой строки.
 - В списке раздач столбец трекеров больше не пропадает у всех строк, если языки и субтитры одной строки занимают много места. В списке такая строка теперь показывает только часть из них, в карточке и INFO они есть целиком.
+- **Вкладка MELANGE.** У Melange теперь может быть своя вкладка в верхнем меню Дюны, с рядами каталога в подпунктах «Фильмы», «Сериалы» и «Подборки». Включается во «Внешнем виде» на странице настроек. По умолчанию выключена, нужна прошивка r24 или новее.
+- Melange больше не живёт во вкладке «ТВ». Если он был там ТВ-приложением, после обновления он один раз переедет во вкладку MELANGE, а «ТВ» останется пустой, пока не выберете в ней приложение.
 
 ## 0.83.0 — 15.12.2026
 - **Подборки.** В строке каталога теперь третья вкладка: «ФИЛЬМЫ · СЕРИАЛЫ · ПОДБОРКИ». В ней ряды «Сервисы», «Студии», «Франшизы» и «Темы». Папка открывает экран с рядами, франшиза — свои фильмы по порядку выхода. На ряду внутри папки в POP UP есть «Жанр ›»: тот же ряд, но одного жанра. Плитка «Показать все» в конце ряда открывает всю группу сеткой. В инфопанели — описание папки или франшизы в фокусе. «Подборки» есть и третьим подпунктом под «ТВ», и пунктом в POP UP каталога и вкладки «ТВ». Папки приходят с сервера Melange, новые появляются без обновления плагина.

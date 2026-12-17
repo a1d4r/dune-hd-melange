@@ -20,6 +20,6 @@ You can also search in the Dune **Movies** catalog and choose **Play...** → "M
 
 ## If it did not work
 
-- The microphone button starts Google Assistant: open search with the magnifier or via **POP UP** ([Troubleshooting](troubleshooting.en.md#catalog-and-the-tv-tab)).
+- The microphone button starts Google Assistant: open search with the magnifier or via **POP UP** ([Troubleshooting](troubleshooting.en.md#catalog-the-melange-and-tv-tabs)).
 
 Next: [Discover](discover.en.md) · [Contents](README.en.md)
