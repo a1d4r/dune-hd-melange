@@ -63,8 +63,8 @@ function mel_oc_row_k($s, $pos)
 
 // The cells $lo..$hi of the row of strip $s of card $c (index => item): a person (MelKit::person: the photo, else the initials, the
 // name, the role), a stub of the row "w" (the poster of the shell), a poster (MelKit::poster_cell: the poster of the
-// catalog, its IMDb rating with "Рейтинг IMDb на постерах" on, the disk with a copy on the disk; the movie of the card
-// shaded, «Этот фильм»; its title lit - text 1 - on cell $k with the focus on the row, $on).
+// catalog, its IMDb rating with "Рейтинг IMDb на постерах" on, the disk with a copy on the disk; the title of the card
+// shaded, «Этот фильм» («Этот сериал» of a series); its title lit - text 1 - on cell $k with the focus on the row, $on).
 /**
  * @param MelOcCard $c
  * @param MelKitStrip $s
@@ -91,7 +91,7 @@ function mel_oc_row_cells($c, $s, $lo, $hi, $k, $on)
                 'role' => $items[$i]['role']));
         else
             $out[$i] = mel_oc_poster_cell($items[$i], $on && $i === $k, array('mark' => $i === $cur ?
-                mel_tr($c['ui'], 'card_this_movie') : ''));
+                mel_tr($c['ui'], $c['tile']['type'] === 'series' ? 'card_this_series' : 'card_this_movie') : ''));
     }
     return $out;
 }
