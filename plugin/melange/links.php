@@ -655,7 +655,9 @@ function mel_pg_links_save()
 // The pair of movie_id $mid set to $l (mel_pg_link_clean): the fields of a pair it has not kept; a pair
 // over none or fail; none or fail only over none or fail. Over a pair not its IMDb of imdb_no of the pair, of any
 // source (the meta by the TMDB of the pair had not that one: an IMDb of another part of an anthology, play_action, ENTER
-// would give it back - and MelPgLinks::$rev the files of this card to the tiles of that part). Over a pair the seasons: of the meta (src) replace those of
+// would give it back - and MelPgLinks::$rev the files of this card to the tiles of that part). A pair of a series of
+// another tmdbtv: the seasons of the meta of the TMDB before (src, soon, on) dropped first, whatever the source (the
+// Dune asked again, mel_pg_link_got; mel_pg_link_meta and ENTER write no other TMDB). Over a pair the seasons: of the meta (src) replace those of
 // the pair whole, soon and on with them (the records of Melange are numbered by the own card: the Dune may have S1 of
 // 20 where Cinemeta has S1 and S2 of 10); those of the card of the shell (numbered by the Dune) do not touch those of
 // the meta but add the seasons after its last one with their soon (not to an anime numbered on: on; not when a season
@@ -688,6 +690,12 @@ function mel_pg_link_put($mid, $l, $save = true, $undated = false, $rev = true)
         return false;
     if (isset($old['imdb_no'], $l['imdb']) && $l['imdb'] === $old['imdb_no'])
         unset($l['imdb']);
+    // Another TMDB of a series (the Dune asked again, mel_pg_link_recheck): the seasons of the meta of the one before go.
+    if ($pair && $old_pair && isset($old['src'], $old['tmdbtv'], $l['tmdbtv']) && $old['tmdbtv'] !== $l['tmdbtv'])
+    {
+        foreach (array('seasons', 'soon', 'on', 'src') as $k)
+            unset($old[$k]);
+    }
     $new = $pair && $old_pair ? array_merge($old, array_filter($l)) : $l;
     if ($pair && $old_pair && isset($l['seasons']) && isset($old['src']) && !isset($l['src']))
     {
@@ -768,10 +776,11 @@ function mel_pg_link_movie($mv)
 // asked as S1 E62): the episodes of each season by their place in it, on (mel_pg_eps numbers them on in season 1, as
 // the own card asks them). None: a season asked by another number but not all of them, a season numbered not 1 and up
 // (numbered on: not on from the season before). A meta of a TMDB (mel_cm_tmdb) not that of the pair: another title (an
-// anthology of one IMDb, Monster) - none (owner 17.12.2026). A meta asked by the TMDB of the pair with no IMDb, its
-// seasons written or none: the IMDb of the pair dropped and kept as imdb_no (not taken again by mel_pg_link_put: that of
-// another part, MelPgLinks::$rev would give the files of this card to the tiles of that part); with no seasons written
-// the seasons of a meta of the pair too (of the meta of that IMDb).
+// anthology of one IMDb, Monster) - none (owner 17.12.2026). A meta asked by the TMDB of the pair with no IMDb or
+// another one, its seasons written or none: the IMDb of the pair dropped and kept as imdb_no (not taken again by
+// mel_pg_link_put: that of another part, MelPgLinks::$rev would give the files of this card to the tiles of that part),
+// the one of the meta its IMDb (its own: asked by its TMDB; mel_oc_pair_meta); with no seasons written the seasons of a
+// meta of the pair too (of the meta of the IMDb dropped).
 /**
  * @param string $id
  * @param MelCardMeta $m
@@ -790,7 +799,7 @@ function mel_pg_link_meta($id, $m)
     }
     // Asked by a TMDB: that of the pair when it has one (above).
     $by_tmdb = strpos($m['id'], 'tmdb:') === 0;
-    $drop = $by_tmdb && $m['imdb'] === '' && isset($old['imdb'], $old['tmdbtv']);
+    $drop = $by_tmdb && isset($old['imdb'], $old['tmdbtv']) && $old['imdb'] !== $m['imdb'];
     $on = mel_cm_numbered_on($m);
     $seasons = array();
     $soon = array();
@@ -829,13 +838,16 @@ function mel_pg_link_meta($id, $m)
         foreach ($unmeta ? array('imdb', 'seasons', 'soon', 'on', 'src') : array('imdb') as $k)
             unset(MelPgLinks::$links[$id][$k]);
         MelPgLinks::$links[$id]['imdb_no'] = $old['imdb'];
+        if ($m['imdb'] !== '')
+            MelPgLinks::$links[$id]['imdb'] = $m['imdb'];
     }
     if (!$put && !$drop)
         return;
     mel_pg_rev_build();
     mel_pg_links_save();
     mel_log(($put ? 'progress: the episodes of the meta' . ($on ? ', numbered on' : '') : 'progress: the meta') .
-        ($drop ? ", the IMDb of the pair not its own: dropped" . ($unmeta ? ', the episodes of its meta too' : '') : ''));
+        ($drop ? ", the IMDb of the pair not its own: dropped" . ($m['imdb'] !== '' ? ", {$m['imdb']} of the meta" : '') .
+        ($unmeta ? ', the episodes of its meta too' : '') : ''));
 }
 
 // The seasons of a meta (src meta, mel_pg_link_meta) dropped from the pair of card $mid of the Dune: of another title

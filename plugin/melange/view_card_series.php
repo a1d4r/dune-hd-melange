@@ -70,7 +70,8 @@ function mel_oc_pick($c, $fix, $hid, $lib_eps)
 
 // The episode series card $c starts at with no history (owner 17.12.2026): the first one out of its meta by the seasons
 // and the episodes, not of season 0 and not one not out yet; opened by its Dune ID (by_dune: the rows «На диске»,
-// "Continue") the first such one of its episodes on the disk $lib_eps (mel_oc_lib), none there - the first one out.
+// "Continue") the first such one of its episodes on the disk $lib_eps (mel_oc_lib) - one with a file there is out, a date
+// of the meta or none -, none there - the first one out.
 // -> array(q (mel_cm_req_s), e, "on the disk" | "out"); null: none, no meta.
 /**
  * @param MelOcCard $c
@@ -86,12 +87,13 @@ function mel_oc_start($c, $lib_eps)
     {
         foreach ($s > 0 ? $eps : array() as $ep)
         {
-            if ($ep['soon'])
+            $on = $disk && isset($lib_eps[mel_lib_se($s, $ep['e'])]);
+            if ($ep['soon'] && !$on)
                 continue;
             $x = array(mel_cm_req_s($m, $s), $ep['e'], 'out');
             if (!$disk)
                 return $x;
-            if (isset($lib_eps[mel_lib_se($s, $ep['e'])]))
+            if ($on)
                 return array($x[0], $x[1], 'on the disk');
             if (!$out)
                 $out = $x;
@@ -310,7 +312,9 @@ function mel_oc_mark($key, $c, $in)
 // ENTER on the tile of the retry of series card $c ($key; mel_oc_series_blocks): the meta asked again; got - the card
 // anew with it (mel_oc_build: the tile filled of it, its rows of posters; the card of the Dune as it was, its rating
 // of Kinopoisk not asked), the screen replaced by it, the focus in the row the tile was a cell of (its episode by
-// mel_oc_pos: that of the card, else mel_oc_def_e), whatever the seasons; else the message.
+// mel_oc_pos: that of the card, else mel_oc_def_e), whatever the seasons; else the message. A card by_dune: the meta by
+// the pair of its card of the Dune, as its ENTER (mel_oc_pair_meta: its tile and IMDb of it); the series not found on
+// the server - the window of it, OK the card of the Dune (mel_oc_pair_ask).
 /**
  * @param string $key
  * @param MelOcCard $c
@@ -318,10 +322,13 @@ function mel_oc_mark($key, $c, $in)
  */
 function mel_oc_retry($key, $c)
 {
-    $g = mel_cm_get($c['tile']);
+    $p = !empty($c['by_dune']) && $c['dune'] !== '' ? mel_oc_pair_meta($c['tile'], $c['dune']) : null;
+    if ($p && mel_oc_pair_none($p['why']))
+        return mel_oc_pair_ask($c['dune'], true);
+    $g = $p ? $p['g'] : mel_cm_get($c['tile']);
     if (!$g['meta'])
         return mel_error('cat_row_failed', $g['err']);
-    $card = mel_oc_build($key, $c['tile'], $g['meta'], mel_card_id_known($c['dune']), $c['lang']);
+    $card = mel_oc_build($key, $p ? $p['tile'] : $c['tile'], $g['meta'], mel_card_id_known($c['dune']), $c['lang']);
     MelOc::$cards[$key]['pos'] = array_merge($card['pos'], array('z' => 'row', 'b' => $c['pos']['b']));
     if (!empty($c['by_dune']))
         MelOc::$cards[$key]['by_dune'] = true;
