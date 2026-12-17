@@ -28,13 +28,7 @@ If Melange was chosen for TV, after the update it moved to the MELANGE tab, and 
 
 <img src="../screenshots/tv-tab-empty.jpg" alt="TV tab asking to press ENTER to choose a TV app, MELANGE on the right of the menu" width="100%">
 
-To put Melange back in TV or choose another app there:
-
-1. On the home screen, move to TV and press **ENTER**. If TV already has an app, press **POP UP** → «TV section Setup» → «Another application...».
-
-2. Choose Melange or your previous app. With Melange the rows are in both TV and the MELANGE tab.
-
-   <img src="../screenshots/tv-tab-pick.jpg" alt="App selection list with focus on Melange" width="100%">
+You can choose another app for TV, for example DUNE-HD.TV: on the home screen, move to TV, press **ENTER** and pick it from the list. If TV already has an app, press **POP UP** → «TV section Setup» → «Another application...».
 
 ## If it did not work
 

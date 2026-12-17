@@ -92,7 +92,6 @@ What Melange cannot do, or does with caveats. [← Contents](README.en.md)
 ## The MELANGE and TV tabs
 
 - The MELANGE tab needs firmware r24 or newer. On older firmware the settings page has no "Melange tab in the top menu" block.
-- There is one slot: after you choose Melange, the TV tab no longer shows DUNE-HD.TV channels or another IPTV app.
 - Until Melange is set up, the MELANGE tab has one tile, "Set up Melange".
 - If you remove Melange while it is selected in the TV tab, the tab becomes empty. Your previous app does not come back by itself: choose it again ([Troubleshooting](troubleshooting.en.md)).
 

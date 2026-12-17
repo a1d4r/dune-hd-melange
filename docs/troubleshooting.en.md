@@ -216,9 +216,9 @@ On the Dune:
 - **Row names in the catalog cannot be selected**: the "Navigation panel on the left" is turned off in the Dune settings. Turn it on or set up the rows from a phone.
 - **"The catalog did not load. Check the network and retry"**, **"Search failed: the server does not answer. Try later"**: check the internet and try again.
 - **The microphone button on the remote starts Google Assistant**: open search with the magnifier on the top bar or via **POP UP** → "Search" ([Search](search.en.md)).
-- **TV is empty after the Melange update** (it asks to press ENTER to choose a TV app). Melange moved to the MELANGE tab in the top menu. To have it in TV as well, choose Melange as the TV app again ([The MELANGE tab](tv-tab.en.md#what-happened-to-tv)).
-- **"Another app changed the main screen menu; the tab was not added."** on the settings page: another app has already changed the menu, and Melange leaves it alone. You can show the Melange rows in TV instead ([The MELANGE tab](tv-tab.en.md#what-happened-to-tv)).
-- **TV is empty after Melange was removed**: Melange was chosen for TV. On the home screen, move to TV, press **POP UP** → «TV section Setup» and choose your previous TV app (for example, DUNE-HD.TV), or Melange again if you reinstalled it ([The MELANGE tab](tv-tab.en.md#what-happened-to-tv)).
+- **TV is empty after the Melange update** (it asks to press ENTER to choose a TV app). Melange moved to the MELANGE tab in the top menu. You can choose another app for TV ([The MELANGE tab](tv-tab.en.md#what-happened-to-tv)).
+- **"Another app changed the main screen menu; the tab was not added."** on the settings page: another app has already changed the menu, and Melange leaves it alone. Melange opens from Apps ([Quick start](start.en.md)).
+- **TV is empty after Melange was removed**: Melange was chosen for TV. On the home screen, move to TV, press **POP UP** → «TV section Setup» and choose your previous TV app (for example, DUNE-HD.TV) ([The MELANGE tab](tv-tab.en.md#what-happened-to-tv)).
 - **The MELANGE or TV tab has a single "Set up Melange" tile**: Melange is not set up yet. Press it ([Quick start](start.en.md)).
 - **"Open in an app" always opens the same app**: "Always" was once chosen in the Android window. Clear the default choice in the Android settings of that app.
 
