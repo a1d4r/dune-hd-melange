@@ -197,11 +197,12 @@ function mel_mask_cred($s)
             $parts[$j] = $parts[$j + 1] = '';
             $j += 2;
         }
-        // A share at "host:port" ("smb://nas:445/a@2020.mkv"): no userinfo, the URL left to the rules of the addresses.
-        // Not a port: up to 5 digits, a "/", then an "@" with a server and a "/" after it ("smb://john:1234/x@nas/a"):
-        // a password with a "/".
-        $end = $share && preg_match('~^[^:@/\\\\\r\n]*+:[0-9]{1,5}(?=[\s"\']|\z|\\\\?/' .
-            '(?![^\s"\'\r\n]{0,255}?@[^\s"\'@/\\\\\r\n]{0,255}+\\\\?/))~', $seg) ? 0 :
+        // A share at "host:port" with no "@" after it up to a space or a quote ("smb://nas:445/share"): no userinfo,
+        // the URL left to the rules of the addresses. Up to 5 digits, a "/" and an "@" after it: a password with a "/"
+        // ("smb://john:1234/x@nas"), or a port and an "@" in a name ("smb://nas:445/a@2020.mkv") - not told apart,
+        // hidden as a password.
+        $end = $share && preg_match('~^[^:@/\\\\\r\n]*+:[0-9]{1,5}(?=[\s"\']|\z|\\\\?/(?![^\s"\'\r\n]{0,255}?@))~',
+            $seg) ? 0 :
             strcspn($seg, $share ? "\r\n" : "/?#\\ \t\"'\r\n");
         $at = strrpos(substr($seg, 0, $end), '@');
         $parts[$j] = $at !== false ? '***:***@' . substr($seg, $at + 1) : $seg;
