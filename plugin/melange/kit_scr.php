@@ -96,7 +96,8 @@ function mel_ks_put($s, $caption)
             PluginOpenFolderActionData::caption => $caption));
 }
 
-// The error screen of description $d (see above) -> plugin_open_folder of it.
+// The error screen of description $d (see above) -> plugin_open_folder of it. Logged by its tone: ok (a success, «Лог
+// отправлен») as "kit done screen", else "kit error screen".
 /**
  * @param array<string, mixed> $d
  * @param string $caption
@@ -105,7 +106,8 @@ function mel_ks_put($s, $caption)
 function mel_ks_error($d, $caption = '')
 {
     $dlg = mel_dlg_new($d, 'error screen');
-    mel_log('kit error screen: «' . $dlg['title'] . '», ' . count($dlg['buttons']) . ' buttons');
+    $what = $dlg['tone'] === 'ok' ? 'done' : 'error';
+    mel_log("kit $what screen: «" . $dlg['title'] . '», ' . count($dlg['buttons']) . ' buttons');
     return mel_ks_put(array('look' => mel_ks_look($d), 'detail' => mel_dlg_str($d, 'detail'), 'dlg' => $dlg, 'wt' => null,
         'end' => null), $caption !== '' ? $caption : $dlg['title']);
 }
