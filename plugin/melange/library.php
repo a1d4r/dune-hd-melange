@@ -174,7 +174,8 @@ class MelLib
     /** @var list<string> */
     public static $ipc_late = array();
     // The wake of a network folder by the input being handled (mel_lib_wol_in, set by mel_handle_user_input): go - a
-    // start may wake, up - woken, down - not woken; null - not of an input, no wake.
+    // start may wake, up - woken, down - not woken; null - no input of this operation (php_server lives on: reset on
+    // every operation by MelFw::call_plugin, set anew by each input, a nested one of mel_lazy_run too), no wake.
     /** @var string|null */
     public static $wol = null;
 }

@@ -3323,6 +3323,8 @@ class MelFw extends DunePluginFw
         if ($in && isset($ctx->op_type_code))
         {
             Mel::$t0 = microtime(true);
+            // The wake of a network folder is of an input of this operation only (mel_handle_user_input sets it).
+            MelLib::$wol = null;
             // The list of the screen of the input live first: back on a list opened before another one.
             mel_list_in($ctx->op_type_code, $in);
             // Every focus move on the rows: memory only.

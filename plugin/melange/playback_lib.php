@@ -271,10 +271,11 @@ function mel_lib_play_bd($mv, $go, $url)
 // copy is not mounted and not checked (nothing there but the player sees ExFS; the shell checks none either): the
 // copy with the path of ExFS of its file (mel_lib_atv_url) at once, of a disc folder as it is (shell_url, its
 // launch_media_url), dur 0; no network folder of it now - as a copy whose mount was refused, gone 'no' when none left.
-// $wake - the action of this start (a start from a screen; null: none, lib_next under the player): the first copy
-// tried of a network folder - its server woken first, as the native card does (mel_lib_wake: wake - the action of
-// the shell, the same start after it); woken - checked as ever; not woken (action_status 0) - as a copy that does not
-// answer, unchecked. Android TV too: its native card wakes so.
+// $again - this start once more, as an action (a start from a screen; null: none, lib_next under the player): the
+// first copy tried of a network folder - its server woken first, as the native card does (mel_lib_wake: wake - the
+// action of the shell, $again after it); woken - checked as ever; not woken (action_status 0) - as a copy that does not
+// answer, unchecked. Copies before it of no network folder (USB, the internal memory) checked as ever, no wake spent
+// on them. Android TV too: its native card wakes so.
 /**
  * @param list<MelLibCopy> $copies
  * @param string $first
@@ -282,10 +283,10 @@ function mel_lib_play_bd($mv, $go, $url)
  * @param int $pos
  * @param bool $auto
  * @param list<string> $f_packs
- * @param MelAction|null $wake
+ * @param MelAction|null $again
  * @return MelLibGo
  */
-function mel_lib_start($copies, $first, $first_pos, $pos, $auto, $f_packs = array(), $wake = null)
+function mel_lib_start($copies, $first, $first_pos, $pos, $auto, $f_packs = array(), $again = null)
 {
     $left = mel_lib_copies_reg($copies);
     $want = mel_lib_ep_of($copies, $first, $f_packs);
@@ -307,8 +308,10 @@ function mel_lib_start($copies, $first, $first_pos, $pos, $auto, $f_packs = arra
             $at = $pos;
         }
         $try = array_shift($want);
-        $w = $wake ? mel_lib_wake($try, $wake) : null;
-        $wake = null;
+        $nf = $again ? mel_lib_copy_nf($try) : null;
+        $w = $nf ? mel_lib_wake($try, $nf, $again) : null;
+        if ($nf)
+            $again = null;
         if ($w)
             return array('wake' => $w);
         if ($w === false)
@@ -406,20 +409,30 @@ function mel_lib_copies_off($copies, $try)
     return $res;
 }
 
-// The wake of the server of copy $try before its start (mel_lib_start), as MovieScreen::play_local_single_file of r25:
-// of a network folder, the input may wake (MelLib::$wol go) - wake_network_folder of it (r24+; the shell checks the
-// server, sends WOL by the MAC of the folder, waits with its window), its post_action $again with wol=1; woken - null
-// (checked as ever), not woken - false. null too: no network folder, not of an input, r22 (no such action).
+// The network folder of copy $try (mel_lib_source_nf of its folder of the index); null - none (USB, the internal memory).
 /**
  * @param MelLibCopy $try
+ * @return MelLibNf|null
+ */
+function mel_lib_copy_nf($try)
+{
+    $f = isset(MelLib::$folders[$try['folder']]) ? MelLib::$folders[$try['folder']] : null;
+    return $f ? mel_lib_source_nf($f, MelLib::$nfs) : null;
+}
+
+// The wake of the server of copy $try of network folder $nf before its start (mel_lib_start), as
+// MovieScreen::play_local_single_file of r25: the input may wake (MelLib::$wol go) - wake_network_folder of it (r24+;
+// the shell checks the server, sends WOL by the MAC of the folder, waits with its window), its post_action $again with
+// wol=1; woken - null (checked as ever), not woken - false. null too: no wake of an input, r22 (no such action).
+/**
+ * @param MelLibCopy $try
+ * @param MelLibNf $nf
  * @param MelAction $again
  * @return MelAction|false|null
  */
-function mel_lib_wake($try, $again)
+function mel_lib_wake($try, $nf, $again)
 {
-    $f = isset(MelLib::$folders[$try['folder']]) ? MelLib::$folders[$try['folder']] : null;
-    $nf = $f ? mel_lib_source_nf($f, MelLib::$nfs) : null;
-    if (!$nf || MelLib::$wol === null || MelLib::$wol === 'up')
+    if (MelLib::$wol === null || MelLib::$wol === 'up')
         return null;
     if (MelLib::$wol === 'down')
     {
