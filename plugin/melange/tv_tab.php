@@ -607,7 +607,7 @@ function mel_tv_status()
 }
 
 // The JSON of rows_menu_config.json: the sub-items "Movies", "Series" and "Подборки" under "TV", the EPF of their tab
-// each (folders.json), the captions of the tabs of the catalog. Only items of type plugin with our name and a non-empty
+// each (folders.json), the captions of the tabs in POP UP of the catalog (mel_catv_strip_tabs). Only items of type plugin with our name and a non-empty
 // epf_id: an item of plugin_action_id alone next to one of epf_id crashed the shell r25 at every start
 // (knowledge base rows-menu c024-c030). '' when it can not be made.
 /**
@@ -617,14 +617,14 @@ function mel_tv_status()
 function mel_tv_menu_json($lang)
 {
     $items = array();
-    foreach (array('movie' => 'cat_movies', 'series' => 'cat_series', MEL_TV_FOLDERS => 'cat_part_folders') as $epf => $key)
+    $tabs = mel_catv_strip_tabs();
+    foreach (array('movie', 'series', MEL_TV_FOLDERS) as $epf)
     {
         $items[] = array(
             'type' => 'plugin',
             'name' => MEL_PLUGIN,
             'epf_id' => $epf,
-            // Without the no-break space at the end of cat_movies, cat_series (of the search, mel_catv_search_run).
-            'caption' => trim(str_replace("\xc2\xa0", ' ', mel_tr($lang, $key))),
+            'caption' => mel_tr($lang, $tabs["tab_$epf"][1]),
             'small_icon_url' => 'plugin_file://%' . MEL_PLUGIN . "%/img/tv_sub_$epf.png",
             'small_icon_width' => 100);
     }

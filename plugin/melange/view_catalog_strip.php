@@ -23,8 +23,8 @@ function mel_catv_strip_focusable($m)
 }
 
 // The tabs of the strip in their factory order (mel_cat_strip_tabs), id => (key of the caption on the strip, key of the
-// caption in POP UP, small icon of POP UP: "Подборки" the grey folder of the shell). Of the same tabs: the sub-items of
-// "TV" (mel_tv_menu_json).
+// caption in POP UP and of the sub-item under "TV" (mel_tv_menu_json), small icon of POP UP: "Подборки" the grey folder
+// of the shell).
 /**
  * @return array<string, array{0: string, 1: string, 2: string}>
  */
