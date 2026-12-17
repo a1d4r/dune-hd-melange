@@ -85,10 +85,10 @@ function mel_oc_strip_k($pos, $id)
 // The rows of posters of card $c (mel_cm_posters) by their ids, in their order on the page: tiles,
 // nc (before the line), cur (the index of the movie of the card, -1 for none), the title and what
 // goes grey after it. A franchise of PARTS_IN at most with similar titles: first in "s" "Части
-// франшизы и похожие" after a line; else its own row "f" ("Части франшизы · Дюна · 2 фильма")
-// and "s" "Похожие" under it. Some still asked (wait): the stubs "w" ("Части франшизы" while the
-// franchise is asked or its few parts may go in it; "Похожие" when it came with none or failed),
-// under the long franchise if it came.
+// франшизы и похожие" after a line; else its own row "f" ("Части франшизы · Дюна · 2 фильма"; of an anime with a
+// series among them "Части франшизы · Блич · 6 частей") and "s" "Похожие" under it. Some still asked (wait): the
+// stubs "w" ("Части франшизы" while the franchise is asked or its few parts may go in it; "Похожие" when it came
+// with none or failed), under the long franchise if it came.
 /**
  * @param MelOcCard $c
  * @return array<string, array{tiles: list<MelCatTile>, nc: int, cur: int, title: string, rest: string}>
@@ -106,7 +106,10 @@ function mel_oc_poster_rows($c)
             'title' => mel_tr($ui, 'card_parts_sim'), 'rest' => ''));
     if ($np > 0 && (!$short || !$m['wait']))
     {
-        $n = $np . ' ' . mel_gc_plural($ui, $np, 'card_movies');
+        $movies = true;
+        foreach ($m['parts'] as $t)
+            $movies = $movies && $t['type'] === 'movie';
+        $n = $np . ' ' . mel_gc_plural($ui, $np, $movies ? 'card_movies' : 'card_part');
         $rows['f'] = array('tiles' => $m['parts'], 'nc' => 0, 'cur' => $m['cur'], 'title' => mel_tr($ui, 'card_parts'),
             'rest' => $m['coll'] !== '' ? "{$m['coll']} · $n" : $n);
     }
@@ -114,8 +117,7 @@ function mel_oc_poster_rows($c)
         $rows['s'] = array('tiles' => $m['sim'], 'nc' => 0, 'cur' => -1, 'title' => mel_tr($ui, 'card_sim'), 'rest' => '');
     if ($m['wait'])
     {
-        $parts = $c['meta'] && $c['meta']['collection']['id'] !== '' && !isset($rows['f']) &&
-            ($np > 0 || $m['wait'][0] === 'parts');
+        $parts = !isset($rows['f']) && ($np > 0 || $m['wait'][0] === 'parts');
         $rows['w'] = array('tiles' => array(), 'nc' => 0, 'cur' => -1, 'title' => mel_tr($ui, $parts ? 'card_parts' : 'card_sim'),
             'rest' => '');
     }
@@ -239,7 +241,7 @@ function mel_oc_tile_enter($key, $c, $id, $k)
 }
 
 // The timer of card $c ($key) shown with layout $l: the next of its rows of posters asked
-// (mel_cm_posters_step, ROW_LIMIT s), the screen anew with it at the same place (its sel_state none:
+// (mel_cm_posters_step, in its limit: mel_cm_posters_limit), the screen anew with it at the same place (its sel_state none:
 // the place of the card), at the same row (mel_oc_stop_of): from the stubs to the first row that
 // came, with none to the row after them. Nothing to ask (a screen of the stubs whose card went of memory and was made
 // anew with the rows in memory, mel_oc_get): no request, the screen anew all the same, its stubs gone, no timer.
@@ -253,7 +255,8 @@ function mel_oc_load($key, $c, $l)
 {
     if (!$c['posters']['wait'])
         return mel_replace_act("card:$key", $c['tile']['name']);
-    $c['posters'] = mel_cm_posters_step($key, $c['tile'], $c['meta'], $c['posters'], MEL_CM_ROW_LIMIT, true);
+    $c['posters'] = mel_cm_posters_step($key, $c['tile'], $c['meta'], $c['posters'],
+        mel_cm_posters_limit($c['meta'], $c['posters']), true);
     if ($c['pos']['z'] === 'down')
     {
         list($list) = mel_oc_strip_list($c);
