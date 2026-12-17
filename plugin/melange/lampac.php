@@ -248,8 +248,7 @@ function mel_lp_hop_to($url, $r, $hop, $total, $t0, $base)
     if ($left < ($whole ? MEL_LP_REPLY_MIN : min(MEL_LP_REPLY_MIN, $total / 3)))
     {
         mel_lp_log("$log, no time", $base);
-        return array('', 0, array('code' => 0, 'body' => '', 'err' => 'no time', 'errno' => 0, 'hit' => false,
-            'miss' => false, 'loc' => ''));
+        return array('', 0, mel_lp_reply_fail('no time', 0));
     }
     mel_lp_log($log, $base);
     return array($to, $left, $r);
@@ -468,8 +467,8 @@ function mel_lp_json($body)
 
 // The ids the title lacks (no KinoPoisk or IMDb id, a TMDB or an IMDb one
 // known: Lampac 1.90.1 takes either; both known - both, as Lampa) by /externalids of Lampac $base: without
-// the KinoPoisk id the balancers find almost nothing. -> array(the parameters, '' or the reason of a failure: its
-// ids stay as they were). An id it sends is taken only where there is none.
+// the KinoPoisk id the balancers find almost nothing. -> array(the parameters, '' or the reason code of a failure:
+// down, http, not_lampac; its ids stay as they were). An id it sends is taken only where there is none.
 /**
  * @param string $base
  * @param MelLpTitle $p
@@ -491,10 +490,13 @@ function mel_lp_externalids($base, $p)
     $j = $r['err'] === '' && $r['code'] === 200 ? mel_lp_json($r['body']) : null;
     if ($j === null)
     {
-        // Its values "HTTP n", "not JSON" and MEL_LP_TOO_BIG are read by mel_lpv_kp_ask (online_play.php): a reply of
-        // the server, the catalog server asked; another error of curl - not.
-        $why = $r['err'] !== '' ? $r['err'] : ($r['code'] !== 200 ? "HTTP {$r['code']}" : 'not JSON');
-        mel_lp_log(sprintf('externalids: %s, %.2f s', $why, mel_lp_now() - $t), $base);
+        // Its codes are read by mel_lpv_kp_ask (online_play.php): http and not_lampac (not JSON, over the size limit) -
+        // a reply of the server, the catalog server asked; down (curl, no time) - not.
+        $why = $r['err'] === '' ? ($r['code'] !== 200 ? 'http' : 'not_lampac') :
+            ($r['err'] === MEL_LP_TOO_BIG ? 'not_lampac' : 'down');
+        $detail = $r['err'] !== '' ? $r['err'] : ($r['code'] !== 200 ? strval($r['code']) : 'not JSON');
+        mel_lp_log(sprintf('externalids: %s%s, %.2f s', $why, mel_lp_log_detail($why, $detail, ' (%s)'),
+            mel_lp_now() - $t), $base);
         return array($p, $why);
     }
     $new = mel_lp_title(array('imdb' => isset($j['imdb_id']) ? $j['imdb_id'] : '',
@@ -764,8 +766,45 @@ function mel_lp_sources($list, $have, $gone)
     return array($out, $gone);
 }
 
+// The reason and detail of a reply of Lampac refused: an error object of its JSON $j (rch, accsdb), HTTP $code not
+// 200, $j not JSON (detail 'not JSON') -> array(why, detail), null: none of these. $rch: rch is a reason of its
+// own (events: not).
+/**
+ * @param int $code
+ * @param array<mixed>|null $j
+ * @param bool $rch
+ * @return array{string, string}|null
+ */
+function mel_lp_fail($code, $j, $rch = true)
+{
+    if ($rch && is_array($j) && !empty($j['rch']))
+        return array('rch', '');
+    if (is_array($j) && !empty($j['accsdb']))
+        return array('accsdb', mel_lp_text(isset($j['msg']) ? $j['msg'] : ''));
+    if ($code !== 200)
+        return array('http', strval($code));
+    if ($j === null)
+        return array('not_lampac', 'not JSON');
+    return null;
+}
+
+// The list of sources of a reply $j of events that is a list at once (a Lampac that has no life): a list of items, an
+// empty one, or its "online" list -> array; null: not one.
+/**
+ * @param array<mixed>|null $j
+ * @return array<mixed>|null
+ */
+function mel_lp_events_list($j)
+{
+    if (!is_array($j))
+        return null;
+    if (isset($j['online']) && is_array($j['online']))
+        return $j['online'];
+    return isset($j[0]) || $j === array() ? $j : null;
+}
+
 // The reason of a reply of events that is not its list: an error object of
-// Lampac (accsdb, rch) or not JSON.
+// Lampac (accsdb) or not JSON.
 /**
  * @param MelLpReply $r
  * @param array<mixed>|null $j
@@ -777,11 +816,8 @@ function mel_lp_events_why($r, $j)
         return array('down', $r['err']);
     if ($r['code'] === 403)
         return array('forbidden', '');
-    if (is_array($j) && !empty($j['accsdb']))
-        return array('accsdb', mel_lp_text(isset($j['msg']) ? $j['msg'] : ''));
-    if ($r['code'] !== 200)
-        return array('http', strval($r['code']));
-    return array('not_lampac', $j === null ? 'not JSON' : 'no list');
+    $f = mel_lp_fail($r['code'], $j, false);
+    return $f !== null ? $f : array('not_lampac', 'no list');
 }
 
 // A new search of title $p (mel_lp_title, its ids by mel_lp_externalids) in
@@ -830,8 +866,9 @@ function mel_lp_search_start($base, $p)
         return $st;
     }
     // A list at once: a Lampac that does not know life answered without it.
-    if ($j !== null && (isset($j[0]) || $j === array() || (isset($j['online']) && is_array($j['online']))))
-        return mel_lp_search_end(mel_lp_search_add($st, isset($j['online']) ? $j['online'] : $j));
+    $list = mel_lp_events_list($j);
+    if ($list !== null)
+        return mel_lp_search_end(mel_lp_search_add($st, $list));
     // Errors and refusals: no point asking without life.
     if ($j === null || !empty($j['accsdb']))
     {
@@ -904,8 +941,9 @@ function mel_lp_search_step($st)
         $r = mel_lp_ask($st['base'], "{$st['base']}/lite/events?{$st['q']}", MEL_LP_CONNECT, (int) ceil($left),
             MEL_LP_MAX_BYTES);
         $j = $r['err'] === '' && $r['code'] === 200 ? mel_lp_json($r['body']) : null;
-        if ($j !== null && (isset($j[0]) || $j === array() || (isset($j['online']) && is_array($j['online']))))
-            return mel_lp_search_end(mel_lp_search_add($st, isset($j['online']) ? $j['online'] : $j));
+        $list = mel_lp_events_list($j);
+        if ($list !== null)
+            return mel_lp_search_end(mel_lp_search_add($st, $list));
         list($st['err'], $st['detail']) = mel_lp_events_why($r, $j);
         return mel_lp_search_end($st);
     }
@@ -1024,7 +1062,7 @@ function mel_lp_qual_best($url, $qual)
 // The reply ($code, $body) of the balancer of source $src -> array(kind: movie
 // (rows), serial (a series: not in this version, a reason), similar (Lampac
 // found several titles: skipped, counted), skip (nothing to play, reasons);
-// rows; why). A row (MelLpRow): path (mel_lp_path of the link of $src:
+// rows; why; j: its JSON, null not JSON). A row (MelLpRow): path (mel_lp_path of the link of $src:
 // "Continue" and the mark ask it again; the key has it), src (its label), voice
 // (translate, else voice_name, else name not of a quality: some balancers keep the voice there; else ''), quality (maxquality, else the quality of the
 // list), method (play: url plays; call: url gives the link, mel_lp_call),
@@ -1043,16 +1081,11 @@ function mel_lp_qual_best($url, $qual)
  */
 function mel_lp_reply($src, $code, $body, $base = '')
 {
-    $out = array('kind' => 'skip', 'rows' => array(), 'why' => array());
     $j = mel_lp_json($body);
-    if (is_array($j) && !empty($j['rch']))
-        $out['why'][] = mel_lp_why($src, 'rch');
-    else if (is_array($j) && !empty($j['accsdb']))
-        $out['why'][] = mel_lp_why($src, 'accsdb', mel_lp_text(isset($j['msg']) ? $j['msg'] : ''));
-    else if ($code !== 200)
-        $out['why'][] = mel_lp_why($src, 'http', strval($code));
-    else if ($j === null)
-        $out['why'][] = mel_lp_why($src, 'not_lampac');
+    $out = array('kind' => 'skip', 'rows' => array(), 'why' => array(), 'j' => $j);
+    $f = mel_lp_fail($code, $j);
+    if ($f !== null)
+        $out['why'][] = mel_lp_why($src, $f[0], $f[1]);
     else if (!$j || !isset($j['type']) || !isset($j['data']) || !is_array($j['data']) || !$j['data'])
         $out['why'][] = mel_lp_why($src, 'empty');
     else if ($j['type'] === 'similar')
@@ -1065,7 +1098,10 @@ function mel_lp_reply($src, $code, $body, $base = '')
     else if ($j['type'] !== 'movie')
         $out['why'][] = mel_lp_why($src, 'type', mel_lp_text(is_string($j['type']) ? $j['type'] : gettype($j['type'])));
     else
+    {
         $out = mel_lp_movie($src, $j['data'], $base);
+        $out['j'] = $j;
+    }
     return $out;
 }
 
@@ -1124,12 +1160,12 @@ function mel_lp_blocked($x)
     return false;
 }
 
-// Items $data of a reply "movie" of source $src on Lampac $base -> mel_lp_reply.
+// Items $data of a reply "movie" of source $src on Lampac $base -> mel_lp_reply (kind, rows, why, without j).
 /**
  * @param MelLpSource $src
  * @param array<mixed> $data
  * @param string $base
- * @return MelLpParsed
+ * @return array{kind: string, rows: list<MelLpRow>, why: list<MelLpWhy>}
  */
 function mel_lp_movie($src, $data, $base = '')
 {
@@ -1301,7 +1337,11 @@ function mel_lp_replies($base, $srcs, $q, $total = MEL_LP_REPLIES_MAX, $s = 0, $
             }
             $p = mel_lp_reply($src, $r['code'], $r['body'], $base);
             if ($p['kind'] === 'movie' && $s > 0)
-                $p = array('kind' => 'skip', 'rows' => array(), 'why' => array(mel_lp_why($src, 'movie')));
+            {
+                $p['kind'] = 'skip';
+                $p['rows'] = array();
+                $p['why'] = array(mel_lp_why($src, 'movie'));
+            }
             if ($p['kind'] === 'serial' && $s > 0)
             {
                 // No time of the part left for its season: when a next call of the poll has time, the reply kept for
@@ -1320,7 +1360,7 @@ function mel_lp_replies($base, $srcs, $q, $total = MEL_LP_REPLIES_MAX, $s = 0, $
                         continue;
                 }
                 $t2 = mel_lp_now();
-                $sea = mel_lp_serial($base, $src, (array) mel_lp_json($r['body']), $url, $s,
+                $sea = mel_lp_serial($base, $src, (array) $p['j'], $url, $s,
                     min(MEL_LP_REPLY_MAX, $cap - (mel_lp_now() - $t0)));
                 $p['rows'] = $sea['why'] === '' ? mel_lp_season_rows($src, $sea, $s) : array();
                 $p['why'] = $sea['why'] === '' ? array() : array(mel_lp_why($src, $sea['why'], $sea['detail']));
@@ -1776,14 +1816,27 @@ function mel_lp_q_num($q)
  */
 function mel_lp_season_reply($src, $code, $body, $url, $base = '', $s = 0)
 {
-    $p = mel_lp_reply($src, $code, $body, $base);
-    $j = mel_lp_json($body);
-    if ($p['kind'] !== 'serial' || !is_array($j))
+    return mel_lp_season_parsed($src, mel_lp_reply($src, $code, $body, $base), $url, $base, $s);
+}
+
+// The season of source $src (link $url) from the reply $p of mel_lp_reply -> MelLpSeason, why '' or the reason
+// (as mel_lp_season_reply).
+/**
+ * @param MelLpSource $src
+ * @param MelLpParsed $p
+ * @param string $url
+ * @param string $base
+ * @param int $s
+ * @return MelLpSeason
+ */
+function mel_lp_season_parsed($src, $p, $url, $base, $s)
+{
+    if ($p['kind'] !== 'serial' || !is_array($p['j']))
     {
         list($why, $detail) = mel_lp_parsed_why($p);
         return mel_lp_season_no($src, $url, $why, $detail);
     }
-    return mel_lp_season_of($src, $j, $url, $base, $s);
+    return mel_lp_season_of($src, $p['j'], $url, $base, $s);
 }
 
 // A season of source $src (link $url) that is none: no voice nor episode, reason $why, $detail.
@@ -1850,7 +1903,7 @@ function mel_lp_rjson($url)
 }
 
 // Reply $rep of link $url of source $src on Lampac $base as the season $s of a voice -> array(MelLpSeason, ''): no answer
-// down (its detail), else mel_lp_season_reply; array(null, the link of season $s, mel_lp_rjson) - a list of seasons with
+// down (its detail), else mel_lp_season_parsed; array(null, the link of season $s, mel_lp_rjson) - a list of seasons with
 // it, when $list (Rezka: a link of voice[] has no s); no such season - no_season. mel_lp_season_get (its list of seasons
 // its own: mel_lp_serial), the background (online_eps.php).
 /**
@@ -1866,14 +1919,15 @@ function mel_lp_season_rep($base, $src, $url, $rep, $s, $list)
 {
     if ($rep['err'] !== '')
         return array(mel_lp_season_no($src, $url, 'down', $rep['err']), '');
-    $j = $list && $rep['code'] === 200 ? mel_lp_json($rep['body']) : null;
+    $p = mel_lp_reply($src, $rep['code'], $rep['body'], $base);
+    $j = $list && $rep['code'] === 200 ? $p['j'] : null;
     if (isset($j['type']) && $j['type'] === 'season')
     {
         $link = mel_lp_season_link($j, $s);
         return $link !== '' ? array(null, mel_lp_rjson($link)) :
             array(mel_lp_season_no($src, $url, 'no_season', strval($s)), '');
     }
-    return array(mel_lp_season_reply($src, $rep['code'], $rep['body'], $url, $base, $s), '');
+    return array(mel_lp_season_parsed($src, $p, $url, $base, $s), '');
 }
 
 // Season link $url of source $src (mel_lp_season_link, a link of voice[]) on Lampac $base, asked
@@ -1899,15 +1953,21 @@ function mel_lp_season_get($base, $src, $url, $total = MEL_LP_REPLY_MAX, $s = 0,
     else
     {
         $r = mel_lp_ask($base, $url, min(MEL_LP_CONNECT, $each), $each, MEL_LP_MAX_BYTES);
-        $j = $list && $s > 0 && $r['err'] === '' && $r['code'] === 200 ? mel_lp_json($r['body']) : null;
-        if (isset($j['type']) && $j['type'] === 'season')
+        if ($r['err'] !== '')
+            $out = mel_lp_season_no($src, $url, 'down', $r['err']);
+        else
         {
-            mel_lp_log("season: {$src['path']}, a list of seasons by the link -> season $s", $base);
-            $out = mel_lp_serial($base, $src, $j, $url, $s, $total - (mel_lp_now() - $t0));
-            $out['via'] = $url;
-            return $out;
+            $p = mel_lp_reply($src, $r['code'], $r['body'], $base);
+            $j = $list && $s > 0 && $r['code'] === 200 ? $p['j'] : null;
+            if (isset($j['type']) && $j['type'] === 'season')
+            {
+                mel_lp_log("season: {$src['path']}, a list of seasons by the link -> season $s", $base);
+                $out = mel_lp_serial($base, $src, $j, $url, $s, $total - (mel_lp_now() - $t0));
+                $out['via'] = $url;
+                return $out;
+            }
+            $out = mel_lp_season_parsed($src, $p, $url, $base, $s);
         }
-        list($out) = mel_lp_season_rep($base, $src, $url, $r, $s, false);
     }
     mel_lp_log(sprintf('season: %s, %d voices, %d episodes%s, %.2f s', $src['path'], count($out['voices']),
         count($out['eps']), $out['why'] !== '' ? ", {$out['why']}" . mel_lp_log_detail($out['why'], $out['detail'], ' (%s)') :
@@ -2193,7 +2253,7 @@ function mel_lp_find($base, $key, $q, $s, $e, $total = MEL_LP_REPLIES_MAX)
             list($out['why'], $out['detail']) = mel_lp_parsed_why($p);
         else
         {
-            $sea = mel_lp_serial($base, $src, (array) mel_lp_json($r['body']), $url, $s, $total - (mel_lp_now() - $t0));
+            $sea = mel_lp_serial($base, $src, (array) $p['j'], $url, $s, $total - (mel_lp_now() - $t0));
             $out = mel_lp_voice_ep($base, $src, $key, $sea, $s, $e, $total - (mel_lp_now() - $t0));
         }
     }
@@ -2399,16 +2459,9 @@ function mel_lp_call($base, $url, $total = MEL_LP_CALL_MAX, $pause = MEL_LP_CALL
         $j = $r['err'] === '' ? mel_lp_json($r['body']) : null;
         $ep = $e > 0 && is_array($j) ? mel_lp_call_ep($j, $s, $e) : array('', '');
         $again = true;
-        if ($r['err'] !== '')
-            list($out['err'], $out['detail']) = array('down', $r['err']);
-        else if (is_array($j) && !empty($j['rch']))
-            list($out['err'], $out['detail'], $again) = array('rch', '', false);
-        else if (is_array($j) && !empty($j['accsdb']))
-            list($out['err'], $out['detail'], $again) = array('accsdb', mel_lp_text(isset($j['msg']) ? $j['msg'] : ''), false);
-        else if ($r['code'] !== 200)
-            list($out['err'], $out['detail']) = array('http', strval($r['code']));
-        else if ($j === null)
-            list($out['err'], $out['detail']) = array('not_lampac', 'not JSON');
+        $f = $r['err'] !== '' ? array('down', $r['err']) : mel_lp_fail($r['code'], $j);
+        if ($f !== null)
+            list($out['err'], $out['detail'], $again) = array($f[0], $f[1], $f[0] !== 'rch' && $f[0] !== 'accsdb');
         else if ($ep[0] !== '')
             list($out['err'], $out['detail'], $again) = array($ep[0], $ep[1], false);
         else if (mel_lp_str($j, 'method') !== '' && mel_lp_str($j, 'method') !== 'play')
@@ -2481,6 +2534,23 @@ function mel_lp_variant($url, $body)
     return '';
 }
 
+// A check of a link $url -> MelLpCheck: its class (stream, bad, unclear), why (MelLpWhy codes or '' for stream),
+// detail, hls, no_seek.
+/**
+ * @param string $class
+ * @param string $url
+ * @param string $why
+ * @param string $detail
+ * @param bool $hls
+ * @param bool $no_seek
+ * @return MelLpCheck
+ */
+function mel_lp_check_new($class, $url, $why, $detail = '', $hls = false, $no_seek = false)
+{
+    return array('class' => $class, 'url' => $url, 'why' => $why, 'detail' => $detail, 'hls' => $hls,
+        'no_seek' => $no_seek);
+}
+
 // The verdict of a head of a link: what $url ($code, the first bytes $body)
 // is -> array(class: stream, bad or unclear (the check tells nothing: no
 // answer), why (MelLpWhy codes: long_variant, not_hls, html, http, down;
@@ -2495,7 +2565,7 @@ function mel_lp_variant($url, $body)
  */
 function mel_lp_head_class($url, $code, $body, $hls)
 {
-    $out = array('class' => 'bad', 'url' => $url, 'why' => '', 'detail' => '', 'hls' => $hls, 'no_seek' => false);
+    $out = mel_lp_check_new('bad', $url, '', '', $hls);
     $b = ltrim(substr($body, 0, 3) === "\xEF\xBB\xBF" ? substr($body, 3) : $body);
     if ($code !== 200 && $code !== 206)
         list($out['why'], $out['detail']) = array('http', strval($code));
@@ -2535,12 +2605,10 @@ function mel_lp_check($base, $url, $total = MEL_LP_CHECK_MAX)
         $left = (int) floor($total - (mel_lp_now() - $t0));
         $stop = false;
         if (strlen($u) > MEL_LP_LINK_MAX)
-            $c = array('class' => 'bad', 'url' => $u, 'why' => 'long', 'detail' => strval(strlen($u)), 'hls' => false,
-                'no_seek' => false);
+            $c = mel_lp_check_new('bad', $u, 'long', strval(strlen($u)));
         else if ($left < MEL_LP_REPLY_MIN)
         {
-            $c = array('class' => 'unclear', 'url' => $u, 'why' => 'down', 'detail' => 'no time', 'hls' => false,
-                'no_seek' => false);
+            $c = mel_lp_check_new('unclear', $u, 'down', 'no time');
             $stop = true;
         }
         else
@@ -2556,8 +2624,7 @@ function mel_lp_check($base, $url, $total = MEL_LP_CHECK_MAX)
                 list($code, $body) = mel_http_range($u, MEL_LP_HLS_HEAD, $err, min(MEL_LP_CONNECT, $each), $each);
             }
             if ($err !== '' && $code === 0)
-                $c = array('class' => 'unclear', 'url' => $u, 'why' => 'down', 'detail' => $err, 'hls' => $hls,
-                    'no_seek' => false);
+                $c = mel_lp_check_new('unclear', $u, 'down', $err, $hls);
             else
                 $c = mel_lp_head_class($u, $code, $body, $hls);
         }
@@ -2574,8 +2641,7 @@ function mel_lp_check($base, $url, $total = MEL_LP_CHECK_MAX)
     }
     if ($unclear !== null)
         return $unclear;
-    return $first !== null ? $first : array('class' => 'bad', 'url' => '', 'why' => 'no_link', 'detail' => '',
-        'hls' => false, 'no_seek' => false);
+    return $first !== null ? $first : mel_lp_check_new('bad', '', 'no_link', '');
 }
 
 // --- The watch history.
