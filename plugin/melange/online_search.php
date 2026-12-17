@@ -688,15 +688,48 @@ function mel_lpv_result($run)
     $v['note'] = $note;
     unset($v['flt_gone']);
     $v = mel_lpv_flt_keep(mel_lpv_of_ep($v, $st['e']), $st);
-    // A filter: all unfolded (as mel_lpv_flt_set), the balancers new to the list ("Ещё N", "Источники…") too.
-    if (isset($v['flt']))
-        $v['open'] = mel_lpv_open_all($v);
+    if ($pin >= 0)
+        $v = mel_lpv_flt_show($v, $pin);
+    // A filter: the balancers new to the list unfolded (as mel_lpv_flt_set), those folded by hand kept. "Ещё N": the
+    // balancers the new rows came to unfolded (a group folded by hand shows its new rows, the cursor on them).
+    $new = array();
+    if ($run['more'] >= 0)
+    {
+        foreach ($run['poll']['at'] as $i => $a)
+        {
+            if ($a >= 0 && isset($rows[$i]))
+                $new[$rows[$i]['path']] = true;
+        }
+    }
+    else if (isset($v['flt']))
+    {
+        $old = array();
+        if (isset($st['lp']['rows']))
+        {
+            foreach ($st['lp']['rows'] as $r)
+                $old[$r['path']] = true;
+        }
+        foreach ($rows as $r)
+        {
+            if (!isset($old[$r['path']]))
+                $new[$r['path']] = true;
+        }
+    }
+    foreach (array_keys($new) as $p)
+        $v['open'][$p] = true;
     if ($pin >= 0)
     {
-        $v = mel_lpv_flt_show($v, $pin);
         // The balancer of the record unfolded, the cursor on its row; a row of a voice without the episode is hidden
         // (mel_lpv_no_e): the cursor on the nearest row of its balancer, none - on the next balancer (mel_lpv_line_at).
         $v['open'][$rows[$pin]['path']] = true;
+    }
+    // Paths of balancers gone from the rows (of searches before) dropped.
+    if (isset($v['open']))
+    {
+        $have = array();
+        foreach ($rows as $r)
+            $have[$r['path']] = true;
+        $v['open'] = array_intersect_key($v['open'], $have);
     }
     $L = mel_lpv_lines($v);
     // No row of a record nor "Ещё N": on the first line (by quality, mel_lpv_qsort, not the first row).
