@@ -103,10 +103,10 @@ function mel_pk_desc($url, $d, $lang)
 }
 
 // The panel $id of screen $url of sel_state $json, the filter $ps: «Подобрать» (pick; the filter of the wall its draft,
-// MelPk::$draft; $f a field: the cursor on it, $open its list over the panel at once) or «Сортировка» (sort: the
-// orders of the type of $ps, mel_pick_sorts, the one of $ps marked, the cursor on it; another one pick_sort after the close), the side panel of the kit over the
-// screen (mel_kp_open; the timer of the screen while a page is on its way in its record: off under the panel, back at
-// the close).
+// MelPk::$draft; $f a field: the cursor on it, $open its list over the panel at once) or «Сортировка» (sort: the orders
+// of the type of $ps, mel_pick_sorts, the one of $ps marked, the cursor on it; another one pick_sort after the close),
+// the side panel of the kit over the screen (mel_kp_open; the timer of the screen while a page is on its way in its
+// record: off under the panel, back at the close).
 /**
  * @param string $url
  * @param string $json
@@ -163,11 +163,12 @@ function mel_pk_draft_set($d, $f, $ids)
     return $f !== 'type' || $n['type'] === $first ? $n : null;
 }
 
-// The inputs of the panels of screen $url of state $p (mel_pk_parse; its sel_state $json; the filter of
-// now $ps): pick_live - a change of field $in->f of «Подобрать» ($in->kp_on): the draft so, the values of the fields
-// anew (mel_kp_renew), no request; pick_shut - the panel closed: its draft (none: $ps); pick_panel_reset - the
-// draft with no condition, the type and the order kept; pick_sort - the order $in->s (not of the type of $ps, mel_pick_sorts: nothing),
-// the focus on its button (by its id). The last three through mel_pk_apply (the same filter as the wall: nothing), the draft gone.
+// The inputs of the panels of screen $url of state $p (mel_pk_parse; its sel_state $json; the filter of now $ps):
+// pick_live - a change of field $in->f of «Подобрать» ($in->kp_on): the draft so, the values of the fields anew
+// (mel_kp_renew), no request; pick_shut - the panel closed: its draft (none: $ps); pick_panel_reset - the draft with no
+// condition, the type and the order kept; pick_sort - the order $in->s (not of the type of $ps, mel_pick_sorts:
+// nothing), the focus on its button (by its id). The last three through mel_pk_apply (the same filter as the wall:
+// nothing), the draft gone.
 /**
  * @param string $url
  * @param array{MelCvState, string, string} $p

@@ -142,8 +142,9 @@ function mel_pick_pick($have, $opts)
 
 // The state of $j (pick.json decoded, any value): each field of its own - a value not of its table dropped (a genre,
 // a country, a year), the default of the field (a type not of the five - the movies, an order - by rating, by box
-// office of a series type too: mel_pick_sorts); the genres by the table of the type of the address; the years of a pick.json before their checks (one code, '' none) a list of
-// one, of none, those of a list one span (mel_pick_y_fill: the middle filled). $dropped: the fields not taken as they were, for the log ('' none).
+// office of a series type too: mel_pick_sorts); the genres by the table of the type of the address; the years of a
+// pick.json before their checks (one code, '' none) a list of one, of none, those of a list one span (mel_pick_y_fill:
+// the middle filled). $dropped: the fields not taken as they were, for the log ('' none).
 /**
  * @param mixed $j
  * @param string $dropped
@@ -191,26 +192,6 @@ function mel_pick_norm($j, &$dropped)
             $bad[] = $k;
     }
     $dropped = implode(', ', $bad);
-    return $ps;
-}
-
-// The state $ps of the type $type (mel_pick_types; another - $ps as it is): of another type of the address the genres
-// not in its table go, an order not of the type (by box office of a series type, mel_pick_sorts) is by rating (owner
-// 14.12.2026: by rating back at the movies too); the years, the rating, the countries and another order stay.
-/**
- * @param MelPickState $ps
- * @param string $type
- * @return MelPickState
- */
-function mel_pick_retype($ps, $type)
-{
-    $types = mel_pick_types();
-    if (!isset($types[$type]))
-        return $ps;
-    $ps['type'] = $type;
-    $ps['g'] = mel_pick_pick($ps['g'], mel_pick_genres($types[$type]['addr']));
-    if (!in_array($ps['s'], mel_pick_sorts($type), true))
-        $ps['s'] = 'rate';
     return $ps;
 }
 
