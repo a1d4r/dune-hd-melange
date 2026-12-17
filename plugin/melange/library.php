@@ -78,6 +78,9 @@ if (!defined('MEL_LIB_HERE_TEST'))
 // budget of the operation; past them the length is unknown.
 if (!defined('MEL_LIB_MKV_MS'))
     define('MEL_LIB_MKV_MS', 1000);
+// A start from a screen wakes the server of a network folder first (mel_lib_wake); tests of the rest define false.
+if (!defined('MEL_LIB_WAKE'))
+    define('MEL_LIB_WAKE', true);
 // The script of the check (sh -c, POSIX: bash, dash, mksh, busybox ash): 1 or 0 for a file at $MEL_P to $MEL_R, renamed
 // there whole; of no file with $MEL_M set (the root of the mount of a storage), two more digits: test -d and test -r of
 // it (builtins: no process more); with $MEL_B set, of a file there then its first 64 KB to $MEL_R.b (dd: head -c is not
@@ -170,6 +173,10 @@ class MelLib
     // The answers of commands not answered in time (mel_lib_mount_ipc): removed when they come, by the next command.
     /** @var list<string> */
     public static $ipc_late = array();
+    // The wake of a network folder by the input being handled (mel_lib_wol_in, set by mel_handle_user_input): go - a
+    // start may wake, up - woken, down - not woken; null - not of an input, no wake.
+    /** @var string|null */
+    public static $wol = null;
 }
 
 // --- Reads.

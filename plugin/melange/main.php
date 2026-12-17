@@ -3173,6 +3173,7 @@ function mel_handle_user_input($in)
     $control = isset($in->control_id) ? $in->control_id : null;
     if ($handler !== 'aio')
         return null;
+    MelLib::$wol = mel_lib_wol_in($in);
     // A key or the tick of a screen under its open overlay: not done, before any work on it (the gate, kit_ovl.php);
     // nor an own input the map does not have under its wait window (mel_scr_under).
     if (mel_ovl_under($in) || mel_scr_under($in, $control))

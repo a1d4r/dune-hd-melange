@@ -271,6 +271,10 @@ function mel_lib_play_bd($mv, $go, $url)
 // copy is not mounted and not checked (nothing there but the player sees ExFS; the shell checks none either): the
 // copy with the path of ExFS of its file (mel_lib_atv_url) at once, of a disc folder as it is (shell_url, its
 // launch_media_url), dur 0; no network folder of it now - as a copy whose mount was refused, gone 'no' when none left.
+// $wake - the action of this start (a start from a screen; null: none, lib_next under the player): the first copy
+// tried of a network folder - its server woken first, as the native card does (mel_lib_wake: wake - the action of
+// the shell, the same start after it); woken - checked as ever; not woken (action_status 0) - as a copy that does not
+// answer, unchecked. Android TV too: its native card wakes so.
 /**
  * @param list<MelLibCopy> $copies
  * @param string $first
@@ -278,9 +282,10 @@ function mel_lib_play_bd($mv, $go, $url)
  * @param int $pos
  * @param bool $auto
  * @param list<string> $f_packs
+ * @param MelAction|null $wake
  * @return MelLibGo
  */
-function mel_lib_start($copies, $first, $first_pos, $pos, $auto, $f_packs = array())
+function mel_lib_start($copies, $first, $first_pos, $pos, $auto, $f_packs = array(), $wake = null)
 {
     $left = mel_lib_copies_reg($copies);
     $want = mel_lib_ep_of($copies, $first, $f_packs);
@@ -302,6 +307,17 @@ function mel_lib_start($copies, $first, $first_pos, $pos, $auto, $f_packs = arra
             $at = $pos;
         }
         $try = array_shift($want);
+        $w = $wake ? mel_lib_wake($try, $wake) : null;
+        $wake = null;
+        if ($w)
+            return array('wake' => $w);
+        if ($w === false)
+        {
+            $slow = true;
+            $left = mel_lib_copies_but($left, $try, true);
+            $want = mel_lib_copies_but($want, $try, true);
+            continue;
+        }
         // An episode: the markers by the length of its MKV (a movie has none).
         $mkv = $try['e'] > 0;
         $need = (int) (MEL_LIB_HERE_S + ($mkv ? ceil(MEL_LIB_MKV_MS / 1000) : 0));
@@ -388,6 +404,51 @@ function mel_lib_copies_off($copies, $try)
             $res[] = $c;
     }
     return $res;
+}
+
+// The wake of the server of copy $try before its start (mel_lib_start), as MovieScreen::play_local_single_file of r25:
+// of a network folder, the input may wake (MelLib::$wol go) - wake_network_folder of it (r24+; the shell checks the
+// server, sends WOL by the MAC of the folder, waits with its window), its post_action $again with wol=1; woken - null
+// (checked as ever), not woken - false. null too: no network folder, not of an input, r22 (no such action).
+/**
+ * @param MelLibCopy $try
+ * @param MelAction $again
+ * @return MelAction|false|null
+ */
+function mel_lib_wake($try, $again)
+{
+    $f = isset(MelLib::$folders[$try['folder']]) ? MelLib::$folders[$try['folder']] : null;
+    $nf = $f ? mel_lib_source_nf($f, MelLib::$nfs) : null;
+    if (!$nf || MelLib::$wol === null || MelLib::$wol === 'up')
+        return null;
+    if (MelLib::$wol === 'down')
+    {
+        mel_log("library: wake folder {$try['folder']}: not woken");
+        return false;
+    }
+    if (!MEL_LIB_WAKE || !defined('WAKE_NETWORK_FOLDER_ACTION_ID') || !class_exists('WakeNetworkFolderActionData'))
+        return null;
+    mel_log("library: wake folder {$try['folder']} -> wake_network_folder");
+    $again[GuiAction::params]['wol'] = '1';
+    return array(
+        GuiAction::handler_string_id => WAKE_NETWORK_FOLDER_ACTION_ID,
+        GuiAction::data => array(WakeNetworkFolderActionData::folder_id => $nf['id'],
+            WakeNetworkFolderActionData::post_action => $again));
+}
+
+// MelLib::$wol of input $in: go - none of a wake (wol); of the post_action of one - down by action_status 0, else up
+// (none given too: the start checks the copy as ever). Logged then.
+/**
+ * @param stdClass $in
+ * @return string
+ */
+function mel_lib_wol_in($in)
+{
+    if (!isset($in->wol))
+        return 'go';
+    $st = isset($in->action_status) ? strval($in->action_status) : '';
+    mel_log('library: wake: action_status ' . ($st === '' ? 'none' : $st));
+    return $st === '0' ? 'down' : 'up';
 }
 
 // H, the card of the history of a movie with copies on the disk: its card of the Dune $dune_id, else its movie $y of the
@@ -762,7 +823,7 @@ function mel_lib_resume_ep($mv, $m, $r, $lang, &$se, $retry = null)
 // the copies left - the own card of the title and the window W2 of them over it (mel_lib_win_card; owner 1 (б)), no own
 // card (no id of the title, or its card has none of them) - the first there of them in their order from $pos (as under
 // the player); none - mel_lib_gone (the disk did not answer - with "Повторить": $retry, the same play_action; its copy
-// picked in the own card - "Повторить" of the card).
+// picked in the own card - "Повторить" of the card); a network folder to wake first - the wake, then $retry.
 /**
  * @param MelMovie $mv
  * @param list<MelLibCopy> $copies
@@ -778,14 +839,16 @@ function mel_lib_resume_ep($mv, $m, $r, $lang, &$se, $retry = null)
 function mel_lib_resume_go($mv, $copies, $first, $first_pos, $pos, $lang, $ep = null, $f_packs = array(),
     $retry = null)
 {
-    $go = mel_lib_start($copies, $first, $first_pos, $pos, false, $f_packs);
+    $go = mel_lib_start($copies, $first, $first_pos, $pos, false, $f_packs, $retry);
     if (isset($go['pick']))
     {
         $a = mel_lib_win_card($mv, $go['pick'], $ep ? $ep['q'] : -1, $ep ? $ep['e'] : -1);
         if ($a)
             return $a;
-        $go = mel_lib_start($go['pick'], '', $pos, $pos, true, $f_packs);
+        $go = mel_lib_start($go['pick'], '', $pos, $pos, true, $f_packs, $retry);
     }
+    if (isset($go['wake']))
+        return $go['wake'];
     if (isset($go['copy']))
         return mel_lib_play($mv, $go, $lang, $ep);
     $why = isset($go['gone']) ? $go['gone'] : 'no';
