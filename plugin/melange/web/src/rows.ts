@@ -348,7 +348,7 @@ export function setupRows(page: Page, api: Api, changed: () => void): void {
       state = "here";
       // The field by the rows of the server (a row it moved: its new key), the field itself as it is till a change.
       const { rows, stale } = result.data,
-        value = result.data.chosen ?? field.value;
+        value = result.data.value ?? field.value;
       for (const row of rows) rowOf.set(row.key, row);
       if (stale) show(status, "warn", [texts.rowsStale]);
       else status.textContent = "";
