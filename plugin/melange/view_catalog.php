@@ -3023,9 +3023,10 @@ function mel_catv_strip_enter($id, $from, $up = false)
         return mel_cv_open($from);
     if ($id === 'tab_pick')
         return mel_pk_open($from);
-    $tab = strval(substr($id, strlen('tab_')));
-    if (!in_array($tab, array('movie', 'series', 'folders'), true))
+    $tabs = mel_catv_strip_tabs();
+    if (!isset($tabs[$id]))
         return null;
+    $tab = strval(substr($id, strlen('tab_')));
     $url = $tab === 'folders' ? MEL_CATV_FOLDERS : mel_catv_main_url($tab);
     if (mel_tv_is_from($from))
         return mel_catv_open_act($url, '%tr%plugin_caption');

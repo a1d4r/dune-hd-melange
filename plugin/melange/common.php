@@ -1160,6 +1160,15 @@ function mel_cat_rows_ok($v)
     return $keys ? array_keys($keys) : null;
 }
 
+// The tabs of the strip on top of the catalog in the factory order (their captions and icons: mel_catv_strip_tabs).
+/**
+ * @return list<string>
+ */
+function mel_cat_strip_tabs()
+{
+    return array('tab_movie', 'tab_series', 'tab_folders');
+}
+
 // The parts of the strip on top of the catalog (mel_catv_strip_rows) in the order of the factory strip: the tabs, then
 // the icons (mel_catv_strip_icons, those that come and go too). A new part goes here at its place.
 /**
@@ -1167,8 +1176,18 @@ function mel_cat_rows_ok($v)
  */
 function mel_cat_strip_ids()
 {
-    return array('tab_movie', 'tab_series', 'tab_folders', 'tab_continue', 'tab_mylist', 'tab_ts', 'tab_coll', 'tab_pick',
-        'tab_search', 'tab_setup');
+    return array_merge(mel_cat_strip_tabs(), array('tab_continue', 'tab_mylist', 'tab_ts', 'tab_coll', 'tab_pick', 'tab_search',
+        'tab_setup'));
+}
+
+// The choice $s of the strip leaves a tab shown (the strip keeps one at least): a tab not in the order is shown too.
+/**
+ * @param MelStrip $s
+ * @return bool
+ */
+function mel_cat_strip_has_tab($s)
+{
+    return (bool) array_diff(mel_cat_strip_tabs(), $s['off']);
 }
 
 // cat_strip of settings.json -> the choice of the strip: order - ids of mel_cat_strip_ids in the order chosen (an id not
@@ -1194,7 +1213,7 @@ function mel_cat_strip_ok($v)
             $out[$k][] = $id;
         }
     }
-    return array_diff(array_slice($ids, 0, 3), $out['off']) ? $out : null;
+    return mel_cat_strip_has_tab($out) ? $out : null;
 }
 
 // Why the settings.json at $f is not read, '' if it is: not readable - with

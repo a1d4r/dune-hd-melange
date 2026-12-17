@@ -18,6 +18,20 @@ function mel_catv_strip_focusable($m)
         GCompFocusableDef::background_url => null);
 }
 
+// The tabs of the strip in their factory order (mel_cat_strip_tabs), id => (key of the caption on the strip, key of the
+// caption in POP UP, small icon of POP UP: "Подборки" the grey folder of the shell). Of the same tabs: the sub-items of
+// "TV" (mel_tv_menu_json).
+/**
+ * @return array<string, array{0: string, 1: string, 2: string}>
+ */
+function mel_catv_strip_tabs()
+{
+    return array(
+        'tab_movie' => array('cat_tab_movies', 'cat_part_movies', MEL_CATV_ICONS . 'movies_small.png'),
+        'tab_series' => array('cat_tab_series', 'cat_part_series', MEL_CATV_ICONS . 'tv_small.png'),
+        'tab_folders' => array('cat_tab_folders', 'cat_part_folders', MEL_CATV_ICONS . 'menu_folder_small.png'));
+}
+
 // The icons of the strip in its order, id => (key of the caption, picture, alpha), for the strip and its
 // items of POP UP (mel_catv_menu). Their glyphs 48x48 at 8, 8 of the PNG; grey #AAAAAA as the
 // native ones: the magnifier is white at most (alpha 170), the clock #F8F8F8 (alpha 175), the gear
@@ -62,27 +76,34 @@ function mel_catv_strip_order()
     return $out;
 }
 
-// The parts the strip shows, in its order (mel_catv_strip_order): array(the tabs, the icons). Not shown: those hidden
-// (cat_strip) and the icons not on the strip now (mel_catv_strip_icons); those keep their place in the order.
+// The tabs the strip shows, in its order (mel_catv_strip_order): not those hidden (cat_strip). No icon read
+// (mel_catv_strip_icons reads the index of the library).
 /**
- * @return array{list<string>, list<string>}
+ * @return list<string>
+ */
+function mel_catv_strip_tabs_shown()
+{
+    $s = Mel::$settings['cat_strip'];
+    return array_values(array_diff(array_intersect(mel_catv_strip_order(), mel_cat_strip_tabs()), $s !== null ? $s['off'] : array()));
+}
+
+// The parts the strip shows, in its order: array(the tabs, mel_catv_strip_tabs_shown; the icons, id => as of
+// mel_catv_strip_icons). Not shown: those hidden (cat_strip) and the icons not on the strip now; those keep their place
+// in the order.
+/**
+ * @return array{list<string>, array<string, array{0: string, 1: string, 2: int}>}
  */
 function mel_catv_strip_layout()
 {
-    $tabs = array_slice(mel_cat_strip_ids(), 0, 3);
-    $icons = mel_catv_strip_icons();
+    $all = mel_catv_strip_icons();
     $off = Mel::$settings['cat_strip'] !== null ? Mel::$settings['cat_strip']['off'] : array();
-    $out = array(array(), array());
+    $icons = array();
     foreach (mel_catv_strip_order() as $id)
     {
-        if (in_array($id, $off, true))
-            continue;
-        if (in_array($id, $tabs, true))
-            $out[0][] = $id;
-        elseif (isset($icons[$id]))
-            $out[1][] = $id;
+        if (isset($all[$id]) && !in_array($id, $off, true))
+            $icons[$id] = $all[$id];
     }
-    return $out;
+    return array(mel_catv_strip_tabs_shown(), $icons);
 }
 
 // The strip of the main screen of the tab $tab: its title row, a focusable row of GComps and a
@@ -100,14 +121,14 @@ function mel_catv_strip_rows($tab, $lang)
 {
     $defs = array();
     $items = array();
-    list($shown, $shown_icons) = mel_catv_strip_layout();
-    $keys = array('tab_movie' => 'cat_tab_movies', 'tab_series' => 'cat_tab_series', 'tab_folders' => 'cat_tab_folders');
+    list($shown, $icons) = mel_catv_strip_layout();
+    $tabs = mel_catv_strip_tabs();
     // A label of 38 px is 38 high, the caps from 6 down to the baseline at 33: the baseline at
     // 83, ~150 of the screen as the native menu. The first tab at 128, the next 46 px right of the box of the one
     // before, the words ~50 apart as in the native menu, in any language.
     foreach ($shown as $k => $id)
     {
-        $caption = mel_tr($lang, $keys[$id]);
+        $caption = mel_tr($lang, $tabs[$id][0]);
         $geom = $k === 0 ? mel_gc_at(-1, -1, 128, 50) : mel_gc_geom(-1, -1, mel_gc_next_right(46));
         $def = mel_gc_ttf($id, $geom, $caption, MEL_CATV_TAB_PX, $id === "tab_$tab" ? MEL_CATV_TITLE_COLOR : MEL_CATV_TEXT_COLOR);
         $def[GComponentDef::focusable_def] = mel_catv_strip_focusable(array(16, 4, 16, 8));
@@ -121,10 +142,6 @@ function mel_catv_strip_rows($tab, $lang)
         $defs[] = mel_gc_rect(mel_gc_geom(0, 4, mel_gc_align(0, 36, true, false, 0, 0, 0, 0, "tab_$tab")), MEL_CATV_UNDERLINE);
     // The icons (mel_catv_strip_icons) 75 apart as the native ones, from the right: the last one
     // ends at 1660, its frame at 1670.
-    $all = mel_catv_strip_icons();
-    $icons = array();
-    foreach ($shown_icons as $id)
-        $icons[$id] = $all[$id];
     $i = 0;
     $n = count($icons);
     foreach ($icons as $id => $t)
@@ -167,8 +184,8 @@ function mel_catv_strip_rows($tab, $lang)
 }
 
 // The parts of the strip as items of POP UP of the screen $from, each as ENTER on it (cat_part, mel_catv_strip_enter):
-// the tabs with icons of their own ("Подборки" the grey folder of the shell), then the icons of the strip
-// (mel_catv_strip_icons) -> part id => item.
+// the tabs with icons of their own (mel_catv_strip_tabs), then the icons of the strip (mel_catv_strip_icons) -> part
+// id => item.
 /**
  * @param string $from
  * @param string $lang
@@ -176,11 +193,11 @@ function mel_catv_strip_rows($tab, $lang)
  */
 function mel_catv_part_items($from, $lang)
 {
-    $parts = array_merge(
-        array('tab_movie' => array('cat_part_movies', MEL_CATV_ICONS . 'movies_small.png'),
-            'tab_series' => array('cat_part_series', MEL_CATV_ICONS . 'tv_small.png'),
-            'tab_folders' => array('cat_part_folders', MEL_CATV_ICONS . 'menu_folder_small.png')),
-        mel_catv_strip_icons());
+    $parts = array();
+    foreach (mel_catv_strip_tabs() as $id => $t)
+        $parts[$id] = array($t[1], $t[2]);
+    foreach (mel_catv_strip_icons() as $id => $t)
+        $parts[$id] = array($t[0], $t[1]);
     $out = array();
     foreach ($parts as $id => $p)
     {
