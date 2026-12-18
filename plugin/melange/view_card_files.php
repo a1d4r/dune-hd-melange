@@ -242,7 +242,8 @@ function mel_cf_win_src($fid, $dir, $ui)
 // some - the window of them over the screen of the card (by its record at that place, mel_oc_scr_of), the cursor on the
 // file of the episode the card offers (mel_cf_win_at); none now - the message of a file gone (mel_cf_gone). The lines
 // of its list (rows): the files in their order; in several folders (folder of the index and dir of the file) before
-// each run of the files of one folder its head (heads: the line -> dir of that run). The top: the line of the cursor
+// each run of the files of one folder its head (heads: the line -> dir of that run; labels: the line -> its label,
+// mel_cf_win_labels, made once here for the lines and the facts to read). The top: the line of the cursor
 // in the first page - 0, else that line in the middle of the page (the last page full). Logged: the groups, the file
 // of the cursor.
 /**
@@ -295,8 +296,9 @@ function mel_cf_win_open($key, $c, $l, $pos)
     $cw = array('items' => $items, 'rows' => $rows, 'heads' => $heads, 'at' => $at, 'top' => $at < MEL_CF_WIN_VIS ? 0 :
         min($at - intval(MEL_CF_WIN_VIS / 2), $nr - MEL_CF_WIN_VIS), 'ui' => $c['ui'], 'facts' =>
         mel_clean($c['tile']['name']) . " \xC2\xB7 " . str_replace('{n}', strval($n), mel_gc_plural($c['ui'], $n,
-        'lib_files_count')), 'col' => $col, 'se_w' => $sew, 'marked' => $marked, 'w' => 0);
+        'lib_files_count')), 'col' => $col, 'se_w' => $sew, 'marked' => $marked, 'w' => 0, 'labels' => array());
     $cw['w'] = mel_cf_win_w($cw, $fit);
+    $cw['labels'] = mel_cf_win_labels($cw);
     mel_log("card: own $key: the window of the files, " . ($heads ? count($dirs) . ' folders, ' . count($heads) .
         ' groups' : 'one folder') . ', the cursor at ' . ($rows[$at] + 1));
     return mel_ovl_open(mel_oc_scr_of($key, $c, $l, $pos), array('cf' => $cw), mel_ovl_pick_map('cf_key', $key),
@@ -448,7 +450,7 @@ function mel_cf_win_line($cw, $i, $l)
 }
 
 // Line $k of the list of window $cw (rows) of its list $l: a file - mel_cf_win_line; a head - MelKit::pick_head, the
-// icon k_icon_folder, the folder of its group (mel_cf_win_dir), the rule cf_rule<k> over it after the lines of
+// icon k_icon_folder, the label of its group (labels), the rule cf_rule<k> over it after the lines of
 // another group (none over line 0).
 /**
  * @param MelCfWin $cw
@@ -460,37 +462,40 @@ function mel_cf_win_row($cw, $k, $l)
 {
     if ($cw['rows'][$k] >= 0)
         return mel_cf_win_line($cw, $cw['rows'][$k], $l);
-    return MelKit::pick_head('k_icon_folder', mel_cf_win_dir($cw, $cw['heads'][$k], $l), $k > 0 ? MEL_CF_WIN . "_rule$k" :
+    return MelKit::pick_head('k_icon_folder', $cw['labels'][$k], $k > 0 ? MEL_CF_WIN . "_rule$k" :
         '', $l);
 }
 
-// Folder $dir to show in window $cw of list $l - a head of a group, the facts (MEL_K_PX_SECONDARY): mel_lib_dir_label
-// as wide as the label of a head (MelKit::pick_head_w: the text of a line less the icon of a group and the gap). Cut
-// as that of another head of the window (reviewer 18.12.2026: labels told apart by their start, "server1 movies/<dir>"
-// and "server2 movies/<dir>", "X" and "X/X") - its start kept instead (mel_lib_dir_head).
+// The labels of the heads of window $cw (heads), the line -> its label, made at its open (mel_cf_win_open) for the
+// heads and the facts (MEL_K_PX_SECONDARY): mel_lib_dir_label as wide as the label of a head (MelKit::pick_head_w of
+// mel_cf_win_list: the text of a line less the icon of a group and the gap). Cut as that of a head of another folder
+// (reviewer 18.12.2026: labels told apart by their start, "server1 movies/<dir>" and "server2 movies/<dir>", "X" and
+// "X/X") - its start kept instead (mel_lib_dir_head).
 /**
  * @param MelCfWin $cw
- * @param string $dir
- * @param MelKitList $l
- * @return string
+ * @return array<int, string>
  */
-function mel_cf_win_dir($cw, $dir, $l)
+function mel_cf_win_labels($cw)
 {
-    $w = MelKit::pick_head_w($l);
-    $s = mel_lib_dir_label($dir, MEL_K_PX_SECONDARY, $w);
-    if ($s === $dir)
-        return $s;
-    foreach ($cw['heads'] as $o)
+    $w = MelKit::pick_head_w(mel_cf_win_list($cw));
+    $end = array();
+    $dirs = array();
+    foreach ($cw['heads'] as $k => $d)
     {
-        if ($o !== $dir && mel_lib_dir_label($o, MEL_K_PX_SECONDARY, $w) === $s)
-            return mel_lib_dir_head($dir, MEL_K_PX_SECONDARY, $w);
+        $end[$k] = mel_lib_dir_label($d, MEL_K_PX_SECONDARY, $w);
+        $dirs[$end[$k]][$d] = 1;
     }
-    return $s;
+    $out = array();
+    foreach ($end as $k => $s)
+        $out[$k] = $s !== $cw['heads'][$k] && count($dirs[$s]) > 1 ? mel_lib_dir_head($cw['heads'][$k],
+            MEL_K_PX_SECONDARY, $w) : $s;
+    return $out;
 }
 
-// Folder $dir at $px wider than $w, its start kept (mel_cf_win_dir: labels of an end alike): its first folder and "/"
-// - whole when within half of $w, else cut in the middle to it (mel_lib_cut_mid, no_head) - then the rest cut in the
-// middle in the room left; no "/" - the folder cut in the middle.
+// Folder $dir at $px wider than $w, its start kept (mel_cf_win_labels: labels of an end alike): its first folder and
+// "/" - whole when it fits in what the rest whole leaves (and "/" before it), at least half of $w, else cut in the
+// middle to that (mel_lib_cut_mid, no_head; reviewer 18.12.2026: a short rest, the first folders that differ in the
+// middle kept apart) - then the rest cut in the middle in the room left; no "/" - the folder cut in the middle.
 /**
  * @param string $dir
  * @param int $px
@@ -503,8 +508,10 @@ function mel_lib_dir_head($dir, $px, $w)
     if ($q === false)
         return mel_lib_cut_mid($dir, $px, $w, true);
     $sl = MelKit::w('/', $px);
-    $head = mel_lib_cut_mid(substr($dir, 0, $q), $px, intval($w / 2) - $sl, true) . '/';
-    return $head . mel_lib_cut_mid(strval(substr($dir, $q + 1)), $px, $w - MelKit::w($head, $px), true);
+    $rest = strval(substr($dir, $q + 1));
+    $head = mel_lib_cut_mid(substr($dir, 0, $q), $px, max(intval($w / 2), $w - MelKit::w('/' . $rest, $px)) - $sl,
+        true) . '/';
+    return $head . mel_lib_cut_mid($rest, $px, $w - MelKit::w($head, $px), true);
 }
 
 // Folder $dir (folders with "/" between them: dir of a line of the window «Файлы на диске») at $px (the font of the
@@ -538,7 +545,7 @@ function mel_lib_dir_label($dir, $px, $w)
 
 // The line under the title of window $cw: groups (heads), more lines than MEL_CF_WIN_VIS (the list scrolls) and the
 // list moved from its start (top > 0: the head of the first group out of sight; owner 18.12.2026, p. 10) - the folder
-// of the line top (a head: its folder; a file: dir of it) shown (mel_cf_win_dir), with the icon k_icon_folder, as the
+// of the line top (the label of its group: of the head at it or above it, labels), with the icon k_icon_folder, as the
 // head of the group pinned (owner 18.12.2026, D): anew with the top, not with the cursor; else «<title> · 14 файлов», no
 // icon. -> array(the text, the icon: '' none).
 /**
@@ -549,9 +556,13 @@ function mel_cf_win_facts($cw)
 {
     if (!$cw['heads'] || count($cw['rows']) <= MEL_CF_WIN_VIS || $cw['top'] === 0)
         return array($cw['facts'], '');
-    $t = $cw['top'];
-    return array(mel_cf_win_dir($cw, isset($cw['heads'][$t]) ? $cw['heads'][$t] : $cw['items'][$cw['rows'][$t]]['dir'],
-        mel_cf_win_list($cw)), 'k_icon_folder');
+    $g = 0;
+    foreach (array_keys($cw['labels']) as $k)
+    {
+        if ($k <= $cw['top'])
+            $g = $k;
+    }
+    return array($cw['labels'][$g], 'k_icon_folder');
 }
 
 // The components of window $cw, the children of the slot of the overlay: the shade cf_dim and the window cf_win of
