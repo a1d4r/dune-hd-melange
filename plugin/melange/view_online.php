@@ -37,6 +37,11 @@ class MelLpv
     // not asked again. Memory only.
     /** @var array<string, bool> */
     public static $kp_miss = array();
+    // When the catalog server failed to give the KinoPoisk id (net, timeout; mel_lpv_kp_meta), 0: it did not. The
+    // searches within MEL_CATV_DOWN_S s do not wait for it again (mel_lpv_kp_is_down); MelCat::$down is not set: the
+    // rows of the catalog stay. A reply of the server (not net, timeout) clears it. Memory only.
+    /** @var int */
+    public static $kp_down = 0;
     // The season of the last start of an episode (online_play.php): the dune id of its card (a key of
     // a voice is the same for two series), its key (mel_lp_season_key), s, the row of the voice, the
     // season in it (MelLpSeason), the id of the profile of Lampac ('' none: one of another server does not fit) - the
