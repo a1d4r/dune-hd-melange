@@ -530,10 +530,11 @@ function mel_ts_ep_sure($files, $keys, $s)
 }
 
 // The name of file $path, the one AIOStreams chose for S$s E$e of an anime
-// numbered on (its number of the meta $n), names no other episode: no episode in
-// it (mel_ts_ep_any), S$s E$e, or $n with no season or season 1. Not
-// "One Piece - 032.mkv" for S21E32, the 923rd. A season in the number leading the
-// name (mel_ts_eps_lead_season) is not read here: mel_ts_pick does not ask this of
+// numbered on (its number of the meta $n; for a tail episode -$n, its number of
+// the card), names no other episode: no episode in it (mel_ts_ep_any), S$s E$e,
+// or that number with no season or season 1. Not "One Piece - 032.mkv" for
+// S21E32, the 923rd. A season in the number leading the name
+// (mel_ts_eps_lead_season) is not read here: mel_ts_pick does not ask this of
 // the files it found for the episode by a season in the name, only of the rest.
 /**
  * @param string $path
@@ -545,7 +546,8 @@ function mel_ts_ep_sure($files, $keys, $s)
 function mel_ts_name_ok($path, $s, $e, $n)
 {
     $ep = mel_ts_ep_any($path);
-    return !$ep || ($ep[0] === $s && $ep[1] === $e) || (($ep[0] === null || $ep[0] === 1) && $ep[1] === $n) ||
+    $num = $n < 0 ? -$n : $n;
+    return !$ep || ($ep[0] === $s && $ep[1] === $e) || (($ep[0] === null || $ep[0] === 1) && $ep[1] === $num) ||
         ($ep[0] === null && $ep[1] === $e && mel_ts_one_season(mel_ts_basename(mel_ts_dirname($path))) === $s);
 }
 
@@ -560,8 +562,10 @@ function mel_ts_name_ok($path, $s, $e, $n)
 // or "1-21 сезон" is another episode, mel_cin_wrong), else by that number in
 // season 1 (an old pack of the absolute numbering "1-990", "S01-S21/923.mkv").
 // An episode of the tail of another title ($n < 0, its pair S$s E$e): the pair,
-// or its number of the card -$n with no season or season 1 (mel_has_ep); the
-// file named by AIOStreams only if its name has no other episode (mel_ts_name_ok).
+// sure only with its season in the name or in the folder, else its number of the
+// card -$n with no season or season 1 (mel_has_ep); the pair by a number with no
+// season only if there is none; the file named by AIOStreams only if its name
+// has no other episode (mel_ts_name_ok).
 /**
  * @param list<MelTsFile> $files
  * @param MelRow $r
@@ -584,10 +588,18 @@ function mel_ts_pick($files, $r, $s, $e, $one_season = false, $n = 0, $card_s = 
     $q = $s;
     if ($n < 0 && $e > 0)
     {
-        if (!$eps)
+        // The pair is sure with its season in the name or in the folder; else the
+        // number of the card -$n first, the pair by a number with no season if none.
+        if ($level === 0 && !($eps && mel_ts_dir_season($files[$eps[0]]['path'], $s)))
         {
+            $pair = array($eps, $level);
             list($eps, $level) = mel_ts_ep_files($files, 1, -$n);
             $q = 1;
+            if (!$eps)
+            {
+                list($eps, $level) = $pair;
+                $q = $s;
+            }
         }
     }
     else if ($n > 0 && $e > 0)
@@ -604,7 +616,7 @@ function mel_ts_pick($files, $r, $s, $e, $one_season = false, $n = 0, $card_s = 
     foreach ($files as $k => $f)
     {
         if ($name !== '' && mel_ts_video($f['path']) && strcasecmp(mel_ts_basename($f['path']), $name) == 0 &&
-            ($n < 1 || ($level && in_array($k, $eps, true)) || mel_ts_name_ok($f['path'], $s, $e, $n)))
+            ($n === 0 || ($level && in_array($k, $eps, true)) || mel_ts_name_ok($f['path'], $s, $e, $n)))
             $by_name[] = $k;
     }
     // Numbered on: the file named with $n leading its name stays over a season read in
