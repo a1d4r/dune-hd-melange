@@ -688,16 +688,51 @@ function mel_lpv_result($run)
     $v['note'] = $note;
     unset($v['flt_gone']);
     $v = mel_lpv_flt_keep(mel_lpv_of_ep($v, $st['e']), $st);
-    // A filter: all unfolded (as mel_lpv_flt_set), the balancers new to the list ("Ещё N", "Источники…") too.
-    if (isset($v['flt']))
-        $v['open'] = mel_lpv_open_all($v);
+    if ($pin >= 0)
+        $v = mel_lpv_flt_show($v, $pin);
+    // A filter: the balancers new to the list unfolded (as mel_lpv_flt_set), those folded by hand kept; a filter
+    // held (flt_held: no voice of it in the episode, all shown) counts as one. A balancer not in the list before the
+    // search or "Ещё N" could not be folded by hand: it unfolds even with its rows hidden by the filter or mel_lpv_no_e,
+    // shown later. One of before on shown new rows only (mel_lpv_flt_has, mel_lpv_no_e): a hidden new row does not
+    // unfold a balancer folded by hand. "Ещё N": the balancers the new rows came to unfolded (a group folded by hand
+    // shows its new rows, the cursor on them).
+    $new = array();
+    $done = mel_lpv_eps_done($v);
+    if ($run['more'] >= 0)
+    {
+        $oldp = array();
+        foreach ($run['poll']['at'] as $i => $a)
+        {
+            if ($a < 0 && isset($v['rows'][$i]))
+                $oldp[$v['rows'][$i]['path']] = true;
+        }
+        foreach ($run['poll']['at'] as $i => $a)
+        {
+            if ($a >= 0 && isset($v['rows'][$i]) && (!isset($oldp[$v['rows'][$i]['path']]) ||
+                (mel_lpv_flt_has($v, $v['rows'][$i]) && !mel_lpv_no_e($v, $v['rows'][$i], $done))))
+                $new[$v['rows'][$i]['path']] = true;
+        }
+    }
+    else if (isset($v['flt']) || isset($v['flt_held']))
+    {
+        $old = isset($st['lp']['rows']) ? mel_lpv_open_all($st['lp']) : array();
+        foreach ($v['rows'] as $r)
+        {
+            if (!isset($old[$r['path']]))
+                $new[$r['path']] = true;
+        }
+    }
+    foreach (array_keys($new) as $p)
+        $v['open'][$p] = true;
     if ($pin >= 0)
     {
-        $v = mel_lpv_flt_show($v, $pin);
         // The balancer of the record unfolded, the cursor on its row; a row of a voice without the episode is hidden
         // (mel_lpv_no_e): the cursor on the nearest row of its balancer, none - on the next balancer (mel_lpv_line_at).
         $v['open'][$rows[$pin]['path']] = true;
     }
+    // Paths of balancers gone from the rows (of searches before) dropped.
+    if (isset($v['open']))
+        $v['open'] = array_intersect_key($v['open'], mel_lpv_open_all($v));
     $L = mel_lpv_lines($v);
     // No row of a record nor "Ещё N": on the first line (by quality, mel_lpv_qsort, not the first row).
     if ($pin < 0 && $run['more'] < 0 && $L)
