@@ -2,7 +2,7 @@
 
 **English version**
 
-## Unreleased
+## 0.84.0 — 18.12.2026
 - Discover has two new sort orders, "Oldest first" and "By box office". Only movies and cartoons have "By box office". If "By box office" is on and you switch the type to series, animated series or anime, the order becomes "By rating" and stays so when you go back to movies or cartoons.
 - In the Melange card, MENU on "Trailer" and the new "Trailers" item in "Actions" open a list of the title's trailers. Each row shows its language, quality, source (Kinopoisk or RuTube) and bit rate, and for a series the season. ENTER plays the trailer in that row.
 - In the Melange card, "Actions" has a new item, "Files on disk", when the movie or series is on your disk. It lists all its files by name, extras and files without an episode number included, with the quality, the episode and the size. Watched episodes have a tick, and a started one has a progress bar under it. A watched movie has a tick on each of its copies, and the copy you stopped in has a bar under it. The list opens on the episode the card's main button would play. ENTER on an episode or on the movie plays it the way the card does, with Continue Watching and, for a series, the next episodes from the same folder. Extras and other files play from the start on their own and don't get into Continue Watching. If the files are in two or more folders, the list is split into groups with the folder name above each, so a file with the same name in another season is easy to tell apart by its group. Once you scroll, the folder of the top lines shows under the window title.
@@ -523,7 +523,7 @@ First public release. What it does:
 
 **Russian version**
 
-## Не выпущено
+## 0.84.0 — 18.12.2026
 - В «Что посмотреть» две новые сортировки: «Сначала старые» и «По сборам». «По сборам» есть только у фильмов и мультфильмов. Если сменить тип на сериалы, мультсериалы или аниме, когда выбрано «По сборам», сортировка станет «По рейтингу» и останется такой после возврата к фильмам или мультфильмам.
 - В карточке Melange MENU на «Трейлере» и новый пункт «Трейлеры» в «Действиях» открывают список трейлеров тайтла. В строке указаны язык, качество, источник (Кинопоиск или RuTube) и битрейт, у сериала ещё сезон. ENTER запускает трейлер из этой строки.
 - В карточке Melange в «Действиях» появился пункт «Файлы на диске», если фильм или сериал есть на диске. Он показывает все файлы тайтла по имени, включая бонусы и файлы без номера серии, с качеством, серией и размером. У просмотренных серий стоит галочка, у начатой под строкой полоса. У просмотренного фильма галочка стоит у каждой его копии, а у копии, на которой остановились, под строкой полоса. Список открывается на серии, которую запускает главная кнопка карточки. ENTER на серии или фильме запускает файл так же, как карточка: с «Продолжить просмотр», а у сериала — со следующими сериями из той же папки. Бонусы и остальные файлы играют с начала, отдельно, и в «Продолжить просмотр» не попадают. Если файлы лежат в двух и больше папках, список делится на группы с названием папки над каждой, так что файл с тем же именем в другом сезоне видно по группе. Когда список прокручен, под заголовком окна видна папка верхних строк.
