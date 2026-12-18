@@ -9,11 +9,11 @@
 // asked. No state "asked now": a batch is asked whole within one tick.
 // The background:
 //   - the order: the balancers unfolded first, then the others, in the order of the list (mel_lpv_eps_order);
-//   - a tick asks one batch at once (mel_lp_ask_many): MEL_LPV_EPS_BATCH requests at most (a voice whose link gives a
-//     list of seasons costs two: its season is asked after it; the first voice of a balancer, not known yet, two too),
-//     the first MEL_LPV_EPS_ONE voices of a balancer one a tick (a batch while Lampac fills its cache may come all
-//     MISS), each request MEL_LPV_EPS_MAX_S s at most; the next tick MEL_LPV_EPS_TICK_MS after the reply: ~4 requests a
-//     second at most (Lampac answers 429 from ~10);
+//   - a tick asks one batch at once (mel_lp_ask_many): MEL_LPV_EPS_BATCH requests at most, MEL_LPV_EPS_BAL of one
+//     balancer at most (a voice whose link gives a list of seasons costs two: its season is asked after it; the first
+//     voice of a balancer, not known yet, two too), the first MEL_LPV_EPS_ONE voices of a balancer one a tick (a batch
+//     while Lampac fills its cache may come all MISS), each request MEL_LPV_EPS_MAX_S s at most; the next tick
+//     MEL_LPV_EPS_TICK_MS after the reply: ~4 requests a second at most (Lampac answers 429 from ~10);
 //   - a balancer out of the background till the end of the check of the list (eps_bal out: its rows shown as not
 //     known, ENTER asks): MEL_LPV_EPS_MISS voices in a row with "X-Invoke-Cache: MISS" (each voice a request to its
 //     site), or no answer in MEL_LPV_EPS_MAX_S s (down). A reply with no such header (ALPAC, some balancers of Lampac)
@@ -29,14 +29,17 @@
 // ←/→ in the season keep the rows (mel_lpv_ep_state): the episodes known go with them, no request.
 // PHP 5.3.6, firmware API only. Types (MelLpView, MelLpRow): phpstan-types.neon.
 
-// Seconds the episodes of a voice from a reply of its season are known (eps_t of a row, mel_lpv_of_ep): Lampac keeps the
-// reply in its cache about 10 min - an episode new since (an ongoing series; the next episode of the player found it) is in
-// a reply after that; older - not known, the row shown, ENTER asks.
+// Seconds the episodes of a voice from a reply of its season (eps, or eps_why: asked, not known) are known: the age
+// (eps_t) is checked only at a rebuild of the view (mel_lpv_of_ep: ←/→, a new search, back from the player, a tick
+// with a new group) - not by a timer, a screen left as it is keeps them (the timer is off). Lampac keeps the reply in
+// its cache about 10 min: an episode new since is in a reply after that; older - not known, the row shown, ENTER asks.
 define('MEL_LPV_EPS_FRESH', 600);
 // The timer of the background, ms: from the reply of a tick to the next one.
 define('MEL_LPV_EPS_TICK_MS', 1000);
 // Requests of a tick at most.
 define('MEL_LPV_EPS_BATCH', 4);
+// Requests of one balancer a tick at most (a cold balancer or a slow body: a batch of 4 to one knocks it out by down).
+define('MEL_LPV_EPS_BAL', 2);
 // The first voices of a balancer asked one a tick.
 define('MEL_LPV_EPS_ONE', 2);
 // Seconds of a request of the background at most: longer is down, the balancer out (a cold Vibix: 3-4 s).
@@ -83,8 +86,9 @@ function mel_lpv_no_e($v, $r, $done)
 }
 
 // View $v as of episode $e (e; 0: a movie): the rows of a voice without it hidden (mel_lpv_no_e), the episodes of a
-// voice got more than MEL_LPV_EPS_FRESH s ago (eps_t) not known any more (no eps: the row shown, ENTER asks; asked
-// again in the background, its balancer as a new one: eps_bal); the tracks of its rows (Collaps: tracks_by,
+// voice got more than MEL_LPV_EPS_FRESH s ago (eps_t) not known any more at this rebuild (none by a timer: the screen
+// left as it is keeps them; no eps: the row shown, ENTER asks; asked again in the background, its balancer as a new
+// one: eps_bal); the tracks of its rows (Collaps: tracks_by,
 // mel_lp_season_rows) of that episode, none of an episode not there. Every path that changes $st['e'] of a list kept
 // ($st['lp']: the end of a search, mel_lpv_result; ←/→, "Выбрать серию" of the season, back from the player with
 // another episode, mel_lpv_ep_state) must go through it: the screen does not look at the clock.
@@ -227,10 +231,10 @@ function mel_lpv_eps_bal($v, $path)
     return isset($v['eps_bal'][$path]) ? $v['eps_bal'][$path] : array('n' => 0, 'miss' => 0, 'two' => false, 'out' => '');
 }
 
-// The batch of a tick of view $v (mel_lpv_eps_order): the rows to ask, MEL_LPV_EPS_BATCH requests at most (a voice of a
-// balancer that gave a list of seasons, two; of one none asked yet - not known, two too), of a balancer of fewer than
-// MEL_LPV_EPS_ONE voices asked one; a row of the key and the link of another one of the batch not again
-// (mel_lpv_eps_set gives it the same).
+// The batch of a tick of view $v (mel_lpv_eps_order): the rows to ask, MEL_LPV_EPS_BATCH requests at most and
+// MEL_LPV_EPS_BAL of one balancer at most (a voice of a balancer that gave a list of seasons, two; of one none asked
+// yet - not known, two too), of a balancer of fewer than MEL_LPV_EPS_ONE voices asked one; a row of the key and the
+// link of another one of the batch not again (mel_lpv_eps_set gives it the same).
 /**
  * @param MelLpView $v
  * @return list<int>
@@ -245,16 +249,19 @@ function mel_lpv_eps_pick($v)
         $bal = mel_lpv_eps_bal($v, $p);
         $each = $bal['two'] || $bal['n'] === 0 ? 2 : 1;
         $n = 0;
+        $of = 0;
         foreach ($ids as $i)
         {
             $r = $v['rows'][$i];
             if (!mel_lpv_eps_ask($v, $r) || isset($seen[$r['key'] . "\n" . $r['url']]))
                 continue;
-            if ($cost + $each > MEL_LPV_EPS_BATCH || ($n > 0 && $bal['n'] < MEL_LPV_EPS_ONE))
+            if ($cost + $each > MEL_LPV_EPS_BATCH || $of + $each > MEL_LPV_EPS_BAL ||
+                ($n > 0 && $bal['n'] < MEL_LPV_EPS_ONE))
                 break;
             $seen[$r['key'] . "\n" . $r['url']] = true;
             $out[] = $i;
             $cost += $each;
+            $of += $each;
             $n++;
         }
         if ($cost >= MEL_LPV_EPS_BATCH)
@@ -388,9 +395,28 @@ function mel_lpv_eps_run($v, $ids, $s)
         else
             $more[$i] = $link;
     }
-    // A list of seasons of a voice of a balancer taken for one of none (eps_bal two): no more requests than the batch -
-    // the rows over it as not asked, their balancer two from now (the next tick asks them two each).
-    $cut = array_slice($more, max(0, MEL_LPV_EPS_BATCH - count($got)), null, true);
+    // A list of seasons of a voice of a balancer taken for one of none (eps_bal two): no more requests than the batch,
+    // nor than MEL_LPV_EPS_BAL of one balancer - the rows over it as not asked, their balancer two from now (the next
+    // tick asks them two each).
+    $cut = array();
+    $used = array();
+    foreach ($got as $i => $x)
+    {
+        $p = $v['rows'][$i]['path'];
+        $used[$p] = isset($used[$p]) ? $used[$p] + 1 : 1;
+    }
+    $room = max(0, MEL_LPV_EPS_BATCH - count($got));
+    foreach ($more as $i => $link)
+    {
+        $p = $v['rows'][$i]['path'];
+        if ($room <= 0 || $used[$p] >= MEL_LPV_EPS_BAL)
+            $cut[$i] = $link;
+        else
+        {
+            $used[$p]++;
+            $room--;
+        }
+    }
     $more = array_diff_key($more, $cut);
     foreach (array_keys($cut) as $i)
     {
