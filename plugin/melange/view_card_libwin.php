@@ -2,8 +2,9 @@
 // The window of the copies on the disk W2 over the own card (spec §8.1-§8.3): its open over the screen of the card
 // (mel_lib_win_open, "· сейчас" mel_lib_win_cur; of "Continue" of the native over the own card it opens by
 // mel_lib_win_card of deep_link.php), its components (mel_lib_win_defs), its keys (mel_lib_win_input), the paths of
-// its lines (mel_lib_win_paths: P1 by mel_lib_tails, mel_lib_common_len; mel_lib_cut_mid). Split out of
-// view_card_lib.php (the line "С диска" and the plates of a copy there).
+// its lines (mel_lib_win_paths: P1 by mel_lib_tails, mel_lib_common_len; mel_lib_cut_mid), the bar of the movie begun
+// (mel_oc_movie_share). mel_lib_tails, mel_lib_cut_mid and mel_oc_movie_share serve the window «Файлы на диске» too
+// (view_card_files.php). Split out of view_card_lib.php (the line "С диска" and the plates of a copy there).
 // Needs view_card_lib.php (mel_lib_copy_parts, mel_lib_plate_ids, mel_oc_lib_cur),
 // library.php (mel_lib_se), view_card.php (MelOc, mel_oc_scr), view_card_series.php (mel_oc_ep, mel_oc_prog), kit.php
 // (MelKit::pick, pick_text_w), kit_ovl.php, gcomps.php, playback_lib.php (mel_lib_place, mel_lib_ep_cid, mel_lib_ep_ctx),
@@ -167,35 +168,6 @@ function mel_lib_cut_mid($s, $px, $w, $no_head = false)
         $tail = $chars[$k] . $tail;
     }
     return $head . '…' . $tail;
-}
-
-// Folder $dir (folders with "/" between them: dir of a line of the window «Файлы на диске») at $px (the font of the
-// kit, MelKit::w) to show $w wide, the first that fits: whole; its first folder, "/…/", its last one (three folders or
-// more); "…/" and its last one; its last one cut in the middle (mel_lib_cut_mid, no_head). The last folder is the one
-// that tells the groups apart (a season, Extras, the year of a release). The heads of the groups and the folder of the
-// top line in the facts of that window (owner 18.12.2026, D).
-/**
- * @param string $dir
- * @param int $px
- * @param int $w
- * @return string
- */
-function mel_lib_dir_label($dir, $px, $w)
-{
-    if (MelKit::w($dir, $px) <= $w)
-        return $dir;
-    $p = strrpos($dir, '/');
-    if ($p === false)
-        return mel_lib_cut_mid($dir, $px, $w, true);
-    $last = strval(substr($dir, $p + 1));
-    $q = intval(strpos($dir, '/'));
-    $s = substr($dir, 0, $q) . "/\xE2\x80\xA6/" . $last;
-    if ($q < $p && MelKit::w($s, $px) <= $w)
-        return $s;
-    $s = "\xE2\x80\xA6/" . $last;
-    if (MelKit::w($s, $px) <= $w)
-        return $s;
-    return mel_lib_cut_mid($last, $px, $w, true);
 }
 
 // --- The window of the copies W2 (spec §8.1, §8.3; L1 of round c7, owner 04.12.2026) over the own card, in the overlay

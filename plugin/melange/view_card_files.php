@@ -10,13 +10,14 @@
 // history, «Продолжить», the playlist, the markers, the next ones of its folder), a copy of the movie of the card as
 // that copy; any other file (a bonus, a file of no number, a movie file on the card of a series) alone, from its start,
 // not linked to the card (card_lib_file of its copy: no recent_uid). RETURN: the close, the card as it was.
-// Needs library.php (mel_lib_title_has, mel_lib_title_files, mel_lib_start, mel_lib_se, mel_lib_copies_reg),
-// playback_lib.php (mel_lib_play, mel_lib_gone), view_card.php (mel_oc_scr_of, mel_oc_strip_on, mel_oc_watch_in),
-// view_card_lib.php (mel_lib_copy_parts, mel_oc_lib_ep_cur, mel_oc_lib_cur), continue.php (mel_cp_badge),
-// view_card_libwin.php (mel_lib_tails, mel_lib_cut_mid, mel_lib_dir_label, mel_oc_movie_share), view_card_series.php
-// (mel_oc_ep, mel_oc_prog, mel_oc_def_e), kit_win.php (MelKit::pick, MelKit::pick_head), kit_ovl.php (mel_ovl_pick_step,
-// mel_ovl_pick_moved), view_gcomps.php (mel_gc_plural), kit_tokens.php (MEL_K_CHECK_W, MEL_K_ICON_GROUP), main.php
-// (mel_input, mel_log, mel_tr, mel_movie).
+// Needs library.php (mel_lib_title_has, mel_lib_title_files, mel_lib_start, mel_lib_se, mel_lib_copies_reg,
+// mel_lib_storage_name, mel_lib_source_nf, MelLib), playback_lib.php (mel_lib_play, mel_lib_gone), view_card.php
+// (mel_oc_scr_of, mel_oc_strip_on, mel_oc_watch_in), view_card_lib.php (mel_lib_copy_parts, mel_oc_lib_ep_cur,
+// mel_oc_lib_cur), continue.php (mel_cp_badge), view_card_libwin.php (mel_lib_tails, mel_lib_cut_mid,
+// mel_oc_movie_share), view_card_series.php (mel_oc_ep, mel_oc_prog, mel_oc_def_e), kit_win.php (MelKit::pick,
+// MelKit::pick_head, MelKit::pick_head_w), kit_ovl.php (mel_ovl_pick_step, mel_ovl_pick_moved, mel_ovl_pick_of),
+// view_gcomps.php (mel_gc_plural), kit_tokens.php (MEL_K_CHECK_W), torrserver.php (mel_ts_basename, mel_ts_dirname),
+// main.php (mel_input, mel_log, mel_tr, mel_movie).
 // PHP 5.3.6, firmware API only. Types in the PHPDoc (MelCfItem, MelCfWin): phpstan-types.neon of the repository.
 
 // The prefix of the ids of the window: cf_dim, cf_win, cf_facts, cf_list, cf_rows, cf_r<k> (a line of the list),
@@ -52,17 +53,16 @@ function mel_cf_menu_items($key, $c, $l, $pos)
 //   f      the file (MelLibCopy);
 //   kind   ep - a file of an episode of the card (its hash among the copies of lib_eps of the layout - the invariant of
 //          the numberings - but those not confirmed of an episode with a confirmed one, mel_lib_copies_reg: hidden
-//          from the card, decision 6 of the owner; such a file is one of file), movie - of the movie of a movie card
-//          (among lib), file - any other;
+//          from the card, decision 6 of the owner; such a file, by its id, is one of file even of the hash of a
+//          confirmed one - a mirror in another folder), movie - of the movie of a movie card (among lib), file - any
+//          other;
 //   s, e   the episode of ep (-1 else);
 //   k      the id of the copy OK plays: of ep and movie the copy of the card of that id, else of that hash (one of
 //          mirrors), of file its own;
 //   done   ep watched (mel_oc_prog of the history of the card, prog of the layout), movie - the movie watched; share -
 //          ep begun, not watched: the part played (0 none); movie - only the current copy (mel_oc_lib_cur: of the latest
 //          record of a copy) of the movie begun: as the window of the copies (mel_oc_movie_share);
-//   dir    its folder to show when the files are in several (the head of its group): the folder of its path less the
-//          start common to them all (mel_lib_tails), none left - the name of its folder, at the root of the folder of
-//          the library its caption.
+//   dir    its folder to show when the files are in several (the head of its group): mel_cf_win_dirs.
 // Logged: the count.
 /**
  * @param string $key
@@ -74,11 +74,18 @@ function mel_cf_win_items($key, $c, $l)
 {
     $files = mel_lib_title_files($l['lib_y'], $c['dune']);
     // hash => the copies of the card of it: kind (ep, movie), s, e (-1 of the movie), cids - the ids of the copies of
-    // that hash of that episode, first - the first of them. An episode before the movie.
+    // that hash of that episode, first - the first of them. An episode before the movie. $alt: the ids of the copies
+    // not confirmed (alt) of the episodes, none of them a confirmed copy.
     $card = array();
+    $alt = array();
     foreach ($l['lib_eps'] as $se => $copies)
     {
         list($s, $e) = array_map('intval', explode(':', strval($se)));
+        foreach ($copies as $cp)
+        {
+            if (!empty($cp['alt']))
+                $alt[$cp['cid']] = 1;
+        }
         foreach (mel_lib_copies_reg($copies) as $cp)
         {
             $h = $cp['hash'];
@@ -108,14 +115,19 @@ function mel_cf_win_items($key, $c, $l)
         $cp = mel_oc_lib_cur($l['lib'], $l['hid']);
         $mcur = $cp ? $cp['cid'] : '';
     }
-    $tails = mel_lib_tails($files, false);
+    foreach ($card as $x)
+    {
+        foreach (array_keys($x['cids']) as $cid)
+            unset($alt[$cid]);
+    }
+    $dirs = mel_cf_win_dirs($files);
     $out = array();
     foreach ($files as $f)
     {
         $kind = 'file';
         $s = $e = -1;
         $k = $f['cid'];
-        if (isset($card[$f['hash']]))
+        if (isset($card[$f['hash']]) && !isset($alt[$k]))
         {
             $x = $card[$f['hash']];
             $kind = $x['kind'];
@@ -137,11 +149,8 @@ function mel_cf_win_items($key, $c, $l)
             $done = $mdone;
             $share = $k === $mcur ? $mshare : 0.0;
         }
-        $dir = mel_ts_dirname($tails[$f['cid']]);
-        if ($dir === '')
-            $dir = $f['dir'] !== '' ? mel_ts_basename($f['dir']) : $f['caption'];
         $out[] = array('f' => $f, 'kind' => $kind, 's' => $s, 'e' => $e, 'k' => $k, 'done' => $done,
-            'share' => (float) $share, 'dir' => $dir);
+            'share' => (float) $share, 'dir' => $dirs[$f['folder'] . '|' . $f['dir']]);
     }
     $n = array('ep' => 0, 'movie' => 0, 'file' => 0);
     foreach ($out as $it)
@@ -149,6 +158,77 @@ function mel_cf_win_items($key, $c, $l)
     mel_log("card: own $key: files on the disk: " . count($out) . " ({$n['ep']} episodes, {$n['movie']} of the movie, " .
         "{$n['file']} alone)");
     return $out;
+}
+
+// The folders of files $files (mel_lib_title_files) to show, the heads of their groups -> "<folder>|<dir>" (a group:
+// the folder of the index and the folder of the path) => its label: the folder of its paths less the start common to
+// them all (mel_lib_tails: of the files in several folders of the index "<caption>/<dir>"), none left - the name of
+// its folder, at the root of the folder of the library its caption. Two groups of one label told apart (reviewer
+// 18.12.2026): of one folder of the index (a folder in the folder of the start of one name: "X", "X/X") - every label
+// after the name of that root, "<root>/<label>"; of several (one caption and one dir) - those groups by their source:
+// "<source>/<the path of the folder of the index>/<dir>" (mel_cf_win_src).
+/**
+ * @param list<MelLibCopy> $files
+ * @return array<string, string>
+ */
+function mel_cf_win_dirs($files)
+{
+    $tails = mel_lib_tails($files, false);
+    $out = array();
+    $by = array();
+    $root = '';
+    foreach ($files as $f)
+    {
+        $g = $f['folder'] . '|' . $f['dir'];
+        if (isset($out[$g]))
+            continue;
+        $d = mel_ts_dirname($tails[$f['cid']]);
+        if ($d === '')
+            $root = $d = $f['dir'] !== '' ? mel_ts_basename($f['dir']) : $f['caption'];
+        else
+            $by[$g] = $d;
+        $out[$g] = $d;
+    }
+    $n = array_count_values($out);
+    if (count($n) === count($out))
+        return $out;
+    $folders = array();
+    foreach ($files as $f)
+        $folders[$f['folder']] = 1;
+    if (count($folders) === 1)
+    {
+        foreach ($by as $g => $d)
+            $out[$g] = "$root/$d";
+        return $out;
+    }
+    foreach ($out as $g => $d)
+    {
+        if ($n[$d] > 1)
+        {
+            list($fid, $dir) = explode('|', $g, 2);
+            $out[$g] = mel_cf_win_src($fid, $dir);
+        }
+    }
+    return $out;
+}
+
+// The label of folder $dir of folder $fid of the index by its source (mel_cf_win_dirs: two folders of the index of
+// one caption): the name of the source - of a network folder its name in the settings, of a storage its name, else
+// its source_id - then the path of the folder of the index on it, then $dir, by "/".
+/**
+ * @param string $fid
+ * @param string $dir
+ * @return string
+ */
+function mel_cf_win_src($fid, $dir)
+{
+    $folder = MelLib::$folders[$fid];
+    $name = mel_lib_storage_name($folder);
+    $nf = $name === null ? mel_lib_source_nf($folder, MelLib::$nfs) : null;
+    if ($nf)
+        $name = $nf['name'];
+    $parts = array($name !== null && $name !== '' ? $name : $folder['source_id'], trim($folder['path'], '/'), $dir);
+    return implode('/', array_filter($parts, 'strlen'));
 }
 
 // card_lib_files of card $c ($key) at place $pos of layout $l: the files of its title read anew (mel_cf_win_items);
@@ -378,7 +458,7 @@ function mel_cf_win_row($cw, $k, $l)
 }
 
 // Folder $dir to show in the window of list $l - a head of a group, the facts (MEL_K_PX_SECONDARY): mel_lib_dir_label
-// as wide as the text of a line less the icon of a group and the gap after it.
+// as wide as the label of a head (MelKit::pick_head_w: the text of a line less the icon of a group and the gap).
 /**
  * @param string $dir
  * @param MelKitList $l
@@ -386,20 +466,50 @@ function mel_cf_win_row($cw, $k, $l)
  */
 function mel_cf_win_dir($dir, $l)
 {
-    return mel_lib_dir_label($dir, MEL_K_PX_SECONDARY, MelKit::pick_text_w($l) - MEL_K_ICON_GROUP - MEL_K_GAP_S);
+    return mel_lib_dir_label($dir, MEL_K_PX_SECONDARY, MelKit::pick_head_w($l));
 }
 
-// The line under the title of window $cw: groups (heads) and more lines than MEL_CF_WIN_VIS (the list scrolls) - the
-// folder of the line top (a head: its folder; a file: dir of it) shown (mel_cf_win_dir), with the icon k_icon_folder,
-// as the head of the group pinned (owner 18.12.2026, D): anew with the top, not with the cursor; else «<title> · 14
-// файлов», no icon. -> array(the text, the icon: '' none).
+// Folder $dir (folders with "/" between them: dir of a line of the window «Файлы на диске») at $px (the font of the
+// kit, MelKit::w) to show $w wide, the first that fits: whole; its first folder, "/…/", its last one (three folders or
+// more); "…/" and its last one; its last one cut in the middle (mel_lib_cut_mid, no_head). The last folder is the one
+// that tells the groups apart (a season, Extras, the year of a release). The heads of the groups and the folder of the
+// top line in the facts of that window (owner 18.12.2026, D).
+/**
+ * @param string $dir
+ * @param int $px
+ * @param int $w
+ * @return string
+ */
+function mel_lib_dir_label($dir, $px, $w)
+{
+    if (MelKit::w($dir, $px) <= $w)
+        return $dir;
+    $p = strrpos($dir, '/');
+    if ($p === false)
+        return mel_lib_cut_mid($dir, $px, $w, true);
+    $last = strval(substr($dir, $p + 1));
+    $q = intval(strpos($dir, '/'));
+    $s = substr($dir, 0, $q) . "/\xE2\x80\xA6/" . $last;
+    if ($q < $p && MelKit::w($s, $px) <= $w)
+        return $s;
+    $s = "\xE2\x80\xA6/" . $last;
+    if (MelKit::w($s, $px) <= $w)
+        return $s;
+    return mel_lib_cut_mid($last, $px, $w, true);
+}
+
+// The line under the title of window $cw: groups (heads), more lines than MEL_CF_WIN_VIS (the list scrolls) and the
+// list moved from its start (top > 0: the head of the first group out of sight; owner 18.12.2026, p. 10) - the folder
+// of the line top (a head: its folder; a file: dir of it) shown (mel_cf_win_dir), with the icon k_icon_folder, as the
+// head of the group pinned (owner 18.12.2026, D): anew with the top, not with the cursor; else «<title> · 14 файлов», no
+// icon. -> array(the text, the icon: '' none).
 /**
  * @param MelCfWin $cw
  * @return array{string, string}
  */
 function mel_cf_win_facts($cw)
 {
-    if (!$cw['heads'] || count($cw['rows']) <= MEL_CF_WIN_VIS)
+    if (!$cw['heads'] || count($cw['rows']) <= MEL_CF_WIN_VIS || $cw['top'] === 0)
         return array($cw['facts'], '');
     $t = $cw['top'];
     return array(mel_cf_win_dir(isset($cw['heads'][$t]) ? $cw['heads'][$t] : $cw['items'][$cw['rows'][$t]]['dir'],
@@ -409,7 +519,8 @@ function mel_cf_win_facts($cw)
 // The components of window $cw, the children of the slot of the overlay: the shade cf_dim and the window cf_win of
 // MelKit::pick - the title lib_files_title, the facts under it (mel_cf_win_facts), the lines of the list from line
 // top (mel_cf_win_row; those of its window of lines, MelKit::pick_span), MEL_CF_WIN_VIS of them shown; more - the
-// scroll bar and «N из M» under them (mel_cf_win_of).
+// scroll bar and «N из M» under them (mel_ovl_pick_of: N the file of the line of the cursor, M the files - the heads
+// not counted).
 /**
  * @param MelCfWin $cw
  * @return list<MelGcComp>
@@ -434,19 +545,8 @@ function mel_cf_win_v($cw)
         'facts' => $facts, 'facts_icon' => $icon, 'n' => count($cw['rows']), 'line' => function ($k) use ($cw, $l)
         {
             return mel_cf_win_row($cw, $k, $l);
-        }, 'top' => $cw['top'], 'vis' => MEL_CF_WIN_VIS, 'list' => $l, 'bar' => true, 'foot' => mel_cf_win_of($cw));
-}
-
-// «N из M» of window $cw: only when its list scrolls (more lines than MEL_CF_WIN_VIS), N the file of the line of the
-// cursor, M the files (the heads not counted); else ''.
-/**
- * @param MelCfWin $cw
- * @return string
- */
-function mel_cf_win_of($cw)
-{
-    return count($cw['rows']) > MEL_CF_WIN_VIS ? str_replace(array('{n}', '{m}'), array(strval($cw['rows'][$cw['at']] +
-        1), strval(count($cw['items']))), mel_tr($cw['ui'], 'win_of')) : '';
+        }, 'top' => $cw['top'], 'vis' => MEL_CF_WIN_VIS, 'list' => $l, 'bar' => true, 'foot' => mel_ovl_pick_of($cw['ui'],
+        $cw['rows'][$cw['at']], count($cw['items']), count($cw['rows']) > MEL_CF_WIN_VIS));
 }
 
 // cf_key: a key of the open window of the files. A stale screen: close_and_run (mel_ovl_stale). A live one with no
@@ -473,8 +573,9 @@ function mel_cf_win_input($in)
 //             and the last (no wrap); UP on the first file with the list scrolled - the cursor stays, the top to 0
 //             (the head of the first group shown); the lines scroll with it, MEL_CF_WIN_VIS shown
 //             (mel_ovl_pick_moved: the two lines redrawn by their children, when it scrolls cf_rows and the thumb
-//             moved, the lines of the window of lines in and out, «N из M» anew); the facts anew when their text
-//             changed (cf_facts: the folder of the line top, mel_cf_win_facts);
+//             moved, the lines of the window of lines in and out, «N из M» anew); the facts anew when they changed
+//             (cf_facts, mel_cf_win_facts: the folder of the line top; the top to 0 and from it - the title and the
+//             count, the folder);
 //   enter     the close, then of the file of the line of the cursor: ep - card_lib_copy of its copy and episode (k, s, e; from
 //             files), the card plays the episode (mel_oc_lib_input); movie - card_lib_copy of its copy; file -
 //             card_lib_file of its copy (k: mel_cf_play, alone, not linked);
@@ -519,8 +620,7 @@ function mel_cf_win_key($k)
     mel_ovl_set($st);
     $v = mel_cf_win_v($cw);
     $ch = mel_ovl_pick_moved($v, $was, $cw['at']);
-    list($facts) = mel_cf_win_facts($was);
-    if ($v['facts'] !== $facts)
+    if (array($v['facts'], $v['facts_icon']) !== mel_cf_win_facts($was))
         $ch[] = mel_gc_change(MEL_CF_WIN . '_facts', null, GCOMP_TRANSITION_NONE, MelKit::kids(MelKit::pick(array(
             'id' => MEL_CF_WIN, 'list' => $v['list'], 'facts' => $v['facts'], 'facts_icon' => $v['facts_icon'])),
             MEL_CF_WIN . '_facts'));
