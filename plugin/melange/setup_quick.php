@@ -188,8 +188,9 @@ function mel_setup_quick($p, $raw = null)
     if ($made && !mel_mig_mark($conf['uuid'], $s))
         mel_log('setup: quick: the migration mark not written');
     $k = mel_quick_profile($s);
-    mel_log('setup: quick: saved' . ($ts ? '' : ', TorrServer does not answer') . ', profile ' .
-        mel_profile_tag($k, $s['profiles'][$k]) . ($s['profiles'][$k]['id'] === $s['src_main'] ? ', the main one' : ''));
+    mel_log('setup: quick: saved' . ($ts ? '' : ($silo ? ', TorrServe Silo' : ', TorrServer does not answer')) .
+        ', profile ' . mel_profile_tag($k, $s['profiles'][$k]) .
+        ($s['profiles'][$k]['id'] === $s['src_main'] ? ', the main one' : ''));
     // The screen of the catalog under it is read by this operation too.
     mel_settings_load();
     return mel_quick_done($p, $ts, $silo, $raw);
