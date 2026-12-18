@@ -700,17 +700,20 @@ function mel_tv_update($in)
 // ("already up-to-date"). No tmp_dir or no item mapped to Melange (not when $unmapped_ok: the item MELANGE of the top menu put in,
 // its line not there yet, mel_tm_sync): nothing written. -> for the log after the name of the caller: " <lang>: <what
 // written>", or ": <why nothing written>" (" <lang>: …" when no JSON of a view). $new: the ids of the EPF with other bytes
-// now.
+// now. $menu: of mel_tv_menu_put ('not written' when nothing written).
 /**
  * @param string $lang
  * @param list<string>|null $new
  * @param-out list<string> $new
  * @param bool $unmapped_ok
+ * @param string|null $menu
+ * @param-out string $menu
  * @return string
  */
-function mel_tv_write($lang, &$new = null, $unmapped_ok = false)
+function mel_tv_write($lang, &$new = null, $unmapped_ok = false, &$menu = null)
 {
     $new = array();
+    $menu = 'not written';
     $d = mel_tv_dirs();
     if ($d['tmp'] === '')
         return ': no tmp_dir_path, nothing written';
@@ -1126,9 +1129,9 @@ function mel_tv_rows_saved($rows, $was, $now)
 }
 
 // POP UP in the EPF, as on a main screen of the catalog (mel_catv_menu): on a tile of a title its items first
-// (mel_catv_tile_menu), on the header of a row "Configure list…" (mel_catv_rows_menu_items) of its tab
-// (mel_tv_rows_tab; none in folders.json), its dialogs from "tv:<tab>"; "Configure menu..." of the strip
-// (mel_catv_strip_menu_item: the sub-items follow its tabs) from the EPF, a separator; then the parts of the strip
+// (mel_catv_tile_menu); "Configure menu..." of the strip (mel_catv_strip_menu_item: the sub-items follow its tabs) from
+// the EPF, on the header of a row "Configure list…" (mel_catv_rows_menu_items) of its tab after it (mel_tv_rows_tab; none in
+// folders.json), its dialogs from "tv:<tab>"; a separator; then the parts of the strip
 // (mel_catv_part_items; each a screen of Melange over the main screen, mel_catv_strip_enter) with "Open Melange" (the
 // catalog) before the settings, then «Отправить лог» last, as on a main screen of the catalog (mel_slog_menu_item). The
 // search key is not the plugin's there: the main screen has its own (mel_tv_views).
@@ -1145,8 +1148,9 @@ function mel_tv_menu($in)
     // On a tile (no header in focus), as mel_catv_menu.
     $items = $hid === '' ? mel_catv_tile_menu(mel_catv_in($in, 'selected_item_id'), $from, $lang) : array();
     $tab = mel_tv_rows_tab($from, $hid);
-    $screen = $tab !== '' ? mel_catv_rows_menu_items($hid, $tab, MEL_TV_FROM_PREFIX . $tab, $lang) : array();
-    $screen[] = mel_catv_strip_menu_item($from, '', $lang);
+    // "Configure menu..." first, as on a main screen of the catalog (mel_catv_menu).
+    $screen = array_merge(array(mel_catv_strip_menu_item($from, '', $lang)),
+        $tab !== '' ? mel_catv_rows_menu_items($hid, $tab, MEL_TV_FROM_PREFIX . $tab, $lang) : array());
     $parts = mel_catv_part_items($from, $lang);
     $setup = $parts['tab_setup'];
     unset($parts['tab_setup']);

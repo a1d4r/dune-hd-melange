@@ -471,7 +471,11 @@ function mel_catv_strip_apply($in, $from)
     mel_log("catalog: strip: saved ($what)");
     if ($tv)
     {
-        mel_log('tv: strip: written' . mel_tv_write(mel_catv_lang()));
+        mel_log('tv: strip: written' . mel_tv_write(mel_catv_lang(), $new, false, $menu));
+        // The sub-items not written (mel_tv_menu_put): the update of the flag writes them again, the timer does not look at
+        // them. No flag when Melange is mapped to no item (mel_tv_flag) or the sub-items are off.
+        if ($menu !== 'new' && $menu !== 'same' && strpos($menu, 'off') !== 0)
+            mel_tv_flag("strip: the menu $menu");
         return null;
     }
     $types = mel_catv_strip_types();
