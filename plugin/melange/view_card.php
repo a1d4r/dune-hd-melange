@@ -1654,7 +1654,8 @@ function mel_oc_src_items($key, $c, $l, $pos)
 
 // The panel "Действия" of card $c ($key) at place $pos of layout $l (owner 27.11.2026), three groups: of what
 // "Смотреть" plays - "Смотреть из" (mel_oc_src_items), "Описание сериала / фильма" of a text cut on the screen
-// (mel_oc_text_items, H4 of round c7b), "Копия на диске" (mel_oc_lib_menu_items); the marks of the episode in focus in
+// (mel_oc_text_items, H4 of round c7b), "Копия на диске" (mel_oc_lib_menu_items), "Файлы на диске"
+// (mel_cf_menu_items); the marks of the episode in focus in
 // the row, after "Описание серии" of its text cut (of the kind ep of mel_oc_text_on: the place of the item by the text,
 // not by the zone; mel_oc_mark_items; of a movie its mark, mel_oc_movie_mark_items);
 // "Карточка Дюны" (mel_oc_dune_items) and "Настройки Melange" of one group (owner 11.12.2026). A group of no item is
@@ -1673,7 +1674,7 @@ function mel_oc_actions($key, $c, $l, $pos)
     $ep = $t['kind'] === 'ep' ? $text : array();
     return array('title' => mel_tr($c['ui'], 'gc_actions'), 'groups' => array(
         array_merge(mel_oc_src_items($key, $c, $l, $pos), mel_ct_win_items($key, $c), $ep ? array() : $text,
-            mel_oc_lib_menu_items($key, $c, $l, $pos)),
+            mel_oc_lib_menu_items($key, $c, $l, $pos), mel_cf_menu_items($key, $c, $l, $pos)),
         array_merge($ep, $l['kind'] === 'movie' ? mel_oc_movie_mark_items($key, $c) :
             mel_oc_mark_items($key, $c, $l['prog'], $pos)),
         array_merge(mel_oc_dune_items($c), array(mel_setup_item($c['ui'])))));
@@ -1740,8 +1741,8 @@ function mel_oc_scr_lost($key, $raw)
 function mel_oc_own()
 {
     return array('card_move', 'card_enter', 'card_menu', 'card_trailer', 'card_trailers', 'card_src', 'card_anyway', 'card_mark',
-        'card_mark_movie', 'card_lib_copies', 'card_lib_copy', 'card_lp_done', 'card_lp_find', 'card_info', 'card_again',
-        'card_down_src');
+        'card_mark_movie', 'card_lib_copies', 'card_lib_copy', 'card_lib_files', 'card_lib_file', 'card_lp_done', 'card_lp_find',
+        'card_info', 'card_again', 'card_down_src');
 }
 
 // The record of the screen of the own card whose own input $in of control $control is: a key of its map, the action
@@ -2070,6 +2071,9 @@ function mel_oc_input($in, $control)
         return mel_oc_down_src($c, $in);
     if ($control === 'card_lib_copies' || $control === 'card_lib_copy')
         return mel_oc_lib_input($key, $c, $l, $in, $control);
+    // A file of the window «Файлы на диске» alone (view_card_files.php); the window - card_lib_files, below.
+    if ($control === 'card_lib_file')
+        return mel_cf_play($key, $c, $l, mel_catv_in($in, 'k'));
     $raw = isset($in->parent_sel_state) ? $in->parent_sel_state : null;
     $pos = mel_oc_pos($c, $l, $raw);
     MelOc::$cards[$key]['pos'] = $pos;
@@ -2089,6 +2093,8 @@ function mel_oc_input($in, $control)
             mel_ct_win_ask($key, 'btn') : mel_oc_menu_open($key, $c, $l, $pos);
     if ($control === 'card_trailers')
         return mel_ct_win_open($key, $c, $l, $pos, mel_catv_in($in, 'from'));
+    if ($control === 'card_lib_files')
+        return mel_cf_win_open($key, $c, $l, $pos);
     if ($control === 'card_info')
         return mel_oc_text_open($key, $c, $l, $pos);
     $new = $pos;
