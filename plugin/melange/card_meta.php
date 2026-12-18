@@ -544,7 +544,8 @@ function mel_cm_pairs($m, $pairs, $what, $tails = array())
     $m['by_cin'] = true;
     $m['cin'] = $runs;
     $sp = isset($by[0]) ? count($by[0]) : 0;
-    mel_log(sprintf('card: %s %s: %d seasons, %d specials, %d out, %d shown by TMDB, %d of no pair left out, %d runs', $what,
+    // $none: left out - of no pair (mel_cm_unpaired), a pair repeated (taken) or of another kind (S0 and up mixed).
+    mel_log(sprintf('card: %s %s: %d seasons, %d specials, %d out, %d shown by TMDB, %d left out, %d runs', $what,
         $m['id'], count($m['seasons']) - ($sp > 0 ? 1 : 0), $sp, count($m['season_numbers']), $shown, $none, count($runs)) .
         $log);
     return $m;

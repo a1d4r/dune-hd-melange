@@ -1550,7 +1550,8 @@ function mel_ts_pack_state($key, $s, $e, $hash)
 }
 
 // The file of row $i of $st among $files -> array(key of $files or -1, why, the map of a state of
-// mel_ts_pack_state or null). That state: the file of its map; else the file by mel_ts_pick.
+// mel_ts_pack_state or null). That state: the file of its map; else the file by mel_ts_pick, the episode
+// as the files name it (mel_ep_want: the pair of the tail of another title, its number of the meta).
 /**
  * @param MelState $st
  * @param int $i
@@ -1570,8 +1571,8 @@ function mel_ts_file($st, $i, $files)
         }
         return array($k, $k >= 0 ? 'the map' : 'no file of the map', $map);
     }
-    list($k, $by) = mel_ts_pick($files, $st['rows'][$i], $st['s'], $st['e'], count($st['movie']['seasons']) === 1,
-        mel_cin_n($st['movie']['cin'], $st['s'], $st['e']));
+    list($ws, $we, $wn) = mel_ep_want($st['movie'], $st['s'], $st['e']);
+    list($k, $by) = mel_ts_pick($files, $st['rows'][$i], $ws, $we, count($st['movie']['seasons']) === 1, $wn);
     return array($k, $by, null);
 }
 
