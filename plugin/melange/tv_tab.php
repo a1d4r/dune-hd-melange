@@ -80,8 +80,8 @@ class MelTv
     /** @var int */
     public static $new_copies = 0;
     // mel_settings_sig at the last operation (mel_tv_settings_seen), or of the settings.json the plugin wrote itself
-    // (mel_tv_settings_put: the flag of it set already or not needed; none again at the next operation); null: none since
-    // a start of php_server.
+    // (mel_settings_put of main.php: the flag of it set already or not needed; none again at the next operation); null:
+    // none since a start of php_server.
     /** @var string|null */
     public static $sig = null;
     // The tiles of MEL_TV_TILES_FILE as read ($tiles_sig: 'ino:mtime:size' of the file then); null: not read.
@@ -283,33 +283,6 @@ function mel_tv_settings_seen($in)
     $c = isset($in->control_id) ? $in->control_id : '';
     if ($was !== null && $sig !== $was && $c !== 'tv_update' && $c !== 'tv_timer')
         mel_tv_flag('settings.json changed');
-}
-
-// settings.json of $s written by the plugin, not the page (mel_settings_write): saved_at as in the file (none stays none:
-// the page asks where the films come from until it saves once, cgi/lib/home.php), $s[$key] in memory too (Mel::$settings:
-// the operation goes on with it); $seen: the file seen by this operation (MelTv::$sig), no flag of it at the next one
-// (mel_tv_settings_seen) - the caller sets it or needs none. -> success.
-/**
- * @param MelSettings $s
- * @param 'topmenu'|'cat_rows' $key
- * @param bool $seen
- * @return bool
- */
-function mel_tv_settings_put($s, $key, $seen)
-{
-    $f = mel_data_dir() . '/' . MEL_SETTINGS_FILE;
-    clearstatcache();
-    $j = mel_data_dir() !== '' && is_file($f) ? json_decode(strval(file_get_contents($f, false, null, 0, MEL_SETTINGS_MAX)), true) : null;
-    if (!mel_settings_write($s, is_array($j) && isset($j['saved_at']) && is_int($j['saved_at']) ? $j['saved_at'] : false))
-        return false;
-    // By name: the two keys are of other types.
-    if ($key === 'topmenu')
-        Mel::$settings['topmenu'] = $s['topmenu'];
-    else
-        Mel::$settings['cat_rows'] = $s['cat_rows'];
-    if ($seen)
-        MelTv::$sig = mel_settings_sig();
-    return true;
 }
 
 // ru or en of interface_language the shell sends with the update_action ("russian" as in
@@ -633,8 +606,9 @@ function mel_tv_status()
     return array(GuiAction::handler_string_id => STATUS_ACTION_ID, GuiAction::data => array(StatusActionData::status => 0));
 }
 
-// The JSON of rows_menu_config.json: the sub-items "Movies", "Series" and "Подборки" under "TV", the EPF of their tab
-// each (folders.json), the captions of the tabs of the catalog. Only items of type plugin with our name and a non-empty
+// The JSON of rows_menu_config.json: the sub-items "Movies", "Series" and "Подборки" under "TV" in the order of the tabs
+// of the strip, none of a hidden one (mel_catv_strip_types, cat_strip), the EPF of their tab each (folders.json), the
+// captions of the tabs in POP UP of the catalog (mel_catv_strip_tabs). Only items of type plugin with our name and a non-empty
 // epf_id: an item of plugin_action_id alone next to one of epf_id crashed the shell r25 at every start
 // (knowledge base rows-menu c024-c030). '' when it can not be made.
 /**
@@ -644,14 +618,14 @@ function mel_tv_status()
 function mel_tv_menu_json($lang)
 {
     $items = array();
-    foreach (array('movie' => 'cat_movies', 'series' => 'cat_series', MEL_TV_FOLDERS => 'cat_part_folders') as $epf => $key)
+    $tabs = mel_catv_strip_tabs();
+    foreach (mel_catv_strip_types() as $epf)
     {
         $items[] = array(
             'type' => 'plugin',
             'name' => MEL_PLUGIN,
             'epf_id' => $epf,
-            // Without the no-break space at the end of cat_movies, cat_series (of the search, mel_catv_search_run).
-            'caption' => trim(str_replace("\xc2\xa0", ' ', mel_tr($lang, $key))),
+            'caption' => mel_tr($lang, $tabs["tab_$epf"][1]),
             'small_icon_url' => 'plugin_file://%' . MEL_PLUGIN . "%/img/tv_sub_$epf.png",
             'small_icon_width' => 100);
     }
@@ -726,17 +700,20 @@ function mel_tv_update($in)
 // ("already up-to-date"). No tmp_dir or no item mapped to Melange (not when $unmapped_ok: the item MELANGE of the top menu put in,
 // its line not there yet, mel_tm_sync): nothing written. -> for the log after the name of the caller: " <lang>: <what
 // written>", or ": <why nothing written>" (" <lang>: …" when no JSON of a view). $new: the ids of the EPF with other bytes
-// now.
+// now. $menu: of mel_tv_menu_put ('not written' when nothing written).
 /**
  * @param string $lang
  * @param list<string>|null $new
  * @param-out list<string> $new
  * @param bool $unmapped_ok
+ * @param string|null $menu
+ * @param-out string $menu
  * @return string
  */
-function mel_tv_write($lang, &$new = null, $unmapped_ok = false)
+function mel_tv_write($lang, &$new = null, $unmapped_ok = false, &$menu = null)
 {
     $new = array();
+    $menu = 'not written';
     $d = mel_tv_dirs();
     if ($d['tmp'] === '')
         return ': no tmp_dir_path, nothing written';
@@ -1152,11 +1129,12 @@ function mel_tv_rows_saved($rows, $was, $now)
 }
 
 // POP UP in the EPF, as on a main screen of the catalog (mel_catv_menu): on a tile of a title its items first
-// (mel_catv_tile_menu), on the header of a row "Configure list…" (mel_catv_rows_menu_items) of its tab
-// (mel_tv_rows_tab; none in folders.json), its dialogs from "tv:<tab>"; then the parts of the strip (mel_catv_part_items; each a screen of
-// Melange over the main screen, mel_catv_strip_enter) with "Open Melange" (the catalog) before the settings, then
-// «Отправить лог» last, as on a main screen of the catalog (mel_slog_menu_item). The search
-// key is not the plugin's there: the main screen has its own (mel_tv_views).
+// (mel_catv_tile_menu); "Configure menu..." of the strip (mel_catv_strip_menu_item: the sub-items follow its tabs) from
+// the EPF, on the header of a row "Configure list…" (mel_catv_rows_menu_items) of its tab after it (mel_tv_rows_tab; none in
+// folders.json), its dialogs from "tv:<tab>"; a separator; then the parts of the strip
+// (mel_catv_part_items; each a screen of Melange over the main screen, mel_catv_strip_enter) with "Open Melange" (the
+// catalog) before the settings, then «Отправить лог» last, as on a main screen of the catalog (mel_slog_menu_item). The
+// search key is not the plugin's there: the main screen has its own (mel_tv_views).
 /**
  * @param stdClass $in
  * @return MelAction
@@ -1170,7 +1148,9 @@ function mel_tv_menu($in)
     // On a tile (no header in focus), as mel_catv_menu.
     $items = $hid === '' ? mel_catv_tile_menu(mel_catv_in($in, 'selected_item_id'), $from, $lang) : array();
     $tab = mel_tv_rows_tab($from, $hid);
-    $screen = $tab !== '' ? mel_catv_rows_menu_items($hid, $tab, MEL_TV_FROM_PREFIX . $tab, $lang) : array();
+    // "Configure menu..." first, as on a main screen of the catalog (mel_catv_menu).
+    $screen = array_merge(array(mel_catv_strip_menu_item($from, '', $lang)),
+        $tab !== '' ? mel_catv_rows_menu_items($hid, $tab, MEL_TV_FROM_PREFIX . $tab, $lang) : array());
     $parts = mel_catv_part_items($from, $lang);
     $setup = $parts['tab_setup'];
     unset($parts['tab_setup']);
@@ -1182,5 +1162,6 @@ function mel_tv_menu($in)
     $parts['slog'] = mel_slog_menu_item($from, $lang);
     return array(
         GuiAction::handler_string_id => SHOW_POPUP_MENU_ACTION_ID,
-        GuiAction::data => array(ShowPopupMenuActionData::menu_items => mel_catv_menu_join($items, array_merge($screen, array_values($parts)))));
+        GuiAction::data => array(ShowPopupMenuActionData::menu_items => mel_catv_menu_join($items, mel_catv_menu_join($screen,
+            array_values($parts)))));
 }

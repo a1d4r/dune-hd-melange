@@ -619,18 +619,18 @@ function mel_cat_user_rows($rows, $chosen, $tab)
     return mel_cat_by_groups($out);
 }
 
-// Where the row of Melange $name (mel_cat_pseudo) goes in the order $order of the slots of a tab or of the items of
-// "Group order" (mel_catv_lcfg_dialog): right after the nearest one before it in the canonical order that is in $order,
-// none - first. -> the index to put it at.
+// The place of $name in the order $order by the canonical order $canon (with $name in it): right after the nearest one
+// before it in $canon that is in $order, none - first. -> the index to put it at.
 /**
  * @param list<string> $order
  * @param string $name
+ * @param list<string> $canon
  * @return int
  */
-function mel_cat_pseudo_at($order, $name)
+function mel_cat_place_at($order, $name, $canon)
 {
     $at = 0;
-    foreach (array_keys(mel_cat_pseudo()) as $p)
+    foreach ($canon as $p)
     {
         if ($p === $name)
             break;
@@ -646,7 +646,7 @@ function mel_cat_pseudo_at($order, $name)
 // where its key <tab>/@<name> is among the keys of the tab; one between the rows of a group goes after the group, as a
 // group goes where its first row is. <tab>/@<name>:off: hidden. The first key of a name counts, the others of it go.
 // No key of it: shown when on by default, right after the nearest one before it in the canonical order that is shown,
-// none - first (mel_cat_pseudo_at). No row of the server of the tab chosen: the start rows, after those of Melange. The same rule as
+// none - first (mel_cat_place_at). No row of the server of the tab chosen: the start rows, after those of Melange. The same rule as
 // chosenKeys of web/src/rows.ts, which gets $chosen moved (mel_cat_rows_moved) by a=cat_rows of the page.
 /**
  * @param list<MelCatRow> $rows
@@ -688,7 +688,7 @@ function mel_cat_tab_slots($rows, $chosen, $tab)
     {
         if (!isset($seen[$name]) && $p['on'])
         {
-            array_splice($order, mel_cat_pseudo_at($order, $name), 0, array($name));
+            array_splice($order, mel_cat_place_at($order, $name, array_keys($pseudo)), 0, array($name));
             $seen[$name] = true;
         }
     }

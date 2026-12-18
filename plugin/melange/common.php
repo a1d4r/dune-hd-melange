@@ -897,6 +897,8 @@ require_once dirname(__FILE__) . '/source_profiles.php';
 // does: mel_no_torrents),
 // 'topmenu' => bool, "Вкладка Melange в верхнем меню": the item MELANGE of the top menu of the main screen (topmenu.php,
 // mel_tm_sync; not a bool - false),
+// 'cat_strip' => the order and the hidden parts of the strip on top of the catalog, set on the Dune (mel_cat_strip_ok;
+// null - the factory strip),
 // 'aio_confs' => base of a server => mode => mel_aio_conf(); a config of
 // 0.42 or older (one per server, base => config) is read into the cell of
 // its mode (mel_mode_of), written back so by the next save),
@@ -984,7 +986,7 @@ function mel_settings_parse($j)
         'aio_mode' => MEL_MODE_DEBRID, 'aio_tpl' => key($tpls), 'aio_tpl_p2p' => $tpls_p2p[0], 'tmdb_key' => '',
         'no_torrents' => false, 'servers' => array(), 'ts_url' => '', 'ts_user' => '', 'ts_pass' => '', 'ts_save' => false,
         'markers' => true, 'markers_exact' => false, 'no_color_keys' => false, 'cat_rating' => false, 'cat_logo' => true, 'cat_age' => null, 'cat_imdb_movie' => null,
-        'cat_imdb_series' => null, 'cat_rows' => null, 'topmenu' => false) + mel_lp_keys() + array('aio_confs' => array(), 'src_profiles' => false,
+        'cat_imdb_series' => null, 'cat_rows' => null, 'topmenu' => false, 'cat_strip' => null) + mel_lp_keys() + array('aio_confs' => array(), 'src_profiles' => false,
         'profiles' => array(), 'src_main' => '', 'saved_once' => false, 'mig_lost' => array());
     $r['saved_once'] = isset($j['saved_at']);
     if (isset($j['manifest_url']))
@@ -1064,6 +1066,8 @@ function mel_settings_parse($j)
         $r['cat_rows'] = mel_cat_rows_ok($j['cat_rows']);
     if (isset($j['topmenu']) && is_bool($j['topmenu']))
         $r['topmenu'] = $j['topmenu'];
+    if (isset($j['cat_strip']))
+        $r['cat_strip'] = mel_cat_strip_ok($j['cat_strip']);
     if (isset($j['src_profiles']) && is_bool($j['src_profiles']))
         $r['src_profiles'] = $j['src_profiles'];
     $r = array_merge($r, mel_lp_fields($j));
@@ -1156,6 +1160,61 @@ function mel_cat_rows_ok($v)
     return $keys ? array_keys($keys) : null;
 }
 
+// The tabs of the strip on top of the catalog in the factory order (their captions and icons: mel_catv_strip_tabs).
+/**
+ * @return list<string>
+ */
+function mel_cat_strip_tabs()
+{
+    return array('tab_movie', 'tab_series', 'tab_folders');
+}
+
+// The parts of the strip on top of the catalog (mel_catv_strip_rows) in the order of the factory strip: the tabs, then
+// the icons (mel_catv_strip_icons, those that come and go too). A new part goes here at its place.
+/**
+ * @return list<string>
+ */
+function mel_cat_strip_ids()
+{
+    return array_merge(mel_cat_strip_tabs(), array('tab_continue', 'tab_mylist', 'tab_ts', 'tab_coll', 'tab_pick', 'tab_search',
+        'tab_setup'));
+}
+
+// The choice $s of the strip leaves a tab shown (the strip keeps one at least): a tab not in the order is shown too.
+/**
+ * @param MelStrip $s
+ * @return bool
+ */
+function mel_cat_strip_has_tab($s)
+{
+    return (bool) array_diff(mel_cat_strip_tabs(), $s['off']);
+}
+
+// cat_strip of settings.json -> the choice of the strip: order - ids of mel_cat_strip_ids in the order chosen (an id not
+// in it: at its factory place, mel_catv_strip_order), off - the hidden ones of them. An id unknown (of a version after
+// this one), not a string or twice is dropped, the rest kept. null - the factory strip: no order or off, the order empty
+// after that, or no tab left (mel_cat_strip_has_tab).
+/**
+ * @param mixed $v
+ * @return MelStrip|null
+ */
+function mel_cat_strip_ok($v)
+{
+    if (!is_array($v) || !isset($v['order'], $v['off']) || !is_array($v['order']) || !is_array($v['off']))
+        return null;
+    $ids = mel_cat_strip_ids();
+    $out = array('order' => array(), 'off' => array());
+    foreach (array('order', 'off') as $k)
+    {
+        foreach ($v[$k] as $id)
+        {
+            if (is_string($id) && in_array($id, $ids, true) && !in_array($id, $out[$k], true))
+                $out[$k][] = $id;
+        }
+    }
+    return $out['order'] && mel_cat_strip_has_tab($out) ? $out : null;
+}
+
 // Why the settings.json at $f is not read, '' if it is: not readable - with
 // its owner and mode and the uid of this process (the page writes it as
 // root and gives it away).
@@ -1180,7 +1239,7 @@ function mel_settings_unread($f)
 // mel_settings_read, its order; not saved_once: read only) with saved_at
 // $at (null: now; false: none), the main profile copied to the top (mel_settings_top); '' if json_encode
 // failed. Written by the page (mel_cgi_store), its export (a=export) and the
-// plugin (mel_settings_write: the quick setup, the rows, the balancers; mel_tv_settings_put).
+// plugin (mel_settings_write: the quick setup, the rows, the balancers; mel_settings_put).
 /**
  * @param array<string, mixed> $data
  * @param int|false|null $at
