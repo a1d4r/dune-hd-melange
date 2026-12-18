@@ -1686,17 +1686,19 @@ function mel_lpv_pick($in, $st)
     {
         $f = mel_lpv_episode($base, $v, $r, $s, $e, $deadline);
         $no = mel_lpv_no_ep($st, $r, $f);
-        if ($no)
-            return $no;
-        // The reply of the season kept on the row (eps, eps_t), as of the background: not asked again; a voice without
-        // the episode hidden (mel_lpv_no_e). Not on the window of no episode: its row stays on the screen as it was
-        // (the screen is not replaced), hidden by the next check of the background.
+        // The reply of the season kept on the row (eps, eps_t), as of the background: not asked again; only when the
+        // lines of the list stay as they were ($L; mel_lpv_no_e: a voice without the episode hidden, the row itself
+        // or its balancer checked by this write) - the screen is not replaced here, its row and lines stay as they
+        // were (the background asks again).
         if ($f['sea'] !== null)
         {
-            $r = mel_lp_eps_put($r, $f['sea'], $s);
-            $v['rows'][$i] = $r;
-            Mel::$state['lp']['rows'][$i] = $r;
+            $x = mel_lp_eps_put($r, $f['sea'], $s);
+            $v['rows'][$i] = $x;
+            if (mel_lpv_lines($v) === $L)
+                Mel::$state['lp']['rows'][$i] = $x;
         }
+        if ($no)
+            return $no;
     }
     // A voice chosen: from the place of the latest record of the movie or episode (mel_place).
     $a = mel_lpv_ep_play($st['movie'], $st['lang'], $f, $st['s'], $st['e'], $f['row'] ? mel_place($st, $f['row']['key']) : 0,
