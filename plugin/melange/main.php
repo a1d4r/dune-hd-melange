@@ -116,6 +116,7 @@ require_once dirname(__FILE__) . '/send_log.php';
 require_once dirname(__FILE__) . '/catalog.php';
 require_once dirname(__FILE__) . '/catalog_card.php';
 require_once dirname(__FILE__) . '/view_catalog.php';
+require_once dirname(__FILE__) . '/view_catalog_all.php';
 // The window edit_list_config: the helpers of both windows, the strip and the rows.
 require_once dirname(__FILE__) . '/view_lcfg.php';
 require_once dirname(__FILE__) . '/view_catalog_strip.php';
@@ -165,6 +166,7 @@ require_once dirname(__FILE__) . '/view_card.php';
 require_once dirname(__FILE__) . '/view_card_lib.php';
 require_once dirname(__FILE__) . '/view_card_libwin.php';
 require_once dirname(__FILE__) . '/view_card_trailers.php';
+require_once dirname(__FILE__) . '/view_card_files.php';
 require_once dirname(__FILE__) . '/view_card_text.php';
 require_once dirname(__FILE__) . '/view_card_series.php';
 require_once dirname(__FILE__) . '/view_card_rows.php';
@@ -3254,6 +3256,8 @@ function mel_handle_user_input($in)
         return mel_oc_text_input($in);
     if ($control === 'ct_key')
         return mel_ct_win_input($in);
+    if ($control === 'cf_key')
+        return mel_cf_win_input($in);
     if ($control === 'dlg_key' || $control === 'wt_key' || $control === 'wt_tick')
         return mel_dlg_input($in, $control);
     if ($control === 'ks_key' || $control === 'ks_tick')

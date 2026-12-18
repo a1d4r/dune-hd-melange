@@ -411,7 +411,7 @@ parameters:
         # The overlay of a screen, by owner (MelOvl::$st in hand, MelOvl::$rest, kit_ovl.php): the record of the screen, shown or
         # not; the side panel open, the choice of the check list that closed it last (the panel itself or a submenu of
         # it), given once by mel_kp_done; the window of the copies of the own card open (lw).
-        MelOvlState: 'array{scr: MelOvlScreen, open: bool, kp?: MelKp, kp_done?: MelKpChoice, dlg?: MelDlg, wt?: MelWait, wt_done?: MelWaitDone, lw?: MelLibWin, tw?: MelOcText, ct?: MelCtWin}'
+        MelOvlState: 'array{scr: MelOvlScreen, open: bool, kp?: MelKp, kp_done?: MelKpChoice, dlg?: MelDlg, wt?: MelWait, wt_done?: MelWaitDone, lw?: MelLibWin, tw?: MelOcText, ct?: MelCtWin, cf?: MelCfWin}'
         # The window of the copies on the disk over the own card (W2, MelOvl::$st['lw'], view_card_libwin.php): copies, its
         # lines (the best first); at, the line of the cursor; mode, first (the first "Смотреть") or menu (MENU "Копия на
         # диске…"); s, e, the episode (-1 of a movie); cur, the cid of the copy "· сейчас" ('' none); top, the first line
@@ -423,6 +423,10 @@ parameters:
         MelOcText: 'array{title: string, facts: string, text: string, top: int, ui: string, dim: string}'
         MelCtItem: 'array{lang: string, name: string, season: int|null, source: string, quality: string, bw: int|null, url: string}'
         MelCtWin: 'array{items: list<MelCtItem>, at: int, top: int, ui: string, facts: string, col: int, w: int}'
+        # A line of the window «Файлы на диске» (mel_cf_win_items, view_card_files.php): f, the file (a copy of mel_lib_title_files, s and e -1); kind, ep (an episode of the card) | movie (a copy of the movie of the card) | file (any other, played alone); s, e, the episode of ep (-1 else); k, the id of the copy OK plays; done, the episode watched; share, the part of it played (0 none); dir, its folder shown when the files are in several (the head of its group).
+        MelCfItem: "array{f: MelLibCopy, kind: 'ep'|'movie'|'file', s: int, e: int, k: string, done: bool, share: float, dir: string}"
+        # The window «Файлы на диске» over the own card (MelOvl::$st['cf'], view_card_files.php): items, its files; rows, the lines of its list - of each the index of its file in items, -1 of a head of a group; heads, the line of a head -> the folder of its group (dir; none: one folder, no groups); at, the line of the cursor (of a file); top, the first shown; ui, the language; facts, «<title> · N файлов»; col, the width of the column of the plates (0 none); se_w, of the column «S1 E3» (0 none); marked, a line has the check (its column); w, the width of the window; labels, the line of a head -> the label of its group shown (mel_cf_win_labels, made at the open; the heads and the facts read it).
+        MelCfWin: 'array{items: list<MelCfItem>, rows: list<int>, heads: array<int, string>, at: int, top: int, ui: string, facts: string, col: int, se_w: int, marked: bool, w: int, labels: array<int, string>}'
         # The window of the copies the first tick of the screen of an own card opens over it (MelOcCard lw_auto: "Continue"
         # of the native with a copy to choose, mel_lib_win_card; its mode first): its copies (2+, the best first), s, e the
         # episode (-1 of a movie).
@@ -674,6 +678,8 @@ parameters:
         MelKitFacts: 'array{ratings?: list<array{string, string, string}>, age?: string, facts?: list<string>, genres?: list<string>, countries?: list<string>, lines?: list<string>, people_label?: string, people?: list<string>, desc?: string, full?: bool, foot?: string, foot_icon?: string, disk?: MelKitItem|null, more?: int}'
         # A list of lines of a screen as MelKit::list_* take it (mel_gc_list, view_gcomps.php; panel_lines, kit.php): w, step - its lines that wide and high; inset - the bar and the rules that far from both ends of a line.
         MelKitList: 'array{w: int, step: int, inset: int}'
+        # The window of a list to choose from as MelKit::pick takes it and mel_ovl_pick_moved redraws a step of it (see pick): id, the prefix of its components; n lines, line k of line(k), from line top, vis of them shown, of list; bar - the scroll bar (more lines than vis); facts, foot ('' none); facts_icon - the icon before the facts (none: no icon).
+        MelKitPick: 'array{id: string, dim: string, title: string, facts: string, n: int, line: callable(int): MelKitItem, top: int, vis: int, list: MelKitList, bar: bool, foot: string, facts_icon?: string}'
         # A tile of the wall of «Коллекция» as MelKit::poster takes it (mel_cv_desc, view_coll.php): url - its poster; rate - the rating ('' none); parts - of a franchise its parts on the disk (0: none); watched - the tick; ep - the episode ("S1 E3", '' none); share - the bar (0..1, below 0 none); soon - the clock of a next episode not out yet; title; facts - under the title in focus ('' none); off - a tile not available: the poster dimmed, this text in its middle ('' none; «Нет на диске», say); disk - the badge «on the disk» (a tile of «Что посмотреть»).
         MelKitPoster: 'array{url: string, rate: string, parts: int, watched: bool, ep: string, share: float, soon: bool, title: string, facts: string, off: string, under?: bool, disk?: bool}'
         # A strip of cells as MelKit::strip* take it: id, the prefix of its panels; n cells; w x h, the item of a cell the ring of the focus goes round; step, a cell to the next; vis, the cells whole in its window; lead, the slots the ring walks before its panel moves; kind, of its cells (person, poster, work: the rows of the own card and the shelves of a person, mel_oc_row_strip).

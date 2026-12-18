@@ -2,8 +2,9 @@
 // The window of the copies on the disk W2 over the own card (spec §8.1-§8.3): its open over the screen of the card
 // (mel_lib_win_open, "· сейчас" mel_lib_win_cur; of "Continue" of the native over the own card it opens by
 // mel_lib_win_card of deep_link.php), its components (mel_lib_win_defs), its keys (mel_lib_win_input), the paths of
-// its lines (mel_lib_win_paths: P1 by mel_lib_tails, mel_lib_common_len; mel_lib_cut_mid). Split out of
-// view_card_lib.php (the line "С диска" and the plates of a copy there).
+// its lines (mel_lib_win_paths: P1 by mel_lib_tails, mel_lib_common_len; mel_lib_cut_mid), the bar of the movie begun
+// (mel_oc_movie_share). mel_lib_tails, mel_lib_cut_mid and mel_oc_movie_share serve the window «Файлы на диске» too
+// (view_card_files.php). Split out of view_card_lib.php (the line "С диска" and the plates of a copy there).
 // Needs view_card_lib.php (mel_lib_copy_parts, mel_lib_plate_ids, mel_oc_lib_cur),
 // library.php (mel_lib_se), view_card.php (MelOc, mel_oc_scr), view_card_series.php (mel_oc_ep, mel_oc_prog), kit.php
 // (MelKit::pick, pick_text_w), kit_ovl.php, gcomps.php, playback_lib.php (mel_lib_place, mel_lib_ep_cid, mel_lib_ep_ctx),
@@ -124,14 +125,16 @@ function mel_lib_win_paths($copies, $series)
 // Path $s at $px (the font of the kit, MelKit::w) wider than $w cut in the middle: its start up to the first "/" (its
 // folder) kept, "…", then of its end as much as fits (mock_library_v4.py cut_mid); no "/" - "…" and the end. A start
 // to the first "/" wider than half of $w (with "…"): no start kept by "/" - of the start as much as fits half of $w, "…",
-// of the end the rest. Never wider than $w. Not wider: as it is.
+// of the end the rest. Never wider than $w. Not wider: as it is. $no_head: no start kept by "/" either - half of $w of
+// the start, "…", the end (a file name alone: its title and its end both seen, the window of the files).
 /**
  * @param string $s
  * @param int $px
  * @param int $w
+ * @param bool $no_head
  * @return string
  */
-function mel_lib_cut_mid($s, $px, $w)
+function mel_lib_cut_mid($s, $px, $w, $no_head = false)
 {
     $s = preg_match('//u', $s) ? $s : mel_utf8($s);
     if (MelKit::w($s, $px) <= $w)
@@ -140,7 +143,7 @@ function mel_lib_cut_mid($s, $px, $w)
     $head = $i === false ? '' : substr($s, 0, $i + 1);
     // The width of a line is the sum of those of its glyphs (MelKit::w): the start grows from its first one, the end
     // from its last one.
-    if (MelKit::w($head . '…', $px) * 2 > $w)
+    if ($no_head || MelKit::w($head . '…', $px) * 2 > $w)
     {
         $half = intval(($w - MelKit::w('…', $px)) / 2);
         $head = '';
@@ -174,6 +177,19 @@ function mel_lib_cut_mid($s, $px, $w)
 define('MEL_LIB_WIN_VIS', 5);
 // The prefix of the ids of the window: lw_dim, lw_win, lw_list, lw_rows, lw_r<i> (a line).
 define('MEL_LIB_WIN', 'lw');
+
+// The part played of the movie of the history H $hid begun, not watched (the badge of the history, mel_cp_badge: of the
+// movie, not its next one), 0 none: the bar of its current copy in the window of the copies and in the window of the
+// files (view_card_files.php).
+/**
+ * @param string $hid
+ * @return float
+ */
+function mel_oc_movie_share($hid)
+{
+    $b = mel_cp_badge($hid, 'movie');
+    return $b && !$b['watched'] && !$b['next'] && $b['e'] < 0 && $b['len'] > 0 ? min(1.0, $b['pos'] / $b['len']) : 0.0;
+}
 
 // The copy "· сейчас" of the window of the copies $copies of card $key (spec §8.3): of a movie the copy of the latest
 // record of a copy of the card (mel_oc_lib_cur); of episode $s, $e the copy OK plays (решение лида 5 (а): of the folder
@@ -262,9 +278,7 @@ function mel_lib_win_open($key, $copies, $mode, $s = -1, $e = -1, $cur = null)
     }
     else
     {
-        $b = mel_cp_badge($l['hid'], 'movie');
-        if ($b && !$b['watched'] && !$b['next'] && $b['e'] < 0 && $b['len'] > 0)
-            $share = min(1.0, $b['pos'] / $b['len']);
+        $share = mel_oc_movie_share($l['hid']);
         if ($mode === 'menu')
         {
             list(, , $pos) = mel_lib_place($l['hid'], $copies, '');
@@ -290,14 +304,26 @@ function mel_lib_win_open($key, $copies, $mode, $s = -1, $e = -1, $cur = null)
  */
 function mel_lib_win_defs($lw, $lang)
 {
-    $paths = mel_lib_win_paths($lw['copies'], $lw['e'] >= 1);
-    $lines = array();
-    foreach (array_keys($lw['copies']) as $i)
-        $lines[] = mel_lib_win_line($lw, $i, $paths, $lang);
-    $w = MelKit::pick(array('id' => MEL_LIB_WIN, 'dim' => 'dim_strong', 'title' => mel_tr($lang, 'lib_win_title'),
-        'facts' => $lw['facts'], 'lines' => $lines, 'top' => $lw['top'], 'vis' => MEL_LIB_WIN_VIS, 'foot' => $lw['foot'],
-        'list' => mel_lib_win_list()));
+    $w = MelKit::pick(mel_lib_win_v($lw, $lang));
     return $w['defs'];
+}
+
+// Window $lw in language $lang as MelKit::pick takes it (mel_lib_win_defs) and mel_ovl_pick_moved redraws a step of it
+// (mel_lib_win_key): line k - mel_lib_win_line; no scroll bar, no «N из M»: its foot is its hint.
+/**
+ * @param MelLibWin $lw
+ * @param string $lang
+ * @return MelKitPick
+ */
+function mel_lib_win_v($lw, $lang)
+{
+    $paths = mel_lib_win_paths($lw['copies'], $lw['e'] >= 1);
+    return array('id' => MEL_LIB_WIN, 'dim' => 'dim_strong', 'title' => mel_tr($lang, 'lib_win_title'),
+        'facts' => $lw['facts'], 'n' => count($lw['copies']), 'line' => function ($k) use ($lw, $paths, $lang)
+        {
+            return mel_lib_win_line($lw, $k, $paths, $lang);
+        }, 'top' => $lw['top'], 'vis' => MEL_LIB_WIN_VIS, 'list' => mel_lib_win_list(), 'bar' => false,
+        'foot' => $lw['foot']);
 }
 
 // Line $i of window $lw (the copy $lw['copies'][$i], its path of $paths by cid) in language $lang, a line of
@@ -377,8 +403,9 @@ function mel_lib_win_input($in)
 }
 
 // Key $k of the open window of the copies (MelOvl::$st['lw']) -> the reply, null for none:
-//   up, down  the cursor a line, to the first and the last (no wrap); the lines scroll with it, WIN_VIS shown: the two
-//             lines redrawn by their children, lw_rows moved when it scrolls;
+//   up, down  the cursor a line, to the first and the last (no wrap); the lines scroll with it, WIN_VIS shown
+//             (mel_ovl_pick_moved: the two lines redrawn by their children, lw_rows moved when it scrolls, the lines of
+//             the window of lines in and out);
 //   enter     the close, then card_lib_copy of the card (k: the id of the copy, from: the mode; of an episode s, e) -
 //             the card plays it (mel_oc_lib_input);
 //   return    the close, nothing played.
@@ -415,15 +442,5 @@ function mel_lib_win_key($k)
     $st['lw'] = $lw;
     mel_ovl_set($st);
     $lang = isset(MelOc::$cards[$owner]) ? MelOc::$cards[$owner]['ui'] : mel_catv_ui_lang();
-    $paths = mel_lib_win_paths($lw['copies'], $lw['e'] >= 1);
-    $ch = array();
-    foreach (array($was['at'], $lw['at']) as $i)
-    {
-        $ln = mel_lib_win_line($lw, $i, $paths, $lang);
-        $ch[] = mel_gc_change(MEL_LIB_WIN . "_r$i", null, GCOMP_TRANSITION_NONE, $ln['defs']);
-    }
-    if ($lw['top'] !== $was['top'])
-        $ch[] = mel_gc_change(MEL_LIB_WIN . '_rows', MelKit::pick_scroll(count($lw['copies']), $lw['top'],
-            mel_lib_win_list()), GCOMP_TRANSITION_DEFAULT);
-    return mel_ovl_change($ch, $st['scr']['sel']);
+    return mel_ovl_change(mel_ovl_pick_moved(mel_lib_win_v($lw, $lang), $was, $lw['at']), $st['scr']['sel']);
 }
