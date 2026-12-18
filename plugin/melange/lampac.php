@@ -93,6 +93,10 @@ define('MEL_LP_EPS_MAX', 2000);
 // they fit a label of a dialog (MEL_ERROR_LABEL of main.php, 48), with the name of a balancer a
 // line of the window of the reasons (MEL_ROW_LINE, 68).
 define('MEL_LP_RANGES_LEN', 30);
+// The reasons of mel_lp_why_log: characters of a detail kept, codes with details and balancers in all at most.
+define('MEL_LP_WHY_DETAIL_MAX', 100);
+define('MEL_LP_WHY_CODES_MAX', 10);
+define('MEL_LP_WHY_NAMES_MAX', 20);
 // The User-Agent of "Представляться приложением Lampa": the web Lampa sends that of its browser.
 define('MEL_LP_UA',
     'Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/142.0.0.0 Mobile Safari/537.36');
@@ -440,7 +444,7 @@ function mel_lp_query($p, $more = array())
     return implode('&', $q);
 }
 
-// $url with query $q added: after its own query by '&', else by '?'.
+// $url with query $q added: after its own query by '&', else by '?', before its #fragment.
 /**
  * @param string $url
  * @param string $q
@@ -450,8 +454,11 @@ function mel_lp_url($url, $q)
 {
     if ($q === '')
         return $url;
+    $i = strpos($url, '#');
+    $frag = $i === false ? '' : substr($url, $i);
+    $url = $i === false ? $url : substr($url, 0, $i);
     return $url . (strpos($url, '?') === false ? '?' : (substr($url, -1) === '?' || substr($url, -1) === '&' ? '' : '&')) .
-        $q;
+        $q . $frag;
 }
 
 // A decoded JSON object of a body, null when it is not one.
@@ -591,7 +598,7 @@ function mel_lp_on_lampac($url, $src, $base)
 // 'show' (show false: the balancer found nothing), 'bad' (no link). rch true is
 // asked all the same: some Lampac-compatible servers mark so balancers that
 // answer as any; a refusal of RCH comes at once as {"rch":true,"nws":...}, and
-// mel_lp_reply takes that for the reason rch; rch of the source is that rch
+// mel_lp_parse takes that for the reason rch; rch of the source is that rch
 // true. No show at all: the source is tried. The name of the list ("Phantom ~
 // 2160p" in the life mode, "vkmovie 「4K」" of some Lampac-compatible servers):
 // label is it without the quality, q the quality (of a badge 「…」: mel_lp_badge_q).
@@ -825,12 +832,12 @@ function mel_lp_events_why($r, $j)
 // its answers come by mel_lp_search_step). -> the state of the search
 // (MelLpSearch), kept by the caller between the ticks and given to the next
 // step: base, q (the query of the title; its title the one of Lampac when events gives one), mode (life: /lifeevents next; plain:
-// one events without life next, Lampac has no life mode; done), memkey, seen
+// one events without life next, Lampac has no life mode), memkey, seen
 // (items of /lifeevents had), t0 (its start, mel_lp_now), sources (by index;
 // MelLpSource: name, label, q, url, path (mel_lp_path of url), index, pos), gone (items hidden:
 // a key => show or bad), hidden (their counts by reason), tasks and pending (of the last
 // /lifeevents), shown (its items of show not false when all its tasks came and no pending was sent, -1 not so), fails (/lifeevents of no answer in a row), done, capped (the
-// time of the search ran out), err and detail (a reason, '' none: the search
+// time of the search ran out), why and detail (a reason, '' none: the search
 // failed only if no source came), title (the title of Lampac in q, '' none). One search at a time: two events at once
 // make Lampac answer 500.
 /**
@@ -843,7 +850,7 @@ function mel_lp_search_start($base, $p)
     $st = array('base' => $base, 'q' => mel_lp_query($p), 'mode' => 'life', 'memkey' => '', 'seen' => 0,
         't0' => mel_lp_now(), 'sources' => array(), 'gone' => array(),
         'hidden' => array('show' => 0, 'bad' => 0),
-        'tasks' => 0, 'pending' => 0, 'shown' => -1, 'fails' => 0, 'done' => false, 'capped' => false, 'err' => '',
+        'tasks' => 0, 'pending' => 0, 'shown' => -1, 'fails' => 0, 'done' => false, 'capped' => false, 'why' => '',
         'detail' => '', 'title' => '');
     mel_lp_log("search: {$p['id']}/{$p['imdb_id']}/{$p['kinopoisk_id']}, serial {$p['serial']}", $base);
     $r = mel_lp_ask($base, "$base/lite/events?" . mel_lp_query($p, array('life' => 'true')), MEL_LP_CONNECT, MEL_LP_STEP,
@@ -872,7 +879,7 @@ function mel_lp_search_start($base, $p)
     // Errors and refusals: no point asking without life.
     if ($j === null || !empty($j['accsdb']))
     {
-        list($st['err'], $st['detail']) = mel_lp_events_why($r, $j);
+        list($st['why'], $st['detail']) = mel_lp_events_why($r, $j);
         return mel_lp_search_end($st);
     }
     $st['mode'] = 'plain';
@@ -902,11 +909,10 @@ function mel_lp_search_add($st, $list)
 function mel_lp_search_end($st)
 {
     $st['done'] = true;
-    $st['mode'] = 'done';
     $h = $st['hidden'];
     mel_lp_log(sprintf('search: %d sources (hidden: show %d, bad %d)%s%s, %.2f s', count($st['sources']),
         $h['show'], $h['bad'], $st['capped'] ? ', out of time' : '',
-        $st['err'] !== '' ? ", {$st['err']}" . mel_lp_log_detail($st['err'], $st['detail'], ' (%s)') : '',
+        $st['why'] !== '' ? ", {$st['why']}" . mel_lp_log_detail($st['why'], $st['detail'], ' (%s)') : '',
         mel_lp_now() - $st['t0']), $st['base']);
     return $st;
 }
@@ -944,7 +950,7 @@ function mel_lp_search_step($st)
         $list = mel_lp_events_list($j);
         if ($list !== null)
             return mel_lp_search_end(mel_lp_search_add($st, $list));
-        list($st['err'], $st['detail']) = mel_lp_events_why($r, $j);
+        list($st['why'], $st['detail']) = mel_lp_events_why($r, $j);
         return mel_lp_search_end($st);
     }
     $r = mel_lp_ask($st['base'], "{$st['base']}/lifeevents?" . mel_lp_query(array('memkey' => $st['memkey'],
@@ -964,7 +970,7 @@ function mel_lp_search_step($st)
             mel_lp_log(sprintf('lifeevents: %s, asked again, %.2f s', $r['err'], mel_lp_now() - $st['t0']), $st['base']);
             return $st;
         }
-        list($st['err'], $st['detail']) = mel_lp_events_why($r, $j);
+        list($st['why'], $st['detail']) = mel_lp_events_why($r, $j);
         return mel_lp_search_end($st);
     }
     $st['fails'] = 0;
@@ -1079,7 +1085,7 @@ function mel_lp_qual_best($url, $qual)
  * @param string $base
  * @return MelLpParsed
  */
-function mel_lp_reply($src, $code, $body, $base = '')
+function mel_lp_parse($src, $code, $body, $base = '')
 {
     $j = mel_lp_json($body);
     $out = array('kind' => 'skip', 'rows' => array(), 'why' => array(), 'j' => $j);
@@ -1108,7 +1114,7 @@ function mel_lp_reply($src, $code, $body, $base = '')
 // Item $x of data[] of a reply (a movie or an episode) of source $src on Lampac $base: what it plays
 // -> array(method: play or call, url ('' with a reason; of call one link, else mirrors), stream,
 // qual, subs (its subtitles), why: '' or the reason it is not played (blocked, method, long, no_link,
-// headers: mel_lp_reply), detail).
+// headers: mel_lp_parse), detail).
 /**
  * @param MelLpSource $src
  * @param array<mixed> $x
@@ -1160,7 +1166,7 @@ function mel_lp_blocked($x)
     return false;
 }
 
-// Items $data of a reply "movie" of source $src on Lampac $base -> mel_lp_reply (kind, rows, why, without j).
+// Items $data of a reply "movie" of source $src on Lampac $base -> mel_lp_parse (kind, rows, why, without j).
 /**
  * @param MelLpSource $src
  * @param array<mixed> $data
@@ -1335,7 +1341,7 @@ function mel_lp_replies($base, $srcs, $q, $total = MEL_LP_REPLIES_MAX, $s = 0, $
                     $out['again'][] = $i;
                 continue;
             }
-            $p = mel_lp_reply($src, $r['code'], $r['body'], $base);
+            $p = mel_lp_parse($src, $r['code'], $r['body'], $base);
             if ($p['kind'] === 'movie' && $s > 0)
             {
                 $p['kind'] = 'skip';
@@ -1594,9 +1600,9 @@ function mel_lp_timed_out($detail)
 
 // Reasons $why (MelLpWhy) for the log, by code and detail in their order: "down (curl 28: ...):
 // spectre, mirage; http (403): vkmovie". Each reason counted, none lost: a detail masked
-// (mel_lp_mask of Lampac $base: a cut host is not known to it) and cut to 100 characters, 10 codes
-// with details and 20 balancers in all at most, the rest as "+N" (the screen shows no detail: the
-// log is where it is).
+// (mel_lp_mask of Lampac $base: a cut host is not known to it) and cut to MEL_LP_WHY_DETAIL_MAX
+// characters, MEL_LP_WHY_CODES_MAX codes with details and MEL_LP_WHY_NAMES_MAX balancers in all
+// at most, the rest as "+N" (the screen shows no detail: the log is where it is).
 /**
  * @param list<MelLpWhy> $why
  * @param string $base
@@ -1608,8 +1614,8 @@ function mel_lp_why_log($why, $base)
     foreach ($why as $w)
     {
         $d = mel_lp_mask(mel_lp_log_detail($w['why'], $w['detail']), $base);
-        if (mb_strlen($d, 'UTF-8') > 100)
-            $d = mb_substr($d, 0, 100, 'UTF-8') . '...';
+        if (mb_strlen($d, 'UTF-8') > MEL_LP_WHY_DETAIL_MAX)
+            $d = mb_substr($d, 0, MEL_LP_WHY_DETAIL_MAX, 'UTF-8') . '...';
         $by[$w['why'] . ($d !== '' ? " ($d)" : '')][] = $w['path'] !== '' ? $w['path'] : $w['src'];
     }
     $out = array();
@@ -1617,12 +1623,12 @@ function mel_lp_why_log($why, $base)
     $rest = 0;
     foreach ($by as $k => $bals)
     {
-        if (count($out) >= 10)
+        if (count($out) >= MEL_LP_WHY_CODES_MAX)
         {
             $rest += count($bals);
             continue;
         }
-        $n = max(0, min(count($bals), 20 - $names));
+        $n = max(0, min(count($bals), MEL_LP_WHY_NAMES_MAX - $names));
         $names += $n;
         $out[] = "$k: " . implode(', ', array_slice($bals, 0, $n)) . ($n < count($bals) ? ($n > 0 ? ' ' : '') . '+' .
             (count($bals) - $n) : '');
@@ -1803,7 +1809,7 @@ function mel_lp_q_num($q)
 }
 
 // The reply ($code, $body) of season link $url of source $src -> MelLpSeason, why '' or the reason
-// (of mel_lp_reply: rch, accsdb, http, not_lampac, empty; type - not an episode list (detail: its
+// (of mel_lp_parse: rch, accsdb, http, not_lampac, empty; type - not an episode list (detail: its
 // kind); no_season - a list of seasons again, or episodes of another season $s when $s > 0).
 /**
  * @param MelLpSource $src
@@ -1816,10 +1822,10 @@ function mel_lp_q_num($q)
  */
 function mel_lp_season_reply($src, $code, $body, $url, $base = '', $s = 0)
 {
-    return mel_lp_season_parsed($src, mel_lp_reply($src, $code, $body, $base), $url, $base, $s);
+    return mel_lp_season_parsed($src, mel_lp_parse($src, $code, $body, $base), $url, $base, $s);
 }
 
-// The season of source $src (link $url) from the reply $p of mel_lp_reply -> MelLpSeason, why '' or the reason
+// The season of source $src (link $url) from the reply $p of mel_lp_parse -> MelLpSeason, why '' or the reason
 // (as mel_lp_season_reply).
 /**
  * @param MelLpSource $src
@@ -1853,7 +1859,7 @@ function mel_lp_season_no($src, $url, $why, $detail)
         'detail' => $detail);
 }
 
-// The reason of reply $p (mel_lp_reply) of a serial that is not one: its first reason, else type
+// The reason of reply $p (mel_lp_parse) of a serial that is not one: its first reason, else type
 // (detail: its kind). -> array(why, detail).
 /**
  * @param MelLpParsed $p
@@ -1919,7 +1925,7 @@ function mel_lp_season_rep($base, $src, $url, $rep, $s, $list)
 {
     if ($rep['err'] !== '')
         return array(mel_lp_season_no($src, $url, 'down', $rep['err']), '');
-    $p = mel_lp_reply($src, $rep['code'], $rep['body'], $base);
+    $p = mel_lp_parse($src, $rep['code'], $rep['body'], $base);
     $j = $list && $rep['code'] === 200 ? $p['j'] : null;
     if (isset($j['type']) && $j['type'] === 'season')
     {
@@ -1957,7 +1963,7 @@ function mel_lp_season_get($base, $src, $url, $total = MEL_LP_REPLY_MAX, $s = 0,
             $out = mel_lp_season_no($src, $url, 'down', $r['err']);
         else
         {
-            $p = mel_lp_reply($src, $r['code'], $r['body'], $base);
+            $p = mel_lp_parse($src, $r['code'], $r['body'], $base);
             $j = $list && $s > 0 && $r['code'] === 200 ? $p['j'] : null;
             if (isset($j['type']) && $j['type'] === 'season')
             {
@@ -2236,7 +2242,7 @@ function mel_lp_find($base, $key, $q, $s, $e, $total = MEL_LP_REPLIES_MAX)
     {
         $url = mel_lp_url($src['url'], 'rjson=true&' . $q);
         $r = mel_lp_ask($base, $url, min(MEL_LP_CONNECT, $each), $each, MEL_LP_MAX_BYTES);
-        $p = $r['err'] === '' ? mel_lp_reply($src, $r['code'], $r['body'], $base) : null;
+        $p = $r['err'] === '' ? mel_lp_parse($src, $r['code'], $r['body'], $base) : null;
         if ($p === null)
             list($out['why'], $out['detail']) = array('down', $r['err']);
         else if ($s < 0 && $p['kind'] === 'movie')
@@ -2427,7 +2433,7 @@ function mel_lp_call_ep($j, $s, $e)
 
 // "call" of row link $url (a row of method call; by ENTER only): its reply
 // {"method":"play","url":...} -> array(url: the link (by quality, mel_lp_qual_best; '' on a failure), qual:
-// quality => link, err: '' or the reason (MelLpWhy codes: down, http, rch,
+// quality => link, why: '' or the reason (MelLpWhy codes: down, http, rch,
 // accsdb, not_lampac, no_link, method; of an episode $e > 0 of season $s also
 // season_list and other_episode, mel_lp_call_ep), detail, tries). A failure, an empty
 // link or HTTP 416 (Filmix answers it every other time) -> one more try after
@@ -2448,7 +2454,7 @@ function mel_lp_call($base, $url, $total = MEL_LP_CALL_MAX, $pause = MEL_LP_CALL
     $t0 = mel_lp_now();
     if (!preg_match('/[?&]rjson=/i', $url))
         $url = mel_lp_url($url, 'rjson=true');
-    $out = array('url' => '', 'qual' => array(), 'err' => '', 'detail' => '', 'tries' => 0);
+    $out = array('url' => '', 'qual' => array(), 'why' => '', 'detail' => '', 'tries' => 0);
     while (true)
     {
         $left = (int) floor($total - (mel_lp_now() - $t0));
@@ -2461,11 +2467,11 @@ function mel_lp_call($base, $url, $total = MEL_LP_CALL_MAX, $pause = MEL_LP_CALL
         $again = true;
         $f = $r['err'] !== '' ? array('down', $r['err']) : mel_lp_fail($r['code'], $j);
         if ($f !== null)
-            list($out['err'], $out['detail'], $again) = array($f[0], $f[1], $f[0] !== 'rch' && $f[0] !== 'accsdb');
+            list($out['why'], $out['detail'], $again) = array($f[0], $f[1], $f[0] !== 'rch' && $f[0] !== 'accsdb');
         else if ($ep[0] !== '')
-            list($out['err'], $out['detail'], $again) = array($ep[0], $ep[1], false);
+            list($out['why'], $out['detail'], $again) = array($ep[0], $ep[1], false);
         else if (mel_lp_str($j, 'method') !== '' && mel_lp_str($j, 'method') !== 'play')
-            list($out['err'], $out['detail'], $again) = array('method', mel_lp_text(mel_lp_str($j, 'method')), false);
+            list($out['why'], $out['detail'], $again) = array('method', mel_lp_text(mel_lp_str($j, 'method')), false);
         else
         {
             $out['qual'] = mel_lp_quals(isset($j['quality']) ? $j['quality'] : null);
@@ -2474,18 +2480,18 @@ function mel_lp_call($base, $url, $total = MEL_LP_CALL_MAX, $pause = MEL_LP_CALL
             if ($out['url'] === '' && $out['qual'])
                 $out['url'] = reset($out['qual']);
             if ($out['url'] === '' && mel_lp_too_long($raw) !== '')
-                list($out['err'], $out['detail'], $again) = array('long', mel_lp_too_long($raw), false);
+                list($out['why'], $out['detail'], $again) = array('long', mel_lp_too_long($raw), false);
             else
-                list($out['err'], $out['detail']) = $out['url'] !== '' ? array('', '') : array('no_link', '');
+                list($out['why'], $out['detail']) = $out['url'] !== '' ? array('', '') : array('no_link', '');
         }
-        if ($out['err'] === '' || !$again || $r['hit'] || $out['tries'] > 1)
+        if ($out['why'] === '' || !$again || $r['hit'] || $out['tries'] > 1)
             break;
         mel_lp_wait($pause);
     }
     if ($out['tries'] === 0)
-        list($out['err'], $out['detail']) = array('down', 'no time');
-    mel_lp_log(sprintf('call: %s%s, %d tries, %.2f s', $out['err'] !== '' ? $out['err'] : 'link',
-        mel_lp_log_detail($out['err'], $out['detail'], ' (%s)'), $out['tries'], mel_lp_now() - $t0), $base);
+        list($out['why'], $out['detail']) = array('down', 'no time');
+    mel_lp_log(sprintf('call: %s%s, %d tries, %.2f s', $out['why'] !== '' ? $out['why'] : 'link',
+        mel_lp_log_detail($out['why'], $out['detail'], ' (%s)'), $out['tries'], mel_lp_now() - $t0), $base);
     return $out;
 }
 
