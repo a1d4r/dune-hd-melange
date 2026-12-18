@@ -3204,6 +3204,66 @@ function mel_dlg_of($in, $control, $a)
     return $d ? $d : $a;
 }
 
+// --- Uninstall.
+
+// global_actions/uninstall of the manifest (control uninstall): the shell runs it and waits for it before it removes the
+// files of the plugin (nav_plugin_delete_plugin of libduneshell.so r24 and r25). What the shell keeps goes, each step
+// whatever the others did: our item of the top menu (mel_tm_remove; the leftovers .tmp of the menu file first), the
+// supplier copies aicard and aio in $FS_PREFIX/tmp/movie_suppliers (the shell copies them there at each boot, "Play..."
+// keeps them till a reboot; a copy of another plugin with the same id stays), the files of the dialogs of the catalog rows
+// (mel_catv_lcfg_id), of the window of the strip (MEL_CATV_STRIP_LCFG) and of the sources and voices of the online list
+// (dialogs of the versions before the side panel), the directory of the files of the tab "TV" (mel_tv_dirs flash). Local
+// cards custom_mdb/user_movie/m-melange-* stay on purpose: the user's history (catalog_card.php). data_dir is the shell's
+// to remove. The answer null: after the removal shell_ext (plugins_changed delete) has the shell read the menu anew.
+/**
+ * @return null
+ */
+function mel_uninstall()
+{
+    mel_tm_tmp_clean();
+    $tm = mel_tm_remove();
+    $fs = rtrim(strval(getenv('FS_PREFIX')), '/');
+    $gone = array();
+    foreach (array('aicard', 'aio') as $id)
+    {
+        $f = "$fs/tmp/movie_suppliers/$id";
+        if (is_file($f) && strpos((string) file_get_contents($f), '"plugin":"melange"') !== false && unlink($f))
+            $gone[] = $id;
+    }
+    $lcfg = array_merge(glob("$fs/config/lcfg_melange_rows_*.txt") ?: array(), array("$fs/config/lcfg_" . MEL_CATV_STRIP_LCFG .
+        '.txt', "$fs/config/lcfg_melange_lp_sources.txt", "$fs/config/lcfg_melange_lp_voices.txt"));
+    foreach ($lcfg as $f)
+    {
+        if (is_file($f) && unlink($f))
+            $gone[] = basename($f);
+    }
+    $dirs = mel_tv_dirs();
+    if (mel_rm_tree($dirs['flash']))
+        $gone[] = 'plugins_epfs/' . MEL_PLUGIN;
+    mel_log("uninstall: topmenu $tm, removed: " . ($gone ? implode(', ', $gone) : 'nothing else'));
+    return null;
+}
+
+// The file or directory $path with all in it removed (rm -rf, a link not followed); false if there was none or not all
+// of it went.
+/**
+ * @param string $path
+ * @return bool
+ */
+function mel_rm_tree($path)
+{
+    if (is_link($path) || is_file($path))
+        return unlink($path);
+    if (!is_dir($path))
+        return false;
+    foreach (scandir($path) ?: array() as $f)
+    {
+        if ($f !== '.' && $f !== '..')
+            mel_rm_tree("$path/$f");
+    }
+    return rmdir($path);
+}
+
 // --- Dispatcher.
 
 function mel_handle_user_input($in)
@@ -3212,6 +3272,9 @@ function mel_handle_user_input($in)
     $control = isset($in->control_id) ? $in->control_id : null;
     if ($handler !== 'aio')
         return null;
+    // Before the gate of the screens: the plugin goes away whatever is open.
+    if ($control === 'uninstall')
+        return mel_uninstall();
     MelLib::$wol = mel_lib_wol_in($in);
     // A key or the tick of a screen under its open overlay: not done, before any work on it (the gate, kit_ovl.php);
     // nor an own input the map does not have under its wait window (mel_scr_under).

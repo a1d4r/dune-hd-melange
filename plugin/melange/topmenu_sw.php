@@ -23,7 +23,7 @@ class MelTm
     public static $seen = null;
     // The key of the last action (mel_tm_key: the settings, the firmware menu, the plan): none again for it in this
     // php_server - a chain the shell did not do is not sent at every tick. Forgotten when nothing is to do (mel_tm_pending):
-    // a new difference (our line cut out by another writer) gets one try.
+    // a new difference (our item cut out by another writer) gets one try.
     /** @var string|null */
     public static $done = null;
     // The key "done already" went to the log for: once a key.
@@ -63,21 +63,21 @@ function mel_tm_can()
     return mel_tm_fw_ok() && defined('PluginUpdateRowsMenuActionData::reload_topmenu');
 }
 
-// Our line in the menu file (ours always has it).
+// Our item in the menu file (ours always has it), in any layout of its JSON.
 /**
  * @return bool
  */
 function mel_tm_has()
 {
-    $f = mel_tm_path('cfg');
     clearstatcache();
-    return is_file($f) && strpos((string) file_get_contents($f), "\n" . MEL_TM_LINE) !== false;
+    $m = mel_tm_read(mel_tm_path('cfg'));
+    return !is_string($m) && mel_tm_count($m) > 0;
 }
 
 // What is wanted ($want, mel_tm_want) against what is, nothing written: null - nothing to do; else want, map (the line
 // of epf_mapping.txt to be added, wanted, with our item there or to be put in; to go, not wanted), file (mel_tm_add: our
 // item to be put in, our file made anew of another firmware menu or removed when no copy can be made; mel_tm_remove: our
-// line in the file, not wanted), state (of mel_tm_state, 'off' not wanted). A file of another writer our item can not go
+// item in the file, not wanted), state (of mel_tm_state, 'off' not wanted). A file of another writer our item can not go
 // into: none.
 /**
  * @param bool $want

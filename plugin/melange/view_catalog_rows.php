@@ -22,7 +22,7 @@ function mel_catv_lcfg_groups()
 }
 
 // The config_id of the dialog of the tab $tab: of its order of groups ($g ''), else of its group $g;
-// bin/uninstall.sh removes their files.
+// mel_uninstall (main.php) removes their files.
 /**
  * @param string $tab
  * @param string $g

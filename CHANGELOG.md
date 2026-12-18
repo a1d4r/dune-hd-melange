@@ -2,6 +2,9 @@
 
 **English version**
 
+## Unreleased
+- Fixed: if another plugin rewrote the Dune's top menu (for example ProIPTV with its "Media Libraries" item), the MELANGE item stayed in the menu after you turned the MELANGE tab off or removed Melange. Now Melange takes out only its own item and leaves the other plugin's items in place.
+
 ## 0.84.0 — 18.12.2026
 - Discover has two new sort orders, "Oldest first" and "By box office". Only movies and cartoons have "By box office". If "By box office" is on and you switch the type to series, animated series or anime, the order becomes "By rating" and stays so when you go back to movies or cartoons.
 - In the Melange card, MENU on "Trailer" and the new "Trailers" item in "Actions" open a list of the title's trailers. Each row shows its language, quality, source (Kinopoisk or RuTube) and bit rate, and for a series the season. ENTER plays the trailer in that row.
@@ -521,6 +524,9 @@ First public release. What it does:
 ---
 
 **Russian version**
+
+## Не выпущено
+- Исправлено: если верхнее меню Дюны переписал другой плагин (например, ProIPTV со своим пунктом «Медиатеки»), пункт MELANGE оставался в меню после выключения вкладки MELANGE или удаления Melange. Теперь Melange убирает только свой пункт, пункты другого плагина остаются на месте.
 
 ## 0.84.0 — 18.12.2026
 - В «Что посмотреть» две новые сортировки: «Сначала старые» и «По сборам». «По сборам» есть только у фильмов и мультфильмов. Если сменить тип на сериалы, мультсериалы или аниме, когда выбрано «По сборам», сортировка станет «По рейтингу» и останется такой после возврата к фильмам или мультфильмам.
