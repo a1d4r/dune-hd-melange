@@ -529,23 +529,27 @@ function mel_ts_ep_sure($files, $keys, $s)
     return $out;
 }
 
-// Files $keys of $files (mel_ts_ep_files) whose last folder names no season or
-// season $s: for the tail of another title ($n < 0) a file in a folder of
-// another season of the pack is left out, both by the number of the card and
-// by the pair.
+// Files $keys of $files (mel_ts_ep_files) whose last folder names no season,
+// season $s, or season $card_s (if not null): for the tail of another title
+// ($n < 0) a file in a folder of another season of the pack is left out: the
+// pair keeps its own season $s, the number of the card - the season of the card
+// or of the pair (a full pack of the title by its card's seasons, a pack of the
+// pair by its own).
 /**
  * @param list<MelTsFile> $files
  * @param list<int> $keys
  * @param int $s
+ * @param int|null $card_s
  * @return list<int>
  */
-function mel_ts_ep_own_dir($files, $keys, $s)
+function mel_ts_ep_own_dir($files, $keys, $s, $card_s = null)
 {
     $out = array();
     foreach ($keys as $k)
     {
         $d = mel_ts_basename(mel_ts_dirname($files[$k]['path'])) . '/';
-        if (!mel_ts_dir_season($d, null) || mel_ts_dir_season($d, $s))
+        if (!mel_ts_dir_season($d, null) || mel_ts_dir_season($d, $s) ||
+            ($card_s !== null && mel_ts_dir_season($d, $card_s)))
             $out[] = $k;
     }
     return $out;
@@ -588,8 +592,9 @@ function mel_ts_name_ok($path, $s, $e, $n)
 // (mel_ts_ep_sure: not a range "S01-S03"), else its number of the card -$n with
 // no season or season 1 (mel_has_ep); the pair by a number with no season only
 // if there is none; a file in a folder of another season is left out both ways
-// (mel_ts_ep_own_dir); the file named by AIOStreams only if its name has no
-// other episode (mel_ts_name_ok).
+// (mel_ts_ep_own_dir: by the number of the card, the season of the card or of
+// the pair); the file named by AIOStreams only if its name has no other episode
+// (mel_ts_name_ok).
 /**
  * @param list<MelTsFile> $files
  * @param MelRow $r
@@ -615,7 +620,9 @@ function mel_ts_pick($files, $r, $s, $e, $one_season = false, $n = 0, $card_s = 
         // The pair is sure with its season in the name or as the one season of
         // its folder (mel_ts_ep_sure: not a range); else the number of the card
         // -$n first, the pair by a number with no season if none. Both leave out
-        // a file in a folder of another season (mel_ts_ep_own_dir).
+        // a file in a folder of another season (mel_ts_ep_own_dir): the pair of
+        // another season than its own, the card number of another season than
+        // the card's or the pair's.
         if ($level === 0)
         {
             $sure = mel_ts_ep_sure($files, $eps, $s);
@@ -626,12 +633,14 @@ function mel_ts_pick($files, $r, $s, $e, $one_season = false, $n = 0, $card_s = 
                 $pair = array($eps, $level);
                 list($eps, $level) = mel_ts_ep_files($files, 1, -$n);
                 $q = 1;
+                $card = $card_s;
                 if (!$eps)
                 {
                     list($eps, $level) = $pair;
                     $q = $s;
+                    $card = null;
                 }
-                $eps = mel_ts_ep_own_dir($files, $eps, $s);
+                $eps = mel_ts_ep_own_dir($files, $eps, $s, $card);
             }
         }
     }
