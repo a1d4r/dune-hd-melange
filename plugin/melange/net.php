@@ -558,8 +558,8 @@ if (!function_exists('mel_ts_call'))
 
 // TorrServe Silo at $base (the address of TorrServer)? A server written anew with another API (no /echo: 404 there,
 // as of any program), not supported. Its open GET /api/system/ping answers 200 {"status":"ok"} (by the sources of
-// Silo.3). One request by mel_ts_call, $total s as the /echo of the caller; asked only when /echo was answered, and
-// not by a TorrServer MatriX: a working one and one that is down get no request more.
+// Silo.3). One request by mel_ts_call, $total s. Called from mel_ts_what (after a 404 of /echo), from the read of the
+// list and from the step "get" (ts_list.php): a TorrServer MatriX and one that is down get no request.
 /**
  * @param string $base
  * @param int|float $total

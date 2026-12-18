@@ -408,8 +408,7 @@ function mel_cgi_ts_check($base, $auth = '')
         return array(false, mel_cgi_l('Ответил не TorrServer MatriX (старый 1.1?)', 'Not a TorrServer MatriX (an old 1.1?)'));
     // /echo is open always; /settings (as /torrents of the plugin) asks for the login when TorrServer has one.
     $r = mel_ts_call("$base/settings", '{"action":"get"}', 3, $auth);
-    $st = $r['errno'] === -1 ? null : ($r['err'] === '' || $r['errno'] === 23 ? "HTTP {$r['code']}" :
-        "curl {$r['errno']}");
+    $st = $r['errno'] === -1 ? null : ($r['err'] === '' ? "HTTP {$r['code']}" : "curl {$r['errno']}");
     mel_cgi_log('ts check: settings ' . ($auth !== '' ? 'with' : 'without') . ' a login: ' . (is_null($st) ? 'curl options refused' : $st));
     if ($st === 'HTTP 401')
         return array(false, $auth === '' ? mel_cgi_l('TorrServer просит логин и пароль', 'TorrServer asks for a login and password') :
