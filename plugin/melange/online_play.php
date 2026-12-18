@@ -156,8 +156,10 @@ function mel_lpv_kp_ask($t, $why)
 // (by its IMDb, else its TMDB id; mel_lpv_kp_meta) in $limit s (under MEL_LP_REPLY_MIN: not asked, nothing kept);
 // kept for the card (MelLpv::$ids: its next search, "Continue" and the next episode take it with no request). None:
 // $t as it is. A reply about the title (a meta of no kpId, notfound, bad, big, the meta of another title) - not asked
-// again this session (MelLpv::$kp_miss); one of the server (net, timeout, rate, server, http) - asked again by the next
-// search. The catalog server down or paused (mel_catv_is_down, mel_cpm_paused) - not asked, nothing kept.
+// again this session (MelLpv::$kp_miss); one of the server (net, timeout) - not asked again within MEL_CATV_DOWN_S
+// (MelLpv::$kp_down, mel_lpv_kp_is_down), one of the server (rate, server, http) - asked again by the next search.
+// The catalog server down or paused (mel_catv_is_down, mel_cpm_paused), or its KinoPoisk id failed within
+// MEL_CATV_DOWN_S (mel_lpv_kp_is_down) - not asked, nothing kept.
 /**
  * @param MelMovie $mv
  * @param MelLpTitle $t
@@ -179,7 +181,8 @@ function mel_lpv_kp_catalog($mv, $t, $limit = MEL_CARD_META_TOTAL)
     }
     if ($kp !== '')
         mel_log("lampac: kp of a tile in memory for $type:$id: $kp");
-    else if ($limit < MEL_LP_REPLY_MIN || isset(MelLpv::$kp_miss["$type:$id"]) || mel_catv_is_down() || mel_cpm_paused())
+    else if ($limit < MEL_LP_REPLY_MIN || isset(MelLpv::$kp_miss["$type:$id"]) || mel_lpv_kp_is_down() ||
+        mel_catv_is_down() || mel_cpm_paused())
         return $t;
     else
         $kp = mel_lpv_kp_meta($type, $id, $mv['series'], $limit);
@@ -190,8 +193,21 @@ function mel_lpv_kp_catalog($mv, $t, $limit = MEL_CARD_META_TOTAL)
     return $t;
 }
 
+// The catalog server failed for the KinoPoisk id less than MEL_CATV_DOWN_S ago (MelLpv::$kp_down, mel_lpv_kp_meta):
+// not asked again; the rows of the catalog are not hidden (MelCat::$down is not set). The clock going back is not
+// trusted, as mel_catv_is_down.
+/**
+ * @return bool
+ */
+function mel_lpv_kp_is_down()
+{
+    $since = time() - MelLpv::$kp_down;
+    return MelLpv::$kp_down > 0 && $since >= 0 && $since < MEL_CATV_DOWN_S;
+}
+
 // kpId of the meta of title $type:$id asked of the catalog server in $limit s, '' none: a reply about the title kept in
-// MelLpv::$kp_miss (mel_lpv_kp_catalog).
+// MelLpv::$kp_miss, a failure of the server (net, timeout) in MelLpv::$kp_down for MEL_CATV_DOWN_S; a reply of the
+// server (not net, timeout) clears that memory (mel_lpv_kp_catalog). MelCat::$down is not set.
 /**
  * @param string $type
  * @param string $id
@@ -207,6 +223,10 @@ function mel_lpv_kp_meta($type, $id, $series, $limit)
     $tile = $err === '' ? mel_cat_tile($g['list'], $type) : null;
     $kp = $tile ? $tile['kpId'] : '';
     mel_log("lampac: kp of the catalog for $type:$id: " . ($kp !== '' ? $kp : ($err !== '' ? $err : 'none')));
+    if ($err === 'net' || $err === 'timeout')
+        MelLpv::$kp_down = time();
+    else
+        MelLpv::$kp_down = 0;
     if ($kp === '' && !in_array($err, array('net', 'timeout', 'rate', 'server', 'http'), true))
         MelLpv::$kp_miss["$type:$id"] = true;
     return $kp;
