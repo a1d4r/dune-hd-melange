@@ -3003,7 +3003,8 @@ function mel_catv_src_items($id, $from, $lang)
 
 // cat_src of POP UP (p, n of the menu of sources of "Смотреть из…") of tile $in->item of screen $in->from: the list of
 // the title from that profile at once (mel_oc_tile_watch; the card of the Dune of the entry of "Мой список", else known
-// with no request - mel_cp_card_known, else asked as by ENTER); the profile gone or not ready - its dialog
+// with no request - mel_cp_card_known, else asked as by ENTER; a tile of a card of the Dune, the rows «На диске» and
+// "Continue" (mel_catv_card_mid) - a series by its pair); the profile gone or not ready - its dialog
 // (mel_src_watch_pick), no request; no such tile now - cat_outdated.
 /**
  * @param stdClass $in
@@ -3021,10 +3022,11 @@ function mel_catv_src($in)
         return mel_error('cat_outdated');
     $k = mel_mlv_key_of($id);
     $e = $k !== null ? mel_mlv_entry($k) : null;
-    $dune = $e && $e['dune_id'] !== '' ? $e['dune_id'] : mel_cp_card_known($t, mel_catv_card_mid($id));
+    $mid = mel_catv_card_mid($id);
+    $dune = $e && $e['dune_id'] !== '' ? $e['dune_id'] : mel_cp_card_known($t, $mid);
     // «Повторить» and «Другой источник» of AIOStreams not answering: this input again (mel_aio_down).
     Mel::$reopen = array('cat_src', array('from' => mel_catv_in($in, 'from'), 'item' => $id));
-    return mel_oc_tile_watch($t, $lang, $dune, $src);
+    return mel_oc_tile_watch($t, $lang, $dune, $src, $mid !== '');
 }
 
 // $a, then a separator and $b; no separator when one of them is empty.
