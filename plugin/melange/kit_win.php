@@ -133,16 +133,20 @@ class MelKit extends MelKitBuild
     // L1 of round c7, owner 04.12.2026): the frame of the dialog (see dialog: the shade, the window, the head - its title
     // one line), no buttons. Under the head by stack:
     //   -s- the facts {id}_facts (MEL_K_PX_SECONDARY, text 2: «Во все тяжкие · S1 E3 · …и мешок в реке»; '' or none:
-    //       no block), one line cut with «…»;
+    //       no block), one line cut with «…»; with facts_icon (the name of an icon; '' or none: no icon) a row of that
+    //       icon (MEL_K_ICON_GROUP, text 2) -s- the facts, cut at pick_head_w (the folder of the window «Файлы на
+    //       диске»);
     //   -m- the list {id}_list (list_box of pick_list), vis of its lines shown: the panel {id}_rows of them all from line
-    //       top (pick_scroll: a step moves it), in it each line {id}_r<k> at its place (list_line_place: one geometry in
-    //       every state, a step changes it by its children) of the items lines (pick_line: the plate of the focus at
-    //       the top of a line, so the gap above the list is to it); a block of a size of its
+    //       top (pick_scroll: a step moves it), in it the lines of the window of lines round the top (pick_span: not
+    //       all of a long list), each line {id}_r<k> at its place (pick_row: one geometry in every state, a step
+    //       changes it by its children) of the item line(k) gives (pick_line: the plate of the focus at the top of a
+    //       line, so the gap above the list is to it); a block of a size of its
     //       own on the line of the plate of the focus, MEL_K_DIALOG_INSET from the edges of the window (framed) - the
     //       texts of its lines on the line of the text of the window;
     //   -m- the foot {id}_foot (MEL_K_PX_CAPTION, text 3; '' or none: no block), one line - l from the plate of the
     //       focus of the last line (its line ends MEL_K_GAP_XS under it, pick_line).
-    // $v: id, dim (see frame), title, facts, lines (list of MelKitItem), top, vis (default all), foot; list, the list
+    // $v: id, dim (see frame), title, facts, facts_icon, n (the lines; default none), line (callable: k -> MelKitItem,
+    // line k: pick_line, pick_head), top, vis (default all), foot; list, the list
     // of the window (pick_list of its width - pick_w: as wide as a line needs, up to MEL_K_PICK_W_MAX - and of the
     // height of a line), the one the lines are built by (pick_line); bar (bool): more lines than vis - the scroll bar
     // (pick_bar) at the right of the list, its thumb {id}_thumb at top.
@@ -161,19 +165,21 @@ class MelKit extends MelKitBuild
         $facts = isset($v['facts']) ? (string) $v['facts'] : '';
         if ($facts !== '')
         {
-            $blocks[] = self::group("{$p}_facts", self::text($facts, MEL_K_PX_SECONDARY, MEL_K_C_TEXT2,
-                array('w' => $f['tw'])));
+            $icon = isset($v['facts_icon']) ? (string) $v['facts_icon'] : '';
+            $blocks[] = self::group("{$p}_facts", $icon === '' ? self::text($facts, MEL_K_PX_SECONDARY, MEL_K_C_TEXT2,
+                array('w' => $f['tw'])) : self::row(array(self::icon($icon, MEL_K_ICON_GROUP, MEL_K_C_TEXT2),
+                self::text($facts, MEL_K_PX_SECONDARY, MEL_K_C_TEXT2, array('w' => self::pick_head_w($l)))), 's',
+                'pick facts'));
             $gaps[] = self::under($f['head'], 'm');
         }
-        /** @var list<MelKitItem> $lines */
-        $lines = isset($v['lines']) && is_array($v['lines']) ? array_values($v['lines']) : array();
-        $n = count($lines);
-        $in = array();
-        foreach ($lines as $k => $it)
-            $in[] = mel_gc_panel("{$p}_r$k", self::list_line_place($l, $k), $it['defs']);
-        $gaps[] = self::under($blocks ? $blocks[0] : $f['head'], 'l');
+        $n = isset($v['n']) ? (int) $v['n'] : 0;
         $vis = min($n, isset($v['vis']) ? max(1, (int) $v['vis']) : $n);
         $top = isset($v['top']) ? (int) $v['top'] : 0;
+        $in = array();
+        list($lo, $hi) = self::pick_span($top, $n, $vis);
+        for ($k = $lo; $k < $hi; $k++)
+            $in[] = self::pick_row($p, $l, $k, call_user_func($v['line'], $k));
+        $gaps[] = self::under($blocks ? $blocks[0] : $f['head'], 'l');
         $bar = !empty($v['bar']) && $n > $vis ? self::pick_bar($l, $n, $vis, $top, "{$p}_thumb") : null;
         $list = self::list_box($l, $vis, mel_gc_panel("{$p}_rows", self::pick_scroll($n, $top, $l), $in), "{$p}_list",
             $bar ? $bar['defs'] : array(), $bar ? $bar['x1'] - $l['w'] : 0);
@@ -278,6 +284,38 @@ class MelKit extends MelKitBuild
         return $l['w'] - 2 * $l['inset'];
     }
 
+    // The window of lines of the window pick of $n lines, $vis shown from line $top, that it holds: array(first, past the
+    // last). A step costs the shell by all the components of the screen and a long list (the files of an anime, 1000) is
+    // long to build, so not all the lines (as mel_gc_rows_span): those shown and a page above and below them, so that a
+    // line that scrolls out is still there while it slides; the window moves by $vis lines, 3 pages in all. Of the top
+    // alone.
+    /**
+     * @param int $top
+     * @param int $n
+     * @param int $vis
+     * @return array{int, int}
+     */
+    public static function pick_span($top, $n, $vis)
+    {
+        $vis = max(1, $vis);
+        $b = $top - $top % $vis;
+        return array(max(0, $b - $vis), min($n, $b + 2 * $vis));
+    }
+
+    // Line $k of list $l of the window pick of prefix $p, the item $it (pick_line): the panel {p}_r<k> at its place among
+    // the lines (list_line_place: one geometry in every state, a step changes it by its children).
+    /**
+     * @param string $p
+     * @param MelKitList $l
+     * @param int $k
+     * @param MelKitItem $it
+     * @return MelGcComp
+     */
+    public static function pick_row($p, $l, $k, $it)
+    {
+        return mel_gc_panel("{$p}_r$k", self::list_line_place($l, $k), $it['defs']);
+    }
+
     // The geometry of the panel {id}_rows of the $n lines of list $l of the window pick from line $top up: of a full
     // view and of a step that scrolls.
     /**
@@ -358,6 +396,39 @@ class MelKit extends MelKitBuild
             $items[] = self::across(self::bar('progress', $l['w'] - 2 * $l['inset'], MEL_K_LIST_BAR_H, $share), 'left',
                 $l['inset'], $l['w'] - $l['inset'], $h - MEL_K_LIST_BAR_H);
         return self::join('pick_line', $items);
+    }
+
+    // A head of a group of lines of the window pick (pick_list), a line the cursor does not stand on (the skip of
+    // mel_ovl_pick_step): the icon $icon (MEL_K_ICON_GROUP, text 3) -s- $label (MEL_K_PX_SECONDARY, text 2, as given:
+    // the caller cuts it to pick_head_w, past it cut with «…») at the place of the texts of a line (pick_line, never in
+    // focus); $rule (an id; '': none) the rule list_rule on the top edge of the line - a head after other lines, not the
+    // first of the list. The folders of the window «Файлы на диске» (owner 18.12.2026, D). $l: the list of the window
+    // (pick_list).
+    /**
+     * @param string $icon
+     * @param string $label
+     * @param string $rule
+     * @param MelKitList $l
+     * @return MelKitItem
+     */
+    public static function pick_head($icon, $label, $rule, $l)
+    {
+        $it = self::pick_line(self::row(array(self::icon($icon, MEL_K_ICON_GROUP, MEL_K_C_TEXT3),
+            self::text($label, MEL_K_PX_SECONDARY, MEL_K_C_TEXT2, array('w' => self::pick_head_w($l)))), 's',
+            'pick head'), null, false, 0, $l);
+        return $rule === '' ? $it : self::join('pick_line', array(self::list_rule($l, $rule, 0), $it));
+    }
+
+    // The width of the label of a row of an icon of a group (MEL_K_ICON_GROUP) -s- a label in the window pick of list $l
+    // (pick_list): the text of a line (pick_text_w) less the icon and the gap - a head (pick_head) and the facts with
+    // facts_icon (the text of the window is as wide as that of a line, pick_w), the label cut to it by the caller.
+    /**
+     * @param MelKitList $l
+     * @return int
+     */
+    public static function pick_head_w($l)
+    {
+        return self::pick_text_w($l) - MEL_K_ICON_GROUP - MEL_K_GAP_S;
     }
 
     // The frame of the window of dialog, wait_box and pick, what does not depend on its middle; nothing of it has a

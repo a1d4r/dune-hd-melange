@@ -312,8 +312,9 @@ function mel_ct_win_gaps($p)
 }
 
 // The components of window $cw, the children of the slot of the overlay: the shade ct_dim and the window ct_win of
-// MelKit::pick - the title ct_win_title, the title of the card under it, the lines of the clips from line top,
-// MEL_CT_WIN_VIS of them shown; more - the scroll bar and «N из M» of the line of the cursor under them.
+// MelKit::pick - the title ct_win_title, the title of the card under it, the lines of the clips from line top (those
+// of its window of lines, MelKit::pick_span), MEL_CT_WIN_VIS of them shown; more - the scroll bar and «N из M» of the
+// line of the cursor under them (mel_ovl_pick_of).
 /**
  * @param MelCtWin $cw
  * @return list<MelGcComp>
@@ -331,25 +332,25 @@ function mel_ct_win_defs($cw)
  */
 function mel_ct_win_box($cw)
 {
-    $l = mel_ct_win_list($cw);
-    $lines = array();
-    foreach (array_keys($cw['items']) as $i)
-        $lines[] = mel_ct_win_line($cw, $i, $l);
-    return MelKit::pick(array('id' => MEL_CT_WIN, 'dim' => 'dim_strong', 'title' => mel_tr($cw['ui'], 'ct_win_title'),
-        'facts' => $cw['facts'], 'lines' => $lines, 'top' => $cw['top'], 'vis' => MEL_CT_WIN_VIS, 'list' => $l,
-        'bar' => true, 'foot' => mel_ct_win_foot($cw)));
+    return MelKit::pick(mel_ct_win_v($cw));
 }
 
-// «N из M» of window $cw, N the line of the cursor: only when its lines scroll (more than MEL_CT_WIN_VIS), else ''.
+// The window of state $cw as MelKit::pick takes it (mel_ct_win_box) and mel_ovl_pick_moved redraws a step of it
+// (mel_ct_win_key): line k - mel_ct_win_line.
 /**
  * @param MelCtWin $cw
- * @return string
+ * @return MelKitPick
  */
-function mel_ct_win_foot($cw)
+function mel_ct_win_v($cw)
 {
+    $l = mel_ct_win_list($cw);
     $n = count($cw['items']);
-    return $n > MEL_CT_WIN_VIS ? str_replace(array('{n}', '{m}'), array(strval($cw['at'] + 1), strval($n)),
-        mel_tr($cw['ui'], 'ct_win_of')) : '';
+    return array('id' => MEL_CT_WIN, 'dim' => 'dim_strong', 'title' => mel_tr($cw['ui'], 'ct_win_title'),
+        'facts' => $cw['facts'], 'n' => $n, 'line' => function ($k) use ($cw, $l)
+        {
+            return mel_ct_win_line($cw, $k, $l);
+        }, 'top' => $cw['top'], 'vis' => MEL_CT_WIN_VIS, 'list' => $l, 'bar' => true,
+        'foot' => mel_ovl_pick_of($cw['ui'], $cw['at'], $n, $n > MEL_CT_WIN_VIS));
 }
 
 // ct_key: a key of the open window of the trailers. A stale screen: close_and_run (mel_ovl_stale). A live one with no
@@ -372,8 +373,9 @@ function mel_ct_win_input($in)
 }
 
 // Key $k of the open window of the trailers (MelOvl::$st['ct']) -> the reply, null for none:
-//   up, down  the cursor a line, to the first and the last (no wrap); the lines scroll with it, MEL_CT_WIN_VIS shown: the
-//             two lines redrawn by their children, when it scrolls ct_rows and the thumb moved, «N из M» anew;
+//   up, down  the cursor a line, to the first and the last (no wrap); the lines scroll with it, MEL_CT_WIN_VIS shown
+//             (mel_ovl_pick_moved: the two lines redrawn by their children, when it scrolls ct_rows and the thumb
+//             moved, the lines of the window of lines in and out, «N из M» anew);
 //   enter     the close, then card_trailer of the card with the url of the clip (mel_ct_play: "Please wait" after
 //             MEL_CARD_DELAY, vod_play of it, no history);
 //   return    the close, nothing played.
@@ -407,24 +409,5 @@ function mel_ct_win_key($k)
     list($cw['at'], $cw['top']) = $s;
     $st['ct'] = $cw;
     mel_ovl_set($st);
-    $l = mel_ct_win_list($cw);
-    $ch = array();
-    foreach (array($was['at'], $cw['at']) as $i)
-    {
-        $ln = mel_ct_win_line($cw, $i, $l);
-        $ch[] = mel_gc_change(MEL_CT_WIN . "_r$i", null, GCOMP_TRANSITION_NONE, $ln['defs']);
-    }
-    if ($n > MEL_CT_WIN_VIS)
-    {
-        if ($cw['top'] !== $was['top'])
-        {
-            $ch[] = mel_gc_change(MEL_CT_WIN . '_rows', MelKit::pick_scroll($n, $cw['top'], $l), GCOMP_TRANSITION_DEFAULT);
-            $ch[] = mel_gc_change(MEL_CT_WIN . '_thumb', MelKit::pick_thumb($l, $n, MEL_CT_WIN_VIS, $cw['top']),
-                GCOMP_TRANSITION_DEFAULT);
-        }
-        // «N из M» of the window with no line built: the children of its group are of its text alone.
-        $ch[] = mel_gc_change(MEL_CT_WIN . '_foot', null, GCOMP_TRANSITION_NONE, MelKit::kids(MelKit::pick(array(
-            'id' => MEL_CT_WIN, 'list' => $l, 'foot' => mel_ct_win_foot($cw))), MEL_CT_WIN . '_foot'));
-    }
-    return mel_ovl_change($ch, $st['scr']['sel']);
+    return mel_ovl_change(mel_ovl_pick_moved(mel_ct_win_v($cw), $was, $cw['at']), $st['scr']['sel']);
 }
