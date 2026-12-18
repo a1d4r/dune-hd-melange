@@ -2265,6 +2265,43 @@ function mel_speed_str($bps, $lang, $zero = false)
         number_format(ceil($b / 1024), 0, '.', '') . ' ' . mel_tr($lang, 'speed_kbs');
 }
 
+// The keys Fav 2 and Fav 1 of screen $from and the search key (the microphone): the dialog "Поиск" of Melange
+// (mel_catv_search_ask), its results over $from, not the voice search of the shell.
+/**
+ * @param string $from
+ * @return array<string, MelAction>
+ */
+function mel_screen_key_acts($from)
+{
+    return array(
+        MEL_MLV_KEY_LIST => mel_input('cat_fav', array('from' => $from, 'w' => 'list')),
+        MEL_MLV_KEY_CONT => mel_input('cat_fav', array('from' => $from, 'w' => 'continue')),
+        GUI_EVENT_KEY_SEARCH => mel_input('cat_search', array('from' => $from)));
+}
+
+// Folder view $view of screen $media_url (mel_folder_view: every screen of Melange - the catalog, "Show all", a search,
+// the own card, a person, the list of streams, the details, the settings, these two) with the keys Fav 2 and Fav 1 and
+// the search key in its actions, the actions of the screen kept (the rows of the catalog take the search key from
+// these). A file of the tab "TV" is no such view: the keys stay with the shell there, as the colour keys (tv_tab.php).
+// A new change_behaviour with actions on a screen of the catalog replaces its actions whole and loses these keys: add
+// mel_screen_key_acts to them (as mel_catv_all_again does).
+/**
+ * @param mixed $view
+ * @param string $media_url
+ * @return mixed
+ */
+function mel_screen_keys($view, $media_url)
+{
+    if (!is_array($view) || !isset($view[PluginFolderView::data]) || !is_array($view[PluginFolderView::data]))
+        return $view;
+    // "actions" of every kind of view (PluginRowsFolderView, PluginRegularFolderView, PluginGCompsFolderView,
+    // PluginControlsFolderView).
+    $k = PluginRegularFolderView::actions;
+    $acts = isset($view[PluginFolderView::data][$k]) && is_array($view[PluginFolderView::data][$k]) ? $view[PluginFolderView::data][$k] : array();
+    $view[PluginFolderView::data][$k] = $acts + mel_screen_key_acts($media_url);
+    return $view;
+}
+
 function mel_folder_view($media_url, $sel_state)
 {
     // One timer lives, of a main screen or of a Fav screen: a view of another stops it (mel_mlv_view_asked: not a main
@@ -3384,8 +3421,8 @@ class MelFw extends DunePluginFw
                 $type = PLUGIN_OUT_DATA_PLUGIN_FOLDER_VIEW;
                 $url = isset($in->media_url) && is_string($in->media_url) ? $in->media_url : '';
                 // Every screen of Melange: the keys Fav 2 and Fav 1 to "Мой список" and "Продолжить", the search key to
-                // the search of Melange (view_my_list.php).
-                $data = mel_mlv_keys(mel_folder_view($url, isset($in->sel_state) ? $in->sel_state : null), $url);
+                // the search of Melange (mel_screen_keys).
+                $data = mel_screen_keys(mel_folder_view($url, isset($in->sel_state) ? $in->sel_state : null), $url);
             }
             else if ($op === PLUGIN_OP_HANDLE_USER_INPUT)
             {

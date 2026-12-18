@@ -2064,7 +2064,7 @@ function mel_gc_hints($st, $lv, $tt, $sel)
 
 // The record of the screen of the list of rid $rid under an overlay (MelOvlScreen, kit_ovl.php), of its full view too
 // (mel_gc_folder_view): owner the rid, its action map $acts (mel_gc_screen) with the keys Fav 2, Fav 1 and search
-// mel_mlv_keys adds (the close puts the map back whole by change_behaviour; no RETURN), its timer $timer (null none;
+// mel_screen_keys adds (the close puts the map back whole by change_behaviour; no RETURN), its timer $timer (null none;
 // the online list: mel_lpv_screen), its sel_state $sel.
 /**
  * @param string $rid
@@ -2075,7 +2075,7 @@ function mel_gc_hints($st, $lv, $tt, $sel)
  */
 function mel_gc_scr($rid, $acts, $sel, $timer = null)
 {
-    return array('owner' => $rid, 'map' => $acts + mel_mlv_key_acts("streams:$rid"), 'timer' => $timer, 'sel' => $sel);
+    return array('owner' => $rid, 'map' => $acts + mel_screen_key_acts("streams:$rid"), 'timer' => $timer, 'sel' => $sel);
 }
 
 // The record (mel_gc_scr) of live list $st as its view has it - the online list (lp_on: mel_lpv_screen), else the list

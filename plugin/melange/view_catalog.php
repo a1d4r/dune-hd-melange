@@ -442,6 +442,18 @@ function mel_catv_tile($id, $tv = false)
     return isset($list['tiles'][$p[1]]) ? $list['tiles'][$p[1]] : null;
 }
 
+// The tile $id of screen $from: of the file of the EPF when $from is one of the tab "TV" (mel_tv_is_from), else of the
+// listings in memory (mel_catv_tile).
+/**
+ * @param string $id
+ * @param string $from
+ * @return MelCatTile|null
+ */
+function mel_catv_tile_of($id, $from)
+{
+    return mel_catv_tile($id, mel_tv_is_from($from));
+}
+
 // The listing of the row $rid of the saved manifest not in memory, from the saved first page of
 // any age, no request; it goes to memory marked "restored" (mel_catv_all_list). null: no such row
 // or no copy of it.
@@ -794,6 +806,53 @@ function mel_catv_load_next($rid, $limit)
     return $res;
 }
 
+// The rows $rows to ask of the server at an opening ($filter true: a copy the filter takes all of is no copy) or at
+// the timer: the fresh copies are skipped, those that timed out before (mel_catv_is_slow) are in $slow, those without a
+// copy in $none, the old copies in $old, the oldest first (mel_cat_oldest_first); each keyed by rid (mel_catv_rid).
+// $lists: the listings of the copies with tiles (for the catalog screen).
+/**
+ * @param list<MelCatRow> $rows
+ * @param bool $filter
+ * @return array{none: array<string, MelCatRow>, old: array<string, MelCatRow>, slow: array<string, MelCatRow>,
+ *     lists: array<string, MelCatList>}
+ */
+function mel_catv_copies_queue($rows, $filter = false)
+{
+    $none = array();
+    $old = array();
+    $old_t = array();
+    $slow = array();
+    $lists = array();
+    foreach ($rows as $row)
+    {
+        $rid = mel_catv_rid($row);
+        $c = mel_cat_page_cached($row, 0);
+        if ($c && $filter)
+        {
+            $copy = mel_catv_list_copy($row, $c);
+            if ($copy['tiles'])
+                $lists[$rid] = $copy;
+            else
+                $c = null;
+        }
+        if (mel_cat_is_fresh($c))
+            continue;
+        if (mel_catv_is_slow($rid))
+            $slow[$rid] = $row;
+        else if (!$c)
+            $none[$rid] = $row;
+        else
+        {
+            $old[$rid] = $row;
+            $old_t[$rid] = $c['t'];
+        }
+    }
+    $sorted = array();
+    foreach (mel_cat_oldest_first(array_keys($old), array_values($old_t)) as $rid)
+        $sorted[$rid] = $old[$rid];
+    return array('none' => $none, 'old' => $sorted, 'slow' => $slow, 'lists' => $lists);
+}
+
 // The rows $rows for a new screen, into MelCat::$lists. At once: listings in memory
 // still fresh, then the saved first pages of any age. In $limit s, one by one: the rows
 // without a copy, then the old copies (the oldest first: rows past the limit of one opening
@@ -812,11 +871,8 @@ function mel_catv_load_next($rid, $limit)
 function mel_catv_open($rows, $limit)
 {
     $net = false;
-    $none = array();
-    $old = array();
-    $slow = array();
-    $old_t = array();
     $cut = array();
+    $rest = array();
     foreach ($rows as $row)
     {
         $rid = mel_catv_rid($row);
@@ -825,29 +881,15 @@ function mel_catv_open($rows, $limit)
         if (isset(MelCat::$lists[$rid]) && mel_cat_state_fresh(MelCat::$lists[$rid]['st']))
             continue;
         unset(MelCat::$lists[$rid]);
-        $c = mel_cat_page_cached($row, 0);
-        // Not "restored" (mel_catv_list_restore): this screen shows it.
-        $copy = $c ? mel_catv_list_copy($row, $c) : null;
-        if ($copy && $copy['tiles'])
-            MelCat::$lists[$rid] = $copy;
-        else
-            $c = null;
-        if ($c && mel_cat_is_fresh($c))
-            continue;
-        if (mel_catv_is_slow($rid))
-            $slow[$rid] = $row;
-        else if (!$c)
-            $none[$rid] = $row;
-        else
-        {
-            $old[$rid] = $row;
-            $old_t[] = $c['t'];
-        }
+        $rest[] = $row;
     }
-    $sorted = array();
-    foreach (mel_cat_oldest_first(array_keys($old), $old_t) as $rid)
-        $sorted[$rid] = $old[$rid];
-    $old = $sorted;
+    $q = mel_catv_copies_queue($rest, true);
+    // Not "restored" (mel_catv_list_restore): this screen shows them.
+    foreach ($q['lists'] as $rid => $list)
+        MelCat::$lists[$rid] = $list;
+    $none = $q['none'];
+    $old = $q['old'];
+    $slow = $q['slow'];
     $start = mel_now();
     $is_down = false;
     // No internet (mel_net_skip): only the rows with no copy asked.
@@ -1270,7 +1312,6 @@ function mel_catv_actions($from)
     return array(
         GUI_EVENT_KEY_ENTER => mel_input('cat_enter', $p, MEL_CARD_DELAY),
         GUI_EVENT_KEY_POPUP_MENU => mel_input('cat_menu', $p),
-        GUI_EVENT_KEY_SEARCH => mel_input('cat_search', $p),
         GUI_EVENT_PLUGIN_ROWS_INFO_UPDATE => $info) + mel_egg_acts();
 }
 
@@ -1882,12 +1923,24 @@ function mel_catv_tab_copy_defs($tab, $lang)
 /**
  * @param string $tab
  * @param string $lang
+ * @return string
+ */
+function mel_catv_tab_name($tab, $lang)
+{
+    // The no-break space at the end of cat_movies, cat_series is on purpose, in place of the number (the owner's
+    // choice); editors drop it as trailing whitespace: keep it.
+    return mel_tr($lang, $tab === 'movie' ? 'cat_movies' : 'cat_series');
+}
+
+/**
+ * @param string $tab
+ * @param string $lang
  * @param bool $retry
  * @return array{array<string, mixed>, array<string, mixed>}
  */
 function mel_catv_tab_empty($tab, $lang, $retry)
 {
-    $row = array('key' => "tab/$tab", 'type' => $tab, 'id' => 'tab', 'name' => mel_tr($lang, $tab === 'movie' ? 'cat_movies' : 'cat_series'),
+    $row = array('key' => "tab/$tab", 'type' => $tab, 'id' => 'tab', 'name' => mel_catv_tab_name($tab, $lang),
         'genre' => '', 'home' => false, 'group' => '');
     $rid = mel_catv_rid($row);
     $list = mel_catv_list(mel_cat_row_state($row), array(), false);
@@ -1896,7 +1949,7 @@ function mel_catv_tab_empty($tab, $lang, $retry)
     return mel_catv_row_defs($list, $lang, array($item));
 }
 
-// The results of search $id: its rows of memory. One of no tile, not at its end (mel_catv_list_cut) is filled first, as the search fills its rows (MEL_CAT_SEARCH_TILES), all in MEL_CATV_OPEN_MAX_S; none came
+// The results of search $id: its rows of memory. One of no tile, not at its end (mel_catv_list_cut) is filled first, as the search fills its rows (MEL_CATV_ROW_TILES), all in MEL_CATV_OPEN_MAX_S; none came
 // - one tile "empty" or "did not load" (ENTER: the screen anew, asked again).
 /**
  * @param string $id
@@ -1916,7 +1969,7 @@ function mel_catv_results_view($id, $sel_state)
         $list = MelCat::$lists[$rid];
         $err = '';
         if (mel_catv_list_cut($list))
-            $err = mel_catv_fill($list, $rid, MEL_CAT_SEARCH_TILES, MEL_CATV_OPEN_MAX_S, $start);
+            $err = mel_catv_fill($list, $rid, MEL_CATV_ROW_TILES, MEL_CATV_OPEN_MAX_S, $start);
         $defs = array_merge($defs, $list['tiles'] ? mel_catv_row_defs($list, $lang) :
             mel_catv_row_note($list['st']['row'], $lang, $err === '' && $list['st']['end'] !== '' ? 'cat_row_empty' : 'cat_row_failed'));
     }
@@ -1925,7 +1978,8 @@ function mel_catv_results_view($id, $sel_state)
         mel_log('catalog: search screen outdated');
         return mel_lines_view(array(mel_expired_item()));
     }
-    return mel_catv_rows_view($defs, $sel_state, "results:$id");
+    // The search key of the results keeps their screen "results:<id>" as its from (a new search replaces them).
+    return mel_screen_keys(mel_catv_rows_view($defs, $sel_state, "results:$id"), "results:$id");
 }
 
 /**
@@ -2329,7 +2383,7 @@ function mel_catv_tick($url)
 }
 
 // r25: the timer of the main screen $url again (mel_pg_tick_again): change_behaviour, its actions whole as of
-// mel_catv_rows_view with the tick and the Fav and search keys (mel_mlv_keys); the focus and the tiles stay.
+// mel_catv_rows_view with the tick and the Fav and search keys (mel_screen_keys); the focus and the tiles stay.
 /**
  * @param string $url
  * @return MelAction
@@ -2340,7 +2394,7 @@ function mel_catv_tick_again($url)
         GuiAction::handler_string_id => CHANGE_BEHAVIOUR_ACTION_ID,
         GuiAction::data => array(
             ChangeBehaviourActionData::actions => mel_catv_actions($url) + array(GUI_EVENT_TIMER => mel_catv_tick($url)) +
-                mel_mlv_key_acts($url),
+                mel_screen_key_acts($url),
             ChangeBehaviourActionData::timer => array(GuiTimerDef::delay_ms => MEL_PG_TICK_AGAIN_MS)));
 }
 
@@ -2475,7 +2529,7 @@ function mel_catv_hide_items($id, $from, $lang)
     $p = explode(':', $bare, 2);
     if (count($p) !== 2 || !mel_catv_is_row_rid($p[0]))
         return array();
-    $t = mel_catv_tile($id, mel_tv_is_from($from));
+    $t = mel_catv_tile_of($id, $from);
     if (!$t || mel_ml_key($t) === '' || mel_ht_has($t))
         return array();
     return array(array(
@@ -2520,7 +2574,7 @@ function mel_catv_drop_title($t)
 function mel_catv_hide_act($in)
 {
     $from = mel_catv_in($in, 'from');
-    $t = mel_catv_tile(mel_catv_in($in, 'item'), mel_tv_is_from($from));
+    $t = mel_catv_tile_of(mel_catv_in($in, 'item'), $from);
     if (!$t)
         return mel_error('cat_outdated');
     $why = mel_ht_hide($t);
@@ -2574,7 +2628,7 @@ function mel_catv_filter_seen($in)
  */
 function mel_catv_src_items($id, $from, $lang)
 {
-    $t = mel_catv_tile($id, mel_tv_is_from($from));
+    $t = mel_catv_tile_of($id, $from);
     if (!$t || mel_cm_id($t) === '')
         return array();
     return mel_src_watch_item($lang, 'cat_src_menu', array('from' => $from, 'item' => $id));
@@ -2596,7 +2650,7 @@ function mel_catv_src($in)
     if ($src === '' || $err)
         return $err;
     $id = mel_catv_in($in, 'item');
-    $t = mel_catv_tile($id, mel_tv_is_from(mel_catv_in($in, 'from')));
+    $t = mel_catv_tile_of($id, mel_catv_in($in, 'from'));
     if (!$t || mel_cm_id($t) === '')
         return mel_error('cat_outdated');
     $k = mel_mlv_key_of($id);
@@ -2635,7 +2689,7 @@ function mel_catv_tile_act($in, $ws)
     $from = mel_catv_in($in, 'from');
     $w = mel_catv_in($in, 'w');
     $ok = in_array($w, $ws, true);
-    $t = $ok ? mel_catv_tile($id, mel_tv_is_from($from)) : null;
+    $t = $ok ? mel_catv_tile_of($id, $from) : null;
     return array('id' => $id, 'from' => $from, 'w' => $w, 't' => $t, 'err' => $ok && !$t ? mel_error('cat_outdated') : null);
 }
 
@@ -2789,7 +2843,7 @@ function mel_catv_enter($in)
     $ml = mel_mlv_enter($id, mel_catv_lang());
     if ($ml)
         return $ml;
-    $t = mel_catv_tile($id, mel_tv_is_from(mel_catv_in($in, 'from')));
+    $t = mel_catv_tile_of($id, mel_catv_in($in, 'from'));
     if (!$t)
     {
         mel_log('catalog: ENTER: no such tile in memory');
@@ -2873,8 +2927,8 @@ function mel_catv_search_run($q, $from)
         return null;
     MelCat::$last_q = $q;
     $lang = mel_catv_lang();
-    // The no-break space at the end of cat_movies, cat_series is on purpose, in place of the number (the owner's choice); editors drop it as trailing whitespace: keep it.
-    $found = mel_cat_search($q, array('movie' => mel_tr($lang, 'cat_movies'), 'series' => mel_tr($lang, 'cat_series')));
+    $start = microtime(true);
+    $found = mel_cat_search($q, array('movie' => mel_catv_tab_name('movie', $lang), 'series' => mel_catv_tab_name('series', $lang)));
     $sid = substr(mel_rid(), 0, 8);
     $rids = array();
     $failed = false;
@@ -2888,7 +2942,18 @@ function mel_catv_search_run($q, $from)
         $st = $f['st'];
         $st['row']['sid'] = $sid;
         $rid = mel_catv_rid($st['row']);
-        MelCat::$lists[$rid] = mel_catv_list($st, $res['tiles'], $res['stale']);
+        $list = mel_catv_list($st, $res['tiles'], $res['stale']);
+        // Pages further on until a full row (MEL_CATV_ROW_TILES) or the end, within the opening; as the results screen.
+        if ($res['err'] === '' && !$res['stale'] && $list['st']['end'] === '' && count($list['tiles']) < MEL_CATV_ROW_TILES)
+        {
+            $err = mel_catv_fill($list, $rid, MEL_CATV_ROW_TILES, MEL_CATV_OPEN_MAX_S, $start);
+            if ($err !== '' && $err !== 'out of time')
+            {
+                $res['err'] = $err;
+                $failed = true;
+            }
+        }
+        MelCat::$lists[$rid] = $list;
         $rids[] = $rid;
         $whole = $res['err'] === '' && !$res['stale'];
     }
@@ -2928,10 +2993,13 @@ function mel_catv_search_run($q, $from)
 function mel_catv_input($in, $control)
 {
     $from = mel_catv_in($in, 'from');
+    // The controls of an EPF of the tab "TV" (mel_tv_is_from): one dispatcher there (tv_tab.php).
+    if (in_array($control, array('cat_enter', 'cat_retry', 'cat_menu'), true) && mel_tv_is_from($from))
+        return mel_tv_input($in, $control);
     if ($control === 'cat_info')
         return mel_catv_info($in);
     if ($control === 'cat_enter')
-        return mel_tv_is_from($from) ? mel_tv_enter($in) : mel_catv_enter($in);
+        return mel_catv_enter($in);
     // show_all_action of a row: cat_more is the id of its tile "Show all", as ENTER on it (mel_catv_enter): of a row of
     // the catalog its "Show all", of the row "На диске" «Коллекция», of a group of "Подборки" its grid. Another id
     // (none of a "Show all"): nothing.
@@ -2956,7 +3024,7 @@ function mel_catv_input($in, $control)
     if ($control === 'cat_tick')
         return mel_catv_all_tick($from);
     if ($control === 'cat_retry')
-        return mel_tv_is_from($from) ? null : mel_catv_retry($from);
+        return mel_catv_retry($from);
     if ($control === 'cat_search')
         return mel_catv_search_ask($from);
     if ($control === 'cat_search_apply')
@@ -2964,7 +3032,7 @@ function mel_catv_input($in, $control)
     if ($control === 'cat_search_run')
         return mel_catv_search_run(mel_catv_in($in, 'cat_q'), $from);
     if ($control === 'cat_menu')
-        return mel_tv_is_from($from) ? mel_tv_menu($in) : mel_catv_menu($in, $from);
+        return mel_catv_menu($in, $from);
     // «Жанр ›» of POP UP of a row of a folder (mel_fv_genre_items): its genres, then the "Show all" of one.
     if ($control === 'cat_fold_genres' || $control === 'cat_fold_genre')
     {

@@ -495,6 +495,9 @@ function mel_catv_rows_edit($from, $sel, $g)
     $names = mel_catv_lcfg_groups();
     if ($tab === '' || ($g !== '' && !isset($names[$g])))
         return null;
+    // From "TV": said once here; the other lines of the dialog and of its close name the tab alone.
+    if (mel_tv_is_from($from))
+        mel_log("catalog: rows: $tab: from $from");
     if (!class_exists('EditListConfigActionData') || !defined('EDIT_LIST_CONFIG_ACTION_ID'))
         return mel_error('cat_rows_no_dialog');
     $copy = mel_cat_manifest_copy();
@@ -503,11 +506,9 @@ function mel_catv_rows_edit($from, $sel, $g)
     if (!$d['ids'])
         return mel_error('cat_outdated');
     $what = $g === '' ? 'order' : "group $g";
-    // From "TV": its EPF in the log, the dialog opened over the main screen of the shell.
-    $at = mel_tv_is_from($from) ? "$tab, $from" : $tab;
     if (!mel_write_file(mel_catv_lcfg_path(mel_catv_lcfg_id($tab, $g)), mel_catv_lcfg_text($d['ids'], $d['on'], $d['order']), 0644))
     {
-        mel_log("catalog: rows: $at: $what: the file of the dialog not written");
+        mel_log("catalog: rows: $tab: $what: the file of the dialog not written");
         return mel_error('cat_rows_not_opened');
     }
     $items = array();
@@ -535,7 +536,7 @@ function mel_catv_rows_edit($from, $sel, $g)
     if (isset($d['checked'][$item]))
         $data[EditListConfigActionData::sel_id] = $item;
     $n_pseudo = $g === '' ? count(mel_catv_lcfg_pseudo()) : 0;
-    mel_log("catalog: rows: $at: $what: dialog, " . ($g === '' ? (count($items) - $n_pseudo) . " groups, $n_pseudo rows of Melange" :
+    mel_log("catalog: rows: $tab: $what: dialog, " . ($g === '' ? (count($items) - $n_pseudo) . " groups, $n_pseudo rows of Melange" :
         count($items) . ' rows, ' . count($d['on']) . ' chosen'));
     return array(GuiAction::handler_string_id => EDIT_LIST_CONFIG_ACTION_ID, GuiAction::data => $data);
 }
@@ -564,36 +565,35 @@ function mel_catv_rows_apply($in, $from)
     if ($tab === '' || ($g !== '' && !isset($names[$g])) || mel_catv_in($in, 'list_config_id') !== mel_catv_lcfg_id($tab, $g))
         return null;
     $what = $g === '' ? 'order' : "group $g";
-    $at = mel_tv_is_from($from) ? "$tab, $from" : $tab;
     if ($changed !== '1')
     {
-        mel_log("catalog: rows: $at: $what: dialog closed, no change");
+        mel_log("catalog: rows: $tab: $what: dialog closed, no change");
         return mel_catv_rows_back($from, $sel, $g, null);
     }
     list($text, $no) = mel_catv_lcfg_load(mel_catv_lcfg_path(mel_catv_lcfg_id($tab, $g)));
     if ($no === 'bad')
     {
-        mel_log("catalog: rows: $at: $what: the file of the dialog not a file or too big, nothing changed");
+        mel_log("catalog: rows: $tab: $what: the file of the dialog not a file or too big, nothing changed");
         return mel_error('cat_rows_not_saved');
     }
     if ($no === 'none')
-        mel_log("catalog: rows: $at: $what: no file of the dialog, the defaults");
+        mel_log("catalog: rows: $tab: $what: no file of the dialog, the defaults");
     if ($no === 'unread')
     {
-        mel_log("catalog: rows: $at: $what: the file of the dialog not read, nothing changed");
+        mel_log("catalog: rows: $tab: $what: the file of the dialog not read, nothing changed");
         return mel_error('cat_rows_not_saved');
     }
     $copy = mel_cat_manifest_copy();
     $d = mel_catv_lcfg_dialog($copy['rows'], $tab, $g, mel_catv_lang());
     list($state, , $has_order, $plus, $minus, $by_all) = mel_catv_lcfg_read($text, $d['ids'], $d['checked'], $g);
-    mel_log("catalog: rows: $at: $what: the file: " . ($has_order ? 'an order' : 'no order') . ", $plus on, $minus off" .
+    mel_log("catalog: rows: $tab: $what: the file: " . ($has_order ? 'an order' : 'no order') . ", $plus on, $minus off" .
         ($by_all ? ', the line of "All": all ' . (in_array(true, $state, true) ? 'on' : 'off') : ''));
     $got = mel_catv_lcfg_order($text, $d['ids'], $d['checked'], $g);
     if ($g === '')
     {
         if (!$got)
         {
-            mel_log("catalog: rows: $at: $what: none chosen in the file, nothing changed");
+            mel_log("catalog: rows: $tab: $what: none chosen in the file, nothing changed");
             return mel_error('cat_rows_empty');
         }
         $keys = mel_catv_lcfg_order_apply($got, $d, $tab);
@@ -602,7 +602,7 @@ function mel_catv_rows_apply($in, $from)
         $keys = mel_catv_lcfg_group_keys($d, $tab, $got ? $got : array());
     if (!mel_catv_lcfg_rows_n($keys))
     {
-        mel_log("catalog: rows: $at: $what: no row left on the tab, nothing changed");
+        mel_log("catalog: rows: $tab: $what: no row left on the tab, nothing changed");
         return mel_error('cat_rows_empty');
     }
     $dir = mel_data_dir();
@@ -610,13 +610,13 @@ function mel_catv_rows_apply($in, $from)
     $s = $dir !== '' ? mel_settings_read($dir, $why) : null;
     if (!$s || $why !== '')
     {
-        mel_log("catalog: rows: $at: settings.json not read, not written");
+        mel_log("catalog: rows: $tab: settings.json not read, not written");
         return mel_error('cat_rows_not_saved');
     }
     $rows = mel_catv_rows_merge($s['cat_rows'], $keys, $tab);
     if ($rows === $s['cat_rows'])
     {
-        mel_log("catalog: rows: $at: the same rows");
+        mel_log("catalog: rows: $tab: the same rows");
         return mel_catv_rows_back($from, $sel, $g, null);
     }
     $was = $s['cat_rows'];
@@ -625,10 +625,10 @@ function mel_catv_rows_apply($in, $from)
     // invalidates itself), from the catalog the next operation flags "TV" (mel_tv_settings_seen).
     if (!mel_settings_put($s, 'cat_rows', mel_tv_is_from($from)))
     {
-        mel_log("catalog: rows: $at: settings.json not written");
+        mel_log("catalog: rows: $tab: settings.json not written");
         return mel_error('cat_rows_not_saved');
     }
-    mel_log("catalog: rows: $at: " . mel_catv_lcfg_rows_n($keys) . ' chosen, saved');
+    mel_log("catalog: rows: $tab: " . mel_catv_lcfg_rows_n($keys) . ' chosen, saved');
     // From "TV": no screen of Melange under the EPF to read again, the files built anew (mel_tv_rows_saved).
     $a = mel_tv_is_from($from) ? mel_tv_rows_saved($copy['rows'], $was, $rows) : mel_catv_invalidate($from);
     return mel_catv_rows_back($from, $sel, $g, $a);

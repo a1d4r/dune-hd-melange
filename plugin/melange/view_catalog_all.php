@@ -185,7 +185,7 @@ function mel_catv_all_stub($k)
 
 // The view of "Show all" $url (or "Продолжить", "Мой список": mel_mlv_tick) again with its timer in $ms:
 // change_behaviour, its actions whole (mel_catv_all_actions with the tick) and the Fav and search keys
-// (mel_mlv_key_acts); the focus and the tiles stay.
+// (mel_screen_key_acts); the focus and the tiles stay.
 /**
  * @param string $url
  * @param int $ms
@@ -194,7 +194,7 @@ function mel_catv_all_stub($k)
 function mel_catv_all_again($url, $ms)
 {
     return array(GuiAction::handler_string_id => CHANGE_BEHAVIOUR_ACTION_ID, GuiAction::data => array(
-        ChangeBehaviourActionData::actions => mel_catv_all_actions($url, true) + mel_mlv_key_acts($url),
+        ChangeBehaviourActionData::actions => mel_catv_all_actions($url, true) + mel_screen_key_acts($url),
         ChangeBehaviourActionData::timer => array(GuiTimerDef::delay_ms => $ms)));
 }
 

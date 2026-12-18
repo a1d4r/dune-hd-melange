@@ -40,15 +40,6 @@ define('MEL_CAT_FILTER_PAGES', 3);
 // only comes twice (repeats are dropped), a step over the page would silently skip
 // results. Not fitted to the engine on purpose.
 define('MEL_CAT_SEARCH_PAGE', 20);
-// A search gets this many tiles of a type, if there are: a full row of the screen
-// (MEL_CATV_ROW_TILES of view_catalog.php). A short page is not the end, so one page is
-// not enough.
-define('MEL_CAT_SEARCH_TILES', 20);
-// s from the start of a search after which no pages past the first are asked (those the
-// filter of the age goes on to either: mel_cat_search): a page takes 0.2-1.9 s, the
-// first pages keep MEL_CAT_TOTAL each, so the worst case of a search stays that of its
-// first pages alone.
-define('MEL_CAT_SEARCH_WAIT', 10);
 
 // Cache in data_dir/catalog: a failure right after a reboot has it too, tmp_dir
 // (RAM) would not. Fresh for 1 h: first pages are not asked again (the server
@@ -1121,8 +1112,7 @@ function mel_cat_page_key($row, $skip)
 // $limit: s for this call, no next request after it, requests cut to what is left of it.
 // $pages: pages past the first of this call whose new tiles the filter took all (mel_cat_take) asked at most, then
 // the end (filter; the tab "TV" asks only first pages for their copies: 0). $past: s from the start of this call
-// after which no page past its first one is asked (not the end: the next call goes on; null - $limit; a search:
-// what is left of MEL_CAT_SEARCH_WAIT). $ready: the replies of GETs done elsewhere (the next page of «Что посмотреть»
+// after which no page past its first one is asked (not the end: the next call goes on; null - $limit). $ready: the replies of GETs done elsewhere (the next page of «Что посмотреть»
 // got by a process of its own, pick.php) by the path of mel_cat_get - none asked then, a page there taken from it
 // (once), one not there fails with MEL_CAT_WAIT (its caller asks it its own way); null - the requests as usual.
 /**
@@ -1254,48 +1244,30 @@ function mel_cat_query($q)
     return mb_substr(mel_one_line($q), 0, MEL_CAT_QUERY_MAX, 'UTF-8');
 }
 
-// Search by $q in movies and series: by type, its listing after the pages got and the
-// result of them (mel_cat_more): the first page, then pages further on until
-// MEL_CAT_SEARCH_TILES tiles or the end, while $wait s from the start of the search
-// last. None past a failure or the copy (stale) of the first page; a failure further
-// on: err, the tiles before it stay, not the end. $names: by type, the name of its
-// row. Search of anime does not find Russian names, so it is not asked. An empty
-// query: nothing asked, nothing found.
+// Search by $q in $names: by type, the listing of its first page and the result of it (mel_cat_more). Which types
+// are asked is decided by the caller (keys of $names: movie, series); their order is fixed. None past a failure or the
+// copy (stale) of the first page: as mel_cat_more gives. An empty query: nothing asked, nothing found.
 /**
  * @param string $q
- * @param array{movie: string, series: string} $names
- * @param float $wait
+ * @param array{movie?: string, series?: string} $names
  * @return array<string, array{st: MelCatState, res: MelCatResult}>
  */
-function mel_cat_search($q, $names, $wait = MEL_CAT_SEARCH_WAIT)
+function mel_cat_search($q, $names)
 {
     $q = mel_cat_query($q);
-    $start = microtime(true);
     $found = array();
-    foreach ($q !== '' ? $names : array() as $type => $name)
+    if ($q === '')
+        return $found;
+    foreach (array('movie', 'series') as $type)
     {
-        $row = mel_cat_search_row($type, $q, $name);
+        if (!isset($names[$type]))
+            continue;
+        $row = mel_cat_search_row($type, $q, $names[$type]);
         if (!$row)
             continue;
         $st = mel_cat_row_state($row);
-        // The first page in MEL_CAT_TOTAL; the pages it goes past it to (mel_cat_more: of repeats alone, a search is not
-        // filtered), as those after it, while $wait lasts.
-        $res = mel_cat_more($st, MEL_CAT_TOTAL, MEL_CAT_FILTER_PAGES, $wait - (microtime(true) - $start));
-        while (!$res['stale'] && $res['err'] === '' && $st['end'] === '' && count($res['tiles']) < MEL_CAT_SEARCH_TILES)
-        {
-            // curl takes whole seconds: less than 1 s left would be a request cut to 1 s, likely a timeout.
-            $left = $wait - (microtime(true) - $start);
-            if ($left < 1)
-                break;
-            $more = mel_cat_more($st, $left);
-            // The listing began anew (the clock jumped): its tiles are all there is.
-            if ($more['reset'])
-                $res['tiles'] = $more['tiles'];
-            else
-                $res['tiles'] = array_merge($res['tiles'], $more['tiles']);
-            $res['end'] = $more['end'];
-            $res['err'] = $more['err'];
-        }
+        // The first page in MEL_CAT_TOTAL; a page past it only for repeats (mel_cat_more: a search is not filtered).
+        $res = mel_cat_more($st, MEL_CAT_TOTAL);
         $found[$type] = array('st' => $st, 'res' => $res);
     }
     return $found;
