@@ -51,21 +51,21 @@ parameters:
         # A source of a search of Lampac (mel_lp_source, lampac.php); rch: rch true of its item of events (none: false).
         MelLpSource: 'array{name: string, label: string, q: string, url: string, path: string, index: int, pos: int, rch?: bool}'
         # A search of Lampac between the ticks (mel_lp_search_start, lampac.php).
-        MelLpSearch: 'array{base: string, q: string, mode: string, memkey: string, seen: int, t0: float, sources: list<MelLpSource>, gone: array<string, string>, hidden: array{show: int, bad: int}, tasks: int, pending: int, shown: int, fails: int, done: bool, capped: bool, err: string, detail: string, title: string}'
+        MelLpSearch: 'array{base: string, q: string, mode: string, memkey: string, seen: int, t0: float, sources: list<MelLpSource>, gone: array<string, string>, hidden: array{show: int, bad: int}, tasks: int, pending: int, shown: int, fails: int, done: bool, capped: bool, why: string, detail: string, title: string}'
         # A reason of a source of Lampac (mel_lp_why, lampac.php); at: the index of its source (mel_lp_replies).
         MelLpWhy: 'array{src: string, path: string, why: string, detail: string, at?: int}'
         # A row of a reply of a balancer (mel_lp_movie, mel_lp_season_rows, lampac.php); method play|call|season (its episode: mel_lp_ep_row).
         # The episodes of its voice in the season of the list (mel_lp_eps_put): eps - known, eps_why - asked, not known (a
         # reason), eps_t - when; eps_bg - asked in the background (online_eps.php: hidden with its balancer checked).
         MelLpRow: 'array{path: string, src: string, voice: string, quality: string, method: string, url: string, stream: string, qual: array<string, string>, subs: int, key: string, tracks?: list<string>, tracks_by?: array<int, list<string>>, eps?: list<int>, eps_t?: float, eps_why?: string, eps_bg?: bool}'
-        # A reply of a balancer (mel_lp_reply, lampac.php); j: its JSON, null not JSON.
+        # A reply of a balancer (mel_lp_parse, lampac.php); j: its JSON, null not JSON.
         MelLpParsed: 'array{kind: string, rows: list<MelLpRow>, why: list<MelLpWhy>, j: array<mixed>|null}'
         # The replies of the sources (mel_lp_replies, lampac.php).
         MelLpReplies: 'array{rows: list<MelLpRow>, at: list<int>, why: list<MelLpWhy>, done: int, left: int, similar: int, serial: int, asked: int, lost: float, again: list<int>, held: array<int, MelLpReply>}'
         # The poll of the replies of a search tick by tick (mel_lp_poll_start, lampac.php).
         MelLpPoll: 'array{t1: float, lost: float, again: list<int>, held: array<int, MelLpReply>, at: list<int>}'
         # The link of "call" (mel_lp_call, lampac.php).
-        MelLpLink: 'array{url: string, qual: array<string, string>, err: string, detail: string, tries: int}'
+        MelLpLink: 'array{url: string, qual: array<string, string>, why: string, detail: string, tries: int}'
         # The check of a link (mel_lp_check, lampac.php).
         MelLpCheck: 'array{class: string, url: string, why: string, detail: string, hls: bool, no_seek: bool}'
         # A voice of a season of a balancer (mel_lp_season, lampac.php): its name, the link of the season in it.
@@ -109,6 +109,8 @@ parameters:
         # A source with its state (mel_sources_state, source_profiles.php; the profiles of MelOpSettings).
         MelSourceState: "array{id: string, name: string, kind: string, main: bool, st: 'ok'|'key'|'conf', ready: bool}"
         MelSourcesState: 'array{list: list<MelSourceState>, order: list<int>, ready: bool, now: int}'
+        # The choice of the strip on top of the catalog, cat_strip of the settings (mel_cat_strip_ok, common.php).
+        MelStrip: 'array{order: list<string>, off: list<string>}'
         # settings.json as read (mel_settings_read, common.php).
         MelSettings: '''
             array{
@@ -141,6 +143,7 @@ parameters:
                 cat_imdb_series: int|null,
                 cat_rows: list<string>|null,
                 topmenu: bool,
+                cat_strip: MelStrip|null,
                 lampac_url: string,
                 lampac_token: string,
                 lampac_as_lampa: bool,
@@ -180,6 +183,7 @@ parameters:
                 cat_imdb_movie: int|null,
                 cat_imdb_series: int|null,
                 topmenu: bool,
+                cat_strip: MelStrip|null,
                 debrid_main: string,
                 profiles: list<MelSourceState>,
                 prof: string,
@@ -346,7 +350,7 @@ parameters:
         # What the badges show of it (mel_pg_badge, progress.php).
         MelPgBadge: 'array{pos: float, len: float, watched: bool, s: int, e: int, all: bool, next: bool, soon?: string}'
         # A pair of a card of the Dune (mel_pg_links, links.php): its ids, or none / fail with a time.
-        MelPgLink: 'array{imdb?: string, tmdb?: string, tmdbtv?: string, type?: string, seasons?: array<int, int>, soon?: array<string, string>, src?: string, on?: int, sq?: int, none?: int, fail?: int}'
+        MelPgLink: 'array{imdb?: string, imdb_no?: string, tmdb?: string, tmdbtv?: string, type?: string, seasons?: array<int, int>, soon?: array<string, string>, src?: string, on?: int, sq?: int, none?: int, fail?: int}'
         # The meta of a tile of the row "Continue" kept (mel_cpm_read, cp_meta.php): when written, its tile (null: a failure).
         MelCpmEntry: 'array{t: int, tile: MelCatTile|null}'
         # "Continue watching" of play_action (mel_resume, main.php; next:
@@ -802,8 +806,8 @@ parameters:
         # The meta of a title for its own card (mel_cm_parse, card_meta.php).
         MelCardMeta: 'array{type: string, id: string, imdb: string, tile: MelCatTile|null, original: string, description: string, tagline: string, released: string, studios: list<string>, networks: list<string>, status: string, countries: list<string>, cast: list<MelCardCredit>, directors: list<MelCardCredit>, writers: list<MelCardCredit>, creators: list<MelCardCredit>, collection: array{id: string, name: string}, anime: array{id: string, name: string}, seasons: array<int, list<MelCardEp>>, season_numbers: array<int, int>, trailer: bool, by_cin: bool, cin: list<array{int, int, int}>, tail: array<string, string>, rel_tmdb: bool}'
         # A card of the own card screen in memory (MelOc::$cards, view_card.php); lw_auto - the window of the copies its
-        # first tick opens (mel_lib_win_card, mel_oc_tick).
-        MelOcCard: 'array{tile: MelCatTile, meta: MelCardMeta|null, imdb: string, dune: string, lang: string, ui: string, pos: MelOcPos, n: int, posters: MelCmPosters, nav?: MelOcNav, hid?: string, played?: bool, stopped?: bool, lw_auto?: MelLibAuto}'
+        # first tick opens (mel_lib_win_card, mel_oc_tick); by_dune - opened by its Dune ID (mel_oc_pair_enter, mel_oc_start).
+        MelOcCard: 'array{tile: MelCatTile, meta: MelCardMeta|null, imdb: string, dune: string, lang: string, ui: string, pos: MelOcPos, n: int, posters: MelCmPosters, nav?: MelOcNav, hid?: string, played?: bool, stopped?: bool, lw_auto?: MelLibAuto, by_dune?: bool}'
         # The rows of posters of an own card (mel_cm_posters, card_more.php): similar titles, the parts of a franchise (a
         # collection of TMDB or an anime) and coll - its name for the title of the row; what is left to ask (wait), how each
         # went (st), the time of the asks (ms).

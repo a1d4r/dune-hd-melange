@@ -37,26 +37,69 @@ function mel_oc_prog($c, $prog, $ep)
 // of the meta, those not out too; without the meta as play_action without season_numbers): q, e - as
 // asked, s - the season of the meta (-1: none has it; 0 the specials); hash, key, prof (the profile of the record, v2), kind of
 // mel_wh_pick. The history of the card $hid (H of its copies on the disk, mel_oc_lib: else the card of the Dune), the
-// native records of the files of the library by their episodes $fix (mel_oc_lib_eps, mel_wh_fix_se) - both given by
-// every caller (mel_oc_lib_pick for a card with no layout): the screen, "Смотреть из…" and the link offer one episode.
+// native records of the files of the library by their episodes $fix (mel_oc_lib_eps, mel_wh_fix_se), its episodes on
+// the disk $lib_eps (lib_eps of mel_oc_lib) - all given by every caller (mel_oc_lib_pick for a card with no layout): the
+// screen, "Смотреть из…" and the link offer one episode. No record and no mark, or back after the last one watched
+// (kind none, first: S1E1 of mel_wh_pick) - the episode to start at of the card (mel_oc_start), the rest as it is.
 // -> array(it, the progress of its episodes, mel_wh_series).
 /**
  * @param MelOcCard $c
  * @param array<string, array{int, int}|string> $fix
  * @param string $hid
+ * @param array<string, list<MelLibCopy>> $lib_eps
  * @return array{MelOcEp, array<string, array{float, float, bool}>}
  */
-function mel_oc_pick($c, $fix, $hid)
+function mel_oc_pick($c, $fix, $hid, $lib_eps)
 {
     $m = $c['meta'];
     $h = $hid;
     $st = $h !== '' ? mel_wh_series($h, mel_wh_marked_set(), $fix) : array(null, array(), array());
     $p = mel_wh_pick($st, $h, $m ? mel_cm_lists($m) : array());
+    $x = $m && ($p['kind'] === 'none' || $p['kind'] === 'first') ? mel_oc_start($c, $lib_eps) : null;
+    if ($x)
+    {
+        list($p['s'], $p['e']) = $x;
+        $p['why'] .= ", the first {$x[2]}";
+    }
     $s = $m ? mel_cm_season_of($m, $p['s'], $p['e']) : -1;
     mel_log('card: own series: ' . ($p['rec'] !== '' ? "{$p['rec']}, " : '') . "S{$p['s']}E{$p['e']}, {$p['why']}" .
         ($m && $s !== $p['s'] ? ($s < 0 ? ', not in the meta' : ", season $s of the meta") : ''));
     return array(array('q' => $p['s'], 'e' => $p['e'], 's' => $s, 'hash' => $p['hash'], 'key' => $p['key'],
         'prof' => $p['prof'], 'kind' => $p['kind']), $st[1]);
+}
+
+// The episode series card $c starts at with no history (owner 17.12.2026): the first one out of its meta by the seasons
+// and the episodes, not of season 0 and not one not out yet; opened by its Dune ID (by_dune: the rows «На диске»,
+// "Continue") the first such one of its episodes on the disk $lib_eps (mel_oc_lib) - one with a file there is out, a date
+// of the meta or none -, none there - the first one out.
+// -> array(q (mel_cm_req_s), e, "on the disk" | "out"); null: none, no meta.
+/**
+ * @param MelOcCard $c
+ * @param array<string, list<MelLibCopy>> $lib_eps
+ * @return array{int, int, string}|null
+ */
+function mel_oc_start($c, $lib_eps)
+{
+    $m = $c['meta'];
+    $disk = !empty($c['by_dune']) && $lib_eps;
+    $out = null;
+    foreach ($m ? $m['seasons'] : array() as $s => $eps)
+    {
+        foreach ($s > 0 ? $eps : array() as $ep)
+        {
+            $on = $disk && isset($lib_eps[mel_lib_se($s, $ep['e'])]);
+            if ($ep['soon'] && !$on)
+                continue;
+            $x = array(mel_cm_req_s($m, $s), $ep['e'], 'out');
+            if (!$disk)
+                return $x;
+            if ($on)
+                return array($x[0], $x[1], 'on the disk');
+            if (!$out)
+                $out = $x;
+        }
+    }
+    return $out;
 }
 
 // The episode $e of season $s of card $c, null for none.
@@ -269,7 +312,9 @@ function mel_oc_mark($key, $c, $in)
 // ENTER on the tile of the retry of series card $c ($key; mel_oc_series_blocks): the meta asked again; got - the card
 // anew with it (mel_oc_build: the tile filled of it, its rows of posters; the card of the Dune as it was, its rating
 // of Kinopoisk not asked), the screen replaced by it, the focus in the row the tile was a cell of (its episode by
-// mel_oc_pos: that of the card, else mel_oc_def_e), whatever the seasons; else the message.
+// mel_oc_pos: that of the card, else mel_oc_def_e), whatever the seasons; else the message. A card by_dune: the meta by
+// the pair of its card of the Dune, as its ENTER (mel_oc_pair_meta: its tile and IMDb of it); the series not found on
+// the server - the window of it, OK the card of the Dune (mel_oc_pair_ask).
 /**
  * @param string $key
  * @param MelOcCard $c
@@ -277,10 +322,13 @@ function mel_oc_mark($key, $c, $in)
  */
 function mel_oc_retry($key, $c)
 {
-    $g = mel_cm_get($c['tile']);
+    $p = !empty($c['by_dune']) && $c['dune'] !== '' ? mel_oc_pair_meta($c['tile'], $c['dune']) : null;
+    if ($p && mel_oc_pair_none($p['why']))
+        return mel_oc_pair_ask($c['dune'], true);
+    $g = $p ? $p['g'] : mel_cm_get($c['tile']);
     if (!$g['meta'])
         return mel_error('cat_row_failed', $g['err']);
-    $card = mel_oc_build($key, $c['tile'], $g['meta'], mel_card_id_known($c['dune']), $c['lang']);
+    $card = mel_oc_build($key, $p ? $p['tile'] : $c['tile'], $g['meta'], mel_card_id_known($c['dune']), $c['lang']);
     MelOc::$cards[$key]['pos'] = array_merge($card['pos'], array('z' => 'row', 'b' => $c['pos']['b']));
     mel_log("card: own $key: meta again, the screen anew");
     return mel_replace_act("card:$key", $c['tile']['name']);
