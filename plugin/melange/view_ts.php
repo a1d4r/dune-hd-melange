@@ -30,8 +30,9 @@ define('MEL_TSL_ICON', 'plugin_file://img/tsl1_logo.png');
 define('MEL_TSL_BG', 'gui_skin://images/bg.jpg');
 // A build of the screen takes the list in memory within this many s of its read.
 define('MEL_TSL_FRESH_S', 10);
-// show_dialog_delay of an open of the section (cat_tsl_open), ms: the read of the list takes up to MEL_TSL_LIST_S,
-// «Подождите» after 1.5 s, not after MEL_DELAY_INPUT (10 s: a still screen till then).
+// show_dialog_delay of an open of the section (cat_tsl_open), ms: the read of the list takes up to MEL_TSL_LIST_S
+// (+ 2 s for the ping of TorrServe Silo), «Подождите» after 1.5 s, not after MEL_DELAY_INPUT (10 s: a still screen till
+// then).
 define('MEL_TSL_DELAY', 1500);
 // The poster of an entry added by NUM: a file of TMDB on its mirror, which answers WebP (not shown by the shell) to a
 // request with no "Accept: image/jpeg"; $1 - the path of TMDB. Its size and file: mel_cm_img alone.
@@ -64,9 +65,9 @@ function mel_tsl_open_act($from)
  */
 function mel_tsl_open($from)
 {
-    list($list, $key, $detail) = mel_tsl_read();
+    list($list, $key, , $code) = mel_tsl_read();
     if ($list === null)
-        return mel_tsl_error($key, $detail, $from);
+        return mel_tsl_error($key, $code, $from);
     if ($from === MEL_TSL_URL)
     {
         mel_log('ts section: open: anew');
@@ -81,7 +82,7 @@ function mel_tsl_open($from)
 // The list read (mel_tsl_load), the time of it kept (MelTslView::$read); its first entries are the copy of the row of
 // the catalog (mel_tsr_take: no second request).
 /**
- * @return array{list<MelTsEntry>|null, string, string}
+ * @return array{list<MelTsEntry>|null, string, string, int}
  */
 function mel_tsl_read()
 {
@@ -93,16 +94,18 @@ function mel_tsl_read()
 }
 
 // The title (the cause) and the text (what to do) of error $key of the list (mel_tsl_load) in language $lang (4B, 4C of
-// the designer); of tsl_err_bad with its detail $detail (the code, "not a list") its line of the address after the text
-// (mel_tsl_addr), none of another error (no answer: the error of curl). TorrServe Silo there (ts_err_silo): the title
-// of tsl_err_bad, the text of ts_err_silo.
+// the designer); of tsl_err_bad with its detail $detail ("not a list", "memory") or a reply not 200 (its code $code,
+// 0 none) its line of the address after the text (mel_tsl_addr: the HTTP code comes from the code alone), none of
+// another error (no answer: the error of curl). TorrServe Silo there (ts_err_silo): the title of tsl_err_bad, the text
+// of ts_err_silo.
 /**
  * @param string $key
  * @param string $lang
  * @param string $detail
+ * @param int $code
  * @return array{string, string}
  */
-function mel_tsl_err_texts($key, $lang, $detail)
+function mel_tsl_err_texts($key, $lang, $detail, $code = 0)
 {
     if ($key === 'ts_err_silo')
         return array(mel_tr($lang, 'tsl_bad_title'), mel_tr($lang, $key));
@@ -110,34 +113,35 @@ function mel_tsl_err_texts($key, $lang, $detail)
         'ts_err_off' => 'off');
     $n = isset($names[$key]) ? $names[$key] : 'bad';
     $text = mel_tr($lang, "tsl_{$n}_text");
-    return array(mel_tr($lang, "tsl_{$n}_title"), $n === 'bad' && $detail !== '' ? "$text " . mel_tsl_addr($lang, $detail) : $text);
+    return array(mel_tr($lang, "tsl_{$n}_title"),
+        $n === 'bad' && ($code > 0 || $detail !== '') ? "$text " . mel_tsl_addr($lang, $code) : $text);
 }
 
-// The line of the address of TorrServer under an error of the list: «Адрес: <url>», of a reply not 200 (detail $detail
-// "HTTP <code>") « · HTTP <code>» after it.
+// The line of the address of TorrServer under an error of the list: «Адрес: <url>», of a reply not 200 (its code $code,
+// 0 none) « · HTTP <code>» after it.
 /**
  * @param string $lang
- * @param string $detail
+ * @param int $code
  * @return string
  */
-function mel_tsl_addr($lang, $detail)
+function mel_tsl_addr($lang, $code)
 {
     $addr = str_replace('{url}', Mel::$settings['ts'], mel_tr($lang, 'tsl_addr'));
-    return strpos($detail, 'HTTP ') === 0 ? "$addr \xC2\xB7 $detail" : $addr;
+    return $code > 0 ? "$addr \xC2\xB7 HTTP $code" : $addr;
 }
 
-// The kit error screen of error $key of the list (mel_tsl_load; $detail: its detail) over screen $from (4B, 4C of the
-// designer): its title and text (mel_tsl_err_texts); no answer - «Повторить», «Настройки» and the address of TorrServer
-// under them; not a list - «Повторить», «Настройки» and the address with the code (mel_tsl_addr); TorrServe Silo - as
-// not a list, the address with no code; the password, «Без
-// торрентов» - «Настройки». «Назад» after them (mel_ks_rows_error).
+// The kit error screen of error $key of the list (mel_tsl_load; $code: the code of a reply not 200, 0 none) over screen
+// $from (4B, 4C of the designer): its title and text (mel_tsl_err_texts); no answer - «Повторить», «Настройки» and
+// the address of TorrServer under them; not a list - «Повторить», «Настройки» and the address with the code
+// (mel_tsl_addr); TorrServe Silo - as not a list, the address with no code; the password, «Без торрентов» -
+// «Настройки». «Назад» after them (mel_ks_rows_error).
 /**
  * @param string $key
- * @param string $detail
+ * @param int $code
  * @param string $from
  * @return MelAction
  */
-function mel_tsl_error($key, $detail, $from)
+function mel_tsl_error($key, $code, $from)
 {
     $lang = mel_catv_lang();
     $retry = array('label' => mel_tr($lang, 'ks_retry'), 'icon' => 'k_icon_rotate-ccw',
@@ -147,7 +151,7 @@ function mel_tsl_error($key, $detail, $from)
         'ts_err_silo' => array($retry, $setup));
     $d = array('buttons' => isset($own[$key]) ? $own[$key] : array($setup));
     if (isset($own[$key]))
-        $d['detail'] = mel_tsl_addr($lang, $key === 'tsl_err_bad' ? $detail : '');
+        $d['detail'] = mel_tsl_addr($lang, $key === 'tsl_err_bad' ? $code : 0);
     mel_log("ts section: error $key");
     list($title, $text) = mel_tsl_err_texts($key, $lang, '');
     return mel_ks_rows_error($lang, mel_tr($lang, 'tsl_title'), $title, $text, $d);
@@ -168,11 +172,12 @@ function mel_tsl_view()
     $kept = MelTsl::$list !== null && $ago >= 0 && $ago < MEL_TSL_FRESH_S;
     $key = '';
     $detail = '';
+    $code = 0;
     if ($kept)
         $list = array_values(MelTsl::$list);
     else
-        list($list, $key, $detail) = mel_tsl_read();
-    $items = mel_tsl_items($list, $key, $detail, $lang);
+        list($list, $key, $detail, $code) = mel_tsl_read();
+    $items = mel_tsl_items($list, $key, $detail, $lang, $code);
     mel_log(sprintf('ts section: screen: %d lines, %s, %.0f ms', $list === null ? 0 : count($list),
         $kept ? 'the list of the open' : 'the list read', (microtime(true) - $start) * 1000));
     return mel_tsl_pane($items);
@@ -185,15 +190,16 @@ function mel_tsl_view()
  * @param string $key
  * @param string $detail
  * @param string $lang
+ * @param int $code
  * @return list<array<string, mixed>>
  */
-function mel_tsl_items($list, $key, $detail, $lang)
+function mel_tsl_items($list, $key, $detail, $lang, $code = 0)
 {
     $none = MEL_CATV_ICONS . 'no_movie_poster.png';
     $items = array();
     if ($list === null)
     {
-        list($title, $text) = mel_tsl_err_texts($key, $lang, $detail);
+        list($title, $text) = mel_tsl_err_texts($key, $lang, $detail, $code);
         $items[] = mel_tsl_item(MEL_TSL_ERR . $key, $title, $none, array($title, $text));
     }
     else if (!$list)
@@ -263,72 +269,15 @@ function mel_tsl_item($id, $caption, $poster, $texts)
             ViewItemParams::item_detailed_info => implode('|', array_map('mel_clean', array_filter($texts, 'strlen')))));
 }
 
-// The view of lines $items: the view "list" of "Фильмы" of the shell (movies/movie_list_screen.php of shell_ext: its
-// get_view_params(1, 11, ..., true, true) over GuiHelper::get_common_regular_params; its lines of 48 px, the caption
-// from the left, 1150 wide; the poster of the panel 310x465, movies/l.php), the texts of the panel normal (not large as
-// the vendor, small was too small: owner 24.11.2026), broken in lines; the background MEL_TSL_BG over the one of the skin
-// (optimize_full_screen_background off: on, the shell does not paint that one, SDK plugins.txt, and a skin with no
-// images/bg.jpg would be black); ENTER and POP UP as the grid of "Show all" of r24 (cat_enter, cat_menu from the screen).
+// The view of lines $items: the preset of the list of "Фильмы" of the shell in view_catalog.php (mel_catv_list_pane),
+// the background MEL_TSL_BG, the icon of the section.
 /**
  * @param list<array<string, mixed>> $items
  * @return array<string, mixed>
  */
 function mel_tsl_pane($items)
 {
-    $p = array('from' => MEL_TSL_URL);
-    return array(
-        PluginFolderView::multiple_views_supported => false,
-        PluginFolderView::view_kind => PLUGIN_FOLDER_VIEW_REGULAR,
-        PluginFolderView::data => array(
-            PluginRegularFolderView::view_params => array(
-                ViewParams::background_path => MEL_TSL_BG,
-                ViewParams::background_order => 0,
-                ViewParams::paint_path_box => true,
-                ViewParams::paint_widget => true,
-                ViewParams::paint_widget_background => true,
-                ViewParams::paint_content_box_background => false,
-                ViewParams::paint_path_box_background => false,
-                ViewParams::paint_details_box_background => false,
-                ViewParams::paint_help_line => true,
-                ViewParams::optimize_full_screen_background => false,
-                ViewParams::num_cols => 1,
-                ViewParams::num_rows => 11,
-                ViewParams::paint_details => true,
-                ViewParams::scroll_animation_enabled => true,
-                ViewParams::item_detailed_info_font_size => FONT_SIZE_NORMAL,
-                ViewParams::item_detailed_info_auto_line_break => true,
-                ViewParams::max_icon_width => 288,
-                ViewParams::max_icon_height => 432,
-                ViewParams::item_detailed_info_use_main_icon => false,
-                ViewParams::content_box_x => 100,
-                ViewParams::content_box_width => 1300,
-                ViewParams::content_box_padding_right => 20,
-                ViewParams::content_box_padding_left => 0),
-            PluginRegularFolderView::base_view_item_params => array(
-                ViewItemParams::item_padding_top => 0,
-                ViewItemParams::item_padding_bottom => 0,
-                ViewItemParams::icon_valign => VALIGN_CENTER,
-                ViewItemParams::item_paint_caption => true,
-                ViewItemParams::icon_width => 48,
-                ViewItemParams::icon_height => 48,
-                ViewItemParams::icon_scale_factor => 1.0,
-                ViewItemParams::icon_sel_scale_factor => 1.0,
-                ViewItemParams::item_detailed_icon_width => 310,
-                ViewItemParams::item_detailed_icon_height => 465,
-                ViewItemParams::icon_dx => 13,
-                ViewItemParams::item_layout => HALIGN_LEFT,
-                ViewItemParams::item_caption_width => 1150),
-            PluginRegularFolderView::not_loaded_view_item_params => array(
-                ViewItemParams::icon_path => MEL_TSL_ICON,
-                ViewItemParams::item_detailed_icon_path => MEL_CATV_ICONS . 'loading_movie_poster.png'),
-            PluginRegularFolderView::load_failed_view_item_params => array(
-                ViewItemParams::icon_path => MEL_CATV_ICONS . 'no_movie_poster.png'),
-            PluginRegularFolderView::async_icon_loading => true,
-            PluginRegularFolderView::async_icon_loading_interrupt_enabled => true,
-            PluginRegularFolderView::actions => array(
-                GUI_EVENT_KEY_ENTER => mel_input('cat_enter', $p, MEL_CARD_DELAY),
-                GUI_EVENT_KEY_POPUP_MENU => mel_input('cat_menu', $p)) + mel_egg_acts(),
-            PluginRegularFolderView::initial_range => mel_tsl_range($items)));
+    return mel_catv_list_pane(mel_tsl_range($items), MEL_TSL_URL, MEL_TSL_ICON, MEL_TSL_BG);
 }
 
 // The range of all lines $items of the screen (its view, plugin_update_folder after "rem").
@@ -354,7 +303,7 @@ function mel_tsl_range($items)
 function mel_tsl_hash_of($id)
 {
     list(, $bare) = mel_catv_id_mode($id);
-    return preg_match('/^' . MEL_TSL_RID . ':([0-9a-f]{40})$/D', $bare, $m) ? $m[1] : '';
+    return preg_match('/^' . MEL_TSL_RID . ':([^:]+)$/D', $bare, $m) && mel_tsl_is_hash($m[1]) ? $m[1] : '';
 }
 
 // Line $id is of the screen: a torrent, the hint, an error.
@@ -430,9 +379,9 @@ function mel_tsl_enter($id, $from)
     $hash = mel_tsl_hash_of($id);
     if ($hash === '')
         return null;
-    list($e, $key, $detail) = mel_tsl_find($hash);
+    list($e, $key, , $code) = mel_tsl_find($hash);
     if ($key !== '')
-        return mel_tsl_error($key, $detail, $from);
+        return mel_tsl_error($key, $code, $from);
     if ($e === null)
     {
         mel_log("ts section: enter $hash: not in the list, the screens anew");
@@ -486,12 +435,12 @@ function mel_tsl_menu_items($id, $from, $lang)
  */
 function mel_tsl_rem_ask($hash, $from)
 {
-    if (!preg_match('/^[0-9a-f]{40}$/D', $hash))
+    if (!mel_tsl_is_hash($hash))
         return null;
     $lang = mel_catv_lang();
-    list($e, $key, $detail) = mel_tsl_find($hash);
+    list($e, $key, , $code) = mel_tsl_find($hash);
     if ($key !== '')
-        return mel_tsl_error($key, $detail, $from);
+        return mel_tsl_error($key, $code, $from);
     if ($e === null)
     {
         mel_log("ts section: rem $hash: not in the list, -> dialog: tsl_err_gone, the screen anew");
@@ -521,12 +470,12 @@ function mel_tsl_rem_ask($hash, $from)
  */
 function mel_tsl_rem_act($hash, $from)
 {
-    if (!preg_match('/^[0-9a-f]{40}$/D', $hash))
+    if (!mel_tsl_is_hash($hash))
         return null;
     $lang = mel_catv_lang();
-    list($key, $detail, $i, $dropped) = mel_tsl_rem($hash);
+    list($key, , $i, $dropped, $code) = mel_tsl_rem($hash);
     if ($key !== '')
-        return mel_tsl_rem_fail($lang, $key, $detail);
+        return mel_tsl_rem_fail($lang, $key, $code);
     if ($from !== MEL_TSL_URL)
     {
         mel_log("ts row: rem $hash: the screens anew");
@@ -574,20 +523,20 @@ function mel_tsl_anew($from, $dropped, $post, $why)
     return $a;
 }
 
-// The window of an error $key of "rem" (mel_tsl_rem; $detail its detail) in language $lang: «Раздача не удалена», why
-// (the texts of the errors of a start: ts_err_down, the login; tsl_rem_bad), the address of TorrServer (with the code of
-// a reply not 200, mel_tsl_addr) but under the login, Close.
+// The window of an error $key of "rem" (mel_tsl_rem; $code: the code of a reply not 200, 0 none) in language $lang:
+// «Раздача не удалена», why (the texts of the errors of a start: ts_err_down, the login; tsl_rem_bad), the address of
+// TorrServer (with the code of a reply not 200, mel_tsl_addr) but under the login, Close.
 /**
  * @param string $lang
  * @param string $key
- * @param string $detail
+ * @param int $code
  * @return MelAction
  */
-function mel_tsl_rem_fail($lang, $key, $detail)
+function mel_tsl_rem_fail($lang, $key, $code)
 {
     mel_log("ts section: rem: -> dialog: $key");
     $lines = mel_dialog_lines(mel_tr($lang, $key));
     if ($key === 'ts_err_down' || $key === 'tsl_rem_bad')
-        $lines[] = mel_tsl_addr($lang, $detail);
+        $lines[] = mel_tsl_addr($lang, $code);
     return mel_dialog(mel_tr($lang, 'tsl_rem_failed'), $lines, array(mel_tr($lang, 'close') => mel_close_and(null)));
 }

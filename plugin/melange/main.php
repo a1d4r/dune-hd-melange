@@ -55,6 +55,8 @@ require_once dirname(__FILE__) . '/online_voices.php';
 require_once dirname(__FILE__) . '/online_eps.php';
 // "Онлайн": its start, "Continue", play_action of a card with it.
 require_once dirname(__FILE__) . '/online_play.php';
+// The key map of the player (actions, timer, update_osd, run_default), shared by its features.
+require_once dirname(__FILE__) . '/player_keys.php';
 // TorrServer in the player: the window of its numbers with INFO.
 require_once dirname(__FILE__) . '/ts_info.php';
 // Rows of a list at most: our own cap, not only the AIOStreams config. Under 1000: the row of an action of a line
