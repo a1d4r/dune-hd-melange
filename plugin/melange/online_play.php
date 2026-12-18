@@ -265,8 +265,8 @@ function mel_lpv_link($base, $r, $deadline, $s = 0, $e = 0)
             return array('url' => '', 'why' => 'down', 'detail' => '');
         }
         $c = mel_lp_call($base, $url, $total, MEL_LP_CALL_PAUSE, $s, $e);
-        if ($c['err'] !== '')
-            return array('url' => '', 'why' => $c['err'], 'detail' => $c['detail']);
+        if ($c['why'] !== '')
+            return array('url' => '', 'why' => $c['why'], 'detail' => $c['detail']);
         $url = $c['url'];
     }
     $total = (int) min(MEL_LP_CHECK_MAX, floor($deadline - mel_lp_now()));

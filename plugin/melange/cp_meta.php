@@ -376,7 +376,9 @@ function mel_cpm_tile_key($type, $imdb, $tmdb, $c)
 }
 
 // The own card got the meta of tile $t (mel_cm_get, a reply of the server), its tile $tile: kept when the title is of
-// the history (a pair of it, mel_pg_tile_cards) or of "Мой список".
+// the history (a pair of it, mel_pg_tile_cards) or of "Мой список", under the key of $t (asked by the TMDB of a pair,
+// mel_oc_pair_enter: that of the row "На диске", mel_disk_ids). Asked by TMDB, the tile kept of the IMDb of the meta of
+// that same TMDB (of the row "Continue": mel_cp_ids, by IMDb first) written too; no new entry of it.
 /**
  * @param MelCatTile $t
  * @param MelCatTile|null $tile
@@ -390,7 +392,12 @@ function mel_cpm_of_card($t, $tile)
     if (!$tile || $key === '' || (!mel_pg_tile_cards($t) && mel_ml_in($t) === ''))
         return;
     $tile['type'] = $t['type'];
-    mel_cpm_put($key, $tile);
+    $put = array($key => $tile);
+    $c = mel_cpm_read();
+    $ik = $t['imdb_id'] === '' ? mel_cpm_key($t['type'], $tile['imdb_id'], '') : '';
+    if ($ik !== '' && isset($c[$ik]) && $c[$ik]['tile'] && $c[$ik]['tile']['_tmdbId'] === $t['_tmdbId'])
+        $put[$ik] = $tile;
+    mel_cpm_put_all($put);
 }
 
 // The tile of title $t with no request: of its meta of the own card in memory (mel_cm_mem_tile), else the best one
