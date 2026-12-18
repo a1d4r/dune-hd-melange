@@ -2049,7 +2049,8 @@ function mel_lib_title_has($y, $dune)
 // own card. The index of every folder read anew (mel_lib_read_index, the budget of mel_lib_index; a rare path, its
 // data not kept), a record taken as mel_lib_folder_index takes one (mel_lib_rec_ok, mel_lib_rec_file); the copies of
 // them (mel_lib_files_copies: mounted now or of a share the start mounts, the mirrors of one path to play once), in the
-// natural order of "<caption of the folder>/<path>". s, e -1: the numbers of the index are not those of the card.
+// natural order of "<caption of the folder>/<path>" (mel_lib_path_key). s, e -1: the numbers of the index are not
+// those of the card.
 /**
  * @param string $y
  * @param string $dune
@@ -2079,23 +2080,31 @@ function mel_lib_title_files($y, $dune)
         unset($list, $seen);
     }
     $out = mel_lib_files_copies($files);
-    usort($out, 'mel_lib_cmp_paths');
-    return $out;
+    $keys = array();
+    foreach ($out as $i => $f)
+        $keys[$i] = mel_lib_path_key($f) . "\0" . $f['folder'] . "\0" . $f['cid'];
+    uasort($keys, 'strnatcasecmp');
+    $res = array();
+    foreach (array_keys($keys) as $i)
+        $res[] = $out[$i];
+    return $res;
 }
 
-// usort of the files of a title (mel_lib_title_files): "<caption of the folder>/<path>" in the natural order, no case;
-// then the id of the folder, then the id of the copy.
+// The key of the order of file $f of a title (mel_lib_title_files: in the natural order, no case; then the id of the
+// folder, then the id of the copy): "<caption of the folder>/<path>", in its file name a separator (".", "-", "_", " ")
+// after a number and before a number of 1-2 digits alone (not "1080p") made "\x7F", over any other sign: one number
+// goes on with it, a file of "E14" before "E14-5" of a bonus, "E14-5" before "E15" (natural, "-" is before "."). The
+// folders as they were.
 /**
- * @param MelLibCopy $a
- * @param MelLibCopy $b
- * @return int
+ * @param MelLibCopy $f
+ * @return string
  */
-function mel_lib_cmp_paths($a, $b)
+function mel_lib_path_key($f)
 {
-    $r = strnatcasecmp($a['caption'] . '/' . $a['path'], $b['caption'] . '/' . $b['path']);
-    if ($r === 0)
-        $r = strcmp($a['folder'], $b['folder']);
-    return $r !== 0 ? $r : strcmp($a['cid'], $b['cid']);
+    $p = $f['caption'] . '/' . $f['path'];
+    $at = strrpos($p, '/') + 1;
+    return substr($p, 0, $at) . preg_replace('/(?<=[0-9])[ ._-]([0-9]{1,2})(?![0-9A-Za-z])/', "\x7F\\1",
+        substr($p, $at));
 }
 
 // The key of the file of tail $tail (mel_lib_copy_tail) of network folder $nf with no server: its type, its dir as the

@@ -8,8 +8,8 @@
 // history, «Продолжить», the playlist, the markers, the next ones of its folder), a copy of the movie of the card as
 // that copy; any other file (a bonus, a file of no number, a movie file on the card of a series) alone, from its start,
 // not linked to the card (card_lib_file of its copy: no recent_uid). RETURN: the close, the card as it was.
-// Needs library.php (mel_lib_title_has, mel_lib_title_files, mel_lib_start, mel_lib_se), playback_lib.php
-// (mel_lib_play, mel_lib_gone), view_card.php (mel_oc_scr_of, mel_oc_strip_on, mel_oc_watch_in),
+// Needs library.php (mel_lib_title_has, mel_lib_title_files, mel_lib_start, mel_lib_se, mel_lib_copies_reg),
+// playback_lib.php (mel_lib_play, mel_lib_gone), view_card.php (mel_oc_scr_of, mel_oc_strip_on, mel_oc_watch_in),
 // view_card_lib.php (mel_lib_copy_parts, mel_oc_lib_ep_cur, mel_oc_lib_cur), continue.php (mel_cp_badge),
 // view_card_libwin.php (mel_lib_tails, mel_lib_cut_mid, mel_oc_movie_share), view_card_series.php (mel_oc_ep,
 // mel_oc_prog, mel_oc_def_e), kit_win.php (MelKit::pick), kit_ovl.php, view_gcomps.php (mel_gc_plural), kit_tokens.php
@@ -45,8 +45,10 @@ function mel_cf_menu_items($key, $c, $l, $pos)
 // The lines of the window of card $c ($key) of layout $l: all the files of its title on the disk (mel_lib_title_files of
 // Y of the layout and of its card of the Dune; their order), each a MelCfItem:
 //   f      the file (MelLibCopy);
-//   kind   ep - a file of an episode of the card (its hash among the copies of lib_eps of the layout: the invariant of
-//          the numberings), movie - of the movie of a movie card (among lib), file - any other;
+//   kind   ep - a file of an episode of the card (its hash among the copies of lib_eps of the layout - the invariant of
+//          the numberings - but those not confirmed of an episode with a confirmed one, mel_lib_copies_reg: hidden
+//          from the card, decision 6 of the owner; such a file is one of file), movie - of the movie of a movie card
+//          (among lib), file - any other;
 //   s, e   the episode of ep (-1 else);
 //   k      the id of the copy OK plays: of ep and movie the copy of the card of that id, else of that hash (one of
 //          mirrors), of file its own;
@@ -71,7 +73,7 @@ function mel_cf_win_items($key, $c, $l)
     foreach ($l['lib_eps'] as $se => $copies)
     {
         list($s, $e) = array_map('intval', explode(':', strval($se)));
-        foreach ($copies as $cp)
+        foreach (mel_lib_copies_reg($copies) as $cp)
         {
             $h = $cp['hash'];
             if (!isset($card[$h]))
