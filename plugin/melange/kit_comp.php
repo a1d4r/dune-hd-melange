@@ -1829,14 +1829,18 @@ class MelKitComp extends MelKitLayout
                 self::text($more, $px, MEL_K_C_TEXT2)), MEL_K_ICON_GAP_SETUP_SOURCE, $x,
                 count($lines) * MEL_K_STEP_SETUP, 'more');
         if ($lines)
-            $blocks[] = self::join('lines', $lines);
+        {
+            $ln = self::join('lines', $lines);
+            // The last line: the plate of a chip goes lower than its text. The lines block carries the last baseline, so
+            // stack_at shifts it with the block to the y of the list.
+            $end = $lines[count($lines) - 1];
+            if (isset($end['last']) && ($more !== '' || !$chips))
+                $ln['last'] = $end['last'];
+            $blocks[] = $ln;
+        }
         $out = $blocks ? self::stack_at($blocks, 'xs', isset($o['y']) ? (int) $o['y'] : 0, 'sources')
             : self::box(array(), $x, isset($o['y']) ? (int) $o['y'] : 0, 0, 0);
         $out['kind'] = 'sources';
-        // The last line: the plate of a chip goes lower than its text.
-        $end = $lines ? $lines[count($lines) - 1] : null;
-        if ($end !== null && isset($end['last']) && ($more !== '' || !$chips))
-            $out['last'] = $end['last'];
         return $out;
     }
 }

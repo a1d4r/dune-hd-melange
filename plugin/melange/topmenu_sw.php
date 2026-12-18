@@ -364,7 +364,7 @@ function mel_tm_mig_go()
     {
         $s = mel_settings_read($dir, $why);
         $s['topmenu'] = true;
-        if ($why === '' && !mel_tv_settings_put($s, 'topmenu', true))
+        if ($why === '' && !mel_settings_put($s, 'topmenu', true))
             $why = 'settings.json not written';
     }
     if ($why !== '')

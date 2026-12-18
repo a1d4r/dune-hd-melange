@@ -30,7 +30,8 @@ define('MEL_FV_GRID_H', 162);
 define('MEL_FV_GRID_INFO_W', 400);
 define('MEL_FV_GRID_INFO_H', 225);
 
-// The screen $media_url of the tab: MEL_CATV_FOLDERS, MEL_CATV_FOLD<id> or MEL_CATV_FGRP<id>.
+// The screen $media_url of the tab: MEL_CATV_FOLDERS ("catalog" too, mel_catv_is_folders), MEL_CATV_FOLD<id> or
+// MEL_CATV_FGRP<id>.
 /**
  * @param string $media_url
  * @param mixed $sel_state
@@ -38,8 +39,8 @@ define('MEL_FV_GRID_INFO_H', 225);
  */
 function mel_fv_view($media_url, $sel_state)
 {
-    if ($media_url === MEL_CATV_FOLDERS)
-        return mel_fv_tab_view($sel_state);
+    if (mel_catv_is_folders($media_url))
+        return mel_fv_tab_view($media_url, $sel_state);
     if (strpos($media_url, MEL_CATV_FGRP) === 0)
         return mel_fv_group_view(strval(substr($media_url, strlen(MEL_CATV_FGRP))), $sel_state);
     return mel_fv_folder_view(strval(substr($media_url, strlen(MEL_CATV_FOLD))), $sel_state);
@@ -164,15 +165,16 @@ function mel_fv_item($it, $lang)
         $cover !== '' ? mel_img($cover) : '');
 }
 
-// The tab "Подборки": the strip (the focus on its part "ПОДБОРКИ" at an opening: the shell brings no sel_state), then a row a
-// group in the order of the file, its title over it; a row by the kind of its first item (a folder: 16:9, a franchise:
-// a poster), the items of the other kind in it the same. No file: one tile "did not load" (fail:<rid>, ENTER asks again,
-// mel_catv_enter). No request of a row: the tiles are of the file.
+// The tab "Подборки": the strip (the focus on its part "ПОДБОРКИ" at an opening: the shell brings no sel_state; hidden - on
+// the first tab shown, mel_catv_strip_sel), then a row a group in the order of the file, its title over it; a row by the
+// kind of its first item (a folder: 16:9, a franchise: a poster), the items of the other kind in it the same. No file: one tile "did not load" (fail:<rid>, ENTER asks again,
+// mel_catv_enter). No request of a row: the tiles are of the file. $from: its address, MEL_CATV_FOLDERS or "catalog".
 /**
+ * @param string $from
  * @param mixed $sel_state
  * @return array<string, mixed>
  */
-function mel_fv_tab_view($sel_state)
+function mel_fv_tab_view($from, $sel_state)
 {
     $start = mel_now();
     $lang = mel_catv_lang();
@@ -184,7 +186,7 @@ function mel_fv_tab_view($sel_state)
     if (!$defs)
         $defs = mel_fv_note('folders', mel_tr($lang, 'cat_part_folders'), 'cat_row_failed', $lang);
     mel_log(sprintf('folders: screen: %d groups, %.0f ms', $groups ? count($groups) : 0, (mel_now() - $start) * 1000));
-    return mel_fv_rows_view($defs, $sel_state, MEL_CATV_FOLDERS);
+    return mel_fv_rows_view($defs, $sel_state, $from);
 }
 
 // A screen of rows (mel_catv_rows_view) with the template of the tiles 16:9 (MEL_FV_TPL): the tab "Подборки" and its EPF.

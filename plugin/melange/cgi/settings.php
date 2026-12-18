@@ -295,8 +295,9 @@ function mel_cgi_save($dir, $t)
     $data['aio_confs'] = $cur['aio_confs'];
     // The balancers of Lampac: of each source of it, from the file (the Dune writes them); none at the top (v2).
     $data['lampac_sources'] = array();
-    // "Профили источников" of before v2 (no field now): as stored; mel_settings_json sets it for a version of before.
-    $data['src_profiles'] = $cur['src_profiles'];
+    // The keys with no field (mel_cgi_kept_keys): as stored.
+    foreach (mel_cgi_kept_keys() as $k)
+        $data[$k] = $cur[$k];
     // The rows not changed on the page (posted as it came, cat_rows_was): the stored ones stay, the
     // dialog of the rows on the Dune may have changed them since. No cat_rows_was: a form of before.
     if (isset($_POST[$f['cat_rows_was']['name']]) && $v['cat_rows'] === $v['cat_rows_was'])
