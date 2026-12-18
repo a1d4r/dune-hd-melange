@@ -37,6 +37,11 @@ class MelLpv
     // not asked again. Memory only.
     /** @var array<string, bool> */
     public static $kp_miss = array();
+    // When the catalog server failed to give the KinoPoisk id (net, timeout; mel_lpv_kp_meta), 0: it did not. The
+    // searches within MEL_CATV_DOWN_S s do not wait for it again (mel_lpv_kp_is_down); MelCat::$down is not set: the
+    // rows of the catalog stay. A reply of the server (not net, timeout) clears it. Memory only.
+    /** @var int */
+    public static $kp_down = 0;
     // The season of the last start of an episode (online_play.php): the dune id of its card (a key of
     // a voice is the same for two series), its key (mel_lp_season_key), s, the row of the voice, the
     // season in it (MelLpSeason), the id of the profile of Lampac ('' none: one of another server does not fit) - the
@@ -1197,30 +1202,29 @@ function mel_lpv_line_mk($v, $L, $c, $top, $lang)
  */
 function mel_lpv_card_box($st, $v, $L, $j)
 {
-    return mel_gc_card_group(mel_lpv_is_bal($L, $j) ? mel_lpv_card($st, $v, $L[$j]['i'], $L[$j]['q']) :
-        mel_lpv_card($st, $v, mel_lpv_row_of($L, $j)));
+    return mel_gc_card_group(isset($L[$j]) ? mel_lpv_card($st, $v, $L[$j]) : null);
 }
 
-// The card of row $i (of the list, not of the screen) of view $v, stacks of the kit as the card of a release
+// The card of line $l (mel_lpv_lines) of view $v, stacks of the kit as the card of a release
 // (mel_gc_card_box): beside the poster (mel_gc_card_top, its column mel_gc_side_h high: without a poster as high as
 // it) the balancer (MEL_K_PX_LIST_LEAD) and "до 2160p"; under it (-m-) the fields (mel_gc_field, -s- apart): the
 // voice, the subtitles that do not go to the player. The quality and the profile of Lampac are not there: the line
-// under the balancer and the source in the head say them (owner 11.12.2026). Of the line of a balancer (its first row
-// $i; $q its best quality, '' none): no fields. The row "Ещё N" and none: no card, null.
+// under the balancer and the source in the head say them (owner 11.12.2026). Of the line of a balancer (its quality
+// $l['q'], '' none): no fields. The row "Ещё N" and none: no card, null.
 /**
  * @param MelState $st
  * @param MelLpView $v
- * @param int $i
- * @param string|null $q
+ * @param MelLpLine $l
  * @return MelKitItem|null
  */
-function mel_lpv_card($st, $v, $i, $q = null)
+function mel_lpv_card($st, $v, $l)
 {
+    $i = $l['i'];
     if (!isset($v['rows'][$i]))
         return null;
     $r = $v['rows'][$i];
-    $bal = $q !== null;
-    $q = $bal ? $q : $r['quality'];
+    $bal = $l['k'] === 'head' || $l['k'] === 'shut';
+    $q = $bal ? $l['q'] : $r['quality'];
     $lang = mel_gc_lang($st);
     $poster = mel_img($st['movie']['poster']) !== '';
     $so = array('w' => mel_gc_side_w($poster));
