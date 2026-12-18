@@ -126,6 +126,10 @@ class MelCpm
     // The titles whose request timed out once since the start of php_server (the next one kept as a failure).
     /** @var array<string, bool> */
     public static $slow = array();
+    // The series whose meta at a batch (MEL_CAT_MAX_BYTES) came over it (big): asked alone (mel_cpm_ask:
+    // MEL_CM_SERIES_BYTES) since; not in the file.
+    /** @var array<string, bool> */
+    public static $big = array();
     // The title whose request timed out last, no reply of the server since (mel_cpm_judge, mel_cpm_of_card); '':
     // none; when (time()).
     /** @var string */
@@ -549,9 +553,10 @@ function mel_cpm_ask($key, $type, $limit, $log = true)
     return $r[$key];
 }
 
-// The requests of the meta of titles $types (key => type) at once (mel_cat_get_many, each its timeout $limit s and its
-// limit of bytes by type: mel_cm_max_bytes; its line of the log if $log), judged as one batch (mel_cpm_judge) ->
-// key => as mel_cpm_ask, in the order of $types; null: no curl_multi (the caller asks one by one).
+// The requests of the meta of titles $types (key => type) at once (mel_cat_get_many, each its timeout $limit s and
+// MEL_CAT_MAX_BYTES; its line of the log if $log), judged as one batch (mel_cpm_judge) -> key => as mel_cpm_ask, in
+// the order of $types; null: no curl_multi (the caller asks one by one). A series over MEL_CAT_MAX_BYTES (err big):
+// not kept, marked MelCpm::$big, asked alone next (mel_cpm_ask: mel_cm_max_bytes(true)).
 /**
  * @param array<string, string> $types
  * @param float $limit
@@ -561,14 +566,22 @@ function mel_cpm_ask($key, $type, $limit, $log = true)
 function mel_cpm_ask_many($types, $limit, $log = true)
 {
     $paths = array();
-    $max = array();
+    foreach ($types as $key => $type)
+        $paths[$key] = array("meta/$type/" . substr($key, strlen($type) + 1) . '.json', $log ? "meta $key" : '');
+    $gets = mel_cat_get_many($paths, 'meta', $limit, true, MEL_CAT_MAX_BYTES);
+    if ($gets === null)
+        return null;
+    $out = mel_cpm_judge($gets, $types, $limit);
     foreach ($types as $key => $type)
     {
-        $paths[$key] = array("meta/$type/" . substr($key, strlen($type) + 1) . '.json', $log ? "meta $key" : '');
-        $max[$key] = mel_cm_max_bytes($type === 'series');
+        $key = strval($key);
+        if ($type === 'series' && $gets[$key]['err'] === 'big')
+        {
+            MelCpm::$big[$key] = true;
+            $out[$key] = array('tile' => null, 'keep' => false, 'stop' => false, 'cut' => false, 'off' => false);
+        }
     }
-    $gets = mel_cat_get_many($paths, 'meta', $limit, true, $max);
-    return $gets === null ? null : mel_cpm_judge($gets, $types, $limit);
+    return $out;
 }
 
 // The replies $gets (key => mel_cat_get of the meta of the title, type $types[key]) of requests of $limit s each, asked
@@ -647,37 +660,78 @@ function mel_cpm_judge($gets, $types, $limit)
 }
 
 // The requests of the meta of titles $todo (key => type, in their order) in $limit s from $t0, with MEL_CPM_MIN_S left
-// at least, none in a pause or with the catalog server down: with curl_multi one batch of the first $par (mel_cpm_ask_many, each its timeout the whole of what is left);
+// at least, none in a pause or with the catalog server down: with curl_multi one batch of the first $par (mel_cpm_ask_many, each its timeout the whole of what is left; series in MelCpm::$big alone: mel_cpm_ask);
 // else up to $n one by one (each with MEL_CPM_MIN_S left, its timeout the s left: mel_cpm_ask), a pause or a short rest
 // - no more. -> array(key => tile of those to keep (null: a failure), asked, got, at once (0: one by one), keys cut short
-// (a timeout of a short rest), of no connection).
+// (a timeout of a short rest), of no connection, asked keys).
 /**
  * @param array<string, string> $todo
  * @param float $t0
  * @param float $limit
  * @param int $par
  * @param int $n
- * @return array{array<string, MelCatTile|null>, int, int, int, list<string>, int}
+ * @return array{array<string, MelCatTile|null>, int, int, int, list<string>, int, list<string>}
  */
 function mel_cpm_ask_some($todo, $t0, $limit, $par, $n)
 {
     if (mel_cpm_paused() || mel_catv_is_down() || ($todo && mel_net_skip('meta')))
         $todo = array();
-    $left = $limit - (microtime(true) - $t0);
-    $rs = $todo && $left >= MEL_CPM_MIN_S ? mel_cpm_ask_many(array_slice($todo, 0, $par, true), $left) : null;
-    $at_once = $rs !== null ? count($rs) : 0;
-    if ($rs === null)
+    $rs = array();
+    $at_once = 0;
+    if ($todo)
     {
-        $rs = array();
-        foreach ($todo as $key => $type)
+        $left = $limit - (microtime(true) - $t0);
+        $alone = array();
+        $batch = array();
+        if ($left >= MEL_CPM_MIN_S)
         {
-            $key = strval($key);
-            $left = $limit - (microtime(true) - $t0);
-            if (count($rs) >= $n || $left < MEL_CPM_MIN_S)
-                break;
-            $rs[$key] = mel_cpm_ask($key, $type, $left);
-            if ($rs[$key]['stop'])
-                break;
+            foreach (array_slice($todo, 0, $par, true) as $key => $type)
+            {
+                $key = strval($key);
+                if (isset(MelCpm::$big[$key]))
+                    $alone[$key] = $type;
+                else
+                    $batch[$key] = $type;
+            }
+        }
+        if ($batch)
+        {
+            $rs = mel_cpm_ask_many($batch, $left);
+            if ($rs === null)
+            {
+                // No curl_multi (old firmware): one by one over $todo, $n at most.
+                $rs = array();
+                foreach ($todo as $key => $type)
+                {
+                    $key = strval($key);
+                    $left = $limit - (microtime(true) - $t0);
+                    if (count($rs) >= $n || $left < MEL_CPM_MIN_S)
+                        break;
+                    $rs[$key] = mel_cpm_ask($key, $type, $left);
+                    if ($rs[$key]['stop'])
+                        break;
+                }
+                $alone = array();
+            }
+            else
+                $at_once = count($rs);
+        }
+        if ($alone)
+        {
+            $stop = false;
+            foreach ($rs as $r)
+                $stop = $stop || $r['stop'];
+            $solo = 0;
+            foreach ($alone as $key => $type)
+            {
+                $left = $limit - (microtime(true) - $t0);
+                if ($stop || $solo >= $n || $left < MEL_CPM_MIN_S || mel_cpm_paused())
+                    break;
+                $rs[$key] = mel_cpm_ask($key, $type, $left);
+                $solo++;
+                if ($rs[$key]['stop'])
+                    break;
+            }
         }
     }
     $put = array();
@@ -694,7 +748,7 @@ function mel_cpm_ask_some($todo, $t0, $limit, $par, $n)
             $cut[] = $key;
         $off += $r['off'] ? 1 : 0;
     }
-    return array($put, count($rs), $got, $at_once, $cut, $off);
+    return array($put, count($rs), $got, $at_once, $cut, $off, array_keys($rs));
 }
 
 // The lazy meta: the titles of mel_cpm_todo (of $titles: as it takes them), in $limit s (mel_cpm_ask_some: a batch of
@@ -724,7 +778,8 @@ function mel_cpm_step($limit, $n, $tick = false, $titles = null)
 // The meta of tiles $tiles kept now (the import of the Favorites of the Dune, view_my_list.php), for each with none
 // kept: the tile of it in memory (mel_cpm_mem, $map: mel_cp_tile_map of the caller; no request), else asked
 // (MEL_CPM_FILL_S at most; no line of the log each: the caller logs the sum) with MEL_CPM_MIN_S left of $limit s at
-// least: MEL_HTTP_PAR at once (mel_cpm_ask_many), else one by one (no curl_multi: mel_cpm_ask), MEL_CPM_RATE_N in
+// least: MEL_HTTP_PAR at once (mel_cpm_ask_many; a series in MelCpm::$big alone: mel_cpm_ask), else one by one (no
+// curl_multi: mel_cpm_ask), MEL_CPM_RATE_N in
 // MEL_CPM_RATE_S s at most (a wait for that within $limit, else the rest lazily); no request in a pause
 // (one it set too: the rest lazily, mel_cpm_step) or with the catalog server down. One write of the file. ->
 // array(asked, got, at most at once (0: none at once), one by one), the last two for mel_http_mark.
@@ -763,7 +818,21 @@ function mel_cpm_fill($tiles, $limit, $map = null)
         $left = $limit - (microtime(true) - $t0);
         if ($left < MEL_CPM_MIN_S || mel_cpm_paused() || mel_catv_is_down() || mel_net_skip('meta'))
             break;
-        $batch = $multi ? array_slice($todo, 0, MEL_HTTP_PAR, true) : array_slice($todo, 0, 1, true);
+        $alone = $multi && isset(MelCpm::$big[strval(key($todo))]) ? strval(key($todo)) : '';
+        if ($alone !== '')
+            $batch = array($alone => $todo[$alone]);
+        else
+        {
+            $batch = array();
+            $max = $multi ? MEL_HTTP_PAR : 1;
+            foreach ($todo as $k => $t)
+            {
+                $k = strval($k);
+                if (count($batch) >= $max || ($multi && isset(MelCpm::$big[$k])))
+                    break;
+                $batch[$k] = $t;
+            }
+        }
         $now = microtime(true);
         while ($sent && $now - $sent[0] >= MEL_CPM_RATE_S)
             array_shift($sent);
@@ -777,19 +846,30 @@ function mel_cpm_fill($tiles, $limit, $map = null)
             continue;
         }
         $sent = array_merge($sent, array_fill(0, count($batch), $now));
-        $rs = $multi ? mel_cpm_ask_many($batch, min(MEL_CPM_FILL_S, $left), false) : null;
-        if ($rs === null)
+        if ($alone !== '')
         {
-            $multi = false;
-            $key = strval(key($batch));
-            $rs = array($key => mel_cpm_ask($key, $batch[$key], min(MEL_CPM_FILL_S, $left), false));
+            $rs = array($alone => mel_cpm_ask($alone, $batch[$alone], min(MEL_CPM_FILL_S, $left), false));
             $seq++;
         }
         else
-            $par = max($par, count($rs));
+        {
+            $rs = $multi ? mel_cpm_ask_many($batch, min(MEL_CPM_FILL_S, $left), false) : null;
+            if ($rs === null)
+            {
+                $multi = false;
+                $key = strval(key($batch));
+                $rs = array($key => mel_cpm_ask($key, $batch[$key], min(MEL_CPM_FILL_S, $left), false));
+                $seq++;
+            }
+            else
+                $par = max($par, count($rs));
+        }
         foreach ($rs as $key => $r)
         {
             $key = strval($key);
+            // A series over MEL_CAT_MAX_BYTES at the batch: asked alone at the next turn of the loop.
+            if ($multi && $alone === '' && isset(MelCpm::$big[$key]) && !$r['keep'])
+                continue;
             unset($todo[$key]);
             $asked++;
             if ($r['keep'])
@@ -1045,7 +1125,7 @@ function mel_cpm_ask_due($due, $t0, $limit, $max)
     $off = 0;
     while ($todo)
     {
-        list($p, $a, $g, $at_once, $cut, $o) = mel_cpm_ask_some($todo, $t0, $limit, MEL_HTTP_PAR, MEL_CPM_N);
+        list($p, $a, $g, $at_once, $cut, $o, $keys) = mel_cpm_ask_some($todo, $t0, $limit, MEL_HTTP_PAR, MEL_CPM_N);
         foreach ($cut as $key)
             MelCpm::$cut[$key] = time();
         $put = array_merge($put, $p);
@@ -1056,7 +1136,7 @@ function mel_cpm_ask_due($due, $t0, $limit, $max)
         $seq += $at_once ? 0 : $a;
         if (!$a || !$at_once)
             break;
-        $todo = array_slice($todo, $a, null, true);
+        $todo = array_diff_key($todo, array_flip($keys));
     }
     $marks = array();
     if ($asked)
