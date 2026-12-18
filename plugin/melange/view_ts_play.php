@@ -31,11 +31,11 @@ function mel_tsl_start($e, $id, $pos, $from)
     $n = $known === null ? '-' : strval(count($known));
     mel_log("ts section: start {$e['hash']} file " . ($id > 0 ? $id : '?') . ", pos $pos, $n files known");
     $t = time();
-    list($what, $d, $why, $detail, $files, $j) = mel_tsl_advance(mel_tsl_run($e, $id, $pos, $lang), 0);
-    if ($what !== 'wait')
-        return mel_tsl_done($what, $d, $why, $detail, $files, $from);
+    $r = mel_tsl_advance(mel_tsl_run($e, $id, $pos, $lang), 0);
+    if ($r['what'] !== 'wait')
+        return mel_tsl_done($r['what'], $r['d'], $r['why'], $r['detail'], $r['files'], $from);
     mel_log('ts section: -> the waiting dialog');
-    return mel_ts_wait_open($lang, mel_tsl_wait_defs($d, 0, $j), mel_tsl_wait_acts($d, $t));
+    return mel_ts_wait_open($lang, mel_tsl_wait_defs($r['d'], 0, $r['j']), mel_tsl_wait_acts($r['d'], $t));
 }
 
 // The end of a step of run $d (mel_tsl_advance) but the wait: play - vod_play (mel_tsl_play_act); files - the screen of
@@ -103,8 +103,13 @@ function mel_tsl_wait_acts($d, $t)
  */
 function mel_tsl_tick($in)
 {
-    $p = array();
-    foreach (array('h' => '/^[0-9a-f]{40}$/D', 'f' => '/^[0-9]{1,6}$/D', 'pos' => '/^[0-9]{1,7}$/D', 'n' => '/^[0-9]{1,4}$/D',
+    if (!isset($in->h) || !is_string($in->h) || !mel_tsl_is_hash($in->h))
+    {
+        mel_log('ts section: tick with a bad h');
+        return mel_close_and(null);
+    }
+    $p = array('h' => $in->h);
+    foreach (array('f' => '/^[0-9]{1,6}$/D', 'pos' => '/^[0-9]{1,7}$/D', 'n' => '/^[0-9]{1,4}$/D',
         'b' => '/^([0-9]{1,4})?$/D', 't' => '/^[0-9]{1,12}$/D') as $k => $re)
     {
         if (!isset($in->$k) || !is_string($in->$k) || !preg_match($re, $in->$k))
@@ -123,10 +128,10 @@ function mel_tsl_tick($in)
     $d['n'] = intval($p['n']);
     $d['b'] = $p['b'] !== '' ? intval($p['b']) : -1;
     $sec = max(0, time() - intval($p['t']));
-    list($what, $d, $why, $detail, $files, $j) = mel_tsl_advance($d, $sec);
-    if ($what !== 'wait')
-        return mel_close_and(mel_tsl_done($what, $d, $why, $detail, $files, ''));
-    return mel_ts_wait_again(mel_tsl_wait_defs($d, $sec, $j), mel_tsl_wait_acts($d, intval($p['t'])));
+    $r = mel_tsl_advance($d, $sec);
+    if ($r['what'] !== 'wait')
+        return mel_close_and(mel_tsl_done($r['what'], $r['d'], $r['why'], $r['detail'], $r['files'], ''));
+    return mel_ts_wait_again(mel_tsl_wait_defs($r['d'], $sec, $r['j']), mel_tsl_wait_acts($r['d'], intval($p['t'])));
 }
 
 // vod_play of file f of run $d among $files (mel_tsl_playlist): a movie one item, a pack its video files (a window of
@@ -166,7 +171,7 @@ function mel_tsl_play_act($d, $files, $why)
             'f' => strval($d['f'])));
     if ($d['pos'] > 0)
         $info[PluginVodInfo::initial_position_ms] = $d['pos'] * 1000;
-    // INFO: the window of TorrServer; the actions of the player are its own whole (ts_info.php).
+    // INFO: the window of TorrServer; the actions of the player are built by player_keys.php (ts_info.php's map).
     $info += mel_tsi_vod_of($e['hash'], $e['title'], $d['l']);
     mel_log(sprintf('ts section: play %s file %d (%s), playlist %d of %d video files, item %d, pos %d: %s', $e['hash'], $d['f'],
         $why, count($series), $all, $ndx, $d['pos'], mel_cut($items[$ndx]['path'], 200)));
@@ -178,27 +183,28 @@ function mel_tsl_play_act($d, $files, $why)
 // The entry of torrent $hash: in memory, else in the copy of the row of the catalog with its files (mel_tsr_tile; kept
 // as of a file_stats, mel_tsl_files_keep), else the list read once (a restart of php_server, an old screen; a tile of
 // the copy with no files - a big pack, a record of Lampa - too: "get" or the screen of its files needs them) ->
-// array(the entry or null: not in the list; the key of an error of the list, '' none; its detail).
+// array(the entry or null: not in the list; the key of an error of the list, '' none; its detail (no HTTP code); the code
+// of a reply not 200, 0 none).
 /**
  * @param string $hash
- * @return array{MelTsEntry|null, string, string}
+ * @return array{MelTsEntry|null, string, string, int}
  */
 function mel_tsl_find($hash)
 {
     if (isset(MelTsl::$list[$hash]))
-        return array(MelTsl::$list[$hash], '', '');
+        return array(MelTsl::$list[$hash], '', '', 0);
     $tile = mel_tsr_tile($hash);
     if ($tile !== null && $tile['e']['files'] !== null)
     {
         mel_tsl_files_keep($hash, $tile['e']['files']);
         mel_log("ts section: $hash of the copy of the row");
-        return array($tile['e'], '', '');
+        return array($tile['e'], '', '', 0);
     }
     mel_log("ts section: $hash not in memory, the list read");
-    list($list, $key, $detail) = mel_tsl_read();
+    list($list, $key, $detail, $code) = mel_tsl_read();
     if ($list === null)
-        return array(null, $key, $detail);
-    return array(isset(MelTsl::$list[$hash]) ? MelTsl::$list[$hash] : null, '', '');
+        return array(null, $key, $detail, $code);
+    return array(isset(MelTsl::$list[$hash]) ? MelTsl::$list[$hash] : null, '', '', 0);
 }
 
 // tsl_recent: a record of the section chosen in "Последнее" of the Dune - the file of its wh_uid
