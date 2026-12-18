@@ -41,6 +41,10 @@ class MelTsl
     // The entries of the list last read, hash => entry in the order of the section; null: none read.
     /** @var array<string, MelTsEntry>|null */
     public static $list = null;
+    // The TorrServer address last seen as TorrServe Silo by mel_tsl_load: its later reads skip the ping (a re-render of
+    // the open list); forgotten on any outcome but a 404 of Silo (another server or another address).
+    /** @var string */
+    public static $silo_addr = '';
     // The files of file_stats of torrents whose entry knew none (a record of Lampa), hash => files: a read of the list
     // anew (mel_tsl_load) keeps them (mel_tsl_files_of); also the files of an entry of the copy of the row of the catalog
     // (mel_tsl_find, ts_row.php) not in the list in memory.
@@ -286,9 +290,8 @@ class MelTslScan
 // The list of the TorrServer of the settings -> array(entries in the order of the section or null on an error,
 // the key of the error ('' none), its detail, the code of a reply not 200 (0 none)); kept in MelTsl when read, none kept
 // on an error. Every open of the section reads it anew (mel_tsl_fetch): up to MEL_TSL_MAX entries, in MEL_TSL_LIST_S.
-// A reply that is not the list of a TorrServer (tsl_err_bad of a code not 200, its code): TorrServe Silo there
-// (mel_ts_silo, one request more, 2 s as of a start) - ts_err_silo, no detail. Here, not in mel_tsl_fetch: the row of
-// the catalog reads by it at every tick.
+// A 404 reply (tsl_err_bad): TorrServe Silo there (mel_ts_silo, one request more, 2 s as of a start; once per address,
+// MelTsl::$silo_addr) - ts_err_silo, no detail. Here, not in mel_tsl_fetch: the row of the catalog reads by it at every tick.
 /**
  * @return array{list<MelTsEntry>|null, string, string, int}
  */
@@ -301,11 +304,14 @@ function mel_tsl_load()
         return array(null, 'ts_err_off', '', 0);
     }
     $r = mel_tsl_fetch('ts section', MEL_TSL_MAX, MEL_TSL_LIST_S);
-    if ($r[1] === 'tsl_err_bad' && $r[3] > 0 && mel_ts_silo(Mel::$settings['ts'], 2))
+    if ($r[1] === 'tsl_err_bad' && $r[3] === 404 && (MelTsl::$silo_addr === Mel::$settings['ts'] ||
+        mel_ts_silo(Mel::$settings['ts'], 2)))
     {
+        MelTsl::$silo_addr = Mel::$settings['ts'];
         mel_log('ts section: list: silo');
         return array(null, 'ts_err_silo', '', 0);
     }
+    MelTsl::$silo_addr = '';
     if ($r[0] === null)
         return $r;
     $keep = array();
