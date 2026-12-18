@@ -577,6 +577,39 @@ function mel_ts_silo($base, $total)
     return is_array($j) && isset($j['status']) && $j['status'] === 'ok';
 }
 
+// What answers at TorrServer address $base: GET <base>/echo (mel_ts_call, $total s, no login), then, only for an HTTP 404
+// answer (Silo has no /echo), GET /api/system/ping (mel_ts_silo, $total s): 'matrix' - 200 "MatriX.<version>" (the rule of
+// the settings page check, one for all callers), 'silo' - TorrServe Silo, 'other' - another program answered (a code or a
+// body not MatriX), 'silent' - no answer (transport error, a cut body). -> array(what, the reply r, ver - the trimmed
+// body up to 64 bytes for a 200 answer, else '', ping - the seconds of the ping or null when none was sent).
+/**
+ * @param string $base
+ * @param int|float $total
+ * @return array{what: string, r: MelTsReply, ver: string, ping: float|null}
+ */
+function mel_ts_what($base, $total)
+{
+    $r = mel_ts_call("$base/echo", null, $total);
+    $err = $r['err'];
+    $code = $r['code'];
+    $ver = $err === '' && $code === 200 ? trim(substr($r['body'], 0, 64)) : '';
+    $ping = null;
+    if ($err !== '')
+        $what = 'silent';
+    else if ($code === 200 && preg_match('/^MatriX\.[0-9A-Za-z.\-]{1,20}\z/', $ver))
+        $what = 'matrix';
+    else if ($code === 404)
+    {
+        $t = microtime(true);
+        $silo = mel_ts_silo($base, $total);
+        $ping = microtime(true) - $t;
+        $what = $silo ? 'silo' : 'other';
+    }
+    else
+        $what = 'other';
+    return array('what' => $what, 'r' => $r, 'ver' => $ver, 'ping' => $ping);
+}
+
 // Requests at once at most (mel_net_multi: mel_http_get_many of main.php, mel_lp_get_many): the catalog server allows
 // 180 a minute, the dunemdb API as many; Lampac answers 5 balancers at once in the time of the slowest (a server without
 // a cache: 0.2-0.7 s each).

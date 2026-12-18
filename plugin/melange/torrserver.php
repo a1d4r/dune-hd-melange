@@ -26,8 +26,8 @@ define('MEL_TS_BUF_SHARE', 0.98);
 define('MEL_TS_PRE_TICKS', 5);
 define('MEL_TS_PRE_S', 0.3);
 // TorrServer MatriX answers /echo within a second ("Continue watching" asks
-// before it goes there). Answered by another program: TorrServe Silo or not (mel_ts_silo, 1 s more at most) - to
-// the log and to $silo (the quick setup says it).
+// before it goes there). Answered by another program: TorrServe Silo or not (mel_ts_what: ping only for 404, 1 s more at
+// most) - to the log and to $silo (the quick setup says it).
 /**
  * @param bool|null $silo
  * @param-out bool $silo
@@ -35,9 +35,10 @@ define('MEL_TS_PRE_S', 0.3);
  */
 function mel_ts_alive(&$silo = null)
 {
-    $r = mel_ts_call(Mel::$settings['ts'] . '/echo', null, 1);
-    $ok = $r['err'] === '' && $r['code'] === 200 && strpos($r['body'], 'MatriX.') === 0;
-    $silo = !$ok && $r['err'] === '' && mel_ts_silo(Mel::$settings['ts'], 1);
+    $w = mel_ts_what(Mel::$settings['ts'], 1);
+    $r = $w['r'];
+    $ok = $w['what'] === 'matrix';
+    $silo = $w['what'] === 'silo';
     mel_log('ts: ' . Mel::$settings['ts'] . ' echo: ' .
         ($ok ? 'MatriX' : ($r['err'] !== '' ? $r['err'] : "HTTP {$r['code']}" . ($silo ? ', silo' : ''))));
     return $ok;
@@ -1018,27 +1019,25 @@ function mel_ts_open($st, $i, $pos, $from, $scr = null, $lazy = false, $alive = 
     if (!$alive)
     {
         $t = microtime(true);
-        $re = mel_ts_call("$base/echo", null, 2);
+        $w = mel_ts_what($base, 2);
+        $re = $w['r'];
         $err = $re['err'];
         $code = $re['code'];
-        $ver = $err === '' && $code === 200 ? mel_cut(trim($re['body']), 40) : '';
+        $ver = mel_cut($w['ver'], 40);
         mel_log(sprintf('ts: %s: %s echo: %s, %.2f s', $tag, $base, $err !== '' ? $err : "HTTP $code \"$ver\"",
             microtime(true) - $t));
-        $matrix = $err === '' && $code === 200 && strpos($ver, 'MatriX.') === 0;
-        if (!$matrix)
+        if ($w['what'] !== 'matrix')
         {
-            // Answered, and not by a TorrServer MatriX: TorrServe Silo (mel_ts_silo) has its own text, no detail.
-            if ($err === '')
-            {
-                $t = microtime(true);
-                $silo = mel_ts_silo($base, 2);
-                mel_log(sprintf('ts: %s: %s ping: %s, %.2f s', $tag, $base, $silo ? 'silo' : 'no', microtime(true) - $t));
-                if ($silo)
-                    return mel_ts_fail($lang, 'ts_err_silo', '', $lazy);
-            }
+            // Answered by another program: pinged only for 404 (mel_ts_what); TorrServe Silo (ts_err_silo) has its own
+            // text, no detail.
+            if ($w['ping'] !== null)
+                mel_log(sprintf('ts: %s: %s ping: %s, %.2f s', $tag, $base, $w['what'] === 'silo' ? 'silo' : 'no',
+                    $w['ping']));
+            if ($w['what'] === 'silo')
+                return mel_ts_fail($lang, 'ts_err_silo', '', $lazy);
             // No answer (its curl error or a code not 200); "Повторить" over the list the start is from ($scr): gc_ts of
             // the row - this start again. Answered by another MatriX? - an old TorrServer.
-            if ($err !== '' || $code !== 200)
+            if ($w['what'] === 'silent' || $code !== 200)
                 return mel_ts_fail($lang, 'ts_err_down', $err !== '' ? $err : "HTTP $code", $lazy,
                     $scr ? mel_gc_act('gc_ts', $st['rid'], array('i' => strval($i))) : null);
             return mel_ts_fail($lang, 'ts_err_old', $ver, $lazy);

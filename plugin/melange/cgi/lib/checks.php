@@ -360,8 +360,10 @@ function mel_cgi_key_check_post()
 // not 200 (nor 401) or no answer there -> array(true, that, 'warn').
 function mel_cgi_ts_check($base, $auth = '')
 {
-    // mel_ts_call (net.php), 3 s at most a request (https: MEL_TS_TLS_S more, mel_ts_wait_s); errno -1: its options refused.
-    $r = mel_ts_call("$base/echo", null, 3);
+    // mel_ts_what (net.php): /echo in 3 s at most (https: MEL_TS_TLS_S more, mel_ts_wait_s), then /api/system/ping only
+    // for a 404 answer, in the same 3 s; errno -1: its options refused.
+    $w = mel_ts_what($base, 3);
+    $r = $w['r'];
     $err = $r['err'];
     $errno = $r['errno'];
     $code = $r['code'];
@@ -387,15 +389,14 @@ function mel_cgi_ts_check($base, $auth = '')
     if ($ok === false && mel_net_cert_errno($errno))
         return array(false, mel_cgi_l('Сертификат TorrServer не принят: нужен на это имя, с полной цепочкой (fullchain)',
             'The TorrServer certificate is not accepted: it needs this name and a full chain'));
-    if ($ok === false && $errno !== 23)
+    if ($ok === false)
         return array(false, mel_cgi_l('Не отвечает', 'No answer') . " (curl $errno)");
     // TorrServer behind nginx or Caddy: https:// is the answer; its own http port - TorrServer with its own https.
     if (mel_net_https_port($code, $r['body']))
         return array(false, mel_cgi_https_port() . mel_cgi_l(' или начните адрес с https://', ' or use https://'));
-    $v = trim(substr($r['body'], 0, 64));
-    $matrix = $code === 200 && preg_match('/^MatriX\.[0-9A-Za-z.\-]{1,20}\z/', $v);
-    // Answered, and not by a TorrServer MatriX: TorrServe Silo (mel_ts_silo of net.php, one request more) has its own text.
-    if (!$matrix && mel_ts_silo($base, 3))
+    $v = $w['ver'];
+    // Answered, and not by a TorrServer MatriX: TorrServe Silo (mel_ts_what: /api/system/ping after /echo 404) has its own text.
+    if ($w['what'] === 'silo')
     {
         mel_cgi_log('ts check: silo');
         return array(false, mel_cgi_l('TorrServe Silo не поддерживается: установите TorrServe MatriX',
@@ -403,7 +404,7 @@ function mel_cgi_ts_check($base, $auth = '')
     }
     if ($code !== 200)
         return array(false, sprintf(mel_cgi_l('Ответил HTTP %d — это не TorrServer?', 'It answered HTTP %d: not a TorrServer?'), $code));
-    if (!$matrix)
+    if ($w['what'] !== 'matrix')
         return array(false, mel_cgi_l('Ответил не TorrServer MatriX (старый 1.1?)', 'Not a TorrServer MatriX (an old 1.1?)'));
     // /echo is open always; /settings (as /torrents of the plugin) asks for the login when TorrServer has one.
     $r = mel_ts_call("$base/settings", '{"action":"get"}', 3, $auth);
