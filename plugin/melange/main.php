@@ -3208,6 +3208,7 @@ function mel_handle_user_input($in)
     $control = isset($in->control_id) ? $in->control_id : null;
     if ($handler !== 'aio')
         return null;
+    MelLib::$wol = mel_lib_wol_in($in);
     // A key or the tick of a screen under its open overlay: not done, before any work on it (the gate, kit_ovl.php);
     // nor an own input the map does not have under its wait window (mel_scr_under).
     if (mel_ovl_under($in) || mel_scr_under($in, $control))
@@ -3357,6 +3358,8 @@ class MelFw extends DunePluginFw
         if ($in && isset($ctx->op_type_code))
         {
             Mel::$t0 = microtime(true);
+            // The wake of a network folder is of an input of this operation only (mel_handle_user_input sets it).
+            MelLib::$wol = null;
             // The list of the screen of the input live first: back on a list opened before another one.
             mel_list_in($ctx->op_type_code, $in);
             // Every focus move on the rows: memory only.
