@@ -32,6 +32,8 @@ Movies and series from the disk appear in the On disk row of the catalog, newest
 
 1. To play an extra or a file without an episode number, press **MENU** → "Files on disk" on the movie or series card. The list shows all its files on the disk, grouped by folder when there are several.
 
+   <img src="../screenshots/library-files.jpg" alt="The Files on disk window over the Game of Thrones card: the groups Season 2 and Season 3, each file with a 4K badge, its episode and size, focus on S02E09 with a progress bar, 19 of 73 at the bottom" width="100%">
+
 2. Press **ENTER** on a file. An episode plays the same way as from the card, other files play from the start.
 
 ## Collection
