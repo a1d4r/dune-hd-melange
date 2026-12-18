@@ -91,9 +91,9 @@ function mel_setup_item($lang)
 
 // The one grammar of the address of a settings screen: media_url $url -> its params, null - not one. "setup": none;
 // "setup::<catalog>" (mel_setup_open_act): 'from', the screen of the catalog with the strip under it, read again after a save; a
-// main screen of the catalog: 'from' it and 'first' - the screen is that catalog itself (a first run: it shows the
-// settings while no source is ready, mel_folder_view). By the address alone: a restart of php_server under the
-// screen loses nothing.
+// main screen of the catalog ("catalog" too, whatever its first tab: mel_catv_entry_tab): 'from' it and 'first' - the
+// screen is that catalog itself (a first run: it shows the settings while no source is ready, mel_folder_view). By the
+// address alone: a restart of php_server under the screen loses nothing.
 /**
  * @param mixed $url
  * @return array<string, string>|null
@@ -102,7 +102,7 @@ function mel_setup_params($url)
 {
     if (!is_string($url))
         return null;
-    if (mel_catv_is_main($url))
+    if (mel_catv_is_main($url) || $url === 'catalog')
         return array('from' => $url, 'first' => '1');
     if ($url === 'setup')
         return array();
@@ -726,9 +726,12 @@ function mel_setup_apply($url, $raw, $sig, $state, $arm = false)
         if (mel_setup_shown($url))
             MelSetup::$shown = null;
         MelSetup::$gone = $url;
-        // From the tab "Подборки" (no type): the movies, the main screen that shows the settings.
-        $tab = mel_catv_tab($from);
-        return mel_replace_act(mel_catv_main_url($tab !== '' ? $tab : 'movie', substr(mel_rid(), 0, 8)), '%tr%plugin_caption',
+        // A first run from "Подборки" ("catalog" too, spec §1): that tab. Else, from "Подборки" (no type) over a catalog,
+        // the first tab of rows shown (mel_catv_first_rows_tab): the main screen of the rows shows the settings, not
+        // "Подборки".
+        if ($first && mel_catv_is_folders($from))
+            return mel_replace_act(MEL_CATV_FOLDERS, '%tr%plugin_caption');
+        return mel_replace_act(mel_catv_main_url(mel_catv_first_rows_tab($from), substr(mel_rid(), 0, 8)), '%tr%plugin_caption',
             $first ? 1 : 2);
     }
     $kept = mel_setup_shown($url);

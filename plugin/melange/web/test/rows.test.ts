@@ -146,7 +146,7 @@ describe("the rows of Melange, as mel_cat_tab_slots: at their places by the fiel
     expect(ownKey(c.key)).toEqual(c.want);
   });
 
-  test("the place of a row of Melange, as mel_cat_pseudo_at: after the nearest one before it in OWN there, none - first", () => {
+  test("the place of a row of Melange, as mel_cat_place_at: after the nearest one before it in OWN there, none - first", () => {
     expect([
       ownAt(["@mylist", "top", "@continue"], "@torrserver"),
       ownAt(["top", "@continue"], "@mylist"),
