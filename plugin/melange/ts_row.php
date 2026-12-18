@@ -197,7 +197,7 @@ function mel_tsr_tile_parse($x)
 {
     $e = mel_arr($x, 'e');
     $hash = mel_str($e, 'hash');
-    if (!preg_match('/^[0-9a-f]{40}$/D', $hash) || !isset($x['nv'], $e['added']) || !is_int($x['nv']) ||
+    if (!mel_tsl_is_hash($hash) || !isset($x['nv'], $e['added']) || !is_int($x['nv']) ||
         !is_int($e['added']) || !array_key_exists('files', $e) || !array_key_exists('lampa', $e) ||
         ($e['lampa'] !== null && !is_array($e['lampa'])) || ($e['files'] !== null && !is_array($e['files'])))
         return null;
@@ -306,13 +306,14 @@ function mel_tsr_put($tiles)
     return $ok ? 'new' : 'failed';
 }
 
-// The copy by read $r of the list (mel_tsl_fetch: the entries or null, the key of the error, its detail): the entries
-// read (none: an empty list); no answer (ts_err_down) - the copy stays (the row of it, owner 26.11.2026), and so when the
+// The copy by read $r of the list (mel_tsl_fetch: the entries or null, the key of the error, its detail, the code of a
+// reply not 200): the entries read (none: an empty list); no answer (ts_err_down) - the copy stays (the row of it, owner
+// 26.11.2026), and so when the
 // guard of memory stopped the read short of MEL_TSR_MAX entries (detail 'memory': a big list of the section in memory,
 // not the list of TorrServer); 401, a bad reply - empty (no row). The time of the read kept (mel_tsr_due). The row not
 // shown (mel_tsr_any): nothing. -> the copy written anew (mel_tsr_put 'new'; not written - the screen stays).
 /**
- * @param array{list<MelTsEntry>|null, string, string} $r
+ * @param array{list<MelTsEntry>|null, string, string, int} $r
  * @return bool
  */
 function mel_tsr_take($r)
@@ -385,8 +386,8 @@ function mel_tsr_mids()
         $map = array();
         foreach ($all as $uid => $share)
         {
-            if (preg_match('/^' . MEL_SUP_ID . ':(' . MEL_DUNE_ID . '):-?[0-9]{1,5}:-?[0-9]{1,5}:([0-9a-f]{40})\z/',
-                strval($uid), $m) && !isset($map[$m[2]]))
+            if (preg_match('/^' . MEL_SUP_ID . ':(' . MEL_DUNE_ID . '):-?[0-9]{1,5}:-?[0-9]{1,5}:([^:]+)\z/',
+                strval($uid), $m) && mel_tsl_is_hash($m[2]) && !isset($map[$m[2]]))
                 $map[$m[2]] = $m[1];
         }
         MelTsr::$mid = $map;
