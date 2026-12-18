@@ -102,7 +102,7 @@ class MelTv
 
 // The directories of the EPF: tmp of tmp_dir_path ('' without one); flash of the fixed base of the shell
 // (EPFS_BASE of its PHP, its loader of plugins), not of data_dir_path, which may be elsewhere (/persistfs):
-// FS_PREFIX in front, as in bin/uninstall.sh.
+// FS_PREFIX in front, as in mel_uninstall (main.php).
 /**
  * @return array{tmp: string, flash: string}
  */
