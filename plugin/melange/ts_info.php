@@ -8,12 +8,12 @@
 // playback anew (mel_tsi_end_state); while the player buffers
 // (mel_tsi_buffering) INFO opens its window only. update_osd draws it, change_behaviour
 // arms the next tick (the timer of the player fires once).
-// The map of the player (actions and timer of vod_info) belongs to this file
-// whole: mel_tsi_vod gives vod_info its INFO, and each change_behaviour here
-// replaces the whole map - an action of the player put anywhere else is lost
-// at the first INFO. Its state is in the params of the actions (hash, the
-// release, language, error flag; the key of a close), never in Mel: the list
-// may be gone under the player.
+// The map of the player (actions and timer of vod_info) is built by
+// player_keys.php (mel_plk_*): mel_tsi_vod gives vod_info its INFO, and each
+// change_behaviour here replaces the whole map - an action of the player put
+// anywhere else is lost at the first INFO. Its state is in the params of the
+// actions (hash, the release, language, error flag; the key of a close), never
+// in Mel: the list may be gone under the player.
 // Reads Mel::$settings; text widths: mel_gc_* (gcomps.php). Functions are
 // global; the require order is in main.php.
 // Types in the PHPDoc (MelTsiParams): phpstan-types.neon of the repository.
@@ -23,8 +23,6 @@ define('MEL_TSI_TICK_MS', 1000);
 define('MEL_TSI_TICK_FIRST_MS', 200);
 // The tick while TorrServer gives no numbers: a "get" of 2 s is not repeated every second.
 define('MEL_TSI_TICK_ERR_MS', 5000);
-// operation_timeout of the actions, ms: the "get" takes 2 s at most.
-define('MEL_TSI_TIMEOUT', 5000);
 // The window on 1920x1080, its frame without the shadow: x 1300..1880, from
 // y 80 as the INFO window of the player (its border is seen from x 1295, as
 // that of the INFO window from 145). That window grows to the right with its
@@ -91,26 +89,6 @@ function mel_tsi_vod_of($hash, $name, $lang)
     return $p ? array(PluginVodInfo::actions => mel_tsi_acts($p, false)) : array();
 }
 
-// handle_user_input of our plugin from the player: no "Please wait" over the
-// video (no show_dialog_delay). $key: 'k' of a close ('' none).
-/**
- * @param string $control
- * @param MelTsiParams $p
- * @param string $key
- * @return MelAction
- */
-function mel_tsi_input_act($control, $p, $key = '')
-{
-    return array(
-        GuiAction::handler_string_id => PLUGIN_HANDLE_USER_INPUT_ACTION_ID,
-        GuiAction::caption => null,
-        GuiAction::plugin_name => MEL_PLUGIN,
-        GuiAction::data => array(PluginHandleUserInputActionData::operation_timeout => MEL_TSI_TIMEOUT),
-        // No empty values: the shell may drop them (mel_tsi_params_in reads them as empty).
-        GuiAction::params => array_merge(array('handler_id' => 'aio', 'control_id' => $control), array_diff($p, array('')),
-            $key !== '' ? array('k' => $key) : array()));
-}
-
 // The keys that close the INFO window of the player while it is open (r25,
 // osd_probe 0.3.0; INFO first), those this firmware defines. The plugin does
 // not see whether that window is open: these close ours while it is.
@@ -140,12 +118,12 @@ function mel_tsi_close_keys()
 function mel_tsi_acts($p, $open)
 {
     if (!$open)
-        return array(GUI_EVENT_KEY_INFO => mel_tsi_input_act('tsi_open', $p));
+        return array(GUI_EVENT_KEY_INFO => mel_plk_input('tsi_open', $p));
     $a = array();
     foreach (mel_tsi_close_keys() as $key)
-        $a[$key] = mel_tsi_input_act('tsi_close', $p, $key);
-    $a[GUI_EVENT_TIMER] = mel_tsi_input_act('tsi_tick', $p);
-    $a[GUI_EVENT_PLAYBACK_STATE_CHANGED] = mel_tsi_input_act('tsi_state', $p);
+        $a[$key] = mel_plk_input('tsi_close', $p, $key);
+    $a[GUI_EVENT_TIMER] = mel_plk_input('tsi_tick', $p);
+    $a[GUI_EVENT_PLAYBACK_STATE_CHANGED] = mel_plk_input('tsi_state', $p);
     return $a;
 }
 
@@ -278,7 +256,7 @@ function mel_tsi_params($r, $ts, $lang)
  */
 function mel_tsi_params_of($hash, $name, $lang)
 {
-    if (!preg_match('/^[0-9a-f]{40}$/D', $hash))
+    if (!mel_tsl_is_hash($hash))
         return null;
     $l = $lang === 'ru' ? 'ru' : 'en';
     return array('h' => $hash, 'n' => mel_tsi_name($name), 'l' => $l, 'e' => '0');
@@ -291,9 +269,11 @@ function mel_tsi_params_of($hash, $name, $lang)
  */
 function mel_tsi_params_in($in)
 {
-    $p = array();
+    if (!isset($in->h) || !is_string($in->h) || !mel_tsl_is_hash($in->h))
+        return null;
+    $p = array('h' => $in->h);
     // n may be absent (empty values are not sent): empty.
-    foreach (array('h' => '/^[0-9a-f]{40}$/D', 'n' => '/^.*$/sD', 'l' => '/^(ru|en)$/D', 'e' => '/^[01]$/D') as $k => $re)
+    foreach (array('n' => '/^.*$/sD', 'l' => '/^(ru|en)$/D', 'e' => '/^[01]$/D') as $k => $re)
     {
         $v = !isset($in->$k) && $k === 'n' ? '' : (isset($in->$k) ? $in->$k : null);
         if (!is_string($v) || !preg_match($re, $v))
@@ -459,52 +439,6 @@ function mel_tsi_comps($rows)
     return $c;
 }
 
-// update_osd of $comps, then $post.
-/**
- * @param list<array<string, int|string|bool>> $comps
- * @param MelAction|null $post
- * @return MelAction
- */
-function mel_tsi_osd($comps, $post)
-{
-    return array(
-        GuiAction::handler_string_id => PLUGIN_UPDATE_OSD_ACTION_ID,
-        GuiAction::data => array(
-            PluginUpdateOsdActionData::components => $comps,
-            PluginUpdateOsdActionData::post_action => $post));
-}
-
-// The actions $acts and the timer ($tick ms, 0 none).
-/**
- * @param array<string, MelAction>|stdClass $acts
- * @param int $tick
- * @return MelAction
- */
-function mel_tsi_behave($acts, $tick)
-{
-    return array(
-        GuiAction::handler_string_id => CHANGE_BEHAVIOUR_ACTION_ID,
-        GuiAction::data => array(
-            ChangeBehaviourActionData::actions => $acts,
-            ChangeBehaviourActionData::timer => $tick > 0 ? array(GuiTimerDef::delay_ms => $tick) : null,
-            ChangeBehaviourActionData::post_action => null));
-}
-
-// What the player does with key $key itself (its INFO window), then $post.
-/**
- * @param string $key
- * @param MelAction|null $post
- * @return MelAction
- */
-function mel_tsi_default($key, $post)
-{
-    return array(
-        GuiAction::handler_string_id => RUN_DEFAULT_ACTION_ID,
-        GuiAction::data => array(
-            RunDefaultActionData::event => $key,
-            RunDefaultActionData::post_action => $post));
-}
-
 // tsi_open (INFO to the player, then the window with the name of the release,
 // its numbers with the first tick in MEL_TSI_TICK_FIRST_MS: no "get" before
 // INFO; the player buffering: INFO to it only, no window), tsi_tick (the window drawn anew, the next tick armed: in
@@ -530,8 +464,8 @@ function mel_tsi_input($in, $control)
     {
         mel_log("tsi: $control with bad params");
         // An empty map as {}: the firmware reads actions as an object, [] may be refused.
-        $drop = mel_tsi_behave(new stdClass(), 0);
-        return mel_tsi_osd(array(), $key !== '' ? mel_tsi_default($key, $drop) : $drop);
+        $drop = mel_plk_behave(new stdClass(), 0);
+        return mel_plk_osd(array(), $key !== '' ? mel_plk_default($key, $drop) : $drop);
     }
     if ($control === 'tsi_state')
     {
@@ -540,13 +474,13 @@ function mel_tsi_input($in, $control)
             return null;
         mel_log("tsi: closed by playback $state");
         $p['e'] = '0';
-        return mel_tsi_osd(array(), mel_tsi_behave(mel_tsi_acts($p, false), 0));
+        return mel_plk_osd(array(), mel_plk_behave(mel_tsi_acts($p, false), 0));
     }
     if ($control === 'tsi_close')
     {
         mel_log("tsi: closed, $ck");
         $p['e'] = '0';
-        return mel_tsi_osd(array(), mel_tsi_default($key, mel_tsi_behave(mel_tsi_acts($p, false), 0)));
+        return mel_plk_osd(array(), mel_plk_default($key, mel_plk_behave(mel_tsi_acts($p, false), 0)));
     }
     if ($control === 'tsi_open')
     {
@@ -555,18 +489,18 @@ function mel_tsi_input($in, $control)
         if (mel_tsi_buffering())
         {
             mel_log('tsi: player buffering, INFO to the player only');
-            return mel_tsi_default($key, null);
+            return mel_plk_default($key, null);
         }
         mel_log("tsi: open, TorrServer, hash={$p['h']}");
         $p['e'] = '0';
-        return mel_tsi_default($key, mel_tsi_osd(mel_tsi_comps(mel_tsi_rows_blank($p['n'], $p['l'])),
-            mel_tsi_behave(mel_tsi_acts($p, true), MEL_TSI_TICK_FIRST_MS)));
+        return mel_plk_default($key, mel_plk_osd(mel_tsi_comps(mel_tsi_rows_blank($p['n'], $p['l'])),
+            mel_plk_behave(mel_tsi_acts($p, true), MEL_TSI_TICK_FIRST_MS)));
     }
     $err = '';
     $rows = mel_tsi_rows($p['h'], $p['n'], $p['l'], $err);
     if ($err !== '' && $p['e'] === '0')
         mel_log("tsi: $err");
     $p['e'] = $err !== '' ? '1' : '0';
-    return mel_tsi_osd(mel_tsi_comps($rows),
-        mel_tsi_behave(mel_tsi_acts($p, true), $err !== '' ? MEL_TSI_TICK_ERR_MS : MEL_TSI_TICK_MS));
+    return mel_plk_osd(mel_tsi_comps($rows),
+        mel_plk_behave(mel_tsi_acts($p, true), $err !== '' ? MEL_TSI_TICK_ERR_MS : MEL_TSI_TICK_MS));
 }

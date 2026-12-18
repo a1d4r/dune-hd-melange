@@ -361,8 +361,9 @@ function mel_play($st, $r, $pos, $ts = null, $lazy = false, $pre = null, $from =
     if ($pos > 0)
         $info[PluginVodInfo::initial_position_ms] = $pos * 1000;
     // TorrServer: INFO opens the window of its numbers too. The actions and the
-    // timer of the player belong to ts_info.php whole (its change_behaviour
-    // replaces the whole map): no other actions here.
+    // timer of the player are built by player_keys.php (the change_behaviour
+    // replaces the whole map); ts_info.php gives the map for TorrServer: no
+    // other actions here.
     $info += mel_tsi_vod($r, (bool) $ts, $st['lang']);
     if ($linked)
     {

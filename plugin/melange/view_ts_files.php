@@ -8,11 +8,13 @@
 // remote with the colour keys; D of knowledge/melange/design-ui-kit-tsf-section-line.md), the lines of the groups of
 // folders (MelKit::group_line; none: all in one folder) and the video files of the groups open, in the natural order
 // of their paths, their names as they are, a check at those TorrServer marked viewed (/viewed, read when the screen
-// opens and back from the player); under them «P+ P−» and "12 / 73". The plugin draws and moves the focus as the list
+// opens and back from the player; failed - the marks of the screen before stay, on the open none); under them
+// «P+ P−» and "12 / 73". The plugin draws and moves the focus as the list
 // of releases: only the window of lines (mel_gc_cursor_changes), the position in sel_state. ENTER on a group: open or
 // close it (the screen replaced, "tsf:<hash>:<n>"); the green key: all of them (mel_tsf_fold_all); on a file: its
 // start (mel_tsl_start: the waiting dialog and the error dialog over the screen), the playlist from it on.
-// Back from the player (the shell does not ask for the screen anew): the screen replaced, the marks read anew. The screen
+// Back from the player (the shell does not ask for the screen anew): the screen replaced, the marks read anew (failed -
+// the marks of the screen before stay). The screen
 // opens on the file started last from it (memory) when no file after it is marked viewed, else on the one after the last
 // marked (mel_tsl_next_file), its group open. The same screen for a pack of a list of releases of a card where the
 // file of the episode was not found (mel_tsf_card_keep, mel_tsf_card_open; from mel_ts_play, torrserver.php, and "Release
@@ -191,6 +193,8 @@ function mel_tsf_new($hash)
     if (!$v)
         return null;
     $seen = mel_tsl_viewed($hash);
+    if ($seen === null)
+        $seen = array();
     $at = -1;
     $after = false;
     foreach (isset(MelTsf::$last[$hash]) ? $v : array() as $i => $f)
@@ -247,7 +251,7 @@ function mel_tsf_top($sel, $n)
 function mel_tsf_folder_view($media_url, $sel_state)
 {
     $t0 = microtime(true);
-    if (!preg_match('/^' . MEL_TSF_URL . '([0-9a-f]{40})(?::[0-9]{1,9})?$/D', $media_url, $m))
+    if (!preg_match('/^' . MEL_TSF_URL . '([^:]+)(?::[0-9]{1,9})?$/D', $media_url, $m) || !mel_tsl_is_hash($m[1]))
         return mel_lines_view(array(mel_expired_item()));
     $hash = $m[1];
     $s = MelTsf::$s;
@@ -594,7 +598,7 @@ function mel_tsf_input($in, $control)
     $h = isset($in->h) && is_string($in->h) ? $in->h : '';
     if ($s === null || $s['rid'] !== $o)
     {
-        if (!preg_match('/^[0-9a-f]{40}$/D', $h))
+        if (!mel_tsl_is_hash($h))
             return null;
         mel_log("ts section: files screen of $h: $control of a screen not kept, built anew");
         return mel_replace_act(MEL_TSF_URL . $h . ':' . ++MelTsf::$gen, mel_tsf_caption($h));
@@ -717,8 +721,8 @@ function mel_tsf_relines($s, $sel, $top, $what)
 }
 
 // Back from the player to screen $s, line $sel in focus, $top first (menu_playback_finish; the shell keeps the screen as
-// it was, its checks too): the marks read anew (mel_tsl_viewed), the screen replaced by the same one at the same
-// position ("tsf:<hash>:<n>").
+// it was, its checks too): the marks read anew (mel_tsl_viewed; failed - the marks of the screen before stay), the
+// screen replaced by the same one at the same position ("tsf:<hash>:<n>").
 /**
  * @param MelTsfScreen $s
  * @param int $sel
@@ -727,8 +731,12 @@ function mel_tsf_relines($s, $sel, $top, $what)
  */
 function mel_tsf_finish($s, $sel, $top)
 {
-    $s['seen'] = mel_tsl_viewed($s['hash']);
-    $s['marked'] = mel_tsf_marked($s['v'], $s['seen']);
+    $seen = mel_tsl_viewed($s['hash']);
+    if ($seen !== null)
+    {
+        $s['seen'] = $seen;
+        $s['marked'] = mel_tsf_marked($s['v'], $seen);
+    }
     $s['sel'] = $sel;
     $s['top'] = $top;
     $s['new'] = true;
