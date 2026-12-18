@@ -71,7 +71,7 @@ function mel_oc_movie_kit($c, $ol, $hb, $rows, $more)
 // before the ids of the groups (the showcase: rows of buttons on one sheet).
 /**
  * @param array{ui: string} $c
- * @param array{btns: list<array{string, string, string}>} $l
+ * @param array{btns: list<array{kind: string, text: string, icon: string}>} $l
  * @param int $lit
  * @param string $pre
  * @return MelKitItem
@@ -83,11 +83,11 @@ function mel_oc_kit_btns($c, $l, $lit, $pre = '')
     foreach ($l['btns'] as $i => $b)
     {
         $st = $i === $lit ? 'focus' : '';
-        if ($b[0] === 'list')
-            $items[] = MelKit::icon_button("{$pre}b$i", $b[2], $b[1], $st,
+        if ($b['kind'] === 'list')
+            $items[] = MelKit::icon_button("{$pre}b$i", $b['icon'], $b['text'], $st,
                 array(mel_tr($c['ui'], 'ml_add_btn'), mel_tr($c['ui'], 'ml_in')));
         else
-            $items[] = MelKit::group("{$pre}b$i", MelKit::button($b[1], $b[2], $st, array('card' => true)));
+            $items[] = MelKit::group("{$pre}b$i", MelKit::button($b['text'], $b['icon'], $st, array('card' => true)));
         if ($i > 0)
             $gaps[] = 's';
     }

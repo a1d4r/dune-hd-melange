@@ -2655,7 +2655,7 @@ function mel_lib_map($type)
     return $type === 'movie' ? MelLib::$by_mid : array();
 }
 
-// The movie_id $mid has files of the type $type in the index (mel_lib_map).
+// The movie_id $mid has files of the type $type in the index (MelLib::$by_mid, MelLib::$eps; no copy of the map).
 /**
  * @param string $mid
  * @param string $type
@@ -2663,8 +2663,8 @@ function mel_lib_map($type)
  */
 function mel_lib_has($mid, $type)
 {
-    $map = mel_lib_map($type);
-    return !empty($map[$mid]);
+    return $type === 'series' ? !empty(MelLib::$eps[$mid]) :
+        ($type === 'movie' && !empty(MelLib::$by_mid[$mid]));
 }
 
 // The index (mel_lib_index) and the pairs (mel_pg_links) ready for the badges of the tiles (mel_lib_tile_has): once a
@@ -2865,11 +2865,7 @@ function mel_lib_cmp_titles($a, $b)
  */
 function mel_lib_by_pairs($t)
 {
-    $keys = array();
-    if ($t['imdb'] !== '')
-        $keys[] = 'imdb:' . $t['imdb'];
-    if ($t['tmdb'] !== '')
-        $keys[] = ($t['type'] === 'series' ? 'tmdbtv:' : 'tmdb:') . $t['tmdb'];
+    $keys = mel_pg_pair_keys($t['imdb'], $t['tmdb'], $t['type']);
     $mids = array();
     foreach ($keys as $k)
     {
