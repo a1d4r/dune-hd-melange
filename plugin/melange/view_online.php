@@ -1063,9 +1063,10 @@ function mel_lpv_cols_st($v, $L)
  * @param bool $on
  * @param int $top
  * @param string $lang
+ * @param list<int>|null $shown mel_lpv_shown($v) when already counted for this draw, null none
  * @return list<MelGcComp>
  */
-function mel_lpv_row_items($v, $L, $j, $c, $on, $top, $lang)
+function mel_lpv_row_items($v, $L, $j, $c, $on, $top, $lang, $shown = null)
 {
     $list = mel_gc_list();
     // Between the pads of the line.
@@ -1105,7 +1106,7 @@ function mel_lpv_row_items($v, $L, $j, $c, $on, $top, $lang)
         $qt = MelKit::text(mel_lpv_tr($lang, 'lp_side_q', array('q' => $l['q'])), MEL_K_PX_ROW, $fg);
         $room -= $qt['x1'] - $qt['x0'] + MEL_K_GAP_M;
     }
-    $seen = mel_lpv_seen($v, $l);
+    $seen = mel_lpv_seen($v, $l, $shown);
     $mark = $seen ? MelKit::icon('k_icon_history', MEL_K_ICON_LIST_HISTORY, $on ? MEL_K_C_ON_ACCENT2 : MEL_K_C_TEXT2) : null;
     if ($mark)
         $room -= $mark['x1'] - $mark['x0'] + MEL_K_GAP_S;
@@ -1150,13 +1151,15 @@ function mel_lpv_row_items($v, $L, $j, $c, $on, $top, $lang)
 
 // Line $l of view $v (mel_lpv_lines) is marked watched: a row of it (row, one) whose key is of the progress of the view
 // (gc_prog, mel_wh_seen: a share of this movie or episode, or the key of the latest record of the card - the voice of
-// the last episode of a series), a balancer folded (shut) with such a row among those the screen shows (mel_lpv_shown).
+// the last episode of a series), a balancer folded (shut) with such a row among those the screen shows (mel_lpv_shown,
+// counted once for a draw and given as $shown).
 /**
  * @param MelLpView $v
  * @param MelLpLine $l
+ * @param list<int>|null $shown mel_lpv_shown($v) when already counted, null none
  * @return bool
  */
-function mel_lpv_seen($v, $l)
+function mel_lpv_seen($v, $l, $shown = null)
 {
     $prog = isset($v['gc_prog']) ? $v['gc_prog'] : array();
     if (!$prog || !isset($v['rows'][$l['i']]))
@@ -1166,7 +1169,9 @@ function mel_lpv_seen($v, $l)
     if ($l['k'] !== 'shut')
         return false;
     $path = $v['rows'][$l['i']]['path'];
-    foreach (mel_lpv_shown($v) as $i)
+    if ($shown === null)
+        $shown = mel_lpv_shown($v);
+    foreach ($shown as $i)
     {
         if ($v['rows'][$i]['path'] === $path && isset($prog[$v['rows'][$i]['key']]))
             return true;
@@ -1175,20 +1180,23 @@ function mel_lpv_seen($v, $l)
 }
 
 // The builder of a line of view $v of lines $L (mel_gc_list_box, mel_gc_cursor_changes), its columns $c, $top the first
-// line on the screen: j, on -> its children (mel_lpv_row_items).
+// line on the screen: j, on -> its children (mel_lpv_row_items); $shown mel_lpv_shown($v) of the draw (none: counted).
 /**
  * @param MelLpView $v
  * @param list<MelLpLine> $L
  * @param array{int, int, int} $c
  * @param int $top
  * @param string $lang
+ * @param list<int>|null $shown
  * @return callable(int, bool): list<MelGcComp>
  */
-function mel_lpv_line_mk($v, $L, $c, $top, $lang)
+function mel_lpv_line_mk($v, $L, $c, $top, $lang, $shown = null)
 {
-    return function ($j, $on) use ($v, $L, $c, $top, $lang)
+    if ($shown === null)
+        $shown = mel_lpv_shown($v);
+    return function ($j, $on) use ($v, $L, $c, $top, $lang, $shown)
     {
-        return mel_lpv_row_items($v, $L, $j, $c, $on, $top, $lang);
+        return mel_lpv_row_items($v, $L, $j, $c, $on, $top, $lang, $shown);
     };
 }
 
@@ -1416,12 +1424,13 @@ function mel_lpv_move($in, $st)
         return null;
     $lang = mel_gc_lang($st);
     $c = mel_lpv_cols_st($v, $L);
+    $shown = mel_lpv_shown($v);
     // A line that comes into the window: as the new top shows it. The window, the plate of the focus and the thumb
     // as the list of releases moves them (mel_gc_input).
-    $ch = mel_gc_cursor_changes($sel, $top, $nsel, $ntop, $n, mel_lpv_line_mk($v, $L, $c, $ntop, $lang));
+    $ch = mel_gc_cursor_changes($sel, $top, $nsel, $ntop, $n, mel_lpv_line_mk($v, $L, $c, $ntop, $lang, $shown));
     // The first line of the screen before and after: the balancer over the voice comes or goes (mel_lpv_row_items).
     foreach (array_diff(array_unique(array($top, $ntop)), array($sel, $nsel)) as $j)
-        $ch[] = mel_gc_line_change($j, mel_lpv_row_items($v, $L, $j, $c, false, $ntop, $lang));
+        $ch[] = mel_gc_line_change($j, mel_lpv_row_items($v, $L, $j, $c, false, $ntop, $lang, $shown));
     $ch[] = mel_gc_kids_change(mel_lpv_card_box($st, $v, $L, $nsel), 'card');
     $ch[] = mel_gc_kids_change(mel_lpv_counter($v, $L, $nsel), 'counter');
     return mel_gc_changes_act($ch, $nsel, $ntop);
@@ -1459,6 +1468,7 @@ function mel_lpv_finish($st)
     list($lo, $hi) = mel_gc_rows_span($top, count($L));
     $ch = array();
     $ov = array('gc_prog' => $old) + $v;
+    $shown = mel_lpv_shown($v);
     for ($j = $lo; $j < $hi; $j++)
     {
         $i = mel_lpv_row_of($L, $j);
@@ -1466,8 +1476,8 @@ function mel_lpv_finish($st)
         $was = isset($old[$key]) ? $old[$key] : 0;
         $now = isset($v['gc_prog'][$key]) ? $v['gc_prog'][$key] : 0;
         // A balancer folded: its mark alone.
-        if ($was != $now || mel_lpv_seen($v, $L[$j]) !== mel_lpv_seen($ov, $L[$j]))
-            $ch[] = mel_gc_line_change($j, mel_lpv_row_items($v, $L, $j, $c, $j === $sel, $top, $lang));
+        if ($was != $now || mel_lpv_seen($v, $L[$j], $shown) !== mel_lpv_seen($ov, $L[$j], $shown))
+            $ch[] = mel_gc_line_change($j, mel_lpv_row_items($v, $L, $j, $c, $j === $sel, $top, $lang, $shown));
     }
     mel_log('lampac: finish, ' . count($ch) . ' rows redrawn');
     $a = $ch ? mel_gc_changes_act($ch, $sel, $top) : null;
@@ -1676,6 +1686,17 @@ function mel_lpv_pick($in, $st)
     {
         $f = mel_lpv_episode($base, $v, $r, $s, $e, $deadline);
         $no = mel_lpv_no_ep($st, $r, $f);
+        // The reply of the season kept on the row (eps, eps_t), as of the background: not asked again; only when the
+        // lines of the list stay as they were ($L; mel_lpv_no_e: a voice without the episode hidden, the row itself
+        // or its balancer checked by this write) - the screen is not replaced here, its row and lines stay as they
+        // were (the background asks again).
+        if ($f['sea'] !== null)
+        {
+            $x = mel_lp_eps_put($r, $f['sea'], $s);
+            $v['rows'][$i] = $x;
+            if (mel_lpv_lines($v) === $L)
+                Mel::$state['lp']['rows'][$i] = $x;
+        }
         if ($no)
             return $no;
     }
