@@ -322,6 +322,7 @@ lib_files_count_few = {n} files
 lib_files_count_many = {n} files
 lib_files_gone = The file is not on the disk
 lib_files_slow = The disk is not responding
+lib_files_internal = Internal storage
 lib_next_no_disk = Episode {ep} is not on the disk
 lib_next_slow = The disk with the episode is not responding
 lib_copies_one = {n} copy — MENU

@@ -322,6 +322,7 @@ lib_files_count_few = {n} файла
 lib_files_count_many = {n} файлов
 lib_files_gone = Файла нет на диске
 lib_files_slow = Диск не отвечает
+lib_files_internal = Внутренняя память
 lib_next_no_disk = Серии {ep} нет на диске
 lib_next_slow = Диск с серией не отвечает
 lib_copies_one = {n} копия — MENU
