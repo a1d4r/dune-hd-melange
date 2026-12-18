@@ -35,7 +35,8 @@ class MelKit extends MelKitBuild
     //   title, text  the text '' or none: no block;
     //   tip      set ('' too): the text and its tip, two paragraphs (owner 30.11.2026, frames B) - the text a reason in 2
     //            lines at most, the tip ('' none) on a line of its own, whole: the window wider for it, up to
-    //            MEL_K_DIALOG_W_MAX (cut there); none: the text alone, 3 lines;
+    //            MEL_K_DIALOG_W_MAX; wider than that, the tip in 2 lines at that width (a list between commas breaks
+    //            between its parts; cut with «…» on the second when 2 lines are not enough); none: the text alone, 3 lines;
     //   buttons  list of array('label', 'icon' (k_icon_*, '' none), 'state' ('' or focus, see button)); 3 at most
     //            (more: logged once, the first 3); none: no line of buttons.
     // Every block is a group of its id, the head and the text as wide as the content: a key or a tick changes a block
@@ -57,7 +58,21 @@ class MelKit extends MelKitBuild
         {
             $text = self::wrap(mel_clean(self::utf8($text)), $px, MEL_K_FACE_REGULAR, $f['tw'], 2);
             if ($tip !== '')
-                $text[] = $tip;
+            {
+                if (self::w($tip, $px, MEL_K_FACE_REGULAR) <= $f['tw'])
+                    $text[] = $tip;
+                else
+                {
+                    // A list of names between commas (the add-ons that gave no video) breaks between its parts,
+                    // each whole; any other text wraps by words.
+                    $whole = true;
+                    foreach (explode(', ', $tip) as $part)
+                        $whole = $whole && self::w($part, $px, MEL_K_FACE_REGULAR) <= $f['tw'];
+                    $text = array_merge($text, $whole ?
+                        self::wrap_groups($tip, $px, MEL_K_FACE_REGULAR, $f['tw'], 2) :
+                        self::wrap($tip, $px, MEL_K_FACE_REGULAR, $f['tw'], 2));
+                }
+            }
         }
         if ($text !== '' && $text !== array())
         {

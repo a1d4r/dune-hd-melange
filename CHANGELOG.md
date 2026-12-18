@@ -3,6 +3,7 @@
 **English version**
 
 ## Unreleased
+- In an error window, a long second line under the reason (for example the list of add-ons that gave no video) now wraps to a second line at the widest window instead of being cut with "…", so the last add-on name is shown whole.
 - Fixed: if another plugin rewrote the Dune's top menu (for example ProIPTV with its "Media Libraries" item), the MELANGE item stayed in the menu after you turned the MELANGE tab off or removed Melange. If Melange was your TV app, after the update it stayed in the TV tab and never moved to the MELANGE tab. Now Melange takes out only its own item and leaves the other plugin's items in place. The move from TV to the MELANGE tab works too.
 
 ## 0.84.0 — 18.12.2026
@@ -526,6 +527,7 @@ First public release. What it does:
 **Russian version**
 
 ## Не выпущено
+- В окне ошибки длинная вторая строка под причиной (например, список аддонов, не отдавших видео) теперь переносится на вторую строку в самом широком окне, а не обрезается «…»: последнее имя аддона видно целиком.
 - Исправлено: если верхнее меню Дюны переписал другой плагин (например, ProIPTV со своим пунктом «Медиатеки»), пункт MELANGE оставался в меню после выключения вкладки MELANGE или удаления Melange. Если Melange был ТВ-приложением, после обновления он так и оставался во вкладке «ТВ» и не переезжал во вкладку MELANGE. Теперь Melange убирает только свой пункт, пункты другого плагина остаются на месте. Переезд из «ТВ» во вкладку MELANGE тоже работает.
 
 ## 0.84.0 — 18.12.2026

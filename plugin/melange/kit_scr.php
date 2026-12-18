@@ -299,11 +299,9 @@ function mel_ks_screen($v)
             array('w' => $tw)));
     }
     // The texts start on one line whatever the icon (and with none): after its place, not after its strokes.
-    $icon = MelKit::icon_slot($str['icon'], MEL_K_ICON_PAGE, MelKit::tone_color('page tone', $str['tone']));
-    // The row goes by its texts: its line is that of the title, its top and bottom those of the stack.
-    $col = array(MelKit::row(array(MelKit::group("{$p}_icon", $icon),
-        MelKit::stack($texts, $tg, 'ks texts', array('align' => 'fill', 'w' => $tw))), MEL_K_ICON_GAP_PAGE, 'ks head',
-        array('by_text' => true)));
+    // The row goes by its texts: its line is that of the title, its top and bottom those of the stack (MelKit::icon_texts).
+    $col = array(MelKit::icon_texts($str['icon'], MEL_K_ICON_PAGE, MelKit::tone_color('page tone', $str['tone']),
+        "{$p}_icon", $texts, $tg, $tw, 'ks head', 'ks texts'));
     $cg = array();
     $bs = isset($v['buttons']) && is_array($v['buttons']) ? array_values($v['buttons']) : array();
     if (count($bs) > 3)

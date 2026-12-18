@@ -91,6 +91,7 @@ define('MEL_DELAY_INPUT', 10000);
 
 require_once dirname(__FILE__) . '/voices.php';
 require_once dirname(__FILE__) . '/voices_parse.php';
+require_once dirname(__FILE__) . '/gc_lines.php';
 require_once dirname(__FILE__) . '/view_gcomps.php';
 // The UI kit over gcomps.php, one class MelKit in four files: its layout core (text, icon, row, stack), its components,
 // the builders of the screens and its windows.
