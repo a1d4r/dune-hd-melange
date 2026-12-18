@@ -529,6 +529,28 @@ function mel_ts_ep_sure($files, $keys, $s)
     return $out;
 }
 
+// Files $keys of $files (mel_ts_ep_files) whose last folder names no season or
+// season $s: for the tail of another title ($n < 0) a file in a folder of
+// another season of the pack is left out, both by the number of the card and
+// by the pair.
+/**
+ * @param list<MelTsFile> $files
+ * @param list<int> $keys
+ * @param int $s
+ * @return list<int>
+ */
+function mel_ts_ep_own_dir($files, $keys, $s)
+{
+    $out = array();
+    foreach ($keys as $k)
+    {
+        $d = mel_ts_basename(mel_ts_dirname($files[$k]['path'])) . '/';
+        if (!mel_ts_dir_season($d, null) || mel_ts_dir_season($d, $s))
+            $out[] = $k;
+    }
+    return $out;
+}
+
 // The name of file $path, the one AIOStreams chose for S$s E$e of an anime
 // numbered on (its number of the meta $n; for a tail episode -$n, its number of
 // the card), names no other episode: no episode in it (mel_ts_ep_any), S$s E$e,
@@ -562,10 +584,12 @@ function mel_ts_name_ok($path, $s, $e, $n)
 // or "1-21 сезон" is another episode, mel_cin_wrong), else by that number in
 // season 1 (an old pack of the absolute numbering "1-990", "S01-S21/923.mkv").
 // An episode of the tail of another title ($n < 0, its pair S$s E$e): the pair,
-// sure only with its season in the name or in the folder, else its number of the
-// card -$n with no season or season 1 (mel_has_ep); the pair by a number with no
-// season only if there is none; the file named by AIOStreams only if its name
-// has no other episode (mel_ts_name_ok).
+// sure only with its season in the name or as the one season of its folder
+// (mel_ts_ep_sure: not a range "S01-S03"), else its number of the card -$n with
+// no season or season 1 (mel_has_ep); the pair by a number with no season only
+// if there is none; a file in a folder of another season is left out both ways
+// (mel_ts_ep_own_dir); the file named by AIOStreams only if its name has no
+// other episode (mel_ts_name_ok).
 /**
  * @param list<MelTsFile> $files
  * @param MelRow $r
@@ -588,17 +612,26 @@ function mel_ts_pick($files, $r, $s, $e, $one_season = false, $n = 0, $card_s = 
     $q = $s;
     if ($n < 0 && $e > 0)
     {
-        // The pair is sure with its season in the name or in the folder; else the
-        // number of the card -$n first, the pair by a number with no season if none.
-        if ($level === 0 && !($eps && mel_ts_dir_season($files[$eps[0]]['path'], $s)))
+        // The pair is sure with its season in the name or as the one season of
+        // its folder (mel_ts_ep_sure: not a range); else the number of the card
+        // -$n first, the pair by a number with no season if none. Both leave out
+        // a file in a folder of another season (mel_ts_ep_own_dir).
+        if ($level === 0)
         {
-            $pair = array($eps, $level);
-            list($eps, $level) = mel_ts_ep_files($files, 1, -$n);
-            $q = 1;
-            if (!$eps)
+            $sure = mel_ts_ep_sure($files, $eps, $s);
+            if ($sure)
+                $eps = $sure;
+            else
             {
-                list($eps, $level) = $pair;
-                $q = $s;
+                $pair = array($eps, $level);
+                list($eps, $level) = mel_ts_ep_files($files, 1, -$n);
+                $q = 1;
+                if (!$eps)
+                {
+                    list($eps, $level) = $pair;
+                    $q = $s;
+                }
+                $eps = mel_ts_ep_own_dir($files, $eps, $s);
             }
         }
     }
