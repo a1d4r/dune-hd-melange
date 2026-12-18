@@ -529,17 +529,6 @@ function mel_cpm_todo($titles = null)
     return $todo;
 }
 
-// The reply of the meta of a title of $type, bytes at most: as the own card asks it (mel_cm_get, card_meta.php) -
-// a series up to MEL_CM_SERIES_BYTES, a movie MEL_CAT_MAX_BYTES.
-/**
- * @param string $type
- * @return int
- */
-function mel_cpm_max_bytes($type)
-{
-    return $type === 'series' ? MEL_CM_SERIES_BYTES : MEL_CAT_MAX_BYTES;
-}
-
 // One request of the meta of title $key of type $type (mel_cat_get, its timeout $limit s, to the ms; its line of the log
 // if $log), judged by mel_cpm_judge -> tile: of it (null: none); keep: kept as it is (the tile, or a failure of the
 // title: big, 404, not its meta); stop: no more requests now (a pause, a timeout: it took the rest); cut: a timeout of
@@ -554,13 +543,14 @@ function mel_cpm_max_bytes($type)
 function mel_cpm_ask($key, $type, $limit, $log = true)
 {
     $id = substr($key, strlen($type) + 1);
-    $g = mel_cat_get("meta/$type/$id.json", $log ? "meta $key" : '', 'meta', $limit, true, mel_cpm_max_bytes($type));
+    $g = mel_cat_get("meta/$type/$id.json", $log ? "meta $key" : '', 'meta', $limit, true,
+        mel_cm_max_bytes($type === 'series'));
     $r = mel_cpm_judge(array($key => $g), array($key => $type), $limit);
     return $r[$key];
 }
 
 // The requests of the meta of titles $types (key => type) at once (mel_cat_get_many, each its timeout $limit s and its
-// limit of bytes by type: mel_cpm_max_bytes; its line of the log if $log), judged as one batch (mel_cpm_judge) ->
+// limit of bytes by type: mel_cm_max_bytes; its line of the log if $log), judged as one batch (mel_cpm_judge) ->
 // key => as mel_cpm_ask, in the order of $types; null: no curl_multi (the caller asks one by one).
 /**
  * @param array<string, string> $types
@@ -575,7 +565,7 @@ function mel_cpm_ask_many($types, $limit, $log = true)
     foreach ($types as $key => $type)
     {
         $paths[$key] = array("meta/$type/" . substr($key, strlen($type) + 1) . '.json', $log ? "meta $key" : '');
-        $max[$key] = mel_cpm_max_bytes($type);
+        $max[$key] = mel_cm_max_bytes($type === 'series');
     }
     $gets = mel_cat_get_many($paths, 'meta', $limit, true, $max);
     return $gets === null ? null : mel_cpm_judge($gets, $types, $limit);
