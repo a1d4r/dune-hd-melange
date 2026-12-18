@@ -51,21 +51,21 @@ parameters:
         # A source of a search of Lampac (mel_lp_source, lampac.php); rch: rch true of its item of events (none: false).
         MelLpSource: 'array{name: string, label: string, q: string, url: string, path: string, index: int, pos: int, rch?: bool}'
         # A search of Lampac between the ticks (mel_lp_search_start, lampac.php).
-        MelLpSearch: 'array{base: string, q: string, mode: string, memkey: string, seen: int, t0: float, sources: list<MelLpSource>, gone: array<string, string>, hidden: array{show: int, bad: int}, tasks: int, pending: int, shown: int, fails: int, done: bool, capped: bool, err: string, detail: string, title: string}'
+        MelLpSearch: 'array{base: string, q: string, mode: string, memkey: string, seen: int, t0: float, sources: list<MelLpSource>, gone: array<string, string>, hidden: array{show: int, bad: int}, tasks: int, pending: int, shown: int, fails: int, done: bool, capped: bool, why: string, detail: string, title: string}'
         # A reason of a source of Lampac (mel_lp_why, lampac.php); at: the index of its source (mel_lp_replies).
         MelLpWhy: 'array{src: string, path: string, why: string, detail: string, at?: int}'
         # A row of a reply of a balancer (mel_lp_movie, mel_lp_season_rows, lampac.php); method play|call|season (its episode: mel_lp_ep_row).
         # The episodes of its voice in the season of the list (mel_lp_eps_put): eps - known, eps_why - asked, not known (a
         # reason), eps_t - when; eps_bg - asked in the background (online_eps.php: hidden with its balancer checked).
         MelLpRow: 'array{path: string, src: string, voice: string, quality: string, method: string, url: string, stream: string, qual: array<string, string>, subs: int, key: string, tracks?: list<string>, tracks_by?: array<int, list<string>>, eps?: list<int>, eps_t?: float, eps_why?: string, eps_bg?: bool}'
-        # A reply of a balancer (mel_lp_reply, lampac.php); j: its JSON, null not JSON.
+        # A reply of a balancer (mel_lp_parse, lampac.php); j: its JSON, null not JSON.
         MelLpParsed: 'array{kind: string, rows: list<MelLpRow>, why: list<MelLpWhy>, j: array<mixed>|null}'
         # The replies of the sources (mel_lp_replies, lampac.php).
         MelLpReplies: 'array{rows: list<MelLpRow>, at: list<int>, why: list<MelLpWhy>, done: int, left: int, similar: int, serial: int, asked: int, lost: float, again: list<int>, held: array<int, MelLpReply>}'
         # The poll of the replies of a search tick by tick (mel_lp_poll_start, lampac.php).
         MelLpPoll: 'array{t1: float, lost: float, again: list<int>, held: array<int, MelLpReply>, at: list<int>}'
         # The link of "call" (mel_lp_call, lampac.php).
-        MelLpLink: 'array{url: string, qual: array<string, string>, err: string, detail: string, tries: int}'
+        MelLpLink: 'array{url: string, qual: array<string, string>, why: string, detail: string, tries: int}'
         # The check of a link (mel_lp_check, lampac.php).
         MelLpCheck: 'array{class: string, url: string, why: string, detail: string, hls: bool, no_seek: bool}'
         # A voice of a season of a balancer (mel_lp_season, lampac.php): its name, the link of the season in it.

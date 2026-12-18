@@ -405,9 +405,9 @@ function mel_lpv_wait_tick($run, $sec)
         {
             if ($run['v']['off'])
                 mel_log('lampac: sources off: ' . implode(', ', $run['v']['off']));
-            if (!$s['sources'] && $s['err'] !== '' && $s['err'] !== 'accsdb')
-                return mel_wait_end(mel_lpv_down($run, $s['err'], $s['detail']));
-            if ($s['err'] === 'accsdb')
+            if (!$s['sources'] && $s['why'] !== '' && $s['why'] !== 'accsdb')
+                return mel_wait_end(mel_lpv_down($run, $s['why'], $s['detail']));
+            if ($s['why'] === 'accsdb')
                 $run['v']['why'][] = array('src' => '', 'path' => '', 'why' => 'accsdb', 'detail' => $s['detail']);
             $run['v']['q'] = $s['q'];
             $run['v']['t'] = $s['t0'];

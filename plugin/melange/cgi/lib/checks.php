@@ -476,7 +476,7 @@ function mel_cgi_lp_check($base)
             mel_lp_wait((int) ceil($left * 1000000));
     }
     $n = count($st['sources']);
-    $why = $st['err'];
+    $why = $st['why'];
     mel_cgi_log("lampac check: $n sources" . ($why !== '' ? ", $why" : '') . ($st['capped'] ? ', out of time' : ''));
     if (!$n && $why === 'down')
         return mel_cgi_lp_down(0);
