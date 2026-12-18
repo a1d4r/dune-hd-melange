@@ -1266,7 +1266,7 @@ class MelKitLayout
      * @param list<MelKitItem> $items
      * @param int|string|list<int|string> $gap
      * @param string $name
-     * @param array{align?: string, x0?: int, x1?: int, spring?: int, grid?: string, places?: list<array<string, mixed>>, text?: int, w?: int, h?: int, at?: array{int, int}} $more
+     * @param array{align?: string, x0?: int, x1?: int, spring?: int, ref?: int, grid?: string, places?: list<array<string, mixed>>, text?: int, icon?: bool, w?: int, h?: int, at?: array{int, int}} $more
      * @return void
      */
     protected static function trace($kind, $items, $gap, $name, $more = array())
@@ -1281,6 +1281,10 @@ class MelKitLayout
             // A button: the baseline of its label, what the texts of its row stand on when it is their reference.
             if (isset($it['label_base']))
                 $el['label_base'] = $it['label_base'];
+            // A block ending with a text (a text, a row by its texts, a stack whose last block does, a sources list
+            // whose last line is a text): its last baseline - the window puts rhythm.m under it.
+            if (isset($it['last']))
+                $el['last'] = $it['last'];
             if (!empty($it['block']))
                 $el += array('block' => true, 'last' => isset($it['last']) ? $it['last'] : $it['bottom']);
             // A block of a row by its top (hang); a block of a size of its own (fixed: group with $o w or h, a stack
@@ -1554,8 +1558,16 @@ class MelKitLayout
         if ($place)
             $out['edge'] = 'place';
         if (self::$trace !== null)
+        {
+            // The reference of the row (ref): the item whose line and baseline the row takes; with a lead that has
+            // components it is the lead, first in the trace; a lead without components is not in the trace (the row
+            // stands by its virtual line alone).
+            $ref_at = $lead === null ? $ref : ($lead['ids'] ? 0 : null);
+            if ($ref_at !== null)
+                $more['ref'] = $ref_at;
             self::trace('row', $lead !== null && $lead['ids'] ? array_merge(array($lead), $items) : $items, $gap, $name,
                 $more);
+        }
         return $out;
     }
 
