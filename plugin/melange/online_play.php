@@ -218,7 +218,7 @@ function mel_lpv_kp_is_down()
 function mel_lpv_kp_meta($type, $id, $series, $limit)
 {
     $g = mel_cat_get("meta/$type/$id.json", "meta $type:$id (kp)", 'meta', $limit, true,
-        $series ? MEL_CM_SERIES_BYTES : MEL_CAT_MAX_BYTES);
+        mel_cm_max_bytes($series));
     $err = $g['err'] === '' && !mel_cm_same($g['list'], $id) ? 'other' : $g['err'];
     $tile = $err === '' ? mel_cat_tile($g['list'], $type) : null;
     $kp = $tile ? $tile['kpId'] : '';

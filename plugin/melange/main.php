@@ -502,7 +502,7 @@ function mel_movie($in)
     }
     // No card of the Dune and no IMDb: the key of the card (mel_lpv_key) of that TMDB, "tmdb:<id>" / "tmdbtv:<id>".
     if ($mv['imdb'] === '' && $mv['dune_id'] === '' && isset($mv['tmdb']))
-        $mv['lpv_key'] = ($series ? 'tmdbtv:' : 'tmdb:') . $mv['tmdb'];
+        $mv['lpv_key'] = mel_pg_tmdb_key($mv['tmdb'], $series);
     // Of the own card, else of its runs file (a card of the shell: its numbering is of Cinemeta, mel_cin_load).
     $cin = mel_cin_valid(isset($m['aio_cin']) ? $m['aio_cin'] : null);
     if (!$cin && $series && $mv['imdb'] !== '')
