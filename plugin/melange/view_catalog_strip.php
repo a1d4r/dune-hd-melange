@@ -5,7 +5,8 @@
 // (mel_catv_strip_tab, mel_catv_strip_sel, mel_catv_strip_enter) stay in view_catalog.php. Needs view_catalog.php,
 // view_gcomps.php, view_lcfg.php, main.php. PHP 5.3.6, firmware API only. Types in the PHPDoc: phpstan-types.neon.
 
-// The config_id of the window "Меню"; bin/uninstall.sh removes its file.
+// The config_id of the window "Меню". The config_id of every window of Melange starts with "melange_": mel_uninstall
+// (main.php) removes their files by it.
 define('MEL_CATV_STRIP_LCFG', 'melange_strip');
 
 // The focusable_def of a part of the strip. $m: sel_margins, left, top, right, bottom; the frame of

@@ -66,11 +66,13 @@
     </entry_point>
   </entry_points>
   <global_actions>
+    <!-- The shell waits for it before it removes the files of the plugin (main.php, mel_uninstall). -->
     <uninstall>
-      <type>plugin_system</type>
-      <data>
-        <run_string>bin/uninstall.sh</run_string>
-      </data>
+      <type>plugin_handle_user_input</type>
+      <params>
+        <handler_id>aio</handler_id>
+        <control_id>uninstall</control_id>
+      </params>
     </uninstall>
   </global_actions>
   <public_actions>
