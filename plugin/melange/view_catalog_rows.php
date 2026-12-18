@@ -21,8 +21,8 @@ function mel_catv_lcfg_groups()
     return $out;
 }
 
-// The config_id of the dialog of the tab $tab: of its order of groups ($g ''), else of its group $g;
-// mel_uninstall (main.php) removes their files.
+// The config_id of the dialog of the tab $tab: of its order of groups ($g ''), else of its group $g.
+// The config_id of every window of Melange starts with "melange_": mel_uninstall (main.php) removes their files by it.
 /**
  * @param string $tab
  * @param string $g

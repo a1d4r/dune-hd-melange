@@ -3210,11 +3210,11 @@ function mel_dlg_of($in, $control, $a)
 // files of the plugin (nav_plugin_delete_plugin of libduneshell.so r24 and r25). What the shell keeps goes, each step
 // whatever the others did: our item of the top menu (mel_tm_remove; the leftovers .tmp of the menu file first), the
 // supplier copies aicard and aio in $FS_PREFIX/tmp/movie_suppliers (the shell copies them there at each boot, "Play..."
-// keeps them till a reboot; a copy of another plugin with the same id stays), the files of the dialogs of the catalog rows
-// (mel_catv_lcfg_id), of the window of the strip (MEL_CATV_STRIP_LCFG) and of the sources and voices of the online list
-// (dialogs of the versions before the side panel), the directory of the files of the tab "TV" (mel_tv_dirs flash). Local
-// cards custom_mdb/user_movie/m-melange-* stay on purpose: the user's history (catalog_card.php). data_dir is the shell's
-// to remove. The answer null: after the removal shell_ext (plugins_changed delete) has the shell read the menu anew.
+// keeps them till a reboot; a copy of another plugin with the same id stays), the files of all our windows
+// edit_list_config (lcfg_melange_*.txt: the config_id of each starts with "melange_", those of the versions before
+// too), the directory of the files of the tab "TV" (mel_tv_dirs flash). Local cards custom_mdb/user_movie/m-melange-*
+// stay on purpose: the user's history (catalog_card.php). data_dir is the shell's to remove. The answer null: after the
+// removal shell_ext (plugins_changed delete) has the shell read the menu anew.
 /**
  * @return null
  */
@@ -3230,9 +3230,7 @@ function mel_uninstall()
         if (is_file($f) && strpos((string) file_get_contents($f), '"plugin":"melange"') !== false && unlink($f))
             $gone[] = $id;
     }
-    $lcfg = array_merge(glob("$fs/config/lcfg_melange_rows_*.txt") ?: array(), array("$fs/config/lcfg_" . MEL_CATV_STRIP_LCFG .
-        '.txt', "$fs/config/lcfg_melange_lp_sources.txt", "$fs/config/lcfg_melange_lp_voices.txt"));
-    foreach ($lcfg as $f)
+    foreach (glob(mel_catv_lcfg_path('melange_*')) ?: array() as $f)
     {
         if (is_file($f) && unlink($f))
             $gone[] = basename($f);
