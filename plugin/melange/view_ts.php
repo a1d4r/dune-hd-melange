@@ -147,11 +147,10 @@ function mel_tsl_error($key, $code, $from)
     $retry = array('label' => mel_tr($lang, 'ks_retry'), 'icon' => 'k_icon_rotate-ccw',
         'act' => mel_tsl_open_act($from));
     $setup = array('label' => mel_tr($lang, 'setup_menu'), 'icon' => 'k_icon_settings', 'act' => mel_setup_open_act($from));
-    $own = array('ts_err_down' => array($retry, $setup), 'tsl_err_bad' => array($retry, $setup),
-        'ts_err_silo' => array($retry, $setup));
-    $d = array('buttons' => isset($own[$key]) ? $own[$key] : array($setup));
+    $own = array('ts_err_down' => 0, 'tsl_err_bad' => $code, 'ts_err_silo' => 0);
+    $d = array('buttons' => isset($own[$key]) ? array($retry, $setup) : array($setup));
     if (isset($own[$key]))
-        $d['detail'] = mel_tsl_addr($lang, $key === 'tsl_err_bad' ? $code : 0);
+        $d['detail'] = mel_tsl_addr($lang, $own[$key]);
     mel_log("ts section: error $key");
     list($title, $text) = mel_tsl_err_texts($key, $lang, '');
     return mel_ks_rows_error($lang, mel_tr($lang, 'tsl_title'), $title, $text, $d);
