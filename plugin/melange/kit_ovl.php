@@ -206,18 +206,19 @@ function mel_ovl_pick_step($at, $top, $n, $vis, $k, $skip = array())
     return array($to, $to < $top ? $to : ($to >= $top + $vis ? $to - $vis + 1 : $top));
 }
 
-// «N из M» of a window of a list (MelKit::pick) of $n lines in language $lang, N the line of the cursor $at: only when
-// its lines scroll (more than $vis), else ''.
+// «N из M» of a window of a list (MelKit::pick) in language $lang, N the item of the cursor $at (from 0), M the items $m:
+// only on $on (the caller's rule: its lines scroll - more than vis; the trailers, the lines, the files of the window
+// «Файлы на диске», their lines with the heads of the groups), else ''.
 /**
  * @param string $lang
  * @param int $at
- * @param int $n
- * @param int $vis
+ * @param int $m
+ * @param bool $on
  * @return string
  */
-function mel_ovl_pick_of($lang, $at, $n, $vis)
+function mel_ovl_pick_of($lang, $at, $m, $on)
 {
-    return $n > $vis ? str_replace(array('{n}', '{m}'), array(strval($at + 1), strval($n)), mel_tr($lang, 'win_of')) : '';
+    return $on ? str_replace(array('{n}', '{m}'), array(strval($at + 1), strval($m)), mel_tr($lang, 'win_of')) : '';
 }
 
 // The changes of a step of the cursor (mel_ovl_pick_step) of the window $v of a list (MelKit::pick, of the state after
@@ -245,7 +246,8 @@ function mel_ovl_pick_moved($v, $was, $at)
     list($olo, $ohi) = MelKit::pick_span($was['top'], $n, $vis);
     list($lo, $hi) = MelKit::pick_span($cw['top'], $n, $vis);
     $ch = array();
-    foreach (array($was['at'], $cw['at']) as $i)
+    // The cursor that stays (UP on the first line, the top to 0): its line once.
+    foreach (array_unique(array($was['at'], $cw['at'])) as $i)
     {
         if ($i >= max($lo, $olo) && $i < min($hi, $ohi))
         {

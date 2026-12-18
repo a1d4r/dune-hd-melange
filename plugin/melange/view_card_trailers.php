@@ -350,7 +350,7 @@ function mel_ct_win_v($cw)
         {
             return mel_ct_win_line($cw, $k, $l);
         }, 'top' => $cw['top'], 'vis' => MEL_CT_WIN_VIS, 'list' => $l, 'bar' => true,
-        'foot' => mel_ovl_pick_of($cw['ui'], $cw['at'], $n, MEL_CT_WIN_VIS));
+        'foot' => mel_ovl_pick_of($cw['ui'], $cw['at'], $n, $n > MEL_CT_WIN_VIS));
 }
 
 // ct_key: a key of the open window of the trailers. A stale screen: close_and_run (mel_ovl_stale). A live one with no

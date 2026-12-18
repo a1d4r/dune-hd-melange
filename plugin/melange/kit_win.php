@@ -134,8 +134,8 @@ class MelKit extends MelKitBuild
     // one line), no buttons. Under the head by stack:
     //   -s- the facts {id}_facts (MEL_K_PX_SECONDARY, text 2: «Во все тяжкие · S1 E3 · …и мешок в реке»; '' or none:
     //       no block), one line cut with «…»; with facts_icon (the name of an icon; '' or none: no icon) a row of that
-    //       icon (MEL_K_ICON_GROUP, text 2) -s- the facts, cut at the width less the icon and the gap (the folder of
-    //       the window «Файлы на диске»);
+    //       icon (MEL_K_ICON_GROUP, text 2) -s- the facts, cut at pick_head_w (the folder of the window «Файлы на
+    //       диске»);
     //   -m- the list {id}_list (list_box of pick_list), vis of its lines shown: the panel {id}_rows of them all from line
     //       top (pick_scroll: a step moves it), in it the lines of the window of lines round the top (pick_span: not
     //       all of a long list), each line {id}_r<k> at its place (pick_row: one geometry in every state, a step
@@ -168,8 +168,8 @@ class MelKit extends MelKitBuild
             $icon = isset($v['facts_icon']) ? (string) $v['facts_icon'] : '';
             $blocks[] = self::group("{$p}_facts", $icon === '' ? self::text($facts, MEL_K_PX_SECONDARY, MEL_K_C_TEXT2,
                 array('w' => $f['tw'])) : self::row(array(self::icon($icon, MEL_K_ICON_GROUP, MEL_K_C_TEXT2),
-                self::text($facts, MEL_K_PX_SECONDARY, MEL_K_C_TEXT2, array('w' => $f['tw'] - MEL_K_ICON_GROUP -
-                MEL_K_GAP_S))), 's', 'pick facts'));
+                self::text($facts, MEL_K_PX_SECONDARY, MEL_K_C_TEXT2, array('w' => self::pick_head_w($l)))), 's',
+                'pick facts'));
             $gaps[] = self::under($f['head'], 'm');
         }
         $n = isset($v['n']) ? (int) $v['n'] : 0;
@@ -400,9 +400,10 @@ class MelKit extends MelKitBuild
 
     // A head of a group of lines of the window pick (pick_list), a line the cursor does not stand on (the skip of
     // mel_ovl_pick_step): the icon $icon (MEL_K_ICON_GROUP, text 3) -s- $label (MEL_K_PX_SECONDARY, text 2, as given:
-    // the caller cuts it) at the place of the texts of a line (pick_line, never in focus); $rule (an id; '': none) the
-    // rule list_rule on the top edge of the line - a head after other lines, not the first of the list. The folders of
-    // the window «Файлы на диске» (owner 18.12.2026, D). $l: the list of the window (pick_list).
+    // the caller cuts it to pick_head_w, past it cut with «…») at the place of the texts of a line (pick_line, never in
+    // focus); $rule (an id; '': none) the rule list_rule on the top edge of the line - a head after other lines, not the
+    // first of the list. The folders of the window «Файлы на диске» (owner 18.12.2026, D). $l: the list of the window
+    // (pick_list).
     /**
      * @param string $icon
      * @param string $label
@@ -413,8 +414,21 @@ class MelKit extends MelKitBuild
     public static function pick_head($icon, $label, $rule, $l)
     {
         $it = self::pick_line(self::row(array(self::icon($icon, MEL_K_ICON_GROUP, MEL_K_C_TEXT3),
-            self::text($label, MEL_K_PX_SECONDARY, MEL_K_C_TEXT2)), 's', 'pick head'), null, false, 0, $l);
+            self::text($label, MEL_K_PX_SECONDARY, MEL_K_C_TEXT2, array('w' => self::pick_head_w($l)))), 's',
+            'pick head'), null, false, 0, $l);
         return $rule === '' ? $it : self::join('pick_line', array(self::list_rule($l, $rule, 0), $it));
+    }
+
+    // The width of the label of a row of an icon of a group (MEL_K_ICON_GROUP) -s- a label in the window pick of list $l
+    // (pick_list): the text of a line (pick_text_w) less the icon and the gap - a head (pick_head) and the facts with
+    // facts_icon (the text of the window is as wide as that of a line, pick_w), the label cut to it by the caller.
+    /**
+     * @param MelKitList $l
+     * @return int
+     */
+    public static function pick_head_w($l)
+    {
+        return self::pick_text_w($l) - MEL_K_ICON_GROUP - MEL_K_GAP_S;
     }
 
     // The frame of the window of dialog, wait_box and pick, what does not depend on its middle; nothing of it has a
