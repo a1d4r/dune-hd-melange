@@ -507,7 +507,8 @@ function mel_oc_lib_start_ep($key, $c, $l, $s, $e, $k = '')
 }
 
 // card_lib_copies (MENU "Копия на диске…") and card_lib_copy (k: the id of the copy of the window of the copies; from:
-// first - of "Смотреть", menu - of MENU, retry - of "Повторить", mel_oc_lib_retry_act) of card $c ($key) of layout
+// first - of "Смотреть", menu - of MENU, retry - of "Повторить", mel_oc_lib_retry_act, files - of the window «Файлы на
+// диске», view_card_files.php) of card $c ($key) of layout
 // $l: of its movie, of episode s, e of its series (C4, spec §7.5; both given, numbers). Only of a title (an episode) with copies on the screen shown (mel_oc_lib_shown;
 // not by the copies now). MENU: the copies read anew (of an episode mel_oc_lib_eps), the window W2
 // of them over the screen, mode menu (mel_lib_win_open: "· сейчас" and the cursor by mel_lib_win_cur; none - on the

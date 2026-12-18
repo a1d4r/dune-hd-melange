@@ -42,6 +42,16 @@ define('MEL_CM_COLL_RE', '/^tmdb\.collection\.[1-9][0-9]{0,9}$/D');
 // The cache of pictures of the catalog server, next to its addon path.
 define('MEL_CM_IMG', preg_replace('~stremio/$~', '', MEL_CAT_BASE) . 'poster-cache/');
 
+// The reply of the meta of a title, bytes at most: a series up to MEL_CM_SERIES_BYTES, a movie MEL_CAT_MAX_BYTES.
+/**
+ * @param bool $series
+ * @return int
+ */
+function mel_cm_max_bytes($series)
+{
+    return $series ? MEL_CM_SERIES_BYTES : MEL_CAT_MAX_BYTES;
+}
+
 // Parsed metas by "<type>:<id>": memory of php_server only, gone with a restart.
 class MelCm
 {
@@ -852,7 +862,7 @@ function mel_cm_get($t)
     }
     $series = $type === 'series';
     $g = mel_cat_get("meta/$type/$id.json", "meta $key", 'meta', $series ? MEL_CM_SERIES_TOTAL : MEL_CARD_META_TOTAL, true,
-        $series ? MEL_CM_SERIES_BYTES : MEL_CAT_MAX_BYTES);
+        mel_cm_max_bytes($series));
     if ($g['err'] !== '')
         return array('err' => $g['err'], 'meta' => null);
     if (!mel_cm_same($g['list'], $id))

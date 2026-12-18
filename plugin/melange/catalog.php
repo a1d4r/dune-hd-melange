@@ -173,14 +173,14 @@ function mel_http_get_req($q)
  * @param string $field
  * @param float|int $limit
  * @param bool $one
- * @param int $max
+ * @param int|array<array-key, int> $max per path when an array
  * @return array<array-key, array{err: string, list: array<mixed>, curl28: bool}>|null
  */
 function mel_cat_get_many($paths, $field, $limit = 0, $one = false, $max = MEL_CAT_MAX_BYTES)
 {
     $reqs = array();
     foreach ($paths as $k => $p)
-        $reqs[$k] = mel_cat_req($p[0], $limit, $max);
+        $reqs[$k] = mel_cat_req($p[0], $limit, is_array($max) ? $max[$k] : $max);
     $res = mel_http_get_many($reqs);
     if ($res === null)
         return null;

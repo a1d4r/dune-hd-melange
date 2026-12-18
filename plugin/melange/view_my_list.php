@@ -11,10 +11,11 @@
 // no folder view). An empty "Мой список": the hint tile, its POP UP the import of the Favorites of the Dune
 // (mel_mlv_import). The file, the copy of the backup and the reading of the Favorites are of my_list.php (the settings
 // page has it alone).
-// Needs my_list.php, view_catalog.php (mel_catv_*), continue.php, cp_meta.php (MelCpm, mel_cpm_*), links.php (mel_pg_links,
-// mel_pg_link_now, mel_pg_paused), progress.php, catalog.php (mel_cat_tile), catalog_card.php (mel_card_enter,
-// mel_card_open, MEL_CARD_DELAY), view_card.php (mel_oc_enter), card_meta.php (mel_cm_id), tv_tab.php (mel_tv_flag,
-// mel_tv_is_from), playback.php (mel_replace_act), main.php (mel_tr, mel_input, mel_error, mel_dialog).
+// Needs my_list.php, view_catalog.php (mel_catv_*), view_catalog_all.php (mel_catv_all_*), continue.php,
+// cp_meta.php (MelCpm, mel_cpm_*), links.php (mel_pg_links, mel_pg_link_now, mel_pg_paused), progress.php,
+// catalog.php (mel_cat_tile), catalog_card.php (mel_card_enter, mel_card_open, MEL_CARD_DELAY), view_card.php
+// (mel_oc_enter), card_meta.php (mel_cm_id), tv_tab.php (mel_tv_flag, mel_tv_is_from), playback.php (mel_replace_act),
+// main.php (mel_tr, mel_input, mel_error, mel_dialog).
 // PHP 5.3.6, firmware API only.
 
 // The rid of the tiles of "Мой список": "mylist:<the key of the entry>" (mel_catv_tile).

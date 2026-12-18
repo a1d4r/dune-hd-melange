@@ -116,6 +116,7 @@ require_once dirname(__FILE__) . '/send_log.php';
 require_once dirname(__FILE__) . '/catalog.php';
 require_once dirname(__FILE__) . '/catalog_card.php';
 require_once dirname(__FILE__) . '/view_catalog.php';
+require_once dirname(__FILE__) . '/view_catalog_all.php';
 // The window edit_list_config: the helpers of both windows, the strip and the rows.
 require_once dirname(__FILE__) . '/view_lcfg.php';
 require_once dirname(__FILE__) . '/view_catalog_strip.php';
@@ -165,6 +166,7 @@ require_once dirname(__FILE__) . '/view_card.php';
 require_once dirname(__FILE__) . '/view_card_lib.php';
 require_once dirname(__FILE__) . '/view_card_libwin.php';
 require_once dirname(__FILE__) . '/view_card_trailers.php';
+require_once dirname(__FILE__) . '/view_card_files.php';
 require_once dirname(__FILE__) . '/view_card_text.php';
 require_once dirname(__FILE__) . '/view_card_series.php';
 require_once dirname(__FILE__) . '/view_card_rows.php';
@@ -500,7 +502,7 @@ function mel_movie($in)
     }
     // No card of the Dune and no IMDb: the key of the card (mel_lpv_key) of that TMDB, "tmdb:<id>" / "tmdbtv:<id>".
     if ($mv['imdb'] === '' && $mv['dune_id'] === '' && isset($mv['tmdb']))
-        $mv['lpv_key'] = ($series ? 'tmdbtv:' : 'tmdb:') . $mv['tmdb'];
+        $mv['lpv_key'] = mel_pg_tmdb_key($mv['tmdb'], $series);
     // Of the own card, else of its runs file (a card of the shell: its numbering is of Cinemeta, mel_cin_load).
     $cin = mel_cin_valid(isset($m['aio_cin']) ? $m['aio_cin'] : null);
     if (!$cin && $series && $mv['imdb'] !== '')
@@ -3202,6 +3204,64 @@ function mel_dlg_of($in, $control, $a)
     return $d ? $d : $a;
 }
 
+// --- Uninstall.
+
+// global_actions/uninstall of the manifest (control uninstall): the shell runs it and waits for it before it removes the
+// files of the plugin (nav_plugin_delete_plugin of libduneshell.so r24 and r25). What the shell keeps goes, each step
+// whatever the others did: our item of the top menu (mel_tm_remove; the leftovers .tmp of the menu file first), the
+// supplier copies aicard and aio in $FS_PREFIX/tmp/movie_suppliers (the shell copies them there at each boot, "Play..."
+// keeps them till a reboot; a copy of another plugin with the same id stays), the files of all our windows
+// edit_list_config (lcfg_melange_*.txt: the config_id of each starts with "melange_", those of the versions before
+// too), the directory of the files of the tab "TV" (mel_tv_dirs flash). Local cards custom_mdb/user_movie/m-melange-*
+// stay on purpose: the user's history (catalog_card.php). data_dir is the shell's to remove. The answer null: after the
+// removal shell_ext (plugins_changed delete) has the shell read the menu anew.
+/**
+ * @return null
+ */
+function mel_uninstall()
+{
+    mel_tm_tmp_clean();
+    $tm = mel_tm_remove();
+    $fs = rtrim(strval(getenv('FS_PREFIX')), '/');
+    $gone = array();
+    foreach (array('aicard', 'aio') as $id)
+    {
+        $f = "$fs/tmp/movie_suppliers/$id";
+        if (is_file($f) && strpos((string) file_get_contents($f), '"plugin":"melange"') !== false && unlink($f))
+            $gone[] = $id;
+    }
+    foreach (glob(mel_catv_lcfg_path('melange_*')) ?: array() as $f)
+    {
+        if (is_file($f) && unlink($f))
+            $gone[] = basename($f);
+    }
+    $dirs = mel_tv_dirs();
+    if (mel_rm_tree($dirs['flash']))
+        $gone[] = 'plugins_epfs/' . MEL_PLUGIN;
+    mel_log("uninstall: topmenu $tm, removed: " . ($gone ? implode(', ', $gone) : 'nothing else'));
+    return null;
+}
+
+// The file or directory $path with all in it removed (rm -rf, a link not followed); false if there was none or not all
+// of it went.
+/**
+ * @param string $path
+ * @return bool
+ */
+function mel_rm_tree($path)
+{
+    if (is_link($path) || is_file($path))
+        return unlink($path);
+    if (!is_dir($path))
+        return false;
+    foreach (scandir($path) ?: array() as $f)
+    {
+        if ($f !== '.' && $f !== '..')
+            mel_rm_tree("$path/$f");
+    }
+    return rmdir($path);
+}
+
 // --- Dispatcher.
 
 function mel_handle_user_input($in)
@@ -3210,6 +3270,9 @@ function mel_handle_user_input($in)
     $control = isset($in->control_id) ? $in->control_id : null;
     if ($handler !== 'aio')
         return null;
+    // Before the gate of the screens: the plugin goes away whatever is open.
+    if ($control === 'uninstall')
+        return mel_uninstall();
     MelLib::$wol = mel_lib_wol_in($in);
     // A key or the tick of a screen under its open overlay: not done, before any work on it (the gate, kit_ovl.php);
     // nor an own input the map does not have under its wait window (mel_scr_under).
@@ -3254,6 +3317,8 @@ function mel_handle_user_input($in)
         return mel_oc_text_input($in);
     if ($control === 'ct_key')
         return mel_ct_win_input($in);
+    if ($control === 'cf_key')
+        return mel_cf_win_input($in);
     if ($control === 'dlg_key' || $control === 'wt_key' || $control === 'wt_tick')
         return mel_dlg_input($in, $control);
     if ($control === 'ks_key' || $control === 'ks_tick')

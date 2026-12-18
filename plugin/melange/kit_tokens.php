@@ -49,8 +49,8 @@ define('MEL_K_C_QR', '#FFFFFFFF');
 define('MEL_K_C_NO_PHOTO', '#FF262626');
 define('MEL_K_C_NONE', '#00000000');
 
-// Faces (font_face of ttf_label): '' is none, the UI font of the shell.
-define('MEL_K_FACE_REGULAR', '');
+// Faces (font_face of ttf_label): ids of the firmware fonts; regular is set too, not left to the UI font of the shell.
+define('MEL_K_FACE_REGULAR', 'regular');
 define('MEL_K_FACE_LIGHT', 'light');
 define('MEL_K_FACE_CONDENSED', 'condensed');
 
@@ -149,6 +149,7 @@ define('MEL_K_DIALOG_INSET', 16);
 define('MEL_K_DIALOG_ROW_H', 116);
 define('MEL_K_DIALOG_TEXT_LINES', 12);
 define('MEL_K_LIST_BAR_H', 4);
+define('MEL_K_CHECK_W', 44);
 define('MEL_K_CAST_GAP', 10);
 define('MEL_K_CARD_TEXT_W', 820);
 define('MEL_K_SEASON_TAB_GAP', 8);
@@ -462,6 +463,7 @@ function mel_k_pic()
         'k_icon_check-check' => array('url' => 'plugin_file://img/k_icon_check_check.8aa017f9.png', 'w' => 96, 'h' => 96, 'mid' => array(48.0, 47.0), 'ink' => array(4, 20, 92, 74)),
         'k_icon_sliders-horizontal' => array('url' => 'plugin_file://img/k_icon_sliders_horizontal.be63457a.png', 'w' => 96, 'h' => 96, 'mid' => array(48.0, 48.0), 'ink' => array(8, 4, 88, 92)),
         'k_icon_shuffle' => array('url' => 'plugin_file://img/k_icon_shuffle.8e7d4a90.png', 'w' => 96, 'h' => 96, 'mid' => array(48.0, 48.0), 'ink' => array(4, 4, 92, 92)),
+        'k_icon_folder' => array('url' => 'plugin_file://img/k_icon_folder.d027c3d4.png', 'w' => 96, 'h' => 96, 'mid' => array(48.0, 46.0), 'ink' => array(4, 8, 92, 84)),
         'k_icon_heart-filled' => array('url' => 'plugin_file://img/k_icon_heart_filled.e36dd426.png', 'w' => 96, 'h' => 96, 'mid' => array(48.0, 48.0), 'ink' => array(4, 8, 92, 88)),
         'k_icon_cached' => array('url' => 'plugin_file://img/k_icon_cached.1448b9d6.png', 'w' => 38, 'h' => 38, 'mid' => null, 'ink' => null),
         'k_icon_cached-on' => array('url' => 'plugin_file://img/k_icon_cached_on.99bfc664.png', 'w' => 38, 'h' => 38, 'mid' => null, 'ink' => null),
