@@ -5,15 +5,15 @@
 // Our file: a copy of the firmware menu with our item; the mark MEL_TM_OWN in data_dir holds the md5 of the file written
 // (line 1) and of the firmware menu it was made of (line 2). Another md5 of the file now: the file of another writer
 // (a plugin, a person; the firmware writes none), our item only put into it and cut from it.
-// Every top-level item is a line of its own, ours never the first one and starting with MEL_TM_LINE: bin/uninstall.sh
-// and mel_tm_remove cut it as that line, only when the line is our item alone (MEL_TM_LINE, no '}' up to the one that
-// ends it, "\r" at most after it: our item has no nested object), not with an item of another writer put after it. No
+// Our item is found and cut as JSON (mel_tm_count, mel_tm_remove), whatever the layout of the file: another writer may
+// write every key on a line of its own (ProIPTV 10.0). Every top-level item we write is a line of its own (mel_tm_text). No
 // file is written that does not parse back with our item once (none after a cut) and an epf_id in every plugin item (an
 // item without one crashes the shell r25 261101 at every start). The switch
 // MEL_TM_OFF in data_dir (mel_tm_off): our item not wanted whatever the settings (a way back if the shell fails on it;
 // the owner makes it by hand); the caller reads it, mel_tm_add does not.
 // mel_tm_add and mel_tm_remove ('new', 'same', 'failed' as mel_tv_put) are called only where the answer sends
-// reload_topmenu at once: the shell reads the menu file only then. They need main.php (mel_data_dir, mel_write_file,
+// reload_topmenu at once: the shell reads the menu file only then; mel_tm_remove also by mel_uninstall (main.php), after
+// which the shell reads the menu anew as it removes the plugin. They need main.php (mel_data_dir, mel_write_file,
 // mel_log). The settings page (CGI, no main.php nor tv_tab.php, data_dir its own) has the rest, which log and write
 // nothing: mel_tm_path, mel_tm_lcfg, mel_tm_mark, mel_tm_own, mel_tm_off, mel_tm_read, mel_tm_count, mel_tm_state,
 // mel_tm_hint, mel_tm_fw_ok (it needs mel_fw_r of common.php).
@@ -26,9 +26,8 @@ define('MEL_TM_OFF', 'topmenu_off');
 define('MEL_TM_MIN_R', 24);
 // The id of our item in "Configure list…" of the top menu (lcfg_topmenu.txt).
 define('MEL_TM_ID', 'plugin:melange:tv');
-define('MEL_TM_LINE', ',{"type":"plugin","name":"melange","epf_id":"tv"');
 
-// The files of the shell from FS_PREFIX ('' on old Android: from the root, as bin/uninstall.sh): 'cfg' the menu file,
+// The files of the shell from FS_PREFIX ('' on old Android: from the root, as mel_uninstall): 'cfg' the menu file,
 // 'fw' the firmware menu, 'lcfg' the order and the marks of "Configure list…".
 /**
  * @param 'cfg'|'fw'|'lcfg' $what
@@ -164,7 +163,7 @@ function mel_tm_no_epf($items)
     return null;
 }
 
-// '' if $text is a menu with items, our item $ours times and a line of its own, an epf_id in every plugin item.
+// '' if $text is a menu with items, our item $ours times, an epf_id in every plugin item.
 /**
  * @param string $text
  * @param int $ours
@@ -175,8 +174,8 @@ function mel_tm_check($text, $ours)
     $j = mel_tm_decode($text);
     if (is_string($j))
         return 'not a menu with items';
-    if (mel_tm_count($j) !== $ours || substr_count($text, "\n" . MEL_TM_LINE) !== $ours)
-        return "our item not $ours times on a line of its own";
+    if (mel_tm_count($j) !== $ours)
+        return "our item not $ours times";
     $bad = mel_tm_no_epf($j->rows_menu_items);
     return $bad === null ? '' : "plugin item $bad without epf_id";
 }
@@ -270,7 +269,8 @@ function mel_tm_write($text)
     return mel_write_file(mel_tm_path('cfg'), $text, 0644);
 }
 
-// What a write cut short left beside the menu file: <file>.<8>.tmp of mel_write_file, <file>.tmp of bin/uninstall.sh.
+// What a write cut short left beside the menu file: <file>.<8>.tmp of mel_write_file, <file>.tmp of bin/uninstall.sh of
+// older versions.
 /**
  * @return void
  */
@@ -327,10 +327,10 @@ function mel_tm_add()
     return 'new';
 }
 
-// Our item out of the menu file: our file removed with the mark; from a file of another writer our line cut as
-// bin/uninstall.sh does, the other bytes as they were (not when no item would be left nor when an item of another writer
-// is on our line: 'failed'); what is left the copy of the firmware menu (our file, its mark lost) - the file removed.
-// 'new', 'same' or 'failed' as mel_tm_add.
+// Our item out of the menu file: our file removed with the mark; from a file of another writer our items taken out of
+// its JSON and the rest written as mel_tm_text (its keys and {} kept, not its layout; not when no item would be left:
+// 'failed'); what is left the copy of the firmware menu (our file, its mark lost) - the file removed. 'new', 'same' or
+// 'failed' as mel_tm_add.
 /**
  * @return string
  */
@@ -347,8 +347,7 @@ function mel_tm_remove()
     }
     if (!is_file($cfg))
         return 'same';
-    $text = (string) file_get_contents($cfg);
-    $menu = mel_tm_decode($text);
+    $menu = mel_tm_decode((string) file_get_contents($cfg));
     if (is_string($menu))
         return $menu === 'no items' ? 'same' : mel_tm_fail("remove foreign: menu file $menu");
     $bad = mel_tm_no_epf($menu->rows_menu_items);
@@ -359,15 +358,19 @@ function mel_tm_remove()
         return 'same';
     if ($n === count($menu->rows_menu_items))
         return mel_tm_fail('remove foreign: no item would be left');
-    $cut = (string) preg_replace('/\n' . preg_quote(MEL_TM_LINE, '/') . '[^}\n]*}\r?(?=\n)/', '', $text);
+    $left = array();
+    foreach ($menu->rows_menu_items as $it)
+    {
+        if (!mel_tm_is_ours($it))
+            $left[] = $it;
+    }
+    $menu->rows_menu_items = $left;
+    $cut = mel_tm_text($menu);
     $bad = mel_tm_check($cut, 0);
     if ($bad !== '')
         return mel_tm_fail("remove foreign: $bad");
-    $left = mel_tm_decode($cut);
-    if (is_string($left) || count($left->rows_menu_items) !== count($menu->rows_menu_items) - $n)
-        return mel_tm_fail('remove foreign: not only our items cut');
     $fw = mel_tm_read(mel_tm_path('fw'));
-    if (!is_string($fw) && json_encode(json_decode($cut)) === json_encode(json_decode(mel_tm_text($fw))))
+    if (!is_string($fw) && json_encode($menu) === json_encode($fw))
     {
         if (!mel_tm_drop($dir))
             return mel_tm_fail('remove foreign: the firmware menu left, not removed');
