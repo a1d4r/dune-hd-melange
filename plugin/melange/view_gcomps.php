@@ -1742,7 +1742,7 @@ function mel_gc_card_box($st, $sel)
     {
         $a = MelKit::stack(array(MelKit::text($tt['addon'], MEL_K_PX_CAPTION, MEL_K_C_TEXT3),
             MelKit::text($addon, MEL_K_PX_ROW, MEL_K_C_TEXT2, array('w' => $sw))), 'xs', 'addon');
-        $addon_side = !$poster || MelKit::height(array_merge($side, array($a)), array_merge($gaps, array('s'))) <= MEL_GC_PH;
+        $addon_side = !$poster || mel_gc_addon_fits($side, $gaps, $a);
         if ($addon_side)
         {
             array_push($side, MelKit::spring(), $a);
@@ -1767,6 +1767,19 @@ function mel_gc_card_box($st, $sel)
     for ($k = 2; $k < count($blocks); $k++)
         $gaps[] = 's';
     return MelKit::stack($blocks, $gaps, 'card');
+}
+
+// Whether the add-on stack $a fits beside the poster under the side column $side of blocks $gaps: the stack of the column
+// and the add-on -s- apart ends (the baseline of its last line) within MEL_GC_PH.
+/**
+ * @param list<MelKitItem> $side
+ * @param int|string|list<int|string> $gaps
+ * @param MelKitItem $a
+ * @return bool
+ */
+function mel_gc_addon_fits($side, $gaps, $a)
+{
+    return MelKit::height(array_merge($side, array($a)), array_merge($gaps, array('s'))) <= MEL_GC_PH;
 }
 
 // The top of a card of the left column: with a poster ($has_poster) the place of the poster (its picture is of the
