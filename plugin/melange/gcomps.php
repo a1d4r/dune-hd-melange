@@ -9,6 +9,7 @@
 // Types in the PHPDoc (MelGcComp and others): phpstan-types.neon of the repository.
 
 require_once dirname(__FILE__) . '/font_w.php';
+require_once dirname(__FILE__) . '/kit_tokens.php';
 
 define('MEL_GC_W_MARGIN', 1.03);   // text widths: the font's advances + 3 %
 
@@ -431,7 +432,10 @@ function mel_gc_left_center($w, $h, $x)
         HALIGN_LEFT, VALIGN_CENTER, HALIGN_LEFT, VALIGN_CENTER, null));
 }
 
-// A text label; the text is cleaned of line breaks and '|' here.
+// A text label; the text is cleaned of line breaks and '|' here. The face is
+// always set (regular unless $more gives one): without font_face the shell
+// draws the UI font of its settings, which may be a custom TTF whose widths
+// the width model (font_w.php, kit_font.php) does not know.
 /**
  * @param string|null $id
  * @param MelGcGeom $geom
@@ -446,7 +450,8 @@ function mel_gc_ttf($id, $geom, $text, $size, $color, $more = array())
     $spec = array(
         GCompTtfLabelDef::text => mel_clean($text),
         GCompTtfLabelDef::text_color => $color,
-        GCompTtfLabelDef::font_size => $size);
+        GCompTtfLabelDef::font_size => $size,
+        GCompTtfLabelDef::font_face => MEL_K_FACE_REGULAR);
     foreach ($more as $k => $v)
         $spec[$k] = $v;
     return array(
