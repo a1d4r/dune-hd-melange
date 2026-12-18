@@ -69,7 +69,7 @@ Continue Watching, Favorites and On disk come first by default. Hiding Continue 
 
    <img src="../screenshots/strip-menu.jpg" alt="Focus on the Series tab, POP UP menu: focus on Configure menu..." width="100%">
 
-2. Clear the (x) to take an item off the bar: it stays in the **POP UP** menu. To move an item within its group, press **▶** ("Move"). "Reset to defaults" brings back the original look.
+2. Clear the (x) to take an item off the bar: it stays in the **POP UP** menu. To move an item within its group, press **▶** ("Move"), put it in its new place with the arrows and press **▶** ("Apply"). "Reset to defaults" brings back the original look.
    Melange opens on the first tab: to start with series, put "Series" first.
 
    <img src="../screenshots/strip-window.jpg" alt="Menu window: Tabs and Icons groups, focus on (x) Series" width="100%">
