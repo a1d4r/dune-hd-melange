@@ -63,8 +63,26 @@ Search shows everything it finds. "Continue Watching", Favorites and "On disk" s
 
 Continue Watching, Favorites and On disk come first by default. Hiding Continue Watching or Favorites only takes the row off the screen: the clock and the heart on the top bar, the **POP UP** items and the **Fav** buttons still work. At least one row must stay on a tab. The On TorrServer row is off by default; see [Torrents and TorrServer](torrserver.en.md#on-torrserver-row).
 
+## Order and hide the menu items
+
+1. Move to a tab or an icon on the top bar, press **POP UP** and choose "Configure menu...".
+
+   <img src="../screenshots/strip-menu.jpg" alt="Focus on the Series tab, POP UP menu: focus on Configure menu..." width="100%">
+
+2. Clear the (x) to take an item off the bar: it stays in the **POP UP** menu. To move an item within its group, press **▶** ("Move"), put it in its new place with the arrows and press **▶** ("Apply"). "Reset to defaults" brings back the original look.
+   Melange opens on the first tab: to start with series, put "Series" first.
+
+   <img src="../screenshots/strip-window.jpg" alt="Menu window: Tabs and Icons groups, focus on (x) Series" width="100%">
+
+3. Close the window with "Close": the top bar shows the new order.
+
+   <img src="../screenshots/strip-after.jpg" alt="Top bar: Series first, no TorrServer icon and no gear" width="100%">
+
+Melange sub-items in the Dune menu (under MELANGE and under TV) follow the same order; "Configure menu..." is there too.
+
 ## If it didn't work
 
+- "Keep at least one tab": you can't hide all three tabs: put the (x) back on one of them.
 - "The Dune firmware does not support this dialog": set up the rows from a phone.
 - Row names on the left can't be selected: "Left navigation panel" is off in the Dune settings. Turn it on or set up the rows from a phone.
 

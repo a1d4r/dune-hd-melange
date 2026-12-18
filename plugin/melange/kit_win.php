@@ -591,8 +591,8 @@ class MelKit extends MelKitBuild
         // x0, x1 the pads and text the line of the text in the window, w, h and at, where it stands on the screen -
         // check_align holds its blocks to these lines and the window to the centre of the screen.
         if (self::$trace !== null)
-            self::trace('window', array($body), array(), $p, array('x0' => $x0, 'x1' => $x1, 'text' => $tx, 'w' => $W,
-                'h' => $h, 'at' => $at));
+            self::trace('window', array($body), array(), $p, array('x0' => $x0, 'x1' => $x1, 'text' => $tx,
+                'icon' => $f['in'] > 0, 'w' => $W, 'h' => $h, 'at' => $at));
         $out = self::box(array(mel_gc_rect(mel_gc_at(1920, 1080, 0, 0), $f['dim'], "{$p}_dim"), $win), 0, 0, 1920,
             1080);
         $out['kind'] = 'dialog';

@@ -51,7 +51,7 @@ export function ownKey(key: string): { tab: Tab; name: string; off: boolean } | 
   return m && OWN_NAMES.has(m[2]!) ? { tab: m[1] as Tab, name: m[2]!, off: !!m[3] } : null;
 }
 const isOwn = (key: string): boolean => ownKey(key) !== null;
-// As mel_cat_pseudo_at (catalog.php): where the row of Melange name goes in order (the names of the rows of Melange
+// As mel_cat_place_at (catalog.php): where the row of Melange name goes in order (the names of the rows of Melange
 // shown, the other items anything): right after the nearest one before it in OWN that is in order, none - first.
 export function ownAt(order: readonly string[], name: string): number {
   let at = 0;

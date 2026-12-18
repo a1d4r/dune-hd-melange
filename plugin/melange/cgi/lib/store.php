@@ -150,6 +150,17 @@ function mel_cgi_write($dir, $data, $name = MEL_SETTINGS_FILE)
     return $why;
 }
 
+// The keys of settings.json with no field on the page: a save writes them as stored (mel_cgi_save). src_profiles -
+// "Профили источников" of before v2 (mel_settings_json sets it for a version of before); cat_strip - the strip of the
+// catalog, set on the Dune only.
+/**
+ * @return list<string>
+ */
+function mel_cgi_kept_keys()
+{
+    return array('src_profiles', 'cat_strip');
+}
+
 // Any write of settings.json clears the previous failure (data_dir/aio_fail) before it: the settings screen of the
 // Dune reads aio_fail as soon as the signature of settings.json changed. A fresh failure is written only after the last
 // write of settings.json in the request (mel_cgi_aio_fail in aio_sync.php returns right after it).
