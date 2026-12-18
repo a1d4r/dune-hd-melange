@@ -28,6 +28,12 @@ Movies and series from the disk appear in the On disk row of the catalog, newest
 
    <img src="../screenshots/library-next-missing.jpg" alt="Dialog: Episode S3 E5 is not on the disk, with the buttons Choose a release and Stop" width="100%">
 
+## All files on the disk
+
+1. To play an extra or a file without an episode number, press **MENU** → "Files on disk" on the movie or series card. The list shows all its files on the disk, grouped by folder when there are several.
+
+2. Press **ENTER** on a file. An episode plays the same way as from the card, other files play from the start.
+
 ## Collection
 
 All movies and series from your disk on one wall of posters, with a filter and a search.
