@@ -133,7 +133,9 @@ class MelKit extends MelKitBuild
     // L1 of round c7, owner 04.12.2026): the frame of the dialog (see dialog: the shade, the window, the head - its title
     // one line), no buttons. Under the head by stack:
     //   -s- the facts {id}_facts (MEL_K_PX_SECONDARY, text 2: «Во все тяжкие · S1 E3 · …и мешок в реке»; '' or none:
-    //       no block), one line cut with «…»;
+    //       no block), one line cut with «…»; with facts_icon (the name of an icon; '' or none: no icon) a row of that
+    //       icon (MEL_K_ICON_GROUP, text 2) -s- the facts, cut at the width less the icon and the gap (the folder of
+    //       the window «Файлы на диске»);
     //   -m- the list {id}_list (list_box of pick_list), vis of its lines shown: the panel {id}_rows of them all from line
     //       top (pick_scroll: a step moves it), in it the lines of the window of lines round the top (pick_span: not
     //       all of a long list), each line {id}_r<k> at its place (pick_row: one geometry in every state, a step
@@ -143,8 +145,8 @@ class MelKit extends MelKitBuild
     //       texts of its lines on the line of the text of the window;
     //   -m- the foot {id}_foot (MEL_K_PX_CAPTION, text 3; '' or none: no block), one line - l from the plate of the
     //       focus of the last line (its line ends MEL_K_GAP_XS under it, pick_line).
-    // $v: id, dim (see frame), title, facts, n (the lines; default none), line (callable: k -> MelKitItem, line k), top,
-    // vis (default all), foot; list, the list
+    // $v: id, dim (see frame), title, facts, facts_icon, n (the lines; default none), line (callable: k -> MelKitItem,
+    // line k: pick_line, pick_head), top, vis (default all), foot; list, the list
     // of the window (pick_list of its width - pick_w: as wide as a line needs, up to MEL_K_PICK_W_MAX - and of the
     // height of a line), the one the lines are built by (pick_line); bar (bool): more lines than vis - the scroll bar
     // (pick_bar) at the right of the list, its thumb {id}_thumb at top.
@@ -163,8 +165,11 @@ class MelKit extends MelKitBuild
         $facts = isset($v['facts']) ? (string) $v['facts'] : '';
         if ($facts !== '')
         {
-            $blocks[] = self::group("{$p}_facts", self::text($facts, MEL_K_PX_SECONDARY, MEL_K_C_TEXT2,
-                array('w' => $f['tw'])));
+            $icon = isset($v['facts_icon']) ? (string) $v['facts_icon'] : '';
+            $blocks[] = self::group("{$p}_facts", $icon === '' ? self::text($facts, MEL_K_PX_SECONDARY, MEL_K_C_TEXT2,
+                array('w' => $f['tw'])) : self::row(array(self::icon($icon, MEL_K_ICON_GROUP, MEL_K_C_TEXT2),
+                self::text($facts, MEL_K_PX_SECONDARY, MEL_K_C_TEXT2, array('w' => $f['tw'] - MEL_K_ICON_GROUP -
+                MEL_K_GAP_S))), 's', 'pick facts'));
             $gaps[] = self::under($f['head'], 'm');
         }
         $n = isset($v['n']) ? (int) $v['n'] : 0;
@@ -391,6 +396,25 @@ class MelKit extends MelKitBuild
             $items[] = self::across(self::bar('progress', $l['w'] - 2 * $l['inset'], MEL_K_LIST_BAR_H, $share), 'left',
                 $l['inset'], $l['w'] - $l['inset'], $h - MEL_K_LIST_BAR_H);
         return self::join('pick_line', $items);
+    }
+
+    // A head of a group of lines of the window pick (pick_list), a line the cursor does not stand on (the skip of
+    // mel_ovl_pick_step): the icon $icon (MEL_K_ICON_GROUP, text 3) -s- $label (MEL_K_PX_SECONDARY, text 2, as given:
+    // the caller cuts it) at the place of the texts of a line (pick_line, never in focus); $rule (an id; '': none) the
+    // rule list_rule on the top edge of the line - a head after other lines, not the first of the list. The folders of
+    // the window «Файлы на диске» (owner 18.12.2026, D). $l: the list of the window (pick_list).
+    /**
+     * @param string $icon
+     * @param string $label
+     * @param string $rule
+     * @param MelKitList $l
+     * @return MelKitItem
+     */
+    public static function pick_head($icon, $label, $rule, $l)
+    {
+        $it = self::pick_line(self::row(array(self::icon($icon, MEL_K_ICON_GROUP, MEL_K_C_TEXT3),
+            self::text($label, MEL_K_PX_SECONDARY, MEL_K_C_TEXT2)), 's', 'pick head'), null, false, 0, $l);
+        return $rule === '' ? $it : self::join('pick_line', array(self::list_rule($l, $rule, 0), $it));
     }
 
     // The frame of the window of dialog, wait_box and pick, what does not depend on its middle; nothing of it has a

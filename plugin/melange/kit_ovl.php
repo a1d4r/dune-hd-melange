@@ -179,19 +179,29 @@ function mel_ovl_pick_map($control, $owner)
 
 // A step of the cursor of a window of a list by key $k: $n lines, the cursor at $at, $vis shown from line $top -> up,
 // down: array(the new cursor, the new top: the lines scroll with it), null at the first and the last (no wrap) and of
-// another key.
+// another key. $skip (k => true): the lines the cursor does not stand on (the heads of the groups, MelKit::pick_head) -
+// a step goes to the nearest other line that way, none: null; but UP with only such lines above the cursor and the
+// top past the first line: the cursor stays, the top to 0 (the head of the first group shown).
 /**
  * @param int $at
  * @param int $top
  * @param int $n
  * @param int $vis
  * @param string $k
+ * @param array<int, true> $skip
  * @return array{int, int}|null
  */
-function mel_ovl_pick_step($at, $top, $n, $vis, $k)
+function mel_ovl_pick_step($at, $top, $n, $vis, $k, $skip = array())
 {
-    $to = $at + ($k === 'up' ? -1 : ($k === 'down' ? 1 : 0));
-    if ($to === $at || $to < 0 || $to >= $n)
+    $d = $k === 'up' ? -1 : ($k === 'down' ? 1 : 0);
+    if ($d === 0)
+        return null;
+    $to = $at + $d;
+    while (isset($skip[$to]) && $to >= 0 && $to < $n)
+        $to += $d;
+    if ($to < 0 && $to < $at - 1 && $top > 0)
+        return array($at, 0);
+    if ($to < 0 || $to >= $n)
         return null;
     return array($to, $to < $top ? $to : ($to >= $top + $vis ? $to - $vis + 1 : $top));
 }
@@ -214,8 +224,8 @@ function mel_ovl_pick_of($lang, $at, $n, $vis)
 // the step: its top; $at, the cursor) from $was (at, the cursor; top): the lines of the old cursor and of the new one
 // redrawn by their children (when in the window of lines of the old top and of the new one, MelKit::pick_span); when
 // it scrolls - those that leave that window removed, {id}_rows moved with those that come in (after the last line
-// kept: the place among the children is not that on the screen, each line has its own; a step is a line, the windows
-// meet), its thumb {id}_thumb moved. A window with the scroll bar (the rule of MelKit::pick: bar, more lines than
+// kept: the place among the children is not that on the screen, each line has its own; a step is a line or two - over
+// a head the cursor skips - and the windows of lines, 3 pages each, meet), its thumb {id}_thumb moved. A window with the scroll bar (the rule of MelKit::pick: bar, more lines than
 // vis) - its foot, «N из M» (mel_ovl_pick_of), anew in {id}_foot; with none its foot is not touched.
 /**
  * @param MelKitPick $v
