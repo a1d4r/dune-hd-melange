@@ -169,6 +169,35 @@ function mel_lib_cut_mid($s, $px, $w, $no_head = false)
     return $head . '…' . $tail;
 }
 
+// Folder $dir (folders with "/" between them: dir of a line of the window «Файлы на диске») at $px (the font of the
+// kit, MelKit::w) to show $w wide, the first that fits: whole; its first folder, "/…/", its last one (three folders or
+// more); "…/" and its last one; its last one cut in the middle (mel_lib_cut_mid, no_head). The last folder is the one
+// that tells the groups apart (a season, Extras, the year of a release). The heads of the groups and the folder of the
+// top line in the facts of that window (owner 18.12.2026, D).
+/**
+ * @param string $dir
+ * @param int $px
+ * @param int $w
+ * @return string
+ */
+function mel_lib_dir_label($dir, $px, $w)
+{
+    if (MelKit::w($dir, $px) <= $w)
+        return $dir;
+    $p = strrpos($dir, '/');
+    if ($p === false)
+        return mel_lib_cut_mid($dir, $px, $w, true);
+    $last = strval(substr($dir, $p + 1));
+    $q = intval(strpos($dir, '/'));
+    $s = substr($dir, 0, $q) . "/\xE2\x80\xA6/" . $last;
+    if ($q < $p && MelKit::w($s, $px) <= $w)
+        return $s;
+    $s = "\xE2\x80\xA6/" . $last;
+    if (MelKit::w($s, $px) <= $w)
+        return $s;
+    return mel_lib_cut_mid($last, $px, $w, true);
+}
+
 // --- The window of the copies W2 (spec §8.1, §8.3; L1 of round c7, owner 04.12.2026) over the own card, in the overlay
 // of its screen (kit_ovl.php): the window of the kit MelKit::pick (the shade dim_strong) - the title lib_win_title, of
 // an episode its facts «<series> · S1 E3 · <title of the episode>», the lines of the copies (at most WIN_VIS shown,
