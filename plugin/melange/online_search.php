@@ -691,17 +691,25 @@ function mel_lpv_result($run)
     if ($pin >= 0)
         $v = mel_lpv_flt_show($v, $pin);
     // A filter: the balancers new to the list unfolded (as mel_lpv_flt_set), those folded by hand kept; a filter
-    // held (flt_held: no voice of it in the episode, all shown) counts as one. Only the shown rows (mel_lpv_flt_has,
-    // mel_lpv_no_e): a new row hidden by them does not unfold a balancer folded by hand. "Ещё N": the balancers the
-    // new rows came to unfolded (a group folded by hand shows its new rows, the cursor on them).
+    // held (flt_held: no voice of it in the episode, all shown) counts as one. A balancer not in the list before the
+    // search or "Ещё N" could not be folded by hand: it unfolds even with its rows hidden by the filter or mel_lpv_no_e,
+    // shown later. One of before on shown new rows only (mel_lpv_flt_has, mel_lpv_no_e): a hidden new row does not
+    // unfold a balancer folded by hand. "Ещё N": the balancers the new rows came to unfolded (a group folded by hand
+    // shows its new rows, the cursor on them).
     $new = array();
     $done = mel_lpv_eps_done($v);
     if ($run['more'] >= 0)
     {
+        $oldp = array();
         foreach ($run['poll']['at'] as $i => $a)
         {
-            if ($a >= 0 && isset($v['rows'][$i]) && mel_lpv_flt_has($v, $v['rows'][$i]) &&
-                !mel_lpv_no_e($v, $v['rows'][$i], $done))
+            if ($a < 0 && isset($v['rows'][$i]))
+                $oldp[$v['rows'][$i]['path']] = true;
+        }
+        foreach ($run['poll']['at'] as $i => $a)
+        {
+            if ($a >= 0 && isset($v['rows'][$i]) && (!isset($oldp[$v['rows'][$i]['path']]) ||
+                (mel_lpv_flt_has($v, $v['rows'][$i]) && !mel_lpv_no_e($v, $v['rows'][$i], $done))))
                 $new[$v['rows'][$i]['path']] = true;
         }
     }
@@ -710,7 +718,7 @@ function mel_lpv_result($run)
         $old = isset($st['lp']['rows']) ? mel_lpv_open_all($st['lp']) : array();
         foreach ($v['rows'] as $r)
         {
-            if (!isset($old[$r['path']]) && mel_lpv_flt_has($v, $r) && !mel_lpv_no_e($v, $r, $done))
+            if (!isset($old[$r['path']]))
                 $new[$r['path']] = true;
         }
     }
