@@ -552,14 +552,16 @@ function mel_ts_name_ok($path, $s, $e, $n)
 // The file of row $r in $files -> array(key of $files or -1, why). The one
 // AIOStreams chose: its name (behaviorHints.filename) and size (videoSize);
 // else an episode by the name of the file; else, for a movie, the biggest video,
-// for an episode of a card of season 1 alone ($one_season), the only video if
-// it has no mark. An episode of an anime numbered on, its number of the meta $n
-// (mel_cin_n: 923 for S21E32 of One Piece): its season and episode only with the
-// season in the name or as the one season of its own folder (mel_ts_ep_sure:
-// "032" of a pack "1-130" or "1-21 сезон" is another episode, mel_cin_wrong),
-// else by that number in season 1 (an old pack of the absolute numbering
-// "1-990", "S01-S21/923.mkv"); the file named by AIOStreams only if its name has
-// no other episode (mel_ts_name_ok).
+// for an episode of a card of season 1 alone ($one_season, its season of the
+// card $card_s or $s if null), the only video if it has no mark. An episode of
+// an anime numbered on, its number of the meta $n (mel_cin_n: 923 for S21E32
+// of One Piece): its season and episode only with the season in the name or as
+// the one season of its own folder (mel_ts_ep_sure: "032" of a pack "1-130"
+// or "1-21 сезон" is another episode, mel_cin_wrong), else by that number in
+// season 1 (an old pack of the absolute numbering "1-990", "S01-S21/923.mkv").
+// An episode of the tail of another title ($n < 0, its pair S$s E$e): the pair,
+// or its number of the card -$n with no season or season 1 (mel_has_ep); the
+// file named by AIOStreams only if its name has no other episode (mel_ts_name_ok).
 /**
  * @param list<MelTsFile> $files
  * @param MelRow $r
@@ -567,9 +569,10 @@ function mel_ts_name_ok($path, $s, $e, $n)
  * @param int $e
  * @param bool $one_season
  * @param int $n
+ * @param int|null $card_s
  * @return array{int, string}
  */
-function mel_ts_pick($files, $r, $s, $e, $one_season = false, $n = 0)
+function mel_ts_pick($files, $r, $s, $e, $one_season = false, $n = 0, $card_s = null)
 {
     $raw = $r['raw'];
     $sd = mel_arr($raw, 'streamData');
@@ -579,7 +582,15 @@ function mel_ts_pick($files, $r, $s, $e, $one_season = false, $n = 0)
     // The files of the episode, $level: how the season is in their names (mel_ts_ep_files).
     list($eps, $level) = $e > 0 ? mel_ts_ep_files($files, $s, $e) : array(array(), 0);
     $q = $s;
-    if ($n > 0 && $e > 0)
+    if ($n < 0 && $e > 0)
+    {
+        if (!$eps)
+        {
+            list($eps, $level) = mel_ts_ep_files($files, 1, -$n);
+            $q = 1;
+        }
+    }
+    else if ($n > 0 && $e > 0)
     {
         if (!$level)
             $eps = mel_ts_ep_sure($files, $eps, $s);
@@ -639,7 +650,7 @@ function mel_ts_pick($files, $r, $s, $e, $one_season = false, $n = 0)
         // A movie in one file that IMDb lists as a miniseries ($one_season, the
         // card has season 1 alone): the only video of the release, with no mark
         // of a season or an episode in its path, for every episode.
-        if ($one_season && $s === 1)
+        if ($one_season && ($card_s === null ? $s : $card_s) === 1)
         {
             $n = 0;
             $only = -1;
@@ -1572,7 +1583,7 @@ function mel_ts_file($st, $i, $files)
         return array($k, $k >= 0 ? 'the map' : 'no file of the map', $map);
     }
     list($ws, $we, $wn) = mel_ep_want($st['movie'], $st['s'], $st['e']);
-    list($k, $by) = mel_ts_pick($files, $st['rows'][$i], $ws, $we, count($st['movie']['seasons']) === 1, $wn);
+    list($k, $by) = mel_ts_pick($files, $st['rows'][$i], $ws, $we, count($st['movie']['seasons']) === 1, $wn, $st['s']);
     return array($k, $by, null);
 }
 
