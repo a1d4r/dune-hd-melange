@@ -1521,8 +1521,8 @@ function mel_lp_rows_by_source($rows, $at)
 // shared among the sources: each source as many of its first rows as the others, those of fewer rows giving the room
 // they leave to the rest (the last rows of the sources of the most go); the room left over by the division one row
 // more to each of the first such sources. Every source of rows keeps one at least while there are no more of them than
-// $max (MEL_LP_SOURCES_MAX). The rows of before ("Ещё N", -1) a source each run of one path (two sources of one path
-// side by side there are one). A tick cuts the rows of the ticks before again: a source new in it gets its share all
+// $max (MEL_LP_SOURCES_MAX). The rows of before ("Ещё N", -1) a source each path (the sources of one path there are
+// one). A tick cuts the rows of the ticks before again: a source new in it gets its share all
 // the same, and as the share only goes down with more sources, a source cut before keeps what it would of all the rows
 // at once, but for the one row more of the division. Not over $max: as they are. -> array(the rows, their indexes).
 /**
@@ -1539,19 +1539,11 @@ function mel_lp_rows_share($rows, $at, $max = MEL_LP_LIST_MAX)
     $of = array();
     $n = array();
     $first = array();
-    $run = -1;
     foreach ($rows as $i => $r)
     {
-        if ($at[$i] >= 0)
-            $g = 's' . $at[$i];
-        else
-        {
-            // On purpose: the sources of one path side by side ("X ~ 2160p", "X ~ 1080p") one share, as the list groups
-            // its rows by path (mel_lpv_lines); their first rows kept, in their order.
-            if ($i === 0 || $at[$i - 1] >= 0 || $rows[$i - 1]['path'] !== $r['path'])
-                $run++;
-            $g = 'b' . $run;
-        }
+        // The rows of before ("Ещё N", -1) of one path one share, as the list groups its rows by path (mel_lpv_lines);
+        // their first rows kept, in their order.
+        $g = $at[$i] >= 0 ? 's' . $at[$i] : 'p' . $r['path'];
         $of[$i] = $g;
         if (!isset($n[$g]))
         {
@@ -2018,8 +2010,8 @@ function mel_lp_serial($base, $src, $j, $url, $s, $total = MEL_LP_REPLY_MAX)
 // (mel_lp_season_get), mel_lp_episode, mel_lp_ep_row. Of season $s > 0 the row of the active voice (its episodes are
 // those of the reply) has eps: the numbers of its episodes of $s (mel_lp_episode: have; array() none), eps_t the time of
 // the reply (mel_lp_now) - the list hides a voice without the episode (mel_lpv_no_e), not after MEL_LPV_EPS_FRESH
-// (mel_lpv_of_ep); of a reply that may be cut (mel_lp_eps_known) eps_why cut instead, eps_t: not known, not asked again in
-// the background (online_eps.php).
+// (mel_lpv_of_ep, at the next rebuild); of a reply that may be cut (mel_lp_eps_known) eps_why cut instead, eps_t: not
+// known, not asked again in the background (online_eps.php).
 /**
  * @param MelLpSource $src
  * @param MelLpSeason $sea
