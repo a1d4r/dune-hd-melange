@@ -215,9 +215,10 @@ function mel_lpv_srcs_panel($st)
 
 // View $v by choice $choice (lampac_sources after "Балансеры"), no request: its sources and rows of those turned
 // off out, the others in the order of the choice (the rows of a source in their order), those asked before those
-// not ("Ещё N"), the reasons of those off out, those on but not asked in its 'unasked'. -> array(the view; the paths
-// of its sources on that were off in its search or are in its 'unasked': not asked, a search anew; a row of $v => its
-// row now).
+// not ("Ещё N"), the reasons of those off out, those on but not asked in its 'unasked'; the index at of each reason
+// kept by the url of its source as it is now (mel_lpv_rch_n, the replacement of down in mel_lp_poll). -> array(the
+// view; the paths of its sources on that were off in its search or are in its 'unasked': not asked, a search anew; a
+// row of $v => its row now).
 /**
  * @param MelLpView $v
  * @param list<MelLpChoice> $choice
@@ -264,10 +265,14 @@ function mel_lpv_srcs_view($v, $choice)
         else
             $u[] = $x;
     }
+    $was = $v['sources'];
     $v['sources'] = array_merge($a, $u);
     $v['next'] = count($a);
     $v['left'] = count($u);
     $v['off'] = array_values(array_unique($off));
+    $by = array();
+    foreach ($v['sources'] as $i => $x)
+        $by[$x['url']] = $i;
     $keep = array();
     foreach ($v['rows'] as $i => $r)
     {
@@ -286,8 +291,11 @@ function mel_lpv_srcs_view($v, $choice)
     $why = array();
     foreach ($v['why'] as $w)
     {
-        if (!in_array($w['path'], $v['off'], true))
-            $why[] = $w;
+        if (in_array($w['path'], $v['off'], true))
+            continue;
+        if (isset($w['at']) && isset($was[$w['at']]) && isset($by[$was[$w['at']]['url']]))
+            $w['at'] = $by[$was[$w['at']]['url']];
+        $why[] = $w;
     }
     $v['why'] = $why;
     return array($v, $back, $map);

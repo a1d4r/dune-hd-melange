@@ -113,8 +113,8 @@ function mel_lpv_flt_apply($st, $c)
 }
 
 // The online list $st with filter $set (mel_lpv_voices key => name; none: all; some: all the balancers unfolded): the screen
-// replaced (a new rid), the yellow line gone, a filter held (mel_lpv_flt_keep) forgotten; the cursor on its row (on the line
-// of a balancer: of it) when shown, else the first.
+// replaced (a new rid), the yellow line gone, a filter held (mel_lpv_flt_keep) forgotten; the cursor on its place of
+// before in the new lines (mel_lpv_put_at).
 /**
  * @param MelState $st
  * @param array<string, string> $set
@@ -136,18 +136,7 @@ function mel_lpv_flt_set($st, $set)
     $ns['lp']['note'] = '';
     unset($ns['lp']['flt_gone']);
     $L = mel_lpv_lines($ns['lp']);
-    $j = -1;
-    // On the line of a balancer: on its line (the line of its rows shown) when one of them is shown.
-    if ($m[1])
-    {
-        $j = mel_lpv_bal_of($L, max(0, mel_lpv_line_at($ns['lp'], $L, $m[0])));
-        $ok = mel_lpv_row_of($L, $j) >= 0 || mel_lpv_is_bal($L, $j);
-        if (!$ok || $ns['lp']['rows'][$L[$j]['i']]['path'] !== $st['lp']['rows'][$m[0]]['path'])
-            $j = -1;
-    }
-    else if (in_array($m[0], mel_lpv_shown($ns['lp']), true))
-        $j = mel_lpv_line_at($ns['lp'], $L, $m[0]);
-    $ns['lp']['gc'] = mel_lpv_put_line($L, max(0, $j));
+    $ns['lp']['gc'] = mel_lpv_put_at($ns['lp'], $L, $m);
     $ns['lp']['gc_new'] = true;
     mel_log('lampac: filter ' . ($set ? implode(', ', array_keys($set)) : 'off') . ', ' . count(mel_lpv_shown($ns['lp'])) .
         ' rows shown');
