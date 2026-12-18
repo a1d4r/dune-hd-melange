@@ -1773,13 +1773,15 @@ function mel_gc_card_box($st, $sel)
 // and the add-on -s- apart ends (the baseline of its last line) within MEL_GC_PH.
 /**
  * @param list<MelKitItem> $side
- * @param int|string|list<int|string> $gaps
+ * @param list<int|string> $gaps
  * @param MelKitItem $a
  * @return bool
  */
 function mel_gc_addon_fits($side, $gaps, $a)
 {
-    return MelKit::height(array_merge($side, array($a)), array_merge($gaps, array('s'))) <= MEL_GC_PH;
+    $side[] = $a;
+    $gaps[] = 's';
+    return MelKit::height($side, $gaps) <= MEL_GC_PH;
 }
 
 // The top of a card of the left column: with a poster ($has_poster) the place of the poster (its picture is of the
