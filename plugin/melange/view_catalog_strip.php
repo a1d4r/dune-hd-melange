@@ -417,7 +417,7 @@ function mel_catv_strip_got($text, $d)
 // settings.json as the rows (mel_settings_put), the screen replaced by its tab (cat_tab:<type>, cat_folders: the focus
 // on its name, mel_catv_strip_sel), by the first tab shown if its tab is hidden now; the next operation flags "TV"
 // (mel_tv_settings_seen), its update writes the sub-items. Of an EPF of "TV" ($from "tv:<epf>"): the sub-items written
-// at once (mel_tv_write; the EPF the same), no flag, null: no screen of Melange under the EPF. No tab left, the file not
+// at once (mel_tv_write; the EPF the same), the flag for the shell to read them, null: no screen of Melange under the EPF. No tab left, the file not
 // read or the settings not written: an error, nothing written. Not changed or the same choice: nothing, the focus stays.
 /**
  * @param stdClass $in
@@ -472,9 +472,10 @@ function mel_catv_strip_apply($in, $from)
     if ($tv)
     {
         mel_log('tv: strip: written' . mel_tv_write(mel_catv_lang(), $new, false, $menu));
-        // The sub-items not written (mel_tv_menu_put): the update of the flag writes them again, the timer does not look at
-        // them. No flag when Melange is mapped to no item (mel_tv_flag) or the sub-items are off.
-        if ($menu !== 'new' && $menu !== 'same' && strpos($menu, 'off') !== 0)
+        // The flag even with the sub-items written: the shell reads the file of the sub-items anew (by its mtime) only after
+        // an update_action (acceptance 18.12); the update of the flag finds them the same, or writes them again when not
+        // written (mel_tv_menu_put). No flag when Melange is mapped to no item (mel_tv_flag) or the sub-items are off.
+        if (strpos($menu, 'off') !== 0)
             mel_tv_flag("strip: the menu $menu");
         return null;
     }
