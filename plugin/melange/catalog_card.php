@@ -166,12 +166,11 @@ function mel_card_id($tile)
         mel_log('card: no dune_auth');
         return array('id' => '', 'none' => false, 'kp' => null);
     }
+    // The TMDB sign first (mel_card_pick prefers it on a tie), then the IMDb; by the type of the tile: a TMDB id is of
+    // a movie or of a series (mel_pg_pair_keys).
     $signs = array();
-    // A TMDB id is of a movie or of a series: without the type it means nothing.
-    if ($tile['_tmdbId'] !== '' && $tile['type'] !== '')
-        $signs['tmdb'] = ($tile['type'] === 'series' ? 'tmdbtv:' : 'tmdb:') . $tile['_tmdbId'];
-    if ($tile['imdb_id'] !== '')
-        $signs['imdb'] = 'imdb:' . $tile['imdb_id'];
+    foreach (array_reverse(mel_pg_pair_keys($tile['imdb_id'], $tile['_tmdbId'], $tile['type'])) as $k)
+        $signs[strpos($k, 'imdb:') === 0 ? 'imdb' : 'tmdb'] = $k;
     if (!$signs)
         return array('id' => '', 'none' => false, 'kp' => null);
     $key = "card|{$tile['type']}|{$tile['_tmdbId']}|{$tile['imdb_id']}|{$tile['year']}";
@@ -231,12 +230,11 @@ function mel_card_kp($tile, $id)
     $token = mel_card_token();
     if ($token === '' || $id === '')
         return '';
-    if ($tile['_tmdbId'] !== '' && $tile['type'] !== '')
-        $sign = ($tile['type'] === 'series' ? 'tmdbtv:' : 'tmdb:') . $tile['_tmdbId'];
-    else if ($tile['imdb_id'] !== '')
-        $sign = 'imdb:' . $tile['imdb_id'];
-    else
+    $keys = mel_pg_pair_keys($tile['imdb_id'], $tile['_tmdbId'], $tile['type']);
+    if (!$keys)
         return '';
+    // The TMDB sign first (mel_pg_pair_keys: IMDb first, TMDB last).
+    $sign = $keys[count($keys) - 1];
     $a = mel_card_ask($sign, $token);
     return $a['card'] && $a['card']['id'] === $id ? $a['card']['kp'] : '';
 }
