@@ -449,6 +449,19 @@ function mel_conf_step_dedup($u)
     return true;
 }
 
+// A preset of the template $x with instanceId $id, type $type, its options an object -> its options; else null.
+/**
+ * @param mixed $x
+ * @param string $id
+ * @param string $type
+ * @return object|null
+ */
+function mel_conf_preset_opts($x, $id, $type)
+{
+    return is_object($x) && isset($x->instanceId, $x->type, $x->options) && $x->instanceId === $id &&
+        $x->type === $type && is_object($x->options) ? $x->options : null;
+}
+
 // 2 (0.60.0): Torznab of JacRed (the preset melange) searches by the titles and
 // by IMDb (both) - query was the old value of the template; another one (auto,
 // both) is left as it is. Magnetio and the other presets: not touched.
@@ -461,11 +474,10 @@ function mel_conf_step_both($u)
     $ch = false;
     foreach (isset($u->presets) && is_array($u->presets) ? $u->presets : array() as $x)
     {
-        if (is_object($x) && isset($x->instanceId, $x->type, $x->options) && $x->instanceId === MEL_CONF_PRESET &&
-            $x->type === 'torznab' && is_object($x->options) && isset($x->options->searchMode) &&
-            $x->options->searchMode === 'query')
+        $o = mel_conf_preset_opts($x, MEL_CONF_PRESET, 'torznab');
+        if ($o !== null && isset($o->searchMode) && $o->searchMode === 'query')
         {
-            $x->options->searchMode = 'both';
+            $o->searchMode = 'both';
             $ch = true;
         }
     }
@@ -532,12 +544,12 @@ function mel_conf_step_comet($u, $ctx)
     $ch = false;
     foreach (isset($u->presets) && is_array($u->presets) ? $u->presets : array() as $x)
     {
-        if (is_object($x) && isset($x->instanceId, $x->type, $x->options) && $x->instanceId === 'comet' &&
-            $x->type === 'comet' && is_object($x->options) && isset($x->options->url) && is_string($x->options->url) &&
+        $o = mel_conf_preset_opts($x, 'comet', 'comet');
+        if ($o !== null && isset($o->url) && is_string($o->url) &&
             // The address of the template before this migration; frozen, not to follow MEL_CONF_COMET_URL.
-            rtrim($x->options->url, '/') === 'https://cometfortheweebs.midnightignite.me')
+            rtrim($o->url, '/') === 'https://cometfortheweebs.midnightignite.me')
         {
-            unset($x->options->url);
+            unset($o->url);
             $ch = true;
         }
     }
