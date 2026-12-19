@@ -894,6 +894,19 @@ function mel_oc_tile_bg($t)
     return array($img);
 }
 
+// A layer of the frame of a window (no layout: the whole screen), the panel $id of components $kids: the background
+// under all (mel_oc_tile_bg) and what the first screen alone shows over the window - of the own card (mel_oc_window)
+// and of the page of a person (mel_pp_window).
+/**
+ * @param string $id
+ * @param list<MelGcComp> $kids
+ * @return MelGcComp
+ */
+function mel_oc_layer($id, $kids)
+{
+    return mel_gc_panel($id, mel_gc_at(1920, 1080, 0, 0), $kids);
+}
+
 // --- The place of the focus.
 
 // A place on the card, MelOcPos, in MelOc::$cards and as sel_state alike: z the zone ("btn" the
@@ -1122,7 +1135,7 @@ function mel_oc_window($c, $l, $pos)
 {
     // No layer over the background (mel_oc_bg): card/v1 is near black below the buttons itself.
     $d = array();
-    $d[] = mel_gc_panel('bg', mel_gc_at(1920, 1080, 0, 0), mel_oc_bg($c, $l, $pos));
+    $d[] = mel_oc_layer('bg', mel_oc_bg($c, $l, $pos));
     // The head, the buttons, the line of the seasons and the row of the episodes on the page of the kit in "first"
     // (mel_oc_first).
     $page = array();
@@ -1133,7 +1146,7 @@ function mel_oc_window($c, $l, $pos)
         $page[] = mel_gc_panel('down', mel_gc_at(1920, $l['scroll']['h'] - $l['off'], 0, $l['off']), $down);
     $d[] = mel_oc_scroll($l, $pos, $page);
     // What the first screen alone shows, over the clip.
-    $d[] = mel_gc_panel('first', mel_gc_at(1920, 1080, 0, 0), mel_oc_first($c, $l, $pos, $l['page']));
+    $d[] = mel_oc_layer('first', mel_oc_first($c, $l, $pos, $l['page']));
     // The head of the poster in focus over the window (a page of the kit, its places empty at another stop).
     $ri = mel_oc_ri($c, $l, $pos);
     $d = array_merge($d, $ri['defs']);

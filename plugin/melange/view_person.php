@@ -5,8 +5,9 @@
 // profession white and the dates grey, the place, the biography in BIO_LINES lines. Under it in a window the shelves
 // "Фильмы · N" and "Сериалы · N" (a shelf with no works not there; the strips of view_card_rows_kit.php, under a poster
 // its title and the year - of a series with its episodes). It opens on the head, no cell in focus; DOWN the first work
-// of the first shelf, DOWN on the next shelf, the one after it peeking under the window; UP back, from the first shelf
-// to the head; DOWN from the last: nothing. ENTER on a work: its own card (mel_card_enter); Back: the card the person
+// of the first shelf, the head of the person gone: over the shelf the head of the work in focus and its background, as
+// over a row of posters of the own card (mel_oc_ri_page, mel_oc_tile_bg; owner 19.12.2026), following the focus; DOWN on
+// the next shelf; UP back, from the first shelf to the head; DOWN from the last: nothing. ENTER on a work: its own card (mel_card_enter); Back: the card the person
 // came from, at the same person (its sel_state).
 // The screen draws at once of what the row knew (the name, the photo, the profession) and, till the person comes,
 // stubs under "Фильмы и сериалы"; its timer asks the server (mel_cm_person: MelCmMore keeps 3), then the screen anew. No
@@ -297,10 +298,11 @@ function mel_pp_layout($e, $p)
 }
 
 // The page of the shelves of layout $l in its window (MelKitScroll): the shelves one under the other ($stack of
-// mel_oc_stack) under a blank as high as the head, l under it (mel_pp_shelf_page). At the stop of shelf s the window
-// from the top of the head of the first, the page up so the head of s is there; its bottom under the head of the next
-// shelf (it peeks), or l under the strip of the last. The stops: the first screen (the head, no cell in focus: as the
-// first shelf), then the shelves.
+// mel_oc_stack) under a blank as high as the head, l under it (mel_pp_shelf_page). The stops: the first screen (the head
+// of the person over the window, no cell in focus) - the window from the top of the head of the first shelf, its bottom
+// under the head of the next (it peeks), or l under the strip of the last; then a stop for each shelf as a row of
+// posters of the own card (mel_oc_stops: the head of the work in focus over the window, owner 19.12.2026). The page
+// as high as the bottom of the window at any stop.
 /**
  * @param MelPpLayout $l
  * @param MelOcStack $stack
@@ -309,29 +311,18 @@ function mel_pp_layout($e, $p)
 function mel_pp_scroll($l, $stack)
 {
     list($hh) = mel_oc_row_hd_h();
-    $top = MelKit::grid_line('wide', 'top');
     $off = $l['hh'] + MEL_K_GAP_L;
     $at = $stack['at'];
     $ids = array_keys($at);
-    $y0 = $ids ? $at[$ids[0]]['y'] : $top;
-    $rows = array();
-    foreach ($ids ? $ids : array('') as $i => $id)
-    {
-        $stop = $id === '' ? 0 : $at[$id]['y'] - $y0;
-        $end = $id === '' ? $y0 : (isset($ids[$i + 1]) ? $at[$ids[$i + 1]]['y'] + $hh : $at[$id]['sy'] +
-            $l['strips'][$id]['ch'] + MEL_K_GAP_L);
-        $rows[] = array($stop, $y0 + $off, $end + $off - $stop);
-    }
-    if ($ids)
-        array_unshift($rows, $rows[0]);
-    $sc = array('h' => 1080, 'stops' => array(), 'tops' => array(), 'clips' => array());
-    foreach ($rows as $r)
-    {
-        $sc['stops'][] = $r[0];
-        $sc['tops'][] = $r[1];
-        $sc['clips'][] = $r[2];
-    }
-    $sc['h'] = max(1080, $sc['stops'][count($sc['stops']) - 1] + 1080);
+    $y0 = $ids ? $at[$ids[0]]['y'] : MelKit::grid_line('wide', 'top');
+    $end = isset($ids[1]) ? $at[$ids[1]]['y'] + $hh : ($ids ? $at[$ids[0]]['sy'] + $l['strips'][$ids[0]]['ch'] +
+        MEL_K_GAP_L : $y0);
+    $sc = mel_oc_stops($stack, $off);
+    $sc['tops'][0] = $y0 + $off;
+    $sc['clips'][0] = $end + $off;
+    // The page as low as the bottom of the window at each stop (the strip of the last shelf whole under the line bottom).
+    foreach ($sc['stops'] as $i => $stop)
+        $sc['h'] = max($sc['h'], $stop + $sc['clips'][$i]);
     return $sc;
 }
 
@@ -456,8 +447,8 @@ function mel_pp_offs($l, $pos)
     return $pos;
 }
 
-// The stop of the window of layout $l at place $pos (mel_pp_scroll): the first screen 0, the shelf of the work after
-// it.
+// The stop of the window of layout $l at place $pos (mel_pp_scroll): the first screen 0 (no works yet too: the place
+// kept for when they come), the shelf of the work after it.
 /**
  * @param MelPpLayout $l
  * @param MelPpPos $pos
@@ -465,7 +456,7 @@ function mel_pp_offs($l, $pos)
  */
 function mel_pp_stop($l, $pos)
 {
-    return $pos['z'] === 'head' ? 0 : mel_pp_shelf_of($l, $pos['k']) + 1;
+    return $pos['z'] === 'w' && $l['state'] === 'ok' ? mel_pp_shelf_of($l, $pos['k']) + 1 : 0;
 }
 
 // --- The screen.
@@ -617,6 +608,40 @@ function mel_pp_shelf_page($e, $p, $l, $pos)
         array_merge(array('l'), $l['gaps']) : 'l', 'blocks' => $blocks)), 'scroll');
 }
 
+// The tile of the work in focus at place $pos of person $p, whose head and background are over its shelf (the own card
+// of a row of posters, mel_oc_ri_page, mel_oc_tile_bg): null on the first screen and with no person.
+/**
+ * @param MelCmPerson|null $p
+ * @param MelPpPos $pos
+ * @return MelCatTile|null
+ */
+function mel_pp_tile($p, $pos)
+{
+    return $pos['z'] === 'w' && $p && isset($p['works'][$pos['k']]) ? $p['works'][$pos['k']]['tile'] : null;
+}
+
+// What the first screen alone shows at place $pos, the children of the panel "first" over the window: the head of
+// the person (mel_pp_head_page) with no work in focus (mel_pp_tile: the first screen, the person not here yet), none
+// on the shelves.
+/**
+ * @param MelPpEntry $e
+ * @param MelCmPerson|null $p
+ * @param MelPpLayout $l
+ * @param MelPpPos $pos
+ * @return list<MelGcComp>
+ */
+function mel_pp_first($e, $p, $l, $pos)
+{
+    if (mel_pp_tile($p, $pos) !== null)
+        return array();
+    $hd = mel_pp_head_page($e, $p, $l);
+    return $hd['defs'];
+}
+
+// The screen of person $p at place $pos, as the own card at a row of posters (mel_oc_window): the background of the
+// work in focus under all (the panel "bg", mel_oc_tile_bg; none on the first screen), the shelves in their window,
+// the head of the person over it on the first screen ("first", mel_pp_first), the head of the work in focus over the
+// window (mel_oc_ri_page, its places empty on the first screen).
 /**
  * @param MelPpEntry $e
  * @param MelCmPerson|null $p
@@ -626,14 +651,18 @@ function mel_pp_shelf_page($e, $p, $l, $pos)
  */
 function mel_pp_window($e, $p, $l, $pos)
 {
+    $t = mel_pp_tile($p, $pos);
     $pg = mel_pp_shelf_page($e, $p, $l, $pos);
-    $hd = mel_pp_head_page($e, $p, $l);
+    $ri = mel_oc_ri_page($t, $e['ui']);
+    $d = array_merge(array(
+        mel_oc_layer('bg', mel_oc_tile_bg($t)),
+        MelKit::scroll($l['scroll'], mel_pp_stop($l, $pos), $pg['defs']),
+        mel_oc_layer('first', mel_pp_first($e, $p, $l, $pos))), $ri['defs']);
     return array(
         GCompWindowDef::background_color => 'rgb(0,0,0)',
         GCompWindowDef::background_url => null,
         GCompWindowDef::async_loading_background => true,
-        GCompWindowDef::comp_defs => array_merge(array(MelKit::scroll($l['scroll'], mel_pp_stop($l, $pos), $pg['defs'])),
-            $hd['defs']),
+        GCompWindowDef::comp_defs => $d,
         GCompWindowDef::ui_state => null,
         GCompWindowDef::not_loaded_background_url => null,
         GCompWindowDef::playback_bg_alpha => -1,
@@ -802,8 +831,9 @@ function mel_pp_next($l, $pos, $d)
 
 // The changes from $old to $new, as the screen at $new draws them: of each shelf its strip (mel_oc_strip_step: the
 // panel, the ring, the window of its cells, the titles of the cells of the old and the new focus), its head as the
-// focus comes or goes (its hint); the window moved to
-// the stop of $new (the first screen and the first shelf: one place).
+// focus comes or goes (its hint); the window moved to the stop of $new; with another work in focus its head
+// (mel_oc_ri_changes) and its background (mel_oc_tile_bg), in the same call as the shelf moves; the head of the person
+// off or on (mel_pp_first) as the work in focus goes or comes.
 /**
  * @param MelPpEntry $e
  * @param MelCmPerson $p
@@ -834,6 +864,17 @@ function mel_pp_changes($e, $p, $l, $old, $new)
         $ch[] = mel_gc_change('view', $view, GCOMP_TRANSITION_DEFAULT);
         $ch[] = mel_gc_change('page', $page, GCOMP_TRANSITION_DEFAULT);
     }
+    $ot = mel_pp_tile($p, $old);
+    $nt = mel_pp_tile($p, $new);
+    if ($nt !== $ot)
+    {
+        $ch = array_merge($ch, mel_oc_ri_changes($nt, $e['ui']));
+        $bg = mel_oc_tile_bg($nt);
+        if ($bg !== mel_oc_tile_bg($ot))
+            $ch[] = mel_gc_change('bg', null, GCOMP_TRANSITION_NONE, $bg);
+    }
+    if (($nt === null) !== ($ot === null))
+        $ch[] = mel_gc_change('first', null, GCOMP_TRANSITION_NONE, mel_pp_first($e, $p, $l, $new));
     return $ch;
 }
 
