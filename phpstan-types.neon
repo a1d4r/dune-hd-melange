@@ -666,6 +666,7 @@ parameters:
                 tail?: bool,
                 fixed?: bool,
                 edge?: 'place',
+                cell?: string,
                 ring?: list<string>,
                 over?: list<string>,
                 label_base?: int,

@@ -4,6 +4,8 @@
 // API, no log, no state.
 // Types in the PHPDoc (MelRow and others): phpstan-types.neon of the repository.
 
+require_once dirname(__FILE__) . '/font_w.php';
+
 // Characters of a joined list (trackers, languages) on a screen, before wrapping.
 define('MEL_TEXT_MAX', 300);
 // A bit rate above this (bit/s) is not believed.
@@ -41,8 +43,7 @@ define('MEL_DIALOG_BTN_W', 13000);
 // $dots: with "..." after them. MEL_DIALOG_LINE at most, and their advances
 // (mel_gc_glyph, no margin: it is in the limit) not over MEL_DIALOG_LINE_W:
 // wide letters fill the line sooner (59 Cyrillic ones with quotes were cut,
-// device 27.11.2026). By characters alone where gcomps.php is not loaded
-// (the settings page, bg/).
+// device 27.11.2026).
 /**
  * @param string $s
  * @param bool $dots
@@ -51,8 +52,6 @@ define('MEL_DIALOG_BTN_W', 13000);
 function mel_dialog_fit($s, $dots = false)
 {
     $max = MEL_DIALOG_LINE - ($dots ? 3 : 0);
-    if (!function_exists('mel_gc_glyph'))
-        return $max;
     $w = $dots ? 3 * mel_gc_glyph('.') : 0;
     foreach (preg_split('//u', mb_substr($s, 0, $max, 'UTF-8'), -1, PREG_SPLIT_NO_EMPTY) as $i => $c)
     {

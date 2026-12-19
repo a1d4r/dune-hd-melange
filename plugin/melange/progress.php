@@ -3,8 +3,10 @@
 // the tiles of the catalog and the tab "TV" and the text of the line of the info panel (mel_pg_info_text; the line itself:
 // mel_catv_hist_row of view_catalog_info.php). Read only of the history (history.php has the rules); the pairs card ->
 // IMDb / TMDB of the tiles: links.php. Needs history.php, links.php (mel_pg_tile_cards), main.php (mel_log, mel_tr,
-// mel_write_file, MEL_SUP_ID, MEL_DUNE_ID), common.php (mel_fw_r), gcomps.php (mel_gc_sum), view_catalog.php
+// mel_write_file, MEL_SUP_ID, MEL_DUNE_ID), common.php (mel_fw_r), font_w.php (mel_gc_sum), view_catalog.php
 // (MEL_CATV_RATE_PX), view_card.php (mel_oc_day).
+
+require_once dirname(__FILE__) . '/font_w.php';
 
 // The state is checked against the files once a second at most: r25 asks ~28 rows a screen.
 define('MEL_PG_SIG_S', 1.0);
