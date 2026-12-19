@@ -2208,10 +2208,14 @@ function mel_gc_color_keys()
  */
 function mel_gc_sort_keys()
 {
-    return array('aio' => array(GUI_EVENT_KEY_A_RED, 'red'),
+    $keys = array('aio' => array(GUI_EVENT_KEY_A_RED, 'red'),
         'seeds' => array(GUI_EVENT_KEY_B_GREEN, 'green'),
         'size' => array(GUI_EVENT_KEY_C_YELLOW, 'yellow'),
         'date' => array(GUI_EVENT_KEY_D_BLUE, 'blue'));
+    $out = array();
+    foreach (mel_sort_keys() as $k)
+        $out[$k] = $keys[$k];
+    return $out;
 }
 
 // The action of sort $k (a key of mel_gc_sort_keys) of the list of rid $rid, of its colour key and of its item of the
