@@ -84,7 +84,7 @@ export function setupHome(page: Page, aio: Pick<Aio, "creates" | "hasConf" | "se
     setRow("voices", jr === "" ? "warn" : "ok", jr !== "" ? jr : texts.ownJacred);
     // Never the login and password typed in the address (login:password@host): as mel_ts_userinfo (common.php).
     const ts = tsUserinfo(value(ID.ts))[0];
-    setRow("torr", watch === VALUE.p2p ? "ok" : "", (ts !== "" ? ts : texts.tsDune) + (watch === VALUE.debrid ? " · " + texts.tsSpare : ""));
+    setRow("torr", watch === VALUE.p2p ? "ok" : "", (ts !== "" ? ts : texts.tsDune) + (watch === VALUE.debrid ? " · " + texts.tsOptional : ""));
     const names = servers();
     setRow("dl", names.length ? "ok" : "", names.length ? names.join(", ") : texts.noServers);
     // No dot: only the value (a wrong one as on, as PHP).

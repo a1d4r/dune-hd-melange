@@ -11,7 +11,7 @@ function mel_cgi_home_texts()
         'needKey' => mel_cgi_l('нужен ключ', 'a key is needed'), 'needLink' => mel_cgi_l('нужна ссылка', 'a link is needed'),
         'needAddress' => mel_cgi_l('нужен адрес', 'an address is needed'),
         'viaTs' => mel_cgi_l('через TorrServer', 'via TorrServer'), 'tsDune' => mel_cgi_l('Приложение на Дюне', 'The app on the Dune'),
-        'tsSpare' => mel_cgi_l('по выбору', 'by choice'), 'noServers' => mel_cgi_l('Не настроено', 'Not set up'),
+        'tsOptional' => mel_cgi_l('по выбору', 'by choice'), 'noServers' => mel_cgi_l('Не настроено', 'Not set up'),
         'ownJacred' => mel_cgi_l('Свой JacRed', 'Own JacRed'), 'ownAioServer' => mel_cgi_l('свой сервер', 'own server'),
         'logoOn' => mel_cgi_l('Логотип вместо названия', 'Logo in place of the title'),
         'logoOff' => mel_cgi_l('Название текстом', 'Title as text'),
@@ -129,7 +129,7 @@ function mel_cgi_rows($v)
             $host !== '' ? $host : $t['ownAioServer']),
         'voices' => array($jr === '' ? 'warn' : 'ok', $jr !== '' ? $jr : $t['ownJacred']),
         'torr' => array($w === MEL_MODE_P2P ? 'ok' : '', ($ts !== '' ? $ts : $t['tsDune']) .
-            ($w === MEL_MODE_DEBRID ? ' · ' . $t['tsSpare'] : '')),
+            ($w === MEL_MODE_DEBRID ? ' · ' . $t['tsOptional'] : '')),
         'dl' => array($names ? 'ok' : '', $names ? implode(', ', $names) : $t['noServers']),
         'adv' => array('none', ''),
         'rows' => array('none', mel_cgi_l('Какие показывать и в каком порядке', 'Which to show and in what order')),
@@ -219,7 +219,8 @@ function mel_cgi_home($v)
             $val = mel_cgi_h($rows[$id][1]);
             if ($id === 'adv')
                 $val = '<span class="xn xt">' . mel_cgi_l('Торренты выключены', 'Torrents are off') . '</span>';
-            $cls = array('cfg' => ' xm', 'voices' => ' xr');
+            // Classes x*: the legend at the top of cgi/settings.php.
+            $cls = array('cfg' => ' xm', 'voices' => ' xr', 'torr' => ' xh', 'dl' => ' xh');
             $out .= mel_cgi_row($id, $rows[$id][0], $scr[$id], $val, $id === 'speed' ? ' hidden' : '',
                 isset($cls[$id]) ? $cls[$id] : '', $id === 'src' && mel_cgi_src_more($v) !== '' ? ' data-fixed="1"' : '');
         }

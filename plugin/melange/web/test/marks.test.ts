@@ -105,7 +105,7 @@ describe("errors lead to the field", () => {
     const before = focused(page);
     page.replies.push(json({ ok: false, errors: [{ msg: "Торренты: нет такого ответа", field: "no_torrents" }] }));
     await save(page);
-    const card = page.doc.querySelector('label[for="nt1"]')!;
+    const card = page.doc.querySelector('label[for="ntallow"]')!;
     expect([card.closest("." + CLS.bad) !== null, hash(), focused(page)]).toEqual([true, "#adv", before]);
   });
 

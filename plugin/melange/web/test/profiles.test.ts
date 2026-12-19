@@ -36,7 +36,7 @@ const field = (page: Page, id: string) => page.el<HTMLInputElement>(id).value;
 const follow = (page: Page, el: HTMLElement) => el.dispatchEvent(new page.win.MouseEvent("click", { bubbles: true, cancelable: true }) as unknown as Event);
 // The selectors of the CSS rule that hides by the answers (one rule, one line).
 const hiders = () =>
-  readFileSync(import.meta.dir + "/../../cgi/settings.css", "utf8").split("\n").find((line) => line.includes("#nt2:checked~* .xa"))!
+  readFileSync(import.meta.dir + "/../../cgi/settings.css", "utf8").split("\n").find((line) => line.includes("#ntdeny:checked~* .xa"))!
     .replace(/\{.*/, "").split(",");
 const hidden = (el: Element) => hiders().some((selector) => el.matches(selector));
 

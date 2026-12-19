@@ -800,8 +800,8 @@ function mel_setup_fail_read()
     foreach (array('msg', 'log') as $k)
     {
         $v = isset($j[$k]) && is_string($j[$k]) ? trim((string) preg_replace('/[\x00-\x1F\x7F]+/', ' ', mel_utf8($j[$k]))) : '';
-        // msg goes to the window.
-        $r[$k] = mb_substr($k === 'msg' ? mel_no_tr_key($v) : $v, 0, 300, 'UTF-8');
+        // msg goes to the window; log is masked and cut by mel_reply_for_log.
+        $r[$k] = $k === 'msg' ? mb_substr(mel_no_tr_key($v), 0, 300, 'UTF-8') : $v;
     }
     return $r;
 }

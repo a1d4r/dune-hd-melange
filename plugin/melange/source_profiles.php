@@ -91,7 +91,7 @@ function mel_profile_ok($p, $s)
     $tpl = $old ? ($cell && !$in_use ? $cell['tpl'] : null) : (isset($p['tpl']) ? $p['tpl'] : null);
     if (!($mode === MEL_MODE_P2P ? mel_tpl_p2p($tpl) : mel_tpl_debrid($tpl)))
         $tpl = $mode === MEL_MODE_P2P ? $s['aio_tpl_p2p'] : $s['aio_tpl'];
-    $conf = $old ? $cell : (isset($p['conf']) ? mel_aio_conf($b, $p['conf']) : null);
+    $conf = $old ? $cell : (isset($p['conf']) ? mel_aio_conf($b, $p['conf'], $mode) : null);
     $keys = array();
     foreach (array('rd_key' => 'rd', 'tb_key' => 'tb') as $k => $what)
         $keys[$k] = array_key_exists($k, $p) ? mel_key_ok($what, $p[$k]) : $s[$k];
