@@ -60,7 +60,7 @@ function mel_catv_range($url, $from)
     if ($list)
     {
         $rid = mel_catv_rid($list['st']['row']);
-        $out_of_time = mel_catv_fill($list, $rid, $from + 1, MEL_CATV_GRID_S, microtime(true)) === 'out of time';
+        $out_of_time = mel_catv_fill($list, $rid, $from + 1, MEL_CATV_GRID_S, mel_now()) === 'out of time';
         $lang = mel_catv_ui_lang();
         foreach (array_slice($list['tiles'], $from, MEL_CATV_GRID_PORTION) as $t)
             $items[] = mel_catv_grid_item($rid, $t, $lang);
@@ -277,7 +277,7 @@ function mel_catv_all_pane($rows, $dup, $sel_state, $url, $timer_ms = 0)
  */
 function mel_catv_all_view($url, $sel_state)
 {
-    $start = microtime(true);
+    $start = mel_now();
     $lang = mel_catv_lang();
     MelCat::$lang = $lang;
     $list = mel_catv_all_list($url, true);
@@ -335,7 +335,7 @@ function mel_catv_all_view($url, $sel_state)
     else
         unset(MelCat::$all_stubs[$rid]);
     mel_log(sprintf('catalog: show all: %d tiles, %d rows%s, %.0f ms', $n, count($rows), $end ? ', the end' : ($failed ? ', failed' : ''),
-        (microtime(true) - $start) * 1000));
+        (mel_now() - $start) * 1000));
     return mel_catv_all_pane($rows, $dup, $sel_state, $url, $dup !== null ? MEL_CATV_ALL_TICK_MS : 0);
 }
 
@@ -358,7 +358,7 @@ function mel_catv_all_view($url, $sel_state)
  */
 function mel_catv_all_rows($url, $ids)
 {
-    $start = microtime(true);
+    $start = mel_now();
     $list = mel_catv_all_list($url, false);
     // Restored from a copy older than MEL_CAT_STATE_TTL: mel_cat_more would begin it anew, its first page
     // after the tiles on the screen, the titles again. As with no listing.
@@ -418,7 +418,7 @@ function mel_catv_all_rows($url, $ids)
         }
         if ($n > $was)
             mel_log(sprintf('catalog: show all: rows: %d tiles, %d new%s, %.0f ms', $n, $n - $was, $end ? ', the end' : '',
-                (microtime(true) - $start) * 1000));
+                (mel_now() - $start) * 1000));
     }
     $out = array_merge($out, $bad);
     // No id at all: a row the screen does not have, the shell drops it.

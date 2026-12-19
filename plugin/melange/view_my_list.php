@@ -699,7 +699,7 @@ function mel_mlv_tick($url)
  * @param string $id
  * @return string|null
  */
-function mel_mlv_key_of($id)
+function mel_ml_key_of_id($id)
 {
     list(, $x) = mel_catv_id_mode($id);
     $p = MEL_ML_RID . ':';
@@ -716,7 +716,7 @@ function mel_mlv_key_of($id)
  */
 function mel_mlv_enter($id, $lang)
 {
-    $key = mel_mlv_key_of($id);
+    $key = mel_ml_key_of_id($id);
     if ($key === null)
         return null;
     $e = mel_mlv_entry($key);
@@ -821,7 +821,7 @@ function mel_mlv_menu_items($id, $from, $lang)
             GuiMenuItemDef::icon_url => MEL_CATV_ICONS . (mel_fw_r() >= 25 ? 'recent_small.png' : 'return_small.png'),
             GuiMenuItemDef::action => mel_input('cat_unhide', array('from' => $from)))) : array();
     }
-    if (!($sc && $sc[0] === MEL_MLV_LIST) && mel_mlv_key_of($id) === null)
+    if (!($sc && $sc[0] === MEL_MLV_LIST) && mel_ml_key_of_id($id) === null)
         return array();
     return array(array(
         GuiMenuItemDef::caption => mel_tr($lang, 'ml_import'),

@@ -1949,6 +1949,16 @@ function mel_catv_tab_empty($tab, $lang, $retry)
     return mel_catv_row_defs($list, $lang, array($item));
 }
 
+// The from of the actions of the results of search $id: their screen "results:<id>", a new search replaces them.
+/**
+ * @param string $id
+ * @return string
+ */
+function mel_catv_results_from($id)
+{
+    return 'results:' . $id;
+}
+
 // The results of search $id: its rows of memory. One of no tile, not at its end (mel_catv_list_cut) is filled first, as the search fills its rows (MEL_CATV_ROW_TILES), all in MEL_CATV_OPEN_MAX_S; none came
 // - one tile "empty" or "did not load" (ENTER: the screen anew, asked again).
 /**
@@ -1961,7 +1971,7 @@ function mel_catv_results_view($id, $sel_state)
     $lang = mel_catv_lang();
     MelCat::$lang = $lang;
     $defs = array();
-    $start = microtime(true);
+    $start = mel_now();
     foreach (isset(MelCat::$searches[$id]) ? MelCat::$searches[$id] : array() as $rid)
     {
         if (!isset(MelCat::$lists[$rid]))
@@ -1979,7 +1989,8 @@ function mel_catv_results_view($id, $sel_state)
         return mel_lines_view(array(mel_expired_item()));
     }
     // The search key of the results keeps their screen "results:<id>" as its from (a new search replaces them).
-    return mel_screen_keys(mel_catv_rows_view($defs, $sel_state, "results:$id"), "results:$id");
+    $from = mel_catv_results_from($id);
+    return mel_screen_keys(mel_catv_rows_view($defs, $sel_state, $from), $from);
 }
 
 /**
@@ -2214,23 +2225,25 @@ function mel_catv_add(&$list, $res)
 }
 
 // The next pages of the listing $list of $rid, up to $want tiles or its end, within $budget s
-// from $start; the listing goes to memory page by page, so a repeat of a call cancelled is at
-// once. -> '', the error of a page, or 'out of time'.
+// from $start (less than $min s left: no request; the search of the catalog has its own budget and threshold); the
+// listing goes to memory page by page, so a repeat of a call cancelled is at once. -> '', the error of a page, or
+// 'out of time'.
 /**
  * @param MelCatList $list
  * @param string $rid
  * @param int $want
  * @param float $budget
  * @param float $start
+ * @param float $min
  * @param-out MelCatList $list
  * @return string
  */
-function mel_catv_fill(&$list, $rid, $want, $budget, $start)
+function mel_catv_fill(&$list, $rid, $want, $budget, $start, $min = MEL_CATV_MIN_S)
 {
     while (count($list['tiles']) < $want && $list['st']['end'] === '')
     {
-        $left = $budget - (microtime(true) - $start);
-        if ($left < MEL_CATV_MIN_S)
+        $left = $budget - (mel_now() - $start);
+        if ($left < $min)
             return 'out of time';
         $res = mel_cat_more($list['st'], $left);
         mel_catv_add($list, $res);
@@ -2653,7 +2666,7 @@ function mel_catv_src($in)
     $t = mel_catv_tile_of($id, mel_catv_in($in, 'from'));
     if (!$t || mel_cm_id($t) === '')
         return mel_error('cat_outdated');
-    $k = mel_mlv_key_of($id);
+    $k = mel_ml_key_of_id($id);
     $e = $k !== null ? mel_mlv_entry($k) : null;
     $mid = mel_catv_card_mid($id);
     $dune = $e && $e['dune_id'] !== '' ? $e['dune_id'] : mel_cp_card_known($t, $mid);
@@ -2927,14 +2940,19 @@ function mel_catv_search_run($q, $from)
         return null;
     MelCat::$last_q = $q;
     $lang = mel_catv_lang();
-    $start = microtime(true);
-    $found = mel_cat_search($q, array('movie' => mel_catv_tab_name('movie', $lang), 'series' => mel_catv_tab_name('series', $lang)));
+    $start = mel_now();
     $sid = substr(mel_rid(), 0, 8);
     $rids = array();
     $failed = false;
     $whole = false;
-    foreach ($found as $f)
+    // As mel_cat_search of e59450db: each type from its first page to a full row (MEL_CATV_ROW_TILES) or the end,
+    // movie then series, in MEL_CAT_SEARCH_WAIT from the start of the search with MEL_CAT_SEARCH_MIN_S left to ask.
+    foreach (array('movie', 'series') as $type)
     {
+        $found = mel_cat_search($q, array($type => mel_catv_tab_name($type, $lang)));
+        if (!isset($found[$type]))
+            continue;
+        $f = $found[$type];
         $res = $f['res'];
         $failed = $failed || $res['err'] !== '';
         if (!$res['tiles'])
@@ -2943,10 +2961,10 @@ function mel_catv_search_run($q, $from)
         $st['row']['sid'] = $sid;
         $rid = mel_catv_rid($st['row']);
         $list = mel_catv_list($st, $res['tiles'], $res['stale']);
-        // Pages further on until a full row (MEL_CATV_ROW_TILES) or the end, within the opening; as the results screen.
+        // Pages further on until a full row (MEL_CATV_ROW_TILES) or the end; the search budget and threshold.
         if ($res['err'] === '' && !$res['stale'] && $list['st']['end'] === '' && count($list['tiles']) < MEL_CATV_ROW_TILES)
         {
-            $err = mel_catv_fill($list, $rid, MEL_CATV_ROW_TILES, MEL_CATV_OPEN_MAX_S, $start);
+            $err = mel_catv_fill($list, $rid, MEL_CATV_ROW_TILES, MEL_CAT_SEARCH_WAIT, $start, MEL_CAT_SEARCH_MIN_S);
             if ($err !== '' && $err !== 'out of time')
             {
                 $res['err'] = $err;

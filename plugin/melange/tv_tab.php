@@ -55,6 +55,9 @@ define('MEL_TV_ROWS_S', 5.0);
 define('MEL_TV_TILES_FILE', 'tv_tiles.json');
 // In data_dir: what the timer last built the EPF with (mel_tv_timer_state), kept over a restart of php_server.
 define('MEL_TV_TIMER_FILE', 'tv_timer_state');
+// In data_dir: the update_action failed to write the files whole; the next tick builds and flags again until a
+// successful one (mel_tv_update, mel_tv_timer).
+define('MEL_TV_TIMER_DIRTY_FILE', 'tv_timer_dirty');
 
 class MelTv
 {
@@ -659,6 +662,18 @@ function mel_tv_menu_put($flash, $lang, $epfs)
     return $json === '' ? 'failed' : mel_tv_put($f, $json);
 }
 
+// The menu file of the flash is the one mel_tv_menu_put writes for $lang (not when the sub-items are off).
+/**
+ * @param string $lang
+ * @return bool
+ */
+function mel_tv_menu_same($lang)
+{
+    $d = mel_tv_dirs();
+    $json = mel_tv_menu_json($lang);
+    return $json !== '' && mel_tv_same("{$d['flash']}/" . MEL_TV_MENU_FILE, $json);
+}
+
 // interface_language as it came, to the log: its form is not proven.
 /**
  * @param stdClass $in
@@ -695,8 +710,19 @@ function mel_tv_update($in)
     $res = mel_tv_write($lang, $new, false, $menu, $ok);
     mel_log(sprintf('%s%s, %.0f ms', $what, $res, (microtime(true) - $t0) * 1000));
     // The timer's state after the write: the timer builds only while the files differ from it (mel_tv_timer).
-    if ($ok && mel_data_dir() !== '')
-        mel_write_file(mel_data_dir() . '/' . MEL_TV_TIMER_FILE, mel_tv_timer_state($lang));
+    if (mel_data_dir() !== '')
+    {
+        if ($ok)
+        {
+            mel_write_file(mel_data_dir() . '/' . MEL_TV_TIMER_FILE, mel_tv_timer_state($lang));
+            $df = mel_data_dir() . '/' . MEL_TV_TIMER_DIRTY_FILE;
+            clearstatcache();
+            if (is_file($df))
+                unlink($df);
+        }
+        else
+            mel_write_file(mel_data_dir() . '/' . MEL_TV_TIMER_DIRTY_FILE, '1');
+    }
     // The shell takes rows_menu_config.json of the sub-items by its mtime, as of Global TV: no menu read anew for them. The
     // item MELANGE of the top menu (the switch, topmenu.php): its chain before status, only when it wants an action.
     $move = mel_tm_mig_go();
@@ -871,17 +897,13 @@ function mel_tv_refresh($limit)
     if ($held !== '')
     {
         // Copies over MEL_CAT_KEEP go when read, here too: their rows leave the EPF at the timer's next build.
-        $fm = mel_cat_cache_path(MEL_CAT_MANIFEST_KEY);
-        $had = is_file($fm);
-        $copy = mel_cat_manifest_copy();
-        if ($had && !$copy['rows'])
+        // By mtime without a prune first: mel_cat_cache_path would take them away before the probe.
+        if (mel_cat_cache_expired(MEL_CAT_MANIFEST_KEY))
             MelTv::$expired_copies++;
+        $copy = mel_cat_manifest_copy(true);
         foreach (mel_tv_rows($copy['rows'], Mel::$settings['cat_rows']) as $row)
-        {
-            $f = mel_cat_cache_path(mel_cat_page_key($row, 0));
-            if (is_file($f) && !mel_cat_page_cached($row, 0))
+            if (mel_cat_cache_expired(mel_cat_page_key($row, 0)))
                 MelTv::$expired_copies++;
-        }
         MelTv::$quiet = false;
         return "{$ts}$held, nothing asked";
     }
@@ -1028,10 +1050,12 @@ function mel_tv_timer($in)
         $expired = MelTv::$expired_copies;
     }
     $sf = mel_data_dir() . '/' . MEL_TV_TIMER_FILE;
+    $df = mel_data_dir() . '/' . MEL_TV_TIMER_DIRTY_FILE;
     clearstatcache();
     $was = mel_data_dir() !== '' && is_file($sf) ? strval(file_get_contents($sf, false, null, 0, 1024)) : '';
+    $dirty = mel_data_dir() !== '' && is_file($df);
     $why = $new > 0 ? "new copies $new" : ($expired > 0 ? "expired copies $expired" :
-        ($was === '' ? 'no state' : ($state !== $was ? 'state changed' : '')));
+        ($was === '' ? 'no state' : ($state !== $was ? 'state changed' : ($dirty ? 'the files not written' : ''))));
     if ($why === '')
     {
         mel_log(sprintf('%s %s: %s; nothing to do, %.0f ms', $what, $lang, $asked, (microtime(true) - $t0) * 1000));
@@ -1044,10 +1068,20 @@ function mel_tv_timer($in)
         if (!mel_tv_shown_same($epf, $json))
             $changed[] = $epf;
     }
+    // After a flag the update_action did not write the files whole: the EPF may match its build while the menu of the
+    // flash did not go (rows_menu_config.json a folder, the flash full): the flag again.
+    if ($dirty && !mel_tv_sub_off() && !mel_tv_menu_same($lang))
+        $changed[] = 'menu';
     // Only when the files matched: changed files stay for the update_action to write (and save the state after a
     // successful write, mel_tv_update); a failed write flags again at the next tick.
     if ($jsons !== null && !$changed && $state !== $was && mel_data_dir() !== '')
         mel_write_file($sf, $state);
+    if ($jsons !== null && !$changed && mel_data_dir() !== '' && $dirty)
+    {
+        clearstatcache();
+        if (is_file($df))
+            unlink($df);
+    }
     mel_log(sprintf('%s %s: %s; %s, the file %s, %.0f ms', $what, $lang, $asked, $why,
         $changed ? 'changed (' . implode(', ', $changed) . ')' : 'the same', (microtime(true) - $t0) * 1000));
     if ($changed)
