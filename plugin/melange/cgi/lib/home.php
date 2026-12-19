@@ -208,6 +208,16 @@ function mel_cgi_home($v)
         $out .= '<p data-st="' . $k . '"' . ($k === $st ? '' : ' hidden') . '>' . $x . '</p>';
     $out .= '</div></div>';
     $rows = mel_cgi_rows($v);
+    // Per line by id: a value of its own (adv: the radios of the torrents), an attribute (speed: hidden until the
+    // script; src: the fixed line with two sources or more) and more classes (the legend at the top of cgi/settings.php).
+    $more = array(
+        'src' => array('vattr' => mel_cgi_src_more($v) !== '' ? ' data-fixed="1"' : ''),
+        'cfg' => array('cls' => ' xm'),
+        'voices' => array('cls' => ' xr'),
+        'torr' => array('cls' => ' xh'),
+        'dl' => array('cls' => ' xh'),
+        'adv' => array('val' => '<span class="xn xt">' . mel_cgi_l('Торренты выключены', 'Torrents are off') . '</span>'),
+        'speed' => array('attr' => ' hidden'));
     $groups = array(mel_cgi_l('Просмотр', 'Watching') => array('src', 'cfg', 'voices', 'torr'),
         mel_cgi_l('Каталог', 'Catalog') => array('rows', 'look', 'hide'),
         mel_cgi_l('Ещё', 'More') => array('dl', 'adv', 'bak', 'speed', 'log', 'about'));
@@ -216,13 +226,11 @@ function mel_cgi_home($v)
         $out .= '<h3 class="gh">' . $h . '</h3><div class="list">';
         foreach ($ids as $id)
         {
-            $val = mel_cgi_h($rows[$id][1]);
-            if ($id === 'adv')
-                $val = '<span class="xn xt">' . mel_cgi_l('Торренты выключены', 'Torrents are off') . '</span>';
-            // Classes x*: the legend at the top of cgi/settings.php.
-            $cls = array('cfg' => ' xm', 'voices' => ' xr', 'torr' => ' xh', 'dl' => ' xh');
-            $out .= mel_cgi_row($id, $rows[$id][0], $scr[$id], $val, $id === 'speed' ? ' hidden' : '',
-                isset($cls[$id]) ? $cls[$id] : '', $id === 'src' && mel_cgi_src_more($v) !== '' ? ' data-fixed="1"' : '');
+            $x = isset($more[$id]) ? $more[$id] : array();
+            $out .= mel_cgi_row($id, $rows[$id][0], $scr[$id],
+                isset($x['val']) ? $x['val'] : mel_cgi_h($rows[$id][1]),
+                isset($x['attr']) ? $x['attr'] : '', isset($x['cls']) ? $x['cls'] : '',
+                isset($x['vattr']) ? $x['vattr'] : '');
         }
         $out .= '</div>';
     }
