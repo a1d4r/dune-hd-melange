@@ -2132,6 +2132,19 @@ function mel_catv_runtime($r, $lang)
     return implode(' ', $parts);
 }
 
+// The seasons of series tile $t as its facts show them in place of the runtime of an episode ("5 сезонов" of its seasons,
+// app_extras.seasons of mel_cat_tile), '' for none (a movie, a series with 0: its runtime stays).
+/**
+ * @param MelCatTile $t
+ * @param string $lang
+ * @return string
+ */
+function mel_catv_seasons($t, $lang)
+{
+    $n = $t['type'] === 'series' ? $t['seasons'] : 0;
+    return $n > 0 ? $n . ' ' . mel_gc_plural($lang, $n, 'card_seasons') : '';
+}
+
 // The genres of a tile as the lines show them: the compound genres of TMDB series short (the
 // server names them in Russian in any interface), with a capital, no repeat in another case,
 // the first 2.
@@ -2157,9 +2170,10 @@ function mel_catv_genres($t)
 }
 
 // The parts of the facts of a tile, of the panel and the grid alike: the ratings as array(kind,
-// name, value) ("kp", "КП", "7.7"; "imdb", "IMDb", "7.3"), KP first; the rest: "Сериал" for a series, year, runtime
-// (of an episode for a series: no word for it); the age ('' for none); the year and the runtime alone too (year, len:
-// the line of facts of the block C1, mel_catv_c1). Words of the server only, the empty ones left out.
+// name, value) ("kp", "КП", "7.7"; "imdb", "IMDb", "7.3"), KP first; the rest: "Сериал" for a series, year, the
+// seasons of a series (mel_catv_seasons), else the runtime (of an episode for a series: no word for it); the age ('' for
+// none); the year and that slot of the seasons or the runtime alone too (year, len: the line of facts of the block C1,
+// mel_catv_c1, and of a poster of the wall, mel_cv_cat_desc). Words of the server only, the empty ones left out.
 /**
  * @param MelCatTile $t
  * @param string $lang
@@ -2173,16 +2187,18 @@ function mel_catv_fact_parts($t, $lang)
     $rating = mel_cat_rate($t['imdbRating']);
     if ($rating !== '')
         $rates[] = array('imdb', mel_tr($lang, 'cat_rate_imdb'), $rating);
-    $len = mel_catv_runtime($t['runtime'], $lang);
+    $len = mel_catv_seasons($t, $lang);
+    if ($len === '')
+        $len = mel_catv_runtime($t['runtime'], $lang);
     $rest = array_filter(array($t['type'] === 'series' ? mel_tr($lang, 'cat_kind_series') : '', $t['year'], $len), 'strlen');
     return array('rates' => $rates, 'rest' => array_values($rest), 'age' => $t['age'], 'year' => $t['year'], 'len' => $len);
 }
 
 // The data of the block C1 (MelKit::facts) of tile $t in language $lang - of the info panel, the own card and the head
 // of a poster alike (stage 9, round c6): the ratings and the age of mel_catv_fact_parts; the line of facts its year and
-// runtime (year, len), the genres and the country of mel_catv_genre_parts;
+// the seasons of a series, else the runtime (year, len), the genres and the country of mel_catv_genre_parts;
 // «В ролях» and the cast of the tile; its description. $over: what the caller knows better, over these (the own card:
-// the seasons, the countries and the cast of its meta), or adds (the panel of a known torrent: the line of TorrServer,
+// the description of its meta; the seasons of a series it counts in the tile, mel_oc_series_kit), or adds (the panel of a known torrent: the line of TorrServer,
 // foot and foot_icon; of a title on the disk: the line of the disk, disk).
 /**
  * @param MelCatTile $t
