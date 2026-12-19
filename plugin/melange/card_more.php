@@ -93,7 +93,7 @@ function mel_cm_more_put($kind, $key, $v, $ttl = MEL_CM_TTL, $keep = MEL_CM_MORE
         array_shift(MelCmMore::$cache[$kind]);
 }
 
-// $v for $kind $key kept (mel_cm_more_put) in its place, kept from now on for MEL_CM_TTL s; none kept - nothing.
+// $v for $kind $key kept (mel_cm_more_put): its place, time and ttl as they were; none kept - nothing.
 /**
  * @param string $kind
  * @param string $key
@@ -103,7 +103,7 @@ function mel_cm_more_put($kind, $key, $v, $ttl = MEL_CM_TTL, $keep = MEL_CM_MORE
 function mel_cm_more_set($kind, $key, $v)
 {
     if (isset(MelCmMore::$cache[$kind][$key]))
-        MelCmMore::$cache[$kind][$key] = array('t' => time(), 'ttl' => MEL_CM_TTL, 'v' => $v);
+        MelCmMore::$cache[$kind][$key]['v'] = $v;
 }
 
 // An error of mel_cat_get -> what the screen can do: later (no reply in time or not now: timeout,
@@ -453,7 +453,7 @@ function mel_cm_person_due($p, $type, $n)
 
 // The next page of the works of $type (movie, series) of person $tmdb in memory (MelCmMore) asked in $limit s at most
 // when it is due for the focus on place $n (mel_cm_person_due), its tiles in the person kept there (mel_cm_person_page,
-// mel_cm_more_set: MEL_CM_TTL from then). -> a request went (the screen reads the person anew: mel_cm_person); none -
+// mel_cm_more_set: the time kept as it was). -> a request went (the screen reads the person anew: mel_cm_person); none -
 // not due, or the person gone from memory (mel_cm_person asks it anew).
 /**
  * @param string $tmdb
