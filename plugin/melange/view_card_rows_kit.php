@@ -70,7 +70,23 @@ function mel_oc_row_k($s, $pos)
  */
 function mel_oc_row_off($s, $pos)
 {
-    return MelKit::strip_off($s, mel_oc_row_k($s, $pos), isset($pos['o'][$s['id']]) ? $pos['o'][$s['id']] : null);
+    $o = isset($pos['o'][$s['id']]) ? $pos['o'][$s['id']] : null;
+    return MelKit::strip_off($s, mel_oc_row_k($s, $pos), is_int($o) ? $o : null);
+}
+
+// Whether the cell at the left slot of strip $s with cell $k in focus at place $pos is the one on the screen: o of the
+// place (mel_oc_offs) - with none the card was made anew (gone of MelOc, a restart of php_server) and its screen came
+// back from the memory of the shell as it was left, no get_folder_view - or the one cell (MelKit::strip_off) the strip
+// can have there. Not known: the step sets its panel at the new place at once (mel_oc_strip_step, i null).
+/**
+ * @param MelKitStrip $s
+ * @param int $k
+ * @param MelOcPos $pos
+ * @return bool
+ */
+function mel_oc_off_sure($s, $k, $pos)
+{
+    return isset($pos['o']) || MelKit::strip_off($s, $k, 0) === MelKit::strip_off($s, $k, $s['n']);
 }
 
 // The cells $lo..$hi of the row of strip $s of card $c (index => item): a person (MelKit::person: the photo, else the initials, the
@@ -246,8 +262,9 @@ function mel_oc_rows($c, $l, $pos)
 }
 
 // The changes of the rows from place $old to $new: of each strip (mel_oc_strip_step: the panel, the ring, the window of
-// its cells; of a row of posters the titles of the cells of the old and the new focus), the head of the first row of a
-// movie as the first screen comes or goes (mel_oc_row_hd).
+// its cells; of a row of posters the titles of the cells of the old and the new focus; its left slot at $old not known,
+// mel_oc_off_sure: the panel anew), the head of the first row of a movie as the first screen comes or goes
+// (mel_oc_row_hd).
 /**
  * @param MelOcCard $c
  * @param MelOcNav $l
@@ -266,7 +283,8 @@ function mel_oc_rows_changes($c, $l, $old, $new)
         $cells = function ($lo, $hi) use ($c, $s, $k, $on) {
             return mel_oc_row_cells($c, $s, $lo, $hi, $k, $on);
         };
-        $was = array('i' => mel_oc_row_k($s, $old), 'on' => mel_oc_strip_on($l, $old) === $id,
+        $ok = mel_oc_row_k($s, $old);
+        $was = array('i' => mel_oc_off_sure($s, $ok, $old) ? $ok : null, 'on' => mel_oc_strip_on($l, $old) === $id,
             'off' => mel_oc_row_off($s, $old));
         $at = array('i' => $k, 'on' => $on, 'off' => mel_oc_row_off($s, $new));
         $ch = array_merge($ch, mel_oc_strip_step($s, $was, $at, $cells, mel_oc_row_kind($s) === 'poster' && $id !== 'w'));

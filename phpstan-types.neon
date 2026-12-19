@@ -821,8 +821,8 @@ parameters:
         MelCmPosters: 'array{sim: list<MelCatTile>, parts: list<MelCatTile>, cur: int, coll: string, wait: list<string>, st: array<string, string>, ms: int}'
         # The copies on the disk of an own card (mel_oc_lib, view_card_lib.php): the keys of MelOcNav, and the files of the episodes for the history.
         MelOcLib: 'array{lib: list<MelLibCopy>, hid: string, lib_eps: array<string, list<MelLibCopy>>, lib_y: string, lib_cur: array<string, string>, fix: array<string, array{int, int}|string>}'
-        # A place of the focus on the own card, in MelOcCard and in sel_state (mel_oc_pos, view_card.php); o, the cell at the left slot of each strip (MelKit::strip_off) - in MelOcCard alone, not in sel_state.
-        MelOcPos: 'array{z: string, b: int, p: int, s: int, e: int, r: array<string, int>, o?: array<string, int>}'
+        # A place of the focus on the own card, in MelOcCard and in sel_state (mel_oc_pos, view_card.php); o, the cell at the left slot of each strip by its id (MelKit::strip_off), of the row of the episodes "ep" by its season - in MelOcCard alone, not in sel_state.
+        MelOcPos: 'array{z: string, b: int, p: int, s: int, e: int, r: array<string, int>, o?: array<string, int|array<int, int>>}'
         # What the keys of the own card need of its layout (view_card.php).
         MelOcNav: 'array{kind: string, btns: list<array{kind: string, text: string, icon: string}>, scroll: MelKitScroll, off: int, zones: list<string>, tabs: MelKitSeasons|null, seasons: list<int>, ep: MelOcEp|null, prog: array<string, array{float, float, bool}>, rows: array<int, string>, strips: array<string, MelKitStrip>, kit: MelOcKit, lib: list<MelLibCopy>, hid: string, lib_eps: array<string, list<MelLibCopy>>, lib_y: string, lib_cur: array<string, string>}'
         # What the page of the first screen of the own card reads of a layout (mel_oc_kit_page): the buttons, the kit; of a series the line of its seasons and their numbers, the progress and the copies of its episodes (a movie: none, empty).
@@ -912,7 +912,7 @@ parameters:
         MelCmWork: 'array{tile: MelCatTile, role: string, types: list<string>, eps: int}'
         # A person of the page of a person in memory (MelPp::$people, view_person.php).
         MelPpEntry: 'array{name: string, photo: string, job: string, lang: string, ui: string, pos: MelPpPos, err: string, tries: int, drawn: list<string>|null}'
-        # A place of the focus on the page of a person, in MelPpEntry and in sel_state (mel_pp_pos, view_person.php); o, the cell at the left slot of each shelf (MelKit::strip_off) - in MelPpEntry alone, not in sel_state.
+        # A place of the focus on the page of a person, in MelPpEntry and in sel_state (mel_pp_pos, view_person.php); o, the cell at the left slot of each shelf (MelKit::strip_off) - in sel_state too.
         MelPpPos: 'array{z: string, p: int, k: int, r: array<string, int>, o?: array<string, int>}'
         # A shelf of the page of a person: id of its strip, key of its title, the indexes of its works (mel_pp_shelves, view_person.php).
         MelPpShelf: 'array{id: string, key: string, ix: list<int>}'
