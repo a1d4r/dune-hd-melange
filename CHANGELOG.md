@@ -9,7 +9,7 @@
 - Fixed: with a Lampac source and "No torrents", the "TorrServer" and "Download to your server" lines stayed on the main screen of the settings page. Now they are hidden, as with Debrid and your own config.
 - Fixed: with "Torrents" chosen, the "On TorrServer" row in "Catalog rows" stayed hidden if "No torrents" had been turned on with Debrid, and changing the rows could save it as off. Now the row is shown and keeps its setting, as on the Dune.
 - In "Torrents", the settings page no longer accepts a `=` in the key of your own JacRed, the same as `|`: the form shows an error.
-- In the "Pick" panel of the Collection and Discover, the cursor now stays on the same row when the list is rebuilt after a check; if that row is gone, it moves to the nearest one.
+- In the Collection's "Pick" panel, the cursor now stays on its row when a check removes rows above it (checked decades with no titles). Before, it moved down.
 
 ## 0.84.0 — 18.12.2026
 - Discover has two new sort orders, "Oldest first" and "By box office". Only movies and cartoons have "By box office". If "By box office" is on and you switch the type to series, animated series or anime, the order becomes "By rating" and stays so when you go back to movies or cartoons.
@@ -540,7 +540,7 @@ First public release. What it does:
 - Исправлено: при источнике Lampac и «Без торрентов» на главном экране страницы настроек оставались строки «TorrServer» и «Скачивать на свой сервер». Теперь они скрыты, как при Debrid и своём конфиге.
 - Исправлено: в режиме «Торренты» строка «На TorrServer» в «Рядах каталога» оставалась скрытой, если «Без торрентов» включили при Debrid, а изменение рядов могло сохранить её выключенной. Теперь строка видна и сохраняет своё значение, как на Дюне.
 - В «Торрентах» страница настроек больше не принимает знак `=` в ключе своего JacRed, как и `|`: форма показывает ошибку.
-- В панели «Подобрать» «Коллекции» и «Что посмотреть» курсор теперь остаётся на своей строке, когда список перестраивается после отметки; если строки больше нет — переходит на ближайшую соседнюю.
+- В панели «Подобрать» «Коллекции» курсор теперь остаётся на своей строке, когда после отметки пропадают строки над ним (отмеченные десятилетия без тайтлов). Раньше он съезжал вниз.
 
 ## 0.84.0 — 18.12.2026
 - В «Что посмотреть» две новые сортировки: «Сначала старые» и «По сборам». «По сборам» есть только у фильмов и мультфильмов. Если сменить тип на сериалы, мультсериалы или аниме, когда выбрано «По сборам», сортировка станет «По рейтингу» и останется такой после возврата к фильмам или мультфильмам.
