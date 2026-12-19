@@ -859,21 +859,26 @@ function mel_oc_hist_badge($c, $lib, $hid)
     return $b ? $b : null;
 }
 
-// The background of card $c in zone $z, the children of the panel "bg" under all: the card
-// background of the server with the logo baked in (mel_catv_card), card0 while it loads and when it
-// fails (the title with no logo is on the page of the first screen, mel_oc_kit_page). DOWN none, the window
-// black. A picture of the panel, not the background of the window: rows moving over a picture with
-// any layer above it are jerky, over black smooth (hrow 0.5.0).
+// The background of card $c of layout $l at place $pos, the children of the panel "bg" under all: the card background of
+// the server with the logo baked in (mel_catv_card) of its title, at the stop of a row of posters of the poster in
+// focus (mel_oc_ri_tile; its head over the row, mel_oc_ri - the first screen of its card: owner 19.12.2026), card0
+// while it loads, when it fails and with no fanart (the title with no logo is on the page of the first screen,
+// mel_oc_kit_page, or of the head). Elsewhere in DOWN (the cast, "About", the stubs) none, the window black. A picture
+// of the panel with no layer over it, not the background of the window: rows moving over a picture with any layer
+// above it are jerky (hrow 0.5.0); over the picture alone, changed in the call of the step, as smooth as over black
+// (similar_bg_probe B1, B5).
 /**
  * @param MelOcCard $c
- * @param string $z
+ * @param MelOcNav $l
+ * @param MelOcPos $pos
  * @return list<MelGcComp>
  */
-function mel_oc_bg($c, $z)
+function mel_oc_bg($c, $l, $pos)
 {
-    if ($z === 'down')
+    $t = $pos['z'] === 'down' ? mel_oc_ri_tile($c, $l, $pos) : $c['tile'];
+    if (!$t)
         return array();
-    $card = mel_catv_card($c['tile'], true);
+    $card = mel_catv_card($t, true);
     $img = mel_gc_image(mel_gc_at(1920, 1080, 0, 0), $card['bg']);
     $img[GComponentDef::specific_def][GCompImageDef::not_loaded_url] = $card['nl'];
     $img[GComponentDef::specific_def][GCompImageDef::load_failed_url] = $card['nl'];
@@ -1077,7 +1082,7 @@ function mel_oc_window($c, $l, $pos)
 {
     // No layer over the background (mel_oc_bg): card/v1 is near black below the buttons itself.
     $d = array();
-    $d[] = mel_gc_panel('bg', mel_gc_at(1920, 1080, 0, 0), mel_oc_bg($c, $pos['z']));
+    $d[] = mel_gc_panel('bg', mel_gc_at(1920, 1080, 0, 0), mel_oc_bg($c, $l, $pos));
     // The head, the buttons, the line of the seasons and the row of the episodes on the page of the kit in "first"
     // (mel_oc_first).
     $page = array();
@@ -1089,7 +1094,7 @@ function mel_oc_window($c, $l, $pos)
     $d[] = mel_oc_scroll($l, $pos, $page);
     // What the first screen alone shows, over the clip.
     $d[] = mel_gc_panel('first', mel_gc_at(1920, 1080, 0, 0), mel_oc_first($c, $l, $pos, $l['page']));
-    // The head of the poster in focus over the window (a page of the kit, its place empty at another stop).
+    // The head of the poster in focus over the window (a page of the kit, its places empty at another stop).
     $ri = mel_oc_ri($c, $l, $pos);
     $d = array_merge($d, $ri['defs']);
     // The slot of the overlay (the panel "Действия", the window of the copies) last.
