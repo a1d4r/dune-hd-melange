@@ -1300,6 +1300,10 @@ class MelKitLayout
             // of a plate.
             if (isset($it['edge']))
                 $el['edge'] = $it['edge'];
+            // A cell of a column (MelKit::cell): its content stands at this side or in this middle of the cell - what
+            // check_align compares with the raster.
+            if (isset($it['cell']))
+                $el['cell'] = $it['cell'];
             // The rings of the focus in it (ring: the ids of the panels <id>rg of MelKit::strip, of what has a strip in
             // it too): an outline out of the cells, legally past its edges, not a part of it. What lies over a picture
             // (over: the ids of the items over the frame of a cell, MelKit::cell_frame): a part of the picture, not a
@@ -1904,6 +1908,7 @@ class MelKitLayout
         $it = self::move($it, $at - $it['x0'], 0);
         $it['x0'] = 0;
         $it['x1'] = $w;
+        $it['cell'] = $align;
         return $it;
     }
 
