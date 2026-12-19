@@ -172,7 +172,7 @@ function mel_ml_changed($from, $post, $why)
 {
     mel_tv_flag($why);
     $screen = mel_catv_screen_of($from);
-    return mel_catv_mains_anew($post, $why, $screen !== '' ? array($screen) : array());
+    return mel_catv_mains_anew($post, $why, $screen !== '' ? array($screen) : array(), mel_catv_mains_urls());
 }
 
 // cat_ml of POP UP (mel_ml_menu_items; w add, del) of tile $in->item of screen $in->from: the title into the list or out
@@ -524,7 +524,10 @@ function mel_mlv_view($url, $sel_state)
     if (!$anew)
         MelMlv::$ticks = 0;
     $titles = $sc ? mel_mlv_hold($sc) : array();
-    list($put, $renew, $due, , $mem, $disk) = mel_cpm_local($titles, mel_cpm_read(), time());
+    $loc = mel_cpm_local($titles, mel_cpm_read(), time());
+    $put = $loc['put'];
+    $renew = $loc['renew'];
+    $due = $loc['due'];
     $net = '';
     if (!$rows_ok)
     {
@@ -540,8 +543,8 @@ function mel_mlv_view($url, $sel_state)
     if ($rows_ok)
         $why = $ms ? ", timer in $ms ms" : ', no timer: ' . (MelMlv::$ticks >= MEL_MLV_TICK_MAX ? 'limit' : mel_mlv_why());
     mel_log(sprintf('%s: screen%s%s: %d tiles, %d of rows in memory, %d of rows on the disk%s, %d with no meta, %.0f ms%s',
-        mel_mlv_who($sc), $sc && $sc[1] !== '' ? " of {$sc[1]}" : '', $anew ? ' anew' : '', count($cells), $mem,
-        $disk, $net, count(MelMlv::$miss), (microtime(true) - $start) * 1000, $why));
+        mel_mlv_who($sc), $sc && $sc[1] !== '' ? " of {$sc[1]}" : '', $anew ? ' anew' : '', count($cells), $loc['mem'],
+        $loc['disk'], $net, count(MelMlv::$miss), (microtime(true) - $start) * 1000, $why));
     $items = array();
     foreach ($cells as $c)
         $items[] = $c['item'];
@@ -604,16 +607,16 @@ function mel_mlv_under($url)
     return $inv !== '' && (MelMlv::$anew === $inv || MelMlv::$tick_url === $inv) ? $inv : '';
 }
 
-// r25: input $control of the handler of Melange (mel_handle_user_input): one of the user (not a timer, *_tick, *_load,
-// nor the info panel of the focus, cat_info, of a view built again too) ends the window of the invalidate of a tick
-// (MelMlv::$inv): a screen asked after it is an opening (ENTER, the keys Fav, POP UP) as before.
+// r25: input $control of the handler of Melange (mel_handle_user_input): one of the user (not a timer: *_tick, *_load,
+// lp_eps; nor the info panel of the focus, cat_info, of a view built again too) ends the window of the invalidate of a
+// tick (MelMlv::$inv): a screen asked after it is an opening (ENTER, the keys Fav, POP UP) as before.
 /**
  * @param mixed $control
  * @return void
  */
 function mel_mlv_input($control)
 {
-    if (MelMlv::$inv === '' || !is_string($control) || in_array($control, array('cat_info', 'tsi_state', 'tv_timer'), true) ||
+    if (MelMlv::$inv === '' || !is_string($control) || in_array($control, array('cat_info', 'tsi_state', 'tv_timer', 'lp_eps'), true) ||
         preg_match('/_(tick|load)$/D', $control))
         return;
     MelMlv::$inv = '';
@@ -713,7 +716,7 @@ function mel_mlv_tick($url)
         MelMlv::$anew = $url;
         MelMlv::$inv = $url;
         MelMlv::$anew_t = microtime(true);
-        $act = mel_catv_mains_anew(null, "after a tick of $url", array($url), false);
+        $act = mel_catv_mains_anew(null, "after a tick of $url", array($url), MelCat::$mains);
         $urls = $act ? $act[GuiAction::data][PluginInvalidateFoldersActionData::media_urls] : array();
         MelMlv::$inv_urls = $urls;
         $what = count($urls) > 1 ? 'invalidate with the main screens' : 'invalidate';
@@ -1099,10 +1102,10 @@ function mel_mlv_import($from, $budget = null)
         if ($why === '' || mel_ml_in($a[0]) !== '')
             $tiles[] = $a[0];
     }
-    list($metas, $got, $mpar, $mseq) = mel_cpm_fill($tiles, $budget - (microtime(true) - $t0), $map);
-    $mark = mel_http_mark(max($par, $mpar), $seq + $mseq);
+    $fill = mel_cpm_fill($tiles, $budget - (microtime(true) - $t0), $map);
+    $mark = mel_http_mark(max($par, $fill['par']), $seq + $fill['seq']);
     mel_log(sprintf('my list: import: %d in the Favorites, %d there, %d asked, %d added, %d not%s, meta %d asked, %d got, %.0f ms%s%s',
-        count($favs), $there, $asked, $n, $skip, $why !== '' ? ", $why" : '', $metas, $got, (microtime(true) - $t0) * 1000,
+        count($favs), $there, $asked, $n, $skip, $why !== '' ? ", $why" : '', $fill['asked'], $fill['got'], (microtime(true) - $t0) * 1000,
         $mark !== '' ? ", $mark" : '', mel_cpm_paused() ? ', pause' : ''));
     if ($n === 0 && $why !== '' && $why !== 'full')
         return mel_ml_err($why);

@@ -190,8 +190,8 @@ function mel_pg_screen_built($left, $net, $tab = '')
     $limit = min($left, MEL_PG_LINK_S);
     $rounds = 0;
     $pairs = 0;
-    mel_pg_link_step($limit, false, $rounds, $pairs, null, mel_cp_row_mids($tab));
-    mel_cpm_step($limit - (mel_now() - $t), MEL_CPM_N - $rounds);
+    mel_pg_link_step($limit, false, $rounds, $pairs, mel_pg_main_mids(), mel_cp_row_mids($tab));
+    mel_cpm_step($limit - (mel_now() - $t), MEL_CPM_N - $rounds, false, mel_cpm_main_titles());
     mel_tsr_step($tab, $left - (mel_now() - $t));
 }
 
@@ -215,7 +215,7 @@ function mel_pg_tick_set($url, $anew = false)
         $n = MelPgLinks::$ticks;
         $lib = MelPgLinks::$lib_rest;
         MelPgLinks::$lib_rest = null;
-        $why = $n >= MEL_PG_TICK_MAX ? 'limit' : mel_pg_tick_why(null, null, $lib);
+        $why = $n >= MEL_PG_TICK_MAX ? 'limit' : mel_pg_tick_why(mel_cpm_main_titles(), mel_pg_main_mids(), $lib, true);
         MelPgLinks::$tick_url = $why === '' ? $url : '';
         if ($why !== '')
             MelPgLinks::$stop = $why;
@@ -224,7 +224,7 @@ function mel_pg_tick_set($url, $anew = false)
         return $why === '';
     }
     MelPgLinks::$lib_rest = null;
-    $why = mel_pg_tick_why();
+    $why = mel_pg_tick_why(mel_cpm_main_titles(), mel_pg_main_mids(), null, true);
     if ($why === 'pause')
         mel_log(sprintf('link: no timer: a pause of the requests, %d s left', max(mel_pg_paused(), mel_cpm_paused())));
     else if ($why === 'server down')
@@ -254,7 +254,7 @@ function mel_pg_tick_set($url, $anew = false)
 // tick after the last one of the screen, a tick of another or an old one, a tick with no screen since the start of
 // php_server. A line of the log of each, in its own words. The tiles of the row "Continue" of the screen paired first (mel_cp_row_mids); the titles of the library
 // last, in what is left (mel_pg_lib_work: the pass, else the step of MEL_PG_LIB_TICK_S at most). Cards paired: the tiles of that row with no
-// meta again (MelCpm::$miss, mel_cp_row_miss; the row shown, MelCat::$own), theirs asked in the same tick; any pair new
+// meta again (MelCpm::$cp, mel_cp_row_miss; the row shown, MelCat::$own), theirs asked in the same tick; any pair new
 // after the step and the titles of the library: those of the row "На диске" (MelCpm::$disk, mel_disk_row_miss; the row
 // shown), asked at the next tick. The meta of a tile of the screen got
 // (of its rows of Melange, mel_cpm_rows; of "На диске" only one of no poster or no name of folder_movies, mel_disk_bare:
@@ -303,12 +303,12 @@ function mel_pg_tick($url)
         $rounds = 0;
         $pairs = 0;
         $was = mel_pg_links();
-        mel_pg_link_step(min(MEL_PG_LINK_S, MEL_CPM_TICK_S - (mel_now() - $t)), true, $rounds, $pairs, null,
+        mel_pg_link_step(min(MEL_PG_LINK_S, MEL_CPM_TICK_S - (mel_now() - $t)), true, $rounds, $pairs, mel_pg_main_mids(),
             mel_cp_row_mids($tab));
         if ($pairs && in_array('@continue', MelCat::$own, true))
-            MelCpm::$miss = mel_cp_row_miss($tab);
+            MelCpm::$cp = mel_cp_row_miss($tab);
         $mine = mel_cpm_queue(mel_cpm_rows(false));
-        $got = mel_cpm_step(MEL_CPM_TICK_S - (mel_now() - $t), MEL_CPM_N - $rounds, true);
+        $got = mel_cpm_step(MEL_CPM_TICK_S - (mel_now() - $t), MEL_CPM_N - $rounds, true, mel_cpm_main_titles());
         $left = min(MEL_PG_LIB_TICK_S, MEL_CPM_TICK_S - (mel_now() - $t));
         if ($left > 0)
             $libq = mel_pg_lib_work($left * 1000);
@@ -383,7 +383,7 @@ function mel_pg_anew_take($url)
 function mel_pg_tick_again($url, $lib = null)
 {
     $n = MelPgLinks::$ticks;
-    $why = $n >= MEL_PG_TICK_MAX ? 'limit' : mel_pg_tick_why(null, null, $lib);
+    $why = $n >= MEL_PG_TICK_MAX ? 'limit' : mel_pg_tick_why(mel_cpm_main_titles(), mel_pg_main_mids(), $lib, true);
     if ($why === '')
     {
         MelPgLinks::$tick_url = $url;
@@ -403,17 +403,17 @@ function mel_pg_tick_again($url, $lib = null)
 // no pause and dune_auth, or of the main screen a card of the shell of a title of the library to read
 // (mel_pg_lib_queue); else 'pause'
 // (of either queue), 'server down' (the catalog server, of the meta), 'no internet' (MelNet::$off: any of them to ask),
-// 'no dune_auth', 'queue empty'. No arguments
-// ($titles and $mids null): the main screen (mel_pg_tick_again), the only one whose ticks the library step keeps.
+// 'no dune_auth', 'queue empty'. $main: the main screen (mel_pg_tick_again), the only one whose ticks the library step
+// keeps and its first row and "На TorrServer" row checked; its $titles mel_cpm_main_titles and its cards mel_pg_main_mids.
 /**
- * @param list<array{string, string, string}>|null $titles
- * @param list<string>|null $mids
+ * @param list<array{string, string, string}> $titles
+ * @param list<string> $mids
  * @param array<string, string>|null $lib the library queue already taken (mel_pg_lib_work of the tick); null: mel_pg_lib_queue
+ * @param bool $main
  * @return string
  */
-function mel_pg_tick_why($titles = null, $mids = null, $lib = null)
+function mel_pg_tick_why($titles, $mids, $lib = null, $main = false)
 {
-    $main = $titles === null && $mids === null;
     $off = mel_net_off();
     $first = MelCat::$first_due !== null && !mel_catv_is_down() && !$off;
     if ($main && ($first || mel_tsr_due(mel_catv_tab(MelPgLinks::$screen)) ||
@@ -1589,31 +1589,41 @@ function mel_pg_link_recheck($mid)
     mel_log("progress: the pair of $mid to ask again");
 }
 
+// The cards of the main screen: all those of mel_pg_link_queue (the records to ask again and mel_pg_wanted). -> ids.
+/**
+ * @return list<string>
+ */
+function mel_pg_main_mids()
+{
+    return array_merge(array_keys(MelPgLinks::$recheck), array_keys(mel_pg_wanted()));
+}
+
 // The cards a step asks for (mel_pg_link_step): the pairs to ask again (mel_pg_link_recheck) first, then of
 // mel_pg_wanted, the latest first, records that ended within MEL_PG_LINK_AGE_S, a failure older than MEL_PG_FAIL_S (sq of a series with no seasons too; set back for no reply of
-// the server, mel_pg_link_got), ids of the Dune; of $mids alone (the cards of a screen; null: all); those of $first
-// before the others, in its order (the tiles of the row "Continue" of the main screen, mel_cp_row_mids). -> movie_ids.
+// the server, mel_pg_link_got), ids of the Dune; of $mids alone (the cards of a screen; mel_pg_main_mids of the main
+// screen); those of $first before the others, in its order (the tiles of the row "Continue" of the main screen,
+// mel_cp_row_mids). -> movie_ids.
 /**
- * @param list<string>|null $mids
+ * @param list<string> $mids
  * @param list<string> $first
  * @return list<string>
  */
-function mel_pg_link_queue($mids = null, $first = array())
+function mel_pg_link_queue($mids, $first = array())
 {
     $now = time();
     $links = mel_pg_links();
-    $only = $mids !== null ? array_flip($mids) : null;
+    $only = array_flip($mids);
     $out = array();
     foreach (MelPgLinks::$recheck as $mid => $x)
     {
-        if ($only === null || isset($only[$mid]))
+        if (isset($only[$mid]))
             $out[] = strval($mid);
     }
     foreach (mel_pg_wanted() as $mid => $end)
     {
         $mid = strval($mid);
         if ($end <= 0 || $now - $end > MEL_PG_LINK_AGE_S || !preg_match('/^[0-9a-f]{24}$/D', $mid) ||
-            ($only !== null && !isset($only[$mid])) || isset(MelPgLinks::$recheck[$mid]))
+            !isset($only[$mid]) || isset(MelPgLinks::$recheck[$mid]))
             continue;
         $t = isset($links[$mid]['fail']) ? $links[$mid]['fail'] : (isset($links[$mid]['sq']) ? $links[$mid]['sq'] : null);
         if ($t !== null && $now - $t >= 0 && $now - $t < MEL_PG_FAIL_S)
@@ -1638,11 +1648,11 @@ function mel_pg_link_queue($mids = null, $first = array())
  * @param bool $tick
  * @param int $rounds
  * @param int $pairs
- * @param list<string>|null $mids
+ * @param list<string> $mids
  * @param list<string> $first
  * @return int
  */
-function mel_pg_link_step($limit, $tick = false, &$rounds = 0, &$pairs = 0, $mids = null, $first = array())
+function mel_pg_link_step($limit, $tick = false, &$rounds = 0, &$pairs = 0, $mids = array(), $first = array())
 {
     $t = microtime(true);
     $n = 0;

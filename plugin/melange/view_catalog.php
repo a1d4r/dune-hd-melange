@@ -1775,7 +1775,7 @@ function mel_catv_main_view($media_url, $sel_state)
     $ts_miss = array();
     if (in_array('@torrserver', $names, true))
         $own['@torrserver'] = mel_tsr_row_defs($tab, $lang, $media_url, $ts_miss);
-    MelCpm::$miss = $miss;
+    MelCpm::$cp = $miss;
     MelCpm::$ml = $ml_miss;
     MelCpm::$ts = $ts_miss;
     MelCpm::$disk = $disk_miss;
@@ -2533,19 +2533,19 @@ function mel_catv_mains_urls()
 // is not proven); none opened: $post as it is. Only on r25: on r24 a screen of rows lower in the stack built again may
 // go to the network for 3-7 s (not checked there). $also: the screens invalidated too, first of them, on r24 too (the
 // screen of a change of "Мой список", mel_ml_changed; the screen of a tick, mel_mlv_tick; the screen of a removal from
-// TorrServer, mel_tsl_anew). $why: for the log.
-// $fav: the screens of Fav opened too; not by a tick (mel_mlv_tick: a screen of Fav lower in the stack built again would
-// take the timer of the screen of the tick), nor by TorrServer (mel_tsl_anew: no screen of Fav shows its row).
+// TorrServer, mel_tsl_anew). $why: for the log. $mains: the screens invalidated on r25: mel_catv_mains_urls() (the main
+// screens and the screens of Fav, «Коллекции» and «Что посмотреть» opened) or MelCat::$mains (the main screens alone;
+// not by a tick of a screen of Fav, mel_mlv_tick: a screen of Fav lower in the stack built again would take the timer
+// of the screen of the tick; nor by TorrServer, mel_tsl_anew: no screen of Fav shows its row).
 /**
  * @param MelAction|null $post
  * @param string $why
  * @param list<string> $also
- * @param bool $fav
+ * @param list<string> $mains
  * @return MelAction|null
  */
-function mel_catv_mains_anew($post, $why, $also = array(), $fav = true)
+function mel_catv_mains_anew($post, $why, $also = array(), $mains = array())
 {
-    $mains = $fav ? mel_catv_mains_urls() : MelCat::$mains;
     $urls = array_merge($also, mel_fw_r() >= 25 ? $mains : array());
     $urls = array_values(array_unique($urls));
     if (!$urls)
@@ -2569,7 +2569,7 @@ function mel_catv_mains_anew($post, $why, $also = array(), $fav = true)
  */
 function mel_catv_after_player($post)
 {
-    $a = mel_catv_mains_anew($post, 'after the player');
+    $a = mel_catv_mains_anew($post, 'after the player', array(), mel_catv_mains_urls());
     if ($a !== $post)
         MelCat::$inv_t = Mel::$t0 > 0 ? floatval(Mel::$t0) : microtime(true);
     return $a;

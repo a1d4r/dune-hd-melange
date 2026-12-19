@@ -305,7 +305,7 @@ function mel_cp_badge($mid, $type)
 // The cells of the row of the types $types, $max at most (mel_cp_items), by "continue:<movie_id>": the item (the title
 // and the poster of the record, the plate of the rating of the meta kept or of a tile of a row in memory, the badges)
 // and its tile; $miss: those of a pair with neither, in their order (array(type, IMDb, TMDB): the lazy meta,
-// MelCpm::$miss and MelCpm::$more); $disk false: no stickers (mel_catv_title_stickers; only $miss wanted).
+// MelCpm::$cp and MelCpm::$more); $disk false: no stickers (mel_catv_title_stickers; only $miss wanted).
 /**
  * @param list<string> $types
  * @param int $max
@@ -342,7 +342,7 @@ function mel_cp_tile_items($types, $max, &$miss = null, $disk = true)
 }
 
 // The tiles of the row of tab $tab ('' both) of a pair with no meta, as mel_cp_row_defs gives them ($miss of
-// mel_cp_tile_items, in its order): MelCpm::$miss again after a tick of the main screen paired cards (mel_pg_tick).
+// mel_cp_tile_items, in its order): MelCpm::$cp again after a tick of the main screen paired cards (mel_pg_tick).
 /**
  * @param string $tab
  * @return list<array{string, string, string}>
@@ -367,7 +367,7 @@ function mel_cp_row_mids($tab)
 // The row of the types $types ($tab: 'movie', 'series', '' both) for a screen of rows: its title and tiles
 // (mel_cp_tile_items), no "Show all" tile (ENTER on its title: the screen of all of them of its type), no flag; none
 // when it is empty. $tiles: its tiles by "continue:<movie_id>" (the file of the tab "TV"); $miss: those of a pair with
-// neither, in its order (the lazy meta of a main screen, MelCpm::$miss: mel_catv_main_view puts them there, the tab
+// neither, in its order (the lazy meta of a main screen, MelCpm::$cp: mel_catv_main_view puts them there, the tab
 // "TV" not).
 /**
  * @param string $tab
