@@ -218,10 +218,36 @@ function mel_cgi_save($dir, $t)
     $f = mel_cgi_fields();
     // The configs are never in the form: kept as they are in the file.
     $cur = mel_settings_read(mel_cgi_dir_ok($dir) ? $dir : '', $why);
+    $why0 = $why;
     if ($why !== '')
         mel_cgi_log("save: settings.json $why");
+    // A new source POST: one lock in the run dir from the repeat check to the end of the request without the script
+    // (mel_cgi_new_lock) - the request makes the config on the server after the mark, seconds; a second request
+    // arriving meanwhile waits and finds the source and its config; not taken: the save goes as before. A source
+    // changed - no lock.
+    $new = $v['pf_sel'] === 'new' || ($v['pf_sel'] === '' && !$cur['profiles']);
+    if ($new)
+    {
+        if (!mel_cgi_new_lock())
+            mel_cgi_log('save: new source lock not taken');
+        // Read again under the lock: the request before may have made the source meanwhile.
+        $cur = mel_settings_read(mel_cgi_dir_ok($dir) ? $dir : '', $why);
+        if ($why !== '' && $why !== $why0)
+            mel_cgi_log("save: settings.json $why");
+    }
+    // A repeat of the POST that made a new source a few seconds ago (a double click without the script, the same form
+    // sent twice): that source is saved again, no second one (mel_cgi_new_repeat).
+    if (($v['pf_sel'] === 'new' || ($v['pf_sel'] === '' && !$cur['profiles'])) &&
+        ($rid = mel_cgi_new_repeat($cur, mel_cgi_post_hash())) !== '')
+    {
+        $v['pf_sel'] = $rid;
+        mel_cgi_log("save: repeat of a new source POST, saved as $rid");
+    }
     // The editor of a source (lib/profiles.php): the fields of the source are of it, checked by its settings.
     $ed = mel_cgi_editor_posted($v, $cur);
+    // A source changed (a repeat is it, or an existing one) - no lock any more.
+    if ($ed['old'] !== null)
+        mel_cgi_new_unlock();
     $view = $ed['view'];
     $v['prof'] = mel_cgi_profiles_data($cur);
     $v['pf_def'] = mel_cgi_editor_def($view, $v['watch'] === 'lampac');
@@ -334,6 +360,12 @@ function mel_cgi_save($dir, $t)
         mel_cgi_failed($ajax, 500, array(mel_cgi_err(mel_cgi_l('Не сохранено: ошибка записи на Дюне',
             'Not saved: write error on the Dune'))), "500 Settings not saved\n");
     }
+    if (!$ed['old'])
+        mel_cgi_new_mark($prof['id']);
+    // Without the script the lock stays until the end of the request (mel_cgi_new_lock): its config on the server is
+    // made below, after the mark. A second POST of the same new source waits and then sees the source with its config.
+    if ($ajax)
+        mel_cgi_new_unlock();
     mel_cgi_log('save: ok');
     // "Основной Debrid": its own file, written only when another one than the page showed is posted.
     $dm = $v['debrid_main'];

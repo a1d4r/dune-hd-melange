@@ -16,6 +16,8 @@
 - In the catalog, in Discover and above the card rows, a series now shows its number of seasons after the year instead of the episode runtime, as on the first screen of the card. If the server gives no season count, the runtime stays.
 - **Scrolling in the card rows.** In the rows of the Melange card, the episodes of a season and the shelves of an actor's page, the focus frame now moves along the row. Going right, it moves up to the next-to-last visible tile, then the row scrolls; going left, up to the second visible tile. Near the ends of the row the frame goes all the way to the end tile. Before, the frame stayed in one place, scrolling back too.
 - On firmware r24, if the server returns an empty catalog row, Melange asks for it again only after an hour, as on r25.
+- Fixed: on the settings page, if saving a new source is sent twice in a row (for example, by a double click without the page script), Melange no longer creates two sources: the second save is of the same source.
+- Real-Debrid and TorBox keys are now kept only in Debrid and Torrents sources: if none of them is left, enter the key again when you add a Debrid source.
 - Fixed: on the franchise screen of the Collection, a part that is not on the disk but has a year now stands at that year even when the server did not give its release date; before, it went to the very end.
 
 ## 0.84.0 — 18.12.2026
@@ -554,6 +556,8 @@ First public release. What it does:
 - В каталоге, в «Что посмотреть» и над рядами карточки у сериала после года теперь число сезонов вместо длительности серии, как на первом экране карточки. Если сервер не дал число сезонов, остаётся длительность.
 - **Прокрутка рядов карточки.** В рядах карточки Melange, в сериях сезона и на полках страницы актёра рамка теперь ходит по ряду. Вправо она доходит до предпоследней видимой плитки, дальше едет ряд; влево — до второй видимой. У концов ряда рамка доходит до крайней плитки. Раньше рамка стояла на одном месте, и при листании назад тоже.
 - На прошивке r24, если сервер вернул ряд каталога пустым, Melange запрашивает его снова только через час, как на r25.
+- Исправлено: на странице настроек, если сохранение нового источника отправлено дважды подряд (например, двойным нажатием без скрипта страницы), Melange больше не создаёт два источника: второе сохранение относится к тому же источнику.
+- Ключи Real-Debrid и TorBox теперь хранятся только в источниках Debrid и «Торренты»: если таких источников не осталось, при добавлении источника Debrid ключ нужно ввести снова.
 - Исправлено: на экране франшизы в «Коллекции» часть, которой нет на диске, но год у неё есть, теперь стоит на своём году, даже если сервер не прислал дату выхода; раньше она уходила в самый конец.
 
 ## 0.84.0 — 18.12.2026
