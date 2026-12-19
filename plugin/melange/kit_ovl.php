@@ -177,6 +177,19 @@ function mel_ovl_pick_map($control, $owner)
     return $map;
 }
 
+// The top of the window of a list of $vis lines at $top that shows line $at: the least it scrolls to (the line at
+// the top, or $vis under it); of mel_ovl_pick_step and the side panel (kit_panel.php, mel_kp_window).
+/**
+ * @param int $at
+ * @param int $top
+ * @param int $vis
+ * @return int
+ */
+function mel_ovl_pick_top($at, $top, $vis)
+{
+    return $at < $top ? $at : ($at >= $top + $vis ? $at - $vis + 1 : $top);
+}
+
 // A step of the cursor of a window of a list by key $k: $n lines, the cursor at $at, $vis shown from line $top -> up,
 // down: array(the new cursor, the new top: the lines scroll with it), null at the first and the last (no wrap) and of
 // another key. $skip (k => true): the lines the cursor does not stand on (the heads of the groups, MelKit::pick_head) -
@@ -203,7 +216,7 @@ function mel_ovl_pick_step($at, $top, $n, $vis, $k, $skip = array())
         return array($at, 0);
     if ($to < 0 || $to >= $n)
         return null;
-    return array($to, $to < $top ? $to : ($to >= $top + $vis ? $to - $vis + 1 : $top));
+    return array($to, mel_ovl_pick_top($to, $top, $vis));
 }
 
 // «N из M» of a window of a list (MelKit::pick) in language $lang, N the item of the cursor $at (from 0), M the items $m:
@@ -239,6 +252,7 @@ function mel_ovl_pick_moved($v, $was, $at)
     $id = $v['id'];
     $n = $v['n'];
     $vis = $v['vis'];
+    /** @var array{w: int, W: int, step: int, inset: int} $l */
     $l = $v['list'];
     $line_fn = $v['line'];
     $cw = array('at' => $at, 'top' => $v['top']);
@@ -281,12 +295,15 @@ function mel_ovl_pick_moved($v, $was, $at)
         }
         $ch[] = $x;
         if ($bar)
-            $ch[] = mel_gc_change("{$id}_thumb", MelKit::pick_thumb($l, $n, $vis, $cw['top']), GCOMP_TRANSITION_DEFAULT);
+        {
+            list(, $thumb) = MelKit::pick_bar($l, $n, $vis, $cw['top'], "{$id}_thumb");
+            $ch[] = mel_gc_change("{$id}_thumb", $thumb, GCOMP_TRANSITION_DEFAULT);
+        }
     }
     // «N из M» of the window with no line built: the children of its group are of its text alone.
     if ($bar)
-        $ch[] = mel_gc_change("{$id}_foot", null, GCOMP_TRANSITION_NONE, MelKit::kids(MelKit::pick(array('id' => $id,
-            'list' => $l, 'foot' => $v['foot'])), "{$id}_foot"));
+        $ch[] = mel_gc_change("{$id}_foot", null, GCOMP_TRANSITION_NONE, MelKit::kids(
+            MelKit::pick_foot($id, $v['foot'], MelKit::pick_text_w($l)), "{$id}_foot"));
     return $ch;
 }
 
