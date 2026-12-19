@@ -13,8 +13,8 @@ export type Service = "tb" | "rd";
 // The speed of the server below it: a warning (its dot, its scale).
 export const SRV_LOW = 10;
 
-// #init.speed (mel_cgi_speed_init): rd - [[id, name]...] in the order of the test, tb - region => name; win is the
-// window of speed.ts.
+// #init.speed (mel_cgi_speed_init): rd - [[id, name]...] in the order of the test, tb - region => name; win is
+// parsed by speedWindow in speed.ts.
 export interface Names {
   rd: [string, string][];
   tb: Record<string, string>;

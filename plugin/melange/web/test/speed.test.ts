@@ -153,6 +153,19 @@ describe("Yandex Internetometer", () => {
     await page.click(SPEED.ya.button);
     expect([page.calls.length, button(page).disabled]).toEqual([3, true]);
   });
+
+  test("a save with no notes during a test: saved at once, the page goes after the test", async () => {
+    const page = open("filled");
+    const reply = later();
+    page.replies.push(reply.reply, json({ ok: true, next: TOKEN + "&saved=1", aio: "", notes: [] }));
+    await page.click(SPEED.ya.button);
+    page.form.querySelector<HTMLButtonElement>("." + CLS.save)!.click();
+    await flush();
+    expect(page.replaced).toEqual([]);
+    reply.resolve(ya("ok", 50));
+    await flush();
+    expect(page.replaced).toEqual([TOKEN + "&saved=1"]);
+  });
 });
 
 describe("the common run (for the services)", () => {

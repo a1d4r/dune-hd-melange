@@ -107,6 +107,35 @@ describe("TorBox", () => {
     expect(last(rows(out.querySelector("details")!))).toEqual([CLS.no, region(page, "japn"), t.speedCut, ""]);
   });
 
+  test("Check all servers: Yandex of the test stays in the answer (grey line from 25, yellow plate below)", async () => {
+    const page = open("filled");
+    const t = page.init.i18n;
+    page.replies.push(
+      json({ ok: true, srv: [{ id: "ceur", def: true }, { id: "wnam", def: false }], cur: "ceur", key: "ok" }),
+      speed("ok", 303),
+      speed("ok", 159),
+    );
+    await page.click(SPEED.tb.button);
+    await tick();
+    const out = page.el(SPEED.tb.out);
+    page.replies.push(speed("ok", 74));
+    out.querySelector<HTMLButtonElement>(ALL)!.click();
+    await tick();
+    expect([plates(out), out.lastElementChild!.textContent]).toEqual([[], t.speedNetOf.replace("%s", mb(page, 303))]);
+    // Below 25: the yellow plate too.
+    page.replies.push(
+      json({ ok: true, srv: [{ id: "ceur", def: true }, { id: "wnam", def: false }], cur: "ceur", key: "ok" }),
+      speed("ok", 14),
+      speed("ok", 159),
+    );
+    await page.click(SPEED.tb.button);
+    await tick();
+    page.replies.push(speed("ok", 74));
+    out.querySelector<HTMLButtonElement>(ALL)!.click();
+    await tick();
+    expect(plates(out)).toEqual([["state warn", t.speedNet.replace("%s", mb(page, 14))]]);
+  });
+
   test("no key: the hint with the link to #src instead of the button; a region gone (bad id): not loading, the test goes on", async () => {
     const page = open("filled");
     const t = page.init.i18n;

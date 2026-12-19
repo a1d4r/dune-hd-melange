@@ -119,8 +119,11 @@ export function setupTorBox(page: Page, api: Api, lock: Lock, speed: Speed, name
     const one = pluralForm(doc.documentElement.lang, left.length) === "one";
     void speed.run("tb", async () => {
       chosen = false;
+      const ya = yaNow();
       test.reset(test.state.done.slice(), false);
       if (!(await test.servers(api, left))) return true;
+      // Yandex of the test before: not asked again here, its answer stays.
+      test.state.ya = ya;
       answer();
       return true;
     }, (one ? texts.speedTbAllOne : texts.speedTbAll).replace("%d", String(left.length)));

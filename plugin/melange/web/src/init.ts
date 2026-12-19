@@ -85,7 +85,7 @@ function setupForm(page: Page, init: Init): void {
   setupSpeedServices(page, api, lock, speed, init.speed);
   // The buttons that reload the page wait while a speed test goes: the Dune would go on downloading for nothing.
   profiles = setupProfiles(page, api, lock, bar, init.profiles, speed.going);
-  setupSave(page, api, lock, aio, setupMarks(page, servers, debrid), bar, home, changed, profiles);
+  setupSave(page, api, lock, aio, setupMarks(page, servers, debrid), bar, home, changed, profiles, speed.going);
   setupRows(page, api, changed);
   setupBackup(page, api, lock, speed.going);
   setupHidden(page, api, lock, init.hidden);

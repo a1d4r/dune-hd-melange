@@ -44,9 +44,11 @@ export function createLock(page: Page): Lock {
     expired = false,
     saves = 0;
   const isButton = (control: Control): control is HTMLButtonElement => control.tagName === "BUTTON";
+  function blockedBy(control: Control, offs?: (() => boolean)[]): boolean {
+    return expired || saving || (isButton(control) && running.has(control)) || (!!offs && offs.some((one) => one()));
+  }
   function blocked(control: Control): boolean {
-    const offs = held.get(control);
-    return expired || saving || (isButton(control) && running.has(control)) || (!!offs && offs.some((off) => off()));
+    return blockedBy(control, held.get(control));
   }
   function flush(): void {
     while (waiting.length && !waiting[0]!.off()) location.replace(waiting.shift()!.url);
@@ -55,7 +57,7 @@ export function createLock(page: Page): Lock {
     held.forEach((offs, control) => {
       if (!control.isConnected) held.delete(control);
       else {
-        const off = expired || saving || (isButton(control) && running.has(control)) || offs.some((one) => one());
+        const off = blockedBy(control, offs);
         if (isButton(control)) control.disabled = off;
         else if (off) control.setAttribute("aria-disabled", "true");
         else control.removeAttribute("aria-disabled");
