@@ -152,9 +152,9 @@ class MelCat
 {
     // Listings by rid: what the info panel and ENTER read. Memory of php_server
     // only; after a restart a tile or "Show all" asked for brings the saved first page of its row
-    // (mel_catv_list_restore). A listing may have no tile: the filter took all its pages (end "filter",
-    // mel_catv_load_first), "Скрыть" took its last one (mel_catv_drop_title: asked again at the next opening,
-    // mel_catv_open).
+    // (mel_catv_list_restore). A listing may have no tile: "Скрыть" took its last one (mel_catv_drop_title:
+    // asked again at the next opening, mel_catv_open); a row come empty is remembered in MelCat::$empty alone
+    // (mel_catv_is_empty, r24 and r25).
     /** @var array<string, MelCatList> */
     public static $lists = array();
     // The last MEL_CATV_SEARCHES searches, the oldest first: by its id, the rids of its rows.
@@ -164,7 +164,8 @@ class MelCat
     // screen is their results.
     /** @var array<string, bool> */
     public static $at_once = array();
-    // r25: when a row came empty, by rid. It is hidden at the openings of the next hour.
+    // When a row came empty, by rid, r24 and r25: not shown and not asked again at the openings of the next hour.
+    // The only place of an empty row (no tile-less listing in MelCat::$lists).
     /** @var array<string, int> */
     public static $empty = array();
     // When the manifest was last asked to refresh its copy, a failure too (mel_catv_manifest_tried); 0: not yet.
@@ -762,9 +763,9 @@ function mel_catv_slow_note($rid, $err)
 }
 
 // The first page of a row asked for anew: with tiles, into MelCat::$lists (of a copy
-// after a failure: stale), else what is there stays; an empty row is remembered, so is one the filter
-// took all of (mel_cat_more: end "filter"), its listing kept with no tiles: within MEL_CAT_FRESH an
-// opening of r24 does not ask it again (mel_catv_open), r25 hides it (mel_catv_is_empty).
+// after a failure: stale), else what is there stays; an empty row (none, or the filter took all its pages -
+// mel_cat_more: end "filter") is only remembered in MelCat::$empty (mel_catv_is_empty), no listing kept: r24 and
+// r25 do not ask it again within MEL_CAT_FRESH and do not show it.
 // MelCat::$down by its failure: mel_cat_err_down, and a timeout unless $timeout_down is
 // false (an opening: a slow row or the end of its limit, not the server down). $past: of mel_cat_more (0: the first
 // page alone, a tick).
@@ -780,7 +781,7 @@ function mel_catv_load_first($row, $limit, $timeout_down = true, $past = null)
     $rid = mel_catv_rid($row);
     $st = mel_cat_row_state($row);
     $res = mel_cat_more($st, $limit, MEL_CAT_FILTER_PAGES, $past);
-    if ($res['tiles'] || $st['end'] === 'filter')
+    if ($res['tiles'])
         MelCat::$lists[$rid] = mel_catv_list($st, $res['tiles'], $res['stale']);
     if (!$res['tiles'] && $res['end'] && $res['err'] === '')
         MelCat::$empty[$rid] = time();
@@ -801,8 +802,8 @@ function mel_catv_is_cut($rid)
 }
 
 // The next pages of the listing of $rid (mel_catv_is_cut) in $limit s, from where it is (mel_cat_more: while the filter
-// takes all, MEL_CAT_FILTER_PAGES at most), as mel_catv_load_first: none and the end - remembered empty; MelCat::$down
-// by its failure.
+// takes all, MEL_CAT_FILTER_PAGES at most), as mel_catv_load_first: none and the end - remembered empty in
+// MelCat::$empty alone, the listing goes (mel_catv_is_empty); MelCat::$down by its failure.
 /**
  * @param string $rid
  * @param float $limit
@@ -815,7 +816,10 @@ function mel_catv_load_next($rid, $limit)
     mel_catv_add($list, $res);
     MelCat::$lists[$rid] = $list;
     if (!$list['tiles'] && $res['end'] && $res['err'] === '')
+    {
         MelCat::$empty[$rid] = time();
+        unset(MelCat::$lists[$rid]);
+    }
     MelCat::$down = mel_cat_err_down($res['err']) ? time() : 0;
     return $res;
 }
@@ -875,7 +879,8 @@ function mel_catv_copies_queue($rows, $filter = false)
 // the server down; on a failure of the server (mel_catv_is_down) no more requests and the
 // old copies not refreshed are marked stale. Those the limit left out are not. No tile: the
 // row stays out of the lists, so does a copy the filter (mel_cat_take) took all of: it is asked as one of none, the
-// pages after it (mel_cat_more). A fresh listing "Скрыть" took the last tile of (mel_catv_is_cut): its next pages
+// pages after it (mel_cat_more). A row remembered empty within MEL_CAT_FRESH (mel_catv_is_empty: r24 and r25) is
+// skipped, no request. A fresh listing "Скрыть" took the last tile of (mel_catv_is_cut): its next pages
 // first. -> a row was asked of the server.
 /**
  * @param list<MelCatRow> $rows
@@ -890,6 +895,8 @@ function mel_catv_open($rows, $limit)
     foreach ($rows as $row)
     {
         $rid = mel_catv_rid($row);
+        if (mel_catv_is_empty($rid))
+            continue;
         if (mel_catv_is_cut($rid))
             $cut[$rid] = $row;
         if (isset(MelCat::$lists[$rid]) && mel_cat_state_fresh(MelCat::$lists[$rid]['st']))
