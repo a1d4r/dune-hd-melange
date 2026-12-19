@@ -69,7 +69,7 @@ function mel_cp_item($mid, $ent)
         return mel_pg_begun_movie($pos, $len) ? array('type' => 'movie', 'end' => $ent['end'], 'w' => $w, 's' => -1, 'e' => -1,
             'b' => mel_pg_badge($ent, false, $mid)) : null;
     }
-    $w = $st ? $st[0] : null;
+    $w = $st ? $st['w'] : null;
     if (!$w || !mel_cp_ours($w))
         return null;
     $b = mel_pg_badge($ent, true, $mid);
@@ -287,7 +287,7 @@ function mel_cp_rec($mid, &$series = false)
     $idx = mel_pg_index();
     $ent = isset($idx[$mid]) ? $idx[$mid] : null;
     $series = $ent && $ent['series'];
-    return $ent ? ($ent['series'] && $ent['series'][0] ? $ent['series'][0] : $ent['w']) : null;
+    return $ent ? ($ent['series'] && $ent['series']['w'] ? $ent['series']['w'] : $ent['w']) : null;
 }
 
 // The badge of card $mid of the history (mel_pg_badge by the type of its tile), null for none.
@@ -576,7 +576,7 @@ function mel_cp_card_of($t, $mid)
  */
 function mel_cp_menu_items($id, $from, $lang)
 {
-    $t = mel_catv_tile($id, mel_tv_is_from($from));
+    $t = mel_catv_tile_of($id, $from);
     if (!$t)
         return array();
     $mid = mel_cp_mid_of($id);

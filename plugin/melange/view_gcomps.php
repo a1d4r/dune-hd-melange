@@ -1074,7 +1074,7 @@ function mel_gc_card_status($r, $tt)
 // dimmed). The row in focus on the blue plate (sel): its texts white (the seeders too: the colours of their bins only
 // out of focus), the dim ones light; the disc of the lightning lighter. A release watched before ($share > 0): a bar
 // at the bottom of the plate of the focus (MelKit::list_bar; none at 0). A row marked watched ($seen, mel_gc_seen):
-// the history icon in the middle of its column (mel_gc_cols 'mark'), in text 2.
+// the history icon at the right end of the line (the spring: its column ends there, mel_gc_cols), in text 2.
 /**
  * @param MelRow $r
  * @param MelGcText $tt
@@ -1134,59 +1134,24 @@ function mel_gc_row_items($r, $tt, $c, $on, $share = 0, $seen = false)
             $txt = mel_gc_tracker($r, $cw);
         else
             $txt = MelKit::cut(mel_clean($r['addon']), $px, '', $cw);
-        $tr = MelKit::text($txt, $px, $r['expr'] !== '' || $r['trackers'] ? $fg2 : $fg3);
-        $it[] = $seen && isset($c['mark']) ? MelKit::cell($tr, $cw) : $tr;
+        $it[] = MelKit::text($txt, $px, $r['expr'] !== '' || $r['trackers'] ? $fg2 : $fg3);
     }
-    else
-        $tr = null;
+    // The history icon at the right end of the line (the spring: its column ends there, mel_gc_cols), -s- at least after
+    // the last item.
     if ($seen && isset($c['mark']))
-        $it = mel_gc_mark_items($it, $gaps, $c, $c['mark'], $tr !== null, $fg2);
+    {
+        $gaps = array_slice($gaps, 0, count($it) - 1);
+        $gaps[] = 's';
+        $it[] = MelKit::spring();
+        $it[] = MelKit::cell(MelKit::icon('k_icon_history', MEL_K_ICON_LIST_HISTORY, $fg2), $c['mark'][1], 'center');
+    }
     // One line and one baseline for every row, whatever its first text (the seeders, the size).
     $line = MelKit::list_line($it, $gaps, 'row', array('step' => MEL_GC_ROW_H, 'pad' => MEL_GC_LINE_PAD,
-        'px' => MEL_K_PX_ROW));
+        'px' => MEL_K_PX_ROW, 'w' => mel_gc_row_w() - MEL_GC_PAD - MEL_GC_LINE_PAD));
     if ($share <= 0)
         return $line['defs'];
     $bar = MelKit::list_bar(mel_gc_list(), MEL_K_LIST_BAR_H, $share);
     return array_merge($line['defs'], $bar['defs']);
-}
-
-// Items $it of the line of a row (mel_gc_row_items; the trackers in a cell of their column if $tracker) with the history
-// icon in the middle of the column of the mark $mark of columns $c (mel_gc_cols), in $fg2, -s- after the column of the
-// trackers - an empty cell of it when the row has none, with no such column an empty cell to the mark: the line a run of
-// cells, no spring. $gaps (as of mel_gc_row_items, maybe one after the last item) between the items then.
-/**
- * @param list<MelKitItem> $it
- * @param list<int|string> $gaps
- * @param MelGcCols $c
- * @param array{int, int} $mark
- * @param bool $tracker
- * @param string $fg2
- * @return list<MelKitItem>
- */
-function mel_gc_mark_items($it, &$gaps, $c, $mark, $tracker, $fg2)
-{
-    $gaps = array_slice($gaps, 0, count($it) - 1);
-    if (isset($c['tracker']) && !$tracker)
-    {
-        $it[] = MelKit::cell(null, $c['tracker'][1]);
-        $gaps[] = 's';
-    }
-    elseif (!isset($c['tracker']))
-    {
-        // The end of the last column of the line, -s- to the empty cell, -s- after it.
-        $e = 0;
-        foreach ($c as $k => $col)
-            $e = $k !== 'mark' ? max($e, $col[0] + $col[1]) : $e;
-        $w = $mark[0] - $e - 2 * MEL_K_GAP_S;
-        if ($w >= 0)
-        {
-            $it[] = MelKit::cell(null, $w);
-            $gaps[] = 's';
-        }
-    }
-    $it[] = MelKit::cell(MelKit::icon('k_icon_history', MEL_K_ICON_LIST_HISTORY, $fg2), $mark[1], 'center');
-    $gaps[] = 's';
-    return $it;
 }
 
 // The languages of row $r in its column $width wide (mel_gc_lang_items) as items of its line (mel_gc_row_items),
@@ -1952,7 +1917,7 @@ function mel_gc_hints($st, $lv, $tt, $sel)
 
 // The record of the screen of the list of rid $rid under an overlay (MelOvlScreen, kit_ovl.php), of its full view too
 // (mel_gc_folder_view): owner the rid, its action map $acts (mel_gc_screen) with the keys Fav 2, Fav 1 and search
-// mel_mlv_keys adds (the close puts the map back whole by change_behaviour; no RETURN), its timer $timer (null none;
+// mel_screen_keys adds (the close puts the map back whole by change_behaviour; no RETURN), its timer $timer (null none;
 // the online list: mel_lpv_screen), its sel_state $sel.
 /**
  * @param string $rid
@@ -1963,7 +1928,7 @@ function mel_gc_hints($st, $lv, $tt, $sel)
  */
 function mel_gc_scr($rid, $acts, $sel, $timer = null)
 {
-    return array('owner' => $rid, 'map' => $acts + mel_mlv_key_acts("streams:$rid"), 'timer' => $timer, 'sel' => $sel);
+    return array('owner' => $rid, 'map' => $acts + mel_screen_key_acts("streams:$rid"), 'timer' => $timer, 'sel' => $sel);
 }
 
 // The record (mel_gc_scr) of live list $st as its view has it - the online list (lp_on: mel_lpv_screen), else the list
@@ -2243,10 +2208,14 @@ function mel_gc_color_keys()
  */
 function mel_gc_sort_keys()
 {
-    return array('aio' => array(GUI_EVENT_KEY_A_RED, 'red'),
+    $keys = array('aio' => array(GUI_EVENT_KEY_A_RED, 'red'),
         'seeds' => array(GUI_EVENT_KEY_B_GREEN, 'green'),
         'size' => array(GUI_EVENT_KEY_C_YELLOW, 'yellow'),
         'date' => array(GUI_EVENT_KEY_D_BLUE, 'blue'));
+    $out = array();
+    foreach (mel_sort_keys() as $k)
+        $out[$k] = $keys[$k];
+    return $out;
 }
 
 // The action of sort $k (a key of mel_gc_sort_keys) of the list of rid $rid, of its colour key and of its item of the

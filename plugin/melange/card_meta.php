@@ -18,10 +18,13 @@ define('MEL_CM_SERIES_TOTAL', 10);
 define('MEL_CM_KEEP', 8);
 define('MEL_CM_KEEP_EPS', 3000);
 define('MEL_CM_TTL', 3600);
-// A meta of a series without the pairs of Cinemeta (imdbPairs there and not true: Cinemeta did not answer in 3 s
-// or does not know the title) or with its tail late (imdbTail "late": the pairs of the tail did not make the wait of the
-// server) is kept for this long, s: once the server pairs it, the card and the history go by the pairs and not by TMDB
-// or an old runs file (mel_cm_parse).
+// A meta of a series with its tail late (imdbTail "late": the pairs of the tail did not make the wait of the server;
+// the next request gets them) or of an anime numbered on (mel_cm_numbered_on, its runs file too) without the pairs of
+// Cinemeta (imdbPairs there and not true) is kept for this long, s, always: once the server pairs it, the card and the
+// history go by the pairs and not by TMDB or an old runs file (mel_cm_parse). Any other series without the pairs is
+// kept this long on its first answer too: Cinemeta may have just timed out in 3 s and the next request gets the
+// pairs; only a repeat without the pairs (the previous kept answer of the key was without them: the server remembers
+// "does not know" for an hour) is kept MEL_CM_TTL.
 define('MEL_CM_TTL_NO_PAIRS', 60);
 // Limits of the texts, characters; episodes of a title at most (One Piece: 1180).
 define('MEL_CM_DESC_MAX', 3000);
@@ -55,7 +58,7 @@ function mel_cm_max_bytes($series)
 // Parsed metas by "<type>:<id>": memory of php_server only, gone with a restart.
 class MelCm
 {
-    /** @var array<string, array{t: int, ttl: int, n: int, m: MelCardMeta}> n: episodes of m, ttl: kept for, s */
+    /** @var array<string, array{t: int, ttl: int, n: int, m: MelCardMeta, nop: bool}> n: episodes of m, ttl: kept for, s; nop: no pairs of Cinemeta */
     public static $cache = array();
 }
 
@@ -827,12 +830,13 @@ function mel_cm_cin_runs($a, $map)
     return $out;
 }
 
-// The meta of tile $t for its card: from memory if parsed less than MEL_CM_TTL ago (a series without the pairs
-// of Cinemeta or with its tail late: MEL_CM_TTL_NO_PAIRS), else asked.
+// The meta of tile $t for its card: from memory if parsed less than MEL_CM_TTL ago (a series with its tail late, an
+// anime numbered on without the pairs of Cinemeta, or any series without the pairs at its first answer:
+// MEL_CM_TTL_NO_PAIRS), else asked.
 // -> err: '' or why there is none: noid (nothing to ask by), the errors of mel_cat_get (net,
 // timeout, big, rate, server, notfound, http, bad), other (the meta of another title); meta: the
 // parsed one or null. Only a parsed meta is kept: a failure is asked again at the next opening.
-// Kept: MEL_CM_KEEP titles and MEL_CM_KEEP_EPS episodes in all at most, the oldest go. The runs of an anime
+// Kept: MEL_CM_KEEP titles and MEL_CM_KEEP_EPS episodes in all at most, the one expiring soonest (t + ttl) goes first. The runs of an anime
 // numbered on (cin, mel_cm_pairs) to their file too (mel_cin_save): the ways in of the native card number its
 // episodes by them. The tile of an asked meta of a title of the history to the meta of the row "Continue"
 // (mel_cpm_of_card, cp_meta.php). The pairs of the tail of another title (tail, mel_cm_pairs) to their file too
@@ -849,6 +853,7 @@ function mel_cm_get($t)
     $type = $t['type'];
     $key = "$type:$id";
     $now = time();
+    $prev_no = false;
     if (isset(MelCm::$cache[$key]))
     {
         $c = MelCm::$cache[$key];
@@ -858,6 +863,7 @@ function mel_cm_get($t)
             mel_log("card: meta $key cached");
             return array('err' => '', 'meta' => $c['m']);
         }
+        $prev_no = !empty($c['nop']);
         unset(MelCm::$cache[$key]);
     }
     $series = $type === 'series';
@@ -871,9 +877,14 @@ function mel_cm_get($t)
         return array('err' => 'other', 'meta' => null);
     }
     $m = mel_cm_parse($g['list'], $type, $id, $now);
-    $no = $series && ((isset($g['list']['imdbPairs']) && $g['list']['imdbPairs'] !== true) ||
-        mel_str($g['list'], 'imdbTail') === 'late');
-    $ttl = $no ? MEL_CM_TTL_NO_PAIRS : MEL_CM_TTL;
+    $late = $series && mel_str($g['list'], 'imdbTail') === 'late';
+    $no = $series && isset($g['list']['imdbPairs']) && $g['list']['imdbPairs'] !== true;
+    // 60 s for a tail late of any series (the next request gets its pairs), an anime numbered on without the pairs
+    // (its numbering changes with them; its runs file has the runs of its numbers, cin) and the first answer without
+    // the pairs of any series (Cinemeta may have just timed out in 3 s; the next request gets them): another series
+    // without the pairs is kept an hour only on a repeat (the previous kept answer of the key was without them: the
+    // server remembers "does not know" for an hour).
+    $ttl = $late || ($no && (mel_cm_numbered_on($m) || $m['cin'] || !$prev_no)) ? MEL_CM_TTL_NO_PAIRS : MEL_CM_TTL;
     unset($g);
     if ($m['cin'])
         mel_cin_save($m['imdb'], $m['cin']);
@@ -891,13 +902,30 @@ function mel_cm_get($t)
         $m['anime']['id'] !== '' ? $m['anime']['id'] : 'none'));
     if ($eps > MEL_CM_KEEP_EPS)
         return array('err' => '', 'meta' => $m);
-    MelCm::$cache[$key] = array('t' => $now, 'ttl' => $ttl, 'n' => $eps, 'm' => $m);
+    MelCm::$cache[$key] = array('t' => $now, 'ttl' => $ttl, 'n' => $eps, 'm' => $m, 'nop' => $no);
     $sum = 0;
     foreach (MelCm::$cache as $c)
         $sum += $c['n'];
+    // The one that expires soonest goes first (a short-lived meta before the fresh hour ones), ties: the one inserted
+    // first; the meta just kept is not evicted while there are others (a fresh 60 s one among hour ones stays).
     while (count(MelCm::$cache) > MEL_CM_KEEP || $sum > MEL_CM_KEEP_EPS)
     {
-        $c = array_shift(MelCm::$cache);
+        $old_k = '';
+        $old_at = 0;
+        $others = count(MelCm::$cache) > 1;
+        foreach (MelCm::$cache as $k => $c)
+        {
+            if ($others && $k === $key)
+                continue;
+            $at = $c['t'] + $c['ttl'];
+            if ($old_k === '' || $at < $old_at)
+            {
+                $old_k = $k;
+                $old_at = $at;
+            }
+        }
+        $c = MelCm::$cache[$old_k];
+        unset(MelCm::$cache[$old_k]);
         $sum -= $c['n'];
     }
     return array('err' => '', 'meta' => $m);

@@ -38,7 +38,7 @@
 // once a request (mel_coll_view).
 // Needs view_coll_wall.php, collection.php, kit.php, view_catalog.php (mel_catv_lang, mel_catv_open_act,
 // mel_catv_invalidate, mel_catv_tile_menu, mel_catv_menu_join), view_coll_pick.php (mel_cv_pick_open, mel_cv_pick,
-// mel_cv_of_line, mel_cv_chip_label), view_my_list.php (mel_mlv_is_screen, mel_mlv_key_acts), view_coll_fr.php (the screen of a
+// mel_cv_of_line, mel_cv_chip_label), view_my_list.php (mel_mlv_is_screen), main.php (mel_screen_key_acts), view_coll_fr.php (the screen of a
 // franchise), disk_row.php
 // (mel_disk_enter, MEL_DISK_RID), catalog_card.php (MEL_CARD_DELAY), view_gcomps.php
 // (mel_gc_plural), kit_ovl.php (mel_ovl_slot, mel_ovl_drop), kit_panel.php (mel_kp_open), catalog.php (mel_cat_query),
@@ -653,7 +653,7 @@ function mel_cv_window($v, $st, $lang)
 // The keys of screen $url: the arrows, P+/P-, ENTER, RETURN, POP UP, each with the address of its screen (from); ENTER
 // (a card) "Подождите" after MEL_CARD_DELAY, as ENTER on a tile of the catalog; the search key the search of the
 // collection (coll_search_open, not that of the catalog), on the screen of a franchise that of the catalog (as before
-// stage 7). Then Fav 1 and Fav 2 (mel_mlv_key_acts): a change_behaviour of these actions keeps them (the close of the
+// stage 7). Then Fav 1 and Fav 2 (mel_screen_key_acts): a change_behaviour of these actions keeps them (the close of the
 // menu of the orders).
 /**
  * @param string $url
@@ -670,7 +670,7 @@ function mel_cv_acts($url)
     $acts[GUI_EVENT_KEY_POPUP_MENU] = mel_input('coll_menu', array('from' => $url));
     if (mel_cv_fr_key($url) === '')
         $acts[GUI_EVENT_KEY_SEARCH] = mel_input('coll_search_open', array('from' => $url));
-    return $acts + mel_mlv_key_acts($url);
+    return $acts + mel_screen_key_acts($url);
 }
 
 // The state $st sent to screen $url (a view, a change_gcomps): its JSON, kept as the one of that screen

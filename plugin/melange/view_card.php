@@ -1263,7 +1263,7 @@ function mel_oc_acts($key, $c, $l)
 }
 
 // The record of the screen of card $key under an overlay (MelOvlScreen, kit_ovl.php): owner the key, its action map
-// as the shell has it (mel_oc_acts and the keys Fav 2 and Fav 1 mel_mlv_keys adds: the close puts the map back whole by
+// as the shell has it (mel_oc_acts and the keys Fav 2 and Fav 1 mel_screen_keys adds: the close puts the map back whole by
 // change_behaviour; no RETURN), its timer (card_load of the rows of posters still asked, else null; off while the overlay
 // is open: a tick puts the screen anew), its sel_state at the place of the focus. A card not in memory or not shown
 // (no nav): null.
@@ -1292,7 +1292,7 @@ function mel_oc_scr($key)
 function mel_oc_scr_of($key, $c, $l, $pos)
 {
     list($acts, $timer) = mel_oc_acts($key, $c, $l);
-    return array('owner' => $key, 'map' => $acts + mel_mlv_key_acts("card:$key"), 'timer' => $timer,
+    return array('owner' => $key, 'map' => $acts + mel_screen_key_acts("card:$key"), 'timer' => $timer,
         'sel' => mel_oc_state($pos, $l), 'dim' => 'dim_strong');
 }
 
@@ -1766,7 +1766,7 @@ function mel_oc_menu_lost($key, $raw)
  */
 function mel_oc_scr_lost($key, $raw)
 {
-    return array('owner' => $key, 'map' => mel_oc_keys($key) + mel_mlv_key_acts("card:$key"), 'timer' => null,
+    return array('owner' => $key, 'map' => mel_oc_keys($key) + mel_screen_key_acts("card:$key"), 'timer' => null,
         'sel' => is_string($raw) ? $raw : null, 'dim' => 'dim_strong');
 }
 

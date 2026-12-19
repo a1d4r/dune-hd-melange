@@ -18,6 +18,9 @@ require_once dirname(__FILE__) . '/parse.php';
 require_once dirname(__FILE__) . '/jacred.php';
 // Dune's watch history.
 require_once dirname(__FILE__) . '/history.php';
+// The numbering of Cinemeta (the runs and tail files), the ids of the streams and files of an episode and the titles
+// and specials of a list of the own card.
+require_once dirname(__FILE__) . '/cin.php';
 // The tokens of the UI kit (generated): colours, sizes, the font metric; before the screens and gcomps.php.
 require_once dirname(__FILE__) . '/kit_tokens.php';
 // The state of the history for the badges of the catalog; the pairs card -> IMDb / TMDB.
@@ -504,33 +507,11 @@ function mel_movie($in)
     // No card of the Dune and no IMDb: the key of the card (mel_lpv_key) of that TMDB, "tmdb:<id>" / "tmdbtv:<id>".
     if ($mv['imdb'] === '' && $mv['dune_id'] === '' && isset($mv['tmdb']))
         $mv['lpv_key'] = mel_pg_tmdb_key($mv['tmdb'], $series);
-    // Of the own card, else of its runs file (a card of the shell: its numbering is of Cinemeta, mel_cin_load).
-    $cin = mel_cin_valid(isset($m['aio_cin']) ? $m['aio_cin'] : null);
-    if (!$cin && $series && $mv['imdb'] !== '')
-        $cin = mel_cin_load($mv['imdb']);
-    $mv['cin'] = $cin;
-    // The pairs of the tail of another title: of the own card, else of its file (as the runs).
-    $tail = mel_tail_valid(isset($m['aio_tail']) ? $m['aio_tail'] : null);
-    if (!$tail && $series && $mv['imdb'] !== '')
-        $tail = mel_tail_load($mv['imdb']);
-    if ($tail)
-        $mv['tail'] = $tail;
-    // Of the own card only: the titles of its episodes (mel_ser_name).
-    $titles = mel_titles_valid(isset($m['aio_titles']) ? $m['aio_titles'] : null);
-    if ($titles)
-        $mv['titles'] = $titles;
-    // Of the own card only: the specials out (mel_play, mel_flip_ep).
-    $sp = mel_specials_valid(isset($m['aio_specials']) ? $m['aio_specials'] : null);
-    if ($sp)
-        $mv['specials'] = $sp;
-    // Of the own card (mel_oc_watch): its lists, the online one too, have no "Выбрать серию".
-    if (isset($m['aio_own_card']) && $m['aio_own_card'] === true)
-        $mv['own_card'] = true;
-    // Of the own card: the English title of its tile (mel_oc_watch_in), a title for the rows not of the film.
-    $en = mel_str($m, 'aio_en_title');
-    if ($en !== '')
-        $mv['en'] = $en;
-    return $mv;
+    // Of the own card, else of its runs file (of the shell: its numbering is of Cinemeta); the tail, the titles, the
+    // specials out (mel_play, mel_flip_ep), own_card (mel_oc_watch: its lists, the online one too, have no "Выбрать
+    // серию") and the English title of its tile (mel_oc_watch_in).
+    $mv['cin'] = array();
+    return mel_movie_opt($m, 'aio_', 'aio_en_title', $mv, true);
 }
 
 // The titles of card $mv a word of which is not one of a row not of the film (mel_fetch, mel_nm_word): its title, its
@@ -545,317 +526,6 @@ function mel_mv_titles($mv)
     if (isset($mv['en']))
         $t[] = $mv['en'];
     return $t;
-}
-
-// The runs file of the series of IMDb $imdb in data_dir (mel_cin_save), '' without data_dir.
-/**
- * @param string $imdb
- * @return string
- */
-function mel_cin_path($imdb)
-{
-    return mel_data_dir() !== '' && preg_match('/^tt[0-9]{1,10}$/D', $imdb) ? mel_data_dir() . "/cin_$imdb.json" : '';
-}
-
-// Runs $runs (mel_cin_valid) of the numbering of Cinemeta of an anime numbered on, IMDb $imdb, to its file in
-// data_dir (~1 KB; written again only when they change): the ways in of the native card and "Continue" number the
-// episodes of the list by them with no meta and no network (mel_movie: "S21E32 (923)", the file 923 of a pack).
-// Logged when written.
-/**
- * @param string $imdb
- * @param list<array{int, int, int}> $runs
- * @return void
- */
-function mel_cin_save($imdb, $runs)
-{
-    $path = mel_cin_path($imdb);
-    $data = json_encode($runs);
-    if ($path === '' || !$runs || (is_file($path) && file_get_contents($path) === $data))
-        return;
-    mel_log("cinemeta: runs of $imdb " . (mel_write_file($path, $data) ? 'saved' : 'not saved'));
-}
-
-// The runs of the series of IMDb $imdb from its file (mel_cin_save), none for none or a bad one.
-/**
- * @param string $imdb
- * @return list<array{int, int, int}>
- */
-function mel_cin_load($imdb)
-{
-    $path = mel_cin_path($imdb);
-    $size = $path !== '' && is_file($path) ? filesize($path) : 0;
-    return $size > 0 && $size <= 65536 ? mel_cin_valid(json_decode(strval(file_get_contents($path)), true)) : array();
-}
-
-// The runs of the numbering of Cinemeta of a list from the own card (aio_cin of movie_str, mel_oc_watch;
-// mel_cm_cin_runs) checked: each array(the first number of episodes, ascending from 1; a season of Cinemeta,
-// 0 for numbers of no pair; its episode, 0 with season 0), MEL_CIN_RUNS_MAX at most; anything else: none.
-// Season 0 is "no pair", not the specials: the server pairs S0 of Cinemeta, and the plugin keeps it out of the
-// runs (an episode paired with a special is a number of no pair, mel_cm_eps).
-/**
- * @param mixed $v
- * @return list<array{int, int, int}>
- */
-function mel_cin_valid($v)
-{
-    if (!is_array($v) || count($v) > MEL_CIN_RUNS_MAX)
-        return array();
-    $out = array();
-    $last = 0;
-    foreach ($v as $r)
-    {
-        if (!is_array($r) || count($r) !== 3 || !isset($r[0], $r[1], $r[2]) || !is_int($r[0]) || !is_int($r[1]) ||
-            !is_int($r[2]) || $r[0] <= $last || $r[1] < 0 || $r[1] > 9999 || $r[2] < 0 || $r[2] > 99999 ||
-            ($r[1] > 0) !== ($r[2] > 0))
-            return array();
-        $out[] = array($r[0], $r[1], $r[2]);
-        $last = $r[0];
-    }
-    return $out;
-}
-
-// The file of the pairs of the tail of the series of IMDb $imdb in data_dir (mel_tail_save), '' without data_dir.
-/**
- * @param string $imdb
- * @return string
- */
-function mel_tail_path($imdb)
-{
-    return mel_data_dir() !== '' && preg_match('/^tt[0-9]{1,10}$/D', $imdb) ? mel_data_dir() . "/tail_$imdb.json" : '';
-}
-
-// The pairs of the tail of another title $tail of the series of IMDb $imdb (tail of mel_cm_pairs: Bleach S17E30 is
-// tt14986406:3:4) to their file in data_dir (written again only when they change): the ways in of the native card and
-// "Continue" ask the streams of such an episode by them with no meta (mel_movie, mel_stream_ask). Logged when written.
-/**
- * @param string $imdb
- * @param array<string, string> $tail
- * @return void
- */
-function mel_tail_save($imdb, $tail)
-{
-    $path = mel_tail_path($imdb);
-    $data = json_encode($tail);
-    if ($path === '' || !$tail || (is_file($path) && file_get_contents($path) === $data))
-        return;
-    mel_log("tail: of $imdb " . (mel_write_file($path, $data) ? 'saved' : 'not saved'));
-}
-
-// The pairs of the tail of the series of IMDb $imdb from its file (mel_tail_save), none for none or a bad one.
-/**
- * @param string $imdb
- * @return array<string, string>
- */
-function mel_tail_load($imdb)
-{
-    $path = mel_tail_path($imdb);
-    $size = $path !== '' && is_file($path) ? filesize($path) : 0;
-    return $size > 0 && $size <= 262144 ? mel_tail_valid(json_decode(strval(file_get_contents($path)), true)) : array();
-}
-
-// The pairs of the tail of a list (aio_tail of movie_str, mel_oc_watch_in; its file, mel_tail_load) checked: "<season>:
-// <episode>" of the card => "<tt>:<season>:<episode>" of the other title, MEL_CM_EPS_MAX at most; anything else: none.
-/**
- * @param mixed $v
- * @return array<string, string>
- */
-function mel_tail_valid($v)
-{
-    if (!is_array($v) || count($v) > MEL_CM_EPS_MAX)
-        return array();
-    $out = array();
-    foreach ($v as $k => $p)
-    {
-        if (!is_string($p) || !preg_match('/^[1-9][0-9]{0,3}:[1-9][0-9]{0,4}$/D', strval($k)) ||
-            !preg_match('/^tt[0-9]{1,10}:[1-9][0-9]{0,3}:[1-9][0-9]{0,4}$/D', $p))
-            return array();
-        $out[strval($k)] = $p;
-    }
-    return $out;
-}
-
-// The titles of the episodes of a list from the own card (aio_titles of movie_str, mel_oc_watch) checked:
-// "<season>:<episode>" as the list asks them (season 0: a special) => one line, not empty, MEL_CM_EPS_MAX at most;
-// anything else left out.
-/**
- * @param mixed $v
- * @return array<string, string>
- */
-function mel_titles_valid($v)
-{
-    $out = array();
-    if (!is_array($v) || count($v) > MEL_CM_EPS_MAX)
-        return $out;
-    foreach ($v as $k => $t)
-    {
-        $t = is_string($t) ? mel_one_line($t) : '';
-        if ($t !== '' && preg_match('/^(0|[1-9][0-9]{0,3}):[1-9][0-9]{0,4}$/D', strval($k)))
-            $out[strval($k)] = $t;
-    }
-    return $out;
-}
-
-// The specials out of a list from the own card (aio_specials of movie_str, mel_oc_watch_in; mel_cm_specials_out)
-// checked: their numbers of Cinemeta, ascending, MEL_CM_EPS_MAX at most; anything else: none.
-/**
- * @param mixed $v
- * @return list<int>
- */
-function mel_specials_valid($v)
-{
-    if (!is_array($v) || count($v) > MEL_CM_EPS_MAX)
-        return array();
-    $out = array();
-    $last = 0;
-    foreach ($v as $e)
-    {
-        if (!is_int($e) || $e <= $last || $e > 99999)
-            return array();
-        $out[] = $e;
-        $last = $e;
-    }
-    return $out;
-}
-
-// Number $n of an episode of a series numbered on (season 1 of its meta) -> array(season, episode) of Cinemeta by
-// runs $runs (mel_cin_valid): by the run of $n; null for none (a number of no pair, no runs).
-/**
- * @param list<array{int, int, int}> $runs
- * @param int $n
- * @return array{int, int}|null
- */
-function mel_cin_pair($runs, $n)
-{
-    $run = null;
-    foreach ($runs as $r)
-    {
-        if ($r[0] > $n)
-            break;
-        $run = $r;
-    }
-    return $run && $run[1] > 0 ? array($run[1], $run[2] + $n - $run[0]) : null;
-}
-
-// Episode $e of season $s of Cinemeta -> its number of the meta by runs $runs (mel_cin_valid), the back of
-// mel_cin_pair; 0 for none. A run goes up to the next one, the last one on.
-/**
- * @param list<array{int, int, int}> $runs
- * @param int $s
- * @param int $e
- * @return int
- */
-function mel_cin_abs($runs, $s, $e)
-{
-    foreach ($runs as $i => $r)
-    {
-        $len = isset($runs[$i + 1]) ? $runs[$i + 1][0] - $r[0] : PHP_INT_MAX;
-        if ($s > 0 && $r[1] === $s && $e >= $r[2] && $e - $r[2] < $len)
-            return $r[0] + $e - $r[2];
-    }
-    return 0;
-}
-
-// The number of the meta of episode S$s E$e of an anime numbered on by the runs $runs of the numbering of
-// Cinemeta (mel_cin_valid: cin of a list, of the own card or its runs file; cin of the meta): 923 for S21E32
-// of One Piece; 0 for none, without runs, or the same as the episode (S1E5 is the 5th).
-/**
- * @param list<array{int, int, int}> $runs
- * @param int $s
- * @param int $e
- * @return int
- */
-function mel_cin_n($runs, $s, $e)
-{
-    $n = $e > 0 ? mel_cin_abs($runs, $s, $e) : 0;
-    return $n > 0 && !($s === 1 && $n === $e) ? $n : 0;
-}
-
-// The id of the releases of card $mv: its IMDb, else "tmdb:<id>" of its TMDB (a series too: AIOStreams takes no
-// "tmdbtv:"; owner 20.11.2026); '' none - no releases (Lampac only). An IMDb the catalog matched (rel_tmdb, mel_movie):
-// its TMDB (owner 21.11.2026; AIOStreams knows that tt hours later only), the numbering of the episodes as it is.
-/**
- * @param MelMovie $mv
- * @return string
- */
-function mel_rel_id($mv)
-{
-    $tmdb = isset($mv['tmdb']) ? $mv['tmdb'] : '';
-    if ($mv['imdb'] !== '' && ($tmdb === '' || empty($mv['rel_tmdb'])))
-        return $mv['imdb'];
-    return $tmdb !== '' ? "tmdb:$tmdb" : '';
-}
-
-// The id of the streams of S$s E$e of $mv (mel_rel_id; a movie: the id alone): "<id>:<s>:<e>"; an episode of the tail of
-// another title (tail of mel_movie) its pair there, "<tt>:<s>:<e>" (logged). -> array(id, for mel_fetch: array(its number
-// of the meta, season, episode) for a list of an anime numbered on (mel_cin_n; logged), else null).
-/**
- * @param MelMovie $mv
- * @param int $s
- * @param int $e
- * @return array{string, array{int, int, int}|null}
- */
-function mel_stream_ask($mv, $s, $e)
-{
-    $id = mel_rel_id($mv);
-    if (!$mv['series'])
-        return array($id, null);
-    $tail = mel_tail_pair($mv, $s, $e);
-    if ($tail)
-    {
-        $tid = implode(':', $tail);
-        mel_log(sprintf('tail: S%02dE%02d is %s', $s, $e, $tid));
-        return array($tid, null);
-    }
-    $n = mel_cin_n($mv['cin'], $s, $e);
-    if ($n > 0)
-        mel_log(sprintf('cinemeta: S%02dE%02d is the episode %d', $s, $e, $n));
-    return array("$id:$s:$e", $n > 0 ? array($n, $s, $e) : null);
-}
-
-// The pair of S$s E$e of $mv in the tail of another title (tail of mel_movie, mel_tail_valid) -> array(its IMDb, season,
-// episode); null: not an episode of the tail.
-/**
- * @param MelMovie $mv
- * @param int $s
- * @param int $e
- * @return array{string, int, int}|null
- */
-function mel_tail_pair($mv, $s, $e)
-{
-    if (!isset($mv['tail']["$s:$e"]))
-        return null;
-    $p = explode(':', $mv['tail']["$s:$e"]);
-    return array($p[0], intval($p[1]), intval($p[2]));
-}
-
-// The episode S$s E$e of $mv as the file of a row names it (mel_has_ep, mel_release_pick, mel_release_row) -> array(season,
-// episode, number). An episode of the tail of another title: its pair there (mel_tail_pair: S17E30 of Bleach is S3E4 of
-// Bleach: Thousand-Year Blood War), the number the negative of the episode of the card, its number through the tail
-// (-30: "- 30" of a pack of it); else S$s E$e and its number of the meta of an anime numbered on (mel_cin_n), 0 none.
-/**
- * @param MelMovie $mv
- * @param int $s
- * @param int $e
- * @return array{int, int, int}
- */
-function mel_ep_want($mv, $s, $e)
-{
-    $tail = mel_tail_pair($mv, $s, $e);
-    return $tail ? array($tail[1], $tail[2], -$e) : array($s, $e, mel_cin_n($mv['cin'], $s, $e));
-}
-
-// Row $r of a reply of an episode of an anime numbered on ($cin of mel_stream_ask) has a wrong file of a pack:
-// no season in its name, the episode of Cinemeta there and not its number ("032" of a pack "1-130" for S21E32,
-// the 923rd episode of One Piece; AIOStreams counts a pack without a season so).
-/**
- * @param MelRow $r
- * @param array{int, int, int}|null $cin
- * @return bool
- */
-function mel_cin_wrong($r, $cin)
-{
-    return $cin !== null && $cin[2] !== $cin[0] && $r['pf_seasons'] === null &&
-        in_array($cin[2], $r['pf_episodes'], true) && !in_array($cin[0], $r['pf_episodes'], true);
 }
 
 // season_numbers of movie_str ({"1": {"episodes_count": 10, ...}, ...}, the
@@ -2266,6 +1936,43 @@ function mel_speed_str($bps, $lang, $zero = false)
         number_format(ceil($b / 1024), 0, '.', '') . ' ' . mel_tr($lang, 'speed_kbs');
 }
 
+// The keys Fav 2 and Fav 1 of screen $from and the search key (the microphone): the dialog "Поиск" of Melange
+// (mel_catv_search_ask), its results over $from, not the voice search of the shell.
+/**
+ * @param string $from
+ * @return array<string, MelAction>
+ */
+function mel_screen_key_acts($from)
+{
+    return array(
+        MEL_MLV_KEY_LIST => mel_input('cat_fav', array('from' => $from, 'w' => 'list')),
+        MEL_MLV_KEY_CONT => mel_input('cat_fav', array('from' => $from, 'w' => 'continue')),
+        GUI_EVENT_KEY_SEARCH => mel_input('cat_search', array('from' => $from)));
+}
+
+// Folder view $view of screen $media_url (mel_folder_view: every screen of Melange - the catalog, "Show all", a search,
+// the own card, a person, the list of streams, the details, the settings, these two) with the keys Fav 2 and Fav 1 and
+// the search key in its actions, the actions of the screen kept (the rows of the catalog take the search key from
+// these). A file of the tab "TV" is no such view: the keys stay with the shell there, as the colour keys (tv_tab.php).
+// A new change_behaviour with actions on a screen of the catalog replaces its actions whole and loses these keys: add
+// mel_screen_key_acts to them (as mel_catv_all_again does).
+/**
+ * @param mixed $view
+ * @param string $media_url
+ * @return mixed
+ */
+function mel_screen_keys($view, $media_url)
+{
+    if (!is_array($view) || !isset($view[PluginFolderView::data]) || !is_array($view[PluginFolderView::data]))
+        return $view;
+    // "actions" of every kind of view (PluginRowsFolderView, PluginRegularFolderView, PluginGCompsFolderView,
+    // PluginControlsFolderView).
+    $k = PluginRegularFolderView::actions;
+    $acts = isset($view[PluginFolderView::data][$k]) && is_array($view[PluginFolderView::data][$k]) ? $view[PluginFolderView::data][$k] : array();
+    $view[PluginFolderView::data][$k] = $acts + mel_screen_key_acts($media_url);
+    return $view;
+}
+
 function mel_folder_view($media_url, $sel_state)
 {
     // One timer lives, of a main screen or of a Fav screen: a view of another stops it (mel_mlv_view_asked: not a main
@@ -2507,7 +2214,7 @@ function mel_play_action($in, $hist = null, $src = '', $scr = null)
         // From the main card: season = episode = -1 and no supplier_info. Its release even after "Continue". Season 0 is
         // a special of the own card (its list, by the number of Cinemeta) or of "Continue" of its record; asked by a card
         // of the shell, the episode of the history, as before (its numbering of dunemdb).
-        $s_ok = $s >= 1 || ($s === 0 && ($resume || isset($mv['own_card'])));
+        $s_ok = mel_wh_main_season($s) || ($s === 0 && ($resume || isset($mv['own_card'])));
         if (!$s_ok || $e < 1)
         {
             $hist = mel_wh_episode($mv);
@@ -3446,8 +3153,9 @@ class MelFw extends DunePluginFw
                 $type = PLUGIN_OUT_DATA_PLUGIN_FOLDER_VIEW;
                 $url = isset($in->media_url) && is_string($in->media_url) ? $in->media_url : '';
                 // Every screen of Melange: the keys Fav 2 and Fav 1 to "Мой список" and "Продолжить", the search key to
-                // the search of Melange (view_my_list.php).
-                $data = mel_mlv_keys(mel_folder_view($url, isset($in->sel_state) ? $in->sel_state : null), $url);
+                // the search of Melange (mel_screen_keys). The results of a search are "results:<id>" to their actions.
+                $from = strpos($url, 'cat_search:') === 0 ? mel_catv_results_from(substr($url, strlen('cat_search:'))) : $url;
+                $data = mel_screen_keys(mel_folder_view($url, isset($in->sel_state) ? $in->sel_state : null), $from);
             }
             else if ($op === PLUGIN_OP_HANDLE_USER_INPUT)
             {

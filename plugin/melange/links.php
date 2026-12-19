@@ -1263,7 +1263,7 @@ function mel_pg_wanted()
     foreach (mel_pg_index() as $mid => $ent)
     {
         $l = isset($links[$mid]) ? $links[$mid] : null;
-        if (!$l || isset($l['fail']) || ($ent['series'] && $ent['series'][0] && mel_pg_no_seasons($l)))
+        if (!$l || isset($l['fail']) || ($ent['series'] && $ent['series']['w'] && mel_pg_no_seasons($l)))
             $out[strval($mid)] = $ent['end'];
     }
     arsort($out);
