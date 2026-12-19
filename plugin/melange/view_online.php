@@ -88,7 +88,7 @@ function mel_lpv_on($mv, $s = -1, $e = -1)
  */
 function mel_lpv_ep_on($s, $e)
 {
-    return $s >= 1 && $e >= 1;
+    return mel_wh_main_season($s) && $e >= 1;
 }
 
 // --- The title.
@@ -1726,7 +1726,7 @@ function mel_lpv_pick($in, $st)
 function mel_lpv_episode($base, $v, $r, $s, $e, $deadline)
 {
     $src = mel_lpv_src_of($base, $v, $r['path']);
-    if ($src === null || $s < 1 || $e < 1)
+    if ($src === null || !mel_wh_main_season($s) || $e < 1)
         return mel_lp_not_found('bad_key', '', $r['voice']);
     // The episodes of the voice known (the reply of the list, mel_lp_season_rows), none of $e: no request.
     $no = isset($r['eps']) ? mel_lp_ep_why($r['eps'], $e) : array('why' => '', 'detail' => '');
@@ -1928,7 +1928,7 @@ function mel_lpv_chosen($in, $st)
 {
     $s = mel_chosen_num($in, 'chosen_s', '/^[1-9][0-9]{0,3}$/D');
     $e = mel_chosen_num($in, 'chosen_e', '/^[1-9][0-9]{0,4}$/D');
-    if ($st['e'] < 1 || $s < 1 || $e < 1)
+    if ($st['e'] < 1 || !mel_wh_main_season($s) || $e < 1)
     {
         mel_log('lampac: chosen: no episode, nothing');
         return null;
