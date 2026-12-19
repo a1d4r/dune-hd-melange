@@ -177,9 +177,9 @@ class MelKit extends MelKitBuild
      */
     public static function pick($v)
     {
-        /** @var MelKitList $l */
+        /** @var array{w: int, W: int, step: int, inset: int} $l */
         $l = $v['list'];
-        $f = self::frame($v, 1, '', $l['w'] + 2 * (MEL_K_DIALOG_INSET - MEL_K_DIALOG_PAD), MEL_K_PICK_W_MAX);
+        $f = self::frame($v, 1, '', $l['W'] - 2 * MEL_K_DIALOG_PAD, MEL_K_PICK_W_MAX);
         $p = $f['p'];
         $blocks = array();
         $gaps = array();
@@ -273,7 +273,7 @@ class MelKit extends MelKitBuild
 
     // The list of the window pick $W wide (pick_w): its lines $step high, as wide as the window less MEL_K_DIALOG_INSET
     // a side (the plate of the focus); their texts and the bar from the line of the text of the window (inset:
-    // MEL_K_DIALOG_PAD from the edge of the window).
+    // MEL_K_DIALOG_PAD from the edge of the window); W, the width of the window (MelKitList).
     /**
      * @param int $W
      * @param int $step
@@ -281,7 +281,8 @@ class MelKit extends MelKitBuild
      */
     public static function pick_list($W, $step)
     {
-        return array('w' => $W - 2 * MEL_K_DIALOG_INSET, 'step' => $step, 'inset' => MEL_K_DIALOG_PAD - MEL_K_DIALOG_INSET);
+        return array('w' => $W - 2 * MEL_K_DIALOG_INSET, 'W' => $W, 'step' => $step,
+            'inset' => MEL_K_DIALOG_PAD - MEL_K_DIALOG_INSET);
     }
 
     // The width of the window pick whose lines are to have a text $fit wide whole (between the pads of the window, as
