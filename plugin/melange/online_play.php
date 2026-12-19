@@ -568,7 +568,7 @@ function mel_lpv_resume($mv, $r, $lang, $s = -1, $e = -1)
     // the finish of this one may come to another screen (mel_lpv_played, MelLpvEps::$play).
     MelLpv::$played = null;
     MelLpvEps::$play = null;
-    if ($mv['series'] && ($s < 1 || $e < 1))
+    if ($mv['series'] && (!mel_wh_main_season($s) || $e < 1))
     {
         mel_log("resume: lampac $path$ep, no such episode");
         return mel_msg($lang, mel_lpv_tr($lang, 'lp_failed', array('src' => $path !== '' ? ucfirst($path) : 'Lampac')),

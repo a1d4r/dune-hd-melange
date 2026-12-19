@@ -3,6 +3,7 @@
 **English version**
 
 ## Unreleased
+- When text on a Melange screen does not fit and is cut with "…", a "_", "-" or "/" no longer stays before the ellipsis.
 - In an error window, a long line under the reason (such as the list of add-ons that gave no video) that does not fit even the widest window now continues on a second line instead of ending in "…", so the last add-on name shows in full.
 - Fixed: if another plugin rewrote the Dune's top menu (for example ProIPTV with its "Media Libraries" item), the MELANGE item stayed in the menu after you turned the MELANGE tab off or removed Melange. If Melange was your TV app, after the update it stayed in the TV tab and never moved to the MELANGE tab. Now Melange takes out only its own item and leaves the other plugin's items in place. The move from TV to the MELANGE tab works too.
 
@@ -529,6 +530,7 @@ First public release. What it does:
 **Russian version**
 
 ## Не выпущено
+- Если текст на экране Melange не помещается и обрезается многоточием, перед «…» больше не остаются «_», «-» и «/».
 - В окне ошибки длинная строка под причиной (например, список аддонов, не отдавших видео), которая не помещается даже в самое широкое окно, теперь переносится на вторую строку, а не обрезается «…». Последнее имя аддона видно целиком.
 - Исправлено: если верхнее меню Дюны переписал другой плагин (например, ProIPTV со своим пунктом «Медиатеки»), пункт MELANGE оставался в меню после выключения вкладки MELANGE или удаления Melange. Если Melange был ТВ-приложением, после обновления он так и оставался во вкладке «ТВ» и не переезжал во вкладку MELANGE. Теперь Melange убирает только свой пункт, пункты другого плагина остаются на месте. Переезд из «ТВ» во вкладку MELANGE тоже работает.
 

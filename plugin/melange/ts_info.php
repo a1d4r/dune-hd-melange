@@ -14,9 +14,11 @@
 // anywhere else is lost at the first INFO. Its state is in the params of the
 // actions (hash, the release, language, error flag; the key of a close), never
 // in Mel: the list may be gone under the player.
-// Reads Mel::$settings; text widths: mel_gc_* (gcomps.php). Functions are
-// global; the require order is in main.php.
+// Reads Mel::$settings; text widths: mel_gc_* (font_w.php), wrapping and
+// components: gcomps.php. Functions are global; the require order is in main.php.
 // Types in the PHPDoc (MelTsiParams): phpstan-types.neon of the repository.
+
+require_once dirname(__FILE__) . '/font_w.php';
 
 define('MEL_TSI_TICK_MS', 1000);
 // The first tick after INFO: the window opens at once, its numbers come with it.
@@ -212,6 +214,8 @@ function mel_tsi_text_w()
 function mel_tsi_name_rows($name, $lang)
 {
     $rows = mel_gc_wrap(mel_tr($lang, 'tsi_l_name') . ': ' . $name, MEL_TSI_PX, mel_tsi_text_w(), MEL_TSI_NAME_LINES);
+    // mel_gc_wrap trims the separators before the "…" it adds itself; this is a safeguard for a name that already
+    // carries its own "…" (a release or TorrServer name) and fits exactly MEL_TSI_NAME_LINES rows, so wrap cut nothing.
     if (count($rows) === MEL_TSI_NAME_LINES)
     {
         $l = (string) array_pop($rows);

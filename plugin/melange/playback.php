@@ -205,7 +205,7 @@ function mel_lazy_link($mv, $s, $e, $hash)
 function mel_play_plan($seasons, $s, $others, $sp = array())
 {
     $plan = array();
-    if ($s === 0)
+    if (!mel_wh_main_season($s))
     {
         foreach ($sp as $i)
             $plan[] = array(0, $i);
@@ -293,7 +293,7 @@ function mel_play($st, $r, $pos, $ts = null, $lazy = false, $pre = null, $from =
     $linked = $mv['dune_id'] !== '' && $rel !== '' && ($ts || $ready || $r['cached'] === true);
     $seasons = $mv['seasons'];
     $sp = isset($mv['specials']) ? $mv['specials'] : array();
-    $season = $linked && $e > 0 && ($s === 0 ? in_array($e, $sp, true) && count($sp) <= MEL_EPISODES_MAX :
+    $season = $linked && $e > 0 && (!mel_wh_main_season($s) ? in_array($e, $sp, true) && count($sp) <= MEL_EPISODES_MAX :
         isset($seasons[$s]) && $e <= $seasons[$s] && $seasons[$s] <= MEL_EPISODES_MAX) && mel_rel_key_ok($rel);
     $others = $ts ? $ts['others'] : array();
     $plan = $season ? mel_play_plan($seasons, $s, $others, $sp) : array();
@@ -1375,7 +1375,7 @@ function mel_list_replace($ns, $erase = 1, $gone = '')
 function mel_flip_ep($seasons, $s, $e, $dir, $sp = array())
 {
     $from = sprintf('S%02dE%02d', $s, $e);
-    if ($s === 0)
+    if (!mel_wh_main_season($s))
     {
         $i = array_search($e, $sp, true);
         if ($i === false || !isset($sp[$i + $dir]))
@@ -1567,7 +1567,7 @@ function mel_chosen($in)
     }
     $s = mel_chosen_num($in, 'chosen_s', '/^[1-9][0-9]{0,3}$/D');
     $e = mel_chosen_num($in, 'chosen_e', '/^[1-9][0-9]{0,4}$/D');
-    if ($st['e'] < 1 || $s < 1 || $e < 1)
+    if ($st['e'] < 1 || !mel_wh_main_season($s) || $e < 1)
     {
         mel_log('pick: ' . ($st['e'] < 1 ? 'a movie' : 'no episode chosen (' .
             mel_cut(json_encode(array(isset($in->chosen_s) ? $in->chosen_s : null,
@@ -1842,6 +1842,42 @@ function mel_movie_load($key)
     return $r;
 }
 
+// The optional fields of card $mv from array $m: of movie_str with the prefix "aio_" (the English title there under
+// $en_key, "aio_en_title"), or of a card saved in tmp_dir without one ($en_key "en"); checked: cin (the runs of the own
+// card, else the runs file of its IMDb when $files), tail (its file too), titles, specials, own_card, en. -> $mv
+/**
+ * @param array<mixed> $m
+ * @param string $prefix
+ * @param string $en_key
+ * @param MelMovie $mv
+ * @param bool $files
+ * @return MelMovie
+ */
+function mel_movie_opt($m, $prefix, $en_key, $mv, $files)
+{
+    $cin = mel_cin_valid(isset($m[$prefix . 'cin']) ? $m[$prefix . 'cin'] : null);
+    if (!$cin && $files && $mv['series'] && $mv['imdb'] !== '')
+        $cin = mel_cin_load($mv['imdb']);
+    $mv['cin'] = $cin;
+    $tail = mel_tail_valid(isset($m[$prefix . 'tail']) ? $m[$prefix . 'tail'] : null);
+    if (!$tail && $files && $mv['series'] && $mv['imdb'] !== '')
+        $tail = mel_tail_load($mv['imdb']);
+    if ($tail)
+        $mv['tail'] = $tail;
+    $titles = mel_titles_valid(isset($m[$prefix . 'titles']) ? $m[$prefix . 'titles'] : null);
+    if ($titles)
+        $mv['titles'] = $titles;
+    $sp = mel_specials_valid(isset($m[$prefix . 'specials']) ? $m[$prefix . 'specials'] : null);
+    if ($sp)
+        $mv['specials'] = $sp;
+    if (isset($m[$prefix . 'own_card']) && $m[$prefix . 'own_card'] === true)
+        $mv['own_card'] = true;
+    $en = mel_str($m, $en_key);
+    if ($en !== '')
+        $mv['en'] = $en;
+    return $mv;
+}
+
 // Card $m as a file of tmp_dir has it (mel_movie_save, mel_list_rec_put) -> the card (MelMovie) of series $series, its
 // fields checked, lpv_key as mel_movie makes it; else null (a bad IMDb, TMDB or card of the Dune).
 /**
@@ -1871,21 +1907,8 @@ function mel_movie_valid($m, $series)
             $mv['seasons'][intval($n)] = $c;
     }
     ksort($mv['seasons']);
-    if (isset($m['own_card']) && $m['own_card'] === true)
-        $mv['own_card'] = true;
-    $mv['cin'] = mel_cin_valid(isset($m['cin']) ? $m['cin'] : null);
-    $tail = mel_tail_valid(isset($m['tail']) ? $m['tail'] : null);
-    if ($tail)
-        $mv['tail'] = $tail;
-    $titles = mel_titles_valid(isset($m['titles']) ? $m['titles'] : null);
-    if ($titles)
-        $mv['titles'] = $titles;
-    $sp = mel_specials_valid(isset($m['specials']) ? $m['specials'] : null);
-    if ($sp)
-        $mv['specials'] = $sp;
-    $en = mel_str($m, 'en');
-    if ($en !== '')
-        $mv['en'] = $en;
+    $mv['cin'] = array();
+    $mv = mel_movie_opt($m, '', 'en', $mv, false);
     // No card of the Dune and no IMDb: the key of the card of its TMDB (mel_movie).
     if ($imdb === '' && $dune_id === '' && $tmdb !== '')
         $mv['lpv_key'] = mel_pg_tmdb_key($tmdb, $series);

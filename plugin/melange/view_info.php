@@ -10,6 +10,8 @@
 // is in the right column and, up to MEL_INF_QR_MAX bytes, a QR on page 2.
 // Reads Mel::$state.
 
+require_once dirname(__FILE__) . '/font_w.php';
+
 // YAML lines at most, both blocks (a huge reply stays bounded); the Melange
 // block takes at most half.
 define('MEL_INFO_LINES', 500);
