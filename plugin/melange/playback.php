@@ -1701,11 +1701,12 @@ function mel_release_row($rows, $hash, $s, $e, $n = 0)
     $sel = -1;
     $by = 'no such release';
     $best = -1;
+    $ep_rows = $e < 1 ? array() : mel_rel_ep_rows($rows, $hash, $s, $e, $n);
     foreach ($rows as $i => $r)
     {
         if ($hash === '' || !in_array($hash, mel_row_rels($r), true))
             continue;
-        $ep = $e < 1 || mel_has_ep($r, $s, $e, $n);
+        $ep = $e < 1 || in_array($i, $ep_rows, true);
         $rank = ($ep ? 4 : 0) + (mel_row_part($r) === 1 ? 2 : 0) + (empty($r['nm']) ? 1 : 0);
         if ($rank <= $best)
             continue;
@@ -1718,11 +1719,36 @@ function mel_release_row($rows, $hash, $s, $e, $n = 0)
     return array($sel, $by);
 }
 
+// Rows $rows of release key $rel (mel_row_rel; a row of it by mel_row_rels) with episode S$s E$e in their file
+// (mel_has_ep, by its number $n too): the rule "of the rows of a key - the one with the episode, else any" of
+// mel_release_row, mel_row_takes_bar and the "Continue" branch of main.php. Empty: none of the key has the episode (a
+// row of the key stands for any of its episodes); a movie ($e < 1): every row of the key.
+/**
+ * @param list<MelRow> $rows
+ * @param string $rel
+ * @param int $s
+ * @param int $e
+ * @param int $n
+ * @return list<int>
+ */
+function mel_rel_ep_rows($rows, $rel, $s, $e, $n = 0)
+{
+    $out = array();
+    if ($rel === '')
+        return $out;
+    foreach ($rows as $i => $r)
+    {
+        if (in_array($rel, mel_row_rels($r), true) && ($e < 1 || mel_has_ep($r, $s, $e, $n)))
+            $out[] = $i;
+    }
+    return $out;
+}
+
 // Row $r of list $st takes the bar of its release (mel_gc_share, mel_gc_bar_update), as the cursor does
 // (mel_release_row: a row with the episode first). A key of mel_nf_key (mel_rel_nf) comes in several rows of one list,
 // the files of one release: the episode, its opening, the extras - of them only those with the episode of the list in
-// the file (mel_has_ep), if any has it (the key among its mel_row_rels: a row with an infoHash that absorbed the stream of
-// the episode too); none has: all of them. An infoHash, a movie: every row of it, as before.
+// the file (mel_has_ep, mel_rel_ep_rows), if any has it (the key among its mel_row_rels: a row with an infoHash that
+// absorbed the stream of the episode too); none has: all of them. An infoHash, a movie: every row of it, as before.
 /**
  * @param MelState $st
  * @param MelRow $r
@@ -1734,12 +1760,7 @@ function mel_row_takes_bar($st, $r)
     list($s, $e, $n) = mel_ep_want($st['movie'], $st['s'], $st['e']);
     if ($e < 1 || !mel_rel_nf($rel) || mel_has_ep($r, $s, $e, $n))
         return true;
-    foreach ($st['rows'] as $o)
-    {
-        if (mel_has_ep($o, $s, $e, $n) && in_array($rel, mel_row_rels($o), true))
-            return false;
-    }
-    return true;
+    return mel_rel_ep_rows($st['rows'], $rel, $s, $e, $n) === array();
 }
 
 // The dialog of a failed mel_relist: the error, its detail, Close; a reply of error
