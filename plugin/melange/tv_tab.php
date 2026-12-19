@@ -1158,14 +1158,12 @@ function mel_tv_timer($in)
     if ($no_retry)
         $tail .= ', the files not written before, the retry already set, not flagged';
     mel_log(sprintf('%s %s: %s; %s, the file %s, %.0f ms', $what, $lang, $asked, $why, $tail, (microtime(true) - $t0) * 1000));
-    if ($changed)
-    {
-        if (!$no_retry)
-            mel_tv_flag('the timer');
-    }
+    if ($changed && !$no_retry)
+        mel_tv_flag('the timer');
     // The settings saved (the state of the timer has their signature) or another one: the item MELANGE of the top menu
-    // (topmenu.php) wants an action - the update_action does it. Not the chain from here: whether the shell does the
-    // actions of the answer of the timer is not proven.
+    // (topmenu.php) wants an action - the update_action does it. Also when changed files went without the timer flag
+    // (the retry already set): that flag does not call the update_action. Not the chain from here: whether the shell
+    // does the actions of the answer of the timer is not proven.
     else if ($state !== $was && mel_tm_need(mel_tm_want()))
         mel_tv_flag('topmenu');
     return mel_tv_status();
