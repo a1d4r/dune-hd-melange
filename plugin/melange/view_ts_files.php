@@ -308,7 +308,7 @@ function mel_tsf_acts($s)
         GUI_EVENT_MENU_PLAYBACK_FINISH => $fin);
     if (mel_tsf_can_fold($s))
         $acts[GUI_EVENT_KEY_B_GREEN] = mel_input('tsf_fold', $p + array('ck' => 'green'));
-    return $acts + mel_egg_acts();
+    return mel_egg_acts($acts);
 }
 
 // Screen $s folds and unfolds all its groups by the green key (mel_tsf_fold_all): of the section (the pack of a card

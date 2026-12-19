@@ -842,13 +842,13 @@ function mel_pp_folder_view($media_url, $sel_state)
     mel_log("card: person tmdb:$tmdb: screen, {$l['state']}, " . ($p ? count($p['works']) : 0) .
         " works, at {$pos['z']} {$pos['p']}, work {$pos['k']}");
     $k = array('t' => $tmdb);
-    $acts = array(
+    $acts = mel_egg_acts(array(
         GUI_EVENT_KEY_LEFT => mel_input('person_move', $k + array('d' => 'left')),
         GUI_EVENT_KEY_RIGHT => mel_input('person_move', $k + array('d' => 'right')),
         GUI_EVENT_KEY_UP => mel_input('person_move', $k + array('d' => 'up')),
         GUI_EVENT_KEY_DOWN => mel_input('person_move', $k + array('d' => 'down')),
         GUI_EVENT_KEY_ENTER => mel_input('person_enter', $k),
-        GUI_EVENT_KEY_POPUP_MENU => mel_input('person_menu', $k)) + mel_egg_acts();
+        GUI_EVENT_KEY_POPUP_MENU => mel_input('person_menu', $k)));
     $timer = null;
     if ($l['state'] === 'wait')
     {

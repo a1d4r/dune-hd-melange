@@ -36,17 +36,30 @@ function mel_egg_keys()
         'blue' => GUI_EVENT_KEY_D_BLUE);
 }
 
-// The actions of the colour keys of a screen: the input "egg"; "Please wait" as for the trailer, the first
-// three keys answer at once.
+// The actions $acts of a screen with its colour keys: an action of its own gets 'ck' with its colour; a colour with
+// none is the input "egg"; "Please wait" as for the trailer, the first three keys answer at once.
 /**
+ * @param array<string, MelAction> $acts
  * @return array<string, MelAction>
  */
-function mel_egg_acts()
+function mel_egg_acts($acts = array())
 {
-    $a = array();
+    $colours = array_flip(mel_egg_keys());
+    foreach ($acts as $ev => $a)
+    {
+        if (!isset($colours[$ev]) || !is_array($a))
+            continue;
+        if (!isset($a[GuiAction::params]) || !is_array($a[GuiAction::params]))
+            $a[GuiAction::params] = array();
+        $a[GuiAction::params]['ck'] = $colours[$ev];
+        $acts[$ev] = $a;
+    }
     foreach (mel_egg_keys() as $ck => $ev)
-        $a[$ev] = mel_input('egg', array('ck' => $ck), MEL_CARD_DELAY);
-    return $a;
+    {
+        if (!isset($acts[$ev]))
+            $acts[$ev] = mel_input('egg', array('ck' => $ck), MEL_CARD_DELAY);
+    }
+    return $acts;
 }
 
 // Colour key $ck (a name of mel_egg_keys) at $now (microtime) -> the keys of the run matched with it: 1 - red, a

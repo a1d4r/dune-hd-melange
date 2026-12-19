@@ -1360,7 +1360,7 @@ function mel_lpv_screen($st, $L)
     if ($timer)
         $acts[GUI_EVENT_TIMER] = mel_input('lp_eps', array('rid' => $rid), MEL_WAIT_DELAY);
     $hint[] = array('k_icon_menu', $tt['actions']);
-    return array($acts, $hint, $timer);
+    return array(mel_egg_acts($acts), $hint, $timer);
 }
 
 // get_folder_view of the online list of $st (lp_on).
