@@ -439,7 +439,7 @@ function mel_ks_leave($id, $end, $act)
 }
 
 // The reply of a wait screen $id that goes on: its map and its timer again, then $post (null none). The map whole, as
-// get_folder_view gave it: with the keys Fav 2, Fav 1 and search (mel_mlv_key_acts; change_behaviour replaces it all).
+// get_folder_view gave it: with the keys Fav 2, Fav 1 and search (mel_screen_key_acts; change_behaviour replaces it all).
 /**
  * @param string $id
  * @param MelAction|null $post
@@ -448,7 +448,7 @@ function mel_ks_leave($id, $end, $act)
 function mel_ks_again($id, $post)
 {
     $ms = isset(MelKs::$scr[$id]['wt']) ? MelKs::$scr[$id]['wt']['ms'] : MEL_KS_TICK_MS;
-    return mel_ovl_behaviour(mel_ks_map($id, true) + mel_mlv_key_acts(MEL_KS_URL . $id), mel_wait_timer($ms), $post);
+    return mel_ovl_behaviour(mel_ks_map($id, true) + mel_screen_key_acts(MEL_KS_URL . $id), mel_wait_timer($ms), $post);
 }
 
 // A tick of wait screen $id (a wait): mel_wait_step, then its reply (see above).

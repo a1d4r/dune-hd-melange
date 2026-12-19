@@ -8,7 +8,7 @@
 //   owner  whose screen: the rid of a list of releases, the key of an own card (MelOc::$cards), the key of an online
 //          list, the media_url of a settings screen. Every key of the overlay carries it (o); a key of an owner with no state (a php_server restart, a
 //          screen put anew, a record pushed out) is of a stale screen;
-//   map    the action map of the screen whole, with the keys Fav (mel_mlv_key_acts), without RETURN (the shell leaves
+//   map    the action map of the screen whole, with the keys Fav (mel_screen_key_acts), without RETURN (the shell leaves
 //          the screen by it) [device, gcomps_overlay_probe P3]; the open puts the map of the overlay in its place
 //          (change_behaviour), the close puts it back;
 //   timer  the timer of the screen (GuiTimerDef, null none): off while the overlay is open (a tick replacing the screen,
@@ -412,7 +412,7 @@ function mel_ovl_open_on($owner, $kind = null)
 }
 
 // The params of action $a of the map of a screen that name its owner $owner: the owner itself (rid, c) or the
-// media_url of its screen, "<kind>:<owner>" (from of the keys Fav and search, mel_mlv_key_acts).
+// media_url of its screen, "<kind>:<owner>" (from of the keys Fav and search, mel_screen_key_acts).
 /**
  * @param mixed $a
  * @param string $owner
