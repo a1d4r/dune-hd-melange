@@ -229,10 +229,8 @@ function mel_kp_window($f)
 {
     $lines = mel_kp_lines($f);
     $j = isset($lines[$f['cur']]) ? $lines[$f['cur']][3] : -1;
-    if ($j >= 0 && $j < $f['top'])
-        $f['top'] = $j;
-    elseif ($j >= $f['top'] + MEL_K_PANEL_VIS)
-        $f['top'] = $j - MEL_K_PANEL_VIS + 1;
+    if ($j >= 0)
+        $f['top'] = mel_ovl_pick_top($j, $f['top'], MEL_K_PANEL_VIS);
     return $f;
 }
 
