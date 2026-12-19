@@ -859,21 +859,35 @@ function mel_oc_hist_badge($c, $lib, $hid)
     return $b ? $b : null;
 }
 
-// The background of card $c in zone $z, the children of the panel "bg" under all: the card
-// background of the server with the logo baked in (mel_catv_card), card0 while it loads and when it
-// fails (the title with no logo is on the page of the first screen, mel_oc_kit_page). DOWN none, the window
-// black. A picture of the panel, not the background of the window: rows moving over a picture with
-// any layer above it are jerky, over black smooth (hrow 0.5.0).
+// The background of card $c of layout $l at place $pos, the children of the panel "bg" under all (mel_oc_tile_bg): of
+// its title, at the stop of a row of posters of the poster in focus (mel_oc_ri_tile; its head over the row, mel_oc_ri -
+// the first screen of its card: owner 19.12.2026). Elsewhere in DOWN (the cast, "About", the stubs) none, the window
+// black.
 /**
  * @param MelOcCard $c
- * @param string $z
+ * @param MelOcNav $l
+ * @param MelOcPos $pos
  * @return list<MelGcComp>
  */
-function mel_oc_bg($c, $z)
+function mel_oc_bg($c, $l, $pos)
 {
-    if ($z === 'down')
+    return mel_oc_tile_bg($pos['z'] === 'down' ? mel_oc_ri_tile($c, $l, $pos) : $c['tile']);
+}
+
+// The background of the first screen of the own card of tile $t (null: none): the card background of the server with
+// the logo baked in (mel_catv_card), card0 while it loads, when it fails and with no fanart (the title with no logo is
+// on the page of the first screen, mel_oc_kit_page, or of the head). A picture of the panel with no layer over it, not
+// the background of the window: rows moving over a picture with any layer above it are jerky (hrow 0.5.0); over the
+// picture alone, changed in the call of the step, as smooth as over black (similar_bg_probe B1, B5).
+/**
+ * @param MelCatTile|null $t
+ * @return list<MelGcComp>
+ */
+function mel_oc_tile_bg($t)
+{
+    if (!$t)
         return array();
-    $card = mel_catv_card($c['tile'], true);
+    $card = mel_catv_card($t, true);
     $img = mel_gc_image(mel_gc_at(1920, 1080, 0, 0), $card['bg']);
     $img[GComponentDef::specific_def][GCompImageDef::not_loaded_url] = $card['nl'];
     $img[GComponentDef::specific_def][GCompImageDef::load_failed_url] = $card['nl'];
@@ -889,7 +903,9 @@ function mel_oc_bg($c, $z)
 // item of each row by its id (MEL_OC_ROW_IDS; kept in every zone: a row comes back to it, LEFT and
 // RIGHT at its stop; kept for a row the layout has not now too). A new zone or field is one more
 // line in mel_oc_pos and mel_oc_next. In sel_state also rs: the ids of the rows of layout $l by their
-// stops ("s,c"; mel_oc_stop_of; mel_oc_input: a screen of other rows is drawn anew).
+// stops ("s,c"; mel_oc_stop_of; mel_oc_input: a screen of other rows is drawn anew). Not in sel_state: o, the cell at
+// the left slot of each strip as drawn (by its id; the row of the episodes "ep" by its season; mel_oc_offs) - of the
+// card in memory (none: the card made anew, mel_oc_off_sure).
 /**
  * @param MelOcPos $pos
  * @param MelOcNav $l
@@ -989,7 +1005,11 @@ function mel_oc_place($c, $l, $raw)
     }
     if (mel_cm_ep_index(mel_oc_eps($c, $s), $e) < 0)
         $e = mel_oc_def_e($c, $l, $s);
-    return array('z' => $z, 'b' => max(0, min(count($l['btns']) - 1, $b)), 'p' => $p, 's' => $s, 'e' => $e, 'r' => $r);
+    $pos = array('z' => $z, 'b' => max(0, min(count($l['btns']) - 1, $b)), 'p' => $p, 's' => $s, 'e' => $e, 'r' => $r);
+    // The strips as last drawn (o of the card, mel_oc_offs).
+    if (isset($last['o']))
+        $pos['o'] = $last['o'];
+    return $pos;
 }
 
 // Place $pos at episode $e of season $s in the row (its first stop; mel_oc_pos takes it to a place of the card).
@@ -1065,6 +1085,31 @@ function mel_oc_next($c, $l, $pos, $d)
     return $n;
 }
 
+// Place $pos of card $c of layout $l as drawn: o, the cell at the left slot of each strip (mel_oc_row_off: MelKit::strip_off
+// of its cell in focus from the one there before, o of the place; none - shown anew), of the row of the episodes by its
+// season alone (mel_oc_row: the row of another season shown anew) - the place the card keeps in memory. A step: o of the
+// place before is in the place after it (a strip stays while its ring is a cell off the edges of the window, one the
+// focus is not on stays as it is).
+/**
+ * @param MelOcCard $c
+ * @param MelOcNav $l
+ * @param MelOcPos $pos
+ * @return MelOcPos
+ */
+function mel_oc_offs($c, $l, $pos)
+{
+    $o = array();
+    foreach ($l['strips'] as $id => $s)
+        $o[$id] = mel_oc_row_off($s, $pos);
+    if ($l['seasons'])
+    {
+        $row = mel_oc_row($c, $pos);
+        $o['ep'] = array($pos['s'] => $row['off']);
+    }
+    $pos['o'] = $o;
+    return $pos;
+}
+
 // --- The screen.
 
 /**
@@ -1077,7 +1122,7 @@ function mel_oc_window($c, $l, $pos)
 {
     // No layer over the background (mel_oc_bg): card/v1 is near black below the buttons itself.
     $d = array();
-    $d[] = mel_gc_panel('bg', mel_gc_at(1920, 1080, 0, 0), mel_oc_bg($c, $pos['z']));
+    $d[] = mel_gc_panel('bg', mel_gc_at(1920, 1080, 0, 0), mel_oc_bg($c, $l, $pos));
     // The head, the buttons, the line of the seasons and the row of the episodes on the page of the kit in "first"
     // (mel_oc_first).
     $page = array();
@@ -1089,7 +1134,7 @@ function mel_oc_window($c, $l, $pos)
     $d[] = mel_oc_scroll($l, $pos, $page);
     // What the first screen alone shows, over the clip.
     $d[] = mel_gc_panel('first', mel_gc_at(1920, 1080, 0, 0), mel_oc_first($c, $l, $pos, $l['page']));
-    // The head of the poster in focus over the window (a page of the kit, its place empty at another stop).
+    // The head of the poster in focus over the window (a page of the kit, its places empty at another stop).
     $ri = mel_oc_ri($c, $l, $pos);
     $d = array_merge($d, $ri['defs']);
     // The slot of the overlay (the panel "Действия", the window of the copies) last.
@@ -1146,7 +1191,7 @@ function mel_oc_folder_view($media_url, $sel_state)
     $raw = $kept ? null : $sel_state;
     $l = mel_oc_layout($c, $raw);
     unset(MelOc::$cards[$key]['stopped']);
-    $pos = mel_oc_pos($c, $l, $raw);
+    $pos = mel_oc_offs($c, $l, mel_oc_pos($c, $l, $raw));
     MelOc::$cards[$key]['pos'] = $pos;
     $nav = $l;
     unset($nav['about'], $nav['gaps'], $nav['page']);
@@ -2079,7 +2124,8 @@ function mel_oc_input($in, $control)
         return mel_cf_play($key, $c, $l, mel_catv_in($in, 'k'));
     $raw = isset($in->parent_sel_state) ? $in->parent_sel_state : null;
     $pos = mel_oc_pos($c, $l, $raw);
-    MelOc::$cards[$key]['pos'] = $pos;
+    // As drawn (mel_oc_offs); a card made anew has no o: the screen not known, kept so for the step (mel_oc_off_sure).
+    MelOc::$cards[$key]['pos'] = isset($pos['o']) ? mel_oc_offs($c, $l, $pos) : $pos;
     if ($control === 'card_load')
         return mel_oc_tick($key, $l);
     $j = is_string($raw) ? json_decode($raw, true) : null;
@@ -2147,6 +2193,7 @@ function mel_oc_input($in, $control)
         $new = mel_oc_next($c, $l, $pos, mel_catv_in($in, 'd'));
     if ($new === $pos)
         return null;
+    $new = mel_oc_offs($c, $l, $new);
     MelOc::$cards[$key]['pos'] = $new;
     return array(
         GuiAction::handler_string_id => CHANGE_GCOMPS_ACTION_ID,
