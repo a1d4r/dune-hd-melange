@@ -41,8 +41,9 @@ define('MEL_CM_ROW_LIMIT', 3);
 define('MEL_CM_ANIME_LIMIT', 5);
 define('MEL_CM_PARTS_MAX', 40);
 // The works of a person in full metas (catalog/<type>/aiom.person of the server, mel_cm_person_page): pages of
-// PERSON_PAGE works of a type in the order of the credits of meta/person; the next is asked (mel_cm_person_due) with the
-// focus PERSON_AHEAD works or less before the end of those got.
+// PERSON_PAGE works of a type in the order of the credits of meta/person; the first of the movies with meta/person, in
+// ROW_LIMIT s at most (a cold page of the server takes seconds, the warm meta/person tens of ms); the next is asked
+// (mel_cm_person_due) with the focus PERSON_AHEAD works or less before the end of those got.
 define('MEL_CM_PERSON_PAGE', 20);
 define('MEL_CM_PERSON_AHEAD', 10);
 
@@ -92,6 +93,19 @@ function mel_cm_more_put($kind, $key, $v, $ttl = MEL_CM_TTL, $keep = MEL_CM_MORE
         array_shift(MelCmMore::$cache[$kind]);
 }
 
+// $v for $kind $key kept (mel_cm_more_put) in its place, kept from now on for MEL_CM_TTL s; none kept - nothing.
+/**
+ * @param string $kind
+ * @param string $key
+ * @param mixed $v
+ * @return void
+ */
+function mel_cm_more_set($kind, $key, $v)
+{
+    if (isset(MelCmMore::$cache[$kind][$key]))
+        MelCmMore::$cache[$kind][$key] = array('t' => time(), 'ttl' => MEL_CM_TTL, 'v' => $v);
+}
+
 // An error of mel_cat_get -> what the screen can do: later (no reply in time or not now: timeout,
 // net, rate, server; ask again), none (there is none or it will not do: notfound, bad, big, http).
 /**
@@ -101,6 +115,17 @@ function mel_cm_more_put($kind, $key, $v, $ttl = MEL_CM_TTL, $keep = MEL_CM_MORE
 function mel_cm_err_kind($err)
 {
     return in_array($err, array('timeout', 'net', 'rate', 'server'), true) ? 'later' : 'none';
+}
+
+// A failure of later of mel_cat_get $err ('' an empty reply where there is to be one) -> in how many s to ask again:
+// MEL_CM_EMPTY_TTL of 429, MEL_CM_LATER_TTL else (no reply in time, the net, 5xx: the server may build it meanwhile).
+/**
+ * @param string $err
+ * @return int
+ */
+function mel_cm_later_ttl($err)
+{
+    return $err === 'rate' ? MEL_CM_EMPTY_TTL : MEL_CM_LATER_TTL;
 }
 
 // Tile $t is of the title of $ids (its IMDb, tmdb:<n>; mel_cm_title_ids).
@@ -145,9 +170,9 @@ function mel_cm_title_ids($tile, $meta)
 // the own card opens (mel_cm_id), no repeats, in the order of the server, MEL_CM_WORKS_MAX at most:
 // tile (mel_cat_tile), role (role of the server: up to two characters or jobs, the character first,
 // "Walter White, Director", in English), types (personTypes: Actor, Director...), '' and none when
-// the server gives none; eps: the episodes of a series (episodes), 0 for none; n: its place among the credits of its
-// type as they came (each of the type counts, a work or not: a page of aiom.person counts so; mel_cm_person_page).
-// pages: the works of each type in full metas got (MelCmPage, mel_cm_person_page): none yet; n, the credits of the
+// the server gives none; eps: the episodes of a series (episodes), 0 for none; place: its place among the credits of
+// its type as they came (each of the type counts, a work or not: a page of aiom.person counts so; mel_cm_person_page).
+// pages: the works of each type in full metas got (MelCmPage, mel_cm_person_page): none yet; total, the credits of the
 // type (none: end).
 /**
  * @param array<mixed> $m
@@ -166,7 +191,7 @@ function mel_cm_person_parse($m, $tmdb)
     foreach (array_slice(mel_arr($m, 'credits'), 0, MEL_CARD_SCAN_MAX) as $c)
     {
         $type = mel_str($c, 'type');
-        $n = isset($raw[$type]) ? $raw[$type]++ : -1;
+        $place = isset($raw[$type]) ? $raw[$type]++ : -1;
         if (count($works) >= MEL_CM_WORKS_MAX)
             continue;
         $t = mel_cat_tile($c, '');
@@ -179,11 +204,11 @@ function mel_cm_person_parse($m, $tmdb)
         $eps = isset($c['episodes']) && is_int($c['episodes']) ? $c['episodes'] : 0;
         $works[] = array('tile' => $t, 'role' => mel_card_text(mel_str($c, 'role')),
             'types' => mel_cm_names(mel_arr($c, 'personTypes'), MEL_CM_LIST_MAX),
-            'eps' => $eps > 0 && $eps <= MEL_CM_WORK_EPS_MAX ? $eps : 0, 'n' => $n);
+            'eps' => $eps > 0 && $eps <= MEL_CM_WORK_EPS_MAX ? $eps : 0, 'place' => $place);
     }
-    $page = array('got' => 0, 'err' => '', 'at' => 0, 'ttl' => 0);
-    $pages = array('movie' => array('n' => $raw['movie'], 'end' => $raw['movie'] === 0) + $page,
-        'series' => array('n' => $raw['series'], 'end' => $raw['series'] === 0) + $page);
+    $page = array('pages' => 0, 'err' => '', 'at' => 0, 'ttl' => 0);
+    $pages = array('movie' => array('total' => $raw['movie'], 'end' => $raw['movie'] === 0) + $page,
+        'series' => array('total' => $raw['series'], 'end' => $raw['series'] === 0) + $page);
     return array('id' => "tmdb:$tmdb", 'name' => mel_cut(mel_one_line(mel_str($m, 'name')), MEL_CAT_NAME_MAX),
         'photo' => mel_cm_img(mel_str($m, 'poster'), 'poster'), 'born' => $born, 'died' => $died,
         'place' => mel_cut(mel_one_line(mel_str($m, 'birthPlace')), MEL_CM_PLACE_MAX), 'bio' => $bio, 'pars' => $pars,
@@ -283,8 +308,9 @@ function mel_cm_bio_pars($s)
 
 // The person of TMDB id $tmdb (digits, tmdb of MelCardCredit) for its screen, asked when ENTER opens
 // it: from memory if asked less than MEL_CM_TTL ago, else in $limit s at most (up to MEL_CAT_TOTAL:
-// mel_cat_get cuts more), and the first page of its movies in full metas with it, at once (mel_cat_get_many; no
-// curl_multi: after it, in the time left, none with less than a second; mel_cm_person_page). -> err: '' or none (no
+// mel_cat_get cuts more), and the first page of its movies in full metas with it, at once (mel_cat_get_many), in
+// MEL_CM_ROW_LIMIT s at most (and $limit), not in time - a failure of later of the page, the works light (no
+// curl_multi: after it, in the time left and ROW_LIMIT at most, none with less than a second; mel_cm_person_page). -> err: '' or none (no
 // such person: a wrong id, 404, a reply of another or no name; asking again will not help) or later (no reply in
 // time, the net, 429, 5xx: ask again); person: the parsed one or null, its works all of them (the screen shows them
 // through mel_cm_person_shown). A failure of the page alone: the person, its state (pages).
@@ -307,8 +333,10 @@ function mel_cm_person($tmdb, $limit)
     }
     $paths = array('p' => array("meta/person/$key.json", "person $key"),
         'movie' => array(mel_cm_person_path($tmdb, 'movie', 0), "person $key movie 0"));
+    $row = $limit > 0 ? min($limit, MEL_CM_ROW_LIMIT) : MEL_CM_ROW_LIMIT;
     $t = mel_now();
-    $many = mel_cat_get_many($paths, array('p' => 'meta', 'movie' => 'metas'), $limit, array('p' => true, 'movie' => false));
+    $many = mel_cat_get_many($paths, array('p' => 'meta', 'movie' => 'metas'), array('p' => $limit, 'movie' => $row),
+        array('p' => true, 'movie' => false));
     if ($many !== null)
     {
         $g = $many['p'];
@@ -321,7 +349,7 @@ function mel_cm_person($tmdb, $limit)
         // Whole seconds: never over the limit.
         $left = intval(($limit > 0 ? min($limit, MEL_CAT_TOTAL) : MEL_CAT_TOTAL) - (mel_now() - $t));
         if ($g['err'] === '' && $left >= 1)
-            $gm = mel_cat_get($paths['movie'][0], $paths['movie'][1], 'metas', $left);
+            $gm = mel_cat_get($paths['movie'][0], $paths['movie'][1], 'metas', min($left, $row));
     }
     unset($many);
     if ($g['err'] !== '')
@@ -355,11 +383,11 @@ function mel_cm_person_path($tmdb, $type, $skip)
 }
 
 // Page $skip of the works of $type of person $p got as $g (mel_cat_get; null: not asked) -> $p with it. Meta i of the
-// page is of the credit of the type on place skip+i (n of the work): its tile (mel_cat_tile) takes that of the work
+// page is of the credit of the type on place skip+i (place of the work): its tile (mel_cat_tile) takes that of the work
 // when it is of the same title (type and mel_cm_id: the credits the server keeps may be asked anew between meta/person
 // and the page and move), else the work keeps the one of meta/person; a meta the server did not build comes as a light
-// one, taken as it is. Its state (MelCmPage): got, the pages got; end - fewer than a page or all the credits of the type
-// got, or a failure of none (404, too big, not JSON: the works keep the tiles of meta/person); a failure of later
+// one, taken as it is. Its state (MelCmPage): pages, the pages got; end - fewer than a page or all the credits of the
+// type got, or a failure of none (404, too big, not JSON: the works keep the tiles of meta/person); a failure of later
 // (err later, at, ttl: asked again ttl s after at) - LATER_TTL of no reply in time, the net, 5xx and of an empty page
 // while the credits have works of the type there (TMDB did not answer the server), EMPTY_TTL of 429.
 /**
@@ -376,16 +404,15 @@ function mel_cm_person_page($p, $type, $skip, $g)
     $s = $p['pages'][$type];
     $list = $g['err'] === '' ? array_slice($g['list'], 0, MEL_CM_PERSON_PAGE) : array();
     $full = 0;
-    if ($g['err'] !== '' ? mel_cm_err_kind($g['err']) === 'none' : !$list && $skip >= $s['n'])
+    if ($g['err'] !== '' ? mel_cm_err_kind($g['err']) === 'none' : !$list && $skip >= $s['total'])
         $s = array_merge($s, array('end' => true, 'err' => $g['err'] !== '' ? 'none' : ''));
     else if (!$list)
-        $s = array_merge($s, array('err' => 'later', 'at' => time(),
-            'ttl' => $g['err'] === 'rate' ? MEL_CM_EMPTY_TTL : MEL_CM_LATER_TTL));
+        $s = array_merge($s, array('err' => 'later', 'at' => time(), 'ttl' => mel_cm_later_ttl($g['err'])));
     else
     {
         foreach ($p['works'] as $i => $w)
         {
-            $k = $w['n'] - $skip;
+            $k = $w['place'] - $skip;
             if ($w['tile']['type'] !== $type || $k < 0 || !isset($list[$k]))
                 continue;
             $t = mel_cat_tile($list[$k], $type);
@@ -396,8 +423,8 @@ function mel_cm_person_page($p, $type, $skip, $g)
             }
         }
         $got = intval($skip / MEL_CM_PERSON_PAGE) + 1;
-        $s = array_merge($s, array('got' => $got, 'err' => '',
-            'end' => count($list) < MEL_CM_PERSON_PAGE || $got * MEL_CM_PERSON_PAGE >= $s['n']));
+        $s = array_merge($s, array('pages' => $got, 'err' => '',
+            'end' => count($list) < MEL_CM_PERSON_PAGE || $got * MEL_CM_PERSON_PAGE >= $s['total']));
     }
     $p['pages'][$type] = $s;
     mel_log(sprintf('card: person %s %s %d: %d of %d full%s%s', $p['id'], $type, $skip, $full, count($list),
@@ -406,7 +433,7 @@ function mel_cm_person_page($p, $type, $skip, $g)
 }
 
 // The next page of the works of $type of person $p is to be asked (mel_cm_person_more) with the focus on the work of
-// place $n among the credits of the type (n of MelCmWork; 0 for the first page): not the end, no failure of later
+// place $n among the credits of the type (place of MelCmWork; 0 for the first page): not the end, no failure of later
 // less than its ttl ago (a clock gone back is not trusted), $n PERSON_AHEAD before the end of the pages got or past.
 /**
  * @param MelCmPerson $p
@@ -421,19 +448,19 @@ function mel_cm_person_due($p, $type, $n)
     $s = $p['pages'][$type];
     $now = time();
     return !$s['end'] && ($s['err'] === '' || $now < $s['at'] || $now - $s['at'] >= $s['ttl']) &&
-        $n >= $s['got'] * MEL_CM_PERSON_PAGE - MEL_CM_PERSON_AHEAD;
+        $n >= $s['pages'] * MEL_CM_PERSON_PAGE - MEL_CM_PERSON_AHEAD;
 }
 
 // The next page of the works of $type (movie, series) of person $tmdb in memory (MelCmMore) asked in $limit s at most
-// when it is due for the focus on place $n (mel_cm_person_due), its tiles in the person kept there (mel_cm_person_page),
-// for as long as the person was (MEL_CM_TTL from its ask). -> asked: a request went; person: the person (all its works,
-// as mel_cm_person), null - gone from memory (mel_cm_person asks it anew).
+// when it is due for the focus on place $n (mel_cm_person_due), its tiles in the person kept there (mel_cm_person_page,
+// mel_cm_more_set: MEL_CM_TTL from then). -> a request went (the screen reads the person anew: mel_cm_person); none -
+// not due, or the person gone from memory (mel_cm_person asks it anew).
 /**
  * @param string $tmdb
  * @param string $type
  * @param int $n
  * @param int $limit
- * @return array{asked: bool, person: MelCmPerson|null}
+ * @return bool
  */
 function mel_cm_person_more($tmdb, $type, $n, $limit)
 {
@@ -441,13 +468,13 @@ function mel_cm_person_more($tmdb, $type, $n, $limit)
     /** @var MelCmPerson|null $p */
     $p = mel_cm_more_get('person', $key);
     if (!$p || ($type !== 'movie' && $type !== 'series') || !mel_cm_person_due($p, $type, $n))
-        return array('asked' => false, 'person' => $p);
-    $skip = $p['pages'][$type]['got'] * MEL_CM_PERSON_PAGE;
+        return false;
+    $skip = $p['pages'][$type]['pages'] * MEL_CM_PERSON_PAGE;
     $g = mel_cat_get(mel_cm_person_path($tmdb, $type, $skip), "person $key $type $skip", 'metas', $limit);
     $p = mel_cm_person_page($p, $type, $skip, $g);
     unset($g);
-    MelCmMore::$cache['person'][$key]['v'] = $p;
-    return array('asked' => true, 'person' => $p);
+    mel_cm_more_set('person', $key, $p);
+    return true;
 }
 
 // Person $p (kept whole in memory) with the works the filter shows (mel_ht_off: hidden, the age and the IMDb rating of
@@ -509,8 +536,8 @@ function mel_cm_more_row($kind, $key, $path, $limit, $type, $parse)
         }
     }
     $r = array('err' => $g['err'] !== '' ? mel_cm_err_kind($g['err']) : '', 'tiles' => $tiles);
-    $ttl = in_array($g['err'], array('timeout', 'net', 'server'), true) || ($kind === 'anime' && $g['err'] === '') ?
-        MEL_CM_LATER_TTL : MEL_CM_EMPTY_TTL;
+    $ttl = mel_cm_err_kind($g['err']) === 'later' ? mel_cm_later_ttl($g['err']) :
+        ($kind === 'anime' && $g['err'] === '' ? MEL_CM_LATER_TTL : MEL_CM_EMPTY_TTL);
     unset($g);
     mel_cm_more_put($kind, $key, $r, $tiles ? MEL_CM_TTL : $ttl, MEL_CM_ROWS_KEEP);
     return $r;
