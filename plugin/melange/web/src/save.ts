@@ -37,7 +37,7 @@ const CONF_TEXTS: Record<ConfHow, readonly [keyof Texts, keyof Texts]> = {
 // changed: the main screen and the bar follow (a config made, the values saved); profiles: the editor of the sources
 // (null: none on the page) - a save of its source stays on the page with it.
 export function setupSave(page: Page, api: Api, lock: Lock, aio: Aio, marks: Marks, bar: Bar, home: Home, changed: () => void,
-  profiles: Profiles | null): void {
+  profiles: Profiles | null, testing: () => boolean): void {
   const { doc, form, texts } = page;
   const button = query<HTMLButtonElement>(form, "." + CLS.save);
   const results = () => byId(doc, ID.saveResult);
@@ -109,7 +109,8 @@ export function setupSave(page: Page, api: Api, lock: Lock, aio: Aio, marks: Mar
     for (const name of answer.held) if (typeof posted[name] === "string") heldKeys[name] = posted[name];
     const held = Object.keys(heldKeys);
     if (!answer.notes.length && !answer.aio && !answer.prof && !held.length) {
-      location.replace(answer.next);
+      // The page again after a speed test that goes (the Dune would download on for nothing).
+      lock.replace(answer.next, testing);
       return;
     }
     results().textContent = "";

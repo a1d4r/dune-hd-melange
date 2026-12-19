@@ -18,7 +18,9 @@
 - On firmware r24, if the server returns an empty catalog row, Melange asks for it again only after an hour, as on r25.
 - Fixed: on the settings page, if saving a new source is sent twice in a row (for example, by a double click without the page script), Melange no longer creates two sources: the second save is of the same source.
 - Real-Debrid and TorBox keys are now kept only in Debrid and Torrents sources: if none of them is left, enter the key again when you add a Debrid source.
+- Fixed: a movie or series started from a Dune card with no IMDb ID (for example, from the Dune's Continue Watching) was searched by its TMDB ID, and the release list could fill up with other titles. For Sake (2020), the list showed NBA games and season packs of other series. If the title was opened in Melange before, Melange now searches by the IMDb ID it saved then, like the Melange card does.
 - Fixed: on the franchise screen of the Collection, a part that is not on the disk but has a year now stands at that year even when the server did not give its release date; before, it went to the very end.
+- On the settings page, while a speed test is running, the links of the sources and "+ Add source" are gray and do nothing, as the "Set as main", "Delete" and "Load from a file" buttons already were. They work again after the test. If you press "Save" during a test, the settings are saved at once and the page reloads after the test.
 - Fixed: in the Collection, if the library finished indexing while the search dialog was open, closing it put the focus on the "+N" chip instead of the magnifier or the "Search" chip the dialog was opened from; now it goes back to that button.
 
 ## 0.84.0 — 18.12.2026
@@ -559,7 +561,9 @@ First public release. What it does:
 - На прошивке r24, если сервер вернул ряд каталога пустым, Melange запрашивает его снова только через час, как на r25.
 - Исправлено: на странице настроек, если сохранение нового источника отправлено дважды подряд (например, двойным нажатием без скрипта страницы), Melange больше не создаёт два источника: второе сохранение относится к тому же источнику.
 - Ключи Real-Debrid и TorBox теперь хранятся только в источниках Debrid и «Торренты»: если таких источников не осталось, при добавлении источника Debrid ключ нужно ввести снова.
+- Исправлено: фильм или сериал, запущенный из карточки Дюны без IMDb-id (например, из родного «Продолжить просмотр»), искался по id в TMDB, и в список раздач могли попасть чужие фильмы и сериалы. У «Саке» (2020) это были матчи НБА и сезонные паки других сериалов. Если тайтл уже открывали в Melange, теперь Melange ищет по IMDb-id, который тогда запомнил, как и карточка Melange.
 - Исправлено: на экране франшизы в «Коллекции» часть, которой нет на диске, но год у неё есть, теперь стоит на своём году, даже если сервер не прислал дату выхода; раньше она уходила в самый конец.
+- На странице настроек, пока идёт тест скорости, ссылки источников и «+ Добавить источник» серые и не нажимаются, как уже было с кнопками «Сделать основным», «Удалить» и «Загрузить из файла». После теста они снова работают. Если нажать «Сохранить» во время теста, настройки сохранятся сразу, а страница обновится после теста.
 - Исправлено: в «Коллекции», если медиатека успела проиндексироваться, пока было открыто окно поиска, после его закрытия фокус вставал на чип «+N» вместо лупы или чипа «Поиск», с которого открыли окно; теперь он возвращается на эту кнопку.
 
 ## 0.84.0 — 18.12.2026

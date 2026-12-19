@@ -153,6 +153,26 @@ function mel_cgi_location($base, $loc)
     return substr($base, 0, strrpos($base, '/') + 1) . $loc;
 }
 
+// The curl options shared by mel_cgi_curl and mel_cgi_speed_get (cgi/lib/speed.php): no redirects, the schemas
+// $proto, the timeouts (s), the User-Agent, the headers and the firmware CA bundle (checked unless $no_verify);
+// $low: array(bytes per second, s) of the low speed limit or null. -> array of curl options.
+function mel_cgi_curl_opts($proto, $connect, $total, $ua, $headers, $no_verify = false, $low = null)
+{
+    $opt = array(
+        CURLOPT_FOLLOWLOCATION => false,
+        CURLOPT_PROTOCOLS => $proto,
+        CURLOPT_CONNECTTIMEOUT => $connect,
+        CURLOPT_TIMEOUT => $total,
+        CURLOPT_USERAGENT => $ua,
+        CURLOPT_HTTPHEADER => $headers);
+    if ($low !== null)
+    {
+        $opt[CURLOPT_LOW_SPEED_LIMIT] = $low[0];
+        $opt[CURLOPT_LOW_SPEED_TIME] = $low[1];
+    }
+    return $opt + mel_net_tls($no_verify === true);
+}
+
 // The one curl request of the page, no redirects followed: $o - method
 // ('GET' by default; POST, PUT), body (of a POST or PUT), headers (the request
 // headers), connect, total (timeouts, s; 3 and 8 by default), max (the body
@@ -188,14 +208,8 @@ function mel_cgi_curl($url, $o)
             if (preg_match('/^Set-Cookie:\s*([A-Za-z0-9_.\-]+=[\x21\x23-\x2b\x2d-\x3a\x3c-\x5b\x5d-\x7e]*)/i', $line, $m))
                 $cookies[] = $m[1];
             return strlen($line);
-        },
-        CURLOPT_FOLLOWLOCATION => false,
-        CURLOPT_PROTOCOLS => CURLPROTO_HTTP | CURLPROTO_HTTPS,
-        CURLOPT_CONNECTTIMEOUT => $o['connect'],
-        CURLOPT_TIMEOUT => $o['total'],
-        CURLOPT_USERAGENT => $o['ua'],
-        // HTTPS works only with the firmware CA bundle; checked unless no_verify.
-        CURLOPT_HTTPHEADER => $o['headers']) + mel_net_tls($o['no_verify'] === true);
+        }) + mel_cgi_curl_opts(CURLPROTO_HTTP | CURLPROTO_HTTPS, $o['connect'], $o['total'], $o['ua'], $o['headers'],
+            $o['no_verify'] === true);
     if ($o['gzip'])
         $opt[CURLOPT_ENCODING] = '';
     if ($o['method'] === 'POST')
