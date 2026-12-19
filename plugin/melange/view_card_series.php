@@ -53,7 +53,7 @@ function mel_oc_pick($c, $fix, $hid, $lib_eps)
 {
     $m = $c['meta'];
     $h = $hid;
-    $st = $h !== '' ? mel_wh_series($h, mel_wh_marked_set(), $fix) : array(null, array(), array());
+    $st = $h !== '' ? mel_wh_series($h, mel_wh_marked_set(), $fix) : array('w' => null, 'prog' => array(), 'marks' => array());
     $p = mel_wh_pick($st, $h, $m ? mel_cm_lists($m) : array());
     $x = $m && ($p['kind'] === 'none' || $p['kind'] === 'first') ? mel_oc_start($c, $lib_eps) : null;
     if ($x)
@@ -65,7 +65,7 @@ function mel_oc_pick($c, $fix, $hid, $lib_eps)
     mel_log('card: own series: ' . ($p['rec'] !== '' ? "{$p['rec']}, " : '') . "S{$p['s']}E{$p['e']}, {$p['why']}" .
         ($m && $s !== $p['s'] ? ($s < 0 ? ', not in the meta' : ", season $s of the meta") : ''));
     return array(array('q' => $p['s'], 'e' => $p['e'], 's' => $s, 'hash' => $p['hash'], 'key' => $p['key'],
-        'prof' => $p['prof'], 'kind' => $p['kind']), $st[1]);
+        'prof' => $p['prof'], 'kind' => $p['kind']), $st['prog']);
 }
 
 // The episode series card $c starts at with no history (owner 17.12.2026): the first one out of its meta by the seasons
@@ -85,7 +85,7 @@ function mel_oc_start($c, $lib_eps)
     $out = null;
     foreach ($m ? $m['seasons'] : array() as $s => $eps)
     {
-        foreach ($s > 0 ? $eps : array() as $ep)
+        foreach (mel_wh_main_season($s) ? $eps : array() as $ep)
         {
             $on = $disk && isset($lib_eps[mel_lib_se($s, $ep['e'])]);
             if ($ep['soon'] && !$on)
@@ -224,7 +224,7 @@ function mel_cm_eps_before($m, $s, $e, $max = 0)
     {
         if ($sn > $s)
             break;
-        if ($sn < 1)
+        if (!mel_wh_main_season($sn))
             continue;
         foreach ($eps as $ep)
         {

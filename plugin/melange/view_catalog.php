@@ -6,6 +6,8 @@
 // tile is "<rid>:<id of the title>", so it stays the same after a rebuild or a restart.
 // Types in the PHPDoc (MelCatList and others): phpstan-types.neon of the repository.
 
+require_once dirname(__FILE__) . '/font_w.php';
+
 // r24: seconds for rows at an opening, with the refresh of the manifest: what does not
 // make it stays hidden until the next one. A cold row takes up to 4.5 s, 6 rows 2.5 s.
 // r25: the refresh of an old manifest at the end of an opening, in what is left of it (MEL_CATV_REFRESH_S at most).

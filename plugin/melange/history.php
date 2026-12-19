@@ -40,6 +40,17 @@ class MelWh
     public static $lib_ep_new = array();
 }
 
+// Season $s is a main season, not a special (season 0) or no season (-1): "Continue", the main button and the next
+// episode see only them (decision 3 of the owner 11.12.2026). 1 of a record with no s (mel_wh_rec) is a main season.
+/**
+ * @param int $s
+ * @return bool
+ */
+function mel_wh_main_season($s)
+{
+    return $s > 0;
+}
+
 // The card of a record that WatchHistory::do_update keeps: not deleted, wh_item_is_suitable of the
 // shell -> its movie_id, '' for none or another record.
 /**
@@ -161,7 +172,7 @@ function mel_wh_last_visit($w, $dune_id, &$acc)
     if (!mel_wh_match($w, $dune_id))
         return false;
     list($s) = mel_wh_rec($w);
-    if ($s > 0)
+    if (mel_wh_main_season($s))
         $acc[] = $w;
     return (bool)$acc;
 }
@@ -193,8 +204,7 @@ function mel_wh_ours_visit($w, $arg, &$acc)
 {
     if (!mel_wh_ours($w, $arg[0]) || isset($acc[$w->uid]))
         return false;
-    $pos = isset($w->pos) && is_numeric($w->pos) ? floatval($w->pos) : -1;
-    $len = isset($w->len) && is_numeric($w->len) ? floatval($w->len) : 0;
+    list($pos, $len) = mel_wh_pos_len($w);
     $mark = isset($arg[1][$w->uid]) ? $arg[1][$w->uid] : 0;
     $end = mel_wh_end($w);
     $acc[$w->uid] = mel_wh_full($pos, $len) || mel_wh_mark_on($mark, $end) ? 1.0 :
@@ -347,9 +357,8 @@ function mel_wh_movie_last($dune_id)
     if (!$found)
         return null;
     $w = $found[0];
-    $pos = isset($w->pos) && is_numeric($w->pos) ? floatval($w->pos) : 0.0;
-    $len = isset($w->len) && is_numeric($w->len) ? floatval($w->len) : 0.0;
-    return $len > 0 ? array($pos, $len, isset($w->uid) && is_string($w->uid) ? $w->uid : '', mel_wh_end($w)) : null;
+    list($pos, $len) = mel_wh_pos_len($w);
+    return $len > 0 ? array(max(0.0, $pos), $len, isset($w->uid) && is_string($w->uid) ? $w->uid : '', mel_wh_end($w)) : null;
 }
 
 /**
@@ -653,7 +662,7 @@ function mel_wh_mark_last($marks, $end)
         $p = explode(':', strval($k));
         $s = intval($p[0]);
         $e = isset($p[1]) ? intval($p[1]) : 0;
-        if ($ts <= $end || $s === 0)
+        if ($ts <= $end || !mel_wh_main_season($s))
             continue;
         if (!$last || $s > $last[0] || ($s === $last[0] && $e > $last[1]))
             $last = array($s, $e);
@@ -767,6 +776,17 @@ function mel_wh_after($eps, $s, $e)
     return array(1, 1, false, "the last episode S{$s}E{$e} is watched");
 }
 
+// Position and length of history record $w in s: pos -1 without one, len 0 without one.
+/**
+ * @param stdClass $w
+ * @return array{float, float}
+ */
+function mel_wh_pos_len($w)
+{
+    return array(isset($w->pos) && is_numeric($w->pos) ? floatval($w->pos) : -1.0,
+        isset($w->len) && is_numeric($w->len) ? floatval($w->len) : 0.0);
+}
+
 // Episode record $w -> array(s (1 for none or a negative one; none, its uid ours of its card and episode of season 0 -
 // 0: the player may write no s of a special, as of S1), e (1 for none), pos (-1 for none), len (0 for none), uid (else
 // url, else ''), the id of the profile of its start (mel_wh_prof, '' none)).
@@ -782,10 +802,8 @@ function mel_wh_rec($w)
     // Only with no s: one written is the season (its 1 is not of a special).
     if (!isset($w->s) && isset($w->movie_id) && is_string($w->movie_id) && mel_wh_uid_special($uid, $w->movie_id, $e))
         $s = 0;
-    return array($s, $e,
-        isset($w->pos) && is_numeric($w->pos) ? floatval($w->pos) : -1.0,
-        isset($w->len) && is_numeric($w->len) ? floatval($w->len) : 0.0,
-        $uid, mel_wh_prof($w));
+    list($pos, $len) = mel_wh_pos_len($w);
+    return array($s, $e, $pos, $len, $uid, mel_wh_prof($w));
 }
 
 // The episode after the marks of the own card in state $st of a series (mel_wh_series) made after
@@ -803,7 +821,9 @@ function mel_wh_rec($w)
  */
 function mel_wh_mark_next($st, $eps, $at = '')
 {
-    list($w, $prog, $marks) = $st;
+    $w = $st['w'];
+    $prog = $st['prog'];
+    $marks = $st['marks'];
     if (!$marks)
         return null;
     $end = $w ? mel_wh_end($w) : 0;
@@ -866,7 +886,7 @@ function mel_wh_mark_next($st, $eps, $at = '')
  */
 function mel_wh_pick($st, $dune_id, $eps)
 {
-    $w = $st[0];
+    $w = $st['w'];
     $mk = mel_wh_mark_next($st, $eps);
     if (!$w)
         return $mk ? array('s' => $mk[0], 'e' => $mk[1], 'hash' => '', 'key' => '', 'prof' => '',
@@ -875,7 +895,7 @@ function mel_wh_pick($st, $dune_id, $eps)
     list($s, $e, $pos, $len, $uid, $prof) = mel_wh_rec($w);
     $u = mel_wh_uid($uid, $dune_id);
     list($hash, $key) = $u ? mel_wh_tail($u[2]) : array('', '');
-    $watched = isset($st[1]["$s:$e"]) && $st[1]["$s:$e"][2] ? (mel_wh_full($pos, $len) ? 'by position' : 'marked') : '';
+    $watched = isset($st['prog']["$s:$e"]) && $st['prog']["$s:$e"][2] ? (mel_wh_full($pos, $len) ? 'by position' : 'marked') : '';
     $rec = sprintf('record S%dE%d pos=%d/%d watched=%s', $s, $e, $pos, $len, $watched !== '' ? $watched : 'no');
     if ($mk)
         return array('s' => $mk[0], 'e' => $mk[1], 'hash' => $hash, 'key' => $key, 'prof' => $prof,
@@ -898,11 +918,13 @@ function mel_wh_pick($st, $dune_id, $eps)
  * @param string $dune_id
  * @param array<int, list<int>> $eps
  * @param bool $last
+ * @param array<int|string, int>|null $set watched_files.txt read (mel_wh_marked_set), null: read here
  * @return MelWhSeries
  */
-function mel_wh_native($dune_id, $eps, $last)
+function mel_wh_native($dune_id, $eps, $last, $set = null)
 {
-    $set = $dune_id !== '' ? mel_wh_marked_set() : array();
+    if ($set === null)
+        $set = $dune_id !== '' ? mel_wh_marked_set() : array();
     $marks = mel_wh_marks($dune_id, $set);
     $w = null;
     $mk = mel_wh_mark_last($marks, 0);
@@ -913,7 +935,7 @@ function mel_wh_native($dune_id, $eps, $last)
         if (isset($eps[$ls]) && in_array($le, $eps[$ls], true))
             return $st;
         mel_log("history: the last mark S{$ls}E{$le} not in season_numbers, the record decides");
-        $w = $st[0];
+        $w = $st['w'];
     }
     else if ($last && $dune_id !== '')
         $w = mel_wh_last($dune_id);
@@ -935,7 +957,7 @@ function mel_wh_alone($w, $dune_id, $set)
     if ($w)
         mel_wh_series_visit($w, array($dune_id, $set, array(), array()), $acc);
     unset($acc['last']);
-    return array($w, $acc, array());
+    return array('w' => $w, 'prog' => $acc, 'marks' => array());
 }
 
 // Episode of a series opened from its main card (season = episode = -1): mel_wh_pick of the state
@@ -975,7 +997,7 @@ function mel_wh_series($dune_id, $set, $fix = array())
     $acc = mel_wh_find('history: series', 'mel_wh_series_visit', array($dune_id, $set, $marks, $fix));
     $last = isset($acc['last']) ? $acc['last'] : null;
     unset($acc['last']);
-    return array($last, mel_wh_series_fill($acc, $marks), $marks);
+    return array('w' => $last, 'prog' => mel_wh_series_fill($acc, $marks), 'marks' => $marks);
 }
 
 // The progress $prog of the episodes of a series (mel_wh_series) with the episodes of the marks of the own card
@@ -1010,7 +1032,7 @@ function mel_wh_series_visit($w, $arg, &$acc)
     list($s, $e, $pos, $len) = mel_wh_rec($w);
     // The latest record of the main seasons: a special (season 0) is not in the pick (decision 3 of the owner), only in
     // the progress.
-    if (!isset($acc['last']) && $s > 0)
+    if (!isset($acc['last']) && mel_wh_main_season($s))
         $acc['last'] = $w;
     $k = "$s:$e";
     if (isset($acc[$k]))
@@ -1129,18 +1151,21 @@ function mel_wh_resume_ep($mv, $r)
     $s = $r['s'];
     $e = $r['e'];
     $d = $mv['dune_id'];
+    // watched_files.txt once: for a record with no wh_len its uid marked, and the marks of a main season
+    // (mel_wh_native).
+    $set = ($r['len'] <= 0 && $r['uid'] !== '') || ($d !== '' && mel_wh_main_season($s)) ? mel_wh_marked_set() : array();
     $watched = $r['len'] > 0 ? (mel_wh_full($r['pos'], $r['len']) ? 'by position' : '') :
-        (mel_wh_marked($r['uid']) ? 'marked' : '');
+        ($r['uid'] !== '' && isset($set[$r['uid']]) ? 'marked' : '');
     $tag = "resume: record S{$s}E{$e} pos={$r['pos']}/{$r['len']} watched=" . ($watched !== '' ? $watched : 'no');
     // A special (season 0; O3 of the owner 11.12.2026): from its position; watched - the episode of the main seasons by
     // the history (-1, -1: the caller asks mel_wh_episode), no marks or next one of it (decision 3).
-    if ($s === 0)
+    if (!mel_wh_main_season($s))
     {
         mel_log($tag . ($watched === '' ? " -> S0E{$e}" : ' -> the main episode of the history'));
         return $watched === '' ? array($r, $s, $e) : array(null, -1, -1);
     }
     $eps = mel_wh_lists($mv['seasons']);
-    $mk = mel_wh_mark_next(mel_wh_native($d, $eps, false), $eps, "$s:$e");
+    $mk = mel_wh_mark_next(mel_wh_native($d, $eps, false, $set), $eps, "$s:$e");
     if ($mk)
     {
         $same = $mk[0] === $s && $mk[1] === $e;
