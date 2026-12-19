@@ -1,8 +1,8 @@
 <?php
 // The page of a person as a view_gcomps screen "person:<tmdb>", 1920x1080 on the dark (stage 9 К4в, c7b Q1 "Портрет и
 // полки"), on the kit: ENTER on a person of the row "В ролях" opens it. The head stands (a page of the kit): the photo
-// (the address of the cell of the row: in the cache of the shell already; none - the initials), the name, the
-// profession white and the dates grey, the place, the biography in BIO_LINES lines. Under it in a window the shelves
+// (the address of the cell of the row: in the cache of the shell already; none - the initials), the name, the start
+// of the biography in BIO_LINES lines, the pairs of the profession, the dates and the place at the right. Under it in a window the shelves
 // "Фильмы · N" and "Сериалы · N" (a shelf with no works not there; the strips of view_card_rows_kit.php, under a poster
 // its title and the year - of a series with its episodes). It opens on the head, no cell in focus; DOWN the first work
 // of the first shelf, the head of the person gone: over the shelf the head of the work in focus and its background, as
@@ -23,8 +23,8 @@ define('MEL_PP_KEEP', 16);
 define('MEL_PP_TRIES', 2);
 define('MEL_PP_TICK_MS', 100);
 define('MEL_PP_RETRY_MS', 2000);
-// The biography in the head: BIO_LINES lines at most.
-define('MEL_PP_BIO_LINES', 6);
+// The biography in the head: BIO_LINES lines at most (the name and they as high as the photo).
+define('MEL_PP_BIO_LINES', 8);
 
 class MelPp
 {
@@ -127,18 +127,50 @@ function mel_pp_job_of($e, $p)
     return $kf !== '' ? mel_pp_job($kf, $e['ui']) : $e['job'];
 }
 
-// The pairs of the biography of person $p ($e in memory) (mel_oc_pairs_body): the profession, the dates of the head
-// (mel_pp_facts) under "the birth", died: "the years of life", the place. None calls it now: the column of the first
-// screen will.
+// The pairs of the head of person $p ($e in memory; null: what the row knew - the profession alone) in a column $pw
+// wide (mel_oc_pairs): the profession, the dates (mel_pp_facts) under "the birth", died: "the years of life" - wider
+// than the column, in two lines by its dates ("19 августа 1969 —" over "28 октября 2023") -, the place.
 /**
  * @param MelPpEntry $e
- * @param MelCmPerson $p
- * @return list<array{string, string}>
+ * @param MelCmPerson|null $p
+ * @param int $pw
+ * @return list<array{string, string|list<string>}>
  */
-function mel_pp_pair_rows($e, $p)
+function mel_pp_pair_rows($e, $p, $pw)
 {
-    $life = array($p['died'] !== '' ? 'person_pair_life' : 'person_pair_born', mel_pp_facts($p, $e['ui']));
-    return array(array('person_pair_job', mel_pp_job_of($e, $p)), $life, array('person_pair_place', $p['place']));
+    $job = array('person_pair_job', mel_pp_job_of($e, $p));
+    if (!$p)
+        return array($job);
+    $life = mel_pp_facts($p, $e['ui']);
+    $d = " \xE2\x80\x94 ";
+    if ($p['died'] !== '' && strpos($life, $d) !== false && MelKit::w($life, MEL_K_PX_SECONDARY) > $pw)
+    {
+        list($a, $z) = explode($d, $life, 2);
+        $life = array($a . rtrim($d), $z);
+    }
+    return array($job, array($p['died'] !== '' ? 'person_pair_life' : 'person_pair_born', $life),
+        array('person_pair_place', $p['place']));
+}
+
+// The text of the biography of person $p on its first screen: its paragraphs before the first section (with a title,
+// mel_cm_bio_pars) joined as its line (mel_cm_bio_line); the first with a title - the whole line. -> array(the text,
+// whether the window of INFO has more than it: the sections after it).
+/**
+ * @param MelCmPerson $p
+ * @return array{string, bool}
+ */
+function mel_pp_lead($p)
+{
+    $lead = array();
+    foreach ($p['pars'] as $x)
+    {
+        if ($x[0] !== '')
+            break;
+        $lead[] = $x[1];
+    }
+    if (!$lead)
+        return array($p['bio'], false);
+    return array(mel_cm_bio_line(implode("\n", $lead)), count($lead) < count($p['pars']));
 }
 
 // The full years from "Y-m-d" $born to $today ("Y-m-d"); -1 for a wrong date.
@@ -187,9 +219,9 @@ function mel_pp_born($p, $ui)
         'person_years')), mel_tr($ui, 'person_age')) : '');
 }
 
-// The dates of a person, grey after the profession: "7 марта 1956 (70 лет)" (mel_pp_born); died: "19 августа 1969 — 28
-// октября 2023" (no age); died, born unknown: "… — 28 октября 2023" (a date alone reads as the birth); what is not
-// known left out. The place is a line of its own.
+// The dates of a person, the value of their pair (mel_pp_pair_rows): "7 марта 1956 (70 лет)" (mel_pp_born); died: "19
+// августа 1969 — 28 октября 2023" (no age); died, born unknown: "… — 28 октября 2023" (a date alone reads as the
+// birth); what is not known left out. The place is a pair of its own.
 /**
  * @param MelCmPerson $p
  * @param string $ui
@@ -463,9 +495,11 @@ function mel_pp_stop($l, $pos)
 
 // The head of the page of person $p ($e in memory; null: what the row knew) of layout $l: the photo (MelKit::portrait
 // MEL_K_POSTER_W x MEL_K_POSTER_H, the initials MEL_K_DISPLAY_INITIALS) -l- from its top the column of the name
-// (MEL_K_PX_PAGE_TITLE, text 1, one line) -s- the profession (text 1) -xs- its dates (text 2), MEL_K_PX_SECONDARY -xs-
-// the place (text 2) -m- the biography (MEL_K_PX_CARD_DESC, text 2, MEL_K_STEP_CARD_DESC a line, MEL_K_CARD_TEXT_W
-// wide, BIO_LINES lines at most) or the state of the screen (wait, later, failed, none) - what is not known not there.
+// (MEL_K_PX_PAGE_TITLE, text 1, one line) -m- the biography (mel_pp_lead: MEL_K_PX_CARD_DESC, text 2,
+// MEL_K_STEP_CARD_DESC a line, MEL_K_CARD_TEXT_W wide, BIO_LINES lines at most; the icon info after it with more in
+// the window of INFO, or cut) or the state of the screen (wait, later, failed, none), till column 10 less l -l- from
+// its top the pairs (mel_pp_pair_rows) from column 10 to the right margin (owner 19.12.2026); neither biography nor
+// state: the pairs under the name -m-, in its column. What is not known not there.
 /**
  * @param MelPpEntry $e
  * @param MelCmPerson|null $p
@@ -477,42 +511,33 @@ function mel_pp_head($e, $p, $l)
     $ui = $e['ui'];
     $name = $p ? $p['name'] : $e['name'];
     $photo = $e['photo'] !== '' ? $e['photo'] : ($p ? $p['photo'] : '');
-    $job = mel_pp_job_of($e, $p);
-    $dates = $p ? mel_pp_facts($p, $ui) : '';
-    $px = MEL_K_PX_SECONDARY;
-    list(, $w) = MelKit::span('wide', 1, 12);
-    $tw = $w - MEL_K_POSTER_W - MEL_K_GAP_L;
-    $col = array(MelKit::text(mel_clean($name), MEL_K_PX_PAGE_TITLE, MEL_K_C_TEXT1, array('w' => $tw)));
-    $gaps = array();
-    $facts = array();
-    $left = $tw;
-    if ($job !== '')
+    $col = 10;
+    list(, $till) = MelKit::till('wide', $col, 'l');
+    $tw = $till - MEL_K_POSTER_W - MEL_K_GAP_L;
+    list(, $pw) = MelKit::span('wide', $col, MEL_K_GRID_COLS - $col + 1);
+    $o = array('w' => MEL_K_CARD_TEXT_W, 'ls' => MEL_K_STEP_CARD_DESC - MEL_K_PX_CARD_DESC, 'lines' => MEL_PP_BIO_LINES);
+    $more = false;
+    if ($l['state'] === 'ok')
     {
-        $facts[] = $t = MelKit::text($job, $px, MEL_K_C_TEXT1, array('w' => $tw));
-        $left -= $t['x1'] - $t['x0'] + MEL_K_GAP_XS;
+        list($s, $more) = mel_pp_lead($p);
+        $o['full'] = array('k_icon_info', MEL_K_ICON_DESC_MORE, MEL_K_C_TEXT3);
     }
-    if ($dates !== '' && $left > 0)
-        $facts[] = MelKit::text(($job !== '' ? "\xC2\xB7 " : '') . $dates, $px, MEL_K_C_TEXT2, array('w' => $left));
-    if ($facts)
+    else
+        $s = mel_tr($ui, $l['state'] === 'wait' && $e['err'] === 'later' ? 'person_later' : "person_{$l['state']}");
+    $title = MelKit::text(mel_clean($name), MEL_K_PX_PAGE_TITLE, MEL_K_C_TEXT1, array('w' => $tw));
+    $items = array(MelKit::hang(MelKit::portrait('pp_photo', $photo, $name, MEL_K_POSTER_W, MEL_K_POSTER_H,
+        MEL_K_DISPLAY_INITIALS)));
+    if ($s === '')
     {
-        $col[] = MelKit::row($facts, 'xs', 'pp facts');
-        $gaps[] = 's';
+        $pairs = mel_oc_pairs($ui, mel_pp_pair_rows($e, $p, $tw), $tw);
+        $items[] = MelKit::hang($pairs ? MelKit::stack(array($title, $pairs), 'm', 'pp text') : $title);
+        return MelKit::row($items, 'l', 'pp head');
     }
-    if ($p && $p['place'] !== '')
-    {
-        $col[] = MelKit::text($p['place'], $px, MEL_K_C_TEXT2, array('w' => $tw));
-        $gaps[] = $facts ? 'xs' : 's';
-    }
-    $o = array('w' => MEL_K_CARD_TEXT_W, 'ls' => MEL_K_STEP_CARD_DESC - MEL_K_PX_CARD_DESC);
-    $s = $l['state'] === 'ok' ? $p['bio'] : mel_tr($ui, $l['state'] === 'wait' && $e['err'] === 'later' ? 'person_later' :
-        "person_{$l['state']}");
-    if ($s !== '')
-    {
-        $col[] = MelKit::text($s, MEL_K_PX_CARD_DESC, MEL_K_C_TEXT2, $o + array('lines' => MEL_PP_BIO_LINES));
-        $gaps[] = 'm';
-    }
-    return MelKit::row(array(MelKit::hang(MelKit::portrait('pp_photo', $photo, $name, MEL_K_POSTER_W, MEL_K_POSTER_H,
-        MEL_K_DISPLAY_INITIALS)), MelKit::hang(MelKit::stack($col, $gaps ? $gaps : 's', 'pp text'))), 'l', 'pp head');
+    $bio = MelKit::text($s, MEL_K_PX_CARD_DESC, MEL_K_C_TEXT2, $o + array('more' => $more));
+    $items[] = MelKit::hang(MelKit::cell(MelKit::stack(array($title, $bio), 'm', 'pp text'), $tw));
+    if (($pairs = mel_oc_pairs($ui, mel_pp_pair_rows($e, $p, $pw), $pw)) !== null)
+        $items[] = MelKit::hang($pairs);
+    return MelKit::row($items, 'l', 'pp head');
 }
 
 // The page of the head (a page of the kit, its place "head" from the line top).
