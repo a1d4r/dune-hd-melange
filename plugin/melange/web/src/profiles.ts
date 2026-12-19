@@ -3,11 +3,12 @@
 // with two sources or more (or on a new one) the list - a link each to the page of it (?p=<id>#src), the one of the
 // page marked (aria-current), "main" on the main one, "no config"; "+ Add source" (?p=new&from=<the id of the page>)
 // while there are fewer than max, else the line of the sources full; one source alone - "+ Add source" only, at the end
-// of #src. A link is followed always, the changes not saved are lost then. "Make it the main one" (a=profile_main; not
-// of the main one) and "Delete" (a=profile_del, asked first; not of the last one) - of a saved source only, disabled
-// while the form has something to save or a speed test goes (testing); done - the page anew (of it; deleted - of the main one). After a save that
-// stayed on the page: the id of the answer in the fields of the save (prof, prof_from) and the address, the list of
-// the answer; after the config of the server (aio_sync) - its list.
+// of #src. A link is followed always while no speed test goes, the changes not saved are lost then. "Make it the main
+// one" (a=profile_main; not of the main one) and "Delete" (a=profile_del, asked first; not of the last one) - of a
+// saved source only, disabled while the form has something to save or a speed test goes (testing); done - the page
+// anew (of it; deleted - of the main one). After a save that stayed on the page: the id of the answer in the fields
+// of the save (prof, prof_from) and the address, the list of the answer; after the config of the server (aio_sync) -
+// its list.
 
 import type { Api, ProfileList, SavedProfile } from "./api";
 import { parseProfiles } from "./api";
@@ -73,11 +74,16 @@ export function setupProfiles(page: Page, api: Api, lock: Lock, bar: Bar, data: 
         listBox.appendChild(row(pageOf(action, p.id), p.name, p.line, p.id === sel.value, badges));
       }
       listBox.appendChild(addRow());
+      // The page of a source or "+ Add source": not followed while a speed test goes (the page would reload and cut it off).
+      listBox.querySelectorAll<HTMLAnchorElement>("a." + CLS.row).forEach((link) => lock.hold(link, testing));
     }
     // One source alone, saved: its "+ Add source" at the end of #src.
     if (addBox) {
       addBox.textContent = "";
-      if (profiles.list.length === 1 && current()) addBox.appendChild(addRow());
+      if (profiles.list.length === 1 && current()) {
+        addBox.appendChild(addRow());
+        addBox.querySelectorAll<HTMLAnchorElement>("a." + CLS.row).forEach((link) => lock.hold(link, testing));
+      }
     }
   }
   function render(): void {
@@ -98,7 +104,7 @@ export function setupProfiles(page: Page, api: Api, lock: Lock, bar: Bar, data: 
       lock.run(source, false);
       if (result.kind !== "data") return show(results, "err", [failureText(texts, result)]);
       const answer = result.data;
-      if (answer.ok) return location.replace(to());
+      if (answer.ok) return lock.replace(to(), testing);
       show(results, "err", [answer.msg]);
       if (answer.profiles) update(answer.profiles);
     });

@@ -956,8 +956,8 @@ function mel_cgi_css()
 // Messages go in by textContent; #init has the texts (i18n), the defaults,
 // the configs of the servers by mode (confs) and the template for a new
 // config of each mode (tplNew), the source profiles (profiles: mel_cgi_profiles_data), the hidden titles (hidden:
-// mel_cgi_ht_data of $v['hidden'], settings.php puts it; none - an empty list), the names of the servers of the speed
-// tests (speed: mel_cgi_speed_init); the script is
+// mel_cgi_ht_data of $v['hidden'], settings.php puts it; none - an empty list), the names of the servers and the
+// window of the speed tests (speed: mel_cgi_speed_init); the script is
 // cgi/settings.js, built from web/ (none readable:
 // the page without it).
 function mel_cgi_js($v)

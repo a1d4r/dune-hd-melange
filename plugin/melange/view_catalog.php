@@ -725,6 +725,16 @@ function mel_catv_bg_card($bg, $logo, $on)
     return array('bg' => mel_img("$f[1]/" . MEL_CATV_CARD . $path), 'nl' => $none, 'mask' => null, 'logo' => $logo !== '');
 }
 
+// Whether card $c of mel_catv_card is a picture of the server: false of none and of its stand-in card0 (bg === nl).
+/**
+ * @param array{bg: string, nl: string|null, mask: string|null, logo: bool}|null $c
+ * @return bool
+ */
+function mel_catv_card_pic($c)
+{
+    return $c !== null && $c['bg'] !== $c['nl'];
+}
+
 // --- What to give at an opening.
 
 // The refresh of the manifest was tried less than MEL_CAT_MANIFEST_FRESH ago: a failure keeps

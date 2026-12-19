@@ -13,8 +13,8 @@
 // (mel_catv_tile_menu: no "Скрыть"), the lazy meta of its tiles of a pair (MelCpm::$rows['@disk'], cp_meta.php). "Show all" and
 // ENTER on its title: «Коллекция» (view_coll.php), of a tab with its type picked (mel_disk_all_act); the tab "TV"
 // (tv_tab.php) and the link of a row (mel_dl_row) have the row as the catalog.
-// Needs library.php (mel_lib_titles, mel_lib_shown), links.php (mel_pg_links, mel_pg_link_now), continue.php
-// (mel_cp_best_tile, mel_cp_tile_map, mel_cp_pair_type, mel_cp_badge), catalog.php (mel_cat_tile), view_catalog.php
+// Needs library.php (mel_lib_titles, mel_lib_shown, mel_lib_pair, mel_lib_type), links.php (mel_pg_links, mel_pg_link_now), continue.php
+// (mel_cp_best_tile, mel_cp_tile_map, mel_cp_badge), catalog.php (mel_cat_tile), view_catalog.php
 // (mel_catv_id_mode, mel_catv_row_defs, MEL_CATV_ROW_TILES, mel_catv_is_down), card_meta.php (mel_cm_id), view_card.php (mel_oc_pair_enter),
 // progress.php (mel_pg_tile_badge, mel_pg_index), cp_meta.php (mel_cpm_key), view_coll.php (mel_cv_open), parse.php
 // (mel_one_line), catalog_card.php (mel_card_open), main.php (MEL_DUNE_ID, mel_input). PHP 5.3.6, firmware API only.
@@ -46,31 +46,8 @@ function mel_disk_mid_of($id)
     return preg_match('/^' . MEL_DUNE_ID . '$/D', $mid) ? $mid : '';
 }
 
-// The pair of the title $mid (links.php), null for none: none yet (not asked, a failed request) or none for good.
-/**
- * @param string $mid
- * @return MelPgLink|null
- */
-function mel_disk_pair($mid)
-{
-    $links = mel_pg_links();
-    return isset($links[$mid]) && !isset($links[$mid]['none']) && !isset($links[$mid]['fail']) ? $links[$mid] : null;
-}
-
-// The type in the row of the title $mid of type $t of MelLib::$play: of its pair first, as a card of the row "Continue"
-// (mel_cp_pair_type: its type, a TMDB of a series alone), else its own; of both ('') with no type by the pair a series.
-/**
- * @param string $mid
- * @param string $t
- * @return string
- */
-function mel_disk_type($mid, $t)
-{
-    return mel_cp_pair_type(mel_disk_pair($mid), $t !== 'movie');
-}
-
 // The titles of the row of tab $tab ('movie', 'series'; '' both) in its order (mel_lib_titles), none of a pair 'none';
-// each of its type (mel_disk_type: of its pair first, so of any type of the index).
+// each of its type (mel_lib_type: of its pair first, so of any type of the index).
 /**
  * @param string $tab
  * @return list<MelLibEntry>
@@ -82,7 +59,7 @@ function mel_disk_titles($tab)
     {
         if ($e['pair'] === 'none')
             continue;
-        $e['type'] = mel_disk_type($e['mid'], $e['type']);
+        $e['type'] = mel_lib_type($e['mid'], $e['type']);
         if ($tab === '' || $e['type'] === $tab)
             $out[] = $e;
     }
@@ -100,7 +77,7 @@ function mel_disk_titles($tab)
  */
 function mel_disk_ids($mid, $type)
 {
-    $l = mel_disk_pair($mid);
+    $l = mel_lib_pair($mid);
     $k = $type === 'series' ? 'tmdbtv' : 'tmdb';
     $tmdb = isset($l[$k]) ? $l[$k] : '';
     return array($type, isset($l['imdb']) && ($type !== 'series' || $tmdb === '') ? $l['imdb'] : '', $tmdb);
@@ -233,7 +210,7 @@ function mel_disk_tiles($tab, $max = MEL_CATV_ROW_TILES, &$miss = null, &$total 
 }
 
 // The tile of the title $mid of the row now (mel_catv_tile: ENTER, POP UP, the info panel), of its type in the row
-// (mel_disk_type) as mel_disk_tile gives it; null: not a title of the row (not in MelLib::$play, a pair none).
+// (mel_lib_type) as mel_disk_tile gives it; null: not a title of the row (not in MelLib::$play, a pair none).
 /**
  * @param string $mid
  * @return MelCatTile|null
@@ -244,7 +221,7 @@ function mel_disk_tile_of($mid)
     $links = mel_pg_links();
     if (!isset(MelLib::$play[$mid]) || isset($links[$mid]['none']))
         return null;
-    return mel_disk_tile($mid, mel_disk_type($mid, MelLib::$play[$mid]));
+    return mel_disk_tile($mid, mel_lib_type($mid, MelLib::$play[$mid]));
 }
 
 // The Dune knows no IMDb and no TMDB of title $mid: a pair none, or a pair of no id of its type (mel_cm_id of its tile
@@ -259,7 +236,7 @@ function mel_disk_no_ids($mid)
     $links = mel_pg_links();
     if (isset($links[$mid]['none']))
         return true;
-    $t = mel_disk_pair($mid) ? mel_disk_tile_of($mid) : null;
+    $t = mel_lib_pair($mid) ? mel_disk_tile_of($mid) : null;
     return $t !== null && mel_cm_id($t) === '';
 }
 
@@ -411,18 +388,20 @@ function mel_disk_bare($titles)
 // screen is old, first: no request, not the card of the Dune of a movie_id gone. No pair yet: the card of the shell,
 // else one request of it now (mel_pg_link_now, kept for good); failed - the message cp_err_link; the Dune knows no IMDb
 // and no TMDB of it (mel_disk_no_ids: a pair none, of no id of its type; of before or of that request) - the card of
-// the Dune (mel_card_open), owner 12.12.2026.
+// the Dune (mel_card_open), owner 12.12.2026. A line of the log: the prefix $pref (the section of the screen),
+// ENTER and what it did.
 /**
  * @param string $mid
  * @param string $lang
+ * @param string $pref
  * @return MelAction
  */
-function mel_disk_enter($mid, $lang)
+function mel_disk_enter($mid, $lang, $pref = 'disk row')
 {
     mel_lib_tile_start();
     if (!isset(MelLib::$play[$mid]))
     {
-        mel_log('disk row: ENTER: not a title of the library');
+        mel_log("$pref: ENTER: not a title of the library");
         return mel_error('cat_outdated');
     }
     $links = mel_pg_links();
@@ -430,19 +409,19 @@ function mel_disk_enter($mid, $lang)
     if (!$l || isset($l['fail']))
     {
         $r = mel_pg_link_now($mid, MEL_PG_LINK_S);
-        mel_log("disk row: ENTER: the pair asked: {$r['st']}");
+        mel_log("$pref: ENTER: the pair asked: {$r['st']}");
         if ($r['st'] === 'fail')
             return mel_error('cp_err_link');
     }
     if (mel_disk_no_ids($mid))
     {
-        mel_log('disk row: ENTER: the card of the Dune (no IMDb, no TMDB)');
+        mel_log("$pref: ENTER: the card of the Dune (no IMDb, no TMDB)");
         return mel_card_open($mid);
     }
     $t = mel_disk_tile_of($mid);
     if (!$t)
     {
-        mel_log('disk row: ENTER: not a title of the row');
+        mel_log("$pref: ENTER: not a title of the row");
         return mel_error('cat_outdated');
     }
     return mel_oc_pair_enter($t, $lang, $mid);

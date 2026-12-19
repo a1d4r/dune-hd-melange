@@ -116,8 +116,7 @@ function mel_cv_desc($v, $it, $lang)
             'ep' => '', 'share' => -1.0, 'soon' => false, 'title' => mel_cv_title($fr['title']), 'facts' => '', 'off' => '');
     }
     $r = $v['recs'][$it];
-    $d = array('url' => mel_cv_poster($r['poster']),
-        'rate' => $r['rate'] > 0 ? mel_catv_rate_text(sprintf('%d.%d', intval($r['rate'] / 10), $r['rate'] % 10)) : '',
+    $d = array('url' => mel_cv_poster($r['poster']), 'rate' => mel_cv_rate_text($r['rate']),
         'parts' => 0, 'watched' => false, 'ep' => '', 'share' => -1.0, 'soon' => false, 'title' => mel_cv_title($r['title']),
         'off' => '');
     $years = $r['y1'] ? ($r['y2'] > $r['y1'] ? "{$r['y1']}\xE2\x80\x93{$r['y2']}" : strval($r['y1'])) : '';
@@ -197,6 +196,17 @@ function mel_cv_tile($v, $j, $on, $lang, $fr = false)
     return MelKit::group("t$j", $it, array('w' => $W, 'h' => MEL_K_WALL_STEP));
 }
 
+// The text of the IMDb rating $rate of a record of the index (x10, 0 none), as on a tile ("8.5", "10"), '' none:
+// mel_catv_rate_text of it.
+/**
+ * @param int $rate
+ * @return string
+ */
+function mel_cv_rate_text($rate)
+{
+    return $rate > 0 ? mel_catv_rate_text(sprintf('%d.%d', intval($rate / 10), $rate % 10)) : '';
+}
+
 // The description of the poster of tile $j of view $v (mel_cv_desc); $fr (the screen of a franchise): the caption of
 // the part (sub of the view, mel_coll_fr_subs: no head the parts share) and the year under the poster, of a part on
 // the disk its year alone (mel_cv_tile).
@@ -213,7 +223,7 @@ function mel_cv_tile_desc($v, $j, $lang, $fr)
     $d = mel_cv_desc($v, $it, $lang);
     if ($fr)
     {
-        $d['under'] = true;
+        $d['facts_all'] = true;
         if (isset($v['sub'][$it]))
             $d['title'] = mel_cv_title($v['sub'][$it]);
         if (is_int($it))

@@ -7,7 +7,7 @@
 
 import { afterEach, describe, expect, test } from "bun:test";
 import { readFileSync } from "fs";
-import { CLS, EDITOR, ID, NAME } from "../src/dom";
+import { CLS, EDITOR, ID, NAME, SPEED } from "../src/dom";
 import { cleanup, flush, json, later, lines, NET, open, type Page, TOKEN } from "./harness";
 
 afterEach(cleanup);
@@ -154,6 +154,49 @@ describe("something to save", () => {
     expect(page.el(ID.bar).hidden).toBe(true);
     page.type(EDITOR.name, "Другое");
     expect([page.el(ID.bar).hidden, page.el(ID.dirty).textContent]).toEqual([false, "1 изменение"]);
+  });
+});
+
+describe("links while a speed test goes", () => {
+  const speed = (st: string, mbps: number) => json({ ok: true, st: st, mbps: mbps });
+  const states = (links: HTMLElement[], attr = "aria-disabled") => links.map((link) => link.getAttribute(attr));
+
+  test("the links of the list and + Add source: not followed while the test goes, again after it (ok, no answer)", async () => {
+    const page = open("prof");
+    const links = rows(page);
+    expect(links.length).toBe(4);
+    const y = later();
+    page.replies.push(y.reply);
+    await page.click(SPEED.ya.button);
+    expect(states(links)).toEqual(["true", "true", "true", "true"]);
+    expect(links.map((link) => follow(page, link))).toEqual([false, false, false, false]);
+    expect(states(links, "aria-current")).toEqual(["page", null, null, null]);
+    y.resolve(speed("ok", 50));
+    await flush();
+    expect(states(links)).toEqual([null, null, null, null]);
+    expect(links.map((link) => follow(page, link))).toEqual([true, true, true, true]);
+    // No answer of the Dune: the test ends, the links are free again.
+    const bad = later();
+    page.replies.push(bad.reply);
+    await page.click(SPEED.ya.button);
+    expect(states(links)).toEqual(["true", "true", "true", "true"]);
+    expect(links.map((link) => follow(page, link))).toEqual([false, false, false, false]);
+    bad.resolve(NET);
+    await flush();
+    expect(states(links)).toEqual([null, null, null, null]);
+    expect(links.map((link) => follow(page, link))).toEqual([true, true, true, true]);
+  });
+
+  test("one source alone: + Add source at the end of #src is held too", async () => {
+    const page = open("filled");
+    const [link] = rows(page, EDITOR.add);
+    const y = later();
+    page.replies.push(y.reply);
+    await page.click(SPEED.ya.button);
+    expect([link!.getAttribute("aria-disabled"), follow(page, link!)]).toEqual(["true", false]);
+    y.resolve(speed("ok", 50));
+    await flush();
+    expect([link!.getAttribute("aria-disabled"), follow(page, link!)]).toEqual([null, true]);
   });
 });
 
