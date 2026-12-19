@@ -1063,6 +1063,33 @@ class MelKitComp extends MelKitLayout
             self::icon($open ? 'k_icon_chevron-up' : 'k_icon_chevron-down', MEL_K_ICON_GROUP, $c2)), 's', 'group');
     }
 
+    // The place of an icon and the stack of texts beside it, as the head of a screen on the page (the screen of an
+    // error or a wait, mel_ks_screen; the status of the settings screen, mel_setup_screen) or the state of a list (the
+    // balancers all off, mel_lpv_state_box): the place of the icon $icon (icon_slot) of $size in $color, in its group
+    // $gid ('' none: the place itself) -MEL_K_ICON_GAP_PAGE- the stack of $texts ($gap between them, $sname) $w wide,
+    // $name the row; the row goes by its texts (by_text): its line is that of the first text, the icon on it. No
+    // coordinate: the column, the page or the place of the list sets it.
+    /**
+     * @param string $icon
+     * @param int $size
+     * @param string $color
+     * @param string $gid
+     * @param list<MelKitItem> $texts
+     * @param int|string|list<int|string> $gap
+     * @param int $w
+     * @param string $name
+     * @param string $sname
+     * @return MelKitItem
+     */
+    public static function icon_texts($icon, $size, $color, $gid, $texts, $gap, $w, $name, $sname)
+    {
+        $it = self::icon_slot($icon, $size, $color);
+        if ($gid !== '')
+            $it = self::group($gid, $it);
+        return self::row(array($it, self::stack($texts, $gap, $sname, array('align' => 'fill', 'w' => $w))),
+            MEL_K_ICON_GAP_PAGE, $name, array('by_text' => true));
+    }
+
     // The place of a poster with no picture, $w x $h from (0, 0), as a tile of the section "На TorrServer" with none
     // (2E of the kitchen): the colour of the tiles with no picture (MEL_K_C_NO_PHOTO), the picture $icon (a URL; ''
     // none) 82 px square 11 px in from the top left corner, under it the title $title (MEL_K_PX_ROW, text 1) 20 px in,

@@ -3,6 +3,7 @@
 **English version**
 
 ## Unreleased
+- In an error window, a long line under the reason (such as the list of add-ons that gave no video) that does not fit even the widest window now continues on a second line instead of ending in "…", so the last add-on name shows in full.
 - Fixed: if another plugin rewrote the Dune's top menu (for example ProIPTV with its "Media Libraries" item), the MELANGE item stayed in the menu after you turned the MELANGE tab off or removed Melange. If Melange was your TV app, after the update it stayed in the TV tab and never moved to the MELANGE tab. Now Melange takes out only its own item and leaves the other plugin's items in place. The move from TV to the MELANGE tab works too.
 
 ## 0.84.0 — 18.12.2026
@@ -24,6 +25,7 @@
 - Fixed: in the Lampac online list, the balancers that got new visible rows after "N more balancers" are unfolded and the cursor stays on the first new row. A refresh or a switch to an episode of another season with a voice filter keeps balancers you collapsed by hand. Turning a balancer off in "Balancers" no longer makes the hidden-balancer counters in the search window and "Balancer errors" wrong after "N more balancers".
 - In "Configure List..." of the catalog rows, closing a group's window or "Group order" now brings back the group menu with updated "N of M" counts and the cursor on the group you left, so you don't have to go through POP UP again for each group. RETURN in that menu goes back to the rows. The first line of a group's window is now "All": it ticks or clears every row of the group.
 - Fixed: the tiles of a series with over 1 MB of details (such as One Piece) in Continue Watching and Favorites could have no rating and no info panel. Melange now loads up to 4 MB of details for a series tile, as the Melange card does.
+- Fixed: on the Melange card of an anime that takes episodes from another IMDb title (such as Thousand-Year Blood War in Bleach), a TorrServer release whose add-on does not name the file now starts the right episode at once instead of opening the "Release files" screen.
 
 ## 0.83.0 — 15.12.2026
 - **Browse.** The catalog bar has a third tab now: "MOVIES · SERIES · BROWSE". Its rows are Services, Studios, Franchises and Themes. A folder opens a screen of rows, and a franchise opens its movies in release order. On a row inside a folder, POP UP has "Genre ›", which shows the same row for one genre. The "Show all" tile at the end of a row opens the whole group as a grid. The info panel shows a description of the folder or franchise in focus. "Browse" is also a third sub-item under "TV" and an item in POP UP of the catalog and of the "TV" tab. The folders come from the Melange server, so new ones appear without a plugin update.
@@ -527,6 +529,7 @@ First public release. What it does:
 **Russian version**
 
 ## Не выпущено
+- В окне ошибки длинная строка под причиной (например, список аддонов, не отдавших видео), которая не помещается даже в самое широкое окно, теперь переносится на вторую строку, а не обрезается «…». Последнее имя аддона видно целиком.
 - Исправлено: если верхнее меню Дюны переписал другой плагин (например, ProIPTV со своим пунктом «Медиатеки»), пункт MELANGE оставался в меню после выключения вкладки MELANGE или удаления Melange. Если Melange был ТВ-приложением, после обновления он так и оставался во вкладке «ТВ» и не переезжал во вкладку MELANGE. Теперь Melange убирает только свой пункт, пункты другого плагина остаются на месте. Переезд из «ТВ» во вкладку MELANGE тоже работает.
 
 ## 0.84.0 — 18.12.2026
@@ -548,6 +551,7 @@ First public release. What it does:
 - Исправлено: в онлайн-списке Lampac балансеры, в которые пришли новые видимые строки после «Ещё N балансеров», разворачиваются, а курсор остаётся на первой новой строке. «Обновить» и переход к серии другого сезона с фильтром озвучек сохраняют балансеры, свёрнутые вручную. Выключение балансера в «Балансерах» больше не сбивает счётчики скрытых балансеров в окне поиска и в «Ошибках балансеров» после «Ещё N».
 - В «Настроить список...» рядов каталога после окна группы и после «Порядка групп» снова открывается меню групп с новыми «N из M», курсор стоит на группе, из которой вы вышли. Больше не нужно идти через POP UP к каждой группе. RETURN в меню возвращает к рядам. Первая строка окна группы теперь «Все»: она ставит или снимает (x) у всех рядов группы.
 - Исправлено: у сериала с большими сведениями (больше 1 МБ, например «Ван-Пис») на плитках «Продолжить» и «Избранного» могли не появиться рейтинг и инфопанель. Теперь для плитки сериала Melange загружает до 4 МБ сведений, как и карточка Melange.
+- Исправлено: в карточке Melange у аниме, где серии взяты из другого IMDb-тайтла (например, «Тысячелетняя кровавая война» у «Блича»), раздача через TorrServer без имени файла от аддона теперь сразу включает нужную серию, а не открывает экран «Файлы раздачи».
 
 ## 0.83.0 — 15.12.2026
 - **Подборки.** В строке каталога теперь третья вкладка: «ФИЛЬМЫ · СЕРИАЛЫ · ПОДБОРКИ». В ней ряды «Сервисы», «Студии», «Франшизы» и «Темы». Папка открывает экран с рядами, франшиза — свои фильмы по порядку выхода. На ряду внутри папки в POP UP есть «Жанр ›»: тот же ряд, но одного жанра. Плитка «Показать все» в конце ряда открывает всю группу сеткой. В инфопанели — описание папки или франшизы в фокусе. «Подборки» есть и третьим подпунктом под «ТВ», и пунктом в POP UP каталога и вкладки «ТВ». Папки приходят с сервера Melange, новые появляются без обновления плагина.
