@@ -505,12 +505,12 @@ function mel_conf_step_library($u)
 // false too: turned off by hand; not an object) is not touched.
 /**
  * @param object $u
- * @param string $base
+ * @param array{base: string, mode: string} $ctx
  * @return bool
  */
-function mel_conf_step_tier($u, $base)
+function mel_conf_step_tier($u, $ctx)
 {
-    if (!mel_conf_has_torznab($base) || (isset($u->softMatching) &&
+    if (!mel_conf_has_torznab($ctx['base']) || (isset($u->softMatching) &&
         (!is_object($u->softMatching) || property_exists($u->softMatching, 'enabled'))))
         return false;
     mel_conf_soft_on($u);
@@ -522,12 +522,12 @@ function mel_conf_step_tier($u, $base)
 // one set by hand stays. Elsewhere the template keeps the address (mel_conf_template).
 /**
  * @param object $u
- * @param string $base
+ * @param array{base: string, mode: string} $ctx
  * @return bool
  */
-function mel_conf_step_comet($u, $base)
+function mel_conf_step_comet($u, $ctx)
 {
-    if ($base !== MEL_AIO_SERVER_MELANGE)
+    if ($ctx['base'] !== MEL_AIO_SERVER_MELANGE)
         return false;
     $ch = false;
     foreach (isset($u->presets) && is_array($u->presets) ? $u->presets : array() as $x)
@@ -545,20 +545,21 @@ function mel_conf_step_comet($u, $base)
 }
 
 // The migrations after the schema $from applied to $u in place (a config of
-// the server $base) -> the names of those that changed it (as
-// mel_conf_migrations names them), none: $u as it was.
+// the server $ctx['base'] in the mode $ctx['mode']; one context for every step)
+// -> the names of those that changed it (as mel_conf_migrations names them),
+// none: $u as it was.
 /**
  * @param object $u
  * @param int $from
- * @param string $base
+ * @param array{base: string, mode: string} $ctx
  * @return list<string>
  */
-function mel_conf_migrate_apply($u, $from, $base)
+function mel_conf_migrate_apply($u, $from, $ctx)
 {
     $done = array();
     foreach (mel_conf_migrations() as $n => $name)
     {
-        if ($n > $from && call_user_func('mel_conf_step_' . $name, $u, $base))
+        if ($n > $from && call_user_func('mel_conf_step_' . $name, $u, $ctx))
             $done[] = $name;
     }
     return $done;
@@ -689,7 +690,7 @@ function mel_conf_migrate($base, $mode, $conf, $from, $req, $mask)
     $line = 'get ' . mel_conf_mig_res($r, $mask);
     if (!$u)
         return array(mel_conf_mig_class($r), $line);
-    $done = mel_conf_migrate_apply($u, $from, $base);
+    $done = mel_conf_migrate_apply($u, $from, array('base' => $base, 'mode' => $mode));
     if (!$done)
         return array('done', "$line, nothing to change");
     $line .= ', ' . implode(', ', $done);
