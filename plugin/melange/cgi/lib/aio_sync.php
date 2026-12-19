@@ -534,7 +534,8 @@ function mel_cgi_aio_sync($dir, $reset = false, $prof = '', $over = array())
                     mel_cgi_log("aio sync: $w");
             }
             // P2P made with Magnetio before the server got Torznab (mel_conf_p2p_torznab):
-            // Magnetio kept, Torznab only by a reset (either template of P2P: the same JacRed preset).
+            // Magnetio kept, Torznab only by a reset (either template of P2P: the same JacRed preset);
+            // Melange (Torznab) present in the config by hand gets the chosen JacRed too (mel_conf_patch).
             $ids = mel_conf_preset_ids($u);
             $tpl_patch = !$debrid && $ids && in_array(MEL_CONF_MAGNETIO, $ids, true) ? mel_conf_template($id) : $tpl;
             list($tmdb, $set) = mel_conf_patch($u, $tpl_patch, mel_conf_params($s, $conf, $tmdbs));
