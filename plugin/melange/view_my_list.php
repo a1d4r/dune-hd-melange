@@ -84,7 +84,8 @@ class MelMlv
     // The screen of that last tick ('': none; a tick of the main screen within MEL_PG_FAV_QUIET_S of it waits, mel_pg_tick).
     /** @var string */
     public static $ticked = '';
-    // The screen a tick invalidated ('': none) and when (microtime): its next view is no opening.
+    // The screen a tick invalidated ('': none) and when (microtime): its next view is no opening. The main screen built
+    // again by its tick is MelPgLinks::$anew (mel_pg_anew_take).
     /** @var string */
     public static $anew = '';
     /** @var float */
@@ -496,13 +497,40 @@ function mel_mlv_grid_item($item, $t, $info, $lang)
     return $g;
 }
 
+// The meta of screen $sc before its tiles (mel_mlv_view): mel_mlv_hold of its titles; the tiles kept and of rows
+// (mel_cpm_local); r24 ($rows_ok false) the first MEL_MLV_OPEN_TILES asked in MEL_MLV_OPEN_S from $start
+// (mel_cpm_ask_due) and the write (mel_cpm_put_all); r25: no request here, its timer asks. -> array(mem, disk: counts
+// of mel_cpm_local; net: the part of the line of the log ", N asked, M got..." or '').
+/**
+ * @param array{string, string}|null $sc
+ * @param float $start
+ * @param bool $rows_ok
+ * @return array{mem: int, disk: int, net: string}
+ */
+function mel_mlv_open_meta($sc, $start, $rows_ok)
+{
+    $titles = $sc ? mel_mlv_hold($sc) : array();
+    $loc = mel_cpm_local($titles, mel_cpm_read(), time());
+    $put = $loc['put'];
+    $renew = $loc['renew'];
+    $due = $loc['due'];
+    $net = '';
+    if (!$rows_ok)
+    {
+        list($got_put, $asked, $got, $mark) = mel_cpm_ask_due($due, $start, MEL_MLV_OPEN_S, MEL_MLV_OPEN_TILES);
+        $put = array_merge($put, $got_put);
+        $net = sprintf(', %d asked, %d got%s', $asked, $got, $mark);
+    }
+    if ($put)
+        mel_cpm_put_all($put, $renew);
+    return array('mem' => $loc['mem'], 'disk' => $loc['disk'], 'net' => $net);
+}
+
 // The screen "Мой список" or "Продолжить" ($url), all its tiles at once (no stubs, no get_folder_rows): on r25 rows of
 // MEL_CATV_ALL_COLS as "Show all" (mel_catv_all_pane: the info panel, ENTER, POP UP, the search), on r24 the grid of
-// "Show all" with POP UP. Empty: one tile, mel_mlv_empty_item. Before its tiles the meta of them with no request, of
-// its first MEL_CPM_SCREEN_MAX (mel_mlv_hold; mel_cpm_local: kept, of a row in memory, of a copy of a row on the disk;
-// kept at one write, with those asked on r24); then r24 the first MEL_MLV_OPEN_TILES of them to ask asked in
-// MEL_MLV_OPEN_S s of the opening (mel_cpm_ask_due, as a build), r25 the timer of the screen when there is more to ask
-// (mel_mlv_tick_set: the count of the ticks anew at an opening, not at a view of its own tick). One line of the log.
+// "Show all" with POP UP. Empty: one tile, mel_mlv_empty_item. Before its tiles its meta (mel_mlv_open_meta); then r25
+// the timer of the screen when there is more to ask (mel_mlv_tick_set: the count of the ticks anew at an opening, not
+// at a view of its own tick). One line of the log.
 /**
  * @param string $url
  * @param mixed $sel_state
@@ -523,28 +551,15 @@ function mel_mlv_view($url, $sel_state)
     MelMlv::$anew = '';
     if (!$anew)
         MelMlv::$ticks = 0;
-    $titles = $sc ? mel_mlv_hold($sc) : array();
-    $loc = mel_cpm_local($titles, mel_cpm_read(), time());
-    $put = $loc['put'];
-    $renew = $loc['renew'];
-    $due = $loc['due'];
-    $net = '';
-    if (!$rows_ok)
-    {
-        list($got_put, $asked, $got, $mark) = mel_cpm_ask_due($due, $start, MEL_MLV_OPEN_S, MEL_MLV_OPEN_TILES);
-        $put = array_merge($put, $got_put);
-        $net = sprintf(', %d asked, %d got%s', $asked, $got, $mark);
-    }
-    if ($put)
-        mel_cpm_put_all($put, $renew);
+    $meta = mel_mlv_open_meta($sc, $start, $rows_ok);
     $cells = mel_mlv_cells($url, (bool) $sc);
     $ms = $rows_ok ? mel_mlv_tick_set($url) : 0;
     $why = '';
     if ($rows_ok)
         $why = $ms ? ", timer in $ms ms" : ', no timer: ' . (MelMlv::$ticks >= MEL_MLV_TICK_MAX ? 'limit' : mel_mlv_why());
     mel_log(sprintf('%s: screen%s%s: %d tiles, %d of rows in memory, %d of rows on the disk%s, %d with no meta, %.0f ms%s',
-        mel_mlv_who($sc), $sc && $sc[1] !== '' ? " of {$sc[1]}" : '', $anew ? ' anew' : '', count($cells), $loc['mem'],
-        $loc['disk'], $net, count(MelMlv::$miss), (microtime(true) - $start) * 1000, $why));
+        mel_mlv_who($sc), $sc && $sc[1] !== '' ? " of {$sc[1]}" : '', $anew ? ' anew' : '', count($cells), $meta['mem'],
+        $meta['disk'], $meta['net'], count(MelMlv::$miss), (microtime(true) - $start) * 1000, $why));
     $items = array();
     foreach ($cells as $c)
         $items[] = $c['item'];
@@ -595,6 +610,16 @@ function mel_mlv_inv($url)
         MelMlv::$inv : '';
 }
 
+// The window of the invalidate of a tick of a screen of Fav (MelMlv::$inv, MelMlv::$inv_urls) closed.
+/**
+ * @return void
+ */
+function mel_mlv_inv_end()
+{
+    MelMlv::$inv = '';
+    MelMlv::$inv_urls = array();
+}
+
 // r25: main screen of rows $url built now is built again by the tick of a screen of Fav over it (mel_mlv_inv), whose
 // timer lives (its view anew to come, or set again by it) -> that screen, '' none (an opening: as it is).
 /**
@@ -619,7 +644,7 @@ function mel_mlv_input($control)
     if (MelMlv::$inv === '' || !is_string($control) || in_array($control, array('cat_info', 'tsi_state', 'tv_timer', 'lp_eps'), true) ||
         preg_match('/_(tick|load)$/D', $control))
         return;
-    MelMlv::$inv = '';
+    mel_mlv_inv_end();
 }
 
 // r25: ms till the next tick of a screen: MEL_MLV_TICK_FIRST_MS at least, MEL_CPM_STEP_PAR requests in their share of
@@ -661,7 +686,7 @@ function mel_mlv_view_asked($url)
 {
     $inv = mel_mlv_inv($url);
     if ($inv === '')
-        MelMlv::$inv = '';
+        mel_mlv_inv_end();
     if (in_array($url, MelCat::$mains, true) || ($inv !== '' && $inv !== $url))
         return;
     if (MelMlv::$anew !== '' && MelMlv::$anew !== $url)

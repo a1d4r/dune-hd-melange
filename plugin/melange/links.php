@@ -103,7 +103,8 @@ class MelPgLinks
     public static $ticks = 0;
     /** @var string */
     public static $stop = '';
-    // r25: the main screen the last tick built again ('': none; mel_pg_tick_anew) and when (microtime).
+    // r25: the main screen the last tick built again ('': none; mel_pg_tick_anew) and when (microtime). The screen of
+    // Fav a tick invalidated is MelMlv::$anew (mel_mlv_inv): its next view there is no opening either.
     /** @var string */
     public static $anew = '';
     /** @var float */
@@ -178,7 +179,7 @@ function mel_pg_rows_answered()
  * @param string $tab
  * @return void
  */
-function mel_pg_screen_built($left, $net, $tab = '')
+function mel_pg_screen_built($left, $net, $tab)
 {
     if (!$net || $left < 1)
     {
@@ -193,6 +194,33 @@ function mel_pg_screen_built($left, $net, $tab = '')
     mel_pg_link_step($limit, false, $rounds, $pairs, mel_pg_main_mids(), mel_cp_row_mids($tab));
     mel_cpm_step($limit - (mel_now() - $t), MEL_CPM_N - $rounds, false, mel_cpm_main_titles());
     mel_tsr_step($tab, $left - (mel_now() - $t));
+}
+
+// r25: the main screen $url after a tick of it (mel_pg_tick_again; $anew: its view is the one of that tick that built it
+// again, mel_pg_anew): the timer again (MEL_PG_TICK_MS for that view, MEL_PG_TICK_AGAIN_MS else) with more to ask
+// (mel_pg_tick_why), under MEL_PG_TICK_MAX ticks of the opening; $lib: as mel_pg_tick_why (left by mel_pg_lib_work of
+// the tick; null: mel_pg_lib_queue). A line of the log: the tick of the opening, again or why no more (limit, pause,
+// server down, no internet, no dune_auth, queue empty). -> the timer again.
+/**
+ * @param string $url
+ * @param array<string, string>|null $lib
+ * @param bool $anew
+ * @return bool
+ */
+function mel_pg_tick_more($url, $lib, $anew)
+{
+    $n = MelPgLinks::$ticks;
+    $why = $n >= MEL_PG_TICK_MAX ? 'limit' : mel_pg_tick_why(mel_cpm_main_titles(), mel_pg_main_mids(), $lib, true);
+    if ($why === '')
+    {
+        MelPgLinks::$tick_url = $url;
+        mel_log(sprintf('link: tick %d/%d: %sagain in %d ms', $n, MEL_PG_TICK_MAX, $anew ? 'the screen anew, ' : '',
+            $anew ? MEL_PG_TICK_MS : MEL_PG_TICK_AGAIN_MS));
+        return true;
+    }
+    MelPgLinks::$stop = $why;
+    mel_log(sprintf('link: tick %d/%d: %sno more, %s', $n, MEL_PG_TICK_MAX, $anew ? 'the screen anew, ' : '', $why));
+    return false;
 }
 
 // r25: the main screen of rows $url is made: the step goes to the ticks of its timer (MEL_PG_TICK_MS, then again while
@@ -212,16 +240,9 @@ function mel_pg_tick_set($url, $anew = false)
     MelPgLinks::$screen = $url;
     if ($anew)
     {
-        $n = MelPgLinks::$ticks;
         $lib = MelPgLinks::$lib_rest;
         MelPgLinks::$lib_rest = null;
-        $why = $n >= MEL_PG_TICK_MAX ? 'limit' : mel_pg_tick_why(mel_cpm_main_titles(), mel_pg_main_mids(), $lib, true);
-        MelPgLinks::$tick_url = $why === '' ? $url : '';
-        if ($why !== '')
-            MelPgLinks::$stop = $why;
-        mel_log(sprintf('link: tick %d/%d: the screen anew, %s', $n, MEL_PG_TICK_MAX,
-            $why === '' ? 'again in ' . MEL_PG_TICK_MS . ' ms' : "no more, $why"));
-        return $why === '';
+        return mel_pg_tick_more($url, $lib, true);
     }
     MelPgLinks::$lib_rest = null;
     $why = mel_pg_tick_why(mel_cpm_main_titles(), mel_pg_main_mids(), null, true);
@@ -254,7 +275,7 @@ function mel_pg_tick_set($url, $anew = false)
 // tick after the last one of the screen, a tick of another or an old one, a tick with no screen since the start of
 // php_server. A line of the log of each, in its own words. The tiles of the row "Continue" of the screen paired first (mel_cp_row_mids); the titles of the library
 // last, in what is left (mel_pg_lib_work: the pass, else the step of MEL_PG_LIB_TICK_S at most). Cards paired: the tiles of that row with no
-// meta again (MelCpm::$cp, mel_cp_row_miss; the row shown, MelCat::$own), theirs asked in the same tick; any pair new
+// meta again (mel_cp_row_miss on the spot; the row shown, MelCat::$own), theirs asked in the same tick; any pair new
 // after the step and the titles of the library: those of the row "На диске" (MelCpm::$disk, mel_disk_row_miss; the row
 // shown), asked at the next tick. The meta of a tile of the screen got
 // (of its rows of Melange, mel_cpm_rows; of "На диске" only one of no poster or no name of folder_movies, mel_disk_bare:
@@ -289,6 +310,9 @@ function mel_pg_tick($url)
     MelPgLinks::$ticks++;
     // The library queue of this tick (mel_pg_lib_work) for mel_pg_tick_why: taken once, not walked again here.
     $libq = null;
+    // The tiles of the row "Continue" with no meta on the spot (mel_cp_row_miss; null: MelCpm::$cp) for this tick and its
+    // timer (mel_pg_tick_again).
+    $cp = null;
     $ago = microtime(true) - MelPgLinks::$rows_t;
     if (MelPgLinks::$rows_t > 0 && $ago >= 0 && $ago < MEL_PG_ROWS_QUIET_S)
         mel_log('link: tick: no step, rows are loading');
@@ -305,10 +329,26 @@ function mel_pg_tick($url)
         $was = mel_pg_links();
         mel_pg_link_step(min(MEL_PG_LINK_S, MEL_CPM_TICK_S - (mel_now() - $t)), true, $rounds, $pairs, mel_pg_main_mids(),
             mel_cp_row_mids($tab));
-        if ($pairs && in_array('@continue', MelCat::$own, true))
-            MelCpm::$cp = mel_cp_row_miss($tab);
-        $mine = mel_cpm_queue(mel_cpm_rows(false));
-        $got = mel_cpm_step(MEL_CPM_TICK_S - (mel_now() - $t), MEL_CPM_N - $rounds, true, mel_cpm_main_titles());
+        if (in_array('@continue', MelCat::$own, true))
+        {
+            // The misses of the row "Continue" on the spot (the build left its own in MelCpm::$cp): the current ones
+            // when they still have every one of the build (a card paired since), else the built ones.
+            $cur = mel_cp_row_miss($tab);
+            $keys = array();
+            foreach ($cur as $m)
+                $keys[mel_cpm_key($m[0], $m[1], $m[2])] = true;
+            $cp = $cur;
+            foreach (MelCpm::$cp as $m)
+            {
+                if (!isset($keys[mel_cpm_key($m[0], $m[1], $m[2])]))
+                {
+                    $cp = MelCpm::$cp;
+                    break;
+                }
+            }
+        }
+        $mine = mel_cpm_queue(mel_cpm_rows(false, $cp));
+        $got = mel_cpm_step(MEL_CPM_TICK_S - (mel_now() - $t), MEL_CPM_N - $rounds, true, mel_cpm_main_titles($cp));
         $left = min(MEL_PG_LIB_TICK_S, MEL_CPM_TICK_S - (mel_now() - $t));
         if ($left > 0)
             $libq = mel_pg_lib_work($left * 1000);
@@ -325,7 +365,7 @@ function mel_pg_tick($url)
         if ($why)
             return mel_pg_tick_anew($url, implode(', ', $why), $libq);
     }
-    return mel_pg_tick_again($url, $libq);
+    return mel_pg_tick_again($url, $libq, $cp);
 }
 
 // r25: a tick of the main screen $url got what changes it ($why: the meta of tiles, its first row new, the copy of the
@@ -374,16 +414,18 @@ function mel_pg_anew_take($url)
 // r25: after a tick of the main screen $url: the timer again (MEL_PG_TICK_AGAIN_MS) with more to ask
 // (mel_pg_tick_why), under MEL_PG_TICK_MAX ticks of the opening; a line of the log: the tick of the opening, again or
 // why no more (limit, pause, server down, no internet, no dune_auth, queue empty). $lib: as mel_pg_tick_why (left by
-// mel_pg_lib_work of the tick); null: mel_pg_lib_queue. -> the timer again.
+// mel_pg_lib_work of the tick); null: mel_pg_lib_queue. $cp: the misses of the row "Continue" of that tick
+// (mel_cpm_rows); null: MelCpm::$cp. -> the timer again.
 /**
  * @param string $url
  * @param array<string, string>|null $lib
+ * @param list<array{string, string, string}>|null $cp
  * @return bool
  */
-function mel_pg_tick_again($url, $lib = null)
+function mel_pg_tick_again($url, $lib = null, $cp = null)
 {
     $n = MelPgLinks::$ticks;
-    $why = $n >= MEL_PG_TICK_MAX ? 'limit' : mel_pg_tick_why(mel_cpm_main_titles(), mel_pg_main_mids(), $lib, true);
+    $why = $n >= MEL_PG_TICK_MAX ? 'limit' : mel_pg_tick_why(mel_cpm_main_titles($cp), mel_pg_main_mids(), $lib, true);
     if ($why === '')
     {
         MelPgLinks::$tick_url = $url;

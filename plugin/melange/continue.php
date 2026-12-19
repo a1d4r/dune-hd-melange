@@ -342,7 +342,7 @@ function mel_cp_tile_items($types, $max, &$miss = null, $disk = true)
 }
 
 // The tiles of the row of tab $tab ('' both) of a pair with no meta, as mel_cp_row_defs gives them ($miss of
-// mel_cp_tile_items, in its order): MelCpm::$cp again after a tick of the main screen paired cards (mel_pg_tick).
+// mel_cp_tile_items, in its order): the row "Continue" of a tick of the main screen on the spot (mel_pg_tick).
 /**
  * @param string $tab
  * @return list<array{string, string, string}>
@@ -367,8 +367,8 @@ function mel_cp_row_mids($tab)
 // The row of the types $types ($tab: 'movie', 'series', '' both) for a screen of rows: its title and tiles
 // (mel_cp_tile_items), no "Show all" tile (ENTER on its title: the screen of all of them of its type), no flag; none
 // when it is empty. $tiles: its tiles by "continue:<movie_id>" (the file of the tab "TV"); $miss: those of a pair with
-// neither, in its order (the lazy meta of a main screen, MelCpm::$cp: mel_catv_main_view puts them there, the tab
-// "TV" not).
+// neither, in its order (the lazy meta of a main screen, MelCpm::$cp of the build: mel_catv_main_view puts them there,
+// the tab "TV" not).
 /**
  * @param string $tab
  * @param string $lang
