@@ -1110,7 +1110,13 @@ function mel_settings_parse($j)
     // A file of v2: the top is the copy of the main profile, as mel_settings_json writes it - a file left with the
     // fields of a source already changed or deleted reads normalized before its first save. Files of before v2 read
     // as before.
-    return $v2 ? mel_settings_top($r) : $r;
+    if ($v2)
+    {
+        /** @var MelSettings $t */
+        $t = mel_settings_top($r);
+        return $t;
+    }
+    return $r;
 }
 
 // The rows of Melange itself among the rows of a tab of the catalog, in their canonical order: '@<name>' => on (shown
