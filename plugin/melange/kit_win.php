@@ -179,7 +179,7 @@ class MelKit extends MelKitBuild
     {
         /** @var array{w: int, W: int, step: int, inset: int} $l */
         $l = $v['list'];
-        $f = self::frame($v, 1, '', $l['W'] - 2 * MEL_K_DIALOG_PAD, MEL_K_PICK_W_MAX);
+        $f = self::frame($v, 1, '', self::pick_text_w($l), MEL_K_PICK_W_MAX);
         $p = $f['p'];
         $blocks = array();
         $gaps = array();

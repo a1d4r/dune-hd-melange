@@ -303,7 +303,7 @@ function mel_ovl_pick_moved($v, $was, $at)
     // «N из M» of the window with no line built: the children of its group are of its text alone.
     if ($bar)
         $ch[] = mel_gc_change("{$id}_foot", null, GCOMP_TRANSITION_NONE, MelKit::kids(
-            MelKit::pick_foot($id, $v['foot'], $l['W'] - 2 * MEL_K_DIALOG_PAD), "{$id}_foot"));
+            MelKit::pick_foot($id, $v['foot'], MelKit::pick_text_w($l)), "{$id}_foot"));
     return $ch;
 }
 
