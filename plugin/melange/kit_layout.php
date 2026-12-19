@@ -1904,7 +1904,10 @@ class MelKitLayout
         elseif ($align === 'center')
             $at = (int) round(($w - ($it['x1'] - $it['x0'])) / 2);
         elseif ($align !== 'left')
+        {
             self::once("cell align $align", "kit: cell: no align '$align', left");
+            $align = 'left';
+        }
         $it = self::move($it, $at - $it['x0'], 0);
         $it['x0'] = 0;
         $it['x1'] = $w;

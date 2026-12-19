@@ -214,6 +214,8 @@ function mel_tsi_text_w()
 function mel_tsi_name_rows($name, $lang)
 {
     $rows = mel_gc_wrap(mel_tr($lang, 'tsi_l_name') . ': ' . $name, MEL_TSI_PX, mel_tsi_text_w(), MEL_TSI_NAME_LINES);
+    // mel_gc_wrap trims the separators before the "…" it adds itself; this is a safeguard for a name that already
+    // carries its own "…" (a release or TorrServer name) and fits exactly MEL_TSI_NAME_LINES rows, so wrap cut nothing.
     if (count($rows) === MEL_TSI_NAME_LINES)
     {
         $l = (string) array_pop($rows);
