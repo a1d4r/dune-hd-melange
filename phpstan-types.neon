@@ -539,7 +539,7 @@ parameters:
         # The card of a playlist with lazy episodes (Mel::$movies,
         # mel_movie_save, mel_movie_load, playback.php).
         MelLazyMovie: 'array{movie: MelMovie, lang: string}'
-        # The record of a list for «Обновить» of its screen not live (Mel::$list_recs, mel_list_rec_put, lists.php): its
+        # The record of a list for «Обновить» of its screen not live (MelLists::$list_recs, mel_list_rec_put, lists.php): its
         # card, episode, language, pair of profiles, the online list (lp) or the releases, the release (mel_row_rel) or the
         # key of the online row under the cursor ('' none). No rows, no links.
         MelListRec: 'array{movie: MelMovie, s: int, e: int, lang: string, prof: string, lp_prof: string, lp: bool, cur: string}'
