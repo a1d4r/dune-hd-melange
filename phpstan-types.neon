@@ -249,16 +249,17 @@ parameters:
         MelTwinMarks: 'array{list<int>, list<string>, list<string>}'
         MelMerge: 'array{g: array<int, array{keys: list<MelMergeKey>, svcs: list<string>}>, hash: array<string, list<int>>, name: array<string, list<int>>, sizes: array<string, list<float>>, by_hash: int, by_name: int, absorbed: int, untier: int, series: bool, tw: array<string, list<int>>, tw_h: array<int, list<string>>, tw_m: array<int, list<int>>, tw_v: array<int, MelTwinMarks>, twin_of: array<int, int>}'
         # The reason of a row of the tier (mel_tier_why, parse.php): the code of the server ('' not of
-        # letters), the years of the release, of the title and the end of those of the title (null: none); part_ru,
-        # part_en: the titles of the other part of reason part, ru and en ('' none).
-        MelTierWhy: 'array{code: string, ry: int|null, ty: int|null, te: int|null, part_ru: string, part_en: string}'
+        # letters); data by the code: of reason part ru, en - the titles of the other part, '' none; of reason
+        # year and of any other code ry, ty, te - the years of the release, of the title and the end of those of
+        # the title (null: none).
+        MelTierWhy: 'array{code: string, data: array{ry?: int|null, ty?: int|null, te?: int|null, ru?: string, en?: string}}'
         # A row of the stream list (mel_row, parse.php). names: its folder and file, of a file of several releases
         # those of all (mel_twin_fill), until mel_row_voices (voices_parse.php) puts voices in its place. copies,
         # copy: a file cached on several services (mel_row_merge, parse.php). releases, release: a file of several releases
         # (mel_twin_row, parse.php). nf_rels: the keys of the streams of no infoHash it dropped (mel_row_nf_rels, parse.php).
         # voice_langs: mel_row_langs of a row of a list (mel_list_state, main.php).
         # tracks_jr: its tracks are those of JacRed, its subtitles too but for the languages of its name (mel_fill_tracks, jacred.php).
-        # tier, tier_why: a row of the tier "Не подтверждены" and its reason (mel_row).
+        # tier_why: the reason of a row of the tier "Не подтверждены", null: of the main list (mel_row, mel_row_tier).
         # nm: of a movie not the film, the word of its file name that tells it, '' none (mel_nm_word, parse.php); nm_known:
         # false - a name of no video extension, nm unknown (mel_row_keep_marks, parse.php).
         MelRow: '''
@@ -303,7 +304,6 @@ parameters:
                 release?: int,
                 nf_rels?: list<string>,
                 tracks_jr?: bool,
-                tier: bool,
                 tier_why: MelTierWhy|null,
                 nm: string,
                 nm_known: bool
@@ -539,7 +539,7 @@ parameters:
         # The card of a playlist with lazy episodes (Mel::$movies,
         # mel_movie_save, mel_movie_load, playback.php).
         MelLazyMovie: 'array{movie: MelMovie, lang: string}'
-        # The record of a list for «Обновить» of its screen not live (Mel::$list_recs, mel_list_rec_put, lists.php): its
+        # The record of a list for «Обновить» of its screen not live (MelLists::$list_recs, mel_list_rec_put, lists.php): its
         # card, episode, language, pair of profiles, the online list (lp) or the releases, the release (mel_row_rel) or the
         # key of the online row under the cursor ('' none). No rows, no links.
         MelListRec: 'array{movie: MelMovie, s: int, e: int, lang: string, prof: string, lp_prof: string, lp: bool, cur: string}'
