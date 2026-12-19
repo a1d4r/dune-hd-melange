@@ -8,7 +8,9 @@
 // of the first shelf, the head of the person gone: over the shelf the head of the work in focus and its background, as
 // over a row of posters of the own card (mel_oc_ri_page, mel_oc_tile_bg; owner 19.12.2026), following the focus; DOWN on
 // the next shelf; UP back, from the first shelf to the head; DOWN from the last: nothing. ENTER on a work: its own card (mel_card_enter); Back: the card the person
-// came from, at the same person (its sel_state).
+// came from, at the same person (its sel_state). INFO (owner 19.12.2026): on the first screen the window of the biography
+// in its paragraphs with the titles of its sections (none: nothing), on a work the window of its full description, as
+// on a row of posters of the own card (view_card_text.php); the window in the overlay of the screen (mel_pp_scr).
 // The screen draws at once of what the row knew (the name, the photo, the profession) and, till the person comes,
 // stubs under "Фильмы и сериалы"; its timer asks the server (mel_cm_person: MelCmMore keeps 3), then the screen anew. No
 // reply in time (later): asked again by the timer, MEL_PP_TRIES times in all, then ENTER asks again; none: "no data".
@@ -669,7 +671,7 @@ function mel_pp_first($e, $p, $l, $pos)
 // The screen of person $p at place $pos, as the own card at a row of posters (mel_oc_window): the background of the
 // work in focus under all (the panel "bg", mel_oc_tile_bg; none on the first screen), the shelves in their window,
 // the head of the person over it on the first screen ("first", mel_pp_first), the head of the work in focus over the
-// window (mel_oc_ri_page, its places empty on the first screen).
+// window (mel_oc_ri_page, its places empty on the first screen), the slot of the overlay last (mel_ovl_slot).
 /**
  * @param MelPpEntry $e
  * @param MelCmPerson|null $p
@@ -685,7 +687,7 @@ function mel_pp_window($e, $p, $l, $pos)
     $d = array_merge(array(
         mel_oc_layer('bg', mel_oc_tile_bg($t)),
         MelKit::scroll($l['scroll'], mel_pp_stop($l, $pos), $pg['defs']),
-        mel_oc_layer('first', mel_pp_first($e, $p, $l, $pos))), $ri['defs']);
+        mel_oc_layer('first', mel_pp_first($e, $p, $l, $pos))), $ri['defs'], array(mel_ovl_slot()));
     return array(
         GCompWindowDef::background_color => 'rgb(0,0,0)',
         GCompWindowDef::background_url => null,
@@ -774,6 +776,8 @@ function mel_pp_folder_view($media_url, $sel_state)
     $tmdb = mel_pp_id($media_url);
     if ($tmdb === '')
         return mel_lines_view(array(mel_expired_item()));
+    // The screen anew: the overlay of the one before is not its own.
+    mel_ovl_drop("person:$tmdb");
     $e = mel_pp_entry($tmdb);
     $p = mel_pp_person($tmdb);
     $l = mel_pp_layout($e, $p);
@@ -826,13 +830,15 @@ function mel_pp_folder_view($media_url, $sel_state)
  */
 function mel_pp_acts($tmdb, $tick)
 {
-    $k = array('t' => $tmdb);
+    // u names the owner of the overlay of the screen (mel_pp_scr): the gate of kit_ovl.php knows its keys by it.
+    $k = array('t' => $tmdb, 'u' => "person:$tmdb");
     $acts = array(
         GUI_EVENT_KEY_LEFT => mel_input('person_move', $k + array('d' => 'left')),
         GUI_EVENT_KEY_RIGHT => mel_input('person_move', $k + array('d' => 'right')),
         GUI_EVENT_KEY_UP => mel_input('person_move', $k + array('d' => 'up')),
         GUI_EVENT_KEY_DOWN => mel_input('person_move', $k + array('d' => 'down')),
         GUI_EVENT_KEY_ENTER => mel_input('person_enter', $k),
+        GUI_EVENT_KEY_INFO => mel_input('person_info', $k),
         GUI_EVENT_KEY_POPUP_MENU => mel_input('person_menu', $k)) + mel_egg_acts();
     if ($tick !== '')
         $acts[GUI_EVENT_TIMER] = mel_input($tick, $k);
@@ -1068,6 +1074,57 @@ function mel_pp_changes($e, $p, $l, $old, $new)
     return $ch;
 }
 
+// The record of the screen of person $tmdb ($p, layout $l) at place $pos for its overlay (MelOvlScreen, kit_ovl.php):
+// owner its media_url (u of its keys), its keys with the timer of a page of the works when one is due there (as
+// mel_pp_more_timer), the shade dim_strong (as the own card, mel_oc_scr_of).
+/**
+ * @param string $tmdb
+ * @param MelCmPerson $p
+ * @param MelPpLayout $l
+ * @param MelPpPos $pos
+ * @return MelOvlScreen
+ */
+function mel_pp_scr($tmdb, $p, $l, $pos)
+{
+    $due = mel_pp_due($p, $l, $pos) !== null;
+    return array('owner' => "person:$tmdb", 'map' => mel_pp_acts($tmdb, $due ? 'person_more' : '') +
+        mel_screen_key_acts("person:$tmdb"), 'timer' => $due ? array(GuiTimerDef::delay_ms => MEL_PP_TICK_MS) : null,
+        'sel' => mel_pp_state($pos), 'dim' => 'dim_strong');
+}
+
+// person_info (INFO) on the screen of person $tmdb ($e, $p as drawn, layout $l) at place $pos: on the first screen the
+// window of the biography (its title the name alone, its paragraphs with the titles of the sections, MelKit::text_box
+// with pars; none: null), on a work the window of its full description (mel_oc_text_tile: its title, the line of facts
+// of its head, the description of its tile; no role); over the screen (mel_pp_scr), the first page. Its keys
+// (mel_oc_text_map): tw_key of view_card_text.php.
+/**
+ * @param string $tmdb
+ * @param MelPpEntry $e
+ * @param MelCmPerson $p
+ * @param MelPpLayout $l
+ * @param MelPpPos $pos
+ * @return MelAction|null
+ */
+function mel_pp_info($tmdb, $e, $p, $l, $pos)
+{
+    $t = mel_pp_tile($p, $pos);
+    if ($t !== null)
+    {
+        $x = mel_oc_text_tile($t, $e['ui']);
+        $tw = mel_oc_text_new($x['title'], $x['facts'], $x['text'], $e['ui'], 'dim_strong');
+        $log = "work {$pos['k']}, poster {$x['poster']} ({$x['kind']}), " . mb_strlen($x['text'], 'UTF-8') . ' characters';
+    }
+    else if ($pos['z'] === 'head' && $p['pars'])
+    {
+        $tw = mel_oc_text_new(mel_clean($p['name']), '', '', $e['ui'], 'dim_strong');
+        $tw['pars'] = $p['pars'];
+        $log = 'the biography, ' . count($p['pars']) . ' paragraphs';
+    }
+    else
+        return null;
+    return mel_oc_text_show(mel_pp_scr($tmdb, $p, $l, $pos), $tw, "card: person tmdb:$tmdb: INFO, $log");
+}
+
 // person_menu (MENU of the page of a person): the popup menu of "Settings" alone.
 /**
  * @param string $lang
@@ -1083,9 +1140,10 @@ function mel_pp_menu($lang)
             GuiMenuItemDef::action => mel_setup_open_act()))));
 }
 
-// person_move (d), person_enter, person_load and person_more (the timer), person_menu of person t. ENTER on a work:
-// its own card; on one the filter hides now (a page brought its age, the settings changed): not it, the screen anew
-// (the focus on the next work of its shelf, mel_pp_remap); on "did not load": asked again (the screen anew, its timer).
+// person_move (d), person_enter, person_info (INFO, mel_pp_info), person_load and person_more (the timer), person_menu
+// of person t. ENTER on a work: its own card; on one the filter hides now (a page brought its age, the settings
+// changed): not it, the screen anew (the focus on the next work of its shelf, mel_pp_remap); on "did not load": asked
+// again (the screen anew, its timer).
 // A key after which a page of the works is due (mel_pp_due): the timer for it, no request in the key. person_load: the
 // person asked (mel_cm_person, MEL_CAT_TOTAL at most), the screen anew with it or its failure; person_more: the page
 // (mel_pp_more). Any
@@ -1124,6 +1182,8 @@ function mel_pp_input($in, $control)
     }
     if ($control === 'person_more')
         return $p ? mel_pp_more($tmdb, $e, $p, $l, $pos) : null;
+    if ($control === 'person_info')
+        return $p ? mel_pp_info($tmdb, $e, $p, $l, $pos) : null;
     if ($control === 'person_enter')
     {
         if ($l['state'] === 'failed')

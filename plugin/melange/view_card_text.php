@@ -3,7 +3,8 @@
 // c7b: the item «Описание серии / сериала / фильма» of «Действия» when the text on the screen is cut): what it shows at
 // a place of the card (mel_oc_text_on), the item (mel_oc_text_items), its open over the screen of the card
 // (mel_oc_text_open), its keys (mel_oc_text_input). The window is MelKit::text_box in the overlay of the screen
-// (kit_ovl.php), the shade of the record of the screen (dim_strong, mel_oc_scr_of).
+// (kit_ovl.php), the shade of the record of the screen (dim_strong, mel_oc_scr_of). The page of a person opens it too
+// (view_person.php: a poster by mel_oc_text_tile, the biography by pars; mel_oc_text_show with the record of its screen).
 // Needs view_card.php (MelOc, mel_oc_scr_of), view_card_series.php (mel_oc_ep), view_card_series_kit.php
 // (mel_oc_ep_title, mel_oc_ep_line, mel_oc_c1_block), view_card_rows_kit.php (mel_oc_desc, mel_oc_ri_tile,
 // mel_oc_ri_c1), card_meta.php (mel_cm_ep_full), playback.php (mel_se), kit.php, kit_ovl.php,
@@ -34,12 +35,7 @@ function mel_oc_text_on($c, $l, $pos)
 {
     $p = mel_oc_ri_tile($c, $l, $pos);
     if ($p)
-    {
-        $d = mel_oc_ri_c1($p, $c['ui']);
-        $f = MelKit::facts('ri_facts', $d);
-        return array('kind' => $p['type'] === 'series' ? 'series' : 'movie', 'title' => mel_clean($p['name']),
-            'facts' => MelKit::facts_text($d), 'text' => $p['description'], 'cut' => !empty($f['cut']), 'poster' => $p['id']);
-    }
+        return mel_oc_text_tile($p, $c['ui']);
     $ep = $pos['z'] === 'row' ? mel_oc_ep($c, $pos['s'], $pos['e']) : null;
     $head = in_array($pos['z'], array('btn', 'pill', 'row'), true) ? mel_oc_c1_block($c, $l, $pos) : null;
     $cut = $head !== null && !empty($head['cut']);
@@ -53,6 +49,23 @@ function mel_oc_text_on($c, $l, $pos)
     return array('kind' => $c['tile']['type'] === 'series' ? 'series' : 'movie', 'title' => mel_clean($c['tile']['name']),
         'facts' => MelKit::facts_text($l['kit']['d']), 'text' => mel_oc_desc($c), 'cut' => $cut,
         'poster' => '');
+}
+
+// What the window of the full text shows of poster $t in interface $ui, as at its head over a row (mel_oc_ri_c1): its
+// title, the line of facts of that head, the description of the tile ('' of a light one: the window with no text);
+// cut: that head cuts its block C1 (MelKit::facts); poster: the id of the tile (the log of the window). Of the own card
+// (mel_oc_text_on) and of the page of a person (view_person.php).
+/**
+ * @param MelCatTile $t
+ * @param string $ui
+ * @return array{kind: string, title: string, facts: string, text: string, cut: bool, poster: string}
+ */
+function mel_oc_text_tile($t, $ui)
+{
+    $d = mel_oc_ri_c1($t, $ui);
+    $f = MelKit::facts('ri_facts', $d);
+    return array('kind' => $t['type'] === 'series' ? 'series' : 'movie', 'title' => mel_clean($t['name']),
+        'facts' => MelKit::facts_text($d), 'text' => $t['description'], 'cut' => !empty($f['cut']), 'poster' => $t['id']);
 }
 
 // The item of «Действия» of card $c ($key) by the text $t of its place (mel_oc_text_on; H4): «Описание серии» (of the
@@ -90,25 +103,56 @@ function mel_oc_text_open($key, $c, $l, $pos)
     $ep = $t['kind'] === 'ep' ? mel_oc_ep($c, $pos['s'], $pos['e']) : null;
     if ($ep && !$ep['soon'])
         $t['text'] = mel_cm_ep_full($c['tile'], $ep);
-    $tw = array('title' => $t['title'], 'facts' => $t['facts'], 'text' => $t['text'], 'top' => 0, 'ui' => $c['ui'],
-        'dim' => isset($scr['dim']) ? $scr['dim'] : '');
-    $w = mel_oc_text_box($tw);
-    mel_log("card: own $key: the full text of the " . ($t['poster'] !== '' ? "poster {$t['poster']} ({$t['kind']})" : $t['kind']) .
-        ($t['cut'] ? '' : ', not cut') . ', ' .
-        mb_strlen($t['text'], 'UTF-8') . ' characters' . ($w['down'] > 0 ? ', more than a page' : ''));
-    return mel_ovl_open($scr, array('tw' => $tw), mel_oc_text_map($key), $w['it']['defs']);
+    $tw = mel_oc_text_new($t['title'], $t['facts'], $t['text'], $c['ui'], isset($scr['dim']) ? $scr['dim'] : '');
+    return mel_oc_text_show($scr, $tw, "card: own $key: the full text of the " . ($t['poster'] !== '' ?
+        "poster {$t['poster']} ({$t['kind']})" : $t['kind']) . ($t['cut'] ? '' : ', not cut') . ', ' .
+        mb_strlen($t['text'], 'UTF-8') . ' characters');
 }
 
-// The window of state $tw (MelOcText) at its page (MelKit::text_box): the button «Закрыть» in focus.
+// The state of a window of the full text (MelOcText) of title $title, facts $facts, text $text in language $ui with the
+// shade $dim, at its first page.
+/**
+ * @param string $title
+ * @param string $facts
+ * @param string $text
+ * @param string $ui
+ * @param string $dim
+ * @return MelOcText
+ */
+function mel_oc_text_new($title, $facts, $text, $ui, $dim)
+{
+    return array('title' => $title, 'facts' => $facts, 'text' => $text, 'top' => 0, 'ui' => $ui, 'dim' => $dim);
+}
+
+// The window of the full text of state $tw (MelOcText, its first page) over the screen of record $scr (MelOvlScreen,
+// its owner the keys of the window, mel_oc_text_map), logged $log (", more than a page" after it when it is so).
+/**
+ * @param MelOvlScreen $scr
+ * @param MelOcText $tw
+ * @param string $log
+ * @return MelAction|null
+ */
+function mel_oc_text_show($scr, $tw, $log)
+{
+    $w = mel_oc_text_box($tw);
+    mel_log($log . ($w['down'] > 0 ? ', more than a page' : ''));
+    return mel_ovl_open($scr, array('tw' => $tw), mel_oc_text_map($scr['owner']), $w['it']['defs']);
+}
+
+// The window of state $tw (MelOcText) at its page (MelKit::text_box): the button «Закрыть» in focus; with pars its
+// paragraphs instead of the text (the biography of a person, view_person.php).
 /**
  * @param MelOcText $tw
  * @return array{it: MelKitItem, top: int, up: int, down: int}
  */
 function mel_oc_text_box($tw)
 {
-    return MelKit::text_box(array('id' => MEL_OC_TW, 'dim' => $tw['dim'], 'title' => $tw['title'], 'facts' => $tw['facts'],
+    $v = array('id' => MEL_OC_TW, 'dim' => $tw['dim'], 'title' => $tw['title'], 'facts' => $tw['facts'],
         'text' => $tw['text'], 'top' => $tw['top'], 'buttons' => array(array('label' => mel_tr($tw['ui'], 'close'),
-        'icon' => 'k_icon_x', 'state' => 'focus'))));
+        'icon' => 'k_icon_x', 'state' => 'focus')));
+    if (isset($tw['pars']))
+        $v['pars'] = $tw['pars'];
+    return MelKit::text_box($v);
 }
 
 // The action map of the open window of the full text of the screen of owner $owner: UP, DOWN, P+, P- turn the page;

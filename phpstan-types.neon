@@ -422,8 +422,9 @@ parameters:
         # name · S2 E4 · the episode; '' of a movie); foot, the text under the list.
         MelLibWin: "array{copies: list<MelLibCopy>, at: int, mode: 'first'|'menu', s: int, e: int, cur: string, top: int, share: float, facts: string, foot: string}"
         # The window of the full text over the own card (T2, MelOvl::$st['tw'], view_card_text.php): its title, facts (the line
-        # under it), text (the whole), top (the first line of its page shown), ui (the language), dim (the shade of the record).
-        MelOcText: 'array{title: string, facts: string, text: string, top: int, ui: string, dim: string}'
+        # under it), text (the whole), top (the first line of its page shown), ui (the language), dim (the shade of the record);
+        # pars, the paragraphs instead of the text (the biography of a person, view_person.php: the title of a section or '', the text).
+        MelOcText: 'array{title: string, facts: string, text: string, top: int, ui: string, dim: string, pars?: list<array{string, string}>}'
         MelCtItem: 'array{lang: string, name: string, season: int|null, source: string, quality: string, bw: int|null, url: string}'
         MelCtWin: 'array{items: list<MelCtItem>, at: int, top: int, ui: string, facts: string, col: int, w: int}'
         # A line of the window «Файлы на диске» (mel_cf_win_items, view_card_files.php): f, the file (a copy of mel_lib_title_files, s and e -1); kind, ep (an episode of the card) | movie (a copy of the movie of the card) | file (any other, played alone); s, e, the episode of ep (-1 else); k, the id of the copy OK plays; done, the episode watched; share, the part of it played (0 none); dir, its folder shown when the files are in several (the head of its group).
