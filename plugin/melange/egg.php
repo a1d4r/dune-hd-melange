@@ -61,7 +61,7 @@ function mel_egg_acts($acts = array())
     foreach ($acts as $ev => $a)
     {
         $ck = mel_egg_ck($ev);
-        if ($ck === '' || !is_array($a))
+        if ($ck === '')
             continue;
         if (!isset($a[GuiAction::params]) || !is_array($a[GuiAction::params]))
             $a[GuiAction::params] = array();
