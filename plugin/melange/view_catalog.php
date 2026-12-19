@@ -183,7 +183,9 @@ class MelCat
     // tiles of an old copy the grid of "Show all" began anew from (mel_catv_all_list): they
     // stay on the screen it was opened from. Also the tiles "Скрыть" took out of a listing (mel_catv_drop_title)
     // and those of the listings a new filter began anew (mel_catv_filter_seen): ENTER and the info panel on a
-    // screen built before still find them. It builds no row; the next main screen empties it.
+    // screen built before still find them. It builds no row. Filled only by mel_catv_on_screen_add; cleared by a
+    // new main screen except the rows of searches and by mel_catv_on_screen_drop when a search or a folder screen
+    // is gone (mel_catv_search_drop, mel_fold_opened).
     /** @var array<string, array<int|string, MelCatTile>> */
     public static $on_screen = array();
     // The screens of a folder (MEL_CATV_FOLD<id>) by their address: whether the one built last has the strip of the row
@@ -245,6 +247,51 @@ class MelCat
     public static $first_due = null;
     /** @var int */
     public static $first_tries = 0;
+}
+
+// The tiles of rows kept for a screen built before (MelCat::$on_screen), added to those already kept of row $rid:
+// the older screen keeps its tile for the id, the new ones join. The one writer of the field: a flagged row of a
+// main screen or of a folder (mel_catv_main_view, mel_fv_row_defs), an old copy a grid begins anew from
+// (mel_catv_all_list), a listing a new filter begins anew (mel_catv_filter_seen), the tiles "Скрыть" took out
+// (mel_catv_drop_title), the old listing of a first-row tick (mel_catv_first_step), the old listing of a pick
+// (mel_pick_load). It builds no row; mel_catv_on_screen_drop clears it.
+/**
+ * @param string $rid
+ * @param array<int|string, MelCatTile> $tiles
+ * @return void
+ */
+function mel_catv_on_screen_add($rid, $tiles)
+{
+    if (!$tiles)
+        return;
+    MelCat::$on_screen[$rid] = (isset(MelCat::$on_screen[$rid]) ? MelCat::$on_screen[$rid] : array()) + $tiles;
+}
+
+// Tiles kept for screens gone (mel_catv_on_screen_add): of row $rid alone (a search dropped, a folder screen gone),
+// or with $rid '' those of a new main screen: all go but those of the rows of searches (MelCat::$searches), whose
+// results screen may be open over it (mel_catv_search_drop clears them with the search).
+/**
+ * @param string $rid
+ * @return void
+ */
+function mel_catv_on_screen_drop($rid = '')
+{
+    if ($rid !== '')
+    {
+        unset(MelCat::$on_screen[$rid]);
+        return;
+    }
+    $keep = array();
+    foreach (MelCat::$searches as $rids)
+    {
+        foreach ($rids as $r)
+            $keep[$r] = true;
+    }
+    foreach (array_keys(MelCat::$on_screen) as $r)
+    {
+        if (!isset($keep[$r]))
+            unset(MelCat::$on_screen[$r]);
+    }
 }
 
 // ru or en, as the settings page reads it (cgi/lib/http.php).
@@ -1642,7 +1689,7 @@ function mel_catv_message_view($key, $lang, $from)
 function mel_catv_main_view($media_url, $sel_state)
 {
     $start = mel_now();
-    MelCat::$on_screen = array();
+    mel_catv_on_screen_drop();
     MelCat::$mains = array_values(array_diff(MelCat::$mains, array($media_url)));
     MelCat::$mains[] = $media_url;
     MelCat::$mains = array_slice(MelCat::$mains, -MEL_CATV_MAINS);
@@ -1777,7 +1824,7 @@ function mel_catv_main_view($media_url, $sel_state)
             $flag = mel_cat_state_fresh(MelCat::$lists[$rid]['st']) ? 0 : $loading;
             if ($flag)
             {
-                MelCat::$on_screen[$rid] = MelCat::$lists[$rid]['tiles'];
+                mel_catv_on_screen_add($rid, MelCat::$lists[$rid]['tiles']);
             }
             $defs = array_merge($defs, mel_catv_row_defs(MelCat::$lists[$rid], $lang, null, $flag));
         }
@@ -1856,7 +1903,7 @@ function mel_catv_first_step()
     $now = isset(MelCat::$lists[$rid]) ? MelCat::$lists[$rid] : null;
     $same = mel_catv_first_seen($was) === mel_catv_first_seen($now);
     if (!$same && $was)
-        MelCat::$on_screen[$rid] = (isset(MelCat::$on_screen[$rid]) ? MelCat::$on_screen[$rid] : array()) + $was['tiles'];
+        mel_catv_on_screen_add($rid, $was['tiles']);
     $how = $same ? 'same' : 'changed, the screen anew';
     if (!$res['tiles'] && !$res['end'])
         $how .= ', the filter took the page; the copy stays';
@@ -2591,7 +2638,7 @@ function mel_catv_drop_title($t)
             if (!mel_ml_same($x, $t))
                 continue;
             unset(MelCat::$lists[$rid]['tiles'][$k]);
-            MelCat::$on_screen[$rid][$k] = $x;
+            mel_catv_on_screen_add($rid, array($k => $x));
         }
     }
 }
@@ -2642,7 +2689,7 @@ function mel_catv_filter_seen($in)
     {
         if (isset($list['st']['row']['q']))
             continue;
-        MelCat::$on_screen[$rid] = (isset(MelCat::$on_screen[$rid]) ? MelCat::$on_screen[$rid] : array()) + $list['tiles'];
+        mel_catv_on_screen_add($rid, $list['tiles']);
         unset(MelCat::$lists[$rid]);
     }
     MelCat::$empty = array();
@@ -2950,7 +2997,10 @@ function mel_catv_search_drop($sid)
     if (!isset(MelCat::$searches[$sid]))
         return;
     foreach (MelCat::$searches[$sid] as $r)
+    {
         mel_catv_list_drop($r);
+        mel_catv_on_screen_drop($r);
+    }
     unset(MelCat::$searches[$sid], MelCat::$at_once[$sid]);
 }
 
