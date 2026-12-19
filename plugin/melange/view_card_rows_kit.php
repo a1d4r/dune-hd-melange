@@ -29,8 +29,8 @@ function mel_oc_row_kind($s)
 // The strip of row $id of cells of $kind (MelKit::strip, the columns 1-12 of the wide page): person, the cast of $n
 // people, $nc creators before the line s apart (c6 below_cast); poster or work, a row of posters, $nc parts of a
 // franchise before the line m apart (c6: 20, out of the rhythm). A cell and the next m apart (posters 264, c6 260); vis
-// the cells whole to the right margin, the line in the window too; the ring in the slots but the last two, then the row
-// moves under it.
+// the cells whole to the right margin, the line in the window too; the ring a cell off the edges of the window, then
+// the row moves under it (MelKit::strip_off).
 /**
  * @param string $id
  * @param int $n
@@ -47,7 +47,7 @@ function mel_oc_row_strip($id, $n, $nc, $kind)
     $vis = intval(($room - $w - $div) / ($w + MEL_K_GAP_M)) + 1;
     return array('id' => $id, 'kind' => $kind, 'n' => $n, 'nc' => $nc, 'div' => $div, 'w' => $w,
         'h' => $cast ? MEL_K_PERSON_H : MEL_K_POSTER_H, 'ch' => MelKit::cell_h($kind),
-        'step' => $w + MEL_K_GAP_M, 'vis' => $vis, 'lead' => $vis - 2);
+        'step' => $w + MEL_K_GAP_M, 'vis' => $vis);
 }
 
 // The cell in focus of strip $s at place $pos (its memory, mel_oc_strip_k), within its cells.
@@ -59,6 +59,18 @@ function mel_oc_row_strip($id, $n, $nc, $kind)
 function mel_oc_row_k($s, $pos)
 {
     return max(0, min($s['n'] - 1, mel_oc_strip_k($pos, $s['id'])));
+}
+
+// The cell at the left slot of strip $s at place $pos (MelKit::strip_off of its cell in focus, mel_oc_row_k, and the
+// one there before - o of the place, mel_oc_offs; none: the strip as shown anew).
+/**
+ * @param MelKitStrip $s
+ * @param MelOcPos $pos
+ * @return int
+ */
+function mel_oc_row_off($s, $pos)
+{
+    return MelKit::strip_off($s, mel_oc_row_k($s, $pos), isset($pos['o'][$s['id']]) ? $pos['o'][$s['id']] : null);
 }
 
 // The cells $lo..$hi of the row of strip $s of card $c (index => item): a person (MelKit::person: the photo, else the initials, the
@@ -221,9 +233,10 @@ function mel_oc_rows($c, $l, $pos)
     {
         $on = mel_oc_strip_on($l, $pos) === $id;
         $k = mel_oc_row_k($s, $pos);
-        list($lo, $hi) = mel_oc_win($s, MelKit::strip_off($s, $k));
+        $off = mel_oc_row_off($s, $pos);
+        list($lo, $hi) = mel_oc_win($s, $off);
         $blocks[] = mel_oc_row_hd($c, $l, $id, $pos['z'] !== 'down');
-        $blocks[] = MelKit::strip($s, mel_oc_row_cells($c, $s, $lo, $hi, $k, $on), $k, $on);
+        $blocks[] = MelKit::strip($s, mel_oc_row_cells($c, $s, $lo, $hi, $k, $on), $k, $on, $off);
     }
     if ($l['about'])
         $blocks[] = $l['about'];
@@ -253,8 +266,10 @@ function mel_oc_rows_changes($c, $l, $old, $new)
         $cells = function ($lo, $hi) use ($c, $s, $k, $on) {
             return mel_oc_row_cells($c, $s, $lo, $hi, $k, $on);
         };
-        $ch = array_merge($ch, mel_oc_strip_step($s, array('i' => mel_oc_row_k($s, $old), 'on' => mel_oc_strip_on($l, $old)
-            === $id), array('i' => $k, 'on' => $on), $cells, mel_oc_row_kind($s) === 'poster' && $id !== 'w'));
+        $was = array('i' => mel_oc_row_k($s, $old), 'on' => mel_oc_strip_on($l, $old) === $id,
+            'off' => mel_oc_row_off($s, $old));
+        $at = array('i' => $k, 'on' => $on, 'off' => mel_oc_row_off($s, $new));
+        $ch = array_merge($ch, mel_oc_strip_step($s, $was, $at, $cells, mel_oc_row_kind($s) === 'poster' && $id !== 'w'));
         if ($first !== ($old['z'] !== 'down') && $l['kind'] === 'movie' && $l['rows'][1] === $id)
             $ch[] = mel_gc_change("{$id}hd", null, GCOMP_TRANSITION_NONE, MelKit::kids(mel_oc_row_hd($c, $l, $id, $first),
                 "{$id}hd"));
@@ -499,7 +514,8 @@ function mel_oc_win($s, $off)
 }
 
 // The changes of strip $s (MelKit::strip of a row of the card) as its focus goes from $old to $new: the cell in focus
-// (i) and whether the focus is on the strip (on); i null of $old - the panel holds another strip (another season). One
+// (i), whether the focus is on the strip (on) and the cell at the left slot (off, MelKit::strip_off: the panel and the
+// window of the cells stand by it); i null of $old - the panel holds another strip (another season). One
 // change of a component a call (two of it jump with no motion, hrow_probe). Another strip, or a window (mel_oc_win)
 // apart from the old one: the cells of the window ($cells_fn($lo, $hi): index => cell) at once in the panel at its
 // place. Else the cells out of the window dropped, the new ones merged after one kept (the places are of the panel, the
@@ -510,8 +526,8 @@ function mel_oc_win($s, $off)
 // anew ($cells_fn of the new place), each the children of its group.
 /**
  * @param MelKitStrip $s
- * @param array{i: int|null, on: bool} $old
- * @param array{i: int, on: bool} $new
+ * @param array{i: int|null, on: bool, off: int} $old
+ * @param array{i: int, on: bool, off: int} $new
  * @param callable(int, int): array<int, MelKitItem> $cells_fn
  * @param bool $lit
  * @return list<MelGcChange>
@@ -520,13 +536,13 @@ function mel_oc_strip_step($s, $old, $new, $cells_fn, $lit = false)
 {
     $ch = array();
     $i = $new['i'];
-    $off = MelKit::strip_off($s, $i);
+    $off = $new['off'];
     list($lo, $hi) = mel_oc_win($s, $off);
     $st = MelKit::strip_panel_id($s);
     $moved = false;
     $smooth = false;
     $oi = $old['i'];
-    $ooff = $oi === null ? 0 : MelKit::strip_off($s, $oi);
+    $ooff = $oi === null ? 0 : $old['off'];
     list($olo, $ohi) = mel_oc_win($s, $ooff);
     if ($oi === null || $lo > $ohi || $hi < $olo)
     {

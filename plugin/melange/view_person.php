@@ -424,6 +424,8 @@ function mel_pp_shelf_of($l, $k)
 // of r of the card, the value a work k, not a cell of the strip; in sel_state too: the same person twice in the stack
 // - the memory is one - keeps each its own). A field missing or of a wrong type: that of the last place, of r each
 // shelf alone (mel_oc_place); out of the screen: clamped (no works yet: kept), a stop the screen has not: the shelves.
+// Not in sel_state: o, the cell at the left slot of each shelf as drawn (by its id; mel_pp_offs) - that of the last
+// place.
 /**
  * @param MelPpEntry $e
  * @param MelPpLayout $l
@@ -456,8 +458,11 @@ function mel_pp_pos($e, $l, $raw)
     // No works yet (the person asked again): the work kept for when they come.
     if ($n > 0)
         $k = min($n - 1, $k);
-    return array('z' => $z, 'p' => $z === 'bio' ? max(1, min(count($l['pages']), $p)) : 0, 'k' => max(0, $k),
+    $pos = array('z' => $z, 'p' => $z === 'bio' ? max(1, min(count($l['pages']), $p)) : 0, 'k' => max(0, $k),
         'r' => $r);
+    if (isset($last['o']))
+        $pos['o'] = $last['o'];
+    return $pos;
 }
 
 /**
@@ -473,13 +478,14 @@ function mel_pp_state($pos)
 }
 
 // Shelf $s of layout $l at place $pos: its cell in focus (the work of the place on it; another shelf: the one last in
-// focus there, else the first) and whether the focus is on it - the shelf of the work, at the stop of the biography too
-// (the window has it out of sight there: no change of the ring on the way).
+// focus there, else the first), whether the focus is on it - the shelf of the work, at the stop of the biography too
+// (the window has it out of sight there: no change of the ring on the way) - and the cell at its left slot
+// (MelKit::strip_off of the cell in focus and the one there before, o of the place; none: the shelf as shown anew).
 /**
  * @param MelPpLayout $l
  * @param MelPpPos $pos
  * @param int $s
- * @return array{i: int, on: bool}
+ * @return array{i: int, on: bool, off: int}
  */
 function mel_pp_strip_at($l, $pos, $s)
 {
@@ -488,7 +494,31 @@ function mel_pp_strip_at($l, $pos, $s)
     $id = $l['shelves'][$s]['id'];
     $k = $cur ? $pos['k'] : (isset($pos['r'][$id]) ? $pos['r'][$id] : -1);
     $i = array_search($k, $ix, true);
-    return array('i' => $i === false ? 0 : (int) $i, 'on' => $cur && $ix);
+    $i = $i === false ? 0 : (int) $i;
+    $prev = isset($pos['o'][$id]) ? $pos['o'][$id] : null;
+    return array('i' => $i, 'on' => $cur && $ix, 'off' => MelKit::strip_off($l['strips'][$id], $i, $prev));
+}
+
+// Place $new of layout $l after $old with o, the cell at the left slot of each shelf (MelKit::strip_off of its cell in
+// focus at $new from the one at $old, mel_pp_strip_at): a shelf stays while its ring is a cell off the edges of the
+// window, a shelf the focus is not on stays as it is.
+/**
+ * @param MelPpLayout $l
+ * @param MelPpPos $old
+ * @param MelPpPos $new
+ * @return MelPpPos
+ */
+function mel_pp_offs($l, $old, $new)
+{
+    $o = array();
+    foreach ($l['shelves'] as $si => $sh)
+    {
+        $was = mel_pp_strip_at($l, $old, $si);
+        $at = mel_pp_strip_at($l, $new, $si);
+        $o[$sh['id']] = MelKit::strip_off($l['strips'][$sh['id']], $at['i'], $was['off']);
+    }
+    $new['o'] = $o;
+    return $new;
 }
 
 // The stop of the window of layout $l at place $pos (mel_pp_scroll): the shelf of the work, the biography after them.
@@ -688,8 +718,9 @@ function mel_pp_shelf_page($e, $p, $l, $pos)
         $s = $l['strips'][$sh['id']];
         $at = mel_pp_strip_at($l, $pos, $si);
         $blocks[] = mel_pp_shelf_head($e, $p, $l, $si, $at['on']);
-        list($lo, $hi) = mel_oc_win($s, MelKit::strip_off($s, $at['i']));
-        $blocks[] = MelKit::strip($s, mel_pp_cells($e, $p, $sh, $lo, $hi, $at['i'], $at['on']), $at['i'], $at['on']);
+        list($lo, $hi) = mel_oc_win($s, $at['off']);
+        $blocks[] = MelKit::strip($s, mel_pp_cells($e, $p, $sh, $lo, $hi, $at['i'], $at['on']), $at['i'], $at['on'],
+            $at['off']);
     }
     if ($l['pages'])
         $blocks[] = mel_pp_bio_group($l, $pos['z'] === 'bio' ? $pos['p'] : 0, $ui, $p ? $p['name'] : $e['name']);
@@ -802,6 +833,7 @@ function mel_pp_folder_view($media_url, $sel_state)
     $p = mel_pp_person($tmdb);
     $l = mel_pp_layout($e, $p);
     $pos = mel_pp_pos($e, $l, $sel_state);
+    $pos = mel_pp_offs($l, $pos, $pos);
     $e['pos'] = $pos;
     $e['drawn'] = $p ? array_map('mel_pp_work_key', $p['works']) : null;
     mel_pp_put($tmdb, $e);
@@ -986,6 +1018,7 @@ function mel_pp_input($in, $control)
     $new = mel_pp_next($l, $pos, mel_catv_in($in, 'd'));
     if ($new === $pos)
         return null;
+    $new = mel_pp_offs($l, $pos, $new);
     $e['pos'] = $new;
     mel_pp_put($tmdb, $e);
     return array(

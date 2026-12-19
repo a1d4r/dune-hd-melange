@@ -894,7 +894,8 @@ function mel_oc_bg($c, $l, $pos)
 // item of each row by its id (MEL_OC_ROW_IDS; kept in every zone: a row comes back to it, LEFT and
 // RIGHT at its stop; kept for a row the layout has not now too). A new zone or field is one more
 // line in mel_oc_pos and mel_oc_next. In sel_state also rs: the ids of the rows of layout $l by their
-// stops ("s,c"; mel_oc_stop_of; mel_oc_input: a screen of other rows is drawn anew).
+// stops ("s,c"; mel_oc_stop_of; mel_oc_input: a screen of other rows is drawn anew). Not in sel_state: o, the cell at
+// the left slot of each strip as drawn (by its id, the row of the episodes "ep"; mel_oc_offs) - of the card in memory.
 /**
  * @param MelOcPos $pos
  * @param MelOcNav $l
@@ -994,7 +995,11 @@ function mel_oc_place($c, $l, $raw)
     }
     if (mel_cm_ep_index(mel_oc_eps($c, $s), $e) < 0)
         $e = mel_oc_def_e($c, $l, $s);
-    return array('z' => $z, 'b' => max(0, min(count($l['btns']) - 1, $b)), 'p' => $p, 's' => $s, 'e' => $e, 'r' => $r);
+    $pos = array('z' => $z, 'b' => max(0, min(count($l['btns']) - 1, $b)), 'p' => $p, 's' => $s, 'e' => $e, 'r' => $r);
+    // The strips as last drawn (o of the card, mel_oc_offs): the episodes of another season - shown anew.
+    if (isset($last['o']))
+        $pos['o'] = $s === $last['s'] ? $last['o'] : array_diff_key($last['o'], array('ep' => 0));
+    return $pos;
 }
 
 // Place $pos at episode $e of season $s in the row (its first stop; mel_oc_pos takes it to a place of the card).
@@ -1006,6 +1011,9 @@ function mel_oc_place($c, $l, $raw)
  */
 function mel_oc_pos_ep($pos, $s, $e)
 {
+    // The row of another season is shown anew (mel_oc_offs).
+    if ($s !== $pos['s'])
+        unset($pos['o']['ep']);
     return array_merge($pos, array('z' => 'row', 'p' => 0, 's' => $s, 'e' => $e));
 }
 
@@ -1068,6 +1076,31 @@ function mel_oc_next($c, $l, $pos, $d)
         $n['r'][$id] = max(0, min($l['strips'][$id]['n'] - 1, mel_oc_row_k($l['strips'][$id], $pos) + $step));
     }
     return $n;
+}
+
+// Place $new of card $c of layout $l after $old with o, the cell at the left slot of each strip (MelKit::strip_off of
+// its cell in focus at $new from the one at $old, mel_oc_row_off; the row of the episodes of another season - shown
+// anew): a strip stays while its ring is a cell off the edges of the window, one the focus is not on stays as it is.
+/**
+ * @param MelOcCard $c
+ * @param MelOcNav $l
+ * @param MelOcPos $old
+ * @param MelOcPos $new
+ * @return MelOcPos
+ */
+function mel_oc_offs($c, $l, $old, $new)
+{
+    $o = array();
+    foreach ($l['strips'] as $id => $s)
+        $o[$id] = MelKit::strip_off($s, mel_oc_row_k($s, $new), mel_oc_row_off($s, $old));
+    if ($l['seasons'])
+    {
+        list(, $i, , , , $s) = mel_oc_row($c, $new);
+        list(, , $ooff) = mel_oc_row($c, $old);
+        $o['ep'] = MelKit::strip_off($s, $i, $new['s'] === $old['s'] ? $ooff : null);
+    }
+    $new['o'] = $o;
+    return $new;
 }
 
 // --- The screen.
@@ -1152,6 +1185,7 @@ function mel_oc_folder_view($media_url, $sel_state)
     $l = mel_oc_layout($c, $raw);
     unset(MelOc::$cards[$key]['stopped']);
     $pos = mel_oc_pos($c, $l, $raw);
+    $pos = mel_oc_offs($c, $l, $pos, $pos);
     MelOc::$cards[$key]['pos'] = $pos;
     $nav = $l;
     unset($nav['about'], $nav['gaps'], $nav['page']);
@@ -2151,6 +2185,7 @@ function mel_oc_input($in, $control)
         $new = mel_oc_next($c, $l, $pos, mel_catv_in($in, 'd'));
     if ($new === $pos)
         return null;
+    $new = mel_oc_offs($c, $l, $pos, $new);
     MelOc::$cards[$key]['pos'] = $new;
     return array(
         GuiAction::handler_string_id => CHANGE_GCOMPS_ACTION_ID,

@@ -105,8 +105,8 @@ function mel_oc_retry_on($c)
 // --- The row of the episodes.
 
 // The strip of the row of the episodes of a season of $n (MelKit::strip "ep"): stills MEL_K_STILL_W x MEL_K_STILL_H
-// (the cell MelKit::cell_h('still') high), m apart, 4 whole on the screen, the ring in the first two slots, then the
-// row moves under it (lead 2, c6 series_ep).
+// (the cell MelKit::cell_h('still') high), m apart, 4 whole on the screen, the ring a cell off the edges of the window,
+// then the row moves under it (MelKit::strip_off; c6 series_ep).
 // The tile of the retry ($retry): the one cell of the row, a window of it alone (the hint of what DOWN shows at its
 // right, mel_oc_series_blocks).
 /**
@@ -117,11 +117,12 @@ function mel_oc_retry_on($c)
 function mel_oc_eps_strip($n, $retry = false)
 {
     return array('id' => 'ep', 'n' => $n, 'w' => MEL_K_STILL_W, 'h' => MEL_K_STILL_H, 'ch' => MelKit::cell_h('still'),
-        'step' => MEL_K_STILL_W + MEL_K_GAP_M, 'vis' => $retry ? 1 : 4, 'lead' => $retry ? 0 : 2);
+        'step' => MEL_K_STILL_W + MEL_K_GAP_M, 'vis' => $retry ? 1 : 4);
 }
 
 // The row of a series at place $pos: array(the episodes of its season, the index of its episode (0 for none), the
-// cell at the left slot (MelKit::strip_off), the cells of the panel (mel_oc_win), the strip).
+// cell at the left slot (MelKit::strip_off; the one there before: o "ep" of the place, mel_oc_offs), the cells of the
+// panel (mel_oc_win), the strip).
 /**
  * @param MelOcCard $c
  * @param MelOcPos $pos
@@ -132,7 +133,7 @@ function mel_oc_row($c, $pos)
     $eps = mel_oc_eps($c, $pos['s']);
     $s = mel_oc_eps_strip(count($eps));
     $i = max(0, mel_cm_ep_index($eps, $pos['e']));
-    $off = MelKit::strip_off($s, $i);
+    $off = MelKit::strip_off($s, $i, isset($pos['o']['ep']) ? $pos['o']['ep'] : null);
     list($lo, $hi) = mel_oc_win($s, $off);
     return array($eps, $i, $off, $lo, $hi, $s);
 }
@@ -286,9 +287,9 @@ function mel_oc_series_blocks($c, $l, $pos)
     if ($l['tabs'])
     {
         $k = mel_oc_season_k($l, $pos['s']);
-        list($eps, $i, , $lo, $hi, $s) = mel_oc_row($c, $pos);
+        list($eps, $i, $off, $lo, $hi, $s) = mel_oc_row($c, $pos);
         return array(array('m', MelKit::seasons($l['tabs'], $k, $pos['z'] === 'pill' ? $k : null)),
-            array('s', MelKit::strip($s, mel_oc_ep_cells($c, $l, $eps, $lo, $hi), $i, $on)));
+            array('s', MelKit::strip($s, mel_oc_ep_cells($c, $l, $eps, $lo, $hi), $i, $on, $off)));
     }
     if (!mel_oc_retry_on($c))
         return array();
@@ -350,11 +351,11 @@ function mel_oc_row_changes($c, $l, $old, $new)
         return mel_oc_retry_on($c) && $on !== $was ? array(mel_gc_change(MelKit::strip_ring_id($s), null,
             GCOMP_TRANSITION_NONE, MelKit::strip_ring($s, $on))) : array();
     }
-    list($eps, $i, , , , $s) = mel_oc_row($c, $new);
-    list(, $oi) = mel_oc_row($c, $old);
+    list($eps, $i, $off, , , $s) = mel_oc_row($c, $new);
+    list(, $oi, $ooff) = mel_oc_row($c, $old);
     $cells = function ($lo, $hi) use ($c, $l, $eps) {
         return mel_oc_ep_cells($c, $l, $eps, $lo, $hi);
     };
-    return mel_oc_strip_step($s, array('i' => $new['s'] !== $old['s'] ? null : $oi, 'on' => $was),
-        array('i' => $i, 'on' => $on), $cells);
+    return mel_oc_strip_step($s, array('i' => $new['s'] !== $old['s'] ? null : $oi, 'on' => $was, 'off' => $ooff),
+        array('i' => $i, 'on' => $on, 'off' => $off), $cells);
 }
