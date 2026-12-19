@@ -600,8 +600,8 @@ parameters:
                 nm_why: string
             }
         '''
-        # The lines of the list screen over its rows (mel_gc_lv, view_gcomps.php): rows of the group "Не подтверждены"
-        # (first in the rows), the group unfolded, rows, lines.
+        # The lines of the list screen over its rows (mel_gc_lv, gc_lines.php): rows of the group "Не подтверждены"
+        # (first in the rows), the group unfolded, rows, lines; t <= n (the loop of mel_gc_lv stops at n).
         MelGcLv: 'array{t: int, o: bool, n: int, l: int}'
         # Columns of the list (mel_gc_cols, view_gcomps.php): x and width;
         # an empty column is not there; mark: of the history icon.
