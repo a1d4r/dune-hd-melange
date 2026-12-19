@@ -1003,7 +1003,7 @@ function mel_cv_fold($url, $S, $v, $lang)
 
 // The dialog of the search of screen $url of state $S in language $lang (SEARCH, POP UP, ENTER on the magnifier or on
 // the chip of the search): the field of the keyboard of the Dune with the search on (as typed), none on - the last one
-// (MelCv::$last_q); its apply closes it and goes on as coll_search with the field coll_q (as mel_catv_search_ask).
+// (MelCv::$last_q); its apply closes it and goes on as coll_search with the field q (mel_search_dialog_act).
 /**
  * @param string $url
  * @param MelCvState $S
@@ -1013,18 +1013,8 @@ function mel_cv_fold($url, $S, $v, $lang)
 function mel_cv_search_ask($url, $S, $lang)
 {
     mel_log('collection screen: the dialog of the search');
-    return mel_dialog_act(mel_tr($lang, 'coll_search'), array(
-        mel_ctl('coll_q', GUI_CONTROL_TEXT_FIELD, array(
-            GuiTextFieldDef::initial_value => $S['q'] !== '' ? $S['q'] : MelCv::$last_q,
-            GuiTextFieldDef::numeric => 0,
-            GuiTextFieldDef::password => 0,
-            GuiTextFieldDef::has_osk => 1,
-            GuiTextFieldDef::always_active => 1,
-            GuiTextFieldDef::width => 1400,
-            GuiTextFieldDef::apply_action => mel_input('coll_search_apply', array('from' => $url)),
-            GuiTextFieldDef::confirm_action => null), ''),
-        mel_ctl('', GUI_CONTROL_VGAP, array(GuiVGapDef::vgap => 500))),
-        array(ShowDialogActionData::preferred_width => 0));
+    return mel_search_dialog_act(mel_tr($lang, 'coll_search'), $S['q'] !== '' ? $S['q'] : MelCv::$last_q,
+        'coll_search_apply', $url);
 }
 
 // Query $raw as typed in the dialog of the search, as the search takes it: one line of MEL_CAT_QUERY_MAX characters at
@@ -1162,7 +1152,7 @@ function mel_cv_old_why($sent, $S, $raw)
 
 // The input $control of screen $in->from: coll_key ($in->k) and coll_menu (POP UP) of its map, with parent_sel_state;
 // coll_sort_open, coll_random, coll_pick_open, coll_reset, coll_fold, coll_search_open (items of POP UP; the last the
-// search key too), coll_sort ($in->s, an item of the menu of the orders, after its close), coll_search ($in->coll_q,
+// search key too), coll_sort ($in->s, an item of the menu of the orders, after its close), coll_search ($in->q,
 // the field of the dialog of the search after its close; coll_search_apply closes it first), coll_pick (a check of the
 // panel «Подобрать», live of the kit) and coll_load (the tick of the screen of a franchise, mel_cv_fr_load) with no
 // sel_state of the shell - of the state sent last to that screen (MelCv::$shown). A state another than the one sent last to that screen (the sel_state
@@ -1196,7 +1186,7 @@ function mel_cv_input($in, $control)
     if ($control === 'coll_search_apply')
         return mel_close_and(mel_input('coll_search', array('from' => $url)));
     // The query of the dialog kept before the check of the screen: not lost when the data changed while it was open.
-    $q = $control === 'coll_search' && isset($in->coll_q) && is_string($in->coll_q) ? mel_cv_q($in->coll_q) : '';
+    $q = $control === 'coll_search' && isset($in->q) && is_string($in->q) ? mel_cv_q($in->q) : '';
     if ($q !== '')
         MelCv::$last_q = $q;
     $sent = isset(MelCv::$shown[$url]) ? MelCv::$shown[$url] : null;
@@ -1216,7 +1206,7 @@ function mel_cv_input($in, $control)
         // A search of the collection (an empty query too: the search off): the screen anew with it at once (its focus
         // as mel_cv_anew: the same button by its id), of the state it took as its tick does (MelCv::$load;
         // plugin_replace_path gives no sel_state).
-        if ($control === 'coll_search' && isset($in->coll_q) && is_string($in->coll_q) && $S !== null &&
+        if ($control === 'coll_search' && isset($in->q) && is_string($in->q) && $S !== null &&
             $S['fr'] === '' && $q !== $S['q'])
         {
             list($N) = mel_cv_anew_st($S, array('q' => $q), mel_catv_lang());
@@ -1259,13 +1249,13 @@ function mel_cv_input($in, $control)
     }
     if ($control === 'coll_search_open')
         return mel_cv_search_ask($url, $S, $lang);
-    if ($control === 'coll_search' && !(isset($in->coll_q) && is_string($in->coll_q)))
+    if ($control === 'coll_search' && !(isset($in->q) && is_string($in->q)))
     {
         mel_log('collection screen: the search of no field, nothing');
         return null;
     }
     if ($control === 'coll_search')
-        return mel_cv_search($url, $S, $in->coll_q, $lang);
+        return mel_cv_search($url, $S, $in->q, $lang);
     $N = mel_cv_step($v, $S, $k, $lang, $do);
     if ($do === 'close')
     {
