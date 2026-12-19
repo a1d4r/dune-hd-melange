@@ -477,8 +477,9 @@ class MelKitBuild extends MelKitComp
         $out = array('rows' => self::panel_place('rows', $n, $top), 'bar' => array(), 'thumb' => null);
         if ($n > $vis)
         {
+            list($share, $part) = self::scroll_share($top, $n, $vis);
             $bar = self::panel_set(self::bar('scroll', self::panel_w('bar'), $vis * MEL_K_STEP_PANEL,
-                $top / ($n - $vis), array('part' => $vis / $n, 'id' => "{$p}_thumb")), 'bar');
+                $share, array('part' => $part, 'id' => "{$p}_thumb")), 'bar');
             $out['bar'] = $bar['defs'];
             foreach ($bar['defs'] as $d)
             {
@@ -487,6 +488,21 @@ class MelKitBuild extends MelKitComp
             }
         }
         return $out;
+    }
+
+    // The share of the scroll bar of a list of $n lines and the part of its thumb, $vis lines shown from line $top
+    // (kept within the list): array(share, part) for bar('scroll') - panel_scroll and pick_bar (kit_win.php).
+    /**
+     * @param int $top
+     * @param int $n
+     * @param int $vis
+     * @return array{int|float, int|float}
+     */
+    protected static function scroll_share($top, $n, $vis)
+    {
+        if ($n <= $vis)
+            return array(0, 1);
+        return array(max(0, min($top, $n - $vis)) / ($n - $vis), $vis / $n);
     }
 
     // The texts of a panel with no cursor and no action (the reasons of the errors; owner 27.11.2026), a page of them

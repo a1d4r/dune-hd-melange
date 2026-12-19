@@ -71,7 +71,7 @@ function mel_oc_movie_kit($c, $ol, $hb, $rows, $more)
 // before the ids of the groups (the showcase: rows of buttons on one sheet).
 /**
  * @param array{ui: string} $c
- * @param array{btns: list<array{kind: string, text: string, icon: string}>} $l
+ * @param array{btns: list<array{kind: string, text: string, icon: string, in?: bool}>} $l
  * @param int $lit
  * @param string $pre
  * @return MelKitItem

@@ -1952,7 +1952,7 @@ function mel_lpv_input($in, $control)
     // stay in the state of the overlay).
     $choice = null;
     if ($control === 'lp_flt_done' || $control === 'lp_srcs_done')
-        $choice = mel_kp_done(isset($in->rid) && is_string($in->rid) ? $in->rid : '');
+        $choice = mel_kp_done(mel_in_rid($in));
     if ($control === 'lp_tick')
         return mel_lpv_tick($in);
     // The tick of the episodes of the voices (online_eps.php): of a list gone - nothing, no window.
@@ -1962,7 +1962,7 @@ function mel_lpv_input($in, $control)
     if ($control === 'lp_next')
         return mel_lpv_next($in);
     if ($control === 'lp_wt_done')
-        return mel_lpv_wait_done(isset($in->rid) && is_string($in->rid) ? $in->rid : '');
+        return mel_lpv_wait_done(mel_in_rid($in));
     if ($control === 'lp_redraw')
         return mel_lpv_redraw($in);
     if ($control === 'lp_cancel')

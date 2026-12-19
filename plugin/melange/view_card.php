@@ -700,8 +700,8 @@ function mel_oc_can_watch($c)
 
 // The buttons: "Watch" with an IMDb or the meta (mel_oc_can_watch) or a copy on the disk of a movie ($lib), "Trailer" with one (card_trailer.php), "♡ В избранное" / "✓ В избранном" ("Мой список" of the code) (the
 // list now, mel_ml_in); list of array(kind, text, icon: its icon of the kit: k_icon_play, of an episode not out yet k_icon_clock, of
-// the trailer k_icon_film, of the list k_icon_heart - not in it, ENTER adds it - or k_icon_heart-filled - in it, ENTER
-// takes it out, mel_oc_list - mel_oc_kit_btns). "Dune card" is in MENU
+// the trailer k_icon_film; of the list its icon k_icon_heart - not in it, ENTER adds it - or k_icon_heart-filled - in it, ENTER
+// takes it out, and in, the list now - mel_oc_list - mel_oc_kit_btns). "Dune card" is in MENU
 // (mel_oc_dune_items), owner 15.11.2026.
 // A movie begun ($begun: its line of the history not watched, mel_oc_hist_badge) - "Continue" (c6 movie).
 // A series: "Continue SxEy" (a record in the history) or "Watch SxEy" of the episode to offer $ep;
@@ -713,7 +713,7 @@ function mel_oc_can_watch($c)
  * @param bool $lib
  * @param bool $begun
  * @param array<string, list<MelLibCopy>> $lib_eps
- * @return list<array{kind: string, text: string, icon: string}>
+ * @return list<array{kind: string, text: string, icon: string, in?: bool}>
  */
 function mel_oc_buttons($c, $ep, $lib = false, $begun = false, $lib_eps = array())
 {
@@ -743,7 +743,7 @@ function mel_oc_buttons($c, $ep, $lib = false, $begun = false, $lib_eps = array(
     {
         $in = mel_ml_in($c['tile'], $c['dune']) !== '';
         $b[] = array('kind' => 'list', 'text' => mel_tr($ui, $in ? 'ml_in' : 'ml_add_btn'),
-            'icon' => $in ? 'k_icon_heart-filled' : 'k_icon_heart');
+            'icon' => $in ? 'k_icon_heart-filled' : 'k_icon_heart', 'in' => $in);
     }
     return $b;
 }
@@ -960,7 +960,7 @@ function mel_oc_pos($c, $l, $raw)
 // does not show; mel_oc_layout builds it at this place before its stops).
 /**
  * @param MelOcCard $c
- * @param array{btns: list<array{kind: string, text: string, icon: string}>, zones: list<string>, rows: array<int, string>, strips: array<string, MelKitStrip>, ep: MelOcEp|null, prog: array<string, array{float, float, bool}>} $l
+ * @param array{btns: list<array{kind: string, text: string, icon: string, in?: bool}>, zones: list<string>, rows: array<int, string>, strips: array<string, MelKitStrip>, ep: MelOcEp|null, prog: array<string, array{float, float, bool}>} $l
  * @param mixed $raw
  * @return MelOcPos
  */
@@ -2002,8 +2002,8 @@ function mel_oc_dune_items($c)
         'act' => mel_card_open($c['dune'])));
 }
 
-// ENTER on the button of the list (mel_oc_buttons, kind list) of card $c ($key) at place $pos of layout $l: the title
-// into the list or out of it by the button as it is drawn ("♡": in; the list changed on another screen since - what
+// ENTER on the button of the list (mel_oc_buttons, kind list: in, the list now) of card $c ($key) at place $pos of layout
+// $l: the title into the list or out of it by the state of the button (the list changed on another screen since - what
 // the button says, not the reverse of the file), mel_ml_set (the card of the Dune of the card); the button redrawn in
 // place with the focus on it, its width the same (the layout shown, nav, gets the new button), after the screens of the
 // list anew (mel_ml_changed: the line of the info panel of the tiles under the card); not written: the message
@@ -2017,7 +2017,8 @@ function mel_oc_dune_items($c)
  */
 function mel_oc_list($key, $c, $l, $pos)
 {
-    $on = isset($l['btns'][$pos['b']]) && $l['btns'][$pos['b']]['icon'] === 'k_icon_heart';
+    $on = isset($l['btns'][$pos['b']]) && $l['btns'][$pos['b']]['kind'] === 'list' &&
+        empty($l['btns'][$pos['b']]['in']);
     $why = mel_ml_set($c['tile'], $c['dune'], $on);
     if ($why !== '')
         return mel_ml_err($why);
