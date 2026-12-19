@@ -13,7 +13,7 @@
 
 // Whether lines $lv (mel_gc_lv) have no row of the main list (the rows of the group only, none at all too): the group
 // is then always unfolded (mel_gc_lv), ENTER on its line does nothing (mel_gc_fold), its card names no hint
-// (mel_gc_group_box) and no rule stands under it (mel_gc_rules).
+// (mel_gc_group_box) and no rule stands under it (mel_gc_rules). t <= n: the loop of mel_gc_lv stops at n.
 /**
  * @param MelGcLv $lv
  * @return bool

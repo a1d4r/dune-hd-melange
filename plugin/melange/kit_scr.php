@@ -240,7 +240,8 @@ function mel_ks_w($what)
 //             icon on the line of the title):
 //               the title {id}_head (MEL_K_PX_PAGE_TITLE, text 1, one line cut with «…» at its width);
 //               -xs- the text {id}_text (MEL_K_PX_DESCRIPTION, text 2, 3 lines a step MEL_K_STEP_DIALOG_TEXT; with a
-//               tip, as the dialog's: the text 2 lines at most, then the tip from a line of its own, in the lines left);
+//               tip, the column not wider: the reason 2 lines at most, then the tip by words in the lines left of the
+//               three);
 //               -s- the bar {id}_bar (bar wait MEL_K_DIALOG_BAR_H high, mel_ks_w bar wide, done share of it);
 //               -s- the live line {id}_live (MEL_K_PX_SECONDARY, text 3: «прошло 25 с»);
 //             -m- the buttons {id}_b0, {id}_b1, … (button, MEL_K_DIALOG_BTN_GAP apart, from the left of the column)
