@@ -481,9 +481,6 @@ function mel_movie($in)
     $tmdb = mel_str($m, $series ? 'tmdbtv_id' : 'tmdb_id');
     if (preg_match('/^[0-9]{1,10}$/D', $tmdb))
         $mv['tmdb'] = $tmdb;
-    // A card of the Dune of no IMDb: that of its pair (mel_movie_pair).
-    if ($mv['imdb'] === '' && $mv['dune_id'] !== '' && !(isset($m['aio_own_card']) && $m['aio_own_card'] === true))
-        $mv = mel_movie_pair($mv);
     // An IMDb the catalog matched (TMDB knows none; owner 21.11.2026): the releases by that TMDB (mel_rel_id). Only of a
     // list of Melange (aio_rel_tmdb: the own card, mel_oc_watch_in); a card of the Dune - by IMDb (of its pair: as
     // mel_movie_pair says).
@@ -499,6 +496,9 @@ function mel_movie($in)
     // specials out (mel_play, mel_flip_ep), own_card (mel_oc_watch: its lists, the online one too, have no "Выбрать
     // серию") and the English title of its tile (mel_oc_watch_in).
     $mv['cin'] = array();
+    // A card of the Dune of no IMDb: that of its pair (mel_movie_pair).
+    if ($mv['imdb'] === '' && $mv['dune_id'] !== '' && !(isset($m['aio_own_card']) && $m['aio_own_card'] === true))
+        $mv = mel_movie_pair($mv);
     return mel_movie_opt($m, 'aio_', 'aio_en_title', $mv, true);
 }
 
