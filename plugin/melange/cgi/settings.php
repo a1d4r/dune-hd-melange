@@ -221,9 +221,10 @@ function mel_cgi_save($dir, $t)
     $why0 = $why;
     if ($why !== '')
         mel_cgi_log("save: settings.json $why");
-    // A new source POST: one lock in the run dir from the repeat check to the mark (mel_cgi_new_lock) - a second
-    // request arriving meanwhile waits and finds the source (a double click without the script); not taken: the save
-    // goes as before. A source changed - no lock.
+    // A new source POST: one lock in the run dir from the repeat check to the end of the request without the script
+    // (mel_cgi_new_lock) - the request makes the config on the server after the mark, seconds; a second request
+    // arriving meanwhile waits and finds the source and its config; not taken: the save goes as before. A source
+    // changed - no lock.
     $new = $v['pf_sel'] === 'new' || ($v['pf_sel'] === '' && !$cur['profiles']);
     if ($new)
     {
@@ -361,7 +362,10 @@ function mel_cgi_save($dir, $t)
     }
     if (!$ed['old'])
         mel_cgi_new_mark($prof['id']);
-    mel_cgi_new_unlock();
+    // Without the script the lock stays until the end of the request (mel_cgi_new_lock): its config on the server is
+    // made below, after the mark. A second POST of the same new source waits and then sees the source with its config.
+    if ($ajax)
+        mel_cgi_new_unlock();
     mel_cgi_log('save: ok');
     // "Основной Debrid": its own file, written only when another one than the page showed is posted.
     $dm = $v['debrid_main'];

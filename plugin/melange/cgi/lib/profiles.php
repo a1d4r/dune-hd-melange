@@ -39,8 +39,9 @@ function mel_cgi_new_lock_ok($s)
 }
 
 // The lock of a new-source POST (cgi/settings.php): a file in the run dir (MEL_CGI_NEW_LOCK_FILE), held from the
-// repeat check (mel_cgi_new_repeat) to the mark (mel_cgi_new_mark). Another POST waits on flock and then sees the
-// source. Never through a symlink; not made or taken -> false (the save goes as before, the caller logs it).
+// repeat check (mel_cgi_new_repeat) to the end of the request without the script (which makes the config on the
+// server after the mark; the script's request releases it after the mark). Another POST waits on flock and then sees
+// the source. Never through a symlink; not made or taken -> false (the save goes as before, the caller logs it).
 function mel_cgi_new_lock()
 {
     $f = mel_cgi_run_path(MEL_CGI_NEW_LOCK_FILE);
