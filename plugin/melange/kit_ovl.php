@@ -252,6 +252,7 @@ function mel_ovl_pick_moved($v, $was, $at)
     $id = $v['id'];
     $n = $v['n'];
     $vis = $v['vis'];
+    /** @var array{w: int, W: int, step: int, inset: int} $l */
     $l = $v['list'];
     $line_fn = $v['line'];
     $cw = array('at' => $at, 'top' => $v['top']);
@@ -299,8 +300,8 @@ function mel_ovl_pick_moved($v, $was, $at)
     }
     // «N из M» of the window with no line built: the children of its group are of its text alone.
     if ($bar)
-        $ch[] = mel_gc_change("{$id}_foot", null, GCOMP_TRANSITION_NONE, MelKit::kids(MelKit::pick(array('id' => $id,
-            'list' => $l, 'foot' => $v['foot'])), "{$id}_foot"));
+        $ch[] = mel_gc_change("{$id}_foot", null, GCOMP_TRANSITION_NONE, MelKit::kids(
+            MelKit::pick_foot($id, $v['foot'], $l['W'] - 2 * MEL_K_DIALOG_PAD), "{$id}_foot"));
     return $ch;
 }
 

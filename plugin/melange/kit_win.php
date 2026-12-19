@@ -210,9 +210,23 @@ class MelKit extends MelKitBuild
         if ($foot !== '')
         {
             $gaps[] = self::under($list, 'm');
-            $blocks[] = self::group("{$p}_foot", self::text($foot, MEL_K_PX_CAPTION, MEL_K_C_TEXT3, array('w' => $f['tw'])));
+            $blocks[] = self::pick_foot($p, $foot, $f['tw']);
         }
         return self::framed($f, $blocks, $gaps);
+    }
+
+    // The foot of the window pick: the group {id}_foot of the text $foot (MEL_K_PX_CAPTION, text 3), $w wide, «N из M»
+    // under the lines; the partial build of mel_ovl_pick_moved changes its children alone, building no line and no
+    // window.
+    /**
+     * @param string $id
+     * @param string $foot
+     * @param int $w
+     * @return MelKitItem
+     */
+    public static function pick_foot($id, $foot, $w)
+    {
+        return self::group("{$id}_foot", self::text($foot, MEL_K_PX_CAPTION, MEL_K_C_TEXT3, array('w' => $w)));
     }
 
     // The window of a long text over a screen (T2 of round c7, owner 04.12.2026: the description of the own card whole,
