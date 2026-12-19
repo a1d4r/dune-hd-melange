@@ -875,8 +875,8 @@ class MelKitBuild extends MelKitComp
     // alone: a step of the cursor changes those two geometries, no cell is built again. Which cells are in the panel (a
     // window round the focus, children_merge_mode) is the caller's; their groups are of strip_cells. The strip $s
     // (MelKitStrip): id; n, its cells; w x h, the item of a cell the ring goes round, from the top left of the cell;
-    // ch, the height of a cell (the clip as high); step, a cell to the next; vis, the cells whole in the window; lead,
-    // the slots the ring walks before the panel moves; nc and div, none or 0 no line: the line after the first nc cells
+    // ch, the height of a cell (the clip as high); step, a cell to the next; vis, the cells whole in the window (the
+    // one after them cut by the edge of the screen); nc and div, none or 0 no line: the line after the first nc cells
     // (the parts of a franchise, the director before the cast; c6), div more between them and the rest.
 
     // Cell $k of strip $s within 0 .. n - 1 (another: logged once, the nearest; no cells: 0, no line).
@@ -894,24 +894,25 @@ class MelKitBuild extends MelKitComp
         return $in;
     }
 
-    // The first cell at the left slot with cell $k in focus: the ring goes in the first lead + 1 slots, then the panel
-    // moves under it in slot lead; at the end the ring again, the last cell at the right slot. $k out of the cells: the
-    // nearest (strip_k); a lead not under vis: logged once, vis - 1.
+    // The first cell at the left slot with cell $k in focus, the cell $prev there before (null: none, the strip shown
+    // anew): the panel stays while the ring is a cell off both edges of the window - not at the first or the last whole
+    // slot -, else it moves by as little as brings it there (owner 19.12.2026: the ring walks to the slot before the
+    // last, then the row moves; back to the second slot, then the row moves); shown anew, the first such cell (the ring
+    // at the slot before the last), at the ends of the strip the ring in the first and the last slot. A window of 2
+    // cells or 1: no cell to spare, the ring in any of its slots. $k out of the cells: the nearest (strip_k).
     /**
      * @param MelKitStrip $s
      * @param int $k
+     * @param int|null $prev
      * @return int
      */
-    public static function strip_off($s, $k)
+    public static function strip_off($s, $k, $prev = null)
     {
-        $lead = $s['lead'];
-        if ($lead >= $s['vis'] || $lead < 0)
-        {
-            $lead = max(0, min($lead, $s['vis'] - 1));
-            self::once("strip lead {$s['id']}", "kit: strip '{$s['id']}': lead {$s['lead']} not of 0.." . ($s['vis'] - 1)
-                . ", $lead");
-        }
-        return max(0, min(self::strip_k($s, $k) - $lead, $s['n'] - $s['vis']));
+        $k = self::strip_k($s, $k);
+        $m = $s['vis'] > 2 ? 1 : 0;
+        $lo = $k - ($s['vis'] - 1 - $m);
+        $off = $prev === null ? $lo : max($lo, min($k - $m, (int) $prev));
+        return max(0, min($off, $s['n'] - $s['vis']));
     }
 
     // The id of the group of cell $i of strip $s in its panel <id>st (strip_cells): what the caller's window of the cells
@@ -1052,7 +1053,8 @@ class MelKitBuild extends MelKitComp
         return $out;
     }
 
-    // Strip $s as a block of a page with cell $k in focus: the clip <id>cl from MEL_K_RING_W left of and over its left
+    // Strip $s as a block of a page with cell $k in focus, cell $off at the left slot (strip_off of it; null: as shown
+    // anew): the clip <id>cl from MEL_K_RING_W left of and over its left
     // slot, vis + 1 cells wide (the next one cut by the edge of the screen) and ch high (a cell of another height
     // logged once) and the ring; in it the panel <id>st of the cells $cells
     // (strip_cells) at strip_place and the ring <id>rg (strip_ring) round cell $k at strip_ring_place. Its edges: the
@@ -1065,11 +1067,12 @@ class MelKitBuild extends MelKitComp
      * @param array<int, MelKitItem> $cells
      * @param int $k
      * @param bool $on
+     * @param int|null $off
      * @return MelKitItem
      */
-    public static function strip($s, $cells, $k, $on)
+    public static function strip($s, $cells, $k, $on, $off = null)
     {
-        $off = self::strip_off($s, $k);
+        $off = self::strip_off($s, $k, $off);
         $r = MEL_K_RING_W;
         $id = $s['id'];
         $ids = array("{$id}cl", self::strip_panel_id($s));
