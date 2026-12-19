@@ -687,7 +687,9 @@ class MelKitLayout
     // The item has cut (true) when the text was cut by w or lines. full (a
     // string $s): array(icon, size, colour) - cut, the last line narrower by
     // FULL_GAP and the strokes of that icon, so that text() sets the icon
-    // after "…" within w.
+    // after "…" within w. more (with full): the icon after the last line even
+    // when the text is whole (more of it elsewhere); that line cut for it with
+    // "…" when the icon does not fit after it within w.
     /**
      * @param string|list<string> $s
      * @param int $px
@@ -716,8 +718,19 @@ class MelKitLayout
             }
         }
         else
-            list($lines, $cut) = self::lines(mel_clean(self::utf8($s)), $px, $face, $n, $o,
-                $fi ? self::gap(self::FULL_GAP, 0, 'text', 'full') + self::icon_w($fi[0], $fi[1]) : 0);
+        {
+            $room = $fi ? self::gap(self::FULL_GAP, 0, 'text', 'full') + self::icon_w($fi[0], $fi[1]) : 0;
+            list($lines, $cut) = self::lines(mel_clean(self::utf8($s)), $px, $face, $n, $o, $room);
+            // more, not cut: the icon follows the last line anyway; no room for it there, the line is cut for it.
+            $last = $lines ? $lines[count($lines) - 1] : '';
+            if ($fi && !empty($o['more']) && !$cut && isset($o['w']) && $lines &&
+                self::w($last, $px, $face) + $room > (int) $o['w'])
+            {
+                array_pop($lines);
+                $lines[] = self::ell($last, $px, $face, (int) $o['w'] - $room);
+                $cut = true;
+            }
+        }
         if (!$lines)
             $lines = array('');
         $h = self::label_h($px);
@@ -850,7 +863,8 @@ class MelKitLayout
     // (text_at), cut: the icon set by a row of the text by its last line
     // (tail) and the icon, FULL_GAP apart - on the line of the last line
     // after "…", within w; the item stays the text (its line and baseline of
-    // its first line), with the icon in its components and its width.
+    // its first line), with the icon in its components and its width. With
+    // more, after the last line whole too.
     /**
      * @param string|list<string> $s
      * @param int $px
@@ -861,7 +875,7 @@ class MelKitLayout
     public static function text($s, $px, $color, $o = array())
     {
         $t = self::text_at($s, $px, $color, 0, 0, $o);
-        if (empty($t['cut']) || empty($o['full']) || is_array($s))
+        if ((empty($t['cut']) && empty($o['more'])) || empty($o['full']) || is_array($s))
             return $t;
         $fi = $o['full'];
         $r = self::row(array(self::tail($t), self::icon($fi[0], $fi[1], $fi[2])), self::FULL_GAP, 'more',
