@@ -21,7 +21,7 @@
 // has no path, server, share, folder caption or file name: folders by id, files by
 // their key lib-... (mel_lib_key).
 // Needs main.php (mel_log, mel_num, mel_str), links.php (mel_pg_links, mel_pg_rev, mel_pg_shell_pair, mel_pg_link_put,
-// mel_pg_links_save, mel_pg_tile_cards), torrserver.php (mel_ts_dirname, mel_ts_basename, mel_ts_ep_any, mel_ts_one_season), segments.php (mel_mkv_duration). The
+// mel_pg_links_save, mel_pg_tile_cards), continue.php (mel_cp_pair_type), torrserver.php (mel_ts_dirname, mel_ts_basename, mel_ts_ep_any, mel_ts_one_season), segments.php (mel_mkv_duration). The
 // window of the copies: view_card_libwin.php (their paths mel_lib_tails); their start: mel_lib_start (playback_lib.php).
 
 // The files of the shell. PHP on the Dune adds FS_PREFIX to /config,
@@ -39,9 +39,13 @@ define('MEL_LIB_STORAGE_LINKS', '/tmp/mnt/storage');
 // The pictures the indexer keeps in custom_mdb/image (as «Моя коллекция» shows them; their source is not known), as
 // icon_url file://<this dir>... of folder_movies; the only local files the screens show as a poster (mel_lib_pic).
 define('MEL_LIB_PICS', 'file:///flashdata/custom_mdb/image/');
-// The source of the internal memory and its root (GuiCommon::get_mount_path_by_source_id).
+// The source of the internal memory and its root (GuiCommon::get_mount_path_by_source_id), of a storage of a name and of
+// the network folders of the settings (mel_lib_source, the one place of the schemes of source_id).
 define('MEL_LIB_SDCARD_SID', 'sdcard://');
 define('MEL_LIB_SDCARD', '/sdcard');
+define('MEL_LIB_STORAGE_SID', 'storage_name://');
+define('MEL_LIB_NF_ID_SID', 'network_folder_id://');
+define('MEL_LIB_NF_NAME_SID', 'network_folder://');
 // A bigger file is not read: not a config of this box, or an index json_decode can not take in the memory of
 // php_server (memory_limit 128M; an index of 16 MB is a Fatal there).
 if (!defined('MEL_LIB_MAX_BYTES'))
@@ -614,6 +618,30 @@ function mel_lib_xml_names($el, $depth, &$names)
     }
 }
 
+// The source of a folder of the library by its source_id: array(kind, value) - 'sdcard' (''); 'storage' (its name: ''
+// for none, '.', '..' or one with a '/' or a NUL); 'nf_id' (<id>), 'nf_name' (<name>) of a network folder; '' ('') for
+// another source. The one place of the schemes of source_id (mel_lib_storage_name, mel_lib_sid_nf, mel_lib_source_mount,
+// mel_lib_source_known, mel_lib_shell_url, mel_lib_native_uid, mel_lib_has_bd_url).
+/**
+ * @param string $sid
+ * @return array{string, string}
+ */
+function mel_lib_source($sid)
+{
+    if ($sid === MEL_LIB_SDCARD_SID)
+        return array('sdcard', '');
+    if (strpos($sid, MEL_LIB_STORAGE_SID) === 0)
+    {
+        $name = strval(substr($sid, strlen(MEL_LIB_STORAGE_SID)));
+        return array('storage', preg_match('@[/\x00]@', $name) || $name === '.' || $name === '..' ? '' : $name);
+    }
+    if (strpos($sid, MEL_LIB_NF_ID_SID) === 0)
+        return array('nf_id', strval(substr($sid, strlen(MEL_LIB_NF_ID_SID))));
+    if (strpos($sid, MEL_LIB_NF_NAME_SID) === 0)
+        return array('nf_name', strval(substr($sid, strlen(MEL_LIB_NF_NAME_SID))));
+    return array('', '');
+}
+
 // The name of the storage of the source of a folder of the library (storage_name://<name>; as is, the shell compares it
 // so, DataModel::get_storage_by_name), null for another source; '' for none, '.', '..' or one with a '/' or a NUL.
 /**
@@ -622,11 +650,8 @@ function mel_lib_xml_names($el, $depth, &$names)
  */
 function mel_lib_storage_name($folder)
 {
-    $sid = $folder['source_id'];
-    if (strpos($sid, 'storage_name://') !== 0)
-        return null;
-    $name = strval(substr($sid, 15));
-    return preg_match('@[/\x00]@', $name) || $name === '.' || $name === '..' ? '' : $name;
+    list($kind, $name) = mel_lib_source($folder['source_id']);
+    return $kind === 'storage' ? $name : null;
 }
 
 // Where the storage $name is mounted: its path in storage_list.xml ($storages of mel_lib_storages; $how 'list'); not
@@ -673,10 +698,10 @@ function mel_lib_storage_path($name, $storages, &$how)
 function mel_lib_source_mount($folder, $nfs, $mounts, $storages)
 {
     $sid = $folder['source_id'];
-    if ($sid === MEL_LIB_SDCARD_SID)
+    list($kind, $name) = mel_lib_source($sid);
+    if ($kind === 'sdcard')
         return array(MEL_LIB_SDCARD, $sid);
-    $name = mel_lib_storage_name($folder);
-    if ($name !== null)
+    if ($kind === 'storage')
     {
         $how = '';
         $p = mel_lib_storage_path($name, $storages, $how);
@@ -695,9 +720,8 @@ function mel_lib_source_mount($folder, $nfs, $mounts, $storages)
  */
 function mel_lib_source_known($folder, $nfs)
 {
-    $name = mel_lib_storage_name($folder);
-    return $folder['source_id'] === MEL_LIB_SDCARD_SID || ($name !== null && $name !== '') ||
-        mel_lib_source_nf($folder, $nfs) !== null;
+    list($kind, $name) = mel_lib_source($folder['source_id']);
+    return $kind === 'sdcard' || ($kind === 'storage' && $name !== '') || mel_lib_source_nf($folder, $nfs) !== null;
 }
 
 // The line of the log of the folders of the library of a source not a network folder, '' for none: the storages of
@@ -716,10 +740,10 @@ function mel_lib_local_line($folders)
     foreach ($folders as $id => $f)
     {
         $sid = $f['source_id'];
-        if (mel_lib_sid_nf($sid) !== null)
+        list($kind, $name) = mel_lib_source($sid);
+        if ($kind === 'nf_id' || $kind === 'nf_name')
             continue;
-        $name = mel_lib_storage_name($f);
-        if ($name !== null && $storages === null)
+        if ($kind === 'storage' && $storages === null)
         {
             $err = '';
             $d = '';
@@ -727,9 +751,9 @@ function mel_lib_local_line($folders)
             $list = $err === '' ? " $d" : ": $err" . ($d !== '' ? ", $d" : '');
         }
         $how = 'none';
-        if ($sid === MEL_LIB_SDCARD_SID)
+        if ($kind === 'sdcard')
             $how = 'fixed';
-        else if ($name !== null)
+        else if ($kind === 'storage')
             mel_lib_storage_path($name, $storages, $how);
         $scheme = preg_match('@^([a-z_]{1,24})://@', $sid, $m) ? $m[1] : 'other';
         $parts[] = "folder $id $scheme $how";
@@ -754,7 +778,8 @@ function mel_lib_atv_line($folders, $nfs)
     $parts = array();
     foreach ($folders as $id => $f)
     {
-        if (mel_lib_sid_nf($f['source_id']) !== null)
+        list($kind) = mel_lib_source($f['source_id']);
+        if ($kind === 'nf_id' || $kind === 'nf_name')
             $parts[] = "folder $id nf " . (mel_lib_source_nf($f, $nfs) ? 'yes' : 'no');
     }
     return $parts ? 'library: atv, network folders: ' . implode(', ', $parts) : '';
@@ -794,10 +819,11 @@ function mel_lib_source_nf($folder, $nfs)
  */
 function mel_lib_sid_nf($sid)
 {
-    if (strpos($sid, 'network_folder_id://') === 0)
-        return array('id', strval(substr($sid, 20)));
-    if (strpos($sid, 'network_folder://') === 0)
-        return array('name', strval(substr($sid, 17)));
+    list($kind, $v) = mel_lib_source($sid);
+    if ($kind === 'nf_id')
+        return array('id', $v);
+    if ($kind === 'nf_name')
+        return array('name', $v);
     return null;
 }
 
@@ -814,25 +840,17 @@ function mel_lib_rel_path($folder_path, $file_path)
     return $file_path === '/' ? $fp : "$fp/$file_path";
 }
 
-// The URL the shell plays a file of folder $folder of the library by, $rel its path under the root of the source
-// (mel_lib_rel_path), as GuiCommon::get_playback_url_by_source_id of r25: of sdcard://, of storage_name://<name> - the
-// source and the path; of a network folder (network_folder_id://<id>, network_folder://<name>) -
-// network_folder_id://<its id> and the path. null: another source, a storage of a name not taken (mel_lib_storage_name),
-// a network folder not of the settings.
+// Whether $url of a record of the shell has the scheme of a source mel_lib_shell_url makes its URLs by (sdcard://,
+// storage_name://, network_folder_id://): false at once, nothing read (mel_lib_has_bd_url).
 /**
- * @param MelLibFolder $folder
- * @param array<string, MelLibNf> $nfs
- * @param string $rel
- * @return string|null
+ * @param string $url
+ * @return bool
  */
-function mel_lib_shell_url($folder, $nfs, $rel)
+function mel_lib_source_url($url)
 {
-    $sid = $folder['source_id'];
-    $name = mel_lib_storage_name($folder);
-    if ($sid === MEL_LIB_SDCARD_SID || ($name !== null && $name !== ''))
-        return $sid . $rel;
-    $nf = mel_lib_source_nf($folder, $nfs);
-    return $nf ? "network_folder_id://{$nf['id']}$rel" : null;
+    return strncmp($url, MEL_LIB_SDCARD_SID, strlen(MEL_LIB_SDCARD_SID)) === 0 ||
+        strncmp($url, MEL_LIB_STORAGE_SID, strlen(MEL_LIB_STORAGE_SID)) === 0 ||
+        strncmp($url, MEL_LIB_NF_ID_SID, strlen(MEL_LIB_NF_ID_SID)) === 0;
 }
 
 // The URL the shell plays file $f of the index by when it is a disc folder (its hrp, mel_lib_hrp): of the folder
@@ -860,7 +878,7 @@ function mel_lib_file_shell_url($f)
  */
 function mel_lib_has_bd_url($mid, $url)
 {
-    if (!preg_match('~^(?:network_folder_id|storage_name|sdcard)://~', $url))
+    if (!mel_lib_source_url($url))
         return false;
     mel_lib_tile_start();
     foreach (isset(MelLib::$by_mid[$mid]) ? MelLib::$by_mid[$mid] : array() as $f)
@@ -2320,6 +2338,27 @@ function mel_lib_pack_near($a, $b)
     return $n;
 }
 
+// The URL the shell plays a file of folder $folder of the library by, $rel its path under the root of the source
+// (mel_lib_rel_path), as GuiCommon::get_playback_url_by_source_id of r25: of sdcard://, of storage_name://<name> - the
+// source and the path; of a network folder (network_folder_id://<id>, network_folder://<name>) -
+// network_folder_id://<its id> and the path. null: another source, a storage of a name not taken (mel_lib_storage_name),
+// a network folder not of the settings.
+/**
+ * @param MelLibFolder $folder
+ * @param array<string, MelLibNf> $nfs
+ * @param string $rel
+ * @return string|null
+ */
+function mel_lib_shell_url($folder, $nfs, $rel)
+{
+    $sid = $folder['source_id'];
+    list($kind, $name) = mel_lib_source($sid);
+    if ($kind === 'sdcard' || ($kind === 'storage' && $name !== ''))
+        return $sid . $rel;
+    $nf = mel_lib_source_nf($folder, $nfs);
+    return $nf ? "network_folder_id://{$nf['id']}$rel" : null;
+}
+
 // The uid of the file of the copy $copy in the history of the shell (its own record of the file, its mark "watched"),
 // '' for another source: as the shell makes it (DataModel::make_network_folder_uid_prefix and get_folder_uid_prefix,
 // data_model.php r25; GuiCommon::get_qualified_uid_by_file, gui_common.php) - smb://<server>/<dir> of the network
@@ -2336,11 +2375,11 @@ function mel_lib_native_uid($copy)
     if (!isset(MelLib::$folders[$copy['folder']]))
         return '';
     $folder = MelLib::$folders[$copy['folder']];
-    $name = mel_lib_storage_name($folder);
-    if ($folder['source_id'] === MEL_LIB_SDCARD_SID)
+    list($kind, $name) = mel_lib_source($folder['source_id']);
+    if ($kind === 'sdcard')
         $p = MEL_LIB_SDCARD_SID;
-    else if ($name !== null && $name !== '')
-        $p = 'storage_name://' . mb_strtolower($name, 'UTF-8');
+    else if ($kind === 'storage' && $name !== '')
+        $p = MEL_LIB_STORAGE_SID . mb_strtolower($name, 'UTF-8');
     else
     {
         $nf = mel_lib_source_nf($folder, MelLib::$nfs);
@@ -2431,6 +2470,25 @@ function mel_lib_genre_mask($ids)
             $mask |= 1 << (isset($num[$id]) ? $num[$id] : MEL_LIB_GENRE_OTHER);
     }
     return $mask;
+}
+
+// The genres of a title by its mask $mask (mel_lib_genre_mask, mel_lib_genres): their keys in the order of mel_lib_genres,
+// 'other' last when its bit is set.
+/**
+ * @param int $mask
+ * @return list<string>
+ */
+function mel_lib_genre_keys($mask)
+{
+    $out = array();
+    foreach (array_values(mel_lib_genres()) as $k => $name)
+    {
+        if ($mask & (1 << $k))
+            $out[] = $name;
+    }
+    if ($mask & (1 << MEL_LIB_GENRE_OTHER))
+        $out[] = 'other';
+    return $out;
 }
 
 // The titles of folder_movies.<id>.json of all the folders (load_folder_movies_file of the shell), movies and series,
@@ -2805,6 +2863,29 @@ function mel_lib_tile_file($t, $mid, $b)
     list($cid) = mel_lib_ep_cid($copies, $ctx, $se, true);
     $of = mel_lib_ep_of($copies, $cid, $ctx[1]);
     return array($of ? $of[0] : $copies[0], 1);
+}
+
+// The pair of the title $mid (links.php), null for none: none yet (not asked, a failed request) or none for good.
+/**
+ * @param string $mid
+ * @return MelPgLink|null
+ */
+function mel_lib_pair($mid)
+{
+    $links = mel_pg_links();
+    return isset($links[$mid]) && !isset($links[$mid]['none']) && !isset($links[$mid]['fail']) ? $links[$mid] : null;
+}
+
+// The type of the title $mid of type $t of MelLib::$play: of its pair first, as a card of the row "Continue"
+// (mel_cp_pair_type: its type, a TMDB of a series alone), else its own; of both ('') with no type by the pair a series.
+/**
+ * @param string $mid
+ * @param string $t
+ * @return string
+ */
+function mel_lib_type($mid, $t)
+{
+    return mel_cp_pair_type(mel_lib_pair($mid), $t !== 'movie');
 }
 
 // The titles of the library Melange can play (MelLib::$play: those of the badge "on the disk") of the type $type ('' all;

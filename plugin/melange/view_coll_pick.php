@@ -81,8 +81,8 @@ function mel_cv_of_line($v, $lang)
 
 // The options of field $f of view $v as the check list of its submenu: each its label, its count (of dur «к 23:20 · 32»:
 // the local time it ends, none when not read, mel_coll_until), checked by the filter of the view (its chips), in grey
-// of a count 0; the genres by their count, the first first of equal ones; of the years none of a decade (or «Раньше»)
-// of no title of the collection (had of the view), unless checked.
+// of a count 0; the genres by their count, the first first of equal ones; of a field with hide_empty (years) none of a
+// decade (or «Раньше») of no title of the collection (had of the view), unless checked.
 /**
  * @param MelCollView $v
  * @param string $f
@@ -101,7 +101,7 @@ function mel_cv_pick_opts($v, $f, $lang)
     $out = $n = $at = array();
     foreach ($fields[$f]['opts'] as $i => $o)
     {
-        if ($f === 'years' && !($v['had'] & (1 << $i)) && !isset($on[$o]))
+        if (!empty($fields[$f]['hide_empty']) && !($v['had'] & mel_coll_opt_bit($f, $o)) && !isset($on[$o]))
             continue;
         $c = $v['counts'][$f][$i];
         $until = $f === 'dur' ? mel_coll_until(intval($o)) : '';
@@ -171,7 +171,7 @@ function mel_cv_pick_open($url, $json, $v, $lang, $f = '')
 }
 
 // The filter of state $S with field $f its options $on (the ids, kp_on of the kit: JSON), '' - every field off
-// («Сбросить»); the mask of the field by the options of years with a title $had (had of the view) none (mel_coll_mask:
+// («Сбросить»); the mask of the field by the options with a title $had (had of the view) none (mel_coll_mask:
 // none or every option on, of years every one of a title) - the field off, no key (no chip); a field not of
 // mel_coll_fields: null.
 /**
@@ -189,10 +189,9 @@ function mel_cv_pick_filter($S, $f, $on, $had)
     if (!isset($fields[$f]))
         return null;
     $ids = is_string($on) ? json_decode($on, true) : null;
-    $bit = array_flip($fields[$f]['opts']);
     $m = 0;
     foreach (is_array($ids) ? $ids : array() as $id)
-        $m |= is_string($id) && isset($bit[$id]) ? 1 << $bit[$id] : 0;
+        $m |= mel_coll_opt_bit($f, $id);
     $m = mel_coll_mask($f, $m, $had);
     unset($S[$f]);
     if ($m !== 0)
@@ -204,8 +203,9 @@ function mel_cv_pick_filter($S, $f, $on, $had)
 // (its view $v, built by the dispatcher):
 // the filter so, the wall from its start behind the panel (the focus of mel_cv_anew: opened from a button or a chip, on
 // it again at the close - gone, the nearest left of it; from the wall on the first tile, none - on «Сбросить фильтр»),
-// the row of the buttons, the column and the panel anew - one change_gcomps; the filter it has, a field not known:
-// nothing. A line of the log: the field, the titles shown, the changes, the time, no title.
+// the row of the buttons, the column and the panel anew - one change_gcomps; the filter it has, a field not known or
+// the screen of a franchise (no buttons, no column there): nothing. A line of the log: the field, the titles shown,
+// the changes, the time, no title.
 /**
  * @param string $url
  * @param MelCvState $S
@@ -216,6 +216,8 @@ function mel_cv_pick_filter($S, $f, $on, $had)
  */
 function mel_cv_pick($url, $S, $v, $in, $lang)
 {
+    if ($S['fr'] !== '')
+        return null;
     $t = microtime(true);
     $f = isset($in->f) && is_string($in->f) ? $in->f : '';
     $flt = mel_cv_pick_filter($S['f'], $f, isset($in->kp_on) ? $in->kp_on : null, $v['had']);
