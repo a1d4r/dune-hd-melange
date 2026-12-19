@@ -457,11 +457,9 @@ function mel_setup_screen($v)
             array('w' => $nw)));
     }
     // The texts start on one line whatever the icon (and with none): after its place, not after its strokes.
-    $icon = MelKit::icon_slot($str['icon'], MEL_K_ICON_SETUP_STATUS, MelKit::tone_color('setup tone', $str['tone']));
-    // The row goes by its texts: its line is that of the title, its top and bottom those of the stack.
-    $col = array(MelKit::row(array(MelKit::group("{$p}_icon", $icon),
-        MelKit::stack($texts, $tg, 'setup', array('align' => 'fill', 'w' => $tw))), MEL_K_ICON_GAP_PAGE, 'setup status',
-        array('by_text' => true)));
+    // The row goes by its texts: its line is that of the title, its top and bottom those of the stack (MelKit::icon_texts).
+    $col = array(MelKit::icon_texts($str['icon'], MEL_K_ICON_SETUP_STATUS, MelKit::tone_color('setup tone',
+        $str['tone']), "{$p}_icon", $texts, $tg, $tw, 'setup status', 'setup'));
     $cg = array();
     $bs = isset($v['buttons']) && is_array($v['buttons']) ? array_values($v['buttons']) : array();
     foreach ($bs as $i => $b)
@@ -557,7 +555,7 @@ function mel_setup_defs($v, $i)
 // (setup_enter: "Please wait" of the shell at once when the focus is on the quick setup, a request to the internet: the
 // map changes with the focus, mel_setup_redraw), the tick of its timer (setup_tick; its show_dialog_delay over any tick, as of a
 // wait: no "Please wait" when it makes a code), each with u, its media_url (the gate of the overlay knows the keys and
-// the tick of the screen by it), the keys Fav 2, Fav 1 and search mel_mlv_keys adds, no RETURN (the shell leaves the
+// the tick of the screen by it), the keys Fav 2, Fav 1 and search mel_screen_keys adds, no RETURN (the shell leaves the
 // screen by it), no colour keys; its timer, off while an overlay is open; its sel_state, the key of the button in
 // focus. The approved frames of the screen have no hint line: the record is its keys alone.
 /**
@@ -575,7 +573,7 @@ function mel_setup_scr($url, $v, $i)
         GUI_EVENT_KEY_DOWN => mel_input('setup_move', $k + array('d' => 'down')),
         GUI_EVENT_KEY_ENTER => mel_input('setup_enter', $k, $quick ? 0 : MEL_DELAY_INPUT),
         GUI_EVENT_TIMER => mel_input('setup_tick', $k, MEL_WAIT_DELAY));
-    return array('owner' => $url, 'map' => $map + mel_mlv_key_acts($url),
+    return array('owner' => $url, 'map' => $map + mel_screen_key_acts($url),
         'timer' => array(GuiTimerDef::delay_ms => MEL_SETUP_TICK_MS), 'sel' => $v['buttons'][$i]['key']);
 }
 

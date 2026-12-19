@@ -240,7 +240,8 @@ function mel_ks_w($what)
 //             icon on the line of the title):
 //               the title {id}_head (MEL_K_PX_PAGE_TITLE, text 1, one line cut with «…» at its width);
 //               -xs- the text {id}_text (MEL_K_PX_DESCRIPTION, text 2, 3 lines a step MEL_K_STEP_DIALOG_TEXT; with a
-//               tip, as the dialog's: the text 2 lines at most, then the tip from a line of its own, in the lines left);
+//               tip, the column not wider: the reason 2 lines at most, then the tip by words in the lines left of the
+//               three);
 //               -s- the bar {id}_bar (bar wait MEL_K_DIALOG_BAR_H high, mel_ks_w bar wide, done share of it);
 //               -s- the live line {id}_live (MEL_K_PX_SECONDARY, text 3: «прошло 25 с»);
 //             -m- the buttons {id}_b0, {id}_b1, … (button, MEL_K_DIALOG_BTN_GAP apart, from the left of the column)
@@ -299,11 +300,9 @@ function mel_ks_screen($v)
             array('w' => $tw)));
     }
     // The texts start on one line whatever the icon (and with none): after its place, not after its strokes.
-    $icon = MelKit::icon_slot($str['icon'], MEL_K_ICON_PAGE, MelKit::tone_color('page tone', $str['tone']));
-    // The row goes by its texts: its line is that of the title, its top and bottom those of the stack.
-    $col = array(MelKit::row(array(MelKit::group("{$p}_icon", $icon),
-        MelKit::stack($texts, $tg, 'ks texts', array('align' => 'fill', 'w' => $tw))), MEL_K_ICON_GAP_PAGE, 'ks head',
-        array('by_text' => true)));
+    // The row goes by its texts: its line is that of the title, its top and bottom those of the stack (MelKit::icon_texts).
+    $col = array(MelKit::icon_texts($str['icon'], MEL_K_ICON_PAGE, MelKit::tone_color('page tone', $str['tone']),
+        "{$p}_icon", $texts, $tg, $tw, 'ks head', 'ks texts'));
     $cg = array();
     $bs = isset($v['buttons']) && is_array($v['buttons']) ? array_values($v['buttons']) : array();
     if (count($bs) > 3)
@@ -440,7 +439,7 @@ function mel_ks_leave($id, $end, $act)
 }
 
 // The reply of a wait screen $id that goes on: its map and its timer again, then $post (null none). The map whole, as
-// get_folder_view gave it: with the keys Fav 2, Fav 1 and search (mel_mlv_key_acts; change_behaviour replaces it all).
+// get_folder_view gave it: with the keys Fav 2, Fav 1 and search (mel_screen_key_acts; change_behaviour replaces it all).
 /**
  * @param string $id
  * @param MelAction|null $post
@@ -449,7 +448,7 @@ function mel_ks_leave($id, $end, $act)
 function mel_ks_again($id, $post)
 {
     $ms = isset(MelKs::$scr[$id]['wt']) ? MelKs::$scr[$id]['wt']['ms'] : MEL_KS_TICK_MS;
-    return mel_ovl_behaviour(mel_ks_map($id, true) + mel_mlv_key_acts(MEL_KS_URL . $id), mel_wait_timer($ms), $post);
+    return mel_ovl_behaviour(mel_ks_map($id, true) + mel_screen_key_acts(MEL_KS_URL . $id), mel_wait_timer($ms), $post);
 }
 
 // A tick of wait screen $id (a wait): mel_wait_step, then its reply (see above).

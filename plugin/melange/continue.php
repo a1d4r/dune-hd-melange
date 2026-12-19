@@ -576,7 +576,7 @@ function mel_cp_card_of($t, $mid)
  */
 function mel_cp_menu_items($id, $from, $lang)
 {
-    $t = mel_catv_tile($id, mel_tv_is_from($from));
+    $t = mel_catv_tile_of($id, $from);
     if (!$t)
         return array();
     $mid = mel_cp_mid_of($id);

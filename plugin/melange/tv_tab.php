@@ -55,6 +55,10 @@ define('MEL_TV_ROWS_S', 5.0);
 define('MEL_TV_TILES_FILE', 'tv_tiles.json');
 // In data_dir: what the timer last built the EPF with (mel_tv_timer_state), kept over a restart of php_server.
 define('MEL_TV_TIMER_FILE', 'tv_timer_state');
+// In data_dir: the update_action failed to write the files whole; the next tick builds and flags once more (the
+// retry), then the flag only when the EPF or the menu built is another than the failed attempt (mel_tv_update,
+// mel_tv_timer). Content: "<md5 of the EPF and the menu built> <retries flagged for it>".
+define('MEL_TV_TIMER_DIRTY_FILE', 'tv_timer_dirty');
 
 class MelTv
 {
@@ -79,6 +83,9 @@ class MelTv
     // The copies the timer saved meanwhile (the manifest, first pages of rows of the file).
     /** @var int */
     public static $new_copies = 0;
+    // The copies over MEL_CAT_KEEP the timer's check took away with the server down (their rows leave the EPF).
+    /** @var int */
+    public static $expired_copies = 0;
     // mel_settings_sig at the last operation (mel_tv_settings_seen), or of the settings.json the plugin wrote itself
     // (mel_settings_put of main.php: the flag of it set already or not needed; none again at the next operation); null:
     // none since a start of php_server.
@@ -425,7 +432,6 @@ function mel_tv_views($lang, &$tiles = null, &$titles = null)
         $titles[$epf] = mel_catv_rows_titles($defs, MEL_TV_FROM_PREFIX . $epf);
         // No search key of the plugin on the main screen: POP UP has the search (mel_tv_menu). Nor the colour
         // keys: they stay with the main screen.
-        unset($view[PluginFolderView::data][PluginRowsFolderView::actions][GUI_EVENT_KEY_SEARCH]);
         foreach (mel_egg_keys() as $ev)
             unset($view[PluginFolderView::data][PluginRowsFolderView::actions][$ev]);
         $views[$epf] = $view;
@@ -657,6 +663,74 @@ function mel_tv_menu_put($flash, $lang, $epfs)
     return $json === '' ? 'failed' : mel_tv_put($f, $json);
 }
 
+// The menu file of the flash is the one mel_tv_menu_put writes for $lang (not when the sub-items are off).
+/**
+ * @param string $lang
+ * @return bool
+ */
+function mel_tv_menu_same($lang)
+{
+    $d = mel_tv_dirs();
+    $json = mel_tv_menu_json($lang);
+    return $json !== '' && mel_tv_same("{$d['flash']}/" . MEL_TV_MENU_FILE, $json);
+}
+
+// The signature of what a write puts: the JSON of the EPF $jsons (epf => JSON of mel_tv_jsons) and the menu of $lang
+// (mel_tv_menu_json; the switch tv_sub_off instead). Another one: the content of a failed write changed.
+/**
+ * @param array<string, string> $jsons
+ * @param string $lang
+ * @return string
+ */
+function mel_tv_write_sig($jsons, $lang)
+{
+    $s = mel_tv_sub_off() ? 'off' : mel_tv_menu_json($lang);
+    foreach ($jsons as $epf => $json)
+        $s .= "\0$epf\0$json";
+    return md5($s);
+}
+
+// The marker of a failed write: array(sig, retries), null when none. Another form (the old '1'): sig '' and retries 0.
+/**
+ * @return array{sig: string, retries: int}|null
+ */
+function mel_tv_dirty_read()
+{
+    if (mel_data_dir() === '')
+        return null;
+    $f = mel_data_dir() . '/' . MEL_TV_TIMER_DIRTY_FILE;
+    clearstatcache();
+    if (!is_file($f))
+        return null;
+    $p = explode(' ', trim(strval(file_get_contents($f, false, null, 0, 128))));
+    return count($p) === 2 && preg_match('/^[0-9a-f]{32}$/D', $p[0]) && preg_match('/^[0-9]{1,3}$/D', $p[1]) ?
+        array('sig' => $p[0], 'retries' => intval($p[1])) : array('sig' => '', 'retries' => 0);
+}
+
+// The marker of a failed write with the signature $sig and $retries flagged for it already ('' for the old form).
+/**
+ * @param string $sig
+ * @param int $retries
+ * @return void
+ */
+function mel_tv_dirty_write($sig, $retries)
+{
+    if (mel_data_dir() !== '')
+        mel_write_file(mel_data_dir() . '/' . MEL_TV_TIMER_DIRTY_FILE, $sig === '' ? '1' : "$sig $retries");
+}
+
+// The update_action failed to write the files: the marker with the signature of what it tried and the retries already
+// flagged for that content (another content starts them anew).
+/**
+ * @param string $sig
+ * @return void
+ */
+function mel_tv_dirty_fail($sig)
+{
+    $d = mel_tv_dirty_read();
+    mel_tv_dirty_write($sig, $d !== null && $d['sig'] === $sig ? $d['retries'] : 0);
+}
+
 // interface_language as it came, to the log: its form is not proven.
 /**
  * @param stdClass $in
@@ -687,7 +761,26 @@ function mel_tv_update($in)
     $lang = mel_tv_lang($in);
     // Not set back: the info panel of the tiles of the file (rows_info, mel_catv_ui_lang) speaks its language.
     MelCat::$lang = $lang;
-    mel_log(sprintf('%s%s, %.0f ms', $what, mel_tv_write($lang), (microtime(true) - $t0) * 1000));
+    $new = null;
+    $menu = null;
+    $ok = false;
+    $sig = '';
+    $res = mel_tv_write($lang, $new, false, $menu, $ok, $sig);
+    mel_log(sprintf('%s%s, %.0f ms', $what, $res, (microtime(true) - $t0) * 1000));
+    // The timer's state after the write: the timer builds only while the files differ from it (mel_tv_timer).
+    if (mel_data_dir() !== '')
+    {
+        if ($ok)
+        {
+            mel_write_file(mel_data_dir() . '/' . MEL_TV_TIMER_FILE, mel_tv_timer_state($lang));
+            $df = mel_data_dir() . '/' . MEL_TV_TIMER_DIRTY_FILE;
+            clearstatcache();
+            if (is_file($df))
+                unlink($df);
+        }
+        else
+            mel_tv_dirty_fail($sig);
+    }
     // The shell takes rows_menu_config.json of the sub-items by its mtime, as of Global TV: no menu read anew for them. The
     // item MELANGE of the top menu (the switch, topmenu.php): its chain before status, only when it wants an action.
     $move = mel_tm_mig_go();
@@ -708,12 +801,18 @@ function mel_tv_update($in)
  * @param bool $unmapped_ok
  * @param string|null $menu
  * @param-out string $menu
+ * @param bool|null $ok
+ * @param-out bool $ok
+ * @param string|null $sig
+ * @param-out string $sig
  * @return string
  */
-function mel_tv_write($lang, &$new = null, $unmapped_ok = false, &$menu = null)
+function mel_tv_write($lang, &$new = null, $unmapped_ok = false, &$menu = null, &$ok = null, &$sig = null)
 {
     $new = array();
     $menu = 'not written';
+    $ok = false;
+    $sig = '';
     $d = mel_tv_dirs();
     if ($d['tmp'] === '')
         return ': no tmp_dir_path, nothing written';
@@ -722,28 +821,58 @@ function mel_tv_write($lang, &$new = null, $unmapped_ok = false, &$menu = null)
     $jsons = mel_tv_jsons($lang, $tiles, $titles);
     if ($jsons === null)
         return " $lang: no JSON of the view, nothing written";
-    $out = array();
-    $tmp_tv = 'failed';
-    // The menu only after every sub-item written: none left out by the switch, none failed.
-    $subs = count($jsons) === count(mel_tv_epfs());
+    $sig = mel_tv_write_sig($jsons, $lang);
+    // The status of each EPF in both directories and its .no_internet.json: epf => array(tmp, flash, no_internet).
+    $st = array();
+    $good = true;
     foreach ($jsons as $epf => $json)
     {
         $tmp = mel_tv_put("{$d['tmp']}/$epf.json", $json);
         $flash = mel_tv_put("{$d['flash']}/$epf.json", $json);
         $ni = mel_tv_put("{$d['flash']}/$epf.no_internet.json", $json);
-        if ($epf === MEL_TV_EPF)
-            $tmp_tv = $tmp;
-        else
-            $subs = $subs && $flash !== 'failed';
-        // Not the bytes of the flash already: the shell stores tmp_dir there and removes it, the one of tmp_dir alone is
-        // written again with nothing new to show.
-        if (($tmp === 'new' || $flash === 'new') && $flash !== 'same')
-            $new[] = $epf;
-        $out[] = ($epf === MEL_TV_EPF ? '' : "$epf ") . "$tmp/$flash " . strlen($json) . " B, no_internet $ni";
+        $st[$epf] = array('tmp' => $tmp, 'flash' => $flash, 'ni' => $ni);
+        $good = $good && $tmp !== 'failed' && $flash !== 'failed' && $ni !== 'failed';
     }
+    foreach ($st as $epf => $s)
+    {
+        $tmp = $s['tmp'];
+        $flash = $s['flash'];
+        // Not the bytes of the flash already: the shell stores tmp_dir there and removes it, the one of tmp_dir alone is
+        // written again with nothing new to show. A failed tmp copy: the shell would show the old tmp file - take it
+        // away so it reads the flash one, else do not invalidate it (the old file stays).
+        $show_new = ($tmp === 'new' || $flash === 'new') && $flash !== 'same';
+        if ($tmp === 'failed')
+        {
+            $f = "{$d['tmp']}/$epf.json";
+            clearstatcache();
+            $had = file_exists($f);
+            if (is_file($f))
+                @unlink($f);
+            clearstatcache();
+            if (file_exists($f))
+                $show_new = false;
+            else
+                $show_new = $had ? $flash !== 'failed' : $flash === 'new';
+        }
+        if ($show_new)
+            $new[] = $epf;
+    }
+    $out = array();
+    foreach ($jsons as $epf => $json)
+    {
+        $s = $st[$epf];
+        $out[] = ($epf === MEL_TV_EPF ? '' : "$epf ") . $s['tmp'] . '/' . $s['flash'] . ' ' . strlen($json) . " B, no_internet {$s['ni']}";
+    }
+    // The menu only after every sub-item written: none left out by the switch, none failed.
+    $subs = count($st) === count(mel_tv_epfs());
+    foreach ($st as $epf => $s)
+        if ($epf !== MEL_TV_EPF)
+            $subs = $subs && $s['flash'] !== 'failed';
     $menu = mel_tv_menu_put($d['flash'], $lang, $subs);
     // The tiles of the files the shell reads first.
+    $tmp_tv = isset($st[MEL_TV_EPF]) ? $st[MEL_TV_EPF]['tmp'] : 'failed';
     $ts = $tmp_tv !== 'failed' ? mel_tv_tiles_save($tiles, $titles) : 'not written';
+    $ok = $good && $menu !== 'failed' && $menu !== 'not written' && $ts !== 'failed' && $ts !== 'not written';
     return sprintf(' %s: %s, menu %s, tiles %d %s', $lang, implode(', ', $out), $menu, count($tiles), $ts);
 }
 
@@ -798,7 +927,7 @@ function mel_tv_code_sig()
 function mel_tv_timer_state($lang)
 {
     return mel_settings_sig() . ' ' . mel_ht_filter_sig() . " $lang " . MEL_VERSION . ' ' . mel_tv_code_sig() . ' ' .
-        md5(strval(mel_wh_sig())) . ' ' . mel_disk_sig();
+        md5(strval(mel_wh_sig())) . ' ' . mel_disk_sig() . (mel_tv_sub_off() ? ' sub-off' : '');
 }
 
 // The timer: first the list of TorrServer for the row "На TorrServer" (mel_tv_tsr_read, MEL_TSR_TICK_S of $limit), then
@@ -824,10 +953,19 @@ function mel_tv_refresh($limit)
     $start = mel_now();
     MelTv::$quiet = true;
     MelTv::$new_copies = 0;
+    MelTv::$expired_copies = 0;
     $ts = mel_tv_tsr_read();
     $held = mel_catv_is_down() ? 'the catalog server down' : (mel_net_skip('TV timer') ? 'no internet' : '');
     if ($held !== '')
     {
+        // Copies over MEL_CAT_KEEP go when read, here too: their rows leave the EPF at the timer's next build.
+        // By mtime without a prune first: mel_cat_cache_path would take them away before the probe.
+        if (mel_cat_cache_expired(MEL_CAT_MANIFEST_KEY))
+            MelTv::$expired_copies++;
+        $copy = mel_cat_manifest_copy(true);
+        foreach (mel_tv_rows($copy['rows'], Mel::$settings['cat_rows']) as $row)
+            if (mel_cat_cache_expired(mel_cat_page_key($row, 0)))
+                MelTv::$expired_copies++;
         MelTv::$quiet = false;
         return "{$ts}$held, nothing asked";
     }
@@ -855,28 +993,21 @@ function mel_tv_refresh($limit)
         }
     }
     $tv_rows = mel_tv_rows($rows, Mel::$settings['cat_rows']);
+    $q = mel_catv_copies_queue($tv_rows);
+    $indexes = array();
+    foreach ($tv_rows as $i => $row)
+        $indexes[mel_catv_rid($row)] = $i;
     $none = array();
     $old = array();
-    $old_t = array();
     $slow = array();
-    foreach ($tv_rows as $i => $row)
-    {
-        $c = mel_cat_page_cached($row, 0);
-        if (mel_cat_is_fresh($c))
-            continue;
-        if (mel_catv_is_slow(mel_catv_rid($row)))
-            $slow[] = $i;
-        else if (!$c)
-            $none[] = $i;
-        else
-        {
-            $old[] = $i;
-            $old_t[] = $c['t'];
-        }
-    }
+    foreach ($q['none'] as $rid => $row)
+        $none[] = $indexes[$rid];
+    foreach ($q['old'] as $rid => $row)
+        $old[] = $indexes[$rid];
+    foreach ($q['slow'] as $rid => $row)
+        $slow[] = $indexes[$rid];
     // Copies of an older version are all old at once, a few rows a tick: the series would wait for all the movies.
-    $queue = array_merge(mel_tv_in_turn($tv_rows, $none), mel_tv_in_turn($tv_rows, mel_cat_oldest_first($old, $old_t)),
-        $slow);
+    $queue = array_merge(mel_tv_in_turn($tv_rows, $none), mel_tv_in_turn($tv_rows, $old), $slow);
     $ask = array();
     foreach ($queue as $i)
         $ask[] = $tv_rows[$i];
@@ -944,12 +1075,13 @@ function mel_tv_in_turn($tv_rows, $list)
 }
 
 // topmenu_timer_action of the manifest: the old copies asked anew (mel_tv_refresh, none without AIOStreams:
-// the files have one tile then). Only when one came new or mel_tv_timer_state is another than the one of
-// MEL_TV_TIMER_FILE (none there: another too) each EPF built and compared with the file the shell shows
-// (mel_tv_shown_same; not the one of tmp_dir alone: the shell takes it away, the timer would find it
-// changed each time): any one another - the flag, the shell calls the update_action, which writes them.
-// Else nothing built: most ticks ask nothing, php_server is not held up for it. The state written only
-// when another (the flash wears). No item mapped to Melange: nothing asked, nothing written.
+// the files have one tile then). Only when one came new, a copy expired with the server down or mel_tv_timer_state is
+// another than the one of MEL_TV_TIMER_FILE (none there: another too) each EPF built and compared with the file the
+// shell shows (mel_tv_shown_same; not the one of tmp_dir alone: the shell takes it away, the timer would find it
+// changed each time): any one another - the flag, the shell calls the update_action, which writes them and saves the
+// state (mel_tv_update). The state is written by the timer alone when all files matched (not when it flags: a failed
+// write flags again at the next tick). Else nothing built: most ticks ask nothing, php_server is not held up for it.
+// No item mapped to Melange: nothing asked, nothing written.
 /**
  * @param stdClass $in
  * @return MelAction
@@ -972,15 +1104,20 @@ function mel_tv_timer($in)
     $state = mel_tv_timer_state($lang);
     $asked = 'AIOStreams not set, nothing asked';
     $new = 0;
+    $expired = 0;
     if (Mel::$settings['ready'])
     {
         $asked = mel_tv_refresh(MEL_TV_TIMER_S);
         $new = MelTv::$new_copies;
+        $expired = MelTv::$expired_copies;
     }
     $sf = mel_data_dir() . '/' . MEL_TV_TIMER_FILE;
+    $df = mel_data_dir() . '/' . MEL_TV_TIMER_DIRTY_FILE;
     clearstatcache();
     $was = mel_data_dir() !== '' && is_file($sf) ? strval(file_get_contents($sf, false, null, 0, 1024)) : '';
-    $why = $new > 0 ? "new copies $new" : ($was === '' ? 'no state' : ($state !== $was ? 'state changed' : ''));
+    $dirty = mel_tv_dirty_read();
+    $why = $new > 0 ? "new copies $new" : ($expired > 0 ? "expired copies $expired" :
+        ($was === '' ? 'no state' : ($state !== $was ? 'state changed' : ($dirty !== null ? 'the files not written' : ''))));
     if ($why === '')
     {
         mel_log(sprintf('%s %s: %s; nothing to do, %.0f ms', $what, $lang, $asked, (microtime(true) - $t0) * 1000));
@@ -993,15 +1130,40 @@ function mel_tv_timer($in)
         if (!mel_tv_shown_same($epf, $json))
             $changed[] = $epf;
     }
-    if ($jsons !== null && $state !== $was && mel_data_dir() !== '')
+    // After a flag the update_action did not write the files whole: the EPF may match its build while the menu of the
+    // flash did not go (rows_menu_config.json a folder, the flash full): the flag again, once (below).
+    if ($dirty !== null && !mel_tv_sub_off() && !mel_tv_menu_same($lang))
+        $changed[] = 'menu';
+    $sig = $jsons !== null ? mel_tv_write_sig($jsons, $lang) : '';
+    // A failed write is retried once; then the flag only when the EPF or the menu built is another than the failed
+    // attempt (the marker keeps their signature and the retries flagged for it, mel_tv_update). Files matching are
+    // not a failure: the marker goes below.
+    $no_retry = $dirty !== null && $changed && $jsons !== null && $sig !== '' && $dirty['sig'] === $sig &&
+        $dirty['retries'] >= 1;
+    // Only when the files matched: changed files stay for the update_action to write (and save the state after a
+    // successful write, mel_tv_update); a failed write flags again at the next tick (once).
+    if ($jsons !== null && !$changed && $state !== $was && mel_data_dir() !== '')
         mel_write_file($sf, $state);
-    mel_log(sprintf('%s %s: %s; %s, the file %s, %.0f ms', $what, $lang, $asked, $why,
-        $changed ? 'changed (' . implode(', ', $changed) . ')' : 'the same', (microtime(true) - $t0) * 1000));
-    if ($changed)
+    if ($jsons !== null && !$changed && mel_data_dir() !== '' && $dirty !== null)
+    {
+        clearstatcache();
+        if (is_file($df))
+            unlink($df);
+    }
+    // The retry of a failed write flagged, or the content is another than the failed one: the marker knows the retry or
+    // the content it is now about.
+    if ($changed && !$no_retry && $dirty !== null && $jsons !== null && $sig !== '')
+        mel_tv_dirty_write($sig, $dirty['sig'] === $sig ? $dirty['retries'] + 1 : 0);
+    $tail = $changed ? 'changed (' . implode(', ', $changed) . ')' : 'the same';
+    if ($no_retry)
+        $tail .= ', the files not written before, the retry already set, not flagged';
+    mel_log(sprintf('%s %s: %s; %s, the file %s, %.0f ms', $what, $lang, $asked, $why, $tail, (microtime(true) - $t0) * 1000));
+    if ($changed && !$no_retry)
         mel_tv_flag('the timer');
     // The settings saved (the state of the timer has their signature) or another one: the item MELANGE of the top menu
-    // (topmenu.php) wants an action - the update_action does it. Not the chain from here: whether the shell does the
-    // actions of the answer of the timer is not proven.
+    // (topmenu.php) wants an action - the update_action does it. Also when changed files went without the timer flag
+    // (the retry already set): that flag does not call the update_action. Not the chain from here: whether the shell
+    // does the actions of the answer of the timer is not proven.
     else if ($state !== $was && mel_tm_need(mel_tm_want()))
         mel_tv_flag('topmenu');
     return mel_tv_status();
@@ -1053,6 +1215,23 @@ function mel_tv_enter($in)
     if ($a === mel_error_act('cat_outdated'))
         mel_tv_flag('a tile of the file is outdated');
     return $a;
+}
+
+// The input $control of a screen $from of an EPF of the tab "TV" (mel_tv_is_from): ENTER in the EPF (mel_tv_enter),
+// POP UP (mel_tv_menu); "Retry" - nothing (no screen of Melange is under it). The other controls are of the catalog
+// screen, with the tiles of the file (mel_catv_tile_of).
+/**
+ * @param stdClass $in
+ * @param string $control
+ * @return MelAction|null
+ */
+function mel_tv_input($in, $control)
+{
+    if ($control === 'cat_enter')
+        return mel_tv_enter($in);
+    if ($control === 'cat_menu')
+        return mel_tv_menu($in);
+    return null;
 }
 
 // The tab of the EPF $from of one tab ("tv:movie", "tv:series"); '' of tv.json (both) and of any other $from.
@@ -1117,13 +1296,16 @@ function mel_tv_rows_saved($rows, $was, $now)
         $asked = mel_tv_ask($none, $start, MEL_TV_ROWS_S);
         MelTv::$quiet = false;
     }
-    $res = mel_tv_write(mel_catv_lang(), $new);
+    $new = null;
+    $menu = null;
+    $ok = false;
+    $res = mel_tv_write(mel_catv_lang(), $new, false, $menu, $ok);
     $a = $new ? mel_catv_invalidate($new[0]) : null;
     if ($a)
         $a[GuiAction::data][PluginInvalidateFoldersActionData::media_urls] = $new;
     mel_log(sprintf('tv: rows: %d chosen anew with no copy, %d asked; written%s; %s, %.0f ms', count($none), $asked, $res,
         $new ? 'invalidate ' . implode(', ', $new) : 'no invalidate', (mel_now() - $start) * 1000));
-    if (!$a)
+    if (!$a || !$ok)
         mel_tv_flag('the rows chosen');
     return $a;
 }
@@ -1152,16 +1334,22 @@ function mel_tv_menu($in)
     $screen = array_merge(array(mel_catv_strip_menu_item($from, '', $lang)),
         $tab !== '' ? mel_catv_rows_menu_items($hid, $tab, MEL_TV_FROM_PREFIX . $tab, $lang) : array());
     $parts = mel_catv_part_items($from, $lang);
-    $setup = $parts['tab_setup'];
-    unset($parts['tab_setup']);
-    $parts['tv_open'] = array(
+    $tv_open = array(
         GuiMenuItemDef::caption => mel_tr($lang, 'tv_open'),
         GuiMenuItemDef::icon_url => MEL_CATV_ICONS . 'movies_small.png',
         GuiMenuItemDef::action => mel_tv_catalog_act());
-    $parts['tab_setup'] = $setup;
-    $parts['slog'] = mel_slog_menu_item($from, $lang);
+    $out = array();
+    foreach ($parts as $id => $item)
+    {
+        if ($id === 'tab_setup')
+            $out['tv_open'] = $tv_open;
+        $out[$id] = $item;
+    }
+    if (!isset($out['tv_open']))
+        $out['tv_open'] = $tv_open;
+    $out['slog'] = mel_slog_menu_item($from, $lang);
     return array(
         GuiAction::handler_string_id => SHOW_POPUP_MENU_ACTION_ID,
         GuiAction::data => array(ShowPopupMenuActionData::menu_items => mel_catv_menu_join($items, mel_catv_menu_join($screen,
-            array_values($parts)))));
+            array_values($out)))));
 }
