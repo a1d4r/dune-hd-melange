@@ -459,9 +459,10 @@ function mel_wh_ep_visit($w, $arg, &$acc)
 // the disk (mel_lib_place) and the starts chosen in a list (mel_place). The place: the position of the latest record of
 // any supplier or a local file (mel_wh_movie_last, mel_wh_ep_last by the files $fix, or mel_wh_ep_last_lib when $fix is
 // null: a native library record takes its episode by the index); 0 when it is watched - by position (mel_wh_full) or by
-// a mark newer than its end: of the movie (watched_movies.txt), of the episode by the own card (mel_wh_mark_uid) or of
-// the uid of that record (watched_files.txt); a record newer than the mark - its position (watched again). The start: 0
-// when that record is of $key itself (the player offers "Continue" for its uid), else the place.
+// a mark: of the movie (watched_movies.txt) or of the episode by the own card (mel_wh_mark_uid) newer than its end on
+// any firmware, of the uid of that record (watched_files.txt) by mel_wh_mark_on; a record newer than the mark - its
+// position (watched again). The start: 0 when that record is of $key itself (the player offers "Continue" for its uid),
+// else the place.
 // -> array(the start in s, the place in s, the rest of the uid of that record when it is one of ours of this movie or
 // episode of the card ('' another; null no record), why watched: '' not, 'by position', 'marked').
 /**
@@ -484,8 +485,9 @@ function mel_wh_place($hid, $q, $e, $key, $fix = null)
     $set = mel_wh_marked_set();
     $of = $ep ? $set : mel_wh_marked_set('watched_movies.txt');
     $mk = $ep ? mel_wh_mark_uid($hid, $q, $e) : $hid;
-    $mark = max(isset($set[$any[2]]) ? $set[$any[2]] : 0, isset($of[$mk]) ? $of[$mk] : 0);
-    $why = mel_wh_full($any[0], $any[1]) ? 'by position' : ($mark > $any[3] ? 'marked' : '');
+    $mark = isset($set[$any[2]]) ? $set[$any[2]] : 0;
+    $own = isset($of[$mk]) ? $of[$mk] : 0;
+    $why = mel_wh_full($any[0], $any[1]) ? 'by position' : (mel_wh_mark_on($mark, $any[3]) || $own > $any[3] ? 'marked' : '');
     $pos = $why === '' ? intval($any[0]) : 0;
     $u = mel_wh_uid($any[2], $hid);
     $last = $u !== null && $u[0] === $q && $u[1] === $e ? $u[2] : '';
@@ -732,7 +734,8 @@ function mel_wh_end($w)
 // A mark of the uid of a record made at $ts (0: none) counts for the record that ends at $end, as
 // the native: on r25 only if newer (get_file_mark_time), on older firmware at any time. Not by this
 // rule: a mark of the own card (mel_wh_mark_uid: no record has it, no native meaning) counts only if
-// newer than the record of its episode, on any firmware (mel_wh_series_visit); mel_wh_mark_next
+// newer than the record of its episode, on any firmware (mel_wh_series_visit; in mel_wh_place the
+// mark of the own card and the movie mark of watched_movies.txt too, only newer); mel_wh_mark_next
 // takes only the marks of the own card made after the latest record of the series ("> its end");
 // the fallback of mel_wh_resume_ep counts the mark of the uid at any time without wh_len and none
 // with it (the position only).
