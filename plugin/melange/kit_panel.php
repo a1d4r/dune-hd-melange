@@ -706,12 +706,35 @@ function mel_kp_live_act($f)
     return $a;
 }
 
+// The cursor of frame $old in frame $f: the place of its line by the kind and key of the line (the id of an item,
+// '' of all / done), else the nearest line by its old place (kept within the lines of $f).
+/**
+ * @param MelKpFrame $old
+ * @param MelKpFrame $f
+ * @return int
+ */
+function mel_kp_cur($old, $f)
+{
+    $ol = mel_kp_lines($old);
+    $nl = mel_kp_lines($f);
+    $at = isset($ol[$old['cur']]) ? $ol[$old['cur']] : null;
+    if ($at !== null)
+    {
+        foreach ($nl as $k => $l)
+        {
+            if ($l[0] === $at[0] && $l[1] === $at[1])
+                return $k;
+        }
+    }
+    return max(0, min($old['cur'], count($nl) - 1));
+}
+
 // The panel of the screen of owner $owner, open, described anew by it (the call live, «Сбросить»): $d its top panel,
-// each submenu on it that of the item the cursor of the panel under it is on (it opened it), the cursor and the scroll
-// of each kept (within its lines), the checks those of $d; sel_state $sel of the screen from now (its changes and the
-// close give it). -> the change of the panel on screen (the children of kp_pnl, as a build of it whole), the children
-// of kp_dim too when its shade is another; no panel of that owner open, or one of another tag (the panel of $d gone,
-// another put in its place): null.
+// each submenu on it that of the item the cursor of the panel under it is on (it opened it), the cursor of each kept
+// on its line (mel_kp_cur) and the scroll within its lines, the checks those of $d; sel_state $sel of the screen from
+// now (its changes and the close give it). -> the change of the panel on screen (the children of kp_pnl, as a build of
+// it whole), the children of kp_dim too when its shade is another; no panel of that owner open, or one of another tag
+// (the panel of $d gone, another put in its place): null.
 /**
  * @param string $owner
  * @param MelKpDesc $d
@@ -744,7 +767,7 @@ function mel_kp_renew($owner, $d, $sel)
             $d = $p['its'][$id]['menu'];
         }
         $f = mel_kp_frame($d);
-        $f['cur'] = max(0, min($old['cur'], count(mel_kp_lines($f)) - 1));
+        $f['cur'] = mel_kp_cur($old, $f);
         $f['top'] = $old['top'];
         $p = mel_kp_window($f);
         $stack[] = $p;
