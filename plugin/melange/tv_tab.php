@@ -970,8 +970,10 @@ function mel_tv_timer_state($lang)
 function mel_tv_refresh($limit)
 {
     $start = mel_now();
+    MelTv::$quiet = true;
     MelTv::$new_copies = 0;
     MelTv::$expired_copies = 0;
+    $ts = mel_tv_tsr_read();
     $held = !mel_catv_held('TV timer') ? '' : (mel_catv_is_down() ? 'the catalog server down' : 'no internet');
     if ($held !== '')
     {
@@ -983,10 +985,9 @@ function mel_tv_refresh($limit)
         foreach (mel_tv_rows($copy['rows'], Mel::$settings['cat_rows']) as $row)
             if (mel_cat_cache_expired(mel_cat_page_key($row, 0)))
                 MelTv::$expired_copies++;
-        return "$held, nothing asked";
+        MelTv::$quiet = false;
+        return "{$ts}$held, nothing asked";
     }
-    MelTv::$quiet = true;
-    $ts = mel_tv_tsr_read();
     $copy = mel_cat_manifest_copy();
     $rows = $copy['rows'];
     $man = 'manifest fresh';

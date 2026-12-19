@@ -232,9 +232,13 @@ function mel_mlv_kind($sc)
 function mel_mlv_screen($url)
 {
     $urls = array();
+    $re = array();
     foreach (mel_mlv_kinds() as $w => $k)
+    {
         $urls[$k['url']] = $w;
-    if (!preg_match('/^(' . implode('|', array_keys($urls)) . ')(?::(movie|series))?$/D', $url, $m))
+        $re[] = preg_quote($k['url'], '/');
+    }
+    if (!preg_match('/^(' . implode('|', $re) . ')(?::(movie|series))?$/D', $url, $m))
         return null;
     return array($urls[$m[1]], isset($m[2]) ? $m[2] : '');
 }
