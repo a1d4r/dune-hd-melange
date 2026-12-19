@@ -263,6 +263,7 @@ function mel_play($st, $r, $pos, $ts = null, $lazy = false, $pre = null, $from =
     if (!$ts && !$pre)
         $r = mel_row_pick($r, mel_main_svc($mv, $r));
     $url = $ts ? $ts['url'] : $r['url'];
+    // The playback mode, not aio_mode (MEL_MODE_DEBRID): 'debrid' or 'ts'.
     $mode = $ts ? 'ts' : 'debrid';
     // A Debrid placeholder video (not cached, a limit), linked, would put
     // its progress on the card: it is not played at all. A redirect to the

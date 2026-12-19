@@ -5,7 +5,7 @@ import type { CatRow } from "../src/api";
 import { DATA, ID } from "../src/dom";
 import { start } from "../src/init";
 import { readFileSync } from "fs";
-import { byGroups, chosenKeys, OWN, ownAt, ownKey } from "../src/rows";
+import { byGroups, chosenKeys, OWN, ownAt, ownKey, rowsField } from "../src/rows";
 import { cleanup, flush, HANG, json, later, lines, NET, open, type Page, type Reply, TOKEN } from "./harness";
 
 afterEach(cleanup);
@@ -101,6 +101,32 @@ const GROUP_CASES: { name: string; rows: [string, string][]; want: string[] }[] 
 describe("the rule of the groups, as mel_cat_by_groups (groups.json)", () => {
   test.each(GROUP_CASES.map((c) => [c.name, c] as const))("%s", (_name, c) => {
     expect(byGroups(c.rows.map(([key, group]) => ({ key, group })))).toEqual(c.want);
+  });
+});
+
+describe("the field cat_rows when changed (rowsField)", () => {
+  const chosen = { movie: ["movie/@continue", "movie/a", "movie/c"], series: ["series/@mylist"] };
+  test("each tab in order, then the hidden rows of Melange with :off; the row of TorrServer is hidden with No torrents only if it was in the field", () => {
+    expect(rowsField(chosen, new Set(), false)).toBe(
+      "movie/@continue movie/a movie/c movie/@mylist:off movie/@disk:off movie/@torrserver:off " +
+        "series/@mylist series/@continue:off series/@disk:off series/@torrserver:off",
+    );
+    expect(rowsField(chosen, new Set(), true)).toBe(
+      "movie/@continue movie/a movie/c movie/@mylist:off movie/@disk:off " +
+        "series/@mylist series/@continue:off series/@disk:off",
+    );
+  });
+
+  test("No torrents: the TorrServer key stays only where it was in the field; shown in a tab, it stays in its place", () => {
+    expect(rowsField(chosen, new Set(["series/@torrserver"]), true)).toBe(
+      "movie/@continue movie/a movie/c movie/@mylist:off movie/@disk:off " +
+        "series/@mylist series/@continue:off series/@disk:off series/@torrserver:off",
+    );
+    const shown = { movie: ["movie/@continue", "movie/@torrserver", "movie/a"], series: [] as string[] };
+    expect(rowsField(shown, new Set(), true)).toBe(
+      "movie/@continue movie/@torrserver movie/a movie/@mylist:off movie/@disk:off " +
+        "series/@continue:off series/@mylist:off series/@disk:off",
+    );
   });
 });
 
@@ -681,9 +707,9 @@ describe("the rows of Melange: Continue, Favorites, On disk, On TorrServer", () 
     FAVORITES = 1,
     DISK = 2,
     TORRSERVER = 3;
-  // "Running torrents" of the page: "No torrents" (nt2) or "Allow" (nt1); happy-dom leaves the other one checked.
+  // "Running torrents" of the page: "No torrents" (ntdeny) or "Allow" (ntallow); happy-dom leaves the other one checked.
   function noTorrents(page: Page, on: boolean): void {
-    const [allow, none] = ["nt1", "nt2"].map((id) => page.doc.getElementById(id) as HTMLInputElement);
+    const [allow, none] = ["ntallow", "ntdeny"].map((id) => page.doc.getElementById(id) as HTMLInputElement);
     allow!.checked = !on;
     none!.checked = on;
     (on ? none! : allow!).dispatchEvent(new page.win.Event("change", { bubbles: true }) as unknown as Event);
@@ -771,6 +797,15 @@ describe("the rows of Melange: Continue, Favorites, On disk, On TorrServer", () 
     expect(groupCheck(page, "C").checked).toBe(true);
     expect(lines(page.el(ID.saveResult))).toEqual([["warn", page.init.i18n.rowsLastMovie]]);
     expect(value(page)).toBe("movie/c");
+  });
+
+  test("the keys of the field are snapshotted at load: a key written by a change does not stay after No torrents", async () => {
+    const page = await opened(LIST);
+    click(page, groupCheck(page, "B"));
+    expect(value(page)).toBe(withOwn("movie/a movie/c movie/b", "series/a"));
+    noTorrents(page, true);
+    click(page, groupCheck(page, "C"));
+    expect(value(page)).toBe("movie/@continue movie/@mylist movie/@disk movie/a movie/b " + ON("series") + " series/a");
   });
 
   test("No torrents: TorrServer gone from Melange rows and Shown, its key as it was; Allow: back", async () => {

@@ -110,6 +110,12 @@
 // a path or eval. stderr (dune_apk_cgi_err.log) gets reasons, never values.
 // PHP 5.3 syntax; php-cgi has no date.timezone: dates only in the log of the
 // page and the downloads, after date_default_timezone_set('UTC').
+//
+// Classes x* of the page (settings.css), used in form.php and home.php - the answers of the radios at the top of
+// the form: xd, xp, xo, xl - Debrid, Торренты, the own config, Lampac; xm - both made (Debrid or Торренты);
+// xr - not Lampac; xt - not Торренты (of the cards of "No torrents" on #adv too); xa - not with "No torrents"
+// (hidden with it); xn - only with it; xh - hidden with "No torrents" in effect (#home: TorrServer and downloads,
+// Debrid or the own config).
 
 require dirname(dirname(__FILE__)) . '/common.php';
 require dirname(dirname(__FILE__)) . '/net.php';

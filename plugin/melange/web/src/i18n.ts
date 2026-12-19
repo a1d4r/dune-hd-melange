@@ -63,7 +63,7 @@ export const TEXT_KEYS = [
   "needAddress",
   "viaTs",
   "tsDune",
-  "tsSpare",
+  "tsOptional",
   "noServers",
   // The line of the AIOStreams server: own one without the host of an address.
   "ownAioServer",
