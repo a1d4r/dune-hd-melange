@@ -17,7 +17,8 @@
 // The works come light (meta/person) with the first page of the movies in full metas; the next pages (aiom.person,
 // mel_cm_person_more) are asked by the timer of the screen alone, one a tick (mel_pp_due, mel_pp_more), never by a key:
 // the cells of the shelf and the head of the work in focus anew in place, the focus where it was.
-// The place of the focus: in MelPp and in sel_state.
+// The place of the focus: in MelPp and in sel_state. Each screen of a person has its number (d of the place, in sel_state
+// too) and its works drawn by it in memory: the same person twice in the stack keeps the works of each screen apart.
 // Needs view_card.php, view_card_kit.php, view_card_rows_kit.php, card_more.php, view_catalog.php, kit.php, main.php.
 // PHP 5.3.6, firmware API only. Types in the PHPDoc: phpstan-types.neon of the repository.
 
@@ -30,19 +31,22 @@ define('MEL_PP_TICK_MS', 100);
 define('MEL_PP_RETRY_MS', 2000);
 // The biography in the head: BIO_LINES lines at most (the name and they as high as the photo).
 define('MEL_PP_BIO_LINES', 8);
+// The screens of a person whose works drawn are kept, the oldest drawn goes (its keys then go by the works the filter shows).
+define('MEL_PP_SCREENS', 4);
 
 class MelPp
 {
     // tmdb => what the row knew (name, photo, job: the profession in the language of the screen),
-    // lang (of play_action), ui, pos (the place, mel_pp_pos), err ('' none yet, later, none),
-    // tries of the timer and drawn: the works of the screen drawn last (mel_pp_work_key, in order;
-    // null: none drawn). Memory of php_server only.
+    // lang (of play_action), ui, pos (the place, mel_pp_parse), err ('' none yet, later, none),
+    // tries of the timer and drawn: of each screen (d of its place) the works it drew last (mel_pp_work_key, in order;
+    // a screen not there: none drawn). Memory of php_server only.
     /** @var array<string, MelPpEntry> */
     public static $people = array();
 }
 
 // ENTER on person $p of the row (an id of TMDB) with the profession $job the row shows: kept, its
-// screen opened on the head (no cell in focus); no network here.
+// screen opened on the head (no cell in focus), a new number of the screen (the works drawn by the screens of the person
+// in the stack kept); no network here.
 /**
  * @param MelCardCredit $p
  * @param string $job
@@ -52,8 +56,11 @@ class MelPp
  */
 function mel_pp_open($p, $job, $lang, $ui)
 {
+    $was = isset(MelPp::$people[$p['tmdb']]) ? MelPp::$people[$p['tmdb']] : null;
+    $drawn = $was ? $was['drawn'] : array();
+    $d = $was ? max(array_merge(array($was['pos']['d']), array_keys($drawn))) + 1 : 0;
     mel_pp_keep($p['tmdb'], array('name' => $p['name'], 'photo' => $p['photo'], 'job' => $job, 'lang' => $lang, 'ui' => $ui,
-        'pos' => array('z' => 'head', 'k' => 0, 'r' => array()), 'err' => '', 'tries' => 0, 'drawn' => null));
+        'pos' => array('z' => 'head', 'k' => 0, 'r' => array(), 'd' => $d), 'err' => '', 'tries' => 0, 'drawn' => $drawn));
     mel_log("card: person tmdb:{$p['tmdb']} opened");
     return array(
         GuiAction::handler_string_id => PLUGIN_OPEN_FOLDER_ACTION_ID,
@@ -101,8 +108,40 @@ function mel_pp_entry($tmdb)
         return MelPp::$people[$tmdb];
     $ui = mel_catv_ui_lang();
     $e = array('name' => '', 'photo' => '', 'job' => '', 'lang' => mel_catv_lang(), 'ui' => $ui,
-        'pos' => array('z' => 'head', 'k' => 0, 'r' => array()), 'err' => '', 'tries' => 0, 'drawn' => null);
+        'pos' => array('z' => 'head', 'k' => 0, 'r' => array(), 'd' => 0), 'err' => '', 'tries' => 0, 'drawn' => array());
     mel_pp_keep($tmdb, $e);
+    return $e;
+}
+
+// The works drawn by the screen of place $pos of person $e (mel_pp_work_key, in order), null: none (php_server restarted,
+// the screen gone of MEL_PP_SCREENS).
+/**
+ * @param MelPpEntry $e
+ * @param MelPpPos $pos
+ * @return list<string>|null
+ */
+function mel_pp_drawn_of($e, $pos)
+{
+    return isset($e['drawn'][$pos['d']]) ? $e['drawn'][$pos['d']] : null;
+}
+
+// Person $e with works $drawn of its screen $d (null: none drawn), the newest drawn; MEL_PP_SCREENS kept.
+/**
+ * @param MelPpEntry $e
+ * @param int $d
+ * @param list<string>|null $drawn
+ * @return MelPpEntry
+ */
+function mel_pp_drawn_put($e, $d, $drawn)
+{
+    unset($e['drawn'][$d]);
+    if ($drawn !== null)
+        $e['drawn'][$d] = $drawn;
+    while (count($e['drawn']) > MEL_PP_SCREENS)
+    {
+        reset($e['drawn']);
+        unset($e['drawn'][key($e['drawn'])]);
+    }
     return $e;
 }
 
@@ -272,7 +311,7 @@ function mel_pp_shelf_id($w)
 }
 
 // The shelves of works in their order, the movies "m", then the series "t": the id of the shelf => the key of its
-// label; one map for the shelves (mel_pp_shelves), the place (mel_pp_pos) and the order of the works (mel_pp_person).
+// label; one map for the shelves (mel_pp_shelves), the place (mel_pp_parse) and the order of the works (mel_pp_person).
 /**
  * @return array<string, string>
  */
@@ -381,20 +420,20 @@ function mel_pp_shelf_of($l, $k)
     return 0;
 }
 
-// sel_state -> the place: z "head" the first screen (no cell in focus), "w" the shelves (a screen with none: "head"),
-// k the work (an index of the works drawn; kept in both), r the work last in focus on each shelf left (the id of the
-// shelf => the work: the form of r of the card, the value a work k, not a cell of the strip), o the cell at the left
-// slot of each shelf as drawn (by its id; mel_pp_offs). r and o in sel_state too: the same person twice in the stack -
-// the memory is one - keeps each its own (back to the screen under, the shell shows it as left, no get_folder_view). A
-// field missing or of a wrong type: that of the last place, of r and o each shelf alone (mel_oc_place; the key after
-// get_folder_view may bring the sel_state of before it); out of the screen: clamped (no works yet: kept).
+// sel_state -> the place, not yet fitted to a layout (mel_pp_fit): z "head" the first screen (no cell in focus), "w" the
+// shelves, k the work (an index of the works drawn; kept in both), r the work last in focus on each shelf left (the id
+// of the shelf => the work: the form of r of the card, the value a work k, not a cell of the strip), o the cell at the
+// left slot of each shelf as drawn (by its id; mel_pp_offs), d the number of the screen (its works drawn,
+// mel_pp_drawn_of). r, o and d in sel_state too: the same person twice in the stack - the memory is one - keeps each its
+// own (back to the screen under, the shell shows it as left, no get_folder_view). A field missing or of a wrong type:
+// that of the last place, of r and o each shelf alone (mel_oc_place; the key after get_folder_view may bring the
+// sel_state of before it).
 /**
  * @param MelPpEntry $e
- * @param MelPpLayout $l
  * @param mixed $raw
  * @return MelPpPos
  */
-function mel_pp_pos($e, $l, $raw)
+function mel_pp_parse($e, $raw)
 {
     $j = is_string($raw) ? json_decode($raw, true) : null;
     if (!is_array($j))
@@ -402,6 +441,7 @@ function mel_pp_pos($e, $l, $raw)
     $last = $e['pos'];
     $z = isset($j['z']) && is_string($j['z']) ? $j['z'] : $last['z'];
     $k = isset($j['k']) && is_int($j['k']) ? $j['k'] : $last['k'];
+    $d = isset($j['d']) && is_int($j['d']) ? $j['d'] : $last['d'];
     $src = isset($j['r']) && is_array($j['r']) ? $j['r'] : array();
     $so = isset($j['o']) && is_array($j['o']) ? $j['o'] : array();
     $r = array();
@@ -416,15 +456,38 @@ function mel_pp_pos($e, $l, $raw)
         if ($oi !== null)
             $o[$id] = $oi;
     }
-    if ($z !== 'w' || !$l['shelves'])
-        $z = 'head';
+    return array('z' => $z, 'k' => $k, 'r' => $r, 'o' => $o, 'd' => $d);
+}
+
+// Place $pos fitted to layout $l: z not "w" or a screen with no shelves - "head"; the work clamped (mel_pp_clamp).
+/**
+ * @param MelPpPos $pos
+ * @param MelPpLayout $l
+ * @return MelPpPos
+ */
+function mel_pp_fit($pos, $l)
+{
+    if ($pos['z'] !== 'w' || !$l['shelves'])
+        $pos['z'] = 'head';
     $n = 0;
     foreach ($l['shelves'] as $sh)
         $n += count($sh['ix']);
-    // No works yet (the person asked again): the work kept for when they come.
+    return mel_pp_clamp($pos, $n);
+}
+
+// Place $pos with its work k in $n works (no works yet - the person asked again: the work kept for when they come), not
+// under 0.
+/**
+ * @param MelPpPos $pos
+ * @param int $n
+ * @return MelPpPos
+ */
+function mel_pp_clamp($pos, $n)
+{
     if ($n > 0)
-        $k = min($n - 1, $k);
-    return array('z' => $z, 'k' => max(0, $k), 'r' => $r, 'o' => $o);
+        $pos['k'] = min($n - 1, $pos['k']);
+    $pos['k'] = max(0, $pos['k']);
+    return $pos;
 }
 
 /**
@@ -438,7 +501,8 @@ function mel_pp_state($pos)
     // By the shelves: one place, one string; an object even with none, as the card has it.
     ksort($r);
     ksort($o);
-    return strval(json_encode(array('z' => $pos['z'], 'k' => $pos['k'], 'r' => (object) $r, 'o' => (object) $o)));
+    return strval(json_encode(array('z' => $pos['z'], 'k' => $pos['k'], 'r' => (object) $r, 'o' => (object) $o,
+        'd' => $pos['d'])));
 }
 
 // Shelf $s of layout $l at place $pos: its cell in focus (the work of the place on it; another shelf: the one last in
@@ -723,23 +787,23 @@ function mel_pp_work_key($w)
     return $w['tile']['type'] . ':' . mel_cm_id($w['tile']);
 }
 
-// The person of TMDB $tmdb from memory only (mel_cm_more_get), or null. Its works: for the view ($e null) those the
-// filter shows now (mel_cm_person_shown: hidden, the age), in the order of the shelves (mel_pp_shelf_keys); for
-// the keys of screen $e those it drew ($e['drawn']), so a change of the filter on the phone since (the screen is not
-// drawn anew by it) leaves LEFT, RIGHT and ENTER on the works drawn. None drawn (php_server restarted): those the
-// filter shows.
+// The person of TMDB $tmdb from memory only (mel_cm_more_get), or null. Its works: for the view ($drawn null) those
+// the filter shows now (mel_cm_person_shown: hidden, the age), in the order of the shelves (mel_pp_shelf_keys); for
+// the keys of a screen those it drew ($drawn, mel_pp_drawn_of), so a change of the filter on the phone since (the
+// screen is not drawn anew by it) leaves LEFT, RIGHT and ENTER on the works drawn. None drawn (php_server restarted):
+// those the filter shows.
 /**
  * @param string $tmdb
- * @param MelPpEntry|null $e
+ * @param list<string>|null $drawn
  * @return MelCmPerson|null
  */
-function mel_pp_person($tmdb, $e = null)
+function mel_pp_person($tmdb, $drawn = null)
 {
     /** @var MelCmPerson|null $p */
     $p = mel_cm_more_get('person', "tmdb:$tmdb");
     if (!$p)
         return null;
-    if ($e === null || $e['drawn'] === null)
+    if ($drawn === null)
     {
         // In the order of the shelves (mel_pp_shelf_keys): the first work is that of the first shelf.
         $p = mel_cm_person_shown($p);
@@ -755,7 +819,7 @@ function mel_pp_person($tmdb, $e = null)
     foreach ($p['works'] as $w)
         $by[mel_pp_work_key($w)] = $w;
     $works = array();
-    foreach ($e['drawn'] as $k)
+    foreach ($drawn as $k)
     {
         if (isset($by[$k]))
             $works[] = $by[$k];
@@ -782,33 +846,19 @@ function mel_pp_folder_view($media_url, $sel_state)
     $p = mel_pp_person($tmdb);
     $l = mel_pp_layout($e, $p);
     $drawn = $p ? array_map('mel_pp_work_key', $p['works']) : null;
-    $pos = mel_pp_pos($e, $l, $sel_state);
-    // Other works than those drawn last (the filter hides some now): the place on the same works (mel_pp_remap).
-    if ($drawn !== null && $e['drawn'] !== null && $drawn !== $e['drawn'])
-    {
-        // The place as it was, clamped to the works drawn then (one shelf of them all: only their count matters).
-        $was = mel_pp_pos($e, array_merge($l, array('shelves' => array(array('id' => 'w', 'key' => 'person_works',
-            'ix' => array_keys($e['drawn']))))), $sel_state);
-        $pos = mel_pp_pos($e, $l, mel_pp_state(mel_pp_remap($was, $e['drawn'], $drawn)));
-    }
-    $pos = mel_pp_offs($l, $pos);
+    $pos = mel_pp_parse($e, $sel_state);
+    $was = mel_pp_drawn_of($e, $pos);
+    // Other works than this screen drew last (the filter hides some now): the place on the same works (mel_pp_remap),
+    // as it was clamped to the works drawn then.
+    if ($drawn !== null && $was !== null && $drawn !== $was)
+        $pos = mel_pp_remap(mel_pp_clamp($pos, count($was)), $was, $drawn);
+    $pos = mel_pp_offs($l, mel_pp_fit($pos, $l));
     $e['pos'] = $pos;
-    $e['drawn'] = $drawn;
+    $e = mel_pp_drawn_put($e, $pos['d'], $drawn);
     mel_pp_put($tmdb, $e);
     mel_log("card: person tmdb:$tmdb: screen, {$l['state']}, " . ($p ? count($p['works']) : 0) .
         " works, at {$pos['z']}, work {$pos['k']}");
-    $acts = mel_pp_acts($tmdb, '');
-    $timer = null;
-    if ($l['state'] === 'wait')
-    {
-        $acts = mel_pp_acts($tmdb, 'person_load');
-        $timer = array(GuiTimerDef::delay_ms => $e['tries'] > 0 ? MEL_PP_RETRY_MS : MEL_PP_TICK_MS);
-    }
-    else if (mel_pp_due($p, $l, $pos) !== null)
-    {
-        $acts = mel_pp_acts($tmdb, 'person_more');
-        $timer = array(GuiTimerDef::delay_ms => MEL_PP_TICK_MS);
-    }
+    list($acts, $timer) = mel_pp_acts($tmdb, $e, $p, $l, $pos);
     return array(
         PluginFolderView::multiple_views_supported => false,
         PluginFolderView::archive => null,
@@ -821,14 +871,12 @@ function mel_pp_folder_view($media_url, $sel_state)
             PluginGCompsFolderView::timer => $timer));
 }
 
-// The actions of the screen of person $tmdb: the keys (mel_pp_input) and, $tick not '', the timer of that control
-// (person_load: the person asked; person_more: a page of its works).
+// The keys of the screen of person $tmdb (mel_pp_input).
 /**
  * @param string $tmdb
- * @param string $tick
  * @return array<string, MelAction>
  */
-function mel_pp_acts($tmdb, $tick)
+function mel_pp_keys($tmdb)
 {
     // u names the owner of the overlay of the screen (mel_pp_scr): the gate of kit_ovl.php knows its keys by it.
     $k = array('t' => $tmdb, 'u' => "person:$tmdb");
@@ -840,14 +888,43 @@ function mel_pp_acts($tmdb, $tick)
         GUI_EVENT_KEY_ENTER => mel_input('person_enter', $k),
         GUI_EVENT_KEY_INFO => mel_input('person_info', $k),
         GUI_EVENT_KEY_POPUP_MENU => mel_input('person_menu', $k)) + mel_egg_acts();
-    if ($tick !== '')
-        $acts[GUI_EVENT_TIMER] = mel_input($tick, $k);
     return $acts;
+}
+
+// The action map of the screen of person $tmdb ($e in memory, $p as drawn, layout $l, place $pos) and its timer (null
+// none): the keys (mel_pp_keys) and the timer of person_load while the person is asked (the first try at once, the next
+// RETRY_MS later), else of person_more when a page of the works is due (mel_pp_due).
+/**
+ * @param string $tmdb
+ * @param MelPpEntry $e
+ * @param MelCmPerson|null $p
+ * @param MelPpLayout $l
+ * @param MelPpPos $pos
+ * @return array{array<string, MelAction>, array<string, int>|null}
+ */
+function mel_pp_acts($tmdb, $e, $p, $l, $pos)
+{
+    $acts = mel_pp_keys($tmdb);
+    $tick = '';
+    $timer = null;
+    if ($l['state'] === 'wait')
+    {
+        $tick = 'person_load';
+        $timer = array(GuiTimerDef::delay_ms => $e['tries'] > 0 ? MEL_PP_RETRY_MS : MEL_PP_TICK_MS);
+    }
+    else if (mel_pp_due($p, $l, $pos) !== null)
+    {
+        $tick = 'person_more';
+        $timer = array(GuiTimerDef::delay_ms => MEL_PP_TICK_MS);
+    }
+    if ($tick !== '')
+        $acts[GUI_EVENT_TIMER] = mel_input($tick, array('t' => $tmdb, 'u' => "person:$tmdb"));
+    return array($acts, $timer);
 }
 
 // Place $pos in the works drawn $old (mel_pp_work_key, in order) as a place in works $new: the work in focus and the one
 // last in focus on each shelf (r) the same work in $new; one not there (the filter hides it now) - the next of its shelf
-// there, else the one before it; none of its shelf left: the index as it was (mel_pp_pos clamps it).
+// there, else the one before it; none of its shelf left: the index as it was (mel_pp_fit clamps it).
 /**
  * @param MelPpPos $pos
  * @param list<string> $old
@@ -909,22 +986,27 @@ function mel_pp_due($p, $l, $pos)
     return null;
 }
 
-// The timer again on the screen of person $tmdb for the next page due (change_behaviour: the actions whole, the keys
-// Fav and search with them - mel_screen_key_acts).
+// The timer again on the screen of person $tmdb ($e, $p, layout $l, place $pos) when one is due there (mel_pp_acts: the
+// next page of the works): change_behaviour, the actions whole, the keys Fav and search with them - mel_screen_key_acts.
+// -> null: none due.
 /**
  * @param string $tmdb
- * @return MelAction
+ * @param MelPpEntry $e
+ * @param MelCmPerson $p
+ * @param MelPpLayout $l
+ * @param MelPpPos $pos
+ * @return MelAction|null
  */
-function mel_pp_more_timer($tmdb)
+function mel_pp_more_timer($tmdb, $e, $p, $l, $pos)
 {
-    return mel_ovl_behaviour(mel_pp_acts($tmdb, 'person_more') + mel_screen_key_acts("person:$tmdb"),
-        array(GuiTimerDef::delay_ms => MEL_PP_TICK_MS), null);
+    list($acts, $timer) = mel_pp_acts($tmdb, $e, $p, $l, $pos);
+    return $timer === null ? null : mel_ovl_behaviour($acts + mel_screen_key_acts("person:$tmdb"), $timer, null);
 }
 
 // person_more, the timer of the screen of person $tmdb ($e in memory, $p as drawn, layout $l, place $pos): the page due
 // (mel_pp_due) asked, MEL_CM_ROW_LIMIT s at most; then in place, the focus not moved: the cells of the window of the shelf
-// of its type (the tiles full, the titles as they came; a work the filter hides now stays drawn - ENTER on it draws the
-// screen anew), the head and the background of the work in focus when it is of the page; the count of the shelf and the
+// of its type whose work the page changed (the work whole: the tiles full, the titles as they came, the episodes of the
+// year; a work the filter hides now stays drawn - ENTER on it draws the screen anew), the head and the background of the work in focus when it is of the page; the count of the shelf and the
 // works hidden at the next view. Another page due: the timer again (mel_pp_more_timer). -> null: none due.
 /**
  * @param string $tmdb
@@ -940,9 +1022,13 @@ function mel_pp_more($tmdb, $e, $p, $l, $pos)
     if ($due === null)
         return null;
     list($type, $n) = $due;
-    if (!mel_cm_person_more($tmdb, $type, $n, MEL_CM_ROW_LIMIT) || !($np = mel_pp_person($tmdb, $e)))
+    if (!mel_cm_person_more($tmdb, $type, $n, MEL_CM_ROW_LIMIT) || !($np = mel_pp_person($tmdb, mel_pp_drawn_of($e, $pos))))
         return null;
     $l = mel_pp_layout($e, $np);
+    // The works as drawn before the page, by their keys: a cell of a work the page left as it was is not drawn anew.
+    $old = array();
+    foreach ($p['works'] as $w)
+        $old[mel_pp_work_key($w)] = $w;
     $ch = array();
     mel_lib_tile_start();
     foreach ($l['shelves'] as $si => $sh)
@@ -952,28 +1038,30 @@ function mel_pp_more($tmdb, $e, $p, $l, $pos)
         $s = $l['strips'][$sh['id']];
         $at = mel_pp_strip_at($l, $pos, $si);
         list($lo, $hi) = mel_oc_win($s, $at['off']);
-        foreach (mel_pp_cells($e, $np, $sh, $lo, $hi, $at['i'], $at['on']) as $i => $it)
+        for ($i = $lo; $i <= $hi; $i++)
         {
+            if (isset($sh['ix'][$i]))
+            {
+                $w = $np['works'][$sh['ix'][$i]];
+                $wk = mel_pp_work_key($w);
+                if (isset($old[$wk]) && $old[$wk] === $w)
+                    continue;
+            }
             $id = MelKit::strip_cell_id($s, $i);
-            $ch[] = mel_gc_change($id, null, GCOMP_TRANSITION_NONE, MelKit::kids(MelKit::strip_cells($s, array($i => $it)),
-                $id));
+            $ch[] = mel_gc_change($id, null, GCOMP_TRANSITION_NONE, MelKit::kids(MelKit::strip_cells($s,
+                mel_pp_cells($e, $np, $sh, $i, $i, $at['i'], $at['on'])), $id));
         }
     }
-    $ot = mel_pp_tile($p, $pos);
     $nt = mel_pp_tile($np, $pos);
-    if ($nt !== null && $nt !== $ot)
-    {
-        $ch = array_merge($ch, mel_oc_ri_changes($nt, $e['ui']));
-        $bg = mel_oc_tile_bg($nt);
-        if ($bg !== mel_oc_tile_bg($ot))
-            $ch[] = mel_gc_change('bg', null, GCOMP_TRANSITION_NONE, $bg);
-    }
+    if ($nt !== null)
+        $ch = array_merge($ch, mel_pp_work_changes(mel_pp_tile($p, $pos), $nt, $e['ui']));
     $d = array(
         ChangeGCompsActionData::change_defs => $ch,
         ChangeGCompsActionData::num_steps => MEL_GC_STEPS,
         ChangeGCompsActionData::sel_state => mel_pp_state($pos));
-    if (mel_pp_due($np, $l, $pos) !== null)
-        $d[ChangeGCompsActionData::post_action] = mel_pp_more_timer($tmdb);
+    $more = mel_pp_more_timer($tmdb, $e, $np, $l, $pos);
+    if ($more !== null)
+        $d[ChangeGCompsActionData::post_action] = $more;
     return array(GuiAction::handler_string_id => CHANGE_GCOMPS_ACTION_ID, GuiAction::data => $d);
 }
 
@@ -1062,33 +1150,46 @@ function mel_pp_changes($e, $p, $l, $old, $new)
     }
     $ot = mel_pp_tile($p, $old);
     $nt = mel_pp_tile($p, $new);
-    if ($nt !== $ot)
-    {
-        $ch = array_merge($ch, mel_oc_ri_changes($nt, $e['ui']));
-        $bg = mel_oc_tile_bg($nt);
-        if ($bg !== mel_oc_tile_bg($ot))
-            $ch[] = mel_gc_change('bg', null, GCOMP_TRANSITION_NONE, $bg);
-    }
+    $ch = array_merge($ch, mel_pp_work_changes($ot, $nt, $e['ui']));
     if (($nt === null) !== ($ot === null))
         $ch[] = mel_gc_change('first', null, GCOMP_TRANSITION_NONE, mel_pp_first($e, $p, $l, $new));
     return $ch;
 }
 
-// The record of the screen of person $tmdb ($p, layout $l) at place $pos for its overlay (MelOvlScreen, kit_ovl.php):
+// The changes of the head of the work in focus from tile $ot to $nt (null: none, the first screen), language $ui: none
+// for the same tile, else its head (mel_oc_ri_changes) and its background when another (mel_oc_tile_bg).
+/**
+ * @param MelCatTile|null $ot
+ * @param MelCatTile|null $nt
+ * @param string $ui
+ * @return list<MelGcChange>
+ */
+function mel_pp_work_changes($ot, $nt, $ui)
+{
+    if ($nt === $ot)
+        return array();
+    $ch = mel_oc_ri_changes($nt, $ui);
+    $bg = mel_oc_tile_bg($nt);
+    if ($bg !== mel_oc_tile_bg($ot))
+        $ch[] = mel_gc_change('bg', null, GCOMP_TRANSITION_NONE, $bg);
+    return $ch;
+}
+
+// The record of the screen of person $tmdb ($e, $p, layout $l) at place $pos for its overlay (MelOvlScreen, kit_ovl.php):
 // owner its media_url (u of its keys), its keys with the timer of a page of the works when one is due there (as
 // mel_pp_more_timer), the shade dim_strong (as the own card, mel_oc_scr_of).
 /**
  * @param string $tmdb
+ * @param MelPpEntry $e
  * @param MelCmPerson $p
  * @param MelPpLayout $l
  * @param MelPpPos $pos
  * @return MelOvlScreen
  */
-function mel_pp_scr($tmdb, $p, $l, $pos)
+function mel_pp_scr($tmdb, $e, $p, $l, $pos)
 {
-    $due = mel_pp_due($p, $l, $pos) !== null;
-    return array('owner' => "person:$tmdb", 'map' => mel_pp_acts($tmdb, $due ? 'person_more' : '') +
-        mel_screen_key_acts("person:$tmdb"), 'timer' => $due ? array(GuiTimerDef::delay_ms => MEL_PP_TICK_MS) : null,
+    list($acts, $timer) = mel_pp_acts($tmdb, $e, $p, $l, $pos);
+    return array('owner' => "person:$tmdb", 'map' => $acts + mel_screen_key_acts("person:$tmdb"), 'timer' => $timer,
         'sel' => mel_pp_state($pos), 'dim' => 'dim_strong');
 }
 
@@ -1122,7 +1223,7 @@ function mel_pp_info($tmdb, $e, $p, $l, $pos)
     }
     else
         return null;
-    return mel_oc_text_show(mel_pp_scr($tmdb, $p, $l, $pos), $tw, "card: person tmdb:$tmdb: INFO, $log");
+    return mel_oc_text_show(mel_pp_scr($tmdb, $e, $p, $l, $pos), $tw, "card: person tmdb:$tmdb: INFO, $log");
 }
 
 // person_menu (MENU of the page of a person): the popup menu of "Settings" alone.
@@ -1163,9 +1264,10 @@ function mel_pp_input($in, $control)
     if ($tmdb === '')
         return null;
     $e = mel_pp_entry($tmdb);
-    $p = mel_pp_person($tmdb, $e);
+    $pos = mel_pp_parse($e, isset($in->parent_sel_state) ? $in->parent_sel_state : null);
+    $p = mel_pp_person($tmdb, mel_pp_drawn_of($e, $pos));
     $l = mel_pp_layout($e, $p);
-    $pos = mel_pp_pos($e, $l, isset($in->parent_sel_state) ? $in->parent_sel_state : null);
+    $pos = mel_pp_fit($pos, $l);
     $e['pos'] = $pos;
     mel_pp_put($tmdb, $e);
     if ($control === 'person_load' || $l['state'] === 'wait')
@@ -1219,7 +1321,8 @@ function mel_pp_input($in, $control)
             mel_pp_shelf_of($l, $new['k']) === mel_pp_shelf_of($l, $pos['k']) ? MEL_OC_ROW_STEPS : MEL_GC_STEPS,
         ChangeGCompsActionData::sel_state => mel_pp_state($new));
     // A page due at the new place (the focus at skip+10, first on "Сериалы"): asked by the timer, not here.
-    if (mel_pp_due($p, $l, $new) !== null)
-        $d[ChangeGCompsActionData::post_action] = mel_pp_more_timer($tmdb);
+    $more = mel_pp_more_timer($tmdb, $e, $p, $l, $new);
+    if ($more !== null)
+        $d[ChangeGCompsActionData::post_action] = $more;
     return array(GuiAction::handler_string_id => CHANGE_GCOMPS_ACTION_ID, GuiAction::data => $d);
 }
