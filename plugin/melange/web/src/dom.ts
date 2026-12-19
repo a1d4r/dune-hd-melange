@@ -202,11 +202,13 @@ export const CLS = {
   link: "lnk",
   // The value on the right of a row (a speed).
   rowValue: "rv",
-  // The tests of the services (speedsrv.ts, made by the script): the list while one goes, "Other servers" of TorBox
-  // (not "srv": that is a server block), the list of Real-Debrid under its plate.
+  // The tests of the services (tb.ts, rd.ts over speedtest.ts, made by the script): the list while one goes, "Other
+  // servers" of TorBox (not "srv": that is a server block), the list of Real-Debrid under its plate, the box of the
+  // answer of a speed test (made by PHP; the margin of its .state plate).
   runList: "run",
   others: "oth",
   gap: "mt",
+  speedOut: "out",
 } as const;
 
 // The data- attributes the page has for the script.
@@ -339,6 +341,11 @@ export function query<E extends Element = HTMLElement>(root: ParentNode, selecto
   const el = root.querySelector<E>(selector);
   if (!el) throw new Error("settings: no " + selector);
   return el;
+}
+
+// The title of the screen id: its h2 (the link back to it).
+export function screenTitle(doc: Document, id: string): string {
+  return query(byId(doc, id), "h2").textContent || "";
 }
 
 export function checkedRadio(form: HTMLFormElement, name: string): HTMLInputElement | null {

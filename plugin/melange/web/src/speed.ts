@@ -1,15 +1,19 @@
 // "Internet speed" (#speed): the tests of Yandex Internetometer, TorBox and Real-Debrid. The Dune downloads (a=cdn_speed,
 // lib/speed.php), the page shows. One test at a time, its requests in turn; it goes on off its screen and through a save
 // (the settings are not of it), a 403 stops it. Its answer is on its screen and in its line on #speed till the page
-// reloads. Here: the common run, the section, the way back, the test of Yandex; the services are in speedsrv.ts.
+// reloads. Here: the common run, the section, the way back, the test of Yandex; the services are in speedsrv.ts (the
+// test of TorBox in tb.ts, of Real-Debrid in rd.ts, over the common speedtest.ts).
 
 import type { Api, Result } from "./api";
-import { byId, CLS, make, type Page, query, SPEED, type SpeedKey } from "./dom";
+import { byId, CLS, make, type Page, query, screenTitle, SPEED, type SpeedKey } from "./dom";
 import { failureText, type Texts } from "./i18n";
 import type { Lock } from "./lock";
 
-// The seconds a request of a test takes, as the page says it (the window of the measure, lib/speed.php).
-const STEP = 6;
+// The seconds a request of a test takes: the window of the measure, #init.speed.win (MEL_SPEED_WINDOW, lib/speed.php).
+function speedWindow(raw: unknown): number {
+  const win = typeof raw === "object" && raw !== null ? (raw as { win?: unknown }).win : undefined;
+  return typeof win === "number" && win > 0 ? win : 0;
+}
 // The internet speed below it: a warning (Yandex).
 export const NET_LOW = 25;
 
@@ -55,16 +59,21 @@ export interface Speed {
   // A request of test key: its data; null - a 403 (the lock says it) or no answer of the Dune (why on its screen, a red
   // plate; in short on its line, red).
   ask<T>(key: SpeedKey, request: Promise<Result<T>>): Promise<T | null>;
+  // A request of a test key along with its turn (the server of the account of Real-Debrid, rd_cur, together with
+  // Yandex): its data; null - a 403 or no answer of the Dune (nothing shown: no plate, no line; the test goes on as
+  // before).
+  askQuiet<T>(request: Promise<Result<T>>): Promise<T | null>;
   // A test or a request goes (a button that reloads the page waits: it would cut it off).
   going(): boolean;
 }
 
 const KEYS = Object.keys(SPEED) as SpeedKey[];
 
-export function createSpeed(page: Page, lock: Lock): Speed {
+export function createSpeed(page: Page, lock: Lock, raw: unknown): Speed {
   const { doc, texts } = page;
   const el = (key: SpeedKey, part: "phrase" | "out" | "button" | "left") => byId(doc, SPEED[key][part]);
   const button = (key: SpeedKey) => el(key, "button") as HTMLButtonElement;
+  const step = speedWindow(raw);
   // As the page came: the label of each button, the value of each line, the phrase of each test.
   const label = {} as Record<SpeedKey, string>,
     idle = {} as Record<SpeedKey, string>,
@@ -129,7 +138,7 @@ export function createSpeed(page: Page, lock: Lock): Speed {
       const text = count ? texts.speedCheckingOf.replace("%d", String(done + 1)).replace("%d", String(total)) : texts.speedChecking;
       button(key).textContent = text;
       const left = el(key, "left");
-      left.textContent = texts.speedLeft.replace("%d", String((total - done) * STEP));
+      left.textContent = texts.speedLeft.replace("%d", String((total - done) * step));
       left.hidden = total === 0;
       line(key, "none", text);
     },
@@ -142,6 +151,11 @@ export function createSpeed(page: Page, lock: Lock): Speed {
       line(key, CLS.no, texts.speedNoDune);
       return null;
     },
+    async askQuiet<T>(request: Promise<Result<T>>): Promise<T | null> {
+      const result = await request;
+      if (lock.expired()) return null;
+      return result.kind === "data" ? result.data : null;
+    },
     going: () => running !== null || busy,
   };
 }
@@ -149,7 +163,6 @@ export function createSpeed(page: Page, lock: Lock): Speed {
 // The way back of the tests of the services: from #src (the link under the key) - to it, else to #speed; each by the
 // title of its screen. Yandex and a page opened right on a test: #speed, as PHP.
 function setupBack(doc: Document): void {
-  const title = (id: string) => "‹ " + (query(byId(doc, id), "h2").textContent || "");
   const hashOf = (url: string) => {
     const at = url.indexOf("#");
     return at < 0 ? "" : url.slice(at + 1);
@@ -162,7 +175,7 @@ function setupBack(doc: Document): void {
       const back = query<HTMLAnchorElement>(byId(doc, to), "." + CLS.back),
         target = from === "src" ? "src" : "speed";
       back.setAttribute("href", "#" + target);
-      back.textContent = title(target);
+      back.textContent = "‹ " + screenTitle(doc, target);
     }
   });
 }
@@ -194,9 +207,9 @@ function setupYandex(page: Page, api: Api, speed: Speed): void {
 
 // With fetch only (else no test): the line on the main screen, the links under the keys, the button of Yandex shown.
 // The buttons of the services: setupSpeedServices (speedsrv.ts).
-export function setupSpeed(page: Page, api: Api, lock: Lock): Speed {
+export function setupSpeed(page: Page, api: Api, lock: Lock, raw: unknown): Speed {
   const doc = page.doc;
-  const speed = createSpeed(page, lock);
+  const speed = createSpeed(page, lock, raw);
   byId(doc, "rspeed").hidden = false;
   for (const key of KEYS) {
     const link = SPEED[key].link;

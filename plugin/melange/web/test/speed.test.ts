@@ -117,6 +117,24 @@ describe("Yandex Internetometer", () => {
     expect([screen(page), row(page)]).toEqual([{ phrase: true, button: [label, true, false], left: null, plate: null }, ["dot none", "Около 10 секунд"]]);
   });
 
+  test("the time left uses the window from #init.speed.win, not a number of its own", async () => {
+    const page = open("filled", {
+      before: (doc) => {
+        const init = doc.getElementById(ID.init)!,
+          data = JSON.parse(init.textContent!);
+        data.speed.win = 5;
+        init.textContent = JSON.stringify(data);
+      },
+    });
+    const t = page.init.i18n,
+      reply = later();
+    page.replies.push(reply.reply);
+    await page.click(SPEED.ya.button);
+    expect(screen(page).left).toBe(t.speedLeft.replace("%d", "5"));
+    reply.resolve(ya("ok", 50));
+    await flush();
+  });
+
   test("a save does not stop it; none starts while a save goes", async () => {
     const page = open("filled");
     const t = page.init.i18n;
@@ -135,13 +153,32 @@ describe("Yandex Internetometer", () => {
     await page.click(SPEED.ya.button);
     expect([page.calls.length, button(page).disabled]).toEqual([3, true]);
   });
+
+  test("a save with no notes during a test: saved at once, the page goes after the test", async () => {
+    const page = open("filled");
+    const reply = later();
+    page.replies.push(reply.reply, json({ ok: true, next: TOKEN + "&saved=1", aio: "", notes: [] }));
+    await page.click(SPEED.ya.button);
+    page.form.querySelector<HTMLButtonElement>("." + CLS.save)!.click();
+    await flush();
+    expect(page.replaced).toEqual([]);
+    reply.resolve(ya("ok", 50));
+    await flush();
+    expect(page.replaced).toEqual([TOKEN + "&saved=1"]);
+  });
 });
 
 describe("the common run (for the services)", () => {
   const made = () => {
     const page = open("filled", { start: false });
     const t = page.init.i18n;
-    return { page, t, speed: createSpeed({ doc: page.doc, form: page.form, texts: t }, createLock({ doc: page.doc, form: page.form, texts: t })) };
+    const lock = createLock({ doc: page.doc, form: page.form, texts: t });
+    return {
+      page,
+      t,
+      lock,
+      speed: createSpeed({ doc: page.doc, form: page.form, texts: t }, lock, page.init.speed),
+    };
   };
   // A body that goes till go() (then: answered).
   const waiting = () => {
@@ -221,6 +258,30 @@ describe("the common run (for the services)", () => {
     ya.go();
     await run;
     expect(other.disabled).toBe(false);
+  });
+
+  test("hold again on a test button adds to the rule of createSpeed, does not replace it", async () => {
+    const { page, speed, lock } = made();
+    const tb = button(page, "tb");
+    lock.hold(tb);
+    expect(tb.disabled).toBe(false);
+    const ya = waiting();
+    const run = speed.run("ya", ya.body);
+    expect(tb.disabled).toBe(true);
+    ya.go();
+    await run;
+    expect(tb.disabled).toBe(false);
+  });
+
+  test("askQuiet: the data or null, nothing shown (no plate, no line); after a 403 (the lock expired) - null", async () => {
+    const { page, speed, lock } = made();
+    const row = page.el("vrdspeed").textContent;
+    expect(await speed.askQuiet(Promise.resolve({ kind: "data", data: { cur: "cf" } }))).toEqual({ cur: "cf" });
+    expect(await speed.askQuiet(Promise.resolve({ kind: "net" }))).toBeNull();
+    expect(await speed.askQuiet(Promise.resolve({ kind: "http", status: 500 }))).toBeNull();
+    expect([screen(page, "rd").plate, page.el(SPEED.rd.out).textContent, page.el("vrdspeed").textContent]).toEqual([null, "", row]);
+    lock.onExpired();
+    expect(await speed.askQuiet(Promise.resolve({ kind: "data", data: { cur: "cf" } }))).toBeNull();
   });
 });
 
