@@ -61,6 +61,11 @@ class MelCv
     // fold: the franchises folded or not (mel_coll_fold) it was built with - of another screen switched since, old.
     /** @var array<string, array{st: string, rev: int, given: string|null, fold: bool}> */
     public static $shown = array();
+    // By the address of a screen, the sel_state its tick put it anew in (of a franchise, mel_cv_fr_load; of the
+    // collection: a search typed while the data changed, mel_cv_input; its open of a type, mel_cv_open): the view anew
+    // (plugin_replace_path, an open give none) takes it once.
+    /** @var array<string, string> */
+    public static $load = array();
     // The last search of the collection (mel_cv_search: not ''), the field of its dialog starts with it when no search is
     // on; till php_server starts again.
     /** @var string */
@@ -78,7 +83,7 @@ function mel_cv_on()
 
 // The open of the screen from screen $from: over it, in place of a screen of Fav (as mel_mlv_open). $type ('movie',
 // 'series'; "Show all" of the row "На диске" of a tab, mel_disk_all_act): the screen with that type picked as in
-// «Подобрать» (its chip), the state of its view (MelCvFr::$load: an open gives no sel_state); '' - as it is (the key
+// «Подобрать» (its chip), the state of its view (MelCv::$load: an open gives no sel_state); '' - as it is (the key
 // unset: the open owns it, of no view between two opens).
 /**
  * @param string $from
@@ -91,9 +96,9 @@ function mel_cv_open($from, $type = '')
     $f = mel_coll_fields();
     $i = array_search($type, $f['type']['opts'], true);
     if ($i !== false)
-        MelCvFr::$load[MEL_CV_URL] = json_encode(array_merge(mel_cv_state0(), array('f' => array('type' => 1 << $i))));
+        MelCv::$load[MEL_CV_URL] = json_encode(array_merge(mel_cv_state0(), array('f' => array('type' => 1 << $i))));
     else
-        unset(MelCvFr::$load[MEL_CV_URL]);
+        unset(MelCv::$load[MEL_CV_URL]);
     mel_log('collection screen: open' . ($replace ? ' in place' : '') . ($i !== false ? " of $type" : ''));
     $caption = mel_tr(mel_catv_lang(), 'coll_title');
     return $replace ? mel_replace_act(MEL_CV_URL, $caption) : mel_catv_open_act(MEL_CV_URL, $caption);
@@ -702,7 +707,7 @@ function mel_cv_view($st)
 }
 
 // get_folder_view of screen $url ("coll", "coll_fr:<c_id>"): the state of its sel_state $sel_state (back from a card:
-// the same tile, the same filter; none - the one its tick left, MelCvFr::$load, else a new screen: of a franchise the
+// the same tile, the same filter; none - the one its tick left, MelCv::$load, else a new screen: of a franchise the
 // focus on the tile of the first part by year not watched, mel_coll_fr_next; all watched - the first tile) fitted to
 // the data now (mel_cv_fit); an overlay of the screen before gone (mel_ovl_drop). A
 // franchise: the timer of the movies of its server (view_coll_fr.php). A line of the log: the counts, the components, the time and the memory, no title.
@@ -719,11 +724,11 @@ function mel_cv_folder_view($url, $sel_state)
     $fr = mel_cv_fr_key($url);
     // Opened from nothing (no sel_state, no state of its tick; left before not by RETURN, Home say): the movies of the
     // server kept of the screen before let go, asked anew (review of stage 6).
-    if ($sel_state === null && !isset(MelCvFr::$load[$url]))
+    if ($sel_state === null && !isset(MelCv::$load[$url]))
         unset(MelCvFr::$srv[$url]);
-    if ($sel_state === null && isset(MelCvFr::$load[$url]))
-        $sel_state = MelCvFr::$load[$url];
-    unset(MelCvFr::$load[$url]);
+    if ($sel_state === null && isset(MelCv::$load[$url]))
+        $sel_state = MelCv::$load[$url];
+    unset(MelCv::$load[$url]);
     $st = mel_cv_parse($sel_state);
     $new = $st === null || $st['fr'] !== $fr;
     if ($new)
@@ -1065,7 +1070,7 @@ function mel_cv_change_act($ch, $json, $post = null)
  */
 function mel_cv_close($url)
 {
-    unset(MelCv::$shown[$url], MelCvFr::$srv[$url], MelCvFr::$load[$url]);
+    unset(MelCv::$shown[$url], MelCvFr::$srv[$url], MelCv::$load[$url]);
     return array(GuiAction::handler_string_id => CLOSE_AND_RUN_ACTION_ID,
         GuiAction::data => array(CloseAndRunActionData::post_action => null));
 }
@@ -1253,7 +1258,7 @@ function mel_cv_random($v, $lang)
 {
     $i = mel_coll_random($v);
     mel_log('collection screen: random' . ($i < 0 ? ': none' : ''));
-    return $i < 0 ? null : mel_disk_enter($v['recs'][$i]['mid'], $lang);
+    return $i < 0 ? null : mel_disk_enter($v['recs'][$i]['mid'], $lang, 'collection screen');
 }
 
 // POP UP of screen $url of state $st of view $v: on a tile of a title the items of a title of the catalog
@@ -1395,13 +1400,13 @@ function mel_cv_input($in, $control)
         if ($key && $k === 'return')
             return mel_cv_close($url);
         // A search of the collection (an empty query too: the search off): the screen anew with it at once (its focus
-        // as mel_cv_anew: the same button by its id), of the state it took as its tick does (MelCvFr::$load;
+        // as mel_cv_anew: the same button by its id), of the state it took as its tick does (MelCv::$load;
         // plugin_replace_path gives no sel_state).
         if ($control === 'coll_search' && isset($in->coll_q) && is_string($in->coll_q) && $S !== null &&
             $S['fr'] === '' && $q !== $S['q'])
         {
             list($N) = mel_cv_anew_st($S, array('q' => $q), mel_catv_lang());
-            MelCvFr::$load[$url] = json_encode($N);
+            MelCv::$load[$url] = json_encode($N);
             mel_log('collection screen: coll_search: the data changed, the screen anew with the search ' .
                 ($q !== '' ? 'on' : 'off'));
             return mel_replace_act($url, mel_tr(mel_catv_lang(), 'coll_title'));
@@ -1466,7 +1471,7 @@ function mel_cv_input($in, $control)
             mel_log('collection screen: ENTER on a franchise, its screen');
             return mel_cv_fr_open($it, mel_cv_fr_title($v, $it));
         }
-        return mel_disk_enter($v['recs'][$it]['mid'], $lang);
+        return mel_disk_enter($v['recs'][$it]['mid'], $lang, 'collection screen');
     }
     if ($do === 'sort')
         return mel_cv_sort_menu($url, $S, $raw, $lang);

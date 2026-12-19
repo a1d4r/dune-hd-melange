@@ -34,11 +34,6 @@ define('MEL_CV_FR_URL', 'coll_fr:');
 
 class MelCvFr
 {
-    // By the address of a screen of a franchise, the sel_state its tick (mel_cv_fr_load) put it anew in (of the
-    // collection: a search typed while the data changed, mel_cv_input; its open of a type, mel_cv_open): the view anew
-    // (plugin_replace_path, an open give none) takes it once.
-    /** @var array<string, string> */
-    public static $load = array();
     // By the address of a screen of a franchise open, the movies of the server its view was built with (mel_cv_fr_hold;
     // none yet: an empty list).
     /** @var array<string, list<MelCatTile>> */
@@ -357,7 +352,7 @@ function mel_cv_fr_desc($t, $lang)
 
 // The tick of the screen of franchise $url in state $S (sel_state $raw): the movies of the server asked
 // (mel_cv_fr_srv), some not on the disk or some of the parts on the disk (their panels: mel_cv_fr_pane) - the screen
-// anew of memory in that state (MelCvFr::$load; the focus by the id of its tile), else nothing. A line of the log: the counts and the time, no title.
+// anew of memory in that state (MelCv::$load; the focus by the id of its tile), else nothing. A line of the log: the counts and the time, no title.
 /**
  * @param string $url
  * @param MelCvState $S
@@ -373,7 +368,7 @@ function mel_cv_fr_load($url, $S, $raw)
         $srv !== null ? count($srv) : 0, count($v['srv']), (microtime(true) - $t) * 1000));
     if (!$v['srv'] && !$v['own'])
         return null;
-    MelCvFr::$load[$url] = $raw;
+    MelCv::$load[$url] = $raw;
     return mel_replace_act($url, mel_cv_fr_title($v, $S['fr']));
 }
 
