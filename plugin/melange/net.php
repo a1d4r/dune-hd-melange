@@ -782,6 +782,15 @@ function mel_net_skip($what)
     return true;
 }
 
+// No internet in the call of the shell (MelNet::$off): no optional request goes.
+/**
+ * @return bool
+ */
+function mel_net_off()
+{
+    return MelNet::$off;
+}
+
 // The end of a call: a line of what no internet left out (mel_net_skip), a line of a host whose name did not resolve
 // in time in it and one of every host name (MelHttp, mel_net_dns_note). mel_log of main.php.
 /**

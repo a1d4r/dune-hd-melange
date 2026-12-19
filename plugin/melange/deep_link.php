@@ -636,9 +636,9 @@ function mel_dl_row($q)
                 $list[] = $s;
         }
         else if ($s === '@continue' && mel_cp_items(array($q['tab']), 1))
-            $list[] = MEL_MLV_CONT;
+            $list[] = 'continue';
         else if ($s === '@mylist' && mel_mlv_list_cells(array($q['tab']), 1))
-            $list[] = MEL_MLV_LIST;
+            $list[] = 'list';
         else if ($s === '@disk' && mel_disk_titles($q['tab']))
             $list[] = MEL_CV_URL;
         else if ($s === '@torrserver' && mel_tsr_shown_tiles())
@@ -664,10 +664,10 @@ function mel_dl_row($q)
     }
     if (is_string($s))
     {
-        $url = $s . ':' . $q['tab'];
+        $kinds = mel_mlv_kinds();
+        $url = $kinds[$s]['url'] . ':' . $q['tab'];
         mel_log("open: row {$q['tab']} #$n: $url");
-        $tr = array(MEL_MLV_LIST => 'ml_title', MEL_MLV_CONT => 'cp_row_continue');
-        return mel_catv_open_act($url, mel_tr(mel_catv_lang(), $tr[$s]));
+        return mel_catv_open_act($url, mel_tr(mel_catv_lang(), $kinds[$s]['tr']));
     }
     $rid = mel_catv_rid($s);
     mel_log("open: row {$q['tab']} #$n: $rid");

@@ -674,7 +674,7 @@ function mel_cpm_judge($gets, $types, $limit)
  */
 function mel_cpm_ask_some($todo, $t0, $limit, $par, $n)
 {
-    if (mel_cpm_paused() || mel_catv_is_down() || ($todo && mel_net_skip('meta')))
+    if (mel_cpm_paused() || mel_catv_held('meta', (bool) $todo))
         $todo = array();
     $rs = array();
     $at_once = 0;
@@ -816,7 +816,7 @@ function mel_cpm_fill($tiles, $limit, $map = null)
     while ($todo)
     {
         $left = $limit - (microtime(true) - $t0);
-        if ($left < MEL_CPM_MIN_S || mel_cpm_paused() || mel_catv_is_down() || mel_net_skip('meta'))
+        if ($left < MEL_CPM_MIN_S || mel_cpm_paused() || mel_catv_held('meta'))
             break;
         $alone = $multi && isset(MelCpm::$big[strval(key($todo))]) ? strval(key($todo)) : '';
         if ($alone !== '')
