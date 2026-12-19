@@ -29,7 +29,7 @@ import { setupSpeedServices } from "./speedsrv";
 // confs: {<mode>: {<value of a server option>: {cfg, login, pass, tpl, url?}}}, tplNew: the template for a new config;
 // both checked by createConfs(); profiles: the sources (parseProfiles); hidden: the hidden titles (parseHidden); speed:
 // the names of the servers and the window of the speed tests (rd: [[id, name]...], tb: {region: name}, win: seconds;
-// for speed.ts and speedsrv.ts).
+// for speed.ts, speedtest.ts and the tests of the services).
 export interface Init {
   i18n: Texts;
   jacredDefault: string;

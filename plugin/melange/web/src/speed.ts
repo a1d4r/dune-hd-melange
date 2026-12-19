@@ -1,7 +1,8 @@
 // "Internet speed" (#speed): the tests of Yandex Internetometer, TorBox and Real-Debrid. The Dune downloads (a=cdn_speed,
 // lib/speed.php), the page shows. One test at a time, its requests in turn; it goes on off its screen and through a save
 // (the settings are not of it), a 403 stops it. Its answer is on its screen and in its line on #speed till the page
-// reloads. Here: the common run, the section, the way back, the test of Yandex; the services are in speedsrv.ts.
+// reloads. Here: the common run, the section, the way back, the test of Yandex; the services are in speedsrv.ts (the
+// test of TorBox in tb.ts, of Real-Debrid in rd.ts, over the common speedtest.ts).
 
 import type { Api, Result } from "./api";
 import { byId, CLS, make, type Page, query, screenTitle, SPEED, type SpeedKey } from "./dom";

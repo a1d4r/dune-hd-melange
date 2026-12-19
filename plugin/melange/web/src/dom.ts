@@ -202,8 +202,8 @@ export const CLS = {
   link: "lnk",
   // The value on the right of a row (a speed).
   rowValue: "rv",
-  // The tests of the services (speedsrv.ts, made by the script): the list while one goes, "Other servers" of TorBox
-  // (not "srv": that is a server block), the list of Real-Debrid under its plate.
+  // The tests of the services (tb.ts, rd.ts over speedtest.ts, made by the script): the list while one goes, "Other
+  // servers" of TorBox (not "srv": that is a server block), the list of Real-Debrid under its plate.
   runList: "run",
   others: "oth",
   gap: "mt",
