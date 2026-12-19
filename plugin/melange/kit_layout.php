@@ -302,7 +302,7 @@ class MelKitLayout
         $n = 0;
         for ($sum = 0; $n < count($c) && $sum + $a[$n] <= $room; $n++)
             $sum += $a[$n];
-        return preg_replace('/[\s.,;:\x{00B7}]+$/u', '', implode('', array_slice($c, 0, $n))) . $ell;
+        return preg_replace('/[\s.,;:\x{00B7}_\/-]+$/u', '', implode('', array_slice($c, 0, $n))) . $ell;
     }
 
     // $s (valid UTF-8, its runs of spaces one) in lines of $w at most, broken

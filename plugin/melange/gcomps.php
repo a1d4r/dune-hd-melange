@@ -107,7 +107,7 @@ function mel_gc_wrap($s, $px, $width, $max, $spaces = false)
         $lines = array_slice($lines, 0, $max);
         $ell = "\xE2\x80\xA6";
         $l = (string) array_pop($lines);
-        $lines[] = rtrim(mb_substr($l, 0, mel_gc_fit($l, $px, $width - mel_gc_w($ell, $px)), 'UTF-8'), " \t\n\r\0\x0B.,;:") . $ell;
+        $lines[] = rtrim(mb_substr($l, 0, mel_gc_fit($l, $px, $width - mel_gc_w($ell, $px)), 'UTF-8'), " \t\n\r\0\x0B.,;:_-/") . $ell;
     }
     return $lines;
 }
