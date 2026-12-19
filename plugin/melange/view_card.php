@@ -699,7 +699,7 @@ function mel_oc_can_watch($c)
 }
 
 // The buttons: "Watch" with an IMDb or the meta (mel_oc_can_watch) or a copy on the disk of a movie ($lib), "Trailer" with one (card_trailer.php), "♡ В избранное" / "✓ В избранном" ("Мой список" of the code) (the
-// list now, mel_ml_in); array(kind, text, its icon of the kit: k_icon_play, of an episode not out yet k_icon_clock, of
+// list now, mel_ml_in); list of array(kind, text, icon: its icon of the kit: k_icon_play, of an episode not out yet k_icon_clock, of
 // the trailer k_icon_film, of the list k_icon_heart - not in it, ENTER adds it - or k_icon_heart-filled - in it, ENTER
 // takes it out, mel_oc_list - mel_oc_kit_btns). "Dune card" is in MENU
 // (mel_oc_dune_items), owner 15.11.2026.
@@ -713,7 +713,7 @@ function mel_oc_can_watch($c)
  * @param bool $lib
  * @param bool $begun
  * @param array<string, list<MelLibCopy>> $lib_eps
- * @return list<array{string, string, string}>
+ * @return list<array{kind: string, text: string, icon: string}>
  */
 function mel_oc_buttons($c, $ep, $lib = false, $begun = false, $lib_eps = array())
 {
@@ -721,7 +721,8 @@ function mel_oc_buttons($c, $ep, $lib = false, $begun = false, $lib_eps = array(
     $ui = $c['ui'];
     $can = mel_oc_can_watch($c) || ($lib && !$ep);
     if ($can && !$ep)
-        $b[] = array('watch', mel_tr($ui, $begun ? 'card_continue_movie' : 'card_watch'), 'k_icon_play');
+        $b[] = array('kind' => 'watch', 'text' => mel_tr($ui, $begun ? 'card_continue_movie' : 'card_watch'),
+            'icon' => 'k_icon_play');
     else if ($can)
     {
         $name = mel_se($ep['s'] >= 0 ? $ep['s'] : $ep['q'], $ep['e']);
@@ -729,19 +730,20 @@ function mel_oc_buttons($c, $ep, $lib = false, $begun = false, $lib_eps = array(
         if ($x && $x['soon'] && !isset($lib_eps[mel_lib_se($x['s'], $x['e'])]))
         {
             $d = $x['date'] !== '' ? substr($x['date'], 8, 2) . '.' . substr($x['date'], 5, 2) : '';
-            $b[] = array('soon', str_replace('{d}', $d, mel_tr($ui, $d !== '' ? 'card_btn_soon' : 'card_btn_not_out', $name)),
-                'k_icon_clock');
+            $b[] = array('kind' => 'soon', 'text' => str_replace('{d}', $d, mel_tr($ui, $d !== '' ? 'card_btn_soon' :
+                'card_btn_not_out', $name)), 'icon' => 'k_icon_clock');
         }
         else
-            $b[] = array('watch', mel_tr($ui, in_array($ep['kind'], array('record', 'next', 'same'), true) ? 'card_continue' : 'card_watch_ep',
-                $name), 'k_icon_play');
+            $b[] = array('kind' => 'watch', 'text' => mel_tr($ui, in_array($ep['kind'], array('record', 'next', 'same'),
+                true) ? 'card_continue' : 'card_watch_ep', $name), 'icon' => 'k_icon_play');
     }
     if (mel_ct_has($c))
-        $b[] = array('trailer', mel_tr($ui, 'card_trailer'), 'k_icon_film');
+        $b[] = array('kind' => 'trailer', 'text' => mel_tr($ui, 'card_trailer'), 'icon' => 'k_icon_film');
     if (mel_ml_key($c['tile']) !== '')
     {
         $in = mel_ml_in($c['tile'], $c['dune']) !== '';
-        $b[] = array('list', mel_tr($ui, $in ? 'ml_in' : 'ml_add_btn'), $in ? 'k_icon_heart-filled' : 'k_icon_heart');
+        $b[] = array('kind' => 'list', 'text' => mel_tr($ui, $in ? 'ml_in' : 'ml_add_btn'),
+            'icon' => $in ? 'k_icon_heart-filled' : 'k_icon_heart');
     }
     return $b;
 }
@@ -942,7 +944,7 @@ function mel_oc_pos($c, $l, $raw)
 // does not show; mel_oc_layout builds it at this place before its stops).
 /**
  * @param MelOcCard $c
- * @param array{btns: list<array{string, string, string}>, zones: list<string>, rows: array<int, string>, strips: array<string, MelKitStrip>, ep: MelOcEp|null, prog: array<string, array{float, float, bool}>} $l
+ * @param array{btns: list<array{kind: string, text: string, icon: string}>, zones: list<string>, rows: array<int, string>, strips: array<string, MelKitStrip>, ep: MelOcEp|null, prog: array<string, array{float, float, bool}>} $l
  * @param mixed $raw
  * @return MelOcPos
  */
@@ -1970,13 +1972,13 @@ function mel_oc_dune_items($c)
  */
 function mel_oc_list($key, $c, $l, $pos)
 {
-    $on = isset($l['btns'][$pos['b']]) && $l['btns'][$pos['b']][2] === 'k_icon_heart';
+    $on = isset($l['btns'][$pos['b']]) && $l['btns'][$pos['b']]['icon'] === 'k_icon_heart';
     $why = mel_ml_set($c['tile'], $c['dune'], $on);
     if ($why !== '')
         return mel_ml_err($why);
     $i = $pos['b'];
     $btns = mel_oc_buttons($c, $l['ep'], (bool) $l['lib'], false, $l['lib_eps']);
-    if (!isset($btns[$i]) || $btns[$i][0] !== 'list')
+    if (!isset($btns[$i]) || $btns[$i]['kind'] !== 'list')
         return mel_replace_act("card:$key", $c['tile']['name']);
     if (isset(MelOc::$cards[$key]['nav']))
         MelOc::$cards[$key]['nav']['btns'][$i] = $btns[$i];
@@ -2089,7 +2091,7 @@ function mel_oc_input($in, $control)
     // After the rows of the screen: the close of the panel writes a sel_state by this layout.
     // MENU on the button «Трейлер»: the window «Трейлеры» (view_card_trailers.php), «Действия» when the list fails.
     if ($control === 'card_menu')
-        return $pos['z'] === 'btn' && isset($l['btns'][$pos['b']]) && $l['btns'][$pos['b']][0] === 'trailer' ?
+        return $pos['z'] === 'btn' && isset($l['btns'][$pos['b']]) && $l['btns'][$pos['b']]['kind'] === 'trailer' ?
             mel_ct_win_ask($key, 'btn') : mel_oc_menu_open($key, $c, $l, $pos);
     if ($control === 'card_trailers')
         return mel_ct_win_open($key, $c, $l, $pos, mel_catv_in($in, 'from'));
@@ -2120,7 +2122,7 @@ function mel_oc_input($in, $control)
         }
         if ($pos['z'] !== 'btn' || !isset($l['btns'][$b]))
             return null;
-        $kind = $l['btns'][$b][0];
+        $kind = $l['btns'][$b]['kind'];
         mel_log("card: own $key: ENTER on $kind");
         if ($kind === 'list')
             return mel_oc_list($key, $c, $l, $pos);

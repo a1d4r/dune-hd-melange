@@ -1888,7 +1888,7 @@ function mel_movie_valid($m, $series)
         $mv['en'] = $en;
     // No card of the Dune and no IMDb: the key of the card of its TMDB (mel_movie).
     if ($imdb === '' && $dune_id === '' && $tmdb !== '')
-        $mv['lpv_key'] = ($series ? 'tmdbtv:' : 'tmdb:') . $tmdb;
+        $mv['lpv_key'] = mel_pg_tmdb_key($tmdb, $series);
     return $mv;
 }
 
