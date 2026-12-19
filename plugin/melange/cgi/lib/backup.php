@@ -241,6 +241,17 @@ function mel_cgi_import_failed($code, $why, $msg)
     mel_cgi_json($code, array('ok' => false, 'msg' => $msg));
 }
 
+// A field of the imported file my_list or hidden_titles not taken (mel_ml_from_copy, mel_cgi_ht_from_copy): the
+// answer, nothing written. $what: its name in the log; $why: of the copy codec ('v <n> newer' - a later Melange,
+// else not a file of Melange).
+function mel_cgi_import_copy_failed($what, $why)
+{
+    if (strpos($why, 'newer') !== false)
+        mel_cgi_import_failed(200, "$what $why", mel_cgi_l('Файл от более новой версии Melange — обновите плагин',
+            'The file is from a newer version of Melange: update the plugin'));
+    mel_cgi_import_failed(200, "$what $why", mel_cgi_l('Это не файл настроек Melange', 'This is not a Melange settings file'));
+}
+
 // The file $name of $dir written over by $data on an import ($what: of the log; '' - json_encode failed): -> its text
 // before, null - none (for mel_cgi_import_back). Not readable or not written: the files of $back put back
 // (mel_cgi_import_back), the import refused with $msg.
@@ -323,21 +334,15 @@ function mel_cgi_import_post($dir, $t)
     if (array_key_exists(MEL_ML_COPY_FIELD, $j))
     {
         $list = mel_ml_from_copy($j[MEL_ML_COPY_FIELD], $why, $dropped);
-        if ($list === null && strpos($why, 'newer') !== false)
-            mel_cgi_import_failed(200, "my list $why", mel_cgi_l('Файл от более новой версии Melange — обновите плагин',
-                'The file is from a newer version of Melange: update the plugin'));
         if ($list === null)
-            mel_cgi_import_failed(200, "my list $why", $not);
+            mel_cgi_import_copy_failed('my list', $why);
     }
     $hidden = null;
     if (array_key_exists(MEL_CGI_HT_FIELD, $j))
     {
         $hidden = mel_cgi_ht_from_copy($j[MEL_CGI_HT_FIELD], $why, $hdropped);
-        if ($hidden === null && strpos($why, 'newer') !== false)
-            mel_cgi_import_failed(200, "hidden $why", mel_cgi_l('Файл от более новой версии Melange — обновите плагин',
-                'The file is from a newer version of Melange: update the plugin'));
         if ($hidden === null)
-            mel_cgi_import_failed(200, "hidden $why", $not);
+            mel_cgi_import_copy_failed('hidden', $why);
     }
     if (!mel_cgi_dir_ok($dir))
         mel_cgi_import_failed(500, 'no data dir', mel_cgi_l('Не загружено: нет папки плагина на Дюне',

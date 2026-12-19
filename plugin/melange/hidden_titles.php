@@ -5,13 +5,14 @@
 // Filtered: the rows of the catalog, "Show all", the tab "TV", "Похожие" and "Части франшизы" of the own card, the
 // works of a person; a search is not (its rows have q: it shows all it finds; the owner 26.11.2026).
 // "Continue" and "Мой список" are not filtered (their tiles never go through mel_cat_take).
-// The functions of the file and of an entry need my_list.php alone (mel_ml_key, mel_ml_same, mel_ml_text,
-// mel_ml_broken) and log nothing: the settings page has them too, with no main.php ("Скрытые", "Вернуть":
+// The functions of the file and of an entry need the shared json_list.php and my_list.php (mel_ml_key, mel_ml_same,
+// mel_ml_text) and log nothing: the settings page has them too, with no main.php ("Скрытые", "Вернуть":
 // mel_ht_read_file, mel_ht_broken, mel_ht_without, mel_ht_json, then its own write of the file). Those of php_server need main.php (mel_data_dir, mel_file_sig,
 // mel_write_file, mel_log, Mel::$settings) and catalog.php (mel_cat_age_of). POP UP, "Скрыть" and the listings in
 // memory: view_catalog.php.
 // PHP 5.3.6. Types in the PHPDoc: phpstan-types.neon of the repository.
 
+require_once dirname(__FILE__) . '/json_list.php';
 require_once dirname(__FILE__) . '/my_list.php';
 
 define('MEL_HT_FILE', 'hidden_titles.json');
@@ -105,40 +106,8 @@ function mel_ht_items($items)
  */
 function mel_ht_read_file($path, &$why)
 {
-    $why = '';
-    clearstatcache();
-    if (!file_exists($path) && !is_link($path))
-        return array();
-    $size = is_file($path) ? filesize($path) : false;
-    if ($size !== false && $size > MEL_HT_FILE_MAX)
-    {
-        $why = 'too big';
-        return null;
-    }
-    $text = $size !== false && is_readable($path) ? @file_get_contents($path) : false;
-    if (!is_string($text))
-    {
-        $why = 'unreadable';
-        return null;
-    }
-    $j = json_decode($text, true);
-    if (!is_array($j))
-    {
-        $why = 'not JSON';
-        return null;
-    }
-    $v = isset($j['v']) ? $j['v'] : null;
-    if (is_int($v) && $v > MEL_HT_V)
-    {
-        $why = "v $v newer";
-        return null;
-    }
-    if ($v !== MEL_HT_V || !isset($j['items']) || !is_array($j['items']) || $j['items'] !== array_values($j['items']))
-    {
-        $why = 'not a list';
-        return null;
-    }
-    return mel_ht_items($j['items']);
+    $items = mel_jl_read_file($path, MEL_HT_V, MEL_HT_FILE_MAX, $why);
+    return $items === null ? null : mel_ht_items($items);
 }
 
 // $why of mel_ht_read_file is of a broken file: php_server moves it aside (mel_ht_list), a new one may be written.
@@ -148,7 +117,7 @@ function mel_ht_read_file($path, &$why)
  */
 function mel_ht_broken($why)
 {
-    return mel_ml_broken($why);
+    return mel_jl_broken($why);
 }
 
 // The text of the file of list $list; '' if json_encode failed.
@@ -158,8 +127,7 @@ function mel_ht_broken($why)
  */
 function mel_ht_json($list)
 {
-    $j = json_encode(array('v' => MEL_HT_V, 'items' => $list));
-    return is_string($j) ? $j : '';
+    return mel_jl_json(MEL_HT_V, $list);
 }
 
 // The text of the file of list $list within MEL_HT_FILE_MAX: the oldest (the last) out till it fits; $list as written.
