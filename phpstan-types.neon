@@ -413,8 +413,9 @@ parameters:
         MelOvlScreen: 'array{owner: string, map: array<string, MelAction>, timer: array<string, int>|null, sel: string|null, dim?: string}'
         # The overlay of a screen, by owner (MelOvl::$st in hand, MelOvl::$rest, kit_ovl.php): the record of the screen, shown or
         # not; the side panel open, the choice of the check list that closed it last (the panel itself or a submenu of
-        # it), given once by mel_kp_done; the window of the copies of the own card open (lw).
-        MelOvlState: 'array{scr: MelOvlScreen, open: bool, kp?: MelKp, kp_done?: MelKpChoice, dlg?: MelDlg, wt?: MelWait, wt_done?: MelWaitDone, lw?: MelLibWin, tw?: MelOcText, ct?: MelCtWin, cf?: MelCfWin}'
+        # it), given once by mel_kp_done; the window of the copies of the own card open (lw); the window of the full text
+        # (tw) and the start of the lines of its log (who, mel_oc_text_show).
+        MelOvlState: 'array{scr: MelOvlScreen, open: bool, kp?: MelKp, kp_done?: MelKpChoice, dlg?: MelDlg, wt?: MelWait, wt_done?: MelWaitDone, lw?: MelLibWin, tw?: MelOcText, who?: string, ct?: MelCtWin, cf?: MelCfWin}'
         # The window of the copies on the disk over the own card (W2, MelOvl::$st['lw'], view_card_libwin.php): copies, its
         # lines (the best first); at, the line of the cursor; mode, first (the first "Смотреть") or menu (MENU "Копия на
         # диске…"); s, e, the episode (-1 of a movie); cur, the cid of the copy "· сейчас" ('' none); top, the first line
@@ -918,8 +919,8 @@ parameters:
         MelCmWork: 'array{tile: MelCatTile, role: string, types: list<string>, eps: int, place: int}'
         # The works of a type of a person in full metas got (mel_cm_person_page, card_more.php): total - the credits of the type, pages - the pages got, end, err ('', later, none) and at, ttl of a failure of later.
         MelCmPage: 'array{total: int, pages: int, end: bool, err: string, at: int, ttl: int}'
-        # A person of the page of a person in memory (MelPp::$people, view_person.php).
-        MelPpEntry: 'array{name: string, photo: string, job: string, lang: string, ui: string, pos: MelPpPos, err: string, tries: int, drawn: array<int, list<string>>}'
+        # A person of the page of a person in memory (MelPp::$people, view_person.php); drawn: of each screen (d of its place) the works it drew, mel_pp_work_key => mel_pp_print.
+        MelPpEntry: 'array{name: string, photo: string, job: string, lang: string, ui: string, pos: MelPpPos, err: string, tries: int, drawn: array<int, array<string, int>>}'
         # A place of the focus on the page of a person, in MelPpEntry and in sel_state (mel_pp_parse, view_person.php); o, the cell at the left slot of each shelf (MelKit::strip_off) - in sel_state too; d, the number of its screen (its works drawn: drawn of MelPpEntry).
         MelPpPos: 'array{z: string, k: int, r: array<string, int>, o?: array<string, int>, d: int}'
         # A shelf of the page of a person: id of its strip, key of its title, the indexes of its works (mel_pp_shelves, view_person.php).
