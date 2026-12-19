@@ -104,7 +104,7 @@ function mel_oc_text_open($key, $c, $l, $pos)
     if ($ep && !$ep['soon'])
         $t['text'] = mel_cm_ep_full($c['tile'], $ep);
     $tw = mel_oc_text_new($t['title'], $t['facts'], $t['text'], $c['ui'], isset($scr['dim']) ? $scr['dim'] : '');
-    return mel_oc_text_show($scr, $tw, "card: own $key: the full text of the " . ($t['poster'] !== '' ?
+    return mel_oc_text_show($scr, $tw, 'the full text of the ' . ($t['poster'] !== '' ?
         "poster {$t['poster']} ({$t['kind']})" : $t['kind']) . ($t['cut'] ? '' : ', not cut') . ', ' .
         mb_strlen($t['text'], 'UTF-8') . ' characters');
 }
@@ -124,8 +124,20 @@ function mel_oc_text_new($title, $facts, $text, $ui, $dim)
     return array('title' => $title, 'facts' => $facts, 'text' => $text, 'top' => 0, 'ui' => $ui, 'dim' => $dim);
 }
 
+// The start of a line of the log of the window of the full text over the screen of owner $owner: "card: person
+// tmdb:<id>: " over the screen of a person (view_person.php), "card: own <key>: " over the own card.
+/**
+ * @param string $owner
+ * @return string
+ */
+function mel_oc_text_who($owner)
+{
+    return strpos($owner, 'person:') === 0 ? 'card: person tmdb:' . substr($owner, 7) . ': ' : "card: own $owner: ";
+}
+
 // The window of the full text of state $tw (MelOcText, its first page) over the screen of record $scr (MelOvlScreen,
-// its owner the keys of the window, mel_oc_text_map), logged $log (", more than a page" after it when it is so).
+// its owner the keys of the window, mel_oc_text_map), logged $log after the owner (mel_oc_text_who; ", more than a
+// page" after it when it is so).
 /**
  * @param MelOvlScreen $scr
  * @param MelOcText $tw
@@ -135,7 +147,7 @@ function mel_oc_text_new($title, $facts, $text, $ui, $dim)
 function mel_oc_text_show($scr, $tw, $log)
 {
     $w = mel_oc_text_box($tw);
-    mel_log($log . ($w['down'] > 0 ? ', more than a page' : ''));
+    mel_log(mel_oc_text_who($scr['owner']) . $log . ($w['down'] > 0 ? ', more than a page' : ''));
     return mel_ovl_open($scr, array('tw' => $tw), mel_oc_text_map($scr['owner']), $w['it']['defs']);
 }
 
@@ -193,7 +205,7 @@ function mel_oc_text_input($in)
     $k = isset($in->k) && is_string($in->k) ? $in->k : '';
     if ($k === 'close')
     {
-        mel_log("card: own {$st['scr']['owner']}: the window of the full text closed");
+        mel_log(mel_oc_text_who($st['scr']['owner']) . 'the window of the full text closed');
         return mel_ovl_close();
     }
     if ($k !== 'up' && $k !== 'down')

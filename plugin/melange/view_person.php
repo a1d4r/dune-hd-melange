@@ -198,7 +198,7 @@ function mel_pp_pair_rows($e, $p, $pw)
 
 // The text of the biography of person $p on its first screen: its paragraphs before the first section (with a title,
 // mel_cm_bio_pars) joined as its line (mel_cm_bio_line); the first with a title - the whole line. -> array(the text,
-// whether the window of INFO has more than it: the sections after it).
+// whether the window of INFO has more than it: a section after it with a text).
 /**
  * @param MelCmPerson $p
  * @return array{string, bool}
@@ -214,7 +214,53 @@ function mel_pp_lead($p)
     }
     if (!$lead)
         return array($p['bio'], false);
-    return array(mel_cm_bio_line(implode("\n", $lead)), count($lead) < count($p['pars']));
+    $more = false;
+    foreach (array_slice($p['pars'], count($lead)) as $x)
+        $more = $more || $x[1] !== '';
+    return array(mel_cm_bio_line(implode("\n", $lead)), $more);
+}
+
+// Whether INFO on the first screen of person $p opens the window of its biography (mel_pp_bio; its text measured apart
+// from the trace of the screen).
+/**
+ * @param MelCmPerson $p
+ * @return bool
+ */
+function mel_pp_bio_win($p)
+{
+    list(, $win) = MelKit::untraced('mel_pp_bio', array($p));
+    return $win;
+}
+
+// The options of the text of the head of a page of a person (the biography or the state of the screen): MEL_K_CARD_TEXT_W
+// wide, MEL_K_STEP_CARD_DESC a line, MEL_PP_BIO_LINES lines at most.
+/**
+ * @return array<string, mixed>
+ */
+function mel_pp_bio_o()
+{
+    return array('w' => MEL_K_CARD_TEXT_W, 'ls' => MEL_K_STEP_CARD_DESC - MEL_K_PX_CARD_DESC, 'lines' => MEL_PP_BIO_LINES);
+}
+
+// The biography of person $p on its first screen (mel_pp_lead; MEL_K_PX_CARD_DESC, text 2, mel_pp_bio_o) and its window
+// of INFO, by one rule: the window when the biography has a text not on the first screen (a section with a text after
+// the paragraphs there, or the text there cut), the icon info after the text then; a biography of titles alone, or
+// whole on the first screen: neither. -> array(its item, whether INFO opens the window).
+/**
+ * @param MelCmPerson $p
+ * @return array{MelKitItem, bool}
+ */
+function mel_pp_bio($p)
+{
+    list($s, $more) = mel_pp_lead($p);
+    $text = false;
+    foreach ($p['pars'] as $x)
+        $text = $text || $x[1] !== '';
+    $o = mel_pp_bio_o();
+    if ($text)
+        $o += array('full' => array('k_icon_info', MEL_K_ICON_DESC_MORE, MEL_K_C_TEXT3), 'more' => $more);
+    $it = MelKit::text($s, MEL_K_PX_CARD_DESC, MEL_K_C_TEXT2, $o);
+    return array($it, $text && ($more || !empty($it['cut'])));
 }
 
 // The full years from "Y-m-d" $born to $today ("Y-m-d"); -1 for a wrong date.
@@ -584,13 +630,9 @@ function mel_pp_head($e, $p, $l)
     list(, $till) = MelKit::till('wide', $col, 'l');
     $tw = $till - MEL_K_POSTER_W - MEL_K_GAP_L;
     list(, $pw) = MelKit::span('wide', $col, MEL_K_GRID_COLS - $col + 1);
-    $o = array('w' => MEL_K_CARD_TEXT_W, 'ls' => MEL_K_STEP_CARD_DESC - MEL_K_PX_CARD_DESC, 'lines' => MEL_PP_BIO_LINES);
-    $more = false;
-    if ($l['state'] === 'ok')
-    {
-        list($s, $more) = mel_pp_lead($p);
-        $o['full'] = array('k_icon_info', MEL_K_ICON_DESC_MORE, MEL_K_C_TEXT3);
-    }
+    $ok = $l['state'] === 'ok';
+    if ($ok)
+        list($s) = mel_pp_lead($p);
     else
         $s = mel_tr($ui, $l['state'] === 'wait' && $e['err'] === 'later' ? 'person_later' : "person_{$l['state']}");
     $title = MelKit::text(mel_clean($name), MEL_K_PX_PAGE_TITLE, MEL_K_C_TEXT1, array('w' => $tw));
@@ -602,7 +644,10 @@ function mel_pp_head($e, $p, $l)
         $items[] = MelKit::hang($pairs ? MelKit::stack(array($title, $pairs), 'm', 'pp text') : $title);
         return MelKit::row($items, 'l', 'pp head');
     }
-    $bio = MelKit::text($s, MEL_K_PX_CARD_DESC, MEL_K_C_TEXT2, $o + array('more' => $more));
+    if ($ok)
+        list($bio) = mel_pp_bio($p);
+    else
+        $bio = MelKit::text($s, MEL_K_PX_CARD_DESC, MEL_K_C_TEXT2, mel_pp_bio_o());
     $items[] = MelKit::hang(MelKit::cell(MelKit::stack(array($title, $bio), 'm', 'pp text'), $tw));
     if (($pairs = mel_oc_pairs($ui, mel_pp_pair_rows($e, $p, $pw), $pw)) !== null)
         $items[] = MelKit::hang($pairs);
@@ -1195,9 +1240,9 @@ function mel_pp_scr($tmdb, $e, $p, $l, $pos)
 
 // person_info (INFO) on the screen of person $tmdb ($e, $p as drawn, layout $l) at place $pos: on the first screen the
 // window of the biography (its title the name alone, its paragraphs with the titles of the sections, MelKit::text_box
-// with pars; none: null), on a work the window of its full description (mel_oc_text_tile: its title, the line of facts
-// of its head, the description of its tile; no role); over the screen (mel_pp_scr), the first page. Its keys
-// (mel_oc_text_map): tw_key of view_card_text.php.
+// with pars) when it has a text not there (mel_pp_bio_win; else null), on a work the window of its full description
+// (mel_oc_text_tile: its title, the line of facts of its head, the description of its tile; no role); over the screen
+// (mel_pp_scr), the first page. Its keys (mel_oc_text_map): tw_key of view_card_text.php.
 /**
  * @param string $tmdb
  * @param MelPpEntry $e
@@ -1215,7 +1260,7 @@ function mel_pp_info($tmdb, $e, $p, $l, $pos)
         $tw = mel_oc_text_new($x['title'], $x['facts'], $x['text'], $e['ui'], 'dim_strong');
         $log = "work {$pos['k']}, poster {$x['poster']} ({$x['kind']}), " . mb_strlen($x['text'], 'UTF-8') . ' characters';
     }
-    else if ($pos['z'] === 'head' && $p['pars'])
+    else if ($pos['z'] === 'head' && mel_pp_bio_win($p))
     {
         $tw = mel_oc_text_new(mel_clean($p['name']), '', '', $e['ui'], 'dim_strong');
         $tw['pars'] = $p['pars'];
@@ -1223,7 +1268,7 @@ function mel_pp_info($tmdb, $e, $p, $l, $pos)
     }
     else
         return null;
-    return mel_oc_text_show(mel_pp_scr($tmdb, $e, $p, $l, $pos), $tw, "card: person tmdb:$tmdb: INFO, $log");
+    return mel_oc_text_show(mel_pp_scr($tmdb, $e, $p, $l, $pos), $tw, "INFO, $log");
 }
 
 // person_menu (MENU of the page of a person): the popup menu of "Settings" alone.
