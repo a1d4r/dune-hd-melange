@@ -2284,7 +2284,7 @@ function mel_play_action($in, $hist = null, $src = '', $scr = null)
         list($ws, $we, $wn) = mel_ep_want($mv, $s, $e);
         $pick = $resume['next'] ? mel_release_pick($st['rows'], $resume['hash'], $ws, $we, $wn) :
             mel_release_pick($st['rows'], $resume['hash'], -1, -1);
-        // A key of a row of no infoHash: several files of its release come as rows of it (mel_row_takes_bar) - the one
+        // A key of a row of no infoHash: several files of its release come as rows of it (mel_rel_ep_rows) - the one
         // with the episode, if any.
         if (!$resume['next'] && $e > 0 && mel_rel_nf($resume['hash']))
         {

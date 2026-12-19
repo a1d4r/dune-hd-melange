@@ -8,7 +8,7 @@ parameters:
         # A row of the catalog (mel_cat_row, catalog.php); q: the query of a search (mel_cat_search_row), sid: its id (mel_catv_search_run), of a pick its blob (mel_pick_row), of a row of a folder fold.<blob> or fold+<blob> (mel_fold_pick_row, folders.php); page1: only its first page cached (mel_cat_more; a pick); fold: of a row of a folder the id of the folder, of a franchise MEL_FOLD_FR (its rid of the form of a folder, mel_catv_rid; mel_pick_load does not drop its listing).
         MelCatRow: 'array{key: string, type: string, id: string, name: string, genre: string, home: bool, group: string, q?: string, sid?: string, page1?: bool, fold?: string}'
         # A tile of a row (mel_cat_tile, catalog.php).
-        MelCatTile: 'array{id: string, imdb_id: string, _tmdbId: string, type: string, name: string, year: string, imdbRating: string, description: string, genres: list<string>, poster: string, background: string, country: string, runtime: string, age: string, ageUs: string, cast: list<string>, englishTitle: string, kpRating: string, kpVotes: int, kpId: string, logo: string, logoLang: string, originalLanguage: string}'
+        MelCatTile: 'array{id: string, imdb_id: string, _tmdbId: string, type: string, name: string, year: string, imdbRating: string, description: string, genres: list<string>, poster: string, background: string, country: string, runtime: string, age: string, ageUs: string, cast: list<string>, englishTitle: string, kpRating: string, kpVotes: int, kpId: string, logo: string, logoLang: string, originalLanguage: string, seasons: int}'
         # An entry of "Мой список" (mel_ml_clean, my_list.php): key - type:<IMDb | tmdb:<id>>; dune_id '' - not known; added - unix time.
         MelMlEntry: 'array{key: string, type: string, name: string, englishTitle: string, year: string, poster: string, background: string, imdb_id: string, _tmdbId: string, kpId: string, imdbRating: string, kpRating: string, kpVotes: int, dune_id: string, added: int}'
         # A hidden title (mel_ht_clean, hidden_titles.php): key - as of MelMlEntry; hidden - unix time, 0 for none.
@@ -343,6 +343,9 @@ parameters:
         # The state of a series by its history (mel_wh_series, history.php): the latest
         # episode record, "s:e" => array(pos, len, watched), the marks of the own card.
         MelWhSeries: 'array{w: stdClass|null, prog: array<string, array{float, float, bool}>, marks: array<string, int>}'
+        # The latest of our records of a card (MelWh::$last, history.php): the rest of its uid, the profile of its
+        # start ('' none), its end, its share.
+        MelWhLast: 'array{tail: string, prof: string, end: int, share: float}'
         # The episode to offer of a series by its history (mel_wh_pick, history.php).
         MelWhPick: 'array{s: int, e: int, hash: string, key: string, prof: string, kind: string, rec: string, why: string}'
         # The state of a card of the history (mel_pg_index, progress.php).
