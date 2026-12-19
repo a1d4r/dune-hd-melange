@@ -16,7 +16,7 @@
 - In the catalog, in Discover and above the card rows, a series now shows its number of seasons after the year instead of the episode runtime, as on the first screen of the card. If the server gives no season count, the runtime stays.
 - **Scrolling in the card rows.** In the rows of the Melange card, the episodes of a season and the shelves of an actor's page, the focus frame now moves along the row. Going right, it moves up to the next-to-last visible tile, then the row scrolls; going left, up to the second visible tile. Near the ends of the row the frame goes all the way to the end tile. Before, the frame stayed in one place, scrolling back too.
 - On firmware r24, if the server returns an empty catalog row, Melange asks for it again only after an hour, as on r25.
-- On the settings page, while a speed test is running, the links of the sources, "+ Add source", "Set as main", "Delete" and "Load from a file" are gray and do nothing. They work again after the test, and a page they open opens after the running test.
+- On the settings page, while a speed test is running, the links of the sources and "+ Add source" are gray and do nothing, as the "Set as main", "Delete" and "Load from a file" buttons already were. They work again after the test.
 
 ## 0.84.0 — 18.12.2026
 - Discover has two new sort orders, "Oldest first" and "By box office". Only movies and cartoons have "By box office". If "By box office" is on and you switch the type to series, animated series or anime, the order becomes "By rating" and stays so when you go back to movies or cartoons.
@@ -554,7 +554,7 @@ First public release. What it does:
 - В каталоге, в «Что посмотреть» и над рядами карточки у сериала после года теперь число сезонов вместо длительности серии, как на первом экране карточки. Если сервер не дал число сезонов, остаётся длительность.
 - **Прокрутка рядов карточки.** В рядах карточки Melange, в сериях сезона и на полках страницы актёра рамка теперь ходит по ряду. Вправо она доходит до предпоследней видимой плитки, дальше едет ряд; влево — до второй видимой. У концов ряда рамка доходит до крайней плитки. Раньше рамка стояла на одном месте, и при листании назад тоже.
 - На прошивке r24, если сервер вернул ряд каталога пустым, Melange запрашивает его снова только через час, как на r25.
-- На странице настроек, пока идёт тест скорости, ссылки источников, «+ Добавить источник», «Сделать основным», «Удалить» и «Загрузить из файла» серые и не нажимаются. После теста они снова работают, а страница, которую они открывают, откроется после идущего теста.
+- На странице настроек, пока идёт тест скорости, ссылки источников и «+ Добавить источник» серые и не нажимаются, как уже было с кнопками «Сделать основным», «Удалить» и «Загрузить из файла». После теста они снова работают.
 
 ## 0.84.0 — 18.12.2026
 - В «Что посмотреть» две новые сортировки: «Сначала старые» и «По сборам». «По сборам» есть только у фильмов и мультфильмов. Если сменить тип на сериалы, мультсериалы или аниме, когда выбрано «По сборам», сортировка станет «По рейтингу» и останется такой после возврата к фильмам или мультфильмам.
