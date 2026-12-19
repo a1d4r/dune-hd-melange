@@ -529,9 +529,9 @@ function mel_ts_ep_sure($files, $keys, $s)
     return $out;
 }
 
-// Files $keys of $files (mel_ts_ep_files) whose last folder names no season
-// or season $s: for the pair of a tail episode of another title a number with
-// no season in a folder of another season of the pack is left out.
+// Files $keys of $files (mel_ts_ep_files) of season $s: the last folder is its
+// one season (mel_ts_one_season: "Season 3", not a range "S01-S03") or no folder
+// of the path names a season (not "Season 2/Extras").
 /**
  * @param list<MelTsFile> $files
  * @param list<int> $keys
@@ -543,8 +543,9 @@ function mel_ts_ep_own_dir($files, $keys, $s)
     $out = array();
     foreach ($keys as $k)
     {
-        $d = mel_ts_basename(mel_ts_dirname($files[$k]['path'])) . '/';
-        if (!mel_ts_dir_season($d, null) || mel_ts_dir_season($d, $s))
+        $path = $files[$k]['path'];
+        $one = mel_ts_one_season(mel_ts_basename(mel_ts_dirname($path)));
+        if ($one === $s || ($one === null && !mel_ts_dir_season($path, null)))
             $out[] = $k;
     }
     return $out;
@@ -552,8 +553,8 @@ function mel_ts_ep_own_dir($files, $keys, $s)
 
 // The file $path is an extra of the release (its name or a folder): "OVA",
 // "OAD", "SP", "Special(s)", "NC(OP|ED)", "OP"/"ED" as a word, "Trailer", "PV",
-// "Menu", "Preview"; an episode number with a fraction ("Show - 04.5.mkv") is
-// no episode 4.
+// "Menu", "Preview"; an episode number with a fraction ("Show - 04.5.mkv",
+// "3x04.555", "Серия 4.5") is no episode 4.
 /**
  * @param string $path
  * @return bool
@@ -562,10 +563,13 @@ function mel_ts_ep_extra($path)
 {
     if (preg_match('/(?<!\p{L})(?:ovas?|oads?|sp|specials?|nc(?:op|ed)|op|ed|trailers?|pv|menus?|previews?)(?!\p{L})/iu', $path))
         return true;
-    return preg_match('/(?<![a-z0-9])s[0-9]{1,2}[ ._\-]?e(?:p(?:isode)?)?[ ._\-]?[0-9]+[.,][0-9]{1,2}(?![0-9])' .
-        '|(?<![a-z0-9])ep?(?:isode)?[ ._\-]?[0-9]+[.,][0-9]{1,2}(?![0-9])' .
-        '| - [0-9]+[.,][0-9]{1,2}(?![0-9])' .
-        '|^[0-9]+[.,][0-9]{1,2}(?![0-9])/iu', mel_ts_basename($path)) === 1;
+    return preg_match('/(?<![a-z0-9])s[0-9]{1,2}[ ._\-]?e(?:p(?:isode)?)?[ ._\-]?[0-9]+[.,][0-9]+' .
+        '|(?<![a-z0-9])[0-9]{1,2}x[0-9]{1,3}[.,][0-9]+' .
+        '|(?<![a-z0-9])ep?(?:isode)?[ ._\-]?[0-9]+[.,][0-9]+' .
+        '|(?<![\pL0-9])серия[ ._\-]*[0-9]+[.,][0-9]+' .
+        '|(?<![0-9])[0-9]+[.,][0-9]+[ ._\-]*серия' .
+        '| - [0-9]+[.,][0-9]+' .
+        '|^[0-9]+[.,][0-9]+/iu', mel_ts_basename($path)) === 1;
 }
 
 // The name of file $path, the one AIOStreams chose for S$s E$e of an anime
@@ -713,9 +717,9 @@ function mel_ts_pick($files, $r, $s, $e, $one_season = false, $n = 0)
 // pair sure with its season in the name or as the one season of its folder
 // (mel_ts_ep_sure: not a range "S01-S03"); a number with no season only from a
 // file whose last folder names no season or season $s (mel_ts_ep_own_dir), none
-// of an extra (mel_ts_ep_extra: OVA, SP, Specials, "04.5", ...). The file named
-// by AIOStreams only among them: its name with its size, else the only one
-// named, else the first.
+// of an extra (mel_ts_ep_extra: OVA, SP, Specials, "04.5", ...) nor of season 0
+// (mel_ts_dir_season: "Спецвыпуски", "S00"). The file named by AIOStreams only
+// among them: its name with its size, else the only one named, else the first.
 /**
  * @param list<MelTsFile> $files
  * @param MelRow $r
@@ -734,7 +738,7 @@ function mel_ts_tail_pick($files, $r, $s, $e)
     $keys = array();
     foreach ($files as $k => $f)
     {
-        if (!mel_ts_ep_extra($f['path']))
+        if (!mel_ts_ep_extra($f['path']) && !mel_ts_dir_season($f['path'], 0))
         {
             $keys[] = $k;
             $clean[] = $f;
