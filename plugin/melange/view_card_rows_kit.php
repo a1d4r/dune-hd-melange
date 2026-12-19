@@ -15,11 +15,11 @@
 // The picture of the shell of a poster still asked (the stubs of the row "w", mel_oc_poster_rows).
 define('MEL_OC_STUB_IMG', 'plugin_file://%shell_ext%/icons/loading_movie_poster.png');
 
-// The kind of the cells of strip $s (MelKit::cell_h), as mel_oc_row_strip has it: person (the cast), work (the shelves
-// of the page of a person: a role under the year), poster; a strip of none, poster.
+// The kind of the cells of strip $s (MelKit::cell_h), as mel_oc_row_strip has it: person (the cast), poster; a strip of
+// none, poster.
 /**
  * @param MelKitStrip $s
- * @return 'person'|'poster'|'work'
+ * @return 'person'|'poster'
  */
 function mel_oc_row_kind($s)
 {
@@ -27,7 +27,7 @@ function mel_oc_row_kind($s)
 }
 
 // The strip of row $id of cells of $kind (MelKit::strip, the columns 1-12 of the wide page): person, the cast of $n
-// people, $nc creators before the line s apart (c6 below_cast); poster or work, a row of posters, $nc parts of a
+// people, $nc creators before the line s apart (c6 below_cast); poster, a row of posters, $nc parts of a
 // franchise before the line m apart (c6: 20, out of the rhythm). A cell and the next m apart (posters 264, c6 260); vis
 // the cells whole to the right margin, the line in the window too; the ring a cell off the edges of the window, then
 // the row moves under it (MelKit::strip_off).
@@ -35,7 +35,7 @@ function mel_oc_row_kind($s)
  * @param string $id
  * @param int $n
  * @param int $nc
- * @param 'person'|'poster'|'work' $kind
+ * @param 'person'|'poster' $kind
  * @return MelKitStrip
  */
 function mel_oc_row_strip($id, $n, $nc, $kind)
@@ -126,11 +126,11 @@ function mel_oc_row_cells($c, $s, $lo, $hi, $k, $on)
 
 // The cell of the poster of tile $t (MelKit::poster_cell, a row of the card, a shelf of the page of a person): the
 // poster of the catalog, its IMDb rating with "Рейтинг IMDb на постерах" on, the disk with a copy on the disk, its title
-// (lit with $lit), its year; $more over those (mark, year, role).
+// (lit with $lit), its year; $more over those (mark, year).
 /**
  * @param MelCatTile $t
  * @param bool $lit
- * @param array{mark?: string, year?: string, role?: string} $more
+ * @param array{mark?: string, year?: string} $more
  * @return MelKitItem
  */
 function mel_oc_poster_cell($t, $lit, $more = array())
