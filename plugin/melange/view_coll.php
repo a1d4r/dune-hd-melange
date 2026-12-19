@@ -93,13 +93,12 @@ function mel_cv_on()
 function mel_cv_open($from, $type = '')
 {
     $replace = mel_mlv_is_screen($from);
-    $f = mel_coll_fields();
-    $i = array_search($type, $f['type']['opts'], true);
-    if ($i !== false)
-        MelCv::$load[MEL_CV_URL] = json_encode(array_merge(mel_cv_state0(), array('f' => array('type' => 1 << $i))));
+    $bit = mel_coll_opt_bit('type', $type);
+    if ($bit)
+        MelCv::$load[MEL_CV_URL] = json_encode(array_merge(mel_cv_state0(), array('f' => array('type' => $bit))));
     else
         unset(MelCv::$load[MEL_CV_URL]);
-    mel_log('collection screen: open' . ($replace ? ' in place' : '') . ($i !== false ? " of $type" : ''));
+    mel_log('collection screen: open' . ($replace ? ' in place' : '') . ($bit ? " of $type" : ''));
     $caption = mel_tr(mel_catv_lang(), 'coll_title');
     return $replace ? mel_replace_act(MEL_CV_URL, $caption) : mel_catv_open_act(MEL_CV_URL, $caption);
 }
@@ -423,8 +422,8 @@ function mel_cv_head_row($v, $st, $lang)
     return MelKit::group('coll_btns', MelKit::row($items, 's', 'coll buttons', array('w' => $l['w'])));
 }
 
-// The children of the group coll_btns of state $st of view $v (a change of it): of the collection mel_cv_head_row; of the
-// screen of a franchise none (no button).
+// The children of the group coll_btns of state $st of view $v (a change of it): of the collection mel_cv_head_row (the
+// screen of a franchise has no buttons and no input of the collection redraws them).
 /**
  * @param MelCollView $v
  * @param MelCvState $st
@@ -433,7 +432,7 @@ function mel_cv_head_row($v, $st, $lang)
  */
 function mel_cv_head_kids($v, $st, $lang)
 {
-    return $st['fr'] !== '' ? array() : mel_cv_kids(mel_cv_head_row($v, $st, $lang));
+    return mel_cv_kids(mel_cv_head_row($v, $st, $lang));
 }
 
 // The line of the files of no card under the row of the buttons, whole, in the grey of a caption (owner 04.12.2026:
@@ -504,9 +503,24 @@ function mel_cv_marks_on($v, $st)
     return array($st['z'] !== 'btn' && $v['items'] ? mel_cv_mark_of($v, $st['at']) : -1, $st['z'] === 'marks' ? $st['mi'] : -1);
 }
 
+// The rows of the head of the screen of state $st, in their order: of a franchise the panel of the part alone
+// (mel_cv_fr_head_blocks); of the collection the title, the row of the buttons (mel_cv_head_row) and, when there are
+// files of no card, their line (mel_cv_unknown_line). The key of the height of the wall (mel_cv_wall_h) and what
+// mel_cv_head_blocks draws: a new row is added here and drawn there, the height follows the key.
+/**
+ * @param MelCvState $st
+ * @return list<string>
+ */
+function mel_cv_head_rows($st)
+{
+    if ($st['fr'] !== '')
+        return array('franchise');
+    return mel_coll_unknown() > 0 ? array('title', 'buttons', 'unknown') : array('title', 'buttons');
+}
+
 // The blocks of the head of the screen of state $st of view $v and their gaps, the last the one before the wall: the
-// title «Коллекция», -m- the row of the buttons (mel_cv_head_row), -xs- the line of the files of no card when there are
-// some (mel_cv_unknown_line: the wall lower by it), -l-; of the screen of a franchise mel_cv_fr_head_blocks (from the
+// title «Коллекция», -m- the row of the buttons, -xs- the line of the files of no card when there are some (the wall
+// lower by it), -l-, by the rows of mel_cv_head_rows; of the screen of a franchise mel_cv_fr_head_blocks (from the
 // line content, the panel of the part over the wall, no button).
 /**
  * @param MelCollView $v
@@ -518,17 +532,35 @@ function mel_cv_head_blocks($v, $st, $lang)
 {
     if ($st['fr'] !== '')
         return mel_cv_fr_head_blocks($v, $st, $lang);
-    $title = MelKit::text(mel_tr($lang, 'coll_title'), MEL_K_PX_PAGE_TITLE, MEL_K_C_TEXT1);
-    $unknown = mel_cv_unknown_line($lang);
-    $head = mel_cv_head_row($v, $st, $lang);
-    return $unknown !== null ? array(array($title, $head, $unknown), array('m', 'xs', 'l')) :
-        array(array($title, $head), array('m', 'l'));
+    $blocks = $gaps = array();
+    foreach (mel_cv_head_rows($st) as $row)
+    {
+        if ($row === 'title')
+        {
+            $blocks[] = MelKit::text(mel_tr($lang, 'coll_title'), MEL_K_PX_PAGE_TITLE, MEL_K_C_TEXT1);
+            continue;
+        }
+        if ($row === 'buttons')
+        {
+            $gaps[] = count($blocks) === 1 ? 'm' : 'xs';
+            $blocks[] = mel_cv_head_row($v, $st, $lang);
+            continue;
+        }
+        $unknown = mel_cv_unknown_line($lang);
+        if ($unknown !== null)
+        {
+            $gaps[] = count($blocks) === 1 ? 'm' : 'xs';
+            $blocks[] = $unknown;
+        }
+    }
+    $gaps[] = 'l';
+    return array($blocks, $gaps);
 }
 
 // How high the wall is on the screen of state $st of view $v: from its top to the line bottom of the page
-// (MelKit::room_below of the head; of the head with the line of the files of no card or not, once - a key does not build
-// the head for it) - the column of the marks, the place of no title. Of a franchise its head from the line content (the
-// panel of one height, mel_cv_fr_info_h), once.
+// (MelKit::room_below of the head, once a key - a key does not build the head for it; the key is its rows,
+// mel_cv_head_rows, so a new row gives the wall its height) - the column of the marks, the place of no title. Of a
+// franchise its head from the line content (the panel of one height, mel_cv_fr_info_h), once.
 /**
  * @param MelCollView $v
  * @param MelCvState $st
@@ -538,8 +570,7 @@ function mel_cv_head_blocks($v, $st, $lang)
 function mel_cv_wall_h($v, $st, $lang)
 {
     static $h = array();
-    $fr = $st['fr'] !== '';
-    $k = $fr ? 'f' : (mel_coll_unknown() > 0 ? 'u' : '');
+    $k = implode(',', mel_cv_head_rows($st));
     if (!isset($h[$k]))
     {
         list($blocks, $gaps) = mel_cv_head_blocks($v, $st, $lang);
@@ -625,7 +656,7 @@ function mel_cv_window($v, $st, $lang)
         if ($fr)
         {
             list($place, $info, $bg) = mel_cv_fr_pane($v, mel_cv_fr_at($v, $st), $lang);
-            $back = mel_cv_fr_back($bg);
+            $back = MelKit::page_cut_bg('fr_bg', 'wide', 'row', $bg);
             list($blocks, $gaps) = mel_cv_fr_head_blocks($v, $st, $lang, $info);
         }
         else
@@ -1097,7 +1128,8 @@ function mel_cv_sort_menu($url, $st, $json, $lang)
 
 // Order $s chosen in the menu of screen $url of state $S: the wall from its start in that order (the focus of mel_cv_anew:
 // on the buttons it stays there, of an empty wall too), the label of the button, the column its scale - one
-// change_gcomps (mel_cv_anew_changes); the order it has, or not one of mel_coll_sorts: nothing.
+// change_gcomps (mel_cv_anew_changes); the order it has, not one of mel_coll_sorts or the screen of a franchise (no
+// buttons, no column there): nothing.
 /**
  * @param string $url
  * @param MelCvState $S
@@ -1107,7 +1139,7 @@ function mel_cv_sort_menu($url, $st, $json, $lang)
  */
 function mel_cv_sort($url, $S, $s, $lang)
 {
-    if ($s === $S['s'] || !in_array($s, mel_coll_sorts(), true))
+    if ($S['fr'] !== '' || $s === $S['s'] || !in_array($s, mel_coll_sorts(), true))
         return null;
     list($N, $v, $ch) = mel_cv_anew($S, array('s' => $s), $lang);
     mel_log("collection screen: order {$S['s']} -> $s, " . count($v['marks']) . ' marks');

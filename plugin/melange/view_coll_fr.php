@@ -1,6 +1,6 @@
 <?php
 // The screen of a franchise of «Коллекция» (view_coll.php; spec §1 (г)): "coll_fr:<c_id>" over the collection, opened
-// by ENTER on the tile of a franchise - the same wall (view_coll_wall.php) of its parts by year (mel_coll_fr_view), no
+// by ENTER on the tile of a franchise - the same wall (view_coll_wall.php) of its parts by year (mel_cv_fr_view), no
 // column of the marks, no row of the buttons of the collection, one row of the wall whole on the screen (mel_cv_vis);
 // under each tile its title and its year (owner 04.12.2026), the title with no head the parts share (mel_coll_fr_subs:
 // «Сундук мертвеца» of «Пираты Карибского моря: Сундук мертвеца»; owner 14.12.2026). Over the wall the panel of the
@@ -9,7 +9,7 @@
 // line content), the block C1 (of a part on the disk the line of the plates of its copy at its bottom, as the catalog)
 // and that line in the group fr_info of one height whatever the part (mel_cv_fr_info_h: the wall under it does not
 // move), the card of the server of the part (fanart and logo, mel_catv_card) the background of
-// the top of the screen (mel_cv_fr_back) - a step changes these three (mel_cv_fr_changes), of the data of the view
+// the top of the screen (MelKit::page_cut_bg) - a step changes these three (mel_cv_fr_changes), of the data of the view
 // alone (no meta asked a step). No name of the franchise, no count of its parts (owner 04.12 and 06.12.2026). No
 // button: the wall l under the panel (owner 14.12.2026: the button «Продолжить» went to the first part by year, the
 // panel showed another); opened anew, the focus on the tile of the first part by year not watched (mel_coll_fr_next,
@@ -23,12 +23,12 @@
 // for its life (MelCvFr::$srv: the keys see the view they were drawn of when the memory of mel_cm_more_get is gone),
 // let go by RETURN (mel_cv_close). RETURN: back to the collection, on the tile of the franchise as it was (its screen
 // is under this one).
-// Needs view_coll.php, view_coll_wall.php (mel_cv_desc, mel_cv_title), collection.php (mel_coll_fr_view),
-// card_more.php (mel_cm_parts, mel_cm_parts_key, mel_cm_more_get), view_catalog_info.php
-// (mel_catv_c1_places, mel_catv_hist_row, mel_catv_hist_slot), view_catalog.php (mel_catv_c1, mel_catv_card),
-// catalog.php (mel_cat_tile),
-// view_coll_pick.php (mel_cv_genre_label), library.php (mel_lib_genres, mel_lib_tile_file), view_card_lib.php
-// (mel_lib_disk_line), kit.php, main.php. PHP 5.3.6, firmware API only. Types in the PHPDoc: phpstan-types.neon of the repository.
+// Needs view_coll.php, view_coll_wall.php (mel_cv_desc, mel_cv_title, mel_cv_rate_text), collection.php
+// (mel_coll_fr_view), links.php (mel_pg_links), card_more.php (mel_cm_parts, mel_cm_parts_key, mel_cm_more_get),
+// view_catalog_info.php (mel_catv_c1_places, mel_catv_hist_row, mel_catv_hist_slot), view_catalog.php (mel_catv_c1,
+// mel_catv_card, mel_catv_card_pic), catalog.php (mel_cat_tile), view_coll_pick.php (mel_cv_genre_label), library.php
+// (mel_lib_genre_keys, mel_lib_tile_file), view_card_lib.php (mel_lib_disk_line), kit.php, main.php. PHP 5.3.6,
+// firmware API only. Types in the PHPDoc: phpstan-types.neon of the repository.
 
 define('MEL_CV_FR_URL', 'coll_fr:');
 
@@ -134,16 +134,130 @@ function mel_cv_fr_hold($url, $c, $ask)
     return $srv;
 }
 
-// The view of the screen of franchise $c: its parts and the movies of the server its screen was built with
-// (mel_cv_fr_hold; mel_coll_fr_view) - the same view for each key of it.
+// The view of the screen of franchise $c: its parts on the disk (mel_coll_fr_view) and the movies of the server its
+// screen was built with (mel_cv_fr_hold; $srv given - the view of the tick, else the kept ones): those none of the
+// parts on the disk - by the IMDb or TMDB of their pairs (mel_pg_links); of a part of no pair ('' yet, none) the one
+// movie of the server of its year, when there is one and the part is the one of no pair of that year, taken for it -
+// each "s:<IMDb or tmdb:n>" (srv: its tile); own: the movie of the server of each part on the disk (the one matched -
+// by the IMDb each part of it, by the TMDB a part of none yet unless both have an IMDb -, or taken for it), by the
+// place of its record - the panel of the part (mel_cv_fr_pane). sub: by item the caption under its tile
+// (mel_coll_fr_subs of the titles of all the items, those of the server too).
 /**
  * @param string $c
+ * @param list<MelCatTile>|null $srv
  * @return MelCollView
  */
-function mel_cv_fr_view($c)
+function mel_cv_fr_view($c, $srv = null)
 {
-    $url = mel_cv_fr_url($c);
-    return mel_coll_fr_view($c, isset(MelCvFr::$srv[$url]) ? MelCvFr::$srv[$url] : array());
+    $v = mel_coll_fr_view($c);
+    if ($srv === null)
+    {
+        $url = mel_cv_fr_url($c);
+        $srv = isset(MelCvFr::$srv[$url]) ? MelCvFr::$srv[$url] : array();
+    }
+    if (!$srv)
+        return $v;
+    $recs = $v['recs'];
+    $parts = isset($v['fr'][$c]) ? $v['fr'][$c]['parts'] : array();
+    $links = mel_pg_links();
+    $ids = $lone = array();
+    foreach ($parts as $i)
+    {
+        $l = isset($links[$recs[$i]['mid']]) ? $links[$recs[$i]['mid']] : array();
+        $ids[$i] = array();
+        if (isset($l['imdb']) && $l['imdb'] !== '')
+            $ids[$i][] = $l['imdb'];
+        if (isset($l['tmdb']) && $l['tmdb'] !== '')
+            $ids[$i][] = 'tmdb:' . $l['tmdb'];
+        if (!$ids[$i] && $recs[$i]['y1'] > 0)
+            $lone[$i] = $recs[$i]['y1'];
+    }
+    // Two passes: by the IMDb a movie of the server to each part of it; then by the TMDB only to a part with none
+    // yet, and not when both the part and the movie have an IMDb (so a movie taken by its IMDb never by the TMDB to a
+    // part of another IMDb).
+    $more = $of = $own = $took = array();
+    foreach ($srv as $k => $t)
+    {
+        foreach ($ids as $i => $x)
+        {
+            if (mel_cm_id($t) !== '' && $t['imdb_id'] !== '' && in_array($t['imdb_id'], $x, true))
+            {
+                $took[$k] = true;
+                if (!isset($own[$i]))
+                    $own[$i] = $t;
+            }
+        }
+    }
+    foreach ($srv as $k => $t)
+    {
+        if (mel_cm_id($t) === '')
+            continue;
+        foreach ($ids as $i => $x)
+        {
+            if (!isset($own[$i]) && $t['_tmdbId'] !== '' && in_array('tmdb:' . $t['_tmdbId'], $x, true) &&
+                ($t['imdb_id'] === '' || strpos($x[0], 'tmdb:') === 0))
+            {
+                $took[$k] = true;
+                $own[$i] = $t;
+            }
+        }
+        if (!isset($took[$k]))
+        {
+            $more['s:' . mel_cm_id($t)] = $t;
+            $of[intval($t['year'])][] = 's:' . mel_cm_id($t);
+        }
+    }
+    $years = array_count_values($lone);
+    foreach ($lone as $i => $y)
+    {
+        if ($years[$y] === 1 && isset($of[$y]) && count($of[$y]) === 1 && isset($more[$of[$y][0]]))
+        {
+            $own[$i] = $more[$of[$y][0]];
+            unset($more[$of[$y][0]]);
+        }
+    }
+    // The two lists by year merged, a part on the disk first of the same year; no year last. The movies of the server
+    // are by their year (not by the date out of mel_cm_parts: a tile with a year and no date out stands in its year),
+    // of the same year in the order of the server.
+    $ys = $ord = array();
+    foreach ($more as $t)
+    {
+        $ys[] = intval($t['year']) > 0 ? intval($t['year']) : 9999;
+        $ord[] = count($ord);
+    }
+    $keys = array_keys($more);
+    if ($keys)
+        array_multisort($ys, SORT_NUMERIC, $ord, SORT_NUMERIC, $keys, SORT_STRING);
+    $items = array();
+    $disk = $parts;
+    while ($disk || $keys)
+    {
+        $yd = $disk ? ($recs[$disk[0]]['y1'] > 0 ? $recs[$disk[0]]['y1'] : 9999) : PHP_INT_MAX;
+        $ys0 = $keys ? $ys[0] : PHP_INT_MAX;
+        if ($yd <= $ys0)
+        {
+            $items[] = $disk[0];
+            array_shift($disk);
+        }
+        else
+        {
+            $items[] = $keys[0];
+            array_shift($keys);
+            array_shift($ys);
+        }
+    }
+    // The titles of the field the tiles show (mel_cv_desc: the record's title; mel_cv_fr_desc: the server's name), so
+    // the captions follow it if the source changes.
+    $titles = $sub = array();
+    foreach ($items as $it)
+        $titles[] = mel_one_line(is_int($it) ? $recs[$it]['title'] : $more[$it]['name']);
+    foreach (mel_coll_fr_subs($titles) as $j => $t)
+        $sub[$items[$j]] = $t;
+    $v['items'] = $items;
+    $v['srv'] = $more;
+    $v['own'] = $own;
+    $v['sub'] = $sub;
+    return $v;
 }
 
 // The caption of the screen of franchise $c of view $v: its name (one line, mel_cv_title) when $v has the franchise,
@@ -200,19 +314,19 @@ function mel_cv_fr_at($v, $st)
 function mel_cv_fr_rec_tile($r, $lang)
 {
     $g = array();
-    foreach (array_values(mel_lib_genres()) as $k => $name)
+    foreach (mel_lib_genre_keys($r['genres']) as $name)
     {
-        if ($r['genres'] & (1 << $k))
+        if ($name !== 'other')
             $g[] = mel_cv_genre_label($name, $lang);
     }
     return mel_cat_tile(array('id' => 'disk', 'name' => mel_cv_title($r['title']), 'type' => $r['type'],
         'year' => $r['y1'] > 0 ? strval($r['y1']) : '', 'runtime' => $r['dur'] > 0 ? $r['dur'] . 'min' : '',
-        'imdbRating' => $r['rate'] > 0 ? sprintf('%d.%d', intval($r['rate'] / 10), $r['rate'] % 10) : '',
+        'imdbRating' => mel_cv_rate_text($r['rate']),
         'genres' => $g, 'englishTitle' => $r['orig']), $r['type']);
 }
 
 // The part of item $it of view $v the panel shows in language $lang: array(its tile of the catalog - of a movie not on
-// the disk that of the server, of a part on the disk the one of the server matched to it (own of mel_coll_fr_view),
+// the disk that of the server, of a part on the disk the one of the server matched to it (own of mel_cv_fr_view),
 // none yet its record (mel_cv_fr_rec_tile) -, the badge of the history of a part on the disk, null none; a movie not on
 // the disk none, as its tile).
 /**
@@ -239,7 +353,7 @@ function mel_cv_fr_part($v, $it, $lang)
 function mel_cv_fr_card($t)
 {
     $c = $t ? mel_catv_card($t, true) : null;
-    return $c && $c['bg'] !== $c['nl'] ? array($c['bg'], $c['logo']) : array('', false);
+    return mel_catv_card_pic($c) ? array($c['bg'], $c['logo']) : array('', false);
 }
 
 // How high the group fr_info is: the block C1 (MelKit::c1_h) and the place of the line of the history under it
@@ -282,19 +396,6 @@ function mel_cv_fr_pane($v, $it, $lang)
     return array($places[0], $info, $bg);
 }
 
-// The background of the page of the screen of a franchise (MelKit::page_cut_bg): the clip fr_bgc, the screen wide, down
-// to the line row of the grid (under it the cards of the server are black: the wall is on black,
-// design-franchise-panel.md) and in it the panel fr_bg of the whole screen with picture $bg (mel_cv_fr_pane; '' none) -
-// a step replaces its children (mel_cv_fr_changes).
-/**
- * @param string $bg
- * @return list<MelGcComp>
- */
-function mel_cv_fr_back($bg)
-{
-    return MelKit::page_cut_bg('fr_bg', 'wide', 'row', $bg);
-}
-
 // The children of the place title of page "coll" (MelKit::page, the place $place of mel_cv_fr_pane): what a step puts
 // in the panel coll_title.
 /**
@@ -329,7 +430,8 @@ function mel_cv_fr_changes($v, $S, $N, $lang, $all = false)
     list($pic) = mel_cv_fr_card($old);
     $ch = array();
     if ($all || $pic !== $bg)
-        $ch[] = mel_gc_change('fr_bg', null, GCOMP_TRANSITION_NONE, MelKit::kids(mel_cv_fr_back($bg), 'fr_bg'));
+        $ch[] = mel_gc_change('fr_bg', null, GCOMP_TRANSITION_NONE,
+            MelKit::kids(MelKit::page_cut_bg('fr_bg', 'wide', 'row', $bg), 'fr_bg'));
     $ch[] = mel_gc_change(MelKit::place_id('coll', 'title'), null, GCOMP_TRANSITION_NONE, mel_cv_fr_title_kids($title));
     $ch[] = mel_gc_change('fr_info', null, GCOMP_TRANSITION_NONE, mel_cv_kids($info));
     return $ch;
@@ -363,7 +465,7 @@ function mel_cv_fr_load($url, $S, $raw)
 {
     $t = microtime(true);
     $srv = mel_cv_fr_srv($S['fr'], true);
-    $v = mel_coll_fr_view($S['fr'], $srv !== null ? $srv : array());
+    $v = mel_cv_fr_view($S['fr'], $srv !== null ? $srv : array());
     mel_log(sprintf('collection screen: franchise: %d movies of the server, %d not on the disk, %.0f ms',
         $srv !== null ? count($srv) : 0, count($v['srv']), (microtime(true) - $t) * 1000));
     if (!$v['srv'] && !$v['own'])

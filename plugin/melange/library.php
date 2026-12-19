@@ -2472,6 +2472,25 @@ function mel_lib_genre_mask($ids)
     return $mask;
 }
 
+// The genres of a title by its mask $mask (mel_lib_genre_mask, mel_lib_genres): their keys in the order of mel_lib_genres,
+// 'other' last when its bit is set.
+/**
+ * @param int $mask
+ * @return list<string>
+ */
+function mel_lib_genre_keys($mask)
+{
+    $out = array();
+    foreach (array_values(mel_lib_genres()) as $k => $name)
+    {
+        if ($mask & (1 << $k))
+            $out[] = $name;
+    }
+    if ($mask & (1 << MEL_LIB_GENRE_OTHER))
+        $out[] = 'other';
+    return $out;
+}
+
 // The titles of folder_movies.<id>.json of all the folders (load_folder_movies_file of the shell), movies and series,
 // each movie_id once of a type: read when the stat of these files changed since the last read; the fields to show of
 // each movie_id too (MelLib::$show). Each file up to MEL_LIB_MAX_BYTES, all up to MEL_LIB_BUDGET_BYTES; a folder past

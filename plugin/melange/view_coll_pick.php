@@ -101,7 +101,7 @@ function mel_cv_pick_opts($v, $f, $lang)
     $out = $n = $at = array();
     foreach ($fields[$f]['opts'] as $i => $o)
     {
-        if (!empty($fields[$f]['hide_empty']) && !($v['had'] & (1 << $i)) && !isset($on[$o]))
+        if (!empty($fields[$f]['hide_empty']) && !($v['had'] & mel_coll_opt_bit($f, $o)) && !isset($on[$o]))
             continue;
         $c = $v['counts'][$f][$i];
         $until = $f === 'dur' ? mel_coll_until(intval($o)) : '';
@@ -189,10 +189,9 @@ function mel_cv_pick_filter($S, $f, $on, $had)
     if (!isset($fields[$f]))
         return null;
     $ids = is_string($on) ? json_decode($on, true) : null;
-    $bit = array_flip($fields[$f]['opts']);
     $m = 0;
     foreach (is_array($ids) ? $ids : array() as $id)
-        $m |= is_string($id) && isset($bit[$id]) ? 1 << $bit[$id] : 0;
+        $m |= mel_coll_opt_bit($f, $id);
     $m = mel_coll_mask($f, $m, $had);
     unset($S[$f]);
     if ($m !== 0)
@@ -204,8 +203,9 @@ function mel_cv_pick_filter($S, $f, $on, $had)
 // (its view $v, built by the dispatcher):
 // the filter so, the wall from its start behind the panel (the focus of mel_cv_anew: opened from a button or a chip, on
 // it again at the close - gone, the nearest left of it; from the wall on the first tile, none - on «Сбросить фильтр»),
-// the row of the buttons, the column and the panel anew - one change_gcomps; the filter it has, a field not known:
-// nothing. A line of the log: the field, the titles shown, the changes, the time, no title.
+// the row of the buttons, the column and the panel anew - one change_gcomps; the filter it has, a field not known or
+// the screen of a franchise (no buttons, no column there): nothing. A line of the log: the field, the titles shown,
+// the changes, the time, no title.
 /**
  * @param string $url
  * @param MelCvState $S
@@ -216,6 +216,8 @@ function mel_cv_pick_filter($S, $f, $on, $had)
  */
 function mel_cv_pick($url, $S, $v, $in, $lang)
 {
+    if ($S['fr'] !== '')
+        return null;
     $t = microtime(true);
     $f = isset($in->f) && is_string($in->f) ? $in->f : '';
     $flt = mel_cv_pick_filter($S['f'], $f, isset($in->kp_on) ? $in->kp_on : null, $v['had']);

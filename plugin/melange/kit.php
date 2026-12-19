@@ -1717,7 +1717,7 @@ class MelKitBuild extends MelKitComp
      */
     public static function page_cut_bg($id, $kind, $line, $url)
     {
-        $full = mel_gc_at(1920, 1080, 0, 0);
+        $full = self::panel_place('screen');
         $pic = $url !== '' ? array(mel_gc_image($full, $url)) : array();
         return array(mel_gc_panel("{$id}c", mel_gc_at(1920, self::grid_line($kind, $line), 0, 0),
             array(mel_gc_panel($id, $full, $pic)), 0));
