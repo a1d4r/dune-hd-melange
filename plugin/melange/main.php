@@ -659,6 +659,29 @@ function mel_settings_sig()
     return mel_file_sig(MEL_SETTINGS_FILE);
 }
 
+// One word kept in data_dir/$name (MEL_TRIM): '' when there is no file or no data_dir.
+/**
+ * @param string $name
+ * @return string
+ */
+function mel_data_word($name)
+{
+    $f = mel_data_dir() . '/' . $name;
+    return mel_data_dir() !== '' && is_file($f) ?
+        trim((string) @file_get_contents($f, false, null, 0, 16), MEL_TRIM) : '';
+}
+
+// The word $word kept in data_dir/$name atomically (mel_write_file); false - not kept (the caller logs it).
+/**
+ * @param string $name
+ * @param string $word
+ * @return bool
+ */
+function mel_data_put($name, $word)
+{
+    return mel_data_dir() !== '' && mel_write_file(mel_data_dir() . '/' . $name, $word);
+}
+
 // mel_settings_read of data_dir; why settings.json was not read goes to the
 // log when it or the file changes (it is read at every operation of the plugin, mel_settings_load).
 /**
@@ -1084,10 +1107,7 @@ function mel_op_src($id)
  */
 function mel_sort_read()
 {
-    $f = mel_data_dir() . '/' . MEL_SORT_FILE;
-    $k = '';
-    if (mel_data_dir() !== '' && is_file($f))
-        $k = trim((string) @file_get_contents($f, false, null, 0, 16), MEL_TRIM);
+    $k = mel_data_word(MEL_SORT_FILE);
     $rev = substr($k, -4) === '_rev';
     if ($rev)
         $k = substr($k, 0, -4);
@@ -1101,7 +1121,7 @@ function mel_sort_read()
  */
 function mel_sort_write($k, $rev)
 {
-    return mel_data_dir() !== '' && mel_write_file(mel_data_dir() . '/' . MEL_SORT_FILE, $rev ? "{$k}_rev" : $k);
+    return mel_data_put(MEL_SORT_FILE, $rev ? "{$k}_rev" : $k);
 }
 
 // The sort of new lists: key $k (mel_sort_keys), reversed $rev - kept (mel_sort_write) and in the settings of the

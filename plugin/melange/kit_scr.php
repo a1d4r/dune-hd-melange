@@ -70,7 +70,7 @@ function mel_ks_look($d)
 function mel_ks_look_of($t, $name)
 {
     $c = $t !== null ? mel_catv_card($t, true) : null;
-    if ($c === null || $c['bg'] === $c['nl'])
+    if (!mel_catv_card_pic($c))
         return array('bg' => '', 'nl' => null, 'logo' => false, 'sub' => mel_clean($name));
     return array('bg' => $c['bg'], 'nl' => $c['nl'], 'logo' => $c['logo'], 'sub' => mel_clean($name));
 }

@@ -19,6 +19,7 @@
 - Fixed: on the settings page, if saving a new source is sent twice in a row (for example, by a double click without the page script), Melange no longer creates two sources: the second save is of the same source.
 - Real-Debrid and TorBox keys are now kept only in Debrid and Torrents sources: if none of them is left, enter the key again when you add a Debrid source.
 - Fixed: a movie or series started from a Dune card with no IMDb ID (for example, from the Dune's Continue Watching) was searched by its TMDB ID, and the release list could fill up with other titles. For Sake (2020), the list showed NBA games and season packs of other series. If you have watched the title from the Melange card before, Melange now searches by the IMDb ID it saved then, like the Melange card does.
+- Fixed: on the franchise screen of the Collection, a part that is not on the disk but has a year now stands at that year even when the server did not give its release date; before, it went to the very end.
 
 ## 0.84.0 — 18.12.2026
 - Discover has two new sort orders, "Oldest first" and "By box office". Only movies and cartoons have "By box office". If "By box office" is on and you switch the type to series, animated series or anime, the order becomes "By rating" and stays so when you go back to movies or cartoons.
@@ -559,6 +560,7 @@ First public release. What it does:
 - Исправлено: на странице настроек, если сохранение нового источника отправлено дважды подряд (например, двойным нажатием без скрипта страницы), Melange больше не создаёт два источника: второе сохранение относится к тому же источнику.
 - Ключи Real-Debrid и TorBox теперь хранятся только в источниках Debrid и «Торренты»: если таких источников не осталось, при добавлении источника Debrid ключ нужно ввести снова.
 - Исправлено: фильм или сериал, запущенный из карточки Дюны без IMDb-id (например, из родного «Продолжить просмотр»), искался по id в TMDB, и в список раздач могли попасть чужие фильмы и сериалы. У «Саке» (2020) это были матчи НБА и сезонные паки других сериалов. Если его уже смотрели из карточки Melange, теперь Melange ищет по IMDb-id, который запомнил при том просмотре, как и карточка Melange.
+- Исправлено: на экране франшизы в «Коллекции» часть, которой нет на диске, но год у неё есть, теперь стоит на своём году, даже если сервер не прислал дату выхода; раньше она уходила в самый конец.
 
 ## 0.84.0 — 18.12.2026
 - В «Что посмотреть» две новые сортировки: «Сначала старые» и «По сборам». «По сборам» есть только у фильмов и мультфильмов. Если сменить тип на сериалы, мультсериалы или аниме, когда выбрано «По сборам», сортировка станет «По рейтингу» и останется такой после возврата к фильмам или мультфильмам.
