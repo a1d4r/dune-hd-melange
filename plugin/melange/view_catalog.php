@@ -2198,7 +2198,7 @@ function mel_catv_fact_parts($t, $lang)
 // of a poster alike (stage 9, round c6): the ratings and the age of mel_catv_fact_parts; the line of facts its year and
 // the seasons of a series, else the runtime (year, len), the genres and the country of mel_catv_genre_parts;
 // «В ролях» and the cast of the tile; its description. $over: what the caller knows better, over these (the own card:
-// the seasons, the countries and the cast of its meta), or adds (the panel of a known torrent: the line of TorrServer,
+// the description of its meta; the seasons of a series it counts in the tile, mel_oc_series_kit), or adds (the panel of a known torrent: the line of TorrServer,
 // foot and foot_icon; of a title on the disk: the line of the disk, disk).
 /**
  * @param MelCatTile $t
