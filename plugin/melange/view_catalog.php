@@ -2809,7 +2809,7 @@ function mel_catv_strip_url($id)
 // grow), the active one: nothing. From an EPF of the tab "TV" (POP UP there, mel_tv_menu) the screen of the tab over the
 // main screen of the shell: no screen of Melange under it. The active tab from POP UP (cat_part) is of
 // mel_catv_strip_enter_part alone.
-// The icons: the dialog of a search, the settings screen and the screens "Продолжить", "Мой список" (mel_mlv_kinds),
+// The icons: the search screen, the settings screen and the screens "Продолжить", "Мой список" (mel_mlv_kinds),
 // «Коллекция», «Что посмотреть»; "На TorrServer" by its input of its own (mel_tsl_open_act: «Подождите» sooner); each
 // over an EPF too.
 /**
@@ -3020,14 +3020,28 @@ function mel_catv_search_drop($sid)
     unset(MelCat::$searches[$sid], MelCat::$at_once[$sid]);
 }
 
-// The dialog of a search; the field goes to cat_search_apply and on as cat_q. The
-// query is in no action to run and no address: only in what the shell sends back
-// and in the field, which starts with the last one (MelCat::$last_q).
+// The search screen "srch:<id>" over screen $from (view_search.php, mel_srch_open): an empty query, the pause and the
+// search on the tick. On the search screen itself (the microphone there, stage E4) nothing yet: null.
+/**
+ * @param string $from
+ * @return MelAction|null
+ */
+function mel_catv_search_ask($from)
+{
+    if (strpos($from, 'srch:') === 0)
+        return null;
+    require_once dirname(__FILE__) . '/view_search.php';
+    return mel_srch_open($from);
+}
+
+// The dialog of a search with the field; the field goes to cat_search_apply and on as cat_q. The query is in no action
+// to run and no address: only in what the shell sends back and in the field, which starts with the last one
+// (MelCat::$last_q). Kept for the microphone of the search screen (stage E4); not an entry any more.
 /**
  * @param string $from
  * @return MelAction
  */
-function mel_catv_search_ask($from)
+function mel_catv_search_dialog($from)
 {
     $p = array('from' => $from);
     return mel_dialog_act(mel_tr(mel_catv_lang(), 'cat_search'), array(

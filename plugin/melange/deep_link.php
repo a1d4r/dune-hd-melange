@@ -4,10 +4,11 @@
 // The shell gives the pairs to handle_user_input as they are (no URL decoding; no { or } in a value). The targets
 // (mel_dl_targets): card - the own card, as ENTER on a tile (mel_oc_enter); streams - the list of streams of the card,
 // as its "Watch" or ENTER on an episode (mel_oc_watch), nothing started, of source src if given (as "Смотреть из…");
-// dune_card - the card of the Dune (file_movie); person - the page of a person (view_person.php); search - the results
-// of a search of the catalog by the text, no dialog; tab - the catalog at a tab; row - "Show all" of a row of a tab by
-// its number on the screen; coll - «Коллекция», of a type picked if given (as "Show all" of the row "На диске");
-// coll_fr - the screen of the franchise of a collection of TMDB, as ENTER on its tile; pick - «Что посмотреть»; folders -
+// dune_card - the card of the Dune (file_movie); person - the page of a person (view_person.php); search - the search
+// screen of the catalog (srch:<id>) with the text q if given, no dialog; tab - the catalog at a tab; row - "Show all"
+// of a row of a tab by its number on the screen; coll - «Коллекция», of a type picked if given (as "Show all" of the
+// row "На диске"); coll_fr - the screen of the franchise of a collection of TMDB, as ENTER on its tile; pick -
+// «Что посмотреть»; folders -
 // the tab "Подборки" of the catalog; folder - the screen of a folder of it by its id (fold), as ENTER on its tile; group -
 // the grid of a group of it by its id (grp), as ENTER on its tile "Show all". A value
 // off its pattern, a field the target does not take, one it lacks: a line of the log, no screen. Each call: a line of
@@ -16,7 +17,8 @@
 // the supplier aicard).
 // Needs main.php, catalog.php, catalog_card.php, card_meta.php, view_card.php, view_card_series.php, view_card_lib.php
 // (mel_oc_lib_pick; mel_oc_lib, mel_oc_lib_shown of mel_lib_win_card), view_catalog.php, view_catalog_all.php
-// (mel_catv_all_open), view_person.php, continue.php (mel_cp_items), view_ts.php (MEL_TSL_URL, mel_tsl_on), ts_row.php
+// (mel_catv_all_open), view_search.php (mel_srch_open), view_person.php, continue.php (mel_cp_items), view_ts.php
+// (MEL_TSL_URL, mel_tsl_on), ts_row.php
 // (mel_tsr_tiles), disk_row.php (mel_disk_titles), view_coll.php (mel_cv_open, MEL_CV_URL), view_coll_fr.php
 // (mel_cv_fr_of_tmdb, mel_cv_fr_open, mel_cv_fr_title), collection.php (mel_coll_fr_view), view_pick.php (mel_pk_open),
 // source_profiles.php; view_folders.php (mel_fv_fold_act, mel_fv_group_act) by its require_once in the handler:
@@ -37,7 +39,7 @@ function mel_dl_targets()
             'may' => array('src'), 'se' => true),
         'dune_card' => array('fn' => 'mel_dl_dune_card', 'id' => array('imdb'), 'need' => array(), 'may' => array('type'), 'se' => false),
         'person' => array('fn' => 'mel_dl_person', 'id' => array('tmdb'), 'need' => array(), 'may' => array(), 'se' => false),
-        'search' => array('fn' => 'mel_dl_search', 'id' => array(), 'need' => array('q'), 'may' => array(), 'se' => false),
+        'search' => array('fn' => 'mel_dl_search', 'id' => array(), 'need' => array(), 'may' => array('q'), 'se' => false),
         'tab' => array('fn' => 'mel_dl_tab', 'id' => array(), 'need' => array('tab'), 'may' => array(), 'se' => false),
         'row' => array('fn' => 'mel_dl_row', 'id' => array(), 'need' => array('tab', 'n'), 'may' => array(), 'se' => false),
         'mylist' => array('fn' => 'mel_dl_mylist', 'id' => array(), 'need' => array(), 'may' => array(), 'se' => false),
@@ -52,8 +54,9 @@ function mel_dl_targets()
 
 // The fields of $in of a link (the others not read) -> array(why it is wrong: "<field>" (off its pattern), "<field>:
 // none" (lacking), "<field>: not taken" (by the target), '' for none; the fields, '' for one not given). No value
-// logged. q, the text of a search: 1-MEL_CAT_QUERY_MAX characters of UTF-8, no control ones, not blank. src, a source:
-// the id or the name of a profile (mel_dl_src), of UTF-8, no control characters, room for spaces at the ends; empty -
+// logged. q, the text of a search if given: 1-MEL_CAT_QUERY_MAX characters of UTF-8, no control ones, not blank. src,
+// a source: the id or the name of a profile (mel_dl_src), of UTF-8, no control characters, room for spaces at the ends;
+// empty -
 // not given. tmdb of coll_fr, a collection: no leading 0 (mel_cv_fr_of_tmdb; "010" - another franchise, none). fold,
 // the id of a folder, and grp, of a group: the grammar of the id of a folder and a group of the file (mel_fold_id).
 /**
@@ -497,15 +500,15 @@ function mel_dl_person($q)
             PluginOpenFolderActionData::caption => $p['name'] !== '' ? $p['name'] : '%tr%plugin_caption'));
 }
 
-// to=search: the results of the search of text q (mel_catv_search_run, as the dialog of the search of the main screen
-// of the catalog runs it): two rows, or "Show all" of the one type found on r25; nothing found: its message.
+// to=search: the search screen "srch:<id>" of the catalog (view_search.php, mel_srch_open) with the text q if given:
+// its synchronous search at once, no pause; without q the empty screen.
 /**
  * @param MelDlLink $q
  * @return MelAction|null
  */
 function mel_dl_search($q)
 {
-    return mel_catv_search_run($q['q'], mel_catv_main_url('movie'));
+    return mel_srch_open(mel_catv_main_url('movie'), $q['q']);
 }
 
 // to=tab: the main screen of the catalog at tab $q['tab'], the focus on the tab (as a switch of the tab).
