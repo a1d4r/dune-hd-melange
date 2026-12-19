@@ -4,9 +4,8 @@
 // marks). Its stream URL is asked of RuTube at that moment (signed for a day, its CDN node by the address that
 // asks): nothing kept. Only another colour key and a pause break a run; other keys and inputs (arrows, ENTER,
 // cat_info) do not. A failure (network, status, reply) shows nothing, one log line.
-// The keys come as the input "egg" (mel_egg_acts in the actions of a screen) or as an action of the screen's own
-// that marks its colour key by 'ck' (the sort of a list, gc_sort: the list sorts on every key, the sort before the
-// run is put back when the video plays; "Свернуть все" of the files, tsf_fold): the action is done as ever.
+// The keys come as the input "egg" (mel_egg_acts in the actions of a screen) or as an action of the screen's own with
+// the mark 'ck' on it: the action is done as ever.
 // Needs main.php (mel_input, mel_log, mel_http_get, mel_sort_set), catalog_card.php (MEL_CARD_DELAY),
 // card_trailer.php (MEL_CT_CONNECT, MEL_CT_TOTAL, mel_ct_url_ok, mel_ct_clip).
 
@@ -36,6 +35,21 @@ function mel_egg_keys()
         'blue' => GUI_EVENT_KEY_D_BLUE);
 }
 
+// Colour key $ev (a key of mel_egg_keys) -> its name (red, green, yellow, blue); another event ''.
+/**
+ * @param string $ev
+ * @return string
+ */
+function mel_egg_ck($ev)
+{
+    foreach (mel_egg_keys() as $ck => $e)
+    {
+        if ($e === $ev)
+            return $ck;
+    }
+    return '';
+}
+
 // The actions $acts of a screen with its colour keys: an action of its own gets 'ck' with its colour; a colour with
 // none is the input "egg"; "Please wait" as for the trailer, the first three keys answer at once.
 /**
@@ -44,14 +58,14 @@ function mel_egg_keys()
  */
 function mel_egg_acts($acts = array())
 {
-    $colours = array_flip(mel_egg_keys());
     foreach ($acts as $ev => $a)
     {
-        if (!isset($colours[$ev]) || !is_array($a))
+        $ck = mel_egg_ck($ev);
+        if ($ck === '' || !is_array($a))
             continue;
         if (!isset($a[GuiAction::params]) || !is_array($a[GuiAction::params]))
             $a[GuiAction::params] = array();
-        $a[GuiAction::params]['ck'] = $colours[$ev];
+        $a[GuiAction::params]['ck'] = $ck;
         $acts[$ev] = $a;
     }
     foreach (mel_egg_keys() as $ck => $ev)

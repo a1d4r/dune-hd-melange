@@ -2220,13 +2220,11 @@ function mel_gc_color_keys()
  */
 function mel_gc_sort_keys()
 {
-    $keys = array('aio' => array(GUI_EVENT_KEY_A_RED, 'red'),
-        'seeds' => array(GUI_EVENT_KEY_B_GREEN, 'green'),
-        'size' => array(GUI_EVENT_KEY_C_YELLOW, 'yellow'),
-        'date' => array(GUI_EVENT_KEY_D_BLUE, 'blue'));
+    $keys = array('aio' => GUI_EVENT_KEY_A_RED, 'seeds' => GUI_EVENT_KEY_B_GREEN,
+        'size' => GUI_EVENT_KEY_C_YELLOW, 'date' => GUI_EVENT_KEY_D_BLUE);
     $out = array();
     foreach (mel_sort_keys() as $k)
-        $out[$k] = $keys[$k];
+        $out[$k] = array($keys[$k], mel_egg_ck($keys[$k]));
     return $out;
 }
 

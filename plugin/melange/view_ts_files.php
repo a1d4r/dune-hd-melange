@@ -307,7 +307,7 @@ function mel_tsf_acts($s)
         GUI_EVENT_KEY_ENTER => mel_input('tsf_pick', $p),
         GUI_EVENT_MENU_PLAYBACK_FINISH => $fin);
     if (mel_tsf_can_fold($s))
-        $acts[GUI_EVENT_KEY_B_GREEN] = mel_input('tsf_fold', $p + array('ck' => 'green'));
+        $acts[GUI_EVENT_KEY_B_GREEN] = mel_input('tsf_fold', $p + array('ck' => mel_egg_ck(GUI_EVENT_KEY_B_GREEN)));
     return mel_egg_acts($acts);
 }
 
