@@ -1099,14 +1099,18 @@ function mel_settings_parse($j)
     if (isset($j['profiles']) && is_array($j['profiles']))
         $r['profiles'] = mel_profiles_ok($j['profiles'], $r);
     // No src_main: a file of before v2 (spec v2 §4).
-    if (!array_key_exists('src_main', $j))
+    $v2 = array_key_exists('src_main', $j);
+    if (!$v2)
         $r = mel_settings_migrate($r);
     elseif (mel_profile_id_ok($j['src_main']) && mel_profile_index($r, $j['src_main']) >= 0)
         $r['src_main'] = $j['src_main'];
     // The main one by its id always: none or of no profile - the first one.
     $m = mel_profile_main($r);
     $r['src_main'] = $m >= 0 ? $r['profiles'][$m]['id'] : '';
-    return $r;
+    // A file of v2: the top is the copy of the main profile, as mel_settings_json writes it - a file left with the
+    // fields of a source already changed or deleted reads normalized before its first save. Files of before v2 read
+    // as before.
+    return $v2 ? mel_settings_top($r) : $r;
 }
 
 // The rows of Melange itself among the rows of a tab of the catalog, in their canonical order: '@<name>' => on (shown

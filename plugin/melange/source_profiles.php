@@ -738,13 +738,13 @@ function mel_profile_of($s)
         array('conf' => mel_settings_conf($s)) : null;
 }
 
-// The settings $s to write (mel_settings_json, the one writer of settings.json) with the settings of the main profile
-// copied to the top (spec v2 §4 p. 7), so a version of before v2 over this file goes on with the main one: the source of
-// it, else of the first profile of releases (mel_profile_apply: its config in the cell), none (Lampac only) - the keys
-// of a source of releases the defaults (mel_settings_src_reset: not those of the last one deleted); the keys of Debrid of
-// mel_profile_debrid; src_profiles on with two profiles of releases or more (its MENU of a list); lampac_* of the first
-// profile of Lampac but its balancers (none: lampac_url ''); src_main the id of the main one ('' no profiles); an id
-// each (mel_profiles_ids). Without profiles in $s: as it is.
+// The settings $s with the settings of the main profile copied to the top (spec v2 §4 p. 7), so a version of before v2
+// over this file goes on with the main one, and a read of mel_settings_parse gets the same as mel_settings_json writes:
+// the source of it, else of the first profile of releases (mel_profile_apply: its config in the cell), none (Lampac
+// only) - the keys of a source of releases the defaults (mel_settings_src_reset: not those of the last one deleted);
+// the keys of Debrid of mel_profile_debrid; src_profiles on with two profiles of releases or more (its MENU of a list);
+// lampac_* of the first profile of Lampac but its balancers (none: lampac_url ''); src_main the id of the main one
+// ('' no profiles); an id each (mel_profiles_ids). Without profiles in $s: as it is.
 /**
  * @param array<string, mixed> $s
  * @return array<string, mixed>
