@@ -831,7 +831,10 @@ function mel_catv_load_first($row, $limit, $timeout_down = true, $past = null)
     if ($res['tiles'])
         MelCat::$lists[$rid] = mel_catv_list($st, $res['tiles'], $res['stale']);
     if (!$res['tiles'] && $res['end'] && $res['err'] === '')
+    {
         MelCat::$empty[$rid] = time();
+        unset(MelCat::$lists[$rid]);
+    }
     $down = mel_cat_err_down($res['err']) || ($timeout_down && $res['err'] === 'timeout');
     MelCat::$down = $down ? time() : 0;
     return $res;

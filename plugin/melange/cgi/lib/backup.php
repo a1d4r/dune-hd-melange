@@ -41,9 +41,9 @@ function mel_cgi_bak_layout()
 }
 
 // The bytes of the body of an import left for the copy field $field (a key of mel_cgi_bak_layout) after $json, the
-// text of the export so far: the sum of the budgets of the layout less the body of $json (settings=<…>, URL-encoded
-// as the script of the page posts it). The fields before are counted at their actual size, so the rest of their
-// budgets goes to $field too; another field: 0.
+// text of the export so far: the sum of the budgets of the fields up to $field in the layout less the body of $json
+// (settings=<…>, URL-encoded as the script of the page posts it). The fields before are counted at their actual size,
+// so the rest of their budgets goes to $field too; another field: 0.
 /**
  * @param string $json
  * @param string $field
@@ -55,8 +55,12 @@ function mel_cgi_bak_room($json, $field)
     if (!isset($layout[$field]))
         return 0;
     $max = 0;
-    foreach ($layout as $budget)
+    foreach ($layout as $name => $budget)
+    {
         $max += $budget;
+        if ($name === $field)
+            break;
+    }
     return $max - strlen('settings=' . rawurlencode($json));
 }
 
