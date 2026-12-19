@@ -1,134 +1,13 @@
 <?php
-// GComps primitives of the view_gcomps screens (the list, the details): text
-// widths by the firmware font, wrapping, the component builders, the key
-// action. Required by view_gcomps.php; view_info.php and ts_info.php (the
-// window of TorrServer in the player) get it through the require order of
-// main.php. Not self-contained: mel_gc_act puts the rid of
-// the list and calls mel_input (main.php), mel_gc_ttf calls mel_clean
+// GComps primitives of the view_gcomps screens (the list, the details):
+// wrapping, the component builders, the key action. Text widths by the
+// firmware font are in font_w.php. Not self-contained: mel_gc_act puts the
+// rid of the list and calls mel_input (main.php), mel_gc_ttf calls mel_clean
 // (parse.php). PHP 5.3.6, firmware API only.
 // Types in the PHPDoc (MelGcComp and others): phpstan-types.neon of the repository.
 
 require_once dirname(__FILE__) . '/font_w.php';
 require_once dirname(__FILE__) . '/kit_tokens.php';
-
-define('MEL_GC_W_MARGIN', 1.03);   // text widths: the font's advances + 3 %
-
-// --- Text: cleaning, width, wrapping.
-
-// Advance of a glyph of OpenSans of the firmware, thousandths of the size
-// (font_w.php); CJK and full-width forms (not
-// in the font) as 1 em, other unknowns the average.
-/**
- * @param string $c
- * @return int
- */
-function mel_gc_glyph($c)
-{
-    // Kept, not copied on every glyph (684 entries); "=== null": is_null()
-    // copies the array again (review 0.4.1).
-    static $t = null;
-    if ($t === null)
-        $t = mel_font_w();
-    if (isset($t[$c]))
-        return $t[$c];
-    return preg_match('/^[\\p{Han}\\p{Hangul}\\p{Hiragana}\\p{Katakana}\\x{FF00}-\\x{FFEF}]$/u', $c) ?
-        1000 : MEL_FONT_AVG;
-}
-
-// Width of a text at $px before MEL_GC_W_MARGIN: advances rounded to pixels
-// glyph by glyph, as FreeType hints them (1.7 % from its layout on test lines).
-/**
- * @param string $s
- * @param int $px
- * @return float|int
- */
-function mel_gc_sum($s, $px)
-{
-    $w = 0;
-    foreach (preg_split('//u', $s, -1, PREG_SPLIT_NO_EMPTY) as $c)
-        $w += round(mel_gc_glyph($c) * $px / 1000);
-    return $w;
-}
-
-// Width of a text at $px: mel_gc_sum plus MEL_GC_W_MARGIN.
-/**
- * @param string $s
- * @param int $px
- * @return int
- */
-function mel_gc_w($s, $px)
-{
-    return intval(ceil(mel_gc_sum($s, $px) * MEL_GC_W_MARGIN));
-}
-
-// The longest prefix of $s (in characters) not wider than $width.
-/**
- * @param string $s
- * @param int $px
- * @param int $width
- * @return int
- */
-function mel_gc_fit($s, $px, $width)
-{
-    $r = mel_gc_run($s, 0, strlen($s), $px, $width);
-    return $r[1];
-}
-
-// Bytes of the UTF-8 character of $s at byte $i.
-/**
- * @param string $s
- * @param int $i
- * @return int
- */
-function mel_gc_clen($s, $i)
-{
-    $b = ord($s[$i]);
-    return $b < 0xC0 ? 1 : ($b < 0xE0 ? 2 : ($b < 0xF0 ? 3 : 4));
-}
-
-// The longest run of characters of $s from byte $i (to byte $e at most) not
-// wider than $width after a width $w (mel_gc_sum) before it: array(the byte
-// after it, its characters, $w with its width). Reads a character past it at
-// most, not the whole rest: linear on a long word. $s: valid UTF-8.
-/**
- * @param string $s
- * @param int $i
- * @param int $e
- * @param int $px
- * @param int $width
- * @param float|int $w
- * @return array{int, int, float|int}
- */
-function mel_gc_run($s, $i, $e, $px, $width, $w = 0)
-{
-    $n = 0;
-    while ($i < $e)
-    {
-        $l = mel_gc_clen($s, $i);
-        $g = round(mel_gc_glyph(substr($s, $i, $l)) * $px / 1000);
-        if (($w + $g) * MEL_GC_W_MARGIN > $width)
-            break;
-        $w += $g;
-        $i += $l;
-        $n++;
-    }
-    return array($i, $n, $w);
-}
-
-// $s cut to $width with "…".
-/**
- * @param string $s
- * @param int $px
- * @param int $width
- * @return string
- */
-function mel_gc_cut_w($s, $px, $width)
-{
-    if (mel_gc_w($s, $px) <= $width)
-        return $s;
-    $ell = "\xE2\x80\xA6";
-    return rtrim(mb_substr($s, 0, mel_gc_fit($s, $px, $width - mel_gc_w($ell, $px)), 'UTF-8'), " \t\n\r\0\x0B.,;:") . $ell;
-}
 
 // The byte after the word of $s from byte $p: after one of $brk (a dot not
 // before a digit), else the end of $s; looked for up to byte $far, past it
