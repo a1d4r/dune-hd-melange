@@ -18,11 +18,12 @@ define('MEL_CM_SERIES_TOTAL', 10);
 define('MEL_CM_KEEP', 8);
 define('MEL_CM_KEEP_EPS', 3000);
 define('MEL_CM_TTL', 3600);
-// A meta of an anime numbered on (mel_cm_numbered_on, its runs file too) without the pairs of Cinemeta (imdbPairs there
-// and not true: Cinemeta did not answer in 3 s or does not know the title) or with its tail late (imdbTail "late": the
-// pairs of the tail did not make the wait of the server) is kept for this long, s: once the server pairs it, the card
-// and the history go by the pairs and not by TMDB or an old runs file (mel_cm_parse). Any other series without them is
-// kept MEL_CM_TTL (the server remembers "does not know" for an hour too).
+// A meta of a series with its tail late (imdbTail "late": the pairs of the tail did not make the wait of the server;
+// the next request gets them) or of an anime numbered on (mel_cm_numbered_on, its runs file too) without the pairs of
+// Cinemeta (imdbPairs there and not true: Cinemeta did not answer in 3 s or does not know the title) is kept for this
+// long, s: once the server pairs it, the card and the history go by the pairs and not by TMDB or an old runs file
+// (mel_cm_parse). Any other series without the pairs is kept MEL_CM_TTL (the server remembers "does not know" for an
+// hour too).
 define('MEL_CM_TTL_NO_PAIRS', 60);
 // Limits of the texts, characters; episodes of a title at most (One Piece: 1180).
 define('MEL_CM_DESC_MAX', 3000);
@@ -828,8 +829,8 @@ function mel_cm_cin_runs($a, $map)
     return $out;
 }
 
-// The meta of tile $t for its card: from memory if parsed less than MEL_CM_TTL ago (a series without the pairs
-// of Cinemeta or with its tail late: MEL_CM_TTL_NO_PAIRS), else asked.
+// The meta of tile $t for its card: from memory if parsed less than MEL_CM_TTL ago (a series with its tail late, an
+// anime numbered on without the pairs of Cinemeta: MEL_CM_TTL_NO_PAIRS), else asked.
 // -> err: '' or why there is none: noid (nothing to ask by), the errors of mel_cat_get (net,
 // timeout, big, rate, server, notfound, http, bad), other (the meta of another title); meta: the
 // parsed one or null. Only a parsed meta is kept: a failure is asked again at the next opening.
@@ -872,11 +873,12 @@ function mel_cm_get($t)
         return array('err' => 'other', 'meta' => null);
     }
     $m = mel_cm_parse($g['list'], $type, $id, $now);
-    $no = $series && ((isset($g['list']['imdbPairs']) && $g['list']['imdbPairs'] !== true) ||
-        mel_str($g['list'], 'imdbTail') === 'late');
-    // 60 s only for an anime numbered on (its numbering changes with the pairs; its runs file has the runs of its
-    // numbers, cin): another series is kept an hour.
-    $ttl = $no && (mel_cm_numbered_on($m) || $m['cin']) ? MEL_CM_TTL_NO_PAIRS : MEL_CM_TTL;
+    $late = $series && mel_str($g['list'], 'imdbTail') === 'late';
+    $no = $series && isset($g['list']['imdbPairs']) && $g['list']['imdbPairs'] !== true;
+    // 60 s for a tail late of any series (the next request gets its pairs) and for an anime numbered on without the
+    // pairs (its numbering changes with them; its runs file has the runs of its numbers, cin): another series without
+    // the pairs is kept an hour.
+    $ttl = $late || ($no && (mel_cm_numbered_on($m) || $m['cin'])) ? MEL_CM_TTL_NO_PAIRS : MEL_CM_TTL;
     unset($g);
     if ($m['cin'])
         mel_cin_save($m['imdb'], $m['cin']);
