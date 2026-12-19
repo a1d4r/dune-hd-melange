@@ -19,12 +19,12 @@ class MelWh
     /** @var array<string, float> */
     public static $all = array();
     // The latest of our records of each card (v2, spec §1.6: a movie without supplier_info opens by the profile of it):
-    // dune id => array(the rest of its uid - infoHash or the key of an online record, wh_prof of its action_params ('' -
-    // none, of before v2), the end of the record, its share as of $all); one a card, not a release. $last_new: while the
-    // files are read.
-    /** @var array<string, array{string, string, int, float}> */
+    // dune id => MelWhLast (the rest of its uid - infoHash or the key of an online record, wh_prof of its action_params
+    // ('' - none, of before v2), the end of the record, its share as of $all); one a card, not a release. $last_new:
+    // while the files are read.
+    /** @var array<string, MelWhLast> */
     public static $last = array();
-    /** @var array<string, array{string, string, int, float}> */
+    /** @var array<string, MelWhLast> */
     public static $last_new = array();
     // The latest of our records of a copy of the media library (the rest of its uid a key lib-..., mel_lib_key) of each
     // card, by its end: dune id => MelLibRec. $lib_new: while the files are read.
@@ -211,8 +211,8 @@ function mel_wh_ours_visit($w, $arg, &$acc)
         ($len > 0 && $pos > 0 ? min(1.0, $pos / $len) : 0.0);
     if (!preg_match('/^[^:]+:(' . MEL_DUNE_ID . '):(-?[0-9]{1,5}):(-?[0-9]{1,5}):([^:]+)\z/', $w->uid, $m))
         return false;
-    if (!isset(MelWh::$last_new[$m[1]]) || MelWh::$last_new[$m[1]][2] < $end)
-        MelWh::$last_new[$m[1]] = array($m[4], mel_wh_prof($w), $end, $acc[$w->uid]);
+    if (!isset(MelWh::$last_new[$m[1]]) || MelWh::$last_new[$m[1]]['end'] < $end)
+        MelWh::$last_new[$m[1]] = array('tail' => $m[4], 'prof' => mel_wh_prof($w), 'end' => $end, 'share' => $acc[$w->uid]);
     if (!mel_lib_key_ok($m[4]))
         return false;
     $rec = array('key' => $m[4], 'pos' => max(0.0, $pos), 'len' => $len, 'end' => $end);
@@ -247,8 +247,8 @@ function mel_wh_card_last($dune_id)
     mel_wh_ours_all();
     if ($dune_id === '' || !isset(MelWh::$last[$dune_id]))
         return null;
-    list($hash, $key) = mel_wh_tail(MelWh::$last[$dune_id][0]);
-    return $hash !== '' || $key !== '' ? array('hash' => $hash, 'key' => $key, 'prof' => MelWh::$last[$dune_id][1]) : null;
+    list($hash, $key) = mel_wh_tail(MelWh::$last[$dune_id]['tail']);
+    return $hash !== '' || $key !== '' ? array('hash' => $hash, 'key' => $key, 'prof' => MelWh::$last[$dune_id]['prof']) : null;
 }
 
 // The rest $t of the uid of a record of ours ("aio:<dune id>:<s>:<e>:<rest>") -> array(hash: the key of a release
@@ -546,8 +546,8 @@ function mel_wh_seen($st)
     if ($id !== '' && isset(MelWh::$last[$id]))
     {
         $l = MelWh::$last[$id];
-        if (!isset($prog[$l[0]]) && $l[3] > 0)
-            $prog[$l[0]] = 0.0;
+        if (!isset($prog[$l['tail']]) && $l['share'] > 0)
+            $prog[$l['tail']] = 0.0;
     }
     return $prog;
 }
