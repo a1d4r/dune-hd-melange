@@ -29,6 +29,17 @@ function mel_cut($s, $max)
     return mb_strlen($s, 'UTF-8') > $max ? mb_substr($s, 0, $max, 'UTF-8') . '...' : $s;
 }
 
+// $line, at most $max characters, its ellipsis included.
+/**
+ * @param string $line
+ * @param int $max
+ * @return string
+ */
+function mel_error_cut($line, $max)
+{
+    return mb_strlen($line, 'UTF-8') > $max ? rtrim(mb_substr($line, 0, $max - 1, 'UTF-8')) . '…' : $line;
+}
+
 // Characters of a line of a dialog 1100 px wide: the shell cuts a longer one
 // in the middle (~65 fit, seen on the device 08.10.2026).
 define('MEL_DIALOG_LINE', 60);
@@ -666,9 +677,9 @@ function mel_tracker_name($tr)
 //                copies (MelCopy) and the index of the one on top; none for one copy
 //   releases, release  a file of several releases (other infoHashes), one row (mel_twin_fold): its releases
 //                (MelRel) and the index of the one on top; trackers then of all of them. None for one release
-//   tier         a row of the tier "Не подтверждены" (streamData.unconfirmed of the
-//                fork of AIOStreams: a check of the title would have removed it); false:
-//                of the main list. tier_why: its reason (mel_tier_why), null when not tier
+//   tier_why     a row of the tier "Не подтверждены" (streamData.unconfirmed of the
+//                fork of AIOStreams: a check of the title would have removed it); null:
+//                of the main list. Its reason (mel_tier_why); mel_row_tier reads it
 //   nm           of a movie, not the film (a trailer, a sample, an extra): the word of its file name that tells it
 //                (mel_nm_word; none in $titles, those of the card), as the name has it; '' the film, any row of a
 //                series. A row of copies or releases: only if each has one (mel_row_merge, mel_row_absorb,
@@ -838,7 +849,6 @@ function mel_row($st, $series, $titles = array())
         'label' => $label !== '' ? $label : mel_plain_name($name),
         'raw' => $st,
         'ord' => 0,
-        'tier' => $why !== null,
         'tier_why' => $why,
         // Of a file only: a name of no video extension is that of the release (JacRed, Comet, StremThru Torz).
         'nm' => $series || !mel_ts_video($file) ? '' : mel_nm_word($file, $titles),
@@ -900,12 +910,12 @@ define('MEL_TIER_PART_MAX', 100);
 
 // The mark of the tier of streamData $sd of a stream (the fork of AIOStreams: "unconfirmed": {"reason":
 // "year", "releaseYear": 2006, "titleYear": 2011[, "titleYearEnd": 2013]}; {"reason": "part", "partTitles":
-// {"ru": "…", "en": "…"}}) -> array(code: the reason, ry, ty, te: the year of the release, of the title, the end
-// of the years of the title - an int of four digits, else null; part_ru, part_en: the titles of the other part
-// of reason part, one line of at most MEL_TIER_PART_MAX characters, '' when not a string, nothing visible or of
-// another code; both kept, the language of the screen is not known here); the dates of reason date are not kept. null: no
-// mark - none, or not an object with a string reason (true, a string, {}): a row of the main list, as of a
-// server without the tier.
+// {"ru": "…", "en": "…"}}) -> array(code: the reason, data: the fields of its code - of reason part ru, en: the
+// titles of the other part, one line of at most MEL_TIER_PART_MAX characters, '' when not a string, nothing visible
+// or of another code, both kept, the language of the screen is not known here; of reason year and of any other
+// code ry, ty, te: the year of the release, of the title, the end of the years of the title - an int of four
+// digits, else null; the dates of reason date are not kept). null: no mark - none, or not an object with a string
+// reason (true, a string, {}): a row of the main list, as of a server without the tier.
 /**
  * @param array<mixed> $sd
  * @return MelTierWhy|null
@@ -915,21 +925,26 @@ function mel_tier_why($sd)
     $u = isset($sd['unconfirmed']) ? $sd['unconfirmed'] : null;
     if (!is_array($u) || !isset($u['reason']) || !is_string($u['reason']))
         return null;
-    $y = array();
-    foreach (array('ry' => 'releaseYear', 'ty' => 'titleYear', 'te' => 'titleYearEnd') as $k => $f)
-        $y[$k] = isset($u[$f]) && is_int($u[$f]) && $u[$f] >= MEL_TIER_YEAR_MIN && $u[$f] <= MEL_TIER_YEAR_MAX ? $u[$f] : null;
-    $p = $u['reason'] === 'part' && isset($u['partTitles']) && is_array($u['partTitles']) ? $u['partTitles'] : array();
-    $pt = array();
-    foreach (array('ru', 'en') as $l)
-    {
-        // Invisible characters at the ends go too (mel_addon_name): of only those no title.
-        $t = isset($p[$l]) && is_string($p[$l]) ? mel_addon_name(mel_clean(mel_one_line($p[$l]))) : '';
-        $pt[$l] = mb_strlen($t, 'UTF-8') > MEL_TIER_PART_MAX ?
-            rtrim(mb_substr($t, 0, MEL_TIER_PART_MAX - 1, 'UTF-8')) . "\xE2\x80\xA6" : $t;
-    }
     // A code of a later server is shown by the general text (mel_tier_text): only its letters kept.
-    return array('code' => preg_match('/^[a-z_]{1,40}\z/', $u['reason']) ? $u['reason'] : '', 'ry' => $y['ry'],
-        'ty' => $y['ty'], 'te' => $y['te'], 'part_ru' => $pt['ru'], 'part_en' => $pt['en']);
+    $c = preg_match('/^[a-z_]{1,40}\z/', $u['reason']) ? $u['reason'] : '';
+    $d = array();
+    if ($c === 'part')
+    {
+        $p = isset($u['partTitles']) && is_array($u['partTitles']) ? $u['partTitles'] : array();
+        foreach (array('ru', 'en') as $l)
+        {
+            // Invisible characters at the ends go too (mel_addon_name): of only those no title.
+            $t = isset($p[$l]) && is_string($p[$l]) ? mel_addon_name(mel_clean(mel_one_line($p[$l]))) : '';
+            $d[$l] = mel_error_cut($t, MEL_TIER_PART_MAX);
+        }
+    }
+    else
+    {
+        foreach (array('ry' => 'releaseYear', 'ty' => 'titleYear', 'te' => 'titleYearEnd') as $k => $f)
+            $d[$k] = isset($u[$f]) && is_int($u[$f]) && $u[$f] >= MEL_TIER_YEAR_MIN && $u[$f] <= MEL_TIER_YEAR_MAX ?
+                $u[$f] : null;
+    }
+    return array('code' => $c, 'data' => $d);
 }
 
 // streamData.infoUrl $v (the Melange server: <comments> of Torznab) as it
@@ -956,6 +971,16 @@ function mel_release_url($v)
 function mel_is_p2p($r)
 {
     return $r['url'] === '';
+}
+
+// A row of the tier "Не подтверждены": its reason is there (mel_tier_why), null - of the main list.
+/**
+ * @param MelRow $r
+ * @return bool
+ */
+function mel_row_tier($r)
+{
+    return $r['tier_why'] !== null;
 }
 
 // infoHash of stream $st of a reply (of streamData.torrent, else its own:
@@ -1397,7 +1422,7 @@ function mel_row_merge(&$rows, &$mx, $r)
             mel_merge_hashed($mx, $gi, $k['hash'], $r['raw']);
         }
         // A copy of the main list makes the row one of it, as the server tells a file (mel_tier_why).
-        if ($row['tier'] && !$r['tier'])
+        if (mel_row_tier($row) && !mel_row_tier($r))
             $mx['untier']++;
         $row = mel_row_keep_marks($row, $r);
         $rows[$gi] = mel_row_use($row, 0);
@@ -1430,7 +1455,7 @@ function mel_row_merge(&$rows, &$mx, $r)
 }
 
 // Row $row of a file with copy $x of it joined (mel_row_merge, mel_row_absorb; a release of it, mel_twin_row): a mark
-// stays only if each copy has it - the tier "Не подтверждены" (tier, tier_why) and not the film (nm; a copy of no
+// stays only if each copy has it - the tier "Не подтверждены" (tier_why, mel_row_tier) and not the film (nm; a copy of no
 // nm_known is of none: the row takes the nm of $x of it where it has none). The count of the rows the tier leaves
 // (untier) is the caller's.
 /**
@@ -1440,11 +1465,8 @@ function mel_row_merge(&$rows, &$mx, $r)
  */
 function mel_row_keep_marks($row, $x)
 {
-    if (empty($x['tier']))
-    {
-        $row['tier'] = false;
+    if (!mel_row_tier($x))
         $row['tier_why'] = null;
-    }
     if (!$row['nm_known'])
     {
         $row['nm'] = $x['nm'];
@@ -1476,7 +1498,7 @@ function mel_row_absorb(&$rows, &$mx, $gi, $r, $k)
     $copies = isset($row['copies']) ? $row['copies'] : array(mel_row_copy_of($row));
     $mine = mel_row_copy_of($r);
     $was = $row;
-    $mx['untier'] += $row['tier'] && !$r['tier'] ? 1 : 0;
+    $mx['untier'] += mel_row_tier($row) && !mel_row_tier($r) ? 1 : 0;
     $probed = array_values(array_unique(array_merge($row['probed_langs'], $r['probed_langs'])));
     $size = max($row['size'], $r['size']);
     $keep = $k['hash'] === '' || $g['keys'][$ci]['hash'] !== '';
@@ -1845,7 +1867,7 @@ function mel_twin_free($rows, $mx, $main)
         if (count($mx['tw_h'][$f]) < 2)
             continue;
         foreach ($gis as $gi)
-            $n += isset($rows[$gi]) && (!$main || !$rows[$gi]['tier']) ? 1 : 0;
+            $n += isset($rows[$gi]) && (!$main || !mel_row_tier($rows[$gi])) ? 1 : 0;
     }
     return $n;
 }
@@ -2240,7 +2262,7 @@ function mel_rows_debrid($rows)
     return false;
 }
 
-// The part of the list row $r goes to, in this order: 0 the group "Не подтверждены" (of the tier, tier, or not the
+// The part of the list row $r goes to, in this order: 0 the group "Не подтверждены" (of the tier or not the
 // film, nm), 1 the main list. The one rule of the order of the parts: mel_rows_sort, the group of the screen
 // (mel_gc_lv), the row of a release (mel_release_row).
 /**
@@ -2249,7 +2271,7 @@ function mel_rows_debrid($rows)
  */
 function mel_row_part($r)
 {
-    return !empty($r['tier']) || !empty($r['nm']) ? 0 : 1;
+    return mel_row_tier($r) || !empty($r['nm']) ? 0 : 1;
 }
 
 // Rows in the order of sort $key, by default descending: more seeders (a

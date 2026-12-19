@@ -69,7 +69,7 @@ define('MEL_MAX_ROWS', 500);
 // json_decode takes ~9.5 MB a MB of it, a 6 MB reply peaks at ~78 MB of the
 // 128 MB limit (64-bit PHP, play_action -> get_folder_view).
 define('MEL_MAX_BYTES', 6291456);
-// The lists remembered (Mel::$lists) with the live one at most, and memory_get_usage() over which the oldest of them go
+// The lists remembered (MelLists::$lists) with the live one at most, and memory_get_usage() over which the oldest of them go
 // sooner (the owner 12.12.2026).
 define('MEL_LISTS_MAX', 5);
 define('MEL_LISTS_MEM', 64 * 1048576);
@@ -190,22 +190,6 @@ class Mel
     // stream URLs carry tokens and never go to a file. After a server restart the list expires.
     /** @var MelState|null */
     public static $state = null;
-    // The other lists whose screens the shell may still keep (RETURN to one of them makes it live, mel_list_take):
-    // rid => serialize() of its MelState, the oldest first (mel_lists_flush, mel_lists_trim). Strings, not arrays: a
-    // list of 500 rows is ~20 MB as an array, ~2.6 MB as a string. Memory of php_server only, as Mel::$state.
-    /** @var array<string, string> */
-    public static $lists = array();
-    // The rid of the live list whose screen get_folder_view showed: only such a list is remembered when another one
-    // becomes live (mel_list_set). '' none.
-    public static $shown = '';
-    // The list live before, remembered at the end of the call (mel_lists_flush): serialized after the reply, the
-    // rows of a reply read gone by then. null none.
-    /** @var MelState|null */
-    public static $park = null;
-    // The records of the lists for «Обновить» of their screens gone (lists.php): rid => MelListRec, the oldest first, at
-    // most MEL_LIST_RECS; the same in tmp_dir. No rows, no links.
-    /** @var array<string, MelListRec> */
-    public static $list_recs = array();
     // Settings of the operation (mel_settings_load): 'base' - base URL of the
     // manifest (the own config, else the config made on the chosen server), '' when none; 'jrs' - mel_jacred_list(): the chosen JacRed,
     // then MEL_JACRED_DEFAULT (keys of mel_jacred_conf() + 'builtin'); 'jrm' -
@@ -1585,17 +1569,6 @@ function mel_errors_rows($lang, $errors, $max)
     return $rows;
 }
 
-// $line, at most $max characters, its ellipsis included.
-/**
- * @param string $line
- * @param int $max
- * @return string
- */
-function mel_error_cut($line, $max)
-{
-    return mb_strlen($line, 'UTF-8') > $max ? rtrim(mb_substr($line, 0, $max - 1, 'UTF-8')) . '…' : $line;
-}
-
 // The reasons as labels of a dialog of a lazy episode: its
 // buttons stay in view. Cut to the same text -> one.
 /**
@@ -1841,7 +1814,7 @@ function mel_fetch($base, $id, $series, $cin = null, $titles = array())
             {
                 mel_twin_add($mx, count($rows), $st, $twin);
                 $rows[] = $r;
-                $tiered += $r['tier'] ? 1 : 0;
+                $tiered += mel_row_tier($r) ? 1 : 0;
             }
             continue;
         }
@@ -1862,7 +1835,7 @@ function mel_fetch($base, $id, $series, $cin = null, $titles = array())
         {
             mel_twin_add($mx, count($rows), $st, $twin);
             $rows[] = $r;
-            $tiered += $r['tier'] ? 1 : 0;
+            $tiered += mel_row_tier($r) ? 1 : 0;
         }
     }
     $folded = count($rows);
@@ -1877,7 +1850,7 @@ function mel_fetch($base, $id, $series, $cin = null, $titles = array())
     $low = array();
     foreach ($rows as $r)
     {
-        if ($r['tier'])
+        if (mel_row_tier($r))
             $low[] = $r;
         else
             $main[] = $r;
@@ -1888,8 +1861,8 @@ function mel_fetch($base, $id, $series, $cin = null, $titles = array())
     {
         $r['ord'] = $i;
         $rows[$i] = mel_row_voices($r);
-        $tn += $r['tier'] ? 1 : 0;
-        $nn += !$r['tier'] && $r['nm'] !== '' ? 1 : 0;
+        $tn += mel_row_tier($r) ? 1 : 0;
+        $nn += !mel_row_tier($r) && $r['nm'] !== '' ? 1 : 0;
     }
     mel_log(sprintf('streams: %d, listed: %d%s%s%s%s, memory peak %.1f MB', count($j['streams']), count($rows),
         $tn ? ", unconfirmed: $tn" : '', $nn ? ", not the film: $nn" : '', $hidden ? ", P2P hidden: $hidden" : '',
@@ -2004,7 +1977,7 @@ function mel_folder_view($media_url, $sel_state)
     $st = Mel::$state;
     if ($st && $media_url === 'streams:' . $st['rid'])
     {
-        Mel::$shown = $st['rid'];
+        MelLists::$shown = $st['rid'];
         return !empty($st['lp_on']) && isset($st['lp']) ? mel_lpv_folder_view($st, $sel_state) : mel_gc_folder_view($st, $sel_state);
     }
     mel_log('folder view: list outdated');
@@ -2509,15 +2482,18 @@ function mel_tr($lang, $key, $ep = '')
 function mel_tier_text($why, $series, $lang)
 {
     $c = $why['code'];
-    if ($c === 'year' && $why['ry'] !== null && $why['ty'] !== null)
-        return str_replace(array('{r}', '{t}'), array(strval($why['ry']), $why['ty'] .
-            ($why['te'] !== null && $why['te'] > $why['ty'] ? '–' . $why['te'] : '')),
+    $d = $why['data'];
+    if ($c === 'year' && isset($d['ry'], $d['ty']))
+        return str_replace(array('{r}', '{t}'), array(strval($d['ry']), $d['ty'] .
+            (isset($d['te']) && $d['te'] > $d['ty'] ? '–' . $d['te'] : '')),
             mel_tr($lang, $series ? 'tier_why_year_series' : 'tier_why_year_film'));
     if ($c === 'date' || $c === 'dub')
         return mel_tr($lang, "tier_why_$c" . ($series ? '_series' : ''));
     if ($c === 'part')
     {
-        $p = $lang === 'ru' && $why['part_ru'] !== '' ? $why['part_ru'] : $why['part_en'];
+        $ru = isset($d['ru']) ? $d['ru'] : '';
+        $en = isset($d['en']) ? $d['en'] : '';
+        $p = $lang === 'ru' && $ru !== '' ? $ru : $en;
         return $p !== '' ? str_replace('{p}', $p, mel_tr($lang, 'tier_why_part')) : mel_tr($lang, 'tier_why_part_none');
     }
     return mel_tr($lang, in_array($c, array('year', 'title', 'pack', 'name'), true) ? "tier_why_$c" : 'tier_why_other');
@@ -2850,7 +2826,7 @@ function mel_scr_under($in, $control)
     if (strpos($control, 'card_') === 0)
         $o = in_array($control, mel_oc_own(), true) ? mel_catv_in($in, 'c') : '';
     else
-        $o = in_array($control, mel_gc_own(), true) && isset($in->rid) && is_string($in->rid) ? $in->rid : '';
+        $o = in_array($control, mel_gc_own(), true) ? mel_in_rid($in) : '';
     if ($o === '' || !mel_ovl_open_on($o, 'wt'))
         return false;
     mel_log("kit overlay: $control of the screen under its wait, none");
