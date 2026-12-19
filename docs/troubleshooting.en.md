@@ -50,7 +50,7 @@ The error shows above the save button and next to the field.
 |---|---|
 | "An address like https://…/manifest.json is needed: copy the config link from AIOStreams" | the link to your own config must end in `manifest.json`. Copy the whole link from AIOStreams |
 | "… an address like http(s)://host[:port] is needed; the key - 8-200 characters without spaces, & and #" (own JacRed) | the address of your own JacRed must have no path or parameters, only the host and port. The key goes in its own field |
-| "Own JacRed: with "Torrents", the key must not contain \|" | change the key of your own JacRed ([Known limitations](limitations.en.md#jacred)) |
+| "Own JacRed: with "Torrents", the key must not contain \| or =" | change the key of your own JacRed ([Known limitations](limitations.en.md#jacred)) |
 | "Debrid needs a Real-Debrid or TorBox key; without one, choose "Torrents"" | enter the key or choose "Torrents" ([Debrid](debrid.en.md)) |
 | "Real-Debrid: the key is not accepted (HTTP …)", "TorBox: the key is not accepted …" | the key was not copied in full or is out of date. Get it again on the service's site |
 | "… the key is valid, but no premium" | without a subscription Debrid gives no releases: renew it |

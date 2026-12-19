@@ -121,7 +121,7 @@ In "Torrents", on all servers except `aiostreams.kompotik.com`, JacRed is querie
 
 4. Press "Save". Melange adds the JacRed to the config, and in "Torrents" on servers with Magnetio, to the Magnetio settings.
 
-In "Torrents" the key must not contain `|`. More in [Known limitations](limitations.en.md).
+In "Torrents" the key must not contain the `|` and `=` characters. More in [Known limitations](limitations.en.md).
 
 ## If it did not work
 

@@ -248,11 +248,11 @@ function mel_cgi_check_values($v)
         $errors[] = mel_cgi_err(mel_cgi_l('Для Debrid нужен ключ Real-Debrid или TorBox; без ключа выберите «Торренты»',
             'Debrid needs a Real-Debrid or TorBox key; without one, choose "Torrents"'), $f['rd']['name']);
     }
-    // P2P: the own JacRed goes to Magnetio in one path segment "k=v|k=v".
-    if ($made && $mode === MEL_MODE_P2P && $d[$set['jacred']] === 'own' && strpos($d[$set['jo_key']], '|') !== false)
+    // P2P: the own JacRed goes to Magnetio in one path segment "k=v|k=v"; "|" and "=" split it.
+    if ($made && $mode === MEL_MODE_P2P && $d[$set['jacred']] === 'own' && strpbrk($d[$set['jo_key']], '|=') !== false)
     {
-        $errors[] = mel_cgi_err(mel_cgi_l('Свой JacRed: в режиме «Торренты» ключ — без символа |',
-            'Own JacRed: with "Torrents", the key must not contain |'), $f['jo_key']['name']);
+        $errors[] = mel_cgi_err(mel_cgi_l('Свой JacRed: в режиме «Торренты» ключ — без символов | и =',
+            'Own JacRed: with "Torrents", the key must not contain | or ='), $f['jo_key']['name']);
     }
     $d[$set['tmdb']] = mel_key_ok('tmdb', $v['tmdb']);
     // Hidden: the own config, or a server with TMDB of its own.
