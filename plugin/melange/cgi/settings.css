@@ -43,7 +43,7 @@ h2{font-size:22px;font-weight:500;margin:2px 0 6px}
 .state.warn{background:var(--warnbg)}
 .state.warn .dot{background:var(--warn)}
 .state.err .dot{background:var(--err)}
-#yaspeed .state,#tbspeed .state,#rdspeed .state{margin:16px 0 0}
+.out .state{margin:16px 0 0}
 .list.run{margin-top:16px}
 .list.mt{margin-top:8px}
 .hint button.lnk{padding:0;font:inherit;text-decoration:underline}

@@ -203,10 +203,12 @@ export const CLS = {
   // The value on the right of a row (a speed).
   rowValue: "rv",
   // The tests of the services (tb.ts, rd.ts over speedtest.ts, made by the script): the list while one goes, "Other
-  // servers" of TorBox (not "srv": that is a server block), the list of Real-Debrid under its plate.
+  // servers" of TorBox (not "srv": that is a server block), the list of Real-Debrid under its plate, the box of the
+  // answer of a speed test (made by PHP; the margin of its .state plate).
   runList: "run",
   others: "oth",
   gap: "mt",
+  speedOut: "out",
 } as const;
 
 // The data- attributes the page has for the script.

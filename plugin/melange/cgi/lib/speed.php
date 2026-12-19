@@ -467,11 +467,11 @@ function mel_cgi_speed_link($k, $text)
 }
 
 // A speed test $k (ya, tb, rd; lib/speed.php measures, web/src/speed.ts runs it): the phrase before it (#<k>sp), the
-// box of its answer (#<k>so), its button (#<k>sb; hidden, the script shows it: no test without the script), the time
-// left while it goes (#<k>sl).
+// box of its answer (#<k>so, class out: the margin of its .state plate), its button (#<k>sb; hidden, the script shows
+// it: no test without the script), the time left while it goes (#<k>sl).
 function mel_cgi_speed_test($k, $sub, $button)
 {
-    return '<p class="sub" id="' . $k . 'sp">' . $sub . '</p><div id="' . $k . 'so" aria-live="polite"></div>' .
+    return '<p class="sub" id="' . $k . 'sp">' . $sub . '</p><div id="' . $k . 'so" class="out" aria-live="polite"></div>' .
         '<button type="button" id="' . $k . 'sb" class="btn" hidden>' . $button . '</button><p class="hint c" id="' . $k .
         'sl" hidden></p>';
 }

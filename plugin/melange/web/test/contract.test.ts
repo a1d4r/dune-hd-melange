@@ -47,6 +47,11 @@ test("the CSS: a link held by the lock is gray (.row[aria-disabled=true] opacity
   expect(cssValue(".row[aria-disabled=true]", "opacity")).toBe(".5");
 });
 
+test("the CSS: the plate of a speed test answer has its margin by the answer box (.out .state)", () => {
+  expect(cssValue(".out .state", "margin")).toBe("16px 0 0");
+  expect(CSS_TEXT.includes("#yaspeed .state,#tbspeed .state,#rdspeed .state")).toBe(false);
+});
+
 // The texts with placeholders, as the script replaces them in order; the others have none.
 const PLACEHOLDERS: Partial<Record<keyof Texts, string[]>> = {
   httpError: ["%d"],
