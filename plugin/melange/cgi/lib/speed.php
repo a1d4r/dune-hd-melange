@@ -51,7 +51,7 @@ function mel_cgi_speed_rd_host_id($host)
 }
 
 // The regions of TorBox measured by default, when the list has them.
-function mel_cgi_speed_tb_def()
+function mel_cgi_speed_tb_defaults()
 {
     return array('ceur', 'weur', 'neur', 'nord', 'seur', 'hare', 'erth');
 }
@@ -97,7 +97,7 @@ function mel_cgi_speed_url($url)
 }
 
 // The status of a JSON request of mel_cgi_curl that gave nothing: off - no connection, cut - one.
-function mel_cgi_speed_st($r)
+function mel_cgi_speed_req_st($r)
 {
     return $r['connected'] ? 'cut' : 'off';
 }
@@ -114,12 +114,12 @@ function mel_cgi_speed_tb_id($n)
     return is_string($n) && preg_match('/^[a-z]{2,8}\z/', $n) === 1;
 }
 
-// One download of $url into the counters $s (mel_cgi_speed_measure) with $left s to the end -> array(curl errno, HTTP
+// One download of $url into the counters $cnt (mel_cgi_speed_measure) with $left s to the end -> array(curl errno, HTTP
 // code, connected). The body is counted, never kept; the counters stop it (0 to curl: errno 23).
-function mel_cgi_speed_get($url, $left, &$s)
+function mel_cgi_speed_get($url, $left, &$cnt)
 {
     $opt = array(
-        CURLOPT_WRITEFUNCTION => function ($ch, $data) use (&$s)
+        CURLOPT_WRITEFUNCTION => function ($ch, $data) use (&$cnt)
         {
             $code = intval(curl_getinfo($ch, CURLINFO_HTTP_CODE));
             // No file: nothing to count.
@@ -127,31 +127,25 @@ function mel_cgi_speed_get($url, $left, &$s)
                 return 0;
             $now = microtime(true);
             $len = strlen($data);
-            if ($s['t0'] == 0)
-                $s['t0'] = $now;
-            $s['n'] += $len;
-            $s['last'] = $now;
+            if ($cnt['t0'] == 0)
+                $cnt['t0'] = $now;
+            $cnt['n'] += $len;
+            $cnt['last'] = $now;
             // The bytes and the time of the speed-up (the first second), cut off for the speed.
-            if ($now <= $s['t0'] + 1)
+            if ($now <= $cnt['t0'] + 1)
             {
-                $s['b1'] = $s['n'];
-                $s['t1'] = $now;
+                $cnt['b1'] = $cnt['n'];
+                $cnt['t1'] = $now;
             }
-            if ($s['n'] >= MEL_SPEED_MAX_BYTES || $now - $s['t0'] >= MEL_SPEED_WINDOW)
+            if ($cnt['n'] >= MEL_SPEED_MAX_BYTES || $now - $cnt['t0'] >= MEL_SPEED_WINDOW)
             {
-                $s['stop'] = true;
+                $cnt['stop'] = true;
                 return 0;
             }
             return $len;
-        },
-        CURLOPT_FOLLOWLOCATION => false,
-        CURLOPT_PROTOCOLS => defined('MEL_CGI_TEST_API') ? CURLPROTO_HTTP | CURLPROTO_HTTPS : CURLPROTO_HTTPS,
-        CURLOPT_CONNECTTIMEOUT => MEL_SPEED_CONNECT,
-        CURLOPT_TIMEOUT => max(1, (int) round($left)),
-        CURLOPT_LOW_SPEED_LIMIT => MEL_SPEED_LOW,
-        CURLOPT_LOW_SPEED_TIME => MEL_SPEED_LOW_TIME,
-        CURLOPT_USERAGENT => 'Melange-Dune/' . MEL_VERSION,
-        CURLOPT_HTTPHEADER => array('Expect:')) + mel_net_tls(false);
+        }) + mel_cgi_curl_opts(defined('MEL_CGI_TEST_API') ? CURLPROTO_HTTP | CURLPROTO_HTTPS : CURLPROTO_HTTPS,
+            MEL_SPEED_CONNECT, max(1, (int) round($left)), 'Melange-Dune/' . MEL_VERSION, array('Expect:'), false,
+            array(MEL_SPEED_LOW, MEL_SPEED_LOW_TIME));
     $ch = curl_init($url);
     if (!curl_setopt_array($ch, $opt))
     {
@@ -170,7 +164,7 @@ function mel_cgi_speed_get($url, $left, &$s)
 // the log line. -> array(st: ok, cut (connected, too little body), off (no connection); mbps).
 function mel_cgi_speed_measure($urls, $what)
 {
-    $s = array('n' => 0, 't0' => 0.0, 'b1' => 0, 't1' => 0.0, 'last' => 0.0, 'stop' => false);
+    $cnt = array('n' => 0, 't0' => 0.0, 'b1' => 0, 't1' => 0.0, 'last' => 0.0, 'stop' => false);
     $start = microtime(true);
     $end = $start + MEL_SPEED_TOTAL;
     $req = 0;
@@ -187,32 +181,32 @@ function mel_cgi_speed_measure($urls, $what)
         do
         {
             $left = $end - microtime(true);
-            if ($left <= 0 || $req >= MEL_SPEED_MAX_REQ || $s['stop'])
+            if ($left <= 0 || $req >= MEL_SPEED_MAX_REQ || $cnt['stop'])
                 break 2;
             $req++;
-            $n0 = $s['n'];
-            list($errno, $code, $c) = mel_cgi_speed_get($get, $left, $s);
+            $n0 = $cnt['n'];
+            list($errno, $code, $c) = mel_cgi_speed_get($get, $left, $cnt);
             $conn = $conn || $c;
             // Cut by curl (low speed, timeout) after some body of this request: the silence before it is part of
             // the time. A request with no body (a repeat that never connected) adds no time.
-            if ($errno !== 0 && !$s['stop'] && $s['t0'] > 0 && $s['n'] > $n0)
-                $s['last'] = microtime(true);
+            if ($errno !== 0 && !$cnt['stop'] && $cnt['t0'] > 0 && $cnt['n'] > $n0)
+                $cnt['last'] = microtime(true);
         }
-        while ($errno === 0 && $s['n'] > $n0);
+        while ($errno === 0 && $cnt['n'] > $n0);
     }
-    $st = !$conn ? 'off' : ($s['n'] < MEL_SPEED_MIN_BODY ? 'cut' : 'ok');
+    $st = !$conn ? 'off' : ($cnt['n'] < MEL_SPEED_MIN_BODY ? 'cut' : 'ok');
     $mbps = 0;
     if ($st === 'ok')
     {
         // 3 s or more: without the first second (the speed-up); less: all of it.
-        $long = $s['last'] - $s['t0'] >= 3 && $s['last'] > $s['t1'];
-        $bytes = $long ? $s['n'] - $s['b1'] : $s['n'];
-        $sec = max(0.001, $long ? $s['last'] - $s['t1'] : $s['last'] - $s['t0']);
+        $long = $cnt['last'] - $cnt['t0'] >= 3 && $cnt['last'] > $cnt['t1'];
+        $bytes = $long ? $cnt['n'] - $cnt['b1'] : $cnt['n'];
+        $sec = max(0.001, $long ? $cnt['last'] - $cnt['t1'] : $cnt['last'] - $cnt['t0']);
         // ok is never 0 Mbps.
         $mbps = max(1, (int) round($bytes * 8 / $sec / 1000000));
     }
     mel_cgi_log(sprintf('speed: %s: host %s, %.0f B, %d ms, %d req, curl %d, HTTP %d, %s %d Mbps', $what, $host,
-        $s['n'], (microtime(true) - $start) * 1000, $req, $errno, $code, $st, $mbps));
+        $cnt['n'], (microtime(true) - $start) * 1000, $req, $errno, $code, $st, $mbps));
     return array($st, $mbps);
 }
 
@@ -226,17 +220,17 @@ function mel_cgi_speed_tb_list(&$r)
     $l = array();
     foreach (is_array($j) && isset($j['data']) && is_array($j['data']) ? $j['data'] : array() as $x)
     {
-        $re = is_array($x) && isset($x['region'], $x['url']) && is_string($x['region']) && is_string($x['url']) ?
+        $id = is_array($x) && isset($x['region'], $x['url']) && is_string($x['region']) && is_string($x['url']) ?
             $x['region'] : '';
-        if (mel_cgi_speed_tb_id($re) && !isset($l[$re]) &&
-            preg_match('~^https://[a-z0-9-]+\.' . $re . '\.tb-cdn\.[a-z]{2,8}/dld/100MB\.bin\z~', $x['url']))
-            $l[$re] = $x['url'];
+        if (mel_cgi_speed_tb_id($id) && !isset($l[$id]) &&
+            preg_match('~^https://[a-z0-9-]+\.' . $id . '\.tb-cdn\.[a-z]{2,8}/dld/100MB\.bin\z~', $x['url']))
+            $l[$id] = $x['url'];
     }
     // Over MEL_SPEED_TB_MAX: all of the default set, then the others in the order of the reply; that order kept.
-    $n = MEL_SPEED_TB_MAX - count(array_intersect(array_keys($l), mel_cgi_speed_tb_def()));
-    foreach (array_keys($l) as $re)
-        if (!in_array($re, mel_cgi_speed_tb_def(), true) && $n-- <= 0)
-            unset($l[$re]);
+    $n = MEL_SPEED_TB_MAX - count(array_intersect(array_keys($l), mel_cgi_speed_tb_defaults()));
+    foreach (array_keys($l) as $id)
+        if (!in_array($id, mel_cgi_speed_tb_defaults(), true) && $n-- <= 0)
+            unset($l[$id]);
     return $l ? $l : null;
 }
 
@@ -247,14 +241,14 @@ function mel_cgi_speed_ya_probe(&$r)
     $r = mel_cgi_srv_req(mel_cgi_api_base('ya') . '/internet/api/v0/get-probes?nocache=' . sprintf('%.0f', microtime(true) * 1000) .
         '&from=internet', null, '', array('Expect:', 'Accept: application/json'), 65536);
     $j = !$r['errno'] && $r['code'] === 200 ? json_decode($r['body'], true) : null;
-    $re = '~^https://[a-z0-9-]+(\.svc)?\.cdn\.yandex\.net(/[A-Za-z0-9_-][A-Za-z0-9_.-]*)*/probes/50mb(\?[A-Za-z0-9_.=&%-]*)?\z~';
+    $pattern = '~^https://[a-z0-9-]+(\.svc)?\.cdn\.yandex\.net(/[A-Za-z0-9_-][A-Za-z0-9_.-]*)*/probes/50mb(\?[A-Za-z0-9_.=&%-]*)?\z~';
     foreach (is_array($j) && isset($j['download']['probes']) && is_array($j['download']['probes']) ?
         $j['download']['probes'] : array() as $p)
     {
-        if (!is_array($p) || !isset($p['url']) || !is_string($p['url']) || !preg_match($re, $p['url']))
+        if (!is_array($p) || !isset($p['url']) || !is_string($p['url']) || !preg_match($pattern, $p['url']))
             continue;
         $urls = array($p['url']);
-        if (isset($p['fallbackUrl']) && is_string($p['fallbackUrl']) && preg_match($re, $p['fallbackUrl']))
+        if (isset($p['fallbackUrl']) && is_string($p['fallbackUrl']) && preg_match($pattern, $p['fallbackUrl']))
             $urls[] = $p['fallbackUrl'];
         return $urls;
     }
@@ -265,22 +259,22 @@ function mel_cgi_speed_ya_probe(&$r)
 // {ok: false, bad: "id"}, no request of a file.
 function mel_cgi_cdn_speed_post()
 {
-    $s = mel_cgi_param($_POST, 's');
+    $svc = mel_cgi_param($_POST, 's');
     $n = mel_cgi_param($_POST, 'n');
     $rd = mel_cgi_speed_rd();
     $urls = null;
-    if ($s === 'ya' || ($s === 'tb' && mel_cgi_speed_tb_id($n)))
+    if ($svc === 'ya' || ($svc === 'tb' && mel_cgi_speed_tb_id($n)))
     {
-        $l = $s === 'ya' ? mel_cgi_speed_ya_probe($r) : mel_cgi_speed_tb_list($r);
+        $l = $svc === 'ya' ? mel_cgi_speed_ya_probe($r) : mel_cgi_speed_tb_list($r);
         if ($l === null)
         {
-            $st = mel_cgi_speed_st($r);
-            mel_cgi_log("speed: $s: no list, " . mel_cgi_speed_why($r) . ", $st");
+            $st = mel_cgi_speed_req_st($r);
+            mel_cgi_log("speed: $svc: no list, " . mel_cgi_speed_why($r) . ", $st");
             mel_cgi_json(200, array('ok' => true, 'st' => $st, 'mbps' => 0));
         }
-        $urls = $s === 'ya' ? $l : (isset($l[$n]) ? array($l[$n]) : null);
+        $urls = $svc === 'ya' ? $l : (isset($l[$n]) ? array($l[$n]) : null);
     }
-    elseif ($s === 'rd' && isset($rd[$n]))
+    elseif ($svc === 'rd' && isset($rd[$n]))
         // As the page of Real-Debrid: past a cache.
         $urls = array($rd[$n][0] . '/0.' . mt_rand(100000000, 999999999) . mt_rand(100000000, 999999999));
     if ($urls === null)
@@ -288,7 +282,7 @@ function mel_cgi_cdn_speed_post()
         mel_cgi_log('speed: bad id');
         mel_cgi_json(200, array('ok' => false, 'bad' => 'id'));
     }
-    list($st, $mbps) = mel_cgi_speed_measure($urls, $s === 'ya' ? 'ya' : "$s $n");
+    list($st, $mbps) = mel_cgi_speed_measure($urls, $svc === 'ya' ? 'ya' : "$svc $n");
     mel_cgi_json(200, array('ok' => true, 'st' => $st, 'mbps' => $mbps));
 }
 
@@ -303,6 +297,26 @@ function mel_cgi_speed_auth($key)
     return array('Expect:', 'Accept: application/json', "Authorization: Bearer $key");
 }
 
+// The request of an account by its key $key ('' none: no request) to $url: the reply $r and its JSON $j of 200 (null
+// otherwise) go to $parse($r, $j) -> array(ok, cur). -> array(key: none/ok/err, log: 'ok' or 'err <why>', cur).
+function mel_cgi_speed_account($key, $url, $parse)
+{
+    $kst = 'none';
+    $klog = 'none';
+    $cur = '';
+    if ($key !== '')
+    {
+        $r = mel_cgi_srv_req($url, null, '', mel_cgi_speed_auth($key), 65536);
+        $j = !$r['errno'] && $r['code'] === 200 ? json_decode($r['body'], true) : null;
+        list($ok, $cur) = $parse($r, $j);
+        $kst = $ok ? 'ok' : 'err';
+        $klog = $ok ? 'ok' : 'err ' . mel_cgi_speed_why($r);
+        if (!$ok)
+            $cur = '';
+    }
+    return array($kst, $klog, $cur);
+}
+
 // a=tb_servers (key: the field of the page, may be empty) -> JSON {ok, srv: [{id, def}], cur, key: none, ok, err};
 // no list: {ok: false, st}. cur: cdn_selection of the account when the list has it, else ''.
 function mel_cgi_tb_servers_post()
@@ -310,29 +324,22 @@ function mel_cgi_tb_servers_post()
     $l = mel_cgi_speed_tb_list($r);
     if ($l === null)
     {
-        $st = mel_cgi_speed_st($r);
+        $st = mel_cgi_speed_req_st($r);
         mel_cgi_log('speed: tb servers: none, ' . mel_cgi_speed_why($r) . ", $st");
         mel_cgi_json(200, array('ok' => false, 'st' => $st));
     }
     $srv = array();
     foreach (array_keys($l) as $id)
-        $srv[] = array('id' => $id, 'def' => in_array($id, mel_cgi_speed_tb_def(), true));
+        $srv[] = array('id' => $id, 'def' => in_array($id, mel_cgi_speed_tb_defaults(), true));
     $key = mel_cgi_speed_key('tb');
-    $kst = 'none';
-    $klog = 'none';
-    $cur = '';
-    if ($key !== '')
-    {
-        $r = mel_cgi_srv_req(mel_cgi_api_base('tb') . '/user/me?settings=true', null, '', mel_cgi_speed_auth($key),
-            65536);
-        $j = !$r['errno'] && $r['code'] === 200 ? json_decode($r['body'], true) : null;
-        $ok = is_array($j) && isset($j['success'], $j['data']['settings']) && $j['success'] === true &&
-            is_array($j['data']['settings']);
-        $kst = $ok ? 'ok' : 'err';
-        $klog = $ok ? 'ok' : 'err ' . mel_cgi_speed_why($r);
-        $sel = $ok && isset($j['data']['settings']['cdn_selection']) ? $j['data']['settings']['cdn_selection'] : '';
-        $cur = is_string($sel) && isset($l[$sel]) ? $sel : '';
-    }
+    list($kst, $klog, $cur) = mel_cgi_speed_account($key, mel_cgi_api_base('tb') . '/user/me?settings=true',
+        function ($r, $j) use ($l)
+        {
+            $ok = is_array($j) && isset($j['success'], $j['data']['settings']) && $j['success'] === true &&
+                is_array($j['data']['settings']);
+            $sel = $ok && isset($j['data']['settings']['cdn_selection']) ? $j['data']['settings']['cdn_selection'] : '';
+            return array($ok, is_string($sel) && isset($l[$sel]) ? $sel : '');
+        });
     mel_cgi_log('speed: tb servers: ' . count($srv) . ", key: $klog, cur: " . ($cur !== '' ? $cur : '-'));
     mel_cgi_json(200, array('ok' => true, 'srv' => $srv, 'cur' => $cur, 'key' => $kst));
 }
@@ -343,20 +350,15 @@ function mel_cgi_tb_servers_post()
 function mel_cgi_rd_cur_post()
 {
     $key = mel_cgi_speed_key('rd');
-    $kst = 'none';
-    $klog = 'none';
-    $cur = '';
-    if ($key !== '')
-    {
-        $r = mel_cgi_srv_req(mel_cgi_api_base('rd') . '/downloads?limit=1', null, '', mel_cgi_speed_auth($key), 65536);
-        $j = !$r['errno'] && $r['code'] === 200 ? json_decode($r['body'], true) : null;
-        // No link yet: 204 (no body) or [].
-        $ok = !$r['errno'] && ($r['code'] === 204 || (is_array($j) && ($j === array() || isset($j[0]))));
-        $kst = $ok ? 'ok' : 'err';
-        $klog = $ok ? 'ok' : 'err ' . mel_cgi_speed_why($r);
-        if ($ok && isset($j[0]['download']) && is_string($j[0]['download']))
-            $cur = mel_cgi_speed_rd_host_id((string) parse_url($j[0]['download'], PHP_URL_HOST));
-    }
+    list($kst, $klog, $cur) = mel_cgi_speed_account($key, mel_cgi_api_base('rd') . '/downloads?limit=1',
+        function ($r, $j)
+        {
+            // No link yet: 204 (no body) or [].
+            $ok = !$r['errno'] && ($r['code'] === 204 || (is_array($j) && ($j === array() || isset($j[0]))));
+            $cur = $ok && isset($j[0]['download']) && is_string($j[0]['download']) ?
+                mel_cgi_speed_rd_host_id((string) parse_url($j[0]['download'], PHP_URL_HOST)) : '';
+            return array($ok, $cur);
+        });
     mel_cgi_log("speed: rd cur: key $klog, cur: " . ($cur !== '' ? $cur : '-'));
     mel_cgi_json(200, array('ok' => true, 'cur' => $cur, 'key' => $kst));
 }
