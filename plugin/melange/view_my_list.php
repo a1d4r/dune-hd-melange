@@ -194,17 +194,49 @@ function mel_ml_menu_act($in)
 
 // --- The screens.
 
-// Screen $url of these two -> array(MEL_MLV_LIST or MEL_MLV_CONT, its type: 'movie', 'series', '' - both); null for
-// another.
+// The kinds of the screens of Fav: key (the $w of mel_mlv_open and of the key cat_fav) => array:
+// url - the address of the screen (MEL_MLV_LIST, MEL_MLV_CONT), with ":movie" or ":series" of one type;
+// tr - the key of its caption; tab - its part of the strip (mel_catv_strip_icons, mel_catv_strip_enter);
+// who - its name in the log; list - true: its tiles are the entries of the list, false: the cards of "Продолжить".
+// A new kind of screen: here, and the places that branch by list (mel_mlv_screen, mel_mlv_who, mel_mlv_titles,
+// mel_mlv_cells, mel_mlv_empty_item, mel_mlv_view, mel_mlv_menu_items, mel_mlv_open, mel_dl_row).
+/**
+ * @return array<string, array{url: string, tr: string, tab: string, who: string, list: bool}>
+ */
+function mel_mlv_kinds()
+{
+    return array(
+        'list' => array('url' => MEL_MLV_LIST, 'tr' => 'ml_title', 'tab' => 'tab_mylist', 'who' => 'my list', 'list' => true),
+        'continue' => array('url' => MEL_MLV_CONT, 'tr' => 'cp_row_continue', 'tab' => 'tab_continue', 'who' => 'continue',
+            'list' => false));
+}
+
+// The kind (mel_mlv_kinds) of screen $sc (mel_mlv_screen; null: none); null for none.
+/**
+ * @param array{string, string}|null $sc
+ * @return array{url: string, tr: string, tab: string, who: string, list: bool}|null
+ */
+function mel_mlv_kind($sc)
+{
+    if (!$sc)
+        return null;
+    $kinds = mel_mlv_kinds();
+    return isset($kinds[$sc[0]]) ? $kinds[$sc[0]] : null;
+}
+
+// Screen $url of the kinds of Fav -> array(its kind, its type: 'movie', 'series', '' - both); null for another.
 /**
  * @param string $url
  * @return array{string, string}|null
  */
 function mel_mlv_screen($url)
 {
-    if (!preg_match('/^(' . MEL_MLV_LIST . '|' . MEL_MLV_CONT . ')(?::(movie|series))?$/D', $url, $m))
+    $urls = array();
+    foreach (mel_mlv_kinds() as $w => $k)
+        $urls[$k['url']] = $w;
+    if (!preg_match('/^(' . implode('|', array_keys($urls)) . ')(?::(movie|series))?$/D', $url, $m))
         return null;
-    return array($m[1], isset($m[2]) ? $m[2] : '');
+    return array($urls[$m[1]], isset($m[2]) ? $m[2] : '');
 }
 
 /**
@@ -223,7 +255,8 @@ function mel_mlv_is_screen($url)
  */
 function mel_mlv_who($sc)
 {
-    return $sc && $sc[0] === MEL_MLV_CONT ? 'continue' : 'my list';
+    $k = mel_mlv_kind($sc);
+    return $k ? $k['who'] : 'my list';
 }
 
 // The types of type $type ('' both).
@@ -342,9 +375,10 @@ function mel_mlv_titles($sc, &$mids = null)
 {
     $max = MEL_CATV_ALL_COLS * MEL_CATV_ALL_ROWS;
     $types = mel_mlv_types($sc[1]);
+    $k = mel_mlv_kind($sc);
     $out = array();
     $mids = array();
-    if ($sc[0] === MEL_MLV_LIST)
+    if ($k !== null && $k['list'])
     {
         foreach (mel_ml_list() as $e)
         {
@@ -404,7 +438,8 @@ function mel_mlv_cells($url, $held = false)
         return array();
     if (!$held)
         mel_mlv_hold($sc);
-    if ($sc[0] === MEL_MLV_LIST)
+    $k = mel_mlv_kind($sc);
+    if ($k !== null && $k['list'])
         $cells = mel_mlv_list_cells(mel_mlv_types($sc[1]), $max, $miss);
     else
         $cells = array_values(mel_cp_tile_items(mel_mlv_types($sc[1]), $max, $miss));
@@ -427,8 +462,8 @@ function mel_mlv_cells($url, $held = false)
  */
 function mel_mlv_empty_item($url, $lang)
 {
-    $sc = mel_mlv_screen($url);
-    if (!$sc || $sc[0] !== MEL_MLV_LIST)
+    $k = mel_mlv_kind(mel_mlv_screen($url));
+    if (!$k || !$k['list'])
         return mel_catv_note_item(MEL_CP_RID, 'cat_row_empty', $lang);
     return mel_catv_item(mel_catv_tile_id(MEL_MLV_HINT), mel_tr($lang, 'ml_title'), MEL_MLV_HINT_IMG . ($lang === 'ru' ? 'ru' : 'en') . '.png');
 }
@@ -476,7 +511,8 @@ function mel_mlv_view($url, $sel_state)
     MelCat::$lang = $lang;
     MelMlv::$opened[$url] = true;
     $sc = mel_mlv_screen($url);
-    $list = $sc && $sc[0] === MEL_MLV_LIST;
+    $k = mel_mlv_kind($sc);
+    $list = $k && $k['list'];
     $rows_ok = mel_catv_all_ok();
     $ago = microtime(true) - MelMlv::$anew_t;
     $anew = MelMlv::$anew === $url && $ago >= 0 && $ago < MEL_MLV_ANEW_S;
@@ -783,9 +819,10 @@ function mel_ml_row_defs($tab, $lang, &$tiles = null, &$miss = null)
  */
 function mel_mlv_open($w, $from)
 {
-    if ($w !== 'list' && $w !== 'continue')
+    $kinds = mel_mlv_kinds();
+    if (!isset($kinds[$w]))
         return null;
-    $url = $w === 'list' ? MEL_MLV_LIST : MEL_MLV_CONT;
+    $url = $kinds[$w]['url'];
     if ($from === $url)
     {
         mel_log("my list: open $w: on it already");
@@ -793,7 +830,7 @@ function mel_mlv_open($w, $from)
     }
     $replace = mel_mlv_is_screen($from);
     mel_log("my list: open $w" . ($replace ? ' in place' : ''));
-    $caption = mel_tr(mel_catv_lang(), $w === 'list' ? 'ml_title' : 'cp_row_continue');
+    $caption = mel_tr(mel_catv_lang(), $kinds[$w]['tr']);
     return $replace ? mel_replace_act($url, $caption) : mel_catv_open_act($url, $caption);
 }
 
@@ -812,8 +849,8 @@ function mel_mlv_open($w, $from)
  */
 function mel_mlv_menu_items($id, $from, $lang)
 {
-    $sc = mel_mlv_screen($from);
-    if ($sc && $sc[0] === MEL_MLV_CONT)
+    $k = mel_mlv_kind(mel_mlv_screen($from));
+    if ($k && !$k['list'])
     {
         $n = mel_cp_hidden_n();
         return $n ? array(array(
@@ -821,7 +858,7 @@ function mel_mlv_menu_items($id, $from, $lang)
             GuiMenuItemDef::icon_url => MEL_CATV_ICONS . (mel_fw_r() >= 25 ? 'recent_small.png' : 'return_small.png'),
             GuiMenuItemDef::action => mel_input('cat_unhide', array('from' => $from)))) : array();
     }
-    if (!($sc && $sc[0] === MEL_MLV_LIST) && mel_ml_key_of_id($id) === null)
+    if ($k === null && mel_ml_key_of_id($id) === null)
         return array();
     return array(array(
         GuiMenuItemDef::caption => mel_tr($lang, 'ml_import'),

@@ -229,8 +229,6 @@ function mel_pg_tick_set($url, $anew = false)
         mel_log(sprintf('link: no timer: a pause of the requests, %d s left', max(mel_pg_paused(), mel_cpm_paused())));
     else if ($why === 'server down')
         mel_log('link: no timer: the catalog server down');
-    else if ($why === 'no internet')
-        mel_net_skip('ticks');
     else if ($why === 'no dune_auth' && !MelPgLinks::$no_auth)
         mel_log('link: no timer: no dune_auth');
     if ($why === 'no dune_auth')
@@ -416,7 +414,7 @@ function mel_pg_tick_again($url, $lib = null)
 function mel_pg_tick_why($titles = null, $mids = null, $lib = null)
 {
     $main = $titles === null && $mids === null;
-    $off = MelNet::$off;
+    $off = mel_net_off();
     $first = MelCat::$first_due !== null && !mel_catv_is_down() && !$off;
     if ($main && ($first || mel_tsr_due(mel_catv_tab(MelPgLinks::$screen)) ||
         ($lib !== null ? $lib !== array() : mel_pg_lib_queue() !== array())))
@@ -428,7 +426,10 @@ function mel_pg_tick_why($titles = null, $mids = null, $lib = null)
     if ($q && !mel_pg_paused() && mel_card_token() !== '' && !$off)
         return '';
     if ($off && ($cpm || $q || ($main && MelCat::$first_due !== null)))
+    {
+        mel_net_skip('ticks');
         return 'no internet';
+    }
     if (($q && mel_pg_paused()) || ($cpm && mel_cpm_paused()))
         return 'pause';
     if ($cpm)

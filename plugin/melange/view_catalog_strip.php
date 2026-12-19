@@ -3,7 +3,8 @@
 // cat_strip of the settings (mel_cat_strip_ok), its rows, its parts as items of POP UP, the window "Меню" of the shell
 // that sets cat_strip (edit_list_config, as that of the rows: view_catalog_rows.php). The moves between the parts
 // (mel_catv_strip_tab, mel_catv_strip_sel, mel_catv_strip_enter) stay in view_catalog.php. Needs view_catalog.php,
-// view_gcomps.php, view_lcfg.php, main.php. PHP 5.3.6, firmware API only. Types in the PHPDoc: phpstan-types.neon.
+// view_my_list.php (mel_mlv_kinds), view_gcomps.php, view_lcfg.php, main.php. PHP 5.3.6, firmware API only. Types in
+// the PHPDoc: phpstan-types.neon.
 
 // The config_id of the window "Меню". The config_id of every window of Melange starts with "melange_": mel_uninstall
 // (main.php) removes their files by it.
@@ -48,9 +49,10 @@ function mel_catv_strip_tabs()
  */
 function mel_catv_strip_icons()
 {
+    $kinds = mel_mlv_kinds();
     $icons = array(
-        'tab_continue' => array('cp_row_continue', MEL_CATV_ICONS . MEL_CATV_ICON_CONT, 175),
-        'tab_mylist' => array('ml_title', MEL_CATV_ICONS . MEL_CATV_ICON_MYLIST, 232));
+        $kinds['continue']['tab'] => array($kinds['continue']['tr'], MEL_CATV_ICONS . MEL_CATV_ICON_CONT, 175),
+        $kinds['list']['tab'] => array($kinds['list']['tr'], MEL_CATV_ICONS . MEL_CATV_ICON_MYLIST, 232));
     if (mel_tsl_on())
         $icons['tab_ts'] = array('tsl_title', MEL_TSL_ICON, 232);
     if (mel_cv_on())

@@ -688,7 +688,7 @@ function mel_catv_manifest_tried()
     return MelCat::$manifest_tried > 0 && $since >= 0 && $since < MEL_CAT_MANIFEST_FRESH;
 }
 
-// The refresh of a copy of the manifest in $limit s (mel_catv_manifest_get), its time remembered.
+// The refresh of a copy of the manifest in $limit s (mel_catv_manifest_ask), its time remembered.
 /**
  * @param int $limit
  * @return array{rows: list<MelCatRow>, err: string}
@@ -696,7 +696,7 @@ function mel_catv_manifest_tried()
 function mel_catv_manifest_refresh($limit)
 {
     MelCat::$manifest_tried = time();
-    return mel_catv_manifest_get($limit);
+    return mel_catv_manifest_ask($limit);
 }
 
 // The manifest asked in $limit s (mel_cat_manifest_fetch): a failure of the server (mel_cat_err_down) is the server
@@ -705,7 +705,7 @@ function mel_catv_manifest_refresh($limit)
  * @param int $limit
  * @return array{rows: list<MelCatRow>, err: string}
  */
-function mel_catv_manifest_get($limit)
+function mel_catv_manifest_ask($limit)
 {
     $new = mel_cat_manifest_fetch($limit);
     if (mel_cat_err_down($new['err']))
@@ -721,6 +721,18 @@ function mel_catv_is_down()
 {
     $since = time() - MelCat::$down;
     return MelCat::$down > 0 && $since >= 0 && $since < MEL_CATV_DOWN_S;
+}
+
+// The catalog server down (mel_catv_is_down) or no internet (mel_net_skip of $what): no request of the catalog server or
+// its rows is sent. $need: whether the request would be made (not recorded as skipped otherwise).
+/**
+ * @param string $what
+ * @param bool $need
+ * @return bool
+ */
+function mel_catv_held($what, $need = true)
+{
+    return mel_catv_is_down() || ($need && mel_net_skip($what));
 }
 
 // Row $rid timed out less than MEL_CAT_FRESH ago (MelCat::$slow): asked after the others.
@@ -1185,7 +1197,7 @@ function mel_catv_row_now($row, $lang, $limit, $timeout_down = true)
     $copy = isset(MelCat::$lists[$rid]) && MelCat::$lists[$rid]['tiles'];
     $ready = $copy && mel_cat_state_fresh(MelCat::$lists[$rid]['st']);
     // No internet (mel_net_skip): an old copy or a listing in memory is not asked anew.
-    $hold = mel_catv_is_down() || (!$ready && ($copy || mel_catv_is_cut($rid)) && mel_net_skip('row refresh'));
+    $hold = mel_catv_held('row refresh', !$ready && ($copy || mel_catv_is_cut($rid)));
     if (mel_catv_is_cut($rid) && !$hold)
         mel_catv_load_next($rid, $limit);
     else if (!$ready && !mel_catv_is_empty($rid) && !$hold)
@@ -1645,14 +1657,14 @@ function mel_catv_main_view($media_url, $sel_state)
     $rows_t0 = $start;
     if (!$rows)
     {
-        $new = mel_catv_manifest_get(MEL_CATV_MANIFEST_S);
+        $new = mel_catv_manifest_ask(MEL_CATV_MANIFEST_S);
         $rows = $new['rows'];
         $manifest_done = true;
         $rows_t0 = mel_now();
         if (!$rows)
             return mel_catv_message_view('cat_unavailable', $lang, $media_url);
     }
-    else if (!$loading && !$manifest_done && !mel_catv_is_down() && !mel_net_skip('manifest refresh'))
+    else if (!$loading && !$manifest_done && !mel_catv_held('manifest refresh'))
     {
         $new = mel_catv_manifest_refresh(MEL_CATV_REFRESH_S);
         $manifest_done = true;
@@ -1768,7 +1780,7 @@ function mel_catv_main_view($media_url, $sel_state)
     if ($loading)
     {
         $left = MEL_CATV_OPEN_S - (mel_now() - $rows_t0);
-        if (!$manifest_done && $left >= 1 && !mel_catv_is_down() && !mel_net_skip('manifest refresh'))
+        if (!$manifest_done && $left >= 1 && !mel_catv_held('manifest refresh'))
             mel_catv_manifest_refresh(min(intval($left), MEL_CATV_REFRESH_S));
     }
     // The lazy pairs: r24 on the time left of the opening; r25 at the tick of the timer of the screen (mel_pg_tick_set).
@@ -2706,46 +2718,77 @@ function mel_catv_tile_act($in, $ws)
     return array('id' => $id, 'from' => $from, 'w' => $w, 't' => $t, 'err' => $ok && !$t ? mel_error('cat_outdated') : null);
 }
 
+// The address of the screen of tab $id of the strip ('tab_movie', 'tab_series', 'tab_folders'); null for another id.
+/**
+ * @param string $id
+ * @return string|null
+ */
+function mel_catv_strip_url($id)
+{
+    $tabs = mel_catv_strip_tabs();
+    if (!isset($tabs[$id]))
+        return null;
+    $tab = strval(substr($id, strlen('tab_')));
+    return $tab === 'folders' ? MEL_CATV_FOLDERS : mel_catv_main_url($tab);
+}
+
 // ENTER on the part $id of the strip of the screen $from (mel_catv_strip_tab: a main screen, the tab "Подборки"). A tab
 // not active: its screen (of its type; "Подборки" MEL_CATV_FOLDERS) in place of this one (erase_count 1: Back does not
-// grow), the active one: nothing; $up (its item of POP UP, mel_catv_menu): the active one too, the focus up on it. From
-// an EPF of the tab "TV" (POP UP there, mel_tv_menu) the screen of the tab over the main screen of the shell: no screen of
-// Melange under it.
-// The icons: the dialog of a search, the settings screen and the screens "Продолжить", "Мой список", «Коллекция»,
-// «Что посмотреть»; "На TorrServer" by its input of its own (mel_tsl_open_act: «Подождите» sooner); each over an EPF too.
+// grow), the active one: nothing. From an EPF of the tab "TV" (POP UP there, mel_tv_menu) the screen of the tab over the
+// main screen of the shell: no screen of Melange under it. The active tab from POP UP (cat_part) is of
+// mel_catv_strip_enter_part alone.
+// The icons: the dialog of a search, the settings screen and the screens "Продолжить", "Мой список" (mel_mlv_kinds),
+// «Коллекция», «Что посмотреть»; "На TorrServer" by its input of its own (mel_tsl_open_act: «Подождите» sooner); each
+// over an EPF too.
 /**
  * @param string $id
  * @param string $from
- * @param bool $up
  * @return MelAction|null
  */
-function mel_catv_strip_enter($id, $from, $up = false)
+function mel_catv_strip_enter($id, $from)
 {
     if ($id === 'tab_search')
         return mel_catv_search_ask($from);
     if ($id === 'tab_setup')
         return mel_setup_open_act($from);
-    if ($id === 'tab_continue')
-        return mel_mlv_open('continue', $from);
-    if ($id === 'tab_mylist')
-        return mel_mlv_open('list', $from);
+    foreach (mel_mlv_kinds() as $w => $k)
+    {
+        if ($k['tab'] === $id)
+            return mel_mlv_open($w, $from);
+    }
     if ($id === 'tab_ts')
         return mel_tsl_open_act($from);
     if ($id === 'tab_coll')
         return mel_cv_open($from);
     if ($id === 'tab_pick')
         return mel_pk_open($from);
-    $tabs = mel_catv_strip_tabs();
-    if (!isset($tabs[$id]))
+    $url = mel_catv_strip_url($id);
+    if ($url === null)
         return null;
-    $tab = strval(substr($id, strlen('tab_')));
-    $url = $tab === 'folders' ? MEL_CATV_FOLDERS : mel_catv_main_url($tab);
     if (mel_tv_is_from($from))
         return mel_catv_open_act($url, '%tr%plugin_caption');
+    $tab = strval(substr($id, strlen('tab_')));
     $on = mel_catv_strip_tab($from);
-    if ($on === '' || (!$up && $tab === $on))
+    if ($on === '' || $tab === $on)
         return null;
     return mel_replace_act($url, '%tr%plugin_caption');
+}
+
+// ENTER on the part $id of the strip from POP UP of the screen $from (cat_part): as ENTER on it (mel_catv_strip_enter);
+// the active tab too: its screen built again, the focus up on its tab (mel_replace_act on the same screen).
+/**
+ * @param string $id
+ * @param string $from
+ * @return MelAction|null
+ */
+function mel_catv_strip_enter_part($id, $from)
+{
+    $a = mel_catv_strip_enter($id, $from);
+    if ($a !== null)
+        return $a;
+    $url = mel_catv_strip_url($id);
+    return $url !== null && mel_catv_strip_tab($from) === strval(substr($id, strlen('tab_'))) ?
+        mel_replace_act($url, '%tr%plugin_caption') : null;
 }
 
 // POP UP of the screen $from. A screen with the strip (mel_catv_strip_tab): the parts of the strip, as ENTER on them
@@ -3063,7 +3106,7 @@ function mel_catv_input($in, $control)
     if ($control === 'cat_src')
         return mel_catv_src($in);
     if ($control === 'cat_part')
-        return mel_catv_strip_enter(mel_catv_in($in, 'part'), $from, true);
+        return mel_catv_strip_enter_part(mel_catv_in($in, 'part'), $from);
     if ($control === 'cat_rows_menu')
         return mel_catv_rows_menu($from, mel_catv_in($in, 'sel'));
     if ($control === 'cat_rows_edit')

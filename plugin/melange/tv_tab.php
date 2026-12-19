@@ -914,12 +914,30 @@ function mel_tv_code_sig()
     return MelTv::$code_sig;
 }
 
+// The row "На диске" is shown on a tab of "TV": in the slots of the tabs of tv.json (mel_cat_tab_slots: cat_rows chooses
+// it), the sources ready (mel_tv_views).
+/**
+ * @return bool
+ */
+function mel_tv_disk_on()
+{
+    if (!Mel::$settings['ready'])
+        return false;
+    $epfs = mel_tv_epfs();
+    foreach ($epfs[MEL_TV_EPF] as $tab)
+    {
+        if (in_array('@disk', mel_cat_slot_names(mel_cat_tab_slots(array(), Mel::$settings['cat_rows'], $tab)), true))
+            return true;
+    }
+    return false;
+}
+
 // What the EPF are built with besides the copies: settings.json (mel_settings_sig), the filter of the tiles
 // (mel_ht_filter_sig: the file of the hidden titles - the settings page takes one back), the language, the version and
 // the build of the plugin (another one may build them otherwise), the history (mel_wh_sig: the row "Continue" and the
 // badges; a file of it written within 2 s: none, the next tick builds them again), the titles of the row "На диске"
-// (mel_disk_sig: the library re-indexed, a pair of it new). Not the copy of the row "На TorrServer": each write of it
-// is counted or sets the flag itself (mel_tv_tsr_saved).
+// when it is shown on a tab of "TV" (mel_tv_disk_on; mel_disk_sig: the library re-indexed, a pair of it new). Not the
+// copy of the row "На TorrServer": each write of it is counted or sets the flag itself (mel_tv_tsr_saved).
 /**
  * @param string $lang
  * @return string
@@ -927,7 +945,8 @@ function mel_tv_code_sig()
 function mel_tv_timer_state($lang)
 {
     return mel_settings_sig() . ' ' . mel_ht_filter_sig() . " $lang " . MEL_VERSION . ' ' . mel_tv_code_sig() . ' ' .
-        md5(strval(mel_wh_sig())) . ' ' . mel_disk_sig() . (mel_tv_sub_off() ? ' sub-off' : '');
+        md5(strval(mel_wh_sig())) . ' ' . (mel_tv_disk_on() ? mel_disk_sig() : '') .
+        (mel_tv_sub_off() ? ' sub-off' : '');
 }
 
 // The timer: first the list of TorrServer for the row "На TorrServer" (mel_tv_tsr_read, MEL_TSR_TICK_S of $limit), then
@@ -951,11 +970,9 @@ function mel_tv_timer_state($lang)
 function mel_tv_refresh($limit)
 {
     $start = mel_now();
-    MelTv::$quiet = true;
     MelTv::$new_copies = 0;
     MelTv::$expired_copies = 0;
-    $ts = mel_tv_tsr_read();
-    $held = mel_catv_is_down() ? 'the catalog server down' : (mel_net_skip('TV timer') ? 'no internet' : '');
+    $held = !mel_catv_held('TV timer') ? '' : (mel_catv_is_down() ? 'the catalog server down' : 'no internet');
     if ($held !== '')
     {
         // Copies over MEL_CAT_KEEP go when read, here too: their rows leave the EPF at the timer's next build.
@@ -966,9 +983,10 @@ function mel_tv_refresh($limit)
         foreach (mel_tv_rows($copy['rows'], Mel::$settings['cat_rows']) as $row)
             if (mel_cat_cache_expired(mel_cat_page_key($row, 0)))
                 MelTv::$expired_copies++;
-        MelTv::$quiet = false;
-        return "{$ts}$held, nothing asked";
+        return "$held, nothing asked";
     }
+    MelTv::$quiet = true;
+    $ts = mel_tv_tsr_read();
     $copy = mel_cat_manifest_copy();
     $rows = $copy['rows'];
     $man = 'manifest fresh';
@@ -976,7 +994,7 @@ function mel_tv_refresh($limit)
     if (!$copy['rows'] || !mel_cat_is_fresh($copy))
     {
         $secs = intval(min(MEL_CATV_REFRESH_S, floor($limit - (mel_now() - $start))));
-        $m = $secs >= 1 ? mel_catv_manifest_get($secs) : null;
+        $m = $secs >= 1 ? mel_catv_manifest_ask($secs) : null;
         $rows = $m && $m['rows'] ? $m['rows'] : $rows;
         $err = $m ? $m['err'] : '';
         $man = $m ? 'manifest asked' . ($err !== '' ? " ($err)" : '') : 'manifest old, no time';
