@@ -346,11 +346,7 @@ function mel_lpv_flt_has($v, $r)
 function mel_lpv_qsort()
 {
     if (MelLpv::$qsort === null)
-    {
-        $f = mel_data_dir() . '/' . MEL_LP_SORT_FILE;
-        MelLpv::$qsort = mel_data_dir() !== '' && is_file($f) &&
-            trim((string) @file_get_contents($f, false, null, 0, 16), MEL_TRIM) === 'quality';
-    }
+        MelLpv::$qsort = mel_data_word(MEL_LP_SORT_FILE) === 'quality';
     return MelLpv::$qsort;
 }
 
@@ -362,7 +358,7 @@ function mel_lpv_qsort()
 function mel_lpv_qsort_set($on)
 {
     MelLpv::$qsort = $on;
-    return mel_data_dir() !== '' && mel_write_file(mel_data_dir() . '/' . MEL_LP_SORT_FILE, $on ? 'quality' : 'sources');
+    return mel_data_put(MEL_LP_SORT_FILE, $on ? 'quality' : 'sources');
 }
 
 // lp_qsort of the online list $st: the balancers by quality or as the rows are, for all the lists (mel_lpv_qsort_set); the
