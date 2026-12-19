@@ -985,9 +985,9 @@ function mel_mlv_fav_known($mid)
 }
 
 // The pairs of cards $mids of the Dune asked (mel_mlv_fav_known: to ask) into $pairs (movie_id => the pair or null),
-// in the $budget s from $t0, each MEL_PG_LINK_S at most: MEL_HTTP_PAR at once (mel_pg_link_many), else one by one (no
-// curl_multi: mel_pg_link_now); none in a pause of the requests, none with under 1 s left (null). $asked: one more
-// each asked. -> array(at most at once (0: none at once), one by one) for mel_http_mark.
+// in the $budget s from $t0, each MEL_PG_LINK_S at most: mel_pg_lazy_step (MEL_HTTP_PAR at once by mel_pg_link_many,
+// else one by one by mel_pg_link_now) with the checks of a pause and no internet before each round, none with under
+// 1 s left. $asked: one more each asked. -> array(at most at once (0: none at once), one by one) for mel_http_mark.
 /**
  * @param list<string> $mids
  * @param float $budget
@@ -998,31 +998,11 @@ function mel_mlv_fav_known($mid)
  */
 function mel_mlv_fav_ask($mids, $budget, $t0, &$pairs, &$asked)
 {
-    $par = 0;
-    $seq = 0;
-    $multi = true;
-    $i = 0;
-    while ($i < count($mids))
-    {
-        $left = $budget - (microtime(true) - $t0);
-        if ($left < 1 || mel_pg_paused() || mel_net_skip('pairs'))
-            break;
-        $sent = 0;
-        $rs = $multi ? mel_pg_link_many(array_slice($mids, $i, MEL_HTTP_PAR), min(MEL_PG_LINK_S, $left), $sent) : null;
-        if ($rs === null)
-        {
-            $multi = false;
-            $rs = array($mids[$i] => mel_pg_link_now($mids[$i], min(MEL_PG_LINK_S, $left)));
-            $seq++;
-        }
-        else
-            $par = max($par, $sent);
-        foreach ($rs as $mid => $r)
-            $pairs[strval($mid)] = $r['link'];
-        $asked += count($rs);
-        $i += count($rs);
-    }
-    return array($par, $seq);
+    $r = mel_pg_lazy_step($mids, $t0, $budget, MEL_PG_LINK_S, 0, 0, 1.0, false);
+    foreach ($r['rs'] as $mid => $x)
+        $pairs[strval($mid)] = $x['link'];
+    $asked += $r['asked'];
+    return array($r['par'], $r['seq']);
 }
 
 // The tile of movie $f of the Favorites (mel_ml_fav_read) by its pair $l: the best tile of its IMDb or TMDB

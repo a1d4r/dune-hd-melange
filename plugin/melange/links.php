@@ -1502,6 +1502,97 @@ function mel_pg_link_many($mids, $total = MEL_PG_LINK_S, &$sent = 0)
     return $out;
 }
 
+// The lazy requests of pairs of $mids (list, in order), in $limit s from $t0: a batch of up to MEL_HTTP_PAR at once
+// (mel_pg_link_many; $par: the most sent in a batch) while $multi; no curl_multi (null): $multi false and one by one
+// from the same mid (mel_pg_link_now; $seq: how many). $cap: s of a request at most (0: a batch the rest of $limit, one
+// by one what is left of $limit); $rounds: batches at most (0: while there is time and mids left); $n: one by one at
+// most (0: while there is time and mids left), the second and later with $next_s left at least (the first: 1 s);
+// $token: no request without dune_auth (mel_pg_token). None in a pause (mel_pg_paused) or with no internet
+// (mel_net_skip('pairs')) - a $cap > 0 checks both before every round, else the caller has taken those before (its
+// queue); one by one stops when a request sets a pause. -> array(rs: mid => array(st, link), asked: how many results,
+// par, seq).
+/**
+ * @param list<string> $mids
+ * @param float $t0
+ * @param float $limit
+ * @param float $cap
+ * @param int $rounds
+ * @param int $n
+ * @param float $next_s
+ * @param bool $token
+ * @return array{rs: array<string, array{st: string, link: MelPgLink|null}>, asked: int, par: int, seq: int}
+ */
+function mel_pg_lazy_step($mids, $t0, $limit, $cap, $rounds, $n, $next_s, $token)
+{
+    $rs = array();
+    $asked = 0;
+    $par = 0;
+    $seq = 0;
+    $multi = true;
+    $singles = 0;
+    $batches = 0;
+    $total = count($mids);
+    if (!$total)
+        return array('rs' => $rs, 'asked' => 0, 'par' => 0, 'seq' => 0);
+    if ($cap <= 0.0)
+    {
+        if ($limit < 1.0)
+            return array('rs' => $rs, 'asked' => 0, 'par' => 0, 'seq' => 0);
+        if ($token && mel_pg_token() === '')
+            return array('rs' => $rs, 'asked' => 0, 'par' => 0, 'seq' => 0);
+    }
+    $i = 0;
+    $left = 0.0;
+    while ($i < $total)
+    {
+        if ($cap > 0.0)
+        {
+            $left = $limit - (microtime(true) - $t0);
+            if ($left < 1.0 || mel_pg_paused() || mel_net_skip('pairs'))
+                break;
+        }
+        if ($multi && ($rounds === 0 || $batches < $rounds) && ($cap > 0.0 || $limit >= 1.0))
+        {
+            $to = $cap > 0.0 ? ($left < $cap ? $left : $cap) : $limit;
+            $sent = 0;
+            $got = mel_pg_link_many(array_slice($mids, $i, MEL_HTTP_PAR), $to, $sent);
+            $batches++;
+            if ($got !== null)
+            {
+                if ($sent > $par)
+                    $par = $sent;
+                foreach ($got as $mid => $r)
+                    $rs[strval($mid)] = $r;
+                $k = count($got);
+                $asked += $k;
+                $i += $k;
+                if ($rounds > 0 && $batches >= $rounds)
+                    break;
+                continue;
+            }
+            $multi = false;
+        }
+        if ($n > 0 && $singles >= $n)
+            break;
+        $left = $cap > 0.0 ? $left : $limit - (microtime(true) - $t0);
+        if ($left < ($singles > 0 ? $next_s : 1.0))
+            break;
+        if ($cap <= 0.0 && $singles === 0 && $token && mel_pg_token() === '')
+            break;
+        $to = $cap > 0.0 ? ($left < $cap ? $left : $cap) : $left;
+        $pause = MelPgLinks::$pause;
+        $seq++;
+        $singles++;
+        $r = mel_pg_link_now($mids[$i], $to);
+        $rs[strval($mids[$i])] = $r;
+        $asked++;
+        $i++;
+        if (MelPgLinks::$pause !== $pause)
+            break;
+    }
+    return array('rs' => $rs, 'asked' => $asked, 'par' => $par, 'seq' => $seq);
+}
+
 // mel_pg_link_now of $mid before its request -> done: its result with no request (the card of the shell - not of a pair
 // to ask again, mel_pg_link_recheck; not an id of the server, no time or no dune_auth), else null and req: array(URL,
 // connect, total, max) of mel_http_get; need: a series with no seasons asks for them.
@@ -1697,37 +1788,18 @@ function mel_pg_link_queue($mids, $first = array())
 function mel_pg_link_step($limit, $tick = false, &$rounds = 0, &$pairs = 0, $mids = array(), $first = array())
 {
     $t = microtime(true);
-    $n = 0;
-    $got = 0;
     $rounds = 0;
+    $pairs = 0;
     $q = mel_pg_paused() ? array() : mel_pg_link_queue($mids, $first);
     if ($q && mel_net_skip('pairs'))
         $q = array();
-    $par = 0;
-    $many = $q && $limit >= 1 && mel_pg_token() !== '' ? mel_pg_link_many(array_slice($q, 0, MEL_HTTP_PAR), $limit, $par) :
-        null;
-    foreach ($many !== null ? $many : array() as $r)
-    {
-        $n++;
-        $got += $r['st'] === 'pair' ? 1 : 0;
-    }
-    $rounds = $par ? 1 : 0;
-    foreach ($many !== null ? array() : $q as $mid)
-    {
-        $left = $limit - (microtime(true) - $t);
-        if ($n >= ($tick ? 1 : MEL_PG_LINK_N) || $left < ($n ? MEL_PG_LINK_NEXT_S : 1))
-            break;
-        if ($n === 0 && mel_pg_token() === '')
-            break;
-        $pause = MelPgLinks::$pause;
-        $r = mel_pg_link_now($mid, $left);
-        $n++;
-        $rounds++;
-        $got += $r['st'] === 'pair' ? 1 : 0;
-        if (MelPgLinks::$pause !== $pause)
-            break;
-    }
-    $mark = mel_http_mark($par, $many !== null ? 0 : $n);
+    $r = mel_pg_lazy_step($q, $t, $limit, 0.0, 1, $tick ? 1 : MEL_PG_LINK_N, MEL_PG_LINK_NEXT_S, true);
+    $n = $r['asked'];
+    $got = 0;
+    foreach ($r['rs'] as $x)
+        $got += $x['st'] === 'pair' ? 1 : 0;
+    $rounds = $r['par'] ? 1 : $r['seq'];
+    $mark = mel_http_mark($r['par'], $r['seq']);
     if ($n || $tick)
         mel_log(sprintf('link: %s: %d asked, %d pairs, %.0f ms%s', $tick ? 'tick' : 'step', $n, $got, (microtime(true) - $t) * 1000,
             $mark !== '' ? ", $mark" : ''));
