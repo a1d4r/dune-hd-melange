@@ -146,6 +146,7 @@ require_once dirname(__FILE__) . '/disk_row.php';
 require_once dirname(__FILE__) . '/collection.php';
 require_once dirname(__FILE__) . '/view_coll_wall.php';
 require_once dirname(__FILE__) . '/view_coll.php';
+require_once dirname(__FILE__) . '/view_coll_bar.php';
 require_once dirname(__FILE__) . '/view_coll_pick.php';
 require_once dirname(__FILE__) . '/view_coll_fr.php';
 // The screen "Что посмотреть": its fields, the state of the filter and its file, the blob of the address.
