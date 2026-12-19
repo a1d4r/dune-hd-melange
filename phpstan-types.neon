@@ -343,6 +343,9 @@ parameters:
         # The state of a series by its history (mel_wh_series, history.php): the latest
         # episode record, "s:e" => array(pos, len, watched), the marks of the own card.
         MelWhSeries: 'array{w: stdClass|null, prog: array<string, array{float, float, bool}>, marks: array<string, int>}'
+        # The latest of our records of a card (MelWh::$last, history.php): the rest of its uid, the profile of its
+        # start ('' none), its end, its share.
+        MelWhLast: 'array{tail: string, prof: string, end: int, share: float}'
         # The episode to offer of a series by its history (mel_wh_pick, history.php).
         MelWhPick: 'array{s: int, e: int, hash: string, key: string, prof: string, kind: string, rec: string, why: string}'
         # The state of a card of the history (mel_pg_index, progress.php).
