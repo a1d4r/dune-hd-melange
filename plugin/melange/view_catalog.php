@@ -2159,11 +2159,13 @@ function mel_catv_genres($t)
 // The parts of the facts of a tile, of the panel and the grid alike: the ratings as array(kind,
 // name, value) ("kp", "КП", "7.7"; "imdb", "IMDb", "7.3"), KP first; the rest: "Сериал" for a series, year, runtime
 // (of an episode for a series: no word for it); the age ('' for none); the year and the runtime alone too (year, len:
-// the line of facts of the block C1, mel_catv_c1). Words of the server only, the empty ones left out.
+// the line of facts of the block C1, mel_catv_c1), and the seasons of a series ("5 сезонов" of its tile, '' for none:
+// the line of facts has them in place of len). Words of the server only, the empty ones left out.
 /**
  * @param MelCatTile $t
  * @param string $lang
- * @return array{rates: list<array{string, string, string}>, rest: list<string>, age: string, year: string, len: string}
+ * @return array{rates: list<array{string, string, string}>, rest: list<string>, age: string, year: string, len: string,
+ *     seasons: string}
  */
 function mel_catv_fact_parts($t, $lang)
 {
@@ -2175,12 +2177,14 @@ function mel_catv_fact_parts($t, $lang)
         $rates[] = array('imdb', mel_tr($lang, 'cat_rate_imdb'), $rating);
     $len = mel_catv_runtime($t['runtime'], $lang);
     $rest = array_filter(array($t['type'] === 'series' ? mel_tr($lang, 'cat_kind_series') : '', $t['year'], $len), 'strlen');
-    return array('rates' => $rates, 'rest' => array_values($rest), 'age' => $t['age'], 'year' => $t['year'], 'len' => $len);
+    $n = $t['type'] === 'series' ? $t['seasons'] : 0;
+    return array('rates' => $rates, 'rest' => array_values($rest), 'age' => $t['age'], 'year' => $t['year'], 'len' => $len,
+        'seasons' => $n > 0 ? $n . ' ' . mel_gc_plural($lang, $n, 'card_seasons') : '');
 }
 
 // The data of the block C1 (MelKit::facts) of tile $t in language $lang - of the info panel, the own card and the head
 // of a poster alike (stage 9, round c6): the ratings and the age of mel_catv_fact_parts; the line of facts its year and
-// runtime (year, len), the genres and the country of mel_catv_genre_parts;
+// the seasons of a series, else the runtime (year, seasons, len), the genres and the country of mel_catv_genre_parts;
 // «В ролях» and the cast of the tile; its description. $over: what the caller knows better, over these (the own card:
 // the seasons, the countries and the cast of its meta), or adds (the panel of a known torrent: the line of TorrServer,
 // foot and foot_icon; of a title on the disk: the line of the disk, disk).
@@ -2194,7 +2198,8 @@ function mel_catv_c1($t, $lang, $over = array())
 {
     $p = mel_catv_fact_parts($t, $lang);
     list($g, $c) = mel_catv_genre_parts($t, $lang);
-    $d = array('ratings' => $p['rates'], 'age' => $p['age'], 'facts' => array_values(array_filter(array($p['year'], $p['len']), 'strlen')),
+    $len = $p['seasons'] !== '' ? $p['seasons'] : $p['len'];
+    $d = array('ratings' => $p['rates'], 'age' => $p['age'], 'facts' => array_values(array_filter(array($p['year'], $len), 'strlen')),
         'genres' => $g, 'countries' => $c !== '' ? array($c) : array(), 'people_label' => mel_tr($lang, 'card_cast'),
         'people' => $t['cast'], 'desc' => $t['description']);
     return array_merge($d, $over);
@@ -2202,7 +2207,8 @@ function mel_catv_c1($t, $lang, $over = array())
 
 // The facts as text, a part a string: "КП 7.7", "IMDb 7.3", "2020", "1 ч 53 мин", "18+".
 /**
- * @param array{rates: list<array{string, string, string}>, rest: list<string>, age: string, year?: string, len?: string} $parts
+ * @param array{rates: list<array{string, string, string}>, rest: list<string>, age: string, year?: string, len?: string,
+ *     seasons?: string} $parts
  * @return list<string>
  */
 function mel_catv_fact_texts($parts)
