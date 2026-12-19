@@ -340,6 +340,19 @@ function mel_cgi_aio_took($base, $auth, $r, $connected, $keys, $tpl, $mode)
     return $took;
 }
 
+// The PUT of the config $u of $base ($auth: its login) after the GET of an update or the template of a reset: logged
+// ("aio sync: $what put: ..."), $check: the keys held that can tell it was taken with no reply (mel_cgi_aio_took;
+// $tpl: the template of a reset, else ''; $mode). -> array($r: its reply, $done: mel_conf_ok, or no reply to it: the
+// keys held $check say it was taken).
+function mel_cgi_aio_put($base, $auth, $u, $what, $check, $tpl, $mode)
+{
+    $on = false;
+    $r = mel_cgi_aio_req($base, 'PUT', mel_conf_encode((object) array('config' => $u)), $auth, 'user',
+        MEL_CONF_API_TIMEOUT, $on);
+    mel_cgi_log('aio sync: ' . $what . 'put: ' . mel_cgi_aio_code_log($r));
+    return array($r, mel_conf_ok($r) || mel_cgi_aio_took($base, $auth, $r, $on, $check, $tpl, $mode));
+}
+
 // The answer of a=aio_sync before its outcome (mel_cgi_aio_sync, the
 // failures of mel_cgi_aio_sync_post): of the choice $base (aio_server) in
 // the mode $mode, the keys in the order of the JSON.
@@ -386,8 +399,9 @@ function mel_cgi_aio_sync($dir, $reset = false, $prof = '', $over = array())
         return array_merge(mel_cgi_aio_res('', ''), array('ok' => true, 'skip' => true));
     }
     $prof = $s['profiles'][$k]['id'];
-    // Whole: for the mask of the log (mel_cgi_aio_reply_log).
+    // Whole: for the mask of the log (mel_cgi_aio_reply_log) and the keys held (mel_cgi_aio_held).
     $all = $s;
+    $held = mel_cgi_aio_held($all, $prof, $over);
     $s = mel_profile_view($s, $s['profiles'][$k]);
     $keys = mel_cgi_aio_over($s, $over);
     $s = array_merge($s, $keys);
@@ -410,9 +424,9 @@ function mel_cgi_aio_sync($dir, $reset = false, $prof = '', $over = array())
     $fail = mel_cgi_not_done($reset ? 'reset' : ($conf ? 'update' : 'create')) . ': ';
     // The end of the line of a failure: the keys held are not written; the template is stored already - "Сохранить"
     // again only updates.
-    $kept = count($keys) > 1 ? mel_cgi_l(', ключи остались прежними', ', the keys stay as they were') :
+    $kept = count($held) > 1 ? mel_cgi_l(', ключи остались прежними', ', the keys stay as they were') :
         mel_cgi_l(', ключ остался прежним', ', the key stays as it was');
-    $tail = ($keys ? $kept : '') .
+    $tail = ($held ? $kept : '') .
         ($reset ? sprintf(mel_cgi_l('; повторить — «%s»', '; to retry: "%s"'), mel_cgi_resetb()) : '');
     // A config there may have a service of its own (set by hand): GET decides.
     if ($debrid && !$conf && $s['rd_key'] === '' && $s['tb_key'] === '')
@@ -480,70 +494,63 @@ function mel_cgi_aio_sync($dir, $reset = false, $prof = '', $over = array())
             'The AIOStreams config was created on %s'), $host), 'conf' => mel_cgi_aio_show($new)));
     }
     $auth = array($conf['uuid'], $conf['pass']);
-    // The PUT below connected; the keys held that can tell it was taken with no reply (mel_cgi_aio_took).
-    $on = false;
-    $check = array();
     if ($reset)
     {
         // Its template: another one than that of the config stored, else the template tells nothing.
-        if ($conf['tpl'] !== $id)
-            $check = $keys;
+        $check = $conf['tpl'] !== $id ? $keys : array();
         $u = mel_conf_template($id, $base);
         list($tmdb, $set) = mel_conf_patch($u, $tpl, mel_conf_params($s, null, $tmdbs));
-        $r = mel_cgi_aio_req($base, 'PUT', mel_conf_encode((object) array('config' => $u)), $auth, 'user',
-            MEL_CONF_API_TIMEOUT, $on);
-        mel_cgi_log("aio sync: reset ($id): put: " . mel_cgi_aio_code_log($r));
+        list($r, $done) = mel_cgi_aio_put($base, $auth, $u, "reset ($id): ", $check, $id, $mode);
     }
     else
     {
         $r = mel_cgi_aio_req($base, 'GET', null, $auth);
         $u = mel_conf_user_data($r);
         mel_cgi_log('aio sync: get: ' . mel_cgi_aio_code_log($r) . ($u ? ', config' : ''));
-        // Each key held there as sent already (taken silently before, set by hand; a key removed: no such service on):
-        // the check would find them whether this PUT is taken or not.
-        if ($u && mel_cgi_aio_unlike($u, $keys))
-            $check = $keys;
+        // $done: a PUT was sent ($r its reply) and taken; no GET - false.
+        $done = false;
+        if ($u)
+        {
+            // Each key held there as sent already (taken silently before, set by hand; a key removed: no such service on):
+            // the check would find them whether this PUT is taken or not.
+            $check = mel_cgi_aio_unlike($u, $keys) ? $keys : array();
+            // The migrations not yet run on it (the plugin may not have asked for its streams since).
+            $from = mel_conf_mig_of(mel_conf_mig_read($dir), $conf['uuid']);
+            if ($from < MEL_CONF_SCHEMA)
+            {
+                $mig = mel_conf_migrate_apply($u, $from, $base);
+                mel_cgi_log("aio sync: migrations $from -> " . MEL_CONF_SCHEMA . ($mig ? ': ' . implode(', ', $mig) : ''));
+            }
+            // As it is there after the migrations (a step may change the presets), before our
+            // fields; stored even if the PUT fails.
+            // The mode is that of its cell: a template of the other one is custom here.
+            $t = mel_conf_tpl_of($u, $mode);
+            mel_cgi_log("aio sync: template $t ($mode)");
+            if ($t !== $conf['tpl'])
+            {
+                $conf['tpl'] = $t;
+                $w = mel_cgi_aio_keep($dir, $base, $mode, $conf, $prof);
+                if ($w !== '')
+                    mel_cgi_log("aio sync: $w");
+            }
+            // P2P made with Magnetio before the server got Torznab (mel_conf_p2p_torznab):
+            // Magnetio kept, Torznab only by a reset (either template of P2P: the same JacRed preset);
+            // Melange (Torznab) present in the config by hand gets the chosen JacRed too (mel_conf_patch).
+            $ids = mel_conf_preset_ids($u);
+            $tpl_patch = !$debrid && $ids && in_array(MEL_CONF_MAGNETIO, $ids, true) ? mel_conf_template($id) : $tpl;
+            list($tmdb, $set) = mel_conf_patch($u, $tpl_patch, mel_conf_params($s, $conf, $tmdbs));
+            // No key of melange and none set by hand: PUT would get 400 (Torznab).
+            if ($debrid && !mel_conf_has_debrid($u))
+            {
+                mel_cgi_log('aio sync: no Debrid key, not changed');
+                return array_merge($res, array('msg' => $fail . mel_cgi_l('нужен хотя бы один ключ Debrid',
+                    'at least one Debrid key is needed') . $tail, 'conf' => mel_cgi_aio_show($conf),
+                    'field' => $f['rd']['name']));
+            }
+            list($r, $done) = mel_cgi_aio_put($base, $auth, $u, '', $check, '', $mode);
+        }
     }
-    if ($u && !$reset)
-    {
-        // The migrations not yet run on it (the plugin may not have asked for its streams since).
-        $from = mel_conf_mig_of(mel_conf_mig_read($dir), $conf['uuid']);
-        if ($from < MEL_CONF_SCHEMA)
-        {
-            $mig = mel_conf_migrate_apply($u, $from, $base);
-            mel_cgi_log("aio sync: migrations $from -> " . MEL_CONF_SCHEMA . ($mig ? ': ' . implode(', ', $mig) : ''));
-        }
-        // As it is there after the migrations (a step may change the presets), before our
-        // fields; stored even if the PUT fails.
-        // The mode is that of its cell: a template of the other one is custom here.
-        $t = mel_conf_tpl_of($u, $mode);
-        mel_cgi_log("aio sync: template $t ($mode)");
-        if ($t !== $conf['tpl'])
-        {
-            $conf['tpl'] = $t;
-            $w = mel_cgi_aio_keep($dir, $base, $mode, $conf, $prof);
-            if ($w !== '')
-                mel_cgi_log("aio sync: $w");
-        }
-        // P2P made with Magnetio before the server got Torznab (mel_conf_p2p_torznab):
-        // Magnetio kept, Torznab only by a reset (either template of P2P: the same JacRed preset).
-        $ids = mel_conf_preset_ids($u);
-        $tpl_patch = !$debrid && $ids && in_array(MEL_CONF_MAGNETIO, $ids, true) ? mel_conf_template($id) : $tpl;
-        list($tmdb, $set) = mel_conf_patch($u, $tpl_patch, mel_conf_params($s, $conf, $tmdbs));
-        // No key of melange and none set by hand: PUT would get 400 (Torznab).
-        if ($debrid && !mel_conf_has_debrid($u))
-        {
-            mel_cgi_log('aio sync: no Debrid key, not changed');
-            return array_merge($res, array('msg' => $fail . mel_cgi_l('нужен хотя бы один ключ Debrid',
-                'at least one Debrid key is needed') . $tail, 'conf' => mel_cgi_aio_show($conf),
-                'field' => $f['rd']['name']));
-        }
-        $r = mel_cgi_aio_req($base, 'PUT', mel_conf_encode((object) array('config' => $u)), $auth, 'user',
-            MEL_CONF_API_TIMEOUT, $on);
-        mel_cgi_log('aio sync: put: ' . mel_cgi_aio_code_log($r));
-    }
-    // $u: a PUT was sent ($r its reply); no reply to it - the keys held may tell it was taken.
-    $done = $u && (mel_conf_ok($r) || mel_cgi_aio_took($base, $auth, $r, $on, $check, $reset ? $id : '', $mode));
+    // $done: a PUT was sent and taken; no reply to it - the keys held may tell it was.
     if (!$done)
     {
         $w = mel_cgi_aio_why($r, $host, $choice === 'own');

@@ -310,13 +310,32 @@ function mel_conf_svc_key($c, $k)
         is_string($svc->credentials->apiKey) ? $svc->credentials->apiKey : '';
 }
 
+// The JacRed preset $pr of the instanceId $jid gets the chosen JacRed $p (jr_url, jr_key): Torznab its api, Magnetio
+// its manifest.
+function mel_conf_jacred_put($pr, $jid, $p)
+{
+    if ($jid === MEL_CONF_MAGNETIO)
+        mel_conf_obj($pr, 'options')->manifestUrl = mel_conf_magnetio($p['jr_url'], $p['jr_key']);
+    else
+    {
+        $api = mel_conf_obj(mel_conf_obj($pr, 'options'), 'api');
+        $api->url = $p['jr_url'];
+        if ($p['jr_key'] !== '')
+            $api->apiKey = $p['jr_key'];
+        else
+            unset($api->apiKey);
+    }
+}
+
 // Our fields of the config $c (the template or userData of GET), changed in
 // place; $tpl: the template (its JacRed preset, back from it). $p: rd, tb - the
 // keys ('' none); jr_url, jr_key - the Torznab endpoint and key ('' none) of
 // the chosen JacRed, put in the JacRed preset of $tpl (Torznab: its api;
-// Magnetio: its manifest); tmdb_key - the key to send ('' none); tmdb_server - the
+// Magnetio: its manifest) and, in P2P, in the other JacRed preset present too;
+// tmdb_key - the key to send ('' none); tmdb_server - the
 // server has TMDB of its own; tmdb_prev - TMDB at the last change (null:
-// a new config); set - of rd, tb, tmdb those melange put in the config. A
+// a new config); set - of rd, tb, tmdb those melange put in the config; p2p -
+// the mode P2P. A
 // key of melange is put (and marked); none -> the field is cleared only if
 // melange put it, else left as the user set it in the web settings.
 // -> array(whether the config has TMDB now, set now).
@@ -361,16 +380,16 @@ function mel_conf_patch($c, $tpl, $p)
                 $m->addons[] = $jid;
         }
     }
-    if ($jid === MEL_CONF_MAGNETIO)
-        mel_conf_obj($pr, 'options')->manifestUrl = mel_conf_magnetio($p['jr_url'], $p['jr_key']);
-    else
+    mel_conf_jacred_put($pr, $jid, $p);
+    // P2P: a config edited by hand may have both JacRed presets (Magnetio and Torznab) - both get the chosen one.
+    if (!empty($p['p2p']))
     {
-        $api = mel_conf_obj(mel_conf_obj($pr, 'options'), 'api');
-        $api->url = $p['jr_url'];
-        if ($p['jr_key'] !== '')
-            $api->apiKey = $p['jr_key'];
-        else
-            unset($api->apiKey);
+        foreach (array(MEL_CONF_MAGNETIO, MEL_CONF_PRESET) as $id)
+        {
+            $x = $id !== $jid ? mel_conf_find($c->presets, 'instanceId', $id) : null;
+            if ($x)
+                mel_conf_jacred_put($x, $id, $p);
+        }
     }
     if ($p['tmdb_key'] !== '')
     {
@@ -685,7 +704,8 @@ function mel_conf_migrate($base, $mode, $conf, $from, $req, $mask)
 // one) in the mode aio_mode; $conf: that config of aio_confs, null for a new
 // one; $tmdbs: the server has TMDB of its own (null: as the list says;
 // /status of the own server). The key of TMDB as mel_tmdb_sent(); the
-// Debrid keys: none in the mode P2P.
+// Debrid keys: none in the mode P2P; p2p: the mode P2P (both JacRed presets of
+// a config get the chosen one).
 function mel_conf_params($s, $conf, $tmdbs = null)
 {
     $servers = mel_aio_servers();
@@ -695,7 +715,7 @@ function mel_conf_params($s, $conf, $tmdbs = null)
     return array('rd' => $p2p ? '' : $s['rd_key'], 'tb' => $p2p ? '' : $s['tb_key'], 'jr_url' => mel_conf_torznab($jr[0]['base']),
         'jr_key' => $jr[0]['key'], 'tmdb_key' => mel_tmdb_sent($base, $s['tmdb_key']),
         'tmdb_server' => $tmdbs !== null ? $tmdbs : !empty($servers[$base]), 'tmdb_prev' => $conf ? $conf['tmdb'] : null,
-        'set' => $conf ? $conf['set'] : array());
+        'set' => $conf ? $conf['set'] : array(), 'p2p' => $p2p);
 }
 
 // The error of a refused request of the API (the reply by mel_conf_decode) ->
@@ -740,6 +760,6 @@ function mel_conf_create($s, $tmdbs, $pass, $req)
     $enc = $d && isset($d->encryptedPassword) && is_string($d->encryptedPassword) &&
         preg_match('/^[A-Za-z0-9._~%=+\-]{1,1500}\z/', $d->encryptedPassword) ? $d->encryptedPassword : '';
     $new = $enc !== '' ? mel_aio_conf($base, array('uuid' => $uuid, 'pass' => $pass,
-        'manifest' => "$base/stremio/$uuid/$enc/manifest.json", 'tmdb' => $tmdb, 'set' => $set, 'tpl' => $id)) : null;
+        'manifest' => "$base/stremio/$uuid/$enc/manifest.json", 'tmdb' => $tmdb, 'set' => $set, 'tpl' => $id), $s['aio_mode']) : null;
     return array($new, $r);
 }

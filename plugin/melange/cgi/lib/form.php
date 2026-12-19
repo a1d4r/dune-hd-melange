@@ -397,9 +397,9 @@ function mel_cgi_toggles()
         'no_torrents' => array(mel_cgi_l('Запуск торрентов', 'Running torrents'), array(
             'allow' => array(mel_cgi_l('Разрешить', 'Allow'), mel_cgi_l('Если конфиг отдаёт P2P, они показываются; TorrServer и скачивание доступны.',
                 'P2P releases show if the config has them; TorrServer and downloads are available.')),
-            'off' => array(mel_cgi_l('Без торрентов', 'No torrents'), mel_cgi_l(
+            'deny' => array(mel_cgi_l('Без торрентов', 'No torrents'), mel_cgi_l(
                 'Melange не запускает торренты: P2P скрыты, TorrServer и скачивание отключены.',
-                'Melange does not start torrents: P2P hidden, TorrServer and downloads disabled.'))), 'off'),
+                'Melange does not start torrents: P2P hidden, TorrServer and downloads disabled.'))), 'deny'),
         // 0.61.0.
         'no_color_keys' => array(mel_cgi_l('Пульт без цветных кнопок', 'Remote without colour buttons'), array(
             'off' => array(mel_cgi_l('Выключено', 'Off'), mel_cgi_l(
@@ -469,9 +469,8 @@ function mel_cgi_toggle_cards($k, $cls = '')
     $t = mel_cgi_toggles();
     $c = $cls !== '' ? " $cls" : '';
     $out = '<p class="lbl' . $c . '">' . $t[$k][0] . '</p><div class="choice' . $c . '">';
-    $i = 0;
-    foreach ($t[$k][1] as $x)
-        $out .= mel_cgi_card($f[$k]['id'] . ++$i, mel_cgi_h($x[0]), mel_cgi_h($x[1]));
+    foreach ($t[$k][1] as $x => $o)
+        $out .= mel_cgi_card($f[$k]['id'] . $x, mel_cgi_h($o[0]), mel_cgi_h($o[1]));
     return $out . '</div>';
 }
 
@@ -848,9 +847,8 @@ function mel_cgi_debrid_main($v)
 }
 
 // The screen "Откуда брать фильмы" (0.43.0): the block of the sources at the top (mel_cgi_editor_block, v2), four cards
-// of the radio watch (mel_cgi_form), under them the fields of the answer shown by the CSS
-// (classes xd, xp, xo, xl, xm - Debrid, Торренты, the own config, Lampac, both made; xr - not Lampac; xt -
-// not Торренты, of "Без торрентов" (#adv); xa - not with it, xn - only with it):
+// of the radio watch (mel_cgi_form), under them the fields of the answer shown by the CSS (classes x*: the top of
+// cgi/settings.php):
 // Debrid - the keys (#dseg, #rdadd, #tbadd: by the script) and the template;
 // Торренты - the template of P2P and a link to TorrServer (its field is on
 // #torr only, 0.44.0); the own config - its manifest
@@ -1168,9 +1166,8 @@ function mel_cgi_form($t, $v, $errors, $saved, $imported = 0, $rows = false)
     foreach (mel_cgi_watches() as $id => $x)
         $radios .= mel_cgi_vradio($id, $f['watch']['name'], $x, $w === $x);
     $tg = mel_cgi_toggles();
-    $i = 0;
     foreach (array_keys($tg['no_torrents'][1]) as $x)
-        $radios .= mel_cgi_vradio($f['no_torrents']['id'] . ++$i, $f['no_torrents']['name'], $x, $v['no_torrents'] === $x);
+        $radios .= mel_cgi_vradio($f['no_torrents']['id'] . $x, $f['no_torrents']['name'], $x, $v['no_torrents'] === $x);
     $form = '<form method="post" action="settings?t=' . mel_cgi_h($t) . '" autocomplete="off">' .
         // Enter in a field without the script submits the first button: the save, not the reset.
         '<button type="submit" class="dflt" tabindex="-1" aria-hidden="true"></button>' . $radios .

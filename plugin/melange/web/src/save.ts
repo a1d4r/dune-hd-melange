@@ -3,7 +3,7 @@
 import type { Aio } from "./aio";
 import type { Api, ConfHow, Save, SaveError } from "./api";
 import type { Bar, Values } from "./bar";
-import { byId, checkedValue, CLS, ID, NAME, type Page, query, trimmed, tsUserinfo } from "./dom";
+import { byId, checkedValue, CLS, ID, type Page, query, trimmed, tsUserinfo } from "./dom";
 import type { Home } from "./home";
 import { failureText, type Texts } from "./i18n";
 import type { Lock } from "./lock";
@@ -41,7 +41,7 @@ export function setupSave(page: Page, api: Api, lock: Lock, aio: Aio, marks: Mar
   const { doc, form, texts } = page;
   const button = query<HTMLButtonElement>(form, "." + CLS.save);
   const results = () => byId(doc, ID.saveResult);
-  const templates = [NAME.template, NAME.templateP2p];
+  const templates = aio.templateNames();
 
   // The config of the chosen server after the save (of the source of the editor saved: prof, its id): its result
   // replaces the "creating" line; failed, the line "Saved" (savedLine) says only the settings on the Dune are (and not
