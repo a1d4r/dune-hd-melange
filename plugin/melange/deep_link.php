@@ -549,8 +549,8 @@ function mel_dl_coll($q)
 }
 
 // to=coll_fr: the screen of the franchise of the collection of TMDB tmdb (mel_cv_fr_of_tmdb), as ENTER on its tile of
-// «Коллекция» opens it (mel_cv_fr_open): the caption its name when the collection has it (mel_coll_fr_view of no movies
-// of the server), else of the plugin. None on the disk - the movies of the franchise of the server; none of them
+// «Коллекция» opens it (mel_cv_fr_open): the caption its name when the collection has it (mel_coll_fr_view on the disk
+// alone), else of the plugin. None on the disk - the movies of the franchise of the server; none of them
 // either - the screen says so (coll_fr_none).
 /**
  * @param MelDlLink $q
@@ -559,7 +559,7 @@ function mel_dl_coll($q)
 function mel_dl_coll_fr($q)
 {
     $c = mel_cv_fr_of_tmdb($q['tmdb']);
-    return mel_cv_fr_open($c, mel_cv_fr_title(mel_coll_fr_view($c, array()), $c));
+    return mel_cv_fr_open($c, mel_cv_fr_title(mel_coll_fr_view($c), $c));
 }
 
 // to=pick: «Что посмотреть» (mel_pk_open), as its part of the strip opens it (the first way in - the panel «Подобрать»).
