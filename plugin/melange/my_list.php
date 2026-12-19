@@ -6,9 +6,12 @@
 // (mel_ml_fav_read), for an import by an action of the user. The functions of a file, an entry and the copy take what
 // they need and log nothing: the settings page has them too (no main.php or parse.php there). Those of php_server
 // need main.php (mel_data_dir, mel_file_sig, mel_write_file, mel_log). The actions of the screens: view_my_list.php.
+// The versioned list file and the copy of the backup: the shared json_list.php.
 // Names: "Мой список" of the code (mel_ml_*, mel_mlv_*, my_list.json, the keys ml_* of the translations) is "Избранное"
 // / Favorites on the screen; mel_ml_fav_* and "the Favorites" in the comments of the reading of the shell are the
 // Favorites of the Dune ("Избранное" of its main screen); cat_fav is of the keys Fav 1 / Fav 2 of the remote.
+
+require_once dirname(__FILE__) . '/json_list.php';
 
 define('MEL_ML_FILE', 'my_list.json');
 // The version of the file: {"v": 1, "items": [<entry>...]}.
@@ -219,8 +222,7 @@ function mel_ml_items($items, &$dropped)
  */
 function mel_ml_json($list)
 {
-    $j = json_encode(array('v' => MEL_ML_V, 'items' => $list));
-    return is_string($j) ? $j : '';
+    return mel_jl_json(MEL_ML_V, $list);
 }
 
 // The list of the file $path, null when it is not taken; $why ('' - read, or no file: an empty list): 'unreadable',
@@ -234,41 +236,9 @@ function mel_ml_json($list)
  */
 function mel_ml_read_file($path, &$why, &$dropped)
 {
-    $why = '';
     $dropped = 0;
-    clearstatcache();
-    if (!file_exists($path) && !is_link($path))
-        return array();
-    $size = is_file($path) ? filesize($path) : false;
-    if ($size !== false && $size > MEL_ML_FILE_MAX)
-    {
-        $why = 'too big';
-        return null;
-    }
-    $text = $size !== false && is_readable($path) ? @file_get_contents($path) : false;
-    if (!is_string($text))
-    {
-        $why = 'unreadable';
-        return null;
-    }
-    $j = json_decode($text, true);
-    if (!is_array($j))
-    {
-        $why = 'not JSON';
-        return null;
-    }
-    $v = isset($j['v']) ? $j['v'] : null;
-    if (is_int($v) && $v > MEL_ML_V)
-    {
-        $why = "v $v newer";
-        return null;
-    }
-    if ($v !== MEL_ML_V || !isset($j['items']) || !is_array($j['items']) || $j['items'] !== array_values($j['items']))
-    {
-        $why = 'not a list';
-        return null;
-    }
-    return mel_ml_items($j['items'], $dropped);
+    $items = mel_jl_read_file($path, MEL_ML_V, MEL_ML_FILE_MAX, $why);
+    return $items === null ? null : mel_ml_items($items, $dropped);
 }
 
 // $why of mel_ml_read_file is of a broken file (moved aside, a new one may be written).
@@ -278,7 +248,7 @@ function mel_ml_read_file($path, &$why, &$dropped)
  */
 function mel_ml_broken($why)
 {
-    return in_array($why, array('too big', 'not JSON', 'not a list'), true);
+    return mel_jl_broken($why);
 }
 
 // --- The copy of the backup.
@@ -336,15 +306,10 @@ function mel_ml_copy($list)
  */
 function mel_ml_from_copy($c, &$why, &$dropped)
 {
-    $why = '';
     $dropped = 0;
-    $v = is_array($c) && isset($c['v']) ? $c['v'] : null;
-    if (is_int($v) && $v > MEL_ML_COPY_V)
-    {
-        $why = "v $v newer";
+    if (!mel_jl_copy_v($c, MEL_ML_COPY_V, $why))
         return null;
-    }
-    if ($v !== MEL_ML_COPY_V || !isset($c['dirs'], $c['items']) || !is_array($c['dirs']) || !is_array($c['items']))
+    if (!is_array($c) || !isset($c['dirs'], $c['items']) || !is_array($c['dirs']) || !is_array($c['items']))
     {
         $why = 'not a list';
         return null;
@@ -383,8 +348,7 @@ function mel_ml_from_copy($c, &$why, &$dropped)
  */
 function mel_ml_copy_part($list)
 {
-    $c = json_encode(mel_ml_copy($list));
-    return is_string($c) ? ',"' . MEL_ML_COPY_FIELD . '":' . $c : '';
+    return mel_jl_copy_part(MEL_ML_COPY_FIELD, mel_ml_copy($list));
 }
 
 // What list $list adds to the body of an import (mel_ml_copy_part, URL-encoded as the page posts it: rawurlencode is

@@ -696,7 +696,7 @@ function mel_fold_opened($id, $rids)
         if (!isset($keep[$rid]) && mel_catv_is_fold_rid(strval($rid)))
         {
             mel_catv_list_drop(strval($rid));
-            unset(MelCat::$on_screen[$rid]);
+            mel_catv_on_screen_drop(strval($rid));
         }
     }
 }

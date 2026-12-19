@@ -29,7 +29,7 @@ function mel_catv_all_list($url, $anew)
         return $list ? $list : mel_catv_list_restore($rid);
     if ($list && !empty($list['restored']) && !mel_cat_state_fresh($list['st']))
     {
-        MelCat::$on_screen[$rid] = $list['tiles'];
+        mel_catv_on_screen_add($rid, $list['tiles']);
         $list = null;
     }
     if ($list)
