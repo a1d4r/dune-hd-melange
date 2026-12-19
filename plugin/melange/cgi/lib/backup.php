@@ -5,7 +5,8 @@
 // "Мой список" (0.62.0) goes with them: the field my_list of the file
 // (mel_ml_copy of my_list.php), written to its file of data_dir on an import;
 // so do the hidden titles (0.65.0): the field hidden_titles (mel_cgi_ht_copy of
-// lib/hidden.php), in the room the rest of the body leaves (mel_cgi_export_hidden).
+// lib/hidden.php), in the room the layout of the copy leaves (mel_cgi_bak_layout,
+// mel_cgi_export_hidden).
 
 require_once dirname(dirname(dirname(__FILE__))) . '/my_list.php';
 
@@ -14,15 +15,62 @@ require_once dirname(dirname(dirname(__FILE__))) . '/my_list.php';
 // longer is refused (lib/profiles.php). A real settings.json is a few KB (a
 // heavy one: 15 KB, a body of 20 KB).
 define('MEL_CGI_BAK_SETTINGS_MAX', 32768);
-// What the hidden titles take of the body at least: the rest of 1M. 500 of
-// Cyrillic names of 190 letters take ~780 KB (8 bytes a letter there, lib/hidden.php);
-// longer names are cut to fit (mel_cgi_export_hidden).
+// What the hidden titles take of the body at least: 1M less the settings and
+// "Мой список". 500 of Cyrillic names of 190 letters take ~780 KB (8 bytes a
+// letter there, lib/hidden.php); longer names are cut to fit (mel_cgi_export_hidden).
 define('MEL_CGI_BAK_HT_MAX', 786432);
 // The longest body of the import: the settings, "Мой список" (MEL_ML_COPY_MAX)
 // and the hidden titles, 1M - post_max_size of cgi/php.ini, over it php-cgi
 // drops the body. The page refuses a longer one before it goes (a file over it
 // unread), the field is checked here too. The list of 200 titles takes ~80 KB.
 define('MEL_CGI_IMPORT_MAX', MEL_CGI_BAK_SETTINGS_MAX + MEL_ML_COPY_MAX + MEL_CGI_BAK_HT_MAX);
+
+// The byte layout of the copy in the body of an import (settings=<the text of the file, URL-encoded, as the script of
+// the page posts it): the fields in the order of the export file and the budget of each in bytes. The settings take
+// MEL_CGI_BAK_SETTINGS_MAX (mel_cgi_import_fits), then the fields of the copy: "Мой список" MEL_ML_COPY_MAX, the
+// hidden titles MEL_CGI_BAK_HT_MAX. Their sum is MEL_CGI_IMPORT_MAX - post_max_size of cgi/php.ini. A field shorter
+// than its budget leaves the rest to the fields after it: the hidden titles take all that the settings and the list
+// left, MEL_CGI_BAK_HT_MAX at least (mel_cgi_bak_room, mel_cgi_export_hidden).
+/**
+ * @return array<string, int>
+ */
+function mel_cgi_bak_layout()
+{
+    return array('settings' => MEL_CGI_BAK_SETTINGS_MAX, MEL_ML_COPY_FIELD => MEL_ML_COPY_MAX,
+        MEL_CGI_HT_FIELD => MEL_CGI_BAK_HT_MAX);
+}
+
+// The bytes of the body of an import left for the copy field $field (a key of mel_cgi_bak_layout) after $json, the
+// text of the export so far: the sum of the budgets of the layout less the body of $json (settings=<…>, URL-encoded
+// as the script of the page posts it). The fields before are counted at their actual size, so the rest of their
+// budgets goes to $field too; another field: 0.
+/**
+ * @param string $json
+ * @param string $field
+ * @return int
+ */
+function mel_cgi_bak_room($json, $field)
+{
+    $layout = mel_cgi_bak_layout();
+    if (!isset($layout[$field]))
+        return 0;
+    $max = 0;
+    foreach ($layout as $budget)
+        $max += $budget;
+    return $max - strlen('settings=' . rawurlencode($json));
+}
+
+// The text of the export $json (an object) with the field part $part (',"name":{…}' of my_list or hidden_titles)
+// before its last "}"; '' - the text as it is.
+/**
+ * @param string $json
+ * @param string $part
+ * @return string
+ */
+function mel_cgi_bak_put($json, $part)
+{
+    return $part === '' ? $json : substr($json, 0, -1) . $part . '}';
+}
 
 // The settings as mel_settings_read has them (checked fields only) in the form of settings.json
 // v MEL_SETTINGS_V, with web_token: $t, the token of the page (0.51.0: the import
@@ -81,17 +129,16 @@ function mel_cgi_export_list($dir, $json)
     if ($c === '')
         return $json;
     mel_cgi_log('export: my list, ' . count($list) . ' titles');
-    // $json is an object: the field goes before its last "}".
-    return substr($json, 0, -1) . $c . '}';
+    return mel_cgi_bak_put($json, $c);
 }
 
 // The text of the export $json (with "Мой список": mel_cgi_export_list) with the hidden titles of $dir: the field
-// hidden_titles (mel_cgi_ht_copy_part) after the others, in the room its import has left in MEL_CGI_IMPORT_MAX
-// (MEL_CGI_BAK_HT_MAX at least: the settings and the list keep to their parts). All of them, their names cut as little
-// as it takes (500 of names of a letter: ~32 KB of the body at most); no room even so:
-// the newest that fit (names of a letter), the oldest left out; none fits: no field. A line of the log. No file: no
-// field (an import leaves the hidden of that Dune as they are); one not taken (broken, of a later Melange, not
-// readable): none too, a line of the log.
+// hidden_titles (mel_cgi_ht_copy_part) after the others, in the room the layout leaves it (mel_cgi_bak_room:
+// MEL_CGI_BAK_HT_MAX at least when the settings and the list keep to their budgets). All of them, their names cut
+// as little as it takes (500 of names of a letter: ~32 KB of the body at most); no room even so: the newest that
+// fit (names of a letter), the oldest left out; none fits: no field. A line of the log. No file: no field (an
+// import leaves the hidden of that Dune as they are); one not taken (broken, of a later Melange, not readable):
+// none too, a line of the log.
 function mel_cgi_export_hidden($dir, $json)
 {
     $path = "$dir/" . MEL_HT_FILE;
@@ -101,7 +148,7 @@ function mel_cgi_export_hidden($dir, $json)
     clearstatcache();
     if ($list === null || !file_exists($path))
         return $json;
-    $room = MEL_CGI_IMPORT_MAX - strlen('settings=' . rawurlencode($json));
+    $room = mel_cgi_bak_room($json, MEL_CGI_HT_FIELD);
     // rawurlencode is never shorter than encodeURIComponent of the page.
     $fits = function ($k, $n) use ($list, $room)
     {
@@ -119,7 +166,7 @@ function mel_cgi_export_hidden($dir, $json)
     $n = max($n, 1);
     mel_cgi_log("export: hidden, $k titles" . ($k < $all ? ', ' . ($all - $k) . ' oldest left out: no room' : '') .
         ($n < MEL_ML_NAME_MAX ? ", names up to $n letters" : ''));
-    return substr($json, 0, -1) . mel_cgi_ht_copy_part(array_slice($list, 0, $k), $n) . '}';
+    return mel_cgi_bak_put($json, mel_cgi_ht_copy_part(array_slice($list, 0, $k), $n));
 }
 
 // The largest $x of $lo..$hi for which $ok($x) holds ($ok holds up to some $x and not after it); $lo - 1 for none.
