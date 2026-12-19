@@ -2482,20 +2482,32 @@ function mel_catv_tick($url)
     return $tick;
 }
 
-// r25: the timer of the main screen $url again (mel_pg_tick_again): change_behaviour, its actions whole as of
-// mel_catv_rows_view with the tick and the Fav and search keys (mel_screen_keys); the focus and the tiles stay.
+// The screen $url again by change_behaviour with its timer in $ms: its actions whole as of mel_catv_rows_view with
+// the tick and the Fav and search keys (mel_screen_keys); the focus and the tiles stay. The main screen
+// (mel_catv_tick_again) and "Show all"/"Продолжить"/"Мой список" (mel_catv_all_again).
 /**
  * @param string $url
+ * @param int $ms
  * @return MelAction
  */
-function mel_catv_tick_again($url)
+function mel_catv_again_act($url, $ms)
 {
     return array(
         GuiAction::handler_string_id => CHANGE_BEHAVIOUR_ACTION_ID,
         GuiAction::data => array(
             ChangeBehaviourActionData::actions => mel_catv_actions($url) + array(GUI_EVENT_TIMER => mel_catv_tick($url)) +
                 mel_screen_key_acts($url),
-            ChangeBehaviourActionData::timer => array(GuiTimerDef::delay_ms => MEL_PG_TICK_AGAIN_MS)));
+            ChangeBehaviourActionData::timer => array(GuiTimerDef::delay_ms => $ms)));
+}
+
+// r25: the timer of the main screen $url again (mel_pg_tick_again): change_behaviour by mel_catv_again_act.
+/**
+ * @param string $url
+ * @return MelAction
+ */
+function mel_catv_tick_again($url)
+{
+    return mel_catv_again_act($url, MEL_PG_TICK_AGAIN_MS);
 }
 
 // --- The info panel: on every focus move, from memory only (view_catalog_info.php, on the kit).
