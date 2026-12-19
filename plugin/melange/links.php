@@ -70,18 +70,21 @@ class MelPgLinks
     public static $links = null;
     /** @var array<string, list<string>> */
     public static $rev = array();
-    // movie_ids whose card of the shell was looked at since the start of php_server.
+    // Two "already looked" sets of cards of the shell: $shell_seen, once per php_server (the history's cards,
+    // mel_pg_shell_step), and $lib_seen (when) for MEL_PG_FAIL_S or a new signature of the library ($lib_sig; the
+    // library's cards, mel_pg_lib_step): a title of both the history and the library can have its card read twice.
     /** @var array<string, bool> */
     public static $shell_seen = array();
     // movie_ids whose pair is asked again of the dunemdb API, not of the card of the shell (mel_pg_link_recheck).
     /** @var array<string, bool> */
     public static $recheck = array();
-    // movie_ids of the library whose card of the shell gave no pair (no card, no ids; mel_pg_lib_step) => when; looked
-    // at again after MEL_PG_FAIL_S or when the index changes (MelLib::$sig, the one of them: $lib_sig).
     /** @var array<string, int> */
     public static $lib_seen = array();
     /** @var string|null */
     public static $lib_sig = null;
+    // How many walks of MelLib::$play mel_pg_lib_queue made (tests count them for one a tick).
+    /** @var int */
+    public static $lib_calls = 0;
     // No request before this time (mel_pg_link_now: no connection, 5xx); 0: none.
     /** @var int */
     public static $pause = 0;
@@ -107,6 +110,10 @@ class MelPgLinks
     public static $anew_t = 0.0;
     /** @var float */
     public static $rows_t = 0.0;
+    // r25: the library queue not looked at, left by the tick that built the screen again (mel_pg_tick_anew), for
+    // mel_pg_tick_set of its view (once a tick: mel_pg_tick_why does not walk it again); null: none.
+    /** @var array<string, string>|null */
+    public static $lib_rest = null;
 }
 
 // --- When to link: an opening of the rows of the catalog.
@@ -124,6 +131,7 @@ function mel_pg_screen_start()
     MelPgLinks::$screen = '';
     MelPgLinks::$ticks = 0;
     MelPgLinks::$stop = '';
+    MelPgLinks::$lib_rest = null;
     MelCat::$first_due = null;
     MelCat::$first_tries = 0;
 }
@@ -205,7 +213,9 @@ function mel_pg_tick_set($url, $anew = false)
     if ($anew)
     {
         $n = MelPgLinks::$ticks;
-        $why = $n >= MEL_PG_TICK_MAX ? 'limit' : mel_pg_tick_why();
+        $lib = MelPgLinks::$lib_rest;
+        MelPgLinks::$lib_rest = null;
+        $why = $n >= MEL_PG_TICK_MAX ? 'limit' : mel_pg_tick_why(null, null, $lib);
         MelPgLinks::$tick_url = $why === '' ? $url : '';
         if ($why !== '')
             MelPgLinks::$stop = $why;
@@ -213,6 +223,7 @@ function mel_pg_tick_set($url, $anew = false)
             $why === '' ? 'again in ' . MEL_PG_TICK_MS . ' ms' : "no more, $why"));
         return $why === '';
     }
+    MelPgLinks::$lib_rest = null;
     $why = mel_pg_tick_why();
     if ($why === 'pause')
         mel_log(sprintf('link: no timer: a pause of the requests, %d s left', max(mel_pg_paused(), mel_cpm_paused())));
@@ -258,6 +269,7 @@ function mel_pg_tick_set($url, $anew = false)
 function mel_pg_tick($url)
 {
     MelPgLinks::$anew = '';
+    MelPgLinks::$lib_rest = null;
     if ($url === '' || MelPgLinks::$tick_url !== $url)
     {
         if (MelPgLinks::$screen === '')
@@ -277,6 +289,8 @@ function mel_pg_tick($url)
     }
     MelPgLinks::$tick_url = '';
     MelPgLinks::$ticks++;
+    // The library queue of this tick (mel_pg_lib_work) for mel_pg_tick_why: taken once, not walked again here.
+    $libq = null;
     $ago = microtime(true) - MelPgLinks::$rows_t;
     if (MelPgLinks::$rows_t > 0 && $ago >= 0 && $ago < MEL_PG_ROWS_QUIET_S)
         mel_log('link: tick: no step, rows are loading');
@@ -299,7 +313,7 @@ function mel_pg_tick($url)
         $got = mel_cpm_step(MEL_CPM_TICK_S - (mel_now() - $t), MEL_CPM_N - $rounds, true);
         $left = min(MEL_PG_LIB_TICK_S, MEL_CPM_TICK_S - (mel_now() - $t));
         if ($left > 0)
-            mel_pg_lib_work($left * 1000);
+            $libq = mel_pg_lib_work($left * 1000);
         // New pairs (of the history or of the library): the tiles of the row "На диске" of a pair with no meta again,
         // asked at the next tick.
         if (in_array('@disk', MelCat::$own, true) && mel_pg_links() !== $was)
@@ -311,24 +325,26 @@ function mel_pg_tick($url)
         $why = array_merge($shown ? array("$shown got") : array(), $first ? array('the first row new') : array(),
             $ts ? array('the TorrServer row new') : array());
         if ($why)
-            return mel_pg_tick_anew($url, implode(', ', $why));
+            return mel_pg_tick_anew($url, implode(', ', $why), $libq);
     }
-    return mel_pg_tick_again($url);
+    return mel_pg_tick_again($url, $libq);
 }
 
 // r25: a tick of the main screen $url got what changes it ($why: the meta of tiles, its first row new, the copy of the
 // row "На TorrServer" new): the screen built again with it (mel_catv_input: invalidate of it, the focus by sel_state -
-// device r25), its view the one of this tick (mel_pg_anew; its timer mel_pg_tick_set); a line. -> false: no timer again
-// here.
+// device r25), its view the one of this tick (mel_pg_anew; its timer mel_pg_tick_set); a line. $lib: the library
+// queue left by the tick, for mel_pg_tick_set of its view (once a tick); null: none. -> false: no timer again here.
 /**
  * @param string $url
  * @param string $why
+ * @param array<string, string>|null $lib
  * @return bool
  */
-function mel_pg_tick_anew($url, $why)
+function mel_pg_tick_anew($url, $why, $lib = null)
 {
     MelPgLinks::$anew = $url;
     MelPgLinks::$anew_t = microtime(true);
+    MelPgLinks::$lib_rest = $lib;
     mel_log(sprintf('link: tick %d/%d: %s, the screen anew', MelPgLinks::$ticks, MEL_PG_TICK_MAX, $why));
     return false;
 }
@@ -359,15 +375,17 @@ function mel_pg_anew_take($url)
 
 // r25: after a tick of the main screen $url: the timer again (MEL_PG_TICK_AGAIN_MS) with more to ask
 // (mel_pg_tick_why), under MEL_PG_TICK_MAX ticks of the opening; a line of the log: the tick of the opening, again or
-// why no more (limit, pause, server down, no internet, no dune_auth, queue empty). -> the timer again.
+// why no more (limit, pause, server down, no internet, no dune_auth, queue empty). $lib: as mel_pg_tick_why (left by
+// mel_pg_lib_work of the tick); null: mel_pg_lib_queue. -> the timer again.
 /**
  * @param string $url
+ * @param array<string, string>|null $lib
  * @return bool
  */
-function mel_pg_tick_again($url)
+function mel_pg_tick_again($url, $lib = null)
 {
     $n = MelPgLinks::$ticks;
-    $why = $n >= MEL_PG_TICK_MAX ? 'limit' : mel_pg_tick_why();
+    $why = $n >= MEL_PG_TICK_MAX ? 'limit' : mel_pg_tick_why(null, null, $lib);
     if ($why === '')
     {
         MelPgLinks::$tick_url = $url;
@@ -392,14 +410,16 @@ function mel_pg_tick_again($url)
 /**
  * @param list<array{string, string, string}>|null $titles
  * @param list<string>|null $mids
+ * @param array<string, string>|null $lib the library queue already taken (mel_pg_lib_work of the tick); null: mel_pg_lib_queue
  * @return string
  */
-function mel_pg_tick_why($titles = null, $mids = null)
+function mel_pg_tick_why($titles = null, $mids = null, $lib = null)
 {
     $main = $titles === null && $mids === null;
     $off = MelNet::$off;
     $first = MelCat::$first_due !== null && !mel_catv_is_down() && !$off;
-    if ($main && ($first || mel_tsr_due(mel_catv_tab(MelPgLinks::$screen)) || mel_pg_lib_queue()))
+    if ($main && ($first || mel_tsr_due(mel_catv_tab(MelPgLinks::$screen)) ||
+        ($lib !== null ? $lib !== array() : mel_pg_lib_queue() !== array())))
         return '';
     $cpm = mel_cpm_todo($titles) !== array();
     if ($cpm && !mel_cpm_paused() && !mel_catv_is_down() && !$off)
@@ -605,6 +625,37 @@ function mel_pg_soon($l, $eps, $s, $e)
     if ($s > $k || ($s === $k && $e >= $y))
         return null;
     return array($k, $y, $d);
+}
+
+// The keys of the pairs (MelPgLinks::$rev) of a TMDB id $id: "tmdbtv:<id>" of a series, "tmdb:<id>" of a movie (the
+// numbers of movies and series of TMDB are not the same ids).
+/**
+ * @param string $id
+ * @param bool $series
+ * @return string
+ */
+function mel_pg_tmdb_key($id, $series)
+{
+    return ($series ? 'tmdbtv:' : 'tmdb:') . $id;
+}
+
+// The keys of the pairs (MelPgLinks::$rev) of a title: "imdb:<id>" if $imdb, "tmdb:<id>" or "tmdbtv:<id>" of $type
+// (movie, series; '' - none: the numbers of movies and series of TMDB are not the same ids) if $tmdb
+// (mel_pg_tmdb_key) -> list<string>, IMDb first.
+/**
+ * @param string $imdb
+ * @param string $tmdb
+ * @param string $type
+ * @return list<string>
+ */
+function mel_pg_pair_keys($imdb, $tmdb, $type)
+{
+    $keys = array();
+    if ($imdb !== '')
+        $keys[] = 'imdb:' . $imdb;
+    if ($tmdb !== '' && ($type === 'movie' || $type === 'series'))
+        $keys[] = mel_pg_tmdb_key($tmdb, $type === 'series');
+    return $keys;
 }
 
 // MelPgLinks::$rev of MelPgLinks::$links: "imdb:tt..", "tmdb:N", "tmdbtv:N" => the movie_ids with it (two cards of
@@ -910,17 +961,14 @@ function mel_pg_link_tile($id, $t)
 }
 
 // The keys of the pairs (MelPgLinks::$rev) of tile $t: of its IMDb, then of its TMDB of its type (none of a tile of no
-// type, as mel_pg_tile_cards).
+// type, as mel_pg_tile_cards; mel_pg_pair_keys).
 /**
  * @param MelCatTile $t
  * @return list<string>
  */
 function mel_pg_tile_keys($t)
 {
-    $keys = array('imdb:' . $t['imdb_id']);
-    if ($t['_tmdbId'] !== '' && ($t['type'] === 'movie' || $t['type'] === 'series'))
-        $keys[] = ($t['type'] === 'series' ? 'tmdbtv:' : 'tmdb:') . $t['_tmdbId'];
-    return $keys;
+    return mel_pg_pair_keys($t['imdb_id'], $t['_tmdbId'], $t['type']);
 }
 
 // The movie_ids of the card of tile $t by the pairs: of its IMDb, then of its TMDB of its type. A tile of no
@@ -1251,13 +1299,15 @@ function mel_pg_shell_step()
 
 // The titles of the library Melange can play (MelLib::$play: of a network source; its index read again only when it
 // changed) with no pair or a failed one, whose card of the shell gave none not within MEL_PG_FAIL_S nor since the index
-// changed: no card read for a title of no badge. -> movie_id => its type by the index: movie (movie files), series
-// (episodes), '' (both: the card tells, mel_pg_lib_step).
+// changed: no card read for a title of no badge. -> movie_id => its type by the whole index (MelLib::$by_mid,
+// MelLib::$eps; not by MelLib::$play, of its sources only): movie (movie files), series (episodes), '' (both: the card
+// tells, mel_pg_lib_step).
 /**
  * @return array<string, string>
  */
 function mel_pg_lib_queue()
 {
+    MelPgLinks::$lib_calls++;
     mel_lib_index();
     if (MelPgLinks::$lib_sig !== MelLib::$sig)
     {
@@ -1274,7 +1324,9 @@ function mel_pg_lib_queue()
         if ((isset($links[$mid]) && !isset($links[$mid]['fail'])) ||
             ($t !== null && $now - $t >= 0 && $now - $t < MEL_PG_FAIL_S))
             continue;
-        $out[$mid] = $type;
+        $movie = isset(MelLib::$by_mid[$mid]);
+        $series = isset(MelLib::$eps[$mid]);
+        $out[$mid] = $movie && $series ? '' : ($series ? 'series' : 'movie');
     }
     return $out;
 }
@@ -1283,11 +1335,12 @@ function mel_pg_lib_queue()
 // and the type of the index (a series wants its seasons, mel_pg_wanted), of a title of both types the whole card
 // (mel_pg_parse_card), in $ms (one card at least); the pairs and MelPgLinks::$rev once. A line of the log of a step
 // that looked at a card: read, pairs, none (no card, too big, no ids: MelPgLinks::$lib_seen), ms. No library: nothing
-// read. $q: the queue of the caller (mel_pg_lib_work), null: mel_pg_lib_queue.
+// read. $q: the queue of the caller (mel_pg_lib_work), null: mel_pg_lib_queue. -> the titles of the queue not looked
+// at (for mel_pg_tick_why of the tick): those left after $ms, empty when all of them were.
 /**
  * @param float $ms
  * @param array<string, string>|null $q
- * @return void
+ * @return array<string, string>
  */
 function mel_pg_lib_step($ms, $q = null)
 {
@@ -1295,11 +1348,14 @@ function mel_pg_lib_step($ms, $q = null)
     $read = 0;
     $found = 0;
     $none = 0;
-    foreach ($q !== null ? $q : mel_pg_lib_queue() as $mid => $type)
+    $q = $q !== null ? $q : mel_pg_lib_queue();
+    $rest = $q;
+    foreach ($q as $mid => $type)
     {
         $mid = strval($mid);
         if (($found || $none) && (microtime(true) - $t) * 1000 >= $ms)
             break;
+        unset($rest[$mid]);
         $text = mel_pg_shell_text($mid);
         $l = null;
         if ($text !== '')
@@ -1323,6 +1379,7 @@ function mel_pg_lib_step($ms, $q = null)
     if ($found || $none)
         mel_log(sprintf('progress: library cards: %d read, %d pairs, %d none, %.0f ms', $read, $found, $none,
             (microtime(true) - $t) * 1000));
+    return $rest;
 }
 
 // --- The request.

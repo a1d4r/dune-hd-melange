@@ -49,8 +49,8 @@ define('MEL_K_C_QR', '#FFFFFFFF');
 define('MEL_K_C_NO_PHOTO', '#FF262626');
 define('MEL_K_C_NONE', '#00000000');
 
-// Faces (font_face of ttf_label): '' is none, the UI font of the shell.
-define('MEL_K_FACE_REGULAR', '');
+// Faces (font_face of ttf_label): ids of the firmware fonts; regular is set too, not left to the UI font of the shell.
+define('MEL_K_FACE_REGULAR', 'regular');
 define('MEL_K_FACE_LIGHT', 'light');
 define('MEL_K_FACE_CONDENSED', 'condensed');
 

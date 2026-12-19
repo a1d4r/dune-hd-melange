@@ -46,10 +46,14 @@ define('MEL_PG_BG_SCRIPT', 'lib_map.php');
 
 class MelPgBg
 {
-    // Why the pass is not used in this php_server: null not known yet, '' it is (mel_pg_bg_why); 'died' after a pass
-    // that died (mel_pg_bg_died).
+    // Why the pass cannot be used in this php_server: null not known yet, '' it can (mel_pg_bg_why); else the reason
+    // of mel_pg_bg_can (no exec, no tmp_dir, no php-cgi, no script).
     /** @var string|null */
     public static $why = null;
+    // Why the pass was turned off in this php_server after a failure: '' not off; the reason of the failure there
+    // ('no job file', 'exec failed', 'failed', 'died'). The step instead.
+    /** @var string */
+    public static $off = '';
     // When this php_server started the pass (time()), 0 none.
     /** @var int */
     public static $start = 0;
@@ -119,19 +123,21 @@ function mel_sh_bg($sh, $env)
 
 // The titles of the library at an opening of a screen of rows (r24, r25) or at a tick of the main one (r25): the result
 // of a pass taken (mel_pg_bg_take); a pass running - nothing; else, with a queue (mel_pg_lib_queue), a pass started
-// for it (mel_pg_bg_start). With no pass (mel_pg_bg_why, a pass that died, its start failed): the step of $ms as before
-// (mel_pg_lib_step). No queue: nothing looked at but the files of tmp_dir.
+// for it (mel_pg_bg_start). With no pass (mel_pg_bg_why, MelPgBg::$off, a pass that died, its start failed): the step
+// of $ms as before (mel_pg_lib_step). No queue: nothing looked at but the files of tmp_dir. -> the queue not looked at
+// by the step (for mel_pg_tick_why of the tick): a pass running - null (not asked); else those left (empty: none, or
+// the step looked at all; a pass started: the queue whole).
 /**
  * @param float $ms
- * @return void
+ * @return array<string, string>|null
  */
 function mel_pg_lib_work($ms)
 {
-    if (MelPgBg::$why === null || MelPgBg::$why === '')
+    if (MelPgBg::$off === '' && (MelPgBg::$why === null || MelPgBg::$why === ''))
     {
         $st = mel_pg_bg_state();
         if ($st === 'running')
-            return;
+            return null;
         if ($st === 'done')
             mel_pg_bg_take();
         else if ($st === 'died')
@@ -139,10 +145,10 @@ function mel_pg_lib_work($ms)
     }
     $q = mel_pg_lib_queue();
     if (!$q)
-        return;
-    if (mel_pg_bg_why() === '' && mel_pg_bg_start($q))
-        return;
-    mel_pg_lib_step($ms, $q);
+        return array();
+    if (MelPgBg::$off === '' && mel_pg_bg_why() === '' && mel_pg_bg_start($q))
+        return $q;
+    return mel_pg_lib_step($ms, $q);
 }
 
 // Can php_server start the pass: '' yes, else why not (mel_pg_bg_can). Looked at once in php_server; a line of the log
@@ -257,7 +263,7 @@ function mel_pg_bg_cmd($bin = MEL_PG_BG_BIN, $kill = MEL_PG_BG_KILL_S)
 
 // The pass of the queue $q (mel_pg_lib_queue) started: the files of the last one out (its output too), the job written
 // (with nice in the command or not), exec of mel_pg_bg_cmd; a line of the log: the titles, the ms of the start, no nice
-// or timeout. Not written, exec failed: a line, no pass in this php_server (MelPgBg::$why). -> started.
+// or timeout. Not written, exec failed: a line, no pass in this php_server (MelPgBg::$off). -> started.
 /**
  * @param array<string, string> $q
  * @return bool
@@ -275,7 +281,7 @@ function mel_pg_bg_start($q)
     $job = json_encode(array('v' => 1, 'dirs' => mel_pg_bg_dirs(), 'q' => $q, 'nice' => is_file(MEL_PG_BG_BIN . '/nice')));
     if (!is_string($job) || !mel_write_file("$tmp/" . MEL_PG_BG_JOB, $job))
     {
-        MelPgBg::$why = 'no job file';
+        MelPgBg::$off = 'no job file';
         mel_log('library: bg map: off, the job not written; the step instead');
         return false;
     }
@@ -284,7 +290,7 @@ function mel_pg_bg_start($q)
     $rc = mel_pg_bg_exec($env);
     if ($rc !== 0)
     {
-        MelPgBg::$why = 'exec failed';
+        MelPgBg::$off = 'exec failed';
         mel_log("library: bg map: off, exec rc $rc; the step instead");
         return false;
     }
@@ -342,7 +348,7 @@ function mel_pg_bg_take()
     }
     if (isset($j['err']) && is_string($j['err']) && $j['err'] !== '')
     {
-        MelPgBg::$why = 'failed';
+        MelPgBg::$off = 'failed';
         mel_log('library: bg map: off, ' . substr($j['err'], 0, 80) . '; the step instead' . mel_pg_bg_out_tail());
         return 0;
     }
@@ -404,7 +410,7 @@ function mel_pg_bg_died()
             unlink("$tmp/$x");
     }
     MelPgBg::$start = 0;
-    MelPgBg::$why = 'died';
+    MelPgBg::$off = 'died';
     $n = array();
     foreach (array('s', 'done', 'total') as $k)
         $n[$k] = is_array($p) && isset($p[$k]) && is_int($p[$k]) ? $p[$k] : 0;
