@@ -19,6 +19,7 @@
 - Fixed: on the settings page, if saving a new source is sent twice in a row (for example, by a double click without the page script), Melange no longer creates two sources: the second save is of the same source.
 - Real-Debrid and TorBox keys are now kept only in Debrid and Torrents sources: if none of them is left, enter the key again when you add a Debrid source.
 - Fixed: on the franchise screen of the Collection, a part that is not on the disk but has a year now stands at that year even when the server did not give its release date; before, it went to the very end.
+- Fixed: in the Collection, if the library finished indexing while the search dialog was open, closing it put the focus on the "+N" chip instead of the magnifier or the "Search" chip the dialog was opened from; now it goes back to that button.
 
 ## 0.84.0 — 18.12.2026
 - Discover has two new sort orders, "Oldest first" and "By box office". Only movies and cartoons have "By box office". If "By box office" is on and you switch the type to series, animated series or anime, the order becomes "By rating" and stays so when you go back to movies or cartoons.
@@ -559,6 +560,7 @@ First public release. What it does:
 - Исправлено: на странице настроек, если сохранение нового источника отправлено дважды подряд (например, двойным нажатием без скрипта страницы), Melange больше не создаёт два источника: второе сохранение относится к тому же источнику.
 - Ключи Real-Debrid и TorBox теперь хранятся только в источниках Debrid и «Торренты»: если таких источников не осталось, при добавлении источника Debrid ключ нужно ввести снова.
 - Исправлено: на экране франшизы в «Коллекции» часть, которой нет на диске, но год у неё есть, теперь стоит на своём году, даже если сервер не прислал дату выхода; раньше она уходила в самый конец.
+- Исправлено: в «Коллекции», если медиатека успела проиндексироваться, пока было открыто окно поиска, после его закрытия фокус вставал на чип «+N» вместо лупы или чипа «Поиск», с которого открыли окно; теперь он возвращается на эту кнопку.
 
 ## 0.84.0 — 18.12.2026
 - В «Что посмотреть» две новые сортировки: «Сначала старые» и «По сборам». «По сборам» есть только у фильмов и мультфильмов. Если сменить тип на сериалы, мультсериалы или аниме, когда выбрано «По сборам», сортировка станет «По рейтингу» и останется такой после возврата к фильмам или мультфильмам.

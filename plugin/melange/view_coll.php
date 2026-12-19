@@ -62,6 +62,10 @@ class MelCv
     // fold: the franchises folded or not (mel_coll_fold) it was built with - of another screen switched since, old.
     /** @var array<string, array{st: string, rev: int, given: string|null, fold: bool}> */
     public static $shown = array();
+    // By the address of a screen, the ids of the buttons of its row when the dialog of the search opened (mel_cv_search_ask):
+    // the focus returns to the button it opened from when the data changed while the dialog was open (mel_cv_input).
+    /** @var array<string, list<string>> */
+    public static $search_was = array();
     // By the address of a screen, the sel_state its tick put it anew in (of a franchise, mel_cv_fr_load; of the
     // collection: a search typed while the data changed, mel_cv_input; its open of a type, mel_cv_open): the view anew
     // (plugin_replace_path, an open give none) takes it once.
@@ -834,21 +838,27 @@ function mel_cv_anew($S, $patch, $lang)
     return array($N, $v, mel_cv_anew_changes($v, $N, $lang));
 }
 
-// The state of mel_cv_anew alone, and its view. -> array(the state, its view).
+// The state of mel_cv_anew alone, and its view. $was: the ids of the buttons of the row before ($S), null - built of
+// its view (the data of the request; of a search typed while the data changed mel_cv_search_ask keeps the row of the
+// dialog opened). -> array(the state, its view).
 /**
  * @param MelCvState $S
  * @param array<string, mixed> $patch
  * @param string $lang
+ * @param list<string>|null $was
  * @return array{MelCvState, MelCollView}
  */
-function mel_cv_anew_st($S, $patch, $lang)
+function mel_cv_anew_st($S, $patch, $lang, $was = null)
 {
     // The row of $S by the ids of its buttons; its view is the one of the request (mel_cv_input took it already).
-    $was = array();
-    if ($S['z'] === 'btn')
+    if ($was === null)
     {
-        foreach (mel_cv_btns(mel_cv_view($S), $S, $lang) as $b)
-            $was[] = $b['id'];
+        $was = array();
+        if ($S['z'] === 'btn')
+        {
+            foreach (mel_cv_btns(mel_cv_view($S), $S, $lang) as $b)
+                $was[] = $b['id'];
+        }
     }
     /** @var MelCvState $N */
     $N = array_merge($S, array('id' => '', 'at' => 0, 'top' => 0, 'mi' => 0, 'z' => $S['z'] === 'btn' ? 'btn' : 'wall'),
@@ -1013,6 +1023,13 @@ function mel_cv_fold($url, $S, $v, $lang)
 function mel_cv_search_ask($url, $S, $lang)
 {
     mel_log('collection screen: the dialog of the search');
+    $was = array();
+    if ($S['z'] === 'btn')
+    {
+        foreach (mel_cv_btns(mel_cv_view($S), $S, $lang) as $b)
+            $was[] = $b['id'];
+    }
+    MelCv::$search_was[$url] = $was;
     return mel_search_dialog_act(mel_tr($lang, 'coll_search'), $S['q'] !== '' ? $S['q'] : MelCv::$last_q,
         'coll_search_apply', $url);
 }
@@ -1185,6 +1202,14 @@ function mel_cv_input($in, $control)
     $url = isset($in->from) && is_string($in->from) && $in->from !== '' ? $in->from : MEL_CV_URL;
     if ($control === 'coll_search_apply')
         return mel_close_and(mel_input('coll_search', array('from' => $url)));
+    // The row of the buttons before the dialog of the search (mel_cv_search_ask): of its state at the data it showed, for
+    // the focus by the id of the button it opened from when the data changed meanwhile.
+    $was = null;
+    if ($control === 'coll_search')
+    {
+        $was = isset(MelCv::$search_was[$url]) ? MelCv::$search_was[$url] : null;
+        unset(MelCv::$search_was[$url]);
+    }
     // The query of the dialog kept before the check of the screen: not lost when the data changed while it was open.
     $q = $control === 'coll_search' && isset($in->q) && is_string($in->q) ? mel_cv_q($in->q) : '';
     if ($q !== '')
@@ -1209,7 +1234,7 @@ function mel_cv_input($in, $control)
         if ($control === 'coll_search' && isset($in->q) && is_string($in->q) && $S !== null &&
             $S['fr'] === '' && $q !== $S['q'])
         {
-            list($N) = mel_cv_anew_st($S, array('q' => $q), mel_catv_lang());
+            list($N) = mel_cv_anew_st($S, array('q' => $q), mel_catv_lang(), $was);
             MelCv::$load[$url] = json_encode($N);
             mel_log('collection screen: coll_search: the data changed, the screen anew with the search ' .
                 ($q !== '' ? 'on' : 'off'));
