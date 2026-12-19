@@ -42,7 +42,6 @@
 //             number for the kit; of an icon the centre of its strokes, of a
 //             plate round a text the line of that text (the plate is centred
 //             on it), of a row its line, of a stack that of its first block;
-//   cy        the point it was asked to be centred at (a text: its line);
 //   base      only of a text and of what stands as one (a stack that starts
 //             with a text, a row whose reference is a text, a group of them;
 //             not a plate with a text): the baseline of its first line. The
@@ -743,7 +742,7 @@ class MelKitLayout
         $out = array('kind' => 'text', 'defs' => $defs, 'x0' => $x, 'x1' => $x + $w,
             'top' => $base - (int) round($cap),
             'bottom' => $base + (count($lines) - 1) * $step + (int) round(MEL_K_LINE_DESC * $px),
-            'mid' => $base - $line, 'cy' => $base - $line, 'caps' => true, 'ids' => $ids,
+            'mid' => $base - $line, 'caps' => true, 'ids' => $ids,
             'w' => $w, 'px' => $px, 'face' => $face, 'lines' => $lines, 'base' => $base, 'step' => $step,
             'last' => $base + (count($lines) - 1) * $step);
         // Cut to its width or its lines (ends with "…" where the text goes on): the screen offers the text whole.
@@ -885,7 +884,6 @@ class MelKitLayout
             return $it;
         $lines = $it['lines'];
         $it['mid'] = $it['last'] - MEL_K_LINE_MID * $it['px'];
-        $it['cy'] = $it['mid'];
         $it['base'] = $it['last'];
         $it['x1'] = $it['x0'] + self::w($lines[count($lines) - 1], $it['px'], $it['face']);
         $it['tail'] = true;
@@ -938,7 +936,7 @@ class MelKitLayout
             $x = (int) round($cx);
             $y = (int) round($cy);
             return array('kind' => 'icon', 'defs' => array(), 'x0' => $x, 'x1' => $x, 'top' => $y, 'bottom' => $y,
-                'mid' => $y, 'cy' => $y, 'caps' => false, 'ids' => array());
+                'mid' => $y, 'caps' => false, 'ids' => array());
         }
         $k = $size / $p['w'];
         $mid = $p['mid'] !== null ? $p['mid'] : array($p['w'] / 2, $p['h'] / 2);
@@ -960,7 +958,7 @@ class MelKitLayout
         }
         return array('kind' => 'icon', 'defs' => array($img), 'x0' => $ix, 'x1' => $ix + $size,
             'top' => $iy + (int) round($ink[1] * $k), 'bottom' => $iy + (int) round($ink[3] * $k),
-            'mid' => $iy + $mid[1] * $k, 'cy' => $iy + $mid[1] * $k, 'caps' => false, 'ids' => $ids,
+            'mid' => $iy + $mid[1] * $k, 'caps' => false, 'ids' => $ids,
             'ix0' => $ix + (int) round($ink[0] * $k), 'ix1' => $ix + (int) round($ink[2] * $k));
     }
 
@@ -1011,7 +1009,7 @@ class MelKitLayout
         $size = max(0, (int) $size);
         $h = $h === null ? $size : max(0, (int) $h);
         return array('kind' => 'icon', 'defs' => array(), 'x0' => 0, 'x1' => $size, 'top' => 0, 'bottom' => $h,
-            'mid' => $h / 2, 'cy' => $h / 2, 'caps' => false, 'ids' => array());
+            'mid' => $h / 2, 'caps' => false, 'ids' => array());
     }
 
     // A picture that is not of the table (the code of the settings page, a
@@ -1045,7 +1043,7 @@ class MelKitLayout
             $defs[] = $img;
         }
         return array('kind' => 'image', 'defs' => $defs, 'x0' => 0, 'x1' => $w, 'top' => 0, 'bottom' => $h,
-            'mid' => $h / 2, 'cy' => $h / 2, 'caps' => false, 'ids' => $ids);
+            'mid' => $h / 2, 'caps' => false, 'ids' => $ids);
     }
 
     // The icon $name of $size at the left edge of a column, in every state of a
@@ -1096,7 +1094,7 @@ class MelKitLayout
         }
         $m = $mid === null ? $y + $h / 2 : $mid;
         return array('kind' => 'box', 'defs' => $defs, 'x0' => $x, 'x1' => $x + $w, 'top' => $y, 'bottom' => $y + $h,
-            'mid' => $m, 'cy' => $m, 'caps' => false, 'ids' => $ids);
+            'mid' => $m, 'caps' => false, 'ids' => $ids);
     }
 
     // The box of a block of a root (a page, a panel), $w x $h from (0, 0), its line through its middle: of $fill -
@@ -1176,7 +1174,6 @@ class MelKitLayout
             $it['top'] += $dy;
             $it['bottom'] += $dy;
             $it['mid'] += $dy;
-            $it['cy'] += $dy;
             foreach (array('base', 'last', 'label_base') as $k)
             {
                 if (isset($it[$k]))
@@ -1331,8 +1328,7 @@ class MelKitLayout
      */
     public static function spring()
     {
-        return array('kind' => 'spring', 'defs' => array(), 'x0' => 0, 'x1' => 0, 'top' => 0, 'bottom' => 0, 'mid' => 0,
-            'cy' => 0, 'caps' => false, 'ids' => array());
+        return array('kind' => 'spring', 'defs' => array(), 'x0' => 0, 'x1' => 0, 'top' => 0, 'bottom' => 0, 'mid' => 0, 'caps' => false, 'ids' => array());
     }
 
     // $it on the line of $by as an item of a row with it is set (row: a text
@@ -1367,7 +1363,6 @@ class MelKitLayout
     public static function block($it)
     {
         $it['mid'] = ($it['top'] + (isset($it['last']) ? $it['last'] : $it['bottom'])) / 2;
-        $it['cy'] = $it['mid'];
         $it['caps'] = false;
         $it['block'] = true;
         unset($it['base']);
@@ -1385,7 +1380,6 @@ class MelKitLayout
     public static function hang($it)
     {
         $it['mid'] = $it['top'];
-        $it['cy'] = $it['top'];
         $it['caps'] = false;
         $it['hang'] = true;
         unset($it['base'], $it['block']);
@@ -1485,7 +1479,7 @@ class MelKitLayout
             }
         }
         if ($lead === null && $y !== null && $items)
-            $items[$ref] = self::move($items[$ref], 0, (int) round($y - $items[$ref]['cy']));
+            $items[$ref] = self::move($items[$ref], 0, (int) round((int) round($y) - $items[$ref]['mid']));
         $from = $lead !== null ? $lead : ($items ? $items[$ref] : null);
         $line = $from !== null ? $from['mid'] : 0;
         // The baseline of the row: of its reference; of a button that of its label - a text beside a button stands
@@ -1522,7 +1516,6 @@ class MelKitLayout
         {
             if (isset($items[$ref]['base']))
                 $out['base'] = $items[$ref]['base'];
-            $out['cy'] = $items[$ref]['cy'];
             $out['caps'] = $items[$ref]['caps'];
             if (isset($items[$ref]['last']))
                 $out['last'] = $items[$ref]['last'];
@@ -1692,7 +1685,6 @@ class MelKitLayout
         if ($blocks)
         {
             $out['mid'] = $blocks[0]['mid'];
-            $out['cy'] = $blocks[0]['cy'];
             $out['caps'] = $blocks[0]['caps'];
             if (isset($blocks[0]['base']))
                 $out['base'] = $blocks[0]['base'];
@@ -1842,7 +1834,7 @@ class MelKitLayout
     {
         $base = (int) round($y + MEL_K_LINE_MID * $px);
         return array('kind' => 'text', 'defs' => array(), 'x0' => $x, 'x1' => $x, 'top' => $base, 'bottom' => $base,
-            'mid' => $base - MEL_K_LINE_MID * $px, 'cy' => $base - MEL_K_LINE_MID * $px, 'caps' => true, 'ids' => array(),
+            'mid' => $base - MEL_K_LINE_MID * $px, 'caps' => true, 'ids' => array(),
             'base' => $base, 'last' => $base);
     }
 
@@ -1992,7 +1984,7 @@ class MelKitLayout
     protected static function join($kind, $items)
     {
         $out = array('kind' => $kind, 'defs' => array(), 'x0' => 0, 'x1' => 0, 'top' => 0, 'bottom' => 0,
-            'mid' => 0, 'cy' => 0, 'caps' => false, 'ids' => array());
+            'mid' => 0, 'caps' => false, 'ids' => array());
         $seen = array(0, 0);
         // Of every line of a list on every step of a cursor: by hand, no call a component.
         $first = true;
