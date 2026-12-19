@@ -272,6 +272,20 @@ function mel_cgi_profile_of_data($data, $lp, $was)
     return $p ? $p + array('rd_key' => $data['rd_key'], 'tb_key' => $data['tb_key']) : null;
 }
 
+// The name of the profile of the save of the editor $ed (mel_cgi_editor_posted) with the settings $cur, its old profile
+// $o (null: a new one) and the settings $p of the source: as typed (mel_profile_name); empty or none posted - the one
+// of $o, of a new one the word of its kind (mel_cgi_profile_def); none posted (one source alone) and the one of it was
+// the word of its kind - the word of its kind now.
+function mel_cgi_editor_name($ed, $cur, $o, $p)
+{
+    $name = $ed['name'] !== null ? mel_profile_name($ed['name']) : '';
+    if ($name === '')
+        $name = $o ? $o['name'] : mel_cgi_profile_def($cur, $p);
+    if ($ed['name'] === null && $o && $o['name'] === mel_cgi_profile_word($o) && mel_cgi_profile_word($p) !== $o['name'])
+        $name = mel_cgi_profile_def($cur, $p);
+    return $name;
+}
+
 // The profile of the editor $ed (mel_cgi_editor_posted) by the values checked $data (mel_cgi_check_values with the view
 // of it; $lp - "Lampac" chosen) and the settings stored $cur (read again just before the write; the profile found by its
 // id - gone: refused); $t: the token (of the export) -> array(the settings to write, the profile, '') or array(null, null,
@@ -304,11 +318,7 @@ function mel_cgi_editor_save($ed, $data, $cur, $t, $lp)
         else
             $p['conf'] = $cell && !mel_profile_held($cur, $cell) ? $cell : null;
     }
-    $name = $ed['name'] !== null ? mel_profile_name($ed['name']) : '';
-    if ($name === '')
-        $name = $o ? $o['name'] : mel_cgi_profile_def($cur, $p);
-    if ($ed['name'] === null && $o && $o['name'] === mel_cgi_profile_word($o) && mel_cgi_profile_word($p) !== $o['name'])
-        $name = mel_cgi_profile_def($cur, $p);
+    $name = mel_cgi_editor_name($ed, $cur, $o, $p);
     $p = mel_profile_ok(array('id' => $o ? $o['id'] : mel_profile_new_id($cur, $name), 'name' => $name) + $p, $cur);
     if (!$p)
         return array(null, null, sprintf(mel_cgi_l('Название источника: от 1 до %d символов, без управляющих и невидимых',
