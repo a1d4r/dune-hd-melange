@@ -769,6 +769,8 @@ function mel_settings_top($s)
     $q = $deb >= 0 ? $t['profiles'][$deb] : null;
     if ($q && isset($q['base']))
         list($t['rd_key'], $t['tb_key']) = array($q['rd_key'], $q['tb_key']);
+    else
+        list($t['rd_key'], $t['tb_key']) = array('', '');
     $n = 0;
     foreach ($t['profiles'] as $p)
         $n += mel_profile_rel($p) ? 1 : 0;

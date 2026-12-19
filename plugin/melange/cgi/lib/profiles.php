@@ -25,9 +25,67 @@ function mel_cgi_profile_texts()
 
 // The file of the last new source made by a save in the run dir of the plugin (mel_cgi_run_path): a repeat of its POST
 // within MEL_CGI_NEW_REPEAT_S seconds is that save, not a new source (a double click without the script, the same form
-// sent twice).
+// sent twice). Its lock (MEL_CGI_NEW_LOCK_FILE): one new-source POST at a time (mel_cgi_new_lock).
 define('MEL_CGI_NEW_FILE', 'melange_save_new');
+define('MEL_CGI_NEW_LOCK_FILE', 'melange_save_new.lock');
 define('MEL_CGI_NEW_REPEAT_S', 10);
+$MEL_CGI_NEW_LOCK = null;
+
+// $s (lstat or fstat) of the lock file: a regular file of this user, 0600, one link.
+function mel_cgi_new_lock_ok($s)
+{
+    return ($s['mode'] & 0170000) === 0100000 && $s['nlink'] === 1 && ($s['mode'] & 077) === 0 &&
+        (!function_exists('posix_geteuid') || $s['uid'] === posix_geteuid());
+}
+
+// The lock of a new-source POST (cgi/settings.php): a file in the run dir (MEL_CGI_NEW_LOCK_FILE), held from the
+// repeat check (mel_cgi_new_repeat) to the mark (mel_cgi_new_mark). Another POST waits on flock and then sees the
+// source. Never through a symlink; not made or taken -> false (the save goes as before, the caller logs it).
+function mel_cgi_new_lock()
+{
+    $f = mel_cgi_run_path(MEL_CGI_NEW_LOCK_FILE);
+    clearstatcache();
+    $ls = @lstat($f);
+    if ($ls !== false && !mel_cgi_new_lock_ok($ls))
+        return false;
+    $um = umask(077);
+    $fp = @fopen($f, $ls !== false ? 'r+b' : 'xb');
+    umask($um);
+    if (!is_resource($fp))
+    {
+        // Another request may have made it between the lstat and the open: open the existing one.
+        clearstatcache();
+        $ls = @lstat($f);
+        if ($ls === false || !mel_cgi_new_lock_ok($ls))
+            return false;
+        $fp = @fopen($f, 'r+b');
+        if (!is_resource($fp))
+            return false;
+    }
+    clearstatcache();
+    $ls = @lstat($f);
+    $st = fstat($fp);
+    if ($ls === false || $st === false || !mel_cgi_new_lock_ok($ls) || $ls['ino'] !== $st['ino'] ||
+        $ls['dev'] !== $st['dev'] || !mel_cgi_new_lock_ok($st) || !flock($fp, LOCK_EX))
+    {
+        fclose($fp);
+        return false;
+    }
+    $GLOBALS['MEL_CGI_NEW_LOCK'] = $fp;
+    register_shutdown_function('mel_cgi_new_unlock');
+    return true;
+}
+
+// Release the lock of a new-source POST (also at any exit: the shutdown function registered by mel_cgi_new_lock).
+function mel_cgi_new_unlock()
+{
+    if (is_resource($GLOBALS['MEL_CGI_NEW_LOCK']))
+    {
+        flock($GLOBALS['MEL_CGI_NEW_LOCK'], LOCK_UN);
+        fclose($GLOBALS['MEL_CGI_NEW_LOCK']);
+    }
+    $GLOBALS['MEL_CGI_NEW_LOCK'] = null;
+}
 
 // $a with the keys of its arrays sorted (the mark of a POST, mel_cgi_post_hash).
 function mel_cgi_post_sorted($a)
@@ -64,25 +122,15 @@ function mel_cgi_new_repeat($s, $h)
 }
 
 // Remember the new source $id made by this POST (mel_cgi_new_repeat): in the run dir through a fresh temp name renamed
-// over (never through a symlink); a failure only logged.
+// over (mel_cgi_write_at: never through a symlink); a failure only logged.
 function mel_cgi_new_mark($id)
 {
     $j = json_encode(array('h' => mel_cgi_post_hash(), 'at' => time(), 'id' => $id));
     if (!is_string($j))
         return;
-    $part = mel_cgi_run_path(MEL_CGI_NEW_FILE . '.' . mel_cgi_rand_hex(4) . '.part');
-    $um = umask(077);
-    $fp = @fopen($part, 'x');
-    umask($um);
-    $ok = is_resource($fp) && ($n = fwrite($fp, $j)) !== false && fclose($fp) && $n === strlen($j) &&
-        @rename($part, mel_cgi_run_path(MEL_CGI_NEW_FILE));
-    if (!$ok)
-    {
-        if (is_resource($fp))
-            fclose($fp);
-        @unlink($part);
+    $f = mel_cgi_run_path(MEL_CGI_NEW_FILE);
+    if (mel_cgi_write_at(dirname($f), basename($f), $j) !== '')
         mel_cgi_log('save: new source mark not written');
-    }
 }
 
 // The line of the sources full: instead of "+ Добавить источник", a save of a new one refused.
@@ -101,7 +149,7 @@ function mel_cgi_profile_gone()
 // The kind of profile $p in the words of the page: mel_profile_kind and mel_profile_word in the language of the page.
 function mel_cgi_profile_word($p)
 {
-    return mel_profile_word(mel_profile_kind($p), mel_cgi_lang() === 'ru');
+    return mel_profile_word(mel_profile_kind($p), mel_cgi_l('ru', 'en') === 'ru');
 }
 
 // The name of a new profile of the kind of $p (mel_profile_of of the settings, a profile) among the profiles of the
