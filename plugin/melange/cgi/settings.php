@@ -220,6 +220,14 @@ function mel_cgi_save($dir, $t)
     $cur = mel_settings_read(mel_cgi_dir_ok($dir) ? $dir : '', $why);
     if ($why !== '')
         mel_cgi_log("save: settings.json $why");
+    // A repeat of the POST that made a new source a few seconds ago (a double click without the script, the same form
+    // sent twice): that source is saved again, no second one (mel_cgi_new_repeat).
+    if (($v['pf_sel'] === 'new' || ($v['pf_sel'] === '' && !$cur['profiles'])) &&
+        ($rid = mel_cgi_new_repeat($cur, mel_cgi_post_hash())) !== '')
+    {
+        $v['pf_sel'] = $rid;
+        mel_cgi_log("save: repeat of a new source POST, saved as $rid");
+    }
     // The editor of a source (lib/profiles.php): the fields of the source are of it, checked by its settings.
     $ed = mel_cgi_editor_posted($v, $cur);
     $view = $ed['view'];
@@ -334,6 +342,8 @@ function mel_cgi_save($dir, $t)
         mel_cgi_failed($ajax, 500, array(mel_cgi_err(mel_cgi_l('Не сохранено: ошибка записи на Дюне',
             'Not saved: write error on the Dune'))), "500 Settings not saved\n");
     }
+    if (!$ed['old'])
+        mel_cgi_new_mark($prof['id']);
     mel_cgi_log('save: ok');
     // "Основной Debrid": its own file, written only when another one than the page showed is posted.
     $dm = $v['debrid_main'];

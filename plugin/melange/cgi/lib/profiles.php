@@ -23,6 +23,68 @@ function mel_cgi_profile_texts()
         'profileDeleteMain' => mel_cgi_l('Основным станет «%s».', '"%s" becomes the main source.'));
 }
 
+// The file of the last new source made by a save in the run dir of the plugin (mel_cgi_run_path): a repeat of its POST
+// within MEL_CGI_NEW_REPEAT_S seconds is that save, not a new source (a double click without the script, the same form
+// sent twice).
+define('MEL_CGI_NEW_FILE', 'melange_save_new');
+define('MEL_CGI_NEW_REPEAT_S', 10);
+
+// $a with the keys of its arrays sorted (the mark of a POST, mel_cgi_post_hash).
+function mel_cgi_post_sorted($a)
+{
+    if (!is_array($a))
+        return $a;
+    ksort($a);
+    foreach ($a as $k => $v)
+        $a[$k] = mel_cgi_post_sorted($v);
+    return $a;
+}
+
+// The sha1 of the posted fields: the same form sent again has the same one.
+function mel_cgi_post_hash()
+{
+    return sha1(serialize(mel_cgi_post_sorted($_POST)));
+}
+
+// The id of the source a new-source POST made within MEL_CGI_NEW_REPEAT_S seconds ago, '' - not a repeat (no mark,
+// another POST, the source gone).
+function mel_cgi_new_repeat($s, $h)
+{
+    $f = mel_cgi_run_path(MEL_CGI_NEW_FILE);
+    clearstatcache();
+    $ls = @lstat($f);
+    if ($ls === false || ($ls['mode'] & 0170000) !== 0100000 || $ls['size'] > 256)
+        return '';
+    $j = json_decode((string) @file_get_contents($f, false, null, 0, 256), true);
+    if (!is_array($j) || !isset($j['h'], $j['at'], $j['id']) || !is_string($j['h']) || !is_int($j['at']) ||
+        !is_string($j['id']) || $j['h'] !== $h || $j['at'] > time() || time() - $j['at'] > MEL_CGI_NEW_REPEAT_S ||
+        mel_profile_index($s, $j['id']) < 0)
+        return '';
+    return $j['id'];
+}
+
+// Remember the new source $id made by this POST (mel_cgi_new_repeat): in the run dir through a fresh temp name renamed
+// over (never through a symlink); a failure only logged.
+function mel_cgi_new_mark($id)
+{
+    $j = json_encode(array('h' => mel_cgi_post_hash(), 'at' => time(), 'id' => $id));
+    if (!is_string($j))
+        return;
+    $part = mel_cgi_run_path(MEL_CGI_NEW_FILE . '.' . mel_cgi_rand_hex(4) . '.part');
+    $um = umask(077);
+    $fp = @fopen($part, 'x');
+    umask($um);
+    $ok = is_resource($fp) && ($n = fwrite($fp, $j)) !== false && fclose($fp) && $n === strlen($j) &&
+        @rename($part, mel_cgi_run_path(MEL_CGI_NEW_FILE));
+    if (!$ok)
+    {
+        if (is_resource($fp))
+            fclose($fp);
+        @unlink($part);
+        mel_cgi_log('save: new source mark not written');
+    }
+}
+
 // The line of the sources full: instead of "+ Добавить источник", a save of a new one refused.
 function mel_cgi_profiles_full()
 {
