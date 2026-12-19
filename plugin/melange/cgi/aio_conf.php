@@ -112,7 +112,7 @@ function mel_conf_encode($v)
 // past the schema 4 do not get the tier - a new step of the migration is needed.
 function mel_conf_p2p_torznab()
 {
-    return array('https://aiostreams.kompotik.com');
+    return array(MEL_AIO_SERVER_MELANGE);
 }
 
 // The AIOStreams server $base has Torznab for P2P (one of mel_conf_p2p_torznab).
