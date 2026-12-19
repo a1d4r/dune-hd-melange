@@ -211,12 +211,16 @@ function mel_oc_scroll($l, $pos, $page)
 // The page of a card (MelKitScroll, mel_oc_scroll): its stops, the top and the bottom of its window at each, its height,
 // by anchors (C1, D.5 1): 0 the first screen; a stop for each row of the stack $st (at of mel_oc_stack, "down" $off lower
 // in the page), its head l under the top of the window - the line top, at a row of posters (the stubs too) the bottom of
-// the head of the poster in focus over the window (mel_oc_ri_bottom: its title and its block C1 are of one height);
-// "About" (about of $st) a stop of its own, its head l under the line top, unless it is whole at the stop of the last
-// row (T1: under the cast); then STEP further at most while the page goes on below the window, the last its end at the
-// bottom of the window, MIN_STEP after the one before at least. The top of the window at the stops of STEP and its
-// bottom (the line bottom at most) cut no line: they stand at the top of the box of a line (the bands from the tops of
-// the boxes, mel_oc_clear) - a line cut at the top goes down whole, at the bottom it is not shown.
+// the head of the poster in focus over the window (mel_oc_ri_bottom: the bottom of its block C1, of one height), the
+// bottom of the window there the bottom of the strip of the row at least - its titles and years whole under the line
+// bottom (owner 19.12.2026: the head of the first screen of a card over the row, B5 of similar_bg_probe); "About"
+// (about of $st) a stop of its own, its head l under the line top, unless it is whole at the stop of the last row (T1:
+// under the cast); then STEP further at most while the page goes on below the window, the last its end at the bottom
+// of the window, MIN_STEP after the one before at least. The top of the window at the stops of STEP and its bottom
+// (the line bottom at most, but at a row of posters) cut no line: they stand at the top of the box of a line (the
+// bands from the tops of the boxes, mel_oc_clear) - a line cut at the top goes down whole, at the bottom it is not
+// shown. A row of posters here is any but the cast, the stubs too (unlike mel_oc_ri_of, which has no head on them): the
+// room of the head is kept over the stubs, so the row does not jump when its posters come.
 /**
  * @param MelOcStack $st
  * @param int $off
@@ -231,10 +235,15 @@ function mel_oc_stops($st, $off)
     $stops = array(0);
     $tops = array($top);
     $all = array();
+    // The bottom of the window on the screen at a stop of a row of posters, at least: that of its strip.
+    $low = array(0);
     foreach ($at as $id => $r)
     {
-        $tops[] = mel_oc_row_kind($st['strips'][$id]) === 'person' ? $top : mel_oc_ri_bottom();
+        $sp = $st['strips'][$id];
+        $posters = mel_oc_row_kind($sp) !== 'person';
+        $tops[] = $posters ? mel_oc_ri_bottom() : $top;
         $stops[] = $off + $r['y'] - $tops[count($tops) - 1] - MEL_K_GAP_L;
+        $low[] = $posters ? $off + $r['sy'] + $sp['ch'] - $stops[count($stops) - 1] : 0;
         $all = array_merge($all, $r['bands']);
     }
     $end = 0;
@@ -262,8 +271,8 @@ function mel_oc_stops($st, $off)
         $tops[] = $top;
     }
     $clips = array();
-    foreach ($stops as $p)
-        $clips[] = mel_oc_clear($all, $bottom - $off + $p, true) + $off - $p;
+    foreach ($stops as $i => $p)
+        $clips[] = max(isset($low[$i]) ? $low[$i] : 0, mel_oc_clear($all, $bottom - $off + $p, true) + $off - $p);
     return array('h' => max(1080, $s + $bottom), 'stops' => $stops, 'tops' => $tops, 'clips' => $clips);
 }
 
@@ -295,8 +304,8 @@ function mel_oc_clear($bands, $y, $up)
 // The change_defs from place $old to $new: the lit buttons redrawn, of a series the line of its seasons, the row of its
 // episodes and the head of the episode in focus (mel_oc_series_changes) - those of the page of the first screen, in
 // "first": drawn anew there on the way to DOWN and back -, the header (mel_oc_head_changes), the rows
-// (mel_oc_rows_changes), the page and the bottom of its clip moved, the background off or on, what the first screen
-// alone shows off or on. Out of the trace of a test: mel_oc_changes.
+// (mel_oc_rows_changes), the page and the bottom of its clip moved, the background changed (mel_oc_bg: of the card, of
+// the poster in focus, none), what the first screen alone shows off or on. Out of the trace of a test: mel_oc_changes.
 /**
  * @param MelOcCard $c
  * @param MelOcNav $l
@@ -329,11 +338,11 @@ function mel_oc_step_changes($c, $l, $old, $new)
         $ch[] = mel_gc_change('view', $view, GCOMP_TRANSITION_DEFAULT);
         $ch[] = mel_gc_change('page', $page, GCOMP_TRANSITION_DEFAULT);
     }
+    $bg = mel_oc_bg($c, $l, $new);
+    if ($bg !== mel_oc_bg($c, $l, $old))
+        $ch[] = mel_gc_change('bg', null, GCOMP_TRANSITION_NONE, $bg);
     if (($new['z'] === 'down') !== ($old['z'] === 'down'))
-    {
-        $ch[] = mel_gc_change('bg', null, GCOMP_TRANSITION_NONE, mel_oc_bg($c, $new['z']));
         $ch[] = mel_gc_change('first', null, GCOMP_TRANSITION_NONE, mel_oc_first($c, $l, $new));
-    }
     return $ch;
 }
 
