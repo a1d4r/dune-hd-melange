@@ -225,9 +225,11 @@ function mel_pg_history_read($sig, $index)
     MelWh::$lib_ep_new = array();
     $acc = $index ? mel_wh_find('progress: index', 'mel_pg_visit_cards', $scan) :
         mel_wh_find('progress', 'mel_wh_ours_visit_all', $scan);
+    // No folder or not readable: no state of the cards (as mel_pg_index), the marks alone too.
+    $dir = is_dir(MEL_WH_PATH) && is_readable(MEL_WH_PATH);
     /** @var array<string, array<string, mixed>> $cards */
-    $cards = $index ? $acc : $scan->cards;
-    $own = $scan->own;
+    $cards = $dir ? ($index ? $acc : $scan->cards) : array();
+    $own = $dir ? $scan->own : array();
     $idx = array();
     foreach ($cards as $mid => $a)
     {
@@ -248,13 +250,16 @@ function mel_pg_history_read($sig, $index)
         $st['prog'] = mel_wh_series_fill($st['prog'], $marks);
         $idx[$mid]['series'] = $st;
     }
-    foreach (mel_wh_marked_set('watched_movies.txt') as $mid => $ts)
+    if ($dir)
     {
-        $mid = strval($mid);
-        if (!isset($idx[$mid]))
-            $idx[$mid] = array('w' => null, 'end' => 0, 'seen' => false, 'movie_mark' => true, 'series' => null, 'ep' => null);
-        else
-            $idx[$mid]['movie_mark'] = true;
+        foreach (mel_wh_marked_set('watched_movies.txt') as $mid => $ts)
+        {
+            $mid = strval($mid);
+            if (!isset($idx[$mid]))
+                $idx[$mid] = array('w' => null, 'end' => 0, 'seen' => false, 'movie_mark' => true, 'series' => null, 'ep' => null);
+            else
+                $idx[$mid]['movie_mark'] = true;
+        }
     }
     /** @var array<string, float> $all */
     $all = $index ? $scan->all : $acc;
