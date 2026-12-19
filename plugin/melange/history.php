@@ -19,12 +19,12 @@ class MelWh
     /** @var array<string, float> */
     public static $all = array();
     // The latest of our records of each card (v2, spec §1.6: a movie without supplier_info opens by the profile of it):
-    // dune id => array(the rest of its uid - infoHash or the key of an online record, wh_prof of its action_params ('' -
-    // none, of before v2), the end of the record, its share as of $all); one a card, not a release. $last_new: while the
-    // files are read.
-    /** @var array<string, array{string, string, int, float}> */
+    // dune id => MelWhLast (the rest of its uid - infoHash or the key of an online record, wh_prof of its action_params
+    // ('' - none, of before v2), the end of the record, its share as of $all); one a card, not a release. $last_new:
+    // while the files are read.
+    /** @var array<string, MelWhLast> */
     public static $last = array();
-    /** @var array<string, array{string, string, int, float}> */
+    /** @var array<string, MelWhLast> */
     public static $last_new = array();
     // The latest of our records of a copy of the media library (the rest of its uid a key lib-..., mel_lib_key) of each
     // card, by its end: dune id => MelLibRec. $lib_new: while the files are read.
@@ -211,8 +211,8 @@ function mel_wh_ours_visit($w, $arg, &$acc)
         ($len > 0 && $pos > 0 ? min(1.0, $pos / $len) : 0.0);
     if (!preg_match('/^[^:]+:(' . MEL_DUNE_ID . '):(-?[0-9]{1,5}):(-?[0-9]{1,5}):([^:]+)\z/', $w->uid, $m))
         return false;
-    if (!isset(MelWh::$last_new[$m[1]]) || MelWh::$last_new[$m[1]][2] < $end)
-        MelWh::$last_new[$m[1]] = array($m[4], mel_wh_prof($w), $end, $acc[$w->uid]);
+    if (!isset(MelWh::$last_new[$m[1]]) || MelWh::$last_new[$m[1]]['end'] < $end)
+        MelWh::$last_new[$m[1]] = array('tail' => $m[4], 'prof' => mel_wh_prof($w), 'end' => $end, 'share' => $acc[$w->uid]);
     if (!mel_lib_key_ok($m[4]))
         return false;
     $rec = array('key' => $m[4], 'pos' => max(0.0, $pos), 'len' => $len, 'end' => $end);
@@ -247,8 +247,8 @@ function mel_wh_card_last($dune_id)
     mel_wh_ours_all();
     if ($dune_id === '' || !isset(MelWh::$last[$dune_id]))
         return null;
-    list($hash, $key) = mel_wh_tail(MelWh::$last[$dune_id][0]);
-    return $hash !== '' || $key !== '' ? array('hash' => $hash, 'key' => $key, 'prof' => MelWh::$last[$dune_id][1]) : null;
+    list($hash, $key) = mel_wh_tail(MelWh::$last[$dune_id]['tail']);
+    return $hash !== '' || $key !== '' ? array('hash' => $hash, 'key' => $key, 'prof' => MelWh::$last[$dune_id]['prof']) : null;
 }
 
 // The rest $t of the uid of a record of ours ("aio:<dune id>:<s>:<e>:<rest>") -> array(hash: the key of a release
@@ -375,17 +375,22 @@ function mel_wh_movie_visit($w, $dune_id, &$acc)
 }
 
 // The latest record of episode S$q E$e (the season as asked) of the series of card $hid, of any supplier or a local
-// file, its episode by its file ($fix, mel_wh_fix_se), as mel_wh_movie_last -> array(pos, len, uid, end), null for none.
+// file, as mel_wh_movie_last -> array(pos, len, uid, end), null for none. $fix: the episodes of the files of the
+// library by their hashes (mel_wh_fix_se, mel_lib_ep_hashes); null: the index is read when a native record of a
+// library file is met (none: not read, mel_wh_place: B11) and such a record takes its episode by the file - by the
+// numbering of the card $mv when given (mel_lib_mv_eps, as on the disk), else by the index as it is
+// (mel_lib_ep_hashes); else our records and the others by their S/E as they are.
 /**
  * @param string $hid
  * @param int $q
  * @param int $e
- * @param array<string, array{int, int}|string> $fix
+ * @param array<string, array{int, int}|string>|null $fix
+ * @param MelMovie|null $mv
  * @return array{float, float, string, int}|null
  */
-function mel_wh_ep_last($hid, $q, $e, $fix = array())
+function mel_wh_ep_last($hid, $q, $e, $fix = array(), $mv = null)
 {
-    $found = mel_wh_find('history: episode', 'mel_wh_ep_visit', array($hid, $q, $e, $fix));
+    $found = mel_wh_find('history: episode', 'mel_wh_ep_visit', array($hid, $q, $e, $fix, $mv));
     if (!$found)
         return null;
     list(, , $pos, $len, $uid) = mel_wh_rec($found[0]);
@@ -394,13 +399,25 @@ function mel_wh_ep_last($hid, $q, $e, $fix = array())
 
 /**
  * @param mixed $w
- * @param array{string, int, int, array<string, array{int, int}|string>} $arg
+ * @param array{string, int, int, array<string, array{int, int}|string>|null, MelMovie|null} $arg
  * @param list<stdClass> $acc
  * @return bool
  */
-function mel_wh_ep_visit($w, $arg, &$acc)
+function mel_wh_ep_visit($w, &$arg, &$acc)
 {
-    $w = mel_wh_match($w, $arg[0]) ? mel_wh_fix_se($w, $arg[3]) : null;
+    if (!mel_wh_match($w, $arg[0]))
+        return false;
+    if ($arg[3] === null && mel_wh_is_lib($w))
+    {
+        if ($arg[4] !== null)
+        {
+            $eps = mel_lib_mv_eps($arg[4], $arg[0]);
+            $arg[3] = $eps[1];
+        }
+        else
+            $arg[3] = mel_lib_ep_hashes($arg[0]);
+    }
+    $w = mel_wh_fix_se($w, $arg[3] === null ? array() : $arg[3]);
     if (!$w)
         return false;
     list($s, $e) = mel_wh_rec($w);
@@ -412,37 +429,57 @@ function mel_wh_ep_visit($w, $arg, &$acc)
 // The place a start of the movie of card $hid, or of its episode S$q E$e ($e >= 1, the season as asked; else the movie),
 // of key $key (the rest of the uid of what starts: an infoHash, nf-…, lp-…, lib-…; '' none) takes. One rule for a copy on
 // the disk (mel_lib_place) and the starts chosen in a list (mel_place). The place: the position of the latest record of
-// any supplier or a local file (mel_wh_movie_last, mel_wh_ep_last by the files $fix); 0 when it is watched - by position
-// (mel_wh_full) or by a mark newer than its end: of the movie (watched_movies.txt), of the episode by the own card
-// (mel_wh_mark_uid) or of the uid of that record (watched_files.txt); a record newer than the mark - its position (watched
-// again). The start: 0 when that record is of $key itself (the player offers "Continue" for its uid), else the place.
+// any supplier or a local file (mel_wh_movie_last, or mel_wh_ep_last by the files $fix: null - by the index, read when
+// a native library record is met); 0 when it is watched - by position (mel_wh_full) or by
+// a mark: of the movie (watched_movies.txt) or of the episode by the own card (mel_wh_mark_uid) newer than its end on
+// any firmware, of the uid of that record (watched_files.txt) by mel_wh_mark_on; a record newer than the mark - its
+// position (watched again). The start: 0 when that record is of $key itself (the player offers "Continue" for its uid),
+// else the place.
 // -> array(the start in s, the place in s, the rest of the uid of that record when it is one of ours of this movie or
-// episode of the card ('' another; null no record), why watched: '' not, 'by position', 'marked').
+// episode of the card ('' another; null no record), why watched: '' not, 'by position', 'marked'). $mv: the card
+// whose numbering filters the episode files of the library when $fix is null (mel_lib_mv_eps, as on the disk).
 /**
  * @param string $hid
  * @param int $q
  * @param int $e
  * @param string $key
- * @param array<string, array{int, int}|string> $fix
+ * @param array<string, array{int, int}|string>|null $fix
+ * @param MelMovie|null $mv
  * @return array{int, int, string|null, string}
  */
-function mel_wh_place($hid, $q, $e, $key, $fix = array())
+function mel_wh_place($hid, $q, $e, $key, $fix = null, $mv = null)
 {
     $ep = $e >= 1;
     if (!$ep)
         $q = $e = -1;
-    $any = $ep ? mel_wh_ep_last($hid, $q, $e, $fix) : mel_wh_movie_last($hid);
+    $any = $ep ? mel_wh_ep_last($hid, $q, $e, $fix, $mv) : mel_wh_movie_last($hid);
     if (!$any)
         return array(0, 0, null, '');
     $set = mel_wh_marked_set();
     $of = $ep ? $set : mel_wh_marked_set('watched_movies.txt');
     $mk = $ep ? mel_wh_mark_uid($hid, $q, $e) : $hid;
-    $mark = max(isset($set[$any[2]]) ? $set[$any[2]] : 0, isset($of[$mk]) ? $of[$mk] : 0);
-    $why = mel_wh_full($any[0], $any[1]) ? 'by position' : ($mark > $any[3] ? 'marked' : '');
+    $mark = isset($set[$any[2]]) ? $set[$any[2]] : 0;
+    $own = isset($of[$mk]) ? $of[$mk] : 0;
+    $why = mel_wh_full($any[0], $any[1]) ? 'by position' : (mel_wh_mark_on($mark, $any[3]) || $own > $any[3] ? 'marked' : '');
     $pos = $why === '' ? intval($any[0]) : 0;
     $u = mel_wh_uid($any[2], $hid);
     $last = $u !== null && $u[0] === $q && $u[1] === $e ? $u[2] : '';
     return array($key !== '' && $last === $key ? 0 : $pos, $pos, $last, $why);
+}
+
+// A native record of a file of the media library: video_id "hash:<hash>" of its file, not our record (uid "aio:...":
+// the shell writes video_id in them too; decision 18 of the spec).
+/**
+ * @param mixed $w
+ * @return bool
+ */
+function mel_wh_is_lib($w)
+{
+    if (!($w instanceof stdClass) || !isset($w->video_id) || !is_string($w->video_id) ||
+        strncmp($w->video_id, 'hash:', 5) !== 0)
+        return false;
+    list(, , , , $uid) = mel_wh_rec($w);
+    return strpos($uid, MEL_SUP_ID . ':') !== 0;
 }
 
 // Episode record $w by its file (B11 of the spec: the native records of a file of the library may have another number):
@@ -450,7 +487,8 @@ function mel_wh_place($hid, $q, $e, $key, $fix = array())
 // as asked, episode) of the file, or 'skip' - a file the rules of the numbers dropped) -> a copy of $w with s/e of the
 // file, null for 'skip' (a record of no episode); else $w as it is. The hash of video_id in upper case (so the shell
 // writes it). Our records (uid "aio:...") as they are: the shell writes video_id in them too, and 'skip' would drop the
-// record of our episode whole - only the native records of a file of the library are fixed (decision 18 of the spec).
+// record of our episode whole - only the native records of a file of the library are fixed (mel_wh_is_lib, decision 18
+// of the spec).
 /**
  * @param stdClass $w
  * @param array<string, array{int, int}|string> $fix hash => array(s, e), or 'skip'
@@ -458,10 +496,7 @@ function mel_wh_place($hid, $q, $e, $key, $fix = array())
  */
 function mel_wh_fix_se($w, $fix)
 {
-    if (!$fix || !isset($w->video_id) || !is_string($w->video_id) || strncmp($w->video_id, 'hash:', 5) !== 0)
-        return $w;
-    list(, , , , $uid) = mel_wh_rec($w);
-    if (strpos($uid, MEL_SUP_ID . ':') === 0)
+    if (!$fix || !mel_wh_is_lib($w))
         return $w;
     $h = strtoupper(substr($w->video_id, 5));
     if (!isset($fix[$h]))
@@ -546,8 +581,8 @@ function mel_wh_seen($st)
     if ($id !== '' && isset(MelWh::$last[$id]))
     {
         $l = MelWh::$last[$id];
-        if (!isset($prog[$l[0]]) && $l[3] > 0)
-            $prog[$l[0]] = 0.0;
+        if (!isset($prog[$l['tail']]) && $l['share'] > 0)
+            $prog[$l['tail']] = 0.0;
     }
     return $prog;
 }
@@ -685,7 +720,8 @@ function mel_wh_end($w)
 // A mark of the uid of a record made at $ts (0: none) counts for the record that ends at $end, as
 // the native: on r25 only if newer (get_file_mark_time), on older firmware at any time. Not by this
 // rule: a mark of the own card (mel_wh_mark_uid: no record has it, no native meaning) counts only if
-// newer than the record of its episode, on any firmware (mel_wh_series_visit); mel_wh_mark_next
+// newer than the record of its episode, on any firmware (mel_wh_series_visit; in mel_wh_place the
+// mark of the own card and the movie mark of watched_movies.txt too, only newer); mel_wh_mark_next
 // takes only the marks of the own card made after the latest record of the series ("> its end");
 // the fallback of mel_wh_resume_ep counts the mark of the uid at any time without wh_len and none
 // with it (the position only).
@@ -888,24 +924,25 @@ function mel_wh_pick($st, $dune_id, $eps)
 {
     $w = $st['w'];
     $mk = mel_wh_mark_next($st, $eps);
+    $p = array('hash' => '', 'key' => '', 'prof' => '');
     if (!$w)
-        return $mk ? array('s' => $mk[0], 'e' => $mk[1], 'hash' => '', 'key' => '', 'prof' => '',
-            'kind' => $mk[2] ? 'next' : 'first', 'rec' => '', 'why' => $mk[3]) : array('s' => 1, 'e' => 1, 'hash' => '',
-            'key' => '', 'prof' => '', 'kind' => 'none', 'rec' => '', 'why' => 'no history record');
+        return $mk ? array('s' => $mk[0], 'e' => $mk[1]) + $p +
+            array('kind' => $mk[2] ? 'next' : 'first', 'rec' => '', 'why' => $mk[3]) :
+            array('s' => 1, 'e' => 1) + $p + array('kind' => 'none', 'rec' => '', 'why' => 'no history record');
     list($s, $e, $pos, $len, $uid, $prof) = mel_wh_rec($w);
     $u = mel_wh_uid($uid, $dune_id);
     list($hash, $key) = $u ? mel_wh_tail($u[2]) : array('', '');
     $watched = isset($st['prog']["$s:$e"]) && $st['prog']["$s:$e"][2] ? (mel_wh_full($pos, $len) ? 'by position' : 'marked') : '';
     $rec = sprintf('record S%dE%d pos=%d/%d watched=%s', $s, $e, $pos, $len, $watched !== '' ? $watched : 'no');
+    $p = array('hash' => $hash, 'key' => $key, 'prof' => $prof);
     if ($mk)
-        return array('s' => $mk[0], 'e' => $mk[1], 'hash' => $hash, 'key' => $key, 'prof' => $prof,
-            'kind' => $mk[2] ? 'next' : 'first', 'rec' => $rec, 'why' => $mk[3]);
+        return array('s' => $mk[0], 'e' => $mk[1]) + $p +
+            array('kind' => $mk[2] ? 'next' : 'first', 'rec' => $rec, 'why' => $mk[3]);
     if ($watched === '')
-        return array('s' => $s, 'e' => $e, 'hash' => $hash, 'key' => $key, 'prof' => $prof, 'kind' => 'record', 'rec' => $rec,
-            'why' => 'not watched');
+        return array('s' => $s, 'e' => $e) + $p + array('kind' => 'record', 'rec' => $rec, 'why' => 'not watched');
     list($ns, $ne, $next, $why) = mel_wh_after($eps, $s, $e);
-    return array('s' => $ns, 'e' => $ne, 'hash' => $hash, 'key' => $key, 'prof' => $prof,
-        'kind' => $next ? 'next' : (isset($eps[$s]) ? 'first' : 'same'), 'rec' => $rec, 'why' => $why);
+    return array('s' => $ns, 'e' => $ne) + $p +
+        array('kind' => $next ? 'next' : (isset($eps[$s]) ? 'first' : 'same'), 'rec' => $rec, 'why' => $why);
 }
 
 // The state of the series of card $dune_id for the ways in of the native (mel_wh_episode,
