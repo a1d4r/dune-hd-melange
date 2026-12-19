@@ -19,6 +19,8 @@ export interface Aio {
   // The short name of the template of the mode (the main screen): of the card checked, else of the tplmark shown; null:
   // neither.
   templateShort(mode: string): string | null;
+  // The names= of the template choice radios of each mode in the page.
+  templateNames(): string[];
   // The config of the server (of the mode synced) after aio_sync; then render().
   applySync(sync: Sync, reset: boolean): void;
   // A save now would replace the config of the mode chosen of the server with another template.
@@ -193,6 +195,7 @@ export function setupAio(page: Page, confs: Confs, lock: Lock): Aio {
         Array.from(c.tplMarks.querySelectorAll("[" + DATA.tplMark + "]")).find((line) => line.getAttribute(DATA.tplMark) === c.shown.value);
       return el ? el.getAttribute(DATA.short) : null;
     },
+    templateNames: () => choices.map((c) => c.name),
     applySync(sync: Sync, reset: boolean): void {
       // Of a server of the choice only.
       for (let i = 0; i < servers.length; i++)

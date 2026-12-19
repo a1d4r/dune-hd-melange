@@ -110,6 +110,12 @@
 // a path or eval. stderr (dune_apk_cgi_err.log) gets reasons, never values.
 // PHP 5.3 syntax; php-cgi has no date.timezone: dates only in the log of the
 // page and the downloads, after date_default_timezone_set('UTC').
+//
+// Classes x* of the page (settings.css), used in form.php and home.php - the answers of the radios at the top of
+// the form: xd, xp, xo, xl - Debrid, Торренты, the own config, Lampac; xm - both made (Debrid or Торренты);
+// xr - not Lampac; xt - not Торренты (of the cards of "No torrents" on #adv too); xa - not with "No torrents"
+// (hidden with it); xn - only with it; xh - hidden with "No torrents" in effect (#home: TorrServer and downloads,
+// Debrid, the own config or Lampac).
 
 require dirname(dirname(__FILE__)) . '/common.php';
 require dirname(dirname(__FILE__)) . '/net.php';
@@ -170,11 +176,14 @@ function mel_cgi_page_values($dir, $p, $from)
 // A key of Debrid changed while the config of the source is there: not written by the save, the old one stays in the
 // file until its server takes the new one (mel_cgi_aio_sync with it - of the script that posts hold=1, a=aio_sync
 // with the fields of "held"; without the script right after the save). A script of before posts no hold: written by
-// the save; so is the key of a source that had none in the file (mel_cgi_key_waits). $data: the settings to write,
-// $pk: the index of the source $prof saved in them; $cur: the file before; $src: mel_profile_view of the source; $on:
-// the save holds keys at all. -> array($data with the old keys back, $held: field => the new key not written).
-function mel_cgi_key_hold($data, $pk, $prof, $cur, $src, $on)
+// the save; so is the key of a source that had none in the file (mel_cgi_key_waits). Holds keys at all: a source of
+// releases (not Lampac) and a save of the script that posts hold=1 or of a page without it. $data: the settings to write,
+// $prof: the source saved (its id is in them); $cur: the file before; $src: mel_profile_view of the source.
+// -> array($data with the old keys back, $held: field => the new key not written).
+function mel_cgi_key_hold($data, $prof, $cur, $src)
 {
+    $pk = mel_profile_index($data, $prof['id']);
+    $on = mel_profile_rel($prof) && (mel_cgi_param($_POST, 'hold') === '1' || mel_cgi_param($_GET, 'ajax') !== '1');
     $held = array();
     $wk = mel_profile_index($cur, $prof['id']);
     $was = array();
@@ -197,7 +206,6 @@ function mel_cgi_save($dir, $t)
 {
     // In the query: a body over post_max_size is dropped.
     $ajax = mel_cgi_param($_GET, 'ajax') === '1';
-    $hold = mel_cgi_param($_POST, 'hold') === '1';
     // php-cgi drops a body over post_max_size: $_POST is empty.
     $len = isset($_SERVER['CONTENT_LENGTH']) ? intval($_SERVER['CONTENT_LENGTH']) : 0;
     if (!$_POST && $len > mel_cgi_post_max())
@@ -316,7 +324,7 @@ function mel_cgi_save($dir, $t)
     $lp = !mel_profile_rel($prof);
     $has = (bool) mel_settings_conf($src);
     $reset = !$lp && mel_cgi_resets($src, $src['aio_confs'], $v);
-    list($data, $held) = mel_cgi_key_hold($data, $pk, $prof, $cur, $src, !$lp && ($hold || !$ajax));
+    list($data, $held) = mel_cgi_key_hold($data, $prof, $cur, $src);
     mel_cgi_log('save: source ' . mel_profile_tag($pk, $prof) . ($prof['id'] === $data['src_main'] ? ', the main one' : '') .
         ($ed['old'] ? '' : ', new'));
     $why = mel_cgi_store($dir, $data);

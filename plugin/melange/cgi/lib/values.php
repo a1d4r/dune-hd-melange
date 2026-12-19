@@ -72,6 +72,9 @@ function mel_cgi_posted()
     // A raw one as typed (the own JacRed: mel_jacred_own trims it).
     foreach ($f as $k => $x)
         $v[$k] = isset($x['raw']) ? mel_cgi_param($_POST, $x['name']) : trim(mel_cgi_param($_POST, $x['name']), MEL_TRIM);
+    // A page opened before the update posted "off" for "No torrents" (now "deny"): the same answer.
+    if ($v['no_torrents'] === 'off')
+        $v['no_torrents'] = 'deny';
     // The answer of 0.43.0 (watch): the source and the mode by it; the own
     // config and Lampac (v2: its fields, mel_cgi_check_values) keep the stored mode. None (a form of 0.42 or older) or
     // another one (an error, mel_cgi_check_values): source and aio_mode as posted.
@@ -245,11 +248,11 @@ function mel_cgi_check_values($v)
         $errors[] = mel_cgi_err(mel_cgi_l('Для Debrid нужен ключ Real-Debrid или TorBox; без ключа выберите «Торренты»',
             'Debrid needs a Real-Debrid or TorBox key; without one, choose "Torrents"'), $f['rd']['name']);
     }
-    // P2P: the own JacRed goes to Magnetio in one path segment "k=v|k=v".
-    if ($made && $mode === MEL_MODE_P2P && $d[$set['jacred']] === 'own' && strpos($d[$set['jo_key']], '|') !== false)
+    // P2P: the own JacRed goes to Magnetio in one path segment "k=v|k=v"; "|" and "=" split it.
+    if ($made && $mode === MEL_MODE_P2P && $d[$set['jacred']] === 'own' && strpbrk($d[$set['jo_key']], '|=') !== false)
     {
-        $errors[] = mel_cgi_err(mel_cgi_l('Свой JacRed: в режиме «Торренты» ключ — без символа |',
-            'Own JacRed: with "Torrents", the key must not contain |'), $f['jo_key']['name']);
+        $errors[] = mel_cgi_err(mel_cgi_l('Свой JacRed: в режиме «Торренты» ключ — без символов | и =',
+            'Own JacRed: with "Torrents", the key must not contain | or ='), $f['jo_key']['name']);
     }
     $d[$set['tmdb']] = mel_key_ok('tmdb', $v['tmdb']);
     // Hidden: the own config, or a server with TMDB of its own.
