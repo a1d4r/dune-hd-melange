@@ -466,7 +466,7 @@ function mel_pick_load($row, $want, $start, $anew = false)
     $list = isset(MelCat::$lists[$rid]) ? MelCat::$lists[$rid] : null;
     if ($list && $anew && ($list['st']['end'] === 'empty' || !mel_cat_state_fresh($list['st'])))
     {
-        MelCat::$on_screen[$rid] = $list['tiles'];
+        mel_catv_on_screen_add($rid, $list['tiles']);
         $list = null;
     }
     if (!$list)
