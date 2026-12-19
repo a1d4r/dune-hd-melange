@@ -7,9 +7,9 @@
 // or the logo of its background and the block C1 of its tile); "About" under the rows on the same page (mel_oc_about, its body mel_oc_pairs_body). Measures and
 // places of the kit only (MelKit): the old width model is not of this file.
 // Needs view_card.php (the card, its layout and place), view_card_rows.php (the items, the titles of the rows, the
-// strip in focus), view_card_kit.php, view_catalog.php, library.php, kit.php. The page of a person takes its strips,
-// their cells and steps, the stack of its shelves (mel_oc_stack) and the body of its biography (mel_oc_pairs_body;
-// view_person.php).
+// strip in focus), view_card_kit.php, view_catalog.php, view_catalog_info.php (mel_catv_c1_places), library.php,
+// kit.php. The page of a person takes its strips, their cells and steps, the stack of its shelves (mel_oc_stack) and
+// the body of its biography (mel_oc_pairs_body; view_person.php).
 // PHP 5.3.6, firmware API only. Types in the PHPDoc: phpstan-types.neon of the repository.
 
 // The picture of the shell of a poster still asked (the stubs of the row "w", mel_oc_poster_rows).
@@ -377,8 +377,9 @@ function mel_oc_pairs_body($lang, $left, $rows)
 // --- The head of the poster in focus.
 
 // The block C1 of the head of the poster of tile $t in interface $lang (mel_oc_ri_page; the cut of the window of the
-// full text, mel_oc_text_on): mel_catv_c1 of the tile with no cast - the first screen of its own card without "В ролях"
-// (owner 19.12.2026), so the description has 4 lines -, the description offered whole by INFO (full).
+// full text, mel_oc_text_on): mel_catv_c1 of the tile as the first screen of its own card (owner 19.12.2026) - «В ролях»
+// and the names of its cast that fit (MelKit::facts), the description in 3 lines, in 4 with no cast -, the description
+// offered whole by INFO (full).
 /**
  * @param MelCatTile $t
  * @param string $lang
@@ -386,7 +387,7 @@ function mel_oc_pairs_body($lang, $left, $rows)
  */
 function mel_oc_ri_c1($t, $lang)
 {
-    return mel_catv_c1($t, $lang, array('people' => array(), 'full' => true));
+    return mel_catv_c1($t, $lang, array('full' => true));
 }
 
 // The places of the head of tile $t in interface $lang (null: none, the block C1 empty - its group as high): those of
@@ -407,7 +408,7 @@ function mel_oc_ri_places($t, $lang)
 
 // The head of a poster at the stop of its row (owner 19.12.2026: the first screen of its own card over the row, B5 of
 // experiments/similar_bg_probe), a wide page "ri" over the window of the places of mel_oc_ri_places of tile $t; $t
-// null: the places there, empty (no poster in focus).
+// null: the places there, empty (no poster in focus) - no title, the block C1 a group of none as high (MelKit::facts).
 /**
  * @param MelCatTile|null $t
  * @param string $lang
@@ -415,13 +416,7 @@ function mel_oc_ri_places($t, $lang)
  */
 function mel_oc_ri_page($t, $lang)
 {
-    $pl = mel_oc_ri_places($t, $lang);
-    if (!$t)
-    {
-        foreach ($pl as $i => $p)
-            $pl[$i]['blocks'] = array();
-    }
-    return MelKit::page('wide', 'ri', array(), $pl);
+    return MelKit::page('wide', 'ri', array(), mel_oc_ri_places($t, $lang));
 }
 
 // The head of the poster in focus at place $pos of layout $l of card $c (mel_oc_ri_tile, mel_oc_ri_page), the places
@@ -452,8 +447,8 @@ function mel_oc_ri_tile($c, $l, $pos)
 }
 
 // Where the head of a poster ends on the screen (the bottom of its place c1: the block C1 is of one height whatever the
-// title, mel_oc_ri_places), built once: the top of the window at the stop of a row of posters, the head of the row l
-// under it (mel_oc_stops).
+// title, mel_oc_ri_places - the empty head of mel_oc_ri_page too), built once: the top of the window at the stop of a
+// row of posters, the head of the row l under it (mel_oc_stops).
 /**
  * @return int
  */
@@ -463,7 +458,7 @@ function mel_oc_ri_bottom()
     if ($y === null)
     {
         /** @var MelKitItem $pg */
-        $pg = MelKit::untraced(array('MelKit', 'page'), array('wide', 'ri', array(), mel_oc_ri_places(null, 'en')));
+        $pg = MelKit::untraced('mel_oc_ri_page', array(null, 'en'));
         $o = $pg['origins'][MelKit::place_id('ri', 'c1')];
         $y = $o[2];
     }
@@ -471,7 +466,7 @@ function mel_oc_ri_bottom()
 }
 
 // The changes of the head that follows the focus from place $old to $new, in the same call as the row moves: the head
-// of the poster in focus (mel_oc_ri), the children of each of its places.
+// of the poster in focus (mel_oc_ri_tile, mel_oc_ri_changes).
 /**
  * @param MelOcCard $c
  * @param MelOcNav $l
@@ -483,7 +478,19 @@ function mel_oc_head_changes($c, $l, $old, $new)
 {
     if (mel_oc_ri_of($l, $new) === mel_oc_ri_of($l, $old))
         return array();
-    $pg = mel_oc_ri($c, $l, $new);
+    return mel_oc_ri_changes(mel_oc_ri_tile($c, $l, $new), $c['ui']);
+}
+
+// The changes of the head to that of tile $t in interface $lang (mel_oc_ri_page; null: empty): the children of each of
+// its places.
+/**
+ * @param MelCatTile|null $t
+ * @param string $lang
+ * @return list<MelGcChange>
+ */
+function mel_oc_ri_changes($t, $lang)
+{
+    $pg = mel_oc_ri_page($t, $lang);
     $ch = array();
     foreach (array_keys($pg['origins']) as $id)
         $ch[] = mel_gc_change($id, null, GCOMP_TRANSITION_NONE, MelKit::kids($pg, $id));

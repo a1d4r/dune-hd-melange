@@ -219,7 +219,8 @@ function mel_oc_scroll($l, $pos, $page)
 // of the window, MIN_STEP after the one before at least. The top of the window at the stops of STEP and its bottom
 // (the line bottom at most, but at a row of posters) cut no line: they stand at the top of the box of a line (the
 // bands from the tops of the boxes, mel_oc_clear) - a line cut at the top goes down whole, at the bottom it is not
-// shown.
+// shown. A row of posters here is any but the cast, the stubs too (unlike mel_oc_ri_of, which has no head on them): the
+// room of the head is kept over the stubs, so the row does not jump when its posters come.
 /**
  * @param MelOcStack $st
  * @param int $off

@@ -859,14 +859,10 @@ function mel_oc_hist_badge($c, $lib, $hid)
     return $b ? $b : null;
 }
 
-// The background of card $c of layout $l at place $pos, the children of the panel "bg" under all: the card background of
-// the server with the logo baked in (mel_catv_card) of its title, at the stop of a row of posters of the poster in
-// focus (mel_oc_ri_tile; its head over the row, mel_oc_ri - the first screen of its card: owner 19.12.2026), card0
-// while it loads, when it fails and with no fanart (the title with no logo is on the page of the first screen,
-// mel_oc_kit_page, or of the head). Elsewhere in DOWN (the cast, "About", the stubs) none, the window black. A picture
-// of the panel with no layer over it, not the background of the window: rows moving over a picture with any layer
-// above it are jerky (hrow 0.5.0); over the picture alone, changed in the call of the step, as smooth as over black
-// (similar_bg_probe B1, B5).
+// The background of card $c of layout $l at place $pos, the children of the panel "bg" under all (mel_oc_tile_bg): of
+// its title, at the stop of a row of posters of the poster in focus (mel_oc_ri_tile; its head over the row, mel_oc_ri -
+// the first screen of its card: owner 19.12.2026). Elsewhere in DOWN (the cast, "About", the stubs) none, the window
+// black.
 /**
  * @param MelOcCard $c
  * @param MelOcNav $l
@@ -875,7 +871,20 @@ function mel_oc_hist_badge($c, $lib, $hid)
  */
 function mel_oc_bg($c, $l, $pos)
 {
-    $t = $pos['z'] === 'down' ? mel_oc_ri_tile($c, $l, $pos) : $c['tile'];
+    return mel_oc_tile_bg($pos['z'] === 'down' ? mel_oc_ri_tile($c, $l, $pos) : $c['tile']);
+}
+
+// The background of the first screen of the own card of tile $t (null: none): the card background of the server with
+// the logo baked in (mel_catv_card), card0 while it loads, when it fails and with no fanart (the title with no logo is
+// on the page of the first screen, mel_oc_kit_page, or of the head). A picture of the panel with no layer over it, not
+// the background of the window: rows moving over a picture with any layer above it are jerky (hrow 0.5.0); over the
+// picture alone, changed in the call of the step, as smooth as over black (similar_bg_probe B1, B5).
+/**
+ * @param MelCatTile|null $t
+ * @return list<MelGcComp>
+ */
+function mel_oc_tile_bg($t)
+{
     if (!$t)
         return array();
     $card = mel_catv_card($t, true);
