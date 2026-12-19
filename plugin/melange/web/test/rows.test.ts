@@ -831,6 +831,23 @@ describe("the rows of Melange: Continue, Favorites, On disk, On TorrServer", () 
     expect(groupTitles(page, "movie")[0]).toBe(i18n.groupOwn + " · 1/4");
   });
 
+  test("No torrents with Torrents chosen: TorrServer stays on the screen; back to Debrid: hidden", async () => {
+    const page = await opened(LIST, "movie/a movie/@torrserver movie/c");
+    const { i18n } = page.init;
+    const TS = i18n.rowTorrserver;
+    noTorrents(page, true);
+    expect(heads(page)).toEqual([i18n.rowContinue, i18n.rowMylist, i18n.rowDisk, i18n.groupTop, i18n.groupGenres]);
+    page.choose("watch", "p2p");
+    expect(heads(page)).toEqual([i18n.rowContinue, i18n.rowMylist, i18n.rowDisk, i18n.groupTop, TS, i18n.groupGenres]);
+    expect(ownCheck(page, TORRSERVER).parentElement!.hidden).toBe(false);
+    click(page, groupCheck(page, "B"));
+    expect(value(page)).toContain("movie/@torrserver");
+    expect(value(page)).not.toContain("movie/@torrserver:off");
+    page.choose("watch", "debrid");
+    expect(heads(page)).toEqual([i18n.rowContinue, i18n.rowMylist, i18n.rowDisk, i18n.groupTop, i18n.groupGenres]);
+    expect(ownCheck(page, TORRSERVER).parentElement!.hidden).toBe(true);
+  });
+
   test("No torrents: the key of TorrServer as it was - hidden: :off last, none: none; Allow: :off for it again", async () => {
     const page = await opened(LIST, "movie/@torrserver:off movie/a movie/c");
     noTorrents(page, true);
