@@ -29,6 +29,17 @@ function mel_cut($s, $max)
     return mb_strlen($s, 'UTF-8') > $max ? mb_substr($s, 0, $max, 'UTF-8') . '...' : $s;
 }
 
+// $line, at most $max characters, its ellipsis included.
+/**
+ * @param string $line
+ * @param int $max
+ * @return string
+ */
+function mel_error_cut($line, $max)
+{
+    return mb_strlen($line, 'UTF-8') > $max ? rtrim(mb_substr($line, 0, $max - 1, 'UTF-8')) . '…' : $line;
+}
+
 // Characters of a line of a dialog 1100 px wide: the shell cuts a longer one
 // in the middle (~65 fit, seen on the device 08.10.2026).
 define('MEL_DIALOG_LINE', 60);
@@ -923,8 +934,7 @@ function mel_tier_why($sd)
     {
         // Invisible characters at the ends go too (mel_addon_name): of only those no title.
         $t = isset($p[$l]) && is_string($p[$l]) ? mel_addon_name(mel_clean(mel_one_line($p[$l]))) : '';
-        $pt[$l] = mb_strlen($t, 'UTF-8') > MEL_TIER_PART_MAX ?
-            rtrim(mb_substr($t, 0, MEL_TIER_PART_MAX - 1, 'UTF-8')) . "\xE2\x80\xA6" : $t;
+        $pt[$l] = mel_error_cut($t, MEL_TIER_PART_MAX);
     }
     // A code of a later server is shown by the general text (mel_tier_text): only its letters kept.
     return array('code' => preg_match('/^[a-z_]{1,40}\z/', $u['reason']) ? $u['reason'] : '', 'ry' => $y['ry'],

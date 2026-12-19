@@ -1569,17 +1569,6 @@ function mel_errors_rows($lang, $errors, $max)
     return $rows;
 }
 
-// $line, at most $max characters, its ellipsis included.
-/**
- * @param string $line
- * @param int $max
- * @return string
- */
-function mel_error_cut($line, $max)
-{
-    return mb_strlen($line, 'UTF-8') > $max ? rtrim(mb_substr($line, 0, $max - 1, 'UTF-8')) . '…' : $line;
-}
-
 // The reasons as labels of a dialog of a lazy episode: its
 // buttons stay in view. Cut to the same text -> one.
 /**
