@@ -12,6 +12,7 @@
 - In the Collection's "Pick" panel, the cursor now stays on its row when a check removes rows above it (checked decades with no titles). Before, it moved down.
 - **Details above the card rows.** In the Melange card, above the "Franchise", "Similar" and "Franchise and similar" rows you now see the details of the poster in focus, as on the first screen of the card: the backdrop with the title logo (the title as text if there is no Russian logo), IMDb and Kinopoisk ratings, age rating, year, runtime, genres, country, "Cast" and the description. They change with the focus, and the row sits lower. "Similar" used to show only the title, IMDb rating, year and description.
 - **Scrolling in the card rows.** In the rows of the Melange card, the episodes of a season and the shelves of an actor's page, the focus frame now moves along the row. Going right, it moves up to the next-to-last visible tile, then the row scrolls; going left, up to the second visible tile. Near the ends of the row the frame goes all the way to the end tile. Before, the frame stayed in one place, scrolling back too.
+- On firmware r24, if the server returns an empty catalog row, Melange asks for it again only after an hour, as on r25.
 
 ## 0.84.0 — 18.12.2026
 - Discover has two new sort orders, "Oldest first" and "By box office". Only movies and cartoons have "By box office". If "By box office" is on and you switch the type to series, animated series or anime, the order becomes "By rating" and stays so when you go back to movies or cartoons.
@@ -545,6 +546,7 @@ First public release. What it does:
 - В панели «Подобрать» «Коллекции» курсор теперь остаётся на своей строке, когда после отметки пропадают строки над ним (отмеченные десятилетия без тайтлов). Раньше он съезжал вниз.
 - **Сведения над рядами карточки.** В карточке Melange над рядами «Части франшизы», «Похожие» и «Части франшизы и похожие» теперь видны сведения о плакате в фокусе, как на первом экране карточки: фон фильма с логотипом названия (если русского логотипа нет — название текстом), рейтинги IMDb и КП, возраст, год, длительность, жанры, страна, «В ролях» и описание. Сведения меняются вместе с фокусом, ряд стоит ниже. Раньше у «Похожих» были только название, IMDb, год и описание.
 - **Прокрутка рядов карточки.** В рядах карточки Melange, в сериях сезона и на полках страницы актёра рамка теперь ходит по ряду. Вправо она доходит до предпоследней видимой плитки, дальше едет ряд; влево — до второй видимой. У концов ряда рамка доходит до крайней плитки. Раньше рамка стояла на одном месте, и при листании назад тоже.
+- На прошивке r24, если сервер вернул ряд каталога пустым, Melange запрашивает его снова только через час, как на r25.
 
 ## 0.84.0 — 18.12.2026
 - В «Что посмотреть» две новые сортировки: «Сначала старые» и «По сборам». «По сборам» есть только у фильмов и мультфильмов. Если сменить тип на сериалы, мультсериалы или аниме, когда выбрано «По сборам», сортировка станет «По рейтингу» и останется такой после возврата к фильмам или мультфильмам.
