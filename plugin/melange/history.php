@@ -888,24 +888,25 @@ function mel_wh_pick($st, $dune_id, $eps)
 {
     $w = $st['w'];
     $mk = mel_wh_mark_next($st, $eps);
+    $p = array('hash' => '', 'key' => '', 'prof' => '');
     if (!$w)
-        return $mk ? array('s' => $mk[0], 'e' => $mk[1], 'hash' => '', 'key' => '', 'prof' => '',
-            'kind' => $mk[2] ? 'next' : 'first', 'rec' => '', 'why' => $mk[3]) : array('s' => 1, 'e' => 1, 'hash' => '',
-            'key' => '', 'prof' => '', 'kind' => 'none', 'rec' => '', 'why' => 'no history record');
+        return $mk ? array('s' => $mk[0], 'e' => $mk[1]) + $p +
+            array('kind' => $mk[2] ? 'next' : 'first', 'rec' => '', 'why' => $mk[3]) :
+            array('s' => 1, 'e' => 1) + $p + array('kind' => 'none', 'rec' => '', 'why' => 'no history record');
     list($s, $e, $pos, $len, $uid, $prof) = mel_wh_rec($w);
     $u = mel_wh_uid($uid, $dune_id);
     list($hash, $key) = $u ? mel_wh_tail($u[2]) : array('', '');
     $watched = isset($st['prog']["$s:$e"]) && $st['prog']["$s:$e"][2] ? (mel_wh_full($pos, $len) ? 'by position' : 'marked') : '';
     $rec = sprintf('record S%dE%d pos=%d/%d watched=%s', $s, $e, $pos, $len, $watched !== '' ? $watched : 'no');
+    $p = array('hash' => $hash, 'key' => $key, 'prof' => $prof);
     if ($mk)
-        return array('s' => $mk[0], 'e' => $mk[1], 'hash' => $hash, 'key' => $key, 'prof' => $prof,
-            'kind' => $mk[2] ? 'next' : 'first', 'rec' => $rec, 'why' => $mk[3]);
+        return array('s' => $mk[0], 'e' => $mk[1]) + $p +
+            array('kind' => $mk[2] ? 'next' : 'first', 'rec' => $rec, 'why' => $mk[3]);
     if ($watched === '')
-        return array('s' => $s, 'e' => $e, 'hash' => $hash, 'key' => $key, 'prof' => $prof, 'kind' => 'record', 'rec' => $rec,
-            'why' => 'not watched');
+        return array('s' => $s, 'e' => $e) + $p + array('kind' => 'record', 'rec' => $rec, 'why' => 'not watched');
     list($ns, $ne, $next, $why) = mel_wh_after($eps, $s, $e);
-    return array('s' => $ns, 'e' => $ne, 'hash' => $hash, 'key' => $key, 'prof' => $prof,
-        'kind' => $next ? 'next' : (isset($eps[$s]) ? 'first' : 'same'), 'rec' => $rec, 'why' => $why);
+    return array('s' => $ns, 'e' => $ne) + $p +
+        array('kind' => $next ? 'next' : (isset($eps[$s]) ? 'first' : 'same'), 'rec' => $rec, 'why' => $why);
 }
 
 // The state of the series of card $dune_id for the ways in of the native (mel_wh_episode,
