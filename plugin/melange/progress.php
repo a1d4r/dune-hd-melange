@@ -121,7 +121,7 @@ function mel_pg_visit($w, $arg, &$acc)
         {
             list($s, , $pos, $len) = mel_wh_rec($w);
             $seen = mel_wh_ep_watched($w, $arg[0], $marks);
-            if ($s > 0 && ($seen || mel_pg_begun($pos, $len)))
+            if (mel_wh_main_season($s) && ($seen || mel_pg_begun($pos, $len)))
                 $acc[$mid]['ep'] = array('w' => mel_pg_slim($w), 'seen' => $seen);
         }
     }
@@ -196,15 +196,16 @@ function mel_pg_index()
         unset($st['last']);
         // Episodes of specials alone: a series of no latest record (mel_wh_series_visit), not a movie.
         $idx[strval($mid)] = array('w' => $a['w'], 'end' => $a['end'], 'seen' => $a['seen'], 'movie_mark' => false,
-            'series' => $last || $st ? array($last, $st, isset($own[$mid]) ? $own[$mid] : array()) : null, 'ep' => $a['ep']);
+            'series' => $last || $st ? array('w' => $last, 'prog' => $st, 'marks' => isset($own[$mid]) ? $own[$mid] : array()) : null,
+            'ep' => $a['ep']);
     }
     // The marks of the own card with no record of their series, as mel_wh_series.
     foreach ($own as $mid => $marks)
     {
         if (!isset($idx[$mid]))
             $idx[$mid] = array('w' => null, 'end' => 0, 'seen' => false, 'movie_mark' => false, 'series' => null, 'ep' => null);
-        $st = $idx[$mid]['series'] ? $idx[$mid]['series'] : array(null, array(), $marks);
-        $st[1] = mel_wh_series_fill($st[1], $marks);
+        $st = $idx[$mid]['series'] ? $idx[$mid]['series'] : array('w' => null, 'prog' => array(), 'marks' => $marks);
+        $st['prog'] = mel_wh_series_fill($st['prog'], $marks);
         $idx[$mid]['series'] = $st;
     }
     foreach (mel_wh_marked_set('watched_movies.txt') as $mid => $ts)
@@ -525,7 +526,7 @@ function mel_pg_badge($ent, $series = false, $mid = '')
     $w = $ent['w'];
     $ep = $w && isset($w->e) && is_numeric($w->e) && intval($w->e) >= 1;
     $b = null;
-    $mk = $st ? mel_wh_mark_last($st[2], $p ? mel_wh_end($p['w']) : 0) : null;
+    $mk = $st ? mel_wh_mark_last($st['marks'], $p ? mel_wh_end($p['w']) : 0) : null;
     if ($mk)
         $b = array('pos' => 0.0, 'len' => 0.0, 'watched' => true, 's' => $mk[0], 'e' => $mk[1], 'all' => false, 'next' => false);
     else if ($p && ($series || $ep))
@@ -591,7 +592,7 @@ function mel_pg_badge_next($b, $st, $mid)
 function mel_pg_mark_over($nb, $st, $mid)
 {
     $s = $nb['s'];
-    if (isset($st[1]["$s:{$nb['e']}"]) && $st[1]["$s:{$nb['e']}"][2])
+    if (isset($st['prog']["$s:{$nb['e']}"]) && $st['prog']["$s:{$nb['e']}"][2])
         return false;
     if ($nb['e'] !== 1)
         return true;
@@ -599,7 +600,7 @@ function mel_pg_mark_over($nb, $st, $mid)
     $l = isset($links[$mid]) ? $links[$mid] : array();
     if (isset($l['src']) || !empty($l['soon']))
         return true;
-    foreach (array_keys($st[1]) as $k)
+    foreach (array_keys($st['prog']) as $k)
     {
         if (intval($k) === $s)
             return true;

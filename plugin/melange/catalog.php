@@ -40,15 +40,12 @@ define('MEL_CAT_FILTER_PAGES', 3);
 // only comes twice (repeats are dropped), a step over the page would silently skip
 // results. Not fitted to the engine on purpose.
 define('MEL_CAT_SEARCH_PAGE', 20);
-// A search gets this many tiles of a type, if there are: a full row of the screen
-// (MEL_CATV_ROW_TILES of view_catalog.php). A short page is not the end, so one page is
-// not enough.
-define('MEL_CAT_SEARCH_TILES', 20);
-// s from the start of a search after which no pages past the first are asked (those the
-// filter of the age goes on to either: mel_cat_search): a page takes 0.2-1.9 s, the
-// first pages keep MEL_CAT_TOTAL each, so the worst case of a search stays that of its
-// first pages alone.
+// s from the start of a search after which no pages past the first are asked (those the filter of the age goes on to
+// either: mel_cat_search): a page takes 0.2-1.9 s, the first pages keep MEL_CAT_TOTAL each, so the worst case of a
+// search stays that of its first pages alone.
 define('MEL_CAT_SEARCH_WAIT', 10);
+// curl takes whole seconds: less than this left would be a request cut to 1 s, likely a timeout.
+define('MEL_CAT_SEARCH_MIN_S', 1.0);
 
 // Cache in data_dir/catalog: a failure right after a reboot has it too, tmp_dir
 // (RAM) would not. Fresh for 1 h: first pages are not asked again (the server
@@ -123,6 +120,15 @@ class MelCatCopies
 function mel_cat_url($path)
 {
     return MEL_CAT_BASE . MEL_CAT_UUID . '/' . $path;
+}
+
+// The clock of a budget: mel_now of main.php (a test's clock too); the settings page's rows.php has no main.php.
+/**
+ * @return float
+ */
+function mel_cat_now()
+{
+    return function_exists('mel_now') ? mel_now() : microtime(true);
 }
 
 // One GET -> array(err: '' or why it failed, list: the JSON list in $field, curl28: a timeout of curl, connected or not).
@@ -457,13 +463,14 @@ function mel_cat_pick_rows($catalogs)
 }
 
 // The saved rows of any age within MEL_CAT_KEEP, no request -> rows, t: when saved
-// (0: no copy).
+// (0: no copy). $raw: no prune before the read (tv_tab.php sees the copies over MEL_CAT_KEEP first).
 /**
+ * @param bool $raw
  * @return array{rows: list<MelCatRow>, t: int}
  */
-function mel_cat_manifest_copy()
+function mel_cat_manifest_copy($raw = false)
 {
-    $c = mel_cat_cache_read(MEL_CAT_MANIFEST_KEY);
+    $c = mel_cat_cache_read(MEL_CAT_MANIFEST_KEY, $raw);
     $rows = array();
     foreach ($c ? $c['data'] : array() as $r)
     {
@@ -1121,8 +1128,7 @@ function mel_cat_page_key($row, $skip)
 // $limit: s for this call, no next request after it, requests cut to what is left of it.
 // $pages: pages past the first of this call whose new tiles the filter took all (mel_cat_take) asked at most, then
 // the end (filter; the tab "TV" asks only first pages for their copies: 0). $past: s from the start of this call
-// after which no page past its first one is asked (not the end: the next call goes on; null - $limit; a search:
-// what is left of MEL_CAT_SEARCH_WAIT). $ready: the replies of GETs done elsewhere (the next page of «Что посмотреть»
+// after which no page past its first one is asked (not the end: the next call goes on; null - $limit). $ready: the replies of GETs done elsewhere (the next page of «Что посмотреть»
 // got by a process of its own, pick.php) by the path of mel_cat_get - none asked then, a page there taken from it
 // (once), one not there fails with MEL_CAT_WAIT (its caller asks it its own way); null - the requests as usual.
 /**
@@ -1138,7 +1144,7 @@ function mel_cat_more(&$st, $limit, $pages = MEL_CAT_FILTER_PAGES, $past = null,
 {
     $row = $st['row'];
     $res = mel_cat_result();
-    $start = microtime(true);
+    $start = mel_cat_now();
     $cut = 0;
     while (true)
     {
@@ -1155,7 +1161,7 @@ function mel_cat_more(&$st, $limit, $pages = MEL_CAT_FILTER_PAGES, $past = null,
         else
         {
             // curl takes whole seconds.
-            $left = max(1, intval(ceil($limit - (microtime(true) - $start))));
+            $left = max(1, intval(ceil($limit - (mel_cat_now() - $start))));
             $path = mel_cat_page_path($row, $skip);
             if ($ready === null)
                 $g = mel_cat_get($path, "{$row['key']} skip=$skip", 'metas', $left);
@@ -1209,7 +1215,7 @@ function mel_cat_more(&$st, $limit, $pages = MEL_CAT_FILTER_PAGES, $past = null,
             $limit = min($limit, $past);
         // No new tiles and not the end: the next portion at once.
         if (mel_cat_take($st, $res, $page['n'], $page['tiles']) > 0 || $st['end'] !== '' ||
-            microtime(true) - $start >= $limit)
+            mel_cat_now() - $start >= $limit)
             return $res;
         // The filter took all the new ones, $pages times past the first: the end for this filter.
         if (count($st['seen']) > $seen && ++$cut > $pages)
@@ -1254,48 +1260,36 @@ function mel_cat_query($q)
     return mb_substr(mel_one_line($q), 0, MEL_CAT_QUERY_MAX, 'UTF-8');
 }
 
-// Search by $q in movies and series: by type, its listing after the pages got and the
-// result of them (mel_cat_more): the first page, then pages further on until
-// MEL_CAT_SEARCH_TILES tiles or the end, while $wait s from the start of the search
-// last. None past a failure or the copy (stale) of the first page; a failure further
-// on: err, the tiles before it stay, not the end. $names: by type, the name of its
-// row. Search of anime does not find Russian names, so it is not asked. An empty
-// query: nothing asked, nothing found.
+// Search by $q in $names: by type, the listing of its first page and the result of it (mel_cat_more). Which types
+// are asked is decided by the caller (keys of $names: movie, series); their order is fixed. None past a failure or the
+// copy (stale) of the first page: as mel_cat_more gives. $start: when the search began (mel_cat_now), null - now; the
+// pages past the first of a type are asked only while MEL_CAT_SEARCH_WAIT from it lasts (a type's first page keeps
+// MEL_CAT_TOTAL). An empty query: nothing asked, nothing found.
 /**
  * @param string $q
- * @param array{movie: string, series: string} $names
- * @param float $wait
+ * @param array{movie?: string, series?: string} $names
+ * @param float|null $start
  * @return array<string, array{st: MelCatState, res: MelCatResult}>
  */
-function mel_cat_search($q, $names, $wait = MEL_CAT_SEARCH_WAIT)
+function mel_cat_search($q, $names, $start = null)
 {
     $q = mel_cat_query($q);
-    $start = microtime(true);
     $found = array();
-    foreach ($q !== '' ? $names : array() as $type => $name)
+    if ($q === '')
+        return $found;
+    if ($start === null)
+        $start = mel_cat_now();
+    foreach (array('movie', 'series') as $type)
     {
-        $row = mel_cat_search_row($type, $q, $name);
+        if (!isset($names[$type]))
+            continue;
+        $row = mel_cat_search_row($type, $q, $names[$type]);
         if (!$row)
             continue;
         $st = mel_cat_row_state($row);
-        // The first page in MEL_CAT_TOTAL; the pages it goes past it to (mel_cat_more: of repeats alone, a search is not
-        // filtered), as those after it, while $wait lasts.
-        $res = mel_cat_more($st, MEL_CAT_TOTAL, MEL_CAT_FILTER_PAGES, $wait - (microtime(true) - $start));
-        while (!$res['stale'] && $res['err'] === '' && $st['end'] === '' && count($res['tiles']) < MEL_CAT_SEARCH_TILES)
-        {
-            // curl takes whole seconds: less than 1 s left would be a request cut to 1 s, likely a timeout.
-            $left = $wait - (microtime(true) - $start);
-            if ($left < 1)
-                break;
-            $more = mel_cat_more($st, $left);
-            // The listing began anew (the clock jumped): its tiles are all there is.
-            if ($more['reset'])
-                $res['tiles'] = $more['tiles'];
-            else
-                $res['tiles'] = array_merge($res['tiles'], $more['tiles']);
-            $res['end'] = $more['end'];
-            $res['err'] = $more['err'];
-        }
+        // The first page in MEL_CAT_TOTAL; a page past it only for repeats (mel_cat_more: a search is not filtered), while
+        // MEL_CAT_SEARCH_WAIT from the start of the search lasts (not the end: the screen's fill goes on).
+        $res = mel_cat_more($st, MEL_CAT_TOTAL, MEL_CAT_FILTER_PAGES, MEL_CAT_SEARCH_WAIT - (mel_cat_now() - $start));
         $found[$type] = array('st' => $st, 'res' => $res);
     }
     return $found;
@@ -1340,18 +1334,53 @@ function mel_cat_cache_path($key)
     return $dir === '' ? '' : "$dir/" . ($key === MEL_CAT_MANIFEST_KEY ? $key : md5($key)) . '.json';
 }
 
+// The path of the copy $key on the disk without the prune of mel_cat_cache_dir (mel_cat_cache_expired); '' when there is
+// no data_dir or the folder is not there.
+/**
+ * @param string $key
+ * @return string
+ */
+function mel_cat_cache_raw_path($key)
+{
+    $data = mel_data_dir();
+    if ($data === '' || !is_dir($data))
+        return '';
+    $dir = "$data/catalog";
+    if (defined('MEL_CAT_READ_ONLY') && (is_link($dir) || !is_dir($dir)))
+        return '';
+    return "$dir/" . ($key === MEL_CAT_MANIFEST_KEY ? $key : md5($key)) . '.json';
+}
+
+// Whether the copy $key is on the disk older than MEL_CAT_KEEP by its mtime (mel_cat_cache_prune would remove it): no
+// prune runs here, so a caller sees a copy before the first mel_cat_cache_path takes it away.
+/**
+ * @param string $key
+ * @return bool
+ */
+function mel_cat_cache_expired($key)
+{
+    $f = mel_cat_cache_raw_path($key);
+    if ($f === '')
+        return false;
+    clearstatcache();
+    return is_file($f) && time() - intval(filemtime($f)) >= MEL_CAT_KEEP;
+}
+
 // -> array(t: when saved, n: items of the reply, data) or null; a broken or expired file
 // is removed, unless MEL_CAT_READ_ONLY.
 /**
  * @param string $key
+ * @param bool $raw
  * @return array{t: int, n: int, data: array<mixed>}|null
  */
-function mel_cat_cache_read($key)
+function mel_cat_cache_read($key, $raw = false)
 {
-    $f = mel_cat_cache_path($key);
+    $f = $raw ? mel_cat_cache_raw_path($key) : mel_cat_cache_path($key);
     if ($f === '' || !is_file($f))
         return null;
-    $c = json_decode(strval(file_get_contents($f)), true);
+    clearstatcache();
+    // Over MEL_CAT_KEEP by the mtime of the file as by mel_cat_cache_prune: the same age without waiting for the saved t.
+    $c = time() - intval(filemtime($f)) >= MEL_CAT_KEEP ? null : json_decode(strval(file_get_contents($f)), true);
     // Of an older version: saved at 1 (0 is "none yet" of MelCatState): not fresh, the oldest of the copies.
     if (mel_cat_cache_good($c))
         return array('t' => $c['v'] === MEL_CAT_CACHE_V ? $c['t'] : 1, 'n' => $c['n'], 'data' => $c['data']);

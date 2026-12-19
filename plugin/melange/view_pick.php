@@ -32,8 +32,8 @@
 // the type and the blob of the filter it was built of; its id - the key of the tile at its place, of a frame "~<i>"):
 // another filter than that now (mel_pk_same) - the screen from the start of the wall.
 // Needs pick.php, view_coll_wall.php, view_coll.php (mel_cv_state0, mel_cv_parse, mel_cv_btn_item, mel_cv_btn_w,
-// mel_cv_fit_more, mel_cv_btn_over, mel_cv_change_act), view_catalog.php, view_my_list.php (mel_mlv_is_screen,
-// mel_mlv_key_acts), catalog_card.php (mel_card_enter, MEL_CARD_DELAY), playback.php (mel_replace_act), kit.php,
+// mel_cv_fit_more, mel_cv_btn_over, mel_cv_change_act), view_catalog.php, view_my_list.php (mel_mlv_is_screen),
+// main.php (mel_screen_key_acts), catalog_card.php (mel_card_enter, MEL_CARD_DELAY), playback.php (mel_replace_act), kit.php,
 // kit_ovl.php, view_pick_panel.php (mel_pk_panel, mel_pk_panel_input), main.php. PHP 5.3.6, firmware API only. Types in the PHPDoc: phpstan-types.neon of the repository.
 
 define('MEL_PK_URL', 'pick');
@@ -464,7 +464,7 @@ function mel_pk_window($ps, $st, $v, $note, $lang)
 
 // The keys of screen $url, each with its address (from): the arrows, P+/P-, ENTER (a card: «Подождите» after
 // MEL_CARD_DELAY), RETURN, POP UP, the tick of its timer (pick_tick); then Fav 1, Fav 2 and the search of the catalog
-// (mel_mlv_key_acts).
+// (mel_screen_key_acts).
 /**
  * @param string $url
  * @return array<string, MelAction>
@@ -478,7 +478,7 @@ function mel_pk_acts($url)
         $acts[$ev] = mel_input('pick_key', array('k' => $k, 'from' => $url), $k === 'enter' ? MEL_CARD_DELAY : MEL_DELAY_INPUT);
     $acts[GUI_EVENT_KEY_POPUP_MENU] = mel_input('pick_menu', array('from' => $url));
     $acts[GUI_EVENT_TIMER] = mel_input('pick_tick', array('from' => $url));
-    return $acts + mel_mlv_key_acts($url);
+    return $acts + mel_screen_key_acts($url);
 }
 
 // The key of the tile at the place of state $st in view $v (its id), '' none.

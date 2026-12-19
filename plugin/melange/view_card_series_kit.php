@@ -32,7 +32,7 @@ function mel_oc_series_kit($c, $more)
     {
         foreach ($eps as $ep)
         {
-            if ($s > 0 && !$ep['soon'])
+            if (mel_wh_main_season($s) && !$ep['soon'])
             {
                 $n++;
                 break;
@@ -70,7 +70,7 @@ function mel_oc_seasons_line($c, $seasons, $lib_eps, $w, $id = 'sn')
     $counts = array();
     foreach ($seasons as $s)
     {
-        $labels[] = $s === 0 ? mel_tr($c['ui'], 'card_specials') : strval($s);
+        $labels[] = !mel_wh_main_season($s) ? mel_tr($c['ui'], 'card_specials') : strval($s);
         $counts[] = mel_oc_count_text($c, $s, $lib_eps);
     }
     return MelKit::seasons_line($id, $seasons === array(0) ? '' : mel_tr($c['ui'], 'card_season'), $labels, $counts, $w);
@@ -87,7 +87,7 @@ function mel_oc_seasons_line($c, $seasons, $lib_eps, $w, $id = 'sn')
 function mel_oc_count_text($c, $s, $lib_eps)
 {
     $n = count(mel_oc_eps($c, $s));
-    $t = $n . ' ' . mel_gc_plural($c['ui'], $n, $s === 0 ? 'card_specials' : 'card_eps');
+    $t = $n . ' ' . mel_gc_plural($c['ui'], $n, !mel_wh_main_season($s) ? 'card_specials' : 'card_eps');
     $k = mel_oc_lib_on_disk($lib_eps, $s);
     return $k > 0 ? $t . ' · ' . str_replace('{n}', strval($k), mel_tr($c['ui'], 'card_on_disk')) : $t;
 }
