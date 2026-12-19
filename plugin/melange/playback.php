@@ -1274,7 +1274,7 @@ function mel_finish_list($in)
     if ($st && !empty($st['lp_on']) && isset($st['lp'], $in->rid) && $in->rid === $st['rid'])
         return mel_lpv_finish($st);
     $p = Mel::$playing;
-    $rid = isset($in->rid) && is_string($in->rid) ? $in->rid : '';
+    $rid = mel_in_rid($in);
     if (!$st || $rid !== $st['rid'] || !$p || $p['from'] !== $rid)
     {
         mel_log('finish: not the screen of the playback, nothing to do');

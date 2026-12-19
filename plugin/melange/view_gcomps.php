@@ -2015,7 +2015,7 @@ function mel_gc_own()
  */
 function mel_gc_scr_in($in, $control)
 {
-    $rid = isset($in->rid) && is_string($in->rid) ? $in->rid : '';
+    $rid = mel_in_rid($in);
     if ($rid === '' || !in_array($control, mel_gc_own(), true))
         return null;
     $raw = isset($in->parent_sel_state) ? $in->parent_sel_state : null;
@@ -2797,12 +2797,13 @@ function mel_gc_menu($in)
 {
     $st = Mel::$state;
     $raw = isset($in->parent_sel_state) ? $in->parent_sel_state : null;
-    if (!isset($in->rid) || !is_string($in->rid) || $in->rid === '')
+    $rid = mel_in_rid($in);
+    if ($rid === '')
     {
         mel_log('menu: no rid, nothing');
         return null;
     }
-    if (!$st || $in->rid !== $st['rid'])
+    if (!$st || $rid !== $st['rid'])
     {
         mel_log('menu: list outdated');
         return mel_list_gone($in);

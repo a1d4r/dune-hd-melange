@@ -1176,10 +1176,10 @@ function mel_info_window($st, $n, $pages, $page)
 function mel_info_folder_view($media_url, $sel_state = null)
 {
     $st = Mel::$state;
-    if (!$st || !preg_match('/^info:([0-9a-f]+):([0-9]+)$/D', $media_url, $m) || $m[1] !== $st['rid'] ||
-        !isset($st['rows'][intval($m[2])]))
+    $u = mel_list_url($media_url);
+    if (!$st || $u[0] !== $st['rid'] || $u[1] < 0 || !isset($st['rows'][$u[1]]))
         return mel_lines_view(array(mel_expired_item()));
-    $n = intval($m[2]);
+    $n = $u[1];
     $pages = mel_info_pages($st, $n);
     $page = mel_info_page($sel_state, count($pages));
     $np = strval(count($pages));

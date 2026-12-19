@@ -166,7 +166,7 @@ function mel_list_rec_get($rid)
  */
 function mel_list_gone($in)
 {
-    $rid = isset($in->rid) && is_string($in->rid) ? $in->rid : '';
+    $rid = mel_in_rid($in);
     $k = $rid !== '' ? mel_list_rec_get($rid) : null;
     if (!$k)
         return mel_error('err_list_expired');
@@ -186,7 +186,8 @@ function mel_list_gone($in)
  */
 function mel_list_gone_key($in)
 {
-    if (isset($in->rid) && is_string($in->rid) && preg_match('/^[0-9a-f]{12}$/D', $in->rid))
+    $rid = mel_in_rid($in);
+    if ($rid !== '' && preg_match('/^[0-9a-f]{12}$/D', $rid))
         return mel_list_gone($in);
     mel_log('list: not live, no rid of a screen, nothing');
     return null;
@@ -205,7 +206,7 @@ function mel_list_gone_key($in)
  */
 function mel_list_reopen($in)
 {
-    $rid = isset($in->rid) && is_string($in->rid) ? $in->rid : '';
+    $rid = mel_in_rid($in);
     $k = $rid !== '' ? mel_list_rec_get($rid) : null;
     if (!$k)
     {
@@ -367,6 +368,31 @@ function mel_mem_limit()
         (float) $m[1] * $mul[strtoupper($m[2])] : 0.0;
 }
 
+// The rid of the list screen in input $in: the string of $in->rid, '' none (not set, not a string).
+/**
+ * @param stdClass $in
+ * @return string
+ */
+function mel_in_rid($in)
+{
+    return isset($in->rid) && is_string($in->rid) ? $in->rid : '';
+}
+
+// The media_url $url of a list screen, "streams:<rid>" or "info:<rid>:<row>" -> array(rid, row): the row of INFO, -1
+// for streams; array('', -1) for any other address.
+/**
+ * @param string $url
+ * @return array{string, int}
+ */
+function mel_list_url($url)
+{
+    if (!preg_match('/^(?:streams:([0-9a-f]+)|info:([0-9a-f]+):([0-9]+))$/D', $url, $m))
+        return array('', -1);
+    if (strncmp($url, 'streams:', 8) === 0)
+        return array($m[1], -1);
+    return array($m[2], intval($m[3]));
+}
+
 // The list of the screen of input $in of operation $op made live (mel_list_take), before anything reads Mel::$state
 // (mel_op_of_screen: the pair of profiles of that list): get_folder_view of "streams:<rid>" or "info:<rid>:<row>", an
 // own input of a list screen (mel_gc_own) and the returns to it - finish of the player, gc_chosen and lp_chosen of the
@@ -382,11 +408,17 @@ function mel_list_in($op, $in)
 {
     if (!MelLists::$lists)
         return;
-    $url = isset($in->media_url) && is_string($in->media_url) ? $in->media_url : '';
     $c = isset($in->control_id) ? $in->control_id : '';
-    if ($op === PLUGIN_OP_GET_FOLDER_VIEW && preg_match('/^(?:streams:([0-9a-f]+)|info:([0-9a-f]+):[0-9]+)$/D', $url, $m))
-        mel_list_take($m[1] !== '' ? $m[1] : $m[2]);
-    else if ($op === PLUGIN_OP_HANDLE_USER_INPUT && isset($in->rid) && is_string($in->rid) &&
-        (in_array($c, mel_gc_own(), true) || in_array($c, array('finish', 'gc_chosen', 'lp_chosen'), true)))
-        mel_list_take($in->rid);
+    if ($op === PLUGIN_OP_GET_FOLDER_VIEW)
+    {
+        $u = mel_list_url(isset($in->media_url) && is_string($in->media_url) ? $in->media_url : '');
+        if ($u[0] !== '')
+            mel_list_take($u[0]);
+    }
+    else if ($op === PLUGIN_OP_HANDLE_USER_INPUT)
+    {
+        $rid = mel_in_rid($in);
+        if ($rid !== '' && (in_array($c, mel_gc_own(), true) || in_array($c, array('finish', 'gc_chosen', 'lp_chosen'), true)))
+            mel_list_take($rid);
+    }
 }

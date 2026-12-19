@@ -413,9 +413,10 @@ function mel_fb_tick($in)
  */
 function mel_fb_kit_params($in)
 {
-    if (!is_string($in->rid))
+    $rid = mel_in_rid($in);
+    if ($rid === '')
         return null;
-    $done = mel_wt_done($in->rid);
+    $done = mel_wt_done($rid);
     return $done && is_array($done['data']) ? mel_fb_params((object) $done['data']) : null;
 }
 

@@ -2833,7 +2833,7 @@ function mel_scr_under($in, $control)
     if (strpos($control, 'card_') === 0)
         $o = in_array($control, mel_oc_own(), true) ? mel_catv_in($in, 'c') : '';
     else
-        $o = in_array($control, mel_gc_own(), true) && isset($in->rid) && is_string($in->rid) ? $in->rid : '';
+        $o = in_array($control, mel_gc_own(), true) ? mel_in_rid($in) : '';
     if ($o === '' || !mel_ovl_open_on($o, 'wt'))
         return false;
     mel_log("kit overlay: $control of the screen under its wait, none");
