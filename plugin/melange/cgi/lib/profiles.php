@@ -36,14 +36,10 @@ function mel_cgi_profile_gone()
     return mel_cgi_l('Источник удалён в другой вкладке — обновите страницу', 'The source was deleted in another tab: reload the page');
 }
 
-// The kind of profile $p in the words of the page: Debrid, Торренты, Свой конфиг, Lampac.
+// The kind of profile $p in the words of the page: mel_profile_kind and mel_profile_word in the language of the page.
 function mel_cgi_profile_word($p)
 {
-    if (isset($p['lampac_url']))
-        return 'Lampac';
-    if (isset($p['url']))
-        return mel_cgi_l('Свой конфиг', 'Own config');
-    return isset($p['mode']) && $p['mode'] === MEL_MODE_P2P ? mel_cgi_mode_p2p() : 'Debrid';
+    return mel_profile_word(mel_profile_kind($p), mel_cgi_lang() === 'ru');
 }
 
 // The name of a new profile of the kind of $p (mel_profile_of of the settings, a profile) among the profiles of the

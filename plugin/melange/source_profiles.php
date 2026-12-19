@@ -476,7 +476,8 @@ function mel_profile_tag($i, $p)
 {
     if ($i < 0 || !$p)
         return 'none';
-    return ($i + 1) . ' (' . (isset($p['mode']) ? "made {$p['mode']}" : mel_profile_kind($p)) . ')';
+    $kind = mel_profile_kind($p);
+    return ($i + 1) . ' (' . ($kind === 'debrid' || $kind === 'p2p' ? "made $kind" : $kind) . ')';
 }
 
 // The name of a new profile among those of the settings $s: the word $w of its kind, with a number from 2 while taken.
@@ -494,15 +495,17 @@ function mel_profile_free_name($s, $w)
 }
 
 // The word of the kind $kind of mel_profile_kind for the name of a new profile in the language of the Dune (the
-// migration, the quick setup; src_kind_* of the translations, mel_cgi_profile_word of the page): the plugin and the
-// page give a profile of the migration one name, so one id (mel_profile_id_of).
+// migration, the quick setup; src_kind_* of the translations) or, $ru given (the page: its language), in that one:
+// the plugin and the page give a profile of one kind one name, so one id (mel_profile_id_of).
 /**
  * @param string $kind
+ * @param bool|null $ru
  * @return string
  */
-function mel_profile_word($kind)
+function mel_profile_word($kind, $ru = null)
 {
-    $ru = mel_dune_lang() === 'ru';
+    if ($ru === null)
+        $ru = mel_dune_lang() === 'ru';
     $w = array('debrid' => 'Debrid', 'p2p' => $ru ? 'Торренты' : 'Torrents', 'own' => $ru ? 'Свой конфиг' : 'Own config',
         'lampac' => 'Lampac');
     return isset($w[$kind]) ? $w[$kind] : 'Debrid';
