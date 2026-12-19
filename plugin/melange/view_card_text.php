@@ -5,8 +5,8 @@
 // (mel_oc_text_open), its keys (mel_oc_text_input). The window is MelKit::text_box in the overlay of the screen
 // (kit_ovl.php), the shade of the record of the screen (dim_strong, mel_oc_scr_of).
 // Needs view_card.php (MelOc, mel_oc_scr_of), view_card_series.php (mel_oc_ep), view_card_series_kit.php
-// (mel_oc_ep_title, mel_oc_ep_line, mel_oc_c1_block), view_card_rows_kit.php (mel_oc_desc, mel_oc_ri_tile),
-// card_meta.php (mel_cm_ep_full), view_catalog.php (mel_catv_c1), playback.php (mel_se), kit.php, kit_ovl.php,
+// (mel_oc_ep_title, mel_oc_ep_line, mel_oc_c1_block), view_card_rows_kit.php (mel_oc_desc, mel_oc_ri_tile,
+// mel_oc_ri_c1), card_meta.php (mel_cm_ep_full), playback.php (mel_se), kit.php, kit_ovl.php,
 // gcomps.php, main.php.
 // PHP 5.3.6, firmware API only. Types in the PHPDoc: phpstan-types.neon of the repository.
 
@@ -35,7 +35,7 @@ function mel_oc_text_on($c, $l, $pos)
     $p = mel_oc_ri_tile($c, $l, $pos);
     if ($p)
     {
-        $d = mel_catv_c1($p, $c['ui']);
+        $d = mel_oc_ri_c1($p, $c['ui']);
         $f = MelKit::facts('ri_facts', $d);
         return array('kind' => $p['type'] === 'series' ? 'series' : 'movie', 'title' => mel_clean($p['name']),
             'facts' => MelKit::facts_text($d), 'text' => $p['description'], 'cut' => !empty($f['cut']), 'poster' => $p['id']);
