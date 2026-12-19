@@ -23,7 +23,8 @@ class MelKit extends MelKitBuild
     // the icon (MEL_K_ICON_DIALOG, in a column that wide, its strokes from MEL_K_DIALOG_PAD -MEL_K_ICON_GAP_DIALOG- the
     // title, on the centre of the
     // capitals of its first line; the rhythm goes by the title, the icon stands over it, as r6) -s- the text {id}_text
-    // (MEL_K_PX_DESCRIPTION, text 2, 3 lines a step MEL_K_STEP_DIALOG_TEXT) -m- the buttons {id}_b0, {id}_b1, …
+    // (MEL_K_PX_DESCRIPTION, text 2, 3 lines a step MEL_K_STEP_DIALOG_TEXT; with a tip 4 lines at most: the text 2,
+    // the tip 2) -m- the buttons {id}_b0, {id}_b1, …
     // (button, MEL_K_DIALOG_BTN_GAP apart, from MEL_K_DIALOG_PAD) -l- the bottom of the window (no buttons: -m-). The text and what
     // follows it start where the title does. A line of buttons wider than the window: the window wider, up to
     // MEL_K_DIALOG_W_MAX (the title and the text with it); wider still, the buttons that do not fit on a second line,
@@ -35,7 +36,9 @@ class MelKit extends MelKitBuild
     //   title, text  the text '' or none: no block;
     //   tip      set ('' too): the text and its tip, two paragraphs (owner 30.11.2026, frames B) - the text a reason in 2
     //            lines at most, the tip ('' none) on a line of its own, whole: the window wider for it, up to
-    //            MEL_K_DIALOG_W_MAX (cut there); none: the text alone, 3 lines;
+    //            MEL_K_DIALOG_W_MAX; wider than that, the tip in 2 lines at that width (a list of non-empty parts
+    //            between commas, each with its comma in the line, breaks between its parts; any other text wraps by
+    //            words; cut with «…» on the second when 2 lines are not enough); none: the text alone, 3 lines;
     //   buttons  list of array('label', 'icon' (k_icon_*, '' none), 'state' ('' or focus, see button)); 3 at most
     //            (more: logged once, the first 3); none: no line of buttons.
     // Every block is a group of its id, the head and the text as wide as the content: a key or a tick changes a block
@@ -57,7 +60,25 @@ class MelKit extends MelKitBuild
         {
             $text = self::wrap(mel_clean(self::utf8($text)), $px, MEL_K_FACE_REGULAR, $f['tw'], 2);
             if ($tip !== '')
-                $text[] = $tip;
+            {
+                if (self::w($tip, $px, MEL_K_FACE_REGULAR) <= $f['tw'])
+                    $text[] = $tip;
+                else
+                {
+                    // A list of non-empty names between commas (the add-ons that gave no video) breaks between its
+                    // parts, each whole, and only when it is that list (no empty part, no " · ") and every part
+                    // fits the line with the comma wrap_groups reserves after it (the last without); any other
+                    // text wraps by words.
+                    $parts = explode(', ', $tip);
+                    $whole = strpos($tip, " \xC2\xB7 ") === false;
+                    foreach ($parts as $i => $part)
+                        $whole = $whole && $part !== '' && self::w($part . ($i < count($parts) - 1 ? ',' : ''), $px,
+                            MEL_K_FACE_REGULAR) <= $f['tw'];
+                    $text = array_merge($text, $whole ?
+                        self::wrap_groups($tip, $px, MEL_K_FACE_REGULAR, $f['tw'], 2) :
+                        self::wrap($tip, $px, MEL_K_FACE_REGULAR, $f['tw'], 2));
+                }
+            }
         }
         if ($text !== '' && $text !== array())
         {

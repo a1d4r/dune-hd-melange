@@ -862,10 +862,8 @@ function mel_lpv_state_box($icon, $title, $how, $id)
     $texts = array(MelKit::text($title, MEL_K_PX_STATUS_TITLE, MEL_K_C_TEXT1, array('w' => $tw)));
     if ($how !== '')
         $texts[] = MelKit::text($how, MEL_K_PX_DESCRIPTION, MEL_K_C_TEXT2, array('w' => $tw));
-    // The row goes by its texts: its line is that of the title, the icon on it.
-    return MelKit::row(array(MelKit::icon_slot($icon, MEL_K_ICON_PAGE, MEL_K_C_TEXT2),
-        MelKit::stack($texts, 's', "$id texts", array('align' => 'fill', 'w' => $tw))), MEL_K_ICON_GAP_PAGE, $id,
-        array('by_text' => true));
+    // The row goes by its texts: its line is that of the title, the icon on it (MelKit::icon_texts).
+    return MelKit::icon_texts($icon, MEL_K_ICON_PAGE, MEL_K_C_TEXT2, '', $texts, 's', $tw, $id, "$id texts");
 }
 
 // A colour key of the online list $st, lines $L, is there at place $at, one for the three places. $key: 'red' the

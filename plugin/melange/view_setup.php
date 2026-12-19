@@ -457,11 +457,9 @@ function mel_setup_screen($v)
             array('w' => $nw)));
     }
     // The texts start on one line whatever the icon (and with none): after its place, not after its strokes.
-    $icon = MelKit::icon_slot($str['icon'], MEL_K_ICON_SETUP_STATUS, MelKit::tone_color('setup tone', $str['tone']));
-    // The row goes by its texts: its line is that of the title, its top and bottom those of the stack.
-    $col = array(MelKit::row(array(MelKit::group("{$p}_icon", $icon),
-        MelKit::stack($texts, $tg, 'setup', array('align' => 'fill', 'w' => $tw))), MEL_K_ICON_GAP_PAGE, 'setup status',
-        array('by_text' => true)));
+    // The row goes by its texts: its line is that of the title, its top and bottom those of the stack (MelKit::icon_texts).
+    $col = array(MelKit::icon_texts($str['icon'], MEL_K_ICON_SETUP_STATUS, MelKit::tone_color('setup tone',
+        $str['tone']), "{$p}_icon", $texts, $tg, $tw, 'setup status', 'setup'));
     $cg = array();
     $bs = isset($v['buttons']) && is_array($v['buttons']) ? array_values($v['buttons']) : array();
     foreach ($bs as $i => $b)
