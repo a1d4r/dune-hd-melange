@@ -930,11 +930,7 @@ function mel_coll_foldable($sort, $chips, $q)
 function mel_coll_fold()
 {
     if (MelColl::$fold === null)
-    {
-        $f = mel_data_dir() . '/' . MEL_COLL_FOLD_FILE;
-        MelColl::$fold = !(mel_data_dir() !== '' && is_file($f) &&
-            trim((string) @file_get_contents($f, false, null, 0, 16), MEL_TRIM) === 'parts');
-    }
+        MelColl::$fold = mel_data_word(MEL_COLL_FOLD_FILE) !== 'parts';
     return MelColl::$fold;
 }
 
@@ -946,7 +942,7 @@ function mel_coll_fold()
 function mel_coll_fold_set($on)
 {
     MelColl::$fold = $on;
-    return mel_data_dir() !== '' && mel_write_file(mel_data_dir() . '/' . MEL_COLL_FOLD_FILE, $on ? 'one' : 'parts');
+    return mel_data_put(MEL_COLL_FOLD_FILE, $on ? 'one' : 'parts');
 }
 
 // The next part of the franchise $c ("c:<c_id>") of the view $v (mel_coll_view) to watch: the first by year not
