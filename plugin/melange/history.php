@@ -377,18 +377,20 @@ function mel_wh_movie_visit($w, $dune_id, &$acc)
 // The latest record of episode S$q E$e (the season as asked) of the series of card $hid, of any supplier or a local
 // file, as mel_wh_movie_last -> array(pos, len, uid, end), null for none. $fix: the episodes of the files of the
 // library by their hashes (mel_wh_fix_se, mel_lib_ep_hashes); null: the index is read when a native record of a
-// library file is met (none: not read, mel_wh_place: B11) and such a record takes its episode by the file; else our
-// records and the others by their S/E as they are.
+// library file is met (none: not read, mel_wh_place: B11) and such a record takes its episode by the file - by the
+// numbering of the card $mv when given (mel_lib_mv_eps, as on the disk), else by the index as it is
+// (mel_lib_ep_hashes); else our records and the others by their S/E as they are.
 /**
  * @param string $hid
  * @param int $q
  * @param int $e
  * @param array<string, array{int, int}|string>|null $fix
+ * @param MelMovie|null $mv
  * @return array{float, float, string, int}|null
  */
-function mel_wh_ep_last($hid, $q, $e, $fix = array())
+function mel_wh_ep_last($hid, $q, $e, $fix = array(), $mv = null)
 {
-    $found = mel_wh_find('history: episode', 'mel_wh_ep_visit', array($hid, $q, $e, $fix));
+    $found = mel_wh_find('history: episode', 'mel_wh_ep_visit', array($hid, $q, $e, $fix, $mv));
     if (!$found)
         return null;
     list(, , $pos, $len, $uid) = mel_wh_rec($found[0]);
@@ -397,7 +399,7 @@ function mel_wh_ep_last($hid, $q, $e, $fix = array())
 
 /**
  * @param mixed $w
- * @param array{string, int, int, array<string, array{int, int}|string>|null} $arg
+ * @param array{string, int, int, array<string, array{int, int}|string>|null, MelMovie|null} $arg
  * @param list<stdClass> $acc
  * @return bool
  */
@@ -406,7 +408,15 @@ function mel_wh_ep_visit($w, &$arg, &$acc)
     if (!mel_wh_match($w, $arg[0]))
         return false;
     if ($arg[3] === null && mel_wh_is_lib($w))
-        $arg[3] = mel_lib_ep_hashes($arg[0]);
+    {
+        if ($arg[4] !== null)
+        {
+            $eps = mel_lib_mv_eps($arg[4], $arg[0]);
+            $arg[3] = $eps[1];
+        }
+        else
+            $arg[3] = mel_lib_ep_hashes($arg[0]);
+    }
     $w = mel_wh_fix_se($w, $arg[3] === null ? array() : $arg[3]);
     if (!$w)
         return false;
@@ -426,21 +436,23 @@ function mel_wh_ep_visit($w, &$arg, &$acc)
 // position (watched again). The start: 0 when that record is of $key itself (the player offers "Continue" for its uid),
 // else the place.
 // -> array(the start in s, the place in s, the rest of the uid of that record when it is one of ours of this movie or
-// episode of the card ('' another; null no record), why watched: '' not, 'by position', 'marked').
+// episode of the card ('' another; null no record), why watched: '' not, 'by position', 'marked'). $mv: the card
+// whose numbering filters the episode files of the library when $fix is null (mel_lib_mv_eps, as on the disk).
 /**
  * @param string $hid
  * @param int $q
  * @param int $e
  * @param string $key
  * @param array<string, array{int, int}|string>|null $fix
+ * @param MelMovie|null $mv
  * @return array{int, int, string|null, string}
  */
-function mel_wh_place($hid, $q, $e, $key, $fix = null)
+function mel_wh_place($hid, $q, $e, $key, $fix = null, $mv = null)
 {
     $ep = $e >= 1;
     if (!$ep)
         $q = $e = -1;
-    $any = $ep ? mel_wh_ep_last($hid, $q, $e, $fix) : mel_wh_movie_last($hid);
+    $any = $ep ? mel_wh_ep_last($hid, $q, $e, $fix, $mv) : mel_wh_movie_last($hid);
     if (!$any)
         return array(0, 0, null, '');
     $set = mel_wh_marked_set();

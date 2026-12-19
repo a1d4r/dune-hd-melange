@@ -403,7 +403,7 @@ function mel_place($st, $key)
         return 0;
     $s = $st['s'];
     $e = $st['e'];
-    list($start, $pos, $last, $why) = mel_wh_place($id, $s, $e, $key);
+    list($start, $pos, $last, $why) = mel_wh_place($id, $s, $e, $key, null, $st['movie']);
     if ($last === null)
         $of = 'no record';
     else if ($last === '')
