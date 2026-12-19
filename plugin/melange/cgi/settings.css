@@ -15,7 +15,7 @@ h2{font-size:22px;font-weight:500;margin:2px 0 6px}
 .scr:target,#home{display:block}
 .scr:target~#home{display:none}
 .vh{position:fixed;top:0;left:0;width:1px;height:1px;margin:0;opacity:0;pointer-events:none}
-#wd:checked~* .xp,#wd:checked~* .xo,#wp:checked~* .xd,#wp:checked~* .xo,#wo:checked~* .xd,#wo:checked~* .xp,#wo:checked~* .xm,#wp:checked~* .xt,#ntdeny:checked~* .xa,#ntallow:checked~* .xn,#wd:checked~#ntdeny:checked~#home .xh,#wo:checked~#ntdeny:checked~#home .xh,#wd:checked~* .xl,#wp:checked~* .xl,#wo:checked~* .xl,#wl:checked~* .xd,#wl:checked~* .xp,#wl:checked~* .xo,#wl:checked~* .xm,#wl:checked~* .xr{display:none}
+#wd:checked~* .xp,#wd:checked~* .xo,#wp:checked~* .xd,#wp:checked~* .xo,#wo:checked~* .xd,#wo:checked~* .xp,#wo:checked~* .xm,#wp:checked~* .xt,#ntdeny:checked~* .xa,#ntallow:checked~* .xn,#wd:checked~#ntdeny:checked~#home .xh,#wo:checked~#ntdeny:checked~#home .xh,#wl:checked~#ntdeny:checked~#home .xh,#wd:checked~* .xl,#wp:checked~* .xl,#wo:checked~* .xl,#wl:checked~* .xd,#wl:checked~* .xp,#wl:checked~* .xo,#wl:checked~* .xm,#wl:checked~* .xr{display:none}
 .back{display:inline-block;padding:8px 0;margin:0 0 4px;color:var(--acc);text-decoration:none}
 .list{background:var(--surf);border-radius:14px;overflow:hidden}
 #pea{margin:16px 0 0}

@@ -30,7 +30,7 @@ const GROUPS: readonly (readonly [string, keyof Texts])[] = [
 const SCREEN = "#rows";
 // Keys in the field: no key has a space (mel_cat_row).
 const SEPARATOR = " ";
-export type Tab = CatRow["tab"];
+type Tab = CatRow["tab"];
 // The parts of the screen, as the tabs of the catalog; in the field the keys of movies go first.
 const TABS: readonly Tab[] = ["movie", "series"];
 

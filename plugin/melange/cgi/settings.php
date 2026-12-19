@@ -115,7 +115,7 @@
 // the form: xd, xp, xo, xl - Debrid, Торренты, the own config, Lampac; xm - both made (Debrid or Торренты);
 // xr - not Lampac; xt - not Торренты (of the cards of "No torrents" on #adv too); xa - not with "No torrents"
 // (hidden with it); xn - only with it; xh - hidden with "No torrents" in effect (#home: TorrServer and downloads,
-// Debrid or the own config).
+// Debrid, the own config or Lampac).
 
 require dirname(dirname(__FILE__)) . '/common.php';
 require dirname(dirname(__FILE__)) . '/net.php';

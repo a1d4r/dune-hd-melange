@@ -9,12 +9,39 @@ import { cleanup, FIXTURES, open } from "./harness";
 afterEach(cleanup);
 
 // The selectors of the rule of settings.css with this one, to ask the page itself what the CSS does.
-const CSS = readFileSync(import.meta.dir + "/../../cgi/settings.css", "utf8").split("\n");
+const CSS_TEXT = readFileSync(import.meta.dir + "/../../cgi/settings.css", "utf8");
+const CSS = CSS_TEXT.split("\n");
 const cssRule = (selector: string): string[] => CSS.find((line) => line.includes(selector))!.replace(/\{.*/, "").split(",");
 const HIDES = cssRule("#ntdeny:checked~* .xa");
 const HOME_LIST = CSS.find((line) => line.startsWith("#home .list{"))!;
 const HOME_ROW = CSS.find((line) => line.startsWith("#home .row{"))!;
 const HOME_ROW_SEL = cssRule("#home .row");
+// settings.css parsed into rules: selectors and declarations (one rule a line; the dark theme line has a nested rule too).
+const CSS_RULES: { selectors: string[]; declarations: Record<string, string> }[] = [];
+{
+  const rule = /([^{}]+)\{([^{}]*)\}/g;
+  let match: RegExpExecArray | null;
+  while ((match = rule.exec(CSS_TEXT))) {
+    const declarations: Record<string, string> = {};
+    for (const part of match[2]!.split(";")) {
+      const at = part.indexOf(":");
+      if (at > 0) declarations[part.slice(0, at).trim()] = part.slice(at + 1).trim();
+    }
+    CSS_RULES.push({ selectors: match[1]!.split(",").map((selector) => selector.trim()), declarations });
+  }
+}
+// The last value of declaration $property of the rule with selector $selector; undefined - none.
+const cssValue = (selector: string, property: string): string | undefined => {
+  let value: string | undefined;
+  for (const rule of CSS_RULES)
+    if (rule.selectors.includes(selector) && property in rule.declarations) value = rule.declarations[property];
+  return value;
+};
+
+// The line of the first row of #home is a box-shadow above it, clipped by the list: .list (or #home .list) must hide the overflow.
+test("the CSS: the list clips the line above the first row (.list has overflow:hidden)", () => {
+  expect(cssValue("#home .list", "overflow") ?? cssValue(".list", "overflow")).toBe("hidden");
+});
 
 // The texts with placeholders, as the script replaces them in order; the others have none.
 const PLACEHOLDERS: Partial<Record<keyof Texts, string[]>> = {
@@ -339,6 +366,8 @@ describe.each([...FIXTURES])("%s", (name) => {
     ["wd", "ntdeny"],
     ["wo", "ntallow"],
     ["wo", "ntdeny"],
+    ["wl", "ntallow"],
+    ["wl", "ntdeny"],
     ["wp", "ntallow"],
     ["wp", "ntdeny"],
   ])("the lines of the main screen with %s and %s", (watch, answer) => {

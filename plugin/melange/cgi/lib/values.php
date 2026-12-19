@@ -72,6 +72,9 @@ function mel_cgi_posted()
     // A raw one as typed (the own JacRed: mel_jacred_own trims it).
     foreach ($f as $k => $x)
         $v[$k] = isset($x['raw']) ? mel_cgi_param($_POST, $x['name']) : trim(mel_cgi_param($_POST, $x['name']), MEL_TRIM);
+    // A page opened before the update posted "off" for "No torrents" (now "deny"): the same answer.
+    if ($v['no_torrents'] === 'off')
+        $v['no_torrents'] = 'deny';
     // The answer of 0.43.0 (watch): the source and the mode by it; the own
     // config and Lampac (v2: its fields, mel_cgi_check_values) keep the stored mode. None (a form of 0.42 or older) or
     // another one (an error, mel_cgi_check_values): source and aio_mode as posted.
