@@ -481,8 +481,12 @@ function mel_movie($in)
     $tmdb = mel_str($m, $series ? 'tmdbtv_id' : 'tmdb_id');
     if (preg_match('/^[0-9]{1,10}$/D', $tmdb))
         $mv['tmdb'] = $tmdb;
+    // A card of the Dune of no IMDb: that of its pair (mel_movie_pair).
+    if ($mv['imdb'] === '' && $mv['dune_id'] !== '' && !(isset($m['aio_own_card']) && $m['aio_own_card'] === true))
+        $mv = mel_movie_pair($mv);
     // An IMDb the catalog matched (TMDB knows none; owner 21.11.2026): the releases by that TMDB (mel_rel_id). Only of a
-    // list of Melange (aio_rel_tmdb: the own card, mel_oc_watch_in); a card of the Dune - by IMDb.
+    // list of Melange (aio_rel_tmdb: the own card, mel_oc_watch_in); a card of the Dune - by IMDb (of its pair: as
+    // mel_movie_pair says).
     if ($mv['imdb'] !== '' && isset($mv['tmdb']) && isset($m['aio_rel_tmdb']) && $m['aio_rel_tmdb'] === true)
     {
         $mv['rel_tmdb'] = true;
@@ -496,6 +500,36 @@ function mel_movie($in)
     // серию") and the English title of its tile (mel_oc_watch_in).
     $mv['cin'] = array();
     return mel_movie_opt($m, 'aio_', 'aio_en_title', $mv, true);
+}
+
+// Card $mv of the Dune with no IMDb in movie_str (TMDB knows none: "Continue watching" of the shell) -> its IMDb that of
+// the pair of the card (links.php: played from the own card, its meta, a tile), no request (owner 20.12.2026: not
+// tmdb:, its text search finds other titles); not imdb_no (the meta of the TMDB of the pair had another one: a part of
+// an anthology), no pair - none, as before. An IMDb the catalog matched (rel_tmdb, mel_rel_id) as the own card with no
+// meta has it (mel_oc_watch_in, mel_cat_rel_tmdb): of the tile kept of that IMDb (of the meta in memory, a row in
+// memory, else cp_meta.json), of the TMDB of movie_str; no tile - by the IMDb.
+/**
+ * @param MelMovie $mv
+ * @return MelMovie
+ */
+function mel_movie_pair($mv)
+{
+    $links = mel_pg_links();
+    $imdb = isset($links[$mv['dune_id']]['imdb']) ? $links[$mv['dune_id']]['imdb'] : '';
+    unset($links);
+    if ($imdb === '')
+        return $mv;
+    $mv['imdb'] = $imdb;
+    $type = $mv['series'] ? 'series' : 'movie';
+    $t = mel_cpm_mem_noread($type, $imdb, '');
+    if (!$t)
+        $t = mel_cpm_tile($type, $imdb, '');
+    $rel = $t && isset($mv['tmdb']) && mel_cat_rel_tmdb($t) && $t['_tmdbId'] === $mv['tmdb'];
+    if ($rel)
+        $mv['rel_tmdb'] = true;
+    mel_log("movie: $imdb of the pair of the card of the Dune" . ($rel ? ", matched by the catalog: the releases by " .
+        "tmdb:{$mv['tmdb']}" : ($t ? '' : ', no tile of it')));
+    return $mv;
 }
 
 // The titles of card $mv a word of which is not one of a row not of the film (mel_fetch, mel_nm_word): its title, its
