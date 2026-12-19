@@ -504,7 +504,7 @@ function mel_dl_person($q)
 // its synchronous search at once, no pause; without q the empty screen.
 /**
  * @param MelDlLink $q
- * @return MelAction|null
+ * @return MelAction
  */
 function mel_dl_search($q)
 {
