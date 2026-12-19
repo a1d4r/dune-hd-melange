@@ -211,13 +211,10 @@ function mel_cgi_aio_keep($dir, $base, $mode, $c, $prof, $keys = array())
     if (!$p || !isset($p['base']) || $p['base'] !== $base || $p['mode'] !== $mode)
         return 'the source changed meanwhile, not kept';
     $x = $p['conf'];
-    if ($x && $cell && $cell['uuid'] === $x['uuid'])
+    if ($x && $cell && mel_profile_holder($s, $cell) === $k)
         $s = mel_settings_cell($s, $base, $mode, $c);
-    foreach ($s['profiles'] as $i => $q)
-    {
-        if ($x ? !empty($q['conf']) && $q['conf']['uuid'] === $x['uuid'] : $i === $k)
-            $s['profiles'][$i]['conf'] = $c;
-    }
+    $i = mel_profile_holder($s, $x);
+    $s['profiles'][$i >= 0 ? $i : $k]['conf'] = $c;
     $s['profiles'][$k] = array_merge($s['profiles'][$k], $keys);
     return mel_cgi_store($dir, $s);
 }
