@@ -8,8 +8,8 @@
 
 // --- The group "Не подтверждены": the lines of the screen over the rows.
 // "tier" in the names of the screen and the state (tier_open, mel_gc_tier_count, MelGcLv['t'], $tt['tier_*']) is this
-// group, mel_row_part 0: the rows of the tier and those not of the film (nm) alike; $r['tier'] of a row is the mark of
-// the server only.
+// group, mel_row_part 0: the rows of the tier and those not of the film (nm) alike; mel_row_tier($r) of a row is the
+// mark of the server only.
 
 // Whether lines $lv (mel_gc_lv) have no row of the main list (the rows of the group only, none at all too): the group
 // is then always unfolded (mel_gc_lv), ENTER on its line does nothing (mel_gc_fold), its card names no hint

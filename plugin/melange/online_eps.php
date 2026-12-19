@@ -555,8 +555,9 @@ function mel_lpv_eps_tick($in)
     if (!$st || !isset($in->rid) || $in->rid !== $st['rid'] || empty($st['lp_on']) || !isset($st['lp']))
     {
         mel_log('lampac: eps: a tick of no live list, the timer off');
-        if (isset($in->rid) && is_string($in->rid))
-            MelLpvEps::$off = $in->rid;
+        $rid = mel_in_rid($in);
+        if ($rid !== '')
+            MelLpvEps::$off = $rid;
         return null;
     }
     if (MelLpvEps::$play === $st['rid'])

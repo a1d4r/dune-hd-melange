@@ -112,7 +112,7 @@ function mel_conf_encode($v)
 // past the schema 4 do not get the tier - a new step of the migration is needed.
 function mel_conf_p2p_torznab()
 {
-    return array('https://aiostreams.kompotik.com');
+    return array(MEL_AIO_SERVER_MELANGE);
 }
 
 // The AIOStreams server $base has Torznab for P2P (one of mel_conf_p2p_torznab).
@@ -449,6 +449,19 @@ function mel_conf_step_dedup($u)
     return true;
 }
 
+// A preset of the template $x with instanceId $id, type $type, its options an object -> its options; else null.
+/**
+ * @param mixed $x
+ * @param string $id
+ * @param string $type
+ * @return object|null
+ */
+function mel_conf_preset_opts($x, $id, $type)
+{
+    return is_object($x) && isset($x->instanceId, $x->type, $x->options) && $x->instanceId === $id &&
+        $x->type === $type && is_object($x->options) ? $x->options : null;
+}
+
 // 2 (0.60.0): Torznab of JacRed (the preset melange) searches by the titles and
 // by IMDb (both) - query was the old value of the template; another one (auto,
 // both) is left as it is. Magnetio and the other presets: not touched.
@@ -461,11 +474,10 @@ function mel_conf_step_both($u)
     $ch = false;
     foreach (isset($u->presets) && is_array($u->presets) ? $u->presets : array() as $x)
     {
-        if (is_object($x) && isset($x->instanceId, $x->type, $x->options) && $x->instanceId === MEL_CONF_PRESET &&
-            $x->type === 'torznab' && is_object($x->options) && isset($x->options->searchMode) &&
-            $x->options->searchMode === 'query')
+        $o = mel_conf_preset_opts($x, MEL_CONF_PRESET, 'torznab');
+        if ($o !== null && isset($o->searchMode) && $o->searchMode === 'query')
         {
-            $x->options->searchMode = 'both';
+            $o->searchMode = 'both';
             $ch = true;
         }
     }
@@ -505,12 +517,12 @@ function mel_conf_step_library($u)
 // false too: turned off by hand; not an object) is not touched.
 /**
  * @param object $u
- * @param string $base
+ * @param array{base: string, mode: string} $ctx
  * @return bool
  */
-function mel_conf_step_tier($u, $base)
+function mel_conf_step_tier($u, $ctx)
 {
-    if (!mel_conf_has_torznab($base) || (isset($u->softMatching) &&
+    if (!mel_conf_has_torznab($ctx['base']) || (isset($u->softMatching) &&
         (!is_object($u->softMatching) || property_exists($u->softMatching, 'enabled'))))
         return false;
     mel_conf_soft_on($u);
@@ -522,22 +534,22 @@ function mel_conf_step_tier($u, $base)
 // one set by hand stays. Elsewhere the template keeps the address (mel_conf_template).
 /**
  * @param object $u
- * @param string $base
+ * @param array{base: string, mode: string} $ctx
  * @return bool
  */
-function mel_conf_step_comet($u, $base)
+function mel_conf_step_comet($u, $ctx)
 {
-    if ($base !== MEL_AIO_SERVER_MELANGE)
+    if ($ctx['base'] !== MEL_AIO_SERVER_MELANGE)
         return false;
     $ch = false;
     foreach (isset($u->presets) && is_array($u->presets) ? $u->presets : array() as $x)
     {
-        if (is_object($x) && isset($x->instanceId, $x->type, $x->options) && $x->instanceId === 'comet' &&
-            $x->type === 'comet' && is_object($x->options) && isset($x->options->url) && is_string($x->options->url) &&
+        $o = mel_conf_preset_opts($x, 'comet', 'comet');
+        if ($o !== null && isset($o->url) && is_string($o->url) &&
             // The address of the template before this migration; frozen, not to follow MEL_CONF_COMET_URL.
-            rtrim($x->options->url, '/') === 'https://cometfortheweebs.midnightignite.me')
+            rtrim($o->url, '/') === 'https://cometfortheweebs.midnightignite.me')
         {
-            unset($x->options->url);
+            unset($o->url);
             $ch = true;
         }
     }
@@ -545,20 +557,21 @@ function mel_conf_step_comet($u, $base)
 }
 
 // The migrations after the schema $from applied to $u in place (a config of
-// the server $base) -> the names of those that changed it (as
-// mel_conf_migrations names them), none: $u as it was.
+// the server $ctx['base'] in the mode $ctx['mode']; one context for every step)
+// -> the names of those that changed it (as mel_conf_migrations names them),
+// none: $u as it was.
 /**
  * @param object $u
  * @param int $from
- * @param string $base
+ * @param array{base: string, mode: string} $ctx
  * @return list<string>
  */
-function mel_conf_migrate_apply($u, $from, $base)
+function mel_conf_migrate_apply($u, $from, $ctx)
 {
     $done = array();
     foreach (mel_conf_migrations() as $n => $name)
     {
-        if ($n > $from && call_user_func('mel_conf_step_' . $name, $u, $base))
+        if ($n > $from && call_user_func('mel_conf_step_' . $name, $u, $ctx))
             $done[] = $name;
     }
     return $done;
@@ -689,7 +702,7 @@ function mel_conf_migrate($base, $mode, $conf, $from, $req, $mask)
     $line = 'get ' . mel_conf_mig_res($r, $mask);
     if (!$u)
         return array(mel_conf_mig_class($r), $line);
-    $done = mel_conf_migrate_apply($u, $from, $base);
+    $done = mel_conf_migrate_apply($u, $from, array('base' => $base, 'mode' => $mode));
     if (!$done)
         return array('done', "$line, nothing to change");
     $line .= ', ' . implode(', ', $done);
