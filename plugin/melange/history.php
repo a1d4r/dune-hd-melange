@@ -392,6 +392,51 @@ function mel_wh_ep_last($hid, $q, $e, $fix = array())
     return $len > 0 ? array(max(0.0, $pos), $len, $uid, mel_wh_end($found[0])) : null;
 }
 
+// Latest episode record of S$q E$e of card $hid as mel_wh_ep_last, for a start chosen in a list (mel_wh_place): a
+// native record of a file of the media library (video_id "hash:<hash>", mel_wh_fix_se: its own S/E may be another,
+// B11) takes its episode by the index (mel_lib_ep_hashes) - the index is read only when such a record is met (none:
+// not read); our records and the others by their S/E as they are.
+/**
+ * @param string $hid
+ * @param int $q
+ * @param int $e
+ * @return array{float, float, string, int}|null
+ */
+function mel_wh_ep_last_lib($hid, $q, $e)
+{
+    $found = mel_wh_find('history: episode', 'mel_wh_ep_lib_visit', array($hid, $q, $e, null));
+    if (!$found)
+        return null;
+    list(, , $pos, $len, $uid) = mel_wh_rec($found[0]);
+    return $len > 0 ? array(max(0.0, $pos), $len, $uid, mel_wh_end($found[0])) : null;
+}
+
+/**
+ * @param mixed $w
+ * @param array{string, int, int, array<string, array{int, int}|string>|null} $arg
+ * @param list<stdClass> $acc
+ * @return bool
+ */
+function mel_wh_ep_lib_visit($w, &$arg, &$acc)
+{
+    if (!mel_wh_match($w, $arg[0]))
+        return false;
+    if ($arg[3] === null && isset($w->video_id) && is_string($w->video_id) &&
+        strncmp($w->video_id, 'hash:', 5) === 0)
+    {
+        $uid = isset($w->uid) && is_string($w->uid) ? $w->uid : (isset($w->url) && is_string($w->url) ? $w->url : '');
+        if (strpos($uid, MEL_SUP_ID . ':') !== 0)
+            $arg[3] = mel_lib_ep_hashes($arg[0]);
+    }
+    $w = mel_wh_fix_se($w, $arg[3] === null ? array() : $arg[3]);
+    if (!$w)
+        return false;
+    list($s, $e) = mel_wh_rec($w);
+    if ($s === $arg[1] && $e === $arg[2])
+        $acc[] = $w;
+    return (bool)$acc;
+}
+
 /**
  * @param mixed $w
  * @param array{string, int, int, array<string, array{int, int}|string>} $arg
@@ -412,10 +457,11 @@ function mel_wh_ep_visit($w, $arg, &$acc)
 // The place a start of the movie of card $hid, or of its episode S$q E$e ($e >= 1, the season as asked; else the movie),
 // of key $key (the rest of the uid of what starts: an infoHash, nf-…, lp-…, lib-…; '' none) takes. One rule for a copy on
 // the disk (mel_lib_place) and the starts chosen in a list (mel_place). The place: the position of the latest record of
-// any supplier or a local file (mel_wh_movie_last, mel_wh_ep_last by the files $fix); 0 when it is watched - by position
-// (mel_wh_full) or by a mark newer than its end: of the movie (watched_movies.txt), of the episode by the own card
-// (mel_wh_mark_uid) or of the uid of that record (watched_files.txt); a record newer than the mark - its position (watched
-// again). The start: 0 when that record is of $key itself (the player offers "Continue" for its uid), else the place.
+// any supplier or a local file (mel_wh_movie_last, mel_wh_ep_last by the files $fix, or mel_wh_ep_last_lib when $fix is
+// null: a native library record takes its episode by the index); 0 when it is watched - by position (mel_wh_full) or by
+// a mark newer than its end: of the movie (watched_movies.txt), of the episode by the own card (mel_wh_mark_uid) or of
+// the uid of that record (watched_files.txt); a record newer than the mark - its position (watched again). The start: 0
+// when that record is of $key itself (the player offers "Continue" for its uid), else the place.
 // -> array(the start in s, the place in s, the rest of the uid of that record when it is one of ours of this movie or
 // episode of the card ('' another; null no record), why watched: '' not, 'by position', 'marked').
 /**
@@ -423,15 +469,16 @@ function mel_wh_ep_visit($w, $arg, &$acc)
  * @param int $q
  * @param int $e
  * @param string $key
- * @param array<string, array{int, int}|string> $fix
+ * @param array<string, array{int, int}|string>|null $fix
  * @return array{int, int, string|null, string}
  */
-function mel_wh_place($hid, $q, $e, $key, $fix = array())
+function mel_wh_place($hid, $q, $e, $key, $fix = null)
 {
     $ep = $e >= 1;
     if (!$ep)
         $q = $e = -1;
-    $any = $ep ? mel_wh_ep_last($hid, $q, $e, $fix) : mel_wh_movie_last($hid);
+    $any = $ep ? ($fix === null ? mel_wh_ep_last_lib($hid, $q, $e) : mel_wh_ep_last($hid, $q, $e, $fix)) :
+        mel_wh_movie_last($hid);
     if (!$any)
         return array(0, 0, null, '');
     $set = mel_wh_marked_set();
