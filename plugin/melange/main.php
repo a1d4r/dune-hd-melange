@@ -1825,7 +1825,7 @@ function mel_fetch($base, $id, $series, $cin = null, $titles = array())
             {
                 mel_twin_add($mx, count($rows), $st, $twin);
                 $rows[] = $r;
-                $tiered += $r['tier'] ? 1 : 0;
+                $tiered += mel_row_tier($r) ? 1 : 0;
             }
             continue;
         }
@@ -1846,7 +1846,7 @@ function mel_fetch($base, $id, $series, $cin = null, $titles = array())
         {
             mel_twin_add($mx, count($rows), $st, $twin);
             $rows[] = $r;
-            $tiered += $r['tier'] ? 1 : 0;
+            $tiered += mel_row_tier($r) ? 1 : 0;
         }
     }
     $folded = count($rows);
@@ -1861,7 +1861,7 @@ function mel_fetch($base, $id, $series, $cin = null, $titles = array())
     $low = array();
     foreach ($rows as $r)
     {
-        if ($r['tier'])
+        if (mel_row_tier($r))
             $low[] = $r;
         else
             $main[] = $r;
@@ -1872,8 +1872,8 @@ function mel_fetch($base, $id, $series, $cin = null, $titles = array())
     {
         $r['ord'] = $i;
         $rows[$i] = mel_row_voices($r);
-        $tn += $r['tier'] ? 1 : 0;
-        $nn += !$r['tier'] && $r['nm'] !== '' ? 1 : 0;
+        $tn += mel_row_tier($r) ? 1 : 0;
+        $nn += !mel_row_tier($r) && $r['nm'] !== '' ? 1 : 0;
     }
     mel_log(sprintf('streams: %d, listed: %d%s%s%s%s, memory peak %.1f MB', count($j['streams']), count($rows),
         $tn ? ", unconfirmed: $tn" : '', $nn ? ", not the film: $nn" : '', $hidden ? ", P2P hidden: $hidden" : '',

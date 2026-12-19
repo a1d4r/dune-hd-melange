@@ -258,7 +258,7 @@ parameters:
         # (mel_twin_row, parse.php). nf_rels: the keys of the streams of no infoHash it dropped (mel_row_nf_rels, parse.php).
         # voice_langs: mel_row_langs of a row of a list (mel_list_state, main.php).
         # tracks_jr: its tracks are those of JacRed, its subtitles too but for the languages of its name (mel_fill_tracks, jacred.php).
-        # tier, tier_why: a row of the tier "Не подтверждены" and its reason (mel_row).
+        # tier_why: the reason of a row of the tier "Не подтверждены", null: of the main list (mel_row, mel_row_tier).
         # nm: of a movie not the film, the word of its file name that tells it, '' none (mel_nm_word, parse.php); nm_known:
         # false - a name of no video extension, nm unknown (mel_row_keep_marks, parse.php).
         MelRow: '''
@@ -303,7 +303,6 @@ parameters:
                 release?: int,
                 nf_rels?: list<string>,
                 tracks_jr?: bool,
-                tier: bool,
                 tier_why: MelTierWhy|null,
                 nm: string,
                 nm_known: bool

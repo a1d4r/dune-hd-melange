@@ -1611,7 +1611,7 @@ function mel_gc_card_box($st, $sel)
     $blocks = array($top, MelKit::text($name, MEL_K_PX_SECONDARY, MEL_K_C_TEXT1,
         array('w' => $w, 'lines' => MEL_GC_NAME_LINES, 'ls' => MEL_GC_NAME_LH - MEL_K_PX_SECONDARY)));
     // "Сверка": of a row of the tier its reason; of one not of the film the word of its file name.
-    $check = !empty($r['tier']) && is_array($r['tier_why']) ?
+    $check = is_array($r['tier_why']) ?
         mel_tier_text($r['tier_why'], (bool) $st['movie']['series'], $tt['lang']) :
         ($r['nm'] !== '' ? str_replace('{w}', $r['nm'], $tt['nm_why']) : '');
     $blocks = array_merge($blocks, mel_gc_fields($r, $tt, $addon_side, $top['bottom'] - $top['top'] + MEL_K_GAP_M +
