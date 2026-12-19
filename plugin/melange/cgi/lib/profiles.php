@@ -23,6 +23,117 @@ function mel_cgi_profile_texts()
         'profileDeleteMain' => mel_cgi_l('Основным станет «%s».', '"%s" becomes the main source.'));
 }
 
+// The file of the last new source made by a save in the run dir of the plugin (mel_cgi_run_path): a repeat of its POST
+// within MEL_CGI_NEW_REPEAT_S seconds is that save, not a new source (a double click without the script, the same form
+// sent twice). Its lock (MEL_CGI_NEW_LOCK_FILE): one new-source POST at a time (mel_cgi_new_lock).
+define('MEL_CGI_NEW_FILE', 'melange_save_new');
+define('MEL_CGI_NEW_LOCK_FILE', 'melange_save_new.lock');
+define('MEL_CGI_NEW_REPEAT_S', 10);
+$MEL_CGI_NEW_LOCK = null;
+
+// $s (lstat or fstat) of the lock file: a regular file of this user, 0600, one link.
+function mel_cgi_new_lock_ok($s)
+{
+    return ($s['mode'] & 0170000) === 0100000 && $s['nlink'] === 1 && ($s['mode'] & 077) === 0 &&
+        (!function_exists('posix_geteuid') || $s['uid'] === posix_geteuid());
+}
+
+// The lock of a new-source POST (cgi/settings.php): a file in the run dir (MEL_CGI_NEW_LOCK_FILE), held from the
+// repeat check (mel_cgi_new_repeat) to the end of the request without the script (which makes the config on the
+// server after the mark; the script's request releases it after the mark). Another POST waits on flock and then sees
+// the source. Never through a symlink; not made or taken -> false (the save goes as before, the caller logs it).
+function mel_cgi_new_lock()
+{
+    $f = mel_cgi_run_path(MEL_CGI_NEW_LOCK_FILE);
+    clearstatcache();
+    $ls = @lstat($f);
+    if ($ls !== false && !mel_cgi_new_lock_ok($ls))
+        return false;
+    $um = umask(077);
+    $fp = @fopen($f, $ls !== false ? 'r+b' : 'xb');
+    umask($um);
+    if (!is_resource($fp))
+    {
+        // Another request may have made it between the lstat and the open: open the existing one.
+        clearstatcache();
+        $ls = @lstat($f);
+        if ($ls === false || !mel_cgi_new_lock_ok($ls))
+            return false;
+        $fp = @fopen($f, 'r+b');
+        if (!is_resource($fp))
+            return false;
+    }
+    clearstatcache();
+    $ls = @lstat($f);
+    $st = fstat($fp);
+    if ($ls === false || $st === false || !mel_cgi_new_lock_ok($ls) || $ls['ino'] !== $st['ino'] ||
+        $ls['dev'] !== $st['dev'] || !mel_cgi_new_lock_ok($st) || !flock($fp, LOCK_EX))
+    {
+        fclose($fp);
+        return false;
+    }
+    $GLOBALS['MEL_CGI_NEW_LOCK'] = $fp;
+    register_shutdown_function('mel_cgi_new_unlock');
+    return true;
+}
+
+// Release the lock of a new-source POST (also at any exit: the shutdown function registered by mel_cgi_new_lock).
+function mel_cgi_new_unlock()
+{
+    if (is_resource($GLOBALS['MEL_CGI_NEW_LOCK']))
+    {
+        flock($GLOBALS['MEL_CGI_NEW_LOCK'], LOCK_UN);
+        fclose($GLOBALS['MEL_CGI_NEW_LOCK']);
+    }
+    $GLOBALS['MEL_CGI_NEW_LOCK'] = null;
+}
+
+// $a with the keys of its arrays sorted (the mark of a POST, mel_cgi_post_hash).
+function mel_cgi_post_sorted($a)
+{
+    if (!is_array($a))
+        return $a;
+    ksort($a);
+    foreach ($a as $k => $v)
+        $a[$k] = mel_cgi_post_sorted($v);
+    return $a;
+}
+
+// The sha1 of the posted fields: the same form sent again has the same one.
+function mel_cgi_post_hash()
+{
+    return sha1(serialize(mel_cgi_post_sorted($_POST)));
+}
+
+// The id of the source a new-source POST made within MEL_CGI_NEW_REPEAT_S seconds ago, '' - not a repeat (no mark,
+// another POST, the source gone).
+function mel_cgi_new_repeat($s, $h)
+{
+    $f = mel_cgi_run_path(MEL_CGI_NEW_FILE);
+    clearstatcache();
+    $ls = @lstat($f);
+    if ($ls === false || ($ls['mode'] & 0170000) !== 0100000 || $ls['size'] > 256)
+        return '';
+    $j = json_decode((string) @file_get_contents($f, false, null, 0, 256), true);
+    if (!is_array($j) || !isset($j['h'], $j['at'], $j['id']) || !is_string($j['h']) || !is_int($j['at']) ||
+        !is_string($j['id']) || $j['h'] !== $h || $j['at'] > time() || time() - $j['at'] > MEL_CGI_NEW_REPEAT_S ||
+        mel_profile_index($s, $j['id']) < 0)
+        return '';
+    return $j['id'];
+}
+
+// Remember the new source $id made by this POST (mel_cgi_new_repeat): in the run dir through a fresh temp name renamed
+// over (mel_cgi_write_at: never through a symlink); a failure only logged.
+function mel_cgi_new_mark($id)
+{
+    $j = json_encode(array('h' => mel_cgi_post_hash(), 'at' => time(), 'id' => $id));
+    if (!is_string($j))
+        return;
+    $f = mel_cgi_run_path(MEL_CGI_NEW_FILE);
+    if (mel_cgi_write_at(dirname($f), basename($f), $j) !== '')
+        mel_cgi_log('save: new source mark not written');
+}
+
 // The line of the sources full: instead of "+ Добавить источник", a save of a new one refused.
 function mel_cgi_profiles_full()
 {
@@ -36,14 +147,10 @@ function mel_cgi_profile_gone()
     return mel_cgi_l('Источник удалён в другой вкладке — обновите страницу', 'The source was deleted in another tab: reload the page');
 }
 
-// The kind of profile $p in the words of the page: Debrid, Торренты, Свой конфиг, Lampac.
+// The kind of profile $p in the words of the page: mel_profile_kind and mel_profile_word in the language of the page.
 function mel_cgi_profile_word($p)
 {
-    if (isset($p['lampac_url']))
-        return 'Lampac';
-    if (isset($p['url']))
-        return mel_cgi_l('Свой конфиг', 'Own config');
-    return isset($p['mode']) && $p['mode'] === MEL_MODE_P2P ? mel_cgi_mode_p2p() : 'Debrid';
+    return mel_profile_word(mel_profile_kind($p), mel_cgi_l('ru', 'en') === 'ru');
 }
 
 // The name of a new profile of the kind of $p (mel_profile_of of the settings, a profile) among the profiles of the
@@ -276,6 +383,20 @@ function mel_cgi_profile_of_data($data, $lp, $was)
     return $p ? $p + array('rd_key' => $data['rd_key'], 'tb_key' => $data['tb_key']) : null;
 }
 
+// The name of the profile of the save of the editor $ed (mel_cgi_editor_posted) with the settings $cur, its old profile
+// $o (null: a new one) and the settings $p of the source: as typed (mel_profile_name); empty or none posted - the one
+// of $o, of a new one the word of its kind (mel_cgi_profile_def); none posted (one source alone) and the one of it was
+// the word of its kind - the word of its kind now.
+function mel_cgi_editor_name($ed, $cur, $o, $p)
+{
+    $name = $ed['name'] !== null ? mel_profile_name($ed['name']) : '';
+    if ($name === '')
+        $name = $o ? $o['name'] : mel_cgi_profile_def($cur, $p);
+    if ($ed['name'] === null && $o && $o['name'] === mel_cgi_profile_word($o) && mel_cgi_profile_word($p) !== $o['name'])
+        $name = mel_cgi_profile_def($cur, $p);
+    return $name;
+}
+
 // The profile of the editor $ed (mel_cgi_editor_posted) by the values checked $data (mel_cgi_check_values with the view
 // of it; $lp - "Lampac" chosen) and the settings stored $cur (read again just before the write; the profile found by its
 // id - gone: refused); $t: the token (of the export) -> array(the settings to write, the profile, '') or array(null, null,
@@ -308,11 +429,7 @@ function mel_cgi_editor_save($ed, $data, $cur, $t, $lp)
         else
             $p['conf'] = $cell && !mel_profile_held($cur, $cell) ? $cell : null;
     }
-    $name = $ed['name'] !== null ? mel_profile_name($ed['name']) : '';
-    if ($name === '')
-        $name = $o ? $o['name'] : mel_cgi_profile_def($cur, $p);
-    if ($ed['name'] === null && $o && $o['name'] === mel_cgi_profile_word($o) && mel_cgi_profile_word($p) !== $o['name'])
-        $name = mel_cgi_profile_def($cur, $p);
+    $name = mel_cgi_editor_name($ed, $cur, $o, $p);
     $p = mel_profile_ok(array('id' => $o ? $o['id'] : mel_profile_new_id($cur, $name), 'name' => $name) + $p, $cur);
     if (!$p)
         return array(null, null, sprintf(mel_cgi_l('Название источника: от 1 до %d символов, без управляющих и невидимых',

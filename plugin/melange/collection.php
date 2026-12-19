@@ -4,9 +4,9 @@
 // folder_movies of the Dune and its history only - no request, no meta of Melange. The records made once for the index,
 // folder_movies and the pairs (MelColl::$data), the badges of the history apart (MelColl::$seen: a mark "watched"
 // changes only them); the count of the files of no card (unknown_files) and the folders being indexed beside them.
-// No screen here. Needs library.php (mel_lib_titles, mel_lib_shown, mel_lib_years, mel_lib_tags, mel_lib_res,
+// No screen here. Needs library.php (mel_lib_titles, mel_lib_shown, mel_lib_type, mel_lib_years, mel_lib_tags, mel_lib_res,
 // mel_lib_quality, mel_lib_read_index, mel_lib_sig_files, MelLib), links.php (mel_pg_links), progress.php
-// (mel_pg_index, mel_pg_badge, MelPg), disk_row.php (mel_disk_type), card_meta.php (mel_cm_id), main.php
+// (mel_pg_index, mel_pg_badge, MelPg), card_meta.php (mel_cm_id), main.php
 // (mel_data_dir, mel_write_file). PHP 5.3.6, firmware API only. Types in the PHPDoc: phpstan-types.neon of the
 // repository.
 
@@ -56,9 +56,9 @@ class MelColl
     /** @var int */
     public static $rev = 0;
     // What is made once of the records of a gen (mel_coll_prep): the franchises, the names of the search, the masks of
-    // the options of the records (of seen: once for the rev, ms_rev), the options of years with a title (had), the orders
+    // the options of the records (of seen: once for the rev, ms_rev), the options with a title of the fields with hide_empty (had), the orders
     // made so far (mel_coll_order). null: none made yet.
-    /** @var array{gen: int, fr: array<string, MelCollFr>, names: array<string, list<string>>, ms: list<list<int>>, ms_rev: int, had: int, o: array<string, list<int|string>>}|null */
+    /** @var MelCollPrep|null */
     public static $prep = null;
     // The last view (mel_coll_view) and what it is of: the filter, the order, the search, the fold, the rev.
     /** @var array{k: string, v: MelCollView}|null */
@@ -161,7 +161,7 @@ function mel_coll_quality($mid)
 }
 
 // The record of the title $e of mel_lib_titles of the fields of folder_movies $f (MelLibShow; null: none there): its
-// type (mel_disk_type: of its pair first, as in the row), the pair, the names, the years, the rating x10 (0 none), the
+// type (mel_lib_type: of its pair first, as in the row), the pair, the names, the years, the rating x10 (0 none), the
 // length in minutes (of a series of an episode; 0 none), the genres (a bit of each), the collection of TMDB (c_*), the
 // poster, the date (MelLib::$fresh), the flags of the quality, the letter and the key of the order by title (mel_coll_letter_key).
 /**
@@ -175,7 +175,7 @@ function mel_coll_rec($e, $f)
     list($y1, $y2) = mel_lib_years($f ? $f['years'] : '');
     $rate = $f && is_numeric($f['rate']) ? (int) round(floatval($f['rate']) * 10) : 0;
     list($letter, $abc, $key) = mel_coll_letter_key($title);
-    return array('mid' => $e['mid'], 'type' => mel_disk_type($e['mid'], $e['type']), 'pair' => $e['pair'],
+    return array('mid' => $e['mid'], 'type' => mel_lib_type($e['mid'], $e['type']), 'pair' => $e['pair'],
         'title' => $title, 'orig' => $f ? $f['orig'] : '', 'y1' => max(0, $y1), 'y2' => max(0, $y2),
         'rate' => $rate > 0 && $rate <= 100 ? $rate : 0, 'dur' => $f ? $f['dur'] : 0,
         'genres' => $f ? $f['genres'] : 0, 'c_id' => $f ? $f['c_id'] : '', 'c_title' => $f ? $f['c_title'] : '',
@@ -186,7 +186,7 @@ function mel_coll_rec($e, $f)
 // The records of the titles of the collection (mel_coll_rec), in the order of mel_lib_titles: all the titles Melange can
 // play, of a pair, of none yet and of none for good. Made anew only when the index or folder_movies changed (then
 // MelColl::$gen one more and a line of the log: the counts, the time and the memory, no title, no path); of new pairs
-// alone only their pair and type (mel_disk_type) set again. folder_movies read only when there is a title
+// alone only their pair and type (mel_lib_type) set again. folder_movies read only when there is a title
 // (mel_lib_shown: the read of the row too, no other).
 /**
  * @return list<MelCollRec>
@@ -208,7 +208,7 @@ function mel_coll_recs()
         foreach ($d['recs'] as $i => $r)
         {
             $e = $titles[$i];
-            $type = mel_disk_type($e['mid'], $e['type']);
+            $type = mel_lib_type($e['mid'], $e['type']);
             if ($r['pair'] !== $e['pair'] || $r['type'] !== $type)
             {
                 $r['pair'] = $e['pair'];
@@ -335,10 +335,12 @@ function mel_coll_busy()
 // --- The selection: the filter, the orders, the franchises, the search, the marks of the column.
 
 // The fields of the filter, in the order of the panel: one - one option at a time (else some), opts - the ids of its
-// options; an option is the bit 1 << its place in the mask of its field (the state of the filter: field => mask; 0 or
-// none - the field off, any; every option on too). seen: not watched, begun, watched (one); genre: of mel_lib_genres,
-// other last; years: the decades, before the oldest of them (old); rate: IMDb from 6, 7, 8 (one); dur: up to the
-// minutes of the id (one; the time it ends: mel_coll_until of them); q: MEL_COLL_Q_*; type: movies, series (one).
+// options, hide_empty - the options with no title of the collection are hidden (the panel) and all of them on is the
+// field off (the mask), as of years; an option is the bit 1 << its place in the mask of its field (the state of the
+// filter: field => mask; 0 or none - the field off, any; every option on too). seen: not watched, begun, watched (one);
+// genre: of mel_lib_genres, other last; years: the decades, before the oldest of them (old); rate: IMDb from 6, 7, 8
+// (one); dur: up to the minutes of the id (one; the time it ends: mel_coll_until of them); q: MEL_COLL_Q_*; type:
+// movies, series (one).
 /**
  * @return array<string, MelCollField>
  */
@@ -348,8 +350,8 @@ function mel_coll_fields()
     if ($f === null)
         $f = array('seen' => array('one' => true, 'opts' => array('new', 'begun', 'watched')),
             'genre' => array('one' => false, 'opts' => array_merge(array_values(mel_lib_genres()), array('other'))),
-            'years' => array('one' => false, 'opts' => array('2020', '2010', '2000', '1990', '1980', '1970', '1960',
-                '1950', '1940', 'old')),
+            'years' => array('one' => false, 'hide_empty' => true, 'opts' => array('2020', '2010', '2000', '1990', '1980',
+                '1970', '1960', '1950', '1940', 'old')),
             'rate' => array('one' => true, 'opts' => array('6', '7', '8')),
             'dur' => array('one' => true, 'opts' => array('90', '105', '120', '150')),
             'q' => array('one' => false, 'opts' => array('4k', 'dv', 'hdr10', 'atmos')),
@@ -378,6 +380,28 @@ function mel_coll_unwatched($seen, $mid)
     return !isset($seen[$mid]) || $seen[$mid]['st'] !== MEL_COLL_WATCHED;
 }
 
+// The bit of option $o of field $f (mel_coll_fields): 1 << its place in opts; 0 - no such option or field.
+/**
+ * @param string $f
+ * @param mixed $o
+ * @return int
+ */
+function mel_coll_opt_bit($f, $o)
+{
+    static $bits = array();
+    if (!isset($bits[$f]))
+    {
+        $fields = mel_coll_fields();
+        $bits[$f] = array();
+        if (isset($fields[$f]))
+        {
+            foreach ($fields[$f]['opts'] as $i => $id)
+                $bits[$f][$id] = 1 << $i;
+        }
+    }
+    return is_string($o) && isset($bits[$f][$o]) ? $bits[$f][$o] : 0;
+}
+
 // The mask of the field seen (mel_coll_fields) of the title of movie_id $mid by the badges $seen: its option by the id.
 /**
  * @param string $mid
@@ -386,14 +410,8 @@ function mel_coll_unwatched($seen, $mid)
  */
 function mel_coll_seen_mask($mid, $seen)
 {
-    static $bit = null;
-    if ($bit === null)
-    {
-        $f = mel_coll_fields();
-        $bit = array_flip($f['seen']['opts']);
-    }
     $st = isset($seen[$mid]) ? $seen[$mid]['st'] : 0;
-    return 1 << $bit[$st === MEL_COLL_WATCHED ? 'watched' : ($st === MEL_COLL_BEGUN ? 'begun' : 'new')];
+    return mel_coll_opt_bit('seen', $st === MEL_COLL_WATCHED ? 'watched' : ($st === MEL_COLL_BEGUN ? 'begun' : 'new'));
 }
 
 // The masks of the options $opts of the field $f (mel_coll_fields; not seen) each record of $recs goes with, each option
@@ -422,16 +440,17 @@ function mel_coll_field_masks($f, $opts, $recs)
     $b = $types = array();
     $old = 0;
     $low = PHP_INT_MAX;
-    foreach ($opts as $i => $o)
+    foreach ($opts as $o)
     {
+        $bit = mel_coll_opt_bit($f, $o);
         if ($f === 'type')
-            $types[1 << $i] = $o;
+            $types[$bit] = $o;
         else if ($f === 'q')
-            $b[1 << $i] = isset($flags[$o]) ? $flags[$o] : 0;
+            $b[$bit] = isset($flags[$o]) ? $flags[$o] : 0;
         else if ($o === 'old')
-            $old = 1 << $i;
+            $old = $bit;
         else
-            $b[1 << $i] = intval($o) * ($f === 'rate' ? 10 : 1);
+            $b[$bit] = intval($o) * ($f === 'rate' ? 10 : 1);
         $low = $f === 'years' && $o !== 'old' ? min($low, intval($o)) : $low;
     }
     foreach ($recs as $r)
@@ -482,11 +501,11 @@ function mel_coll_int($x)
 // (none last), then the key; the names of each movie_id of the search (MelLib::$movies, normalized there: the first
 // title of it, as MelLib::$show), the name of its collection of TMDB too (c_title, normalized here: a franchise is found
 // by it); the masks of the records by field (mel_coll_fields) - of each the masks by the place
-// of the record (mel_coll_field_masks; of seen none yet: of the badges, mel_coll_view, ms_rev); had: the options of
-// years with a title of them (the mask of their bits); the orders made so far.
+// of the record (mel_coll_field_masks; of seen none yet: of the badges, mel_coll_view, ms_rev); had: the options with
+// a title of the fields with hide_empty (the mask of their bits); the orders made so far.
 /**
  * @param list<MelCollRec> $recs
- * @return array{gen: int, fr: array<string, MelCollFr>, names: array<string, list<string>>, ms: list<list<int>>, ms_rev: int, had: int, o: array<string, list<int|string>>}
+ * @return MelCollPrep
  */
 function mel_coll_prep($recs)
 {
@@ -521,7 +540,7 @@ function mel_coll_prep($recs)
     foreach (mel_coll_fields() as $f => $d)
     {
         $ms[] = $col = $f === 'seen' ? array() : mel_coll_field_masks($f, $d['opts'], $recs);
-        foreach ($f === 'years' ? $col : array() as $x)
+        foreach (!empty($d['hide_empty']) ? $col : array() as $x)
             $had |= $x;
     }
     MelColl::$prep = array('gen' => MelColl::$gen, 'fr' => $fr, 'names' => $names, 'ms' => $ms, 'ms_rev' => -1,
@@ -712,11 +731,11 @@ function mel_coll_marks($items, $sort, $recs, $fr)
     return $out;
 }
 
-// The mask $x of field $f (mel_coll_fields) of a filter as it filters, by the options of years with a title $had
-// (mel_coll_prep): not a number (mel_coll_int) or below 0 - none (but of genre: "other" is bit 31, of the sign on a 32-bit
-// PHP); cut to the options of the field; every one on, of years every one of a title - none (0: the field off; else a
-// title of none of them, no year, no genre, would be left out; the panel of the years shows only those of a title,
-// mel_cv_pick_opts).
+// The mask $x of field $f (mel_coll_fields) of a filter as it filters, by the options with a title $had of the fields
+// with hide_empty (mel_coll_prep): not a number (mel_coll_int) or below 0 - none (but of genre: "other" is bit 31, of
+// the sign on a 32-bit PHP); cut to the options of the field; every one on, of a field with hide_empty every one of a
+// title - none (0: the field off; else a title of none of them, no year, no genre, would be left out; the panel of a
+// field with hide_empty shows only those of a title, mel_cv_pick_opts).
 /**
  * @param string $f
  * @param mixed $x
@@ -728,11 +747,11 @@ function mel_coll_mask($f, $x, $had)
     $fields = mel_coll_fields();
     // All the options by bits: (1 << 32) - 1 of the 32 genres is 0 on a 32-bit PHP.
     $all = 0;
-    foreach ($fields[$f]['opts'] as $i => $o)
-        $all |= 1 << $i;
+    foreach ($fields[$f]['opts'] as $o)
+        $all |= mel_coll_opt_bit($f, $o);
     $m = mel_coll_int($x);
     $m = $m < 0 && $f !== 'genre' ? 0 : $m & $all;
-    return $m === $all || ($f === 'years' && ($m & $had) === $had) ? 0 : $m;
+    return $m === $all || (!empty($fields[$f]['hide_empty']) && ($m & $had) === $had) ? 0 : $m;
 }
 
 // The view of the collection for a screen, all a request needs at once: the records and the badges (mel_coll_recs,
@@ -771,9 +790,9 @@ function mel_coll_view($state, $sort, $q)
             $js = count($sel);
         $sel[] = $m = mel_coll_mask($f, isset($state[$f]) ? $state[$f] : 0, $p['had']);
         $on = array();
-        foreach ($d['opts'] as $i => $o)
+        foreach ($d['opts'] as $o)
         {
-            if ($m & (1 << $i))
+            if ($m & mel_coll_opt_bit($f, $o))
                 $on[] = $o;
         }
         if ($on)
@@ -911,11 +930,7 @@ function mel_coll_foldable($sort, $chips, $q)
 function mel_coll_fold()
 {
     if (MelColl::$fold === null)
-    {
-        $f = mel_data_dir() . '/' . MEL_COLL_FOLD_FILE;
-        MelColl::$fold = !(mel_data_dir() !== '' && is_file($f) &&
-            trim((string) @file_get_contents($f, false, null, 0, 16), MEL_TRIM) === 'parts');
-    }
+        MelColl::$fold = mel_data_word(MEL_COLL_FOLD_FILE) !== 'parts';
     return MelColl::$fold;
 }
 
@@ -927,7 +942,7 @@ function mel_coll_fold()
 function mel_coll_fold_set($on)
 {
     MelColl::$fold = $on;
-    return mel_data_dir() !== '' && mel_write_file(mel_data_dir() . '/' . MEL_COLL_FOLD_FILE, $on ? 'one' : 'parts');
+    return mel_data_put(MEL_COLL_FOLD_FILE, $on ? 'one' : 'parts');
 }
 
 // The next part of the franchise $c ("c:<c_id>") of the view $v (mel_coll_view) to watch: the first by year not
@@ -947,21 +962,16 @@ function mel_coll_fr_next($v, $c)
     return -1;
 }
 
-// The screen of the franchise $c ("c:<c_id>") as a view of its own (as mel_coll_view, no filter, no marks): the items its
-// parts on the disk by the first year (one part, none too: what is left of it), among them by year the movies of the
-// server $srv (mel_cm_parts: by the date out) that are none of them - by the IMDb or TMDB of their pairs (mel_pg_links);
-// of a part of no pair ('' yet, none) the one movie of the server of its year, when there is one and the part is the
-// one of no pair of that year, taken for it - each "s:<IMDb or tmdb:n>" (srv: its tile); own: the movie of the server
-// of each part on the disk (the one matched - by the IMDb each part of it, by the TMDB a part of none yet unless both
-// have an IMDb -, or taken for it), by the place of its record - the panel of the part (view_coll_fr.php); n the parts
-// on the disk; fr: the franchise of them alone; sub: by item the caption under its tile (mel_coll_fr_subs of the titles
-// of all the items, those of the server too).
+// The screen of the franchise $c ("c:<c_id>") on the disk alone, as a view of its own (as mel_coll_view, no filter, no
+// marks): the items its parts on the disk by the first year (one part, none too: what is left of it); n the parts on the
+// disk; fr: the franchise of them alone; sub: by item the caption under its tile (mel_coll_fr_subs of the titles of its
+// parts); srv and own empty (the movies of the server and their matches are the screen's, mel_cv_fr_view of
+// view_coll_fr.php).
 /**
  * @param string $c
- * @param list<MelCatTile> $srv
  * @return MelCollView
  */
-function mel_coll_fr_view($c, $srv)
+function mel_coll_fr_view($c)
 {
     $recs = mel_coll_recs();
     $seen = mel_coll_seen();
@@ -974,92 +984,14 @@ function mel_coll_fr_view($c, $srv)
     }
     $fr = isset($p['fr'][$c]) ? array($c => $p['fr'][$c]) : ($parts ? array($c => mel_coll_fr_of($recs, $parts)) : array());
     $parts = $fr ? $fr[$c]['parts'] : array();
-    $links = mel_pg_links();
-    $ids = $lone = array();
-    foreach ($parts as $i)
-    {
-        $l = isset($links[$recs[$i]['mid']]) ? $links[$recs[$i]['mid']] : array();
-        $ids[$i] = array();
-        if (isset($l['imdb']) && $l['imdb'] !== '')
-            $ids[$i][] = $l['imdb'];
-        if (isset($l['tmdb']) && $l['tmdb'] !== '')
-            $ids[$i][] = 'tmdb:' . $l['tmdb'];
-        if (!$ids[$i] && $recs[$i]['y1'] > 0)
-            $lone[$i] = $recs[$i]['y1'];
-    }
-    // Two passes: by the IMDb a movie of the server to each part of it; then by the TMDB only to a part with none
-    // yet, and not when both the part and the movie have an IMDb (so a movie taken by its IMDb never by the TMDB to a
-    // part of another IMDb).
-    $more = $of = $own = $took = array();
-    foreach ($srv as $k => $t)
-    {
-        foreach ($ids as $i => $x)
-        {
-            if (mel_cm_id($t) !== '' && $t['imdb_id'] !== '' && in_array($t['imdb_id'], $x, true))
-            {
-                $took[$k] = true;
-                if (!isset($own[$i]))
-                    $own[$i] = $t;
-            }
-        }
-    }
-    foreach ($srv as $k => $t)
-    {
-        if (mel_cm_id($t) === '')
-            continue;
-        foreach ($ids as $i => $x)
-        {
-            if (!isset($own[$i]) && $t['_tmdbId'] !== '' && in_array('tmdb:' . $t['_tmdbId'], $x, true) &&
-                ($t['imdb_id'] === '' || strpos($x[0], 'tmdb:') === 0))
-            {
-                $took[$k] = true;
-                $own[$i] = $t;
-            }
-        }
-        if (!isset($took[$k]))
-        {
-            $more['s:' . mel_cm_id($t)] = $t;
-            $of[intval($t['year'])][] = 's:' . mel_cm_id($t);
-        }
-    }
-    $years = array_count_values($lone);
-    foreach ($lone as $i => $y)
-    {
-        if ($years[$y] === 1 && isset($of[$y]) && count($of[$y]) === 1 && isset($more[$of[$y][0]]))
-        {
-            $own[$i] = $more[$of[$y][0]];
-            unset($more[$of[$y][0]]);
-        }
-    }
-    // The two lists by year merged, a part on the disk first of the same year; no year last.
-    $items = array();
-    $disk = $parts;
-    $keys = array_keys($more);
-    while ($disk || $keys)
-    {
-        $yd = $disk ? ($recs[$disk[0]]['y1'] > 0 ? $recs[$disk[0]]['y1'] : 9999) : PHP_INT_MAX;
-        $ys = $keys ? (intval($more[$keys[0]]['year']) > 0 ? intval($more[$keys[0]]['year']) : 9999) : PHP_INT_MAX;
-        if ($yd <= $ys)
-        {
-            $items[] = $disk[0];
-            array_shift($disk);
-        }
-        else
-        {
-            $items[] = $keys[0];
-            array_shift($keys);
-        }
-    }
-    // The titles of the field the tiles show (mel_cv_desc: the record's title; mel_cv_fr_desc: the server's name), so the
-    // captions follow it if the source changes.
     $titles = $sub = array();
-    foreach ($items as $it)
-        $titles[] = mel_one_line(is_int($it) ? $recs[$it]['title'] : $more[$it]['name']);
+    foreach ($parts as $it)
+        $titles[] = mel_one_line($recs[$it]['title']);
     foreach (mel_coll_fr_subs($titles) as $j => $t)
-        $sub[$items[$j]] = $t;
-    return array('recs' => $recs, 'seen' => $seen, 'fr' => $fr, 'sort' => 'title', 'q' => '', 'items' => $items,
+        $sub[$parts[$j]] = $t;
+    return array('recs' => $recs, 'seen' => $seen, 'fr' => $fr, 'sort' => 'title', 'q' => '', 'items' => $parts,
         'n' => count($parts), 'total' => count($recs), 'counts' => array(), 'marks' => array(), 'chips' => array(),
-        'srv' => $more, 'own' => $own, 'had' => $p['had'], 'sub' => $sub);
+        'srv' => array(), 'own' => array(), 'had' => $p['had'], 'sub' => $sub);
 }
 
 // The captions of the parts of a franchise of titles $titles (one line each; owner 14.12.2026, variant «г» of
