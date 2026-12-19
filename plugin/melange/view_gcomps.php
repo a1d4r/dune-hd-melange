@@ -2633,8 +2633,7 @@ function mel_gc_main_pair($st)
 
 // gc_main (k: an id of mel_debrid_mains, a line of the menu "Main Debrid", mel_gc_main_menu) of a live
 // list: k the main Debrid at once (mel_debrid_main_write), the copies of k on
-// top, the screen replaced (a new rid), the cursor on the same release by its hash (mel_release_row; gone - on the
-// row of its line, as before). Not written (the next
+// top, the screen replaced (a new rid), the cursor kept. Not written (the next
 // operation reads the file again: the old one would play), a bad id, k the main one of the list already
 // (mel_gc_main_pair): nothing; a list not live: the window "Список устарел" (mel_list_gone_key).
 /**
@@ -2672,14 +2671,6 @@ function mel_gc_main($in)
     $ns = mel_list_state($st['movie'], $st['s'], $st['e'], $st['rows'], $st['lang'], $st['errors']);
     mel_log("debrid main: $was -> $k, " . mel_ep_tag($st) . ', screen replaced');
     $cur = isset($st['gc']) ? mel_gc_row_of(mel_gc_lv($st), $st['gc'][0]) : -1;
-    $hash = isset($st['rows'][$cur]) ? mel_row_rel($st['rows'][$cur]) : '';
-    if ($hash !== '')
-    {
-        list($s, $e, $n) = mel_ep_want($st['movie'], $st['s'], $st['e']);
-        list($sel) = mel_release_row($ns['rows'], $hash, $s, $e, $n);
-        if ($sel >= 0)
-            $cur = $sel;
-    }
     return mel_list_replace(mel_gc_put_cursor($ns, $cur, $st));
 }
 
