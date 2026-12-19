@@ -201,23 +201,17 @@ function mel_cgi_ht_copy($list, $n)
 // export ('': json_encode failed).
 function mel_cgi_ht_copy_part($list, $n)
 {
-    $c = json_encode(mel_cgi_ht_copy($list, $n));
-    return is_string($c) ? ',"' . MEL_CGI_HT_FIELD . '":' . $c : '';
+    return mel_jl_copy_part(MEL_CGI_HT_FIELD, mel_cgi_ht_copy($list, $n));
 }
 
 // The copy $c of a file of the export (as json_decode gives it) -> its list (mel_ht_items: a title not good, one twice,
 // over MEL_HT_MAX dropped, counted in $dropped), null for none: $why 'v <n> newer' (of a later Melange), 'not a list'.
 function mel_cgi_ht_from_copy($c, &$why, &$dropped)
 {
-    $why = '';
     $dropped = 0;
-    $v = is_array($c) && isset($c['v']) ? $c['v'] : null;
-    if (is_int($v) && $v > MEL_CGI_HT_COPY_V)
-    {
-        $why = "v $v newer";
+    if (!mel_jl_copy_v($c, MEL_CGI_HT_COPY_V, $why))
         return null;
-    }
-    if ($v !== MEL_CGI_HT_COPY_V || !isset($c['items']) || !is_array($c['items']) || $c['items'] !== array_values($c['items']))
+    if (!is_array($c) || !isset($c['items']) || !is_array($c['items']) || $c['items'] !== array_values($c['items']))
     {
         $why = 'not a list';
         return null;

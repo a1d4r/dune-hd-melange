@@ -76,7 +76,7 @@ function mel_fv_tpl()
 function mel_fv_groups()
 {
     $c = mel_fold_copy();
-    if (mel_catv_is_down() || ($c && mel_net_skip('folders')))
+    if (mel_catv_held('folders', (bool) $c))
         return $c ? mel_fold_parse($c['body']) : null;
     $f = mel_fold_get(MEL_CATV_MANIFEST_S);
     if (mel_cat_err_down($f['err']))
@@ -402,7 +402,7 @@ function mel_fv_row_defs($row, $lang, $loading, $first, $start)
     {
         $flag = mel_cat_state_fresh(MelCat::$lists[$rid]['st']) ? 0 : $loading;
         if ($flag)
-            MelCat::$on_screen[$rid] = MelCat::$lists[$rid]['tiles'];
+            mel_catv_on_screen_add($rid, MelCat::$lists[$rid]['tiles']);
         return mel_catv_row_defs(MelCat::$lists[$rid], $lang, null, $flag);
     }
     if ($loading)
