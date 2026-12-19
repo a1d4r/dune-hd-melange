@@ -59,6 +59,10 @@ export interface Speed {
   // A request of test key: its data; null - a 403 (the lock says it) or no answer of the Dune (why on its screen, a red
   // plate; in short on its line, red).
   ask<T>(key: SpeedKey, request: Promise<Result<T>>): Promise<T | null>;
+  // A request of a test key along with its turn (the server of the account of Real-Debrid, rd_cur, together with
+  // Yandex): its data; null - a 403 or no answer of the Dune (nothing shown: no plate, no line; the test goes on as
+  // before).
+  askQuiet<T>(request: Promise<Result<T>>): Promise<T | null>;
   // A test or a request goes (a button that reloads the page waits: it would cut it off).
   going(): boolean;
 }
@@ -146,6 +150,11 @@ export function createSpeed(page: Page, lock: Lock, raw: unknown): Speed {
       plate(el(key, "out"), "err", failureText(texts, result));
       line(key, CLS.no, texts.speedNoDune);
       return null;
+    },
+    async askQuiet<T>(request: Promise<Result<T>>): Promise<T | null> {
+      const result = await request;
+      if (lock.expired()) return null;
+      return result.kind === "data" ? result.data : null;
     },
     going: () => running !== null || busy,
   };

@@ -59,8 +59,8 @@ export function setupRealDebrid(page: Page, api: Api, speed: Speed, names: Names
       test.reset([], true);
       // With a key: the server of the account along with Yandex (marked from the next row drawn); an error - no mark.
       const asked = key
-        ? api.rdCur(key).then((data) => {
-            if (run === runs && data.kind === "data") cur = data.data.cur;
+        ? speed.askQuiet(api.rdCur(key)).then((data) => {
+            if (run === runs && data !== null) cur = data.cur;
           })
         : null;
       const ya = await test.yandex(api, ids.length + 1);

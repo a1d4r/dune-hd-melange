@@ -259,6 +259,17 @@ describe("the common run (for the services)", () => {
     await run;
     expect(tb.disabled).toBe(false);
   });
+
+  test("askQuiet: the data or null, nothing shown (no plate, no line); after a 403 (the lock expired) - null", async () => {
+    const { page, speed, lock } = made();
+    const row = page.el("vrdspeed").textContent;
+    expect(await speed.askQuiet(Promise.resolve({ kind: "data", data: { cur: "cf" } }))).toEqual({ cur: "cf" });
+    expect(await speed.askQuiet(Promise.resolve({ kind: "net" }))).toBeNull();
+    expect(await speed.askQuiet(Promise.resolve({ kind: "http", status: 500 }))).toBeNull();
+    expect([screen(page, "rd").plate, page.el(SPEED.rd.out).textContent, page.el("vrdspeed").textContent]).toEqual([null, "", row]);
+    lock.onExpired();
+    expect(await speed.askQuiet(Promise.resolve({ kind: "data", data: { cur: "cf" } }))).toBeNull();
+  });
 });
 
 describe("back", () => {
