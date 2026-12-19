@@ -460,7 +460,6 @@ function mel_wh_place($hid, $q, $e, $key, $fix = null)
 /**
  * @param mixed $w
  * @return bool
- * @phpstan-assert-if-true stdClass $w
  */
 function mel_wh_is_lib($w)
 {
