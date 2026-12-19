@@ -6,7 +6,7 @@
 // no list, or none of its rows left, and the saved choice is not touched.
 
 import type { Api, CatRow } from "./api";
-import { byId, checkedValue, DATA, ID, NAME, type Page, VALUE } from "./dom";
+import { byId, checkedValue, DATA, ID, NAME, type Page, VALUE, watchOf } from "./dom";
 import { failureText, type Texts } from "./i18n";
 import { addLine, show } from "./ui";
 
@@ -83,6 +83,23 @@ export function blocksOf<T extends Pick<CatRow, "key" | "group">>(rows: readonly
 // As mel_cat_by_groups (catalog.php): the keys of the rows with those of a group together (blocksOf).
 export function byGroups(rows: readonly Pick<CatRow, "key" | "group">[]): string[] {
   return ([] as string[]).concat(...[...blocksOf(rows).values()].map((block) => block.map((row) => row.key)));
+}
+
+// The field cat_rows when changed: of each tab the keys shown in order, then those of the rows of Melange hidden,
+// with :off. The row of TorrServer not on the screen (noTorrents: "No torrents" in effect, as mel_no_torrents) keeps
+// its key as it was in the field at load (had, without :off), as on the Dune (mel_catv_lcfg_order_apply): shown - at
+// its place, hidden - :off, none - none.
+export function rowsField(chosen: Record<Tab, readonly string[]>, had: ReadonlySet<string>, noTorrents: boolean): string {
+  return ([] as string[])
+    .concat(
+      ...TABS.map((tab) => [
+        ...chosen[tab],
+        ...OWN.map(([name]) => tab + "/" + name)
+          .filter((key) => !chosen[tab].includes(key) && (!(noTorrents && key === tab + "/" + TORRSERVER) || had.has(key)))
+          .map((key) => key + ":off"),
+      ]),
+    )
+    .join(SEPARATOR);
 }
 
 // As mel_cat_tab_slots (catalog.php) of rows of the server: the keys shown on the tab in order. Of the server: those
@@ -165,6 +182,8 @@ export function setupRows(page: Page, api: Api, changed: () => void): void {
     titles: { heading: Text; all: HTMLInputElement; name: string; keys: string[] }[] = [];
   // The rows shown of each part, those of a group together (byGroups).
   const chosen: Record<Tab, string[]> = { movie: [], series: [] };
+  // The keys of the field as the page came, without :off (load); rowsField keeps the hidden row of TorrServer as it was.
+  let had = new Set<string>();
   let state: "none" | "going" | "here" = "none",
     // The part shown; the other one keeps its choice, only hidden.
     current: Tab = "movie",
@@ -172,8 +191,10 @@ export function setupRows(page: Page, api: Api, changed: () => void): void {
     refused: HTMLElement | null = null;
   const isOn = (key: string) => chosen[rowOf.get(key)!.tab].includes(key);
   const nameOf = (group: string) => texts[groupText.get(group)!];
-  // Not on the screen: the row of TorrServer with "No torrents" chosen on the page; its key stays as it is.
-  const there = (key: string) => !(ownKey(key)?.name === TORRSERVER && checkedValue(form, NAME.noTorrents) === VALUE.off);
+  // As mel_no_torrents (common.php): not in effect with P2P of a made config ("Torrents").
+  const noTorrents = () => checkedValue(form, NAME.noTorrents) === VALUE.deny && watchOf(form) !== VALUE.p2p;
+  // Not on the screen: the row of TorrServer with "No torrents" in effect; its key stays as it is.
+  const there = (key: string) => !(ownKey(key)?.name === TORRSERVER && noTorrents());
   // Where a row of Melange goes on among the rows shown of its tab (ownAt).
   const ownPlace = (tab: Tab, key: string): number => ownAt(chosen[tab].map((k) => ownKey(k)?.name ?? k), ownKey(key)!.name);
 
@@ -267,23 +288,11 @@ export function setupRows(page: Page, api: Api, changed: () => void): void {
       all.indeterminate = on > 0 && on < of.length;
     }
   }
-  // The field: of each tab the keys shown in order, then those of the rows of Melange hidden, with :off. The row of
-  // TorrServer not on the screen (there) keeps its key as it was in the field, as on the Dune (mel_catv_lcfg_order_apply):
-  // shown - at its place, hidden - :off, none - none.
+  // The field: rowsField with the keys snapshot of load().
   function commit(): void {
     if (refused) refused.remove();
     refused = null;
-    const had = new Set(field.value.split(SEPARATOR).map((key) => key.replace(/:off$/, "")));
-    field.value = ([] as string[])
-      .concat(
-        ...TABS.map((tab) => [
-          ...chosen[tab],
-          ...OWN.map(([name]) => tab + "/" + name)
-            .filter((key) => !isOn(key) && (there(key) || had.has(key)))
-            .map((key) => key + ":off"),
-        ]),
-      )
-      .join(SEPARATOR);
+    field.value = rowsField(chosen, had, noTorrents());
     render();
     changed();
   }
@@ -335,6 +344,7 @@ export function setupRows(page: Page, api: Api, changed: () => void): void {
   }
   function load(): void {
     if (state !== "none") return;
+    had = new Set(field.value.split(SEPARATOR).map((key) => key.replace(/:off$/, "")));
     state = "going";
     retry.hidden = true;
     show(status, "hint", [texts.rowsLoading]);
@@ -374,8 +384,9 @@ export function setupRows(page: Page, api: Api, changed: () => void): void {
       render();
     });
   retry.addEventListener("click", load);
-  // "No torrents" chosen or not: the row of TorrServer goes from the screen or comes back.
-  form.querySelectorAll("input[name=" + NAME.noTorrents + "]").forEach((radio) => radio.addEventListener("change", () => state === "here" && render()));
+  // "No torrents" or "Where to get films" changed: the row of TorrServer goes from the screen or comes back.
+  for (const name of [NAME.noTorrents, NAME.watch])
+    form.querySelectorAll("input[name=" + name + "]").forEach((radio) => radio.addEventListener("change", () => state === "here" && render()));
   doc.defaultView!.addEventListener("hashchange", opened);
   opened();
 }

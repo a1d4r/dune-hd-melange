@@ -39,7 +39,7 @@ What Melange cannot do, or does with caveats. [← Contents](README.en.md)
 ## JacRed
 
 - Your own JacRed at a home address is not reachable from a public AIOStreams server: releases won't be searched there, only tracks and voice-overs. To search releases, you need an internet address or your own AIOStreams server on the home network.
-- The `|` character in your own JacRed key is forbidden in the whole "Torrents" mode, on any AIOStreams server, including `aiostreams.kompotik.com`.
+- The `|` and `=` characters in your own JacRed key are forbidden in the whole "Torrents" mode, on any AIOStreams server, including `aiostreams.kompotik.com`.
 - `jacred.stream` blocks some AIOStreams servers, for example `aiostreams.fortheweak.cloud`. The settings page warns about this: choose another JacRed.
 - If JacRed didn't answer the server, there will be fewer releases, and none with the "Russian trackers only" template. How to check JacRed: see [JacRed](jacred.en.md).
 

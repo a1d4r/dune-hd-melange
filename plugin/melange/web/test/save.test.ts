@@ -275,13 +275,13 @@ describe("No torrents (no_torrents, 0.49.0)", () => {
   test("the other one chosen: one change, posted once; TorrServer and the servers in the post as they were", async () => {
     const page = open("filled");
     expect(page.form.querySelector<HTMLInputElement>("input[name=no_torrents]:checked")!.value).toBe("allow");
-    page.choose("no_torrents", "off");
+    page.choose("no_torrents", "deny");
     expect(page.el(ID.bar).hidden).toBe(false);
     expect(page.el(ID.dirty).textContent).toBe("1 изменение");
     page.replies.push(json({ ok: true, next: NEXT, aio: "", notes: [{ level: "ok", msg: "Fine" }] }));
     await save(page);
     const posted = pairs(page.calls[0]!.body);
-    expect(posted.filter((p) => p[0] === "no_torrents")).toEqual([["no_torrents", "off"]]);
+    expect(posted.filter((p) => p[0] === "no_torrents")).toEqual([["no_torrents", "deny"]]);
     expect(posted.filter((p) => p[0] === "ts")).toEqual([["ts", "http://192.168.1.10:8090"]]);
     expect(posted.filter((p) => p[0] === "s1_name")).toEqual([["s1_name", "qBittorrent"]]);
   });
@@ -321,7 +321,7 @@ describe("Skip intro and credits (markers, 0.49.1)", () => {
 
   test("\"No torrents\" chosen: no change of it, posted as it was", async () => {
     const page = open("filled");
-    page.choose("no_torrents", "off");
+    page.choose("no_torrents", "deny");
     expect(dirty(page)).toBe("1 изменение");
     page.replies.push(json({ ok: true, next: NEXT, aio: "", notes: [{ level: "ok", msg: "Fine" }] }));
     await save(page);
