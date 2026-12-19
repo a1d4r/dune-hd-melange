@@ -2481,15 +2481,18 @@ function mel_tr($lang, $key, $ep = '')
 function mel_tier_text($why, $series, $lang)
 {
     $c = $why['code'];
-    if ($c === 'year' && $why['ry'] !== null && $why['ty'] !== null)
-        return str_replace(array('{r}', '{t}'), array(strval($why['ry']), $why['ty'] .
-            ($why['te'] !== null && $why['te'] > $why['ty'] ? '–' . $why['te'] : '')),
+    $d = $why['data'];
+    if ($c === 'year' && isset($d['ry'], $d['ty']))
+        return str_replace(array('{r}', '{t}'), array(strval($d['ry']), $d['ty'] .
+            (isset($d['te']) && $d['te'] > $d['ty'] ? '–' . $d['te'] : '')),
             mel_tr($lang, $series ? 'tier_why_year_series' : 'tier_why_year_film'));
     if ($c === 'date' || $c === 'dub')
         return mel_tr($lang, "tier_why_$c" . ($series ? '_series' : ''));
     if ($c === 'part')
     {
-        $p = $lang === 'ru' && $why['part_ru'] !== '' ? $why['part_ru'] : $why['part_en'];
+        $ru = isset($d['ru']) ? $d['ru'] : '';
+        $en = isset($d['en']) ? $d['en'] : '';
+        $p = $lang === 'ru' && $ru !== '' ? $ru : $en;
         return $p !== '' ? str_replace('{p}', $p, mel_tr($lang, 'tier_why_part')) : mel_tr($lang, 'tier_why_part_none');
     }
     return mel_tr($lang, in_array($c, array('year', 'title', 'pack', 'name'), true) ? "tier_why_$c" : 'tier_why_other');

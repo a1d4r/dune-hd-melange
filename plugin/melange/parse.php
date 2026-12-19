@@ -910,12 +910,12 @@ define('MEL_TIER_PART_MAX', 100);
 
 // The mark of the tier of streamData $sd of a stream (the fork of AIOStreams: "unconfirmed": {"reason":
 // "year", "releaseYear": 2006, "titleYear": 2011[, "titleYearEnd": 2013]}; {"reason": "part", "partTitles":
-// {"ru": "…", "en": "…"}}) -> array(code: the reason, ry, ty, te: the year of the release, of the title, the end
-// of the years of the title - an int of four digits, else null; part_ru, part_en: the titles of the other part
-// of reason part, one line of at most MEL_TIER_PART_MAX characters, '' when not a string, nothing visible or of
-// another code; both kept, the language of the screen is not known here); the dates of reason date are not kept. null: no
-// mark - none, or not an object with a string reason (true, a string, {}): a row of the main list, as of a
-// server without the tier.
+// {"ru": "…", "en": "…"}}) -> array(code: the reason, data: the fields of its code - of reason part ru, en: the
+// titles of the other part, one line of at most MEL_TIER_PART_MAX characters, '' when not a string, nothing visible
+// or of another code, both kept, the language of the screen is not known here; of reason year and of any other
+// code ry, ty, te: the year of the release, of the title, the end of the years of the title - an int of four
+// digits, else null; the dates of reason date are not kept). null: no mark - none, or not an object with a string
+// reason (true, a string, {}): a row of the main list, as of a server without the tier.
 /**
  * @param array<mixed> $sd
  * @return MelTierWhy|null
@@ -925,20 +925,26 @@ function mel_tier_why($sd)
     $u = isset($sd['unconfirmed']) ? $sd['unconfirmed'] : null;
     if (!is_array($u) || !isset($u['reason']) || !is_string($u['reason']))
         return null;
-    $y = array();
-    foreach (array('ry' => 'releaseYear', 'ty' => 'titleYear', 'te' => 'titleYearEnd') as $k => $f)
-        $y[$k] = isset($u[$f]) && is_int($u[$f]) && $u[$f] >= MEL_TIER_YEAR_MIN && $u[$f] <= MEL_TIER_YEAR_MAX ? $u[$f] : null;
-    $p = $u['reason'] === 'part' && isset($u['partTitles']) && is_array($u['partTitles']) ? $u['partTitles'] : array();
-    $pt = array();
-    foreach (array('ru', 'en') as $l)
-    {
-        // Invisible characters at the ends go too (mel_addon_name): of only those no title.
-        $t = isset($p[$l]) && is_string($p[$l]) ? mel_addon_name(mel_clean(mel_one_line($p[$l]))) : '';
-        $pt[$l] = mel_error_cut($t, MEL_TIER_PART_MAX);
-    }
     // A code of a later server is shown by the general text (mel_tier_text): only its letters kept.
-    return array('code' => preg_match('/^[a-z_]{1,40}\z/', $u['reason']) ? $u['reason'] : '', 'ry' => $y['ry'],
-        'ty' => $y['ty'], 'te' => $y['te'], 'part_ru' => $pt['ru'], 'part_en' => $pt['en']);
+    $c = preg_match('/^[a-z_]{1,40}\z/', $u['reason']) ? $u['reason'] : '';
+    $d = array();
+    if ($c === 'part')
+    {
+        $p = isset($u['partTitles']) && is_array($u['partTitles']) ? $u['partTitles'] : array();
+        foreach (array('ru', 'en') as $l)
+        {
+            // Invisible characters at the ends go too (mel_addon_name): of only those no title.
+            $t = isset($p[$l]) && is_string($p[$l]) ? mel_addon_name(mel_clean(mel_one_line($p[$l]))) : '';
+            $d[$l] = mel_error_cut($t, MEL_TIER_PART_MAX);
+        }
+    }
+    else
+    {
+        foreach (array('ry' => 'releaseYear', 'ty' => 'titleYear', 'te' => 'titleYearEnd') as $k => $f)
+            $d[$k] = isset($u[$f]) && is_int($u[$f]) && $u[$f] >= MEL_TIER_YEAR_MIN && $u[$f] <= MEL_TIER_YEAR_MAX ?
+                $u[$f] : null;
+    }
+    return array('code' => $c, 'data' => $d);
 }
 
 // streamData.infoUrl $v (the Melange server: <comments> of Torznab) as it
