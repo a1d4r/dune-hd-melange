@@ -556,15 +556,17 @@ function mel_mode_of($tpl, $mode = null)
 // server (<base>/stremio/<uuid>/<encrypted password>/manifest.json), tmdb -
 // the config had TMDB at its last change, set (0.35.1) - of rd, tb, tmdb
 // the fields melange put in the config (null: not stored, a file of
-// 0.35.0), tpl (0.40.0) - its template by its presets: a key of
-// mel_aio_tpls(), 'custom' (changed in AIOStreams) or null (not known yet,
-// a config of 0.39 or older). -> the same keys checked, or null.
+// 0.35.0), tpl (0.40.0) - its template by its presets: a key of the
+// templates of its mode (mel_tpl_debrid, mel_tpl_p2p), 'custom' (changed in
+// AIOStreams) or null (not known yet, a config of 0.39 or older, a template
+// of the other mode). -> the same keys checked, or null.
 /**
  * @param int|string $base
  * @param mixed $c
+ * @param string $mode
  * @return MelConf|null
  */
-function mel_aio_conf($base, $c)
+function mel_aio_conf($base, $c, $mode)
 {
     $servers = mel_aio_servers();
     if ((!isset($servers[$base]) && mel_aio_own($base) !== $base) || !is_array($c) || !isset($c['uuid'], $c['pass'], $c['manifest']) ||
@@ -574,7 +576,7 @@ function mel_aio_conf($base, $c)
         strpos($c['manifest'], "$base/stremio/{$c['uuid']}/") !== 0)
         return null;
     $tpl = isset($c['tpl']) && is_string($c['tpl']) && ($c['tpl'] === 'custom' ||
-        array_key_exists($c['tpl'], mel_aio_tpls())) ? $c['tpl'] : null;
+        ($mode === MEL_MODE_P2P ? mel_tpl_p2p($c['tpl']) : mel_tpl_debrid($c['tpl']))) ? $c['tpl'] : null;
     return array('uuid' => $c['uuid'], 'pass' => $c['pass'], 'manifest' => $c['manifest'],
         'tmdb' => isset($c['tmdb']) && $c['tmdb'] === true, 'set' => isset($c['set']) && is_array($c['set']) ?
         array_values(array_intersect(array('rd', 'tb', 'tmdb'), $c['set'])) : null, 'tpl' => $tpl);
@@ -1083,7 +1085,7 @@ function mel_settings_parse($j)
                     in_array($cs['mode'], mel_aio_modes(), true) ? $cs['mode'] : null) => $cs);
             foreach (mel_aio_modes() as $m)
             {
-                $c = isset($cs[$m]) ? mel_aio_conf($b, $cs[$m]) : null;
+                $c = isset($cs[$m]) ? mel_aio_conf($b, $cs[$m], $m) : null;
                 // 0.35.0 stored no marks: the keys melange has now are taken as its own.
                 if ($c && $c['set'] === null)
                     $c['set'] = array_keys(array_filter(array('rd' => $r['rd_key'] !== '', 'tb' => $r['tb_key'] !== '',

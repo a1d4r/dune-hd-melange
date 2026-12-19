@@ -740,6 +740,6 @@ function mel_conf_create($s, $tmdbs, $pass, $req)
     $enc = $d && isset($d->encryptedPassword) && is_string($d->encryptedPassword) &&
         preg_match('/^[A-Za-z0-9._~%=+\-]{1,1500}\z/', $d->encryptedPassword) ? $d->encryptedPassword : '';
     $new = $enc !== '' ? mel_aio_conf($base, array('uuid' => $uuid, 'pass' => $pass,
-        'manifest' => "$base/stremio/$uuid/$enc/manifest.json", 'tmdb' => $tmdb, 'set' => $set, 'tpl' => $id)) : null;
+        'manifest' => "$base/stremio/$uuid/$enc/manifest.json", 'tmdb' => $tmdb, 'set' => $set, 'tpl' => $id), $s['aio_mode']) : null;
     return array($new, $r);
 }
