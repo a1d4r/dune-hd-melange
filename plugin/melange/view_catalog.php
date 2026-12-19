@@ -2132,6 +2132,19 @@ function mel_catv_runtime($r, $lang)
     return implode(' ', $parts);
 }
 
+// The seasons of series tile $t as its facts show them in place of the runtime of an episode ("5 сезонов" of its seasons,
+// app_extras.seasons of mel_cat_tile), '' for none (a movie, a series with 0: its runtime stays).
+/**
+ * @param MelCatTile $t
+ * @param string $lang
+ * @return string
+ */
+function mel_catv_seasons($t, $lang)
+{
+    $n = $t['type'] === 'series' ? $t['seasons'] : 0;
+    return $n > 0 ? $n . ' ' . mel_gc_plural($lang, $n, 'card_seasons') : '';
+}
+
 // The genres of a tile as the lines show them: the compound genres of TMDB series short (the
 // server names them in Russian in any interface), with a capital, no repeat in another case,
 // the first 2.
@@ -2157,10 +2170,10 @@ function mel_catv_genres($t)
 }
 
 // The parts of the facts of a tile, of the panel and the grid alike: the ratings as array(kind,
-// name, value) ("kp", "КП", "7.7"; "imdb", "IMDb", "7.3"), KP first; the rest: "Сериал" for a series, year, runtime
-// (of an episode for a series: no word for it); the age ('' for none); the year and the runtime alone too (year, len:
-// the line of facts of the block C1, mel_catv_c1), and the seasons of a series ("5 сезонов" of its tile, '' for none:
-// the line of facts has them in place of len). Words of the server only, the empty ones left out.
+// name, value) ("kp", "КП", "7.7"; "imdb", "IMDb", "7.3"), KP first; the rest: "Сериал" for a series, year, the
+// seasons of a series (mel_catv_seasons), else the runtime (of an episode for a series: no word for it); the age ('' for
+// none); the year, the runtime and the seasons alone too (year, len, seasons: the line of facts of the block C1,
+// mel_catv_c1, the seasons in place of len). Words of the server only, the empty ones left out.
 /**
  * @param MelCatTile $t
  * @param string $lang
@@ -2176,10 +2189,11 @@ function mel_catv_fact_parts($t, $lang)
     if ($rating !== '')
         $rates[] = array('imdb', mel_tr($lang, 'cat_rate_imdb'), $rating);
     $len = mel_catv_runtime($t['runtime'], $lang);
-    $rest = array_filter(array($t['type'] === 'series' ? mel_tr($lang, 'cat_kind_series') : '', $t['year'], $len), 'strlen');
-    $n = $t['type'] === 'series' ? $t['seasons'] : 0;
+    $seasons = mel_catv_seasons($t, $lang);
+    $rest = array_filter(array($t['type'] === 'series' ? mel_tr($lang, 'cat_kind_series') : '', $t['year'],
+        $seasons !== '' ? $seasons : $len), 'strlen');
     return array('rates' => $rates, 'rest' => array_values($rest), 'age' => $t['age'], 'year' => $t['year'], 'len' => $len,
-        'seasons' => $n > 0 ? $n . ' ' . mel_gc_plural($lang, $n, 'card_seasons') : '');
+        'seasons' => $seasons);
 }
 
 // The data of the block C1 (MelKit::facts) of tile $t in language $lang - of the info panel, the own card and the head
