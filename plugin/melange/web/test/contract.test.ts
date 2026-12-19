@@ -216,9 +216,10 @@ describe.each([...FIXTURES])("%s", (name) => {
     // The age, the IMDb ratings of movies and series of What not to show (cat_age 0.65.0, the ratings 0.70.0): a list each
     // (select) under its label, "all" by default (filled: age "12", movies "65"), a part of the line of the main screen
     // each but that of any rating (the age: all ages of all), on #hide.
+    const filled = name === "filled" || name === "en";
     for (const [listName, selected, values] of [
-      [NAME.catAge, name === "filled" ? "12" : VALUE.all, [VALUE.all, "16", "12", "6", "0"]],
-      [NAME.catImdbMovie, name === "filled" ? "65" : VALUE.all, [VALUE.all, "50", "55", "60", "65", "70", "75", "80"]],
+      [NAME.catAge, filled ? "12" : VALUE.all, [VALUE.all, "16", "12", "6", "0"]],
+      [NAME.catImdbMovie, filled ? "65" : VALUE.all, [VALUE.all, "50", "55", "60", "65", "70", "75", "80"]],
       [NAME.catImdbSeries, VALUE.all, [VALUE.all, "50", "55", "60", "65", "70", "75", "80"]],
     ] as const) {
       const lists = Array.from(form.querySelectorAll<HTMLSelectElement>("[name=" + listName + "]"));
@@ -288,7 +289,7 @@ describe.each([...FIXTURES])("%s", (name) => {
     expect(doc.querySelectorAll("." + CLS.eye + "[" + DATA.eyeFor + "=" + ID.confPass + "]").length).toBe(1);
   });
 
-  test("speed: the line of each test on #speed, the parts of each test on its screen; the line on the main screen, the buttons and the links under the keys (in the box of the key) hidden without the script; #init.speed - the names of the servers", () => {
+  test("speed: the line of each test on #speed, the parts of each test on its screen; the line on the main screen, the buttons and the links under the keys (in the box of the key) hidden without the script; #init.speed - the names of the servers and the window", () => {
     const { doc, init } = open(name, { start: false });
     expect(doc.getElementById("rspeed")!.hidden).toBe(true);
     for (const test of Object.values(SPEED)) {
@@ -302,7 +303,8 @@ describe.each([...FIXTURES])("%s", (name) => {
         expect([link.hidden, link.parentElement!.id, link.querySelector("a")!.getAttribute("href")]).toEqual([true, test.link === SPEED.rd.link ? ID.rdBox : ID.tbBox, "#" + test.screen]);
       }
     }
-    const speed = init.speed as { rd: [string, string][]; tb: Record<string, string> };
+    const speed = init.speed as { win: unknown; rd: [string, string][]; tb: Record<string, string> };
+    expect(speed.win).toBe(6);
     expect(speed.rd.map(([id]) => id)).toEqual(["ams", "rbx", "cf"]);
     expect(Object.keys(speed.tb).length).toBe(17);
     expect([...speed.rd.map(([, n]) => n), ...Object.values(speed.tb)].every((n) => typeof n === "string" && n !== "")).toBe(true);
@@ -391,7 +393,8 @@ describe.each([...FIXTURES])("%s", (name) => {
     expect(CSS.some((line) => line.includes("#radv"))).toBe(false);
     // The value of the line: only with "Без торрентов" in effect.
     const value = doc.querySelector("#vadv span")!;
-    expect([doc.querySelectorAll("#vadv span").length, value.textContent, hidden(value)]).toEqual([1, "Торренты выключены", !off]);
+    const advOff = doc.documentElement.lang === "en" ? "Torrents are off" : "Торренты выключены";
+    expect([doc.querySelectorAll("#vadv span").length, value.textContent, hidden(value)]).toEqual([1, advOff, !off]);
     // "Запуск торрентов" on the screen: not with "Торренты".
     expect(hidden(doc.querySelector("#adv p.lbl")!)).toBe(watch === "wp");
     // Skip intro and credits: whatever is chosen.

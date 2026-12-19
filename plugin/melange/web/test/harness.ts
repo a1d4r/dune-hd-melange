@@ -109,6 +109,9 @@ export interface Page {
   calls: Call[];
   // Answers of the next requests, in order.
   replies: Reply[];
+  // Answers of the requests with a=<action>, in turn (before the replies in order): parallel requests don't depend on
+  // the order they start in.
+  byAction(action: string, ...replies: Reply[]): void;
   // location.replace(), confirm(): calls and what confirm() answers.
   replaced: string[];
   confirms: string[];
@@ -152,6 +155,7 @@ export function open(name: string, options: Options = {}): Page {
   fixSelects(doc);
   const init = readInit(doc);
   if (!init) throw new Error("fixture " + name + ": no #init");
+  const actionReplies = new Map<string, Reply[]>();
   const page: Page = {
     win: win,
     doc: doc,
@@ -159,6 +163,11 @@ export function open(name: string, options: Options = {}): Page {
     init: init,
     calls: [],
     replies: [],
+    byAction: (action: string, ...replies: Reply[]) => {
+      const queue = actionReplies.get(action) || [];
+      queue.push(...replies);
+      actionReplies.set(action, queue);
+    },
     replaced: [],
     confirms: [],
     confirmAnswer: false,
@@ -202,7 +211,9 @@ export function open(name: string, options: Options = {}): Page {
       body: request.body === undefined || request.body === null ? null : String(request.body),
       contentType: headers["Content-Type"] || null,
     });
-    const reply = page.replies.shift();
+    const action = /[?&]a=([^&]*)/.exec(url)?.[1] || "";
+    const queued = actionReplies.get(action);
+    const reply = queued && queued.length ? queued.shift() : page.replies.shift();
     if (!reply) return Promise.reject(new Error("no reply for " + url));
     // A request still going when its test ends never answers, as on a page closed: else the timeout of api.ts (a
     // real timer, 40 or 60 s) answers HANG within a later test, and the script finds no fields on the page gone.

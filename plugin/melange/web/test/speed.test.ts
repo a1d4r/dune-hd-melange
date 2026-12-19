@@ -117,6 +117,24 @@ describe("Yandex Internetometer", () => {
     expect([screen(page), row(page)]).toEqual([{ phrase: true, button: [label, true, false], left: null, plate: null }, ["dot none", "Около 10 секунд"]]);
   });
 
+  test("the time left uses the window from #init.speed.win, not a number of its own", async () => {
+    const page = open("filled", {
+      before: (doc) => {
+        const init = doc.getElementById(ID.init)!,
+          data = JSON.parse(init.textContent!);
+        data.speed.win = 5;
+        init.textContent = JSON.stringify(data);
+      },
+    });
+    const t = page.init.i18n,
+      reply = later();
+    page.replies.push(reply.reply);
+    await page.click(SPEED.ya.button);
+    expect(screen(page).left).toBe(t.speedLeft.replace("%d", "5"));
+    reply.resolve(ya("ok", 50));
+    await flush();
+  });
+
   test("a save does not stop it; none starts while a save goes", async () => {
     const page = open("filled");
     const t = page.init.i18n;
@@ -141,7 +159,13 @@ describe("the common run (for the services)", () => {
   const made = () => {
     const page = open("filled", { start: false });
     const t = page.init.i18n;
-    return { page, t, speed: createSpeed({ doc: page.doc, form: page.form, texts: t }, createLock({ doc: page.doc, form: page.form, texts: t })) };
+    const lock = createLock({ doc: page.doc, form: page.form, texts: t });
+    return {
+      page,
+      t,
+      lock,
+      speed: createSpeed({ doc: page.doc, form: page.form, texts: t }, lock, page.init.speed),
+    };
   };
   // A body that goes till go() (then: answered).
   const waiting = () => {
@@ -221,6 +245,19 @@ describe("the common run (for the services)", () => {
     ya.go();
     await run;
     expect(other.disabled).toBe(false);
+  });
+
+  test("hold again on a test button adds to the rule of createSpeed, does not replace it", async () => {
+    const { page, speed, lock } = made();
+    const tb = button(page, "tb");
+    lock.hold(tb);
+    expect(tb.disabled).toBe(false);
+    const ya = waiting();
+    const run = speed.run("ya", ya.body);
+    expect(tb.disabled).toBe(true);
+    ya.go();
+    await run;
+    expect(tb.disabled).toBe(false);
   });
 });
 

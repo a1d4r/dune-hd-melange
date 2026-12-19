@@ -9,6 +9,7 @@ import { setBusy, show } from "./ui";
 export interface Lock extends ApiHooks {
   // Holds a button that may not go while a save goes: a check. Disabled while its request goes (run), while a save
   // goes, after a 403 and while its off() says so (render() after that changed). One taken off the page is let go.
+  // A hold of a button held before adds its condition (none is replaced).
   hold(button: HTMLButtonElement, off?: () => boolean): void;
   render(): void;
   run(button: HTMLButtonElement, on: boolean): void;
@@ -29,22 +30,25 @@ export function createLock(page: Page): Lock {
   const { doc, form, texts } = page;
   const saveButton = query<HTMLButtonElement>(form, "." + CLS.save),
     resetButton = byId<HTMLButtonElement>(doc, ID.resetConf);
-  const held = new Map<HTMLButtonElement, (() => boolean) | null>(),
+  const held = new Map<HTMLButtonElement, (() => boolean)[]>(),
     running = new Set<HTMLButtonElement>();
   let saving = false,
     expired = false,
     saves = 0;
   function render(): void {
-    held.forEach((off, button) => {
+    held.forEach((offs, button) => {
       if (!button.isConnected) held.delete(button);
-      else button.disabled = expired || saving || running.has(button) || (!!off && off());
+      else button.disabled = expired || saving || running.has(button) || offs.some((off) => off());
     });
     saveButton.disabled = resetButton.disabled = expired || saving;
     setBusy(saveButton, saving);
   }
   return {
     hold(button: HTMLButtonElement, off?: () => boolean): void {
-      held.set(button, off || null);
+      const offs = held.get(button);
+      if (offs) {
+        if (off) offs.push(off);
+      } else held.set(button, off ? [off] : []);
       render();
     },
     render: render,
@@ -59,8 +63,8 @@ export function createLock(page: Page): Lock {
     saves: () => saves,
     expired: () => expired,
     free: (button: HTMLButtonElement) => {
-      const off = held.get(button);
-      return !saving && !expired && !running.has(button) && !(off && off());
+      const offs = held.get(button);
+      return !saving && !expired && !running.has(button) && !(offs && offs.some((off) => off()));
     },
     onSaving(on: boolean): void {
       if (on) saves++;

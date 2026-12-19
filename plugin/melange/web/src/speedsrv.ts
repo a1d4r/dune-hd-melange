@@ -6,7 +6,7 @@
 // (with the key of the field #rd).
 
 import type { Api, CdnSpeed, Result } from "./api";
-import { byId, CLS, ID, make, type Page, query, SPEED, trimmed } from "./dom";
+import { byId, CLS, ID, make, type Page, screenTitle, SPEED, trimmed } from "./dom";
 import { failureText, pluralForm, type Texts } from "./i18n";
 import type { Lock } from "./lock";
 import { mbps, NET_LOW, plate, type Speed, speedScale } from "./speed";
@@ -18,7 +18,8 @@ type Service = "tb" | "rd";
 // The speed of the server below it: a warning (its dot, its scale).
 const SRV_LOW = 10;
 
-// #init.speed (mel_cgi_speed_init): rd - [[id, name]...] in the order of the test, tb - region => name.
+// #init.speed (mel_cgi_speed_init): rd - [[id, name]...] in the order of the test, tb - region => name; win is the
+// window of speed.ts.
 interface Names {
   rd: [string, string][];
   tb: Record<string, string>;
@@ -86,14 +87,14 @@ function createTest(page: Page, speed: Speed, key: Service, name: (id: string) =
   byId(doc, SPEED[key].left).after(list);
   // ya: the row of Yandex (null: none, "run": going); done: the servers measured; going: the one going now.
   const state = { ya: null as CdnSpeed | "run" | null, done: [] as Done[], going: "" };
-  const title = (id: string) => query(byId(doc, id), "h2").textContent || "";
   function draw(): void {
     list.textContent = "";
     // Yandex: "Internet speed" / "Yandex Internetometer" (the titles of their screens) / its speed.
-    const ya = state.ya;
-    if (ya === "run") list.appendChild(row(doc, "none", title("speed"), texts.speedChecking, "", "…"));
-    else if (ya && ya.st === "ok") list.appendChild(row(doc, "none", title("speed"), title(SPEED.ya.screen), "", mbps(texts, ya.mbps)));
-    else if (ya) list.appendChild(doneRow(doc, texts, title("speed"), ya, false));
+    const ya = state.ya,
+      net = screenTitle(doc, "speed");
+    if (ya === "run") list.appendChild(row(doc, "none", net, texts.speedChecking, "", "…"));
+    else if (ya && ya.st === "ok") list.appendChild(row(doc, "none", net, screenTitle(doc, SPEED.ya.screen), "", mbps(texts, ya.mbps)));
+    else if (ya) list.appendChild(doneRow(doc, texts, net, ya, false));
     for (const done of order(state.done)) list.appendChild(doneRow(doc, texts, name(done.id), done, scale));
     if (state.going) list.appendChild(row(doc, "none", name(state.going), texts.speedChecking, "", "…"));
   }
@@ -166,16 +167,19 @@ function setupTorBox(page: Page, api: Api, lock: Lock, speed: Speed, names: Name
     button = byId<HTMLButtonElement>(doc, SPEED.tb.button),
     field = byId<HTMLInputElement>(doc, ID.tbKey);
   const name = (id: string) => names.tb[id] || id.toUpperCase();
-  // Of the last test: the servers of the list, the one of the account, the state of the key, Yandex, a server chosen.
+  // Of the last test: the servers of the list, the one of the account, the state of the key, a server chosen; the answer
+  // of Yandex is test.state.ya.
   let srv: { id: string; def: boolean }[] = [],
     cur = "",
     keyState: "none" | "ok" | "err" = "none",
-    ya: CdnSpeed | null = null,
     chosen = false;
   const test = createTest(page, speed, "tb", (id) => name(id) + curMark(texts, id, cur), bySpeed, true);
+  // Yandex of the last test as answered (null: none; once test.yandex returned, state.ya is not "run").
+  const yaNow = (): CdnSpeed | null => (test.state.ya === "run" ? null : test.state.ya);
 
   // The answer is an error (net: with what Yandex adds).
   function error(text: string, net: boolean): void {
+    const ya = yaNow();
     test.clear();
     if (net) weakNet(texts, out, ya);
     plate(out, "err", text);
@@ -185,7 +189,8 @@ function setupTorBox(page: Page, api: Api, lock: Lock, speed: Speed, names: Name
   // The answer of the servers measured (open: "Other servers" open, as it was).
   function answer(open = false): void {
     const done = test.state.done,
-      ok = bySpeed(done).filter((x) => x.st === "ok");
+      ok = bySpeed(done).filter((x) => x.st === "ok"),
+      ya = yaNow();
     const best = ok[0];
     if (offline(ya, done)) return error(texts.speedOffline, false);
     if (!best) return error(texts.speedTbCut, true);
@@ -275,7 +280,6 @@ function setupTorBox(page: Page, api: Api, lock: Lock, speed: Speed, names: Name
   button.addEventListener("click", () => {
     void speed.run("tb", async () => {
       chosen = false;
-      ya = null;
       [srv, cur, keyState] = [[], "", "none"];
       test.reset([], true);
       speed.progress("tb", 0, 0, false);
@@ -287,10 +291,9 @@ function setupTorBox(page: Page, api: Api, lock: Lock, speed: Speed, names: Name
       if (list.ok && !ids.length) ids = list.srv.map((s) => s.id);
       if (list.ok && list.cur && ids.indexOf(list.cur) < 0) ids.push(list.cur);
       if (list.ok) [srv, cur, keyState] = [list.srv, list.cur, list.key];
-      ya = await test.yandex(api, ids.length + 1);
-      if (!ya) return true;
+      if (!(await test.yandex(api, ids.length + 1))) return true;
       if (!list.ok) {
-        if (offline(ya, [list])) error(texts.speedOffline, false);
+        if (offline(yaNow(), [list])) error(texts.speedOffline, false);
         else error(texts.speedTbNoList, true);
         return true;
       }

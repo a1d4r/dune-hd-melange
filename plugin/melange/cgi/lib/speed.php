@@ -57,13 +57,14 @@ function mel_cgi_speed_tb_defaults()
 }
 
 // #init.speed of the page (mel_cgi_js): rd - [[id, name]...] in the order of the test, tb - region => name (one not
-// here: the script shows its code in capitals). The default set of TorBox is def of tb_servers.
+// here: the script shows its code in capitals), win - the seconds of the measure (MEL_SPEED_WINDOW: the time left).
+// The default set of TorBox is def of tb_servers.
 function mel_cgi_speed_init()
 {
     $rd = array();
     foreach (mel_cgi_speed_rd() as $id => $x)
         $rd[] = array($id, $x[1]);
-    return array('rd' => $rd, 'tb' => mel_cgi_speed_tb_names());
+    return array('rd' => $rd, 'tb' => mel_cgi_speed_tb_names(), 'win' => MEL_SPEED_WINDOW);
 }
 
 // The names of the regions of TorBox.

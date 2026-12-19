@@ -28,7 +28,8 @@ import { setupSpeedServices } from "./speedsrv";
 // Written by mel_cgi_js(). i18n and jacredDefault: always written, checked by isInit() (else #init is broken);
 // confs: {<mode>: {<value of a server option>: {cfg, login, pass, tpl, url?}}}, tplNew: the template for a new config;
 // both checked by createConfs(); profiles: the sources (parseProfiles); hidden: the hidden titles (parseHidden); speed:
-// the names of the servers of the speed tests (rd: [[id, name]...], tb: {region: name}; for speedsrv.ts).
+// the names of the servers and the window of the speed tests (rd: [[id, name]...], tb: {region: name}, win: seconds;
+// for speed.ts and speedsrv.ts).
 export interface Init {
   i18n: Texts;
   jacredDefault: string;
@@ -80,7 +81,7 @@ function setupForm(page: Page, init: Init): void {
   setupChecks(page, api, lock);
   setupServerChecks(page, api, lock);
   setupJacredSpeed(page, api, lock);
-  const speed = setupSpeed(page, api, lock);
+  const speed = setupSpeed(page, api, lock, init.speed);
   setupSpeedServices(page, api, lock, speed, init.speed);
   // The buttons that reload the page wait while a speed test goes: the Dune would go on downloading for nothing.
   profiles = setupProfiles(page, api, lock, bar, init.profiles, speed.going);

@@ -341,6 +341,11 @@ export function query<E extends Element = HTMLElement>(root: ParentNode, selecto
   return el;
 }
 
+// The title of the screen id: its h2 (the link back to it).
+export function screenTitle(doc: Document, id: string): string {
+  return query(byId(doc, id), "h2").textContent || "";
+}
+
 export function checkedRadio(form: HTMLFormElement, name: string): HTMLInputElement | null {
   return form.querySelector<HTMLInputElement>("input[name=" + name + "]:checked");
 }
