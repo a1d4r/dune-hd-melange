@@ -675,6 +675,11 @@ function mel_catv_key_titles($key)
         }
         return MelCat::$fold_titles[$url];
     }
+    if (strpos($url, 'srch:') === 0)
+    {
+        require_once dirname(__FILE__) . '/view_search.php';
+        return mel_srch_titles($url);
+    }
     if (strpos($url, 'cat_search:') !== 0)
         return false;
     $sid = strval(substr($url, strlen('cat_search:')));
@@ -1576,6 +1581,8 @@ function mel_catv_screen_of($from)
 {
     if (strpos($from, 'results:') === 0)
         return 'cat_search:' . substr($from, strlen('results:'));
+    if (strpos($from, 'srch:') === 0)
+        return $from;
     return mel_tv_is_from($from) ? '' : $from;
 }
 
@@ -1586,7 +1593,8 @@ function mel_catv_screen_of($from)
 function mel_catv_is_screen($media_url)
 {
     return mel_catv_is_main($media_url) || strpos($media_url, 'cat_grid:') === 0 || strpos($media_url, 'cat_search:') === 0 ||
-        mel_mlv_is_screen($media_url) || $media_url === MEL_TSL_URL || mel_catv_is_fold_screen($media_url);
+        strpos($media_url, 'srch:') === 0 || mel_mlv_is_screen($media_url) || $media_url === MEL_TSL_URL ||
+        mel_catv_is_fold_screen($media_url);
 }
 
 // $media_url is a screen of the tab "Подборки" (view_folders.php, not loaded here): the tab, a folder or the grid of a group.
@@ -1622,6 +1630,11 @@ function mel_catv_folder_view($media_url, $sel_state)
         return mel_catv_all_ok() ? mel_catv_all_view($media_url, $sel_state) : mel_catv_grid_view($media_url);
     if (strpos($media_url, 'cat_search:') === 0)
         return mel_catv_results_view(substr($media_url, strlen('cat_search:')), $sel_state);
+    if (strpos($media_url, 'srch:') === 0)
+    {
+        require_once dirname(__FILE__) . '/view_search.php';
+        return mel_srch_folder_view($media_url, $sel_state);
+    }
     if (mel_mlv_is_screen($media_url))
         return mel_mlv_view($media_url, $sel_state);
     if ($media_url === MEL_TSL_URL)
@@ -3121,6 +3134,11 @@ function mel_catv_input($in, $control)
         return mel_tv_input($in, $control);
     if ($control === 'cat_info')
         return mel_catv_info($in);
+    if ($control === 'cat_srch_key' || $control === 'cat_srch_tick')
+    {
+        require_once dirname(__FILE__) . '/view_search.php';
+        return mel_srch_input($in, $control);
+    }
     if ($control === 'cat_enter')
         return mel_catv_enter($in);
     // show_all_action of a row: cat_more is the id of its tile "Show all", as ENTER on it (mel_catv_enter): of a row of

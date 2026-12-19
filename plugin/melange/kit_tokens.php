@@ -149,6 +149,9 @@ define('MEL_K_DIALOG_INSET', 16);
 define('MEL_K_DIALOG_ROW_H', 116);
 define('MEL_K_DIALOG_TEXT_LINES', 12);
 define('MEL_K_LIST_BAR_H', 4);
+define('MEL_K_SRCH_KEY', 60);
+define('MEL_K_SRCH_QUERY_H', 90);
+define('MEL_K_SRCH_CURSOR_W', 3);
 define('MEL_K_CHECK_W', 44);
 define('MEL_K_CAST_GAP', 10);
 define('MEL_K_CARD_TEXT_W', 820);
@@ -259,6 +262,7 @@ define('MEL_K_ICON_GROUP', 26);
 define('MEL_K_ICON_SETUP_SOURCE', 30);
 define('MEL_K_ICON_SETUP_STATUS', 44);
 define('MEL_K_ICON_DIALOG', 44);
+define('MEL_K_ICON_SEARCH', 36);
 define('MEL_K_ICON_PAGE', 44);
 define('MEL_K_ICON_MENU', 28);
 define('MEL_K_ICON_INFO', 28);
@@ -351,6 +355,10 @@ function mel_k_pic()
         'k_corner_r7_key_green_o' => array('url' => 'plugin_file://img/k_corner_r7_key_green_o.e26f807b.png', 'w' => 14, 'h' => 14, 'mid' => null, 'ink' => null),
         'k_corner_r7_key_red_o' => array('url' => 'plugin_file://img/k_corner_r7_key_red_o.bf8932c8.png', 'w' => 14, 'h' => 14, 'mid' => null, 'ink' => null),
         'k_corner_r7_key_yellow_o' => array('url' => 'plugin_file://img/k_corner_r7_key_yellow_o.a90a5b5a.png', 'w' => 14, 'h' => 14, 'mid' => null, 'ink' => null),
+        'k_corner_r8_card_surface_tl' => array('url' => 'plugin_file://img/k_corner_r8_card_surface_tl.e7603657.png', 'w' => 8, 'h' => 8, 'mid' => null, 'ink' => null),
+        'k_corner_r8_card_surface_tr' => array('url' => 'plugin_file://img/k_corner_r8_card_surface_tr.45022e06.png', 'w' => 8, 'h' => 8, 'mid' => null, 'ink' => null),
+        'k_corner_r8_card_surface_bl' => array('url' => 'plugin_file://img/k_corner_r8_card_surface_bl.9248b756.png', 'w' => 8, 'h' => 8, 'mid' => null, 'ink' => null),
+        'k_corner_r8_card_surface_br' => array('url' => 'plugin_file://img/k_corner_r8_card_surface_br.955151dc.png', 'w' => 8, 'h' => 8, 'mid' => null, 'ink' => null),
         'k_corner_r8_key_tl' => array('url' => 'plugin_file://img/k_corner_r8_key_tl.c04d07c1.png', 'w' => 8, 'h' => 8, 'mid' => null, 'ink' => null),
         'k_corner_r8_key_tr' => array('url' => 'plugin_file://img/k_corner_r8_key_tr.b6ec47ca.png', 'w' => 8, 'h' => 8, 'mid' => null, 'ink' => null),
         'k_corner_r8_key_bl' => array('url' => 'plugin_file://img/k_corner_r8_key_bl.cd7980c0.png', 'w' => 8, 'h' => 8, 'mid' => null, 'ink' => null),
@@ -464,6 +472,8 @@ function mel_k_pic()
         'k_icon_sliders-horizontal' => array('url' => 'plugin_file://img/k_icon_sliders_horizontal.be63457a.png', 'w' => 96, 'h' => 96, 'mid' => array(48.0, 48.0), 'ink' => array(8, 4, 88, 92)),
         'k_icon_shuffle' => array('url' => 'plugin_file://img/k_icon_shuffle.8e7d4a90.png', 'w' => 96, 'h' => 96, 'mid' => array(48.0, 48.0), 'ink' => array(4, 4, 92, 92)),
         'k_icon_folder' => array('url' => 'plugin_file://img/k_icon_folder.d027c3d4.png', 'w' => 96, 'h' => 96, 'mid' => array(48.0, 46.0), 'ink' => array(4, 8, 92, 84)),
+        'k_icon_space' => array('url' => 'plugin_file://img/k_icon_space.8462fb9a.png', 'w' => 96, 'h' => 96, 'mid' => array(48.0, 72.0), 'ink' => array(4, 64, 92, 80)),
+        'k_icon_delete' => array('url' => 'plugin_file://img/k_icon_delete.ecf1bb9d.png', 'w' => 96, 'h' => 96, 'mid' => array(48.0, 48.0), 'ink' => array(4, 16, 92, 80)),
         'k_icon_heart-filled' => array('url' => 'plugin_file://img/k_icon_heart_filled.e36dd426.png', 'w' => 96, 'h' => 96, 'mid' => array(48.0, 48.0), 'ink' => array(4, 8, 92, 88)),
         'k_icon_cached' => array('url' => 'plugin_file://img/k_icon_cached.1448b9d6.png', 'w' => 38, 'h' => 38, 'mid' => null, 'ink' => null),
         'k_icon_cached-on' => array('url' => 'plugin_file://img/k_icon_cached_on.99bfc664.png', 'w' => 38, 'h' => 38, 'mid' => null, 'ink' => null),
@@ -552,6 +562,7 @@ function mel_k_corner()
         'panel_row_on' => array('r' => 12, 'ring' => 0, 'color' => '#FF366CFF', 'tl' => 'k_corner_r12_accent_tl', 'tr' => 'k_corner_r12_accent_tr', 'bl' => 'k_corner_r12_accent_bl', 'br' => 'k_corner_r12_accent_br', 'o' => '', 'el' => '', 'er' => ''),
         'badge' => array('r' => 5, 'ring' => 0, 'color' => '#8C000000', 'tl' => '', 'tr' => '', 'bl' => '', 'br' => '', 'o' => '', 'el' => 'k_corner_r5h40_badge_el', 'er' => 'k_corner_r5h40_badge_er'),
         'key' => array('r' => 8, 'ring' => 0, 'color' => '#34FFFFFF', 'tl' => 'k_corner_r8_key_tl', 'tr' => 'k_corner_r8_key_tr', 'bl' => 'k_corner_r8_key_bl', 'br' => 'k_corner_r8_key_br', 'o' => '', 'el' => '', 'er' => ''),
+        'srch_key' => array('r' => 8, 'ring' => 0, 'color' => '#FF242424', 'tl' => 'k_corner_r8_card_surface_tl', 'tr' => 'k_corner_r8_card_surface_tr', 'bl' => 'k_corner_r8_card_surface_bl', 'br' => 'k_corner_r8_card_surface_br', 'o' => '', 'el' => '', 'er' => ''),
         'chip_ok' => array('r' => 6, 'ring' => 0, 'color' => '#2E34C759', 'tl' => 'k_corner_r6_ok_tint_tl', 'tr' => 'k_corner_r6_ok_tint_tr', 'bl' => 'k_corner_r6_ok_tint_bl', 'br' => 'k_corner_r6_ok_tint_br', 'o' => '', 'el' => '', 'er' => ''),
         'chip_warn' => array('r' => 6, 'ring' => 0, 'color' => '#2EFFB340', 'tl' => 'k_corner_r6_warn_tint_tl', 'tr' => 'k_corner_r6_warn_tint_tr', 'bl' => 'k_corner_r6_warn_tint_bl', 'br' => 'k_corner_r6_warn_tint_br', 'o' => '', 'el' => '', 'er' => ''),
         'mark' => array('r' => 21, 'ring' => 0, 'color' => '#B0000000', 'tl' => '', 'tr' => '', 'bl' => '', 'br' => '', 'o' => 'k_corner_r21_shade_mark_o', 'el' => '', 'er' => ''),

@@ -1151,6 +1151,80 @@ class MelKitComp extends MelKitLayout
         return self::on('key', self::plate_at('key', $x, $top, $w, MEL_K_KEY_H), $c);
     }
 
+    // A key of the search keyboard (view_search.php): a plate of corner
+    // srch_key $w x $h (MEL_K_SRCH_KEY square), in it the letter $label (of
+    // $px and $color) or the icon $icon (k_icon_*, MEL_K_ICON_BUTTON, measured
+    // by its place width so the picture stays inside the key), centred on the
+    // key; the component with $o['id'] (the letter or the picture) is
+    // focusable, its sel_margins make the focus frame the whole key. $o: id,
+    // for the trace. -> the key (kind key).
+    /**
+     * @param string $label
+     * @param string $icon
+     * @param int $px
+     * @param string $color
+     * @param int $w
+     * @param int $h
+     * @param array<string, mixed> $o
+     * @return MelKitItem
+     */
+    public static function key_cap($label, $icon, $px, $color, $w, $h, $o = array())
+    {
+        $p = self::plate('srch_key', $w, $h);
+        if ($icon !== '')
+        {
+            $pic = self::pic($icon);
+            $size = MEL_K_ICON_BUTTON;
+            $top = intval(($h - $size) / 2);
+            $d = mel_gc_image(mel_gc_at($w, $size, 0, $top), $pic['url']);
+            $d[GComponentDef::specific_def][GCompImageDef::mix_color] = $color;
+            $d[GComponentDef::specific_def][GCompImageDef::mix_alpha] = 255;
+            $ids = array();
+            if (isset($o['id']))
+            {
+                $id = (string) $o['id'];
+                $d[GComponentDef::id] = $id;
+                $ids[] = $id;
+            }
+            $c = array('kind' => 'icon', 'defs' => array($d), 'x0' => 0, 'x1' => $w, 'top' => $top,
+                'bottom' => $top + $size, 'mid' => $h / 2, 'cy' => $h / 2, 'caps' => false, 'ids' => $ids);
+        }
+        else
+        {
+            $c = self::text($label, $px, $color, $o);
+            foreach ($c['defs'] as $i => $d)
+            {
+                $g = $d[GComponentDef::geom_def];
+                $g['w'] = $w;
+                $c['defs'][$i][GComponentDef::geom_def] = $g;
+                $c['defs'][$i][GComponentDef::specific_def][GCompTtfLabelDef::halign] = HALIGN_CENTER;
+            }
+            $c['x0'] = 0;
+            $c['x1'] = $w;
+            $c = self::move($c, 0, intval(round($h / 2 - $c['mid'])));
+        }
+        if (isset($o['id']))
+        {
+            foreach ($c['defs'] as $i => $d)
+            {
+                if (!isset($d[GComponentDef::id]) || $d[GComponentDef::id] !== $o['id'])
+                    continue;
+                $g = $d[GComponentDef::geom_def];
+                $a = isset($g['align_def']) ? $g['align_def'] : array();
+                $gx = isset($a['x']) ? (int) $a['x'] : 0;
+                $gy = isset($a['y']) ? (int) $a['y'] : 0;
+                $gw = (int) $g['w'];
+                $gh = (int) $g['h'];
+                $c['defs'][$i][GComponentDef::focusable_def] = array(
+                    GCompFocusableDef::sel_margins => array(
+                        PluginMargins::left => max(0, $gx), PluginMargins::top => max(0, $gy),
+                        PluginMargins::right => max(0, $w - $gx - $gw), PluginMargins::bottom => max(0, $h - $gy - $gh)),
+                    GCompFocusableDef::background_url => null);
+            }
+        }
+        return self::on('key', $p, $c);
+    }
+
     // The hint line: for each array(key, label) of $items the key (see key)
     // -MEL_K_KEY_LABEL- its label (MEL_K_PX_HINT, text 2) -MEL_K_HINT_GAP-
     // the next; the left at 0, the line at 0 - a row, a stack or the root

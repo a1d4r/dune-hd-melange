@@ -1048,6 +1048,32 @@ class MelKitLayout
             'mid' => $h / 2, 'cy' => $h / 2, 'caps' => false, 'ids' => $ids);
     }
 
+    // A plain rectangle $w x $h of $color from (0, 0): the cursor of the search
+    // query line and the like. Its edges the box, its line through its middle.
+    // $o: id.
+    /**
+     * @param string $color
+     * @param int $w
+     * @param int $h
+     * @param array<string, mixed> $o
+     * @return MelKitItem
+     */
+    public static function rect($color, $w, $h, $o = array())
+    {
+        $w = max(0, (int) $w);
+        $h = max(0, (int) $h);
+        $d = mel_gc_rect(mel_gc_at($w, $h, 0, 0), $color);
+        $ids = array();
+        $id = self::id($o);
+        if ($id !== null)
+        {
+            $d[GComponentDef::id] = $id;
+            $ids[] = $id;
+        }
+        return array('kind' => 'rect', 'defs' => array($d), 'x0' => 0, 'x1' => $w, 'top' => 0, 'bottom' => $h,
+            'mid' => $h / 2, 'cy' => $h / 2, 'caps' => false, 'ids' => $ids);
+    }
+
     // The icon $name of $size at the left edge of a column, in every state of a
     // screen: a place as wide as its size, what is seen of it from the left of
     // that place (the drawing moves left by its empty margin) - the logo, the
@@ -1913,6 +1939,25 @@ class MelKitLayout
         $it['x1'] = $w;
         $it['cell'] = $align;
         return $it;
+    }
+
+    // $it at the place of the columns $i .. $i + $n - 1 of the grid of page
+    // $kind (MelKit::span), $up down from the top of the row: the components
+    // of a GComps row of a screen of rows (not on the root MelKit::page) laid
+    // by the grid and the rhythm. -> $it with its components in the
+    // coordinates of the row.
+    /**
+     * @param MelKitItem $it
+     * @param string $kind
+     * @param int $i
+     * @param int $n
+     * @param int $up
+     * @return MelKitItem
+     */
+    public static function in_grid($it, $kind, $i, $n = 1, $up = 0)
+    {
+        $span = self::span($kind, $i, $n);
+        return self::move($it, $span[0], (int) $up);
     }
 
     // $it as one panel $id (no clip) at its edges, its components the
