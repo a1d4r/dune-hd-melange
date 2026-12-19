@@ -399,8 +399,9 @@ function mel_cgi_aio_sync($dir, $reset = false, $prof = '', $over = array())
         return array_merge(mel_cgi_aio_res('', ''), array('ok' => true, 'skip' => true));
     }
     $prof = $s['profiles'][$k]['id'];
-    // Whole: for the mask of the log (mel_cgi_aio_reply_log).
+    // Whole: for the mask of the log (mel_cgi_aio_reply_log) and the keys held (mel_cgi_aio_held).
     $all = $s;
+    $held = mel_cgi_aio_held($all, $prof, $over);
     $s = mel_profile_view($s, $s['profiles'][$k]);
     $keys = mel_cgi_aio_over($s, $over);
     $s = array_merge($s, $keys);
@@ -423,9 +424,9 @@ function mel_cgi_aio_sync($dir, $reset = false, $prof = '', $over = array())
     $fail = mel_cgi_not_done($reset ? 'reset' : ($conf ? 'update' : 'create')) . ': ';
     // The end of the line of a failure: the keys held are not written; the template is stored already - "Сохранить"
     // again only updates.
-    $kept = count($keys) > 1 ? mel_cgi_l(', ключи остались прежними', ', the keys stay as they were') :
+    $kept = count($held) > 1 ? mel_cgi_l(', ключи остались прежними', ', the keys stay as they were') :
         mel_cgi_l(', ключ остался прежним', ', the key stays as it was');
-    $tail = ($keys ? $kept : '') .
+    $tail = ($held ? $kept : '') .
         ($reset ? sprintf(mel_cgi_l('; повторить — «%s»', '; to retry: "%s"'), mel_cgi_resetb()) : '');
     // A config there may have a service of its own (set by hand): GET decides.
     if ($debrid && !$conf && $s['rd_key'] === '' && $s['tb_key'] === '')
