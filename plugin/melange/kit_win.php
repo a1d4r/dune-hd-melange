@@ -241,8 +241,12 @@ class MelKit extends MelKitBuild
     //       right pad the scroll bar (bar scroll, MEL_K_PANEL_SCROLL_W wide, as high as the page; both hung from their
     //       tops) with its thumb {id}_thumb at the page - every page as high, so a key changes the page by the children
     //       of the group.
-    // $v: id, dim (see frame), title, facts, text, top, buttons (as dialog). -> it, the window (as dialog); top, the
-    // first line shown; up, down: the first line of the page before and after (top itself: none).
+    // With pars (the biography of a person, owner 19.12.2026, knowledge/melange/design-person-page-row-head.md) the
+    // text is of paragraphs instead (text_pars), text unused.
+    // $v: id, dim (see frame), title, facts, text, pars, top, buttons (as dialog). -> it, the window (as dialog); top,
+    // the first line shown; up, down: the first line of the page before and after (top itself: none). A line: of the
+    // wrap of text, or with pars a row of text_pars (a line of a title or of a text, from the first of the first
+    // paragraph).
     /**
      * @param array<string, mixed> $v
      * @return array{it: MelKitItem, top: int, up: int, down: int}
@@ -260,8 +264,19 @@ class MelKit extends MelKitBuild
                 array('w' => $f['tw'])));
             $gaps[] = self::under($f['head'], 'm');
         }
-        $text = isset($v['text']) ? mel_clean(self::utf8((string) $v['text'])) : '';
         $out = array('top' => 0, 'up' => 0, 'down' => 0);
+        if (isset($v['pars']) && is_array($v['pars']))
+        {
+            $pg = self::text_pars($p, $v['pars'], $f['tw'], isset($v['top']) ? (int) $v['top'] : 0);
+            if ($pg !== null)
+            {
+                $gaps[] = self::under($blocks ? $blocks[0] : $f['head'], 'l');
+                $blocks[] = self::group("{$p}_text", $pg['it']);
+                $out = array('top' => $pg['top'], 'up' => $pg['up'], 'down' => $pg['down']);
+            }
+            return array('it' => self::framed($f, $blocks, $gaps)) + $out;
+        }
+        $text = isset($v['text']) ? mel_clean(self::utf8((string) $v['text'])) : '';
         $px = MEL_K_PX_DESCRIPTION;
         $lines = $text !== '' ? self::wrap($text, $px, MEL_K_FACE_REGULAR, $f['tw'] - MEL_K_GAP_M, PHP_INT_MAX) : array();
         if ($lines)
@@ -573,6 +588,94 @@ class MelKit extends MelKitBuild
         if ($rt !== null)
             $items[] = $rt;
         return self::row($items, 'm', $name, array('by_text' => true, 'w' => $w));
+    }
+
+    // The text of paragraphs of the window text_box: $pars, list of array(the title of a section or '', its text)
+    // (mel_cm_bio_pars; a title with no text there is a paragraph of the title alone), each title and text one line
+    // of its own (mel_clean), wrapped as the text of text_box (MEL_K_GAP_M short of the right of $tw, the room of the
+    // bar): the rows - the lines of the title (text 1) and of the text (text 2), both MEL_K_PX_DESCRIPTION a step
+    // MEL_K_STEP_DIALOG_TEXT; a paragraph the title -xs- its text, -m- between two (with no titles too). A page: from
+    // a row as many as fit the height of MEL_K_DIALOG_TEXT_LINES lines of the window (from the top of the capitals of
+    // the first to the baseline of the last), a line of a title never the last of a page (it goes to the next with its
+    // text); the pages one after another from the first row, the last one what is left. More than a page: the scroll
+    // bar at the right pad, as high as MEL_K_DIALOG_TEXT_LINES lines whatever the page (the window keeps its height),
+    // its thumb {$p}_thumb at the page; a single page: none, the text as high as it is. $top: a row, the page it is
+    // on (before the first: the first, past the last: the last). -> it, the page; top, its first row; up, down: the
+    // first row of the page before and after (top itself: none); null when no paragraph has a line.
+    /**
+     * @param string $p
+     * @param array<mixed> $pars
+     * @param int $tw
+     * @param int $top
+     * @return array{it: MelKitItem, top: int, up: int, down: int}|null
+     */
+    private static function text_pars($p, $pars, $tw, $top)
+    {
+        $px = MEL_K_PX_DESCRIPTION;
+        $o = array('ls' => MEL_K_STEP_DIALOG_TEXT - $px);
+        // The rows: array(h a line of a title | l of a text, the line, the paragraph).
+        $rows = array();
+        foreach (array_values($pars) as $i => $par)
+            foreach (array('h' => $par[0], 'l' => $par[1]) as $k => $s)
+            {
+                $s = mel_clean(self::utf8((string) $s));
+                foreach ($s !== '' ? self::wrap($s, $px, MEL_K_FACE_REGULAR, $tw - MEL_K_GAP_M, PHP_INT_MAX) : array()
+                    as $line)
+                    $rows[] = array($k, $line, $i);
+            }
+        $n = count($rows);
+        if (!$n)
+            return null;
+        // Where each row stands: $y the top of its capitals from that of the first, as the stacks of a page set them -
+        // from the line of a row to that of the next a step in a text, more after a title (xs) and after a paragraph
+        // (m); a row from the top of its capitals to its baseline $one high. Measured, not drawn.
+        $mk = array(__CLASS__, 'text');
+        $line = self::untraced($mk, array('Ая', $px, MEL_K_C_TEXT2, $o));
+        $one = self::height(array($line), 0);
+        $d = array('l' => self::height(array(self::untraced($mk, array(array('Ая', 'Ая'), $px, MEL_K_C_TEXT2, $o))), 0),
+            'h' => self::height(array($line, $line), 'xs'), 'p' => self::height(array($line, $line), 'm'));
+        $y = array(0);
+        for ($r = 1; $r < $n; $r++)
+            $y[$r] = $y[$r - 1] + $d[$rows[$r][2] !== $rows[$r - 1][2] ? 'p' : ($rows[$r][0] !== $rows[$r - 1][0] ? 'h' :
+                'l')] - $one;
+        $H = $one + (MEL_K_DIALOG_TEXT_LINES - 1) * ($d['l'] - $one);
+        $starts = array();
+        for ($a = 0; $a < $n; $a = $b)
+        {
+            $starts[] = $a;
+            for ($b = $a + 1; $b < $n && $y[$b] - $y[$a] + $one <= $H; $b++);
+            while ($b < $n && $b - 1 > $a && $rows[$b - 1][0] === 'h')
+                $b--;
+        }
+        $last = count($starts) - 1;
+        for ($k = $last; $k > 0 && $starts[$k] > $top; $k--);
+        $a = $starts[$k];
+        $b = $k < $last ? $starts[$k + 1] : $n;
+        $parts = array();
+        for ($r = $a; $r < $b; $r = $e)
+        {
+            $ls = array('h' => array(), 'l' => array());
+            for ($e = $r; $e < $b && $rows[$e][2] === $rows[$r][2]; $e++)
+                $ls[$rows[$e][0]][] = $rows[$e][1];
+            $t = $ls['l'] ? self::text($ls['l'], $px, MEL_K_C_TEXT2, $o) : null;
+            if ($ls['h'])
+            {
+                $head = self::text($ls['h'], $px, MEL_K_C_TEXT1, $o);
+                $parts[] = $t !== null ? self::stack(array($head, $t), 'xs', 'text par') : $head;
+            }
+            elseif ($t !== null)
+                $parts[] = $t;
+        }
+        $page = self::stack($parts, 'm', 'text pars');
+        if ($last > 0)
+        {
+            $full = self::untraced($mk, array(array_fill(0, MEL_K_DIALOG_TEXT_LINES, 'Ая'), $px, MEL_K_C_TEXT2, $o));
+            $page = self::row(array(self::hang($page), self::spring(), self::hang(self::bar('scroll',
+                MEL_K_PANEL_SCROLL_W, $full['bottom'] - $full['top'], $y[$a] / $y[$starts[$last]], array('part' =>
+                ($y[$b - 1] - $y[$a] + $one) / ($y[$n - 1] + $one), 'id' => "{$p}_thumb")))), 0, 'text box',
+                array('w' => $tw));
+        }
+        return array('it' => $page, 'top' => $a, 'up' => $starts[max(0, $k - 1)], 'down' => $starts[min($last, $k + 1)]);
     }
 
     // The root of a window: the frame $f (frame) and the blocks of its middle $blocks, none with a coordinate, to the
