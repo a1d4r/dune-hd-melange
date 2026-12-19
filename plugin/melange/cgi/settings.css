@@ -103,6 +103,7 @@ details.srv,details.oth{margin:10px 0 0;padding:4px 12px 12px;background:var(--s
 details.srv>summary,details.oth>summary{padding:8px 4px;color:var(--ink);cursor:pointer}
 .srv .f,.srv select{background:var(--bg)}
 .row[aria-current]{background:var(--accbg)}
+.row[aria-disabled=true]{opacity:.5}
 .btns{display:flex;gap:8px}
 .btns .btn{flex:1}
 form{display:flex;flex-direction:column;min-height:calc(100vh - 16px)}

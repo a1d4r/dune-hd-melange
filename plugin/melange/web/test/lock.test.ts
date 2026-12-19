@@ -3,6 +3,7 @@
 
 import { afterEach, describe, expect, jest, test } from "bun:test";
 import { CLS, ID } from "../src/dom";
+import { createLock } from "../src/lock";
 import { cleanup, flush, json, later, lines, open, type Page, TOKEN } from "./harness";
 
 afterEach(cleanup);
@@ -31,6 +32,23 @@ async function pause(): Promise<void> {
   jest.advanceTimersByTime(2000);
   await flush();
 }
+
+describe("replace (a page that reloads)", () => {
+  test("waits while off() says so, then replaces on render; free otherwise", () => {
+    const page = open("filled", { start: false });
+    const lock = createLock({ doc: page.doc, form: page.form, texts: page.init.i18n });
+    let going = true;
+    lock.replace(TOKEN + "&first", () => going);
+    expect(page.replaced).toEqual([]);
+    lock.render();
+    expect(page.replaced).toEqual([]);
+    going = false;
+    lock.render();
+    expect(page.replaced).toEqual([TOKEN + "&first"]);
+    lock.replace(TOKEN + "&second");
+    expect(page.replaced).toEqual([TOKEN + "&first", TOKEN + "&second"]);
+  });
+});
 
 describe("after a 403", () => {
   test("of a check: one banner on top, its line stays, every control of the form disabled, nothing starts", async () => {

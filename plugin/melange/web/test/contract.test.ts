@@ -43,6 +43,10 @@ test("the CSS: the list clips the line above the first row (.list has overflow:h
   expect(cssValue("#home .list", "overflow") ?? cssValue(".list", "overflow")).toBe("hidden");
 });
 
+test("the CSS: a link held by the lock is gray (.row[aria-disabled=true] opacity .5)", () => {
+  expect(cssValue(".row[aria-disabled=true]", "opacity")).toBe(".5");
+});
+
 // The texts with placeholders, as the script replaces them in order; the others have none.
 const PLACEHOLDERS: Partial<Record<keyof Texts, string[]>> = {
   httpError: ["%d"],
