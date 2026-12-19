@@ -367,7 +367,7 @@ class MelKit extends MelKitBuild
      */
     public static function pick_bar($l, $n, $vis, $top, $id)
     {
-        list($share, $part) = $n > $vis ? array(max(0, min($top, $n - $vis)) / ($n - $vis), $vis / $n) : array(0, 1);
+        list($share, $part) = self::scroll_share($top, $n, $vis);
         $x = $l['w'] + MEL_K_DIALOG_INSET - MEL_K_GAP_XS - MEL_K_PANEL_SCROLL_W;
         $h = $vis * $l['step'] - MEL_K_GAP_XS;
         $b = self::bar_at('scroll', $x, 0, MEL_K_PANEL_SCROLL_W, $h, $share, array('part' => $part, 'id' => $id));
