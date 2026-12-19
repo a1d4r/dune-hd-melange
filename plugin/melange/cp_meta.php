@@ -100,22 +100,12 @@ class MelCpm
     public static $cache = null;
     /** @var string */
     public static $sig = '';
-    // The tiles of the row of the main screen built last (mel_catv_main_view, mel_cp_row_defs) with no tile of a row
-    // in memory and none here, in its order: array(type, IMDb, TMDB); for the step (a tick computes its own on the spot,
-    // mel_pg_tick). Not of the tab "TV".
-    /** @var list<array{string, string, string}> */
-    public static $cp = array();
-    // The same of the row "Мой список" (our list, not the Favorites of the Dune) of that screen (mel_ml_row_defs): asked
-    // after those of "Continue", before them when the row is above it (MelCat::$own).
-    /** @var list<array{string, string, string}> */
-    public static $ml = array();
-    // The same of the row "На TorrServer" of that screen (mel_tsr_row_defs: its tiles known by the history).
-    /** @var list<array{string, string, string}> */
-    public static $ts = array();
-    // The same of the row "На диске" of that screen (mel_disk_row_defs: its tiles of a pair of the fields of
-    // folder_movies); again after a tick of it paired titles (mel_pg_tick).
-    /** @var list<array{string, string, string}> */
-    public static $disk = array();
+    // The tiles of the rows of Melange of the main screen built last (mel_catv_main_view), by the name of the row
+    // (mel_cat_pseudo: '@continue', '@mylist', '@torrserver', '@disk'), in its order: those of a pair with no tile of a
+    // row in memory and none here, array(type, IMDb, TMDB); for the step (a tick computes those of "Continue" on the
+    // spot, mel_pg_tick). Not of the tab "TV". A row not shown: none.
+    /** @var array<string, list<array{string, string, string}>> */
+    public static $rows = array('@continue' => array(), '@mylist' => array(), '@torrserver' => array(), '@disk' => array());
     // The same of the screen "Продолжить" or "Мой список" built last (view_my_list.php), its first MEL_CPM_MORE: asked
     // after those of the rows; a row built again keeps them.
     /** @var list<array{string, string, string}> */
@@ -463,10 +453,10 @@ function mel_cpm_paused()
     return $left > 0 && $left <= MEL_CPM_PAUSE_S ? $left : 0;
 }
 
-// The tiles with no meta of the rows of Melange of the main screen (MelCpm::$cp, MelCpm::$ml, MelCpm::$ts,
-// MelCpm::$disk), in the order of their rows (MelCat::$own). $cp: those of "Continue" on the spot (mel_pg_tick); null:
-// MelCpm::$cp. $disk false: of "На диске" only those of no poster or no name of folder_movies (mel_disk_bare: the items of
-// its other tiles are of folder_movies whatever the meta, disk_row.php - their meta got changes no tile of the screen).
+// The tiles with no meta of the rows of Melange of the main screen (MelCpm::$rows), in the order of their rows
+// (MelCat::$own). $cp: those of "Continue" on the spot (mel_pg_tick); null: MelCpm::$rows['@continue']. $disk false: of
+// "На диске" only those of no poster or no name of folder_movies (mel_disk_bare: the items of its other tiles are of
+// folder_movies whatever the meta, disk_row.php - their meta got changes no tile of the screen).
 // -> array(type, IMDb, TMDB).
 /**
  * @param bool $disk
@@ -475,18 +465,20 @@ function mel_cpm_paused()
  */
 function mel_cpm_rows($disk = true, $cp = null)
 {
-    // The list of each row of Melange with one, by its name (mel_cat_pseudo).
-    $of = array('@continue' => $cp === null ? MelCpm::$cp : $cp, '@mylist' => MelCpm::$ml, '@torrserver' => MelCpm::$ts,
-        '@disk' => $disk ? MelCpm::$disk : mel_disk_bare(MelCpm::$disk));
-    $rows = array();
+    $rows = MelCpm::$rows;
+    if ($cp !== null)
+        $rows['@continue'] = $cp;
+    if (!$disk)
+        $rows['@disk'] = mel_disk_bare(isset($rows['@disk']) ? $rows['@disk'] : array());
+    $out = array();
     foreach (MelCat::$own as $name)
-        $rows = isset($of[$name]) ? array_merge($rows, $of[$name]) : $rows;
-    return $rows;
+        $out = isset($rows[$name]) ? array_merge($out, $rows[$name]) : $out;
+    return $out;
 }
 
 // The titles of the queue of the main screen: of its rows built last (mel_cpm_rows) and of MelCpm::$more (of its
-// ticks). $cp: the misses of the row "Continue" on the spot (mel_cpm_rows); null: MelCpm::$cp. -> array(type, IMDb,
-// TMDB) each.
+// ticks). $cp: the misses of the row "Continue" on the spot (mel_cpm_rows); null: MelCpm::$rows['@continue']. ->
+// array(type, IMDb, TMDB) each.
 /**
  * @param list<array{string, string, string}>|null $cp
  * @return list<array{string, string, string}>
@@ -1185,7 +1177,7 @@ function mel_cpm_ask_due($due, $t0, $limit, $max)
 // first (mel_cpm_local: kept, of the rows in memory or on the disk; a stale tile renewed by them), then the titles to
 // ask asked in $limit s from the start (0: none, the tab "TV" builds its file with no request): mel_cpm_ask_due, one
 // batch of MEL_HTTP_PAR (or MEL_CPM_N one by one). One write of the file; the titles not got go to the step as before
-// (MelCpm::$cp, MelCpm::$ml of the rows built). One line of the log ("of rows" counts the tiles renewed too).
+// (MelCpm::$rows of the rows built). One line of the log ("of rows" counts the tiles renewed too).
 /**
  * @param string $tab
  * @param float $limit

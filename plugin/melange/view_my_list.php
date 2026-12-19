@@ -321,7 +321,7 @@ function mel_mlv_tile($key)
 // poster of the entry, of one with none or with a path of no file that of its best tile, stickers: the rating of the
 // best tile, else of the entry, the badges of the history) and their tiles, the best (mel_cp_best_tile: of the meta
 // kept, else of a row in memory) else of the entry; the newest first.
-// $miss: those with no best tile, in their order (array(type, IMDb, TMDB): the lazy meta, MelCpm::$ml and $more).
+// $miss: those with no best tile, in their order (array(type, IMDb, TMDB): the lazy meta, MelCpm::$rows['@mylist'] and $more).
 /**
  * @param list<string> $types
  * @param int $max
@@ -809,7 +809,7 @@ function mel_mlv_enter($id, $lang)
 // tile, no request), no "Show all" tile, no flag; ENTER on its title the screen of its type
 // (mel_mlv_screen). None when the list has none of them (the empty screen with the hint is of the heart and Fav 2). $tiles:
 // its tiles by "mylist:<key>" (the file of the tab "TV"); $miss: those with no meta (the lazy meta of a main screen,
-// MelCpm::$ml: mel_catv_main_view puts them there).
+// MelCpm::$rows['@mylist']: mel_catv_main_view puts them there).
 /**
  * @param string $tab
  * @param string $lang

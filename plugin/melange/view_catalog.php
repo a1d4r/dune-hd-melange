@@ -1761,24 +1761,18 @@ function mel_catv_main_view($media_url, $sel_state)
     mel_cpm_build($tab, $under !== '' || $anew ? 0.0 : ($loading ? MEL_CPM_BUILD_S :
         max(0.0, min(MEL_CPM_BUILD_S, MEL_CATV_OPEN_S - (mel_now() - $rows_t0) - MEL_CATV_OPEN_ROW_S))), $names);
     $own = array();
-    $miss = array();
-    $ml_miss = array();
+    $res = array('@continue' => array(), '@mylist' => array(), '@disk' => array(), '@torrserver' => array());
     if (in_array('@continue', $names, true))
-        $own['@continue'] = mel_cp_row_defs($tab, $lang, $cp_tiles, $miss);
+        $own['@continue'] = mel_cp_row_defs($tab, $lang, $cp_tiles, $res['@continue']);
     if (in_array('@mylist', $names, true))
-        $own['@mylist'] = mel_ml_row_defs($tab, $lang, $ml_tiles, $ml_miss);
+        $own['@mylist'] = mel_ml_row_defs($tab, $lang, $ml_tiles, $res['@mylist']);
     // "На диске": of the library in memory (disk_row.php), no request here.
-    $disk_miss = array();
     if (in_array('@disk', $names, true))
-        $own['@disk'] = mel_disk_row_defs($tab, $lang, $disk_tiles, $disk_miss);
+        $own['@disk'] = mel_disk_row_defs($tab, $lang, $disk_tiles, $res['@disk']);
     // "На TorrServer": of its copy alone (ts_row.php), no request here.
-    $ts_miss = array();
     if (in_array('@torrserver', $names, true))
-        $own['@torrserver'] = mel_tsr_row_defs($tab, $lang, $media_url, $ts_miss);
-    MelCpm::$cp = $miss;
-    MelCpm::$ml = $ml_miss;
-    MelCpm::$ts = $ts_miss;
-    MelCpm::$disk = $disk_miss;
+        $own['@torrserver'] = mel_tsr_row_defs($tab, $lang, $media_url, $res['@torrserver']);
+    MelCpm::$rows = $res;
     MelCat::$own = $names;
     $now = mel_now();
     $net = mel_catv_open($shown, $loading ? 0 : min(MEL_CATV_OPEN_S - ($now - $rows_t0), MEL_CATV_OPEN_MAX_S - ($now - $start)));

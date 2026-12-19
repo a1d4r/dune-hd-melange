@@ -276,7 +276,7 @@ function mel_pg_tick_set($url, $anew = false)
 // php_server. A line of the log of each, in its own words. The tiles of the row "Continue" of the screen paired first (mel_cp_row_mids); the titles of the library
 // last, in what is left (mel_pg_lib_work: the pass, else the step of MEL_PG_LIB_TICK_S at most). Cards paired: the tiles of that row with no
 // meta again (mel_cp_row_miss on the spot; the row shown, MelCat::$own), theirs asked in the same tick; any pair new
-// after the step and the titles of the library: those of the row "На диске" (MelCpm::$disk, mel_disk_row_miss; the row
+// after the step and the titles of the library: those of the row "На диске" (MelCpm::$rows['@disk'], mel_disk_row_miss; the row
 // shown), asked at the next tick. The meta of a tile of the screen got
 // (of its rows of Melange, mel_cpm_rows; of "На диске" only one of no poster or no name of folder_movies, mel_disk_bare:
 // the items of that row are of folder_movies whatever the meta; not of MelCpm::$more, a screen of Fav): the screen built
@@ -310,7 +310,7 @@ function mel_pg_tick($url)
     MelPgLinks::$ticks++;
     // The library queue of this tick (mel_pg_lib_work) for mel_pg_tick_why: taken once, not walked again here.
     $libq = null;
-    // The tiles of the row "Continue" with no meta on the spot (mel_cp_row_miss; null: MelCpm::$cp) for this tick and its
+    // The tiles of the row "Continue" with no meta on the spot (mel_cp_row_miss; null: MelCpm::$rows['@continue']) for this tick and its
     // timer (mel_pg_tick_again).
     $cp = null;
     $ago = microtime(true) - MelPgLinks::$rows_t;
@@ -331,18 +331,18 @@ function mel_pg_tick($url)
             mel_cp_row_mids($tab));
         if (in_array('@continue', MelCat::$own, true))
         {
-            // The misses of the row "Continue" on the spot (the build left its own in MelCpm::$cp): the current ones
+            // The misses of the row "Continue" on the spot (the build left its own in MelCpm::$rows['@continue']): the current ones
             // when they still have every one of the build (a card paired since), else the built ones.
             $cur = mel_cp_row_miss($tab);
             $keys = array();
             foreach ($cur as $m)
                 $keys[mel_cpm_key($m[0], $m[1], $m[2])] = true;
             $cp = $cur;
-            foreach (MelCpm::$cp as $m)
+            foreach (isset(MelCpm::$rows['@continue']) ? MelCpm::$rows['@continue'] : array() as $m)
             {
                 if (!isset($keys[mel_cpm_key($m[0], $m[1], $m[2])]))
                 {
-                    $cp = MelCpm::$cp;
+                    $cp = isset(MelCpm::$rows['@continue']) ? MelCpm::$rows['@continue'] : array();
                     break;
                 }
             }
@@ -355,7 +355,7 @@ function mel_pg_tick($url)
         // New pairs (of the history or of the library): the tiles of the row "На диске" of a pair with no meta again,
         // asked at the next tick.
         if (in_array('@disk', MelCat::$own, true) && mel_pg_links() !== $was)
-            MelCpm::$disk = mel_disk_row_miss($tab);
+            MelCpm::$rows['@disk'] = mel_disk_row_miss($tab);
         $c = $got ? mel_cpm_read() : array();
         $shown = 0;
         foreach ($got ? $mine : array() as $m)
@@ -415,7 +415,7 @@ function mel_pg_anew_take($url)
 // (mel_pg_tick_why), under MEL_PG_TICK_MAX ticks of the opening; a line of the log: the tick of the opening, again or
 // why no more (limit, pause, server down, no internet, no dune_auth, queue empty). $lib: as mel_pg_tick_why (left by
 // mel_pg_lib_work of the tick); null: mel_pg_lib_queue. $cp: the misses of the row "Continue" of that tick
-// (mel_cpm_rows); null: MelCpm::$cp. -> the timer again.
+// (mel_cpm_rows); null: MelCpm::$rows['@continue']. -> the timer again.
 /**
  * @param string $url
  * @param array<string, string>|null $lib
