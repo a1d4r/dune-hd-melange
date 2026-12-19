@@ -511,7 +511,7 @@ function mel_wh_fix_se($w, $fix)
 
 // Our records (uid "aio:..."): uid => share of its latest record, 0 without
 // progress, 1 once watched (by position or marked). Read again only when the
-// history files change.
+// history files change, in the same pass as the state of the cards (progress.php: mel_pg_history_read).
 /**
  * @return array<string, float>
  */
@@ -524,18 +524,8 @@ function mel_wh_ours_all()
         mel_log(sprintf('progress: cache hit, %d releases, %.0f ms', count(MelWh::$all), (microtime(true) - $t) * 1000));
         return MelWh::$all;
     }
-    MelWh::$last_new = array();
-    MelWh::$lib_new = array();
-    MelWh::$lib_ep_new = array();
-    $all = mel_wh_find('progress', 'mel_wh_ours_visit', array(MEL_SUP_ID . ':', mel_wh_marked_set()));
-    MelWh::$sig = $sig;
-    MelWh::$all = $all;
-    MelWh::$last = MelWh::$last_new;
-    MelWh::$last_new = array();
-    MelWh::$lib = MelWh::$lib_new;
-    MelWh::$lib_new = array();
-    MelWh::$lib_ep = MelWh::$lib_ep_new;
-    MelWh::$lib_ep_new = array();
+    list(, $all) = mel_pg_history_read($sig, false);
+    MelPg::$sig_t = mel_now();
     return $all;
 }
 
