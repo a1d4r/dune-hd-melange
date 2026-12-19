@@ -92,26 +92,18 @@ function mel_cgi_rand_hex($n)
 
 // --- Writing settings.json and web_token.
 
-// $data as data_dir/$name (settings.json; web_token: the token of a backup
-// imported, lib/backup.php). Umask 077 (0600, as the plugin makes web_token;
-// another mode of the old one: mel_token_fix), a fresh randomly
-// named temp file opened with 'x', lchown/lchgrp to the owner of web_token
-// (l*: never through a symlink), rename over (replaces a symlink itself).
-// web_token is made by php_server, the reader of settings.json (when there is
-// none and on "Change the link" of the settings screen; written anew when it
-// cannot read settings.json or, with posix, web_token is of another uid:
-// mel_token_fix): the owner of the dir may be another uid (a
-// restored backup, hypothesis). fopen 'x' follows a *dangling* symlink and creates its
-// target (PHP 5.3.6 and 5.6), so the temp path is lstat-checked before and
-// after fopen, before any data goes in. -> '' or the reason (for the log).
-function mel_cgi_write($dir, $data, $name = MEL_SETTINGS_FILE)
+// $data as <dir>/<name> through a fresh randomly named temp file: umask 077, fopen 'x'; fopen 'x' follows a dangling
+// symlink and creates its target (PHP 5.3.6 and 5.6), so the temp path is lstat-checked before and after fopen, before
+// any data goes in. $owner: array(uid, gid) to lchown/lchgrp to (l*: never through a symlink), null - as the process
+// makes it; the uid must stay its own. Rename over (replaces a symlink itself). -> '' or the reason (for the log).
+/**
+ * @param array{int, int}|null $owner
+ * @return string
+ */
+function mel_cgi_write_at($dir, $name, $data, $owner = null)
 {
     $part = "$dir/$name." . mel_cgi_rand_hex(4) . '.part';
     clearstatcache();
-    // lstat: a symlink put there after mel_cgi_token_ok gives no owner of its target.
-    $ts = lstat("$dir/" . MEL_TOKEN_FILE);
-    if ($ts === false || ($ts['mode'] & 0170000) !== 0100000)
-        return 'no web_token to take the owner from';
     umask(077);
     if (file_exists($part) || is_link($part))
         return 'temp name taken';
@@ -129,18 +121,18 @@ function mel_cgi_write($dir, $data, $name = MEL_SETTINGS_FILE)
     }
     $n = fwrite($fp, $data);
     $why = fclose($fp) && $n === strlen($data) ? '' : 'write failed';
-    if ($why === '')
+    if ($why === '' && $owner !== null)
     {
         // On the device root gives it to system; a CGI that is not root
         // (ATV, hypothesis) owns it already and may fail to chown.
         if (function_exists('lchown'))
-            lchown($part, $ts['uid']);
+            lchown($part, $owner[0]);
         if (function_exists('lchgrp'))
-            lchgrp($part, $ts['gid']);
+            lchgrp($part, $owner[1]);
         clearstatcache();
         $ps = lstat($part);
         // A file the plugin (the owner of web_token) cannot read is worse than none.
-        if ($ps === false || $ps['uid'] !== $ts['uid'])
+        if ($ps === false || $ps['uid'] !== $owner[0])
             $why = 'owner differs from the owner of web_token';
     }
     if ($why === '' && !rename($part, "$dir/$name"))
@@ -148,6 +140,27 @@ function mel_cgi_write($dir, $data, $name = MEL_SETTINGS_FILE)
     if ($why !== '')
         unlink($part);
     return $why;
+}
+
+// $data as data_dir/$name (settings.json; web_token: the token of a backup
+// imported, lib/backup.php). Umask 077 (0600, as the plugin makes web_token;
+// another mode of the old one: mel_token_fix), a fresh randomly
+// named temp file opened with 'x', lchown/lchgrp to the owner of web_token
+// (l*: never through a symlink), rename over (replaces a symlink itself).
+// web_token is made by php_server, the reader of settings.json (when there is
+// none and on "Change the link" of the settings screen; written anew when it
+// cannot read settings.json or, with posix, web_token is of another uid:
+// mel_token_fix): the owner of the dir may be another uid (a
+// restored backup, hypothesis). fopen 'x' follows a *dangling* symlink and creates its
+// target (PHP 5.3.6 and 5.6), so the temp path is lstat-checked before and
+// after fopen, before any data goes in (mel_cgi_write_at). -> '' or the reason (for the log).
+function mel_cgi_write($dir, $data, $name = MEL_SETTINGS_FILE)
+{
+    // lstat: a symlink put there after mel_cgi_token_ok gives no owner of its target.
+    $ts = lstat("$dir/" . MEL_TOKEN_FILE);
+    if ($ts === false || ($ts['mode'] & 0170000) !== 0100000)
+        return 'no web_token to take the owner from';
+    return mel_cgi_write_at($dir, $name, $data, array($ts['uid'], $ts['gid']));
 }
 
 // The keys of settings.json with no field on the page: a save writes them as stored (mel_cgi_save). src_profiles -

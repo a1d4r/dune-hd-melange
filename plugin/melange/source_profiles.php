@@ -476,7 +476,8 @@ function mel_profile_tag($i, $p)
 {
     if ($i < 0 || !$p)
         return 'none';
-    return ($i + 1) . ' (' . (isset($p['mode']) ? "made {$p['mode']}" : mel_profile_kind($p)) . ')';
+    $kind = mel_profile_kind($p);
+    return ($i + 1) . ' (' . ($kind === 'debrid' || $kind === 'p2p' ? "made $kind" : $kind) . ')';
 }
 
 // The name of a new profile among those of the settings $s: the word $w of its kind, with a number from 2 while taken.
@@ -494,15 +495,17 @@ function mel_profile_free_name($s, $w)
 }
 
 // The word of the kind $kind of mel_profile_kind for the name of a new profile in the language of the Dune (the
-// migration, the quick setup; src_kind_* of the translations, mel_cgi_profile_word of the page): the plugin and the
-// page give a profile of the migration one name, so one id (mel_profile_id_of).
+// migration, the quick setup; src_kind_* of the translations) or, $ru given (the page: its language), in that one:
+// the plugin and the page give a profile of one kind one name, so one id (mel_profile_id_of).
 /**
  * @param string $kind
+ * @param bool|null $ru
  * @return string
  */
-function mel_profile_word($kind)
+function mel_profile_word($kind, $ru = null)
 {
-    $ru = mel_dune_lang() === 'ru';
+    if ($ru === null)
+        $ru = mel_dune_lang() === 'ru';
     $w = array('debrid' => 'Debrid', 'p2p' => $ru ? 'Торренты' : 'Torrents', 'own' => $ru ? 'Свой конфиг' : 'Own config',
         'lampac' => 'Lampac');
     return isset($w[$kind]) ? $w[$kind] : 'Debrid';
@@ -738,13 +741,13 @@ function mel_profile_of($s)
         array('conf' => mel_settings_conf($s)) : null;
 }
 
-// The settings $s to write (mel_settings_json, the one writer of settings.json) with the settings of the main profile
-// copied to the top (spec v2 §4 p. 7), so a version of before v2 over this file goes on with the main one: the source of
-// it, else of the first profile of releases (mel_profile_apply: its config in the cell), none (Lampac only) - the keys
-// of a source of releases the defaults (mel_settings_src_reset: not those of the last one deleted); the keys of Debrid of
-// mel_profile_debrid; src_profiles on with two profiles of releases or more (its MENU of a list); lampac_* of the first
-// profile of Lampac but its balancers (none: lampac_url ''); src_main the id of the main one ('' no profiles); an id
-// each (mel_profiles_ids). Without profiles in $s: as it is.
+// The settings $s with the settings of the main profile copied to the top (spec v2 §4 p. 7), so a version of before v2
+// over this file goes on with the main one, and a read of mel_settings_parse gets the same as mel_settings_json writes:
+// the source of it, else of the first profile of releases (mel_profile_apply: its config in the cell), none (Lampac
+// only) - the keys of a source of releases the defaults (mel_settings_src_reset: not those of the last one deleted);
+// the keys of Debrid of mel_profile_debrid; src_profiles on with two profiles of releases or more (its MENU of a list);
+// lampac_* of the first profile of Lampac but its balancers (none: lampac_url ''); src_main the id of the main one
+// ('' no profiles); an id each (mel_profiles_ids). Without profiles in $s: as it is.
 /**
  * @param array<string, mixed> $s
  * @return array<string, mixed>
@@ -766,6 +769,8 @@ function mel_settings_top($s)
     $q = $deb >= 0 ? $t['profiles'][$deb] : null;
     if ($q && isset($q['base']))
         list($t['rd_key'], $t['tb_key']) = array($q['rd_key'], $q['tb_key']);
+    else
+        list($t['rd_key'], $t['tb_key']) = array('', '');
     $n = 0;
     foreach ($t['profiles'] as $p)
         $n += mel_profile_rel($p) ? 1 : 0;
