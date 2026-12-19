@@ -296,8 +296,8 @@ function mel_ovl_pick_moved($v, $was, $at)
         $ch[] = $x;
         if ($bar)
         {
-            $b = MelKit::pick_bar($l, $n, $vis, $cw['top'], "{$id}_thumb");
-            $ch[] = mel_gc_change("{$id}_thumb", $b['thumb_geom'], GCOMP_TRANSITION_DEFAULT);
+            list(, $thumb) = MelKit::pick_bar($l, $n, $vis, $cw['top'], "{$id}_thumb");
+            $ch[] = mel_gc_change("{$id}_thumb", $thumb, GCOMP_TRANSITION_DEFAULT);
         }
     }
     // «N из M» of the window with no line built: the children of its group are of its text alone.

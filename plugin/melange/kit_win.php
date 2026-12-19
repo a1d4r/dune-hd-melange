@@ -203,7 +203,7 @@ class MelKit extends MelKitBuild
         $gaps[] = self::under($blocks ? $blocks[0] : $f['head'], 'l');
         $bar = !empty($v['bar']) && $n > $vis ? self::pick_bar($l, $n, $vis, $top, "{$p}_thumb") : null;
         $list = self::list_box($l, $vis, mel_gc_panel("{$p}_rows", self::pick_scroll($n, $top, $l), $in), "{$p}_list",
-            $bar ? $bar['defs'] : array(), $bar ? $bar['x1'] - $l['w'] : 0);
+            $bar ? $bar[0]['defs'] : array(), $bar ? $bar[0]['x1'] - $l['w'] : 0);
         $list['fixed'] = true;
         $blocks[] = $list;
         $foot = isset($v['foot']) ? (string) $v['foot'] : '';
@@ -369,15 +369,14 @@ class MelKit extends MelKitBuild
     // thumb $id, as panel_scroll): MEL_K_PANEL_SCROLL_W wide, MEL_K_GAP_XS from the right edge of the window (in the
     // inset at the right of the plate of the focus, as the bar of a side panel), from the top of the plate of the focus
     // of the first line shown to the bottom of that of the last - in the coordinates of the clip of the list (list_box).
-    // -> defs, the components of the bar; x1, its right edge (list_box wider for it); thumb_geom, the geometry of its
-    // thumb $id (what a step that scrolls moves it to).
+    // -> array(the bar, the geometry of its thumb $id: what a step that scrolls moves it to).
     /**
      * @param MelKitList $l
      * @param int $n
      * @param int $vis
      * @param int $top
      * @param string $id
-     * @return array{defs: list<MelGcComp>, x1: int, thumb_geom: MelGcGeom}
+     * @return array{MelKitItem, MelGcGeom}
      */
     public static function pick_bar($l, $n, $vis, $top, $id)
     {
@@ -385,8 +384,7 @@ class MelKit extends MelKitBuild
         $x = $l['w'] + MEL_K_DIALOG_INSET - MEL_K_GAP_XS - MEL_K_PANEL_SCROLL_W;
         $h = $vis * $l['step'] - MEL_K_GAP_XS;
         $b = self::bar_at('scroll', $x, 0, MEL_K_PANEL_SCROLL_W, $h, $share, array('part' => $part, 'id' => $id));
-        return array('defs' => $b['defs'], 'x1' => $b['x1'],
-            'thumb_geom' => self::thumb_geom($x, 0, MEL_K_PANEL_SCROLL_W, $h, $share, $part));
+        return array($b, self::thumb_geom($x, 0, MEL_K_PANEL_SCROLL_W, $h, $share, $part));
     }
 
     // A line of the window pick (pick_list), in its coordinates: the place of the plate of the focus at its top, the line
