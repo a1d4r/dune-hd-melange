@@ -2949,7 +2949,7 @@ function mel_catv_search_run($q, $from)
     // movie then series, in MEL_CAT_SEARCH_WAIT from the start of the search with MEL_CAT_SEARCH_MIN_S left to ask.
     foreach (array('movie', 'series') as $type)
     {
-        $found = mel_cat_search($q, array($type => mel_catv_tab_name($type, $lang)));
+        $found = mel_cat_search($q, array($type => mel_catv_tab_name($type, $lang)), $start);
         if (!isset($found[$type]))
             continue;
         $f = $found[$type];

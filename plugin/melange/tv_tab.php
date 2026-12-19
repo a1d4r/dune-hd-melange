@@ -55,8 +55,9 @@ define('MEL_TV_ROWS_S', 5.0);
 define('MEL_TV_TILES_FILE', 'tv_tiles.json');
 // In data_dir: what the timer last built the EPF with (mel_tv_timer_state), kept over a restart of php_server.
 define('MEL_TV_TIMER_FILE', 'tv_timer_state');
-// In data_dir: the update_action failed to write the files whole; the next tick builds and flags again until a
-// successful one (mel_tv_update, mel_tv_timer).
+// In data_dir: the update_action failed to write the files whole; the next tick builds and flags once more (the
+// retry), then the flag only when the EPF or the menu built is another than the failed attempt (mel_tv_update,
+// mel_tv_timer). Content: "<md5 of the EPF and the menu built> <retries flagged for it>".
 define('MEL_TV_TIMER_DIRTY_FILE', 'tv_timer_dirty');
 
 class MelTv
@@ -674,6 +675,62 @@ function mel_tv_menu_same($lang)
     return $json !== '' && mel_tv_same("{$d['flash']}/" . MEL_TV_MENU_FILE, $json);
 }
 
+// The signature of what a write puts: the JSON of the EPF $jsons (epf => JSON of mel_tv_jsons) and the menu of $lang
+// (mel_tv_menu_json; the switch tv_sub_off instead). Another one: the content of a failed write changed.
+/**
+ * @param array<string, string> $jsons
+ * @param string $lang
+ * @return string
+ */
+function mel_tv_write_sig($jsons, $lang)
+{
+    $s = mel_tv_sub_off() ? 'off' : mel_tv_menu_json($lang);
+    foreach ($jsons as $epf => $json)
+        $s .= "\0$epf\0$json";
+    return md5($s);
+}
+
+// The marker of a failed write: array(sig, retries), null when none. Another form (the old '1'): sig '' and retries 0.
+/**
+ * @return array{sig: string, retries: int}|null
+ */
+function mel_tv_dirty_read()
+{
+    if (mel_data_dir() === '')
+        return null;
+    $f = mel_data_dir() . '/' . MEL_TV_TIMER_DIRTY_FILE;
+    clearstatcache();
+    if (!is_file($f))
+        return null;
+    $p = explode(' ', trim(strval(file_get_contents($f, false, null, 0, 128))));
+    return count($p) === 2 && preg_match('/^[0-9a-f]{32}$/D', $p[0]) && preg_match('/^[0-9]{1,3}$/D', $p[1]) ?
+        array('sig' => $p[0], 'retries' => intval($p[1])) : array('sig' => '', 'retries' => 0);
+}
+
+// The marker of a failed write with the signature $sig and $retries flagged for it already ('' for the old form).
+/**
+ * @param string $sig
+ * @param int $retries
+ * @return void
+ */
+function mel_tv_dirty_write($sig, $retries)
+{
+    if (mel_data_dir() !== '')
+        mel_write_file(mel_data_dir() . '/' . MEL_TV_TIMER_DIRTY_FILE, $sig === '' ? '1' : "$sig $retries");
+}
+
+// The update_action failed to write the files: the marker with the signature of what it tried and the retries already
+// flagged for that content (another content starts them anew).
+/**
+ * @param string $sig
+ * @return void
+ */
+function mel_tv_dirty_fail($sig)
+{
+    $d = mel_tv_dirty_read();
+    mel_tv_dirty_write($sig, $d !== null && $d['sig'] === $sig ? $d['retries'] : 0);
+}
+
 // interface_language as it came, to the log: its form is not proven.
 /**
  * @param stdClass $in
@@ -707,7 +764,8 @@ function mel_tv_update($in)
     $new = null;
     $menu = null;
     $ok = false;
-    $res = mel_tv_write($lang, $new, false, $menu, $ok);
+    $sig = '';
+    $res = mel_tv_write($lang, $new, false, $menu, $ok, $sig);
     mel_log(sprintf('%s%s, %.0f ms', $what, $res, (microtime(true) - $t0) * 1000));
     // The timer's state after the write: the timer builds only while the files differ from it (mel_tv_timer).
     if (mel_data_dir() !== '')
@@ -721,7 +779,7 @@ function mel_tv_update($in)
                 unlink($df);
         }
         else
-            mel_write_file(mel_data_dir() . '/' . MEL_TV_TIMER_DIRTY_FILE, '1');
+            mel_tv_dirty_fail($sig);
     }
     // The shell takes rows_menu_config.json of the sub-items by its mtime, as of Global TV: no menu read anew for them. The
     // item MELANGE of the top menu (the switch, topmenu.php): its chain before status, only when it wants an action.
@@ -745,13 +803,16 @@ function mel_tv_update($in)
  * @param-out string $menu
  * @param bool|null $ok
  * @param-out bool $ok
+ * @param string|null $sig
+ * @param-out string $sig
  * @return string
  */
-function mel_tv_write($lang, &$new = null, $unmapped_ok = false, &$menu = null, &$ok = null)
+function mel_tv_write($lang, &$new = null, $unmapped_ok = false, &$menu = null, &$ok = null, &$sig = null)
 {
     $new = array();
     $menu = 'not written';
     $ok = false;
+    $sig = '';
     $d = mel_tv_dirs();
     if ($d['tmp'] === '')
         return ': no tmp_dir_path, nothing written';
@@ -760,6 +821,7 @@ function mel_tv_write($lang, &$new = null, $unmapped_ok = false, &$menu = null, 
     $jsons = mel_tv_jsons($lang, $tiles, $titles);
     if ($jsons === null)
         return " $lang: no JSON of the view, nothing written";
+    $sig = mel_tv_write_sig($jsons, $lang);
     // The status of each EPF in both directories and its .no_internet.json: epf => array(tmp, flash, no_internet).
     $st = array();
     $good = true;
@@ -1053,9 +1115,9 @@ function mel_tv_timer($in)
     $df = mel_data_dir() . '/' . MEL_TV_TIMER_DIRTY_FILE;
     clearstatcache();
     $was = mel_data_dir() !== '' && is_file($sf) ? strval(file_get_contents($sf, false, null, 0, 1024)) : '';
-    $dirty = mel_data_dir() !== '' && is_file($df);
+    $dirty = mel_tv_dirty_read();
     $why = $new > 0 ? "new copies $new" : ($expired > 0 ? "expired copies $expired" :
-        ($was === '' ? 'no state' : ($state !== $was ? 'state changed' : ($dirty ? 'the files not written' : ''))));
+        ($was === '' ? 'no state' : ($state !== $was ? 'state changed' : ($dirty !== null ? 'the files not written' : ''))));
     if ($why === '')
     {
         mel_log(sprintf('%s %s: %s; nothing to do, %.0f ms', $what, $lang, $asked, (microtime(true) - $t0) * 1000));
@@ -1069,23 +1131,38 @@ function mel_tv_timer($in)
             $changed[] = $epf;
     }
     // After a flag the update_action did not write the files whole: the EPF may match its build while the menu of the
-    // flash did not go (rows_menu_config.json a folder, the flash full): the flag again.
-    if ($dirty && !mel_tv_sub_off() && !mel_tv_menu_same($lang))
+    // flash did not go (rows_menu_config.json a folder, the flash full): the flag again, once (below).
+    if ($dirty !== null && !mel_tv_sub_off() && !mel_tv_menu_same($lang))
         $changed[] = 'menu';
+    $sig = $jsons !== null ? mel_tv_write_sig($jsons, $lang) : '';
+    // A failed write is retried once; then the flag only when the EPF or the menu built is another than the failed
+    // attempt (the marker keeps their signature and the retries flagged for it, mel_tv_update). Files matching are
+    // not a failure: the marker goes below.
+    $no_retry = $dirty !== null && $changed && $jsons !== null && $sig !== '' && $dirty['sig'] === $sig &&
+        $dirty['retries'] >= 1;
     // Only when the files matched: changed files stay for the update_action to write (and save the state after a
-    // successful write, mel_tv_update); a failed write flags again at the next tick.
+    // successful write, mel_tv_update); a failed write flags again at the next tick (once).
     if ($jsons !== null && !$changed && $state !== $was && mel_data_dir() !== '')
         mel_write_file($sf, $state);
-    if ($jsons !== null && !$changed && mel_data_dir() !== '' && $dirty)
+    if ($jsons !== null && !$changed && mel_data_dir() !== '' && $dirty !== null)
     {
         clearstatcache();
         if (is_file($df))
             unlink($df);
     }
-    mel_log(sprintf('%s %s: %s; %s, the file %s, %.0f ms', $what, $lang, $asked, $why,
-        $changed ? 'changed (' . implode(', ', $changed) . ')' : 'the same', (microtime(true) - $t0) * 1000));
+    // The retry of a failed write flagged, or the content is another than the failed one: the marker knows the retry or
+    // the content it is now about.
+    if ($changed && !$no_retry && $dirty !== null && $jsons !== null && $sig !== '')
+        mel_tv_dirty_write($sig, $dirty['sig'] === $sig ? $dirty['retries'] + 1 : 0);
+    $tail = $changed ? 'changed (' . implode(', ', $changed) . ')' : 'the same';
+    if ($no_retry)
+        $tail .= ', the files not written before, the retry already set, not flagged';
+    mel_log(sprintf('%s %s: %s; %s, the file %s, %.0f ms', $what, $lang, $asked, $why, $tail, (microtime(true) - $t0) * 1000));
     if ($changed)
-        mel_tv_flag('the timer');
+    {
+        if (!$no_retry)
+            mel_tv_flag('the timer');
+    }
     // The settings saved (the state of the timer has their signature) or another one: the item MELANGE of the top menu
     // (topmenu.php) wants an action - the update_action does it. Not the chain from here: whether the shell does the
     // actions of the answer of the timer is not proven.
