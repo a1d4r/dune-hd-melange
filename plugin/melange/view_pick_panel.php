@@ -13,19 +13,20 @@
 // main.php. PHP 5.3.6, firmware API only. Types in the PHPDoc: phpstan-types.neon of the repository.
 
 // The fields of the panel «Подобрать» of the filter $ps in their order: each the key of its label, of the line «Любой»
-// ('' none: the type is always one of its list), its options (the genres of the type of the address of $ps).
+// ('' none: the type is always one of its list), its options (mel_pick_field_opts: the genres of the type of the
+// address of $ps) and whether it checks several of them (true) or is one value alone.
 /**
  * @param MelPickState $ps
- * @return array<string, array{string, string, list<int|string>}>
+ * @return array<string, array{string, string, list<int|string>, bool}>
  */
 function mel_pk_fields($ps)
 {
-    $o = mel_pick_opts();
-    return array('type' => array('pick_f_type', '', array_keys(mel_pick_types())),
-        'g' => array('coll_f_genre', 'coll_any_genre', mel_pick_genres(mel_pick_addr($ps['type']))),
-        'y' => array('coll_f_years', 'coll_any_years', $o['y']),
-        'r' => array('pick_f_r', 'coll_any_rate', $o['r']),
-        'c' => array('pick_f_c', 'pick_any_c', $o['c']));
+    $f = mel_pick_field_opts($ps);
+    return array('type' => array('pick_f_type', '', $f['type'][0], $f['type'][1]),
+        'g' => array('coll_f_genre', 'coll_any_genre', $f['g'][0], $f['g'][1]),
+        'y' => array('coll_f_years', 'coll_any_years', $f['y'][0], $f['y'][1]),
+        'r' => array('pick_f_r', 'coll_any_rate', $f['r'][0], $f['r'][1]),
+        'c' => array('pick_f_c', 'pick_any_c', $f['c'][0], $f['c'][1]));
 }
 
 // The note under the list «Годы» of the years $ys checked in language $lang, $what the type in words («Фильмы»): of
@@ -63,7 +64,6 @@ function mel_pk_y_note($ys, $what, $lang)
 function mel_pk_desc($url, $d, $lang)
 {
     $what = mel_tr($lang, 'pick_type_' . $d['type']);
-    $s0 = mel_pick_state0();
     $items = array();
     foreach (mel_pk_fields($d) as $f => $x)
     {
@@ -85,7 +85,7 @@ function mel_pk_desc($url, $d, $lang)
             'live' => mel_input('pick_live', array('from' => $url, 'f' => $f)));
         if ($ids)
             $menu['cur'] = $ids[0];
-        if (!is_array($s0[$f]))
+        if (!$x[3])
             $menu += array('one' => true, 'back' => true);
         else
             $menu['note'] = $f === 'y' ? mel_pk_y_note($d['y'], $what, $lang) :
@@ -141,9 +141,9 @@ function mel_pk_panel($url, $json, $ps, $lang, $id, $f = '', $open = true)
 }
 
 // The draft $d with field $f the options $ids (kp_on of the kit, decoded; those of its list alone) through
-// mel_pick_norm: a field of one value (mel_pick_state0: the type - its genres by the table of its type of the address,
-// the rating) - the first one or none; of several (the genres, the countries) - those on, the years - one span
-// (mel_pick_y_check). null: a field not of the panel, a type not of the list.
+// mel_pick_norm: a field of one value (mel_pk_fields: the type, the rating) - the first one or none; of several
+// (the genres, the countries) - those on, the years - one span (mel_pick_y_check). null: a field not of the panel, a
+// type not of the list.
 /**
  * @param MelPickState $d
  * @param string $f
@@ -155,9 +155,8 @@ function mel_pk_draft_set($d, $f, $ids)
     $fields = mel_pk_fields($d);
     if (!isset($fields[$f]))
         return null;
-    $s0 = mel_pick_state0();
     $first = is_array($ids) && $ids ? reset($ids) : '';
-    $v = !is_array($s0[$f]) ? $first : ($f === 'y' ? mel_pick_y_check($d['y'], $ids) : $ids);
+    $v = !$fields[$f][3] ? $first : ($f === 'y' ? mel_pick_y_check($d['y'], $ids) : $ids);
     $dropped = '';
     $n = mel_pick_norm(array_merge($d, array($f => $v)), $dropped);
     return $f !== 'type' || $n['type'] === $first ? $n : null;
