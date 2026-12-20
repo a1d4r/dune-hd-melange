@@ -90,6 +90,10 @@ class MelOc
     // with its screen still in the stack, so a key is taken by this, not by $cards.
     /** @var array<string, true> */
     public static $seen = array();
+    // The history id (hid, mel_oc_lib) of each screen shown, its key => hid, MEL_OC_SEEN at most: a card gone of $cards
+    // as the oldest is invalidated after the player by its screen all the same (mel_oc_after_stop).
+    /** @var array<string, string> */
+    public static $hids = array();
     // The count of the keys made (mel_oc_new_key).
     /** @var int */
     public static $made = 0;
@@ -562,8 +566,9 @@ function mel_oc_eps_sum()
 // mel_oc_new_key) from memory; none there (php_server restarted): made from the meta of the id anew (its tile, the
 // rating of Kinopoisk of the card of the Dune), kept under the same key (so noted, mel_oc_keep), the keys of the first
 // screens of the title noted with it (mel_oc_key_mark: "<type>:<id>" and, of a key of a pair, the key without
-// ":s<hex>", "<type>:<id>:d<movie_id>"): those screens may be in the stack too. null: a bad key, no meta - nothing
-// noted then (a key of no title would put out those of the screens in the stack). A key of a screen opened by the pair
+// ":s<hex>", "<type>:<id>:d<movie_id>"): those screens may be in the stack too. null: a bad key, no meta - the keys of the
+// title noted as seen when the meta failed (not "notfound": its screen may still be in the stack); a key of no title or
+// a "notfound" reply notes nothing. A key of a screen opened by the pair
 // of a card of the Dune (mel_oc_key_dune): by that pair (mel_oc_pair_meta: the tile, the IMDb of the card as at its
 // ENTER), by_dune; the series not taken by it now, or another title of it now (the pair changed since: neither its id
 // nor its TMDB that of the key - a key of the TMDB of a card opened with no meta, its meta of an IMDb now, is of the same
@@ -582,17 +587,31 @@ function mel_oc_get($key)
     $t = mel_oc_id_tile($m[1], $m[2]);
     $dune = mel_oc_key_dune($key);
     $p = $t && $dune !== '' ? mel_oc_pair_meta($t, $dune) : null;
+    $why = '';
     if ($p)
-        $card = $p['why'] === '' && (mel_cm_id($p['tile']) === $m[2] || "tmdb:{$p['tile']['_tmdbId']}" === $m[2]) ?
+    {
+        $why = $p['why'];
+        $card = $why === '' && (mel_cm_id($p['tile']) === $m[2] || "tmdb:{$p['tile']['_tmdbId']}" === $m[2]) ?
             mel_oc_build($key, $p['tile'], $p['g']['meta'], mel_card_id_known($dune), mel_catv_lang()) : null;
+    }
     else
     {
         $r = $t ? mel_oc_of_meta($key, $t, $dune) : null;
         $card = $r ? $r['card'] : null;
+        $why = $r ? $r['err'] : '';
     }
     if (!$card)
     {
         mel_log("card: own $key not in memory, no meta: outdated");
+        // The screen is in the stack still: the meta failed (not a "not found" reply) - the keys of the title noted,
+        // so the next screen of it takes a key of its own (mel_oc_new_key), as after the card made anew.
+        if ($why !== '' && $why !== 'notfound')
+        {
+            mel_oc_key_mark($base);
+            $first = strval(preg_replace('/(?:' . MEL_OC_SUF_RE . ')$/D', '', $key));
+            if ($first !== $base)
+                mel_oc_key_mark($first);
+        }
         return null;
     }
     mel_oc_key_mark($base);
@@ -873,9 +892,9 @@ function mel_oc_hist_badge($c, $lib, $hid)
 }
 
 // The background of card $c of layout $l at place $pos, the children of the panel "bg" under all (mel_oc_tile_bg): of
-// its title, at the stop of a row of posters of the poster in focus (mel_oc_ri_tile; its head over the row, mel_oc_ri -
-// the first screen of its card: owner 19.12.2026). Elsewhere in DOWN (the cast, "About", the stubs) none, the window
-// black.
+// its title, at the stop of a row of posters of the poster in focus (mel_oc_ri_tile; its head over the row,
+// mel_oc_tile_head - the first screen of its card: owner 19.12.2026). Elsewhere in DOWN (the cast, "About", the stubs)
+// none, the window black.
 /**
  * @param MelOcCard $c
  * @param MelOcNav $l
@@ -1161,7 +1180,7 @@ function mel_oc_window($c, $l, $pos)
     // What the first screen alone shows, over the clip.
     $d[] = mel_oc_layer('first', mel_oc_first($c, $l, $pos, $l['page']));
     // The head of the poster in focus over the window (a page of the kit, its places empty at another stop).
-    $ri = mel_oc_ri($c, $l, $pos);
+    $ri = mel_oc_tile_head($c, $l, $pos);
     $d = array_merge($d, $ri['defs']);
     // The slot of the overlay (the panel "Действия", the window of the copies) last.
     $d[] = mel_ovl_slot();
@@ -1223,6 +1242,10 @@ function mel_oc_folder_view($media_url, $sel_state)
     unset($nav['about'], $nav['gaps'], $nav['page']);
     MelOc::$cards[$key]['nav'] = $nav;
     MelOc::$cards[$key]['hid'] = $l['hid'];
+    unset(MelOc::$hids[$key]);
+    MelOc::$hids[$key] = $l['hid'];
+    if (count(MelOc::$hids) > MEL_OC_SEEN)
+        array_shift(MelOc::$hids);
     mel_log("card: own $key: screen, " . count($l['btns']) . ' buttons, ' . count($l['scroll']['stops']) . " stops, at {$pos['z']} " .
         "{$pos['b']}, {$pos['p']}" . ($pos['s'] >= 0 ? ", S{$pos['s']}E{$pos['e']}" : '') . mel_oc_rows_log($pos) .
         ($kept ? ', the place of the start' : ''));
@@ -1527,12 +1550,14 @@ function mel_oc_watch_from($c, $ep, $x, $src, $to = null, $scr = null)
 // (as mel_oc_of_meta), the meta failed - that of the card in memory (not to lose its name), none - as it is.
 // $fresh: the card a screen opened now would have (mel_dl_card_of; mel_lib_win_card looks for the copies by it before
 // it takes a key) - of the meta asked now (mel_cm_get), not of the card in memory: its meta may be an older one (an
-// episode not there yet); the meta failed - the card in memory, as mel_dl_card_of takes it. $g: the meta asked already
+// episode not there yet); the meta failed - the card in memory, as mel_dl_card_of takes it (a meta without its tile is
+// no meta: err "tile", as mel_oc_of_meta). $g: the meta asked already
 // (mel_oc_pair_meta), as mel_cm_get gives it - the card of it, not that in memory (of whatever way in, of the same id);
 // failed - that in memory with its meta, else one made of none. $by_dune: what opens it is of the Dune ID $dune (the
 // tiles of the rows «На диске» and "Continue", mel_oc_tile_watch) - the card by_dune (mel_oc_start), else not, that in
 // memory too (by_dune is of the way in, not of the title).
-// -> array(the card; whether that in memory; why no meta of one made, '' - there is, mel_cm_get).
+// -> array(the card; whether that in memory; why no meta of one made, '' - there is, mel_cm_get; "tile" only with
+// $fresh: a meta without its tile).
 /**
  * @param MelCatTile $tile
  * @param string $lang
@@ -1555,6 +1580,9 @@ function mel_oc_no_screen($tile, $lang, $dune = '', $fresh = false, $by_dune = f
         return array($old, true, $g ? $g['err'] : '');
     if (!$g)
         $g = mel_cm_get($tile);
+    // Meta without its tile (no name), of a fresh card: no meta, as mel_oc_of_meta.
+    if ($fresh && $g['meta'] && !$g['meta']['tile'])
+        $g = array('err' => 'tile', 'meta' => null);
     if ($fresh && $old && !$g['meta'])
         return array($old, true, $g['err']);
     if ($tile['name'] === '')
@@ -1653,11 +1681,110 @@ function mel_oc_mark_movie($key, $c, $on)
     return mel_pg_mark_act(array_merge($ids, $nat), array($c['dune']), $on, mel_oc_mark_post($key, $c));
 }
 
-// The other screens of the title of the screen of key $key (the cards in memory of its mel_oc_base, not $key) anew, then
-// $post: the progress and the marks are of the title, a screen of it lower in the stack shows them too (after a mark,
-// mel_oc_mark_post; after a copy on the disk, mel_oc_finish). As mel_oc_after_stop does it: their addresses
-// "card:<key>" invalidated, each to draw at its own place (stopped, mel_oc_folder_view: MelOc pos, not the sel_state the
-// shell brings). None: $post as it is.
+// The title id $id with '' for none: '' and '0' are both none (mel_cat_tile passes '0' of a wrong TMDB id).
+/**
+ * @param string $id
+ * @return string
+ */
+function mel_oc_id($id)
+{
+    return $id === '0' ? '' : $id;
+}
+
+// The history id of card $c: its hid (mel_oc_folder_view, the screen shown last) or, not shown yet, its dune; '' none.
+/**
+ * @param MelOcCard $c
+ * @return string
+ */
+function mel_oc_card_hid($c)
+{
+    return isset($c['hid']) ? $c['hid'] : $c['dune'];
+}
+
+// The ids of the title of card $c (null: no card in memory) of screen key $key: array(the type, its IMDb, its TMDB, its
+// history id); '' for none (mel_oc_id). The type and one of the ids are of the key base (mel_oc_base); the card adds the
+// other id (tile, meta) and its history id (hid, else dune).
+/**
+ * @param string $key
+ * @param MelOcCard|null $c
+ * @return array{string, string, string, string}
+ */
+function mel_oc_title_ids($key, $c)
+{
+    $type = '';
+    $imdb = '';
+    $tmdb = '';
+    if (preg_match(MEL_OC_KEY_RE, mel_oc_base($key), $m))
+    {
+        $type = $m[1];
+        if (strpos($m[2], 'tt') === 0)
+            $imdb = mel_oc_id($m[2]);
+        else
+            $tmdb = mel_oc_id(substr($m[2], 5));
+    }
+    $hid = '';
+    if ($c)
+    {
+        if ($imdb === '' && $c['imdb'] !== '')
+            $imdb = mel_oc_id($c['imdb']);
+        if ($tmdb === '' && $c['tile']['_tmdbId'] !== '')
+            $tmdb = mel_oc_id($c['tile']['_tmdbId']);
+        $meta = $c['meta'];
+        if ($tmdb === '' && $meta)
+            $tmdb = mel_oc_id(mel_cm_tmdb($meta));
+        $hid = mel_oc_id(mel_oc_card_hid($c));
+    }
+    return array($type, $imdb, $tmdb, $hid);
+}
+
+// Whether cards $c (screen key $key; null: no card in memory) and $d (screen key $k) are of one title: the same
+// "<type>:<id>" (mel_oc_base), or another id of the same type - the same IMDb, the same TMDB or the same history id.
+/**
+ * @param string $key
+ * @param MelOcCard|null $c
+ * @param string $k
+ * @param MelOcCard $d
+ * @return bool
+ */
+function mel_oc_same_title($key, $c, $k, $d)
+{
+    if (mel_oc_base($key) === mel_oc_base($k))
+        return true;
+    $a = mel_oc_title_ids($key, $c);
+    if ($a[0] === '')
+        return false;
+    $b = mel_oc_title_ids($k, $d);
+    return $a[0] === $b[0] && (($a[1] !== '' && $a[1] === $b[1]) || ($a[2] !== '' && $a[2] === $b[2]) ||
+        ($a[3] !== '' && $a[3] === $b[3]));
+}
+
+// The keys of the screens whose card is gone of MelOc::$cards as the oldest but whose screen is still in the stack:
+// their history id in MelOc::$hids equals $hid (not ''), the key noted in MelOc::$seen, not one of $in (key => true).
+/**
+ * @param string $hid
+ * @param array<string, bool> $in
+ * @return list<string>
+ */
+function mel_oc_hids_gone($hid, $in)
+{
+    $keys = array();
+    if ($hid === '')
+        return $keys;
+    foreach (MelOc::$hids as $key => $h)
+    {
+        if ($h === $hid && !isset($in[strval($key)]) && isset(MelOc::$seen[strval($key)]))
+            $keys[] = strval($key);
+    }
+    return $keys;
+}
+
+// The other screens of the title of the screen of key $key (the cards in memory of that title, mel_oc_same_title: its
+// mel_oc_base, or another id of it - IMDb, TMDB, history; not $key) anew, then $post: the progress and the marks are
+// of the title, a screen of it lower in the stack shows them too (after a mark, mel_oc_mark_post; after a copy on the
+// disk, mel_oc_finish). As mel_oc_after_stop does it: their addresses "card:<key>" invalidated, each to draw at its
+// own place (stopped, mel_oc_folder_view: MelOc pos, not the sel_state the shell brings); the screens of the title
+// whose card is gone of memory as the oldest (MelOc::$hids, MelOc::$seen; no record, no stopped) invalidated by the
+// hid of the card too. None: $post as it is.
 /**
  * @param string $key
  * @param MelAction|null $post
@@ -1665,15 +1792,23 @@ function mel_oc_mark_movie($key, $c, $on)
  */
 function mel_oc_others_anew($key, $post)
 {
-    $base = mel_oc_base($key);
+    $c = isset(MelOc::$cards[$key]) ? MelOc::$cards[$key] : null;
     $urls = array();
-    foreach (MelOc::$cards as $k => $c)
+    $in = array();
+    foreach (MelOc::$cards as $k => $d)
     {
-        if (strval($k) !== $key && mel_oc_base(strval($k)) === $base)
+        $in[strval($k)] = true;
+        if (strval($k) !== $key && mel_oc_same_title($key, $c, strval($k), $d))
         {
             MelOc::$cards[$k]['stopped'] = true;
             $urls[] = "card:$k";
         }
+    }
+    // A screen whose card is gone of $cards as the oldest still has its hid in MelOc::$hids: its address anew too.
+    if ($c)
+    {
+        foreach (mel_oc_hids_gone(mel_oc_card_hid($c), $in) as $k)
+            $urls[] = "card:$k";
     }
     if (!$urls)
         return $post;
@@ -1888,16 +2023,24 @@ function mel_oc_after_stop($post, $dune)
 {
     $keys = array();
     $urls = array();
+    $in = array();
     foreach (MelOc::$cards as $key => $c)
     {
-        $hid = isset($c['hid']) ? $c['hid'] : $c['dune'];
+        $hid = mel_oc_card_hid($c);
         if (!empty($c['played']) || ($dune !== '' && $hid === $dune))
         {
             unset(MelOc::$cards[$key]['played']);
             MelOc::$cards[$key]['stopped'] = true;
             $keys[] = $key;
             $urls[] = "card:$key";
+            $in[strval($key)] = true;
         }
+    }
+    // A screen whose card is gone of $cards as the oldest still has its hid in MelOc::$hids: its address anew too.
+    foreach (mel_oc_hids_gone($dune, $in) as $key)
+    {
+        $keys[] = $key;
+        $urls[] = "card:$key";
     }
     mel_pg_stale();
     mel_tv_flag('back from the player');
@@ -1946,13 +2089,9 @@ function mel_oc_src($key, $c, $l, $in)
  */
 function mel_oc_again($c, $l, $in)
 {
-    $src = '';
-    if (mel_catv_in($in, 'p') !== '')
-    {
-        list($src, $err) = mel_src_watch_pick($in, $c['ui']);
-        if ($src === '' || $err)
-            return $err;
-    }
+    list($src, $stop, $err) = mel_src_watch_opt($in, $c['ui']);
+    if ($stop)
+        return $err;
     $q = intval(mel_catv_in($in, 'q'));
     $e = intval(mel_catv_in($in, 'e'));
     $ep = $l['ep'] && $l['ep']['q'] === $q && $l['ep']['e'] === $e ? $l['ep'] : null;
@@ -1995,13 +2134,9 @@ function mel_oc_down_src($c, $in)
  */
 function mel_oc_anyway($key, $c, $l, $in)
 {
-    $src = '';
-    if (mel_catv_in($in, 'p') !== '')
-    {
-        list($src, $err) = mel_src_watch_pick($in, $c['ui']);
-        if ($src === '' || $err)
-            return $err;
-    }
+    list($src, $stop, $err) = mel_src_watch_opt($in, $c['ui']);
+    if ($stop)
+        return $err;
     $s = mel_catv_in($in, 's');
     $e = mel_catv_in($in, 'e');
     // No s is no season 0 (the specials).

@@ -62,7 +62,9 @@ function mel_oc_pick($c, $fix, $hid, $lib_eps)
         $p['why'] .= ", the first {$x[2]}";
     }
     $s = $m ? mel_cm_season_of($m, $p['s'], $p['e']) : -1;
-    mel_log('card: own series: ' . ($p['rec'] !== '' ? "{$p['rec']}, " : '') . "S{$p['s']}E{$p['e']}, {$p['why']}" .
+    $pe = $m && $s >= 0 ? mel_oc_ep($c, $s, $p['e']) : null;
+    mel_log('card: own series: ' . ($p['rec'] !== '' ? "{$p['rec']}, " : '') . "S{$p['s']}E{$p['e']}" .
+        ($pe && $pe['soon'] && !($x && $x[2] === 'on the disk') ? ' not out yet' : '') . ", {$p['why']}" .
         ($m && $s !== $p['s'] ? ($s < 0 ? ', not in the meta' : ", season $s of the meta") : ''));
     return array(array('q' => $p['s'], 'e' => $p['e'], 's' => $s, 'hash' => $p['hash'], 'key' => $p['key'],
         'prof' => $p['prof'], 'kind' => $p['kind']), $st['prog']);
