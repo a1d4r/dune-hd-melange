@@ -1526,7 +1526,7 @@ function mel_pg_lazy_step($mids, $t0, $limit, $cap, $rounds, $n, $next_s, $token
     {
         if ($cap > 0.0)
         {
-            $left = $limit - (microtime(true) - $t0);
+            $left = $limit - (mel_now() - $t0);
             if ($left < 1.0 || mel_pg_paused() || mel_net_skip('pairs'))
                 break;
         }
@@ -1553,7 +1553,7 @@ function mel_pg_lazy_step($mids, $t0, $limit, $cap, $rounds, $n, $next_s, $token
         }
         if ($n > 0 && $singles >= $n)
             break;
-        $left = $cap > 0.0 ? $left : $limit - (microtime(true) - $t0);
+        $left = $cap > 0.0 ? $left : $limit - (mel_now() - $t0);
         if ($left < ($singles > 0 ? $next_s : 1.0))
             break;
         if ($cap <= 0.0 && $singles === 0 && $token && mel_pg_token() === '')
@@ -1766,7 +1766,7 @@ function mel_pg_link_queue($mids, $first = array())
  */
 function mel_pg_link_step($limit, $tick = false, &$rounds = 0, &$pairs = 0, $mids = array(), $first = array())
 {
-    $t = microtime(true);
+    $t = mel_now();
     $rounds = 0;
     $pairs = 0;
     $q = mel_pg_paused() ? array() : mel_pg_link_queue($mids, $first);
@@ -1780,7 +1780,7 @@ function mel_pg_link_step($limit, $tick = false, &$rounds = 0, &$pairs = 0, $mid
     $rounds = $r['par'] ? 1 : $r['seq'];
     $mark = mel_http_mark($r['par'], $r['seq']);
     if ($n || $tick)
-        mel_log(sprintf('link: %s: %d asked, %d pairs, %.0f ms%s', $tick ? 'tick' : 'step', $n, $got, (microtime(true) - $t) * 1000,
+        mel_log(sprintf('link: %s: %d asked, %d pairs, %.0f ms%s', $tick ? 'tick' : 'step', $n, $got, (mel_now() - $t) * 1000,
             $mark !== '' ? ", $mark" : ''));
     $pairs = $got;
     return $n;
