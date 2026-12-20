@@ -1178,7 +1178,7 @@ function mel_ts_open($st, $i, $pos, $from, $scr = null, $lazy = false, $alive = 
     $kit = $scr !== null && !$lazy ? mel_ts_wait_kit($scr, $st, $i, $p, $j) : null;
     if ($kit)
         return $kit;
-    return mel_ts_wait_open($lang, mel_ts_wait_defs($st, $r, 0, $j, $lazy, $p['b'] !== ''), mel_ts_wait_acts($p));
+    return mel_shell_wait_open($lang, mel_ts_wait_defs($st, $r, 0, $j, $lazy, $p['b'] !== ''), mel_ts_wait_acts($p));
 }
 
 // The wait of a start through TorrServer of row $i of list $st as the wait window of ours (mel_wait_open, kit_dlg.php;
@@ -1280,10 +1280,11 @@ function mel_ts_buf_done($j, $ticks)
     return $size <= 0 && $ticks >= MEL_TS_PRE_TICKS ? 'no preload' : '';
 }
 
-// The waiting dialog of a start through TorrServer: «Открываю через TorrServer», controls $defs (mel_ts_wait_ctls), the
-// actions $acts (its timer: the tick), a tick every MEL_TS_TICK_MS. A start from the list of releases and from the section
-// alike. Another wait (fallback.php): the title of key $title, a tick every $ms; $ret - RETURN does not close it, $acts
-// has its GUI_EVENT_KEY_RETURN (with the close the player under it would wait for its URL on).
+// The waiting dialog of the shell, a start through TorrServer: «Открываю через TorrServer», controls $defs
+// (mel_ts_wait_ctls), the actions $acts (its timer: the tick), a tick every MEL_TS_TICK_MS. A start from the list of
+// releases and from the section alike. Another wait (fallback.php): the title of key $title, a tick every $ms; $ret -
+// RETURN does not close it, $acts has its GUI_EVENT_KEY_RETURN (with the close the player under it would wait for its
+// URL on).
 /**
  * @param string $lang
  * @param list<array<string, mixed>> $defs
@@ -1293,7 +1294,7 @@ function mel_ts_buf_done($j, $ticks)
  * @param bool $ret
  * @return MelAction
  */
-function mel_ts_wait_open($lang, $defs, $acts, $title = 'ts_wait', $ms = MEL_TS_TICK_MS, $ret = false)
+function mel_shell_wait_open($lang, $defs, $acts, $title = 'ts_wait', $ms = MEL_TS_TICK_MS, $ret = false)
 {
     return mel_dialog_act(mel_tr($lang, $title), $defs, array(
         ShowDialogActionData::close_by_return => !$ret,
@@ -1301,7 +1302,7 @@ function mel_ts_wait_open($lang, $defs, $acts, $title = 'ts_wait', $ms = MEL_TS_
         ShowDialogActionData::timer => array(GuiTimerDef::delay_ms => $ms)));
 }
 
-// The waiting dialog (mel_ts_wait_open) after a tick that waits on: its actions $acts again, the timer again ($ms), its
+// The waiting dialog (mel_shell_wait_open) after a tick that waits on: its actions $acts again, the timer again ($ms), its
 // controls redrawn as $defs (reset_controls, no focus).
 /**
  * @param list<array<string, mixed>> $defs
@@ -1309,7 +1310,7 @@ function mel_ts_wait_open($lang, $defs, $acts, $title = 'ts_wait', $ms = MEL_TS_
  * @param int $ms
  * @return MelAction
  */
-function mel_ts_wait_again($defs, $acts, $ms = MEL_TS_TICK_MS)
+function mel_shell_wait_again($defs, $acts, $ms = MEL_TS_TICK_MS)
 {
     return array(
         GuiAction::handler_string_id => CHANGE_BEHAVIOUR_ACTION_ID,
@@ -1608,7 +1609,7 @@ function mel_ts_tick($in)
         return mel_close_and($r['shell']);
     // The step went on: the list and the row are there.
     $st = mel_ts_wait_st($p['rid']);
-    return mel_ts_wait_again(mel_ts_wait_ctls($st['lang'], $st['rows'][intval($p['i'])]['label'], $r, $sec,
+    return mel_shell_wait_again(mel_ts_wait_ctls($st['lang'], $st['rows'][intval($p['i'])]['label'], $r, $sec,
         mel_input($p['l'] === '1' ? 'next_stop' : 'ts_cancel')), mel_ts_wait_acts(array_merge($r['data'], array('t' => $t))));
 }
 
@@ -1730,8 +1731,9 @@ function mel_ts_play($st, $i, $files, $pos, $from, $lazy = false, $miss_list = f
         ($st['e'] > 0 ? ', other episodes in the pack: ' . (count($eps) ? implode(' ', array_keys($eps)) : 'none') : ''));
     if ($others)
         mel_log('ts: other seasons in the pack: ' . implode(' ', array_keys($others)));
-    mel_playing($from, $st, $i);
-    return mel_play($st, $r, $pos, array('url' => mel_ts_url($base, $r['hash'], $files[$k]), 'eps' => $eps, 'others' => $others));
+    $a = mel_play($st, $r, $pos, array('url' => mel_ts_url($base, $r['hash'], $files[$k]), 'eps' => $eps, 'others' => $others));
+    mel_play_playing($a, $from, $st, $i, false);
+    return $a;
 }
 
 // gc_ts (MENU "Watch via TorrServer") of row i of a live list, from the place (mel_place); a row of several releases
