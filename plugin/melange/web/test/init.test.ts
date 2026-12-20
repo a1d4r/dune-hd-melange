@@ -2,7 +2,8 @@
 
 import { afterEach, describe, expect, test } from "bun:test";
 import { CLS, ID } from "../src/dom";
-import { cleanup, flush, open, type Page, setGlobal, shown, TOKEN } from "./harness";
+import { start } from "../src/init";
+import { cleanup, flush, json, open, type Page, type Reply, setGlobal, shown, TOKEN } from "./harness";
 
 afterEach(cleanup);
 
@@ -70,9 +71,10 @@ describe("eyes", () => {
 describe("saved=1 of the address after a save", () => {
   // The page at settings?t=<token><query>, with the "Saved" line PHP draws for saved=1; the history of the page
   // given to the script (replaceState calls counted).
-  function openAt(query: string): { page: Page; replaced: string[] } {
+  function openAt(query: string, replies: Reply[] = []): { page: Page; replaced: string[] } {
     const replaced: string[] = [];
     const page = open("filled", {
+      start: false,
       before: (doc) => {
         const win = doc.defaultView!;
         win.history.replaceState(null, "", win.location.pathname + win.location.search + query);
@@ -90,6 +92,8 @@ describe("saved=1 of the address after a save", () => {
         });
       },
     });
+    page.replies.push(...replies);
+    start(page.doc);
     return { page: page, replaced: replaced };
   }
   const message = (page: Page) => page.el(ID.message).innerHTML;
@@ -109,7 +113,7 @@ describe("saved=1 of the address after a save", () => {
   });
 
   test("rows=1 (the rows changed) dropped with saved=1", () => {
-    const { page, replaced } = openAt("&saved=1&rows=1#rows");
+    const { page, replaced } = openAt("&saved=1&rows=1#rows", [json({ ok: true, stale: false, rows: [] })]);
     expect([page.win.location.search, page.win.location.hash]).toEqual([SEARCH, "#rows"]);
     expect(replaced).toEqual([page.win.location.pathname + SEARCH + "#rows"]);
   });

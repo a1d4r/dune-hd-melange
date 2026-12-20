@@ -146,6 +146,7 @@ printf '%s\n' \
     '<dune_plugin_update_info>' \
     '  <schema>2</schema>' \
     "  <name>$name</name>" \
+    '  <next_check_update_timeout>0</next_check_update_timeout>' \
     '  <plugin_version_descriptor>' \
     "    <version_index>$vi</version_index>" \
     "    <version>$version</version>" \

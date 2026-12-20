@@ -1613,6 +1613,9 @@ function mel_lib_key_alt($mid, $key)
     return false;
 }
 
+// The key of a copy (mel_lib_key) in a regex: of mel_lib_key_ok and of lib_next: (mel_lib_lazy_parse).
+define('MEL_LIB_KEY', 'lib-[0-9a-f]{12}');
+
 // $k is a key of a copy (mel_lib_key): of the uid of a record, of wh_release of "Continue".
 /**
  * @param mixed $k
@@ -1620,7 +1623,7 @@ function mel_lib_key_alt($mid, $key)
  */
 function mel_lib_key_ok($k)
 {
-    return is_string($k) && preg_match('/^lib-[0-9a-f]{12}$/D', $k) === 1;
+    return is_string($k) && preg_match('/^' . MEL_LIB_KEY . '$/D', $k) === 1;
 }
 
 // The id of a copy (mel_lib_cid) in a regex: of the window of the copies (mel_lib_cid_ok) and of lib_next: (mel_lib_lazy).
