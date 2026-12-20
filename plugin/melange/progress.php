@@ -463,6 +463,16 @@ function mel_cw_write($all)
         mel_log('credits: not written to tmp_dir');
 }
 
+// The type of the closing credits marker of the firmware (STREAM_MARKER_CLOSING_CREDITS), or null when the firmware
+// has no markers: the one place that reads it (mel_credits of playback.php, mel_cw_note here).
+/**
+ * @return string|null
+ */
+function mel_closing_credits_marker()
+{
+    return defined('STREAM_MARKER_CLOSING_CREDITS') ? strval(constant('STREAM_MARKER_CLOSING_CREDITS')) : null;
+}
+
 // Item $ser of a vod_play with its markers $mk, episode $q:$e (the season as in its recent_uid, as asked: mel_cm_hkey)
 // of card $dune_id: the start of its closing credits noted by its recent_uid, the uids to mark it as card_mark does -
 // the mark of the own card (mel_wh_mark_uid: the native "Continue" of mel_wh_resume_ep sees it with wh_len), its
@@ -479,9 +489,10 @@ function mel_cw_write($all)
 function mel_cw_note($ser, $mk, $dune_id, $q, $e, $also = array())
 {
     $uid = isset($ser[PluginVodSeriesInfo::recent_uid]) ? strval($ser[PluginVodSeriesInfo::recent_uid]) : '';
+    $type = mel_closing_credits_marker();
     foreach ($mk as $m)
     {
-        if ($uid !== '' && defined('STREAM_MARKER_CLOSING_CREDITS') && $m[StreamMarker::type] === STREAM_MARKER_CLOSING_CREDITS)
+        if ($uid !== '' && $type !== null && $m[StreamMarker::type] === $type)
         {
             $all = mel_cw_read();
             unset($all[$uid]);

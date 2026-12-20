@@ -1203,12 +1203,13 @@ function mel_vod_of($r)
  */
 function mel_credits($ser)
 {
-    if (!defined('PluginVodSeriesInfo::markers') || !defined('STREAM_MARKER_CLOSING_CREDITS') ||
+    $type = mel_closing_credits_marker();
+    if ($type === null || !defined('PluginVodSeriesInfo::markers') ||
         !isset($ser[PluginVodSeriesInfo::markers]) || !is_array($ser[PluginVodSeriesInfo::markers]))
         return false;
     foreach ($ser[PluginVodSeriesInfo::markers] as $m)
     {
-        if ($m[StreamMarker::type] === STREAM_MARKER_CLOSING_CREDITS)
+        if ($m[StreamMarker::type] === $type)
             return true;
     }
     return false;
