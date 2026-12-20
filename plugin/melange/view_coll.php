@@ -510,9 +510,9 @@ function mel_cv_sent($url, $st, $given = null)
     return $json;
 }
 
-// The view of the data of state $st: the one call of mel_coll_view of a request; of the screen of a franchise its view
-// (mel_cv_fr_view) with the movies of the server $srv given (mel_cv_folder_view, mel_cv_fr_load), null - those it
-// kept (MelCvFr::$srv).
+// The view of the data of state $st: the one call of mel_coll_view of a request (with the fold of the franchises now,
+// mel_coll_fold); of the screen of a franchise its view (mel_cv_fr_view) with the movies of the server $srv given
+// (mel_cv_folder_view, mel_cv_fr_load), null - those it kept (MelCvFr::$srv).
 /**
  * @param MelCvState $st
  * @param list<MelCatTile>|null $srv
@@ -522,7 +522,7 @@ function mel_cv_view($st, $srv = null)
 {
     if ($st['fr'] !== '')
         return mel_cv_fr_view($st['fr'], $srv);
-    return mel_coll_view($st['f'], $st['s'], $st['q']);
+    return mel_coll_view($st['f'], $st['s'], $st['q'], mel_coll_fold());
 }
 
 // get_folder_view of screen $url ("coll", "coll_fr:<c_id>"): the state of its sel_state $sel_state (back from a card:
