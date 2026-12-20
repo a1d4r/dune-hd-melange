@@ -45,6 +45,24 @@ function mel_net_tls($no_verify)
         CURLOPT_SSL_VERIFYHOST => $no_verify ? 0 : 2);
 }
 
+// The curl options common to the clients of a server (mel_trm_call, mel_mt_call, mel_syn_call, mel_ts_call, mel_lp_opts,
+// mel_http_opts, mel_http_post, mel_http_json, mel_http_peek, mel_http_range): http and https only, the User-Agent
+// $ua, the timeout options $time (whole s or mel_net_time_opts) and the certificate checked by mel_net_tls
+// ($no_verify of the server). Redirects, the body and its WRITEFUNCTION, headers, POST and auth are of the client.
+// Clients of the plugin only (net.php, main.php): the settings page has its own (mel_cgi_curl_opts in cgi/lib/http.php,
+// cgi/lib/speed.php).
+/**
+ * @param array<int, mixed> $time
+ * @param string $ua
+ * @param bool $no_verify
+ * @return array<int, mixed>
+ */
+function mel_net_opts($time, $ua, $no_verify = false)
+{
+    return array(CURLOPT_PROTOCOLS => CURLPROTO_HTTP | CURLPROTO_HTTPS, CURLOPT_USERAGENT => $ua) + $time +
+        mel_net_tls($no_verify);
+}
+
 // curl errno $errno says the certificate of the server is not taken: 60 (not
 // trusted: a self-signed one), 51 (not of this host name).
 /**
@@ -121,10 +139,6 @@ if (!function_exists('mel_trm_call'))
                 CURLOPT_POST => true,
                 CURLOPT_POSTFIELDS => $json,
                 CURLOPT_FOLLOWLOCATION => false,
-                CURLOPT_PROTOCOLS => CURLPROTO_HTTP | CURLPROTO_HTTPS,
-                CURLOPT_CONNECTTIMEOUT => $connect,
-                CURLOPT_TIMEOUT => $total,
-                CURLOPT_USERAGENT => 'Melange-Dune/' . MEL_VERSION,
                 CURLOPT_HTTPHEADER => $h,
                 CURLOPT_HEADERFUNCTION => function ($ch, $line) use (&$got)
                 {
@@ -137,7 +151,8 @@ if (!function_exists('mel_trm_call'))
                     if (strlen($body) < 65536)
                         $body .= substr($chunk, 0, 65536 - strlen($body));
                     return strlen($chunk);
-                }) + mel_net_tls($srv['no_verify']);
+                }) + mel_net_opts(array(CURLOPT_CONNECTTIMEOUT => $connect, CURLOPT_TIMEOUT => $total),
+                    'Melange-Dune/' . MEL_VERSION, $srv['no_verify']);
             if ($srv['user'] !== '')
             {
                 $opts[CURLOPT_HTTPAUTH] = CURLAUTH_BASIC;
@@ -189,16 +204,13 @@ if (!function_exists('mel_mt_call'))
         $h = array('Expect:');
         $opts = array(
             CURLOPT_FOLLOWLOCATION => false,
-            CURLOPT_PROTOCOLS => CURLPROTO_HTTP | CURLPROTO_HTTPS,
-            CURLOPT_CONNECTTIMEOUT => $connect,
-            CURLOPT_TIMEOUT => $total,
-            CURLOPT_USERAGENT => 'Melange-Dune/' . MEL_VERSION,
             CURLOPT_WRITEFUNCTION => function ($ch, $chunk) use (&$body)
             {
                 if (strlen($body) < 65536)
                     $body .= substr($chunk, 0, 65536 - strlen($body));
                 return strlen($chunk);
-            }) + mel_net_tls($srv['no_verify']);
+            }) + mel_net_opts(array(CURLOPT_CONNECTTIMEOUT => $connect, CURLOPT_TIMEOUT => $total),
+                'Melange-Dune/' . MEL_VERSION, $srv['no_verify']);
         if ($method === 'POST')
         {
             $h[] = 'Content-Type: application/json';
@@ -255,17 +267,14 @@ if (!function_exists('mel_syn_call'))
         $body = '';
         $opts = array(
             CURLOPT_FOLLOWLOCATION => false,
-            CURLOPT_PROTOCOLS => CURLPROTO_HTTP | CURLPROTO_HTTPS,
-            CURLOPT_CONNECTTIMEOUT => $connect,
-            CURLOPT_TIMEOUT => $total,
-            CURLOPT_USERAGENT => 'Melange-Dune/' . MEL_VERSION,
             CURLOPT_HTTPHEADER => array('Expect:'),
             CURLOPT_WRITEFUNCTION => function ($ch, $chunk) use (&$body)
             {
                 if (strlen($body) < MEL_SYN_MAX_BYTES)
                     $body .= substr($chunk, 0, MEL_SYN_MAX_BYTES - strlen($body));
                 return strlen($chunk);
-            }) + mel_net_tls($no_verify);
+            }) + mel_net_opts(array(CURLOPT_CONNECTTIMEOUT => $connect, CURLOPT_TIMEOUT => $total),
+                'Melange-Dune/' . MEL_VERSION, $no_verify);
         if (!is_null($post))
         {
             $f = array();
@@ -481,17 +490,17 @@ if (!function_exists('mel_ts_call'))
     // tells. $auth: "login:password" for Basic auth (0.45.0), '' none. The
     // plugin and the check of the settings page. $total (s): a fraction (the preload, MEL_TS_PRE_S) or https in ms
     // with no signals where curl has them, as mel_http_opts; else whole s, rounded up; https: MEL_TS_TLS_S over
-    // it. $sink: each chunk of the body goes to it as it comes, none kept (body ''), no MEL_TS_MAX_BYTES; it returns
+    // it. $feed: each chunk of the body goes to it as it comes, none kept (body ''), no MEL_TS_MAX_BYTES; it returns
     // false - the read stops there, no err (the list of the section, mel_tsl_load).
     /**
      * @param string $url
      * @param string|null $post
      * @param int|float $total
      * @param string $auth
-     * @param callable|null $sink
+     * @param callable|null $feed
      * @return MelTsReply
      */
-    function mel_ts_call($url, $post, $total = 2, $auth = '', $sink = null)
+    function mel_ts_call($url, $post, $total = 2, $auth = '', $feed = null)
     {
         $body = '';
         $over = false;
@@ -506,19 +515,14 @@ if (!function_exists('mel_ts_call'))
             CURLOPT_CONNECTTIMEOUT_MS => max(1, intval(($tls ? MEL_TS_TLS_S : min(1, $total)) * 1000)),
             CURLOPT_TIMEOUT_MS => max(1, intval($all * 1000))) :
             array(CURLOPT_CONNECTTIMEOUT => $tls ? MEL_TS_TLS_S : 1, CURLOPT_TIMEOUT => intval(ceil($all)));
-        $opts = $time + array(
-            CURLOPT_PROTOCOLS => CURLPROTO_HTTP | CURLPROTO_HTTPS,
+        $opts = mel_net_opts($time, 'Melange-Dune/' . MEL_VERSION) + array(
             CURLOPT_FOLLOWLOCATION => false,
-            CURLOPT_CAINFO => MEL_CA_BUNDLE,
-            CURLOPT_SSL_VERIFYPEER => true,
-            CURLOPT_SSL_VERIFYHOST => 2,
-            CURLOPT_USERAGENT => 'Melange-Dune/' . MEL_VERSION,
             CURLOPT_HTTPHEADER => array('Expect:', 'Content-Type: application/json'),
-            CURLOPT_WRITEFUNCTION => function ($ch, $chunk) use (&$body, &$over, &$stop, $sink)
+            CURLOPT_WRITEFUNCTION => function ($ch, $chunk) use (&$body, &$over, &$stop, $feed)
             {
-                if ($sink !== null)
+                if ($feed !== null)
                 {
-                    if (call_user_func($sink, $chunk) !== false)
+                    if (call_user_func($feed, $chunk) !== false)
                         return strlen($chunk);
                     $stop = true;
                     return 0;
@@ -1037,14 +1041,9 @@ function mel_net_time_opts($connect, $total)
  */
 function mel_lp_opts($connect, $total, $ua, $sink)
 {
-    return mel_net_time_opts($connect, $total) + array(
+    return mel_net_opts(mel_net_time_opts($connect, $total), $ua !== '' ? $ua : 'Melange-Dune/' . MEL_VERSION) + array(
         CURLOPT_FOLLOWLOCATION => false,
-        CURLOPT_PROTOCOLS => CURLPROTO_HTTP | CURLPROTO_HTTPS,
-        CURLOPT_CAINFO => MEL_CA_BUNDLE,
-        CURLOPT_SSL_VERIFYPEER => true,
-        CURLOPT_SSL_VERIFYHOST => 2,
         CURLOPT_ENCODING => '',
-        CURLOPT_USERAGENT => $ua !== '' ? $ua : 'Melange-Dune/' . MEL_VERSION,
         CURLOPT_HTTPHEADER => array('Accept: application/json'),
         CURLOPT_HEADERFUNCTION => array($sink, 'head'),
         CURLOPT_WRITEFUNCTION => array($sink, 'write'));
@@ -1177,19 +1176,13 @@ if (!function_exists('mel_lp_get_many'))
  */
 function mel_http_opts($connect, $total, $sink)
 {
-    return mel_net_time_opts($connect, $total) + array(
+    // A User-Agent starting with "AIOStreams" makes it add streamData.
+    return mel_net_opts(mel_net_time_opts($connect, $total), 'AIOStreams-DuneClient/' . MEL_VERSION) + array(
         CURLOPT_FOLLOWLOCATION => true,
         CURLOPT_MAXREDIRS => 3,
         // http(s) only, redirects too (as the settings page).
-        CURLOPT_PROTOCOLS => CURLPROTO_HTTP | CURLPROTO_HTTPS,
         CURLOPT_REDIR_PROTOCOLS => CURLPROTO_HTTP | CURLPROTO_HTTPS,
-        // HTTPS works only with the firmware CA bundle.
-        CURLOPT_CAINFO => MEL_CA_BUNDLE,
-        CURLOPT_SSL_VERIFYPEER => true,
-        CURLOPT_SSL_VERIFYHOST => 2,
         CURLOPT_ENCODING => '',
-        // A User-Agent starting with "AIOStreams" makes it add streamData.
-        CURLOPT_USERAGENT => 'AIOStreams-DuneClient/' . MEL_VERSION,
         CURLOPT_HTTPHEADER => array('Accept: application/json'),
         CURLOPT_WRITEFUNCTION => array($sink, 'write'));
 }

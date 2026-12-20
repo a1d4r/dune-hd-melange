@@ -55,7 +55,7 @@ class MelTsl
     public static $mem_max = MEL_TSL_MEM;
 }
 
-// The read of the reply of "list" as it comes, chunk by chunk (feed; mel_ts_call with a sink): TorrServer has no pages,
+// The read of the reply of "list" as it comes, chunk by chunk (feed; mel_ts_call with $feed): TorrServer has no pages,
 // its list is one JSON array, newest first (timestamp). A scanner keeps the depth of the brackets and whether it is in a
 // string (a quote after an odd run of backslashes is in it: "data" is JSON in a string); each element of the array, once
 // closed, is decoded alone (mel_ts_decode) and its text dropped: the whole reply is never kept; one over
