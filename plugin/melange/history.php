@@ -588,8 +588,9 @@ function mel_wh_marked_set($name = 'watched_files.txt')
     return $set;
 }
 
-// uid "aio:<dune id>:<s>:<e>:<rest>" of a record of our release (rest: its infoHash) or a mark of the own card
-// (rest: m, mel_wh_mark_uid) of the series of card $dune_id -> array(s, e, rest), null for another.
+// The parser of recent_uid "aio:<dune id>:<s>:<e>:<rest>" of a record of our release (rest: its infoHash, nf-…,
+// lp-… or lib-…; playback.php mel_vod_uid builds it, mel_wh_mark_uid makes the mark "m") or a mark of the own card
+// (rest: m) of the series of card $dune_id -> array(s, e, rest), null for another.
 /**
  * @param string $uid
  * @param string $dune_id
