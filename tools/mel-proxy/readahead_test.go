@@ -109,7 +109,7 @@ type raRig struct {
 }
 
 // newRARig: a proxy (with read-ahead by cfg, nil cfg - without, the way of v3) on a real http server, in front of up,
-// id "abcdef0123456789" its file.
+// id testID its file.
 func newRARig(t *testing.T, up *upStub, cfg *raConfig) *raRig {
 	g := &raRig{up: up}
 	c := up.srv.Client()
@@ -124,7 +124,7 @@ func newRARig(t *testing.T, up *upStub, cfg *raConfig) *raRig {
 	if cfg != nil {
 		g.p.ra = newReadAhead(*cfg, logf)
 	}
-	writeID(t, g.p.dir, "abcdef0123456789", up.srv.URL+"/d/TOKEN/Movie.mkv\n")
+	writeID(t, g.p.dir, testID, up.srv.URL+"/d/TOKEN/Movie.mkv\n")
 	g.srv = httptest.NewServer(g.p)
 	t.Cleanup(g.srv.Close)
 	t.Cleanup(func() { // first: the sessions go, then the servers
@@ -154,7 +154,7 @@ func (g *raRig) log() []string {
 // fetch: a GET "bytes=start-" the way of the player (a new connection), n bytes read (-1 all) and the connection
 // dropped. -> the bytes read, the answer, the error of reading.
 func (g *raRig) fetch(t *testing.T, start, n int64) ([]byte, *http.Response, error) {
-	req, _ := http.NewRequest(http.MethodGet, g.srv.URL+"/s/abcdef0123456789/Movie.mkv", nil)
+	req, _ := http.NewRequest(http.MethodGet, g.srv.URL+"/s/"+testID+"/Movie.mkv", nil)
 	req.Header.Set("Range", fmt.Sprintf("bytes=%d-", start))
 	tr := &http.Transport{DisableKeepAlives: true}
 	defer tr.CloseIdleConnections()
@@ -431,7 +431,7 @@ func TestReadAheadStall(t *testing.T) {
 	g := newRARig(t, up, &cfg)
 	// The player gives up on a request after a while and asks again from where it stopped.
 	get := func(start, n int64) ([]byte, error) {
-		req, _ := http.NewRequest(http.MethodGet, g.srv.URL+"/s/abcdef0123456789/Movie.mkv", nil)
+		req, _ := http.NewRequest(http.MethodGet, g.srv.URL+"/s/"+testID+"/Movie.mkv", nil)
 		req.Header.Set("Range", fmt.Sprintf("bytes=%d-", start))
 		tr := &http.Transport{DisableKeepAlives: true}
 		defer tr.CloseIdleConnections()
@@ -522,7 +522,7 @@ func TestReadAheadMissCanceled(t *testing.T) {
 	g := newRARig(t, up, &defaultRA)
 	ctx, cancel := context.WithTimeout(context.Background(), 200*time.Millisecond)
 	defer cancel()
-	req, _ := http.NewRequestWithContext(ctx, http.MethodGet, g.srv.URL+"/s/abcdef0123456789/Movie.mkv", nil)
+	req, _ := http.NewRequestWithContext(ctx, http.MethodGet, g.srv.URL+"/s/"+testID+"/Movie.mkv", nil)
 	req.Header.Set("Range", "bytes=0-")
 	if resp, err := (&http.Client{Transport: &http.Transport{DisableKeepAlives: true}}).Do(req); err == nil {
 		resp.Body.Close()
@@ -588,7 +588,7 @@ func TestReadAheadBusy(t *testing.T) {
 	cfg := defaultRA
 	cfg.busyWait = 100 * time.Millisecond
 	g := newRARig(t, up, &cfg)
-	req, _ := http.NewRequest(http.MethodGet, g.srv.URL+"/s/abcdef0123456789/Movie.mkv", nil)
+	req, _ := http.NewRequest(http.MethodGet, g.srv.URL+"/s/"+testID+"/Movie.mkv", nil)
 	req.Header.Set("Range", "bytes=0-")
 	resp, err := http.DefaultClient.Do(req) // held open, not read
 	if err != nil {
@@ -621,7 +621,7 @@ func TestReadAheadNoRange(t *testing.T) {
 	const total = 8 << 20
 	up := upServer(t, total, 0, 0, 0)
 	g := newRARig(t, up, &defaultRA)
-	resp, err := http.Get(g.srv.URL + "/s/abcdef0123456789/Movie.mkv")
+	resp, err := http.Get(g.srv.URL + "/s/" + testID + "/Movie.mkv")
 	if err != nil {
 		t.Fatal(err)
 	}

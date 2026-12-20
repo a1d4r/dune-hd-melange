@@ -11,7 +11,7 @@
 // The mode: "https_proxy" of settings.json (no field on the settings page) - "auto" (the default): "on" on a firmware
 // of Realtek (rtd*, MEL_PX_PLATFORM), else "off"; "exo": the link as it is with MEL_PX_EXO (ExoPlayer, as Dune HD
 // advise for Realtek, 09.12.2026), no proxy; "on": through the proxy; "off": the link as it is. Needs main.php
-// (mel_log, mel_write_file, mel_data_dir), links_bg.php (MEL_PG_BG_BIN: timeout), view_setup.php (mel_setup_rand_hex).
+// (mel_log, mel_write_file, mel_data_dir), view_setup.php (mel_setup_rand_hex).
 
 // The port of the proxy on 127.0.0.1. Tests may define it first.
 if (!defined('MEL_PX_PORT'))
@@ -27,8 +27,9 @@ define('MEL_PX_LOG', 'proxy.log');
 // The log of the proxy over this many bytes: moved to proxy.log.old at its next start.
 define('MEL_PX_LOG_MAX', 1048576);
 // The proxy exits after this long with no request (3 h: a long pause in the player); killed past MEL_PX_KILL_S
-// from its start anyway (timeout of the command): set at the start only, "Смотреть" with the proxy alive does not move
-// it, the next "Смотреть" after the kill starts it again (mel_px_ensure).
+// since its last request anyway (the timer of the proxy itself: a viewing over 24 h extends it, a hung request ends):
+// "Смотреть" with the proxy alive does not start another one, the next "Смотреть" after its exit starts it again
+// (mel_px_ensure).
 define('MEL_PX_IDLE', '3h');
 define('MEL_PX_KILL_S', 86400);
 // Ms to wait for the answer of a proxy just started.
@@ -37,6 +38,9 @@ define('MEL_PX_START_MS', 2000);
 // MEL_PX_FAIL_S s after it.
 define('MEL_PX_FAILED', 'start.failed');
 define('MEL_PX_FAIL_S', 600);
+// The pid file the proxy writes in the folder of the id files at its start (0600, Go main.go): a hung proxy (no /ping)
+// that still holds the port is stopped by it before a new start (mel_px_stop).
+define('MEL_PX_PID', 'proxy.pid');
 // The hosts of the links played through the proxy (and their subdomains): Real-Debrid and TorBox.
 define('MEL_PX_HOSTS', 'real-debrid.com,tb-cdn.st,torbox.app');
 // The id files older than this many s go when a new one is written.
@@ -173,8 +177,9 @@ function mel_px_host_ok($url, $hosts)
     return false;
 }
 
-// The binary of the zip copied to the folder of the proxy (again when its size or time differs), chmod 0755 ->
-// its path; '' and $why on failure.
+// The binary of the zip copied to the folder of the proxy (again when its bytes differ: every armv7 -s -w build is
+// 6684832 bytes and a zip may keep its time, so the size is only a quick check before md5; md5 once at a start, not
+// per link), chmod 0755 -> its path; '' and $why on failure.
 /**
  * @param string $why
  * @param-out string $why
@@ -195,7 +200,13 @@ function mel_px_install(&$why)
     if ($why !== '')
         return '';
     $dst = "$d/" . MEL_PX_BIN;
-    if (!is_file($dst) || filesize($dst) !== filesize($src) || filemtime($dst) < filemtime($src))
+    $copy = !is_file($dst) || filesize($dst) !== filesize($src);
+    if (!$copy)
+    {
+        $sum = @md5_file($src);
+        $copy = $sum === false || @md5_file($dst) !== $sum;
+    }
+    if ($copy)
     {
         // A new file renamed over it: a running proxy keeps the old one.
         $tmp = "$dst." . getmypid() . '.tmp';
@@ -230,16 +241,36 @@ function mel_px_quiet()
  */
 function mel_px_ping()
 {
-    // A refused connection (no proxy yet) is no warning of the log.
+    // A refused connection (no proxy yet) and a timeout of a hung one are no warnings of the log.
     set_error_handler('mel_px_quiet');
     $fp = fsockopen('127.0.0.1', MEL_PX_PORT, $no, $err, 0.3);
-    restore_error_handler();
     if (!$fp)
+    {
+        restore_error_handler();
         return false;
+    }
     stream_set_timeout($fp, 1);
     fwrite($fp, "GET /ping HTTP/1.0\r\nHost: 127.0.0.1\r\n\r\n");
-    $r = strval(stream_get_contents($fp, 1024));
+    // fgets, not stream_get_contents: in PHP 5.3 the latter ignores the stream timeout and waits for the close of a
+    // hung proxy (no answer to /ping). One ~1 s deadline for the whole answer: each fgets gets only what is left.
+    $end = microtime(true) + 1;
+    $r = '';
+    for ($i = 0; $i < 16; $i++)
+    {
+        $left = $end - microtime(true);
+        if ($left <= 0)
+            break;
+        $left = max($left, 0.001);
+        stream_set_timeout($fp, (int) $left, (int) (($left - floor($left)) * 1000000));
+        $l = fgets($fp, 1024);
+        if (!is_string($l))
+            break;
+        $r .= $l;
+        if (strpos($r, 'mel_proxy ok') !== false)
+            break;
+    }
     fclose($fp);
+    restore_error_handler();
     return strpos($r, 'mel_proxy ok') !== false;
 }
 
@@ -295,17 +326,6 @@ function mel_px_env($bin)
     putenv('MEL_PX_CA=' . getenv('FS_PREFIX') . MEL_CA_BUNDLE);
 }
 
-// "timeout -s KILL $s " of the firmware, '' none.
-/**
- * @param int $s
- * @return string
- */
-function mel_px_timeout($s)
-{
-    $t = MEL_PG_BG_BIN . '/timeout';
-    return is_file($t) ? "$t -s KILL $s " : '';
-}
-
 // The command that starts the proxy (mel_px_env first), $dns "ip:53" or '': its output to its log, stdin, stdout
 // and stderr redirected, one '&' - exec does not wait (as mel_pg_bg_cmd).
 /**
@@ -314,13 +334,73 @@ function mel_px_timeout($s)
  */
 function mel_px_cmd($dns)
 {
-    return 'X=Y SSL_CERT_FILE="$MEL_PX_CA" ' . mel_px_timeout(MEL_PX_KILL_S) . '"$MEL_PX_BIN" -l 127.0.0.1:' . MEL_PX_PORT .
-        ' -dir "$MEL_PX_DIR" -idle ' . MEL_PX_IDLE . ' -allow ' . MEL_PX_HOSTS .
+    return 'X=Y SSL_CERT_FILE="$MEL_PX_CA" "$MEL_PX_BIN" -l 127.0.0.1:' . MEL_PX_PORT .
+        ' -dir "$MEL_PX_DIR" -idle ' . MEL_PX_IDLE . ' -allow ' . MEL_PX_HOSTS . ' -kill ' . MEL_PX_KILL_S . 's' .
         ($dns !== '' ? " -dns $dns" : '') . ' >>"$MEL_PX_OUT" 2>&1 </dev/null &';
 }
 
-// The proxy started (the binary installed, its log moved aside over MEL_PX_LOG_MAX), waited for its /ping up to
-// MEL_PX_START_MS -> it answers; $why when not. No answer: remembered in MEL_PX_FAILED, no start for MEL_PX_FAIL_S.
+// The pid of the proxy from its pid file (MEL_PX_PID) in the folder $d, 0 none or not a number.
+/**
+ * @param string $d
+ * @return int
+ */
+function mel_px_pid($d)
+{
+    $f = "$d/" . MEL_PX_PID;
+    clearstatcache();
+    if ($d === '' || is_link($f) || !is_file($f))
+        return 0;
+    set_error_handler('mel_px_quiet');
+    $s = trim(strval(file_get_contents($f, false, null, 0, 32)));
+    restore_error_handler();
+    return preg_match('~^[1-9][0-9]{0,6}\z~', $s) ? intval($s) : 0;
+}
+
+// Is $pid the proxy of the folder $d: its /proc/<pid>/cmdline names the binary $d/mel_proxy (of our uid: another
+// user's process is not readable here and not ours to kill).
+/**
+ * @param int $pid
+ * @param string $d
+ * @return bool
+ * @phpstan-impure
+ */
+function mel_px_pid_is_proxy($pid, $d)
+{
+    if ($pid <= 1 || $d === '')
+        return false;
+    $f = "/proc/$pid/cmdline";
+    // The process may end between is_file and the read: no warning of the handler (it is read again in mel_px_stop).
+    set_error_handler('mel_px_quiet');
+    $s = is_file($f) ? file_get_contents($f) : false;
+    restore_error_handler();
+    return is_string($s) && strpos($s, rtrim($d, '/') . '/' . MEL_PX_BIN) !== false;
+}
+
+// Stops the proxy of the pid file of the folder $d, only if it is ours (mel_px_pid_is_proxy): kill -9 as the watcher
+// of links_bg.php (no posix_kill: posix may be absent in PHP 5.3), waits up to 500 ms for it to go, its pid file then
+// goes too. -> its pid, 0 none or not killed.
+/**
+ * @param string $d
+ * @return int
+ */
+function mel_px_stop($d)
+{
+    $pid = mel_px_pid($d);
+    if (!mel_px_pid_is_proxy($pid, $d))
+        return 0;
+    @exec('kill -9 ' . $pid . ' 2>/dev/null');
+    for ($i = 0; $i < 50 && mel_px_pid_is_proxy($pid, $d); $i++)
+        usleep(10000);
+    if (mel_px_pid_is_proxy($pid, $d))
+        return 0;
+    if (mel_px_pid($d) === $pid)
+        @unlink("$d/" . MEL_PX_PID);
+    return $pid;
+}
+
+// The proxy started (the binary installed, an old proxy of its pid file that answers no /ping stopped, its log moved
+// aside over MEL_PX_LOG_MAX), waited for its /ping up to MEL_PX_START_MS -> it answers; $why when not. No answer:
+// remembered in MEL_PX_FAILED, no start for MEL_PX_FAIL_S.
 /**
  * @param string $why
  * @param-out string $why
@@ -347,14 +427,26 @@ function mel_px_start(&$why)
         $why = 'no exec';
         return false;
     }
+    // An old proxy that answers no /ping (mel_px_ensure) may still hold the port: it goes before the new one.
+    mel_px_stop(dirname($bin));
     $log = dirname($bin) . '/' . MEL_PX_LOG;
     if (is_file($log) && filesize($log) > MEL_PX_LOG_MAX)
+    {
+        // chmod before the rename: the moved log may be 0666 from an older version.
+        @chmod($log, 0600);
         @rename($log, "$log.old");
+    }
     $dns = mel_px_dns();
     mel_px_env($bin);
     $out = array();
     $rc = -1;
+    // The log is written by the proxy alone: 0600 (umask 077 for a new one, chmod for an old 0666).
+    $um = umask(077);
     @exec(mel_px_cmd($dns), $out, $rc);
+    umask($um);
+    clearstatcache();
+    if (!is_link($log) && is_file($log))
+        @chmod($log, 0600);
     do
     {
         usleep(50000);

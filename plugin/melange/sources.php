@@ -255,6 +255,22 @@ function mel_src_watch_pick($in, $lang)
         array('error' => 'src_changed', 'detail' => '')));
 }
 
+// The optional profile of "Смотреть из…" of input $in (p, n; mel_src_watch_pick): -> array(the id ('' none: the record's or
+// the main one), stop - the action of the input is $act and is to be returned, $act: its dialog for a profile gone or not
+// ready, or null - nothing).
+/**
+ * @param stdClass $in
+ * @param string $lang
+ * @return array{string, bool, MelAction|null}
+ */
+function mel_src_watch_opt($in, $lang)
+{
+    if (mel_catv_in($in, 'p') === '')
+        return array('', false, null);
+    list($src, $err) = mel_src_watch_pick($in, $lang);
+    return $src === '' || $err ? array('', true, $err) : array($src, false, null);
+}
+
 // The dialog of a source that failed (mel_gc_src): $title, the error, its detail, Close. With the reasons of the error
 // streams (owner 27.11.2026): one - it is the text; two and more with $more (the action of
 // "Ошибки аддонов": the panel of them over the list under the window, mel_gc_errs) - the error, Close and that button
@@ -496,8 +512,7 @@ function mel_src_releases($st, $id, $tag, $title, $sel_state, $errs = null)
     }
     $ns = $r['st'];
     // The online list goes with its Lampac: kept only when the pair kept it (that profile gone - another one now).
-    if (isset($st['lp']) && $ns['lp_prof'] === $st['lp_prof'])
-        $ns['lp'] = $st['lp'];
+    $ns = mel_list_lp_keep($ns, $st);
     mel_log(sprintf('%s, screen replaced, %d -> %d rows, row %d -> %d (%s), %.2f s', $tag, count($st['rows']),
         count($ns['rows']), $cur, $r['sel'], $r['by'], microtime(true) - Mel::$t0));
     return mel_list_replace($ns);

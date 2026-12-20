@@ -3,7 +3,7 @@
 // the rows of posters and of the cast (mel_oc_row_strip; their items: view_card_rows.php), laid one under the other on
 // a page of the kit in "down" (mel_oc_rows, mel_oc_stack: where each starts, for the stops of mel_oc_stops), their cells
 // (MelKit::poster_cell, MelKit::person) and their steps (mel_oc_rows_changes: mel_oc_strip_step, its window of cells mel_oc_win); the
-// head of the poster in focus over a row of posters at its stop (mel_oc_ri: the first screen of its own card, its title
+// head of the poster in focus over a row of posters at its stop (mel_oc_tile_head: the first screen of its own card, its title
 // or the logo of its background and the block C1 of its tile); "About" under the rows on the same page (mel_oc_about, its body mel_oc_pairs_body). Measures and
 // places of the kit only (MelKit): the old width model is not of this file.
 // Needs view_card.php (the card, its layout and place), view_card_rows.php (the items, the titles of the rows, the
@@ -459,7 +459,7 @@ function mel_oc_ri_page($t, $lang)
  * @param MelOcPos $pos
  * @return MelKitItem
  */
-function mel_oc_ri($c, $l, $pos)
+function mel_oc_tile_head($c, $l, $pos)
 {
     return mel_oc_ri_page(mel_oc_ri_tile($c, $l, $pos), $c['ui']);
 }

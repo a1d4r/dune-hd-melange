@@ -28,6 +28,8 @@ require_once dirname(__FILE__) . '/progress.php';
 require_once dirname(__FILE__) . '/links.php';
 require_once dirname(__FILE__) . '/links_bg.php';
 require_once dirname(__FILE__) . '/library.php';
+// The share of a copy of the library: network_manager on the Dune, ExFS on Android TV.
+require_once dirname(__FILE__) . '/library_mount.php';
 // Playback, the episodes around it and the lazy ones.
 require_once dirname(__FILE__) . '/playback.php';
 // Lazy episodes of a playlist under the player.
@@ -280,7 +282,7 @@ class Mel
     public static $alt = null;
     // The service chosen by "Via <service>": the start and the next episodes of
     // this release (lazy, the playlist, the autoplay) take its copy
-    // (mel_main_svc); a new start from a list or play_action - the main one again.
+    // (mel_via_svc); a new start from a list or play_action - the main one again.
     /** @var MelVia|null */
     public static $via = null;
     // The fallback links of a start refused by the add-on of its row (mel_fb_links: the URLs, in memory only) and how
@@ -911,8 +913,9 @@ function mel_qr_file($group, $list, $text, $scale, $max_side, $mask, $tag, $quie
  */
 function mel_settings_write($s, $at = null)
 {
-    $json = mel_settings_json($s, $at);
-    if ($json === '' || mel_data_dir() === '' || !mel_write_file(mel_data_dir() . '/' . MEL_SETTINGS_FILE, $json))
+    $dir = mel_data_dir();
+    $json = mel_settings_json(mel_settings_raw_keep($dir, $s), $at);
+    if ($json === '' || $dir === '' || !mel_write_file($dir . '/' . MEL_SETTINGS_FILE, $json))
         return false;
     // The file of the operation is this one now: another pair of its profiles (mel_op_use) takes it.
     Mel::$file = $s;
@@ -1325,10 +1328,6 @@ if (!function_exists('mel_http_post'))
             CURLOPT_POST => true,
             CURLOPT_POSTFIELDS => http_build_query($fields, '', '&'),
             CURLOPT_FOLLOWLOCATION => false,
-            CURLOPT_PROTOCOLS => CURLPROTO_HTTP | CURLPROTO_HTTPS,
-            CURLOPT_CONNECTTIMEOUT => $connect,
-            CURLOPT_TIMEOUT => $total,
-            CURLOPT_USERAGENT => 'Melange-Dune/' . MEL_VERSION,
             CURLOPT_HTTPHEADER => $cookie !== '' ? array('Expect:', "Cookie: $cookie") : array('Expect:'),
             CURLOPT_HEADERFUNCTION => function ($ch, $line) use (&$cookies)
             {
@@ -1341,7 +1340,8 @@ if (!function_exists('mel_http_post'))
                 if (strlen($body) < 65536)
                     $body .= substr($chunk, 0, 65536 - strlen($body));
                 return strlen($chunk);
-            }) + mel_net_tls($no_verify));
+            }) + mel_net_opts(array(CURLOPT_CONNECTTIMEOUT => $connect, CURLOPT_TIMEOUT => $total),
+                'Melange-Dune/' . MEL_VERSION, $no_verify));
         if (!$set)
         {
             curl_close($ch);
@@ -1374,16 +1374,10 @@ if (!function_exists('mel_http_json'))
         $body = '';
         $over = false;
         $h = mel_conf_api_headers($json, $auth);
-        $opts = array(
+        $opts = mel_net_opts(array(CURLOPT_CONNECTTIMEOUT => $connect, CURLOPT_TIMEOUT => $total),
+            'AIOStreams-DuneClient/' . MEL_VERSION) + array(
             CURLOPT_FOLLOWLOCATION => false,
-            CURLOPT_PROTOCOLS => CURLPROTO_HTTP | CURLPROTO_HTTPS,
-            CURLOPT_CONNECTTIMEOUT => $connect,
-            CURLOPT_TIMEOUT => $total,
-            CURLOPT_CAINFO => MEL_CA_BUNDLE,
-            CURLOPT_SSL_VERIFYPEER => true,
-            CURLOPT_SSL_VERIFYHOST => 2,
             CURLOPT_ENCODING => '',
-            CURLOPT_USERAGENT => 'AIOStreams-DuneClient/' . MEL_VERSION,
             CURLOPT_HTTPHEADER => $h,
             CURLOPT_WRITEFUNCTION => function ($ch, $chunk) use (&$body, &$over, $max)
             {
@@ -1461,16 +1455,10 @@ if (!function_exists('mel_http_peek'))
         $len = -1;
         $done = false;
         $ch = curl_init($url);
-        $set = curl_setopt_array($ch, array(
+        // The User-Agent of mel_fetch: the add-ons see the same client.
+        $set = curl_setopt_array($ch, mel_net_opts(array(CURLOPT_CONNECTTIMEOUT => $connect,
+            CURLOPT_TIMEOUT => $total), 'AIOStreams-DuneClient/' . MEL_VERSION) + array(
             CURLOPT_FOLLOWLOCATION => false,
-            CURLOPT_PROTOCOLS => CURLPROTO_HTTP | CURLPROTO_HTTPS,
-            CURLOPT_CONNECTTIMEOUT => $connect,
-            CURLOPT_TIMEOUT => $total,
-            CURLOPT_CAINFO => MEL_CA_BUNDLE,
-            CURLOPT_SSL_VERIFYPEER => true,
-            CURLOPT_SSL_VERIFYHOST => 2,
-            // The User-Agent of mel_fetch: the add-ons see the same client.
-            CURLOPT_USERAGENT => 'AIOStreams-DuneClient/' . MEL_VERSION,
             CURLOPT_HEADERFUNCTION => function ($ch, $line) use (&$code, &$loc, &$type, &$len, &$done)
             {
                 // A status line starts a response (also after "100 Continue").
@@ -1531,19 +1519,13 @@ if (!function_exists('mel_http_range'))
         $body = '';
         $full = false;
         $ch = curl_init($url);
-        $opts = array(
+        // The User-Agent of mel_http_peek.
+        $opts = mel_net_opts(array(CURLOPT_CONNECTTIMEOUT => $connect, CURLOPT_TIMEOUT => $total),
+            'AIOStreams-DuneClient/' . MEL_VERSION) + array(
             CURLOPT_RANGE => '0-' . ($max - 1),
             CURLOPT_FOLLOWLOCATION => $auth === '',
             CURLOPT_MAXREDIRS => 3,
-            CURLOPT_PROTOCOLS => CURLPROTO_HTTP | CURLPROTO_HTTPS,
             CURLOPT_REDIR_PROTOCOLS => CURLPROTO_HTTP | CURLPROTO_HTTPS,
-            CURLOPT_CONNECTTIMEOUT => $connect,
-            CURLOPT_TIMEOUT => $total,
-            CURLOPT_CAINFO => MEL_CA_BUNDLE,
-            CURLOPT_SSL_VERIFYPEER => true,
-            CURLOPT_SSL_VERIFYHOST => 2,
-            // The User-Agent of mel_http_peek.
-            CURLOPT_USERAGENT => 'AIOStreams-DuneClient/' . MEL_VERSION,
             CURLOPT_WRITEFUNCTION => function ($ch, $chunk) use (&$body, &$full, $max)
             {
                 $body .= substr($chunk, 0, $max - strlen($body));
@@ -2149,11 +2131,17 @@ function mel_iso_lang($l)
 // writer outside view_gcomps.php: mel_choose keeps 'gc' before it leaves.
 // mel_ts_pack_state adds 'pack_only' and 'pack_map': the one row, never shown.
 // view_online.php adds 'lp' (the online list), 'lp_on', 'lp_only', 'lp_note'.
+// $auto: a list rebuilt from its rows after another sort or the main Debrid of its menu (mel_gc_sort, mel_gc_main):
+// each row chooses its release and its copy anew by the main Debrid (mel_row_pick_auto); else only its copy
+// (mel_row_pick): the release chosen stays (the pack of TorrServer, the release of the history by its hash).
+// 'debrid_main': the main Debrid by which the releases were chosen (with $auto - chosen anew by it): mel_play_pick
+// re-picks a release only when the main one changed since then.
 /**
  * @param MelErrors $errors
+ * @param bool $auto
  * @return MelState
  */
-function mel_list_state($mv, $s, $e, $rows, $lang, $errors)
+function mel_list_state($mv, $s, $e, $rows, $lang, $errors, $auto = false)
 {
     $sort = Mel::$settings['sort'];
     $rev = Mel::$settings['sort_rev'];
@@ -2161,7 +2149,8 @@ function mel_list_state($mv, $s, $e, $rows, $lang, $errors)
     $orig = null;
     foreach ($rows as $i => $r)
     {
-        $rows[$i] = mel_row_pick($r, Mel::$settings['debrid_main']);
+        $rows[$i] = $auto ? mel_row_pick_auto($r, Mel::$settings['debrid_main']) :
+            mel_row_pick($r, Mel::$settings['debrid_main']);
         if (!isset($r['voice_langs']))
         {
             $orig = $orig === null ? mel_list_orig($mv) : $orig;
@@ -2170,7 +2159,24 @@ function mel_list_state($mv, $s, $e, $rows, $lang, $errors)
     }
     return array('rid' => mel_rid(), 'movie' => $mv, 's' => $s, 'e' => $e, 'rows' => mel_rows_sort($rows, $sort, $rev),
         'lang' => $lang, 'sort' => $sort, 'sort_rev' => $rev, 'errors' => $errors, 'prof' => Mel::$settings['prof'],
-        'lp_prof' => Mel::$settings['lp_prof']);
+        'lp_prof' => Mel::$settings['lp_prof'], 'debrid_main' => Mel::$settings['debrid_main']);
+}
+
+// List $ns rebuilt from list $st of the same title, episode and profile: the online list of $st goes on with it (its
+// rows, cursor and time of the search), kept only when the pair kept its Lampac profile. One place for the release list
+// anew: the sort and the main Debrid of the list (mel_gc_sort, mel_gc_main), the releases of a source profile
+// (mel_src_releases). The old list's online list itself is not changed.
+/**
+ * @param MelState $ns
+ * @param MelState $st
+ * @return MelState
+ */
+function mel_list_lp_keep($ns, $st)
+{
+    if (isset($st['lp']) && $ns['lp_prof'] === $st['lp_prof'] && $ns['movie'] === $st['movie'] &&
+        $ns['s'] === $st['s'] && $ns['e'] === $st['e'])
+        $ns['lp'] = $st['lp'];
+    return $ns;
 }
 
 // --- play_action of the supplier.

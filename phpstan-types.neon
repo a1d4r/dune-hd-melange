@@ -232,9 +232,9 @@ parameters:
         MelAddon: 'array{addon: string, cached: bool}'
         # A copy of a row on one Debrid service (mel_row_copy_of, parse.php).
         MelCopy: 'array{svc: string, url: string, addon: string, addons: list<MelAddon>, raw: array<mixed>}'
-        # A release of a file of several, one row (mel_rel_of, mel_twin_row, parse.php): its fields that mel_row_release puts
-        # on top, its own trackers.
-        MelRel: 'array{hash: string, cached: bool|null, seeders: int|null, age: float|null, url: string, service: string, addon: string, addons: list<MelAddon>, release_url: string, label: string, pack: float, trackers: list<string>, raw: array<mixed>, copies?: list<MelCopy>, copy?: int}'
+        # A release of a file of several, one row (mel_row_release_of, mel_twin_row, parse.php): its fields that
+        # mel_row_release puts on top, its own trackers; twin_score stays in the snapshot (mel_twin_score).
+        MelRel: 'array{hash: string, cached: bool|null, seeders: int|null, age: float|null, url: string, service: string, addon: string, addons: list<MelAddon>, release_url: string, label: string, pack: float, trackers: list<string>, raw: array<mixed>, twin_score: int, copies?: list<MelCopy>, copy?: int}'
         # What mel_row_merge compares of a row (mel_merge_key, parse.php).
         MelMergeKey: 'array{svc: string, hash: string, file: string, norm: string, idx: int, size: float, base: string, nk: string, whole: bool}'
         # The state of mel_row_merge over a reply (mel_merge_start, parse.php):
@@ -300,7 +300,7 @@ parameters:
                 ord: int,
                 copies?: list<MelCopy>,
                 copy?: int,
-                releases?: list<MelRel>,
+                releases?: non-empty-list<MelRel>,
                 release?: int,
                 nf_rels?: list<string>,
                 tracks_jr?: bool,
@@ -371,6 +371,8 @@ parameters:
         # 0.58.0 (a source profile with no streams, mel_gc_src); gc (sel, top:
         # the last cursor, of the lines of mel_gc_lv), gc_new, gc_prog, gc_cols, gc_errn (the count of the errors drawn), tier_open (the group "Не подтверждены" unfolded): of view_gcomps.php.
         # src_errors: the reasons of the last source that failed (mel_src_releases), of "Ошибки аддонов" of its dialog.
+        # debrid_main: the main Debrid by which the releases of the rows were chosen (mel_list_state; mel_play_pick
+        # re-picks a release only when the main one changed since then).
         MelState: '''
             array{
                 rid: string,
@@ -396,7 +398,8 @@ parameters:
                 lp_only?: bool,
                 lp_note?: string,
                 prof: string,
-                lp_prof: string
+                lp_prof: string,
+                debrid_main?: string
             }
         '''
         # The settings screen as drawn last (MelSetup::$shown, view_setup.php): its media_url, description, the signature of

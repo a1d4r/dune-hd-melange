@@ -1486,6 +1486,25 @@ function mel_ts_wait_st($rid)
     return Mel::$state && Mel::$state['rid'] === $rid ? Mel::$state : Mel::$tswait;
 }
 
+// State of the wait of rid $rid, row $i: the release chosen for the start (Mel::$tswait, mel_ts_menu) when the list on
+// screen holds another one; else the row on screen (its rate or label may have been read anew meanwhile). Null none.
+/**
+ * @param string $rid
+ * @param int $i
+ * @return MelState|null
+ */
+function mel_ts_wait_state($rid, $i)
+{
+    $st = mel_ts_wait_st($rid);
+    if (!$st || $st['rid'] !== $rid)
+        return $st;
+    $p = Mel::$tswait;
+    if ($p && $p['rid'] === $rid && isset($st['rows'][$i], $p['rows'][$i]) &&
+        $p['rows'][$i]['hash'] !== $st['rows'][$i]['hash'])
+        $st['rows'][$i] = $p['rows'][$i];
+    return $st;
+}
+
 // The error of a step of the wait of a start through TorrServer with no files yet, by reply $rg, the time out $out and
 // the key $gone of a torrent TorrServer has no more (ts_err_gone; tsl_err_gone of the section) -> array(key, detail):
 // 401 - the login, 404 - $gone, the time out - ts_err_timeout with the error of curl ('' none); '' none. The first "get"
@@ -1526,7 +1545,7 @@ function mel_ts_wait_err($rg, $out, $gone)
 function mel_ts_wait_tick($p, $sec)
 {
     $i = intval($p['i']);
-    $st = mel_ts_wait_st($p['rid']);
+    $st = mel_ts_wait_state($p['rid'], $i);
     if (!$st || $p['rid'] !== $st['rid'] || !isset($st['rows'][$i]) || $st['rows'][$i]['hash'] === '')
     {
         mel_log('ts: tick of a list gone');
@@ -1608,7 +1627,7 @@ function mel_ts_tick($in)
     if (isset($r['shell']))
         return mel_close_and($r['shell']);
     // The step went on: the list and the row are there.
-    $st = mel_ts_wait_st($p['rid']);
+    $st = mel_ts_wait_state($p['rid'], intval($p['i']));
     return mel_shell_wait_again(mel_ts_wait_ctls($st['lang'], $st['rows'][intval($p['i'])]['label'], $r, $sec,
         mel_input($p['l'] === '1' ? 'next_stop' : 'ts_cancel')), mel_ts_wait_acts(array_merge($r['data'], array('t' => $t))));
 }

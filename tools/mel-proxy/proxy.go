@@ -71,7 +71,8 @@ func respType(resp *http.Response) string {
 var fwdHeaders = []string{"If-Range", "User-Agent"}
 
 var (
-	idRe      = regexp.MustCompile(`^[A-Za-z0-9_-]{8,64}$`)
+	// An id of the plugin: 32 hex characters (mel_setup_rand_hex in proxy.php).
+	idRe      = regexp.MustCompile(`^[0-9a-f]{32}$`)
 	suffixRe  = regexp.MustCompile(`^bytes=-([0-9]{1,18})$`)
 	crRe      = regexp.MustCompile(`^bytes ([0-9]{1,18})-([0-9]{1,18})/([0-9]{1,18}|\*)$`)
 	urlInText = regexp.MustCompile(`https?://[^\s"']+`)
@@ -89,15 +90,20 @@ type proxy struct {
 	client *http.Client
 	hosts  *hostMap
 	logf   func(format string, args ...any)
-	ra     *readAhead // nil: every request to upstream as it is
+	ra     *readAhead    // nil: every request to upstream as it is
+	stall  time.Duration // relay: no byte of an upstream Read for this long cancels it; 0: defaultRA.stall
 
 	mu    sync.Mutex
 	sizes map[string]int64 // the size of a link by HEAD, for "bytes=-N"
 
 	// atomic.Int64: aligned for the 64-bit atomics of GOARCH=arm (a plain int64 field panics there).
 	active atomic.Int64 // requests in progress
-	last   atomic.Int64 // unix nano of the last request or ping
+	last   atomic.Int64 // nanoseconds since procStart (monotonic) of the last request or ping
 }
+
+// procStart: the reference of the monotonic clock of this process (time.Since): last is an offset from it, not a
+// wall-clock time, so a jump of NTP does not move the kill timers.
+var procStart = time.Now()
 
 // hostMap: host -> IP to dial instead of resolving the host (the second line of an id file).
 type hostMap struct{ m sync.Map }
@@ -268,14 +274,32 @@ func cleanErr(err error) string {
 	return urlInText.ReplaceAllString(err.Error(), "<url>")
 }
 
-func (p *proxy) touch() { p.last.Store(time.Now().UnixNano()) }
+func (p *proxy) touch() { p.last.Store(int64(time.Since(procStart))) }
 
 // idleFor: how long no request has been in progress (0 while one is).
 func (p *proxy) idleFor() time.Duration {
 	if p.active.Load() > 0 {
 		return 0
 	}
-	return time.Since(time.Unix(0, p.last.Load()))
+	return time.Since(procStart) - time.Duration(p.last.Load())
+}
+
+// sinceLast: how long since the last request began or ended (a request in progress counts from its start: a hung
+// one is killed by the same limit, every request extends it).
+func (p *proxy) sinceLast() time.Duration {
+	return time.Since(procStart) - time.Duration(p.last.Load())
+}
+
+// exitAfter: why the watchdog exits the proxy: "idle ..." with no request for idle (none in progress), "no request
+// for ..." since the last request for kill (a hung request too); "" - stays.
+func (p *proxy) exitAfter(idle, kill time.Duration) string {
+	if d := p.idleFor(); d >= idle {
+		return fmt.Sprintf("idle %s", d.Round(time.Second))
+	}
+	if d := p.sinceLast(); d >= kill {
+		return fmt.Sprintf("no request for %s", d.Round(time.Second))
+	}
+	return ""
 }
 
 // size: the size of link by HEAD (cached), 0 unknown.
@@ -366,7 +390,9 @@ func (p *proxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		p.serveRA(w, r, id, link, shown, start, whole, t0)
 		return
 	}
-	req, err := http.NewRequestWithContext(r.Context(), r.Method, link, nil)
+	ctx, cancel := context.WithCancel(r.Context())
+	defer cancel()
+	req, err := http.NewRequestWithContext(ctx, r.Method, link, nil)
 	if err != nil {
 		http.Error(w, "bad link", http.StatusBadRequest)
 		return
@@ -386,13 +412,34 @@ func (p *proxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer resp.Body.Close()
-	code, sent, cerr := p.relay(w, r, resp)
-	p.logDone(id, r.Method, shown, code, sent, t0, resp, cerr, "")
+	code, sent, cerr := p.relay(w, r, resp, cancel)
+	p.logDone(id, r.Method, shown, code, sent, t0, tlsCipher(resp), "", cerr)
+}
+
+// stallReader: each Read of r is bounded by d: no byte from it for d cancels the upstream request (cancel) to unblock
+// it. The time between Reads (a write blocked on the player, a pause) is not counted.
+type stallReader struct {
+	r      io.Reader
+	d      time.Duration
+	cancel context.CancelFunc
+	t      *time.Timer
+}
+
+func (s *stallReader) Read(p []byte) (int, error) {
+	if s.t == nil {
+		s.t = time.AfterFunc(s.d, s.cancel)
+	} else {
+		s.t.Reset(s.d)
+	}
+	n, err := s.r.Read(p)
+	s.t.Stop()
+	return n, err
 }
 
 // relay: the answer resp to the player as it is (the headers of passHeaders, the type by mediaType, the body cut to
-// its Content-Range).
-func (p *proxy) relay(w http.ResponseWriter, r *http.Request, resp *http.Response) (int, int64, error) {
+// its Content-Range). A Read of the upstream body that blocks longer than stall (defaultRA.stall) with no byte
+// cancels the upstream request (cancel); a write to the player is outside Read and is not timed.
+func (p *proxy) relay(w http.ResponseWriter, r *http.Request, resp *http.Response, cancel context.CancelFunc) (int, int64, error) {
 	for _, h := range passHeaders {
 		if v := resp.Header.Get(h); v != "" {
 			w.Header().Set(h, v)
@@ -419,21 +466,30 @@ func (p *proxy) relay(w http.ResponseWriter, r *http.Request, resp *http.Respons
 		if limit >= 0 {
 			body = io.LimitReader(resp.Body, limit)
 		}
-		sent, cerr = io.Copy(w, body)
+		d := p.stall
+		if d <= 0 {
+			d = defaultRA.stall
+		}
+		sent, cerr = io.Copy(w, &stallReader{r: body, d: d, cancel: cancel})
 	}
 	return resp.StatusCode, sent, cerr
 }
 
-// logDone: the line of a request relayed.
-func (p *proxy) logDone(id, method, shown string, code int, sent int64, t0 time.Time, resp *http.Response, cerr error, tag string) {
+// tlsCipher: ", ChaCha20-Poly1305" of the answer resp, "" without TLS.
+func tlsCipher(resp *http.Response) string {
+	if resp.TLS == nil {
+		return ""
+	}
+	return ", " + tls.CipherSuiteName(resp.TLS.CipherSuite)
+}
+
+// logDone: the one line of a request answered: method, range, HTTP code, bytes to the player, time and speed, then
+// tag (hit or miss, session), cipher and note ("stopped: ..." of a write error).
+func (p *proxy) logDone(id, method, shown string, code int, sent int64, t0 time.Time, cipher, tag string, cerr error) {
 	secs := time.Since(t0).Seconds()
 	note := ""
 	if cerr != nil {
 		note = ", stopped: " + cleanErr(cerr)
-	}
-	cipher := ""
-	if resp.TLS != nil {
-		cipher = ", " + tls.CipherSuiteName(resp.TLS.CipherSuite)
 	}
 	p.logf("%s %s %s: HTTP %d, %d bytes in %.2f s, %.2f MiB/s%s%s%s", short(id), method, shown, code, sent,
 		secs, float64(sent)/1048576/max(secs, 0.001), tag, cipher, note)
