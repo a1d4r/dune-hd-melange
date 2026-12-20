@@ -93,6 +93,16 @@ if (!defined('MEL_CPM_RATE_N'))
 if (!defined('MEL_CPM_RATE_S'))
     define('MEL_CPM_RATE_S', 60.0);
 
+// The names of the rows of Melange of the main screen (MelCpm::$rows; mel_catv_main_view): "Continue", "Мой список",
+// "На TorrServer", "На диске".
+/**
+ * @return list<string>
+ */
+function mel_cpm_row_names()
+{
+    return array('@continue', '@mylist', '@torrserver', '@disk');
+}
+
 class MelCpm
 {
     // MEL_CPM_FILE as read ($sig: mel_file_sig of it then); null: not read.
@@ -105,7 +115,7 @@ class MelCpm
     // row in memory and none here, array(type, IMDb, TMDB); for the step (a tick computes those of "Continue" on the
     // spot, mel_pg_tick). Not of the tab "TV". A row not shown: none.
     /** @var array<string, list<array{string, string, string}>> */
-    public static $rows = array('@continue' => array(), '@mylist' => array(), '@torrserver' => array(), '@disk' => array());
+    public static $rows = array();
     // The same of the screen "Продолжить" or "Мой список" built last (view_my_list.php), its first MEL_CPM_MORE: asked
     // after those of the rows; a row built again keeps them.
     /** @var list<array{string, string, string}> */
@@ -142,6 +152,9 @@ class MelCpm
     /** @var array<string, bool> */
     public static $hold = array();
 }
+
+// Every row of Melange of the main screen has its list (none before a build).
+MelCpm::$rows = array_fill_keys(mel_cpm_row_names(), array());
 
 // The key of a title of type $type with IMDb $imdb, else TMDB $tmdb ('' none), as mel_cm_id; '' for none.
 /**

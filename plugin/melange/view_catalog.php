@@ -1771,7 +1771,7 @@ function mel_catv_main_view($media_url, $sel_state)
     mel_cpm_build($tab, $under !== '' || $anew ? 0.0 : ($loading ? MEL_CPM_BUILD_S :
         max(0.0, min(MEL_CPM_BUILD_S, MEL_CATV_OPEN_S - (mel_now() - $rows_t0) - MEL_CATV_OPEN_ROW_S))), $names);
     $own = array();
-    $res = array('@continue' => array(), '@mylist' => array(), '@disk' => array(), '@torrserver' => array());
+    $res = array_fill_keys(mel_cpm_row_names(), array());
     if (in_array('@continue', $names, true))
         $own['@continue'] = mel_cp_row_defs($tab, $lang, $cp_tiles, $res['@continue']);
     if (in_array('@mylist', $names, true))
