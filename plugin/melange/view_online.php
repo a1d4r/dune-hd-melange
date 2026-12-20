@@ -1894,7 +1894,7 @@ function mel_lpv_flip($in, $st)
         return null;
     list($sel, $top) = mel_lpv_pos_keep($in, $st);
     $st['lp']['gc'] = array($sel, $top);
-    $seasons = isset($st['movie']['seasons']) && is_array($st['movie']['seasons']) ? $st['movie']['seasons'] : array();
+    $seasons = $st['movie']['seasons'];
     // No season_numbers of this season (none known): the arrows only go back, as before.
     if (!isset($seasons[$st['s']]))
         $seasons[$st['s']] = $st['e'];
