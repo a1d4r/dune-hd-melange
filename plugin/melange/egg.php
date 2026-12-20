@@ -6,8 +6,8 @@
 // cat_info) do not. A failure (network, status, reply) shows nothing, one log line.
 // The keys come as the input "egg" (mel_egg_acts in the actions of a screen) or as an action of the screen's own with
 // the mark 'ck' on it: the action is done as ever.
-// Needs main.php (mel_input, mel_log, mel_http_get, mel_sort_set), catalog_card.php (MEL_CARD_DELAY),
-// card_trailer.php (MEL_CT_CONNECT, MEL_CT_TOTAL, mel_ct_url_ok, mel_ct_clip).
+// Needs main.php (mel_input, mel_log, mel_http_get, mel_sort_set), view_online.php (mel_lpv_qsort, mel_lpv_qsort_set),
+// catalog_card.php (MEL_CARD_DELAY), card_trailer.php (MEL_CT_CONNECT, MEL_CT_TOTAL, mel_ct_url_ok, mel_ct_clip).
 
 // From the first key to the last, s.
 define('MEL_EGG_WINDOW', 3);
@@ -20,9 +20,10 @@ define('MEL_EGG_MAX', 524288);
 class MelEgg
 {
     // The run so far: 'n' its keys matched (0 none), 'at' the time of its first key (microtime), 'sort' the sort
-    // of new lists (the settings) at that key: array(key, reversed); null - none yet.
-    /** @var array{n: int, at: float, sort: array{string, bool}|null} */
-    public static $run = array('n' => 0, 'at' => 0.0, 'sort' => null);
+    // of new lists (the settings) at that key: array(key, reversed), 'qsort' the order of the balancers of the online
+    // list (mel_lpv_qsort) at that key: bool; null - none yet.
+    /** @var array{n: int, at: float, sort: array{string, bool}|null, qsort: bool|null} */
+    public static $run = array('n' => 0, 'at' => 0.0, 'sort' => null, 'qsort' => null);
 }
 
 // The colour keys in the order of the run: name => event.
@@ -125,7 +126,8 @@ function mel_egg_color($in)
 }
 
 // A colour key of input $in goes to the run, at Mel::$t0; true - it is complete. A red key keeps the sort of new
-// lists (the settings), a red key again in a run keeps the one before the first.
+// lists (the settings) and the order of the balancers of the online list (mel_lpv_qsort), a red key again in a run
+// keeps the ones before the first.
 /**
  * @param stdClass $in
  * @return bool
@@ -140,14 +142,17 @@ function mel_egg_key($in)
     $alive = mel_egg_alive($r, $now);
     $n = mel_egg_press($ck, $now);
     if ($n === 1 && !($alive && $r['sort'] !== null))
+    {
         MelEgg::$run['sort'] = array(Mel::$settings['sort'], Mel::$settings['sort_rev']);
+        MelEgg::$run['qsort'] = mel_lpv_qsort();
+    }
     return $n === 4;
 }
 
 // Every input of the plugin (mel_handle_user_input): a run of colour keys complete with it -> the video
-// (mel_egg_play), and the sort of new lists before the run put back (data_dir/list_sort, the settings of the
-// operation; the list on screen stays as it is); else null, nothing changed: the own action of the key (mel_egg_color)
-// is done as ever.
+// (mel_egg_play), the sort of new lists before the run put back (data_dir/list_sort, the settings of the operation;
+// the list on screen stays as it is) and the order of the balancers of the online list (data_dir/lampac_sort,
+// mel_lpv_qsort); else null, nothing changed: the own action of the key (mel_egg_color) is done as ever.
 /**
  * @param stdClass $in
  * @return MelAction|null
@@ -157,11 +162,15 @@ function mel_egg_input($in)
     if (!mel_egg_key($in))
         return null;
     $sort = MelEgg::$run['sort'];
+    $qsort = isset(MelEgg::$run['qsort']) ? MelEgg::$run['qsort'] : null;
     MelEgg::$run['sort'] = null;
+    MelEgg::$run['qsort'] = null;
     $v = mel_egg_play();
     if ($v !== null && $sort !== null && $sort !== array(Mel::$settings['sort'], Mel::$settings['sort_rev']) &&
         !mel_sort_set($sort[0], $sort[1]))
         mel_log('egg: sort ' . mel_sort_tag($sort[0], $sort[1]) . ' not saved');
+    if ($v !== null && $qsort !== null && $qsort !== mel_lpv_qsort() && !mel_lpv_qsort_set($qsort))
+        mel_log('egg: balancers ' . ($qsort ? 'by quality' : 'as the sources') . ' not saved');
     return $v;
 }
 
