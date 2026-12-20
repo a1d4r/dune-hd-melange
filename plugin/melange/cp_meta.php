@@ -454,20 +454,16 @@ function mel_cpm_paused()
 }
 
 // The tiles with no meta of the rows of Melange of the main screen (MelCpm::$rows), in the order of their rows
-// (MelCat::$own). $cp: those of "Continue" on the spot (mel_pg_tick); null: MelCpm::$rows['@continue']. $disk false: of
-// "На диске" only those of no poster or no name of folder_movies (mel_disk_bare: the items of its other tiles are of
-// folder_movies whatever the meta, disk_row.php - their meta got changes no tile of the screen).
-// -> array(type, IMDb, TMDB).
+// (MelCat::$own). $disk false: of "На диске" only those of no poster or no name of folder_movies (mel_disk_bare: the
+// items of its other tiles are of folder_movies whatever the meta, disk_row.php - their meta got changes no tile of
+// the screen). -> array(type, IMDb, TMDB).
 /**
  * @param bool $disk
- * @param list<array{string, string, string}>|null $cp
  * @return list<array{string, string, string}>
  */
-function mel_cpm_rows($disk = true, $cp = null)
+function mel_cpm_rows($disk = true)
 {
     $rows = MelCpm::$rows;
-    if ($cp !== null)
-        $rows['@continue'] = $cp;
     if (!$disk)
         $rows['@disk'] = mel_disk_bare(isset($rows['@disk']) ? $rows['@disk'] : array());
     $out = array();
@@ -477,15 +473,13 @@ function mel_cpm_rows($disk = true, $cp = null)
 }
 
 // The titles of the queue of the main screen: of its rows built last (mel_cpm_rows) and of MelCpm::$more (of its
-// ticks). $cp: the misses of the row "Continue" on the spot (mel_cpm_rows); null: MelCpm::$rows['@continue']. ->
-// array(type, IMDb, TMDB) each.
+// ticks). -> array(type, IMDb, TMDB) each.
 /**
- * @param list<array{string, string, string}>|null $cp
  * @return list<array{string, string, string}>
  */
-function mel_cpm_main_titles($cp = null)
+function mel_cpm_main_titles()
 {
-    return array_merge(mel_cpm_rows(true, $cp), MelCpm::$more);
+    return array_merge(mel_cpm_rows(), MelCpm::$more);
 }
 
 // The titles $titles (mel_cpm_main_titles of the main screen; the tiles of a screen "Продолжить" or "Мой список" of a

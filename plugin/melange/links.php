@@ -275,7 +275,7 @@ function mel_pg_tick_set($url, $anew = false)
 // tick after the last one of the screen, a tick of another or an old one, a tick with no screen since the start of
 // php_server. A line of the log of each, in its own words. The tiles of the row "Continue" of the screen paired first (mel_cp_row_mids); the titles of the library
 // last, in what is left (mel_pg_lib_work: the pass, else the step of MEL_PG_LIB_TICK_S at most). Cards paired: the tiles of that row with no
-// meta again (mel_cp_row_miss on the spot; the row shown, MelCat::$own), theirs asked in the same tick; any pair new
+// meta again (MelCpm::$rows['@continue'], mel_cp_row_miss; the row shown, MelCat::$own), theirs asked in the same tick; any pair new
 // after the step and the titles of the library: those of the row "На диске" (MelCpm::$rows['@disk'], mel_disk_row_miss; the row
 // shown), asked at the next tick. The meta of a tile of the screen got
 // (of its rows of Melange, mel_cpm_rows; of "На диске" only one of no poster or no name of folder_movies, mel_disk_bare:
@@ -310,9 +310,6 @@ function mel_pg_tick($url)
     MelPgLinks::$ticks++;
     // The library queue of this tick (mel_pg_lib_work) for mel_pg_tick_why: taken once, not walked again here.
     $libq = null;
-    // The tiles of the row "Continue" with no meta on the spot (mel_cp_row_miss; null: MelCpm::$rows['@continue']) for this tick and its
-    // timer (mel_pg_tick_again).
-    $cp = null;
     $ago = microtime(true) - MelPgLinks::$rows_t;
     if (MelPgLinks::$rows_t > 0 && $ago >= 0 && $ago < MEL_PG_ROWS_QUIET_S)
         mel_log('link: tick: no step, rows are loading');
@@ -329,26 +326,10 @@ function mel_pg_tick($url)
         $was = mel_pg_links();
         mel_pg_link_step(min(MEL_PG_LINK_S, MEL_CPM_TICK_S - (mel_now() - $t)), true, $rounds, $pairs, mel_pg_main_mids(),
             mel_cp_row_mids($tab));
-        if (in_array('@continue', MelCat::$own, true))
-        {
-            // The misses of the row "Continue" on the spot (the build left its own in MelCpm::$rows['@continue']): the current ones
-            // when they still have every one of the build (a card paired since), else the built ones.
-            $cur = mel_cp_row_miss($tab);
-            $keys = array();
-            foreach ($cur as $m)
-                $keys[mel_cpm_key($m[0], $m[1], $m[2])] = true;
-            $cp = $cur;
-            foreach (isset(MelCpm::$rows['@continue']) ? MelCpm::$rows['@continue'] : array() as $m)
-            {
-                if (!isset($keys[mel_cpm_key($m[0], $m[1], $m[2])]))
-                {
-                    $cp = isset(MelCpm::$rows['@continue']) ? MelCpm::$rows['@continue'] : array();
-                    break;
-                }
-            }
-        }
-        $mine = mel_cpm_queue(mel_cpm_rows(false, $cp));
-        $got = mel_cpm_step(MEL_CPM_TICK_S - (mel_now() - $t), MEL_CPM_N - $rounds, true, mel_cpm_main_titles($cp));
+        if ($pairs && in_array('@continue', MelCat::$own, true))
+            MelCpm::$rows['@continue'] = mel_cp_row_miss($tab);
+        $mine = mel_cpm_queue(mel_cpm_rows(false));
+        $got = mel_cpm_step(MEL_CPM_TICK_S - (mel_now() - $t), MEL_CPM_N - $rounds, true, mel_cpm_main_titles());
         $left = min(MEL_PG_LIB_TICK_S, MEL_CPM_TICK_S - (mel_now() - $t));
         if ($left > 0)
             $libq = mel_pg_lib_work($left * 1000);
@@ -365,7 +346,7 @@ function mel_pg_tick($url)
         if ($why)
             return mel_pg_tick_anew($url, implode(', ', $why), $libq);
     }
-    return mel_pg_tick_again($url, $libq, $cp);
+    return mel_pg_tick_again($url, $libq);
 }
 
 // r25: a tick of the main screen $url got what changes it ($why: the meta of tiles, its first row new, the copy of the
@@ -414,18 +395,16 @@ function mel_pg_anew_take($url)
 // r25: after a tick of the main screen $url: the timer again (MEL_PG_TICK_AGAIN_MS) with more to ask
 // (mel_pg_tick_why), under MEL_PG_TICK_MAX ticks of the opening; a line of the log: the tick of the opening, again or
 // why no more (limit, pause, server down, no internet, no dune_auth, queue empty). $lib: as mel_pg_tick_why (left by
-// mel_pg_lib_work of the tick); null: mel_pg_lib_queue. $cp: the misses of the row "Continue" of that tick
-// (mel_cpm_rows); null: MelCpm::$rows['@continue']. -> the timer again.
+// mel_pg_lib_work of the tick); null: mel_pg_lib_queue. -> the timer again.
 /**
  * @param string $url
  * @param array<string, string>|null $lib
- * @param list<array{string, string, string}>|null $cp
  * @return bool
  */
-function mel_pg_tick_again($url, $lib = null, $cp = null)
+function mel_pg_tick_again($url, $lib = null)
 {
     $n = MelPgLinks::$ticks;
-    $why = $n >= MEL_PG_TICK_MAX ? 'limit' : mel_pg_tick_why(mel_cpm_main_titles($cp), mel_pg_main_mids(), $lib, true);
+    $why = $n >= MEL_PG_TICK_MAX ? 'limit' : mel_pg_tick_why(mel_cpm_main_titles(), mel_pg_main_mids(), $lib, true);
     if ($why === '')
     {
         MelPgLinks::$tick_url = $url;
