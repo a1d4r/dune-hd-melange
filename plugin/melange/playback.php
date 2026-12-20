@@ -244,9 +244,8 @@ function mel_play_plan($seasons, $s, $others, $sp = array())
 // dialog there. $pre: mel_precheck() of the row's URL already done. $from: rid
 // of the screen under the player the caller notes (mel_playing; '' none: "Continue"),
 // for the start by "Via <service>" of that dialog (mel_pre_failed). $keep: the
-// release chosen explicitly or by its hash (mel_alt_start: another release of the
-// file, Via; mel_next, "Continue" through Debrid): mel_play_pick keeps it on top
-// instead of choosing a release anew by the main Debrid.
+// release chosen explicitly (mel_alt_start: another release of the file, Via):
+// mel_play_pick keeps it on top instead of choosing a release anew by the main Debrid.
 // To the shell only as a reply of handle_user_input: mel_pf_check wraps it in pf_check where the shell needs it (main.php call_plugin).
 /**
  * @param MelState $st
@@ -2270,9 +2269,7 @@ function mel_next($in)
         $errors = mel_no_errors();
     $st = $res['st'];
     $sel = $pick['deb'];
-    // The release of the hash (the playlist's) on top: a row of several releases of its file keeps it, not the best
-    // release by the main Debrid (mel_row_release_hash).
-    $found = $sel >= 0 ? mel_row_release_hash($st['rows'][$sel], $hash) : null;
+    $found = $sel >= 0 ? $st['rows'][$sel] : null;
     $p2p = $pick['p2p'];
     mel_log("next: $ep: " . count($st['rows']) . " rows, {$pick['rows']} with the hash, {$pick['cached']} of them cached, " .
         ($found ? ($found['cached'] === true ? 'found' : 'found not cached') : "none with $ep") .
@@ -2302,9 +2299,7 @@ function mel_next($in)
     }
     if ($found)
     {
-        $st['rows'][$sel] = $found;
-        // The release of the hash is the one chosen (as explicit): kept by the start (mel_play_pick).
-        $a = mel_play($st, $found, 0, null, true, $pre, $from, true);
+        $a = mel_play($st, $found, 0, null, true, $pre, $from);
         // A placeholder, the window of the fallback links: the list under the player stays that of the episode played
         // (a fallback link played notes it then, mel_kept_start).
         mel_play_playing($a, $from, $st, $sel);

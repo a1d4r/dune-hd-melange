@@ -2424,15 +2424,7 @@ function mel_play_action($in, $hist = null, $src = '', $scr = null)
             $ep = mel_release_pick($st['rows'], $resume['hash'], $ws, $we, $wn);
             $pick = $ep['deb'] >= 0 ? $ep : $pick;
         }
-        // The release of the history on top (its hash: a row of several releases of its file) and kept by the start
-        // (as an explicit choice): not the best release by the main Debrid.
-        if ($mode !== 'ts' && $pick['deb'] >= 0)
-        {
-            $st['rows'][$pick['deb']] = mel_row_release_hash($st['rows'][$pick['deb']], $resume['hash']);
-            $deb = $st['rows'][$pick['deb']];
-        }
-        else
-            $deb = null;
+        $deb = $mode !== 'ts' && $pick['deb'] >= 0 ? $st['rows'][$pick['deb']] : null;
         $pre = null;
         if ($deb && $deb['cached'] !== true)
         {
@@ -2445,7 +2437,7 @@ function mel_play_action($in, $hist = null, $src = '', $scr = null)
         }
         if ($deb)
         {
-            $a = mel_play($st, $deb, $resume['pos'], null, false, $pre, '', true);
+            $a = mel_play($st, $deb, $resume['pos'], null, false, $pre);
             // Noted as a start of the list (no screen under the player).
             mel_play_playing($a, '', $st, $pick['deb']);
             return $a;
