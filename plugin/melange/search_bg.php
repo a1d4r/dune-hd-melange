@@ -6,8 +6,10 @@
 // (MelSrchBg::$gen). A letter changes the query - the job is let go (its reply, arriving later, is deleted, not
 // shown); a tick of the view timer polls the file of the current job by mel_srch_bg_poll, the deadline is
 // MEL_SRCH_BG_DEAD_S (past MEL_CAT_TOTAL and the timeout of the process): no reply by then - the background died
-// (MelSrchBg::$why 'died', the tail of its output in the log), the screen searches synchronously. A reply file with
-// an error of the server (both types failed) is taken as it is (mel_srch_bg_fail). The empty answers of the types
+// (MelSrchBg::$why 'died', the tail of its output in the log), the screen searches synchronously; the clock moved
+// (the start ahead of now or past MEL_SRCH_BG_DEAD_S + MEL_CAT_FRESH) - the error of the server this query, the
+// background stays. A reply file with an error of the server (both types failed) is taken as it is (mel_srch_bg_fail).
+// The empty answers of the types
 // are kept in memory by "<type>|<mel_cat_query of the query>" (not lowercased, as the file cache of catalog.php;
 // the first pages with rows stay in the cache of catalog.php): the time of the answer of the server, never a
 // record of a query with a failed type. The query is in no log and no file name; the log gets its length and the
@@ -19,7 +21,8 @@
 
 // The script of the job (bg/search_get.php) and the names of its files in tmp_dir: the reply (the pid of php_server
 // and the job number: the reply of a job let go is never taken for another one), the output of php-cgi and timeout
-// of the last job (MEL_SRCH_BG_OUT, overwritten by each start; its tail goes to the log when the job died).
+// of the last job (MEL_SRCH_BG_OUT, overwritten by each start while no job of another screen is on its way; its tail
+// goes to the log when the job died).
 if (!defined('MEL_SRCH_BG_SCRIPT'))
     define('MEL_SRCH_BG_SCRIPT', 'search_get.php');
 define('MEL_SRCH_BG_RES', 'srch_bg_');
@@ -30,7 +33,8 @@ define('MEL_SRCH_BG_KILL_S', MEL_CAT_TOTAL + 2);
 define('MEL_SRCH_BG_DEAD_S', MEL_CAT_TOTAL + 3);
 // A bigger reply file is not read: two bodies of at most MEL_CAT_MAX_BYTES each, the line of the header and its JSON.
 define('MEL_SRCH_BG_RES_MAX', 2 * MEL_CAT_MAX_BYTES + 8192);
-// The queries with an empty answer of a type kept in memory (MelSrchCache::$empty) at most.
+// The queries with an empty answer of a type kept in memory (MelSrchCache::$empty) at most: at most 2 * N marks "type
+// empty" (mel_srch_cache_put drops the oldest past it).
 define('MEL_SRCH_CACHE_N', 10);
 
 class MelSrchBg
@@ -129,7 +133,11 @@ function mel_srch_bg_start($q)
     // The replies of the jobs before not on their way (of a closed screen, of another php_server) out, as pick.php;
     // the output of the last job goes too.
     $old = glob("$tmp/" . MEL_SRCH_BG_RES . '*');
-    foreach (array_merge(is_array($old) ? $old : array(), array("$tmp/" . MEL_SRCH_BG_OUT)) as $f)
+    $old = is_array($old) ? $old : array();
+    // The output of the last job stays while a job of another screen is on its way (its output goes there).
+    if (!MelSrchBg::$jobs)
+        $old[] = "$tmp/" . MEL_SRCH_BG_OUT;
+    foreach ($old as $f)
     {
         $keep = false;
         foreach (MelSrchBg::$jobs as $j)
@@ -227,10 +235,11 @@ function mel_srch_bg_fail($q, $lang)
 }
 
 // The poll of job $gen of query $q (after mel_cat_query): wait (no reply yet, before MEL_SRCH_BG_DEAD_S) | a reply
-// read and parsed (or the deadline of the clock gone back / a reply not read - the error of the server) | null (the
-// job died past MEL_SRCH_BG_DEAD_S: MelSrchBg::$why 'died', the tail of its output in the log, the view searches
-// synchronously). A job not on its way: null too. No line of the log of a wait; a line of the deadline and of a reply
-// not read, no query. A reply at 15..18 s (curl gave up, the process wrote both types) is still taken.
+// read and parsed (or the deadline of the clock gone back or moved ahead past MEL_CAT_FRESH / a reply not read - the
+// error of the server) | null (the job died past MEL_SRCH_BG_DEAD_S: MelSrchBg::$why 'died', the tail of its output in
+// the log; the job not in MelSrchBg::$jobs, not reached now: the tick searches synchronously on both). No line of the
+// log of a wait; a line of the deadline and of a reply not read, no query. A reply at 15..18 s (curl gave up, the
+// process wrote both types) is still taken.
 /**
  * @param int $gen
  * @param string $q
@@ -249,9 +258,9 @@ function mel_srch_bg_poll($gen, $q, $lang)
         if ($age >= 0 && $age < MEL_SRCH_BG_DEAD_S)
             return 'wait';
         unset(MelSrchBg::$jobs[$gen]);
-        if ($age < 0)
+        if ($age < 0 || $age > MEL_SRCH_BG_DEAD_S + MEL_CAT_FRESH)
         {
-            mel_log(sprintf('search: bg: job %d no reply in %d s, failed', $gen, MEL_CAT_TOTAL));
+            mel_log(sprintf('search: bg: job %d no reply, the clock moved, failed', $gen));
             return mel_srch_bg_fail($q, $lang);
         }
         MelSrchBg::$why = 'died';
@@ -278,7 +287,7 @@ function mel_srch_bg_poll($gen, $q, $lang)
         if ($res['err'] === MEL_CAT_WAIT)
         {
             // Elements but no tile accepted (a page past the first asked on with no reply): the answer of the type
-            // is ended, empty.
+            // is ended, empty. The state of an empty type has no listing: only res and t0 (the mark) are read.
             $res['err'] = '';
             $res['end'] = true;
         }
@@ -361,6 +370,7 @@ function mel_srch_cache_found($q, $lang)
             $st['end'] = 'empty';
             $res = mel_cat_result();
             $res['end'] = true;
+            // As in mel_srch_bg_poll: the state of an empty type has no listing, only res and t0 (the mark) are read.
             $f = array('st' => $st, 'res' => $res);
         }
         $found[$type] = $f;
@@ -389,14 +399,13 @@ function mel_srch_cache_put($q, $found)
         if (!isset($found[$type]))
             return;
         $res = $found[$type]['res'];
-        if ($res['err'] !== '' && !$res['tiles'])
-            return;
-        if ($res['err'] !== '' || $res['tiles'])
+        if ($res['tiles'])
         {
-            if ($res['err'] === '')
-                $clear[] = $type;
+            $clear[] = $type;
             continue;
         }
+        if ($res['err'] !== '')
+            return;
         $t = intval($found[$type]['st']['t0']);
         $times[$type] = $t > 0 ? $t : time();
     }

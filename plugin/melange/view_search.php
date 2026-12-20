@@ -408,8 +408,7 @@ function mel_srch_set_query(&$s, $q)
     $s['q'] = $q;
     if (mel_cat_query($q) === $was)
         return false;
-    if ($s['job'] !== 0)
-        mel_srch_bg_forget($s, 'a new query');
+    mel_srch_bg_forget($s, 'a new query');
     $s['searched'] = '';
     $s['note'] = '';
     $s['t_last'] = mel_now();
@@ -450,8 +449,7 @@ function mel_srch_add($id, $rev)
         reset(MelSrch::$screens);
         $old = strval(key(MelSrch::$screens));
         mel_srch_drop_sid(MelSrch::$screens[$old]);
-        if (MelSrch::$screens[$old]['job'] !== 0)
-            mel_srch_bg_abandon(MelSrch::$screens[$old]['job'], 'the screen gone');
+        mel_srch_bg_forget(MelSrch::$screens[$old], 'the screen gone');
         unset(MelSrch::$screens[$old]);
     }
 }
@@ -510,10 +508,9 @@ function mel_srch_launch($id, $lang, $what)
         return mel_srch_apply($id, $lang, $found, 'cache');
     // A new job or the synchronous search replaces the note of the previous answer (its old rows stay under "Ищу…").
     $s['note'] = '';
+    mel_srch_bg_forget($s, 'a new search');
     if (mel_srch_bg_why() === '')
     {
-        if ($s['job'] !== 0)
-            mel_srch_bg_forget($s, 'a new search');
         $gen = mel_srch_bg_start($q);
         if ($gen !== 0)
         {

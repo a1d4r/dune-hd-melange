@@ -739,7 +739,8 @@ function mel_pick_take($rid, $path, $reply, $pages)
 // yet; a page the filter took all of: the next one asked at once, as mel_cat_more, MEL_CAT_FILTER_PAGES of them in a
 // row past the first at most - then the end "filter" of mel_cat_more; a page of repeats only too, past
 // MEL_PICK_BG_REPEATS in a row - the end "repeats"); died (no reply MEL_PICK_BG_DEAD_S after the
-// start: none in this php_server from now, a line with the output of php-cgi); failed (the reply not read, with an
+// start: none in this php_server from now, a line with the output of php-cgi; the clock moved back or ahead past
+// MEL_PICK_BG_DEAD_S + MEL_CAT_FRESH: the job let go this time, the background stays); failed (the reply not read, with an
 // error of curl - the background in php-cgi may not reach the server where php_server does -, or not 200: not taken,
 // the page in pick_more, MelPickBg::$failed; err: why); took - the reply into the listing (mel_pick_take; err '' - tiles or
 // the end, else a failure of the page; wait - the next not started).
@@ -761,7 +762,13 @@ function mel_pick_bg_poll($rid)
     if (!is_file($job['file']))
     {
         $ago = microtime(true) - $job['t0'];
-        if ($ago >= 0 && $ago < MEL_PICK_BG_DEAD_S)
+        if ($ago < 0 || $ago > MEL_PICK_BG_DEAD_S + MEL_CAT_FRESH)
+        {
+            MelPickBg::$job = null;
+            mel_log(sprintf('pick: bg: skip=%d no reply, the clock moved; the pages in pick_more', $job['skip']));
+            return array('died', 0, '');
+        }
+        if ($ago < MEL_PICK_BG_DEAD_S)
             return array('wait', 0, '');
         MelPickBg::$job = null;
         MelPickBg::$why = 'died';
