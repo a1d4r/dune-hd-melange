@@ -3,8 +3,9 @@
 // (php-cgi started by php_server with mel_pg_bg_exec, as pick.php: nice 19, timeout KILL, the request in the
 // environment, not in the command line), one GET of the first page of movies and one of series at once (curl_multi
 // with the options of net.php), its reply in one file of tmp_dir named by the pid of php_server and the job number
-// (MelSrchBg::$gen). A letter changes the query - the job is let go (its reply, arriving later, is deleted, not
-// shown); a tick of the view timer polls the file of the current job by mel_srch_bg_poll, the deadline is
+// (MelSrchBg::$gen). A letter longer than one character keeps the job (a query shorter than MEL_SRCH_MIN lets it go,
+// its reply, arriving later, is deleted, not shown; a new launch replaces the job); a tick of the view timer polls
+// the file of the current job by mel_srch_bg_poll, the deadline is
 // MEL_SRCH_BG_DEAD_S (past MEL_CAT_TOTAL and the timeout of the process): no reply by then - the background died
 // (MelSrchBg::$why 'died', the tail of its output in the log), the screen searches synchronously; the clock moved
 // (the start ahead of now or past MEL_SRCH_BG_DEAD_S + MEL_CAT_FRESH) - the error of the server this query, the

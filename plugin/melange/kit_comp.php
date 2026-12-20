@@ -1220,7 +1220,7 @@ class MelKitComp extends MelKitLayout
         return self::on('key', $p, $c);
     }
 
-    // An invisible focusable key $w x $h (the guards past the edges of the search keyboard, view_search.php): a label
+    // An invisible focusable key $w x $h (the guards at the edges of the search keyboard, view_search.php): a label
     // with no text and no plate, focusable as a key with the focus frame on the whole box, the id $id. -> the key
     // (kind key), nothing drawn.
     /**
@@ -1241,14 +1241,13 @@ class MelKitComp extends MelKitLayout
             'mid' => $h / 2, 'cy' => $h / 2, 'caps' => false, 'ids' => array($id));
     }
 
-    // The row of search keys $items (key_cap $w x $h, gap $gap) with the invisible guards past its edges: guard $l_id
-    // $gap left of the first key and guard $r_id $guard_gap right of the last (more than the key step from it, so
-    // UP/DOWN from an edge key does not land on the guard); the guards stand outside the edges of the row, the keys
-    // as a row of $gap from its left. $name: of the row in the trace -> the row (kind row) of $n + 2 items.
+    // The row of search keys $items (key_cap $w x $h, gap $gap) with the invisible guards at its edges: guard $l_id
+    // of the size of the edge key shifted 1 px outward (left x = first key x - 1, right x = last key x + 1), so the
+    // focus frame barely moves from the edge key to the guard. The keys are a row of $gap from its left. $name: of the
+    // row in the trace -> the row (kind row) of $n + 2 items.
     /**
      * @param list<MelKitItem> $items
      * @param int $gap
-     * @param int $guard_gap
      * @param int $w
      * @param int $h
      * @param string $l_id
@@ -1256,16 +1255,15 @@ class MelKitComp extends MelKitLayout
      * @param string $name
      * @return MelKitItem
      */
-    public static function key_guarded_row($items, $gap, $guard_gap, $w, $h, $l_id, $r_id, $name)
+    public static function key_guarded_row($items, $gap, $w, $h, $l_id, $r_id, $name)
     {
         $l = self::key_guard($w, $h, $l_id);
         $r = self::key_guard($w, $h, $r_id);
         $n = count($items);
         $gaps = array();
-        for ($i = 0; $i < $n; $i++)
-            $gaps[] = $gap;
-        $gaps[] = $guard_gap;
-        return self::row_at(array_merge(array($l), $items, array($r)), $gaps, -($w + $gap), null, $name);
+        for ($i = 0; $i <= $n; $i++)
+            $gaps[] = $i === 0 || $i === $n ? -($w - 1) : $gap;
+        return self::row_at(array_merge(array($l), $items, array($r)), $gaps, -1, null, $name);
     }
 
     // The hint line: for each array(key, label) of $items the key (see key)

@@ -3080,8 +3080,8 @@ function mel_catv_search_drop($sid)
     unset(MelCat::$searches[$sid], MelCat::$at_once[$sid]);
 }
 
-// The search screen "srch:<id>" over screen $from (view_search.php, mel_srch_open): an empty query, the pause and the
-// search on the tick. On the search screen itself (the microphone there, stage E4) nothing yet: null.
+// The search screen "srch:<id>" over screen $from (view_search.php, mel_srch_open): an empty query, the search on the
+// tick. On the search screen itself (the microphone there, stage E4) nothing yet: null.
 /**
  * @param string $from
  * @return MelAction|null
