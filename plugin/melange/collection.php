@@ -760,7 +760,7 @@ function mel_coll_mask($f, $x, $had)
 // (mel_coll_order; mel_coll_sorts, another - title) of those of the search $q (a word of title or orig starts with it,
 // case and ё not minded, the name of the collection of TMDB of a title too; those whose name starts with it first; ''
 // - none). A mask of a field as mel_coll_mask has it. Where the franchises fold (mel_coll_foldable) and they are folded
-// (mel_coll_fold), the parts of a franchise one item ("c:<c_id>", there when a part of it is shown), else each one.
+// ($fold, mel_coll_fold), the parts of a franchise one item ("c:<c_id>", there when a part of it is shown), else each one.
 // sort, q - the order taken and the search normalized ('' - no search: "!!!" too); items - the places of the records
 // and the franchises shown (their ids: mel_coll_item_id); n - the titles shown, total - all; counts - of each option
 // of each field the titles shown if it were the one of its field (one pass: of no field failed - to all its options,
@@ -772,9 +772,10 @@ function mel_coll_mask($f, $x, $had)
  * @param array<string, int> $state
  * @param string $sort
  * @param string $q
+ * @param bool $fold the franchises folded where they fold (mel_coll_fold)
  * @return MelCollView
  */
-function mel_coll_view($state, $sort, $q)
+function mel_coll_view($state, $sort, $q, $fold)
 {
     $recs = mel_coll_recs();
     $seen = mel_coll_seen();
@@ -798,7 +799,7 @@ function mel_coll_view($state, $sort, $q)
         if ($on)
             $chips[] = array($f, $on);
     }
-    $k = serialize(array($sel, $sort, $q, gmdate('Y-m'), mel_coll_fold())) . '#' . MelColl::$rev;
+    $k = serialize(array($sel, $sort, $q, gmdate('Y-m'), $fold)) . '#' . MelColl::$rev;
     if (MelColl::$view && MelColl::$view['k'] === $k)
         return MelColl::$view['v'];
     $t = microtime(true);
@@ -821,7 +822,7 @@ function mel_coll_view($state, $sort, $q)
         foreach ($d['opts'] as $o)
             $counts[$f][] = 0;
     }
-    $fold = mel_coll_fold() && mel_coll_foldable($sort, $chips, $q);
+    $fold = $fold && mel_coll_foldable($sort, $chips, $q);
     // The places of the bits of each byte.
     static $bits = null;
     if ($bits === null)
