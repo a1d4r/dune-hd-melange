@@ -366,14 +366,22 @@ function mel_cgi_save($dir, $t)
     // made below, after the mark. A second POST of the same new source waits and then sees the source with its config.
     if ($ajax)
         mel_cgi_new_unlock();
-    mel_cgi_log('save: ok');
-    // "Основной Debrid": its own file, written only when another one than the page showed is posted.
+    // "Основной Debrid": its own file, written only when another one than the page showed is posted. A refused
+    // write: the save failed at that field (the page keeps the choice and debrid_main_was as posted, so the next
+    // "Сохранить" writes the file again).
     $dm = $v['debrid_main'];
     if ($dm !== $v['debrid_main_was'] && array_key_exists($dm, mel_debrid_mains()))
     {
         $why = mel_cgi_write($dir, $dm, MEL_DEBRID_MAIN_FILE);
         mel_cgi_log('save: debrid_main ' . ($why !== '' ? $why : 'written'));
+        if ($why !== '')
+        {
+            $de = array(mel_cgi_err(mel_cgi_l('Не сохранено: ошибка записи на Дюне',
+                'Not saved: write error on the Dune'), $f['debrid_main']['name']));
+            mel_cgi_failed($ajax, 200, $de, mel_cgi_form($t, $v, $de, false));
+        }
     }
+    mel_cgi_log('save: ok');
     // Other rows of the catalog, or their order: the catalog on the Dune takes them only
     // when it opens next, the page says so (rows=1, "rows" of the JSON).
     $rows = $data[$f['cat_rows']['set']] !== $cur['cat_rows'];

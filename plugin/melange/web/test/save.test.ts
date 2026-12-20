@@ -352,6 +352,7 @@ describe("Melange tab in the top menu as the page came (topmenu_was): the save k
 describe("Main Debrid as the page came (debrid_main_was): a save that stays and the next choice", () => {
   const was = (page: Page) => page.field("debrid_main_was").value;
   const posted = (page: Page, n: number) => pairs(page.calls[n]!.body).filter((p) => (p[0] ?? "").indexOf("debrid_main") === 0);
+  const dirty = (page: Page) => (page.el(ID.bar).hidden ? null : page.el(ID.dirty).textContent);
   const stay = json({ ok: true, next: NEXT, aio: "", notes: [{ level: "ok", msg: "Fine" }] });
 
   test("two changes in a row: TorBox, then Real-Debrid posts Real-Debrid against TorBox", async () => {
@@ -365,6 +366,39 @@ describe("Main Debrid as the page came (debrid_main_was): a save that stays and 
     page.replies.push(stay);
     await save(page);
     expect([posted(page, 1), was(page)]).toEqual([[["debrid_main", "realdebrid"], ["debrid_main_was", "torbox"]], "realdebrid"]);
+  });
+
+  test("an error answer: dmw stays, the field is marked, the choice a change; Save again posts the pair", async () => {
+    const page = open("filled");
+    const msg = "Не сохранено: ошибка записи на Дюне";
+    page.field<HTMLInputElement>("debrid_main_was").value = "realdebrid";
+    page.choose("debrid_main", "torbox");
+    expect(dirty(page)).toBe("1 изменение");
+    page.replies.push(json({ ok: false, errors: [{ msg: msg, field: "debrid_main" }] }));
+    await save(page);
+    const card = page.doc.querySelector('label[for="dm2"]')!;
+    expect([posted(page, 0), was(page), dirty(page), card.closest("." + CLS.bad) !== null]).toEqual([
+      [["debrid_main", "torbox"], ["debrid_main_was", "realdebrid"]], "realdebrid", "1 изменение", true,
+    ]);
+    expect(lines(page.el(ID.saveResult))).toEqual([["err", msg]]);
+    page.replies.push(stay);
+    await save(page);
+    expect([posted(page, 1), was(page), dirty(page)]).toEqual([[["debrid_main", "torbox"], ["debrid_main_was", "realdebrid"]], "torbox", ""]);
+  });
+
+  test("an HTTP error: dmw stays, the choice a change; Save again posts the pair", async () => {
+    const page = open("filled");
+    page.field<HTMLInputElement>("debrid_main_was").value = "realdebrid";
+    page.choose("debrid_main", "torbox");
+    page.replies.push({ text: "oops", status: 500 });
+    await save(page);
+    expect([posted(page, 0), was(page), dirty(page)]).toEqual([
+      [["debrid_main", "torbox"], ["debrid_main_was", "realdebrid"]], "realdebrid", "1 изменение",
+    ]);
+    expect(lines(page.el(ID.saveResult))).toEqual([["err", page.init.i18n.httpError.replace("%d", "500")]]);
+    page.replies.push(stay);
+    await save(page);
+    expect([posted(page, 1), was(page), dirty(page)]).toEqual([[["debrid_main", "torbox"], ["debrid_main_was", "realdebrid"]], "torbox", ""]);
   });
 });
 
