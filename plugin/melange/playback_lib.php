@@ -8,7 +8,7 @@
 // (mel_lazy_action): H the card of the history, Y the series of the index, the id of its copy (mel_lib_cid: of the one
 // of mirrors chosen, not of their key - the next one of the same folder), '-' none on the disk; $key - the key of that
 // copy in the uid of the item (mel_lazy_link: an item of a season whole in the playlist - of the start, the next one -
-// from MEL_FW_NEXT_URL_R), '' none: mel_lazy_url gives the URL of no item without it (mel_lib_lazy_key).
+// from MEL_FW_NEXT_URL_R), '' none: mel_lazy_url gives the URL of no item without it (mel_lib_lazy_parse).
 /**
  * @param string $hid
  * @param string $y
@@ -23,6 +23,22 @@ function mel_lib_lazy_url($hid, $y, $q, $e, $cid, $key = '')
     return "lib_next:$hid:$y:$q:$e:$cid" . ($key !== '' ? ":$key" : '');
 }
 
+// Lazy link $pb of the disk (mel_lib_lazy_url) -> array(H, Y, q, e, cid, key), key '' none; null a bad one. The one
+// place that parses it: mel_lib_lazy (the action lib_next) and mel_lazy_action (the rest of the uid of the item).
+/**
+ * @param string $pb
+ * @return array{string, string, string, string, string, string}|null
+ */
+function mel_lib_lazy_parse($pb)
+{
+    if (!preg_match('/^lib_next:(' . MEL_DUNE_ID . '):(' . MEL_DUNE_ID . '):([1-9][0-9]{0,3}):([1-9][0-9]{0,4}):(' .
+        MEL_LIB_CID . '(?::' . MEL_LIB_KEY . ')?|-)$/D', $pb, $m))
+        return null;
+    $p = strpos($m[5], ':');
+    return array($m[1], $m[2], $m[3], $m[4], $p === false ? $m[5] : substr($m[5], 0, $p),
+        $p === false ? '' : substr($m[5], $p + 1));
+}
+
 // get_vod_stream_url (or _info) of lazy episode $pb of the disk (mel_lib_lazy_url; mel_lazy_action) ->
 // handle_user_input lib_next (mel_lib_next), its copy checked there: error_action, or run by the caller ($here:
 // mel_lazy_url). A bad one: the error.
@@ -33,25 +49,15 @@ function mel_lib_lazy_url($hid, $y, $q, $e, $cid, $key = '')
  */
 function mel_lib_lazy($pb, $here = false)
 {
-    if (!preg_match('/^lib_next:(' . MEL_DUNE_ID . '):(' . MEL_DUNE_ID . '):([1-9][0-9]{0,3}):([1-9][0-9]{0,4}):(' .
-        MEL_LIB_CID . '(?::lib-[0-9a-f]{12})?|-)$/D', $pb, $m))
+    $p = mel_lib_lazy_parse($pb);
+    if (!$p)
     {
         mel_log('lazy: bad playback_url ' . mel_cut(mel_mask($pb), 100));
         return mel_error('err_list_expired', '', true);
     }
-    list($c) = explode(':', $m[5]);
-    mel_log("lazy: S{$m[3]}E{$m[4]} of the disk $c" . ($here ? ' -> the URL here' : ' -> handle_user_input lib_next'));
-    return mel_lib_next_act($m[1], $m[2], $m[3], $m[4], $c);
-}
-
-// The key of the copy in the uid of lazy item $pb of the disk (mel_lib_lazy_url, checked by mel_lib_lazy), '' none.
-/**
- * @param string $pb
- * @return string
- */
-function mel_lib_lazy_key($pb)
-{
-    return preg_match('/:(lib-[0-9a-f]{12})$/D', $pb, $m) ? $m[1] : '';
+    list($hid, $y, $q, $e, $cid) = $p;
+    mel_log("lazy: S{$q}E{$e} of the disk $cid" . ($here ? ' -> the URL here' : ' -> handle_user_input lib_next'));
+    return mel_lib_next_act($hid, $y, $q, $e, $cid);
 }
 
 // The action lib_next (mel_lib_next) of episode S$q E$e of the card of the history $hid, the series $y of the index, the
