@@ -277,7 +277,7 @@ function mel_fb_open($st, $r, $pos, $lazy, $pre, $links, $from)
     $kit = !$lazy && mel_fb_on_list($st['rid'], $from) ? mel_fb_kit($lang, $line, $p) : null;
     if ($kit)
         return $kit;
-    return mel_ts_wait_open($lang, mel_fb_defs($lang, $line, $p), mel_fb_acts($p), 'fb_wait', MEL_FB_TICK_MS, true);
+    return mel_shell_wait_open($lang, mel_fb_defs($lang, $line, $p), mel_fb_acts($p), 'fb_wait', MEL_FB_TICK_MS, true);
 }
 
 // The waiting window of ours (mel_wait_open, kit_dlg.php) over the screen of the live list (mel_gc_scr_live, its last
@@ -402,7 +402,7 @@ function mel_fb_tick($in)
     if (isset($r['shell']))
         return mel_close_and($r['shell']);
     $lang = mel_st_lang(Mel::$fb['st']);
-    return mel_ts_wait_again(mel_fb_defs($lang, $r['stage'], $r['data']), mel_fb_acts($r['data']), MEL_FB_TICK_MS);
+    return mel_shell_wait_again(mel_fb_defs($lang, $r['stage'], $r['data']), mel_fb_acts($r['data']), MEL_FB_TICK_MS);
 }
 
 // The params of a tick (mel_fb_params) that «Отмена» of the window of ours (fb_cancel with kit and the rid: mel_fb_kit)

@@ -88,6 +88,8 @@ function mel_info_desc($r, $lang)
 // way the playlist was started, mel_next keeps it; then the id of the profile of
 // releases of the start (v2, spec §1.7: the next episode is an operation of its
 // own, it asks the same AIOStreams; none - no such suffix, the main one).
+// $new: E1 of a season the playlist has none of (mel_play_plan) - it opens a
+// new playlist of its season, the old way (the ":new" sign in its link).
 /**
  * @param MelMovie $mv
  * @param int $s
@@ -95,13 +97,14 @@ function mel_info_desc($r, $lang)
  * @param string $hash
  * @param bool $list
  * @param string $mode
+ * @param bool $new
  * @return array<string, mixed>
  */
-function mel_lazy_series($mv, $s, $e, $hash, $list, $mode)
+function mel_lazy_series($mv, $s, $e, $hash, $list, $mode, $new = false)
 {
     return array(
         PluginVodSeriesInfo::name => mel_ser_name($mv, $s, $e, $list),
-        PluginVodSeriesInfo::playback_url => "aio_next:{$mv['dune_id']}:$s:$e:$hash:$mode" .
+        PluginVodSeriesInfo::playback_url => "aio_next:{$mv['dune_id']}:$s:$e:$hash:$mode" . ($new ? ':new' : '') .
             (Mel::$settings['prof'] !== '' ? ':' . Mel::$settings['prof'] : ''),
         PluginVodSeriesInfo::playback_url_is_stream_url => false) + mel_lazy_link($mv, $s, $e, $hash);
 }
@@ -337,9 +340,15 @@ function mel_play($st, $r, $pos, $ts = null, $lazy = false, $pre = null, $from =
             list($q, $i) = $p;
             if ($q === $s && $i === $e)
                 $ndx = $n;
+            // The lazy items of the playlist: the URL may come in the reply (mel_lazy_url). A season of the playlist
+            // not whole in the pack ($q not the start season: none of it in $others, or by season_numbers some
+            // episode 1..N is not among the ones of $others; no sign of a season not in season_numbers): its item
+            // opens a new playlist of that season, the old way.
+            $new = $q !== $s && (!isset($others[$q]) ||
+                (isset($seasons[$q]) && $seasons[$q] > 0 && array_diff(range(1, $seasons[$q]), array_keys($others[$q]))));
             $series[] = $q === $s && $i === $e ? $ser : (isset($urls[$q][$i]) ?
                 mel_vod_item($mv, $q, $i, mel_ts_player_url($urls[$q][$i], $auth), $rel, $list) :
-                mel_lazy_series($mv, $q, $i, $rel, $list, $mode));
+                mel_lazy_series($mv, $q, $i, $rel, $list, $mode, $new));
         }
         mel_movie_save($mv, $st['lang']);
     }
@@ -644,8 +653,8 @@ function mel_pre_failed($st, $r, $pos, $lazy, $pre, $from)
         return mel_error($key, $detail, false, true, $named);
     if (!$copies && $twin < 0)
     {
-        // mel_error takes no line more: the same title and log, the dialog with Close.
-        mel_log("error: $key" . ($detail !== '' ? " ($detail)" : ''));
+        // mel_error takes no line more: the same title and line of the log, the dialog with Close.
+        mel_error_log($key, $detail);
         return mel_ask($named !== null ? $named : mel_tr($lang, $key), array($detail), 'k_icon_circle-x', 'err',
             array(mel_btn_close($lang)), $refused);
     }
@@ -654,7 +663,7 @@ function mel_pre_failed($st, $r, $pos, $lazy, $pre, $from)
         $offer[] = "via {$via['svc']}";
     if ($twin >= 0)
         $offer[] = $tk >= 0 ? "release $tk of row $twin" : "row $twin of the same file";
-    mel_log("error: $key" . ($detail !== '' ? " ($detail)" : '') . ($copies ? sprintf(', copy %d of %d: %s',
+    mel_error_log($key, $detail, ($copies ? sprintf(', copy %d of %d: %s',
         $r['copy'] + 1, count($r['copies']), $svc) : '') . ", row $i -> dialog, " .
         ($offer ? implode(', ', $offer) . ' offered' : 'no other copy left'));
     // $own picks the set of the buttons, not the look of the window (that is of mel_dlg_of: the dialog of ours over a
@@ -664,8 +673,11 @@ function mel_pre_failed($st, $r, $pos, $lazy, $pre, $from)
     $own = !$lazy && $from !== '' && $from === $st['rid'];
     $bs = array();
     if ($via)
-        $bs[] = mel_btn(str_replace('{svc}', $via['service'] !== '' ? $via['service'] : $via['svc'], mel_tr($lang, 'pre_via')),
+    {
+        $via_name = mel_copy_service($via);
+        $bs[] = mel_btn(str_replace('{svc}', $via_name !== '' ? $via_name : $via['svc'], mel_tr($lang, 'pre_via')),
             'k_icon_zap', mel_gc_act($own ? 'gc_via' : 'pre_via', $st['rid'], array('i' => strval($i), 'svc' => $via['svc'])));
+    }
     if ($twin >= 0)
         $bs[] = mel_btn(mel_tr($lang, 'pre_twin'), 'k_icon_film',
             mel_gc_act($own ? 'gc_twin' : 'pre_twin', $st['rid'], array('i' => strval($i), 'j' => strval($twin)) +
@@ -759,12 +771,10 @@ function mel_kept_start($st, $r, $sel, $pos, $lazy, $pre, $from)
     // The list of the start, not always the one on screen (mel_op_of_screen): the pair of its profiles (spec v2 §1.9).
     mel_op_use($st['prof'], $st['lp_prof']);
     $act = mel_play($st, $r, $pos, null, $lazy, $pre, $from);
-    if ($act[GuiAction::handler_string_id] === PLUGIN_VOD_PLAY_ACTION_ID)
+    if (mel_play_playing($act, $from, $st, $sel))
     {
         Mel::$alt = null;
         Mel::$fb = null;
-        // The list on screen, if it is that one: its cursor now.
-        mel_playing($from, Mel::$state && Mel::$state['rid'] === $st['rid'] ? Mel::$state : $st, $sel);
     }
     return $act;
 }
@@ -1126,6 +1136,26 @@ function mel_playing($from, $st, $sel)
     Mel::$playing = array('from' => $from, 'st' => $st, 'sel' => $sel);
 }
 
+// The action $a of a start (mel_play): whether it is a vod_play, its playback noted (mel_playing) for row $sel of
+// list state $st from $from - the list on screen when it is that one (Mel::$state of its rid) and $live, else $st.
+// $live false: a start whose $st the start itself changed (the release or the seeded row on top, TorrServer).
+/**
+ * @param MelAction $a
+ * @param string $from
+ * @param MelState $st
+ * @param int $sel
+ * @param bool $live
+ * @return bool
+ */
+function mel_play_playing($a, $from, $st, $sel, $live = true)
+{
+    if ($a[GuiAction::handler_string_id] !== PLUGIN_VOD_PLAY_ACTION_ID)
+        return false;
+    $on = Mel::$state;
+    mel_playing($from, $live && $on && $on['rid'] === $st['rid'] ? $on : $st, $sel);
+    return true;
+}
+
 // vod_info $info of a playlist (mel_play, mel_lpv_ep_play, mel_lib_play) -> why its start resumes (Mel::$vod):
 // 'a position' of Melange (initial_position_ms: "Continue" of a record), 'a record not watched' - the shell offers
 // "Continue" for the uid of its item (mel_wh_resumes); else ''. Only when an item next to the start (after it, or
@@ -1203,12 +1233,13 @@ function mel_vod_of($r)
  */
 function mel_credits($ser)
 {
-    if (!defined('PluginVodSeriesInfo::markers') || !defined('STREAM_MARKER_CLOSING_CREDITS') ||
+    $type = mel_closing_credits_marker();
+    if ($type === null || !defined('PluginVodSeriesInfo::markers') ||
         !isset($ser[PluginVodSeriesInfo::markers]) || !is_array($ser[PluginVodSeriesInfo::markers]))
         return false;
     foreach ($ser[PluginVodSeriesInfo::markers] as $m)
     {
-        if ($m[StreamMarker::type] === STREAM_MARKER_CLOSING_CREDITS)
+        if ($m[StreamMarker::type] === $type)
             return true;
     }
     return false;
@@ -1937,257 +1968,6 @@ function mel_movie_valid($m, $series)
     return $mv;
 }
 
-// Operation $op (get_vod_stream_url, get_vod_stream_info; '' - lazy_reply anew, mel_lazy_replied) of lazy episode $pb
-// -> array(url, markers if any: get_vod_stream_info only; call_plugin makes the reply of $op), else error_action. The URL: from
-// MEL_FW_NEXT_URL_R, either operation of Debrid, TorrServer, Lampac, the disk - their handler runs here (mel_lazy_url);
-// the playlist goes on, the shell writes the record of the episode by the uid of its item. Else, an older
-// firmware: handle_user_input next / lp_next / lib_next, its new vod_play or dialog. A bad $pb (the key of a row of no
-// infoHash with mode ts too: mel_rel_nf): the error.
-/**
- * @param mixed $pb
- * @param string $op
- * @return MelAction|MelLazyUrl
- */
-function mel_lazy_action($pb, $op = '')
-{
-    // get_vod_stream_info by its literal: the r22 API has no PLUGIN_OP_GET_VOD_STREAM_INFO.
-    $info = $op === 'get_vod_stream_info';
-    $here = ($op === PLUGIN_OP_GET_VOD_STREAM_URL || $info) && mel_fw_r() >= MEL_FW_NEXT_URL_R;
-    // An episode of "Онлайн" (online_play.php).
-    if (is_string($pb) && strpos($pb, 'lampac_next:') === 0)
-        $a = mel_lpv_lazy($pb, $here);
-    // An episode of the disk (mel_lib_lazy_url).
-    else if (is_string($pb) && strpos($pb, 'lib_next:') === 0)
-        $a = mel_lib_lazy($pb, $here);
-    else if (!is_string($pb) || !preg_match('/^aio_next:(' . MEL_DUNE_ID . '):(0|[1-9][0-9]{0,3}):([1-9][0-9]{0,4}):(' . MEL_REL_RE . '):(debrid|ts)' .
-        '(?::([a-z0-9]{8}))?$/D', $pb, $m) || ($m[5] === 'ts' && mel_rel_nf($m[4])))
-    {
-        mel_log('lazy: bad playback_url ' . (is_string($pb) ? mel_cut(mel_mask($pb), 100) : gettype($pb)));
-        return mel_error('err_list_expired', '', true);
-    }
-    else
-    {
-        $prof = isset($m[6]) ? $m[6] : '';
-        mel_log("lazy: S{$m[2]}E{$m[3]} hash={$m[4]} mode={$m[5]}" . ($prof !== '' ? " profile $prof" : '') .
-            ($here ? ' -> the URL here' : ' -> handle_user_input next'));
-        $a = mel_input('next', array('k' => $m[1], 's' => $m[2], 'e' => $m[3], 'h' => $m[4], 'm' => $m[5], 'p' => $prof));
-    }
-    return $here && $a[GuiAction::handler_string_id] === PLUGIN_HANDLE_USER_INPUT_ACTION_ID ? mel_lazy_url($pb, $a, $info) : $a;
-}
-
-// Action $a of a lazy episode (mel_lazy_action): of handle_user_input (next, lp_next, lib_next) - its handler run now
-// (mel_lazy_url, mel_lazy_replied), its reply; else (the error of a bad link) as it is.
-/**
- * @param MelAction|string $a
- * @return mixed
- */
-function mel_lazy_run($a)
-{
-    return is_array($a) && $a[GuiAction::handler_string_id] === PLUGIN_HANDLE_USER_INPUT_ACTION_ID ?
-        mel_handle_user_input((object) $a[GuiAction::params]) : $a;
-}
-
-// Lazy episode $pb of handle_user_input $a (next, lp_next, lib_next; mel_lazy_action) under the player, its handler
-// run in get_vod_stream_url ($info false) or get_vod_stream_info ($info true), the same time of the operation
-// (MEL_OP_BUDGET) -> of the item of its vod_play (a ready link, the uid of the lazy item): array(url), no markers
-// (get_vod_stream_url has no place for them); array(url, markers if any) for get_vod_stream_info (PluginStreamInfo,
-// literals: none in r22).
-// Else (a dialog, a placeholder, the window of TorrServer or of the fallback links, markers for get_vod_stream_url,
-// not linked, an episode of another season, an item of no link) the reply kept (Mel::$lazy_reply), held
-// (mel_lazy_hold) from the start of this operation (Mel::$t0): the search is past -> error_action lazy_reply: it gives
-// that reply, no second search. A URL the shell may start from the position of a resumed start (mel_lazy_restart) is
-// that reply too, its vod_play after a stop.
-// The line "play: ... linked=1, playlist N" of mel_play is no sign of a vod_play sent: "lazy: ... -> URL" or
-// "lazy: ... -> stream info" is.
-/**
- * @param string $pb
- * @param MelAction $a
- * @param bool $info
- * @return MelAction|MelLazyUrl
- */
-function mel_lazy_url($pb, $a, $info = false)
-{
-    $t = microtime(true);
-    $p = $a[GuiAction::params];
-    $ep = sprintf('S%02dE%02d', $p['s'], $p['e']);
-    // The season of the playlist playing, of its start (Mel::$playing; before the handler moves it on): E1 of the next
-    // season (mel_play_plan) comes with the playlist of its own season, the new vod_play. None (a restart of
-    // php_server) - the same. Lampac: a playlist of one season (mel_lpv_ep_play), no such item. The disk: by the key in
-    // the link of the item (mel_lib_lazy_key), not by the season.
-    $season = Mel::$playing ? Mel::$playing['st']['s'] : -1;
-    // The playlist playing (Mel::$vod), taken now. The vod_play of the handler not noted (false: mel_vod_note): its URL
-    // given drops it, a new start notes it below.
-    $vod = Mel::$vod;
-    Mel::$vod = false;
-    $r = mel_lazy_run($a);
-    $c = $p['control_id'];
-    // The rest of the uid of the item of the episode (mel_vod_link): the infoHash "h" of next, the key of the voice
-    // "key" of lp_next, the key of the copy in $pb of lib_next ('' - no link: E1 of a season after those of the
-    // playlist, an item of no copy; the copy checked there of another key - the uid of another item).
-    $rest = $c === 'next' ? $p['h'] : ($c === 'lib_next' ? mel_lib_lazy_key($pb) : $p['key']);
-    if ($c === 'next' && intval($p['s']) !== $season)
-        $it = $season >= 0 ? 'another season' : 'no playlist known';
-    else if ($rest === '')
-        $it = mel_lazy_why($r, '', $info) === 'a dialog' ? 'a dialog' : 'no link in the item';
-    else
-        $it = mel_lazy_why($r, mel_vod_uid($p['k'], $p['s'], $p['e'], $rest), $info);
-    $stop = is_array($it) ? mel_lazy_restart($vod) : '';
-    if (is_array($it) && is_array($vod) && $stop === '')
-    {
-        // The position of a resumed start stays with the shell (its 'resumed' kept) until a new vod_play.
-        Mel::$vod = array('resumed' => $vod['resumed'], 'credits' => mel_credits($it));
-        // No markers: no key (as mel_play has its item; the shell plays {url} alone, next_probe_si 24.11.2026).
-        $u = array('url' => $it[PluginVodSeriesInfo::playback_url]);
-        if (isset($it[PluginVodSeriesInfo::markers]))
-            $u['markers'] = $it[PluginVodSeriesInfo::markers];
-        if ($info)
-            mel_log(sprintf('lazy: %s -> stream info, %d markers, the playlist goes on, %.2f s', $ep,
-                isset($u['markers']) ? count($u['markers']) : 0, microtime(true) - $t));
-        else
-            mel_log(sprintf('lazy: %s -> URL, the playlist goes on, %.2f s', $ep, microtime(true) - $t));
-        return $u;
-    }
-    // Its vod_play goes to the shell, a new start (lazy_reply): noted now.
-    $why = mel_vod_of($r);
-    if ($stop !== '')
-        mel_log(sprintf('lazy: %s -> a stop and a new start (%s), %.2f s', $ep, $stop, microtime(true) - $t));
-    else if (is_string($it))
-        mel_log(sprintf('lazy: %s -> the old way (%s), %.2f s', $ep, $it, microtime(true) - $t));
-    if ($why !== '')
-        mel_log("lazy: $ep: its vod_play resumes: $why");
-    $r = mel_lazy_hold($r);
-    // Through handle_user_input (lazy_reply) only: stop_playback right in error_action hangs the player. The stop
-    // waited for, then the vod_play from the item: the shell writes its record (next_probe S, Dune 24.11.2026).
-    if ($stop !== '')
-        $r = mel_stop_then($r);
-    Mel::$lazy_reply = array('pb' => $pb, 't' => mel_now(), 'a' => $r);
-    return mel_input('lazy_reply', array('pb' => $pb, 'ep' => $ep));
-}
-
-// The playlist playing as mel_lazy_url took it, $vod (Mel::$vod: why it started resumed, whether the item given last
-// has closing credits; not an array: not known) -> why the URL of its next lazy item would start from that position:
-// the shell keeps it until a new vod_play and moves to that item from it by the credits (their button, its timer),
-// the URL given then - not the end of the file, P+/P- (the code of the shell r25). Then a stop and a new start: the
-// vod_play of the handler from that item, from 0. Nothing known (a restart of php_server under the player) - the
-// same: a stop more rather than a start from the middle. Else ''.
-/**
- * @param MelVod|false|null $vod
- * @return string
- */
-function mel_lazy_restart($vod)
-{
-    if (!is_array($vod))
-        return 'nothing known of the playlist';
-    return $vod['resumed'] !== '' && $vod['credits'] ? 'the credits of a resumed playlist' : '';
-}
-
-// Reply $r of a lazy episode of uid $uid (mel_lazy_url) -> the item of the episode in its vod_play when that is a URL
-// for get_vod_stream_url ($info false: not with markers, they would be lost) or for get_vod_stream_info ($info true: it
-// carries them), else why not.
-/**
- * @param mixed $r
- * @param string $uid
- * @param bool $info
- * @return array<string, mixed>|string
- */
-function mel_lazy_why($r, $uid, $info = false)
-{
-    if (!is_array($r) || !isset($r[GuiAction::handler_string_id]) || $r[GuiAction::handler_string_id] !== PLUGIN_VOD_PLAY_ACTION_ID)
-        return 'a dialog';
-    $v = $r[GuiAction::data][PluginVodPlayActionData::vod_info];
-    $ser = $v[PluginVodInfo::series][$v[PluginVodInfo::initial_series_ndx]];
-    if (!isset($ser[PluginVodSeriesInfo::recent_uid]))
-        return 'not linked';
-    if ($ser[PluginVodSeriesInfo::recent_uid] !== $uid)
-        return 'the uid of another item';
-    if (!$info && isset($ser[PluginVodSeriesInfo::markers]))
-        return 'markers ' . count($ser[PluginVodSeriesInfo::markers]);
-    return $ser[PluginVodSeriesInfo::playback_url_is_stream_url] === true ? $ser : 'no stream URL';
-}
-
-// Seconds a reply kept by mel_lazy_url waits for its lazy_reply (the shell runs error_action at once).
-define('MEL_LAZY_REPLY_MAX', 120);
-
-// handle_user_input lazy_reply of lazy episode $in->pb, $in->ep "S03E02" (mel_lazy_url) -> the reply kept for it, once,
-// as it is (held in its get_vod_stream_url or _info). None (a restart of php_server, another episode, older than
-// MEL_LAZY_REPLY_MAX either way: the clock may go back) - its handler anew, as get_vod_stream_url of an older firmware
-// has it (mel_lazy_action), held from now (mel_lazy_hold).
-/**
- * @param stdClass $in
- * @return mixed
- */
-function mel_lazy_replied($in)
-{
-    $k = Mel::$lazy_reply;
-    Mel::$lazy_reply = null;
-    $pb = isset($in->pb) && is_string($in->pb) ? $in->pb : '';
-    $ep = isset($in->ep) && is_string($in->ep) ? mel_cut($in->ep, 12) : '?';
-    $ago = $k ? mel_now() - $k['t'] : 0;
-    if ($k && $k['pb'] === $pb && abs($ago) <= MEL_LAZY_REPLY_MAX)
-    {
-        mel_log(sprintf('lazy: the reply kept, %s, %.1f s ago', $ep, $ago));
-        return $k['a'];
-    }
-    mel_log("lazy: no reply kept for $ep -> its handler anew");
-    return mel_lazy_hold(mel_lazy_run(mel_lazy_action($pb)));
-}
-
-// Seconds from the start of the operation (Mel::$t0) a lazy episode under the player answers a new vod_play in, at the
-// soonest: the native writes the record of the episode stopped ~0.9 s past its stop, and a vod_play before that takes
-// it without recent_uid - the record is dropped (Dune 21.11.2026). Only a reply of handle_user_input (mel_lazy_hold):
-// the URL of get_vod_stream_url or _info (mel_lazy_url) keeps the vod_info, the record is not dropped. Tests define it first.
-if (!defined('MEL_NEXT_MIN'))
-    define('MEL_NEXT_MIN', 1.5);
-
-// Tests define their own mel_lazy_now() and mel_lazy_wait(): the clock of mel_lazy_hold (against Mel::$t0) and its
-// wait.
-if (!function_exists('mel_lazy_now'))
-{
-    /**
-     * @return float
-     */
-    function mel_lazy_now()
-    {
-        return microtime(true);
-    }
-}
-if (!function_exists('mel_lazy_wait'))
-{
-    /**
-     * @param int $us
-     * @return void
-     */
-    function mel_lazy_wait($us)
-    {
-        usleep($us);
-    }
-}
-
-// Reply $a of handle_user_input of a lazy episode under the player (next, lp_next, lib_next, lazy_reply anew; the reply
-// kept by mel_lazy_url; not its URL): a vod_play not sooner than MEL_NEXT_MIN from the start of the operation (Mel::$t0;
-// $t0 given: that start - the operation that opened the window of the fallback links, mel_fb_step), a line; a dialog,
-// a start 0 (none known), an operation longer already - at once. At most MEL_NEXT_MIN: the clock may go back (NTP).
-// -> $a.
-/**
- * @param mixed $a
- * @param float|null $t0
- * @return mixed
- */
-function mel_lazy_hold($a, $t0 = null)
-{
-    $t0 = floatval($t0 !== null ? $t0 : Mel::$t0);
-    if (!is_array($a) || !isset($a[GuiAction::handler_string_id]) ||
-        $a[GuiAction::handler_string_id] !== PLUGIN_VOD_PLAY_ACTION_ID || $t0 <= 0)
-        return $a;
-    $left = min(MEL_NEXT_MIN - (mel_lazy_now() - $t0), MEL_NEXT_MIN);
-    if ($left > 0)
-    {
-        mel_log(sprintf('lazy: waits %d ms for the record of the episode stopped', $left * 1000));
-        mel_lazy_wait(intval($left * 1000000));
-    }
-    return $a;
-}
-
 // "Episode SxEy did not load": the error, $labels (mel_errors_labels) and "Stop" only. $text: the text of the error
 // instead of that of key $key (mel_pre_named).
 /**
@@ -2496,8 +2276,7 @@ function mel_next($in)
         $a = mel_play($st, $found, 0, null, true, $pre, $from);
         // A placeholder, the window of the fallback links: the list under the player stays that of the episode played
         // (a fallback link played notes it then, mel_kept_start).
-        if ($a[GuiAction::handler_string_id] === PLUGIN_VOD_PLAY_ACTION_ID)
-            mel_playing($from, $st, $sel);
+        mel_play_playing($a, $from, $st, $sel);
         return $a;
     }
     return mel_next_missing($st, $hash, $errors);

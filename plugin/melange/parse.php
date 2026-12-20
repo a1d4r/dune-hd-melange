@@ -1091,15 +1091,26 @@ function mel_row_svc($r)
     return mel_str(mel_arr(mel_arr($r['raw'], 'streamData'), 'service'), 'id');
 }
 
+// Name of the service of copy $c (MelCopy): by its svc (mel_service_name).
+/**
+ * @param MelCopy $c
+ * @return string
+ */
+function mel_copy_service($c)
+{
+    return mel_service_name($c['svc']);
+}
+
 // The copy of the fields of row $r on top: all that its start, the stream
-// check and the screens read of its service.
+// check and the screens read of it; svc - the service whose name is computed
+// (mel_copy_service).
 /**
  * @param MelRow $r
  * @return MelCopy
  */
 function mel_row_copy_of($r)
 {
-    return array('svc' => mel_row_svc($r), 'service' => $r['service'], 'url' => $r['url'], 'addon' => $r['addon'],
+    return array('svc' => mel_row_svc($r), 'url' => $r['url'], 'addon' => $r['addon'],
         'addons' => $r['addons'], 'raw' => $r['raw']);
 }
 
@@ -1132,7 +1143,8 @@ function mel_row_pick($r, $main)
     return isset($r['copies']) ? mel_row_use($r, mel_copy_pick($r['copies'], $main)) : $r;
 }
 
-// Row $r with copy $i of its copies on top: its fields (mel_row_copy_of) but svc.
+// Row $r with copy $i of its copies on top: its fields (mel_row_copy_of) but svc,
+// its service by the svc of that copy (mel_copy_service).
 /**
  * @param MelRow $r
  * @param int $i
@@ -1142,11 +1154,13 @@ function mel_row_use($r, $i)
 {
     if (!isset($r['copies'][$i]))
         return $r;
-    foreach ($r['copies'][$i] as $f => $v)
+    $c = $r['copies'][$i];
+    foreach ($c as $f => $v)
     {
         if ($f !== 'svc')
             $r[$f] = $v;
     }
+    $r['service'] = mel_copy_service($c);
     $r['copy'] = $i;
     return $r;
 }
@@ -1179,7 +1193,7 @@ function mel_row_services($r)
         foreach ($r['copies'] as $i => $c)
         {
             if ($i !== $r['copy'])
-                $out[] = $c['service'];
+                $out[] = mel_copy_service($c);
         }
     }
     return $out;
@@ -1277,7 +1291,9 @@ function mel_merge_size($a, $b)
 // same one and the same file (by the index, the name, the size: below), or one
 // of them whole of the size of the other (mel_merge_size); else (MediaFusion
 // has no infoHash) the same name of the file (mel_merge_base) and the size in bytes.
-// -> how: 'hash', 'name', '' not one file.
+// -> how: 'hash' the same file index (or the name where an index is unknown),
+// 'renum' another index of the same name and size in bytes, 'whole' a copy named
+// after the release, 'name' by the name and size, '' not one file.
 /**
  * @param MelMergeKey $a
  * @param MelMergeKey $b
@@ -1301,9 +1317,11 @@ function mel_merge_same($a, $b)
         // way: another index of the name and the size in bytes is the file too -
         // not of a file its size tells not (mel_size_blind).
         $renumbered = $name && $bytes && !mel_size_blind($a['file']) && !mel_size_blind($b['file']);
-        if (($idx || $name) && $same_name && ($same_idx || $renumbered))
+        if (($idx || $name) && $same_name && $same_idx)
             return 'hash';
-        return ($a['whole'] || $b['whole']) && mel_merge_size($a['size'], $b['size']) ? 'hash' : '';
+        if (($idx || $name) && $same_name && $renumbered)
+            return 'renum';
+        return ($a['whole'] || $b['whole']) && mel_merge_size($a['size'], $b['size']) ? 'whole' : '';
     }
     return $a['base'] !== '' && $a['base'] === $b['base'] && $a['size'] > 0 && $a['size'] == $b['size'] ? 'name' : '';
 }
@@ -1311,8 +1329,9 @@ function mel_merge_same($a, $b)
 // Copy $k (mel_merge_key) is of the file of every copy of a group, $keys
 // (mel_merge_same of each): so an infoHash of it, where it has one, is that of
 // each copy with one (a copy of no infoHash joined by the name never takes
-// one of another infoHash in). -> 'hash' one of them by the infoHash, 'name'
-// all by the name and size, '' not of that file.
+// one of another infoHash in). -> 'hash' one of them by the same file index,
+// 'renum' by another index of the same name and size in bytes, 'whole' by a copy
+// named after the release, 'name' all by the name and size; '' not of that file.
 /**
  * @param list<MelMergeKey> $keys
  * @param MelMergeKey $k
@@ -1320,14 +1339,15 @@ function mel_merge_same($a, $b)
  */
 function mel_merge_group($keys, $k)
 {
+    $rank = array('name' => 0, 'whole' => 1, 'renum' => 2, 'hash' => 3);
     $by = 'name';
     foreach ($keys as $g)
     {
         $how = mel_merge_same($g, $k);
         if ($how === '')
             return '';
-        if ($how === 'hash')
-            $by = 'hash';
+        if ($rank[$how] > $rank[$by])
+            $by = $how;
     }
     return $by;
 }
@@ -1339,15 +1359,15 @@ function mel_merge_group($keys, $k)
  */
 function mel_merge_start($series)
 {
-    return array('g' => array(), 'hash' => array(), 'name' => array(), 'sizes' => array(), 'by_hash' => 0, 'by_name' => 0,
-        'absorbed' => 0, 'untier' => 0, 'series' => $series, 'tw' => array(), 'tw_h' => array(), 'tw_m' => array(), 'tw_v' => array(),
-        'twin_of' => array());
+    return array('g' => array(), 'hash' => array(), 'name' => array(), 'sizes' => array(), 'by_hash' => 0, 'by_renum' => 0,
+        'by_whole' => 0, 'by_name' => 0, 'absorbed' => 0, 'untier' => 0, 'series' => $series, 'tw' => array(), 'tw_h' => array(),
+        'tw_m' => array(), 'tw_v' => array(), 'twin_of' => array());
 }
 
 // The row of $mx (mel_merge_start) copy $k (mel_merge_key) joins: of the file
 // of each of its copies (mel_merge_group), none of the service of $k, fewer
-// than MEL_MERGE_MAX copies -> array(its index, how: 'hash' or 'name'); one with a copy of the service of $k, that copy
-// of the file by the name (one of the two of no infoHash: another add-on of it, mel_row_merge) -> array(its index,
+// than MEL_MERGE_MAX copies -> array(its index, how: 'hash', 'renum', 'whole' or 'name'); one with a copy of the service of $k,
+// that copy of the file by the name (one of the two of no infoHash: another add-on of it, mel_row_merge) -> array(its index,
 // 'absorb'); null none.
 /**
  * @param MelMerge $mx
@@ -1441,6 +1461,10 @@ function mel_row_merge(&$rows, &$mx, $r)
         }
         if ($by === 'hash')
             $mx['by_hash']++;
+        else if ($by === 'renum')
+            $mx['by_renum']++;
+        else if ($by === 'whole')
+            $mx['by_whole']++;
         else
             $mx['by_name']++;
         return true;
