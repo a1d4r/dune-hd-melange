@@ -354,8 +354,9 @@ function mel_oc_desc($c)
 {
     $t = $c['tile']['description'];
     $m = $c['meta'] ? $c['meta']['description'] : '';
-    if ($t === '' || ($m !== '' && mb_strlen($t, 'UTF-8') > MEL_CAT_DESC_MAX &&
-        strpos($m, mb_substr($t, 0, MEL_CAT_DESC_MAX, 'UTF-8')) === 0))
+    $p = substr($t, -3) === '...' ? rtrim(mb_substr($t, 0, mb_strlen($t, 'UTF-8') - 3, 'UTF-8')) : '';
+    if ($t === '' || ($m !== '' && $p !== '' && mb_strlen($t, 'UTF-8') > MEL_CAT_DESC_MAX &&
+        strpos($m, $p) === 0))
         return $m;
     return $t;
 }

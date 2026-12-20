@@ -956,7 +956,9 @@ function mel_cm_ep_full($t, $ep)
     $eps = isset($m['seasons'][$ep['s']]) ? $m['seasons'][$ep['s']] : array();
     $i = mel_cm_ep_index($eps, $ep['e']);
     $desc = $i >= 0 ? $eps[$i]['desc'] : '';
-    if ($desc !== '' && strpos($desc, mb_substr($ep['desc'], 0, MEL_CM_EP_DESC_MAX, 'UTF-8')) !== 0)
+    $kept = substr($ep['desc'], -3) === '...' ?
+        rtrim(mb_substr($ep['desc'], 0, mb_strlen($ep['desc'], 'UTF-8') - 3, 'UTF-8')) : $ep['desc'];
+    if ($desc !== '' && strpos($desc, $kept) !== 0)
     {
         mel_log("card: the episode S{$ep['s']}E{$ep['e']} of series:$id whole: the text of another episode there, that kept");
         return $ep['desc'];
