@@ -21,7 +21,7 @@
 - Fixed: a movie or series started from a Dune card with no IMDb ID (for example, from the Dune's Continue Watching) was searched by its TMDB ID, and the release list could fill up with other titles. For Sake (2020), the list showed NBA games and season packs of other series. If the title was opened in Melange before, Melange now searches by the IMDb ID it saved then, like the Melange card does.
 - Fixed: on the franchise screen of the Collection, a part that is not on the disk but has a year now stands at that year even when the server did not give its release date; before, it went to the very end.
 - On the settings page, while a speed test is running, the links of the sources and "+ Add source" are gray and do nothing, as the "Set as main", "Delete" and "Load from a file" buttons already were. They work again after the test. If you press "Save" during a test, the settings are saved at once and the page reloads after the test.
-- Fixed: in the Collection, if library indexing finished while the search window was open, closing it put the focus on "+N". Now it goes back to the magnifier or the "Search" chip the window was opened from.
+- Fixed: in the Collection, if library indexing finished while the search window was open, closing it put the focus on "+N". Now it goes back to the button the window was opened from.
 
 ## 0.84.0 — 18.12.2026
 - Discover has two new sort orders, "Oldest first" and "By box office". Only movies and cartoons have "By box office". If "By box office" is on and you switch the type to series, animated series or anime, the order becomes "By rating" and stays so when you go back to movies or cartoons.
@@ -564,7 +564,7 @@ First public release. What it does:
 - Исправлено: фильм или сериал, запущенный из карточки Дюны без IMDb-id (например, из родного «Продолжить просмотр»), искался по id в TMDB, и в список раздач могли попасть чужие фильмы и сериалы. У «Саке» (2020) это были матчи НБА и сезонные паки других сериалов. Если тайтл уже открывали в Melange, теперь Melange ищет по IMDb-id, который тогда запомнил, как и карточка Melange.
 - Исправлено: на экране франшизы в «Коллекции» часть, которой нет на диске, но год у неё есть, теперь стоит на своём году, даже если сервер не прислал дату выхода; раньше она уходила в самый конец.
 - На странице настроек, пока идёт тест скорости, ссылки источников и «+ Добавить источник» серые и не нажимаются, как уже было с кнопками «Сделать основным», «Удалить» и «Загрузить из файла». После теста они снова работают. Если нажать «Сохранить» во время теста, настройки сохранятся сразу, а страница обновится после теста.
-- Исправлено: в «Коллекции», если индексация медиатеки закончилась, пока было открыто окно поиска, после его закрытия фокус вставал на «+N». Теперь он возвращается на лупу или чип «Поиск», откуда открыли окно.
+- Исправлено: в «Коллекции», если индексация медиатеки закончилась, пока было открыто окно поиска, после его закрытия фокус вставал на «+N». Теперь он возвращается на кнопку, с которой открыли окно.
 
 ## 0.84.0 — 18.12.2026
 - В «Что посмотреть» две новые сортировки: «Сначала старые» и «По сборам». «По сборам» есть только у фильмов и мультфильмов. Если сменить тип на сериалы, мультсериалы или аниме, когда выбрано «По сборам», сортировка станет «По рейтингу» и останется такой после возврата к фильмам или мультфильмам.
