@@ -384,24 +384,13 @@ function mel_tv_views($lang, &$tiles = null, &$titles = null)
     {
         if ($off && $epf !== MEL_TV_EPF)
             continue;
-        $cp_tiles = array();
-        $ml_tiles = array();
-        $disk_tiles = array();
         $one = count($of) === 1 ? $of[0] : '';
         // The rows of the tabs by their slots; a row of Melange of both types (tv.json) once, at its place on the first
         // tab that shows it.
         $names = mel_tv_own_names($tabs, $of);
-        $own = array();
-        if (in_array('@continue', $names, true))
-            $own['@continue'] = mel_cp_row_defs($one, $lang, $cp_tiles);
-        if (in_array('@mylist', $names, true))
-            $own['@mylist'] = mel_ml_row_defs($one, $lang, $ml_tiles);
-        if (in_array('@disk', $names, true))
-            $own['@disk'] = mel_disk_row_defs($one, $lang, $disk_tiles);
-        // Its known tiles by the history alone (mel_catv_info): none to the tiles of the files.
-        if (in_array('@torrserver', $names, true))
-            $own['@torrserver'] = mel_tsr_row_defs($one, $lang, MEL_TV_FROM_PREFIX . $epf);
-        $tiles = array_merge($tiles, $cp_tiles, $ml_tiles, $disk_tiles);
+        $own_tiles = array();
+        $own = mel_catv_own_defs($one, $lang, $names, MEL_TV_FROM_PREFIX . $epf, $own_tiles);
+        $tiles = array_merge($tiles, $own_tiles['@continue'], $own_tiles['@mylist'], $own_tiles['@disk']);
         $defs = array();
         foreach ($of as $tab)
         {
