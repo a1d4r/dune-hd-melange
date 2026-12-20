@@ -136,7 +136,8 @@ function mel_srch_bg_start($q)
     $old = is_array($old) ? $old : array();
     // A job on its way: started not ahead of now and before MEL_SRCH_BG_DEAD_S (a job of a closed screen stays in
     // MelSrchBg::$jobs until dropped, its timer does not tick, it is not on its way).
-    // The output of the last job stays while a live job of another screen is on its way (its output goes there).
+    // The output of the last job stays while a live job of another screen is on its way (its output goes there);
+    // the reply files of all jobs in MelSrchBg::$jobs stay (a closed screen still polls its reply).
     $now = microtime(true);
     $live = array();
     foreach (MelSrchBg::$jobs as $g => $j)
@@ -150,7 +151,7 @@ function mel_srch_bg_start($q)
     foreach ($old as $f)
     {
         $keep = false;
-        foreach ($live as $j)
+        foreach (MelSrchBg::$jobs as $j)
         {
             if ($j['file'] === $f || $j['file'] . '.part' === $f)
                 $keep = true;
