@@ -79,6 +79,9 @@ export function setGlobal(name: string, value: unknown): void {
 let opened: Document | null = null;
 // Counts the cleanups: a request knows the test it was made in.
 let generation = 0;
+// Requests fetch got without a reply prepared: the script sees a network error and the test may pass
+// (a planned one is NET). cleanup() fails the test with their URLs.
+let unplanned: string[] = [];
 
 // For afterEach of every test file.
 export function cleanup(): void {
@@ -92,6 +95,9 @@ export function cleanup(): void {
     if (desc) Object.defineProperty(globalThis, name, desc);
     else delete (globalThis as Record<string, unknown>)[name];
   }
+  const missed = unplanned;
+  unplanned = [];
+  if (missed.length) throw new Error("no reply prepared for: " + missed.join(", "));
 }
 
 // All the promises of the script settled (they chain on microtasks only: the replies above; 15 turns are
@@ -214,7 +220,10 @@ export function open(name: string, options: Options = {}): Page {
     const action = /[?&]a=([^&]*)/.exec(url)?.[1] || "";
     const queued = actionReplies.get(action);
     const reply = queued && queued.length ? queued.shift() : page.replies.shift();
-    if (!reply) return Promise.reject(new Error("no reply for " + url));
+    if (!reply) {
+      unplanned.push(url);
+      return Promise.reject(new Error("no reply for " + url));
+    }
     // A request still going when its test ends never answers, as on a page closed: else the timeout of api.ts (a
     // real timer, 40 or 60 s) answers HANG within a later test, and the script finds no fields on the page gone.
     const made = generation;
