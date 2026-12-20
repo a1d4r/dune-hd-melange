@@ -689,7 +689,10 @@ function mel_catv_key_titles($key)
         return MelCat::$fold_titles[$url];
     }
     if (strpos($url, 'srch:') === 0)
+    {
+        require_once dirname(__FILE__) . '/view_search.php';
         return mel_srch_titles($url);
+    }
     if (strpos($url, 'cat_search:') !== 0)
         return false;
     $sid = strval(substr($url, strlen('cat_search:')));
@@ -1649,7 +1652,10 @@ function mel_catv_folder_view($media_url, $sel_state)
     if (strpos($media_url, 'cat_search:') === 0)
         return mel_catv_results_view(substr($media_url, strlen('cat_search:')), $sel_state);
     if (strpos($media_url, 'srch:') === 0)
+    {
+        require_once dirname(__FILE__) . '/view_search.php';
         return mel_srch_folder_view($media_url, $sel_state);
+    }
     if (mel_mlv_is_screen($media_url))
         return mel_mlv_view($media_url, $sel_state);
     if ($media_url === MEL_TSL_URL)
@@ -3090,6 +3096,7 @@ function mel_catv_search_ask($from)
 {
     if (strpos($from, 'srch:') === 0)
         return null;
+    require_once dirname(__FILE__) . '/view_search.php';
     return mel_srch_open();
 }
 
@@ -3196,7 +3203,10 @@ function mel_catv_input($in, $control)
     if ($control === 'cat_info')
         return mel_catv_info($in);
     if ($control === 'cat_srch_key' || $control === 'cat_srch_tick')
+    {
+        require_once dirname(__FILE__) . '/view_search.php';
         return mel_srch_input($in, $control);
+    }
     if ($control === 'cat_enter')
         return mel_catv_enter($in);
     // show_all_action of a row: cat_more is the id of its tile "Show all", as ENTER on it (mel_catv_enter): of a row of

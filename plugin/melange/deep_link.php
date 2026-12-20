@@ -17,12 +17,12 @@
 // the supplier aicard).
 // Needs main.php, catalog.php, catalog_card.php, card_meta.php, view_card.php, view_card_series.php, view_card_lib.php
 // (mel_oc_lib_pick; mel_oc_lib, mel_oc_lib_shown of mel_lib_win_card), view_catalog.php, view_catalog_all.php
-// (mel_catv_all_open), view_search.php (mel_srch_open), view_person.php, continue.php (mel_cp_items), view_ts.php
+// (mel_catv_all_open), view_person.php, continue.php (mel_cp_items), view_ts.php
 // (MEL_TSL_URL, mel_tsl_on), ts_row.php
 // (mel_tsr_tiles), disk_row.php (mel_disk_titles), view_coll.php (mel_cv_open, MEL_CV_URL), view_coll_fr.php
 // (mel_cv_fr_of_tmdb, mel_cv_fr_open, mel_cv_fr_title), collection.php (mel_coll_fr_view), view_pick.php (mel_pk_open),
-// source_profiles.php; view_folders.php (mel_fv_fold_act, mel_fv_group_act) by its require_once in the handler:
-// main.php does not load it.
+// source_profiles.php; view_search.php (mel_srch_open), view_folders.php (mel_fv_fold_act, mel_fv_group_act) by its
+// require_once in the handler: main.php does not load them.
 // PHP 5.3.6, firmware API only. Types in the PHPDoc: phpstan-types.neon of the repository.
 
 // The targets: fn - the handler of the link; id - the fields of an id it takes, exactly one of them given (none: no
@@ -509,6 +509,7 @@ function mel_dl_person($q)
  */
 function mel_dl_search($q)
 {
+    require_once dirname(__FILE__) . '/view_search.php';
     return mel_srch_open($q['q']);
 }
 
