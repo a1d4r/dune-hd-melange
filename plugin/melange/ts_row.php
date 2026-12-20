@@ -165,6 +165,17 @@ function mel_tsr_tiles()
     return MelTsr::$sig === mel_tsr_sig() ? MelTsr::$tiles : array();
 }
 
+// The JSON of the copy of the row as it is on the disk or put last ('' none): the file read again when it changed
+// (mel_tsr_tiles), else the copy in memory.
+/**
+ * @return string
+ */
+function mel_tsr_json()
+{
+    mel_tsr_tiles();
+    return MelTsr::$json;
+}
+
 // The tiles the row shows, the one test of a copy to use (its slot on a tab aside: the caller's): none with the row
 // shown on no tab or «Без торрентов» (mel_tsr_any), else the copy (mel_tsr_tiles; none - no row). The row on a main
 // screen, the row of a deep link and a tile of the copy (mel_tsr_tile) alike; the raw copy is for mel_tsr_put and
@@ -269,7 +280,7 @@ function mel_tsr_files_out($files)
 }
 
 // The copy is tiles $tiles (mel_tsr_tiles_of) of the TorrServer of the settings: in memory, and the file written when
-// they are other than the copy last read or put (MelTsr::$json; the flash wears: most reads find the same list) ->
+// they are other than the copy last read or put (mel_tsr_json; the flash wears: most reads find the same list) ->
 // 'same', 'new' (written), 'failed' (other, not written: a line of the log, memory as said; the same tiles next time
 // are 'same', no write tried at every read). Not 'same', the row shown - the one place of the flag of the tab "TV"
 // (mel_tv_tsr_saved: a read of its timer counted, else the flag); so a removal from the row, the section and "TV"
@@ -289,9 +300,8 @@ function mel_tsr_put($tiles)
         $out[] = array('e' => $e, 'nv' => $tile['nv'], 'fname' => $tile['fname']);
     }
     $json = strval(json_encode(array('v' => 1, 'sig' => mel_tsr_sig(), 'tiles' => $out)));
-    // The file changed by another one (removed): MelTsr::$json of it.
-    mel_tsr_tiles();
-    if ($json === MelTsr::$json)
+    // The file changed by another one (removed): read again (mel_tsr_json).
+    if ($json === mel_tsr_json())
         return 'same';
     $path = mel_data_dir() . '/' . MEL_TSR_FILE;
     $ok = mel_data_dir() !== '' && mel_write_file($path, $json);
@@ -353,7 +363,7 @@ function mel_tsr_read()
     return array($r[1], mel_tsr_take($r));
 }
 
-// Torrent $hash removed from TorrServer (mel_tsl_rem) or found gone (mel_tsl_enter, mel_tsl_rem_ask): out of the copy, the row hidden as well (a copy of it on
+// Torrent $hash removed from TorrServer (mel_tsl_rem_act) or found gone (mel_tsl_enter, mel_tsl_rem_ask): out of the copy, the row hidden as well (a copy of it on
 // the disk shown again when the row is), no read of the list. -> it was in the copy (a tile of it gone: the screens
 // of the row to build anew, mel_tsl_anew).
 /**

@@ -61,10 +61,7 @@ function mel_tsr_row_defs($tab, $lang, $from, &$miss = null)
     if (!$items)
         return array();
     $name = mel_tr($lang, 'tsl_title');
-    $row = array('key' => MEL_TSL_RID, 'type' => $tab !== '' ? $tab : 'movie', 'id' => MEL_TSL_RID, 'name' => $name,
-        'genre' => '', 'home' => false, 'group' => '');
-    $defs = mel_catv_row_defs(mel_catv_list(mel_cat_row_state($row), array(), false), $lang, $items, 0, MEL_TSL_RID);
-    $defs[1][PluginRow::show_all_action] = mel_tsl_open_act($from);
+    $defs = mel_catv_own_row($tab, $lang, $items, MEL_TSL_RID, $name, mel_tsl_open_act($from));
     mel_log(sprintf('ts row: %s: %d tiles, %d known, %d with no meta', $tab, count($items), $known, count($miss)));
     return $defs;
 }

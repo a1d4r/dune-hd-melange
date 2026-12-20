@@ -56,7 +56,7 @@ function mel_tsl_done($what, $d, $why, $detail, $files, $from)
     if ($what === 'play')
         return mel_tsl_play_act($d, $files, $why);
     if ($what === 'files')
-        return mel_tsf_open($d['e']['hash'], $files);
+        return mel_tsf_open($d['e']['hash'], $files, $d['e']);
     if ($why === 'tsl_err_gone')
         return mel_tsl_anew($from === MEL_TSL_URL ? '' : $from, mel_tsr_drop($d['e']['hash']),
             mel_ts_fail($d['l'], $why, $detail), 'after a torrent gone');

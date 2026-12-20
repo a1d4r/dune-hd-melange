@@ -390,11 +390,10 @@ function mel_cp_row_defs($tab, $lang, &$tiles = null, &$miss = null)
     }
     if (!$items)
         return array();
-    $row = array('key' => MEL_CP_RID, 'type' => $tab !== '' ? $tab : 'movie', 'id' => MEL_CP_RID,
-        'name' => mel_tr($lang, 'cp_row_continue'), 'genre' => '', 'home' => false, 'group' => '');
-    $defs = mel_catv_row_defs(mel_catv_list(mel_cat_row_state($row), array(), false), $lang, $items, 0, MEL_CP_RID);
+    $name = mel_tr($lang, 'cp_row_continue');
     // ENTER on its title: all the cards of its type ("Продолжить" of view_my_list.php), as "Show all" of a row.
-    $defs[1][PluginRow::show_all_action] = mel_catv_open_act(MEL_MLV_CONT . ($tab !== '' ? ":$tab" : ''), $row['name']);
+    $defs = mel_catv_own_row($tab, $lang, $items, MEL_CP_RID, $name,
+        mel_catv_open_act(MEL_MLV_CONT . ($tab !== '' ? ":$tab" : ''), $name));
     mel_log(sprintf('continue: %s: %d tiles', $tab !== '' ? $tab : 'all', count($items)));
     return $defs;
 }

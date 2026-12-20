@@ -23,7 +23,7 @@ define('MEL_PG_SHELL_MAX_BYTES', 2000000);
 // ms of an opening for the cards of the shell; one card is read even past it.
 define('MEL_PG_SHELL_MS', 150);
 // ms of an opening for the cards of the shell of the titles of the library (mel_pg_lib_step), its index read too; one
-// card even past it. r25: s of a tick for them at most, of what the pairs and the meta left of MEL_CPM_TICK_S.
+// card even past it. r25: s of a tick for them at most, of what the pairs and the meta left of MEL_PG_TICK_S.
 define('MEL_PG_LIB_MS', 200);
 define('MEL_PG_LIB_TICK_S', 0.4);
 // The ids of a card of the dunemdb API in its raw text: "sources" with "auxSources" after it, not of a person or a
@@ -262,25 +262,20 @@ function mel_pg_tick_set($url, $anew = false)
     return true;
 }
 
-// r25: a tick of the timer of the main screen $url, MEL_CPM_TICK_S at most (a key pressed now waits for it): first the
-// first row of an old copy (mel_catv_first_step, a request of 1 s at most; tiles other than on the screen: the screen built
-// again, as of the meta below); then the list of TorrServer for the row "На TorrServer" of its tab of an old copy
-// (mel_tsr_step: with its MEL_TSR_TICK_S still left, else at the next tick; the copy written anew: the screen built
-// again); then the step (mel_pg_link_step) once in what is left, of one batch at once, else of
-// one request (~0.5 s; its timeout 1 s, whole s of curl); then the lazy meta of the rows of Melange (mel_cpm_step) in
-// what is left of it: one batch at once, else MEL_CPM_N requests of the tick at most one by one; then the timer again
-// or not (mel_pg_tick_again). No step: within MEL_PG_ROWS_QUIET_S of a reply of get_folder_rows (the rows of a cold
-// opening wait for php_server; the timer again), within MEL_PG_FAV_QUIET_S of the end of a tick of a screen of Fav (the
-// main one under it or just after Back: the timer again, not one of MEL_PG_TICK_MAX; no two timers asking at once), a
-// tick after the last one of the screen, a tick of another or an old one, a tick with no screen since the start of
-// php_server. A line of the log of each, in its own words. The tiles of the row "Continue" of the screen paired first (mel_cp_row_mids); the titles of the library
-// last, in what is left (mel_pg_lib_work: the pass, else the step of MEL_PG_LIB_TICK_S at most). Cards paired: the tiles of that row with no
-// meta again (MelCpm::$rows['@continue'], mel_cp_row_miss; the row shown, MelCat::$own), theirs asked in the same tick; any pair new
-// after the step and the titles of the library: those of the row "На диске" (MelCpm::$rows['@disk'], mel_disk_row_miss; the row
-// shown), asked at the next tick. The meta of a tile of the screen got
-// (of its rows of Melange, mel_cpm_rows; of "На диске" only one of no poster or no name of folder_movies, mel_disk_bare:
-// the items of that row are of folder_movies whatever the meta; not of MelCpm::$more, a screen of Fav): the screen built
-// again (mel_pg_tick_anew), no timer again here. -> the timer again (mel_catv_input: change_behaviour).
+// r25: a tick of the timer of the main screen $url, MEL_PG_TICK_S at most (a key pressed now waits for it):
+// 1. the first row of an old copy (mel_catv_first_step, 1 s at most);
+// 2. the row "На TorrServer" of its tab of an old copy (mel_tsr_step, with MEL_TSR_TICK_S left, else at the next tick);
+// 3. the pairs of "Continue" (mel_cp_row_mids) and the meta of the rows of Melange (mel_cpm_step) in what is left: one
+//    batch at once, else one request at a time;
+// 4. the titles of the library last, in what is left (mel_pg_lib_work, else the step of MEL_PG_LIB_TICK_S at most).
+// The copies written anew (the first row, TorrServer) or the meta got: the screen built again (mel_pg_tick_anew), no
+// timer again here; else the timer again or not (mel_pg_tick_again). A no-step tick, a line each: within
+// MEL_PG_ROWS_QUIET_S of a reply of get_folder_rows, within MEL_PG_FAV_QUIET_S of a tick of a screen of Fav, after the
+// last tick of the screen, of another or an old screen, with no screen since the start of php_server. Cards paired: the
+// tiles of "Continue" with no meta again (mel_cp_row_miss; the row shown, MelCat::$own) in the same tick; any pair new
+// after the step and the library: those of "На диске" (mel_disk_row_miss) at the next tick. The meta of a tile of the
+// screen got (mel_cpm_rows; of "На диске" only one of no poster or no name of folder_movies, mel_disk_bare, mel_cpm_rows;
+// not of MelCpm::$more, a screen of Fav): the screen built again. -> the timer again (mel_catv_input: change_behaviour).
 /**
  * @param string $url
  * @return bool
@@ -316,21 +311,21 @@ function mel_pg_tick($url)
     else
     {
         $t = mel_now();
-        // A heavy step (a request of 1 s and more) after the first goes only with its limit still left of MEL_CPM_TICK_S,
+        // A heavy step (a request of 1 s and more) after the first goes only with its limit still left of MEL_PG_TICK_S,
         // as mel_pg_link_step, else at the next tick: a key pressed now waits no longer. One screen anew a tick.
         $first = mel_catv_first_step();
         $tab = mel_catv_tab($url);
-        $ts = mel_tsr_step($tab, MEL_CPM_TICK_S - (mel_now() - $t));
+        $ts = mel_tsr_step($tab, MEL_PG_TICK_S - (mel_now() - $t));
         $rounds = 0;
         $pairs = 0;
         $was = mel_pg_links();
-        mel_pg_link_step(min(MEL_PG_LINK_S, MEL_CPM_TICK_S - (mel_now() - $t)), true, $rounds, $pairs, mel_pg_main_mids(),
+        mel_pg_link_step(min(MEL_PG_LINK_S, MEL_PG_TICK_S - (mel_now() - $t)), true, $rounds, $pairs, mel_pg_main_mids(),
             mel_cp_row_mids($tab));
         if ($pairs && in_array('@continue', MelCat::$own, true))
             MelCpm::$rows['@continue'] = mel_cp_row_miss($tab);
         $mine = mel_cpm_queue(mel_cpm_rows(false));
-        $got = mel_cpm_step(MEL_CPM_TICK_S - (mel_now() - $t), MEL_CPM_N - $rounds, true, mel_cpm_main_titles());
-        $left = min(MEL_PG_LIB_TICK_S, MEL_CPM_TICK_S - (mel_now() - $t));
+        $got = mel_cpm_step(MEL_PG_TICK_S - (mel_now() - $t), MEL_CPM_N - $rounds, true, mel_cpm_main_titles());
+        $left = min(MEL_PG_LIB_TICK_S, MEL_PG_TICK_S - (mel_now() - $t));
         if ($left > 0)
             $libq = mel_pg_lib_work($left * 1000);
         // New pairs (of the history or of the library): the tiles of the row "На диске" of a pair with no meta again,
@@ -416,16 +411,13 @@ function mel_pg_tick_again($url, $lib = null)
     return false;
 }
 
-// r25: why a tick would ask nothing (mel_pg_tick_set, mel_pg_tick_again; of the screen "Продолжить" or "Мой список":
-// its tiles $titles, its cards $mids) -> '': of the main screen its first row of an old copy to refresh
-// (MelCat::$first_due) with the catalog server not down, or its row "На TorrServer" of an old copy (mel_tsr_due of the
-// tab of MelPgLinks::$screen; a pause and the server down of the meta do not hold it), or a meta of the row "Continue"
-// to ask (mel_cpm_todo) with no pause of it and the catalog server not down, or a card to ask (mel_pg_link_queue) with
-// no pause and dune_auth, or of the main screen a card of the shell of a title of the library to read
-// (mel_pg_lib_queue); else 'pause'
-// (of either queue), 'server down' (the catalog server, of the meta), 'no internet' (MelNet::$off: any of them to ask),
-// 'no dune_auth', 'queue empty'. $main: the main screen (mel_pg_tick_again), the only one whose ticks the library step
-// keeps and its first row and "На TorrServer" row checked; its $titles mel_cpm_main_titles and its cards mel_pg_main_mids.
+// r25: why a tick would ask nothing (mel_pg_tick_set, mel_pg_tick_again; "Продолжить"/"Мой список": their tiles
+// $titles, their cards $mids; $main: the main screen) -> '': on the main screen the first row of an old copy
+// (MelCat::$first_due) with the catalog server not down, its row "На TorrServer" of an old copy (mel_tsr_due) or a card
+// of the shell of a title of the library (mel_pg_lib_queue; $lib: the queue already taken by the tick), the meta of
+// "Continue" (mel_cpm_todo), a card (mel_pg_link_queue) or a card of the shell, each with its pause and its server
+// checked; else 'pause', 'server down', 'no internet' (MelNet::$off), 'no dune_auth', 'queue empty'. Its $titles
+// mel_cpm_main_titles and its cards mel_pg_main_mids.
 /**
  * @param list<array{string, string, string}> $titles
  * @param list<string> $mids
