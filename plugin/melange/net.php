@@ -488,17 +488,17 @@ if (!function_exists('mel_ts_call'))
     // tells. $auth: "login:password" for Basic auth (0.45.0), '' none. The
     // plugin and the check of the settings page. $total (s): a fraction (the preload, MEL_TS_PRE_S) or https in ms
     // with no signals where curl has them, as mel_http_opts; else whole s, rounded up; https: MEL_TS_TLS_S over
-    // it. $sink: each chunk of the body goes to it as it comes, none kept (body ''), no MEL_TS_MAX_BYTES; it returns
+    // it. $feed: each chunk of the body goes to it as it comes, none kept (body ''), no MEL_TS_MAX_BYTES; it returns
     // false - the read stops there, no err (the list of the section, mel_tsl_load).
     /**
      * @param string $url
      * @param string|null $post
      * @param int|float $total
      * @param string $auth
-     * @param callable|null $sink
+     * @param callable|null $feed
      * @return MelTsReply
      */
-    function mel_ts_call($url, $post, $total = 2, $auth = '', $sink = null)
+    function mel_ts_call($url, $post, $total = 2, $auth = '', $feed = null)
     {
         $body = '';
         $over = false;
@@ -516,11 +516,11 @@ if (!function_exists('mel_ts_call'))
         $opts = mel_net_opts($time, 'Melange-Dune/' . MEL_VERSION) + array(
             CURLOPT_FOLLOWLOCATION => false,
             CURLOPT_HTTPHEADER => array('Expect:', 'Content-Type: application/json'),
-            CURLOPT_WRITEFUNCTION => function ($ch, $chunk) use (&$body, &$over, &$stop, $sink)
+            CURLOPT_WRITEFUNCTION => function ($ch, $chunk) use (&$body, &$over, &$stop, $feed)
             {
-                if ($sink !== null)
+                if ($feed !== null)
                 {
-                    if (call_user_func($sink, $chunk) !== false)
+                    if (call_user_func($feed, $chunk) !== false)
                         return strlen($chunk);
                     $stop = true;
                     return 0;
