@@ -547,7 +547,7 @@ parameters:
         # key of the online row under the cursor ('' none). No rows, no links.
         MelListRec: 'array{movie: MelMovie, s: int, e: int, lang: string, prof: string, lp_prof: string, lp: bool, cur: string}'
         # The reply of a lazy episode kept for its lazy_reply (Mel::$lazy_reply,
-        # mel_lazy_url, playback.php): its playback_url, microtime, the start of its
+        # mel_lazy_url, playback_lazy.php): its playback_url, microtime, the start of its
         # get_vod_stream_url (Mel::$t0, mel_lazy_hold), the action.
         MelLazyReply: 'array{pb: string, t: float, a: MelAction}'
         MelLazyUrl: 'array{url: string, markers?: list<array<string, int|string>>}'
