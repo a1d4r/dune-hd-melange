@@ -270,7 +270,7 @@ function mel_cm_bio_line($s)
 // with an emoji, then ":" (the server: "🏆Главные награды🏆: Эмми (2008) ...") is a section, the
 // title without the emoji and ":"; a paragraph of a title alone ("Главные награды:") is the title of
 // the paragraph after it. Others: no title (''): "Он часто говорил: ...", "Brad Pitt: born 1963",
-// "Его отец - режиссёр:" (an ASCII hyphen "-" too).
+// "Его отец - режиссёр:" (a hyphen between spaces; one inside a word is no ban).
 /**
  * @param string $s
  * @return list<array{string, string}>
@@ -286,9 +286,9 @@ function mel_cm_bio_pars($s)
             break;
         list($raw, $par) = $y;
         $text = $par;
-        if (preg_match('/^(\p{Lu}[^.!?:;,()\[\]\x{00AB}\x{00BB}"0-9\x{2010}-\x{2015}\x{2026}-]{0,' . (MEL_CM_HEAD_MAX - 1) .
+        if (preg_match('/^(\p{Lu}[^.!?:;,()\[\]\x{00AB}\x{00BB}"0-9\x{2010}-\x{2015}\x{2026}]{0,' . (MEL_CM_HEAD_MAX - 1) .
             '}):\s*(.*)$/Du', $par, $x) && count(explode(' ', trim($x[1]))) <= MEL_CM_HEAD_WORDS &&
-            ($x[2] === '' || preg_match(MEL_CM_EMOJI_RE, strval(strstr($raw, ':', true)))))
+            strpos($x[1], ' - ') === false && ($x[2] === '' || preg_match(MEL_CM_EMOJI_RE, strval(strstr($raw, ':', true)))))
         {
             if ($head !== '')
                 $out[] = array($head, '');
@@ -796,9 +796,22 @@ function mel_cm_posters_step($key, $tile, $meta, $p, $limit)
                 $p['sim'][] = $x;
         }
     }
+    $ms = intval(round((microtime(true) - $t) * 1000));
+    // The similar ones asked before the parts (r24, an anime): logged after their last cut.
+    if ($row === 'parts' && !$p['wait'])
+    {
+        mel_cm_posters_log($key, 'franchise', count($p['parts']), $why, $ms);
+        $sk = mel_cm_similar_key($tile['type'], mel_cm_id($tile));
+        /** @var array{err: string, tiles: list<MelCatTile>}|null $sr */
+        $sr = $sk !== '' ? mel_cm_more_get('similar', $sk) : null;
+        mel_cm_posters_log($key, 'similar', count($p['sim']),
+            $sk === '' ? 'none' : ($sr !== null ? ($sr['err'] !== '' ? $sr['err'] : 'ok') : 'skipped'), 0);
+        return $p;
+    }
+    if ($row === 'sim' && in_array('parts', $p['wait'], true))
+        return $p;
     mel_cm_posters_log($key, $row === 'parts' ? 'franchise' : 'similar',
-        $row === 'parts' ? count($p['parts']) : count($p['sim']), $why,
-        intval(round((microtime(true) - $t) * 1000)));
+        $row === 'parts' ? count($p['parts']) : count($p['sim']), $why, $ms);
     return $p;
 }
 

@@ -871,8 +871,9 @@ function mel_pg_link_meta($id, $m)
         mel_log("progress: the meta of tmdb:$tmdb not of the pair (tmdb:{$old['tmdbtv']}): not written");
         return;
     }
-    // Its TMDB (mel_cm_tmdb: the field _tmdbId of the tile, else the id tmdb:<n>): that of the pair when it has one (above).
-    $by_tmdb = $tmdb !== '';
+    // Asked by a TMDB: only then the IMDb of the pair is dropped or taken back; its number (mel_cm_tmdb) may come from
+    // the tile too (- the field _tmdbId, else the id tmdb:<n>).
+    $by_tmdb = strpos($m['id'], 'tmdb:') === 0;
     $drop = $by_tmdb && isset($old['imdb'], $old['tmdbtv']) && $old['imdb'] !== $m['imdb'];
     // The IMDb dropped before (imdb_no) is the one of the meta by the TMDB of the pair now (a new series: TMDB had no
     // IMDb of it at first): its own, back in the pair before the seasons (mel_pg_link_put would take it not).
@@ -911,7 +912,7 @@ function mel_pg_link_meta($id, $m)
     if ($on)
         $l['on'] = 1;
     // No IMDb (a series of Lampac only): the pair by its TMDB.
-    if ($m['imdb'] === '' && $by_tmdb)
+    if ($m['imdb'] === '' && $tmdb !== '')
         $l['tmdbtv'] = $tmdb;
     $put = $seasons && mel_pg_link_put($id, $l, false, false, false);
     $unmeta = $drop && !$put && isset($old['src']);
