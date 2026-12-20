@@ -30,6 +30,8 @@ require_once dirname(__FILE__) . '/links_bg.php';
 require_once dirname(__FILE__) . '/library.php';
 // Playback, the episodes around it and the lazy ones.
 require_once dirname(__FILE__) . '/playback.php';
+// Lazy episodes of a playlist under the player.
+require_once dirname(__FILE__) . '/playback_lazy.php';
 // The fallback links of a Debrid row its add-on gave no video of.
 require_once dirname(__FILE__) . '/fallback.php';
 // The local https -> http proxy of the player of Realtek boxes.
