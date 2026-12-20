@@ -1,6 +1,6 @@
 <?php
 // The row of the buttons and the chips of the screen "Коллекция" (view_coll.php): «Подобрать», its order, «Наугад»,
-// the chips of the filter and of the search (mel_cv_chips: q - the search, chip:<field>, more), the round button of
+// the chips of the filter and of the search (mel_cv_chips: chip:search - the search, chip:<field>, more), the round button of
 // the magnifier last, the counter at the right (mel_cv_count_line), the row as the group coll_btns (mel_cv_head_row)
 // and the widths of its buttons. Needs view_coll.php (mel_cv_filtered), view_coll_wall.php (mel_cv_kids),
 // view_coll_pick.php (mel_cv_of_line, mel_cv_chip_label), collection.php (mel_coll_busy), kit.php, view_gcomps.php
@@ -8,7 +8,7 @@
 
 // The buttons of the row of the screen of state $st of view $v in language $lang, in their order: id (what ENTER on it
 // asks, $do of mel_cv_step), label, icon, line (an outline button: a chip) - «Подобрать», the order of $st («По
-// рейтингу»), «Наугад», then the chips (mel_cv_chips: q - the search, chip:<field>, more), last search - the round
+// рейтингу»), «Наугад», then the chips (mel_cv_chips: chip:search - the search, chip:<field>, more), last search - the round
 // button of the magnifier (owner 04.12.2026: the chips take the room it leaves). Of them the drawing, the widths, their
 // count and ENTER. The screen of a franchise: none (owner 14.12.2026).
 /**
@@ -66,7 +66,7 @@ function mel_cv_more($n, $lang)
         'line' => true);
 }
 
-// The chips of view $v in language $lang: first the one of the search when it is on (q: «Поиск: ин» of the query $q as
+// The chips of view $v in language $lang: first the one of the search when it is on (chip:search: «Поиск: ин» of the query $q as
 // typed, mel_cv_q_label), then those of the filter (its fields on, in their order - mel_coll_view chips - but «Просмотр»
 // last, as B3: «Фантастика · 2010-е · IMDb от 7 · Не смотрел»), those that fit in the row of the buttons with the
 // buttons $fixed and the counter whole (mel_cv_count_line), MEL_K_GAP_S between each two and around the spring before
@@ -81,7 +81,7 @@ function mel_cv_more($n, $lang)
  * @param string $q
  * @return list<MelCvBtn>
  */
-function mel_cv_chips($v, $fixed, $lang, $q = '')
+function mel_cv_chips($v, $fixed, $lang, $q)
 {
     $l = MelKit::wall_list();
     $room = $l['w'] - MelKit::w(mel_cv_count_line($v, $lang), MEL_K_PX_SECONDARY) - (count($fixed) + 1) * MEL_K_GAP_S;
@@ -103,7 +103,7 @@ function mel_cv_chips($v, $fixed, $lang, $q = '')
     if ($v['q'] !== '')
     {
         // The room of the query: that of the row less «+N» of all, the chip of a query 'x' with the width of 'x' back.
-        $b = array('id' => 'q', 'label' => mel_cv_q_label('x', $lang), 'icon' => '', 'line' => true);
+        $b = array('id' => 'chip:search', 'label' => mel_cv_q_label('x', $lang), 'icon' => '', 'line' => true);
         $w = $room - MEL_K_GAP_S - mel_cv_btn_w($b) + MelKit::w('x', MEL_K_PX_BTN_SM);
         $more = $n ? mel_cv_btn_w(mel_cv_more($n, $lang)) + MEL_K_GAP_S : 0;
         if ($w - $more >= min(3 * MEL_K_PX_BTN_SM, MelKit::w(trim($q), MEL_K_PX_BTN_SM)))

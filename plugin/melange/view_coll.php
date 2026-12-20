@@ -1179,7 +1179,7 @@ function mel_cv_old_why($sent, $S, $raw)
 // the disk its own card; on a button what it does, RETURN back - close_and_run);
 // POP UP - mel_cv_menu; the menu of the orders, the order, «Наугад», «Подобрать» (of a chip on the options of its
 // field) and a check of it (mel_cv_pick), «Сбросить фильтр» (mel_cv_reset), the franchises folded or not (mel_cv_fold),
-// the dialog of the search (on the magnifier, the chip of the search; mel_cv_search_ask) and the search (mel_cv_search:
+// the dialog of the search (on the magnifier, the chip of the search chip:search; mel_cv_search_ask) and the search (mel_cv_search:
 // RETURN with it on - off; an empty collection - none, as POP UP). The screen of a franchise has no search: the search key there is that of the catalog
 // (mel_cv_acts), coll_search_open and coll_search nothing. The query of coll_search is kept (MelCv::$last_q) before
 // the check of the screen; a screen old by the data alone is built anew with it (plugin_replace_path).
@@ -1309,10 +1309,14 @@ function mel_cv_input($in, $control)
     if ($do === 'pick' || $do === 'more')
         return mel_cv_pick_open($url, $raw, $v, $lang);
     if (preg_match('/^chip:(.+)$/D', $do, $m))
+    {
+        if ($m[1] === 'search')
+            return mel_cv_search_ask($url, $S, $lang);
         return mel_cv_pick_open($url, $raw, $v, $lang, $m[1]);
+    }
     if ($do === 'reset')
         return mel_cv_reset($url, $S, $lang);
-    if ($do === 'search' || $do === 'q')
+    if ($do === 'search')
         return mel_cv_search_ask($url, $S, $lang);
     if ($do === 'unsearch')
         return mel_cv_search($url, $S, '', $lang);
