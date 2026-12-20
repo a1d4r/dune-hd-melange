@@ -344,8 +344,8 @@ function mel_oc_about($c)
 
 // The description of the title of card $c, one for its block C1, "About" and the window of the full text
 // (view_card_text.php): of its tile, as the info panel of the catalog shows it (the paragraph does not change on the way
-// in, round c4); of the meta with none there, or when the tile keeps only the start of it (MEL_CAT_DESC_MAX and "...",
-// mel_cat_tile; the meta keeps MEL_CM_DESC_MAX).
+// in, round c4); of the meta with none there, or when the tile is cut ("..." at its end, mel_cut: MEL_CAT_DESC_MAX at
+// most) and the meta starts with the part before them (the meta keeps MEL_CM_DESC_MAX).
 /**
  * @param MelOcCard $c
  * @return string
@@ -354,8 +354,8 @@ function mel_oc_desc($c)
 {
     $t = $c['tile']['description'];
     $m = $c['meta'] ? $c['meta']['description'] : '';
-    if ($t === '' || ($m !== '' && mb_strlen($t, 'UTF-8') > MEL_CAT_DESC_MAX &&
-        strpos($m, mb_substr($t, 0, MEL_CAT_DESC_MAX, 'UTF-8')) === 0))
+    $p = substr($t, -3) === '...' ? rtrim(mb_substr($t, 0, mb_strlen($t, 'UTF-8') - 3, 'UTF-8')) : '';
+    if ($t === '' || ($m !== '' && $p !== '' && strpos($m, $p) === 0))
         return $m;
     return $t;
 }
