@@ -67,8 +67,9 @@ class MelCv
     /** @var array<string, list<string>> */
     public static $search_was = array();
     // By the address of a screen, the sel_state its tick put it anew in (of a franchise, mel_cv_fr_load; of the
-    // collection: a search typed while the data changed, mel_cv_input; its open of a type, mel_cv_open): the view anew
-    // (plugin_replace_path, an open give none) takes it once.
+    // collection: a search while the data changed, typed or the same, mel_cv_input; its open of a type, mel_cv_open):
+    // the view anew (plugin_replace_path, an open give none; an invalidate gives the old sel_state) takes it once over
+    // the given one.
     /** @var array<string, string> */
     public static $load = array();
     // The last search of the collection (mel_cv_search: not ''), the field of its dialog starts with it when no search is
@@ -526,10 +527,10 @@ function mel_cv_view($st, $srv = null)
 }
 
 // get_folder_view of screen $url ("coll", "coll_fr:<c_id>"): the state of its sel_state $sel_state (back from a card:
-// the same tile, the same filter; none - the one its tick left, MelCv::$load, else a new screen: of a franchise the
-// focus on the tile of the first part by year not watched, mel_coll_fr_next; all watched - the first tile) fitted to
-// the data now (mel_cv_fit); an overlay of the screen before gone (mel_ovl_drop). A
-// franchise: the timer of the movies of its server (view_coll_fr.php). A line of the log: the counts, the components, the time and the memory, no title.
+// the same tile, the same filter), the one its tick or an input left (MelCv::$load) wins over it; none - the one its
+// tick left, else a new screen (of a franchise the focus on the tile of the first part by year not watched,
+// mel_coll_fr_next; all watched - the first tile) fitted to the data now (mel_cv_fit); an overlay of the screen before
+// gone (mel_ovl_drop). A franchise: the timer of the movies of its server (view_coll_fr.php). A line of the log: the counts, the components, the time and the memory, no title.
 /**
  * @param string $url
  * @param mixed $sel_state
@@ -541,11 +542,12 @@ function mel_cv_folder_view($url, $sel_state)
     $given = is_string($sel_state) ? $sel_state : null;
     mel_ovl_drop($url);
     $fr = mel_cv_fr_key($url);
+    $load = isset(MelCv::$load[$url]);
     // Opened from nothing (no sel_state, no state of its tick; left before not by RETURN, Home say): the movies of the
     // server kept of the screen before let go, asked anew (review of stage 6).
-    if ($sel_state === null && !isset(MelCv::$load[$url]))
+    if ($sel_state === null && !$load)
         unset(MelCvFr::$srv[$url]);
-    if ($sel_state === null && isset(MelCv::$load[$url]))
+    if ($load)
         $sel_state = MelCv::$load[$url];
     unset(MelCv::$load[$url]);
     $st = mel_cv_parse($sel_state);
@@ -1189,7 +1191,8 @@ function mel_cv_old_why($sent, $S, $raw)
 // the dialog of the search (on the magnifier, the chip of the search chip:search; mel_cv_search_ask) and the search (mel_cv_search:
 // RETURN with it on - off; an empty collection - none, as POP UP). The screen of a franchise has no search: the search key there is that of the catalog
 // (mel_cv_acts), coll_search_open and coll_search nothing. The query of coll_search is kept (MelCv::$last_q) before
-// the check of the screen; a screen old by the data alone is built anew with it (plugin_replace_path).
+// the check of the screen; a screen old by the data alone is built anew with it (plugin_replace_path), the same query
+// in place (invalidate), the focus by the button its dialog opened from (MelCv::$search_was, MelCv::$load).
 // A line of the log of a key: the key, the places, the changes, the time and the memory, no title.
 /**
  * @param stdClass $in
@@ -1246,6 +1249,15 @@ function mel_cv_input($in, $control)
             mel_log('collection screen: coll_search: the data changed, the screen anew with the search ' .
                 ($q !== '' ? 'on' : 'off'));
             return mel_replace_act($url, mel_tr(mel_catv_lang(), 'coll_title'));
+        }
+        // The same query (the field empty too): the screen in place, its focus by the id of the button the dialog was
+        // opened from (MelCv::$load over the old sel_state of an invalidate).
+        if ($control === 'coll_search' && isset($in->q) && is_string($in->q) && $S !== null &&
+            $S['fr'] === '' && $was !== null)
+        {
+            MelCv::$load[$url] = json_encode(mel_cv_fit($v, $S, mel_catv_lang(), $was));
+            mel_log('collection screen: coll_search: the same query, the data changed, the screen built anew');
+            return mel_catv_invalidate($url);
         }
         mel_log("collection screen: $control $k: the screen is old ($why), built anew");
         return mel_catv_invalidate($url);
