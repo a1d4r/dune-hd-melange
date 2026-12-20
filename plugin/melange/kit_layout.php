@@ -917,6 +917,21 @@ class MelKitLayout
         return $it;
     }
 
+    // The edges of the drawing of the picture $p at $size from the top left of its box: left, top, right, bottom (its
+    // ink, or the whole box with none). One calculation for glyph() and icon_w().
+    /**
+     * @param array{url: string, w: int, h: int, mid: array{float, float}|null, ink: array{int, int, int, int}|null, at?: array{int, int}} $p
+     * @param int $size
+     * @return array{int, int, int, int}
+     */
+    private static function icon_edges($p, $size)
+    {
+        $k = $size / $p['w'];
+        $ink = $p['ink'] !== null ? $p['ink'] : array(0, 0, $p['w'], $p['h']);
+        return array((int) round($ink[0] * $k), (int) round($ink[1] * $k), (int) round($ink[2] * $k),
+            (int) round($ink[3] * $k));
+    }
+
     // The picture of icon_at() in a place as wide as its size, the box of its component: x0 .. x1 that place, what
     // is drawn in it at ix0 .. ix1 - what icon_slot sets at the left edge of a column.
     /**
@@ -940,7 +955,7 @@ class MelKitLayout
         }
         $k = $size / $p['w'];
         $mid = $p['mid'] !== null ? $p['mid'] : array($p['w'] / 2, $p['h'] / 2);
-        $ink = $p['ink'] !== null ? $p['ink'] : array(0, 0, $p['w'], $p['h']);
+        $e = self::icon_edges($p, $size);
         $ix = (int) round($cx - $mid[0] * $k);
         $iy = (int) round($cy - $mid[1] * $k);
         $img = mel_gc_image(mel_gc_at($size, (int) round($p['h'] * $k), $ix, $iy), $p['url']);
@@ -957,9 +972,9 @@ class MelKitLayout
             $ids[] = $id;
         }
         return array('kind' => 'icon', 'defs' => array($img), 'x0' => $ix, 'x1' => $ix + $size,
-            'top' => $iy + (int) round($ink[1] * $k), 'bottom' => $iy + (int) round($ink[3] * $k),
+            'top' => $iy + $e[1], 'bottom' => $iy + $e[3],
             'mid' => $iy + $mid[1] * $k, 'caps' => false, 'ids' => $ids,
-            'ix0' => $ix + (int) round($ink[0] * $k), 'ix1' => $ix + (int) round($ink[2] * $k));
+            'ix0' => $ix + $e[0], 'ix1' => $ix + $e[2]);
     }
 
     // How wide the strokes of the icon $name are at $size: the place of that
@@ -974,9 +989,8 @@ class MelKitLayout
         $p = self::pic($name);
         if ($p['url'] === '')
             return 0;
-        $k = $size / $p['w'];
-        $ink = $p['ink'] !== null ? $p['ink'] : array(0, 0, $p['w'], $p['h']);
-        return (int) round($ink[2] * $k) - (int) round($ink[0] * $k);
+        $e = self::icon_edges($p, $size);
+        return $e[2] - $e[0];
     }
 
     // The picture of icon_at() where nothing has set it yet: the centre of
