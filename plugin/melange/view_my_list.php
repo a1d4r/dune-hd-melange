@@ -503,7 +503,7 @@ function mel_mlv_grid_item($item, $t, $info, $lang)
 // of mel_cpm_local; net: the part of the line of the log ", N asked, M got..." or '').
 /**
  * @param array{string, string}|null $sc
- * @param float $start
+ * @param float $start the start of the budget, mel_now()
  * @param bool $rows_ok
  * @return array{mem: int, disk: int, net: string}
  */
@@ -538,7 +538,7 @@ function mel_mlv_open_meta($sc, $start, $rows_ok)
  */
 function mel_mlv_view($url, $sel_state)
 {
-    $start = microtime(true);
+    $start = mel_now();
     $lang = mel_catv_lang();
     MelCat::$lang = $lang;
     MelMlv::$opened[$url] = true;
@@ -559,7 +559,7 @@ function mel_mlv_view($url, $sel_state)
         $why = $ms ? ", timer in $ms ms" : ', no timer: ' . (MelMlv::$ticks >= MEL_MLV_TICK_MAX ? 'limit' : mel_mlv_why());
     mel_log(sprintf('%s: screen%s%s: %d tiles, %d of rows in memory, %d of rows on the disk%s, %d with no meta, %.0f ms%s',
         mel_mlv_who($sc), $sc && $sc[1] !== '' ? " of {$sc[1]}" : '', $anew ? ' anew' : '', count($cells), $meta['mem'],
-        $meta['disk'], $meta['net'], count(MelMlv::$miss), (microtime(true) - $start) * 1000, $why));
+        $meta['disk'], $meta['net'], count(MelMlv::$miss), (mel_now() - $start) * 1000, $why));
     $items = array();
     foreach ($cells as $c)
         $items[] = $c['item'];
@@ -1060,7 +1060,7 @@ function mel_mlv_fav_tile($f, $l, $map = null)
  */
 function mel_mlv_import($from, $budget = null)
 {
-    $t0 = microtime(true);
+    $t0 = mel_now();
     if ($budget === null)
         $budget = mel_mlv_import_budget('');
     $lang = mel_catv_lang();
@@ -1107,10 +1107,10 @@ function mel_mlv_import($from, $budget = null)
         if ($why === '' || mel_ml_in($a[0]) !== '')
             $tiles[] = $a[0];
     }
-    $fill = mel_cpm_fill($tiles, $budget - (microtime(true) - $t0), $map);
+    $fill = mel_cpm_fill($tiles, $budget - (mel_now() - $t0), $map);
     $mark = mel_http_mark(max($par, $fill['par']), $seq + $fill['seq']);
     mel_log(sprintf('my list: import: %d in the Favorites, %d there, %d asked, %d added, %d not%s, meta %d asked, %d got, %.0f ms%s%s',
-        count($favs), $there, $asked, $n, $skip, $why !== '' ? ", $why" : '', $fill['asked'], $fill['got'], (microtime(true) - $t0) * 1000,
+        count($favs), $there, $asked, $n, $skip, $why !== '' ? ", $why" : '', $fill['asked'], $fill['got'], (mel_now() - $t0) * 1000,
         $mark !== '' ? ", $mark" : '', mel_cpm_paused() ? ', pause' : ''));
     if ($n === 0 && $why !== '' && $why !== 'full')
         return mel_ml_err($why);

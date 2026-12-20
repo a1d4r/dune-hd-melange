@@ -3,6 +3,7 @@
 **English version**
 
 ## Unreleased
+- Online update: Melange now offers a new version the first time you open it after the release. Before, the offer could come up to a day later.
 - In long messages of Melange windows, when the text is cut, a space no longer stays before the three dots.
 
 ## 0.85.0 — 20.12.2026
@@ -551,6 +552,7 @@ First public release. What it does:
 **Russian version**
 
 ## Не выпущено
+- Онлайн-обновление: Melange теперь предлагает новую версию при первом входе после её выхода. Раньше предложение могло прийти только через сутки.
 - В длинных сообщениях окон Melange при обрезке текста перед троеточием больше не остаётся пробел.
 
 ## 0.85.0 — 20.12.2026

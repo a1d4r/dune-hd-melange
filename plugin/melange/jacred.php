@@ -286,12 +286,12 @@ function mel_jacred($rows, $mv, $s, $e)
         if ($v !== '')
             $path .= "$k=" . rawurlencode($v) . '&';
     }
-    $end = microtime(true) + MEL_JR_BUDGET;
+    $end = mel_now() + MEL_JR_BUDGET;
     $mem = memory_get_usage();
     $j = null;
     foreach ($list as $i => $conf)
     {
-        $left = (int) floor($end - microtime(true));
+        $left = (int) floor($end - mel_now());
         if ($left < 1)
         {
             mel_log('jacred: out of time, ' . (count($list) - $i) . ' not asked');
