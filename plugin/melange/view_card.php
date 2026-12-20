@@ -1684,7 +1684,8 @@ function mel_oc_mark_post($key, $c)
 {
     mel_tv_flag('a mark of the own card');
     return mel_oc_others_anew($key,
-        mel_catv_mains_anew(mel_replace_act("card:$key", $c['tile']['name']), 'after a mark of the own card'));
+        mel_catv_mains_anew(mel_replace_act("card:$key", $c['tile']['name']), 'after a mark of the own card', array(),
+            mel_catv_mains_urls()));
 }
 
 // "Смотреть из" of "Действия" of card $c ($key) at place $pos of layout $l (mel_src_watch_kp: two ready profiles or
