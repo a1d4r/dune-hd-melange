@@ -568,7 +568,7 @@ function mel_gc_row_langs($r)
  */
 function mel_gc_lang($st)
 {
-    return $st['lang'] === 'ru' ? 'ru' : 'en';
+    return mel_st_lang($st) === 'ru' ? 'ru' : 'en';
 }
 
 // array(title with year, "S5 E3" of an episode (mel_ep_code), else ''). The number of
@@ -2762,8 +2762,8 @@ function mel_gc_sort_menu($st, $tt)
             $it['way'] = $st['sort_rev'] ? 'k_icon_arrow-up' : 'k_icon_arrow-down';
         $items[] = $it;
     }
-    return array('title' => mel_tr($st['lang'], 'sort_menu'), 'groups' => array($items),
-        'note' => mel_tr($st['lang'], 'sort_note'));
+    return array('title' => mel_tr(mel_st_lang($st), 'sort_menu'), 'groups' => array($items),
+        'note' => mel_tr(mel_st_lang($st), 'sort_note'));
 }
 
 // The submenu "Основной Debrid" of the panel of list $st with main Debrid $now (mel_gc_main_pair): the services of
@@ -2779,7 +2779,7 @@ function mel_gc_main_menu($st, $now)
     foreach (array_keys(mel_debrid_mains()) as $k)
         $items[] = array('id' => "main_$k", 'label' => mel_service_name($k), 'picked' => $k === $now,
             'act' => mel_gc_act('gc_main', $st['rid'], array('k' => $k)));
-    return array('title' => mel_tr($st['lang'], 'main_title'), 'groups' => array($items));
+    return array('title' => mel_tr(mel_st_lang($st), 'main_title'), 'groups' => array($items));
 }
 
 // The panel "Действия" of live list $st with the cursor on row $row of its rows (-1: the line of the group, no item of
@@ -2799,7 +2799,7 @@ function mel_gc_main_menu($st, $now)
  */
 function mel_gc_actions($st, $row)
 {
-    $lang = $st['lang'];
+    $lang = mel_st_lang($st);
     $rid = $st['rid'];
     $tt = mel_gc_text(mel_gc_lang($st));
     $i = array('i' => strval($row));

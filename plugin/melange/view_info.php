@@ -82,7 +82,7 @@ function mel_info_open($st, $n)
         GuiAction::plugin_name => MEL_PLUGIN,
         GuiAction::data => array(
             PluginOpenFolderActionData::media_url => "info:{$st['rid']}:$n",
-            PluginOpenFolderActionData::caption => mel_tr($st['lang'], 'info_title') . " $p / $m"));
+            PluginOpenFolderActionData::caption => mel_tr(mel_st_lang($st), 'info_title') . " $p / $m"));
 }
 
 // "https://host:port/…" of a URL (no path, query or user: the user part
@@ -1055,7 +1055,7 @@ function mel_info_dump_field($k, $v)
 function mel_info_blocks($st, $n, $vs)
 {
     $r = $st['rows'][$n];
-    $lang = $st['lang'];
+    $lang = mel_st_lang($st);
     $cut = array(0, mel_tr($lang, 'info_cut'), MEL_GC_DIM);
     $mel = array(array(0, mel_tr($lang, 'info_melange'), MEL_GC_TEXT));
     $max = intval(MEL_INFO_LINES / 2);

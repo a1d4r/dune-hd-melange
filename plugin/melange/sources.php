@@ -324,7 +324,8 @@ function mel_gc_errs($in)
         return null;
     }
     list($scr) = mel_gc_scr_live($st, isset($in->parent_sel_state) ? $in->parent_sel_state : null);
-    return mel_kp_open($scr, mel_errors_panel(mel_tr($st['lang'], 'errors_menu'), $st['lang'], $st['src_errors']));
+    $lang = mel_st_lang($st);
+    return mel_kp_open($scr, mel_errors_panel(mel_tr($lang, 'errors_menu'), $lang, $st['src_errors']));
 }
 
 // The item "Источник" of "Действия" of live list $st with its submenu (mel_src_item): the sources of its title - of
@@ -340,7 +341,7 @@ function mel_gc_src_sub($st)
 {
     $lp = mel_rel_id($st['movie']) === '' ? true :
         ($st['movie']['series'] && !mel_lpv_ep_on($st['s'], $st['e']) ? false : null);
-    return mel_src_item($st['lang'], 'gc_src', array('rid' => $st['rid']), mel_src_now($st), $lp);
+    return mel_src_item(mel_st_lang($st), 'gc_src', array('rid' => $st['rid']), mel_src_now($st), $lp);
 }
 
 // The action of gc_src_menu of live list $st, «Другой источник» of a window over it (mel_gc_src_menu); no submenu
@@ -409,7 +410,7 @@ function mel_gc_src($in)
         return null;
     }
     $name = isset($in->n) && is_string($in->n) ? $in->n : '';
-    $title = str_replace('{name}', $name, mel_tr($st['lang'], 'src_failed'));
+    $title = str_replace('{name}', $name, mel_tr(mel_st_lang($st), 'src_failed'));
     $s = Mel::$file;
     $k = $s ? mel_profile_index($s, $id) : -1;
     $now = $s ? mel_profile_index($s, mel_src_now($st)) : -1;
@@ -418,7 +419,7 @@ function mel_gc_src($in)
     if (!$s || $k < 0 || !mel_profile_ready($s['profiles'][$k]))
     {
         mel_log("$tag: no such profile ready, the screen kept");
-        return mel_gc_src_dialog($title, $st['lang'], array('error' => 'src_changed', 'detail' => ''));
+        return mel_gc_src_dialog($title, mel_st_lang($st), array('error' => 'src_changed', 'detail' => ''));
     }
     if ($id === mel_src_now($st))
     {
@@ -507,7 +508,7 @@ function mel_src_releases($st, $id, $tag, $title, $sel_state, $errs = null)
                 if ($errs && $errors['lines'])
                     Mel::$state['src_errors'] = $errors;
             }
-            return mel_gc_src_dialog($title, $st['lang'], $r, $errs);
+            return mel_gc_src_dialog($title, mel_st_lang($st), $r, $errs);
         }
     }
     $ns = $r['st'];

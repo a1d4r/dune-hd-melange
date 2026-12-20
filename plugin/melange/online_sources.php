@@ -194,7 +194,7 @@ function mel_lpv_srcs_id($p)
  */
 function mel_lpv_srcs_panel($st)
 {
-    $lang = $st['lang'];
+    $lang = mel_st_lang($st);
     list($sel) = mel_lpv_pos($st['lp'], null);
     list($i) = mel_lpv_mark(mel_lpv_lines($st['lp']), $sel);
     $at = isset($st['lp']['rows'][$i]) ? $st['lp']['rows'][$i]['path'] : null;
@@ -369,7 +369,7 @@ function mel_lpv_srcs_apply($st, $c, $scr = null)
     if (mel_lpv_all_off($ns['lp']))
         $ns['lp']['note'] = '';
     else if (!$ns['lp']['rows'] && !empty($ns['lp']['off']))
-        $ns['lp']['note'] = mel_lpv_tr($st['lang'], 'lp_note_off', array('n' => count($ns['lp']['off'])));
+        $ns['lp']['note'] = mel_lpv_tr(mel_st_lang($st), 'lp_note_off', array('n' => count($ns['lp']['off'])));
     $ns['lp']['gc'] = mel_lpv_put_at($ns['lp'], mel_lpv_lines($ns['lp']), isset($map[$m[0]]) ? array($map[$m[0]], $m[1]) : array(0, false));
     $ns['lp']['gc_new'] = true;
     // The search over the rows of before: closed with no list (Cancel, no answer), this list of the new choice instead.

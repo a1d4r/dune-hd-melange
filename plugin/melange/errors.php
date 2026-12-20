@@ -18,23 +18,33 @@ function mel_no_errors()
     return array('lines' => array(), 'more' => 0);
 }
 
-// Reason $line added to $errors: a line there already (or counted past MEL_ERRORS_MAX, in 'past') not again; else in
-// 'lines', past MEL_ERRORS_MAX counted in 'more' (and noted in 'past').
+// Reason $line added to $errors: a reason with the same $key already (or counted past MEL_ERRORS_MAX, in 'past') not
+// again; else in 'lines', past MEL_ERRORS_MAX counted in 'more' (and noted in 'past'). $key: what tells reasons apart
+// (the whole reason, kept in 'past' for every line, so two lines cut alike stay two); null - $line itself.
 /**
  * @param MelErrors $errors
  * @param string $line
+ * @param string|null $key
  * @return void
  */
-function mel_errors_add(&$errors, $line)
+function mel_errors_add(&$errors, $line, $key = null)
 {
-    if (in_array($line, $errors['lines'], true) || isset($errors['past'][$line]))
+    if ($key === null)
+    {
+        if (in_array($line, $errors['lines'], true) || isset($errors['past'][$line]))
+            return;
+    }
+    else if (isset($errors['past'][$key]))
         return;
+    else
+        $errors['past'][$key] = true;
     if (count($errors['lines']) < MEL_ERRORS_MAX)
         $errors['lines'][] = $line;
     else
     {
         $errors['more']++;
-        $errors['past'][$line] = true;
+        if ($key === null)
+            $errors['past'][$line] = true;
     }
 }
 
@@ -84,7 +94,7 @@ function mel_errors_panel($title, $lang, $errors)
  */
 function mel_errors_only_dialog($lang, $res)
 {
-    return isset($res['errors']) && $res['errors']['lines'] && mel_reply_key($res) === 'err_sources_failed' ?
+    return $res['error'] === 'err_no_streams' && isset($res['errors']) && $res['errors']['lines'] ?
         mel_errors_dialog(mel_tr($lang, 'errors_title'), $lang, $res['errors']) : null;
 }
 
@@ -105,7 +115,7 @@ function mel_errors_rows($lang, $errors, $max)
 }
 
 // The reasons as labels of a dialog of a lazy episode: its
-// buttons stay in view. Equal ones by the whole reason, not by the cut label.
+// buttons stay in view. The lines are already different by the whole reason (mel_errors_add), even when cut alike.
 /**
  * @param string $lang
  * @param MelErrors $errors
@@ -114,14 +124,15 @@ function mel_errors_rows($lang, $errors, $max)
 function mel_errors_labels($lang, $errors)
 {
     $cut = array();
-    foreach (array_unique($errors['lines']) as $line)
+    foreach ($errors['lines'] as $line)
         $cut[] = mel_error_cut($line, MEL_ERROR_LABEL);
     return mel_errors_rows($lang, array('lines' => $cut, 'more' => $errors['more']), MEL_ERRORS_LABELS);
 }
 
-// The reason of error stream $st (its streamData $sd), one line: "name: reason",
-// no icon in the name, masked before the cut (a URL or a UUID across it stays
-// hidden). No text at all is a reason too: "?".
+// The reason of error stream $st (its streamData $sd), whole: "name: reason",
+// no icon in the name, masked and spaces of control bytes cleaned, before the
+// cut (mel_error_streams keeps it cut to MEL_ROW_LINE). No text at all is a
+// reason too: "?".
 /**
  * @param array<mixed> $st
  * @param array<mixed> $sd
@@ -147,12 +158,13 @@ function mel_error_line($st, $sd)
     // Not UTF-8 would break the JSON of the whole dialog.
     if ($line === '' || !preg_match('//u', $line))
         return '?';
-    return mel_error_cut($line, MEL_ROW_LINE);
+    return $line;
 }
 
 // Error streams of the reply (streamData.type "error": a failed add-on, a bad
 // config): the text of the first 3 and the count in the log, masked before the
-// cut. -> the reasons, no equal ones, in the order of the reply.
+// cut. -> the reasons, no equal ones by the whole reason (the lines kept cut to
+// MEL_ROW_LINE), in the order of the reply.
 /**
  * @param array<mixed> $streams
  * @return MelErrors
@@ -166,7 +178,8 @@ function mel_error_streams($streams)
         $sd = mel_arr($st, 'streamData');
         if (mel_str($sd, 'type') !== 'error')
             continue;
-        mel_errors_add($errors, mel_error_line($st, $sd));
+        $line = mel_error_line($st, $sd);
+        mel_errors_add($errors, mel_error_cut($line, MEL_ROW_LINE), md5($line));
         if (++$n > 3)
             continue;
         $e = mel_arr($sd, 'error');
