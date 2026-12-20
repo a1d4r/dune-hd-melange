@@ -1563,17 +1563,11 @@ function mel_cat_cache_prune($dir)
             $tabs[md5(mel_cat_page_key($row, 0)) . '.json'] = true;
     }
     // The copy of a page further on by the mark of its head (mel_cat_cache_write); the manifest and the first pages of
-    // the tabs are not of them.
+    // the tabs are not of them. A head is read when the file's turn comes: the first old copy of a page further on
+    // usually frees the place, the heads of the rest are not read.
     $deep = array();
     $mark = '{"v":' . MEL_CAT_CACHE_V . ',"s":';
-    foreach ($times as $f => $m)
-    {
-        $b = basename($f);
-        if ($b === MEL_CAT_MANIFEST_KEY . '.json' || isset($tabs[$b]))
-            continue;
-        $h = @file_get_contents($f, false, null, 0, strlen($mark) + 12);
-        $deep[$f] = is_string($h) && strncmp($h, $mark, strlen($mark)) === 0;
-    }
+    $mark_len = strlen($mark);
     foreach (array(0, 1, 2) as $tier)
     {
         foreach ($times as $f => $m)
@@ -1583,7 +1577,17 @@ function mel_cat_cache_prune($dir)
             $b = basename($f);
             if ($b === MEL_CAT_MANIFEST_KEY . '.json')
                 continue;
-            $kind = isset($tabs[$b]) ? 2 : (!empty($deep[$f]) ? 0 : 1);
+            if (isset($tabs[$b]))
+                $kind = 2;
+            else
+            {
+                if (!isset($deep[$f]))
+                {
+                    $h = @file_get_contents($f, false, null, 0, $mark_len + 12);
+                    $deep[$f] = is_string($h) && strncmp($h, $mark, $mark_len) === 0;
+                }
+                $kind = $deep[$f] ? 0 : 1;
+            }
             if ($kind !== $tier)
                 continue;
             unlink($f);
