@@ -1681,9 +1681,29 @@ function mel_oc_mark_movie($key, $c, $on)
     return mel_pg_mark_act(array_merge($ids, $nat), array($c['dune']), $on, mel_oc_mark_post($key, $c));
 }
 
+// The title id $id with '' for none: '' and '0' are both none (mel_cat_tile passes '0' of a wrong TMDB id).
+/**
+ * @param string $id
+ * @return string
+ */
+function mel_oc_id($id)
+{
+    return $id === '0' ? '' : $id;
+}
+
+// The history id of card $c: its hid (mel_oc_folder_view, the screen shown last) or, not shown yet, its dune; '' none.
+/**
+ * @param MelOcCard $c
+ * @return string
+ */
+function mel_oc_card_hid($c)
+{
+    return isset($c['hid']) ? $c['hid'] : $c['dune'];
+}
+
 // The ids of the title of card $c (null: no card in memory) of screen key $key: array(the type, its IMDb, its TMDB, its
-// history id); '' for none. The type and one of the ids are of the key base (mel_oc_base); the card adds the other id
-// (tile, meta) and its history id (hid, else dune).
+// history id); '' for none (mel_oc_id). The type and one of the ids are of the key base (mel_oc_base); the card adds the
+// other id (tile, meta) and its history id (hid, else dune).
 /**
  * @param string $key
  * @param MelOcCard|null $c
@@ -1698,21 +1718,21 @@ function mel_oc_title_ids($key, $c)
     {
         $type = $m[1];
         if (strpos($m[2], 'tt') === 0)
-            $imdb = $m[2];
+            $imdb = mel_oc_id($m[2]);
         else
-            $tmdb = substr($m[2], 5);
+            $tmdb = mel_oc_id(substr($m[2], 5));
     }
     $hid = '';
     if ($c)
     {
         if ($imdb === '' && $c['imdb'] !== '')
-            $imdb = $c['imdb'];
+            $imdb = mel_oc_id($c['imdb']);
         if ($tmdb === '' && $c['tile']['_tmdbId'] !== '')
-            $tmdb = $c['tile']['_tmdbId'];
+            $tmdb = mel_oc_id($c['tile']['_tmdbId']);
         $meta = $c['meta'];
         if ($tmdb === '' && $meta)
-            $tmdb = mel_cm_tmdb($meta);
-        $hid = isset($c['hid']) ? $c['hid'] : $c['dune'];
+            $tmdb = mel_oc_id(mel_cm_tmdb($meta));
+        $hid = mel_oc_id(mel_oc_card_hid($c));
     }
     return array($type, $imdb, $tmdb, $hid);
 }
@@ -1976,7 +1996,7 @@ function mel_oc_after_stop($post, $dune)
     $in = array();
     foreach (MelOc::$cards as $key => $c)
     {
-        $hid = isset($c['hid']) ? $c['hid'] : $c['dune'];
+        $hid = mel_oc_card_hid($c);
         if (!empty($c['played']) || ($dune !== '' && $hid === $dune))
         {
             unset(MelOc::$cards[$key]['played']);
