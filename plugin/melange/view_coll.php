@@ -1244,50 +1244,80 @@ function mel_cv_input($in, $control)
         return mel_catv_invalidate($url);
     }
     $lang = mel_catv_lang();
-    if ($control === 'coll_menu')
+    // One dispatch: an item of the map of the screen is its action (coll_<act> of $control), a key its step (the $do of
+    // mel_cv_step) under the same names; a chip of a field opens the panel on it, the chip of the search its dialog.
+    $N = null;
+    $do = '';
+    $field = '';
+    if ($key)
+    {
+        $N = mel_cv_step($v, $S, $k, $lang, $do);
+        $act = $do;
+        if (preg_match('/^chip:(.+)$/D', $do, $m))
+        {
+            if ($m[1] === 'search')
+                $act = 'search_open';
+            else
+                list($act, $field) = array('pick_open', $m[1]);
+        }
+        elseif ($do === 'pick' || $do === 'more')
+            $act = 'pick_open';
+        elseif ($do === 'sort')
+            $act = 'sort_open';
+        elseif ($do === 'search')
+            $act = 'search_open';
+        elseif ($do === '' || $do === 'jump')
+            $act = '';
+    }
+    else
+        $act = substr($control, 5);
+    if ($act === 'menu')
         return mel_cv_menu($url, $S, $v, $lang);
-    if ($control === 'coll_load')
+    if ($act === 'load')
         return $S['fr'] !== '' ? mel_cv_fr_load($url, $S, strval($raw)) : null;
-    if ($control === 'coll_sort_open')
+    if ($act === 'sort_open')
         return mel_cv_sort_menu($url, $S, $raw, $lang);
-    if ($control === 'coll_sort')
+    if ($act === 'sort')
         return mel_cv_sort($url, $S, isset($in->s) && is_string($in->s) ? $in->s : '', $lang);
-    if ($control === 'coll_random')
+    if ($act === 'random')
         return mel_cv_random($v, $lang);
-    if ($control === 'coll_pick')
+    if ($act === 'pick')
         return mel_cv_pick($url, $S, $v, $in, $lang);
-    if ($control === 'coll_pick_open')
-        return mel_cv_pick_open($url, $raw, $v, $lang);
-    if ($control === 'coll_reset')
+    if ($act === 'pick_open')
+        return mel_cv_pick_open($url, $raw, $v, $lang, $field);
+    if ($act === 'reset')
         return mel_cv_reset($url, $S, $lang);
-    if ($control === 'coll_fold')
+    if ($act === 'fold')
         return mel_cv_fold($url, $S, $v, $lang);
-    if (($control === 'coll_search_open' || $control === 'coll_search') && $S['fr'] !== '')
+    if ($act === 'unsearch')
+        return mel_cv_search($url, $S, '', $lang);
+    if ($act === 'search_open' || $act === 'search')
     {
-        mel_log("collection screen: franchise: $control, no search");
-        return null;
-    }
-    if (($control === 'coll_search_open' || $control === 'coll_search') && !$v['total'])
-    {
-        mel_log("collection screen: $control of an empty collection, none");
-        return null;
-    }
-    if ($control === 'coll_search_open')
-        return mel_cv_search_ask($url, $S, $lang);
-    if ($control === 'coll_search' && !(isset($in->q) && is_string($in->q)))
-    {
-        mel_log('collection screen: the search of no field, nothing');
-        return null;
-    }
-    if ($control === 'coll_search')
+        if ($S['fr'] !== '')
+        {
+            mel_log("collection screen: franchise: coll_$act, no search");
+            return null;
+        }
+        if (!$v['total'])
+        {
+            mel_log("collection screen: coll_$act of an empty collection, none");
+            return null;
+        }
+        if ($act === 'search_open')
+            return mel_cv_search_ask($url, $S, $lang);
+        if (!(isset($in->q) && is_string($in->q)))
+        {
+            mel_log('collection screen: the search of no field, nothing');
+            return null;
+        }
         return mel_cv_search($url, $S, $in->q, $lang);
-    $N = mel_cv_step($v, $S, $k, $lang, $do);
-    if ($do === 'close')
+    }
+    if ($act === 'close')
     {
         mel_log('collection screen: back to the catalog');
         return mel_cv_close($url);
     }
-    if ($do === 'enter')
+    if ($act === 'enter')
     {
         $it = $v['items'][$S['at']];
         if (is_string($it) && isset($v['srv'][$it]))
@@ -1302,25 +1332,7 @@ function mel_cv_input($in, $control)
         }
         return mel_disk_enter($v['recs'][$it]['mid'], $lang, 'collection screen');
     }
-    if ($do === 'sort')
-        return mel_cv_sort_menu($url, $S, $raw, $lang);
-    if ($do === 'random')
-        return mel_cv_random($v, $lang);
-    if ($do === 'pick' || $do === 'more')
-        return mel_cv_pick_open($url, $raw, $v, $lang);
-    if (preg_match('/^chip:(.+)$/D', $do, $m))
-    {
-        if ($m[1] === 'search')
-            return mel_cv_search_ask($url, $S, $lang);
-        return mel_cv_pick_open($url, $raw, $v, $lang, $m[1]);
-    }
-    if ($do === 'reset')
-        return mel_cv_reset($url, $S, $lang);
-    if ($do === 'search')
-        return mel_cv_search_ask($url, $S, $lang);
-    if ($do === 'unsearch')
-        return mel_cv_search($url, $S, '', $lang);
-    if ($do !== '' && $do !== 'jump')
+    if ($act !== '')
     {
         mel_log("collection screen: ENTER on the button $do: not yet");
         return null;
