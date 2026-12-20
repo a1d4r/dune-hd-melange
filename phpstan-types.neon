@@ -234,7 +234,7 @@ parameters:
         MelCopy: 'array{svc: string, service: string, url: string, addon: string, addons: list<MelAddon>, raw: array<mixed>}'
         # A release of a file of several, one row (mel_rel_of, mel_twin_row, parse.php): its fields that mel_row_release puts
         # on top, its own trackers.
-        MelRel: 'array{hash: string, cached: bool|null, seeders: int|null, age: float|null, url: string, service: string, addon: string, addons: list<MelAddon>, release_url: string, label: string, pack: float, trackers: list<string>, raw: array<mixed>, copies?: list<MelCopy>, copy?: int}'
+        MelRel: 'array{hash: string, cached: bool|null, seeders: int|null, age: float|null, url: string, service: string, addon: string, addons: list<MelAddon>, release_url: string, label: string, pack: float, trackers: list<string>, raw: array<mixed>, twin_score: int, copies?: list<MelCopy>, copy?: int}'
         # What mel_row_merge compares of a row (mel_merge_key, parse.php).
         MelMergeKey: 'array{svc: string, hash: string, file: string, norm: string, idx: int, size: float, base: string, nk: string, whole: bool}'
         # The state of mel_row_merge over a reply (mel_merge_start, parse.php):
@@ -302,6 +302,7 @@ parameters:
                 copy?: int,
                 releases?: list<MelRel>,
                 release?: int,
+                twin_score?: int,
                 nf_rels?: list<string>,
                 tracks_jr?: bool,
                 tier_why: MelTierWhy|null,

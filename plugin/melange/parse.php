@@ -1083,7 +1083,7 @@ function mel_ts_video($path)
 
 // streamData.service.id of the stream of row $r, '' for none.
 /**
- * @param MelRow $r
+ * @param MelRow|MelRel $r
  * @return string
  */
 function mel_row_svc($r)
@@ -1094,7 +1094,7 @@ function mel_row_svc($r)
 // The copy of the fields of row $r on top: all that its start, the stream
 // check and the screens read of its service.
 /**
- * @param MelRow $r
+ * @param MelRow|MelRel $r
  * @return MelCopy
  */
 function mel_row_copy_of($r)
@@ -1183,6 +1183,26 @@ function mel_row_services($r)
         }
     }
     return $out;
+}
+
+// Row $r for the automatic choice of main Debrid $main (mel_list_state: a list anew after a change of the main one;
+// mel_play: the main one of the page changed since the list): a file of several releases (mel_twin_row) - its release
+// of mel_twin_best ($main) on top (mel_row_release), then the copy of mel_copy_pick (mel_row_pick) as at the parse; a
+// row of one release - its copy as mel_row_pick. The other releases stay in 'releases'.
+/**
+ * @param MelRow $r
+ * @param string $main
+ * @return MelRow
+ */
+function mel_row_pick_auto($r, $main)
+{
+    if (isset($r['releases'], $r['release']) && $r['releases'])
+    {
+        $b = mel_twin_best($r['releases'], $main);
+        if ($b !== $r['release'])
+            $r = mel_row_release($r, $b);
+    }
+    return mel_row_pick($r, $main);
 }
 
 // Copies of a file in one row at most (mel_merge_find): its merge is quadratic in them.
@@ -1974,7 +1994,7 @@ function mel_twin_row($m, $main)
 // Index of the release of $m to play (the owner 06.12.2026): cached on the main Debrid $main first, then cached on
 // another, then not cached (mel_twin_cache); then the one of more data (mel_twin_score); then the first in the reply.
 /**
- * @param non-empty-list<MelRow> $m
+ * @param list<MelRow|MelRel> $m
  * @param string $main
  * @return int
  */
@@ -1997,7 +2017,7 @@ function mel_twin_best($m, $main)
 // How release $x is cached: 2 - on the main Debrid $main (its copy there, as mel_copy_pick picks it to play), 1 - on
 // another service (no main one: on any), 0 - not cached.
 /**
- * @param MelRow $x
+ * @param MelRow|MelRel $x
  * @param string $main
  * @return int
  */
@@ -2009,13 +2029,16 @@ function mel_twin_cache($x, $main)
     return $main !== '' && $cs[mel_copy_pick($cs, $main)]['svc'] === $main ? 2 : 1;
 }
 
-// What row $r tells of its file: audio tracks, the resolution, the source, the picture, the audio badge - one each.
+// What row $r tells of its file: audio tracks, the resolution, the source, the picture, the audio badge - one each;
+// of a release snapshot (mel_row_release_of): its 'twin_score' kept at the parse.
 /**
- * @param MelRow $r
+ * @param MelRow|MelRel $r
  * @return int
  */
 function mel_twin_score($r)
 {
+    if (isset($r['twin_score']))
+        return $r['twin_score'];
     $b = $r['badges'];
     return ($r['tracks'] ? 1 : 0) + ($b['res'] !== '' ? 1 : 0) + ($b['src'] !== '' ? 1 : 0) + ($b['vis'] !== '' ? 1 : 0) +
         ($b['audio'] ? 1 : 0);
@@ -2109,7 +2132,8 @@ function mel_twin_trackers($r)
 }
 
 // The fields of row $r of its release (mel_twin_row): what the start, the stream check, the history and the screens
-// read of it, its services (copies) with them; trackers - its own.
+// read of it, its services (copies) with them; trackers - its own; twin_score - what tells it from the other releases
+// of the file (mel_twin_score) for a choice anew (mel_row_pick_auto).
 /**
  * @param MelRow $r
  * @return MelRel
@@ -2119,7 +2143,7 @@ function mel_row_release_of($r)
     $out = array('hash' => $r['hash'], 'cached' => $r['cached'], 'seeders' => $r['seeders'], 'age' => $r['age'],
         'url' => $r['url'], 'service' => $r['service'], 'addon' => $r['addon'], 'addons' => $r['addons'],
         'release_url' => $r['release_url'], 'label' => $r['label'], 'pack' => $r['pack'], 'trackers' => $r['trackers'],
-        'raw' => $r['raw']);
+        'raw' => $r['raw'], 'twin_score' => mel_twin_score($r));
     if (isset($r['copies'], $r['copy']))
     {
         $out['copies'] = $r['copies'];
@@ -2128,8 +2152,8 @@ function mel_row_release_of($r)
     return $out;
 }
 
-// Row $r with release $i of its releases on top (mel_row_release_of: its fields but the trackers); a row of one release, an
-// index of none: $r as it is.
+// Row $r with release $i of its releases on top (mel_row_release_of: its fields but the trackers and its twin_score); a
+// row of one release, an index of none: $r as it is.
 /**
  * @param MelRow $r
  * @param int $i
@@ -2143,7 +2167,7 @@ function mel_row_release($r, $i)
     unset($r['copies'], $r['copy']);
     foreach ($x as $f => $v)
     {
-        if ($f !== 'trackers')
+        if ($f !== 'trackers' && $f !== 'twin_score')
             $r[$f] = $v;
     }
     $r['release'] = $i;

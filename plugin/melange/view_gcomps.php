@@ -2623,6 +2623,7 @@ function mel_gc_sort($in)
     if (!mel_sort_set($k, $rev))
         mel_log("sort: $tag not saved, this list only");
     $ns = mel_list_state($st['movie'], $st['s'], $st['e'], $st['rows'], $st['lang'], $st['errors']);
+    $ns = mel_list_lp_keep($ns, $st);
     mel_log('sort: ' . mel_sort_tag($st['sort'], $st['sort_rev']) . " -> $tag, " . mel_ep_tag($st) . ', ' .
         count($st['rows']) . ' rows, screen replaced');
     return mel_list_replace(mel_gc_put_cursor($ns, -1, $st));
@@ -2704,6 +2705,7 @@ function mel_gc_main($in)
     }
     Mel::$settings['debrid_main'] = $k;
     $ns = mel_list_state($st['movie'], $st['s'], $st['e'], $st['rows'], $st['lang'], $st['errors']);
+    $ns = mel_list_lp_keep($ns, $st);
     mel_log("debrid main: $was -> $k, " . mel_ep_tag($st) . ', screen replaced');
     $cur = isset($st['gc']) ? mel_gc_row_of(mel_gc_lv($st), $st['gc'][0]) : -1;
     return mel_list_replace(mel_gc_put_cursor($ns, $cur, $st));

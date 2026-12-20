@@ -257,11 +257,22 @@ function mel_play($st, $r, $pos, $ts = null, $lazy = false, $pre = null, $from =
     $mv = $st['movie'];
     $s = $st['s'];
     $e = $st['e'];
+    $keep = Mel::$keep_rel;
+    Mel::$keep_rel = false;
     // A file cached on several services: the copy is chosen now, the main
-    // service may have changed since the list (the page), "Via <service>" may
-    // have been chosen. With $pre the copy is chosen already: a row not cached, or a fallback link.
+    // service may have changed since the list (the page) - the release of a
+    // file of several ones too (mel_row_pick_auto), but not one chosen
+    // explicitly (mel_alt_start: $keep); "Via <service>" may have been
+    // chosen: its release and its copy (mel_via_svc). With $pre the copy is
+    // chosen already: a row not cached, or a fallback link.
     if (!$ts && !$pre)
-        $r = mel_row_pick($r, mel_main_svc($mv, $r));
+    {
+        $via = mel_via_svc($mv, $r);
+        if ($via !== '')
+            $r = mel_row_pick($r, $via);
+        else
+            $r = $keep ? mel_row_pick($r, Mel::$settings['debrid_main']) : mel_row_pick_auto($r, Mel::$settings['debrid_main']);
+    }
     $url = $ts ? $ts['url'] : $r['url'];
     // The playback mode, not aio_mode (MEL_MODE_DEBRID): 'debrid' or 'ts'.
     $mode = $ts ? 'ts' : 'debrid';
@@ -459,6 +470,26 @@ function mel_pf_wrap($a)
     return $a;
 }
 
+// The service of "Via <service>" for row $r of card $mv (Mel::$via) when this release is the chosen one and the row has
+// a copy of that service, '' none (else the main Debrid of the settings, mel_main_svc).
+/**
+ * @param MelMovie $mv
+ * @param MelRow $r
+ * @return string
+ */
+function mel_via_svc($mv, $r)
+{
+    $v = Mel::$via;
+    if (!$v || $v['k'] !== $mv['dune_id'] || $v['hash'] !== mel_row_rel($r))
+        return '';
+    foreach (isset($r['copies']) ? $r['copies'] : array() as $c)
+    {
+        if ($c['svc'] === $v['svc'])
+            return $v['svc'];
+    }
+    return '';
+}
+
 // The service whose copy row $r of card $mv plays: of "Via <service>" of this
 // release (Mel::$via) if the row has a copy of it, else the main Debrid of the settings.
 /**
@@ -468,16 +499,8 @@ function mel_pf_wrap($a)
  */
 function mel_main_svc($mv, $r)
 {
-    $v = Mel::$via;
-    if ($v && $v['k'] === $mv['dune_id'] && $v['hash'] === mel_row_rel($r))
-    {
-        foreach (isset($r['copies']) ? $r['copies'] : array() as $c)
-        {
-            if ($c['svc'] === $v['svc'])
-                return $v['svc'];
-        }
-    }
-    return Mel::$settings['debrid_main'];
+    $svc = mel_via_svc($mv, $r);
+    return $svc !== '' ? $svc : Mel::$settings['debrid_main'];
 }
 
 // Keys of a placeholder another release of the same file may get past (mel_pre_twin): the file
@@ -781,6 +804,7 @@ function mel_kept_start($st, $r, $sel, $pos, $lazy, $pre, $from)
 function mel_alt_start($a, $sel, $in, $row = null)
 {
     $st = $a['st'];
+    Mel::$keep_rel = $row !== null;
     return mel_alt_reply($in, mel_kept_start($st, $row ? $row : $st['rows'][$sel], $sel, $a['pos'], $a['lazy'], null,
         $a['from']));
 }

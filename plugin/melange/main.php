@@ -278,6 +278,11 @@ class Mel
     // (mel_main_svc); a new start from a list or play_action - the main one again.
     /** @var MelVia|null */
     public static $via = null;
+    // The row of the next start chosen explicitly by its release (another release of a file: mel_pre_twin_go,
+    // mel_pre_via; mel_alt_start): mel_play keeps it on top instead of choosing a release anew by the main Debrid
+    // (mel_row_pick_auto). Set for that one start only (mel_alt_start, mel_play).
+    /** @var bool */
+    public static $keep_rel = false;
     // The fallback links of a start refused by the add-on of its row (mel_fb_links: the URLs, in memory only) and how
     // far their checks went, until the check that ends them (a link plays; all refused - the dialog), their cancel or
     // another start (mel_start_new).
@@ -2143,7 +2148,7 @@ function mel_list_state($mv, $s, $e, $rows, $lang, $errors)
     $orig = null;
     foreach ($rows as $i => $r)
     {
-        $rows[$i] = mel_row_pick($r, Mel::$settings['debrid_main']);
+        $rows[$i] = mel_row_pick_auto($r, Mel::$settings['debrid_main']);
         if (!isset($r['voice_langs']))
         {
             $orig = $orig === null ? mel_list_orig($mv) : $orig;
@@ -2153,6 +2158,23 @@ function mel_list_state($mv, $s, $e, $rows, $lang, $errors)
     return array('rid' => mel_rid(), 'movie' => $mv, 's' => $s, 'e' => $e, 'rows' => mel_rows_sort($rows, $sort, $rev),
         'lang' => $lang, 'sort' => $sort, 'sort_rev' => $rev, 'errors' => $errors, 'prof' => Mel::$settings['prof'],
         'lp_prof' => Mel::$settings['lp_prof']);
+}
+
+// List $ns rebuilt from list $st of the same title, episode and profile: the online list of $st goes on with it (its
+// rows, cursor and time of the search), kept only when the pair kept its Lampac profile. One place for the release list
+// anew: the sort and the main Debrid of the list (mel_gc_sort, mel_gc_main), the releases of a source profile
+// (mel_src_releases). The old list's online list itself is not changed.
+/**
+ * @param MelState $ns
+ * @param MelState $st
+ * @return MelState
+ */
+function mel_list_lp_keep($ns, $st)
+{
+    if (isset($st['lp']) && $ns['lp_prof'] === $st['lp_prof'] && $ns['movie'] === $st['movie'] &&
+        $ns['s'] === $st['s'] && $ns['e'] === $st['e'])
+        $ns['lp'] = $st['lp'];
+    return $ns;
 }
 
 // --- play_action of the supplier.
@@ -2170,6 +2192,7 @@ function mel_start_new()
     Mel::$alt = null;
     Mel::$via = null;
     Mel::$fb = null;
+    Mel::$keep_rel = false;
 }
 
 // play_action $in; $hist: the episode of the history (mel_wh_pick) $in asks, null none - the own card (mel_oc_watch,
