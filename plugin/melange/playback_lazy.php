@@ -43,7 +43,23 @@ function mel_lazy_action($pb, $op = '')
             ($here ? ' -> the URL here' : ' -> handle_user_input next'));
         $a = mel_input('next', array('k' => $m[1], 's' => $m[2], 'e' => $m[3], 'h' => $m[4], 'm' => $m[5], 'p' => $prof));
     }
-    return $here && $a[GuiAction::handler_string_id] === PLUGIN_HANDLE_USER_INPUT_ACTION_ID ? mel_lazy_url($pb, $a, $info) : $a;
+    if (!$here || $a[GuiAction::handler_string_id] !== PLUGIN_HANDLE_USER_INPUT_ACTION_ID)
+        return $a;
+    // The rest of the uid of the item of the episode (mel_vod_link): the infoHash of next, the key of the voice of
+    // lp_next, the key of the copy in the link of the disk ('' - no link: E1 of a season after those of the playlist,
+    // an item of no copy; the copy checked there of another key - the uid of another item).
+    $p = $a[GuiAction::params];
+    $c = $p['control_id'];
+    if ($c === 'next')
+        $rest = $p['h'];
+    else if ($c === 'lib_next')
+    {
+        $lib = mel_lib_lazy_parse($pb);
+        $rest = $lib ? $lib[5] : '';
+    }
+    else
+        $rest = $p['key'];
+    return mel_lazy_url($pb, $a, $info, $rest);
 }
 
 // Action $a of a lazy episode (mel_lazy_action): of handle_user_input (next, lp_next, lib_next) - its handler run now
@@ -74,9 +90,10 @@ function mel_lazy_run($a)
  * @param string $pb
  * @param MelAction $a
  * @param bool $info
+ * @param string $rest
  * @return MelAction|MelLazyUrl
  */
-function mel_lazy_url($pb, $a, $info = false)
+function mel_lazy_url($pb, $a, $info = false, $rest = '')
 {
     $t = microtime(true);
     $p = $a[GuiAction::params];
@@ -84,7 +101,7 @@ function mel_lazy_url($pb, $a, $info = false)
     // The season of the playlist playing, of its start (Mel::$playing; before the handler moves it on): E1 of the next
     // season (mel_play_plan) comes with the playlist of its own season, the new vod_play. None (a restart of
     // php_server) - the same. Lampac: a playlist of one season (mel_lpv_ep_play), no such item. The disk: by the key in
-    // the link of the item (mel_lib_lazy_key), not by the season.
+    // the link of the item (mel_lib_lazy_parse), not by the season.
     $season = Mel::$playing ? Mel::$playing['st']['s'] : -1;
     // The playlist playing (Mel::$vod), taken now. The vod_play of the handler not noted (false: mel_vod_note): its URL
     // given drops it, a new start notes it below.
@@ -92,10 +109,6 @@ function mel_lazy_url($pb, $a, $info = false)
     Mel::$vod = false;
     $r = mel_lazy_run($a);
     $c = $p['control_id'];
-    // The rest of the uid of the item of the episode (mel_vod_link): the infoHash "h" of next, the key of the voice
-    // "key" of lp_next, the key of the copy in $pb of lib_next ('' - no link: E1 of a season after those of the
-    // playlist, an item of no copy; the copy checked there of another key - the uid of another item).
-    $rest = $c === 'next' ? $p['h'] : ($c === 'lib_next' ? mel_lib_lazy_key($pb) : $p['key']);
     if ($c === 'next' && intval($p['s']) !== $season)
         $it = $season >= 0 ? 'another season' : 'no playlist known';
     else if ($rest === '')
