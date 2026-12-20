@@ -20,8 +20,10 @@ export const ID = {
   tbBox: "tbbox",
   rdAdd: "rdadd",
   tbAdd: "tbadd",
-  // "Main Debrid" (0.56.0): shown with both keys.
+  // "Main Debrid" (0.56.0): shown with both keys; debridMainWas: the choice as the page came (or the last save that
+  // stayed on it), as rowsWas; posted back the same, the save keeps the stored one (the dialog on the Dune).
   debridMain: "dmain",
+  debridMainWas: "dmw",
   tmdbBox: "tmbox",
   tmdbNote: "tmnote",
   confNone: "anone",
