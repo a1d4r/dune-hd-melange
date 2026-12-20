@@ -110,7 +110,8 @@ function mel_lazy_series($mv, $s, $e, $hash, $list, $mode, $new = false)
 }
 
 // A playlist item of URL $url, linked to the card by $hash ('' - unlinked);
-// $list: in a playlist of several (mel_ser_name).
+// $list: in a playlist of several (mel_ser_name). Linked: recent_uid
+// "aio:<dune id>:<s>:<e>:<hash>" (mel_vod_uid, mel_vod_link), read by history.php (mel_wh_uid).
 /**
  * @param MelMovie $mv
  * @param int $s
@@ -129,9 +130,9 @@ function mel_vod_item($mv, $s, $e, $url, $hash, $list)
     return $hash === '' ? $ser : $ser + mel_vod_link($mv, $s, $e, $hash);
 }
 
-// recent_uid of episode $e of season $s of card $id by $hash (an infoHash, the key of a voice of Lampac). Read back
-// by history.php: mel_wh_pick (the release), mel_wh_progress, mel_wh_series (the progress of the episodes on the own
-// card); mel_lazy_url expects it in the reply of a lazy episode.
+// recent_uid "aio:<dune id>:<s>:<e>:<hash>" of episode $e of season $s of card $id by $hash (an infoHash, the key of
+// a voice of Lampac). Read back by history.php: mel_wh_pick (the release), mel_wh_progress, mel_wh_series (the
+// progress of the episodes on the own card); mel_lazy_url expects it in the reply of a lazy episode.
 // The rest of a uid of ours is one of five, each with a check of its own: <40 hex> an infoHash and nf-<12 hex> a row
 // of none (mel_rel_key_ok, parse.php), lp-<path>-<8 hex> a voice of Lampac (mel_lp_key_parse, lampac.php),
 // lib-<12 hex> a copy of the media library (mel_lib_key_ok, library.php: the uids of playback_lib.php), "m" the mark

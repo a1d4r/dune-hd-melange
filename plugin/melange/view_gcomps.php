@@ -533,19 +533,33 @@ function mel_gc_tail_langs($langs)
     return array_merge($out['flag'], $out['text']);
 }
 
-// The senior service code of $langs (MULTI > DUAL > DUB > ORIG), '' none: the one word of the language column.
+// The senior service code of $langs (MULTI > DUAL > DUB > ORIG), '' none: the one word of the language column. The
+// order is mel_lang_service (parse.php): no list of the service codes here.
 /**
  * @param list<string> $langs
  * @return string
  */
 function mel_gc_service_word($langs)
 {
-    foreach (array('MULTI', 'DUAL', 'DUB', 'ORIG') as $c)
+    foreach (array_keys(mel_lang_service()) as $c)
     {
         if (in_array($c, $langs, true))
             return $c;
     }
     return '';
+}
+
+// Languages of row $r for the language column and the field "Языки" (the owner 11.12.2026): its confirmed ones
+// (mel_row_voice_langs 'ok'), its guessed ones ('q'), and the senior service code of 'langs' (mel_gc_service_word) only
+// when there is neither - one rule for both places -> array(ok, q, word).
+/**
+ * @param MelRow $r
+ * @return array{list<string>, list<string>, string}
+ */
+function mel_gc_row_langs($r)
+{
+    $vl = mel_row_voice_langs($r);
+    return array($vl['ok'], $vl['q'], $vl['ok'] || $vl['q'] ? '' : mel_gc_service_word($r['langs']));
 }
 
 /**
@@ -645,9 +659,9 @@ function mel_gc_plural($lang, $n, $key)
  */
 function mel_gc_lang_items($r, $width)
 {
-    $vl = mel_row_voice_langs($r);
-    $tail = mel_gc_tail_langs($vl['ok']);
-    $q = $vl['q'] ? 'q' : ($vl['ok'] ? '' : strtolower(mel_gc_service_word($r['langs'])));
+    list($ok, $q, $word) = mel_gc_row_langs($r);
+    $tail = mel_gc_tail_langs($ok);
+    $q = $q ? 'q' : strtolower($word);
     $qi = array();
     if ($q !== '')
     {
@@ -657,7 +671,7 @@ function mel_gc_lang_items($r, $width)
     }
     $m = mel_row_subs_mark($r);
     // No mark beside the confirmed voice of its language (the owner 27.11.2026); a guessed one ("?") keeps it.
-    $m = in_array($m, $vl['ok'], true) ? '' : strtolower($m);
+    $m = in_array($m, $ok, true) ? '' : strtolower($m);
     // A plate b2 (k_badge_subs-*); a mark of no picture: none.
     $w = $m !== '' ? MelKit::badges_w(array("subs-$m")) : 0;
     $subs = array();
@@ -1424,11 +1438,11 @@ function mel_gc_field_lines($k, $v, $n, $alone)
  */
 function mel_gc_langs_text($r)
 {
-    $vl = mel_row_voice_langs($r);
-    $out = $vl['ok'];
-    foreach ($vl['q'] as $c)
+    list($ok, $q, $word) = mel_gc_row_langs($r);
+    $out = $ok;
+    foreach ($q as $c)
         $out[] = "$c?";
-    return $out ? implode(', ', $out) : mel_gc_service_word($r['langs']);
+    return $out ? implode(', ', $out) : $word;
 }
 
 // The visible bottom of blocks $blocks (texts) stacked from $top MEL_K_GAP_S apart.

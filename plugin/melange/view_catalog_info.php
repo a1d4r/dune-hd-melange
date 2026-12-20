@@ -67,6 +67,33 @@ function mel_catv_hist_slot()
     return $h;
 }
 
+// The line of block C1 (mel_catv_c1) of tile $t in language $lang: the disk line of a title on the disk
+// (mel_lib_tile_file, mel_lib_disk_line) and the TorrServer line of a tile of its row ($tsr); MelKit::c1_line keeps one
+// of the two (TorrServer first: the panel of a tile of "На TorrServer" as it was). The info panel of the catalog and
+// the panel of a part of a franchise (mel_cv_fr_pane).
+/**
+ * @param MelCatTile $t
+ * @param string $lang
+ * @param MelTsrTile|null $tsr
+ * @param string|null $mid
+ * @param MelPgBadge|null $b
+ * @return array<string, mixed>
+ */
+function mel_catv_c1_over($t, $lang, $tsr, $mid, $b)
+{
+    /** @var MelKitFacts $over */
+    $over = array();
+    $file = $tsr === null && $mid !== null ? mel_lib_tile_file($t, $mid, $b) : null;
+    if ($file)
+        $over['disk'] = mel_lib_disk_line($lang, $file[0], $file[1], 'disk_copies');
+    if ($tsr !== null)
+    {
+        $over['foot'] = mel_tsr_line_text($tsr, $lang);
+        $over['foot_icon'] = MEL_TSR_LINE_ICON;
+    }
+    return MelKit::c1_line($over);
+}
+
 // The facts of block C1 (mel_catv_c1) of tile $t in language $lang with the line of the plates of the disk at its
 // bottom of a title on the disk (mel_lib_tile_file by its movie $mid and badge $b of the history, mel_lib_disk_line;
 // owner 04.12.2026) - the info panel of the catalog and the panel of a part of a franchise (mel_cv_fr_pane); $mid null
@@ -80,9 +107,7 @@ function mel_catv_hist_slot()
  */
 function mel_catv_disk_c1($t, $mid, $b, $lang)
 {
-    $file = $mid !== null ? mel_lib_tile_file($t, $mid, $b) : null;
-    return mel_catv_c1($t, $lang, $file ? array('disk' => mel_lib_disk_line($lang, $file[0], $file[1], 'disk_copies')) :
-        array());
+    return mel_catv_c1($t, $lang, mel_catv_c1_over($t, $lang, null, $mid, $b));
 }
 
 // The places of the block C1 on a wide page (MelKit::page) - of the info panel and of the first screen of the own card
@@ -201,9 +226,8 @@ function mel_catv_info($in)
         $name = $t['name'];
         $sub = $t['englishTitle'];
         // The line of the disk (owner 04.12 and 11.12.2026, B2b) of a title on the disk, the tab "TV" too: not of a tile
-        // of "На TorrServer" (the line of TorrServer in its place, the panel as it was).
-        $d = $tsr ? mel_catv_c1($t, $lang, array('foot' => mel_tsr_line_text($tsr, $lang), 'foot_icon' => MEL_TSR_LINE_ICON))
-            : mel_catv_disk_c1($t, $mid !== '' ? $mid : $disk, $b, $lang);
+        // of "На TorrServer" (the line of TorrServer in its place, the panel as it was; MelKit::c1_line).
+        $d = mel_catv_c1($t, $lang, mel_catv_c1_over($t, $lang, $tsr, $mid !== '' ? $mid : $disk, $b));
     }
     // "Show all" of the row "На диске" (mel_disk_all_type): the name of the row, no listing of it.
     else if ($more || mel_disk_all_type($id) !== null)
