@@ -244,7 +244,8 @@ function mel_ks_w($what)
 //               three);
 //               -s- the bar {id}_bar (bar wait MEL_K_DIALOG_BAR_H high, mel_ks_w bar wide, done share of it);
 //               -s- the live line {id}_live (MEL_K_PX_SECONDARY, text 3: «прошло 25 с»);
-//             -m- the buttons {id}_b0, {id}_b1, … (button, MEL_K_DIALOG_BTN_GAP apart, from the left of the column)
+//             -m- the buttons {id}_b0, {id}_b1, … (button, MEL_K_DIALOG_BTN_GAP apart, from the left of the column; as
+//             wide as the column: those that do not fit on the next row, -s- under)
 //             -l- the detail {id}_detail (MEL_K_PX_CAPTION, text 3, from the left of the column: «Код ошибки
 //             плеера: 99»). The gaps as named are those of a full column: under a text a gap is a step less than
 //             under the bar or the buttons (the live line under a text -xs-, the buttons under the bar -l-, the detail
@@ -313,8 +314,29 @@ function mel_ks_screen($v)
             : '', isset($b['state']) ? (string) $b['state'] : ''));
     if ($items)
     {
-        $cg[] = MelKit::under(end($col), 'l');
-        $col[] = MelKit::row($items, MEL_K_DIALOG_BTN_GAP, 'ks buttons');
+        // As the rows of a window (MelKit::frame): the buttons that fit the column on a row, the rest on the next.
+        $room = mel_ks_w('col');
+        $rows = array(array());
+        $at = 0;
+        foreach ($items as $it)
+        {
+            $w = $it['x1'] - $it['x0'];
+            $j = count($rows) - 1;
+            if ($rows[$j] && $at + $w > $room)
+            {
+                $rows[++$j] = array();
+                $at = 0;
+            }
+            $rows[$j][] = $it;
+            $at += $w + MEL_K_DIALOG_BTN_GAP;
+        }
+        if (count($rows) > 1)
+            MelKit::once('page buttons wide', 'kit: error screen: buttons wider than the column, ' . count($rows) . ' lines');
+        foreach ($rows as $j => $r)
+        {
+            $cg[] = MelKit::under(end($col), $j ? 's' : 'l');
+            $col[] = MelKit::row($r, MEL_K_DIALOG_BTN_GAP, $j ? 'ks buttons ' . ($j + 1) : 'ks buttons');
+        }
     }
     if ($str['detail'] !== '')
     {

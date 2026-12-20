@@ -517,7 +517,7 @@ function mel_lpv_flt_seen($v)
     return $out ? $out : $v['flt'];
 }
 
-// The row of the tabs of the online list $st, lines $L, MEL_GC_LW wide (mel_gc_tabs_line; MelKit::tabs in its group
+// The row of the tabs of the online list $st, lines $L, mel_gc_lw() wide (mel_gc_tabs_line; MelKit::tabs in its group
 // MEL_GC_TABS), in the order of the colour keys, each as its dot and its label, the one that is on on its plate: the
 // filter, "Озвучка: все" or "Озвучка: LostFilm +2" (on), always with the chevron down - it opens a list (no voice in
 // the list: none); the green key, "Свернуть все" (mel_lpv_fold_word), an action with no state (no balancer of 2 rows:
@@ -536,10 +536,9 @@ function mel_lpv_tabs($st, $L)
     $v = $st['lp'];
     $lang = mel_gc_lang($st);
     $keys = mel_gc_color_keys();
-    // What the name of the source takes with its icon (mel_gc_from), the gap before it.
-    $from = mel_src_in_menu() ? mel_src_name(mel_src_now($st)) : '';
-    $room = MEL_GC_LW - ($from === '' ? 0 :
-        min(300, MEL_K_ICON_SORT + MEL_K_KEY_DOT_GAP + MelKit::w($from, MEL_K_PX_ROW)) + MEL_K_HINT_GAP);
+    // What the name of the source takes with its icon (mel_gc_from_w), the gap before it.
+    $sw = mel_gc_from_w($st);
+    $room = mel_gc_lw() - ($sw > 0 ? $sw + MEL_K_HINT_GAP : 0);
     $flt = mel_lpv_can($st, $L, 'red', 'tab');
     $green = mel_lpv_can($st, $L, 'green', 'tab');
     $yellow = mel_lpv_can($st, $L, 'yellow', 'tab');
@@ -574,7 +573,7 @@ function mel_lpv_tabs($st, $L)
         $nw = max(80, $nw - $over);
     }
     $t = $tabs ? $t : null;
-    $src = mel_gc_from($st, MEL_GC_LW - ($t !== null ? $t['x1'] - $t['x0'] + MEL_K_HINT_GAP : 0));
+    $src = mel_gc_from($st, mel_gc_lw() - ($t !== null ? $t['x1'] - $t['x0'] + MEL_K_HINT_GAP : 0));
     return mel_gc_tabs_line($t, $src !== null ? array($src) : array());
 }
 
@@ -1360,7 +1359,7 @@ function mel_lpv_screen($st, $L)
     if ($timer)
         $acts[GUI_EVENT_TIMER] = mel_input('lp_eps', array('rid' => $rid), MEL_WAIT_DELAY);
     $hint[] = array('k_icon_menu', $tt['actions']);
-    return array($acts, $hint, $timer);
+    return array(mel_egg_acts($acts), $hint, $timer);
 }
 
 // get_folder_view of the online list of $st (lp_on).

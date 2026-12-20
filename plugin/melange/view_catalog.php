@@ -1390,10 +1390,10 @@ function mel_catv_actions($from)
     $info = mel_input('cat_info');
     // As the sample proven on the device: no timeout and no dialog on a focus move.
     $info[GuiAction::data] = null;
-    return array(
+    return mel_egg_acts(array(
         GUI_EVENT_KEY_ENTER => mel_input('cat_enter', $p, MEL_CARD_DELAY),
         GUI_EVENT_KEY_POPUP_MENU => mel_input('cat_menu', $p),
-        GUI_EVENT_PLUGIN_ROWS_INFO_UPDATE => $info) + mel_egg_acts();
+        GUI_EVENT_PLUGIN_ROWS_INFO_UPDATE => $info));
 }
 
 // The tab of the strip of a screen $from: of a main screen its type (mel_catv_tab), of the tab "Подборки" 'folders'; '':
@@ -2467,9 +2467,9 @@ function mel_catv_list_pane($range, $from, $icon, $bg)
                 ViewItemParams::icon_path => MEL_CATV_ICONS . 'no_movie_poster.png'),
             PluginRegularFolderView::async_icon_loading => true,
             PluginRegularFolderView::async_icon_loading_interrupt_enabled => true,
-            PluginRegularFolderView::actions => array(
+            PluginRegularFolderView::actions => mel_egg_acts(array(
                 GUI_EVENT_KEY_ENTER => mel_input('cat_enter', $p, MEL_CARD_DELAY),
-                GUI_EVENT_KEY_POPUP_MENU => mel_input('cat_menu', $p)) + mel_egg_acts(),
+                GUI_EVENT_KEY_POPUP_MENU => mel_input('cat_menu', $p))),
             PluginRegularFolderView::initial_range => $range));
 }
 
