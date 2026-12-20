@@ -1128,7 +1128,8 @@ function mel_cgi_log_send_box()
 // "Saved", a string - its line in place of it (mel_cgi_saved_on_dune); $imported:
 // after the import of a file (a=import), its line in #msg (2: and that the
 // link of the file was not written); $rows: with $saved,
-// the rows of the catalog changed (mel_cgi_rows_later).
+// the rows of the catalog changed (mel_cgi_rows_later); $update: the line of
+// the config done on its server after $saved ('' - none).
 // The page (0.43.0): the radios of watch and no_torrents, then the screens, #home
 // last - the CSS shows the one of the address (#src...), else #home, the fields
 // of the answer chosen and, with "Без торрентов" in effect, #home without the
@@ -1137,7 +1138,7 @@ function mel_cgi_log_send_box()
 // number, #srx - "Скрыть" of the results of a save). The page is the editor of a source (v2, lib/profiles.php): its
 // block on #src, its line on #cfg and #voices with two sources or more. Errors without the script: in #msg, each with a link to the screen of its field, the field
 // aria-invalid.
-function mel_cgi_form($t, $v, $errors, $saved, $imported = 0, $rows = false)
+function mel_cgi_form($t, $v, $errors, $saved, $imported = 0, $rows = false, $update = '')
 {
     $scr = mel_cgi_screens();
     $msg = '';
@@ -1151,6 +1152,8 @@ function mel_cgi_form($t, $v, $errors, $saved, $imported = 0, $rows = false)
     }
     if ($saved)
         $msg .= '<p class="ok">' . ($saved === true ? mel_cgi_saved() : $saved) . '</p>';
+    if ($update !== '')
+        $msg .= '<p class="ok">' . mel_cgi_h($update) . '</p>';
     if ($saved && $rows)
         $msg .= '<p class="ok">' . mel_cgi_rows_later() . '</p>';
     if ($imported)

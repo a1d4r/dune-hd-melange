@@ -67,12 +67,12 @@ export function setupSave(page: Page, api: Api, lock: Lock, aio: Aio, marks: Mar
         if (sync.profiles && profiles) profiles.update(sync.profiles);
       } else if (result.kind !== "http") setLine(line, "err", texts[failed]);
       else setLine(line, "err", failureText(texts, result));
-      if (result.kind !== "data" || !result.data.ok) {
-        // The keys not written: those in "held" of its answer, all of them with no answer.
-        const notWritten = result.kind === "data" ? result.data.held : Object.keys(heldKeys);
-        const kept = Object.keys(heldKeys).filter((name) => notWritten.indexOf(name) >= 0).length;
+      // The keys not written: those in "held" of its answer (whatever ok is), all of them with no answer. The line on
+      // the Dune says so; the line of the server follows its ok.
+      const notWritten = result.kind === "data" ? result.data.held : Object.keys(heldKeys);
+      const kept = Object.keys(heldKeys).filter((name) => notWritten.indexOf(name) >= 0).length;
+      if (result.kind !== "data" || !result.data.ok || kept)
         savedLine.textContent = kept > 1 ? texts.savedOnDuneKeys : kept ? texts.savedOnDuneKey : texts.savedOnDune;
-      }
       const before = templates.map((name) => checkedValue(form, name));
       aio.render();
       // The template of the config found (a mark "none" no more) is no change either; the rest typed meanwhile is.
@@ -117,10 +117,17 @@ export function setupSave(page: Page, api: Api, lock: Lock, aio: Aio, marks: Mar
     home.saved();
     // Staying on the page: what is saved is not a change any more; typed while it went still is, the keys held too.
     bar.rebase(moveTsUserinfo(posted), held);
-    // The rows posted are now those the page came with: posted back unchanged, the next save keeps the stored ones.
-    byId<HTMLInputElement>(doc, ID.rowsWas).value = posted.cat_rows ?? "";
-    const topmenuWas = doc.getElementById(ID.topmenuWas) as HTMLInputElement | null;
-    if (topmenuWas && posted.topmenu !== undefined) topmenuWas.value = posted.topmenu;
+    // The rows, the top menu and "Main Debrid" posted are now those the page came with: posted back unchanged, the
+    // next save keeps the stored ones.
+    const was: [string, string | undefined][] = [
+      [ID.rowsWas, posted.cat_rows ?? ""],
+      [ID.topmenuWas, posted.topmenu],
+      [ID.debridMainWas, posted.debrid_main],
+    ];
+    for (const [id, value] of was) {
+      const field = doc.getElementById(id) as HTMLInputElement | null;
+      if (field && value !== undefined) field.value = value;
+    }
     const savedLine = addLine(results(), "ok", texts.saved);
     if (answer.rows) addLine(results(), "ok", texts.rowsLater);
     for (const note of answer.notes) addLine(results(), note.level === "ok" ? "ok" : "warn", note.msg);
