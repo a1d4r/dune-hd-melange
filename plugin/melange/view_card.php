@@ -562,8 +562,9 @@ function mel_oc_eps_sum()
 // mel_oc_new_key) from memory; none there (php_server restarted): made from the meta of the id anew (its tile, the
 // rating of Kinopoisk of the card of the Dune), kept under the same key (so noted, mel_oc_keep), the keys of the first
 // screens of the title noted with it (mel_oc_key_mark: "<type>:<id>" and, of a key of a pair, the key without
-// ":s<hex>", "<type>:<id>:d<movie_id>"): those screens may be in the stack too. null: a bad key, no meta - nothing
-// noted then (a key of no title would put out those of the screens in the stack). A key of a screen opened by the pair
+// ":s<hex>", "<type>:<id>:d<movie_id>"): those screens may be in the stack too. null: a bad key, no meta - the keys of the
+// title noted as seen when the meta failed (not "notfound": its screen may still be in the stack); a key of no title or
+// a "notfound" reply notes nothing. A key of a screen opened by the pair
 // of a card of the Dune (mel_oc_key_dune): by that pair (mel_oc_pair_meta: the tile, the IMDb of the card as at its
 // ENTER), by_dune; the series not taken by it now, or another title of it now (the pair changed since: neither its id
 // nor its TMDB that of the key - a key of the TMDB of a card opened with no meta, its meta of an IMDb now, is of the same
@@ -582,17 +583,31 @@ function mel_oc_get($key)
     $t = mel_oc_id_tile($m[1], $m[2]);
     $dune = mel_oc_key_dune($key);
     $p = $t && $dune !== '' ? mel_oc_pair_meta($t, $dune) : null;
+    $why = '';
     if ($p)
-        $card = $p['why'] === '' && (mel_cm_id($p['tile']) === $m[2] || "tmdb:{$p['tile']['_tmdbId']}" === $m[2]) ?
+    {
+        $why = $p['why'];
+        $card = $why === '' && (mel_cm_id($p['tile']) === $m[2] || "tmdb:{$p['tile']['_tmdbId']}" === $m[2]) ?
             mel_oc_build($key, $p['tile'], $p['g']['meta'], mel_card_id_known($dune), mel_catv_lang()) : null;
+    }
     else
     {
         $r = $t ? mel_oc_of_meta($key, $t, $dune) : null;
         $card = $r ? $r['card'] : null;
+        $why = $r ? $r['err'] : '';
     }
     if (!$card)
     {
         mel_log("card: own $key not in memory, no meta: outdated");
+        // The screen is in the stack still: the meta failed (not a "not found" reply) - the keys of the title noted,
+        // so the next screen of it takes a key of its own (mel_oc_new_key), as after the card made anew.
+        if ($why !== '' && $why !== 'notfound')
+        {
+            mel_oc_key_mark($base);
+            $first = strval(preg_replace('/(?:' . MEL_OC_SUF_RE . ')$/D', '', $key));
+            if ($first !== $base)
+                mel_oc_key_mark($first);
+        }
         return null;
     }
     mel_oc_key_mark($base);
@@ -1527,7 +1542,8 @@ function mel_oc_watch_from($c, $ep, $x, $src, $to = null, $scr = null)
 // (as mel_oc_of_meta), the meta failed - that of the card in memory (not to lose its name), none - as it is.
 // $fresh: the card a screen opened now would have (mel_dl_card_of; mel_lib_win_card looks for the copies by it before
 // it takes a key) - of the meta asked now (mel_cm_get), not of the card in memory: its meta may be an older one (an
-// episode not there yet); the meta failed - the card in memory, as mel_dl_card_of takes it. $g: the meta asked already
+// episode not there yet); the meta failed - the card in memory, as mel_dl_card_of takes it (a meta without its tile is
+// no meta: err "tile", as mel_oc_of_meta). $g: the meta asked already
 // (mel_oc_pair_meta), as mel_cm_get gives it - the card of it, not that in memory (of whatever way in, of the same id);
 // failed - that in memory with its meta, else one made of none. $by_dune: what opens it is of the Dune ID $dune (the
 // tiles of the rows «На диске» and "Continue", mel_oc_tile_watch) - the card by_dune (mel_oc_start), else not, that in
@@ -1555,6 +1571,9 @@ function mel_oc_no_screen($tile, $lang, $dune = '', $fresh = false, $by_dune = f
         return array($old, true, $g ? $g['err'] : '');
     if (!$g)
         $g = mel_cm_get($tile);
+    // Meta without its tile (no name): no meta, as mel_oc_of_meta.
+    if ($g['meta'] && !$g['meta']['tile'])
+        $g = array('err' => 'tile', 'meta' => null);
     if ($fresh && $old && !$g['meta'])
         return array($old, true, $g['err']);
     if ($tile['name'] === '')
@@ -1946,13 +1965,9 @@ function mel_oc_src($key, $c, $l, $in)
  */
 function mel_oc_again($c, $l, $in)
 {
-    $src = '';
-    if (mel_catv_in($in, 'p') !== '')
-    {
-        list($src, $err) = mel_src_watch_pick($in, $c['ui']);
-        if ($src === '' || $err)
-            return $err;
-    }
+    list($src, $stop, $err) = mel_src_watch_opt($in, $c['ui']);
+    if ($stop)
+        return $err;
     $q = intval(mel_catv_in($in, 'q'));
     $e = intval(mel_catv_in($in, 'e'));
     $ep = $l['ep'] && $l['ep']['q'] === $q && $l['ep']['e'] === $e ? $l['ep'] : null;
@@ -1995,13 +2010,9 @@ function mel_oc_down_src($c, $in)
  */
 function mel_oc_anyway($key, $c, $l, $in)
 {
-    $src = '';
-    if (mel_catv_in($in, 'p') !== '')
-    {
-        list($src, $err) = mel_src_watch_pick($in, $c['ui']);
-        if ($src === '' || $err)
-            return $err;
-    }
+    list($src, $stop, $err) = mel_src_watch_opt($in, $c['ui']);
+    if ($stop)
+        return $err;
     $s = mel_catv_in($in, 's');
     $e = mel_catv_in($in, 'e');
     // No s is no season 0 (the specials).
