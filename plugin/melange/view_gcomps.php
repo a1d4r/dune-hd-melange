@@ -2317,8 +2317,30 @@ function mel_gc_tabs_line($tabs, $right)
         MelKit::spring()), $right), MEL_K_HINT_GAP, 'tabs row', array('w' => mel_gc_lw()));
 }
 
-// The name of the source of list $st after its icon (two ready profiles or more, sources.php: mel_src_name), in $room
-// at most, 300 px at most (less than a few letters: none, null) - the right of the row of the tabs (mel_gc_tabs_row).
+// The name of the source of list $st over its lists (two ready profiles or more, sources.php: mel_src_name), '' none.
+/**
+ * @param MelState $st
+ * @return string
+ */
+function mel_gc_from_name($st)
+{
+    return mel_src_in_menu() ? mel_src_name(mel_src_now($st)) : '';
+}
+
+// The width the name of the source of list $st takes with its icon (mel_gc_from), 300 px at most; 0 none. The row of
+// the tabs (mel_lpv_tabs) leaves it that and -MEL_K_HINT_GAP-.
+/**
+ * @param MelState $st
+ * @return int
+ */
+function mel_gc_from_w($st)
+{
+    $from = mel_gc_from_name($st);
+    return $from === '' ? 0 : min(300, MEL_K_ICON_SORT + MEL_K_KEY_DOT_GAP + MelKit::w($from, MEL_K_PX_ROW));
+}
+
+// The name of the source of list $st after its icon (mel_gc_from_name), in $room at most, 300 px at most (less than a
+// few letters: none, null) - the right of the row of the tabs (mel_gc_tabs_row).
 /**
  * @param MelState $st
  * @param int $room
@@ -2326,7 +2348,7 @@ function mel_gc_tabs_line($tabs, $right)
  */
 function mel_gc_from($st, $room)
 {
-    $from = mel_src_in_menu() ? mel_src_name(mel_src_now($st)) : '';
+    $from = mel_gc_from_name($st);
     $room = min(300, $room);
     if ($from === '' || $room < 80)
         return null;

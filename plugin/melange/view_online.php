@@ -536,10 +536,9 @@ function mel_lpv_tabs($st, $L)
     $v = $st['lp'];
     $lang = mel_gc_lang($st);
     $keys = mel_gc_color_keys();
-    // What the name of the source takes with its icon (mel_gc_from), the gap before it.
-    $from = mel_src_in_menu() ? mel_src_name(mel_src_now($st)) : '';
-    $room = mel_gc_lw() - ($from === '' ? 0 :
-        min(300, MEL_K_ICON_SORT + MEL_K_KEY_DOT_GAP + MelKit::w($from, MEL_K_PX_ROW)) + MEL_K_HINT_GAP);
+    // What the name of the source takes with its icon (mel_gc_from_w), the gap before it.
+    $sw = mel_gc_from_w($st);
+    $room = mel_gc_lw() - ($sw > 0 ? $sw + MEL_K_HINT_GAP : 0);
     $flt = mel_lpv_can($st, $L, 'red', 'tab');
     $green = mel_lpv_can($st, $L, 'green', 'tab');
     $yellow = mel_lpv_can($st, $L, 'yellow', 'tab');
