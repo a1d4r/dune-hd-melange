@@ -248,7 +248,7 @@ function mel_play_plan($seasons, $s, $others, $sp = array())
 // for the start by "Via <service>" of that dialog (mel_pre_failed). $keep: the
 // release chosen explicitly (mel_alt_start: another release of the file, Via):
 // mel_play_pick keeps it on top instead of choosing a release anew by the main Debrid.
-// To the shell only as a reply of handle_user_input: mel_pf_check wraps it in pf_check where the shell needs it (main.php call_plugin).
+// To the shell only as a reply of handle_user_input: mel_pf_reply wraps it in pf_check where the shell needs it (main.php call_plugin).
 /**
  * @param MelState $st
  * @param MelRow $r
@@ -446,7 +446,7 @@ function mel_place($st, $key)
  * @param mixed $a
  * @return mixed
  */
-function mel_pf_check($a)
+function mel_pf_reply($a)
 {
     $r = mel_fw_r();
     if (!is_array($a) || $r <= 0 || $r > MEL_FW_PF_CHECK_MAX_R || !class_exists('RunBuiltinActionData'))
