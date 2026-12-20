@@ -503,7 +503,7 @@ function mel_mlv_grid_item($item, $t, $info, $lang)
 // of mel_cpm_local; net: the part of the line of the log ", N asked, M got..." or '').
 /**
  * @param array{string, string}|null $sc
- * @param float $start
+ * @param float $start the start of the budget, mel_now()
  * @param bool $rows_ok
  * @return array{mem: int, disk: int, net: string}
  */
@@ -538,7 +538,7 @@ function mel_mlv_open_meta($sc, $start, $rows_ok)
  */
 function mel_mlv_view($url, $sel_state)
 {
-    $start = microtime(true);
+    $start = mel_now();
     $lang = mel_catv_lang();
     MelCat::$lang = $lang;
     MelMlv::$opened[$url] = true;
@@ -559,7 +559,7 @@ function mel_mlv_view($url, $sel_state)
         $why = $ms ? ", timer in $ms ms" : ', no timer: ' . (MelMlv::$ticks >= MEL_MLV_TICK_MAX ? 'limit' : mel_mlv_why());
     mel_log(sprintf('%s: screen%s%s: %d tiles, %d of rows in memory, %d of rows on the disk%s, %d with no meta, %.0f ms%s',
         mel_mlv_who($sc), $sc && $sc[1] !== '' ? " of {$sc[1]}" : '', $anew ? ' anew' : '', count($cells), $meta['mem'],
-        $meta['disk'], $meta['net'], count(MelMlv::$miss), (microtime(true) - $start) * 1000, $why));
+        $meta['disk'], $meta['net'], count(MelMlv::$miss), (mel_now() - $start) * 1000, $why));
     $items = array();
     foreach ($cells as $c)
         $items[] = $c['item'];
