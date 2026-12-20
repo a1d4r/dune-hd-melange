@@ -1012,7 +1012,7 @@ function mel_info_copy($c)
  * @param mixed $v
  * @return mixed
  */
-function mel_info_field($k, $v)
+function mel_info_dump_field($k, $v)
 {
     if ($k === 'copies' && is_array($v))
     {
@@ -1067,7 +1067,7 @@ function mel_info_blocks($st, $n, $vs)
         // The copies of a file cached on several services: their streams
         // whole are too long; that of the copy on top is the AIOStreams block.
         // So the releases of a file of several (mel_twin_row), their copies too.
-        $dv = $k === 'copies' || $k === 'releases' ? mel_info_field($k, $v) : $v;
+        $dv = $k === 'copies' || $k === 'releases' ? mel_info_dump_field($k, $v) : $v;
         if (($k === 'size' || $k === 'pack') && $v > 0)
             $dv = mel_size_str($v, $lang) . ' (' . mel_info_scalar($v) . ')';
         else if ($k === 'rate' && $v > 0)
