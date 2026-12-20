@@ -152,7 +152,7 @@ export const TEXT_KEYS = [
   "speedYaCut",
   // The line of a test on #speed when the Dune did not answer (its screen says why: failureText).
   "speedNoDune",
-  // The tests of TorBox and Real-Debrid (speedsrv.ts). The line of Yandex in them (%s: speedMbps); a server not loading,
+  // The tests of TorBox and Real-Debrid (tb.ts, rd.ts). The line of Yandex in them (%s: speedMbps); a server not loading,
   // not responding.
   "speedNetOf",
   "speedCut",

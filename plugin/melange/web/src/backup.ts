@@ -1,7 +1,8 @@
 // The backup of the settings (#bak): "Save to a file" is a link of PHP (a=export, an attachment). "Load from a file"
 // reads the file here (FileReader: no upload, $_FILES is not proven on the Dune), asks, posts its text (a=import) and
 // opens the page again with the values imported - by the link of the file if it holds another one (web_token, 0.51.0).
-// No FileReader: the box stays hidden. "Load from a file" waits while a speed test goes (testing): the page goes anew.
+// No FileReader: the box stays hidden. "Load from a file" waits while a speed test goes (testing): the page goes anew
+// (at once, or after the test).
 
 import { type Api, importBody, isObject } from "./api";
 import { byId, DATA, ID, type Page } from "./dom";
@@ -52,8 +53,9 @@ export function setupBackup(page: Page, api: Api, lock: Lock, testing: () => boo
       if (result.kind !== "data") return fail(failureText(texts, result));
       const answer = result.data;
       if (!answer.ok) return fail(answer.msg);
-      // Written: the page again (by the link of the file if it was written); the button stays busy till it goes.
-      location.replace(answer.next);
+      // Written: the page again (by the link of the file if it was written) - after a speed test that goes; the button
+      // stays busy till it goes.
+      lock.replace(answer.next, testing);
     });
   }
   button.addEventListener("click", () => {

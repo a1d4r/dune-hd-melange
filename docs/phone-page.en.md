@@ -34,7 +34,7 @@ The test shows how fast the Dune downloads from the internet and from TorBox and
 
    <img src="../screenshots/phone-speed-en.jpg" alt="Internet speed screen: The test runs on the Dune, below it the tests Yandex Internetometer, TorBox and Real-Debrid" width="300">
 
-2. Press "Check" ("Check servers" for TorBox) and wait for the result.
+2. Press "Check" ("Check servers" for TorBox) and wait for the result. While the test is running, you can't change sources or load a settings copy: their links and buttons are gray.
 
    If you've entered a TorBox key, "Choose this server" sets the fastest server in your account right away. If you've entered a Real-Debrid key, the server your account downloads through is marked "current".
 

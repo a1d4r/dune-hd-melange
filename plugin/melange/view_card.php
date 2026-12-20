@@ -294,7 +294,7 @@ function mel_oc_pair_meta($t, $dune)
         $own = $t['_tmdbId'] === '' || $t['_tmdbId'] === $tmdb || $tmdb === '';
         $tile = $own ? $t : $q;
         $tile['type'] = 'series';
-        $tile['imdb_id'] = $tmdb === '' || ($own && mel_oc_pair_imdb_ok($imdb, $tmdb)) ? $imdb : '';
+        $tile['imdb_id'] = $tmdb === '' || ($own && mel_oc_pair_imdb_ok($imdb, $tmdb, 'series') !== false) ? $imdb : '';
         $tile['_tmdbId'] = $tmdb !== '' ? $tmdb : $tile['_tmdbId'];
         if ($tile['name'] === '')
             $tile = mel_oc_dune_named($tile, $dune);
@@ -309,27 +309,40 @@ function mel_oc_pair_meta($t, $dune)
     return array('tile' => $tile, 'g' => array('err' => '', 'meta' => $m), 'why' => '', 'late' => $late);
 }
 
-// IMDb $imdb of a pair of TMDB $tmdb taken for the own card with no meta (mel_oc_pair_meta; review 18.12.2026, R1: the
-// releases and "Смотреть" by it, as before 17.12.2026): one the meta by that TMDB had not is dropped of the pair already
-// (imdb_no, mel_pg_link_meta), one not asked by it yet (the bug of 0.83.0: the IMDb of an anthology) - not when a tile
-// of it known with no request (mel_cm_mem_ids, mel_cpm_tile, the card of it in memory, mel_oc_title) is of another
-// TMDB.
+// IMDb $imdb of a pair of a title of type $type of TMDB $tmdb ('' none) taken (review 18.12.2026, R1: the releases and
+// "Смотреть" by it, as before 17.12.2026; mel_oc_pair_meta, mel_movie_pair): one the meta by that TMDB had not is dropped
+// of the pair already (imdb_no, mel_pg_link_meta), one not asked by it yet (the bug of 0.83.0: the IMDb of an anthology)
+// - not when a tile of it known with no request is of another TMDB. The tile known: of that IMDb (mel_cpm_mem_noread:
+// the meta or a row in memory; cp_meta.json, mel_cpm_tile; the card of it in memory, mel_oc_title), else of that TMDB
+// with that IMDb (kept under "<type>:tmdb:<id>": opened by the pair, mel_cpm_of_card). -> false: not taken (no IMDb, its
+// tile of another TMDB); null: taken, no tile known; else taken, the tile known (of that TMDB or of none).
 /**
  * @param string $imdb
  * @param string $tmdb
- * @return bool
+ * @param string $type
+ * @return MelCatTile|false|null
  */
-function mel_oc_pair_imdb_ok($imdb, $tmdb)
+function mel_oc_pair_imdb_ok($imdb, $tmdb, $type)
 {
     if ($imdb === '')
         return false;
-    $k = mel_cm_mem_ids('series', $imdb, '');
-    if (!$k)
-        $k = mel_cpm_tile('series', $imdb, '');
-    $c = $k ? null : mel_oc_title("series:$imdb");
-    if ($c)
-        $k = $c['tile'];
-    return !$k || $k['_tmdbId'] === '' || $k['_tmdbId'] === $tmdb;
+    foreach (array(array($imdb, ''), array('', $tmdb)) as $ids)
+    {
+        list($i, $tm) = $ids;
+        if ($i === '' && $tm === '')
+            continue;
+        $k = mel_cpm_mem_noread($type, $i, $tm);
+        if (!$k)
+            $k = mel_cpm_tile($type, $i, $tm);
+        $c = $k ? null : mel_oc_title("$type:" . ($i !== '' ? $i : "tmdb:$tm"));
+        if ($c)
+            $k = $c['tile'];
+        if ($k && $i !== '')
+            return $tmdb === '' || $k['_tmdbId'] === '' || $k['_tmdbId'] === $tmdb ? $k : false;
+        if ($k && $k['imdb_id'] === $imdb)
+            return $k;
+    }
+    return null;
 }
 
 // Tile $tile of no name of card $dune of the Dune (mel_oc_pair_meta with no meta; review 18.12.2026, R5) with the name

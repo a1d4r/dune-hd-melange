@@ -482,7 +482,8 @@ function mel_movie($in)
     if (preg_match('/^[0-9]{1,10}$/D', $tmdb))
         $mv['tmdb'] = $tmdb;
     // An IMDb the catalog matched (TMDB knows none; owner 21.11.2026): the releases by that TMDB (mel_rel_id). Only of a
-    // list of Melange (aio_rel_tmdb: the own card, mel_oc_watch_in); a card of the Dune - by IMDb.
+    // list of Melange (aio_rel_tmdb: the own card, mel_oc_watch_in); a card of the Dune - by IMDb (of its pair: as
+    // mel_movie_pair says).
     if ($mv['imdb'] !== '' && isset($mv['tmdb']) && isset($m['aio_rel_tmdb']) && $m['aio_rel_tmdb'] === true)
     {
         $mv['rel_tmdb'] = true;
@@ -495,7 +496,52 @@ function mel_movie($in)
     // specials out (mel_play, mel_flip_ep), own_card (mel_oc_watch: its lists, the online one too, have no "Выбрать
     // серию") and the English title of its tile (mel_oc_watch_in).
     $mv['cin'] = array();
+    // A card of the Dune of no IMDb: that of its pair (mel_movie_pair).
+    if ($mv['imdb'] === '' && $mv['dune_id'] !== '' && !(isset($m['aio_own_card']) && $m['aio_own_card'] === true))
+        $mv = mel_movie_pair($mv);
     return mel_movie_opt($m, 'aio_', 'aio_en_title', $mv, true);
+}
+
+// Card $mv of the Dune with no IMDb in movie_str (TMDB knows none: "Continue watching" of the shell) -> its IMDb that of
+// the pair of the card (links.php: the title opened in Melange: its own card, its meta, a tile, the supplier), no request
+// (owner 20.12.2026: not tmdb:, its text search finds other titles). Not taken: imdb_no (the meta of the TMDB of the
+// pair had another one: a part of an anthology), a pair of another title (its TMDB, tmdbtv of a series, tmdb of a movie,
+// not that of movie_str, or its type another one), a tile of that IMDb known of another TMDB (mel_oc_pair_imdb_ok, R1);
+// no pair - none, as before. An IMDb the catalog matched (rel_tmdb, mel_rel_id) as the own card with no meta has it
+// (mel_oc_watch_in, mel_cat_rel_tmdb): of the tile mel_oc_pair_imdb_ok finds, of the TMDB of movie_str. No tile - by the
+// IMDb: one of a pair of no imdb_id in movie_str is nearly always of the catalog of Melange, and the server gives such
+// titles the id tt now, so their own card goes by tt too; none in the window of the sync is better than the releases
+// of other titles by tmdb:.
+/**
+ * @param MelMovie $mv
+ * @return MelMovie
+ */
+function mel_movie_pair($mv)
+{
+    $type = $mv['series'] ? 'series' : 'movie';
+    $links = mel_pg_links();
+    $l = isset($links[$mv['dune_id']]) ? $links[$mv['dune_id']] : array();
+    unset($links);
+    $imdb = isset($l['imdb']) ? $l['imdb'] : '';
+    if ($imdb === '')
+        return $mv;
+    $tmdb = isset($mv['tmdb']) ? $mv['tmdb'] : '';
+    $lt = $mv['series'] ? 'tmdbtv' : 'tmdb';
+    $other = ($tmdb !== '' && isset($l[$lt]) && $l[$lt] !== $tmdb) || (isset($l['type']) && $l['type'] !== $type);
+    $t = $other ? false : mel_oc_pair_imdb_ok($imdb, $tmdb, $type);
+    if ($t === false)
+    {
+        mel_log("movie: $imdb of the pair of the card of the Dune not taken: " . ($other ? 'the pair of another title' :
+            'its tile of another TMDB'));
+        return $mv;
+    }
+    $mv['imdb'] = $imdb;
+    $rel = $t && $tmdb !== '' && mel_cat_rel_tmdb($t) && $t['_tmdbId'] === $tmdb;
+    if ($rel)
+        $mv['rel_tmdb'] = true;
+    mel_log("movie: $imdb of the pair of the card of the Dune" . ($rel ? ", matched by the catalog: the releases by " .
+        "tmdb:$tmdb" : ($t ? '' : ', no tile of it')));
+    return $mv;
 }
 
 // The titles of card $mv a word of which is not one of a row not of the film (mel_fetch, mel_nm_word): its title, its
