@@ -446,6 +446,7 @@ function mel_lpv_next($in)
         preg_match('/^[1-9][0-9]{0,4}\z/', $in->e) && mel_lp_key_parse($in->key) !== null;
     $saved = $ok ? mel_movie_load($in->k) : null;
     $lang = $saved ? $saved['lang'] : (isset($in->lang) && is_string($in->lang) ? $in->lang : '');
+    if ($lang === '') $lang = mel_catv_lang();
     if (!$saved)
     {
         mel_log('lampac next: ' . ($ok ? 'no card' : 'bad params'));

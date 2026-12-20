@@ -2227,13 +2227,14 @@ function mel_next_fetch_retry($key, $s, $e, $hash, $mode)
 function mel_next($in)
 {
     // Language of the dialogs without a saved card: of the input, else of
-    // the card by a valid key, else English (as mel_tr).
+    // the card by a valid key, else of the shell (mel_catv_lang).
     $lang = isset($in->lang) && is_string($in->lang) ? $in->lang : '';
     if ($lang === '' && isset($in->k) && is_string($in->k) && preg_match('/^' . MEL_DUNE_ID . '$/D', $in->k))
     {
         $saved = mel_movie_load($in->k);
         $lang = $saved ? $saved['lang'] : '';
     }
+    if ($lang === '') $lang = mel_catv_lang();
     mel_next_prof($in);
     $p = mel_next_params($in);
     $mode = isset($in->m) ? $in->m : '';
