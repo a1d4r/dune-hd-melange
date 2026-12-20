@@ -22,10 +22,11 @@ class MelKit extends MelKitBuild
     // top: the head {id}_head, the title (MEL_K_PX_STATUS_TITLE, text 1, 2 lines a step MEL_K_STEP_DIALOG_TITLE) after
     // the icon (MEL_K_ICON_DIALOG, in a column that wide, its strokes from MEL_K_DIALOG_PAD -MEL_K_ICON_GAP_DIALOG- the
     // title, on the centre of the
-    // capitals of its first line; the rhythm goes by the title, the icon stands over it, as r6) -s- the text {id}_text
+    // capitals of its first line; the rhythm goes by the title, the icon stands over it, as r6) -m- the text {id}_text
     // (MEL_K_PX_DESCRIPTION, text 2, 3 lines a step MEL_K_STEP_DIALOG_TEXT; with a tip 4 lines at most: the text 2,
-    // the tip 2) -m- the buttons {id}_b0, {id}_b1, …
-    // (button, MEL_K_DIALOG_BTN_GAP apart, from MEL_K_DIALOG_PAD) -l- the bottom of the window (no buttons: -m-). The text and what
+    // the tip 2) -l- the buttons {id}_b0, {id}_b1, …
+    // (button, MEL_K_DIALOG_BTN_GAP apart, from MEL_K_DIALOG_PAD) -l- the bottom of the window (no buttons: -l-; the steps
+    // as named to MelKit::under: a step less under a text). The text and what
     // follows it start where the title does. A line of buttons wider than the window: the window wider, up to
     // MEL_K_DIALOG_W_MAX (the title and the text with it); wider still, the buttons that do not fit on a second line,
     // from the left too, -s- under the first (lead 19.11, in «the buttons in a line on the left» of the owner).
@@ -92,17 +93,17 @@ class MelKit extends MelKitBuild
     // frames P1: the bar is the main thing, nothing wraps): the frame of the dialog (see dialog: the shade, the window,
     // the head, the buttons), its title one line, and on its line at the right pad the time {id}_time
     // (MEL_K_PX_SECONDARY, text 3: «прошло 25 с»; the title cut MEL_K_GAP_M before it). Under the head by stack:
-    //   -s- the facts {id}_facts (MEL_K_PX_SECONDARY, text 3: «Джентльмены (2019) · 4K · Remux · 24.2 ГБ»; '' or
+    //   -m- the facts {id}_facts (MEL_K_PX_SECONDARY, text 3: «Джентльмены (2019) · 4K · Remux · 24.2 ГБ»; '' or
     //       none: no block);
-    //   -m- (with no facts -s-) the stage {id}_stage: the stage on the left («Буфер»), the count at the right pad
+    //   -l- (with no facts -m-) the stage {id}_stage: the stage on the left («Буфер»), the count at the right pad
     //       («28 из 32 МБ»), both MEL_K_PX_DESCRIPTION, text 2; always there, either may be '';
-    //   -xs- the bar {id}_bar (bar wait MEL_K_DIALOG_BAR_H high, done share of it): the empty track at 0; bar false -
+    //   -s- the bar {id}_bar (bar wait MEL_K_DIALOG_BAR_H high, done share of it): the empty track at 0; bar false -
     //       no block (a wait with no measure of its own: the fallback links, owner 06.12.2026);
     //   -m- the foot {id}_foot: two facts at the edges (MEL_K_PX_SECONDARY), foot_l on the left in the colour of
     //       foot_tone («Скорость 17 Мбит/с, нужно ~69 Мбит/с» in warn), foot_r at the right pad in text 3 («Пиров 9 из
     //       31, сидов 8»); there by foot (bool: what the wait said at its open - a tick with both '' leaves the
     //       line empty, the window keeps its height); foot not given: there when either fact is;
-    //   -m- the buttons (under the bar, with no foot: -l-).
+    //   -l- the buttons (the steps as named to MelKit::under: a step less under a text).
     // Every text is one line: the facts cut with «…» at the width of the content; of two at the edges the right one
     // whole (wider than the content: cut), the left one cut MEL_K_GAP_M before it. $v: id, icon, tone, title, buttons
     // (as dialog), time, facts, stage, count, share (0..1; none: 0), bar (default true), foot, foot_l, foot_r,

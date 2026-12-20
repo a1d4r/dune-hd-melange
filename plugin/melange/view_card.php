@@ -1235,14 +1235,14 @@ function mel_oc_folder_view($media_url, $sel_state)
 function mel_oc_keys($key)
 {
     $k = array('c' => $key);
-    return array(
+    return mel_egg_acts(array(
         GUI_EVENT_KEY_LEFT => mel_input('card_move', $k + array('d' => 'left')),
         GUI_EVENT_KEY_RIGHT => mel_input('card_move', $k + array('d' => 'right')),
         GUI_EVENT_KEY_UP => mel_input('card_move', $k + array('d' => 'up')),
         GUI_EVENT_KEY_DOWN => mel_input('card_move', $k + array('d' => 'down')),
         GUI_EVENT_KEY_ENTER => mel_input('card_enter', $k),
         GUI_EVENT_KEY_POPUP_MENU => mel_input('card_menu', $k),
-        GUI_EVENT_KEY_INFO => mel_input('card_info', $k)) + mel_egg_acts();
+        GUI_EVENT_KEY_INFO => mel_input('card_info', $k)));
 }
 
 // The action map of the screen of card $c ($key) laid out as $l, and its timer (null none): the keys of the card, back
@@ -1684,7 +1684,8 @@ function mel_oc_mark_post($key, $c)
 {
     mel_tv_flag('a mark of the own card');
     return mel_oc_others_anew($key,
-        mel_catv_mains_anew(mel_replace_act("card:$key", $c['tile']['name']), 'after a mark of the own card'));
+        mel_catv_mains_anew(mel_replace_act("card:$key", $c['tile']['name']), 'after a mark of the own card', array(),
+            mel_catv_mains_urls()));
 }
 
 // "Смотреть из" of "Действия" of card $c ($key) at place $pos of layout $l (mel_src_watch_kp: two ready profiles or

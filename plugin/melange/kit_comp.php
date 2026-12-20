@@ -115,7 +115,7 @@ class MelKitComp extends MelKitLayout
     }
 
     // $content on $plate: the edges of the plate, the line of the content
-    // (mid, caps); cy the centre of the plate.
+    // (mid, caps).
     /**
      * @param string $kind
      * @param MelKitItem $plate
@@ -126,7 +126,6 @@ class MelKitComp extends MelKitLayout
     {
         $out = self::join($kind, array($plate, $content));
         $out['mid'] = $content['mid'];
-        $out['cy'] = ($plate['top'] + $plate['bottom']) / 2;
         $out['caps'] = $content['caps'];
         return $out;
     }
@@ -221,7 +220,7 @@ class MelKitComp extends MelKitLayout
         {
             // Nothing on it: the plate, its line its centre.
             $p['kind'] = 'button';
-            $p['mid'] = $p['cy'] = $y;
+            $p['mid'] = $y;
             $p['caps'] = false;
             return $p;
         }
@@ -571,7 +570,7 @@ class MelKitComp extends MelKitLayout
             $img[GComponentDef::specific_def][GCompImageDef::alpha] = $alpha;
         $out = self::join('b2', array(self::plate($plate, $w, MEL_K_PLATE_H),
             self::box(array($img), $gx, $gy, $g['w'], $g['h'])));
-        $out['mid'] = $out['cy'] = intval(MEL_K_PLATE_H / 2);
+        $out['mid'] = intval(MEL_K_PLATE_H / 2);
         if (self::$trace === null)
             $made[$key] = $out;
         return $out;
@@ -709,7 +708,7 @@ class MelKitComp extends MelKitLayout
         $t = self::text($s, MEL_K_PX_COPY, $color);
         $line = $t['mid'];
         $t = self::move($t, 0, self::COPY_TEXT_DY);
-        $t['mid'] = $t['cy'] = $line;
+        $t['mid'] = $line;
         return $t;
     }
 
@@ -729,9 +728,9 @@ class MelKitComp extends MelKitLayout
     {
         $l = isset($c['ix0']) ? $c['ix0'] : $c['x0'];
         $r = isset($c['ix1']) ? $c['ix1'] : $c['x1'];
-        $out = self::on($kind, self::plate_at($plate, 0, -intval(MEL_K_PLATE_H / 2), $r - $l + 2 * MEL_K_PLATE_PAD,
-            MEL_K_PLATE_H), self::move($c, MEL_K_PLATE_PAD - $l, (int) round(-$c['mid'])));
-        $out['mid'] = $out['cy'];
+        $p = self::plate_at($plate, 0, -intval(MEL_K_PLATE_H / 2), $r - $l + 2 * MEL_K_PLATE_PAD, MEL_K_PLATE_H);
+        $out = self::on($kind, $p, self::move($c, MEL_K_PLATE_PAD - $l, (int) round(-$c['mid'])));
+        $out['mid'] = ($p['top'] + $p['bottom']) / 2;
         return $out;
     }
 
@@ -1476,7 +1475,7 @@ class MelKitComp extends MelKitLayout
             if ($s > 0)
                 $parts[] = self::plate_at('bar_wait_on', $x, $y, (int) round($w * $s), $h);
             $out = self::join('bar', $parts);
-            $out['mid'] = $out['cy'] = $y + $h / 2;
+            $out['mid'] = $y + $h / 2;
             return $out;
         }
         $d = array();

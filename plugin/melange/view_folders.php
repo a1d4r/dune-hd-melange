@@ -348,7 +348,7 @@ function mel_fv_grid($grp, $wide, $url, $lang)
         PluginRegularFolderRange::from_ndx => 0,
         PluginRegularFolderRange::count => count($grid),
         PluginRegularFolderRange::items => $grid),
-        array(GUI_EVENT_KEY_ENTER => mel_input('cat_enter', array('from' => $url))) + mel_egg_acts());
+        mel_egg_acts(array(GUI_EVENT_KEY_ENTER => mel_input('cat_enter', array('from' => $url)))));
     if (!$wide)
         return $view;
     $d = &$view[PluginFolderView::data];

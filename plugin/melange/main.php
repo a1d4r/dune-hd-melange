@@ -148,6 +148,7 @@ require_once dirname(__FILE__) . '/disk_row.php';
 require_once dirname(__FILE__) . '/collection.php';
 require_once dirname(__FILE__) . '/view_coll_wall.php';
 require_once dirname(__FILE__) . '/view_coll.php';
+require_once dirname(__FILE__) . '/view_coll_bar.php';
 require_once dirname(__FILE__) . '/view_coll_pick.php';
 require_once dirname(__FILE__) . '/view_coll_fr.php';
 // The screen "Что посмотреть": its fields, the state of the filter and its file, the blob of the address.
@@ -796,6 +797,30 @@ function mel_write_file($path, $data, $mode = 0600)
     if (!$ok && is_file($tmp))
         unlink($tmp);
     return $ok;
+}
+
+// Leftovers of mel_write_file in data_dir, a write cut short by a killed php_server ("<file>.<8 hex>.tmp"): removed
+// once at its start. Other files and folders stay. -> how many went.
+/**
+ * @return int
+ */
+function mel_tmp_clean()
+{
+    $dir = mel_data_dir();
+    $n = 0;
+    if ($dir === '' || !is_dir($dir))
+        return $n;
+    $names = scandir($dir);
+    foreach (is_array($names) ? $names : array() as $name)
+    {
+        if (!preg_match('/^.+?\.[0-9a-f]{8}\.tmp$/D', $name))
+            continue;
+        $f = "$dir/$name";
+        clearstatcache();
+        if (is_file($f) && !is_link($f) && unlink($f))
+            $n++;
+    }
+    return $n;
 }
 
 // Side in px of a QR picture made by MelQrPng (square, IHDR width), 0 if
@@ -2783,6 +2808,32 @@ function mel_dialog_act($title, $defs, $more = array())
             ShowDialogActionData::preferred_width => 1100), $more));
 }
 
+// The dialog of the search of the Dune: title $title, the text field q with the keyboard of the Dune (its start $q: the
+// last query, '' none); its apply closes it and goes on as control $control of screen $from (the query is in no action
+// to run and no address, only in what the shell sends back and in the field).
+/**
+ * @param string $title
+ * @param string $q
+ * @param string $control
+ * @param string $from
+ * @return MelAction
+ */
+function mel_search_dialog_act($title, $q, $control, $from)
+{
+    return mel_dialog_act($title, array(
+        mel_ctl('q', GUI_CONTROL_TEXT_FIELD, array(
+            GuiTextFieldDef::initial_value => $q,
+            GuiTextFieldDef::numeric => 0,
+            GuiTextFieldDef::password => 0,
+            GuiTextFieldDef::has_osk => 1,
+            GuiTextFieldDef::always_active => 1,
+            GuiTextFieldDef::width => 1400,
+            GuiTextFieldDef::apply_action => mel_input($control, array('from' => $from)),
+            GuiTextFieldDef::confirm_action => null), ''),
+        mel_ctl('', GUI_CONTROL_VGAP, array(GuiVGapDef::vgap => 500))),
+        array(ShowDialogActionData::preferred_width => 0));
+}
+
 // The window of the reasons: up to MEL_ERRORS_MAX + 1 rows do not fit a dialog of
 // labels (they get no focus, no key scrolls them), so left-aligned buttons of plain
 // look, as "C" of knowledge/platform/dialog-scroll.md: ENTER on a row, Close and
@@ -3277,6 +3328,7 @@ class MelFw extends DunePluginFw
 }
 
 // Once per PHP server: main.php is loaded as it starts.
+mel_tmp_clean();
 mel_log(mel_start_line());
 mel_px_env_log();
 

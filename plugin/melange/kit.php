@@ -148,14 +148,14 @@ class MelKitBuild extends MelKitComp
     // the width of a line: panel_row draws by it, panel_value measures by it. lead: the icon or the square at its
     // left (none: array(); $slot: the place of an icon with none drawn - a line whose icon the caller does not
     // name), lead_gap: the gap after it; right, right_gap: the items of its right part and the gaps between them;
-    // room: what is left of the content for the label and its detail - less the lead and its gap and, with a right
-    // part, less it and MEL_K_GAP_M before it (below 0: no room at all); fg, fg2: the colours of the label and of
-    // the detail.
+    // value: the width of the value of the line (0: none); room: what is left of the content for the label and its
+    // detail - less the lead and its gap and, with a right part, less it and MEL_K_GAP_M before it (below 0: no room
+    // at all); fg, fg2: the colours of the label and of the detail.
     /**
      * @param MelKitPanelRow $r
      * @param string $state
      * @param bool $slot
-     * @return array{lead: list<MelKitItem>, lead_gap: list<int>, right: list<MelKitItem>, right_gap: list<int>, room: int, fg: string, fg2: string}
+     * @return array{lead: list<MelKitItem>, lead_gap: list<int>, right: list<MelKitItem>, right_gap: list<int>, value: int, room: int, fg: string, fg2: string}
      */
     private static function panel_parts($r, $state, $slot = false)
     {
@@ -165,6 +165,7 @@ class MelKitBuild extends MelKitComp
         $fg3 = $on ? MEL_K_C_ON_ACCENT2 : MEL_K_C_TEXT3;
         $right = array();
         $rgap = array();
+        $vw = 0;
         if ($state === 'move')
             $right[] = self::icon('k_icon_arrow-up-down', MEL_K_ICON_PANEL_MOVE, $fg2);
         elseif (!empty($r['picked']))
@@ -194,8 +195,10 @@ class MelKitBuild extends MelKitComp
         {
             if (isset($r['value']) && $r['value'] !== '')
             {
-                $right[] = self::text($r['value'], MEL_K_PX_ROW, $fg2);
+                $vt = self::text($r['value'], MEL_K_PX_ROW, $fg2);
+                $right[] = $vt;
                 $rgap[] = MEL_K_GAP_XS;
+                $vw = $vt['x1'] - $vt['x0'];
             }
             if (!empty($r['chevron']))
                 $right[] = self::icon('k_icon_chevron-right', MEL_K_ICON_PANEL_CHEVRON, $fg2);
@@ -214,8 +217,8 @@ class MelKitBuild extends MelKitComp
         $room = self::panel_w('in') - array_sum($lgap) - array_sum($rgap) - ($right ? MEL_K_GAP_M : 0);
         foreach (array_merge($lead, $right) as $it)
             $room -= $it['x1'] - $it['x0'];
-        return array('lead' => $lead, 'lead_gap' => $lgap, 'right' => $right, 'right_gap' => $rgap, 'room' => $room,
-            'fg' => $fg, 'fg2' => $fg2);
+        return array('lead' => $lead, 'lead_gap' => $lgap, 'right' => $right, 'right_gap' => $rgap, 'value' => $vw,
+            'room' => $room, 'fg' => $fg, 'fg2' => $fg2);
     }
 
     // A line of the panel MEL_K_STEP_PANEL high and MEL_K_PANEL_W wide as the group $id (a panel whose id goes by the
@@ -295,10 +298,8 @@ class MelKitBuild extends MelKitComp
     public static function panel_value($label, $value)
     {
         $p = self::panel_parts(array('label' => $label, 'value' => $value, 'chevron' => true), '', true);
-        // The value is the first of the right part; none ('') has nothing to cut.
-        $w = count($p['right']) > 1 ? $p['right'][0]['x1'] - $p['right'][0]['x0'] : 0;
         return self::cut($value, MEL_K_PX_ROW, MEL_K_FACE_REGULAR,
-            max(0, $p['room'] + $w - self::w($label, MEL_K_PX_ROW)));
+            max(0, $p['room'] + $p['value'] - self::w($label, MEL_K_PX_ROW)));
     }
 
     // The head of a panel: the title (MEL_K_PX_PANEL_HEAD, text 1), cut to the width of the content; $back (a

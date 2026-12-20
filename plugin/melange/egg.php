@@ -4,11 +4,10 @@
 // marks). Its stream URL is asked of RuTube at that moment (signed for a day, its CDN node by the address that
 // asks): nothing kept. Only another colour key and a pause break a run; other keys and inputs (arrows, ENTER,
 // cat_info) do not. A failure (network, status, reply) shows nothing, one log line.
-// The keys come as the input "egg" (mel_egg_acts in the actions of a screen) or as an action of the screen's own
-// that marks its colour key by 'ck' (the sort of a list, gc_sort: the list sorts on every key, the sort before the
-// run is put back when the video plays; "Свернуть все" of the files, tsf_fold): the action is done as ever.
-// Needs main.php (mel_input, mel_log, mel_http_get, mel_sort_set), catalog_card.php (MEL_CARD_DELAY),
-// card_trailer.php (MEL_CT_CONNECT, MEL_CT_TOTAL, mel_ct_url_ok, mel_ct_clip).
+// The keys come as the input "egg" (mel_egg_acts in the actions of a screen) or as an action of the screen's own with
+// the mark 'ck' on it: the action is done as ever.
+// Needs main.php (mel_input, mel_log, mel_http_get, mel_sort_set), view_online.php (mel_lpv_qsort, mel_lpv_qsort_set),
+// catalog_card.php (MEL_CARD_DELAY), card_trailer.php (MEL_CT_CONNECT, MEL_CT_TOTAL, mel_ct_url_ok, mel_ct_clip).
 
 // From the first key to the last, s.
 define('MEL_EGG_WINDOW', 3);
@@ -21,9 +20,10 @@ define('MEL_EGG_MAX', 524288);
 class MelEgg
 {
     // The run so far: 'n' its keys matched (0 none), 'at' the time of its first key (microtime), 'sort' the sort
-    // of new lists (the settings) at that key: array(key, reversed); null - none yet.
-    /** @var array{n: int, at: float, sort: array{string, bool}|null} */
-    public static $run = array('n' => 0, 'at' => 0.0, 'sort' => null);
+    // of new lists (the settings) at that key: array(key, reversed), 'qsort' the order of the balancers of the online
+    // list (mel_lpv_qsort) at that key: bool; null - none yet.
+    /** @var array{n: int, at: float, sort: array{string, bool}|null, qsort: bool|null} */
+    public static $run = array('n' => 0, 'at' => 0.0, 'sort' => null, 'qsort' => null);
 }
 
 // The colour keys in the order of the run: name => event.
@@ -36,17 +36,45 @@ function mel_egg_keys()
         'blue' => GUI_EVENT_KEY_D_BLUE);
 }
 
-// The actions of the colour keys of a screen: the input "egg"; "Please wait" as for the trailer, the first
-// three keys answer at once.
+// Colour key $ev (a key of mel_egg_keys) -> its name (red, green, yellow, blue); another event ''.
 /**
+ * @param string $ev
+ * @return string
+ */
+function mel_egg_ck($ev)
+{
+    foreach (mel_egg_keys() as $ck => $e)
+    {
+        if ($e === $ev)
+            return $ck;
+    }
+    return '';
+}
+
+// The actions $acts of a screen with its colour keys: an action of its own gets 'ck' with its colour; a colour with
+// none is the input "egg"; "Please wait" as for the trailer, the first three keys answer at once.
+/**
+ * @param array<string, MelAction> $acts
  * @return array<string, MelAction>
  */
-function mel_egg_acts()
+function mel_egg_acts($acts = array())
 {
-    $a = array();
+    foreach ($acts as $ev => $a)
+    {
+        $ck = mel_egg_ck($ev);
+        if ($ck === '')
+            continue;
+        if (!isset($a[GuiAction::params]) || !is_array($a[GuiAction::params]))
+            $a[GuiAction::params] = array();
+        $a[GuiAction::params]['ck'] = $ck;
+        $acts[$ev] = $a;
+    }
     foreach (mel_egg_keys() as $ck => $ev)
-        $a[$ev] = mel_input('egg', array('ck' => $ck), MEL_CARD_DELAY);
-    return $a;
+    {
+        if (!isset($acts[$ev]))
+            $acts[$ev] = mel_input('egg', array('ck' => $ck), MEL_CARD_DELAY);
+    }
+    return $acts;
 }
 
 // Colour key $ck (a name of mel_egg_keys) at $now (microtime) -> the keys of the run matched with it: 1 - red, a
@@ -98,7 +126,8 @@ function mel_egg_color($in)
 }
 
 // A colour key of input $in goes to the run, at Mel::$t0; true - it is complete. A red key keeps the sort of new
-// lists (the settings), a red key again in a run keeps the one before the first.
+// lists (the settings) and the order of the balancers of the online list (mel_lpv_qsort), a red key again in a run
+// keeps the ones before the first.
 /**
  * @param stdClass $in
  * @return bool
@@ -113,14 +142,17 @@ function mel_egg_key($in)
     $alive = mel_egg_alive($r, $now);
     $n = mel_egg_press($ck, $now);
     if ($n === 1 && !($alive && $r['sort'] !== null))
+    {
         MelEgg::$run['sort'] = array(Mel::$settings['sort'], Mel::$settings['sort_rev']);
+        MelEgg::$run['qsort'] = mel_lpv_qsort();
+    }
     return $n === 4;
 }
 
 // Every input of the plugin (mel_handle_user_input): a run of colour keys complete with it -> the video
-// (mel_egg_play), and the sort of new lists before the run put back (data_dir/list_sort, the settings of the
-// operation; the list on screen stays as it is); else null, nothing changed: the own action of the key (mel_egg_color)
-// is done as ever.
+// (mel_egg_play), the sort of new lists before the run put back (data_dir/list_sort, the settings of the operation;
+// the list on screen stays as it is) and the order of the balancers of the online list (data_dir/lampac_sort,
+// mel_lpv_qsort); else null, nothing changed: the own action of the key (mel_egg_color) is done as ever.
 /**
  * @param stdClass $in
  * @return MelAction|null
@@ -130,11 +162,15 @@ function mel_egg_input($in)
     if (!mel_egg_key($in))
         return null;
     $sort = MelEgg::$run['sort'];
+    $qsort = isset(MelEgg::$run['qsort']) ? MelEgg::$run['qsort'] : null;
     MelEgg::$run['sort'] = null;
+    MelEgg::$run['qsort'] = null;
     $v = mel_egg_play();
     if ($v !== null && $sort !== null && $sort !== array(Mel::$settings['sort'], Mel::$settings['sort_rev']) &&
         !mel_sort_set($sort[0], $sort[1]))
         mel_log('egg: sort ' . mel_sort_tag($sort[0], $sort[1]) . ' not saved');
+    if ($v !== null && $qsort !== null && $qsort !== mel_lpv_qsort() && !mel_lpv_qsort_set($qsort))
+        mel_log('egg: balancers ' . ($qsort ? 'by quality' : 'as the sources') . ' not saved');
     return $v;
 }
 

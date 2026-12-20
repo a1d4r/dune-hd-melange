@@ -509,36 +509,6 @@ function mel_wh_fix_se($w, $fix)
     return $c;
 }
 
-// Our records (uid "aio:..."): uid => share of its latest record, 0 without
-// progress, 1 once watched (by position or marked). Read again only when the
-// history files change.
-/**
- * @return array<string, float>
- */
-function mel_wh_ours_all()
-{
-    $t = microtime(true);
-    $sig = mel_wh_sig();
-    if ($sig !== null && $sig === MelWh::$sig)
-    {
-        mel_log(sprintf('progress: cache hit, %d releases, %.0f ms', count(MelWh::$all), (microtime(true) - $t) * 1000));
-        return MelWh::$all;
-    }
-    MelWh::$last_new = array();
-    MelWh::$lib_new = array();
-    MelWh::$lib_ep_new = array();
-    $all = mel_wh_find('progress', 'mel_wh_ours_visit', array(MEL_SUP_ID . ':', mel_wh_marked_set()));
-    MelWh::$sig = $sig;
-    MelWh::$all = $all;
-    MelWh::$last = MelWh::$last_new;
-    MelWh::$last_new = array();
-    MelWh::$lib = MelWh::$lib_new;
-    MelWh::$lib_new = array();
-    MelWh::$lib_ep = MelWh::$lib_ep_new;
-    MelWh::$lib_ep_new = array();
-    return $all;
-}
-
 // Progress of the releases of a list watched before (the movie or the
 // episode of $st): infoHash => share in (0, 1]. No dune id: none, the history
 // is not read.

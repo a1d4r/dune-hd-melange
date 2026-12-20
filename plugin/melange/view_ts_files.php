@@ -307,8 +307,8 @@ function mel_tsf_acts($s)
         GUI_EVENT_KEY_ENTER => mel_input('tsf_pick', $p),
         GUI_EVENT_MENU_PLAYBACK_FINISH => $fin);
     if (mel_tsf_can_fold($s))
-        $acts[GUI_EVENT_KEY_B_GREEN] = mel_input('tsf_fold', $p + array('ck' => 'green'));
-    return $acts + mel_egg_acts();
+        $acts[GUI_EVENT_KEY_B_GREEN] = mel_input('tsf_fold', $p + array('ck' => mel_egg_ck(GUI_EVENT_KEY_B_GREEN)));
+    return mel_egg_acts($acts);
 }
 
 // Screen $s folds and unfolds all its groups by the green key (mel_tsf_fold_all): of the section (the pack of a card
@@ -396,7 +396,7 @@ function mel_tsf_note($c, $lang)
 {
     $i = MelKit::icon_slot('k_icon_search-x', MEL_K_ICON_PANEL, MEL_K_C_TEXT2);
     $t = MelKit::text(mel_tr($lang, 'tsf_card_note', mel_se($c['s'], $c['ep'])), MEL_K_PX_ROW, MEL_K_C_TEXT1,
-        array('w' => MEL_GC_LW - 2 * MEL_GC_PAD - MEL_TSF_INDENT));
+        array('w' => mel_gc_lw() - 2 * MEL_GC_PAD - MEL_TSF_INDENT));
     return MelKit::row(array(MelKit::cell(MelKit::tabs(array()), MEL_GC_PAD), MelKit::cell($i, MEL_TSF_INDENT), $t), 0,
         'tsf note');
 }

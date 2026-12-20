@@ -1392,10 +1392,10 @@ function mel_catv_actions($from)
     $info = mel_input('cat_info');
     // As the sample proven on the device: no timeout and no dialog on a focus move.
     $info[GuiAction::data] = null;
-    return array(
+    return mel_egg_acts(array(
         GUI_EVENT_KEY_ENTER => mel_input('cat_enter', $p, MEL_CARD_DELAY),
         GUI_EVENT_KEY_POPUP_MENU => mel_input('cat_menu', $p),
-        GUI_EVENT_PLUGIN_ROWS_INFO_UPDATE => $info) + mel_egg_acts();
+        GUI_EVENT_PLUGIN_ROWS_INFO_UPDATE => $info));
 }
 
 // The tab of the strip of a screen $from: of a main screen its type (mel_catv_tab), of the tab "Подборки" 'folders'; '':
@@ -1776,24 +1776,18 @@ function mel_catv_main_view($media_url, $sel_state)
     mel_cpm_build($tab, $under !== '' || $anew ? 0.0 : ($loading ? MEL_CPM_BUILD_S :
         max(0.0, min(MEL_CPM_BUILD_S, MEL_CATV_OPEN_S - (mel_now() - $rows_t0) - MEL_CATV_OPEN_ROW_S))), $names);
     $own = array();
-    $miss = array();
-    $ml_miss = array();
+    $res = array_fill_keys(mel_cpm_row_names(), array());
     if (in_array('@continue', $names, true))
-        $own['@continue'] = mel_cp_row_defs($tab, $lang, $cp_tiles, $miss);
+        $own['@continue'] = mel_cp_row_defs($tab, $lang, $cp_tiles, $res['@continue']);
     if (in_array('@mylist', $names, true))
-        $own['@mylist'] = mel_ml_row_defs($tab, $lang, $ml_tiles, $ml_miss);
+        $own['@mylist'] = mel_ml_row_defs($tab, $lang, $ml_tiles, $res['@mylist']);
     // "На диске": of the library in memory (disk_row.php), no request here.
-    $disk_miss = array();
     if (in_array('@disk', $names, true))
-        $own['@disk'] = mel_disk_row_defs($tab, $lang, $disk_tiles, $disk_miss);
+        $own['@disk'] = mel_disk_row_defs($tab, $lang, $disk_tiles, $res['@disk']);
     // "На TorrServer": of its copy alone (ts_row.php), no request here.
-    $ts_miss = array();
     if (in_array('@torrserver', $names, true))
-        $own['@torrserver'] = mel_tsr_row_defs($tab, $lang, $media_url, $ts_miss);
-    MelCpm::$miss = $miss;
-    MelCpm::$ml = $ml_miss;
-    MelCpm::$ts = $ts_miss;
-    MelCpm::$disk = $disk_miss;
+        $own['@torrserver'] = mel_tsr_row_defs($tab, $lang, $media_url, $res['@torrserver']);
+    MelCpm::$rows = $res;
     MelCat::$own = $names;
     $now = mel_now();
     $net = mel_catv_open($shown, $loading ? 0 : min(MEL_CATV_OPEN_S - ($now - $rows_t0), MEL_CATV_OPEN_MAX_S - ($now - $start)));
@@ -2478,9 +2472,9 @@ function mel_catv_list_pane($range, $from, $icon, $bg)
                 ViewItemParams::icon_path => MEL_CATV_ICONS . 'no_movie_poster.png'),
             PluginRegularFolderView::async_icon_loading => true,
             PluginRegularFolderView::async_icon_loading_interrupt_enabled => true,
-            PluginRegularFolderView::actions => array(
+            PluginRegularFolderView::actions => mel_egg_acts(array(
                 GUI_EVENT_KEY_ENTER => mel_input('cat_enter', $p, MEL_CARD_DELAY),
-                GUI_EVENT_KEY_POPUP_MENU => mel_input('cat_menu', $p)) + mel_egg_acts(),
+                GUI_EVENT_KEY_POPUP_MENU => mel_input('cat_menu', $p))),
             PluginRegularFolderView::initial_range => $range));
 }
 
@@ -2497,20 +2491,32 @@ function mel_catv_tick($url)
     return $tick;
 }
 
-// r25: the timer of the main screen $url again (mel_pg_tick_again): change_behaviour, its actions whole as of
-// mel_catv_rows_view with the tick and the Fav and search keys (mel_screen_keys); the focus and the tiles stay.
+// The screen $url again by change_behaviour with its timer in $ms: its actions whole as of mel_catv_rows_view with
+// the tick and the Fav and search keys (mel_screen_keys); the focus and the tiles stay. The main screen
+// (mel_catv_tick_again) and "Show all"/"Продолжить"/"Мой список" (mel_catv_all_again).
 /**
  * @param string $url
+ * @param int $ms
  * @return MelAction
  */
-function mel_catv_tick_again($url)
+function mel_catv_again_act($url, $ms)
 {
     return array(
         GuiAction::handler_string_id => CHANGE_BEHAVIOUR_ACTION_ID,
         GuiAction::data => array(
             ChangeBehaviourActionData::actions => mel_catv_actions($url) + array(GUI_EVENT_TIMER => mel_catv_tick($url)) +
                 mel_screen_key_acts($url),
-            ChangeBehaviourActionData::timer => array(GuiTimerDef::delay_ms => MEL_PG_TICK_AGAIN_MS)));
+            ChangeBehaviourActionData::timer => array(GuiTimerDef::delay_ms => $ms)));
+}
+
+// r25: the timer of the main screen $url again (mel_pg_tick_again): change_behaviour by mel_catv_again_act.
+/**
+ * @param string $url
+ * @return MelAction
+ */
+function mel_catv_tick_again($url)
+{
+    return mel_catv_again_act($url, MEL_PG_TICK_AGAIN_MS);
 }
 
 // --- The info panel: on every focus move, from memory only (view_catalog_info.php, on the kit).
@@ -2564,19 +2570,19 @@ function mel_catv_mains_urls()
 // is not proven); none opened: $post as it is. Only on r25: on r24 a screen of rows lower in the stack built again may
 // go to the network for 3-7 s (not checked there). $also: the screens invalidated too, first of them, on r24 too (the
 // screen of a change of "Мой список", mel_ml_changed; the screen of a tick, mel_mlv_tick; the screen of a removal from
-// TorrServer, mel_tsl_anew). $why: for the log.
-// $fav: the screens of Fav opened too; not by a tick (mel_mlv_tick: a screen of Fav lower in the stack built again would
-// take the timer of the screen of the tick), nor by TorrServer (mel_tsl_anew: no screen of Fav shows its row).
+// TorrServer, mel_tsl_anew). $why: for the log. $mains: the screens invalidated on r25: mel_catv_mains_urls() (the main
+// screens and the screens of Fav, «Коллекции» and «Что посмотреть» opened) or MelCat::$mains (the main screens alone;
+// not by a tick of a screen of Fav, mel_mlv_tick: a screen of Fav lower in the stack built again would take the timer
+// of the screen of the tick; nor by TorrServer, mel_tsl_anew: no screen of Fav shows its row).
 /**
  * @param MelAction|null $post
  * @param string $why
  * @param list<string> $also
- * @param bool $fav
+ * @param list<string> $mains
  * @return MelAction|null
  */
-function mel_catv_mains_anew($post, $why, $also = array(), $fav = true)
+function mel_catv_mains_anew($post, $why, $also, $mains)
 {
-    $mains = $fav ? mel_catv_mains_urls() : MelCat::$mains;
     $urls = array_merge($also, mel_fw_r() >= 25 ? $mains : array());
     $urls = array_values(array_unique($urls));
     if (!$urls)
@@ -2600,7 +2606,7 @@ function mel_catv_mains_anew($post, $why, $also = array(), $fav = true)
  */
 function mel_catv_after_player($post)
 {
-    $a = mel_catv_mains_anew($post, 'after the player');
+    $a = mel_catv_mains_anew($post, 'after the player', array(), mel_catv_mains_urls());
     if ($a !== $post)
         MelCat::$inv_t = Mel::$t0 > 0 ? floatval(Mel::$t0) : microtime(true);
     return $a;
@@ -3051,28 +3057,16 @@ function mel_catv_search_ask($from)
     return mel_srch_open();
 }
 
-// The dialog of a search with the field; the field goes to cat_search_apply and on as cat_q. The query is in no action
-// to run and no address: only in what the shell sends back and in the field, which starts with the last one
-// (MelCat::$last_q). Kept for the microphone of the search screen (stage E4); not an entry any more.
+// The dialog of a search; the field q goes to cat_search_apply and on as the query. The query is in no action to run
+// and no address: only in what the shell sends back and in the field, which starts with the last one (MelCat::$last_q).
+// Kept for the microphone of the search screen (stage E4); not an entry any more.
 /**
  * @param string $from
  * @return MelAction
  */
 function mel_catv_search_dialog($from)
 {
-    $p = array('from' => $from);
-    return mel_dialog_act(mel_tr(mel_catv_lang(), 'cat_search'), array(
-        mel_ctl('cat_q', GUI_CONTROL_TEXT_FIELD, array(
-            GuiTextFieldDef::initial_value => MelCat::$last_q,
-            GuiTextFieldDef::numeric => 0,
-            GuiTextFieldDef::password => 0,
-            GuiTextFieldDef::has_osk => 1,
-            GuiTextFieldDef::always_active => 1,
-            GuiTextFieldDef::width => 1400,
-            GuiTextFieldDef::apply_action => mel_input('cat_search_apply', $p),
-            GuiTextFieldDef::confirm_action => null), ''),
-        mel_ctl('', GUI_CONTROL_VGAP, array(GuiVGapDef::vgap => 500))),
-        array(ShowDialogActionData::preferred_width => 0));
+    return mel_search_dialog_act(mel_tr(mel_catv_lang(), 'cat_search'), MelCat::$last_q, 'cat_search_apply', $from);
 }
 
 // $q: no log, no address of a screen. Results: two rows, the empty ones hidden; one row on
@@ -3199,7 +3193,7 @@ function mel_catv_input($in, $control)
     if ($control === 'cat_search_apply')
         return mel_close_and(mel_input('cat_search_run', array('from' => $from)));
     if ($control === 'cat_search_run')
-        return mel_catv_search_run(mel_catv_in($in, 'cat_q'), $from);
+        return mel_catv_search_run(mel_catv_in($in, 'q'), $from);
     if ($control === 'cat_menu')
         return mel_catv_menu($in, $from);
     // «Жанр ›» of POP UP of a row of a folder (mel_fv_genre_items): its genres, then the "Show all" of one.
