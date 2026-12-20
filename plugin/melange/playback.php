@@ -244,8 +244,9 @@ function mel_play_plan($seasons, $s, $others, $sp = array())
 // dialog there. $pre: mel_precheck() of the row's URL already done. $from: rid
 // of the screen under the player the caller notes (mel_playing; '' none: "Continue"),
 // for the start by "Via <service>" of that dialog (mel_pre_failed). $keep: the
-// release chosen explicitly (mel_alt_start: another release of the file, Via):
-// mel_play_pick keeps it on top instead of choosing a release anew by the main Debrid.
+// release chosen explicitly or by its hash (mel_alt_start: another release of the
+// file, Via; mel_next, "Continue" through Debrid): mel_play_pick keeps it on top
+// instead of choosing a release anew by the main Debrid.
 // To the shell only as a reply of handle_user_input: mel_pf_check wraps it in pf_check where the shell needs it (main.php call_plugin).
 /**
  * @param MelState $st
@@ -270,7 +271,7 @@ function mel_play($st, $r, $pos, $ts = null, $lazy = false, $pre = null, $from =
     // and its copy (mel_via_svc). With $pre the copy is chosen already: a row
     // not cached, or a fallback link.
     if (!$ts && !$pre)
-        $r = mel_play_pick($mv, $r, $keep);
+        $r = mel_play_pick($st, $r, $keep);
     $url = $ts ? $ts['url'] : $r['url'];
     // The playback mode, not aio_mode (MEL_MODE_DEBRID): 'debrid' or 'ts'.
     $mode = $ts ? 'ts' : 'debrid';
@@ -474,22 +475,24 @@ function mel_pf_wrap($a)
     return $a;
 }
 
-// Row $r of card $mv as a start takes it now (mel_play without $ts and $pre): of "Via <service>" of this release
+// Row $r of list state $st as a start takes it now (mel_play without $ts and $pre): of "Via <service>" of this release
 // (mel_via_svc) its copy; else with $keep (a release chosen explicitly, mel_alt_start) the copy of this release on the
-// main Debrid; else the release and its copy chosen anew by the main Debrid (mel_row_pick_auto).
+// main Debrid; else the release and its copy chosen anew by the main Debrid (mel_row_pick_auto) only when it changed
+// since the list was made (MelState debrid_main): else the copy of this release on the main Debrid.
 /**
- * @param MelMovie $mv
+ * @param MelState $st
  * @param MelRow $r
  * @param bool $keep
  * @return MelRow
  */
-function mel_play_pick($mv, $r, $keep = false)
+function mel_play_pick($st, $r, $keep = false)
 {
-    $via = mel_via_svc($mv, $r);
+    $via = mel_via_svc($st['movie'], $r);
     if ($via !== '')
         return mel_row_pick($r, $via);
     $main = Mel::$settings['debrid_main'];
-    return $keep ? mel_row_pick($r, $main) : mel_row_pick_auto($r, $main);
+    $was = isset($st['debrid_main']) ? $st['debrid_main'] : $main;
+    return $keep || $main === $was ? mel_row_pick($r, $main) : mel_row_pick_auto($r, $main);
 }
 
 // The service of "Via <service>" for row $r of card $mv (Mel::$via) when this release is the chosen one and the row has
@@ -2267,7 +2270,9 @@ function mel_next($in)
         $errors = mel_no_errors();
     $st = $res['st'];
     $sel = $pick['deb'];
-    $found = $sel >= 0 ? $st['rows'][$sel] : null;
+    // The release of the hash (the playlist's) on top: a row of several releases of its file keeps it, not the best
+    // release by the main Debrid (mel_row_release_hash).
+    $found = $sel >= 0 ? mel_row_release_hash($st['rows'][$sel], $hash) : null;
     $p2p = $pick['p2p'];
     mel_log("next: $ep: " . count($st['rows']) . " rows, {$pick['rows']} with the hash, {$pick['cached']} of them cached, " .
         ($found ? ($found['cached'] === true ? 'found' : 'found not cached') : "none with $ep") .
@@ -2297,7 +2302,9 @@ function mel_next($in)
     }
     if ($found)
     {
-        $a = mel_play($st, $found, 0, null, true, $pre, $from);
+        $st['rows'][$sel] = $found;
+        // The release of the hash is the one chosen (as explicit): kept by the start (mel_play_pick).
+        $a = mel_play($st, $found, 0, null, true, $pre, $from, true);
         // A placeholder, the window of the fallback links: the list under the player stays that of the episode played
         // (a fallback link played notes it then, mel_kept_start).
         mel_play_playing($a, $from, $st, $sel);

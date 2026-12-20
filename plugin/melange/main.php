@@ -2152,6 +2152,8 @@ function mel_iso_lang($l)
 // $auto: a list rebuilt from its rows after another sort or the main Debrid of its menu (mel_gc_sort, mel_gc_main):
 // each row chooses its release and its copy anew by the main Debrid (mel_row_pick_auto); else only its copy
 // (mel_row_pick): the release chosen stays (the pack of TorrServer, the release of the history by its hash).
+// 'debrid_main': the main Debrid by which the releases were chosen (with $auto - chosen anew by it): mel_play_pick
+// re-picks a release only when the main one changed since then.
 /**
  * @param MelErrors $errors
  * @param bool $auto
@@ -2175,7 +2177,7 @@ function mel_list_state($mv, $s, $e, $rows, $lang, $errors, $auto = false)
     }
     return array('rid' => mel_rid(), 'movie' => $mv, 's' => $s, 'e' => $e, 'rows' => mel_rows_sort($rows, $sort, $rev),
         'lang' => $lang, 'sort' => $sort, 'sort_rev' => $rev, 'errors' => $errors, 'prof' => Mel::$settings['prof'],
-        'lp_prof' => Mel::$settings['lp_prof']);
+        'lp_prof' => Mel::$settings['lp_prof'], 'debrid_main' => Mel::$settings['debrid_main']);
 }
 
 // List $ns rebuilt from list $st of the same title, episode and profile: the online list of $st goes on with it (its
@@ -2422,7 +2424,15 @@ function mel_play_action($in, $hist = null, $src = '', $scr = null)
             $ep = mel_release_pick($st['rows'], $resume['hash'], $ws, $we, $wn);
             $pick = $ep['deb'] >= 0 ? $ep : $pick;
         }
-        $deb = $mode !== 'ts' && $pick['deb'] >= 0 ? $st['rows'][$pick['deb']] : null;
+        // The release of the history on top (its hash: a row of several releases of its file) and kept by the start
+        // (as an explicit choice): not the best release by the main Debrid.
+        if ($mode !== 'ts' && $pick['deb'] >= 0)
+        {
+            $st['rows'][$pick['deb']] = mel_row_release_hash($st['rows'][$pick['deb']], $resume['hash']);
+            $deb = $st['rows'][$pick['deb']];
+        }
+        else
+            $deb = null;
         $pre = null;
         if ($deb && $deb['cached'] !== true)
         {
@@ -2435,7 +2445,7 @@ function mel_play_action($in, $hist = null, $src = '', $scr = null)
         }
         if ($deb)
         {
-            $a = mel_play($st, $deb, $resume['pos'], null, false, $pre);
+            $a = mel_play($st, $deb, $resume['pos'], null, false, $pre, '', true);
             // Noted as a start of the list (no screen under the player).
             mel_play_playing($a, '', $st, $pick['deb']);
             return $a;

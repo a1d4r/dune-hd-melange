@@ -2923,7 +2923,7 @@ function mel_gc_input($in)
         mel_start_new();
         // A release chosen: from the place of the latest record of the movie or episode (mel_place) of the release
         // that plays now (mel_play_pick: the main Debrid of the page may have changed since the list).
-        $r = mel_play_pick($st['movie'], $st['rows'][$row], false);
+        $r = mel_play_pick($st, $st['rows'][$row], false);
         // A P2P stream (no URL, infoHash only): through TorrServer.
         if (mel_is_p2p($r))
         {

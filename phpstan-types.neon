@@ -371,6 +371,8 @@ parameters:
         # 0.58.0 (a source profile with no streams, mel_gc_src); gc (sel, top:
         # the last cursor, of the lines of mel_gc_lv), gc_new, gc_prog, gc_cols, gc_errn (the count of the errors drawn), tier_open (the group "Не подтверждены" unfolded): of view_gcomps.php.
         # src_errors: the reasons of the last source that failed (mel_src_releases), of "Ошибки аддонов" of its dialog.
+        # debrid_main: the main Debrid by which the releases of the rows were chosen (mel_list_state; mel_play_pick
+        # re-picks a release only when the main one changed since then).
         MelState: '''
             array{
                 rid: string,
@@ -396,7 +398,8 @@ parameters:
                 lp_only?: bool,
                 lp_note?: string,
                 prof: string,
-                lp_prof: string
+                lp_prof: string,
+                debrid_main?: string
             }
         '''
         # The settings screen as drawn last (MelSetup::$shown, view_setup.php): its media_url, description, the signature of
