@@ -1453,7 +1453,8 @@ class MelKitLayout
 
     // The row of row(). $lead: its line and its baseline are those of $lead, an item that is not of the row (line()
     // with a size, beside()) - every item is set by them, $y unused; the edges, the baseline and caps of the row are
-    // of its items all the same; a $lead with components is the first element of its entry of the trace.
+    // of its items all the same; a lead is the first element of its entry of the trace. $virtual: $lead is the
+    // virtual reference of line_at() (ref()), not an item of the trace (the row stands by its virtual line alone).
     /**
      * @param list<MelKitItem> $items
      * @param int|string|list<int|string> $gap
@@ -1462,9 +1463,10 @@ class MelKitLayout
      * @param string $name
      * @param MelKitItem|null $lead
      * @param array{w?: int, by_text?: bool} $o
+     * @param bool $virtual
      * @return MelKitItem
      */
-    private static function lay($items, $gap, $x, $y, $name, $lead, $o = array())
+    private static function lay($items, $gap, $x, $y, $name, $lead, $o = array(), $virtual = false)
     {
         // The spring: before which item it stands; the width of the row.
         $spring = null;
@@ -1570,14 +1572,13 @@ class MelKitLayout
             $out['edge'] = 'place';
         if (self::$trace !== null)
         {
-            // The reference of the row (ref): the item whose line and baseline the row takes; with a lead that has
-            // components it is the lead, first in the trace; a lead without components is not in the trace (the row
-            // stands by its virtual line alone).
-            $ref_at = $lead === null ? $ref : ($lead['ids'] ? 0 : null);
+            // The reference of the row (ref): the item whose line and baseline the row takes; with a lead it is the
+            // lead, first in the trace; a virtual lead is not in the trace (the row stands by its virtual line alone).
+            $real_lead = $lead !== null && !$virtual;
+            $ref_at = $lead === null ? $ref : ($real_lead ? 0 : null);
             if ($ref_at !== null)
                 $more['ref'] = $ref_at;
-            self::trace('row', $lead !== null && $lead['ids'] ? array_merge(array($lead), $items) : $items, $gap, $name,
-                $more);
+            self::trace('row', $real_lead ? array_merge(array($lead), $items) : $items, $gap, $name, $more);
         }
         return $out;
     }
@@ -1833,7 +1834,7 @@ class MelKitLayout
         if (!$px || !$items)
             return self::row_at($items, $gaps, $items ? $items[0]['x0'] : 0, $y, $name);
         $x = $items[0]['x0'];
-        return self::lay($items, $gaps, $x, null, $name, self::ref($x, $y, $px));
+        return self::lay($items, $gaps, $x, null, $name, self::ref($x, $y, $px), array(), true);
     }
 
     // The reference of a line of a list (line_at, list_line): a text of $px with no component and not of the line,
@@ -1886,7 +1887,7 @@ class MelKitLayout
         $w = isset($o['w']) ? array('w' => (int) $o['w']) : array();
         if (!$px)
             return self::lay($items, $gap, $pad, $mid, $name, null, $w);
-        return self::lay($items, $gap, $pad, null, $name, self::ref($pad, $mid, $px), $w);
+        return self::lay($items, $gap, $pad, null, $name, self::ref($pad, $mid, $px), $w, true);
     }
 
     // $it in a cell $w wide from 0 - a column of a list, its value in every line at one x; the place of an icon at the
