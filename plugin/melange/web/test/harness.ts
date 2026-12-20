@@ -9,7 +9,7 @@ import { type Init, readInit, start } from "../src/init";
 
 const FIXTURE_DIR = import.meta.dir + "/fixtures/";
 
-// Every page melange_cgi_test.sh --dump makes.
+// Every page melange_cgi_dump.sh --dump makes.
 export const FIXTURES: string[] = readdirSync(FIXTURE_DIR)
   .filter((file) => file.endsWith(".html"))
   .map((file) => file.slice(0, -".html".length))

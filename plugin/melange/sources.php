@@ -512,8 +512,7 @@ function mel_src_releases($st, $id, $tag, $title, $sel_state, $errs = null)
     }
     $ns = $r['st'];
     // The online list goes with its Lampac: kept only when the pair kept it (that profile gone - another one now).
-    if (isset($st['lp']) && $ns['lp_prof'] === $st['lp_prof'])
-        $ns['lp'] = $st['lp'];
+    $ns = mel_list_lp_keep($ns, $st);
     mel_log(sprintf('%s, screen replaced, %d -> %d rows, row %d -> %d (%s), %.2f s', $tag, count($st['rows']),
         count($ns['rows']), $cur, $r['sel'], $r['by'], microtime(true) - Mel::$t0));
     return mel_list_replace($ns);
