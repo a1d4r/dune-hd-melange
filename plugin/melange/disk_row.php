@@ -10,7 +10,7 @@
 // for such a tile (MelDisk::$bare).
 // On a main screen of the catalog (mel_disk_row_defs): MEL_CATV_ROW_TILES tiles, then "Show all" past them; no badge
 // "on the disk" on them (the whole row is). ENTER: the own card by its movie_id (mel_disk_enter), POP UP that of a title
-// (mel_catv_tile_menu: no "Скрыть"), the lazy meta of its tiles of a pair (MelCpm::$disk, cp_meta.php). "Show all" and
+// (mel_catv_tile_menu: no "Скрыть"), the lazy meta of its tiles of a pair (MelCpm::$rows['@disk'], cp_meta.php). "Show all" and
 // ENTER on its title: «Коллекция» (view_coll.php), of a tab with its type picked (mel_disk_all_act); the tab "TV"
 // (tv_tab.php) and the link of a row (mel_dl_row) have the row as the catalog.
 // Needs library.php (mel_lib_titles, mel_lib_shown, mel_lib_pair, mel_lib_type), links.php (mel_pg_links, mel_pg_link_now), continue.php
@@ -299,7 +299,7 @@ function mel_disk_all_act($id, $from)
 // tiles (mel_disk_tiles), past them the tile "Show all" (MEL_DISK_ALL); ENTER on its title the same (cat_all,
 // mel_disk_all_act); none when it is empty (no library, none Melange plays). $tiles: its
 // tiles by "disk:<movie_id>"; $miss: those of the fields of folder_movies with a pair, in its order (the lazy meta of a
-// main screen, MelCpm::$disk). A line of the log: no title, no path.
+// main screen, MelCpm::$rows['@disk']). A line of the log: no title, no path.
 /**
  * @param string $tab
  * @param string $lang
@@ -355,7 +355,7 @@ function mel_disk_sig()
 }
 
 // The tiles of the row of tab $tab ('' both) of a pair with no meta, as mel_disk_row_defs gives them ($miss of
-// mel_disk_tiles, in its order): MelCpm::$disk again after a tick of the main screen paired titles (mel_pg_tick).
+// mel_disk_tiles, in its order): MelCpm::$rows['@disk'] again after a tick of the main screen paired titles (mel_pg_tick).
 /**
  * @param string $tab
  * @return list<array{string, string, string}>

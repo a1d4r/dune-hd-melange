@@ -1771,24 +1771,18 @@ function mel_catv_main_view($media_url, $sel_state)
     mel_cpm_build($tab, $under !== '' || $anew ? 0.0 : ($loading ? MEL_CPM_BUILD_S :
         max(0.0, min(MEL_CPM_BUILD_S, MEL_CATV_OPEN_S - (mel_now() - $rows_t0) - MEL_CATV_OPEN_ROW_S))), $names);
     $own = array();
-    $miss = array();
-    $ml_miss = array();
+    $res = array_fill_keys(mel_cpm_row_names(), array());
     if (in_array('@continue', $names, true))
-        $own['@continue'] = mel_cp_row_defs($tab, $lang, $cp_tiles, $miss);
+        $own['@continue'] = mel_cp_row_defs($tab, $lang, $cp_tiles, $res['@continue']);
     if (in_array('@mylist', $names, true))
-        $own['@mylist'] = mel_ml_row_defs($tab, $lang, $ml_tiles, $ml_miss);
+        $own['@mylist'] = mel_ml_row_defs($tab, $lang, $ml_tiles, $res['@mylist']);
     // "На диске": of the library in memory (disk_row.php), no request here.
-    $disk_miss = array();
     if (in_array('@disk', $names, true))
-        $own['@disk'] = mel_disk_row_defs($tab, $lang, $disk_tiles, $disk_miss);
+        $own['@disk'] = mel_disk_row_defs($tab, $lang, $disk_tiles, $res['@disk']);
     // "На TorrServer": of its copy alone (ts_row.php), no request here.
-    $ts_miss = array();
     if (in_array('@torrserver', $names, true))
-        $own['@torrserver'] = mel_tsr_row_defs($tab, $lang, $media_url, $ts_miss);
-    MelCpm::$miss = $miss;
-    MelCpm::$ml = $ml_miss;
-    MelCpm::$ts = $ts_miss;
-    MelCpm::$disk = $disk_miss;
+        $own['@torrserver'] = mel_tsr_row_defs($tab, $lang, $media_url, $res['@torrserver']);
+    MelCpm::$rows = $res;
     MelCat::$own = $names;
     $now = mel_now();
     $net = mel_catv_open($shown, $loading ? 0 : min(MEL_CATV_OPEN_S - ($now - $rows_t0), MEL_CATV_OPEN_MAX_S - ($now - $start)));
@@ -2492,20 +2486,32 @@ function mel_catv_tick($url)
     return $tick;
 }
 
-// r25: the timer of the main screen $url again (mel_pg_tick_again): change_behaviour, its actions whole as of
-// mel_catv_rows_view with the tick and the Fav and search keys (mel_screen_keys); the focus and the tiles stay.
+// The screen $url again by change_behaviour with its timer in $ms: its actions whole as of mel_catv_rows_view with
+// the tick and the Fav and search keys (mel_screen_keys); the focus and the tiles stay. The main screen
+// (mel_catv_tick_again) and "Show all"/"Продолжить"/"Мой список" (mel_catv_all_again).
 /**
  * @param string $url
+ * @param int $ms
  * @return MelAction
  */
-function mel_catv_tick_again($url)
+function mel_catv_again_act($url, $ms)
 {
     return array(
         GuiAction::handler_string_id => CHANGE_BEHAVIOUR_ACTION_ID,
         GuiAction::data => array(
             ChangeBehaviourActionData::actions => mel_catv_actions($url) + array(GUI_EVENT_TIMER => mel_catv_tick($url)) +
                 mel_screen_key_acts($url),
-            ChangeBehaviourActionData::timer => array(GuiTimerDef::delay_ms => MEL_PG_TICK_AGAIN_MS)));
+            ChangeBehaviourActionData::timer => array(GuiTimerDef::delay_ms => $ms)));
+}
+
+// r25: the timer of the main screen $url again (mel_pg_tick_again): change_behaviour by mel_catv_again_act.
+/**
+ * @param string $url
+ * @return MelAction
+ */
+function mel_catv_tick_again($url)
+{
+    return mel_catv_again_act($url, MEL_PG_TICK_AGAIN_MS);
 }
 
 // --- The info panel: on every focus move, from memory only (view_catalog_info.php, on the kit).
@@ -2559,19 +2565,19 @@ function mel_catv_mains_urls()
 // is not proven); none opened: $post as it is. Only on r25: on r24 a screen of rows lower in the stack built again may
 // go to the network for 3-7 s (not checked there). $also: the screens invalidated too, first of them, on r24 too (the
 // screen of a change of "Мой список", mel_ml_changed; the screen of a tick, mel_mlv_tick; the screen of a removal from
-// TorrServer, mel_tsl_anew). $why: for the log.
-// $fav: the screens of Fav opened too; not by a tick (mel_mlv_tick: a screen of Fav lower in the stack built again would
-// take the timer of the screen of the tick), nor by TorrServer (mel_tsl_anew: no screen of Fav shows its row).
+// TorrServer, mel_tsl_anew). $why: for the log. $mains: the screens invalidated on r25: mel_catv_mains_urls() (the main
+// screens and the screens of Fav, «Коллекции» and «Что посмотреть» opened) or MelCat::$mains (the main screens alone;
+// not by a tick of a screen of Fav, mel_mlv_tick: a screen of Fav lower in the stack built again would take the timer
+// of the screen of the tick; nor by TorrServer, mel_tsl_anew: no screen of Fav shows its row).
 /**
  * @param MelAction|null $post
  * @param string $why
  * @param list<string> $also
- * @param bool $fav
+ * @param list<string> $mains
  * @return MelAction|null
  */
-function mel_catv_mains_anew($post, $why, $also = array(), $fav = true)
+function mel_catv_mains_anew($post, $why, $also, $mains)
 {
-    $mains = $fav ? mel_catv_mains_urls() : MelCat::$mains;
     $urls = array_merge($also, mel_fw_r() >= 25 ? $mains : array());
     $urls = array_values(array_unique($urls));
     if (!$urls)
@@ -2595,7 +2601,7 @@ function mel_catv_mains_anew($post, $why, $also = array(), $fav = true)
  */
 function mel_catv_after_player($post)
 {
-    $a = mel_catv_mains_anew($post, 'after the player');
+    $a = mel_catv_mains_anew($post, 'after the player', array(), mel_catv_mains_urls());
     if ($a !== $post)
         MelCat::$inv_t = Mel::$t0 > 0 ? floatval(Mel::$t0) : microtime(true);
     return $a;

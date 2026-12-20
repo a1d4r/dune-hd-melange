@@ -797,6 +797,30 @@ function mel_write_file($path, $data, $mode = 0600)
     return $ok;
 }
 
+// Leftovers of mel_write_file in data_dir, a write cut short by a killed php_server ("<file>.<8 hex>.tmp"): removed
+// once at its start. Other files and folders stay. -> how many went.
+/**
+ * @return int
+ */
+function mel_tmp_clean()
+{
+    $dir = mel_data_dir();
+    $n = 0;
+    if ($dir === '' || !is_dir($dir))
+        return $n;
+    $names = scandir($dir);
+    foreach (is_array($names) ? $names : array() as $name)
+    {
+        if (!preg_match('/^.+?\.[0-9a-f]{8}\.tmp$/D', $name))
+            continue;
+        $f = "$dir/$name";
+        clearstatcache();
+        if (is_file($f) && !is_link($f) && unlink($f))
+            $n++;
+    }
+    return $n;
+}
+
 // Side in px of a QR picture made by MelQrPng (square, IHDR width), 0 if
 // there is none or it is not ours.
 /**
@@ -3302,6 +3326,7 @@ class MelFw extends DunePluginFw
 }
 
 // Once per PHP server: main.php is loaded as it starts.
+mel_tmp_clean();
 mel_log(mel_start_line());
 mel_px_env_log();
 

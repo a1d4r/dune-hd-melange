@@ -22,7 +22,7 @@ define('MEL_TSR_LINE_ICON', 'plugin_file://img/tsr2_line.png');
 // None: «Без торрентов» or no copy (an empty list, no answer ever, 401); the caller builds it for its slot alone (shown
 // on the tab, mel_tsr_on). One map of the movies by the history for all of it (mel_tsr_mids): the one source of a known
 // tile, its panel too (mel_catv_info, on "TV" as well: no tile of it in tv_tiles.json). $miss: those of a record with no
-// meta (array(type, IMDb, TMDB), in their order: the lazy meta, MelCpm::$ts).
+// meta (array(type, IMDb, TMDB), in their order: the lazy meta, MelCpm::$rows['@torrserver']).
 /**
  * @param string $tab
  * @param string $lang
