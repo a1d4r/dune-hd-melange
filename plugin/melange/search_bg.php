@@ -397,7 +397,7 @@ function mel_srch_cache_put($q, $found)
                 $clear[] = $type;
             continue;
         }
-        $t = isset($found[$type]['st']['t0']) ? intval($found[$type]['st']['t0']) : 0;
+        $t = intval($found[$type]['st']['t0']);
         $times[$type] = $t > 0 ? $t : time();
     }
     foreach ($clear as $type)
