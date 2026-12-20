@@ -172,13 +172,14 @@ function mel_http_get_req($q)
 }
 
 // The GETs of paths $paths (key => array(path, what)) at once (mel_http_get_many; the caller keeps to MEL_HTTP_PAR),
-// each as mel_cat_get with the same $field, $limit, $one, $max and its line of the log -> key => array(err, list) in
-// the order of $paths; null: no curl_multi (the caller asks one by one, mel_cat_get).
+// each as mel_cat_get with the same $field, $limit, $one, $max (or those of its key: $field, $limit, $one, $max arrays;
+// each request its own timeout, the batch the longest of them) and its line of the log -> key => array(err, list) in the order of $paths; null: no curl_multi (the caller asks one by one,
+// mel_cat_get).
 /**
  * @param array<array-key, array{string, string}> $paths
- * @param string $field
- * @param float|int $limit
- * @param bool $one
+ * @param string|array<array-key, string> $field per path when an array
+ * @param float|int|array<array-key, float|int> $limit per path when an array
+ * @param bool|array<array-key, bool> $one per path when an array
  * @param int|array<array-key, int> $max per path when an array
  * @return array<array-key, array{err: string, list: array<mixed>, curl28: bool}>|null
  */
@@ -186,14 +187,14 @@ function mel_cat_get_many($paths, $field, $limit = 0, $one = false, $max = MEL_C
 {
     $reqs = array();
     foreach ($paths as $k => $p)
-        $reqs[$k] = mel_cat_req($p[0], $limit, is_array($max) ? $max[$k] : $max);
+        $reqs[$k] = mel_cat_req($p[0], is_array($limit) ? $limit[$k] : $limit, is_array($max) ? $max[$k] : $max);
     $res = mel_http_get_many($reqs);
     if ($res === null)
         return null;
     $out = array();
     foreach ($paths as $k => $p)
     {
-        $out[$k] = mel_cat_reply($res[$k], $p[1], $field, $one);
+        $out[$k] = mel_cat_reply($res[$k], $p[1], is_array($field) ? $field[$k] : $field, is_array($one) ? $one[$k] : $one);
         // The body of each freed as it is parsed.
         unset($res[$k]);
     }

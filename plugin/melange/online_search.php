@@ -8,8 +8,6 @@
 
 require_once dirname(__FILE__) . '/font_w.php';
 
-// The timer of the window between its ticks, ms: a tick is a request itself.
-define('MEL_LPV_TICK_MS', 100);
 // «Показать найденное» of the wait window of ours: from this second of the search on (the owner 27.11.2026), with a
 // variant found.
 define('MEL_LPV_FOUND_S', 15);
@@ -632,9 +630,11 @@ function mel_lpv_result($run)
         $said = array();
         foreach ($v['why'] as $w)
         {
-            // A line of its own in the window; % alone - none.
-            $d = mel_no_tr_key(trim($w['detail']));
-            if ($w['why'] === 'accsdb' && $d !== '')
+            // A line of its own in the window; % alone - none. The message of the provider is masked (mel_lpv_why).
+            if ($w['why'] !== 'accsdb')
+                continue;
+            $d = mel_no_tr_key(trim(mel_mask(mel_lp_mask($w['detail'], Mel::$settings['lp']))));
+            if ($d !== '')
                 $said[] = $d;
         }
         $sub = array('title' => $mv['title']);
