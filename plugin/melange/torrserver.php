@@ -1116,7 +1116,7 @@ function mel_ts_add($link, $title, $poster)
 function mel_ts_open($st, $i, $pos, $from, $scr = null, $lazy = false, $alive = false, $miss_list = false)
 {
     $r = $st['rows'][$i];
-    $lang = $st['lang'];
+    $lang = mel_st_lang($st);
     if (Mel::$settings['no_torrents'])
         return mel_torrents_off($lang);
     $base = Mel::$settings['ts'];
@@ -1198,7 +1198,7 @@ function mel_ts_open($st, $i, $pos, $from, $scr = null, $lazy = false, $alive = 
  */
 function mel_ts_wait_kit($scr, $st, $i, $p, $j)
 {
-    $lang = $st['lang'];
+    $lang = mel_st_lang($st);
     unset($p['t']);
     $v = mel_ts_wait_view($lang, $st['rows'][$i]['rate'], $j, $p['b'] !== '');
     return mel_wait_open($scr, array_merge($v, array('icon' => 'k_icon_monitor-play', 'title' => mel_tr($lang, 'ts_wait'),
@@ -1446,7 +1446,8 @@ function mel_ts_wait_view($lang, $rate, $j, $buf)
  */
 function mel_ts_wait_defs($st, $r, $sec, $j, $lazy = false, $buf = false)
 {
-    return mel_ts_wait_ctls($st['lang'], $r['label'], mel_ts_wait_view($st['lang'], $r['rate'], $j, $buf), $sec,
+    $lang = mel_st_lang($st);
+    return mel_ts_wait_ctls($lang, $r['label'], mel_ts_wait_view($lang, $r['rate'], $j, $buf), $sec,
         mel_input($lazy ? 'next_stop' : 'ts_cancel'));
 }
 
@@ -1555,7 +1556,7 @@ function mel_ts_wait_tick($p, $sec)
     // links of the next episodes and the markers of its source, not of the main one (spec v2 §1.9).
     mel_op_use($st['prof'], $st['lp_prof']);
     $r = $st['rows'][$i];
-    $lang = $st['lang'];
+    $lang = mel_st_lang($st);
     $p['n'] = strval(intval($p['n']) + 1);
     list($rg, $j) = mel_ts_get($r['hash']);
     $err = $rg['err'];
@@ -1628,7 +1629,7 @@ function mel_ts_tick($in)
         return mel_close_and($r['shell']);
     // The step went on: the list and the row are there.
     $st = mel_ts_wait_state($p['rid'], intval($p['i']));
-    return mel_shell_wait_again(mel_ts_wait_ctls($st['lang'], $st['rows'][intval($p['i'])]['label'], $r, $sec,
+    return mel_shell_wait_again(mel_ts_wait_ctls(mel_st_lang($st), $st['rows'][intval($p['i'])]['label'], $r, $sec,
         mel_input($p['l'] === '1' ? 'next_stop' : 'ts_cancel')), mel_ts_wait_acts(array_merge($r['data'], array('t' => $t))));
 }
 
@@ -1740,7 +1741,7 @@ function mel_ts_play($st, $i, $files, $pos, $from, $lazy = false, $miss_list = f
             return mel_next_missing($st, $r['hash'], mel_no_errors(), $pack);
         if ($miss_list)
             return mel_open_list(mel_list_cursor($st, $r['hash']));
-        return $pack ? mel_tsf_card_open() : mel_ts_fail($st['lang'], 'ts_err_no_video');
+        return $pack ? mel_tsf_card_open() : mel_ts_fail(mel_st_lang($st), 'ts_err_no_video');
     }
     if ($map === null)
         $map = mel_ts_map_start($st, $r, $files, $k);
