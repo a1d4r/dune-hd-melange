@@ -208,7 +208,7 @@ function mel_cv_tile($v, $j, $on, $lang, $fr = false)
     if (isset($v['cat']) && !isset($v['cat'][$id]))
     {
         if (!mel_cv_is_frame($id))
-            trigger_error('catalog: wall: no tile ' . (is_scalar($id) ? strval($id) : gettype($id)), E_USER_NOTICE);
+            trigger_error('catalog: wall: no tile ' . strval($id), E_USER_NOTICE);
         // Its line through the middle of the frame, as that of a poster (its box): in a row of posters it stands at
         // their top, not with its top on their line.
         $it = MelKit::cell_frame('frame', '', $W, $H);

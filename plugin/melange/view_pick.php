@@ -303,7 +303,7 @@ function mel_pk_chips($ps, $lang)
     $out = array();
     foreach (array('g', 'y', 'r', 'c') as $k)
     {
-        $opts = $k === 'y' ? (is_array($ps['y']) ? array_reverse($f['y'][0]) : array()) : $f[$k][0];
+        $opts = $k === 'y' ? array_reverse($f['y'][0]) : $f[$k][0];
         $on = array_map('strval', is_array($ps[$k]) ? $ps[$k] : array($ps[$k]));
         $l = array();
         foreach ($opts as $x)
