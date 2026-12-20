@@ -88,6 +88,8 @@ function mel_info_desc($r, $lang)
 // way the playlist was started, mel_next keeps it; then the id of the profile of
 // releases of the start (v2, spec §1.7: the next episode is an operation of its
 // own, it asks the same AIOStreams; none - no such suffix, the main one).
+// $new: E1 of a season the playlist has none of (mel_play_plan) - it opens a
+// new playlist of its season, the old way (the ":new" sign in its link).
 /**
  * @param MelMovie $mv
  * @param int $s
@@ -95,13 +97,14 @@ function mel_info_desc($r, $lang)
  * @param string $hash
  * @param bool $list
  * @param string $mode
+ * @param bool $new
  * @return array<string, mixed>
  */
-function mel_lazy_series($mv, $s, $e, $hash, $list, $mode)
+function mel_lazy_series($mv, $s, $e, $hash, $list, $mode, $new = false)
 {
     return array(
         PluginVodSeriesInfo::name => mel_ser_name($mv, $s, $e, $list),
-        PluginVodSeriesInfo::playback_url => "aio_next:{$mv['dune_id']}:$s:$e:$hash:$mode" .
+        PluginVodSeriesInfo::playback_url => "aio_next:{$mv['dune_id']}:$s:$e:$hash:$mode" . ($new ? ':new' : '') .
             (Mel::$settings['prof'] !== '' ? ':' . Mel::$settings['prof'] : ''),
         PluginVodSeriesInfo::playback_url_is_stream_url => false) + mel_lazy_link($mv, $s, $e, $hash);
 }
@@ -337,9 +340,11 @@ function mel_play($st, $r, $pos, $ts = null, $lazy = false, $pre = null, $from =
             list($q, $i) = $p;
             if ($q === $s && $i === $e)
                 $ndx = $n;
+            // The lazy items of the playlist: the URL may come in the reply (mel_lazy_url). E1 of a season the playlist
+            // has none of ($q not of the start season, not in $others): it opens a new playlist, the old way.
             $series[] = $q === $s && $i === $e ? $ser : (isset($urls[$q][$i]) ?
                 mel_vod_item($mv, $q, $i, mel_ts_player_url($urls[$q][$i], $auth), $rel, $list) :
-                mel_lazy_series($mv, $q, $i, $rel, $list, $mode));
+                mel_lazy_series($mv, $q, $i, $rel, $list, $mode, $q !== $s && !isset($others[$q])));
         }
         mel_movie_save($mv, $st['lang']);
     }

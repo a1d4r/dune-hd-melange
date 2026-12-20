@@ -253,8 +253,7 @@ class Mel
     // ('' if none), 'st' => list state of the episode playing now, 'sel' =>
     // row of its release). Lazy episodes move it on; back on that screen
     // mel_finish replaces it with the list of the episode played last.
-    // It is also the season of the playlist playing for mel_lazy_url, so
-    // every vod_play of mel_play marks it (mel_playing). What Melange knows of that playlist: Mel::$vod.
+    // What Melange knows of the playlist playing: Mel::$vod.
     /** @var MelPlaying|null */
     public static $playing = null;
     // The playlist built last by mel_play / mel_lpv_ep_play / mel_lib_play (Debrid, TorrServer, Lampac, the disk) as
@@ -2397,8 +2396,7 @@ function mel_play_action($in, $hist = null, $src = '', $scr = null)
         if ($deb)
         {
             $a = mel_play($st, $deb, $resume['pos'], null, false, $pre);
-            // Noted as a start of the list (no screen under the player): the season of the playlist for its lazy
-            // episodes (mel_lazy_url).
+            // Noted as a start of the list (no screen under the player).
             if ($a[GuiAction::handler_string_id] === PLUGIN_VOD_PLAY_ACTION_ID)
                 mel_playing('', $st, $pick['deb']);
             return $a;

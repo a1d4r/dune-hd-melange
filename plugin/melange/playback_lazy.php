@@ -2,11 +2,11 @@
 // Lazy episodes of a playlist under the player: mel_lazy_* - get_vod_stream_url (or get_vod_stream_info) of a lazy
 // item's playback_url: an action below MEL_FW_NEXT_URL_R, else its handler run here and the URL of the episode, or
 // the reply kept for lazy_reply; lazy_reply anew and the hold of a new vod_play after the stop.
-// Needs playback.php (mel_vod, mel_credits), playback_lib.php (mel_lib_lazy), online_play.php (mel_lpv_lazy), main.php
-// (Mel, mel_log, mel_error, mel_input, mel_handle_user_input, mel_stop_then, mel_now), common.php (mel_fw_r,
-// MEL_FW_NEXT_URL_R, mel_cut, mel_mask). Reads and writes Mel (lazy_reply, vod, movies); reads Mel::$settings,
-// Mel::$t0. Functions are global; the require order is in main.php. Types in the PHPDoc: phpstan-types.neon of the
-// repository.
+// Needs playback.php (mel_vod, mel_credits), playback_lib.php (mel_lib_lazy, mel_lib_lazy_parse), online_play.php
+// (mel_lpv_lazy), main.php (Mel, mel_log, mel_error, mel_input, mel_handle_user_input, mel_stop_then, mel_now),
+// common.php (mel_fw_r, MEL_FW_NEXT_URL_R, mel_cut, mel_mask). Reads and writes Mel (lazy_reply, vod, movies); reads
+// Mel::$settings, Mel::$t0. Functions are global; the require order is in main.php. Types in the PHPDoc:
+// phpstan-types.neon of the repository.
 
 // Operation $op (get_vod_stream_url, get_vod_stream_info; '' - lazy_reply anew, mel_lazy_replied) of lazy episode $pb
 // -> array(url, markers if any: get_vod_stream_info only; call_plugin makes the reply of $op), else error_action. The URL: from
@@ -24,13 +24,15 @@ function mel_lazy_action($pb, $op = '')
     // get_vod_stream_info by its literal: the r22 API has no PLUGIN_OP_GET_VOD_STREAM_INFO.
     $info = $op === 'get_vod_stream_info';
     $here = ($op === PLUGIN_OP_GET_VOD_STREAM_URL || $info) && mel_fw_r() >= MEL_FW_NEXT_URL_R;
+    // The sign of an item of a playlist that opens a new playlist (E1 of a season it has none of): ":new" in its link.
+    $new = false;
     // An episode of "Онлайн" (online_play.php).
     if (is_string($pb) && strpos($pb, 'lampac_next:') === 0)
         $a = mel_lpv_lazy($pb, $here);
     // An episode of the disk (mel_lib_lazy_url).
     else if (is_string($pb) && strpos($pb, 'lib_next:') === 0)
         $a = mel_lib_lazy($pb, $here);
-    else if (!is_string($pb) || !preg_match('/^aio_next:(' . MEL_DUNE_ID . '):(0|[1-9][0-9]{0,3}):([1-9][0-9]{0,4}):(' . MEL_REL_RE . '):(debrid|ts)' .
+    else if (!is_string($pb) || !preg_match('/^aio_next:(' . MEL_DUNE_ID . '):(0|[1-9][0-9]{0,3}):([1-9][0-9]{0,4}):(' . MEL_REL_RE . '):(debrid|ts)(?::(new))?' .
         '(?::([a-z0-9]{8}))?$/D', $pb, $m) || ($m[5] === 'ts' && mel_rel_nf($m[4])))
     {
         mel_log('lazy: bad playback_url ' . (is_string($pb) ? mel_cut(mel_mask($pb), 100) : gettype($pb)));
@@ -38,7 +40,8 @@ function mel_lazy_action($pb, $op = '')
     }
     else
     {
-        $prof = isset($m[6]) ? $m[6] : '';
+        $new = isset($m[6]) && $m[6] === 'new';
+        $prof = isset($m[7]) ? $m[7] : '';
         mel_log("lazy: S{$m[2]}E{$m[3]} hash={$m[4]} mode={$m[5]}" . ($prof !== '' ? " profile $prof" : '') .
             ($here ? ' -> the URL here' : ' -> handle_user_input next'));
         $a = mel_input('next', array('k' => $m[1], 's' => $m[2], 'e' => $m[3], 'h' => $m[4], 'm' => $m[5], 'p' => $prof));
@@ -59,7 +62,7 @@ function mel_lazy_action($pb, $op = '')
     }
     else
         $rest = $p['key'];
-    return mel_lazy_url($pb, $a, $info, $rest);
+    return mel_lazy_url($pb, $a, $info, $rest, $new);
 }
 
 // Action $a of a lazy episode (mel_lazy_action): of handle_user_input (next, lp_next, lib_next) - its handler run now
@@ -80,7 +83,7 @@ function mel_lazy_run($a)
 // (get_vod_stream_url has no place for them); array(url, markers if any) for get_vod_stream_info (PluginStreamInfo,
 // literals: none in r22).
 // Else (a dialog, a placeholder, the window of TorrServer or of the fallback links, markers for get_vod_stream_url,
-// not linked, an episode of another season, an item of no link) the reply kept (Mel::$lazy_reply), held
+// not linked, an item that opens a new playlist, an item of no link) the reply kept (Mel::$lazy_reply), held
 // (mel_lazy_hold) from the start of this operation (Mel::$t0): the search is past -> error_action lazy_reply: it gives
 // that reply, no second search. A URL the shell may start from the position of a resumed start (mel_lazy_restart) is
 // that reply too, its vod_play after a stop.
@@ -90,27 +93,22 @@ function mel_lazy_run($a)
  * @param string $pb
  * @param MelAction $a
  * @param bool $info
- * @param string $rest
+ * @param string $rest the rest of the uid of the item (mel_lazy_action)
+ * @param bool $new the item opens a new playlist (E1 of a season the playlist has none of)
  * @return MelAction|MelLazyUrl
  */
-function mel_lazy_url($pb, $a, $info = false, $rest = '')
+function mel_lazy_url($pb, $a, $info = false, $rest = '', $new = false)
 {
     $t = microtime(true);
     $p = $a[GuiAction::params];
     $ep = sprintf('S%02dE%02d', $p['s'], $p['e']);
-    // The season of the playlist playing, of its start (Mel::$playing; before the handler moves it on): E1 of the next
-    // season (mel_play_plan) comes with the playlist of its own season, the new vod_play. None (a restart of
-    // php_server) - the same. Lampac: a playlist of one season (mel_lpv_ep_play), no such item. The disk: by the key in
-    // the link of the item (mel_lib_lazy_parse), not by the season.
-    $season = Mel::$playing ? Mel::$playing['st']['s'] : -1;
     // The playlist playing (Mel::$vod), taken now. The vod_play of the handler not noted (false: mel_vod_note): its URL
     // given drops it, a new start notes it below.
     $vod = Mel::$vod;
     Mel::$vod = false;
     $r = mel_lazy_run($a);
-    $c = $p['control_id'];
-    if ($c === 'next' && intval($p['s']) !== $season)
-        $it = $season >= 0 ? 'another season' : 'no playlist known';
+    if ($new)
+        $it = 'another season';
     else if ($rest === '')
         $it = mel_lazy_why($r, '', $info) === 'a dialog' ? 'a dialog' : 'no link in the item';
     else
