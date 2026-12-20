@@ -9,17 +9,17 @@
 // Needs view_card.php (the card, its layout and place), view_card_rows.php (the items, the titles of the rows, the
 // strip in focus), view_card_kit.php, view_catalog.php, view_catalog_info.php (mel_catv_c1_places), library.php,
 // kit.php. The page of a person takes its strips, their cells and steps, the stack of its shelves (mel_oc_stack) and
-// the body of its biography (mel_oc_pairs_body; view_person.php).
+// the pairs of its head (mel_oc_pairs; view_person.php).
 // PHP 5.3.6, firmware API only. Types in the PHPDoc: phpstan-types.neon of the repository.
 
 // The picture of the shell of a poster still asked (the stubs of the row "w", mel_oc_poster_rows).
 define('MEL_OC_STUB_IMG', 'plugin_file://%shell_ext%/icons/loading_movie_poster.png');
 
-// The kind of the cells of strip $s (MelKit::cell_h), as mel_oc_row_strip has it: person (the cast), work (the shelves
-// of the page of a person: a role under the year), poster; a strip of none, poster.
+// The kind of the cells of strip $s (MelKit::cell_h), as mel_oc_row_strip has it: person (the cast), poster; a strip of
+// none, poster.
 /**
  * @param MelKitStrip $s
- * @return 'person'|'poster'|'work'
+ * @return 'person'|'poster'
  */
 function mel_oc_row_kind($s)
 {
@@ -27,7 +27,7 @@ function mel_oc_row_kind($s)
 }
 
 // The strip of row $id of cells of $kind (MelKit::strip, the columns 1-12 of the wide page): person, the cast of $n
-// people, $nc creators before the line s apart (c6 below_cast); poster or work, a row of posters, $nc parts of a
+// people, $nc creators before the line s apart (c6 below_cast); poster, a row of posters, $nc parts of a
 // franchise before the line m apart (c6: 20, out of the rhythm). A cell and the next m apart (posters 264, c6 260); vis
 // the cells whole to the right margin, the line in the window too; the ring a cell off the edges of the window, then
 // the row moves under it (MelKit::strip_off).
@@ -35,7 +35,7 @@ function mel_oc_row_kind($s)
  * @param string $id
  * @param int $n
  * @param int $nc
- * @param 'person'|'poster'|'work' $kind
+ * @param 'person'|'poster' $kind
  * @return MelKitStrip
  */
 function mel_oc_row_strip($id, $n, $nc, $kind)
@@ -126,11 +126,11 @@ function mel_oc_row_cells($c, $s, $lo, $hi, $k, $on)
 
 // The cell of the poster of tile $t (MelKit::poster_cell, a row of the card, a shelf of the page of a person): the
 // poster of the catalog, its IMDb rating with "Рейтинг IMDb на постерах" on, the disk with a copy on the disk, its title
-// (lit with $lit), its year; $more over those (mark, year, role).
+// (lit with $lit), its year; $more over those (mark, year).
 /**
  * @param MelCatTile $t
  * @param bool $lit
- * @param array{mark?: string, year?: string, role?: string} $more
+ * @param array{mark?: string, year?: string} $more
  * @return MelKitItem
  */
 function mel_oc_poster_cell($t, $lit, $more = array())
@@ -360,10 +360,32 @@ function mel_oc_desc($c)
     return $t;
 }
 
-// The body of "About" and of the biography of a person: $left (null: none) in a place from the left margin till column
-// 8 less m, m apart the pairs of $rows (array(the key of the label, the value) each) from column 8 to the right margin -
-// a label MEL_K_PX_CAPTION text 3 -xs- its value MEL_K_PX_SECONDARY text 1 in 2 lines at most (MEL_K_STEP_CARD_DESC a
-// line), m apart; one with no value not there. A row of the kit, both hung from its top; null with neither.
+// The pairs of $rows (array(the key of the label, the value: a text, or its lines) each) in a column $pw wide: a label
+// MEL_K_PX_CAPTION text 3 -xs- its value MEL_K_PX_SECONDARY text 1 in 2 lines at most (MEL_K_STEP_CARD_DESC a line), m
+// apart; one with no value not there. A stack of the kit; null with none (mel_oc_pairs_body; the head of a person,
+// view_person.php).
+/**
+ * @param string $lang
+ * @param list<array{string, string|list<string>}> $rows
+ * @param int $pw
+ * @return MelKitItem|null
+ */
+function mel_oc_pairs($lang, $rows, $pw)
+{
+    $ls = MEL_K_STEP_CARD_DESC - MEL_K_PX_CARD_DESC;
+    $pairs = array();
+    foreach ($rows as $r)
+    {
+        if ($r[1] !== '' && $r[1] !== array())
+            $pairs[] = MelKit::stack(array(MelKit::text(mel_tr($lang, $r[0]), MEL_K_PX_CAPTION, MEL_K_C_TEXT3),
+                MelKit::text($r[1], MEL_K_PX_SECONDARY, MEL_K_C_TEXT1, array('w' => $pw, 'lines' => 2, 'ls' => $ls))),
+                'xs', 'pair');
+    }
+    return $pairs ? MelKit::stack($pairs, 'm', 'pairs') : null;
+}
+
+// The body of "About": $left (null: none) in a place from the left margin till column 8 less m, m apart the pairs of
+// $rows (mel_oc_pairs) from column 8 to the right margin. A row of the kit, both hung from its top; null with neither.
 /**
  * @param string $lang
  * @param MelKitItem|null $left
@@ -375,20 +397,12 @@ function mel_oc_pairs_body($lang, $left, $rows)
     $col = 8;
     list(, $tw) = MelKit::till('wide', $col, 'm');
     list(, $pw) = MelKit::span('wide', $col, MEL_K_GRID_COLS - $col + 1);
-    $ls = MEL_K_STEP_CARD_DESC - MEL_K_PX_CARD_DESC;
-    $pairs = array();
-    foreach ($rows as $r)
-    {
-        if ($r[1] !== '')
-            $pairs[] = MelKit::stack(array(MelKit::text(mel_tr($lang, $r[0]), MEL_K_PX_CAPTION, MEL_K_C_TEXT3),
-                MelKit::text($r[1], MEL_K_PX_SECONDARY, MEL_K_C_TEXT1, array('w' => $pw, 'lines' => 2, 'ls' => $ls))),
-                'xs', 'pair');
-    }
+    $pairs = mel_oc_pairs($lang, $rows, $pw);
     if (!$left && !$pairs)
         return null;
     $cols = array(MelKit::hang(MelKit::cell($left, $tw)));
     if ($pairs)
-        $cols[] = MelKit::hang(MelKit::stack($pairs, 'm', 'pairs'));
+        $cols[] = MelKit::hang($pairs);
     return MelKit::row($cols, 'm', 'pairs body');
 }
 

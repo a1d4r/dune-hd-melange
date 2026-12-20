@@ -415,8 +415,9 @@ parameters:
         MelOvlScreen: 'array{owner: string, map: array<string, MelAction>, timer: array<string, int>|null, sel: string|null, dim?: string}'
         # The overlay of a screen, by owner (MelOvl::$st in hand, MelOvl::$rest, kit_ovl.php): the record of the screen, shown or
         # not; the side panel open, the choice of the check list that closed it last (the panel itself or a submenu of
-        # it), given once by mel_kp_done; the window of the copies of the own card open (lw).
-        MelOvlState: 'array{scr: MelOvlScreen, open: bool, kp?: MelKp, kp_done?: MelKpChoice, dlg?: MelDlg, wt?: MelWait, wt_done?: MelWaitDone, lw?: MelLibWin, tw?: MelOcText, ct?: MelCtWin, cf?: MelCfWin}'
+        # it), given once by mel_kp_done; the window of the copies of the own card open (lw); the window of the full text
+        # (tw) and the start of the lines of its log (who, mel_oc_text_show).
+        MelOvlState: 'array{scr: MelOvlScreen, open: bool, kp?: MelKp, kp_done?: MelKpChoice, dlg?: MelDlg, wt?: MelWait, wt_done?: MelWaitDone, lw?: MelLibWin, tw?: MelOcText, who?: string, ct?: MelCtWin, cf?: MelCfWin}'
         # The window of the copies on the disk over the own card (W2, MelOvl::$st['lw'], view_card_libwin.php): copies, its
         # lines (the best first); at, the line of the cursor; mode, first (the first "Смотреть") or menu (MENU "Копия на
         # диске…"); s, e, the episode (-1 of a movie); cur, the cid of the copy "· сейчас" ('' none); top, the first line
@@ -424,8 +425,9 @@ parameters:
         # name · S2 E4 · the episode; '' of a movie); foot, the text under the list.
         MelLibWin: "array{copies: list<MelLibCopy>, at: int, mode: 'first'|'menu', s: int, e: int, cur: string, top: int, share: float, facts: string, foot: string}"
         # The window of the full text over the own card (T2, MelOvl::$st['tw'], view_card_text.php): its title, facts (the line
-        # under it), text (the whole), top (the first line of its page shown), ui (the language), dim (the shade of the record).
-        MelOcText: 'array{title: string, facts: string, text: string, top: int, ui: string, dim: string}'
+        # under it), text (the whole), top (the first line of its page shown), ui (the language), dim (the shade of the record);
+        # pars, the paragraphs instead of the text (the biography of a person, view_person.php: the title of a section or '', the text).
+        MelOcText: 'array{title: string, facts: string, text: string, top: int, ui: string, dim: string, pars?: list<array{string, string}>}'
         MelCtItem: 'array{lang: string, name: string, season: int|null, source: string, quality: string, bw: int|null, url: string}'
         MelCtWin: 'array{items: list<MelCtItem>, at: int, top: int, ui: string, facts: string, col: int, w: int}'
         # A line of the window «Файлы на диске» (mel_cf_win_items, view_card_files.php): f, the file (a copy of mel_lib_title_files, s and e -1); kind, ep (an episode of the card) | movie (a copy of the movie of the card) | file (any other, played alone); s, e, the episode of ep (-1 else); k, the id of the copy OK plays; done, the episode watched; share, the part of it played (0 none); dir, its folder shown when the files are in several (the head of its group).
@@ -687,8 +689,8 @@ parameters:
         MelKitPick: 'array{id: string, dim: string, title: string, facts: string, n: int, line: callable(int): MelKitItem, top: int, vis: int, list: MelKitList, bar: bool, foot: string, facts_icon?: string}'
         # A tile of the wall of «Коллекция» as MelKit::poster takes it (mel_cv_desc, view_coll.php): url - its poster; rate - the rating ('' none); parts - of a franchise its parts on the disk (0: none); watched - the tick; ep - the episode ("S1 E3", '' none); share - the bar (0..1, below 0 none); soon - the clock of a next episode not out yet; title; facts - under the title in focus ('' none); facts_all - the facts under every title, not only in focus; off - a tile not available: the poster dimmed, this text in its middle ('' none; «Нет на диске», say); disk - the badge «on the disk» (a tile of «Что посмотреть»).
         MelKitPoster: 'array{url: string, rate: string, parts: int, watched: bool, ep: string, share: float, soon: bool, title: string, facts: string, off: string, facts_all?: bool, disk?: bool}'
-        # A strip of cells as MelKit::strip* take it: id, the prefix of its panels; n cells; w x h, the item of a cell the ring of the focus goes round; step, a cell to the next; vis, the cells whole in its window; kind, of its cells (person, poster, work: the rows of the own card and the shelves of a person, mel_oc_row_strip).
-        MelKitStrip: "array{id: string, n: int, w: int, h: int, ch: int, step: int, vis: int, nc?: int, div?: int, kind?: 'person'|'poster'|'work'}"
+        # A strip of cells as MelKit::strip* take it: id, the prefix of its panels; n cells; w x h, the item of a cell the ring of the focus goes round; step, a cell to the next; vis, the cells whole in its window; kind, of its cells (person, poster: the rows of the own card and the shelves of a person, mel_oc_row_strip).
+        MelKitStrip: "array{id: string, n: int, w: int, h: int, ch: int, step: int, vis: int, nc?: int, div?: int, kind?: 'person'|'poster'}"
         # A page that scrolls down as MelKit::scroll* take it (the own card: MelOcNav has these keys): h, its height; at each stop stops, how far it is moved up, tops and clips, the top and the bottom of its window on the screen.
         MelKitScroll: 'array{h: int, stops: list<int>, tops: list<int>, clips: list<int>}'
         # The line of the seasons as MelKit::seasons* take it (MelKit::seasons_line): id, the prefix of its panels; word; tabs, each its label, x in the panel of the tabs and width; counts, of each season; all, the width of all the tabs; win, of the window at most; scroll, they do not fit (a slot of a chevron each side); cw, the widest count.
@@ -913,17 +915,19 @@ parameters:
         # A person of the own card: an actor, a director, a writer, a creator (mel_cm_people, card_meta.php).
         MelCardCredit: 'array{name: string, role: string, photo: string, tmdb: string}'
         # A person of the own card asked by ENTER (mel_cm_person_parse, card_more.php).
-        MelCmPerson: 'array{id: string, name: string, photo: string, born: string, died: string, place: string, bio: string, pars: list<array{string, string}>, bio_en: bool, known_for: string, works: list<MelCmWork>}'
+        MelCmPerson: 'array{id: string, name: string, photo: string, born: string, died: string, place: string, bio: string, pars: list<array{string, string}>, bio_en: bool, known_for: string, works: list<MelCmWork>, pages: array{movie: MelCmPage, series: MelCmPage}}'
         # A work of a person (mel_cm_person_parse, card_more.php).
-        MelCmWork: 'array{tile: MelCatTile, role: string, types: list<string>, eps: int}'
-        # A person of the page of a person in memory (MelPp::$people, view_person.php).
-        MelPpEntry: 'array{name: string, photo: string, job: string, lang: string, ui: string, pos: MelPpPos, err: string, tries: int, drawn: list<string>|null}'
-        # A place of the focus on the page of a person, in MelPpEntry and in sel_state (mel_pp_pos, view_person.php); o, the cell at the left slot of each shelf (MelKit::strip_off) - in sel_state too.
-        MelPpPos: 'array{z: string, p: int, k: int, r: array<string, int>, o?: array<string, int>}'
+        MelCmWork: 'array{tile: MelCatTile, role: string, types: list<string>, eps: int, place: int}'
+        # The works of a type of a person in full metas got (mel_cm_person_page, card_more.php): total - the credits of the type, pages - the pages got, end, err ('', later, none) and at, ttl of a failure of later.
+        MelCmPage: 'array{total: int, pages: int, end: bool, err: string, at: int, ttl: int}'
+        # A person of the page of a person in memory (MelPp::$people, view_person.php); drawn: of each screen (d of its place) the works it drew, mel_pp_work_key => mel_pp_print.
+        MelPpEntry: 'array{name: string, photo: string, job: string, lang: string, ui: string, pos: MelPpPos, err: string, tries: int, drawn: array<int, array<string, int>>}'
+        # A place of the focus on the page of a person, in MelPpEntry and in sel_state (mel_pp_parse, view_person.php); o, the cell at the left slot of each shelf (MelKit::strip_off) - in sel_state too; d, the number of its screen (its works drawn: drawn of MelPpEntry).
+        MelPpPos: 'array{z: string, k: int, r: array<string, int>, o?: array<string, int>, d: int}'
         # A shelf of the page of a person: id of its strip, key of its title, the indexes of its works (mel_pp_shelves, view_person.php).
         MelPpShelf: 'array{id: string, key: string, ix: list<int>}'
         # The page of a person laid out (mel_pp_layout, view_person.php).
-        MelPpLayout: 'array{state: string, shelves: list<MelPpShelf>, strips: array<string, MelKitStrip>, pages: list<list<array{string, list<string>}>>, pairs: list<array{string, string}>, hh: int, gaps: list<string>, scroll: MelKitScroll}'
+        MelPpLayout: 'array{state: string, shelves: list<MelPpShelf>, strips: array<string, MelKitStrip>, hh: int, gaps: list<string>, scroll: MelKitScroll}'
         # The fields of a link of the public action open, '' for one not given (mel_dl_parse, deep_link.php).
         MelDlLink: 'array{to: string, type: string, imdb: string, tmdb: string, s: string, e: string, tab: string, n: string, fold: string, grp: string, q: string, src: string}'
         # An episode of the own card (mel_cm_eps, card_meta.php).

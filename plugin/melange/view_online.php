@@ -597,13 +597,10 @@ function mel_lpv_lines($v)
         $b = $a + 1;
         while ($b < $c && $v['rows'][$ids[$b]]['path'] === $v['rows'][$ids[$a]]['path'])
             $b++;
-        $best = '';
+        $qs = array();
         for ($j = $a; $j < $b; $j++)
-        {
-            $q = $v['rows'][$ids[$j]]['quality'];
-            if ($q !== '' && ($best === '' || mel_lp_q_num($q) > mel_lp_q_num($best)))
-                $best = $q;
-        }
+            $qs[] = $v['rows'][$ids[$j]]['quality'];
+        $best = mel_lp_q_best($qs);
         if ($b - $a > 1)
         {
             $open = isset($v['open'][$v['rows'][$ids[$a]]['path']]);
@@ -1897,14 +1894,19 @@ function mel_lpv_flip($in, $st)
         return null;
     list($sel, $top) = mel_lpv_pos_keep($in, $st);
     $st['lp']['gc'] = array($sel, $top);
-    $n = isset($st['movie']['seasons'][$st['s']]) ? $st['movie']['seasons'][$st['s']] : 0;
-    $e = $st['e'] + ($d === 'next' ? 1 : -1);
-    if ($e < 1 || ($d === 'next' && $e > $n))
+    $seasons = $st['movie']['seasons'];
+    // No season_numbers of this season (none known): the arrows only go back, as before.
+    if (!isset($seasons[$st['s']]))
+        $seasons[$st['s']] = $st['e'];
+    $to = mel_flip_ep($seasons, $st['s'], $st['e'], $d === 'next' ? 1 : -1);
+    // Another season is another search.
+    if (!$to || $to[0] !== $st['s'])
     {
-        mel_log('lampac: flip: ' . mel_ep_tag($st) . ', ' . ($e < 1 ? 'the first' : "the last ($n)") . ' of the season, nothing');
+        mel_log('lampac: flip: ' . mel_ep_tag($st) . ', ' . ($d === 'next' ? 'the last' : 'the first') . ' of the season, nothing');
         return null;
     }
-    $ns = mel_lpv_ep_state($st, $st['s'], $e);
+    list($s, $e) = $to;
+    $ns = mel_lpv_ep_state($st, $s, $e);
     mel_log('lampac: flip: ' . mel_ep_tag($st) . ' -> ' . mel_ep_tag($ns) . ', the rows kept, row ' . $sel);
     return mel_list_replace($ns);
 }

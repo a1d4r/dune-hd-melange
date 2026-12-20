@@ -847,10 +847,9 @@ class MelKitComp extends MelKitLayout
     // text 1, on a square plate badge) top right; mark, the frame shaded (MEL_K_C_SHADE_CURRENT) with the text in its
     // middle (MEL_K_PX_ROW, text 1: «Этот фильм»). One height whatever it shows (the texts '' keep their places); the
     // ring is the strip's. $d: img ('' none: the empty frame), rating ('' none), disk, mark ('' none), title (text 2,
-    // lit - the cell in focus - text 1; c6), year; role, a work of a person (c7b Q1): one more line -xs- under the year,
-    // the same as it (a strip of them is of the kind work, cell0).
+    // lit - the cell in focus - text 1; c6), year.
     /**
-     * @param array{img?: string, rating?: string, disk?: bool, mark?: string, title?: string, year?: string, role?: string, lit?: bool} $d
+     * @param array{img?: string, rating?: string, disk?: bool, mark?: string, title?: string, year?: string, lit?: bool} $d
      * @return MelKitItem
      */
     public static function poster_cell($d)
@@ -875,10 +874,8 @@ class MelKitComp extends MelKitLayout
         $title = self::text(isset($d['title']) ? (string) $d['title'] : '', MEL_K_PX_CAPTION,
             empty($d['lit']) ? MEL_K_C_TEXT2 : MEL_K_C_TEXT1, array('w' => $w));
         $year = self::text(isset($d['year']) ? (string) $d['year'] : '', MEL_K_PX_CAPTION, MEL_K_C_TEXT3, array('w' => $w));
-        $blocks = array($frame, $title, $year);
-        if (isset($d['role']))
-            $blocks[] = self::text((string) $d['role'], MEL_K_PX_CAPTION, MEL_K_C_TEXT3, array('w' => $w));
-        $out = self::stack($blocks, array('s', 'xs', 'xs'), 'poster', array('align' => 'left', 'w' => $w));
+        $out = self::stack(array($frame, $title, $year), array('s', 'xs'), 'poster',
+            array('align' => 'left', 'w' => $w));
         $out['kind'] = 'poster';
         return $out;
     }
@@ -979,7 +976,6 @@ class MelKitComp extends MelKitLayout
         $two = str_repeat('Й ', 30);
         $kinds = array('still' => array('still', MEL_K_STILL_H, array(array())),
             'poster' => array('poster_cell', MEL_K_POSTER_H, array(array())),
-            'work' => array('poster_cell', MEL_K_POSTER_H, array(array('role' => ''))),
             'person' => array('person', MEL_K_PERSON_H, array(array('name' => $two, 'role' => $two),
                 array('name' => 'Й', 'role' => $two))));
         if (!isset($kinds[$kind]))
@@ -1020,7 +1016,7 @@ class MelKitComp extends MelKitLayout
 
     // The height of a cell of $kind (cell0): the ch of a strip of them. Another kind: logged once, 0.
     /**
-     * @param 'still'|'poster'|'work'|'person' $kind
+     * @param 'still'|'poster'|'person' $kind
      * @return int
      */
     public static function cell_h($kind)
