@@ -5,6 +5,7 @@ package main
 
 import (
 	"bytes"
+	"context"
 	"fmt"
 	"io"
 	"net/http"
@@ -15,6 +16,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 )
 
 const testID = "0123456789abcdef0123456789abcdef"
@@ -305,6 +307,74 @@ func TestPingAndIdle(t *testing.T) {
 	p.active.Store(1)
 	if p.idleFor() != 0 {
 		t.Errorf("idle with a request in progress")
+	}
+}
+
+// A request touches p.last at its start and at its end: the kill timer counts from where the request ended, not
+// from its start.
+func TestTouchAtRequestEnd(t *testing.T) {
+	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		time.Sleep(200 * time.Millisecond)
+		w.Header().Set("Content-Type", "video/x-matroska")
+		io.WriteString(w, "data")
+	}))
+	t.Cleanup(srv.Close)
+	p, dir := newTestProxy(t, srv)
+	writeID(t, dir, testID, srv.URL+"/d/TOKEN/x.mkv")
+	if w := get(t, p, http.MethodGet, "/s/"+testID+"/x.mkv", ""); w.Code != http.StatusOK {
+		t.Fatalf("HTTP %d", w.Code)
+	}
+	if d := p.sinceLast(); d > 100*time.Millisecond {
+		t.Errorf("sinceLast %s after a 200 ms request, want ~0: the end of the request touches p.last", d)
+	}
+}
+
+// relay: an upstream body that sends some bytes and goes silent cancels its request after the stall (a hung relay
+// must not hold the player); the bytes already received stay delivered.
+func TestRelayStall(t *testing.T) {
+	const partial = "hello"
+	upstreamGone := make(chan struct{}, 1)
+	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "video/x-matroska")
+		w.Header().Set("Content-Length", "1000000")
+		w.WriteHeader(http.StatusOK)
+		io.WriteString(w, partial)
+		w.(http.Flusher).Flush()
+		<-r.Context().Done()
+		upstreamGone <- struct{}{}
+	}))
+	t.Cleanup(srv.Close)
+	p, dir := newTestProxy(t, srv)
+	p.stall = 150 * time.Millisecond
+	writeID(t, dir, testID, srv.URL+"/d/TOKEN/x.mkv")
+	ps := httptest.NewServer(p)
+	t.Cleanup(ps.Close)
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+	req, _ := http.NewRequestWithContext(ctx, http.MethodGet, ps.URL+"/s/"+testID+"/x.mkv", nil)
+	// A closed Range goes through relay, not a read-ahead session.
+	req.Header.Set("Range", "bytes=0-999999")
+	t0 := time.Now()
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		if ctx.Err() != nil {
+			t.Fatalf("relay did not cut a stalled upstream in %s: %v", time.Since(t0), err)
+		}
+		t.Fatal(err)
+	}
+	b, _ := io.ReadAll(resp.Body)
+	resp.Body.Close()
+	dt := time.Since(t0)
+	if string(b) != partial {
+		t.Errorf("body %q, want %q", b, partial)
+	}
+	if dt > time.Second {
+		t.Errorf("relay took %s, want ~150 ms stall", dt)
+	}
+	select {
+	case <-upstreamGone:
+	case <-time.After(time.Second):
+		t.Error("upstream request not canceled")
 	}
 }
 

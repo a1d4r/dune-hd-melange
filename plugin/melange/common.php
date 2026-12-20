@@ -1247,6 +1247,27 @@ function mel_settings_unread($f)
     return '';
 }
 
+// $data with the raw key of the existing settings.json $dir: https_proxy of the Realtek proxy (proxy.php; no field
+// on the page and not a key of mel_settings_parse) is kept as stored by a write of the page (mel_cgi_store) and of
+// the plugin (mel_settings_write); a key absent in the file is not added, a key already in $data stays. A key of a
+// removed feature (source_errors, cat_card, ts_markers) is not kept: a write keeps only the model and https_proxy.
+/**
+ * @param string $dir
+ * @param array<string, mixed> $data
+ * @return array<string, mixed>
+ */
+function mel_settings_raw_keep($dir, $data)
+{
+    $f = "$dir/" . MEL_SETTINGS_FILE;
+    clearstatcache();
+    if ($dir === '' || is_link($f) || !is_file($f) || array_key_exists('https_proxy', $data))
+        return $data;
+    $j = json_decode(strval(@file_get_contents($f, false, null, 0, MEL_SETTINGS_MAX)), true);
+    if (is_array($j) && array_key_exists('https_proxy', $j))
+        $data['https_proxy'] = $j['https_proxy'];
+    return $data;
+}
+
 // The JSON of settings.json v MEL_SETTINGS_V of $data (keys of
 // mel_settings_read, its order; not saved_once: read only) with saved_at
 // $at (null: now; false: none), the main profile copied to the top (mel_settings_top); '' if json_encode

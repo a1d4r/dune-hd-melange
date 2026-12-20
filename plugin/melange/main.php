@@ -913,8 +913,9 @@ function mel_qr_file($group, $list, $text, $scale, $max_side, $mask, $tag, $quie
  */
 function mel_settings_write($s, $at = null)
 {
-    $json = mel_settings_json($s, $at);
-    if ($json === '' || mel_data_dir() === '' || !mel_write_file(mel_data_dir() . '/' . MEL_SETTINGS_FILE, $json))
+    $dir = mel_data_dir();
+    $json = mel_settings_json(mel_settings_raw_keep($dir, $s), $at);
+    if ($json === '' || $dir === '' || !mel_write_file($dir . '/' . MEL_SETTINGS_FILE, $json))
         return false;
     // The file of the operation is this one now: another pair of its profiles (mel_op_use) takes it.
     Mel::$file = $s;

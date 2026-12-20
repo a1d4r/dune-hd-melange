@@ -493,7 +493,7 @@ func (p *proxy) openRA(w http.ResponseWriter, r *http.Request, id, link, shown s
 	if !ok {
 		defer cancel()
 		defer resp.Body.Close()
-		code, sent, cerr := p.relay(w, r, resp)
+		code, sent, cerr := p.relay(w, r, resp, cancel)
 		p.logDone(id, r.Method, shown, code, sent, t0, tlsCipher(resp), tag+", no session", cerr)
 		return nil, ""
 	}

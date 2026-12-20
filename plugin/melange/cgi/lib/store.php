@@ -174,40 +174,6 @@ function mel_cgi_kept_keys()
     return array('src_profiles', 'cat_strip');
 }
 
-// The keys of settings.json the settings model (mel_settings_parse) does not know and a write of the page keeps as
-// stored: https_proxy of the Realtek proxy (proxy.php; no field on the page and not a key of mel_settings_read). A key
-// of a removed feature (source_errors, cat_card, ts_markers) is not kept: mel_cgi_store writes only the model and
-// these.
-/**
- * @return list<string>
- */
-function mel_cgi_raw_keys()
-{
-    return array('https_proxy');
-}
-
-// The raw keys of settings.json $dir (mel_cgi_raw_keys) as stored -> array<string, mixed>; none: array() (a missing
-// or broken file too).
-/**
- * @param string $dir
- * @return array<string, mixed>
- */
-function mel_cgi_raw_values($dir)
-{
-    $f = "$dir/" . MEL_SETTINGS_FILE;
-    clearstatcache();
-    if ($dir === '' || is_link($f) || !is_file($f))
-        return array();
-    $j = json_decode(strval(@file_get_contents($f, false, null, 0, MEL_SETTINGS_MAX)), true);
-    if (!is_array($j))
-        return array();
-    $out = array();
-    foreach (mel_cgi_raw_keys() as $k)
-        if (array_key_exists($k, $j))
-            $out[$k] = $j[$k];
-    return $out;
-}
-
 // Any write of settings.json clears the previous failure (data_dir/aio_fail) before it: the settings screen of the
 // Dune reads aio_fail as soon as the signature of settings.json changed. A fresh failure is written only after the last
 // write of settings.json in the request (mel_cgi_aio_fail in aio_sync.php returns right after it).
@@ -224,10 +190,8 @@ function mel_cgi_clear_aio_fail($dir)
 // of before (mel_cgi_clear_aio_fail) before the write.
 function mel_cgi_store($dir, $data)
 {
-    // The raw keys of the file (https_proxy of the Realtek proxy): kept as stored.
-    foreach (mel_cgi_raw_values($dir) as $k => $v)
-        if (!array_key_exists($k, $data))
-            $data[$k] = $v;
+    // The raw keys of the file (https_proxy of the Realtek proxy): kept as stored (common.php).
+    $data = mel_settings_raw_keep($dir, $data);
     $json = mel_settings_json(array_merge(array_intersect_key(mel_settings_parse(array()), $data), $data));
     if ($json === '')
         return 'json_encode failed';
