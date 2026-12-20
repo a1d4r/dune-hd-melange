@@ -48,6 +48,10 @@ define('MEL_LP_REPLY_MAX', 3);
 define('MEL_LP_TICK_MAX', 3);
 // A balancer is not asked with less time left than this (s).
 define('MEL_LP_REPLY_MIN', 1);
+// Seconds of the pause between the ticks of a poll: the timer of the window (MEL_LPV_TICK_MS, 0.1 s in
+// online_search.php) and the round of php_server (0.5-0.7 s above a list on the device). mel_lp_poll_next asks for it
+// on top of MEL_LP_REPLY_MIN, so a reply held for the next tick is not lost at the edge.
+define('MEL_LP_POLL_PAUSE', 0.7);
 // Redirects of a request followed at most (mel_lp_ask).
 define('MEL_LP_HOPS', 3);
 // Seconds of "call" (Chromium balancers are slow), by default; the pause before its one repeat (us).
@@ -1051,18 +1055,15 @@ function mel_lp_quals($q)
  */
 function mel_lp_qual_best($url, $qual)
 {
-    $best = '';
-    $n = 0;
+    $best = mel_lp_q_best(array_keys($qual));
+    $n = mel_lp_q_num($best);
     $at = 0;
     foreach ($qual as $k => $u)
     {
-        $q = mel_lp_q_num($k);
         if ($u === $url)
-            $at = max($at, $q);
-        if ($q > $n)
-            list($n, $best) = array($q, $u);
+            $at = max($at, mel_lp_q_num($k));
     }
-    return $at > 0 && $at < $n ? $best : $url;
+    return $at > 0 && $at < $n ? $qual[$best] : $url;
 }
 
 // The reply ($code, $body) of the balancer of source $src -> array(kind: movie
@@ -1426,7 +1427,9 @@ function mel_lp_poll_left($poll)
     return min(MEL_LP_REPLIES_LONG - (mel_lp_now() - $poll['t1']), MEL_LP_REPLIES_MAX - $poll['lost']);
 }
 
-// Poll $poll has a next tick when its tick now ends with $lost more seconds lost (mel_lp_poll_left).
+// Poll $poll has a next tick when its tick now ends with $lost more seconds lost (mel_lp_poll_left): the time of the
+// poll left has room for the pause between ticks (MEL_LP_POLL_PAUSE) and a request (MEL_LP_REPLY_MIN); the seconds
+// lost do not grow in a pause, a request needs MEL_LP_REPLY_MIN of what is left of them.
 /**
  * @param MelLpPoll $poll
  * @param float $lost
@@ -1435,7 +1438,8 @@ function mel_lp_poll_left($poll)
 function mel_lp_poll_next($poll, $lost)
 {
     $poll['lost'] += $lost;
-    return mel_lp_poll_left($poll) >= MEL_LP_REPLY_MIN;
+    return MEL_LP_REPLIES_LONG - (mel_lp_now() - $poll['t1']) >= MEL_LP_REPLY_MIN + MEL_LP_POLL_PAUSE &&
+        MEL_LP_REPLIES_MAX - $poll['lost'] >= MEL_LP_REPLY_MIN;
 }
 
 // One tick of poll $poll of the replies of view $v (its sources, q, rows, why, next) on Lampac $base, season $s (0: a
@@ -1728,16 +1732,12 @@ function mel_lp_season($src, $j, $url, $base = '')
     }
     if ($q === '')
     {
+        $qs = array();
         foreach ($out['eps'] as $x)
-        {
-            foreach (array_keys($x['qual']) as $k)
-            {
-                if (mel_lp_q_num($k) > mel_lp_q_num($q))
-                    $q = $k;
-            }
-        }
-        if ($q !== '')
-            $out['quality'] = $q;
+            $qs = array_merge($qs, array_keys($x['qual']));
+        $best = mel_lp_q_best($qs);
+        if (mel_lp_q_num($best) > 0)
+            $out['quality'] = $best;
     }
     // No voice[] (Collaps): the voices are the tracks of one HLS, named by details of each episode.
     if (!$out['voices'])
@@ -1798,6 +1798,27 @@ function mel_lp_q_num($q)
     if (preg_match('/^([0-9])K\z/i', $q, $m))
         return isset($k[$m[1]]) ? $k[$m[1]] : 0;
     return preg_match('/^([0-9]{3,4})p(?:[0-9]{2,3})?\z/i', $q, $m) ? intval($m[1]) : 0;
+}
+
+// The best quality of the strings $qs (mel_lp_q_num): the first of equals; '' of none or only empty strings. An
+// unknown quality counts as one when it is the first, a known one beats it.
+/**
+ * @param list<string> $qs
+ * @return string
+ */
+function mel_lp_q_best($qs)
+{
+    $best = '';
+    $n = 0;
+    foreach ($qs as $q)
+    {
+        if ($q === '')
+            continue;
+        $k = mel_lp_q_num($q);
+        if ($best === '' || $k > $n)
+            list($best, $n) = array($q, $k);
+    }
+    return $best;
 }
 
 // The reply ($code, $body) of season link $url of source $src -> MelLpSeason, why '' or the reason

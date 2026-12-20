@@ -632,9 +632,11 @@ function mel_lpv_result($run)
         $said = array();
         foreach ($v['why'] as $w)
         {
-            // A line of its own in the window; % alone - none.
-            $d = mel_no_tr_key(trim($w['detail']));
-            if ($w['why'] === 'accsdb' && $d !== '')
+            // A line of its own in the window; % alone - none. The message of the provider is masked (mel_lpv_why).
+            if ($w['why'] !== 'accsdb')
+                continue;
+            $d = mel_no_tr_key(trim(mel_mask(mel_lp_mask($w['detail'], Mel::$settings['lp']))));
+            if ($d !== '')
                 $said[] = $d;
         }
         $sub = array('title' => $mv['title']);
