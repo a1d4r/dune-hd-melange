@@ -511,15 +511,17 @@ function mel_cv_sent($url, $st, $given = null)
 }
 
 // The view of the data of state $st: the one call of mel_coll_view of a request; of the screen of a franchise its view
-// (mel_cv_fr_view).
+// (mel_cv_fr_view) with the movies of the server $srv given (mel_cv_folder_view, mel_cv_fr_load), null - those it
+// kept (MelCvFr::$srv).
 /**
  * @param MelCvState $st
+ * @param list<MelCatTile>|null $srv
  * @return MelCollView
  */
-function mel_cv_view($st)
+function mel_cv_view($st, $srv = null)
 {
     if ($st['fr'] !== '')
-        return mel_cv_fr_view($st['fr']);
+        return mel_cv_fr_view($st['fr'], $srv);
     return mel_coll_view($st['f'], $st['s'], $st['q']);
 }
 
@@ -553,13 +555,18 @@ function mel_cv_folder_view($url, $sel_state)
     $acts = mel_cv_acts($url);
     $timer = null;
     // A franchise: the movies of the server it was built with, else asked now on r24 (no timer), from r25 by the timer
-    // when not in memory.
-    if ($fr !== '' && mel_cv_fr_hold($url, $fr, mel_fw_r() < MEL_FW_TIMER_R) === null)
+    // when not in memory: counted once, given to the view.
+    $srv = null;
+    if ($fr !== '')
     {
-        $acts[GUI_EVENT_TIMER] = mel_input('coll_load', array('from' => $url));
-        $timer = array(GuiTimerDef::delay_ms => MEL_OC_TICK_MS);
+        $srv = mel_cv_fr_hold($url, $fr, mel_fw_r() < MEL_FW_TIMER_R);
+        if ($srv === null)
+        {
+            $acts[GUI_EVENT_TIMER] = mel_input('coll_load', array('from' => $url));
+            $timer = array(GuiTimerDef::delay_ms => MEL_OC_TICK_MS);
+        }
     }
-    $v = mel_cv_view($st);
+    $v = mel_cv_view($st, $srv);
     $i = $new && $fr !== '' ? mel_coll_fr_next($v, $fr) : -1;
     if ($i >= 0)
         $st['id'] = mel_coll_item_id($v, $i);
