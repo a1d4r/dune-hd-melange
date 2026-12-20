@@ -30,6 +30,8 @@ require_once dirname(__FILE__) . '/progress.php';
 require_once dirname(__FILE__) . '/links.php';
 require_once dirname(__FILE__) . '/links_bg.php';
 require_once dirname(__FILE__) . '/library.php';
+// The share of a copy of the library: network_manager on the Dune, ExFS on Android TV.
+require_once dirname(__FILE__) . '/library_mount.php';
 // Playback, the episodes around it and the lazy ones.
 require_once dirname(__FILE__) . '/playback.php';
 // Lazy episodes of a playlist under the player.
@@ -913,8 +915,9 @@ function mel_qr_file($group, $list, $text, $scale, $max_side, $mask, $tag, $quie
  */
 function mel_settings_write($s, $at = null)
 {
-    $json = mel_settings_json($s, $at);
-    if ($json === '' || mel_data_dir() === '' || !mel_write_file(mel_data_dir() . '/' . MEL_SETTINGS_FILE, $json))
+    $dir = mel_data_dir();
+    $json = mel_settings_json(mel_settings_raw_keep($dir, $s), $at);
+    if ($json === '' || $dir === '' || !mel_write_file($dir . '/' . MEL_SETTINGS_FILE, $json))
         return false;
     // The file of the operation is this one now: another pair of its profiles (mel_op_use) takes it.
     Mel::$file = $s;
@@ -1327,10 +1330,6 @@ if (!function_exists('mel_http_post'))
             CURLOPT_POST => true,
             CURLOPT_POSTFIELDS => http_build_query($fields, '', '&'),
             CURLOPT_FOLLOWLOCATION => false,
-            CURLOPT_PROTOCOLS => CURLPROTO_HTTP | CURLPROTO_HTTPS,
-            CURLOPT_CONNECTTIMEOUT => $connect,
-            CURLOPT_TIMEOUT => $total,
-            CURLOPT_USERAGENT => 'Melange-Dune/' . MEL_VERSION,
             CURLOPT_HTTPHEADER => $cookie !== '' ? array('Expect:', "Cookie: $cookie") : array('Expect:'),
             CURLOPT_HEADERFUNCTION => function ($ch, $line) use (&$cookies)
             {
@@ -1343,7 +1342,8 @@ if (!function_exists('mel_http_post'))
                 if (strlen($body) < 65536)
                     $body .= substr($chunk, 0, 65536 - strlen($body));
                 return strlen($chunk);
-            }) + mel_net_tls($no_verify));
+            }) + mel_net_opts(array(CURLOPT_CONNECTTIMEOUT => $connect, CURLOPT_TIMEOUT => $total),
+                'Melange-Dune/' . MEL_VERSION, $no_verify));
         if (!$set)
         {
             curl_close($ch);
@@ -1376,16 +1376,10 @@ if (!function_exists('mel_http_json'))
         $body = '';
         $over = false;
         $h = mel_conf_api_headers($json, $auth);
-        $opts = array(
+        $opts = mel_net_opts(array(CURLOPT_CONNECTTIMEOUT => $connect, CURLOPT_TIMEOUT => $total),
+            'AIOStreams-DuneClient/' . MEL_VERSION) + array(
             CURLOPT_FOLLOWLOCATION => false,
-            CURLOPT_PROTOCOLS => CURLPROTO_HTTP | CURLPROTO_HTTPS,
-            CURLOPT_CONNECTTIMEOUT => $connect,
-            CURLOPT_TIMEOUT => $total,
-            CURLOPT_CAINFO => MEL_CA_BUNDLE,
-            CURLOPT_SSL_VERIFYPEER => true,
-            CURLOPT_SSL_VERIFYHOST => 2,
             CURLOPT_ENCODING => '',
-            CURLOPT_USERAGENT => 'AIOStreams-DuneClient/' . MEL_VERSION,
             CURLOPT_HTTPHEADER => $h,
             CURLOPT_WRITEFUNCTION => function ($ch, $chunk) use (&$body, &$over, $max)
             {
@@ -1463,16 +1457,10 @@ if (!function_exists('mel_http_peek'))
         $len = -1;
         $done = false;
         $ch = curl_init($url);
-        $set = curl_setopt_array($ch, array(
+        // The User-Agent of mel_fetch: the add-ons see the same client.
+        $set = curl_setopt_array($ch, mel_net_opts(array(CURLOPT_CONNECTTIMEOUT => $connect,
+            CURLOPT_TIMEOUT => $total), 'AIOStreams-DuneClient/' . MEL_VERSION) + array(
             CURLOPT_FOLLOWLOCATION => false,
-            CURLOPT_PROTOCOLS => CURLPROTO_HTTP | CURLPROTO_HTTPS,
-            CURLOPT_CONNECTTIMEOUT => $connect,
-            CURLOPT_TIMEOUT => $total,
-            CURLOPT_CAINFO => MEL_CA_BUNDLE,
-            CURLOPT_SSL_VERIFYPEER => true,
-            CURLOPT_SSL_VERIFYHOST => 2,
-            // The User-Agent of mel_fetch: the add-ons see the same client.
-            CURLOPT_USERAGENT => 'AIOStreams-DuneClient/' . MEL_VERSION,
             CURLOPT_HEADERFUNCTION => function ($ch, $line) use (&$code, &$loc, &$type, &$len, &$done)
             {
                 // A status line starts a response (also after "100 Continue").
@@ -1533,19 +1521,13 @@ if (!function_exists('mel_http_range'))
         $body = '';
         $full = false;
         $ch = curl_init($url);
-        $opts = array(
+        // The User-Agent of mel_http_peek.
+        $opts = mel_net_opts(array(CURLOPT_CONNECTTIMEOUT => $connect, CURLOPT_TIMEOUT => $total),
+            'AIOStreams-DuneClient/' . MEL_VERSION) + array(
             CURLOPT_RANGE => '0-' . ($max - 1),
             CURLOPT_FOLLOWLOCATION => $auth === '',
             CURLOPT_MAXREDIRS => 3,
-            CURLOPT_PROTOCOLS => CURLPROTO_HTTP | CURLPROTO_HTTPS,
             CURLOPT_REDIR_PROTOCOLS => CURLPROTO_HTTP | CURLPROTO_HTTPS,
-            CURLOPT_CONNECTTIMEOUT => $connect,
-            CURLOPT_TIMEOUT => $total,
-            CURLOPT_CAINFO => MEL_CA_BUNDLE,
-            CURLOPT_SSL_VERIFYPEER => true,
-            CURLOPT_SSL_VERIFYHOST => 2,
-            // The User-Agent of mel_http_peek.
-            CURLOPT_USERAGENT => 'AIOStreams-DuneClient/' . MEL_VERSION,
             CURLOPT_WRITEFUNCTION => function ($ch, $chunk) use (&$body, &$full, $max)
             {
                 $body .= substr($chunk, 0, $max - strlen($body));
