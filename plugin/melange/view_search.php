@@ -25,7 +25,7 @@ define('MEL_SRCH_PAUSE_MS', 500);
 // unchanged for MEL_SRCH_IDLE_AFTER_MS, ms, is idle.
 define('MEL_SRCH_TICK_MS', 150);
 define('MEL_SRCH_IDLE_MS', 1000);
-define('MEL_SRCH_IDLE_AFTER_MS', 30000);
+define('MEL_SRCH_IDLE_AFTER_MS', 300000);
 // The jumps in a row from one guard with no other focus between them at most (a loop if the shell does not apply
 // sel_state): further ticks on it do not jump, the timer stays.
 define('MEL_SRCH_JUMP_MAX', 3);
@@ -40,8 +40,9 @@ class MelSrch
     // number of the last view (the tick action carries it), the id of the search of the results ('' none), the query
     // last searched (to not search the same text again on the next tick of the timer), the revision of the media_url
     // (srch:<id>.<rev>) and the far key of the jump to set in the next view's sel_state, the time of the last action
-    // (a key, a jump, a focus change between ticks), the focus seen last by a tick, the last guard jumped from and
-    // the jumps in a row from it, and whether the screen is idle. Memory of php_server only.
+    // t_last (a key, a jump, a focus change between ticks), the focus the screen expects on the next tick (a jump
+    // writes there the far key not seen yet), the last guard jumped from and the jumps in a row from it, and whether
+    // the screen is idle. Memory of php_server only.
     /** @var array<string, MelSrchScreen> */
     public static $screens = array();
 }
@@ -211,8 +212,8 @@ function mel_srch_qitem($q, $lang)
 }
 
 // The kit row of row $r (1..3) of layout $layout: twelve keys, id k_<r>_<c>, each with its focusable component,
-// and the invisible focusable guards past its edges, k_<r>_L and k_<r>_R (MelKit::key_guarded_row): the far guard is
-// more than the key step from the last key, so UP/DOWN from an edge key does not land on it.
+// and the invisible focusable guards past its edges, id mel_srch_guard_id (MelKit::key_guarded_row): the far guard
+// is more than the key step from the last key, so UP/DOWN from an edge key does not land on it.
 /**
  * @param string $layout
  * @param int $r
@@ -232,8 +233,8 @@ function mel_srch_kb_item($layout, $r, $lang)
         $items[] = MelKit::key_cap($icon === '' ? mel_srch_cell_label($cell, $lang) : '', $icon,
             mel_srch_cell_px($cell), mel_srch_cell_color($cell), MEL_K_SRCH_KEY, MEL_K_SRCH_KEY, array('id' => $id));
     }
-    return MelKit::key_guarded_row($items, MEL_K_GAP_XS, MEL_K_GAP_L, MEL_K_SRCH_KEY, MEL_K_SRCH_KEY, $r,
-        'kb' . $r);
+    return MelKit::key_guarded_row($items, MEL_K_GAP_XS, MEL_K_GAP_L, MEL_K_SRCH_KEY, MEL_K_SRCH_KEY,
+        mel_srch_guard_id($r, 'L'), mel_srch_guard_id($r, 'R'), 'kb' . $r);
 }
 
 // A row of GComps for a screen of rows.
@@ -306,32 +307,38 @@ function mel_srch_guard_id($r, $side)
     return "k_{$r}_{$side}";
 }
 
-// The far key of guard $id: k_<r>_L -> the last key of row r (k_<r>_11), k_<r>_R -> the first (k_<r>_0); '' if $id
-// is no guard.
+// What key id $id means on layout $layout: array($r, $c, $side) of a key k_<r>_<c> (side '') or a guard k_<r>_L /
+// k_<r>_R (side 'L' or 'R', $c the far key of the row on $layout); null if $id is no key and no guard.
 /**
  * @param string $id
- * @return string
+ * @param string $layout
+ * @return array{int, int, string}|null
  */
-function mel_srch_guard_far($id)
+function mel_srch_key_parts($id, $layout)
 {
-    if (!preg_match('/^k_([1-3])_([LR])$/D', $id, $m))
-        return '';
-    $lay = mel_srch_layouts();
+    if (!preg_match('/^k_([1-3])_([0-9]{1,2}|[LR])$/D', $id, $m))
+        return null;
     $r = intval($m[1]);
-    return mel_srch_key_id($r, $m[2] === 'L' ? count($lay['cyr'][$r - 1]) - 1 : 0);
+    if ($m[2] === 'L' || $m[2] === 'R')
+    {
+        $lays = mel_srch_layouts();
+        if (!isset($lays[$layout]))
+            $layout = 'cyr';
+        return array($r, $m[2] === 'L' ? count($lays[$layout][$r - 1]) - 1 : 0, $m[2]);
+    }
+    return array($r, intval($m[2]), '');
 }
 
 // The state of a new screen: empty query, Cyrillic layout, no view and no search yet, revision $rev of the media_url,
 // the time of the last action now.
 /**
- * @param string $q
  * @param int $rev
  * @return MelSrchScreen
  */
-function mel_srch_state($q, $rev = 0)
+function mel_srch_state($rev = 0)
 {
-    return array('q' => $q, 'layout' => 'cyr', 'view' => 0, 'sid' => '', 'searched' => '',
-        'rev' => intval($rev), 'jump' => '', 't' => mel_now(), 'on' => '', 'guard' => '', 'streak' => 0,
+    return array('q' => '', 'layout' => 'cyr', 'view' => 0, 'sid' => '', 'searched' => '',
+        'rev' => intval($rev), 'jump' => '', 't_last' => mel_now(), 'focus' => '', 'guard' => '', 'streak' => 0,
         'idle' => false);
 }
 
@@ -358,7 +365,7 @@ function mel_srch_touch($id)
  */
 function mel_srch_add($id, $rev)
 {
-    MelSrch::$screens[$id] = mel_srch_state('', $rev);
+    MelSrch::$screens[$id] = mel_srch_state($rev);
     while (count(MelSrch::$screens) > MEL_SRCH_SCREENS)
     {
         reset(MelSrch::$screens);
@@ -553,13 +560,26 @@ function mel_srch_jump(&$s, $id, $lang, $guard, $far)
 {
     $s['rev'] = intval($s['rev']) + 1;
     $s['jump'] = $far;
-    $s['on'] = $far;
-    $s['t'] = mel_now();
+    if ($s['focus'] !== $far)
+        $s['focus'] = $far;
+    $s['t_last'] = mel_now();
     $s['idle'] = false;
     $url = 'srch:' . $id . '.' . $s['rev'];
     mel_log(sprintf('search: jump %s -> %s, rev %d, len %d', $guard, $far, $s['rev'],
         mb_strlen($s['q'], 'UTF-8')));
     return mel_replace_act($url, mel_tr($lang, 'cat_search'));
+}
+
+// The timer of the views of the screen: MEL_SRCH_TICK_MS, or MEL_SRCH_IDLE_MS in idle, reset on a keypress (one
+// timer for the guards, the pause and the idle; the poll of the background search joins it).
+/**
+ * @param MelSrchScreen $s
+ * @return array<string, mixed>
+ */
+function mel_srch_timer($s)
+{
+    return array(GuiTimerDef::delay_ms => $s['idle'] ? MEL_SRCH_IDLE_MS : MEL_SRCH_TICK_MS,
+        GuiTimerDef::reset_on_keypress => true);
 }
 
 // Gives the view its timer again (change_behaviour with the map of the screen and its keys): the tick of the last view
@@ -573,19 +593,17 @@ function mel_srch_jump(&$s, $id, $lang, $guard, $far)
  */
 function mel_srch_rearm(&$s, $url, $now)
 {
-    if (!$s['idle'] && ($now - $s['t']) * 1000 >= MEL_SRCH_IDLE_AFTER_MS)
+    if (!$s['idle'] && ($now - $s['t_last']) * 1000 >= MEL_SRCH_IDLE_AFTER_MS)
     {
         $s['idle'] = true;
         mel_log(sprintf('search: idle, delay %d', MEL_SRCH_IDLE_MS));
     }
-    $delay = $s['idle'] ? MEL_SRCH_IDLE_MS : MEL_SRCH_TICK_MS;
     return array(
         GuiAction::handler_string_id => CHANGE_BEHAVIOUR_ACTION_ID,
         GuiAction::data => array(
             ChangeBehaviourActionData::actions => mel_srch_acts($url, intval($s['view'])) +
                 mel_screen_key_acts($url),
-            ChangeBehaviourActionData::timer => array(GuiTimerDef::delay_ms => $delay,
-                GuiTimerDef::reset_on_keypress => true)));
+            ChangeBehaviourActionData::timer => mel_srch_timer($s)));
 }
 
 // get_folder_view of screen "srch:<id>" (or "srch:<id>.<rev>" after a jump of the keyboard): the query line, the
@@ -672,8 +690,7 @@ function mel_srch_folder_view($media_url, $sel_state)
     }
     else
         $sel = is_string($sel_state) && $sel_state !== '' ? $sel_state : mel_srch_sel('k_2_3');
-    $timer = array(GuiTimerDef::delay_ms => $s['idle'] ? MEL_SRCH_IDLE_MS : MEL_SRCH_TICK_MS,
-        GuiTimerDef::reset_on_keypress => true);
+    $timer = mel_srch_timer($s);
     return array(
         PluginFolderView::multiple_views_supported => false,
         PluginFolderView::archive => null,
@@ -699,22 +716,18 @@ function mel_srch_folder_view($media_url, $sel_state)
  */
 function mel_srch_key($url, $key, $lang)
 {
-    $far = mel_srch_guard_far($key);
-    if ($far === '')
-    {
-        if (!preg_match('/^k_([1-3])_([0-9]{1,2})$/D', $key, $m))
-            return null;
-        $r = intval($m[1]);
-        $c = intval($m[2]);
-        $layouts = mel_srch_layouts();
-        if ($c > count($layouts['cyr'][$r - 1]) - 1)
-            return null;
-    }
-    else
-        preg_match('/^k_([1-3])_([0-9]{1,2})$/D', $far, $m);
-    $r = intval($m[1]);
-    $c = intval($m[2]);
     list($id, $rev) = mel_srch_url_parts($url);
+    $layout = isset(MelSrch::$screens[$id]) ? MelSrch::$screens[$id]['layout'] : 'cyr';
+    $parts = mel_srch_key_parts($key, $layout);
+    if ($parts === null)
+        return null;
+    list($r, $c, $side) = $parts;
+    $layouts = mel_srch_layouts();
+    if (!isset($layouts[$layout]))
+        $layout = 'cyr';
+    if ($c >= count($layouts[$layout][$r - 1]))
+        return null;
+    $far = $side === '' ? '' : mel_srch_key_id($r, $c);
     if (!isset(MelSrch::$screens[$id]))
     {
         mel_srch_add($id, $rev);
@@ -727,33 +740,27 @@ function mel_srch_key($url, $key, $lang)
     $s['guard'] = '';
     $s['streak'] = 0;
     $s['idle'] = false;
-    $s['t'] = mel_now();
+    $s['t_last'] = mel_now();
     if (!mel_srch_apply_key($s, $r, $c))
         return null;
-    if ($far === '')
-    {
-        $s['on'] = $key;
-        mel_log(sprintf('search: key, len %d, layout %s, view %d', mb_strlen($s['q'], 'UTF-8'), $s['layout'],
-            $s['view']));
-        if ($was_idle)
-            mel_log('search: active after key');
-        return mel_catv_invalidate($url);
-    }
-    $s['on'] = $far;
+    $s['focus'] = $far === '' ? $key : $far;
     mel_log(sprintf('search: key, len %d, layout %s, view %d', mb_strlen($s['q'], 'UTF-8'), $s['layout'],
         $s['view']));
     if ($was_idle)
         mel_log('search: active after key');
+    if ($far === '')
+        return mel_catv_invalidate($url);
     return mel_srch_jump($s, $id, $lang, $key, $far);
 }
 
 // The tick of the view timer of screen $url from view $in->view: of an older view - null; an unknown screen (evicted
 // while in the stack) gets a new empty state and invalidate_folders; the sid of the screen gone from
-// MelCat::$searches - the marks dropped and the same query searched again at once, invalidate_folders; the focus on a
-// guard - plugin_replace_path to the far key of the row, at most MEL_SRCH_JUMP_MAX jumps in a row from one guard (then
-// the timer again, no jump); the focus moved since the previous tick - the pause and the idle count from now; a short
-// query - the old search dropped and invalidate_folders; the query to search and MEL_SRCH_PAUSE_MS since the last key
-// - the synchronous search and invalidate_folders; else the view timer again (change_behaviour, less often in idle).
+// MelCat::$searches - the marks dropped and the same query searched again at once (a tick on a guard jumps first, the
+// next tick searches after the pause), invalidate_folders; the focus on a guard - plugin_replace_path to the far key
+// of the row, at most MEL_SRCH_JUMP_MAX jumps in a row from one guard (then the timer again, no jump; the limit is
+// logged once); the focus moved since the previous tick - the pause and the idle count from now; a short query - the
+// old search dropped and invalidate_folders; the query to search and MEL_SRCH_PAUSE_MS since the last key - the
+// synchronous search and invalidate_folders; else the view timer again (change_behaviour, less often in idle).
 /**
  * @param string $url
  * @param stdClass $in
@@ -779,33 +786,22 @@ function mel_srch_tick($url, $in, $lang)
     }
     $now = mel_now();
     $item = mel_catv_in($in, 'selected_item_id');
+    $force = false;
     if ($s['sid'] !== '' && !isset(MelCat::$searches[$s['sid']]))
     {
         $s['sid'] = '';
         $s['searched'] = '';
-        $s['t'] = $now;
-        $s['idle'] = false;
-        if ($item !== '')
-            $s['on'] = $item;
-        $s['guard'] = '';
-        $s['streak'] = 0;
-        $q = mel_cat_query($s['q']);
-        if (mb_strlen($q, 'UTF-8') < MEL_SRCH_MIN)
-        {
-            $s['searched'] = $q;
-            mel_log(sprintf('search: tick: len %d, short, no rows', mb_strlen($q, 'UTF-8')));
-        }
-        else
-            mel_srch_search($id, $lang, 'tick');
-        return mel_catv_invalidate($url);
+        $force = true;
     }
-    $far = mel_srch_guard_far($item);
-    if ($far !== '')
+    $parts = mel_srch_key_parts($item, $s['layout']);
+    if ($parts !== null && $parts[2] !== '')
     {
+        $far = mel_srch_key_id($parts[0], $parts[1]);
         if ($s['guard'] === $item && $s['streak'] >= MEL_SRCH_JUMP_MAX)
         {
-            $s['on'] = $item;
-            mel_log(sprintf('search: jump limit, %d in a row from %s, skipped', $s['streak'], $item));
+            if ($s['focus'] !== $item)
+                mel_log(sprintf('search: jump limit, %d in a row from %s, skipped', $s['streak'], $item));
+            $s['focus'] = $item;
             return mel_srch_rearm($s, $url, $now);
         }
         $s['streak'] = $s['guard'] === $item ? $s['streak'] + 1 : 1;
@@ -817,17 +813,17 @@ function mel_srch_tick($url, $in, $lang)
         $s['guard'] = '';
         $s['streak'] = 0;
     }
-    if ($item !== '' && $s['on'] !== '' && $s['on'] !== $item)
+    if ($item !== '' && $s['focus'] !== '' && $s['focus'] !== $item)
     {
         $was_idle = $s['idle'];
-        $s['on'] = $item;
-        $s['t'] = $now;
+        $s['focus'] = $item;
+        $s['t_last'] = $now;
         $s['idle'] = false;
         if ($was_idle)
             mel_log('search: active, focus changed');
     }
     elseif ($item !== '')
-        $s['on'] = $item;
+        $s['focus'] = $item;
     $q = mel_cat_query($s['q']);
     if (mb_strlen($q, 'UTF-8') < MEL_SRCH_MIN)
     {
@@ -843,9 +839,9 @@ function mel_srch_tick($url, $in, $lang)
             return mel_catv_invalidate($url);
         }
     }
-    elseif ($s['searched'] !== $q && ($now - $s['t']) * 1000 >= MEL_SRCH_PAUSE_MS)
+    elseif ($force || ($s['searched'] !== $q && ($now - $s['t_last']) * 1000 >= MEL_SRCH_PAUSE_MS))
     {
-        $s['t'] = $now;
+        $s['t_last'] = $now;
         $s['idle'] = false;
         mel_srch_search($id, $lang, 'tick');
         return mel_catv_invalidate($url);
@@ -868,7 +864,9 @@ function mel_srch_input($in, $control)
     if ($control === 'cat_srch_key')
     {
         $key = mel_catv_in($in, 'selected_item_id');
-        if (preg_match('/^k_[1-3]_(?:[0-9]{1,2}|[LR])$/D', $key))
+        $id = mel_srch_id($from);
+        $layout = isset(MelSrch::$screens[$id]) ? MelSrch::$screens[$id]['layout'] : 'cyr';
+        if (mel_srch_key_parts($key, $layout) !== null)
             return mel_srch_key($from, $key, mel_catv_lang());
         return mel_catv_enter($in);
     }

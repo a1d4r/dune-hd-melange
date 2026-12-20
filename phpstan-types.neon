@@ -27,8 +27,8 @@ parameters:
         MelCatCached: 'array{t: int, n: int, data: list<MelCatTile>}'
         # A listing on the screen, tiles by their id (mel_catv_list, view_catalog.php); restored: of a copy, not in memory before (mel_catv_list_restore).
         MelCatList: 'array{st: MelCatState, tiles: array<int|string, MelCatTile>, stale: bool, restored?: bool}'
-        # The state of a search screen (MelSrch::$screens, view_search.php): the query as typed, the layout, the number of the last view, the id of the last search, the query last searched, the revision of the media_url, the far key of the jump for the next view, the time of the last action, the focus seen last by a tick, the last guard and the jumps in a row from it, idle.
-        MelSrchScreen: 'array{q: string, layout: string, view: int, sid: string, searched: string, rev: int, jump: string, t: float, on: string, guard: string, streak: int, idle: bool}'
+        # The state of a search screen (MelSrch::$screens, view_search.php): the query as typed, the layout, the number of the last view, the id of the last search, the query last searched, the revision of the media_url, the far key of the jump for the next view, the time of the last action, the focus the screen expects on the next tick (a jump writes there the far key not seen yet), the last guard and the jumps in a row from it, idle.
+        MelSrchScreen: 'array{q: string, layout: string, view: int, sid: string, searched: string, rev: int, jump: string, t_last: float, focus: string, guard: string, streak: int, idle: bool}'
         # A server of "Download to server" (mel_server_conf, common.php).
         MelServer: 'array{name: string, url: string, user: string, pass: string, category: string, tags: string, cache: string, type: string, no_verify: bool}'
         # A reply of TorrServer (mel_ts_call, net.php).
