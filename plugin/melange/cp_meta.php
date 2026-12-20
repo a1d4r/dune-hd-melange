@@ -11,7 +11,7 @@
 // (mel_cpm_of_add: of the own card in memory, else the best one); the import of the Favorites of the Dune asks the meta
 // of every title it adds at once (mel_cpm_fill).
 // Needs main.php (mel_log, mel_data_dir, mel_file_sig, mel_write_file, mel_http_mark, MEL_HTTP_PAR), catalog.php
-// (mel_cat_get, mel_cat_get_many, mel_cat_tile, mel_cat_cache_tiles),
+// (mel_cat_get, mel_cat_get_many, mel_cat_tile, mel_cat_cache_tiles, mel_cat_err_down),
 // card_meta.php (mel_cm_same, mel_cm_mem_tile, mel_cm_mem_ids), continue.php (mel_cp_tile_map, mel_cp_map_tile,
 // mel_cp_best_tile, mel_cp_tile_find, mel_cp_items, mel_cp_ids), progress.php (mel_pg_index), links.php (mel_pg_tile_cards), my_list.php (mel_ml_list, mel_ml_in), view_catalog.php (mel_catv_is_down,
 // MEL_CATV_ALL_COLS, MEL_CATV_ALL_ROWS), disk_row.php (mel_disk_row_ids, mel_disk_bare).
@@ -93,6 +93,16 @@ if (!defined('MEL_CPM_RATE_N'))
 if (!defined('MEL_CPM_RATE_S'))
     define('MEL_CPM_RATE_S', 60.0);
 
+// The names of the rows of Melange of the main screen (MelCpm::$rows; mel_catv_main_view): "Continue", "Мой список",
+// "На TorrServer", "На диске".
+/**
+ * @return list<string>
+ */
+function mel_cpm_row_names()
+{
+    return array('@continue', '@mylist', '@torrserver', '@disk');
+}
+
 class MelCpm
 {
     // MEL_CPM_FILE as read ($sig: mel_file_sig of it then); null: not read.
@@ -100,22 +110,12 @@ class MelCpm
     public static $cache = null;
     /** @var string */
     public static $sig = '';
-    // The tiles of the row of the main screen built last (mel_catv_main_view, mel_cp_row_defs) with no tile of a row
-    // in memory and none here, in its order: array(type, IMDb, TMDB); for the step; again after a tick of it paired
-    // cards (mel_pg_tick). Not of the tab "TV".
-    /** @var list<array{string, string, string}> */
-    public static $miss = array();
-    // The same of the row "Мой список" (our list, not the Favorites of the Dune) of that screen (mel_ml_row_defs): asked
-    // after those of "Continue", before them when the row is above it (MelCat::$own).
-    /** @var list<array{string, string, string}> */
-    public static $ml = array();
-    // The same of the row "На TorrServer" of that screen (mel_tsr_row_defs: its tiles known by the history).
-    /** @var list<array{string, string, string}> */
-    public static $ts = array();
-    // The same of the row "На диске" of that screen (mel_disk_row_defs: its tiles of a pair of the fields of
-    // folder_movies); again after a tick of it paired titles (mel_pg_tick).
-    /** @var list<array{string, string, string}> */
-    public static $disk = array();
+    // The tiles of the rows of Melange of the main screen built last (mel_catv_main_view), by the name of the row
+    // (mel_cat_pseudo: '@continue', '@mylist', '@torrserver', '@disk'), in its order: those of a pair with no tile of a
+    // row in memory and none here, array(type, IMDb, TMDB); for the step (a tick computes those of "Continue" on the
+    // spot, mel_pg_tick). Not of the tab "TV". A row not shown: none.
+    /** @var array<string, list<array{string, string, string}>> */
+    public static $rows = array();
     // The same of the screen "Продолжить" or "Мой список" built last (view_my_list.php), its first MEL_CPM_MORE: asked
     // after those of the rows; a row built again keeps them.
     /** @var list<array{string, string, string}> */
@@ -152,6 +152,9 @@ class MelCpm
     /** @var array<string, bool> */
     public static $hold = array();
 }
+
+// Every row of Melange of the main screen has its list (none before a build).
+MelCpm::$rows = array_fill_keys(mel_cpm_row_names(), array());
 
 // The key of a title of type $type with IMDb $imdb, else TMDB $tmdb ('' none), as mel_cm_id; '' for none.
 /**
@@ -227,6 +230,9 @@ function mel_cpm_put_all($put, $renew = array())
     foreach ($put as $key => $tile)
     {
         $key = strval($key);
+        // A tile got: the title is no longer cut short at a build (MelCpm::$cut).
+        if ($tile && isset(MelCpm::$cut[$key]))
+            unset(MelCpm::$cut[$key]);
         if ($tile && isset($c[$key]) && $c[$key]['tile'] === $tile && !isset($renew[$key]))
             continue;
         // The order of the file is that of writing: the oldest first.
@@ -460,38 +466,47 @@ function mel_cpm_paused()
     return $left > 0 && $left <= MEL_CPM_PAUSE_S ? $left : 0;
 }
 
-// The tiles with no meta of the rows of Melange of the main screen (MelCpm::$miss, MelCpm::$ml, MelCpm::$ts,
-// MelCpm::$disk), in the order of their rows (MelCat::$own). $disk false: of "На диске" only those of no poster or no
-// name of folder_movies (mel_disk_bare: the items of its other tiles are of folder_movies whatever the meta,
-// disk_row.php - their meta got changes no tile of the screen). -> array(type, IMDb, TMDB).
+// The tiles with no meta of the rows of Melange of the main screen (MelCpm::$rows), in the order of their rows
+// (MelCat::$own). $disk false: of "На диске" only those of no poster or no name of folder_movies (mel_disk_bare: the
+// items of its other tiles are of folder_movies whatever the meta, disk_row.php - their meta got changes no tile of
+// the screen). -> array(type, IMDb, TMDB).
 /**
  * @param bool $disk
  * @return list<array{string, string, string}>
  */
 function mel_cpm_rows($disk = true)
 {
-    // The list of each row of Melange with one, by its name (mel_cat_pseudo).
-    $of = array('@continue' => MelCpm::$miss, '@mylist' => MelCpm::$ml, '@torrserver' => MelCpm::$ts,
-        '@disk' => $disk ? MelCpm::$disk : mel_disk_bare(MelCpm::$disk));
-    $rows = array();
+    $rows = MelCpm::$rows;
+    if (!$disk)
+        $rows['@disk'] = mel_disk_bare(isset($rows['@disk']) ? $rows['@disk'] : array());
+    $out = array();
     foreach (MelCat::$own as $name)
-        $rows = isset($of[$name]) ? array_merge($rows, $of[$name]) : $rows;
-    return $rows;
+        $out = isset($rows[$name]) ? array_merge($out, $rows[$name]) : $out;
+    return $out;
 }
 
-// The titles of the rows (mel_cpm_rows), then of MelCpm::$more (of the ticks of a main screen), else of $titles (of
-// the screen "Продолжить" or "Мой список", its tiles with no meta; of the rows alone, a tick), to ask (mel_cpm_due), in
-// their order. -> keys => array(type, IMDb, TMDB).
+// The titles of the queue of the main screen: of its rows built last (mel_cpm_rows) and of MelCpm::$more (of its
+// ticks). -> array(type, IMDb, TMDB) each.
 /**
- * @param list<array{string, string, string}>|null $titles
+ * @return list<array{string, string, string}>
+ */
+function mel_cpm_main_titles()
+{
+    return array_merge(mel_cpm_rows(), MelCpm::$more);
+}
+
+// The titles $titles (mel_cpm_main_titles of the main screen; the tiles of a screen "Продолжить" or "Мой список" of a
+// tick) to ask (mel_cpm_due), in their order. -> keys => array(type, IMDb, TMDB).
+/**
+ * @param list<array{string, string, string}> $titles
  * @return array<string, array{string, string, string}>
  */
-function mel_cpm_queue($titles = null)
+function mel_cpm_queue($titles)
 {
     $c = mel_cpm_read();
     $now = time();
     $out = array();
-    foreach ($titles !== null ? $titles : array_merge(mel_cpm_rows(), MelCpm::$more) as $m)
+    foreach ($titles as $m)
     {
         $key = mel_cpm_key($m[0], $m[1], $m[2]);
         if ($key === '' || isset($out[$key]) || !mel_cpm_due(isset($c[$key]) ? $c[$key] : null, $now))
@@ -516,10 +531,10 @@ function mel_cpm_due($e, $now)
 // The titles of mel_cpm_queue (of $titles: as it takes them) a step asks for: those no row in memory has now
 // (mel_cp_tile_map), pause or not. -> keys => type.
 /**
- * @param list<array{string, string, string}>|null $titles
+ * @param list<array{string, string, string}> $titles
  * @return array<string, string>
  */
-function mel_cpm_todo($titles = null)
+function mel_cpm_todo($titles)
 {
     $q = mel_cpm_queue($titles);
     $map = $q ? mel_cp_tile_map() : array();
@@ -636,7 +651,7 @@ function mel_cpm_judge($gets, $types, $limit)
         $one = isset($first[$key]);
         // A timeout of no connection is "net" (mel_cat_reply): in a short rest its connect was that rest too.
         $cut = $short && ($g['err'] === 'timeout' || ($g['err'] === 'net' && $g['curl28']));
-        $pause = ($one && $server) || (!$cut && in_array($g['err'], array('net', 'rate', 'server'), true));
+        $pause = ($one && $server) || (!$cut && mel_cat_err_down($g['err']));
         if ($one)
             MelCpm::$slow[$key] = true;
         if ($pause)
@@ -662,17 +677,22 @@ function mel_cpm_judge($gets, $types, $limit)
 // The requests of the meta of titles $todo (key => type, in their order) in $limit s from $t0, with MEL_CPM_MIN_S left
 // at least, none in a pause or with the catalog server down: with curl_multi one batch of the first $par (mel_cpm_ask_many, each its timeout the whole of what is left; series in MelCpm::$big alone: mel_cpm_ask);
 // else up to $n one by one (each with MEL_CPM_MIN_S left, its timeout the s left: mel_cpm_ask), a pause or a short rest
-// - no more. -> array(key => tile of those to keep (null: a failure), asked, got, at once (0: one by one), keys cut short
-// (a timeout of a short rest), of no connection, asked keys).
+// - no more. $log: the lines of the requests; $cap: s of one request at most (0: what is left, the import of
+// mel_cpm_fill); $multi false: no batch, one by one at once (the import when curl_multi failed). -> array(put: key =>
+// tile of those to keep (null: a failure), asked, got, at_once (0: one by one), cut: keys cut short (a timeout of a
+// short rest), off: of no connection, keys: asked keys).
 /**
  * @param array<string, string> $todo
  * @param float $t0
  * @param float $limit
  * @param int $par
  * @param int $n
- * @return array{array<string, MelCatTile|null>, int, int, int, list<string>, int, list<string>}
+ * @param bool $log
+ * @param float $cap
+ * @param bool $multi
+ * @return array{put: array<string, MelCatTile|null>, asked: int, got: int, at_once: int, cut: list<string>, off: int, keys: list<string>}
  */
-function mel_cpm_ask_some($todo, $t0, $limit, $par, $n)
+function mel_cpm_ask_some($todo, $t0, $limit, $par, $n, $log = true, $cap = 0.0, $multi = true)
 {
     if (mel_cpm_paused() || mel_catv_held('meta', (bool) $todo))
         $todo = array();
@@ -683,7 +703,7 @@ function mel_cpm_ask_some($todo, $t0, $limit, $par, $n)
         $left = $limit - (microtime(true) - $t0);
         $alone = array();
         $batch = array();
-        if ($left >= MEL_CPM_MIN_S)
+        if ($multi && $left >= MEL_CPM_MIN_S)
         {
             foreach (array_slice($todo, 0, $par, true) as $key => $type)
             {
@@ -694,27 +714,34 @@ function mel_cpm_ask_some($todo, $t0, $limit, $par, $n)
                     $batch[$key] = $type;
             }
         }
+        $one = !$multi;
         if ($batch)
         {
-            $rs = mel_cpm_ask_many($batch, $left);
+            $to = $cap > 0.0 && $left > $cap ? $cap : $left;
+            $rs = mel_cpm_ask_many($batch, $to, $log);
             if ($rs === null)
             {
                 // No curl_multi (old firmware): one by one over $todo, $n at most.
                 $rs = array();
-                foreach ($todo as $key => $type)
-                {
-                    $key = strval($key);
-                    $left = $limit - (microtime(true) - $t0);
-                    if (count($rs) >= $n || $left < MEL_CPM_MIN_S)
-                        break;
-                    $rs[$key] = mel_cpm_ask($key, $type, $left);
-                    if ($rs[$key]['stop'])
-                        break;
-                }
+                $one = true;
                 $alone = array();
             }
             else
                 $at_once = count($rs);
+        }
+        if ($one)
+        {
+            foreach ($todo as $key => $type)
+            {
+                $key = strval($key);
+                $left = $limit - (microtime(true) - $t0);
+                if (count($rs) >= $n || $left < MEL_CPM_MIN_S)
+                    break;
+                $to = $cap > 0.0 && $left > $cap ? $cap : $left;
+                $rs[$key] = mel_cpm_ask($key, $type, $to, $log);
+                if ($rs[$key]['stop'])
+                    break;
+            }
         }
         if ($alone)
         {
@@ -727,7 +754,8 @@ function mel_cpm_ask_some($todo, $t0, $limit, $par, $n)
                 $left = $limit - (microtime(true) - $t0);
                 if ($stop || $solo >= $n || $left < MEL_CPM_MIN_S || mel_cpm_paused())
                     break;
-                $rs[$key] = mel_cpm_ask($key, $type, $left);
+                $to = $cap > 0.0 && $left > $cap ? $cap : $left;
+                $rs[$key] = mel_cpm_ask($key, $type, $to, $log);
                 $solo++;
                 if ($rs[$key]['stop'])
                     break;
@@ -748,7 +776,8 @@ function mel_cpm_ask_some($todo, $t0, $limit, $par, $n)
             $cut[] = $key;
         $off += $r['off'] ? 1 : 0;
     }
-    return array($put, count($rs), $got, $at_once, $cut, $off, array_keys($rs));
+    return array('put' => $put, 'asked' => count($rs), 'got' => $got, 'at_once' => $at_once, 'cut' => $cut, 'off' => $off,
+        'keys' => array_keys($rs));
 }
 
 // The lazy meta: the titles of mel_cpm_todo (of $titles: as it takes them), in $limit s (mel_cpm_ask_some: a batch of
@@ -758,36 +787,36 @@ function mel_cpm_ask_some($todo, $t0, $limit, $par, $n)
  * @param float $limit
  * @param int $n
  * @param bool $tick
- * @param list<array{string, string, string}>|null $titles
+ * @param list<array{string, string, string}> $titles
  * @return int
  */
-function mel_cpm_step($limit, $n, $tick = false, $titles = null)
+function mel_cpm_step($limit, $n, $tick = false, $titles = array())
 {
     $t = microtime(true);
     $todo = $n > 0 && !mel_cpm_paused() && !mel_catv_is_down() ? mel_cpm_todo($titles) : array();
-    list($put, $asked, $got, $par) = mel_cpm_ask_some($todo, $t, $limit, MEL_CPM_STEP_PAR, $n);
-    if ($put)
-        mel_cpm_put_all($put);
-    $mark = $asked ? mel_http_mark($par, $par ? 0 : $asked) : '';
-    if ($asked || $tick)
-        mel_log(sprintf('continue: meta: %s: %d asked, %d got, %.0f ms%s%s', $tick ? 'tick' : 'step', $asked, $got,
+    $r = mel_cpm_ask_some($todo, $t, $limit, MEL_CPM_STEP_PAR, $n);
+    if ($r['put'])
+        mel_cpm_put_all($r['put']);
+    $mark = $r['asked'] ? mel_http_mark($r['at_once'], $r['at_once'] ? 0 : $r['asked']) : '';
+    if ($r['asked'] || $tick)
+        mel_log(sprintf('meta: %s: %d asked, %d got, %.0f ms%s%s', $tick ? 'tick' : 'step', $r['asked'], $r['got'],
             (microtime(true) - $t) * 1000, $mark !== '' ? ", $mark" : '', MelCpm::$pause > 0 && mel_cpm_paused() ? ', pause' : ''));
-    return $got;
+    return $r['got'];
 }
 
 // The meta of tiles $tiles kept now (the import of the Favorites of the Dune, view_my_list.php), for each with none
-// kept: the tile of it in memory (mel_cpm_mem, $map: mel_cp_tile_map of the caller; no request), else asked
-// (MEL_CPM_FILL_S at most; no line of the log each: the caller logs the sum) with MEL_CPM_MIN_S left of $limit s at
-// least: MEL_HTTP_PAR at once (mel_cpm_ask_many; a series in MelCpm::$big alone: mel_cpm_ask), else one by one (no
-// curl_multi: mel_cpm_ask), MEL_CPM_RATE_N in
-// MEL_CPM_RATE_S s at most (a wait for that within $limit, else the rest lazily); no request in a pause
-// (one it set too: the rest lazily, mel_cpm_step) or with the catalog server down. One write of the file. ->
-// array(asked, got, at most at once (0: none at once), one by one), the last two for mel_http_mark.
+// kept: the tile of it in memory (mel_cpm_mem, $map: mel_cp_tile_map of the caller; no request), else asked (the
+// request cycle of mel_cpm_ask_some, no line of the log each: the caller logs the sum; MEL_CPM_FILL_S at most) with
+// MEL_CPM_MIN_S left of $limit s at least: MEL_HTTP_PAR at once (a series in MelCpm::$big alone: mel_cpm_ask), else one
+// by one (no curl_multi), MEL_CPM_RATE_N in MEL_CPM_RATE_S s at most (a wait for that within $limit, else the rest
+// lazily); no request in a pause (one it set too: the rest lazily, mel_cpm_step) or with the catalog server down. One
+// write of the file. -> array(asked, got, at most at once (0: none at once), one by one), the last two for
+// mel_http_mark.
 /**
  * @param list<MelCatTile> $tiles
  * @param float $limit
  * @param array<string, MelCatTile>|null $map
- * @return array{int, int, int, int}
+ * @return array{asked: int, got: int, par: int, seq: int}
  */
 function mel_cpm_fill($tiles, $limit, $map = null)
 {
@@ -846,40 +875,42 @@ function mel_cpm_fill($tiles, $limit, $map = null)
             continue;
         }
         $sent = array_merge($sent, array_fill(0, count($batch), $now));
-        if ($alone !== '')
-        {
-            $rs = array($alone => mel_cpm_ask($alone, $batch[$alone], min(MEL_CPM_FILL_S, $left), false));
-            $seq++;
-        }
+        $r = mel_cpm_ask_some($batch, $t0, $limit, MEL_HTTP_PAR, 1, false, MEL_CPM_FILL_S, $multi);
+        if (!$r['asked'])
+            break;
+        if ($r['at_once'])
+            $par = max($par, $r['at_once']);
         else
         {
-            $rs = $multi ? mel_cpm_ask_many($batch, min(MEL_CPM_FILL_S, $left), false) : null;
-            if ($rs === null)
-            {
+            $seq += $r['asked'];
+            if ($multi && $alone === '')
                 $multi = false;
-                $key = strval(key($batch));
-                $rs = array($key => mel_cpm_ask($key, $batch[$key], min(MEL_CPM_FILL_S, $left), false));
-                $seq++;
-            }
-            else
-                $par = max($par, count($rs));
         }
-        foreach ($rs as $key => $r)
+        $retry = array();
+        if ($multi && $alone === '')
+        {
+            foreach ($r['keys'] as $key)
+            {
+                $key = strval($key);
+                // A series over MEL_CAT_MAX_BYTES at the batch: asked alone at the next turn of the loop.
+                if (isset(MelCpm::$big[$key]) && !array_key_exists($key, $r['put']))
+                    $retry[] = $key;
+            }
+        }
+        $asked += $r['asked'] - count($retry);
+        $got += $r['got'];
+        foreach ($r['keys'] as $key)
         {
             $key = strval($key);
-            // A series over MEL_CAT_MAX_BYTES at the batch: asked alone at the next turn of the loop.
-            if ($multi && $alone === '' && isset(MelCpm::$big[$key]) && !$r['keep'])
-                continue;
-            unset($todo[$key]);
-            $asked++;
-            if ($r['keep'])
-                $put[$key] = $r['tile'];
-            $got += $r['tile'] ? 1 : 0;
+            if (!in_array($key, $retry, true))
+                unset($todo[$key]);
         }
+        foreach ($r['put'] as $key => $tile)
+            $put[strval($key)] = $tile;
     }
     if ($put)
         mel_cpm_put_all($put);
-    return array($asked, $got, $par, $seq);
+    return array('asked' => $asked, 'got' => $got, 'par' => $par, 'seq' => $seq);
 }
 
 // --- The meta at the build of the rows "Continue", "Мой список" and "На диске" (mel_catv_main_view, the tab "TV").
@@ -925,12 +956,12 @@ function mel_cpm_build_titles($tab, $names)
 // look again for MEL_CPM_STALE_S); neither - as it is, not looked for again for MEL_CPM_LOOK_S (MelCpm::$looked).
 // Nothing written: the caller keeps put (mel_cpm_put_all with renew) at its one write. -> array(put: key => tile,
 // renew: key => true, due: key => type of the titles to ask (mel_cpm_due, as mel_cpm_queue), kept (fresh, or stale and
-// not found), of rows in memory, of rows on the disk (the renewed counted there)).
+// not found), mem: of rows in memory, disk: of rows on the disk (the renewed counted there)).
 /**
  * @param list<array{string, string, string}> $titles
  * @param array<string, MelCpmEntry> $c
  * @param int $now
- * @return array{array<string, MelCatTile>, array<string, bool>, array<string, string>, int, int, int}
+ * @return array{put: array<string, MelCatTile>, renew: array<string, bool>, due: array<string, string>, kept: int, mem: int, disk: int}
  */
 function mel_cpm_local($titles, $c, $now)
 {
@@ -1003,7 +1034,7 @@ function mel_cpm_local($titles, $c, $now)
         else if (mel_cpm_due(isset($c[$key]) ? $c[$key] : null, $now))
             $due[$key] = $m[0];
     }
-    return array($put, $renew, $due, $kept, $mem, count($disk));
+    return array('put' => $put, 'renew' => $renew, 'due' => $due, 'kept' => $kept, 'mem' => $mem, 'disk' => count($disk));
 }
 
 // The tiles of the rows in memory got from the server (no listing of a copy after a failure), by "<type>|imdb:<IMDb>"
@@ -1125,18 +1156,18 @@ function mel_cpm_ask_due($due, $t0, $limit, $max)
     $off = 0;
     while ($todo)
     {
-        list($p, $a, $g, $at_once, $cut, $o, $keys) = mel_cpm_ask_some($todo, $t0, $limit, MEL_HTTP_PAR, MEL_CPM_N);
-        foreach ($cut as $key)
+        $r = mel_cpm_ask_some($todo, $t0, $limit, MEL_HTTP_PAR, MEL_CPM_N);
+        foreach ($r['cut'] as $key)
             MelCpm::$cut[$key] = time();
-        $put = array_merge($put, $p);
-        $asked += $a;
-        $got += $g;
-        $off += $o;
-        $par = max($par, $at_once);
-        $seq += $at_once ? 0 : $a;
-        if (!$a || !$at_once)
+        $put = array_merge($put, $r['put']);
+        $asked += $r['asked'];
+        $got += $r['got'];
+        $off += $r['off'];
+        $par = max($par, $r['at_once']);
+        $seq += $r['at_once'] ? 0 : $r['asked'];
+        if (!$r['asked'] || !$r['at_once'])
             break;
-        $todo = array_diff_key($todo, array_flip($keys));
+        $todo = array_diff_key($todo, array_flip($r['keys']));
     }
     $marks = array();
     if ($asked)
@@ -1153,7 +1184,7 @@ function mel_cpm_ask_due($due, $t0, $limit, $max)
 // first (mel_cpm_local: kept, of the rows in memory or on the disk; a stale tile renewed by them), then the titles to
 // ask asked in $limit s from the start (0: none, the tab "TV" builds its file with no request): mel_cpm_ask_due, one
 // batch of MEL_HTTP_PAR (or MEL_CPM_N one by one). One write of the file; the titles not got go to the step as before
-// (MelCpm::$miss, MelCpm::$ml of the rows built). One line of the log ("of rows" counts the tiles renewed too).
+// (MelCpm::$rows of the rows built). One line of the log ("of rows" counts the tiles renewed too).
 /**
  * @param string $tab
  * @param float $limit
@@ -1164,12 +1195,12 @@ function mel_cpm_build($tab, $limit, $names = array())
 {
     $t0 = microtime(true);
     $now = time();
-    list($put, $renew, $due, $kept, $mem, $disk) = mel_cpm_local(mel_cpm_build_titles($tab, $names), mel_cpm_read(), $now);
-    list($got_put, $asked, $got, $mark) = mel_cpm_ask_due($due, $t0, $limit, MEL_HTTP_PAR);
-    $put = array_merge($put, $got_put);
+    $loc = mel_cpm_local(mel_cpm_build_titles($tab, $names), mel_cpm_read(), $now);
+    list($got_put, $asked, $got, $mark) = mel_cpm_ask_due($loc['due'], $t0, $limit, MEL_HTTP_PAR);
+    $put = array_merge($loc['put'], $got_put);
     if ($put)
-        mel_cpm_put_all($put, $renew);
-    mel_log(sprintf('continue: meta: build: %s: %d kept, %d of rows in memory, %d of rows on the disk, %d asked, %d got, ' .
-        '%d left, %.0f ms%s', $tab !== '' ? $tab : 'all', $kept, $mem, $disk, $asked, $got, count($due) - $got,
-        (microtime(true) - $t0) * 1000, $mark));
+        mel_cpm_put_all($put, $loc['renew']);
+    mel_log(sprintf('meta: build: %s: %d kept, %d of rows in memory, %d of rows on the disk, %d asked, %d got, ' .
+        '%d left, %.0f ms%s', $tab !== '' ? $tab : 'all', $loc['kept'], $loc['mem'], $loc['disk'], $asked, $got,
+        count($loc['due']) - $got, (microtime(true) - $t0) * 1000, $mark));
 }

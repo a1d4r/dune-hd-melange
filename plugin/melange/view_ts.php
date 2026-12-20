@@ -514,7 +514,7 @@ function mel_tsl_anew($from, $dropped, $post, $why)
 {
     $also = mel_catv_screen_of($from);
     if (mel_tsr_any() && $dropped)
-        return mel_catv_mains_anew($post, $why, $also !== '' ? array($also) : array(), false);
+        return mel_catv_mains_anew($post, $why, $also !== '' ? array($also) : array(), MelCat::$mains);
     if ($also === '')
         return $post;
     $a = mel_catv_invalidate($also);
