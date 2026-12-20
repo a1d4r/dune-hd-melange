@@ -583,8 +583,8 @@ function mel_mlv_view($url, $sel_state)
         PluginRegularFolderRange::from_ndx => 0,
         PluginRegularFolderRange::count => count($grid),
         PluginRegularFolderRange::items => $grid),
-        array(GUI_EVENT_KEY_ENTER => mel_input('cat_enter', $p, MEL_CARD_DELAY),
-            GUI_EVENT_KEY_POPUP_MENU => mel_input('cat_menu', $p)) + mel_egg_acts());
+        mel_egg_acts(array(GUI_EVENT_KEY_ENTER => mel_input('cat_enter', $p, MEL_CARD_DELAY),
+            GUI_EVENT_KEY_POPUP_MENU => mel_input('cat_menu', $p))));
 }
 
 // r25: why a tick of the screen of the view last built would ask nothing (mel_pg_tick_why of its tiles with no meta,

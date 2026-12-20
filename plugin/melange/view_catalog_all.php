@@ -97,7 +97,7 @@ function mel_catv_grid_view($url)
         mel_log('catalog: grid: nothing to show');
         return mel_lines_view(array(mel_expired_item()));
     }
-    return mel_catv_grid_pane($range, array(GUI_EVENT_KEY_ENTER => mel_input('cat_enter')) + mel_egg_acts());
+    return mel_catv_grid_pane($range, mel_egg_acts(array(GUI_EVENT_KEY_ENTER => mel_input('cat_enter'))));
 }
 
 // --- r25 "Show all": as the expanded row of the Dune (movies/movie_list_screen.php), rows

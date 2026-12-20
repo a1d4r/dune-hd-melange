@@ -1235,14 +1235,14 @@ function mel_oc_folder_view($media_url, $sel_state)
 function mel_oc_keys($key)
 {
     $k = array('c' => $key);
-    return array(
+    return mel_egg_acts(array(
         GUI_EVENT_KEY_LEFT => mel_input('card_move', $k + array('d' => 'left')),
         GUI_EVENT_KEY_RIGHT => mel_input('card_move', $k + array('d' => 'right')),
         GUI_EVENT_KEY_UP => mel_input('card_move', $k + array('d' => 'up')),
         GUI_EVENT_KEY_DOWN => mel_input('card_move', $k + array('d' => 'down')),
         GUI_EVENT_KEY_ENTER => mel_input('card_enter', $k),
         GUI_EVENT_KEY_POPUP_MENU => mel_input('card_menu', $k),
-        GUI_EVENT_KEY_INFO => mel_input('card_info', $k)) + mel_egg_acts();
+        GUI_EVENT_KEY_INFO => mel_input('card_info', $k)));
 }
 
 // The action map of the screen of card $c ($key) laid out as $l, and its timer (null none): the keys of the card, back

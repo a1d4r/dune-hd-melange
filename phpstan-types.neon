@@ -652,7 +652,6 @@ parameters:
                 top: int,
                 bottom: int,
                 mid: int|float,
-                cy: int|float,
                 caps: bool,
                 ids: list<string>,
                 ix0?: int,

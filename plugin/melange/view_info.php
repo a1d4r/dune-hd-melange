@@ -1191,9 +1191,9 @@ function mel_info_folder_view($media_url, $sel_state = null)
         PluginFolderView::data => array(
             PluginGCompsFolderView::window_def => mel_info_window($st, $n, $pages, $page),
             PluginGCompsFolderView::sel_state => json_encode(array('page' => $page)),
-            PluginGCompsFolderView::actions => array(
+            PluginGCompsFolderView::actions => mel_egg_acts(array(
                 GUI_EVENT_KEY_P_PLUS => mel_input('info_page', array('d' => 'prev', 'pages' => $np)),
-                GUI_EVENT_KEY_P_MINUS => mel_input('info_page', array('d' => 'next', 'pages' => $np))) + mel_egg_acts(),
+                GUI_EVENT_KEY_P_MINUS => mel_input('info_page', array('d' => 'next', 'pages' => $np)))),
             PluginGCompsFolderView::timer => null));
 }
 
