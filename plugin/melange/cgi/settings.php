@@ -404,7 +404,10 @@ function mel_cgi_save($dir, $t)
     if (!$lp)
     {
         $r = mel_cgi_aio_sync($dir, $reset, $prof['id'], $held);
-        if (!$r['ok'])
+        // The keys held and not written by it, whatever ok and skip are: "…, кроме ключа Debrid" (as the script does by
+        // "held" of a=aio_sync). Not written: the page, not a redirect (the key stays a change, as posted).
+        $kept = mel_cgi_aio_held(mel_settings_read($dir), $prof['id'], $held);
+        if (!$r['ok'] || $kept)
         {
             $pv = mel_cgi_page_values($dir, $prof['id'], '');
             if ($reset)
@@ -412,13 +415,12 @@ function mel_cgi_save($dir, $t)
                 $pv['aio_tpl'] = $v['aio_tpl'];
                 $pv['aio_tpl_p2p'] = $v['aio_tpl_p2p'];
             }
-            // The keys held and not written by it: "…, кроме ключа Debrid" (as the script does by "held" of a=aio_sync).
-            $kept = mel_cgi_aio_held(mel_settings_read($dir), $prof['id'], $held);
             $kf = mel_cgi_key_fields();
             foreach ($kept as $k)
                 $pv[$kf[$k]] = $held[$k];
-            mel_cgi_send(200, 'text/html', mel_cgi_form($t, $pv, array(mel_cgi_err($r['msg'],
-                isset($r['field']) ? $r['field'] : null)), mel_cgi_saved_on_dune(count($kept)), 0, $rows));
+            mel_cgi_send(200, 'text/html', mel_cgi_form($t, $pv, $r['ok'] ? array() : array(mel_cgi_err($r['msg'],
+                isset($r['field']) ? $r['field'] : null)), mel_cgi_saved_on_dune(count($kept)), 0, $rows,
+                $r['ok'] ? $r['msg'] : ''));
         }
     }
     // Post/Redirect/Get. Relative to this page; only the checked token, no

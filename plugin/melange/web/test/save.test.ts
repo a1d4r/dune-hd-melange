@@ -349,6 +349,25 @@ describe("Melange tab in the top menu as the page came (topmenu_was): the save k
   });
 });
 
+describe("Main Debrid as the page came (debrid_main_was): a save that stays and the next choice", () => {
+  const was = (page: Page) => page.field("debrid_main_was").value;
+  const posted = (page: Page, n: number) => pairs(page.calls[n]!.body).filter((p) => (p[0] ?? "").indexOf("debrid_main") === 0);
+  const stay = json({ ok: true, next: NEXT, aio: "", notes: [{ level: "ok", msg: "Fine" }] });
+
+  test("two changes in a row: TorBox, then Real-Debrid posts Real-Debrid against TorBox", async () => {
+    const page = open("filled");
+    page.field<HTMLInputElement>("debrid_main_was").value = "realdebrid";
+    page.choose("debrid_main", "torbox");
+    page.replies.push(stay);
+    await save(page);
+    expect([posted(page, 0), was(page)]).toEqual([[["debrid_main", "torbox"], ["debrid_main_was", "realdebrid"]], "torbox"]);
+    page.choose("debrid_main", "realdebrid");
+    page.replies.push(stay);
+    await save(page);
+    expect([posted(page, 1), was(page)]).toEqual([[["debrid_main", "realdebrid"], ["debrid_main_was", "torbox"]], "realdebrid"]);
+  });
+});
+
 describe("Play or Add & Play of TorrServer (ts_save, 0.45.0)", () => {
   const dirty = (page: Page) => (page.el(ID.bar).hidden ? null : page.el(ID.dirty).textContent);
   const checked = (page: Page) => page.form.querySelector<HTMLInputElement>("input[name=ts_save]:checked")!.value;
@@ -584,13 +603,31 @@ describe("a Debrid key held until the server took the config (hold=1, held)", ()
     },
   );
 
-  test("ok with held (the server took it, not written on the Dune): a change still, no line of the script's own", async () => {
+  test("ok with held (the server took it, not written on the Dune): a change still, \"except the Debrid key\", the server line ok", async () => {
     const page = open("filled");
+    const t = page.init.i18n;
     page.type("tb_key", TB2);
     page.replies.push(saved(page, ["tb_key"]), synced(page, true, "Updated", ["tb_key"]));
     await save(page);
     expect([dirty(page), value(page, "tb_key")]).toEqual(["1 изменение", TB2]);
-    expect(lines(page.el(ID.saveResult))).toEqual([["ok", page.init.i18n.saved], ["ok", "Updated"]]);
+    expect(lines(page.el(ID.saveResult))).toEqual([["ok", t.savedOnDuneKey], ["ok", "Updated"]]);
+  });
+
+  test("ok with both keys held: both stay changes, \"except the Debrid keys\"; a repeat writes them and clears the line", async () => {
+    const page = open("filled");
+    const t = page.init.i18n;
+    page.type("rd_key", RD2);
+    page.type("tb_key", TB2);
+    page.replies.push(saved(page, ["rd_key", "tb_key"]), synced(page, true, "Updated", ["rd_key", "tb_key"]));
+    await save(page);
+    expect([dirty(page), value(page, "rd_key"), value(page, "tb_key")]).toEqual(["2 изменения", RD2, TB2]);
+    expect(lines(page.el(ID.saveResult))).toEqual([["ok", t.savedOnDuneKeys], ["ok", "Updated"]]);
+    page.replies.push(saved(page, ["rd_key", "tb_key"]), synced(page, true, "Updated", null));
+    await save(page);
+    expect(pairs(page.calls[2]!.body)).toContainEqual(["rd_key", RD2]);
+    expect(pairs(page.calls[2]!.body)).toContainEqual(["tb_key", TB2]);
+    expect([dirty(page), value(page, "rd_key"), value(page, "tb_key")]).toEqual(["", RD2, TB2]);
+    expect(lines(page.el(ID.saveResult))).toEqual([["ok", t.saved], ["ok", "Updated"]]);
   });
 
   test("skip with held: a change still", async () => {
