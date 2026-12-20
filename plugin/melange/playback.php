@@ -649,8 +649,8 @@ function mel_pre_failed($st, $r, $pos, $lazy, $pre, $from)
         return mel_error($key, $detail, false, true, $named);
     if (!$copies && $twin < 0)
     {
-        // mel_error takes no line more: the same title and log, the dialog with Close.
-        mel_log("error: $key" . ($detail !== '' ? " ($detail)" : ''));
+        // mel_error takes no line more: the same title and line of the log, the dialog with Close.
+        mel_error_log($key, $detail);
         return mel_ask($named !== null ? $named : mel_tr($lang, $key), array($detail), 'k_icon_circle-x', 'err',
             array(mel_btn_close($lang)), $refused);
     }
@@ -659,7 +659,7 @@ function mel_pre_failed($st, $r, $pos, $lazy, $pre, $from)
         $offer[] = "via {$via['svc']}";
     if ($twin >= 0)
         $offer[] = $tk >= 0 ? "release $tk of row $twin" : "row $twin of the same file";
-    mel_log("error: $key" . ($detail !== '' ? " ($detail)" : '') . ($copies ? sprintf(', copy %d of %d: %s',
+    mel_error_log($key, $detail, ($copies ? sprintf(', copy %d of %d: %s',
         $r['copy'] + 1, count($r['copies']), $svc) : '') . ", row $i -> dialog, " .
         ($offer ? implode(', ', $offer) . ' offered' : 'no other copy left'));
     // $own picks the set of the buttons, not the look of the window (that is of mel_dlg_of: the dialog of ours over a
@@ -669,8 +669,11 @@ function mel_pre_failed($st, $r, $pos, $lazy, $pre, $from)
     $own = !$lazy && $from !== '' && $from === $st['rid'];
     $bs = array();
     if ($via)
-        $bs[] = mel_btn(str_replace('{svc}', $via['service'] !== '' ? $via['service'] : $via['svc'], mel_tr($lang, 'pre_via')),
+    {
+        $via_name = mel_copy_service($via);
+        $bs[] = mel_btn(str_replace('{svc}', $via_name !== '' ? $via_name : $via['svc'], mel_tr($lang, 'pre_via')),
             'k_icon_zap', mel_gc_act($own ? 'gc_via' : 'pre_via', $st['rid'], array('i' => strval($i), 'svc' => $via['svc'])));
+    }
     if ($twin >= 0)
         $bs[] = mel_btn(mel_tr($lang, 'pre_twin'), 'k_icon_film',
             mel_gc_act($own ? 'gc_twin' : 'pre_twin', $st['rid'], array('i' => strval($i), 'j' => strval($twin)) +
@@ -764,12 +767,10 @@ function mel_kept_start($st, $r, $sel, $pos, $lazy, $pre, $from)
     // The list of the start, not always the one on screen (mel_op_of_screen): the pair of its profiles (spec v2 §1.9).
     mel_op_use($st['prof'], $st['lp_prof']);
     $act = mel_play($st, $r, $pos, null, $lazy, $pre, $from);
-    if ($act[GuiAction::handler_string_id] === PLUGIN_VOD_PLAY_ACTION_ID)
+    if (mel_play_playing($act, $from, $st, $sel))
     {
         Mel::$alt = null;
         Mel::$fb = null;
-        // The list on screen, if it is that one: its cursor now.
-        mel_playing($from, Mel::$state && Mel::$state['rid'] === $st['rid'] ? Mel::$state : $st, $sel);
     }
     return $act;
 }
@@ -1129,6 +1130,26 @@ function mel_precheck($url, $total = MEL_PRE_TOTAL)
 function mel_playing($from, $st, $sel)
 {
     Mel::$playing = array('from' => $from, 'st' => $st, 'sel' => $sel);
+}
+
+// The action $a of a start (mel_play): whether it is a vod_play, its playback noted (mel_playing) for row $sel of
+// list state $st from $from - the list on screen when it is that one (Mel::$state of its rid) and $live, else $st.
+// $live false: a start whose $st the start itself changed (the release or the seeded row on top, TorrServer).
+/**
+ * @param MelAction $a
+ * @param string $from
+ * @param MelState $st
+ * @param int $sel
+ * @param bool $live
+ * @return bool
+ */
+function mel_play_playing($a, $from, $st, $sel, $live = true)
+{
+    if ($a[GuiAction::handler_string_id] !== PLUGIN_VOD_PLAY_ACTION_ID)
+        return false;
+    $on = Mel::$state;
+    mel_playing($from, $live && $on && $on['rid'] === $st['rid'] ? $on : $st, $sel);
+    return true;
 }
 
 // vod_info $info of a playlist (mel_play, mel_lpv_ep_play, mel_lib_play) -> why its start resumes (Mel::$vod):
@@ -2251,8 +2272,7 @@ function mel_next($in)
         $a = mel_play($st, $found, 0, null, true, $pre, $from);
         // A placeholder, the window of the fallback links: the list under the player stays that of the episode played
         // (a fallback link played notes it then, mel_kept_start).
-        if ($a[GuiAction::handler_string_id] === PLUGIN_VOD_PLAY_ACTION_ID)
-            mel_playing($from, $st, $sel);
+        mel_play_playing($a, $from, $st, $sel);
         return $a;
     }
     return mel_next_missing($st, $hash, $errors);

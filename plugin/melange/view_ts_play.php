@@ -35,7 +35,7 @@ function mel_tsl_start($e, $id, $pos, $from)
     if ($r['what'] !== 'wait')
         return mel_tsl_done($r['what'], $r['d'], $r['why'], $r['detail'], $r['files'], $from);
     mel_log('ts section: -> the waiting dialog');
-    return mel_ts_wait_open($lang, mel_tsl_wait_defs($r['d'], 0, $r['j']), mel_tsl_wait_acts($r['d'], $t));
+    return mel_shell_wait_open($lang, mel_tsl_wait_defs($r['d'], 0, $r['j']), mel_tsl_wait_acts($r['d'], $t));
 }
 
 // The end of a step of run $d (mel_tsl_advance) but the wait: play - vod_play (mel_tsl_play_act); files - the screen of
@@ -95,7 +95,7 @@ function mel_tsl_wait_acts($d, $t)
 // mel_tsf_card_of - its title and poster for the player and "Последнее", not those of an entry of the section of the
 // same hash; else the entry in memory, else bare - made anew of each "get", the title of the window kept till a "get"
 // answers: a restart of php_server, a torrent not in the list), one step of it (mel_tsl_advance) -> the wait: the timer
-// again, the lines redrawn (mel_ts_wait_again); else the dialog closed and the end of it (mel_tsl_done). Bad params: the
+// again, the lines redrawn (mel_shell_wait_again); else the dialog closed and the end of it (mel_tsl_done). Bad params: the
 // dialog closed.
 /**
  * @param stdClass $in
@@ -131,7 +131,7 @@ function mel_tsl_tick($in)
     $r = mel_tsl_advance($d, $sec);
     if ($r['what'] !== 'wait')
         return mel_close_and(mel_tsl_done($r['what'], $r['d'], $r['why'], $r['detail'], $r['files'], ''));
-    return mel_ts_wait_again(mel_tsl_wait_defs($r['d'], $sec, $r['j']), mel_tsl_wait_acts($r['d'], intval($p['t'])));
+    return mel_shell_wait_again(mel_tsl_wait_defs($r['d'], $sec, $r['j']), mel_tsl_wait_acts($r['d'], intval($p['t'])));
 }
 
 // vod_play of file f of run $d among $files (mel_tsl_playlist): a movie one item, a pack its video files (a window of
