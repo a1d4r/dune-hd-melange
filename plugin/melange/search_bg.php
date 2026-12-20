@@ -15,7 +15,7 @@
 
 // The script of the job (bg/search_get.php) and the names of its files in tmp_dir: the reply (the pid of php_server and
 // the job number: the reply of a job let go is never taken for another one). The output of php-cgi and of timeout is
-// not kept (/dev/null of mel_pg_bg_cmd: no MEL_BG_OUT).
+// not kept (/dev/null: mel_pg_bg_env, no srch_bg.log).
 if (!defined('MEL_SRCH_BG_SCRIPT'))
     define('MEL_SRCH_BG_SCRIPT', 'search_get.php');
 define('MEL_SRCH_BG_RES', 'srch_bg_');
