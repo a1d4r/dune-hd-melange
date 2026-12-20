@@ -993,6 +993,17 @@ function mel_info_yaml(&$out, $lvl, $head, $v, $max, $depth = 0)
     return mel_info_yline($out, $lvl, $head !== '' ? "$head $text" : $text, $max);
 }
 
+// Copy $c of a row in the YAML dump: without its stream, with the service of its svc (mel_copy_service), as the row's.
+/**
+ * @param MelCopy $c
+ * @return array<string, mixed>
+ */
+function mel_info_copy($c)
+{
+    unset($c['raw']);
+    return array('svc' => $c['svc'], 'service' => mel_copy_service($c)) + $c;
+}
+
 // YAML lines of row $n: array(AIOStreams lines, Melange lines), each block
 // with its head; together at most MEL_INFO_LINES, the last of a cut block
 // says so. $vs: mel_row_voices_struct of the row.
@@ -1019,7 +1030,11 @@ function mel_info_blocks($st, $n, $vs)
         if ($k === 'copies')
         {
             foreach (array_keys($v) as $i)
-                unset($v[$i]['raw']);
+            {
+                /** @var MelCopy $c */
+                $c = $v[$i];
+                $v[$i] = mel_info_copy($c);
+            }
         }
         // So the releases of a file of several (mel_twin_row), their copies too.
         if ($k === 'releases')
@@ -1028,7 +1043,11 @@ function mel_info_blocks($st, $n, $vs)
             {
                 unset($v[$i]['raw']);
                 foreach (isset($v[$i]['copies']) ? array_keys($v[$i]['copies']) : array() as $c)
-                    unset($v[$i]['copies'][$c]['raw']);
+                {
+                    /** @var MelCopy $copy */
+                    $copy = $v[$i]['copies'][$c];
+                    $v[$i]['copies'][$c] = mel_info_copy($copy);
+                }
             }
         }
         if (($k === 'size' || $k === 'pack') && $v > 0)
