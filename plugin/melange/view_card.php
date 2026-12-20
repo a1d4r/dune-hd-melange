@@ -1548,7 +1548,8 @@ function mel_oc_watch_from($c, $ep, $x, $src, $to = null, $scr = null)
 // failed - that in memory with its meta, else one made of none. $by_dune: what opens it is of the Dune ID $dune (the
 // tiles of the rows «На диске» and "Continue", mel_oc_tile_watch) - the card by_dune (mel_oc_start), else not, that in
 // memory too (by_dune is of the way in, not of the title).
-// -> array(the card; whether that in memory; why no meta of one made, '' - there is, mel_cm_get).
+// -> array(the card; whether that in memory; why no meta of one made, '' - there is, mel_cm_get; "tile" only with
+// $fresh: a meta without its tile).
 /**
  * @param MelCatTile $tile
  * @param string $lang
@@ -1571,8 +1572,8 @@ function mel_oc_no_screen($tile, $lang, $dune = '', $fresh = false, $by_dune = f
         return array($old, true, $g ? $g['err'] : '');
     if (!$g)
         $g = mel_cm_get($tile);
-    // Meta without its tile (no name): no meta, as mel_oc_of_meta.
-    if ($g['meta'] && !$g['meta']['tile'])
+    // Meta without its tile (no name), of a fresh card: no meta, as mel_oc_of_meta.
+    if ($fresh && $g['meta'] && !$g['meta']['tile'])
         $g = array('err' => 'tile', 'meta' => null);
     if ($fresh && $old && !$g['meta'])
         return array($old, true, $g['err']);
