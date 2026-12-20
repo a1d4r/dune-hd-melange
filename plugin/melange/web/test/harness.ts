@@ -221,6 +221,9 @@ export function open(name: string, options: Options = {}): Page {
     const queued = actionReplies.get(action);
     const reply = queued && queued.length ? queued.shift() : page.replies.shift();
     if (!reply) {
+      // A test that runs the JacRed probes (jacredCheck, jacredCompare: setTimeout of 2 s in web/src/jacred.ts)
+      // needs jest.useFakeTimers() as jacred.test.ts does in beforeEach: else a late a=jr_speed request of the
+      // old page lands here in the next test and fails it.
       unplanned.push(url);
       return Promise.reject(new Error("no reply for " + url));
     }
