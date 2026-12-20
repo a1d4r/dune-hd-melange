@@ -27,9 +27,11 @@ define('MEL_RELEASE_URL_MAX', 2048);
 function mel_cut($s, $max)
 {
     $n = mb_strlen($s, 'UTF-8');
-    // Already cut with "..." (a tile read back from a cache): as it is.
-    if ($n <= $max || ($n <= $max + 3 && substr($s, -3) === '...'))
+    if ($n <= $max)
         return $s;
+    // Already cut with "..." (a tile read back from a cache, a space before the dots in an older one): the same, no space.
+    if ($n <= $max + 3 && substr($s, -3) === '...')
+        return rtrim(mb_substr($s, 0, $n - 3, 'UTF-8')) . '...';
     return rtrim(mb_substr($s, 0, $max, 'UTF-8')) . '...';
 }
 

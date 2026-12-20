@@ -932,11 +932,11 @@ function mel_cm_get($t)
 }
 
 // The description of episode $ep of the meta of the series of tile $t whole (the window of the full text): that of the
-// meta kept (mel_cm_get), when it is not cut there (MEL_CM_EP_DESC_MAX at most, mel_cm_eps); else the meta asked anew
-// (MEL_CM_EP_FULL_S s at most), parsed with descriptions of MEL_CM_DESC_MAX (the numbers of the episodes as the card
-// has them: the pairs of Cinemeta, the runs file) and not kept - that of the same episode there. A failure, no such
-// episode, its description empty there, or not starting with that kept (the numbers changed: the meta without the pairs
-// of Cinemeta numbers by TMDB, with them by Cinemeta - another episode there; as mel_oc_desc): that kept.
+// meta kept (mel_cm_get), when it is not cut there ("..." at its end: MEL_CM_EP_DESC_MAX, mel_cm_eps); else the meta
+// asked anew (MEL_CM_EP_FULL_S s at most), parsed with descriptions of MEL_CM_DESC_MAX (the numbers of the episodes as
+// the card has them: the pairs of Cinemeta, the runs file) and not kept - that of the same episode there. A failure, no
+// such episode, its description empty there, or not starting with that kept (the numbers changed: the meta without the
+// pairs of Cinemeta numbers by TMDB, with them by Cinemeta - another episode there; as mel_oc_desc): that kept.
 /**
  * @param MelCatTile $t
  * @param MelCardEp $ep
@@ -945,7 +945,7 @@ function mel_cm_get($t)
 function mel_cm_ep_full($t, $ep)
 {
     $id = mel_cm_id($t);
-    if (mb_strlen($ep['desc'], 'UTF-8') <= MEL_CM_EP_DESC_MAX || $id === '' || $t['type'] !== 'series')
+    if (substr($ep['desc'], -3) !== '...' || $id === '' || $t['type'] !== 'series')
         return $ep['desc'];
     $g = mel_cat_get("meta/series/$id.json", "meta series:$id for the episode S{$ep['s']}E{$ep['e']} whole", 'meta',
         MEL_CM_EP_FULL_S, true, MEL_CM_SERIES_BYTES);

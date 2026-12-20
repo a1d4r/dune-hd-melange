@@ -83,7 +83,7 @@ function mel_catv_c1_over($t, $lang, $tsr, $mid, $b)
 {
     /** @var MelKitFacts $over */
     $over = array();
-    $file = $mid !== null ? mel_lib_tile_file($t, $mid, $b) : null;
+    $file = $tsr === null && $mid !== null ? mel_lib_tile_file($t, $mid, $b) : null;
     if ($file)
         $over['disk'] = mel_lib_disk_line($lang, $file[0], $file[1], 'disk_copies');
     if ($tsr !== null)
