@@ -28,6 +28,8 @@ require_once dirname(__FILE__) . '/progress.php';
 require_once dirname(__FILE__) . '/links.php';
 require_once dirname(__FILE__) . '/links_bg.php';
 require_once dirname(__FILE__) . '/library.php';
+// The share of a copy of the library: network_manager on the Dune, ExFS on Android TV.
+require_once dirname(__FILE__) . '/library_mount.php';
 // Playback, the episodes around it and the lazy ones.
 require_once dirname(__FILE__) . '/playback.php';
 // Lazy episodes of a playlist under the player.
