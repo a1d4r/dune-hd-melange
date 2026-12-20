@@ -36,7 +36,7 @@
 // The state of the screen is its sel_state (MelCvState: the filter, the order, the search, the id of the tile in focus -
 // mel_coll_item_id, its place only a hint, the zone of the focus and its mark in the column), the view of the data taken
 // once a request (mel_coll_view).
-// Needs view_coll_wall.php, view_coll_bar.php (mel_cv_btns, mel_cv_btn_over, mel_cv_btn_w, mel_cv_head_row,
+// Needs view_coll_wall.php, view_coll_bar.php (mel_cv_btns, mel_cv_btn_w, mel_cv_head_row,
 // mel_cv_head_kids, mel_cv_more), collection.php, kit.php, view_catalog.php (mel_catv_lang, mel_catv_open_act,
 // mel_catv_invalidate, mel_catv_tile_menu, mel_catv_menu_join), view_coll_pick.php (mel_cv_pick_open, mel_cv_pick),
 // view_my_list.php (mel_mlv_is_screen), main.php (mel_screen_key_acts), view_coll_fr.php (the screen of a
