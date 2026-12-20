@@ -3039,28 +3039,15 @@ function mel_catv_search_drop($sid)
     unset(MelCat::$searches[$sid], MelCat::$at_once[$sid]);
 }
 
-// The dialog of a search; the field goes to cat_search_apply and on as cat_q. The
-// query is in no action to run and no address: only in what the shell sends back
-// and in the field, which starts with the last one (MelCat::$last_q).
+// The dialog of a search; the field q goes to cat_search_apply and on as the query. The query is in no action to run
+// and no address: only in what the shell sends back and in the field, which starts with the last one (MelCat::$last_q).
 /**
  * @param string $from
  * @return MelAction
  */
 function mel_catv_search_ask($from)
 {
-    $p = array('from' => $from);
-    return mel_dialog_act(mel_tr(mel_catv_lang(), 'cat_search'), array(
-        mel_ctl('cat_q', GUI_CONTROL_TEXT_FIELD, array(
-            GuiTextFieldDef::initial_value => MelCat::$last_q,
-            GuiTextFieldDef::numeric => 0,
-            GuiTextFieldDef::password => 0,
-            GuiTextFieldDef::has_osk => 1,
-            GuiTextFieldDef::always_active => 1,
-            GuiTextFieldDef::width => 1400,
-            GuiTextFieldDef::apply_action => mel_input('cat_search_apply', $p),
-            GuiTextFieldDef::confirm_action => null), ''),
-        mel_ctl('', GUI_CONTROL_VGAP, array(GuiVGapDef::vgap => 500))),
-        array(ShowDialogActionData::preferred_width => 0));
+    return mel_search_dialog_act(mel_tr(mel_catv_lang(), 'cat_search'), MelCat::$last_q, 'cat_search_apply', $from);
 }
 
 // $q: no log, no address of a screen. Results: two rows, the empty ones hidden; one row on
@@ -3185,7 +3172,7 @@ function mel_catv_input($in, $control)
     if ($control === 'cat_search_apply')
         return mel_close_and(mel_input('cat_search_run', array('from' => $from)));
     if ($control === 'cat_search_run')
-        return mel_catv_search_run(mel_catv_in($in, 'cat_q'), $from);
+        return mel_catv_search_run(mel_catv_in($in, 'q'), $from);
     if ($control === 'cat_menu')
         return mel_catv_menu($in, $from);
     // «Жанр ›» of POP UP of a row of a folder (mel_fv_genre_items): its genres, then the "Show all" of one.
