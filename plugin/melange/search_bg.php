@@ -134,13 +134,23 @@ function mel_srch_bg_start($q)
     // the output of the last job goes too.
     $old = glob("$tmp/" . MEL_SRCH_BG_RES . '*');
     $old = is_array($old) ? $old : array();
-    // The output of the last job stays while a job of another screen is on its way (its output goes there).
-    if (!MelSrchBg::$jobs)
+    // A job on its way: started not ahead of now and before MEL_SRCH_BG_DEAD_S (a job of a closed screen stays in
+    // MelSrchBg::$jobs until dropped, its timer does not tick, it is not on its way).
+    // The output of the last job stays while a live job of another screen is on its way (its output goes there).
+    $now = microtime(true);
+    $live = array();
+    foreach (MelSrchBg::$jobs as $g => $j)
+    {
+        $age = $now - $j['t0'];
+        if ($age >= 0 && $age < MEL_SRCH_BG_DEAD_S)
+            $live[$g] = $j;
+    }
+    if (!$live)
         $old[] = "$tmp/" . MEL_SRCH_BG_OUT;
     foreach ($old as $f)
     {
         $keep = false;
-        foreach (MelSrchBg::$jobs as $j)
+        foreach ($live as $j)
         {
             if ($j['file'] === $f || $j['file'] . '.part' === $f)
                 $keep = true;
