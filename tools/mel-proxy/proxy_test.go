@@ -329,6 +329,56 @@ func TestTouchAtRequestEnd(t *testing.T) {
 	}
 }
 
+type stallTestReader struct {
+	first bool
+	block chan struct{}
+}
+
+func (r *stallTestReader) Read(p []byte) (int, error) {
+	if !r.first {
+		r.first = true
+		p[0] = 'a'
+		return 1, nil
+	}
+	<-r.block
+	return 0, io.EOF
+}
+
+// stallReader: one timer for the whole reader; a pause between Reads longer than d does not cancel, while a Read
+// with no upstream byte for d does.
+func TestStallReaderPauseBetweenReads(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	r := &stallTestReader{block: make(chan struct{})}
+	s := &stallReader{r: r, d: 50 * time.Millisecond, cancel: cancel}
+	p := make([]byte, 1)
+	if n, err := s.Read(p); n != 1 || err != nil || p[0] != 'a' {
+		t.Fatalf("first Read: %d %q %v", n, p, err)
+	}
+	time.Sleep(3 * s.d)
+	if ctx.Err() != nil {
+		t.Fatalf("a pause between Reads canceled the request: %v", ctx.Err())
+	}
+	t0 := time.Now()
+	done := make(chan error, 1)
+	go func() {
+		_, err := s.Read(p)
+		done <- err
+	}()
+	select {
+	case <-ctx.Done():
+		if dt := time.Since(t0); dt < s.d/2 {
+			t.Errorf("a Read blocked for %s canceled, want ~%s", dt, s.d)
+		}
+	case <-time.After(time.Second):
+		t.Error("a Read blocked with no byte from upstream did not cancel")
+	}
+	close(r.block)
+	if err := <-done; err != io.EOF {
+		t.Errorf("blocked Read: %v, want EOF after release", err)
+	}
+}
+
 // relay: an upstream body that sends some bytes and goes silent cancels its request after the stall (a hung relay
 // must not hold the player); the bytes already received stay delivered.
 func TestRelayStall(t *testing.T) {

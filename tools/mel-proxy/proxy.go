@@ -422,12 +422,17 @@ type stallReader struct {
 	r      io.Reader
 	d      time.Duration
 	cancel context.CancelFunc
+	t      *time.Timer
 }
 
 func (s *stallReader) Read(p []byte) (int, error) {
-	t := time.AfterFunc(s.d, s.cancel)
+	if s.t == nil {
+		s.t = time.AfterFunc(s.d, s.cancel)
+	} else {
+		s.t.Reset(s.d)
+	}
 	n, err := s.r.Read(p)
-	t.Stop()
+	s.t.Stop()
 	return n, err
 }
 
