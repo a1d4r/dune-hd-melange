@@ -1225,6 +1225,56 @@ class MelKitComp extends MelKitLayout
         return self::on('key', $p, $c);
     }
 
+    // An invisible focusable key $w x $h (the guards past the edges of the search keyboard, view_search.php): a label
+    // with no text and no plate, focusable as a key with the focus frame on the whole box, the id $o['id']. $o: id.
+    // -> the key (kind key), nothing drawn.
+    /**
+     * @param int $w
+     * @param int $h
+     * @param array<string, mixed> $o
+     * @return MelKitItem
+     */
+    public static function key_guard($w, $h, $o = array())
+    {
+        $id = isset($o['id']) ? (string) $o['id'] : null;
+        $d = mel_gc_ttf($id, mel_gc_at($w, $h, 0, 0), '', MEL_K_PX_ROW, MEL_K_C_TEXT1, array(
+            GCompTtfLabelDef::halign => HALIGN_CENTER, GCompTtfLabelDef::valign => VALIGN_CENTER));
+        if ($id !== null)
+            $d[GComponentDef::focusable_def] = array(
+                GCompFocusableDef::sel_margins => array(PluginMargins::left => 0, PluginMargins::top => 0,
+                    PluginMargins::right => 0, PluginMargins::bottom => 0),
+                GCompFocusableDef::background_url => null);
+        return array('kind' => 'key', 'defs' => array($d), 'x0' => 0, 'x1' => $w, 'top' => 0, 'bottom' => $h,
+            'mid' => $h / 2, 'cy' => $h / 2, 'caps' => false, 'ids' => $id !== null ? array($id) : array());
+    }
+
+    // The row of search keys $items (key_cap $w x $h, gap $gap) with the invisible guards past its edges: k_<row>_L
+    // $gap left of the first key and k_<row>_R $guard_gap right of the last (more than the key step from it, so UP/DOWN
+    // from an edge key does not land on the guard); the guards stand outside the edges of the row, the keys as a row
+    // of $gap from its left. $row: the digit of the row in the ids; $name: of the row in the trace -> the row (kind
+    // row) of $n + 2 items.
+    /**
+     * @param list<MelKitItem> $items
+     * @param int $gap
+     * @param int $guard_gap
+     * @param int $w
+     * @param int $h
+     * @param int $row
+     * @param string $name
+     * @return MelKitItem
+     */
+    public static function key_guarded_row($items, $gap, $guard_gap, $w, $h, $row, $name)
+    {
+        $l = self::key_guard($w, $h, array('id' => "k_{$row}_L"));
+        $r = self::key_guard($w, $h, array('id' => "k_{$row}_R"));
+        $n = count($items);
+        $gaps = array();
+        for ($i = 0; $i < $n; $i++)
+            $gaps[] = $gap;
+        $gaps[] = $guard_gap;
+        return self::row_at(array_merge(array($l), $items, array($r)), $gaps, -($w + $gap), null, $name);
+    }
+
     // The hint line: for each array(key, label) of $items the key (see key)
     // -MEL_K_KEY_LABEL- its label (MEL_K_PX_HINT, text 2) -MEL_K_HINT_GAP-
     // the next; the left at 0, the line at 0 - a row, a stack or the root
