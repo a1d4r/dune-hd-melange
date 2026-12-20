@@ -175,6 +175,25 @@ function mel_pp_drawn_put($e, $d, $works)
     return $e;
 }
 
+// Person $e with works $works drawn anew in place by its screen $d (their cells, the head of the one in focus): their prints
+// as now among those it drew (its works and their order kept; none drawn: none).
+/**
+ * @param MelPpEntry $e
+ * @param int $d
+ * @param list<MelCmWork> $works
+ * @return MelPpEntry
+ */
+function mel_pp_drawn_mark($e, $d, $works)
+{
+    foreach ($works as $w)
+    {
+        $wk = mel_pp_work_key($w);
+        if (isset($e['drawn'][$d][$wk]))
+            $e['drawn'][$d][$wk] = mel_pp_print($w);
+    }
+    return $e;
+}
+
 // --- Texts.
 
 // The profession of the server (knownFor) in the language of the screen; another as it is.
@@ -1216,22 +1235,28 @@ function mel_pp_next($l, $pos, $d)
 // panel, the ring, the window of its cells, the titles of the cells of the old and the new focus), its head as the
 // focus comes or goes (its hint); the window moved to the stop of $new; with another work in focus its head
 // (mel_oc_ri_changes) and its background (mel_oc_tile_bg), in the same call as the shelf moves; the head of the person
-// off or on (mel_pp_first) as the work in focus goes or comes.
+// off or on (mel_pp_first) as the work in focus goes or comes. -> array(the changes, the works whose cells they draw).
 /**
  * @param MelPpEntry $e
  * @param MelCmPerson $p
  * @param MelPpLayout $l
  * @param MelPpPos $old
  * @param MelPpPos $new
- * @return list<MelGcChange>
+ * @return array{list<MelGcChange>, list<MelCmWork>}
  */
 function mel_pp_changes($e, $p, $l, $old, $new)
 {
     $ch = array();
+    $drawn = array();
     foreach ($l['shelves'] as $si => $sh)
     {
         $at = mel_pp_strip_at($l, $new, $si);
-        $cells = function ($lo, $hi) use ($e, $p, $sh, $at) {
+        $cells = function ($lo, $hi) use ($e, $p, $sh, $at, &$drawn) {
+            for ($i = $lo; $i <= $hi; $i++)
+            {
+                if (isset($sh['ix'][$i]))
+                    $drawn[] = $p['works'][$sh['ix'][$i]];
+            }
             return mel_pp_cells($e, $p, $sh, $lo, $hi, $at['i'], $at['on']);
         };
         $was = mel_pp_strip_at($l, $old, $si);
@@ -1252,7 +1277,7 @@ function mel_pp_changes($e, $p, $l, $old, $new)
     $ch = array_merge($ch, mel_pp_work_changes($ot, $nt, $e['ui']));
     if (($nt === null) !== ($ot === null))
         $ch[] = mel_gc_change('first', null, GCOMP_TRANSITION_NONE, mel_pp_first($e, $p, $l, $new));
-    return $ch;
+    return array($ch, $drawn);
 }
 
 // The changes of the head of the work in focus from tile $ot to $nt (null: none, the first screen), language $ui: none
@@ -1413,9 +1438,13 @@ function mel_pp_input($in, $control)
         return null;
     $new = mel_pp_offs($l, $new);
     $e['pos'] = $new;
+    // The cells drawn by the key of the works as they are in memory (the same person above may have brought a page since
+    // the timer of this screen): noted, the timer does not draw them again.
+    list($ch, $drawn) = mel_pp_changes($e, $p, $l, $pos, $new);
+    $e = mel_pp_drawn_mark($e, $new['d'], $drawn);
     mel_pp_put($tmdb, $e);
     $d = array(
-        ChangeGCompsActionData::change_defs => mel_pp_changes($e, $p, $l, $pos, $new),
+        ChangeGCompsActionData::change_defs => $ch,
         ChangeGCompsActionData::num_steps => $new['z'] === 'w' && $pos['z'] === 'w' &&
             mel_pp_shelf_of($l, $new['k']) === mel_pp_shelf_of($l, $pos['k']) ? MEL_OC_ROW_STEPS : MEL_GC_STEPS,
         ChangeGCompsActionData::sel_state => mel_pp_state($new));
