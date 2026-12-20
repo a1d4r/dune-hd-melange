@@ -252,10 +252,16 @@ function mel_px_ping()
     stream_set_timeout($fp, 1);
     fwrite($fp, "GET /ping HTTP/1.0\r\nHost: 127.0.0.1\r\n\r\n");
     // fgets, not stream_get_contents: in PHP 5.3 the latter ignores the stream timeout and waits for the close of a
-    // hung proxy (no answer to /ping).
+    // hung proxy (no answer to /ping). One ~1 s deadline for the whole answer: each fgets gets only what is left.
+    $end = microtime(true) + 1;
     $r = '';
     for ($i = 0; $i < 16; $i++)
     {
+        $left = $end - microtime(true);
+        if ($left <= 0)
+            break;
+        $left = max($left, 0.001);
+        stream_set_timeout($fp, (int) $left, (int) (($left - floor($left)) * 1000000));
         $l = fgets($fp, 1024);
         if (!is_string($l))
             break;
