@@ -3,6 +3,9 @@
 **English version**
 
 ## Unreleased
+- Fixed: in the error count of the list and in windows with addon error reasons, different reasons that begin the same way or differ only past the cut merged into one and were counted as one; now every different reason stays and is counted.
+- Fixed: when a reply had only addon errors, "Choose a release" (after a restart or for the next episode from the disk) and the return from Lampac online search to the releases showed "AIOStreams found no streams" instead of "Addons returned errors".
+- Fixed: TorrServer waiting and error windows, the list itself, its menus, actions, details and windows, as well as the "Episode ... failed to load" and "The list is outdated" windows stayed in English on a Russian Dune when the release list, the saved card or the list record had no language; now they follow the Dune's language.
 - Online update: Melange now offers a new version the first time you open it after the release. Before, the offer could come up to a day later.
 - Wherever Melange cuts long text (the release fields "Languages", "Subtitles" and "Trackers" in "Details", voice-over, a person's biography, row and episode names, window messages), no space remains before "...".
 - Fixed: on the settings page, if you chose another service in "Main Debrid", saved, then chose the first one again and saved once more, the second service came back after the page reloaded. Now your last choice is saved.
@@ -556,6 +559,9 @@ First public release. What it does:
 **Russian version**
 
 ## Не выпущено
+- Исправлено: в счётчике ошибок списка и в окнах с причинами ошибок аддонов разные причины, которые начинаются одинаково или различаются только после обрезки, сливались в одну и считались одной; теперь каждая разная причина остаётся и считается.
+- Исправлено: если в ответе были одни ошибки аддонов, «Выбрать раздачу» (после перезапуска или для следующей серии с диска) и возврат из онлайн-поиска Lampac к раздачам показывали «AIOStreams не нашёл потоков» вместо «Аддоны вернули ошибки».
+- Исправлено: окна ожидания и ошибок TorrServer, сам список, его меню, действия, сведения и окна, а также окна «Серия … не загрузилась» и «Список устарел» оставались на английском на русской Дюне, если у списка раздач, сохранённой карточки или записи списка не было языка; теперь они следуют языку Дюны.
 - Онлайн-обновление: Melange теперь предлагает новую версию при первом входе после её выхода. Раньше предложение могло прийти только через сутки.
 - Везде, где Melange обрезает длинный текст (поля раздачи «Языки», «Субтитры» и «Трекеры» в «Сведениях», озвучка, биография персоны, названия рядов и серий, сообщения окон), перед «...» пробела не остаётся.
 - Исправлено: если на странице настроек выбрать в «Основном Debrid» другой сервис, сохранить, затем вернуть прежний и снова сохранить, после перезагрузки страницы оставался второй сервис. Теперь сохраняется последний выбор.

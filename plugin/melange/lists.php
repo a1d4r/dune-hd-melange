@@ -170,7 +170,7 @@ function mel_list_gone($in)
     $k = $rid !== '' ? mel_list_rec_get($rid) : null;
     if (!$k)
         return mel_error('err_list_expired');
-    $lang = $k['lang'];
+    $lang = $k['lang'] !== '' ? $k['lang'] : mel_catv_lang();
     mel_log("list: $rid not live, its record there -> «Обновить»");
     return mel_ask(mel_tr($lang, 'list_outdated'), array(mel_tr($lang, 'list_gone_text')), 'k_icon_triangle-alert', 'warn',
         array(mel_btn(mel_tr($lang, 'list_reopen'), 'k_icon_refresh-cw', mel_gc_act($k['lp'] ? 'lp_reopen' : 'gc_reopen', $rid)),
@@ -213,7 +213,7 @@ function mel_list_reopen($in)
         mel_log("reopen: $rid, no record");
         return mel_error('err_list_expired');
     }
-    $lang = $k['lang'];
+    $lang = $k['lang'] !== '' ? $k['lang'] : mel_catv_lang();
     mel_op_use($k['prof'], $k['lp_prof']);
     $st = mel_list_state($k['movie'], $k['s'], $k['e'], array(), $lang, mel_no_errors());
     $st['rid'] = $rid;

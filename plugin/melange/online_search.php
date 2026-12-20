@@ -127,7 +127,7 @@ function mel_lpv_search_shell($run)
 {
     $sid = $run['sid'];
     MelLpv::$run = $run;
-    return mel_lpv_redraw_keys(mel_dialog_act(mel_lpv_src_tr($run['st']['lang'], 'lp_search', $run['st']['lp_prof'], array(),
+    return mel_lpv_redraw_keys(mel_dialog_act(mel_lpv_src_tr(mel_st_lang($run['st']), 'lp_search', $run['st']['lp_prof'], array(),
         MEL_DIALOG_LINE_W), mel_lpv_search_defs($run), array(
         ShowDialogActionData::actions => array(GUI_EVENT_TIMER => mel_input('lp_tick', array('sid' => $sid), 30000)),
         ShowDialogActionData::timer => array(GuiTimerDef::delay_ms => MEL_LPV_TICK_MS))), $sid);
@@ -150,7 +150,7 @@ function mel_lpv_search_shell($run)
  */
 function mel_lpv_wait_kit($scr, $run)
 {
-    $lang = $run['st']['lang'];
+    $lang = mel_st_lang($run['st']);
     $act = !empty($run['card']) ? mel_input('card_lp_done', array('c' => $scr['owner'])) :
         mel_gc_act('lp_wt_done', $scr['owner']);
     $cancel = array('id' => 'cancel', 'label' => mel_tr($lang, 'lp_cancel'), 'icon' => 'k_icon_x', 'cancel' => true,
@@ -249,7 +249,7 @@ function mel_lpv_redraw($in)
  */
 function mel_lpv_search_view($run)
 {
-    $lang = $run['st']['lang'];
+    $lang = mel_st_lang($run['st']);
     $v = $run['v'];
     // Not counted, as when rch true hid them: those of a refusal of RCH, and those of rch true of events (mel_lp_source)
     // not asked yet (from next on) - asked and not refused, they are. A Lampac where they all refuse: N as before; a
@@ -283,7 +283,7 @@ function mel_lpv_search_view($run)
  */
 function mel_lpv_search_defs($run)
 {
-    $lang = $run['st']['lang'];
+    $lang = mel_st_lang($run['st']);
     $view = mel_lpv_search_view($run);
     return array(
         mel_ctl('', GUI_CONTROL_LABEL, array(GuiLabelDef::caption => $view['shell_lines'][0])),
@@ -300,7 +300,7 @@ function mel_lpv_search_defs($run)
  */
 function mel_lpv_msg($run)
 {
-    $title = mel_tr($run['st']['lang'], 'src_changed');
+    $title = mel_tr(mel_st_lang($run['st']), 'src_changed');
     return mel_lpv_end_msg($run, $title, $title, array(), 'k_icon_triangle-alert', 'warn', null);
 }
 
@@ -325,7 +325,7 @@ function mel_lpv_msg($run)
 function mel_lpv_end_msg($run, $title, $shell, $parts, $icon, $tone, $first)
 {
     $sid = $run['sid'];
-    $close = mel_tr($run['st']['lang'], 'close');
+    $close = mel_tr(mel_st_lang($run['st']), 'close');
     list($lines, $text) = mel_msg_parts($parts);
     $redraw = MelLpv::$redraw && MelLpv::$redraw['sid'] === $sid ? mel_input('lp_redraw', array('sid' => $sid)) : null;
     $buttons = array(mel_btn($close, 'k_icon_x', $redraw));
@@ -574,7 +574,7 @@ function mel_lpv_run_seen($run)
 function mel_lpv_down($run, $why, $detail)
 {
     $st = $run['st'];
-    $lang = $st['lang'];
+    $lang = mel_st_lang($st);
     mel_log("lampac: window {$run['sid']}: no answer ($why" . mel_lp_mask(mel_lp_log_detail($why, $detail, ', %s'), Mel::$settings['lp']) .
         ')' . ($run['back'] ? ' -> the releases' : ''));
     if ($run['back'])
@@ -615,7 +615,7 @@ function mel_lpv_result($run)
 {
     $st = $run['st'];
     $mv = $st['movie'];
-    $lang = $st['lang'];
+    $lang = mel_st_lang($st);
     $v = $run['v'];
     $left = count($v['sources']) - $v['next'];
     // A title with releases (back): those with the yellow line of nothing online, as before.
@@ -787,7 +787,7 @@ function mel_lpv_releases($st, $note)
     if (isset($r['error']))
     {
         mel_log("lampac: the releases: {$r['error']}");
-        return mel_error($r['error'], $r['detail']);
+        return mel_error(mel_reply_key($r), $r['detail']);
     }
     $ns = $r['st'];
     $ns['lp_note'] = $note;

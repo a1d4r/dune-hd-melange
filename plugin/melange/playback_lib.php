@@ -919,10 +919,11 @@ function mel_lib_gone($why, $lang = '', $q = -1, $e = -1, $retry = null, $file =
 function mel_lib_next($in)
 {
     $ep = mel_lib_next_ep($in);
-    // The language of the dialogs: of the card by a valid key, though the rest is bad (as mel_next).
+    // The language of the dialogs: of the card by a valid key, though the rest is bad, else of the shell (as mel_next).
     $saved = isset($in->k) && is_string($in->k) && preg_match('/^' . MEL_DUNE_ID . '$/D', $in->k) ?
         mel_movie_load($in->k) : null;
     $lang = $saved ? $saved['lang'] : '';
+    if ($lang === '') $lang = mel_catv_lang();
     $y = isset($in->y) && is_string($in->y) && preg_match('/^' . MEL_DUNE_ID . '$/D', $in->y) ? $in->y : '';
     $c = isset($in->c) && (mel_lib_cid_ok($in->c) || $in->c === '-') ? strval($in->c) : '';
     if (!$ep || !$saved || $y === '' || $c === '')
@@ -1006,7 +1007,7 @@ function mel_lib_next_pick($in)
         return mel_stop_and(mel_oc_after_stop(mel_error('err_list_expired', ''), ''));
     $res = mel_next_fetch($ep[0], $ep[1], $ep[2]);
     if (isset($res['error']))
-        return mel_stop_and(mel_oc_after_stop(mel_error($res['error'], $res['detail']), $ep[0]));
+        return mel_stop_and(mel_oc_after_stop(mel_error(mel_reply_key($res), $res['detail']), $ep[0]));
     mel_log(sprintf('lib_next: -> list of S%02dE%02d', $res['st']['s'], $res['st']['e']));
     return mel_stop_and(mel_oc_after_stop(mel_open_list($res['st']), $ep[0]));
 }
