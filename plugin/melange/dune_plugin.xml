@@ -116,7 +116,7 @@
   <check_update>
     <schema>2</schema>
     <url>https://a1d4r.github.io/dune-hd-melange/melange/update_info.xml</url>
-    <timeout>86400</timeout>
+    <timeout>0</timeout>
     <required>no</required>
     <auto>yes</auto>
   </check_update>
