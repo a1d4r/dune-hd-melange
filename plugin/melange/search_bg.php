@@ -4,33 +4,39 @@
 // environment, not in the command line), one GET of the first page of movies and one of series at once (curl_multi
 // with the options of net.php), its reply in one file of tmp_dir named by the pid of php_server and the job number
 // (MelSrchBg::$gen). A letter changes the query - the job is let go (its reply, arriving later, is deleted, not
-// shown); a tick of the view timer polls the file of the current job, the deadline is MEL_CAT_TOTAL (15 s) - the error of
-// the server. The answers of the last MEL_SRCH_CACHE_N queries are kept in memory by mel_cat_query of the query (not
-// lowercased, as the file cache of catalog.php; the first pages themselves stay in the cache of catalog.php): the
-// status of each type (rows, empty), never a record with a failed type. The query is in no log and no file name; the
-// log gets its length and the state only. Needs catalog.php (mel_cat_search_row, mel_cat_page_path, mel_cat_req,
-// mel_cat_more, mel_cat_reply, the cache), view_catalog.php (MelCat, mel_catv_*), links_bg.php (mel_pg_bg_can,
-// mel_pg_bg_exec, mel_pg_bg_env), main.php (mel_log, mel_tr, microtime functions), view_search.php (MelSrch). PHP
-// 5.3.6, firmware API only.
+// shown); a tick of the view timer polls the file of the current job by mel_srch_bg_poll, the deadline is
+// MEL_SRCH_BG_DEAD_S (past MEL_CAT_TOTAL and the timeout of the process): no reply by then - the background died
+// (MelSrchBg::$why 'died', the tail of its output in the log), the screen searches synchronously. A reply file with
+// an error of the server (both types failed) is taken as it is (mel_srch_bg_fail). The empty answers of the types
+// are kept in memory by "<type>|<mel_cat_query of the query>" (not lowercased, as the file cache of catalog.php;
+// the first pages with rows stay in the cache of catalog.php): the time of the answer of the server, never a
+// record of a query with a failed type. The query is in no log and no file name; the log gets its length and the
+// state only. This file does not write the screen state (MelSrch): the view takes the reply into it (mel_srch_apply
+// in view_search.php). Needs catalog.php (mel_cat_search_row, mel_cat_page_path, mel_cat_req, mel_cat_more,
+// mel_cat_reply, mel_cat_page_cached, mel_cat_is_fresh, mel_cat_fresh_since, the cache), view_catalog.php (MelCat,
+// mel_catv_tab_name, mel_catv_lang), links_bg.php (mel_pg_bg_can, mel_pg_bg_exec, mel_pg_bg_env,
+// mel_pg_bg_out_tail), main.php (mel_log, mel_tr, microtime functions). PHP 5.3.6, firmware API only.
 
-// The script of the job (bg/search_get.php) and the names of its files in tmp_dir: the reply (the pid of php_server and
-// the job number: the reply of a job let go is never taken for another one). The output of php-cgi and of timeout is
-// not kept (/dev/null: mel_pg_bg_env, no srch_bg.log).
+// The script of the job (bg/search_get.php) and the names of its files in tmp_dir: the reply (the pid of php_server
+// and the job number: the reply of a job let go is never taken for another one), the output of php-cgi and timeout
+// of the last job (MEL_SRCH_BG_OUT, overwritten by each start; its tail goes to the log when the job died).
 if (!defined('MEL_SRCH_BG_SCRIPT'))
     define('MEL_SRCH_BG_SCRIPT', 'search_get.php');
 define('MEL_SRCH_BG_RES', 'srch_bg_');
+define('MEL_SRCH_BG_OUT', 'srch_bg.log');
 // The process is killed past this many s (its curl gives up within MEL_CAT_TOTAL); the deadline of a reply is
-// MEL_CAT_TOTAL.
-define('MEL_SRCH_BG_KILL_S', MEL_CAT_TOTAL + 1);
+// MEL_SRCH_BG_DEAD_S, past it the job is dead and the search goes synchronously.
+define('MEL_SRCH_BG_KILL_S', MEL_CAT_TOTAL + 2);
+define('MEL_SRCH_BG_DEAD_S', MEL_CAT_TOTAL + 3);
 // A bigger reply file is not read: two bodies of at most MEL_CAT_MAX_BYTES each, the line of the header and its JSON.
 define('MEL_SRCH_BG_RES_MAX', 2 * MEL_CAT_MAX_BYTES + 8192);
-// The answers of the last queries in memory (MelSrchCache::$items) at most.
+// The queries with an empty answer of a type kept in memory (MelSrchCache::$empty) at most.
 define('MEL_SRCH_CACHE_N', 10);
 
 class MelSrchBg
 {
     // Why the background is not used in this php_server: null not known yet, '' it is (mel_srch_bg_why); else the
-    // reason of mel_pg_bg_can ('no exec', 'no tmp_dir', 'no php-cgi', 'no script', 'exec failed').
+    // reason of mel_pg_bg_can ('no exec', 'no tmp_dir', 'no php-cgi', 'no script', 'exec failed', 'died').
     /** @var string|null */
     public static $why = null;
     // The number of the last job of this php_server (in the name of its file).
@@ -39,21 +45,15 @@ class MelSrchBg
     // The jobs on their way, by number: the file of the reply, the start (microtime).
     /** @var array<int, array{file: string, t0: float}> */
     public static $jobs = array();
-    // The jobs let go (a new query, the screen gone, the deadline): the file of a late reply to delete and the time
-    // while the process may still write it.
-    /** @var array<int, array{file: string, until: float}> */
-    public static $gone = array();
 }
 
 class MelSrchCache
 {
-    // The answers of the last queries in memory, by mel_cat_query of the query (as the file cache of catalog.php, the
-    // case kept): t - the time of the answer of the server (a hit in the cache does not change it), types - status of
-    // 'movie' and 'series': 'rows' (the fresh first page is in the cache of catalog.php) or 'empty' (answered, no
-    // tiles). A record with a failed type is not kept and not returned. The data of rows is not here: the first pages
-    // stay in data_dir/catalog.
-    /** @var array<string, array{t: int, types: array<string, string>}> */
-    public static $items = array();
+    // The marks of the types answered empty, by "<type>|<mel_cat_query of the query>" (the case kept, as the file
+    // cache of catalog.php): the time of the answer of the server (a hit in the cache does not change it). The rows
+    // are not here: the first pages with tiles stay in data_dir/catalog. A query with a failed type leaves no mark.
+    /** @var array<string, int> */
+    public static $empty = array();
 }
 
 // Can php_server start the job: '' yes, else why not (mel_pg_bg_can of links_bg.php); looked at once, a line of the log
@@ -86,8 +86,8 @@ function mel_srch_bg_rm($file)
     }
 }
 
-// The file of a job $gen let go: its reply, if there, removed; a late reply is removed by mel_srch_bg_cleanup. The
-// process ends by itself (timeout of mel_pg_bg_exec). A line of the log: no query.
+// The file of a job $gen let go: its reply, if there, removed (a late reply not there yet is removed by the glob of
+// the next start). The process ends by itself (timeout of mel_pg_bg_exec). A line of the log: no query.
 /**
  * @param int $gen
  * @param string $why
@@ -100,76 +100,36 @@ function mel_srch_bg_abandon($gen, $why)
     $job = MelSrchBg::$jobs[$gen];
     unset(MelSrchBg::$jobs[$gen]);
     mel_srch_bg_rm($job['file']);
-    MelSrchBg::$gone[$gen] = array('file' => $job['file'], 'until' => microtime(true) + MEL_SRCH_BG_KILL_S + 1);
     mel_log(sprintf('search: bg: job %d let go, %s', $gen, $why));
 }
 
-// The jobs let go: a late reply file there is removed (not shown); the records past the time of the process are
-// dropped.
+// The job of query $q started in the background: mel_pg_bg_exec with the two URLs of the first pages of movie and
+// series (mel_cat_search_row, mel_cat_page_path, mel_cat_req) in the environment (MEL_BG_URL_MOVIE,
+// MEL_BG_URL_SERIES, not in the command line or the files; mel_pg_bg_env) -> the number of the job (MelSrchBg::$jobs).
+// No background, exec failed: 0 (a line of the log; mel_srch_bg_why keeps the reason).
 /**
- * @return void
- */
-function mel_srch_bg_cleanup()
-{
-    if (!MelSrchBg::$gone)
-        return;
-    $now = microtime(true);
-    foreach (array_keys(MelSrchBg::$gone) as $gen)
-    {
-        $g = MelSrchBg::$gone[$gen];
-        if (is_file($g['file']) || is_file($g['file'] . '.part'))
-        {
-            mel_srch_bg_rm($g['file']);
-            mel_log(sprintf('search: bg: reply of job %d let go, removed', $gen));
-        }
-        if ($now >= $g['until'])
-            unset(MelSrchBg::$gone[$gen]);
-    }
-}
-
-// The screen's job let go (its number dropped).
-/**
- * @param MelSrchScreen $s
- * @param string $why
- * @return void
- */
-function mel_srch_bg_forget(&$s, $why)
-{
-    $gen = intval($s['job']);
-    $s['job'] = 0;
-    if ($gen !== 0)
-        mel_srch_bg_abandon($gen, $why);
-}
-
-// The job of screen state $s for query $q started in the background: mel_pg_bg_exec with the two URLs of the first
-// pages of movie and series (mel_cat_search_row, mel_cat_page_path, mel_cat_req) in the environment (MEL_BG_URL_MOVIE,
-// MEL_BG_URL_SERIES, not in the command line or the files; mel_pg_bg_env) -> the job in MelSrchBg::$jobs and $s['job'].
-// No background, exec failed: false (a line of the log; mel_srch_bg_why keeps the reason).
-/**
- * @param MelSrchScreen $s
  * @param string $q
- * @return bool
+ * @return int
  */
-function mel_srch_bg_start(&$s, $q)
+function mel_srch_bg_start($q)
 {
-    if (intval($s['job']) !== 0)
-        mel_srch_bg_forget($s, 'a new search');
     if (mel_srch_bg_why() !== '')
-        return false;
+        return 0;
     $lang = mel_catv_lang();
     $req = array();
     foreach (array('movie', 'series') as $type)
     {
         $row = mel_cat_search_row($type, $q, mel_catv_tab_name($type, $lang));
         if (!$row)
-            return false;
+            return 0;
         $req[$type] = mel_cat_req(mel_cat_page_path($row, 0), MEL_CAT_TOTAL, MEL_CAT_MAX_BYTES);
     }
     $t = microtime(true);
     $tmp = mel_tmp_dir();
-    // The replies of the jobs before not on their way (of a closed screen, of another php_server) out, as pick.php.
+    // The replies of the jobs before not on their way (of a closed screen, of another php_server) out, as pick.php;
+    // the output of the last job goes too.
     $old = glob("$tmp/" . MEL_SRCH_BG_RES . '*');
-    foreach (is_array($old) ? $old : array() as $f)
+    foreach (array_merge(is_array($old) ? $old : array(), array("$tmp/" . MEL_SRCH_BG_OUT)) as $f)
     {
         $keep = false;
         foreach (MelSrchBg::$jobs as $j)
@@ -183,19 +143,19 @@ function mel_srch_bg_start(&$s, $q)
     $gen = MelSrchBg::$gen + 1;
     $file = "$tmp/" . MEL_SRCH_BG_RES . getmypid() . '_' . $gen;
     $env = mel_pg_bg_env(MEL_SRCH_BG_SCRIPT, $file, $req['movie'][1], $req['movie'][2], $req['movie'][3],
-        array('MEL_BG_URL_MOVIE' => $req['movie'][0], 'MEL_BG_URL_SERIES' => $req['series'][0]));
+        array('MEL_BG_URL_MOVIE' => $req['movie'][0], 'MEL_BG_URL_SERIES' => $req['series'][0]),
+        "$tmp/" . MEL_SRCH_BG_OUT);
     $rc = mel_pg_bg_exec($env, MEL_SRCH_BG_KILL_S);
     if ($rc !== 0)
     {
         MelSrchBg::$why = 'exec failed';
         mel_log("search: bg: off, exec rc $rc; the search synchronously");
-        return false;
+        return 0;
     }
     MelSrchBg::$gen = $gen;
     MelSrchBg::$jobs[$gen] = array('file' => $file, 't0' => microtime(true));
-    $s['job'] = $gen;
     mel_log(sprintf('search: bg: asked, len %d, %.0f ms', mb_strlen($q, 'UTF-8'), (microtime(true) - $t) * 1000));
-    return true;
+    return $gen;
 }
 
 // The reply file $file of a job (bg/search_get.php): the line of JSON {v 1, movie: {code, err, connected, s, len},
@@ -266,48 +226,45 @@ function mel_srch_bg_fail($q, $lang)
     return $found;
 }
 
-// The poll of the job of screen $id in state $s: none (no job), wait (no reply yet, before MEL_CAT_TOTAL), done (the
-// reply read and taken into the results, or the deadline / a reply not read - the error of the server). A job let go
-// is not polled; its late reply is removed by mel_srch_bg_cleanup. No line of the log of a wait; a line of the
-// deadline and of a reply not read, no query.
+// The poll of job $gen of query $q (after mel_cat_query): wait (no reply yet, before MEL_SRCH_BG_DEAD_S) | a reply
+// read and parsed (or the deadline of the clock gone back / a reply not read - the error of the server) | null (the
+// job died past MEL_SRCH_BG_DEAD_S: MelSrchBg::$why 'died', the tail of its output in the log, the view searches
+// synchronously). A job not on its way: null too. No line of the log of a wait; a line of the deadline and of a reply
+// not read, no query. A reply at 15..18 s (curl gave up, the process wrote both types) is still taken.
 /**
- * @param string $id
- * @param MelSrchScreen $s
+ * @param int $gen
+ * @param string $q
  * @param string $lang
- * @return string
+ * @return array<string, array{st: MelCatState, res: MelCatResult}>|'wait'|null
  */
-function mel_srch_bg_poll($id, &$s, $lang)
+function mel_srch_bg_poll($gen, $q, $lang)
 {
-    $gen = intval($s['job']);
-    if ($gen === 0)
-        return 'none';
     if (!isset(MelSrchBg::$jobs[$gen]))
-    {
-        $s['job'] = 0;
-        return 'none';
-    }
+        return null;
     $job = MelSrchBg::$jobs[$gen];
-    $q = mel_cat_query($s['q']);
+    $q = mel_cat_query($q);
     if (!is_file($job['file']))
     {
         $age = microtime(true) - $job['t0'];
-        if ($age >= 0 && $age < MEL_CAT_TOTAL)
+        if ($age >= 0 && $age < MEL_SRCH_BG_DEAD_S)
             return 'wait';
         unset(MelSrchBg::$jobs[$gen]);
-        $s['job'] = 0;
-        MelSrchBg::$gone[$gen] = array('file' => $job['file'], 'until' => microtime(true) + MEL_SRCH_BG_KILL_S + 1);
-        mel_log(sprintf('search: bg: job %d no reply in %d s, failed', $gen, MEL_CAT_TOTAL));
-        mel_srch_apply($id, $lang, mel_srch_bg_fail($q, $lang), 'bg');
-        return 'done';
+        if ($age < 0)
+        {
+            mel_log(sprintf('search: bg: job %d no reply in %d s, failed', $gen, MEL_CAT_TOTAL));
+            return mel_srch_bg_fail($q, $lang);
+        }
+        MelSrchBg::$why = 'died';
+        mel_log(sprintf('search: bg: job %d no reply in %d s (died?); the search synchronously%s', $gen,
+            MEL_SRCH_BG_DEAD_S, mel_pg_bg_out_tail(MEL_SRCH_BG_OUT)));
+        return null;
     }
     unset(MelSrchBg::$jobs[$gen]);
-    $s['job'] = 0;
     $replies = mel_srch_bg_read($job['file']);
     if ($replies === null)
     {
         mel_log(sprintf('search: bg: job %d reply not read, failed', $gen));
-        mel_srch_apply($id, $lang, mel_srch_bg_fail($q, $lang), 'bg');
-        return 'done';
+        return mel_srch_bg_fail($q, $lang);
     }
     $found = array();
     foreach (array('movie', 'series') as $type)
@@ -318,10 +275,16 @@ function mel_srch_bg_poll($id, &$s, $lang)
         $st = mel_cat_row_state($row);
         $ready = array(mel_cat_page_path($row, 0) => $replies[$type]);
         $res = mel_cat_more($st, MEL_CAT_TOTAL, MEL_CAT_FILTER_PAGES, null, $ready);
+        if ($res['err'] === MEL_CAT_WAIT)
+        {
+            // Elements but no tile accepted (a page past the first asked on with no reply): the answer of the type
+            // is ended, empty.
+            $res['err'] = '';
+            $res['end'] = true;
+        }
         $found[$type] = array('st' => $st, 'res' => $res);
     }
-    mel_srch_apply($id, $lang, $found, 'bg');
-    return 'done';
+    return $found;
 }
 
 // The first page of type $type of query $q from the cache of catalog.php (fresh, mel_cat_is_fresh): MelCatState and
@@ -347,9 +310,29 @@ function mel_srch_cached_type($type, $q, $name)
     return array('st' => $pair['st'], 'res' => $res);
 }
 
-// The results of query $q ready in the cache without a request: the status of the types in MelSrchCache (an empty
-// type has no page in catalog.php; a record with a failed type is not taken) or, with no record yet, both first pages
-// fresh in catalog.php. -> array(movie => ..., series => ...) as mel_cat_search; null not ready (the background job).
+// The time of the server's answer "empty" for type $type of query $q, null not marked or the mark stale.
+/**
+ * @param string $type
+ * @param string $q
+ * @return int|null
+ */
+function mel_srch_cache_empty_t($type, $q)
+{
+    $key = $type . '|' . mel_cat_query($q);
+    if (!isset(MelSrchCache::$empty[$key]))
+        return null;
+    $t = intval(MelSrchCache::$empty[$key]);
+    if (!mel_cat_fresh_since($t))
+    {
+        unset(MelSrchCache::$empty[$key]);
+        return null;
+    }
+    return $t;
+}
+
+// The results of query $q ready in the cache without a request: for each type a fresh first page in catalog.php
+// (rows) or a fresh mark of an empty answer (MelSrchCache::$empty); null not ready (the background job). Both types
+// known - the rows without a job; one unknown - the job (it asks both).
 /**
  * @param string $q
  * @param string $lang
@@ -361,61 +344,34 @@ function mel_srch_cache_found($q, $lang)
     if ($q === '')
         return null;
     $names = array('movie' => mel_catv_tab_name('movie', $lang), 'series' => mel_catv_tab_name('series', $lang));
-    $key = $q;
-    if (isset(MelSrchCache::$items[$key]))
-    {
-        $entry = MelSrchCache::$items[$key];
-        $whole = true;
-        foreach (array('movie', 'series') as $type)
-        {
-            if (!isset($entry['types'][$type]) || ($entry['types'][$type] !== 'rows' && $entry['types'][$type] !== 'empty'))
-                $whole = false;
-        }
-        if ($whole && mel_cat_fresh_since($entry['t']))
-        {
-            $found = array();
-            $ok = true;
-            foreach (array('movie', 'series') as $type)
-            {
-                if ($entry['types'][$type] === 'rows')
-                {
-                    $f = mel_srch_cached_type($type, $q, $names[$type]);
-                    if ($f === null)
-                        $ok = false;
-                    else
-                        $found[$type] = $f;
-                }
-                else
-                {
-                    $row = mel_cat_search_row($type, $q, $names[$type]);
-                    if (!$row)
-                        $ok = false;
-                    else
-                    {
-                        $res = mel_cat_result();
-                        $res['end'] = true;
-                        $found[$type] = array('st' => mel_cat_row_state($row), 'res' => $res);
-                    }
-                }
-            }
-            if ($ok)
-                return $found;
-        }
-    }
     $found = array();
     foreach (array('movie', 'series') as $type)
     {
         $f = mel_srch_cached_type($type, $q, $names[$type]);
         if ($f === null)
-            return null;
+        {
+            $t = mel_srch_cache_empty_t($type, $q);
+            if ($t === null)
+                return null;
+            $row = mel_cat_search_row($type, $q, $names[$type]);
+            if (!$row)
+                return null;
+            $st = mel_cat_row_state($row);
+            $st['t0'] = $t;
+            $st['end'] = 'empty';
+            $res = mel_cat_result();
+            $res['end'] = true;
+            $f = array('st' => $st, 'res' => $res);
+        }
         $found[$type] = $f;
     }
     return $found;
 }
 
-// The answer of query $q into MelSrchCache: the status of each type; the first pages with rows stay in catalog.php.
-// A type failed (no reply: an error code or a timeout): nothing kept (the next search asks again). At most
-// MEL_SRCH_CACHE_N queries, the oldest dropped. No log, no file: memory of php_server only.
+// The answer of query $q into MelSrchCache: the marks "empty" of the types answered empty, each with the time of the
+// answer of the server (st t0). A type with tiles stays in the file cache of catalog.php (a mark of it is dropped); a
+// query with a failed type (no tiles and an error) leaves no mark and drops none. At most MEL_SRCH_CACHE_N queries,
+// the oldest dropped. No log, no file: memory of php_server only.
 /**
  * @param string $q
  * @param array<string, array{st: MelCatState, res: MelCatResult}> $found
@@ -426,7 +382,8 @@ function mel_srch_cache_put($q, $found)
     $q = mel_cat_query($q);
     if ($q === '')
         return;
-    $types = array();
+    $times = array();
+    $clear = array();
     foreach (array('movie', 'series') as $type)
     {
         if (!isset($found[$type]))
@@ -434,91 +391,26 @@ function mel_srch_cache_put($q, $found)
         $res = $found[$type]['res'];
         if ($res['err'] !== '' && !$res['tiles'])
             return;
-        $types[$type] = $res['tiles'] ? 'rows' : 'empty';
-    }
-    $key = $q;
-    if (isset(MelSrchCache::$items[$key]))
-        unset(MelSrchCache::$items[$key]);
-    MelSrchCache::$items[$key] = array('t' => time(), 'types' => $types);
-    while (count(MelSrchCache::$items) > MEL_SRCH_CACHE_N)
-    {
-        reset(MelSrchCache::$items);
-        unset(MelSrchCache::$items[strval(key(MelSrchCache::$items))]);
-    }
-}
-
-// Takes the results $found of query $q of screen $id (as mel_cat_search: type => array(st, res)) into the screen:
-// the previous search of the screen dropped, the listings of the types that answered with tiles in MelCat::$lists and
-// MelCat::$searches under a new sid (the oldest searches past MEL_CATV_SEARCHES dropped); a type failed (no reply) and
-// no type with tiles - the note cat_search_failed (even when the other type answered empty), a type with tiles while
-// one failed - the rows of the answered type; both types answered and no tiles - the note cat_search_none; the answer
-// of the server kept in MelSrchCache (not when a type failed, not rewritten by a hit in the cache). $what: for the log
-// ("open", "tick", "bg", "cache"). -> the number of rows. A line of the log: the length, the rows, the layout, never
-// the query.
-/**
- * @param string $id
- * @param string $lang
- * @param array<string, array{st: MelCatState, res: MelCatResult}> $found
- * @param string $what
- * @return int
- */
-function mel_srch_apply($id, $lang, $found, $what)
-{
-    if (!isset(MelSrch::$screens[$id]))
-        return 0;
-    $s = &MelSrch::$screens[$id];
-    $q = mel_cat_query($s['q']);
-    if ($s['sid'] !== '')
-    {
-        mel_catv_search_drop($s['sid']);
-        $s['sid'] = '';
-    }
-    $sid = substr(mel_rid(), 0, 8);
-    while (isset(MelCat::$searches[$sid]))
-        $sid = substr(mel_rid(), 0, 8);
-    $rids = array();
-    $failed = false;
-    foreach (array('movie', 'series') as $type)
-    {
-        if (!isset($found[$type]))
+        if ($res['err'] !== '' || $res['tiles'])
         {
-            $failed = true;
+            if ($res['err'] === '')
+                $clear[] = $type;
             continue;
         }
-        $f = $found[$type];
-        $res = $f['res'];
-        if ($res['err'] !== '' && !$res['tiles'])
-        {
-            $failed = true;
-            continue;
-        }
-        if (!$res['tiles'])
-            continue;
-        $st = $f['st'];
-        $st['row']['sid'] = $sid;
-        $rid = mel_catv_rid($st['row']);
-        MelCat::$lists[$rid] = mel_catv_list($st, $res['tiles'], $res['stale']);
-        $rids[] = $rid;
+        $t = isset($found[$type]['st']['t0']) ? intval($found[$type]['st']['t0']) : 0;
+        $times[$type] = $t > 0 ? $t : time();
     }
-    if ($rids)
+    foreach ($clear as $type)
+        unset(MelSrchCache::$empty[$type . '|' . $q]);
+    foreach ($times as $type => $t)
     {
-        MelCat::$searches[$sid] = $rids;
-        $s['sid'] = $sid;
+        $key = $type . '|' . $q;
+        unset(MelSrchCache::$empty[$key]);
+        MelSrchCache::$empty[$key] = $t;
     }
-    while (count(MelCat::$searches) > MEL_CATV_SEARCHES)
+    while (count(MelSrchCache::$empty) > 2 * MEL_SRCH_CACHE_N)
     {
-        reset(MelCat::$searches);
-        mel_catv_search_drop(strval(key(MelCat::$searches)));
+        reset(MelSrchCache::$empty);
+        unset(MelSrchCache::$empty[strval(key(MelSrchCache::$empty))]);
     }
-    $s['searched'] = $q;
-    if ($failed)
-        $s['note'] = $rids ? '' : 'cat_search_failed';
-    else
-        $s['note'] = $rids ? '' : 'cat_search_none';
-    if ($what !== 'cache' || !isset(MelSrchCache::$items[$q]))
-        mel_srch_cache_put($q, $found);
-    $why = $s['note'] === 'cat_search_failed' ? ', failed' : ($s['note'] === 'cat_search_none' ? ', none' : '');
-    mel_log(sprintf('search: %s: len %d, rows %d, layout %s%s', $what, mb_strlen($q, 'UTF-8'), count($rids),
-        $s['layout'], $why));
-    return count($rids);
 }
