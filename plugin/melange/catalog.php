@@ -548,6 +548,8 @@ function mel_cat_runtime_name($key)
 // made anew). Two rows of the name or none: kept. A key twice then once, at its first place. None moved: $chosen as
 // it is. settings.json is not rewritten on purpose: the server may go back. Remove this only when a version rewrites
 // cat_rows, or when it is decided that the rows of length may go for those who never opened the choice of rows.
+// None of the chosen keys is of a row of length (the usual case, also the second call of mel_cat_tab_slots):
+// $chosen as it is, the rows not read.
 /**
  * @param mixed $chosen
  * @param list<array{key: string}> $rows
@@ -556,6 +558,17 @@ function mel_cat_runtime_name($key)
 function mel_cat_rows_moved($chosen, $rows)
 {
     if (!is_array($chosen))
+        return $chosen;
+    $runtime = false;
+    foreach ($chosen as $k)
+    {
+        if (mel_cat_runtime_name($k) !== '')
+        {
+            $runtime = true;
+            break;
+        }
+    }
+    if (!$runtime)
         return $chosen;
     $has = array();
     $named = array();
@@ -1184,7 +1197,7 @@ function mel_cat_more(&$st, $limit, $pages = MEL_CAT_FILTER_PAGES, $past = null,
             // Of a search and of a row of page1 (a pick, mel_pick_row) the first page only: their pages further on
             // would push the copies of the first pages of rows out of MEL_CAT_CACHE_FILES.
             if ($tiles && ($skip === 0 || (!isset($row['q']) && empty($row['page1']))))
-                mel_cat_cache_write(mel_cat_page_key($row, $skip), $page['n'], $tiles);
+                mel_cat_cache_write(mel_cat_page_key($row, $skip), $page['n'], $tiles, $skip);
         }
         if ($page['err'] !== '')
         {
@@ -1464,14 +1477,16 @@ function mel_cat_state_fresh($st)
  * @param string $key
  * @param int $n
  * @param array<mixed> $data
+ * @param int $skip 0: a first page or another copy; > 0: a page further on, a copy for a failure only (pruned first)
  * @return void
  */
-function mel_cat_cache_write($key, $n, $data)
+function mel_cat_cache_write($key, $n, $data, $skip = 0)
 {
     $f = mel_cat_cache_path($key);
     if ($f === '' || defined('MEL_CAT_READ_ONLY'))
         return;
-    $json = json_encode(array('v' => MEL_CAT_CACHE_V, 't' => time(), 'n' => $n, 'data' => $data));
+    $json = json_encode($skip > 0 ? array('v' => MEL_CAT_CACHE_V, 's' => $skip, 't' => time(), 'n' => $n, 'data' => $data) :
+        array('v' => MEL_CAT_CACHE_V, 't' => time(), 'n' => $n, 'data' => $data));
     // The trimmed fields do not hold it; should the server put it there, no copy on the disk.
     if (!is_string($json) || stripos($json, MEL_CAT_UUID) !== false)
     {
@@ -1483,6 +1498,9 @@ function mel_cat_cache_write($key, $n, $data)
         mel_log('catalog: not cached: write failed');
         return;
     }
+    // A copy written anew may have a row or tile a screen looked for before (mel_catv_tile).
+    if (class_exists('MelCat', false))
+        MelCat::$tile_miss = array();
     // The tab "TV" of the main screen may be built of it (tv_tab.php; not loaded by the settings page).
     if (function_exists('mel_tv_copy_saved'))
         mel_tv_copy_saved($key);
@@ -1490,9 +1508,11 @@ function mel_cat_cache_write($key, $n, $data)
 }
 
 // Removes what is left of an interrupted write and files over MEL_CAT_KEEP, then the
-// oldest while over the limits. The manifest goes only by age: rows need it. The first
-// pages of the rows of the tabs (mel_cat_user_rows of the copy of the manifest) go only
-// when the others are gone, the oldest first: the tab "TV" is built of them
+// oldest while over the limits. The manifest goes only by age: rows need it. The pages
+// further on (skip > 0, marked by mel_cat_cache_write) go first: they are copies for a
+// failure only, while a first page is what a screen opens from. Then the others, the
+// oldest first; the first pages of the rows of the tabs (mel_cat_user_rows of the copy
+// of the manifest) go only when the others are gone: the tab "TV" is built of them
 // (mel_catv_tab_copy_defs), the copies of the rows of the folders (folders.php, ~70 KB
 // each) would push them out.
 /**
@@ -1528,14 +1548,29 @@ function mel_cat_cache_prune($dir)
         foreach (mel_cat_user_rows($copy['rows'], Mel::$settings['cat_rows'], $tab) as $row)
             $tabs[md5(mel_cat_page_key($row, 0)) . '.json'] = true;
     }
-    foreach (array(false, true) as $last)
+    // The copy of a page further on by the mark of its head (mel_cat_cache_write); the manifest and the first pages of
+    // the tabs are not of them.
+    $deep = array();
+    $mark = '{"v":' . MEL_CAT_CACHE_V . ',"s":';
+    foreach ($times as $f => $m)
+    {
+        $b = basename($f);
+        if ($b === MEL_CAT_MANIFEST_KEY . '.json' || isset($tabs[$b]))
+            continue;
+        $h = @file_get_contents($f, false, null, 0, strlen($mark) + 12);
+        $deep[$f] = is_string($h) && strncmp($h, $mark, strlen($mark)) === 0;
+    }
+    foreach (array(0, 1, 2) as $tier)
     {
         foreach ($times as $f => $m)
         {
             if ($total <= MEL_CAT_CACHE_BYTES && $count <= MEL_CAT_CACHE_FILES)
                 return;
             $b = basename($f);
-            if ($b === MEL_CAT_MANIFEST_KEY . '.json' || isset($tabs[$b]) !== $last)
+            if ($b === MEL_CAT_MANIFEST_KEY . '.json')
+                continue;
+            $kind = isset($tabs[$b]) ? 2 : (!empty($deep[$f]) ? 0 : 1);
+            if ($kind !== $tier)
                 continue;
             unlink($f);
             $total -= $sizes[$f];
