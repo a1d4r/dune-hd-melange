@@ -2576,7 +2576,7 @@ function mel_catv_mains_urls()
  * @param list<string> $mains
  * @return MelAction|null
  */
-function mel_catv_mains_anew($post, $why, $also = array(), $mains = array())
+function mel_catv_mains_anew($post, $why, $also, $mains)
 {
     $urls = array_merge($also, mel_fw_r() >= 25 ? $mains : array());
     $urls = array_values(array_unique($urls));
