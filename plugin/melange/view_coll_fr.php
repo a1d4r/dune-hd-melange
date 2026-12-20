@@ -38,6 +38,9 @@ class MelCvFr
     // none yet: an empty list).
     /** @var array<string, list<MelCatTile>> */
     public static $srv = array();
+    // Calls of mel_cv_fr_srv so far (tests count the calls by it).
+    /** @var int */
+    public static $calls = 0;
 }
 
 // The key of the franchise of screen $url ("coll_fr:<c_id>" -> "c:<c_id>", as mel_coll_prep); another screen ''.
@@ -105,6 +108,7 @@ function mel_cv_fr_open($c, $title)
  */
 function mel_cv_fr_srv($c, $ask)
 {
+    MelCvFr::$calls++;
     $key = mel_cv_fr_coll($c);
     if ($key === '')
         return array();
@@ -465,6 +469,8 @@ function mel_cv_fr_load($url, $S, $raw)
 {
     $t = microtime(true);
     $srv = mel_cv_fr_srv($S['fr'], true);
+    // Kept for the screen: the screen built after the tick takes them (mel_cv_fr_hold), not asked again.
+    MelCvFr::$srv[$url] = $srv !== null ? $srv : array();
     $v = mel_cv_fr_view($S['fr'], $srv !== null ? $srv : array());
     mel_log(sprintf('collection screen: franchise: %d movies of the server, %d not on the disk, %.0f ms',
         $srv !== null ? count($srv) : 0, count($v['srv']), (microtime(true) - $t) * 1000));

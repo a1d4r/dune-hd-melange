@@ -146,6 +146,7 @@ require_once dirname(__FILE__) . '/disk_row.php';
 require_once dirname(__FILE__) . '/collection.php';
 require_once dirname(__FILE__) . '/view_coll_wall.php';
 require_once dirname(__FILE__) . '/view_coll.php';
+require_once dirname(__FILE__) . '/view_coll_bar.php';
 require_once dirname(__FILE__) . '/view_coll_pick.php';
 require_once dirname(__FILE__) . '/view_coll_fr.php';
 // The screen "Что посмотреть": its fields, the state of the filter and its file, the blob of the address.
@@ -2803,6 +2804,32 @@ function mel_dialog_act($title, $defs, $more = array())
             ShowDialogActionData::defs => $defs,
             ShowDialogActionData::close_by_return => true,
             ShowDialogActionData::preferred_width => 1100), $more));
+}
+
+// The dialog of the search of the Dune: title $title, the text field q with the keyboard of the Dune (its start $q: the
+// last query, '' none); its apply closes it and goes on as control $control of screen $from (the query is in no action
+// to run and no address, only in what the shell sends back and in the field).
+/**
+ * @param string $title
+ * @param string $q
+ * @param string $control
+ * @param string $from
+ * @return MelAction
+ */
+function mel_search_dialog_act($title, $q, $control, $from)
+{
+    return mel_dialog_act($title, array(
+        mel_ctl('q', GUI_CONTROL_TEXT_FIELD, array(
+            GuiTextFieldDef::initial_value => $q,
+            GuiTextFieldDef::numeric => 0,
+            GuiTextFieldDef::password => 0,
+            GuiTextFieldDef::has_osk => 1,
+            GuiTextFieldDef::always_active => 1,
+            GuiTextFieldDef::width => 1400,
+            GuiTextFieldDef::apply_action => mel_input($control, array('from' => $from)),
+            GuiTextFieldDef::confirm_action => null), ''),
+        mel_ctl('', GUI_CONTROL_VGAP, array(GuiVGapDef::vgap => 500))),
+        array(ShowDialogActionData::preferred_width => 0));
 }
 
 // The window of the reasons: up to MEL_ERRORS_MAX + 1 rows do not fit a dialog of
