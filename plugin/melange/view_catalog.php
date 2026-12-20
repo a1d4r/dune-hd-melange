@@ -1838,6 +1838,7 @@ function mel_catv_main_view($media_url, $sel_state)
     $under = mel_mlv_under($media_url);
     mel_cpm_build($tab, $under !== '' || $anew ? 0.0 : ($loading ? MEL_CPM_BUILD_S :
         max(0.0, min(MEL_CPM_BUILD_S, MEL_CATV_OPEN_S - (mel_now() - $rows_t0) - MEL_CATV_OPEN_ROW_S))), $names);
+    $res = array();
     $own_tiles = array();
     $own = mel_catv_own_defs($tab, $lang, $names, $media_url, $own_tiles, $res);
     MelCpm::$rows = $res;

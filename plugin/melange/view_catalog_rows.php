@@ -524,6 +524,63 @@ function mel_catv_rows_edit($from, $sel, $g)
     return mel_catv_rows_edit_group($from, $sel, $tab, $g, $names[$g], $copy['rows'], $lang);
 }
 
+// The dialog of the rows of the tab $tab of the main screen $from: its data $d (mel_catv_lcfg_order_dialog for $g '',
+// the title $name, else mel_catv_lcfg_group_dialog), its file written from cat_rows first; a group: its items of the
+// group, ALLOW_EMPTY and one group of the shell over its rows, "All"; none: an error, no dialog.
+/**
+ * @param string $from
+ * @param string $sel
+ * @param string $tab
+ * @param string $g
+ * @param string $name
+ * @param array{ids: list<string>, captions: array<string, string>, checked: array<string, bool>, on: array<string, true>, order: list<string>, item: array<string, string>, blocks: array<string, list<string>>, keyed: array<string, bool>} $d
+ * @param string $lang
+ * @return MelAction
+ */
+function mel_catv_rows_edit_dialog($from, $sel, $tab, $g, $name, $d, $lang)
+{
+    $what = $g === '' ? 'order' : "group $g";
+    if (!$d['ids'])
+        return mel_error('cat_outdated');
+    if (!mel_write_file(mel_catv_lcfg_path(mel_catv_lcfg_id($tab, $g)), mel_catv_lcfg_text($d['ids'], $d['on'], $d['order']), 0644))
+    {
+        mel_log("catalog: rows: $tab: $what: the file of the dialog not written");
+        return mel_error('cat_rows_not_opened');
+    }
+    $items = array();
+    foreach ($d['ids'] as $id)
+    {
+        $it = array(GuiItem::id => $id, GuiItem::caption => mel_catv_lcfg_caption($d['captions'][$id]));
+        if ($g !== '')
+            $it[GuiItem::group_id] = $g;
+        $items[] = $it;
+    }
+    $item = isset($d['item'][$sel]) ? $d['item'][$sel] : '';
+    $checked = array_keys(array_filter($d['checked']));
+    $data = array(
+        EditListConfigActionData::config_id => mel_catv_lcfg_id($tab, $g),
+        EditListConfigActionData::title => mel_tr($lang, $name),
+        EditListConfigActionData::all_items => $items,
+        EditListConfigActionData::post_action => mel_input('cat_rows_apply', array('from' => $from, 'sel' => $sel, 'g' => $g)));
+    if ($checked)
+        $data[EditListConfigActionData::checked_ids] = $checked;
+    if ($g !== '')
+    {
+        $data[EditListConfigActionData::options] = EDIT_LIST_CONFIG_OPT_ALLOW_EMPTY;
+        $data[EditListConfigActionData::groups] = array(array(GuiItem::id => $g, GuiItem::caption => mel_tr($lang, 'cat_rows_all')));
+    }
+    if (isset($d['checked'][$item]))
+        $data[EditListConfigActionData::sel_id] = $item;
+    if ($g === '')
+    {
+        $n_pseudo = count(mel_catv_lcfg_pseudo());
+        mel_log("catalog: rows: $tab: order: dialog, " . (count($items) - $n_pseudo) . " groups, $n_pseudo rows of Melange");
+    }
+    else
+        mel_log("catalog: rows: $tab: group $g: dialog, " . count($items) . ' rows, ' . count($d['on']) . ' chosen');
+    return array(GuiAction::handler_string_id => EDIT_LIST_CONFIG_ACTION_ID, GuiAction::data => $data);
+}
+
 // The dialog "Group order" of the tab $tab of the main screen $from: its data (mel_catv_lcfg_order_dialog), its file
 // written from cat_rows first; none: an error, no dialog.
 /**
@@ -536,31 +593,8 @@ function mel_catv_rows_edit($from, $sel, $g)
  */
 function mel_catv_rows_edit_order($from, $sel, $tab, $rows, $lang)
 {
-    $d = mel_catv_lcfg_order_dialog($rows, $tab, $lang);
-    if (!$d['ids'])
-        return mel_error('cat_outdated');
-    if (!mel_write_file(mel_catv_lcfg_path(mel_catv_lcfg_id($tab, '')), mel_catv_lcfg_text($d['ids'], $d['on'], $d['order']), 0644))
-    {
-        mel_log("catalog: rows: $tab: order: the file of the dialog not written");
-        return mel_error('cat_rows_not_opened');
-    }
-    $items = array();
-    foreach ($d['ids'] as $id)
-        $items[] = array(GuiItem::id => $id, GuiItem::caption => mel_catv_lcfg_caption($d['captions'][$id]));
-    $item = isset($d['item'][$sel]) ? $d['item'][$sel] : '';
-    $checked = array_keys(array_filter($d['checked']));
-    $data = array(
-        EditListConfigActionData::config_id => mel_catv_lcfg_id($tab, ''),
-        EditListConfigActionData::title => mel_tr($lang, 'cat_rows_group_order'),
-        EditListConfigActionData::all_items => $items,
-        EditListConfigActionData::post_action => mel_input('cat_rows_apply', array('from' => $from, 'sel' => $sel, 'g' => '')));
-    if ($checked)
-        $data[EditListConfigActionData::checked_ids] = $checked;
-    if (isset($d['checked'][$item]))
-        $data[EditListConfigActionData::sel_id] = $item;
-    $n_pseudo = count(mel_catv_lcfg_pseudo());
-    mel_log("catalog: rows: $tab: order: dialog, " . (count($items) - $n_pseudo) . " groups, $n_pseudo rows of Melange");
-    return array(GuiAction::handler_string_id => EDIT_LIST_CONFIG_ACTION_ID, GuiAction::data => $data);
+    return mel_catv_rows_edit_dialog($from, $sel, $tab, '', 'cat_rows_group_order',
+        mel_catv_lcfg_order_dialog($rows, $tab, $lang), $lang);
 }
 
 // The dialog of the group $g ($name: its caption key, mel_catv_lcfg_groups) of the tab $tab of the main screen $from: its
@@ -578,35 +612,8 @@ function mel_catv_rows_edit_order($from, $sel, $tab, $rows, $lang)
  */
 function mel_catv_rows_edit_group($from, $sel, $tab, $g, $name, $rows, $lang)
 {
-    $d = mel_catv_lcfg_group_dialog($rows, $tab, $g);
-    if (!$d['ids'])
-        return mel_error('cat_outdated');
-    if (!mel_write_file(mel_catv_lcfg_path(mel_catv_lcfg_id($tab, $g)), mel_catv_lcfg_text($d['ids'], $d['on'], $d['order']), 0644))
-    {
-        mel_log("catalog: rows: $tab: group $g: the file of the dialog not written");
-        return mel_error('cat_rows_not_opened');
-    }
-    $items = array();
-    foreach ($d['ids'] as $id)
-    {
-        $items[] = array(GuiItem::id => $id, GuiItem::caption => mel_catv_lcfg_caption($d['captions'][$id]),
-            GuiItem::group_id => $g);
-    }
-    $item = isset($d['item'][$sel]) ? $d['item'][$sel] : '';
-    $checked = array_keys(array_filter($d['checked']));
-    $data = array(
-        EditListConfigActionData::config_id => mel_catv_lcfg_id($tab, $g),
-        EditListConfigActionData::title => mel_tr($lang, $name),
-        EditListConfigActionData::all_items => $items,
-        EditListConfigActionData::post_action => mel_input('cat_rows_apply', array('from' => $from, 'sel' => $sel, 'g' => $g)));
-    if ($checked)
-        $data[EditListConfigActionData::checked_ids] = $checked;
-    $data[EditListConfigActionData::options] = EDIT_LIST_CONFIG_OPT_ALLOW_EMPTY;
-    $data[EditListConfigActionData::groups] = array(array(GuiItem::id => $g, GuiItem::caption => mel_tr($lang, 'cat_rows_all')));
-    if (isset($d['checked'][$item]))
-        $data[EditListConfigActionData::sel_id] = $item;
-    mel_log("catalog: rows: $tab: group $g: dialog, " . count($items) . ' rows, ' . count($d['on']) . ' chosen');
-    return array(GuiAction::handler_string_id => EDIT_LIST_CONFIG_ACTION_ID, GuiAction::data => $data);
+    return mel_catv_rows_edit_dialog($from, $sel, $tab, $g, $name,
+        mel_catv_lcfg_group_dialog($rows, $tab, $g), $lang);
 }
 
 // post_action of the dialog $g (as mel_catv_rows_edit) of the main screen $from, the row $sel, at every close;
