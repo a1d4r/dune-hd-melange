@@ -7,14 +7,16 @@
 // when RIGHT or LEFT on the edge key goes to the guard). The first tick with the focus on a guard moves the focus with
 // run_default of the keys inside the same rows fragment (the scroll of the result rows stays): from the right guard
 // key_rew then key_right to the far key of the row, from the left key_fwd then key_left; from a poster or a key of
-// another row to the near key (key_left / key_right). The next tick on the same guard (the shell did not move the
-// focus) answers plugin_replace_path to the same screen under a new media_url (srch:<id>.<n>) with own sel_state on
-// the target key (spec decision 13, probe 8h). The view timer is one for all ({MEL_SRCH_TICK_MS,
+// another row to the near key (key_left / key_right). The next tick on a guard of the same row (either side, the
+// shell did not move the focus to a key between them) answers plugin_replace_path to the same screen under a new
+// media_url (srch:<id>.<n>) with own sel_state on the target key (spec decision 13, probe 8h). ENTER on a guard is the
+// action of the same target key. The view timer is one for all ({MEL_SRCH_TICK_MS,
 // reset_on_keypress: true} in every view, re-armed by change_behaviour): the tick
 // jumps from a guard, polls the background search of the screen (search_bg.php, mel_srch_bg_poll: wait, a reply, or
 // past the deadline the background died - the search synchronously), starts the search at once when the query is not
 // searched yet and no job is on its way (mel_srch_launch: the answer in the cache, the job of the background or, with
-// no background, the search synchronously; the open with a query calls it too), or re-arms the
+// no background, the search synchronously; the open with a query calls it too), or waits MEL_SRCH_SYNC_PAUSE_MS since
+// the last action before the synchronous search with no background and no answer in the cache, else re-arms the
 // timer; an idle screen without a search (the focus unchanged for MEL_SRCH_IDLE_AFTER_MS) ticks less often
 // (MEL_SRCH_IDLE_MS). A tick of the last view whose search is gone from memory searches the same query again at once.
 // A new letter keeps the job on its way (one job in flight; a query shorter than MEL_SRCH_MIN lets it go): the reply
@@ -37,9 +39,12 @@ require_once dirname(__FILE__) . '/search_bg.php';
 define('MEL_SRCH_TICK_MS', 150);
 define('MEL_SRCH_IDLE_MS', 1000);
 define('MEL_SRCH_IDLE_AFTER_MS', 300000);
-// The jumps in a row from one guard with no other focus between them at most (a loop if the shell does not apply
-// sel_state): further ticks on it do not jump, the timer stays.
+// The attempts in a row from one guard row (either side) with no other focus between them at most (a loop if the
+// shell does not apply sel_state): further ticks on it do not jump, the timer stays.
 define('MEL_SRCH_JUMP_MAX', 3);
+// The pause after the last action before the synchronous search with no background, ms (spec section 5 item 7): a
+// synchronous search holds php_server 2.4-4.7 s; the background job starts at once (decision 3).
+define('MEL_SRCH_SYNC_PAUSE_MS', 500);
 // The query length the search starts from (spec decision 8).
 define('MEL_SRCH_MIN', 2);
 // The screens of the search in memory at most: the oldest used is dropped with its search (mel_srch_add).
@@ -51,9 +56,10 @@ class MelSrch
     // number of the last view (the tick action carries it), the id of the search of the results ('' none), the query
     // last searched (to not search the same text again on the next tick of the timer), the revision of the media_url
     // (srch:<id>.<rev>) and the target key of the replace_path jump to set in the next view's sel_state, the time of
-    // the last action t_last (a key, a jump, a focus change between ticks; for the idle only), the focus the screen
-    // expects on the next tick (a replace_path jump writes there the target key not seen yet), the last guard jumped
-    // from and the attempts in a row from it, whether the screen is idle, the number of its background job (0 none)
+    // the last action t_last (a key, a jump, a focus change between ticks; for the idle and the pause of the
+    // synchronous search with no background), the focus the screen expects on the next tick (a replace_path jump
+    // writes there the target key not seen yet), the last guard jumped from and the attempts in a row from its row
+    // (either side), whether the screen is idle, the number of its background job (0 none)
     // and the query of that job after mel_cat_query ('' none; a new letter keeps the job, its reply is parsed by its
     // own query) and the note under the keyboard: '' rows, or the translation key of the title row ("Nothing found",
     // the error of the server). Memory of php_server only.
@@ -344,6 +350,39 @@ function mel_srch_key_parts($id, $layout)
     return array($r, intval($m[2]), '');
 }
 
+// The row of guard id $id (k_<row>_L / k_<row>_R): 1..3, or 0 if $id is not a guard.
+/**
+ * @param string $id
+ * @return int
+ */
+function mel_srch_guard_row($id)
+{
+    return preg_match('/^k_([1-3])_[LR]$/D', $id, $m) === 1 ? intval($m[1]) : 0;
+}
+
+// The target key of guard $side ('L' or 'R') of row $r on $layout when the focus came from $from (the tick T and
+// ENTER on a guard): the near key of the row (key_left from the right guard, key_right from the left) when $from is
+// not empty and not a key k_<r>_<col> of the same row (a poster or a key of another row); the far key round the row
+// when $from is empty or a key of the same row. -> array($col, $id, $to_near).
+/**
+ * @param int $r
+ * @param string $side
+ * @param string $layout
+ * @param string $from
+ * @return array{int, string, bool}
+ */
+function mel_srch_guard_target($r, $side, $layout, $from)
+{
+    $layouts = mel_srch_layouts();
+    $lay = isset($layouts[$layout]) ? $layout : 'cyr';
+    $n = count($layouts[$lay][$r - 1]);
+    $far = $side === 'L' ? $n - 1 : 0;
+    $near = $side === 'L' ? 0 : $n - 1;
+    $to_near = $from !== '' && preg_match('/^k_' . $r . '_[0-9]{1,2}$/D', $from) !== 1;
+    $col = $to_near ? $near : $far;
+    return array($col, mel_srch_key_id($r, $col), $to_near);
+}
+
 // The state of a new screen: empty query, Cyrillic layout, no view and no search yet, revision $rev of the media_url,
 // the time of the last action now.
 /**
@@ -533,6 +572,26 @@ function mel_srch_launch($id, $lang, $what)
         }
     }
     return mel_srch_search($id, $lang, $what);
+}
+
+// Whether the synchronous search of query $q of state $s must wait for the pause MEL_SRCH_SYNC_PAUSE_MS after the last
+// action $now: true with no background (mel_srch_bg_why non-empty, the same check as mel_srch_launch), no answer in
+// the cache and less than the pause since t_last (a letter or a focus change); false with the background, an answer in
+// the cache (it shows at once even with no background) or the pause passed.
+/**
+ * @param MelSrchScreen $s
+ * @param string $q
+ * @param string $lang
+ * @param float $now
+ * @return bool
+ */
+function mel_srch_sync_wait($s, $q, $lang, $now)
+{
+    if (mel_srch_bg_why() === '')
+        return false;
+    if (($now - floatval($s['t_last'])) * 1000 >= MEL_SRCH_SYNC_PAUSE_MS)
+        return false;
+    return mel_srch_cache_found($q, $lang) === null;
 }
 
 // The search of the state $id of screen synchronously (mel_srch_launch with no background: no php-cgi, exec failed,
@@ -909,8 +968,10 @@ function mel_srch_folder_view($media_url, $sel_state)
 // ENTER on key $key (k_<row>_<col>, or a guard k_<row>_L/R) of screen $url: a letter or a sign goes to the end of the
 // query, "del" removes the last character, "space" adds a space (not at the start, not a second one in a row), a
 // switch key changes the layout; the query is at most MEL_CAT_QUERY_MAX characters. ENTER on a guard is the action of
-// the far key of the row and the jump to it (mel_srch_jump). When the normalized query (mel_cat_query) changes, the
-// last search and note are dropped; the job on its way is kept (let go only if the query becomes shorter than
+// the target key of the guard (as the tick T: the near key from a poster or a key of another row, the far key round
+// the row from an empty focus or a key of the same row; mel_srch_guard_target) and the jump to it (mel_srch_jump).
+// When the normalized query (mel_cat_query) changes, the last search and note are dropped; the job on its way is
+// kept (let go only if the query becomes shorter than
 // MEL_SRCH_MIN), a trailing space keeps them. -> invalidate_folders of
 // the screen; null on an unknown key. An unknown screen (evicted while in the stack) gets a new empty state and the
 // key works on it.
@@ -933,7 +994,6 @@ function mel_srch_key($url, $key, $lang)
         $layout = 'cyr';
     if ($c >= count($layouts[$layout][$r - 1]))
         return null;
-    $far = $side === '' ? '' : mel_srch_key_id($r, $c);
     if (!isset(MelSrch::$screens[$id]))
     {
         mel_srch_add($id, $rev);
@@ -943,6 +1003,13 @@ function mel_srch_key($url, $key, $lang)
         mel_srch_touch($id);
     $s = &MelSrch::$screens[$id];
     $was_idle = $s['idle'];
+    $far = '';
+    if ($side !== '')
+    {
+        // ENTER on a guard goes to the same key as the tick of the guard (T): the near key from a poster or a key of
+        // another row, the far key round the row from an empty focus or a key of the same row.
+        list($c, $far) = mel_srch_guard_target($r, $side, $layout, $s['focus']);
+    }
     $s['guard'] = '';
     $s['streak'] = 0;
     $s['idle'] = false;
@@ -965,18 +1032,20 @@ function mel_srch_key($url, $key, $lang)
 // while in the stack) gets a new empty state and invalidate_folders; a job of the screen on its way (mel_srch_bg_poll,
 // by the query of the job): wait - the timer again (a dead sid of the screen invalidates with "Ищу…" and no old
 // rows), a reply - the results taken into the screen by their own query, null (past MEL_SRCH_BG_DEAD_S the background
-// died) - the query of the screen synchronously; when a new letter came while the job was on its way, the reply of the
-// job of the older query goes to the screen at once (its rows; an empty answer or an error of the older query is not
-// shown, the previous rows stay) and the query of the screen starts in the same tick (the cache at once or its own
-// job - one job in flight); the sid of the screen gone from MelCat::$searches - the marks dropped and the same query
+// died) - the query of the screen synchronously (when a new letter came while the job was on its way, with no
+// background not before MEL_SRCH_SYNC_PAUSE_MS since the last action); when a new letter came while the job was on
+// its way, the reply of the job of the older query goes to the screen at once (its rows; an empty answer or an error
+// of the older query is not shown, the previous rows stay) and the query of the screen starts in the same tick (the
+// cache at once or its own job - one job in flight); the sid of the screen gone from MelCat::$searches - the marks dropped and the same query
 // searched again at once; a tick on a guard jumps: run_default to the target key of the row (the near key from a
-// poster or a key of another row, the far key round the row), the next tick on the same guard plugin_replace_path to
-// the target key of the row, at most MEL_SRCH_JUMP_MAX attempts in a row from one guard (then the timer again, no
-// jump; the limit is logged once; a changed state jumps with replace_path at once, a job on its way goes on, the view
-// invalidated with "Ищу…" and no old rows); the focus moved since the previous tick - the idle counts from now; a
-// short query - the old search dropped and invalidate_folders; the query to search (not searched yet, no job on its
-// way) - mel_srch_launch at once (the cache, the job of the background with "Ищу…", with no background the
-// synchronous search), no pause; else the view timer again (change_behaviour, less often in idle without a job).
+// poster or a key of another row, the far key round the row), the next tick on a guard of the same row (either side,
+// no key focused between them) plugin_replace_path to the target key of the row, at most MEL_SRCH_JUMP_MAX attempts
+// in a row from the row (then the timer again, no jump; the limit is logged once; a changed state jumps with
+// replace_path at once, a job on its way goes on, the view invalidated with "Ищу…" and no old rows); the focus moved
+// since the previous tick - the idle counts from now; a short query - the old search dropped and invalidate_folders;
+// the query to search (not searched yet, no job on its way) - mel_srch_launch at once with the background or the
+// answer in the cache, with no background and no answer in the cache not before MEL_SRCH_SYNC_PAUSE_MS since the
+// last action (only the timer again); else the view timer again (change_behaviour, less often in idle without a job).
 /**
  * @param string $url
  * @param stdClass $in
@@ -1011,6 +1080,7 @@ function mel_srch_tick($url, $in, $lang)
         $force = true;
     }
     $q_now = mel_cat_query($s['q']);
+    $sync_defer = false;
     if ($s['job'] !== 0)
     {
         $job_q = $s['job_q'] !== '' ? $s['job_q'] : $q_now;
@@ -1026,7 +1096,12 @@ function mel_srch_tick($url, $in, $lang)
             $s['job_q'] = '';
             $changed = true;
             if ($poll === null)
-                mel_srch_search($id, $lang, 'tick');
+            {
+                if ($job_q !== $q_now && mel_srch_sync_wait($s, $q_now, $lang, $now))
+                    $sync_defer = true;
+                else
+                    mel_srch_search($id, $lang, 'tick');
+            }
             elseif ($job_q === $q_now)
                 mel_srch_apply($id, $lang, $poll, 'bg', $job_q);
             else
@@ -1034,41 +1109,43 @@ function mel_srch_tick($url, $in, $lang)
                 if (mel_srch_found_has_rows($poll))
                     mel_srch_apply($id, $lang, $poll, 'bg', $job_q);
                 if (mb_strlen($q_now, 'UTF-8') >= MEL_SRCH_MIN && $s['searched'] !== $q_now)
-                    mel_srch_launch($id, $lang, 'tick');
+                {
+                    if (mel_srch_sync_wait($s, $q_now, $lang, $now))
+                        $sync_defer = true;
+                    else
+                        mel_srch_launch($id, $lang, 'tick');
+                }
             }
         }
         if ($changed)
         {
-            $s['t_last'] = $now;
+            if (!$sync_defer)
+                $s['t_last'] = $now;
             $s['idle'] = false;
         }
     }
     $parts = mel_srch_key_parts($item, $s['layout']);
     if ($parts !== null && $parts[2] !== '')
     {
-        if ($s['guard'] === $item && $s['streak'] >= MEL_SRCH_JUMP_MAX)
+        $r = $parts[0];
+        $same_row = mel_srch_guard_row($s['guard']) === $r;
+        if ($same_row && $s['streak'] >= MEL_SRCH_JUMP_MAX)
         {
-            if ($s['focus'] !== $item)
+            if (mel_srch_guard_row($s['focus']) !== $r)
                 mel_log(sprintf('search: jump limit, %d in a row from %s, skipped', $s['streak'], $item));
             $s['focus'] = $item;
             if ($changed)
                 return mel_catv_invalidate($url);
             return mel_srch_rearm($s, $url, $now);
         }
-        $r = $parts[0];
-        $layouts = mel_srch_layouts();
-        $lay = isset($layouts[$s['layout']]) ? $s['layout'] : 'cyr';
-        $far = mel_srch_key_id($r, $parts[1]);
-        $near = mel_srch_key_id($r, $parts[2] === 'R' ? count($layouts[$lay][$r - 1]) - 1 : 0);
         // T: the focus came from a poster or a key of another row - to the near key of the row; empty or a key of
         // the same row - round the keyboard.
-        $from = $s['focus'];
-        $to_near = $from !== '' && preg_match('/^k_' . $r . '_[0-9]{1,2}$/D', $from) !== 1;
-        $target = $to_near ? $near : $far;
-        if ($s['guard'] !== $item && !$changed)
+        list(, $target, $to_near) = mel_srch_guard_target($r, $parts[2], $s['layout'], $s['focus']);
+        if (!$same_row && !$changed)
         {
-            // The first tick on a guard moves the focus with run_default in the same rows fragment: the scroll of
-            // the result rows stays. The next tick on the same guard rolls back to plugin_replace_path below.
+            // The first tick on a guard row moves the focus with run_default in the same rows fragment: the scroll of
+            // the result rows stays. The next tick on a guard of the same row (either side) rolls back to
+            // plugin_replace_path below.
             $s['guard'] = $item;
             $s['streak'] = 1;
             $s['t_last'] = $now;
@@ -1082,7 +1159,7 @@ function mel_srch_tick($url, $in, $lang)
                 return mel_srch_run_default(GUI_EVENT_KEY_REW, mel_srch_run_default(GUI_EVENT_KEY_RIGHT, $post));
             return mel_srch_run_default(GUI_EVENT_KEY_FWD, mel_srch_run_default(GUI_EVENT_KEY_LEFT, $post));
         }
-        $s['streak'] = $s['guard'] === $item ? $s['streak'] + 1 : 1;
+        $s['streak'] = $same_row ? $s['streak'] + 1 : 1;
         $s['guard'] = $item;
         return mel_srch_jump($s, $id, $lang, $item, $target);
     }
@@ -1112,10 +1189,13 @@ function mel_srch_tick($url, $in, $lang)
     }
     elseif ($s['searched'] !== $q)
     {
-        $s['t_last'] = $now;
-        $s['idle'] = false;
-        mel_srch_launch($id, $lang, 'tick');
-        $changed = true;
+        if (!mel_srch_sync_wait($s, $q, $lang, $now))
+        {
+            $s['t_last'] = $now;
+            $s['idle'] = false;
+            mel_srch_launch($id, $lang, 'tick');
+            $changed = true;
+        }
     }
     if ($changed)
         return mel_catv_invalidate($url);
