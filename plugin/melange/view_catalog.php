@@ -168,6 +168,10 @@ class MelCat
     // The only place of an empty row (no tile-less listing in MelCat::$lists).
     /** @var array<string, int> */
     public static $empty = array();
+    // Tiles whose row or copy was not found (mel_catv_tile), by rid: a miss of the process, no manifest read on every
+    // move of the focus; a copy written anew clears it (mel_cat_cache_write).
+    /** @var array<string, bool> */
+    public static $tile_miss = array();
     // When the manifest was last asked to refresh its copy, a failure too (mel_catv_manifest_tried); 0: not yet.
     /** @var int */
     public static $manifest_tried = 0;
@@ -463,7 +467,9 @@ function mel_catv_card_mid($id)
 //    from one older than MEL_CAT_FRESH, mel_catv_all_rows goes on from none older than MEL_CAT_STATE_TTL.
 // 3. MelCat::$on_screen: r25, the flagged rows as the screen shows them; the old copy a grid began anew from.
 // 4. No listing of its rid in memory (a restart of php_server, a file the shell shows without PHP): the copy
-//    on the disk (mel_catv_list_restore). A listing in memory without the tile: null, the copy is not newer.
+//    on the disk (mel_catv_list_restore). A listing in memory without the tile: null, the copy is not newer. A miss
+//    (no such row or no copy of it) is remembered for the process (MelCat::$tile_miss): no manifest read on every
+//    move of the focus; a copy written anew forgets it.
 /**
  * @param string $id
  * @param bool $tv
@@ -488,7 +494,14 @@ function mel_catv_tile($id, $tv = false)
         return MelCat::$lists[$p[0]]['tiles'][$p[1]];
     if (isset(MelCat::$on_screen[$p[0]][$p[1]]))
         return MelCat::$on_screen[$p[0]][$p[1]];
-    $list = isset(MelCat::$lists[$p[0]]) ? null : mel_catv_list_restore($p[0]);
+    if (isset(MelCat::$lists[$p[0]]) || isset(MelCat::$tile_miss[$p[0]]))
+        return null;
+    $list = mel_catv_list_restore($p[0]);
+    if (!$list)
+    {
+        MelCat::$tile_miss[$p[0]] = true;
+        return null;
+    }
     return isset($list['tiles'][$p[1]]) ? $list['tiles'][$p[1]] : null;
 }
 
@@ -2320,6 +2333,31 @@ function mel_catv_add(&$list, $res)
         mel_cat_keep_seen($list['st'], $list['tiles']);
 }
 
+// The result $res of mel_cat_more taken into listing $list of $rid: its new tiles in place of the repeats
+// (mel_catv_add), the listing stored page by page (a repeat of a call cancelled is at once). $stale: note the copy of
+// a page ($res['stale']) in the listing, as the wall of a pick does (a row of the catalog does not). -> $res.
+/**
+ * @param MelCatList $list
+ * @param string $rid
+ * @param float $limit
+ * @param int $pages
+ * @param float|null $past
+ * @param array<string, array{int, string, string, bool, float}>|null $ready
+ * @param bool $stale
+ * @param-out MelCatList $list
+ * @return MelCatResult
+ */
+function mel_catv_more(&$list, $rid, $limit, $pages = MEL_CAT_FILTER_PAGES, $past = null, $ready = null,
+    $stale = false)
+{
+    $res = mel_cat_more($list['st'], $limit, $pages, $past, $ready);
+    mel_catv_add($list, $res);
+    if ($stale)
+        $list['stale'] = $list['stale'] || $res['stale'];
+    MelCat::$lists[$rid] = $list;
+    return $res;
+}
+
 // The next pages of the listing $list of $rid, up to $want tiles or its end, within $budget s
 // from $start (less than $min s left: no request; the search of the catalog has its own budget and threshold); the
 // listing goes to memory page by page, so a repeat of a call cancelled is at once. -> '', the error of a page, or
@@ -2341,9 +2379,7 @@ function mel_catv_fill(&$list, $rid, $want, $budget, $start, $min = MEL_CATV_MIN
         $left = $budget - (mel_now() - $start);
         if ($left < $min)
             return 'out of time';
-        $res = mel_cat_more($list['st'], $left);
-        mel_catv_add($list, $res);
-        MelCat::$lists[$rid] = $list;
+        $res = mel_catv_more($list, $rid, $left);
         if ($res['err'] !== '')
             return $res['err'];
     }

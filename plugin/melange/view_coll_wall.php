@@ -166,11 +166,32 @@ function mel_cv_cat_desc($t, $lang)
     return $b ? mel_cv_badge($d, $b) : $d;
 }
 
+// The key of frame $i of a page on its way after the tiles of the wall of a pick (mel_pk_frames): "~<i>", not in cat.
+/**
+ * @param int $i
+ * @return string
+ */
+function mel_cv_frame($i)
+{
+    return '~' . $i;
+}
+
+// Whether $id is the key of such a frame (mel_cv_frame).
+/**
+ * @param mixed $id
+ * @return bool
+ */
+function mel_cv_is_frame($id)
+{
+    return is_string($id) && substr($id, 0, 1) === '~';
+}
+
 // The tile $j (a place of the items) of view $v, in focus $on: the group "t<j>" of its poster, as wide as the poster and
 // as high as a row - a key changes its children. $fr (the screen of a franchise; owner 04.12.2026): under the title of
 // each tile its year alone, the facts of the part in focus are in the panel. A view of tiles of the catalog (cat, the
 // wall of «Что посмотреть»): the tile of its item there (mel_cv_cat_desc); an item not there - the frame of a tile of
-// a page coming (the empty frame of a cell, MelKit::cell_frame: a grey poster, no title).
+// a page coming (the empty frame of a cell, MelKit::cell_frame: a grey poster, no title): its frame (mel_cv_is_frame),
+// else a lost key, a notice of it (its frame stays for the screen).
 /**
  * @param MelCollView $v
  * @param int $j
@@ -183,15 +204,18 @@ function mel_cv_tile($v, $j, $on, $lang, $fr = false)
 {
     $W = MEL_K_WALL_POSTER_W;
     $H = MEL_K_WALL_POSTER_H;
-    if (isset($v['cat']) && !isset($v['cat'][$v['items'][$j]]))
+    $id = $v['items'][$j];
+    if (isset($v['cat']) && !isset($v['cat'][$id]))
     {
+        if (!mel_cv_is_frame($id))
+            trigger_error('catalog: wall: no tile ' . strval($id), E_USER_NOTICE);
         // Its line through the middle of the frame, as that of a poster (its box): in a row of posters it stands at
         // their top, not with its top on their line.
         $it = MelKit::cell_frame('frame', '', $W, $H);
         $it['mid'] = $H / 2;
     }
     else
-        $it = MelKit::poster(isset($v['cat']) ? mel_cv_cat_desc($v['cat'][$v['items'][$j]], $lang) :
+        $it = MelKit::poster(isset($v['cat']) ? mel_cv_cat_desc($v['cat'][$id], $lang) :
             mel_cv_tile_desc($v, $j, $lang, $fr), $on);
     return MelKit::group("t$j", $it, array('w' => $W, 'h' => MEL_K_WALL_STEP));
 }

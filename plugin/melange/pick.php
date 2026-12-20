@@ -90,6 +90,26 @@ function mel_pick_sorts($type)
     return mel_pick_addr($type) === 'movie' ? $o['s'] : array_values(array_diff($o['s'], array('rev')));
 }
 
+// The fields of the filter $ps: field => array(its options, true if its value is a list of several of them, false if
+// one value alone). The type, the genres, the years, the rating, the countries, then the order s; the genres and the
+// orders are of the type of the address (mel_pick_addr). One source for mel_pick_norm, mel_pick_blob and the screen
+// (mel_pk_fields, mel_pk_chips, mel_pk_desc, mel_pk_draft_set): a new field goes here.
+/**
+ * @param MelPickState $ps
+ * @return array<string, array{list<int|string>, bool}>
+ */
+function mel_pick_field_opts($ps)
+{
+    $o = mel_pick_opts();
+    return array(
+        'type' => array(array_keys(mel_pick_types()), false),
+        'g' => array(mel_pick_genres(mel_pick_addr($ps['type'])), true),
+        'y' => array($o['y'], true),
+        'r' => array($o['r'], false),
+        'c' => array($o['c'], true),
+        's' => array(mel_pick_sorts($ps['type']), false));
+}
+
 // The state of the first way in (no pick.json): the movies, no condition, by rating.
 /**
  * @return MelPickState
@@ -153,24 +173,24 @@ function mel_pick_pick($have, $opts)
 function mel_pick_norm($j, &$dropped)
 {
     $ps = mel_pick_state0();
-    $o = mel_pick_opts();
     $j = is_array($j) ? $j : array();
     $bad = array();
-    $types = mel_pick_types();
-    $t = isset($j['type']) ? mel_pick_one($j['type'], array_keys($types)) : null;
+    $fields = mel_pick_field_opts($ps);
+    $t = isset($j['type']) ? mel_pick_one($j['type'], $fields['type'][0]) : null;
     if ($t !== null)
         $ps['type'] = $t;
     elseif (array_key_exists('type', $j))
         $bad[] = 'type';
+    $fields = mel_pick_field_opts($ps);
     if (array_key_exists('g', $j))
     {
-        $ps['g'] = mel_pick_pick($j['g'], mel_pick_genres(mel_pick_addr($ps['type'])));
+        $ps['g'] = mel_pick_pick($j['g'], $fields['g'][0]);
         if (!is_array($j['g']) || count($ps['g']) !== count($j['g']))
             $bad[] = 'g';
     }
     if (array_key_exists('c', $j))
     {
-        $ps['c'] = mel_pick_pick($j['c'], $o['c']);
+        $ps['c'] = mel_pick_pick($j['c'], $fields['c'][0]);
         if (!is_array($j['c']) || count($ps['c']) !== count($j['c']))
             $bad[] = 'c';
     }
@@ -185,7 +205,7 @@ function mel_pick_norm($j, &$dropped)
     {
         if (!array_key_exists($k, $j))
             continue;
-        $x = $j[$k] === '' && $k !== 's' ? '' : mel_pick_one($j[$k], $k === 's' ? mel_pick_sorts($ps['type']) : $o[$k]);
+        $x = $j[$k] === '' && $k !== 's' ? '' : mel_pick_one($j[$k], $fields[$k][0]);
         if ($x !== null)
             $ps[$k] = $x;
         else
@@ -296,23 +316,23 @@ function mel_pick_blob($ps)
 {
     $types = mel_pick_types();
     $t = isset($types[$ps['type']]) ? $types[$ps['type']] : $types['movie'];
-    $o = mel_pick_opts();
+    $fields = mel_pick_field_opts($ps);
     $f = array($t['kind']);
-    $g = mel_pick_pick($ps['g'], mel_pick_genres($t['addr']));
+    $g = mel_pick_pick($ps['g'], $fields['g'][0]);
     sort($g, SORT_NUMERIC);
     if ($g)
         $f[] = 'g' . implode('-', $g);
     $y = mel_pick_y_up($ps['y']);
     if ($y)
         $f[] = 'y' . $y[0] . (count($y) > 1 ? '-' . $y[count($y) - 1] : '');
-    $r = mel_pick_one($ps['r'], $o['r']);
+    $r = mel_pick_one($ps['r'], $fields['r'][0]);
     if ($r !== null)
         $f[] = 'r' . $r;
-    $c = mel_pick_pick($ps['c'], $o['c']);
+    $c = mel_pick_pick($ps['c'], $fields['c'][0]);
     sort($c, SORT_STRING);
     if ($c)
         $f[] = 'c' . implode('-', $c);
-    $s = mel_pick_one($ps['s'], mel_pick_sorts($ps['type']));
+    $s = mel_pick_one($ps['s'], $fields['s'][0]);
     if ($s !== null && $s !== 'rate')
         $f[] = 's' . $s;
     return implode('.', $f);
@@ -486,12 +506,8 @@ function mel_pick_load($row, $want, $start, $anew = false)
             break;
         }
         $asked = true;
-        $res = mel_cat_more($list['st'], $left);
-        mel_catv_add($list, $res);
+        $res = mel_catv_more($list, $rid, $left, MEL_CAT_FILTER_PAGES, null, null, true);
         $copy = $res['stale'];
-        $list['stale'] = $list['stale'] || $copy;
-        // Page by page: a repeat of a call cancelled is at once.
-        MelCat::$lists[$rid] = $list;
         if ($res['err'] !== '')
         {
             $err = $res['err'];
@@ -580,8 +596,7 @@ function mel_pick_bg_why()
  */
 function mel_pick_bg_anew($rid)
 {
-    $st = MelCat::$lists[$rid]['st'];
-    return mel_cat_expired($st) && !mel_cat_is_fresh(mel_cat_page_cached($st['row'], 0));
+    return mel_cat_anew(MelCat::$lists[$rid]['st']);
 }
 
 // The next page of listing $rid of screen $url started in the background (MelPickBg::$job, $cut: the pages in a row
@@ -710,11 +725,8 @@ function mel_pick_take($rid, $path, $reply, $pages)
     $skip = $list['st']['skip'];
     $ready = array($path => $reply);
     unset($reply);
-    $res = mel_cat_more($list['st'], MEL_CATV_GRID_S, $pages, null, $ready);
+    $res = mel_catv_more($list, $rid, MEL_CATV_GRID_S, $pages, null, $ready, true);
     unset($ready);
-    mel_catv_add($list, $res);
-    $list['stale'] = $list['stale'] || $res['stale'];
-    MelCat::$lists[$rid] = $list;
     $n = count($list['tiles']) - $had;
     mel_log(sprintf('pick: %s skip=%d (bg): %d tiles%s%s', $list['st']['row']['genre'], $skip, $n,
         $list['st']['end'] !== '' ? ", end: {$list['st']['end']}" : '',
