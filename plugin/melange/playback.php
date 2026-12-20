@@ -244,7 +244,9 @@ function mel_play_plan($seasons, $s, $others, $sp = array())
 // $lazy: a lazy episode under the player (mel_next), a placeholder gets its
 // dialog there. $pre: mel_precheck() of the row's URL already done. $from: rid
 // of the screen under the player the caller notes (mel_playing; '' none: "Continue"),
-// for the start by "Via <service>" of that dialog (mel_pre_failed).
+// for the start by "Via <service>" of that dialog (mel_pre_failed). $keep: the
+// release chosen explicitly (mel_alt_start: another release of the file, Via):
+// mel_play_pick keeps it on top instead of choosing a release anew by the main Debrid.
 // To the shell only as a reply of handle_user_input: mel_pf_check wraps it in pf_check where the shell needs it (main.php call_plugin).
 /**
  * @param MelState $st
@@ -254,18 +256,22 @@ function mel_play_plan($seasons, $s, $others, $sp = array())
  * @param bool $lazy
  * @param MelPrecheck|null $pre
  * @param string $from
+ * @param bool $keep
  * @return MelAction
  */
-function mel_play($st, $r, $pos, $ts = null, $lazy = false, $pre = null, $from = '')
+function mel_play($st, $r, $pos, $ts = null, $lazy = false, $pre = null, $from = '', $keep = false)
 {
     $mv = $st['movie'];
     $s = $st['s'];
     $e = $st['e'];
     // A file cached on several services: the copy is chosen now, the main
-    // service may have changed since the list (the page), "Via <service>" may
-    // have been chosen. With $pre the copy is chosen already: a row not cached, or a fallback link.
+    // service may have changed since the list (the page) - the release of a
+    // file of several ones too (mel_play_pick), but not one chosen
+    // explicitly ($keep); "Via <service>" may have been chosen: its release
+    // and its copy (mel_via_svc). With $pre the copy is chosen already: a row
+    // not cached, or a fallback link.
     if (!$ts && !$pre)
-        $r = mel_row_pick($r, mel_main_svc($mv, $r));
+        $r = mel_play_pick($st, $r, $keep);
     $url = $ts ? $ts['url'] : $r['url'];
     // The playback mode, not aio_mode (MEL_MODE_DEBRID): 'debrid' or 'ts'.
     $mode = $ts ? 'ts' : 'debrid';
@@ -469,25 +475,44 @@ function mel_pf_wrap($a)
     return $a;
 }
 
-// The service whose copy row $r of card $mv plays: of "Via <service>" of this
-// release (Mel::$via) if the row has a copy of it, else the main Debrid of the settings.
+// Row $r of list state $st as a start takes it now (mel_play without $ts and $pre): of "Via <service>" of this release
+// (mel_via_svc) its copy; else with $keep (a release chosen explicitly, mel_alt_start) the copy of this release on the
+// main Debrid; else the release and its copy chosen anew by the main Debrid (mel_row_pick_auto) only when it changed
+// since the list was made (MelState debrid_main): else the copy of this release on the main Debrid.
+/**
+ * @param MelState $st
+ * @param MelRow $r
+ * @param bool $keep
+ * @return MelRow
+ */
+function mel_play_pick($st, $r, $keep = false)
+{
+    $via = mel_via_svc($st['movie'], $r);
+    if ($via !== '')
+        return mel_row_pick($r, $via);
+    $main = Mel::$settings['debrid_main'];
+    $was = isset($st['debrid_main']) ? $st['debrid_main'] : $main;
+    return $keep || $main === $was ? mel_row_pick($r, $main) : mel_row_pick_auto($r, $main);
+}
+
+// The service of "Via <service>" for row $r of card $mv (Mel::$via) when this release is the chosen one and the row has
+// a copy of that service, '' none (else the main Debrid of the settings).
 /**
  * @param MelMovie $mv
  * @param MelRow $r
  * @return string
  */
-function mel_main_svc($mv, $r)
+function mel_via_svc($mv, $r)
 {
     $v = Mel::$via;
-    if ($v && $v['k'] === $mv['dune_id'] && $v['hash'] === mel_row_rel($r))
+    if (!$v || $v['k'] !== $mv['dune_id'] || $v['hash'] !== mel_row_rel($r))
+        return '';
+    foreach (isset($r['copies']) ? $r['copies'] : array() as $c)
     {
-        foreach (isset($r['copies']) ? $r['copies'] : array() as $c)
-        {
-            if ($c['svc'] === $v['svc'])
-                return $v['svc'];
-        }
+        if ($c['svc'] === $v['svc'])
+            return $v['svc'];
     }
-    return Mel::$settings['debrid_main'];
+    return '';
 }
 
 // Keys of a placeholder another release of the same file may get past (mel_pre_twin): the file
@@ -765,13 +790,14 @@ function mel_alt_of($in)
  * @param bool $lazy
  * @param MelPrecheck|null $pre
  * @param string $from
+ * @param bool $keep
  * @return MelAction
  */
-function mel_kept_start($st, $r, $sel, $pos, $lazy, $pre, $from)
+function mel_kept_start($st, $r, $sel, $pos, $lazy, $pre, $from, $keep = false)
 {
     // The list of the start, not always the one on screen (mel_op_of_screen): the pair of its profiles (spec v2 §1.9).
     mel_op_use($st['prof'], $st['lp_prof']);
-    $act = mel_play($st, $r, $pos, null, $lazy, $pre, $from);
+    $act = mel_play($st, $r, $pos, null, $lazy, $pre, $from, $keep);
     if (mel_play_playing($act, $from, $st, $sel))
     {
         Mel::$alt = null;
@@ -793,7 +819,7 @@ function mel_alt_start($a, $sel, $in, $row = null)
 {
     $st = $a['st'];
     return mel_alt_reply($in, mel_kept_start($st, $row ? $row : $st['rows'][$sel], $sel, $a['pos'], $a['lazy'], null,
-        $a['from']));
+        $a['from'], $row !== null));
 }
 
 // Reply $a to input $in of a button of the dialog of mel_pre_failed: a button of the window of the shell (pre_via,
@@ -860,7 +886,7 @@ function mel_pre_twin_go($in)
         return mel_alt_reply($in, mel_error('err_list_expired'));
     }
     // "Via" chosen for the release refused dropped on purpose: row j is of another
-    // release, the main Debrid (mel_main_svc takes Via for a row of its hash only anyway).
+    // release, the main Debrid (mel_via_svc takes Via for a row of its hash only anyway).
     Mel::$via = null;
     $row = mel_row_release($a['st']['rows'][$j], $k);
     mel_log(sprintf('twin: %s, row %d refused, %s chosen', mel_ep_tag($a['st']), $a['i'],
