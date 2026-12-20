@@ -1006,8 +1006,8 @@ function mel_gc_line_change($j, $kids)
 
 // Scrollbar thumb of a list of the dense page, $vis rows on the screen from row $top of $n (more than $vis): its
 // geometry where a full view sets it - the thumb of its bar (mel_gc_bar) in the place of the bar of the page
-// (mel_gc_places), built once (MelKit::page_thumb); a step moves it there. No such place: null, the thumb not moved
-// (the kit logs it).
+// (mel_gc_places), built once out of the trace (MelKit::untraced; MelKit::page_thumb); a step moves it there. No such
+// place: null, the thumb not moved (the kit logs it).
 /**
  * @param int $top
  * @param int $n
@@ -1018,7 +1018,10 @@ function mel_gc_thumb_geom($top, $n, $vis = MEL_GC_VIS)
 {
     static $page = array();
     if (!isset($page[$vis]))
-        $page[$vis] = mel_gc_places(array(MEL_GC_BAR => mel_gc_bar(0, $vis + 1, $vis)));
+    {
+        $bar = MelKit::untraced('mel_gc_bar', array(0, $vis + 1, $vis));
+        $page[$vis] = MelKit::untraced('mel_gc_places', array(array(MEL_GC_BAR => $bar)));
+    }
     return MelKit::page_thumb($page[$vis], MelKit::place_id(MEL_GC_PAGE, MEL_GC_BAR), mel_gc_bar($top, $n, $vis));
 }
 
