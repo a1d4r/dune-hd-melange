@@ -397,17 +397,17 @@ function mel_tsl_fetch($tag, $max, $total)
 
 // "rem" of torrent $hash on the TorrServer of the settings (POP UP of the section, owner 24.11.2026) -> array(the key of
 // the error, '' removed; its detail (the error of curl, '' for a reply not 200); the index of its entry in MelTsl::$list
-// before, -1 none there or an error; it was in the copy of the row, mel_tsr_drop; the code of a reply not 200, 0 none):
+// before, -1 none there or an error; the code of a reply not 200, 0 none):
 // no answer - ts_err_down (the error of curl), 401 - the login (mel_ts_auth_err), another code - tsl_rem_bad (its code
 // apart). No answer in MEL_TSL_REM_S (curl 28): TorrServer answers once the cache is off its disk and DLNA restarted,
 // it may take longer - "rem" once again, 200: removed, else ts_err_down. Not "get": RemTorrent takes it off the DB last,
 // a "get" before that reads it from the DB back into memory (NewTorrent), and it is in the list again; a "rem" of one
 // no more in memory takes it off the DB and its cache off the disk only. Removed: out of
 // MelTsl too (its entry, its files), the order of the rest kept; the history and the positions of Melange ("aiots:")
-// stay; out of the copy of the row of the catalog (mel_tsr_drop).
+// stay. The copy of the row of the catalog is of the caller (mel_tsl_rem_act).
 /**
  * @param string $hash
- * @return array{string, string, int, bool, int}
+ * @return array{string, string, int, int}
  */
 function mel_tsl_rem($hash)
 {
@@ -423,12 +423,12 @@ function mel_tsl_rem($hash)
         mel_log($head . $r['err'] . ', rem again: ' . ($r2['err'] !== '' ? $r2['err'] : "HTTP {$r2['code']}") .
             ($gone ? ', removed' : ''));
         if (!$gone)
-            return array('ts_err_down', $r['err'], -1, false, 0);
+            return array('ts_err_down', $r['err'], -1, 0);
     }
     else if ($r['err'] !== '')
     {
         mel_log($head . $r['err']);
-        return array('ts_err_down', $r['err'], -1, false, 0);
+        return array('ts_err_down', $r['err'], -1, 0);
     }
     else
     {
@@ -436,15 +436,14 @@ function mel_tsl_rem($hash)
         if ($r['code'] !== 200)
         {
             $e = mel_ts_reply_err($r, 'tsl_rem_bad');
-            return array($e['key'], $e['detail'], -1, false, $e['code']);
+            return array($e['key'], $e['detail'], -1, $e['code']);
         }
     }
     $i = MelTsl::$list === null ? false : array_search($hash, array_keys(MelTsl::$list), true);
     if ($i !== false)
         unset(MelTsl::$list[$hash]);
     unset(MelTsl::$files[$hash]);
-    $dropped = mel_tsr_drop($hash);
-    return array('', '', $i === false ? -1 : $i, $dropped, 0);
+    return array('', '', $i === false ? -1 : $i, 0);
 }
 
 /**

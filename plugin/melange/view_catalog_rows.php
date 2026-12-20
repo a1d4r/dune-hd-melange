@@ -122,29 +122,17 @@ function mel_catv_lcfg_keys($rows)
     return $out;
 }
 
-// The dialog $g of the tab $tab of the manifest $rows ('': "Group order", else the group $g), its
-// captions in the language $lang -> ids: its items, in the order of all_items (what "Reset to
-// defaults" gives back); captions: id => caption; checked: its checked_ids, id => checked, every
-// id; on: the ids chosen now (id => true); order: the ids in the order shown now, as the file after
-// "---"; item: a row of the tab => its item (to select the row of the header); blocks: the slots
-// of the tab (mel_cat_tab_slots) in their order, a group => the keys of its chosen rows
-// (mel_cat_blocks), a row of Melange shown => array(<tab>/@<name>); keyed: mel_catv_lcfg_keyed.
-// "Group order": the rows of Melange (mel_catv_lcfg_pseudo) in their canonical order, then the
-// groups with chosen rows in the order of the page (mel_cat_groups): all_items. checked_ids: the
-// groups and the rows of Melange on by default. Chosen: the groups, the rows of Melange shown. The
-// order: theirs on the tab, a row of Melange hidden where it goes when checked (mel_cat_place_at, as
-// mel_cat_tab_slots: right after the nearest one before it in the canonical order, none - first). A group: its rows in the
-// order of the manifest, checked_ids its start rows (showInHome); shown: its chosen rows in their
-// order, then the others in the order of the manifest. checked_ids are also the state of an id with no line in the file
-// (list_utils.php r25: a line only against checked_ids).
+// The empty dialog of the tab $tab of the manifest $rows -> ids: its items, in the order of all_items (what "Reset to
+// defaults" gives back); captions: id => caption; checked: its checked_ids, id => checked, every id; on: the ids chosen
+// now (id => true); order: the ids in the order shown now, as the file after "---"; item: a row of the tab => its item
+// (to select the row of the header); blocks: the slots of the tab (mel_cat_tab_slots) in their order, a group => the keys
+// of its chosen rows (mel_cat_blocks), a row of Melange shown => array(<tab>/@<name>); keyed: mel_catv_lcfg_keyed.
 /**
  * @param list<MelCatRow> $rows
  * @param string $tab
- * @param string $g
- * @param string $lang
  * @return array{ids: list<string>, captions: array<string, string>, checked: array<string, bool>, on: array<string, true>, order: list<string>, item: array<string, string>, blocks: array<string, list<string>>, keyed: array<string, bool>}
  */
-function mel_catv_lcfg_dialog($rows, $tab, $g, $lang)
+function mel_catv_lcfg_base($rows, $tab)
 {
     $blocks = array();
     foreach (mel_cat_tab_slots($rows, Mel::$settings['cat_rows'], $tab) as $s)
@@ -154,48 +142,77 @@ function mel_catv_lcfg_dialog($rows, $tab, $g, $lang)
         else
             $blocks[mel_cat_block($s)][] = $s['key'];
     }
-    $names = mel_catv_lcfg_groups();
-    $d = array('ids' => array(), 'captions' => array(), 'checked' => array(), 'on' => array(), 'order' => array(), 'item' => array(),
+    return array('ids' => array(), 'captions' => array(), 'checked' => array(), 'on' => array(), 'order' => array(), 'item' => array(),
         'blocks' => $blocks, 'keyed' => mel_catv_lcfg_keyed(Mel::$settings['cat_rows'], $tab));
-    if ($g === '')
+}
+
+// The dialog "Group order" of the tab $tab of the manifest $rows, its captions in the language $lang -> the shape of
+// mel_catv_lcfg_base: the rows of Melange (mel_catv_lcfg_pseudo) in their canonical order, then the groups with chosen
+// rows in the order of the page (mel_cat_groups): all_items. checked_ids: the groups and the rows of Melange on by
+// default. Chosen: the groups, the rows of Melange shown. The order: theirs on the tab, a row of Melange hidden where it
+// goes when checked (mel_cat_place_at, as mel_cat_tab_slots: right after the nearest one before it in the canonical
+// order, none - first). checked_ids are also the state of an id with no line in the file (list_utils.php r25: a line
+// only against checked_ids).
+/**
+ * @param list<MelCatRow> $rows
+ * @param string $tab
+ * @param string $lang
+ * @return array{ids: list<string>, captions: array<string, string>, checked: array<string, bool>, on: array<string, true>, order: list<string>, item: array<string, string>, blocks: array<string, list<string>>, keyed: array<string, bool>}
+ */
+function mel_catv_lcfg_order_dialog($rows, $tab, $lang)
+{
+    $d = mel_catv_lcfg_base($rows, $tab);
+    $names = mel_catv_lcfg_groups();
+    $pseudo = mel_catv_lcfg_pseudo();
+    foreach ($pseudo as $p => $x)
     {
-        $pseudo = mel_catv_lcfg_pseudo();
-        foreach ($pseudo as $p => $x)
-        {
-            $d['ids'][] = $p;
-            $d['captions'][$p] = mel_tr($lang, $x['tr']);
-            $d['checked'][$p] = $x['on'];
-            $d['item'][$p] = $p;
-            if (isset($blocks[$p]))
-                $d['on'][$p] = true;
-        }
-        foreach (mel_cat_groups() as $b)
-        {
-            if (!isset($blocks[$b]))
-                continue;
-            $d['ids'][] = $b;
-            $d['captions'][$b] = mel_tr($lang, $names[$b]);
-            $d['checked'][$b] = true;
-            $d['on'][$b] = true;
-        }
-        foreach (array_keys($blocks) as $b)
-        {
-            if (isset($d['checked'][$b]))
-                $d['order'][] = strval($b);
-        }
-        foreach (array_keys($pseudo) as $p)
-        {
-            if (!isset($d['on'][$p]))
-                array_splice($d['order'], mel_cat_place_at($d['order'], $p, array_keys(mel_cat_pseudo())), 0, array($p));
-        }
-        foreach ($rows as $r)
-        {
-            if (mel_cat_row_tab($r) === $tab)
-                $d['item'][$r['key']] = mel_cat_block($r);
-        }
-        return $d;
+        $d['ids'][] = $p;
+        $d['captions'][$p] = mel_tr($lang, $x['tr']);
+        $d['checked'][$p] = $x['on'];
+        $d['item'][$p] = $p;
+        if (isset($d['blocks'][$p]))
+            $d['on'][$p] = true;
     }
-    $d['order'] = isset($blocks[$g]) ? $blocks[$g] : array();
+    foreach (mel_cat_groups() as $b)
+    {
+        if (!isset($d['blocks'][$b]))
+            continue;
+        $d['ids'][] = $b;
+        $d['captions'][$b] = mel_tr($lang, $names[$b]);
+        $d['checked'][$b] = true;
+        $d['on'][$b] = true;
+    }
+    foreach (array_keys($d['blocks']) as $b)
+    {
+        if (isset($d['checked'][$b]))
+            $d['order'][] = strval($b);
+    }
+    foreach (array_keys($pseudo) as $p)
+    {
+        if (!isset($d['on'][$p]))
+            array_splice($d['order'], mel_cat_place_at($d['order'], $p, array_keys(mel_cat_pseudo())), 0, array($p));
+    }
+    foreach ($rows as $r)
+    {
+        if (mel_cat_row_tab($r) === $tab)
+            $d['item'][$r['key']] = mel_cat_block($r);
+    }
+    return $d;
+}
+
+// The dialog of the group $g of the tab $tab of the manifest $rows -> the shape of mel_catv_lcfg_base, its rows in the
+// order of the manifest; checked_ids its start rows (showInHome); shown: its chosen rows in their order, then the
+// others in the order of the manifest.
+/**
+ * @param list<MelCatRow> $rows
+ * @param string $tab
+ * @param string $g
+ * @return array{ids: list<string>, captions: array<string, string>, checked: array<string, bool>, on: array<string, true>, order: list<string>, item: array<string, string>, blocks: array<string, list<string>>, keyed: array<string, bool>}
+ */
+function mel_catv_lcfg_group_dialog($rows, $tab, $g)
+{
+    $d = mel_catv_lcfg_base($rows, $tab);
+    $d['order'] = isset($d['blocks'][$g]) ? $d['blocks'][$g] : array();
     foreach ($d['order'] as $k)
         $d['on'][$k] = true;
     foreach (mel_catv_lcfg_group_rows($rows, $tab, $g) as $r)
@@ -231,7 +248,7 @@ function mel_catv_lcfg_order($text, $ids, $checked, $all_id = '')
     return $out ? $out : null;
 }
 
-// The keys of the tab $tab after "Group order" (its dialog $d, mel_catv_lcfg_dialog): its items checked $got
+// The keys of the tab $tab after "Group order" (its dialog $d, mel_catv_lcfg_order_dialog): its items checked $got
 // (mel_catv_lcfg_order) in their order, a group its rows of blocks in their order, a row of Melange <tab>/@<name>; a group
 // unchecked goes with its rows; then <tab>/@<name>:off of the rows of Melange unchecked. A row of Melange not in the
 // dialog (mel_catv_lcfg_pseudo) as its key was: shown - right after the nearest item before it on the tab still there,
@@ -267,7 +284,7 @@ function mel_catv_lcfg_order_apply($got, $d, $tab)
     return $keys;
 }
 
-// The keys of the tab $tab after the dialog of a group (its dialog $d, mel_catv_lcfg_dialog), its rows checked $block in
+// The keys of the tab $tab after the dialog of a group (its dialog $d, mel_catv_lcfg_group_dialog), its rows checked $block in
 // their order (mel_catv_lcfg_group_apply over the keys of blocks): those of Melange as they were - a row shown only with
 // its key in cat_rows (keyed; with none it comes back to the same place by itself), the keys :off last.
 /**
@@ -477,8 +494,8 @@ function mel_catv_rows_back($from, $sel, $g, $a)
     return $a;
 }
 
-// The dialog $g of the tab of the main screen $from ('': "Group order", else of the group $g), as
-// mel_catv_lcfg_dialog; selected: the row $sel ('': none) if in it, in "Group order" its group.
+// The dialog $g of the tab of the main screen $from ('': "Group order" -> mel_catv_rows_edit_order, else of the group $g
+// -> mel_catv_rows_edit_group); selected: the row $sel ('': none) if in it, in "Group order" its group.
 // "Group order" has no options (no empty set, as on the page), a group ALLOW_EMPTY and one group of the shell over
 // its rows, "All" (its toggle checks or unchecks them all; "Move" stays within it, the whole list). Its file written
 // from cat_rows first (the order shown after "---"); not written: an error, no dialog (its close would write the last
@@ -502,42 +519,93 @@ function mel_catv_rows_edit($from, $sel, $g)
         return mel_error('cat_rows_no_dialog');
     $copy = mel_cat_manifest_copy();
     $lang = mel_catv_lang();
-    $d = mel_catv_lcfg_dialog($copy['rows'], $tab, $g, $lang);
+    if ($g === '')
+        return mel_catv_rows_edit_order($from, $sel, $tab, $copy['rows'], $lang);
+    return mel_catv_rows_edit_group($from, $sel, $tab, $g, $names[$g], $copy['rows'], $lang);
+}
+
+// The dialog "Group order" of the tab $tab of the main screen $from: its data (mel_catv_lcfg_order_dialog), its file
+// written from cat_rows first; none: an error, no dialog.
+/**
+ * @param string $from
+ * @param string $sel
+ * @param string $tab
+ * @param list<MelCatRow> $rows
+ * @param string $lang
+ * @return MelAction
+ */
+function mel_catv_rows_edit_order($from, $sel, $tab, $rows, $lang)
+{
+    $d = mel_catv_lcfg_order_dialog($rows, $tab, $lang);
     if (!$d['ids'])
         return mel_error('cat_outdated');
-    $what = $g === '' ? 'order' : "group $g";
+    if (!mel_write_file(mel_catv_lcfg_path(mel_catv_lcfg_id($tab, '')), mel_catv_lcfg_text($d['ids'], $d['on'], $d['order']), 0644))
+    {
+        mel_log("catalog: rows: $tab: order: the file of the dialog not written");
+        return mel_error('cat_rows_not_opened');
+    }
+    $items = array();
+    foreach ($d['ids'] as $id)
+        $items[] = array(GuiItem::id => $id, GuiItem::caption => mel_catv_lcfg_caption($d['captions'][$id]));
+    $item = isset($d['item'][$sel]) ? $d['item'][$sel] : '';
+    $checked = array_keys(array_filter($d['checked']));
+    $data = array(
+        EditListConfigActionData::config_id => mel_catv_lcfg_id($tab, ''),
+        EditListConfigActionData::title => mel_tr($lang, 'cat_rows_group_order'),
+        EditListConfigActionData::all_items => $items,
+        EditListConfigActionData::post_action => mel_input('cat_rows_apply', array('from' => $from, 'sel' => $sel, 'g' => '')));
+    if ($checked)
+        $data[EditListConfigActionData::checked_ids] = $checked;
+    if (isset($d['checked'][$item]))
+        $data[EditListConfigActionData::sel_id] = $item;
+    $n_pseudo = count(mel_catv_lcfg_pseudo());
+    mel_log("catalog: rows: $tab: order: dialog, " . (count($items) - $n_pseudo) . " groups, $n_pseudo rows of Melange");
+    return array(GuiAction::handler_string_id => EDIT_LIST_CONFIG_ACTION_ID, GuiAction::data => $data);
+}
+
+// The dialog of the group $g ($name: its caption key, mel_catv_lcfg_groups) of the tab $tab of the main screen $from: its
+// data (mel_catv_lcfg_group_dialog), its file written from cat_rows first; its items of the group, ALLOW_EMPTY and one
+// group of the shell over its rows, "All"; none: an error, no dialog.
+/**
+ * @param string $from
+ * @param string $sel
+ * @param string $tab
+ * @param string $g
+ * @param string $name
+ * @param list<MelCatRow> $rows
+ * @param string $lang
+ * @return MelAction
+ */
+function mel_catv_rows_edit_group($from, $sel, $tab, $g, $name, $rows, $lang)
+{
+    $d = mel_catv_lcfg_group_dialog($rows, $tab, $g);
+    if (!$d['ids'])
+        return mel_error('cat_outdated');
     if (!mel_write_file(mel_catv_lcfg_path(mel_catv_lcfg_id($tab, $g)), mel_catv_lcfg_text($d['ids'], $d['on'], $d['order']), 0644))
     {
-        mel_log("catalog: rows: $tab: $what: the file of the dialog not written");
+        mel_log("catalog: rows: $tab: group $g: the file of the dialog not written");
         return mel_error('cat_rows_not_opened');
     }
     $items = array();
     foreach ($d['ids'] as $id)
     {
-        $x = array(GuiItem::id => $id, GuiItem::caption => mel_catv_lcfg_caption($d['captions'][$id]));
-        if ($g !== '')
-            $x[GuiItem::group_id] = $g;
-        $items[] = $x;
+        $items[] = array(GuiItem::id => $id, GuiItem::caption => mel_catv_lcfg_caption($d['captions'][$id]),
+            GuiItem::group_id => $g);
     }
     $item = isset($d['item'][$sel]) ? $d['item'][$sel] : '';
     $checked = array_keys(array_filter($d['checked']));
     $data = array(
         EditListConfigActionData::config_id => mel_catv_lcfg_id($tab, $g),
-        EditListConfigActionData::title => mel_tr($lang, $g === '' ? 'cat_rows_group_order' : $names[$g]),
+        EditListConfigActionData::title => mel_tr($lang, $name),
         EditListConfigActionData::all_items => $items,
         EditListConfigActionData::post_action => mel_input('cat_rows_apply', array('from' => $from, 'sel' => $sel, 'g' => $g)));
     if ($checked)
         $data[EditListConfigActionData::checked_ids] = $checked;
-    if ($g !== '')
-    {
-        $data[EditListConfigActionData::options] = EDIT_LIST_CONFIG_OPT_ALLOW_EMPTY;
-        $data[EditListConfigActionData::groups] = array(array(GuiItem::id => $g, GuiItem::caption => mel_tr($lang, 'cat_rows_all')));
-    }
+    $data[EditListConfigActionData::options] = EDIT_LIST_CONFIG_OPT_ALLOW_EMPTY;
+    $data[EditListConfigActionData::groups] = array(array(GuiItem::id => $g, GuiItem::caption => mel_tr($lang, 'cat_rows_all')));
     if (isset($d['checked'][$item]))
         $data[EditListConfigActionData::sel_id] = $item;
-    $n_pseudo = $g === '' ? count(mel_catv_lcfg_pseudo()) : 0;
-    mel_log("catalog: rows: $tab: $what: dialog, " . ($g === '' ? (count($items) - $n_pseudo) . " groups, $n_pseudo rows of Melange" :
-        count($items) . ' rows, ' . count($d['on']) . ' chosen'));
+    mel_log("catalog: rows: $tab: group $g: dialog, " . count($items) . ' rows, ' . count($d['on']) . ' chosen');
     return array(GuiAction::handler_string_id => EDIT_LIST_CONFIG_ACTION_ID, GuiAction::data => $data);
 }
 
@@ -584,7 +652,8 @@ function mel_catv_rows_apply($in, $from)
         return mel_error('cat_rows_not_saved');
     }
     $copy = mel_cat_manifest_copy();
-    $d = mel_catv_lcfg_dialog($copy['rows'], $tab, $g, mel_catv_lang());
+    $d = $g === '' ? mel_catv_lcfg_order_dialog($copy['rows'], $tab, mel_catv_lang()) :
+        mel_catv_lcfg_group_dialog($copy['rows'], $tab, $g);
     list($state, , $has_order, $plus, $minus, $by_all) = mel_catv_lcfg_read($text, $d['ids'], $d['checked'], $g);
     mel_log("catalog: rows: $tab: $what: the file: " . ($has_order ? 'an order' : 'no order') . ", $plus on, $minus off" .
         ($by_all ? ', the line of "All": all ' . (in_array(true, $state, true) ? 'on' : 'off') : ''));

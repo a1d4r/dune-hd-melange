@@ -1209,6 +1209,61 @@ function mel_catv_row_defs($list, $lang, $items = null, $options = 0, $rid = '')
     return $defs;
 }
 
+// A row of Melange of its own by its name $rid: its title and $items for tab $tab ('' both types) or a movie, $name its
+// title, $show_all its action of ENTER on the title; no "Show all" tile, no flag.
+/**
+ * @param string $tab
+ * @param string $lang
+ * @param list<array<string, mixed>> $items
+ * @param string $rid
+ * @param string $name
+ * @param array<string, mixed> $show_all
+ * @return array{array<string, mixed>, array<string, mixed>}
+ */
+function mel_catv_own_row($tab, $lang, $items, $rid, $name, $show_all)
+{
+    $row = array('key' => $rid, 'type' => $tab !== '' ? $tab : 'movie', 'id' => $rid, 'name' => $name, 'genre' => '',
+        'home' => false, 'group' => '');
+    $defs = mel_catv_row_defs(mel_catv_list(mel_cat_row_state($row), array(), false), $lang, $items, 0, $rid);
+    $defs[1][PluginRow::show_all_action] = $show_all;
+    return $defs;
+}
+
+// The rows of Melange $names shown on tab $tab ('' both types: the tab "TV") in language $lang, by their names
+// (mel_cat_pseudo: '@continue', '@mylist', '@disk', '@torrserver') and in their order (mel_cat_slot_names), ready at
+// once, no request here (their builders). $from: the screen the section "На TorrServer" opens over; of its row the known
+// tiles are by the history alone (mel_catv_info), none to the tiles of the files. $tiles: their tiles by the name of the
+// row (tv_tiles.json); $miss: those with no meta of each row, by its name (MelCpm::$rows of a main screen: all names,
+// empty for a row not shown).
+/**
+ * @param string $tab
+ * @param string $lang
+ * @param list<string> $names
+ * @param string $from
+ * @param array<string, array<string, MelCatTile>>|null $tiles
+ * @param-out array<string, array<string, MelCatTile>> $tiles
+ * @param array<string, list<array{string, string, string}>>|null $miss
+ * @param-out array<string, list<array{string, string, string}>> $miss
+ * @return array<string, list<array<string, mixed>>>
+ */
+function mel_catv_own_defs($tab, $lang, $names, $from, &$tiles = null, &$miss = null)
+{
+    $tiles = array_fill_keys(mel_cpm_row_names(), array());
+    $miss = array_fill_keys(mel_cpm_row_names(), array());
+    $own = array();
+    if (in_array('@continue', $names, true))
+        $own['@continue'] = mel_cp_row_defs($tab, $lang, $tiles['@continue'], $miss['@continue']);
+    if (in_array('@mylist', $names, true))
+        $own['@mylist'] = mel_ml_row_defs($tab, $lang, $tiles['@mylist'], $miss['@mylist']);
+    // "На диске": of the library in memory (disk_row.php), no request here.
+    if (in_array('@disk', $names, true))
+        $own['@disk'] = mel_disk_row_defs($tab, $lang, $tiles['@disk'], $miss['@disk']);
+    // "На TorrServer": of its copy alone (ts_row.php), no request here.
+    if (in_array('@torrserver', $names, true))
+        $own['@torrserver'] = mel_tsr_row_defs($tab, $lang, $from, $miss['@torrserver']);
+    return $own;
+}
+
 // --- r25: rows the shell asks for (get_folder_rows).
 
 // The flag of a row to ask for; 0: r24, no such operation, the rows load at an opening.
@@ -1783,18 +1838,8 @@ function mel_catv_main_view($media_url, $sel_state)
     $under = mel_mlv_under($media_url);
     mel_cpm_build($tab, $under !== '' || $anew ? 0.0 : ($loading ? MEL_CPM_BUILD_S :
         max(0.0, min(MEL_CPM_BUILD_S, MEL_CATV_OPEN_S - (mel_now() - $rows_t0) - MEL_CATV_OPEN_ROW_S))), $names);
-    $own = array();
-    $res = array_fill_keys(mel_cpm_row_names(), array());
-    if (in_array('@continue', $names, true))
-        $own['@continue'] = mel_cp_row_defs($tab, $lang, $cp_tiles, $res['@continue']);
-    if (in_array('@mylist', $names, true))
-        $own['@mylist'] = mel_ml_row_defs($tab, $lang, $ml_tiles, $res['@mylist']);
-    // "На диске": of the library in memory (disk_row.php), no request here.
-    if (in_array('@disk', $names, true))
-        $own['@disk'] = mel_disk_row_defs($tab, $lang, $disk_tiles, $res['@disk']);
-    // "На TorrServer": of its copy alone (ts_row.php), no request here.
-    if (in_array('@torrserver', $names, true))
-        $own['@torrserver'] = mel_tsr_row_defs($tab, $lang, $media_url, $res['@torrserver']);
+    $own_tiles = array();
+    $own = mel_catv_own_defs($tab, $lang, $names, $media_url, $own_tiles, $res);
     MelCpm::$rows = $res;
     MelCat::$own = $names;
     $now = mel_now();

@@ -59,9 +59,10 @@ define('MEL_CPM_MIN_S', 0.5);
 // the title (a meta the server has not kept takes 0.2-1.9 s): no pause, the title not marked or kept, asked at the
 // next step; so is a timeout of no connection in it (curl 28: its connect is the rest too, mel_cat_req).
 define('MEL_CPM_SHORT_S', 1.0);
-// r25: the tick (mel_pg_tick, links.php) - the pair and the meta - within this many s from its start (a key pressed
-// waits for it); the pair in it too, its timeout the whole s of it.
-define('MEL_CPM_TICK_S', 1.5);
+// r25: the tick of a screen of rows (mel_pg_tick, links.php; mel_mlv_tick, view_my_list.php) - the pairs, the meta, the
+// row "На TorrServer", the library - within this many s from its start (a key pressed waits for it); the pair in it too,
+// its timeout the whole s of it.
+define('MEL_PG_TICK_S', 1.5);
 // The tiles of the screen "Продолжить" or "Мой список" the ticks of a main screen ask after those of the rows, at most
 // (the screen built again gives the next ones; its own ticks ask all of its tiles, view_my_list.php).
 define('MEL_CPM_MORE', 40);

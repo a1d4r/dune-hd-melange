@@ -45,7 +45,7 @@ function mel_catv_lcfg_text($ids, $on, $order)
     return $state . "---\n" . ($order ? implode("\n", $order) . "\n" : '');
 }
 
-// The file $text of a dialog over its items $ids, its checked_ids $checked (mel_catv_lcfg_dialog)
+// The file $text of a dialog over its items $ids, its checked_ids $checked (mel_catv_lcfg_order_dialog, mel_catv_lcfg_group_dialog)
 // -> the state of every item: by its line (the last line of an item wins), an item with no line
 // as $checked; the place of an item in the order after "---" (its first line); whether there is
 // "---" (the shell writes it with an order only: none after "Reset to defaults"); the count of the lines "+" and "-" of items; whether

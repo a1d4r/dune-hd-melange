@@ -699,7 +699,7 @@ function mel_mlv_view_asked($url)
         MelMlv::$ticks, MEL_MLV_TICK_MAX));
 }
 
-// r25: a tick of the timer of screen $url (mel_mlv_tick_set), MEL_CPM_TICK_S at most, as mel_pg_tick: on "Продолжить"
+// r25: a tick of the timer of screen $url (mel_mlv_tick_set), MEL_PG_TICK_S at most, as mel_pg_tick: on "Продолжить"
 // the pairs of its cards with none (mel_pg_link_step of MelMlv::$cards; one got: the tiles of no meta again), then the
 // meta of its tiles with no meta (mel_cpm_step of MelMlv::$miss, its order: the first tiles first) in what is left.
 // Some got: the view anew with the main screens of the catalog (mel_catv_mains_anew, the screen first, no post_action;
@@ -726,11 +726,11 @@ function mel_mlv_tick($url)
     $rounds = 0;
     $pairs = 0;
     if (MelMlv::$cards)
-        mel_pg_link_step(min(MEL_PG_LINK_S, MEL_CPM_TICK_S), true, $rounds, $pairs, MelMlv::$cards);
+        mel_pg_link_step(min(MEL_PG_LINK_S, MEL_PG_TICK_S), true, $rounds, $pairs, MelMlv::$cards);
     // A card paired: its tile has ids now, its meta to ask (the tiles of no meta again, MelMlv::$miss).
     if ($pairs)
         mel_mlv_cells($url);
-    $got = mel_cpm_step(MEL_CPM_TICK_S - (mel_now() - $t0), MEL_CPM_N - $rounds, true, MelMlv::$miss);
+    $got = mel_cpm_step(MEL_PG_TICK_S - (mel_now() - $t0), MEL_CPM_N - $rounds, true, MelMlv::$miss);
     MelMlv::$tick_t = microtime(true);
     MelMlv::$ticked = $url;
     $why = $n >= MEL_MLV_TICK_MAX ? 'limit' : mel_mlv_why();
@@ -831,10 +831,8 @@ function mel_ml_row_defs($tab, $lang, &$tiles = null, &$miss = null)
     if (!$items)
         return array();
     $name = mel_tr($lang, 'ml_title');
-    $row = array('key' => MEL_ML_RID, 'type' => $tab !== '' ? $tab : 'movie', 'id' => MEL_ML_RID, 'name' => $name, 'genre' => '',
-        'home' => false, 'group' => '');
-    $defs = mel_catv_row_defs(mel_catv_list(mel_cat_row_state($row), array(), false), $lang, $items, 0, MEL_ML_RID);
-    $defs[1][PluginRow::show_all_action] = mel_catv_open_act(MEL_MLV_LIST . ($tab !== '' ? ":$tab" : ''), $name);
+    $defs = mel_catv_own_row($tab, $lang, $items, MEL_ML_RID, $name,
+        mel_catv_open_act(MEL_MLV_LIST . ($tab !== '' ? ":$tab" : ''), $name));
     mel_log(sprintf('my list: row %s: %d tiles', $tab !== '' ? $tab : 'all', count($items)));
     return $defs;
 }
