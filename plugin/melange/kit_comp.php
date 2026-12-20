@@ -1436,8 +1436,8 @@ class MelKitComp extends MelKitLayout
     // of the line of the disk; without it the line of the disk leaves out the line of TorrServer. -> $d with the keys
     // of the chosen line alone ('' or null: no line).
     /**
-     * @param MelKitFacts $d
-     * @return MelKitFacts
+     * @param array<string, mixed> $d
+     * @return array<string, mixed>
      */
     public static function c1_line($d)
     {
@@ -1530,9 +1530,10 @@ class MelKitComp extends MelKitLayout
         $desc = isset($d['desc']) ? trim((string) $d['desc']) : '';
         $more = isset($d['more']) ? max(0, (int) $d['more']) : 0;
         $full = !empty($d['full']);
-        $d = self::c1_line($d);
-        $disk = isset($d['disk']) ? $d['disk'] : null;
-        $foot = self::foot($d);
+        $line = self::c1_line($d);
+        /** @var MelKitItem|null $disk */
+        $disk = isset($line['disk']) ? $line['disk'] : null;
+        $foot = self::foot($line);
         $gaps = array();
         for ($i = 1; $i < count($blocks); $i++)
             $gaps[] = 's';
