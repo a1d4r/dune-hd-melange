@@ -49,6 +49,8 @@ function mel_net_tls($no_verify)
 // mel_http_opts, mel_http_post, mel_http_json, mel_http_peek, mel_http_range): http and https only, the User-Agent
 // $ua, the timeout options $time (whole s or mel_net_time_opts) and the certificate checked by mel_net_tls
 // ($no_verify of the server). Redirects, the body and its WRITEFUNCTION, headers, POST and auth are of the client.
+// Clients of the plugin only (net.php, main.php): the settings page has its own (mel_cgi_curl_opts in cgi/lib/http.php,
+// cgi/lib/speed.php).
 /**
  * @param array<int, mixed> $time
  * @param string $ua

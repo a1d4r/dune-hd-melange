@@ -5,8 +5,9 @@
 // share (mel_lib_mount, mel_lib_mount_ipc): its command "mount.<pid>-<n>.R.cmd" in MEL_LIB_IPC (mel_lib_mount_cmd),
 // its answer polled every MEL_LIB_IPC_US, the mount "mounted" in the mount list (mel_lib_mount_state). No firmware
 // API; a log line only through mel_log. Needs library.php (its constants MEL_LIB_IPC, MEL_LIB_IPC_US, MEL_LIB_IPC_N0,
-// MEL_LIB_NF, MelLib, mel_lib_read, mel_lib_paths, mel_lib_mounts, mel_lib_mount_for_nf, mel_lib_source_nf,
-// mel_lib_copy_tail) and main.php (mel_log). PHP 5.3.6. Types in the PHPDoc (MelLibCopy, MelLibNf): phpstan-types.neon.
+// MEL_LIB_NF, MEL_LIB_MOUNTS, MelLib, mel_lib_read, mel_lib_paths, mel_lib_mounts, mel_lib_mount_for_nf,
+// mel_lib_source_nf, mel_lib_copy_tail, mel_lib_err_quiet, mel_lib_xml_elements, mel_lib_attr) and main.php (mel_log).
+// PHP 5.3.6. Types in the PHPDoc (MelLibCopy, MelLibNf): phpstan-types.neon.
 
 // --- The share of a copy mounted.
 
