@@ -700,7 +700,7 @@ function mel_cpm_ask_some($todo, $t0, $limit, $par, $n, $log = true, $cap = 0.0,
     $at_once = 0;
     if ($todo)
     {
-        $left = $limit - (microtime(true) - $t0);
+        $left = $limit - (mel_now() - $t0);
         $alone = array();
         $batch = array();
         if ($multi && $left >= MEL_CPM_MIN_S)
@@ -734,7 +734,7 @@ function mel_cpm_ask_some($todo, $t0, $limit, $par, $n, $log = true, $cap = 0.0,
             foreach ($todo as $key => $type)
             {
                 $key = strval($key);
-                $left = $limit - (microtime(true) - $t0);
+                $left = $limit - (mel_now() - $t0);
                 if (count($rs) >= $n || $left < MEL_CPM_MIN_S)
                     break;
                 $to = $cap > 0.0 && $left > $cap ? $cap : $left;
@@ -751,7 +751,7 @@ function mel_cpm_ask_some($todo, $t0, $limit, $par, $n, $log = true, $cap = 0.0,
             $solo = 0;
             foreach ($alone as $key => $type)
             {
-                $left = $limit - (microtime(true) - $t0);
+                $left = $limit - (mel_now() - $t0);
                 if ($stop || $solo >= $n || $left < MEL_CPM_MIN_S || mel_cpm_paused())
                     break;
                 $to = $cap > 0.0 && $left > $cap ? $cap : $left;
@@ -792,7 +792,7 @@ function mel_cpm_ask_some($todo, $t0, $limit, $par, $n, $log = true, $cap = 0.0,
  */
 function mel_cpm_step($limit, $n, $tick = false, $titles = array())
 {
-    $t = microtime(true);
+    $t = mel_now();
     $todo = $n > 0 && !mel_cpm_paused() && !mel_catv_is_down() ? mel_cpm_todo($titles) : array();
     $r = mel_cpm_ask_some($todo, $t, $limit, MEL_CPM_STEP_PAR, $n);
     if ($r['put'])
@@ -800,7 +800,7 @@ function mel_cpm_step($limit, $n, $tick = false, $titles = array())
     $mark = $r['asked'] ? mel_http_mark($r['at_once'], $r['at_once'] ? 0 : $r['asked']) : '';
     if ($r['asked'] || $tick)
         mel_log(sprintf('meta: %s: %d asked, %d got, %.0f ms%s%s', $tick ? 'tick' : 'step', $r['asked'], $r['got'],
-            (microtime(true) - $t) * 1000, $mark !== '' ? ", $mark" : '', MelCpm::$pause > 0 && mel_cpm_paused() ? ', pause' : ''));
+            (mel_now() - $t) * 1000, $mark !== '' ? ", $mark" : '', MelCpm::$pause > 0 && mel_cpm_paused() ? ', pause' : ''));
     return $r['got'];
 }
 
@@ -820,7 +820,7 @@ function mel_cpm_step($limit, $n, $tick = false, $titles = array())
  */
 function mel_cpm_fill($tiles, $limit, $map = null)
 {
-    $t0 = microtime(true);
+    $t0 = mel_now();
     $asked = 0;
     $got = 0;
     $par = 0;
@@ -840,11 +840,12 @@ function mel_cpm_fill($tiles, $limit, $map = null)
             $todo[$key] = $t['type'];
     }
     $multi = true;
-    // When each request went (microtime), of the last MEL_CPM_RATE_S s.
+    // When each request went (microtime), of the last MEL_CPM_RATE_S s. The rate and its usleep are real time: a wait
+    // of usleep till mel_now() reaches a moment never ends on a test clock.
     $sent = array();
     while ($todo)
     {
-        $left = $limit - (microtime(true) - $t0);
+        $left = $limit - (mel_now() - $t0);
         if ($left < MEL_CPM_MIN_S || mel_cpm_paused() || mel_catv_held('meta'))
             break;
         $alone = $multi && isset(MelCpm::$big[strval(key($todo))]) ? strval(key($todo)) : '';
@@ -1193,7 +1194,7 @@ function mel_cpm_ask_due($due, $t0, $limit, $max)
  */
 function mel_cpm_build($tab, $limit, $names = array())
 {
-    $t0 = microtime(true);
+    $t0 = mel_now();
     $now = time();
     $loc = mel_cpm_local(mel_cpm_build_titles($tab, $names), mel_cpm_read(), $now);
     list($got_put, $asked, $got, $mark) = mel_cpm_ask_due($loc['due'], $t0, $limit, MEL_HTTP_PAR);
@@ -1202,5 +1203,5 @@ function mel_cpm_build($tab, $limit, $names = array())
         mel_cpm_put_all($put, $loc['renew']);
     mel_log(sprintf('meta: build: %s: %d kept, %d of rows in memory, %d of rows on the disk, %d asked, %d got, ' .
         '%d left, %.0f ms%s', $tab !== '' ? $tab : 'all', $loc['kept'], $loc['mem'], $loc['disk'], $asked, $got,
-        count($loc['due']) - $got, (microtime(true) - $t0) * 1000, $mark));
+        count($loc['due']) - $got, (mel_now() - $t0) * 1000, $mark));
 }
