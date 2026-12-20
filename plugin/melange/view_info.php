@@ -1000,8 +1000,47 @@ function mel_info_yaml(&$out, $lvl, $head, $v, $max, $depth = 0)
  */
 function mel_info_copy($c)
 {
-    unset($c['raw']);
-    return array('svc' => $c['svc'], 'service' => mel_copy_service($c)) + $c;
+    $out = array('svc' => $c['svc'], 'service' => mel_copy_service($c)) + $c;
+    unset($out['raw']);
+    return $out;
+}
+
+// Field $k of a row for the YAML dump: the copies of a file cached on several services without their streams, each
+// with its service (mel_info_copy), and so the copies of its releases; the other fields as they are.
+/**
+ * @param string $k
+ * @param mixed $v
+ * @return mixed
+ */
+function mel_info_field($k, $v)
+{
+    if ($k === 'copies' && is_array($v))
+    {
+        foreach (array_keys($v) as $i)
+        {
+            /** @var MelCopy $c */
+            $c = $v[$i];
+            $v[$i] = mel_info_copy($c);
+        }
+    }
+    else if ($k === 'releases' && is_array($v))
+    {
+        foreach (array_keys($v) as $i)
+        {
+            if (!is_array($v[$i]))
+                continue;
+            unset($v[$i]['raw']);
+            if (!isset($v[$i]['copies']) || !is_array($v[$i]['copies']))
+                continue;
+            foreach (array_keys($v[$i]['copies']) as $c)
+            {
+                /** @var MelCopy $copy */
+                $copy = $v[$i]['copies'][$c];
+                $v[$i]['copies'][$c] = mel_info_copy($copy);
+            }
+        }
+    }
+    return $v;
 }
 
 // YAML lines of row $n: array(AIOStreams lines, Melange lines), each block
@@ -1027,34 +1066,13 @@ function mel_info_blocks($st, $n, $vs)
             continue;
         // The copies of a file cached on several services: their streams
         // whole are too long; that of the copy on top is the AIOStreams block.
-        if ($k === 'copies')
-        {
-            foreach (array_keys($v) as $i)
-            {
-                /** @var MelCopy $c */
-                $c = $v[$i];
-                $v[$i] = mel_info_copy($c);
-            }
-        }
         // So the releases of a file of several (mel_twin_row), their copies too.
-        if ($k === 'releases')
-        {
-            foreach (array_keys($v) as $i)
-            {
-                unset($v[$i]['raw']);
-                foreach (isset($v[$i]['copies']) ? array_keys($v[$i]['copies']) : array() as $c)
-                {
-                    /** @var MelCopy $copy */
-                    $copy = $v[$i]['copies'][$c];
-                    $v[$i]['copies'][$c] = mel_info_copy($copy);
-                }
-            }
-        }
+        $dv = $k === 'copies' || $k === 'releases' ? mel_info_field($k, $v) : $v;
         if (($k === 'size' || $k === 'pack') && $v > 0)
-            $v = mel_size_str($v, $lang) . ' (' . mel_info_scalar($v) . ')';
+            $dv = mel_size_str($v, $lang) . ' (' . mel_info_scalar($v) . ')';
         else if ($k === 'rate' && $v > 0)
-            $v = mel_gc_rate($v, $r['rate_approx'], $lang) . ' (' . mel_info_scalar($v) . ')';
-        $ok = mel_info_yaml($mel, 0, "$k:", $v, $max);
+            $dv = mel_gc_rate($v, $r['rate_approx'], $lang) . ' (' . mel_info_scalar($v) . ')';
+        $ok = mel_info_yaml($mel, 0, "$k:", $dv, $max);
         // As the screens show the voices.
         if ($ok && $k === 'voices')
             $ok = mel_info_yaml($mel, 0, 'voices_text:', mel_voices_struct_text($vs, $lang), $max);
