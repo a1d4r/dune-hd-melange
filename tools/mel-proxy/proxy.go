@@ -71,7 +71,8 @@ func respType(resp *http.Response) string {
 var fwdHeaders = []string{"If-Range", "User-Agent"}
 
 var (
-	idRe      = regexp.MustCompile(`^[A-Za-z0-9_-]{8,64}$`)
+	// An id of the plugin: 32 hex characters (mel_setup_rand_hex in proxy.php).
+	idRe      = regexp.MustCompile(`^[0-9a-f]{32}$`)
 	suffixRe  = regexp.MustCompile(`^bytes=-([0-9]{1,18})$`)
 	crRe      = regexp.MustCompile(`^bytes ([0-9]{1,18})-([0-9]{1,18})/([0-9]{1,18}|\*)$`)
 	urlInText = regexp.MustCompile(`https?://[^\s"']+`)
@@ -278,6 +279,24 @@ func (p *proxy) idleFor() time.Duration {
 	return time.Since(time.Unix(0, p.last.Load()))
 }
 
+// sinceLast: how long since the last request began or ended (a request in progress counts from its start: a hung
+// one is killed by the same limit, every request extends it).
+func (p *proxy) sinceLast() time.Duration {
+	return time.Since(time.Unix(0, p.last.Load()))
+}
+
+// exitAfter: why the watchdog exits the proxy: "idle ..." with no request for idle (none in progress), "no request
+// for ..." since the last request for kill (a hung request too); "" - stays.
+func (p *proxy) exitAfter(idle, kill time.Duration) string {
+	if d := p.idleFor(); d >= idle {
+		return fmt.Sprintf("idle %s", d.Round(time.Second))
+	}
+	if d := p.sinceLast(); d >= kill {
+		return fmt.Sprintf("no request for %s", d.Round(time.Second))
+	}
+	return ""
+}
+
 // size: the size of link by HEAD (cached), 0 unknown.
 func (p *proxy) size(ctx context.Context, link, id string) int64 {
 	p.mu.Lock()
@@ -387,7 +406,7 @@ func (p *proxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	defer resp.Body.Close()
 	code, sent, cerr := p.relay(w, r, resp)
-	p.logDone(id, r.Method, shown, code, sent, t0, resp, cerr, "")
+	p.logDone(id, r.Method, shown, code, sent, t0, tlsCipher(resp), "", cerr)
 }
 
 // relay: the answer resp to the player as it is (the headers of passHeaders, the type by mediaType, the body cut to
@@ -424,16 +443,21 @@ func (p *proxy) relay(w http.ResponseWriter, r *http.Request, resp *http.Respons
 	return resp.StatusCode, sent, cerr
 }
 
-// logDone: the line of a request relayed.
-func (p *proxy) logDone(id, method, shown string, code int, sent int64, t0 time.Time, resp *http.Response, cerr error, tag string) {
+// tlsCipher: ", ChaCha20-Poly1305" of the answer resp, "" without TLS.
+func tlsCipher(resp *http.Response) string {
+	if resp.TLS == nil {
+		return ""
+	}
+	return ", " + tls.CipherSuiteName(resp.TLS.CipherSuite)
+}
+
+// logDone: the one line of a request answered: method, range, HTTP code, bytes to the player, time and speed, then
+// tag (hit or miss, session), cipher and note ("stopped: ..." of a write error).
+func (p *proxy) logDone(id, method, shown string, code int, sent int64, t0 time.Time, cipher, tag string, cerr error) {
 	secs := time.Since(t0).Seconds()
 	note := ""
 	if cerr != nil {
 		note = ", stopped: " + cleanErr(cerr)
-	}
-	cipher := ""
-	if resp.TLS != nil {
-		cipher = ", " + tls.CipherSuiteName(resp.TLS.CipherSuite)
 	}
 	p.logf("%s %s %s: HTTP %d, %d bytes in %.2f s, %.2f MiB/s%s%s%s", short(id), method, shown, code, sent,
 		secs, float64(sent)/1048576/max(secs, 0.001), tag, cipher, note)

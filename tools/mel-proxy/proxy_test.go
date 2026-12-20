@@ -17,6 +17,8 @@ import (
 	"testing"
 )
 
+const testID = "0123456789abcdef0123456789abcdef"
+
 // A file served the way Real-Debrid does it (09.12.2026): "bytes=-N" -> the start of the file 0-N, "bytes=N-N" ->
 // Content-Range N-N with the whole rest of the file as the body; other ranges right.
 func rdServer(t *testing.T, data []byte) (*httptest.Server, *[]string) {
@@ -106,8 +108,8 @@ func TestSuffixRangeFixed(t *testing.T) {
 	data := testData()
 	srv, seen := rdServer(t, data)
 	p, dir := newTestProxy(t, srv)
-	writeID(t, dir, "abcdef0123456789", srv.URL+"/d/TOKEN/Movie.mkv?tok=1\n")
-	w := get(t, p, http.MethodGet, "/s/abcdef0123456789/Movie.mkv", "bytes=-100")
+	writeID(t, dir, testID, srv.URL+"/d/TOKEN/Movie.mkv?tok=1\n")
+	w := get(t, p, http.MethodGet, "/s/"+testID+"/Movie.mkv", "bytes=-100")
 	if w.Code != http.StatusPartialContent || !bytes.Equal(w.Body.Bytes(), data[len(data)-100:]) {
 		t.Fatalf("bytes=-100: HTTP %d, %d bytes, want the last 100", w.Code, w.Body.Len())
 	}
@@ -118,7 +120,7 @@ func TestSuffixRangeFixed(t *testing.T) {
 		t.Errorf("upstream requests %q", got)
 	}
 	// The size cached: one HEAD per link.
-	get(t, p, http.MethodGet, "/s/abcdef0123456789/Movie.mkv", "bytes=-200000")
+	get(t, p, http.MethodGet, "/s/"+testID+"/Movie.mkv", "bytes=-200000")
 	if got := strings.Join(*seen, ","); got != "HEAD ,GET bytes=99900-99999,GET bytes=0-99999" {
 		t.Errorf("a second suffix range: upstream requests %q (N over the size: the whole file)", got)
 	}
@@ -128,16 +130,16 @@ func TestSingleByteRangeCut(t *testing.T) {
 	data := testData()
 	srv, _ := rdServer(t, data)
 	p, dir := newTestProxy(t, srv)
-	writeID(t, dir, "abcdef0123456789", srv.URL+"/d/TOKEN/Movie.mkv")
+	writeID(t, dir, testID, srv.URL+"/d/TOKEN/Movie.mkv")
 	for _, a := range []int{0, 5, 99999} {
-		w := get(t, p, http.MethodGet, "/s/abcdef0123456789/x.mkv", fmt.Sprintf("bytes=%d-%d", a, a))
+		w := get(t, p, http.MethodGet, "/s/"+testID+"/x.mkv", fmt.Sprintf("bytes=%d-%d", a, a))
 		if w.Code != http.StatusPartialContent || w.Body.Len() != 1 || w.Body.Bytes()[0] != data[a] ||
 			w.Header().Get("Content-Length") != "1" {
 			t.Errorf("bytes=%d-%d: HTTP %d, %d bytes, Content-Length %q; want 1 byte", a, a, w.Code, w.Body.Len(),
 				w.Header().Get("Content-Length"))
 		}
 	}
-	w := get(t, p, http.MethodGet, "/s/abcdef0123456789/x.mkv", "bytes=10-19")
+	w := get(t, p, http.MethodGet, "/s/"+testID+"/x.mkv", "bytes=10-19")
 	if w.Code != http.StatusPartialContent || !bytes.Equal(w.Body.Bytes(), data[10:20]) {
 		t.Errorf("bytes=10-19: HTTP %d, %d bytes", w.Code, w.Body.Len())
 	}
@@ -147,8 +149,8 @@ func TestHeadersAndHead(t *testing.T) {
 	data := testData()
 	srv, _ := rdServer(t, data)
 	p, dir := newTestProxy(t, srv)
-	writeID(t, dir, "abcdef0123456789", srv.URL+"/d/TOKEN/Movie.mkv")
-	w := get(t, p, http.MethodHead, "/s/abcdef0123456789/x.mkv", "")
+	writeID(t, dir, testID, srv.URL+"/d/TOKEN/Movie.mkv")
+	w := get(t, p, http.MethodHead, "/s/"+testID+"/x.mkv", "")
 	if w.Code != http.StatusOK || w.Body.Len() != 0 || w.Header().Get("Content-Length") != "100000" {
 		t.Errorf("HEAD: HTTP %d, %d bytes, Content-Length %q", w.Code, w.Body.Len(), w.Header().Get("Content-Length"))
 	}
@@ -156,7 +158,7 @@ func TestHeadersAndHead(t *testing.T) {
 		w.Header().Get("Content-Type") != "video/x-matroska" || w.Header().Get("X-Secret") != "" {
 		t.Errorf("headers %v", w.Header())
 	}
-	w = get(t, p, http.MethodPost, "/s/abcdef0123456789/x.mkv", "")
+	w = get(t, p, http.MethodPost, "/s/"+testID+"/x.mkv", "")
 	if w.Code != http.StatusMethodNotAllowed {
 		t.Errorf("POST: HTTP %d", w.Code)
 	}
@@ -166,16 +168,16 @@ func TestRefused(t *testing.T) {
 	srv, seen := rdServer(t, testData())
 	p, dir := newTestProxy(t, srv)
 	u, _ := url.Parse(srv.URL)
-	writeID(t, dir, "otherhost0000001", "https://example.org/d/TOKEN/x.mkv")
-	writeID(t, dir, "plainhttp0000001", "http://"+u.Host+"/d/TOKEN/x.mkv")
-	writeID(t, dir, "lookalike0000001", "https://127.0.0.1.example.org/d/TOKEN/x.mkv")
-	writeID(t, dir, "userinfo00000001", "https://u:p@"+u.Host+"/d/TOKEN/x.mkv")
-	for _, id := range []string{"otherhost0000001", "plainhttp0000001", "lookalike0000001", "userinfo00000001"} {
+	writeID(t, dir, "00000000000000000000000000000001", "https://example.org/d/TOKEN/x.mkv")
+	writeID(t, dir, "00000000000000000000000000000002", "http://"+u.Host+"/d/TOKEN/x.mkv")
+	writeID(t, dir, "00000000000000000000000000000003", "https://127.0.0.1.example.org/d/TOKEN/x.mkv")
+	writeID(t, dir, "00000000000000000000000000000004", "https://u:p@"+u.Host+"/d/TOKEN/x.mkv")
+	for _, id := range []string{"00000000000000000000000000000001", "00000000000000000000000000000002", "00000000000000000000000000000003", "00000000000000000000000000000004"} {
 		if w := get(t, p, http.MethodGet, "/s/"+id+"/x.mkv", ""); w.Code != http.StatusBadRequest {
 			t.Errorf("%s: HTTP %d, want 400", id, w.Code)
 		}
 	}
-	for _, path := range []string{"/s/nosuchid00000001/x.mkv", "/s/..%2F..%2Fetc%2Fpasswd/x", "/s/short/x", "/x", "/s/"} {
+	for _, path := range []string{"/s/00000000000000000000000000000005/x.mkv", "/s/..%2F..%2Fetc%2Fpasswd/x", "/s/short/x", "/x", "/s/"} {
 		if w := get(t, p, http.MethodGet, path, ""); w.Code != http.StatusNotFound {
 			t.Errorf("%s: HTTP %d, want 404", path, w.Code)
 		}
@@ -203,36 +205,40 @@ func TestRedirects(t *testing.T) {
 	t.Cleanup(redir.Close)
 	p, dir := newTestProxy(t, srv)
 	// Both test servers trust the same certificate of httptest.
-	writeID(t, dir, "redirok000000001", redir.URL+"/ok")
-	writeID(t, dir, "redirhttp0000001", redir.URL+"/http")
-	writeID(t, dir, "redirloop0000001", redir.URL+"/loop")
-	if w := get(t, p, http.MethodGet, "/s/redirok000000001/x.mkv", "bytes=0-9"); w.Code != http.StatusPartialContent ||
+	writeID(t, dir, "00000000000000000000000000000021", redir.URL+"/ok")
+	writeID(t, dir, "00000000000000000000000000000022", redir.URL+"/http")
+	writeID(t, dir, "00000000000000000000000000000023", redir.URL+"/loop")
+	if w := get(t, p, http.MethodGet, "/s/00000000000000000000000000000021/x.mkv", "bytes=0-9"); w.Code != http.StatusPartialContent ||
 		!bytes.Equal(w.Body.Bytes(), data[:10]) {
 		t.Errorf("a redirect to https: HTTP %d, %d bytes", w.Code, w.Body.Len())
 	}
-	if w := get(t, p, http.MethodGet, "/s/redirhttp0000001/x.mkv", ""); w.Code != http.StatusBadGateway {
+	if w := get(t, p, http.MethodGet, "/s/00000000000000000000000000000022/x.mkv", ""); w.Code != http.StatusBadGateway {
 		t.Errorf("a redirect to http: HTTP %d, want 502", w.Code)
 	}
 	hops = 0
-	if w := get(t, p, http.MethodGet, "/s/redirloop0000001/x.mkv", ""); w.Code != http.StatusBadGateway || hops != 6 {
+	if w := get(t, p, http.MethodGet, "/s/00000000000000000000000000000023/x.mkv", ""); w.Code != http.StatusBadGateway || hops != 6 {
 		t.Errorf("redirects in a loop: HTTP %d after %d requests, want 502 after 6", w.Code, hops)
 	}
 }
 
 func TestIDFile(t *testing.T) {
 	dir := t.TempDir()
-	writeID(t, dir, "abcdef0123456789", "https://a.real-debrid.com/d/X/y.mkv\n192.0.2.7\n")
-	writeID(t, dir, "abcdef0123456780", "https://a.real-debrid.com/d/X/y.mkv\nnot an ip\n")
-	link, ip, err := readLink(dir, "abcdef0123456789")
+	writeID(t, dir, testID, "https://a.real-debrid.com/d/X/y.mkv\n192.0.2.7\n")
+	writeID(t, dir, "abcdef0123456780abcdef0123456780", "https://a.real-debrid.com/d/X/y.mkv\nnot an ip\n")
+	link, ip, err := readLink(dir, testID)
 	if err != nil || link != "https://a.real-debrid.com/d/X/y.mkv" || ip != "192.0.2.7" {
 		t.Errorf("readLink: %q %q %v", link, ip, err)
 	}
-	if _, ip, _ := readLink(dir, "abcdef0123456780"); ip != "" {
+	if _, ip, _ := readLink(dir, "abcdef0123456780abcdef0123456780"); ip != "" {
 		t.Errorf("a bad IP line: %q, want none", ip)
 	}
-	for _, id := range []string{"../abcdef0123456789", "abc", "abcdef01234567/89", ""} {
-		if _, _, err := readLink(dir, id); err == nil {
-			t.Errorf("readLink(%q): no error", id)
+	for _, id := range []string{"abcdef0123456789", testID + "a", testID[:31], testID + "_"} {
+		writeID(t, dir, id, "https://a.real-debrid.com/d/X/y.mkv")
+	}
+	for _, id := range []string{"../" + testID, "abc", "abcdef01234567/89", "", "abcdef0123456789",
+		strings.ToUpper(testID), testID + "a", testID[:31], testID + "_"} {
+		if _, _, err := readLink(dir, id); err == nil || err.Error() != "bad id" {
+			t.Errorf("readLink(%q): %v, want bad id", id, err)
 		}
 	}
 }
@@ -351,10 +357,10 @@ func TestContentTypeFixed(t *testing.T) {
 	t.Cleanup(srv.Close)
 	p, dir := newTestProxy(t, srv)
 	for _, c := range []struct{ id, path, want string }{
-		{"ctredir000000001", "/go", "video/x-matroska"},
-		{"ctmp400000000001", "/file/clip.mp4", "video/mp4"},
-		{"ctiso00000000001", "/file/disc.iso", "application/force-download"},
-		{"cttorbox00000001", "/dld/0b1c2d3e-uuid?token=T", "video/x-matroska"},
+		{"00000000000000000000000000000031", "/go", "video/x-matroska"},
+		{"00000000000000000000000000000032", "/file/clip.mp4", "video/mp4"},
+		{"00000000000000000000000000000033", "/file/disc.iso", "application/force-download"},
+		{"00000000000000000000000000000034", "/dld/0b1c2d3e-uuid?token=T", "video/x-matroska"},
 	} {
 		writeID(t, dir, c.id, srv.URL+c.path)
 		w := get(t, p, http.MethodGet, "/s/"+c.id+"/x", "")

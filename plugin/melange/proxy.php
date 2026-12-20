@@ -11,7 +11,7 @@
 // The mode: "https_proxy" of settings.json (no field on the settings page) - "auto" (the default): "on" on a firmware
 // of Realtek (rtd*, MEL_PX_PLATFORM), else "off"; "exo": the link as it is with MEL_PX_EXO (ExoPlayer, as Dune HD
 // advise for Realtek, 09.12.2026), no proxy; "on": through the proxy; "off": the link as it is. Needs main.php
-// (mel_log, mel_write_file, mel_data_dir), links_bg.php (MEL_PG_BG_BIN: timeout), view_setup.php (mel_setup_rand_hex).
+// (mel_log, mel_write_file, mel_data_dir), view_setup.php (mel_setup_rand_hex).
 
 // The port of the proxy on 127.0.0.1. Tests may define it first.
 if (!defined('MEL_PX_PORT'))
@@ -27,8 +27,9 @@ define('MEL_PX_LOG', 'proxy.log');
 // The log of the proxy over this many bytes: moved to proxy.log.old at its next start.
 define('MEL_PX_LOG_MAX', 1048576);
 // The proxy exits after this long with no request (3 h: a long pause in the player); killed past MEL_PX_KILL_S
-// from its start anyway (timeout of the command): set at the start only, "Смотреть" with the proxy alive does not move
-// it, the next "Смотреть" after the kill starts it again (mel_px_ensure).
+// since its last request anyway (the timer of the proxy itself: a viewing over 24 h extends it, a hung request ends):
+// "Смотреть" with the proxy alive does not start another one, the next "Смотреть" after its exit starts it again
+// (mel_px_ensure).
 define('MEL_PX_IDLE', '3h');
 define('MEL_PX_KILL_S', 86400);
 // Ms to wait for the answer of a proxy just started.
@@ -295,17 +296,6 @@ function mel_px_env($bin)
     putenv('MEL_PX_CA=' . getenv('FS_PREFIX') . MEL_CA_BUNDLE);
 }
 
-// "timeout -s KILL $s " of the firmware, '' none.
-/**
- * @param int $s
- * @return string
- */
-function mel_px_timeout($s)
-{
-    $t = MEL_PG_BG_BIN . '/timeout';
-    return is_file($t) ? "$t -s KILL $s " : '';
-}
-
 // The command that starts the proxy (mel_px_env first), $dns "ip:53" or '': its output to its log, stdin, stdout
 // and stderr redirected, one '&' - exec does not wait (as mel_pg_bg_cmd).
 /**
@@ -314,8 +304,8 @@ function mel_px_timeout($s)
  */
 function mel_px_cmd($dns)
 {
-    return 'X=Y SSL_CERT_FILE="$MEL_PX_CA" ' . mel_px_timeout(MEL_PX_KILL_S) . '"$MEL_PX_BIN" -l 127.0.0.1:' . MEL_PX_PORT .
-        ' -dir "$MEL_PX_DIR" -idle ' . MEL_PX_IDLE . ' -allow ' . MEL_PX_HOSTS .
+    return 'X=Y SSL_CERT_FILE="$MEL_PX_CA" "$MEL_PX_BIN" -l 127.0.0.1:' . MEL_PX_PORT .
+        ' -dir "$MEL_PX_DIR" -idle ' . MEL_PX_IDLE . ' -allow ' . MEL_PX_HOSTS . ' -kill ' . MEL_PX_KILL_S . 's' .
         ($dns !== '' ? " -dns $dns" : '') . ' >>"$MEL_PX_OUT" 2>&1 </dev/null &';
 }
 
@@ -354,7 +344,13 @@ function mel_px_start(&$why)
     mel_px_env($bin);
     $out = array();
     $rc = -1;
+    // The log is written by the proxy alone: 0600 (umask 077 for a new one, chmod for an old 0666).
+    $um = umask(077);
     @exec(mel_px_cmd($dns), $out, $rc);
+    umask($um);
+    clearstatcache();
+    if (!is_link($log) && is_file($log))
+        @chmod($log, 0600);
     do
     {
         usleep(50000);

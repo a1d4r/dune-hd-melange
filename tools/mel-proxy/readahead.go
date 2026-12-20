@@ -10,7 +10,6 @@ package main
 
 import (
 	"context"
-	"crypto/tls"
 	"errors"
 	"fmt"
 	"io"
@@ -210,12 +209,8 @@ func (ra *readAhead) open(id, link string, start, total int64, resp *http.Respon
 	if ct := respType(resp); ct != "" {
 		hdr.Set("Content-Type", ct)
 	}
-	cipher := ""
-	if resp.TLS != nil {
-		cipher = ", " + tls.CipherSuiteName(resp.TLS.CipherSuite)
-	}
 	now := time.Now()
-	s := &raSession{id: id, link: link, total: total, hdr: hdr, cipher: cipher, src: sessionSource(resp, start, total),
+	s := &raSession{id: id, link: link, total: total, hdr: hdr, cipher: tlsCipher(resp), src: sessionSource(resp, start, total),
 		cancel: cancel, base: start, end: start, pos: start, busy: true, t0: now, last: now, reqs: 1}
 	ra.mu.Lock()
 	ra.n++
@@ -449,17 +444,12 @@ func (p *proxy) serveRA(w http.ResponseWriter, r *http.Request, id, link, shown 
 			return
 		}
 	}
-	secs := time.Since(t0).Seconds()
 	if code == 0 {
-		p.logf("%s GET %s: dropped by the player before the first byte, %.2f s%s%s", short(id), shown, secs, tag, s.cipher)
+		p.logf("%s GET %s: dropped by the player before the first byte, %.2f s%s%s", short(id), shown,
+			time.Since(t0).Seconds(), tag, s.cipher)
 		return
 	}
-	note := ""
-	if err != nil {
-		note = ", stopped: " + cleanErr(err)
-	}
-	p.logf("%s GET %s: HTTP %d, %d bytes in %.2f s, %.2f MiB/s%s%s%s", short(id), shown, code, sent, secs,
-		float64(sent)/1048576/max(secs, 0.001), tag, s.cipher, note)
+	p.logDone(id, http.MethodGet, shown, code, sent, t0, s.cipher, tag, err)
 }
 
 // openRA: a new upstream request "bytes=start-" and a session (busy) on its answer -> the session and tag plus its
@@ -504,7 +494,7 @@ func (p *proxy) openRA(w http.ResponseWriter, r *http.Request, id, link, shown s
 		defer cancel()
 		defer resp.Body.Close()
 		code, sent, cerr := p.relay(w, r, resp)
-		p.logDone(id, r.Method, shown, code, sent, t0, resp, cerr, tag+", no session")
+		p.logDone(id, r.Method, shown, code, sent, t0, tlsCipher(resp), tag+", no session", cerr)
 		return nil, ""
 	}
 	s := p.ra.open(id, link, start, total, resp, cancel)

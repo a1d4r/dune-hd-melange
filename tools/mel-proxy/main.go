@@ -38,6 +38,7 @@ func main() {
 	allow := flag.String("allow", "real-debrid.com,tb-cdn.st,torbox.app", "hosts the links may point to, with their subdomains")
 	dns := flag.String("dns", "", "DNS server ip:53 (else /etc/resolv.conf)")
 	idle := flag.Duration("idle", 5*time.Minute, "exit after this long with no request")
+	kill := flag.Duration("kill", 24*time.Hour, "exit after this long since the last request (a hung request too)")
 	flag.Parse()
 	if *dns != "" {
 		if _, _, err := net.SplitHostPort(*dns); err != nil {
@@ -68,8 +69,8 @@ func main() {
 	go func() {
 		tick := min(max(*idle/10, 100*time.Millisecond), 15*time.Second)
 		for range time.Tick(tick) {
-			if d := p.idleFor(); d >= *idle {
-				logf("idle %s: exit", d.Round(time.Second))
+			if why := p.exitAfter(*idle, *kill); why != "" {
+				logf("%s: exit", why)
 				os.Exit(0)
 			}
 		}
