@@ -46,6 +46,8 @@ require_once dirname(__FILE__) . '/sources.php';
 require_once dirname(__FILE__) . '/torrserver.php';
 // The client of Lampac ("Онлайн"): no firmware API.
 require_once dirname(__FILE__) . '/lampac.php';
+// The replies of the balancers and the poll of them ("Онлайн", the client: lampac.php).
+require_once dirname(__FILE__) . '/lampac_poll.php';
 // "Онлайн" on the Dune: the online list.
 require_once dirname(__FILE__) . '/view_online.php';
 // "Онлайн": the search window "Ищу в <its source>…", its result.
