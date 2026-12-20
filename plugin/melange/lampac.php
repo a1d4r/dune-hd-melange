@@ -48,10 +48,12 @@ define('MEL_LP_REPLY_MAX', 3);
 define('MEL_LP_TICK_MAX', 3);
 // A balancer is not asked with less time left than this (s).
 define('MEL_LP_REPLY_MIN', 1);
-// Seconds of the pause between the ticks of a poll: the timer of the window (MEL_LPV_TICK_MS, 0.1 s in
-// online_search.php) and the round of php_server (0.5-0.7 s above a list on the device). mel_lp_poll_next asks for it
-// on top of MEL_LP_REPLY_MIN, so a reply held for the next tick is not lost at the edge.
-define('MEL_LP_POLL_PAUSE', 0.7);
+// The timer of the window between its ticks, ms: a tick is a request itself.
+define('MEL_LPV_TICK_MS', 100);
+// Seconds of the pause between the ticks of a poll: the timer of the window (MEL_LPV_TICK_MS) and the round of
+// php_server (0.5-0.7 s above a list on the device). mel_lp_poll_next asks for it on top of MEL_LP_REPLY_MIN, so a
+// reply held for the next tick is not lost at the edge.
+define('MEL_LP_POLL_PAUSE', MEL_LPV_TICK_MS / 1000 + 0.7);
 // Redirects of a request followed at most (mel_lp_ask).
 define('MEL_LP_HOPS', 3);
 // Seconds of "call" (Chromium balancers are slow), by default; the pause before its one repeat (us).
@@ -1416,15 +1418,17 @@ function mel_lp_poll_start($before)
         'at' => $before > 0 ? array_fill(0, $before, -1) : array());
 }
 
-// The seconds of the replies of poll $poll left: MEL_LP_REPLIES_LONG from its start while the balancers answer,
-// MEL_LP_REPLIES_MAX lost to those of no answer.
+// The seconds of the replies of poll $poll left, without $pause s before the next tick: MEL_LP_REPLIES_LONG from its
+// start while the balancers answer, MEL_LP_REPLIES_MAX lost to those of no answer. The pause is taken from the edge of
+// the wall time only, not from the seconds lost.
 /**
  * @param MelLpPoll $poll
+ * @param float $pause
  * @return float
  */
-function mel_lp_poll_left($poll)
+function mel_lp_poll_left($poll, $pause = 0.0)
 {
-    return min(MEL_LP_REPLIES_LONG - (mel_lp_now() - $poll['t1']), MEL_LP_REPLIES_MAX - $poll['lost']);
+    return min(MEL_LP_REPLIES_LONG - $pause - (mel_lp_now() - $poll['t1']), MEL_LP_REPLIES_MAX - $poll['lost']);
 }
 
 // Poll $poll has a next tick when its tick now ends with $lost more seconds lost (mel_lp_poll_left): the time of the
@@ -1438,8 +1442,7 @@ function mel_lp_poll_left($poll)
 function mel_lp_poll_next($poll, $lost)
 {
     $poll['lost'] += $lost;
-    return MEL_LP_REPLIES_LONG - (mel_lp_now() - $poll['t1']) >= MEL_LP_REPLY_MIN + MEL_LP_POLL_PAUSE &&
-        MEL_LP_REPLIES_MAX - $poll['lost'] >= MEL_LP_REPLY_MIN;
+    return mel_lp_poll_left($poll, MEL_LP_POLL_PAUSE) >= MEL_LP_REPLY_MIN;
 }
 
 // One tick of poll $poll of the replies of view $v (its sources, q, rows, why, next) on Lampac $base, season $s (0: a

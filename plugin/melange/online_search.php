@@ -8,8 +8,6 @@
 
 require_once dirname(__FILE__) . '/font_w.php';
 
-// The timer of the window between its ticks, ms: a tick is a request itself.
-define('MEL_LPV_TICK_MS', 100);
 // «Показать найденное» of the wait window of ours: from this second of the search on (the owner 27.11.2026), with a
 // variant found.
 define('MEL_LPV_FOUND_S', 15);
