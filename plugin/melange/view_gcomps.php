@@ -568,7 +568,7 @@ function mel_gc_row_langs($r)
  */
 function mel_gc_lang($st)
 {
-    return $st['lang'] === 'ru' ? 'ru' : 'en';
+    return mel_st_lang($st) === 'ru' ? 'ru' : 'en';
 }
 
 // array(title with year, "S5 E3" of an episode (mel_ep_code), else ''). The number of
@@ -2289,7 +2289,7 @@ function mel_gc_sort_tabs($st, $tt)
 
 // The row of the sort tabs of list $st, mel_gc_lw() wide from its left, $tt its words: the tabs (mel_gc_sort_tabs; a remote
 // with no colour keys: their place kept empty, MEL_K_TAB_H high) at its left; at its right the number of the source
-// errors in amber (mel_errors_shown; the online list has none, its MENU has them) and before it the name of the source
+// errors in amber (its lines; the online list has none, its MENU has them) and before it the name of the source
 // (mel_gc_from) in what the tabs leave; -MEL_K_HINT_GAP- at least between them. The texts on the baseline of the labels
 // of the tabs (their label_base: the tabs the reference of the row). No coordinate: the root of the page sets it
 // (mel_gc_places).
@@ -2303,7 +2303,7 @@ function mel_gc_tabs_row($st, $tt)
     $tabs = mel_gc_color_keys() ? mel_gc_sort_tabs($st, $tt) : null;
     $room = mel_gc_lw() - ($tabs !== null ? $tabs['x1'] - $tabs['x0'] + MEL_K_HINT_GAP : 0);
     $right = array();
-    if (mel_errors_shown($st['errors']))
+    if ($st['errors']['lines'])
     {
         $e = MelKit::text(str_replace('{n}', strval(mel_errors_total($st['errors'])), $tt['errors']),
             MEL_K_PX_SECONDARY, MEL_K_C_WARN);
@@ -2762,8 +2762,8 @@ function mel_gc_sort_menu($st, $tt)
             $it['way'] = $st['sort_rev'] ? 'k_icon_arrow-up' : 'k_icon_arrow-down';
         $items[] = $it;
     }
-    return array('title' => mel_tr($st['lang'], 'sort_menu'), 'groups' => array($items),
-        'note' => mel_tr($st['lang'], 'sort_note'));
+    return array('title' => mel_tr(mel_st_lang($st), 'sort_menu'), 'groups' => array($items),
+        'note' => mel_tr(mel_st_lang($st), 'sort_note'));
 }
 
 // The submenu "Основной Debrid" of the panel of list $st with main Debrid $now (mel_gc_main_pair): the services of
@@ -2779,7 +2779,7 @@ function mel_gc_main_menu($st, $now)
     foreach (array_keys(mel_debrid_mains()) as $k)
         $items[] = array('id' => "main_$k", 'label' => mel_service_name($k), 'picked' => $k === $now,
             'act' => mel_gc_act('gc_main', $st['rid'], array('k' => $k)));
-    return array('title' => mel_tr($st['lang'], 'main_title'), 'groups' => array($items));
+    return array('title' => mel_tr(mel_st_lang($st), 'main_title'), 'groups' => array($items));
 }
 
 // The panel "Действия" of live list $st with the cursor on row $row of its rows (-1: the line of the group, no item of
@@ -2799,7 +2799,7 @@ function mel_gc_main_menu($st, $now)
  */
 function mel_gc_actions($st, $row)
 {
-    $lang = $st['lang'];
+    $lang = mel_st_lang($st);
     $rid = $st['rid'];
     $tt = mel_gc_text(mel_gc_lang($st));
     $i = array('i' => strval($row));
@@ -2832,7 +2832,7 @@ function mel_gc_actions($st, $row)
     if ($main)
         $list[] = array('id' => 'main', 'label' => mel_tr($lang, 'main_change_menu'), 'icon' => 'k_icon_zap',
             'menu' => mel_gc_main_menu($st, $main[0]));
-    if (mel_errors_shown($st['errors']))
+    if ($st['errors']['lines'])
         $list[] = array('id' => 'errors', 'label' => mel_tr($lang, 'errors_menu'), 'icon' => 'k_icon_triangle-alert',
             'menu' => mel_errors_panel(mel_tr($lang, 'errors_menu'), $lang, $st['errors']));
     $groups = $one ? array($one, $list) : array($list);

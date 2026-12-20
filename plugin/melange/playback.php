@@ -368,7 +368,7 @@ function mel_play($st, $r, $pos, $ts = null, $lazy = false, $pre = null, $from =
         PluginVodInfo::poster_url => $mv['poster'],
         PluginVodInfo::series => $series,
         PluginVodInfo::initial_series_ndx => $ndx,
-        PluginVodInfo::description => mel_info_desc($r, $st['lang']),
+        PluginVodInfo::description => mel_info_desc($r, mel_st_lang($st)),
         // The fields Online movies always sends (lib/vod/movie.php get_vod_info).
         PluginVodInfo::buffering_ms => 3000,
         PluginVodInfo::keep_playing_on_reenter => true,
@@ -381,7 +381,7 @@ function mel_play($st, $r, $pos, $ts = null, $lazy = false, $pre = null, $from =
     // timer of the player are built by player_keys.php (the change_behaviour
     // replaces the whole map); ts_info.php gives the map for TorrServer: no
     // other actions here.
-    $info += mel_tsi_vod($r, (bool) $ts, $st['lang']);
+    $info += mel_tsi_vod($r, (bool) $ts, mel_st_lang($st));
     if ($linked)
     {
         $info[PluginVodInfo::recent_plugin] = 'shell_ext';
@@ -1515,7 +1515,7 @@ function mel_flip($in)
     $cur = mel_gc_row_now($st, isset($in->parent_sel_state) ? $in->parent_sel_state : null);
     $ep = sprintf('S%02dE%02d', $s, $e);
     return mel_relist_screen($st, $s, $e, $cur, 'flip: ' . mel_ep_tag($st) . " -> $ep", false,
-        mel_tr($st['lang'], 'next_failed', mel_se($s, $e)), 1);
+        mel_tr(mel_st_lang($st), 'next_failed', mel_se($s, $e)), 1);
 }
 
 // gc_refresh (MENU "Refresh") of a live list, a movie or an episode: the same
@@ -1536,7 +1536,7 @@ function mel_refresh($in)
     }
     $cur = mel_gc_row_now($st, isset($in->parent_sel_state) ? $in->parent_sel_state : null);
     return mel_relist_screen($st, $st['s'], $st['e'], $cur, 'refresh: ' . mel_ep_tag($st), true,
-        mel_tr($st['lang'], 'refresh_failed'), 1);
+        mel_tr(mel_st_lang($st), 'refresh_failed'), 1);
 }
 
 // --- "Choose episode" in MENU of an episode list (0.28.0): the shell's own
@@ -1638,7 +1638,7 @@ function mel_chosen($in)
     $cur = mel_gc_row_now($st, null);
     $ep = sprintf('S%02dE%02d', $s, $e);
     return mel_relist_screen($st, $s, $e, $cur, 'pick: ' . mel_ep_tag($st) . " -> $ep (manually $how)", false,
-        mel_tr($st['lang'], 'next_failed', mel_se($s, $e)), 3);
+        mel_tr(mel_st_lang($st), 'next_failed', mel_se($s, $e)), 3);
 }
 
 // --- "Download in app" in MENU of the list (0.29.0): the magnet of the row
@@ -1659,7 +1659,7 @@ function mel_download($in)
         return mel_list_gone($in);
     }
     if (Mel::$settings['no_torrents'])
-        return mel_torrents_off($st['lang']);
+        return mel_torrents_off(mel_st_lang($st));
     $i = isset($in->i) && is_string($in->i) && preg_match('/^[0-9]{1,3}$/D', $in->i) ? intval($in->i) : -1;
     if (!isset($st['rows'][$i]) || $st['rows'][$i]['hash'] === '')
     {
@@ -1859,7 +1859,7 @@ function mel_relist_screen($st, $s, $e, $cur, $tag, $log_old, $title, $erase)
     if (isset($r['error']))
     {
         mel_log(sprintf('%s failed: %s, %.2f s, the screen kept', $tag, $r['error'], microtime(true) - Mel::$t0));
-        return mel_relist_dialog($title, $st['lang'], $r);
+        return mel_relist_dialog($title, mel_st_lang($st), $r);
     }
     $ns = $r['st'];
     mel_log(sprintf('%s, screen replaced, %s rows, row %s (%s), %.2f s', $tag,
@@ -2227,13 +2227,14 @@ function mel_next_fetch_retry($key, $s, $e, $hash, $mode)
 function mel_next($in)
 {
     // Language of the dialogs without a saved card: of the input, else of
-    // the card by a valid key, else English (as mel_tr).
+    // the card by a valid key, else of the shell (mel_catv_lang).
     $lang = isset($in->lang) && is_string($in->lang) ? $in->lang : '';
     if ($lang === '' && isset($in->k) && is_string($in->k) && preg_match('/^' . MEL_DUNE_ID . '$/D', $in->k))
     {
         $saved = mel_movie_load($in->k);
         $lang = $saved ? $saved['lang'] : '';
     }
+    if ($lang === '') $lang = mel_catv_lang();
     mel_next_prof($in);
     $p = mel_next_params($in);
     $mode = isset($in->m) ? $in->m : '';
@@ -2262,7 +2263,7 @@ function mel_next($in)
         // The error form: PHPStan widens the union of the two forms.
         /** @var array{error: string, detail: string, lang: string, errors: MelErrors} $res */
         $lang = $res['lang'] !== '' ? $res['lang'] : $lang;
-        return mel_next_failed($lang, mel_se($s, $e), $res['error'] === 'err_no_streams' && $errors['lines'] ? 'err_sources_failed' : $res['error'],
+        return mel_next_failed($lang, mel_se($s, $e), mel_reply_key($res),
             $res['detail'], mel_errors_labels($lang, $errors));
     }
     if (!$none)
@@ -2327,7 +2328,7 @@ function mel_next_missing($st, $hash, $errors, $files = false)
     $ep = sprintf('S%02dE%02d', $st['s'], $st['e']);
     mel_log($errors['lines'] ? "next: -> dialog: $ep: " . mel_errors_total($errors) . ' reasons, the release not found' :
         "next: -> dialog: $ep is not in this release");
-    $lang = $st['lang'];
+    $lang = mel_st_lang($st);
     $se = mel_se($st['s'], $st['e']);
     $title = $errors['lines'] ? mel_tr($lang, 'next_sources_failed', $se) : mel_tr($lang, 'next_no_episode', $se);
     $buttons = array(
@@ -2375,7 +2376,7 @@ function mel_next_pick($in)
             return mel_stop_and(mel_oc_after_stop(mel_error('err_list_expired', ''), ''));
         $res = mel_next_fetch($p[0], $p[1], $p[2]);
         if (isset($res['error']))
-            return mel_stop_and(mel_oc_after_stop(mel_error($res['error'], $res['detail']), $p[0]));
+            return mel_stop_and(mel_oc_after_stop(mel_error(mel_reply_key($res), $res['detail']), $p[0]));
         $st = $res['st'];
     }
     Mel::$next = null;

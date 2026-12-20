@@ -3,6 +3,9 @@
 **English version**
 
 ## Unreleased
+- Fixed: in the error count of the list and in windows with addon error reasons, different reasons that begin the same way or differ only past the cut merged into one and were counted as one; now every different reason stays and is counted.
+- Fixed: when a reply had only addon errors, "Choose a release" (after a restart or for the next episode from the disk) and the return from Lampac online search to the releases showed "AIOStreams found no streams" instead of "Addons returned errors".
+- Fixed: TorrServer waiting and error windows, the list itself, its menus, actions, details and windows, as well as the "Episode ... failed to load" and "The list is outdated" windows stayed in English on a Russian Dune when the release list, the saved card or the list record had no language; now they follow the Dune's language.
 - Fixed: in a person's biography, a paragraph with a hyphen and a colon at the end, such as "His father - a director:", no longer becomes a section heading; it stays a paragraph.
 - Fixed: keys on an old Melange card window now redraw it if the card's row of posters came with another length, or if the card gained its details: before, the frame and ENTER could go by the new layout instead of what the window shows.
 - Fixed: an episode whose real title looks like "Episode 5", with a number other than the episode's own, now shows that title; only the server's placeholder titles with the episode's own number are hidden.
@@ -559,6 +562,9 @@ First public release. What it does:
 **Russian version**
 
 ## Не выпущено
+- Исправлено: в счётчике ошибок списка и в окнах с причинами ошибок аддонов разные причины, которые начинаются одинаково или различаются только после обрезки, сливались в одну и считались одной; теперь каждая разная причина остаётся и считается.
+- Исправлено: если в ответе были одни ошибки аддонов, «Выбрать раздачу» (после перезапуска или для следующей серии с диска) и возврат из онлайн-поиска Lampac к раздачам показывали «AIOStreams не нашёл потоков» вместо «Аддоны вернули ошибки».
+- Исправлено: окна ожидания и ошибок TorrServer, сам список, его меню, действия, сведения и окна, а также окна «Серия … не загрузилась» и «Список устарел» оставались на английском на русской Дюне, если у списка раздач, сохранённой карточки или записи списка не было языка; теперь они следуют языку Дюны.
 - Исправлено: в биографии персоны абзац с дефисом и двоеточием на конце, например «Его отец - режиссёр:», больше не становится заголовком раздела, а остаётся абзацем.
 - Исправлено: клавиши на старом окне карточки Melange теперь перерисовывают его, если ряд постеров пришёл другой длины или у карточки появились сведения: раньше рамка и ENTER могли идти по новой раскладке, а не по тому, что видно в окне.
 - Исправлено: настоящее название серии вида «Episode 5» с номером, отличным от номера серии, теперь показывается; прячутся только заглушки сервера с номером самой серии.

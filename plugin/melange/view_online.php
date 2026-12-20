@@ -444,7 +444,7 @@ function mel_lpv_flt_keep($v, $st)
         $key = $st['e'] > 0 ? 'lp_flt_gone' : 'lp_flt_gone_movie';
     else
         $key = $st['e'] > 0 ? 'lp_flt_gone_many' : 'lp_flt_gone_many_movie';
-    $v['note'] = mel_lpv_tr($st['lang'], $key, array('se' => "S{$st['s']} E{$st['e']}", 'voice' => reset($v['flt_held'])));
+    $v['note'] = mel_lpv_tr(mel_st_lang($st), $key, array('se' => "S{$st['s']} E{$st['e']}", 'voice' => reset($v['flt_held'])));
     mel_log('lampac: no voice of the filter in ' . mel_ep_tag($st) . ', all shown, the filter held');
     $v['flt_gone'] = true;
     return $v;
@@ -1497,7 +1497,7 @@ function mel_lpv_finish($st)
  */
 function mel_lpv_actions($st, $L, $i)
 {
-    $lang = $st['lang'];
+    $lang = mel_st_lang($st);
     $rid = $st['rid'];
     $tt = mel_gc_text(mel_gc_lang($st));
     $rowg = array();
@@ -1614,7 +1614,7 @@ function mel_lpv_errors_of($st)
  */
 function mel_lpv_refresh($st, $scr = null)
 {
-    $wait = mel_lpv_refresh_wait($st['lang'], $st['lp']['t']);
+    $wait = mel_lpv_refresh_wait(mel_st_lang($st), $st['lp']['t']);
     if ($wait !== null)
         return $wait;
     return mel_lpv_search_open($st, 'replace', array('scr' => $scr, 'retry' => mel_gc_act('lp_refresh', $st['rid']),
@@ -1694,7 +1694,7 @@ function mel_lpv_pick($in, $st)
     $a = mel_lpv_ep_play($st['movie'], $st['lang'], $f, $st['s'], $st['e'], $f['row'] ? mel_place($st, $f['row']['key']) : 0,
         $deadline);
     if (isset($a[0]))
-        return mel_lpv_failed($st['lang'], $r, $a[0], $a[1]);
+        return mel_lpv_failed(mel_st_lang($st), $r, $a[0], $a[1]);
     MelLpv::$played = null;
     MelLpvEps::$play = $st['rid'];
     return $a;
@@ -1782,7 +1782,7 @@ function mel_lpv_act_row($st, $i, $deadline)
     if ($no)
         return array(null, $no);
     if ($f['row'] === null)
-        return array(null, mel_lpv_failed($st['lang'], $r, $f['why'], $f['detail']));
+        return array(null, mel_lpv_failed(mel_st_lang($st), $r, $f['why'], $f['detail']));
     // The row of the reply of the season has tracks_by only.
     $row = $f['row'];
     if (isset($r['tracks']))
@@ -1805,8 +1805,9 @@ function mel_lpv_no_ep($st, $r, $f)
     $s = $st['e'] > 0 ? $st['s'] : 0;
     $e = max(0, $st['e']);
     mel_log("lampac: {$r['path']}: no " . mel_ep_tag($st) . " in the voice ({$f['detail']})");
-    return mel_msg($st['lang'], mel_lpv_tr($st['lang'], 'lp_no_ep_title', array('se' => "S{$s}E{$e}")),
-        array(mel_lpv_no_ep_text($st['lang'], $r['src'], $r['voice'], $s, $e, $f['why'], $f['have'])));
+    $lang = mel_st_lang($st);
+    return mel_msg($lang, mel_lpv_tr($lang, 'lp_no_ep_title', array('se' => "S{$s}E{$e}")),
+        array(mel_lpv_no_ep_text($lang, $r['src'], $r['voice'], $s, $e, $f['why'], $f['have'])));
 }
 
 // The words of no episode $e of season $s ($why no_episode: of those $have; no_episodes: none at all)
