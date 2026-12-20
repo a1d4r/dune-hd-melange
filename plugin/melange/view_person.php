@@ -985,14 +985,14 @@ function mel_pp_key_params($tmdb)
 function mel_pp_keys($tmdb)
 {
     $k = mel_pp_key_params($tmdb);
-    $acts = array(
+    $acts = mel_egg_acts(array(
         GUI_EVENT_KEY_LEFT => mel_input('person_move', $k + array('d' => 'left')),
         GUI_EVENT_KEY_RIGHT => mel_input('person_move', $k + array('d' => 'right')),
         GUI_EVENT_KEY_UP => mel_input('person_move', $k + array('d' => 'up')),
         GUI_EVENT_KEY_DOWN => mel_input('person_move', $k + array('d' => 'down')),
         GUI_EVENT_KEY_ENTER => mel_input('person_enter', $k),
         GUI_EVENT_KEY_INFO => mel_input('person_info', $k),
-        GUI_EVENT_KEY_POPUP_MENU => mel_input('person_menu', $k)) + mel_egg_acts();
+        GUI_EVENT_KEY_POPUP_MENU => mel_input('person_menu', $k)));
     return $acts;
 }
 
