@@ -3,6 +3,9 @@
 **English version**
 
 ## Unreleased
+- Fixed: in a person's biography, a paragraph with a hyphen and a colon at the end, such as "His father - a director:", no longer becomes a section heading; it stays a paragraph.
+- Fixed: keys on an old Melange card window now redraw it if the card's row of posters came with another length, or if the card gained its details: before, the frame and ENTER could go by the new layout instead of what the window shows.
+- Fixed: an episode whose real title looks like "Episode 5", with a number other than the episode's own, now shows that title; only the server's placeholder titles with the episode's own number are hidden.
 - Online update: Melange now offers a new version the first time you open it after the release. Before, the offer could come up to a day later.
 - Wherever Melange cuts long text (the release fields "Languages", "Subtitles" and "Trackers" in "Details", voice-over, a person's biography, row and episode names, window messages), no space remains before "...".
 - Fixed: on the settings page, if you chose another service in "Main Debrid", saved, then chose the first one again and saved once more, the second service came back after the page reloaded. Now your last choice is saved.
@@ -556,6 +559,9 @@ First public release. What it does:
 **Russian version**
 
 ## Не выпущено
+- Исправлено: в биографии персоны абзац с дефисом и двоеточием на конце, например «Его отец - режиссёр:», больше не становится заголовком раздела, а остаётся абзацем.
+- Исправлено: клавиши на старом окне карточки Melange теперь перерисовывают его, если ряд постеров пришёл другой длины или у карточки появились сведения: раньше рамка и ENTER могли идти по новой раскладке, а не по тому, что видно в окне.
+- Исправлено: настоящее название серии вида «Episode 5» с номером, отличным от номера серии, теперь показывается; прячутся только заглушки сервера с номером самой серии.
 - Онлайн-обновление: Melange теперь предлагает новую версию при первом входе после её выхода. Раньше предложение могло прийти только через сутки.
 - Везде, где Melange обрезает длинный текст (поля раздачи «Языки», «Субтитры» и «Трекеры» в «Сведениях», озвучка, биография персоны, названия рядов и серий, сообщения окон), перед «...» пробела не остаётся.
 - Исправлено: если на странице настроек выбрать в «Основном Debrid» другой сервис, сохранить, затем вернуть прежний и снова сохранить, после перезагрузки страницы оставался второй сервис. Теперь сохраняется последний выбор.

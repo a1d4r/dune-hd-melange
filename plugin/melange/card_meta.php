@@ -212,17 +212,21 @@ function mel_cm_names_of($list)
     return $out;
 }
 
-// The title of an episode of the meta: one line, cut; '' for a stub of the server ("Эпизод 55", "Episode 55": the
-// card shows "55", the player "S1 E55"). "[Filler] ..." and the like are titles.
+// The title of an episode $e of the meta: one line, cut; '' for a stub of the server ("Эпизод 55", "Episode 55" of
+// episode 55: the card shows "55", the player "S1 E55"). "[Filler] ..." and a real title "Episode 5" of another
+// episode are titles.
 /**
  * @param string $t
+ * @param int $e
  * @return string
  */
-function mel_cm_ep_title($t)
+function mel_cm_ep_title($t, $e)
 {
     // A no-break space (U+00A0) too: trim does not take it.
     $t = strval(preg_replace('/^[\s\x{00A0}]+|[\s\x{00A0}]+$/Du', '', mel_one_line($t)));
-    return preg_match('/^(Эпизод|Episode)[\s\x{00A0}]+[0-9]+$/Diu', $t) ? '' : mel_cut($t, MEL_CM_EP_TITLE_MAX);
+    if (preg_match('/^(?:Эпизод|Episode)[\s\x{00A0}]+([0-9]+)$/Diu', $t, $x) && intval($x[1]) === $e)
+        return '';
+    return mel_cut($t, MEL_CM_EP_TITLE_MAX);
 }
 
 // videos of the meta of a series -> seasons: season => its episodes by number, ascending, season 0
@@ -266,7 +270,7 @@ function mel_cm_eps($videos, $now, $desc_max = MEL_CM_EP_DESC_MAX, $imdb = '')
         list($t, $date) = mel_cm_time(mel_str($v, 'released'));
         $soon = $t === 0 || $t > $now;
         $by[$s][$e] = array('s' => $s, 'e' => $e,
-            'title' => mel_cm_ep_title(mel_str($v, 'title')), 'date' => $date,
+            'title' => mel_cm_ep_title(mel_str($v, 'title'), $e), 'date' => $date,
             'img' => mel_cm_img(mel_str($v, 'thumbnail'), 'background'),
             'min' => mel_cat_runtime_min(mel_str($v, 'runtime')), 'soon' => $soon,
             'desc' => mel_cut(mel_one_line(mel_str($v, 'overview')), $desc_max));
@@ -355,16 +359,17 @@ function mel_cm_specials_out($seasons)
     return $out;
 }
 
-// The TMDB of meta $m (mel_cm_parse): of the id it was asked by (tmdb:<n>), else of its tile; '' none.
+// The TMDB of meta $m (mel_cm_parse): from the _tmdbId field of its tile, else of the id it was asked by (tmdb:<n>);
+// '' none.
 /**
  * @param MelCardMeta $m
  * @return string
  */
 function mel_cm_tmdb($m)
 {
-    if (preg_match('/^tmdb:([0-9]{1,10})$/D', $m['id'], $x))
-        return $x[1];
-    return $m['tile'] ? $m['tile']['_tmdbId'] : '';
+    if ($m['tile'] && $m['tile']['_tmdbId'] !== '')
+        return $m['tile']['_tmdbId'];
+    return preg_match('/^tmdb:([0-9]{1,10})$/D', $m['id'], $x) ? $x[1] : '';
 }
 
 // The meta $m of the title asked as $id is of it: IMDb in imdb_id or id, tmdb:<n> in _tmdbId or id.

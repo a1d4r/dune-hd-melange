@@ -1346,6 +1346,12 @@ define('MEL_FW_PF_CHECK_MAX_R', 24);
 // of r25 waits for the URL over 65 s (seen on the device); r24 not seen (10 s by the SDK) and may not lose the
 // record at all: r24, older and an unknown firmware answer with the vod_play as before.
 define('MEL_FW_NEXT_URL_R', 25);
+// From r25 a mark of the uid of a record counts for the record only if it is newer than the record
+// (get_file_mark_time, mel_wh_mark_on); older firmware counts it at any time.
+define('MEL_FW_MARK_NEWER_R', 25);
+// The sub-items of the tab "TV" under its item (rows_menu_config.json, mel_tv_sub_off) work from r24 (seen on the
+// device on r24 and r25); older and an unknown firmware keep them off.
+define('MEL_FW_TV_SUB_MIN_R', 24);
 
 class MelFirmware
 {
