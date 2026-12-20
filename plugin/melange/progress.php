@@ -1,7 +1,8 @@
 <?php
 // The watch state of every card of the history of the Dune (one pass, memory of php_server) for the badges of
 // the tiles of the catalog and the tab "TV" and the text of the line of the info panel (mel_pg_info_text; the line itself:
-// mel_catv_hist_row of view_catalog_info.php). Read only of the history (history.php has the rules); the pairs card ->
+// mel_catv_hist_row of view_catalog_info.php) and our records of the releases (mel_wh_ours_all). Read only of the
+// history (history.php has the rules); the pairs card ->
 // IMDb / TMDB of the tiles: links.php. Needs history.php, links.php (mel_pg_tile_cards), main.php (mel_log, mel_tr,
 // mel_write_file, MEL_SUP_ID, MEL_DUNE_ID), common.php (mel_fw_r), font_w.php (mel_gc_sum), view_catalog.php
 // (MEL_CATV_RATE_PX), view_card.php (mel_oc_day).
@@ -55,6 +56,21 @@ class MelPg
     // What the last line of the log said of an empty state ('no folder', '0 cards'; '': cards), so once.
     /** @var string */
     public static $said = '';
+}
+
+// The accumulators of the one pass over the history for both MelPg::$idx and MelWh::$all (mel_pg_history_read).
+class MelPgScan
+{
+    /** @var array<int|string, int> */
+    public $set = array();
+    /** @var array<string, array<string, int>> */
+    public $own = array();
+    /** @var array{string, array<int|string, int>} */
+    public $ours = array('', array());
+    /** @var array<string, array<string, mixed>> */
+    public $cards = array();
+    /** @var array<string, float> */
+    public $all = array();
 }
 
 // --- The state of the history.
@@ -185,11 +201,38 @@ function mel_pg_index()
     $sig = mel_wh_sig();
     if ($sig !== null && $sig === MelPg::$sig)
         return MelPg::$idx;
-    $set = mel_wh_marked_set();
-    $own = mel_pg_own_marks($set);
-    $acc = mel_wh_find('progress: index', 'mel_pg_visit', array($set, $own));
+    list($idx, ) = mel_pg_history_read($sig, true);
+    mel_pg_say($idx ? '' : '0 cards', sprintf('progress: %d cards, %.0f ms', count($idx), (mel_now() - $now) * 1000));
+    return $idx;
+}
+
+// The history in one pass for the state of the cards (MelPg::$idx) and our records of the releases (MelWh::$all,
+// $last, $lib, $lib_ep; mel_wh_ours_all): the files are read once (mel_wh_find). $sig: the signature mel_wh_sig gave
+// (null: read again next time). $index: the pass is of mel_pg_index (its tag of the log and the count of cards in the
+// line); else of mel_wh_ours_all. -> array($idx, $all).
+/**
+ * @param string|null $sig
+ * @param bool $index
+ * @return array{array<string, MelPgEntry>, array<string, float>}
+ */
+function mel_pg_history_read($sig, $index)
+{
+    $scan = new MelPgScan();
+    $scan->set = mel_wh_marked_set();
+    $scan->own = mel_pg_own_marks($scan->set);
+    $scan->ours = array(MEL_SUP_ID . ':', $scan->set);
+    MelWh::$last_new = array();
+    MelWh::$lib_new = array();
+    MelWh::$lib_ep_new = array();
+    $acc = $index ? mel_wh_find('progress: index', 'mel_pg_visit_cards', $scan) :
+        mel_wh_find('progress', 'mel_wh_ours_visit_all', $scan);
+    // No folder or not readable: no state of the cards (as mel_pg_index), the marks alone too.
+    $dir = is_dir(MEL_WH_PATH) && is_readable(MEL_WH_PATH);
+    /** @var array<string, array<string, mixed>> $cards */
+    $cards = $dir ? ($index ? $acc : $scan->cards) : array();
+    $own = $dir ? $scan->own : array();
     $idx = array();
-    foreach ($acc as $mid => $a)
+    foreach ($cards as $mid => $a)
     {
         $st = $a['st'];
         $last = isset($st['last']) && $st['last'] instanceof stdClass ? $st['last'] : null;
@@ -208,18 +251,80 @@ function mel_pg_index()
         $st['prog'] = mel_wh_series_fill($st['prog'], $marks);
         $idx[$mid]['series'] = $st;
     }
-    foreach (mel_wh_marked_set('watched_movies.txt') as $mid => $ts)
+    if ($dir)
     {
-        $mid = strval($mid);
-        if (!isset($idx[$mid]))
-            $idx[$mid] = array('w' => null, 'end' => 0, 'seen' => false, 'movie_mark' => true, 'series' => null, 'ep' => null);
-        else
-            $idx[$mid]['movie_mark'] = true;
+        foreach (mel_wh_marked_set('watched_movies.txt') as $mid => $ts)
+        {
+            $mid = strval($mid);
+            if (!isset($idx[$mid]))
+                $idx[$mid] = array('w' => null, 'end' => 0, 'seen' => false, 'movie_mark' => true, 'series' => null, 'ep' => null);
+            else
+                $idx[$mid]['movie_mark'] = true;
+        }
     }
+    /** @var array<string, float> $all */
+    $all = $index ? $scan->all : $acc;
+    MelWh::$sig = $sig;
+    MelWh::$all = $all;
+    MelWh::$last = MelWh::$last_new;
+    MelWh::$last_new = array();
+    MelWh::$lib = MelWh::$lib_new;
+    MelWh::$lib_new = array();
+    MelWh::$lib_ep = MelWh::$lib_ep_new;
+    MelWh::$lib_ep_new = array();
     MelPg::$sig = $sig;
     MelPg::$idx = $idx;
-    mel_pg_say($idx ? '' : '0 cards', sprintf('progress: %d cards, %.0f ms', count($idx), (mel_now() - $now) * 1000));
-    return $idx;
+    return array($idx, $all);
+}
+
+// Our records (uid "aio:..."): uid => share of its latest record, 0 without
+// progress, 1 once watched (by position or marked). Read again only when the
+// history files change, in the same pass as the state of the cards (mel_pg_history_read).
+/**
+ * @return array<string, float>
+ */
+function mel_wh_ours_all()
+{
+    $t = microtime(true);
+    $sig = mel_wh_sig();
+    if ($sig !== null && $sig === MelWh::$sig)
+    {
+        mel_log(sprintf('progress: cache hit, %d releases, %.0f ms', count(MelWh::$all), (microtime(true) - $t) * 1000));
+        return MelWh::$all;
+    }
+    list(, $all) = mel_pg_history_read($sig, false);
+    MelPg::$sig_t = mel_now();
+    return $all;
+}
+
+// The history in one pass, the cards its accumulator ($acc of mel_wh_find): the state of the cards (mel_pg_visit)
+// and our records (mel_wh_ours_visit) into $scan->all; $acc: the cards.
+/**
+ * @param mixed $w
+ * @param MelPgScan $scan
+ * @param array<string, array<string, mixed>> $acc
+ * @return bool
+ */
+function mel_pg_visit_cards($w, $scan, &$acc)
+{
+    mel_pg_visit($w, array($scan->set, $scan->own), $acc);
+    mel_wh_ours_visit($w, $scan->ours, $scan->all);
+    return false;
+}
+
+// The history in one pass, our records its accumulator ($acc of mel_wh_find): our records (mel_wh_ours_visit) and
+// the state of the cards (mel_pg_visit) into $scan->cards; $acc: our records.
+/**
+ * @param mixed $w
+ * @param MelPgScan $scan
+ * @param array<string, float> $acc
+ * @return bool
+ */
+function mel_wh_ours_visit_all($w, $scan, &$acc)
+{
+    mel_wh_ours_visit($w, $scan->ours, $acc);
+    mel_pg_visit($w, array($scan->set, $scan->own), $scan->cards);
+    return false;
 }
 
 // The state is old: the next mel_pg_index reads the history again (a mark just made).
