@@ -241,12 +241,14 @@ function mel_px_quiet()
  */
 function mel_px_ping()
 {
-    // A refused connection (no proxy yet) is no warning of the log.
+    // A refused connection (no proxy yet) and a timeout of a hung one are no warnings of the log.
     set_error_handler('mel_px_quiet');
     $fp = fsockopen('127.0.0.1', MEL_PX_PORT, $no, $err, 0.3);
-    restore_error_handler();
     if (!$fp)
+    {
+        restore_error_handler();
         return false;
+    }
     stream_set_timeout($fp, 1);
     fwrite($fp, "GET /ping HTTP/1.0\r\nHost: 127.0.0.1\r\n\r\n");
     // fgets, not stream_get_contents: in PHP 5.3 the latter ignores the stream timeout and waits for the close of a
@@ -262,6 +264,7 @@ function mel_px_ping()
             break;
     }
     fclose($fp);
+    restore_error_handler();
     return strpos($r, 'mel_proxy ok') !== false;
 }
 
@@ -341,7 +344,9 @@ function mel_px_pid($d)
     clearstatcache();
     if ($d === '' || is_link($f) || !is_file($f))
         return 0;
-    $s = trim(strval(@file_get_contents($f, false, null, 0, 32)));
+    set_error_handler('mel_px_quiet');
+    $s = trim(strval(file_get_contents($f, false, null, 0, 32)));
+    restore_error_handler();
     return preg_match('~^[1-9][0-9]{0,6}\z~', $s) ? intval($s) : 0;
 }
 
@@ -351,13 +356,17 @@ function mel_px_pid($d)
  * @param int $pid
  * @param string $d
  * @return bool
+ * @phpstan-impure
  */
 function mel_px_pid_is_proxy($pid, $d)
 {
     if ($pid <= 1 || $d === '')
         return false;
     $f = "/proc/$pid/cmdline";
-    $s = is_file($f) ? @file_get_contents($f) : false;
+    // The process may end between is_file and the read: no warning of the handler (it is read again in mel_px_stop).
+    set_error_handler('mel_px_quiet');
+    $s = is_file($f) ? file_get_contents($f) : false;
+    restore_error_handler();
     return is_string($s) && strpos($s, rtrim($d, '/') . '/' . MEL_PX_BIN) !== false;
 }
 
