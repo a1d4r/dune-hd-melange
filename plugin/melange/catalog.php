@@ -401,7 +401,9 @@ function mel_cat_tabs()
 // The name of a row without the type its tab ($tab: mel_cat_row_tab) already says:
 // "Боевик: фильмы" -> "Боевик", "Фильмы в тренде" -> "В тренде", "2025: фильмы" -> "2025 год".
 // The first letter capital after a cut. Nothing left: the name as it is. A short name stays
-// as it is (the copy of the manifest keeps them). The words are of the shared config in
+// as it is (the copy of the manifest keeps the short names: the rule may be tightened at
+// once, to loosen it the manifest is taken anew - MEL_CAT_MANIFEST_FRESH - or the copies
+// are dropped by a raise of MEL_CAT_CACHE_V). The words are of the shared config in
 // Russian: with another manifest the rule finds nothing and leaves the names.
 /**
  * @param string $name
@@ -1107,6 +1109,17 @@ function mel_cat_expired($st)
 {
     $now = time();
     return $st['t0'] > 0 && ($now < $st['t0'] || $now - $st['t0'] >= MEL_CAT_STATE_TTL);
+}
+
+// Listing $st past MEL_CAT_STATE_TTL with no fresh copy of its first page: its next mel_cat_more begins it anew from
+// skip=0 with a request (a fresh copy of the first page is taken without one).
+/**
+ * @param MelCatState $st
+ * @return bool
+ */
+function mel_cat_anew($st)
+{
+    return mel_cat_expired($st) && !mel_cat_is_fresh(mel_cat_page_cached($st['row'], 0));
 }
 
 // The cached copy of a page -> array(t, n, tiles) or null.

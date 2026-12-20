@@ -162,7 +162,7 @@ function mel_pk_view($rid)
     return $job && $job['rid'] === $rid && $job['frames'] ? mel_pk_frames($v) : $v;
 }
 
-// View $v with the frames of the next page after its tiles: MEL_PK_PAGE items "~<i>" not in cat (mel_cv_tile).
+// View $v with the frames of the next page after its tiles: MEL_PK_PAGE items mel_cv_frame (not in cat, mel_cv_tile).
 /**
  * @param MelCollView $v
  * @return MelCollView
@@ -170,18 +170,8 @@ function mel_pk_view($rid)
 function mel_pk_frames($v)
 {
     for ($i = 0; $i < MEL_PK_PAGE; $i++)
-        $v['items'][] = "~$i";
+        $v['items'][] = mel_cv_frame($i);
     return $v;
-}
-
-// $id is that of a frame (mel_pk_frames).
-/**
- * @param string $id
- * @return bool
- */
-function mel_pk_is_frame($id)
-{
-    return substr($id, 0, 1) === '~';
 }
 
 // The tiles of the listing $rid loaded (no frames).
@@ -309,21 +299,21 @@ function mel_pk_label($f, $o, $lang)
  */
 function mel_pk_chips($ps, $lang)
 {
-    $o = mel_pick_opts();
+    $f = mel_pick_field_opts($ps);
     $out = array();
-    foreach (array('g' => mel_pick_genres(mel_pick_addr($ps['type'])), 'y' => mel_pick_y_up($ps['y']), 'r' => $o['r'],
-        'c' => $o['c']) as $f => $opts)
+    foreach (array('g', 'y', 'r', 'c') as $k)
     {
-        $on = array_map('strval', is_array($ps[$f]) ? $ps[$f] : array($ps[$f]));
+        $opts = $k === 'y' ? (is_array($ps['y']) ? array_reverse($f['y'][0]) : array()) : $f[$k][0];
+        $on = array_map('strval', is_array($ps[$k]) ? $ps[$k] : array($ps[$k]));
         $l = array();
         foreach ($opts as $x)
         {
             if (in_array(strval($x), $on, true))
-                $l[] = mel_pk_label($f, strval($x), $lang);
+                $l[] = mel_pk_label($k, strval($x), $lang);
         }
-        $s = $f === 'r' ? str_replace('{v}', implode(', ', $l), mel_tr($lang, 'pick_chip_r')) : implode(', ', $l);
+        $s = $k === 'r' ? str_replace('{v}', implode(', ', $l), mel_tr($lang, 'pick_chip_r')) : implode(', ', $l);
         if ($l)
-            $out[] = array('id' => "chip:$f", 'label' => MelKit::cut($s, MEL_K_PX_BTN_SM, '', MEL_K_WALL_CHIP_TEXT_W),
+            $out[] = array('id' => "chip:$k", 'label' => MelKit::cut($s, MEL_K_PX_BTN_SM, '', MEL_K_WALL_CHIP_TEXT_W),
                 'icon' => '', 'line' => true);
     }
     return $out;
@@ -841,7 +831,7 @@ function mel_pk_old_why($sent, $p, $raw, $ps, $rid, $v, $busy = false)
     if (!isset(MelCat::$lists[$rid]))
         return 'no listing';
     $id = mel_pk_id($v, $p[0]);
-    return $id === $p[0]['id'] || ($id !== '' && mel_pk_is_frame($p[0]['id'])) ? null : 'another tile';
+    return $id === $p[0]['id'] || ($id !== '' && mel_cv_is_frame($p[0]['id'])) ? null : 'another tile';
 }
 
 // The input $control of screen $in->from: pick_key ($in->k) and pick_menu (POP UP) of its map, with parent_sel_state;

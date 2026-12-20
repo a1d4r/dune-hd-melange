@@ -2328,6 +2328,31 @@ function mel_catv_add(&$list, $res)
         mel_cat_keep_seen($list['st'], $list['tiles']);
 }
 
+// The result $res of mel_cat_more taken into listing $list of $rid: its new tiles in place of the repeats
+// (mel_catv_add), the listing stored page by page (a repeat of a call cancelled is at once). $stale: note the copy of
+// a page ($res['stale']) in the listing, as the wall of a pick does (a row of the catalog does not). -> $res.
+/**
+ * @param MelCatList $list
+ * @param string $rid
+ * @param float $limit
+ * @param int $pages
+ * @param float|null $past
+ * @param array<string, array{int, string, string, bool, float}>|null $ready
+ * @param bool $stale
+ * @param-out MelCatList $list
+ * @return MelCatResult
+ */
+function mel_catv_more(&$list, $rid, $limit, $pages = MEL_CAT_FILTER_PAGES, $past = null, $ready = null,
+    $stale = false)
+{
+    $res = mel_cat_more($list['st'], $limit, $pages, $past, $ready);
+    mel_catv_add($list, $res);
+    if ($stale)
+        $list['stale'] = $list['stale'] || $res['stale'];
+    MelCat::$lists[$rid] = $list;
+    return $res;
+}
+
 // The next pages of the listing $list of $rid, up to $want tiles or its end, within $budget s
 // from $start (less than $min s left: no request; the search of the catalog has its own budget and threshold); the
 // listing goes to memory page by page, so a repeat of a call cancelled is at once. -> '', the error of a page, or
@@ -2349,9 +2374,7 @@ function mel_catv_fill(&$list, $rid, $want, $budget, $start, $min = MEL_CATV_MIN
         $left = $budget - (mel_now() - $start);
         if ($left < $min)
             return 'out of time';
-        $res = mel_cat_more($list['st'], $left);
-        mel_catv_add($list, $res);
-        MelCat::$lists[$rid] = $list;
+        $res = mel_catv_more($list, $rid, $left);
         if ($res['err'] !== '')
             return $res['err'];
     }
