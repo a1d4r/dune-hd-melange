@@ -457,7 +457,7 @@ function mel_gc_src($in)
 // screen replaced, the cursor on the line a list opens on (another source sorts the releases its own way: the one under
 // the cursor would be lower), the group of the tier folded or not as on the screen (rows of the tier only: unfolded);
 // no streams - an empty list; an error - its dialog, the screen, the state and the settings
-// of the operation kept (mel_op_apply), the reasons of its error streams, when shown (mel_errors_shown), with the list
+// of the operation kept (mel_op_apply), the reasons of its error streams, when shown (its lines), with the list
 // (src_errors: of this error alone, those of one before gone) for $errs - the action of "Ошибки аддонов" of that
 // dialog (null: no such button; how many reasons make the button: mel_gc_src_dialog alone).
 /**
@@ -491,20 +491,20 @@ function mel_src_releases($st, $id, $tag, $title, $sel_state, $errs = null)
     else
     {
         $errors = isset($r['errors']) ? $r['errors'] : mel_no_errors();
-        if ($r['error'] === 'err_no_streams' && !$errors['lines'])
+        $key = mel_reply_key($r);
+        if ($key === 'err_no_streams')
             $r = array('st' => mel_gc_put_cursor(mel_list_state($st['movie'], $st['s'], $st['e'], array(), $st['lang'],
                 $errors), 0, null), 'sel' => 0, 'by' => 'no streams');
         else
         {
             mel_log(sprintf('%s failed: %s, %.2f s, the screen kept', $tag,
                 $r['error'] === 'err_no_streams' ? 'error streams only' : $r['error'], microtime(true) - Mel::$t0));
-            if ($r['error'] === 'err_no_streams')
-                $r['error'] = 'err_sources_failed';
+            $r['error'] = $key;
             mel_op_apply($old);
             if (Mel::$state)
             {
                 unset(Mel::$state['src_errors']);
-                if ($errs && mel_errors_shown($errors))
+                if ($errs && $errors['lines'])
                     Mel::$state['src_errors'] = $errors;
             }
             return mel_gc_src_dialog($title, $st['lang'], $r, $errs);

@@ -2262,7 +2262,7 @@ function mel_next($in)
         // The error form: PHPStan widens the union of the two forms.
         /** @var array{error: string, detail: string, lang: string, errors: MelErrors} $res */
         $lang = $res['lang'] !== '' ? $res['lang'] : $lang;
-        return mel_next_failed($lang, mel_se($s, $e), $res['error'] === 'err_no_streams' && $errors['lines'] ? 'err_sources_failed' : $res['error'],
+        return mel_next_failed($lang, mel_se($s, $e), mel_reply_key($res),
             $res['detail'], mel_errors_labels($lang, $errors));
     }
     if (!$none)
@@ -2375,7 +2375,7 @@ function mel_next_pick($in)
             return mel_stop_and(mel_oc_after_stop(mel_error('err_list_expired', ''), ''));
         $res = mel_next_fetch($p[0], $p[1], $p[2]);
         if (isset($res['error']))
-            return mel_stop_and(mel_oc_after_stop(mel_error($res['error'], $res['detail']), $p[0]));
+            return mel_stop_and(mel_oc_after_stop(mel_error(mel_reply_key($res), $res['detail']), $p[0]));
         $st = $res['st'];
     }
     Mel::$next = null;

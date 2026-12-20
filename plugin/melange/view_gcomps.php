@@ -2289,7 +2289,7 @@ function mel_gc_sort_tabs($st, $tt)
 
 // The row of the sort tabs of list $st, mel_gc_lw() wide from its left, $tt its words: the tabs (mel_gc_sort_tabs; a remote
 // with no colour keys: their place kept empty, MEL_K_TAB_H high) at its left; at its right the number of the source
-// errors in amber (mel_errors_shown; the online list has none, its MENU has them) and before it the name of the source
+// errors in amber (its lines; the online list has none, its MENU has them) and before it the name of the source
 // (mel_gc_from) in what the tabs leave; -MEL_K_HINT_GAP- at least between them. The texts on the baseline of the labels
 // of the tabs (their label_base: the tabs the reference of the row). No coordinate: the root of the page sets it
 // (mel_gc_places).
@@ -2303,7 +2303,7 @@ function mel_gc_tabs_row($st, $tt)
     $tabs = mel_gc_color_keys() ? mel_gc_sort_tabs($st, $tt) : null;
     $room = mel_gc_lw() - ($tabs !== null ? $tabs['x1'] - $tabs['x0'] + MEL_K_HINT_GAP : 0);
     $right = array();
-    if (mel_errors_shown($st['errors']))
+    if ($st['errors']['lines'])
     {
         $e = MelKit::text(str_replace('{n}', strval(mel_errors_total($st['errors'])), $tt['errors']),
             MEL_K_PX_SECONDARY, MEL_K_C_WARN);
@@ -2832,7 +2832,7 @@ function mel_gc_actions($st, $row)
     if ($main)
         $list[] = array('id' => 'main', 'label' => mel_tr($lang, 'main_change_menu'), 'icon' => 'k_icon_zap',
             'menu' => mel_gc_main_menu($st, $main[0]));
-    if (mel_errors_shown($st['errors']))
+    if ($st['errors']['lines'])
         $list[] = array('id' => 'errors', 'label' => mel_tr($lang, 'errors_menu'), 'icon' => 'k_icon_triangle-alert',
             'menu' => mel_errors_panel(mel_tr($lang, 'errors_menu'), $lang, $st['errors']));
     $groups = $one ? array($one, $list) : array($list);

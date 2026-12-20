@@ -48,14 +48,16 @@ function mel_errors_total($errors)
     return count($errors['lines']) + $errors['more'];
 }
 
-// The reply has reasons: they are shown.
+// The error key of a reply of a list: err_no_streams with the reasons of the error streams ->
+// err_sources_failed; any other key as it is.
 /**
- * @param MelErrors $errors
- * @return bool
+ * @param array{error: string, errors?: MelErrors} $res
+ * @return string
  */
-function mel_errors_shown($errors)
+function mel_reply_key($res)
 {
-    return (bool) $errors['lines'];
+    return $res['error'] === 'err_no_streams' && isset($res['errors']) && $res['errors']['lines'] ?
+        'err_sources_failed' : $res['error'];
 }
 
 // The reasons as a submenu of the side panel «$title» (the item "Ошибки аддонов" of the list of releases, "Ошибки
@@ -82,7 +84,7 @@ function mel_errors_panel($title, $lang, $errors)
  */
 function mel_errors_only_dialog($lang, $res)
 {
-    return $res['error'] === 'err_no_streams' && isset($res['errors']) && mel_errors_shown($res['errors']) ?
+    return isset($res['errors']) && $res['errors']['lines'] && mel_reply_key($res) === 'err_sources_failed' ?
         mel_errors_dialog(mel_tr($lang, 'errors_title'), $lang, $res['errors']) : null;
 }
 
@@ -103,7 +105,7 @@ function mel_errors_rows($lang, $errors, $max)
 }
 
 // The reasons as labels of a dialog of a lazy episode: its
-// buttons stay in view. Cut to the same text -> one.
+// buttons stay in view. Equal ones by the whole reason, not by the cut label.
 /**
  * @param string $lang
  * @param MelErrors $errors
@@ -111,13 +113,10 @@ function mel_errors_rows($lang, $errors, $max)
  */
 function mel_errors_labels($lang, $errors)
 {
-    if (!mel_errors_shown($errors))
-        return array();
-    $lines = array();
-    foreach ($errors['lines'] as $line)
-        $lines[] = mel_error_cut($line, MEL_ERROR_LABEL);
-    $errors['lines'] = array_values(array_unique($lines));
-    return mel_errors_rows($lang, $errors, MEL_ERRORS_LABELS);
+    $cut = array();
+    foreach (array_unique($errors['lines']) as $line)
+        $cut[] = mel_error_cut($line, MEL_ERROR_LABEL);
+    return mel_errors_rows($lang, array('lines' => $cut, 'more' => $errors['more']), MEL_ERRORS_LABELS);
 }
 
 // The reason of error stream $st (its streamData $sd), one line: "name: reason",

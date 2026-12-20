@@ -650,7 +650,7 @@ function mel_lpv_play_action($in, $mv, $lang, $s, $e, $r, $lpk, $online, $back =
  */
 function mel_lpv_no_releases($mv, $s, $e, $lang, $res, $scr = null)
 {
-    if ($res['error'] !== 'err_no_streams' || (isset($res['errors']) && $res['errors']['lines']))
+    if (mel_reply_key($res) !== 'err_no_streams')
         return null;
     $on = mel_lpv_on($mv, $s, $e);
     if (!$on && $scr && Mel::$settings['lp'] === '')
