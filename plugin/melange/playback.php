@@ -341,9 +341,11 @@ function mel_play($st, $r, $pos, $ts = null, $lazy = false, $pre = null, $from =
             if ($q === $s && $i === $e)
                 $ndx = $n;
             // The lazy items of the playlist: the URL may come in the reply (mel_lazy_url). A season of the playlist
-            // not whole in the pack ($q not the start season: none of it in $others, or fewer episodes than its
-            // season_numbers): its item opens a new playlist of that season, the old way.
-            $new = $q !== $s && (!isset($others[$q]) || !isset($seasons[$q]) || count($others[$q]) < $seasons[$q]);
+            // not whole in the pack ($q not the start season: none of it in $others, or by season_numbers some
+            // episode 1..N is not among the ones of $others; no sign of a season not in season_numbers): its item
+            // opens a new playlist of that season, the old way.
+            $new = $q !== $s && (!isset($others[$q]) ||
+                (isset($seasons[$q]) && $seasons[$q] > 0 && array_diff(range(1, $seasons[$q]), array_keys($others[$q]))));
             $series[] = $q === $s && $i === $e ? $ser : (isset($urls[$q][$i]) ?
                 mel_vod_item($mv, $q, $i, mel_ts_player_url($urls[$q][$i], $auth), $rel, $list) :
                 mel_lazy_series($mv, $q, $i, $rel, $list, $mode, $new));
