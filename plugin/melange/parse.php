@@ -26,7 +26,13 @@ define('MEL_RELEASE_URL_MAX', 2048);
  */
 function mel_cut($s, $max)
 {
-    return mb_strlen($s, 'UTF-8') > $max ? mb_substr($s, 0, $max, 'UTF-8') . '...' : $s;
+    $n = mb_strlen($s, 'UTF-8');
+    if ($n <= $max)
+        return $s;
+    // Already cut with "..." (a tile read back from a cache, a space before the dots in an older one): the same, no space.
+    if ($n <= $max + 3 && substr($s, -3) === '...')
+        return rtrim(mb_substr($s, 0, $n - 3, 'UTF-8')) . '...';
+    return rtrim(mb_substr($s, 0, $max, 'UTF-8')) . '...';
 }
 
 // $line, at most $max characters, its ellipsis included.
@@ -43,8 +49,9 @@ function mel_error_cut($line, $max)
 // Characters of a line of a dialog 1100 px wide: the shell cuts a longer one
 // in the middle (~65 fit, seen on the device 08.10.2026).
 define('MEL_DIALOG_LINE', 60);
-// Its width in thousandths of the font size (the advances of font_w.php; mel_gc_w at 1000 px): 29405 fit, 29964 cut
-// (device 08.10.2026).
+// Its width: the sum of the advances of font_w.php in thousandths of the font size, no MEL_GC_W_MARGIN (mel_dialog_fit
+// adds mel_gc_glyph alone; mel_gc_w counts the same with the margin and cuts a title about 3 % earlier): 29405 fit,
+// 29964 cut (device 08.10.2026).
 define('MEL_DIALOG_LINE_W', 29000);
 // The same of the label of a button 500 px wide of that dialog (mel_dialog): by the share of the widths, 500 of
 // 1100, not seen on the device.
@@ -246,7 +253,8 @@ function mel_lang_code($name)
     return strtoupper(substr(preg_replace('/[^A-Za-z]/', '', $name), 0, 3));
 }
 
-// The codes of mel_lang_code() that are no language: MULTI, DUAL, DUB, ORIG.
+// The codes of mel_lang_code() that are no language: MULTI, DUAL, DUB, ORIG, in the order of seniority
+// (mel_gc_service_word takes the first of them in 'langs').
 /**
  * @return array<string, true>
  */
