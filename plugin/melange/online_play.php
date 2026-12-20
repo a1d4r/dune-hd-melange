@@ -402,7 +402,7 @@ function mel_lpv_app($in, $st)
 // --- The lazy episodes of a playlist of a season (mel_lpv_ep_play).
 
 // get_vod_stream_url of lazy episode $pb "lampac_next:<dune id>:<s>:<e>:<key>[:<id of the profile of Lampac>]"
-// (mel_lazy_action of playback.php; no id: a playlist of before v2 - the main pair) -> error_action:
+// (mel_lazy_action of playback_lazy.php; no id: a playlist of before v2 - the main pair) -> error_action:
 // handle_user_input lp_next (mel_lpv_next), as mel_next; the episode is that of $pb, whatever item of the playlist
 // the player is on (plugin_vod_series_ndx). A bad one: the error. $here: the caller runs lp_next itself (mel_lazy_url).
 /**
