@@ -2,7 +2,7 @@
 
 **English version**
 
-## Unreleased
+## 0.85.0 — 20.12.2026
 - Fixed: when you started a release of an episode from the release list of a series with files on the disk, Melange could continue it from the place of another episode. A native library record of a file was matched by the episode number written in the record instead of the file's episode; now the file's episode is used, as on the disk.
 - Fixed: on firmware r24 and older, if a release was marked as watched and then watched again, Melange started other releases of that episode or movie from the last position instead of the beginning. Now a marked release counts as watched, as in the Dune's own player.
 - When text on a Melange screen does not fit and is cut with "…", a "_", "-" or "/" no longer stays before the ellipsis.
@@ -547,7 +547,7 @@ First public release. What it does:
 
 **Russian version**
 
-## Не выпущено
+## 0.85.0 — 20.12.2026
 - Исправлено: при запуске раздачи серии из списка раздач сериала с файлами на диске Melange мог продолжить её с места другой серии. Родная запись медиатеки о файле сопоставлялась по номеру серии, записанному в записи, а не по серии файла; теперь берётся серия файла, как на диске.
 - Исправлено: на прошивке r24 и более старых, если раздачу отметили просмотренной, а потом пересмотрели, Melange запускал другие раздачи этой серии или фильма с последней позиции вместо начала. Теперь отмеченная раздача считается просмотренной, как в родном плеере Дюны.
 - Если текст на экране Melange не помещается и обрезается многоточием, перед «…» больше не остаются «_», «-» и «/».
