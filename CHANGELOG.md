@@ -5,6 +5,10 @@
 ## Unreleased
 - Online update: Melange now offers a new version the first time you open it after the release. Before, the offer could come up to a day later.
 - Wherever Melange cuts long text (the release fields "Languages", "Subtitles" and "Trackers" in "Details", voice-over, a person's biography, row and episode names, window messages), no space remains before "...".
+- Fixed: on the settings page, if you chose another service in "Main Debrid", saved, then chose the first one again and saved once more, the second service came back after the page reloaded. Now your last choice is saved.
+- Fixed: the settings page reported success when something was not written on the Dune. If the AIOStreams server took the config but the Debrid key was not written, the first line now says "Melange settings are saved on the Dune, except the Debrid key" ("except the Debrid keys" for two keys). If "Main Debrid" was not written, the field shows "Not saved: write error on the Dune", and pressing "Save" again writes it once more.
+- Fixed: if you went from the Lampac online list to "Own config", sorted the releases and came back to Lampac within 30 seconds, Melange searched again. Now the previous Lampac list opens at once, at the same place.
+- Fixed: in the release list, a line that joins copies of one file from different releases (one cached on Real-Debrid, another on TorBox) still started through the old service after you changed the main Debrid in the list menu, until you reopened the list. Now it starts through the new main Debrid right away.
 
 ## 0.85.0 — 20.12.2026
 - Fixed: when you started a release of an episode from the release list of a series with files on the disk, Melange could continue it from the place of another episode. A native library record of a file was matched by the episode number written in the record instead of the file's episode; now the file's episode is used, as on the disk.
@@ -554,6 +558,10 @@ First public release. What it does:
 ## Не выпущено
 - Онлайн-обновление: Melange теперь предлагает новую версию при первом входе после её выхода. Раньше предложение могло прийти только через сутки.
 - Везде, где Melange обрезает длинный текст (поля раздачи «Языки», «Субтитры» и «Трекеры» в «Сведениях», озвучка, биография персоны, названия рядов и серий, сообщения окон), перед «...» пробела не остаётся.
+- Исправлено: если на странице настроек выбрать в «Основном Debrid» другой сервис, сохранить, затем вернуть прежний и снова сохранить, после перезагрузки страницы оставался второй сервис. Теперь сохраняется последний выбор.
+- Исправлено: страница настроек сообщала об успехе, даже когда на Дюне что-то не записалось. Если сервер AIOStreams принял конфиг, а ключ Debrid не записался, первая строка теперь говорит «Настройки Melange сохранены на Дюне, кроме ключа Debrid» (для двух ключей «кроме ключей Debrid»). Если не записался «Основной Debrid», у поля стоит ошибка «Не сохранено: ошибка записи на Дюне», и повторное «Сохранить» записывает его снова.
+- Исправлено: если из онлайн-списка Lampac перейти в «Свой конфиг», отсортировать раздачи и вернуться в Lampac в течение 30 секунд, Melange снова запускал поиск. Теперь сразу открывается прежний список Lampac на том же месте.
+- Исправлено: в списке раздач строка, где собраны копии одного файла из разных раздач (одна в кэше Real-Debrid, другая в кэше TorBox), после смены основного Debrid в меню списка запускалась через прежний сервис, пока список не открыть заново. Теперь она сразу запускается через новый основной Debrid.
 
 ## 0.85.0 — 20.12.2026
 - Исправлено: при запуске раздачи серии из списка раздач сериала с файлами на диске Melange мог продолжить её с места другой серии. Родная запись медиатеки о файле сопоставлялась по номеру серии, записанному в записи, а не по серии файла; теперь берётся серия файла, как на диске.
