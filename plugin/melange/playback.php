@@ -66,8 +66,9 @@ function mel_ser_name($mv, $s, $e, $list)
 }
 
 // description of vod_info, for INFO of the player (as Online movies): a line
-// of the release - video (resolution, picture), audio, size, voices, as the
-// card of the list says them, empty parts left out. No annotation of the card.
+// of the release - video (shorter than the card's video: resolution and picture
+// only, not AI, quality or tags), audio, size, voices, empty parts left out.
+// No annotation of the card.
 /**
  * @param MelRow $r
  * @param string $lang
@@ -326,7 +327,8 @@ function mel_play($st, $r, $pos, $ts = null, $lazy = false, $pre = null, $from =
     if ($e > 0)
     {
         // A stream to read only when it is a file: the CDN of Debrid or TorrServer, its URL with &play (else no stream).
-        $mk = mel_markers($mv['imdb'], $s, $e, mel_row_duration($r), $ts || $ready ? $url : '', $auth);
+        $mk = mel_markers($mv['imdb'], $s, $e, mel_row_duration($r), $ts || $ready ? $url : '', $auth,
+            mel_st_file($r['raw']));
         if ($mk)
             $ser[PluginVodSeriesInfo::markers] = $mk;
         mel_cw_note($ser, $mk, $mv['dune_id'], $s, $e);
@@ -438,6 +440,7 @@ function mel_place($st, $key)
 // close_dialog_and_run, a button of a dialog) runs after the built-in pf_check, as the card of the
 // Dune does before a supplier (movie_screen.php of shell_ext r22 and r24): plugin_name ours, no
 // error_action. Else (r25 and on, an unknown firmware, an API without run_builtin) $a as it is.
+// One line of the log per reply with a vod_play in it, not per vod_play (a dialog has several).
 // Here and not in mel_play/mel_ct_clip: their callers look at the vod_play itself.
 /**
  * @param mixed $a
@@ -446,8 +449,12 @@ function mel_place($st, $key)
 function mel_pf_check($a)
 {
     $r = mel_fw_r();
-    return is_array($a) && $r > 0 && $r <= MEL_FW_PF_CHECK_MAX_R && class_exists('RunBuiltinActionData') ?
-        mel_pf_wrap($a) : $a;
+    if (!is_array($a) || $r <= 0 || $r > MEL_FW_PF_CHECK_MAX_R || !class_exists('RunBuiltinActionData'))
+        return $a;
+    $w = mel_pf_wrap($a);
+    if ($w !== $a)
+        mel_log('play: pf_check (r' . $r . ')');
+    return $w;
 }
 
 /**
@@ -458,7 +465,6 @@ function mel_pf_wrap($a)
 {
     if (isset($a[GuiAction::handler_string_id]) && $a[GuiAction::handler_string_id] === PLUGIN_VOD_PLAY_ACTION_ID)
     {
-        mel_log('play: pf_check (r' . mel_fw_r() . ')');
         return array(
             GuiAction::handler_string_id => RUN_BUILTIN_ACTION_ID,
             GuiAction::data => array(
@@ -470,7 +476,12 @@ function mel_pf_wrap($a)
     foreach ($a as $k => $v)
     {
         if (is_array($v))
-            $a[$k] = mel_pf_wrap($v);
+        {
+            $w = mel_pf_wrap($v);
+            // A part with no vod_play is kept as it is, not assigned again (big replies on every input).
+            if ($w !== $v)
+                $a[$k] = $w;
+        }
     }
     return $a;
 }
