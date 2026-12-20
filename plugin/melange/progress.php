@@ -1,7 +1,8 @@
 <?php
 // The watch state of every card of the history of the Dune (one pass, memory of php_server) for the badges of
 // the tiles of the catalog and the tab "TV" and the text of the line of the info panel (mel_pg_info_text; the line itself:
-// mel_catv_hist_row of view_catalog_info.php). Read only of the history (history.php has the rules); the pairs card ->
+// mel_catv_hist_row of view_catalog_info.php) and our records of the releases (mel_wh_ours_all). Read only of the
+// history (history.php has the rules); the pairs card ->
 // IMDb / TMDB of the tiles: links.php. Needs history.php, links.php (mel_pg_tile_cards), main.php (mel_log, mel_tr,
 // mel_write_file, MEL_SUP_ID, MEL_DUNE_ID), common.php (mel_fw_r), font_w.php (mel_gc_sum), view_catalog.php
 // (MEL_CATV_RATE_PX), view_card.php (mel_oc_day).
@@ -274,6 +275,26 @@ function mel_pg_history_read($sig, $index)
     MelPg::$sig = $sig;
     MelPg::$idx = $idx;
     return array($idx, $all);
+}
+
+// Our records (uid "aio:..."): uid => share of its latest record, 0 without
+// progress, 1 once watched (by position or marked). Read again only when the
+// history files change, in the same pass as the state of the cards (mel_pg_history_read).
+/**
+ * @return array<string, float>
+ */
+function mel_wh_ours_all()
+{
+    $t = microtime(true);
+    $sig = mel_wh_sig();
+    if ($sig !== null && $sig === MelWh::$sig)
+    {
+        mel_log(sprintf('progress: cache hit, %d releases, %.0f ms', count(MelWh::$all), (microtime(true) - $t) * 1000));
+        return MelWh::$all;
+    }
+    list(, $all) = mel_pg_history_read($sig, false);
+    MelPg::$sig_t = mel_now();
+    return $all;
 }
 
 // The history in one pass, the cards its accumulator ($acc of mel_wh_find): the state of the cards (mel_pg_visit)
