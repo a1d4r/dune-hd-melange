@@ -1210,20 +1210,18 @@ function mel_http_reply_of($code, $connected, $fail, $sink)
     return array($code, $err !== '' || $sink->over ? '' : $sink->body, $err, $connected);
 }
 
-// One GET of $url in a process of its own (bg/pick_get.php: the next page of «Что посмотреть», pick.php), as mel_http_get
-// of the plugin asks it (mel_http_opts: the timeouts $connect, $total, $max bytes of the body at most; no mark of the
-// DNS: that is of php_server), its reply to file $path: a line of JSON (v 2, code, err: as mel_http_reply_of - the curl
-// error as "curl <errno>: <text>", MEL_HTTP_TOO_BIG of a 200 past $max, '' none; connected, s it took), then the body
-// ('' with an err or past $max). Written to $path.part, then renamed (whole for php_server). -> written.
+// One GET of $url by a process of php_server: the options of mel_http_opts (the timeouts $connect, $total, $max bytes
+// of the body at most; no mark of the DNS) -> array(HTTP code, body, err, connected, s it took) as a reply of
+// mel_http_get_req (err as mel_http_reply_of: the curl error as "curl <errno>: <text>", MEL_HTTP_TOO_BIG of a 200 past
+// $max, '' none; the body '' with an err or past $max).
 /**
  * @param string $url
  * @param float|int $connect
  * @param float|int $total
  * @param int $max
- * @param string $path
- * @return bool
+ * @return array{int, string, string, bool, float}
  */
-function mel_net_get_file($url, $connect, $total, $max, $path)
+function mel_net_get_reply($url, $connect, $total, $max)
 {
     $t = microtime(true);
     $sink = new MelHttpSink($max);
@@ -1237,8 +1235,26 @@ function mel_net_get_file($url, $connect, $total, $max, $path)
         $fail, $sink);
     curl_close($ch);
     unset($sink);
-    $head = json_encode(array('v' => 2, 'code' => $r[0], 'err' => $r[2], 'connected' => $r[3],
-        's' => round(microtime(true) - $t, 3)));
+    return array($r[0], $r[1], $r[2], $r[3], round(microtime(true) - $t, 3));
+}
+
+// One GET of $url in a process of its own (bg/pick_get.php: the next page of «Что посмотреть», pick.php), as mel_http_get
+// of the plugin asks it (mel_net_get_reply), its reply to file $path: a line of JSON (v 2, code, err: as
+// mel_http_reply_of - the curl error as "curl <errno>: <text>", MEL_HTTP_TOO_BIG of a 200 past $max, '' none; connected,
+// s it took), then the body ('' with an err or past $max). Written to $path.part, then renamed (whole for php_server).
+// -> written.
+/**
+ * @param string $url
+ * @param float|int $connect
+ * @param float|int $total
+ * @param int $max
+ * @param string $path
+ * @return bool
+ */
+function mel_net_get_file($url, $connect, $total, $max, $path)
+{
+    $r = mel_net_get_reply($url, $connect, $total, $max);
+    $head = json_encode(array('v' => 2, 'code' => $r[0], 'err' => $r[2], 'connected' => $r[3], 's' => $r[4]));
     $data = $head . "\n" . $r[1];
     unset($r);
     $ok = is_string($head) && @file_put_contents("$path.part", $data) === strlen($data) && rename("$path.part", $path);

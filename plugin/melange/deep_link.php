@@ -501,7 +501,8 @@ function mel_dl_person($q)
 }
 
 // to=search: the search screen "srch:<id>" of the catalog (view_search.php, mel_srch_open) with the text q if given:
-// its synchronous search at once, no pause; without q the empty screen.
+// the search starts at once (mel_srch_launch: the cache, the background job or synchronously with no background), no
+// pause; without q the empty screen.
 /**
  * @param MelDlLink $q
  * @return MelAction

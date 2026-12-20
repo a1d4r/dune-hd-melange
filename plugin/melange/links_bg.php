@@ -258,7 +258,31 @@ function mel_pg_bg_cmd($bin = MEL_PG_BG_BIN, $kill = MEL_PG_BG_KILL_S)
 {
     return 'X=Y ' . (is_file("$bin/nice") ? "$bin/nice -n 19 " : '') .
         (is_file("$bin/timeout") ? "$bin/timeout -s KILL " . $kill . ' ' : '') .
-        '"$MEL_BG_PHP" -q -c "$MEL_BG_INI" "$MEL_BG_SCRIPT" >>"$MEL_BG_OUT" 2>&1 </dev/null &';
+        '"$MEL_BG_PHP" -q -c "$MEL_BG_INI" "$MEL_BG_SCRIPT" >>"${MEL_BG_OUT:-/dev/null}" 2>&1 </dev/null &';
+}
+
+// The environment of a job of php-cgi in the background (bg/pick_get.php, bg/search_get.php): the paths of php-cgi, its
+// folder and the script, nice, the timeouts of mel_cat_req, the reply file $res and, when kept ($out not ''), the file of
+// the output of php-cgi and timeout (else /dev/null of the command), on top of the request of the job $req (name =>
+// value, the URLs): in the environment only, not in the command line.
+/**
+ * @param string $script
+ * @param string $res
+ * @param float|int $connect
+ * @param float|int $total
+ * @param int $max
+ * @param array<string, string> $req
+ * @param string $out
+ * @return array<string, string>
+ */
+function mel_pg_bg_env($script, $res, $connect, $total, $max, $req = array(), $out = '')
+{
+    $env = $req + array('MEL_BG_CONNECT' => strval($connect), 'MEL_BG_TOTAL' => strval($total),
+        'MEL_BG_MAX' => strval($max), 'MEL_BG_RES' => $res, 'MEL_BG_NICE' => is_file(MEL_PG_BG_BIN . '/nice') ? '1' : '0',
+        'MEL_BG_PHP' => MEL_PG_BG_PHP, 'MEL_BG_INI' => MEL_PG_BG_DIR, 'MEL_BG_SCRIPT' => MEL_PG_BG_DIR . '/' . $script);
+    if ($out !== '')
+        $env['MEL_BG_OUT'] = $out;
+    return $env;
 }
 
 // The pass of the queue $q (mel_pg_lib_queue) started: the files of the last one out (its output too), the job written

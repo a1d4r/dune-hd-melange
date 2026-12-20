@@ -614,10 +614,8 @@ function mel_pick_bg_start($url, $rid, $cut = 0, $rep = 0)
     $file = "$tmp/" . MEL_PICK_BG_RES . getmypid() . '_' . ++MelPickBg::$gen;
     $path = mel_cat_page_path($st['row'], $st['skip']);
     $q = mel_cat_req($path, MEL_CATV_GRID_S, MEL_CAT_MAX_BYTES);
-    $env = array('MEL_BG_URL' => $q[0], 'MEL_BG_CONNECT' => strval($q[1]), 'MEL_BG_TOTAL' => strval($q[2]),
-        'MEL_BG_MAX' => strval($q[3]), 'MEL_BG_RES' => $file, 'MEL_BG_NICE' => is_file(MEL_PG_BG_BIN . '/nice') ? '1' : '0',
-        'MEL_BG_PHP' => MEL_PG_BG_PHP, 'MEL_BG_INI' => MEL_PG_BG_DIR, 'MEL_BG_SCRIPT' => MEL_PG_BG_DIR . '/' . MEL_PICK_BG_SCRIPT,
-        'MEL_BG_OUT' => "$tmp/" . MEL_PICK_BG_OUT);
+    $env = mel_pg_bg_env(MEL_PICK_BG_SCRIPT, $file, $q[1], $q[2], $q[3], array('MEL_BG_URL' => $q[0]),
+        "$tmp/" . MEL_PICK_BG_OUT);
     $rc = mel_pg_bg_exec($env, MEL_PICK_BG_KILL_S);
     if ($rc !== 0)
     {

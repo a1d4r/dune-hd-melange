@@ -43,22 +43,11 @@ if ($res !== null)
 }
 else
 {
-    // No curl_multi or it failed: one by one (as mel_http_get of main.php, whose functions are not here).
+    // No curl_multi or it failed: one by one (mel_net_get_reply of net.php).
     foreach ($urls as $type => $url)
     {
-        $t = microtime(true);
-        $sink = $sinks[$type];
-        $ch = curl_init($url);
-        if (!curl_setopt_array($ch, mel_http_opts($connect, $total, $sink)))
-            $fail = 'curl options refused';
-        else
-            $fail = curl_exec($ch) === false ? 'curl ' . curl_errno($ch) . ': ' . curl_error($ch) : '';
-        $code = intval(curl_getinfo($ch, CURLINFO_HTTP_CODE));
-        $connected = curl_getinfo($ch, CURLINFO_CONNECT_TIME) > 0;
-        curl_close($ch);
-        $r = mel_http_reply_of($code, $connected, $fail, $sink);
-        $out[$type] = array('code' => $r[0], 'err' => $r[2], 'connected' => $r[3],
-            's' => round(microtime(true) - $t, 3), 'body' => $r[1]);
+        $r = mel_net_get_reply($url, $connect, $total, $max);
+        $out[$type] = array('code' => $r[0], 'err' => $r[2], 'connected' => $r[3], 's' => $r[4], 'body' => $r[1]);
     }
 }
 $h = array('v' => 1);
