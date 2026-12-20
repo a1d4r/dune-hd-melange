@@ -508,7 +508,7 @@ function mel_dl_person($q)
  */
 function mel_dl_search($q)
 {
-    return mel_srch_open(mel_catv_main_url('movie'), $q['q']);
+    return mel_srch_open($q['q']);
 }
 
 // to=tab: the main screen of the catalog at tab $q['tab'], the focus on the tab (as a switch of the tab).

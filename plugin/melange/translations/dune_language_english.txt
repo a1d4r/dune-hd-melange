@@ -837,6 +837,6 @@ srch_placeholder = Movie or TV series
 srch_voice = Voice — microphone button
 srch_kb_lat = ABC
 srch_kb_num = 123
-srch_kb_cyr = АБВ
+srch_kb_cyr = РУС
 srch_key_space = Space
 srch_key_del = Backspace

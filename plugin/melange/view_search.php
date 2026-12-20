@@ -1,11 +1,12 @@
 <?php
 // The search screen of the catalog ("srch:<id>", view_catalog.php): the query line, the own keyboard 3 x 12 (Cyrillic,
 // Latin and digits, layout L2 of the spec), the results under it. Each key press changes the state in memory of
-// php_server (MelSrch, by the id of the screen) and answers invalidate_folders of the screen; the view with a query
-// carries the pause timer (MEL_SRCH_PAUSE_MS, reset_on_keypress: true) and the number of the view in the tick action.
-// A tick of the last view searches synchronously (movie and series, the first pages only, mel_cat_search) and answers
-// invalidate_folders with the rows "Movies" and "Series"; a tick of an older view and a tick with the query already
-// searched do nothing. The query is in no log and no file: the log gets its length and the state only. Background
+// php_server (MelSrch, by the id of the screen) and answers invalidate_folders of the screen; the view whose query is
+// to be searched (or whose old search is to be dropped) carries the pause timer (MEL_SRCH_PAUSE_MS, reset_on_keypress:
+// true) and the number of the view in the tick action. A tick of the last view searches synchronously (movie and
+// series, the first pages only, mel_cat_search) and answers invalidate_folders with the rows "Movies" and "Series"; a
+// tick of an older view and a tick with the query already searched (and its search in memory) do nothing. The query is
+// in no log and no file: the log gets its length and the state only. Background
 // search, cache, "Nothing found", errors and recent queries are the next stages of the spec
 // (knowledge/melange/spec/search-screen.md).
 // Needs view_catalog.php (MelCat, mel_catv_row_defs, mel_catv_invalidate, mel_catv_open_act, mel_catv_pane_r,
@@ -18,6 +19,8 @@
 define('MEL_SRCH_PAUSE_MS', 500);
 // The query length the search starts from (spec decision 8).
 define('MEL_SRCH_MIN', 2);
+// The screens of the search in memory at most: the oldest is dropped with its search (mel_srch_open).
+define('MEL_SRCH_SCREENS', 8);
 
 class MelSrch
 {
@@ -54,8 +57,8 @@ function mel_srch_layouts()
     return $t;
 }
 
-// The label of the switch key to layout $to: the one place of the captions ("ABC", "123", "АБВ"): the key is signed
-// with the layout it opens (spec decision 12, variant L2).
+// The label of the switch key to layout $to: the one place of the captions ("ABC", "123", "РУС"): the key is signed
+// with the layout it opens (spec decisions 12 and 14, variant L2).
 /**
  * @param string $to
  * @param string $lang
@@ -259,14 +262,14 @@ function mel_srch_state($q)
     return array('q' => $q, 'layout' => 'cyr', 'view' => 0, 'sid' => '', 'searched' => '');
 }
 
-// Opens the search screen over screen $from: a new id ("srch:<id>"), a new state; $q the initial query (empty: the
-// empty screen). With $q the search runs at once, synchronously (as the tick of the pause does).
+// Opens the search screen: a new id ("srch:<id>"), a new state; $q the initial query (empty: the empty screen). With
+// $q the search runs at once, synchronously (as the tick of the pause does). At most MEL_SRCH_SCREENS screens stay in
+// memory: the oldest is dropped with its search. -> the action that opens the screen over the current one.
 /**
- * @param string $from
  * @param string $q
  * @return MelAction
  */
-function mel_srch_open($from, $q = '')
+function mel_srch_open($q = '')
 {
     do
     {
@@ -275,6 +278,15 @@ function mel_srch_open($from, $q = '')
     while (isset(MelSrch::$screens[$id]));
     $q = $q === '' ? '' : mel_cat_query($q);
     MelSrch::$screens[$id] = mel_srch_state($q);
+    while (count(MelSrch::$screens) > MEL_SRCH_SCREENS)
+    {
+        reset(MelSrch::$screens);
+        $old = strval(key(MelSrch::$screens));
+        $sid = MelSrch::$screens[$old]['sid'];
+        if ($sid !== '')
+            mel_catv_search_drop($sid);
+        unset(MelSrch::$screens[$old]);
+    }
     $lang = mel_catv_lang();
     mel_log(sprintf('search: open, len %d, layout cyr', mb_strlen($q, 'UTF-8')));
     if ($q !== '')
@@ -345,7 +357,8 @@ function mel_srch_search($id, $lang, $what)
     return count($rids);
 }
 
-// The rows of the results of the state $s: "Movies", "Series" (mel_catv_row_defs, an empty type hidden).
+// The rows of the results of the state $s: "Movies", "Series" (mel_catv_row_defs, an empty type hidden); a query
+// shorter than MEL_SRCH_MIN has none even before the tick of the pause.
 /**
  * @param MelSrchScreen $s
  * @param string $lang
@@ -355,7 +368,7 @@ function mel_srch_result_defs($s, $lang)
 {
     $defs = array();
     $sid = $s['sid'];
-    if ($sid === '' || !isset(MelCat::$searches[$sid]))
+    if (mb_strlen(mel_cat_query($s['q']), 'UTF-8') < MEL_SRCH_MIN || $sid === '' || !isset(MelCat::$searches[$sid]))
         return $defs;
     foreach (MelCat::$searches[$sid] as $rid)
     {
@@ -369,9 +382,31 @@ function mel_srch_result_defs($s, $lang)
     return $defs;
 }
 
-// get_folder_view of screen "srch:<id>": the query line, the three rows of keys, the results under them; the timer
-// of the pause while the query is not empty; sel_state from the shell sent back (the focus stays on the key), else
-// the focus on "A" (k_2_3).
+// The actions of the view of screen $url with the number $view: ENTER on a key or a tile of the results (cat_srch_key),
+// the menu, the info panel, the tick of the pause timer (cat_srch_tick with the number of the view), the egg keys.
+/**
+ * @param string $url
+ * @param int $view
+ * @return array<string, MelAction>
+ */
+function mel_srch_acts($url, $view)
+{
+    $p = array('from' => $url);
+    $info = mel_input('cat_info');
+    $info[GuiAction::data] = null;
+    $tick = mel_input('cat_srch_tick', array('from' => $url, 'view' => strval($view)));
+    $tick[GuiAction::data] = null;
+    return array(
+        GUI_EVENT_KEY_ENTER => mel_input('cat_srch_key', $p, MEL_CARD_DELAY),
+        GUI_EVENT_KEY_POPUP_MENU => mel_input('cat_menu', $p),
+        GUI_EVENT_PLUGIN_ROWS_INFO_UPDATE => $info,
+        GUI_EVENT_TIMER => $tick) + mel_egg_acts();
+}
+
+// get_folder_view of screen "srch:<id>": the query line, the three rows of keys, the results under them; the pause
+// timer while the query is to be searched (or an old search is to be dropped: a short query after a search, or its
+// search gone from MelCat::$searches); sel_state from the shell sent back (the focus stays on the key), else the
+// focus on "A" (k_2_3).
 /**
  * @param string $media_url
  * @param mixed $sel_state
@@ -437,17 +472,11 @@ function mel_srch_folder_view($media_url, $sel_state)
         PluginRowsPane::vod_r => $r['vod_r'],
         PluginRowsPane::up_arrow_dy => 0,
         PluginRowsPane::regular_item_params_templates => array('common' => mel_catv_item_tpl(array(3, 3, 3, 4))));
-    $p = array('from' => $url);
-    $info = mel_input('cat_info');
-    $info[GuiAction::data] = null;
-    $tick = mel_input('cat_srch_tick', array('from' => $url, 'view' => strval($view)));
-    $tick[GuiAction::data] = null;
-    $acts = array(
-        GUI_EVENT_KEY_ENTER => mel_input('cat_srch_key', $p, MEL_CARD_DELAY),
-        GUI_EVENT_KEY_POPUP_MENU => mel_input('cat_menu', $p),
-        GUI_EVENT_PLUGIN_ROWS_INFO_UPDATE => $info,
-        GUI_EVENT_TIMER => $tick) + mel_egg_acts();
-    $timer = $s['q'] !== '' || $s['sid'] !== '' ? array(GuiTimerDef::delay_ms => MEL_SRCH_PAUSE_MS,
+    $acts = mel_srch_acts($url, $view);
+    $nq = mel_cat_query($s['q']);
+    $search = $s['searched'] !== $nq && mb_strlen($nq, 'UTF-8') >= MEL_SRCH_MIN;
+    $drop = $s['sid'] !== '' && ($s['searched'] !== $nq || !isset(MelCat::$searches[$s['sid']]));
+    $timer = $search || $drop ? array(GuiTimerDef::delay_ms => MEL_SRCH_PAUSE_MS,
         GuiTimerDef::reset_on_keypress => true) : null;
     $sel = is_string($sel_state) && $sel_state !== '' ? $sel_state : mel_srch_sel('k_2_3');
     return array(
@@ -504,8 +533,9 @@ function mel_srch_key($url, $key, $lang)
     return mel_catv_invalidate($url);
 }
 
-// The tick of the timer of screen $url from view $in->view: of an older view or the query already searched - null;
-// shorter than MEL_SRCH_MIN - no result rows; else the synchronous search and invalidate_folders.
+// The tick of the timer of screen $url from view $in->view: of an older view or the query already searched - null (a
+// search gone from MelCat::$searches is searched again); shorter than MEL_SRCH_MIN - drops the old search and its
+// sid, no result rows, invalidate_folders; else the synchronous search and invalidate_folders.
 /**
  * @param string $url
  * @param stdClass $in
@@ -522,6 +552,11 @@ function mel_srch_tick($url, $in, $lang)
     {
         mel_log(sprintf('search: tick stale view %s of %d, skipped', mel_catv_in($in, 'view'), $s['view']));
         return null;
+    }
+    if ($s['sid'] !== '' && !isset(MelCat::$searches[$s['sid']]))
+    {
+        $s['sid'] = '';
+        $s['searched'] = '';
     }
     $q = mel_cat_query($s['q']);
     if ($s['searched'] === $q)

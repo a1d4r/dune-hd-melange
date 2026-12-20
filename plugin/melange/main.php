@@ -1978,7 +1978,7 @@ function mel_speed_str($bps, $lang, $zero = false)
 }
 
 // The keys Fav 2 and Fav 1 of screen $from and the search key (the microphone): the search screen of Melange
-// (mel_catv_search_ask, view_search.php) over $from, not the voice search of the shell.
+// (mel_catv_search_ask, view_catalog.php) over $from, not the voice search of the shell.
 /**
  * @param string $from
  * @return array<string, MelAction>
