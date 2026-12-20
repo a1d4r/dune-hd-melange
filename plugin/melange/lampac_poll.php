@@ -231,6 +231,71 @@ function mel_lp_movie($src, $data, $base = '')
     return array('kind' => $rows ? 'movie' : 'skip', 'rows' => $rows, 'why' => array_values($one));
 }
 
+// Ask the balancers of batch $batch (the indexes of sources $srcs) for title $q (mel_lp_query): the links of the batch
+// and their replies (those of $held not asked), each up to $each s, all at once by mel_lp_ask_many while $multi (else one
+// by one from $t1; $multi false after its fail - one by one from then on). -> array(the replies by the index of the
+// source (MelLpReply and seconds), the links of each source of the batch, those asked (not held), seconds lost to no
+// answer: the wait past the slowest that answered), or null: curl_multi failed (the batch not asked, one by one next).
+/**
+ * @param string $base
+ * @param array<int, MelLpSource> $srcs
+ * @param list<int> $batch
+ * @param string $q
+ * @param array<int, MelLpReply> $held
+ * @param int $each
+ * @param float $t1
+ * @param bool $multi
+ * @return array{array<int, array{MelLpReply, float}>, array<int, string>, array<int, string>, float}|null
+ */
+function mel_lp_replies_ask($base, $srcs, $batch, $q, $held, $each, $t1, &$multi)
+{
+    $got = array();
+    // The links of the batch; those to ask (not held).
+    $links = array();
+    $urls = array();
+    foreach ($batch as $i)
+    {
+        $links[$i] = mel_lp_url($srcs[$i]['url'], 'rjson=true&' . $q);
+        if (isset($held[$i]))
+            $got[$i] = array($held[$i], 0.0);
+        else
+            $urls[$i] = $links[$i];
+    }
+    if (count($urls) > 1)
+    {
+        $why = '';
+        $many = mel_lp_ask_many($base, $urls, min(MEL_LP_CONNECT, $each), $each, MEL_LP_MAX_BYTES, $why);
+        // It may fail at a redirect too: the replies so far kept, the next batches one by one all the same.
+        if ($why !== '')
+        {
+            mel_lp_log("curl_multi failed ($why), one by one from now on", $base);
+            $multi = false;
+        }
+        if ($many === null)
+        {
+            $multi = false;
+            return null;
+        }
+        $got += $many;
+    }
+    foreach (count($urls) === 1 ? $urls : array() as $i => $url)
+    {
+        $r = mel_lp_ask($base, $url, min(MEL_LP_CONNECT, $each), $each, MEL_LP_MAX_BYTES);
+        $got[$i] = array($r, mel_lp_now() - $t1);
+    }
+    // Lost to no answer: the wait past the slowest that answered (one by one: the time of the one of no answer).
+    $down = 0.0;
+    $ok = 0.0;
+    foreach ($urls as $i => $url)
+    {
+        if ($got[$i][0]['err'] !== '')
+            $down = max($down, $got[$i][1]);
+        else
+            $ok = max($ok, $got[$i][1]);
+    }
+    return array($got, $links, $urls, max(0.0, $down - $ok));
+}
+
 // The replies of sources $srcs (of a search: its index => the source) in their order, for title $q (its query
 // mel_lp_query): asked while $total s have not gone (a tick of a window asks a part: mel_lp_poll), MEL_HTTP_PAR at once
 // (mel_lp_ask_many; no curl_multi: one by one), each up to MEL_LP_REPLY_MAX s and up to $cap s from the start of the
@@ -283,53 +348,14 @@ function mel_lp_replies($base, $srcs, $q, $total = MEL_LP_REPLIES_MAX, $s = 0, $
             $batch[] = $keys[$j];
         if (!$batch)
             $batch = array_slice($keys, $k, $multi ? MEL_HTTP_PAR : 1);
-        $got = array();
-        // The links of the batch; those to ask (not held).
-        $links = array();
-        $urls = array();
-        foreach ($batch as $i)
-        {
-            $links[$i] = mel_lp_url($srcs[$i]['url'], 'rjson=true&' . $q);
-            if (isset($held[$i]))
-                $got[$i] = array($held[$i], 0.0);
-            else
-                $urls[$i] = $links[$i];
-        }
-        if (count($urls) > 1)
-        {
-            $why = '';
-            $many = mel_lp_ask_many($base, $urls, min(MEL_LP_CONNECT, $each), $each, MEL_LP_MAX_BYTES, $why);
-            // It may fail at a redirect too: the replies so far kept, the next batches one by one all the same.
-            if ($why !== '')
-            {
-                mel_lp_log("curl_multi failed ($why), one by one from now on", $base);
-                $multi = false;
-            }
-            if ($many === null)
-            {
-                $multi = false;
-                continue;
-            }
-            $got += $many;
-            $par = max($par, count($urls));
-        }
-        foreach (count($urls) === 1 ? $urls : array() as $i => $url)
-        {
-            $r = mel_lp_ask($base, $url, min(MEL_LP_CONNECT, $each), $each, MEL_LP_MAX_BYTES);
-            $got[$i] = array($r, mel_lp_now() - $t1);
-        }
+        $ask = mel_lp_replies_ask($base, $srcs, $batch, $q, $held, $each, $t1, $multi);
+        if ($ask === null)
+            continue;
+        list($got, $links, $urls, $lost) = $ask;
         $out['asked'] += count($urls);
-        // Lost to no answer: the wait past the slowest that answered (one by one: the time of the one of no answer).
-        $down = 0.0;
-        $ok = 0.0;
-        foreach ($urls as $i => $url)
-        {
-            if ($got[$i][0]['err'] !== '')
-                $down = max($down, $got[$i][1]);
-            else
-                $ok = max($ok, $got[$i][1]);
-        }
-        $out['lost'] += max(0.0, $down - $ok);
+        $out['lost'] += $lost;
+        if (count($urls) > 1)
+            $par = max($par, count($urls));
         foreach ($batch as $i)
         {
             $r = $got[$i][0];
