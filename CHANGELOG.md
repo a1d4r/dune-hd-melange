@@ -3,6 +3,9 @@
 **English version**
 
 ## Unreleased
+- Fixed: in the dialog of a series episode with addon errors and no release, different reasons that begin the same way merged into one line and the count of the reasons after them was smaller than it is; now each reason stays and is counted.
+- Fixed: after Melange restarted on the Dune, "Choose a release" on a reply with only addon errors showed "AIOStreams found no streams" instead of "Addons returned errors".
+- Fixed: TorrServer waiting and error windows stayed in English on a Russian Dune when the release list had no language; now they follow the Dune's language.
 - Online update: Melange now offers a new version the first time you open it after the release. Before, the offer could come up to a day later.
 - Wherever Melange cuts long text (the release fields "Languages", "Subtitles" and "Trackers" in "Details", voice-over, a person's biography, row and episode names, window messages), no space remains before "...".
 - Fixed: on the settings page, if you chose another service in "Main Debrid", saved, then chose the first one again and saved once more, the second service came back after the page reloaded. Now your last choice is saved.
