@@ -280,14 +280,9 @@ class Mel
     public static $alt = null;
     // The service chosen by "Via <service>": the start and the next episodes of
     // this release (lazy, the playlist, the autoplay) take its copy
-    // (mel_main_svc); a new start from a list or play_action - the main one again.
+    // (mel_via_svc); a new start from a list or play_action - the main one again.
     /** @var MelVia|null */
     public static $via = null;
-    // The row of the next start chosen explicitly by its release (another release of a file: mel_pre_twin_go,
-    // mel_pre_via; mel_alt_start): mel_play keeps it on top instead of choosing a release anew by the main Debrid
-    // (mel_row_pick_auto). Set for that one start only (mel_alt_start, mel_play).
-    /** @var bool */
-    public static $keep_rel = false;
     // The fallback links of a start refused by the add-on of its row (mel_fb_links: the URLs, in memory only) and how
     // far their checks went, until the check that ends them (a link plays; all refused - the dialog), their cancel or
     // another start (mel_start_new).
@@ -2154,11 +2149,15 @@ function mel_iso_lang($l)
 // writer outside view_gcomps.php: mel_choose keeps 'gc' before it leaves.
 // mel_ts_pack_state adds 'pack_only' and 'pack_map': the one row, never shown.
 // view_online.php adds 'lp' (the online list), 'lp_on', 'lp_only', 'lp_note'.
+// $auto: a list rebuilt from its rows after another sort or the main Debrid of its menu (mel_gc_sort, mel_gc_main):
+// each row chooses its release and its copy anew by the main Debrid (mel_row_pick_auto); else only its copy
+// (mel_row_pick): the release chosen stays (the pack of TorrServer, the release of the history by its hash).
 /**
  * @param MelErrors $errors
+ * @param bool $auto
  * @return MelState
  */
-function mel_list_state($mv, $s, $e, $rows, $lang, $errors)
+function mel_list_state($mv, $s, $e, $rows, $lang, $errors, $auto = false)
 {
     $sort = Mel::$settings['sort'];
     $rev = Mel::$settings['sort_rev'];
@@ -2166,7 +2165,8 @@ function mel_list_state($mv, $s, $e, $rows, $lang, $errors)
     $orig = null;
     foreach ($rows as $i => $r)
     {
-        $rows[$i] = mel_row_pick_auto($r, Mel::$settings['debrid_main']);
+        $rows[$i] = $auto ? mel_row_pick_auto($r, Mel::$settings['debrid_main']) :
+            mel_row_pick($r, Mel::$settings['debrid_main']);
         if (!isset($r['voice_langs']))
         {
             $orig = $orig === null ? mel_list_orig($mv) : $orig;
@@ -2210,7 +2210,6 @@ function mel_start_new()
     Mel::$alt = null;
     Mel::$via = null;
     Mel::$fb = null;
-    Mel::$keep_rel = false;
 }
 
 // play_action $in; $hist: the episode of the history (mel_wh_pick) $in asks, null none - the own card (mel_oc_watch,

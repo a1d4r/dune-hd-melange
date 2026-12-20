@@ -1199,10 +1199,12 @@ function mel_row_services($r)
     return $out;
 }
 
-// Row $r for the automatic choice of main Debrid $main (mel_list_state: a list anew after a change of the main one;
-// mel_play: the main one of the page changed since the list): a file of several releases (mel_twin_row) - its release
-// of mel_twin_best ($main) on top (mel_row_release), then the copy of mel_copy_pick (mel_row_pick) as at the parse; a
-// row of one release - its copy as mel_row_pick. The other releases stay in 'releases'.
+// Row $r for the automatic choice of main Debrid $main: a list rebuilt from its rows after another sort or the main
+// Debrid of its menu (mel_list_state with $auto: mel_gc_sort, mel_gc_main), and a start from a list or play_action when
+// the main one of the page changed since the list (mel_play_pick: mel_play, mel_gc_input). A file of several releases
+// (mel_twin_row): its release of mel_twin_best ($main) on top (mel_row_release), then the copy of mel_copy_pick
+// (mel_row_pick) as at the parse; a row of one release - its copy as mel_row_pick. The other releases stay in
+// 'releases'. Not for a release chosen explicitly or by its hash (TorrServer pack, "Continue" through it).
 /**
  * @param MelRow $r
  * @param string $main
@@ -1210,7 +1212,7 @@ function mel_row_services($r)
  */
 function mel_row_pick_auto($r, $main)
 {
-    if (isset($r['releases'], $r['release']) && $r['releases'])
+    if (isset($r['releases'], $r['release']))
     {
         $b = mel_twin_best($r['releases'], $main);
         if ($b !== $r['release'])
@@ -2018,7 +2020,7 @@ function mel_twin_row($m, $main)
 // Index of the release of $m to play (the owner 06.12.2026): cached on the main Debrid $main first, then cached on
 // another, then not cached (mel_twin_cache); then the one of more data (mel_twin_score); then the first in the reply.
 /**
- * @param list<MelRow|MelRel> $m
+ * @param non-empty-list<MelRow|MelRel> $m
  * @param string $main
  * @return int
  */
@@ -2054,7 +2056,7 @@ function mel_twin_cache($x, $main)
 }
 
 // What row $r tells of its file: audio tracks, the resolution, the source, the picture, the audio badge - one each;
-// of a release snapshot (mel_row_release_of): its 'twin_score' kept at the parse.
+// of a release snapshot (mel_row_release_of): its twin_score kept in the snapshot.
 /**
  * @param MelRow|MelRel $r
  * @return int
@@ -2188,12 +2190,10 @@ function mel_row_release($r, $i)
     if (!isset($r['releases'][$i]))
         return $r;
     $x = $r['releases'][$i];
+    unset($x['trackers'], $x['twin_score']);
     unset($r['copies'], $r['copy']);
     foreach ($x as $f => $v)
-    {
-        if ($f !== 'trackers' && $f !== 'twin_score')
-            $r[$f] = $v;
-    }
+        $r[$f] = $v;
     $r['release'] = $i;
     return $r;
 }

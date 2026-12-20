@@ -2622,7 +2622,7 @@ function mel_gc_sort($in)
     // mel_list_state sorts by the settings: the new sort, saved or not.
     if (!mel_sort_set($k, $rev))
         mel_log("sort: $tag not saved, this list only");
-    $ns = mel_list_state($st['movie'], $st['s'], $st['e'], $st['rows'], $st['lang'], $st['errors']);
+    $ns = mel_list_state($st['movie'], $st['s'], $st['e'], $st['rows'], $st['lang'], $st['errors'], true);
     $ns = mel_list_lp_keep($ns, $st);
     mel_log('sort: ' . mel_sort_tag($st['sort'], $st['sort_rev']) . " -> $tag, " . mel_ep_tag($st) . ', ' .
         count($st['rows']) . ' rows, screen replaced');
@@ -2704,10 +2704,14 @@ function mel_gc_main($in)
         return null;
     }
     Mel::$settings['debrid_main'] = $k;
-    $ns = mel_list_state($st['movie'], $st['s'], $st['e'], $st['rows'], $st['lang'], $st['errors']);
-    $ns = mel_list_lp_keep($ns, $st);
-    mel_log("debrid main: $was -> $k, " . mel_ep_tag($st) . ', screen replaced');
+    // The row under the cursor before the rebuild, by its ord: the new release may sort it elsewhere (mel_row_index).
     $cur = isset($st['gc']) ? mel_gc_row_of(mel_gc_lv($st), $st['gc'][0]) : -1;
+    $was_row = $cur >= 0 ? $st['rows'][$cur] : null;
+    $ns = mel_list_state($st['movie'], $st['s'], $st['e'], $st['rows'], $st['lang'], $st['errors'], true);
+    $ns = mel_list_lp_keep($ns, $st);
+    if ($was_row !== null)
+        $cur = mel_row_index($ns, $was_row);
+    mel_log("debrid main: $was -> $k, " . mel_ep_tag($st) . ', screen replaced');
     return mel_list_replace(mel_gc_put_cursor($ns, $cur, $st));
 }
 
@@ -2917,8 +2921,9 @@ function mel_gc_input($in)
         // A new start: the main Debrid again, not one of "Via <service>" before. mel_start_new forgets Mel::$alt,
         // Mel::$via and Mel::$fb of the start before; its other call is in mel_play_action (main.php).
         mel_start_new();
-        // A release chosen: from the place of the latest record of the movie or episode (mel_place).
-        $r = $st['rows'][$row];
+        // A release chosen: from the place of the latest record of the movie or episode (mel_place) of the release
+        // that plays now (mel_play_pick: the main Debrid of the page may have changed since the list).
+        $r = mel_play_pick($st['movie'], $st['rows'][$row], false);
         // A P2P stream (no URL, infoHash only): through TorrServer.
         if (mel_is_p2p($r))
         {
