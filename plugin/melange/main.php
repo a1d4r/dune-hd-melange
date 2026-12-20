@@ -30,6 +30,8 @@ require_once dirname(__FILE__) . '/links_bg.php';
 require_once dirname(__FILE__) . '/library.php';
 // Playback, the episodes around it and the lazy ones.
 require_once dirname(__FILE__) . '/playback.php';
+// Lazy episodes of a playlist under the player.
+require_once dirname(__FILE__) . '/playback_lazy.php';
 // The fallback links of a Debrid row its add-on gave no video of.
 require_once dirname(__FILE__) . '/fallback.php';
 // The local https -> http proxy of the player of Realtek boxes.
@@ -46,6 +48,10 @@ require_once dirname(__FILE__) . '/sources.php';
 require_once dirname(__FILE__) . '/torrserver.php';
 // The client of Lampac ("Онлайн"): no firmware API.
 require_once dirname(__FILE__) . '/lampac.php';
+// The replies of the balancers and the poll of them ("Онлайн", the client: lampac.php).
+require_once dirname(__FILE__) . '/lampac_poll.php';
+// The serials of the balancers ("Онлайн", the client: lampac.php).
+require_once dirname(__FILE__) . '/lampac_serial.php';
 // "Онлайн" on the Dune: the online list.
 require_once dirname(__FILE__) . '/view_online.php';
 // "Онлайн": the search window "Ищу в <its source>…", its result.
@@ -252,8 +258,7 @@ class Mel
     // ('' if none), 'st' => list state of the episode playing now, 'sel' =>
     // row of its release). Lazy episodes move it on; back on that screen
     // mel_finish replaces it with the list of the episode played last.
-    // It is also the season of the playlist playing for mel_lazy_url, so
-    // every vod_play of mel_play marks it (mel_playing). What Melange knows of that playlist: Mel::$vod.
+    // What Melange knows of the playlist playing: Mel::$vod.
     /** @var MelPlaying|null */
     public static $playing = null;
     // The playlist built last by mel_play / mel_lpv_ep_play / mel_lib_play (Debrid, TorrServer, Lampac, the disk) as
@@ -411,6 +416,18 @@ function mel_error_act($key, $detail = '', $stop = false, $title = null)
         GuiAction::params => null);
 }
 
+// The log line of the error of key $key with detail $detail and the rest $more (mel_error; the dialog of mel_pre_failed).
+/**
+ * @param string $key
+ * @param string $detail
+ * @param string $more
+ * @return void
+ */
+function mel_error_log($key, $detail, $more = '')
+{
+    mel_log("error: $key" . ($detail !== '' ? " ($detail)" : '') . $more);
+}
+
 // The error of key $key with detail $detail (mel_error_act; $title: its title a text, not the key). It says what it
 // is (Mel::$dlg): the title, the detail whole its text (the lines of the window of the shell are cut for its width;
 // the dialog of ours wraps and cuts its own), Close (close) - over a screen of ours the dialog of ours in tone $tone (err, warn;
@@ -428,7 +445,7 @@ function mel_error_act($key, $detail = '', $stop = false, $title = null)
 function mel_error($key, $detail = '', $stop = false, $log = true, $title = null, $tone = null)
 {
     if ($log)
-        mel_log("error: $key" . ($detail !== '' ? " ($detail)" : ''));
+        mel_error_log($key, $detail);
     $a = mel_error_act($key, $detail, $stop, $title);
     Mel::$dlg = array('shell' => $a, 'desc' => $stop ? null : array('key' => $title !== null ? '' : $key,
         'title' => strval($title), 'text' => trim(strval($detail)), 'tone' => $tone, 'ok' => mel_tr(mel_catv_lang(), 'close'), 'act' => null));
@@ -1963,9 +1980,10 @@ function mel_fetch($base, $id, $series, $cin = null, $titles = array())
     mel_log(sprintf('streams: %d, listed: %d%s%s%s%s, memory peak %.1f MB', count($j['streams']), count($rows),
         $tn ? ", unconfirmed: $tn" : '', $nn ? ", not the film: $nn" : '', $hidden ? ", P2P hidden: $hidden" : '',
         $wrong ? ", wrong files of packs: $wrong" : '', memory_get_peak_usage() / 1048576));
-    if ($mx['by_hash'] + $mx['by_name'] > 0)
-        mel_log(sprintf('merged copies of a file on another service: %d (by infoHash %d, by name and size %d)',
-            $mx['by_hash'] + $mx['by_name'], $mx['by_hash'], $mx['by_name']));
+    $merged = $mx['by_hash'] + $mx['by_renum'] + $mx['by_whole'] + $mx['by_name'];
+    if ($merged > 0)
+        mel_log(sprintf('merged copies of a file on another service: %d (by infoHash %d, renumbered %d, named after the release %d, ' .
+            'by name and size %d)', $merged, $mx['by_hash'], $mx['by_renum'], $mx['by_whole'], $mx['by_name']));
     if ($mx['absorbed'] > 0)
         mel_log(sprintf('one copy of a file given by two add-ons of a service: %d', $mx['absorbed']));
     if ($files > 0)
@@ -2419,10 +2437,8 @@ function mel_play_action($in, $hist = null, $src = '', $scr = null)
         if ($deb)
         {
             $a = mel_play($st, $deb, $resume['pos'], null, false, $pre);
-            // Noted as a start of the list (no screen under the player): the season of the playlist for its lazy
-            // episodes (mel_lazy_url).
-            if ($a[GuiAction::handler_string_id] === PLUGIN_VOD_PLAY_ACTION_ID)
-                mel_playing('', $st, $pick['deb']);
+            // Noted as a start of the list (no screen under the player).
+            mel_play_playing($a, '', $st, $pick['deb']);
             return $a;
         }
         // Through TorrServer, only if it answers; else the list. Mode ts: a P2P

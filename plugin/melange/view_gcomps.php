@@ -2926,8 +2926,7 @@ function mel_gc_input($in)
             return mel_ts_open(Mel::$state, $row, mel_place($st, mel_row_rel($r)), $st['rid'], $scr);
         }
         $a = mel_play($st, $r, mel_place($st, mel_row_rel($r)), null, false, null, $st['rid']);
-        if ($a[GuiAction::handler_string_id] === PLUGIN_VOD_PLAY_ACTION_ID)
-            mel_playing($st['rid'], Mel::$state, $row);
+        mel_play_playing($a, $st['rid'], $st, $row);
         return $a;
     }
 

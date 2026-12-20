@@ -231,7 +231,7 @@ parameters:
         # An add-on that found the release (mel_addons, parse.php).
         MelAddon: 'array{addon: string, cached: bool}'
         # A copy of a row on one Debrid service (mel_row_copy_of, parse.php).
-        MelCopy: 'array{svc: string, service: string, url: string, addon: string, addons: list<MelAddon>, raw: array<mixed>}'
+        MelCopy: 'array{svc: string, url: string, addon: string, addons: list<MelAddon>, raw: array<mixed>}'
         # A release of a file of several, one row (mel_rel_of, mel_twin_row, parse.php): its fields that mel_row_release puts
         # on top, its own trackers.
         MelRel: 'array{hash: string, cached: bool|null, seeders: int|null, age: float|null, url: string, service: string, addon: string, addons: list<MelAddon>, release_url: string, label: string, pack: float, trackers: list<string>, raw: array<mixed>, twin_score: int, copies?: list<MelCopy>, copy?: int}'
@@ -247,7 +247,7 @@ parameters:
         # What tells a file apart among those of one size and episode (mel_twin_marks, parse.php): its seasons, the keys of
         # the studios of its names, the types of their voices.
         MelTwinMarks: 'array{list<int>, list<string>, list<string>}'
-        MelMerge: 'array{g: array<int, array{keys: list<MelMergeKey>, svcs: list<string>}>, hash: array<string, list<int>>, name: array<string, list<int>>, sizes: array<string, list<float>>, by_hash: int, by_name: int, absorbed: int, untier: int, series: bool, tw: array<string, list<int>>, tw_h: array<int, list<string>>, tw_m: array<int, list<int>>, tw_v: array<int, MelTwinMarks>, twin_of: array<int, int>}'
+        MelMerge: 'array{g: array<int, array{keys: list<MelMergeKey>, svcs: list<string>}>, hash: array<string, list<int>>, name: array<string, list<int>>, sizes: array<string, list<float>>, by_hash: int, by_renum: int, by_whole: int, by_name: int, absorbed: int, untier: int, series: bool, tw: array<string, list<int>>, tw_h: array<int, list<string>>, tw_m: array<int, list<int>>, tw_v: array<int, MelTwinMarks>, twin_of: array<int, int>}'
         # The reason of a row of the tier (mel_tier_why, parse.php): the code of the server ('' not of
         # letters); data by the code: of reason part ru, en - the titles of the other part, '' none; of reason
         # year and of any other code ry, ty, te - the years of the release, of the title and the end of those of
@@ -550,7 +550,7 @@ parameters:
         # key of the online row under the cursor ('' none). No rows, no links.
         MelListRec: 'array{movie: MelMovie, s: int, e: int, lang: string, prof: string, lp_prof: string, lp: bool, cur: string}'
         # The reply of a lazy episode kept for its lazy_reply (Mel::$lazy_reply,
-        # mel_lazy_url, playback.php): its playback_url, microtime, the start of its
+        # mel_lazy_url, playback_lazy.php): its playback_url, microtime, the start of its
         # get_vod_stream_url (Mel::$t0, mel_lazy_hold), the action.
         MelLazyReply: 'array{pb: string, t: float, a: MelAction}'
         MelLazyUrl: 'array{url: string, markers?: list<array<string, int|string>>}'
