@@ -270,10 +270,16 @@ function mel_oc_stops($st, $off)
         $stops[] = $s = $n;
         $tops[] = $top;
     }
+    // The page as low as the bottom of the window at each stop: the strip of a row of posters the last block goes below
+    // the line bottom with the titles under its posters.
     $clips = array();
+    $h = max(1080, $s + $bottom);
     foreach ($stops as $i => $p)
+    {
         $clips[] = max(isset($low[$i]) ? $low[$i] : 0, mel_oc_clear($all, $bottom - $off + $p, true) + $off - $p);
-    return array('h' => max(1080, $s + $bottom), 'stops' => $stops, 'tops' => $tops, 'clips' => $clips);
+        $h = max($h, $p + $clips[$i]);
+    }
+    return array('h' => $h, 'stops' => $stops, 'tops' => $tops, 'clips' => $clips);
 }
 
 // $y off the bands: up to the top of the one it cuts ($up) or down to its bottom, again while it
