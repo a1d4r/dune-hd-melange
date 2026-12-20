@@ -121,6 +121,7 @@ require dirname(dirname(__FILE__)) . '/common.php';
 require dirname(dirname(__FILE__)) . '/net.php';
 require dirname(dirname(__FILE__)) . '/lampac.php';
 require dirname(dirname(__FILE__)) . '/lampac_poll.php';
+require dirname(dirname(__FILE__)) . '/lampac_serial.php';
 // The tab MELANGE of the top menu: its state for the page, read only (mel_cgi_tm_warn).
 require dirname(dirname(__FILE__)) . '/topmenu.php';
 require dirname(__FILE__) . '/aio_conf.php';

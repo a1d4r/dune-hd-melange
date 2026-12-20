@@ -48,6 +48,8 @@ require_once dirname(__FILE__) . '/torrserver.php';
 require_once dirname(__FILE__) . '/lampac.php';
 // The replies of the balancers and the poll of them ("Онлайн", the client: lampac.php).
 require_once dirname(__FILE__) . '/lampac_poll.php';
+// The serials of the balancers ("Онлайн", the client: lampac.php).
+require_once dirname(__FILE__) . '/lampac_serial.php';
 // "Онлайн" on the Dune: the online list.
 require_once dirname(__FILE__) . '/view_online.php';
 // "Онлайн": the search window "Ищу в <its source>…", its result.
