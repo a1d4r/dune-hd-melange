@@ -1430,6 +1430,27 @@ class MelKitComp extends MelKitLayout
     // --- Blocks of a screen: the data ready (the screen takes them from the tile, the card, the settings), the
     // block lays them out by the rhythm.
 
+    // The one line of the bottom of block C1 (facts) in the data $d: the line of TorrServer (foot, foot_icon) of a tile
+    // of its row, even of a title on the disk (the owner 11.12.2026: the panel as it was), or the line of the disk
+    // (disk: the plates of a copy on the disk, mel_lib_disk_line); never both. The line of TorrServer takes the place
+    // of the line of the disk; without it the line of the disk leaves out the line of TorrServer. -> $d with the keys
+    // of the chosen line alone ('' or null: no line).
+    /**
+     * @param MelKitFacts $d
+     * @return MelKitFacts
+     */
+    public static function c1_line($d)
+    {
+        if (isset($d['foot']) || isset($d['foot_icon']))
+        {
+            unset($d['disk']);
+            return $d;
+        }
+        if (!empty($d['disk']))
+            unset($d['foot'], $d['foot_icon']);
+        return $d;
+    }
+
     // The block C1 of the info panel, the own card and the head of a poster (stage 9, round c6), from the top down by
     // stack, the gaps between visible edges: the line of plates (ratings) -s- the line of facts (MEL_K_PX_SECONDARY,
     // text 2) -s- the line of the cast (its label text 3 -MEL_K_CAST_GAP- the names text 2) -m- the description
@@ -1456,8 +1477,8 @@ class MelKitComp extends MelKitLayout
     //             the icon of card_desc after "…";
     //   disk      the line of the plates of the copy on the disk of the tile (mel_lib_disk_line: copy_line, the owner
     //             04.12 and 11.12.2026, B2b), the last line of the block: its bottom the bottom of the group, xs at least
-    //             under the description (c1_h holds two lines of it, xs and a plate); none - null or not there. Not with
-    //             a foot (the panel of a tile of "На TorrServer" has none): the foot is left out then;
+    //             under the description (c1_h holds two lines of it, xs and a plate); none - null or not there. One of
+    //             the two with foot (c1_line);
     //   foot, foot_icon  the last line of the block, its bottom xs under where the bottom of the group was before
     //             the line of the disk (c1_three: under the third line of the description; within the group now, which
     //             is 12 px higher - the line keeps its place under the description): the picture foot_icon (MEL_K_ICON_HISTORY a side, as the clock of the line
@@ -1508,8 +1529,10 @@ class MelKitComp extends MelKitLayout
         }
         $desc = isset($d['desc']) ? trim((string) $d['desc']) : '';
         $more = isset($d['more']) ? max(0, (int) $d['more']) : 0;
+        $full = !empty($d['full']);
+        $d = self::c1_line($d);
         $disk = isset($d['disk']) ? $d['disk'] : null;
-        $foot = $disk ? null : self::foot($d);
+        $foot = self::foot($d);
         $gaps = array();
         for ($i = 1; $i < count($blocks); $i++)
             $gaps[] = 's';
@@ -1519,7 +1542,7 @@ class MelKitComp extends MelKitLayout
             if ($blocks)
                 $gaps[] = 'm';
             $blocks[] = self::card_desc($desc, ($names ? 3 : 4) - ($foot || $disk ? 1 : 0) +
-                (int) floor($more / MEL_K_STEP_CARD_DESC), $w, !empty($d['full']));
+                (int) floor($more / MEL_K_STEP_CARD_DESC), $w, $full);
             $cut = !empty($blocks[count($blocks) - 1]['cut']);
         }
         $o = array();
