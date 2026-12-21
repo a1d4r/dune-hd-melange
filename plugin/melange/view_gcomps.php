@@ -2744,17 +2744,19 @@ function mel_gc_can_choose($st)
 }
 
 // Row $row of list $st plays through TorrServer on ENTER (a P2P stream: no URL, infoHash only): the rule of gc_pick
-// and of the "Release files" item of the panel. $r: the release the row starts now (mel_play_pick), null - take it.
+// and of the "Release files" item of the panel. ENTER starts anew (mel_start_new forgets Mel::$via of "Via <service>"
+// before mel_play_pick): the panel counts the same way, a new start with no "Via" of the release. $r: the release the
+// row starts now (mel_play_pick), null - take it as the start does.
 /**
  * @param MelState $st
  * @param int $row
  * @param MelRow|null $r
  * @return bool
  */
-function mel_gc_play_row($st, $row, $r = null)
+function mel_gc_row_via_ts($st, $row, $r = null)
 {
     if ($r === null)
-        $r = mel_play_pick($st, $st['rows'][$row], false);
+        $r = mel_play_pick($st, $st['rows'][$row], false, true);
     return mel_is_p2p($r);
 }
 
@@ -2827,7 +2829,7 @@ function mel_gc_actions($st, $row)
     {
         $one[] = array('id' => 'ts', 'label' => mel_tr($lang, 'ts_menu'), 'icon' => 'k_icon_monitor-play',
             'act' => mel_gc_act('gc_ts', $rid, $i));
-        if ($st['e'] > 0 && mel_gc_play_row($st, $row))
+        if ($st['e'] > 0 && mel_gc_row_via_ts($st, $row))
             $one[] = array('id' => 'tsf', 'label' => mel_tr($lang, 'tsf_menu'), 'icon' => 'k_icon_folder',
                 'act' => mel_gc_act('gc_tsf', $rid, $i));
         $one[] = array('id' => 'app', 'label' => mel_tr($lang, 'dl_menu'), 'icon' => 'k_icon_external-link',
@@ -2958,7 +2960,7 @@ function mel_gc_input($in)
         // that plays now (mel_play_pick: the main Debrid of the page may have changed since the list).
         $r = mel_play_pick($st, $st['rows'][$row], false);
         // A P2P stream (no URL, infoHash only): through TorrServer.
-        if (mel_gc_play_row($st, $row, $r))
+        if (mel_gc_row_via_ts($st, $row, $r))
         {
             list($scr) = mel_gc_scr_live(Mel::$state, $raw);
             return mel_ts_open(Mel::$state, $row, mel_place($st, mel_row_rel($r)), $st['rid'], $scr);

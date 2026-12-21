@@ -490,18 +490,20 @@ function mel_pf_wrap($a)
 }
 
 // Row $r of list state $st as a start takes it now (mel_play without $ts and $pre): of "Via <service>" of this release
-// (mel_via_svc) its copy; else with $keep (a release chosen explicitly, mel_alt_start) the copy of this release on the
-// main Debrid; else the release and its copy chosen anew by the main Debrid (mel_row_pick_auto) only when it changed
-// since the list was made (MelState debrid_main): else the copy of this release on the main Debrid.
+// (mel_via_svc) its copy; $fresh (a new start, mel_start_new: ENTER of a list) - none of it; else with $keep (a release
+// chosen explicitly, mel_alt_start) the copy of this release on the main Debrid; else the release and its copy chosen
+// anew by the main Debrid (mel_row_pick_auto) only when it changed since the list was made (MelState debrid_main): else
+// the copy of this release on the main Debrid.
 /**
  * @param MelState $st
  * @param MelRow $r
  * @param bool $keep
+ * @param bool $fresh
  * @return MelRow
  */
-function mel_play_pick($st, $r, $keep = false)
+function mel_play_pick($st, $r, $keep = false, $fresh = false)
 {
-    $via = mel_via_svc($st['movie'], $r);
+    $via = $fresh ? '' : mel_via_svc($st['movie'], $r);
     if ($via !== '')
         return mel_row_pick($r, $via);
     $main = Mel::$settings['debrid_main'];
@@ -2255,7 +2257,7 @@ function mel_next($in)
     if ($st)
     {
         mel_log("next: $ep: the map of the last start, no request");
-        return mel_ts_open($st, 0, 0, Mel::$playing ? Mel::$playing['from'] : '', null, true);
+        return mel_ts_open($st, 0, 0, Mel::$playing ? Mel::$playing['from'] : '', null, '1');
     }
     list($res, $pick, $none) = mel_next_fetch_retry($key, $s, $e, $hash, $mode);
     $errors = $res['errors'];
@@ -2286,7 +2288,7 @@ function mel_next($in)
         // A row of several releases of its file: the one played on top, its magnet. Its own echo: a dialog under the
         // player.
         $st['rows'][$ts] = mel_row_release_hash($st['rows'][$ts], $hash);
-        return mel_ts_open($st, $ts, 0, $from, null, true);
+        return mel_ts_open($st, $ts, 0, $from, null, '1');
     }
     $pre = null;
     if ($found && $found['cached'] !== true)

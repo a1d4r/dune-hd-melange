@@ -2343,7 +2343,7 @@ function mel_play_action($in, $hist = null, $src = '', $scr = null)
             mel_log("$tag -> TorrServer");
             // A row of several releases of its file: the one of the history on top, its magnet.
             $st['rows'][$ts] = mel_row_release_hash($st['rows'][$ts], $resume['hash']);
-            return mel_ts_open($st, $ts, $resume['pos'], '', null, false, true, $resume['next']);
+            return mel_ts_open($st, $ts, $resume['pos'], '', null, $resume['next'] ? '2' : '0', true);
         }
         mel_log("$tag: " . ($pick['rows'] === 0 ? 'not found' : ($off && $mode !== 'debrid' ? 'no torrents' :
             ($ts < 0 ? 'no way in this mode' : 'TorrServer does not answer'))) . ', showing the list');

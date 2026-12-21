@@ -417,12 +417,11 @@ function mel_tsf_tabs($s, $lang)
 function mel_tsf_note($c, $lang)
 {
     $found = $c['pick'] >= 0;
-    $i = MelKit::icon_slot($found ? 'k_icon_info' : 'k_icon_search-x', MEL_K_ICON_PANEL, MEL_K_C_TEXT2);
+    $key = $found ? 'tsf_card_pick' : 'tsf_card_note';
+    $icon = $found ? 'k_icon_info' : 'k_icon_search-x';
+    $i = MelKit::icon_slot($icon, MEL_K_ICON_PANEL, MEL_K_C_TEXT2);
     $o = array('w' => mel_gc_lw() - 2 * MEL_GC_PAD - MEL_TSF_INDENT);
-    if ($found)
-        $t = MelKit::text(mel_tr($lang, 'tsf_card_pick', mel_se($c['s'], $c['ep'])), MEL_K_PX_ROW, MEL_K_C_TEXT1, $o);
-    else
-        $t = MelKit::text(mel_tr($lang, 'tsf_card_note', mel_se($c['s'], $c['ep'])), MEL_K_PX_ROW, MEL_K_C_TEXT1, $o);
+    $t = MelKit::text(mel_tr($lang, $key, mel_se($c['s'], $c['ep'])), MEL_K_PX_ROW, MEL_K_C_TEXT1, $o);
     return MelKit::row(array(MelKit::cell(MelKit::tabs(array()), MEL_GC_PAD), MelKit::cell($i, MEL_TSF_INDENT), $t), 0,
         'tsf note');
 }

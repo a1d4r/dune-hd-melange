@@ -1508,33 +1508,34 @@ function mel_ts_add($link, $title, $poster)
 }
 
 // Row $i of list $st through TorrServer from position $pos (s); $from: rid of
-// the list screen under the player, '' for play_action; $lazy: a lazy
-// episode of the player (mel_next): no file of it -> mel_next_missing.
+// the list screen under the player, '' for play_action. $l of the wait data:
+// '0' a start, '1' a lazy episode of the player (mel_next): no file of it ->
+// mel_next_missing; '2' "Continue" to the next episode: no file of it -> the
+// list of $st; '3' "Release files" (gc_tsf): no preload and no player, the
+// files at once or after the wait open the screen of files of the release
+// with the file of mel_ts_file in focus (mel_ts_files_screen).
 // -> vod_play when the files are known at once and $pos > 0, else the dialog that
 // waits for them or, from 0, for the preload of the file (its state in
 // Mel::$tswait when $st is not the list on screen); an error dialog. $alive:
 // mel_ts_alive() has just answered, no echo again.
-// $miss_list: "Continue" to the next episode, no file of it -> the list of $st.
 // $scr: the record of the screen of the list the start is from (mel_gc_scr_live; ENTER on a P2P row, "Watch via
 // TorrServer" of its panel, "Release files") - the wait is the window of ours over it (mel_ts_wait_kit); null, or no
 // window of ours opened: the dialog of the shell.
-// $files_only: "Release files" (gc_tsf) - the wait data l 3, no preload and no player: the files at once or after the
-// wait open the screen of files of the release with the file of mel_ts_file in focus (mel_ts_files_screen).
 /**
  * @param MelState $st
  * @param int $i
  * @param int $pos
  * @param string $from
  * @param MelOvlScreen|null $scr
- * @param bool $lazy
+ * @param string $l
  * @param bool $alive
- * @param bool $miss_list
- * @param bool $files_only
  * @return MelAction
  */
-function mel_ts_open($st, $i, $pos, $from, $scr = null, $lazy = false, $alive = false, $miss_list = false,
-    $files_only = false)
+function mel_ts_open($st, $i, $pos, $from, $scr = null, $l = '0', $alive = false)
 {
+    $lazy = $l === '1';
+    $miss_list = $l === '2';
+    $files_only = $l === '3';
     $r = $st['rows'][$i];
     $lang = mel_st_lang($st);
     if (Mel::$settings['no_torrents'])
@@ -1596,8 +1597,7 @@ function mel_ts_open($st, $i, $pos, $from, $scr = null, $lazy = false, $alive = 
         return mel_ts_play($st, $i, $files, $pos, $from, $lazy, $miss_list);
     Mel::$tswait = $st;
     // l: 1 lazy, 2 $miss_list, 3 the files screen; b: the tick of the start of the preload, '' none yet.
-    $p = array('rid' => $st['rid'], 'i' => strval($i), 'pos' => strval($pos), 'f' => $from,
-        'l' => $files_only ? '3' : ($lazy ? '1' : ($miss_list ? '2' : '0')),
+    $p = array('rid' => $st['rid'], 'i' => strval($i), 'pos' => strval($pos), 'f' => $from, 'l' => $l,
         't' => strval(time()), 'n' => '0', 'b' => $files ? '0' : '');
     mel_log($files ? 'ts: -> the dialog of the preload' : 'ts: no files yet -> waiting dialog');
     $kit = $scr !== null && !$lazy ? mel_ts_wait_kit($scr, $st, $i, $p, $j) : null;
@@ -2196,10 +2196,6 @@ function mel_ts_play($st, $i, $files, $pos, $from, $lazy = false, $miss_list = f
             return mel_open_list(mel_list_cursor($st, $r['hash']));
         return $pack ? mel_tsf_card_open() : mel_ts_fail(mel_st_lang($st), 'ts_err_no_video');
     }
-    // The file of the episode asked is found and started the usual way: the pack kept of a card or "Release files" for
-    // this release is over (it named another episode; "Последнее" would take it, mel_tsl_recent).
-    if (mel_tsf_card_of($r['hash']) !== null)
-        MelTsf::$card = null;
     if ($map === null)
         $map = mel_ts_map_start($st, $r, $files, $k, $through);
     $base = Mel::$settings['ts'];
@@ -2267,5 +2263,5 @@ function mel_ts_files_menu($in)
     list($st, $i, $scr, $err) = mel_ts_row_in($in, 'files menu');
     if ($err !== null)
         return $err;
-    return mel_ts_open($st, $i, 0, $st['rid'], $scr, false, false, false, true);
+    return mel_ts_open($st, $i, 0, $st['rid'], $scr, '3');
 }
