@@ -1649,12 +1649,30 @@ function mel_mig_run()
         MEL_CONF_SCHEMA, $line, microtime(true) - $t));
 }
 
-// -> array('rows' => list: those of the main list, then those of the tier, MelRow tier) or
-// array('error' => key, 'detail' => text) - err_no_streams: no row of either; 'errors':
-// the reasons of the error streams of the reply (mel_error_streams), with the
-// rows and with err_no_streams. Asked by the numbering of Cinemeta ($cin of
-// mel_stream_ask): the rows of a wrong file of a pack (mel_cin_wrong) left out. $titles: those of the card, a word of
-// them never makes a row of a movie not the film (mel_row: nm).
+// The list of releases of S$s E$e (-1 -1: the movie) of card $mv: the checks before the request and the request
+// itself (mel_fetch) for every way in (play_action, mel_relist, mel_next_fetch). The checks are here so every way
+// in keeps them; the windows of an error are the caller's. No IMDb and no TMDB (Lampac only, mel_rel_id):
+// err_no_imdb_rel, no request. No address: err_set_address_own / err_set_address - from the list screen the
+// player may be near, no detour to the settings. The lists remembered of the oldest go while the tree of a reply
+// would not fit memory_limit (mel_lists_trim, lists.php).
+/**
+ * @param MelMovie $mv
+ * @param int $s
+ * @param int $e
+ * @return MelFetch
+ */
+function mel_list_fetch($mv, $s, $e)
+{
+    if (mel_rel_id($mv) === '')
+        return array('error' => 'err_no_imdb_rel', 'detail' => '');
+    if (Mel::$settings['base'] === '')
+        return array('error' => Mel::$settings['own'] ? 'err_set_address_own' : 'err_set_address', 'detail' => '');
+    list($id, $cin) = mel_stream_ask($mv, $s, $e);
+    mel_lists_trim(true);
+    return mel_fetch(Mel::$settings['base'], $id, $mv['series'], $cin, mel_mv_titles($mv));
+}
+
+// HTTP, decoding and the journal of the reply: the rows are made by mel_streams_take.
 /**
  * @param string $base
  * @param string $id
@@ -1683,6 +1701,57 @@ function mel_fetch($base, $id, $series, $cin = null, $titles = array())
     unset($body);
     if (!is_array($j) || !isset($j['streams']) || !is_array($j['streams']))
         return array('error' => 'err_bad_reply', 'detail' => '');
+    // The streams of a reply are a list: a JSON object ({"streams":{"a":…,"b":…}}) decodes to an array with string
+    // keys, its values are reindexed (a list is not copied; the first and the last keys are enough to tell).
+    $streams = $j['streams'];
+    $n = count($streams);
+    if ($n && (!array_key_exists(0, $streams) || !array_key_exists($n - 1, $streams)))
+        $streams = array_values($streams);
+    $t = mel_streams_take($streams, $series, $cin, $titles, Mel::$settings['no_torrents'],
+        Mel::$settings['debrid_main']);
+    $rows = $t['rows'];
+    $lg = $t['log'];
+    $tn = $lg['tn'];
+    $nn = $lg['nn'];
+    $hidden = $lg['hidden'];
+    $wrong = $lg['wrong'];
+    mel_log(sprintf('streams: %d, listed: %d%s%s%s%s, memory peak %.1f MB', $lg['streams'], count($rows),
+        $tn ? ", unconfirmed: $tn" : '', $nn ? ", not the film: $nn" : '', $hidden ? ", P2P hidden: $hidden" : '',
+        $wrong ? ", wrong files of packs: $wrong" : '', memory_get_peak_usage() / 1048576));
+    $merged = $lg['by_hash'] + $lg['by_renum'] + $lg['by_whole'] + $lg['by_name'];
+    if ($merged > 0)
+        mel_log(sprintf('merged copies of a file on another service: %d (by infoHash %d, renumbered %d, named after the release %d, ' .
+            'by name and size %d)', $merged, $lg['by_hash'], $lg['by_renum'], $lg['by_whole'], $lg['by_name']));
+    if ($lg['absorbed'] > 0)
+        mel_log(sprintf('one copy of a file given by two add-ons of a service: %d', $lg['absorbed']));
+    if ($lg['files'] > 0)
+        mel_log(sprintf('one row of a file of several releases: %d rows into %d', $lg['folded'] + $lg['files'], $lg['files']));
+    $errors = mel_error_streams($streams);
+    return $rows ? array('rows' => $rows, 'errors' => $errors) :
+        array('error' => 'err_no_streams', 'detail' => '', 'errors' => $errors);
+}
+
+// The rows of the decoded streams of a reply (mel_decode_streams): the lists of the main list and of the tier
+// ("Не подтверждены") in the order, with their voices, and the counters for the journal of mel_fetch. Neither reads
+// the settings nor writes the log: $no_torrents hides P2P rows before the merge, $main is the main Debrid of
+// mel_twin_fold (a file of several releases plays its cache there; the owner 06.12.2026). $streams is passed by
+// value and only read here: no unset or assignment of its elements and no by-reference pass (the streams of a reply
+// are a list, mel_fetch reindexes the values of a JSON object, read by index: PHP 5.3 foreach by value copies the
+// hash table of an array shared with the caller). Asked by the numbering of Cinemeta ($cin of mel_stream_ask):
+// the rows of a wrong file of a pack (mel_cin_wrong) left out. $titles: those of the card, a word of them never makes
+// a row of a movie not the film (mel_row: nm). -> array('rows' => list<MelRow>, 'log' => counters: streams, tn, nn,
+// hidden, wrong, by_hash, by_renum, by_whole, by_name, absorbed, folded, files).
+/**
+ * @param array<mixed> $streams
+ * @param bool $series
+ * @param array{int, int, int}|null $cin
+ * @param list<string> $titles
+ * @param bool $no_torrents
+ * @param string $main
+ * @return array{rows: list<MelRow>, log: array<string, int>}
+ */
+function mel_streams_take($streams, $series, $cin, $titles, $no_torrents, $main)
+{
     // The first MEL_MAX_ROWS playable streams: those of the main list first, the places
     // left to the rows of the tier (mel_tier_why), each in the order of the reply (the
     // server puts the tier last; not relied on). No torrents: P2P rows hidden
@@ -1701,8 +1770,13 @@ function mel_fetch($base, $id, $series, $cin = null, $titles = array())
     $hidden = 0;
     $wrong = 0;
     $mx = mel_merge_start($series);
-    foreach ($j['streams'] as $st)
+    // The streams of a reply are a list (mel_fetch reindexes the values of a JSON object): by index, not foreach by
+    // value (PHP 5.3 copies the hash table of an array shared with the caller in foreach; a list read by index keeps
+    // the one copy of $streams).
+    $n = count($streams);
+    for ($i = 0; $i < $n; $i++)
     {
+        $st = $streams[$i];
         // A row of the tier needs a place left (by the main rows before it), the main list a place of its own.
         $in_tier = is_array($st) && mel_tier_why(mel_arr($st, 'streamData')) !== null;
         // The rows of the main list so far: those of the tier made rows of it by a copy (mel_row_merge) count.
@@ -1727,7 +1801,7 @@ function mel_fetch($base, $id, $series, $cin = null, $titles = array())
             $wrong++;
             continue;
         }
-        if ($r && Mel::$settings['no_torrents'] && mel_is_p2p($r))
+        if ($r && $no_torrents && mel_is_p2p($r))
         {
             $hidden++;
             continue;
@@ -1742,23 +1816,23 @@ function mel_fetch($base, $id, $series, $cin = null, $titles = array())
         }
     }
     $folded = count($rows);
-    $rows = mel_twin_fold($rows, $mx['twin_of'], Mel::$settings['debrid_main']);
+    $rows = mel_twin_fold($rows, $mx['twin_of'], $main);
     $folded -= count($rows);
     $files = 0;
     foreach ($mx['tw_h'] as $hs)
         $files += count($hs) > 1 ? 1 : 0;
     // The main rows first, then those of the tier, MEL_MAX_ROWS in all (a copy of the main list after
     // its cut may have made a row of the tier one more of it: mel_row_merge).
-    $main = array();
+    $main_rows = array();
     $low = array();
     foreach ($rows as $r)
     {
         if (mel_row_tier($r))
             $low[] = $r;
         else
-            $main[] = $r;
+            $main_rows[] = $r;
     }
-    $rows = array_slice(array_merge($main, $low), 0, MEL_MAX_ROWS);
+    $rows = array_slice(array_merge($main_rows, $low), 0, MEL_MAX_ROWS);
     $tn = $nn = 0;
     foreach ($rows as $i => $r)
     {
@@ -1767,20 +1841,20 @@ function mel_fetch($base, $id, $series, $cin = null, $titles = array())
         $tn += mel_row_tier($r) ? 1 : 0;
         $nn += !mel_row_tier($r) && $r['nm'] !== '' ? 1 : 0;
     }
-    mel_log(sprintf('streams: %d, listed: %d%s%s%s%s, memory peak %.1f MB', count($j['streams']), count($rows),
-        $tn ? ", unconfirmed: $tn" : '', $nn ? ", not the film: $nn" : '', $hidden ? ", P2P hidden: $hidden" : '',
-        $wrong ? ", wrong files of packs: $wrong" : '', memory_get_peak_usage() / 1048576));
-    $merged = $mx['by_hash'] + $mx['by_renum'] + $mx['by_whole'] + $mx['by_name'];
-    if ($merged > 0)
-        mel_log(sprintf('merged copies of a file on another service: %d (by infoHash %d, renumbered %d, named after the release %d, ' .
-            'by name and size %d)', $merged, $mx['by_hash'], $mx['by_renum'], $mx['by_whole'], $mx['by_name']));
-    if ($mx['absorbed'] > 0)
-        mel_log(sprintf('one copy of a file given by two add-ons of a service: %d', $mx['absorbed']));
-    if ($files > 0)
-        mel_log(sprintf('one row of a file of several releases: %d rows into %d', $folded + $files, $files));
-    $errors = mel_error_streams($j['streams']);
-    return $rows ? array('rows' => $rows, 'errors' => $errors) :
-        array('error' => 'err_no_streams', 'detail' => '', 'errors' => $errors);
+    return array('rows' => $rows, 'log' => array(
+        'streams' => $n,
+        'tn' => $tn,
+        'nn' => $nn,
+        'hidden' => $hidden,
+        'wrong' => $wrong,
+        'by_hash' => $mx['by_hash'],
+        'by_renum' => $mx['by_renum'],
+        'by_whole' => $mx['by_whole'],
+        'by_name' => $mx['by_name'],
+        'absorbed' => $mx['absorbed'],
+        'folded' => $folded,
+        'files' => $files,
+    ));
 }
 
 // --- The stream list screen.
@@ -2199,10 +2273,7 @@ function mel_play_action($in, $hist = null, $src = '', $scr = null)
     if (!Mel::$settings['ready'] || Mel::$settings['base'] === '')
         return mel_no_address($lang);
 
-    list($id, $cin) = mel_stream_ask($mv, $s, $e);
-    // The lists remembered of the oldest go while the tree of a reply would not fit memory_limit (lists.php).
-    mel_lists_trim(true);
-    $res = mel_fetch(Mel::$settings['base'], $id, $mv['series'], $cin, mel_mv_titles($mv));
+    $res = mel_list_fetch($mv, $s, $e);
     $only = isset($res['error']) ? mel_errors_only_dialog($lang, $res) : null;
     if ($only)
     {
@@ -2284,7 +2355,8 @@ function mel_play_action($in, $hist = null, $src = '', $scr = null)
 // opening of a title by mel_play_action of input $in (movie $mv, episode $s, $e, profile $src - '' none, the own card
 // $scr - null none) - the window of it (the owner 15.12.2026): its title as before, its text the host of the server
 // asked (of err_http with its "HTTP <code>"; the line of curl in the log only), «Повторить» in focus - the same opening
-// again, «Другой источник» - the ready profiles not on that host (mel_src_off_host; none: no such button), the one
+// again, «Другой источник» - the profiles allowed for the title and episode (mel_src_allowed) not on that host
+// (mel_src_off_host; none: no such button), the one
 // chosen opens this title once, nothing remembered; «Закрыть». Over the own card the dialog of ours (mel_ask: the
 // dispatcher opens it, mel_dlg_of), its buttons card_again and card_down_src of the card (mel_oc_again,
 // mel_oc_down_src); else the window of the shell, its buttons the input of Mel::$reopen (none: play of the fields of $in,
@@ -2307,8 +2379,11 @@ function mel_aio_down($in, $mv, $res, $lang, $s, $e, $src, $scr)
     if (($err !== 'err_network' && $err !== 'err_http') || (!$scr && !Mel::$reopen && isset($mv['own_card'])))
         return null;
     $host = mel_net_host(Mel::$settings['base']);
-    $lp = $mv['series'] && !mel_lpv_ep_on($s, $e) ? false : null;
-    $other = mel_src_off_host($host, $lp);
+    // One decision of mel_src_allowed for «Другой источник» and l of card_down_src (the profiles not on that host:
+    // mel_src_off_host; '0' when Lampac is not among the allowed ones - mel_src_has_lampac).
+    $list = mel_src_allowed(Mel::$settings['profiles'], $mv, $s, $e);
+    $other = mel_src_off_host($host, $list);
+    $lp = mel_src_has_lampac($list) ? null : false;
     mel_log("error: $err ({$res['detail']}), the window with retry, " . count($other) . ' other sources');
     $pn = $src !== '' ? array('p' => $src, 'n' => mel_src_name($src)) : array();
     if ($scr)
@@ -2321,7 +2396,7 @@ function mel_aio_down($in, $mv, $res, $lang, $s, $e, $src, $scr)
     {
         list($control, $p) = Mel::$reopen ? Mel::$reopen : array('play', mel_play_fields($in));
         $retry = mel_input($control, $p + $pn);
-        $more = $other ? mel_src_popup($lang, $control, $p, '', null, $other) : null;
+        $more = $other ? mel_src_popup($lang, $control, $p, '', $other) : null;
     }
     $buttons = array(mel_btn(mel_tr($lang, 'cat_retry'), 'k_icon_refresh-cw', $retry));
     if ($other)
