@@ -791,7 +791,9 @@ function mel_ts_ep_own_dir($files, $keys, $s)
 // The file $path is an extra of the release (its name or a folder): "OVA",
 // "OAD", "SP", "Special(s)", "NC(OP|ED)", "OP"/"ED" as a word, "Trailer", "PV",
 // "Menu", "Preview"; an episode number with a fraction ("Show - 04.5.mkv",
-// "3x04.555", "Серия 4.5") is no episode 4. The words are looked for in the name
+// "3x04.555", "Серия 4.5") is no episode 4. A fraction followed by a letter
+// or a digit is no fraction: "Show.S01E05.1080p-GROUP.mkv" ("1080p" is a
+// resolution), not an episode. The words are looked for in the name
 // of the file and in the folders but the first one (the name of the release):
 // "Show (TV + OVA)/Show - 03.mkv" is no extra, "Show (TV + OVA)/OVA/Show - 01.mkv"
 // is; the first folder alone counts only when its name is such a word and no
@@ -815,13 +817,13 @@ function mel_ts_ep_extra($path)
     $name = ($rest === '' ? '' : $rest . '/') . mel_ts_basename($path);
     if (preg_match('/(?<!\p{L})(?:ovas?|oads?|sp|specials?|nc(?:op|ed)|op|ed|trailers?|pv|menus?|previews?)(?!\p{L})/iu', $name))
         return true;
-    return preg_match('/(?<![a-z0-9])s[0-9]{1,2}[ ._\-]?e(?:p(?:isode)?)?[ ._\-]?[0-9]+[.,][0-9]+' .
-        '|(?<![a-z0-9])[0-9]{1,2}x[0-9]{1,3}[.,][0-9]+' .
-        '|(?<![a-z0-9])ep?(?:isode)?[ ._\-]?[0-9]+[.,][0-9]+' .
-        '|(?<![\pL0-9])серия[ ._\-]*[0-9]+[.,][0-9]+' .
+    return preg_match('/(?<![a-z0-9])s[0-9]{1,2}[ ._\-]?e(?:p(?:isode)?)?[ ._\-]?[0-9]+[.,][0-9]+(?![0-9a-z\pL])' .
+        '|(?<![a-z0-9])[0-9]{1,2}x[0-9]{1,3}[.,][0-9]+(?![0-9a-z\pL])' .
+        '|(?<![a-z0-9])ep?(?:isode)?[ ._\-]?[0-9]+[.,][0-9]+(?![0-9a-z\pL])' .
+        '|(?<![\pL0-9])серия[ ._\-]*[0-9]+[.,][0-9]+(?![0-9a-z\pL])' .
         '|(?<![0-9])[0-9]+[.,][0-9]+[ ._\-]*серия' .
-        '| - [0-9]+[.,][0-9]+' .
-        '|^[0-9]+[.,][0-9]+/iu', mel_ts_basename($path)) === 1;
+        '| - [0-9]+[.,][0-9]+(?![0-9a-z\pL])' .
+        '|^[0-9]+[.,][0-9]+(?![0-9a-z\pL])/iu', mel_ts_basename($path)) === 1;
 }
 
 // The last folder of $path is "Extras" or "Extra" alone but for non-letters: no flat folder numbered through the
