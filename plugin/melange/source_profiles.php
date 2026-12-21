@@ -886,3 +886,24 @@ function mel_profile_of_record($s, $id, $kind)
     $i = $rel ? mel_profile_rel_main($s, true) : mel_profile_first($s, false);
     return $i >= 0 ? $i : $m;
 }
+
+// The pair of profiles of ids $rel (of releases) and $lp (of Lampac) of the settings $s (spec v2 §1.9) -> their indexes
+// in profiles, the one resolver of a pair: one not there, not of its kind or not ready ('' too) - that of the pair of the
+// main one (mel_profile_pair; -1 none).
+/**
+ * @param MelSettings $s
+ * @param string $rel
+ * @param string $lp
+ * @return array{int, int}
+ */
+function mel_op_pair($s, $rel, $lp)
+{
+    list($r0, $l0) = mel_profile_pair($s);
+    $r = mel_profile_index($s, $rel);
+    $l = mel_profile_index($s, $lp);
+    if ($r < 0 || !mel_profile_rel($s['profiles'][$r]) || !mel_profile_ready($s['profiles'][$r]))
+        $r = $r0;
+    if ($l < 0 || mel_profile_rel($s['profiles'][$l]) || !mel_profile_ready($s['profiles'][$l]))
+        $l = $l0;
+    return array($r, $l);
+}
