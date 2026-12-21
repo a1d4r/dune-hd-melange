@@ -15,6 +15,9 @@
 - Fixed: the settings page reported success when something was not written on the Dune. If the AIOStreams server took the config but the Debrid key was not written, the first line now says "Melange settings are saved on the Dune, except the Debrid key" ("except the Debrid keys" for two keys). If "Main Debrid" was not written, the field shows "Not saved: write error on the Dune", and pressing "Save" again writes it once more.
 - Fixed: if you went from the Lampac online list to "Own config", sorted the releases and came back to Lampac within 30 seconds, Melange searched again. Now the previous Lampac list opens at once, at the same place.
 - Fixed: in the release list, a line that joins copies of one file from different releases (one cached on Real-Debrid, another on TorBox) still started through the old service after you changed the main Debrid in the list menu, until you reopened the list. Now it starts through the new main Debrid right away.
+- Fixed: after you changed the main Debrid in the list menu, the list took the sort saved in the settings for other lists instead of staying in its own sort; now it keeps its sort, the rows' order and the sort tab.
+- Fixed: after "Refresh list" in the release list, going back to Lampac within 30 seconds started a new search; now the previous Lampac list opens at once, as after sorting.
+- Fixed: after sorting the release list or changing its main Debrid, the yellow line over the releases and the "Addon errors" button were gone; now the yellow line and the reasons of a failed source switch stay with the list.
 
 ## 0.85.0 — 20.12.2026
 - Fixed: when you started a release of an episode from the release list of a series with files on the disk, Melange could continue it from the place of another episode. A native library record of a file was matched by the episode number written in the record instead of the file's episode; now the file's episode is used, as on the disk.
@@ -574,6 +577,9 @@ First public release. What it does:
 - Исправлено: страница настроек сообщала об успехе, даже когда на Дюне что-то не записалось. Если сервер AIOStreams принял конфиг, а ключ Debrid не записался, первая строка теперь говорит «Настройки Melange сохранены на Дюне, кроме ключа Debrid» (для двух ключей «кроме ключей Debrid»). Если не записался «Основной Debrid», у поля стоит ошибка «Не сохранено: ошибка записи на Дюне», и повторное «Сохранить» записывает его снова.
 - Исправлено: если из онлайн-списка Lampac перейти в «Свой конфиг», отсортировать раздачи и вернуться в Lampac в течение 30 секунд, Melange снова запускал поиск. Теперь сразу открывается прежний список Lampac на том же месте.
 - Исправлено: в списке раздач строка, где собраны копии одного файла из разных раздач (одна в кэше Real-Debrid, другая в кэше TorBox), после смены основного Debrid в меню списка запускалась через прежний сервис, пока список не открыть заново. Теперь она сразу запускается через новый основной Debrid.
+- Исправлено: после смены основного Debrid в меню списка список брал сортировку, сохранённую в настройках для других списков, а не оставался в своей; теперь он сохраняет свою сортировку, порядок строк и вкладку сортировки.
+- Исправлено: после «Обновить список» в списке раздач возврат в Lampac в течение 30 секунд запускал новый поиск; теперь сразу открывается прежний список Lampac, как после сортировки.
+- Исправлено: после сортировки списка раздач или смены его основного Debrid пропадали жёлтая строка над раздачами и кнопка «Ошибки аддонов»; теперь жёлтая строка и причины неудачной смены источника остаются при списке.
 
 ## 0.85.0 — 20.12.2026
 - Исправлено: при запуске раздачи серии из списка раздач сериала с файлами на диске Melange мог продолжить её с места другой серии. Родная запись медиатеки о файле сопоставлялась по номеру серии, записанному в записи, а не по серии файла; теперь берётся серия файла, как на диске.

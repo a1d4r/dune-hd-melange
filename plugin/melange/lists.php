@@ -251,6 +251,24 @@ function mel_list_reopen($in)
 // --- The lists remembered (MelLists::$lists): back on the screen of a list opened before another one, its keys work as
 // on the live list.
 
+// Transitions of the live list (Mel::$state): rid, pair (prof/lp_prof), rows, lp (its time and cursor), lp_note (the
+// yellow line over the releases), src_errors (the reasons of a failed switch), cursor, tier_open (the group
+// "Не подтверждены" unfolded), $how.
+//   transition       | rid            | pair                     | rows / lp / lp_note / src_errors                     | cursor            | tier_open | $how
+//   open             | new            | of the title             | reply / none / none / none                            | history or opening| own       | none -> open
+//   online open      | new            | of the search            | of $st / new / none / none                            | record row / first| -         | open
+//   refresh          | new            | same                     | reply, tracks / kept (same episode, pair) / - / -     | same release      | moved     | replace
+//   episode          | new            | same                     | reply of the episode / none / none / none             | same release      | moved     | replace
+//   end of player    | of the player  | of the player            | its / its / - / -                                     | playing row       | moved     | replace
+//   online episode   | new            | same                     | [], lp_only / same season's / - / -                   | lp kept           | -         | replace
+//   reopen old list  | previous       | from the record          | reply or search / new / - / -                         | record row / row  | folded    | open + gone
+//   releases source  | new            | mel_op_use(id, lp_prof)  | same profile: kept, else reply / kept / - / -         | opening row       | moved     | replace
+//   Lampac source    | new            | same, else search's id   | same lp under 30 s, else search: old rows / new / - / -| record row/first | -         | replace
+//   switch error     | previous       | mel_op_use(st prof, lp)  | previous / previous; src_errors in live state         | previous          | previous  | none
+//   sort             | new            | of the list              | same rows by main, new sort / lp, lp_note, src_errors| opening row       | moved     | replace
+//   main Debrid      | new            | of the list              | same rows by new main, list's sort / lp, lp_note, src_errors| same row by ord| moved | replace
+// A late gc_* of an old rid changes nothing (mel_list_gone_key); the list replaced loses its record (mel_list_replace).
+//
 // List $ns the live one (Mel::$state): the one place of a new rid there. $how - how its screen comes: 'open' over that
 // of the list live before (mel_open_list, mel_lpv_open; in place of the screen of a list not live, mel_list_replace of
 // its «Обновить»), 'none' - no screen (mel_play_action before "Continue", mel_lpv_no_releases), 'take' - remembered,
