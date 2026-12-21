@@ -232,7 +232,7 @@ function mel_cin_n($runs, $s, $e)
 // "tmdbtv:"; owner 20.11.2026); '' none - no releases (Lampac only). An IMDb the catalog matched (rel_tmdb, mel_movie):
 // its TMDB (owner 21.11.2026; AIOStreams knows that tt hours later only), the numbering of the episodes as it is.
 /**
- * @param MelMovie $mv
+ * @param array{imdb: string, tmdb?: string, rel_tmdb?: bool} $mv
  * @return string
  */
 function mel_rel_id($mv)

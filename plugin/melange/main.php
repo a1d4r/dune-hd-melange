@@ -2343,7 +2343,8 @@ function mel_play_action($in, $hist = null, $src = '', $scr = null)
 // opening of a title by mel_play_action of input $in (movie $mv, episode $s, $e, profile $src - '' none, the own card
 // $scr - null none) - the window of it (the owner 15.12.2026): its title as before, its text the host of the server
 // asked (of err_http with its "HTTP <code>"; the line of curl in the log only), «Повторить» in focus - the same opening
-// again, «Другой источник» - the ready profiles not on that host (mel_src_off_host; none: no such button), the one
+// again, «Другой источник» - the profiles allowed for the title and episode (mel_src_allowed) not on that host
+// (mel_src_off_host; none: no such button), the one
 // chosen opens this title once, nothing remembered; «Закрыть». Over the own card the dialog of ours (mel_ask: the
 // dispatcher opens it, mel_dlg_of), its buttons card_again and card_down_src of the card (mel_oc_again,
 // mel_oc_down_src); else the window of the shell, its buttons the input of Mel::$reopen (none: play of the fields of $in,
@@ -2366,8 +2367,9 @@ function mel_aio_down($in, $mv, $res, $lang, $s, $e, $src, $scr)
     if (($err !== 'err_network' && $err !== 'err_http') || (!$scr && !Mel::$reopen && isset($mv['own_card'])))
         return null;
     $host = mel_net_host(Mel::$settings['base']);
+    // l of card_down_src: no Lampac of an episode it has not (as before; the allowed profiles are mel_src_allowed).
     $lp = $mv['series'] && !mel_lpv_ep_on($s, $e) ? false : null;
-    $other = mel_src_off_host($host, $lp);
+    $other = mel_src_off_host($host, mel_src_allowed(Mel::$settings['profiles'], $mv, $s, $e));
     mel_log("error: $err ({$res['detail']}), the window with retry, " . count($other) . ' other sources');
     $pn = $src !== '' ? array('p' => $src, 'n' => mel_src_name($src)) : array();
     if ($scr)

@@ -1870,11 +1870,12 @@ function mel_oc_mark_post($key, $c)
             mel_catv_mains_urls()));
 }
 
-// "Смотреть из" of "Действия" of card $c ($key) at place $pos of layout $l (mel_src_watch_kp: two ready profiles or
-// more - its submenu of them): card_src of the card with the profile, of an episode in focus in the row its s and e;
-// none without "Смотреть" (mel_oc_can_watch) and on a strip of posters or of the cast (the title there is another one).
+// "Смотреть из" of "Действия" of card $c ($key) at place $pos of layout $l (mel_src_watch_kp: two allowed profiles or
+// more - its submenu of them): card_src of the card with the profile, of an episode in focus in the row its s and e,
+// else of the episode "Смотреть" offers ($l['ep']; none: unknown), of the profiles allowed (mel_src_allowed); none
+// without "Смотреть" (mel_oc_can_watch) and on a strip of posters or of the cast (the title there is another one).
 // Of an episode Lampac has not (a special, mel_lpv_ep_on) no profile of Lampac.
-// A movie with a copy on the disk, a series with one of an episode (C4: "Смотреть" may play a file): of one ready
+// A movie with a copy on the disk, a series with one of an episode (C4: "Смотреть" may play a file): of one allowed
 // profile too, "Смотреть из «<name>»" to its list at once.
 /**
  * @param string $key
@@ -1891,8 +1892,19 @@ function mel_oc_src_items($key, $c, $l, $pos)
     $row = $pos['z'] === 'row';
     if ($row)
         $p += array('s' => strval($pos['s']), 'e' => strval($pos['e']));
+    $t = $c['tile'];
+    $series = $t['type'] === 'series';
+    $ids = mel_lpv_tile_ids($t, $c['meta']);
+    $tmdb = $series ? (isset($ids['tmdbtv_id']) ? $ids['tmdbtv_id'] : '') :
+        (isset($ids['tmdb_id']) ? $ids['tmdb_id'] : '');
+    $mv = array('series' => $series, 'imdb' => $c['imdb'], 'tmdb' => $tmdb);
+    if ($c['imdb'] !== '' && $tmdb !== '' && ($c['meta'] ? $c['meta']['rel_tmdb'] : mel_cat_rel_tmdb($t)))
+        $mv['rel_tmdb'] = true;
+    $ep = $row ? null : (isset($l['ep']) ? $l['ep'] : null);
+    $s = $row ? $pos['s'] : ($ep ? ($ep['s'] >= 0 ? $ep['s'] : $ep['q']) : 0);
+    $e = $row ? $pos['e'] : ($ep ? $ep['e'] : 0);
     return mel_src_watch_kp($c['ui'], 'card_src', $p, mel_oc_has_lib($l),
-        $row && !mel_lpv_ep_on($pos['s'], $pos['e']) ? false : null);
+        mel_src_allowed(Mel::$settings['profiles'], $mv, $s, $e));
 }
 
 // The panel "Действия" of card $c ($key) at place $pos of layout $l (owner 27.11.2026), three groups: of what
@@ -2133,8 +2145,9 @@ function mel_oc_again($c, $l, $in)
 }
 
 // card_down_src («Другой источник» of the window of AIOStreams not answering over card $c, mel_aio_down: q, e of the
-// episode asked, x the host that did not answer, l 0 - no Lampac) -> the panel of the ready profiles not on that host
-// (mel_src_off_host) over the card, each to card_again of that episode. None now: nothing.
+// episode asked, x the host that did not answer, l 0 - no Lampac) -> the panel of the profiles not on that host
+// (mel_src_off_host), the ready ones without Lampac when l 0 (mel_src_ready(false)), over the card, each to card_again
+// of that episode. None now: nothing.
 /**
  * @param MelOcCard $c
  * @param stdClass $in
@@ -2143,7 +2156,8 @@ function mel_oc_again($c, $l, $in)
 function mel_oc_down_src($c, $in)
 {
     $p = array('c' => mel_catv_in($in, 'c'), 'q' => mel_catv_in($in, 'q'), 'e' => mel_catv_in($in, 'e'));
-    $list = mel_src_off_host(mel_catv_in($in, 'x'), mel_catv_in($in, 'l') === '0' ? false : null);
+    $list = mel_src_ready(mel_catv_in($in, 'l') === '0' ? false : null);
+    $list = mel_src_off_host(mel_catv_in($in, 'x'), $list);
     $menu = mel_src_panel($c['ui'], 'card_again', $p, '', null, $list);
     if (!$menu)
     {
