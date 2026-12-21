@@ -1126,8 +1126,8 @@ function mel_settings_parse($j)
 // screen by name: the main screen (mel_catv_main_view), the tab "TV" (tv_tab.php), the link of a row (mel_dl_row of
 // deep_link.php; else a row shown drops out of the count of to=row&n=), the lazy meta (MelCpm::$rows and
 // mel_cpm_build_titles of cp_meta.php), the tick (mel_pg_tick of links.php), POP UP on the header of the row
-// (mel_catv_rows_menu_items: the map rid => name of view_catalog_rows.php), "Group order" (mel_catv_lcfg_pseudo of
-// view_catalog_rows.php) and the settings page (OWN of web/src/rows.ts, its text in form.php and i18n.ts).
+// (mel_catv_rows_menu_items: the map rid => name of view_catalog_rows.php) and "Group order" (mel_catv_lcfg_pseudo of
+// view_catalog_rows.php).
 /**
  * @return array<string, array{on: bool, tr: string}>
  */
@@ -1148,6 +1148,27 @@ function mel_cat_pseudo_key($k)
     if (!is_string($k) || !preg_match('~^(movie|series)/(@[a-z]+)(:off)?\z~', $k, $m) || !array_key_exists($m[2], mel_cat_pseudo()))
         return null;
     return array('tab' => $m[1], 'name' => $m[2], 'off' => isset($m[3]));
+}
+
+// Texts of translations/ for our own dialogs (%tr% there is not proven):
+// ru or English.
+function mel_tr($lang, $key, $ep = '')
+{
+    static $t = array();
+    $file = $lang === 'ru' ? 'russian' : 'english';
+    if (!isset($t[$file]))
+    {
+        $t[$file] = array();
+        $path = dirname(__FILE__) . "/translations/dune_language_$file.txt";
+        foreach (is_file($path) ? file($path) : array() as $line)
+        {
+            // Digits too: the genres of TMDB by id, pick_g_878 (view_pick.php).
+            if (preg_match('/^([a-z0-9_]+) = (.*)$/', rtrim($line, "\r\n"), $m))
+                $t[$file][$m[1]] = $m[2];
+        }
+    }
+    $s = isset($t[$file][$key]) ? $t[$file][$key] : $key;
+    return $ep !== '' ? str_replace('{ep}', $ep, $s) : trim(str_replace(array(' {ep}', '{ep}'), '', $s));
 }
 
 // cat_rows of settings.json or the form -> the rows chosen: keys of rows (mel_cat_row

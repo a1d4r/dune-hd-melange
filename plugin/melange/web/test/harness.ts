@@ -19,6 +19,15 @@ export function fixtureHtml(name: string): string {
   return readFileSync(FIXTURE_DIR + name + ".html", "utf8");
 }
 
+// #init of a fixture alone: readInit on its page, the script not started, no fetch.
+export function fixtureInit(name: string): Init {
+  const win = new Window();
+  win.document.write(fixtureHtml(name));
+  const init = readInit(win.document as unknown as Document);
+  if (!init) throw new Error("fixture " + name + ": no #init");
+  return init;
+}
+
 // The action of the form, settings?t=<token>: the same on every fixture.
 export const TOKEN: string = (() => {
   const found = new Set(FIXTURES.map((name) => (/<form [^>]*action="(settings\?t=[0-9a-f]+)"/.exec(fixtureHtml(name)) || [])[1]));

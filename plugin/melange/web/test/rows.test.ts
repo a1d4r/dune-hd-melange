@@ -3,12 +3,26 @@
 import { afterEach, describe, expect, jest, test } from "bun:test";
 import type { CatRow } from "../src/api";
 import { DATA, ID } from "../src/dom";
-import { start } from "../src/init";
+import { type Init, start } from "../src/init";
 import { readFileSync } from "fs";
-import { byGroups, chosenKeys, OWN, ownAt, ownKey, rowsField } from "../src/rows";
-import { cleanup, flush, HANG, json, later, lines, NET, open, type Page, type Reply, TOKEN } from "./harness";
+import { byGroups, chosenKeys, ownAt, ownKey, rowsField } from "../src/rows";
+import { cleanup, fixtureInit, flush, HANG, json, later, lines, NET, open, type Page, type Reply, TOKEN } from "./harness";
 
 afterEach(cleanup);
+
+// The rows of Melange of the page (filled: ru) as #init.own; the pages en too for the titles.
+const OWN = fixtureInit("filled").own;
+// The texts of the page: i18n and the titles of the rows of Melange from #init.own.
+function textsOf(init: Init) {
+  const own = new Map(init.own.map((row) => [row.name, row.text]));
+  return {
+    ...init.i18n,
+    rowContinue: own.get("@continue")!,
+    rowMylist: own.get("@mylist")!,
+    rowDisk: own.get("@disk")!,
+    rowTorrserver: own.get("@torrserver")!,
+  };
+}
 
 // tab: as the CGI sends it; here by the type of the key, unless given.
 const row = (key: string, name: string, group: string, home = false, tab: CatRow["tab"] = key.startsWith("movie/") ? "movie" : "series"): CatRow => ({
@@ -100,30 +114,30 @@ const GROUP_CASES: { name: string; rows: [string, string][]; want: string[] }[] 
 
 describe("the rule of the groups, as mel_cat_by_groups (groups.json)", () => {
   test.each(GROUP_CASES.map((c) => [c.name, c] as const))("%s", (_name, c) => {
-    expect(byGroups(c.rows.map(([key, group]) => ({ key, group })))).toEqual(c.want);
+    expect(byGroups(c.rows.map(([key, group]) => ({ key, group })), OWN)).toEqual(c.want);
   });
 });
 
 describe("the field cat_rows when changed (rowsField)", () => {
   const chosen = { movie: ["movie/@continue", "movie/a", "movie/c"], series: ["series/@mylist"] };
   test("each tab in order, then the hidden rows of Melange with :off; the row of TorrServer is hidden with No torrents only if it was in the field", () => {
-    expect(rowsField(chosen, new Set(), false)).toBe(
+    expect(rowsField(chosen, new Set(), false, OWN)).toBe(
       "movie/@continue movie/a movie/c movie/@mylist:off movie/@disk:off movie/@torrserver:off " +
         "series/@mylist series/@continue:off series/@disk:off series/@torrserver:off",
     );
-    expect(rowsField(chosen, new Set(), true)).toBe(
+    expect(rowsField(chosen, new Set(), true, OWN)).toBe(
       "movie/@continue movie/a movie/c movie/@mylist:off movie/@disk:off " +
         "series/@mylist series/@continue:off series/@disk:off",
     );
   });
 
   test("No torrents: the TorrServer key stays only where it was in the field; shown in a tab, it stays in its place", () => {
-    expect(rowsField(chosen, new Set(["series/@torrserver"]), true)).toBe(
+    expect(rowsField(chosen, new Set(["series/@torrserver"]), true, OWN)).toBe(
       "movie/@continue movie/a movie/c movie/@mylist:off movie/@disk:off " +
         "series/@mylist series/@continue:off series/@disk:off series/@torrserver:off",
     );
     const shown = { movie: ["movie/@continue", "movie/@torrserver", "movie/a"], series: [] as string[] };
-    expect(rowsField(shown, new Set(), true)).toBe(
+    expect(rowsField(shown, new Set(), true, OWN)).toBe(
       "movie/@continue movie/@torrserver movie/a movie/@mylist:off movie/@disk:off " +
         "series/@continue:off series/@mylist:off series/@disk:off",
     );
@@ -140,13 +154,13 @@ describe("the rule of the choice, as mel_cat_user_rows: by the tab", () => {
     ["all gone: the start rows", "movie/gone", ["movie/a", "movie/c"], ["series/a"]],
     ["mixed: each tab its own order", "series/a movie/c anime/d movie/a", ["movie/c", "movie/a"], ["series/a", "anime/d"]],
   ])("%s; the rows of Melange first", (_name, stored, movie, series) => {
-    expect(chosenKeys(ROWS, stored, "movie")).toEqual([...ON("movie").split(" "), ...movie]);
-    expect(chosenKeys(ROWS, stored, "series")).toEqual([...ON("series").split(" "), ...series]);
+    expect(chosenKeys(ROWS, stored, "movie", OWN)).toEqual([...ON("movie").split(" "), ...movie]);
+    expect(chosenKeys(ROWS, stored, "series", OWN)).toEqual([...ON("series").split(" "), ...series]);
   });
 
   test("the start rows: the rows of a group together too", () => {
     const rows = [row("movie/t1", "T1", "top", true), row("movie/g1", "G1", "genres", true), row("movie/t2", "T2", "top", true), row("movie/x", "X", "genres")];
-    expect(chosenKeys(rows, "", "movie")).toEqual(["movie/@continue", "movie/@mylist", "movie/@disk", "movie/t1", "movie/t2", "movie/g1"]);
+    expect(chosenKeys(rows, "", "movie", OWN)).toEqual(["movie/@continue", "movie/@mylist", "movie/@disk", "movie/t1", "movie/t2", "movie/g1"]);
   });
 });
 
@@ -165,40 +179,41 @@ const rowsOf = (list: [string, string, boolean][]) => list.map(([key, group, hom
 describe("the rows of Melange, as mel_cat_tab_slots: at their places by the field (own.json)", () => {
   test.each(OWN_CASES.slots.map((c) => [c.name, c] as const))("%s", (_name, c) => {
     const stored = Array.isArray(c.stored) ? c.stored.filter((key): key is string => typeof key === "string").join(" ") : "";
-    expect(chosenKeys(rowsOf(c.rows ?? OWN_CASES.slotRows), stored, c.tab)).toEqual(c.want);
+    expect(chosenKeys(rowsOf(c.rows ?? OWN_CASES.slotRows), stored, c.tab, OWN)).toEqual(c.want);
   });
 
   test.each(OWN_CASES.keys.map((c) => [JSON.stringify(c.key), c] as const))("a key of a row of Melange, as mel_cat_pseudo_key: %s", (_name, c) => {
-    expect(ownKey(c.key)).toEqual(c.want);
+    expect(ownKey(c.key, OWN)).toEqual(c.want);
   });
 
-  test("the place of a row of Melange, as mel_cat_place_at: after the nearest one before it in OWN there, none - first", () => {
+  test("the place of a row of Melange, as mel_cat_place_at: after the nearest one before it in own there, none - first", () => {
     expect([
-      ownAt(["@mylist", "top", "@continue"], "@torrserver"),
-      ownAt(["top", "@continue"], "@mylist"),
-      ownAt(["@mylist", "top"], "@continue"),
-      ownAt(["top"], "@torrserver"),
+      ownAt(["@mylist", "top", "@continue"], "@torrserver", OWN),
+      ownAt(["top", "@continue"], "@mylist", OWN),
+      ownAt(["@mylist", "top"], "@continue", OWN),
+      ownAt(["top"], "@torrserver", OWN),
     ]).toEqual([1, 2, 0, 0]);
   });
 
-  test("the rows of Melange of the page: those of mel_cat_pseudo (common.php), in its order, on by default as there", () => {
-    const php = readFileSync(import.meta.dir + "/../../common.php", "utf8");
-    const pseudo = /function mel_cat_pseudo\(\)\s*\{([^}]*)\}/.exec(php)![1]!;
-    expect([...pseudo.matchAll(/'(@[a-z]+)' => array\('on' => (true|false)/g)].map((m) => [m[1], m[2] === "true"])).toEqual(OWN.map(([name, , on]) => [name, on]));
-  });
-
-  test("the names of the rows of Melange of the page: those of the Dune, of the keys of mel_cat_pseudo in translations/", () => {
-    const root = import.meta.dir + "/../../";
-    const pseudo = /function mel_cat_pseudo\(\)\s*\{([^}]*)\}/.exec(readFileSync(root + "common.php", "utf8"))![1]!;
-    const tr = new Map([...pseudo.matchAll(/'(@[a-z]+)' => array\('on' => (?:true|false), 'tr' => '([a-z_]+)'\)/g)].map((m) => [m[1]!, m[2]!]));
-    const form = readFileSync(root + "cgi/lib/form.php", "utf8");
-    const lang = (file: string) =>
-      new Map([...readFileSync(root + "translations/dune_language_" + file + ".txt", "utf8").matchAll(/^([a-z_0-9]+) = (.*)$/gm)].map((m) => [m[1]!, m[2]!]));
-    const [ru, en] = [lang("russian"), lang("english")];
-    for (const [name, text] of OWN) {
-      const m = new RegExp("'" + text + "' => mel_cgi_l\\('([^']*)', '([^']*)'\\)").exec(form)!;
-      expect([name, m[1], m[2]]).toEqual([name, ru.get(tr.get(name)!), en.get(tr.get(name)!)]);
-    }
+  test("the rows of Melange of the page (#init.own): those of mel_cat_pseudo (common.php), in its order, on by default as there; titles in ru and en", () => {
+    expect(OWN.map((row) => [row.name, row.on])).toEqual([
+      ["@continue", true],
+      ["@mylist", true],
+      ["@disk", true],
+      ["@torrserver", false],
+    ]);
+    expect(fixtureInit("en").own).toEqual([
+      { name: "@continue", on: true, text: "Continue Watching" },
+      { name: "@mylist", on: true, text: "Favorites" },
+      { name: "@disk", on: true, text: "On disk" },
+      { name: "@torrserver", on: false, text: "On TorrServer" },
+    ]);
+    expect(OWN).toEqual([
+      { name: "@continue", on: true, text: "Продолжить" },
+      { name: "@mylist", on: true, text: "Избранное" },
+      { name: "@disk", on: true, text: "На диске" },
+      { name: "@torrserver", on: false, text: "На TorrServer" },
+    ]);
   });
 });
 
@@ -240,7 +255,7 @@ describe("the list", () => {
     const page = await opened(LIST);
     expect(shownRows(page, "movie")).toEqual(["A", "C"]);
     expect(shownRows(page, "series")).toEqual(["A series"]);
-    const { i18n } = page.init;
+    const i18n = textsOf(page.init);
     expect(groupTitles(page, "movie")).toEqual([i18n.groupOwn + " · 3/4", i18n.groupTop + " · 1/1", i18n.groupGenres + " · 1/2", i18n.groupOther + " · 0/1"]);
     expect(groupTitles(page, "series")).toEqual([i18n.groupOwn + " · 3/4", i18n.groupTop + " · 1/1", i18n.groupOther + " · 0/1"]);
     expect([...groups(page, "movie"), ...groups(page, "series")].some((group) => group.open)).toBe(false);
@@ -260,7 +275,7 @@ describe("the list", () => {
       row("series/a", "A series", "top", true),
     ];
     const page = await opened(json({ ok: true, stale: false, rows }));
-    const { i18n } = page.init;
+    const i18n = textsOf(page.init);
     expect(groupTitles(page, "movie")).toEqual([i18n.groupOwn + " · 3/4", i18n.groupTop + " · 1/1", i18n.groupFresh + " · 0/1", i18n.groupGenres + " · 0/1"]);
     expect(groupTitles(page, "series")).toEqual([i18n.groupOwn + " · 3/4", i18n.groupTop + " · 1/1", i18n.groupFresh + " · 0/1"]);
   });
@@ -269,7 +284,7 @@ describe("the list", () => {
   test("a group of the server with @ first: in Other, its rows shown, moved and saved", async () => {
     const rows = [row("movie/custom.@foo.x", "F", "@foo", true), row("movie/custom.@continue.x", "K", "@continue", true), row("movie/a", "A", "top", true), row("series/a", "A series", "top", true)];
     const page = await opened(json({ ok: true, stale: false, rows }));
-    const { i18n } = page.init;
+    const i18n = textsOf(page.init);
     expect(heads(page)).toEqual([i18n.rowContinue, i18n.rowMylist, i18n.rowDisk, i18n.groupOther, i18n.groupTop]);
     expect(shownRows(page)).toEqual(["F", "K", "A"]);
     expect(groupTitles(page, "movie")).toEqual([i18n.groupOwn + " · 3/4", i18n.groupTop + " · 1/1", i18n.groupOther + " · 2/2"]);
@@ -432,7 +447,7 @@ describe("the choice", () => {
 
   test("the rows shown by groups, each under its title, in the order of the part", async () => {
     const page = await opened(LIST, "movie/c movie/new movie/a movie/b");
-    const { i18n } = page.init;
+    const i18n = textsOf(page.init);
     expect(heads(page)).toEqual([i18n.rowContinue, i18n.rowMylist, i18n.rowDisk, i18n.groupGenres, i18n.groupOther, i18n.groupTop]);
     expect(shownRows(page)).toEqual(["C", "B", "New group", "A"]);
     // A row of Melange: its title, no line of a row under it.
@@ -467,7 +482,7 @@ describe("the choice", () => {
 
   test("a group moves among the groups with its rows: to the top, up, down, to the bottom; the ones at the ends off", async () => {
     const page = await opened(GLIST, "movie/t1 movie/g1 movie/o1 movie/t2");
-    const { i18n } = page.init;
+    const i18n = textsOf(page.init);
     const C = i18n.rowContinue,
       F = i18n.rowMylist,
       D = i18n.rowDisk;
@@ -502,7 +517,7 @@ describe("the choice", () => {
 
   test("the buttons for a screen reader: the move and what moves, an icon each", async () => {
     const page = await opened(GLIST, "movie/t1 movie/g1");
-    const { i18n } = page.init;
+    const i18n = textsOf(page.init);
     const labels = (buttons: NodeListOf<HTMLButtonElement>) => Array.from(buttons).map((button) => button.getAttribute("aria-label"));
     expect(labels(headMoves(page, 4))).toEqual([i18n.rowsTop, i18n.rowsUp, i18n.rowsDown, i18n.rowsBottom].map((text) => text + ": " + i18n.groupGenres));
     expect(labels(headMoves(page, 0))).toEqual([i18n.rowsTop, i18n.rowsUp, i18n.rowsDown, i18n.rowsBottom].map((text) => text + ": " + i18n.rowContinue));
@@ -516,14 +531,15 @@ describe("the choice", () => {
     expect(value(page)).toBe(withOwn("movie/g1 movie/g3 movie/t1", "series/a"));
     click(page, groupCheck(page, "O1"));
     expect(value(page)).toBe(withOwn("movie/g1 movie/g3 movie/t1 movie/o1", "series/a"));
-    const { i18n } = page.init;
+    const i18n = textsOf(page.init);
     expect(heads(page)).toEqual([i18n.rowContinue, i18n.rowMylist, i18n.rowDisk, i18n.groupGenres, i18n.groupTop, i18n.groupOther]);
   });
 
   test("the last row of a group off: its group goes", async () => {
     const page = await opened(GLIST, "movie/g1 movie/t1");
+    const i18n = textsOf(page.init);
     click(page, shownCheck(page, 0));
-    expect(heads(page)).toEqual([page.init.i18n.rowContinue, page.init.i18n.rowMylist, page.init.i18n.rowDisk, page.init.i18n.groupTop]);
+    expect(heads(page)).toEqual([i18n.rowContinue, i18n.rowMylist, i18n.rowDisk, i18n.groupTop]);
     expect(value(page)).toBe(withOwn("movie/t1", "series/a"));
   });
 
@@ -717,7 +733,7 @@ describe("the rows of Melange: Continue, Favorites, On disk, On TorrServer", () 
 
   test("nothing chosen: Continue, Favorites and On disk first in Shown, a title each without rows, TorrServer not; the field untouched", async () => {
     const page = await opened(LIST);
-    const { i18n } = page.init;
+    const i18n = textsOf(page.init);
     expect(heads(page)).toEqual([i18n.rowContinue, i18n.rowMylist, i18n.rowDisk, i18n.groupTop, i18n.groupGenres]);
     expect(heads(page, "series")).toEqual([i18n.rowContinue, i18n.rowMylist, i18n.rowDisk, i18n.groupTop]);
     expect(Array.from(page.el(ID.rowsMovies).children).map((line) => line.className)).toEqual(["crh", "crh", "crh", "crh", "cro", "crh", "cro"]);
@@ -728,7 +744,7 @@ describe("the rows of Melange: Continue, Favorites, On disk, On TorrServer", () 
 
   test("they move among the groups as a group does; the field then has them at their places", async () => {
     const page = await opened(LIST);
-    const { i18n } = page.init;
+    const i18n = textsOf(page.init);
     headMoves(page, 0)[DOWN]!.click();
     expect(heads(page)).toEqual([i18n.rowMylist, i18n.rowContinue, i18n.rowDisk, i18n.groupTop, i18n.groupGenres]);
     expect(value(page)).toBe("movie/@mylist movie/@continue movie/@disk movie/a movie/c " + TS_OFF("movie") + " " + SERIES);
@@ -741,7 +757,7 @@ describe("the rows of Melange: Continue, Favorites, On disk, On TorrServer", () 
 
   test("off in Melange rows: gone from Shown, :off at the end of its tab; on again: back at its place by default", async () => {
     const page = await opened(LIST, "movie/a movie/@continue movie/c");
-    const { i18n } = page.init;
+    const i18n = textsOf(page.init);
     expect(heads(page)).toEqual([i18n.groupTop, i18n.rowContinue, i18n.rowMylist, i18n.rowDisk, i18n.groupGenres]);
     click(page, ownCheck(page, CONTINUE));
     expect(heads(page)).toEqual([i18n.groupTop, i18n.rowMylist, i18n.rowDisk, i18n.groupGenres]);
@@ -756,7 +772,7 @@ describe("the rows of Melange: Continue, Favorites, On disk, On TorrServer", () 
 
   test("On TorrServer: off by default; on: right after On disk wherever it is, On disk off: after Favorites, Favorites off: after Continue, all: first", async () => {
     const page = await opened(LIST, "movie/a movie/@mylist movie/c");
-    const { i18n } = page.init;
+    const i18n = textsOf(page.init);
     const TS = i18n.rowTorrserver;
     click(page, ownCheck(page, TORRSERVER));
     expect(heads(page)).toEqual([i18n.rowContinue, i18n.groupTop, i18n.rowMylist, i18n.rowDisk, TS, i18n.groupGenres]);
@@ -780,7 +796,7 @@ describe("the rows of Melange: Continue, Favorites, On disk, On TorrServer", () 
 
   test("the checkbox of Melange rows: the rest on, each at its place; all on: all off, never refused", async () => {
     const page = await opened(LIST);
-    const { i18n } = page.init;
+    const i18n = textsOf(page.init);
     expect([ownAll(page).checked, ownAll(page).indeterminate]).toEqual([false, true]);
     click(page, ownAll(page));
     expect(heads(page)).toEqual([i18n.rowContinue, i18n.rowMylist, i18n.rowDisk, i18n.rowTorrserver, i18n.groupTop, i18n.groupGenres]);
@@ -810,7 +826,7 @@ describe("the rows of Melange: Continue, Favorites, On disk, On TorrServer", () 
 
   test("No torrents: TorrServer gone from Melange rows and Shown, its key as it was; Allow: back", async () => {
     const page = await opened(LIST, "movie/a movie/@torrserver movie/c");
-    const { i18n } = page.init;
+    const i18n = textsOf(page.init);
     const TS = i18n.rowTorrserver;
     expect(heads(page)).toEqual([i18n.rowContinue, i18n.rowMylist, i18n.rowDisk, i18n.groupTop, TS, i18n.groupGenres]);
     noTorrents(page, true);
@@ -833,7 +849,7 @@ describe("the rows of Melange: Continue, Favorites, On disk, On TorrServer", () 
 
   test("No torrents with Torrents chosen: TorrServer stays on the screen; back to Debrid: hidden", async () => {
     const page = await opened(LIST, "movie/a movie/@torrserver movie/c");
-    const { i18n } = page.init;
+    const i18n = textsOf(page.init);
     const TS = i18n.rowTorrserver;
     noTorrents(page, true);
     expect(heads(page)).toEqual([i18n.rowContinue, i18n.rowMylist, i18n.rowDisk, i18n.groupTop, i18n.groupGenres]);
@@ -862,7 +878,7 @@ describe("the rows of Melange: Continue, Favorites, On disk, On TorrServer", () 
   // melange_catalogview_test.php) and by the page: the page reads them to the slots of the Dune and writes them as they are.
   test.each(OWN_CASES.cases.map((c) => [c.name, c] as const))("the keys of the Dune and of the page, one screen (own.json): %s", async (_name, c) => {
     const rows = rowsOf(OWN_CASES.rows);
-    expect(chosenKeys(rows, c.dune, "movie")).toEqual(c.want);
+    expect(chosenKeys(rows, c.dune, "movie", OWN)).toEqual(c.want);
     // The page on the keys of the Dune: a move there and back, the field exactly those keys.
     const page = await opened(json({ ok: true, stale: false, rows }), c.dune);
     if (!c.torrents) noTorrents(page, true);
@@ -873,7 +889,7 @@ describe("the rows of Melange: Continue, Favorites, On disk, On TorrServer", () 
 
   test("On TorrServer on, not in the order of OWN: right after the nearest one before it there (On disk, after Favorites), as on the Dune", async () => {
     const page = await opened(LIST, "movie/@mylist movie/a movie/@continue");
-    const { i18n } = page.init;
+    const i18n = textsOf(page.init);
     expect(heads(page)).toEqual([i18n.rowMylist, i18n.rowDisk, i18n.groupTop, i18n.rowContinue]);
     click(page, ownCheck(page, TORRSERVER));
     expect(heads(page)).toEqual([i18n.rowMylist, i18n.rowDisk, i18n.rowTorrserver, i18n.groupTop, i18n.rowContinue]);
