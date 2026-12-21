@@ -69,7 +69,9 @@ class MelSrch
     // (either side), whether the screen is idle, the number of its background job (0 none)
     // and the query of that job after mel_cat_query ('' none; a new letter keeps the job, its reply is parsed by its
     // own query) and the note under the keyboard: '' rows, or the translation key of the title row ("Nothing found",
-    // the error of the server). Memory of php_server only.
+    // the error of the server), and the snapshot of the recent queries taken at the last view (the chips rc_<n> and
+    // the menu work by it, not by the file, which another screen may change while this view is cached). Memory of
+    // php_server only.
     /** @var array<string, MelSrchScreen> */
     public static $screens = array();
 }
@@ -368,9 +370,9 @@ function mel_srch_guard_row($id)
 }
 
 // The target key of guard $side ('L' or 'R') of row $r on $layout when the focus came from $from (the tick T and
-// ENTER on a guard): the near key of the row (key_left from the right guard, key_right from the left) when $from is
-// not empty and not a key k_<r>_<col> of the same row (a poster or a key of another row); the far key round the row
-// when $from is empty or a key of the same row. -> array($col, $id, $to_near).
+// ENTER on a guard): the near key of the row (key_left from the right guard, key_right from the left) unless the
+// focus is empty or the edge key next to this guard (k_<r>_11 for R, k_<r>_0 for L); only then the far key round
+// the row. Another key of the same row, a poster or a chip goes to the near key. -> array($col, $id, $to_near).
 /**
  * @param int $r
  * @param string $side
@@ -383,11 +385,11 @@ function mel_srch_guard_target($r, $side, $layout, $from)
     $layouts = mel_srch_layouts();
     $lay = isset($layouts[$layout]) ? $layout : 'cyr';
     $n = count($layouts[$lay][$r - 1]);
-    $far = $side === 'L' ? $n - 1 : 0;
     $near = $side === 'L' ? 0 : $n - 1;
-    $to_near = $from !== '' && preg_match('/^k_' . $r . '_[0-9]{1,2}$/D', $from) !== 1;
-    $col = $to_near ? $near : $far;
-    return array($col, mel_srch_key_id($r, $col), $to_near);
+    $edge = mel_srch_key_id($r, $side === 'L' ? 0 : $n - 1);
+    $far = $from === '' || $from === $edge;
+    $col = $far ? ($side === 'L' ? $n - 1 : 0) : $near;
+    return array($col, mel_srch_key_id($r, $col), !$far);
 }
 
 // The state of a new screen: empty query, Cyrillic layout, no view and no search yet, revision $rev of the media_url,
@@ -400,7 +402,7 @@ function mel_srch_state($rev = 0)
 {
     return array('q' => '', 'layout' => 'cyr', 'view' => 0, 'sid' => '', 'searched' => '',
         'rev' => intval($rev), 'jump' => '', 't_last' => mel_now(), 'focus' => '', 'guard' => '', 'streak' => 0,
-        'idle' => false, 'job' => 0, 'job_q' => '', 'note' => '');
+        'idle' => false, 'job' => 0, 'job_q' => '', 'note' => '', 'recent' => array());
 }
 
 // Moves the screen $id to the end of MelSrch::$screens (the last used; no reference to its state is kept here).
@@ -824,11 +826,12 @@ function mel_srch_recent_key($texts, $n)
     return mel_srch_key_id(3, $best);
 }
 
-// ENTER on chip $chip ("rc_<n>") of screen $url: its query into the query line (mel_srch_set_query), the search at
-// once (mel_srch_launch: cache, background, synchronously with no background; no pause - it is not typing), the
-// layout stays, the focus on the kb3 key nearest by x to the chip via plugin_replace_path (the revision of the
-// media_url, own sel_state on the key as the jump from a guard). -> the action; null for no such chip, the screen
-// anew by invalidate_folders when the chip is not shown (a stale view).
+// ENTER on chip $chip ("rc_<n>") of screen $url: its query (from the snapshot of the screen, not the file) into the
+// query line (mel_srch_set_query), the job on its way let go (as a new query does), the search at once
+// (mel_srch_launch: cache, background, synchronously with no background; no pause - it is not typing), the layout
+// stays, the focus on the kb3 key nearest by x to the chip via plugin_replace_path (the revision of the media_url,
+// own sel_state on the key as the jump from a guard). -> the action; null for no such chip, the screen anew by
+// invalidate_folders when the chip is not shown (a stale view).
 /**
  * @param string $url
  * @param string $chip
@@ -846,7 +849,7 @@ function mel_srch_chip($url, $chip, $lang)
     else
         mel_srch_touch($id);
     $s = &MelSrch::$screens[$id];
-    $texts = mel_srch_recent_list();
+    $texts = $s['recent'];
     if (!isset($texts[$n]))
         return mel_catv_invalidate($url);
     $key = mel_srch_recent_key($texts, $n);
@@ -855,13 +858,14 @@ function mel_srch_chip($url, $chip, $lang)
     $s['idle'] = false;
     mel_srch_set_query($s, $texts[$n]);
     $s['t_last'] = mel_now();
+    mel_srch_bg_forget($s, 'a chip');
     mel_srch_launch($id, $lang, 'chip');
     return mel_srch_jump($s, $id, $lang, $chip, $key);
 }
 
-// POP UP of screen "srch:<id>" (mel_catv_input): on a chip "rc_<n>" of the recent queries one item "Clear recent"
-// (cat_srch_clear); on anything else as before (mel_catv_menu: a title of the results its items, a key none). The log:
-// the chip id, never its text.
+// POP UP of screen "srch:<id>" (mel_catv_input): on a chip "rc_<n>" of the recent queries (when the snapshot of the
+// screen has it) one item "Clear recent" (cat_srch_clear); on anything else as before (mel_catv_menu: a title of the
+// results its items, a key none). The log: the chip id, never its text.
 /**
  * @param stdClass $in
  * @param string $from
@@ -875,7 +879,8 @@ function mel_srch_menu($in, $from)
     $n = mel_srch_chip_index($item);
     if ($n >= 0)
     {
-        $texts = mel_srch_recent_list();
+        $id = mel_srch_id($from);
+        $texts = isset(MelSrch::$screens[$id]) ? MelSrch::$screens[$id]['recent'] : array();
         if (!isset($texts[$n]))
             return null;
         $lang = mel_catv_lang();
@@ -889,8 +894,32 @@ function mel_srch_menu($in, $from)
     return mel_catv_menu($in, $from);
 }
 
+// The key of the letter "a" of layout $layout: by its cell in the layout (k_2_3 for Cyrillic, k_2_0 for Latin; a
+// layout with no such letter - as Cyrillic).
+/**
+ * @param string $layout
+ * @return string
+ */
+function mel_srch_a_key($layout)
+{
+    $layouts = mel_srch_layouts();
+    if (!isset($layouts[$layout]))
+        $layout = 'cyr';
+    foreach (array($layout, 'cyr') as $lay)
+    {
+        foreach ($layouts[$lay] as $r => $row)
+        {
+            foreach ($row as $c => $cell)
+                if ($cell === 'а' || $cell === 'a')
+                    return mel_srch_key_id($r + 1, $c);
+        }
+    }
+    return mel_srch_key_id(2, 3);
+}
+
 // cat_srch_clear: the file of the recent queries removed (mel_srch_recent_clear); the view anew without the chips and
-// the focus on "A" (k_2_3, own sel_state of the view); the query and its rows stay. -> invalidate_folders of $url.
+// the focus on the letter "а"/"a" of the current layout (mel_srch_a_key, own sel_state of the view); the query and its
+// rows stay. An unknown screen (evicted while in the stack) gets a new empty state. -> invalidate_folders of $url.
 // The log: no query.
 /**
  * @param string $url
@@ -898,18 +927,21 @@ function mel_srch_menu($in, $from)
  */
 function mel_srch_clear($url)
 {
-    $id = mel_srch_id($url);
+    list($id, $rev) = mel_srch_url_parts($url);
     mel_srch_recent_clear();
-    if (isset(MelSrch::$screens[$id]))
-    {
-        $s = &MelSrch::$screens[$id];
-        $s['jump'] = 'k_2_3';
-        $s['focus'] = 'k_2_3';
-        $s['guard'] = '';
-        $s['streak'] = 0;
-        $s['idle'] = false;
-        $s['t_last'] = mel_now();
-    }
+    if (!isset(MelSrch::$screens[$id]))
+        mel_srch_add($id, $rev);
+    else
+        mel_srch_touch($id);
+    $s = &MelSrch::$screens[$id];
+    $key = mel_srch_a_key($s['layout']);
+    $s['jump'] = $key;
+    $s['focus'] = $key;
+    $s['guard'] = '';
+    $s['streak'] = 0;
+    $s['idle'] = false;
+    $s['t_last'] = mel_now();
+    $s['recent'] = array();
     return mel_catv_invalidate($url);
 }
 
@@ -1067,6 +1099,7 @@ function mel_srch_folder_view($media_url, $sel_state)
     $s = &MelSrch::$screens[$id];
     $s['view']++;
     $view = $s['view'];
+    $s['recent'] = mel_srch_recent_list();
     $lang = mel_catv_lang();
     MelCat::$lang = $lang;
     $layouts = mel_srch_layouts();
@@ -1097,7 +1130,7 @@ function mel_srch_folder_view($media_url, $sel_state)
     // and the chips); no records - no row. While the query is shorter, there are no result rows.
     if (mb_strlen(mel_cat_query($s['q']), 'UTF-8') < MEL_SRCH_MIN)
     {
-        $recent = mel_srch_recent_list();
+        $recent = $s['recent'];
         $rec = $recent ? mel_srch_recent_row($recent, $lang) : null;
         if ($rec !== null)
             $rows[] = mel_srch_gcomps_row('srch_recent', $rec[0]['defs'], $rec[2], true, $rec[1]);

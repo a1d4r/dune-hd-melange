@@ -119,7 +119,8 @@ function mel_srch_recent_add($q)
     return $out;
 }
 
-// The file of the recent queries removed: no recent queries after it; no warning of PHP. A line of the log (no query).
+// The file of the recent queries removed: no recent queries after it; no warning of PHP. A file that can not be
+// removed (a folder, no permission): the log "not cleared" and an empty list written. A line of the log (no query).
 /**
  * @return void
  */
@@ -129,8 +130,15 @@ function mel_srch_recent_clear()
     if ($path !== '')
     {
         clearstatcache();
-        if (is_file($path) || is_link($path))
-            @unlink($path);
+        if (file_exists($path) || is_link($path))
+        {
+            if (!@unlink($path))
+            {
+                mel_srch_recent_save(array());
+                mel_log('search: recent: not cleared');
+                return;
+            }
+        }
     }
     mel_log('search: recent: cleared');
 }
