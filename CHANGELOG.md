@@ -3,6 +3,7 @@
 **English version**
 
 ## Unreleased
+- Fixed: TorrServer no longer starts a series episode from a file in a folder of another season; in a flat release numbered through the seasons, it now finds the episode by its count.
 - Fixed: in the error count of the list and in windows with addon error reasons, different reasons that begin the same way or differ only past the cut merged into one and were counted as one; now every different reason stays and is counted.
 - Fixed: when a reply had only addon errors, "Choose a release" (after a restart or for the next episode from the disk) and the return from Lampac online search to the releases showed "AIOStreams found no streams" instead of "Addons returned errors".
 - Fixed: TorrServer waiting and error windows, the list itself, its menus, actions, details and windows, as well as the "Episode ... failed to load" and "The list is outdated" windows stayed in English on a Russian Dune when the release list, the saved card or the list record had no language; now they follow the Dune's language.
@@ -564,6 +565,7 @@ First public release. What it does:
 **Russian version**
 
 ## Не выпущено
+- Исправлено: TorrServer больше не включает серию из файла в папке другого сезона, а в раздаче без папок сезонов со сквозной нумерацией находит серию по счёту.
 - Исправлено: в счётчике ошибок списка и в окнах с причинами ошибок аддонов разные причины, которые начинаются одинаково или различаются только после обрезки, сливались в одну и считались одной; теперь каждая разная причина остаётся и считается.
 - Исправлено: если в ответе были одни ошибки аддонов, «Выбрать раздачу» (после перезапуска или для следующей серии с диска) и возврат из онлайн-поиска Lampac к раздачам показывали «AIOStreams не нашёл потоков» вместо «Аддоны вернули ошибки».
 - Исправлено: окна ожидания и ошибок TorrServer, сам список, его меню, действия, сведения и окна, а также окна «Серия … не загрузилась» и «Список устарел» оставались на английском на русской Дюне, если у списка раздач, сохранённой карточки или записи списка не было языка; теперь они следуют языку Дюны.
