@@ -20,7 +20,6 @@
 - Fixed: changing the main Debrid in the list menu re-sorted the list by the sort last chosen in another list, and "Refresh list" did the same. Now the list keeps its own sort.
 - Fixed: after "Refresh list" in the release list, going back to Lampac within 30 seconds started a new search; now the previous Lampac list opens at once, as after sorting.
 - Fixed: sorting the release list or changing its main Debrid removed the yellow line over the releases, and sorting also removed the "Addon errors" button left by a failed source switch. Now both stay.
-- Fixed: on your own card of a series, when "Watch" offered a special episode, "Watch from" showed Lampac; choosing Lampac silently opened the releases of the main source. Now there is no Lampac in "Watch from" for such an episode, as in the row and in the list.
 
 ## 0.85.0 — 20.12.2026
 - Fixed: when you started a release of an episode from the release list of a series with files on the disk, Melange could continue it from the place of another episode. A native library record of a file was matched by the episode number written in the record instead of the file's episode; now the file's episode is used, as on the disk.
@@ -585,7 +584,6 @@ First public release. What it does:
 - Исправлено: смена основного Debrid в меню списка пересортировывала список по сортировке, выбранной последней в другом списке; то же делало «Обновить список». Теперь список остаётся в своей сортировке.
 - Исправлено: после «Обновить список» в списке раздач возврат в Lampac в течение 30 секунд запускал новый поиск; теперь сразу открывается прежний список Lampac, как после сортировки.
 - Исправлено: сортировка списка раздач или смена его основного Debrid убирала жёлтую строку над раздачами, а сортировка — ещё и кнопку «Ошибки аддонов», оставшуюся от неудачной смены источника. Теперь обе остаются.
-- Исправлено: на своей карточке сериала, когда «Смотреть» предлагала спецвыпуск, «Смотреть из» показывало Lampac; выбор Lampac молча открывал раздачи основного источника. Теперь для такой серии в «Смотреть из» Lampac нет, как в ряду и в списке.
 
 ## 0.85.0 — 20.12.2026
 - Исправлено: при запуске раздачи серии из списка раздач сериала с файлами на диске Melange мог продолжить её с места другой серии. Родная запись медиатеки о файле сопоставлялась по номеру серии, записанному в записи, а не по серии файла; теперь берётся серия файла, как на диске.

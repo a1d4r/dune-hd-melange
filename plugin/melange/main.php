@@ -1701,7 +1701,13 @@ function mel_fetch($base, $id, $series, $cin = null, $titles = array())
     unset($body);
     if (!is_array($j) || !isset($j['streams']) || !is_array($j['streams']))
         return array('error' => 'err_bad_reply', 'detail' => '');
-    $t = mel_streams_take($j['streams'], $series, $cin, $titles, Mel::$settings['no_torrents'],
+    // The streams of a reply are a list: a JSON object ({"streams":{"a":…,"b":…}}) decodes to an array with string
+    // keys, its values are reindexed (a list is not copied; the first and the last keys are enough to tell).
+    $streams = $j['streams'];
+    $n = count($streams);
+    if ($n && (!array_key_exists(0, $streams) || !array_key_exists($n - 1, $streams)))
+        $streams = array_values($streams);
+    $t = mel_streams_take($streams, $series, $cin, $titles, Mel::$settings['no_torrents'],
         Mel::$settings['debrid_main']);
     $rows = $t['rows'];
     $lg = $t['log'];
@@ -1720,7 +1726,7 @@ function mel_fetch($base, $id, $series, $cin = null, $titles = array())
         mel_log(sprintf('one copy of a file given by two add-ons of a service: %d', $lg['absorbed']));
     if ($lg['files'] > 0)
         mel_log(sprintf('one row of a file of several releases: %d rows into %d', $lg['folded'] + $lg['files'], $lg['files']));
-    $errors = mel_error_streams($j['streams']);
+    $errors = mel_error_streams($streams);
     return $rows ? array('rows' => $rows, 'errors' => $errors) :
         array('error' => 'err_no_streams', 'detail' => '', 'errors' => $errors);
 }
@@ -1730,8 +1736,8 @@ function mel_fetch($base, $id, $series, $cin = null, $titles = array())
 // the settings nor writes the log: $no_torrents hides P2P rows before the merge, $main is the main Debrid of
 // mel_twin_fold (a file of several releases plays its cache there; the owner 06.12.2026). $streams is passed by
 // value and only read here: no unset or assignment of its elements and no by-reference pass (the streams of a reply
-// are a JSON list, read by index: PHP 5.3 foreach by value copies the hash table of an array shared with the caller).
-// Asked by the numbering of Cinemeta ($cin of mel_stream_ask):
+// are a list, mel_fetch reindexes the values of a JSON object, read by index: PHP 5.3 foreach by value copies the
+// hash table of an array shared with the caller). Asked by the numbering of Cinemeta ($cin of mel_stream_ask):
 // the rows of a wrong file of a pack (mel_cin_wrong) left out. $titles: those of the card, a word of them never makes
 // a row of a movie not the film (mel_row: nm). -> array('rows' => list<MelRow>, 'log' => counters: streams, tn, nn,
 // hidden, wrong, by_hash, by_renum, by_whole, by_name, absorbed, folded, files).
@@ -1764,8 +1770,9 @@ function mel_streams_take($streams, $series, $cin, $titles, $no_torrents, $main)
     $hidden = 0;
     $wrong = 0;
     $mx = mel_merge_start($series);
-    // The streams of a reply are a JSON list: by index, not foreach by value (PHP 5.3 copies the hash table of an
-    // array shared with the caller in foreach; a list read by index keeps the one copy of $streams).
+    // The streams of a reply are a list (mel_fetch reindexes the values of a JSON object): by index, not foreach by
+    // value (PHP 5.3 copies the hash table of an array shared with the caller in foreach; a list read by index keeps
+    // the one copy of $streams).
     $n = count($streams);
     for ($i = 0; $i < $n; $i++)
     {
