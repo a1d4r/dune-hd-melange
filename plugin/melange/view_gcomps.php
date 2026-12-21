@@ -2610,8 +2610,9 @@ function mel_sort_tag($k, $rev)
 // gc_sort (k: a key of mel_sort_keys) of a live list: its rows in that
 // order, by default descending (mel_rows_sort); the key of the list's sort
 // again: the other way round. The sort kept for new lists (mel_sort_set;
-// not written: this list only); the screen replaced as by mel_refresh (a new
-// rid), the group folded or not as it was, the cursor on the line a list opens on (mel_gc_first). A bad
+// not written: this list only); the list rebuilt from its rows (mel_list_rebuild),
+// the screen replaced as by mel_refresh (a new rid), the group folded or not as it was, the cursor on the line a
+// list opens on (mel_gc_first). A bad
 // key: nothing; a list not live: the window "Список устарел" (mel_list_gone_key).
 /**
  * @param stdClass $in
@@ -2633,11 +2634,10 @@ function mel_gc_sort($in)
     }
     $rev = $k === $st['sort'] && !$st['sort_rev'];
     $tag = mel_sort_tag($k, $rev);
-    // mel_list_state sorts by the settings: the new sort, saved or not.
+    // mel_list_rebuild takes the sort as given: saved for new lists or not, this list only.
     if (!mel_sort_set($k, $rev))
         mel_log("sort: $tag not saved, this list only");
-    $ns = mel_list_state($st['movie'], $st['s'], $st['e'], $st['rows'], $st['lang'], $st['errors'], true);
-    $ns = mel_list_lp_keep($ns, $st);
+    $ns = mel_list_rebuild($st, $k, $rev, Mel::$settings['debrid_main']);
     mel_log('sort: ' . mel_sort_tag($st['sort'], $st['sort_rev']) . " -> $tag, " . mel_ep_tag($st) . ', ' .
         count($st['rows']) . ' rows, screen replaced');
     return mel_list_replace(mel_gc_put_cursor($ns, -1, $st));
@@ -2682,8 +2682,9 @@ function mel_gc_main_pair($st)
 }
 
 // gc_main (k: an id of mel_debrid_mains, a line of the menu "Main Debrid", mel_gc_main_menu) of a live
-// list: k the main Debrid at once (mel_debrid_main_write), the copies of k on
-// top, the screen replaced (a new rid), the cursor kept. Not written (the next
+// list: k the main Debrid at once (mel_debrid_main_write), the list rebuilt from its rows in its own sort
+// ($st['sort'], $st['sort_rev']) with the copies of k on top (mel_list_rebuild), the screen replaced (a new rid), the
+// cursor kept. Not written (the next
 // operation reads the file again: the old one would play), a bad id, k the main one of the list already
 // (mel_gc_main_pair): nothing; a list not live: the window "Список устарел" (mel_list_gone_key).
 /**
@@ -2721,8 +2722,7 @@ function mel_gc_main($in)
     // The row under the cursor before the rebuild, by its ord: the new release may sort it elsewhere (mel_row_index).
     $cur = isset($st['gc']) ? mel_gc_row_of(mel_gc_lv($st), $st['gc'][0]) : -1;
     $was_row = $cur >= 0 ? $st['rows'][$cur] : null;
-    $ns = mel_list_state($st['movie'], $st['s'], $st['e'], $st['rows'], $st['lang'], $st['errors'], true);
-    $ns = mel_list_lp_keep($ns, $st);
+    $ns = mel_list_rebuild($st, $st['sort'], $st['sort_rev'], $k);
     if ($was_row !== null)
         $cur = mel_row_index($ns, $was_row);
     mel_log("debrid main: $was -> $k, " . mel_ep_tag($st) . ', screen replaced');

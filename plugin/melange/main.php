@@ -1944,17 +1944,13 @@ function mel_iso_lang($l)
 // writer outside view_gcomps.php: mel_choose keeps 'gc' before it leaves.
 // mel_ts_pack_state adds 'pack_only' and 'pack_map': the one row, never shown.
 // view_online.php adds 'lp' (the online list), 'lp_on', 'lp_only', 'lp_note'.
-// $auto: a list rebuilt from its rows after another sort or the main Debrid of its menu (mel_gc_sort, mel_gc_main):
-// each row chooses its release and its copy anew by the main Debrid (mel_row_pick_auto); else only its copy
-// (mel_row_pick): the release chosen stays (the pack of TorrServer, the release of the history by its hash).
-// 'debrid_main': the main Debrid by which the releases were chosen (with $auto - chosen anew by it): mel_play_pick
+// 'debrid_main': the main Debrid by which the releases were chosen: mel_play_pick
 // re-picks a release only when the main one changed since then.
 /**
  * @param MelErrors $errors
- * @param bool $auto
  * @return MelState
  */
-function mel_list_state($mv, $s, $e, $rows, $lang, $errors, $auto = false)
+function mel_list_state($mv, $s, $e, $rows, $lang, $errors)
 {
     $sort = Mel::$settings['sort'];
     $rev = Mel::$settings['sort_rev'];
@@ -1962,8 +1958,7 @@ function mel_list_state($mv, $s, $e, $rows, $lang, $errors, $auto = false)
     $orig = null;
     foreach ($rows as $i => $r)
     {
-        $rows[$i] = $auto ? mel_row_pick_auto($r, Mel::$settings['debrid_main']) :
-            mel_row_pick($r, Mel::$settings['debrid_main']);
+        $rows[$i] = mel_row_pick($r, Mel::$settings['debrid_main']);
         if (!isset($r['voice_langs']))
         {
             $orig = $orig === null ? mel_list_orig($mv) : $orig;
@@ -1975,10 +1970,31 @@ function mel_list_state($mv, $s, $e, $rows, $lang, $errors, $auto = false)
         'lp_prof' => Mel::$settings['lp_prof'], 'debrid_main' => Mel::$settings['debrid_main']);
 }
 
+// List $st rebuilt from its own rows for another sort or the main Debrid of its menu (mel_gc_sort, mel_gc_main): each
+// row chooses its release and its copy anew by $main (mel_row_pick_auto), the rows sort by $sort and $rev
+// (mel_rows_sort), the pair of its profiles (prof, lp_prof) goes on and the online list of $st is kept
+// (mel_list_lp_keep). Neither reads nor writes the settings or files: the caller writes its setting and keeps the cursor.
+/**
+ * @param MelState $st
+ * @param string $sort
+ * @param bool $rev
+ * @param string $main
+ * @return MelState
+ */
+function mel_list_rebuild($st, $sort, $rev, $main)
+{
+    $rows = array();
+    foreach ($st['rows'] as $r)
+        $rows[] = mel_row_pick_auto($r, $main);
+    $ns = array('rid' => mel_rid(), 'movie' => $st['movie'], 's' => $st['s'], 'e' => $st['e'],
+        'rows' => mel_rows_sort($rows, $sort, $rev), 'lang' => $st['lang'], 'sort' => $sort, 'sort_rev' => $rev,
+        'errors' => $st['errors'], 'prof' => $st['prof'], 'lp_prof' => $st['lp_prof'], 'debrid_main' => $main);
+    return mel_list_lp_keep($ns, $st);
+}
+
 // List $ns rebuilt from list $st of the same title, episode and profile: the online list of $st goes on with it (its
-// rows, cursor and time of the search), kept only when the pair kept its Lampac profile. One place for the release list
-// anew: the sort and the main Debrid of the list (mel_gc_sort, mel_gc_main), the releases of a source profile
-// (mel_src_releases). The old list's online list itself is not changed.
+// rows, cursor and time of the search), kept only when the pair kept its Lampac profile. The old list's online list
+// itself is not changed.
 /**
  * @param MelState $ns
  * @param MelState $st
