@@ -1930,8 +1930,8 @@ function mel_iso_lang($l)
 
 // State of a stream list (Mel::$state): its screen "streams:<rid>", the card,
 // season and episode (-1 for a movie), rows in the order of 'sort' and
-// 'sort_rev' (of the settings: mel_rows_sort; none from 0.58.0: a source profile
-// with no streams, mel_gc_src), the shell language of play_action,
+// 'sort_rev' ($sort, $rev; null $sort: of the settings - mel_rows_sort; none
+// from 0.58.0: a source profile with no streams, mel_gc_src), the shell language of play_action,
 // 'errors': the reasons of the error streams of its reply (mel_error_streams).
 // A row of no 'voice_langs' gets them (mel_row_langs, by mel_list_orig of the
 // card): a list sorted anew keeps them.
@@ -1948,12 +1948,17 @@ function mel_iso_lang($l)
 // re-picks a release only when the main one changed since then.
 /**
  * @param MelErrors $errors
+ * @param string|null $sort
+ * @param bool $rev
  * @return MelState
  */
-function mel_list_state($mv, $s, $e, $rows, $lang, $errors)
+function mel_list_state($mv, $s, $e, $rows, $lang, $errors, $sort = null, $rev = false)
 {
-    $sort = Mel::$settings['sort'];
-    $rev = Mel::$settings['sort_rev'];
+    if ($sort === null)
+    {
+        $sort = Mel::$settings['sort'];
+        $rev = Mel::$settings['sort_rev'];
+    }
     // A file cached on several services: the copy of the main one on top (its status, INFO).
     $orig = null;
     foreach ($rows as $i => $r)

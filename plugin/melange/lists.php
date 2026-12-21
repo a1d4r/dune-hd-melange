@@ -257,7 +257,7 @@ function mel_list_reopen($in)
 //   transition                   | rid           | pair                      | rows / lp / lp_note / src_errors                       | cursor                     | tier_open    | $how
 //   open                         | new           | of the title              | reply / none / none / none                              | history or opening         | own          | none -> open
 //   online open                  | new           | of the search             | of $st / new / none / none                              | record row / first         | -            | open
-//   refresh                      | new           | same                      | reply, tracks / kept (same episode, pair) / none / none | same release               | moved        | replace
+//   refresh                      | new           | same                      | reply, tracks, list's sort / kept (same episode, pair) / none / none | same release | moved        | replace
 //   episode                      | new           | same                      | reply of the episode / none / none / none               | same release               | moved        | replace
 //   end of player                | of the player | of the player             | its / its / from $st / from $st                         | playing row                | moved        | replace
 //   online episode               | new           | same                      | [], lp_only / same season's / from $st / from $st       | lp kept                    | -            | replace
