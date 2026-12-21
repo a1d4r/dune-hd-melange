@@ -370,9 +370,9 @@ function mel_srch_guard_row($id)
 }
 
 // The target key of guard $side ('L' or 'R') of row $r on $layout when the focus came from $from (the tick T and
-// ENTER on a guard): the near key of the row (key_left from the right guard, key_right from the left) unless the
-// focus is empty or the edge key next to this guard (k_<r>_11 for R, k_<r>_0 for L); only then the far key round
-// the row. Another key of the same row, a poster or a chip goes to the near key. -> array($col, $id, $to_near).
+// ENTER on a guard): the near key of the row (key_left from the right guard, key_right from the left) when $from is
+// not empty and not a key k_<r>_<col> of the same row (a poster or a key of another row); the far key round the row
+// when $from is empty or a key of the same row. -> array($col, $id, $to_near).
 /**
  * @param int $r
  * @param string $side
@@ -385,11 +385,11 @@ function mel_srch_guard_target($r, $side, $layout, $from)
     $layouts = mel_srch_layouts();
     $lay = isset($layouts[$layout]) ? $layout : 'cyr';
     $n = count($layouts[$lay][$r - 1]);
+    $far = $side === 'L' ? $n - 1 : 0;
     $near = $side === 'L' ? 0 : $n - 1;
-    $edge = mel_srch_key_id($r, $side === 'L' ? 0 : $n - 1);
-    $far = $from === '' || $from === $edge;
-    $col = $far ? ($side === 'L' ? $n - 1 : 0) : $near;
-    return array($col, mel_srch_key_id($r, $col), !$far);
+    $to_near = $from !== '' && preg_match('/^k_' . $r . '_[0-9]{1,2}$/D', $from) !== 1;
+    $col = $to_near ? $near : $far;
+    return array($col, mel_srch_key_id($r, $col), $to_near);
 }
 
 // The state of a new screen: empty query, Cyrillic layout, no view and no search yet, revision $rev of the media_url,
