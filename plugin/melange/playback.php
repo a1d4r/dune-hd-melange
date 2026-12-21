@@ -240,7 +240,8 @@ function mel_play_plan($seasons, $s, $others, $sp = array())
 // $ts (TorrServer, torrserver.php): array('url' => stream URL, 'eps' =>
 // episode => URL of the other episodes of the season in the pack, 'others' =>
 // season => episode => URL of the other seasons in it, 'file' => path of the
-// file in the pack, a fallback for the markers when the row has no file name); with the markers of
+// file in the pack, the file played for the markers (the row's name may be
+// another episode); with the markers of
 // the settings off those go to the playlist as they are, on - lazy: a vod_play
 // of its own gives each its markers (mel_next).
 // $lazy: a lazy episode under the player (mel_next), a placeholder gets its
@@ -328,9 +329,8 @@ function mel_play($st, $r, $pos, $ts = null, $lazy = false, $pre = null, $from =
     if ($e > 0)
     {
         // A stream to read only when it is a file: the CDN of Debrid or TorrServer, its URL with &play (else no stream).
-        $file = mel_st_file($r['raw']);
-        if ($file === '' && $ts && isset($ts['file']))
-            $file = $ts['file'];
+        // TorrServer: the file in the pack played, not the name of the row (a different episode of the pack).
+        $file = $ts && isset($ts['file']) && $ts['file'] !== '' ? $ts['file'] : mel_st_file($r['raw']);
         $mk = mel_markers($mv['imdb'], $s, $e, mel_row_duration($r), $ts || $ready ? $url : '', $auth, $file);
         if ($mk)
             $ser[PluginVodSeriesInfo::markers] = $mk;

@@ -130,18 +130,17 @@ function mel_ts_ep($path)
     // the episode 5); cut to a space, not nothing: "Show[1234ABCD]S01E05" stays "Show S01E05".
     $n = preg_replace('/\[[0-9a-f]{8}\]|\([0-9a-f]{8}\)|\{[0-9a-f]{8}\}/i', ' ', mel_ts_basename($path));
     $x = MEL_TS_EP_N;
-    // Not a resolution or bit depth right after the number: "E720p", "S01E.10bit" ("E05a", "E12FINAL" are episodes).
+    // Not a resolution, bit depth or letters before a closing bracket: "E720p", "S01E.10bit", "[E2E]" ("E05a", "E12FINAL" are episodes).
     $end = '(?![0-9])(?!(?:p|i|bit)(?![a-z]))';
     if (preg_match('/(?<![a-z0-9])s([0-9]{1,2})[ ._\-]?e(?:p(?:isode)?)?(' . $x . ')' . $end . '/i', $n, $m) ||
         preg_match('/(?<![a-z0-9])s([0-9]{1,2})[ ._\-]?e(?:p(?:isode)?)?[ ._\-](?=[0-9]{2})(' . $x . ')' . $end . '/i', $n, $m) ||
         preg_match('/(?<![a-z0-9])([0-9]{1,2})x([0-9]{1,3})(?![0-9])/i', $n, $m))
         return array(intval($m[1]), intval($m[2]));
-    if (
-        // Anime: "[Group] Title - 07 [1080p].mkv", "Title - 07v2.mkv".
-        preg_match('/ - (' . $x . ')(?:v[0-9])?(?=[ ._\[(]|$)/i', $n, $m) ||
-        preg_match('/(?<![a-z0-9])ep?(?:isode)?[ ._\-]?(' . $x . ')(?:v[0-9])?' . $end . '/i', $n, $m) ||
+    if (preg_match('/(?<![a-z0-9])ep?(?:isode)?[ ._\-]?(' . $x . ')(?:v[0-9])?' . $end . '(?![a-z]+[\])}])/i', $n, $m) ||
         preg_match('/(?<![\pL0-9])серия[ ._\-]*(' . $x . ')(?![0-9])/iu', $n, $m) ||
-        preg_match('/(?<![0-9])(' . $x . ')[ ._\-]*серия/iu', $n, $m))
+        preg_match('/(?<![0-9])(' . $x . ')[ ._\-]*серия/iu', $n, $m) ||
+        // Anime: "[Group] Title - 07 [1080p].mkv", "Title - 07v2.mkv".
+        preg_match('/ - (' . $x . ')(?:v[0-9])?(?=[ ._\[(]|$)/i', $n, $m))
         return array(null, intval($m[1]));
     return null;
 }
