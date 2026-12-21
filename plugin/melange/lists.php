@@ -216,7 +216,6 @@ function mel_list_reopen($in)
     $lang = $k['lang'] !== '' ? $k['lang'] : mel_catv_lang();
     mel_op_use($k['prof'], $k['lp_prof']);
     $st = mel_list_state($k['movie'], $k['s'], $k['e'], array(), $lang, mel_no_errors());
-    $st['rid'] = $rid;
     $tag = "reopen: $rid, " . mel_ep_tag($st);
     $lp = $k['lp'] && mel_lpv_on($k['movie'], $k['s'], $k['e']);
     if ($k['lp'] && !$lp)
@@ -253,21 +252,27 @@ function mel_list_reopen($in)
 
 // Transitions of the live list (Mel::$state): rid, pair (prof/lp_prof), rows, lp (its time and cursor), lp_note (the
 // yellow line over the releases), src_errors (the reasons of a failed switch), cursor, tier_open (the group
-// "Не подтверждены" unfolded), $how.
-//   transition       | rid            | pair                     | rows / lp / lp_note / src_errors                     | cursor            | tier_open | $how
-//   open             | new            | of the title             | reply / none / none / none                            | history or opening| own       | none -> open
-//   online open      | new            | of the search            | of $st / new / none / none                            | record row / first| -         | open
-//   refresh          | new            | same                     | reply, tracks / kept (same episode, pair) / - / -     | same release      | moved     | replace
-//   episode          | new            | same                     | reply of the episode / none / none / none             | same release      | moved     | replace
-//   end of player    | of the player  | of the player            | its / its / - / -                                     | playing row       | moved     | replace
-//   online episode   | new            | same                     | [], lp_only / same season's / - / -                   | lp kept           | -         | replace
-//   reopen old list  | previous       | from the record          | reply or search / new / - / -                         | record row / row  | folded    | open + gone
-//   releases source  | new            | mel_op_use(id, lp_prof)  | same profile: kept, else reply / kept / - / -         | opening row       | moved     | replace
-//   Lampac source    | new            | same, else search's id   | same lp under 30 s, else search: old rows / new / - / -| record row/first | -         | replace
-//   switch error     | previous       | mel_op_use(st prof, lp)  | previous / previous; src_errors in live state         | previous          | previous  | none
-//   sort             | new            | of the list              | same rows by main, new sort / lp, lp_note, src_errors| opening row       | moved     | replace
-//   main Debrid      | new            | of the list              | same rows by new main, list's sort / lp, lp_note, src_errors| same row by ord| moved | replace
+// "Не подтверждены" unfolded), $how. lp_note / src_errors: none - absent in the new list; kept - as the list had
+// it; from $st - from the list replaced (its snapshot; end of player: Mel::$playing['st']).
+//   transition                   | rid           | pair                      | rows / lp / lp_note / src_errors                       | cursor                     | tier_open    | $how
+//   open                         | new           | of the title              | reply / none / none / none                              | history or opening         | own          | none -> open
+//   online open                  | new           | of the search             | of $st / new / none / none                              | record row / first         | -            | open
+//   refresh                      | new           | same                      | reply, tracks / kept (same episode, pair) / none / none | same release               | moved        | replace
+//   episode                      | new           | same                      | reply of the episode / none / none / none               | same release               | moved        | replace
+//   end of player                | of the player | of the player             | its / its / from $st / from $st                         | playing row                | moved        | replace
+//   online episode               | new           | same                      | [], lp_only / same season's / from $st / from $st       | lp kept                    | -            | replace
+//   reopen old list              | new           | from the record           | reply or search / none or new / none / none            | record row / row           | folded       | open + gone
+//   releases source, same prof   | new           | same                      | kept / kept / kept / kept                               | where was                  | kept         | replace
+//   releases source, reply       | new           | mel_op_use(id, lp_prof)   | reply / kept (same pair) / none / none                  | opening row (no streams: 0)| moved (null) | replace
+//   Lampac source, cache         | new           | same                      | kept / kept / kept / kept                               | previous lp                | kept         | replace
+//   Lampac source, search        | new           | mel_op_use(st prof, id)   | kept / new / none / kept                                | first row                  | kept         | replace
+//   search back                  | new           | of the list               | reply / none / the yellow line / none                   | line a list opens on       | moved        | open
+//   online episode, other season | new           | same                      | [], lp_only / new / none / kept                         | first row                  | kept         | replace (chosen)
+//   switch error                 | previous      | mel_op_use(st prof, lp)   | previous / previous / previous / of this error          | previous                   | previous     | none
+//   sort                         | new           | of the list               | same rows by main, new sort / kept / kept / kept        | opening row                | moved        | replace
+//   main Debrid                  | new           | of the list               | same rows by new main, list's sort / kept / kept / kept | same row by ord            | moved        | replace
 // A late gc_* of an old rid changes nothing (mel_list_gone_key); the list replaced loses its record (mel_list_replace).
+// The online view replaced by itself (fold, qsort, filter, sources, eps-tick): only rid and lp change ($ns = $st).
 //
 // List $ns the live one (Mel::$state): the one place of a new rid there. $how - how its screen comes: 'open' over that
 // of the list live before (mel_open_list, mel_lpv_open; in place of the screen of a list not live, mel_list_replace of

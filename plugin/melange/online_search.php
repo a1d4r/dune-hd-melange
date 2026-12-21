@@ -168,8 +168,8 @@ function mel_lpv_wait_kit($scr, $run)
 // (RETURN too): nothing more - of a search of "Источники…" its list of the new choice put in (mel_lpv_redraw), as
 // lp_cancel of the dialog of the shell. «Показать найденное»: the result of the run as it is now (mel_lpv_result) -
 // the list of what the balancers asked so far gave, the others its row "Ещё N"; its Lampac not the one it searched
-// any more (mel_lpv_run_live): the message of it, as the step gives. No run kept (pressed twice, the state of the
-// screen gone): nothing.
+// any more (mel_lpv_run_live): the message of it, as the step gives; its list replaced: mel_lpv_result - the window
+// "Список устарел" (mel_lpv_list_gone). No run kept (pressed twice, the state of the screen gone): nothing.
 /**
  * @param string $owner
  * @return MelAction|null
@@ -193,11 +193,6 @@ function mel_lpv_wait_done($owner)
     if (!mel_lpv_run_live($run))
     {
         mel_log("lampac: window {$run['sid']}: its profile of Lampac gone or changed on the page, what it found not shown");
-        return mel_lpv_msg($run);
-    }
-    if (!mel_lpv_run_list_live($run))
-    {
-        mel_log("lampac: window {$run['sid']}: its list replaced, what it found not shown");
         return mel_lpv_msg($run);
     }
     mel_log("lampac: window {$run['sid']}: shown as found so far");
@@ -310,6 +305,18 @@ function mel_lpv_msg($run)
     return mel_lpv_end_msg($run, $title, $title, array(), 'k_icon_triangle-alert', 'warn', null);
 }
 
+// The list of run $run is not live any more (its screen replaced meanwhile): the window "Список устарел" (list_outdated),
+// the yellow triangle, «Закрыть» alone - nothing found is shown over another list.
+/**
+ * @param MelLpRun $run
+ * @return MelAction
+ */
+function mel_lpv_list_gone($run)
+{
+    $title = mel_tr(mel_st_lang($run['st']), 'list_outdated');
+    return mel_lpv_end_msg($run, $title, $title, array(), 'k_icon_triangle-alert', 'warn', null);
+}
+
 // The search of run $run is over with no list: title $title (the dialog of ours has it whole; $shell - of the window
 // of the shell, the name of the source in it cut for its one line, mel_lpv_src_tr), the paragraphs $parts of its text
 // (the window of the shell: their first 3 lines), icon $icon in tone $tone, $first (mel_btn; null none) and «Закрыть»
@@ -363,10 +370,10 @@ function mel_lpv_wait_tick($run, $sec)
         mel_log("lampac: window {$run['sid']}: its profile of Lampac gone or changed on the page, closed with no request");
         return mel_wait_end(mel_lpv_msg($run));
     }
-    if (!mel_lpv_run_list_live($run))
+    if (!mel_lpv_run_list_kept($run))
     {
         mel_log("lampac: window {$run['sid']}: its list replaced, closed with no request");
-        return mel_wait_end(mel_lpv_msg($run));
+        return mel_wait_end(mel_lpv_list_gone($run));
     }
     $base = Mel::$settings['lp'];
     if ($base === '')
@@ -541,13 +548,13 @@ function mel_lpv_run_live($run)
     return $lp === $run['st']['lp_prof'] && $run['base'] === Mel::$settings['lp'];
 }
 
-// The list of run $run is the live one still: always when the search was opened not over a live list (a card, a new
-// list, a list not live), else its rid.
+// The list of run $run is live still: always when the run was opened over no live list (a card, a new list, a list
+// not live), else its rid.
 /**
  * @param MelLpRun $run
  * @return bool
  */
-function mel_lpv_run_list_live($run)
+function mel_lpv_run_list_kept($run)
 {
     return !$run['live'] || (Mel::$state && Mel::$state['rid'] === $run['st']['rid']);
 }
@@ -635,10 +642,10 @@ function mel_lpv_close_act($sid)
  */
 function mel_lpv_result($run)
 {
-    if (!mel_lpv_run_list_live($run))
+    if (!mel_lpv_run_list_kept($run))
     {
         mel_log("lampac: window {$run['sid']}: its list replaced, what it found not shown");
-        return mel_lpv_msg($run);
+        return mel_lpv_list_gone($run);
     }
     $st = $run['st'];
     $mv = $st['movie'];
