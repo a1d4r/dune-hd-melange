@@ -288,7 +288,7 @@ function mel_lpv_link($base, $r, $deadline, $s = 0, $e = 0)
 // the season (mel_lp_episode, up to MEL_EPISODES_MAX), the others lazy -
 // "lampac_next:<dune id>:<s>:<e>:<key>:<id of the profile>" (mel_lpv_lazy: the same voice, the key has it,
 // the same Lampac); P+/P- and the autoplay go through them. Through pf_check
-// where the shell needs it (mel_pf_check of call_plugin).
+// where the shell needs it (mel_pf_reply of call_plugin).
 /**
  * @param MelMovie $mv
  * @param string $lang

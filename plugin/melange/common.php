@@ -1363,7 +1363,7 @@ define('MEL_FW_VOD_R_R', 25);
 define('MEL_FW_TIMER_R', 25);
 // The shell of r24 checks Dune Extra as a plugin starts its player and quits if the built-in pf_check
 // has not run in its session yet (the card of the Dune runs it before a supplier): Melange runs it
-// first there (mel_pf_check). Up to this r, r24 with it: r22 by the code of its card of the Dune
+// first there (mel_pf_reply). Up to this r, r24 with it: r22 by the code of its card of the Dune
 // (movie_screen.php of shell_ext r22 runs the same pf_check), not seen on the device. r25 has no such
 // check; an unknown firmware (0) as r25.
 define('MEL_FW_PF_CHECK_MAX_R', 24);

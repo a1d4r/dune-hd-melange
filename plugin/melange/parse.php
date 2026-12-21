@@ -1069,7 +1069,8 @@ function mel_nf_key($st)
     return $name !== '' ? 'nf-' . substr(md5($name . "\x00" . $size), 0, 12) : '';
 }
 
-// The extensions of a video file (mel_ts_video, mel_merge_base), a piece of a regular expression.
+// The extensions of a video file (mel_ts_video, mel_merge_base; segments.php too: a known extension other
+// than Matroska skips the head read), a piece of a regular expression.
 define('MEL_VIDEO_EXT', 'mkv|mp4|m4v|avi|mov|wmv|ts|m2ts|mts|mpg|mpeg|vob|webm|flv|divx');
 
 // Path $path names a video file, by its extension (files of TorrServer, mel_merge_key).

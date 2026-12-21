@@ -126,14 +126,17 @@ define('MEL_TS_EP_N', '(?!(?:19|20)[0-9]{2}(?![0-9])|[0-9]{4}[pi])[0-9]{1,4}');
  */
 function mel_ts_ep($path)
 {
-    $n = mel_ts_basename($path);
+    // A CRC of a release in brackets is no episode: "[E1234ABC]", "(A1B2C3D4)", "{E1234ABC}" ("E05v2" is
+    // the episode 5); cut to a space, not nothing: "Show[1234ABCD]S01E05" stays "Show S01E05".
+    $n = preg_replace('/\[[0-9a-f]{8}\]|\([0-9a-f]{8}\)|\{[0-9a-f]{8}\}/i', ' ', mel_ts_basename($path));
     $x = MEL_TS_EP_N;
-    if (preg_match('/(?<![a-z0-9])s([0-9]{1,2})[ ._\-]?e(?:p(?:isode)?)?(' . $x . ')(?![0-9])/i', $n, $m) ||
-        preg_match('/(?<![a-z0-9])s([0-9]{1,2})[ ._\-]?e(?:p(?:isode)?)?[ ._\-](?=[0-9]{2})(' . $x . ')(?![0-9a-z])/i', $n, $m) ||
+    // Not a resolution, bit depth or letters before a closing bracket: "E720p", "S01E.10bit", "[E2E]" ("E05a", "E12FINAL" are episodes).
+    $end = '(?![0-9])(?!(?:p|i|bit)(?![a-z]))';
+    if (preg_match('/(?<![a-z0-9])s([0-9]{1,2})[ ._\-]?e(?:p(?:isode)?)?(' . $x . ')' . $end . '/i', $n, $m) ||
+        preg_match('/(?<![a-z0-9])s([0-9]{1,2})[ ._\-]?e(?:p(?:isode)?)?[ ._\-](?=[0-9]{2})(' . $x . ')' . $end . '/i', $n, $m) ||
         preg_match('/(?<![a-z0-9])([0-9]{1,2})x([0-9]{1,3})(?![0-9])/i', $n, $m))
         return array(intval($m[1]), intval($m[2]));
-    // Not a CRC of a release: "[E1234ABC]" is no episode 1234 ("E05v2" is the episode 5).
-    if (preg_match('/(?<![a-z0-9])ep?(?:isode)?[ ._\-]?(' . $x . ')(?:v[0-9])?(?![0-9a-z])/i', $n, $m) ||
+    if (preg_match('/(?<![a-z0-9])ep?(?:isode)?[ ._\-]?(' . $x . ')(?:v[0-9])?' . $end . '(?![a-z]+[\])}])/i', $n, $m) ||
         preg_match('/(?<![\pL0-9])серия[ ._\-]*(' . $x . ')(?![0-9])/iu', $n, $m) ||
         preg_match('/(?<![0-9])(' . $x . ')[ ._\-]*серия/iu', $n, $m) ||
         // Anime: "[Group] Title - 07 [1080p].mkv", "Title - 07v2.mkv".
@@ -1751,7 +1754,8 @@ function mel_ts_play($st, $i, $files, $pos, $from, $lazy = false, $miss_list = f
         ($st['e'] > 0 ? ', other episodes in the pack: ' . (count($eps) ? implode(' ', array_keys($eps)) : 'none') : ''));
     if ($others)
         mel_log('ts: other seasons in the pack: ' . implode(' ', array_keys($others)));
-    $a = mel_play($st, $r, $pos, array('url' => mel_ts_url($base, $r['hash'], $files[$k]), 'eps' => $eps, 'others' => $others));
+    $a = mel_play($st, $r, $pos, array('url' => mel_ts_url($base, $r['hash'], $files[$k]), 'eps' => $eps, 'others' => $others,
+        'file' => $files[$k]['path']));
     mel_play_playing($a, $from, $st, $i, false);
     return $a;
 }
