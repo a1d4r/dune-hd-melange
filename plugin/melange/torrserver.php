@@ -660,6 +660,7 @@ function mel_ts_ep_files($files, $s, $e, $counts = array(), $pair_s = 0, &$throu
     $any = array();
     $extra = array();
     $dirs = array();
+    $extra_dirs = array();
     $season_dirs = array();
     // The least and the greatest number with no season of each folder, its numbers; the number through the seasons
     // of the meta ($abs): only when the card's season is not 1 and all the seasons before it are known.
@@ -680,7 +681,7 @@ function mel_ts_ep_files($files, $s, $e, $counts = array(), $pair_s = 0, &$throu
         // No file of season $s by that number in the flat folder numbered through the seasons; and none when the
         // numbers of the flat folder reach the season $s by the count of the meta, though its number through is absent
         // ("Show - 01..30", 3x12, S3E7: not "Show - 07" of season 1).
-        $ex = mel_ts_ep_extra($path);
+        $ex = mel_ts_ep_extra($path) || mel_ts_file_extras($path);
         if ($ep[0] !== null)
             $named[] = $k;
         else if (mel_ts_dir_season($path, $s))
@@ -701,7 +702,10 @@ function mel_ts_ep_files($files, $s, $e, $counts = array(), $pair_s = 0, &$throu
         else if (!mel_ts_dir_season($path, null) && !$over && !mel_ts_other_season($path, $s, isset($low[$d]) ? $low[$d] : 0, $pair_s))
         {
             if ($ex)
+            {
                 $extra[] = $k;
+                $extra_dirs[$d] = true;
+            }
             else
             {
                 $any[] = $k;
@@ -738,8 +742,8 @@ function mel_ts_ep_files($files, $s, $e, $counts = array(), $pair_s = 0, &$throu
     }
     if ($any)
         return array(count($dirs) > 1 ? array() : $any, 0);
-    // An extra alone: the last resort.
-    return array($extra, 0);
+    // An extra alone: the last resort; extras from several folders (weak parsing) are ambiguous.
+    return array(count($extra_dirs) > 1 ? array() : $extra, 0);
 }
 
 // Files $keys of $files (mel_ts_ep_files, no season in their names) of season $s
@@ -787,14 +791,29 @@ function mel_ts_ep_own_dir($files, $keys, $s)
 // The file $path is an extra of the release (its name or a folder): "OVA",
 // "OAD", "SP", "Special(s)", "NC(OP|ED)", "OP"/"ED" as a word, "Trailer", "PV",
 // "Menu", "Preview"; an episode number with a fraction ("Show - 04.5.mkv",
-// "3x04.555", "Серия 4.5") is no episode 4.
+// "3x04.555", "Серия 4.5") is no episode 4. The words are looked for in the name
+// of the file and in the folders but the first one (the name of the release):
+// "Show (TV + OVA)/Show - 03.mkv" is no extra, "Show (TV + OVA)/OVA/Show - 01.mkv"
+// is; the first folder alone counts only when its name is such a word and no
+// other letters ("Specials/Show - 01.mkv", "OVA/03.mkv", not "Show OVA/03.mkv").
 /**
  * @param string $path
  * @return bool
  */
 function mel_ts_ep_extra($path)
 {
-    if (preg_match('/(?<!\p{L})(?:ovas?|oads?|sp|specials?|nc(?:op|ed)|op|ed|trailers?|pv|menus?|previews?)(?!\p{L})/iu', $path))
+    $dir = mel_ts_dirname($path);
+    $rest = '';
+    if ($dir !== '')
+    {
+        $p = strpos($dir, '/');
+        $first = $p === false ? $dir : substr($dir, 0, $p);
+        $rest = $p === false ? '' : substr($dir, $p + 1);
+        if (preg_match('/^[^\pL]*(?:ovas?|oads?|sp|specials?|nc(?:op|ed)|op|ed|trailers?|pv|menus?|previews?)[^\pL]*$/iu', $first))
+            return true;
+    }
+    $name = ($rest === '' ? '' : $rest . '/') . mel_ts_basename($path);
+    if (preg_match('/(?<!\p{L})(?:ovas?|oads?|sp|specials?|nc(?:op|ed)|op|ed|trailers?|pv|menus?|previews?)(?!\p{L})/iu', $name))
         return true;
     return preg_match('/(?<![a-z0-9])s[0-9]{1,2}[ ._\-]?e(?:p(?:isode)?)?[ ._\-]?[0-9]+[.,][0-9]+' .
         '|(?<![a-z0-9])[0-9]{1,2}x[0-9]{1,3}[.,][0-9]+' .
