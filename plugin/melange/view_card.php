@@ -849,6 +849,7 @@ function mel_oc_layout($c, $raw = null)
     return array('kind' => $series ? 'series' : 'movie', 'btns' => $btns,
         'scroll' => mel_oc_stops($st, $off), 'off' => $off,
         'zones' => $zones, 'tabs' => $tabs, 'seasons' => $seasons, 'ep' => $ep, 'prog' => $prog, 'rows' => $rows,
+        'meta' => $m !== null,
         'strips' => $strips, 'kit' => $kit, 'page' => $pg['defs'], 'about' => $about, 'gaps' => $st['gaps'], 'lib' => $ol['lib'],
         'hid' => $ol['hid'], 'lib_eps' => $ol['lib_eps'], 'lib_y' => $ol['lib_y'], 'lib_cur' => $ol['lib_cur']);
 }
@@ -947,23 +948,56 @@ function mel_oc_layer($id, $kids)
 // and e the season and the episode of the row of a series (s -1 for none, not in sel_state; 0 the specials), r the
 // item of each row by its id (MEL_OC_ROW_IDS; kept in every zone: a row comes back to it, LEFT and
 // RIGHT at its stop; kept for a row the layout has not now too). A new zone or field is one more
-// line in mel_oc_pos and mel_oc_next. In sel_state also rs: the ids of the rows of layout $l by their
-// stops ("s,c"; mel_oc_stop_of; mel_oc_input: a screen of other rows is drawn anew). Not in sel_state: o, the cell at
+// line in mel_oc_pos and mel_oc_next. In sel_state also rs: the signature of the rows of layout $l by their
+// stops (their ids and lengths, then the meta flag: "s12,c20|m"; mel_oc_rs; mel_oc_stop_of; mel_oc_input: a screen of
+// other rows or with no meta is drawn anew). Not in sel_state: o, the cell at
 // the left slot of each strip as drawn (by its id; the row of the episodes "ep" by its season; mel_oc_offs) - of the
 // card in memory (none: the card made anew, mel_oc_off_sure).
 /**
  * @param MelOcPos $pos
- * @param MelOcNav $l
+ * @param MelOcNav|MelOcLayout $l
  * @return string
  */
 function mel_oc_state($pos, $l)
 {
-    $j = array('z' => $pos['z'], 'b' => $pos['b'], 'p' => $pos['p'], 'rs' => implode(',', $l['rows']));
+    $j = array('z' => $pos['z'], 'b' => $pos['b'], 'p' => $pos['p'], 'rs' => mel_oc_rs($l));
     if ($pos['s'] >= 0)
         $j += array('s' => $pos['s'], 'e' => $pos['e']);
     // An object even with no rows: {} as the card has them.
     $j['r'] = (object) $pos['r'];
     return json_encode($j);
+}
+
+// The signature of layout $l in sel_state (rs): each row by its stop with its length ("s12,c20"; "s" of 12 posters,
+// "c" of 20 people, the stubs "w" their window), then "|m" if the layout has the meta (a series without cast and rows:
+// '' without the meta, '|m' with it). Another signature: the screen is drawn anew (mel_oc_input).
+/**
+ * @param MelOcNav|MelOcLayout $l
+ * @return string
+ */
+function mel_oc_rs($l)
+{
+    $rows = array();
+    foreach ($l['rows'] as $id)
+        $rows[] = $id . (isset($l['strips'][$id]) ? $l['strips'][$id]['n'] : 0);
+    return implode(',', $rows) . ($l['meta'] ? '|m' : '');
+}
+
+// The ids of the rows of signature $rs (mel_oc_rs): "s12,c20|m" -> array('s', 'c').
+/**
+ * @param string $rs
+ * @return list<string>
+ */
+function mel_oc_rs_ids($rs)
+{
+    $parts = explode('|', $rs);
+    $out = array();
+    foreach (explode(',', $parts[0]) as $x)
+    {
+        if ($x !== '')
+            $out[] = strval(preg_replace('/[0-9]+$/D', '', $x));
+    }
+    return $out;
 }
 
 // The button lit at place $pos: the one of the focus in the zones of the buttons and of the page
@@ -1024,7 +1058,7 @@ function mel_oc_place($c, $l, $raw)
     $b = isset($j['b']) && is_int($j['b']) ? $j['b'] : $last['b'];
     $p = isset($j['p']) && is_int($j['p']) ? $j['p'] : $last['p'];
     if (isset($j['p'], $j['rs']) && is_int($j['p']) && is_string($j['rs']))
-        $p = mel_oc_stop_of($j['rs'] !== '' ? explode(',', $j['rs']) : array(), $l['rows'], $p);
+        $p = mel_oc_stop_of(mel_oc_rs_ids($j['rs']), $l['rows'], $p);
     $s = isset($j['s']) && is_int($j['s']) ? $j['s'] : $last['s'];
     $e = isset($j['e']) && is_int($j['e']) ? $j['e'] : $last['e'];
     $src = isset($j['r']) && is_array($j['r']) ? $j['r'] : (isset($j['k']) ? array('c' => $j['k']) : array());
@@ -2291,7 +2325,7 @@ function mel_oc_input($in, $control)
     if ($control === 'card_load')
         return mel_oc_tick($key, $l);
     $j = is_string($raw) ? json_decode($raw, true) : null;
-    $rs = implode(',', $l['rows']);
+    $rs = mel_oc_rs($l);
     if (is_array($j) && isset($j['rs']) && is_string($j['rs']) && $j['rs'] !== $rs)
     {
         mel_log("card: own $key: $control on a screen of rows \"{$j['rs']}\", now \"$rs\": the screen anew");

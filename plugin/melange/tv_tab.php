@@ -13,7 +13,7 @@
 // The same for movie.json and series.json, the rows of one tab each, and folders.json, the groups of the copy of the file
 // of the folders (view_folders.php): the sub-items "Movies", "Series" and "Подборки" under "TV" (rows_menu_config.json of
 // the flash directory, topmenu_enabled of the manifest); with them "TV" shows the first sub-item, tv.json is shown
-// without them (the switch data_dir/tv_sub_off, a firmware older than MEL_TV_SUB_MIN_R or unknown).
+// without them (the switch data_dir/tv_sub_off, a firmware older than MEL_FW_TV_SUB_MIN_R or unknown).
 // The shell later moves the file of tmp_dir to the flash (the same bytes there: it only removes it;
 // code of the shell r25).
 // Fresh: the shell calls it again on the flag <tmp_dir>/update_epfs_if_needed_flag (mel_tv_flag), set
@@ -36,9 +36,6 @@ define('MEL_TV_FROM_PREFIX', 'tv:');
 // removes them and keeps them away: a way back if the shell fails on them (the owner makes it by hand).
 define('MEL_TV_MENU_FILE', 'rows_menu_config.json');
 define('MEL_TV_SUB_OFF', 'tv_sub_off');
-// The sub-items work on r24 and r25 (seen on the device); older ones not tried, and a file the shell
-// does not take crashed it at every start: there and on an unknown firmware they are off, as by the switch.
-define('MEL_TV_SUB_MIN_R', 24);
 // The timer: all its requests in this many s (mel_tv_refresh: each given the whole seconds left, curl takes
 // whole ones, so none runs past it; none with less than 1 s left). Building and comparing the EPF come on
 // top, only in a tick with a new copy or other settings. php_server runs one call at a time: the info
@@ -210,13 +207,13 @@ function mel_tv_rows($rows, $chosen)
 }
 
 // The sub-items off: the switch MEL_TV_SUB_OFF is in data_dir, or the firmware is older than
-// MEL_TV_SUB_MIN_R or unknown.
+// MEL_FW_TV_SUB_MIN_R or unknown.
 /**
  * @return bool
  */
 function mel_tv_sub_off()
 {
-    if (mel_fw_r() < MEL_TV_SUB_MIN_R)
+    if (mel_fw_r() < MEL_FW_TV_SUB_MIN_R)
         return true;
     clearstatcache();
     return mel_data_dir() !== '' && file_exists(mel_data_dir() . '/' . MEL_TV_SUB_OFF);
@@ -643,7 +640,7 @@ function mel_tv_menu_put($flash, $lang, $epfs)
     $f = "$flash/" . MEL_TV_MENU_FILE;
     if (mel_tv_sub_off())
     {
-        $off = mel_fw_r() < MEL_TV_SUB_MIN_R ? 'off r' . mel_fw_r() : 'off';
+        $off = mel_fw_r() < MEL_FW_TV_SUB_MIN_R ? 'off r' . mel_fw_r() : 'off';
         return !is_file($f) ? $off : (@unlink($f) ? "$off, removed" : "$off, not removed");
     }
     if (!$epfs)

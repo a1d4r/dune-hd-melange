@@ -269,7 +269,8 @@ function mel_cm_bio_line($s)
 // MEL_CM_DESC_MAX characters in all at most. A paragraph that starts with a title (MEL_CM_HEAD_MAX)
 // with an emoji, then ":" (the server: "🏆Главные награды🏆: Эмми (2008) ...") is a section, the
 // title without the emoji and ":"; a paragraph of a title alone ("Главные награды:") is the title of
-// the paragraph after it. Others: no title (''): "Он часто говорил: ...", "Brad Pitt: born 1963".
+// the paragraph after it. Others: no title (''): "Он часто говорил: ...", "Brad Pitt: born 1963",
+// "Его отец - режиссёр:" (a hyphen between spaces; one inside a word is no ban).
 /**
  * @param string $s
  * @return list<array{string, string}>
@@ -287,7 +288,7 @@ function mel_cm_bio_pars($s)
         $text = $par;
         if (preg_match('/^(\p{Lu}[^.!?:;,()\[\]\x{00AB}\x{00BB}"0-9\x{2010}-\x{2015}\x{2026}]{0,' . (MEL_CM_HEAD_MAX - 1) .
             '}):\s*(.*)$/Du', $par, $x) && count(explode(' ', trim($x[1]))) <= MEL_CM_HEAD_WORDS &&
-            ($x[2] === '' || preg_match(MEL_CM_EMOJI_RE, strval(strstr($raw, ':', true)))))
+            strpos($x[1], ' - ') === false && ($x[2] === '' || preg_match(MEL_CM_EMOJI_RE, strval(strstr($raw, ':', true)))))
         {
             if ($head !== '')
                 $out[] = array($head, '');
@@ -697,7 +698,7 @@ function mel_cm_franchise($tile, $meta)
 // order: the parts of the franchise (parts: of an anime, a series too, its id right, mel_cm_anime_key; else of the
 // collection of a movie, mel_cm_parts_key), then the similar titles (sim); nothing without the meta (the server is not
 // there) or an id. $sync (r24, all asked as the card opens): the franchise of an anime after the similar ones - a big one
-// not built yet takes the time of both. st: how each went, for the log (none: not asked); ms: the time of the asks.
+// not built yet takes the time of both.
 // The order parts, then sim matters with the timer: mel_oc_poster_rows knows no similar ones while some are asked.
 /**
  * @param MelCatTile $tile
@@ -719,8 +720,7 @@ function mel_cm_posters_new($tile, $meta, $sync = false)
         else
             $wait[] = 'sim';
     }
-    return array('sim' => array(), 'parts' => array(), 'cur' => -1, 'coll' => '', 'wait' => $wait,
-        'st' => array('parts' => 'none', 'sim' => 'none'), 'ms' => 0);
+    return array('sim' => array(), 'parts' => array(), 'cur' => -1, 'coll' => '', 'wait' => $wait);
 }
 
 // The first of wait of rows $p of $tile with meta $meta is in memory (MelCmMore: asked before, a
@@ -747,67 +747,85 @@ function mel_cm_posters_kept($tile, $meta, $p)
 // the parts of the franchise - of an anime (mel_cm_anime, instead of the collection of a movie: the server put it
 // in), else of the collection (mel_cm_parts) -, PARTS_MAX at most, none of fewer than 2 (the title alone); the similar
 // titles (mel_cm_similar). The similar ones without the parts of the franchise (asked before or after them) and the title
-// itself (any of its ids, mel_cm_title_ids). A failure, no reply in time: no row. The last asked: the log of
-// both, by the timer of the card ($timer) or not.
+// itself (any of its ids, mel_cm_title_ids). A failure, no reply in time: no row. $limit 0: the row skipped (not asked);
+// each row asked or skipped is logged.
 /**
  * @param string $key
  * @param MelCatTile $tile
  * @param MelCardMeta|null $meta
  * @param MelCmPosters $p
  * @param int $limit
- * @param bool $timer
  * @return MelCmPosters
  */
-function mel_cm_posters_step($key, $tile, $meta, $p, $limit, $timer)
+function mel_cm_posters_step($key, $tile, $meta, $p, $limit)
 {
     if (!$p['wait'] || !$meta)
         return $p;
     $t = microtime(true);
-    $ids = mel_cm_title_ids($tile, $meta);
-    $sim = $p['sim'];
-    if (array_shift($p['wait']) === 'parts')
+    $row = array_shift($p['wait']);
+    $why = 'skipped';
+    if ($limit > 0)
     {
-        list($kind, $fk) = mel_cm_franchise($tile, $meta);
-        $anime = $kind === 'anime';
-        $r = $anime ? mel_cm_anime($fk, $tile['type'], $ids, $limit) : mel_cm_parts($fk, $ids, $limit);
-        $p['st']['parts'] = $r['err'] !== '' ? $r['err'] : 'ok';
-        if (count($r['tiles']) >= 2)
-            $p = array_merge($p, array('parts' => array_slice($r['tiles'], 0, MEL_CM_PARTS_MAX),
-                'cur' => $r['current'] < MEL_CM_PARTS_MAX ? $r['current'] : -1,
-                'coll' => $anime ? $meta['anime']['name'] :
-                    trim(strval(preg_replace('/\s*\((?:Коллекция|Collection)\)$/u', '', $meta['collection']['name'])))));
+        $ids = mel_cm_title_ids($tile, $meta);
+        $sim = $p['sim'];
+        if ($row === 'parts')
+        {
+            list($kind, $fk) = mel_cm_franchise($tile, $meta);
+            $anime = $kind === 'anime';
+            $r = $anime ? mel_cm_anime($fk, $tile['type'], $ids, $limit) : mel_cm_parts($fk, $ids, $limit);
+            $why = $r['err'] !== '' ? $r['err'] : 'ok';
+            if (count($r['tiles']) >= 2)
+                $p = array_merge($p, array('parts' => array_slice($r['tiles'], 0, MEL_CM_PARTS_MAX),
+                    'cur' => $r['current'] < MEL_CM_PARTS_MAX ? $r['current'] : -1,
+                    'coll' => $anime ? $meta['anime']['name'] :
+                        trim(strval(preg_replace('/\s*\((?:Коллекция|Collection)\)$/u', '', $meta['collection']['name'])))));
+        }
+        else
+        {
+            $g = mel_cm_similar($tile['type'], mel_cm_id($tile), $limit);
+            $why = $g['err'] !== '' ? $g['err'] : 'ok';
+            $sim = $g['tiles'];
+        }
+        $seen = array();
+        foreach ($p['parts'] as $x)
+            $seen[$x['type'] . ':' . mel_cm_id($x)] = true;
+        $p['sim'] = array();
+        foreach ($sim as $x)
+        {
+            if (!isset($seen[$x['type'] . ':' . mel_cm_id($x)]) && !mel_cm_tile_is($x, $ids))
+                $p['sim'][] = $x;
+        }
     }
-    else
+    $ms = intval(round((microtime(true) - $t) * 1000));
+    // The similar ones asked before the parts (r24, an anime): logged after their last cut.
+    if ($row === 'parts' && !$p['wait'])
     {
-        $g = mel_cm_similar($tile['type'], mel_cm_id($tile), $limit);
-        $p['st']['sim'] = $g['err'] !== '' ? $g['err'] : 'ok';
-        $sim = $g['tiles'];
+        mel_cm_posters_log($key, 'franchise', count($p['parts']), $why, $ms);
+        $sk = mel_cm_similar_key($tile['type'], mel_cm_id($tile));
+        /** @var array{err: string, tiles: list<MelCatTile>}|null $sr */
+        $sr = $sk !== '' ? mel_cm_more_get('similar', $sk) : null;
+        mel_cm_posters_log($key, 'similar', count($p['sim']),
+            $sk === '' ? 'none' : ($sr !== null ? ($sr['err'] !== '' ? $sr['err'] : 'ok') : 'skipped'), 0);
+        return $p;
     }
-    $seen = array();
-    foreach ($p['parts'] as $x)
-        $seen[$x['type'] . ':' . mel_cm_id($x)] = true;
-    $p['sim'] = array();
-    foreach ($sim as $x)
-    {
-        if (!isset($seen[$x['type'] . ':' . mel_cm_id($x)]) && !mel_cm_tile_is($x, $ids))
-            $p['sim'][] = $x;
-    }
-    $p['ms'] += intval(round((microtime(true) - $t) * 1000));
-    if (!$p['wait'])
-        mel_cm_posters_log($key, $p, $timer);
+    if ($row === 'sim' && in_array('parts', $p['wait'], true))
+        return $p;
+    mel_cm_posters_log($key, $row === 'parts' ? 'franchise' : 'similar',
+        $row === 'parts' ? count($p['parts']) : count($p['sim']), $why, $ms);
     return $p;
 }
 
 /**
  * @param string $key
- * @param MelCmPosters $p
- * @param bool $timer
+ * @param string $row
+ * @param int $n
+ * @param string $why
+ * @param int $ms
  * @return void
  */
-function mel_cm_posters_log($key, $p, $timer)
+function mel_cm_posters_log($key, $row, $n, $why, $ms)
 {
-    mel_log(sprintf('card: own %s: similar %d (%s), franchise %d (%s), %d ms%s', $key, count($p['sim']), $p['st']['sim'],
-        count($p['parts']), $p['st']['parts'], $p['ms'], $timer ? ', timer' : ''));
+    mel_log(sprintf('card: own %s: %s %d (%s), %d ms', $key, $row, $n, $why, $ms));
 }
 
 // The limit of the first of wait of rows $p of $tile with meta $meta, s: ANIME_LIMIT of the franchise of an anime
@@ -840,6 +858,7 @@ function mel_cm_posters_limit($tile, $meta, $p)
 function mel_cm_posters($key, $tile, $meta, $sync)
 {
     $p = mel_cm_posters_new($tile, $meta, $sync);
+    // The rows left in wait after the time is out are skipped, one log line each (mel_cm_posters_step).
     list($kind) = $meta ? mel_cm_franchise($tile, $meta) : array('');
     $total = $kind === 'anime' ? MEL_CM_ANIME_LIMIT : MEL_CM_POSTERS_TOTAL;
     $t = mel_now();
@@ -848,15 +867,7 @@ function mel_cm_posters($key, $tile, $meta, $sync)
         // Whole seconds (mel_cat_get): the time left rounded, half a second more at most.
         $limit = mel_cm_posters_limit($tile, $meta, $p);
         $left = $sync ? min($limit, intval(round($total - (mel_now() - $t)))) : $limit;
-        if ($left < 1)
-        {
-            foreach ($p['wait'] as $k)
-                $p['st'][$k] = 'skipped';
-            $p['wait'] = array();
-            mel_cm_posters_log($key, $p, false);
-        }
-        else
-            $p = mel_cm_posters_step($key, $tile, $meta, $p, $left, false);
+        $p = mel_cm_posters_step($key, $tile, $meta, $p, $left < 1 ? 0 : $left);
     }
     return $p;
 }
