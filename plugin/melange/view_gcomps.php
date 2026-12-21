@@ -2024,7 +2024,7 @@ function mel_gc_scr_gone($rid, $control, $raw)
 function mel_gc_own()
 {
     return array('gc_move', 'gc_pick', 'gc_info', 'gc_menu', 'gc_flip', 'gc_sort', 'gc_refresh', 'gc_main', 'gc_src',
-        'gc_choose', 'gc_dl', 'gc_push', 'gc_ts', 'gc_via', 'gc_twin', 'gc_src_errs', 'gc_src_menu', 'gc_reopen', 'lp_move', 'lp_pick', 'lp_menu', 'lp_flt_menu', 'lp_flt_done', 'lp_fold',
+        'gc_choose', 'gc_dl', 'gc_push', 'gc_ts', 'gc_tsf', 'gc_via', 'gc_twin', 'gc_src_errs', 'gc_src_menu', 'gc_reopen', 'lp_move', 'lp_pick', 'lp_menu', 'lp_flt_menu', 'lp_flt_done', 'lp_fold',
         'lp_qsort', 'lp_flip', 'lp_choose', 'lp_refresh', 'lp_srcs_done', 'lp_wt_done', 'lp_push',
         'lp_dl', 'lp_reopen');
 }
@@ -2785,8 +2785,9 @@ function mel_gc_main_menu($st, $now)
 // The panel "Действия" of live list $st with the cursor on row $row of its rows (-1: the line of the group, no item of
 // a release), three groups:
 //   of the release under the cursor: with mel_gc_keys_in_menu "Сведения о раздаче" (as INFO); a row with infoHash, not
-//     with "no torrents": "Смотреть через TorrServer" (mel_ts_menu), "Открыть в приложении" (mel_download) and, with a
-//     server in the settings, "Скачать на сервер" (a submenu, mel_srv_panel); 'i' of those is the row;
+//     with "no torrents": "Смотреть через TorrServer" (mel_ts_menu), an episode whose row ENTER plays via TorrServer
+//     (P2P): "Файлы раздачи" (mel_ts_files_menu), "Открыть в приложении" (mel_download) and, with a server in the
+//     settings, "Скачать на сервер" (a submenu, mel_srv_panel); 'i' of those is the row;
 //   of the list: "Сортировка" (always; a submenu, mel_gc_sort_menu) and "Источник" (two ready profiles, of a card of
 //     no IMDb and no TMDB, mel_rel_id, those of Lampac; mel_src_item) with their value on the right, "Обновить
 //     список" (mel_refresh), an episode: "Выбрать серию" (mel_choose), copies of Real-Debrid and TorBox in the list:
@@ -2811,6 +2812,9 @@ function mel_gc_actions($st, $row)
     {
         $one[] = array('id' => 'ts', 'label' => mel_tr($lang, 'ts_menu'), 'icon' => 'k_icon_monitor-play',
             'act' => mel_gc_act('gc_ts', $rid, $i));
+        if ($st['e'] > 0 && mel_is_p2p(mel_play_pick($st, $st['rows'][$row], false)))
+            $one[] = array('id' => 'tsf', 'label' => mel_tr($lang, 'tsf_menu'), 'icon' => 'k_icon_folder',
+                'act' => mel_gc_act('gc_tsf', $rid, $i));
         $one[] = array('id' => 'app', 'label' => mel_tr($lang, 'dl_menu'), 'icon' => 'k_icon_external-link',
             'act' => mel_gc_act('gc_dl', $rid, $i));
         $srv = mel_srv_panel($st, $row);

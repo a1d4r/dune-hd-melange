@@ -1516,8 +1516,10 @@ function mel_ts_add($link, $title, $poster)
 // mel_ts_alive() has just answered, no echo again.
 // $miss_list: "Continue" to the next episode, no file of it -> the list of $st.
 // $scr: the record of the screen of the list the start is from (mel_gc_scr_live; ENTER on a P2P row, "Watch via
-// TorrServer" of its panel) - the wait is the window of ours over it (mel_ts_wait_kit); null, or no window of ours
-// opened: the dialog of the shell.
+// TorrServer" of its panel, "Release files") - the wait is the window of ours over it (mel_ts_wait_kit); null, or no
+// window of ours opened: the dialog of the shell.
+// $files_only: "Release files" (gc_tsf) - the wait data l 3, no preload and no player: the files at once or after the
+// wait open the screen of files of the release with the file of mel_ts_file in focus (mel_ts_files_screen).
 /**
  * @param MelState $st
  * @param int $i
@@ -1527,9 +1529,11 @@ function mel_ts_add($link, $title, $poster)
  * @param bool $lazy
  * @param bool $alive
  * @param bool $miss_list
+ * @param bool $files_only
  * @return MelAction
  */
-function mel_ts_open($st, $i, $pos, $from, $scr = null, $lazy = false, $alive = false, $miss_list = false)
+function mel_ts_open($st, $i, $pos, $from, $scr = null, $lazy = false, $alive = false, $miss_list = false,
+    $files_only = false)
 {
     $r = $st['rows'][$i];
     $lang = mel_st_lang($st);
@@ -1557,10 +1561,10 @@ function mel_ts_open($st, $i, $pos, $from, $scr = null, $lazy = false, $alive = 
             if ($w['what'] === 'silo')
                 return mel_ts_fail($lang, 'ts_err_silo', '', $lazy);
             // No answer (its curl error or a code not 200); "Повторить" over the list the start is from ($scr): gc_ts of
-            // the row - this start again. Answered by another MatriX? - an old TorrServer.
+            // the row - this start again (gc_tsf in the files mode). Answered by another MatriX? - an old TorrServer.
             if ($w['what'] === 'silent' || $code !== 200)
                 return mel_ts_fail($lang, 'ts_err_down', $err !== '' ? $err : "HTTP $code", $lazy,
-                    $scr ? mel_gc_act('gc_ts', $st['rid'], array('i' => strval($i))) : null);
+                    $scr ? mel_gc_act($files_only ? 'gc_tsf' : 'gc_ts', $st['rid'], array('i' => strval($i))) : null);
             return mel_ts_fail($lang, 'ts_err_old', $ver, $lazy);
         }
     }
@@ -1583,12 +1587,17 @@ function mel_ts_open($st, $i, $pos, $from, $scr = null, $lazy = false, $alive = 
         return mel_ts_fail($lang, mel_ts_auth_err(), '', $lazy);
     if ($err !== '' || $code !== 200 || !$j)
         return mel_ts_fail($lang, 'ts_err_add', $err !== '' ? $err : "HTTP $code", $lazy);
-    if ($files && ($pos > 0 || mel_ts_preload($st, $i, $files, $j) !== ''))
+    if ($files_only)
+    {
+        if ($files)
+            return mel_ts_files_screen($st, $i, $files);
+    }
+    else if ($files && ($pos > 0 || mel_ts_preload($st, $i, $files, $j) !== ''))
         return mel_ts_play($st, $i, $files, $pos, $from, $lazy, $miss_list);
     Mel::$tswait = $st;
-    // l: 1 lazy, 2 $miss_list; b: the tick of the start of the preload, '' none yet.
+    // l: 1 lazy, 2 $miss_list, 3 the files screen; b: the tick of the start of the preload, '' none yet.
     $p = array('rid' => $st['rid'], 'i' => strval($i), 'pos' => strval($pos), 'f' => $from,
-        'l' => $lazy ? '1' : ($miss_list ? '2' : '0'),
+        'l' => $files_only ? '3' : ($lazy ? '1' : ($miss_list ? '2' : '0')),
         't' => strval(time()), 'n' => '0', 'b' => $files ? '0' : '');
     mel_log($files ? 'ts: -> the dialog of the preload' : 'ts: no files yet -> waiting dialog');
     $kit = $scr !== null && !$lazy ? mel_ts_wait_kit($scr, $st, $i, $p, $j) : null;
@@ -1950,10 +1959,11 @@ function mel_ts_wait_err($rg, $out, $gone)
 // One step of the wait of a start through TorrServer, the tick of a wait window (MelWaitTick, kit_dlg.php: the window
 // of ours over the list calls it by name; the dialog of the shell by mel_ts_tick), $sec s after its open. Its data
 // $p, strings as the params of a tick of the shell: rid and i, the row of the list; pos; f, from; l: 1 lazy, 2
-// $miss_list of mel_ts_open; n, the ticks so far; b, the tick of the start of the preload, '' none yet. A "get" of the
-// torrent; its files -> playback, from 0 the preload of the file first (mel_ts_preload), then playback when it is done
-// (mel_ts_buf_done) or the time is out; gone or too long with no files -> the error (mel_wait_end, main.php); else the
-// fields of the window (mel_ts_wait_view) and the data with its ticks.
+// $miss_list, 3 the files screen of mel_ts_open; n, the ticks so far; b, the tick of the start of the preload, '' none
+// yet. A "get" of the torrent; its files -> playback, from 0 the preload of the file first (mel_ts_preload), then
+// playback when it is done (mel_ts_buf_done) or the time is out; in the files mode (l 3) the screen of files at once
+// (mel_ts_files_screen); gone or too long with no files -> the error (mel_wait_end, main.php); else the fields of the
+// window (mel_ts_wait_view) and the data with its ticks.
 /**
  * @param array<string, string> $p
  * @param int $sec
@@ -1986,6 +1996,8 @@ function mel_ts_wait_tick($p, $sec)
         ($p['b'] !== '' ? sprintf(', preloaded %.0f of %.0f', mel_num(mel_str($j, 'preloaded_bytes')),
         mel_num(mel_str($j, 'preload_size'))) : ''));
     $out = $sec >= MEL_TS_WAIT || intval($p['n']) >= MEL_TS_TICKS;
+    if ($files && $p['l'] === '3')
+        return mel_wait_end(mel_ts_files_screen($st, $i, $files));
     $play = '';
     if ($files && $p['b'] === '')
     {
@@ -2025,7 +2037,7 @@ function mel_ts_tick($in)
 {
     $p = array();
     foreach (array('rid' => '/^[0-9a-f]{12}$/D', 'i' => '/^[0-9]{1,3}$/D', 'pos' => '/^[0-9]{1,7}$/D',
-        'f' => '/^([0-9a-f]{12})?$/D', 'l' => '/^[012]$/D', 't' => '/^[0-9]{1,12}$/D', 'n' => '/^[0-9]{1,4}$/D',
+        'f' => '/^([0-9a-f]{12})?$/D', 'l' => '/^[0123]$/D', 't' => '/^[0-9]{1,12}$/D', 'n' => '/^[0-9]{1,4}$/D',
         'b' => '/^([0-9]{1,4})?$/D') as $k => $re)
     {
         if (!isset($in->$k) || !is_string($in->$k) || !preg_match($re, $in->$k))
@@ -2130,6 +2142,26 @@ function mel_ts_file($st, $i, $files, &$through = null)
     return array($k, $by, null);
 }
 
+// The screen of files of row $i of $st in the files mode (gc_tsf) by the files $files of TorrentStatus: no video file ->
+// "The release has no video" (ts_err_no_video); else the pack of the row kept (mel_tsf_card_keep) with pick - the id of
+// the file mel_ts_file chose for the episode (the one ENTER plays), -1 none - and the screen of files opened.
+/**
+ * @param MelState $st
+ * @param int $i
+ * @param list<MelTsFile> $files
+ * @return MelAction
+ */
+function mel_ts_files_screen($st, $i, $files)
+{
+    if (!mel_tsl_videos_of($files))
+        return mel_ts_fail(mel_st_lang($st), 'ts_err_no_video');
+    list($k, $by) = mel_ts_file($st, $i, $files);
+    $pick = $k >= 0 ? $files[$k]['id'] : -1;
+    mel_log(sprintf('ts: files of %s: file %d (%s), %d files', $st['rows'][$i]['hash'], $pick, $by, count($files)));
+    mel_tsf_card_keep($st, $i, $files, $pick);
+    return mel_tsf_card_open();
+}
+
 // The file of the row among $files (mel_ts_file) -> vod_play (the files of its map as ready
 // URLs, mel_ts_map_start), or the dialog "no video" ($lazy: "not in this release"
 // of a lazy episode; $miss_list: the list, as mel_ts_open); no file of an episode in a release with a video file:
@@ -2201,4 +2233,29 @@ function mel_ts_menu($in)
     list($scr) = mel_gc_scr_live($st, isset($in->parent_sel_state) ? $in->parent_sel_state : null);
     $st['rows'][$i] = mel_row_seeded($st['rows'][$i]);
     return mel_ts_open($st, $i, mel_place($st, mel_row_rel($st['rows'][$i])), $st['rid'], $scr);
+}
+
+// gc_tsf (MENU "Release files") of row i of a live list: the row as it is (the release ENTER played, not mel_row_seeded);
+// mel_ts_open in the files mode - the files of the release at once or after the wait, then its screen of files with
+// the file mel_ts_file chose in focus. No player, no preload.
+/**
+ * @param stdClass $in
+ * @return MelAction
+ */
+function mel_ts_files_menu($in)
+{
+    $st = Mel::$state;
+    $i = isset($in->i) && is_string($in->i) && preg_match('/^[0-9]{1,3}$/D', $in->i) ? intval($in->i) : -1;
+    if (!$st || !isset($in->rid) || $in->rid !== $st['rid'])
+    {
+        mel_log('ts: files menu of no live list');
+        return mel_list_gone($in);
+    }
+    if (!isset($st['rows'][$i]) || $st['rows'][$i]['hash'] === '')
+    {
+        mel_log('ts: files menu of no live row with infoHash');
+        return mel_error('err_list_expired');
+    }
+    list($scr) = mel_gc_scr_live($st, isset($in->parent_sel_state) ? $in->parent_sel_state : null);
+    return mel_ts_open($st, $i, 0, $st['rid'], $scr, false, false, false, true);
 }

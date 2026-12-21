@@ -49,12 +49,13 @@ class MelTsf
     // The file started last from a screen of files, hash => file id.
     /** @var array<string, int> */
     public static $last = array();
-    // The pack of a list of releases of a card with no file of the episode asked (mel_tsf_card_keep), null none or a
-    // screen of the section opened, a line of it of the same hash started (mel_tsl_enter) since: hash, e (its entry made of what the list has, not one of the list of
+    // The pack of a list of releases of a card with no file of the episode asked, or its files opened from the panel
+    // "Release files" (mel_tsf_card_keep), null none or a screen of the section opened, a line of it of the same hash
+    // started (mel_tsl_enter) since: hash, e (its entry made of what the list has, not one of the list of
     // TorrServer), name (of the release, as its row of the list shows it), link (its magnet: the "add" before a start),
     // head (the title of the card with no episode: the caption of the screen), s, ep (the episode asked), dune (the card
-    // of the Dune). Handed to the screen when it is built (mel_tsf_new: its
-    // card); read after that by the starts with no screen (mel_tsf_card_of).
+    // of the Dune), pick (the id of the file mel_ts_file chose for the episode, -1 none). Handed to the screen when it is
+    // built (mel_tsf_new: its card); read after that by the starts with no screen (mel_tsf_card_of).
     /** @var MelTsfCard|null */
     public static $card = null;
     // The n of the address of a screen replaced ("tsf:<hash>:<n>"): a new address, nothing of the old one reused.
@@ -80,17 +81,18 @@ function mel_tsf_open($hash, $files, $e = null)
     return mel_catv_open_act(MEL_TSF_URL . $hash, mel_tsf_caption($hash, $e));
 }
 
-// The pack of row $i of list $st of a card, its files $files with no file of the episode of the list, kept for its
-// screen of files (MelTsf::$card): an entry of what is at hand - the hash, the title and the poster TorrServer got with
-// the "add" (mel_ts_open), the files and their size; never put in the list of the section (MelTsl::$list: the list
-// read last).
+// The pack of row $i of list $st of a card, its files $files, kept for its screen of files (MelTsf::$card): an entry of
+// what is at hand - the hash, the title and the poster TorrServer got with the "add" (mel_ts_open), the files and their
+// size; never put in the list of the section (MelTsl::$list: the list read last). $pick: the id of the file mel_ts_file
+// chose for the episode, -1 none (the screen opens on the folder of the season asked, as before).
 /**
  * @param MelState $st
  * @param int $i
  * @param list<MelTsFile> $files
+ * @param int $pick
  * @return void
  */
-function mel_tsf_card_keep($st, $i, $files)
+function mel_tsf_card_keep($st, $i, $files, $pick = -1)
 {
     $r = $st['rows'][$i];
     list($link) = mel_magnet($r);
@@ -102,7 +104,8 @@ function mel_tsf_card_keep($st, $i, $files)
     foreach ($files as $f)
         $e['size'] += $f['size'];
     MelTsf::$card = array('hash' => $r['hash'], 'e' => $e, 'name' => mel_clean($r['label']), 'link' => $link,
-        'head' => $st['movie']['title'], 's' => $st['s'], 'ep' => $st['e'], 'dune' => $st['movie']['dune_id']);
+        'head' => $st['movie']['title'], 's' => $st['s'], 'ep' => $st['e'], 'dune' => $st['movie']['dune_id'],
+        'pick' => $pick);
 }
 
 // The screen of files of the pack kept (mel_tsf_card_keep) -> plugin_open_folder of "tsf:<hash>" over the screen the
@@ -116,7 +119,8 @@ function mel_tsf_card_open()
     if ($c === null)
         return mel_error('err_list_expired');
     MelTsf::$s = null;
-    mel_log(sprintf('ts section: files of %s: the screen of files, S%02dE%02d of a card not found', $c['hash'], $c['s'], $c['ep']));
+    mel_log(sprintf('ts section: files of %s: the screen of files, S%02dE%02d of a card%s', $c['hash'], $c['s'], $c['ep'],
+        $c['pick'] >= 0 ? ", pick {$c['pick']}" : ' not found'));
     return mel_catv_open_act(MEL_TSF_URL . $c['hash'], mel_tsf_caption($c['hash'], $c['e']));
 }
 
@@ -173,8 +177,9 @@ function mel_tsf_caption($hash, $e = null)
 // (mel_tsl_files_of), the marks read (mel_tsl_viewed), the line of the file it opens on - started last from it when no
 // file after it is marked, else mel_tsl_next_file - its group open; null: the entry or its files not known (a restart of
 // php_server), no video file. The pack kept of a card (mel_tsf_card_of): its entry and files, card - the pack itself
-// (null: a screen of the section) -, and it opens on the first file of the first group whose last folder names the
-// season asked (mel_ts_one_season); no such group - as above.
+// (null: a screen of the section) -, and it opens on the file pick of the card when it is among the video files (the
+// file Melange chose for the episode; stronger than the mark viewed and the folder of the season), else on the first
+// file of the first group whose last folder names the season asked (mel_ts_one_season); no such group - as above.
 /**
  * @param string $hash
  * @return MelTsfScreen|null
@@ -218,6 +223,17 @@ function mel_tsf_new($hash)
         {
             $at = $r['from'];
             break;
+        }
+    }
+    if ($c !== null && $c['pick'] >= 0)
+    {
+        foreach ($v as $i => $f)
+        {
+            if ($f['id'] === $c['pick'])
+            {
+                $at = $i;
+                break;
+            }
         }
     }
     $open = array(mel_tsl_run_of($runs, $at) => true);
@@ -391,7 +407,8 @@ function mel_tsf_tabs($s, $lang)
 // The note of the screen of files of pack $c of a card, in the place of the tabs (the line of their labels: the empty
 // row of tabs before it, MelKit::tabs of none, as wide as the pad of a line of the list): the icon of "not found" at the
 // left of a line of a group and «Серия S1 E1 не найдена по именам файлов. Выберите файл» at the indent of a file, in
-// its size.
+// its size; with the file of the card picked (pick >= 0): the icon of info and «Курсор на файле, который Melange выбрал
+// для S1 E1».
 /**
  * @param MelTsfCard $c
  * @param string $lang
@@ -399,9 +416,13 @@ function mel_tsf_tabs($s, $lang)
  */
 function mel_tsf_note($c, $lang)
 {
-    $i = MelKit::icon_slot('k_icon_search-x', MEL_K_ICON_PANEL, MEL_K_C_TEXT2);
-    $t = MelKit::text(mel_tr($lang, 'tsf_card_note', mel_se($c['s'], $c['ep'])), MEL_K_PX_ROW, MEL_K_C_TEXT1,
-        array('w' => mel_gc_lw() - 2 * MEL_GC_PAD - MEL_TSF_INDENT));
+    $found = $c['pick'] >= 0;
+    $i = MelKit::icon_slot($found ? 'k_icon_info' : 'k_icon_search-x', MEL_K_ICON_PANEL, MEL_K_C_TEXT2);
+    $o = array('w' => mel_gc_lw() - 2 * MEL_GC_PAD - MEL_TSF_INDENT);
+    if ($found)
+        $t = MelKit::text(mel_tr($lang, 'tsf_card_pick', mel_se($c['s'], $c['ep'])), MEL_K_PX_ROW, MEL_K_C_TEXT1, $o);
+    else
+        $t = MelKit::text(mel_tr($lang, 'tsf_card_note', mel_se($c['s'], $c['ep'])), MEL_K_PX_ROW, MEL_K_C_TEXT1, $o);
     return MelKit::row(array(MelKit::cell(MelKit::tabs(array()), MEL_GC_PAD), MelKit::cell($i, MEL_TSF_INDENT), $t), 0,
         'tsf note');
 }
