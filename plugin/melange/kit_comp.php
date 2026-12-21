@@ -379,6 +379,64 @@ class MelKitComp extends MelKitLayout
         return self::on('chip', $p, $t);
     }
 
+    // The width of the chip of a recent query $text: the pads, the history icon, its gap and the text (cleaned,
+    // MEL_K_PX_SECONDARY), as recent_chip and recent_fit count it.
+    /**
+     * @param string $text
+     * @return int
+     */
+    private static function recent_chip_w($text)
+    {
+        return 2 * MEL_K_SRCH_RECENT_PAD + MEL_K_ICON_HISTORY + MEL_K_SRCH_RECENT_ICON_GAP +
+            self::w(mel_clean(self::utf8((string) $text)), MEL_K_PX_SECONDARY);
+    }
+
+    // The places of the chips of the texts $texts in the row of recent queries (recent_row, recent_place): at most $n
+    // of them and not wider than $max_w, the gap MEL_K_SRCH_RECENT_GAP between neighbors; a text that does not fit is
+    // left out whole (no cut) and the next ones are tried. -> list of array(index of the text in $texts, x in the row,
+    // width in px).
+    /**
+     * @param list<string> $texts
+     * @param int $max_w
+     * @param int $n
+     * @return list<array{int, int, int}>
+     */
+    public static function recent_fit($texts, $max_w, $n = 3)
+    {
+        $widths = array();
+        foreach ($texts as $t)
+            $widths[] = self::recent_chip_w($t);
+        return self::recent_place($widths, $max_w, $n);
+    }
+
+    // The places of the items of the widths $widths in a row (recent_row, recent_fit): at most $n, the gap
+    // MEL_K_SRCH_RECENT_GAP between neighbors, not wider than $max_w; an item that does not fit is left out whole and
+    // the next ones are tried. -> list of array(index in $widths, x in the row, width).
+    /**
+     * @param list<int> $widths
+     * @param int $max_w
+     * @param int $n
+     * @return list<array{int, int, int}>
+     */
+    private static function recent_place($widths, $max_w, $n)
+    {
+        $max_w = max(0, (int) $max_w);
+        $n = max(0, (int) $n);
+        $fit = array();
+        $used = 0;
+        foreach ($widths as $i => $w)
+        {
+            if (count($fit) >= $n)
+                break;
+            $gap = $fit ? MEL_K_SRCH_RECENT_GAP : 0;
+            if ($used + $gap + $w > $max_w)
+                continue;
+            $fit[] = array($i, $used + $gap, $w);
+            $used += $gap + $w;
+        }
+        return $fit;
+    }
+
     // The chip of a recent query of the search screen (view_search.php, spec/search-screen.md section 6): a pill
     // MEL_K_SRCH_RECENT_H high, plate srch_recent (radius MEL_K_R_SRCH_RECENT, card_surface), the history icon
     // (k_icon_history, MEL_K_ICON_HISTORY) in the left pad MEL_K_SRCH_RECENT_PAD, then MEL_K_SRCH_RECENT_ICON_GAP
@@ -393,12 +451,13 @@ class MelKitComp extends MelKitLayout
     public static function recent_chip($text, $id)
     {
         $id = (string) $id;
-        $text = mel_clean(self::utf8((string) $text));
+        $raw = (string) $text;
+        $text = mel_clean(self::utf8($raw));
         $h = MEL_K_SRCH_RECENT_H;
         $pad = MEL_K_SRCH_RECENT_PAD;
         $icon = MEL_K_ICON_HISTORY;
         $px = MEL_K_PX_SECONDARY;
-        $w = 2 * $pad + $icon + MEL_K_SRCH_RECENT_ICON_GAP + self::w($text, $px);
+        $w = self::recent_chip_w($raw);
         $c = self::row(array(
             self::icon_slot('k_icon_history', $icon, MEL_K_C_TEXT2),
             self::text($text, $px, MEL_K_C_TEXT1, array('id' => $id))), MEL_K_SRCH_RECENT_ICON_GAP, 'recent_chip');
@@ -438,21 +497,12 @@ class MelKitComp extends MelKitLayout
      */
     public static function recent_row($chips, $max_w, $n = 3, $name = 'srch_recent')
     {
-        $max_w = max(0, (int) $max_w);
-        $n = max(0, (int) $n);
-        $fit = array();
-        $used = 0;
+        $widths = array();
         foreach ($chips as $it)
-        {
-            if (count($fit) >= $n)
-                break;
-            $w = $it['x1'] - $it['x0'];
-            $gap = $fit ? MEL_K_SRCH_RECENT_GAP : 0;
-            if ($used + $gap + $w > $max_w)
-                continue;
-            $used += $gap + $w;
-            $fit[] = $it;
-        }
+            $widths[] = $it['x1'] - $it['x0'];
+        $fit = array();
+        foreach (self::recent_place($widths, $max_w, $n) as $p)
+            $fit[] = $chips[$p[0]];
         return self::row($fit, MEL_K_SRCH_RECENT_GAP, $name);
     }
 
