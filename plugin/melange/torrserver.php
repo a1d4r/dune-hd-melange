@@ -164,18 +164,6 @@ function mel_ts_dir_stats($files, $all)
     return array($low, $high, $nums);
 }
 
-// The least number with no season of the videos of each folder by mel_ts_eps -> array(folder => number).
-/**
- * @param list<MelTsFile> $files
- * @param array<int, array{int|null, int}> $all
- * @return array<string, int>
- */
-function mel_ts_dir_low($files, $all)
-{
-    list($low) = mel_ts_dir_stats($files, $all);
-    return $low;
-}
-
 // The number of an episode in the name of a file: up to 4 digits (One Piece - 1000), not a year 1900-2099, not
 // a resolution ("1080p", "2160i").
 define('MEL_TS_EP_N', '(?!(?:19|20)[0-9]{2}(?![0-9])|[0-9]{4}[pi])[0-9]{1,4}');
@@ -603,6 +591,28 @@ function mel_ts_abs_num($seasons, $s, $e)
     return $n;
 }
 
+// The flat folder of $path (no season in the path, not season 0, not extras) is numbered through the seasons of the
+// meta $counts ($high, $nums: mel_ts_dir_stats) past the season $s of the meta: the numbers reach the season, and
+// the number through the seasons of episode $e is among them or absent ("Show - 01..30", 3x12, S3E7: no 31,
+// so "Show - 07" is not the episode).
+/**
+ * @param string $path
+ * @param int $s
+ * @param int $e
+ * @param array<int, mixed> $counts
+ * @param array<string, int> $high
+ * @param array<string, array<int, bool>> $nums
+ * @return bool
+ */
+function mel_ts_flat_over($path, $s, $e, $counts, $high, $nums)
+{
+    $abs = $s > 1 ? mel_ts_abs_num($counts, $s, $e) : 0;
+    $d = mel_ts_dirname($path);
+    return $abs > 0 && $high[$d] > $counts[$s] &&
+        (isset($nums[$d][$abs]) || $high[$d] >= mel_ts_abs_num($counts, $s, 1)) &&
+        !mel_ts_dir_season($path, null) && !mel_ts_dir_zero($path) && !mel_ts_ep_extra($path) && !mel_ts_dir_extras($path);
+}
+
 // Files of episode $e of season $s among $files (video only): its season in
 // the name, else an unknown season with the season in the folder, else any
 // unknown season. By a number with no mark (the last two of mel_ts_eps): not in
@@ -639,17 +649,14 @@ function mel_ts_ep_files($files, $s, $e, $counts = array(), $pair_s = 0, &$throu
     // of the meta ($abs): only when the card's season is not 1 and all the seasons before it are known.
     list($low, $high, $nums) = mel_ts_dir_stats($files, $all);
     $abs = $s > 1 ? mel_ts_abs_num($counts, $s, $e) : 0;
-    $cnt = $abs > 0 ? $counts[$s] : 0;
-    $start = $abs > 0 ? mel_ts_abs_num($counts, $s, 1) : 0;
     $abs_any = array();
     foreach ($all as $k => $ep)
     {
         $path = $files[$k]['path'];
         $d = mel_ts_dirname($path);
         // A flat folder numbered past the season $s of the meta, with the number through the seasons in it.
-        $flat = $cnt > 0 && $ep[0] === null && $high[$d] > $cnt && !mel_ts_dir_season($path, null) &&
-            !mel_ts_dir_zero($path) && !mel_ts_ep_extra($path) && !mel_ts_dir_extras($path);
-        if ($flat && $ep[1] === $abs)
+        $over = $ep[0] === null && mel_ts_flat_over($path, $s, $e, $counts, $high, $nums);
+        if ($over && $ep[1] === $abs)
             $abs_any[] = $k;
         if ($ep[1] !== $e || ($ep[0] !== null && $ep[0] !== $s) ||
             ($s === 0 && $ep[0] === null && mel_ts_dir_numbered($path)))
@@ -657,7 +664,6 @@ function mel_ts_ep_files($files, $s, $e, $counts = array(), $pair_s = 0, &$throu
         // No file of season $s by that number in the flat folder numbered through the seasons; and none when the
         // numbers of the flat folder reach the season $s by the count of the meta, though its number through is absent
         // ("Show - 01..30", 3x12, S3E7: not "Show - 07" of season 1).
-        $over = $flat && (isset($nums[$d][$abs]) || $high[$d] >= $start);
         if ($ep[0] !== null)
             $named[] = $k;
         else if (mel_ts_dir_season($path, $s))
@@ -808,7 +814,8 @@ function mel_ts_name_ok($path, $s, $e, $n)
 // name with a season or the card's number in the folder of the season itself. The number is the one of mel_ts_eps
 // ($all: weak parsing too, "[G] Show 03 [1080p].mkv"), else mel_ts_ep_any. $abs: the number through the seasons
 // when the files are those of R2 (0 none): a name with no season of another number is not taken then ("Show - 03"
-// for S2E3 of "Show - 01..36", 3x12: the file is "Show - 15").
+// for S2E3 of "Show - 01..36", 3x12: the file is "Show - 15"); $counts: a flat folder numbered through the seasons
+// with no through number of the episode (mel_ts_flat_over) takes no file of its number $e either.
 /**
  * @param list<MelTsFile> $files
  * @param int $k
@@ -816,9 +823,10 @@ function mel_ts_name_ok($path, $s, $e, $n)
  * @param int $e
  * @param int $pair_s
  * @param int $abs
+ * @param array<int, mixed> $counts
  * @return bool
  */
-function mel_ts_name_season_ok($files, $k, $s, $e, $pair_s = 0, $abs = 0)
+function mel_ts_name_season_ok($files, $k, $s, $e, $pair_s = 0, $abs = 0, $counts = array())
 {
     $path = $files[$k]['path'];
     list($all) = mel_ts_eps($files);
@@ -829,7 +837,9 @@ function mel_ts_name_season_ok($files, $k, $s, $e, $pair_s = 0, $abs = 0)
         return false;
     if ($ep[1] !== $e)
         return true;
-    $low = mel_ts_dir_low($files, $all);
+    list($low, $high, $nums) = mel_ts_dir_stats($files, $all);
+    if (mel_ts_flat_over($path, $s, $e, $counts, $high, $nums))
+        return false;
     $d = mel_ts_dirname($path);
     return !mel_ts_other_season($path, $s, isset($low[$d]) ? $low[$d] : 0, $pair_s);
 }
@@ -906,7 +916,7 @@ function mel_ts_pick($files, $r, $s, $e, $one_season = false, $n = 0, $counts = 
     foreach ($files as $k => $f)
     {
         if ($name !== '' && mel_ts_video($f['path']) && strcasecmp(mel_ts_basename($f['path']), $name) == 0 &&
-            ($n < 1 ? ($level && in_array($k, $eps, true)) || mel_ts_name_season_ok($files, $k, $s, $e, $pair_s, $r2) :
+            ($n < 1 ? ($level && in_array($k, $eps, true)) || mel_ts_name_season_ok($files, $k, $s, $e, $pair_s, $r2, $counts) :
             (($level && in_array($k, $eps, true)) || mel_ts_name_ok($f['path'], $s, $e, $n))))
             $by_name[] = $k;
     }
