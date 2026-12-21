@@ -139,8 +139,9 @@ function mel_ts_other_season($path, $s, $low, $pair_s = 0)
 }
 
 // The least and the greatest number with no season of each folder by mel_ts_eps, and its numbers: the least
-// counts 1 or more (a "Show - 00" is no start); -> array(array(folder => low), array(folder => high),
-// array(folder => array(number => true))).
+// counts 1 or more (a "Show - 00" is no start). Extras (mel_ts_ep_extra, a file named Extras) are no episode
+// number of the folder: neither the greatest number nor its numbers count them.
+// -> array(array(folder => low), array(folder => high), array(folder => array(number => true))).
 /**
  * @param list<MelTsFile> $files
  * @param array<int, array{int|null, int}> $all
@@ -158,6 +159,8 @@ function mel_ts_dir_stats($files, $all)
         $d = mel_ts_dirname($files[$k]['path']);
         if ($ep[1] > 0 && (!isset($low[$d]) || $ep[1] < $low[$d]))
             $low[$d] = $ep[1];
+        if (mel_ts_ep_extra($files[$k]['path']) || mel_ts_file_extras($files[$k]['path']))
+            continue;
         $high[$d] = max(isset($high[$d]) ? $high[$d] : 0, $ep[1]);
         $nums[$d][$ep[1]] = true;
     }
@@ -592,9 +595,10 @@ function mel_ts_abs_num($seasons, $s, $e)
 }
 
 // The flat folder of $path (no season in the path, not season 0, not extras) is numbered through the seasons of the
-// meta $counts ($high, $nums: mel_ts_dir_stats) past the season $s of the meta: the numbers reach the season, and
-// the number through the seasons of episode $e is among them or absent ("Show - 01..30", 3x12, S3E7: no 31,
-// so "Show - 07" is not the episode).
+// meta $counts ($high, $nums: mel_ts_dir_stats) past the season $s of the meta: the folder has more distinct episode
+// numbers than season $s plus 2 (a bonus BD episode or a recap is no through numbering), the numbers reach the
+// season, and the number through the seasons of episode $e is among them or absent ("Show - 01..30", 3x12, S3E7:
+// no 31, so "Show - 07" is not the episode).
 /**
  * @param string $path
  * @param int $s
@@ -608,9 +612,12 @@ function mel_ts_flat_over($path, $s, $e, $counts, $high, $nums)
 {
     $abs = $s > 1 ? mel_ts_abs_num($counts, $s, $e) : 0;
     $d = mel_ts_dirname($path);
-    return $abs > 0 && $high[$d] > $counts[$s] &&
-        (isset($nums[$d][$abs]) || $high[$d] >= mel_ts_abs_num($counts, $s, 1)) &&
-        !mel_ts_dir_season($path, null) && !mel_ts_dir_zero($path) && !mel_ts_ep_extra($path) && !mel_ts_dir_extras($path);
+    // More numbers than the season $s plus 2: a folder of one season with a bonus BD episode or a recap is not
+    // numbered through the seasons.
+    return $abs > 0 && isset($nums[$d]) && count($nums[$d]) > $counts[$s] + 2 &&
+        (isset($nums[$d][$abs]) || (isset($high[$d]) && $high[$d] >= mel_ts_abs_num($counts, $s, 1))) &&
+        !mel_ts_dir_season($path, null) && !mel_ts_dir_zero($path) && !mel_ts_ep_extra($path) &&
+        !mel_ts_file_extras($path) && !mel_ts_dir_extras($path);
 }
 
 // Files of episode $e of season $s among $files (video only): its season in
@@ -776,8 +783,8 @@ function mel_ts_ep_extra($path)
 }
 
 // The last folder of $path is "Extras" or "Extra" alone but for non-letters: no flat folder numbered through the
-// seasons (R2), no file of the map through the seasons (mel_ts_map_through). Not "Show + Extras", the title of a
-// release. Unlike mel_ts_ep_extra, which names an extra by its name too.
+// seasons (R2). Not "Show + Extras", the title of a release. Unlike mel_ts_ep_extra, which names an extra by its
+// name too.
 /**
  * @param string $path
  * @return bool
@@ -785,6 +792,18 @@ function mel_ts_ep_extra($path)
 function mel_ts_dir_extras($path)
 {
     return preg_match('/^[^\pL]*(?:extras?)[^\pL]*$/iu', mel_ts_basename(mel_ts_dirname($path))) === 1;
+}
+
+// The name of file $path has "Extras" or "Extra" as a word: no episode number of a flat folder numbered through
+// the seasons (R2), as mel_ts_ep_extra. The last folder alone is mel_ts_dir_extras: "Bleach + Extras/Bleach - 04"
+// is a file of the release, not an extra.
+/**
+ * @param string $path
+ * @return bool
+ */
+function mel_ts_file_extras($path)
+{
+    return preg_match('/(?<!\pL)extras?(?!\pL)/iu', mel_ts_basename($path)) === 1;
 }
 
 // The name of file $path, the one AIOStreams chose for S$s E$e of an anime
@@ -1273,8 +1292,9 @@ function mel_ts_map_through($st, $r, $files, $all, $k)
     $by = array();
     foreach ($all as $j => $ep)
     {
+        // The folder of $k is not Extras: mel_ts_flat_over took no file of an Extras folder.
         if ($ep[0] === null && !isset($by[$ep[1]]) && !mel_ts_ep_extra($files[$j]['path']) &&
-            !mel_ts_dir_extras($files[$j]['path']) && mel_ts_dirname($files[$j]['path']) === $dir)
+            !mel_ts_file_extras($files[$j]['path']) && mel_ts_dirname($files[$j]['path']) === $dir)
             $by[$ep[1]] = $j;
     }
     $map = array();
