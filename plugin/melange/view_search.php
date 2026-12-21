@@ -1,6 +1,6 @@
 <?php
 // The search screen of the catalog ("srch:<id>" and after a jump of the keyboard "srch:<id>.<n>", view_catalog.php):
-// the query line, the own keyboard 3 x 12 (Cyrillic, Latin and digits, layout L2 of the spec), the results under it.
+// the query line, the own keyboard 4 x 12 (the digits over Cyrillic or Latin, spec decision 16), the results under it.
 // Each key press changes the state in memory of php_server (MelSrch, by the id of the screen) and answers
 // invalidate_folders of the screen. The keyboard has an invisible focusable guard past each edge of every row
 // (k_<row>_L, k_<row>_R): a key of the edge size shifted 1 px outward from the edge key (the focus frame barely moves
@@ -59,7 +59,7 @@ define('MEL_SRCH_SCREENS', 8);
 
 class MelSrch
 {
-    // By the id of the screen (the part after "srch:"): the query as typed, the layout ('cyr', 'lat', 'num'), the
+    // By the id of the screen (the part after "srch:"): the query as typed, the layout ('cyr', 'lat'), the
     // number of the last view (the tick action carries it), the id of the search of the results ('' none), the query
     // last searched (to not search the same text again on the next tick of the timer), the revision of the media_url
     // (srch:<id>.<rev>) and the target key of the replace_path jump to set in the next view's sel_state, the time of
@@ -76,9 +76,10 @@ class MelSrch
     public static $screens = array();
 }
 
-// The keyboard layouts: one table, three rows of twelve keys each (spec section 4). A letter is stored lowercase (the
-// query gets lowercase letters, the key shows it in uppercase); 'space' and 'del' are the two service keys, 'sw:<layout>'
-// a switch key that opens that layout. All three layouts have the same ids and x positions.
+// The keyboard layouts: one table, four rows of twelve keys each (spec section 4, decision 16): row 0 (kb0) the digits,
+// "-" and ":", the same in both layouts; rows 1..3 the letters. A letter is stored lowercase (the query gets lowercase
+// letters, the key shows it in uppercase); 'space' and 'del' are the two service keys, 'sw:<layout>' a switch key that
+// opens that layout. Both layouts have the same ids and x positions.
 /**
  * @return array<string, list<list<string>>>
  */
@@ -88,22 +89,20 @@ function mel_srch_layouts()
     if ($t === null)
         $t = array(
             'cyr' => array(
+                array('1', '2', '3', '4', '5', '6', '7', '8', '9', '0', '-', ':'),
                 array('й', 'ц', 'у', 'к', 'е', 'н', 'г', 'ш', 'щ', 'з', 'х', 'ъ'),
                 array('ф', 'ы', 'в', 'а', 'п', 'р', 'о', 'л', 'д', 'ж', 'э', 'ё'),
                 array('я', 'ч', 'с', 'м', 'и', 'т', 'ь', 'б', 'ю', 'space', 'del', 'sw:lat')),
             'lat' => array(
-                array('q', 'w', 'e', 'r', 't', 'y', 'u', 'i', 'o', 'p', '-', '&'),
-                array('a', 's', 'd', 'f', 'g', 'h', 'j', 'k', 'l', ':', '\'', 'sw:num'),
-                array('z', 'x', 'c', 'v', 'b', 'n', 'm', ',', '.', 'space', 'del', 'sw:cyr')),
-            'num' => array(
-                array('1', '2', '3', '4', '5', '6', '7', '8', '9', '0', '-', '+'),
-                array(':', '\'', '&', '.', ',', '!', '?', '/', '(', ')', '"', 'sw:lat'),
-                array('«', '»', '№', '#', '*', '%', '@', '=', ';', 'space', 'del', 'sw:cyr')));
+                array('1', '2', '3', '4', '5', '6', '7', '8', '9', '0', '-', ':'),
+                array('q', 'w', 'e', 'r', 't', 'y', 'u', 'i', 'o', 'p', '\'', '&'),
+                array('a', 's', 'd', 'f', 'g', 'h', 'j', 'k', 'l', '!', '?', '+'),
+                array('z', 'x', 'c', 'v', 'b', 'n', 'm', ',', '.', 'space', 'del', 'sw:cyr')));
     return $t;
 }
 
-// The label of the switch key to layout $to: the one place of the captions ("ABC", "123", "РУС"): the key is signed
-// with the layout it opens (spec decisions 12 and 14, variant L2).
+// The label of the switch key to layout $to: the one place of the captions ("ABC", "РУС"): the key is signed with the
+// layout it opens (spec decisions 12, 14 and 16).
 /**
  * @param string $to
  * @param string $lang
@@ -111,8 +110,7 @@ function mel_srch_layouts()
  */
 function mel_srch_switch_label($to, $lang)
 {
-    $k = $to === 'lat' ? 'srch_kb_lat' : ($to === 'num' ? 'srch_kb_num' : 'srch_kb_cyr');
-    return mel_tr($lang, $k);
+    return mel_tr($lang, $to === 'lat' ? 'srch_kb_lat' : 'srch_kb_cyr');
 }
 
 // A cell is a letter or a digit (text 1, uppercase on the key) or a sign (text 2).
@@ -241,7 +239,7 @@ function mel_srch_qitem($q, $busy, $lang)
     return MelKit::cell($row, $w, 'left');
 }
 
-// The kit row of row $r (1..3) of layout $layout: twelve keys, id k_<r>_<c>, each with its focusable component,
+// The kit row of row $r (0..3) of layout $layout: twelve keys, id k_<r>_<c>, each with its focusable component,
 // and the invisible focusable guards at its edges, id mel_srch_guard_id (MelKit::key_guarded_row): each guard is a
 // key box shifted 1 px outward from the edge key (left x = first key x - 1, right x = last key x + 1).
 /**
@@ -256,7 +254,7 @@ function mel_srch_kb_item($layout, $r, $lang)
     if (!isset($layouts[$layout]))
         $layout = 'cyr';
     $items = array();
-    foreach ($layouts[$layout][$r - 1] as $c => $cell)
+    foreach ($layouts[$layout][$r] as $c => $cell)
     {
         $id = mel_srch_key_id($r, $c);
         $icon = mel_srch_cell_icon($cell);
@@ -346,7 +344,7 @@ function mel_srch_guard_id($r, $side)
  */
 function mel_srch_key_parts($id, $layout)
 {
-    if (!preg_match('/^k_([1-3])_([0-9]{1,2}|[LR])$/D', $id, $m))
+    if (!preg_match('/^k_([0-3])_([0-9]{1,2}|[LR])$/D', $id, $m))
         return null;
     $r = intval($m[1]);
     if ($m[2] === 'L' || $m[2] === 'R')
@@ -354,19 +352,19 @@ function mel_srch_key_parts($id, $layout)
         $lays = mel_srch_layouts();
         if (!isset($lays[$layout]))
             $layout = 'cyr';
-        return array($r, $m[2] === 'L' ? count($lays[$layout][$r - 1]) - 1 : 0, $m[2]);
+        return array($r, $m[2] === 'L' ? count($lays[$layout][$r]) - 1 : 0, $m[2]);
     }
     return array($r, intval($m[2]), '');
 }
 
-// The row of guard id $id (k_<row>_L / k_<row>_R): 1..3, or 0 if $id is not a guard.
+// The row of guard id $id (k_<row>_L / k_<row>_R): 0..3, or -1 if $id is not a guard.
 /**
  * @param string $id
  * @return int
  */
 function mel_srch_guard_row($id)
 {
-    return preg_match('/^k_([1-3])_[LR]$/D', $id, $m) === 1 ? intval($m[1]) : 0;
+    return preg_match('/^k_([0-3])_[LR]$/D', $id, $m) === 1 ? intval($m[1]) : -1;
 }
 
 // The target key of guard $side ('L' or 'R') of row $r on $layout when the focus came from $from (the tick T and
@@ -384,7 +382,7 @@ function mel_srch_guard_target($r, $side, $layout, $from)
 {
     $layouts = mel_srch_layouts();
     $lay = isset($layouts[$layout]) ? $layout : 'cyr';
-    $n = count($layouts[$lay][$r - 1]);
+    $n = count($layouts[$lay][$r]);
     $far = $side === 'L' ? $n - 1 : 0;
     $near = $side === 'L' ? 0 : $n - 1;
     $to_near = $from !== '' && preg_match('/^k_' . $r . '_[0-9]{1,2}$/D', $from) !== 1;
@@ -917,7 +915,7 @@ function mel_srch_a_key($layout)
         {
             foreach ($row as $c => $cell)
                 if ($cell === 'а' || $cell === 'a')
-                    return mel_srch_key_id($r + 1, $c);
+                    return mel_srch_key_id($r, $c);
         }
     }
     return mel_srch_key_id(2, 3);
@@ -984,9 +982,9 @@ function mel_srch_acts($url, $view)
 function mel_srch_apply_key(&$s, $r, $c, &$q)
 {
     $layouts = mel_srch_layouts();
-    if (!isset($layouts[$s['layout']][$r - 1][$c]))
+    if (!isset($layouts[$s['layout']][$r][$c]))
         return false;
-    $cell = $layouts[$s['layout']][$r - 1][$c];
+    $cell = $layouts[$s['layout']][$r][$c];
     if (substr($cell, 0, 3) === 'sw:')
         $s['layout'] = strval(substr($cell, 3));
     else
@@ -1083,7 +1081,7 @@ function mel_srch_rearm(&$s, $url, $now)
 }
 
 // get_folder_view of screen "srch:<id>" (or "srch:<id>.<rev>" after a jump of the keyboard): the query line, the
-// three rows of keys with the invisible guards past their edges, the results under them; the view timer
+// four rows of keys with the invisible guards past their edges, the results under them; the view timer
 // ({MEL_SRCH_TICK_MS or MEL_SRCH_IDLE_MS, reset_on_keypress: true} always); sel_state: own on the far key after a jump,
 // else the shell sent back (the focus stays on the key), else on "A" (k_2_3). The screen is moved to the end of
 // MelSrch::$screens; an unknown id (evicted while in the stack) gets a new empty state with the revision of $media_url.
@@ -1106,17 +1104,20 @@ function mel_srch_folder_view($media_url, $sel_state)
     $lang = mel_catv_lang();
     MelCat::$lang = $lang;
     $layouts = mel_srch_layouts();
+    // A layout gone from the table (the old 'num'): Cyrillic.
+    if (!isset($layouts[$s['layout']]))
+        $s['layout'] = 'cyr';
     $rows = array();
     $rows[] = mel_srch_vgap(MEL_K_GRID_TOP);
     $q = MelKit::in_grid(mel_srch_qitem($s['q'], $s['job'] !== 0, $lang), 'wide', 1, 12, MEL_K_GAP_L + MEL_K_GAP_XS);
     $rows[] = mel_srch_gcomps_row('srch_query', $q['defs'], MEL_K_SRCH_QUERY_H);
-    for ($r = 1; $r <= 3; $r++)
+    for ($r = 0; $r <= 3; $r++)
     {
         $item = MelKit::in_grid(mel_srch_kb_item($s['layout'], $r, $lang), 'wide', 1, 12, 0);
         $ui = array();
         $ui[] = array(GCompItemDef::type => GCOMP_ITEM_REGULAR, GCompItemDef::id => mel_srch_guard_id($r, 'L'),
             GCompItemDef::caption => '', GCompItemDef::icon_url => null);
-        foreach ($layouts[$s['layout']][$r - 1] as $c => $cell)
+        foreach ($layouts[$s['layout']][$r] as $c => $cell)
         {
             $ui[] = array(GCompItemDef::type => GCOMP_ITEM_REGULAR, GCompItemDef::id => mel_srch_key_id($r, $c),
                 GCompItemDef::caption => mel_srch_cell_caption($cell, $lang), GCompItemDef::icon_url => null);
@@ -1216,7 +1217,7 @@ function mel_srch_key($url, $key, $lang)
     $layouts = mel_srch_layouts();
     if (!isset($layouts[$layout]))
         $layout = 'cyr';
-    if ($c >= count($layouts[$layout][$r - 1]))
+    if ($c >= count($layouts[$layout][$r]))
         return null;
     if (!isset(MelSrch::$screens[$id]))
     {
@@ -1226,6 +1227,7 @@ function mel_srch_key($url, $key, $lang)
     else
         mel_srch_touch($id);
     $s = &MelSrch::$screens[$id];
+    $s['layout'] = $layout;
     $was_idle = $s['idle'];
     $far = '';
     if ($side !== '')
