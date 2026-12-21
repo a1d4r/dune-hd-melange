@@ -13,7 +13,7 @@
 - Fixed: if you went from the Lampac online list to "Own config", sorted the releases and came back to Lampac within 30 seconds, Melange searched again. Now the previous Lampac list opens at once, at the same place.
 - Fixed: in the release list, a line that joins copies of one file from different releases (one cached on Real-Debrid, another on TorBox) still started through the old service after you changed the main Debrid in the list menu, until you reopened the list. Now it starts through the new main Debrid right away.
 - Fixed: the episode number in a file name was not found when a letter followed it, for example `Show.E05a.mkv`, `Show.E01E02.mkv` or `Show.E12FINAL.mkv`; now it is found (a release CRC in brackets is still not a number).
-- Episodes in MP4, AVI and other containers other than MKV and WebM start faster: Melange no longer reads the length from the start of the file before starting (up to 3 seconds with "Skip intro and credits" on), and the "Skip intro" and "Next episode" buttons still work from the timecodes without the length. MKV and WebM are as before.
+- Episodes in MP4, AVI and other containers except MKV and WebM start faster: Melange no longer reads the length from the start of the file before starting (up to 3 seconds with "Skip intro and credits" on). MKV and WebM are as before.
 
 ## 0.85.0 — 20.12.2026
 - Fixed: when you started a release of an episode from the release list of a series with files on the disk, Melange could continue it from the place of another episode. A native library record of a file was matched by the episode number written in the record instead of the file's episode; now the file's episode is used, as on the disk.
@@ -571,7 +571,7 @@ First public release. What it does:
 - Исправлено: если из онлайн-списка Lampac перейти в «Свой конфиг», отсортировать раздачи и вернуться в Lampac в течение 30 секунд, Melange снова запускал поиск. Теперь сразу открывается прежний список Lampac на том же месте.
 - Исправлено: в списке раздач строка, где собраны копии одного файла из разных раздач (одна в кэше Real-Debrid, другая в кэше TorBox), после смены основного Debrid в меню списка запускалась через прежний сервис, пока список не открыть заново. Теперь она сразу запускается через новый основной Debrid.
 - Исправлено: номер серии в имени файла не находился, если сразу за цифрами шла буква, например `Show.E05a.mkv`, `Show.E01E02.mkv` или `Show.E12FINAL.mkv`; теперь находится (CRC раздачи в квадратных скобках по-прежнему не номер).
-- Серии в MP4, AVI и других контейнерах, кроме MKV и WebM, запускаются быстрее: Melange больше не читает длину из начала файла перед запуском (до 3 секунд при включённом «Пропуске заставки и титров»), а кнопки «Пропустить заставку» и «Следующий эпизод» по-прежнему работают по меткам без длины. Для MKV и WebM ничего не меняется.
+- Серии в MP4, AVI и других контейнерах, кроме MKV и WebM, запускаются быстрее: Melange больше не читает длину из начала файла перед запуском (до 3 секунд при включённом «Пропуске заставки и титров»). Для MKV и WebM ничего не меняется.
 
 ## 0.85.0 — 20.12.2026
 - Исправлено: при запуске раздачи серии из списка раздач сериала с файлами на диске Melange мог продолжить её с места другой серии. Родная запись медиатеки о файле сопоставлялась по номеру серии, записанному в записи, а не по серии файла; теперь берётся серия файла, как на диске.
