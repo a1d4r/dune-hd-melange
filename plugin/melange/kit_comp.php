@@ -379,6 +379,83 @@ class MelKitComp extends MelKitLayout
         return self::on('chip', $p, $t);
     }
 
+    // The chip of a recent query of the search screen (view_search.php, spec/search-screen.md section 6): a pill
+    // MEL_K_SRCH_RECENT_H high, plate srch_recent (radius MEL_K_R_SRCH_RECENT, card_surface), the history icon
+    // (k_icon_history, MEL_K_ICON_HISTORY) in the left pad MEL_K_SRCH_RECENT_PAD, then MEL_K_SRCH_RECENT_ICON_GAP
+    // and the query text (MEL_K_PX_SECONDARY, text 1) as given, its width by the text (MelKit::w). The component
+    // with the id $id (the text) is focusable, its sel_margins make the focus frame the whole pill. -> the chip
+    // (kind chip) at 0, its line and plate centre MEL_K_SRCH_RECENT_H / 2.
+    /**
+     * @param string $text
+     * @param string $id
+     * @return MelKitItem
+     */
+    public static function recent_chip($text, $id)
+    {
+        $id = (string) $id;
+        $text = mel_clean(self::utf8((string) $text));
+        $h = MEL_K_SRCH_RECENT_H;
+        $pad = MEL_K_SRCH_RECENT_PAD;
+        $icon = MEL_K_ICON_HISTORY;
+        $px = MEL_K_PX_SECONDARY;
+        $w = 2 * $pad + $icon + MEL_K_SRCH_RECENT_ICON_GAP + self::w($text, $px);
+        $c = self::row(array(
+            self::icon_slot('k_icon_history', $icon, MEL_K_C_TEXT2),
+            self::text($text, $px, MEL_K_C_TEXT1, array('id' => $id))), MEL_K_SRCH_RECENT_ICON_GAP, 'recent_chip');
+        $c = self::move($c, $pad - $c['x0'], $h / 2);
+        $out = self::on('chip', self::plate('srch_recent', $w, $h), $c);
+        // The label of $id is as wide as the rest of the pill (left margin its own x), so the focus frame with the
+        // top and bottom margins is the pill box.
+        foreach ($out['defs'] as $i => $d)
+        {
+            if (!isset($d[GComponentDef::id]) || $d[GComponentDef::id] !== $id)
+                continue;
+            $g = $d[GComponentDef::geom_def];
+            $a = isset($g['align_def']) ? $g['align_def'] : array();
+            $x = isset($a['x']) ? (int) $a['x'] : 0;
+            $y = isset($a['y']) ? (int) $a['y'] : 0;
+            $gh = (int) $g['h'];
+            $g['w'] = max(0, $w - $x);
+            $out['defs'][$i][GComponentDef::geom_def] = $g;
+            $out['defs'][$i][GComponentDef::focusable_def] = array(
+                GCompFocusableDef::sel_margins => array(
+                    PluginMargins::left => max(0, $x), PluginMargins::top => max(0, $y),
+                    PluginMargins::right => 0, PluginMargins::bottom => max(0, $h - $y - $gh)),
+                GCompFocusableDef::background_url => null);
+        }
+        return $out;
+    }
+
+    // The row of the recent-query chips $chips (recent_chip), at most $n of them and not wider than $max_w, the gap
+    // MEL_K_SRCH_RECENT_GAP between neighbors; a chip that does not fit is left out whole (no cut of its text) and
+    // the next ones are tried; the chips keep their ids. $name: of the row in the trace -> the row (kind row).
+    /**
+     * @param list<MelKitItem> $chips
+     * @param int $max_w
+     * @param int $n
+     * @param string $name
+     * @return MelKitItem
+     */
+    public static function recent_row($chips, $max_w, $n = 3, $name = 'srch_recent')
+    {
+        $max_w = max(0, (int) $max_w);
+        $n = max(0, (int) $n);
+        $fit = array();
+        $used = 0;
+        foreach ($chips as $it)
+        {
+            if (count($fit) >= $n)
+                break;
+            $w = $it['x1'] - $it['x0'];
+            $gap = $fit ? MEL_K_SRCH_RECENT_GAP : 0;
+            if ($used + $gap + $w > $max_w)
+                continue;
+            $used += $gap + $w;
+            $fit[] = $it;
+        }
+        return self::row($fit, MEL_K_SRCH_RECENT_GAP, $name);
+    }
+
     // The tile of the wall of «Коллекция» (view_coll.php): the poster $d['url'] MEL_K_WALL_POSTER_W x _H and on it the
     // stickers of a poster of the catalog, drawn: top left, on a plate MEL_K_C_BADGE MEL_K_WALL_BADGE_H high
     // MEL_K_WALL_BADGE_INSET in, the rating $d['rate'] ('' none) - of a franchise the icon layers and its parts

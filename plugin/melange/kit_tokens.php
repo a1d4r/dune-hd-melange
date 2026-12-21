@@ -152,6 +152,10 @@ define('MEL_K_LIST_BAR_H', 4);
 define('MEL_K_SRCH_KEY', 60);
 define('MEL_K_SRCH_QUERY_H', 90);
 define('MEL_K_SRCH_CURSOR_W', 3);
+define('MEL_K_SRCH_RECENT_H', 52);
+define('MEL_K_SRCH_RECENT_PAD', 22);
+define('MEL_K_SRCH_RECENT_ICON_GAP', 10);
+define('MEL_K_SRCH_RECENT_GAP', 14);
 define('MEL_K_CHECK_W', 44);
 define('MEL_K_CAST_GAP', 10);
 define('MEL_K_CARD_TEXT_W', 820);
@@ -237,6 +241,7 @@ define('MEL_K_R_SORT', 12);
 define('MEL_K_R_PLATE', 5);
 define('MEL_K_R_KEY', 8);
 define('MEL_K_R_TAB', 26);
+define('MEL_K_R_SRCH_RECENT', 26);
 define('MEL_K_R_CHIP', 6);
 define('MEL_K_R_CACHED', 19);
 define('MEL_K_R_MARK', 21);
@@ -408,6 +413,10 @@ function mel_k_pic()
         'k_corner_r26_accent_tr' => array('url' => 'plugin_file://img/k_corner_r26_accent_tr.9cb4f141.png', 'w' => 26, 'h' => 26, 'mid' => null, 'ink' => null),
         'k_corner_r26_accent_bl' => array('url' => 'plugin_file://img/k_corner_r26_accent_bl.e7e9ddd7.png', 'w' => 26, 'h' => 26, 'mid' => null, 'ink' => null),
         'k_corner_r26_accent_br' => array('url' => 'plugin_file://img/k_corner_r26_accent_br.7460aab7.png', 'w' => 26, 'h' => 26, 'mid' => null, 'ink' => null),
+        'k_corner_r26_card_surface_tl' => array('url' => 'plugin_file://img/k_corner_r26_card_surface_tl.3e65d086.png', 'w' => 26, 'h' => 26, 'mid' => null, 'ink' => null),
+        'k_corner_r26_card_surface_tr' => array('url' => 'plugin_file://img/k_corner_r26_card_surface_tr.63f5d9e6.png', 'w' => 26, 'h' => 26, 'mid' => null, 'ink' => null),
+        'k_corner_r26_card_surface_bl' => array('url' => 'plugin_file://img/k_corner_r26_card_surface_bl.83b48a67.png', 'w' => 26, 'h' => 26, 'mid' => null, 'ink' => null),
+        'k_corner_r26_card_surface_br' => array('url' => 'plugin_file://img/k_corner_r26_card_surface_br.f6b1ba7a.png', 'w' => 26, 'h' => 26, 'mid' => null, 'ink' => null),
         'k_corner_r26_card_surface_on_tl' => array('url' => 'plugin_file://img/k_corner_r26_card_surface_on_tl.465942f3.png', 'w' => 26, 'h' => 26, 'mid' => null, 'ink' => null),
         'k_corner_r26_card_surface_on_tr' => array('url' => 'plugin_file://img/k_corner_r26_card_surface_on_tr.d2fc4a37.png', 'w' => 26, 'h' => 26, 'mid' => null, 'ink' => null),
         'k_corner_r26_card_surface_on_bl' => array('url' => 'plugin_file://img/k_corner_r26_card_surface_on_bl.cbeb7df1.png', 'w' => 26, 'h' => 26, 'mid' => null, 'ink' => null),
@@ -563,6 +572,7 @@ function mel_k_corner()
         'badge' => array('r' => 5, 'ring' => 0, 'color' => '#8C000000', 'tl' => '', 'tr' => '', 'bl' => '', 'br' => '', 'o' => '', 'el' => 'k_corner_r5h40_badge_el', 'er' => 'k_corner_r5h40_badge_er'),
         'key' => array('r' => 8, 'ring' => 0, 'color' => '#34FFFFFF', 'tl' => 'k_corner_r8_key_tl', 'tr' => 'k_corner_r8_key_tr', 'bl' => 'k_corner_r8_key_bl', 'br' => 'k_corner_r8_key_br', 'o' => '', 'el' => '', 'er' => ''),
         'srch_key' => array('r' => 8, 'ring' => 0, 'color' => '#FF242424', 'tl' => 'k_corner_r8_card_surface_tl', 'tr' => 'k_corner_r8_card_surface_tr', 'bl' => 'k_corner_r8_card_surface_bl', 'br' => 'k_corner_r8_card_surface_br', 'o' => '', 'el' => '', 'er' => ''),
+        'srch_recent' => array('r' => 26, 'ring' => 0, 'color' => '#FF242424', 'tl' => 'k_corner_r26_card_surface_tl', 'tr' => 'k_corner_r26_card_surface_tr', 'bl' => 'k_corner_r26_card_surface_bl', 'br' => 'k_corner_r26_card_surface_br', 'o' => '', 'el' => '', 'er' => ''),
         'chip_ok' => array('r' => 6, 'ring' => 0, 'color' => '#2E34C759', 'tl' => 'k_corner_r6_ok_tint_tl', 'tr' => 'k_corner_r6_ok_tint_tr', 'bl' => 'k_corner_r6_ok_tint_bl', 'br' => 'k_corner_r6_ok_tint_br', 'o' => '', 'el' => '', 'er' => ''),
         'chip_warn' => array('r' => 6, 'ring' => 0, 'color' => '#2EFFB340', 'tl' => 'k_corner_r6_warn_tint_tl', 'tr' => 'k_corner_r6_warn_tint_tr', 'bl' => 'k_corner_r6_warn_tint_bl', 'br' => 'k_corner_r6_warn_tint_br', 'o' => '', 'el' => '', 'er' => ''),
         'mark' => array('r' => 21, 'ring' => 0, 'color' => '#B0000000', 'tl' => '', 'tr' => '', 'bl' => '', 'br' => '', 'o' => 'k_corner_r21_shade_mark_o', 'el' => '', 'er' => ''),
