@@ -24,15 +24,18 @@
 // A new letter keeps the job on its way (one job in flight; a query shorter than MEL_SRCH_MIN lets it go): the reply
 // of the job of an older query goes to the screen at once (its rows, "Ищу…" while the query differs from searched), an
 // empty answer or an error of the older query is not shown, and the current query starts in the same tick.
-// The query is in no log and no file: the log gets its length and the state only (not every tick: a jump, a search, an
-// idle change). "Ищу…" is shown while the job is on its way, "Nothing found" and the error of the server are a title
-// row without tiles; recent queries are the next stage of the spec (knowledge/melange/spec/search-screen.md).
-// Needs view_catalog.php (MelCat, mel_catv_row_defs, mel_catv_title_row, mel_catv_invalidate, mel_catv_open_act,
+// The query is in no log: the log gets its length and the state only (not every tick: a jump, a search, an idle
+// change). The recent queries (data_dir/search_recent.json, at most 3: spec section 6, decision 10) are the GComps row
+// of chips under the keyboard when the query is shorter than MEL_SRCH_MIN and there are records; a chip starts its
+// query at once (cache, background, synchronously) and turns the focus to the kb3 key nearest by x to it; ENTER on a
+// tile of the results remembers the query; POP UP on a chip clears the recent queries and puts the focus on "A".
+// "Ищу…" is shown while the job is on its way, "Nothing found" and the error of the server are a title row without
+// tiles. Needs view_catalog.php (MelCat, mel_catv_row_defs, mel_catv_title_row, mel_catv_invalidate, mel_catv_open_act,
 // mel_catv_pane_r, mel_catv_rows_titles, mel_catv_tab_name, mel_catv_rid, mel_catv_list, mel_catv_search_drop,
-// mel_catv_enter, mel_catv_lang, mel_catv_in, mel_catv_input), catalog.php (mel_cat_search, mel_cat_query,
-// MEL_CAT_QUERY_MAX, MEL_CATV_SEARCHES), search_bg.php (the background job and the cache of answers), kit.php
-// (MelKit), playback.php (mel_replace_act), main.php (mel_tr, mel_input, mel_rid, mel_log, mel_now,
-// mel_screen_key_acts). PHP 5.3.6, firmware API only. Types in the PHPDoc: phpstan-types.neon of the repository.
+// mel_catv_enter, mel_catv_menu, mel_catv_lang, mel_catv_in, mel_catv_input), catalog.php (mel_cat_search,
+// mel_cat_query, MEL_CAT_QUERY_MAX, MEL_CATV_SEARCHES), search_bg.php (the background job and the cache of answers),
+// kit.php (MelKit), playback.php (mel_replace_act), main.php (mel_tr, mel_input, mel_rid, mel_log, mel_now,
+// mel_data_dir, mel_write_file, mel_screen_key_acts). PHP 5.3.6, firmware API only. Types in the PHPDoc: phpstan-types.neon of the repository.
 
 require_once dirname(__FILE__) . '/search_bg.php';
 
@@ -51,6 +54,13 @@ define('MEL_SRCH_SYNC_PAUSE_MS', 500);
 define('MEL_SRCH_MIN', 2);
 // The screens of the search in memory at most: the oldest used is dropped with its search (mel_srch_add).
 define('MEL_SRCH_SCREENS', 8);
+// The recent queries of the screen (spec section 6, decision 10): data_dir/search_recent.json {"v": 1, "items": [...]},
+// at most MEL_SRCH_RECENT_N queries, the newest first; a query as typed, trimmed and one line (mel_cat_query); a
+// repeat (the same mel_cat_query) is moved to the top, not doubled. A broken or empty file is as none.
+define('MEL_SRCH_RECENT_FILE', 'search_recent.json');
+define('MEL_SRCH_RECENT_V', 1);
+define('MEL_SRCH_RECENT_N', 3);
+define('MEL_SRCH_RECENT_MAX', 8192);
 
 class MelSrch
 {
@@ -736,6 +746,328 @@ function mel_srch_result_defs($s, $lang)
     return $defs;
 }
 
+// --- Recent queries (spec section 6).
+
+// The path of the file of the recent queries in data_dir; '' without data_dir.
+/**
+ * @return string
+ */
+function mel_srch_recent_path()
+{
+    $dir = mel_data_dir();
+    return $dir !== '' ? $dir . '/' . MEL_SRCH_RECENT_FILE : '';
+}
+
+// The recent queries of the file $path: at most MEL_SRCH_RECENT_N, each after mel_cat_query (trimmed, one line, cut),
+// no empty and no repeat by mel_cat_query, the order kept. No file, an empty or unreadable file, too big or broken:
+// array(), no warning of PHP.
+/**
+ * @param string $path
+ * @return list<string>
+ */
+function mel_srch_recent_read($path)
+{
+    if ($path === '')
+        return array();
+    clearstatcache();
+    if (!is_file($path))
+        return array();
+    $size = @filesize($path);
+    if (!is_int($size) || $size <= 0 || $size > MEL_SRCH_RECENT_MAX)
+        return array();
+    $text = @file_get_contents($path);
+    if (!is_string($text))
+        return array();
+    $j = json_decode($text, true);
+    if (!is_array($j) || !isset($j['v'], $j['items']) || $j['v'] !== MEL_SRCH_RECENT_V || !is_array($j['items']))
+        return array();
+    $out = array();
+    foreach ($j['items'] as $v)
+    {
+        if (!is_string($v))
+            continue;
+        $q = mel_cat_query($v);
+        if ($q === '' || in_array($q, $out, true))
+            continue;
+        $out[] = $q;
+        if (count($out) >= MEL_SRCH_RECENT_N)
+            break;
+    }
+    return $out;
+}
+
+// The recent queries of data_dir.
+/**
+ * @return list<string>
+ */
+function mel_srch_recent_list()
+{
+    return mel_srch_recent_read(mel_srch_recent_path());
+}
+
+// The recent queries $list (cleaned as mel_srch_recent_read) written as the file (v 1, items) atomically (mel_write_file,
+// 0600): '' written, else why not: 'no dir', 'json', 'write'.
+/**
+ * @param list<string> $list
+ * @return string
+ */
+function mel_srch_recent_save($list)
+{
+    $path = mel_srch_recent_path();
+    if ($path === '')
+        return 'no dir';
+    $out = array();
+    foreach ($list as $v)
+    {
+        $q = mel_cat_query($v);
+        if ($q === '' || in_array($q, $out, true))
+            continue;
+        $out[] = $q;
+        if (count($out) >= MEL_SRCH_RECENT_N)
+            break;
+    }
+    $json = json_encode(array('v' => MEL_SRCH_RECENT_V, 'items' => $out));
+    if (!is_string($json))
+        return 'json';
+    return mel_write_file($path, $json) ? '' : 'write';
+}
+
+// The query $q (as typed; trimmed, one line, mel_cat_query) added to the top of the recent queries: the same
+// mel_cat_query is moved to the top with the text as typed now, not doubled; at most MEL_SRCH_RECENT_N, the oldest
+// dropped; the file written anew (mel_srch_recent_save). -> the list after it (array() if $q is empty). A line of the
+// log with its length, never the query.
+/**
+ * @param string $q
+ * @return list<string>
+ */
+function mel_srch_recent_add($q)
+{
+    $q = mel_cat_query($q);
+    if ($q === '')
+        return array();
+    $out = array($q);
+    foreach (mel_srch_recent_list() as $o)
+    {
+        if ($o === $q)
+            continue;
+        $out[] = $o;
+        if (count($out) >= MEL_SRCH_RECENT_N)
+            break;
+    }
+    $why = mel_srch_recent_save($out);
+    mel_log(sprintf('search: recent: added, len %d, %d entries%s', mb_strlen($q, 'UTF-8'), count($out),
+        $why !== '' ? ", not saved ($why)" : ''));
+    return $out;
+}
+
+// The file of the recent queries removed: no recent queries after it; no warning of PHP. A line of the log (no query).
+/**
+ * @return void
+ */
+function mel_srch_recent_clear()
+{
+    $path = mel_srch_recent_path();
+    if ($path !== '')
+    {
+        clearstatcache();
+        if (is_file($path) || is_link($path))
+            @unlink($path);
+    }
+    mel_log('search: recent: cleared');
+}
+
+// The number n of a chip id "rc_<n>", or -1 for another id.
+/**
+ * @param string $id
+ * @return int
+ */
+function mel_srch_chip_index($id)
+{
+    return preg_match('/^rc_([0-9]{1,2})$/D', $id, $m) === 1 ? intval($m[1]) : -1;
+}
+
+// The width of the chip of a recent query $text: the pads, the history icon, its gap and the text at
+// MEL_K_PX_SECONDARY (as MelKit::recent_chip builds it).
+/**
+ * @param string $text
+ * @return int
+ */
+function mel_srch_recent_chip_w($text)
+{
+    return 2 * MEL_K_SRCH_RECENT_PAD + MEL_K_ICON_HISTORY + MEL_K_SRCH_RECENT_ICON_GAP +
+        MelKit::w(mel_clean($text), MEL_K_PX_SECONDARY);
+}
+
+// The GComps row of the recent queries $texts (at most MEL_SRCH_RECENT_N, the ids rc_<n> of the indexes of $texts):
+// the heading (MEL_K_PX_ROW_TITLE, text 1) over MelKit::recent_row of the chips that fit the width of the wide page
+// (MelKit::span('wide', 1, 12)), the stack in the grid moved MEL_K_GAP_L down (a text of the kit has its top under its
+// line); ui_state items only for the chips shown. -> array(item, ui_state, height in px), or null when no chip fits.
+/**
+ * @param list<string> $texts
+ * @param string $lang
+ * @return array{MelKitItem, array<string, mixed>, int}|null
+ */
+function mel_srch_recent_row($texts, $lang)
+{
+    $chips = array();
+    foreach ($texts as $i => $t)
+        $chips[] = MelKit::recent_chip($t, 'rc_' . $i);
+    list(, $max_w) = MelKit::span('wide', 1, 12);
+    $row = MelKit::recent_row($chips, $max_w, MEL_SRCH_RECENT_N, 'srch_recent');
+    if (!$row['defs'])
+        return null;
+    $head = MelKit::text(mel_tr($lang, 'srch_recent_title'), MEL_K_PX_ROW_TITLE, MEL_K_C_TEXT1, array('w' => $max_w));
+    $item = MelKit::in_grid(MelKit::stack(array($head, $row), 'm', 'srch_recent'), 'wide', 1, 12, MEL_K_GAP_L);
+    $ui = array();
+    foreach ($row['ids'] as $id)
+    {
+        $i = mel_srch_chip_index($id);
+        if ($i < 0 || !isset($texts[$i]))
+            continue;
+        $ui[] = array(GCompItemDef::type => GCOMP_ITEM_REGULAR, GCompItemDef::id => $id,
+            GCompItemDef::caption => $texts[$i], GCompItemDef::icon_url => null);
+    }
+    return array($item, array(GCompUiStateDef::items => $ui, GCompUiStateDef::title => null,
+        GCompUiStateDef::bg_url => null, GCompUiStateDef::poster_url => null, GCompUiStateDef::view_params => null),
+        intval(ceil($item['bottom'])));
+}
+
+// The kb3 key nearest by x to chip $n of the recent queries $texts, as MelKit::recent_row lays them out (the chips that
+// do not fit are skipped, the ids are the indexes of $texts); the nearest of the twelve columns by the centre of the
+// chip and the centre of the key, a tie to the left key. -> k_3_<col>, '' when that chip is not shown.
+/**
+ * @param list<string> $texts
+ * @param int $n
+ * @return string
+ */
+function mel_srch_recent_key($texts, $n)
+{
+    list($left, $max_w) = MelKit::span('wide', 1, 12);
+    $used = 0;
+    $fit = 0;
+    $centre = null;
+    foreach ($texts as $i => $t)
+    {
+        if ($fit >= MEL_SRCH_RECENT_N)
+            break;
+        $w = mel_srch_recent_chip_w($t);
+        $gap = $fit > 0 ? MEL_K_SRCH_RECENT_GAP : 0;
+        if ($used + $gap + $w > $max_w)
+            continue;
+        if ($i === $n)
+        {
+            $centre = $left + $used + $gap + $w / 2;
+            break;
+        }
+        $used += $gap + $w;
+        $fit++;
+    }
+    if ($centre === null)
+        return '';
+    $best = 0;
+    $best_d = null;
+    for ($c = 0; $c < 12; $c++)
+    {
+        $kx = $left + $c * (MEL_K_SRCH_KEY + MEL_K_GAP_XS) + MEL_K_SRCH_KEY / 2;
+        $d = abs($centre - $kx);
+        if ($best_d === null || $d < $best_d)
+        {
+            $best_d = $d;
+            $best = $c;
+        }
+    }
+    return mel_srch_key_id(3, $best);
+}
+
+// ENTER on chip $chip ("rc_<n>") of screen $url: its query into the query line (mel_srch_set_query), the search at
+// once (mel_srch_launch: cache, background, synchronously with no background; no pause - it is not typing), the
+// layout stays, the focus on the kb3 key nearest by x to the chip via plugin_replace_path (the revision of the
+// media_url, own sel_state on the key as the jump from a guard). -> the action; null for no such chip, the screen
+// anew by invalidate_folders when the chip is not shown (a stale view).
+/**
+ * @param string $url
+ * @param string $chip
+ * @param string $lang
+ * @return MelAction|null
+ */
+function mel_srch_chip($url, $chip, $lang)
+{
+    list($id, $rev) = mel_srch_url_parts($url);
+    $n = mel_srch_chip_index($chip);
+    if ($n < 0)
+        return null;
+    if (!isset(MelSrch::$screens[$id]))
+        mel_srch_add($id, $rev);
+    else
+        mel_srch_touch($id);
+    $s = &MelSrch::$screens[$id];
+    $texts = mel_srch_recent_list();
+    if (!isset($texts[$n]))
+        return mel_catv_invalidate($url);
+    $key = mel_srch_recent_key($texts, $n);
+    if ($key === '')
+        return mel_catv_invalidate($url);
+    $s['idle'] = false;
+    mel_srch_set_query($s, $texts[$n]);
+    $s['t_last'] = mel_now();
+    mel_srch_launch($id, $lang, 'chip');
+    return mel_srch_jump($s, $id, $lang, $chip, $key);
+}
+
+// POP UP of screen "srch:<id>" (mel_catv_input): on a chip "rc_<n>" of the recent queries one item "Clear recent"
+// (cat_srch_clear); on anything else as before (mel_catv_menu: a title of the results its items, a key none). The log:
+// the chip id, never its text.
+/**
+ * @param stdClass $in
+ * @param string $from
+ * @return MelAction|null
+ */
+function mel_srch_menu($in, $from)
+{
+    $item = mel_catv_in($in, 'selected_item_id');
+    if ($item === '')
+        $item = mel_catv_in($in, 'selected_media_url');
+    $n = mel_srch_chip_index($item);
+    if ($n >= 0)
+    {
+        $texts = mel_srch_recent_list();
+        if (!isset($texts[$n]))
+            return null;
+        $lang = mel_catv_lang();
+        mel_log("search: POP UP: chip $item");
+        return array(
+            GuiAction::handler_string_id => SHOW_POPUP_MENU_ACTION_ID,
+            GuiAction::data => array(ShowPopupMenuActionData::menu_items => array(array(
+                GuiMenuItemDef::caption => mel_tr($lang, 'srch_recent_clear'),
+                GuiMenuItemDef::action => mel_input('cat_srch_clear', array('from' => $from))))));
+    }
+    return mel_catv_menu($in, $from);
+}
+
+// cat_srch_clear: the file of the recent queries removed (mel_srch_recent_clear); the view anew without the chips and
+// the focus on "A" (k_2_3, own sel_state of the view); the query and its rows stay. -> invalidate_folders of $url.
+// The log: no query.
+/**
+ * @param string $url
+ * @return MelAction
+ */
+function mel_srch_clear($url)
+{
+    $id = mel_srch_id($url);
+    mel_srch_recent_clear();
+    if (isset(MelSrch::$screens[$id]))
+    {
+        $s = &MelSrch::$screens[$id];
+        $s['jump'] = 'k_2_3';
+        $s['focus'] = 'k_2_3';
+        $s['guard'] = '';
+        $s['streak'] = 0;
+        $s['idle'] = false;
+        $s['t_last'] = mel_now();
+    }
+    return mel_catv_invalidate($url);
+}
+
 // The actions of the view of screen $url with the number $view: ENTER on a key or a tile of the results (cat_srch_key),
 // the menu, the info panel, the tick of the view timer (cat_srch_tick with the number of the view), the egg keys; a
 // change_behaviour of the tick re-arms the view with this map and the screen keys (mel_screen_key_acts).
@@ -916,6 +1248,15 @@ function mel_srch_folder_view($media_url, $sel_state)
         $rows[] = mel_srch_gcomps_row('kb' . $r, $item['defs'], $h, true, $ui_state);
     }
     $rows[] = mel_srch_vgap(MEL_K_GAP_L * 2);
+    // The recent queries under the keyboard when the query is shorter than MEL_SRCH_MIN: one GComps row (the heading
+    // and the chips); no records - no row. While the query is shorter, there are no result rows.
+    if (mb_strlen(mel_cat_query($s['q']), 'UTF-8') < MEL_SRCH_MIN)
+    {
+        $recent = mel_srch_recent_list();
+        $rec = $recent ? mel_srch_recent_row($recent, $lang) : null;
+        if ($rec !== null)
+            $rows[] = mel_srch_gcomps_row('srch_recent', $rec[0]['defs'], $rec[2], true, $rec[1]);
+    }
     $y2 = count($rows);
     $defs = mel_srch_result_defs($s, $lang);
     $rows = array_merge($rows, $defs);
@@ -1215,8 +1556,10 @@ function mel_srch_tick($url, $in, $lang)
     return mel_srch_rearm($s, $url, $now);
 }
 
-// Input of the screen: cat_srch_key (a key or a guard k_* or a tile of the results, as ENTER of the catalog),
-// cat_srch_tick. A key of an unknown screen (evicted while in the stack) gets a new empty state (mel_srch_key).
+// Input of the screen: cat_srch_key (a key or a guard k_*, a chip rc_<n> of the recent queries, or a tile of the
+// results as ENTER of the catalog: the query is remembered when a tile opens its card, not on "Show all", a key or a
+// chip), cat_srch_tick, cat_srch_clear (the recent queries cleared). A key of an unknown screen (evicted while in the
+// stack) gets a new empty state (mel_srch_key).
 /**
  * @param stdClass $in
  * @param string $control
@@ -1234,10 +1577,22 @@ function mel_srch_input($in, $control)
         $layout = isset(MelSrch::$screens[$id]) ? MelSrch::$screens[$id]['layout'] : 'cyr';
         if (mel_srch_key_parts($key, $layout) !== null)
             return mel_srch_key($from, $key, mel_catv_lang());
-        return mel_catv_enter($in);
+        if (mel_srch_chip_index($key) >= 0)
+            return mel_srch_chip($from, $key, mel_catv_lang());
+        $tile = mel_catv_tile_of($key, $from) !== null;
+        $a = mel_catv_enter($in);
+        if ($tile && $a !== null && (!isset($a[GuiAction::handler_string_id]) ||
+            $a[GuiAction::handler_string_id] !== PLUGIN_SHOW_ERROR_ACTION_ID))
+        {
+            if (isset(MelSrch::$screens[$id]))
+                mel_srch_recent_add(MelSrch::$screens[$id]['q']);
+        }
+        return $a;
     }
     if ($control === 'cat_srch_tick')
         return mel_srch_tick($from, $in, mel_catv_lang());
+    if ($control === 'cat_srch_clear')
+        return mel_srch_clear($from);
     return null;
 }
 

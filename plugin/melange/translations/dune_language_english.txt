@@ -837,3 +837,5 @@ srch_kb_num = 123
 srch_kb_cyr = РУС
 srch_key_space = Space
 srch_key_del = Backspace
+srch_recent_title = Recent queries
+srch_recent_clear = Clear recent

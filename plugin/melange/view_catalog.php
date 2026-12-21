@@ -3300,12 +3300,19 @@ function mel_catv_search_run($q, $from)
 function mel_catv_input($in, $control)
 {
     $from = mel_catv_in($in, 'from');
+    // POP UP of the search screen: a chip of the recent queries has its own item (mel_srch_menu), the rest as before
+    // (a key none, a tile its items of mel_catv_menu).
+    if ($control === 'cat_menu' && strpos($from, 'srch:') === 0)
+    {
+        require_once dirname(__FILE__) . '/view_search.php';
+        return mel_srch_menu($in, $from);
+    }
     // The controls of an EPF of the tab "TV" (mel_tv_is_from): one dispatcher there (tv_tab.php).
     if (in_array($control, array('cat_enter', 'cat_retry', 'cat_menu'), true) && mel_tv_is_from($from))
         return mel_tv_input($in, $control);
     if ($control === 'cat_info')
         return mel_catv_info($in);
-    if ($control === 'cat_srch_key' || $control === 'cat_srch_tick')
+    if ($control === 'cat_srch_key' || $control === 'cat_srch_tick' || $control === 'cat_srch_clear')
     {
         require_once dirname(__FILE__) . '/view_search.php';
         return mel_srch_input($in, $control);

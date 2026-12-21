@@ -837,3 +837,5 @@ srch_kb_num = 123
 srch_kb_cyr = РУС
 srch_key_space = Пробел
 srch_key_del = Стереть
+srch_recent_title = Недавние запросы
+srch_recent_clear = Очистить недавние
