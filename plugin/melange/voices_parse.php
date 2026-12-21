@@ -1,8 +1,8 @@
 <?php
 // Voices of a release for the "Voices" field:
 // studios, types, original and subtitles from its names and audio tracks.
-// Pure functions, no screens. Needs voices.php (the dictionary), of
-// parse.php: mel_utf8, mel_cut, MEL_TEXT_MAX, mel_lang_code, mel_track_langs, of main.php: mel_tr, mel_iso_lang.
+// Pure functions, no screens. Needs voices.php (the dictionary), of parse.php: mel_utf8, mel_cut, MEL_TEXT_MAX,
+// mel_lang_code, mel_track_langs, of common.php: mel_tr, of lists.php: mel_iso_lang.
 // Types in the PHPDoc (MelVoices and others): phpstan-types.neon of the repository.
 
 // Bytes of a release name read for its voices (real names are below 1 KB).

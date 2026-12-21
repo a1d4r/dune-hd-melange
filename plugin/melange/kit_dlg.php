@@ -1,7 +1,8 @@
 <?php
 // The own dialog and the wait window over a GComps screen (UI kit, stage 6b-1): their keys, their state and the ticks
-// of a wait. The view is the builders of kit_win.php (MelKit::dialog, MelKit::wait_box); the open, the close and the stale
-// screen are those of the overlay (kit_ovl.php): a dialog and a wait are what it shows, one at a time. Required by
+// of a wait; a message of a window of the shell as the dialog of ours (mel_dlg_said) and the end of a wait by it
+// (mel_wait_end). The view is the builders of kit_win.php (MelKit::dialog, MelKit::wait_box); the open, the close and
+// the stale screen are those of the overlay (kit_ovl.php): a dialog and a wait are what it shows, one at a time. Required by
 // main.php after kit_ovl.php. PHP 5.3.6, firmware API only; types (MelDlgDesc, MelDlgButton, MelWaitDesc, MelDlg,
 // MelWait): phpstan-types.neon.
 //
@@ -55,7 +56,7 @@
 // The keys of both (mel_dlg_press) are those of the error and wait screen of kit_scr.php too.
 // The errors and the messages with one button of our screens come here by the dispatcher, not by their code: the
 // builder of such a window of the shell says the message it is (mel_error, mel_msg, with an icon or buttons of its
-// own mel_ask: Mel::$dlg, main.php), and the reply
+// own mel_ask: Mel::$dlg, dialogs.php), and the reply
 // that is this window to an own input of a screen with an overlay opens the simple dialog over it (mel_dlg_of); what has no
 // look of ours approved keeps the window of the shell (mel_dialog).
 // The state, MelOvl::$st: dlg (MelDlg), wt (MelWait) while open; wt_done (MelWaitDone) after a wait closed by a

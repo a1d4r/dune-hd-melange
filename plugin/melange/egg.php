@@ -6,7 +6,8 @@
 // cat_info) do not. A failure (network, status, reply) shows nothing, one log line.
 // The keys come as the input "egg" (mel_egg_acts in the actions of a screen) or as an action of the screen's own with
 // the mark 'ck' on it: the action is done as ever.
-// Needs main.php (mel_input, mel_log, mel_http_get, mel_sort_set), view_online.php (mel_lpv_qsort, mel_lpv_qsort_set),
+// Needs main.php (mel_log), dialogs.php (mel_input), http_client.php (mel_http_get), op_settings.php (mel_sort_set),
+// view_online.php (mel_lpv_qsort, mel_lpv_qsort_set),
 // catalog_card.php (MEL_CARD_DELAY), card_trailer.php (MEL_CT_CONNECT, MEL_CT_TOTAL, mel_ct_url_ok, mel_ct_clip).
 
 // From the first key to the last, s.

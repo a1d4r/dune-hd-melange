@@ -199,9 +199,8 @@ require_once dirname(__FILE__) . '/view_person.php';
 require_once dirname(__FILE__) . '/deep_link.php';
 // The colour keys in a row.
 require_once dirname(__FILE__) . '/egg.php';
-// The lists remembered and the records of the lists: «Обновить» of the window "Список устарел".
+// The lists remembered and the records of the lists: «Обновить» of the window "Список устарел"; the state of a list.
 require_once dirname(__FILE__) . '/lists.php';
-
 
 // The clock of the budgets of an operation (the opening of the catalog, the ticks, the timer of "TV", the check of the
 // history, the reply kept of a lazy episode, the seconds of a wait window): microtime. Tests define their own mel_now():
@@ -250,7 +249,6 @@ function mel_start_line()
         ($product !== '' ? ", $product" : '') . ', FS_PREFIX ' . ((string) getenv('FS_PREFIX') !== '' ? 'set' : 'empty');
 }
 
-
 // The log line of the error of key $key with detail $detail and the rest $more (mel_error; the dialog of mel_pre_failed).
 /**
  * @param string $key
@@ -263,11 +261,7 @@ function mel_error_log($key, $detail, $more = '')
     mel_log("error: $key" . ($detail !== '' ? " ($detail)" : '') . $more);
 }
 
-
-
-
-
-
+// --- The screens of Melange: the keys Fav 2, Fav 1 and the search key on each, the folder view, the id of a screen.
 
 // The keys Fav 2 and Fav 1 of screen $from and the search key (the microphone): the dialog "Поиск" of Melange
 // (mel_catv_search_ask), its results over $from, not the voice search of the shell.
@@ -350,9 +344,6 @@ function mel_rid()
     return substr(md5(uniqid('', true)), 0, 12);
 }
 
-
-
-
 // --- The windows of the shell as dialogs of our own over our screens (UI kit; kit_dlg.php).
 
 // The record (MelOvlScreen, kit_ovl.php) of the screen with an overlay whose own input $in of control $control is, its
@@ -398,7 +389,6 @@ function mel_scr_under($in, $control)
     mel_log("kit overlay: $control of the screen under its wait, none");
     return true;
 }
-
 
 // Reply $a to input $in of control $control: the window of the shell its builder said a message of (Mel::$dlg: this
 // very action, built for this input - a window built and another returned is not it), to an own input of a screen with

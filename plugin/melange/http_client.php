@@ -3,7 +3,7 @@
 // headers and the first bytes of a stream URL. Tests define their own mel_http_* first. Required by main.php only: the
 // settings page has its own mel_http_get (cgi/lib/rows.php). PHP 5.3.6, curl, firmware API only.
 
-// --- AIOStreams.
+// --- The HTTP client.
 
 // The reply of a GET done on handle $ch (mel_http_opts, its body in $sink), $fail: its curl error as
 // "curl <errno>: <text>" ('' none) -> array(HTTP code, body, err, connected) as mel_http_get.

@@ -6,7 +6,7 @@
 // phpstan-types.neon.
 
 // The config of AIOStreams the quick setup makes (mel_conf_create; its request:
-// mel_user_req of main.php): shared with the settings page. Plain PHP, no firmware API.
+// mel_user_req of http_client.php): shared with the settings page. Plain PHP, no firmware API.
 require_once dirname(__FILE__) . '/cgi/aio_conf.php';
 
 // The quick setup failed by the reply $r of mel_conf_create (null: no

@@ -84,8 +84,8 @@ class MelTv
     /** @var int */
     public static $expired_copies = 0;
     // mel_settings_sig at the last operation (mel_tv_settings_seen), or of the settings.json the plugin wrote itself
-    // (mel_settings_put of main.php: the flag of it set already or not needed; none again at the next operation); null:
-    // none since a start of php_server.
+    // (mel_settings_put of settings_files.php: the flag of it set already or not needed; none again at the next
+    // operation); null: none since a start of php_server.
     /** @var string|null */
     public static $sig = null;
     // The tiles of MEL_TV_TILES_FILE as read ($tiles_sig: 'ino:mtime:size' of the file then); null: not read.

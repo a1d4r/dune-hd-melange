@@ -157,7 +157,7 @@ parameters:
                 mig_lost: list<string>
             }
         '''
-        # Settings of the operation (Mel::$settings, mel_settings_load, main.php).
+        # Settings of the operation (Mel::$settings, mel_class.php; mel_settings_load, op_settings.php).
         MelOpSettings: '''
             array{
                 base: string,
@@ -258,7 +258,7 @@ parameters:
         # those of all (mel_twin_fill), until mel_row_voices (voices_parse.php) puts voices in its place. copies,
         # copy: a file cached on several services (mel_row_merge, parse.php). releases, release: a file of several releases
         # (mel_twin_row, parse.php). nf_rels: the keys of the streams of no infoHash it dropped (mel_row_nf_rels, parse.php).
-        # voice_langs: mel_row_langs of a row of a list (mel_list_state, main.php).
+        # voice_langs: mel_row_langs of a row of a list (mel_list_state, lists.php).
         # tracks_jr: its tracks are those of JacRed, its subtitles too but for the languages of its name (mel_fill_tracks, jacred.php).
         # tier_why: the reason of a row of the tier "Не подтверждены", null: of the main list (mel_row, mel_row_tier).
         # nm: of a movie not the film, the word of its file name that tells it, '' none (mel_nm_word, parse.php); nm_known:
@@ -310,7 +310,7 @@ parameters:
                 nm_known: bool
             }
         '''
-        # The card of play_action (mel_movie, main.php); own_card: of a list opened from the own card (aio_own_card of movie_str, mel_oc_watch); cin: the
+        # The card of play_action (mel_movie, play_action.php); own_card: of a list opened from the own card (aio_own_card of movie_str, mel_oc_watch); cin: the
         # runs of the numbering of Cinemeta of its series numbered on (mel_cin_valid), none for any other; titles: of the
         # episodes of a list from the own card, "s:e" => title (mel_titles_valid); tmdb: the digits of its TMDB (a series: of
         # tmdbtv_id), the releases of a card of no IMDb (mel_rel_id); of "Continue" of a copy on the disk that of the title of
@@ -357,17 +357,17 @@ parameters:
         MelPgLink: 'array{imdb?: string, imdb_no?: string, tmdb?: string, tmdbtv?: string, type?: string, seasons?: array<int, int>, soon?: array<string, string>, src?: string, on?: int, sq?: int, none?: int, fail?: int}'
         # The meta of a tile of the row "Continue" kept (mel_cpm_read, cp_meta.php): when written, its tile (null: a failure).
         MelCpmEntry: 'array{t: int, tile: MelCatTile|null}'
-        # "Continue watching" of play_action (mel_resume, main.php; next:
+        # "Continue watching" of play_action (mel_resume, play_action.php; next:
         # mel_wh_resume_ep, history.php). mode: debrid, ts, lampac (hash: the key of an online record), ''; prof: wh_prof, the id of the profile of the start ('' none, v2).
         MelResume: 'array{hash: string, mode: string, s: int, e: int, pos: int, len: int, uid: string, prof: string, next: bool}'
-        # recent_action_params of a linked vod_play (mel_recent_params, main.php): what "Continue watching" brings back
+        # recent_action_params of a linked vod_play (mel_recent_params, play_action.php): what "Continue watching" brings back
         # to play_action, kept in the records of the history - its keys and values never change.
         MelRecentParams: 'array{handler_id: string, control_id: string, sup_id: string, movie_id: string, sup_data: string, wh_release: string, wh_mode: string, wh_prof: string}'
         # Reasons of the error streams of a reply (mel_error_streams, errors.php):
         # different lines up to MEL_ERRORS_MAX, more: different ones past them; past: those counted in more by
         # mel_errors_add since (a line again not counted twice; a reply has none: its own past dropped).
         MelErrors: 'array{lines: list<string>, more: int, past?: array<string, bool>}'
-        # A stream list (Mel::$state, mel_list_state, main.php), rows in the order
+        # A stream list (Mel::$state, mel_list_state, lists.php), rows in the order
         # of sort (mel_sort_keys), reversed by sort_rev; rows may be empty from
         # 0.58.0 (a source profile with no streams, mel_gc_src); gc (sel, top:
         # the last cursor, of the lines of mel_gc_lv), gc_new, gc_prog, gc_cols, gc_errn (the count of the errors drawn), tier_open (the group "Не подтверждены" unfolded): of view_gcomps.php.
@@ -443,12 +443,12 @@ parameters:
         # A button of the own dialog or wait (kit_dlg.php, mel_dlg_buttons): its id, label, icon, the action after the
         # close (null none), RETURN presses it (cancel, of a wait).
         MelDlgButton: 'array{id: string, label: string, icon: string, act: MelAction|null, cancel: bool, log: string}'
-        # What the builder of a window of the shell says of it (Mel::$dlg, main.php: mel_error, mel_msg) - a message with
+        # What the builder of a window of the shell says of it (Mel::$dlg, dialogs.php: mel_error, mel_msg) - a message with
         # one button that closes it: key, the key of translations/ of its title ('' none: title, a text); text, its text
         # ('' none); tone of the dialog of ours (err, warn; null: by the text, mel_dlg_error_desc); ok, the label of the button;
         # tip, set: the text a reason and its tip ('' none; MelKit::dialog).
         MelDlgSay: 'array{key: string, title: string, text: string, tone: string|null, ok: string, act: MelAction|null, tip?: string}'
-        # What the builder of a window of the shell with an icon or buttons of its own says of it (Mel::$dlg, main.php:
+        # What the builder of a window of the shell with an icon or buttons of its own says of it (Mel::$dlg, dialogs.php:
         # mel_ask) - the description of the dialog of ours whole: icon (k_icon_*), tone ('', warn, err, ok), title, text
         # ('' none), buttons (mel_btn: label, icon, the action after the close, null none), cancel (the action after
         # the close by RETURN, null none), tip (a paragraph after the text, MelKit::dialog), dim (its shade: dim_strong;
@@ -530,7 +530,7 @@ parameters:
         # The row and the map of the last start through TorrServer (Mel::$ts_pack, torrserver.php).
         MelTsPack: 'array{key: string, hash: string, row: MelRow, map: array<int, array<int, int>>}'
         # Of the shell: a GuiAction (handler_string_id, data, params, ...),
-        # its fields by the handler (mel_error, mel_input, main.php).
+        # its fields by the handler (mel_error, mel_input, dialogs.php).
         MelAction: 'array<string, mixed>'
         # The stream check of a URL, by its redirect (mel_pre_class,
         # mel_precheck, playback.php): the CDN, a placeholder (a video of the
@@ -588,7 +588,7 @@ parameters:
         MelFb: 'array{st: MelState, r: MelRow, sel: int, pos: int, lazy: bool, from: string, pre: MelPreFail, links: list<MelFbLink>, n: int, refused: list<string>, t: int, t0: float}'
         # Params of the window of TorrServer in the player (mel_tsi_params, ts_info.php).
         MelTsiParams: 'array{h: string, n: string, l: string, e: string}'
-        # A stream request (mel_fetch, main.php).
+        # A stream request (mel_fetch, streams_fetch.php).
         MelFetch: 'array{rows: list<MelRow>, errors: MelErrors}|array{error: string, detail: string, errors?: MelErrors}'
         # Progress of the releases of a list (mel_wh_progress, mel_wh_seen, history.php):
         # the tail of our uid of the history after "aio:<dune id>:<s>:<e>:" =>

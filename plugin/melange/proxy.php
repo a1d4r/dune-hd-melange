@@ -11,7 +11,7 @@
 // The mode: "https_proxy" of settings.json (no field on the settings page) - "auto" (the default): "on" on a firmware
 // of Realtek (rtd*, MEL_PX_PLATFORM), else "off"; "exo": the link as it is with MEL_PX_EXO (ExoPlayer, as Dune HD
 // advise for Realtek, 09.12.2026), no proxy; "on": through the proxy; "off": the link as it is. Needs main.php
-// (mel_log, mel_write_file, mel_data_dir), view_setup.php (mel_setup_rand_hex).
+// (mel_log), settings_files.php (mel_write_file, mel_data_dir), view_setup.php (mel_setup_rand_hex).
 
 // The port of the proxy on 127.0.0.1. Tests may define it first.
 if (!defined('MEL_PX_PORT'))

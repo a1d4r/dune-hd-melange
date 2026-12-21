@@ -6,7 +6,7 @@
 // row, the link -> what to play, the key of a row in the watch history. No
 // firmware API, no screens: the plugin and the settings page call it. Needs
 // mask.php (mel_mask_host) and net.php (mel_lp_get, mel_lp_get_many, MEL_HTTP_PAR); mel_lp_check also
-// mel_http_range of main.php. A log line only through mel_log, if there is one.
+// mel_http_range of http_client.php. A log line only through mel_log, if there is one.
 // PHP 5.3.6. Types in the PHPDoc (MelLpSearch and others): phpstan-types.neon.
 //
 // The reasons (MelLpWhy, why: a code, detail: its detail) go to "Source
@@ -108,7 +108,7 @@ define('MEL_LP_UA',
     'Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/142.0.0.0 Mobile Safari/537.36');
 
 // What the requests to the Lampac of the settings take (mel_lp_send): token - lampac_token ('' none);
-// lampa - lampac_as_lampa; uid - the id of this Dune of it ('' none). mel_op_settings of main.php sets
+// lampa - lampac_as_lampa; uid - the id of this Dune of it ('' none). mel_op_settings of op_settings.php sets
 // it, "Проверить" of the settings page (mel_cgi_lp_check_post) - from the form; unset, nothing is added.
 class MelLp
 {

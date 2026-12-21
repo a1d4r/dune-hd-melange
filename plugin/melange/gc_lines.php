@@ -2,7 +2,8 @@
 // The lines of the list screen of releases (view_gcomps.php): its rows of the group "Не подтверждены" (mel_row_part
 // 0: of the tier and those not of the film) first, a line of their group and their rows under it when unfolded, then
 // the rows of the main list; the row of a line, the line of a row, the line a list opens on, the cursor of a list and
-// the state of a list put in. Pure functions, no drawing: the screen (view_gcomps.php), its keys and its pages.
+// the state of a list put in; the text of the field "Сверка" of a row of the tier (mel_tier_text). Pure functions, no
+// drawing: the screen (view_gcomps.php), its keys and its pages.
 // Required by main.php before view_gcomps.php. PHP 5.3.6, firmware API only.
 // Types in the PHPDoc (MelGcLv): phpstan-types.neon of the repository.
 

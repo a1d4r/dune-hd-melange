@@ -1,6 +1,6 @@
 <?php
 // The windows of an error (mel_error), the actions of input and of closing (mel_input, mel_close_and), the dialogs of
-// Melange (mel_dialog, mel_msg, mel_ask, the rows dialog) and the texts of a size, a speed and the field "Сверка".
+// Melange (mel_dialog, mel_msg, mel_ask, the rows dialog) and the texts of a size and a speed.
 // Required by main.php after ts_info.php. PHP 5.3.6, firmware API only.
 
 // The window of an error of the shell (plugin_show_error): its title - key $key of translations/ in the language of
@@ -54,7 +54,7 @@ function mel_error($key, $detail = '', $stop = false, $log = true, $title = null
     return $a;
 }
 
-// --- The stream list screen.
+// --- The texts of a size and a speed.
 
 // "51.6 ГБ" in the shell language ($lang of play_action: ru or another).
 function mel_size_str($b, $lang)
@@ -84,7 +84,7 @@ function mel_speed_str($bps, $lang, $zero = false)
         number_format(ceil($b / 1024), 0, '.', '') . ' ' . mel_tr($lang, 'speed_kbs');
 }
 
-// --- Texts, actions and dialogs.
+// --- Actions and dialogs.
 
 
 // handle_user_input of our plugin, the shell waiting $timeout ms for it (60 s;
