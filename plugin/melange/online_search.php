@@ -70,7 +70,8 @@ function mel_lpv_search_open($st, $how, $opt = array())
     mel_op_use($st['prof'], $st['lp_prof']);
     $base = Mel::$settings['lp'];
     mel_op_use($rel, $lp);
-    $run = array('sid' => $sid, 'st' => $st, 'base' => $base, 'how' => $how, 'back' => !empty($opt['back']),
+    $run = array('sid' => $sid, 'st' => $st, 'live' => Mel::$state && Mel::$state['rid'] === $st['rid'], 'base' => $base,
+        'how' => $how, 'back' => !empty($opt['back']),
         'path' => isset($opt['path']) ? $opt['path'] : '', 'key' => isset($opt['key']) ? $opt['key'] : '',
         'fail' => isset($opt['fail']) ? $opt['fail'] : '', 'phase' => $more ? 'replies' : 'ids', 'search' => null, 'v' => $v,
         'poll' => mel_lp_poll_start(count($v['rows'])), 'more' => $more ? count($v['rows']) : -1,
@@ -192,6 +193,11 @@ function mel_lpv_wait_done($owner)
     if (!mel_lpv_run_live($run))
     {
         mel_log("lampac: window {$run['sid']}: its profile of Lampac gone or changed on the page, what it found not shown");
+        return mel_lpv_msg($run);
+    }
+    if (!mel_lpv_run_list_live($run))
+    {
+        mel_log("lampac: window {$run['sid']}: its list replaced, what it found not shown");
         return mel_lpv_msg($run);
     }
     mel_log("lampac: window {$run['sid']}: shown as found so far");
@@ -357,6 +363,11 @@ function mel_lpv_wait_tick($run, $sec)
         mel_log("lampac: window {$run['sid']}: its profile of Lampac gone or changed on the page, closed with no request");
         return mel_wait_end(mel_lpv_msg($run));
     }
+    if (!mel_lpv_run_list_live($run))
+    {
+        mel_log("lampac: window {$run['sid']}: its list replaced, closed with no request");
+        return mel_wait_end(mel_lpv_msg($run));
+    }
     $base = Mel::$settings['lp'];
     if ($base === '')
         return mel_wait_end(mel_lpv_down($run, 'down', 'no address'));
@@ -518,8 +529,8 @@ function mel_lpv_run_over($run)
 }
 
 // The Lampac of run $run is the one it searches still: its profile of Lampac there and ready, of the address the run
-// was opened at (its 'base', mel_lpv_search_open; the page may change both meanwhile). The pair of the operation from now that of the run (mel_op_use:
-// the Lampac of its list, spec v2 §2.2, not the main one), whatever the answer.
+// was opened at (its 'base', mel_lpv_search_open; the page may change both meanwhile). The pair of the operation from
+// now that of the run (mel_op_use: the Lampac of its list, spec v2 §2.2, not the main one), whatever the answer.
 /**
  * @param MelLpRun $run
  * @return bool
@@ -528,6 +539,17 @@ function mel_lpv_run_live($run)
 {
     list(, $lp) = mel_op_use($run['st']['prof'], $run['st']['lp_prof']);
     return $lp === $run['st']['lp_prof'] && $run['base'] === Mel::$settings['lp'];
+}
+
+// The list of run $run is the live one still: always when the search was opened not over a live list (a card, a new
+// list, a list not live), else its rid.
+/**
+ * @param MelLpRun $run
+ * @return bool
+ */
+function mel_lpv_run_list_live($run)
+{
+    return !$run['live'] || (Mel::$state && Mel::$state['rid'] === $run['st']['rid']);
 }
 
 // The sources of run $run (mel_lpv_run_over, of the pair of the run) into "Источники…" (mel_lpv_srcs_seen): those of its
@@ -613,6 +635,11 @@ function mel_lpv_close_act($sid)
  */
 function mel_lpv_result($run)
 {
+    if (!mel_lpv_run_list_live($run))
+    {
+        mel_log("lampac: window {$run['sid']}: its list replaced, what it found not shown");
+        return mel_lpv_msg($run);
+    }
     $st = $run['st'];
     $mv = $st['movie'];
     $lang = mel_st_lang($st);
