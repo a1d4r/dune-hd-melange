@@ -1649,6 +1649,29 @@ function mel_mig_run()
         MEL_CONF_SCHEMA, $line, microtime(true) - $t));
 }
 
+// The list of releases of S$s E$e (-1 -1: the movie) of card $mv: the checks before the request and the request
+// itself (mel_fetch) for every way in (play_action, mel_relist, mel_next_fetch). The checks are here so every way
+// in keeps them; the windows of an error are the caller's. No IMDb and no TMDB (Lampac only, mel_rel_id):
+// err_no_imdb_rel, no request. No address: err_set_address_own / err_set_address - from the list screen the
+// player may be near, no detour to the settings. The lists remembered of the oldest go while the tree of a reply
+// would not fit memory_limit (mel_lists_trim, lists.php).
+/**
+ * @param MelMovie $mv
+ * @param int $s
+ * @param int $e
+ * @return MelFetch
+ */
+function mel_list_fetch($mv, $s, $e)
+{
+    if (mel_rel_id($mv) === '')
+        return array('error' => 'err_no_imdb_rel', 'detail' => '');
+    if (Mel::$settings['base'] === '')
+        return array('error' => Mel::$settings['own'] ? 'err_set_address_own' : 'err_set_address', 'detail' => '');
+    list($id, $cin) = mel_stream_ask($mv, $s, $e);
+    mel_lists_trim(true);
+    return mel_fetch(Mel::$settings['base'], $id, $mv['series'], $cin, mel_mv_titles($mv));
+}
+
 // -> array('rows' => list: those of the main list, then those of the tier, MelRow tier) or
 // array('error' => key, 'detail' => text) - err_no_streams: no row of either; 'errors':
 // the reasons of the error streams of the reply (mel_error_streams), with the
@@ -2199,10 +2222,7 @@ function mel_play_action($in, $hist = null, $src = '', $scr = null)
     if (!Mel::$settings['ready'] || Mel::$settings['base'] === '')
         return mel_no_address($lang);
 
-    list($id, $cin) = mel_stream_ask($mv, $s, $e);
-    // The lists remembered of the oldest go while the tree of a reply would not fit memory_limit (lists.php).
-    mel_lists_trim(true);
-    $res = mel_fetch(Mel::$settings['base'], $id, $mv['series'], $cin, mel_mv_titles($mv));
+    $res = mel_list_fetch($mv, $s, $e);
     $only = isset($res['error']) ? mel_errors_only_dialog($lang, $res) : null;
     if ($only)
     {

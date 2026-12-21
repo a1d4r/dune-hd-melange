@@ -1733,18 +1733,7 @@ function mel_app_chooser($uri, $err)
 function mel_relist($st, $s, $e, $hash, $sort = null, $rev = false)
 {
     $mv = $st['movie'];
-    if (mel_rel_id($mv) === '')
-        $res = array('error' => 'err_no_imdb_rel', 'detail' => '');
-    // From the list screen the player may be near: no detour to the settings.
-    else if (Mel::$settings['base'] === '')
-        $res = array('error' => Mel::$settings['own'] ? 'err_set_address_own' : 'err_set_address', 'detail' => '');
-    else
-    {
-        list($id, $cin) = mel_stream_ask($mv, $s, $e);
-        // A reply of releases as that of play_action: room for its tree first (mel_lists_trim, lists.php).
-        mel_lists_trim(true);
-        $res = mel_fetch(Mel::$settings['base'], $id, $mv['series'], $cin, mel_mv_titles($mv));
-    }
+    $res = mel_list_fetch($mv, $s, $e);
     if (isset($res['error']))
         return $res;
     $rows = mel_carry_tracks($res['rows'], $st['rows']);
@@ -2080,17 +2069,7 @@ function mel_next_fetch($key, $s, $e)
     if (!$saved)
         return array('error' => 'err_list_expired', 'detail' => '', 'lang' => '', 'errors' => mel_no_errors());
     $mv = $saved['movie'];
-    // A card of no IMDb and no TMDB (Lampac only, mel_rel_id): no releases, no request.
-    if (mel_rel_id($mv) === '')
-        return array('error' => 'err_no_imdb_rel', 'detail' => '', 'lang' => $saved['lang'], 'errors' => mel_no_errors());
-    // Under the player: only the error with the way to the settings.
-    if (Mel::$settings['base'] === '')
-        return array('error' => Mel::$settings['own'] ? 'err_set_address_own' : 'err_set_address', 'detail' => '',
-            'lang' => $saved['lang'], 'errors' => mel_no_errors());
-    list($id, $cin) = mel_stream_ask($mv, $s, $e);
-    // A reply of releases as that of play_action: room for its tree first (mel_lists_trim, lists.php).
-    mel_lists_trim(true);
-    $res = mel_fetch(Mel::$settings['base'], $id, true, $cin);
+    $res = mel_list_fetch($mv, $s, $e);
     if (isset($res['error']))
         return array('error' => $res['error'], 'detail' => $res['detail'], 'lang' => $saved['lang'],
             'errors' => isset($res['errors']) ? $res['errors'] : mel_no_errors());
