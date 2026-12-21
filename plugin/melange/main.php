@@ -1729,8 +1729,9 @@ function mel_fetch($base, $id, $series, $cin = null, $titles = array())
 // ("Не подтверждены") in the order, with their voices, and the counters for the journal of mel_fetch. Neither reads
 // the settings nor writes the log: $no_torrents hides P2P rows before the merge, $main is the main Debrid of
 // mel_twin_fold (a file of several releases plays its cache there; the owner 06.12.2026). $streams is passed by
-// value and only read here: no unset or assignment of its elements and no by-reference pass - PHP 5.3 keeps one copy
-// of a big reply (the tree of mel_decode_streams) then. Asked by the numbering of Cinemeta ($cin of mel_stream_ask):
+// value and only read here: no unset or assignment of its elements and no by-reference pass (the streams of a reply
+// are a JSON list, read by index: PHP 5.3 foreach by value copies the hash table of an array shared with the caller).
+// Asked by the numbering of Cinemeta ($cin of mel_stream_ask):
 // the rows of a wrong file of a pack (mel_cin_wrong) left out. $titles: those of the card, a word of them never makes
 // a row of a movie not the film (mel_row: nm). -> array('rows' => list<MelRow>, 'log' => counters: streams, tn, nn,
 // hidden, wrong, by_hash, by_renum, by_whole, by_name, absorbed, folded, files).
@@ -1763,8 +1764,12 @@ function mel_streams_take($streams, $series, $cin, $titles, $no_torrents, $main)
     $hidden = 0;
     $wrong = 0;
     $mx = mel_merge_start($series);
-    foreach ($streams as $st)
+    // The streams of a reply are a JSON list: by index, not foreach by value (PHP 5.3 copies the hash table of an
+    // array shared with the caller in foreach; a list read by index keeps the one copy of $streams).
+    $n = count($streams);
+    for ($i = 0; $i < $n; $i++)
     {
+        $st = $streams[$i];
         // A row of the tier needs a place left (by the main rows before it), the main list a place of its own.
         $in_tier = is_array($st) && mel_tier_why(mel_arr($st, 'streamData')) !== null;
         // The rows of the main list so far: those of the tier made rows of it by a copy (mel_row_merge) count.
@@ -1830,7 +1835,7 @@ function mel_streams_take($streams, $series, $cin, $titles, $no_torrents, $main)
         $nn += !mel_row_tier($r) && $r['nm'] !== '' ? 1 : 0;
     }
     return array('rows' => $rows, 'log' => array(
-        'streams' => count($streams),
+        'streams' => $n,
         'tn' => $tn,
         'nn' => $nn,
         'hidden' => $hidden,
@@ -2367,9 +2372,11 @@ function mel_aio_down($in, $mv, $res, $lang, $s, $e, $src, $scr)
     if (($err !== 'err_network' && $err !== 'err_http') || (!$scr && !Mel::$reopen && isset($mv['own_card'])))
         return null;
     $host = mel_net_host(Mel::$settings['base']);
-    // l of card_down_src: no Lampac of an episode it has not (as before; the allowed profiles are mel_src_allowed).
-    $lp = $mv['series'] && !mel_lpv_ep_on($s, $e) ? false : null;
-    $other = mel_src_off_host($host, mel_src_allowed(Mel::$settings['profiles'], $mv, $s, $e));
+    // One decision of mel_src_allowed for «Другой источник» and l of card_down_src (the profiles not on that host:
+    // mel_src_off_host; '0' when Lampac is not among the allowed ones - mel_src_has_lampac).
+    $list = mel_src_allowed(Mel::$settings['profiles'], $mv, $s, $e);
+    $other = mel_src_off_host($host, $list);
+    $lp = mel_src_has_lampac($list) ? null : false;
     mel_log("error: $err ({$res['detail']}), the window with retry, " . count($other) . ' other sources');
     $pn = $src !== '' ? array('p' => $src, 'n' => mel_src_name($src)) : array();
     if ($scr)
@@ -2382,7 +2389,7 @@ function mel_aio_down($in, $mv, $res, $lang, $s, $e, $src, $scr)
     {
         list($control, $p) = Mel::$reopen ? Mel::$reopen : array('play', mel_play_fields($in));
         $retry = mel_input($control, $p + $pn);
-        $more = $other ? mel_src_popup($lang, $control, $p, '', null, $other) : null;
+        $more = $other ? mel_src_popup($lang, $control, $p, '', $other) : null;
     }
     $buttons = array(mel_btn(mel_tr($lang, 'cat_retry'), 'k_icon_refresh-cw', $retry));
     if ($other)

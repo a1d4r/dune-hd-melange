@@ -19,19 +19,18 @@ function mel_src_now($st)
     return !empty($st['lp_on']) ? $st['lp_prof'] : $st['prof'];
 }
 
-// The ready profiles of settings.json of the operation (Mel::$settings profiles) in their order; $lp: null - of any
-// kind, true - of Lampac only, false - none of Lampac. For places without a title and its episode (mel_src_in_menu,
-// mel_src_name, mel_src_watch_item); a title and its episode - mel_src_allowed.
+// The ready profiles of settings.json of the operation (Mel::$settings profiles) in their order, of any kind: for
+// places without a title and its episode (mel_src_in_menu, mel_src_name, mel_src_watch_item, the popup of a tile); a
+// title and its episode - mel_src_allowed.
 /**
- * @param bool|null $lp
  * @return list<MelSourceState>
  */
-function mel_src_ready($lp = null)
+function mel_src_ready()
 {
     $r = array();
     foreach (Mel::$settings['profiles'] as $p)
     {
-        if ($p['ready'] && ($lp === null || ($p['kind'] === 'lampac') === $lp))
+        if ($p['ready'])
             $r[] = $p;
     }
     return $r;
@@ -40,10 +39,10 @@ function mel_src_ready($lp = null)
 // The ready profiles of list $list (Mel::$settings profiles) allowed for title $mv and episode $s, $e, in their order:
 // a title of no IMDb and no TMDB (mel_rel_id) - Lampac only (owner 19.11.2026); a series and an episode it has not (a
 // special, mel_lpv_ep_on; an unknown episode has it) - no Lampac (owner 12.12.2026); else all ready. The one rule of
-// the menu "Источник" of a list, "Смотреть из" of the own card and «Другой источник» (mel_aio_down).
+// the menu "Источник" of a list, "Смотреть из" of the own card and «Другой источник» (mel_aio_down, mel_oc_down_src).
 /**
  * @param list<MelSourceState> $list
- * @param array{series?: bool, imdb: string, tmdb?: string, rel_tmdb?: bool} $mv
+ * @param array{series: bool, imdb: string, tmdb?: string, rel_tmdb?: bool} $mv
  * @param int $s
  * @param int $e
  * @return list<MelSourceState>
@@ -51,7 +50,7 @@ function mel_src_ready($lp = null)
 function mel_src_allowed($list, $mv, $s, $e)
 {
     $lp = mel_rel_id($mv) === '' ? true :
-        (!empty($mv['series']) && $e >= 1 && !mel_lpv_ep_on($s, $e) ? false : null);
+        ($mv['series'] && $e >= 1 && !mel_lpv_ep_on($s, $e) ? false : null);
     $r = array();
     foreach ($list as $p)
     {
@@ -61,18 +60,30 @@ function mel_src_allowed($list, $mv, $s, $e)
     return $r;
 }
 
-// The ready profiles of list $list (mel_src_allowed) but those of releases on the server of host $host (mel_src_host):
-// «Другой источник» of the window of AIOStreams not answering (mel_aio_down, the owner 15.12.2026). Lampac - all of
-// it. $list null: all ready (mel_src_ready).
+// Whether list $list (mel_src_allowed) has a profile of Lampac: the flag l of card_down_src of mel_aio_down ('0' none).
+/**
+ * @param list<MelSourceState> $list
+ * @return bool
+ */
+function mel_src_has_lampac($list)
+{
+    foreach ($list as $p)
+    {
+        if ($p['kind'] === 'lampac')
+            return true;
+    }
+    return false;
+}
+
+// The ready profiles of $list (mel_src_allowed) but those of releases on the server of host $host (mel_src_host):
+// «Другой источник» of the window of AIOStreams not answering (mel_aio_down, the owner 15.12.2026). Lampac - all of it.
 /**
  * @param string $host
- * @param list<MelSourceState>|null $list
+ * @param list<MelSourceState> $list
  * @return list<MelSourceState>
  */
-function mel_src_off_host($host, $list = null)
+function mel_src_off_host($host, $list)
 {
-    if ($list === null)
-        $list = mel_src_ready();
     $r = array();
     foreach ($list as $p)
     {
@@ -97,14 +108,13 @@ function mel_src_host($id)
     return mel_net_host(mel_settings_manifest(mel_profile_view($s, $s['profiles'][$k])));
 }
 
-// "Источник" in MENU of a list: two ready profiles or more of mel_src_ready($lp).
+// "Источник" in MENU of a list of no title at hand: two ready profiles or more (mel_src_ready).
 /**
- * @param bool|null $lp
  * @return bool
  */
-function mel_src_in_menu($lp = null)
+function mel_src_in_menu()
 {
-    return count(mel_src_ready($lp)) >= 2;
+    return count(mel_src_ready()) >= 2;
 }
 
 // The icon of the kit of a source of kind $kind (mel_profile_kind): the one table of the submenu "Источник" and of the
@@ -119,26 +129,24 @@ function mel_src_icon($kind)
     return isset($icons[$kind]) ? $icons[$kind] : 'k_icon_layers';
 }
 
-// The submenu "Источник" of a side panel (mel_src_item), as mel_src_popup of a popup menu: the ready profiles in their
-// order (of $lp, mel_src_ready), each by its name with the icon of its kind (mel_profile_kind), to
+// The submenu "Источник" of a side panel (mel_src_item), as mel_src_popup of a popup menu: profiles $list in their
+// order (mel_src_allowed or mel_src_off_host), each by its name with the icon of its kind (mel_profile_kind), to
 // $control of $params with p (its id) and n (its name for the dialog); the one of id $now picked ('' none); under the
-// lines where the list is set. Fewer than two ready (mel_src_in_menu): null. $list: these profiles, not those of $lp,
-// from mel_src_allowed or mel_src_off_host; one is enough; none - null.
+// lines where the list is set. One is enough (the panel of «Другой источник» over a card); none - null.
 /**
  * @param string $lang
  * @param string $control
  * @param array<string, string> $params
  * @param string $now
- * @param bool|null $lp
- * @param list<MelSourceState>|null $list
+ * @param list<MelSourceState> $list
  * @return MelKpSubDesc|null
  */
-function mel_src_panel($lang, $control, $params, $now = '', $lp = null, $list = null)
+function mel_src_panel($lang, $control, $params, $now, $list)
 {
-    if ($list === null ? !mel_src_in_menu($lp) : !$list)
+    if (!$list)
         return null;
     $items = array();
-    foreach ($list !== null ? $list : mel_src_ready($lp) as $p)
+    foreach ($list as $p)
         $items[] = array('id' => 'src_' . $p['id'], 'label' => $p['name'],
             'icon' => mel_src_icon($p['kind']), 'picked' => $p['id'] === $now,
             'act' => mel_input($control, array_merge($params, array('p' => $p['id'], 'n' => $p['name']))));
@@ -146,22 +154,21 @@ function mel_src_panel($lang, $control, $params, $now = '', $lp = null, $list = 
 }
 
 // The item "Источник" of a side panel: its icon, on the right the name of the profile of id $now (cut to what the label
-// leaves of the line, MelKit::panel_value), its submenu (mel_src_panel of the same arguments). Fewer than two ready
-// (mel_src_in_menu or two in $list): null.
+// leaves of the line, MelKit::panel_value), its submenu (mel_src_panel of the same arguments). Fewer than two profiles
+// of $list (mel_src_allowed): null.
 /**
  * @param string $lang
  * @param string $control
  * @param array<string, string> $params
  * @param string $now
- * @param bool|null $lp
- * @param list<MelSourceState>|null $list
+ * @param list<MelSourceState> $list
  * @return array{id: string, label: string, icon: string, value: string, menu: MelKpSubDesc}|null
  */
-function mel_src_item($lang, $control, $params, $now = '', $lp = null, $list = null)
+function mel_src_item($lang, $control, $params, $now, $list)
 {
-    if ($list !== null && count($list) < 2)
-        $list = array();
-    $menu = mel_src_panel($lang, $control, $params, $now, $lp, $list);
+    if (count($list) < 2)
+        return null;
+    $menu = mel_src_panel($lang, $control, $params, $now, $list);
     if (!$menu)
         return null;
     $label = mel_tr($lang, 'src_list');
@@ -173,51 +180,49 @@ function mel_src_item($lang, $control, $params, $now = '', $lp = null, $list = n
 // and n (its name for the dialog): two profiles or more of $list - "Смотреть из" with the submenu of them (mel_src_panel
 // under this title; none picked: no list is open yet); one, of a title with a copy on the disk ($lib: "Смотреть" plays
 // the file; owner 18.11.2026) - "Смотреть из «<name>»", its list at once; else none. $list: the profiles allowed, from
-// mel_src_allowed; null: all ready (mel_src_ready).
+// mel_src_allowed.
 /**
  * @param string $lang
  * @param string $control
  * @param array<string, string> $params
  * @param bool $lib
- * @param list<MelSourceState>|null $list
+ * @param list<MelSourceState> $list
  * @return list<MelKpItem>
  */
-function mel_src_watch_kp($lang, $control, $params, $lib, $list = null)
+function mel_src_watch_kp($lang, $control, $params, $lib, $list)
 {
-    $ready = $list === null ? mel_src_ready() : $list;
-    if ($lib && count($ready) === 1)
+    if ($lib && count($list) === 1)
     {
-        $p = $ready[0];
+        $p = $list[0];
         return array(array('id' => 'src', 'label' => str_replace('{name}', $p['name'], mel_tr($lang, 'src_watch_one')),
             'icon' => 'k_icon_layers',
             'act' => mel_input($control, array_merge($params, array('p' => $p['id'], 'n' => $p['name'])))));
     }
-    if (count($ready) < 2)
+    if (count($list) < 2)
         return array();
-    $menu = mel_src_panel($lang, $control, $params, '', null, $ready);
+    $menu = mel_src_panel($lang, $control, $params, '', $list);
     if (!$menu)
         return array();
     $menu['title'] = mel_tr($lang, 'src_watch');
     return array(array('id' => 'src', 'label' => $menu['title'], 'icon' => 'k_icon_layers', 'menu' => $menu));
 }
 
-// The popup menu of the ready profiles in their order, Lampac with its own icon, each to $control of $params with p (its
-// id) and n (its name for the dialog); the one of id $now "<name> · сейчас" and selected ('' none: the first selected);
-// of $lp (mel_src_ready). $list (mel_src_off_host) overrides $lp: these profiles, $lp not read. None: null.
+// The popup menu of profiles $list in their order (mel_src_allowed, mel_src_off_host, mel_src_ready of a tile without a
+// title), Lampac with its own icon, each to $control of $params with p (its id) and n (its name for the dialog); the one
+// of id $now "<name> · сейчас" and selected ('' none: the first selected). None: null.
 /**
  * @param string $lang
  * @param string $control
  * @param array<string, string> $params
  * @param string $now
- * @param bool|null $lp
- * @param list<MelSourceState>|null $list
+ * @param list<MelSourceState> $list
  * @return MelAction|null
  */
-function mel_src_popup($lang, $control, $params, $now = '', $lp = null, $list = null)
+function mel_src_popup($lang, $control, $params, $now, $list)
 {
     $items = array();
     $sel = 0;
-    foreach ($list !== null ? $list : mel_src_ready($lp) as $p)
+    foreach ($list as $p)
     {
         if ($p['id'] === $now)
             $sel = count($items);
@@ -371,7 +376,7 @@ function mel_gc_errs($in)
 function mel_gc_src_sub($st)
 {
     $list = mel_src_allowed(Mel::$settings['profiles'], $st['movie'], $st['s'], $st['e']);
-    return mel_src_item(mel_st_lang($st), 'gc_src', array('rid' => $st['rid']), mel_src_now($st), null, $list);
+    return mel_src_item(mel_st_lang($st), 'gc_src', array('rid' => $st['rid']), mel_src_now($st), $list);
 }
 
 // The action of gc_src_menu of live list $st, «Другой источник» of a window over it (mel_gc_src_menu); no submenu

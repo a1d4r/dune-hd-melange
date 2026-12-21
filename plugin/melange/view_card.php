@@ -1462,6 +1462,24 @@ function mel_oc_watch($c, $q = -1, $e = -1, $ep = null, $src = '', $scr = null)
     return mel_play_action(mel_oc_watch_in($c, $q, $e), $ep, $src, $scr);
 }
 
+// The title fields of card $c for mel_rel_id and mel_src_allowed and for movie_str of mel_oc_watch_in: its series,
+// its IMDb, its TMDB of its kind (of mel_lpv_tile_ids: of the tile, else of its meta; a number as mel_movie keeps it)
+// and rel_tmdb (an IMDb the catalog matched: of the meta, else of the tile, mel_cat_rel_tmdb; the releases by TMDB).
+/**
+ * @param MelOcCard $c
+ * @return array{series: bool, imdb: string, tmdb: string, rel_tmdb: bool}
+ */
+function mel_oc_title_mv($c)
+{
+    $t = $c['tile'];
+    $series = $t['type'] === 'series';
+    $ids = mel_lpv_tile_ids($t, $c['meta']);
+    $k = $series ? 'tmdbtv_id' : 'tmdb_id';
+    $tmdb = isset($ids[$k]) && preg_match('/^[0-9]{1,10}$/D', $ids[$k]) ? $ids[$k] : '';
+    return array('series' => $series, 'imdb' => $c['imdb'], 'tmdb' => $tmdb,
+        'rel_tmdb' => $c['meta'] ? $c['meta']['rel_tmdb'] : mel_cat_rel_tmdb($t));
+}
+
 // The input of play_action of card $c (mel_oc_watch; of episode $e of season $q of a series): its movie_str, of the
 // English title of the tile too (aio_en_title) - the names the media library is looked for by (mel_lib_title), the
 // same of the card (mel_oc_lib) and of its start.
@@ -1474,17 +1492,23 @@ function mel_oc_watch($c, $q = -1, $e = -1, $ep = null, $src = '', $scr = null)
 function mel_oc_watch_in($c, $q = -1, $e = -1)
 {
     $t = $c['tile'];
+    $m = mel_oc_title_mv($c);
+    $series = $m['series'];
     $native = $c['meta'] && $c['meta']['original'] !== '' ? $c['meta']['original'] : $t['englishTitle'];
-    $mv = array('id' => $c['dune'], 'imdb_id' => $c['imdb'], 'title' => $t['name'],
+    $mv = array('id' => $c['dune'], 'imdb_id' => $m['imdb'], 'title' => $t['name'],
         'native_title' => $native, 'year' => $t['year'], 'poster_url' => $t['poster'], 'fanart_url' => $t['background'],
         'rate_imdb' => $t['imdbRating'], 'description' => $t['description']) + mel_lpv_tile_ids($t, $c['meta']);
-    $series = $t['type'] === 'series';
+    $k = $series ? 'tmdbtv_id' : 'tmdb_id';
+    if ($m['tmdb'] !== '')
+        $mv[$k] = $m['tmdb'];
+    else
+        unset($mv[$k]);
     if ($t['englishTitle'] !== '')
         $mv['aio_en_title'] = $t['englishTitle'];
     // The list, its online one too (the window of the search builds it later), marked own (mel_movie).
     $mv['aio_own_card'] = true;
     // An IMDb the catalog matched (of the meta, else of the tile): the releases by TMDB (mel_rel_id).
-    if ($c['meta'] ? $c['meta']['rel_tmdb'] : mel_cat_rel_tmdb($t))
+    if ($m['rel_tmdb'])
         $mv['aio_rel_tmdb'] = true;
     if ($series && $c['meta'])
     {
@@ -1892,19 +1916,11 @@ function mel_oc_src_items($key, $c, $l, $pos)
     $row = $pos['z'] === 'row';
     if ($row)
         $p += array('s' => strval($pos['s']), 'e' => strval($pos['e']));
-    $t = $c['tile'];
-    $series = $t['type'] === 'series';
-    $ids = mel_lpv_tile_ids($t, $c['meta']);
-    $tmdb = $series ? (isset($ids['tmdbtv_id']) ? $ids['tmdbtv_id'] : '') :
-        (isset($ids['tmdb_id']) ? $ids['tmdb_id'] : '');
-    $mv = array('series' => $series, 'imdb' => $c['imdb'], 'tmdb' => $tmdb);
-    if ($c['imdb'] !== '' && $tmdb !== '' && ($c['meta'] ? $c['meta']['rel_tmdb'] : mel_cat_rel_tmdb($t)))
-        $mv['rel_tmdb'] = true;
     $ep = $row ? null : (isset($l['ep']) ? $l['ep'] : null);
     $s = $row ? $pos['s'] : ($ep ? ($ep['s'] >= 0 ? $ep['s'] : $ep['q']) : 0);
     $e = $row ? $pos['e'] : ($ep ? $ep['e'] : 0);
     return mel_src_watch_kp($c['ui'], 'card_src', $p, mel_oc_has_lib($l),
-        mel_src_allowed(Mel::$settings['profiles'], $mv, $s, $e));
+        mel_src_allowed(Mel::$settings['profiles'], mel_oc_title_mv($c), $s, $e));
 }
 
 // The panel "Действия" of card $c ($key) at place $pos of layout $l (owner 27.11.2026), three groups: of what
@@ -2145,9 +2161,9 @@ function mel_oc_again($c, $l, $in)
 }
 
 // card_down_src («Другой источник» of the window of AIOStreams not answering over card $c, mel_aio_down: q, e of the
-// episode asked, x the host that did not answer, l 0 - no Lampac) -> the panel of the profiles not on that host
-// (mel_src_off_host), the ready ones without Lampac when l 0 (mel_src_ready(false)), over the card, each to card_again
-// of that episode. None now: nothing.
+// episode asked, x the host that did not answer, l 0 - no Lampac) -> the panel of the profiles allowed for its title
+// and episode (mel_src_allowed, as mel_aio_down) not on that host (mel_src_off_host), without Lampac when l 0, over the
+// card, each to card_again of that episode. None now: nothing.
 /**
  * @param MelOcCard $c
  * @param stdClass $in
@@ -2156,9 +2172,20 @@ function mel_oc_again($c, $l, $in)
 function mel_oc_down_src($c, $in)
 {
     $p = array('c' => mel_catv_in($in, 'c'), 'q' => mel_catv_in($in, 'q'), 'e' => mel_catv_in($in, 'e'));
-    $list = mel_src_ready(mel_catv_in($in, 'l') === '0' ? false : null);
+    $list = mel_src_allowed(Mel::$settings['profiles'], mel_oc_title_mv($c), intval(mel_catv_in($in, 'q')),
+        intval(mel_catv_in($in, 'e')));
+    if (mel_catv_in($in, 'l') === '0')
+    {
+        $r = array();
+        foreach ($list as $x)
+        {
+            if ($x['kind'] !== 'lampac')
+                $r[] = $x;
+        }
+        $list = $r;
+    }
     $list = mel_src_off_host(mel_catv_in($in, 'x'), $list);
-    $menu = mel_src_panel($c['ui'], 'card_again', $p, '', null, $list);
+    $menu = mel_src_panel($c['ui'], 'card_again', $p, '', $list);
     if (!$menu)
     {
         mel_log('card: own: other sources: none, nothing');
