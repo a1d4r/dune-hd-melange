@@ -2196,6 +2196,10 @@ function mel_ts_play($st, $i, $files, $pos, $from, $lazy = false, $miss_list = f
             return mel_open_list(mel_list_cursor($st, $r['hash']));
         return $pack ? mel_tsf_card_open() : mel_ts_fail(mel_st_lang($st), 'ts_err_no_video');
     }
+    // The file of the episode asked is found and started the usual way: the pack kept of a card or "Release files" for
+    // this release is over (it named another episode; "Последнее" would take it, mel_tsl_recent).
+    if (mel_tsf_card_of($r['hash']) !== null)
+        MelTsf::$card = null;
     if ($map === null)
         $map = mel_ts_map_start($st, $r, $files, $k, $through);
     $base = Mel::$settings['ts'];
@@ -2210,6 +2214,32 @@ function mel_ts_play($st, $i, $files, $pos, $from, $lazy = false, $miss_list = f
     return $a;
 }
 
+// The prologue of gc_ts and gc_tsf (MENU of row i of a live list): the list of the request is live, its row i has an
+// infoHash, $scr - the screen of the list for the start. array($st, $i, $scr, $err): $err is the action to return (the
+// list gone or outdated), null - all is well; $tag names the handler in the log lines ("menu", "files menu").
+/**
+ * @param stdClass $in
+ * @param string $tag
+ * @return array{MelState|null, int, MelOvlScreen|null, MelAction|null}
+ */
+function mel_ts_row_in($in, $tag)
+{
+    $st = Mel::$state;
+    $i = isset($in->i) && is_string($in->i) && preg_match('/^[0-9]{1,3}$/D', $in->i) ? intval($in->i) : -1;
+    if (!$st || !isset($in->rid) || $in->rid !== $st['rid'])
+    {
+        mel_log("ts: $tag of no live list");
+        return array($st, $i, null, mel_list_gone($in));
+    }
+    if (!isset($st['rows'][$i]) || $st['rows'][$i]['hash'] === '')
+    {
+        mel_log("ts: $tag of no live row with infoHash");
+        return array($st, $i, null, mel_error('err_list_expired'));
+    }
+    list($scr) = mel_gc_scr_live($st, isset($in->parent_sel_state) ? $in->parent_sel_state : null);
+    return array($st, $i, $scr, null);
+}
+
 // gc_ts (MENU "Watch via TorrServer") of row i of a live list, from the place (mel_place); a row of several releases
 // of its file: the one of the most seeders (mel_row_seeded).
 /**
@@ -2218,19 +2248,9 @@ function mel_ts_play($st, $i, $files, $pos, $from, $lazy = false, $miss_list = f
  */
 function mel_ts_menu($in)
 {
-    $st = Mel::$state;
-    $i = isset($in->i) && is_string($in->i) && preg_match('/^[0-9]{1,3}$/D', $in->i) ? intval($in->i) : -1;
-    if (!$st || !isset($in->rid) || $in->rid !== $st['rid'])
-    {
-        mel_log('ts: menu of no live list');
-        return mel_list_gone($in);
-    }
-    if (!isset($st['rows'][$i]) || $st['rows'][$i]['hash'] === '')
-    {
-        mel_log('ts: menu of no live row with infoHash');
-        return mel_error('err_list_expired');
-    }
-    list($scr) = mel_gc_scr_live($st, isset($in->parent_sel_state) ? $in->parent_sel_state : null);
+    list($st, $i, $scr, $err) = mel_ts_row_in($in, 'menu');
+    if ($err !== null)
+        return $err;
     $st['rows'][$i] = mel_row_seeded($st['rows'][$i]);
     return mel_ts_open($st, $i, mel_place($st, mel_row_rel($st['rows'][$i])), $st['rid'], $scr);
 }
@@ -2244,18 +2264,8 @@ function mel_ts_menu($in)
  */
 function mel_ts_files_menu($in)
 {
-    $st = Mel::$state;
-    $i = isset($in->i) && is_string($in->i) && preg_match('/^[0-9]{1,3}$/D', $in->i) ? intval($in->i) : -1;
-    if (!$st || !isset($in->rid) || $in->rid !== $st['rid'])
-    {
-        mel_log('ts: files menu of no live list');
-        return mel_list_gone($in);
-    }
-    if (!isset($st['rows'][$i]) || $st['rows'][$i]['hash'] === '')
-    {
-        mel_log('ts: files menu of no live row with infoHash');
-        return mel_error('err_list_expired');
-    }
-    list($scr) = mel_gc_scr_live($st, isset($in->parent_sel_state) ? $in->parent_sel_state : null);
+    list($st, $i, $scr, $err) = mel_ts_row_in($in, 'files menu');
+    if ($err !== null)
+        return $err;
     return mel_ts_open($st, $i, 0, $st['rid'], $scr, false, false, false, true);
 }
