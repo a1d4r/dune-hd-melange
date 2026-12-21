@@ -633,6 +633,9 @@ function mel_ts_flat_over($path, $s, $e, $counts, $high, $nums, $force = false)
 // its numbers past the count of season $s are not season $s, and the episode is
 // the file of its number through the seasons ("Show - 01..36", 3x12, S2E3 ->
 // "Show - 15"); $through: that number when the keys are such files, else 0.
+// A folder of the card's season $s (mel_ts_dir_season) whose numbers start at the
+// first number through the seasons of the meta is numbered through as well (R2s):
+// "Show S2/Show - 25..48", 2x24, S2E11 -> "Show - 35", with the same $through.
 // $name_through: the add-on named the file of that through number (mel_ts_pick),
 // so the folder is numbered through for this start (mel_ts_flat_over).
 // A file with no season in a flat folder that is an extra (mel_ts_ep_extra) is
@@ -666,6 +669,7 @@ function mel_ts_ep_files($files, $s, $e, $counts = array(), $pair_s = 0, &$throu
     // of the meta ($abs): only when the card's season is not 1 and all the seasons before it are known.
     list($low, $high, $nums) = mel_ts_dir_stats($files, $all);
     $abs = $s > 1 ? mel_ts_abs_num($counts, $s, $e) : 0;
+    $abs_start = $s > 1 ? mel_ts_abs_num($counts, $s, 1) : 0;
     $abs_any = array();
     foreach ($all as $k => $ep)
     {
@@ -673,7 +677,11 @@ function mel_ts_ep_files($files, $s, $e, $counts = array(), $pair_s = 0, &$throu
         $d = mel_ts_dirname($path);
         // A flat folder numbered past the season $s of the meta, with the number through the seasons in it.
         $over = $ep[0] === null && mel_ts_flat_over($path, $s, $e, $counts, $high, $nums, $name_through);
-        if ($over && $ep[1] === $abs)
+        // A folder of the card's season numbered from the first number through the seasons of the meta (R2s).
+        $r2s = $ep[0] === null && $abs_start > 0 && mel_ts_dir_season($path, $s) &&
+            isset($low[$d]) && $low[$d] === $abs_start && !mel_ts_ep_extra($path) &&
+            !mel_ts_file_extras($path) && !mel_ts_dir_extras($path);
+        if (($over || $r2s) && $ep[1] === $abs)
             $abs_any[] = $k;
         if ($ep[1] !== $e || ($ep[0] !== null && $ep[0] !== $s) ||
             ($s === 0 && $ep[0] === null && mel_ts_dir_numbered($path)))
@@ -686,8 +694,11 @@ function mel_ts_ep_files($files, $s, $e, $counts = array(), $pair_s = 0, &$throu
             $named[] = $k;
         else if (mel_ts_dir_season($path, $s))
         {
-            $dir[] = $k;
-            $season_dirs[mel_ts_dirname($path)] = true;
+            if (!$r2s)
+            {
+                $dir[] = $k;
+                $season_dirs[mel_ts_dirname($path)] = true;
+            }
         }
         else if (!$weak)
         {
@@ -734,7 +745,8 @@ function mel_ts_ep_files($files, $s, $e, $counts = array(), $pair_s = 0, &$throu
         }
         return array(count($last_dirs) === 1 ? $last : array(), 0);
     }
-    // A flat folder numbered through the seasons of the meta: the file of the number through the seasons.
+    // A flat folder or a folder of the season numbered through the seasons of the meta: the file of the number
+    // through the seasons.
     if (!$any && $abs_any)
     {
         $through = $abs;
@@ -876,7 +888,7 @@ function mel_ts_name_ok($path, $s, $e, $n)
 // whose numbers do not start at 1 ("Season 2/Show - 26..50" for S1E30), the folder of the tail pair's season, or a
 // name with a season or the card's number in the folder of the season itself. The number is the one of mel_ts_eps
 // ($all: weak parsing too, "[G] Show 03 [1080p].mkv"), else mel_ts_ep_any. $abs: the number through the seasons
-// when the files are those of R2 (0 none): a name with no season of another number is not taken then ("Show - 03"
+// when the files are those of R2 or R2s (0 none): a name with no season of another number is not taken then ("Show - 03"
 // for S2E3 of "Show - 01..36", 3x12: the file is "Show - 15"); $counts: a flat folder numbered through the seasons
 // with no through number of the episode (mel_ts_flat_over) takes no file of its number $e either.
 /**
@@ -919,13 +931,13 @@ function mel_ts_name_season_ok($files, $k, $s, $e, $pair_s = 0, $abs = 0, $count
 // "1-990", "S01-S21/923.mkv"); the file named by AIOStreams only if its name has
 // no other episode (mel_ts_name_ok), or with no number of the meta ($n 0) if it
 // names no other episode by the folder of another season (mel_ts_name_season_ok).
-// $counts: episodes of each season of the meta; a flat folder numbered through
-// the seasons (R2) is understood only when $n is 0 (the card's own numbering) and
-// all the seasons before $s are known: its file of episode $e is the number
-// through the seasons (mel_ts_ep_files), and a name with no season of another
+// $counts: episodes of each season of the meta; a flat folder or a folder of the season
+// numbered through the seasons (R2, R2s) is understood only when $n is 0 (the card's own
+// numbering) and all the seasons before $s are known: its file of episode $e is the
+// number through the seasons (mel_ts_ep_files), and a name with no season of another
 // number is not taken. $pair_s: the season of the pair of a tail episode, 0 none.
 // $through: the number through the seasons when the file is chosen from those of
-// R2, else 0.
+// R2 or R2s, else 0.
 /**
  * @param list<MelTsFile> $files
  * @param MelRow $r
@@ -1227,7 +1239,7 @@ function mel_ts_episodes($files, $parsed, $s, $e, $chosen, $max)
 // number and that season, or no season at all: else a lazy episode asks AIOStreams.
 // The file of an anime numbered on by its number of the meta (mel_cin_n: "923"
 // for S21E32): mel_ts_map_abs. The file of a flat folder numbered through the
-// seasons ($through > 0, R2): mel_ts_map_through.
+// seasons ($through > 0, R2, R2s): mel_ts_map_through.
 /**
  * @param MelState $st
  * @param MelRow $r
@@ -1320,10 +1332,10 @@ function mel_ts_map_abs($st, $r, $files, $all, $k)
     return $map;
 }
 
-// The map of a start of a flat folder numbered through the seasons of the meta (R2, file $k with the number
-// $through of the episode): season $q, episode $i -> the file of its number through the seasons (mel_ts_abs_num)
-// in the folder of $k, the chosen file at its place; up to MEL_EPISODES_MAX of a season. Kept (Mel::$ts_pack)
-// for the lazy ones as the other maps.
+// The map of a start of a flat folder or a folder of the season numbered through the seasons of the meta (R2,
+// R2s, file $k with the number $through of the episode): season $q, episode $i -> the file of its number through
+// the seasons (mel_ts_abs_num) in the folder of $k, the chosen file at its place; up to MEL_EPISODES_MAX of a
+// season. Kept (Mel::$ts_pack) for the lazy ones as the other maps.
 /**
  * @param MelState $st
  * @param MelRow $r
