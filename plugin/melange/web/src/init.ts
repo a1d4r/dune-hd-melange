@@ -17,7 +17,7 @@ import { setupJacredNote, setupJacredSpeed } from "./jacred";
 import { createLock } from "./lock";
 import { setupMarks } from "./marks";
 import { type Profiles, setupProfiles } from "./profiles";
-import { setupRows } from "./rows";
+import { type OwnRow, setupRows } from "./rows";
 import { setupSave } from "./save";
 import { bindEyes, maskSecrets } from "./secrets";
 import { setupSendLog } from "./sendlog";
@@ -25,13 +25,15 @@ import { setupServerChecks, setupServers } from "./servers";
 import { setupSpeed } from "./speed";
 import { setupSpeedServices } from "./speedsrv";
 
-// Written by mel_cgi_js(). i18n and jacredDefault: always written, checked by isInit() (else #init is broken);
-// confs: {<mode>: {<value of a server option>: {cfg, login, pass, tpl, url?}}}, tplNew: the template for a new config;
+// Written by mel_cgi_js(). i18n, own and jacredDefault: always written, checked by isInit() (else #init is broken);
+// own: the rows of Melange (#rows: names, on by default, titles); confs: {<mode>: {<value of a server option>: {cfg,
+// login, pass, tpl, url?}}}, tplNew: the template for a new config;
 // both checked by createConfs(); profiles: the sources (parseProfiles); hidden: the hidden titles (parseHidden); speed:
 // the names of the servers and the window of the speed tests (rd: [[id, name]...], tb: {region: name}, win: seconds;
 // for speed.ts, speedtest.ts and the tests of the services).
 export interface Init {
   i18n: Texts;
+  own: OwnRow[];
   jacredDefault: string;
   tplNew?: unknown;
   confs?: unknown;
@@ -40,8 +42,18 @@ export interface Init {
   speed?: unknown;
 }
 
+const isOwnRow = (row: unknown): row is OwnRow =>
+  isObject(row) && typeof row.name === "string" && typeof row.on === "boolean" && typeof row.text === "string";
+
 function isInit(json: unknown): json is Init {
-  return isObject(json) && isObject(json.i18n) && typeof json.jacredDefault === "string";
+  return (
+    isObject(json) &&
+    isObject(json.i18n) &&
+    typeof json.jacredDefault === "string" &&
+    Array.isArray(json.own) &&
+    json.own.length > 0 &&
+    json.own.every(isOwnRow)
+  );
 }
 
 export function readInit(doc: Document): Init | null {
@@ -86,7 +98,7 @@ function setupForm(page: Page, init: Init): void {
   // The buttons that reload the page wait while a speed test goes: the Dune would go on downloading for nothing.
   profiles = setupProfiles(page, api, lock, bar, init.profiles, speed.going);
   setupSave(page, api, lock, aio, setupMarks(page, servers, debrid), bar, home, changed, profiles, speed.going);
-  setupRows(page, api, changed);
+  setupRows(page, api, changed, init.own);
   setupBackup(page, api, lock, speed.going);
   setupHidden(page, api, lock, init.hidden);
   setupSendLog(page, api, lock);

@@ -1015,9 +1015,8 @@ function mel_cgi_js($v)
         'rowsTop' => mel_cgi_l('В начало', 'To the top'), 'rowsUp' => mel_cgi_l('Выше', 'Up'),
         'rowsDown' => mel_cgi_l('Ниже', 'Down'), 'rowsBottom' => mel_cgi_l('В конец', 'To the bottom'),
         'rowsGroupAll' => mel_cgi_l('Все ряды группы', 'All rows of the group'),
-        // The rows of Melange (mel_cat_pseudo): their names as on the Dune, their group.
-        'rowContinue' => mel_cgi_l('Продолжить', 'Continue Watching'), 'rowMylist' => mel_cgi_l('Избранное', 'Favorites'),
-        'rowDisk' => mel_cgi_l('На диске', 'On disk'), 'rowTorrserver' => mel_cgi_l('На TorrServer', 'On TorrServer'), 'groupOwn' => mel_cgi_l('Ряды Melange', 'Melange rows'),
+        // The group of the rows of Melange in "All rows".
+        'groupOwn' => mel_cgi_l('Ряды Melange', 'Melange rows'),
         'groupTop' => mel_cgi_l('Топы', 'Top'), 'groupFresh' => mel_cgi_l('Новинки с переводом', 'Fresh releases'),
         'groupRu' => mel_cgi_l('Российское', 'Russian'),
         'groupRuServices' => mel_cgi_l('Российские сервисы', 'Russian services'), 'groupGenres' => mel_cgi_l('Жанры', 'Genres'),
@@ -1045,11 +1044,16 @@ function mel_cgi_js($v)
         // The texts of "Скорость интернета" (lib/speed.php), the lines of the main screen (mel_cgi_rows), the source
         // profiles (lib/profiles.php).
         mel_cgi_speed_texts() + mel_cgi_home_texts() + mel_cgi_profile_texts();
+    // The rows of Melange (mel_cat_pseudo): their names, shown by default and titles in the language of the page.
+    $lang = $GLOBALS['MEL_CGI_LANG'] === null ? mel_cgi_lang() : $GLOBALS['MEL_CGI_LANG'];
+    $own = array();
+    foreach (mel_cat_pseudo() as $name => $row)
+        $own[] = array('name' => $name, 'on' => $row['on'], 'text' => mel_tr($lang, $row['tr']));
     $js = dirname(dirname(__FILE__)) . '/settings.js';
     $js = is_readable($js) ? file_get_contents($js) : false;
     if (!is_string($js))
         return '';
-    $init = json_encode(array('i18n' => $t, 'jacredDefault' => MEL_JACRED_DEFAULT,
+    $init = json_encode(array('i18n' => $t, 'own' => $own, 'jacredDefault' => MEL_JACRED_DEFAULT,
         'tplNew' => array(MEL_MODE_DEBRID => $v['tpl_new'], MEL_MODE_P2P => $v['tpl_p2p_new']), 'confs' => mel_cgi_aio_confs($v),
         'profiles' => $v['prof'], 'hidden' => isset($v['hidden']) ? $v['hidden'] : mel_cgi_ht_data(''),
         'speed' => mel_cgi_speed_init()));
