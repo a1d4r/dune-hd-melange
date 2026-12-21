@@ -1989,12 +1989,16 @@ function mel_list_rebuild($st, $sort, $rev, $main)
     $ns = array('rid' => mel_rid(), 'movie' => $st['movie'], 's' => $st['s'], 'e' => $st['e'],
         'rows' => mel_rows_sort($rows, $sort, $rev), 'lang' => $st['lang'], 'sort' => $sort, 'sort_rev' => $rev,
         'errors' => $st['errors'], 'prof' => $st['prof'], 'lp_prof' => $st['lp_prof'], 'debrid_main' => $main);
+    if (isset($st['lp_note']))
+        $ns['lp_note'] = $st['lp_note'];
+    if (isset($st['src_errors']))
+        $ns['src_errors'] = $st['src_errors'];
     return mel_list_lp_keep($ns, $st);
 }
 
 // List $ns rebuilt from list $st of the same title, episode and profile: the online list of $st goes on with it (its
-// rows, cursor and time of the search), kept only when the pair kept its Lampac profile. The old list's online list
-// itself is not changed.
+// rows, cursor and time of the search), kept only when the pair kept its Lampac profile; the refresh of the list
+// (mel_relist_screen) keeps it too. The old list's online list itself is not changed.
 /**
  * @param MelState $ns
  * @param MelState $st

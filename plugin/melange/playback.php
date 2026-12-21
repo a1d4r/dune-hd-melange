@@ -1862,6 +1862,7 @@ function mel_relist_screen($st, $s, $e, $cur, $tag, $log_old, $title, $erase)
         return mel_relist_dialog($title, mel_st_lang($st), $r);
     }
     $ns = $r['st'];
+    $ns = mel_list_lp_keep($ns, $st);
     mel_log(sprintf('%s, screen replaced, %s rows, row %s (%s), %.2f s', $tag,
         ($log_old ? count($st['rows']) . ' -> ' : '') . count($ns['rows']), ($log_old ? "$cur -> " : '') . $r['sel'], $r['by'],
         microtime(true) - Mel::$t0));
