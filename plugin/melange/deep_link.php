@@ -635,12 +635,8 @@ function mel_dl_row($q)
             if (isset($on[$s['key']]))
                 $list[] = array('row' => $s);
         }
-        else
-        {
-            $a = mel_catv_own_open($s, $q['tab']);
-            if ($a !== null)
-                $list[] = array('act' => $a);
-        }
+        else if (mel_catv_own_shown($s, $q['tab']))
+            $list[] = array('own' => $s);
     }
     if (!isset($list[$n - 1]))
     {
@@ -654,7 +650,14 @@ function mel_dl_row($q)
         mel_log("open: row {$q['tab']} #$n: $rid");
         return mel_catv_all_open("cat_grid:$rid");
     }
-    $a = $s['act'];
+    $name = $s['own'];
+    // "На диске": mel_cv_open logs its screen - the line of the row before it, as before.
+    if ($name === '@disk')
+    {
+        mel_log("open: row {$q['tab']} #$n: " . MEL_CV_URL);
+        return mel_catv_own_open($name, $q['tab']);
+    }
+    $a = mel_catv_own_open($name, $q['tab']);
     mel_log("open: row {$q['tab']} #$n: " . $a[GuiAction::data][PluginOpenFolderActionData::media_url]);
     return $a;
 }

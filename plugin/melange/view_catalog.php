@@ -1275,6 +1275,28 @@ function mel_catv_own_defs($tab, $lang, $names, $from, &$tiles = null, &$miss = 
     return $own;
 }
 
+// Whether row $name of Melange is on the screen of tab $tab (mel_dl_row of deep_link.php counts the rows by it): "Continue"
+// when it has tiles of the tab (mel_cp_items), "Мой список" when the list has titles of it (mel_mlv_list_cells), "На диске"
+// when the library has titles of it (mel_disk_titles), "На TorrServer" when its copy has torrents and not «Без торрентов»
+// (mel_tsr_shown_tiles). No request, no opening of a screen.
+/**
+ * @param string $name
+ * @param string $tab
+ * @return bool
+ */
+function mel_catv_own_shown($name, $tab)
+{
+    if ($name === '@continue')
+        return (bool) mel_cp_items(array($tab), 1);
+    if ($name === '@mylist')
+        return (bool) mel_mlv_list_cells(array($tab), 1);
+    if ($name === '@disk')
+        return (bool) mel_disk_titles($tab);
+    if ($name === '@torrserver')
+        return (bool) mel_tsr_shown_tiles();
+    return false;
+}
+
 // The screen of row $name of Melange of tab $tab by its "Show all" link (mel_dl_row of deep_link.php): "Continue" when it
 // has tiles of the tab (mel_cp_items), "Мой список" when the list has titles of it (mel_mlv_list_cells), "На диске" when
 // the library has titles of it («Коллекция» with the type of the tab picked, mel_cv_open), "На TorrServer" when its copy
@@ -1286,16 +1308,16 @@ function mel_catv_own_defs($tab, $lang, $names, $from, &$tiles = null, &$miss = 
  */
 function mel_catv_own_open($name, $tab)
 {
+    if (!mel_catv_own_shown($name, $tab))
+        return null;
     if ($name === '@continue')
-        return mel_cp_items(array($tab), 1) ? mel_catv_open_act(MEL_MLV_CONT . ':' . $tab,
-            mel_tr(mel_catv_lang(), 'cp_row_continue')) : null;
+        return mel_catv_open_act(MEL_MLV_CONT . ':' . $tab, mel_tr(mel_catv_lang(), 'cp_row_continue'));
     if ($name === '@mylist')
-        return mel_mlv_list_cells(array($tab), 1) ? mel_catv_open_act(MEL_MLV_LIST . ':' . $tab,
-            mel_tr(mel_catv_lang(), 'ml_title')) : null;
+        return mel_catv_open_act(MEL_MLV_LIST . ':' . $tab, mel_tr(mel_catv_lang(), 'ml_title'));
     if ($name === '@disk')
-        return mel_disk_titles($tab) ? mel_cv_open('', $tab) : null;
+        return mel_cv_open('', $tab);
     if ($name === '@torrserver')
-        return mel_tsr_shown_tiles() ? mel_catv_open_act(MEL_TSL_URL, mel_tr(mel_catv_lang(), 'tsl_title')) : null;
+        return mel_catv_open_act(MEL_TSL_URL, mel_tr(mel_catv_lang(), 'tsl_title'));
     return null;
 }
 

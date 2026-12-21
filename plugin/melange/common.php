@@ -1124,8 +1124,9 @@ function mel_settings_parse($j)
 // place), <tab>/@<name>:off (hidden); mel_cat_tab_slots of catalog.php. Here: the settings page checks cat_rows
 // (mel_cat_rows_ok) without catalog.php. A new row goes here, and to the places that build or count the rows of a
 // screen by name: mel_catv_own_defs with the rids of the rows and the opening of a row by its link (mel_catv_own_rids,
-// mel_catv_own_open of view_catalog.php), the lazy meta (mel_cpm_build_titles of cp_meta.php) and the tick
-// (mel_pg_tick of links.php). The last two have their own logic for each row.
+// mel_catv_own_shown, mel_catv_own_open of view_catalog.php), the lazy meta (mel_cpm_build_titles of
+// cp_meta.php), the tick (mel_pg_tick of links.php) and the tiles of the tab "TV" (tv_tab.php:393: the three rows in
+// tv_tiles.json, not "@torrserver"). The lazy meta and the tick have their own logic for each row.
 /**
  * @return array<string, array{on: bool, tr: string}>
  */
