@@ -831,7 +831,6 @@ pick_note_y_before = Before {c}
 pick_note_y_from = From {a} to today
 pick_note_y_all = All years
 srch_placeholder = Movie or TV series
-srch_voice = Voice — microphone button
 srch_kb_lat = ABC
 srch_kb_cyr = РУС
 srch_key_space = Space

@@ -1,16 +1,17 @@
 <?php
 // The recent queries of the search screen (view_search.php, spec/search-screen.md section 6, decision 10):
 // data_dir/search_recent.json {"v": 1, "items": [...]}, at most MEL_SRCH_RECENT_N queries, the newest first; a query
-// as typed, trimmed and one line (mel_cat_query); a repeat (the same mel_cat_query) is moved to the top, not doubled.
-// A broken or empty file is as none, no warning of PHP; the query is in no log (its length only). The versioned list
-// file: the shared json_list.php. Needs main.php (mel_data_dir, mel_write_file, mel_log) and catalog.php
-// (mel_cat_query). PHP 5.3.6. Types in the PHPDoc: phpstan-types.neon of the repository.
+// as typed, trimmed and one line (mel_cat_query); a repeat (the same mel_srch_norm: the case and the runs of spaces
+// aside) is moved to the top, not doubled. Here too mel_srch_norm, the query as the search screen asks the server and
+// keys its cache by. A broken or empty file is as none, no warning of PHP; the query is in no log (its length only).
+// The versioned list file: the shared json_list.php. Needs main.php (mel_data_dir, mel_write_file, mel_log) and
+// catalog.php (mel_cat_query). PHP 5.3.6. Types in the PHPDoc: phpstan-types.neon of the repository.
 
 require_once dirname(__FILE__) . '/json_list.php';
 
 // The recent queries of the screen (spec section 6, decision 10): data_dir/search_recent.json {"v": 1, "items": [...]},
 // at most MEL_SRCH_RECENT_N queries, the newest first; a query as typed, trimmed and one line (mel_cat_query); a
-// repeat (the same mel_cat_query) is moved to the top, not doubled. A broken or empty file is as none.
+// repeat (the same mel_srch_norm) is moved to the top, not doubled. A broken or empty file is as none.
 define('MEL_SRCH_RECENT_FILE', 'search_recent.json');
 define('MEL_SRCH_RECENT_V', 1);
 define('MEL_SRCH_RECENT_N', 3);
@@ -26,8 +27,21 @@ function mel_srch_recent_path()
     return $dir !== '' ? $dir . '/' . MEL_SRCH_RECENT_FILE : '';
 }
 
+// Query $q as the search screen asks the server, keys its cache of answers and its background job, and compares the
+// recent queries: mel_cat_query (one line, trimmed, cut), the runs of spaces one space, lowercase (a voice query comes
+// "Матрица", the keys type "матрица"; the record of a search of the server tells the case). "ё" stays: the server
+// makes the variants itself.
+/**
+ * @param string $q
+ * @return string
+ */
+function mel_srch_norm($q)
+{
+    return mb_strtolower(strval(preg_replace('/ {2,}/', ' ', mel_cat_query($q))), 'UTF-8');
+}
+
 // The items $items of the file (as mel_jl_read_file gives them): the queries that are strings after mel_cat_query
-// (trimmed, one line, cut), at most MEL_SRCH_RECENT_N, no empty and no repeat by mel_cat_query, the order kept.
+// (trimmed, one line, cut), at most MEL_SRCH_RECENT_N, no empty and no repeat by mel_srch_norm, the order kept.
 /**
  * @param array<mixed> $items
  * @return list<string>
@@ -35,14 +49,16 @@ function mel_srch_recent_path()
 function mel_srch_recent_items($items)
 {
     $out = array();
+    $keys = array();
     foreach ($items as $v)
     {
         if (!is_string($v))
             continue;
         $q = mel_cat_query($v);
-        if ($q === '' || in_array($q, $out, true))
+        if ($q === '' || in_array(mel_srch_norm($q), $keys, true))
             continue;
         $out[] = $q;
+        $keys[] = mel_srch_norm($q);
         if (count($out) >= MEL_SRCH_RECENT_N)
             break;
     }
@@ -92,7 +108,7 @@ function mel_srch_recent_save($list)
 }
 
 // The query $q (as typed; trimmed, one line, mel_cat_query) added to the top of the recent queries: the same
-// mel_cat_query is moved to the top with the text as typed now, not doubled; at most MEL_SRCH_RECENT_N, the oldest
+// mel_srch_norm is moved to the top with the text as typed now, not doubled; at most MEL_SRCH_RECENT_N, the oldest
 // dropped; the file written anew (mel_srch_recent_save). -> the list after it (array() if $q is empty). A line of the
 // log with its length, never the query.
 /**
@@ -107,7 +123,7 @@ function mel_srch_recent_add($q)
     $out = array($q);
     foreach (mel_srch_recent_list() as $o)
     {
-        if ($o === $q)
+        if (mel_srch_norm($o) === mel_srch_norm($q))
             continue;
         $out[] = $o;
         if (count($out) >= MEL_SRCH_RECENT_N)

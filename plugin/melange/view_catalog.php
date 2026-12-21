@@ -3195,22 +3195,23 @@ function mel_catv_search_drop($sid)
 }
 
 // The search screen "srch:<id>" over screen $from (view_search.php, mel_srch_open): an empty query, the search on the
-// tick. On the search screen itself (the microphone there, stage E4) nothing yet: null.
+// tick. On the search screen itself (its microphone key, the microphone of the remote there: spec section 7) the
+// window "Search" of the shell with the query of that screen (mel_srch_voice_ask).
 /**
  * @param string $from
  * @return MelAction|null
  */
 function mel_catv_search_ask($from)
 {
-    if (strpos($from, 'srch:') === 0)
-        return null;
     require_once dirname(__FILE__) . '/view_search.php';
+    if (strpos($from, 'srch:') === 0)
+        return mel_srch_voice_ask($from);
     return mel_srch_open();
 }
 
 // The dialog of a search; the field q goes to cat_search_apply and on as the query. The query is in no action to run
 // and no address: only in what the shell sends back and in the field, which starts with the last one (MelCat::$last_q).
-// Kept for the microphone of the search screen (stage E4); not an entry any more.
+// Not an entry any more: the window of the search screen is mel_srch_voice_ask (view_search.php), with its own query.
 /**
  * @param string $from
  * @return MelAction
@@ -3310,10 +3311,11 @@ function mel_catv_input($in, $control)
         return mel_tv_input($in, $control);
     if ($control === 'cat_info')
         return mel_catv_info($in);
-    // The controls of the search screen: the keys and the tick, "Clear recent", and POP UP (a chip of the recent
-    // queries has its own item in mel_srch_menu, the rest as before: mel_catv_menu).
-    if ($control === 'cat_srch_key' || $control === 'cat_srch_tick' || $control === 'cat_srch_clear' ||
-        ($control === 'cat_menu' && strpos($from, 'srch:') === 0))
+    // The controls of the search screen: the keys and the tick, "Clear recent", CLEAR of the remote, the window
+    // "Search" (its apply and the run after it), and POP UP (a chip of the recent queries has its own item in
+    // mel_srch_menu, the rest as before: mel_catv_menu).
+    if (in_array($control, array('cat_srch_key', 'cat_srch_tick', 'cat_srch_clear', 'cat_srch_del', 'cat_srch_voice',
+        'cat_srch_voice_run'), true) || ($control === 'cat_menu' && strpos($from, 'srch:') === 0))
     {
         require_once dirname(__FILE__) . '/view_search.php';
         return mel_srch_input($in, $control);

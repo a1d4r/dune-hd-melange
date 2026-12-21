@@ -11,7 +11,7 @@
 // (the start ahead of now or past MEL_SRCH_BG_DEAD_S + MEL_CAT_FRESH) - the error of the server this query, the
 // background stays. A reply file with an error of the server (both types failed) is taken as it is (mel_srch_bg_fail).
 // The empty answers of the types
-// are kept in memory by "<type>|<mel_cat_query of the query>" (not lowercased, as the file cache of catalog.php;
+// are kept in memory by "<type>|<mel_cat_query of the query>" (the screen gives the query lowercased, mel_srch_norm;
 // the first pages with rows stay in the cache of catalog.php): the time of the answer of the server, never a
 // record of a query with a failed type. The query is in no log and no file name; the log gets its length and the
 // state only. This file does not write the screen state (MelSrch): the view takes the reply into it (mel_srch_apply
@@ -54,8 +54,8 @@ class MelSrchBg
 
 class MelSrchCache
 {
-    // The marks of the types answered empty, by "<type>|<mel_cat_query of the query>" (the case kept, as the file
-    // cache of catalog.php): the time of the answer of the server (a hit in the cache does not change it). The rows
+    // The marks of the types answered empty, by "<type>|<mel_cat_query of the query>" (lowercased by the screen,
+    // mel_srch_norm): the time of the answer of the server (a hit in the cache does not change it). The rows
     // are not here: the first pages with tiles stay in data_dir/catalog. A query with a failed type leaves no mark.
     /** @var array<string, int> */
     public static $empty = array();
