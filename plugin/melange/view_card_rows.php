@@ -256,7 +256,7 @@ function mel_oc_load($key, $c, $l)
     if (!$c['posters']['wait'])
         return mel_replace_act("card:$key", $c['tile']['name']);
     $c['posters'] = mel_cm_posters_step($key, $c['tile'], $c['meta'], $c['posters'],
-        mel_cm_posters_limit($c['tile'], $c['meta'], $c['posters']), true);
+        mel_cm_posters_limit($c['tile'], $c['meta'], $c['posters']));
     if ($c['pos']['z'] === 'down')
     {
         list($list) = mel_oc_strip_list($c);

@@ -703,7 +703,7 @@ function mel_wh_end($w)
  */
 function mel_wh_mark_on($ts, $end)
 {
-    return $ts > 0 && ($ts > $end || mel_fw_r() < 25);
+    return $ts > 0 && ($ts > $end || mel_fw_r() < MEL_FW_MARK_NEWER_R);
 }
 
 // uid in watched_files.txt (marked as watched).
