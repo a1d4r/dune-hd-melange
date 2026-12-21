@@ -907,14 +907,26 @@ function mel_ts_pick($files, $r, $s, $e, $one_season = false, $n = 0, $counts = 
     foreach ($by_name as $k)
     {
         if ($size > 0 && $files[$k]['size'] == $size)
+        {
+            if ($r2 > 0 && in_array($k, $eps, true))
+                $through = $r2;
             return array($k, 'name and size');
+        }
     }
     if (count($by_name) === 1)
+    {
+        if ($r2 > 0 && in_array($by_name[0], $eps, true))
+            $through = $r2;
         return array($by_name[0], 'name');
+    }
     if ($e > 0)
     {
         if ($by_name)
+        {
+            if ($r2 > 0 && in_array($by_name[0], $eps, true))
+                $through = $r2;
             return array($by_name[0], 'name and episode');
+        }
         if ($eps)
         {
             $through = $r2;
