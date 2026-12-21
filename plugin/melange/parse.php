@@ -1209,7 +1209,7 @@ function mel_row_services($r)
 }
 
 // Row $r for the automatic choice of main Debrid $main: a list rebuilt from its rows after another sort or the main
-// Debrid of its menu (mel_list_state with $auto: mel_gc_sort, mel_gc_main), and a start from a list or play_action when
+// Debrid of its menu (mel_list_rebuild: mel_gc_sort, mel_gc_main), and a start from a list or play_action when
 // the main one of the page changed since the list (mel_play_pick: mel_play, mel_gc_input). A file of several releases
 // (mel_twin_row): its release of mel_twin_best ($main) on top (mel_row_release), then the copy of mel_copy_pick
 // (mel_row_pick) as at the parse; a row of one release - its copy as mel_row_pick. The other releases stay in
