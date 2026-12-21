@@ -633,16 +633,10 @@ function mel_dl_row($q)
         if (!is_string($s))
         {
             if (isset($on[$s['key']]))
-                $list[] = $s;
+                $list[] = array('row' => $s);
         }
-        else if ($s === '@continue' && mel_cp_items(array($q['tab']), 1))
-            $list[] = 'continue';
-        else if ($s === '@mylist' && mel_mlv_list_cells(array($q['tab']), 1))
-            $list[] = 'list';
-        else if ($s === '@disk' && mel_disk_titles($q['tab']))
-            $list[] = MEL_CV_URL;
-        else if ($s === '@torrserver' && mel_tsr_shown_tiles())
-            $list[] = MEL_TSL_URL;
+        else if (mel_catv_own_shown($s, $q['tab']))
+            $list[] = array('own' => $s);
     }
     if (!isset($list[$n - 1]))
     {
@@ -650,28 +644,22 @@ function mel_dl_row($q)
         return null;
     }
     $s = $list[$n - 1];
-    // "На TorrServer": the section, one of both tabs; its screen reads the list (mel_tsl_view).
-    if ($s === MEL_TSL_URL)
+    if (isset($s['row']))
     {
-        mel_log("open: row {$q['tab']} #$n: " . MEL_TSL_URL);
-        return mel_catv_open_act(MEL_TSL_URL, mel_tr(mel_catv_lang(), 'tsl_title'));
+        $rid = mel_catv_rid($s['row']);
+        mel_log("open: row {$q['tab']} #$n: $rid");
+        return mel_catv_all_open("cat_grid:$rid");
     }
-    // "На диске": «Коллекция» of the type of the tab.
-    if ($s === MEL_CV_URL)
+    $name = $s['own'];
+    // "На диске": mel_cv_open logs its screen - the line of the row before it, as before.
+    if ($name === '@disk')
     {
         mel_log("open: row {$q['tab']} #$n: " . MEL_CV_URL);
-        return mel_cv_open('', $q['tab']);
+        return mel_catv_own_open($name, $q['tab']);
     }
-    if (is_string($s))
-    {
-        $kinds = mel_mlv_kinds();
-        $url = $kinds[$s]['url'] . ':' . $q['tab'];
-        mel_log("open: row {$q['tab']} #$n: $url");
-        return mel_catv_open_act($url, mel_tr(mel_catv_lang(), $kinds[$s]['tr']));
-    }
-    $rid = mel_catv_rid($s);
-    mel_log("open: row {$q['tab']} #$n: $rid");
-    return mel_catv_all_open("cat_grid:$rid");
+    $a = mel_catv_own_open($name, $q['tab']);
+    mel_log("open: row {$q['tab']} #$n: " . $a[GuiAction::data][PluginOpenFolderActionData::media_url]);
+    return $a;
 }
 
 // to=group: the grid of group grp (MEL_CATV_FGRP<id>), as ENTER on its tile "Show all" of the tab opens it

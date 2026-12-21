@@ -2372,27 +2372,6 @@ function mel_open_list($st)
 
 // --- Texts, actions and dialogs.
 
-// Texts of translations/ for our own dialogs (%tr% there is not proven):
-// ru or English.
-function mel_tr($lang, $key, $ep = '')
-{
-    static $t = array();
-    $file = $lang === 'ru' ? 'russian' : 'english';
-    if (!isset($t[$file]))
-    {
-        $t[$file] = array();
-        $path = dirname(__FILE__) . "/translations/dune_language_$file.txt";
-        foreach (is_file($path) ? file($path) : array() as $line)
-        {
-            // Digits too: the genres of TMDB by id, pick_g_878 (view_pick.php).
-            if (preg_match('/^([a-z0-9_]+) = (.*)$/', rtrim($line, "\r\n"), $m))
-                $t[$file][$m[1]] = $m[2];
-        }
-    }
-    $s = isset($t[$file][$key]) ? $t[$file][$key] : $key;
-    return $ep !== '' ? str_replace('{ep}', $ep, $s) : trim(str_replace(array(' {ep}', '{ep}'), '', $s));
-}
-
 // The text of the field "Сверка" of a row of the tier: its reason $why (mel_tier_why) for a
 // series ($series) or a film, in the language $lang. The years when the server gave both
 // (the years of a series as "2022–2024"); "date" and "dub" by the series too; "part" with the title of
