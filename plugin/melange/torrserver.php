@@ -636,6 +636,8 @@ function mel_ts_flat_over($path, $s, $e, $counts, $high, $nums, $force = false)
 // A folder of the card's season $s (mel_ts_dir_season) whose numbers start at the
 // first number through the seasons of the meta is numbered through as well (R2s):
 // "Show S2/Show - 25..48", 2x24, S2E11 -> "Show - 35", with the same $through.
+// Its file of the number $e stays the episode when the number through is not in it
+// ("Show S2 Part 2/Show - 13..24", 12/24, S2E13 -> "Show - 13").
 // $name_through: the add-on named the file of that through number (mel_ts_pick),
 // so the folder is numbered through for this start (mel_ts_flat_over).
 // A file with no season in a flat folder that is an extra (mel_ts_ep_extra) is
@@ -694,7 +696,7 @@ function mel_ts_ep_files($files, $s, $e, $counts = array(), $pair_s = 0, &$throu
             $named[] = $k;
         else if (mel_ts_dir_season($path, $s))
         {
-            if (!$r2s)
+            if (!$r2s || !isset($nums[$d][$abs]))
             {
                 $dir[] = $k;
                 $season_dirs[mel_ts_dirname($path)] = true;
