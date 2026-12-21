@@ -122,7 +122,8 @@ function mel_ts_dirname($path)
 //     season $s (1: max number > the count; 2: and the folder has the number through the seasons of the meta;
 //     3: as 2, and that number is the file of the episode);
 // r3: the file named by AIOStreams with no number of the meta ($n 0) only if it names no other episode (1: by
-//     mel_ts_name_ok and the folder as r1; 2: only a mark of another season or episode in the name, or the folder as r1).
+//     mel_ts_name_ok and the folder as r1; 2: only a mark of another season or episode in the name, or the folder as r1;
+//     3: only the card's episode by a number with no season in the folder of another season, as r1).
 defined('MEL_TS_RULES') || define('MEL_TS_RULES', '');
 
 /**
@@ -724,6 +725,9 @@ function mel_ts_r3_ok($files, $k, $s, $e, $alt = -1)
 {
     $path = $files[$k]['path'];
     $ep = mel_ts_ep_any($path);
+    // 3: only a number with no season, the card's episode, in the folder of another season (as r1).
+    if (mel_ts_rule('r3') === 3 && (!$ep || $ep[0] !== null || $ep[1] !== $e))
+        return true;
     if ($ep && $ep[0] !== null)
         return $ep[0] === $s && $ep[1] === $e;
     if ($ep && $ep[1] !== $e && mel_ts_rule('r3') === 1)
