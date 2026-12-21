@@ -94,14 +94,14 @@ if (!defined('MEL_CPM_RATE_N'))
 if (!defined('MEL_CPM_RATE_S'))
     define('MEL_CPM_RATE_S', 60.0);
 
-// The names of the rows of Melange of the main screen (MelCpm::$rows; mel_catv_main_view): "Continue", "Мой список",
-// "На TorrServer", "На диске".
+// The names of the rows of Melange of the main screen (MelCpm::$rows; mel_catv_main_view), in the order of
+// mel_cat_pseudo (common.php): "Continue", "Мой список", "На диске", "На TorrServer".
 /**
  * @return list<string>
  */
 function mel_cpm_row_names()
 {
-    return array('@continue', '@mylist', '@torrserver', '@disk');
+    return array_keys(mel_cat_pseudo());
 }
 
 class MelCpm
@@ -112,7 +112,7 @@ class MelCpm
     /** @var string */
     public static $sig = '';
     // The tiles of the rows of Melange of the main screen built last (mel_catv_main_view), by the name of the row
-    // (mel_cat_pseudo: '@continue', '@mylist', '@torrserver', '@disk'), in its order: those of a pair with no tile of a
+    // (mel_cat_pseudo: '@continue', '@mylist', '@disk', '@torrserver'), in its order: those of a pair with no tile of a
     // row in memory and none here, array(type, IMDb, TMDB); for the step (a tick computes those of "Continue" on the
     // spot, mel_pg_tick). Not of the tab "TV". A row not shown: none.
     /** @var array<string, list<array{string, string, string}>> */

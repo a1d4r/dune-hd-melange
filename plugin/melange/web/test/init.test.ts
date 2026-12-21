@@ -162,6 +162,20 @@ describe("nothing without #init or fetch", () => {
   test("no #init", () => untouched((doc) => doc.getElementById(ID.init)!.remove()));
   test("#init not JSON", () => untouched((doc) => (doc.getElementById(ID.init)!.textContent = "{")));
   test("#init without i18n", () => untouched((doc) => (doc.getElementById(ID.init)!.textContent = '{"jacredDefault":"jacred.kompotik.com"}')));
+  test.each([
+    ["without own", (json: Record<string, unknown>) => delete json.own],
+    ["own not an array", (json: Record<string, unknown>) => (json.own = {})],
+    ["own empty", (json: Record<string, unknown>) => (json.own = [])],
+    ["own row without text", (json: Record<string, unknown>) => (json.own = [{ name: "@continue", on: true }])],
+    ["own row with on not a boolean", (json: Record<string, unknown>) => (json.own = [{ name: "@continue", on: "yes", text: "x" }])],
+  ])("#init %s", (_name, edit) =>
+    untouched((doc) => {
+      const el = doc.getElementById(ID.init)!;
+      const json = JSON.parse(el.textContent || "") as Record<string, unknown>;
+      edit(json);
+      el.textContent = JSON.stringify(json);
+    }),
+  );
 
   test("no fetch: the page is set up, but no check and no save by the script", async () => {
     const page = open("filled", { before: () => setGlobal("fetch", undefined) });

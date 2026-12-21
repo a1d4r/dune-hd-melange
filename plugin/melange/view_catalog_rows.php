@@ -397,7 +397,7 @@ function mel_catv_rows_menu_items($hid, $tab, $from, $lang)
     $copy = mel_cat_manifest_copy();
     $any = false;
     // "Продолжить", "Избранное", "На диске", "На TorrServer": their items of "Group order".
-    $by_rid = array(MEL_CP_RID => '@continue', MEL_ML_RID => '@mylist', MEL_DISK_RID => '@disk', MEL_TSL_RID => '@torrserver');
+    $by_rid = array_flip(mel_catv_own_rids());
     $sel = isset($by_rid[$rid]) ? $by_rid[$rid] : null;
     foreach ($copy['rows'] as $r)
     {

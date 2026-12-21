@@ -113,6 +113,12 @@ describe.each([...FIXTURES])("%s", (name) => {
     expect(Object.keys(page.init.i18n).sort()).toEqual([...TEXT_KEYS].sort());
     for (const key of TEXT_KEYS) expect(typeof page.init.i18n[key] === "string" && page.init.i18n[key] !== "").toBe(true);
     expect(page.init.jacredDefault).toBe("jacred.kompotik.com");
+    // The rows of Melange (#init.own): a non-empty list of {name: string, on: boolean, text: string}.
+    expect(Array.isArray(page.init.own) && page.init.own.length > 0).toBe(true);
+    for (const row of page.init.own) {
+      expect(Object.keys(row).sort()).toEqual(["name", "on", "text"]);
+      expect([typeof row.name, typeof row.on, typeof row.text]).toEqual(["string", "boolean", "string"]);
+    }
     // The template for a new config of each mode.
     const tplNew = page.init.tplNew as Record<string, unknown>;
     expect([Object.keys(tplNew), typeof tplNew[VALUE.debrid], typeof tplNew[VALUE.p2p]]).toEqual([[VALUE.debrid, VALUE.p2p], "string", "string"]);
