@@ -1550,7 +1550,7 @@ function mel_refresh($in)
     }
     $cur = mel_gc_row_now($st, isset($in->parent_sel_state) ? $in->parent_sel_state : null);
     return mel_relist_screen($st, $st['s'], $st['e'], $cur, 'refresh: ' . mel_ep_tag($st), true,
-        mel_tr(mel_st_lang($st), 'refresh_failed'), 1);
+        mel_tr(mel_st_lang($st), 'refresh_failed'), 1, $st['sort'], $st['sort_rev']);
 }
 
 // --- "Choose episode" in MENU of an episode list (0.28.0): the shell's own
@@ -1719,14 +1719,18 @@ function mel_app_chooser($uri, $err)
 // the tier only: a list of it, unfolded). -> array('error' => key, 'detail' => text,
 // maybe 'errors') of mel_fetch or array('st' => new state, 'sel' => row (-1 none), 'by' =>
 // why that row). A card of no IMDb and no TMDB (Lampac only, mel_rel_id): err_no_imdb_rel, no request.
+// $sort, $rev: the sort of the new list; null $sort - of the settings (a new list), else kept (mel_refresh: the sort
+// of $st, the cursor by the rows already in it).
 /**
  * @param MelState $st
  * @param int $s
  * @param int $e
  * @param string $hash
+ * @param string|null $sort
+ * @param bool $rev
  * @return array{error: string, detail: string, errors?: MelErrors}|array{st: MelState, sel: int, by: string}
  */
-function mel_relist($st, $s, $e, $hash)
+function mel_relist($st, $s, $e, $hash, $sort = null, $rev = false)
 {
     $mv = $st['movie'];
     if (mel_rel_id($mv) === '')
@@ -1746,7 +1750,7 @@ function mel_relist($st, $s, $e, $hash)
     $rows = mel_carry_tracks($res['rows'], $st['rows']);
     if (MEL_JACRED)
         $rows = mel_jacred($rows, $mv, $s, $e);
-    $ns = mel_list_state($mv, $s, $e, $rows, $st['lang'], $res['errors']);
+    $ns = mel_list_state($mv, $s, $e, $rows, $st['lang'], $res['errors'], $sort, $rev);
     list($ws, $we, $wn) = mel_ep_want($mv, $s, $e);
     list($sel, $by) = mel_release_row($ns['rows'], $hash, $ws, $we, $wn);
     return array('st' => mel_gc_put_cursor($ns, $sel, $st), 'sel' => $sel, 'by' => $by);
@@ -1855,6 +1859,7 @@ function mel_relist_dialog($title, $lang, $res)
 // on the release of row $cur) replaces the screen and $erase screens over it
 // (mel_replace_act); an error: dialog $title, the screen and the state kept.
 // $tag starts the log lines; $log_old: they show the old rows and row too.
+// $sort, $rev: the sort of the new list, as mel_relist (null $sort: of the settings).
 /**
  * @param MelState $st
  * @param int $s
@@ -1864,18 +1869,21 @@ function mel_relist_dialog($title, $lang, $res)
  * @param bool $log_old
  * @param string $title
  * @param int $erase
+ * @param string|null $sort
+ * @param bool $rev
  * @return MelAction
  */
-function mel_relist_screen($st, $s, $e, $cur, $tag, $log_old, $title, $erase)
+function mel_relist_screen($st, $s, $e, $cur, $tag, $log_old, $title, $erase, $sort = null, $rev = false)
 {
     // An empty list (mel_gc_src): no release to keep.
-    $r = mel_relist($st, $s, $e, isset($st['rows'][$cur]) ? mel_row_rel($st['rows'][$cur]) : '');
+    $r = mel_relist($st, $s, $e, isset($st['rows'][$cur]) ? mel_row_rel($st['rows'][$cur]) : '', $sort, $rev);
     if (isset($r['error']))
     {
         mel_log(sprintf('%s failed: %s, %.2f s, the screen kept', $tag, $r['error'], microtime(true) - Mel::$t0));
         return mel_relist_dialog($title, mel_st_lang($st), $r);
     }
     $ns = $r['st'];
+    $ns = mel_list_lp_keep($ns, $st);
     mel_log(sprintf('%s, screen replaced, %s rows, row %s (%s), %.2f s', $tag,
         ($log_old ? count($st['rows']) . ' -> ' : '') . count($ns['rows']), ($log_old ? "$cur -> " : '') . $r['sel'], $r['by'],
         microtime(true) - Mel::$t0));
