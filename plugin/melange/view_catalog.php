@@ -1229,6 +1229,17 @@ function mel_catv_own_row($tab, $lang, $items, $rid, $name, $show_all)
     return $defs;
 }
 
+// The rid of each row of Melange of the catalog by its name (mel_cat_pseudo): the keys of the map of the POP UP on the
+// header of the row (mel_catv_rows_menu_items of view_catalog_rows.php).
+/**
+ * @return array<string, string>
+ */
+function mel_catv_own_rids()
+{
+    return array('@continue' => MEL_CP_RID, '@mylist' => MEL_ML_RID, '@disk' => MEL_DISK_RID,
+        '@torrserver' => MEL_TSL_RID);
+}
+
 // The rows of Melange $names shown on tab $tab ('' both types: the tab "TV") in language $lang, by their names
 // (mel_cat_pseudo: '@continue', '@mylist', '@disk', '@torrserver') and in their order (mel_cat_slot_names), ready at
 // once, no request here (their builders). $from: the screen the section "На TorrServer" opens over; of its row the known
@@ -1262,6 +1273,30 @@ function mel_catv_own_defs($tab, $lang, $names, $from, &$tiles = null, &$miss = 
     if (in_array('@torrserver', $names, true))
         $own['@torrserver'] = mel_tsr_row_defs($tab, $lang, $from, $miss['@torrserver']);
     return $own;
+}
+
+// The screen of row $name of Melange of tab $tab by its "Show all" link (mel_dl_row of deep_link.php): "Continue" when it
+// has tiles of the tab (mel_cp_items), "Мой список" when the list has titles of it (mel_mlv_list_cells), "На диске" when
+// the library has titles of it («Коллекция» with the type of the tab picked, mel_cv_open), "На TorrServer" when its copy
+// has torrents and not «Без торрентов» (the section, as ENTER on its title); null: the row is not on the screen.
+/**
+ * @param string $name
+ * @param string $tab
+ * @return MelAction|null
+ */
+function mel_catv_own_open($name, $tab)
+{
+    if ($name === '@continue')
+        return mel_cp_items(array($tab), 1) ? mel_catv_open_act(MEL_MLV_CONT . ':' . $tab,
+            mel_tr(mel_catv_lang(), 'cp_row_continue')) : null;
+    if ($name === '@mylist')
+        return mel_mlv_list_cells(array($tab), 1) ? mel_catv_open_act(MEL_MLV_LIST . ':' . $tab,
+            mel_tr(mel_catv_lang(), 'ml_title')) : null;
+    if ($name === '@disk')
+        return mel_disk_titles($tab) ? mel_cv_open('', $tab) : null;
+    if ($name === '@torrserver')
+        return mel_tsr_shown_tiles() ? mel_catv_open_act(MEL_TSL_URL, mel_tr(mel_catv_lang(), 'tsl_title')) : null;
+    return null;
 }
 
 // --- r25: rows the shell asks for (get_folder_rows).
