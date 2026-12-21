@@ -96,7 +96,7 @@ define('MEL_LP_TRACKS_MAX', 30);
 // Episodes of a season of a balancer kept, at most (a long anime has some hundreds).
 define('MEL_LP_EPS_MAX', 2000);
 // Characters of the episodes there are (mel_lp_ranges), its "…" included: "нет S12E10, есть " and
-// they fit a label of a dialog (MEL_ERROR_LABEL of main.php, 48), with the name of a balancer a
+// they fit a label of a dialog (MEL_ERROR_LABEL of errors.php, 48), with the name of a balancer a
 // line of the window of the reasons (MEL_ROW_LINE, 68).
 define('MEL_LP_RANGES_LEN', 30);
 // The reasons of mel_lp_why_log: characters of a detail kept, codes with details and balancers in all at most.

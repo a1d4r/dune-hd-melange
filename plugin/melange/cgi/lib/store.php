@@ -190,6 +190,8 @@ function mel_cgi_clear_aio_fail($dir)
 // of before (mel_cgi_clear_aio_fail) before the write.
 function mel_cgi_store($dir, $data)
 {
+    // The raw keys of the file (https_proxy of the Realtek proxy): kept as stored (common.php).
+    $data = mel_settings_raw_keep($dir, $data);
     $json = mel_settings_json(array_merge(array_intersect_key(mel_settings_parse(array()), $data), $data));
     if ($json === '')
         return 'json_encode failed';

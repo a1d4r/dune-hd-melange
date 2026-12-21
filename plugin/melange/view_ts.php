@@ -393,7 +393,7 @@ function mel_tsl_enter($id, $from)
     if ($kind === 'none')
         return mel_ts_fail(mel_catv_lang(), 'ts_err_no_video');
     if ($kind === 'pack' && $files !== null)
-        return mel_tsf_open($hash, $files);
+        return mel_tsf_open($hash, $files, $e);
     // The entry of the section: the pack kept of a card of the same hash would give the run its own (mel_tsl_tick).
     if (mel_tsf_card_of($hash) !== null)
         MelTsf::$card = null;
@@ -454,8 +454,9 @@ function mel_tsl_rem_ask($hash, $from)
         mel_tr($lang, 'ts_cancel') => mel_close_and(null)));
 }
 
-// cat_tsl_rem of torrent $hash of screen $from (the dialog closed): "rem" (mel_tsl_rem: out of the copy of the row too).
-// An error: a window of why, the list and the row as they were. Removed from a tile of the row (a main screen, "TV"):
+// cat_tsl_rem of torrent $hash of screen $from (the dialog closed): "rem" (mel_tsl_rem), its tile out of the copy of the
+// row of the catalog too (mel_tsr_drop). An error: a window of why, the list and the row as they were. Removed from a
+// tile of the row (a main screen, "TV"):
 // the screens anew (mel_tsl_anew: its tile out). Removed in the section: the lines of the list in memory less it, in
 // place (plugin_update_folder, as the shell does on its lists of files, movies/movie_files_screen.php), the cursor on the
 // line after it (its index of mel_tsl_rem; the last one: the new last; none left: the hint) - not the list read anew: it
@@ -472,9 +473,10 @@ function mel_tsl_rem_act($hash, $from)
     if (!mel_tsl_is_hash($hash))
         return null;
     $lang = mel_catv_lang();
-    list($key, , $i, $dropped, $code) = mel_tsl_rem($hash);
+    list($key, , $i, $code) = mel_tsl_rem($hash);
     if ($key !== '')
         return mel_tsl_rem_fail($lang, $key, $code);
+    $dropped = mel_tsr_drop($hash);
     if ($from !== MEL_TSL_URL)
     {
         mel_log("ts row: rem $hash: the screens anew");

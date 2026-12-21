@@ -59,9 +59,10 @@ define('MEL_CPM_MIN_S', 0.5);
 // the title (a meta the server has not kept takes 0.2-1.9 s): no pause, the title not marked or kept, asked at the
 // next step; so is a timeout of no connection in it (curl 28: its connect is the rest too, mel_cat_req).
 define('MEL_CPM_SHORT_S', 1.0);
-// r25: the tick (mel_pg_tick, links.php) - the pair and the meta - within this many s from its start (a key pressed
-// waits for it); the pair in it too, its timeout the whole s of it.
-define('MEL_CPM_TICK_S', 1.5);
+// r25: the tick of a screen of rows (mel_pg_tick, links.php; mel_mlv_tick, view_my_list.php) - the pairs, the meta, the
+// row "На TorrServer", the library - within this many s from its start (a key pressed waits for it); the pair in it too,
+// its timeout the whole s of it.
+define('MEL_PG_TICK_S', 1.5);
 // The tiles of the screen "Продолжить" or "Мой список" the ticks of a main screen ask after those of the rows, at most
 // (the screen built again gives the next ones; its own ticks ask all of its tiles, view_my_list.php).
 define('MEL_CPM_MORE', 40);
@@ -93,14 +94,14 @@ if (!defined('MEL_CPM_RATE_N'))
 if (!defined('MEL_CPM_RATE_S'))
     define('MEL_CPM_RATE_S', 60.0);
 
-// The names of the rows of Melange of the main screen (MelCpm::$rows; mel_catv_main_view): "Continue", "Мой список",
-// "На TorrServer", "На диске".
+// The names of the rows of Melange of the main screen (MelCpm::$rows; mel_catv_main_view), in the order of
+// mel_cat_pseudo (common.php): "Continue", "Мой список", "На диске", "На TorrServer".
 /**
  * @return list<string>
  */
 function mel_cpm_row_names()
 {
-    return array('@continue', '@mylist', '@torrserver', '@disk');
+    return array_keys(mel_cat_pseudo());
 }
 
 class MelCpm
@@ -111,7 +112,7 @@ class MelCpm
     /** @var string */
     public static $sig = '';
     // The tiles of the rows of Melange of the main screen built last (mel_catv_main_view), by the name of the row
-    // (mel_cat_pseudo: '@continue', '@mylist', '@torrserver', '@disk'), in its order: those of a pair with no tile of a
+    // (mel_cat_pseudo: '@continue', '@mylist', '@disk', '@torrserver'), in its order: those of a pair with no tile of a
     // row in memory and none here, array(type, IMDb, TMDB); for the step (a tick computes those of "Continue" on the
     // spot, mel_pg_tick). Not of the tab "TV". A row not shown: none.
     /** @var array<string, list<array{string, string, string}>> */

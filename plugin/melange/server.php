@@ -86,8 +86,9 @@ function mel_srv_panel($st, $i)
     foreach ($servers as $k => $s)
         $items[] = array('id' => "srv_$k", 'label' => $s['name'], 'icon' => 'k_icon_server',
             'act' => mel_gc_act('gc_push', $st['rid'], array('i' => strval($i), 'k' => strval($k))));
-    return array('title' => mel_tr($st['lang'], 'srv_menu'), 'groups' => array($items),
-        'cur' => 'srv_' . mel_srv_default($servers, $st['rows'][$i]), 'note' => mel_tr($st['lang'], 'srv_note'));
+    $lang = mel_st_lang($st);
+    return array('title' => mel_tr($lang, 'srv_menu'), 'groups' => array($items),
+        'cur' => 'srv_' . mel_srv_default($servers, $st['rows'][$i]), 'note' => mel_tr($lang, 'srv_note'));
 }
 
 // Text of a reply for the dialog and the log: printable, short.
@@ -570,8 +571,9 @@ function mel_srv_lp_panel($st, $i)
     }
     if (!$items)
         return null;
-    return array('title' => mel_tr($st['lang'], 'srv_menu'), 'groups' => array($items),
-        'note' => mel_tr($st['lang'], 'srv_note'));
+    $lang = mel_st_lang($st);
+    return array('title' => mel_tr($lang, 'srv_menu'), 'groups' => array($items),
+        'note' => mel_tr($lang, 'srv_note'));
 }
 
 // lp_push of row i of the live online list $st to the MeTube server k (mel_lpv_input has checked the list) -> a dialog:
@@ -599,7 +601,7 @@ function mel_srv_lp_push($in, $st)
     if ($win)
         return $win;
     $srv = $servers[$k];
-    $lang = $st['lang'];
+    $lang = mel_st_lang($st);
     list($link, $from) = mel_srv_lp_link($r);
     if ($link === '')
         return mel_lpv_failed($lang, $r, 'no_link', '');
@@ -631,10 +633,10 @@ function mel_srv_push($in)
     }
     $st = Mel::$state;
     if (Mel::$settings['no_torrents'])
-        return mel_torrents_off($st['lang']);
+        return mel_torrents_off(mel_st_lang($st));
     $row = $st['rows'][$i];
     $srv = $servers[$k];
-    $lang = $st['lang'];
+    $lang = mel_st_lang($st);
     // Not its address: the log is for others to read. No tags of a Synology: they are not sent.
     $tag = mel_ep_tag($st) . ", row $i, hash {$row['hash']}, server $k" . ($srv['type'] === 'tr' ? ' (Transmission)' : ($srv['type'] === 'syn' ? ' (Synology)' : '')) .
         ($srv['category'] !== '' ? ", category {$srv['category']}" : '') .

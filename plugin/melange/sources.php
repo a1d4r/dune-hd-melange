@@ -255,6 +255,22 @@ function mel_src_watch_pick($in, $lang)
         array('error' => 'src_changed', 'detail' => '')));
 }
 
+// The optional profile of "Смотреть из…" of input $in (p, n; mel_src_watch_pick): -> array(the id ('' none: the record's or
+// the main one), stop - the action of the input is $act and is to be returned, $act: its dialog for a profile gone or not
+// ready, or null - nothing).
+/**
+ * @param stdClass $in
+ * @param string $lang
+ * @return array{string, bool, MelAction|null}
+ */
+function mel_src_watch_opt($in, $lang)
+{
+    if (mel_catv_in($in, 'p') === '')
+        return array('', false, null);
+    list($src, $err) = mel_src_watch_pick($in, $lang);
+    return $src === '' || $err ? array('', true, $err) : array($src, false, null);
+}
+
 // The dialog of a source that failed (mel_gc_src): $title, the error, its detail, Close. With the reasons of the error
 // streams (owner 27.11.2026): one - it is the text; two and more with $more (the action of
 // "Ошибки аддонов": the panel of them over the list under the window, mel_gc_errs) - the error, Close and that button
@@ -308,7 +324,8 @@ function mel_gc_errs($in)
         return null;
     }
     list($scr) = mel_gc_scr_live($st, isset($in->parent_sel_state) ? $in->parent_sel_state : null);
-    return mel_kp_open($scr, mel_errors_panel(mel_tr($st['lang'], 'errors_menu'), $st['lang'], $st['src_errors']));
+    $lang = mel_st_lang($st);
+    return mel_kp_open($scr, mel_errors_panel(mel_tr($lang, 'errors_menu'), $lang, $st['src_errors']));
 }
 
 // The item "Источник" of "Действия" of live list $st with its submenu (mel_src_item): the sources of its title - of
@@ -324,7 +341,7 @@ function mel_gc_src_sub($st)
 {
     $lp = mel_rel_id($st['movie']) === '' ? true :
         ($st['movie']['series'] && !mel_lpv_ep_on($st['s'], $st['e']) ? false : null);
-    return mel_src_item($st['lang'], 'gc_src', array('rid' => $st['rid']), mel_src_now($st), $lp);
+    return mel_src_item(mel_st_lang($st), 'gc_src', array('rid' => $st['rid']), mel_src_now($st), $lp);
 }
 
 // The action of gc_src_menu of live list $st, «Другой источник» of a window over it (mel_gc_src_menu); no submenu
@@ -393,7 +410,7 @@ function mel_gc_src($in)
         return null;
     }
     $name = isset($in->n) && is_string($in->n) ? $in->n : '';
-    $title = str_replace('{name}', $name, mel_tr($st['lang'], 'src_failed'));
+    $title = str_replace('{name}', $name, mel_tr(mel_st_lang($st), 'src_failed'));
     $s = Mel::$file;
     $k = $s ? mel_profile_index($s, $id) : -1;
     $now = $s ? mel_profile_index($s, mel_src_now($st)) : -1;
@@ -402,7 +419,7 @@ function mel_gc_src($in)
     if (!$s || $k < 0 || !mel_profile_ready($s['profiles'][$k]))
     {
         mel_log("$tag: no such profile ready, the screen kept");
-        return mel_gc_src_dialog($title, $st['lang'], array('error' => 'src_changed', 'detail' => ''));
+        return mel_gc_src_dialog($title, mel_st_lang($st), array('error' => 'src_changed', 'detail' => ''));
     }
     if ($id === mel_src_now($st))
     {
@@ -441,7 +458,7 @@ function mel_gc_src($in)
 // screen replaced, the cursor on the line a list opens on (another source sorts the releases its own way: the one under
 // the cursor would be lower), the group of the tier folded or not as on the screen (rows of the tier only: unfolded);
 // no streams - an empty list; an error - its dialog, the screen, the state and the settings
-// of the operation kept (mel_op_apply), the reasons of its error streams, when shown (mel_errors_shown), with the list
+// of the operation kept (mel_op_apply), the reasons of its error streams, when shown (its lines), with the list
 // (src_errors: of this error alone, those of one before gone) for $errs - the action of "Ошибки аддонов" of that
 // dialog (null: no such button; how many reasons make the button: mel_gc_src_dialog alone).
 /**
@@ -475,23 +492,23 @@ function mel_src_releases($st, $id, $tag, $title, $sel_state, $errs = null)
     else
     {
         $errors = isset($r['errors']) ? $r['errors'] : mel_no_errors();
-        if ($r['error'] === 'err_no_streams' && !$errors['lines'])
+        $key = mel_reply_key($r);
+        if ($key === 'err_no_streams')
             $r = array('st' => mel_gc_put_cursor(mel_list_state($st['movie'], $st['s'], $st['e'], array(), $st['lang'],
                 $errors), 0, null), 'sel' => 0, 'by' => 'no streams');
         else
         {
             mel_log(sprintf('%s failed: %s, %.2f s, the screen kept', $tag,
                 $r['error'] === 'err_no_streams' ? 'error streams only' : $r['error'], microtime(true) - Mel::$t0));
-            if ($r['error'] === 'err_no_streams')
-                $r['error'] = 'err_sources_failed';
+            $r['error'] = $key;
             mel_op_apply($old);
             if (Mel::$state)
             {
                 unset(Mel::$state['src_errors']);
-                if ($errs && mel_errors_shown($errors))
+                if ($errs && $errors['lines'])
                     Mel::$state['src_errors'] = $errors;
             }
-            return mel_gc_src_dialog($title, $st['lang'], $r, $errs);
+            return mel_gc_src_dialog($title, mel_st_lang($st), $r, $errs);
         }
     }
     $ns = $r['st'];

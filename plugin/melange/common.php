@@ -1123,11 +1123,10 @@ function mel_settings_parse($j)
 // with no key of it in cat_rows), tr (the key of its title). Their keys in cat_rows: <tab>/@<name> (shown, at its
 // place), <tab>/@<name>:off (hidden); mel_cat_tab_slots of catalog.php. Here: the settings page checks cat_rows
 // (mel_cat_rows_ok) without catalog.php. A new row goes here, and to the places that build or count the rows of a
-// screen by name: the main screen (mel_catv_main_view), the tab "TV" (tv_tab.php), the link of a row (mel_dl_row of
-// deep_link.php; else a row shown drops out of the count of to=row&n=), the lazy meta (MelCpm::$rows and
-// mel_cpm_build_titles of cp_meta.php), the tick (mel_pg_tick of links.php), POP UP on the header of the row
-// (mel_catv_rows_menu_items: the map rid => name of view_catalog_rows.php), "Group order" (mel_catv_lcfg_pseudo of
-// view_catalog_rows.php) and the settings page (OWN of web/src/rows.ts, its text in form.php and i18n.ts).
+// screen by name: mel_catv_own_defs with the rids of the rows and the opening of a row by its link (mel_catv_own_rids,
+// mel_catv_own_shown, mel_catv_own_open of view_catalog.php), the lazy meta (mel_cpm_build_titles of
+// cp_meta.php), the tick (mel_pg_tick of links.php) and the tiles of the tab "TV" (tv_tab.php:393: the three rows in
+// tv_tiles.json, not "@torrserver"). The lazy meta and the tick have their own logic for each row.
 /**
  * @return array<string, array{on: bool, tr: string}>
  */
@@ -1148,6 +1147,33 @@ function mel_cat_pseudo_key($k)
     if (!is_string($k) || !preg_match('~^(movie|series)/(@[a-z]+)(:off)?\z~', $k, $m) || !array_key_exists($m[2], mel_cat_pseudo()))
         return null;
     return array('tab' => $m[1], 'name' => $m[2], 'off' => isset($m[3]));
+}
+
+// Texts of translations/ for our own dialogs (%tr% there is not proven):
+// ru or English.
+/**
+ * @param string $lang
+ * @param string $key
+ * @param string $ep
+ * @return string
+ */
+function mel_tr($lang, $key, $ep = '')
+{
+    static $t = array();
+    $file = $lang === 'ru' ? 'russian' : 'english';
+    if (!isset($t[$file]))
+    {
+        $t[$file] = array();
+        $path = dirname(__FILE__) . "/translations/dune_language_$file.txt";
+        foreach (is_file($path) ? file($path) : array() as $line)
+        {
+            // Digits too: the genres of TMDB by id, pick_g_878 (view_pick.php).
+            if (preg_match('/^([a-z0-9_]+) = (.*)$/', rtrim($line, "\r\n"), $m))
+                $t[$file][$m[1]] = $m[2];
+        }
+    }
+    $s = isset($t[$file][$key]) ? $t[$file][$key] : $key;
+    return $ep !== '' ? str_replace('{ep}', $ep, $s) : trim(str_replace(array(' {ep}', '{ep}'), '', $s));
 }
 
 // cat_rows of settings.json or the form -> the rows chosen: keys of rows (mel_cat_row
@@ -1245,6 +1271,27 @@ function mel_settings_unread($f)
     if (filesize($f) > MEL_SETTINGS_MAX)
         return 'too big (' . filesize($f) . ' bytes)';
     return '';
+}
+
+// $data with the raw key of the existing settings.json $dir: https_proxy of the Realtek proxy (proxy.php; no field
+// on the page and not a key of mel_settings_parse) is kept as stored by a write of the page (mel_cgi_store) and of
+// the plugin (mel_settings_write); a key absent in the file is not added, a key already in $data stays. A key of a
+// removed feature (source_errors, cat_card, ts_markers) is not kept: a write keeps only the model and https_proxy.
+/**
+ * @param string $dir
+ * @param array<string, mixed> $data
+ * @return array<string, mixed>
+ */
+function mel_settings_raw_keep($dir, $data)
+{
+    $f = "$dir/" . MEL_SETTINGS_FILE;
+    clearstatcache();
+    if ($dir === '' || is_link($f) || !is_file($f) || array_key_exists('https_proxy', $data))
+        return $data;
+    $j = json_decode(strval(@file_get_contents($f, false, null, 0, MEL_SETTINGS_MAX)), true);
+    if (is_array($j) && array_key_exists('https_proxy', $j))
+        $data['https_proxy'] = $j['https_proxy'];
+    return $data;
 }
 
 // The JSON of settings.json v MEL_SETTINGS_V of $data (keys of

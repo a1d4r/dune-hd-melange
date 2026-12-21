@@ -364,7 +364,7 @@ parameters:
         # recent_action_params of a linked vod_play (mel_recent_params, main.php): what "Continue watching" brings back
         # to play_action, kept in the records of the history - its keys and values never change.
         MelRecentParams: 'array{handler_id: string, control_id: string, sup_id: string, movie_id: string, sup_data: string, wh_release: string, wh_mode: string, wh_prof: string}'
-        # Reasons of the error streams of a reply (mel_error_streams, main.php):
+        # Reasons of the error streams of a reply (mel_error_streams, errors.php):
         # different lines up to MEL_ERRORS_MAX, more: different ones past them; past: those counted in more by
         # mel_errors_add since (a line again not counted twice; a reply has none: its own past dropped).
         MelErrors: 'array{lines: list<string>, more: int, past?: array<string, bool>}'

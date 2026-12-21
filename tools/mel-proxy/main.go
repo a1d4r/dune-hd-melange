@@ -19,6 +19,7 @@ import (
 	"net"
 	"net/http"
 	"os"
+	"path/filepath"
 	"runtime"
 	"runtime/debug"
 	"strconv"
@@ -38,6 +39,7 @@ func main() {
 	allow := flag.String("allow", "real-debrid.com,tb-cdn.st,torbox.app", "hosts the links may point to, with their subdomains")
 	dns := flag.String("dns", "", "DNS server ip:53 (else /etc/resolv.conf)")
 	idle := flag.Duration("idle", 5*time.Minute, "exit after this long with no request")
+	kill := flag.Duration("kill", 24*time.Hour, "exit after this long since the last request (a hung request too)")
 	flag.Parse()
 	if *dns != "" {
 		if _, _, err := net.SplitHostPort(*dns); err != nil {
@@ -57,6 +59,11 @@ func main() {
 		logf("listen %s: %v", *listen, err)
 		os.Exit(1)
 	}
+	// The pid file for proxy.php (MEL_PX_PID): it stops a hung proxy (no /ping) that still holds the port before a new
+	// start. After net.Listen: a proxy that cannot bind must not overwrite the pid of the old one.
+	if path, err := writePID(*dir); err != nil {
+		logf("pid file %s: %v", path, err)
+	}
 	// The heap of Go grows to twice what is live (GOGC 100): up to ~100 MiB of RSS for the 48 MiB of read-ahead.
 	debug.SetMemoryLimit(memLimit)
 	p := &proxy{dir: *dir, allow: list, client: client, hosts: hosts, logf: logf, sizes: map[string]int64{},
@@ -68,8 +75,8 @@ func main() {
 	go func() {
 		tick := min(max(*idle/10, 100*time.Millisecond), 15*time.Second)
 		for range time.Tick(tick) {
-			if d := p.idleFor(); d >= *idle {
-				logf("idle %s: exit", d.Round(time.Second))
+			if why := p.exitAfter(*idle, *kill); why != "" {
+				logf("%s: exit", why)
 				os.Exit(0)
 			}
 		}
@@ -84,6 +91,13 @@ func orNone(s string) string {
 		return "none"
 	}
 	return s
+}
+
+// writePID: <dir>/proxy.pid (0600) with the pid of this process, the file proxy.php reads to stop a hung proxy
+// (MEL_PX_PID there).
+func writePID(dir string) (string, error) {
+	path := filepath.Join(dir, "proxy.pid")
+	return path, os.WriteFile(path, []byte(strconv.Itoa(os.Getpid())+"\n"), 0600)
 }
 
 // roots: what SSL_CERT_FILE is (the only roots of Go on GOOS=linux of an Android box).
