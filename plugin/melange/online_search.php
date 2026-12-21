@@ -373,6 +373,7 @@ function mel_lpv_wait_tick($run, $sec)
     if (!mel_lpv_run_list_kept($run))
     {
         mel_log("lampac: window {$run['sid']}: its list replaced, closed with no request");
+        mel_lpv_run_over($run);
         return mel_wait_end(mel_lpv_list_gone($run));
     }
     $base = Mel::$settings['lp'];
