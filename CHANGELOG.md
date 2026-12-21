@@ -4,7 +4,7 @@
 
 ## Unreleased
 - The POP UP menu of a release in the release list now has "Release files": it opens the files of that release with the focus on the file Melange picked for the episode. Only series releases that play via TorrServer have it.
-- Fixed: through TorrServer, Melange no longer starts an episode from a folder of another season. In a release without season folders, numbered from the start of the series, it now finds the episode by that number (S2E03 with 12 episodes a season is file 15).
+- Fixed: through TorrServer, Melange no longer starts an episode from a folder of another season. In a release without season folders, numbered from the start of the series, it now finds the episode by that number (S2E03 with 12 episodes a season is file 15). It does the same in a season folder numbered that way: in an S2 folder with files 25–48 and 24 episodes in season 1, S2E11 is file 35.
 - Fixed: on the Melange card of an anime that takes episodes from another IMDb title, a TorrServer release whose add-on does not name the file still opened the "Release files" screen if the file names include the resolution, such as `Show.S03E04.1080p.WEB-DL.mkv`. Now Melange finds the episode and starts it at once.
 - Fixed: in the error count of the list and in windows with addon error reasons, different reasons that begin the same way or differ only past the cut merged into one and were counted as one; now every different reason stays and is counted.
 - Fixed: when a reply had only addon errors, "Choose a release" (after a restart or for the next episode from the disk) and the return from Lampac online search to the releases showed "AIOStreams found no streams" instead of "Addons returned errors".
@@ -571,7 +571,7 @@ First public release. What it does:
 
 ## Не выпущено
 - В меню POP UP раздачи в списке раздач появился пункт «Файлы раздачи»: он открывает файлы этой раздачи с курсором на файле, который Melange выбрал для серии. Пункт есть только у раздач сериалов, которые играют через TorrServer.
-- Исправлено: через TorrServer Melange больше не включает серию из папки другого сезона. В раздаче без папок сезонов, где серии пронумерованы с начала сериала, он находит серию по этому номеру (S2E03 при 12 сериях в сезоне — файл 15).
+- Исправлено: через TorrServer Melange больше не включает серию из папки другого сезона. В раздаче без папок сезонов, где серии пронумерованы с начала сериала, он находит серию по этому номеру (S2E03 при 12 сериях в сезоне — файл 15). То же в папке сезона с такой нумерацией: в папке S2 с файлами 25–48 при 24 сериях в первом сезоне S2E11 — файл 35.
 - Исправлено: в карточке Melange у аниме, где серии взяты из другого IMDb-тайтла, раздача через TorrServer без имени файла от аддона всё равно открывала экран «Файлы раздачи», если в именах файлов указано разрешение, например `Show.S03E04.1080p.WEB-DL.mkv`. Теперь Melange находит серию и сразу её включает.
 - Исправлено: в счётчике ошибок списка и в окнах с причинами ошибок аддонов разные причины, которые начинаются одинаково или различаются только после обрезки, сливались в одну и считались одной; теперь каждая разная причина остаётся и считается.
 - Исправлено: если в ответе были одни ошибки аддонов, «Выбрать раздачу» (после перезапуска или для следующей серии с диска) и возврат из онлайн-поиска Lampac к раздачам показывали «AIOStreams не нашёл потоков» вместо «Аддоны вернули ошибки».
