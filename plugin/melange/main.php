@@ -967,8 +967,8 @@ function mel_settings_load()
 }
 
 // Settings $o of an operation (mel_op_settings) in use: Mel::$settings and the auth of its Lampac (MelLp::$auth -
-// lampac.php has no settings, its requests take it: mel_lp_send). The one writer of both: the load, another pair
-// (mel_op_use), a rollback to the settings of before.
+// lampac.php has no settings, its requests take it: mel_lp_send). The writers of both: the load (mel_settings_load)
+// and another pair (mel_op_use).
 /**
  * @param MelOpSettings $o
  * @return void

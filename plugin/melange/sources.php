@@ -484,7 +484,6 @@ function mel_src_releases($st, $id, $tag, $title, $sel_state, $errs = null)
     }
     // The online list: the cursor of the releases, not of its rows.
     $cur = mel_gc_row_now($st, empty($st['lp_on']) ? $sel_state : null);
-    $old = Mel::$settings;
     mel_op_use($id, $st['lp_prof']);
     $r = mel_relist($st, $st['s'], $st['e'], '');
     if (!isset($r['error']))
@@ -501,7 +500,7 @@ function mel_src_releases($st, $id, $tag, $title, $sel_state, $errs = null)
             mel_log(sprintf('%s failed: %s, %.2f s, the screen kept', $tag,
                 $r['error'] === 'err_no_streams' ? 'error streams only' : $r['error'], microtime(true) - Mel::$t0));
             $r['error'] = $key;
-            mel_op_apply($old);
+            mel_op_use($st['prof'], $st['lp_prof']);
             if (Mel::$state)
             {
                 unset(Mel::$state['src_errors']);
@@ -534,11 +533,10 @@ function mel_src_releases($st, $id, $tag, $title, $sel_state, $errs = null)
  */
 function mel_src_lampac($st, $id, $tag, $scr = null, $retry = null)
 {
-    $old = Mel::$settings;
     mel_op_use($st['prof'], $id);
     if (!mel_lpv_on($st['movie'], $st['s'], $st['e']))
     {
-        mel_op_apply($old);
+        mel_op_use($st['prof'], $st['lp_prof']);
         mel_log("$tag: no online list of this, nothing");
         return null;
     }
