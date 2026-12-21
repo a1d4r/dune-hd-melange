@@ -297,13 +297,26 @@ function mel_mkv_read($url, $ep, $auth)
     return $sec;
 }
 
+// The file name $file says a container the head of the file is not read for:
+// a known video extension other than Matroska (.mkv, .webm). A name without
+// one ('' too, a folder or a release) stays read as before.
+/**
+ * @param string $file
+ * @return bool
+ */
+function mel_seg_not_mkv($file)
+{
+    return $file !== '' && preg_match('/\.(?!mkv$|webm$)(?:' . MEL_VIDEO_EXT . ')$/iD', $file) === 1;
+}
+
 // Markers of episode $s/$e of IMDb id $imdb, the file $dur s long (0:
 // unknown, then not sent) from the server of the streams -> the list (with
 // markers_exact of the settings only those matched to the file), array()
 // on any failure (logged), or with the markers of the settings off, a server
 // known to have no route or markers_exact with no length: no request at all. A length not in 1..MEL_SEG_DUR_MAX
 // and a stream URL $stream ('': none to read; $auth: its Basic auth): the length
-// comes from its head (mel_mkv_read).
+// comes from its head (mel_mkv_read), unless the known file name $file ('': unknown)
+// is of another container (mel_seg_not_mkv): then no read and no length.
 /**
  * @param string $imdb
  * @param int $s
@@ -311,9 +324,10 @@ function mel_mkv_read($url, $ep, $auth)
  * @param float $dur
  * @param string $stream
  * @param string $auth
+ * @param string $file
  * @return list<array<string, int|string>>
  */
-function mel_markers($imdb, $s, $e, $dur, $stream, $auth)
+function mel_markers($imdb, $s, $e, $dur, $stream, $auth, $file = '')
 {
     $ep = sprintf('S%02dE%02d', $s, $e);
     if (!Mel::$settings['markers'])
@@ -328,7 +342,7 @@ function mel_markers($imdb, $s, $e, $dur, $stream, $auth)
     if ($root === '' || $root === Mel::$seg_no_route || !preg_match('/^tt[0-9]{1,10}$/D', $imdb))
         return array();
     if (!($dur >= 1 && $dur <= MEL_SEG_DUR_MAX))
-        $dur = $stream !== '' ? mel_mkv_read($stream, $ep, $auth) : 0.0;
+        $dur = $stream !== '' && !mel_seg_not_mkv($file) ? mel_mkv_read($stream, $ep, $auth) : 0.0;
     // The server matches a segment to the file only by the duration sent: with
     // markers_exact and no length every one would be dropped, not worth the wait.
     if (Mel::$settings['markers_exact'] && !($dur > 0))
