@@ -1,6 +1,6 @@
 <?php
 // play_action of the supplier: its input (the movie, its pair of profiles, its titles and seasons, "Продолжить", the
-// parameters of the watch history).
+// parameters of the watch history) and what it opens - a new start, "Продолжить", the list of releases.
 // Required by main.php after dialogs.php. PHP 5.3.6, firmware API only.
 
 // --- Input of play_action.
@@ -215,4 +215,383 @@ function mel_recent_params($dune_id, $release, $mode, $prof)
         'wh_release' => $release,
         'wh_mode' => $mode,
         'wh_prof' => $prof);
+}
+
+// --- play_action of the supplier.
+
+// A new start (play_action, a release chosen in a list): what the start before left forgotten - its dialog of a
+// refusal (Mel::$alt), the service of its "Via <service>" (Mel::$via), its fallback links (Mel::$fb). The rest of the
+// slots of Mel live on by their own rules (their comments). Not Mel::$playing: it is of the playback, not of a start -
+// every vod_play of a start sets it anew (mel_playing), play_action resets it itself (mel_play_action), ENTER in a list
+// comes with no player on and a start refused there opens none.
+/**
+ * @return void
+ */
+function mel_start_new()
+{
+    Mel::$alt = null;
+    Mel::$via = null;
+    Mel::$fb = null;
+}
+
+// play_action $in; $hist: the episode of the history (mel_wh_pick) $in asks, null none - the own card (mel_oc_watch,
+// MelOcEp of mel_oc_pick), the main card (mel_wh_episode here). With no "Continue" its list opens at its release
+// (hash), or its online list at the row of its online record (key). $src: the id of the ready profile chosen by
+// "Смотреть из…" (mel_oc_watch_from; checked by mel_src_watch_pick, mel_dl_src (deep_link.php)), its list at once
+// (mel_op_src), nothing remembered; '' - by the record (mel_op_title).
+// A movie_str made by Melange itself adds mel_lpv_tile_ids: Lampac puts the quality into the name of a balancer and show
+// false only with a TMDB id. No IMDb and no TMDB (mel_rel_id): the search of Lampac always (its "Continue" too), its
+// windows of nothing online and of no answer, never the releases; no Lampac - err_no_imdb_rel. "Continue" of a copy on
+// the disk (wh_mode local) of a movie: the file (mel_lib_resume), of a series: the file of the episode
+// (mel_lib_resume_ep), before all that - no IMDb, no profile, no network needed; an episode of none on the disk - the
+// list of that episode. "Continue" of a series with episodes stopped in their credits not marked yet: their marks
+// (mel_cw_take), then this play_action again (cw), before any of it. $scr: the record of the own card it is of
+// (mel_oc_watch): the search of Lampac and "Раздач нет" the windows of ours over it; null - those of the shell.
+/**
+ * @param stdClass $in
+ * @param MelWhPick|MelOcEp|null $hist
+ * @param string $src
+ * @param MelOvlScreen|null $scr
+ * @return MelAction
+ */
+function mel_play_action($in, $hist = null, $src = '', $scr = null)
+{
+    Mel::$playing = null;
+    mel_start_new();
+    mel_log_input($in);
+
+    $mv = mel_movie($in);
+    if (!$mv)
+        return mel_error('err_no_imdb');
+    $lang = isset($in->lang) && is_string($in->lang) ? $in->lang : '';
+
+    $si = mel_resume($in);
+    $resume = $si;
+    // The episode of "Continue" of a copy on the disk of a series, none of it there: its list (mel_lib_resume_ep).
+    $lib_se = null;
+    // r25 shell attaches the history to our own button "Melange NN%" in the
+    // "Play..." dialog too: that one opens the list, as in r24.
+    if ($si && isset($in->selected_control_id) && $in->selected_control_id === 'play_online')
+    {
+        mel_log('resume: supplier_info of the play_online button ignored -> list');
+        $resume = null;
+    }
+    // This play_action again, of its fields read here: "Повторить" of the disk that did not answer (mel_lib_gone), and
+    // after the marks of the episodes stopped in their credits (mel_cw_take; cw: they are made, never twice).
+    $again = $resume ? mel_play_fields($in) : array();
+    $retry = $resume ? mel_input('play', $again) : null;
+    // "Continue" of a series: those marks first, so the episode is chosen by them (mel_wh_resume_ep: the marks of the own
+    // card), as if the own card was opened.
+    if ($resume && $mv['series'] && !isset($in->cw))
+    {
+        $ids = mel_cw_take();
+        if ($ids)
+        {
+            mel_log('resume: the episodes stopped in their credits marked first, then this play_action again');
+            return mel_pg_mark_act($ids, array(), true, mel_input('play', $again + array('cw' => '1')));
+        }
+    }
+    if ($resume && $resume['mode'] === 'local')
+    {
+        $m = (array) json_decode(strval($in->movie_str), true);
+        if (!$mv['series'])
+            return mel_lib_resume($mv, $m, $resume['hash'], $resume['pos'], $lang, $retry);
+        $a = mel_lib_resume_ep($mv, $m, $resume, $lang, $lib_se, $retry);
+        if ($a)
+            return $a;
+        // None of it on the disk: the list of the releases of that episode ($lib_se), no cursor; a record of no
+        // episode - as of no record.
+        if (!$lib_se)
+            mel_log('resume: a record of a copy on the disk of a series ignored -> list');
+        $si = $resume = null;
+    }
+
+    // No IMDb and no TMDB: no releases; only Lampac, by the title (owner 19.11.2026), no way to the releases.
+    $no_id = mel_rel_id($mv) === '';
+    if ($no_id && Mel::$settings['lp'] === '')
+        return mel_error('err_no_imdb_rel');
+    mel_pg_link_movie($mv);
+    // The key of an online record ("Continue" of mode lampac), never a release of the list.
+    $lpk = $resume && $resume['mode'] === 'lampac' ? $resume['hash'] : '';
+    $s = -1;
+    $e = -1;
+    if ($lib_se)
+        list($s, $e) = $lib_se;
+    // A list opens with the cursor on this release (the one of the history).
+    $hash = $resume && $lpk === '' ? $resume['hash'] : '';
+    // The record is of a release (debrid, ts), even when mel_wh_resume_ep leaves no episode to play of it.
+    $rel = $resume && $lpk === '';
+    if ($mv['series'] && !$lib_se)
+    {
+        // A record of a special (season 0) with no s: the season of its uid (mel_wh_uid_special), whatever its s -
+        // MelResume has no "none", its 1 may be the shell's.
+        if ($resume && mel_wh_uid_special($resume['uid'], $mv['dune_id'], $resume['e']))
+            $resume['s'] = 0;
+        // Back from "Continue watching" the shell sends season = episode = -1.
+        // $resume null after it: watched, no later episode - its list; a special watched - -1, -1, the episode of the
+        // history.
+        if ($resume && $resume['s'] >= 0 && $resume['e'] >= 1)
+            list($resume, $s, $e) = mel_wh_resume_ep($mv, $resume);
+        else
+        {
+            $s = mel_int($in, 'season', -1);
+            $e = mel_int($in, 'episode', -1);
+        }
+        // From the main card: season = episode = -1 and no supplier_info. Its release even after "Continue". Season 0 is
+        // a special of the own card (its list, by the number of Cinemeta) or of "Continue" of its record; asked by a card
+        // of the shell, the episode of the history, as before (its numbering of dunemdb).
+        $s_ok = mel_wh_main_season($s) || ($s === 0 && ($resume || isset($mv['own_card'])));
+        if (!$s_ok || $e < 1)
+        {
+            $hist = mel_wh_episode($mv);
+            $s = $hist['s'];
+            $e = $hist['e'];
+            $hash = $hist['hash'];
+        }
+    }
+    if ($hist && $lpk === '' && !$rel)
+    {
+        $hash = $hist['hash'];
+        $lpk = $hist['key'];
+    }
+    // The record the title goes on with (spec v2 §1.5): of supplier_info ("Continue"; the button "Melange NN%" of r25
+    // too - its position is not taken, its profile is), else of the history of the card (the main card, the own card:
+    // mel_wh_pick), else our latest record of the card (a movie, an episode asked by the shell: mel_wh_card_last; of a
+    // movie its release or online row takes the cursor too). Its profile, else the rule of a record of none; no record
+    // - the main one.
+    $r = $hist && ($hist['hash'] !== '' || $hist['key'] !== '') ? $hist : null;
+    $cur = !$mv['series'] && !$resume && $hash === '' && $lpk === '';
+    // A record of a copy on the disk (mel_lib_play) latest: none (mel_wh_card_last) - the list by the main profile.
+    if (!$r && $mv['dune_id'] !== '' && (!$si || $cur))
+        $r = mel_wh_card_last($mv['dune_id']);
+    if ($r && $cur)
+        list($hash, $lpk) = array($r['hash'], $r['key']);
+    // $si of mode local here: the button "Melange NN%" of r25 (play_online) of a record of a copy on the disk ($resume
+    // null above, its branch skipped). Of kind '' - the main profile, as of no record: a copy on the disk is of no
+    // profile of releases ('rel' would take the first of them over a main Lampac).
+    $rec = $si ? array($si['prof'], $si['mode'] === 'lampac' ? 'lp' : ($si['mode'] === 'local' ? '' : 'rel')) :
+        ($r ? array($r['prof'], $r['key'] !== '' ? 'lp' : 'rel') : array('', ''));
+    $online = $src !== '' ? mel_op_src($src) : mel_op_title($rec[0], $rec[1]);
+    // A source of releases chosen for a title of no IMDb and no TMDB: none.
+    if ($no_id && $src !== '' && !$online)
+        return mel_error('err_no_imdb_rel');
+    $online = $online || $no_id;
+    // "Онлайн" (online_play.php) of the episode chosen: its "Continue", the title of a profile of Lampac.
+    $lp = mel_lpv_play_action($in, $mv, $lang, $s, $e, $resume, $lpk, $online, $src === '' && !$no_id, $scr);
+    if ($lp)
+        return $lp;
+    if ($no_id)
+        return mel_error('err_no_imdb_rel');
+    // No "Онлайн" (no Lampac): an online record opens the releases of its episode, as the card.
+    if ($lpk !== '')
+        $resume = null;
+
+    // Lampac alone and an episode it has not (a special, mel_lpv_ep_on): "Раздач нет", «<its name> не показывает
+    // спецвыпуски» (the owner 12.12.2026; no AIOStreams asked) - over the own card the window of ours
+    // (mel_lpv_no_rel_kit), else the error of the shell; not the dialog of a Melange not set.
+    if (Mel::$settings['ready'] && Mel::$settings['base'] === '' && $mv['series'] && !mel_lpv_ep_on($s, $e))
+    {
+        mel_log('lampac: alone, not of this episode -> no releases');
+        $text = str_replace('{name}', mel_lpv_src_name(Mel::$settings['lp_prof']), mel_tr($lang, 'ks_no_rel_special_lp'));
+        return $scr ? mel_lpv_no_rel_kit($scr, $mv, $s, $e, $lang, null, $text) : mel_error('lp_no_releases', $text);
+    }
+    // No profile ready: Melange not set. No profile of releases (only Lampac, its "Онлайн" not for this one): the same.
+    if (!Mel::$settings['ready'] || Mel::$settings['base'] === '')
+        return mel_no_address($lang);
+
+    $res = mel_list_fetch($mv, $s, $e);
+    $only = isset($res['error']) ? mel_errors_only_dialog($lang, $res) : null;
+    if ($only)
+    {
+        mel_log('error: only error streams, their dialog');
+        return $only;
+    }
+    // No releases at all: "Искать в <its source>" (online_play.php).
+    $none = isset($res['error']) ? mel_lpv_no_releases($mv, $s, $e, $lang, $res, $scr) : null;
+    if ($none)
+        return $none;
+    $down = isset($res['error']) ? mel_aio_down($in, $mv, $res, $lang, $s, $e, $src, $scr) : null;
+    if ($down)
+        return $down;
+    if (isset($res['error']))
+        return mel_error($res['error'], $res['detail']);
+
+    $st = mel_list_state($mv, $s, $e, $res['rows'], $lang, $res['errors']);
+    // No screen yet: "Continue" may play it at once (the list then is not remembered); else mel_open_list.
+    mel_list_set($st, 'none');
+
+    if ($resume)
+    {
+        // The way it was started goes on, never the other way (mode); no mode
+        // (a record before 0.49.0): Debrid if it plays, else a P2P row.
+        // Through Debrid: the row of the release with a URL, a cached one
+        // first (mel_play checks it). One not cached only if the check finds
+        // a stream: else maybe a placeholder, as before. Any episode in the
+        // file: the reply is of the episode watched; the next one: only with it.
+        $mode = $resume['mode'];
+        $tag = "resume: release {$resume['hash']} mode=" . ($mode !== '' ? $mode : 'none');
+        // The episode as the files name it (mel_ep_want: the pair of the tail of another title).
+        list($ws, $we, $wn) = mel_ep_want($mv, $s, $e);
+        $pick = $resume['next'] ? mel_release_pick($st['rows'], $resume['hash'], $ws, $we, $wn) :
+            mel_release_pick($st['rows'], $resume['hash'], -1, -1);
+        // A key of a row of no infoHash: several files of its release come as rows of it (mel_rel_ep_rows) - the one
+        // with the episode, if any.
+        if (!$resume['next'] && $e > 0 && mel_rel_nf($resume['hash']))
+        {
+            $ep = mel_release_pick($st['rows'], $resume['hash'], $ws, $we, $wn);
+            $pick = $ep['deb'] >= 0 ? $ep : $pick;
+        }
+        $deb = $mode !== 'ts' && $pick['deb'] >= 0 ? $st['rows'][$pick['deb']] : null;
+        $pre = null;
+        if ($deb && $deb['cached'] !== true)
+        {
+            $pre = mel_deb_precheck($deb);
+            if ($pre['class'] !== 'stream')
+            {
+                mel_log("$tag: not cached, no stream from Debrid");
+                $deb = null;
+            }
+        }
+        if ($deb)
+        {
+            $a = mel_play($st, $deb, $resume['pos'], null, false, $pre);
+            // Noted as a start of the list (no screen under the player).
+            mel_play_playing($a, '', $st, $pick['deb']);
+            return $a;
+        }
+        // Through TorrServer, only if it answers; else the list. Mode ts: a P2P
+        // row first, else any of the release; no mode: a P2P row only; debrid:
+        // none. No torrents: the list, not a word to TorrServer.
+        $ts = $mode === 'ts' ? $pick['ts'] : ($mode === 'debrid' ? -1 : $pick['p2p']);
+        $off = Mel::$settings['no_torrents'];
+        if ($ts >= 0 && !$off && mel_ts_alive())
+        {
+            mel_log("$tag -> TorrServer");
+            // A row of several releases of its file: the one of the history on top, its magnet.
+            $st['rows'][$ts] = mel_row_release_hash($st['rows'][$ts], $resume['hash']);
+            return mel_ts_open($st, $ts, $resume['pos'], '', null, false, true, $resume['next']);
+        }
+        mel_log("$tag: " . ($pick['rows'] === 0 ? 'not found' : ($off && $mode !== 'debrid' ? 'no torrents' :
+            ($ts < 0 ? 'no way in this mode' : 'TorrServer does not answer'))) . ', showing the list');
+    }
+    return mel_open_list($hash !== '' ? mel_list_cursor($st, $hash) : $st);
+}
+
+// The AIOStreams of the operation did not answer ($res of mel_fetch: err_network, err_http; any other - null) at the
+// opening of a title by mel_play_action of input $in (movie $mv, episode $s, $e, profile $src - '' none, the own card
+// $scr - null none) - the window of it (the owner 15.12.2026): its title as before, its text the host of the server
+// asked (of err_http with its "HTTP <code>"; the line of curl in the log only), «Повторить» in focus - the same opening
+// again, «Другой источник» - the profiles allowed for the title and episode (mel_src_allowed) not on that host
+// (mel_src_off_host; none: no such button), the one
+// chosen opens this title once, nothing remembered; «Закрыть». Over the own card the dialog of ours (mel_ask: the
+// dispatcher opens it, mel_dlg_of), its buttons card_again and card_down_src of the card (mel_oc_again,
+// mel_oc_down_src); else the window of the shell, its buttons the input of Mel::$reopen (none: play of the fields of $in,
+// mel_play_fields) with p and n of the profile - «Другой источник» the popup of the profiles. An own card with no screen
+// and no Mel::$reopen (a link): null - its window as before.
+/**
+ * @param stdClass $in
+ * @param MelMovie $mv
+ * @param array{error: string, detail: string} $res
+ * @param string $lang
+ * @param int $s
+ * @param int $e
+ * @param string $src
+ * @param MelOvlScreen|null $scr
+ * @return MelAction|null
+ */
+function mel_aio_down($in, $mv, $res, $lang, $s, $e, $src, $scr)
+{
+    $err = $res['error'];
+    if (($err !== 'err_network' && $err !== 'err_http') || (!$scr && !Mel::$reopen && isset($mv['own_card'])))
+        return null;
+    $host = mel_net_host(Mel::$settings['base']);
+    // One decision of mel_src_allowed for «Другой источник» and l of card_down_src (the profiles not on that host:
+    // mel_src_off_host; '0' when Lampac is not among the allowed ones - mel_src_has_lampac).
+    $list = mel_src_allowed(Mel::$settings['profiles'], $mv, $s, $e);
+    $other = mel_src_off_host($host, $list);
+    $lp = mel_src_has_lampac($list) ? null : false;
+    mel_log("error: $err ({$res['detail']}), the window with retry, " . count($other) . ' other sources');
+    $pn = $src !== '' ? array('p' => $src, 'n' => mel_src_name($src)) : array();
+    if ($scr)
+    {
+        $p = array('c' => $scr['owner'], 'q' => strval(mel_int($in, 'season', -1)), 'e' => strval(mel_int($in, 'episode', -1)));
+        $retry = mel_input('card_again', $p + $pn);
+        $more = mel_input('card_down_src', $p + array('x' => $host, 'l' => $lp === false ? '0' : ''));
+    }
+    else
+    {
+        list($control, $p) = Mel::$reopen ? Mel::$reopen : array('play', mel_play_fields($in));
+        $retry = mel_input($control, $p + $pn);
+        $more = $other ? mel_src_popup($lang, $control, $p, '', $other) : null;
+    }
+    $buttons = array(mel_btn(mel_tr($lang, 'cat_retry'), 'k_icon_refresh-cw', $retry));
+    if ($other)
+        $buttons[] = mel_btn(mel_tr($lang, 'lp_other_src'), 'k_icon_layers', $more);
+    $buttons[] = mel_btn_close($lang);
+    return mel_ask(mel_tr($lang, $err), array($err === 'err_http' ? "$host · {$res['detail']}" : $host), 'k_icon_circle-x',
+        'err', $buttons);
+}
+
+// The fields of play_action $in it is opened by again (mel_aio_down), as strings.
+/**
+ * @param stdClass $in
+ * @return array<string, string>
+ */
+function mel_play_fields($in)
+{
+    $f = array();
+    foreach (array('movie_str', 'series_type', 'season', 'episode', 'lang', 'supplier_info', 'selected_control_id') as $k)
+    {
+        if (isset($in->$k) && (is_string($in->$k) || is_int($in->$k)))
+            $f[$k] = strval($in->$k);
+    }
+    return $f;
+}
+
+// play with p and n of a profile («Повторить» and «Другой источник» of the window of the shell of mel_aio_down): that
+// play_action from the profile (mel_play_action), nothing remembered; the profile gone or not ready: its dialog
+// (mel_src_watch_pick), no request. Not logged: its name.
+/**
+ * @param stdClass $in
+ * @return MelAction|null
+ */
+function mel_play_src($in)
+{
+    list($src, $err) = mel_src_watch_pick($in, isset($in->lang) && is_string($in->lang) ? $in->lang : '');
+    if ($src === '' || $err)
+        return $err;
+    unset($in->p, $in->n);
+    return mel_play_action($in, null, $src);
+}
+
+// List $st with the cursor on release $hash (mel_release_row), logged.
+/**
+ * @param MelState $st
+ * @param string $hash
+ * @return MelState
+ */
+function mel_list_cursor($st, $hash)
+{
+    list($s, $e, $n) = mel_ep_want($st['movie'], $st['s'], $st['e']);
+    list($sel, $by) = mel_release_row($st['rows'], $hash, $s, $e, $n);
+    mel_log("list: cursor on row $sel of " . count($st['rows']) . ", $by");
+    return mel_gc_put_cursor($st, $sel, null);
+}
+
+// Opens the list of $st.
+function mel_open_list($st)
+{
+    mel_list_set($st, 'open');
+    if (MEL_JACRED)
+    {
+        $st['rows'] = mel_jacred($st['rows'], $st['movie'], $st['s'], $st['e']);
+        Mel::$state = $st;
+    }
+
+    return array(
+        GuiAction::handler_string_id => PLUGIN_OPEN_FOLDER_ACTION_ID,
+        GuiAction::plugin_name => MEL_PLUGIN,
+        GuiAction::data => array(
+            PluginOpenFolderActionData::media_url => "streams:{$st['rid']}",
+            PluginOpenFolderActionData::caption => mel_ep_name($st['movie'], $st['s'], $st['e'])));
 }
