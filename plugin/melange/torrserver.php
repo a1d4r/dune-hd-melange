@@ -111,6 +111,81 @@ function mel_ts_dirname($path)
     return $p === false ? '' : substr($path, 0, $p);
 }
 
+// wip probe (backlog ts-tail-old-pick-season), no switches in the final code: the rules of the old pick by the card's
+// number, MEL_TS_RULES "r1=N,r1s=N,r2=N,r3=N" (defined before this file, else all off).
+// r1: a number with no season in the name, in a folder naming another season, is not taken by the number (1: always;
+//     2: but for a folder whose numbers do not start at 1, any season; 3: the same, card season 1 only);
+// r1s: with r1, "Specials"/"Спецвыпуски" (season 0) is another season too;
+// r1t: with r1, an episode of the tail of another title: the season of its pair is no other season either (its number
+//      through that title: "Season 3/Bleach TYBW - 30" for S17E30, the pair S3E4);
+// r2: a flat folder with no season in the path numbered past the episodes of the card's season $s > 1 (meta) is not
+//     season $s (1: max number > the count; 2: and the folder has the number through the seasons of the meta;
+//     3: as 2, and that number is the file of the episode);
+// r3: the file named by AIOStreams with no number of the meta ($n 0) only if it names no other episode (1: by
+//     mel_ts_name_ok and the folder as r1; 2: only a mark of another season or episode in the name, or the folder as r1).
+defined('MEL_TS_RULES') || define('MEL_TS_RULES', '');
+
+/**
+ * @param string $k
+ * @return int
+ */
+function mel_ts_rule($k)
+{
+    static $rules = null;
+    if ($rules === null)
+    {
+        $rules = array();
+        foreach (explode(',', MEL_TS_RULES) as $x)
+        {
+            $p = explode('=', $x);
+            if (count($p) === 2)
+                $rules[trim($p[0])] = intval($p[1]);
+        }
+    }
+    return isset($rules[$k]) ? $rules[$k] : 0;
+}
+
+// r1 (wip probe): file $path (a number with no season in its name, no folder naming season $s) lies in a folder of
+// another season and is not taken by the number; $low the least number with no season of the videos of its folder;
+// $alt the season of the pair of the tail (r1t), -1 none.
+/**
+ * @param string $path
+ * @param int $s
+ * @param int $low
+ * @param int $alt
+ * @return bool
+ */
+function mel_ts_r1_other($path, $s, $low, $alt = -1)
+{
+    $r1 = mel_ts_rule('r1');
+    if (!$r1 || mel_ts_dir_season($path, $s) || ($alt > 0 && mel_ts_dir_season($path, $alt)))
+        return false;
+    $other = mel_ts_dir_season($path, null) || (mel_ts_rule('r1s') && $s !== 0 && mel_ts_dir_season($path, 0));
+    if (!$other)
+        return false;
+    if ($low > 1 && ($r1 === 2 || ($r1 === 3 && $s === 1)))
+        return false;
+    return true;
+}
+
+// The least number with no season of the videos of each folder by mel_ts_eps -> array(folder => number).
+/**
+ * @param list<MelTsFile> $files
+ * @param array<int, array{int|null, int}> $all
+ * @return array<string, int>
+ */
+function mel_ts_dir_low($files, $all)
+{
+    $low = array();
+    foreach ($all as $k => $ep)
+    {
+        $d = mel_ts_dirname($files[$k]['path']);
+        if ($ep[0] === null && (!isset($low[$d]) || $ep[1] < $low[$d]))
+            $low[$d] = $ep[1];
+    }
+    return $low;
+}
+
 // The number of an episode in the name of a file: up to 4 digits (One Piece - 1000), not a year 1900-2099, not
 // a resolution ("1080p", "2160i").
 define('MEL_TS_EP_N', '(?!(?:19|20)[0-9]{2}(?![0-9])|[0-9]{4}[pi])[0-9]{1,4}');
@@ -457,9 +532,11 @@ function mel_ts_pack_map($files, $all, $played, $s)
  * @param list<MelTsFile> $files
  * @param int $s
  * @param int $e
+ * @param array<int, mixed> $counts
+ * @param int $alt
  * @return array{list<int>, 0|1|2}
  */
-function mel_ts_ep_files($files, $s, $e)
+function mel_ts_ep_files($files, $s, $e, $counts = array(), $alt = -1)
 {
     list($all, $weak) = mel_ts_eps($files);
     $named = array();
@@ -467,12 +544,42 @@ function mel_ts_ep_files($files, $s, $e)
     $any = array();
     $dirs = array();
     $season_dirs = array();
+    // wip probe r1, r2: the least and the greatest number with no season of each folder, its numbers.
+    $low = mel_ts_dir_low($files, $all);
+    $high = array();
+    $nums = array();
+    foreach ($all as $k => $ep)
+    {
+        $d = mel_ts_dirname($files[$k]['path']);
+        if ($ep[0] === null)
+        {
+            $high[$d] = max(isset($high[$d]) ? $high[$d] : 0, $ep[1]);
+            $nums[$d][$ep[1]] = true;
+        }
+    }
+    $r2 = mel_ts_rule('r2');
+    $cnt = $r2 && $s > 1 && isset($counts[$s]) && is_int($counts[$s]) ? $counts[$s] : 0;
+    // The number through the seasons of the meta; a season before $s unknown: no r2.
+    $abs = $e;
+    for ($q = 1; $q < $s && $cnt > 0; $q++)
+    {
+        if (!isset($counts[$q]) || !is_int($counts[$q]) || $counts[$q] < 1)
+            $cnt = 0;
+        else
+            $abs += $counts[$q];
+    }
+    $abs_any = array();
     foreach ($all as $k => $ep)
     {
         $path = $files[$k]['path'];
+        $d = mel_ts_dirname($path);
+        if ($r2 === 3 && $cnt > 0 && $ep[0] === null && $ep[1] === $abs && $high[$d] > $cnt && !mel_ts_dir_season($path, null))
+            $abs_any[] = $k;
         if ($ep[1] !== $e || ($ep[0] !== null && $ep[0] !== $s) ||
             ($s === 0 && $ep[0] === null && mel_ts_dir_numbered($path)))
             continue;
+        $over = $cnt > 0 && $ep[0] === null && !mel_ts_dir_season($path, null) && $high[$d] > $cnt &&
+            ($r2 === 1 || isset($nums[$d][$abs]));
         if ($ep[0] !== null)
             $named[] = $k;
         else if (mel_ts_dir_season($path, $s))
@@ -481,8 +588,11 @@ function mel_ts_ep_files($files, $s, $e)
             $season_dirs[mel_ts_dirname($path)] = true;
         }
         else if (!$weak)
-            $any[] = $k;
-        else if (!mel_ts_dir_season($path, null))
+        {
+            if (!mel_ts_r1_other($path, $s, isset($low[$d]) ? $low[$d] : 0, $alt) && !$over)
+                $any[] = $k;
+        }
+        else if (!mel_ts_dir_season($path, null) && !$over && !mel_ts_r1_other($path, $s, isset($low[$d]) ? $low[$d] : 0, $alt))
         {
             $any[] = $k;
             $dirs[mel_ts_dirname($path)] = true;
@@ -509,6 +619,9 @@ function mel_ts_ep_files($files, $s, $e)
         }
         return array(count($last_dirs) === 1 ? $last : array(), 0);
     }
+    // wip probe r2=3: a flat folder numbered through the seasons - the number through the seasons of the meta.
+    if (!$any && $abs_any)
+        return array($abs_any, 0);
     return array(count($dirs) > 1 ? array() : $any, 0);
 }
 
@@ -595,6 +708,34 @@ function mel_ts_name_ok($path, $s, $e, $n)
         ($ep[0] === null && $ep[1] === $e && mel_ts_one_season(mel_ts_basename(mel_ts_dirname($path))) === $s);
 }
 
+// r3 (wip probe): the file $k of $files named by AIOStreams for S$s E$e with no number of the meta names no other
+// episode. Its folder names another season (not $s; but for season 1 a folder whose numbers do not start at 1,
+// numbered through the seasons); 1: its name has no episode, S$s E$e or $e with no season; 2: no mark of another
+// season or episode in its name.
+/**
+ * @param list<MelTsFile> $files
+ * @param int $k
+ * @param int $s
+ * @param int $e
+ * @param int $alt
+ * @return bool
+ */
+function mel_ts_r3_ok($files, $k, $s, $e, $alt = -1)
+{
+    $path = $files[$k]['path'];
+    $ep = mel_ts_ep_any($path);
+    if ($ep && $ep[0] !== null)
+        return $ep[0] === $s && $ep[1] === $e;
+    if ($ep && $ep[1] !== $e && mel_ts_rule('r3') === 1)
+        return false;
+    if (!mel_ts_dir_season($path, null) || mel_ts_dir_season($path, $s) || ($alt > 0 && mel_ts_dir_season($path, $alt)))
+        return true;
+    list($all) = mel_ts_eps($files);
+    $low = mel_ts_dir_low($files, $all);
+    $d = mel_ts_dirname($path);
+    return $s === 1 && isset($low[$d]) && $low[$d] > 1;
+}
+
 // The file of row $r in $files -> array(key of $files or -1, why). The one
 // AIOStreams chose: its name (behaviorHints.filename) and size (videoSize);
 // else an episode by the name of the file; else, for a movie, the biggest video,
@@ -613,9 +754,11 @@ function mel_ts_name_ok($path, $s, $e, $n)
  * @param int $e
  * @param bool $one_season
  * @param int $n
+ * @param array<int, mixed> $counts
+ * @param int $alt
  * @return array{int, string}
  */
-function mel_ts_pick($files, $r, $s, $e, $one_season = false, $n = 0)
+function mel_ts_pick($files, $r, $s, $e, $one_season = false, $n = 0, $counts = array(), $alt = -1)
 {
     $raw = $r['raw'];
     $sd = mel_arr($raw, 'streamData');
@@ -623,7 +766,7 @@ function mel_ts_pick($files, $r, $s, $e, $one_season = false, $n = 0)
     $name = mel_str($bh, 'filename') !== '' ? mel_str($bh, 'filename') : mel_str($sd, 'filename');
     $size = mel_str($bh, 'videoSize') !== '' ? mel_num(mel_str($bh, 'videoSize')) : $r['size'];
     // The files of the episode, $level: how the season is in their names (mel_ts_ep_files).
-    list($eps, $level) = $e > 0 ? mel_ts_ep_files($files, $s, $e) : array(array(), 0);
+    list($eps, $level) = $e > 0 ? mel_ts_ep_files($files, $s, $e, $n > 0 ? array() : $counts, $alt) : array(array(), 0);
     $q = $s;
     if ($n > 0 && $e > 0)
     {
@@ -631,7 +774,7 @@ function mel_ts_pick($files, $r, $s, $e, $one_season = false, $n = 0)
             $eps = mel_ts_ep_sure($files, $eps, $s);
         if (!$eps)
         {
-            list($eps, $level) = mel_ts_ep_files($files, 1, $n);
+            list($eps, $level) = mel_ts_ep_files($files, 1, $n, array(), $alt);
             $q = 1;
         }
     }
@@ -639,7 +782,8 @@ function mel_ts_pick($files, $r, $s, $e, $one_season = false, $n = 0)
     foreach ($files as $k => $f)
     {
         if ($name !== '' && mel_ts_video($f['path']) && strcasecmp(mel_ts_basename($f['path']), $name) == 0 &&
-            ($n < 1 || ($level && in_array($k, $eps, true)) || mel_ts_name_ok($f['path'], $s, $e, $n)))
+            ($n < 1 ? !mel_ts_rule('r3') || ($level && in_array($k, $eps, true)) || mel_ts_r3_ok($files, $k, $s, $e, $alt) :
+            (($level && in_array($k, $eps, true)) || mel_ts_name_ok($f['path'], $s, $e, $n))))
             $by_name[] = $k;
     }
     // Numbered on: the file named with $n leading its name stays over a season read in
@@ -1701,11 +1845,11 @@ function mel_ts_file($st, $i, $files)
         }
         return array($k, $k >= 0 ? 'the map' : 'no file of the map', $map);
     }
+    $tail = mel_tail_pair($st['movie'], $st['s'], $st['e']);
     list($k, $by) = mel_ts_pick($files, $st['rows'][$i], $st['s'], $st['e'], count($st['movie']['seasons']) === 1,
-        mel_cin_n($st['movie']['cin'], $st['s'], $st['e']));
+        mel_cin_n($st['movie']['cin'], $st['s'], $st['e']), $st['movie']['seasons'], $tail && mel_ts_rule('r1t') ? $tail[1] : -1);
     if ($k < 0)
     {
-        $tail = mel_tail_pair($st['movie'], $st['s'], $st['e']);
         if ($tail)
             list($k, $by) = mel_ts_tail_pick($files, $st['rows'][$i], $tail[1], $tail[2]);
     }
