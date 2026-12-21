@@ -3083,7 +3083,7 @@ class MelFw extends DunePluginFw
                 if (in_array($c, array('next', 'lp_next', 'lib_next'), true))
                     $data = mel_lazy_hold($data);
                 else if ($c !== 'lazy_reply')
-                    $data = mel_pf_check(mel_tm_input($in, $data));
+                    $data = mel_pf_reply(mel_tm_input($in, $data));
             }
             else if ($op === PLUGIN_OP_GET_REGULAR_FOLDER_ITEMS)
             {
