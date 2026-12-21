@@ -1150,6 +1150,12 @@ function mel_cat_pseudo_key($k)
 
 // Texts of translations/ for our own dialogs (%tr% there is not proven):
 // ru or English.
+/**
+ * @param string $lang
+ * @param string $key
+ * @param string $ep
+ * @return string
+ */
 function mel_tr($lang, $key, $ep = '')
 {
     static $t = array();
