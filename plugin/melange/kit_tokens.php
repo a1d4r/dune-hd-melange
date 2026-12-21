@@ -484,6 +484,7 @@ function mel_k_pic()
         'k_icon_folder' => array('url' => 'plugin_file://img/k_icon_folder.d027c3d4.png', 'w' => 96, 'h' => 96, 'mid' => array(48.0, 46.0), 'ink' => array(4, 8, 92, 84)),
         'k_icon_space' => array('url' => 'plugin_file://img/k_icon_space.8462fb9a.png', 'w' => 96, 'h' => 96, 'mid' => array(48.0, 72.0), 'ink' => array(4, 64, 92, 80)),
         'k_icon_delete' => array('url' => 'plugin_file://img/k_icon_delete.ecf1bb9d.png', 'w' => 96, 'h' => 96, 'mid' => array(48.0, 48.0), 'ink' => array(4, 16, 92, 80)),
+        'k_icon_mic' => array('url' => 'plugin_file://img/k_icon_mic.51360dfc.png', 'w' => 96, 'h' => 96, 'mid' => array(48.0, 48.0), 'ink' => array(16, 4, 80, 92)),
         'k_icon_heart-filled' => array('url' => 'plugin_file://img/k_icon_heart_filled.e36dd426.png', 'w' => 96, 'h' => 96, 'mid' => array(48.0, 48.0), 'ink' => array(4, 8, 92, 88)),
         'k_icon_cached' => array('url' => 'plugin_file://img/k_icon_cached.1448b9d6.png', 'w' => 38, 'h' => 38, 'mid' => null, 'ink' => null),
         'k_icon_cached-on' => array('url' => 'plugin_file://img/k_icon_cached_on.99bfc664.png', 'w' => 38, 'h' => 38, 'mid' => null, 'ink' => null),
