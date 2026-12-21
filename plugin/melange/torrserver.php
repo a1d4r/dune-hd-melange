@@ -129,7 +129,7 @@ function mel_ts_dirname($path)
  */
 function mel_ts_other_season($path, $s, $low, $pair_s = 0)
 {
-    if ($s !== 0 && mel_ts_dir_season($path, 0))
+    if ($s !== 0 && mel_ts_dir_zero($path))
         return true;
     if (mel_ts_dir_own($path, $s) || ($pair_s > 0 && mel_ts_dir_season($path, $pair_s)))
         return false;
@@ -411,6 +411,23 @@ function mel_ts_dir_numbered($path)
     return preg_match('/' . mel_ts_season_re('[1-9][0-9]{0,2}') . '/iu', mel_ts_basename(mel_ts_dirname($path))) === 1;
 }
 
+// Season 0 of the old pick: marks "S00", "Season 0", "Сезон 0" in the path, or the last folder named "Specials",
+// "Special", "Спецвыпуски" or "Спецвыпуск" alone but for non-letters (not "Show + Specials", the title of a
+// release); never over a last folder naming a season of 1 or more (mel_ts_dir_numbered). Unlike
+// mel_ts_dir_season($path, 0): the word in a root folder is no season 0.
+/**
+ * @param string $path
+ * @return bool
+ */
+function mel_ts_dir_zero($path)
+{
+    if (mel_ts_dir_numbered($path))
+        return false;
+    if (preg_match('/' . mel_ts_season_re('0') . '/iu', mel_ts_dirname($path)) === 1)
+        return true;
+    return preg_match('/^[^\pL]*(?:specials?|спецвыпуски?)[^\pL]*$/iu', mel_ts_basename(mel_ts_dirname($path))) === 1;
+}
+
 // A range of seasons in a folder name ("S01-S03", "S1-3", "1-3 сезон", "Season 1 - 3", "Season 1 and 2"): the one
 // pattern of ranges (mel_ts_range_first, mel_ts_range_mask, mel_ts_one_season). Groups: 1 the whole, 2 the mark
 // before the first season, 3 the first season, 4 the first season of "<n>-<m> сезон", 5 its "сезон".
@@ -623,6 +640,7 @@ function mel_ts_ep_files($files, $s, $e, $counts = array(), $pair_s = 0, &$throu
     list($low, $high, $nums) = mel_ts_dir_stats($files, $all);
     $abs = $s > 1 ? mel_ts_abs_num($counts, $s, $e) : 0;
     $cnt = $abs > 0 ? $counts[$s] : 0;
+    $start = $abs > 0 ? mel_ts_abs_num($counts, $s, 1) : 0;
     $abs_any = array();
     foreach ($all as $k => $ep)
     {
@@ -630,14 +648,16 @@ function mel_ts_ep_files($files, $s, $e, $counts = array(), $pair_s = 0, &$throu
         $d = mel_ts_dirname($path);
         // A flat folder numbered past the season $s of the meta, with the number through the seasons in it.
         $flat = $cnt > 0 && $ep[0] === null && $high[$d] > $cnt && !mel_ts_dir_season($path, null) &&
-            !mel_ts_dir_season($path, 0) && !mel_ts_ep_extra($path);
+            !mel_ts_dir_zero($path) && !mel_ts_ep_extra($path) && !mel_ts_dir_extras($path);
         if ($flat && $ep[1] === $abs)
             $abs_any[] = $k;
         if ($ep[1] !== $e || ($ep[0] !== null && $ep[0] !== $s) ||
             ($s === 0 && $ep[0] === null && mel_ts_dir_numbered($path)))
             continue;
-        // No file of season $s by that number in the flat folder numbered through the seasons.
-        $over = $flat && isset($nums[$d][$abs]);
+        // No file of season $s by that number in the flat folder numbered through the seasons; and none when the
+        // numbers of the flat folder reach the season $s by the count of the meta, though its number through is absent
+        // ("Show - 01..30", 3x12, S3E7: not "Show - 07" of season 1).
+        $over = $flat && (isset($nums[$d][$abs]) || $high[$d] >= $start);
         if ($ep[0] !== null)
             $named[] = $k;
         else if (mel_ts_dir_season($path, $s))
@@ -729,16 +749,16 @@ function mel_ts_ep_own_dir($files, $keys, $s)
 }
 
 // The file $path is an extra of the release (its name or a folder): "OVA",
-// "OAD", "SP", "Special(s)", "Extras", "NC(OP|ED)", "OP"/"ED" as a word,
-// "Trailer", "PV", "Menu", "Preview"; an episode number with a fraction
-// ("Show - 04.5.mkv", "3x04.555", "Серия 4.5") is no episode 4.
+// "OAD", "SP", "Special(s)", "NC(OP|ED)", "OP"/"ED" as a word, "Trailer", "PV",
+// "Menu", "Preview"; an episode number with a fraction ("Show - 04.5.mkv",
+// "3x04.555", "Серия 4.5") is no episode 4.
 /**
  * @param string $path
  * @return bool
  */
 function mel_ts_ep_extra($path)
 {
-    if (preg_match('/(?<!\p{L})(?:ovas?|oads?|sp|specials?|extras?|nc(?:op|ed)|op|ed|trailers?|pv|menus?|previews?)(?!\p{L})/iu', $path))
+    if (preg_match('/(?<!\p{L})(?:ovas?|oads?|sp|specials?|nc(?:op|ed)|op|ed|trailers?|pv|menus?|previews?)(?!\p{L})/iu', $path))
         return true;
     return preg_match('/(?<![a-z0-9])s[0-9]{1,2}[ ._\-]?e(?:p(?:isode)?)?[ ._\-]?[0-9]+[.,][0-9]+' .
         '|(?<![a-z0-9])[0-9]{1,2}x[0-9]{1,3}[.,][0-9]+' .
@@ -747,6 +767,18 @@ function mel_ts_ep_extra($path)
         '|(?<![0-9])[0-9]+[.,][0-9]+[ ._\-]*серия' .
         '| - [0-9]+[.,][0-9]+' .
         '|^[0-9]+[.,][0-9]+/iu', mel_ts_basename($path)) === 1;
+}
+
+// The last folder of $path is "Extras" or "Extra" alone but for non-letters: no flat folder numbered through the
+// seasons (R2), no file of the map through the seasons (mel_ts_map_through). Not "Show + Extras", the title of a
+// release. Unlike mel_ts_ep_extra, which names an extra by its name too.
+/**
+ * @param string $path
+ * @return bool
+ */
+function mel_ts_dir_extras($path)
+{
+    return preg_match('/^[^\pL]*(?:extras?)[^\pL]*$/iu', mel_ts_basename(mel_ts_dirname($path))) === 1;
 }
 
 // The name of file $path, the one AIOStreams chose for S$s E$e of an anime
@@ -773,7 +805,8 @@ function mel_ts_name_ok($path, $s, $e, $n)
 // a number with no season equal to $e in a folder of another season is not taken (as mel_ts_other_season):
 // "Show/S2/01.mkv" for S1E1 of a pack with no S1, "Specials/Show - 03" for S2E3. Not so for the folder of season 1
 // whose numbers do not start at 1 ("Season 2/Show - 26..50" for S1E30), the folder of the tail pair's season, or a
-// name with a season or the card's number in the folder of the season itself. $abs: the number through the seasons
+// name with a season or the card's number in the folder of the season itself. The number is the one of mel_ts_eps
+// ($all: weak parsing too, "[G] Show 03 [1080p].mkv"), else mel_ts_ep_any. $abs: the number through the seasons
 // when the files are those of R2 (0 none): a name with no season of another number is not taken then ("Show - 03"
 // for S2E3 of "Show - 01..36", 3x12: the file is "Show - 15").
 /**
@@ -788,14 +821,14 @@ function mel_ts_name_ok($path, $s, $e, $n)
 function mel_ts_name_season_ok($files, $k, $s, $e, $pair_s = 0, $abs = 0)
 {
     $path = $files[$k]['path'];
-    $ep = mel_ts_ep_any($path);
+    list($all) = mel_ts_eps($files);
+    $ep = isset($all[$k]) ? $all[$k] : mel_ts_ep_any($path);
     if (!$ep || $ep[0] !== null)
         return true;
     if ($abs > 0 && $ep[1] !== $abs)
         return false;
     if ($ep[1] !== $e)
         return true;
-    list($all) = mel_ts_eps($files);
     $low = mel_ts_dir_low($files, $all);
     $d = mel_ts_dirname($path);
     return !mel_ts_other_season($path, $s, isset($low[$d]) ? $low[$d] : 0, $pair_s);
@@ -1231,7 +1264,7 @@ function mel_ts_map_through($st, $r, $files, $all, $k)
     foreach ($all as $j => $ep)
     {
         if ($ep[0] === null && !isset($by[$ep[1]]) && !mel_ts_ep_extra($files[$j]['path']) &&
-            mel_ts_dirname($files[$j]['path']) === $dir)
+            !mel_ts_dir_extras($files[$j]['path']) && mel_ts_dirname($files[$j]['path']) === $dir)
             $by[$ep[1]] = $j;
     }
     $map = array();
