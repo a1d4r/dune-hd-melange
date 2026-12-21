@@ -1672,12 +1672,7 @@ function mel_list_fetch($mv, $s, $e)
     return mel_fetch(Mel::$settings['base'], $id, $mv['series'], $cin, mel_mv_titles($mv));
 }
 
-// -> array('rows' => list: those of the main list, then those of the tier, MelRow tier) or
-// array('error' => key, 'detail' => text) - err_no_streams: no row of either; 'errors':
-// the reasons of the error streams of the reply (mel_error_streams), with the
-// rows and with err_no_streams. Asked by the numbering of Cinemeta ($cin of
-// mel_stream_ask): the rows of a wrong file of a pack (mel_cin_wrong) left out. $titles: those of the card, a word of
-// them never makes a row of a movie not the film (mel_row: nm).
+// HTTP, decoding and the journal of the reply: the rows are made by mel_streams_take.
 /**
  * @param string $base
  * @param string $id
@@ -1706,6 +1701,50 @@ function mel_fetch($base, $id, $series, $cin = null, $titles = array())
     unset($body);
     if (!is_array($j) || !isset($j['streams']) || !is_array($j['streams']))
         return array('error' => 'err_bad_reply', 'detail' => '');
+    $t = mel_streams_take($j['streams'], $series, $cin, $titles, Mel::$settings['no_torrents'],
+        Mel::$settings['debrid_main']);
+    $rows = $t['rows'];
+    $lg = $t['log'];
+    $tn = $lg['tn'];
+    $nn = $lg['nn'];
+    $hidden = $lg['hidden'];
+    $wrong = $lg['wrong'];
+    mel_log(sprintf('streams: %d, listed: %d%s%s%s%s, memory peak %.1f MB', $lg['streams'], count($rows),
+        $tn ? ", unconfirmed: $tn" : '', $nn ? ", not the film: $nn" : '', $hidden ? ", P2P hidden: $hidden" : '',
+        $wrong ? ", wrong files of packs: $wrong" : '', memory_get_peak_usage() / 1048576));
+    $merged = $lg['by_hash'] + $lg['by_renum'] + $lg['by_whole'] + $lg['by_name'];
+    if ($merged > 0)
+        mel_log(sprintf('merged copies of a file on another service: %d (by infoHash %d, renumbered %d, named after the release %d, ' .
+            'by name and size %d)', $merged, $lg['by_hash'], $lg['by_renum'], $lg['by_whole'], $lg['by_name']));
+    if ($lg['absorbed'] > 0)
+        mel_log(sprintf('one copy of a file given by two add-ons of a service: %d', $lg['absorbed']));
+    if ($lg['files'] > 0)
+        mel_log(sprintf('one row of a file of several releases: %d rows into %d', $lg['folded'] + $lg['files'], $lg['files']));
+    $errors = mel_error_streams($j['streams']);
+    return $rows ? array('rows' => $rows, 'errors' => $errors) :
+        array('error' => 'err_no_streams', 'detail' => '', 'errors' => $errors);
+}
+
+// The rows of the decoded streams of a reply (mel_decode_streams): the lists of the main list and of the tier
+// ("Не подтверждены") in the order, with their voices, and the counters for the journal of mel_fetch. Neither reads
+// the settings nor writes the log: $no_torrents hides P2P rows before the merge, $main is the main Debrid of
+// mel_twin_fold (a file of several releases plays its cache there; the owner 06.12.2026). $streams is passed by
+// value and only read here: no unset or assignment of its elements and no by-reference pass - PHP 5.3 keeps one copy
+// of a big reply (the tree of mel_decode_streams) then. Asked by the numbering of Cinemeta ($cin of mel_stream_ask):
+// the rows of a wrong file of a pack (mel_cin_wrong) left out. $titles: those of the card, a word of them never makes
+// a row of a movie not the film (mel_row: nm). -> array('rows' => list<MelRow>, 'log' => counters: streams, tn, nn,
+// hidden, wrong, by_hash, by_renum, by_whole, by_name, absorbed, folded, files).
+/**
+ * @param array<mixed> $streams
+ * @param bool $series
+ * @param array{int, int, int}|null $cin
+ * @param list<string> $titles
+ * @param bool $no_torrents
+ * @param string $main
+ * @return array{rows: list<MelRow>, log: array<string, int>}
+ */
+function mel_streams_take($streams, $series, $cin, $titles, $no_torrents, $main)
+{
     // The first MEL_MAX_ROWS playable streams: those of the main list first, the places
     // left to the rows of the tier (mel_tier_why), each in the order of the reply (the
     // server puts the tier last; not relied on). No torrents: P2P rows hidden
@@ -1724,7 +1763,7 @@ function mel_fetch($base, $id, $series, $cin = null, $titles = array())
     $hidden = 0;
     $wrong = 0;
     $mx = mel_merge_start($series);
-    foreach ($j['streams'] as $st)
+    foreach ($streams as $st)
     {
         // A row of the tier needs a place left (by the main rows before it), the main list a place of its own.
         $in_tier = is_array($st) && mel_tier_why(mel_arr($st, 'streamData')) !== null;
@@ -1750,7 +1789,7 @@ function mel_fetch($base, $id, $series, $cin = null, $titles = array())
             $wrong++;
             continue;
         }
-        if ($r && Mel::$settings['no_torrents'] && mel_is_p2p($r))
+        if ($r && $no_torrents && mel_is_p2p($r))
         {
             $hidden++;
             continue;
@@ -1765,23 +1804,23 @@ function mel_fetch($base, $id, $series, $cin = null, $titles = array())
         }
     }
     $folded = count($rows);
-    $rows = mel_twin_fold($rows, $mx['twin_of'], Mel::$settings['debrid_main']);
+    $rows = mel_twin_fold($rows, $mx['twin_of'], $main);
     $folded -= count($rows);
     $files = 0;
     foreach ($mx['tw_h'] as $hs)
         $files += count($hs) > 1 ? 1 : 0;
     // The main rows first, then those of the tier, MEL_MAX_ROWS in all (a copy of the main list after
     // its cut may have made a row of the tier one more of it: mel_row_merge).
-    $main = array();
+    $main_rows = array();
     $low = array();
     foreach ($rows as $r)
     {
         if (mel_row_tier($r))
             $low[] = $r;
         else
-            $main[] = $r;
+            $main_rows[] = $r;
     }
-    $rows = array_slice(array_merge($main, $low), 0, MEL_MAX_ROWS);
+    $rows = array_slice(array_merge($main_rows, $low), 0, MEL_MAX_ROWS);
     $tn = $nn = 0;
     foreach ($rows as $i => $r)
     {
@@ -1790,20 +1829,20 @@ function mel_fetch($base, $id, $series, $cin = null, $titles = array())
         $tn += mel_row_tier($r) ? 1 : 0;
         $nn += !mel_row_tier($r) && $r['nm'] !== '' ? 1 : 0;
     }
-    mel_log(sprintf('streams: %d, listed: %d%s%s%s%s, memory peak %.1f MB', count($j['streams']), count($rows),
-        $tn ? ", unconfirmed: $tn" : '', $nn ? ", not the film: $nn" : '', $hidden ? ", P2P hidden: $hidden" : '',
-        $wrong ? ", wrong files of packs: $wrong" : '', memory_get_peak_usage() / 1048576));
-    $merged = $mx['by_hash'] + $mx['by_renum'] + $mx['by_whole'] + $mx['by_name'];
-    if ($merged > 0)
-        mel_log(sprintf('merged copies of a file on another service: %d (by infoHash %d, renumbered %d, named after the release %d, ' .
-            'by name and size %d)', $merged, $mx['by_hash'], $mx['by_renum'], $mx['by_whole'], $mx['by_name']));
-    if ($mx['absorbed'] > 0)
-        mel_log(sprintf('one copy of a file given by two add-ons of a service: %d', $mx['absorbed']));
-    if ($files > 0)
-        mel_log(sprintf('one row of a file of several releases: %d rows into %d', $folded + $files, $files));
-    $errors = mel_error_streams($j['streams']);
-    return $rows ? array('rows' => $rows, 'errors' => $errors) :
-        array('error' => 'err_no_streams', 'detail' => '', 'errors' => $errors);
+    return array('rows' => $rows, 'log' => array(
+        'streams' => count($streams),
+        'tn' => $tn,
+        'nn' => $nn,
+        'hidden' => $hidden,
+        'wrong' => $wrong,
+        'by_hash' => $mx['by_hash'],
+        'by_renum' => $mx['by_renum'],
+        'by_whole' => $mx['by_whole'],
+        'by_name' => $mx['by_name'],
+        'absorbed' => $mx['absorbed'],
+        'folded' => $folded,
+        'files' => $files,
+    ));
 }
 
 // --- The stream list screen.
