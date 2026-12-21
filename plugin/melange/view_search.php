@@ -756,9 +756,11 @@ function mel_srch_chip_index($id)
 }
 
 // The GComps row of the recent queries $texts (at most MEL_SRCH_RECENT_N, the ids rc_<n> of the indexes of $texts):
-// the heading (MEL_K_PX_ROW_TITLE, text 1) over MelKit::recent_row of the chips that fit the width of the wide page
-// (MelKit::span('wide', 1, 12)), the stack in the grid moved MEL_K_GAP_L down (a text of the kit has its top under its
-// line); ui_state items only for the chips shown. -> array(item, ui_state, height in px), or null when no chip fits.
+// the heading (MEL_K_PX_SRCH_RECENT_TITLE 36, text 1) over MelKit::recent_row of the chips that fit the width of the
+// wide page (MelKit::span('wide', 1, 12)), the stack s apart (16, from the descenders) in the grid moved MEL_K_GAP_S
+// down (16, the top of the text under its line), as the mock A_empty: the top of the capitals 1 px under the top of the
+// row and the pill top 52 below it (the mock: 0 and 50, the kit rounding and the rhythm s); ui_state items only for
+// the chips shown. -> array(item, ui_state, height in px), or null when no chip fits.
 /**
  * @param list<string> $texts
  * @param string $lang
@@ -773,8 +775,9 @@ function mel_srch_recent_row($texts, $lang)
     $row = MelKit::recent_row($chips, $max_w, MEL_SRCH_RECENT_N, 'srch_recent');
     if (!$row['defs'])
         return null;
-    $head = MelKit::text(mel_tr($lang, 'srch_recent_title'), MEL_K_PX_ROW_TITLE, MEL_K_C_TEXT1, array('w' => $max_w));
-    $item = MelKit::in_grid(MelKit::stack(array($head, $row), 'm', 'srch_recent'), 'wide', 1, 12, MEL_K_GAP_L);
+    $head = MelKit::text(mel_tr($lang, 'srch_recent_title'), MEL_K_PX_SRCH_RECENT_TITLE, MEL_K_C_TEXT1,
+        array('w' => $max_w));
+    $item = MelKit::in_grid(MelKit::stack(array($head, $row), 's', 'srch_recent'), 'wide', 1, 12, MEL_K_GAP_S);
     $ui = array();
     foreach ($row['ids'] as $id)
     {
@@ -918,9 +921,10 @@ function mel_srch_a_key($layout)
 }
 
 // cat_srch_clear: the file of the recent queries removed (mel_srch_recent_clear); the view anew without the chips and
-// the focus on the letter "а"/"a" of the current layout (mel_srch_a_key, own sel_state of the view); the query and its
-// rows stay. An unknown screen (evicted while in the stack) gets a new empty state. -> invalidate_folders of $url.
-// The log: no query.
+// the focus on the letter "а"/"a" of the current layout (mel_srch_a_key) by a jump as ENTER on a chip: a new revision
+// of the media_url and own sel_state on the key (mel_srch_jump; the shell does not apply sel_state of
+// invalidate_folders, the probe of 0.7.0); the query and its rows stay. An unknown screen (evicted while in the stack)
+// gets a new empty state. -> plugin_replace_path of the same screen under a new revision. The log: no query.
 /**
  * @param string $url
  * @return MelAction
@@ -935,14 +939,10 @@ function mel_srch_clear($url)
         mel_srch_touch($id);
     $s = &MelSrch::$screens[$id];
     $key = mel_srch_a_key($s['layout']);
-    $s['jump'] = $key;
-    $s['focus'] = $key;
     $s['guard'] = '';
     $s['streak'] = 0;
-    $s['idle'] = false;
-    $s['t_last'] = mel_now();
     $s['recent'] = array();
-    return mel_catv_invalidate($url);
+    return mel_srch_jump($s, $id, mel_catv_lang(), 'clear', $key);
 }
 
 // The actions of the view of screen $url with the number $view: ENTER on a key or a tile of the results (cat_srch_key),

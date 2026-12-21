@@ -70,6 +70,7 @@ define('MEL_K_PX_BADGE', 18);
 define('MEL_K_PX_RATING', 26);
 define('MEL_K_PX_COPY', 24);
 define('MEL_K_PX_ROW_TITLE', 30);
+define('MEL_K_PX_SRCH_RECENT_TITLE', 36);
 define('MEL_K_PX_ROW_HINT', 26);
 define('MEL_K_PX_PAGE_TITLE', 48);
 define('MEL_K_PX_MARK', 22);
