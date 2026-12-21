@@ -3361,7 +3361,8 @@ function mel_catv_input($in, $control)
             mel_fv_genre_open(mel_catv_in($in, 'rid'), mel_catv_in($in, 'g'));
     }
     if ($control === 'cat_src_menu')
-        return mel_src_popup(mel_catv_lang(), 'cat_src', array('from' => $from, 'item' => mel_catv_in($in, 'item')));
+        return mel_src_popup(mel_catv_lang(), 'cat_src', array('from' => $from, 'item' => mel_catv_in($in, 'item')), '',
+            mel_src_ready());
     if ($control === 'cat_src')
         return mel_catv_src($in);
     if ($control === 'cat_part')

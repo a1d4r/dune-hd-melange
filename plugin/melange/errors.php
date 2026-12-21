@@ -173,8 +173,12 @@ function mel_error_streams($streams)
 {
     $n = 0;
     $errors = mel_no_errors();
-    foreach ($streams as $st)
+    // The streams of a reply are a list (mel_fetch reindexes the values of a JSON object): by index, not foreach by
+    // value (PHP 5.3 copies the hash table of an array shared with the caller in foreach).
+    $count = count($streams);
+    for ($i = 0; $i < $count; $i++)
     {
+        $st = $streams[$i];
         $sd = mel_arr($st, 'streamData');
         if (mel_str($sd, 'type') !== 'error')
             continue;
