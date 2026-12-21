@@ -686,6 +686,9 @@ function mel_srch_apply($id, $lang, $found, $what, $q = null)
             continue;
         $st = $f['st'];
         $st['row']['sid'] = $sid;
+        // The rid of the row by the screen and the type (mel_catv_rid), not the sid: the same title keeps its tile id
+        // in the next answer of the screen. The sid stays new for every answer (the "Show all" of the row keeps it).
+        $st['row']['srch'] = $id;
         $rid = mel_catv_rid($st['row']);
         MelCat::$lists[$rid] = mel_catv_list($st, $res['tiles'], $res['stale']);
         $rids[] = $rid;

@@ -340,8 +340,13 @@ function mel_catv_in($in, $k)
  */
 function mel_catv_rid($row)
 {
-    // A row of a search: a rid of its own for every search (sid), the key is one for all. A row of a folder (fold): a
-    // rid of its own form, mel_catv_is_fold_rid.
+    // A row of the results of the search screen (srch: its id, view_search.php mel_srch_apply): a rid of the screen and
+    // the type of the row (in its key), not of the sid, which is new for every answer, so a title keeps its tile id in
+    // the next answer of the same screen and the shell keeps the focus on it. Other rows of a search: a rid of its own
+    // for every search (sid), the key is one for all. A row of a folder (fold): a rid of its own form,
+    // mel_catv_is_fold_rid.
+    if (isset($row['srch']))
+        return substr(md5($row['key'] . ':srch:' . $row['srch']), 0, 8);
     $sid = isset($row['sid']) ? $row['sid'] : null;
     $h = md5($row['key'] . ($sid !== null ? ":$sid" : ''));
     return isset($row['fold']) ? MEL_CATV_FOLD_RID . substr($h, 0, 7) : substr($h, 0, 8);
