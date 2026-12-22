@@ -1838,7 +1838,8 @@ function mel_oc_hids_gone($hid, $in)
 
 // The addresses "card:<key>" of the cards in memory, not those of the addresses $skip, with a poster of a title of the
 // history ids $mids in a row of posters (its parts, its similar titles; the cards of a tile: mel_pg_tile_cards): the
-// marks on it are of the history of that title (mel_oc_poster_cell). Each to draw at its own place (stopped).
+// marks on it are of the history of that title (mel_oc_poster_cell). Each to draw at its own place (stopped). Then the
+// pages of the persons with a work of these (mel_pp_posters_anew).
 /**
  * @param list<string> $mids
  * @param list<string> $skip
@@ -1861,7 +1862,7 @@ function mel_oc_posters_anew($mids, $skip)
             }
         }
     }
-    return $urls;
+    return array_merge($urls, mel_pp_posters_anew($mids));
 }
 
 // The other screens of the title of the screen of key $key (the cards in memory of that title, mel_oc_same_title: its
@@ -1870,7 +1871,8 @@ function mel_oc_posters_anew($mids, $skip)
 // disk, mel_oc_finish). As mel_oc_after_stop does it: their addresses "card:<key>" invalidated, each to draw at its
 // own place (stopped, mel_oc_folder_view: MelOc pos, not the sel_state the shell brings); the screens of the title
 // whose card is gone of memory as the oldest (MelOc::$hids, MelOc::$seen; no record, no stopped) invalidated by the
-// hid of the card too; the cards with a poster of the title in their rows (mel_oc_posters_anew). None: $post as it is.
+// hid of the card too; the cards and the pages of persons with a poster of the title (mel_oc_posters_anew). None: $post
+// as it is.
 /**
  * @param string $key
  * @param MelAction|null $post
@@ -2104,8 +2106,8 @@ function mel_oc_finish($key, $c)
 // copy on the disk played from (played; the flag off) and those of history $dune (the card of the Dune of the list or
 // the episode, else Y of the copies of the disk; '' none) - the id the card reads its progress by (hid of the last
 // screen of it, else its card of the Dune; a list of the same title, own or of the native card, makes it stale), each
-// at the place of the start (stopped, mel_oc_folder_view), then the cards with a poster of one of these histories in
-// their rows (mel_oc_posters_anew); before all, the episodes stopped in their credits marked
+// at the place of the start (stopped, mel_oc_folder_view), then the cards and the pages of persons with a poster of one
+// of these histories (mel_oc_posters_anew); before all, the episodes stopped in their credits marked
 // watched (mel_cw_apply: their record is there, the dialog came after the wait of the next one).
 /**
  * @param MelAction|null $post
@@ -2139,7 +2141,7 @@ function mel_oc_after_stop($post, $dune)
     }
     foreach (mel_oc_posters_anew($mids, $urls) as $url)
     {
-        $keys[] = substr($url, strlen('card:'));
+        $keys[] = str_replace('card:', '', $url);
         $urls[] = $url;
     }
     mel_pg_stale();

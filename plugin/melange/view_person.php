@@ -19,7 +19,8 @@
 // the cells of the shelf and the head of the work in focus anew in place, the focus where it was.
 // The place of the focus: in MelPp and in sel_state. Each screen of a person has its number (d of the place, in sel_state
 // too) and its works drawn by it in memory: the same person twice in the stack keeps the works of each screen apart.
-// Needs view_card.php, view_card_kit.php, view_card_rows_kit.php, card_more.php, view_catalog.php, kit.php, main.php.
+// Needs view_card.php, view_card_kit.php, view_card_rows_kit.php, card_more.php, view_catalog.php, links.php
+// (mel_pg_tile_cards), kit.php, main.php.
 // PHP 5.3.6, firmware API only. Types in the PHPDoc: phpstan-types.neon of the repository.
 
 // Persons kept in memory (what the row knew, the place, the tries), the oldest opened goes.
@@ -964,6 +965,34 @@ function mel_pp_folder_view($media_url, $sel_state)
             PluginGCompsFolderView::sel_state => mel_pp_state($pos),
             PluginGCompsFolderView::actions => $acts,
             PluginGCompsFolderView::timer => $timer));
+}
+
+// The addresses "person:<tmdb>" of the pages of the persons in memory (MelCmMore) with a work of the history ids $mids:
+// the marks on its poster are of that history (mel_oc_poster_cell); invalidated, a page draws at the place of its
+// sel_state (mel_pp_folder_view; its d tells the screens of one person apart). Such a person is kept MEL_CM_TTL more,
+// one past it too: a film lasts longer, and with no person the page would draw stubs and ask the server again.
+/**
+ * @param list<string> $mids
+ * @return list<string>
+ */
+function mel_pp_posters_anew($mids)
+{
+    $urls = array();
+    foreach (isset(MelCmMore::$cache['person']) ? MelCmMore::$cache['person'] : array() as $key => $c)
+    {
+        /** @var MelCmPerson $p */
+        $p = $c['v'];
+        foreach ($p['works'] as $w)
+        {
+            if (array_intersect(mel_pg_tile_cards($w['tile']), $mids))
+            {
+                MelCmMore::$cache['person'][$key]['t'] = time();
+                $urls[] = 'person:' . substr($key, strlen('tmdb:'));
+                break;
+            }
+        }
+    }
+    return $urls;
 }
 
 // The params of every key and timer of the screen of person $tmdb: t the person, u the owner of the overlay of the screen
