@@ -10,6 +10,11 @@
 // The records kept, in memory and in tmp_dir, the newest ones.
 define('MEL_LIST_RECS', 20);
 
+// The lists remembered (MelLists::$lists) with the live one at most, and memory_get_usage() over which the oldest of them go
+// sooner (the owner 12.12.2026).
+define('MEL_LISTS_MAX', 5);
+define('MEL_LISTS_MEM', 64 * 1048576);
+
 // The lists remembered and the records of «Обновить» (the live one is Mel::$state): memory of php_server only.
 class MelLists
 {

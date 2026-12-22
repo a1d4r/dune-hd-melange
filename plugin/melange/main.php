@@ -81,17 +81,6 @@ require_once dirname(__FILE__) . '/ts_info.php';
 require_once dirname(__FILE__) . '/dialogs.php';
 require_once dirname(__FILE__) . '/fmt.php';
 require_once dirname(__FILE__) . '/play_action.php';
-// Rows of a list at most: our own cap, not only the AIOStreams config. Under 1000: the row of an action of a line
-// (gc_info, the menu of TorrServer) is of 3 digits at most.
-define('MEL_MAX_ROWS', 500);
-// A bigger AIOStreams reply (decoded) is cut off while it loads: the tree of
-// json_decode takes ~9.5 MB a MB of it, a 6 MB reply peaks at ~78 MB of the
-// 128 MB limit (64-bit PHP, play_action -> get_folder_view).
-define('MEL_MAX_BYTES', 6291456);
-// The lists remembered (MelLists::$lists) with the live one at most, and memory_get_usage() over which the oldest of them go
-// sooner (the owner 12.12.2026).
-define('MEL_LISTS_MAX', 5);
-define('MEL_LISTS_MEM', 64 * 1048576);
 define('MEL_PLUGIN', 'melange');
 // Names: mel_ / MEL_ / Mel is the prefix of the code of Melange. An "aio" left is
 // AIOStreams almost everywhere (aio_server, aio_mode, aio_tpl*, aio_confs,
@@ -105,8 +94,6 @@ define('MEL_SUP_ID', 'aio');
 // (custom_mdb/user_movie, "m-..."). No ':' or '/': it goes into recent_uid,
 // aio_next: and a file name.
 define('MEL_DUNE_ID', '(?:[0-9a-f]{24}|m-[A-Za-z0-9_-]{1,64})');
-// Runs of the numbering of Cinemeta of a list at most (mel_cin_valid): One Piece has under 40.
-define('MEL_CIN_RUNS_MAX', 1000);
 // show_dialog_delay of our handle_user_input actions, ms, as the play_action of
 // Online movies.
 define('MEL_DELAY_INPUT', 10000);

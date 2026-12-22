@@ -5,6 +5,9 @@
 // Functions are global; the require order is in main.php. PHP 5.3.6, firmware API only.
 // Types in the PHPDoc: phpstan-types.neon of the repository.
 
+// Runs of the numbering of Cinemeta of a list at most (mel_cin_valid): One Piece has under 40.
+define('MEL_CIN_RUNS_MAX', 1000);
+
 // The runs file of the series of IMDb $imdb in data_dir (mel_cin_save), '' without data_dir.
 /**
  * @param string $imdb
