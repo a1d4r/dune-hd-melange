@@ -20,14 +20,14 @@
 - Fixed: in a person's biography, a paragraph with a hyphen surrounded by spaces and a colon at the end, such as "His father - a director:", no longer becomes a section heading; it stays a paragraph.
 - Fixed: keys on an old Melange card window now redraw it if the card's row of posters came with another length, or if the card gained its details: before, the frame and ENTER could go by the new layout instead of what the window shows.
 - Fixed: an episode whose real title looks like "Episode 5", with a number other than the episode's own, now shows that title; only the server's placeholder titles with the episode's own number are hidden.
-- Online update: Melange now offers a new version the first time you open it after the release. Before, the offer could come up to a day later.
+- Online update: Melange now offers a new version the first time you open it after the release. Before, the offer could come up to a day later. If you choose to be reminded later, the offer comes up again the next time you open Melange.
 - Wherever Melange cuts long text (the release fields "Languages", "Subtitles" and "Trackers" in "Details", voice-over, a person's biography, row and episode names, window messages), no space remains before "...".
 - Fixed: on the settings page, if you chose another service in "Main Debrid", saved, then chose the first one again and saved once more, the second service came back after the page reloaded. Now your last choice is saved.
 - Fixed: the settings page reported success when something was not written on the Dune. If the AIOStreams server took the config but the Debrid key was not written, the first line now says "Melange settings are saved on the Dune, except the Debrid key" ("except the Debrid keys" for two keys). If "Main Debrid" was not written, the field shows "Not saved: write error on the Dune", and pressing "Save" again writes it once more.
 - Fixed: if you went from the Lampac online list to "Own config", sorted the releases and came back to Lampac within 30 seconds, Melange searched again. Now the previous Lampac list opens at once, at the same place.
 - Fixed: in the release list, a line that joins copies of one file from different releases (one cached on Real-Debrid, another on TorBox) still started through the old service after you changed the main Debrid in the list menu, until you reopened the list. Now it starts through the new main Debrid right away.
 - Fixed: the episode number in a file name was not found when a letter followed it, for example `Show.E05a.mkv`, `Show.E01E02.mkv` or `Show.E12FINAL.mkv`; now it is found (a release CRC in brackets is still not a number).
-- Episodes in MP4, AVI and other containers except MKV and WebM start faster: Melange no longer reads the length from the start of the file before starting (up to 3 seconds with "Skip intro and credits" on). MKV and WebM are as before.
+- Episodes in MP4, AVI and other containers except MKV and WebM start faster when "Skip intro and credits" is on: Melange no longer reads the length from the start of the file before starting. MKV and WebM are as before.
 - Fixed: changing the main Debrid in the list menu re-sorted the list by the sort last chosen in another list, and "Refresh list" did the same. Now the list keeps its own sort.
 - Fixed: after "Refresh list" in the release list, going back to Lampac within 30 seconds started a new search; now the previous Lampac list opens at once, as after sorting.
 - Fixed: sorting the release list or changing its main Debrid removed the yellow line over the releases, and sorting also removed the "Addon errors" button left by a failed source switch. Now both stay.
@@ -35,6 +35,8 @@
 - A series that is still running now shows "since 1999 · 23 seasons" instead of "1999 · 23 seasons": in the Melange card and above its rows, in the catalog info panel, in Discover and in the MELANGE tab. If the server gives no status, only the year is shown.
 - The window with the copies of a title on the disk now has a scroll bar when there are more than five copies.
 - Fixed: if TorrServer took longer than 5 seconds to add a release, Melange showed "TorrServer did not accept the release" with a "curl 28" error. Now the "Opening via TorrServer" window keeps waiting for the release for up to a minute.
+- Fixed: on Dunes with Realtek chips, if Melange's small server that plays Debrid files hung, it got in the way of starting movies and series until it exited by itself. Now Melange stops it and starts a new one.
+- Fixed: if the same title was open in two Melange cards, one under the other, and had been opened in different ways, "Watched" or progress set in the upper card did not show in the lower one. Now both cards are updated.
 
 ## 0.85.0 — 20.12.2026
 - Fixed: when you started a release of an episode from the release list of a series with files on the disk, Melange could continue it from the place of another episode. A native library record of a file was matched by the episode number written in the record instead of the file's episode; now the file's episode is used, as on the disk.
@@ -599,14 +601,14 @@ First public release. What it does:
 - Исправлено: в биографии персоны абзац с дефисом с пробелами вокруг и двоеточием на конце, например «Его отец - режиссёр:», больше не становится заголовком раздела, а остаётся абзацем.
 - Исправлено: клавиши на старом окне карточки Melange теперь перерисовывают его, если ряд постеров пришёл другой длины или у карточки появились сведения: раньше рамка и ENTER могли идти по новой раскладке, а не по тому, что видно в окне.
 - Исправлено: настоящее название серии вида «Episode 5» с номером, отличным от номера серии, теперь показывается; прячутся только заглушки сервера с номером самой серии.
-- Онлайн-обновление: Melange теперь предлагает новую версию при первом входе после её выхода. Раньше предложение могло прийти только через сутки.
+- Онлайн-обновление: Melange теперь предлагает новую версию при первом входе после её выхода. Раньше предложение могло прийти только через сутки. Если выбрать «Напомнить позже», оно появится снова при следующем входе.
 - Везде, где Melange обрезает длинный текст (поля раздачи «Языки», «Субтитры» и «Трекеры» в «Сведениях», озвучка, биография персоны, названия рядов и серий, сообщения окон), перед «...» пробела не остаётся.
 - Исправлено: если на странице настроек выбрать в «Основном Debrid» другой сервис, сохранить, затем вернуть прежний и снова сохранить, после перезагрузки страницы оставался второй сервис. Теперь сохраняется последний выбор.
 - Исправлено: страница настроек сообщала об успехе, даже когда на Дюне что-то не записалось. Если сервер AIOStreams принял конфиг, а ключ Debrid не записался, первая строка теперь говорит «Настройки Melange сохранены на Дюне, кроме ключа Debrid» (для двух ключей «кроме ключей Debrid»). Если не записался «Основной Debrid», у поля стоит ошибка «Не сохранено: ошибка записи на Дюне», и повторное «Сохранить» записывает его снова.
 - Исправлено: если из онлайн-списка Lampac перейти в «Свой конфиг», отсортировать раздачи и вернуться в Lampac в течение 30 секунд, Melange снова запускал поиск. Теперь сразу открывается прежний список Lampac на том же месте.
 - Исправлено: в списке раздач строка, где собраны копии одного файла из разных раздач (одна в кэше Real-Debrid, другая в кэше TorBox), после смены основного Debrid в меню списка запускалась через прежний сервис, пока список не открыть заново. Теперь она сразу запускается через новый основной Debrid.
 - Исправлено: номер серии в имени файла не находился, если сразу за цифрами шла буква, например `Show.E05a.mkv`, `Show.E01E02.mkv` или `Show.E12FINAL.mkv`; теперь находится (CRC раздачи в квадратных скобках по-прежнему не номер).
-- Серии в MP4, AVI и других контейнерах, кроме MKV и WebM, запускаются быстрее: Melange больше не читает длину из начала файла перед запуском (до 3 секунд при включённом «Пропуске заставки и титров»). Для MKV и WebM ничего не меняется.
+- Серии в MP4, AVI и других контейнерах, кроме MKV и WebM, при включённом «Пропуске заставки и титров» запускаются быстрее: Melange больше не читает длину из начала файла перед запуском. Для MKV и WebM ничего не меняется.
 - Исправлено: смена основного Debrid в меню списка пересортировывала список по сортировке, выбранной последней в другом списке; то же делало «Обновить список». Теперь список остаётся в своей сортировке.
 - Исправлено: после «Обновить список» в списке раздач возврат в Lampac в течение 30 секунд запускал новый поиск; теперь сразу открывается прежний список Lampac, как после сортировки.
 - Исправлено: сортировка списка раздач или смена его основного Debrid убирала жёлтую строку над раздачами, а сортировка — ещё и кнопку «Ошибки аддонов», оставшуюся от неудачной смены источника. Теперь обе остаются.
@@ -614,6 +616,8 @@ First public release. What it does:
 - У сериала, который ещё идёт, вместо «1999 · 23 сезона» теперь написано «с 1999 · 23 сезона»: в карточке Melange и над её рядами, в инфопанели каталога, в «Что посмотреть» и на вкладке MELANGE. Если сервер не сообщил статус, остаётся только год.
 - В окне с копиями фильма или серии на диске теперь есть полоса прокрутки, когда копий больше пяти.
 - Исправлено: если TorrServer не успевал добавить раздачу за 5 секунд, Melange показывал «TorrServer не принял раздачу» с ошибкой curl 28. Теперь окно «Открываю через TorrServer» ждёт раздачу до минуты.
+- Исправлено: на Дюнах с чипами Realtek, если небольшой сервер Melange, через который играет Debrid, зависал, он мешал запускать фильмы и сериалы, пока не завершался сам. Теперь Melange останавливает его и запускает новый.
+- Исправлено: если один и тот же фильм или сериал был открыт в двух карточках Melange, одна под другой, и открывали его по-разному, отметка «Просмотрено» и прогресс из верхней карточки не появлялись в нижней. Теперь обновляются обе.
 
 ## 0.85.0 — 20.12.2026
 - Исправлено: при запуске раздачи серии из списка раздач сериала с файлами на диске Melange мог продолжить её с места другой серии. Родная запись медиатеки о файле сопоставлялась по номеру серии, записанному в записи, а не по серии файла; теперь берётся серия файла, как на диске.
