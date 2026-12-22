@@ -3199,7 +3199,7 @@ function mel_catv_search_drop($sid)
 // window "Search" of the shell with the query of that screen (mel_srch_voice_ask).
 /**
  * @param string $from
- * @return MelAction|null
+ * @return MelAction
  */
 function mel_catv_search_ask($from)
 {
