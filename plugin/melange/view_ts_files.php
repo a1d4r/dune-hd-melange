@@ -173,13 +173,34 @@ function mel_tsf_caption($hash, $e = null)
     return $tile !== null ? $tile['e']['title'] : mel_tr(mel_catv_lang(), 'tsl_title');
 }
 
+// The file the screen opens on, its index in video files $v ($seen: the ids marked viewed): the one started last $last
+// (its id, null none) when no file after it is marked, else mel_tsl_next_file.
+/**
+ * @param list<MelTsFile> $v
+ * @param array<int, bool> $seen
+ * @param int|null $last
+ * @return int
+ */
+function mel_tsf_at($v, $seen, $last)
+{
+    $at = -1;
+    $after = false;
+    foreach ($last !== null ? $v : array() as $i => $f)
+    {
+        if ($f['id'] === $last)
+            $at = $i;
+        else if ($at >= 0 && isset($seen[$f['id']]))
+            $after = true;
+    }
+    return $at < 0 || $after ? mel_tsl_next_file($v, $seen) : $at;
+}
+
 // A new state of the screen of files of torrent $hash (MelTsf::$s): its entry (mel_tsl_find), its video files
-// (mel_tsl_files_of), the marks read (mel_tsl_viewed), the line of the file it opens on - started last from it when no
-// file after it is marked, else mel_tsl_next_file - its group open; null: the entry or its files not known (a restart of
-// php_server), no video file. The pack kept of a card (mel_tsf_card_of): its entry and files, card - the pack itself
+// (mel_tsl_files_of), the marks read (mel_tsl_viewed), the line of the file it opens on (mel_tsf_at), its group open;
+// null: the entry or its files not known (a restart of php_server), no video file. The pack kept of a card (mel_tsf_card_of): its entry and files, card - the pack itself
 // (null: a screen of the section) -, and it opens on the file pick of the card when it is among the video files (the
-// file Melange chose for the episode; stronger than the mark viewed and the folder of the season), else on the first
-// file of the first group whose last folder names the season asked (mel_ts_one_season); no such group - as above.
+// file Melange chose for the episode; stronger than the mark viewed and the folder of the season), else by mel_tsf_at
+// among the files of the first group whose last folder names the season asked (mel_ts_one_season); no such group - as above.
 /**
  * @param string $hash
  * @return MelTsfScreen|null
@@ -205,23 +226,14 @@ function mel_tsf_new($hash)
     $seen = mel_tsl_viewed($hash);
     if ($seen === null)
         $seen = array();
-    $at = -1;
-    $after = false;
-    foreach (isset(MelTsf::$last[$hash]) ? $v : array() as $i => $f)
-    {
-        if ($f['id'] === MelTsf::$last[$hash])
-            $at = $i;
-        else if ($at >= 0 && isset($seen[$f['id']]))
-            $after = true;
-    }
-    if ($at < 0 || $after)
-        $at = mel_tsl_next_file($v, $seen);
+    $last = isset(MelTsf::$last[$hash]) ? MelTsf::$last[$hash] : null;
+    $at = mel_tsf_at($v, $seen, $last);
     list($runs, $flat) = mel_tsl_runs($v);
     foreach ($c !== null ? $runs : array() as $r)
     {
         if (mel_ts_one_season(mel_ts_basename($r['dir'])) === $c['s'])
         {
-            $at = $r['from'];
+            $at = $r['from'] + mel_tsf_at(array_slice($v, $r['from'], $r['n']), $seen, $last);
             break;
         }
     }
