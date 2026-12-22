@@ -729,22 +729,39 @@ function mel_srch_is_sug($found)
     return false;
 }
 
-// The pair of a tile of the suggestions and a tile of the full search of the same title: by _tmdbId, with none by
-// imdb_id (the id of one title differs in the two answers: "tmdb:603" and "tt0133093", docs/suggest.md of
-// melange-vps). The index of tiles $tiles (key => tile) by both fields: the first key of each value.
+// The ids of tile $t that tell its title, field => value, the stronger first: _tmdbId, imdb_id, kpId (the id of
+// Kinopoisk: a tile of the suggestions often has one of the first two only, "tmdb:603" or "tt0133093", docs/suggest.md
+// of melange-vps). None empty or of zeros alone ("0", "tt0000000"): no id of a title.
+/**
+ * @param MelCatTile $t
+ * @return array<string, string>
+ */
+function mel_srch_pair_ids($t)
+{
+    $out = array();
+    foreach (array('_tmdbId', 'imdb_id', 'kpId') as $f)
+    {
+        if (trim($t[$f], 't0') !== '')
+            $out[$f] = $t[$f];
+    }
+    return $out;
+}
+
+// The pair of a tile of the suggestions and a tile of the full search of the same title: by the first of the ids of
+// mel_srch_pair_ids both have. The index of tiles $tiles (key => tile) by these fields: the first key of each value.
 /**
  * @param array<int|string, MelCatTile> $tiles
  * @return array<string, array<string, int|string>>
  */
 function mel_srch_pair_ix($tiles)
 {
-    $by = array('_tmdbId' => array(), 'imdb_id' => array());
+    $by = array();
     foreach ($tiles as $k => $t)
     {
-        foreach (array('_tmdbId', 'imdb_id') as $f)
+        foreach (mel_srch_pair_ids($t) as $f => $v)
         {
-            if ($t[$f] !== '' && !isset($by[$f][$t[$f]]))
-                $by[$f][$t[$f]] = $k;
+            if (!isset($by[$f][$v]))
+                $by[$f][$v] = $k;
         }
     }
     return $by;
@@ -759,18 +776,18 @@ function mel_srch_pair_ix($tiles)
  */
 function mel_srch_pair_key($by, $t, $used)
 {
-    foreach (array('_tmdbId', 'imdb_id') as $f)
+    foreach (mel_srch_pair_ids($t) as $f => $v)
     {
-        if ($t[$f] !== '' && isset($by[$f][$t[$f]]) && !isset($used[$by[$f][$t[$f]]]))
-            return $by[$f][$t[$f]];
+        if (isset($by[$f][$v]) && !isset($used[$by[$f][$v]]))
+            return $by[$f][$v];
     }
     return null;
 }
 
-// Tiles $tiles (the listing: key => tile) with a title once: of the tiles that share _tmdbId or imdb_id the first one
-// stays, but the one with key $at (the tile under the focus, '' none) before all. A tile of the suggestions has one of
-// the two ids only ("tt…" in one answer, "tmdb:…" in the next one, both in one answer too), so two of them are known
-// for one title only by a tile with both, of the full search.
+// Tiles $tiles (the listing: key => tile) with a title once: of the tiles that share an id (mel_srch_pair_ids) the
+// first one stays, but the one with key $at (the tile under the focus, '' none) before all. Two tiles of the
+// suggestions, "tt…" and "tmdb:…" (in two answers, in one too), are known for one title by kpId, with none only by a
+// tile with both ids, of the full search.
 /**
  * @param array<int|string, MelCatTile> $tiles
  * @param string $at
@@ -782,13 +799,12 @@ function mel_srch_uniq($tiles, $at = '')
     $drop = array();
     foreach (isset($tiles[$at]) ? array($at => $tiles[$at]) + $tiles : $tiles as $k => $t)
     {
-        foreach (array('_tmdbId', 'imdb_id') as $f)
+        foreach (mel_srch_pair_ids($t) as $f => $v)
         {
-            if ($t[$f] !== '' && isset($seen[$f][$t[$f]]))
+            if (isset($seen[$f][$v]))
                 $drop[$k] = true;
+            $seen[$f][$v] = true;
         }
-        foreach (array('_tmdbId', 'imdb_id') as $f)
-            $seen[$f][$t[$f]] = true;
     }
     return array_diff_key($tiles, $drop);
 }
