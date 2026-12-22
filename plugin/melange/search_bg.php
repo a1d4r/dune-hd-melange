@@ -731,7 +731,8 @@ function mel_srch_is_sug($found)
 
 // The ids of tile $t that tell its title, field => value, the stronger first: _tmdbId, imdb_id, kpId (the id of
 // Kinopoisk: a tile of the suggestions often has one of the first two only, "tmdb:603" or "tt0133093", docs/suggest.md
-// of melange-vps). None empty or of zeros alone ("0", "tt0000000"): no id of a title.
+// of melange-vps), its own id (of another base; the key of the tile in the listing does not tell the title:
+// mel_srch_rekey). None empty or of zeros alone ("0", "tt0000000"): no id of a title.
 /**
  * @param MelCatTile $t
  * @return array<string, string>
@@ -739,7 +740,7 @@ function mel_srch_is_sug($found)
 function mel_srch_pair_ids($t)
 {
     $out = array();
-    foreach (array('_tmdbId', 'imdb_id', 'kpId') as $f)
+    foreach (array('_tmdbId', 'imdb_id', 'kpId', 'id') as $f)
     {
         if (trim($t[$f], 't0') !== '')
             $out[$f] = $t[$f];
@@ -782,6 +783,22 @@ function mel_srch_pair_key($by, $t, $used)
             return $by[$f][$v];
     }
     return null;
+}
+
+// Adds tile $t to tiles $tiles (the listing: key => tile) at the end under its id; that key taken (by another title too:
+// mel_srch_rekey of view_search.php) - under a free one. Whether the title is there already is for the caller.
+/**
+ * @param array<int|string, MelCatTile> $tiles
+ * @param MelCatTile $t
+ * @param-out array<int|string, MelCatTile> $tiles
+ * @return void
+ */
+function mel_srch_put(&$tiles, $t)
+{
+    $k = $t['id'];
+    while (isset($tiles[$k]))
+        $k .= '~';
+    $tiles[$k] = $t;
 }
 
 // Tiles $tiles (the listing: key => tile) with a title once: of the tiles that share an id (mel_srch_pair_ids) the
@@ -837,8 +854,8 @@ function mel_srch_merge($shown, $full, $at = '')
     }
     foreach ($full as $i => $t)
     {
-        if (!isset($used[$i]) && !isset($out[$t['id']]))
-            $out[$t['id']] = $t;
+        if (!isset($used[$i]))
+            mel_srch_put($out, $t);
     }
     return mel_srch_uniq($out, $at);
 }

@@ -346,8 +346,9 @@ function mel_catv_is_fold_rid($rid)
 
 // A listing and all its tiles so far, by the id of a tile. stale: of a copy, a request failed. The key of a tile in
 // the listing is the id of its item on the screen (mel_catv_row_defs, mel_catv_tile_id): the shell keeps the focus
-// and the panel by it. So it is the id of the tile, but a tile of the suggestions of the search screen that the full
-// answer took (mel_srch_merge of search_bg.php, the next pages: mel_catv_add) keeps the key it was shown under.
+// and the panel by it. So it is the id of the tile, but on the search screen: a tile of the suggestions that the full
+// answer took (mel_srch_merge of search_bg.php, the next pages: mel_catv_add) keeps the key it was shown under, and a
+// key may be the id of another title (mel_srch_rekey of view_search.php).
 /**
  * @param MelCatState $st
  * @param list<MelCatTile> $tiles
@@ -2362,7 +2363,8 @@ function mel_catv_row_by_rid($rid)
 // mel_srch_merge) takes its data under its key, not a second place; on reset also a tile merged before (its key, the
 // id of the suggestion, is not its id: "tmdb:603" with "tt0133093"), whose id the new first page has seen again. Two
 // tiles left of one title ("tt…" and "tmdb:…") both take its data: they are on the screen by their places, the second
-// one goes when "Show all" is built anew (mel_catv_all_uniq).
+// one goes when "Show all" is built anew (mel_catv_all_uniq). The key that is the id of a new tile may be of a tile of
+// another title (mel_srch_rekey of view_search.php): that one stays, the new one gets a free key (mel_srch_put).
 /**
  * @param MelCatList $list
  * @param MelCatResult $res
@@ -2390,8 +2392,12 @@ function mel_catv_add(&$list, $res)
             $used[$k] = true;
             $list['tiles'][$k] = $t;
         }
-        if ($k === null || isset($list['tiles'][$t['id']]))
+        $at = isset($list['tiles'][$t['id']]) ? $list['tiles'][$t['id']] : null;
+        if ($at === null ? $k === null : $at['id'] === $t['id'] ||
+            mel_srch_pair_key(mel_srch_pair_ix(array($at)), $t, array()) !== null)
             $list['tiles'][$t['id']] = $t;
+        elseif ($k === null)
+            mel_srch_put($list['tiles'], $t);
     }
     if ($res['reset'])
         mel_cat_keep_seen($list['st'], $list['tiles']);

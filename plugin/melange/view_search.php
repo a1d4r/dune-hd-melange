@@ -35,9 +35,9 @@
 // The focus in the result rows after the typing (mel_srch_in_rows, spec decision 19): any invalidate_folders there
 // fades the info panel out and in and holds the timer for 2-3 s, so the screen is rebuilt once, by the full answer. The
 // suggestions not shown yet only wait in memory (MelSrchCache::$sug), the full search starts after the pause without
-// them (their job let go), a tick that shows nothing answers change_behaviour. What of the
-// rows on the screen stays under the full answer: mel_srch_base. When they were of another query, some of its tiles
-// stay (rows_q ''), so the first tick with the focus out of the rows shows the query anew, as after a key.
+// them (their job let go), a tick that shows nothing answers change_behaviour. The rows of the same query keep their
+// tiles under the full answer (mel_srch_base); the rows of another query go whole, as with the focus on the keyboard
+// (spec decision 22), only the keys of their tiles stay for the focus (mel_srch_rekey).
 // The query is in no log: the log gets its length and the state only (not every tick: a jump, a search, an idle
 // change). The recent queries (data_dir/search_recent.json, at most 3: spec section 6, decision 10) are the GComps row
 // of chips under the keyboard when the query is shorter than MEL_SRCH_MIN and there are records; a chip starts its
@@ -77,10 +77,6 @@ define('MEL_SRCH_JUMP_MAX', 3);
 // The pause after the last action before the synchronous search with no background, ms (spec section 5 item 7): a
 // synchronous search holds php_server 2.4-4.7 s; the background job starts at once (decision 3).
 define('MEL_SRCH_SYNC_PAUSE_MS', 500);
-// The tiles kept to the right of the one under the focus in a row of another query (mel_srch_base): the view is built
-// for 110-230 ms, a press of RIGHT in that time must land on a tile that is still there, else the focus jumps to the
-// keyboard.
-define('MEL_SRCH_AT_SPARE', 3);
 // The query length the search starts from (spec decision 8).
 define('MEL_SRCH_MIN', 2);
 // The id of the text field of the query line: the shell sends its text under this key (as the search of the Dune).
@@ -114,8 +110,10 @@ class MelSrch
     // job_kind - the kind of that job: 'full', 'suggest', '' none;
     // shown - the kind of the answer shown for searched: 'suggest', 'full', '' none yet (only mel_srch_apply writes
     //   it);
-    // rows_q - the query all the tiles of the rows on the screen are of, '' some are of another one, mel_srch_base
-    //   (only mel_srch_apply writes it);
+    // rows_q - the query of the rows on the screen, '' none yet: not searched when its suggestions failed (the rows
+    //   stay, spec decision 17) (only mel_srch_apply writes it);
+    // rekeyed - whether tiles of the rows last shown have keys of other titles (mel_srch_rekey): the next rows of the
+    //   screen clear the panels of the shell too, it keeps them by the id of the item (only mel_srch_apply writes it);
     // note - the title row under the keyboard: its translation key ("Nothing found", the error of the server), '' rows;
     // recent - the recent queries at the last view: the chips rc_<n> and the menu work by it, not by the file, which
     //   another screen may change while this view is cached;
@@ -133,9 +131,9 @@ class MelSrch
     //   the same presses drop it, a tick does not.
     /** @var array<string, MelSrchScreen> */
     public static $screens = array();
-    // A full answer merged into the rows shown (mel_srch_apply) in this input of the screen (a tick,
-    // a chip, the window "Search"): its answer goes with the panels of the shell cleared (mel_srch_input,
-    // mel_srch_rows_clear) and drops it.
+    // A full answer merged into the rows shown, or the rows changed with the ids of their items on other titles
+    // (mel_srch_apply), in this input of the screen (a tick, a chip, the window "Search"): its answer goes with the
+    // panels of the shell cleared (mel_srch_input, mel_srch_rows_clear) and drops it.
     /** @var bool */
     public static $merged = false;
 }
@@ -536,8 +534,8 @@ function mel_srch_state($rev = 0)
 {
     return array('q' => '', 'layout' => 'cyr', 'view' => 0, 'sid' => '', 'searched' => '',
         'rev' => intval($rev), 'jump' => '', 't_last' => mel_now(), 'focus' => '', 'guard' => '', 'streak' => 0,
-        'idle' => false, 'job' => 0, 'job_q' => '', 'job_kind' => '', 'shown' => '', 'rows_q' => '', 'note' => '',
-        'recent' => array(), 't_q' => mel_now(), 't_sug' => 0.0, 'typed' => true,
+        'idle' => false, 'job' => 0, 'job_q' => '', 'job_kind' => '', 'shown' => '', 'rows_q' => '', 'rekeyed' => false,
+        'note' => '', 'recent' => array(), 't_q' => mel_now(), 't_sug' => 0.0, 'typed' => true,
         'focus_rows' => array(), 'to_rows' => false, 't_say' => 0.0);
 }
 
@@ -711,7 +709,7 @@ function mel_srch_open($q = '')
 // background (mel_srch_bg_start: the poll on the view timer), with no background (or it died) the
 // search synchronously (mel_srch_search). Called by the tick, mel_srch_run_now and the tick after the background died.
 // $what: for the log ("open", "tick"). $at: the item under the focus when it is in the result rows after the typing
-// (the tick), else ''; what stays of the rows by it - mel_srch_base. -> whether the
+// (the tick), else ''; what it changes in the rows - mel_srch_base, mel_srch_rekey. -> whether the
 // screen has changed (a job only started: no).
 /**
  * @param string $id
@@ -866,71 +864,144 @@ function mel_srch_in_rows($s, $item)
     return in_array($rid, MelCat::$searches[$s['sid']], true);
 }
 
-// What the full answer $found of query $q (after mel_srch_norm) is laid into on screen state $s (mel_srch_apply) ->
-// array(the listings by type, the type whose row stays as it is, '' none). $at: as in mel_srch_launch.
-// $at '': the rows of the suggestions of $q on the screen (spec decision 17); none of another query or of a full
-// search.
-// $at in the rows (spec decision 19): the tile under the focus keeps its place, key and data. The rows of $q: all their
-// tiles, the suggestions of $q in memory with no pair at the end (mel_srch_uniq: a title known for one by its ids once),
-// a type not on the screen - the row of its suggestions.
-// The rows of another query: of the row of $at the tiles up to it and MEL_SRCH_AT_SPARE more, then the suggestions of
-// $q in memory; the row of the other type is of $q only (its suggestions, none - no row of it). With no background all
-// the tiles of both rows stay: the synchronous search held the remote for seconds, the focus may be on any of them. $at
-// is "Show all" or the answer has no tiles of its type: its row stays as it is.
+// The listings with tiles of the rows on the screen of state $s, by type.
+/**
+ * @param MelSrchScreen $s
+ * @return array<string, MelCatList>
+ */
+function mel_srch_lists($s)
+{
+    $out = array();
+    foreach (isset(MelCat::$searches[$s['sid']]) ? MelCat::$searches[$s['sid']] : array() as $rid)
+    {
+        if (isset(MelCat::$lists[$rid]) && MelCat::$lists[$rid]['tiles'])
+            $out[MelCat::$lists[$rid]['st']['row']['type']] = MelCat::$lists[$rid];
+    }
+    return $out;
+}
+
+// The rows the full answer of query $q (after mel_srch_norm) is laid into on screen state $s (mel_srch_apply): the
+// listings by type, of $q alone. $at: as in mel_srch_launch.
+// $at '': the rows of the suggestions of $q on the screen (spec decision 17); none of a full search.
+// $at in the rows of $q (spec decision 19): all their tiles, the tile under the focus keeps its place, key and data;
+// the suggestions of $q in memory with no pair at the end (mel_srch_uniq: a title known for one by its ids once), a type
+// not on the screen - the row of its suggestions.
+// $at in the rows of another query (spec decision 22): the suggestions of $q in memory, as the focus on the keyboard
+// has them on the screen.
 /**
  * @param MelSrchScreen $s
  * @param string $q
  * @param string $lang
  * @param string $at
- * @param array<string, array{st: MelCatState, res: MelCatResult}> $found
- * @return array{array<string, MelCatList>, string}
+ * @return array<string, MelCatList>
  */
-function mel_srch_base($s, $q, $lang, $at, $found)
+function mel_srch_base($s, $q, $lang, $at)
 {
     $out = array();
-    $keep = '';
-    $same = $s['rows_q'] === $q;
-    list($at_rid, $at_key) = mel_srch_item_parts($at);
-    foreach (isset(MelCat::$searches[$s['sid']]) ? MelCat::$searches[$s['sid']] : array() as $rid)
+    foreach ($s['rows_q'] === $q ? mel_srch_lists($s) : array() as $type => $list)
     {
-        if (!isset(MelCat::$lists[$rid]) || !MelCat::$lists[$rid]['tiles'])
-            continue;
-        $list = MelCat::$lists[$rid];
-        $type = $list['st']['row']['type'];
-        if ($at === '')
-        {
-            if (!$same || $list['st']['end'] !== 'suggest')
-                continue;
-        }
-        elseif (!$same)
-        {
-            if ($rid === $at_rid && ($at_key === '' || !isset($found[$type]) || !$found[$type]['res']['tiles']))
-                $keep = $type;
-            elseif (mel_srch_bg_why() === '')
-            {
-                if ($rid !== $at_rid)
-                    continue;
-                $n = array_search($at_key, array_map('strval', array_keys($list['tiles'])), true);
-                if ($n !== false)
-                    $list['tiles'] = array_slice($list['tiles'], 0, $n + 1 + MEL_SRCH_AT_SPARE, true);
-            }
-        }
-        $out[$type] = $list;
+        if ($at !== '' || $list['st']['end'] === 'suggest')
+            $out[$type] = $list;
     }
     $sug = $at !== '' ? mel_srch_cached($q, $lang, 'suggest') : null;
     foreach ($sug !== null ? $sug : array() as $type => $f)
     {
-        if ($type === $keep || !$f['res']['tiles'])
+        if (!$f['res']['tiles'])
             continue;
-        if (isset($out[$type]))
+        if (!isset($out[$type]))
         {
-            $new = mel_catv_list($f['st'], $f['res']['tiles'], false);
-            $out[$type]['tiles'] = mel_srch_uniq($out[$type]['tiles'] + $new['tiles'], mel_srch_at_key($at, $out[$type]));
-        }
-        else
             $out[$type] = mel_catv_list($f['st'], $f['res']['tiles'], false);
+            continue;
+        }
+        foreach ($f['res']['tiles'] as $t)
+            mel_srch_put($out[$type]['tiles'], $t);
+        $out[$type]['tiles'] = mel_srch_uniq($out[$type]['tiles'], mel_srch_at_key($at, $out[$type]));
     }
-    return array($out, $keep);
+    return $out;
+}
+
+// The tiles $tiles of the new row in place of the row $was of another query (spec decision 22), the same tiles in the
+// same order, under keys that keep the focus: the shell looks for it by the id of the item (the key of the tile), an id
+// gone moves it to the keyboard. $at: as in mel_srch_launch. The key of the tile under the focus goes to the tile of
+// its title in the new row, none - to the first tile. The view is built for 110-230 ms (a synchronous search holds the
+// remote for seconds) and a press goes over the old row meanwhile, so the other keys of the old row stay on the screen
+// too, as many as the new row has tiles for: of a title of the new row - on its tile; else to the right of the focus -
+// on the nearest tile to the right of it with no old key yet, to the left the same way. "Show all" under the focus: all
+// the keys are to the left of it; the focus in the other row: from the first tile on. Only the tiles on the screen count
+// (MEL_CATV_ROW_TILES). So a key may be the id of another title; a tile whose own key is taken so gets a free one, as in
+// mel_srch_put.
+/**
+ * @param array<int|string, MelCatTile> $tiles
+ * @param MelCatList $was
+ * @param string $at
+ * @return array<int|string, MelCatTile>
+ */
+function mel_srch_rekey($tiles, $was, $at)
+{
+    $old = array_slice($was['tiles'], 0, MEL_CATV_ROW_TILES, true);
+    $new = array_slice($tiles, 0, MEL_CATV_ROW_TILES, true);
+    $keys = array_keys($old);
+    $own = array_keys($new);
+    // The place of the focus in the old row and in the new one; -1 - it is not in this row.
+    $p = -1;
+    $f = -1;
+    list($rid, $key) = mel_srch_item_parts($at);
+    if ($rid === mel_catv_rid($was['st']['row']))
+    {
+        $n = $key === '' ? count($keys) : array_search($key, array_map('strval', $keys), true);
+        $p = $n === false ? -1 : intval($n);
+        $f = $key === '' ? count($own) : -1;
+    }
+    // The own key of a tile => the old key it gets.
+    $to = array();
+    $used = array();
+    $lost = array();
+    $by = mel_srch_pair_ix($new);
+    foreach (isset($keys[$p]) ? array($p => $keys[$p]) + $keys : $keys as $i => $k)
+    {
+        $n = mel_srch_pair_key($by, $old[$k], $used);
+        if ($n === null && $i === $p && $own)
+            $n = $own[0];
+        if ($n === null)
+        {
+            $lost[$i] = $k;
+            continue;
+        }
+        $used[$n] = true;
+        $to[$n] = $k;
+        if ($i === $p)
+            $f = intval(array_search($n, $own, true));
+    }
+    foreach (array(1, -1) as $d)
+    {
+        $j = $f + $d;
+        foreach ($d > 0 ? $lost : array_reverse($lost, true) as $i => $k)
+        {
+            if (($i - $p) * $d < 0)
+                continue;
+            while (isset($own[$j]) && isset($used[$own[$j]]))
+                $j += $d;
+            if (!isset($own[$j]))
+                break;
+            $used[$own[$j]] = true;
+            $to[$own[$j]] = $k;
+        }
+    }
+    $taken = array_flip($to);
+    $out = array();
+    foreach ($tiles as $n => $t)
+    {
+        $k = $n;
+        if (isset($to[$n]))
+            $k = $to[$n];
+        else
+        {
+            while (isset($taken[$k]) || isset($out[$k]))
+                $k .= '~';
+        }
+        $out[$k] = $t;
+    }
+    return $out;
 }
 
 // The search of kind $kind (as mel_srch_launch) of the state $id of screen synchronously (mel_srch_launch with no
@@ -979,9 +1050,11 @@ function mel_srch_found_has_rows($found)
 // final word is of the full search); no marks of empty answers. A full answer merges into the rows mel_srch_base gives
 // by $at (as mel_srch_launch; mel_srch_merge: the tiles shown keep their places and the ids of their items, the new
 // ones at the end, a title once, the state and "Show all" of the full answer; MelSrch::$merged); a type of it failed
-// or empty keeps the row given, with no note. With $at in the rows the sid stays: "Show all" under the focus keeps its
-// id. -> whether the screen has changed (no rows and no note before and after, the suggestions failed: no). A line of
-// the log: the length, the rows, the layout, never the query.
+// or empty keeps the row given, with no note. With $at in the rows of another query the rows are the same as with $at ''
+// after the suggestions of $q in memory, the keys of the tiles alone are of mel_srch_rekey (spec decision 22). With $at
+// in the rows the sid stays: "Show all" under the focus keeps its id. -> whether the screen has changed (no rows and no
+// note before and after, the suggestions failed: no). A line of the log: the length, the rows, the layout, never the
+// query.
 /**
  * @param string $id
  * @param string $lang
@@ -1011,8 +1084,10 @@ function mel_srch_apply($id, $lang, $found, $what, $q, $at)
             return false;
         }
     }
-    list($shown, $keep) = $sug ? array(array(), '') : mel_srch_base($s, $q, $lang, $at, $found);
-    $merged = false;
+    $shown = $sug ? array() : mel_srch_base($s, $q, $lang, $at);
+    // The rows of another query with the focus in them.
+    $was = $at !== '' && $s['rows_q'] !== $q ? mel_srch_lists($s) : array();
+    $merged = $was !== array();
     $had = $s['sid'] !== '' || $s['note'] !== '';
     $sid = $at !== '' ? $s['sid'] : '';
     mel_srch_drop_sid($s);
@@ -1025,7 +1100,7 @@ function mel_srch_apply($id, $lang, $found, $what, $q, $at)
         $res = isset($found[$type]) ? $found[$type]['res'] : null;
         if ($res === null || ($res['err'] !== '' && !$res['tiles']))
             $failed = true;
-        if ($res !== null && $res['tiles'] && $type !== $keep)
+        if ($res !== null && $res['tiles'])
         {
             // The state of the full answer (its end, "Show all" with its sid); the tiles shown keep their places and
             // keys, paired ones get the data of the full answer, the new ones at the end.
@@ -1033,15 +1108,17 @@ function mel_srch_apply($id, $lang, $found, $what, $q, $at)
             if (isset($shown[$type]))
             {
                 $list['tiles'] = mel_srch_merge($shown[$type]['tiles'], $res['tiles'],
-                    mel_srch_at_key($at, $shown[$type]));
+                    $was ? '' : mel_srch_at_key($at, $shown[$type]));
                 $merged = true;
             }
         }
         elseif (isset($shown[$type]))
-            // The full answer of the type failed or empty, or the row is $keep: the row shown stays as it was.
+            // The full answer of the type failed or empty: the row given as it is.
             $list = $shown[$type];
         else
             continue;
+        if (isset($was[$type]))
+            $list['tiles'] = mel_srch_rekey($list['tiles'], $was[$type], $at);
         $list['st']['row']['sid'] = $sid;
         // The rid of the row by the screen and the type (mel_catv_rid), not the sid: the same title keeps its tile id
         // in the next answer of the screen. The sid ("Show all" of the row has it) is new for every answer, but one
@@ -1058,9 +1135,7 @@ function mel_srch_apply($id, $lang, $found, $what, $q, $at)
     }
     $s['searched'] = $q;
     $s['shown'] = $sug ? 'suggest' : 'full';
-    $s['rows_q'] = $at === '' || $s['rows_q'] === $q ? $q : '';
-    if ($merged)
-        MelSrch::$merged = true;
+    $s['rows_q'] = $q;
     if ($sug)
     {
         $s['note'] = '';
@@ -1073,10 +1148,15 @@ function mel_srch_apply($id, $lang, $found, $what, $q, $at)
     if (!$sug)
         mel_srch_cache_put($q, $found);
     $why = $s['note'] === 'cat_search_failed' ? ', failed' : ($s['note'] === 'cat_search_none' ? ', none' : '');
-    $why .= ($sug ? ', suggest' : '') . ($shown ? ', merged' : '');
+    $why .= ($sug ? ', suggest' : '') . ($shown ? ', merged' : '') . ($was ? ', the keys kept' : '');
     mel_log(sprintf('search: %s: len %d, rows %d, layout %s%s', $what, mb_strlen($q, 'UTF-8'), count($rids),
         $s['layout'], $why));
-    return $had || $rids !== array() || $s['note'] !== '';
+    if (!$had && !$rids && $s['note'] === '')
+        return false;
+    if ($merged || $s['rekeyed'])
+        MelSrch::$merged = true;
+    $s['rekeyed'] = $was !== array();
+    return true;
 }
 
 // The rows of the results of the state $s: "Movies", "Series" (mel_catv_row_defs, an empty type hidden); a query
@@ -1492,7 +1572,7 @@ function mel_srch_mic($url, $row)
     return mel_srch_say($s, $up ? array_fill(0, $up, GUI_EVENT_KEY_UP) : array(GUI_EVENT_KEY_DOWN, GUI_EVENT_KEY_UP));
 }
 
-// Whether the rows on the screen of state $s are of its query as it is now, all of them.
+// Whether the rows on the screen of state $s are of its query as it is now.
 /**
  * @param MelSrchScreen $s
  * @return bool
@@ -1862,11 +1942,10 @@ function mel_srch_key($url, $key, $lang)
 // MEL_SRCH_SYNC_PAUSE_MS since the last action (only the timer again); the suggestions of the query shown and the pause
 // since the query changed passed (mel_srch_full_due) - mel_srch_launch of the full search, with the background in the
 // tick that shows them too; the focus in the result rows and the query typed - spec
-// decision 19 (the head of this file), the first tick with it out of the rows with tiles of another query (rows_q '')
-// - the query shown anew (its full answer in the cache with no suggestions in memory: that one at once); the first
-// rows of the query said - mel_srch_to_rows by the same reply (mel_srch_anew); else the view timer again
-// (change_behaviour, less often in idle without a job). A changed screen is invalidated (the new view brings its
-// timer; a merge of the full answer also clears the panels of the shell: mel_srch_input).
+// decisions 19 and 22 (the head of this file); the first rows of the query said - mel_srch_to_rows by the same reply
+// (mel_srch_anew); else the view timer again (change_behaviour, less often in idle without a job). A changed screen is
+// invalidated (the new view brings its timer; a merge of the full answer also clears the panels of the shell:
+// mel_srch_input).
 /**
  * @param string $url
  * @param stdClass $in
@@ -2022,15 +2101,6 @@ function mel_srch_tick($url, $in, $lang)
     }
     else
     {
-        // The full answer left tiles of another query in the rows (rows_q ''), the focus has gone out of them: the
-        // query is shown anew. Once: its full answer, failed too, is applied with no $at. No suggestions in memory and
-        // the full answer in the cache - that one, nothing is asked.
-        if ($item !== '' && $s['rows_q'] === '' && $s['searched'] === $q && $s['shown'] === 'full')
-        {
-            $s['searched'] = '';
-            if (mel_srch_cached($q, $lang, 'suggest') === null && mel_srch_cached($q, $lang, 'full') !== null)
-                $kind = 'full';
-        }
         // With no background and no answer in the cache the synchronous search waits for the pause after the last
         // action.
         if ($s['searched'] !== $q && !mel_srch_sync_wait($s, $q, $lang, $now, $kind))
@@ -2054,13 +2124,14 @@ function mel_srch_tick($url, $in, $lang)
     return mel_srch_rearm($s, $url, $now);
 }
 
-// Action $a of an input of the screen that merged a full answer into the rows shown (MelSrch::$merged):
+// Action $a of an input of the screen that merged a full answer into the rows shown or put the ids of the items on other
+// titles (MelSrch::$merged):
 // invalidate_folders (a tick, the window "Search") or plugin_replace_path (a chip, the jump of a tick from a guard) with
 // post_action plugin_update_rows_info {clear_cache, no info} and the post_action $a had after it - the shell keeps
 // the panels (rows_info) by the id of the item, which a merged tile keeps, so the panel and the background of the
-// suggestion would stay; clear_cache drops the panels of the screen and asks the one of the item in focus anew
-// (cat_info: the data of the full answer). r25 by the code of the shell (out of an answer to rows_info the action is
-// taken by itself: info not read). Another action - as it is.
+// suggestion (of the title that had the id) would stay; clear_cache drops the panels of the screen and asks the one of
+// the item in focus anew (cat_info: the data of the full answer). r25 by the code of the shell (out of an answer to
+// rows_info the action is taken by itself: info not read). Another action - as it is.
 /**
  * @param MelAction|null $a
  * @return MelAction|null
