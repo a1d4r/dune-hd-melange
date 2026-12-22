@@ -614,7 +614,7 @@ function mel_tracker_name($tr)
 
 // One playable stream -> row; null for errors, statistics, no http(s) URL
 // unless an infoHash (a P2P stream: played through TorrServer).
-// The row, as Mel::$state['rows'] keeps it (main.php, playback.php, jacred.php,
+// The row, as Mel::$state['rows'] keeps it (lists.php, playback.php, jacred.php,
 // view_gcomps.php, view_info.php, voices_parse.php read it by these keys):
 //   url          the stream URL; memory of php_server only, never logged nor saved;
 //                '' for a P2P stream (then hash is set)
