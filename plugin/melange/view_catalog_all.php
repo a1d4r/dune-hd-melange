@@ -42,7 +42,7 @@ function mel_catv_all_list($url, $anew)
 }
 
 // Listing $list of $rid, a row of the search screen (srch), before its "Show all" is built: a title once
-// (mel_srch_uniq; two tiles of the suggestions known for one title by a next page, mel_catv_add). Not while the pages
+// (mel_srch_uniq; two tiles of the suggestions known for one title by a next page, mel_srch_merge_next). Not while the pages
 // go on: the shell counts the tiles by their places. The tiles taken out stay for the screens built before.
 /**
  * @param MelCatList $list

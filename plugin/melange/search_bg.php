@@ -731,8 +731,8 @@ function mel_srch_is_sug($found)
 
 // The ids of tile $t that tell its title, field => value, the stronger first: _tmdbId, imdb_id, kpId (the id of
 // Kinopoisk: a tile of the suggestions often has one of the first two only, "tmdb:603" or "tt0133093", docs/suggest.md
-// of melange-vps), its own id (of another base; the key of the tile in the listing does not tell the title:
-// mel_srch_rekey). None empty or of zeros alone ("0", "tt0000000"): no id of a title.
+// of melange-vps), its own id (of another base; not the key of the tile: mel_catv_list). None empty or of zeros alone
+// ("0", "tt0000000"): no id of a title.
 /**
  * @param MelCatTile $t
  * @return array<string, string>
@@ -785,8 +785,8 @@ function mel_srch_pair_key($by, $t, $used)
     return null;
 }
 
-// Adds tile $t to tiles $tiles (the listing: key => tile) at the end under its id; that key taken (by another title too:
-// mel_srch_rekey of view_search.php) - under a free one. Whether the title is there already is for the caller.
+// Adds tile $t to tiles $tiles (the listing: key => tile) at the end under its id; that key taken (mel_catv_list) -
+// under a free one. Whether the title is there already is for the caller.
 /**
  * @param array<int|string, MelCatTile> $tiles
  * @param MelCatTile $t
@@ -832,7 +832,7 @@ function mel_srch_uniq($tiles, $at = '')
 // "tt…", is the card's) under the same key (the focus of the shell stays on it); the tiles of $full with no pair at
 // the end, in their order; a shown tile with no pair stays (spec decision 17), but not a second tile of a title
 // (mel_srch_uniq). $at: the key of the tile under the focus, '' none: it is paired first and always stays. The next
-// pages of the row ("Show all") pair with the tiles left the same way: mel_catv_add of view_catalog.php.
+// pages of the row ("Show all"): mel_srch_merge_next.
 /**
  * @param array<int|string, MelCatTile> $shown
  * @param list<MelCatTile> $full
@@ -858,4 +858,44 @@ function mel_srch_merge($shown, $full, $at = '')
             mel_srch_put($out, $t);
     }
     return mel_srch_uniq($out, $at);
+}
+
+// The tiles of the next pages $res of the full search (mel_cat_more) into listing $list, a row of the search screen
+// (mel_catv_add of view_catalog.php), after mel_srch_merge: a new tile paired (mel_srch_pair_key) with a tile of the
+// suggestions left in it (not seen in the pages of the full search) takes its data under its key, not a second place;
+// on reset also a tile merged before (its key, the id of the suggestion, is not its id: "tmdb:603" with "tt0133093"),
+// whose id the new first page has seen again. Two tiles left of one title ("tt…" and "tmdb:…") both take its data: they
+// are on the screen by their places, the second one goes when "Show all" is built anew (mel_catv_all_uniq). The cell of
+// the id of a new tile has the same title - its data too; else a tile with no pair is added (mel_srch_put).
+/**
+ * @param MelCatList $list
+ * @param MelCatResult $res
+ * @param-out MelCatList $list
+ * @return void
+ */
+function mel_srch_merge_next(&$list, $res)
+{
+    $left = array();
+    foreach ($list['tiles'] as $k => $t)
+    {
+        if (!isset($list['st']['seen'][$t['id']]) || ($res['reset'] && strval($k) !== strval($t['id'])))
+            $left[$k] = $t;
+    }
+    $by = mel_srch_pair_ix($left);
+    $used = array();
+    foreach ($res['tiles'] as $t)
+    {
+        $k = mel_srch_pair_key($by, $t, $used);
+        if ($k !== null)
+        {
+            $used[$k] = true;
+            $list['tiles'][$k] = $t;
+        }
+        $at = isset($list['tiles'][$t['id']]) ? $list['tiles'][$t['id']] : null;
+        if ($at !== null && ($at['id'] === $t['id'] ||
+            mel_srch_pair_key(mel_srch_pair_ix(array($at)), $t, array()) !== null))
+            $list['tiles'][$t['id']] = $t;
+        elseif ($k === null)
+            mel_srch_put($list['tiles'], $t);
+    }
 }

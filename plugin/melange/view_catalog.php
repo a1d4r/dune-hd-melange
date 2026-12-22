@@ -347,8 +347,9 @@ function mel_catv_is_fold_rid($rid)
 // A listing and all its tiles so far, by the id of a tile. stale: of a copy, a request failed. The key of a tile in
 // the listing is the id of its item on the screen (mel_catv_row_defs, mel_catv_tile_id): the shell keeps the focus
 // and the panel by it. So it is the id of the tile, but on the search screen: a tile of the suggestions that the full
-// answer took (mel_srch_merge of search_bg.php, the next pages: mel_catv_add) keeps the key it was shown under, and a
-// key may be the id of another title (mel_srch_rekey of view_search.php).
+// answer took (mel_srch_merge of search_bg.php, the next pages: mel_srch_merge_next) keeps the key it was shown under,
+// and a key may be the id of another title (mel_srch_rekey of view_search.php): there the title is told by the ids of
+// the tile (mel_srch_pair_ids), never by its key, and a tile is added by mel_srch_put.
 /**
  * @param MelCatState $st
  * @param list<MelCatTile> $tiles
@@ -2356,15 +2357,9 @@ function mel_catv_row_by_rid($rid)
     return $row && mel_catv_rid($row) === $rid ? $row : null;
 }
 
-// New tiles to the listing. The listing begun anew (mel_cat_more: reset): the shell
-// holds the old tiles by their place, so they stay and are not new any more. A row of the search screen (srch,
-// view_search.php) after the merge of the full answer into its suggestions: a new tile paired with a tile of the
-// suggestions left in it (not seen in the pages of the full search; mel_srch_pair_key of search_bg.php, as
-// mel_srch_merge) takes its data under its key, not a second place; on reset also a tile merged before (its key, the
-// id of the suggestion, is not its id: "tmdb:603" with "tt0133093"), whose id the new first page has seen again. Two
-// tiles left of one title ("tt…" and "tmdb:…") both take its data: they are on the screen by their places, the second
-// one goes when "Show all" is built anew (mel_catv_all_uniq). The key that is the id of a new tile may be of a tile of
-// another title (mel_srch_rekey of view_search.php): that one stays, the new one gets a free key (mel_srch_put).
+// New tiles to the listing, by their ids; to a row of the search screen (srch, view_search.php) by mel_srch_merge_next.
+// The listing begun anew (mel_cat_more: reset): the shell holds the old tiles by their place, so they stay and are not
+// new any more.
 /**
  * @param MelCatList $list
  * @param MelCatResult $res
@@ -2373,31 +2368,12 @@ function mel_catv_row_by_rid($rid)
  */
 function mel_catv_add(&$list, $res)
 {
-    $left = array();
     if (isset($list['st']['row']['srch']))
+        mel_srch_merge_next($list, $res);
+    else
     {
-        foreach ($list['tiles'] as $k => $t)
-        {
-            if (!isset($list['st']['seen'][$t['id']]) || ($res['reset'] && strval($k) !== strval($t['id'])))
-                $left[$k] = $t;
-        }
-    }
-    $by = $left ? mel_srch_pair_ix($left) : null;
-    $used = array();
-    foreach ($res['tiles'] as $t)
-    {
-        $k = $by !== null ? mel_srch_pair_key($by, $t, $used) : null;
-        if ($k !== null)
-        {
-            $used[$k] = true;
-            $list['tiles'][$k] = $t;
-        }
-        $at = isset($list['tiles'][$t['id']]) ? $list['tiles'][$t['id']] : null;
-        if ($at === null ? $k === null : $at['id'] === $t['id'] ||
-            mel_srch_pair_key(mel_srch_pair_ix(array($at)), $t, array()) !== null)
+        foreach ($res['tiles'] as $t)
             $list['tiles'][$t['id']] = $t;
-        elseif ($k === null)
-            mel_srch_put($list['tiles'], $t);
     }
     if ($res['reset'])
         mel_cat_keep_seen($list['st'], $list['tiles']);
