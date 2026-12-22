@@ -5,7 +5,8 @@
 // of profiles and the release or row under the cursor - no rows and no links (their tokens are of the memory only).
 // Memory (MelLists::$list_recs) and tmp_dir (list_<rid>.json: a restarted php_server finds it; a reboot clears it, and the
 // screens of the shell with it). The state of a stream list (MelState) built of its rows (mel_list_state,
-// mel_list_rebuild). PHP 5.3.6, firmware API only. Types (MelListRec): phpstan-types.neon.
+// mel_list_rebuild). The screen of a list gone with no record: one row "Список устарел" (mel_expired_item,
+// mel_lines_view). PHP 5.3.6, firmware API only. Types (MelListRec): phpstan-types.neon.
 
 // The records kept, in memory and in tmp_dir, the newest ones.
 define('MEL_LIST_RECS', 20);

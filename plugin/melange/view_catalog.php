@@ -298,7 +298,6 @@ function mel_catv_on_screen_drop($rid = '')
     }
 }
 
-
 // The language of the info panel and the grid: of the last screen of rows, read once
 // after a restart of php_server (the grid or Back to the rows open no screen of rows).
 /**
@@ -310,7 +309,6 @@ function mel_catv_ui_lang()
         MelCat::$lang = mel_catv_lang();
     return MelCat::$lang;
 }
-
 
 /**
  * @param MelCatRow $row

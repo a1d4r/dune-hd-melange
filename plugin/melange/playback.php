@@ -12,7 +12,6 @@ define('MEL_EPISODES_MAX', 500);
 
 // --- Playback.
 
-
 // "Title · S2 E4" for an episode, the title for a movie.
 /**
  * @param MelMovie $mv
@@ -1375,7 +1374,6 @@ function mel_finish_list($in)
     mel_log('finish: list ' . mel_ep_tag($st) . ', played ' . mel_ep_tag($ns) . " -> screen replaced, row $sel of $n");
     return mel_list_replace($ns);
 }
-
 
 // List $ns becomes the live one (Mel::$state), its screen "streams:<rid>"
 // replaces the list screen ($erase: as mel_replace_act) - that of the live list, of list $gone not live (its «Обновить»,

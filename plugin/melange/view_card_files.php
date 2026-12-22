@@ -16,7 +16,7 @@
 // mel_oc_lib_cur), continue.php (mel_cp_badge), view_card_libwin.php (mel_lib_tails, mel_lib_cut_mid,
 // mel_oc_movie_share), view_card_series.php (mel_oc_ep, mel_oc_prog, mel_oc_def_e), kit_win.php (MelKit::pick,
 // MelKit::pick_head, MelKit::pick_head_w), kit_ovl.php (mel_ovl_pick_step, mel_ovl_pick_moved, mel_ovl_pick_of),
-// view_gcomps.php (mel_gc_plural), kit_tokens.php (MEL_K_CHECK_W), torrserver.php (mel_ts_basename, mel_ts_dirname),
+// fmt.php (mel_gc_plural), kit_tokens.php (MEL_K_CHECK_W), torrserver.php (mel_ts_basename, mel_ts_dirname),
 // main.php (mel_log), dialogs.php (mel_input), common.php (mel_tr), play_action.php (mel_movie).
 // PHP 5.3.6, firmware API only. Types in the PHPDoc (MelCfItem, MelCfWin): phpstan-types.neon of the repository.
 

@@ -6,11 +6,10 @@
 // opening of a screen of rows or a tick of the main one (mel_pg_lib_work). While it runs, the step in php_server reads
 // no card; with no php-cgi, no exec, or after a pass that died, the step as before (mel_pg_lib_step).
 // php_server: needs links.php, library.php (mel_lib_index via mel_pg_lib_queue), main.php (mel_log),
-// settings_files.php (mel_write_file).
+// settings_files.php (mel_write_file), platform.php (tmp_dir, the start of php-cgi: mel_pg_bg_can, mel_pg_bg_exec,
+// mel_pg_bg_alive, mel_pg_bg_out_tail, MEL_PG_BG_PHP, MEL_PG_BG_BIN, MEL_PG_BG_DIR).
 // php-cgi (bg/lib_map.php): mel_pg_bg_run only, with parse.php (mel_str) and links.php (mel_pg_shell_text,
 // mel_pg_lib_pair: the reading of the step); no DuneSystem, no hd_print there.
-// Also here, shared by all of Melange: tmp_dir of php_server (mel_tmp_dir) and a shell in the background (mel_sh_bounded,
-// mel_exec_env, mel_sh_bg). Not in common.php: DuneSystem is not there in the CGI of the settings page.
 
 require_once dirname(__FILE__) . '/platform.php';
 
@@ -37,6 +36,7 @@ define('MEL_PG_BG_RES_MAX', 2000000);
 define('MEL_PG_BG_OUT_TAIL', 200);
 // Lines of mel_log of a pass (a preg error of the seasons, mel_pg_parse_seasons) in its result, at most.
 define('MEL_PG_BG_LOG_N', 5);
+// The script of the pass in MEL_PG_BG_DIR (platform.php).
 define('MEL_PG_BG_SCRIPT', 'lib_map.php');
 
 class MelPgBg
@@ -53,7 +53,6 @@ class MelPgBg
     /** @var int */
     public static $start = 0;
 }
-
 
 // --- The pass (php_server).
 
@@ -103,7 +102,6 @@ function mel_pg_bg_why()
     return $why;
 }
 
-
 // The pass now: 'done' (its result there), 'running', 'died' (its progress old and its pid gone, or no progress
 // MEL_PG_BG_STALE_S after its start), 'idle' (none).
 /**
@@ -132,7 +130,6 @@ function mel_pg_bg_state()
     return $ago >= 0 && $ago < MEL_PG_BG_STALE_S ? 'running' : 'died';
 }
 
-
 // The folders of the cards of the shell for the pass: with FS_PREFIX in front first (php-cgi may not add it as PHP of
 // php_server does), then as they are (MEL_PG_SHELL_DIR, MEL_PG_SHELL_DIR2: the order of mel_pg_shell_path).
 /**
@@ -148,7 +145,6 @@ function mel_pg_bg_dirs()
         $out[] = $d;
     return array_values(array_unique($out));
 }
-
 
 // The pass of the queue $q (mel_pg_lib_queue) started: the files of the last one out (its output too), the job written
 // (with nice in the command or not), exec of mel_pg_bg_cmd; a line of the log: the titles, the ms of the start, no nice
@@ -194,7 +190,6 @@ function mel_pg_bg_start($q)
         $no ? ', ' . implode(', ', $no) : ''));
     return true;
 }
-
 
 // The result of the pass taken, its files out: the pairs (mel_pg_link_put, as the step: one save, MelPgLinks::$rev
 // once), the titles of none and of a pair not taken in MelPgLinks::$lib_seen; a line of the log: read, pairs, none, the
@@ -295,7 +290,6 @@ function mel_pg_bg_died()
     mel_log((is_array($p) ? sprintf('library: bg map: died after %d s, %d/%d (killed by the timeout?); the step instead',
         $n['s'], $n['done'], $n['total']) : 'library: bg map: died, no progress; the step instead') . mel_pg_bg_out_tail());
 }
-
 
 // --- The pass (php-cgi, bg/lib_map.php).
 

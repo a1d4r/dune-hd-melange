@@ -91,7 +91,7 @@ if (!defined('MEL_LIB_WAKE'))
 // there whole; of no file with $MEL_M set (the root of the mount of a storage), two more digits: test -d and test -r of
 // it (builtins: no process more); with $MEL_B set, of a file there then its first 64 KB to $MEL_R.b (dd: head -c is not
 // POSIX), renamed there whole too, an empty $MEL_R.b for a read failed (dd or mv); the paths only in the environment.
-// Its lifetime bound inside (mel_sh_bounded, links_bg.php): its watcher kills it at MEL_LIB_HERE_S + 2 s - not a dd it
+// Its lifetime bound inside (mel_sh_bounded, platform.php): its watcher kills it at MEL_LIB_HERE_S + 2 s - not a dd it
 // waits for: that one an orphan then, done by itself, its $MEL_R.b.p removed by the next check.
 define('MEL_LIB_HERE_SH', mel_sh_bounded(MEL_LIB_HERE_S + 2,
     MEL_LIB_HERE_TEST . 'if test -f "$MEL_P"; then r=1; else r=0; if test -n "$MEL_M"; then ' .

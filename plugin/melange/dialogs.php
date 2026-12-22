@@ -1,6 +1,6 @@
 <?php
-// The windows of an error (mel_error), the actions of input and of closing (mel_input, mel_close_and), the dialogs of
-// Melange (mel_dialog, mel_msg, mel_ask, the rows dialog) and the texts of a size and a speed.
+// The windows of an error (mel_error), the actions of input, of closing and of a screen replaced (mel_input,
+// mel_close_and, mel_replace_act), the dialogs of Melange (mel_dialog, mel_msg, mel_ask, the rows dialog).
 // Required by main.php after ts_info.php. PHP 5.3.6, firmware API only.
 
 // The window of an error of the shell (plugin_show_error): its title - key $key of translations/ in the language of
@@ -53,7 +53,6 @@ function mel_error($key, $detail = '', $stop = false, $log = true, $title = null
         'title' => strval($title), 'text' => trim(strval($detail)), 'tone' => $tone, 'ok' => mel_tr(mel_catv_lang(), 'close'), 'act' => null));
     return $a;
 }
-
 
 // --- Actions and dialogs.
 

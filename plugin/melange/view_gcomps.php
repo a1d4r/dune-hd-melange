@@ -618,7 +618,6 @@ function mel_gc_head_row($title, $ep, $note)
     return MelKit::row(array_merge(array($t, MelKit::spring()), $right), 'l', 'title', array('w' => $w));
 }
 
-
 // Languages of row $r (variant B, 19.11.2026): its confirmed ones (mel_row_voice_langs 'ok') as up to
 // MEL_GC_LANGS_MAX flags of the skin, a code without a flag as text (MEL_K_PX_CAPTION), the rest as "+N"; one "?"
 // (k_lang_q, in the slot of a flag) for all the guessed ones ('q'); the plate of the subtitles mark

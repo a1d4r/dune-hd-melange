@@ -3,7 +3,8 @@
 // catalog and of the tab "TV". The log is built, masked and sent by the CGI of the settings page (a=log_send, root: it
 // reads the log of the page too), the same action as the phone; the plugin asks it by HTTP on 127.0.0.1
 // (plugin_cgi_url) in the background and only waits for its JSON in tmp_dir (the contract: a=log_send in the head of
-// cgi/settings.php). Required by main.php after view_setup.php and links_bg.php (mel_sh_bounded, mel_sh_bg). PHP 5.3.6,
+// cgi/settings.php). Required by main.php after view_setup.php; it requires platform.php (mel_sh_bounded, mel_sh_bg)
+// itself. PHP 5.3.6,
 // firmware API only; types (MelSlogJob): phpstan-types.neon.
 //
 // The flow: the window that asks (mel_slog_ask: over the settings screen the dialog of ours, over the rows the window

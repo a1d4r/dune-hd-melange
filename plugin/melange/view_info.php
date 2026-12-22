@@ -1261,4 +1261,3 @@ function mel_info_input($in)
             ChangeGCompsActionData::num_steps => MEL_GC_STEPS,
             ChangeGCompsActionData::sel_state => json_encode(array('page' => $np))));
 }
-

@@ -1,7 +1,9 @@
 <?php
-// tmp_dir of php_server (mel_tmp_dir) and a shell in the background (mel_sh_bounded, mel_exec_env, mel_sh_bg),
-// shared by all of Melange. Functions only, nothing run at load: required by main.php before links_bg.php, and by
-// links_bg.php, library.php and send_log.php themselves (bg/lib_map.php, with no DuneSystem). PHP 5.3.6.
+// Shared by all of Melange in php_server: tmp_dir (mel_tmp_dir), a shell in the background (mel_sh_bounded,
+// mel_exec_env, mel_sh_bg), the language of the shell (mel_catv_lang), a field of input (mel_catv_in) and the start of
+// php-cgi (mel_pg_bg_can, mel_pg_bg_exec: the pass of links_bg.php, the page of pick.php). No DuneSystem at load:
+// required by main.php before links_bg.php, and by links_bg.php, library.php and send_log.php themselves
+// (bg/lib_map.php too). Not in common.php: DuneSystem is not there in the CGI of the settings page. PHP 5.3.6.
 
 // --- tmp_dir (php_server).
 
@@ -14,7 +16,8 @@ function mel_tmp_dir()
     return isset(DuneSystem::$properties['tmp_dir_path']) ? rtrim(strval(DuneSystem::$properties['tmp_dir_path']), '/') : '';
 }
 
-// --- A shell in the background (the pass here, the check of a file of library.php, the send of send_log.php).
+// --- A shell in the background (the pass of links_bg.php, the check of a file of library.php, the send of
+// send_log.php).
 
 // Script $body (sh -c, POSIX) with its lifetime bound inside, with no timeout(1) (that of busybox before 1.30 takes
 // "-t N", toybox "-s KILL N"; which one PATH finds is not known): a watcher in the background kills the script (kill -9
@@ -63,6 +66,8 @@ function mel_sh_bg($sh, $env)
     return mel_exec_env('sh -c ' . escapeshellarg($sh) . ' </dev/null >/dev/null 2>&1 &', $env);
 }
 
+// --- The shell: its language, a field of input.
+
 // ru or en, as the settings page reads it (cgi/lib/http.php).
 /**
  * @return string
@@ -87,18 +92,21 @@ function mel_catv_in($in, $k)
     return isset($in->$k) && is_string($in->$k) ? $in->$k : '';
 }
 
+// --- php-cgi in the background (the pass of links_bg.php, the page of pick.php).
+
 // php-cgi of the firmware (as the CGI of the settings page, www/cgi-bin/settings), and the folder of nice and timeout
 // (toybox; not in $FS_PREFIX/bin). Tests may define them first.
 if (!defined('MEL_PG_BG_PHP'))
     define('MEL_PG_BG_PHP', getenv('FS_PREFIX') . '/firmware_ext/php/php-cgi');
 if (!defined('MEL_PG_BG_BIN'))
     define('MEL_PG_BG_BIN', '/system/bin');
-// The script of the pass and the folder of its php.ini (max_execution_time 0: php-cgi has 30 s by default).
+// The folder of the scripts of php-cgi (MEL_PG_BG_SCRIPT of the pass, that of the page of pick.php) and of their
+// php.ini (max_execution_time 0: php-cgi has 30 s by default).
 define('MEL_PG_BG_DIR', dirname(__FILE__) . '/bg');
 
-// Can php_server start php-cgi with script $script of MEL_PG_BG_DIR (the pass here, the page of pick.php): '' yes, else
-// why not - no exec, no tmp_dir, no php-cgi, no script (or no php.ini of the folder). No log, nothing kept: those are of
-// the caller.
+// Can php_server start php-cgi with script $script of MEL_PG_BG_DIR (the pass of links_bg.php, the page of pick.php):
+// '' yes, else why not - no exec, no tmp_dir, no php-cgi, no script (or no php.ini of the folder). No log, nothing
+// kept: those are of the caller.
 /**
  * @param string $script
  * @return string
