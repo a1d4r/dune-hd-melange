@@ -486,7 +486,8 @@ if (!function_exists('mel_ts_call'))
 {
     // GET ($post null) or POST of JSON $post to TorrServer -> array(code:
     // HTTP code, body ('' on a transport error), err: the transport error (''
-    // none), errno: curl errno, 0 none, -1 its options refused). http and
+    // none), errno: curl errno, 0 none, -1 its options refused, sent: the
+    // request went, as of mel_mt_call). http and
     // https (the certificate against MEL_CA_BUNDLE, as of the other clients), no redirects; the errors of TorrServer have an empty body: the code
     // tells. $auth: "login:password" for Basic auth (0.45.0), '' none. The
     // plugin and the check of the settings page. $total (s): a fraction (the preload, MEL_TS_PRE_S) or https in ms
@@ -549,15 +550,17 @@ if (!function_exists('mel_ts_call'))
         if (!curl_setopt_array($ch, $opts))
         {
             curl_close($ch);
-            return array('code' => 0, 'body' => '', 'err' => 'curl options refused', 'errno' => -1);
+            return array('code' => 0, 'body' => '', 'err' => 'curl options refused', 'errno' => -1, 'sent' => false);
         }
         $ok = curl_exec($ch);
         $code = intval(curl_getinfo($ch, CURLINFO_HTTP_CODE));
         $errno = $stop ? 0 : curl_errno($ch);
         $err = $over ? MEL_TS_TOO_BIG :
             ($ok === false && !$stop ? "curl $errno: " . curl_error($ch) : '');
+        $sent = $err === '' || floatval(curl_getinfo($ch, CURLINFO_PRETRANSFER_TIME)) > 0;
         curl_close($ch);
-        return array('code' => $code, 'body' => $err !== '' ? '' : $body, 'err' => $err, 'errno' => $errno);
+        return array('code' => $code, 'body' => $err !== '' ? '' : $body, 'err' => $err, 'errno' => $errno,
+            'sent' => $sent);
     }
 }
 

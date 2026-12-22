@@ -3,7 +3,8 @@
 // (POST /torrents add, save_to_db = ts_save), its file list awaited by a dialog
 // with a timer (over a list: by the wait window of ours, mel_ts_wait_kit), then vod_play of
 // /stream/<name>?link=<hash>&index=<id>&play:
-// the Dune player buffers a TorrServer stream itself. The episodes of the
+// the Dune player buffers a TorrServer stream itself. An "add" with no answer
+// in its 5 s: the same wait, TorrServer takes the torrent later. The episodes of the
 // pack go to the playlist as such URLs, the player switching them alone, or
 // lazy, each with its markers (markers of the settings, mel_play).
 // TorrServer drops a torrent nobody reads after its own timeout: no drop/rem.
@@ -1601,6 +1602,18 @@ function mel_ts_add($link, $title, $poster)
     return mel_ts_call(Mel::$settings['ts'] . '/torrents', $req, 5, Mel::$settings['ts_auth']);
 }
 
+// Reply $r of an "add" (mel_ts_add) that went and had no answer in its time (curl 28) -> its error of curl: TorrServer goes
+// on with it when the client leaves and may have the torrent later, the start waits (mel_ts_wait_err). '' any other
+// reply, a time out of the connection too (curl 28, the "add" never went).
+/**
+ * @param MelTsReply $r
+ * @return string
+ */
+function mel_ts_add_late($r)
+{
+    return $r['errno'] === 28 && $r['sent'] ? $r['err'] : '';
+}
+
 // Row $i of list $st through TorrServer from position $pos (s); $from: rid of
 // the list screen under the player, '' for play_action. $l of the wait data:
 // '0' a start, '1' a lazy episode of the player (mel_next): no file of it ->
@@ -1610,7 +1623,8 @@ function mel_ts_add($link, $title, $poster)
 // with the file of mel_ts_file in focus (mel_ts_files_screen).
 // -> vod_play when the files are known at once and $pos > 0, else the dialog that
 // waits for them or, from 0, for the preload of the file (its state in
-// Mel::$tswait when $st is not the list on screen); an error dialog. $alive:
+// Mel::$tswait when $st is not the list on screen); an error dialog. An "add" with no
+// answer (mel_ts_add_late): the dialog that waits (mel_ts_wait_err). $alive:
 // mel_ts_alive() has just answered, no echo again.
 // $scr: the record of the screen of the list the start is from (mel_gc_scr_live; ENTER on a P2P row, "Watch via
 // TorrServer" of its panel, "Release files") - the wait is the window of ours over it (mel_ts_wait_kit); null, or no
@@ -1680,7 +1694,8 @@ function mel_ts_open($st, $i, $pos, $from, $scr = null, $l = '0', $alive = false
         $err !== '' ? $err : "HTTP $code", count($files), microtime(true) - $t));
     if ($err === '' && $code === 401)
         return mel_ts_fail($lang, mel_ts_auth_err(), '', $lazy);
-    if ($err !== '' || $code !== 200 || !$j)
+    $late = mel_ts_add_late($ra);
+    if ($late === '' && ($err !== '' || $code !== 200 || !$j))
         return mel_ts_fail($lang, 'ts_err_add', $err !== '' ? $err : "HTTP $code", $lazy);
     if ($files_only)
     {
@@ -1690,9 +1705,10 @@ function mel_ts_open($st, $i, $pos, $from, $scr = null, $l = '0', $alive = false
     else if ($files && ($pos > 0 || mel_ts_preload($st, $i, $files, $j) !== ''))
         return mel_ts_play($st, $i, $files, $pos, $from, $lazy, $miss_list);
     Mel::$tswait = $st;
-    // l: 1 lazy, 2 $miss_list, 3 the files screen; b: the tick of the start of the preload, '' none yet.
+    // l: 1 lazy, 2 $miss_list, 3 the files screen; b: the tick of the start of the preload, '' none yet; a: $late
+    // of mel_ts_wait_err, '' none.
     $p = array('rid' => $st['rid'], 'i' => strval($i), 'pos' => strval($pos), 'f' => $from, 'l' => $l,
-        't' => strval(time()), 'n' => '0', 'b' => $files ? '0' : '');
+        't' => strval(time()), 'n' => '0', 'b' => $files ? '0' : '', 'a' => $late);
     mel_log($files ? 'ts: -> the dialog of the preload' : 'ts: no files yet -> waiting dialog');
     $kit = $scr !== null && !$lazy ? mel_ts_wait_kit($scr, $st, $i, $p, $j) : null;
     if ($kit)
@@ -2027,24 +2043,30 @@ function mel_ts_wait_state($rid, $i)
 
 // The error of a step of the wait of a start through TorrServer with no files yet, by reply $rg, the time out $out and
 // the key $gone of a torrent TorrServer has no more (ts_err_gone; tsl_err_gone of the section) -> array(key, detail):
-// 401 - the login, 404 - $gone, the time out - ts_err_timeout with the error of curl ('' none); '' none. The first "get"
-// without an answer is the error of the caller (mel_tsl_step of the section; the list of releases asks /echo before).
+// 401 - the login, 404 - $gone, the time out - ts_err_timeout with the error of curl ('' none); '' none. $late: the error
+// of curl of an "add" with no answer (mel_ts_add_late), '' none; the caller drops it at the first "get" answered 200. With
+// it TorrServer may not have the torrent yet: 404 and no answer, of the first "get" too, are no error but the wait, the
+// time out - ts_err_add with $late. Without it no answer to the first "get" is the error of the caller (mel_tsl_step of
+// the section; the list of releases asks /echo before).
 /**
  * @param MelTsReply $rg
  * @param bool $out
  * @param string $gone
+ * @param string $late
  * @return array{string, string}
  */
-function mel_ts_wait_err($rg, $out, $gone)
+function mel_ts_wait_err($rg, $out, $gone, $late)
 {
     if ($rg['err'] === '')
     {
         $e = mel_ts_reply_err($rg, '');
         if ($e['key'] !== '')
             return array($e['key'], $e['detail']);
-        if ($rg['code'] === 404)
+        if ($rg['code'] === 404 && $late === '')
             return array($gone, '');
     }
+    if ($out && $late !== '')
+        return array('ts_err_add', $late);
     if ($out)
         return array('ts_err_timeout', $rg['err']);
     return array('', '');
@@ -2054,10 +2076,10 @@ function mel_ts_wait_err($rg, $out, $gone)
 // of ours over the list calls it by name; the dialog of the shell by mel_ts_tick), $sec s after its open. Its data
 // $p, strings as the params of a tick of the shell: rid and i, the row of the list; pos; f, from; l: 1 lazy, 2
 // $miss_list, 3 the files screen of mel_ts_open; n, the ticks so far; b, the tick of the start of the preload, '' none
-// yet. A "get" of the torrent; its files -> playback, from 0 the preload of the file first (mel_ts_preload), then
-// playback when it is done (mel_ts_buf_done) or the time is out; in the files mode (l 3) the screen of files at once
-// (mel_ts_files_screen); gone or too long with no files -> the error (mel_wait_end, kit_dlg.php); else the fields of the
-// window (mel_ts_wait_view) and the data with its ticks.
+// yet; a, $late of mel_ts_wait_err. A "get" of the torrent; its files -> playback, from 0 the preload of the file first
+// (mel_ts_preload), then playback when it is done (mel_ts_buf_done) or the time is out; in the files mode (l 3) the
+// screen of files at once (mel_ts_files_screen); gone or too long with no files (mel_ts_wait_err) -> the error
+// (mel_wait_end, kit_dlg.php); else the fields of the window (mel_ts_wait_view) and the data with its ticks.
 /**
  * @param array<string, string> $p
  * @param int $sec
@@ -2082,6 +2104,8 @@ function mel_ts_wait_tick($p, $sec)
     $err = $rg['err'];
     $code = $rg['code'];
     $files = mel_ts_files($j);
+    if ($err === '' && $code === 200)
+        $p['a'] = '';
     mel_log(sprintf('ts: tick %s, %d s: %s, stat %s, peers %s/%s, seeders %s, %d files', $p['n'], $sec,
         $err !== '' ? $err : "HTTP $code", is_array($j) && isset($j['stat']) ? json_encode($j['stat']) : '-',
         is_array($j) && isset($j['active_peers']) ? json_encode($j['active_peers']) : '-',
@@ -2110,7 +2134,7 @@ function mel_ts_wait_tick($p, $sec)
     }
     // The same rules of the wait (401, 404, the time out) as the section: mel_ts_wait_err; 404: TorrServer has it
     // neither in memory nor in its DB (closed).
-    $w = mel_ts_wait_err($rg, $out, 'ts_err_gone');
+    $w = mel_ts_wait_err($rg, $out, 'ts_err_gone', $p['a']);
     if ($w[0] !== '')
         return mel_wait_end(mel_ts_fail($lang, $w[0], $w[1], $p['l'] === '1'));
     $v = mel_ts_wait_view($lang, $r['rate'], $j, $p['b'] !== '');
@@ -2132,7 +2156,7 @@ function mel_ts_tick($in)
     $p = array();
     foreach (array('rid' => '/^[0-9a-f]{12}$/D', 'i' => '/^[0-9]{1,3}$/D', 'pos' => '/^[0-9]{1,7}$/D',
         'f' => '/^([0-9a-f]{12})?$/D', 'l' => '/^[0123]$/D', 't' => '/^[0-9]{1,12}$/D', 'n' => '/^[0-9]{1,4}$/D',
-        'b' => '/^([0-9]{1,4})?$/D') as $k => $re)
+        'b' => '/^([0-9]{1,4})?$/D', 'a' => '/^(curl 28: [^\x00-\x1f]{0,256})?$/D') as $k => $re)
     {
         if (!isset($in->$k) || !is_string($in->$k) || !preg_match($re, $in->$k))
         {

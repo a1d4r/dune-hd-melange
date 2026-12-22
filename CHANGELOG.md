@@ -34,6 +34,7 @@
 - In the Melange card, the posters in the "Franchise" and "Similar" rows now have the same marks as in Discover: a tick on a watched title, a progress bar on a started one, the episode of a series. The actor's page has them too. When you watch a title from these rows and go back to the card, its mark is already up to date.
 - A series that is still running now shows "since 1999 · 23 seasons" instead of "1999 · 23 seasons": in the Melange card and above its rows, in the catalog info panel, in Discover and in the MELANGE tab. If the server gives no status, only the year is shown.
 - The window with the copies of a title on the disk now has a scroll bar when there are more than five copies.
+- Fixed: if TorrServer took longer than 5 seconds to add a release, Melange showed "TorrServer did not accept the release" with a "curl 28" error. Now the "Opening via TorrServer" window keeps waiting for the release for up to a minute.
 
 ## 0.85.0 — 20.12.2026
 - Fixed: when you started a release of an episode from the release list of a series with files on the disk, Melange could continue it from the place of another episode. A native library record of a file was matched by the episode number written in the record instead of the file's episode; now the file's episode is used, as on the disk.
@@ -612,6 +613,7 @@ First public release. What it does:
 - В карточке Melange на постерах рядов «Части франшизы» и «Похожие» появились те же отметки, что в «Что посмотреть»: галочка у просмотренного, полоса у начатого, номер серии у сериала. На странице актёра они тоже есть. Если посмотреть фильм из такого ряда и вернуться в карточку, отметка на нём уже обновлена.
 - У сериала, который ещё идёт, вместо «1999 · 23 сезона» теперь написано «с 1999 · 23 сезона»: в карточке Melange и над её рядами, в инфопанели каталога, в «Что посмотреть» и на вкладке MELANGE. Если сервер не сообщил статус, остаётся только год.
 - В окне с копиями фильма или серии на диске теперь есть полоса прокрутки, когда копий больше пяти.
+- Исправлено: если TorrServer не успевал добавить раздачу за 5 секунд, Melange показывал «TorrServer не принял раздачу» с ошибкой curl 28. Теперь окно «Открываю через TorrServer» ждёт раздачу до минуты.
 
 ## 0.85.0 — 20.12.2026
 - Исправлено: при запуске раздачи серии из списка раздач сериала с файлами на диске Melange мог продолжить её с места другой серии. Родная запись медиатеки о файле сопоставлялась по номеру серии, записанному в записи, а не по серии файла; теперь берётся серия файла, как на диске.
