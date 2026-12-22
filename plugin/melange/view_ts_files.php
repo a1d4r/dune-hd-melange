@@ -200,8 +200,8 @@ function mel_tsf_at($v, $seen, $last)
 // null: the entry or its files not known (a restart of php_server), no video file. The pack kept of a card
 // (mel_tsf_card_of): its entry and files, card - the pack itself (null: a screen of the section) -, and it opens on the
 // file pick of the card when it is among the video files (the file Melange chose for the episode; stronger than the mark
-// viewed and the folder of the season), else by mel_tsf_at among the files of the first group whose last folder names the
-// season asked (mel_ts_one_season); no such group - as above.
+// viewed and the folder of the season), else by mel_tsf_at among the files of the groups whose last folder names the season
+// asked (mel_ts_one_season), but for bonuses (mel_ts_bonus); no such group - as above.
 /**
  * @param string $hash
  * @return MelTsfScreen|null
@@ -230,13 +230,17 @@ function mel_tsf_new($hash)
     $last = isset(MelTsf::$last[$hash]) ? MelTsf::$last[$hash] : null;
     $at = mel_tsf_at($v, $seen, $last);
     list($runs, $flat) = mel_tsl_runs($v);
+    $bonus = $c !== null ? mel_ts_bonus($v, $c['s']) : array();
+    $own = array();
     foreach ($c !== null ? $runs : array() as $r)
     {
-        if (mel_ts_one_season(mel_ts_basename($r['dir'])) === $c['s'])
-        {
-            $at = $r['from'] + mel_tsf_at(array_slice($v, $r['from'], $r['n']), $seen, $last);
-            break;
-        }
+        if (!isset($bonus[$r['from']]) && mel_ts_one_season(mel_ts_basename($r['dir'])) === $c['s'])
+            $own += array_slice($v, $r['from'], $r['n'], true);
+    }
+    if ($own)
+    {
+        $keys = array_keys($own);
+        $at = $keys[mel_tsf_at(array_values($own), $seen, $last)];
     }
     if ($c !== null && $c['pick'] >= 0)
     {
