@@ -197,10 +197,11 @@ function mel_tsf_at($v, $seen, $last)
 
 // A new state of the screen of files of torrent $hash (MelTsf::$s): its entry (mel_tsl_find), its video files
 // (mel_tsl_files_of), the marks read (mel_tsl_viewed), the line of the file it opens on (mel_tsf_at), its group open;
-// null: the entry or its files not known (a restart of php_server), no video file. The pack kept of a card (mel_tsf_card_of): its entry and files, card - the pack itself
-// (null: a screen of the section) -, and it opens on the file pick of the card when it is among the video files (the
-// file Melange chose for the episode; stronger than the mark viewed and the folder of the season), else by mel_tsf_at
-// among the files of the first group whose last folder names the season asked (mel_ts_one_season); no such group - as above.
+// null: the entry or its files not known (a restart of php_server), no video file. The pack kept of a card
+// (mel_tsf_card_of): its entry and files, card - the pack itself (null: a screen of the section) -, and it opens on the
+// file pick of the card when it is among the video files (the file Melange chose for the episode; stronger than the mark
+// viewed and the folder of the season), else by mel_tsf_at among the files of the first group whose last folder names the
+// season asked (mel_ts_one_season); no such group - as above.
 /**
  * @param string $hash
  * @return MelTsfScreen|null
