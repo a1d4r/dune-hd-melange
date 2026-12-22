@@ -8,6 +8,7 @@
 // MEL_VERSION and the rules for the addresses: shared with the settings page.
 require_once dirname(__FILE__) . '/common.php';
 require_once dirname(__FILE__) . '/mel_class.php';
+require_once dirname(__FILE__) . '/platform.php';
 // HTTP clients of TorrServer and Transmission: shared with the settings page.
 require_once dirname(__FILE__) . '/net.php';
 require_once dirname(__FILE__) . '/http_client.php';

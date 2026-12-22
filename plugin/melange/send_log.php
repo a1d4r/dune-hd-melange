@@ -15,6 +15,8 @@
 // there to the stdin of curl (-K -). The log: "slog: start from setup|catalog|tv", "slog: done <code> in N s",
 // "slog: failed <err> (HTTP n) in N s", "slog: no answer in N s"; no token, no URL, no text of msg.
 
+require_once dirname(__FILE__) . '/platform.php';
+
 // Seconds the wait waits for the answer of the CGI; the watcher of the script kills it 10 s later.
 if (!defined('MEL_SLOG_WAIT_S'))
     define('MEL_SLOG_WAIT_S', 150);

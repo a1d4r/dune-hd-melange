@@ -24,6 +24,8 @@
 // mel_pg_links_save, mel_pg_tile_cards), continue.php (mel_cp_pair_type), torrserver.php (mel_ts_dirname, mel_ts_basename, mel_ts_ep_any, mel_ts_one_season), segments.php (mel_mkv_duration). The
 // window of the copies: view_card_libwin.php (their paths mel_lib_tails); their start: mel_lib_start (playback_lib.php).
 
+require_once dirname(__FILE__) . '/platform.php';
+
 // The files of the shell. PHP on the Dune adds FS_PREFIX to /config,
 // /flashdata and /tmp itself; a failed plain read is tried with FS_PREFIX.
 // Tests define MEL_LIB_ROOT, the root of these paths, first.
