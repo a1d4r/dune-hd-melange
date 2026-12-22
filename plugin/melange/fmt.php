@@ -5,6 +5,11 @@
 // --- The texts of a size and a speed.
 
 // "51.6 ГБ" in the shell language ($lang of play_action: ru or another).
+/**
+ * @param int|float $b
+ * @param string $lang
+ * @return string
+ */
 function mel_size_str($b, $lang)
 {
     if ($b >= 1073741824.0)
