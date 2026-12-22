@@ -11,6 +11,9 @@ define('MEL_CAT_BASE', 'https://aiometadata.kompotik.com/stremio/');
 // read-only without its password. CI of this repository
 // allows this one value.
 define('MEL_CAT_UUID', 'e3778c33-0d0e-4d2e-a4db-a817b2d506f4');
+// The suggestions of the same server while a query is typed (the search screen, search_bg.php): a GET of
+// <type>/<query>.json, no UUID; {"metas": [up to 20 tiles], "partial": bool}.
+define('MEL_CAT_SUGGEST', 'https://aiometadata.kompotik.com/suggest/v1/');
 
 // Timeouts of a request, s: a cold row of the server takes up to 4.5 s.
 define('MEL_CAT_CONNECT', 5);

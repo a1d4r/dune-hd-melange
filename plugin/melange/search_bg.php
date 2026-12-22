@@ -1,8 +1,8 @@
 <?php
 // The background search of the search screen ("srch:<id>", view_search.php): bg/search_get.php in a process of its own
 // (php-cgi started by php_server with mel_pg_bg_exec, as pick.php: nice 19, timeout KILL, the request in the
-// environment, not in the command line), one GET of the first page of movies and one of series at once (curl_multi
-// with the options of net.php), its reply in one file of tmp_dir named by the pid of php_server and the job number
+// environment, not in the command line), one GET of the first page of movies and one of series at once (or, of a typed
+// query, the suggestions of both types: the end of this file; curl_multi with the options of net.php), its reply in one file of tmp_dir named by the pid of php_server and the job number
 // (MelSrchBg::$gen). A letter longer than one character keeps the job (a query shorter than MEL_SRCH_MIN lets it go,
 // its reply, arriving later, is deleted, not shown; a new launch replaces the job); a tick of the view timer polls
 // the file of the current job by mel_srch_bg_poll, the deadline is
@@ -16,7 +16,8 @@
 // type. The query is in no log and no file name; the log gets its length and the state only. This file does not
 // write the screen state (MelSrch): the view takes the reply into it (mel_srch_apply in view_search.php). Needs
 // catalog.php (mel_cat_query, mel_cat_search_row, mel_cat_page_path, mel_cat_req, mel_cat_more, mel_cat_reply,
-// mel_cat_page_cached, mel_cat_is_fresh, mel_cat_fresh_since, the cache), view_catalog.php (MelCat,
+// mel_cat_page_cached, mel_cat_is_fresh, mel_cat_fresh_since, mel_cat_tiles, mel_http_get_req, MEL_CAT_SUGGEST, the
+// cache), http_client.php (mel_http_get_many), view_catalog.php (MelCat,
 // mel_catv_tab_name), platform.php (mel_catv_lang, mel_pg_bg_can, mel_pg_bg_exec, mel_pg_bg_env,
 // mel_pg_bg_out_tail), main.php (mel_log, mel_tr, microtime functions). PHP 5.3.6, firmware API only.
 
@@ -35,8 +36,11 @@ define('MEL_SRCH_BG_DEAD_S', MEL_CAT_TOTAL + 3);
 // A bigger reply file is not read: two bodies of at most MEL_CAT_MAX_BYTES each, the line of the header and its JSON.
 define('MEL_SRCH_BG_RES_MAX', 2 * MEL_CAT_MAX_BYTES + 8192);
 // The queries with an empty answer of a type kept in memory (MelSrchCache::$empty) at most: at most 2 * N marks "type
-// empty" (mel_srch_cache_put drops the oldest past it).
+// empty" (mel_srch_cache_put drops the oldest past it); the same for the answers of the suggestions (MelSrchCache::$sug).
 define('MEL_SRCH_CACHE_N', 10);
+// A request of the suggestions takes s at most (the server answers in ~0.15 s, gives up on TMDB in 1.2 s): their job
+// keeps the next letters waiting (one job in flight), with no background the remote.
+define('MEL_SRCH_SUG_TOTAL', 5);
 
 // Query $q as the search screen asks the server, keys its cache of answers and its background job, and compares the
 // recent queries: mel_cat_query (one line, trimmed, cut), the runs of spaces one space, lowercase (a voice query comes
@@ -72,6 +76,10 @@ class MelSrchCache
     // data_dir/catalog. A query with a failed type leaves no mark.
     /** @var array<string, int> */
     public static $empty = array();
+    // The whole answers of the suggestions (no error, not partial), by "suggest|<type>|<mel_srch_norm of the query>":
+    // the time of the answer and its tiles. Memory only: no file of catalog.php gets them (mel_srch_sug_take).
+    /** @var array<string, array{t: int, tiles: list<MelCatTile>}> */
+    public static $sug = array();
 }
 
 // Can php_server start the job: '' yes, else why not (mel_pg_bg_can of platform.php); looked at once, a line of the log
@@ -121,15 +129,17 @@ function mel_srch_bg_abandon($gen, $why)
     mel_log(sprintf('search: bg: job %d let go, %s', $gen, $why));
 }
 
-// The job of query $q started in the background: mel_pg_bg_exec with the two URLs of the first pages of movie and
-// series (mel_cat_search_row, mel_cat_page_path, mel_cat_req) in the environment (MEL_BG_URL_MOVIE,
-// MEL_BG_URL_SERIES, not in the command line or the files; mel_pg_bg_env) -> the number of the job (MelSrchBg::$jobs).
-// No background, exec failed: 0 (a line of the log; mel_srch_bg_why keeps the reason).
+// The job of query $q of kind $kind started in the background: mel_pg_bg_exec with the two URLs in the environment
+// (MEL_BG_URL_MOVIE, MEL_BG_URL_SERIES, not in the command line or the files; mel_pg_bg_env): of kind 'full' the
+// first pages of the search of movie and series (mel_cat_search_row, mel_cat_page_path, mel_cat_req), of kind
+// 'suggest' the suggestions of both types (mel_srch_sug_req) -> the number of the job (MelSrchBg::$jobs). No
+// background, exec failed: 0 (a line of the log; mel_srch_bg_why keeps the reason).
 /**
  * @param string $q
+ * @param string $kind
  * @return int
  */
-function mel_srch_bg_start($q)
+function mel_srch_bg_start($q, $kind = 'full')
 {
     if (mel_srch_bg_why() !== '')
         return 0;
@@ -137,6 +147,11 @@ function mel_srch_bg_start($q)
     $req = array();
     foreach (array('movie', 'series') as $type)
     {
+        if ($kind === 'suggest')
+        {
+            $req[$type] = mel_srch_sug_req($type, $q);
+            continue;
+        }
         $row = mel_cat_search_row($type, $q, mel_catv_tab_name($type, $lang));
         if (!$row)
             return 0;
@@ -187,7 +202,8 @@ function mel_srch_bg_start($q)
     }
     MelSrchBg::$gen = $gen;
     MelSrchBg::$jobs[$gen] = array('file' => $file, 't0' => microtime(true));
-    mel_log(sprintf('search: bg: asked, len %d, %.0f ms', mb_strlen($q, 'UTF-8'), (microtime(true) - $t) * 1000));
+    mel_log(sprintf('search: bg: asked, len %d, %.0f ms, %s', mb_strlen($q, 'UTF-8'), (microtime(true) - $t) * 1000,
+        $kind));
     return $gen;
 }
 
@@ -259,24 +275,21 @@ function mel_srch_bg_fail($q, $lang)
     return $found;
 }
 
-// The poll of job $gen of query $q (after mel_srch_norm): wait (no reply yet, before MEL_SRCH_BG_DEAD_S) | a reply
-// read and parsed (or the deadline of the clock gone back or moved ahead past MEL_CAT_FRESH / a reply not read - the
-// error of the server) | null (the job died past MEL_SRCH_BG_DEAD_S: MelSrchBg::$why 'died', the tail of its output in
-// the log; the job not in MelSrchBg::$jobs, not reached now: the tick searches synchronously on both). No line of the
+// The reply of job $gen taken: wait (no reply yet, before MEL_SRCH_BG_DEAD_S) | the replies of both types
+// (mel_srch_bg_read) | false (the deadline of the clock gone back or moved ahead past MEL_CAT_FRESH / a reply not read:
+// the error of the server) | null (the job died past MEL_SRCH_BG_DEAD_S: MelSrchBg::$why 'died', the tail of its output
+// in the log; the job not in MelSrchBg::$jobs, not reached now: the tick searches synchronously on both). No line of the
 // log of a wait; a line of the deadline and of a reply not read, no query. A reply at 15..18 s (curl gave up, the
 // process wrote both types) is still taken.
 /**
  * @param int $gen
- * @param string $q
- * @param string $lang
- * @return array<string, array{st: MelCatState, res: MelCatResult}>|'wait'|null
+ * @return array<string, array{int, string, string, bool, float}>|'wait'|false|null
  */
-function mel_srch_bg_poll($gen, $q, $lang)
+function mel_srch_bg_take($gen)
 {
     if (!isset(MelSrchBg::$jobs[$gen]))
         return null;
     $job = MelSrchBg::$jobs[$gen];
-    $q = mel_srch_norm($q);
     if (!is_file($job['file']))
     {
         $age = microtime(true) - $job['t0'];
@@ -286,7 +299,7 @@ function mel_srch_bg_poll($gen, $q, $lang)
         if ($age < 0 || $age > MEL_SRCH_BG_DEAD_S + MEL_CAT_FRESH)
         {
             mel_log(sprintf('search: bg: job %d no reply, the clock moved, failed', $gen));
-            return mel_srch_bg_fail($q, $lang);
+            return false;
         }
         MelSrchBg::$why = 'died';
         mel_log(sprintf('search: bg: job %d no reply in %d s (died?); the search synchronously%s', $gen,
@@ -298,8 +311,28 @@ function mel_srch_bg_poll($gen, $q, $lang)
     if ($replies === null)
     {
         mel_log(sprintf('search: bg: job %d reply not read, failed', $gen));
-        return mel_srch_bg_fail($q, $lang);
+        return false;
     }
+    return $replies;
+}
+
+// The poll of job $gen of kind 'full' of query $q (after mel_srch_norm), mel_srch_bg_take: wait | the replies parsed
+// as the first pages of the search (a failure of mel_srch_bg_take - the error of the server, mel_srch_bg_fail) | null
+// (the job died).
+/**
+ * @param int $gen
+ * @param string $q
+ * @param string $lang
+ * @return array<string, array{st: MelCatState, res: MelCatResult}>|'wait'|null
+ */
+function mel_srch_bg_poll($gen, $q, $lang)
+{
+    $replies = mel_srch_bg_take($gen);
+    if ($replies === 'wait' || $replies === null)
+        return $replies;
+    $q = mel_srch_norm($q);
+    if ($replies === false)
+        return mel_srch_bg_fail($q, $lang);
     $found = array();
     foreach (array('movie', 'series') as $type)
     {
@@ -447,4 +480,171 @@ function mel_srch_cache_put($q, $found)
         reset(MelSrchCache::$empty);
         unset(MelSrchCache::$empty[strval(key(MelSrchCache::$empty))]);
     }
+}
+
+// --- The suggestions while the query is typed (MEL_CAT_SUGGEST of catalog.php, spec decision 17): the job of kind
+// 'suggest' (or with no background mel_srch_sug_get) asks them instead of the first pages of the search. Their tiles
+// stay in memory (the rows of the screen, MelSrchCache::$sug), never in the cache of catalog.php: the copies there are
+// the tiles of the full search, which the rows "Continue" and "Мой список" take (mel_cat_cache_tiles), and the
+// suggestions lack its fields (no logo, runtime, country, age, cast, seasons).
+
+// The GET of the suggestions of type $type for query $q (after mel_srch_norm: at most MEL_CAT_QUERY_MAX characters, one
+// line) -> array(URL, connect, total, max) of mel_http_get.
+/**
+ * @param string $type
+ * @param string $q
+ * @return array{string, float|int, float|int, int}
+ */
+function mel_srch_sug_req($type, $q)
+{
+    return array(MEL_CAT_SUGGEST . rawurlencode($type) . '/' . rawurlencode($q) . '.json',
+        min(MEL_CAT_CONNECT, MEL_SRCH_SUG_TOTAL), MEL_SRCH_SUG_TOTAL, MEL_CAT_MAX_BYTES);
+}
+
+// The reply $r (as of mel_http_get_req) of the suggestions of type $type -> err ('' or why as mel_cat_reply: net,
+// timeout, big, rate - 429, server - 503 too, http, bad), tiles (mel_cat_tiles of metas, the order of the server),
+// partial (true: shown, not cached). The line of the log of mel_cat_reply (the status, no query), one more of partial.
+/**
+ * @param array{int, string, string, bool, float} $r
+ * @param string $type
+ * @return MelSrchSug
+ */
+function mel_srch_sug_parse($r, $type)
+{
+    $g = mel_cat_reply($r, "suggest $type", 'metas', false);
+    $partial = false;
+    if ($g['err'] === '')
+    {
+        // mel_cat_reply keeps the list alone.
+        $j = json_decode($r[1], true);
+        $partial = is_array($j) && isset($j['partial']) && $j['partial'] === true;
+        unset($j);
+        if ($partial)
+            mel_log("search: suggest $type: partial, not cached");
+    }
+    return array('err' => $g['err'], 'tiles' => mel_cat_tiles($g['list'], $type), 'partial' => $partial);
+}
+
+// The answers $answers (type => MelSrchSug) of the suggestions of query $q (after mel_srch_norm) as mel_cat_search
+// gives them (type => st, res), for mel_srch_apply: the state of the row of the search of the type with end "suggest"
+// (no "Show all": mel_catv_list_more; no next page), its tiles and its error.
+/**
+ * @param string $q
+ * @param string $lang
+ * @param array<string, MelSrchSug> $answers
+ * @return array<string, array{st: MelCatState, res: MelCatResult}>
+ */
+function mel_srch_sug_found($q, $lang, $answers)
+{
+    $found = array();
+    foreach (array('movie', 'series') as $type)
+    {
+        $row = mel_cat_search_row($type, $q, mel_catv_tab_name($type, $lang));
+        if (!$row || !isset($answers[$type]))
+            continue;
+        $st = mel_cat_row_state($row);
+        $st['t0'] = time();
+        $st['end'] = 'suggest';
+        $res = mel_cat_result();
+        $res['tiles'] = $answers[$type]['tiles'];
+        $res['end'] = true;
+        $res['err'] = $answers[$type]['err'];
+        $found[$type] = array('st' => $st, 'res' => $res);
+    }
+    return $found;
+}
+
+// The answers $answers of the suggestions of query $q taken: the whole ones (no error, not partial) into
+// MelSrchCache::$sug with the time now (at most 2 * MEL_SRCH_CACHE_N, the oldest dropped) -> mel_srch_sug_found.
+/**
+ * @param string $q
+ * @param string $lang
+ * @param array<string, MelSrchSug> $answers
+ * @return array<string, array{st: MelCatState, res: MelCatResult}>
+ */
+function mel_srch_sug_take($q, $lang, $answers)
+{
+    $q = mel_srch_norm($q);
+    foreach ($answers as $type => $a)
+    {
+        if ($q === '' || $a['err'] !== '' || $a['partial'])
+            continue;
+        $key = "suggest|$type|$q";
+        unset(MelSrchCache::$sug[$key]);
+        MelSrchCache::$sug[$key] = array('t' => time(), 'tiles' => $a['tiles']);
+    }
+    while (count(MelSrchCache::$sug) > 2 * MEL_SRCH_CACHE_N)
+    {
+        reset(MelSrchCache::$sug);
+        unset(MelSrchCache::$sug[strval(key(MelSrchCache::$sug))]);
+    }
+    return mel_srch_sug_found($q, $lang, $answers);
+}
+
+// The suggestions of query $q ready in MelSrchCache::$sug (both types, fresh: MEL_CAT_FRESH) as mel_srch_sug_found;
+// null not ready (the job).
+/**
+ * @param string $q
+ * @param string $lang
+ * @return array<string, array{st: MelCatState, res: MelCatResult}>|null
+ */
+function mel_srch_sug_cached($q, $lang)
+{
+    $q = mel_srch_norm($q);
+    if ($q === '')
+        return null;
+    $answers = array();
+    foreach (array('movie', 'series') as $type)
+    {
+        $key = "suggest|$type|$q";
+        if (!isset(MelSrchCache::$sug[$key]))
+            return null;
+        if (!mel_cat_fresh_since(MelSrchCache::$sug[$key]['t']))
+        {
+            unset(MelSrchCache::$sug[$key]);
+            return null;
+        }
+        $answers[$type] = array('err' => '', 'tiles' => MelSrchCache::$sug[$key]['tiles'], 'partial' => false);
+    }
+    return mel_srch_sug_found($q, $lang, $answers);
+}
+
+// The poll of job $gen of kind 'suggest' of query $q (mel_srch_bg_take): wait | its answers taken (mel_srch_sug_take; a
+// failure of mel_srch_bg_take - both types failed, err "bad") | null (the job died).
+/**
+ * @param int $gen
+ * @param string $q
+ * @param string $lang
+ * @return array<string, array{st: MelCatState, res: MelCatResult}>|'wait'|null
+ */
+function mel_srch_sug_poll($gen, $q, $lang)
+{
+    $replies = mel_srch_bg_take($gen);
+    if ($replies === 'wait' || $replies === null)
+        return $replies;
+    $answers = array();
+    foreach (array('movie', 'series') as $type)
+    {
+        $answers[$type] = $replies === false ? array('err' => 'bad', 'tiles' => array(), 'partial' => false) :
+            mel_srch_sug_parse($replies[$type], $type);
+    }
+    return mel_srch_sug_take($q, $lang, $answers);
+}
+
+// The suggestions of query $q asked synchronously (no background): both types at once (mel_http_get_many), one by one
+// with no curl_multi -> mel_srch_sug_take.
+/**
+ * @param string $q
+ * @param string $lang
+ * @return array<string, array{st: MelCatState, res: MelCatResult}>
+ */
+function mel_srch_sug_get($q, $lang)
+{
+    $q = mel_srch_norm($q);
+    $reqs = array('movie' => mel_srch_sug_req('movie', $q), 'series' => mel_srch_sug_req('series', $q));
+    $res = mel_http_get_many($reqs);
+    $answers = array();
+    foreach ($reqs as $type => $req)
+        $answers[$type] = mel_srch_sug_parse($res !== null ? $res[$type] : mel_http_get_req($req), $type);
+    return mel_srch_sug_take($q, $lang, $answers);
 }

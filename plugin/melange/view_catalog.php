@@ -377,13 +377,16 @@ function mel_catv_list_cut($list)
 }
 
 // The row of listing $list has "Show all": not at its end, or more tiles than the row shows. A search row: past a row of
-// its screen, so a long one is not scrolled through.
+// its screen, so a long one is not scrolled through. A row of the suggestions of the search screen (end "suggest",
+// search_bg.php): never, its answer is all there is.
 /**
  * @param MelCatList $list
  * @return bool
  */
 function mel_catv_list_more($list)
 {
+    if ($list['st']['end'] === 'suggest')
+        return false;
     return $list['st']['end'] === '' || count($list['tiles']) > (isset($list['st']['row']['q']) ? MEL_CATV_ALL_COLS : MEL_CATV_ROW_TILES);
 }
 
