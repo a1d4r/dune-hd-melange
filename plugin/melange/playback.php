@@ -218,19 +218,22 @@ function mel_play_plan($seasons, $s, $others, $sp = array())
     return $plan;
 }
 
-// $others of a playlist started from season $s (mel_play) -> what of it to try, in turn, the first whose plan is up to
-// MEL_EPISODES_MAX plays. From MEL_FW_NEXT_URL_R first with all the seasons after $s in a row whole (season_numbers; a
-// number missing there ends them), then with the next one alone (the owner 22.12.2026): their lazy items get the URL
-// there, the playlist goes on into them with the records. Then, and on an older firmware and of a special at once,
-// $others as it is, then none. Added: true in place of a URL, the episodes of a season ascending. Counted before
-// range(): a season of junk count makes no array.
+// The other seasons of a playlist started from season $s (mel_play), $others those of the pack -> array(the seasons
+// taken, the plan of mel_play_plan with them): the first plan up to MEL_EPISODES_MAX, from the full one down. From
+// MEL_FW_NEXT_URL_R first with all the seasons after $s in a row whole (season_numbers; a number missing there ends
+// them), then with the next one whole (the owner 22.12.2026): their lazy items get the URL there, the playlist goes on
+// into them with the records. Then the same two without the seasons of the pack before $s, the next one alone. Then,
+// and on an older firmware and of a special at once, $others as it is, then none. Counted before range(): a season of
+// junk count makes no array.
 /**
  * @param array<int, int> $seasons
  * @param int $s
  * @param array<int, array<int, string>> $others
- * @return list<array<int, array<int, string|true>>>
+ * @param list<int> $sp the specials out (mel_play_plan)
+ * @return array{array<int, array<int, string|true>>, list<array{int, int}>} the seasons: season => episode => anything,
+ *     the keys only (true or a URL of the pack: the links are of $ts['others'] of mel_play)
  */
-function mel_play_others($seasons, $s, $others)
+function mel_play_others($seasons, $s, $others, $sp = array())
 {
     $try = array();
     if (mel_fw_r() >= MEL_FW_NEXT_URL_R && mel_wh_main_season($s))
@@ -244,14 +247,37 @@ function mel_play_others($seasons, $s, $others)
             if ($q === $s + 1)
                 $one = $all;
         }
-        // The seasons do not fit: not all of them - the next one alone.
-        if (!isset($seasons[$q]))
+        // The seasons do not fit: not all of them - the next one.
+        $full = !isset($seasons[$q]);
+        if ($full)
             $try[] = $all;
         $try[] = $one;
+        // The next one taken, the seasons of a pack too many.
+        if ($others && $q > $s + 1)
+        {
+            if ($full)
+            {
+                $after = array();
+                foreach ($all as $k => $eps)
+                {
+                    if ($k > $s)
+                        $after[$k] = $eps;
+                }
+                $try[] = $after;
+            }
+            $try[] = array($s + 1 => $one[$s + 1]);
+        }
     }
     $try[] = $others;
     $try[] = array();
-    return $try;
+    $plan = array();
+    foreach ($try as $others)
+    {
+        $plan = mel_play_plan($seasons, $s, $others, $sp);
+        if (count($plan) <= MEL_EPISODES_MAX)
+            break;
+    }
+    return array($others, $plan);
 }
 
 // vod_play linked to the Dune card: recent_uid (prefix = our supplier id)
@@ -335,13 +361,8 @@ function mel_play($st, $r, $pos, $ts = null, $lazy = false, $pre = null, $from =
     $sp = isset($mv['specials']) ? $mv['specials'] : array();
     $season = $linked && $e > 0 && (!mel_wh_main_season($s) ? in_array($e, $sp, true) && count($sp) <= MEL_EPISODES_MAX :
         isset($seasons[$s]) && $e <= $seasons[$s] && $seasons[$s] <= MEL_EPISODES_MAX) && mel_rel_key_ok($rel);
-    $others = $plan = array();
-    foreach ($season ? mel_play_others($seasons, $s, $ts ? $ts['others'] : array()) : array() as $others)
-    {
-        $plan = mel_play_plan($seasons, $s, $others, $sp);
-        if (count($plan) <= MEL_EPISODES_MAX)
-            break;
-    }
+    list($others, $plan) = $season ? mel_play_others($seasons, $s, $ts ? $ts['others'] : array(), $sp) :
+        array(array(), array());
     // A playlist of several: the title in vod_info, "S2 E4 · <episode>" in its items.
     $list = count($plan) > 1;
     // TorrServer: its URLs to the player with the login of the settings (mel_ts_player_url), the markers read as they are.
