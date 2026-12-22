@@ -277,7 +277,7 @@ function mel_fb_open($st, $r, $pos, $lazy, $pre, $links, $from)
     $kit = !$lazy && mel_fb_on_list($st['rid'], $from) ? mel_fb_kit($lang, $line, $p) : null;
     if ($kit)
         return $kit;
-    return mel_shell_wait_open($lang, mel_fb_defs($lang, $line, $p), mel_fb_acts($p), 'fb_wait', MEL_FB_TICK_MS, true);
+    return mel_shell_wait_open($lang, mel_fb_defs($lang, $line, $p), mel_fb_acts($p), 'fb_wait', MEL_FB_TICK_MS);
 }
 
 // The waiting window of ours (mel_wait_open, kit_dlg.php) over the screen of the live list (mel_gc_scr_live, its last

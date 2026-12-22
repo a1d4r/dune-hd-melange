@@ -1617,9 +1617,7 @@ function mel_ts_open($st, $i, $pos, $from, $scr = null, $l = '0', $alive = false
     $kit = $scr !== null && !$lazy ? mel_ts_wait_kit($scr, $st, $i, $p, $j) : null;
     if ($kit)
         return $kit;
-    $acts = mel_ts_wait_acts($p);
-    return mel_shell_wait_open($lang, mel_ts_wait_defs($st, $r, 0, $j, $lazy, $p['b'] !== ''), $acts, 'ts_wait',
-        MEL_TS_TICK_MS, isset($acts[GUI_EVENT_KEY_RETURN]));
+    return mel_shell_wait_open($lang, mel_ts_wait_defs($st, $r, 0, $j, $lazy, $p['b'] !== ''), mel_ts_wait_acts($p));
 }
 
 // The wait of a start through TorrServer of row $i of list $st as the wait window of ours (mel_wait_open, kit_dlg.php;
@@ -1723,22 +1721,20 @@ function mel_ts_buf_done($j, $ticks)
 
 // The waiting dialog of the shell, a start through TorrServer: «Открываю через TorrServer», controls $defs
 // (mel_ts_wait_ctls), the actions $acts (its timer: the tick), a tick every MEL_TS_TICK_MS. A start from the list of
-// releases and from the section alike. Another wait (fallback.php): the title of key $title, a tick every $ms; $ret -
-// RETURN does not close it, $acts has its GUI_EVENT_KEY_RETURN (with the close the player under it would wait for its
-// URL on).
+// releases and from the section alike. Another wait (fallback.php): the title of key $title, a tick every $ms. With
+// GUI_EVENT_KEY_RETURN in $acts RETURN does not close it (with the close the player under it would wait for its URL on).
 /**
  * @param string $lang
  * @param list<array<string, mixed>> $defs
  * @param array<string, MelAction> $acts
  * @param string $title
  * @param int $ms
- * @param bool $ret
  * @return MelAction
  */
-function mel_shell_wait_open($lang, $defs, $acts, $title = 'ts_wait', $ms = MEL_TS_TICK_MS, $ret = false)
+function mel_shell_wait_open($lang, $defs, $acts, $title = 'ts_wait', $ms = MEL_TS_TICK_MS)
 {
     return mel_dialog_act(mel_tr($lang, $title), $defs, array(
-        ShowDialogActionData::close_by_return => !$ret,
+        ShowDialogActionData::close_by_return => !isset($acts[GUI_EVENT_KEY_RETURN]),
         ShowDialogActionData::actions => $acts,
         ShowDialogActionData::timer => array(GuiTimerDef::delay_ms => $ms)));
 }
