@@ -966,7 +966,7 @@ function mel_lib_next_ep($in)
 // The dialog over the stopped player when the next episode S$q E$e of the disk does not play ($why: none - no copy of
 // it on the disk, no - its file not there now, slow - the disk did not answer; owner 3 (a)): "Choose a release" (the
 // list of the episode, lib_next_pick) and "Stop", as "not in this release" (mel_next_missing); slow - "Retry" first
-// ($retry, the same lib_next, after the dialog closed: the player still waits for the URL; owner 21.11.2026). No IMDb
+// ($retry, the same lib_next, after the dialog closed; below MEL_FW_NEXT_URL_R the player still waits for the URL; owner 21.11.2026). No IMDb
 // nor TMDB (mel_rel_id): no "Choose a release" (no releases, mel_next_fetch). The title here: another one is one edit.
 /**
  * @param MelMovie $mv

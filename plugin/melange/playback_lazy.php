@@ -4,7 +4,7 @@
 // the reply kept for lazy_reply; lazy_reply anew and the hold of a new vod_play after the stop.
 // Needs playback.php (mel_vod, mel_credits), playback_lib.php (mel_lib_lazy, mel_lib_lazy_parse), online_play.php
 // (mel_lpv_lazy), mel_class.php (Mel), main.php (mel_log, mel_handle_user_input, mel_now), dialogs.php (mel_error,
-// mel_input, mel_stop_then),
+// mel_input, mel_stop_then), view_card.php (mel_oc_after_stop),
 // common.php (mel_fw_r, MEL_FW_NEXT_URL_R, mel_cut, mel_mask). Reads and writes Mel (lazy_reply, vod); reads
 // Mel::$settings, Mel::$t0. Functions are global; the require order is in main.php. Types in the PHPDoc:
 // phpstan-types.neon of the repository.
@@ -83,11 +83,15 @@ function mel_lazy_run($a)
 // (MEL_OP_BUDGET) -> of the item of its vod_play (a ready link, the uid of the lazy item): array(url), no markers
 // (get_vod_stream_url has no place for them); array(url, markers if any) for get_vod_stream_info (PluginStreamInfo,
 // literals: none in r22).
-// Else (a dialog, a placeholder, the window of TorrServer or of the fallback links, markers for get_vod_stream_url,
+// Else (a window: a refusal, that of TorrServer or of the fallback links; markers for get_vod_stream_url,
 // not linked, an item that opens a new playlist, an item of no link) the reply kept (Mel::$lazy_reply), held
 // (mel_lazy_hold) from the start of this operation (Mel::$t0): the search is past -> error_action lazy_reply: it gives
 // that reply, no second search. A URL the shell may start from the position of a resumed start (mel_lazy_restart) is
-// that reply too, its vod_play after a stop.
+// that reply too, its vod_play after a stop. So are a window and an item of no link (mel_lazy_refused; the owner
+// 22.12.2026): the player stopped, then the window over the screen under it - an episode started from it is a playback
+// of its own, the shell writes its record. No menu_playback_finish comes after that stop (the shell r25 sends it only
+// when the stop has no post_action or an error in it): the own card is made anew before the window (mel_oc_after_stop),
+// the list by "Stop" of the window (mel_stop_finish).
 // The line "play: ... linked=1, playlist N" of mel_play is no sign of a vod_play sent: "lazy: ... -> URL" or
 // "lazy: ... -> stream info" is.
 /**
@@ -114,7 +118,7 @@ function mel_lazy_url($pb, $a, $info = false, $rest = '', $new = false)
         $it = mel_lazy_why($r, '', $info) === 'a dialog' ? 'a dialog' : 'no link in the item';
     else
         $it = mel_lazy_why($r, mel_vod_uid($p['k'], $p['s'], $p['e'], $rest), $info);
-    $stop = is_array($it) ? mel_lazy_restart($vod) : '';
+    $stop = is_array($it) ? mel_lazy_restart($vod) : mel_lazy_refused($it, $r);
     if (is_array($it) && is_array($vod) && $stop === '')
     {
         // The position of a resumed start stays with the shell (its 'resumed' kept) until a new vod_play.
@@ -132,13 +136,18 @@ function mel_lazy_url($pb, $a, $info = false, $rest = '', $new = false)
     }
     // Its vod_play goes to the shell, a new start (lazy_reply): noted now.
     $why = mel_vod_of($r);
+    $win = $stop !== '' && $r[GuiAction::handler_string_id] !== PLUGIN_VOD_PLAY_ACTION_ID;
     if ($stop !== '')
-        mel_log(sprintf('lazy: %s -> a stop and a new start (%s), %.2f s', $ep, $stop, microtime(true) - $t));
+        mel_log(sprintf('lazy: %s -> a stop and %s (%s), %.2f s', $ep, $win ? 'its window' : 'a new start', $stop,
+            microtime(true) - $t));
     else if (is_string($it))
         mel_log(sprintf('lazy: %s -> the old way (%s), %.2f s', $ep, $it, microtime(true) - $t));
     if ($why !== '')
         mel_log("lazy: $ep: its vod_play resumes: $why");
-    $r = mel_lazy_hold($r);
+    // A window held too: the card anew reads the record of the episode stopped.
+    $r = mel_lazy_hold($r, null, $win);
+    if ($win)
+        $r = mel_oc_after_stop($r, $p['k']);
     // Through handle_user_input (lazy_reply) only: stop_playback right in error_action hangs the player. The stop
     // waited for, then the vod_play from the item: the shell writes its record (next_probe S, Dune 24.11.2026).
     if ($stop !== '')
@@ -162,6 +171,21 @@ function mel_lazy_restart($vod)
     if (!is_array($vod))
         return 'nothing known of the playlist';
     return $vod['resumed'] !== '' && $vod['credits'] ? 'the credits of a resumed playlist' : '';
+}
+
+// Reply $r of a lazy episode that is no URL for the reason $it (mel_lazy_why; mel_lazy_url) -> $it when it goes after a
+// stop: a window, an item of no link; '' - the old way: another reason, an error that stops the player itself.
+/**
+ * @param string $it
+ * @param mixed $r
+ * @return string
+ */
+function mel_lazy_refused($it, $r)
+{
+    if (!is_array($r) || ($it !== 'a dialog' && $it !== 'no link in the item'))
+        return '';
+    return $r[GuiAction::handler_string_id] === PLUGIN_SHOW_ERROR_ACTION_ID &&
+        $r[GuiAction::data][PluginShowErrorActionData::stop_playback] ? '' : $it;
 }
 
 // Reply $r of a lazy episode of uid $uid (mel_lazy_url) -> the item of the episode in its vod_play when that is a URL
@@ -249,18 +273,19 @@ if (!function_exists('mel_lazy_wait'))
 // Reply $a of handle_user_input of a lazy episode under the player (next, lp_next, lib_next, lazy_reply anew; the reply
 // kept by mel_lazy_url; not its URL): a vod_play not sooner than MEL_NEXT_MIN from the start of the operation (Mel::$t0;
 // $t0 given: that start - the operation that opened the window of the fallback links, mel_fb_step), a line; a dialog,
-// a start 0 (none known), an operation longer already - at once. At most MEL_NEXT_MIN: the clock may go back (NTP).
+// a start 0 (none known), an operation longer already - at once ($any: a dialog waits too). At most MEL_NEXT_MIN: the clock may go back (NTP).
 // -> $a.
 /**
  * @param mixed $a
  * @param float|null $t0
+ * @param bool $any
  * @return mixed
  */
-function mel_lazy_hold($a, $t0 = null)
+function mel_lazy_hold($a, $t0 = null, $any = false)
 {
     $t0 = floatval($t0 !== null ? $t0 : Mel::$t0);
     if (!is_array($a) || !isset($a[GuiAction::handler_string_id]) ||
-        $a[GuiAction::handler_string_id] !== PLUGIN_VOD_PLAY_ACTION_ID || $t0 <= 0)
+        (!$any && $a[GuiAction::handler_string_id] !== PLUGIN_VOD_PLAY_ACTION_ID) || $t0 <= 0)
         return $a;
     $left = min(MEL_NEXT_MIN - (mel_lazy_now() - $t0), MEL_NEXT_MIN);
     if ($left > 0)

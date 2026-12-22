@@ -444,5 +444,5 @@ function mel_fb_cancel($in)
     mel_log("fallback: cancelled after link {$fb['n']}");
     if ($kit)
         return mel_fb_head($fb['st']['rid']);
-    return $fb['lazy'] ? mel_stop_and(null) : mel_close_and(null);
+    return $fb['lazy'] ? mel_stop_and(mel_stop_finish($in)) : mel_close_and(null);
 }
