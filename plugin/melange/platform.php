@@ -103,6 +103,9 @@ if (!defined('MEL_PG_BG_BIN'))
 // The folder of the scripts of php-cgi (MEL_PG_BG_SCRIPT of the pass, that of the page of pick.php) and of their
 // php.ini (max_execution_time 0: php-cgi has 30 s by default).
 define('MEL_PG_BG_DIR', dirname(__FILE__) . '/bg');
+// The last bytes of the output of php-cgi (MEL_PG_BG_OUT: its fatal error, a notice) in the line of a pass that died or
+// failed.
+define('MEL_PG_BG_OUT_TAIL', 200);
 
 // Can php_server start php-cgi with script $script of MEL_PG_BG_DIR (the pass of links_bg.php, the page of pick.php):
 // '' yes, else why not - no exec, no tmp_dir, no php-cgi, no script (or no php.ini of the folder). No log, nothing

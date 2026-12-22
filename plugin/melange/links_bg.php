@@ -31,9 +31,6 @@ define('MEL_PG_BG_PROGRESS_S', 1.0);
 define('MEL_PG_BG_STALE_S', 10);
 // A bigger result is not read (~3000 pairs are ~300 KB).
 define('MEL_PG_BG_RES_MAX', 2000000);
-// The last bytes of the output of php-cgi (MEL_PG_BG_OUT: its fatal error, a notice) in the line of a pass that died or
-// failed.
-define('MEL_PG_BG_OUT_TAIL', 200);
 // Lines of mel_log of a pass (a preg error of the seasons, mel_pg_parse_seasons) in its result, at most.
 define('MEL_PG_BG_LOG_N', 5);
 // The script of the pass in MEL_PG_BG_DIR (platform.php).
