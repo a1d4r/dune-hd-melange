@@ -310,9 +310,9 @@ function mel_catv_ui_lang()
 function mel_catv_rid($row)
 {
     // A row of the results of the search screen (srch: its id, view_search.php mel_srch_apply): a rid of the screen and
-    // the type of the row (in its key), not of the sid, which is new for every answer, so a title keeps its tile id in
-    // the next answer of the same screen and the shell keeps the focus on it. Other rows of a search: a rid of its own
-    // for every search (sid), the key is one for all. A row of a folder (fold): a rid of its own form,
+    // the type of the row (in its key), not of the sid, which changes between the answers, so a title keeps its tile id
+    // in the next answer of the same screen and the shell keeps the focus on it. A row of a pick (mel_pick_row): a rid
+    // of its own for every blob (sid), the key is one for all. A row of a folder (fold): a rid of its own form,
     // mel_catv_is_fold_rid.
     if (isset($row['srch']))
         return substr(md5($row['key'] . ':srch:' . $row['srch']), 0, 8);

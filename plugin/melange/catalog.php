@@ -1294,23 +1294,20 @@ function mel_cat_query($q)
 
 // Search by $q in $names: by type, the listing of its first page and the result of it (mel_cat_more). Which types
 // are asked is decided by the caller (keys of $names: movie, series); their order is fixed. None past a failure or the
-// copy (stale) of the first page: as mel_cat_more gives. $start: when the search began (mel_cat_now), null - now; the
-// pages past the first of a type are asked only while MEL_CAT_SEARCH_WAIT from it lasts (a type's first page keeps
-// MEL_CAT_TOTAL). An empty query: nothing asked, nothing found.
+// copy (stale) of the first page: as mel_cat_more gives. The pages past the first of a type are asked only while
+// MEL_CAT_SEARCH_WAIT from the start of the search lasts (a type's first page keeps MEL_CAT_TOTAL). An empty query: nothing asked, nothing found.
 /**
  * @param string $q
  * @param array{movie?: string, series?: string} $names
- * @param float|null $start
  * @return array<string, array{st: MelCatState, res: MelCatResult}>
  */
-function mel_cat_search($q, $names, $start = null)
+function mel_cat_search($q, $names)
 {
     $q = mel_cat_query($q);
     $found = array();
     if ($q === '')
         return $found;
-    if ($start === null)
-        $start = mel_cat_now();
+    $start = mel_cat_now();
     foreach (array('movie', 'series') as $type)
     {
         if (!isset($names[$type]))

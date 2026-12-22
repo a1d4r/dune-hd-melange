@@ -710,7 +710,7 @@ function mel_srch_fetch($q, $lang, $kind)
     if ($kind === 'suggest')
         return mel_srch_sug_get($q, $lang);
     return mel_cat_search($q, array('movie' => mel_catv_tab_name('movie', $lang),
-        'series' => mel_catv_tab_name('series', $lang)), mel_now());
+        'series' => mel_catv_tab_name('series', $lang)));
 }
 
 // Whether answer $found (as mel_cat_search) is of the suggestions: the end of the state of its types "suggest"
