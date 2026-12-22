@@ -767,7 +767,7 @@ function mel_srch_pair_key($by, $t, $used)
     return null;
 }
 
-// The tiles $shown of a row of the suggestions (the listing: key => tile, the key is the id of the item on the screen)
+// The tiles $shown of a row on the screen (the listing: key => tile, the key is the id of the item on the screen)
 // with the tiles $full of the first page of the full search of the same type and query (the order of the server):
 // each shown tile in its place, the tile of $full paired with it (mel_srch_pair_key) in place of its data (its id,
 // "tt…", is the card's) under the same key (the focus of the shell stays on it); the tiles of $full with no pair at
