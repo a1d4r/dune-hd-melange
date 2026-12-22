@@ -1976,7 +1976,7 @@ function mel_ts_wait_err($rg, $out, $gone)
 // $miss_list, 3 the files screen of mel_ts_open; n, the ticks so far; b, the tick of the start of the preload, '' none
 // yet. A "get" of the torrent; its files -> playback, from 0 the preload of the file first (mel_ts_preload), then
 // playback when it is done (mel_ts_buf_done) or the time is out; in the files mode (l 3) the screen of files at once
-// (mel_ts_files_screen); gone or too long with no files -> the error (mel_wait_end, main.php); else the fields of the
+// (mel_ts_files_screen); gone or too long with no files -> the error (mel_wait_end, kit_dlg.php); else the fields of the
 // window (mel_ts_wait_view) and the data with its ticks.
 /**
  * @param array<string, string> $p

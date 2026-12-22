@@ -7,8 +7,8 @@
 // (the history of the Dune skips such a vod_play), no markers, nothing of Mel::$state or
 // Mel::$playing: no history, no marks, no "Continue". The card screen has no playback_finish: after
 // the player the shell shows it as it was, the focus on the button.
-// Needs main.php (mel_input, mel_error, mel_tr, mel_log, mel_http_peek), catalog.php (MEL_CAT_BASE),
-// card_meta.php (mel_cm_id).
+// Needs main.php (mel_log), dialogs.php (mel_input, mel_error), common.php (mel_tr), http_client.php (mel_http_peek),
+// catalog.php (MEL_CAT_BASE), card_meta.php (mel_cm_id).
 // Types in the PHPDoc (MelOcCard): phpstan-types.neon of the repository.
 
 // The resolver, next to the addon path of the catalog server.

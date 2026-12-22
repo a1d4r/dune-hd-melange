@@ -6,7 +6,7 @@
 // changes only them); the count of the files of no card (unknown_files) and the folders being indexed beside them.
 // No screen here. Needs library.php (mel_lib_titles, mel_lib_shown, mel_lib_type, mel_lib_years, mel_lib_tags, mel_lib_res,
 // mel_lib_quality, mel_lib_read_index, mel_lib_sig_files, MelLib), links.php (mel_pg_links), progress.php
-// (mel_pg_index, mel_pg_badge, MelPg), card_meta.php (mel_cm_id), main.php
+// (mel_pg_index, mel_pg_badge, MelPg), card_meta.php (mel_cm_id), settings_files.php
 // (mel_data_dir, mel_write_file). PHP 5.3.6, firmware API only. Types in the PHPDoc: phpstan-types.neon of the
 // repository.
 

@@ -15,7 +15,7 @@
 // cp_meta.php (MelCpm, mel_cpm_*), links.php (mel_pg_links, mel_pg_link_now, mel_pg_paused), progress.php,
 // catalog.php (mel_cat_tile), catalog_card.php (mel_card_enter, mel_card_open, MEL_CARD_DELAY), view_card.php
 // (mel_oc_enter), card_meta.php (mel_cm_id), tv_tab.php (mel_tv_flag, mel_tv_is_from), playback.php (mel_replace_act),
-// main.php (mel_tr, mel_input, mel_error, mel_dialog).
+// common.php (mel_tr), dialogs.php (mel_input, mel_error, mel_dialog).
 // PHP 5.3.6, firmware API only.
 
 // The rid of the tiles of "Мой список": "mylist:<the key of the entry>" (mel_catv_tile).

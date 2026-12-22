@@ -5,8 +5,9 @@
 // lazy meta of the row "Continue" after them (cp_meta.php, mel_cpm_step). The titles of the media library get theirs
 // by the cards of the shell too, at the same moments: by a pass in a process of its own (links_bg.php,
 // mel_pg_lib_work), else step by step (mel_pg_lib_step): the badge "on the disk" of a tile.
-// Needs library.php (mel_lib_index, MelLib), progress.php (mel_pg_index), main.php (mel_log, mel_write_file,
-// mel_data_dir, mel_http_get, mel_http_get_many, MEL_DUNE_ID, MEL_HTTP_TOO_BIG), parse.php (mel_str), catalog.php
+// Needs library.php (mel_lib_index, MelLib), progress.php (mel_pg_index), main.php (mel_log, MEL_DUNE_ID),
+// settings_files.php (mel_write_file, mel_data_dir), http_client.php (mel_http_get, mel_http_get_many), net.php
+// (MEL_HTTP_TOO_BIG), parse.php (mel_str), catalog.php
 // (MEL_CAT_MAX_BYTES), catalog_card.php (mel_card_token, mel_card_api), view_catalog.php (mel_catv_is_down,
 // mel_catv_first_step, mel_catv_tab, MelCat), ts_row.php (mel_tsr_step, mel_tsr_due).
 // Its top level is only define and classes: the pass in a process of its own (php-cgi, bg/lib_map.php) loads it for

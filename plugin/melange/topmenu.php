@@ -13,8 +13,9 @@
 // the owner makes it by hand); the caller reads it, mel_tm_add does not.
 // mel_tm_add and mel_tm_remove ('new', 'same', 'failed' as mel_tv_put) are called only where the answer sends
 // reload_topmenu at once: the shell reads the menu file only then; mel_tm_remove also by mel_uninstall (main.php), after
-// which the shell reads the menu anew as it removes the plugin. They need main.php (mel_data_dir, mel_write_file,
-// mel_log). The settings page (CGI, no main.php nor tv_tab.php, data_dir its own) has the rest, which log and write
+// which the shell reads the menu anew as it removes the plugin. They need settings_files.php (mel_data_dir,
+// mel_write_file) and main.php (mel_log). The settings page (CGI, no main.php nor tv_tab.php, data_dir its own) has
+// the rest, which log and write
 // nothing: mel_tm_path, mel_tm_lcfg, mel_tm_mark, mel_tm_own, mel_tm_off, mel_tm_read, mel_tm_count, mel_tm_state,
 // mel_tm_hint, mel_tm_fw_ok (it needs mel_fw_r of common.php).
 // The switch of the plugin: topmenu_sw.php.

@@ -1,6 +1,6 @@
 <?php
 // The windows of an error (mel_error), the actions of input and of closing (mel_input, mel_close_and), the dialogs of
-// Melange (mel_dialog, mel_msg, mel_ask, the rows dialog) and the texts of a size, a speed and the field "Сверка".
+// Melange (mel_dialog, mel_msg, mel_ask, the rows dialog) and the texts of a size and a speed.
 // Required by main.php after ts_info.php. PHP 5.3.6, firmware API only.
 
 // The window of an error of the shell (plugin_show_error): its title - key $key of translations/ in the language of
@@ -54,7 +54,7 @@ function mel_error($key, $detail = '', $stop = false, $log = true, $title = null
     return $a;
 }
 
-// --- The stream list screen.
+// --- The texts of a size and a speed.
 
 // "51.6 ГБ" in the shell language ($lang of play_action: ru or another).
 function mel_size_str($b, $lang)
@@ -84,38 +84,8 @@ function mel_speed_str($bps, $lang, $zero = false)
         number_format(ceil($b / 1024), 0, '.', '') . ' ' . mel_tr($lang, 'speed_kbs');
 }
 
-// --- Texts, actions and dialogs.
+// --- Actions and dialogs.
 
-// The text of the field "Сверка" of a row of the tier: its reason $why (mel_tier_why) for a
-// series ($series) or a film, in the language $lang. The years when the server gave both
-// (the years of a series as "2022–2024"); "date" and "dub" by the series too; "part" with the title of
-// the other part in the language of the screen (in Russian the Russian one, none - the English one), no
-// title - without it; a code Melange does not know: the general text.
-/**
- * @param MelTierWhy $why
- * @param bool $series
- * @param string $lang
- * @return string
- */
-function mel_tier_text($why, $series, $lang)
-{
-    $c = $why['code'];
-    $d = $why['data'];
-    if ($c === 'year' && isset($d['ry'], $d['ty']))
-        return str_replace(array('{r}', '{t}'), array(strval($d['ry']), $d['ty'] .
-            (isset($d['te']) && $d['te'] > $d['ty'] ? '–' . $d['te'] : '')),
-            mel_tr($lang, $series ? 'tier_why_year_series' : 'tier_why_year_film'));
-    if ($c === 'date' || $c === 'dub')
-        return mel_tr($lang, "tier_why_$c" . ($series ? '_series' : ''));
-    if ($c === 'part')
-    {
-        $ru = isset($d['ru']) ? $d['ru'] : '';
-        $en = isset($d['en']) ? $d['en'] : '';
-        $p = $lang === 'ru' && $ru !== '' ? $ru : $en;
-        return $p !== '' ? str_replace('{p}', $p, mel_tr($lang, 'tier_why_part')) : mel_tr($lang, 'tier_why_part_none');
-    }
-    return mel_tr($lang, in_array($c, array('year', 'title', 'pack', 'name'), true) ? "tier_why_$c" : 'tier_why_other');
-}
 
 // handle_user_input of our plugin, the shell waiting $timeout ms for it (60 s;
 // more: the import of the Favorites of the Dune); "Please wait" after $delay

@@ -17,7 +17,7 @@
 // mel_oc_movie_share), view_card_series.php (mel_oc_ep, mel_oc_prog, mel_oc_def_e), kit_win.php (MelKit::pick,
 // MelKit::pick_head, MelKit::pick_head_w), kit_ovl.php (mel_ovl_pick_step, mel_ovl_pick_moved, mel_ovl_pick_of),
 // view_gcomps.php (mel_gc_plural), kit_tokens.php (MEL_K_CHECK_W), torrserver.php (mel_ts_basename, mel_ts_dirname),
-// main.php (mel_input, mel_log, mel_tr, mel_movie).
+// main.php (mel_log), dialogs.php (mel_input), common.php (mel_tr), play_action.php (mel_movie).
 // PHP 5.3.6, firmware API only. Types in the PHPDoc (MelCfItem, MelCfWin): phpstan-types.neon of the repository.
 
 // The prefix of the ids of the window: cf_dim, cf_win, cf_facts, cf_list, cf_rows, cf_r<k> (a line of the list),

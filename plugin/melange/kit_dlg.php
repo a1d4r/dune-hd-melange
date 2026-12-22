@@ -1,7 +1,8 @@
 <?php
 // The own dialog and the wait window over a GComps screen (UI kit, stage 6b-1): their keys, their state and the ticks
-// of a wait. The view is the builders of kit_win.php (MelKit::dialog, MelKit::wait_box); the open, the close and the stale
-// screen are those of the overlay (kit_ovl.php): a dialog and a wait are what it shows, one at a time. Required by
+// of a wait; a message of a window of the shell as the dialog of ours (mel_dlg_said) and the end of a wait by it
+// (mel_wait_end). The view is the builders of kit_win.php (MelKit::dialog, MelKit::wait_box); the open, the close and
+// the stale screen are those of the overlay (kit_ovl.php): a dialog and a wait are what it shows, one at a time. Required by
 // main.php after kit_ovl.php. PHP 5.3.6, firmware API only; types (MelDlgDesc, MelDlgButton, MelWaitDesc, MelDlg,
 // MelWait): phpstan-types.neon.
 //
@@ -55,7 +56,7 @@
 // The keys of both (mel_dlg_press) are those of the error and wait screen of kit_scr.php too.
 // The errors and the messages with one button of our screens come here by the dispatcher, not by their code: the
 // builder of such a window of the shell says the message it is (mel_error, mel_msg, with an icon or buttons of its
-// own mel_ask: Mel::$dlg, main.php), and the reply
+// own mel_ask: Mel::$dlg, dialogs.php), and the reply
 // that is this window to an own input of a screen with an overlay opens the simple dialog over it (mel_dlg_of); what has no
 // look of ours approved keeps the window of the shell (mel_dialog).
 // The state, MelOvl::$st: dlg (MelDlg), wt (MelWait) while open; wt_done (MelWaitDone) after a wait closed by a
@@ -365,6 +366,41 @@ function mel_dlg_error_desc($ok, $title, $text = '', $act = null, $tone = null)
     return array('icon' => $tone === 'err' ? 'k_icon_circle-x' : 'k_icon_triangle-alert',
         'tone' => $tone, 'title' => $title, 'text' => $text,
         'buttons' => array(array('label' => $ok, 'icon' => 'k_icon_x', 'act' => $act)), 'cancel' => $act);
+}
+
+// Message $w a builder of a window of the shell said of it (Mel::$dlg, desc) as the simple dialog of ours
+// (mel_dlg_error_desc): the title - of a key, in the language of the shell as its %tr% gives it -, the text, the
+// button, the tone; a window described whole (mel_ask: MelDlgAsk) - as it is. The dispatcher (mel_dlg_of) and a tick
+// of a wait of ours that ends by a message (mel_wait_end).
+/**
+ * @param MelDlgSay|MelDlgAsk $w
+ * @return array<string, mixed>
+ */
+function mel_dlg_said($w)
+{
+    if (isset($w['buttons']))
+        return $w;
+    $d = mel_dlg_error_desc($w['ok'], $w['key'] !== '' ? mel_tr(mel_catv_lang(), $w['key']) : $w['title'], $w['text'],
+        $w['act'], $w['tone']);
+    if (isset($w['tip']))
+        $d['tip'] = $w['tip'];
+    return $d;
+}
+
+// The end of a wait by action $a, for its host (MelWaitTick, kit_dlg.php: the window of ours, or the dialog of the
+// shell of the same step): a message its builder said (Mel::$dlg: mel_error, mel_msg, mel_ts_fail) - dialog, its
+// description for the window of ours, and shell, the same message as the window of the shell; else post - the player,
+// a dialog over the player of a lazy episode, a list.
+/**
+ * @param MelAction $a
+ * @return array{post: MelAction}|array{dialog: array<string, mixed>, shell: MelAction}
+ */
+function mel_wait_end($a)
+{
+    $m = Mel::$dlg;
+    if ($m && $m['desc'] && $a === $m['shell'])
+        return array('dialog' => mel_dlg_said($m['desc']), 'shell' => $a);
+    return array('post' => $a);
 }
 
 // The timer of a wait and its map: the keys (wt_key) and the tick (wt_tick, show_dialog_delay MEL_WAIT_DELAY) of the

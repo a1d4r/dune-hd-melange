@@ -5,7 +5,8 @@
 // pairs to a result file there. php_server only writes the pairs (wh_links.json): it takes the result at the next
 // opening of a screen of rows or a tick of the main one (mel_pg_lib_work). While it runs, the step in php_server reads
 // no card; with no php-cgi, no exec, or after a pass that died, the step as before (mel_pg_lib_step).
-// php_server: needs links.php, library.php (mel_lib_index via mel_pg_lib_queue), main.php (mel_log, mel_write_file).
+// php_server: needs links.php, library.php (mel_lib_index via mel_pg_lib_queue), main.php (mel_log),
+// settings_files.php (mel_write_file).
 // php-cgi (bg/lib_map.php): mel_pg_bg_run only, with parse.php (mel_str) and links.php (mel_pg_shell_text,
 // mel_pg_lib_pair: the reading of the step); no DuneSystem, no hd_print there.
 // Also here, shared by all of Melange: tmp_dir of php_server (mel_tmp_dir) and a shell in the background (mel_sh_bounded,

@@ -2,7 +2,7 @@
 // GComps primitives of the view_gcomps screens (the list, the details):
 // wrapping, the component builders, the key action. Text widths by the
 // firmware font are in font_w.php. Not self-contained: mel_gc_act puts the
-// rid of the list and calls mel_input (main.php), mel_gc_ttf calls mel_clean
+// rid of the list and calls mel_input (dialogs.php), mel_gc_ttf calls mel_clean
 // (parse.php). PHP 5.3.6, firmware API only.
 // Types in the PHPDoc (MelGcComp and others): phpstan-types.neon of the repository.
 

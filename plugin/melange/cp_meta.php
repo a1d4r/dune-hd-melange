@@ -10,7 +10,8 @@
 // too (mel_cm_get), of a title of the history or of the list; a title into the list the tile of it with no request
 // (mel_cpm_of_add: of the own card in memory, else the best one); the import of the Favorites of the Dune asks the meta
 // of every title it adds at once (mel_cpm_fill).
-// Needs main.php (mel_log, mel_data_dir, mel_file_sig, mel_write_file, mel_http_mark, MEL_HTTP_PAR), catalog.php
+// Needs main.php (mel_log), settings_files.php (mel_data_dir, mel_file_sig, mel_write_file), http_client.php
+// (mel_http_mark), net.php (MEL_HTTP_PAR), catalog.php
 // (mel_cat_get, mel_cat_get_many, mel_cat_tile, mel_cat_cache_tiles, mel_cat_err_down),
 // card_meta.php (mel_cm_same, mel_cm_mem_tile, mel_cm_mem_ids), continue.php (mel_cp_tile_map, mel_cp_map_tile,
 // mel_cp_best_tile, mel_cp_tile_find, mel_cp_items, mel_cp_ids), progress.php (mel_pg_index), links.php (mel_pg_tile_cards), my_list.php (mel_ml_list, mel_ml_in), view_catalog.php (mel_catv_is_down,

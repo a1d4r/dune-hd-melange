@@ -3,7 +3,8 @@
 // item's playback_url: an action below MEL_FW_NEXT_URL_R, else its handler run here and the URL of the episode, or
 // the reply kept for lazy_reply; lazy_reply anew and the hold of a new vod_play after the stop.
 // Needs playback.php (mel_vod, mel_credits), playback_lib.php (mel_lib_lazy, mel_lib_lazy_parse), online_play.php
-// (mel_lpv_lazy), main.php (Mel, mel_log, mel_error, mel_input, mel_handle_user_input, mel_stop_then, mel_now),
+// (mel_lpv_lazy), mel_class.php (Mel), main.php (mel_log, mel_handle_user_input, mel_now), dialogs.php (mel_error,
+// mel_input, mel_stop_then),
 // common.php (mel_fw_r, MEL_FW_NEXT_URL_R, mel_cut, mel_mask). Reads and writes Mel (lazy_reply, vod); reads
 // Mel::$settings, Mel::$t0. Functions are global; the require order is in main.php. Types in the PHPDoc:
 // phpstan-types.neon of the repository.
