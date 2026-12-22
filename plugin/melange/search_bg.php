@@ -5,11 +5,11 @@
 // query, the suggestions of both types: the end of this file; curl_multi with the options of net.php), its reply in one file of tmp_dir named by the pid of php_server and the job number
 // (MelSrchBg::$gen). A letter longer than one character keeps the job (a query shorter than MEL_SRCH_MIN lets it go,
 // its reply, arriving later, is deleted, not shown; a new launch replaces the job); a tick of the view timer polls
-// the file of the current job by mel_srch_bg_poll, the deadline is
-// MEL_SRCH_BG_DEAD_S (past MEL_CAT_TOTAL and the timeout of the process): no reply by then - the background died
-// (MelSrchBg::$why 'died', the tail of its output in the log), the screen searches synchronously; the clock moved
-// (the start ahead of now or past MEL_SRCH_BG_DEAD_S + MEL_CAT_FRESH) - the error of the server this query, the
-// background stays. A reply file with an error of the server (both types failed) is taken as it is (mel_srch_bg_fail).
+// the file of the current job by mel_srch_poll, the deadline is of its kind (mel_srch_bg_dead: of the full search
+// MEL_SRCH_BG_DEAD_S, past MEL_CAT_TOTAL and the timeout of the process; of the suggestions MEL_SRCH_SUG_TOTAL + 3): no
+// reply by then - the background died (MelSrchBg::$why 'died', the tail of its output in the log), the screen searches
+// synchronously; the clock moved (the start ahead of now or past the deadline + MEL_CAT_FRESH) - the error of the
+// server this query, the background stays. A reply file with an error of the server (both types failed) is taken as it is (mel_srch_bg_fail).
 // The empty answers of the types are kept in memory by "<type>|<mel_srch_norm of the query>" (here too
 // mel_srch_norm, the query as the screen asks the server and compares its recent queries; the first pages with rows
 // stay in the cache of catalog.php): the time of the answer of the server, never a record of a query with a failed
@@ -29,8 +29,9 @@ if (!defined('MEL_SRCH_BG_SCRIPT'))
     define('MEL_SRCH_BG_SCRIPT', 'search_get.php');
 define('MEL_SRCH_BG_RES', 'srch_bg_');
 define('MEL_SRCH_BG_OUT', 'srch_bg.log');
-// The process is killed past this many s (its curl gives up within MEL_CAT_TOTAL); the deadline of a reply is
-// MEL_SRCH_BG_DEAD_S, past it the job is dead and the search goes synchronously.
+// The process of the full search is killed past this many s (its curl gives up within MEL_CAT_TOTAL); the deadline of
+// its reply is MEL_SRCH_BG_DEAD_S, past it the job is dead and the search goes synchronously. A job of the suggestions:
+// the same past MEL_SRCH_SUG_TOTAL (mel_srch_bg_dead).
 define('MEL_SRCH_BG_KILL_S', MEL_CAT_TOTAL + 2);
 define('MEL_SRCH_BG_DEAD_S', MEL_CAT_TOTAL + 3);
 // A bigger reply file is not read: two bodies of at most MEL_CAT_MAX_BYTES each, the line of the header and its JSON.
@@ -64,8 +65,9 @@ class MelSrchBg
     // The number of the last job of this php_server (in the name of its file).
     /** @var int */
     public static $gen = 0;
-    // The jobs on their way, by number: the file of the reply, the start (microtime).
-    /** @var array<int, array{file: string, t0: float}> */
+    // The jobs on their way, by number: the file of the reply, the start (microtime), the deadline of its reply in s
+    // from the start (of its kind, mel_srch_bg_dead).
+    /** @var array<int, array{file: string, t0: float, dead: int}> */
     public static $jobs = array();
 }
 
@@ -77,7 +79,7 @@ class MelSrchCache
     /** @var array<string, int> */
     public static $empty = array();
     // The whole answers of the suggestions (no error, not partial), by "suggest|<type>|<mel_srch_norm of the query>":
-    // the time of the answer and its tiles. Memory only: no file of catalog.php gets them (mel_srch_sug_take).
+    // the time of the answer and its tiles. Memory only: no file of catalog.php gets them (mel_srch_sug_keep).
     /** @var array<string, array{t: int, tiles: list<MelCatTile>}> */
     public static $sug = array();
 }
@@ -129,17 +131,31 @@ function mel_srch_bg_abandon($gen, $why)
     mel_log(sprintf('search: bg: job %d let go, %s', $gen, $why));
 }
 
+// The deadline of the reply of a job of kind $kind, s from its start: of the suggestions (their request gives up
+// within MEL_SRCH_SUG_TOTAL) -> array(the deadline, the timeout of the process).
+/**
+ * @param string $kind
+ * @return array{int, int}
+ */
+function mel_srch_bg_dead($kind)
+{
+    if ($kind === 'suggest')
+        return array(MEL_SRCH_SUG_TOTAL + 3, MEL_SRCH_SUG_TOTAL + 2);
+    return array(MEL_SRCH_BG_DEAD_S, MEL_SRCH_BG_KILL_S);
+}
+
 // The job of query $q of kind $kind started in the background: mel_pg_bg_exec with the two URLs in the environment
 // (MEL_BG_URL_MOVIE, MEL_BG_URL_SERIES, not in the command line or the files; mel_pg_bg_env): of kind 'full' the
 // first pages of the search of movie and series (mel_cat_search_row, mel_cat_page_path, mel_cat_req), of kind
-// 'suggest' the suggestions of both types (mel_srch_sug_req) -> the number of the job (MelSrchBg::$jobs). No
-// background, exec failed: 0 (a line of the log; mel_srch_bg_why keeps the reason).
+// 'suggest' the suggestions of both types (mel_srch_sug_req); the timeout of the process and the deadline of the reply
+// of its kind (mel_srch_bg_dead) -> the number of the job (MelSrchBg::$jobs). No background, exec failed: 0 (a line of
+// the log; mel_srch_bg_why keeps the reason).
 /**
  * @param string $q
  * @param string $kind
  * @return int
  */
-function mel_srch_bg_start($q, $kind = 'full')
+function mel_srch_bg_start($q, $kind)
 {
     if (mel_srch_bg_why() !== '')
         return 0;
@@ -163,7 +179,7 @@ function mel_srch_bg_start($q, $kind = 'full')
     // the output of the last job goes too.
     $old = glob("$tmp/" . MEL_SRCH_BG_RES . '*');
     $old = is_array($old) ? $old : array();
-    // A job on its way: started not ahead of now and before MEL_SRCH_BG_DEAD_S (a job of a closed screen stays in
+    // A job on its way: started not ahead of now and before its deadline (a job of a closed screen stays in
     // MelSrchBg::$jobs until dropped, its timer does not tick, it is not on its way).
     // The output of the last job stays while a live job of another screen is on its way (its output goes there);
     // the reply files of all jobs in MelSrchBg::$jobs stay (a closed screen still polls its reply).
@@ -172,7 +188,7 @@ function mel_srch_bg_start($q, $kind = 'full')
     foreach (MelSrchBg::$jobs as $g => $j)
     {
         $age = $now - $j['t0'];
-        if ($age >= 0 && $age < MEL_SRCH_BG_DEAD_S)
+        if ($age >= 0 && $age < $j['dead'])
             $live[$g] = $j;
     }
     if (!$live)
@@ -193,7 +209,8 @@ function mel_srch_bg_start($q, $kind = 'full')
     $env = mel_pg_bg_env(MEL_SRCH_BG_SCRIPT, $file, $req['movie'][1], $req['movie'][2], $req['movie'][3],
         array('MEL_BG_URL_MOVIE' => $req['movie'][0], 'MEL_BG_URL_SERIES' => $req['series'][0]),
         "$tmp/" . MEL_SRCH_BG_OUT);
-    $rc = mel_pg_bg_exec($env, MEL_SRCH_BG_KILL_S);
+    list($dead, $kill) = mel_srch_bg_dead($kind);
+    $rc = mel_pg_bg_exec($env, $kill);
     if ($rc !== 0)
     {
         MelSrchBg::$why = 'exec failed';
@@ -201,7 +218,7 @@ function mel_srch_bg_start($q, $kind = 'full')
         return 0;
     }
     MelSrchBg::$gen = $gen;
-    MelSrchBg::$jobs[$gen] = array('file' => $file, 't0' => microtime(true));
+    MelSrchBg::$jobs[$gen] = array('file' => $file, 't0' => microtime(true), 'dead' => $dead);
     mel_log(sprintf('search: bg: asked, len %d, %.0f ms, %s', mb_strlen($q, 'UTF-8'), (microtime(true) - $t) * 1000,
         $kind));
     return $gen;
@@ -275,17 +292,17 @@ function mel_srch_bg_fail($q, $lang)
     return $found;
 }
 
-// The reply of job $gen taken: wait (no reply yet, before MEL_SRCH_BG_DEAD_S) | the replies of both types
+// The reply of job $gen: wait (no reply yet, before the deadline of the job: dead in MelSrchBg::$jobs) | the replies of both types
 // (mel_srch_bg_read) | false (the deadline of the clock gone back or moved ahead past MEL_CAT_FRESH / a reply not read:
-// the error of the server) | null (the job died past MEL_SRCH_BG_DEAD_S: MelSrchBg::$why 'died', the tail of its output
-// in the log; the job not in MelSrchBg::$jobs, not reached now: the tick searches synchronously on both). No line of the
-// log of a wait; a line of the deadline and of a reply not read, no query. A reply at 15..18 s (curl gave up, the
-// process wrote both types) is still taken.
+// the error of the server) | null (the job died past its deadline: MelSrchBg::$why 'died', the tail of its output in
+// the log; the job not in MelSrchBg::$jobs, not reached now: the tick searches synchronously on both). No line of the
+// log of a wait; a line of the deadline and of a reply not read, no query. A reply of the full search at 15..18 s
+// (curl gave up, the process wrote both types) is still taken.
 /**
  * @param int $gen
  * @return array<string, array{int, string, string, bool, float}>|'wait'|false|null
  */
-function mel_srch_bg_take($gen)
+function mel_srch_bg_reply($gen)
 {
     if (!isset(MelSrchBg::$jobs[$gen]))
         return null;
@@ -293,17 +310,17 @@ function mel_srch_bg_take($gen)
     if (!is_file($job['file']))
     {
         $age = microtime(true) - $job['t0'];
-        if ($age >= 0 && $age < MEL_SRCH_BG_DEAD_S)
+        if ($age >= 0 && $age < $job['dead'])
             return 'wait';
         unset(MelSrchBg::$jobs[$gen]);
-        if ($age < 0 || $age > MEL_SRCH_BG_DEAD_S + MEL_CAT_FRESH)
+        if ($age < 0 || $age > $job['dead'] + MEL_CAT_FRESH)
         {
             mel_log(sprintf('search: bg: job %d no reply, the clock moved, failed', $gen));
             return false;
         }
         MelSrchBg::$why = 'died';
         mel_log(sprintf('search: bg: job %d no reply in %d s (died?); the search synchronously%s', $gen,
-            MEL_SRCH_BG_DEAD_S, mel_pg_bg_out_tail(MEL_SRCH_BG_OUT)));
+            $job['dead'], mel_pg_bg_out_tail(MEL_SRCH_BG_OUT)));
         return null;
     }
     unset(MelSrchBg::$jobs[$gen]);
@@ -316,8 +333,8 @@ function mel_srch_bg_take($gen)
     return $replies;
 }
 
-// The poll of job $gen of kind 'full' of query $q (after mel_srch_norm), mel_srch_bg_take: wait | the replies parsed
-// as the first pages of the search (a failure of mel_srch_bg_take - the error of the server, mel_srch_bg_fail) | null
+// The poll of job $gen of kind 'full' of query $q (after mel_srch_norm), mel_srch_bg_reply: wait | the replies parsed
+// as the first pages of the search (a failure of mel_srch_bg_reply - the error of the server, mel_srch_bg_fail) | null
 // (the job died).
 /**
  * @param int $gen
@@ -327,7 +344,7 @@ function mel_srch_bg_take($gen)
  */
 function mel_srch_bg_poll($gen, $q, $lang)
 {
-    $replies = mel_srch_bg_take($gen);
+    $replies = mel_srch_bg_reply($gen);
     if ($replies === 'wait' || $replies === null)
         return $replies;
     $q = mel_srch_norm($q);
@@ -562,7 +579,7 @@ function mel_srch_sug_found($q, $lang, $answers)
  * @param array<string, MelSrchSug> $answers
  * @return array<string, array{st: MelCatState, res: MelCatResult}>
  */
-function mel_srch_sug_take($q, $lang, $answers)
+function mel_srch_sug_keep($q, $lang, $answers)
 {
     $q = mel_srch_norm($q);
     foreach ($answers as $type => $a)
@@ -609,8 +626,8 @@ function mel_srch_sug_cached($q, $lang)
     return mel_srch_sug_found($q, $lang, $answers);
 }
 
-// The poll of job $gen of kind 'suggest' of query $q (mel_srch_bg_take): wait | its answers taken (mel_srch_sug_take; a
-// failure of mel_srch_bg_take - both types failed, err "bad") | null (the job died).
+// The poll of job $gen of kind 'suggest' of query $q (mel_srch_bg_reply): wait | its answers kept (mel_srch_sug_keep; a
+// failure of mel_srch_bg_reply - both types failed, err "bad") | null (the job died).
 /**
  * @param int $gen
  * @param string $q
@@ -619,7 +636,7 @@ function mel_srch_sug_cached($q, $lang)
  */
 function mel_srch_sug_poll($gen, $q, $lang)
 {
-    $replies = mel_srch_bg_take($gen);
+    $replies = mel_srch_bg_reply($gen);
     if ($replies === 'wait' || $replies === null)
         return $replies;
     $answers = array();
@@ -628,11 +645,11 @@ function mel_srch_sug_poll($gen, $q, $lang)
         $answers[$type] = $replies === false ? array('err' => 'bad', 'tiles' => array(), 'partial' => false) :
             mel_srch_sug_parse($replies[$type], $type);
     }
-    return mel_srch_sug_take($q, $lang, $answers);
+    return mel_srch_sug_keep($q, $lang, $answers);
 }
 
 // The suggestions of query $q asked synchronously (no background): both types at once (mel_http_get_many), one by one
-// with no curl_multi -> mel_srch_sug_take.
+// with no curl_multi -> mel_srch_sug_keep.
 /**
  * @param string $q
  * @param string $lang
@@ -646,15 +663,116 @@ function mel_srch_sug_get($q, $lang)
     $answers = array();
     foreach ($reqs as $type => $req)
         $answers[$type] = mel_srch_sug_parse($res !== null ? $res[$type] : mel_http_get_req($req), $type);
-    return mel_srch_sug_take($q, $lang, $answers);
+    return mel_srch_sug_keep($q, $lang, $answers);
+}
+
+// --- The kind of the search ('full' the first pages of the search, 'suggest' the suggestions of a typed query) chosen
+// here for the screen (view_search.php): the answer in the cache, the poll of the job, the synchronous request.
+
+// The answer of query $q of kind $kind ready in the cache without a request (of 'full' mel_srch_cache_found, of
+// 'suggest' mel_srch_sug_cached); null not ready.
+/**
+ * @param string $q
+ * @param string $lang
+ * @param string $kind
+ * @return array<string, array{st: MelCatState, res: MelCatResult}>|null
+ */
+function mel_srch_cached($q, $lang, $kind)
+{
+    return $kind === 'suggest' ? mel_srch_sug_cached($q, $lang) : mel_srch_cache_found($q, $lang);
+}
+
+// The poll of job $gen of kind $kind of query $q (of 'full' mel_srch_bg_poll, of 'suggest' mel_srch_sug_poll): wait |
+// the answer | null (the job died).
+/**
+ * @param int $gen
+ * @param string $q
+ * @param string $lang
+ * @param string $kind
+ * @return array<string, array{st: MelCatState, res: MelCatResult}>|'wait'|null
+ */
+function mel_srch_poll($gen, $q, $lang, $kind)
+{
+    return $kind === 'suggest' ? mel_srch_sug_poll($gen, $q, $lang) : mel_srch_bg_poll($gen, $q, $lang);
+}
+
+// The search of query $q of kind $kind synchronously (no background): of 'full' the first pages of movies and series
+// by mel_cat_search (no fill: the short row as it is, spec decision 9), of 'suggest' mel_srch_sug_get.
+/**
+ * @param string $q
+ * @param string $lang
+ * @param string $kind
+ * @return array<string, array{st: MelCatState, res: MelCatResult}>
+ */
+function mel_srch_fetch($q, $lang, $kind)
+{
+    $q = mel_srch_norm($q);
+    if ($kind === 'suggest')
+        return mel_srch_sug_get($q, $lang);
+    return mel_cat_search($q, array('movie' => mel_catv_tab_name('movie', $lang),
+        'series' => mel_catv_tab_name('series', $lang)), mel_now());
+}
+
+// Whether answer $found (as mel_cat_search) is of the suggestions: the end of the state of its types "suggest"
+// (mel_srch_sug_found); else of the full search.
+/**
+ * @param array<string, array{st: MelCatState, res: MelCatResult}> $found
+ * @return bool
+ */
+function mel_srch_is_sug($found)
+{
+    foreach ($found as $f)
+    {
+        if ($f['st']['end'] === 'suggest')
+            return true;
+    }
+    return false;
+}
+
+// The pair of a tile of the suggestions and a tile of the full search of the same title: by _tmdbId, with none by
+// imdb_id (the id of one title differs in the two answers: "tmdb:603" and "tt0133093", docs/suggest.md of
+// melange-vps). The index of tiles $tiles (key => tile) by both fields: the first key of each value.
+/**
+ * @param array<int|string, MelCatTile> $tiles
+ * @return array<string, array<string, int|string>>
+ */
+function mel_srch_pair_ix($tiles)
+{
+    $by = array('_tmdbId' => array(), 'imdb_id' => array());
+    foreach ($tiles as $k => $t)
+    {
+        foreach (array('_tmdbId', 'imdb_id') as $f)
+        {
+            if ($t[$f] !== '' && !isset($by[$f][$t[$f]]))
+                $by[$f][$t[$f]] = $k;
+        }
+    }
+    return $by;
+}
+
+// The key in index $by (mel_srch_pair_ix) of the tile paired with tile $t, not one of $used (key => true); null none.
+/**
+ * @param array<string, array<string, int|string>> $by
+ * @param MelCatTile $t
+ * @param array<int|string, bool> $used
+ * @return int|string|null
+ */
+function mel_srch_pair_key($by, $t, $used)
+{
+    foreach (array('_tmdbId', 'imdb_id') as $f)
+    {
+        if ($t[$f] !== '' && isset($by[$f][$t[$f]]) && !isset($used[$by[$f][$t[$f]]]))
+            return $by[$f][$t[$f]];
+    }
+    return null;
 }
 
 // The tiles $shown of a row of the suggestions (the listing: key => tile, the key is the id of the item on the screen)
 // with the tiles $full of the first page of the full search of the same type and query (the order of the server):
-// each shown tile in its place, the tile of $full paired with it in place of its data (its id, "tt…", is the card's)
-// under the same key (the focus of the shell stays on it); the pair by _tmdbId, with none by imdb_id (the id of one
-// title differs in the two answers: "tmdb:603" and "tt0133093", docs/suggest.md of melange-vps); the tiles of $full
-// with no pair at the end, in their order; a shown tile with no pair stays (spec decision 17).
+// each shown tile in its place, the tile of $full paired with it (mel_srch_pair_key) in place of its data (its id,
+// "tt…", is the card's) under the same key (the focus of the shell stays on it); the tiles of $full with no pair at
+// the end, in their order; a shown tile with no pair stays (spec decision 17). The next pages of the row ("Show all")
+// pair with the tiles left the same way: mel_catv_add of view_catalog.php.
 /**
  * @param array<int|string, MelCatTile> $shown
  * @param list<MelCatTile> $full
@@ -662,28 +780,15 @@ function mel_srch_sug_get($q, $lang)
  */
 function mel_srch_merge($shown, $full)
 {
-    $by = array('_tmdbId' => array(), 'imdb_id' => array());
-    foreach ($full as $i => $t)
-    {
-        foreach ($by as $f => $ix)
-        {
-            if ($t[$f] !== '' && !isset($ix[$t[$f]]))
-                $by[$f][$t[$f]] = $i;
-        }
-    }
+    $by = mel_srch_pair_ix($full);
     $used = array();
     $out = array();
     foreach ($shown as $k => $t)
     {
-        $out[$k] = $t;
-        foreach ($by as $f => $ix)
-        {
-            if ($t[$f] === '' || !isset($ix[$t[$f]]) || isset($used[$ix[$t[$f]]]))
-                continue;
-            $out[$k] = $full[$ix[$t[$f]]];
-            $used[$ix[$t[$f]]] = true;
-            break;
-        }
+        $i = mel_srch_pair_key($by, $t, $used);
+        $out[$k] = $i === null ? $t : $full[$i];
+        if ($i !== null)
+            $used[$i] = true;
     }
     foreach ($full as $i => $t)
     {

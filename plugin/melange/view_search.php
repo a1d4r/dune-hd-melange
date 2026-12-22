@@ -12,7 +12,7 @@
 // media_url (srch:<id>.<n>) with own sel_state on the target key (spec decision 13, probe 8h). ENTER on a guard is the
 // action of the same target key. The view timer is one for all ({MEL_SRCH_TICK_MS,
 // reset_on_keypress: true} in every view, re-armed by change_behaviour): the tick
-// jumps from a guard, polls the background search of the screen (search_bg.php, mel_srch_bg_poll: wait, a reply, or
+// jumps from a guard, polls the background search of the screen (search_bg.php, mel_srch_poll: wait, a reply, or
 // past the deadline the background died - the search synchronously, not before the pause below), starts the search at
 // once when the query is not searched yet and no job is on its way (mel_srch_launch: the answer in the cache, the job
 // of the background or, with no background, the search synchronously; the open with a query calls it too), or waits
@@ -82,13 +82,21 @@ class MelSrch
     // writes there the target key not seen yet), the last guard jumped from and the attempts in a row from its row
     // (either side), whether the screen is idle, the number of its background job (0 none)
     // and the query of that job after mel_srch_norm ('' none; a new letter keeps the job, its reply is parsed by its
-    // own query) and the note under the keyboard: '' rows, or the translation key of the title row ("Nothing found",
-    // the error of the server), and the snapshot of the recent queries taken at the last view (the chips rc_<n> and
-    // the menu work by it, not by the file, which another screen may change while this view is cached), the time the
-    // query last changed t_q and the time the suggestions were last shown t_sug (the pause before the full search,
-    // mel_srch_full_due). Memory of php_server only.
+    // own query) and its kind job_kind ('full', 'suggest'; '' none), the kind the tick asks next for the query not
+    // searched yet (kind: 'suggest' after a key changed it, 'full' from a chip, the window, the open with a query, a
+    // dropped sid and the full search after the suggestions - mel_srch_launch writes it), the kind of the answer shown
+    // for searched (shown: '' none yet, 'suggest', 'full'; only mel_srch_apply writes it) and the note under the
+    // keyboard: '' rows, or the translation key of the title row ("Nothing found", the error of the server), and the
+    // snapshot of the recent queries taken at the last view (the chips rc_<n> and the menu work by it, not by the file,
+    // which another screen may change while this view is cached), the time the query last changed t_q and the time the
+    // suggestions were last shown t_sug (the pause before the full search, mel_srch_full_due). Memory of php_server
+    // only.
     /** @var array<string, MelSrchScreen> */
     public static $screens = array();
+    // A full answer merged into the rows of the suggestions shown (mel_srch_apply): the tick answers with the panels
+    // of the shell cleared (mel_srch_tick_inv) and drops it.
+    /** @var bool */
+    public static $merged = false;
 }
 
 // The keyboard layouts: one table, four rows of twelve keys each (spec section 4, decision 16): row 0 (kb0) the digits,
@@ -437,8 +445,8 @@ function mel_srch_state($rev = 0)
 {
     return array('q' => '', 'layout' => 'cyr', 'view' => 0, 'sid' => '', 'searched' => '',
         'rev' => intval($rev), 'jump' => '', 't_last' => mel_now(), 'focus' => '', 'guard' => '', 'streak' => 0,
-        'idle' => false, 'job' => 0, 'job_q' => '', 'job_kind' => '', 'kind' => 'suggest', 'note' => '', 'recent' => array(),
-        't_q' => mel_now(), 't_sug' => 0.0);
+        'idle' => false, 'job' => 0, 'job_q' => '', 'job_kind' => '', 'kind' => 'suggest', 'shown' => '', 'note' => '',
+        'recent' => array(), 't_q' => mel_now(), 't_sug' => 0.0);
 }
 
 // Moves the screen $id to the end of MelSrch::$screens (the last used; no reference to its state is kept here).
@@ -579,14 +587,14 @@ function mel_srch_open($q = '')
     $lang = mel_catv_lang();
     mel_log(sprintf('search: open, len %d, layout cyr', mb_strlen($q, 'UTF-8')));
     if ($q !== '')
-        mel_srch_launch($id, $lang, 'open');
+        mel_srch_launch($id, $lang, 'open', 'full');
     return mel_catv_open_act('srch:' . $id, mel_tr($lang, 'cat_search'));
 }
 
 // The search of screen $id by its query after mel_srch_norm, of kind $kind ('full' the first pages of the search,
 // 'suggest' the suggestions of a typed query, spec decision 17): shorter than MEL_SRCH_MIN leaves no results; an answer
-// ready in the cache (of 'full' mel_srch_cache_found: for each type a fresh first page of catalog.php or a fresh mark of
-// an empty answer; of 'suggest' mel_srch_sug_cached) is the rows at once without a request; else the job of the
+// ready in the cache (mel_srch_cached: of 'full' for each type a fresh first page of catalog.php or a fresh mark of an
+// empty answer; of 'suggest' the suggestions in memory) is the rows at once without a request; else the job of the
 // background (mel_srch_bg_start: "Ищу…" on the view, the poll on the view timer), with no background (or it died) the
 // search synchronously (mel_srch_search). Called by the tick, the open with a query and the tick after the background
 // died. $what: for the log ("open", "tick"). -> the number of rows.
@@ -597,7 +605,7 @@ function mel_srch_open($q = '')
  * @param string $kind
  * @return int
  */
-function mel_srch_launch($id, $lang, $what, $kind = 'full')
+function mel_srch_launch($id, $lang, $what, $kind)
 {
     if (!isset(MelSrch::$screens[$id]))
         return 0;
@@ -608,12 +616,11 @@ function mel_srch_launch($id, $lang, $what, $kind = 'full')
         mel_srch_short($s, $what);
         return 0;
     }
-    $sug = $kind === 'suggest';
     // The kind of the search of the query: the tick asks the full one after the suggestions (mel_srch_full_due).
     $s['kind'] = $kind;
-    $found = $sug ? mel_srch_sug_cached($q, $lang) : mel_srch_cache_found($q, $lang);
+    $found = mel_srch_cached($q, $lang, $kind);
     if ($found !== null)
-        return mel_srch_apply($id, $lang, $found, 'cache', null, $sug);
+        return mel_srch_apply($id, $lang, $found, 'cache');
     // A new job or the synchronous search replaces the note of the previous answer (its old rows stay under "Ищу…").
     $s['note'] = '';
     mel_srch_bg_forget($s, 'a new search');
@@ -649,7 +656,7 @@ function mel_srch_run_now(&$s, $id, $q, $lang, $what)
     mel_srch_set_query($s, $q);
     $s['t_last'] = mel_now();
     mel_srch_bg_forget($s, $what === 'chip' ? 'a chip' : 'the window of the search');
-    mel_srch_launch($id, $lang, $what);
+    mel_srch_launch($id, $lang, $what, 'full');
 }
 
 // Whether the synchronous search of kind $kind (as mel_srch_launch) of query $q of state $s must wait for the pause
@@ -665,17 +672,18 @@ function mel_srch_run_now(&$s, $id, $q, $lang, $what)
  * @param string $kind
  * @return bool
  */
-function mel_srch_sync_wait($s, $q, $lang, $now, $kind = 'full')
+function mel_srch_sync_wait($s, $q, $lang, $now, $kind)
 {
     if (mel_srch_bg_why() === '')
         return false;
     if (($now - floatval($s['t_last'])) * 1000 >= MEL_SRCH_SYNC_PAUSE_MS)
         return false;
-    return ($kind === 'suggest' ? mel_srch_sug_cached($q, $lang) : mel_srch_cache_found($q, $lang)) === null;
+    return mel_srch_cached($q, $lang, $kind) === null;
 }
 
 // Whether the tick asks the full search of query $q (after mel_srch_norm) of state $s at $now (spec decision 17): the
-// suggestions of the query are on the screen (or their answer was empty or failed: searched, kind 'suggest'), the query
+// suggestions of the query are on the screen (or their answer was empty or failed: searched, shown 'suggest'; so also
+// after a full job of it died or failed to start), the query
 // unchanged for MEL_SRCH_SYNC_PAUSE_MS (t_q: a letter, a backspace, CLEAR, a space; the arrows do not count) and, with
 // no background, as long since the suggestions were shown (t_sug: the synchronous search holds the remote).
 /**
@@ -686,7 +694,7 @@ function mel_srch_sync_wait($s, $q, $lang, $now, $kind = 'full')
  */
 function mel_srch_full_due($s, $q, $now)
 {
-    if ($s['kind'] !== 'suggest' || $s['searched'] !== $q || ($now - $s['t_q']) * 1000 < MEL_SRCH_SYNC_PAUSE_MS)
+    if ($s['shown'] !== 'suggest' || $s['searched'] !== $q || ($now - $s['t_q']) * 1000 < MEL_SRCH_SYNC_PAUSE_MS)
         return false;
     return mel_srch_bg_why() === '' || ($now - $s['t_sug']) * 1000 >= MEL_SRCH_SYNC_PAUSE_MS;
 }
@@ -717,10 +725,9 @@ function mel_srch_sug_lists($s, $q)
 }
 
 // The search of kind $kind (as mel_srch_launch) of the state $id of screen synchronously (mel_srch_launch with no
-// background: no php-cgi, exec failed, died; also the poll of a dead job): the query after mel_srch_norm; of 'full'
-// the first pages of movies and series by mel_cat_search (no fill: the short row as it is, spec decision 9), of
-// 'suggest' the suggestions (mel_srch_sug_get); their placement into the screen (mel_srch_apply). $what: for the log
-// ("open", "tick"). -> the number of rows.
+// background: no php-cgi, exec failed, died; also the poll of a dead job): the query after mel_srch_norm asked by
+// mel_srch_fetch, its placement into the screen (mel_srch_apply). $what: for the log ("open", "tick"). -> the number of
+// rows.
 /**
  * @param string $id
  * @param string $lang
@@ -728,18 +735,11 @@ function mel_srch_sug_lists($s, $q)
  * @param string $kind
  * @return int
  */
-function mel_srch_search($id, $lang, $what, $kind = 'full')
+function mel_srch_search($id, $lang, $what, $kind)
 {
     if (!isset(MelSrch::$screens[$id]))
         return 0;
-    $s = &MelSrch::$screens[$id];
-    $q = mel_srch_norm($s['q']);
-    if ($kind === 'suggest')
-        return mel_srch_apply($id, $lang, mel_srch_sug_get($q, $lang), $what, null, true);
-    $start = mel_now();
-    $found = mel_cat_search($q, array('movie' => mel_catv_tab_name('movie', $lang),
-        'series' => mel_catv_tab_name('series', $lang)), $start);
-    return mel_srch_apply($id, $lang, $found, $what);
+    return mel_srch_apply($id, $lang, mel_srch_fetch(MelSrch::$screens[$id]['q'], $lang, $kind), $what);
 }
 
 // Whether the answer $found (as mel_cat_search: type => array(st, res)) has at least one tile in some type.
@@ -763,28 +763,28 @@ function mel_srch_found_has_rows($found)
 // cat_search_none; the empty answers kept in MelSrchCache (mel_srch_cache_put: no record for a query with a failed
 // type, a hit in the cache keeps the time of the server's answer). $what: for the log ("open", "tick", "bg", "cache").
 // $q: the query of the answer (null: the query of the screen; the reply of the job of an older query comes with its
-// own). $sug: an answer of the suggestions (mel_srch_sug_found; cached by mel_srch_sug_take): a type failed (429, 503,
-// the net) - the rows of the screen stay as they were, no note; no tiles - no rows and no note (the final word is of
-// the full search); no marks of empty answers. A full answer of the query whose suggestions are on the screen
-// (mel_srch_sug_lists) merges into their rows (mel_srch_merge: the tiles shown keep their places and the ids of their
-// items, the new ones at the end, the state and "Show all" of the full answer); a type of it failed or empty keeps the
-// row of the suggestions, with no note. -> the number of rows. A line of the log: the length, the rows, the layout,
-// never the query.
+// own). The kind of the answer by its state (mel_srch_is_sug) goes to shown with searched. An answer of the
+// suggestions (mel_srch_sug_found): a type failed (429, 503, the net) - the rows of the screen stay as they were, no
+// note; no tiles - no rows and no note (the final word is of the full search); no marks of empty answers. A full
+// answer of the query whose suggestions are on the screen (mel_srch_sug_lists) merges into their rows (mel_srch_merge:
+// the tiles shown keep their places and the ids of their items, the new ones at the end, the state and "Show all" of
+// the full answer; MelSrch::$merged); a type of it failed or empty keeps the row of the suggestions, with no note. ->
+// the number of rows. A line of the log: the length, the rows, the layout, never the query.
 /**
  * @param string $id
  * @param string $lang
  * @param array<string, array{st: MelCatState, res: MelCatResult}> $found
  * @param string $what
  * @param string|null $q
- * @param bool $sug
  * @return int
  */
-function mel_srch_apply($id, $lang, $found, $what, $q = null, $sug = false)
+function mel_srch_apply($id, $lang, $found, $what, $q = null)
 {
     if (!isset(MelSrch::$screens[$id]))
         return 0;
     $s = &MelSrch::$screens[$id];
     $q = mel_srch_norm($q === null ? $s['q'] : $q);
+    $sug = mel_srch_is_sug($found);
     if ($sug)
     {
         foreach (array('movie', 'series') as $type)
@@ -792,6 +792,7 @@ function mel_srch_apply($id, $lang, $found, $what, $q = null, $sug = false)
             if (isset($found[$type]) && $found[$type]['res']['err'] === '')
                 continue;
             $s['searched'] = $q;
+            $s['shown'] = 'suggest';
             $s['t_sug'] = mel_now();
             mel_log(sprintf('search: %s: len %d, suggest failed, rows kept', $what, mb_strlen($q, 'UTF-8')));
             return 0;
@@ -799,6 +800,7 @@ function mel_srch_apply($id, $lang, $found, $what, $q = null, $sug = false)
     }
     // The full answer of the query whose suggestions are on the screen merges into their rows (spec decision 17).
     $shown = $sug ? array() : mel_srch_sug_lists($s, $q);
+    $merged = false;
     mel_srch_drop_sid($s);
     $sid = substr(mel_rid(), 0, 8);
     while (isset(MelCat::$searches[$sid]))
@@ -816,7 +818,10 @@ function mel_srch_apply($id, $lang, $found, $what, $q = null, $sug = false)
             // their places and keys, paired ones get the data of the full answer, the new ones at the end.
             $list = mel_catv_list($found[$type]['st'], $res['tiles'], $res['stale']);
             if (isset($shown[$type]))
+            {
                 $list['tiles'] = mel_srch_merge($shown[$type]['tiles'], $res['tiles']);
+                $merged = true;
+            }
         }
         elseif (isset($shown[$type]))
             // The full answer of the type failed or empty: the row of the suggestions stays as it was.
@@ -842,6 +847,9 @@ function mel_srch_apply($id, $lang, $found, $what, $q = null, $sug = false)
         mel_catv_search_drop(strval(key(MelCat::$searches)));
     }
     $s['searched'] = $q;
+    $s['shown'] = $sug ? 'suggest' : 'full';
+    if ($merged)
+        MelSrch::$merged = true;
     if ($sug)
     {
         $s['note'] = '';
@@ -1485,7 +1493,7 @@ function mel_srch_key($url, $key, $lang)
 }
 
 // The tick of the view timer of screen $url from view $in->view: of an older view - null; an unknown screen (evicted
-// while in the stack) gets a new empty state and invalidate_folders; a job of the screen on its way (mel_srch_bg_poll,
+// while in the stack) gets a new empty state and invalidate_folders; a job of the screen on its way (mel_srch_poll,
 // by the query of the job): wait - the timer again (a dead sid of the screen invalidates with "Ищу…" and no old
 // rows), a reply - the results taken into the screen by their own query, null (past MEL_SRCH_BG_DEAD_S the background
 // died) - the query of the screen synchronously, with no background not before MEL_SRCH_SYNC_PAUSE_MS since the last
@@ -1505,7 +1513,8 @@ function mel_srch_key($url, $key, $lang)
 // once with the background or the answer in the cache, with no background and no answer in the cache not before
 // MEL_SRCH_SYNC_PAUSE_MS since the last action (only the timer again); the suggestions of the query shown by an
 // earlier tick and the pause since the query changed passed (mel_srch_full_due) - mel_srch_launch of the full search;
-// else the view timer again (change_behaviour, less often in idle without a job).
+// else the view timer again (change_behaviour, less often in idle without a job). A changed screen is invalidated by
+// mel_srch_tick_inv (a merge of the full answer also clears the panels of the shell).
 /**
  * @param string $url
  * @param stdClass $in
@@ -1531,6 +1540,7 @@ function mel_srch_tick($url, $in, $lang)
     }
     $now = mel_now();
     $item = mel_catv_in($in, 'selected_item_id');
+    MelSrch::$merged = false;
     $force = false;
     $changed = false;
     // The sid of the screen is gone from MelCat::$searches: the marks are dropped; the same query searches again
@@ -1551,9 +1561,8 @@ function mel_srch_tick($url, $in, $lang)
     if ($s['job'] !== 0)
     {
         $job_q = $s['job_q'] !== '' ? $s['job_q'] : $q_now;
-        $job_sug = $s['job_kind'] === 'suggest';
-        $poll = $job_sug ? mel_srch_sug_poll(intval($s['job']), $job_q, $lang) :
-            mel_srch_bg_poll(intval($s['job']), $job_q, $lang);
+        $job_kind = $s['job_kind'] === 'suggest' ? 'suggest' : 'full';
+        $poll = mel_srch_poll(intval($s['job']), $job_q, $lang, $job_kind);
         if ($poll === 'wait')
         {
             if ($force)
@@ -1567,18 +1576,17 @@ function mel_srch_tick($url, $in, $lang)
             $changed = true;
             if ($poll === null)
             {
-                $died = $job_sug ? 'suggest' : 'full';
-                if (mel_srch_sync_wait($s, $q_now, $lang, $now, $died))
+                if (mel_srch_sync_wait($s, $q_now, $lang, $now, $job_kind))
                     $sync_defer = true;
                 else
-                    mel_srch_search($id, $lang, 'tick', $died);
+                    mel_srch_search($id, $lang, 'tick', $job_kind);
             }
             elseif ($job_q === $q_now)
-                mel_srch_apply($id, $lang, $poll, 'bg', $job_q, $job_sug);
+                mel_srch_apply($id, $lang, $poll, 'bg', $job_q);
             else
             {
                 if (mel_srch_found_has_rows($poll))
-                    mel_srch_apply($id, $lang, $poll, 'bg', $job_q, $job_sug);
+                    mel_srch_apply($id, $lang, $poll, 'bg', $job_q);
                 if (mb_strlen($q_now, 'UTF-8') >= MEL_SRCH_MIN && $s['searched'] !== $q_now)
                 {
                     if (mel_srch_sync_wait($s, $q_now, $lang, $now, 'suggest'))
@@ -1606,7 +1614,7 @@ function mel_srch_tick($url, $in, $lang)
                 mel_log(sprintf('search: jump limit, %d in a row from %s, skipped', $s['streak'], $item));
             $s['focus'] = $item;
             if ($changed)
-                return mel_catv_invalidate($url);
+                return mel_srch_tick_inv($url);
             return mel_srch_rearm($s, $url, $now);
         }
         // T: the focus came from a poster or a key of another row - to the near key of the row; empty or a key of
@@ -1655,7 +1663,7 @@ function mel_srch_tick($url, $in, $lang)
     elseif ($item !== '')
         $s['focus'] = $item;
     if ($s['job'] !== 0)
-        return $changed ? mel_catv_invalidate($url) : mel_srch_rearm($s, $url, $now);
+        return $changed ? mel_srch_tick_inv($url) : mel_srch_rearm($s, $url, $now);
     $q = mel_srch_norm($s['q']);
     if (mb_strlen($q, 'UTF-8') < MEL_SRCH_MIN)
     {
@@ -1682,8 +1690,32 @@ function mel_srch_tick($url, $in, $lang)
         $changed = true;
     }
     if ($changed)
-        return mel_catv_invalidate($url);
+        return mel_srch_tick_inv($url);
     return mel_srch_rearm($s, $url, $now);
+}
+
+// The answer of a tick that changed screen $url: invalidate_folders of it (the new view brings its timer). A full
+// answer merged into the rows of the suggestions in this tick (MelSrch::$merged, dropped here): with post_action
+// plugin_update_rows_info {clear_cache, no info} - the shell keeps the panels (rows_info) by the id of the item, which a
+// merged tile keeps, so the panel and the background of the suggestion would stay; clear_cache drops the panels of the
+// screen and asks the one of the item in focus anew (cat_info: the data of the full answer). r25 by the code of the
+// shell (out of an answer to rows_info the action is taken by itself: info not read).
+/**
+ * @param string $url
+ * @return MelAction
+ */
+function mel_srch_tick_inv($url)
+{
+    $a = mel_catv_invalidate($url);
+    if (!MelSrch::$merged)
+        return $a;
+    MelSrch::$merged = false;
+    $a[GuiAction::data][PluginInvalidateFoldersActionData::post_action] = array(
+        GuiAction::handler_string_id => PLUGIN_UPDATE_ROWS_INFO_ACTION_ID,
+        GuiAction::data => array(
+            PluginUpdateRowsInfoActionData::clear_cache => true,
+            PluginUpdateRowsInfoActionData::post_action => null));
+    return $a;
 }
 
 // Input of the screen: cat_srch_key (a key or a guard k_*, the microphone key srch_mic - the window "Search", a chip

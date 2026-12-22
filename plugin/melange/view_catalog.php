@@ -350,7 +350,10 @@ function mel_catv_is_fold_rid($rid)
     return preg_match('/^' . MEL_CATV_FOLD_RID . '[0-9a-f]{7}$/D', $rid) === 1;
 }
 
-// A listing and all its tiles so far, by the id of a tile. stale: of a copy, a request failed.
+// A listing and all its tiles so far, by the id of a tile. stale: of a copy, a request failed. The key of a tile in
+// the listing is the id of its item on the screen (mel_catv_row_defs, mel_catv_tile_id): the shell keeps the focus
+// and the panel by it. So it is the id of the tile, but a tile of the suggestions of the search screen that the full
+// answer took (mel_srch_merge of search_bg.php, the next pages: mel_catv_add) keeps the key it was shown under.
 /**
  * @param MelCatState $st
  * @param list<MelCatTile> $tiles
@@ -1159,9 +1162,7 @@ function mel_catv_row_defs($list, $lang, $items = null, $options = 0, $rid = '')
     {
         $items = array();
         mel_lib_tile_start();
-        // The id of an item is the key of the tile in the listing: the id of its tile, but of a tile of the
-        // suggestions of the search screen the full answer took (mel_srch_merge of search_bg.php) the key it was
-        // shown under, so the shell keeps the focus on it.
+        // The id of an item is the key of the tile in the listing (mel_catv_list).
         foreach (array_slice($list['tiles'], 0, MEL_CATV_ROW_TILES, true) as $k => $t)
             $items[] = mel_catv_title_item($rid, $t, strval($k));
         if (mel_catv_list_more($list))
@@ -2416,7 +2417,10 @@ function mel_catv_row_by_rid($rid)
 }
 
 // New tiles to the listing. The listing begun anew (mel_cat_more: reset): the shell
-// holds the old tiles by their place, so they stay and are not new any more.
+// holds the old tiles by their place, so they stay and are not new any more. A row of the search screen (srch,
+// view_search.php) after the merge of the full answer into its suggestions: a new tile paired with a tile of the
+// suggestions left in it (not seen in the pages of the full search; mel_srch_pair_key of search_bg.php, as
+// mel_srch_merge) takes its data under its key, not a second place.
 /**
  * @param MelCatList $list
  * @param MelCatResult $res
@@ -2425,8 +2429,24 @@ function mel_catv_row_by_rid($rid)
  */
 function mel_catv_add(&$list, $res)
 {
+    $left = array();
+    if (isset($list['st']['row']['srch']))
+    {
+        foreach ($list['tiles'] as $k => $t)
+        {
+            if (!isset($list['st']['seen'][$t['id']]))
+                $left[$k] = $t;
+        }
+    }
+    $by = $left ? mel_srch_pair_ix($left) : null;
+    $used = array();
     foreach ($res['tiles'] as $t)
-        $list['tiles'][$t['id']] = $t;
+    {
+        $k = $by !== null ? mel_srch_pair_key($by, $t, $used) : null;
+        if ($k !== null)
+            $used[$k] = true;
+        $list['tiles'][$k !== null ? $k : $t['id']] = $t;
+    }
     if ($res['reset'])
         mel_cat_keep_seen($list['st'], $list['tiles']);
 }

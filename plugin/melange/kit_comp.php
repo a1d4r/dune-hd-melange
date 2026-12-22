@@ -1274,7 +1274,8 @@ class MelKitComp extends MelKitLayout
     }
 
     // A key of the search keyboard (view_search.php): a plate of corner
-    // srch_key $w x $h (MEL_K_SRCH_KEY square), in it the letter $label (of
+    // srch_key $w x $h (the width of mel_srch_key_w, the height
+    // MEL_K_SRCH_KEY), in it the letter $label (of
     // $px and $color) or the icon $icon (k_icon_*, MEL_K_ICON_BUTTON, measured
     // by its place width so the picture stays inside the key), centred on the
     // key; the component with $o['id'] (the letter or the picture) is
