@@ -1,6 +1,7 @@
 <?php
 // The windows of an error (mel_error), the actions of input, of closing and of a screen replaced (mel_input,
-// mel_close_and, mel_replace_act), the dialogs of Melange (mel_dialog, mel_msg, mel_ask, the rows dialog).
+// mel_close_and, mel_replace_act), the dialogs of Melange (mel_dialog, mel_next_dialog, mel_msg, mel_ask, the rows
+// dialog).
 // Required by main.php after ts_info.php. PHP 5.3.6, firmware API only.
 
 // The window of an error of the shell (plugin_show_error): its title - key $key of translations/ in the language of
@@ -139,26 +140,36 @@ define('MEL_MSG_SEP', ' — ');
 
 // Dialog over the stopped player or a screen: text lines and buttons
 // (caption => action, named btn0, btn1, ...). A window of the shell everywhere (Mel::$dlg: no message said of it);
-// the message with Close that is the dialog of ours over a screen of ours: mel_msg. With "Stop" of a lazy episode
-// (next_stop) RETURN is "Stop" too (mel_stop_return).
-function mel_dialog($title, $lines, $buttons)
+// the message with Close that is the dialog of ours over a screen of ours: mel_msg. $more: other fields of
+// ShowDialogActionData (mel_dialog_act).
+function mel_dialog($title, $lines, $buttons, $more = array())
 {
-    $defs = $more = array();
+    $defs = array();
     foreach ($lines as $l)
         $defs[] = mel_ctl('', GUI_CONTROL_LABEL, array(GuiLabelDef::caption => $l));
     $n = 0;
     foreach ($buttons as $cap => $act)
-    {
         $defs[] = mel_ctl('btn' . $n++, GUI_CONTROL_BUTTON, array(GuiButtonDef::caption => $cap,
             GuiButtonDef::width => 500, GuiButtonDef::push_action => $act));
-        $ret = isset($act[GuiAction::params]['control_id']) && $act[GuiAction::params]['control_id'] === 'next_stop' ?
-            mel_stop_return() : array();
-        if ($ret)
-            $more = array(ShowDialogActionData::close_by_return => false, ShowDialogActionData::actions => $ret);
-    }
     $a = mel_dialog_act($title, $defs, $more);
     Mel::$dlg = array('shell' => $a, 'desc' => null);
     return $a;
+}
+
+// A window of a lazy episode in language $lang: mel_dialog with "Stop" (next_stop) after $buttons, RETURN is "Stop" too
+// (mel_stop_return).
+/**
+ * @param string $lang
+ * @param string $title
+ * @param list<string> $lines
+ * @param array<string, MelAction> $buttons
+ * @return MelAction
+ */
+function mel_next_dialog($lang, $title, $lines, $buttons = array())
+{
+    $ret = mel_stop_return();
+    return mel_dialog($title, $lines, $buttons + array(mel_tr($lang, 'next_stop') => mel_input('next_stop')),
+        $ret ? array(ShowDialogActionData::close_by_return => false, ShowDialogActionData::actions => $ret) : array());
 }
 
 // A message that says one thing and only closes: title $title, the paragraphs $parts of its text (the reason, then

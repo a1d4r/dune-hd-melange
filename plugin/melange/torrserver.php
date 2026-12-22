@@ -1459,7 +1459,7 @@ function mel_ts_fail($lang, $key, $detail = '', $lazy = false, $retry = null)
     if ($lazy)
     {
         list($lines) = mel_msg_parts($parts);
-        return mel_dialog($title, $lines, array(mel_tr($lang, 'next_stop') => mel_input('next_stop')));
+        return mel_next_dialog($lang, $title, $lines);
     }
     if ($retry)
         return mel_ask($title, $parts, 'k_icon_circle-x', 'err', array(

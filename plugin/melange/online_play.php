@@ -534,8 +534,7 @@ function mel_lpv_next_failed($lang, $base, $src, $voice, $s, $e, $why, $detail, 
         $base)));
     $text = $why === 'no_episode' || $why === 'no_episodes' ?
         mel_lpv_no_ep_text($lang, $src, $voice, $s, $e, $why, $have) : "$src: " . mel_lpv_why($lang, $why, $detail);
-    return mel_dialog(mel_tr($lang, 'next_failed', mel_se($s, $e)), mel_dialog_lines($text),
-        array(mel_tr($lang, 'next_stop') => mel_input('next_stop')));
+    return mel_next_dialog($lang, mel_tr($lang, 'next_failed', mel_se($s, $e)), mel_dialog_lines($text));
 }
 
 // --- play_action: "Continue", an online record, the title of a profile of Lampac, no releases.

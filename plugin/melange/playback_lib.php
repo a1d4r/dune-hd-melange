@@ -988,9 +988,8 @@ function mel_lib_next_missing($mv, $q, $e, $why, $lang, $retry = null)
     if (mel_rel_id($mv) !== '')
         $buttons[mel_tr($lang, 'next_pick')] = mel_input('lib_next_pick', array('k' => $mv['dune_id'],
             's' => strval($q), 'e' => strval($e)));
-    $buttons[mel_tr($lang, 'next_stop')] = mel_input('next_stop');
-    return mel_dialog(mel_tr($lang, $why === 'slow' ? 'lib_next_slow' : 'lib_next_no_disk', mel_se($q, $e)), array(),
-        $buttons);
+    return mel_next_dialog($lang, mel_tr($lang, $why === 'slow' ? 'lib_next_slow' : 'lib_next_no_disk', mel_se($q, $e)),
+        array(), $buttons);
 }
 
 // lib_next_pick ("Choose a release" of mel_lib_next_missing): the list of the episode of the main profile (a record of

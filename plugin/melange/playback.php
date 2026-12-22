@@ -792,12 +792,9 @@ function mel_pre_failed($st, $r, $pos, $lazy, $pre, $from)
     foreach ($bs as $b)
         $buttons[$b['label']] = $b['act'];
     if ($lazy)
-    {
-        $buttons[mel_tr($lang, 'next_stop')] = mel_input('next_stop');
         // Under the title of the episode: the title of the error its first line.
-        return mel_dialog(mel_tr($lang, 'next_failed', $ep),
+        return mel_next_dialog($lang, mel_tr($lang, 'next_failed', $ep),
             array_merge($copies ? array($title) : mel_dialog_lines($title), $lines), $buttons);
-    }
     $buttons[mel_tr($lang, 'close')] = mel_close_and(null);
     return mel_dialog($title, $lines, $buttons);
 }
@@ -2059,9 +2056,8 @@ function mel_movie_valid($m, $series)
 function mel_next_failed($lang, $ep, $key, $detail = '', $labels = array(), $text = null)
 {
     mel_log("next: -> dialog: $key" . ($detail !== '' ? " ($detail)" : ''));
-    return mel_dialog(mel_tr($lang, 'next_failed', $ep),
-        array_merge(mel_dialog_lines($text !== null ? $text : mel_tr($lang, $key)), mel_dialog_lines($detail), $labels),
-        array(mel_tr($lang, 'next_stop') => mel_input('next_stop')));
+    return mel_next_dialog($lang, mel_tr($lang, 'next_failed', $ep),
+        array_merge(mel_dialog_lines($text !== null ? $text : mel_tr($lang, $key)), mel_dialog_lines($detail), $labels));
 }
 
 // Param p of next/next_pick: the id of the profile of releases of the playlist (mel_lazy_series) - Mel::$settings of it
@@ -2394,10 +2390,9 @@ function mel_next_sources_failed($lang, $p, $res)
     // Only errors of the add-ons in it: the title says so, their lines follow.
     $lines = $none ? array() :
         array_merge(mel_dialog_lines(mel_tr($lang, $res['error'])), mel_dialog_lines($res['detail']));
-    return mel_dialog(mel_tr($lang, 'next_sources_failed', mel_se($s, $e)),
-        array_merge($lines, mel_errors_labels($lang, $res['errors'])), array(
-            mel_tr($lang, 'next_pick') => mel_next_pick_act($key, $s, $e, $hash),
-            mel_tr($lang, 'next_stop') => mel_input('next_stop')));
+    return mel_next_dialog($lang, mel_tr($lang, 'next_sources_failed', mel_se($s, $e)),
+        array_merge($lines, mel_errors_labels($lang, $res['errors'])),
+        array(mel_tr($lang, 'next_pick') => mel_next_pick_act($key, $s, $e, $hash)));
 }
 
 // The dialog "S2 E3 is not in this release" over the stopped player of a lazy
@@ -2425,8 +2420,7 @@ function mel_next_missing($st, $hash, $errors, $files = false)
         mel_tr($lang, 'next_pick') => mel_next_pick_act($st['movie']['dune_id'], $st['s'], $st['e'], $hash, $st['rid']));
     if ($files)
         $buttons[mel_tr($lang, 'next_files')] = mel_input('next_files', array('h' => $hash));
-    $buttons[mel_tr($lang, 'next_stop')] = mel_input('next_stop');
-    return mel_dialog($title, mel_errors_labels($lang, $errors), $buttons);
+    return mel_next_dialog($lang, $title, mel_errors_labels($lang, $errors), $buttons);
 }
 
 // "Release files" of mel_next_missing: the screen of files of the pack kept (mel_tsf_card_of hash h; gone - a restart
