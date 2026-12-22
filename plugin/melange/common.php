@@ -1378,6 +1378,9 @@ define('MEL_FW_MARK_NEWER_R', 25);
 // The sub-items of the tab "TV" under its item (rows_menu_config.json, mel_tv_sub_off) work from r24 (seen on the
 // device on r24 and r25); older and an unknown firmware keep them off.
 define('MEL_FW_TV_SUB_MIN_R', 24);
+// The text field of the shell in the query line of the search screen (view_search.php) and its voice by one press: seen on
+// the device on r25; older and an unknown firmware keep the line of ours with the window "Search".
+define('MEL_FW_SRCH_FIELD_R', 25);
 
 class MelFirmware
 {

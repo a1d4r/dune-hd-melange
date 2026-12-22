@@ -25,17 +25,17 @@
 // were; a chip, the window "Search" and the open with a query ask the full search (kind 'full': the first pages, the
 // notes). A new letter keeps the job of the suggestions on its way (one job in flight; a query shorter than
 // MEL_SRCH_MIN lets it go, a job of the full search is let go by any new query):
-// the reply of the job of an older query goes to the screen at once (its rows, "Ищу…" while the query differs from
-// searched), an empty answer or an error of the older query is not shown, and the current query starts in the same
-// tick. The suggestions of the query shown and the query unchanged for MEL_SRCH_SYNC_PAUSE_MS (the arrows do not
-// count), the tick asks the full search (mel_srch_full_due), the one that shows the suggestions too; with no background
-// a later one, as long since the suggestions were shown: its answer merges into the rows of the suggestions (the tiles
-// keep their places and the ids of their items, the new ones at the end, "Show all" of the full answer); a failed one
-// keeps them with no note; "Nothing found" only when it is empty and no suggestions are shown.
+// the reply of the job of an older query goes to the screen at once (its rows), an empty answer or an error of the
+// older query is not shown, and the current query starts in the same tick. The suggestions of the query shown and the
+// query unchanged for MEL_SRCH_SYNC_PAUSE_MS (the arrows do not count), the tick asks the full search
+// (mel_srch_full_due), the one that shows the suggestions too; with no background a later one, as long since the
+// suggestions were shown: its answer merges into the rows of the suggestions (the tiles keep their places and the ids
+// of their items, the new ones at the end, "Show all" of the full answer); a failed one keeps them with no note;
+// "Nothing found" only when it is empty and no suggestions are shown.
 // The focus in the result rows after the typing (mel_srch_in_rows, spec decision 19): any invalidate_folders there
 // fades the info panel out and in and holds the timer for 2-3 s, so the screen is rebuilt once, by the full answer. The
 // suggestions not shown yet only wait in memory (MelSrchCache::$sug), the full search starts after the pause without
-// them (their job let go), a tick that shows nothing answers change_behaviour ("Ищу…" stays as it was). What of the
+// them (their job let go), a tick that shows nothing answers change_behaviour. What of the
 // rows on the screen stays under the full answer: mel_srch_base. When they were of another query, some of its tiles
 // stay (rows_q ''), so the first tick with the focus out of the rows shows the query anew, as after a key.
 // The query is in no log: the log gets its length and the state only (not every tick: a jump, a search, an idle
@@ -43,19 +43,23 @@
 // of chips under the keyboard when the query is shorter than MEL_SRCH_MIN and there are records; a chip starts its
 // query at once (cache, background, synchronously) and turns the focus to the kb3 key nearest by x to it; ENTER on a
 // tile of the results remembers the query; POP UP on a chip clears the recent queries and puts the focus on "A".
-// "Ищу…" is shown while the job is on its way, "Nothing found" and the error of the server are a title row without
-// tiles. The query line starts with the microphone key srch_mic over "1": ENTER on it and the microphone of the remote
-// open the window "Search" of the shell with the query of the screen, its apply sets the query and searches at once
-// (spec section 7); CLEAR of the remote is the key "del". The server, the cache of answers and the job get the query
-// lowercased with the runs of spaces one (mel_srch_norm of search_bg.php), the line and the chips show it as typed.
-// Needs view_catalog.php (MelCat, mel_catv_row_defs, mel_catv_title_row, mel_catv_invalidate, mel_catv_open_act,
-// mel_catv_pane_r, mel_catv_rows_titles, mel_catv_tab_name, mel_catv_rid, mel_catv_list, mel_catv_search_drop,
-// mel_catv_enter, mel_catv_menu, mel_catv_lang, mel_catv_in, mel_catv_input, MEL_CATV_SEARCHES), catalog.php
-// (mel_cat_search, mel_cat_query, MEL_CAT_QUERY_MAX), search_bg.php (the background job and the cache of answers;
-// mel_srch_norm), search_recent.php (the recent queries: data_dir/search_recent.json), kit.php (MelKit), playback.php
-// (mel_replace_act), main.php (mel_tr, mel_input, mel_rid, mel_log, mel_now, mel_data_dir, mel_write_file,
-// mel_screen_key_acts, mel_search_dialog_act, mel_close_and). PHP 5.3.6, firmware API only. Types in the PHPDoc:
-// phpstan-types.neon of the repository.
+// A search on its way is not shown (spec decision 20): a tick that only starts a job answers change_behaviour. "Nothing
+// found" and the error of the server are a title row without tiles.
+// The query line from r25 (mel_srch_field_on) is the text field of the shell (spec decision 20): the microphone of the
+// remote anywhere on the screen moves the focus to it and starts the voice (mel_srch_mic), ENTER on it too; its apply
+// (mel_srch_field_apply) is as typing, after the voice the focus goes to the first poster with the first rows of the
+// query (decision 21, mel_srch_to_rows). On older firmware the line starts with the microphone key srch_mic over "1":
+// ENTER on it and the microphone of the remote open the window "Search" of the shell with the query of the screen, its
+// apply sets the query and searches at once (spec section 7). CLEAR of the remote is the key "del". The server, the
+// cache of answers and the job get the query lowercased with the runs of spaces one (mel_srch_norm of search_bg.php),
+// the line and the chips show it as typed. Needs view_catalog.php (MelCat, mel_catv_row_defs, mel_catv_title_row,
+// mel_catv_invalidate, mel_catv_open_act, mel_catv_pane_r, mel_catv_rows_titles, mel_catv_tab_name, mel_catv_rid,
+// mel_catv_list, mel_catv_search_drop, mel_catv_enter, mel_catv_menu, mel_catv_lang, mel_catv_in, mel_catv_input,
+// MEL_CATV_SEARCHES), catalog.php (mel_cat_search, mel_cat_query, MEL_CAT_QUERY_MAX), search_bg.php (the background job
+// and the cache of answers; mel_srch_norm), search_recent.php (the recent queries: data_dir/search_recent.json),
+// kit.php (MelKit), playback.php (mel_replace_act), main.php (mel_tr, mel_input, mel_rid, mel_log, mel_now,
+// mel_data_dir, mel_write_file, mel_screen_key_acts, mel_search_dialog_act, mel_close_and). PHP 5.3.6, firmware API
+// only. Types in the PHPDoc: phpstan-types.neon of the repository.
 
 require_once dirname(__FILE__) . '/search_bg.php';
 require_once dirname(__FILE__) . '/search_recent.php';
@@ -77,6 +81,11 @@ define('MEL_SRCH_SYNC_PAUSE_MS', 500);
 define('MEL_SRCH_AT_SPARE', 3);
 // The query length the search starts from (spec decision 8).
 define('MEL_SRCH_MIN', 2);
+// The id of the text field of the query line: the shell sends its text under this key (as the search of the Dune).
+define('MEL_SRCH_FIELD', 'pattern');
+// The strip of the text of the field from the left of the field, px: the shell draws the microphone button (121) and a
+// gap (14) before it (measured on the device, r25). It starts at the left edge of the second column of the keys.
+define('MEL_SRCH_FIELD_STRIP', 135);
 
 class MelSrch
 {
@@ -98,8 +107,11 @@ class MelSrch
     // another screen may change while this view is cached), the time the query last changed t_q and the time the
     // suggestions were last shown t_sug (the pause before the full search, mel_srch_full_due), whether the query is
     // typed (the tick asks its suggestions first; false: of a chip, the window "Search" or the open with a query,
-    // mel_srch_run_now - the full search at once, its answer replaces the rows with the focus in them too). Memory of
-    // php_server only.
+    // mel_srch_run_now - the full search at once, its answer replaces the rows with the focus in them too), the ids of
+    // the rows of the last view that take the focus, from the query line down (rows: the way of the focus to the field
+    // and back), whether the focus goes to the first poster with the first rows of the query said (voice: any press or
+    // the focus out of the field drops it) and whether ENTER on the field has just asked for the voice (asked: the next
+    // apply of the same text does not ask again; a tick drops it). Memory of php_server only.
     /** @var array<string, MelSrchScreen> */
     public static $screens = array();
     // A full answer merged into the rows shown (mel_srch_apply) in this input of the screen (a tick,
@@ -253,27 +265,24 @@ function mel_srch_key_w()
 
 // The query line as a kit row (width of columns 1..12 of a wide page): the microphone key srch_mic (a key of the
 // keyboard: mel_srch_key_w x MEL_K_SRCH_KEY, the icon k_icon_mic, focusable; over the first column, so DOWN from it
-// goes to "1"), MEL_K_GAP_S from it the query with the cursor or the grey placeholder, at the right "Searching…"
-// ($busy) only (spec decision 15, mock M1). The query is cut to leave room for "Searching…" busy or not, so it does
-// not jump. Its line is at 0 (the key centred on it); the screen moves it by the grid and the rhythm.
+// goes to "1"), MEL_K_GAP_S from it the query with the cursor or the grey placeholder (spec decision 15, mock M1): the
+// line before r25 (mel_srch_field_on). Its line is at 0 (the key centred on it); the screen moves it by the grid and
+// the rhythm.
 /**
  * @param string $q
- * @param bool $busy
  * @param string $lang
  * @return MelKitItem
  */
-function mel_srch_qitem($q, $busy, $lang)
+function mel_srch_qitem($q, $lang)
 {
     list(, $w) = MelKit::span('wide', 1, 12);
-    $busy_t = mel_tr($lang, 'pick_busy');
     $kw = mel_srch_key_w();
     $mic = MelKit::key_cap('', 'k_icon_mic', MEL_K_PX_ROW, MEL_K_C_TEXT1, $kw, MEL_K_SRCH_KEY,
         array('id' => 'srch_mic'));
     $cursor = MelKit::rect(MEL_K_C_ACCENT, MEL_K_SRCH_CURSOR_W, MEL_K_PX_PAGE_TITLE, array('id' => 'srch_cursor'));
     if ($q !== '')
     {
-        $room = max(0, $w - $kw - MEL_K_GAP_S - MEL_K_SRCH_CURSOR_W - 2 * MEL_K_GAP_XS -
-            MelKit::w($busy_t, MEL_K_PX_SECONDARY));
+        $room = max(0, $w - $kw - MEL_K_GAP_S - MEL_K_SRCH_CURSOR_W - MEL_K_GAP_XS);
         $t = MelKit::text(MelKit::cut($q, MEL_K_PX_PAGE_TITLE, MEL_K_FACE_REGULAR, $room), MEL_K_PX_PAGE_TITLE,
             MEL_K_C_TEXT1);
         $items = array($mic, $t, $cursor);
@@ -283,13 +292,66 @@ function mel_srch_qitem($q, $busy, $lang)
         $t = MelKit::text(mel_tr($lang, 'srch_placeholder'), MEL_K_PX_PAGE_TITLE, MEL_K_C_TEXT3);
         $items = array($mic, $cursor, $t);
     }
-    if ($busy)
-    {
-        $items[] = MelKit::spring();
-        $items[] = MelKit::text($busy_t, MEL_K_PX_SECONDARY, MEL_K_C_TEXT3);
-    }
-    $row = MelKit::row($items, array(MEL_K_GAP_S, MEL_K_GAP_XS, MEL_K_GAP_XS), 'srch_qline', array('w' => $w));
+    $row = MelKit::row($items, array(MEL_K_GAP_S, MEL_K_GAP_XS), 'srch_qline', array('w' => $w));
     return MelKit::cell($row, $w, 'left');
+}
+
+// Whether the query line is the text field of the shell (MEL_FW_SRCH_FIELD_R).
+/**
+ * @return bool
+ */
+function mel_srch_field_on()
+{
+    return mel_fw_r() >= MEL_FW_SRCH_FIELD_R;
+}
+
+// The query line of screen $url as the text field of the shell with query $q (spec decision 20, mock F1): the field of
+// the search of the Dune (search_screen.php of shell_ext r25) with no keyboard of its own (has_osk 0: then the shell
+// takes "width"; the height, the font and the microphone button are its own, so w and h are -1). Its strip starts at
+// the second column of the keys, its right edge is theirs, its centre on the line of the row (as mel_srch_qitem).
+// -> array(the component, its item of ui_state with the text).
+/**
+ * @param string $q
+ * @param string $url
+ * @param string $lang
+ * @return array{array<string, mixed>, array<string, mixed>}
+ */
+function mel_srch_field($q, $url, $lang)
+{
+    list($left, $w) = MelKit::span('wide', 1, 12);
+    $x = $left + mel_srch_key_w() + MEL_K_GAP_XS - MEL_SRCH_FIELD_STRIP;
+    $def = array(
+        GComponentDef::id => MEL_SRCH_FIELD,
+        GComponentDef::geom_def => mel_gc_geom(-1, -1, mel_gc_align($x,
+            MEL_K_GAP_L + MEL_K_GAP_XS - intval(MEL_K_SRCH_QUERY_H / 2), false, false, HALIGN_LEFT, VALIGN_CENTER,
+            HALIGN_LEFT, VALIGN_CENTER, null)),
+        GComponentDef::margins_def => null,
+        GComponentDef::kind => GCOMPONENT_TEXT_FIELD,
+        GComponentDef::specific_def => array(
+            GCompTextFieldDef::def => array(
+                GuiTextFieldDef::initial_value => $q,
+                GuiTextFieldDef::numeric => false,
+                GuiTextFieldDef::password => false,
+                GuiTextFieldDef::has_osk => 0,
+                GuiTextFieldDef::width => $left + $w - $x,
+                GuiTextFieldDef::apply_action => mel_input('cat_srch_apply', array('from' => $url))),
+            GCompTextFieldDef::params => array(
+                'low_osk' => 1,
+                'text_field_move_changed' => 1,
+                'text_field_osk_layout_has_background' => 0,
+                'text_field_osk_exit_on_move_down' => 1,
+                'text_field_apply_on_edit' => 1,
+                'text_field_apply_on_enter' => 1,
+                'text_field_apply_on_move' => 0,
+                'text_field_apply_unchanged' => 1,
+                'text_field_apply_unchanged_on_move' => 0,
+                'mic_mode' => 1,
+                'empty_value_caption' => mel_tr($lang, 'srch_placeholder'))),
+        GComponentDef::focusable_def => array(
+            GCompFocusableDef::sel_margins => null,
+            GCompFocusableDef::background_url => null));
+    return array($def, array(GCompItemDef::type => GCOMP_ITEM_TEXT_FIELD, GCompItemDef::id => MEL_SRCH_FIELD,
+        GCompItemDef::left_caption => null, GCompItemDef::caption => $q));
 }
 
 // The kit row of row $r (0..3) of layout $layout: twelve keys mel_srch_key_w x MEL_K_SRCH_KEY, MEL_K_GAP_XS apart,
@@ -456,7 +518,8 @@ function mel_srch_state($rev = 0)
     return array('q' => '', 'layout' => 'cyr', 'view' => 0, 'sid' => '', 'searched' => '',
         'rev' => intval($rev), 'jump' => '', 't_last' => mel_now(), 'focus' => '', 'guard' => '', 'streak' => 0,
         'idle' => false, 'job' => 0, 'job_q' => '', 'job_kind' => '', 'shown' => '', 'rows_q' => '', 'note' => '',
-        'recent' => array(), 't_q' => mel_now(), 't_sug' => 0.0, 'typed' => true);
+        'recent' => array(), 't_q' => mel_now(), 't_sug' => 0.0, 'typed' => true,
+        'rows' => array(), 'voice' => false, 'asked' => false);
 }
 
 // Moves the screen $id to the end of MelSrch::$screens (the last used; no reference to its state is kept here).
@@ -576,7 +639,7 @@ function mel_srch_add($id, $rev)
 }
 
 // Opens the search screen: a new id ("srch:<id>"), a new state; $q the initial query (empty: the empty screen). With
-// $q the search starts at once through mel_srch_run_now (an answer in the cache, the background job with "Ищу…" and
+// $q the search starts at once through mel_srch_run_now (an answer in the cache, the background job and
 // the poll on the view timer, or synchronously with no background). At most MEL_CATV_SEARCHES screens stay in
 // memory: the oldest used is dropped with its search. -> the action that opens the screen over the current one.
 /**
@@ -604,33 +667,34 @@ function mel_srch_open($q = '')
 // 'suggest' the suggestions of a typed query, spec decision 17): shorter than MEL_SRCH_MIN leaves no results; an answer
 // ready in the cache (mel_srch_cached: of 'full' for each type a fresh first page of catalog.php or a fresh mark of an
 // empty answer; of 'suggest' the suggestions in memory) is the rows at once without a request; else the job of the
-// background (mel_srch_bg_start: "Ищу…" on the view, the poll on the view timer), with no background (or it died) the
+// background (mel_srch_bg_start: the poll on the view timer), with no background (or it died) the
 // search synchronously (mel_srch_search). Called by the tick, mel_srch_run_now and the tick after the background died.
 // $what: for the log ("open", "tick"). $at: the item under the focus when it is in the result rows after the typing
-// (the tick), else ''; what stays of the rows by it - mel_srch_base. -> the number of rows.
+// (the tick), else ''; what stays of the rows by it - mel_srch_base. -> whether the
+// screen has changed (a job only started: no).
 /**
  * @param string $id
  * @param string $lang
  * @param string $what
  * @param string $kind
  * @param string $at
- * @return int
+ * @return bool
  */
 function mel_srch_launch($id, $lang, $what, $kind, $at)
 {
     if (!isset(MelSrch::$screens[$id]))
-        return 0;
+        return false;
     $s = &MelSrch::$screens[$id];
     $q = mel_srch_norm($s['q']);
     if (mb_strlen($q, 'UTF-8') < MEL_SRCH_MIN)
     {
-        mel_srch_short($s, $what);
-        return 0;
+        return mel_srch_short($s, $what);
     }
     $found = mel_srch_cached($q, $lang, $kind);
     if ($found !== null)
         return mel_srch_apply($id, $lang, $found, 'cache', $q, $at);
-    // A new job or the synchronous search replaces the note of the previous answer (its old rows stay under "Ищу…").
+    // A new job or the synchronous search replaces the note of the previous answer (its old rows stay).
+    $noted = $s['note'] !== '';
     $s['note'] = '';
     mel_srch_bg_forget($s, 'a new search');
     if (mel_srch_bg_why() === '')
@@ -641,10 +705,10 @@ function mel_srch_launch($id, $lang, $what, $kind, $at)
             $s['job'] = $gen;
             $s['job_q'] = $q;
             $s['job_kind'] = $kind;
-            return 0;
+            return $noted;
         }
     }
-    return mel_srch_search($id, $lang, $what, $kind, $at);
+    return mel_srch_search($id, $lang, $what, $kind, $at) || $noted;
 }
 
 // Query $q (as typed) of state $s of screen $id searched now, not typing (a chip, the window "Search", the open with a
@@ -816,19 +880,19 @@ function mel_srch_base($s, $q, $lang, $at, $found)
 // The search of kind $kind (as mel_srch_launch) of the state $id of screen synchronously (mel_srch_launch with no
 // background: no php-cgi, exec failed, died; also the poll of a dead job): the query after mel_srch_norm asked by
 // mel_srch_fetch, its placement into the screen (mel_srch_apply, $at of it). $what: for the log ("open", "tick"). ->
-// the number of rows.
+// whether the screen has changed.
 /**
  * @param string $id
  * @param string $lang
  * @param string $what
  * @param string $kind
  * @param string $at
- * @return int
+ * @return bool
  */
 function mel_srch_search($id, $lang, $what, $kind, $at)
 {
     if (!isset(MelSrch::$screens[$id]))
-        return 0;
+        return false;
     $q = MelSrch::$screens[$id]['q'];
     return mel_srch_apply($id, $lang, mel_srch_fetch($q, $lang, $kind), $what, $q, $at);
 }
@@ -859,8 +923,9 @@ function mel_srch_found_has_rows($found)
 // final word is of the full search); no marks of empty answers. A full answer merges into the rows mel_srch_base gives
 // by $at (as mel_srch_launch; mel_srch_merge: the tiles shown keep their places and the ids of their items, the new
 // ones at the end, the state and "Show all" of the full answer; MelSrch::$merged); a type of it failed or empty keeps
-// the row given, with no note. With $at in the rows the sid stays: "Show all" under the focus keeps its id. -> the
-// number of rows. A line of the log: the length, the rows, the layout, never the query.
+// the row given, with no note. With $at in the rows the sid stays: "Show all" under the focus keeps its id. ->
+// whether the screen has changed (no rows and no note before and after, the suggestions failed: no). A line of the log:
+// the length, the rows, the layout, never the query.
 /**
  * @param string $id
  * @param string $lang
@@ -868,12 +933,12 @@ function mel_srch_found_has_rows($found)
  * @param string $what
  * @param string $q
  * @param string $at
- * @return int
+ * @return bool
  */
 function mel_srch_apply($id, $lang, $found, $what, $q, $at)
 {
     if (!isset(MelSrch::$screens[$id]))
-        return 0;
+        return false;
     $s = &MelSrch::$screens[$id];
     $q = mel_srch_norm($q);
     $sug = mel_srch_is_sug($found);
@@ -887,11 +952,12 @@ function mel_srch_apply($id, $lang, $found, $what, $q, $at)
             $s['shown'] = 'suggest';
             $s['t_sug'] = mel_now();
             mel_log(sprintf('search: %s: len %d, suggest failed, rows kept', $what, mb_strlen($q, 'UTF-8')));
-            return 0;
+            return false;
         }
     }
     list($shown, $keep) = $sug ? array(array(), '') : mel_srch_base($s, $q, $lang, $at, $found);
     $merged = false;
+    $had = $s['sid'] !== '' || $s['note'] !== '';
     $sid = $at !== '' ? $s['sid'] : '';
     mel_srch_drop_sid($s);
     while ($sid === '' || isset(MelCat::$searches[$sid]))
@@ -953,7 +1019,7 @@ function mel_srch_apply($id, $lang, $found, $what, $q, $at)
     $why .= ($sug ? ', suggest' : '') . ($shown ? ', merged' : '');
     mel_log(sprintf('search: %s: len %d, rows %d, layout %s%s', $what, mb_strlen($q, 'UTF-8'), count($rids),
         $s['layout'], $why));
-    return count($rids);
+    return $had || $rids !== array() || $s['note'] !== '';
 }
 
 // The rows of the results of the state $s: "Movies", "Series" (mel_catv_row_defs, an empty type hidden); a query
@@ -1189,8 +1255,9 @@ function mel_srch_clear($url)
 // The actions of the view of screen $url with the number $view: ENTER on a key, the microphone key or a tile of the
 // results (cat_srch_key), CLEAR of the remote as the key "del" (cat_srch_del), the menu, the info panel, the tick of
 // the view timer (cat_srch_tick with the number of the view), the egg keys; a change_behaviour of the tick re-arms the
-// view with this map and the screen keys (mel_screen_key_acts: the microphone of the remote, cat_search, opens the
-// window "Search" here, mel_catv_search_ask).
+// view with this map and the screen keys (mel_screen_key_acts). The microphone of the remote: with the field of the
+// shell cat_srch_mic (mel_srch_mic; this map comes before the screen keys), else their cat_search, that opens the window
+// "Search" here (mel_catv_search_ask).
 /**
  * @param string $url
  * @param int $view
@@ -1203,7 +1270,8 @@ function mel_srch_acts($url, $view)
     $info[GuiAction::data] = null;
     $tick = mel_input('cat_srch_tick', array('from' => $url, 'view' => strval($view)));
     $tick[GuiAction::data] = null;
-    return array(
+    $mic = mel_srch_field_on() ? array(GUI_EVENT_KEY_SEARCH => mel_input('cat_srch_mic', $p)) : array();
+    return $mic + array(
         GUI_EVENT_KEY_ENTER => mel_input('cat_srch_key', $p, MEL_CARD_DELAY),
         GUI_EVENT_KEY_CLEAR => mel_input('cat_srch_del', $p),
         GUI_EVENT_KEY_POPUP_MENU => mel_input('cat_menu', $p),
@@ -1340,6 +1408,144 @@ function mel_srch_run_default($event, $post)
             RunDefaultActionData::post_action => $post));
 }
 
+// The microphone of the remote on screen $url with the text field, the focus in row $row (selected_row_id): the focus up
+// to the field, a key_up a row (the rows of the last view), and key_search there: an active field takes it and starts
+// the voice; run_default passes by the map of the screen, so key_search does not come back here. A row not known, a
+// screen gone from memory: the window "Search" as before. The log: the row and the length, never the query.
+/**
+ * @param string $url
+ * @param string $row
+ * @return MelAction
+ */
+function mel_srch_mic($url, $row)
+{
+    $id = mel_srch_id($url);
+    $up = isset(MelSrch::$screens[$id]) ? array_search($row, MelSrch::$screens[$id]['rows'], true) : false;
+    if ($up === false)
+        return mel_srch_voice_ask($url);
+    mel_srch_touch($id);
+    $s = &MelSrch::$screens[$id];
+    $s['idle'] = false;
+    $s['t_last'] = mel_now();
+    mel_log(sprintf('search: microphone, %d up to the field, len %d', $up, mb_strlen($s['q'], 'UTF-8')));
+    $a = mel_srch_run_default(GUI_EVENT_KEY_SEARCH, null);
+    for ($i = 0; $i < $up; $i++)
+        $a = mel_srch_run_default(GUI_EVENT_KEY_UP, $a);
+    return $a;
+}
+
+// Whether the rows on the screen of state $s are of its query as it is now, all of them.
+/**
+ * @param MelSrchScreen $s
+ * @return bool
+ */
+function mel_srch_rows_now($s)
+{
+    $q = mel_srch_norm($s['q']);
+    return $s['sid'] !== '' && $s['rows_q'] === $q && mb_strlen($q, 'UTF-8') >= MEL_SRCH_MIN;
+}
+
+// The focus from the field to the first tile of the first row of results (spec decision 21), then $post: a key_down a
+// row (the rows of the last view down to the last one of keys, the results are next) and key_rew, the start of the row
+// wherever it was scrolled to. After invalidate_folders (its post_action) the rows are the new ones: the shell reloads
+// the view first, as the search of the Dune does it with key_p_minus (search_screen.php of shell_ext r25), which goes
+// one row from the field, to the keys here. The wait for the rows is over.
+/**
+ * @param MelSrchScreen $s
+ * @param MelAction|null $post
+ * @return MelAction
+ */
+function mel_srch_to_rows(&$s, $post)
+{
+    $s['voice'] = false;
+    $a = mel_srch_run_default(GUI_EVENT_KEY_REW, $post);
+    for ($i = intval(array_search('kb3', $s['rows'], true)); $i >= 0; $i--)
+        $a = mel_srch_run_default(GUI_EVENT_KEY_DOWN, $a);
+    mel_log('search: the focus to the first tile after the voice');
+    return $a;
+}
+
+// Whether text $b is text $a after one key: the last character added, removed or another one (the digits of the remote
+// in the field; the voice brings a whole text).
+/**
+ * @param string $a
+ * @param string $b
+ * @return bool
+ */
+function mel_srch_one_key($a, $b)
+{
+    $la = mb_strlen($a, 'UTF-8');
+    $lb = mb_strlen($b, 'UTF-8');
+    $n = max($la, $lb) - 1;
+    return abs($la - $lb) <= 1 && mb_substr($a, 0, $n, 'UTF-8') === mb_substr($b, 0, $n, 'UTF-8');
+}
+
+// The apply of the text field of screen $url ($in: the text under MEL_SRCH_FIELD, apply_kind "edit" of the voice and of
+// the keys of the remote in the field, none of ENTER; from_extcmd of set_text), the text as mel_cat_query. Another text
+// is as typed (mel_srch_set_query: the tick asks the suggestions at once, the full search after the pause); of the voice
+// (not one key of the remote, mel_srch_one_key) - the focus goes to the first tile with the first rows of it
+// (mel_srch_to_rows), at once when they are on the screen. The same text: of ENTER - the voice (key_search to the
+// field), not twice in a row with no tick between them (a loop); of the voice - nothing is asked anew, the focus as
+// after another text. A screen gone from memory gets a new state. The log: the length, never the query.
+/**
+ * @param string $url
+ * @param stdClass $in
+ * @return MelAction
+ */
+function mel_srch_field_apply($url, $in)
+{
+    list($id, $rev) = mel_srch_url_parts($url);
+    if (!isset(MelSrch::$screens[$id]))
+    {
+        mel_srch_add($id, $rev);
+        mel_log('search: field, screen gone, reset');
+    }
+    else
+        mel_srch_touch($id);
+    $s = &MelSrch::$screens[$id];
+    $q = mel_cat_query(mel_catv_in($in, MEL_SRCH_FIELD));
+    $was = mel_cat_query($s['q']);
+    $kind = mel_catv_in($in, 'apply_kind');
+    $ext = !empty($in->from_extcmd);
+    $asked = $s['asked'];
+    $s['asked'] = false;
+    $s['idle'] = false;
+    $s['t_last'] = mel_now();
+    if ($q === $was && $kind === '' && !$ext)
+    {
+        mel_log(sprintf('search: field, ENTER, len %d%s', mb_strlen($q, 'UTF-8'), $asked ? ', again' : ', the voice'));
+        if ($asked)
+            return mel_srch_rearm($s, $url, $s['t_last']);
+        $s['asked'] = true;
+        return mel_srch_run_default(GUI_EVENT_KEY_SEARCH, null);
+    }
+    $s['voice'] = $kind === 'edit' && !$ext && $q !== '' && ($q === $was || !mel_srch_one_key($was, $q));
+    mel_log(sprintf('search: field, len %d%s%s', mb_strlen($q, 'UTF-8'), $q === $was ? ', the same' : '',
+        $s['voice'] ? ', voice' : ''));
+    if ($q === $was)
+    {
+        $a = mel_srch_rearm($s, $url, $s['t_last']);
+        return $s['voice'] && mel_srch_rows_now($s) ? mel_srch_to_rows($s, $a) : $a;
+    }
+    mel_srch_set_query($s, $q);
+    return mel_srch_anew($s, $url);
+}
+
+// invalidate_folders of screen $url; the rows of the query said are on the screen and the focus is on the field (voice)
+// - the focus to their first tile after it (mel_srch_to_rows).
+/**
+ * @param MelSrchScreen $s
+ * @param string $url
+ * @return MelAction
+ */
+function mel_srch_anew(&$s, $url)
+{
+    $a = mel_catv_invalidate($url);
+    if ($s['voice'] && mel_srch_rows_now($s))
+        $a[GuiAction::data][PluginInvalidateFoldersActionData::post_action] = mel_srch_to_rows($s, null);
+    return $a;
+}
+
 // The jump from guard $guard to key $far of the row of screen $id: the revision of its media_url goes up
 // (srch:<id>.<rev>), the next view takes own sel_state on the far key; the idle counts anew, the screen is active.
 // -> plugin_replace_path (erase_count 1, as probe 8h) of the same screen. In no log: the query, only its length.
@@ -1402,10 +1608,11 @@ function mel_srch_rearm(&$s, $url, $now)
 }
 
 // get_folder_view of screen "srch:<id>" (or "srch:<id>.<rev>" after a jump of the keyboard): the query line (a
-// focusable row of its microphone key srch_mic), the four rows of keys with the invisible guards past their edges, the
-// results under them; the view timer ({MEL_SRCH_TICK_MS or MEL_SRCH_IDLE_MS, reset_on_keypress: true} always);
-// sel_state: own on the far key after a jump, else the shell sent back (the focus stays on the key), else on "A"
-// (k_2_3). The screen is moved to the end of MelSrch::$screens; an unknown id (evicted while in the stack) gets a new empty state with the revision of $media_url.
+// focusable row: the text field of the shell or its microphone key srch_mic before r25), the four rows of keys with the
+// invisible guards past their edges, the results under them; the view timer ({MEL_SRCH_TICK_MS or MEL_SRCH_IDLE_MS,
+// reset_on_keypress: true} always); sel_state: own on the far key after a jump, else the shell sent back (the focus
+// stays on the key), else on "A" (k_2_3). The screen is moved to the end of MelSrch::$screens; an unknown id (evicted
+// while in the stack) gets a new empty state with the revision of $media_url.
 /**
  * @param string $media_url
  * @param mixed $sel_state
@@ -1430,11 +1637,21 @@ function mel_srch_folder_view($media_url, $sel_state)
         $s['layout'] = 'cyr';
     $rows = array();
     $rows[] = mel_srch_vgap(MEL_K_GRID_TOP);
-    $q = MelKit::in_grid(mel_srch_qitem($s['q'], $s['job'] !== 0, $lang), 'wide', 1, 12, MEL_K_GAP_L + MEL_K_GAP_XS);
-    // The query row is focusable for its microphone key alone (UP from the digits row lands on it).
-    $rows[] = mel_srch_gcomps_row('srch_query', $q['defs'], MEL_K_SRCH_QUERY_H, true, array(
-        GCompUiStateDef::items => array(array(GCompItemDef::type => GCOMP_ITEM_REGULAR, GCompItemDef::id => 'srch_mic',
-            GCompItemDef::caption => mel_tr($lang, 'cat_search'), GCompItemDef::icon_url => null)),
+    // The query row has one item in focus, the field or the microphone key (UP from the digits row lands on it).
+    if (mel_srch_field_on())
+    {
+        list($field, $q_item) = mel_srch_field($s['q'], $media_url, $lang);
+        $q_defs = array($field);
+    }
+    else
+    {
+        $q = MelKit::in_grid(mel_srch_qitem($s['q'], $lang), 'wide', 1, 12, MEL_K_GAP_L + MEL_K_GAP_XS);
+        $q_defs = $q['defs'];
+        $q_item = array(GCompItemDef::type => GCOMP_ITEM_REGULAR, GCompItemDef::id => 'srch_mic',
+            GCompItemDef::caption => mel_tr($lang, 'cat_search'), GCompItemDef::icon_url => null);
+    }
+    $rows[] = mel_srch_gcomps_row('srch_query', $q_defs, MEL_K_SRCH_QUERY_H, true, array(
+        GCompUiStateDef::items => array($q_item),
         GCompUiStateDef::title => null, GCompUiStateDef::bg_url => null, GCompUiStateDef::poster_url => null,
         GCompUiStateDef::view_params => null));
     for ($r = 0; $r <= 3; $r++)
@@ -1469,6 +1686,11 @@ function mel_srch_folder_view($media_url, $sel_state)
     $defs = mel_srch_result_defs($s, $lang);
     $rows = array_merge($rows, $defs);
     $rows[] = mel_srch_vgap(MEL_K_GAP_L * 2);
+    // The rows that take the focus: of GComps with their items and of tiles, not a title.
+    $s['rows'] = array();
+    foreach ($rows as $row)
+        if ($row[PluginRow::type] === PLUGIN_ROW_TYPE_REGULAR || !empty($row[PluginRow::focusable]))
+            $s['rows'][] = strval($row[PluginRow::id]);
     $url = $media_url;
     $r = mel_catv_pane_r(mel_catv_rows_titles($defs, $url));
     $pane = array(
@@ -1592,15 +1814,16 @@ function mel_srch_key($url, $key, $lang)
 // round the row), the next tick on a guard of the same row (either side, no key focused between them)
 // plugin_replace_path to the target key of the first guard of the row (the side of the repeat does not change it), at
 // most MEL_SRCH_JUMP_MAX attempts in a row from the row (then the timer again, no jump; the limit is logged once; a
-// changed state jumps with replace_path at once, a job on its way goes on, the view invalidated with "Ищу…" and no
-// old rows); the focus moved since the previous tick - the idle counts from now; a short query - the old search
+// changed state jumps with replace_path at once, a job on its way goes on, the view built anew); the focus moved since
+// the previous tick - the idle counts from now; a short query - the old search
 // dropped and invalidate_folders; the query to search (not searched yet, no job on its way) - mel_srch_launch at
 // once with the background or the answer in the cache, with no background and no answer in the cache not before
 // MEL_SRCH_SYNC_PAUSE_MS since the last action (only the timer again); the suggestions of the query shown and the pause
 // since the query changed passed (mel_srch_full_due) - mel_srch_launch of the full search, with the background in the
-// tick that shows them too (one invalidate_folders for both); the focus in the result rows and the query typed - spec
+// tick that shows them too; the focus in the result rows and the query typed - spec
 // decision 19 (the head of this file), the first tick with it out of the rows with tiles of another query (rows_q '') -
-// the query shown anew;
+// the query shown anew (its full answer in the cache with no suggestions in memory: that one at once); the first rows of
+// the query said with the focus still on the field - the focus to their first tile by the same reply (mel_srch_anew);
 // else the view timer again (change_behaviour, less often in idle without a job). A changed screen is invalidated (the
 // new view brings its timer; a merge of the full answer also clears the panels of the shell: mel_srch_input).
 /**
@@ -1634,6 +1857,9 @@ function mel_srch_tick($url, $in, $lang)
     $kind = $s['typed'] ? 'suggest' : 'full';
     // The item in the rows after the typing (spec decision 19).
     $at = $s['typed'] && mel_srch_in_rows($s, $item) ? $item : '';
+    // The focus out of the field: it stays where it is after the voice.
+    if ($item !== '' && $item !== MEL_SRCH_FIELD)
+        $s['voice'] = false;
     // The reply shows nothing yet: the synchronous search waits for the pause, or it is kept in memory.
     $held = false;
     if ($s['job'] !== 0)
@@ -1654,26 +1880,25 @@ function mel_srch_tick($url, $in, $lang)
                 if (mel_srch_sync_wait($s, $q_now, $lang, $now, $job_kind))
                     $held = true;
                 else
-                    mel_srch_search($id, $lang, 'tick', $job_kind, $at);
+                    $changed = mel_srch_search($id, $lang, 'tick', $job_kind, $at);
             }
             elseif ($job_q === $q_now)
-                mel_srch_apply($id, $lang, $poll, 'bg', $job_q, $at);
+                $changed = mel_srch_apply($id, $lang, $poll, 'bg', $job_q, $at);
             else
             {
                 if (mel_srch_found_has_rows($poll))
-                    mel_srch_apply($id, $lang, $poll, 'bg', $job_q, '');
+                    $changed = mel_srch_apply($id, $lang, $poll, 'bg', $job_q, '');
                 if (mb_strlen($q_now, 'UTF-8') >= MEL_SRCH_MIN && $s['searched'] !== $q_now)
                 {
                     if (mel_srch_sync_wait($s, $q_now, $lang, $now, 'suggest'))
                         $held = true;
-                    else
-                        mel_srch_launch($id, $lang, 'tick', 'suggest', '');
+                    elseif (mel_srch_launch($id, $lang, 'tick', 'suggest', ''))
+                        $changed = true;
                 }
             }
             if (!$held)
                 $s['t_last'] = $now;
             $s['idle'] = false;
-            $changed = $at === '' || !$held;
         }
     }
     $parts = mel_srch_key_parts($item, $s['layout']);
@@ -1745,29 +1970,33 @@ function mel_srch_tick($url, $in, $lang)
     }
     elseif ($at !== '')
     {
-        // The full search without waiting for the suggestions; only started (a job) - nothing to show yet.
+        // The full search without waiting for the suggestions.
         if (mel_srch_full_due($s, $q, $now, $at))
         {
             $s['idle'] = false;
             mel_srch_bg_forget($s, 'the full search');
-            mel_srch_launch($id, $lang, 'tick', 'full', $at);
-            if ($s['job'] === 0)
+            if (mel_srch_launch($id, $lang, 'tick', 'full', $at))
                 $changed = true;
         }
     }
     else
     {
         // The full answer left tiles of another query in the rows (rows_q ''), the focus has gone out of them: the
-        // query is shown anew. Once: its full answer, failed too, is applied with no $at.
+        // query is shown anew. Once: its full answer, failed too, is applied with no $at. No suggestions in memory and
+        // the full answer in the cache - that one, nothing is asked.
         if ($item !== '' && $s['rows_q'] === '' && $s['searched'] === $q && $s['shown'] === 'full')
+        {
             $s['searched'] = '';
+            if (mel_srch_cached($q, $lang, 'suggest') === null && mel_srch_cached($q, $lang, 'full') !== null)
+                $kind = 'full';
+        }
         // With no background and no answer in the cache the synchronous search waits for the pause after the last
         // action.
         if ($s['searched'] !== $q && !mel_srch_sync_wait($s, $q, $lang, $now, $kind))
         {
             $s['idle'] = false;
-            mel_srch_launch($id, $lang, 'tick', $kind, '');
-            $changed = true;
+            if (mel_srch_launch($id, $lang, 'tick', $kind, ''))
+                $changed = true;
         }
         // The suggestions of the query shown (with the background by this tick too) and the typing stopped: the full
         // search (the cache at once, the job, with no background synchronously), its answer merges into their rows
@@ -1775,12 +2004,12 @@ function mel_srch_tick($url, $in, $lang)
         if ($s['job'] === 0 && (!$changed || mel_srch_bg_why() === '') && mel_srch_full_due($s, $q, $now, ''))
         {
             $s['idle'] = false;
-            mel_srch_launch($id, $lang, 'tick', 'full', '');
-            $changed = true;
+            if (mel_srch_launch($id, $lang, 'tick', 'full', ''))
+                $changed = true;
         }
     }
     if ($changed)
-        return mel_catv_invalidate($url);
+        return mel_srch_anew($s, $url);
     return mel_srch_rearm($s, $url, $now);
 }
 
@@ -1816,7 +2045,8 @@ function mel_srch_rows_clear($a)
 // Input of the screen: cat_srch_key (a key or a guard k_*, the microphone key srch_mic - the window "Search", a chip
 // rc_<n> of the recent queries, or a tile of the results as ENTER of the catalog: the query is remembered when a tile
 // opens its card, not on "Show all", a key or a chip), cat_srch_tick, cat_srch_clear (the recent queries cleared),
-// cat_srch_del (CLEAR of the remote), cat_srch_voice (the apply of the window: closed, then cat_srch_voice_run with its
+// cat_srch_del (CLEAR of the remote), cat_srch_mic (the microphone of the remote with the text field), cat_srch_apply
+// (the apply of the text field), cat_srch_voice (the apply of the window: closed, then cat_srch_voice_run with its
 // field q, the query not in the action), cat_menu (POP UP: mel_srch_menu). A key of an
 // unknown screen (evicted while in the stack) gets a new empty state (mel_srch_key). A full answer merged into the rows
 // shown by the input (MelSrch::$merged: a tick, a chip, the window "Search" with the query of the
@@ -1848,12 +2078,19 @@ function mel_srch_input_act($in, $control)
     $from = mel_catv_in($in, 'from');
     if (strpos($from, 'srch:') !== 0)
         return null;
+    // A press ends the wait for the rows after the voice; anything but an apply is between two ENTER on the field.
+    $id = mel_srch_id($from);
+    if (isset(MelSrch::$screens[$id]) && $control !== 'cat_srch_apply')
+    {
+        MelSrch::$screens[$id]['asked'] = false;
+        if ($control !== 'cat_srch_tick')
+            MelSrch::$screens[$id]['voice'] = false;
+    }
     if ($control === 'cat_srch_key')
     {
         $key = mel_catv_in($in, 'selected_item_id');
         if ($key === 'srch_mic')
             return mel_srch_voice_ask($from);
-        $id = mel_srch_id($from);
         $layout = isset(MelSrch::$screens[$id]) ? MelSrch::$screens[$id]['layout'] : 'cyr';
         if (mel_srch_key_parts($key, $layout) !== null)
             return mel_srch_key($from, $key, mel_catv_lang());
@@ -1875,6 +2112,10 @@ function mel_srch_input_act($in, $control)
         return mel_srch_clear($from);
     if ($control === 'cat_srch_del')
         return mel_srch_del($from);
+    if ($control === 'cat_srch_mic')
+        return mel_srch_mic($from, mel_catv_in($in, 'selected_row_id'));
+    if ($control === 'cat_srch_apply')
+        return mel_srch_field_apply($from, $in);
     if ($control === 'cat_srch_voice')
         return mel_close_and(mel_input('cat_srch_voice_run', array('from' => $from)));
     if ($control === 'cat_srch_voice_run')
