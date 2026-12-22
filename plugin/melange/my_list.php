@@ -186,7 +186,8 @@ function mel_ml_tile($e)
         'description' => '', 'genres' => array(), 'poster' => $e['poster'], 'background' => $e['background'], 'country' => '',
         'runtime' => '', 'age' => '', 'ageUs' => '', 'cast' => array(), 'englishTitle' => $e['englishTitle'], 'kpRating' => $e['kpRating'],
         'kpVotes' => $e['kpVotes'],
-        'kpId' => $e['kpId'], 'logo' => '', 'logoLang' => '', 'originalLanguage' => '', 'seasons' => 0);
+        'kpId' => $e['kpId'], 'logo' => '', 'logoLang' => '', 'originalLanguage' => '', 'seasons' => 0,
+        'status' => '');
 }
 
 // Entries as stored -> the good ones (mel_ml_clean) in order, a key once (the first); $dropped: how many were not taken.
