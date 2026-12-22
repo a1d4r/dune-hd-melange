@@ -2221,8 +2221,9 @@ define('MEL_NEXT_AFTER_FETCH', 7);
 // The streams of a lazy episode and the release in them -> array(mel_next_fetch,
 // mel_release_pick or null on an error, no such release). Add-ons failed in the
 // reply and it has no such release: one more request at once (their outage may be
-// over), if the operation has the time for it. Last: whether the reply is that of
-// the second request - the add-ons failed in the first one.
+// over), if the operation has the time for it. Last: whether the reply is an error
+// for the add-ons failed - no streams with their errors in it (of either request), or
+// the second request failed (the add-ons did in the first one).
 /**
  * @param string $key
  * @param int $s
@@ -2247,7 +2248,12 @@ function mel_next_fetch_retry($key, $s, $e, $hash, $mode)
         }
         $none = $pick ? $pick[$mode === 'ts' ? 'ts' : 'deb'] < 0 : $res['error'] === 'err_no_streams';
         if (!$first || !$none || !$errors['lines'] || !mel_op_total($retry, $retry, "next: $ep: retry"))
-            return array($res, $pick, $none, !$first);
+        {
+            // No streams and no error of an add-on: they answered. The list expired: not theirs.
+            $failed = isset($res['error']) && ($res['error'] === 'err_no_streams' ? (bool) $errors['lines'] :
+                !$first && $res['error'] !== 'err_list_expired');
+            return array($res, $pick, $none, $failed);
+        }
         mel_log("next: $ep: the release not found, " . mel_errors_total($errors) . ' reasons, one more request');
         // Not two replies in the memory.
         unset($res, $pick);
@@ -2301,16 +2307,15 @@ function mel_next($in)
         mel_log("next: $ep: the map of the last start, no request");
         return mel_ts_open($st, 0, 0, Mel::$playing ? Mel::$playing['from'] : '', null, '1');
     }
-    list($res, $pick, $none, $again) = mel_next_fetch_retry($key, $s, $e, $hash, $mode);
+    list($res, $pick, $none, $failed) = mel_next_fetch_retry($key, $s, $e, $hash, $mode);
     $errors = $res['errors'];
     if (isset($res['error']))
     {
         // The error form: PHPStan widens the union of the two forms.
         /** @var array{error: string, detail: string, lang: string, errors: MelErrors} $res */
         $lang = $res['lang'] !== '' ? $res['lang'] : $lang;
-        // No streams and no error of an add-on in the second reply: they answered, no second failure.
-        if ($again && $res['error'] !== 'err_list_expired' && ($res['error'] !== 'err_no_streams' || $errors['lines']))
-            return mel_next_twice($lang, $p, $res);
+        if ($failed)
+            return mel_next_sources_failed($lang, $p, $res);
         return mel_next_failed($lang, mel_se($s, $e), mel_reply_key($res),
             $res['detail'], mel_errors_labels($lang, $errors));
     }
@@ -2374,23 +2379,24 @@ function mel_next_pick_act($key, $s, $e, $hash, $rid = '')
         ($rid !== '' ? array('rid' => $rid) : array()) + array('p' => Mel::$settings['prof']));
 }
 
-// The dialog of a lazy episode $p (mel_next_params) when the add-ons failed in the first reply and the second request
-// failed too, $res (mel_next_fetch): the title of mel_next_missing with errors, the reason of $res; "Choose a release" -
-// a new request of its list (no reply is kept) - and "Stop".
+// The dialog of a lazy episode $p (mel_next_params) when the add-ons failed, $res the error of the last reply
+// (mel_next_fetch_retry): the title of mel_next_missing with errors, the reason of $res; "Choose a release" - a new
+// request of its list (no reply is kept) - and "Stop".
 /**
  * @param string $lang
  * @param array{string, int, int, string} $p
  * @param array{error: string, detail: string, lang: string, errors: MelErrors} $res
  * @return MelAction
  */
-function mel_next_twice($lang, $p, $res)
+function mel_next_sources_failed($lang, $p, $res)
 {
     list($key, $s, $e, $hash) = $p;
     Mel::$next = null;
-    mel_log(sprintf('next: -> dialog: S%02dE%02d: the add-ons failed, then %s', $s, $e, $res['error']) .
+    $none = $res['error'] === 'err_no_streams';
+    mel_log(sprintf('next: -> dialog: S%02dE%02d: the add-ons failed', $s, $e) . ($none ? '' : ", then {$res['error']}") .
         ($res['detail'] !== '' ? " ({$res['detail']})" : ''));
-    // Errors of the add-ons again: the title says so, their lines follow.
-    $lines = $res['error'] === 'err_no_streams' ? array() :
+    // Only errors of the add-ons in it: the title says so, their lines follow.
+    $lines = $none ? array() :
         array_merge(mel_dialog_lines(mel_tr($lang, $res['error'])), mel_dialog_lines($res['detail']));
     return mel_dialog(mel_tr($lang, 'next_sources_failed', mel_se($s, $e)),
         array_merge($lines, mel_errors_labels($lang, $res['errors'])), array(
