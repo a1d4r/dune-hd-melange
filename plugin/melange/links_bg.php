@@ -37,14 +37,6 @@ define('MEL_PG_BG_RES_MAX', 2000000);
 define('MEL_PG_BG_OUT_TAIL', 200);
 // Lines of mel_log of a pass (a preg error of the seasons, mel_pg_parse_seasons) in its result, at most.
 define('MEL_PG_BG_LOG_N', 5);
-// php-cgi of the firmware (as the CGI of the settings page, www/cgi-bin/settings), and the folder of nice and timeout
-// (toybox; not in $FS_PREFIX/bin). Tests may define them first.
-if (!defined('MEL_PG_BG_PHP'))
-    define('MEL_PG_BG_PHP', getenv('FS_PREFIX') . '/firmware_ext/php/php-cgi');
-if (!defined('MEL_PG_BG_BIN'))
-    define('MEL_PG_BG_BIN', '/system/bin');
-// The script of the pass and the folder of its php.ini (max_execution_time 0: php-cgi has 30 s by default).
-define('MEL_PG_BG_DIR', dirname(__FILE__) . '/bg');
 define('MEL_PG_BG_SCRIPT', 'lib_map.php');
 
 class MelPgBg
@@ -111,26 +103,6 @@ function mel_pg_bg_why()
     return $why;
 }
 
-// Can php_server start php-cgi with script $script of MEL_PG_BG_DIR (the pass here, the page of pick.php): '' yes, else
-// why not - no exec, no tmp_dir, no php-cgi, no script (or no php.ini of the folder). No log, nothing kept: those are of
-// the caller.
-/**
- * @param string $script
- * @return string
- */
-function mel_pg_bg_can($script)
-{
-    $tmp = mel_tmp_dir();
-    if (!mel_can_exec())
-        return 'no exec';
-    if ($tmp === '' || (!is_dir($tmp) && !mkdir($tmp, 0755, true)))
-        return 'no tmp_dir';
-    if (!is_file(MEL_PG_BG_PHP))
-        return 'no php-cgi';
-    if (!is_file(MEL_PG_BG_DIR . '/' . $script) || !is_file(MEL_PG_BG_DIR . '/php.ini'))
-        return 'no script';
-    return '';
-}
 
 // The pass now: 'done' (its result there), 'running', 'died' (its progress old and its pid gone, or no progress
 // MEL_PG_BG_STALE_S after its start), 'idle' (none).
@@ -160,18 +132,6 @@ function mel_pg_bg_state()
     return $ago >= 0 && $ago < MEL_PG_BG_STALE_S ? 'running' : 'died';
 }
 
-// Is the pass of pid $pid alive: its /proc of the script (its own uid: hidepid=2 hides only the processes of others).
-/**
- * @param int $pid
- * @return bool
- */
-function mel_pg_bg_alive($pid)
-{
-    $f = "/proc/$pid/cmdline";
-    // The pass may end between is_file and the read: no file then, not a warning.
-    $s = $pid > 0 && is_file($f) ? @file_get_contents($f) : false;
-    return is_string($s) && strpos($s, MEL_PG_BG_SCRIPT) !== false;
-}
 
 // The folders of the cards of the shell for the pass: with FS_PREFIX in front first (php-cgi may not add it as PHP of
 // php_server does), then as they are (MEL_PG_SHELL_DIR, MEL_PG_SHELL_DIR2: the order of mel_pg_shell_path).
@@ -189,21 +149,6 @@ function mel_pg_bg_dirs()
     return array_values(array_unique($out));
 }
 
-// The command of the pass (exec of mel_pg_bg_start; the page of pick.php too): nice 19 (php_server is at -10, its child
-// too) and timeout KILL past $kill s of the folder $bin, each only when there (with no nice the pass lowers itself, proc_nice; 19 over the -10 of php_server:
-// 9 in all, device r25); the paths in the environment (escapeshellarg of PHP 5.3 in the locale C drops
-// the bytes of a Cyrillic path); stdin, stdout and stderr redirected and one '&', no $! nor $(...): exec does not wait.
-/**
- * @param string $bin
- * @param int $kill
- * @return string
- */
-function mel_pg_bg_cmd($bin = MEL_PG_BG_BIN, $kill = MEL_PG_BG_KILL_S)
-{
-    return 'X=Y ' . (is_file("$bin/nice") ? "$bin/nice -n 19 " : '') .
-        (is_file("$bin/timeout") ? "$bin/timeout -s KILL " . $kill . ' ' : '') .
-        '"$MEL_BG_PHP" -q -c "$MEL_BG_INI" "$MEL_BG_SCRIPT" >>"$MEL_BG_OUT" 2>&1 </dev/null &';
-}
 
 // The pass of the queue $q (mel_pg_lib_queue) started: the files of the last one out (its output too), the job written
 // (with nice in the command or not), exec of mel_pg_bg_cmd; a line of the log: the titles, the ms of the start, no nice
@@ -250,17 +195,6 @@ function mel_pg_bg_start($q)
     return true;
 }
 
-// The command of mel_pg_bg_cmd (timeout KILL past $kill s) run by exec with $env (name => value: the paths, the request)
-// in the environment for it only -> the exit code of the shell (0: started; it does not wait).
-/**
- * @param array<string, string> $env
- * @param int $kill
- * @return int
- */
-function mel_pg_bg_exec($env, $kill = MEL_PG_BG_KILL_S)
-{
-    return mel_exec_env(mel_pg_bg_cmd(MEL_PG_BG_BIN, $kill), $env);
-}
 
 // The result of the pass taken, its files out: the pairs (mel_pg_link_put, as the step: one save, MelPgLinks::$rev
 // once), the titles of none and of a pair not taken in MelPgLinks::$lib_seen; a line of the log: read, pairs, none, the
@@ -362,21 +296,6 @@ function mel_pg_bg_died()
         $n['s'], $n['done'], $n['total']) : 'library: bg map: died, no progress; the step instead') . mel_pg_bg_out_tail());
 }
 
-// The last MEL_PG_BG_OUT_TAIL bytes of the output of php-cgi (file $name of tmp_dir: MEL_PG_BG_OUT of the pass, that of
-// the page of pick.php), its lines joined by " | ", for a line of the log -> '; out: ...', '' for none. No titles
-// there: the errors of PHP and of timeout, the paths of the plugin.
-/**
- * @param string $name
- * @return string
- */
-function mel_pg_bg_out_tail($name = MEL_PG_BG_OUT)
-{
-    $f = mel_tmp_dir() . '/' . $name;
-    $size = is_file($f) ? intval(filesize($f)) : 0;
-    $tail = $size > 0 ? strval(file_get_contents($f, false, null, max(0, $size - MEL_PG_BG_OUT_TAIL))) : '';
-    $tail = strval(preg_replace('/\s*[\r\n]+\s*/', ' | ', trim($tail)));
-    return $tail !== '' ? "; out: $tail" : '';
-}
 
 // --- The pass (php-cgi, bg/lib_map.php).
 

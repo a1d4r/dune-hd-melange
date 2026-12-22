@@ -86,3 +86,90 @@ function mel_catv_in($in, $k)
 {
     return isset($in->$k) && is_string($in->$k) ? $in->$k : '';
 }
+
+// php-cgi of the firmware (as the CGI of the settings page, www/cgi-bin/settings), and the folder of nice and timeout
+// (toybox; not in $FS_PREFIX/bin). Tests may define them first.
+if (!defined('MEL_PG_BG_PHP'))
+    define('MEL_PG_BG_PHP', getenv('FS_PREFIX') . '/firmware_ext/php/php-cgi');
+if (!defined('MEL_PG_BG_BIN'))
+    define('MEL_PG_BG_BIN', '/system/bin');
+// The script of the pass and the folder of its php.ini (max_execution_time 0: php-cgi has 30 s by default).
+define('MEL_PG_BG_DIR', dirname(__FILE__) . '/bg');
+
+// Can php_server start php-cgi with script $script of MEL_PG_BG_DIR (the pass here, the page of pick.php): '' yes, else
+// why not - no exec, no tmp_dir, no php-cgi, no script (or no php.ini of the folder). No log, nothing kept: those are of
+// the caller.
+/**
+ * @param string $script
+ * @return string
+ */
+function mel_pg_bg_can($script)
+{
+    $tmp = mel_tmp_dir();
+    if (!mel_can_exec())
+        return 'no exec';
+    if ($tmp === '' || (!is_dir($tmp) && !mkdir($tmp, 0755, true)))
+        return 'no tmp_dir';
+    if (!is_file(MEL_PG_BG_PHP))
+        return 'no php-cgi';
+    if (!is_file(MEL_PG_BG_DIR . '/' . $script) || !is_file(MEL_PG_BG_DIR . '/php.ini'))
+        return 'no script';
+    return '';
+}
+
+// Is the pass of pid $pid alive: its /proc of the script (its own uid: hidepid=2 hides only the processes of others).
+/**
+ * @param int $pid
+ * @return bool
+ */
+function mel_pg_bg_alive($pid)
+{
+    $f = "/proc/$pid/cmdline";
+    // The pass may end between is_file and the read: no file then, not a warning.
+    $s = $pid > 0 && is_file($f) ? @file_get_contents($f) : false;
+    return is_string($s) && strpos($s, MEL_PG_BG_SCRIPT) !== false;
+}
+
+// The command of the pass (exec of mel_pg_bg_start; the page of pick.php too): nice 19 (php_server is at -10, its child
+// too) and timeout KILL past $kill s of the folder $bin, each only when there (with no nice the pass lowers itself, proc_nice; 19 over the -10 of php_server:
+// 9 in all, device r25); the paths in the environment (escapeshellarg of PHP 5.3 in the locale C drops
+// the bytes of a Cyrillic path); stdin, stdout and stderr redirected and one '&', no $! nor $(...): exec does not wait.
+/**
+ * @param string $bin
+ * @param int $kill
+ * @return string
+ */
+function mel_pg_bg_cmd($bin = MEL_PG_BG_BIN, $kill = MEL_PG_BG_KILL_S)
+{
+    return 'X=Y ' . (is_file("$bin/nice") ? "$bin/nice -n 19 " : '') .
+        (is_file("$bin/timeout") ? "$bin/timeout -s KILL " . $kill . ' ' : '') .
+        '"$MEL_BG_PHP" -q -c "$MEL_BG_INI" "$MEL_BG_SCRIPT" >>"$MEL_BG_OUT" 2>&1 </dev/null &';
+}
+
+// The command of mel_pg_bg_cmd (timeout KILL past $kill s) run by exec with $env (name => value: the paths, the request)
+// in the environment for it only -> the exit code of the shell (0: started; it does not wait).
+/**
+ * @param array<string, string> $env
+ * @param int $kill
+ * @return int
+ */
+function mel_pg_bg_exec($env, $kill = MEL_PG_BG_KILL_S)
+{
+    return mel_exec_env(mel_pg_bg_cmd(MEL_PG_BG_BIN, $kill), $env);
+}
+
+// The last MEL_PG_BG_OUT_TAIL bytes of the output of php-cgi (file $name of tmp_dir: MEL_PG_BG_OUT of the pass, that of
+// the page of pick.php), its lines joined by " | ", for a line of the log -> '; out: ...', '' for none. No titles
+// there: the errors of PHP and of timeout, the paths of the plugin.
+/**
+ * @param string $name
+ * @return string
+ */
+function mel_pg_bg_out_tail($name = MEL_PG_BG_OUT)
+{
+    $f = mel_tmp_dir() . '/' . $name;
+    $size = is_file($f) ? intval(filesize($f)) : 0;
+    $tail = $size > 0 ? strval(file_get_contents($f, false, null, max(0, $size - MEL_PG_BG_OUT_TAIL))) : '';
+    $tail = strval(preg_replace('/\s*[\r\n]+\s*/', ' | ', trim($tail)));
+    return $tail !== '' ? "; out: $tail" : '';
+}
