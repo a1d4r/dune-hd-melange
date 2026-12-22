@@ -337,8 +337,8 @@ function mel_play($st, $r, $pos, $ts = null, $lazy = false, $pre = null, $from =
         if (!$pre)
             $pre = mel_precheck($url);
         // Refused, the same file from other add-ons: their links tried in a window (fallback.php). Under the player too
-        // (a lazy episode, mel_next; a row not cached with its placeholder of mel_deb_precheck among them): the window
-        // over the player, as its dialogs - the reply kept on r25 (mel_lazy_url), the reply of next below.
+        // (a lazy episode, mel_next; a row not cached with its placeholder of mel_deb_precheck among them), as its
+        // dialogs: from MEL_FW_NEXT_URL_R after a stop of the player (mel_lazy_url), below over the player.
         $links = mel_fb_refused($pre) ? mel_fb_links($r) : array();
         if ($links)
             return mel_fb_open($st, $r, $pos, $lazy, $pre, $links, $from);

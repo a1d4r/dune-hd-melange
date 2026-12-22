@@ -114,7 +114,7 @@ function mel_lib_play($mv, $go, $lang, $ep = null)
         preg_match('/^' . MEL_DUNE_ID . '$/D', $ep['y']);
     $season = $ids && $e > 0 && isset($seasons[$q]) && $e <= $seasons[$q] && $seasons[$q] <= MEL_EPISODES_MAX;
     // From MEL_FW_NEXT_URL_R the next season whole too, its lazy items linked as of the start one: the playlist goes on
-    // into it with the records. Over MEL_EPISODES_MAX - its E1 alone, as mel_play.
+    // into it with the records. That one only, not all after it as mel_play_others; over MEL_EPISODES_MAX - its E1 alone.
     $next = array();
     if ($season && isset($seasons[$q + 1]) && mel_fw_r() >= MEL_FW_NEXT_URL_R)
         $next[$q + 1] = array_fill_keys(range(1, $seasons[$q + 1]), '');
