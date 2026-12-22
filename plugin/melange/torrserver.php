@@ -1539,7 +1539,7 @@ function mel_ts_fail($lang, $key, $detail = '', $lazy = false, $retry = null)
     if ($lazy)
     {
         list($lines) = mel_msg_parts($parts);
-        return mel_dialog($title, $lines, array(mel_tr($lang, 'next_stop') => mel_input('next_stop')));
+        return mel_next_dialog($lang, $title, $lines);
     }
     if ($retry)
         return mel_ask($title, $parts, 'k_icon_circle-x', 'err', array(
@@ -1801,22 +1801,20 @@ function mel_ts_buf_done($j, $ticks)
 
 // The waiting dialog of the shell, a start through TorrServer: «Открываю через TorrServer», controls $defs
 // (mel_ts_wait_ctls), the actions $acts (its timer: the tick), a tick every MEL_TS_TICK_MS. A start from the list of
-// releases and from the section alike. Another wait (fallback.php): the title of key $title, a tick every $ms; $ret -
-// RETURN does not close it, $acts has its GUI_EVENT_KEY_RETURN (with the close the player under it would wait for its
-// URL on).
+// releases and from the section alike. Another wait (fallback.php): the title of key $title, a tick every $ms. With
+// GUI_EVENT_KEY_RETURN in $acts RETURN does not close it (with the close the player under it would wait for its URL on).
 /**
  * @param string $lang
  * @param list<array<string, mixed>> $defs
  * @param array<string, MelAction> $acts
  * @param string $title
  * @param int $ms
- * @param bool $ret
  * @return MelAction
  */
-function mel_shell_wait_open($lang, $defs, $acts, $title = 'ts_wait', $ms = MEL_TS_TICK_MS, $ret = false)
+function mel_shell_wait_open($lang, $defs, $acts, $title = 'ts_wait', $ms = MEL_TS_TICK_MS)
 {
     return mel_dialog_act(mel_tr($lang, $title), $defs, array(
-        ShowDialogActionData::close_by_return => !$ret,
+        ShowDialogActionData::close_by_return => !isset($acts[GUI_EVENT_KEY_RETURN]),
         ShowDialogActionData::actions => $acts,
         ShowDialogActionData::timer => array(GuiTimerDef::delay_ms => $ms)));
 }
@@ -1844,13 +1842,15 @@ function mel_shell_wait_again($defs, $acts, $ms = MEL_TS_TICK_MS)
                     ResetControlsActionData::post_action => null))));
 }
 
+// Actions of the waiting dialog of params $p: the timer - the tick; of a lazy episode (l 1) RETURN - its «Отмена»
+// (mel_stop_return).
 /**
  * @param array<string, string> $p
  * @return array<string, MelAction>
  */
 function mel_ts_wait_acts($p)
 {
-    return array(GUI_EVENT_TIMER => mel_input('ts_tick', $p));
+    return array(GUI_EVENT_TIMER => mel_input('ts_tick', $p)) + ($p['l'] === '1' ? mel_stop_return() : array());
 }
 
 // stat_string of TorrServer -> the key of its words, as TorrServe says it.
