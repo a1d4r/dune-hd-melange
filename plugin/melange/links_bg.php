@@ -7,7 +7,7 @@
 // no card; with no php-cgi, no exec, or after a pass that died, the step as before (mel_pg_lib_step).
 // php_server: needs links.php, library.php (mel_lib_index via mel_pg_lib_queue), main.php (mel_log),
 // settings_files.php (mel_write_file), platform.php (tmp_dir, the start of php-cgi: mel_pg_bg_can, mel_pg_bg_exec,
-// mel_pg_bg_alive, mel_pg_bg_out_tail, MEL_PG_BG_PHP, MEL_PG_BG_BIN, MEL_PG_BG_DIR).
+// mel_pg_bg_out_tail, MEL_PG_BG_PHP, MEL_PG_BG_BIN, MEL_PG_BG_DIR).
 // php-cgi (bg/lib_map.php): mel_pg_bg_run only, with parse.php (mel_str) and links.php (mel_pg_shell_text,
 // mel_pg_lib_pair: the reading of the step); no DuneSystem, no hd_print there.
 
@@ -125,6 +125,19 @@ function mel_pg_bg_state()
         return 'idle';
     $ago = time() - MelPgBg::$start;
     return $ago >= 0 && $ago < MEL_PG_BG_STALE_S ? 'running' : 'died';
+}
+
+// Is the pass of pid $pid alive: its /proc of the script (its own uid: hidepid=2 hides only the processes of others).
+/**
+ * @param int $pid
+ * @return bool
+ */
+function mel_pg_bg_alive($pid)
+{
+    $f = "/proc/$pid/cmdline";
+    // The pass may end between is_file and the read: no file then, not a warning.
+    $s = $pid > 0 && is_file($f) ? @file_get_contents($f) : false;
+    return is_string($s) && strpos($s, MEL_PG_BG_SCRIPT) !== false;
 }
 
 // The folders of the cards of the shell for the pass: with FS_PREFIX in front first (php-cgi may not add it as PHP of

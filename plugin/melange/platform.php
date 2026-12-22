@@ -128,19 +128,6 @@ function mel_pg_bg_can($script)
     return '';
 }
 
-// Is the pass of pid $pid alive: its /proc of the script (its own uid: hidepid=2 hides only the processes of others).
-/**
- * @param int $pid
- * @return bool
- */
-function mel_pg_bg_alive($pid)
-{
-    $f = "/proc/$pid/cmdline";
-    // The pass may end between is_file and the read: no file then, not a warning.
-    $s = $pid > 0 && is_file($f) ? @file_get_contents($f) : false;
-    return is_string($s) && strpos($s, MEL_PG_BG_SCRIPT) !== false;
-}
-
 // The command of the pass (exec of mel_pg_bg_start; the page of pick.php too): nice 19 (php_server is at -10, its child
 // too) and timeout KILL past $kill s of the folder $bin, each only when there (with no nice the pass lowers itself, proc_nice; 19 over the -10 of php_server:
 // 9 in all, device r25); the paths in the environment (escapeshellarg of PHP 5.3 in the locale C drops
