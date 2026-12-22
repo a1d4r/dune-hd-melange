@@ -2,8 +2,9 @@
 // HTTP clients shared by the plugin (php_server) and the settings page
 // (cgi/settings.php, php-cgi as root): TorrServer, the Transmission RPC,
 // the Web API of Synology Download Station, MeTube, Lampac, the loop of curl_multi (mel_net_multi: mel_http_get_many of
-// main.php, mel_lp_get_many), the mark of a DNS that does not answer (MelHttp), the body of a GET (MelHttpSink), the
-// options and the reply of a GET of mel_http_get (mel_http_opts, mel_http_reply_of: main.php and the GET below) and one
+// http_client.php, mel_lp_get_many), the mark of a DNS that does not answer (MelHttp), the body of a GET (MelHttpSink),
+// the options and the reply of a GET of mel_http_get (mel_http_opts, mel_http_reply_of: http_client.php and the GET
+// below) and one
 // GET to a file in a process of its own (mel_net_get_file of bg/pick_get.php, php-cgi started by php_server).
 // Plain PHP 5.3: no firmware API, no logging here but at the end of a call of php_server (mel_net_call_end).
 // Needs common.php (MEL_VERSION, MEL_CA_BUNDLE); tests define their own
@@ -614,7 +615,8 @@ function mel_ts_what($base, $total)
     return array('what' => $what, 'r' => $r, 'ver' => $ver, 'ping' => $ping);
 }
 
-// Requests at once at most (mel_net_multi: mel_http_get_many of main.php, mel_lp_get_many): the catalog server allows
+// Requests at once at most (mel_net_multi: mel_http_get_many of http_client.php, mel_lp_get_many): the catalog
+// server allows
 // 180 a minute, the dunemdb API as many; Lampac answers 5 balancers at once in the time of the slowest (a server without
 // a cache: 0.2-0.7 s each).
 define('MEL_HTTP_PAR', 5);
@@ -942,10 +944,11 @@ function mel_net_multi_off($bad, &$why)
 
 // err of mel_lp_get for a reply over its $max bytes.
 define('MEL_LP_TOO_BIG', 'reply over the size limit');
-// $err of mel_http_get (main.php; that of the settings page, cgi/lib/rows.php) for a reply over its $max bytes.
+// $err of mel_http_get (http_client.php; that of the settings page, cgi/lib/rows.php) for a reply over its $max bytes.
 define('MEL_HTTP_TOO_BIG', 'reply over the size limit');
 
-// The body of a GET (mel_http_get, mel_http_get_many of main.php; mel_lp_get, mel_lp_get_many): its WRITEFUNCTION,
+// The body of a GET (mel_http_get, mel_http_get_many of http_client.php; mel_lp_get, mel_lp_get_many): its
+// WRITEFUNCTION,
 // $max bytes at most (0: no limit); hit - the reply came with "X-Invoke-Cache: HIT", miss - with "X-Invoke-Cache: MISS"
 // (neither: no such header - ALPAC, some balancers of Lampac), loc - its Location ('' none; its
 // HEADERFUNCTION, of Lampac only: lampac.php follows its own redirects). Its own object a request: inside curl_multi the callback of r25 gets another handle as its first argument
@@ -1166,8 +1169,8 @@ if (!function_exists('mel_lp_get_many'))
     }
 }
 
-// The options of a GET of mel_http_get and mel_http_get_many of main.php and of mel_net_get_file with its body to
-// $sink. $connect, $total: s (mel_net_time_opts).
+// The options of a GET of mel_http_get and mel_http_get_many of http_client.php and of mel_net_get_file with its
+// body to $sink. $connect, $total: s (mel_net_time_opts).
 /**
  * @param float|int $connect
  * @param float|int $total
@@ -1188,7 +1191,7 @@ function mel_http_opts($connect, $total, $sink)
 }
 
 // The reply of a GET done (HTTP $code, $connected: a connection made, $fail: its curl error as "curl <errno>: <text>",
-// '' none) with its body in $sink -> array(HTTP code, body, err, connected) as mel_http_reply of main.php.
+// '' none) with its body in $sink -> array(HTTP code, body, err, connected) as mel_http_reply of http_client.php.
 /**
  * @param int $code
  * @param bool $connected

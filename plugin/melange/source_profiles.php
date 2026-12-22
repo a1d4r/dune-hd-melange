@@ -1,7 +1,8 @@
 <?php
 // Source profiles (0.58.0; v2 - spec source-profiles-v2): the sources of Melange, each with all its settings and an id,
 // one of them the main one (src_main); in the interface - «источник». Shared by the plugin (sources.php, the operation:
-// mel_op_settings of main.php) and the settings page (cgi/lib/profiles.php); required by common.php (mel_settings_parse
+// mel_op_settings of op_settings.php) and the settings page (cgi/lib/profiles.php); required by common.php
+// (mel_settings_parse
 // reads the profiles by mel_profiles_ok, migrates a file of before v2: mel_settings_migrate; mel_settings_json copies
 // the main one to the top: mel_settings_top). Plain PHP 5.3, as common.php: no firmware API, no logging here (the
 // callers log).
@@ -807,8 +808,8 @@ function mel_profile_debrid($s)
 // --- The pair of an operation (spec v2 §1.9): its profiles and its settings.
 
 // The settings $s as if the source were profile $p, the configs only its own (the editor of the page; an operation,
-// mel_op_settings of main.php): of one of releases its source (mel_profile_apply) and of Debrid and Торренты its keys
-// (an own config: none, they are in the config); of Lampac its address, token, "as Lampa" and balancers.
+// mel_op_settings of op_settings.php): of one of releases its source (mel_profile_apply) and of Debrid and Торренты
+// its keys (an own config: none, they are in the config); of Lampac its address, token, "as Lampa" and balancers.
 /**
  * @param MelSettings $s
  * @param MelProfile $p

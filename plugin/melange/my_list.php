@@ -5,7 +5,8 @@
 // (cgi/lib/backup.php) carries it in a short form (mel_ml_copy). The Favorites of the Dune are only read
 // (mel_ml_fav_read), for an import by an action of the user. The functions of a file, an entry and the copy take what
 // they need and log nothing: the settings page has them too (no main.php or parse.php there). Those of php_server
-// need main.php (mel_data_dir, mel_file_sig, mel_write_file, mel_log). The actions of the screens: view_my_list.php.
+// need settings_files.php (mel_data_dir, mel_file_sig, mel_write_file) and main.php (mel_log). The actions of the
+// screens: view_my_list.php.
 // The versioned list file and the copy of the backup: the shared json_list.php.
 // Names: "Мой список" of the code (mel_ml_*, mel_mlv_*, my_list.json, the keys ml_* of the translations) is "Избранное"
 // / Favorites on the screen; mel_ml_fav_* and "the Favorites" in the comments of the reading of the shell are the

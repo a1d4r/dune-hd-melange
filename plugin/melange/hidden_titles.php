@@ -7,8 +7,9 @@
 // "Continue" and "Мой список" are not filtered (their tiles never go through mel_cat_take).
 // The functions of the file and of an entry need the shared json_list.php and my_list.php (mel_ml_key, mel_ml_same,
 // mel_ml_text) and log nothing: the settings page has them too, with no main.php ("Скрытые", "Вернуть":
-// mel_ht_read_file, mel_ht_broken, mel_ht_without, mel_ht_json, then its own write of the file). Those of php_server need main.php (mel_data_dir, mel_file_sig,
-// mel_write_file, mel_log, Mel::$settings) and catalog.php (mel_cat_age_of). POP UP, "Скрыть" and the listings in
+// mel_ht_read_file, mel_ht_broken, mel_ht_without, mel_ht_json, then its own write of the file). Those of php_server
+// need settings_files.php (mel_data_dir, mel_file_sig, mel_write_file), main.php (mel_log), mel_class.php
+// (Mel::$settings) and catalog.php (mel_cat_age_of). POP UP, "Скрыть" and the listings in
 // memory: view_catalog.php.
 // PHP 5.3.6. Types in the PHPDoc: phpstan-types.neon of the repository.
 

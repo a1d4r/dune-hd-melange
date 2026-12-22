@@ -2,7 +2,8 @@
 // The file of the folders of the tab "Подборки" (a set of the server: groups of folders and franchises, its contract
 // docs/pick.md of melange-vps, "format v2"): its request, the copy data_dir/folders.json, its parse; the rows of the
 // catalog of the folders and the franchises, their rids, their listings in memory, the blob with a genre. No screen here.
-// Needs main.php (mel_http_get, mel_log, mel_write_file, mel_data_dir, mel_tr), parse.php (mel_str, mel_arr, mel_cut),
+// Needs http_client.php (mel_http_get), main.php (mel_log), settings_files.php (mel_write_file, mel_data_dir),
+// common.php (mel_tr), parse.php (mel_str, mel_arr, mel_cut),
 // catalog.php (mel_http_get_req, mel_cat_fresh_since, MEL_CAT_TMDB), view_catalog.php (MelCat, mel_catv_rid), pick.php
 // (mel_pick_row, mel_pick_genres), tv_tab.php (mel_tv_fold_saved). PHP 5.3.6, firmware API only. Types in the PHPDoc
 // (MelFoldGroup and others): phpstan-types.neon of the repository. Loaded lazily by view_folders.php (the one entry of its callers,

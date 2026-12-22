@@ -1,7 +1,7 @@
 <?php
 // The settings page (cgi/settings.php): the rows of the catalog for its screen #rows.
-// Runs the client of the plugin (catalog.php) with what it takes of main.php, which
-// needs the firmware. Loaded only for this request (and for the start rows after a
+// Runs the client of the plugin (catalog.php) with what it takes of main.php, settings_files.php
+// and http_client.php, which need the firmware. Loaded only for this request (and for the start rows after a
 // save, mel_cgi_cat_same). Only reads the cache: the
 // manifest older than MEL_CAT_MANIFEST_FRESH is asked again and not kept (mel_cat_cache_dir).
 
@@ -21,7 +21,7 @@ function mel_log($msg)
     mel_cgi_log($msg);
 }
 
-// As mel_http_get of main.php ("curl <errno>:" as there, so catalog.php tells a timeout),
+// As mel_http_get of http_client.php ("curl <errno>:" as there, so catalog.php tells a timeout),
 // for the log only the number of a curl error.
 function mel_http_get($url, &$err, $connect, $total, $max, &$connected = null)
 {

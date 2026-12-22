@@ -17,7 +17,8 @@
 // (mel_cp_best_tile, mel_cp_tile_map, mel_cp_badge), catalog.php (mel_cat_tile), view_catalog.php
 // (mel_catv_id_mode, mel_catv_row_defs, MEL_CATV_ROW_TILES, mel_catv_is_down), card_meta.php (mel_cm_id), view_card.php (mel_oc_pair_enter),
 // progress.php (mel_pg_tile_badge, mel_pg_index), cp_meta.php (mel_cpm_key), view_coll.php (mel_cv_open), parse.php
-// (mel_one_line), catalog_card.php (mel_card_open), main.php (MEL_DUNE_ID, mel_input). PHP 5.3.6, firmware API only.
+// (mel_one_line), catalog_card.php (mel_card_open), main.php (MEL_DUNE_ID), dialogs.php
+// (mel_input). PHP 5.3.6, firmware API only.
 // Types in the PHPDoc: phpstan-types.neon of the repository.
 
 // The rid of the row: its tiles are "disk:<movie_id>".

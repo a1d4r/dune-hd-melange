@@ -1,9 +1,9 @@
 <?php
 // Client of the catalog: rows of the shared AIOMetadata instance (Stremio addon
 // protocol), its search, a cache on the device and the last good copy on a
-// failure. Data only, no screens. Needs parse.php and main.php (mel_http_get, mel_http_get_many,
-// mel_log, mel_write_file, mel_data_dir), on the settings page cgi/lib/rows.php; a listing of php_server
-// hidden_titles.php too (mel_ht_now, mel_ht_off: the filter of mel_cat_take).
+// failure. Data only, no screens. Needs parse.php, http_client.php (mel_http_get, mel_http_get_many), main.php
+// (mel_log) and settings_files.php (mel_write_file, mel_data_dir), on the settings page cgi/lib/rows.php; a listing
+// of php_server hidden_titles.php too (mel_ht_now, mel_ht_off: the filter of mel_cat_take).
 // Types in the PHPDoc (MelCatRow and others): phpstan-types.neon of the repository.
 
 define('MEL_CAT_BASE', 'https://aiometadata.kompotik.com/stremio/');
@@ -156,8 +156,8 @@ function mel_cat_get($path, $what, $field, $limit = 0, $one = false, $max = MEL_
 }
 
 // One GET $q (array(URL, connect, total, max), as a request of mel_http_get_many) by mel_http_get -> array(HTTP code,
-// body, err, connected, s it took), as a reply of mel_http_get_many. Here, not in main.php: the settings page
-// (cgi/lib/rows.php) has its own mel_http_get and no main.php.
+// body, err, connected, s it took), as a reply of mel_http_get_many. Here, not in http_client.php: the settings page
+// (cgi/lib/rows.php) has its own mel_http_get and no http_client.php.
 /**
  * @param array{string, float|int, float|int, int} $q
  * @return array{int, string, string, bool, float}

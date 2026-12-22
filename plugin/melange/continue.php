@@ -3,8 +3,9 @@
 // history of Melange begun and not watched, a series at its next episode, of the state of the history (progress.php)
 // with no request; its tiles by movie_id, ENTER the own card (the pair of links.php, asked once when none).
 // The keys of the translations of it are "cp_..." (catalog progress); "cp" in the names of its code is "Continue".
-// Needs progress.php, links.php, history.php, main.php (mel_tr, mel_log, mel_error, mel_data_dir, mel_file_sig,
-// mel_write_file, MEL_SUP_ID), catalog.php (mel_cat_tile, mel_cat_row_state), catalog_card.php (mel_card_open,
+// Needs progress.php, links.php, history.php, main.php (mel_log, MEL_SUP_ID), common.php (mel_tr), dialogs.php
+// (mel_error), settings_files.php (mel_data_dir, mel_file_sig, mel_write_file), catalog.php (mel_cat_tile,
+// mel_cat_row_state), catalog_card.php (mel_card_open,
 // mel_card_id, mel_card_local_imdb), card_meta.php (mel_cm_id, mel_cm_get), view_card_series.php (mel_cm_eps_before),
 // view_catalog.php (mel_catv_*), view_card.php (mel_oc_pair_enter), cp_meta.php (mel_cpm_tile, MelCpm), view_my_list.php
 // (mel_ml_changed), library.php (mel_lib_has_bd_url, mel_lib_tile_start), disk_row.php (mel_disk_mid_of,

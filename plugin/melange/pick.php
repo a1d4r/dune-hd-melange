@@ -2,7 +2,8 @@
 // The data of the screen "Что посмотреть" (a filter of the catalog on the server, the service custom.pick of
 // AIOMetadata): the tables of its fields, the state of the filter (MelPickState), the file data_dir/pick.json of the
 // last choice, the type on the way in, the change of type, the reset, the blob of the address, the row of a blob and the
-// listing of the screen (one in MelCat::$lists). No screen here. Needs main.php (mel_data_dir, mel_write_file, mel_log),
+// listing of the screen (one in MelCat::$lists). No screen here. Needs settings_files.php (mel_data_dir,
+// mel_write_file), main.php (mel_log),
 // catalog.php and view_catalog.php (mel_cat_more, MelCat), links_bg.php (the start of php-cgi: mel_pg_bg_can,
 // mel_pg_bg_exec, mel_tmp_dir, mel_pg_bg_out_tail). PHP 5.3.6, firmware API only. Types in the PHPDoc:
 // phpstan-types.neon of the repository.
