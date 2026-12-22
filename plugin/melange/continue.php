@@ -7,7 +7,7 @@
 // (mel_error), settings_files.php (mel_data_dir, mel_file_sig, mel_write_file), catalog.php (mel_cat_tile,
 // mel_cat_row_state), catalog_card.php (mel_card_open,
 // mel_card_id, mel_card_local_imdb), card_meta.php (mel_cm_id, mel_cm_get), view_card_series.php (mel_cm_eps_before),
-// view_catalog.php (mel_catv_*), view_card.php (mel_oc_pair_enter), cp_meta.php (mel_cpm_tile, MelCpm), view_my_list.php
+// view_catalog.php (mel_catv_*), view_card.php (mel_oc_pair_enter, mel_oc_tile_anew), cp_meta.php (mel_cpm_tile, MelCpm), view_my_list.php
 // (mel_ml_changed), library.php (mel_lib_has_bd_url, mel_lib_tile_start), disk_row.php (mel_disk_mid_of,
 // mel_disk_no_ids).
 // PHP 5.3.6, firmware API only. Types in the PHPDoc: phpstan-types.neon of the repository.
@@ -634,8 +634,8 @@ function mel_cp_unhide_act($from)
 // mel_cm_eps_before; its episodes to the pair, mel_pg_link_meta: the dates of those not out) with the uids of the records of our releases of them (mel_wh_mark_ids), as "Отметить предыдущие"
 // of the own card; a tile of the row (or of the row "На диске", mel_catv_card_mid) with no pair ("dune:<movie_id>")
 // gets it first (mel_pg_link_now, as ENTER), its tile then of mel_catv_tile; a
-// series off - movie_ids and every uid of the card marked (mel_wh_marked_of: no request, no meta). post_action:
-// mel_ml_changed. No card, no pair, no meta: the message cp_err_mark (the reason in the log); the Dune knows no IMDb and
+// series off - movie_ids and every uid of the card marked (mel_wh_marked_of: no request, no meta). post_action: the own
+// cards and the pages of persons under this screen anew (mel_oc_tile_anew), then mel_ml_changed. No card, no pair, no meta: the message cp_err_mark (the reason in the log); the Dune knows no IMDb and
 // no TMDB of it (a pair none): err_no_imdb, as ENTER.
 /**
  * @param stdClass $in
@@ -681,5 +681,6 @@ function mel_cp_mark($in)
     else if ($w === 'off')
         $ids = mel_wh_movie_off_ids($mid);
     mel_log("continue: mark $w of $mid ({$t['type']}): " . count($ids) . ' uids');
-    return mel_pg_mark_act($ids, array($mid), $w === 'on', mel_ml_changed($from, null, "a mark $w"));
+    return mel_pg_mark_act($ids, array($mid), $w === 'on',
+        mel_oc_tile_anew($t, $mid, mel_ml_changed($from, null, "a mark $w")));
 }

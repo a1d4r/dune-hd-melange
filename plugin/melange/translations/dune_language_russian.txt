@@ -456,6 +456,7 @@ ml_import_none = В «Избранном» Дюны нет нового
 ml_import_skip = Не удалось добавить %d: нет связи с сервером или у фильма нет IMDb
 cat_title = Каталог
 cat_more = Показать все
+cat_year_on = с {year}
 cat_len_h = {n} ч
 cat_len_m = {n} мин
 cat_rate_imdb = IMDb

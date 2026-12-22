@@ -855,9 +855,10 @@ function mel_cat_rel_tmdb($t)
 // a path, ending in a file of TMDB, PNG or SVG (the server takes an SVG as its PNG of TMDB); else none
 // ('', ''): another language, null, not of TMDB. originalLanguage: mel_cat_orig_lang. seasons: of our patch too,
 // app_extras.seasons - the seasons out of a series built by TMDB (numbered over 0, an episode out in each); 0 for none
-// (a series not of TMDB, a movie, a page of before it) and for a value not a whole number 1..999.
-// Run again on what the cache holds (age, cast, seasons: its own keys; a copy of before them: '', none and 0): the
-// same result.
+// (a series not of TMDB, a movie, a page of before it) and for a value not a whole number 1..999. status:
+// mel_cat_status.
+// Run again on what the cache holds (age, cast, seasons, status: its own keys; a copy of before them: '', none, 0 and
+// ''): the same result.
 /**
  * @param mixed $m
  * @param string $row_type
@@ -927,7 +928,21 @@ function mel_cat_tile($m, $row_type)
         'englishTitle' => mel_cut(mel_one_line(mel_str($m, 'englishTitle')), MEL_CAT_NAME_MAX),
         'kpRating' => $kp, 'kpVotes' => $votes, 'kpId' => preg_match('/^[1-9][0-9]{0,9}$/D', $kp_id) ? $kp_id : '',
         'logo' => $ru ? $logo : '', 'logoLang' => $ru ? 'ru' : '', 'originalLanguage' => mel_cat_orig_lang($m),
-        'seasons' => is_int($seasons) && $seasons > 0 && $seasons <= 999 ? $seasons : 0);
+        'seasons' => is_int($seasons) && $seasons > 0 && $seasons <= 999 ? $seasons : 0, 'status' => mel_cat_status($m));
+}
+
+// The status of title $m of the server (a tile, a meta; a tile of the cache: as it is): on (Returning Series of TMDB,
+// Continuing of TVDB, Currently Airing of MyAnimeList), ended (Ended, Finished Airing), '' for another (Canceled) or none.
+/**
+ * @param mixed $m
+ * @return string
+ */
+function mel_cat_status($m)
+{
+    static $of = array('Returning Series' => 'on', 'Continuing' => 'on', 'Currently Airing' => 'on', 'on' => 'on',
+        'Ended' => 'ended', 'Finished Airing' => 'ended', 'ended' => 'ended');
+    $s = mel_str($m, 'status');
+    return isset($of[$s]) ? $of[$s] : '';
 }
 
 // A rating of the US (G, PG-13, TV-MA...) on the Russian scale, by its stricter side: G, TV-Y, TV-G 0+; TV-Y7, PG,

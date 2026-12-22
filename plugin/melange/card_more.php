@@ -106,6 +106,18 @@ function mel_cm_more_set($kind, $key, $v)
         MelCmMore::$cache[$kind][$key]['v'] = $v;
 }
 
+// $kind $key kept (mel_cm_more_put) its ttl more from now, one past it too, in its place; none kept - nothing.
+/**
+ * @param string $kind
+ * @param string $key
+ * @return void
+ */
+function mel_cm_more_touch($kind, $key)
+{
+    if (isset(MelCmMore::$cache[$kind][$key]))
+        MelCmMore::$cache[$kind][$key]['t'] = time();
+}
+
 // An error of mel_cat_get -> what the screen can do: later (no reply in time or not now: timeout,
 // net, rate, server; ask again), none (there is none or it will not do: notfound, bad, big, http).
 /**

@@ -2230,7 +2230,8 @@ function mel_catv_genres($t)
 }
 
 // The parts of the facts of a tile, of the panel and the grid alike: the ratings as array(kind,
-// name, value) ("kp", "КП", "7.7"; "imdb", "IMDb", "7.3"), KP first; the rest: "Сериал" for a series, year, the
+// name, value) ("kp", "КП", "7.7"; "imdb", "IMDb", "7.3"), KP first; the rest: "Сериал" for a series, the year
+// ("с 1999" of a series still on, status of mel_cat_tile; owner 22.12.2026), the
 // seasons of a series (mel_catv_seasons), else the runtime (of an episode for a series: no word for it); the age ('' for
 // none); the year and that slot of the seasons or the runtime alone too (year, len: the line of facts of the block C1,
 // mel_catv_c1, and of a poster of the wall, mel_cv_cat_desc). Words of the server only, the empty ones left out.
@@ -2250,8 +2251,11 @@ function mel_catv_fact_parts($t, $lang)
     $len = mel_catv_seasons($t, $lang);
     if ($len === '')
         $len = mel_catv_runtime($t['runtime'], $lang);
-    $rest = array_filter(array($t['type'] === 'series' ? mel_tr($lang, 'cat_kind_series') : '', $t['year'], $len), 'strlen');
-    return array('rates' => $rates, 'rest' => array_values($rest), 'age' => $t['age'], 'year' => $t['year'], 'len' => $len);
+    $year = $t['year'];
+    if ($year !== '' && $t['type'] === 'series' && $t['status'] === 'on')
+        $year = str_replace('{year}', $year, mel_tr($lang, 'cat_year_on'));
+    $rest = array_filter(array($t['type'] === 'series' ? mel_tr($lang, 'cat_kind_series') : '', $year, $len), 'strlen');
+    return array('rates' => $rates, 'rest' => array_values($rest), 'age' => $t['age'], 'year' => $year, 'len' => $len);
 }
 
 // The data of the block C1 (MelKit::facts) of tile $t in language $lang - of the info panel, the own card and the head

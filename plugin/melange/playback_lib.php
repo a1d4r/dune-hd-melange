@@ -114,7 +114,7 @@ function mel_lib_play($mv, $go, $lang, $ep = null)
         preg_match('/^' . MEL_DUNE_ID . '$/D', $ep['y']);
     $season = $ids && $e > 0 && isset($seasons[$q]) && $e <= $seasons[$q] && $seasons[$q] <= MEL_EPISODES_MAX;
     // From MEL_FW_NEXT_URL_R the next season whole too, its lazy items linked as of the start one: the playlist goes on
-    // into it with the records. Over MEL_EPISODES_MAX - its E1 alone, as mel_play.
+    // into it with the records. That one only, not all after it as mel_play_others; over MEL_EPISODES_MAX - its E1 alone.
     $next = array();
     if ($season && isset($seasons[$q + 1]) && mel_fw_r() >= MEL_FW_NEXT_URL_R)
         $next[$q + 1] = array_fill_keys(range(1, $seasons[$q + 1]), '');
@@ -966,7 +966,7 @@ function mel_lib_next_ep($in)
 // The dialog over the stopped player when the next episode S$q E$e of the disk does not play ($why: none - no copy of
 // it on the disk, no - its file not there now, slow - the disk did not answer; owner 3 (a)): "Choose a release" (the
 // list of the episode, lib_next_pick) and "Stop", as "not in this release" (mel_next_missing); slow - "Retry" first
-// ($retry, the same lib_next, after the dialog closed: the player still waits for the URL; owner 21.11.2026). No IMDb
+// ($retry, the same lib_next, after the dialog closed; below MEL_FW_NEXT_URL_R the player still waits for the URL; owner 21.11.2026). No IMDb
 // nor TMDB (mel_rel_id): no "Choose a release" (no releases, mel_next_fetch). The title here: another one is one edit.
 /**
  * @param MelMovie $mv
@@ -988,9 +988,8 @@ function mel_lib_next_missing($mv, $q, $e, $why, $lang, $retry = null)
     if (mel_rel_id($mv) !== '')
         $buttons[mel_tr($lang, 'next_pick')] = mel_input('lib_next_pick', array('k' => $mv['dune_id'],
             's' => strval($q), 'e' => strval($e)));
-    $buttons[mel_tr($lang, 'next_stop')] = mel_input('next_stop');
-    return mel_dialog(mel_tr($lang, $why === 'slow' ? 'lib_next_slow' : 'lib_next_no_disk', mel_se($q, $e)), array(),
-        $buttons);
+    return mel_next_dialog($lang, mel_tr($lang, $why === 'slow' ? 'lib_next_slow' : 'lib_next_no_disk', mel_se($q, $e)),
+        array(), $buttons);
 }
 
 // lib_next_pick ("Choose a release" of mel_lib_next_missing): the list of the episode of the main profile (a record of

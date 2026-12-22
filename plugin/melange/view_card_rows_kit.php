@@ -8,7 +8,7 @@
 // places of the kit only (MelKit): the old width model is not of this file.
 // Needs view_card.php (the card, its layout and place), view_card_rows.php (the items, the titles of the rows, the
 // strip in focus), view_card_kit.php, view_catalog.php, view_catalog_info.php (mel_catv_c1_places), library.php,
-// kit.php. The page of a person takes its strips, their cells and steps, the stack of its shelves (mel_oc_stack) and
+// progress.php (mel_pg_tile_badge, mel_pg_marks), kit.php. The page of a person takes its strips, their cells and steps, the stack of its shelves (mel_oc_stack) and
 // the pairs of its head (mel_oc_pairs; view_person.php).
 // PHP 5.3.6, firmware API only. Types in the PHPDoc: phpstan-types.neon of the repository.
 
@@ -91,7 +91,7 @@ function mel_oc_off_sure($s, $k, $pos)
 
 // The cells $lo..$hi of the row of strip $s of card $c (index => item): a person (MelKit::person: the photo, else the initials, the
 // name, the role), a stub of the row "w" (the poster of the shell), a poster (MelKit::poster_cell: the poster of the
-// catalog, its IMDb rating with "Рейтинг IMDb на постерах" on, the disk with a copy on the disk; the title of the card
+// catalog, its IMDb rating with "Рейтинг IMDb на постерах" on, the disk with a copy on the disk, the marks of the history; the title of the card
 // shaded, «Этот фильм» («Этот сериал» of a series); its title lit - text 1 - on cell $k with the focus on the row, $on).
 /**
  * @param MelOcCard $c
@@ -125,7 +125,8 @@ function mel_oc_row_cells($c, $s, $lo, $hi, $k, $on)
 }
 
 // The cell of the poster of tile $t (MelKit::poster_cell, a row of the card, a shelf of the page of a person): the
-// poster of the catalog, its IMDb rating with "Рейтинг IMDb на постерах" on, the disk with a copy on the disk, its title
+// poster of the catalog, its IMDb rating with "Рейтинг IMDb на постерах" on, the disk with a copy on the disk, the marks
+// of the history of its card (mel_pg_tile_badge, as on the wall of «Что посмотреть»; owner 22.12.2026), its title
 // (lit with $lit), its year; $more over those (mark, year).
 /**
  * @param MelCatTile $t
@@ -137,7 +138,7 @@ function mel_oc_poster_cell($t, $lit, $more = array())
 {
     return MelKit::poster_cell($more + array('img' => mel_catv_poster($t), 'disk' => mel_lib_tile_has($t),
         'rating' => Mel::$settings['cat_rating'] ? mel_catv_rate_text($t['imdbRating']) : '', 'title' => mel_clean($t['name']),
-        'year' => $t['year'], 'lit' => $lit));
+        'year' => $t['year'], 'lit' => $lit, 'marks' => mel_pg_marks(mel_pg_tile_badge($t))));
 }
 
 // The head of a row over its strip (MelKit::row_head of the columns 1-12, no hint), built once with a title of one

@@ -456,6 +456,7 @@ ml_import_none = Nothing new in Dune Favorites
 ml_import_skip = Couldn't add %d: no connection, or the movie has no IMDb ID
 cat_title = Catalog
 cat_more = Show all
+cat_year_on = since {year}
 cat_len_h = {n}h
 cat_len_m = {n}m
 cat_rate_imdb = IMDb

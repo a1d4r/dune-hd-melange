@@ -386,8 +386,8 @@ function mel_cm_same($m, $id)
 }
 
 // The meta $m of a title of $type asked as $id -> what the card shows (MelCardMeta). imdb: $id,
-// or for tmdb:<n> the IMDb of the meta ('' for none). status: on (Returning Series), ended (Ended),
-// '' for another. released: "Y-m-d" (UTC). original: originalTitle. tile: the meta as a tile of the
+// or for tmdb:<n> the IMDb of the meta ('' for none). status: on, ended, '' for
+// another (mel_cat_status). released: "Y-m-d" (UTC). original: originalTitle. tile: the meta as a tile of the
 // catalog (mel_cat_tile), the card of a title no row keeps (php_server restarted); null without a
 // name. collection: the franchise of a movie (belongsToCollection: tmdb.collection.<n>, its name),
 // id '' for none. anime: the franchise of an anime, a series or a movie (animeFranchise: the tt to ask its row by - not
@@ -421,7 +421,6 @@ function mel_cm_parse($m, $type, $id, $now, $ep_max = MEL_CM_EP_DESC_MAX)
     $countries = mel_arr($m, 'countries');
     if (!$countries)
         $countries = explode(',', mel_str($m, 'country'));
-    $status = mel_str($m, 'status');
     list(, $released) = mel_cm_time(mel_str($m, 'released'));
     $people = mel_cm_people($m);
     $coll = mel_arr($m, 'belongsToCollection');
@@ -440,7 +439,7 @@ function mel_cm_parse($m, $type, $id, $now, $ep_max = MEL_CM_EP_DESC_MAX)
         'tagline' => mel_cut(mel_one_line(mel_str($m, 'tagline')), MEL_CM_TAGLINE_MAX), 'released' => $released,
         'studios' => mel_cm_names(mel_arr($m, 'studios'), MEL_CM_LIST_MAX),
         'networks' => mel_cm_names(mel_arr($m, 'networks'), MEL_CM_LIST_MAX),
-        'status' => $status === 'Returning Series' ? 'on' : ($status === 'Ended' ? 'ended' : ''),
+        'status' => mel_cat_status($m),
         'countries' => mel_cm_names($countries, MEL_CARD_COUNTRIES_MAX), 'cast' => $people['cast'],
         'directors' => $people['directors'], 'writers' => $people['writers'], 'creators' => $people['creators'],
         'collection' => $coll, 'anime' => $af, 'seasons' => $eps['seasons'], 'season_numbers' => $eps['season_numbers'],
