@@ -2,7 +2,7 @@
 
 **English version**
 
-## Unreleased
+## 0.86.0 — 23.12.2026
 - **New search screen.** Search in the catalog used to open a window and now has its own screen, with the query line at the top, a keyboard under it and the "Movies" and "Series" rows below. Posters appear as you type, from the second letter, and you no longer confirm the title. The digits are in a row above the letters, and "ABC" switches the keyboard to Latin letters.
 - When you open search, "Recent queries" under the keyboard shows up to three past queries, and ENTER on one repeats the search. A query is saved when you open a card right from the search screen. To clear the list, press POP UP on a query and choose "Clear recent".
 - On firmware r25, one press of the microphone button starts voice input from anywhere on the search screen, and ENTER on the query line does the same. When the posters appear, the focus moves to the first one by itself. On r24 and older, the microphone button on this screen opens the "Search" window; press it again there to speak.
@@ -583,7 +583,7 @@ First public release. What it does:
 
 **Russian version**
 
-## Не выпущено
+## 0.86.0 — 23.12.2026
 - **Новый экран поиска.** Раньше поиск в каталоге открывался в окне, теперь у него свой экран: сверху строка запроса, под ней клавиатура, ниже ряды «Фильмы» и «Сериалы». Постеры появляются по ходу набора, со второй буквы, подтверждать название больше не нужно. Над буквами есть ряд цифр, а клавиша «ABC» переключает клавиатуру на латиницу.
 - При открытии поиска под клавиатурой видны «Недавние запросы», до трёх, и ENTER на запросе повторяет поиск. Запрос сохраняется, когда вы открываете карточку прямо с экрана поиска. Чтобы очистить список, нажмите POP UP на запросе и выберите «Очистить недавние».
 - На прошивке r25 кнопка с микрофоном включает голосовой ввод одним нажатием с любого места экрана поиска. То же делает ENTER на строке запроса. Когда появятся постеры, рамка сама перейдёт на первый. На r24 и более старых кнопка с микрофоном на этом экране открывает окно «Поиск»; чтобы говорить, нажмите её там ещё раз.
