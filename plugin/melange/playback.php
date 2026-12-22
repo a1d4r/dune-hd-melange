@@ -2198,14 +2198,15 @@ define('MEL_NEXT_AFTER_FETCH', 7);
 // The streams of a lazy episode and the release in them -> array(mel_next_fetch,
 // mel_release_pick or null on an error, no such release). Add-ons failed in the
 // reply and it has no such release: one more request at once (their outage may be
-// over), if the operation has the time for it.
+// over), if the operation has the time for it. Last: whether the reply is that of
+// the second request - the add-ons failed in the first one.
 /**
  * @param string $key
  * @param int $s
  * @param int $e
  * @param string $hash
  * @param string $mode
- * @return array{0: array{error: string, detail: string, lang: string, errors: MelErrors}|array{lang: string, st: MelState, errors: MelErrors}, 1: array{deb: int, p2p: int, ts: int, rows: int, cached: int}|null, 2: bool}
+ * @return array{0: array{error: string, detail: string, lang: string, errors: MelErrors}|array{lang: string, st: MelState, errors: MelErrors}, 1: array{deb: int, p2p: int, ts: int, rows: int, cached: int}|null, 2: bool, 3: bool}
  */
 function mel_next_fetch_retry($key, $s, $e, $hash, $mode)
 {
@@ -2223,7 +2224,7 @@ function mel_next_fetch_retry($key, $s, $e, $hash, $mode)
         }
         $none = $pick ? $pick[$mode === 'ts' ? 'ts' : 'deb'] < 0 : $res['error'] === 'err_no_streams';
         if (!$first || !$none || !$errors['lines'] || !mel_op_total($retry, $retry, "next: $ep: retry"))
-            return array($res, $pick, $none);
+            return array($res, $pick, $none, !$first);
         mel_log("next: $ep: the release not found, " . mel_errors_total($errors) . ' reasons, one more request');
         // Not two replies in the memory.
         unset($res, $pick);
@@ -2277,13 +2278,16 @@ function mel_next($in)
         mel_log("next: $ep: the map of the last start, no request");
         return mel_ts_open($st, 0, 0, Mel::$playing ? Mel::$playing['from'] : '', null, '1');
     }
-    list($res, $pick, $none) = mel_next_fetch_retry($key, $s, $e, $hash, $mode);
+    list($res, $pick, $none, $again) = mel_next_fetch_retry($key, $s, $e, $hash, $mode);
     $errors = $res['errors'];
     if (isset($res['error']))
     {
         // The error form: PHPStan widens the union of the two forms.
         /** @var array{error: string, detail: string, lang: string, errors: MelErrors} $res */
         $lang = $res['lang'] !== '' ? $res['lang'] : $lang;
+        // No streams and no error of an add-on in the second reply: they answered, no second failure.
+        if ($again && $res['error'] !== 'err_list_expired' && ($res['error'] !== 'err_no_streams' || $errors['lines']))
+            return mel_next_twice($lang, $p, $res);
         return mel_next_failed($lang, mel_se($s, $e), mel_reply_key($res),
             $res['detail'], mel_errors_labels($lang, $errors));
     }
@@ -2331,6 +2335,46 @@ function mel_next($in)
     return mel_next_missing($st, $hash, $errors);
 }
 
+// Input next_pick ("Choose a release") of episode S$s E$e of card $key, release $hash; $rid: of its list kept in
+// Mel::$next, '' none - mel_next_pick asks for it.
+/**
+ * @param string $key
+ * @param int $s
+ * @param int $e
+ * @param string $hash
+ * @param string $rid
+ * @return MelAction
+ */
+function mel_next_pick_act($key, $s, $e, $hash, $rid = '')
+{
+    return mel_input('next_pick', array('k' => $key, 's' => strval($s), 'e' => strval($e), 'h' => $hash) +
+        ($rid !== '' ? array('rid' => $rid) : array()) + array('p' => Mel::$settings['prof']));
+}
+
+// The dialog of a lazy episode $p (mel_next_params) when the add-ons failed in the first reply and the second request
+// failed too, $res (mel_next_fetch): the title of mel_next_missing with errors, the reason of $res; "Choose a release" -
+// a new request of its list (no reply is kept) - and "Stop".
+/**
+ * @param string $lang
+ * @param array{string, int, int, string} $p
+ * @param array{error: string, detail: string, lang: string, errors: MelErrors} $res
+ * @return MelAction
+ */
+function mel_next_twice($lang, $p, $res)
+{
+    list($key, $s, $e, $hash) = $p;
+    Mel::$next = null;
+    mel_log(sprintf('next: -> dialog: S%02dE%02d: the add-ons failed, then %s', $s, $e, $res['error']) .
+        ($res['detail'] !== '' ? " ({$res['detail']})" : ''));
+    // Errors of the add-ons again: the title says so, their lines follow.
+    $lines = $res['error'] === 'err_no_streams' ? array() :
+        array_merge(mel_dialog_lines(mel_tr($lang, $res['error'])), mel_dialog_lines($res['detail']));
+    return mel_dialog(mel_tr($lang, 'next_sources_failed', mel_se($s, $e)),
+        array_merge($lines, mel_errors_labels($lang, $res['errors'])), array(
+            mel_tr($lang, 'next_pick') => mel_next_pick_act($key, $s, $e, $hash),
+            mel_tr($lang, 'next_stop') => mel_input('next_stop')));
+}
+
 // The dialog "S2 E3 is not in this release" over the stopped player of a lazy
 // episode of list state $st: "Choose a release" (its list; a state of one row,
 // mel_ts_pack_state, is no list: mel_next_pick asks for it) and "Stop".
@@ -2353,8 +2397,7 @@ function mel_next_missing($st, $hash, $errors, $files = false)
     $se = mel_se($st['s'], $st['e']);
     $title = $errors['lines'] ? mel_tr($lang, 'next_sources_failed', $se) : mel_tr($lang, 'next_no_episode', $se);
     $buttons = array(
-        mel_tr($lang, 'next_pick') => mel_input('next_pick', array('k' => $st['movie']['dune_id'], 's' => strval($st['s']),
-            'e' => strval($st['e']), 'h' => $hash, 'rid' => $st['rid'], 'p' => Mel::$settings['prof'])));
+        mel_tr($lang, 'next_pick') => mel_next_pick_act($st['movie']['dune_id'], $st['s'], $st['e'], $hash, $st['rid']));
     if ($files)
         $buttons[mel_tr($lang, 'next_files')] = mel_input('next_files', array('h' => $hash));
     $buttons[mel_tr($lang, 'next_stop')] = mel_input('next_stop');
