@@ -25,10 +25,10 @@ parameters:
         MelCatRows: 'array{rows: list<MelCatRow>, stale: bool, err: string}'
         # The copy of a page in the cache (mel_cat_page_cached, catalog.php).
         MelCatCached: 'array{t: int, n: int, data: list<MelCatTile>}'
-        # A listing on the screen, tiles by their id (mel_catv_list, view_catalog.php); restored: of a copy, not in memory before (mel_catv_list_restore); filled: the titles of short tiles of the search screen completed by their meta (mel_srch_meta_fill, search_bg.php).
-        MelCatList: 'array{st: MelCatState, tiles: array<int|string, MelCatTile>, stale: bool, restored?: bool, filled?: array<string, bool>}'
+        # A listing on the screen, tiles by their id (mel_catv_list, view_catalog.php); restored: of a copy, not in memory before (mel_catv_list_restore).
+        MelCatList: 'array{st: MelCatState, tiles: array<int|string, MelCatTile>, stale: bool, restored?: bool}'
         # The state of a search screen (MelSrch::$screens, view_search.php: what each field is, the comment there).
-        MelSrchScreen: 'array{q: string, layout: string, view: int, sid: string, searched: string, rev: int, jump: string, t_last: float, focus: string, guard: string, streak: int, idle: bool, job: int, job_q: string, job_kind: string, shown: string, rows_q: string, rekeyed: bool, note: string, recent: list<string>, t_q: float, t_sug: float, typed: bool, focus_rows: list<string>, to_rows: bool, t_say: float, short: array<string, bool>}'
+        MelSrchScreen: 'array{q: string, layout: string, view: int, sid: string, searched: string, rev: int, jump: string, t_last: float, focus: string, guard: string, streak: int, idle: bool, job: int, job_q: string, job_kind: string, shown: string, rows_q: string, note: string, recent: list<string>, t_q: float, t_sug: float, typed: bool, focus_rows: list<string>, to_rows: bool, t_say: float, short: array<string, MelCatTile>}'
         # An answer of the suggestions of a type (mel_srch_sug_parse, search_bg.php): why it failed ('' none), its tiles, partial (shown, not cached).
         MelSrchSug: 'array{err: string, tiles: list<MelCatTile>, partial: bool}'
         # A server of "Download to server" (mel_server_conf, common.php).

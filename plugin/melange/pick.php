@@ -685,28 +685,7 @@ function mel_pick_bg_check($rid)
     return false;
 }
 
-// The reply in file $file of a job (mel_net_get_file), the file out -> array(HTTP code, body, err, connected, s) as a
-// reply of mel_http_get_req; null not read (too big, no line of the reply).
-/**
- * @param string $file
- * @return array{int, string, string, bool, float}|null
- */
-function mel_pick_bg_reply($file)
-{
-    $size = intval(filesize($file));
-    $raw = $size > 0 && $size <= MEL_PICK_BG_RES_MAX ? strval(file_get_contents($file)) : '';
-    unlink($file);
-    $nl = strpos($raw, "\n");
-    $h = $nl !== false ? json_decode(substr($raw, 0, $nl), true) : null;
-    if (!is_array($h) || !isset($h['v'], $h['code'], $h['err'], $h['connected'], $h['s']) || $h['v'] !== 2 ||
-        !is_int($h['code']) || !is_string($h['err']))
-        return null;
-    $body = strval(substr($raw, $nl + 1));
-    unset($raw);
-    return array($h['code'], $body, $h['err'], (bool) $h['connected'], floatval($h['s']));
-}
-
-// The page of reply $reply of path $path (mel_pick_bg_reply) into listing $rid, as a page of mel_pick_load: mel_cat_more
+// The page of reply $reply of path $path (mel_net_read_file) into listing $rid, as a page of mel_pick_load: mel_cat_more
 // with the reply ready (no request; the cache, the filter of the hidden, the end as of any page; $pages: as there, the
 // pages the filter may take all of yet). A line of the log of the blob, no titles. -> n: the new tiles; err: of
 // mel_cat_more, MEL_CAT_WAIT - no tile of the page, the next one not asked; cut: the filter took all of the new ones of
@@ -778,7 +757,7 @@ function mel_pick_bg_poll($rid)
         return array('died', 0, '');
     }
     MelPickBg::$job = null;
-    $reply = mel_pick_bg_reply($job['file']);
+    $reply = mel_net_read_file($job['file'], MEL_PICK_BG_RES_MAX);
     $err = $reply === null ? 'bad' : ($reply[2] !== '' ? $reply[2] : ($reply[0] !== 200 ? "HTTP {$reply[0]}" : ''));
     if ($reply === null || $err !== '')
     {

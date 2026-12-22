@@ -1,6 +1,6 @@
 <?php
 // The meta of the title under the focus of the search screen in a process of its own: php-cgi of the firmware
-// (`php-cgi -q -c bg bg/meta_get.php`), started by php_server (mel_srch_meta_start, search_bg.php) with the request in
+// (`php-cgi -q -c bg bg/meta_get.php`), started by php_server (mel_srch_meta_start, search_meta.php) with the request in
 // the environment (MEL_BG_URL, MEL_BG_CONNECT, MEL_BG_TOTAL, MEL_BG_MAX: as mel_cat_req; MEL_BG_NODES: the objects and
 // lists of a reply decoded at most, MEL_CAT_MAX_NODES) and the file of its reply (MEL_BG_RES, in tmp_dir; MEL_BG_NICE 1:
 // nice in the command): one GET, mel_net_get_reply of net.php. The meta of a series may take megabytes, its episodes

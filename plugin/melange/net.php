@@ -1256,7 +1256,7 @@ function mel_net_get_file($url, $connect, $total, $max, $path)
 }
 
 // The reply $r (as of mel_net_get_reply) to file $path, in the form of mel_net_get_file (bg/meta_get.php too, its body
-// made short; read by mel_pick_bg_reply of pick.php). -> written.
+// made short; read by mel_net_read_file). -> written.
 /**
  * @param array{int, string, string, bool, float} $r
  * @param string $path
@@ -1271,4 +1271,26 @@ function mel_net_put_file($r, $path)
     if (!$ok && is_file("$path.part"))
         unlink("$path.part");
     return $ok;
+}
+
+// The reply in file $file (mel_net_put_file) of $max bytes at most, the file out -> array(HTTP code, body, err,
+// connected, s) as a reply of mel_http_get_req; null not read (too big, no line of the reply).
+/**
+ * @param string $file
+ * @param int $max
+ * @return array{int, string, string, bool, float}|null
+ */
+function mel_net_read_file($file, $max)
+{
+    $size = intval(filesize($file));
+    $raw = $size > 0 && $size <= $max ? strval(file_get_contents($file)) : '';
+    unlink($file);
+    $nl = strpos($raw, "\n");
+    $h = $nl !== false ? json_decode(substr($raw, 0, $nl), true) : null;
+    if (!is_array($h) || !isset($h['v'], $h['code'], $h['err'], $h['connected'], $h['s']) || $h['v'] !== 2 ||
+        !is_int($h['code']) || !is_string($h['err']))
+        return null;
+    $body = strval(substr($raw, $nl + 1));
+    unset($raw);
+    return array($h['code'], $body, $h['err'], (bool) $h['connected'], floatval($h['s']));
 }

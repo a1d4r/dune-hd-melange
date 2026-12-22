@@ -17,8 +17,8 @@
 //   cgi/settings.php, cgi/lib/;
 // - the UI kit: kit*, font_w, gcomps, dialogs, fmt;
 // - the platform: this file, mel_class, common, mask, net, http_client, deep_link, platform.
-// In the background (php-cgi): bg/lib_map.php (links_bg.php), bg/pick_get.php (pick.php), bg/search_get.php,
-// bg/meta_get.php (search_bg.php).
+// In the background (php-cgi): bg/lib_map.php (links_bg.php), bg/pick_get.php (pick.php), bg/search_get.php
+// (search_bg.php), bg/meta_get.php (search_meta.php).
 
 // MEL_VERSION and the rules for the addresses: shared with the settings page.
 require_once dirname(__FILE__) . '/common.php';
