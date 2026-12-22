@@ -1617,7 +1617,9 @@ function mel_ts_open($st, $i, $pos, $from, $scr = null, $l = '0', $alive = false
     $kit = $scr !== null && !$lazy ? mel_ts_wait_kit($scr, $st, $i, $p, $j) : null;
     if ($kit)
         return $kit;
-    return mel_shell_wait_open($lang, mel_ts_wait_defs($st, $r, 0, $j, $lazy, $p['b'] !== ''), mel_ts_wait_acts($p));
+    $acts = mel_ts_wait_acts($p);
+    return mel_shell_wait_open($lang, mel_ts_wait_defs($st, $r, 0, $j, $lazy, $p['b'] !== ''), $acts, 'ts_wait',
+        MEL_TS_TICK_MS, isset($acts[GUI_EVENT_KEY_RETURN]));
 }
 
 // The wait of a start through TorrServer of row $i of list $st as the wait window of ours (mel_wait_open, kit_dlg.php;
@@ -1764,13 +1766,15 @@ function mel_shell_wait_again($defs, $acts, $ms = MEL_TS_TICK_MS)
                     ResetControlsActionData::post_action => null))));
 }
 
+// Actions of the waiting dialog of params $p: the timer - the tick; of a lazy episode (l 1) RETURN - its «Отмена»
+// (mel_stop_return).
 /**
  * @param array<string, string> $p
  * @return array<string, MelAction>
  */
 function mel_ts_wait_acts($p)
 {
-    return array(GUI_EVENT_TIMER => mel_input('ts_tick', $p));
+    return array(GUI_EVENT_TIMER => mel_input('ts_tick', $p)) + ($p['l'] === '1' ? mel_stop_return() : array());
 }
 
 // stat_string of TorrServer -> the key of its words, as TorrServe says it.

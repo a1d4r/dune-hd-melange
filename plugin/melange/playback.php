@@ -1339,8 +1339,9 @@ function mel_finish_act($rid)
     return $a;
 }
 
-// "Stop" of a window of a lazy episode, input $in -> what runs after the stop: the finish of the list screen under the
-// window (its parent_media_url, the live list), as menu_playback_finish. From MEL_FW_NEXT_URL_R only: there the player
+// "Stop" (from MEL_FW_NEXT_URL_R RETURN too, mel_stop_return) of a window of a lazy episode, input $in -> what runs
+// after the stop: the finish of the list screen under the window (its parent_media_url, the live list), as
+// menu_playback_finish. From MEL_FW_NEXT_URL_R only: there the player
 // is stopped before the window (mel_lazy_url), no such event comes; one still on (the old way) - the shell sends none
 // after a stop with a post_action, so not twice. Another screen, an older firmware: null - the event is of the shell.
 /**

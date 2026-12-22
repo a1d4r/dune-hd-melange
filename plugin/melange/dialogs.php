@@ -98,6 +98,17 @@ function mel_stop_then($post)
             StopPlaybackActionData::post_action => $post));
 }
 
+// The actions of a window of a lazy episode for RETURN: "Stop" (next_stop), the window does not close by it. From
+// MEL_FW_NEXT_URL_R: the player is stopped before the window there (mel_lazy_url), closed by RETURN it would leave the
+// list under it as it was (mel_stop_finish). An older firmware: none, the shell closes it.
+/**
+ * @return array<string, MelAction>
+ */
+function mel_stop_return()
+{
+    return mel_fw_r() >= MEL_FW_NEXT_URL_R ? array(GUI_EVENT_KEY_RETURN => mel_input('next_stop')) : array();
+}
+
 // The screen replaced by the one of $media_url: "Back" does not grow; a new
 // media_url, so nothing cached of the old one is reused. $erase: screens
 // taken off the top of the path first (3: the shell's episodes and seasons
@@ -128,17 +139,24 @@ define('MEL_MSG_SEP', ' — ');
 
 // Dialog over the stopped player or a screen: text lines and buttons
 // (caption => action, named btn0, btn1, ...). A window of the shell everywhere (Mel::$dlg: no message said of it);
-// the message with Close that is the dialog of ours over a screen of ours: mel_msg.
+// the message with Close that is the dialog of ours over a screen of ours: mel_msg. With "Stop" of a lazy episode
+// (next_stop) RETURN is "Stop" too (mel_stop_return).
 function mel_dialog($title, $lines, $buttons)
 {
-    $defs = array();
+    $defs = $more = array();
     foreach ($lines as $l)
         $defs[] = mel_ctl('', GUI_CONTROL_LABEL, array(GuiLabelDef::caption => $l));
     $n = 0;
     foreach ($buttons as $cap => $act)
+    {
         $defs[] = mel_ctl('btn' . $n++, GUI_CONTROL_BUTTON, array(GuiButtonDef::caption => $cap,
             GuiButtonDef::width => 500, GuiButtonDef::push_action => $act));
-    $a = mel_dialog_act($title, $defs);
+        $ret = isset($act[GuiAction::params]['control_id']) && $act[GuiAction::params]['control_id'] === 'next_stop' ?
+            mel_stop_return() : array();
+        if ($ret)
+            $more = array(ShowDialogActionData::close_by_return => false, ShowDialogActionData::actions => $ret);
+    }
+    $a = mel_dialog_act($title, $defs, $more);
     Mel::$dlg = array('shell' => $a, 'desc' => null);
     return $a;
 }
