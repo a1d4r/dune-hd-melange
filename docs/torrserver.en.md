@@ -66,6 +66,7 @@ The row refreshes by itself a couple of seconds after the catalog opens or the n
 
 ## If it didn't work
 
+- The wrong episode played: press **POP UP** on the release in the release list, choose "Release files" and play the right file.
 - "On TorrServer" says "TorrServer is not responding": start TorrServer or fix the address in Melange settings → TorrServer ("Retry" and "Settings" are on the same screen).
 - After quick setup the Dune says "TorrServer does not answer": install and start TorrServe ([Quick start](start.en.md)).
 - "TorrServe Silo is not supported: install TorrServe MatriX": install TorrServe MatriX ([Quick start](start.en.md#manually)).

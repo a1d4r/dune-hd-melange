@@ -2024,7 +2024,7 @@ function mel_gc_scr_gone($rid, $control, $raw)
 function mel_gc_own()
 {
     return array('gc_move', 'gc_pick', 'gc_info', 'gc_menu', 'gc_flip', 'gc_sort', 'gc_refresh', 'gc_main', 'gc_src',
-        'gc_choose', 'gc_dl', 'gc_push', 'gc_ts', 'gc_via', 'gc_twin', 'gc_src_errs', 'gc_src_menu', 'gc_reopen', 'lp_move', 'lp_pick', 'lp_menu', 'lp_flt_menu', 'lp_flt_done', 'lp_fold',
+        'gc_choose', 'gc_dl', 'gc_push', 'gc_ts', 'gc_tsf', 'gc_via', 'gc_twin', 'gc_src_errs', 'gc_src_menu', 'gc_reopen', 'lp_move', 'lp_pick', 'lp_menu', 'lp_flt_menu', 'lp_flt_done', 'lp_fold',
         'lp_qsort', 'lp_flip', 'lp_choose', 'lp_refresh', 'lp_srcs_done', 'lp_wt_done', 'lp_push',
         'lp_dl', 'lp_reopen');
 }
@@ -2743,6 +2743,23 @@ function mel_gc_can_choose($st)
     return $st['e'] > 0 && $st['movie']['dune_id'] !== '' && empty($st['movie']['own_card']);
 }
 
+// Row $row of list $st plays through TorrServer on ENTER (a P2P stream: no URL, infoHash only): the rule of gc_pick
+// and of the "Release files" item of the panel. ENTER starts anew (mel_start_new forgets Mel::$via of "Via <service>"
+// before mel_play_pick): the panel counts the same way, a new start with no "Via" of the release. $r: the release the
+// row starts now (mel_play_pick), null - take it as the start does.
+/**
+ * @param MelState $st
+ * @param int $row
+ * @param MelRow|null $r
+ * @return bool
+ */
+function mel_gc_row_via_ts($st, $row, $r = null)
+{
+    if ($r === null)
+        $r = mel_play_pick($st, $st['rows'][$row], false, true);
+    return mel_is_p2p($r);
+}
+
 // The submenu "Сортировка" of the panel of list $st: the sorts in the order of the colour keys, each gc_sort as its key
 // (the sort of the list again: the other way round, said under the lines); the sort of the list picked, with its
 // direction (down by default, up reversed, as its tab).
@@ -2785,8 +2802,9 @@ function mel_gc_main_menu($st, $now)
 // The panel "Действия" of live list $st with the cursor on row $row of its rows (-1: the line of the group, no item of
 // a release), three groups:
 //   of the release under the cursor: with mel_gc_keys_in_menu "Сведения о раздаче" (as INFO); a row with infoHash, not
-//     with "no torrents": "Смотреть через TorrServer" (mel_ts_menu), "Открыть в приложении" (mel_download) and, with a
-//     server in the settings, "Скачать на сервер" (a submenu, mel_srv_panel); 'i' of those is the row;
+//     with "no torrents": "Смотреть через TorrServer" (mel_ts_menu), an episode whose row ENTER plays via TorrServer
+//     (P2P): "Файлы раздачи" (mel_ts_files_menu), "Открыть в приложении" (mel_download) and, with a server in the
+//     settings, "Скачать на сервер" (a submenu, mel_srv_panel); 'i' of those is the row;
 //   of the list: "Сортировка" (always; a submenu, mel_gc_sort_menu) and "Источник" (two ready profiles, of a card of
 //     no IMDb and no TMDB, mel_rel_id, those of Lampac; mel_src_item) with their value on the right, "Обновить
 //     список" (mel_refresh), an episode: "Выбрать серию" (mel_choose), copies of Real-Debrid and TorBox in the list:
@@ -2811,6 +2829,9 @@ function mel_gc_actions($st, $row)
     {
         $one[] = array('id' => 'ts', 'label' => mel_tr($lang, 'ts_menu'), 'icon' => 'k_icon_monitor-play',
             'act' => mel_gc_act('gc_ts', $rid, $i));
+        if ($st['e'] > 0 && mel_gc_row_via_ts($st, $row))
+            $one[] = array('id' => 'tsf', 'label' => mel_tr($lang, 'tsf_menu'), 'icon' => 'k_icon_folder',
+                'act' => mel_gc_act('gc_tsf', $rid, $i));
         $one[] = array('id' => 'app', 'label' => mel_tr($lang, 'dl_menu'), 'icon' => 'k_icon_external-link',
             'act' => mel_gc_act('gc_dl', $rid, $i));
         $srv = mel_srv_panel($st, $row);
@@ -2939,7 +2960,7 @@ function mel_gc_input($in)
         // that plays now (mel_play_pick: the main Debrid of the page may have changed since the list).
         $r = mel_play_pick($st, $st['rows'][$row], false);
         // A P2P stream (no URL, infoHash only): through TorrServer.
-        if (mel_is_p2p($r))
+        if (mel_gc_row_via_ts($st, $row, $r))
         {
             list($scr) = mel_gc_scr_live(Mel::$state, $raw);
             return mel_ts_open(Mel::$state, $row, mel_place($st, mel_row_rel($r)), $st['rid'], $scr);
