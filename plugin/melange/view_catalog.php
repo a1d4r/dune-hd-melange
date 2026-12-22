@@ -3136,8 +3136,8 @@ function mel_catv_search_drop($sid)
 }
 
 // The search screen "srch:<id>" over screen $from (view_search.php, mel_srch_open): an empty query, the search on the
-// tick. On the search screen itself (its microphone key, the microphone of the remote there: spec section 7) the
-// window "Search" of the shell with the query of that screen (mel_srch_voice_ask).
+// tick. On the search screen itself before r25 (the microphone of the remote there: spec section 7) the window "Search"
+// of the shell with the query of that screen (mel_srch_window_ask); from r25 its microphone is cat_srch_mic.
 /**
  * @param string $from
  * @return MelAction
@@ -3146,7 +3146,7 @@ function mel_catv_search_ask($from)
 {
     require_once dirname(__FILE__) . '/view_search.php';
     if (strpos($from, 'srch:') === 0)
-        return mel_srch_voice_ask($from);
+        return mel_srch_window_ask($from);
     return mel_srch_open();
 }
 
@@ -3164,7 +3164,8 @@ function mel_catv_input($in, $control)
     if ($control === 'cat_info')
         return mel_catv_info($in);
     // The controls of the search screen (all "cat_srch_*": the keys and the tick, "Clear recent", CLEAR of the remote,
-    // the window "Search" with its apply and the run after it), and POP UP (a chip of the recent queries has its own
+    // from r25 the microphone of the remote and the apply of the text field, before it the apply of the window "Search"
+    // and the run after it), and POP UP (a chip of the recent queries has its own
     // item in mel_srch_menu, the rest as before: mel_catv_menu).
     if (strpos($control, 'cat_srch_') === 0 || ($control === 'cat_menu' && strpos($from, 'srch:') === 0))
     {
