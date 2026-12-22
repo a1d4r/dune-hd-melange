@@ -1,7 +1,8 @@
 <?php
 // Shared by all of Melange in php_server: tmp_dir (mel_tmp_dir), a shell in the background (mel_sh_bounded,
 // mel_exec_env, mel_sh_bg), the language of the shell (mel_catv_lang), a field of input (mel_catv_in) and the start of
-// php-cgi (mel_pg_bg_can, mel_pg_bg_exec: the pass of links_bg.php, the page of pick.php). No DuneSystem at load:
+// php-cgi (mel_pg_bg_can, mel_pg_bg_exec, mel_pg_bg_env: the pass of links_bg.php, the page of pick.php, the
+// search of search_bg.php, the meta of search_meta.php). No DuneSystem at load:
 // required by main.php before links_bg.php, and by links_bg.php, library.php and send_log.php themselves
 // (bg/lib_map.php too). Not in common.php: DuneSystem is not there in the CGI of the settings page. PHP 5.3.6.
 
@@ -154,6 +155,28 @@ function mel_pg_bg_cmd($bin, $kill)
 function mel_pg_bg_exec($env, $kill)
 {
     return mel_exec_env(mel_pg_bg_cmd(MEL_PG_BG_BIN, $kill), $env);
+}
+
+// The environment of a job of php-cgi in the background (bg/pick_get.php, bg/search_get.php, bg/meta_get.php): the paths
+// of php-cgi, its folder and the script, nice, the timeouts of mel_cat_req, the reply file $res and the file of the output of php-cgi
+// and timeout $out ('' not kept: /dev/null), on top of the request of the job $req (name => value, the URLs): in the
+// environment only, not in the command line.
+/**
+ * @param string $script
+ * @param string $res
+ * @param float|int $connect
+ * @param float|int $total
+ * @param int $max
+ * @param array<string, string> $req
+ * @param string $out
+ * @return array<string, string>
+ */
+function mel_pg_bg_env($script, $res, $connect, $total, $max, $req = array(), $out = '')
+{
+    return $req + array('MEL_BG_CONNECT' => strval($connect), 'MEL_BG_TOTAL' => strval($total),
+        'MEL_BG_MAX' => strval($max), 'MEL_BG_RES' => $res, 'MEL_BG_NICE' => is_file(MEL_PG_BG_BIN . '/nice') ? '1' : '0',
+        'MEL_BG_PHP' => MEL_PG_BG_PHP, 'MEL_BG_INI' => MEL_PG_BG_DIR, 'MEL_BG_SCRIPT' => MEL_PG_BG_DIR . '/' . $script,
+        'MEL_BG_OUT' => $out !== '' ? $out : '/dev/null');
 }
 
 // The last MEL_PG_BG_OUT_TAIL bytes of the output of php-cgi (file $name of tmp_dir: MEL_PG_BG_OUT of the pass, that of

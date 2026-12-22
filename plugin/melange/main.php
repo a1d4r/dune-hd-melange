@@ -17,7 +17,8 @@
 //   cgi/settings.php, cgi/lib/;
 // - the UI kit: kit*, font_w, gcomps, dialogs, fmt;
 // - the platform: this file, mel_class, common, mask, net, http_client, deep_link, platform.
-// In the background (php-cgi): bg/lib_map.php (links_bg.php), bg/pick_get.php (pick.php).
+// In the background (php-cgi): bg/lib_map.php (links_bg.php), bg/pick_get.php (pick.php), bg/search_get.php
+// (search_bg.php), bg/meta_get.php (search_meta.php).
 
 // MEL_VERSION and the rules for the addresses: shared with the settings page.
 require_once dirname(__FILE__) . '/common.php';
@@ -268,8 +269,8 @@ function mel_error_log($key, $detail, $more = '')
 
 // --- The screens of Melange: the keys Fav 2, Fav 1 and the search key on each, the folder view, the id of a screen.
 
-// The keys Fav 2 and Fav 1 of screen $from and the search key (the microphone): the dialog "Поиск" of Melange
-// (mel_catv_search_ask), its results over $from, not the voice search of the shell.
+// The keys Fav 2 and Fav 1 of screen $from and the search key (the microphone): the search screen of Melange
+// (mel_catv_search_ask, view_catalog.php) over $from, not the voice search of the shell.
 /**
  * @param string $from
  * @return array<string, MelAction>
@@ -659,9 +660,8 @@ class MelFw extends DunePluginFw
                 $type = PLUGIN_OUT_DATA_PLUGIN_FOLDER_VIEW;
                 $url = isset($in->media_url) && is_string($in->media_url) ? $in->media_url : '';
                 // Every screen of Melange: the keys Fav 2 and Fav 1 to "Мой список" and "Продолжить", the search key to
-                // the search of Melange (mel_screen_keys). The results of a search are "results:<id>" to their actions.
-                $from = strpos($url, 'cat_search:') === 0 ? mel_catv_results_from(substr($url, strlen('cat_search:'))) : $url;
-                $data = mel_screen_keys(mel_folder_view($url, isset($in->sel_state) ? $in->sel_state : null), $from);
+                // the search of Melange (mel_screen_keys).
+                $data = mel_screen_keys(mel_folder_view($url, isset($in->sel_state) ? $in->sel_state : null), $url);
             }
             else if ($op === PLUGIN_OP_HANDLE_USER_INPUT)
             {

@@ -4,8 +4,8 @@
 // the Web API of Synology Download Station, MeTube, Lampac, the loop of curl_multi (mel_net_multi: mel_http_get_many of
 // http_client.php, mel_lp_get_many), the mark of a DNS that does not answer (MelHttp), the body of a GET (MelHttpSink),
 // the options and the reply of a GET of mel_http_get (mel_http_opts, mel_http_reply_of: http_client.php and the GET
-// below) and one
-// GET to a file in a process of its own (mel_net_get_file of bg/pick_get.php, php-cgi started by php_server).
+// below) and one GET to a file in a process of its own, php-cgi started by php_server (mel_net_get_file of
+// bg/pick_get.php, mel_net_put_file of bg/meta_get.php).
 // Plain PHP 5.3: no firmware API, no logging here but at the end of a call of php_server (mel_net_call_end).
 // Needs common.php (MEL_VERSION, MEL_CA_BUNDLE); tests define their own
 // mel_ts_call(), mel_trm_call(), mel_syn_call(), mel_mt_call(), mel_lp_get() and mel_lp_get_many().
@@ -1209,20 +1209,18 @@ function mel_http_reply_of($code, $connected, $fail, $sink)
     return array($code, $err !== '' || $sink->over ? '' : $sink->body, $err, $connected);
 }
 
-// One GET of $url in a process of its own (bg/pick_get.php: the next page of «Что посмотреть», pick.php), as mel_http_get
-// of the plugin asks it (mel_http_opts: the timeouts $connect, $total, $max bytes of the body at most; no mark of the
-// DNS: that is of php_server), its reply to file $path: a line of JSON (v 2, code, err: as mel_http_reply_of - the curl
-// error as "curl <errno>: <text>", MEL_HTTP_TOO_BIG of a 200 past $max, '' none; connected, s it took), then the body
-// ('' with an err or past $max). Written to $path.part, then renamed (whole for php_server). -> written.
+// One GET of $url by a process of php_server: the options of mel_http_opts (the timeouts $connect, $total, $max bytes
+// of the body at most; no mark of the DNS) -> array(HTTP code, body, err, connected, s it took) as a reply of
+// mel_http_get_req (err as mel_http_reply_of: the curl error as "curl <errno>: <text>", MEL_HTTP_TOO_BIG of a 200 past
+// $max, '' none; the body '' with an err or past $max).
 /**
  * @param string $url
  * @param float|int $connect
  * @param float|int $total
  * @param int $max
- * @param string $path
- * @return bool
+ * @return array{int, string, string, bool, float}
  */
-function mel_net_get_file($url, $connect, $total, $max, $path)
+function mel_net_get_reply($url, $connect, $total, $max)
 {
     $t = microtime(true);
     $sink = new MelHttpSink($max);
@@ -1236,12 +1234,63 @@ function mel_net_get_file($url, $connect, $total, $max, $path)
         $fail, $sink);
     curl_close($ch);
     unset($sink);
-    $head = json_encode(array('v' => 2, 'code' => $r[0], 'err' => $r[2], 'connected' => $r[3],
-        's' => round(microtime(true) - $t, 3)));
+    return array($r[0], $r[1], $r[2], $r[3], round(microtime(true) - $t, 3));
+}
+
+// One GET of $url in a process of its own (bg/pick_get.php: the next page of «Что посмотреть», pick.php), as mel_http_get
+// of the plugin asks it (mel_net_get_reply), its reply to file $path: a line of JSON (v 2, code, err: as
+// mel_http_reply_of - the curl error as "curl <errno>: <text>", MEL_HTTP_TOO_BIG of a 200 past $max, '' none; connected,
+// s it took), then the body ('' with an err or past $max). Written to $path.part, then renamed (whole for php_server).
+// -> written.
+/**
+ * @param string $url
+ * @param float|int $connect
+ * @param float|int $total
+ * @param int $max
+ * @param string $path
+ * @return bool
+ */
+function mel_net_get_file($url, $connect, $total, $max, $path)
+{
+    return mel_net_put_file(mel_net_get_reply($url, $connect, $total, $max), $path);
+}
+
+// The reply $r (as of mel_net_get_reply) to file $path, in the form of mel_net_get_file (bg/meta_get.php too, its body
+// made short; read by mel_net_read_file). -> written.
+/**
+ * @param array{int, string, string, bool, float} $r
+ * @param string $path
+ * @return bool
+ */
+function mel_net_put_file($r, $path)
+{
+    $head = json_encode(array('v' => 2, 'code' => $r[0], 'err' => $r[2], 'connected' => $r[3], 's' => $r[4]));
     $data = $head . "\n" . $r[1];
     unset($r);
     $ok = is_string($head) && @file_put_contents("$path.part", $data) === strlen($data) && rename("$path.part", $path);
     if (!$ok && is_file("$path.part"))
         unlink("$path.part");
     return $ok;
+}
+
+// The reply in file $file (mel_net_put_file) of $max bytes at most, the file out -> array(HTTP code, body, err,
+// connected, s) as a reply of mel_http_get_req; null not read (too big, no line of the reply).
+/**
+ * @param string $file
+ * @param int $max
+ * @return array{int, string, string, bool, float}|null
+ */
+function mel_net_read_file($file, $max)
+{
+    $size = intval(filesize($file));
+    $raw = $size > 0 && $size <= $max ? strval(file_get_contents($file)) : '';
+    unlink($file);
+    $nl = strpos($raw, "\n");
+    $h = $nl !== false ? json_decode(substr($raw, 0, $nl), true) : null;
+    if (!is_array($h) || !isset($h['v'], $h['code'], $h['err'], $h['connected'], $h['s']) || $h['v'] !== 2 ||
+        !is_int($h['code']) || !is_string($h['err']))
+        return null;
+    $body = strval(substr($raw, $nl + 1));
+    unset($raw);
+    return array($h['code'], $body, $h['err'], (bool) $h['connected'], floatval($h['s']));
 }

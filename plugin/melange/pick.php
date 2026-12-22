@@ -630,10 +630,8 @@ function mel_pick_bg_start($url, $rid, $cut = 0, $rep = 0)
     $file = "$tmp/" . MEL_PICK_BG_RES . getmypid() . '_' . ++MelPickBg::$gen;
     $path = mel_cat_page_path($st['row'], $st['skip']);
     $q = mel_cat_req($path, MEL_CATV_GRID_S, MEL_CAT_MAX_BYTES);
-    $env = array('MEL_BG_URL' => $q[0], 'MEL_BG_CONNECT' => strval($q[1]), 'MEL_BG_TOTAL' => strval($q[2]),
-        'MEL_BG_MAX' => strval($q[3]), 'MEL_BG_RES' => $file, 'MEL_BG_NICE' => is_file(MEL_PG_BG_BIN . '/nice') ? '1' : '0',
-        'MEL_BG_PHP' => MEL_PG_BG_PHP, 'MEL_BG_INI' => MEL_PG_BG_DIR, 'MEL_BG_SCRIPT' => MEL_PG_BG_DIR . '/' . MEL_PICK_BG_SCRIPT,
-        'MEL_BG_OUT' => "$tmp/" . MEL_PICK_BG_OUT);
+    $env = mel_pg_bg_env(MEL_PICK_BG_SCRIPT, $file, $q[1], $q[2], $q[3], array('MEL_BG_URL' => $q[0]),
+        "$tmp/" . MEL_PICK_BG_OUT);
     $rc = mel_pg_bg_exec($env, MEL_PICK_BG_KILL_S);
     if ($rc !== 0)
     {
@@ -687,28 +685,7 @@ function mel_pick_bg_check($rid)
     return false;
 }
 
-// The reply in file $file of a job (mel_net_get_file), the file out -> array(HTTP code, body, err, connected, s) as a
-// reply of mel_http_get_req; null not read (too big, no line of the reply).
-/**
- * @param string $file
- * @return array{int, string, string, bool, float}|null
- */
-function mel_pick_bg_reply($file)
-{
-    $size = intval(filesize($file));
-    $raw = $size > 0 && $size <= MEL_PICK_BG_RES_MAX ? strval(file_get_contents($file)) : '';
-    unlink($file);
-    $nl = strpos($raw, "\n");
-    $h = $nl !== false ? json_decode(substr($raw, 0, $nl), true) : null;
-    if (!is_array($h) || !isset($h['v'], $h['code'], $h['err'], $h['connected'], $h['s']) || $h['v'] !== 2 ||
-        !is_int($h['code']) || !is_string($h['err']))
-        return null;
-    $body = strval(substr($raw, $nl + 1));
-    unset($raw);
-    return array($h['code'], $body, $h['err'], (bool) $h['connected'], floatval($h['s']));
-}
-
-// The page of reply $reply of path $path (mel_pick_bg_reply) into listing $rid, as a page of mel_pick_load: mel_cat_more
+// The page of reply $reply of path $path (mel_net_read_file) into listing $rid, as a page of mel_pick_load: mel_cat_more
 // with the reply ready (no request; the cache, the filter of the hidden, the end as of any page; $pages: as there, the
 // pages the filter may take all of yet). A line of the log of the blob, no titles. -> n: the new tiles; err: of
 // mel_cat_more, MEL_CAT_WAIT - no tile of the page, the next one not asked; cut: the filter took all of the new ones of
@@ -742,7 +719,8 @@ function mel_pick_take($rid, $path, $reply, $pages)
 // yet; a page the filter took all of: the next one asked at once, as mel_cat_more, MEL_CAT_FILTER_PAGES of them in a
 // row past the first at most - then the end "filter" of mel_cat_more; a page of repeats only too, past
 // MEL_PICK_BG_REPEATS in a row - the end "repeats"); died (no reply MEL_PICK_BG_DEAD_S after the
-// start: none in this php_server from now, a line with the output of php-cgi); failed (the reply not read, with an
+// start: none in this php_server from now, a line with the output of php-cgi; the clock moved back or ahead past
+// MEL_PICK_BG_DEAD_S + MEL_CAT_FRESH: the job let go this time, the background stays); failed (the reply not read, with an
 // error of curl - the background in php-cgi may not reach the server where php_server does -, or not 200: not taken,
 // the page in pick_more, MelPickBg::$failed; err: why); took - the reply into the listing (mel_pick_take; err '' - tiles or
 // the end, else a failure of the page; wait - the next not started).
@@ -764,7 +742,13 @@ function mel_pick_bg_poll($rid)
     if (!is_file($job['file']))
     {
         $ago = microtime(true) - $job['t0'];
-        if ($ago >= 0 && $ago < MEL_PICK_BG_DEAD_S)
+        if ($ago < 0 || $ago > MEL_PICK_BG_DEAD_S + MEL_CAT_FRESH)
+        {
+            MelPickBg::$job = null;
+            mel_log(sprintf('pick: bg: skip=%d no reply, the clock moved; the pages in pick_more', $job['skip']));
+            return array('died', 0, '');
+        }
+        if ($ago < MEL_PICK_BG_DEAD_S)
             return array('wait', 0, '');
         MelPickBg::$job = null;
         MelPickBg::$why = 'died';
@@ -773,7 +757,7 @@ function mel_pick_bg_poll($rid)
         return array('died', 0, '');
     }
     MelPickBg::$job = null;
-    $reply = mel_pick_bg_reply($job['file']);
+    $reply = mel_net_read_file($job['file'], MEL_PICK_BG_RES_MAX);
     $err = $reply === null ? 'bad' : ($reply[2] !== '' ? $reply[2] : ($reply[0] !== 200 ? "HTTP {$reply[0]}" : ''));
     if ($reply === null || $err !== '')
     {

@@ -11,6 +11,9 @@ define('MEL_CAT_BASE', 'https://aiometadata.kompotik.com/stremio/');
 // read-only without its password. CI of this repository
 // allows this one value.
 define('MEL_CAT_UUID', 'e3778c33-0d0e-4d2e-a4db-a817b2d506f4');
+// The suggestions of the same server while a query is typed (the search screen, search_bg.php): a GET of
+// <type>/<query>.json, no UUID; {"metas": [up to 20 tiles], "partial": bool}.
+define('MEL_CAT_SUGGEST', 'https://aiometadata.kompotik.com/suggest/v1/');
 
 // Timeouts of a request, s: a cold row of the server takes up to 4.5 s.
 define('MEL_CAT_CONNECT', 5);
@@ -44,8 +47,6 @@ define('MEL_CAT_SEARCH_PAGE', 20);
 // either: mel_cat_search): a page takes 0.2-1.9 s, the first pages keep MEL_CAT_TOTAL each, so the worst case of a
 // search stays that of its first pages alone.
 define('MEL_CAT_SEARCH_WAIT', 10);
-// curl takes whole seconds: less than this left would be a request cut to 1 s, likely a timeout.
-define('MEL_CAT_SEARCH_MIN_S', 1.0);
 
 // Cache in data_dir/catalog: a failure right after a reboot has it too, tmp_dir
 // (RAM) would not. Fresh for 1 h: first pages are not asked again (the server
@@ -1308,23 +1309,20 @@ function mel_cat_query($q)
 
 // Search by $q in $names: by type, the listing of its first page and the result of it (mel_cat_more). Which types
 // are asked is decided by the caller (keys of $names: movie, series); their order is fixed. None past a failure or the
-// copy (stale) of the first page: as mel_cat_more gives. $start: when the search began (mel_cat_now), null - now; the
-// pages past the first of a type are asked only while MEL_CAT_SEARCH_WAIT from it lasts (a type's first page keeps
-// MEL_CAT_TOTAL). An empty query: nothing asked, nothing found.
+// copy (stale) of the first page: as mel_cat_more gives. The pages past the first of a type are asked only while
+// MEL_CAT_SEARCH_WAIT from the start of the search lasts (a type's first page keeps MEL_CAT_TOTAL). An empty query: nothing asked, nothing found.
 /**
  * @param string $q
  * @param array{movie?: string, series?: string} $names
- * @param float|null $start
  * @return array<string, array{st: MelCatState, res: MelCatResult}>
  */
-function mel_cat_search($q, $names, $start = null)
+function mel_cat_search($q, $names)
 {
     $q = mel_cat_query($q);
     $found = array();
     if ($q === '')
         return $found;
-    if ($start === null)
-        $start = mel_cat_now();
+    $start = mel_cat_now();
     foreach (array('movie', 'series') as $type)
     {
         if (!isset($names[$type]))

@@ -5,8 +5,8 @@
 # each key is in the comment of the function that makes the array.
 parameters:
     typeAliases:
-        # A row of the catalog (mel_cat_row, catalog.php); q: the query of a search (mel_cat_search_row), sid: its id (mel_catv_search_run), of a pick its blob (mel_pick_row), of a row of a folder fold.<blob> or fold+<blob> (mel_fold_pick_row, folders.php); page1: only its first page cached (mel_cat_more; a pick); fold: of a row of a folder the id of the folder, of a franchise MEL_FOLD_FR (its rid of the form of a folder, mel_catv_rid; mel_pick_load does not drop its listing).
-        MelCatRow: 'array{key: string, type: string, id: string, name: string, genre: string, home: bool, group: string, q?: string, sid?: string, page1?: bool, fold?: string}'
+        # A row of the catalog (mel_cat_row, catalog.php); q: the query of a search (mel_cat_search_row), sid: its id (mel_srch_apply), of a pick its blob (mel_pick_row), of a row of a folder fold.<blob> or fold+<blob> (mel_fold_pick_row, folders.php); srch: the id of the search screen of its results (mel_srch_apply, view_search.php; its rid by it, mel_catv_rid); page1: only its first page cached (mel_cat_more; a pick); fold: of a row of a folder the id of the folder, of a franchise MEL_FOLD_FR (its rid of the form of a folder, mel_catv_rid; mel_pick_load does not drop its listing).
+        MelCatRow: 'array{key: string, type: string, id: string, name: string, genre: string, home: bool, group: string, q?: string, sid?: string, srch?: string, page1?: bool, fold?: string}'
         # A tile of a row (mel_cat_tile, catalog.php).
         MelCatTile: 'array{id: string, imdb_id: string, _tmdbId: string, type: string, name: string, year: string, imdbRating: string, description: string, genres: list<string>, poster: string, background: string, country: string, runtime: string, age: string, ageUs: string, cast: list<string>, englishTitle: string, kpRating: string, kpVotes: int, kpId: string, logo: string, logoLang: string, originalLanguage: string, seasons: int, status: string}'
         # An entry of "Мой список" (mel_ml_clean, my_list.php): key - type:<IMDb | tmdb:<id>>; dune_id '' - not known; added - unix time.
@@ -27,6 +27,10 @@ parameters:
         MelCatCached: 'array{t: int, n: int, data: list<MelCatTile>}'
         # A listing on the screen, tiles by their id (mel_catv_list, view_catalog.php); restored: of a copy, not in memory before (mel_catv_list_restore).
         MelCatList: 'array{st: MelCatState, tiles: array<int|string, MelCatTile>, stale: bool, restored?: bool}'
+        # The state of a search screen (MelSrch::$screens, view_search.php: what each field is, the comment there).
+        MelSrchScreen: 'array{q: string, layout: string, view: int, sid: string, searched: string, rev: int, jump: string, t_last: float, focus: string, guard: string, streak: int, idle: bool, job: int, job_q: string, job_kind: string, shown: string, rows_q: string, note: string, recent: list<string>, t_q: float, t_sug: float, typed: bool, focus_rows: list<string>, to_rows: bool, t_say: float, short: array<string, MelCatTile>}'
+        # An answer of the suggestions of a type (mel_srch_sug_parse, search_bg.php): why it failed ('' none), its tiles, partial (shown, not cached).
+        MelSrchSug: 'array{err: string, tiles: list<MelCatTile>, partial: bool}'
         # A server of "Download to server" (mel_server_conf, common.php).
         MelServer: 'array{name: string, url: string, user: string, pass: string, category: string, tags: string, cache: string, type: string, no_verify: bool}'
         # A reply of TorrServer (mel_ts_call, net.php).

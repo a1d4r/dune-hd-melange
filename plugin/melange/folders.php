@@ -32,7 +32,7 @@ define('MEL_FOLD_GSID', 'fold+');
 // The field fold of the row of a franchise (of a folder: its id): not of the grammar of an id (mel_fold_id), a folder fr
 // is no franchise.
 define('MEL_FOLD_FR', '-fr');
-// The folders whose rows keep their listings in memory: the last this many opened (as MEL_CATV_SEARCHES).
+// The folders whose rows keep their listings in memory: the last this many opened.
 define('MEL_FOLD_SCREENS', 3);
 
 class MelFold

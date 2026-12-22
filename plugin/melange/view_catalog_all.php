@@ -5,7 +5,7 @@
 // PHP 5.3.6, firmware API only. Types in the PHPDoc: phpstan-types.neon.
 
 // The listing of a screen "Show all" ("cat_grid:<rid>", of a search "cat_grid:<rid>:<id of
-// the search>"), or null: a search no more in memory (MEL_CATV_SEARCHES) gets nothing. $anew:
+// the search>"), or null: a search no more in memory (it goes with its screen, MEL_CATV_SEARCHES) gets nothing. $anew:
 // a row of the manifest not in memory gets a new listing, from the first page on, and so does a
 // listing restored from a copy older than MEL_CAT_FRESH (mel_catv_list_restore): a first page
 // hours old would begin the grid, the titles gone from a row of trends since then missing in it;
@@ -41,6 +41,25 @@ function mel_catv_all_list($url, $anew)
     return MelCat::$lists[$rid];
 }
 
+// Listing $list of $rid, a row of the search screen (srch), before its "Show all" is built: a title once
+// (mel_srch_uniq; two tiles of the suggestions known for one title by a next page, mel_srch_merge_next). Not while the pages
+// go on: the shell counts the tiles by their places. The tiles taken out stay for the screens built before.
+/**
+ * @param MelCatList $list
+ * @param string $rid
+ * @param-out MelCatList $list
+ * @return void
+ */
+function mel_catv_all_uniq(&$list, $rid)
+{
+    if (!isset($list['st']['row']['srch']))
+        return;
+    $tiles = mel_srch_uniq($list['tiles']);
+    mel_catv_on_screen_add($rid, array_diff_key($list['tiles'], $tiles));
+    $list['tiles'] = $tiles;
+    MelCat::$lists[$rid] = $list;
+}
+
 // The items of the grid from $from on, by their place in all the tiles so far: the shell
 // counts from_ndx itself and a reply may be shorter than it thinks. No listing in memory:
 // a new one, from the first page to $from. A failure: what there is; with nothing, the
@@ -60,10 +79,12 @@ function mel_catv_range($url, $from)
     if ($list)
     {
         $rid = mel_catv_rid($list['st']['row']);
+        if ($from === 0)
+            mel_catv_all_uniq($list, $rid);
         $out_of_time = mel_catv_fill($list, $rid, $from + 1, MEL_CATV_GRID_S, mel_now()) === 'out of time';
         $lang = mel_catv_ui_lang();
-        foreach (array_slice($list['tiles'], $from, MEL_CATV_GRID_PORTION) as $t)
-            $items[] = mel_catv_grid_item($rid, $t, $lang);
+        foreach (array_slice($list['tiles'], $from, MEL_CATV_GRID_PORTION, true) as $k => $t)
+            $items[] = mel_catv_grid_item($rid, $t, $lang, strval($k));
         $more = $items ? $list['st']['end'] === '' || count($list['tiles']) > $from + count($items) : $out_of_time;
     }
     return array(
@@ -164,8 +185,8 @@ function mel_catv_all_row($rid, $k, $list)
 {
     $items = array();
     mel_lib_tile_start();
-    foreach (array_slice($list['tiles'], MEL_CATV_ALL_COLS * $k, MEL_CATV_ALL_COLS) as $t)
-        $items[] = mel_catv_title_item($rid, $t);
+    foreach (array_slice($list['tiles'], MEL_CATV_ALL_COLS * $k, MEL_CATV_ALL_COLS, true) as $key => $t)
+        $items[] = mel_catv_title_item($rid, $t, strval($key));
     return mel_catv_all_def("row$k", $items);
 }
 
@@ -284,6 +305,7 @@ function mel_catv_all_view($url, $sel_state)
         return mel_lines_view(array(mel_expired_item()));
     }
     $rid = mel_catv_rid($list['st']['row']);
+    mel_catv_all_uniq($list, $rid);
     $failed = isset(MelCat::$all_failed[$rid]);
     if (!$failed)
         mel_catv_fill($list, $rid, MEL_CATV_ALL_COLS, MEL_CATV_GRID_S, $start);

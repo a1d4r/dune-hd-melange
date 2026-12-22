@@ -1,5 +1,5 @@
 <?php
-// Screens of the catalog: the rows (media_url "catalog"), search and its results ("cat_search:<id>"); the screen
+// Screens of the catalog: the rows (media_url "catalog"), the search screen ("srch:<id>": view_search.php); the screen
 // "Show all" ("cat_grid:<rid>", of a search "cat_grid:<rid>:<id of the search>"; the rows of 9 on r25, a grid on
 // r24): view_catalog_all.php. Data: catalog.php,
 // ENTER on a tile: catalog_card.php. rid: a short hash of the key of a row; the id of a
@@ -50,8 +50,9 @@ define('MEL_CATV_ALL_AHEAD', 9);
 // The timer of a view with stubs: the focus run past the end onto a closed row is lost, the tick
 // once the end is known builds the view anew (catalog_probe y9, y9b).
 define('MEL_CATV_ALL_TICK_MS', 1500);
-// The searches kept in memory: Back to the results of an older one, its tiles and "Show all" work.
-define('MEL_CATV_SEARCHES', 3);
+// The search screens kept in memory, each with its search (view_search.php, mel_srch_add): the oldest used goes with its
+// search; on the screens kept the tiles and "Show all" of their results work.
+define('MEL_CATV_SEARCHES', 8);
 // A row of a folder of the tab "Подборки" (folders.php; the field fold of the row): its rid MEL_CATV_FOLD_RID and 7 hex
 // digits (not a hex digit: no rid of another row has it). By this form alone mel_catv_row_by_rid loads folders.php: an
 // operation of a row of the catalog does not.
@@ -157,13 +158,9 @@ class MelCat
     // (mel_catv_is_empty, r24 and r25).
     /** @var array<string, MelCatList> */
     public static $lists = array();
-    // The last MEL_CATV_SEARCHES searches, the oldest first: by its id, the rids of its rows.
+    // The searches of the search screens kept (MEL_CATV_SEARCHES, view_search.php): by its id, the rids of its rows.
     /** @var array<string, list<string>> */
     public static $searches = array();
-    // The searches of them opened as "Show all" of their one row (mel_catv_search_run): that
-    // screen is their results.
-    /** @var array<string, bool> */
-    public static $at_once = array();
     // When a row came empty, by rid, r24 and r25: not shown and not asked again at the openings of the next hour.
     // The only place of an empty row (no tile-less listing in MelCat::$lists).
     /** @var array<string, int> */
@@ -216,10 +213,6 @@ class MelCat
     public static $all_ticks = 0;
     /** @var string */
     public static $all_tick_last = '';
-    // The query of the last search, cut as the search cuts it: the field of the next search
-    // starts with it. Memory of php_server only, as the query is in no log and no file.
-    /** @var string */
-    public static $last_q = '';
     // cat_logo of the screen of rows built or asked for now (mel_catv_logo_of; null: none yet, the
     // settings): its vod_r and the ids of its tiles are by it.
     /** @var bool|null */
@@ -258,7 +251,8 @@ class MelCat
 // main screen or of a folder (mel_catv_main_view, mel_fv_row_defs), an old copy a grid begins anew from
 // (mel_catv_all_list), a listing a new filter begins anew (mel_catv_filter_seen), the tiles "Скрыть" took out
 // (mel_catv_drop_title), the old listing of a first-row tick (mel_catv_first_step), the old listing of a pick
-// (mel_pick_load). It builds no row; mel_catv_on_screen_drop clears it.
+// (mel_pick_load), the second tiles of a title "Show all" of a search took out (mel_catv_all_uniq). It builds no row;
+// mel_catv_on_screen_drop clears it.
 /**
  * @param string $rid
  * @param array<int|string, MelCatTile> $tiles
@@ -273,7 +267,7 @@ function mel_catv_on_screen_add($rid, $tiles)
 
 // Tiles kept for screens gone (mel_catv_on_screen_add): of row $rid alone (a search dropped, a folder screen gone),
 // or with $rid '' those of a new main screen: all go but those of the rows of searches (MelCat::$searches), whose
-// results screen may be open over it (mel_catv_search_drop clears them with the search).
+// search screen may be open over it (mel_catv_search_drop clears them with the search).
 /**
  * @param string $rid
  * @return void
@@ -316,8 +310,13 @@ function mel_catv_ui_lang()
  */
 function mel_catv_rid($row)
 {
-    // A row of a search: a rid of its own for every search (sid), the key is one for all. A row of a folder (fold): a
-    // rid of its own form, mel_catv_is_fold_rid.
+    // A row of the results of the search screen (srch: its id, view_search.php mel_srch_apply): a rid of the screen and
+    // the type of the row (in its key), not of the sid, which changes between the answers, so a title keeps its tile id
+    // in the next answer of the same screen and the shell keeps the focus on it. A row of a pick (mel_pick_row): a rid
+    // of its own for every blob (sid), the key is one for all. A row of a folder (fold): a rid of its own form,
+    // mel_catv_is_fold_rid.
+    if (isset($row['srch']))
+        return substr(md5($row['key'] . ':srch:' . $row['srch']), 0, 8);
     $sid = isset($row['sid']) ? $row['sid'] : null;
     $h = md5($row['key'] . ($sid !== null ? ":$sid" : ''));
     return isset($row['fold']) ? MEL_CATV_FOLD_RID . substr($h, 0, 7) : substr($h, 0, 8);
@@ -345,7 +344,12 @@ function mel_catv_is_fold_rid($rid)
     return preg_match('/^' . MEL_CATV_FOLD_RID . '[0-9a-f]{7}$/D', $rid) === 1;
 }
 
-// A listing and all its tiles so far, by the id of a tile. stale: of a copy, a request failed.
+// A listing and all its tiles so far, by the id of a tile. stale: of a copy, a request failed. The key of a tile in
+// the listing is the id of its item on the screen (mel_catv_row_defs, mel_catv_tile_id): the shell keeps the focus
+// and the panel by it. So it is the id of the tile, but on the search screen: a tile of the suggestions that the full
+// answer took (mel_srch_merge of search_bg.php, the next pages: mel_srch_merge_next) keeps the key it was shown under,
+// and a key may be the id of another title (mel_srch_rekey of view_search.php): there the title is told by the ids of
+// the tile (mel_srch_pair_ids), never by its key, and a tile is added by mel_srch_put.
 /**
  * @param MelCatState $st
  * @param list<MelCatTile> $tiles
@@ -372,13 +376,16 @@ function mel_catv_list_cut($list)
 }
 
 // The row of listing $list has "Show all": not at its end, or more tiles than the row shows. A search row: past a row of
-// its screen, so a long one is not scrolled through.
+// its screen, so a long one is not scrolled through. A row of the suggestions of the search screen (end "suggest",
+// search_bg.php): never, its answer is all there is.
 /**
  * @param MelCatList $list
  * @return bool
  */
 function mel_catv_list_more($list)
 {
+    if ($list['st']['end'] === 'suggest')
+        return false;
     return $list['st']['end'] === '' || count($list['tiles']) > (isset($list['st']['row']['q']) ? MEL_CATV_ALL_COLS : MEL_CATV_ROW_TILES);
 }
 
@@ -664,13 +671,12 @@ function mel_catv_key_titles($key)
         }
         return MelCat::$fold_titles[$url];
     }
-    if (strpos($url, 'cat_search:') !== 0)
-        return false;
-    $sid = strval(substr($url, strlen('cat_search:')));
-    $groups = 0;
-    foreach (isset(MelCat::$searches[$sid]) ? MelCat::$searches[$sid] : array() as $rid)
-        $groups += isset(MelCat::$lists[$rid]) ? 1 : 0;
-    return $groups > 1;
+    if (strpos($url, 'srch:') === 0)
+    {
+        require_once dirname(__FILE__) . '/view_search.php';
+        return mel_srch_titles($url);
+    }
+    return false;
 }
 
 // The background of the panel of tile $t (null: none, "Show all"), the one while it loads or if it
@@ -1146,8 +1152,9 @@ function mel_catv_row_defs($list, $lang, $items = null, $options = 0, $rid = '')
     {
         $items = array();
         mel_lib_tile_start();
-        foreach (array_slice($list['tiles'], 0, MEL_CATV_ROW_TILES) as $t)
-            $items[] = mel_catv_title_item($rid, $t);
+        // The id of an item is the key of the tile in the listing (mel_catv_list).
+        foreach (array_slice($list['tiles'], 0, MEL_CATV_ROW_TILES, true) as $k => $t)
+            $items[] = mel_catv_title_item($rid, $t, strval($k));
         if (mel_catv_list_more($list))
         {
             // Of a search: and its id, as in cat_grid:. A search by its query: a row of a pick or of a folder has a sid too.
@@ -1479,8 +1486,7 @@ function mel_catv_item_tpl($m)
             PluginMargins::right => $m[2], PluginMargins::bottom => $m[3]));
 }
 
-// The actions of the rows. $from: 'results:<id of the search>' on the results of a search, a
-// new search replaces them; else the address of the screen, for its "did not load" tile.
+// The actions of the rows. $from: the address of the screen, for its "did not load" tile.
 /**
  * @param string $from
  * @return array<string, MelAction>
@@ -1677,16 +1683,14 @@ function mel_catv_is_main($media_url)
     return mel_catv_tab($media_url) !== '';
 }
 
-// The address of the screen of $from of the actions of a screen of rows (mel_catv_actions): of the results of a search
-// "results:<id>" "cat_search:<id>", of an EPF of "TV" none (''), else $from itself.
+// The address of the screen of $from of the actions of a screen of rows (mel_catv_actions): of an EPF of "TV" none (''),
+// else $from itself.
 /**
  * @param string $from
  * @return string
  */
 function mel_catv_screen_of($from)
 {
-    if (strpos($from, 'results:') === 0)
-        return 'cat_search:' . substr($from, strlen('results:'));
     return mel_tv_is_from($from) ? '' : $from;
 }
 
@@ -1696,8 +1700,9 @@ function mel_catv_screen_of($from)
  */
 function mel_catv_is_screen($media_url)
 {
-    return mel_catv_is_main($media_url) || strpos($media_url, 'cat_grid:') === 0 || strpos($media_url, 'cat_search:') === 0 ||
-        mel_mlv_is_screen($media_url) || $media_url === MEL_TSL_URL || mel_catv_is_fold_screen($media_url);
+    return mel_catv_is_main($media_url) || strpos($media_url, 'cat_grid:') === 0 ||
+        strpos($media_url, 'srch:') === 0 || mel_mlv_is_screen($media_url) || $media_url === MEL_TSL_URL ||
+        mel_catv_is_fold_screen($media_url);
 }
 
 // $media_url is a screen of the tab "Подборки" (view_folders.php, not loaded here): the tab, a folder or the grid of a group.
@@ -1731,8 +1736,11 @@ function mel_catv_folder_view($media_url, $sel_state)
     mel_catv_logo_of($media_url, true);
     if (strpos($media_url, 'cat_grid:') === 0)
         return mel_catv_all_ok() ? mel_catv_all_view($media_url, $sel_state) : mel_catv_grid_view($media_url);
-    if (strpos($media_url, 'cat_search:') === 0)
-        return mel_catv_results_view(substr($media_url, strlen('cat_search:')), $sel_state);
+    if (strpos($media_url, 'srch:') === 0)
+    {
+        require_once dirname(__FILE__) . '/view_search.php';
+        return mel_srch_folder_view($media_url, $sel_state);
+    }
     if (mel_mlv_is_screen($media_url))
         return mel_mlv_view($media_url, $sel_state);
     if ($media_url === MEL_TSL_URL)
@@ -2116,50 +2124,6 @@ function mel_catv_tab_empty($tab, $lang, $retry)
     return mel_catv_row_defs($list, $lang, array($item));
 }
 
-// The from of the actions of the results of search $id: their screen "results:<id>", a new search replaces them.
-/**
- * @param string $id
- * @return string
- */
-function mel_catv_results_from($id)
-{
-    return 'results:' . $id;
-}
-
-// The results of search $id: its rows of memory. One of no tile, not at its end (mel_catv_list_cut) is filled first, as the search fills its rows (MEL_CATV_ROW_TILES), all in MEL_CATV_OPEN_MAX_S; none came
-// - one tile "empty" or "did not load" (ENTER: the screen anew, asked again).
-/**
- * @param string $id
- * @param mixed $sel_state
- * @return array<string, mixed>
- */
-function mel_catv_results_view($id, $sel_state)
-{
-    $lang = mel_catv_lang();
-    MelCat::$lang = $lang;
-    $defs = array();
-    $start = mel_now();
-    foreach (isset(MelCat::$searches[$id]) ? MelCat::$searches[$id] : array() as $rid)
-    {
-        if (!isset(MelCat::$lists[$rid]))
-            continue;
-        $list = MelCat::$lists[$rid];
-        $err = '';
-        if (mel_catv_list_cut($list))
-            $err = mel_catv_fill($list, $rid, MEL_CATV_ROW_TILES, MEL_CATV_OPEN_MAX_S, $start);
-        $defs = array_merge($defs, $list['tiles'] ? mel_catv_row_defs($list, $lang) :
-            mel_catv_row_note($list['st']['row'], $lang, $err === '' && $list['st']['end'] !== '' ? 'cat_row_empty' : 'cat_row_failed'));
-    }
-    if (!$defs)
-    {
-        mel_log('catalog: search screen outdated');
-        return mel_lines_view(array(mel_expired_item()));
-    }
-    // The search key of the results keeps their screen "results:<id>" as its from (a new search replaces them).
-    $from = mel_catv_results_from($id);
-    return mel_screen_keys(mel_catv_rows_view($defs, $sel_state, $from), $from);
-}
-
 /**
  * @param string $media_url
  * @param string $caption
@@ -2348,14 +2312,16 @@ function mel_catv_genre_parts($t, $lang)
     return array($g, mel_clean(mel_catv_country($t['country'], $lang)));
 }
 
-// An item of the grid: the lines of the panel in one, "·" between the parts.
+// An item of the grid: the lines of the panel in one, "·" between the parts; its id "$rid:$id" ('' the id of $t, as
+// mel_catv_title_item).
 /**
  * @param string $rid
  * @param MelCatTile $t
  * @param string $lang
+ * @param string $id
  * @return array<string, mixed>
  */
-function mel_catv_grid_item($rid, $t, $lang)
+function mel_catv_grid_item($rid, $t, $lang, $id = '')
 {
     $icon = mel_catv_poster($t);
     $g = mel_catv_genre_parts($t, $lang);
@@ -2363,7 +2329,7 @@ function mel_catv_grid_item($rid, $t, $lang)
         array(implode(', ', $g[0]), $g[1], mel_error_cut($t['description'], MEL_CATV_DESC_CHARS)));
     $text = implode(' · ', array_filter($parts, 'strlen'));
     return array(
-        PluginRegularFolderItem::media_url => mel_catv_tile_id("$rid:{$t['id']}"),
+        PluginRegularFolderItem::media_url => mel_catv_tile_id($rid . ':' . ($id !== '' ? $id : $t['id'])),
         PluginRegularFolderItem::caption => $t['name'],
         PluginRegularFolderItem::view_item_params => array(
             ViewItemParams::icon_path => $icon,
@@ -2395,8 +2361,9 @@ function mel_catv_row_by_rid($rid)
     return $row && mel_catv_rid($row) === $rid ? $row : null;
 }
 
-// New tiles to the listing. The listing begun anew (mel_cat_more: reset): the shell
-// holds the old tiles by their place, so they stay and are not new any more.
+// New tiles to the listing, by their ids; to a row of the search screen (srch, view_search.php) by mel_srch_merge_next.
+// The listing begun anew (mel_cat_more: reset): the shell holds the old tiles by their place, so they stay and are not
+// new any more.
 /**
  * @param MelCatList $list
  * @param MelCatResult $res
@@ -2405,8 +2372,13 @@ function mel_catv_row_by_rid($rid)
  */
 function mel_catv_add(&$list, $res)
 {
-    foreach ($res['tiles'] as $t)
-        $list['tiles'][$t['id']] = $t;
+    if (isset($list['st']['row']['srch']))
+        mel_srch_merge_next($list, $res);
+    else
+    {
+        foreach ($res['tiles'] as $t)
+            $list['tiles'][$t['id']] = $t;
+    }
     if ($res['reset'])
         mel_cat_keep_seen($list['st'], $list['tiles']);
 }
@@ -2437,8 +2409,7 @@ function mel_catv_more(&$list, $rid, $limit, $pages = MEL_CAT_FILTER_PAGES, $pas
 }
 
 // The next pages of the listing $list of $rid, up to $want tiles or its end, within $budget s
-// from $start (less than $min s left: no request; the search of the catalog has its own budget and threshold); the
-// listing goes to memory page by page, so a repeat of a call cancelled is at once. -> '', the error of a page, or
+// from $start (less than MEL_CATV_MIN_S s left: no request); the listing goes to memory page by page, so a repeat of a call cancelled is at once. -> '', the error of a page, or
 // 'out of time'.
 /**
  * @param MelCatList $list
@@ -2446,16 +2417,15 @@ function mel_catv_more(&$list, $rid, $limit, $pages = MEL_CAT_FILTER_PAGES, $pas
  * @param int $want
  * @param float $budget
  * @param float $start
- * @param float $min
  * @param-out MelCatList $list
  * @return string
  */
-function mel_catv_fill(&$list, $rid, $want, $budget, $start, $min = MEL_CATV_MIN_S)
+function mel_catv_fill(&$list, $rid, $want, $budget, $start)
 {
     while (count($list['tiles']) < $want && $list['st']['end'] === '')
     {
         $left = $budget - (mel_now() - $start);
-        if ($left < $min)
+        if ($left < MEL_CATV_MIN_S)
             return 'out of time';
         $res = mel_catv_more($list, $rid, $left);
         if ($res['err'] !== '')
@@ -2947,7 +2917,7 @@ function mel_catv_strip_url($id)
 // grow), the active one: nothing. From an EPF of the tab "TV" (POP UP there, mel_tv_menu) the screen of the tab over the
 // main screen of the shell: no screen of Melange under it. The active tab from POP UP (cat_part) is of
 // mel_catv_strip_enter_part alone.
-// The icons: the dialog of a search, the settings screen and the screens "Продолжить", "Мой список" (mel_mlv_kinds),
+// The icons: the search screen, the settings screen and the screens "Продолжить", "Мой список" (mel_mlv_kinds),
 // «Коллекция», «Что посмотреть»; "На TorrServer" by its input of its own (mel_tsl_open_act: «Подождите» sooner); each
 // over an EPF too.
 /**
@@ -3155,95 +3125,22 @@ function mel_catv_search_drop($sid)
         mel_catv_list_drop($r);
         mel_catv_on_screen_drop($r);
     }
-    unset(MelCat::$searches[$sid], MelCat::$at_once[$sid]);
+    unset(MelCat::$searches[$sid]);
 }
 
-// The dialog of a search; the field q goes to cat_search_apply and on as the query. The query is in no action to run
-// and no address: only in what the shell sends back and in the field, which starts with the last one (MelCat::$last_q).
+// The search screen "srch:<id>" over screen $from (view_search.php, mel_srch_open): an empty query, the search on the
+// tick. On the search screen itself before r25 (the microphone of the remote there: spec section 7) the window "Search"
+// of the shell with the query of that screen (mel_srch_window_ask); from r25 its microphone is cat_srch_mic.
 /**
  * @param string $from
  * @return MelAction
  */
 function mel_catv_search_ask($from)
 {
-    return mel_search_dialog_act(mel_tr(mel_catv_lang(), 'cat_search'), MelCat::$last_q, 'cat_search_apply', $from);
-}
-
-// $q: no log, no address of a screen. Results: two rows, the empty ones hidden; one row on
-// r25: its "Show all".
-/**
- * @param string $q
- * @param string $from
- * @return MelAction|null
- */
-function mel_catv_search_run($q, $from)
-{
-    $q = mel_cat_query($q);
-    if ($q === '')
-        return null;
-    MelCat::$last_q = $q;
-    $lang = mel_catv_lang();
-    $start = mel_now();
-    $sid = substr(mel_rid(), 0, 8);
-    $rids = array();
-    $failed = false;
-    $whole = false;
-    // As mel_cat_search of e59450db: each type from its first page to a full row (MEL_CATV_ROW_TILES) or the end,
-    // movie then series, in MEL_CAT_SEARCH_WAIT from the start of the search with MEL_CAT_SEARCH_MIN_S left to ask.
-    foreach (array('movie', 'series') as $type)
-    {
-        $found = mel_cat_search($q, array($type => mel_catv_tab_name($type, $lang)), $start);
-        if (!isset($found[$type]))
-            continue;
-        $f = $found[$type];
-        $res = $f['res'];
-        $failed = $failed || $res['err'] !== '';
-        if (!$res['tiles'])
-            continue;
-        $st = $f['st'];
-        $st['row']['sid'] = $sid;
-        $rid = mel_catv_rid($st['row']);
-        $list = mel_catv_list($st, $res['tiles'], $res['stale']);
-        // Pages further on until a full row (MEL_CATV_ROW_TILES) or the end; the search budget and threshold.
-        if ($res['err'] === '' && !$res['stale'] && $list['st']['end'] === '' && count($list['tiles']) < MEL_CATV_ROW_TILES)
-        {
-            $err = mel_catv_fill($list, $rid, MEL_CATV_ROW_TILES, MEL_CAT_SEARCH_WAIT, $start, MEL_CAT_SEARCH_MIN_S);
-            if ($err !== '' && $err !== 'out of time')
-            {
-                $res['err'] = $err;
-                $failed = true;
-            }
-        }
-        MelCat::$lists[$rid] = $list;
-        $rids[] = $rid;
-        $whole = $res['err'] === '' && !$res['stale'];
-    }
-    if (!$rids)
-        return mel_error($failed ? 'cat_search_failed' : 'cat_search_none');
-    MelCat::$searches[$sid] = $rids;
-    // From the results of a search, its "Show all" opened at once too: they are replaced, that
-    // search holds no place. "Show all" of a search with the results under it: opened over it.
-    $old = strpos($from, 'results:') === 0 ? strval(substr($from, strlen('results:'))) : '';
-    if (preg_match('/^cat_grid:[^:]+:([^:]+)$/D', $from, $m) && isset(MelCat::$at_once[$m[1]]))
-        $old = $m[1];
-    $replace = $old !== '';
-    if ($replace)
-        mel_catv_search_drop($old);
-    // Not array_shift: an id of digits only is a key of int, it would renumber it.
-    while (count(MelCat::$searches) > MEL_CATV_SEARCHES)
-    {
-        reset(MelCat::$searches);
-        mel_catv_search_drop(strval(key(MelCat::$searches)));
-    }
-    // One type found: its "Show all" at once, named after its row, as mel_catv_all_open. Only as
-    // the expanded row of r25: the grid of r24 has no info panel. Not
-    // after a failure or of a saved copy: the results say so on the row and do not ask again.
-    $one = count($rids) === 1 && $whole && mel_catv_all_ok();
-    if ($one)
-        MelCat::$at_once[$sid] = true;
-    $url = $one ? "cat_grid:{$rids[0]}:$sid" : "cat_search:$sid";
-    $caption = $one ? MelCat::$lists[$rids[0]]['st']['row']['name'] : mel_tr($lang, 'cat_results');
-    return $replace ? mel_replace_act($url, $caption) : mel_catv_open_act($url, $caption);
+    require_once dirname(__FILE__) . '/view_search.php';
+    if (strpos($from, 'srch:') === 0)
+        return mel_srch_window_ask($from);
+    return mel_srch_open();
 }
 
 /**
@@ -3259,6 +3156,15 @@ function mel_catv_input($in, $control)
         return mel_tv_input($in, $control);
     if ($control === 'cat_info')
         return mel_catv_info($in);
+    // The controls of the search screen (all "cat_srch_*": the keys and the tick, "Clear recent", CLEAR of the remote,
+    // from r25 the microphone of the remote and the apply of the text field, before it the apply of the window "Search"
+    // and the run after it), and POP UP (a chip of the recent queries has its own
+    // item in mel_srch_menu, the rest as before: mel_catv_menu).
+    if (strpos($control, 'cat_srch_') === 0 || ($control === 'cat_menu' && strpos($from, 'srch:') === 0))
+    {
+        require_once dirname(__FILE__) . '/view_search.php';
+        return mel_srch_input($in, $control);
+    }
     if ($control === 'cat_enter')
         return mel_catv_enter($in);
     // show_all_action of a row: cat_more is the id of its tile "Show all", as ENTER on it (mel_catv_enter): of a row of
@@ -3288,10 +3194,6 @@ function mel_catv_input($in, $control)
         return mel_catv_retry($from);
     if ($control === 'cat_search')
         return mel_catv_search_ask($from);
-    if ($control === 'cat_search_apply')
-        return mel_close_and(mel_input('cat_search_run', array('from' => $from)));
-    if ($control === 'cat_search_run')
-        return mel_catv_search_run(mel_catv_in($in, 'q'), $from);
     if ($control === 'cat_menu')
         return mel_catv_menu($in, $from);
     // «Жанр ›» of POP UP of a row of a folder (mel_fv_genre_items): its genres, then the "Show all" of one.
