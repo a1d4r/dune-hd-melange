@@ -349,7 +349,7 @@ function mel_ct_win_v($cw)
         'facts' => $cw['facts'], 'n' => $n, 'line' => function ($k) use ($cw, $l)
         {
             return mel_ct_win_line($cw, $k, $l);
-        }, 'top' => $cw['top'], 'vis' => MEL_CT_WIN_VIS, 'list' => $l, 'bar' => true,
+        }, 'top' => $cw['top'], 'vis' => MEL_CT_WIN_VIS, 'list' => $l,
         'foot' => mel_ovl_pick_of($cw['ui'], $cw['at'], $n, $n > MEL_CT_WIN_VIS));
 }
 

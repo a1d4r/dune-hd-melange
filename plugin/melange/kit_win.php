@@ -170,7 +170,7 @@ class MelKit extends MelKitBuild
     // $v: id, dim (see frame), title, facts, facts_icon, n (the lines; default none), line (callable: k -> MelKitItem,
     // line k: pick_line, pick_head), top, vis (default all), foot; list, the list
     // of the window (pick_list of its width - pick_w: as wide as a line needs, up to MEL_K_PICK_W_MAX - and of the
-    // height of a line), the one the lines are built by (pick_line); bar (bool): more lines than vis - the scroll bar
+    // height of a line), the one the lines are built by (pick_line). More lines than vis - the scroll bar
     // (pick_bar) at the right of the list, its thumb {id}_thumb at top.
     /**
      * @param array<string, mixed> $v
@@ -202,7 +202,7 @@ class MelKit extends MelKitBuild
         for ($k = $lo; $k < $hi; $k++)
             $in[] = self::pick_row($p, $l, $k, call_user_func($v['line'], $k));
         $gaps[] = self::under($blocks ? $blocks[0] : $f['head'], 'l');
-        $bar = !empty($v['bar']) && $n > $vis ? self::pick_bar($l, $n, $vis, $top, "{$p}_thumb") : null;
+        $bar = $n > $vis ? self::pick_bar($l, $n, $vis, $top, "{$p}_thumb") : null;
         $list = self::list_box($l, $vis, mel_gc_panel("{$p}_rows", self::pick_scroll($n, $top, $l), $in), "{$p}_list",
             $bar ? $bar[0]['defs'] : array(), $bar ? $bar[0]['x1'] - $l['w'] : 0);
         $list['fixed'] = true;

@@ -12,7 +12,7 @@
 
 // What the first screen of the series of card $c on the kit shows (MelOcKit, read once a layout): the block C1 of its
 // tile as in the info panel (mel_catv_c1) - its line of facts the year and the seasons of the meta with an episode out
-// ("2008 · 5 сезонов"; the meta with none: the runtime of an episode; no meta: the seasons of the tile, as the info panel,
+// ("2008 · 5 сезонов", "с 1999 · 23 сезона" of one still on by the meta; the meta with none: the runtime of an episode; no meta: the seasons of the tile, as the info panel,
 // else the runtime), its description of mel_oc_desc -, its title and English name and whether the background has the logo (mel_catv_c1_places); no line of the
 // history or of a copy (the head of the episode in focus has it, mel_oc_c1_block); with no meta the line why
 // "Не загрузилось" only with nothing to ask it by (mel_cm_id: the retry never gets it), else the tile of the retry
@@ -42,6 +42,7 @@ function mel_oc_series_kit($c, $more)
             }
         }
         $t['seasons'] = $n;
+        $t['status'] = $c['meta']['status'];
     }
     $over = array('desc' => mel_oc_desc($c));
     $over['full'] = true;
