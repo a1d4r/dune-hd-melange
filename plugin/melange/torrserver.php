@@ -1612,8 +1612,8 @@ function mel_ts_add($link, $title, $poster)
 // -> vod_play when the files are known at once and $pos > 0, else the dialog that
 // waits for them or, from 0, for the preload of the file (its state in
 // Mel::$tswait when $st is not the list on screen); an error dialog. An "add" with no answer in its 5 s (curl 28) is no
-// error: TorrServer goes on with it (up to MatriX.143 it first loads a list of trackers, with no timeout of its own) -
-// the dialog that waits, the error of curl in its data (a). $alive:
+// error: TorrServer goes on with it when the client leaves and may have the torrent later - the dialog that waits, the
+// error of curl in its data (a). $alive:
 // mel_ts_alive() has just answered, no echo again.
 // $scr: the record of the screen of the list the start is from (mel_gc_scr_live; ENTER on a P2P row, "Watch via
 // TorrServer" of its panel, "Release files") - the wait is the window of ours over it (mel_ts_wait_kit); null, or no
@@ -2036,8 +2036,8 @@ function mel_ts_wait_state($rid, $i)
 // the key $gone of a torrent TorrServer has no more (ts_err_gone; tsl_err_gone of the section) -> array(key, detail):
 // 401 - the login, 404 - $gone, the time out - ts_err_timeout with the error of curl ('' none); '' none. $late: the error
 // of curl of an "add" with no answer, no "get" answered 200 since ('' - the "add" answered, or TorrServer has the torrent):
-// 404 - not taken yet, no error; the time out - ts_err_add with $late. The first "get" without an answer is the error of
-// the caller (mel_tsl_step of the section; the list of releases asks /echo before).
+// 404 or no answer - not taken yet, no error; the time out - ts_err_add with $late. The first "get" without an answer is
+// the error of the caller (mel_tsl_step of the section; the list of releases asks /echo before).
 /**
  * @param MelTsReply $rg
  * @param bool $out

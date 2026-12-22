@@ -15,7 +15,7 @@
 // The start of file $id of entry $e (0: by file_stats, one video file) from position $pos (s): the first "get", then
 // vod_play, the screen of files, the error dialog or the waiting dialog over the screen it came from ($from: an OK on a
 // line of it, mel_tsl_enter; '' another start: the screen of files, "Последнее"). $late: the error of an "add" with no
-// answer before it (mel_tsf_card_add), '' none: a 404 of "get" is then the wait.
+// answer before it (mel_tsf_card_add), '' none: a 404 of "get" or no answer is then the wait.
 /**
  * @param MelTsEntry $e
  * @param int $id

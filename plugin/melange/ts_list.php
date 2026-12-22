@@ -778,9 +778,10 @@ function mel_tsl_file_of($files, $id)
 // 'detail' => the detail of an error, 'files' => the files of file_stats). What now: 'play' - file f of the run;
 // 'preload' - ask the preload of file f, then play or wait (mel_tsl_advance); 'files' - two video files and more and no
 // file chosen: the screen of files; 'error'; 'wait'. The errors as a start from the list of releases (mel_ts_tick), the
-// rules of the wait: mel_ts_wait_err: no answer to the first "get" (later ones wait on), 401, 404 (TorrServer has it no
-// more; with a of the run: not taken yet, the wait), no file_stats in MEL_TS_WAIT s or MEL_TS_TICKS "get", no video file
-// or not the file chosen. No firmware API, no request: the ticks of the waiting dialog run it (mel_tsl_tick).
+// rules of the wait: mel_ts_wait_err: no answer to the first "get" (later ones, and any with a of the run, wait on), 401,
+// 404 (TorrServer has it no more; with a of the run: not taken yet, the wait), no file_stats in MEL_TS_WAIT s or
+// MEL_TS_TICKS "get", no video file or not the file chosen. No firmware API, no request: the ticks of the waiting dialog
+// run it (mel_tsl_tick).
 /**
  * @param MelTslRun $d
  * @param int $sec
@@ -816,7 +817,7 @@ function mel_tsl_step($d, $sec, $rg, $j)
         $why = $out ? 'the time out' : mel_ts_buf_done($j, $d['n'] - $d['b']);
         return array('what' => $why !== '' ? 'play' : 'wait', 'd' => $d, 'why' => $why, 'detail' => '', 'files' => $files);
     }
-    if ($err !== '' && $d['n'] <= 1)
+    if ($err !== '' && $d['n'] <= 1 && $d['a'] === '')
         return array('what' => 'error', 'd' => $d, 'why' => 'ts_err_down', 'detail' => $err, 'files' => $files);
     list($key, $detail) = mel_ts_wait_err($rg, $out, 'tsl_err_gone', $d['a']);
     return array('what' => $key !== '' ? 'error' : 'wait', 'd' => $d, 'why' => $key, 'detail' => $detail, 'files' => $files);

@@ -25,7 +25,7 @@
 - Fixed: changing the main Debrid in the list menu re-sorted the list by the sort last chosen in another list, and "Refresh list" did the same. Now the list keeps its own sort.
 - Fixed: after "Refresh list" in the release list, going back to Lampac within 30 seconds started a new search; now the previous Lampac list opens at once, as after sorting.
 - Fixed: sorting the release list or changing its main Debrid removed the yellow line over the releases, and sorting also removed the "Addon errors" button left by a failed source switch. Now both stay.
-- Fixed: if TorrServer took longer than 5 seconds to add a release, Melange showed "TorrServer did not accept the release" with a "curl 28" error, although TorrServer added it a little later. Now the "Opening via TorrServer" window waits for the release for up to a minute.
+- Fixed: if TorrServer took longer than 5 seconds to add a release, Melange showed "TorrServer did not accept the release" with a "curl 28" error. Now the "Opening via TorrServer" window keeps waiting for the release for up to a minute.
 
 ## 0.85.0 — 20.12.2026
 - Fixed: when you started a release of an episode from the release list of a series with files on the disk, Melange could continue it from the place of another episode. A native library record of a file was matched by the episode number written in the record instead of the file's episode; now the file's episode is used, as on the disk.
@@ -595,7 +595,7 @@ First public release. What it does:
 - Исправлено: смена основного Debrid в меню списка пересортировывала список по сортировке, выбранной последней в другом списке; то же делало «Обновить список». Теперь список остаётся в своей сортировке.
 - Исправлено: после «Обновить список» в списке раздач возврат в Lampac в течение 30 секунд запускал новый поиск; теперь сразу открывается прежний список Lampac, как после сортировки.
 - Исправлено: сортировка списка раздач или смена его основного Debrid убирала жёлтую строку над раздачами, а сортировка — ещё и кнопку «Ошибки аддонов», оставшуюся от неудачной смены источника. Теперь обе остаются.
-- Исправлено: если TorrServer добавлял раздачу дольше 5 секунд, Melange показывал «TorrServer не принял раздачу» с ошибкой curl 28, хотя чуть позже TorrServer её добавлял. Теперь окно «Открываю через TorrServer» ждёт раздачу до минуты.
+- Исправлено: если TorrServer не успевал добавить раздачу за 5 секунд, Melange показывал «TorrServer не принял раздачу» с ошибкой curl 28. Теперь окно «Открываю через TorrServer» ждёт раздачу до минуты.
 
 ## 0.85.0 — 20.12.2026
 - Исправлено: при запуске раздачи серии из списка раздач сериала с файлами на диске Melange мог продолжить её с места другой серии. Родная запись медиатеки о файле сопоставлялась по номеру серии, записанному в записи, а не по серии файла; теперь берётся серия файла, как на диске.
