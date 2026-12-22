@@ -309,7 +309,7 @@ function mel_lib_win_defs($lw, $lang)
 }
 
 // Window $lw in language $lang as MelKit::pick takes it (mel_lib_win_defs) and mel_ovl_pick_moved redraws a step of it
-// (mel_lib_win_key): line k - mel_lib_win_line; no scroll bar, no «N из M»: its foot is its hint.
+// (mel_lib_win_key): line k - mel_lib_win_line; no «N из M»: its foot is its hint.
 /**
  * @param MelLibWin $lw
  * @param string $lang
@@ -322,7 +322,7 @@ function mel_lib_win_v($lw, $lang)
         'facts' => $lw['facts'], 'n' => count($lw['copies']), 'line' => function ($k) use ($lw, $paths, $lang)
         {
             return mel_lib_win_line($lw, $k, $paths, $lang);
-        }, 'top' => $lw['top'], 'vis' => MEL_LIB_WIN_VIS, 'list' => mel_lib_win_list(), 'bar' => false,
+        }, 'top' => $lw['top'], 'vis' => MEL_LIB_WIN_VIS, 'list' => mel_lib_win_list(),
         'foot' => $lw['foot']);
 }
 
