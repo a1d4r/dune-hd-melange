@@ -54,6 +54,8 @@ require_once dirname(__FILE__) . '/library.php';
 require_once dirname(__FILE__) . '/library_mount.php';
 // Playback, the episodes around it and the lazy ones.
 require_once dirname(__FILE__) . '/playback.php';
+// The next episode of a playlist of releases.
+require_once dirname(__FILE__) . '/playback_next.php';
 // Lazy episodes of a playlist under the player.
 require_once dirname(__FILE__) . '/playback_lazy.php';
 // The fallback links of a Debrid row its add-on gave no video of.
@@ -611,7 +613,7 @@ function mel_handle_user_input($in)
     if (is_string($control) && strpos($control, 'cat_') === 0)
         return mel_catv_input($in, $control);
     if ($control === 'next_stop')
-        return mel_stop_and(null);
+        return mel_stop_and(mel_stop_finish($in));
     return null;
 }
 
