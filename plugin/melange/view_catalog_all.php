@@ -1,7 +1,7 @@
 <?php
 // The screen "Show all" of the catalog (view_catalog.php): its listing and rows (r25), the grid of r24 and its pages
 // (mel_catv_range_op of get_regular_folder_items), the tick and the open of its address. Needs view_catalog.php,
-// view_info.php (mel_lines_view, mel_expired_item), catalog.php, library.php, view_my_list.php, egg.php, main.php.
+// lists.php (mel_lines_view, mel_expired_item), catalog.php, library.php, view_my_list.php, egg.php, main.php.
 // PHP 5.3.6, firmware API only. Types in the PHPDoc: phpstan-types.neon.
 
 // The listing of a screen "Show all" ("cat_grid:<rid>", of a search "cat_grid:<rid>:<id of

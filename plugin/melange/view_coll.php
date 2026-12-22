@@ -37,13 +37,14 @@
 // mel_coll_item_id, its place only a hint, the zone of the focus and its mark in the column), the view of the data taken
 // once a request (mel_coll_view).
 // Needs view_coll_wall.php, view_coll_bar.php (mel_cv_btns, mel_cv_btn_w, mel_cv_head_row,
-// mel_cv_head_kids, mel_cv_more), collection.php, kit.php, view_catalog.php (mel_catv_lang, mel_catv_open_act,
-// mel_catv_invalidate, mel_catv_tile_menu, mel_catv_menu_join), view_coll_pick.php (mel_cv_pick_open, mel_cv_pick),
+// mel_cv_head_kids, mel_cv_more), collection.php, kit.php, platform.php (mel_catv_lang), view_catalog.php
+// (mel_catv_open_act, mel_catv_invalidate, mel_catv_tile_menu, mel_catv_menu_join), view_coll_pick.php
+// (mel_cv_pick_open, mel_cv_pick),
 // view_my_list.php (mel_mlv_is_screen), main.php (mel_screen_key_acts), view_coll_fr.php (the screen of a
 // franchise), disk_row.php
-// (mel_disk_enter, MEL_DISK_RID), catalog_card.php (MEL_CARD_DELAY), view_gcomps.php
+// (mel_disk_enter, MEL_DISK_RID), catalog_card.php (MEL_CARD_DELAY), fmt.php
 // (mel_gc_plural), kit_ovl.php (mel_ovl_slot, mel_ovl_drop), kit_panel.php (mel_kp_open), catalog.php (mel_cat_query),
-// playback.php (mel_replace_act), main.php. PHP 5.3.6, firmware API only. Types in the PHPDoc: phpstan-types.neon of the repository.
+// dialogs.php (mel_replace_act), main.php. PHP 5.3.6, firmware API only. Types in the PHPDoc: phpstan-types.neon of the repository.
 
 define('MEL_CV_URL', 'coll');
 // The icon of the strip and of its item of POP UP: Lucide hard-drive in the grey of the icons of the strip, 64x64, the

@@ -12,17 +12,6 @@ define('MEL_EPISODES_MAX', 500);
 
 // --- Playback.
 
-// "S2 E4": the number of an episode for people (the log keeps "S02E04").
-/**
- * @param int $s
- * @param int $e
- * @return string
- */
-function mel_se($s, $e)
-{
-    return "S$s E$e";
-}
-
 // "Title · S2 E4" for an episode, the title for a movie.
 /**
  * @param MelMovie $mv
@@ -1384,31 +1373,6 @@ function mel_finish_list($in)
     mel_playing($ns['rid'], $ns, $sel);
     mel_log('finish: list ' . mel_ep_tag($st) . ', played ' . mel_ep_tag($ns) . " -> screen replaced, row $sel of $n");
     return mel_list_replace($ns);
-}
-
-// The screen replaced by the one of $media_url: "Back" does not grow; a new
-// media_url, so nothing cached of the old one is reused. $erase: screens
-// taken off the top of the path first (3: the shell's episodes and seasons
-// over the list, mel_chosen).
-/**
- * @param string $media_url
- * @param string $caption
- * @param int $erase
- * @return MelAction
- */
-function mel_replace_act($media_url, $caption, $erase = 1)
-{
-    return array(
-        GuiAction::handler_string_id => PLUGIN_REPLACE_PATH_ACTION_ID,
-        GuiAction::data => array(
-            PluginReplacePathActionData::erase_count => $erase,
-            PluginReplacePathActionData::elements => array(array(
-                PluginPathElement::media_url => $media_url,
-                PluginPathElement::caption => $caption,
-                PluginPathElement::id => '')),
-            // GComps selects by its sel_state ('gc'), not by sel_id.
-            PluginReplacePathActionData::sel_id => null,
-            PluginReplacePathActionData::post_action => null));
 }
 
 // List $ns becomes the live one (Mel::$state), its screen "streams:<rid>"

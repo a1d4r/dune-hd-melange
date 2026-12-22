@@ -1,6 +1,6 @@
 <?php
-// The windows of an error (mel_error), the actions of input and of closing (mel_input, mel_close_and), the dialogs of
-// Melange (mel_dialog, mel_msg, mel_ask, the rows dialog) and the texts of a size and a speed.
+// The windows of an error (mel_error), the actions of input, of closing and of a screen replaced (mel_input,
+// mel_close_and, mel_replace_act), the dialogs of Melange (mel_dialog, mel_msg, mel_ask, the rows dialog).
 // Required by main.php after ts_info.php. PHP 5.3.6, firmware API only.
 
 // The window of an error of the shell (plugin_show_error): its title - key $key of translations/ in the language of
@@ -54,36 +54,6 @@ function mel_error($key, $detail = '', $stop = false, $log = true, $title = null
     return $a;
 }
 
-// --- The texts of a size and a speed.
-
-// "51.6 ГБ" in the shell language ($lang of play_action: ru or another).
-function mel_size_str($b, $lang)
-{
-    if ($b >= 1073741824.0)
-        return number_format($b / 1073741824.0, 1, '.', '') . ' ' . mel_tr($lang, 'size_gb');
-    return number_format($b / 1048576.0, 0, '.', '') . ' ' . mel_tr($lang, 'size_mb');
-}
-
-// "1.5 МБ/с" of the download speed of TorrServer (B/s): under 1 MB/s in KB/s,
-// rounded up (over 50 B/s is never "0", as TorrServe); 50 B/s or less (unless
-// $zero: from 0 on), negative, over 10 GB/s (nonsense), not a number (NAN,
-// INF, a string) -> "—".
-/**
- * @param mixed $bps
- * @param string $lang
- * @param bool $zero
- * @return string
- */
-function mel_speed_str($bps, $lang, $zero = false)
-{
-    $b = is_int($bps) || is_float($bps) ? floatval($bps) : -1.0;
-    // PHP 5.3: NAN > 50 is true.
-    if (!is_finite($b) || $b < 0 || (!$zero && $b <= 50) || $b > 10737418240.0)
-        return '—';
-    return $b >= 1048576 ? number_format($b / 1048576, 1, '.', '') . ' ' . mel_tr($lang, 'speed_mbs') :
-        number_format(ceil($b / 1024), 0, '.', '') . ' ' . mel_tr($lang, 'speed_kbs');
-}
-
 // --- Actions and dialogs.
 
 
@@ -126,6 +96,31 @@ function mel_stop_then($post)
         GuiAction::data => array(
             StopPlaybackActionData::wait_for_completion => true,
             StopPlaybackActionData::post_action => $post));
+}
+
+// The screen replaced by the one of $media_url: "Back" does not grow; a new
+// media_url, so nothing cached of the old one is reused. $erase: screens
+// taken off the top of the path first (3: the shell's episodes and seasons
+// over the list, mel_chosen).
+/**
+ * @param string $media_url
+ * @param string $caption
+ * @param int $erase
+ * @return MelAction
+ */
+function mel_replace_act($media_url, $caption, $erase = 1)
+{
+    return array(
+        GuiAction::handler_string_id => PLUGIN_REPLACE_PATH_ACTION_ID,
+        GuiAction::data => array(
+            PluginReplacePathActionData::erase_count => $erase,
+            PluginReplacePathActionData::elements => array(array(
+                PluginPathElement::media_url => $media_url,
+                PluginPathElement::caption => $caption,
+                PluginPathElement::id => '')),
+            // GComps selects by its sel_state ('gc'), not by sel_id.
+            PluginReplacePathActionData::sel_id => null,
+            PluginReplacePathActionData::post_action => null));
 }
 
 // Between the paragraphs of the text of a message in the dialog of ours (mel_msg): the reason, then its detail.

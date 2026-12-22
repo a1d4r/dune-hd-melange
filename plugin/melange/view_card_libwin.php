@@ -8,7 +8,7 @@
 // Needs view_card_lib.php (mel_lib_copy_parts, mel_lib_plate_ids, mel_oc_lib_cur),
 // library.php (mel_lib_se), view_card.php (MelOc, mel_oc_scr), view_card_series.php (mel_oc_ep, mel_oc_prog), kit.php
 // (MelKit::pick, pick_text_w), kit_ovl.php, gcomps.php, playback_lib.php (mel_lib_place, mel_lib_ep_cid, mel_lib_ep_ctx),
-// playback.php (mel_se), continue.php (mel_cp_badge), view_catalog.php (mel_catv_ui_lang), main.php.
+// fmt.php (mel_se), continue.php (mel_cp_badge), view_catalog.php (mel_catv_ui_lang), main.php.
 // PHP 5.3.6, firmware API only. Types in the PHPDoc: phpstan-types.neon of the repository.
 
 // The list of the window of the copies (MelKit::pick_list): the window MEL_K_DIALOG_W wide, a line MEL_K_DIALOG_ROW_H

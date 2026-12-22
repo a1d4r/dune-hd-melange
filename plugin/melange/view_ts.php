@@ -11,7 +11,7 @@
 // (view_ts_play.php) or the screen of its files (view_ts_files.php). POP UP on a torrent: «Удалить с TorrServer» alone
 // (no IMDb, no TMDB: no item of a title), its confirmation, then "rem" (mel_tsl_rem_act); none on another line.
 // Needs ts_list.php, ts_row.php (the copy of the row of the catalog), view_catalog.php, view_my_list.php
-// (mel_mlv_is_screen), kit_scr.php, view_setup.php, view_card.php (mel_oc_day), view_gcomps.php (mel_gc_plural),
+// (mel_mlv_is_screen), kit_scr.php, view_setup.php, view_card.php (mel_oc_day), fmt.php (mel_gc_plural),
 // card_meta.php (mel_cm_img: the posters of NUM), main.php. PHP 5.3.6, firmware API only.
 
 // The address of the screen; the rid of its lines of torrents ("tors:<hash>"); the prefix of its other lines: the hint

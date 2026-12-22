@@ -6,6 +6,14 @@
 // Seconds of a stream request, at most.
 define('MEL_FETCH_TOTAL', 30);
 
+// Rows of a list at most: our own cap, not only the AIOStreams config. Under 1000: the row of an action of a line
+// (gc_info, the menu of TorrServer) is of 3 digits at most.
+define('MEL_MAX_ROWS', 500);
+// A bigger AIOStreams reply (decoded) is cut off while it loads: the tree of
+// json_decode takes ~9.5 MB a MB of it, a 6 MB reply peaks at ~78 MB of the
+// 128 MB limit (64-bit PHP, play_action -> get_folder_view).
+define('MEL_MAX_BYTES', 6291456);
+
 // The migrations of a config before its streams (mel_mig_run): s to connect and in all, a request.
 define('MEL_MIG_CONNECT', 3);
 define('MEL_MIG_TOTAL', 6);

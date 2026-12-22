@@ -7,8 +7,8 @@
 // mel_ct_play), RETURN: the close, the card as it was. The list is not kept: asked at every open.
 // Needs card_trailer.php (MEL_CT_BASE, MEL_CT_CONNECT, MEL_CT_TOTAL, mel_ct_url, mel_ct_has, mel_ct_url_ok, mel_ct_none,
 // mel_ct_down), view_card.php (mel_oc_scr_of, mel_oc_menu_open), kit_win.php (MelKit::pick), kit_ovl.php, catalog_card.php
-// (MEL_CARD_DELAY), view_catalog.php (mel_catv_in, mel_catv_ui_lang), parse.php (mel_clean, mel_one_line), main.php
-// (mel_log), http_client.php (mel_http_get), dialogs.php (mel_input), common.php (mel_tr).
+// (MEL_CARD_DELAY), platform.php (mel_catv_in), view_catalog.php (mel_catv_ui_lang), parse.php (mel_clean,
+// mel_one_line), main.php (mel_log), http_client.php (mel_http_get), dialogs.php (mel_input), common.php (mel_tr).
 // PHP 5.3.6, firmware API only. Types in the PHPDoc (MelCtItem, MelCtWin): phpstan-types.neon of the repository.
 
 // The prefix of the ids of the window: ct_dim, ct_win, ct_list, ct_rows, ct_r<i> (a line), ct_thumb, ct_foot.

@@ -24,6 +24,8 @@
 // mel_pg_links_save, mel_pg_tile_cards), continue.php (mel_cp_pair_type), torrserver.php (mel_ts_dirname, mel_ts_basename, mel_ts_ep_any, mel_ts_one_season), segments.php (mel_mkv_duration). The
 // window of the copies: view_card_libwin.php (their paths mel_lib_tails); their start: mel_lib_start (playback_lib.php).
 
+require_once dirname(__FILE__) . '/platform.php';
+
 // The files of the shell. PHP on the Dune adds FS_PREFIX to /config,
 // /flashdata and /tmp itself; a failed plain read is tried with FS_PREFIX.
 // Tests define MEL_LIB_ROOT, the root of these paths, first.
@@ -89,7 +91,7 @@ if (!defined('MEL_LIB_WAKE'))
 // there whole; of no file with $MEL_M set (the root of the mount of a storage), two more digits: test -d and test -r of
 // it (builtins: no process more); with $MEL_B set, of a file there then its first 64 KB to $MEL_R.b (dd: head -c is not
 // POSIX), renamed there whole too, an empty $MEL_R.b for a read failed (dd or mv); the paths only in the environment.
-// Its lifetime bound inside (mel_sh_bounded, links_bg.php): its watcher kills it at MEL_LIB_HERE_S + 2 s - not a dd it
+// Its lifetime bound inside (mel_sh_bounded, platform.php): its watcher kills it at MEL_LIB_HERE_S + 2 s - not a dd it
 // waits for: that one an orphan then, done by itself, its $MEL_R.b.p removed by the next check.
 define('MEL_LIB_HERE_SH', mel_sh_bounded(MEL_LIB_HERE_S + 2,
     MEL_LIB_HERE_TEST . 'if test -f "$MEL_P"; then r=1; else r=0; if test -n "$MEL_M"; then ' .
