@@ -157,7 +157,7 @@ function mel_pg_bg_exec($env, $kill)
     return mel_exec_env(mel_pg_bg_cmd(MEL_PG_BG_BIN, $kill), $env);
 }
 
-// The environment of a job of php-cgi in the background (bg/pick_get.php, bg/search_get.php): the paths of php-cgi, its
+// The environment of a job of php-cgi in the background (bg/pick_get.php, bg/search_get.php, bg/meta_get.php): the paths of php-cgi, its
 // folder and the script, nice, the timeouts of mel_cat_req, the reply file $res and the file of the output of php-cgi
 // and timeout $out ('' not kept: /dev/null), on top of the request of the job $req (name => value, the URLs): in the
 // environment only, not in the command line.

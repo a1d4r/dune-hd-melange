@@ -4,8 +4,8 @@
 // the Web API of Synology Download Station, MeTube, Lampac, the loop of curl_multi (mel_net_multi: mel_http_get_many of
 // http_client.php, mel_lp_get_many), the mark of a DNS that does not answer (MelHttp), the body of a GET (MelHttpSink),
 // the options and the reply of a GET of mel_http_get (mel_http_opts, mel_http_reply_of: http_client.php and the GET
-// below) and one
-// GET to a file in a process of its own (mel_net_get_file of bg/pick_get.php, php-cgi started by php_server).
+// below) and one GET to a file in a process of its own, php-cgi started by php_server (mel_net_get_file of
+// bg/pick_get.php, mel_net_put_file of bg/meta_get.php).
 // Plain PHP 5.3: no firmware API, no logging here but at the end of a call of php_server (mel_net_call_end).
 // Needs common.php (MEL_VERSION, MEL_CA_BUNDLE); tests define their own
 // mel_ts_call(), mel_trm_call(), mel_syn_call(), mel_mt_call(), mel_lp_get() and mel_lp_get_many().
@@ -1252,7 +1252,18 @@ function mel_net_get_reply($url, $connect, $total, $max)
  */
 function mel_net_get_file($url, $connect, $total, $max, $path)
 {
-    $r = mel_net_get_reply($url, $connect, $total, $max);
+    return mel_net_put_file(mel_net_get_reply($url, $connect, $total, $max), $path);
+}
+
+// The reply $r (as of mel_net_get_reply) to file $path, in the form of mel_net_get_file (bg/meta_get.php too, its body
+// made short; read by mel_pick_bg_reply of pick.php). -> written.
+/**
+ * @param array{int, string, string, bool, float} $r
+ * @param string $path
+ * @return bool
+ */
+function mel_net_put_file($r, $path)
+{
     $head = json_encode(array('v' => 2, 'code' => $r[0], 'err' => $r[2], 'connected' => $r[3], 's' => $r[4]));
     $data = $head . "\n" . $r[1];
     unset($r);

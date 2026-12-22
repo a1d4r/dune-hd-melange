@@ -19,7 +19,7 @@
 // mel_cat_page_cached, mel_cat_is_fresh, mel_cat_fresh_since, mel_cat_tiles, mel_http_get_req, MEL_CAT_SUGGEST, the
 // cache), http_client.php (mel_http_get_many), view_catalog.php (MelCat,
 // mel_catv_tab_name), platform.php (mel_catv_lang, mel_pg_bg_can, mel_pg_bg_exec, mel_pg_bg_env,
-// mel_pg_bg_out_tail), main.php (mel_log, mel_tr, microtime functions). PHP 5.3.6, firmware API only.
+// mel_pg_bg_out_tail), pick.php (mel_pick_bg_reply), card_meta.php (mel_cm_id, mel_cm_same), main.php (mel_log, mel_tr, microtime functions). PHP 5.3.6, firmware API only.
 
 // The script of the job (bg/search_get.php) and the names of its files in tmp_dir: the reply (the pid of php_server
 // and the job number: the reply of a job let go is never taken for another one), the output of php-cgi and timeout
@@ -897,5 +897,251 @@ function mel_srch_merge_next(&$list, $res)
             $list['tiles'][$t['id']] = $t;
         elseif ($k === null)
             mel_srch_put($list['tiles'], $t);
+    }
+}
+
+// --- The meta of the tile under the focus. A tile of the suggestions the full answer does not have is short: often no
+// description, no background, never the runtime, the age, the cast. The tick of the screen with the focus resting on it
+// (mel_srch_tile_step of view_search.php) asks the meta of its title in the background (bg/meta_get.php), one at a time
+// in php_server; the reply stays in memory by the title, and mel_srch_meta_fill completes the tiles of a row by it: when
+// it comes and when a row is laid later (mel_srch_apply). A job of its own: a new letter does not let it go, a failure
+// of it is of its title alone and turns off nothing of the search (MelSrchBg::$why). With no background nothing is
+// asked: a synchronous request would hold the remote.
+
+// The script, the names of its files in tmp_dir (not of MEL_SRCH_BG_RES: mel_srch_bg_start does not clear them), the
+// body bg/meta_get.php writes for a title the server does not know.
+if (!defined('MEL_SRCH_META_SCRIPT'))
+    define('MEL_SRCH_META_SCRIPT', 'meta_get.php');
+define('MEL_SRCH_META_RES', 'srch_meta_');
+define('MEL_SRCH_META_OUT', 'srch_meta.log');
+define('MEL_SRCH_META_NONE', '{"meta":null}');
+// The request of a movie takes this many s at most (MEL_CARD_META_TOTAL of the card when longer), of a series
+// MEL_CM_SERIES_TOTAL; the process is killed 2 s past it, its reply is waited for 3 s past it.
+define('MEL_SRCH_META_S', 6);
+// The titles kept in memory at most, and for how long a failure that may pass (the net, a timeout, 429, 5xx) is: the
+// title is not asked again. A meta, and a title the server does not know - MEL_CAT_FRESH.
+define('MEL_SRCH_META_N', 40);
+define('MEL_SRCH_META_FAIL_S', 60);
+
+class MelSrchMeta
+{
+    // Why the background of the meta is not used in this php_server: null not known yet, '' it is (mel_srch_meta_why).
+    /** @var string|null */
+    public static $why = null;
+    // The number of the last job of this php_server (in the name of its file).
+    /** @var int */
+    public static $gen = 0;
+    // The job on its way, null none: the title (mel_srch_meta_key), the file of the reply, the start (microtime), the
+    // deadline of the reply in s from it.
+    /** @var array{key: string, file: string, t0: float, dead: int}|null */
+    public static $job = null;
+    // The titles asked, by mel_srch_meta_key, the last at the end: the tile of the meta (null - none: a failure), when
+    // and for how long it is kept, s.
+    /** @var array<string, array{t: int, ttl: int, tile: MelCatTile|null}> */
+    public static $mem = array();
+}
+
+// The title of tile $t as its meta is asked and kept: "<type>:<mel_cm_id>"; '' nothing to ask by.
+/**
+ * @param MelCatTile $t
+ * @return string
+ */
+function mel_srch_meta_key($t)
+{
+    $id = mel_cm_id($t);
+    return $id !== '' ? $t['type'] . ':' . $id : '';
+}
+
+// Can php_server start the job of a meta: '' yes, else why not; looked at once, a line of the log of why not.
+/**
+ * @return string
+ */
+function mel_srch_meta_why()
+{
+    if (MelSrchMeta::$why === null)
+    {
+        MelSrchMeta::$why = mel_pg_bg_can(MEL_SRCH_META_SCRIPT);
+        if (MelSrchMeta::$why !== '')
+            mel_log('search: meta: off, ' . MelSrchMeta::$why);
+    }
+    return MelSrchMeta::$why;
+}
+
+// The entry of title $key (mel_srch_meta_key) in memory, its time not over (the clock gone back is not trusted); null
+// none: the title may be asked.
+/**
+ * @param string $key
+ * @return array{t: int, ttl: int, tile: MelCatTile|null}|null
+ */
+function mel_srch_meta_known($key)
+{
+    if (!isset(MelSrchMeta::$mem[$key]))
+        return null;
+    $m = MelSrchMeta::$mem[$key];
+    if (time() >= $m['t'] && time() - $m['t'] < $m['ttl'])
+        return $m;
+    unset(MelSrchMeta::$mem[$key]);
+    return null;
+}
+
+// The meta of tile $t asked in the background (MelSrchMeta::$job): the files of the jobs before out, mel_pg_bg_exec with
+// the request of the own card (mel_cm_get: the path, the bytes at most). A job on its way, nothing to ask by, no
+// background: nothing. exec failed: none in this php_server from now. A line of the log.
+/**
+ * @param MelCatTile $t
+ * @return void
+ */
+function mel_srch_meta_start($t)
+{
+    $key = mel_srch_meta_key($t);
+    if ($key === '' || MelSrchMeta::$job || mel_srch_meta_why() !== '')
+        return;
+    $series = $t['type'] === 'series';
+    $q = mel_cat_req('meta/' . $t['type'] . '/' . mel_cm_id($t) . '.json',
+        $series ? MEL_CM_SERIES_TOTAL : max(MEL_CARD_META_TOTAL, MEL_SRCH_META_S), mel_cm_max_bytes($series));
+    $tmp = mel_tmp_dir();
+    $old = glob("$tmp/" . MEL_SRCH_META_RES . '*');
+    foreach (array_merge(is_array($old) ? $old : array(), array("$tmp/" . MEL_SRCH_META_OUT)) as $f)
+    {
+        if (is_file($f))
+            unlink($f);
+    }
+    $file = "$tmp/" . MEL_SRCH_META_RES . getmypid() . '_' . ++MelSrchMeta::$gen;
+    $env = mel_pg_bg_env(MEL_SRCH_META_SCRIPT, $file, $q[1], $q[2], $q[3],
+        array('MEL_BG_URL' => $q[0], 'MEL_BG_NODES' => strval(MEL_CAT_MAX_NODES)), "$tmp/" . MEL_SRCH_META_OUT);
+    $rc = mel_pg_bg_exec($env, intval($q[2]) + 2);
+    if ($rc !== 0)
+    {
+        MelSrchMeta::$why = 'exec failed';
+        mel_log("search: meta: off, exec rc $rc");
+        return;
+    }
+    MelSrchMeta::$job = array('key' => $key, 'file' => $file, 't0' => microtime(true), 'dead' => intval($q[2]) + 3);
+    mel_log("search: meta: $key asked");
+}
+
+// The reply of the job on its way taken into memory (MelSrchMeta::$mem, MEL_SRCH_META_N titles at most, the oldest go):
+// the tile of the meta; none - no reply by the deadline, a failure (mel_cat_reply), a title the server does not know, the
+// meta of another title (mel_cm_same). No line of the log of a wait. -> whether a tile came.
+/**
+ * @return bool
+ */
+function mel_srch_meta_poll()
+{
+    $job = MelSrchMeta::$job;
+    if (!$job)
+        return false;
+    clearstatcache();
+    $there = is_file($job['file']);
+    $age = microtime(true) - $job['t0'];
+    if (!$there && $age >= 0 && $age < $job['dead'])
+        return false;
+    MelSrchMeta::$job = null;
+    $key = $job['key'];
+    list($type, $id) = explode(':', $key, 2);
+    $r = $there ? mel_pick_bg_reply($job['file']) : null;
+    $tile = null;
+    $err = 'timeout';
+    if (!$there)
+        mel_log("search: meta: $key: no reply in {$job['dead']} s" . mel_pg_bg_out_tail(MEL_SRCH_META_OUT));
+    elseif ($r === null)
+    {
+        $err = 'bad';
+        mel_log("search: meta: $key: the reply not read");
+    }
+    elseif ($r[0] === 200 && $r[1] === MEL_SRCH_META_NONE)
+    {
+        $err = 'notfound';
+        mel_log("search: meta: $key: the server does not know it");
+    }
+    else
+    {
+        $g = mel_cat_reply($r, "meta $key", 'meta', true);
+        $err = $g['err'];
+        if ($err === '' && !mel_cm_same($g['list'], $id))
+        {
+            $err = 'other';
+            mel_log("search: meta: $key: of another title");
+        }
+        if ($err === '')
+            $tile = mel_cat_tile($g['list'], $type);
+    }
+    unset(MelSrchMeta::$mem[$key]);
+    MelSrchMeta::$mem[$key] = array('t' => time(),
+        'ttl' => in_array($err, array('', 'notfound', 'other'), true) ? MEL_CAT_FRESH : MEL_SRCH_META_FAIL_S, 'tile' => $tile);
+    if (count(MelSrchMeta::$mem) > MEL_SRCH_META_N)
+        MelSrchMeta::$mem = array_slice(MelSrchMeta::$mem, -MEL_SRCH_META_N, MEL_SRCH_META_N, true);
+    return $tile !== null;
+}
+
+// Whether tile $t of listing $list of the search screen is short: no page of the full search had it (its id is not in
+// seen of the listing) and mel_srch_meta_fill did not complete it. Not told by an empty description: some titles have
+// none anywhere.
+/**
+ * @param MelCatList $list
+ * @param MelCatTile $t
+ * @return bool
+ */
+function mel_srch_tile_short($list, $t)
+{
+    return !isset($list['st']['seen'][$t['id']]) && !isset($list['filled'][mel_srch_meta_key($t)]);
+}
+
+// Tile $t completed by the tile $m of the meta of its title. Its own stay: the ids (the three of them decide what the
+// releases are looked for by, mel_cat_rel_tmdb), the type, the name, the year and the poster it is on the screen with,
+// the ratings it has. The rest is of the meta; what the meta has empty stays.
+/**
+ * @param MelCatTile $t
+ * @param MelCatTile $m
+ * @return MelCatTile
+ */
+function mel_srch_meta_tile($t, $m)
+{
+    foreach (array('description', 'background', 'country', 'runtime', 'age', 'ageUs', 'englishTitle', 'kpId',
+        'originalLanguage', 'status') as $f)
+    {
+        if ($m[$f] !== '')
+            $t[$f] = $m[$f];
+    }
+    if ($m['genres'])
+        $t['genres'] = $m['genres'];
+    if ($m['cast'])
+        $t['cast'] = $m['cast'];
+    if ($m['seasons'] > 0)
+        $t['seasons'] = $m['seasons'];
+    if ($m['logo'] !== '')
+    {
+        $t['logo'] = $m['logo'];
+        $t['logoLang'] = $m['logoLang'];
+    }
+    if ($t['imdbRating'] === '')
+        $t['imdbRating'] = $m['imdbRating'];
+    if ($t['kpRating'] === '')
+    {
+        $t['kpRating'] = $m['kpRating'];
+        $t['kpVotes'] = $m['kpVotes'];
+    }
+    return $t;
+}
+
+// The short tiles of listing $list whose title has a meta in memory completed (mel_srch_meta_tile), found by the title
+// of the tile, not by its key (it may be the id of another title: mel_catv_list). Noted in filled of the listing by
+// mel_srch_meta_key: true the tile changed, false the meta had nothing for it. Not in seen: mel_srch_merge_next would
+// add the title of the next page beside it. No request.
+/**
+ * @param MelCatList $list
+ * @param-out MelCatList $list
+ * @return void
+ */
+function mel_srch_meta_fill(&$list)
+{
+    foreach ($list['tiles'] as $k => $t)
+    {
+        $key = mel_srch_meta_key($t);
+        $m = $key !== '' && mel_srch_tile_short($list, $t) ? mel_srch_meta_known($key) : null;
+        if (!$m || !$m['tile'])
+            continue;
+        $list['tiles'][$k] = mel_srch_meta_tile($t, $m['tile']);
+        $list['filled'][$key] = $list['tiles'][$k] !== $t;
     }
 }
