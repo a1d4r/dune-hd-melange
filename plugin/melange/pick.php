@@ -4,7 +4,7 @@
 // last choice, the type on the way in, the change of type, the reset, the blob of the address, the row of a blob and the
 // listing of the screen (one in MelCat::$lists). No screen here. Needs settings_files.php (mel_data_dir,
 // mel_write_file), main.php (mel_log),
-// catalog.php and view_catalog.php (mel_cat_more, MelCat), links_bg.php (the start of php-cgi: mel_pg_bg_can,
+// catalog.php and view_catalog.php (mel_cat_more, MelCat), platform.php (the start of php-cgi: mel_pg_bg_can,
 // mel_pg_bg_exec, mel_tmp_dir, mel_pg_bg_out_tail). PHP 5.3.6, firmware API only. Types in the PHPDoc:
 // phpstan-types.neon of the repository.
 
@@ -572,7 +572,7 @@ class MelPickBg
     public static $failed = '';
 }
 
-// Can php_server start the job: '' yes, else why not (mel_pg_bg_can of links_bg.php: no exec, no tmp_dir, no php-cgi,
+// Can php_server start the job: '' yes, else why not (mel_pg_bg_can of platform.php: no exec, no tmp_dir, no php-cgi,
 // no script; then 'exec failed', 'died', 'failed'). Looked at once in php_server; a line of the log of why not.
 /**
  * @return string

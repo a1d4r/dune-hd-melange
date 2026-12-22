@@ -5,10 +5,16 @@
 // of profiles and the release or row under the cursor - no rows and no links (their tokens are of the memory only).
 // Memory (MelLists::$list_recs) and tmp_dir (list_<rid>.json: a restarted php_server finds it; a reboot clears it, and the
 // screens of the shell with it). The state of a stream list (MelState) built of its rows (mel_list_state,
-// mel_list_rebuild). PHP 5.3.6, firmware API only. Types (MelListRec): phpstan-types.neon.
+// mel_list_rebuild). The screen of a list gone with no record: one row "Список устарел" (mel_expired_item,
+// mel_lines_view). PHP 5.3.6, firmware API only. Types (MelListRec): phpstan-types.neon.
 
 // The records kept, in memory and in tmp_dir, the newest ones.
 define('MEL_LIST_RECS', 20);
+
+// The lists remembered (MelLists::$lists) with the live one at most, and memory_get_usage() over which the oldest of them go
+// sooner (the owner 12.12.2026).
+define('MEL_LISTS_MAX', 5);
+define('MEL_LISTS_MEM', 64 * 1048576);
 
 // The lists remembered and the records of «Обновить» (the live one is Mel::$state): memory of php_server only.
 class MelLists
@@ -246,6 +252,59 @@ function mel_list_reopen($in)
     mel_log(sprintf('%s, screen replaced, %d rows, row %d (%s), %.2f s', $tag, count($r['st']['rows']), $r['sel'], $r['by'],
         microtime(true) - Mel::$t0));
     return mel_list_replace($r['st'], 1, $rid);
+}
+
+// The one row of a screen whose list is gone (replaced, php_server restarted):
+// in both languages, the language of the list is gone too.
+/**
+ * @return array<string, mixed>
+ */
+function mel_expired_item()
+{
+    return array(
+        PluginRegularFolderItem::media_url => 'expired',
+        PluginRegularFolderItem::caption => mel_tr('ru', 'list_outdated') . ' / ' . mel_tr('en', 'list_outdated'),
+        PluginRegularFolderItem::view_item_params => array());
+}
+
+// A plain list of text lines, the view of the 0.1.1 list: the "outdated"
+// screen. OK on a line does nothing: its action asks for a control no one
+// handles.
+/**
+ * @param list<array<string, mixed>> $items
+ * @return array<string, mixed>
+ */
+function mel_lines_view($items)
+{
+    return array(
+        PluginFolderView::multiple_views_supported => false,
+        PluginFolderView::view_kind => PLUGIN_FOLDER_VIEW_REGULAR,
+        PluginFolderView::data => array(
+            PluginRegularFolderView::view_params => array(
+                ViewParams::num_cols => 1,
+                ViewParams::num_rows => 12,
+                ViewParams::paint_details => false,
+                ViewParams::paint_scrollbar => true,
+                ViewParams::scroll_animation_enabled => true),
+            PluginRegularFolderView::base_view_item_params => array(
+                ViewItemParams::item_padding_top => 0,
+                ViewItemParams::item_padding_bottom => 0,
+                ViewItemParams::item_layout => HALIGN_LEFT,
+                ViewItemParams::item_caption_width => 1650,
+                ViewItemParams::item_caption_font_size => FONT_SIZE_SMALL),
+            PluginRegularFolderView::not_loaded_view_item_params => array(),
+            PluginRegularFolderView::async_icon_loading => false,
+            PluginRegularFolderView::actions => array(
+                GUI_EVENT_KEY_ENTER => array(
+                    GuiAction::handler_string_id => PLUGIN_HANDLE_USER_INPUT_ACTION_ID,
+                    GuiAction::data => null,
+                    GuiAction::params => array('handler_id' => 'aio', 'control_id' => 'line_ok'))),
+            PluginRegularFolderView::initial_range => array(
+                PluginRegularFolderRange::total => count($items),
+                PluginRegularFolderRange::more_items_available => false,
+                PluginRegularFolderRange::from_ndx => 0,
+                PluginRegularFolderRange::count => count($items),
+                PluginRegularFolderRange::items => $items)));
 }
 
 // --- The lists remembered (MelLists::$lists): back on the screen of a list opened before another one, its keys work as

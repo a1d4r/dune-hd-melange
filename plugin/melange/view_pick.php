@@ -33,7 +33,7 @@
 // another filter than that now (mel_pk_same) - the screen from the start of the wall.
 // Needs pick.php, view_coll_wall.php, view_coll.php (mel_cv_state0, mel_cv_parse, mel_cv_btn_item, mel_cv_btn_w,
 // mel_cv_fit_more, mel_cv_btn_over, mel_cv_change_act), view_catalog.php, view_my_list.php (mel_mlv_is_screen),
-// main.php (mel_screen_key_acts), catalog_card.php (mel_card_enter, MEL_CARD_DELAY), playback.php (mel_replace_act), kit.php,
+// main.php (mel_screen_key_acts), catalog_card.php (mel_card_enter, MEL_CARD_DELAY), dialogs.php (mel_replace_act), kit.php,
 // kit_ovl.php, view_pick_panel.php (mel_pk_panel, mel_pk_panel_input), main.php. PHP 5.3.6, firmware API only. Types in the PHPDoc: phpstan-types.neon of the repository.
 
 define('MEL_PK_URL', 'pick');

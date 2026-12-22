@@ -3,7 +3,7 @@
 // the chips of the filter and of the search (mel_cv_chips: chip:search - the search, chip:<field>, more), the round button of
 // the magnifier last, the counter at the right (mel_cv_count_line), the row as the group coll_btns (mel_cv_head_row)
 // and the widths of its buttons. Needs view_coll.php (mel_cv_filtered), view_coll_wall.php (mel_cv_kids),
-// view_coll_pick.php (mel_cv_of_line, mel_cv_chip_label), collection.php (mel_coll_busy), kit.php, view_gcomps.php
+// view_coll_pick.php (mel_cv_of_line, mel_cv_chip_label), collection.php (mel_coll_busy), kit.php, fmt.php
 // (mel_gc_plural), main.php. PHP 5.3.6, firmware API only. Types in the PHPDoc: phpstan-types.neon of the repository.
 
 // The buttons of the row of the screen of state $st of view $v in language $lang, in their order: id (what ENTER on it

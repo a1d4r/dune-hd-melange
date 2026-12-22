@@ -17,7 +17,7 @@
 // state only. This file does not write the screen state (MelSrch): the view takes the reply into it (mel_srch_apply
 // in view_search.php). Needs catalog.php (mel_cat_search_row, mel_cat_page_path, mel_cat_req, mel_cat_more,
 // mel_cat_reply, mel_cat_page_cached, mel_cat_is_fresh, mel_cat_fresh_since, the cache), view_catalog.php (MelCat,
-// mel_catv_tab_name, mel_catv_lang), links_bg.php (mel_pg_bg_can, mel_pg_bg_exec, mel_pg_bg_env,
+// mel_catv_tab_name), platform.php (mel_catv_lang, mel_pg_bg_can, mel_pg_bg_exec, mel_pg_bg_env,
 // mel_pg_bg_out_tail), main.php (mel_log, mel_tr, microtime functions). PHP 5.3.6, firmware API only.
 
 // The script of the job (bg/search_get.php) and the names of its files in tmp_dir: the reply (the pid of php_server
@@ -61,7 +61,7 @@ class MelSrchCache
     public static $empty = array();
 }
 
-// Can php_server start the job: '' yes, else why not (mel_pg_bg_can of links_bg.php); looked at once, a line of the log
+// Can php_server start the job: '' yes, else why not (mel_pg_bg_can of platform.php); looked at once, a line of the log
 // of why not.
 /**
  * @return string

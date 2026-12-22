@@ -618,26 +618,6 @@ function mel_gc_head_row($title, $ep, $note)
     return MelKit::row(array_merge(array($t, MelKit::spring()), $right), 'l', 'title', array('w' => $w));
 }
 
-// The word <$key>_one/_few/_many for $n: English 1 / else, Russian by the
-// last digit (1, 2-4, else; 11-14 as 5).
-/**
- * @param string $lang
- * @param int $n
- * @param string $key
- * @return string
- */
-function mel_gc_plural($lang, $n, $key)
-{
-    if ($lang === 'en')
-        $form = $n === 1 ? 'one' : 'many';
-    else
-    {
-        $m = $n % 100 >= 11 && $n % 100 <= 14 ? 5 : $n % 10;
-        $form = $m === 1 ? 'one' : ($m >= 2 && $m <= 4 ? 'few' : 'many');
-    }
-    return mel_tr($lang, "{$key}_$form");
-}
-
 // Languages of row $r (variant B, 19.11.2026): its confirmed ones (mel_row_voice_langs 'ok') as up to
 // MEL_GC_LANGS_MAX flags of the skin, a code without a flag as text (MEL_K_PX_CAPTION), the rest as "+N"; one "?"
 // (k_lang_q, in the slot of a flag) for all the guessed ones ('q'); the plate of the subtitles mark

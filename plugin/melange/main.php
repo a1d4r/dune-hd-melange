@@ -4,10 +4,25 @@
 // linked to the card so that Dune's own watch history works.
 // PHP 5.3.6, firmware PHP API only (/firmware_ext/php/).
 // Settings: data_dir/settings.json of the settings page (view_setup.php).
+// The areas of the code (one namespace, all of it required here; the files by name):
+// - sources and streams: streams_fetch, parse, errors, jacred, cin, voices*, sources, lists, gc_lines, view_gcomps,
+//   view_info, server, cgi/aio_conf; "Онлайн": lampac*, online_*, view_online;
+// - playback: play_action, playback*, proxy, segments, player_keys, ts_info, torrserver, fallback, history;
+// - the catalog and "ТВ": catalog*, view_catalog*, view_lcfg, continue, cp_meta, folders, view_folders, pick,
+//   view_pick*, hidden_titles, tv_tab, topmenu*, progress, links, links_bg, disk_row, ts_row, view_ts_row, egg;
+// - the card: card_*, view_card*, view_person;
+// - the library and the collections: library*, collection, view_coll*, my_list, view_my_list, json_list, ts_list,
+//   view_ts*;
+// - the settings: settings_files, op_settings, view_setup, setup_quick, send_log, source_profiles, qrpng; the page:
+//   cgi/settings.php, cgi/lib/;
+// - the UI kit: kit*, font_w, gcomps, dialogs, fmt;
+// - the platform: this file, mel_class, common, mask, net, http_client, deep_link, platform.
+// In the background (php-cgi): bg/lib_map.php (links_bg.php), bg/pick_get.php (pick.php).
 
 // MEL_VERSION and the rules for the addresses: shared with the settings page.
 require_once dirname(__FILE__) . '/common.php';
 require_once dirname(__FILE__) . '/mel_class.php';
+require_once dirname(__FILE__) . '/platform.php';
 // HTTP clients of TorrServer and Transmission: shared with the settings page.
 require_once dirname(__FILE__) . '/net.php';
 require_once dirname(__FILE__) . '/http_client.php';
@@ -78,18 +93,8 @@ require_once dirname(__FILE__) . '/player_keys.php';
 // TorrServer in the player: the window of its numbers with INFO.
 require_once dirname(__FILE__) . '/ts_info.php';
 require_once dirname(__FILE__) . '/dialogs.php';
+require_once dirname(__FILE__) . '/fmt.php';
 require_once dirname(__FILE__) . '/play_action.php';
-// Rows of a list at most: our own cap, not only the AIOStreams config. Under 1000: the row of an action of a line
-// (gc_info, the menu of TorrServer) is of 3 digits at most.
-define('MEL_MAX_ROWS', 500);
-// A bigger AIOStreams reply (decoded) is cut off while it loads: the tree of
-// json_decode takes ~9.5 MB a MB of it, a 6 MB reply peaks at ~78 MB of the
-// 128 MB limit (64-bit PHP, play_action -> get_folder_view).
-define('MEL_MAX_BYTES', 6291456);
-// The lists remembered (MelLists::$lists) with the live one at most, and memory_get_usage() over which the oldest of them go
-// sooner (the owner 12.12.2026).
-define('MEL_LISTS_MAX', 5);
-define('MEL_LISTS_MEM', 64 * 1048576);
 define('MEL_PLUGIN', 'melange');
 // Names: mel_ / MEL_ / Mel is the prefix of the code of Melange. An "aio" left is
 // AIOStreams almost everywhere (aio_server, aio_mode, aio_tpl*, aio_confs,
@@ -103,8 +108,6 @@ define('MEL_SUP_ID', 'aio');
 // (custom_mdb/user_movie, "m-..."). No ':' or '/': it goes into recent_uid,
 // aio_next: and a file name.
 define('MEL_DUNE_ID', '(?:[0-9a-f]{24}|m-[A-Za-z0-9_-]{1,64})');
-// Runs of the numbering of Cinemeta of a list at most (mel_cin_valid): One Piece has under 40.
-define('MEL_CIN_RUNS_MAX', 1000);
 // show_dialog_delay of our handle_user_input actions, ms, as the play_action of
 // Online movies.
 define('MEL_DELAY_INPUT', 10000);

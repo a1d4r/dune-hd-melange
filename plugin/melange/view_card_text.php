@@ -7,7 +7,7 @@
 // (view_person.php: a poster by mel_oc_text_tile, the biography by pars; mel_oc_text_show with the record of its screen).
 // Needs view_card.php (MelOc, mel_oc_scr_of), view_card_series.php (mel_oc_ep), view_card_series_kit.php
 // (mel_oc_ep_title, mel_oc_ep_line, mel_oc_c1_block), view_card_rows_kit.php (mel_oc_desc, mel_oc_ri_tile,
-// mel_oc_ri_c1), card_meta.php (mel_cm_ep_full), playback.php (mel_se), kit.php, kit_ovl.php,
+// mel_oc_ri_c1), card_meta.php (mel_cm_ep_full), fmt.php (mel_se), kit.php, kit_ovl.php,
 // gcomps.php, main.php.
 // PHP 5.3.6, firmware API only. Types in the PHPDoc: phpstan-types.neon of the repository.
 
