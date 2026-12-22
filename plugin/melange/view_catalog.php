@@ -1159,8 +1159,11 @@ function mel_catv_row_defs($list, $lang, $items = null, $options = 0, $rid = '')
     {
         $items = array();
         mel_lib_tile_start();
-        foreach (array_slice($list['tiles'], 0, MEL_CATV_ROW_TILES) as $t)
-            $items[] = mel_catv_title_item($rid, $t);
+        // The id of an item is the key of the tile in the listing: the id of its tile, but of a tile of the
+        // suggestions of the search screen the full answer took (mel_srch_merge of search_bg.php) the key it was
+        // shown under, so the shell keeps the focus on it.
+        foreach (array_slice($list['tiles'], 0, MEL_CATV_ROW_TILES, true) as $k => $t)
+            $items[] = mel_catv_title_item($rid, $t, strval($k));
         if (mel_catv_list_more($list))
         {
             // Of a search: and its id, as in cat_grid:. A search by its query: a row of a pick or of a folder has a sid too.
@@ -2363,14 +2366,16 @@ function mel_catv_genre_parts($t, $lang)
     return array($g, mel_clean(mel_catv_country($t['country'], $lang)));
 }
 
-// An item of the grid: the lines of the panel in one, "·" between the parts.
+// An item of the grid: the lines of the panel in one, "·" between the parts; its id "$rid:$id" ('' the id of $t, as
+// mel_catv_title_item).
 /**
  * @param string $rid
  * @param MelCatTile $t
  * @param string $lang
+ * @param string $id
  * @return array<string, mixed>
  */
-function mel_catv_grid_item($rid, $t, $lang)
+function mel_catv_grid_item($rid, $t, $lang, $id = '')
 {
     $icon = mel_catv_poster($t);
     $g = mel_catv_genre_parts($t, $lang);
@@ -2378,7 +2383,7 @@ function mel_catv_grid_item($rid, $t, $lang)
         array(implode(', ', $g[0]), $g[1], mel_error_cut($t['description'], MEL_CATV_DESC_CHARS)));
     $text = implode(' · ', array_filter($parts, 'strlen'));
     return array(
-        PluginRegularFolderItem::media_url => mel_catv_tile_id("$rid:{$t['id']}"),
+        PluginRegularFolderItem::media_url => mel_catv_tile_id($rid . ':' . ($id !== '' ? $id : $t['id'])),
         PluginRegularFolderItem::caption => $t['name'],
         PluginRegularFolderItem::view_item_params => array(
             ViewItemParams::icon_path => $icon,

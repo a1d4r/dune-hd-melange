@@ -648,3 +648,47 @@ function mel_srch_sug_get($q, $lang)
         $answers[$type] = mel_srch_sug_parse($res !== null ? $res[$type] : mel_http_get_req($req), $type);
     return mel_srch_sug_take($q, $lang, $answers);
 }
+
+// The tiles $shown of a row of the suggestions (the listing: key => tile, the key is the id of the item on the screen)
+// with the tiles $full of the first page of the full search of the same type and query (the order of the server):
+// each shown tile in its place, the tile of $full paired with it in place of its data (its id, "tt…", is the card's)
+// under the same key (the focus of the shell stays on it); the pair by _tmdbId, with none by imdb_id (the id of one
+// title differs in the two answers: "tmdb:603" and "tt0133093", docs/suggest.md of melange-vps); the tiles of $full
+// with no pair at the end, in their order; a shown tile with no pair stays (spec decision 17).
+/**
+ * @param array<int|string, MelCatTile> $shown
+ * @param list<MelCatTile> $full
+ * @return array<int|string, MelCatTile>
+ */
+function mel_srch_merge($shown, $full)
+{
+    $by = array('_tmdbId' => array(), 'imdb_id' => array());
+    foreach ($full as $i => $t)
+    {
+        foreach ($by as $f => $ix)
+        {
+            if ($t[$f] !== '' && !isset($ix[$t[$f]]))
+                $by[$f][$t[$f]] = $i;
+        }
+    }
+    $used = array();
+    $out = array();
+    foreach ($shown as $k => $t)
+    {
+        $out[$k] = $t;
+        foreach ($by as $f => $ix)
+        {
+            if ($t[$f] === '' || !isset($ix[$t[$f]]) || isset($used[$ix[$t[$f]]]))
+                continue;
+            $out[$k] = $full[$ix[$t[$f]]];
+            $used[$ix[$t[$f]]] = true;
+            break;
+        }
+    }
+    foreach ($full as $i => $t)
+    {
+        if (!isset($used[$i]) && !isset($out[$t['id']]))
+            $out[$t['id']] = $t;
+    }
+    return $out;
+}

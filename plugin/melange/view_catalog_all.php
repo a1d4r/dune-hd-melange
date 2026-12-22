@@ -62,8 +62,8 @@ function mel_catv_range($url, $from)
         $rid = mel_catv_rid($list['st']['row']);
         $out_of_time = mel_catv_fill($list, $rid, $from + 1, MEL_CATV_GRID_S, mel_now()) === 'out of time';
         $lang = mel_catv_ui_lang();
-        foreach (array_slice($list['tiles'], $from, MEL_CATV_GRID_PORTION) as $t)
-            $items[] = mel_catv_grid_item($rid, $t, $lang);
+        foreach (array_slice($list['tiles'], $from, MEL_CATV_GRID_PORTION, true) as $k => $t)
+            $items[] = mel_catv_grid_item($rid, $t, $lang, strval($k));
         $more = $items ? $list['st']['end'] === '' || count($list['tiles']) > $from + count($items) : $out_of_time;
     }
     return array(
@@ -164,8 +164,8 @@ function mel_catv_all_row($rid, $k, $list)
 {
     $items = array();
     mel_lib_tile_start();
-    foreach (array_slice($list['tiles'], MEL_CATV_ALL_COLS * $k, MEL_CATV_ALL_COLS) as $t)
-        $items[] = mel_catv_title_item($rid, $t);
+    foreach (array_slice($list['tiles'], MEL_CATV_ALL_COLS * $k, MEL_CATV_ALL_COLS, true) as $key => $t)
+        $items[] = mel_catv_title_item($rid, $t, strval($key));
     return mel_catv_all_def("row$k", $items);
 }
 
