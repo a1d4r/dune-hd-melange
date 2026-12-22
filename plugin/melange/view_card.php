@@ -23,8 +23,8 @@
 // The slot of the overlay of the UI Kit is the last of its components (kit_ovl.php: the panel "Действия" by MENU,
 // mel_oc_menu_open; of a title with copies on the disk the window of them), the record of its screen mel_oc_scr.
 // Needs main.php, catalog.php, catalog_card.php, card_meta.php, card_more.php, history.php, playback.php, progress.php,
-// continue.php, view_catalog.php, view_gcomps.php, gcomps.php, playback_lib.php, kit_ovl.php, view_my_list.php; the
-// first screen on the kit and the step of the card: view_card_kit.php, of a series view_card_series_kit.php (the line
+// continue.php, links.php, view_catalog.php, view_gcomps.php, gcomps.php, playback_lib.php, kit_ovl.php, view_my_list.php,
+// view_person.php; the first screen on the kit and the step of the card: view_card_kit.php, of a series view_card_series_kit.php (the line
 // of its seasons, the row of its episodes, the head of an episode); the seasons and the episodes of a series: view_card_series.php; the rows
 // of the card (the cast, the posters), ENTER on their items and the timer of the posters: view_card_rows.php, on the kit
 // view_card_rows_kit.php.
@@ -2116,7 +2116,6 @@ function mel_oc_finish($key, $c)
  */
 function mel_oc_after_stop($post, $dune)
 {
-    $keys = array();
     $urls = array();
     $in = array();
     $mids = array($dune);
@@ -2128,28 +2127,20 @@ function mel_oc_after_stop($post, $dune)
             $mids[] = $hid;
             unset(MelOc::$cards[$key]['played']);
             MelOc::$cards[$key]['stopped'] = true;
-            $keys[] = $key;
             $urls[] = "card:$key";
             $in[strval($key)] = true;
         }
     }
     // A screen whose card is gone of $cards as the oldest still has its hid in MelOc::$hids: its address anew too.
     foreach (mel_oc_hids_gone($dune, $in) as $key)
-    {
-        $keys[] = $key;
         $urls[] = "card:$key";
-    }
-    foreach (mel_oc_posters_anew($mids, $urls) as $url)
-    {
-        $keys[] = str_replace('card:', '', $url);
-        $urls[] = $url;
-    }
+    $urls = array_merge($urls, mel_oc_posters_anew($mids, $urls));
     mel_pg_stale();
     mel_tv_flag('back from the player');
     $a = mel_catv_after_player($post);
     if ($urls)
     {
-        mel_log('card: own ' . implode(', ', $keys) . ': the player stopped, the screen anew');
+        mel_log('card: the player stopped, the screens anew: ' . implode(', ', $urls));
         $inv = mel_catv_invalidate($urls[0]);
         $inv[GuiAction::data][PluginInvalidateFoldersActionData::media_urls] = $urls;
         $inv[GuiAction::data][PluginInvalidateFoldersActionData::post_action] = $a;

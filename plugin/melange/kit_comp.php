@@ -444,7 +444,7 @@ class MelKitComp extends MelKitLayout
     // The marks of the history at the bottom of a poster $W x $H (poster, poster_cell), $d of mel_pg_marks, in one size
     // whatever the poster -> the components.
     /**
-     * @param array{ep: string, soon: bool, watched: bool, share: float} $d
+     * @param MelPgMarks $d
      * @param int $W
      * @param int $H
      * @return list<MelGcComp>
@@ -863,7 +863,7 @@ class MelKitComp extends MelKitLayout
     // lit - the cell in focus - text 1; c6), year.
     /**
      * @param array{img?: string, rating?: string, disk?: bool, mark?: string, title?: string, year?: string, lit?: bool,
-     *     marks?: array{ep: string, soon: bool, watched: bool, share: float}} $d
+     *     marks?: MelPgMarks} $d
      * @return MelKitItem
      */
     public static function poster_cell($d)

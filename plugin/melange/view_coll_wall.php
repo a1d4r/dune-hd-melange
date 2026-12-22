@@ -113,7 +113,7 @@ function mel_cv_desc($v, $it, $lang)
         foreach ($fr['parts'] as $i)
             $all = $all && !mel_coll_unwatched($v['seen'], $v['recs'][$i]['mid']);
         return array('url' => mel_cv_poster($fr['icon']), 'rate' => '', 'parts' => count($fr['parts']), 'watched' => $all,
-            'ep' => '', 'share' => -1.0, 'soon' => false, 'title' => mel_cv_title($fr['title']), 'facts' => '', 'off' => '');
+            'title' => mel_cv_title($fr['title']), 'facts' => '', 'off' => '') + mel_pg_marks(null);
     }
     $r = $v['recs'][$it];
     $d = array('url' => mel_cv_poster($r['poster']), 'rate' => mel_cv_rate_text($r['rate']),

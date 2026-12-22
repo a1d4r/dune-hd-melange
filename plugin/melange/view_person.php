@@ -986,7 +986,7 @@ function mel_pp_posters_anew($mids)
         {
             if (array_intersect(mel_pg_tile_cards($w['tile']), $mids))
             {
-                MelCmMore::$cache['person'][$key]['t'] = time();
+                mel_cm_more_touch('person', $key);
                 $urls[] = 'person:' . substr($key, strlen('tmdb:'));
                 break;
             }

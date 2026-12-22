@@ -771,7 +771,7 @@ function mel_pg_r($x, $y, $w, $h)
     return array('w' => $w, 'h' => $h, 'x' => $x, 'y' => $y);
 }
 
-// The stickers of badge $b on a poster of a row, after the rating: "S1 E3" of an episode on a plate as wide as the text,
+// The stickers of badge $b on a poster of a row (its marks, mel_pg_marks), after the rating: "S1 E3" of an episode on a plate as wide as the text,
 // a tab of the bar (P-B): from the left edge, its bottom on the line of the bar, on the bottom edge with no bar; the tick
 // of a watched movie or a series watched whole, the bar (full when watched) with the black line over it. A watched
 // episode (no list of the episodes to tell the next one) and the next one have no bar and no tick: "S1 E10" stays true
@@ -784,30 +784,29 @@ function mel_pg_r($x, $y, $w, $h)
 function mel_pg_stickers($b)
 {
     $out = array();
+    $m = mel_pg_marks($b);
     $bar = MEL_PG_H - MEL_PG_BAR_H;
-    $ep = $b['e'] >= 0 && !$b['all'];
-    if ($ep)
+    if ($m['ep'] !== '')
     {
-        $text = "S{$b['s']} E{$b['e']}";
-        $tw = intval(mel_gc_sum($text, MEL_CATV_RATE_PX));
+        $tw = intval(mel_gc_sum($m['ep'], MEL_CATV_RATE_PX));
         $w = $tw + 2 * MEL_PG_EP_PAD;
-        $y = ($b['watched'] || $b['next'] ? MEL_PG_H : $bar - 1) - MEL_PG_EP_H;
+        $y = ($m['share'] < 0 ? MEL_PG_H : $bar - 1) - MEL_PG_EP_H;
         $out[] = array(PluginRegularSticker::r => mel_pg_r(0, $y, $w, MEL_PG_EP_H), PluginRegularSticker::color => MEL_PG_EP_DARK);
         // The shell puts the text at the left of its r and a pixel over the middle (mel_catv_rate_stickers).
         $out[] = array(PluginRegularSticker::r => mel_pg_r(MEL_PG_EP_PAD, $y + 1, $w - MEL_PG_EP_PAD, MEL_PG_EP_H),
-            PluginRegularSticker::text => $text);
+            PluginRegularSticker::text => $m['ep']);
     }
-    if ($b['all'] || ($b['watched'] && !$ep))
+    if ($m['watched'])
     {
         $out[] = array(PluginRegularSticker::r => mel_pg_r(MEL_PG_W - MEL_PG_TICK_IN - MEL_PG_TICK_W,
             $bar - MEL_PG_TICK_OVER - MEL_PG_TICK_H, MEL_PG_TICK_W, MEL_PG_TICK_H), PluginRegularSticker::icon_url => mel_pg_tick_url());
     }
-    if ($ep && isset($b['soon']))
+    if ($m['soon'])
         $out[] = array(PluginRegularSticker::r => mel_pg_r(MEL_PG_W - MEL_PG_SOON_W, MEL_PG_H - MEL_PG_EP_H, MEL_PG_SOON_W, MEL_PG_EP_H),
             PluginRegularSticker::icon_url => MEL_PG_SOON);
-    if ($ep && ($b['watched'] || $b['next']))
+    if ($m['share'] < 0)
         return $out;
-    $x1 = $b['watched'] || $b['all'] ? MEL_PG_W : intval((MEL_PG_W * min($b['pos'], $b['len']) + $b['len'] / 2) / $b['len']);
+    $x1 = intval(round(MEL_PG_W * $m['share']));
     if ($x1 > 0)
         $out[] = array(PluginRegularSticker::r => mel_pg_r(0, $bar, $x1, MEL_PG_BAR_H), PluginRegularSticker::color => MEL_PG_BAR_ON);
     if ($x1 < MEL_PG_W)
@@ -817,12 +816,12 @@ function mel_pg_stickers($b)
     return $out;
 }
 
-// The marks of badge $b (null: none) on a poster the kit draws (MelKit::poster, MelKit::poster_cell), what mel_pg_stickers
-// shows on one of a row: ep, "S1 E3" of an episode; soon, the clock of a next one not out yet; watched, the tick; share,
+// The marks of badge $b (null: none) on a poster, of a row (mel_pg_stickers) and of the kit (MelKit::poster,
+// MelKit::poster_cell): ep, "S1 E3" of an episode; soon, the clock of a next one not out yet; watched, the tick; share,
 // that of the bar (-1: no bar).
 /**
  * @param MelPgBadge|null $b
- * @return array{ep: string, soon: bool, watched: bool, share: float}
+ * @return MelPgMarks
  */
 function mel_pg_marks($b)
 {

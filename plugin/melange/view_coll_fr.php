@@ -24,7 +24,7 @@
 // let go by RETURN (mel_cv_close). RETURN: back to the collection, on the tile of the franchise as it was (its screen
 // is under this one).
 // Needs view_coll.php, view_coll_wall.php (mel_cv_desc, mel_cv_title, mel_cv_rate_text), collection.php
-// (mel_coll_fr_view), links.php (mel_pg_links), card_more.php (mel_cm_parts, mel_cm_parts_key, mel_cm_more_get),
+// (mel_coll_fr_view), progress.php (mel_pg_marks), links.php (mel_pg_links), card_more.php (mel_cm_parts, mel_cm_parts_key, mel_cm_more_get),
 // view_catalog_info.php (mel_catv_c1_places, mel_catv_hist_row, mel_catv_hist_slot), view_catalog.php (mel_catv_c1,
 // mel_catv_card, mel_catv_card_pic), catalog.php (mel_cat_tile), view_coll_pick.php (mel_cv_genre_label), library.php
 // (mel_lib_genre_keys, mel_lib_tile_file), view_card_lib.php (mel_lib_disk_line), kit.php, main.php. PHP 5.3.6,
@@ -452,8 +452,9 @@ function mel_cv_fr_desc($t, $lang)
 {
     return array('url' => mel_cv_poster($t['poster']),
         'rate' => is_numeric($t['imdbRating']) && floatval($t['imdbRating']) > 0 ? mel_catv_rate_text($t['imdbRating']) : '',
-        'parts' => 0, 'watched' => false, 'ep' => '', 'share' => -1.0, 'soon' => false, 'title' => mel_cv_title($t['name']),
-        'facts' => intval($t['year']) > 0 ? strval(intval($t['year'])) : '', 'off' => mel_tr($lang, 'coll_not_on_disk'));
+        'parts' => 0, 'title' => mel_cv_title($t['name']),
+        'facts' => intval($t['year']) > 0 ? strval(intval($t['year'])) : '', 'off' => mel_tr($lang, 'coll_not_on_disk')) +
+        mel_pg_marks(null);
 }
 
 // The tick of the screen of franchise $url in state $S (sel_state $raw): the movies of the server asked
