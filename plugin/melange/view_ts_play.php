@@ -14,15 +14,17 @@
 
 // The start of file $id of entry $e (0: by file_stats, one video file) from position $pos (s): the first "get", then
 // vod_play, the screen of files, the error dialog or the waiting dialog over the screen it came from ($from: an OK on a
-// line of it, mel_tsl_enter; '' another start: the screen of files, "Последнее").
+// line of it, mel_tsl_enter; '' another start: the screen of files, "Последнее"). $late: the error of an "add" with no
+// answer before it (mel_tsf_card_add), '' none: a 404 of "get" is then the wait.
 /**
  * @param MelTsEntry $e
  * @param int $id
  * @param int $pos
  * @param string $from
+ * @param string $late
  * @return MelAction|null
  */
-function mel_tsl_start($e, $id, $pos, $from)
+function mel_tsl_start($e, $id, $pos, $from, $late = '')
 {
     $lang = mel_catv_lang();
     if (Mel::$settings['no_torrents'])
@@ -31,7 +33,9 @@ function mel_tsl_start($e, $id, $pos, $from)
     $n = $known === null ? '-' : strval(count($known));
     mel_log("ts section: start {$e['hash']} file " . ($id > 0 ? $id : '?') . ", pos $pos, $n files known");
     $t = time();
-    $r = mel_tsl_advance(mel_tsl_run($e, $id, $pos, $lang), 0);
+    $d = mel_tsl_run($e, $id, $pos, $lang);
+    $d['a'] = $late;
+    $r = mel_tsl_advance($d, 0);
     if ($r['what'] !== 'wait')
         return mel_tsl_done($r['what'], $r['d'], $r['why'], $r['detail'], $r['files'], $from);
     mel_log('ts section: -> the waiting dialog');
@@ -78,7 +82,8 @@ function mel_tsl_wait_defs($d, $sec, $j)
 }
 
 // The timer of the waiting dialog of run $d started at $t (time()): tsl_tick with the run in its params (the entry by its
-// hash: in memory or bare, mel_tsl_tick; label: the title on screen, kept by the tick for an entry not in memory).
+// hash: in memory or bare, mel_tsl_tick; label: the title on screen, kept by the tick for an entry not in memory; a: only
+// with an "add" with no answer).
 /**
  * @param MelTslRun $d
  * @param int $t
@@ -88,7 +93,7 @@ function mel_tsl_wait_acts($d, $t)
 {
     return array(GUI_EVENT_TIMER => mel_input('tsl_tick', array('h' => $d['e']['hash'], 'f' => strval($d['f']),
         'pos' => strval($d['pos']), 'n' => strval($d['n']), 'b' => $d['b'] >= 0 ? strval($d['b']) : '', 't' => strval($t),
-        'label' => $d['e']['title'])));
+        'label' => $d['e']['title']) + ($d['a'] !== '' ? array('a' => $d['a']) : array())));
 }
 
 // tsl_tick, the timer of the waiting dialog of a start: the run of its params (the entry of the pack kept of a card,
@@ -110,8 +115,11 @@ function mel_tsl_tick($in)
     }
     $p = array('h' => $in->h);
     foreach (array('f' => '/^[0-9]{1,6}$/D', 'pos' => '/^[0-9]{1,7}$/D', 'n' => '/^[0-9]{1,4}$/D',
-        'b' => '/^([0-9]{1,4})?$/D', 't' => '/^[0-9]{1,12}$/D') as $k => $re)
+        'b' => '/^([0-9]{1,4})?$/D', 't' => '/^[0-9]{1,12}$/D', 'a' => '/^curl 28: [^\x00-\x1f]{0,256}$/D') as $k => $re)
     {
+        // a: an "add" with no answer only.
+        if ($k === 'a' && !isset($in->a))
+            continue;
         if (!isset($in->$k) || !is_string($in->$k) || !preg_match($re, $in->$k))
         {
             mel_log("ts section: tick with a bad $k");
@@ -127,6 +135,7 @@ function mel_tsl_tick($in)
         $d['e']['title'] = $in->label;
     $d['n'] = intval($p['n']);
     $d['b'] = $p['b'] !== '' ? intval($p['b']) : -1;
+    $d['a'] = isset($p['a']) ? $p['a'] : '';
     $sec = max(0, time() - intval($p['t']));
     $r = mel_tsl_advance($d, $sec);
     if ($r['what'] !== 'wait')
@@ -236,8 +245,8 @@ function mel_tsl_recent($in)
     $c = mel_tsf_card_of($h);
     if ($c !== null)
     {
-        mel_tsf_card_add($c);
-        return mel_tsl_start($c['e'], $f, $pos, '');
+        $late = mel_tsf_card_add($c);
+        return mel_tsl_start($c['e'], $f, $pos, '', $late);
     }
     list($e, $key, $detail) = mel_tsl_find($h);
     $bare = $key === 'tsl_err_bad';
