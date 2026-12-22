@@ -182,7 +182,7 @@ function mel_pg_bg_start($q)
     }
     $env = array('MEL_BG_TMP' => $tmp, 'MEL_BG_PHP' => MEL_PG_BG_PHP, 'MEL_BG_INI' => MEL_PG_BG_DIR,
         'MEL_BG_SCRIPT' => MEL_PG_BG_DIR . '/' . MEL_PG_BG_SCRIPT, 'MEL_BG_OUT' => $out);
-    $rc = mel_pg_bg_exec($env);
+    $rc = mel_pg_bg_exec($env, MEL_PG_BG_KILL_S);
     if ($rc !== 0)
     {
         MelPgBg::$off = 'exec failed';
@@ -232,7 +232,7 @@ function mel_pg_bg_take()
     if (isset($j['err']) && is_string($j['err']) && $j['err'] !== '')
     {
         MelPgBg::$off = 'failed';
-        mel_log('library: bg map: off, ' . substr($j['err'], 0, 80) . '; the step instead' . mel_pg_bg_out_tail());
+        mel_log('library: bg map: off, ' . substr($j['err'], 0, 80) . '; the step instead' . mel_pg_bg_out_tail(MEL_PG_BG_OUT));
         return 0;
     }
     $found = 0;
@@ -298,7 +298,7 @@ function mel_pg_bg_died()
     foreach (array('s', 'done', 'total') as $k)
         $n[$k] = is_array($p) && isset($p[$k]) && is_int($p[$k]) ? $p[$k] : 0;
     mel_log((is_array($p) ? sprintf('library: bg map: died after %d s, %d/%d (killed by the timeout?); the step instead',
-        $n['s'], $n['done'], $n['total']) : 'library: bg map: died, no progress; the step instead') . mel_pg_bg_out_tail());
+        $n['s'], $n['done'], $n['total']) : 'library: bg map: died, no progress; the step instead') . mel_pg_bg_out_tail(MEL_PG_BG_OUT));
 }
 
 // --- The pass (php-cgi, bg/lib_map.php).

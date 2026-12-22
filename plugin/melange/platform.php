@@ -137,7 +137,7 @@ function mel_pg_bg_can($script)
  * @param int $kill
  * @return string
  */
-function mel_pg_bg_cmd($bin = MEL_PG_BG_BIN, $kill = MEL_PG_BG_KILL_S)
+function mel_pg_bg_cmd($bin, $kill)
 {
     return 'X=Y ' . (is_file("$bin/nice") ? "$bin/nice -n 19 " : '') .
         (is_file("$bin/timeout") ? "$bin/timeout -s KILL " . $kill . ' ' : '') .
@@ -151,7 +151,7 @@ function mel_pg_bg_cmd($bin = MEL_PG_BG_BIN, $kill = MEL_PG_BG_KILL_S)
  * @param int $kill
  * @return int
  */
-function mel_pg_bg_exec($env, $kill = MEL_PG_BG_KILL_S)
+function mel_pg_bg_exec($env, $kill)
 {
     return mel_exec_env(mel_pg_bg_cmd(MEL_PG_BG_BIN, $kill), $env);
 }
@@ -163,7 +163,7 @@ function mel_pg_bg_exec($env, $kill = MEL_PG_BG_KILL_S)
  * @param string $name
  * @return string
  */
-function mel_pg_bg_out_tail($name = MEL_PG_BG_OUT)
+function mel_pg_bg_out_tail($name)
 {
     $f = mel_tmp_dir() . '/' . $name;
     $size = is_file($f) ? intval(filesize($f)) : 0;
