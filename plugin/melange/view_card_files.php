@@ -594,7 +594,7 @@ function mel_cf_win_v($cw)
         'facts' => $facts, 'facts_icon' => $icon, 'n' => count($cw['rows']), 'line' => function ($k) use ($cw, $l)
         {
             return mel_cf_win_row($cw, $k, $l);
-        }, 'top' => $cw['top'], 'vis' => MEL_CF_WIN_VIS, 'list' => $l, 'bar' => true, 'foot' => mel_ovl_pick_of($cw['ui'],
+        }, 'top' => $cw['top'], 'vis' => MEL_CF_WIN_VIS, 'list' => $l, 'foot' => mel_ovl_pick_of($cw['ui'],
         $cw['rows'][$cw['at']], count($cw['items']), count($cw['rows']) > MEL_CF_WIN_VIS));
 }
 

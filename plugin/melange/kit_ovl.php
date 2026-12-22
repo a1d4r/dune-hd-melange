@@ -239,8 +239,8 @@ function mel_ovl_pick_of($lang, $at, $m, $on)
 // redrawn by their children (when in the window of lines of the old top and of the new one, MelKit::pick_span); when
 // it scrolls - those that leave that window removed, {id}_rows moved with those that come in (after the last line
 // kept: the place among the children is not that on the screen, each line has its own; a step is a line or two - over
-// a head the cursor skips - and the windows of lines, 3 pages each, meet), its thumb {id}_thumb moved. A window with the scroll bar (the rule of MelKit::pick: bar, more lines than
-// vis) - its foot, «N из M» (mel_ovl_pick_of), anew in {id}_foot; with none its foot is not touched.
+// a head the cursor skips - and the windows of lines, 3 pages each, meet), its thumb {id}_thumb moved. A window with the scroll bar (the rule of MelKit::pick: more lines than vis)
+// - its foot, «N из M» (mel_ovl_pick_of), anew in {id}_foot; with no foot there is no such group, none sent.
 /**
  * @param MelKitPick $v
  * @param array{at: int, top: int} $was
@@ -256,7 +256,7 @@ function mel_ovl_pick_moved($v, $was, $at)
     $l = $v['list'];
     $line_fn = $v['line'];
     $cw = array('at' => $at, 'top' => $v['top']);
-    $bar = !empty($v['bar']) && $n > $vis;
+    $bar = $n > $vis;
     list($olo, $ohi) = MelKit::pick_span($was['top'], $n, $vis);
     list($lo, $hi) = MelKit::pick_span($cw['top'], $n, $vis);
     $ch = array();
@@ -301,7 +301,7 @@ function mel_ovl_pick_moved($v, $was, $at)
         }
     }
     // «N из M» of the window with no line built: the children of its group are of its text alone.
-    if ($bar)
+    if ($bar && $v['foot'] !== '')
         $ch[] = mel_gc_change("{$id}_foot", null, GCOMP_TRANSITION_NONE, MelKit::kids(
             MelKit::pick_foot($id, $v['foot'], MelKit::pick_text_w($l)), "{$id}_foot"));
     return $ch;

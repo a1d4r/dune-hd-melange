@@ -25,6 +25,9 @@
 - Fixed: changing the main Debrid in the list menu re-sorted the list by the sort last chosen in another list, and "Refresh list" did the same. Now the list keeps its own sort.
 - Fixed: after "Refresh list" in the release list, going back to Lampac within 30 seconds started a new search; now the previous Lampac list opens at once, as after sorting.
 - Fixed: sorting the release list or changing its main Debrid removed the yellow line over the releases, and sorting also removed the "Addon errors" button left by a failed source switch. Now both stay.
+- In the Melange card, the posters in the "Franchise" and "Similar" rows now have the same marks as in Discover: a tick on a watched title, a progress bar on a started one, the episode of a series. The actor's page has them too. When you watch a title from these rows and go back to the card, its mark is already up to date.
+- A series that is still running now shows "since 1999 · 23 seasons" instead of "1999 · 23 seasons": in the Melange card and above its rows, in the catalog info panel, in Discover and in the MELANGE tab. If the server gives no status, only the year is shown.
+- The window with the copies of a title on the disk now has a scroll bar when there are more than five copies.
 
 ## 0.85.0 — 20.12.2026
 - Fixed: when you started a release of an episode from the release list of a series with files on the disk, Melange could continue it from the place of another episode. A native library record of a file was matched by the episode number written in the record instead of the file's episode; now the file's episode is used, as on the disk.
@@ -594,6 +597,9 @@ First public release. What it does:
 - Исправлено: смена основного Debrid в меню списка пересортировывала список по сортировке, выбранной последней в другом списке; то же делало «Обновить список». Теперь список остаётся в своей сортировке.
 - Исправлено: после «Обновить список» в списке раздач возврат в Lampac в течение 30 секунд запускал новый поиск; теперь сразу открывается прежний список Lampac, как после сортировки.
 - Исправлено: сортировка списка раздач или смена его основного Debrid убирала жёлтую строку над раздачами, а сортировка — ещё и кнопку «Ошибки аддонов», оставшуюся от неудачной смены источника. Теперь обе остаются.
+- В карточке Melange на постерах рядов «Части франшизы» и «Похожие» появились те же отметки, что в «Что посмотреть»: галочка у просмотренного, полоса у начатого, номер серии у сериала. На странице актёра они тоже есть. Если посмотреть фильм из такого ряда и вернуться в карточку, отметка на нём уже обновлена.
+- У сериала, который ещё идёт, вместо «1999 · 23 сезона» теперь написано «с 1999 · 23 сезона»: в карточке Melange и над её рядами, в инфопанели каталога, в «Что посмотреть» и на вкладке MELANGE. Если сервер не сообщил статус, остаётся только год.
+- В окне с копиями фильма или серии на диске теперь есть полоса прокрутки, когда копий больше пяти.
 
 ## 0.85.0 — 20.12.2026
 - Исправлено: при запуске раздачи серии из списка раздач сериала с файлами на диске Melange мог продолжить её с места другой серии. Родная запись медиатеки о файле сопоставлялась по номеру серии, записанному в записи, а не по серии файла; теперь берётся серия файла, как на диске.
