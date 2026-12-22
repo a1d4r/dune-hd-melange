@@ -219,12 +219,11 @@ function mel_play_plan($seasons, $s, $others, $sp = array())
 }
 
 // The other seasons of a playlist started from season $s (mel_play), $others those of the pack -> array(the seasons
-// taken, the plan of mel_play_plan with them): the first plan up to MEL_EPISODES_MAX, from the full one down. From
-// MEL_FW_NEXT_URL_R first with all the seasons after $s in a row whole (season_numbers; a number missing there ends
-// them), then with the next one whole (the owner 22.12.2026): their lazy items get the URL there, the playlist goes on
-// into them with the records. Then the same two without the seasons of the pack before $s, the next one alone. Then,
-// and on an older firmware and of a special at once, $others as it is, then none. Counted before range(): a season of
-// junk count makes no array.
+// taken, the plan of mel_play_plan with them): the first plan up to MEL_EPISODES_MAX. From MEL_FW_NEXT_URL_R (the owner
+// 22.12.2026; the lazy items get the URL there, the playlist goes on into them with the records) in this order: all the
+// seasons after $s in a row whole (season_numbers; a number missing there ends them) with those of the pack before $s,
+// the same without those before; the next one whole with $others, the next one alone. Then, and on an older firmware
+// and of a special at once, $others as it is, then none. Counted before range(): a season of junk count makes no array.
 /**
  * @param array<int, int> $seasons
  * @param int $s
@@ -247,15 +246,10 @@ function mel_play_others($seasons, $s, $others, $sp = array())
             if ($q === $s + 1)
                 $one = $all;
         }
-        // The seasons do not fit: not all of them - the next one.
-        $full = !isset($seasons[$q]);
-        if ($full)
-            $try[] = $all;
-        $try[] = $one;
-        // The next one taken, the seasons of a pack too many.
-        if ($others && $q > $s + 1)
+        if ($q > $s + 1)
         {
-            if ($full)
+            // None left out by the loop: all the seasons after $s.
+            if (!isset($seasons[$q]))
             {
                 $after = array();
                 foreach ($all as $k => $eps)
@@ -263,8 +257,10 @@ function mel_play_others($seasons, $s, $others, $sp = array())
                     if ($k > $s)
                         $after[$k] = $eps;
                 }
+                $try[] = $all;
                 $try[] = $after;
             }
+            $try[] = $one;
             $try[] = array($s + 1 => $one[$s + 1]);
         }
     }
