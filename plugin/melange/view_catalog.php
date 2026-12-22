@@ -2420,7 +2420,8 @@ function mel_catv_row_by_rid($rid)
 // holds the old tiles by their place, so they stay and are not new any more. A row of the search screen (srch,
 // view_search.php) after the merge of the full answer into its suggestions: a new tile paired with a tile of the
 // suggestions left in it (not seen in the pages of the full search; mel_srch_pair_key of search_bg.php, as
-// mel_srch_merge) takes its data under its key, not a second place.
+// mel_srch_merge) takes its data under its key, not a second place; on reset also a tile merged before (its key, the
+// id of the suggestion, is not its id: "tmdb:603" with "tt0133093"), whose id the new first page has seen again.
 /**
  * @param MelCatList $list
  * @param MelCatResult $res
@@ -2434,7 +2435,7 @@ function mel_catv_add(&$list, $res)
     {
         foreach ($list['tiles'] as $k => $t)
         {
-            if (!isset($list['st']['seen'][$t['id']]))
+            if (!isset($list['st']['seen'][$t['id']]) || ($res['reset'] && strval($k) !== strval($t['id'])))
                 $left[$k] = $t;
         }
     }

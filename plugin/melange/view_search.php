@@ -93,8 +93,9 @@ class MelSrch
     // only.
     /** @var array<string, MelSrchScreen> */
     public static $screens = array();
-    // A full answer merged into the rows of the suggestions shown (mel_srch_apply): the tick answers with the panels
-    // of the shell cleared (mel_srch_tick_inv) and drops it.
+    // A full answer merged into the rows of the suggestions shown (mel_srch_apply) in this input of the screen (a tick,
+    // a chip, the window "Search"): its answer goes with the panels of the shell cleared (mel_srch_input,
+    // mel_srch_rows_clear) and drops it.
     /** @var bool */
     public static $merged = false;
 }
@@ -685,7 +686,8 @@ function mel_srch_sync_wait($s, $q, $lang, $now, $kind)
 // suggestions of the query are on the screen (or their answer was empty or failed: searched, shown 'suggest'; so also
 // after a full job of it died or failed to start), the query
 // unchanged for MEL_SRCH_SYNC_PAUSE_MS (t_q: a letter, a backspace, CLEAR, a space; the arrows do not count) and, with
-// no background, as long since the suggestions were shown (t_sug: the synchronous search holds the remote).
+// no background, as long since the suggestions were shown (t_sug) and since the last action (t_last: an arrow too; the
+// synchronous search holds the remote, not right after a press - spec section 5 item 7).
 /**
  * @param MelSrchScreen $s
  * @param string $q
@@ -696,7 +698,8 @@ function mel_srch_full_due($s, $q, $now)
 {
     if ($s['shown'] !== 'suggest' || $s['searched'] !== $q || ($now - $s['t_q']) * 1000 < MEL_SRCH_SYNC_PAUSE_MS)
         return false;
-    return mel_srch_bg_why() === '' || ($now - $s['t_sug']) * 1000 >= MEL_SRCH_SYNC_PAUSE_MS;
+    return mel_srch_bg_why() === '' || (($now - $s['t_sug']) * 1000 >= MEL_SRCH_SYNC_PAUSE_MS &&
+        ($now - floatval($s['t_last'])) * 1000 >= MEL_SRCH_SYNC_PAUSE_MS);
 }
 
 // The listings of the rows of the suggestions of query $q (after mel_srch_norm) on screen state $s by type (end
@@ -1513,8 +1516,8 @@ function mel_srch_key($url, $key, $lang)
 // once with the background or the answer in the cache, with no background and no answer in the cache not before
 // MEL_SRCH_SYNC_PAUSE_MS since the last action (only the timer again); the suggestions of the query shown by an
 // earlier tick and the pause since the query changed passed (mel_srch_full_due) - mel_srch_launch of the full search;
-// else the view timer again (change_behaviour, less often in idle without a job). A changed screen is invalidated by
-// mel_srch_tick_inv (a merge of the full answer also clears the panels of the shell).
+// else the view timer again (change_behaviour, less often in idle without a job). A changed screen is invalidated (the
+// new view brings its timer; a merge of the full answer also clears the panels of the shell: mel_srch_input).
 /**
  * @param string $url
  * @param stdClass $in
@@ -1540,7 +1543,6 @@ function mel_srch_tick($url, $in, $lang)
     }
     $now = mel_now();
     $item = mel_catv_in($in, 'selected_item_id');
-    MelSrch::$merged = false;
     $force = false;
     $changed = false;
     // The sid of the screen is gone from MelCat::$searches: the marks are dropped; the same query searches again
@@ -1614,7 +1616,7 @@ function mel_srch_tick($url, $in, $lang)
                 mel_log(sprintf('search: jump limit, %d in a row from %s, skipped', $s['streak'], $item));
             $s['focus'] = $item;
             if ($changed)
-                return mel_srch_tick_inv($url);
+                return mel_catv_invalidate($url);
             return mel_srch_rearm($s, $url, $now);
         }
         // T: the focus came from a poster or a key of another row - to the near key of the row; empty or a key of
@@ -1663,7 +1665,7 @@ function mel_srch_tick($url, $in, $lang)
     elseif ($item !== '')
         $s['focus'] = $item;
     if ($s['job'] !== 0)
-        return $changed ? mel_srch_tick_inv($url) : mel_srch_rearm($s, $url, $now);
+        return $changed ? mel_catv_invalidate($url) : mel_srch_rearm($s, $url, $now);
     $q = mel_srch_norm($s['q']);
     if (mb_strlen($q, 'UTF-8') < MEL_SRCH_MIN)
     {
@@ -1690,31 +1692,36 @@ function mel_srch_tick($url, $in, $lang)
         $changed = true;
     }
     if ($changed)
-        return mel_srch_tick_inv($url);
+        return mel_catv_invalidate($url);
     return mel_srch_rearm($s, $url, $now);
 }
 
-// The answer of a tick that changed screen $url: invalidate_folders of it (the new view brings its timer). A full
-// answer merged into the rows of the suggestions in this tick (MelSrch::$merged, dropped here): with post_action
-// plugin_update_rows_info {clear_cache, no info} - the shell keeps the panels (rows_info) by the id of the item, which a
-// merged tile keeps, so the panel and the background of the suggestion would stay; clear_cache drops the panels of the
-// screen and asks the one of the item in focus anew (cat_info: the data of the full answer). r25 by the code of the
-// shell (out of an answer to rows_info the action is taken by itself: info not read).
+// Action $a of an input of the screen that merged a full answer into the rows of the suggestions (MelSrch::$merged):
+// invalidate_folders (a tick, the window "Search") or plugin_replace_path (a chip, the jump of a tick from a guard) with
+// post_action plugin_update_rows_info {clear_cache, no info} and the post_action $a had after it - the shell keeps
+// the panels (rows_info) by the id of the item, which a merged tile keeps, so the panel and the background of the
+// suggestion would stay; clear_cache drops the panels of the screen and asks the one of the item in focus anew
+// (cat_info: the data of the full answer). r25 by the code of the shell (out of an answer to rows_info the action is
+// taken by itself: info not read). Another action - as it is.
 /**
- * @param string $url
- * @return MelAction
+ * @param MelAction|null $a
+ * @return MelAction|null
  */
-function mel_srch_tick_inv($url)
+function mel_srch_rows_clear($a)
 {
-    $a = mel_catv_invalidate($url);
-    if (!MelSrch::$merged)
+    $id = is_array($a) && isset($a[GuiAction::handler_string_id]) ? $a[GuiAction::handler_string_id] : '';
+    if ($id === PLUGIN_INVALIDATE_FOLDERS_ACTION_ID)
+        $key = PluginInvalidateFoldersActionData::post_action;
+    elseif ($id === PLUGIN_REPLACE_PATH_ACTION_ID)
+        $key = PluginReplacePathActionData::post_action;
+    else
         return $a;
-    MelSrch::$merged = false;
-    $a[GuiAction::data][PluginInvalidateFoldersActionData::post_action] = array(
+    $a[GuiAction::data][$key] = array(
         GuiAction::handler_string_id => PLUGIN_UPDATE_ROWS_INFO_ACTION_ID,
         GuiAction::data => array(
             PluginUpdateRowsInfoActionData::clear_cache => true,
-            PluginUpdateRowsInfoActionData::post_action => null));
+            PluginUpdateRowsInfoActionData::post_action => isset($a[GuiAction::data][$key]) ?
+                $a[GuiAction::data][$key] : null));
     return $a;
 }
 
@@ -1723,7 +1730,10 @@ function mel_srch_tick_inv($url)
 // opens its card, not on "Show all", a key or a chip), cat_srch_tick, cat_srch_clear (the recent queries cleared),
 // cat_srch_del (CLEAR of the remote), cat_srch_voice (the apply of the window: closed, then cat_srch_voice_run with its
 // field q, the query not in the action), cat_menu (POP UP: mel_srch_menu). A key of an
-// unknown screen (evicted while in the stack) gets a new empty state (mel_srch_key).
+// unknown screen (evicted while in the stack) gets a new empty state (mel_srch_key). A full answer merged into the rows
+// of the suggestions by the input (MelSrch::$merged: a tick, a chip, the window "Search" with the query of the
+// suggestions shown) - the answer with the panels of the shell cleared (mel_srch_rows_clear); the flag is dropped
+// before and after, so it goes on to no other answer.
 /**
  * @param stdClass $in
  * @param string $control
@@ -1731,6 +1741,22 @@ function mel_srch_tick_inv($url)
  */
 function mel_srch_input($in, $control)
 {
+    $a = mel_srch_input_act($in, $control);
+    if (!MelSrch::$merged)
+        return $a;
+    MelSrch::$merged = false;
+    return mel_srch_rows_clear($a);
+}
+
+// The action of input $control of the screen (mel_srch_input); MelSrch::$merged dropped first.
+/**
+ * @param stdClass $in
+ * @param string $control
+ * @return MelAction|null
+ */
+function mel_srch_input_act($in, $control)
+{
+    MelSrch::$merged = false;
     $from = mel_catv_in($in, 'from');
     if (strpos($from, 'srch:') !== 0)
         return null;
