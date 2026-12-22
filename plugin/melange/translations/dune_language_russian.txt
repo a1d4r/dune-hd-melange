@@ -464,7 +464,6 @@ cat_search = Поиск
 cat_movies = Фильмы 
 cat_series = Сериалы 
 cat_kind_series = Сериал
-cat_results = Результаты поиска
 cat_saved = сохранённая копия
 cat_unavailable = Каталог не загрузился. Проверьте сеть и повторите
 cat_retry = Повторить

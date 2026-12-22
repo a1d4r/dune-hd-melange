@@ -47,8 +47,6 @@ define('MEL_CAT_SEARCH_PAGE', 20);
 // either: mel_cat_search): a page takes 0.2-1.9 s, the first pages keep MEL_CAT_TOTAL each, so the worst case of a
 // search stays that of its first pages alone.
 define('MEL_CAT_SEARCH_WAIT', 10);
-// curl takes whole seconds: less than this left would be a request cut to 1 s, likely a timeout.
-define('MEL_CAT_SEARCH_MIN_S', 1.0);
 
 // Cache in data_dir/catalog: a failure right after a reboot has it too, tmp_dir
 // (RAM) would not. Fresh for 1 h: first pages are not asked again (the server

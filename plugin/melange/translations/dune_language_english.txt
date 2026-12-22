@@ -464,7 +464,6 @@ cat_search = Search
 cat_movies = Movies 
 cat_series = Series 
 cat_kind_series = TV series
-cat_results = Search results
 cat_saved = saved copy
 cat_unavailable = The catalog did not load. Check the network and retry
 cat_retry = Retry

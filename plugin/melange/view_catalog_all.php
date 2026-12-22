@@ -5,7 +5,7 @@
 // PHP 5.3.6, firmware API only. Types in the PHPDoc: phpstan-types.neon.
 
 // The listing of a screen "Show all" ("cat_grid:<rid>", of a search "cat_grid:<rid>:<id of
-// the search>"), or null: a search no more in memory (MEL_CATV_SEARCHES) gets nothing. $anew:
+// the search>"), or null: a search no more in memory (it goes with its screen, MEL_CATV_SEARCHES) gets nothing. $anew:
 // a row of the manifest not in memory gets a new listing, from the first page on, and so does a
 // listing restored from a copy older than MEL_CAT_FRESH (mel_catv_list_restore): a first page
 // hours old would begin the grid, the titles gone from a row of trends since then missing in it;

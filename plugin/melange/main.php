@@ -657,9 +657,8 @@ class MelFw extends DunePluginFw
                 $type = PLUGIN_OUT_DATA_PLUGIN_FOLDER_VIEW;
                 $url = isset($in->media_url) && is_string($in->media_url) ? $in->media_url : '';
                 // Every screen of Melange: the keys Fav 2 and Fav 1 to "Мой список" and "Продолжить", the search key to
-                // the search of Melange (mel_screen_keys). The results of a search are "results:<id>" to their actions.
-                $from = strpos($url, 'cat_search:') === 0 ? mel_catv_results_from(substr($url, strlen('cat_search:'))) : $url;
-                $data = mel_screen_keys(mel_folder_view($url, isset($in->sel_state) ? $in->sel_state : null), $from);
+                // the search of Melange (mel_screen_keys).
+                $data = mel_screen_keys(mel_folder_view($url, isset($in->sel_state) ? $in->sel_state : null), $url);
             }
             else if ($op === PLUGIN_OP_HANDLE_USER_INPUT)
             {
