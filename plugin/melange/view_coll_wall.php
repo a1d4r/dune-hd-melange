@@ -9,7 +9,7 @@
 // 2 rows, draws the window anew at the new base, with no animation.
 // The state is that of the screen (MelCvState: at, top, base, z), the data its view (MelCollView, mel_coll_view).
 // Needs collection.php (mel_coll_unwatched, mel_coll_item_id), view_coll_fr.php (mel_cv_fr_desc), kit.php, view_catalog.php (mel_catv_rate_text,
-// mel_catv_runtime, mel_catv_fact_parts, mel_catv_poster, mel_catv_rating_on), progress.php (mel_pg_tile_badge), library.php (mel_lib_tile_has, mel_lib_tile_start), parse.php (mel_img, mel_one_line), main.php. PHP 5.3.6, firmware API only. Types in the PHPDoc:
+// mel_catv_runtime, mel_catv_fact_parts, mel_catv_poster, mel_catv_rating_on), progress.php (mel_pg_tile_badge, mel_pg_marks), library.php (mel_lib_tile_has, mel_lib_tile_start), parse.php (mel_img, mel_one_line), main.php. PHP 5.3.6, firmware API only. Types in the PHPDoc:
 // phpstan-types.neon of the repository.
 
 define('MEL_CV_NO_POSTER', 'plugin_file://%shell_ext%/icons/no_movie_poster.png');
@@ -92,7 +92,7 @@ function mel_cv_title($s)
 }
 
 // The description of the tile of item $it of view $v (MelKit::poster) in language $lang: of a record its poster
-// (mel_cv_poster), the rating IMDb, the badges of the history as the stickers of the catalog (mel_pg_stickers: the
+// (mel_cv_poster), the rating IMDb, the badges of the history as the stickers of the catalog (mel_pg_marks: the
 // episode, the tick, the bar, the clock of a next episode not out yet), the title (mel_cv_title), the facts - a movie
 // the year and the length, a series the word and its years; of a franchise its poster, the parts on the disk, the tick
 // when all are watched; of a movie of the server not on the disk (the screen of a franchise) mel_cv_fr_desc.
@@ -117,31 +117,12 @@ function mel_cv_desc($v, $it, $lang)
     }
     $r = $v['recs'][$it];
     $d = array('url' => mel_cv_poster($r['poster']), 'rate' => mel_cv_rate_text($r['rate']),
-        'parts' => 0, 'watched' => false, 'ep' => '', 'share' => -1.0, 'soon' => false, 'title' => mel_cv_title($r['title']),
-        'off' => '');
+        'parts' => 0, 'title' => mel_cv_title($r['title']), 'off' => '');
     $years = $r['y1'] ? ($r['y2'] > $r['y1'] ? "{$r['y1']}\xE2\x80\x93{$r['y2']}" : strval($r['y1'])) : '';
     $facts = $r['type'] === 'series' ? array(mel_tr($lang, 'coll_series'), $years) :
         array($years, $r['dur'] > 0 ? mel_catv_runtime($r['dur'] . 'min', $lang) : '');
     $d['facts'] = implode(" \xC2\xB7 ", array_filter($facts, 'strlen'));
-    return isset($v['seen'][$r['mid']]) ? mel_cv_badge($d, $v['seen'][$r['mid']]['b']) : $d;
-}
-
-// The description $d of a tile with the badge of the history $b, as the stickers of the catalog (mel_pg_stickers): the
-// episode, the clock of a next episode not out yet, the tick, the bar.
-/**
- * @param MelKitPoster $d
- * @param MelPgBadge $b
- * @return MelKitPoster
- */
-function mel_cv_badge($d, $b)
-{
-    $ep = $b['e'] >= 0 && !$b['all'];
-    $d['ep'] = $ep ? "S{$b['s']} E{$b['e']}" : '';
-    $d['soon'] = $ep && isset($b['soon']);
-    $d['watched'] = $b['all'] || ($b['watched'] && !$ep);
-    if (!$ep || (!$b['watched'] && !$b['next']))
-        $d['share'] = $b['watched'] || $b['all'] ? 1.0 : ($b['len'] > 0 ? min($b['pos'], $b['len']) / $b['len'] : 0.0);
-    return $d;
+    return array_merge($d, mel_pg_marks(isset($v['seen'][$r['mid']]) ? $v['seen'][$r['mid']]['b'] : null));
 }
 
 // The description of the poster of tile $t of the catalog (the wall of «Что посмотреть», view_pick.php) in language
@@ -159,11 +140,10 @@ function mel_cv_cat_desc($t, $lang)
 {
     $p = mel_catv_fact_parts($t, $lang);
     $d = array('url' => mel_catv_poster($t), 'rate' => Mel::$settings['cat_rating'] ? mel_catv_rate_text($t['imdbRating']) : '',
-        'parts' => 0, 'watched' => false, 'ep' => '', 'share' => -1.0, 'soon' => false, 'title' => mel_cv_title($t['name']),
+        'parts' => 0, 'title' => mel_cv_title($t['name']),
         'facts' => implode(" \xC2\xB7 ", array_filter(array($p['year'], $p['len']), 'strlen')),
         'off' => '', 'disk' => mel_lib_tile_has($t));
-    $b = mel_pg_tile_badge($t);
-    return $b ? mel_cv_badge($d, $b) : $d;
+    return array_merge($d, mel_pg_marks(mel_pg_tile_badge($t)));
 }
 
 // The key of frame $i of a page on its way after the tiles of the wall of a pick (mel_pk_frames): "~<i>", not in cat.

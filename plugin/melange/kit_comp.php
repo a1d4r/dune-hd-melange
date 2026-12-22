@@ -421,24 +421,11 @@ class MelKitComp extends MelKitLayout
             $tag = array(self::text($d['rate'], $px, MEL_K_C_TEXT1));
         if ($tag)
             $defs = array_merge($defs, self::sticker(self::row_at($tag, 'xs', $in + MEL_K_WALL_BADGE_PAD, $in + $bh / 2), $in));
-        $bottom = $d['share'] >= 0 ? $H - MEL_K_WALL_BAR_H : $H;
-        // The pictures in the corners, as the stickers of the rows: url, w, h, x, y.
-        $pics = array();
         if (!empty($d['disk']))
         {
             $p = self::pic('rate_disk');
-            $pics[] = array($p['url'], $p['w'], $p['h'], $W - $in - $p['w'], $in);
+            $defs[] = mel_gc_image(mel_gc_at($p['w'], $p['h'], $W - $in - $p['w'], $in), $p['url']);
         }
-        if ($d['watched'])
-            $pics[] = array(mel_pg_tick_url(), MEL_PG_TICK_W, MEL_PG_TICK_H, $W - MEL_PG_TICK_IN - MEL_PG_TICK_W,
-                $bottom - MEL_PG_TICK_OVER - MEL_PG_TICK_H);
-        foreach ($pics as $q)
-            $defs[] = mel_gc_image(mel_gc_at($q[1], $q[2], $q[3], $q[4]), $q[0]);
-        if ($d['ep'] !== '')
-            $defs = array_merge($defs, self::sticker(self::text_at($d['ep'], $px, MEL_K_C_TEXT1, MEL_K_WALL_BADGE_PAD,
-                $bottom - $bh / 2), $bottom - $bh, 0));
-        if ($d['soon'])
-            $defs = array_merge($defs, self::badge_square('k_icon_clock', $W - $bh, $bottom - $bh));
         if ($d['off'] !== '')
         {
             $s = self::cut($d['off'], $px, MEL_K_FACE_REGULAR, $W - 2 * MEL_K_WALL_BADGE_PAD);
@@ -446,17 +433,42 @@ class MelKitComp extends MelKitLayout
             $defs = array_merge($defs, self::sticker(self::text_at($s, $px, MEL_K_C_TEXT1, $x + MEL_K_WALL_BADGE_PAD,
                 $H / 2), ($H - $bh) / 2, $x));
         }
+        $defs = array_merge($defs, self::poster_marks($d, $W, $H));
+        $blocks = array(self::box($defs, 0, 0, $W, $H), self::text($d['title'], $px, $on ? MEL_K_C_TEXT1 : MEL_K_C_TEXT2,
+            array('w' => $W, 'lines' => 2, 'ls' => MEL_K_STEP_PANEL_NOTE - $px, 'whole' => true)));
+        if (($on || !empty($d['facts_all'])) && $d['facts'] !== '')
+            $blocks[] = self::text($d['facts'], $px, MEL_K_C_TEXT3, array('w' => $W + 2 * MEL_K_WALL_GAP));
+        return self::stack($blocks, array('s', 'xs'), 'wall tile');
+    }
+
+    // The marks of the history at the bottom of a poster $W x $H (poster, poster_cell), $d of mel_pg_marks, in one size
+    // whatever the poster -> the components.
+    /**
+     * @param array{ep: string, soon: bool, watched: bool, share: float} $d
+     * @param int $W
+     * @param int $H
+     * @return list<MelGcComp>
+     */
+    private static function poster_marks($d, $W, $H)
+    {
+        $bh = MEL_K_WALL_BADGE_H;
+        $bottom = $d['share'] >= 0 ? $H - MEL_K_WALL_BAR_H : $H;
+        $defs = array();
+        if ($d['watched'])
+            $defs[] = mel_gc_image(mel_gc_at(MEL_PG_TICK_W, MEL_PG_TICK_H, $W - MEL_PG_TICK_IN - MEL_PG_TICK_W,
+                $bottom - MEL_PG_TICK_OVER - MEL_PG_TICK_H), mel_pg_tick_url());
+        if ($d['ep'] !== '')
+            $defs = array_merge($defs, self::sticker(self::text_at($d['ep'], MEL_K_PX_CAPTION, MEL_K_C_TEXT1,
+                MEL_K_WALL_BADGE_PAD, $bottom - $bh / 2), $bottom - $bh, 0));
+        if ($d['soon'])
+            $defs = array_merge($defs, self::badge_square('k_icon_clock', $W - $bh, $bottom - $bh));
         if ($d['share'] >= 0)
         {
             $x1 = (int) round($W * min(1, $d['share']));
             $defs[] = mel_gc_rect(mel_gc_at($x1, MEL_K_WALL_BAR_H, 0, $bottom), MEL_K_C_BAR_DONE);
             $defs[] = mel_gc_rect(mel_gc_at($W - $x1, MEL_K_WALL_BAR_H, $x1, $bottom), MEL_K_C_BAR_REST);
         }
-        $blocks = array(self::box($defs, 0, 0, $W, $H), self::text($d['title'], $px, $on ? MEL_K_C_TEXT1 : MEL_K_C_TEXT2,
-            array('w' => $W, 'lines' => 2, 'ls' => MEL_K_STEP_PANEL_NOTE - $px, 'whole' => true)));
-        if (($on || !empty($d['facts_all'])) && $d['facts'] !== '')
-            $blocks[] = self::text($d['facts'], $px, MEL_K_C_TEXT3, array('w' => $W + 2 * MEL_K_WALL_GAP));
-        return self::stack($blocks, array('s', 'xs'), 'wall tile');
+        return $defs;
     }
 
     // The square plate MEL_K_C_BADGE MEL_K_WALL_BADGE_H wide of a poster (poster) at $x, $y and on its middle icon $name
@@ -845,11 +857,13 @@ class MelKitComp extends MelKitLayout
     // same, text 3), each one line cut with "…" to the frame. Over the frame in_corner MEL_K_MARK_INSET in: the rating
     // (MEL_K_PX_RATING, text 1, on the plate badge) top left, a copy on the disk (k_icon_hard-drive MEL_K_ICON_POSTER_DISK,
     // text 1, on a square plate badge) top right; mark, the frame shaded (MEL_K_C_SHADE_CURRENT) with the text in its
-    // middle (MEL_K_PX_ROW, text 1: «Этот фильм»). One height whatever it shows (the texts '' keep their places); the
+    // middle (MEL_K_PX_ROW, text 1: «Этот фильм»); marks (mel_pg_marks; none: none), over the shade too, those of a tile of
+    // the wall (poster_marks). One height whatever it shows (the texts '' keep their places); the
     // ring is the strip's. $d: img ('' none: the empty frame), rating ('' none), disk, mark ('' none), title (text 2,
     // lit - the cell in focus - text 1; c6), year.
     /**
-     * @param array{img?: string, rating?: string, disk?: bool, mark?: string, title?: string, year?: string, lit?: bool} $d
+     * @param array{img?: string, rating?: string, disk?: bool, mark?: string, title?: string, year?: string, lit?: bool,
+     *     marks?: array{ep: string, soon: bool, watched: bool, share: float}} $d
      * @return MelKitItem
      */
     public static function poster_cell($d)
@@ -870,6 +884,9 @@ class MelKitComp extends MelKitLayout
             $over[] = self::on('poster_mark', self::area($w, MEL_K_POSTER_H, MEL_K_C_SHADE_CURRENT),
                 self::in_middle(self::text((string) $d['mark'], MEL_K_PX_ROW, MEL_K_C_TEXT1, array('w' => $w)), $w,
                 MEL_K_POSTER_H));
+        $marks = isset($d['marks']) ? self::poster_marks($d['marks'], $w, MEL_K_POSTER_H) : array();
+        if ($marks)
+            $over[] = self::area($w, MEL_K_POSTER_H, $marks);
         $frame = self::cell_frame('poster_frame', isset($d['img']) ? (string) $d['img'] : '', $w, MEL_K_POSTER_H, $over);
         $title = self::text(isset($d['title']) ? (string) $d['title'] : '', MEL_K_PX_CAPTION,
             empty($d['lit']) ? MEL_K_C_TEXT2 : MEL_K_C_TEXT1, array('w' => $w));

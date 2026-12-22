@@ -1836,13 +1836,41 @@ function mel_oc_hids_gone($hid, $in)
     return $keys;
 }
 
+// The addresses "card:<key>" of the cards in memory, not those of the addresses $skip, with a poster of a title of the
+// history ids $mids in a row of posters (its parts, its similar titles; the cards of a tile: mel_pg_tile_cards): the
+// marks on it are of the history of that title (mel_oc_poster_cell). Each to draw at its own place (stopped).
+/**
+ * @param list<string> $mids
+ * @param list<string> $skip
+ * @return list<string>
+ */
+function mel_oc_posters_anew($mids, $skip)
+{
+    $urls = array();
+    foreach (MelOc::$cards as $k => $c)
+    {
+        if (in_array("card:$k", $skip, true))
+            continue;
+        foreach (array_merge($c['posters']['parts'], $c['posters']['sim']) as $t)
+        {
+            if (array_intersect(mel_pg_tile_cards($t), $mids))
+            {
+                MelOc::$cards[$k]['stopped'] = true;
+                $urls[] = "card:$k";
+                break;
+            }
+        }
+    }
+    return $urls;
+}
+
 // The other screens of the title of the screen of key $key (the cards in memory of that title, mel_oc_same_title: its
 // mel_oc_base, or another id of it - IMDb, TMDB, history; not $key) anew, then $post: the progress and the marks are
 // of the title, a screen of it lower in the stack shows them too (after a mark, mel_oc_mark_post; after a copy on the
 // disk, mel_oc_finish). As mel_oc_after_stop does it: their addresses "card:<key>" invalidated, each to draw at its
 // own place (stopped, mel_oc_folder_view: MelOc pos, not the sel_state the shell brings); the screens of the title
 // whose card is gone of memory as the oldest (MelOc::$hids, MelOc::$seen; no record, no stopped) invalidated by the
-// hid of the card too. None: $post as it is.
+// hid of the card too; the cards with a poster of the title in their rows (mel_oc_posters_anew). None: $post as it is.
 /**
  * @param string $key
  * @param MelAction|null $post
@@ -1867,6 +1895,8 @@ function mel_oc_others_anew($key, $post)
     {
         foreach (mel_oc_hids_gone(mel_oc_card_hid($c), $in) as $k)
             $urls[] = "card:$k";
+        $urls = array_merge($urls, mel_oc_posters_anew(array(mel_oc_card_hid($c), $c['dune']),
+            array_merge($urls, array("card:$key"))));
     }
     if (!$urls)
         return $post;
@@ -2074,7 +2104,8 @@ function mel_oc_finish($key, $c)
 // copy on the disk played from (played; the flag off) and those of history $dune (the card of the Dune of the list or
 // the episode, else Y of the copies of the disk; '' none) - the id the card reads its progress by (hid of the last
 // screen of it, else its card of the Dune; a list of the same title, own or of the native card, makes it stale), each
-// at the place of the start (stopped, mel_oc_folder_view); before all, the episodes stopped in their credits marked
+// at the place of the start (stopped, mel_oc_folder_view), then the cards with a poster of one of these histories in
+// their rows (mel_oc_posters_anew); before all, the episodes stopped in their credits marked
 // watched (mel_cw_apply: their record is there, the dialog came after the wait of the next one).
 /**
  * @param MelAction|null $post
@@ -2086,11 +2117,13 @@ function mel_oc_after_stop($post, $dune)
     $keys = array();
     $urls = array();
     $in = array();
+    $mids = array($dune);
     foreach (MelOc::$cards as $key => $c)
     {
         $hid = mel_oc_card_hid($c);
         if (!empty($c['played']) || ($dune !== '' && $hid === $dune))
         {
+            $mids[] = $hid;
             unset(MelOc::$cards[$key]['played']);
             MelOc::$cards[$key]['stopped'] = true;
             $keys[] = $key;
@@ -2103,6 +2136,11 @@ function mel_oc_after_stop($post, $dune)
     {
         $keys[] = $key;
         $urls[] = "card:$key";
+    }
+    foreach (mel_oc_posters_anew($mids, $urls) as $url)
+    {
+        $keys[] = substr($url, strlen('card:'));
+        $urls[] = $url;
     }
     mel_pg_stale();
     mel_tv_flag('back from the player');

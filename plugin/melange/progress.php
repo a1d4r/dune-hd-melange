@@ -817,6 +817,25 @@ function mel_pg_stickers($b)
     return $out;
 }
 
+// The marks of badge $b (null: none) on a poster the kit draws (MelKit::poster, MelKit::poster_cell), what mel_pg_stickers
+// shows on one of a row: ep, "S1 E3" of an episode; soon, the clock of a next one not out yet; watched, the tick; share,
+// that of the bar (-1: no bar).
+/**
+ * @param MelPgBadge|null $b
+ * @return array{ep: string, soon: bool, watched: bool, share: float}
+ */
+function mel_pg_marks($b)
+{
+    if (!$b)
+        return array('ep' => '', 'soon' => false, 'watched' => false, 'share' => -1.0);
+    $ep = $b['e'] >= 0 && !$b['all'];
+    $share = -1.0;
+    if (!$ep || (!$b['watched'] && !$b['next']))
+        $share = $b['watched'] || $b['all'] ? 1.0 : ($b['len'] > 0 ? min($b['pos'], $b['len']) / $b['len'] : 0.0);
+    return array('ep' => $ep ? "S{$b['s']} E{$b['e']}" : '', 'soon' => $ep && isset($b['soon']),
+        'watched' => $b['all'] || ($b['watched'] && !$ep), 'share' => $share);
+}
+
 // The picture of the tick of a watched poster: the shell's of this firmware.
 /**
  * @return string
