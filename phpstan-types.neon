@@ -30,7 +30,7 @@ parameters:
         # A server of "Download to server" (mel_server_conf, common.php).
         MelServer: 'array{name: string, url: string, user: string, pass: string, category: string, tags: string, cache: string, type: string, no_verify: bool}'
         # A reply of TorrServer (mel_ts_call, net.php).
-        MelTsReply: 'array{code: int, body: string, err: string, errno: int}'
+        MelTsReply: 'array{code: int, body: string, err: string, errno: int, sent: bool}'
         # A reply of the Transmission RPC (mel_trm_call, net.php).
         MelTrmReply: 'array{code: int, body: string, err: string, errno: int, sid: bool}'
         # A reply of a request to a Synology (mel_syn_call, net.php).

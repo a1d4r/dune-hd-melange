@@ -742,8 +742,7 @@ function mel_tsl_got($hash, $j)
 
 // A new run of a start of file $id of entry $e (0: not known yet, by file_stats) from position $pos (s; 0: from the
 // start, the preload first), the texts in $lang. n: the "get" done; b: the n of the start of the preload, -1 none; g:
-// the entry known by its hash only (mel_tsl_bare), made anew of each reply of "get"; a: the error of curl of an "add" with
-// no answer before it (mel_tsf_card_add), '' none - till the first "get" answered 200.
+// the entry known by its hash only (mel_tsl_bare), made anew of each reply of "get"; a: $late of mel_ts_wait_err, '' none.
 /**
  * @param MelTsEntry $e
  * @param int $id
@@ -778,10 +777,9 @@ function mel_tsl_file_of($files, $id)
 // 'detail' => the detail of an error, 'files' => the files of file_stats). What now: 'play' - file f of the run;
 // 'preload' - ask the preload of file f, then play or wait (mel_tsl_advance); 'files' - two video files and more and no
 // file chosen: the screen of files; 'error'; 'wait'. The errors as a start from the list of releases (mel_ts_tick), the
-// rules of the wait: mel_ts_wait_err: no answer to the first "get" (later ones, and any with a of the run, wait on), 401,
-// 404 (TorrServer has it no more; with a of the run: not taken yet, the wait), no file_stats in MEL_TS_WAIT s or
-// MEL_TS_TICKS "get", no video file or not the file chosen. No firmware API, no request: the ticks of the waiting dialog
-// run it (mel_tsl_tick).
+// rules of the wait: mel_ts_wait_err: no answer to the first "get" (later ones wait on), 401, 404 (TorrServer has it no
+// more), no file_stats in MEL_TS_WAIT s or MEL_TS_TICKS "get", no video file or not the file chosen. No firmware API, no
+// request: the ticks of the waiting dialog run it (mel_tsl_tick).
 /**
  * @param MelTslRun $d
  * @param int $sec

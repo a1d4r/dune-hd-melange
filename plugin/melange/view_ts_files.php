@@ -136,8 +136,8 @@ function mel_tsf_card_of($hash)
 
 // The "add" of the pack kept of a card $c again before a start of a file of it, by the same link: not saved, TorrServer
 // drops a torrent with no reader in ~30 s, and the "get" of the start would find none. Its reply in the log alone: the
-// "get" after it says what is wrong; but no answer in its 5 s (curl 28) -> that error, for the start to wait for the
-// torrent (mel_tsl_start), else ''. «Без торрентов»: nothing sent.
+// "get" after it says what is wrong; -> $late of the start (mel_ts_add_late, mel_ts_wait_err). «Без торрентов»:
+// nothing sent, ''.
 /**
  * @param MelTsfCard $c
  * @return string
@@ -150,7 +150,7 @@ function mel_tsf_card_add($c)
     $r = mel_ts_add($c['link'], $c['e']['title'], $c['e']['poster']);
     mel_log(sprintf('ts section: files screen of %s: add again: %s, %.2f s', $c['hash'],
         $r['err'] !== '' ? $r['err'] : "HTTP {$r['code']}", microtime(true) - $t));
-    return $r['errno'] === 28 ? $r['err'] : '';
+    return mel_ts_add_late($r);
 }
 
 // The caption of the screen of files of torrent $hash: the title of the card of the pack kept of one (no episode: the
