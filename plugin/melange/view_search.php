@@ -211,11 +211,23 @@ function mel_srch_sel($id)
     return "1\n0\n\nkb$r\n$id\npri:1\n$id\n1\n1\n";
 }
 
+// The width of a key of the search keyboard (decision 18, mock R4): twelve keys MEL_K_GAP_XS apart fill columns 1..12
+// of a wide page (MelKit::span), from the left margin to the right one; the keys, the guards, the microphone key and
+// the x of a column go by it, the height stays MEL_K_SRCH_KEY.
+/**
+ * @return int
+ */
+function mel_srch_key_w()
+{
+    list(, $w) = MelKit::span('wide', 1, 12);
+    return intval(($w - 11 * MEL_K_GAP_XS) / 12);
+}
+
 // The query line as a kit row (width of columns 1..12 of a wide page): the microphone key srch_mic (a key of the
-// keyboard: MEL_K_SRCH_KEY square, the icon k_icon_mic, focusable; over the first column, so DOWN from it goes to
-// "1"), MEL_K_GAP_S from it the query with the cursor or the grey placeholder, at the right "Searching…" ($busy) only
-// (spec decision 15, mock M1). The query is cut to leave room for "Searching…" busy or not, so it does not jump. Its
-// line is at 0 (the key centred on it); the screen moves it by the grid and the rhythm.
+// keyboard: mel_srch_key_w x MEL_K_SRCH_KEY, the icon k_icon_mic, focusable; over the first column, so DOWN from it
+// goes to "1"), MEL_K_GAP_S from it the query with the cursor or the grey placeholder, at the right "Searching…"
+// ($busy) only (spec decision 15, mock M1). The query is cut to leave room for "Searching…" busy or not, so it does
+// not jump. Its line is at 0 (the key centred on it); the screen moves it by the grid and the rhythm.
 /**
  * @param string $q
  * @param bool $busy
@@ -226,12 +238,13 @@ function mel_srch_qitem($q, $busy, $lang)
 {
     list(, $w) = MelKit::span('wide', 1, 12);
     $busy_t = mel_tr($lang, 'pick_busy');
-    $mic = MelKit::key_cap('', 'k_icon_mic', MEL_K_PX_ROW, MEL_K_C_TEXT1, MEL_K_SRCH_KEY, MEL_K_SRCH_KEY,
+    $kw = mel_srch_key_w();
+    $mic = MelKit::key_cap('', 'k_icon_mic', MEL_K_PX_ROW, MEL_K_C_TEXT1, $kw, MEL_K_SRCH_KEY,
         array('id' => 'srch_mic'));
     $cursor = MelKit::rect(MEL_K_C_ACCENT, MEL_K_SRCH_CURSOR_W, MEL_K_PX_PAGE_TITLE, array('id' => 'srch_cursor'));
     if ($q !== '')
     {
-        $room = max(0, $w - MEL_K_SRCH_KEY - MEL_K_GAP_S - MEL_K_SRCH_CURSOR_W - 2 * MEL_K_GAP_XS -
+        $room = max(0, $w - $kw - MEL_K_GAP_S - MEL_K_SRCH_CURSOR_W - 2 * MEL_K_GAP_XS -
             MelKit::w($busy_t, MEL_K_PX_SECONDARY));
         $t = MelKit::text(MelKit::cut($q, MEL_K_PX_PAGE_TITLE, MEL_K_FACE_REGULAR, $room), MEL_K_PX_PAGE_TITLE,
             MEL_K_C_TEXT1);
@@ -251,9 +264,10 @@ function mel_srch_qitem($q, $busy, $lang)
     return MelKit::cell($row, $w, 'left');
 }
 
-// The kit row of row $r (0..3) of layout $layout: twelve keys, id k_<r>_<c>, each with its focusable component,
-// and the invisible focusable guards at its edges, id mel_srch_guard_id (MelKit::key_guarded_row): each guard is a
-// key box shifted 1 px outward from the edge key (left x = first key x - 1, right x = last key x + 1).
+// The kit row of row $r (0..3) of layout $layout: twelve keys mel_srch_key_w x MEL_K_SRCH_KEY, MEL_K_GAP_XS apart,
+// id k_<r>_<c>, each with its focusable component, and the invisible focusable guards at its edges, id
+// mel_srch_guard_id (MelKit::key_guarded_row): each guard is a key box shifted 1 px outward from the edge key (left
+// x = first key x - 1, right x = last key x + 1).
 /**
  * @param string $layout
  * @param int $r
@@ -265,15 +279,16 @@ function mel_srch_kb_item($layout, $r, $lang)
     $layouts = mel_srch_layouts();
     if (!isset($layouts[$layout]))
         $layout = 'cyr';
+    $kw = mel_srch_key_w();
     $items = array();
     foreach ($layouts[$layout][$r] as $c => $cell)
     {
         $id = mel_srch_key_id($r, $c);
         $icon = mel_srch_cell_icon($cell);
         $items[] = MelKit::key_cap($icon === '' ? mel_srch_cell_label($cell, $lang) : '', $icon,
-            mel_srch_cell_px($cell), mel_srch_cell_color($cell), MEL_K_SRCH_KEY, MEL_K_SRCH_KEY, array('id' => $id));
+            mel_srch_cell_px($cell), mel_srch_cell_color($cell), $kw, MEL_K_SRCH_KEY, array('id' => $id));
     }
-    return MelKit::key_guarded_row($items, MEL_K_GAP_XS, MEL_K_SRCH_KEY, MEL_K_SRCH_KEY,
+    return MelKit::key_guarded_row($items, MEL_K_GAP_XS, $kw, MEL_K_SRCH_KEY,
         mel_srch_guard_id($r, 'L'), mel_srch_guard_id($r, 'R'), 'kb' . $r);
 }
 
@@ -848,11 +863,12 @@ function mel_srch_recent_key($texts, $n)
     }
     if ($centre === null)
         return '';
+    $kw = mel_srch_key_w();
     $best = 0;
     $best_d = null;
     for ($c = 0; $c < 12; $c++)
     {
-        $kx = $left + $c * (MEL_K_SRCH_KEY + MEL_K_GAP_XS) + MEL_K_SRCH_KEY / 2;
+        $kx = $left + $c * ($kw + MEL_K_GAP_XS) + $kw / 2;
         $d = abs($centre - $kx);
         if ($best_d === null || $d < $best_d)
         {
