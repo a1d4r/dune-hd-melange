@@ -2166,11 +2166,13 @@ function mel_srch_tile_step($s, $item, $q, $now)
 // Action $a of an input of the screen that is to clear the panels of the shell (MelSrch::$clear_panels):
 // invalidate_folders (a tick, the window "Search"), plugin_replace_path (a chip, the jump of a tick from a guard) or
 // change_behaviour (a tick that shows the meta of the tile in focus: the rows are not built anew; seen on the device,
-// r25) with post_action plugin_update_rows_info {clear_cache, no info} and the post_action $a had after it - the shell keeps
-// the panels (rows_info) by the id of the item, so the panel and the background of what the item was
-// before would stay; clear_cache drops the panels of the screen and asks the one of
-// the item in focus anew (cat_info: the data of the full answer). r25 by the code of the shell (out of an answer to
-// rows_info the action is taken by itself: info not read). Another action - as it is.
+// r25), with plugin_update_rows_info {clear_cache, no info} at the very end of its post_action chain (run_default of
+// mel_srch_to_rows): that the shell runs a post_action of plugin_update_rows_info is not seen on the device, and after
+// the move the panel asked anew is of the tile the focus came to. The shell keeps the panels (rows_info) by the id of
+// the item, so the panel and the background of what the item was before would stay; clear_cache drops the panels of the
+// screen and asks the one of the item in focus anew (cat_info: the data of the full answer). r25 by the code of the
+// shell (out of an answer to rows_info the action is taken by itself: info not read). Another action, a chain that
+// ends with another one too - as it is.
 /**
  * @param MelAction|null $a
  * @return MelAction|null
@@ -2184,14 +2186,16 @@ function mel_srch_rows_clear($a)
         $key = PluginReplacePathActionData::post_action;
     elseif ($id === CHANGE_BEHAVIOUR_ACTION_ID)
         $key = ChangeBehaviourActionData::post_action;
+    elseif ($id === RUN_DEFAULT_ACTION_ID)
+        $key = RunDefaultActionData::post_action;
     else
         return $a;
-    $a[GuiAction::data][$key] = array(
-        GuiAction::handler_string_id => PLUGIN_UPDATE_ROWS_INFO_ACTION_ID,
-        GuiAction::data => array(
-            PluginUpdateRowsInfoActionData::clear_cache => true,
-            PluginUpdateRowsInfoActionData::post_action => isset($a[GuiAction::data][$key]) ?
-                $a[GuiAction::data][$key] : null));
+    $a[GuiAction::data][$key] = isset($a[GuiAction::data][$key]) ? mel_srch_rows_clear($a[GuiAction::data][$key]) :
+        array(
+            GuiAction::handler_string_id => PLUGIN_UPDATE_ROWS_INFO_ACTION_ID,
+            GuiAction::data => array(
+                PluginUpdateRowsInfoActionData::clear_cache => true,
+                PluginUpdateRowsInfoActionData::post_action => null));
     return $a;
 }
 
