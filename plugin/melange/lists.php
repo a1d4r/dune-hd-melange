@@ -253,6 +253,59 @@ function mel_list_reopen($in)
     return mel_list_replace($r['st'], 1, $rid);
 }
 
+// The one row of a screen whose list is gone (replaced, php_server restarted):
+// in both languages, the language of the list is gone too.
+/**
+ * @return array<string, mixed>
+ */
+function mel_expired_item()
+{
+    return array(
+        PluginRegularFolderItem::media_url => 'expired',
+        PluginRegularFolderItem::caption => mel_tr('ru', 'list_outdated') . ' / ' . mel_tr('en', 'list_outdated'),
+        PluginRegularFolderItem::view_item_params => array());
+}
+
+// A plain list of text lines, the view of the 0.1.1 list: the "outdated"
+// screen. OK on a line does nothing: its action asks for a control no one
+// handles.
+/**
+ * @param list<array<string, mixed>> $items
+ * @return array<string, mixed>
+ */
+function mel_lines_view($items)
+{
+    return array(
+        PluginFolderView::multiple_views_supported => false,
+        PluginFolderView::view_kind => PLUGIN_FOLDER_VIEW_REGULAR,
+        PluginFolderView::data => array(
+            PluginRegularFolderView::view_params => array(
+                ViewParams::num_cols => 1,
+                ViewParams::num_rows => 12,
+                ViewParams::paint_details => false,
+                ViewParams::paint_scrollbar => true,
+                ViewParams::scroll_animation_enabled => true),
+            PluginRegularFolderView::base_view_item_params => array(
+                ViewItemParams::item_padding_top => 0,
+                ViewItemParams::item_padding_bottom => 0,
+                ViewItemParams::item_layout => HALIGN_LEFT,
+                ViewItemParams::item_caption_width => 1650,
+                ViewItemParams::item_caption_font_size => FONT_SIZE_SMALL),
+            PluginRegularFolderView::not_loaded_view_item_params => array(),
+            PluginRegularFolderView::async_icon_loading => false,
+            PluginRegularFolderView::actions => array(
+                GUI_EVENT_KEY_ENTER => array(
+                    GuiAction::handler_string_id => PLUGIN_HANDLE_USER_INPUT_ACTION_ID,
+                    GuiAction::data => null,
+                    GuiAction::params => array('handler_id' => 'aio', 'control_id' => 'line_ok'))),
+            PluginRegularFolderView::initial_range => array(
+                PluginRegularFolderRange::total => count($items),
+                PluginRegularFolderRange::more_items_available => false,
+                PluginRegularFolderRange::from_ndx => 0,
+                PluginRegularFolderRange::count => count($items),
+                PluginRegularFolderRange::items => $items)));
+}
+
 // --- The lists remembered (MelLists::$lists): back on the screen of a list opened before another one, its keys work as
 // on the live list.
 

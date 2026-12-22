@@ -62,3 +62,27 @@ function mel_sh_bg($sh, $env)
 {
     return mel_exec_env('sh -c ' . escapeshellarg($sh) . ' </dev/null >/dev/null 2>&1 &', $env);
 }
+
+// ru or en, as the settings page reads it (cgi/lib/http.php).
+/**
+ * @return string
+ */
+function mel_catv_lang()
+{
+    $f = getenv('FS_PREFIX') . '/config/settings.properties';
+    $text = is_file($f) ? strval(file_get_contents($f, false, null, 0, 65536)) : '';
+    $l = preg_match('/^interface_language[ \t]*=[ \t]*(\w+)/m', $text, $m) ? $m[1] : '';
+    if ($l === 'custom')
+        $l = preg_match('/^noncustom_interface_language[ \t]*=[ \t]*(\w+)/m', $text, $m) ? $m[1] : '';
+    return $l === 'russian' ? 'ru' : 'en';
+}
+
+/**
+ * @param stdClass $in
+ * @param string $k
+ * @return string
+ */
+function mel_catv_in($in, $k)
+{
+    return isset($in->$k) && is_string($in->$k) ? $in->$k : '';
+}

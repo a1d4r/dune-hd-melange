@@ -298,19 +298,6 @@ function mel_catv_on_screen_drop($rid = '')
     }
 }
 
-// ru or en, as the settings page reads it (cgi/lib/http.php).
-/**
- * @return string
- */
-function mel_catv_lang()
-{
-    $f = getenv('FS_PREFIX') . '/config/settings.properties';
-    $text = is_file($f) ? strval(file_get_contents($f, false, null, 0, 65536)) : '';
-    $l = preg_match('/^interface_language[ \t]*=[ \t]*(\w+)/m', $text, $m) ? $m[1] : '';
-    if ($l === 'custom')
-        $l = preg_match('/^noncustom_interface_language[ \t]*=[ \t]*(\w+)/m', $text, $m) ? $m[1] : '';
-    return $l === 'russian' ? 'ru' : 'en';
-}
 
 // The language of the info panel and the grid: of the last screen of rows, read once
 // after a restart of php_server (the grid or Back to the rows open no screen of rows).
@@ -324,15 +311,6 @@ function mel_catv_ui_lang()
     return MelCat::$lang;
 }
 
-/**
- * @param stdClass $in
- * @param string $k
- * @return string
- */
-function mel_catv_in($in, $k)
-{
-    return isset($in->$k) && is_string($in->$k) ? $in->$k : '';
-}
 
 /**
  * @param MelCatRow $row
