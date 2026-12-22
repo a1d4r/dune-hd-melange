@@ -3,6 +3,9 @@
 **English version**
 
 ## Unreleased
+- **New search screen.** Search in the catalog used to open a window and now has its own screen, with the query line at the top, a keyboard under it and the "Movies" and "Series" rows below. Posters appear as you type, from the second letter, and you no longer confirm the title. The digits are in a row above the letters, and "ABC" switches the keyboard to Latin letters.
+- When you open search, "Recent queries" under the keyboard shows up to three past queries, and ENTER on one repeats the search. A query is saved when you open a card from its results. To clear the list, press POP UP on a query and choose "Clear recent".
+- On firmware r25, one press of the microphone button starts voice input from anywhere on the search screen, and ENTER on the query line does the same. When the posters appear, the focus moves to the first one by itself. On r24 and older, the microphone button on this screen opens the "Search" window; press it again there to speak.
 - The POP UP menu of a release in the release list now has "Release files": it opens the files of that release with the focus on the file Melange picked for the episode. Only series releases that play via TorrServer have it.
 - Fixed: through TorrServer, Melange no longer starts an episode from a folder of another season. In a release without season folders, numbered from the start of the series, it now finds the episode by that number (S2E03 with 12 episodes a season is file 15). It does the same in a season folder numbered that way: in an S2 folder with files 25–48 and 24 episodes in season 1, S2E11 is file 35.
 - Fixed: via TorrServer, Melange could play an interview or a trailer from a bonus folder (Bonus, Extras, Featurettes, Trailers) instead of the episode, or put it in the playlist. Now files in such folders do not count as episodes if the release has other videos. If the release does not have the episode, the "Release files" screen opens, and the bonuses are still listed there.
@@ -572,6 +575,9 @@ First public release. What it does:
 **Russian version**
 
 ## Не выпущено
+- **Новый экран поиска.** Раньше поиск в каталоге открывался в окне, теперь у него свой экран: сверху строка запроса, под ней клавиатура, ниже ряды «Фильмы» и «Сериалы». Постеры появляются по ходу набора, со второй буквы, подтверждать название больше не нужно. Над буквами есть ряд цифр, а клавиша «ABC» переключает клавиатуру на латиницу.
+- При открытии поиска под клавиатурой видны «Недавние запросы», до трёх, и ENTER на запросе повторяет поиск. Запрос сохраняется, когда вы открываете карточку из найденного. Чтобы очистить список, нажмите POP UP на запросе и выберите «Очистить недавние».
+- На прошивке r25 кнопка с микрофоном включает голосовой ввод одним нажатием с любого места экрана поиска. То же делает ENTER на строке запроса. Когда появятся постеры, рамка сама перейдёт на первый. На r24 и более старых кнопка с микрофоном на этом экране открывает окно «Поиск»; чтобы говорить, нажмите её там ещё раз.
 - В меню POP UP раздачи в списке раздач появился пункт «Файлы раздачи»: он открывает файлы этой раздачи с курсором на файле, который Melange выбрал для серии. Пункт есть только у раздач сериалов, которые играют через TorrServer.
 - Исправлено: через TorrServer Melange больше не включает серию из папки другого сезона. В раздаче без папок сезонов, где серии пронумерованы с начала сериала, он находит серию по этому номеру (S2E03 при 12 сериях в сезоне — файл 15). То же в папке сезона с такой нумерацией: в папке S2 с файлами 25–48 при 24 сериях в первом сезоне S2E11 — файл 35.
 - Исправлено: через TorrServer Melange мог включить вместо серии интервью или трейлер из папки бонусов (Bonus, Бонусы, Extras, Featurettes, Trailers, «Доп. материалы») или добавить его в плейлист. Теперь файлы из таких папок не считаются сериями, если в раздаче есть другие видео. Если нужной серии в раздаче нет, открывается экран «Файлы раздачи», бонусы в нём по-прежнему есть.
