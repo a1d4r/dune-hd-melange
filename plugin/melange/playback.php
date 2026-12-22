@@ -2,7 +2,7 @@
 // Playback: the stream check before the player, vod_play linked to the Dune
 // card, the playlist of the season with lazy episodes, back from the player to
 // the list, episodes by the left and right keys.
-// Reads and writes Mel (state, playing, movies); reads Mel::$settings,
+// Reads and writes Mel (state, playing, movies) and the flag played of MelOc; reads Mel::$settings,
 // Mel::$t0. Functions are global; the require order is in main.php.
 // Types in the PHPDoc (MelState and others): phpstan-types.neon of the repository.
 
@@ -1358,7 +1358,9 @@ function mel_finish_act($rid)
 // after the stop: the finish of the list screen under the window (its parent_media_url, the live list), as
 // menu_playback_finish. From MEL_FW_NEXT_URL_R only: there the player
 // is stopped before the window (mel_lazy_url), no such event comes; one still on (the old way) - the shell sends none
-// after a stop with a post_action, so not twice. Another screen, an older firmware: null - the event is of the shell.
+// after a stop with a post_action, so not twice. The own card "card:<key>" under the window, from MEL_FW_NEXT_URL_R:
+// null, its flag played off (kept for "Retry" by mel_oc_after_stop, no card_finish comes to take it off). Another
+// screen, an older firmware: null - the event is of the shell.
 /**
  * @param stdClass $in
  * @return MelAction|null
@@ -1366,6 +1368,8 @@ function mel_finish_act($rid)
 function mel_stop_finish($in)
 {
     $url = isset($in->parent_media_url) && is_string($in->parent_media_url) ? $in->parent_media_url : '';
+    if (mel_fw_r() >= MEL_FW_NEXT_URL_R && strpos($url, 'card:') === 0)
+        unset(MelOc::$cards[strval(substr($url, strlen('card:')))]['played']);
     return mel_fw_r() >= MEL_FW_NEXT_URL_R && Mel::$state && $url === 'streams:' . Mel::$state['rid'] ?
         mel_gc_act('finish', Mel::$state['rid']) : null;
 }
