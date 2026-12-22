@@ -924,9 +924,9 @@ parameters:
         MelCmWork: 'array{tile: MelCatTile, role: string, types: list<string>, eps: int, place: int}'
         # The works of a type of a person in full metas got (mel_cm_person_page, card_more.php): total - the credits of the type, pages - the pages got, end, err ('', later, none) and at, ttl of a failure of later.
         MelCmPage: 'array{total: int, pages: int, end: bool, err: string, at: int, ttl: int}'
-        # A person of the page of a person in memory (MelPp::$people, view_person.php); drawn: of each screen (d of its place) the works it drew, mel_pp_work_key => mel_pp_print.
+        # A person of the page of a person in memory (MelPp::$people, view_person.php); pos: the place of the screen drawn or asked last (its d); drawn: of each screen (d of its place) the works it drew, mel_pp_work_key => mel_pp_print.
         MelPpEntry: 'array{name: string, photo: string, job: string, lang: string, ui: string, pos: MelPpPos, err: string, tries: int, drawn: array<int, array<string, int>>}'
-        # A place of the focus on the page of a person, in MelPpEntry and in sel_state (mel_pp_parse, view_person.php); o, the cell at the left slot of each shelf (MelKit::strip_off) - in sel_state too; d, the number of its screen (its works drawn: drawn of MelPpEntry).
+        # A place of the focus on the page of a person, in MelPpEntry and in sel_state (mel_pp_parse, view_person.php); o, the cell at the left slot of each shelf (MelKit::strip_off) - in sel_state too; d, the number of its screen, of its address, not in sel_state (mel_pp_url; its works drawn: drawn of MelPpEntry).
         MelPpPos: 'array{z: string, k: int, r: array<string, int>, o?: array<string, int>, d: int}'
         # A shelf of the page of a person: id of its strip, key of its title, the indexes of its works (mel_pp_shelves, view_person.php).
         MelPpShelf: 'array{id: string, key: string, ix: list<int>}'
