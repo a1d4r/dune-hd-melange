@@ -87,11 +87,11 @@ function mel_lazy_run($a)
 // not linked, an item that opens a new playlist, an item of no link) the reply kept (Mel::$lazy_reply), held
 // (mel_lazy_hold) from the start of this operation (Mel::$t0): the search is past -> error_action lazy_reply: it gives
 // that reply, no second search. A URL the shell may start from the position of a resumed start (mel_lazy_restart) is
-// that reply too, its vod_play after a stop. So are a window and an item of no link (mel_lazy_refused; the owner
-// 22.12.2026): the player stopped, then the window over the screen under it - an episode started from it is a playback
-// of its own, the shell writes its record. No menu_playback_finish comes after that stop (the shell r25 sends it only
-// when the stop has no post_action or an error in it): the own card is made anew before the window (mel_oc_after_stop),
-// the list by "Stop" of the window (mel_stop_finish).
+// that reply too, its vod_play after a stop. So are a window (of an item that opens a new playlist too) and an item of
+// no link (mel_lazy_refused; the owner 22.12.2026): the player stopped, then the window over the screen under it - an
+// episode started from it is a playback of its own, the shell writes its record. No menu_playback_finish comes after
+// that stop (the shell r25 sends it only when the stop has no post_action or an error in it): the own card is made anew
+// before the window (mel_oc_after_stop), the list by "Stop" of the window (mel_stop_finish).
 // The line "play: ... linked=1, playlist N" of mel_play is no sign of a vod_play sent: "lazy: ... -> URL" or
 // "lazy: ... -> stream info" is.
 /**
@@ -112,12 +112,11 @@ function mel_lazy_url($pb, $a, $info = false, $rest = '', $new = false)
     $vod = Mel::$vod;
     Mel::$vod = false;
     $r = mel_lazy_run($a);
-    if ($new)
+    $it = mel_lazy_why($r, $rest !== '' ? mel_vod_uid($p['k'], $p['s'], $p['e'], $rest) : '', $info);
+    if ($it !== MEL_LAZY_DIALOG && $new)
         $it = 'another season';
-    else if ($rest === '')
-        $it = mel_lazy_why($r, '', $info) === 'a dialog' ? 'a dialog' : 'no link in the item';
-    else
-        $it = mel_lazy_why($r, mel_vod_uid($p['k'], $p['s'], $p['e'], $rest), $info);
+    else if ($it !== MEL_LAZY_DIALOG && $rest === '')
+        $it = MEL_LAZY_NO_LINK;
     $stop = is_array($it) ? mel_lazy_restart($vod) : mel_lazy_refused($it, $r);
     if (is_array($it) && is_array($vod) && $stop === '')
     {
@@ -136,7 +135,7 @@ function mel_lazy_url($pb, $a, $info = false, $rest = '', $new = false)
     }
     // Its vod_play goes to the shell, a new start (lazy_reply): noted now.
     $why = mel_vod_of($r);
-    $win = $stop !== '' && $r[GuiAction::handler_string_id] !== PLUGIN_VOD_PLAY_ACTION_ID;
+    $win = $stop === MEL_LAZY_DIALOG;
     if ($stop !== '')
         mel_log(sprintf('lazy: %s -> a stop and %s (%s), %.2f s', $ep, $win ? 'its window' : 'a new start', $stop,
             microtime(true) - $t));
@@ -182,11 +181,16 @@ function mel_lazy_restart($vod)
  */
 function mel_lazy_refused($it, $r)
 {
-    if (!is_array($r) || ($it !== 'a dialog' && $it !== 'no link in the item'))
+    if (!is_array($r) || ($it !== MEL_LAZY_DIALOG && $it !== MEL_LAZY_NO_LINK))
         return '';
     return $r[GuiAction::handler_string_id] === PLUGIN_SHOW_ERROR_ACTION_ID &&
         $r[GuiAction::data][PluginShowErrorActionData::stop_playback] ? '' : $it;
 }
+
+// The reasons of a stop (mel_lazy_refused): no vod_play in the reply (mel_lazy_why), a lazy item of no link
+// (mel_lazy_url). In the log as they are.
+define('MEL_LAZY_DIALOG', 'a dialog');
+define('MEL_LAZY_NO_LINK', 'no link in the item');
 
 // Reply $r of a lazy episode of uid $uid (mel_lazy_url) -> the item of the episode in its vod_play when that is a URL
 // for get_vod_stream_url ($info false: not with markers, they would be lost) or for get_vod_stream_info ($info true: it
@@ -200,7 +204,7 @@ function mel_lazy_refused($it, $r)
 function mel_lazy_why($r, $uid, $info = false)
 {
     if (!is_array($r) || !isset($r[GuiAction::handler_string_id]) || $r[GuiAction::handler_string_id] !== PLUGIN_VOD_PLAY_ACTION_ID)
-        return 'a dialog';
+        return MEL_LAZY_DIALOG;
     $v = $r[GuiAction::data][PluginVodPlayActionData::vod_info];
     $ser = $v[PluginVodInfo::series][$v[PluginVodInfo::initial_series_ndx]];
     if (!isset($ser[PluginVodSeriesInfo::recent_uid]))
