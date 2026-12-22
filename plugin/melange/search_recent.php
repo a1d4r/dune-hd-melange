@@ -2,12 +2,13 @@
 // The recent queries of the search screen (view_search.php, spec/search-screen.md section 6, decision 10):
 // data_dir/search_recent.json {"v": 1, "items": [...]}, at most MEL_SRCH_RECENT_N queries, the newest first; a query
 // as typed, trimmed and one line (mel_cat_query); a repeat (the same mel_srch_norm: the case and the runs of spaces
-// aside) is moved to the top, not doubled. Here too mel_srch_norm, the query as the search screen asks the server and
-// keys its cache by. A broken or empty file is as none, no warning of PHP; the query is in no log (its length only).
-// The versioned list file: the shared json_list.php. Needs main.php (mel_data_dir, mel_write_file, mel_log) and
-// catalog.php (mel_cat_query). PHP 5.3.6. Types in the PHPDoc: phpstan-types.neon of the repository.
+// aside) is moved to the top, not doubled. A broken or empty file is as none, no warning of PHP; the query is in no
+// log (its length only). The versioned list file: the shared json_list.php. Needs main.php (mel_data_dir,
+// mel_write_file, mel_log), catalog.php (mel_cat_query) and search_bg.php (mel_srch_norm). PHP 5.3.6. Types in the
+// PHPDoc: phpstan-types.neon of the repository.
 
 require_once dirname(__FILE__) . '/json_list.php';
+require_once dirname(__FILE__) . '/search_bg.php';
 
 // The recent queries of the screen (spec section 6, decision 10): data_dir/search_recent.json {"v": 1, "items": [...]},
 // at most MEL_SRCH_RECENT_N queries, the newest first; a query as typed, trimmed and one line (mel_cat_query); a
@@ -25,19 +26,6 @@ function mel_srch_recent_path()
 {
     $dir = mel_data_dir();
     return $dir !== '' ? $dir . '/' . MEL_SRCH_RECENT_FILE : '';
-}
-
-// Query $q as the search screen asks the server, keys its cache of answers and its background job, and compares the
-// recent queries: mel_cat_query (one line, trimmed, cut), the runs of spaces one space, lowercase (a voice query comes
-// "Матрица", the keys type "матрица"; the record of a search of the server tells the case). "ё" stays: the server
-// makes the variants itself.
-/**
- * @param string $q
- * @return string
- */
-function mel_srch_norm($q)
-{
-    return mb_strtolower(strval(preg_replace('/ {2,}/', ' ', mel_cat_query($q))), 'UTF-8');
 }
 
 // The items $items of the file (as mel_jl_read_file gives them): the queries that are strings after mel_cat_query

@@ -33,12 +33,12 @@
 // tiles. The query line starts with the microphone key srch_mic over "1": ENTER on it and the microphone of the remote
 // open the window "Search" of the shell with the query of the screen, its apply sets the query and searches at once
 // (spec section 7); CLEAR of the remote is the key "del". The server, the cache of answers and the job get the query
-// lowercased with the runs of spaces one (mel_srch_norm of search_recent.php), the line and the chips show it as typed.
+// lowercased with the runs of spaces one (mel_srch_norm of search_bg.php), the line and the chips show it as typed.
 // Needs view_catalog.php (MelCat, mel_catv_row_defs, mel_catv_title_row, mel_catv_invalidate, mel_catv_open_act,
 // mel_catv_pane_r, mel_catv_rows_titles, mel_catv_tab_name, mel_catv_rid, mel_catv_list, mel_catv_search_drop,
 // mel_catv_enter, mel_catv_menu, mel_catv_lang, mel_catv_in, mel_catv_input), catalog.php (mel_cat_search,
-// mel_cat_query, MEL_CAT_QUERY_MAX, MEL_CATV_SEARCHES), search_bg.php (the background job and the cache of answers),
-// search_recent.php (the recent queries: data_dir/search_recent.json; mel_srch_norm), kit.php (MelKit), playback.php
+// mel_cat_query, MEL_CAT_QUERY_MAX, MEL_CATV_SEARCHES), search_bg.php (the background job and the cache of answers;
+// mel_srch_norm), search_recent.php (the recent queries: data_dir/search_recent.json), kit.php (MelKit), playback.php
 // (mel_replace_act), main.php (mel_tr, mel_input, mel_rid, mel_log, mel_now, mel_data_dir, mel_write_file,
 // mel_screen_key_acts, mel_search_dialog_act, mel_close_and). PHP 5.3.6, firmware API only. Types in the PHPDoc:
 // phpstan-types.neon of the repository.
@@ -593,6 +593,27 @@ function mel_srch_launch($id, $lang, $what)
     return mel_srch_search($id, $lang, $what);
 }
 
+// Query $q (as typed) of state $s of screen $id searched now, not typing (a chip, the window "Search"): the query line
+// set (mel_srch_set_query), the job on its way let go ($what for its line of the log: 'chip' - "a chip", else "the
+// window of the search"), the search at once (mel_srch_launch: cache, background, synchronously with no background;
+// no pause).
+/**
+ * @param MelSrchScreen $s
+ * @param string $id
+ * @param string $q
+ * @param string $lang
+ * @param string $what
+ * @return void
+ */
+function mel_srch_run_now(&$s, $id, $q, $lang, $what)
+{
+    $s['idle'] = false;
+    mel_srch_set_query($s, $q);
+    $s['t_last'] = mel_now();
+    mel_srch_bg_forget($s, $what === 'chip' ? 'a chip' : 'the window of the search');
+    mel_srch_launch($id, $lang, $what);
+}
+
 // Whether the synchronous search of query $q of state $s must wait for the pause MEL_SRCH_SYNC_PAUSE_MS after the last
 // action $now: true with no background (mel_srch_bg_why non-empty, the same check as mel_srch_launch), no answer in
 // the cache and less than the pause since t_last (a letter or a focus change); false with the background, an answer in
@@ -871,11 +892,7 @@ function mel_srch_chip($url, $chip, $lang)
     $key = mel_srch_recent_key($texts, $n);
     if ($key === '')
         return mel_catv_invalidate($url);
-    $s['idle'] = false;
-    mel_srch_set_query($s, $texts[$n]);
-    $s['t_last'] = mel_now();
-    mel_srch_bg_forget($s, 'a chip');
-    mel_srch_launch($id, $lang, 'chip');
+    mel_srch_run_now($s, $id, $texts[$n], $lang, 'chip');
     return mel_srch_jump($s, $id, $lang, $chip, $key);
 }
 
@@ -1006,7 +1023,7 @@ function mel_srch_apply_key(&$s, $r, $c, &$q)
     {
         $len = mb_strlen($q, 'UTF-8');
         if ($cell === 'del')
-            $q = $len > 0 ? mb_substr($q, 0, $len - 1, 'UTF-8') : '';
+            $q = mel_srch_backspace($q);
         elseif ($cell === 'space')
         {
             if ($q !== '' && $len < MEL_CAT_QUERY_MAX && mb_substr($q, $len - 1, 1, 'UTF-8') !== ' ')
@@ -1018,8 +1035,19 @@ function mel_srch_apply_key(&$s, $r, $c, &$q)
     return true;
 }
 
+// Query $q without its last character ('' stays ''): the key "del" of the layout and CLEAR of the remote.
+/**
+ * @param string $q
+ * @return string
+ */
+function mel_srch_backspace($q)
+{
+    $len = mb_strlen($q, 'UTF-8');
+    return $len > 0 ? mb_substr($q, 0, $len - 1, 'UTF-8') : '';
+}
+
 // CLEAR of the remote on screen $url (spec section 4): as ENTER on the key "del" of the layout - the last character of
-// the query removed (mel_srch_apply_key), the focus stays where it is; an empty query or a screen gone from memory -
+// the query removed (mel_srch_backspace), the focus stays where it is; an empty query or a screen gone from memory -
 // nothing (null). -> invalidate_folders of the screen. The log: the length, never the query.
 /**
  * @param string $url
@@ -1032,22 +1060,11 @@ function mel_srch_del($url)
         return null;
     mel_srch_touch($id);
     $s = &MelSrch::$screens[$id];
-    $layouts = mel_srch_layouts();
-    $lay = isset($layouts[$s['layout']]) ? $s['layout'] : 'cyr';
-    foreach ($layouts[$lay] as $r => $row)
-    {
-        $c = array_search('del', $row, true);
-        if ($c === false)
-            continue;
-        $q = $s['q'];
-        mel_srch_apply_key($s, $r, intval($c), $q);
-        $s['idle'] = false;
-        $s['t_last'] = mel_now();
-        mel_srch_set_query($s, $q);
-        mel_log(sprintf('search: clear, len %d', mb_strlen($s['q'], 'UTF-8')));
-        return mel_catv_invalidate($url);
-    }
-    return null;
+    $s['idle'] = false;
+    $s['t_last'] = mel_now();
+    mel_srch_set_query($s, mel_srch_backspace($s['q']));
+    mel_log(sprintf('search: clear, len %d', mb_strlen($s['q'], 'UTF-8')));
+    return mel_catv_invalidate($url);
 }
 
 // The window "Search" of the shell over screen $url (ENTER on its microphone key srch_mic, the microphone of the remote
@@ -1090,12 +1107,9 @@ function mel_srch_voice($url, $q, $lang)
     else
         mel_srch_touch($id);
     $s = &MelSrch::$screens[$id];
-    $s['idle'] = false;
-    mel_srch_set_query($s, mel_cat_query($q));
-    $s['t_last'] = mel_now();
-    mel_srch_bg_forget($s, 'the window of the search');
-    mel_log(sprintf('search: voice, len %d, layout %s', mb_strlen($s['q'], 'UTF-8'), $s['layout']));
-    mel_srch_launch($id, $lang, 'voice');
+    $q = mel_cat_query($q);
+    mel_log(sprintf('search: voice, len %d, layout %s', mb_strlen($q, 'UTF-8'), $s['layout']));
+    mel_srch_run_now($s, $id, $q, $lang, 'voice');
     return mel_catv_invalidate($url);
 }
 

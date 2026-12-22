@@ -10,13 +10,13 @@
 // (MelSrchBg::$why 'died', the tail of its output in the log), the screen searches synchronously; the clock moved
 // (the start ahead of now or past MEL_SRCH_BG_DEAD_S + MEL_CAT_FRESH) - the error of the server this query, the
 // background stays. A reply file with an error of the server (both types failed) is taken as it is (mel_srch_bg_fail).
-// The empty answers of the types
-// are kept in memory by "<type>|<mel_cat_query of the query>" (the screen gives the query lowercased, mel_srch_norm;
-// the first pages with rows stay in the cache of catalog.php): the time of the answer of the server, never a
-// record of a query with a failed type. The query is in no log and no file name; the log gets its length and the
-// state only. This file does not write the screen state (MelSrch): the view takes the reply into it (mel_srch_apply
-// in view_search.php). Needs catalog.php (mel_cat_search_row, mel_cat_page_path, mel_cat_req, mel_cat_more,
-// mel_cat_reply, mel_cat_page_cached, mel_cat_is_fresh, mel_cat_fresh_since, the cache), view_catalog.php (MelCat,
+// The empty answers of the types are kept in memory by "<type>|<mel_srch_norm of the query>" (here too
+// mel_srch_norm, the query as the screen asks the server and compares its recent queries; the first pages with rows
+// stay in the cache of catalog.php): the time of the answer of the server, never a record of a query with a failed
+// type. The query is in no log and no file name; the log gets its length and the state only. This file does not
+// write the screen state (MelSrch): the view takes the reply into it (mel_srch_apply in view_search.php). Needs
+// catalog.php (mel_cat_query, mel_cat_search_row, mel_cat_page_path, mel_cat_req, mel_cat_more, mel_cat_reply,
+// mel_cat_page_cached, mel_cat_is_fresh, mel_cat_fresh_since, the cache), view_catalog.php (MelCat,
 // mel_catv_tab_name), platform.php (mel_catv_lang, mel_pg_bg_can, mel_pg_bg_exec, mel_pg_bg_env,
 // mel_pg_bg_out_tail), main.php (mel_log, mel_tr, microtime functions). PHP 5.3.6, firmware API only.
 
@@ -38,6 +38,19 @@ define('MEL_SRCH_BG_RES_MAX', 2 * MEL_CAT_MAX_BYTES + 8192);
 // empty" (mel_srch_cache_put drops the oldest past it).
 define('MEL_SRCH_CACHE_N', 10);
 
+// Query $q as the search screen asks the server, keys its cache of answers and its background job, and compares the
+// recent queries: mel_cat_query (one line, trimmed, cut), the runs of spaces one space, lowercase (a voice query comes
+// "Матрица", the keys type "матрица"; the record of a search of the server tells the case). "ё" stays: the server
+// makes the variants itself.
+/**
+ * @param string $q
+ * @return string
+ */
+function mel_srch_norm($q)
+{
+    return mb_strtolower(strval(preg_replace('/ {2,}/', ' ', mel_cat_query($q))), 'UTF-8');
+}
+
 class MelSrchBg
 {
     // Why the background is not used in this php_server: null not known yet, '' it is (mel_srch_bg_why); else the
@@ -54,9 +67,9 @@ class MelSrchBg
 
 class MelSrchCache
 {
-    // The marks of the types answered empty, by "<type>|<mel_cat_query of the query>" (lowercased by the screen,
-    // mel_srch_norm): the time of the answer of the server (a hit in the cache does not change it). The rows
-    // are not here: the first pages with tiles stay in data_dir/catalog. A query with a failed type leaves no mark.
+    // The marks of the types answered empty, by "<type>|<mel_srch_norm of the query>": the time of the answer of the
+    // server (a hit in the cache does not change it). The rows are not here: the first pages with tiles stay in
+    // data_dir/catalog. A query with a failed type leaves no mark.
     /** @var array<string, int> */
     public static $empty = array();
 }
@@ -246,7 +259,7 @@ function mel_srch_bg_fail($q, $lang)
     return $found;
 }
 
-// The poll of job $gen of query $q (after mel_cat_query): wait (no reply yet, before MEL_SRCH_BG_DEAD_S) | a reply
+// The poll of job $gen of query $q (after mel_srch_norm): wait (no reply yet, before MEL_SRCH_BG_DEAD_S) | a reply
 // read and parsed (or the deadline of the clock gone back or moved ahead past MEL_CAT_FRESH / a reply not read - the
 // error of the server) | null (the job died past MEL_SRCH_BG_DEAD_S: MelSrchBg::$why 'died', the tail of its output in
 // the log; the job not in MelSrchBg::$jobs, not reached now: the tick searches synchronously on both). No line of the
@@ -263,7 +276,7 @@ function mel_srch_bg_poll($gen, $q, $lang)
     if (!isset(MelSrchBg::$jobs[$gen]))
         return null;
     $job = MelSrchBg::$jobs[$gen];
-    $q = mel_cat_query($q);
+    $q = mel_srch_norm($q);
     if (!is_file($job['file']))
     {
         $age = microtime(true) - $job['t0'];
@@ -339,7 +352,7 @@ function mel_srch_cached_type($type, $q, $name)
  */
 function mel_srch_cache_empty_t($type, $q)
 {
-    $key = $type . '|' . mel_cat_query($q);
+    $key = $type . '|' . mel_srch_norm($q);
     if (!isset(MelSrchCache::$empty[$key]))
         return null;
     $t = intval(MelSrchCache::$empty[$key]);
@@ -361,7 +374,7 @@ function mel_srch_cache_empty_t($type, $q)
  */
 function mel_srch_cache_found($q, $lang)
 {
-    $q = mel_cat_query($q);
+    $q = mel_srch_norm($q);
     if ($q === '')
         return null;
     $names = array('movie' => mel_catv_tab_name('movie', $lang), 'series' => mel_catv_tab_name('series', $lang));
@@ -401,7 +414,7 @@ function mel_srch_cache_found($q, $lang)
  */
 function mel_srch_cache_put($q, $found)
 {
-    $q = mel_cat_query($q);
+    $q = mel_srch_norm($q);
     if ($q === '')
         return;
     $times = array();

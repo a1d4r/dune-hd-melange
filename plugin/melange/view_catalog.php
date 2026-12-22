@@ -3287,11 +3287,10 @@ function mel_catv_input($in, $control)
         return mel_tv_input($in, $control);
     if ($control === 'cat_info')
         return mel_catv_info($in);
-    // The controls of the search screen: the keys and the tick, "Clear recent", CLEAR of the remote, the window
-    // "Search" (its apply and the run after it), and POP UP (a chip of the recent queries has its own item in
-    // mel_srch_menu, the rest as before: mel_catv_menu).
-    if (in_array($control, array('cat_srch_key', 'cat_srch_tick', 'cat_srch_clear', 'cat_srch_del', 'cat_srch_voice',
-        'cat_srch_voice_run'), true) || ($control === 'cat_menu' && strpos($from, 'srch:') === 0))
+    // The controls of the search screen (all "cat_srch_*": the keys and the tick, "Clear recent", CLEAR of the remote,
+    // the window "Search" with its apply and the run after it), and POP UP (a chip of the recent queries has its own
+    // item in mel_srch_menu, the rest as before: mel_catv_menu).
+    if (strpos($control, 'cat_srch_') === 0 || ($control === 'cat_menu' && strpos($from, 'srch:') === 0))
     {
         require_once dirname(__FILE__) . '/view_search.php';
         return mel_srch_input($in, $control);
