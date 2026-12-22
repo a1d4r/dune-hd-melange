@@ -373,22 +373,23 @@ function mel_play($st, $r, $pos, $ts = null, $lazy = false, $pre = null, $from =
             $urls = array_intersect_key($ts['others'], $others);
             $urls[$s] = $ts['eps'];
         }
+        // The lazy items of the playlist: the URL may come in the reply (mel_lazy_url). A season of the playlist
+        // not whole there (not the start season: none of it in $others - the pack, the next seasons added by
+        // mel_play_others - or by season_numbers some episode 1..N is not among the ones of $others; no sign of a
+        // season not in season_numbers): its item opens a new playlist of that season, the old way.
+        $whole = array();
+        foreach ($others as $q => $eps)
+            $whole[$q] = !isset($seasons[$q]) || $seasons[$q] <= 0 || !array_diff(range(1, $seasons[$q]), array_keys($eps));
+        $whole[$s] = true;
         $series = array();
         foreach ($plan as $n => $p)
         {
             list($q, $i) = $p;
             if ($q === $s && $i === $e)
                 $ndx = $n;
-            // The lazy items of the playlist: the URL may come in the reply (mel_lazy_url). A season of the playlist
-            // not whole there ($q not the start season: none of it in $others - the pack, the next seasons added by
-            // mel_play_others - or by season_numbers some episode 1..N is not among the ones of $others; no sign of a
-            // season not in season_numbers): its item
-            // opens a new playlist of that season, the old way.
-            $new = $q !== $s && (!isset($others[$q]) ||
-                (isset($seasons[$q]) && $seasons[$q] > 0 && array_diff(range(1, $seasons[$q]), array_keys($others[$q]))));
             $series[] = $q === $s && $i === $e ? $ser : (isset($urls[$q][$i]) ?
                 mel_vod_item($mv, $q, $i, mel_ts_player_url($urls[$q][$i], $auth), $rel, $list) :
-                mel_lazy_series($mv, $q, $i, $rel, $list, $mode, $new));
+                mel_lazy_series($mv, $q, $i, $rel, $list, $mode, empty($whole[$q])));
         }
         mel_movie_save($mv, $st['lang']);
     }
