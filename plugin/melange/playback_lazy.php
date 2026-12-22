@@ -146,7 +146,7 @@ function mel_lazy_url($pb, $a, $info = false, $rest = '', $new = false)
     // A window held too: the card anew reads the record of the episode stopped.
     $r = mel_lazy_hold($r, null, $win);
     if ($win)
-        $r = mel_oc_after_stop($r, $p['k']);
+        $r = mel_oc_after_stop($r, $p['k'], true);
     // Through handle_user_input (lazy_reply) only: stop_playback right in error_action hangs the player. The stop
     // waited for, then the vod_play from the item: the shell writes its record (next_probe S, Dune 24.11.2026).
     if ($stop !== '')

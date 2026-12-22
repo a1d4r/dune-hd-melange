@@ -2075,13 +2075,15 @@ function mel_oc_finish($key, $c)
 // the episode, else Y of the copies of the disk; '' none) - the id the card reads its progress by (hid of the last
 // screen of it, else its card of the Dune; a list of the same title, own or of the native card, makes it stale), each
 // at the place of the start (stopped, mel_oc_folder_view); before all, the episodes stopped in their credits marked
-// watched (mel_cw_apply: their record is there, the dialog came after the wait of the next one).
+// watched (mel_cw_apply: their record is there, the dialog came after the wait of the next one). $keep: played stays on -
+// $post is a window that may play a copy on the disk again ("Retry", mel_lazy_url), its card_finish needs it.
 /**
  * @param MelAction|null $post
  * @param string $dune
+ * @param bool $keep
  * @return MelAction|null
  */
-function mel_oc_after_stop($post, $dune)
+function mel_oc_after_stop($post, $dune, $keep = false)
 {
     $keys = array();
     $urls = array();
@@ -2091,7 +2093,8 @@ function mel_oc_after_stop($post, $dune)
         $hid = mel_oc_card_hid($c);
         if (!empty($c['played']) || ($dune !== '' && $hid === $dune))
         {
-            unset(MelOc::$cards[$key]['played']);
+            if (!$keep)
+                unset(MelOc::$cards[$key]['played']);
             MelOc::$cards[$key]['stopped'] = true;
             $keys[] = $key;
             $urls[] = "card:$key";
