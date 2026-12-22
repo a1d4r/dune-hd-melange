@@ -335,27 +335,46 @@ function mel_ts_eps_lead_season($files)
 }
 
 // The words of a folder of bonuses. Not here: "Sample"; "Specials", "OVA", "SP" - those are episodes of season 0.
-define('MEL_TS_BONUS', '(?:bonus|special)[ ._\-]*features?|bonus(?:es)?|extras?|featurettes?|trailers?|' .
+define('MEL_TS_BONUS', '(?:bonus|special|extra)[ ._\-]*features?|(?:bonus|extra)[ ._\-]*materials?|bonus(?:es)?|' .
+    'extras?|featurettes?|trailers?|' .
     'бонус(?:ы|(?:ные)?[ ._\-]*материалы?)?|трейлеры?|доп(?:олнительны[ей])?[ ._\-]*материалы?');
 
 // The folder name $dir is that of bonuses: words of MEL_TS_BONUS and no other, but for the marks of a season and an
 // "and" ("и") between those words ("Extras", "02. Bonus", "S2 Bonus", "Season 2 Extras", "Бонусы 2 сезона", "Extras and
-// Trailers"; not "Show + Bonus", "Bonus Edition", "Bonus Disc").
+// Trailers"; not "Show + Bonus", "Bonus Edition", "Bonus Disc"). No name over 255 bytes, the limit of file systems:
+// on a name of tens of KB the second regex overflows the stack of PCRE, and PHP 5.3 crashes.
 /**
  * @param string $dir
  * @return bool
  */
 function mel_ts_dir_bonus($dir)
 {
+    if (strlen($dir) > 255)
+        return false;
     $rest = preg_replace('/(?:' . mel_ts_season_re('[0-9]{1,3}') . ')(?:а(?!\pL))?/iu', ' ', $dir);
     $word = '(?:' . MEL_TS_BONUS . ')(?!\pL)[^\pL]*';
     return preg_match('/^[^\pL]*' . $word . '(?:(?:(?:and|и)[^\pL]+)?' . $word . ')*$/iu', (string) $rest) === 1;
 }
 
+// The name of a file is that of an episode of a series itself named by words of bonuses: those words alone
+// (mel_ts_dir_bonus) before the mark of its season and episode ("Extras.S01E01.mkv"; not "S01E01 Behind the Scenes.mkv",
+// "Show.S01E01.Trailer.mkv").
+/**
+ * @param string $path
+ * @return bool
+ */
+function mel_ts_name_bonus($path)
+{
+    $n = mel_ts_basename($path);
+    return preg_match('/(?<![a-z0-9])(?:s[0-9]{1,2}[ ._\-]?e(?:p(?:isode)?)?[ ._\-]?|[0-9]{1,2}x)[0-9]/i', $n, $m,
+        PREG_OFFSET_CAPTURE) === 1 && mel_ts_dir_bonus(strval(substr($n, 0, $m[0][1])));
+}
+
 // The videos of $files in folders of bonuses (mel_ts_dir_bonus, any folder of the path but those all the videos share:
 // a series "Extras"): no episodes of a card of season $s. None when there is no other video, nor for season 0: its
-// episodes may lie there ("Extras/Show.S00E01.mkv"). The folder of the file $chosen (its key, -1 none), the one played,
-// is left in. -> array(key of $files => true).
+// episodes may lie there ("Extras/Show.S00E01.mkv"). None too when the file $chosen (its key, -1 none), the one played,
+// is among them: a series of a collection (mel_ts_name_bonus), its other files are episodes.
+// -> array(key of $files => true).
 /**
  * @param list<MelTsFile> $files
  * @param int|null $s
@@ -385,10 +404,10 @@ function mel_ts_bonus($files, $s, $chosen = -1)
     {
         if (!array_filter(array_slice(explode('/', strval($dir)), count((array) $shared)), 'mel_ts_dir_bonus'))
             $other = true;
-        else if (!isset($keys[$chosen]))
+        else
             $out += $keys;
     }
-    return $other ? $out : array();
+    return $other && !isset($out[$chosen]) ? $out : array();
 }
 
 // Episodes of the videos of $files, but for the bonuses of a card of season $s (mel_ts_bonus, $chosen as there), by
@@ -981,8 +1000,9 @@ function mel_ts_name_season_ok($files, $k, $s, $e, $pair_s = 0, $abs = 0, $count
 // "1-990", "S01-S21/923.mkv"); the file named by AIOStreams only if its name has
 // no other episode (mel_ts_name_ok), or with no number of the meta ($n 0) if it
 // names no other episode by the folder of another season (mel_ts_name_season_ok);
-// for an episode never a bonus beside other videos (mel_ts_bonus), but for the one with that very season and episode in
-// its name (mel_ts_ep: a collection "Extras/Extras.S01E01.mkv", "Show/Show.S01E01.mkv").
+// for an episode never a bonus beside other videos (mel_ts_bonus), even with its size, but for that very season and
+// episode (mel_ts_ep) of a series so named (mel_ts_name_bonus: a collection "Extras/Extras.S01E01.mkv",
+// "Show/Show.S01E01.mkv").
 // $counts: episodes of each season of the meta; a flat folder or a folder of the season
 // numbered through the seasons (R2, R2s) is understood only when $n is 0 (the card's own
 // numbering) and all the seasons before $s are known: its file of episode $e is the
@@ -1053,7 +1073,7 @@ function mel_ts_pick($files, $r, $s, $e, $one_season = false, $n = 0, $counts = 
             continue;
         if (isset($bonus[$k]))
         {
-            if (mel_ts_ep($f['path']) === array($s, $e))
+            if (mel_ts_ep($f['path']) === array($s, $e) && mel_ts_name_bonus($f['path']))
                 $by_bonus[] = $k;
         }
         else if (($level && in_array($k, $eps, true)) || ($n < 1 ?
