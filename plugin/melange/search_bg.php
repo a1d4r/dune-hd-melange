@@ -767,33 +767,62 @@ function mel_srch_pair_key($by, $t, $used)
     return null;
 }
 
+// Tiles $tiles (the listing: key => tile) with a title once: of the tiles that share _tmdbId or imdb_id the first one
+// stays, but the one with key $at (the tile under the focus, '' none) before all. A tile of the suggestions has one of
+// the two ids only ("tt…" in one answer, "tmdb:…" in the next one, both in one answer too), so two of them are known
+// for one title only by a tile with both, of the full search.
+/**
+ * @param array<int|string, MelCatTile> $tiles
+ * @param string $at
+ * @return array<int|string, MelCatTile>
+ */
+function mel_srch_uniq($tiles, $at = '')
+{
+    $seen = array();
+    $drop = array();
+    foreach (isset($tiles[$at]) ? array($at => $tiles[$at]) + $tiles : $tiles as $k => $t)
+    {
+        foreach (array('_tmdbId', 'imdb_id') as $f)
+        {
+            if ($t[$f] !== '' && isset($seen[$f][$t[$f]]))
+                $drop[$k] = true;
+        }
+        foreach (array('_tmdbId', 'imdb_id') as $f)
+            $seen[$f][$t[$f]] = true;
+    }
+    return array_diff_key($tiles, $drop);
+}
+
 // The tiles $shown of a row on the screen (the listing: key => tile, the key is the id of the item on the screen)
 // with the tiles $full of the first page of the full search of the same type and query (the order of the server):
 // each shown tile in its place, the tile of $full paired with it (mel_srch_pair_key) in place of its data (its id,
 // "tt…", is the card's) under the same key (the focus of the shell stays on it); the tiles of $full with no pair at
-// the end, in their order; a shown tile with no pair stays (spec decision 17). The next pages of the row ("Show all")
-// pair with the tiles left the same way: mel_catv_add of view_catalog.php.
+// the end, in their order; a shown tile with no pair stays (spec decision 17), but not a second tile of a title
+// (mel_srch_uniq). $at: the key of the tile under the focus, '' none: it is paired first and always stays. The next
+// pages of the row ("Show all") pair with the tiles left the same way: mel_catv_add of view_catalog.php.
 /**
  * @param array<int|string, MelCatTile> $shown
  * @param list<MelCatTile> $full
+ * @param string $at
  * @return array<int|string, MelCatTile>
  */
-function mel_srch_merge($shown, $full)
+function mel_srch_merge($shown, $full, $at = '')
 {
     $by = mel_srch_pair_ix($full);
     $used = array();
-    $out = array();
-    foreach ($shown as $k => $t)
+    $out = $shown;
+    foreach (isset($shown[$at]) ? array($at => $shown[$at]) + $shown : $shown as $k => $t)
     {
         $i = mel_srch_pair_key($by, $t, $used);
-        $out[$k] = $i === null ? $t : $full[$i];
-        if ($i !== null)
-            $used[$i] = true;
+        if ($i === null)
+            continue;
+        $out[$k] = $full[$i];
+        $used[$i] = true;
     }
     foreach ($full as $i => $t)
     {
         if (!isset($used[$i]) && !isset($out[$t['id']]))
             $out[$t['id']] = $t;
     }
-    return $out;
+    return mel_srch_uniq($out, $at);
 }

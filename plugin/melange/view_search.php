@@ -127,8 +127,8 @@ class MelSrch
     // focus_rows - the ids of the rows of the last view that take the focus, from the query line down (the way of the
     //   focus to the field and back);
     // to_rows - whether the first rows of the query said take the focus (mel_srch_to_rows): any apply of the field, a
-    //   press that comes to the plugin (not Fav, nor LEFT and RIGHT inside the field) and a tick with the focus out of
-    //   the field drop it;
+    //   press that comes to mel_srch_input_act (not Fav and not the color keys, which go past it, nor LEFT and RIGHT
+    //   inside the field) and a tick with the focus out of the field drop it;
     // t_say - the time the screen itself asked for the voice (mel_srch_say), 0 not asked: any apply of the field and
     //   the same presses drop it, a tick does not.
     /** @var array<string, MelSrchScreen> */
@@ -839,6 +839,18 @@ function mel_srch_item_parts($item)
     return array($p[0], '');
 }
 
+// The key of the tile under the focus $at (as mel_srch_launch) when it is in the row of listing $list, else ''.
+/**
+ * @param string $at
+ * @param MelCatList $list
+ * @return string
+ */
+function mel_srch_at_key($at, $list)
+{
+    list($rid, $key) = mel_srch_item_parts($at);
+    return $rid !== '' && $rid === mel_catv_rid($list['st']['row']) ? $key : '';
+}
+
 // Whether item $item (selected_item_id of a tick) is in the result rows of screen state $s: a tile or "Show all" of one
 // of its rows (mel_srch_item_parts); a key, a guard, the microphone key, a chip and '' are not.
 /**
@@ -859,8 +871,8 @@ function mel_srch_in_rows($s, $item)
 // $at '': the rows of the suggestions of $q on the screen (spec decision 17); none of another query or of a full
 // search.
 // $at in the rows (spec decision 19): the tile under the focus keeps its place, key and data. The rows of $q: all their
-// tiles, the suggestions of $q in memory with no pair at the end, a type not on the screen - the row of its
-// suggestions.
+// tiles, the suggestions of $q in memory with no pair at the end (mel_srch_uniq: a title known for one by its ids once),
+// a type not on the screen - the row of its suggestions.
 // The rows of another query: of the row of $at the tiles up to it and MEL_SRCH_AT_SPARE more, then the suggestions of
 // $q in memory; the row of the other type is of $q only (its suggestions, none - no row of it). With no background all
 // the tiles of both rows stay: the synchronous search held the remote for seconds, the focus may be on any of them. $at
@@ -911,7 +923,10 @@ function mel_srch_base($s, $q, $lang, $at, $found)
         if ($type === $keep || !$f['res']['tiles'])
             continue;
         if (isset($out[$type]))
-            $out[$type]['tiles'] += mel_srch_merge($out[$type]['tiles'], $f['res']['tiles']);
+        {
+            $new = mel_catv_list($f['st'], $f['res']['tiles'], false);
+            $out[$type]['tiles'] = mel_srch_uniq($out[$type]['tiles'] + $new['tiles'], mel_srch_at_key($at, $out[$type]));
+        }
         else
             $out[$type] = mel_catv_list($f['st'], $f['res']['tiles'], false);
     }
@@ -963,10 +978,10 @@ function mel_srch_found_has_rows($found)
 // failed (429, 503, the net) - the rows of the screen stay as they were, no note; no tiles - no rows and no note (the
 // final word is of the full search); no marks of empty answers. A full answer merges into the rows mel_srch_base gives
 // by $at (as mel_srch_launch; mel_srch_merge: the tiles shown keep their places and the ids of their items, the new
-// ones at the end, the state and "Show all" of the full answer; MelSrch::$merged); a type of it failed or empty keeps
-// the row given, with no note. With $at in the rows the sid stays: "Show all" under the focus keeps its id. ->
-// whether the screen has changed (no rows and no note before and after, the suggestions failed: no). A line of the log:
-// the length, the rows, the layout, never the query.
+// ones at the end, a title once, the state and "Show all" of the full answer; MelSrch::$merged); a type of it failed
+// or empty keeps the row given, with no note. With $at in the rows the sid stays: "Show all" under the focus keeps its
+// id. -> whether the screen has changed (no rows and no note before and after, the suggestions failed: no). A line of
+// the log: the length, the rows, the layout, never the query.
 /**
  * @param string $id
  * @param string $lang
@@ -1017,7 +1032,8 @@ function mel_srch_apply($id, $lang, $found, $what, $q, $at)
             $list = mel_catv_list($found[$type]['st'], $res['tiles'], $res['stale']);
             if (isset($shown[$type]))
             {
-                $list['tiles'] = mel_srch_merge($shown[$type]['tiles'], $res['tiles']);
+                $list['tiles'] = mel_srch_merge($shown[$type]['tiles'], $res['tiles'],
+                    mel_srch_at_key($at, $shown[$type]));
                 $merged = true;
             }
         }

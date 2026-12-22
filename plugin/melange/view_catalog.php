@@ -251,7 +251,8 @@ class MelCat
 // main screen or of a folder (mel_catv_main_view, mel_fv_row_defs), an old copy a grid begins anew from
 // (mel_catv_all_list), a listing a new filter begins anew (mel_catv_filter_seen), the tiles "Скрыть" took out
 // (mel_catv_drop_title), the old listing of a first-row tick (mel_catv_first_step), the old listing of a pick
-// (mel_pick_load). It builds no row; mel_catv_on_screen_drop clears it.
+// (mel_pick_load), the second tiles of a title "Show all" of a search took out (mel_catv_all_uniq). It builds no row;
+// mel_catv_on_screen_drop clears it.
 /**
  * @param string $rid
  * @param array<int|string, MelCatTile> $tiles
@@ -2359,7 +2360,9 @@ function mel_catv_row_by_rid($rid)
 // view_search.php) after the merge of the full answer into its suggestions: a new tile paired with a tile of the
 // suggestions left in it (not seen in the pages of the full search; mel_srch_pair_key of search_bg.php, as
 // mel_srch_merge) takes its data under its key, not a second place; on reset also a tile merged before (its key, the
-// id of the suggestion, is not its id: "tmdb:603" with "tt0133093"), whose id the new first page has seen again.
+// id of the suggestion, is not its id: "tmdb:603" with "tt0133093"), whose id the new first page has seen again. Two
+// tiles left of one title ("tt…" and "tmdb:…") both take its data: they are on the screen by their places, the second
+// one goes when "Show all" is built anew (mel_catv_all_uniq).
 /**
  * @param MelCatList $list
  * @param MelCatResult $res
@@ -2383,8 +2386,12 @@ function mel_catv_add(&$list, $res)
     {
         $k = $by !== null ? mel_srch_pair_key($by, $t, $used) : null;
         if ($k !== null)
+        {
             $used[$k] = true;
-        $list['tiles'][$k !== null ? $k : $t['id']] = $t;
+            $list['tiles'][$k] = $t;
+        }
+        if ($k === null || isset($list['tiles'][$t['id']]))
+            $list['tiles'][$t['id']] = $t;
     }
     if ($res['reset'])
         mel_cat_keep_seen($list['st'], $list['tiles']);
