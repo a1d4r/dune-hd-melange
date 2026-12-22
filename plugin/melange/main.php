@@ -5,9 +5,8 @@
 // PHP 5.3.6, firmware PHP API only (/firmware_ext/php/).
 // Settings: data_dir/settings.json of the settings page (view_setup.php).
 // The areas of the code (one namespace, all of it required here; the files by name):
-// - sources and streams: streams_fetch (the caps MEL_MAX_ROWS, MEL_MAX_BYTES), parse, errors, jacred, cin, voices*,
-//   sources, lists (the lists remembered, "Список устарел"), gc_lines, view_gcomps, view_info, server, cgi/aio_conf;
-//   "Онлайн": lampac*, online_*, view_online;
+// - sources and streams: streams_fetch, parse, errors, jacred, cin, voices*, sources, lists, gc_lines, view_gcomps,
+//   view_info, server, cgi/aio_conf; "Онлайн": lampac*, online_*, view_online;
 // - playback: play_action, playback*, proxy, segments, player_keys, ts_info, torrserver, fallback, history;
 // - the catalog and "ТВ": catalog*, view_catalog*, view_lcfg, continue, cp_meta, folders, view_folders, pick,
 //   view_pick*, hidden_titles, tv_tab, topmenu*, progress, links, links_bg, disk_row, ts_row, view_ts_row, egg;
@@ -16,9 +15,8 @@
 //   view_ts*;
 // - the settings: settings_files, op_settings, view_setup, setup_quick, send_log, source_profiles, qrpng; the page:
 //   cgi/settings.php, cgi/lib/;
-// - the UI kit: kit*, font_w, gcomps, dialogs, fmt (the texts of a size, a speed, a plural, an episode);
-// - the platform: this file (the dispatcher, the log, the keys of the screens), mel_class, common, mask, net,
-//   http_client, deep_link, platform (tmp_dir, a shell and php-cgi in the background, the language of the shell).
+// - the UI kit: kit*, font_w, gcomps, dialogs, fmt;
+// - the platform: this file, mel_class, common, mask, net, http_client, deep_link, platform.
 // In the background (php-cgi): bg/lib_map.php (links_bg.php), bg/pick_get.php (pick.php).
 
 // MEL_VERSION and the rules for the addresses: shared with the settings page.
