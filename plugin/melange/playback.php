@@ -218,13 +218,50 @@ function mel_play_plan($seasons, $s, $others, $sp = array())
     return $plan;
 }
 
+// $others of a playlist started from season $s (mel_play) -> what of it to try, in turn, the first whose plan is up to
+// MEL_EPISODES_MAX plays. From MEL_FW_NEXT_URL_R first with all the seasons after $s in a row whole (season_numbers; a
+// number missing there ends them), then with the next one alone (the owner 22.12.2026): their lazy items get the URL
+// there, the playlist goes on into them with the records. Then, and on an older firmware and of a special at once,
+// $others as it is, then none. Added: true in place of a URL, the episodes of a season ascending. Counted before
+// range(): a season of junk count makes no array.
+/**
+ * @param array<int, int> $seasons
+ * @param int $s
+ * @param array<int, array<int, string>> $others
+ * @return list<array<int, array<int, string|true>>>
+ */
+function mel_play_others($seasons, $s, $others)
+{
+    $try = array();
+    if (mel_fw_r() >= MEL_FW_NEXT_URL_R && mel_wh_main_season($s))
+    {
+        $all = $one = $others;
+        $n = $seasons[$s];
+        for ($q = $s + 1; isset($seasons[$q]) && ($n += $seasons[$q]) <= MEL_EPISODES_MAX; $q++)
+        {
+            $all[$q] = (isset($others[$q]) ? $others[$q] : array()) + array_fill_keys(range(1, $seasons[$q]), true);
+            ksort($all[$q]);
+            if ($q === $s + 1)
+                $one = $all;
+        }
+        // The seasons do not fit: not all of them - the next one alone.
+        if (!isset($seasons[$q]))
+            $try[] = $all;
+        $try[] = $one;
+    }
+    $try[] = $others;
+    $try[] = array();
+    return $try;
+}
+
 // vod_play linked to the Dune card: recent_uid (prefix = our supplier id)
 // gives [NN%] on the button, mdb_info the "Continue watching" row,
 // recent_plugin/recent_action_params bring "Continue" back to play_action
 // with wh_release and wh_mode in supplier_info. Without a dune id or a key of the release
 // (mel_row_rel: the infoHash, else the key of a row of none - through Debrid only): unlinked.
 // A linked episode plays in a playlist of its whole season (by season_numbers),
-// the others lazy, then E1 of the next season; P+/P- and the autoplay work. A
+// the others lazy, then E1 of the next season (from MEL_FW_NEXT_URL_R the next seasons whole,
+// mel_play_others); P+/P- and the autoplay work. A
 // special of the own card: in a playlist of the specials out (specials of the movie).
 // $ts (TorrServer, torrserver.php): array('url' => stream URL, 'eps' =>
 // episode => URL of the other episodes of the season in the pack, 'others' =>
@@ -298,12 +335,12 @@ function mel_play($st, $r, $pos, $ts = null, $lazy = false, $pre = null, $from =
     $sp = isset($mv['specials']) ? $mv['specials'] : array();
     $season = $linked && $e > 0 && (!mel_wh_main_season($s) ? in_array($e, $sp, true) && count($sp) <= MEL_EPISODES_MAX :
         isset($seasons[$s]) && $e <= $seasons[$s] && $seasons[$s] <= MEL_EPISODES_MAX) && mel_rel_key_ok($rel);
-    $others = $ts ? $ts['others'] : array();
-    $plan = $season ? mel_play_plan($seasons, $s, $others, $sp) : array();
-    if (count($plan) > MEL_EPISODES_MAX)
+    $others = $plan = array();
+    foreach ($season ? mel_play_others($seasons, $s, $ts ? $ts['others'] : array()) : array() as $others)
     {
-        $others = array();
         $plan = mel_play_plan($seasons, $s, $others, $sp);
+        if (count($plan) <= MEL_EPISODES_MAX)
+            break;
     }
     // A playlist of several: the title in vod_info, "S2 E4 · <episode>" in its items.
     $list = count($plan) > 1;
@@ -332,7 +369,8 @@ function mel_play($st, $r, $pos, $ts = null, $lazy = false, $pre = null, $from =
         $urls = array();
         if ($ts && !Mel::$settings['markers'])
         {
-            $urls = $others;
+            // Not of $others: an episode added there has no URL. None of a season dropped from it.
+            $urls = array_intersect_key($ts['others'], $others);
             $urls[$s] = $ts['eps'];
         }
         $series = array();
@@ -342,8 +380,9 @@ function mel_play($st, $r, $pos, $ts = null, $lazy = false, $pre = null, $from =
             if ($q === $s && $i === $e)
                 $ndx = $n;
             // The lazy items of the playlist: the URL may come in the reply (mel_lazy_url). A season of the playlist
-            // not whole in the pack ($q not the start season: none of it in $others, or by season_numbers some
-            // episode 1..N is not among the ones of $others; no sign of a season not in season_numbers): its item
+            // not whole there ($q not the start season: none of it in $others - the pack, the next seasons added by
+            // mel_play_others - or by season_numbers some episode 1..N is not among the ones of $others; no sign of a
+            // season not in season_numbers): its item
             // opens a new playlist of that season, the old way.
             $new = $q !== $s && (!isset($others[$q]) ||
                 (isset($seasons[$q]) && $seasons[$q] > 0 && array_diff(range(1, $seasons[$q]), array_keys($others[$q]))));
