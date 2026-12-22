@@ -12,16 +12,6 @@ define('MEL_EPISODES_MAX', 500);
 
 // --- Playback.
 
-// "S2 E4": the number of an episode for people (the log keeps "S02E04").
-/**
- * @param int $s
- * @param int $e
- * @return string
- */
-function mel_se($s, $e)
-{
-    return "S$s E$e";
-}
 
 // "Title · S2 E4" for an episode, the title for a movie.
 /**

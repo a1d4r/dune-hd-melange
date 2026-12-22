@@ -79,6 +79,7 @@ require_once dirname(__FILE__) . '/player_keys.php';
 // TorrServer in the player: the window of its numbers with INFO.
 require_once dirname(__FILE__) . '/ts_info.php';
 require_once dirname(__FILE__) . '/dialogs.php';
+require_once dirname(__FILE__) . '/fmt.php';
 require_once dirname(__FILE__) . '/play_action.php';
 // Rows of a list at most: our own cap, not only the AIOStreams config. Under 1000: the row of an action of a line
 // (gc_info, the menu of TorrServer) is of 3 digits at most.
